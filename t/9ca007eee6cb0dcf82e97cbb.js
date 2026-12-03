@@ -90,15 +90,16 @@ function pdKarten(B,D){ const H=B.querySelector('.pd-l'); if(!H)return; const q=
       <div class="pd-tags">${x?`<i class="spo-st s-${svEsc(x.status)}">${svEsc(SPO_STL[x.status]||x.status)}</i>`:'<i class="spo-st pd-ohne">Nicht unter Firmen</i>'}</div></div>
       <div class="pd-akt">${x?'':`<button type="button" class="btn ghost sm" data-pdakteneu="${svEsc(d.id)}">${SVI('plus')} Zu Firmen hinzufügen</button>`}
         ${d.aktiv&&d.hat_angebot===true?`<a class="btn" href="${svEsc(svBasis()+'partner.html?angebot=1&intern=1#d='+d.code)}" target="_blank" rel="noopener">Zum Angebot</a>`:''}
-        <a class="btn ghost" href="${svEsc(svBasis()+'partner.html?reise=1&intern=1#d='+d.code)}" target="_blank" rel="noopener" title="Mit deiner Anmeldung: Sonderpreis, Sonstiges, Unterschrift für den Verein">${SVI('eye')} Präsentation starten</a>
+        <a class="btn ghost" href="${svEsc(svBasis()+'partner.html?reise=1&intern=1#d='+d.code)}" target="_blank" rel="noopener" title="Mit deiner Anmeldung: Sonderpreis, eigene Leistung, Unterschrift für den Verein">${SVI('eye')} Präsentation starten</a>
+        ${d.aktiv&&typeof spoDarf==='function'&&spoDarf('sponsoring:vertrag')?`<a class="btn ghost" data-pdav="1" href="${svEsc(svBasis()+'partner.html?reise=0&av=1&intern=1#d='+d.code)}" target="_blank" rel="noopener" title="Paket und Bausteine wählen, Laufzeit festlegen, unterschreiben">${SVI('file')} Angebot und Vertrag</a>`:''}
         <button type="button" class="btn ghost" data-pdnutzung="${svEsc(d.code)}">Spätere Nutzung</button>
         ${partner?`<button type="button" class="btn ghost" data-pdakte="${svEsc(x.id)}">${SVI('file')} Akte öffnen</button>`:x?`<button type="button" class="btn ghost" data-pdsend="${svEsc(d.id)}">${SVI('send')} Schicken</button>`:''}
         <details class="pd-mehr"><summary aria-label="Mehr zu ${svEsc(d.firma)}">…</summary><div>
-          ${d.aktiv&&typeof spoDarf==='function'&&spoDarf('sponsoring:vertrag')?`<a class="btn ghost sm" href="${svEsc(svBasis()+'partner.html?reise=0&entwurf=1&intern=1#d='+d.code)}" target="_blank" rel="noopener">Angebot vorbereiten</a>`:''}
           <button type="button" class="btn ghost sm" data-pdcp="${svEsc(d.code)}">${SVI('copy')} Link kopieren</button>
           <button type="button" class="btn ghost sm" data-pddeckpdf="${svEsc(d.id)}">${SVI('download')} Als PDF laden</button>
           ${x?'':`<a class="btn ghost sm pd-wa" href="${wa}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp schicken</a>`}
           <a class="btn ghost sm" href="${svEsc(pdLink(d.code))}" target="_blank" rel="noopener">So sieht es die Firma</a>
+          ${d.aktiv&&typeof spoDarf==='function'&&spoDarf('sponsoring:vertrag')?`<a class="btn ghost sm" href="${svEsc(svBasis()+'partner.html?reise=0&entwurf=1&intern=1#d='+d.code)}" target="_blank" rel="noopener">Vorschau für die Firma</a>`:''}
           <button type="button" class="btn ghost sm" data-pded="${svEsc(d.id)}">${SVI('cards')} Bearbeiten</button></div></details></div></div>`; }).join('')||'<div class="card"><div class="empty">Keine Präsentation in dieser Auswahl. Neue entstehen über „Termin vorbereiten“.</div></div>';
   // Schicken läuft wie überall über das Nachrichtenblatt: Link drin, „Gesendet, in 7 Tagen erinnern“ landet im Verlauf
   H.querySelectorAll('[data-pdsend]').forEach(b=>b.onclick=()=>{ const d=D.find(y=>y.id===b.dataset.pdsend), x=d&&pdStation(d); if(x&&typeof pzNachricht==='function')pzNachricht(x,'praesentation'); });

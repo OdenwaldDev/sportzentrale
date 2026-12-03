@@ -317,7 +317,7 @@ function spoSponsor(id){
     <p class="spo-vipz"><button type="button" class="spo-link" id="spoVip" aria-pressed="${x.vip?'true':'false'}">${x.vip?'★ VIP-Firma, Kennzeichen entfernen':'☆ Als VIP-Firma kennzeichnen'}</button></p>
     ${spoAkteSchritt(x)}
     <a class="btn sm" id="spoDirektangebot" target="_blank" rel="noopener" hidden>Zum Angebot</a>
-    <button class="btn sm" type="button" id="spoWerkstatt">Angebot intern vorbereiten</button>
+    <button class="btn sm" type="button" id="spoWerkstatt">Vorschau für die Firma vorbereiten</button>
     <p class="spo-stand">Stand: <b>${svEsc(SPO_STL[x.status]||x.status)}</b> · <button type="button" class="spo-link" id="spoStA" aria-expanded="false">ändern</button></p>
     <div class="spo-stbar" id="spoStB" hidden>${SPO_ST.map(([k,l])=>`<button type="button" class="${x.status===k?'on s-'+k:''}" data-spost="${k}" aria-pressed="${x.status===k}">${l}</button>`).join('')}</div>
     <div class="spo-frage" id="spoPF" hidden><p><b>Ohne Vertrag als Partner führen?</b> Das ist nur für alte Partner gedacht. Neue Partner kommen über den Vertrag dazu.</p>
@@ -326,7 +326,7 @@ function spoSponsor(id){
     <div class="spo-kn" id="spoKN" hidden><input id="spoKNt" maxlength="1000" placeholder="Kurze Notiz, freiwillig"><input id="spoKNd" type="date" value="${svtHeute()}"><button class="btn sm" id="spoKNs" type="button">Eintragen</button></div>
     <div class="spo-info">${[x.email?`<a href="mailto:${svEsc(x.email)}">${svEsc(x.email)}</a>`:'',x.telefon?`<a href="tel:${svEsc(x.telefon)}">${svEsc(x.telefon)}</a>`:'',x.web?`<a href="${svEsc(/^https?:/.test(x.web)?x.web:'https://'+x.web)}" target="_blank" rel="noopener">${svEsc(x.web)}</a>`:'',[x.strasse,x.ort].filter(Boolean).map(svEsc).join(', ')].filter(Boolean).join(' · ')||'<span class="note">Noch keine Kontaktdaten.</span>'}</div>
     ${x.notiz?`<p class="note">${svEsc(x.notiz)}</p>`:''}
-    ${(()=>{ const vt=spoDarf('sponsoring:vertrag')&&typeof spoVertragLos==='function'?`<button class="btn sm ghost" id="spoVt" type="button" title="Öffnet die persönliche Präsentation der Firma zum Unterschreiben">${SVI('file')} Vertrag abschließen</button>`:'', vorn=['gespraech','angebot'].includes(x.status);
+    ${(()=>{ const vt=spoDarf('sponsoring:vertrag')&&typeof spoVertragLos==='function'?`<button class="btn sm ghost" id="spoVt" type="button" title="Paket und Bausteine wählen, Laufzeit festlegen, unterschreiben">${SVI('file')} Angebot und Vertrag</button>`:'', vorn=['gespraech','angebot'].includes(x.status);
       return `<div class="btnrow spo-akt2">${vorn?vt:''}<details class="pd-mehr spo-mehr"><summary aria-label="Mehr zu ${svEsc(x.firma)}">…</summary><div><button class="btn sm ghost" id="spoEd" type="button">Bearbeiten</button>${typeof ptStart==='function'?`<button class="btn sm ghost" id="spoTer" type="button">${SVI('cal')} Termin vorbereiten</button>`:''}${vorn?'':vt}</div></details></div>`; })()}
     <div id="spoAV">${spoAkteVertraege(id)}</div>
     ${V.length?`<h4 class="svt-h4">Ältere Verträge</h4>${V.map(v=>{ const Ds=SPO.D.filter(d=>d.vertrag===v.id); return `<div class="spo-v"><div><b>${svEsc(v.nr)} · ${svEsc(SPO_STUFE[v.stufe].t)}</b><span>${svtSL(v.beginn)}, ${v.saisons} Saison${v.saisons>1?'s':''} · ${spoEur(v.netto_saison,true)} netto je Saison · ${v.zahlung==='sepa'?'SEPA':'Rechnung'} · unterschrieben ${spoDat(v.unterschrieben_am)}</span></div>

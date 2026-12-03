@@ -698,7 +698,7 @@ function pzLos(id,k){
   const x=SPO.S.find(s=>s.id===id); if(!x)return;
   if(k==='schreiben'||k==='nachfassen'||k==='nachhaken'||k==='verlaengerung')return pzNachricht(x,k);
   if(k==='termin'&&typeof ptStart==='function')return ptStart(pzVor(x));
-  if((k==='zeigen'||k==='abschluss')&&pzDeck(x)){ const d=pzDeck(x); const u=(typeof ptLink==='function'?ptLink(d.code):svBasis()+'partner.html#d='+d.code)+(k==='abschluss'?'&s=abschluss':''); window.open(u,'_blank')||(location.href=u); return; }
+  if((k==='zeigen'||k==='abschluss')&&pzDeck(x)){ const d=pzDeck(x); const u=k==='abschluss'?svBasis()+'partner.html?reise=0&av=1&intern=1#d='+d.code:(typeof ptLink==='function'?ptLink(d.code):svBasis()+'partner.html#d='+d.code); window.open(u,'_blank')||(location.href=u); return; }
   if(k==='vertrag')return spoVertragLos(x);
   const w=pzWartet(x);
   if(k==='gegen'&&w&&PE.d.darf_gegenzeichnen)return w.hat_unterschrift_partner?peGegenzeichnen(w):peAnnehmen(w);
@@ -712,7 +712,7 @@ async function spoVertragLos(x){
   if(!x)return;
   if(typeof PD!=='undefined'&&!PD.d&&typeof pdLaden==='function'){ try{ await pdLaden(); }catch(e){} }
   const d=pzDeck(x);
-  if(d){ try{ closeOverlay(); }catch(e){} const u=(typeof ptLink==='function'?ptLink(d.code):svBasis()+'partner.html#d='+d.code)+'&s=abschluss'; window.open(u,'_blank')||(location.href=u); return; }
+  if(d){ try{ closeOverlay(); }catch(e){} const u=svBasis()+'partner.html?reise=0&av=1&intern=1#d='+d.code; window.open(u,'_blank')||(location.href=u); return; }   // 0.99.187: ein Einstieg, „Angebot und Vertrag“ (Auswahl und Vertrag auf einer Seite)
   if(typeof ptStart==='function'){ ptStart(pzVor(x)); kToast('Für '+x.firma+' gibt es noch keine Präsentation. Erst vorbereiten, dann darin unterschreiben.'); }
 }
 
