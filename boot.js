@@ -536,7 +536,9 @@ async function loadAndStart(){
   if(cached&&cached.version&&(SV.offline||cached.version===ver)){ ds=cached; }
   else if(!SV.offline&&session){
     try{ ds=await fetchDataset(session.access_token); await IDB.set('dataset',ds); }
-    catch(e){ if(String(e.message)==='kein-datenbestand'&&(SV.profile.role==='jugend'||ohneBestand)){ ds=SV_LEER(); }   // Jugendtrainer ohne Freigabe für die Erste: App startet mit leerem Datenbestand
+    // 0.99.183: Wem die Datenbank den Bestand nicht gibt (Gast, Bereichsleitung ohne Sportbereich, Jugendtrainer ohne Freigabe), startet mit leerem Bestand.
+    // Ein früher gespeicherter Stand wird dabei vom Gerät gelöscht. Nur bei den Sportrollen heißt „kein Bestand“ wirklich: noch nichts hochgeladen.
+    catch(e){ if(String(e.message)==='kein-datenbestand'&&(ohneBestand||!['admin','vorstand','planer','trainer'].includes((SV.profile&&SV.profile.role)||''))){ if(cached){ try{ await IDB.clear(); }catch(e2){} cached=null; } ds=SV_LEER(); }
     else{ if(String(e.message)==='kein-datenbestand'){ card.innerHTML='<h2>Noch keine Daten</h2><p class="sub">Der Spieler-Datenbestand wurde noch nicht hochgeladen.</p>'; showCard(); return; } if(cached){ ds=cached; SV.offline=true; } else if(/keine Antwort|Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))){ viewLogin('Die Spielerdaten kamen nicht an. Bitte die App schließen und neu öffnen.','err'); return; } else throw e; } }
   }
   if(!ds){ viewLogin('Keine Verbindung. Für den ersten Start auf diesem Gerät wird Internet gebraucht.','err'); return; }
