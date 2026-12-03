@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.185', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.186', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.186',v:'0.99.186',datum:'2026-12-03',titel:'Doppelpass: Fotos ganz zeigen und in der Seite ziehen',kurz:'Fotos im Stadionheft werden nicht mehr abgeschnitten. Du kannst sie in der Seite anfassen und verschieben, der Text weicht aus.',punkte:[{ic:'i',t:'Nichts wird abgeschnitten',d:'Jedes Foto steht ganz auf der Seite, im eigenen Format. Querformat läuft über beide Spalten, Hochformat steht in einer Spalte.'},{ic:'i',t:'Foto ziehen',d:'Seite antippen, dann das Foto anfassen: nach links, in die Mitte, nach rechts, hoch oder runter. Der Text fließt darum herum. Es geht auch mit den Knöpfen unter „Foto“ oder mit den Pfeiltasten.'}]},
   {id:'0.99.185',v:'0.99.185',datum:'2026-12-03',titel:'Bildarchiv: Schlagworte kommen zuverlässig an',kurz:'Der Vorschlag der KI trägt die Schlagworte jetzt immer ein.',punkte:[{ic:'i',r:'team',t:'Schlagworte im Vorschlag',d:'In manchen Fällen kam der Vorschlag ohne Schlagworte an. Das ist behoben.'}]},
   {id:'0.99.184',v:'0.99.184',datum:'2026-12-03',titel:'Bildarchiv: Fotos finden statt suchen',kurz:'Alle Bilder des Vereins stehen jetzt an einem Ort, mit Nummer, Beschreibung und Schlagworten. Im Spieltagsstudio reicht die Bildnummer. Dazu liegen die Seitenmuster für das Stadionheft in DIN A5 in der App.',punkte:[{ic:'i',r:'team',t:'Neue Seite „Bildarchiv“',d:'Unter Kommunikation, neben dem Studio. Suche nach Name, Beschreibung, Schlagwort, Person, Saison oder Nummer, dazu Filter für Motiv, Trikot, Mannschaft, Format und Größe.'},{ic:'i',r:'team',t:'Jedes Bild hat eine feste Nummer',d:'Im Spieltagsstudio steht unter der Motivgalerie das Feld „Bildnummer“. Nummer eingeben, das Bild ist gewählt.'},{ic:'i',r:'team',t:'Reicht das Bild für den Druck?',d:'Jedes Bild zeigt, wofür seine Pixel reichen: Poster, ganze Seite, halbe Seite, kleines Bild oder zu klein. Kleine Bilder werden angenommen und markiert.'},{ic:'i',r:'team',t:'Vorschlag für Beschreibung und Schlagworte',d:'Auf Knopfdruck schlägt die KI Beschreibung, Motiv und Schlagworte vor. Namen von Personen trägst immer du ein, gespeichert wird erst mit „Speichern“.'},{ic:'i',r:'team',t:'Löschen mit Papierkorb',d:'Gelöschte Bilder liegen zuerst im Papierkorb und lassen sich zurückholen. Endgültig löschen fragt noch einmal nach.'},{ic:'i',r:'team',t:'Heft-Layouts',d:'27 Seitenmuster für den Doppelpass in DIN A5 mit Maßen, Schriftgrößen und den Pixeln, die ein Foto dafür braucht. Der Satz des Hefts selbst bleibt vorerst, wie er ist.'}]},
   {id:'0.99.183',v:'0.99.183',datum:'2026-12-03',titel:'Rechte: Jeder sieht nur, was für ihn gedacht ist',kurz:'Scouting, Kader und Spielerdaten sehen nur noch die sportliche Leitung, das Trainerteam und wer einen Sportbereich freigegeben bekommen hat. Alle anderen haben eine aufgeräumte Startseite mit Terminen und den eigenen Bereichen.',punkte:[{ic:'i',t:'Aufgeräumte Startseite',d:'Wer keinen Sportbereich hat, sieht unter „Für dich“ die Termine, die eigenen Bereiche und den Verein.'},{ic:'i',t:'Gast ist kein Scouting mehr',d:'Die Rolle Gast und eine Funktion in einem Bereich wie Partner, Finanzen oder Studio geben keinen Blick mehr auf Spielermarkt, Merkliste, Kandidaten, Startelf und Statistik. Die Sperre sitzt in der Datenbank, ein früher geladener Stand wird vom Gerät gelöscht.',r:'admin'},{ic:'i',t:'Sportbereich freigeben',d:'Wer mit Spielerdaten arbeiten soll, bekommt unter Nutzer und Rollen den ganzen Bereich 1. Mannschaft, Kader oder Scouting. Ein einzelner Unterbereich reicht dafür nicht.',r:'admin'}]},
@@ -43269,6 +43270,94 @@ document.addEventListener('click', e => { const b = e.target && e.target.closest
   e.preventDefault(); try{ closeOverlay(); }catch(x){} setTimeout(() => { if(typeof n88Partner === 'function') n88Partner('drops'); else { SPO.view = 'drops'; goTab('sponsoring'); } }, 60); });
 
 (function(){var s=document.createElement('style');s.textContent="/* Reiter „Drops“ (svm137.js) */\n.drp-kopf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;}\n.drp-kn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.drp-kn select{min-height:40px;border-radius:12px;padding:0 10px;}\n.drp-lauf{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);}\n.drp-lauf.drp-offen{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drp-lauf.drp-bald{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drp-lauf.drp-vorbei{background:rgba(148,163,196,.12);}\n.drp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px;}\n.drp-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.drp-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.drp-t b{display:block;font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.drp-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.drp-t.drp-warn{border-color:rgba(234,179,8,.55);}\n.drp-h{margin:18px 0 8px;font-size:15px;}\n.drp-grn{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}\n.drp-gr h4{margin:0 0 6px;font-size:13px;color:var(--ink3);font-weight:700;}\n.drp-gr h4 span{float:right;font-variant-numeric:tabular-nums;}\n.drp-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}\n.drp-tab th{text-align:left;width:64px;padding:5px 0;font-weight:700;}\n.drp-tab td{padding:5px 0;display:flex;align-items:center;gap:8px;}\n.drp-tab td b{min-width:28px;text-align:right;}\n.drp-bar{display:block;height:10px;border-radius:6px;background:var(--acc,#f59e0b);width:var(--w);max-width:calc(100% - 40px);}\n.drp-tab tfoot th,.drp-tab tfoot td{border-top:1px solid var(--line2);padding-top:7px;}\n.drp-tab tfoot td{justify-content:flex-end;}\n.drp-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;}\n.drp-filter input{flex:1 1 200px;min-height:40px;border-radius:12px;padding:0 12px;}\n.drp-chips{display:flex;flex-wrap:wrap;gap:6px;}\n.drp-liste{display:flex;flex-direction:column;gap:6px;}\n.drp-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drp-z:hover{background:rgba(148,163,196,.12);}\n.drp-z-k{flex:1 1 auto;min-width:0;}\n.drp-z-k b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drp-z-k small{display:block;color:var(--ink3);font-size:12px;}\n.drp-z-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n.drp-z-t i{font-style:normal;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);}\n.drp-z-t i.weg{text-decoration:line-through;opacity:.55;}\n.drp-st{font-size:12px;color:var(--ink3);min-width:74px;text-align:right;}\n.drp-z.drp-neu .drp-st{color:#eab308;font-weight:700;}\n.drp-z.drp-storniert{opacity:.6;}\n.drp-sheet .drp-adr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 14px;padding:12px;border-radius:14px;border:1px solid var(--line2);line-height:1.5;word-break:break-word;}\n.drp-teile{display:flex;flex-direction:column;gap:8px;}\n.drp-teil{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.drp-teil small{display:block;color:var(--ink3);font-size:12px;}\n.drp-frage{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);}\n.drp-frage .btnrow{margin-top:8px;}\n.drp-txt{width:100%;font:13px/1.45 ui-monospace,monospace;}\n@media (max-width:560px){ .drp-z{flex-wrap:wrap;} .drp-z-t{justify-content:flex-start;} .drp-st{min-width:0;} }\n.drp-teil .chip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.65);font-weight:800;}\n.drp-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}\n.drp-t.drp-gut{border-color:rgba(34,197,94,.5)}\n.drp-t small br{display:block}\n@media (max-width:560px){ .drp-z-eur{order:3;min-width:0} }\n\n.drp-ti{display:flex;align-items:center;gap:8px;}.drp-ti svg{width:20px;height:20px;flex:none;}\n.drp-zeit{height:6px;border-radius:999px;background:rgba(148,163,196,.2);margin-top:8px;overflow:hidden;max-width:360px;}\n.drp-zeit i{display:block;height:100%;border-radius:999px;background:var(--acc,#f59e0b);transition:width .6s ease-out;}\n.drp .btn svg,.drp-kn .btn svg,[data-drpgo] svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.186 · Doppelpass: Fotos ohne Anschnitt, ziehen, Text weicht aus
+   Albert, 03.12.2026: „Bilder niemals abschneiden.“ und „Fotos soll man ziehen können und Text dann dynamisch weichen.“
+   - Ein Foto auf einer Textseite wird immer ganz gezeigt (Seitenverhältnis des Bildes, kein Zuschnitt mehr).
+   - Es steht über beide Spalten (s = 0), in der linken (1) oder in der rechten Spalte (2), auf beliebiger Höhe (y in mm).
+     Ohne Angabe: Querformat über beide Spalten, Hochformat und Quadrat in der rechten Spalte, jeweils oben.
+   - Der Text läuft in zwei Spalten um das Foto herum: darüber und darunter, in der freien Spalte daneben.
+   - In der Vorschau zieht man das Foto mit Maus oder Finger: links, Mitte, rechts, hoch und runter. Gespeichert wird mit der Seite
+     in daten.bild = { s, y } (274_heft_foto_lage.sql erlaubt das Feld).
+   Überschreibt hsTextTeil aus svm105.js. Alles andere (Kopf, Anzeigen, Fortsetzung, Druckdatei) bleibt, wie es ist.
+   ===================================================================== */
+const HSF = { li:15, re:109, sp:86, voll:180, luft:3.2, min:24 };
+// Seitenverhältnis des Fotos (Breite durch Höhe). Solange das Bild lädt: 3 zu 2.
+function hsfVerh(k){ const b = HS.B[k]; return b && b.w > 0 && b.h > 0 ? b.w / b.h : 1.5; }
+function hsfBuHoehe(bu, w){ return bu ? 4 + 3.5 * Math.min(2, hsUmbruch(bu, 'i', 8, w).length) + 1 : 0; }
+// Wo das Foto steht. y0: erste freie Höhe unter dem Kopf, unten: Ende des Textfelds.
+function hsfLage(d, y0, unten){ const v = hsfVerh('f:' + d.foto), L = d.bild && typeof d.bild === 'object' ? d.bild : {};
+  let s = L.s === 0 || L.s === 1 || L.s === 2 ? L.s : (v >= 1.25 ? 0 : 2);
+  const feld = s === 0 ? HSF.voll : HSF.sp, x0 = s === 2 ? HSF.re : HSF.li, frei = unten - y0;
+  let w = feld, h = w / v; const maxH = Math.max(HSF.min, Math.min(s === 0 ? 112 : 150, frei - hsfBuHoehe(d.bu, feld) - 10));
+  if(h > maxH){ h = maxH; w = h * v; }
+  const bu = hsfBuHoehe(d.bu, w); let y = typeof L.y === 'number' && isFinite(L.y) ? L.y : y0; y = Math.max(y0, Math.min(y, unten - h - bu));
+  return { s, x:x0 + (feld - w) / 2, y, w, h, bu, x0, feld }; }
+// Die Felder, in die der Text fließt: je Spalte der Teil über und der Teil unter dem Foto. tief: bis wohin die Spalten reichen.
+function hsfFelder(F, y0, tief){ const out = [];
+  [[HSF.li, 1], [HSF.re, 2]].forEach(([x, nr]) => { const drin = F && (F.s === 0 || F.s === nr);
+    if(!drin){ if(tief > y0) out.push({ x, y:y0, w:HSF.sp, h:tief - y0 }); return; }
+    const a = F.y - HSF.luft, b = F.y + F.h + F.bu + HSF.luft;
+    if(a - y0 >= 4 && Math.min(a, tief) > y0) out.push({ x, y:y0, w:HSF.sp, h:Math.min(a, tief) - y0 });
+    if(tief - b >= 4) out.push({ x, y:Math.max(b, y0), w:HSF.sp, h:tief - Math.max(b, y0) }); });
+  return out; }
+const HSF_STUMM = { t(){ return 0; } };
+hsTextTeil = function(B, s, i, C, d, y, unten, opt){ opt = opt || {};
+  if(!opt.ohneKopf) y = hsKopf(B, y, d) + 2;
+  let F = null;
+  if(d.foto){ F = hsfLage(d, y, unten); const k = 'f:' + d.foto;
+    if(HS.B[k] && HS.B[k].url) B.b(k, F.x, F.y, F.w, F.h, { fit:'contain', zieh:1, feld:[F.x0, F.feld], lage:F.s });
+    else { B.r(F.x, F.y, F.w, F.h, HS_C.flaeche); B.hin(F.x, F.y, F.w, F.h, HS.B[k] === 'x' ? 'Das Foto ließ sich nicht laden' : 'Foto wird geladen'); }
+    if(d.bu) B.abs(d.bu, F.x, F.y + F.h + 4, F.w, 'i', 8, HS_C.grau, { max:2, lh:3.5 }); }
+  const Z = opt.zeilen || hsTextZeilen(d.text, 86, 9.4), fotoEnde = F ? F.y + F.h + F.bu : y;
+  if(!Z.length){ if(opt.ende) opt.ende.y = Math.max(y - 4, F ? fotoEnde : 0); return null; }
+  if(unten - y < 12){ B.warn.push('Für den Text ist kein Platz mehr auf der Seite.'); return Z; }
+  // Kurze Texte gleichmäßig auf beide Spalten: die kleinste Tiefe suchen, bei der alles passt.
+  let tief = unten;
+  if(!hsGiessen(HSF_STUMM, Z, hsfFelder(F, y, unten)).length){ let lo = y + 12, hi = unten;
+    for(let n = 0; n < 12 && hi - lo > 1.2; n++){ const m = (lo + hi) / 2; if(hsGiessen(HSF_STUMM, Z, hsfFelder(F, y, m)).length) lo = m; else hi = m; }
+    tief = Math.min(unten, hi + 1); }
+  const rest = hsGiessen(B, Z, hsfFelder(F, y, tief)); if(opt.ende) opt.ende.y = Math.max(tief, F ? fotoEnde : 0);
+  return rest.length ? rest : null; };
+
+/* ---------- Ziehen in der Vorschau ---------- */
+const HVZ = { zug:null, bild:null };
+function hvzDarf(){ return typeof HV !== 'undefined' && HV.d && HV.d.planen && !HV.lesen && HV.ed != null && HV.entwurf && HV.entwurf.foto && (HV.d.heft || {}).status !== 'gedruckt'; }
+function hvzOp(){ const P = (HV.P || [])[HV.ed]; return P ? (P.o || []).find(q => q && q.o === 'b' && q.zieh) || null : null; }
+function hvzSeite(){ const B = shOrt(); return B ? B.querySelector('.hv-seite[data-i="' + HV.ed + '"]') : null; }
+// Griff über dem Foto: nur auf der Seite, die gerade bearbeitet wird.
+function hvzGriff(){ const B = shOrt(); if(!B) return; B.querySelectorAll('.hvz-griff').forEach(e => e.remove()); if(!hvzDarf()) return;
+  const el = hvzSeite(), q = hvzOp(); if(!el || !q) return; const g = document.createElement('div'); g.className = 'hvz-griff' + (HVZ.zug ? ' zieht' : '');
+  g.style.left = (q.x / HS.W * 100) + '%'; g.style.top = (q.y / HS.H * 100) + '%'; g.style.width = (q.w / HS.W * 100) + '%'; g.style.height = (q.h / HS.H * 100) + '%';
+  g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', 'Foto verschieben. Mit den Pfeiltasten nach oben, unten, links oder rechts.');
+  g.innerHTML = '<span>Foto ziehen</span>'; g.addEventListener('pointerdown', hvzStart); g.addEventListener('keydown', hvzTaste); g.addEventListener('click', e => e.stopPropagation()); el.appendChild(g); }
+function hvzMm(e){ const el = hvzSeite(), svg = el && el.querySelector('svg'); if(!svg) return null; const r = svg.getBoundingClientRect(); if(!r.width) return null;
+  return { x:(e.clientX - r.left) / r.width * HS.W, y:(e.clientY - r.top) / r.height * HS.H }; }
+function hvzSetzen(s, y){ const d = HV.entwurf; d.bild = { s, y:Math.round(y * 10) / 10 }; hvSetzen(); const q = hvzOp(); if(q) d.bild.y = Math.round(q.y * 10) / 10;   // die Lage, die wirklich gilt
+  const B = shOrt(); if(B){ hvBuch(B); if(typeof hvEdWarn === 'function') hvEdWarn(B); if(typeof hvHinweise === 'function') hvHinweise(B); hvzKnoepfe(B); } }
+function hvzStart(e){ if(!hvzDarf() || (e.button != null && e.button > 0)) return; const q = hvzOp(), p = hvzMm(e); if(!q || !p) return; e.preventDefault(); e.stopPropagation();
+  HVZ.zug = { dy:p.y - q.y, s:q.lage, neu:null, lief:false }; document.addEventListener('pointermove', hvzZug, { passive:false }); document.addEventListener('pointerup', hvzEnde); document.addEventListener('pointercancel', hvzEnde); }
+function hvzZug(e){ const z = HVZ.zug; if(!z) return; e.preventDefault(); const p = hvzMm(e); if(!p) return;
+  const s = p.x < 78 ? 1 : p.x > 132 ? 2 : 0; z.neu = { s, y:p.y - z.dy }; z.lief = true;
+  if(z.warte) return; z.warte = requestAnimationFrame(() => { z.warte = 0; if(HVZ.zug && z.neu) hvzSetzen(z.neu.s, z.neu.y); }); }
+function hvzEnde(){ const z = HVZ.zug; HVZ.zug = null; document.removeEventListener('pointermove', hvzZug); document.removeEventListener('pointerup', hvzEnde); document.removeEventListener('pointercancel', hvzEnde);
+  if(z && z.warte) cancelAnimationFrame(z.warte); if(z && z.neu) hvzSetzen(z.neu.s, z.neu.y); else hvzGriff(); }
+function hvzTaste(e){ if(!hvzDarf()) return; const q = hvzOp(); if(!q) return; const k = e.key; let s = q.lage, y = q.y;
+  if(k === 'ArrowUp') y -= e.shiftKey ? 10 : 3; else if(k === 'ArrowDown') y += e.shiftKey ? 10 : 3; else if(k === 'ArrowLeft') s = s === 2 ? 0 : 1; else if(k === 'ArrowRight') s = s === 1 ? 0 : 2; else return;
+  e.preventDefault(); hvzSetzen(s, y); const g = hvzSeite() && hvzSeite().querySelector('.hvz-griff'); if(g) g.focus(); }
+// Knöpfe im Bearbeiten-Feld, für alle, die nicht ziehen wollen
+function hvzKnoepfe(B){ const ed = B && B.querySelector('#hvEd'); if(!ed) return; const alt = ed.querySelector('#hvzReihe'); if(alt) alt.remove(); if(!hvzDarf()) return;
+  const weg = ed.querySelector('#hvFotoWeg'), q = hvzOp(), s = q ? q.lage : null; if(!weg) return;
+  const r = document.createElement('div'); r.id = 'hvzReihe'; r.className = 'hvz-reihe';
+  r.innerHTML = '<span class="hvz-lab">Foto steht</span>' + [[1, 'links'], [0, 'über beide Spalten'], [2, 'rechts']].map(x => `<button type="button" class="btn ghost${s === x[0] ? ' on' : ''}" data-hvz-s="${x[0]}" aria-pressed="${s === x[0]}">${x[1]}</button>`).join('')
+    + '<button type="button" class="btn ghost" id="hvzOben">ganz nach oben</button><p class="note">Du kannst das Foto auch in der Seite anfassen und ziehen. Der Text weicht aus. Das Foto wird nie abgeschnitten.</p>';
+  (weg.closest('.sh-akt') || weg.parentNode).insertAdjacentElement('afterend', r);
+  r.querySelectorAll('[data-hvz-s]').forEach(b => b.onclick = () => { const o = hvzOp(); hvzSetzen(+b.dataset.hvzS, o ? o.y : 0); });
+  r.querySelector('#hvzOben').onclick = () => { const o = hvzOp(); hvzSetzen(o ? o.lage : 0, 0); }; }
+if(typeof hvBuch === 'function'){ const _b = hvBuch; hvBuch = function(B){ const r = _b.apply(this, arguments); try{ hvzGriff(); }catch(e){} return r; }; }
+if(typeof hvEditor === 'function'){ const _e = hvEditor; hvEditor = function(B){ const r = _e.apply(this, arguments); try{ hvzKnoepfe(B); hvzGriff(); }catch(e){} return r; }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Doppelpass: Foto in der Vorschau anfassen und ziehen (svm138.js) */\n.hv-seite{position:relative}\n.hvz-griff{position:absolute;box-sizing:border-box;border:2px dashed rgba(229,112,41,.85);border-radius:3px;cursor:grab;touch-action:none;display:flex;align-items:flex-end;justify-content:center;z-index:3}\n.hvz-griff span{background:#e57029;color:#fff;font:600 11px/1 system-ui,sans-serif;padding:4px 8px;border-radius:999px;margin-bottom:6px;pointer-events:none;white-space:nowrap}\n.hvz-griff:hover,.hvz-griff:focus-visible{border-style:solid;outline:none;box-shadow:0 0 0 3px rgba(229,112,41,.25)}\n.hvz-griff.zieht{cursor:grabbing;border-style:solid}\n.hvz-reihe{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}\n.hvz-reihe .hvz-lab{font-weight:600;margin-right:2px}\n.hvz-reihe .btn.on{background:#263d8f;color:#fff;border-color:#263d8f}\n.hvz-reihe .note{flex-basis:100%;margin:2px 0 0}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.183 · Ohne Spielerdaten: Gäste und Bereichsleitungen sehen kein Scouting mehr (275_rechte_gast_dicht.sql)
    Albert, 03.12.2026: „Jeder darf nur das sehen, was für ihn vorgesehen ist. Das ist ultra wichtig.“
