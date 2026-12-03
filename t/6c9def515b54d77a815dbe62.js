@@ -1,0 +1,533 @@
+if(typeof shHomeKarte === 'function'){ const _hk = shHomeKarte; shHomeKarte = async function(){ const r = await _hk.apply(this, arguments);
+  try{ const k = document.getElementById('shHome'), x = SH.hin; if(k && x && x.id && !k.querySelector('.sh-lesen')){ const akt = k.querySelector('.sh-akt');
+      if(akt){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sh-lesen'; b.textContent = 'Doppelpass anschauen'; b.onclick = () => hvaAnschauen(x.id); akt.prepend(b);
+        akt.querySelectorAll('#shHomeHeft, #shHomeAuf').forEach(e => e.classList.add('ghost')); } } }catch(e){}
+  return r; }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Doppelpass anschauen und Artikel hineinziehen (svm136.js) */\n.sh-lesen{font-weight:800;}\n.hva-gross{min-height:52px;font-size:16px;}\n.sh-akt .sh-lesen{flex:1 1 220px;}\n/* Leseansicht: ruhig, große Pfeile auch am Handy */\n.hv.lesen .hv-buehne{grid-template-columns:64px minmax(0,1fr) 64px;gap:10px;}\n.hv.lesen .hv-nav{width:64px;height:88px;font-size:44px;border-width:2px;}\n.hv.lesen .hv-seite[data-i]{cursor:default;}\n.hv.lesen .hv-ed{display:none;}\n.hv.lesen .hv-leiste .hv-ch{min-width:44px;height:48px;font-size:16px;}\n.hv.lesen .hv-wo{font-size:17px;font-weight:750;margin:14px 0 10px;}\n@media (max-width:560px){\n  .hv.lesen .hv-buehne{grid-template-columns:1fr 1fr;grid-template-areas:\"buch buch\" \"vor weiter\";gap:12px;}\n  .hv.lesen .hv-buehne .hv-buch{grid-area:buch;}\n  .hv.lesen .hv-buehne #hvVor{grid-area:vor;display:grid;width:auto;height:64px;}\n  .hv.lesen .hv-buehne #hvWeiter{grid-area:weiter;display:grid;width:auto;height:64px;}\n}\n/* Vollbild */\n#hvHaupt.voll{position:fixed;inset:0;z-index:56;margin:0;padding:12px 12px 16px;overflow:auto;background:var(--bg,#05070c);align-content:start;}\n#hvHaupt.voll .hv-buch{max-width:min(1200px,calc((100vh - 190px) * 1.414));}\n#hvHaupt.voll .hv-buch.einzel{max-width:min(640px,max(300px,calc((100vh - 190px) * .707)));}\n.hva-vollzu{display:none;justify-self:end;min-height:48px;min-width:120px;font-size:16px;}\n#hvHaupt.voll .hva-vollzu{display:inline-flex;align-items:center;justify-content:center;}\nhtml.hva-voll body{overflow:hidden;}\n/* Artikel hineinziehen */\n.hva-zone{margin:12px 0 0;padding:16px;border:2px dashed var(--line);border-radius:14px;text-align:center;font-size:16px;font-weight:650;color:var(--ink2);cursor:pointer;min-height:56px;display:grid;place-items:center;}\n.hva-zone:hover,.hva-zone:focus-visible{border-color:var(--brand);color:var(--ink);outline:none;}\n.hva-zone.hva-an{border-color:var(--brand);background:rgba(90,130,255,.12);color:var(--ink);}\n.hv-seite.hva-ziel{outline:4px solid var(--brand);outline-offset:3px;}\n#hvHaupt.hva-an{outline:3px dashed var(--brand);outline-offset:4px;border-radius:12px;}\n.hva-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 0;padding:12px 14px;font-size:16px;}\n.hva-bar>span{flex:1 1 240px;}\n.hva-bar .btn{min-height:48px;}\n.hva-warn{color:#b45309;}\n@media (prefers-reduced-motion:reduce){ .hva-zone{transition:none;} }\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.178 · Reiter „Drops“ im Partner-Bereich
+   Albert, 27.11.2026: Albert und Lukas sehen alle Vorbestellungen der Drops in der App, ohne ins Shop-Backoffice zu müssen,
+   und wissen genau, was bestellt werden muss. Nach dem Ende kommt einmal eine Zusammenfassung (270_drops_reiter.sql).
+   - Sehen darf, wer im Shop-Backoffice darf: Admin oder Recht „shop“ (geprüft auf dem Server über shop.pruefen).
+   - Daten: app_drops() (Liste), shop_bo_vorbestellungen(slug) (Drop, Größen, Bestellungen), shop_bo_vorbestellung_status(id, status).
+   - Adresse, Handy und E-Mail stehen nur in der Einzelansicht und in der CSV-Datei, nie in Liste, Mitteilung oder Konsole.
+   ===================================================================== */
+const DRP = { drops:null, slug:null, d:null, q:'', st:'alle', fehler:'', uhr:null, geladen:0 };
+const DRP_ERW = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+const DRP_ST = { neu:'Neu', bestaetigt:'Bestätigt', storniert:'Storniert' };
+function drpDarf(){ return svRole() === 'admin' || (typeof svDarf === 'function' && svDarf('shop') === true); }
+function drpEur(c){ return ((Number(c) || 0) / 100).toLocaleString('de-DE', { style:'currency', currency:'EUR' }); }
+function drpKind(g){ return /^[0-9]+$/.test(String(g || '')); }
+function drpGrName(g){ return drpKind(g) ? 'Kinder ' + g : String(g || ''); }
+function drpZeit(t){ const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) + ' Uhr'; }
+function drpRest(ms){ if(ms <= 0) return ''; const m = Math.round(ms / 60000), t = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return t ? `${t} Tag${t > 1 ? 'e' : ''} ${h} Std.` : h ? `${h} Std. ${mm} Min.` : `${mm} Min.`; }
+
+/* Stand eines Drops: noch nicht offen, offen, vorbei */
+function drpFortschritt(dr){ const a = new Date(dr.start_at).getTime(), e = new Date(dr.ende_at).getTime(), j = Date.now() + (DRP.versatz || 0); return e > a ? Math.max(0, Math.min(100, Math.round((j - a) / (e - a) * 100))) : 100; }
+function drpStand(dr){ const jetzt = Date.now() + (DRP.versatz || 0), a = new Date(dr.start_at).getTime(), e = new Date(dr.ende_at).getTime();
+  if(jetzt < a) return { k:'bald', t:'Startet ' + drpZeit(dr.start_at), rest:drpRest(a - jetzt) };
+  if(jetzt < e) return { k:'offen', t:'Läuft', rest:drpRest(e - jetzt) };
+  return { k:'vorbei', t:'Vorbei seit ' + drpZeit(dr.ende_at), rest:'' }; }
+
+/* Größen zählen (ohne Stornierte), Erwachsene und Kinder getrennt, Umsatz nach Preis je Art */
+function drpZaehlen(D){ const L = (D && D.liste) || [], dr = (D && D.drop) || {}, g = {};
+  L.forEach(v => { if(v.status !== 'storniert') g[v.groesse] = (g[v.groesse] || 0) + 1; });
+  const pk = Number(dr.preis_kinder_cent) || Number(dr.preis_cent) || 0, pe = Number(dr.preis_cent) || 0;
+  const erw = DRP_ERW.filter(x => g[x]).map(x => [x, g[x]]).concat(Object.keys(g).filter(x => !drpKind(x) && !DRP_ERW.includes(x)).sort().map(x => [x, g[x]]));
+  const kind = Object.keys(g).filter(drpKind).sort((a, b) => a - b).map(x => [x, g[x]]);
+  const nE = erw.reduce((s, x) => s + x[1], 0), nK = kind.reduce((s, x) => s + x[1], 0);
+  return { erw, kind, nE, nK, n:nE + nK, umsatz:nE * pe + nK * pk, uE:nE * pe, uK:nK * pk,
+    personen:new Set(L.filter(v => v.status !== 'storniert').map(drpPersonKey)).size,
+    auftraege:new Set(L.filter(v => v.status !== 'storniert').map(v => v.auftrag || v.id)).size,
+    neu:L.filter(v => v.status === 'neu').length }; }
+
+/* Text für den Lieferanten, ohne Namen */
+function drpLieferText(D){ const Z = drpZaehlen(D), dr = D.drop || {};
+  const z = [`${dr.titel || 'Drop'}: ${Z.n} Teile`];
+  if(Z.erw.length) z.push('', `Erwachsene (${Z.nE}):`, ...Z.erw.map(([g, n]) => `${g}: ${n}`));
+  if(Z.kind.length) z.push('', `Kinder (${Z.nK}):`, ...Z.kind.map(([g, n]) => `${g}: ${n}`));
+  return z.join('\n'); }
+
+/* Preis je Teil: Kindergrößen zum Kinderpreis, sonst Erwachsenenpreis */
+function drpPreis(v, dr){ dr = dr || (DRP.d && DRP.d.drop) || {}; const pe = Number(dr.preis_cent) || 0; return drpKind(v.groesse) ? (Number(dr.preis_kinder_cent) || pe) : pe; }
+/* Wer hat wie viel: alle Teile einer Person zusammen (gleiche E-Mail, sonst gleicher Name), neueste Person oben */
+function drpPersonKey(v){ return String(v.email || '').trim().toLowerCase() || ('n:' + String(v.name || '').trim().toLowerCase()); }
+function drpPersonen(L){ const m = new Map();
+  (L || []).forEach(v => { const k = drpPersonKey(v); if(!m.has(k)) m.set(k, []); m.get(k).push(v); });
+  const A = [...m.values()].map(t => t.sort((a, b) => (a.nr || 0) - (b.nr || 0)));
+  A.sort((a, b) => String(b[b.length - 1].created_at).localeCompare(String(a[a.length - 1].created_at)));
+  return A; }
+/* Bestellungen nach Auftrag zusammenfassen: Teile einer gemeinsamen Bestellung stehen zusammen */
+function drpAuftraege(L){ const m = new Map();
+  (L || []).forEach(v => { const k = v.auftrag || v.id; if(!m.has(k)) m.set(k, []); m.get(k).push(v); });
+  const A = [...m.values()].map(t => t.sort((a, b) => (a.nr || 0) - (b.nr || 0)));
+  A.sort((a, b) => String(b[0].created_at).localeCompare(String(a[0].created_at)));
+  return A; }
+function drpPasst(t){ const q = DRP.q.trim().toLowerCase();
+  if(DRP.st !== 'alle' && !t.some(v => v.status === DRP.st)) return false;
+  if(!q) return true;
+  return t.some(v => String(v.name || '').toLowerCase().includes(q) || String(v.nr) === q.replace(/^nr\.?\s*/, '') || String(v.ort || '').toLowerCase().includes(q)); }
+
+async function drpLaden(neu){
+  if(!DRP.drops || neu){ DRP.drops = await svtRpc('app_drops', {}); }
+  if(!DRP.slug || !DRP.drops.some(x => x.slug === DRP.slug)){ const of = DRP.drops.find(x => drpStand(x).k === 'offen'); DRP.slug = (of || DRP.drops[0] || {}).slug || null; }
+  if(DRP.drops[0] && DRP.drops[0].jetzt) DRP.versatz = new Date(DRP.drops[0].jetzt).getTime() - Date.now();
+  DRP.d = DRP.slug ? await svtRpc('shop_bo_vorbestellungen', { p_slug:DRP.slug }) : null;
+  DRP.geladen = Date.now(); }
+
+async function drpRender(B){
+  if(!drpDarf()){ B.innerHTML = '<div class="card"><div class="empty">Die Drops sehen Admins und wer den Shop betreut.</div></div>'; return; }
+  if(!DRP.d) B.innerHTML = '<div class="card"><div class="empty">Lade Drops …</div></div>';
+  try{ await drpLaden(!DRP.drops); DRP.fehler = ''; }catch(e){ DRP.fehler = (e && e.message) || String(e); }
+  if(SPO.view !== 'drops' || !B.isConnected) return;
+  drpZeichnen(B); drpUhr(B); }
+
+function drpZeichnen(B){
+  if(DRP.fehler){ B.innerHTML = `<div class="card"><div class="empty">⚠️ ${svEsc(DRP.fehler)}</div><div class="btnrow"><button type="button" class="btn ghost" id="drpNochmal">Noch einmal laden</button></div></div>`;
+    B.querySelector('#drpNochmal').onclick = () => { DRP.drops = null; drpRender(B); }; return; }
+  if(!DRP.d || !DRP.d.drop){ B.innerHTML = '<div class="card"><div class="empty">Noch kein Drop angelegt.</div></div>'; return; }
+  const D = DRP.d, dr = D.drop, S = drpStand(dr), Z = drpZaehlen(D), A = drpPersonen(D.liste).filter(drpPasst);
+  const tab = (titel, R, n) => R.length ? `<div class="drp-gr"><h4>${titel} <span>${n}</span></h4><table class="drp-tab"><tbody>${R.map(([g, k]) => `<tr><th>${svEsc(g)}</th><td><span class="drp-bar" style="--w:${Math.max(6, Math.round(k / Math.max(1, ...R.map(x => x[1])) * 100))}%"></span><b>${k}</b></td></tr>`).join('')}</tbody><tfoot><tr><th>Summe</th><td><b>${n}</b></td></tr></tfoot></table></div>` : '';
+  const zeile = t => { const v = t[0], st = t.every(x => x.status === 'storniert') ? 'storniert' : t.some(x => x.status === 'neu') ? 'neu' : 'bestaetigt',
+      aktiv = t.filter(x => x.status !== 'storniert'), summe = aktiv.reduce((n, x) => n + drpPreis(x, dr), 0);
+    return `<button type="button" class="drp-z drp-${st}" data-drpa="${svEsc(drpPersonKey(v))}"><span class="drp-z-k"><b>${svEsc(v.name)}</b><small>${aktiv.length} ${aktiv.length === 1 ? 'Teil' : 'Teile'} · Nr. ${t.map(x => x.nr).join(', ')} · ${svEsc(drpZeit(t[t.length - 1].created_at))}</small></span>
+      <span class="drp-z-eur">${drpEur(summe)}</span>
+      <span class="drp-z-t">${t.map(x => `<i class="${x.status === 'storniert' ? 'weg' : ''}">${svEsc(drpGrName(x.groesse))}</i>`).join('')}</span><span class="drp-st">${DRP_ST[st]}</span></button>`; };
+  const wahl = (DRP.drops || []).length > 1 ? `<select id="drpWahl" aria-label="Drop wählen">${DRP.drops.map(x => `<option value="${svEsc(x.slug)}"${x.slug === DRP.slug ? ' selected' : ''}>${svEsc(x.titel)}</option>`).join('')}</select>` : '';
+  B.innerHTML = `<div class="card drp">
+    <div class="drp-kopf"><div><h3 class="trh drp-ti">${(typeof SVI === 'function' ? SVI('layers') : '')} ${svEsc(dr.titel)}</h3><p class="note"><span class="drp-lauf drp-${S.k}">${svEsc(S.t)}</span>${S.rest ? ` · noch <b id="drpRest">${svEsc(S.rest)}</b>${S.k === 'offen' ? ' bis Ende ' + svEsc(drpZeit(dr.ende_at)) : ''}` : ''}</p>${S.k === 'offen' ? `<div class="drp-zeit" role="progressbar" aria-label="Zeit des Drops" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${drpFortschritt(dr)}"><i id="drpZeitBalken" style="width:${drpFortschritt(dr)}%"></i></div>` : ''}</div>
+      <div class="drp-kn">${wahl}<button type="button" class="btn ghost" id="drpNeu" title="Neu laden">${(typeof SVI === 'function' ? SVI('refresh') : '')} Neu laden</button></div></div>
+    <div class="drp-k">
+      <div class="drp-t"><span>Teile</span><b>${Z.n}</b><small>${Z.nE} Erwachsene · ${Z.nK} Kinder</small></div>
+      <div class="drp-t"><span>Besteller</span><b>${Z.personen}</b><small>Ø ${drpEur(Z.personen ? Z.umsatz / Z.personen : 0)} je Person</small></div>
+      <div class="drp-t drp-gut"><span>Einnahmen gesamt</span><b>${drpEur(Z.umsatz)}</b><small>${Z.nE} × ${drpEur(dr.preis_cent)} = ${drpEur(Z.uE)}${Z.nK ? `<br>${Z.nK} × ${drpEur(dr.preis_kinder_cent || dr.preis_cent)} = ${drpEur(Z.uK)}` : ''}</small></div>
+      <div class="drp-t${Z.neu ? ' drp-warn' : ''}"><span>Noch nicht bestätigt</span><b>${Z.neu}</b><small>${Z.neu ? 'Teile im Stand „Neu“' : 'alles bestätigt'}</small></div>
+    </div>
+    <h4 class="drp-h">Was bestellen wir?</h4>
+    ${Z.n ? `<div class="drp-grn">${tab('Erwachsene', Z.erw, Z.nE)}${tab('Kinder', Z.kind, Z.nK)}</div>
+      <div class="btnrow"><button type="button" class="btn" id="drpKopie">${(typeof SVI === 'function' ? SVI('copy') : '')} Kopieren für den Lieferanten</button><button type="button" class="btn ghost" id="drpCsv">${typeof SVI === 'function' ? SVI('download') : '⬇'} CSV mit allen Bestellungen</button></div>`
+      : '<p class="note">Noch keine Vorbestellung. Sobald jemand bestellt, steht es hier, und Albert und Lukas bekommen eine Mitteilung.</p>'}
+    <h4 class="drp-h">Wer hat wie viel?</h4>
+    <div class="drp-filter"><input type="search" id="drpQ" placeholder="Name, Ort oder Nummer" value="${svEsc(DRP.q)}" aria-label="Bestellungen durchsuchen">
+      <div class="drp-chips" role="group" aria-label="Stand">${[['alle', 'Alle'], ['neu', 'Neu'], ['bestaetigt', 'Bestätigt'], ['storniert', 'Storniert']].map(([k, l]) => `<button type="button" class="chip${DRP.st === k ? ' on' : ''}" data-drpst="${k}" aria-pressed="${DRP.st === k}">${l}</button>`).join('')}</div></div>
+    <div class="drp-liste">${A.length ? A.map(zeile).join('') : `<p class="note">${(D.liste || []).length ? 'Nichts gefunden.' : 'Noch keine Bestellungen.'}</p>`}</div>
+  </div>`;
+  const w = B.querySelector('#drpWahl'); if(w) w.onchange = () => { DRP.slug = w.value; DRP.d = null; drpRender(B); };
+  B.querySelector('#drpNeu').onclick = () => { DRP.drops = null; drpRender(B); };
+  const k = B.querySelector('#drpKopie'); if(k) k.onclick = () => drpKopieren(drpLieferText(D));
+  const c = B.querySelector('#drpCsv'); if(c) c.onclick = () => drpCsv(D);
+  const q = B.querySelector('#drpQ'); q.oninput = () => { DRP.q = q.value; const p = q.selectionStart; drpZeichnen(B); const n = B.querySelector('#drpQ'); n.focus(); try{ n.setSelectionRange(p, p); }catch(e){} };
+  B.querySelectorAll('[data-drpst]').forEach(b => b.onclick = () => { DRP.st = b.dataset.drpst; drpZeichnen(B); });
+  B.querySelectorAll('[data-drpa]').forEach(b => b.onclick = () => drpDetail(b.dataset.drpa, B)); }
+
+/* Restzeit läuft mit, alle zwei Minuten kommen neue Bestellungen dazu (nie während ein Fenster offen ist oder jemand tippt) */
+function drpUhr(B){ clearInterval(DRP.uhr);
+  DRP.uhr = setInterval(() => {
+    if(SPO.view !== 'drops' || !B.isConnected){ clearInterval(DRP.uhr); return; }
+    const r = B.querySelector('#drpRest'); if(r && DRP.d && DRP.d.drop){ const S = drpStand(DRP.d.drop); if(S.rest) r.textContent = S.rest; const zb = B.querySelector('#drpZeitBalken'); if(zb){ const pz = drpFortschritt(DRP.d.drop); zb.style.width = pz + '%'; zb.parentElement.setAttribute('aria-valuenow', pz); } }
+    if(Date.now() - DRP.geladen > 120000 && !document.hidden && !document.querySelector('#overlay.open') && document.activeElement?.id !== 'drpQ'){
+      DRP.geladen = Date.now(); drpLaden(true).then(() => { if(SPO.view === 'drops' && B.isConnected && !document.querySelector('#overlay.open')) drpZeichnen(B); }).catch(() => {}); }
+  }, 20000); }
+
+async function drpKopieren(txt){
+  try{ await navigator.clipboard.writeText(txt); kToast('✓ Kopiert'); }
+  catch(e){ const M = svModal(`<div class="drp-sheet"><h2>Text für den Lieferanten</h2><p class="msub">Markieren und kopieren.</p><textarea readonly rows="12" class="drp-txt">${svEsc(txt)}</textarea></div>`);
+    const t = M.querySelector('textarea'); t.focus(); t.select(); } }
+
+function drpCsv(D){ const z = v => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+  const kopf = ['Nr.', 'Bestellung', 'Datum', 'Name', 'Straße', 'PLZ', 'Ort', 'Handy', 'E-Mail', 'Größe', 'Art', 'Preis', 'Stand'];
+  const nr = new Map(); drpAuftraege(D.liste).slice().reverse().forEach((t, i) => nr.set(t[0].auftrag || t[0].id, i + 1));
+  const L = (D.liste || []).slice().sort((a, b) => (a.nr || 0) - (b.nr || 0));
+  const zeilen = L.map(v => [v.nr, nr.get(v.auftrag || v.id), drpZeit(v.created_at), v.name, v.strasse, v.plz, v.ort, v.handy, v.email, v.groesse, drpKind(v.groesse) ? 'Kinder' : 'Erwachsene', (drpPreis(v, D.drop) / 100).toFixed(2).replace('.', ','), DRP_ST[v.status] || v.status].map(z).join(';'));
+  const txt = '﻿' + [kopf.map(z).join(';')].concat(zeilen).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type:'text/csv;charset=utf-8' }));
+  a.download = 'drop-' + (D.drop.slug || 'vorbestellungen') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+/* Einzelansicht: Adresse und Kontakt nur hier; Stand je Teil ändern, Storno nur mit Rückfrage im Fenster */
+function drpDetail(key, B){
+  const t = (DRP.d.liste || []).filter(v => drpPersonKey(v) === key).sort((a, b) => (a.nr || 0) - (b.nr || 0)); if(!t.length) return;
+  const v = t[0];
+  const M = svModal(`<div class="drp-sheet"><h2>${svEsc(v.name)}</h2><p class="msub">${t.filter(x => x.status !== 'storniert').length} ${t.filter(x => x.status !== 'storniert').length === 1 ? 'Teil' : 'Teile'} · zusammen <b>${drpEur(t.filter(x => x.status !== 'storniert').reduce((n, x) => n + drpPreis(x), 0))}</b> · zuerst bestellt ${svEsc(drpZeit(v.created_at))}</p>
+    <div class="drp-adr"><div>${svEsc(v.strasse)}<br>${svEsc(v.plz)} ${svEsc(v.ort)}</div>
+      <div><a href="tel:${svEsc(String(v.handy || '').replace(/[^0-9+]/g, ''))}">${svEsc(v.handy)}</a><br><a href="mailto:${svEsc(v.email)}">${svEsc(v.email)}</a></div></div>
+    <div class="drp-teile">${t.map((x, i) => `<div class="drp-teil" data-drpid="${svEsc(x.id)}"><div><b>${svEsc(drpGrName(x.groesse))}</b><small>${drpEur(drpPreis(x))} · Nr. ${x.nr}${t.length > 1 ? ` · Teil ${i + 1} von ${t.length}` : ''}</small></div>
+      <div class="drp-chips">${['neu', 'bestaetigt', 'storniert'].map(s => `<button type="button" class="chip${x.status === s ? ' on' : ''}" data-drps="${s}" aria-pressed="${x.status === s}">${DRP_ST[s]}</button>`).join('')}</div></div>`).join('')}</div>
+    ${t.length > 1 && t.some(x => x.status === 'neu') ? '<div class="btnrow"><button type="button" class="btn" id="drpAlleOk">Alle Teile bestätigen</button></div>' : ''}
+    <p class="drp-frage" id="drpFrage" hidden></p></div>`);
+  const setzen = async (ids, s) => { try{ for(const id of ids) await svtRpc('shop_bo_vorbestellung_status', { p_id:id, p_status:s });
+      ids.forEach(id => { const x = DRP.d.liste.find(y => y.id === id); if(x) x.status = s; });
+      kToast(s === 'storniert' ? '✓ Storniert' : '✓ Gespeichert'); closeOverlay(); drpZeichnen(B); }
+    catch(e){ kToast('⚠️ ' + ((e && e.message) || e)); } };
+  M.querySelectorAll('[data-drpid]').forEach(row => row.querySelectorAll('[data-drps]').forEach(b => b.onclick = () => {
+    const id = row.dataset.drpid, s = b.dataset.drps, x = t.find(y => y.id === id); if(!x || x.status === s) return;
+    if(s !== 'storniert') return setzen([id], s);
+    const f = M.querySelector('#drpFrage'); f.hidden = false;
+    f.innerHTML = `Teil ${svEsc(drpGrName(x.groesse))} (Nr. ${x.nr}) wirklich stornieren? Es zählt dann nicht mehr mit. <span class="btnrow"><button type="button" class="btn danger" id="drpJa">Ja, stornieren</button><button type="button" class="btn ghost" id="drpNein">Nein</button></span>`;
+    f.querySelector('#drpJa').onclick = () => setzen([id], 'storniert'); f.querySelector('#drpNein').onclick = () => { f.hidden = true; }; }));
+  const alle = M.querySelector('#drpAlleOk'); if(alle) alle.onclick = () => setzen(t.filter(x => x.status === 'neu').map(x => x.id), 'bestaetigt'); }
+
+/* Reiter im Partner-Bereich (wie die Shop-Finanzen nur für Berechtigte), Gruppe „Übersicht“ */
+if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'start'); if(g && !g[2].includes('drops')) g[2].push('drops'); }
+{ const _sr137 = spoRender; spoRender = async function(){ const r = await _sr137.apply(this, arguments);
+  try{ const seg = document.querySelector('#panel-sponsoring .spo-seg');
+    if(seg && drpDarf() && !seg.querySelector('[data-spov="drops"]')){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.spov = 'drops'; b.textContent = 'Drops';
+      if(SPO.view === 'drops') b.classList.add('on');
+      const nach = seg.querySelector('[data-spov="termine"]') || seg.querySelector('[data-spov="zentrale"]'); if(nach && nach.nextSibling) seg.insertBefore(b, nach.nextSibling); else seg.appendChild(b);
+      b.onclick = () => { SPO.view = 'drops'; seg.querySelectorAll('[data-spov]').forEach(x => x.classList.toggle('on', x === b)); spoBody(); }; } }catch(e){ console.warn('Drops', e); }
+  return r; }; }
+{ const _sb137 = spoBody; spoBody = function(){ if(SPO.view === 'drops'){ const B = document.getElementById('spoB'); if(B) drpRender(B); try{ if(typeof s120Zeig === 'function') s120Zeig(); }catch(e){} return; } return _sb137.apply(this, arguments); }; }
+
+/* Adresse #drops (aus der Mitteilung) öffnet den Reiter */
+function drpAusAdresse(h){ if(!/^#?drops$/.test(String(h || ''))) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate');
+    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ if(drpDarf() && typeof n88Partner === 'function') n88Partner('drops'); }
+    else if(Date.now() - t0 < 60000) setTimeout(los, 400); };
+  los(); return true; }
+if(typeof svZiel === 'function'){ const _z137 = svZiel; svZiel = function(h){ if(drpAusAdresse(h)) return Promise.resolve(true); return _z137.apply(this, arguments); }; }
+window.addEventListener('hashchange', () => { if(location.hash === '#drops'){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} drpAusAdresse('drops'); } });
+
+/* Mitteilungen zu Vorbestellungen und zum Drop-Ende: Knopf direkt zur Bestellübersicht statt „Adminbereich“ */
+if(typeof svzInhalt === 'function'){ const _zi137 = svzInhalt; svzInhalt = async function(m){ const x = await _zi137.apply(this, arguments);
+  const d = (m && m.data) || {};
+  if((d.shop === 'vorbestellung' || d.shop === 'drop_abschluss') && drpDarf()) x.knopf = `<button class="btn" type="button" data-drpgo="1">${(typeof SVI === 'function' ? SVI('layers') : '')} Zur Bestellübersicht</button>`;
+  return x; }; }
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-drpgo]'); if(!b) return;
+  e.preventDefault(); try{ closeOverlay(); }catch(x){} setTimeout(() => { if(typeof n88Partner === 'function') n88Partner('drops'); else { SPO.view = 'drops'; goTab('sponsoring'); } }, 60); });
+
+(function(){var s=document.createElement('style');s.textContent="/* Reiter „Drops“ (svm137.js) */\n.drp-kopf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;}\n.drp-kn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.drp-kn select{min-height:40px;border-radius:12px;padding:0 10px;}\n.drp-lauf{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);}\n.drp-lauf.drp-offen{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drp-lauf.drp-bald{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drp-lauf.drp-vorbei{background:rgba(148,163,196,.12);}\n.drp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px;}\n.drp-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.drp-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.drp-t b{display:block;font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.drp-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.drp-t.drp-warn{border-color:rgba(234,179,8,.55);}\n.drp-h{margin:18px 0 8px;font-size:15px;}\n.drp-grn{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}\n.drp-gr h4{margin:0 0 6px;font-size:13px;color:var(--ink3);font-weight:700;}\n.drp-gr h4 span{float:right;font-variant-numeric:tabular-nums;}\n.drp-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}\n.drp-tab th{text-align:left;width:64px;padding:5px 0;font-weight:700;}\n.drp-tab td{padding:5px 0;display:flex;align-items:center;gap:8px;}\n.drp-tab td b{min-width:28px;text-align:right;}\n.drp-bar{display:block;height:10px;border-radius:6px;background:var(--acc,#f59e0b);width:var(--w);max-width:calc(100% - 40px);}\n.drp-tab tfoot th,.drp-tab tfoot td{border-top:1px solid var(--line2);padding-top:7px;}\n.drp-tab tfoot td{justify-content:flex-end;}\n.drp-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;}\n.drp-filter input{flex:1 1 200px;min-height:40px;border-radius:12px;padding:0 12px;}\n.drp-chips{display:flex;flex-wrap:wrap;gap:6px;}\n.drp-liste{display:flex;flex-direction:column;gap:6px;}\n.drp-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drp-z:hover{background:rgba(148,163,196,.12);}\n.drp-z-k{flex:1 1 auto;min-width:0;}\n.drp-z-k b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drp-z-k small{display:block;color:var(--ink3);font-size:12px;}\n.drp-z-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n.drp-z-t i{font-style:normal;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);}\n.drp-z-t i.weg{text-decoration:line-through;opacity:.55;}\n.drp-st{font-size:12px;color:var(--ink3);min-width:74px;text-align:right;}\n.drp-z.drp-neu .drp-st{color:#eab308;font-weight:700;}\n.drp-z.drp-storniert{opacity:.6;}\n.drp-sheet .drp-adr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 14px;padding:12px;border-radius:14px;border:1px solid var(--line2);line-height:1.5;word-break:break-word;}\n.drp-teile{display:flex;flex-direction:column;gap:8px;}\n.drp-teil{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.drp-teil small{display:block;color:var(--ink3);font-size:12px;}\n.drp-frage{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);}\n.drp-frage .btnrow{margin-top:8px;}\n.drp-txt{width:100%;font:13px/1.45 ui-monospace,monospace;}\n@media (max-width:560px){ .drp-z{flex-wrap:wrap;} .drp-z-t{justify-content:flex-start;} .drp-st{min-width:0;} }\n.drp-teil .chip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.65);font-weight:800;}\n.drp-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}\n.drp-t.drp-gut{border-color:rgba(34,197,94,.5)}\n.drp-t small br{display:block}\n@media (max-width:560px){ .drp-z-eur{order:3;min-width:0} }\n\n.drp-ti{display:flex;align-items:center;gap:8px;}.drp-ti svg{width:20px;height:20px;flex:none;}\n.drp-zeit{height:6px;border-radius:999px;background:rgba(148,163,196,.2);margin-top:8px;overflow:hidden;max-width:360px;}\n.drp-zeit i{display:block;height:100%;border-radius:999px;background:var(--acc,#f59e0b);transition:width .6s ease-out;}\n.drp .btn svg,.drp-kn .btn svg,[data-drpgo] svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Beta 0.99.183 · Ohne Spielerdaten: Gäste und Bereichsleitungen sehen kein Scouting mehr (275_rechte_gast_dicht.sql)
+   Albert, 03.12.2026: „Jeder darf nur das sehen, was für ihn vorgesehen ist. Das ist ultra wichtig.“
+   Anlass: Ein Gast mit einer Funktion im Bereich Finanzen sah auf der Startseite Startelf, Merkliste, Kandidaten und den Spielermarkt.
+   Die Sperre sitzt in der Datenbank: Den Datenbestand bekommt nur noch, wer eine Sportrolle oder einen ganzen Sportbereich hat.
+   Alle anderen starten mit leerem Bestand (boot.js, Version 'leer'), so wie Spieler und Helfer seit 0.99.23.
+   Dieses Modul räumt für sie die Oberfläche auf, damit dort keine leeren Scouting-Karten und toten Wege stehen:
+   - Startseite: kein Cockpit, keine Scouting-Listen, keine Schnellsuche, keine Scouting-Zentrale
+   - „Für dich“: Termine, die eigenen Bereiche (Partner, Spieltagsstudio, Organisation, Kasse), Verein
+   - Scouting, Kader und Kandidaten lassen sich nicht öffnen, auch nicht über einen alten Link
+   Rechte vergibt dieses Modul keine. Wer den Bestand hat, merkt von alldem nichts.
+   ===================================================================== */
+function svOhneBestand(){ try{ return window.__SVBC_DSVER === 'leer'; }catch(e){ return false; } }
+// Nur Gäste: Spieler und Helfer haben ihre eigene Startseite und ihr eigenes Menü (svm100.js)
+function gd139Gast(){ try{ return svOhneBestand() && svRole() === 'viewer'; }catch(e){ return false; } }
+const GD139_TABS = ['scouting', 'scout', 'db', 'blick', 'best', 'bedarf', 'kandidaten', 'radar', 'gems', 'eye', 'totw', 'jugend', 'cmp', 'kader', 'gespr', 'elf', 'ejugend', 'sxi', 'kaderplan'];
+const GD139_WEG = ['svCockpit', 'sc2Home', 'trHome', 'kbHome'];
+
+/* ---------- Was die Rolle Gast heute ist ---------- */
+try{
+  const info = { d:'Für Besucher und für alle, die einen Bereich außerhalb des Sports betreuen', yes:['Termine', 'Spielplan, Ergebnisse und Allzeit-Statistik', 'Bereiche, die die Leitung freigibt'], no:['Scouting, Kaderplanung, Bewertungen', 'Mannschaft, Kontaktdaten, Notizen'] };
+  if(typeof SV_ROLE_INFO !== 'undefined' && SV_ROLE_INFO.viewer) Object.assign(SV_ROLE_INFO.viewer, info);
+  if(typeof R80_ROLLE !== 'undefined' && R80_ROLLE.viewer) Object.assign(R80_ROLLE.viewer, { d:'Für Besucher und Bereiche außerhalb des Sports', yes:['Termine, Spielplan, Ergebnisse', 'Freigegebene Bereiche'], no:['Scouting, Kader, Bewertungen', 'Kontaktdaten und Notizen'] });
+}catch(e){ console.warn('Rolle Gast', e); }
+
+/* ---------- Startseite und Leiste ---------- */
+try{
+  if(gd139Gast()){
+    // Eigene Bereiche nur, wenn die Leitung sie dieser Person ausdrücklich gegeben hat (svDarf === true); die Rechte kommen kurz nach dem Start
+    HT_ROLLE.viewer = { h:'Für dich', get z(){ return ['kalender'].concat(['sponsoring', 'plakat', 'orga', 'kasse'].filter(k => { try{ return svDarf(k) === true; }catch(e){ return false; } }), ['verein']); } };
+    SV_TABBAR.viewer = ['home', 'kalender', 'verein'];
+  }
+}catch(e){ console.warn('Startseite Gast', e); }
+
+/* ---------- Wege zu Scouting und Kader ---------- */
+{ const _ta139 = svTabAllowed; svTabAllowed = function(t){
+    try{ if(gd139Gast() && (GD139_TABS.includes(t) || (typeof SVR_TAB !== 'undefined' && /^(scouting|kader)(:|$)/.test(SVR_TAB[t] || '')))) return false; }catch(e){}
+    return _ta139.apply(this, arguments); }; }
+
+/* ---------- Ordnung der Startseite (svm107) ---------- */
+if(typeof hzPlan === 'function'){ const _hp139 = hzPlan; hzPlan = function(){ const P = _hp139.apply(this, arguments);
+    try{ if(gd139Gast()) return Object.assign({}, P, { d:(P.d || []).filter(i => !GD139_WEG.includes(i)), a:(P.a || []).filter(i => !GD139_WEG.includes(i)),
+        weg:[...new Set((P.weg || []).concat(GD139_WEG))], listen:false, scout:false }); }catch(e){}
+    return P; }; }
+
+/* ---------- Scouting-Listen und Schnellsuche (svm58) ---------- */
+if(typeof htKlappe === 'function'){ const _hk139 = htKlappe; htKlappe = function(){
+    if(!gd139Gast()) return _hk139.apply(this, arguments);
+    const home = document.getElementById('panel-home'); if(!home) return;
+    try{ HT_FEED.forEach(i => { const x = document.getElementById(i); if(!x) return; x.style.display = 'none'; const p = x.previousElementSibling; if(p && p.classList.contains('sechead')) p.style.display = 'none'; });
+      const ck = document.getElementById('svCockpit'); if(ck) ck.style.display = 'none';
+      [...home.children].forEach(x => { if(!x.id && (x.classList.contains('sechead') || x.classList.contains('frow'))) x.style.display = 'none'; });
+      const alt = document.getElementById('htFeedBtn'); if(alt) alt.remove(); }catch(e){ console.warn('Startseite Gast', e); } }; }
+
+/* =====================================================================
+   Beta 0.99.184 · Bildarchiv und Heft-Layouts (276_bildarchiv_layouts.sql, Edge Function bild-ki)
+   Albert, 03.12.2026: „Eine sehr gut sortierte Bild-Datenbank mit unseren Bildern, wo man easy Bilder löschen kann, wo beschrieben ist,
+   wo man suchen kann, weil die richtigen Tags dabei sind. Da gibt es eine Bild-ID, und wenn ich im Spieltagsstudio die Bild-ID angebe,
+   zieht er sich das Bild automatisch. Wichtig ist eine Minimalanzahl an Pixeln.“ Und: Die Layouts fürs Heft gehören in die App.
+   - Seite „Bildarchiv“ (Reiter bildarchiv): der Bildpool des Studios (studio_medien) mit Bildnummer, Beschreibung, Personen, Trikot,
+     Mannschaft, Motiv, Saison, Quelle. Suche über alles, Filter, Stufe aus den Pixeln (kleine Bilder werden angenommen und markiert).
+   - Hochladen ins Archiv: bis 4000 Pixel an der langen Seite, damit es für eine ganze Seite und fürs Poster reicht. Dazu ein Vorschaubild.
+   - „Vorschlag holen“: Die KI schlägt Beschreibung, Motiv und Schlagworte vor (kleine Kopie des Bildes, nie das Original). Namen von
+     Personen trägt immer ein Mensch ein. Gespeichert wird erst mit „Speichern“.
+   - Bilder ohne gespeicherte Maße (ältere Uploads) misst die Seite nach, sobald das Original geladen ist, wenn die Person bearbeiten darf.
+   - Papierkorb: Löschen legt das Bild in den Papierkorb, von dort zurückholen oder endgültig löschen.
+   - Spieltagsstudio: Feld „Bildnummer“ unter der Motivgalerie. Nummer eingeben, das Bild ist gewählt.
+   - Ansicht „Heft-Layouts“: die Seitenmuster für das Stadionheft in DIN A5 aus der Datenbank (heft_layouts_laden).
+   Rechte wie im Studio: sehen, wer im Studio liest; ändern und löschen, wer im Studio bearbeitet. Die Layouts sehen auch Partner-Team und Redaktion.
+   ===================================================================== */
+const BA = { darf:null, L:[], anzahl:0, gesamt:0, sicht:'bilder', papier:[], lay:null, laedt:false, zeigen:60,
+  f:{ q:'', motiv:'', trikot:'', mannschaft:'', stufe:'', format:'', offen:false, alle:false } };
+const BA_STUFE = { poster:'Poster', ganz:'Ganze Seite', halb:'Halbe Seite', klein:'Kleines Bild', zu_klein:'Zu klein für den Druck', unbekannt:'Maße fehlen' };
+const BA_MOTIV = { aktion:'Spielszene', jubel:'Jubel', portraet:'Porträt', mannschaft:'Mannschaftsbild', platz:'Sportplatz', fans:'Zuschauer', feier:'Feier', historie:'Historie', sonst:'Sonstiges' };
+const BA_TRIKOT = { heim:'Heimtrikot', auswaerts:'Auswärtstrikot', torwart:'Torwarttrikot', training:'Trainingskleidung', zivil:'Ohne Trikot' };
+const BA_TEAM = { erste:'Erste', zweite:'Zweite', jugend:'Jugend', soma:'SOMA', verein:'Verein allgemein' };
+const baE = v => svEsc(v == null ? '' : String(v));
+const baZ = n => String(n == null ? '' : n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function baStufe(b, h){ b = +b; h = +h; if(!b || !h) return 'unbekannt'; const g = Math.max(b, h), k = Math.min(b, h);
+  return g >= 2380 && k >= 1700 ? 'poster' : g >= 1700 && k >= 1210 ? 'ganz' : g >= 1210 && k >= 720 ? 'halb' : k >= 310 ? 'klein' : 'zu_klein'; }
+// Was die Stufe heißt, mit dem Hinweis, was Hochrechnen aufs Doppelte bringt
+function baStufeText(m){ const s = baStufe(m.breite, m.hoehe), hoch = baStufe(m.breite * 2, m.hoehe * 2);
+  const T = { poster:'Reicht für alles, auch für das Poster in der Heftmitte.', ganz:'Reicht für eine ganze Seite im Heft.', halb:'Reicht für eine halbe Seite oder ein Bild im Text.',
+    klein:'Reicht für ein kleines Bild im Raster.', zu_klein:'Im Druck nur sehr klein brauchbar.', unbekannt:'Die Maße sind nicht bekannt.' };
+  return T[s] + (s !== 'poster' && s !== 'unbekannt' && hoch !== s ? ' Aufs Doppelte hochgerechnet: ' + BA_STUFE[hoch] + '.' : ''); }
+const baKlein = pfad => /^assets\/archiv\//.test(pfad || '') ? pfad.replace(/\.[a-z0-9]+$/i, '') + '.klein.jpg' : null;
+const baBildUrl = (pfad, gross) => { const k = !gross && baKlein(pfad); return (k && tkFotoUrl(k)) || tkFotoUrl(pfad) || ''; };
+
+/* ---------- Rechte, Reiter ---------- */
+const baKey = () => 'sv_ba_darf:' + ((typeof SVU !== 'undefined' && SVU.id) || '');
+try{ BA.darf = JSON.parse(localStorage.getItem(baKey()) || 'null'); }catch(e){}
+async function baDarfLaden(){ try{ const { data, error } = await SVB.sb.rpc('bildarchiv_darf'); if(error) throw error; const vor = JSON.stringify(BA.darf); BA.darf = data || {};
+    try{ localStorage.setItem(baKey(), JSON.stringify(BA.darf)); }catch(e){} if(vor !== JSON.stringify(BA.darf)){ try{ sv4NavVis(); }catch(e){} } }catch(e){ BA.darf = BA.darf || {}; } return BA.darf; }
+const baLesen = () => !!(BA.darf && BA.darf.lesen), baSchreiben = () => !!(BA.darf && BA.darf.bearbeiten), baLayDarf = () => !!(BA.darf && (BA.darf.layouts || BA.darf.lesen));
+try{ SV_PAGES.bildarchiv = ['Bildarchiv', 'Fotos suchen, beschreiben und für Heft und Spieltag bereitlegen']; SV_TBL.bildarchiv = ['camera', 'Bilder']; }catch(e){}
+// Menü: Kommunikation, hinter Studio und Spieltagsstudio. N77_GRP ist eine Kopie von S115_BEREICHE (svm115, svm119), darum beide.
+const baHinter = L => { if(!L || L.includes('bildarchiv')) return; const i = Math.max(L.indexOf('studio'), L.indexOf('plakat')); L.splice(i < 0 ? L.length : i + 1, 0, 'bildarchiv'); };
+try{ baHinter(N77_GRP.Kommunikation || N77_GRP.Werkzeuge); }catch(e){}
+try{ const K = S115_BEREICHE.find(x => x[0] === 'Kommunikation'); if(K) baHinter(K[1]); }catch(e){}
+{ const _ta140 = svTabAllowed; svTabAllowed = function(t){ return t === 'bildarchiv' ? (baLesen() || baLayDarf()) : _ta140.apply(this, arguments); }; }
+{ const _gt140 = goTab; goTab = function(tab){ const war = svCurTab(), r = _gt140.apply(this, arguments);
+    try{ if(svCurTab() === 'bildarchiv' && war !== 'bildarchiv'){ if(!baLesen() && baLayDarf()) BA.sicht = 'layouts'; baRender(); baDarfLaden().then(() => baFrisch()); } }catch(e){ console.warn('Bildarchiv', e); } return r; }; }
+{ const _si140 = svInit; svInit = function(){ const r = _si140.apply(this, arguments); baDarfLaden().then(() => { if(location.hash === '#bildarchiv' && svTabAllowed('bildarchiv')) goTab('bildarchiv'); }); return r; }; }
+
+/* ---------- Laden ---------- */
+async function baLaden(){ if(!baLesen()) return; BA.laedt = true;
+  const f = BA.f, p = { q:f.q, motiv:f.motiv, trikot:f.trikot, mannschaft:f.mannschaft, stufe:f.stufe, format:f.format, offen:f.offen ? '1' : '', art:f.alle ? 'alle' : 'foto', limit:400 };
+  try{ const { data, error } = await SVB.sb.rpc('bildarchiv_suche', { p }); if(error) throw error; BA.L = (data && data.bilder) || []; BA.anzahl = (data && data.anzahl) || 0; BA.gesamt = (data && data.gesamt) || 0; BA.fehler = '';
+    await baUrls(BA.L.slice(0, BA.zeigen)); }
+  catch(e){ BA.L = []; BA.fehler = 'Das Archiv ließ sich nicht laden. Bitte später nochmal.'; console.warn('Bildarchiv', e); }
+  BA.laedt = false; }
+async function baUrls(L){ const P = []; L.forEach(m => { P.push(m.pfad); const k = baKlein(m.pfad); if(k) P.push(k); }); try{ await tkUrls(P); }catch(e){} }
+async function baFrisch(){ if(svCurTab() !== 'bildarchiv') return; if(BA.sicht === 'bilder') await baLaden(); else if(BA.sicht === 'papier') await baPapierLaden(); else await baLayLaden(); if(svCurTab() === 'bildarchiv') baRender(); }
+async function baPapierLaden(){ try{ const { data, error } = await SVB.sb.rpc('bildarchiv_papierkorb'); if(error) throw error; BA.papier = data || []; await tkUrls(BA.papier.map(m => m.pfad)); }catch(e){ BA.papier = []; } }
+async function baLayLaden(){ if(BA.lay) return BA.lay; try{ const { data, error } = await SVB.sb.rpc('heft_layouts_laden'); if(error) throw error; BA.lay = data; }catch(e){ BA.lay = { fehler:true, layouts:[] }; } return BA.lay; }
+
+/* ---------- Seite ---------- */
+function baPanel(){ return document.getElementById('panel-bildarchiv'); }
+const baOpt = (O, cur, leer) => `<option value="">${baE(leer)}</option>` + Object.keys(O).map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${baE(O[k])}</option>`).join('');
+function baKachel(m){ const u = baBildUrl(m.pfad), s = m.stufe || baStufe(m.breite, m.hoehe);
+  return `<button type="button" class="ba-k" data-ba="${baE(m.pfad)}" aria-label="Bild ${m.nr}: ${baE(m.name || 'ohne Namen')}, ${baE(BA_STUFE[s])}">
+    <span class="ba-b">${u ? `<img src="${baE(u)}" alt="" loading="lazy" decoding="async">` : '<span class="ba-leer" aria-hidden="true">Bild</span>'}<span class="ba-nr">Bild ${m.nr}</span><span class="ba-st ba-st-${s}">${baE(BA_STUFE[s])}</span></span>
+    <span class="ba-n">${baE(m.name || 'Ohne Namen')}${m.geprueft ? '' : '<i class="ba-neu" title="Noch nicht beschrieben">neu</i>'}</span></button>`; }
+function baRender(){ const P = baPanel(); if(!P || svCurTab() !== 'bildarchiv') return;
+  const tabs = [baLesen() ? ['bilder', 'Bilder'] : null, baLayDarf() ? ['layouts', 'Heft-Layouts'] : null, baSchreiben() ? ['papier', 'Papierkorb'] : null].filter(Boolean);
+  if(!tabs.some(t => t[0] === BA.sicht)) BA.sicht = tabs.length ? tabs[0][0] : 'bilder';
+  const kopf = `<div class="ba-kopf"><div class="ba-sichten" role="tablist" aria-label="Ansicht">${tabs.map(t => `<button type="button" role="tab" data-basicht="${t[0]}" aria-selected="${BA.sicht === t[0]}">${t[1]}</button>`).join('')}</div></div>`;
+  let h = '';
+  if(!tabs.length) h = '<div class="card"><p class="note">Das Bildarchiv ist für dich nicht freigeschaltet.</p></div>';
+  else if(BA.sicht === 'bilder'){ const f = BA.f, L = BA.L.slice(0, BA.zeigen);
+    h = `<div class="ba-leiste"><input class="search" id="baQ" type="search" placeholder="Suchen: Name, Beschreibung, Schlagwort, Person oder Bildnummer" value="${baE(f.q)}" aria-label="Im Bildarchiv suchen" enterkeyhint="search">
+        <select id="baMotiv" aria-label="Motiv">${baOpt(BA_MOTIV, f.motiv, 'Alle Motive')}</select><select id="baTrikot" aria-label="Trikot">${baOpt(BA_TRIKOT, f.trikot, 'Alle Trikots')}</select>
+        <select id="baTeam" aria-label="Mannschaft">${baOpt(BA_TEAM, f.mannschaft, 'Alle Mannschaften')}</select>
+        <select id="baStufe" aria-label="Mindestgröße">${baOpt({ klein:'ab kleinem Bild', halb:'ab halber Seite', ganz:'ab ganzer Seite', poster:'nur Poster' }, f.stufe, 'Jede Größe')}</select>
+        <select id="baFormat" aria-label="Format">${baOpt({ hoch:'Hochformat', quer:'Querformat', quadrat:'Quadrat' }, f.format, 'Jedes Format')}</select></div>
+      <div class="ba-leiste ba-zwei"><label class="ba-haken"><input type="checkbox" id="baOffen"${f.offen ? ' checked' : ''}> Nur noch nicht beschriebene</label>
+        <label class="ba-haken"><input type="checkbox" id="baAlle"${f.alle ? ' checked' : ''}> Auch Logos, Wappen und Elemente</label>
+        <span class="ba-zahl" role="status">${BA.laedt ? 'Lädt …' : baZ(BA.anzahl) + (BA.anzahl === 1 ? ' Bild' : ' Bilder') + (BA.anzahl !== BA.gesamt ? ' von ' + baZ(BA.gesamt) : '')}</span>
+        ${baSchreiben() ? `<label class="btn sm ba-hoch" role="button" tabindex="0"><span data-bahoch>Bilder hochladen</span><input type="file" id="baDatei" accept="image/*" multiple hidden></label>` : ''}</div>
+      ${BA.fehler ? `<div class="card"><p class="note">${baE(BA.fehler)}</p></div>` : ''}
+      ${L.length ? `<div class="ba-gitter">${L.map(baKachel).join('')}</div>` : (BA.laedt || BA.fehler ? '' : `<div class="card"><p class="note">${BA.gesamt ? 'Dazu gibt es kein Bild. Probier ein anderes Suchwort oder nimm einen Filter heraus.' : 'Das Archiv ist noch leer. Lade das erste Bild hoch.'}</p></div>`)}
+      ${BA.L.length > BA.zeigen ? `<button type="button" class="btn ghost" id="baMehr">Weitere ${Math.min(60, BA.L.length - BA.zeigen)} zeigen</button>` : ''}`; }
+  else if(BA.sicht === 'papier'){ h = BA.papier.length ? `<p class="note">Bilder im Papierkorb sieht niemand mehr in der Auswahl. Bereits gespeicherte Plakate behalten ihr Bild, bis es endgültig gelöscht wird.</p><div class="ba-gitter">${BA.papier.map(m => { const u = tkFotoUrl(m.pfad);
+      return `<div class="ba-k ba-weg"><span class="ba-b">${u ? `<img src="${baE(u)}" alt="" loading="lazy">` : '<span class="ba-leer">Bild</span>'}<span class="ba-nr">Bild ${m.nr}</span></span><span class="ba-n">${baE(m.name || 'Ohne Namen')}</span>
+        <span class="ba-akt"><button type="button" class="btn sm" data-bazur="${baE(m.pfad)}">Zurückholen</button><button type="button" class="btn sm ghost" data-baend="${baE(m.pfad)}">Endgültig löschen</button></span></div>`; }).join('')}</div>`
+      : '<div class="card"><p class="note">Der Papierkorb ist leer.</p></div>'; }
+  else h = baLayHtml();
+  P.innerHTML = `<div class="ba-wrap">${kopf}${h}</div>`;
+  P.querySelectorAll('[data-basicht]').forEach(b => b.onclick = () => { BA.sicht = b.dataset.basicht; baRender(); baFrisch(); });
+  const q = P.querySelector('#baQ'); if(q){ let uhr = null; q.oninput = () => { clearTimeout(uhr); uhr = setTimeout(() => { BA.f.q = q.value; BA.zeigen = 60; baSuche(); }, 350); }; }
+  [['#baMotiv', 'motiv'], ['#baTrikot', 'trikot'], ['#baTeam', 'mannschaft'], ['#baStufe', 'stufe'], ['#baFormat', 'format']].forEach(([s, k]) => { const e = P.querySelector(s); if(e) e.onchange = () => { BA.f[k] = e.value; BA.zeigen = 60; baSuche(); }; });
+  [['#baOffen', 'offen'], ['#baAlle', 'alle']].forEach(([s, k]) => { const e = P.querySelector(s); if(e) e.onchange = () => { BA.f[k] = e.checked; BA.zeigen = 60; baSuche(); }; });
+  P.querySelectorAll('[data-ba]').forEach(b => b.onclick = () => baDetail(b.dataset.ba));
+  // Ältere Bilder ohne Maße: Kacheln ohne Vorschaubild zeigen das Original, daran wird gleich nachgemessen
+  if(baSchreiben()) P.querySelectorAll('.ba-k[data-ba] img').forEach(im => { const m = BA.L.find(x => x.pfad === im.closest('[data-ba]').dataset.ba); if(m && !(m.breite && m.hoehe) && im.src === tkFotoUrl(m.pfad)) baNachmessen(m, im); });
+  const mehr = P.querySelector('#baMehr'); if(mehr) mehr.onclick = async () => { BA.zeigen += 60; await baUrls(BA.L.slice(BA.zeigen - 60, BA.zeigen)); baRender(); };
+  const dat = P.querySelector('#baDatei'); if(dat){ dat.onchange = () => baHochladen([...dat.files]); const l = dat.closest('label'); l.onkeydown = ev => { if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); dat.click(); } }; }
+  P.querySelectorAll('[data-bazur]').forEach(b => b.onclick = () => baPapierkorb(b.dataset.bazur, false));
+  P.querySelectorAll('[data-baend]').forEach(b => b.onclick = () => { if(b.dataset.sicher !== '1'){ b.dataset.sicher = '1'; b.textContent = 'Wirklich endgültig löschen?'; b.classList.remove('ghost'); return; } baEndgueltig(b.dataset.baend); });
+  P.querySelectorAll('[data-balay]').forEach(b => b.onclick = () => baLayGross(b.dataset.balay));
+  P.querySelectorAll('[data-balayg]').forEach(b => b.onclick = () => { BA.layGruppe = b.dataset.balayg; baRender(); });
+}
+async function baSuche(){ const q = document.activeElement && document.activeElement.id === 'baQ', pos = q ? document.activeElement.selectionStart : null;
+  await baLaden(); baRender(); if(q){ const e = document.getElementById('baQ'); if(e){ e.focus(); try{ e.setSelectionRange(pos, pos); }catch(x){} } } }
+
+/* ---------- Einzelansicht ---------- */
+const baListe = s => [...new Set(String(s || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean))];
+const baMassHtml = m => { const s = baStufe(m.breite, m.hoehe); return `<span class="ba-st ba-st-${s}" style="position:static">${baE(BA_STUFE[s])}</span> ${m.breite && m.hoehe ? baZ(m.breite) + ' × ' + baZ(m.hoehe) + ' Pixel. ' : ''}${baE(baStufeText(m))}`; };
+// Ältere Bilder haben keine gespeicherten Maße: Wer bearbeiten darf, misst sie nach, sobald das Original geladen ist (Kachel oder Einzelansicht, nie am Vorschaubild)
+function baNachmessen(m, im){ const mess = async () => { try{ if(!im.naturalWidth || !im.naturalHeight) return;
+      const { error } = await SVB.sb.from('studio_medien').update({ breite:im.naturalWidth, hoehe:im.naturalHeight }).eq('pfad', m.pfad); if(error) return;
+      m.breite = im.naturalWidth; m.hoehe = im.naturalHeight; m.stufe = baStufe(m.breite, m.hoehe); const n = document.getElementById('baMass'); if(n && n.dataset.pfad === m.pfad) n.innerHTML = baMassHtml(m);
+      const k = [...document.querySelectorAll('#panel-bildarchiv .ba-k[data-ba]')].find(x => x.dataset.ba === m.pfad), st = k && k.querySelector('.ba-st'); if(st){ st.className = 'ba-st ba-st-' + m.stufe; st.textContent = BA_STUFE[m.stufe]; } }catch(e){} };
+  if(im.complete && im.naturalWidth) mess(); else im.addEventListener('load', mess, { once:true }); }
+function baDetail(pfad){ const m = BA.L.find(x => x.pfad === pfad); if(!m) return; const darf = baSchreiben(), s = m.stufe || baStufe(m.breite, m.hoehe), u = baBildUrl(m.pfad, true);
+  const aus = darf ? '' : ' disabled';
+  svModal(`<div class="ba-det"><div class="ba-det-bild">${u ? `<img src="${baE(u)}" alt="${baE(m.beschreibung || m.name || 'Bild ' + m.nr)}">` : ''}</div>
+    <div class="ba-det-kopf"><h2 style="margin:0">Bild ${m.nr}</h2><button type="button" class="btn sm ghost" id="baKopie">Nummer kopieren</button></div>
+    <p class="note" id="baMass" data-pfad="${baE(m.pfad)}" style="margin:0">${baMassHtml(m)}</p>
+    <form id="baForm" class="ba-form">
+      <label>Name<input id="baF_name" maxlength="120" value="${baE(m.name)}"${aus}></label>
+      <label>Beschreibung<textarea id="baF_beschr" rows="3" maxlength="600" placeholder="Was ist zu sehen?"${aus}>${baE(m.beschreibung)}</textarea></label>
+      <label>Personen auf dem Bild, mit Komma getrennt<input id="baF_pers" value="${baE((m.personen || []).join(', '))}" placeholder="Vorname Nachname, …" autocomplete="off"${aus}></label>
+      <div class="ba-drei"><label>Motiv<select id="baF_motiv"${aus}>${baOpt(BA_MOTIV, m.motiv, 'offen')}</select></label><label>Trikot<select id="baF_trikot"${aus}>${baOpt(BA_TRIKOT, m.trikot, 'offen')}</select></label>
+        <label>Mannschaft<select id="baF_team"${aus}>${baOpt(BA_TEAM, m.mannschaft, 'offen')}</select></label></div>
+      <label>Schlagworte, mit Komma getrennt<input id="baF_tags" value="${baE((m.tags || []).join(', '))}" autocomplete="off"${aus}></label>
+      <div class="ba-drei"><label>Saison<input id="baF_saison" value="${baE(m.saison)}" placeholder="2026/27" maxlength="7" inputmode="numeric"${aus}></label><label style="grid-column:span 2">Fotograf oder Quelle<input id="baF_quelle" value="${baE(m.quelle)}" maxlength="120"${aus}></label></div>
+      ${darf ? `<label class="ba-haken"><input type="checkbox" id="baF_ok"${m.geprueft ? ' checked' : ''}> Beschreibung und Schlagworte sind geprüft</label>
+      <p class="note" id="baKiHin" role="status" style="margin:0"></p>
+      <div class="btnrow"><button type="submit" class="btn" id="baSpeichern">Speichern</button><button type="button" class="btn ghost" id="baKi">Vorschlag holen</button><button type="button" class="btn ghost" id="baWeg">In den Papierkorb</button></div>` : ''}
+    </form></div>`);
+  const M = document.getElementById('modal'), $ = i => M.querySelector('#' + i);
+  $('baKopie').onclick = async () => { try{ await navigator.clipboard.writeText(String(m.nr)); kToast('✓ Bildnummer ' + m.nr + ' kopiert'); }catch(e){ kToast('Bildnummer: ' + m.nr); } };
+  if(!darf) return;
+  { const im = M.querySelector('.ba-det-bild img'); if(im && !(m.breite && m.hoehe) && im.src === tkFotoUrl(m.pfad)) baNachmessen(m, im); }
+  let ki = null;
+  $('baForm').onsubmit = async ev => { ev.preventDefault(); const sa = $('baF_saison').value.trim();
+    if(sa && !/^\d{4}\/\d{2}$/.test(sa)){ $('baKiHin').textContent = 'Saison bitte so schreiben: 2026/27.'; $('baF_saison').focus(); return; }
+    const neu = { name:$('baF_name').value.trim().slice(0, 120), beschreibung:$('baF_beschr').value.trim().slice(0, 600), personen:baListe($('baF_pers').value).map(x => x.slice(0, 80)).slice(0, 30),
+      motiv:$('baF_motiv').value, trikot:$('baF_trikot').value, mannschaft:$('baF_team').value, tags:baListe($('baF_tags').value).map(x => x.toLowerCase().slice(0, 30)).slice(0, 30), saison:sa, quelle:$('baF_quelle').value.trim().slice(0, 120),
+      geprueft_am:$('baF_ok').checked ? (m.geprueft ? undefined : new Date().toISOString()) : null };
+    if(neu.geprueft_am === undefined) delete neu.geprueft_am; if(ki) neu.ki = ki;
+    const b = $('baSpeichern'); b.disabled = true;
+    const { error } = await SVB.sb.from('studio_medien').update(neu).eq('pfad', pfad); b.disabled = false;
+    if(error){ $('baKiHin').textContent = /row-level|permission/i.test(error.message) ? 'Zum Speichern fehlt dir das Recht, im Studio zu bearbeiten.' : 'Speichern hat nicht geklappt: ' + error.message; return; }
+    try{ if(typeof SB !== 'undefined') SB.bib = null; if(typeof ST !== 'undefined' && ST) ST.medien = null; }catch(e){}
+    closeOverlay(); kToast('✓ Gespeichert'); await baLaden(); baRender(); };
+  $('baKi').onclick = async () => { const b = $('baKi'), hin = $('baKiHin'); b.disabled = true; hin.textContent = 'Der Vorschlag wird geholt …';
+    const r = await baVorschlag(m); b.disabled = false;
+    if(!r.ok){ hin.textContent = r.error || 'Der Vorschlag ließ sich nicht holen.'; return; }
+    if(r.beschreibung) $('baF_beschr').value = r.beschreibung; if(r.motiv) $('baF_motiv').value = r.motiv;
+    const T = baListe($('baF_tags').value), dazu = (r.schlagworte || []).concat(r.trikotfarbe ? ['trikot ' + r.trikotfarbe] : [], r.kinder ? ['kinder'] : []).filter(t => !T.includes(t)); $('baF_tags').value = T.concat(dazu).join(', ');
+    ki = { am:new Date().toISOString(), personen_zahl:r.personen_zahl || 0, kinder:!!r.kinder };
+    hin.textContent = 'Vorschlag eingetragen. Bitte prüfen, Personen und Trikot selbst ergänzen, dann speichern.' + (r.kinder ? ' Auf dem Bild sind Kinder oder Jugendliche: Liegt die Einwilligung vor?' : '') + (r.hinweis ? ' Hinweis: ' + r.hinweis : ''); };
+  $('baWeg').onclick = () => { const b = $('baWeg'); if(b.dataset.sicher !== '1'){ b.dataset.sicher = '1'; b.textContent = 'Wirklich in den Papierkorb?'; return; } closeOverlay(); baPapierkorb(pfad, true); };
+}
+// Kleine Kopie fürs Verschlagworten: höchstens 1024 Pixel an der langen Seite, als JPEG
+function baKopie(url){ return new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onerror = () => ok(null);
+  im.onload = () => { try{ const s = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .82).split(',')[1] || null); }catch(e){ ok(null); } };
+  im.src = url; }); }
+async function baVorschlag(m){ try{ await tkUrls([m.pfad]); const u = tkFotoUrl(m.pfad); if(!u) return { ok:false, error:'Das Bild ließ sich nicht laden.' };
+    const bild = await baKopie(u); if(!bild) return { ok:false, error:'Das Bild ließ sich nicht lesen.' };
+    const { data, error } = await SVB.sb.functions.invoke('bild-ki', { body:{ pfad:m.pfad, bild, typ:'image/jpeg' } }); if(error) throw error;
+    return data && typeof data === 'object' ? data : { ok:false }; }
+  catch(e){ return { ok:false, error:'Der KI-Assistent ist gerade nicht erreichbar.' }; } }
+
+/* ---------- Papierkorb ---------- */
+async function baPapierkorb(pfad, rein){ const { data, error } = await SVB.sb.rpc('bild_papierkorb', { p_pfad:pfad, p_rein:rein });
+  if(error || !data || !data.ok){ kToast('⚠️ ' + (error ? (/42501|Recht/.test(error.code + error.message) ? 'Dafür fehlt dir das Recht, im Studio zu bearbeiten.' : error.message) : 'Das Bild gibt es nicht mehr.')); return; }
+  try{ if(typeof SB !== 'undefined') SB.bib = null; if(typeof ST !== 'undefined' && ST) ST.medien = null; }catch(e){}
+  kToast(rein ? 'Bild ' + data.nr + ' liegt im Papierkorb' : '✓ Bild ' + data.nr + ' ist wieder im Archiv'); await baFrisch(); }
+async function baEndgueltig(pfad){ try{ const P = [pfad], k = baKlein(pfad); if(k) P.push(k); const r = await SVB.sb.storage.from('studio').remove(P); if(r.error) throw r.error;
+    const { error } = await SVB.sb.rpc('bild_endgueltig', { p_pfad:pfad }); if(error) throw error; kToast('Bild endgültig gelöscht'); }
+  catch(e){ kToast('⚠️ Löschen hat nicht geklappt: ' + (e.message || e)); } await baFrisch(); }
+
+/* ---------- Hochladen ---------- */
+function baVorbereiten(file){ return new Promise(ok => { const u = URL.createObjectURL(file), im = new Image(); im.onerror = () => { URL.revokeObjectURL(u); ok(null); };
+  im.onload = () => { const zeichne = (max, q) => new Promise(r => { const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * s)), h = Math.max(1, Math.round(im.naturalHeight * s));
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); c.toBlob(b => r(b ? { blob:b, w, h } : null), 'image/jpeg', q); });
+    (async () => { const bleibt = Math.max(im.naturalWidth, im.naturalHeight) <= 4000 && /^image\/(jpeg|webp)$/.test(file.type) && file.size <= 8e6;
+      const gross = bleibt ? { blob:file, w:im.naturalWidth, h:im.naturalHeight } : await zeichne(4000, .92), klein = await zeichne(480, .8); URL.revokeObjectURL(u);
+      ok(gross && klein ? { gross, klein, ext:bleibt && file.type === 'image/webp' ? 'webp' : 'jpg' } : null); })(); };
+  im.src = u; }); }
+async function baHochladen(files){ files = (files || []).filter(f => /^image\//.test(f.type || '')).slice(0, 20); if(!files.length) return;
+  const t = document.querySelector('[data-bahoch]'); let gut = 0, letzter = null, fehler = '';
+  for(let i = 0; i < files.length; i++){ const f = files[i]; if(t) t.textContent = 'Lädt hoch … ' + (i + 1) + ' von ' + files.length;
+    try{ if(f.size > 40 * 1024 * 1024){ fehler = 'Ein Bild ist größer als 40 MB.'; continue; }
+      const v = await baVorbereiten(f); if(!v){ fehler = 'Ein Bild ließ sich nicht lesen.'; continue; }
+      const name = (f.name || 'Foto').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Foto', stamm = `assets/archiv/${sbSlug(name)}-${Date.now().toString(36)}${i}`, pfad = `${stamm}.${v.ext}`;
+      const up = await SVB.sb.storage.from('studio').upload(pfad, v.gross.blob, { contentType:v.gross.blob.type || 'image/jpeg', upsert:false });
+      if(up.error){ fehler = /row-level security|not authorized|unauthorized|403/i.test(String(up.error.message)) ? 'Zum Hochladen fehlt dir das Recht, im Studio zu bearbeiten.' : 'Hochladen hat nicht geklappt: ' + up.error.message; continue; }
+      try{ await SVB.sb.storage.from('studio').upload(stamm + '.klein.jpg', v.klein.blob, { contentType:'image/jpeg', upsert:true }); }catch(e){}
+      const ins = await SVB.sb.from('studio_medien').insert({ pfad, name, tags:['foto', 'archiv'], breite:v.gross.w, hoehe:v.gross.h, bytes:v.gross.blob.size });
+      if(ins.error){ try{ await SVB.sb.storage.from('studio').remove([pfad, stamm + '.klein.jpg']); }catch(e){} fehler = 'Speichern hat nicht geklappt: ' + ins.error.message; continue; }
+      gut++; letzter = pfad; }catch(e){ fehler = 'Hochladen hat nicht geklappt: ' + (e.message || e); } }
+  try{ if(typeof SB !== 'undefined') SB.bib = null; if(typeof ST !== 'undefined' && ST) ST.medien = null; }catch(e){}
+  kToast(gut ? '✓ ' + gut + (gut === 1 ? ' Bild' : ' Bilder') + ' im Archiv' + (fehler ? '. ' + fehler : '') : '⚠️ ' + (fehler || 'Es wurde nichts hochgeladen.'));
+  BA.f.offen = false; await baLaden(); baRender(); if(gut === 1 && letzter) baDetail(letzter); }
+
+/* ---------- Spieltagsstudio: Bild über die Nummer wählen ---------- */
+async function baNummerHolen(wert){ const nr = parseInt(String(wert || '').replace(/[^0-9]/g, ''), 10); if(!nr) return { ok:false, text:'Bitte eine Bildnummer eingeben.' };
+  try{ const { data, error } = await SVB.sb.rpc('bild_nach_nr', { p_nr:nr }); if(error) throw error; if(!data) return { ok:false, text:'Bild ' + nr + ' gibt es im Archiv nicht.' };
+    await tkUrls([data.pfad]); return { ok:true, bild:data }; }catch(e){ return { ok:false, text:'Das Archiv ist gerade nicht erreichbar.' }; } }
+if(typeof sgFotoGalerieHtml === 'function'){ const _gh140 = sgFotoGalerieHtml; sgFotoGalerieHtml = function(feld){ const h = _gh140.apply(this, arguments); if(!h) return h;
+    const i = h.lastIndexOf('</div>'); if(i < 0) return h;
+    return h.slice(0, i) + `<div class="sg-fotonr"><label>Bildnummer aus dem Bildarchiv<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" data-sgnr="${feld}" placeholder="z. B. 124" autocomplete="off"></label><button type="button" class="btn sm" data-sgnrgo="${feld}">Bild nehmen</button><span class="sg-fotohin" data-sgnrhin role="status"></span></div>` + h.slice(i); }; }
+if(typeof sgFotoBinden === 'function'){ const _fb140 = sgFotoBinden; sgFotoBinden = function(h){ const r = _fb140.apply(this, arguments);
+    try{ h.querySelectorAll('[data-sgnrgo]').forEach(b => { const feld = b.dataset.sgnrgo, p = b.closest('.sg-fotonr'), inp = p.querySelector('[data-sgnr]'), hin = p.querySelector('[data-sgnrhin]');
+        const los = async () => { b.disabled = true; const x = await baNummerHolen(inp.value); b.disabled = false;
+          if(!x.ok){ hin.textContent = x.text; return; }
+          if(typeof sgFotoPfad === 'function' && !sgFotoPfad(x.bild.pfad)){ hin.textContent = 'Bild ' + x.bild.nr + ' ist kein Foto, das sich als Hintergrund eignet.'; return; }
+          if((x.bild.tags || []).some(t => ['logo', 'wappen', 'qr', 'element', 'ticker'].includes(t))){ hin.textContent = 'Bild ' + x.bild.nr + ' ist ein Logo oder Element und eignet sich nicht als Hintergrund.'; return; }
+          if(x.bild.breite && x.bild.hoehe && Math.min(x.bild.breite, x.bild.hoehe) < ((typeof SB !== 'undefined' && SB.klein) || 700)){ hin.textContent = 'Bild ' + x.bild.nr + ' ist für einen Hintergrund zu klein (' + baZ(x.bild.breite) + ' × ' + baZ(x.bild.hoehe) + ' Pixel).'; return; }
+          try{ if(typeof SB !== 'undefined' && Array.isArray(SB.bib) && !SB.bib.some(m => m.pfad === x.bild.pfad)) SB.bib.unshift({ pfad:x.bild.pfad, name:x.bild.name, tags:x.bild.tags || [], breite:x.bild.breite, hoehe:x.bild.hoehe }); }catch(e){}
+          if(typeof sgSetzen === 'function' && typeof sgBald === 'function'){ sgSetzen(feld, 'bib:' + x.bild.pfad); sgBald(true, true); kToast('✓ Bild ' + x.bild.nr + ' gewählt'); } };
+        b.onclick = los; inp.onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); los(); } }; }); }catch(e){ console.warn('Bildnummer', e); }
+    return r; }; }
+
+/* ---------- Heft-Layouts: Seitenmuster für das Stadionheft in DIN A5 ---------- */
+const BA_FARBE = { blau:'#263d8f', nacht:'#131d45', hell:'#00a3da', or:'#e57029', ink:'#15171c', grau:'#5b6170', lin:'#d3d8e3', flaeche:'#eef1f7', weiss:'#ffffff' };
+const BA_SCHRIFT = { h:"800 1em 'Barlow Condensed','Arial Narrow',Arial,sans-serif", k:"600 1em 'Barlow Condensed','Arial Narrow',Arial,sans-serif", t:"400 1em Barlow,Arial,sans-serif", f:"600 1em Barlow,Arial,sans-serif", i:"italic 400 1em Barlow,Arial,sans-serif" };
+const BA_FIGUR = '<svg viewBox="0 0 100 180" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g fill="#131d45" opacity=".82"><circle cx="50" cy="24" r="15"/><path d="M22 76c0-18 12-30 28-30s28 12 28 30v42H22z"/><path d="M28 118h44l-3 62H55l-5-40-5 40H31z"/><path d="M22 70l-12 44 9 3 10-34zM78 70l12 44-9 3-10-34z"/></g></svg>';
+function baSeite(l){ const B = 148 * (l.seiten || 1), cq = mm => (mm / B * 100).toFixed(3) + 'cqw', st = o => Object.keys(o).map(k => k + ':' + o[k]).join(';');
+  const Z = (l.zonen || []).map(z => { const s = { left:(z.x / B * 100) + '%', top:(z.y / 210 * 100) + '%', width:(z.w / B * 100) + '%', height:(z.h / 210 * 100) + '%' };
+    if(z.clip) s['clip-path'] = 'polygon(' + z.clip.split(',').map(p => p.trim().split(' ').map(v => v + '%').join(' ')).join(',') + ')';
+    if(z.t === 'flaeche'){ s.background = BA_FARBE[z.farbe] || '#eef1f7'; return `<div class="ba-z" style="${st(s)}"></div>`; }
+    if(z.t === 'foto') return `<div class="ba-z ba-foto ba-foto-${baE(z.ton)}" style="${st(s)}">${z.ton === 'frei' ? BA_FIGUR : ''}<span>${baE(z.label)}</span></div>`;
+    if(z.t === 'logo') return `<div class="ba-z ba-logo" style="${st(s)}">${baE(z.n)}</div>`;
+    if(z.t === 'anzeige') return `<div class="ba-z ba-anz" style="${st(s)}"><span>${baE(z.label)}</span></div>`;
+    if(z.t === 'tabelle'){ s['font-size'] = cq(z.pt * .3528); const zh = cq(z.pt * .3528 * 2.05), cols = z.cols.map(c => c + 'fr').join(' ');
+      return `<div class="ba-z ba-tab" style="${st(s)}">${z.rows.map((r, i) => `<div class="ba-tz${z.kopf && i === 0 ? ' kopf' : ''}${z.wir === i ? ' wir' : ''}" style="grid-template-columns:${cols};height:${zh}">${r.map((c, k) => `<span${k >= 2 && z.rows[0].length > 3 ? ' style="text-align:right"' : ''}>${baE(c)}</span>`).join('')}</div>`).join('')}</div>`; }
+    if(z.t === 'text'){ s.font = BA_SCHRIFT[z.f] || BA_SCHRIFT.t; s['font-size'] = cq(z.pt * .3528); s['line-height'] = z.lh; s['--bac'] = BA_FARBE[z.c] || '#15171c'; s['text-align'] = z.al === 'r' ? 'right' : z.al === 'c' ? 'center' : 'left';
+      if(z.caps) s['text-transform'] = 'uppercase'; if(z.ls) s['letter-spacing'] = z.ls + 'em'; if(z.rot){ s.transform = 'rotate(' + z.rot + 'deg)'; s['transform-origin'] = '0 50%'; }
+      const abs = z.f === 't' && String(z.txt).includes('\n') && z.pt < 13;
+      return `<div class="ba-z ba-txt" style="${st(s)}">${abs ? String(z.txt).split('\n').map(p => '<p>' + baE(p) + '</p>').join('') : baE(z.txt)}</div>`; }
+    return ''; }).join('');
+  return `<div class="ba-a5${l.seiten === 2 ? ' ba-doppel' : ''}" lang="de">${Z}</div>`; }
+function baLayMarken(l){ const f = l.foto, m = [f ? (f.anzahl > 1 ? f.anzahl + ' Fotos' : 'Foto') + ' ab ' + baZ(f.mind[0]) + ' × ' + baZ(f.mind[1]) + ' px' : 'ohne Foto']; if(l.zeichen) m.push('Text bis ' + baZ(l.zeichen) + ' Zeichen'); if(l.seiten === 2) m.push('Doppelseite'); return m; }
+function baLayHtml(){ const D = BA.lay; if(!D) return '<div class="card"><p class="note">Lädt …</p></div>';
+  if(D.fehler || !(D.layouts || []).length) return '<div class="card"><p class="note">Die Layouts ließen sich nicht laden.</p></div>';
+  const G = [...new Set(D.layouts.map(l => l.gruppe))], akt = BA.layGruppe && G.includes(BA.layGruppe) ? BA.layGruppe : '', R = D.regeln || {};
+  const li = L => '<ul>' + (L || []).map(x => '<li>' + baE(x) + '</li>').join('') + '</ul>';
+  return `<p class="note" style="max-width:70ch">Die Seitenmuster für das Stadionheft im Format DIN A5: Fließtext in 11,5 Punkt in einer Spalte, nichts kleiner als 9 Punkt. Die blauen Flächen stehen für Fotos, alle Texte sind Beispiele. Antippen zeigt Maße und Regeln.</p>
+    <div class="ba-sichten ba-lg" role="group" aria-label="Gruppe">${[''].concat(G).map(g => `<button type="button" data-balayg="${baE(g)}" aria-pressed="${g === akt}">${g ? baE(g) : 'Alle'}</button>`).join('')}</div>
+    <div class="ba-layg">${D.layouts.filter(l => !akt || l.gruppe === akt).map(l => `<button type="button" class="ba-lk${l.seiten === 2 ? ' ba-lk2' : ''}" data-balay="${baE(l.id)}" aria-label="${baE(l.name)} in groß ansehen">${baSeite(l)}
+      <span class="ba-lt"><small>${baE(l.id)} · ${baE(l.gruppe)}</small><b>${baE(l.name)}</b><span>${baE(l.zweck)}</span><span class="ba-lm">${baLayMarken(l).map(x => `<i>${baE(x)}</i>`).join('')}</span></span></button>`).join('')}</div>
+    <div class="ba-regeln"><div class="card"><h3>Lesbarkeit</h3>${li(R.lesbarkeit)}</div><div class="card"><h3>Fotos</h3>${li(R.fotos && R.fotos.regeln)}</div><div class="card"><h3>Logos der Partner</h3>${li(R.logos)}</div><div class="card"><h3>Papier und Druck</h3>${li(R.druck)}</div></div>`; }
+function baLayGross(id){ const l = BA.lay && (BA.lay.layouts || []).find(x => x.id === id); if(!l) return; const f = l.foto, M = ((BA.lay.regeln || {}).muster) || [];
+  svModal(`<div class="ba-lgross"><div class="ba-lgross-s">${baSeite(l)}</div><div><small class="ba-ldach">${baE(l.id)} · ${baE(l.gruppe)}</small><h2 style="margin:2px 0 8px">${baE(l.name)}</h2><p>${baE(l.zweck)}</p>
+    <h3>Wann</h3><p>${baE(l.wann)}</p>
+    <h3>Foto</h3><p>${f ? baE(f.art) + '. ' + f.mm[0] + ' × ' + f.mm[1] + ' mm, gut ab ' + baZ(f.gut[0]) + ' × ' + baZ(f.gut[1]) + ' Pixel, mindestens ' + baZ(f.mind[0]) + ' × ' + baZ(f.mind[1]) + ' Pixel.' : 'Keins nötig.'}</p>
+    <h3>Text</h3><p>${l.zeichen ? 'Bis etwa ' + baZ(l.zeichen) + ' Zeichen Fließtext in 11,5 Punkt.' : 'Nur kurze Zeilen.'}</p>
+    <h3>Darauf achten</h3><ul>${(l.hinweise || []).map(x => '<li>' + baE(x) + '</li>').join('')}</ul>
+    <h3>Muster dahinter</h3><ul>${(l.muster || []).map(x => { const e = M.find(y => y[0] === x); return '<li><b>' + baE(x) + '</b>' + (e ? ': ' + baE(e[1]) : '') + '</li>'; }).join('')}</ul></div></div>`); }
+// Schriften des Hefts für die Layout-Ansicht (dieselben Dateien wie in der Satzmaschine), erst wenn die Ansicht gebraucht wird
+function baSchriften(){ if(document.getElementById('baFonts')) return; const s = document.createElement('style'); s.id = 'baFonts';
+  s.textContent = [['Barlow Condensed', 800, 'heft-bc800'], ['Barlow Condensed', 600, 'heft-bc600'], ['Barlow', 400, 'heft-b400'], ['Barlow', 600, 'heft-b600']].map(x => `@font-face{font-family:'${x[0]}';font-weight:${x[1]};font-display:swap;src:url(fonts/${x[2]}.ttf) format('truetype')}`).join('')
+    + "@font-face{font-family:'Barlow';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/heft-b400i.ttf) format('truetype')}"; document.head.appendChild(s); }
+{ const _lh140 = baLayHtml; baLayHtml = function(){ try{ baSchriften(); }catch(e){} return _lh140.apply(this, arguments); }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Bildarchiv und Heft-Layouts (svm140.js). Feste Farben stehen als var(--x, #farbe), damit der helle Modus sie nicht umrechnet. */\n.ba-wrap{display:flex;flex-direction:column;gap:12px;min-width:0;}\n.ba-sichten{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.06);}\n.ba-sichten button{min-height:40px;padding:0 14px;border-radius:10px;border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;cursor:pointer;}\n.ba-sichten button[aria-selected=\"true\"],.ba-sichten button[aria-pressed=\"true\"]{background:var(--brand,#263d8f);color:var(--baw,#fff);}\n.ba-sichten button:focus-visible,.ba-k:focus-visible,.ba-lk:focus-visible{outline:2px solid var(--acc,#f59e0b);outline-offset:2px;}\n.ba-leiste{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}\n.ba-leiste .search{flex:1 1 260px;min-width:0;min-height:44px;font-size:16px;}\n.ba-leiste select{min-height:44px;border-radius:12px;padding:0 10px;font-size:16px;max-width:100%;}\n.ba-zwei{gap:8px 16px;}\n.ba-haken{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:14px;color:var(--ink2);cursor:pointer;}\n.ba-haken input{width:20px;height:20px;flex:none;}\n.ba-zahl{margin-left:auto;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums;}\n.ba-hoch{cursor:pointer;}\n.ba-gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}\n.ba-k{position:relative;display:flex;flex-direction:column;padding:0;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.06);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden;min-width:0;}\ndiv.ba-k{cursor:default;}\n.ba-k:active{transform:scale(.985);}\n.ba-b{position:relative;display:block;aspect-ratio:4/3;background:rgba(148,163,196,.12);overflow:hidden;}\n.ba-b img{width:100%;height:100%;object-fit:cover;display:block;}\n.ba-leer{display:grid;place-items:center;height:100%;color:var(--ink3);font-size:13px;}\n.ba-nr,.ba-st{position:absolute;left:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;}\n.ba-nr{top:8px;background:var(--badunkel,rgba(14,21,53,.82));color:var(--baw,#fff);}\n.ba-st{bottom:8px;max-width:calc(100% - 16px);background:var(--bahellgrund,rgba(255,255,255,.92));color:var(--batinte,#15171c);}\n.ba-st-poster,.ba-st-ganz{background:var(--bagut,#15803d);color:var(--baw,#fff);}\n.ba-st-halb{background:var(--bablau,#263d8f);color:var(--baw,#fff);}\n.ba-st-zu_klein{background:var(--barot,#b91c1c);color:var(--baw,#fff);}\n.ba-st-unbekannt{background:var(--bagrau,#5b6170);color:var(--baw,#fff);}\n.ba-n{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13.5px;line-height:1.3;min-height:40px;overflow-wrap:anywhere;}\n.ba-neu{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line2);color:var(--ink3);margin-left:auto;flex:none;}\n.ba-akt{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px;}\n.ba-det{display:flex;flex-direction:column;gap:12px;min-width:0;}\n.ba-det-bild{border-radius:12px;overflow:hidden;background:rgba(148,163,196,.12);display:grid;place-items:center;min-height:120px;}\n.ba-det-bild img{max-width:100%;max-height:46vh;object-fit:contain;display:block;}\n.ba-det-kopf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}\n.ba-form{display:flex;flex-direction:column;gap:10px;}\n.ba-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink3);min-width:0;}\n.ba-form label.ba-haken{flex-direction:row;font-size:14px;color:var(--ink2);}\n.ba-form input:not([type=checkbox]),.ba-form textarea,.ba-form select{font-family:inherit;width:100%;min-height:44px;font-size:16px;border-radius:12px;padding:8px 10px;box-sizing:border-box;}\n.ba-form textarea{min-height:84px;resize:vertical;line-height:1.4;}\n.ba-drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}\n@media (max-width:560px){.ba-drei{grid-template-columns:1fr;}.ba-drei label{grid-column:auto !important;}.ba-zahl{margin-left:0;width:100%;}}\n.sg-fotonr{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-top:12px;}\n.sg-fotonr label{display:flex;flex-direction:column;gap:4px;font-size:13px;}\n.sg-fotonr input{min-height:44px;width:150px;font-size:16px;border-radius:12px;padding:0 10px;}\n.sg-fotonr .btn{min-height:44px;}\n.sg-fotonr .sg-fotohin{flex:1 1 100%;margin:0;min-height:1.45em;}\n/* Heft-Layouts */\n.ba-layg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}\n.ba-lk{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.06);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;}\n.ba-lk2{grid-column:span 2;}\n@media (max-width:520px){.ba-lk2{grid-column:auto;}}\n.ba-lt{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.4;color:var(--ink2);}\n.ba-lt small,.ba-ldach{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);}\n.ba-lt b{font-size:15px;color:var(--ink);}\n.ba-lm{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}\n.ba-lm i{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--ink3);font-variant-numeric:tabular-nums;}\n.ba-regeln{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;}\n.ba-regeln h3{margin:0 0 6px;font-size:15px;}\n.ba-regeln ul,.ba-lgross ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5;}\n.ba-regeln li+li,.ba-lgross li+li{margin-top:4px;}\n.ba-lgross{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start;}\n.ba-lgross h3{margin:12px 0 4px;font-size:13px;color:var(--ink3);}\n.ba-lgross p{margin:0;font-size:14px;line-height:1.5;}\n@media (max-width:720px){.ba-lgross{grid-template-columns:1fr;}}\n.ba-a5{position:relative;width:100%;aspect-ratio:148/210;background:var(--bapapier,#fff);color:var(--batinte,#15171c);overflow:hidden;container-type:inline-size;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 22px rgba(0,0,0,.16);}\n.ba-a5.ba-doppel{aspect-ratio:296/210;}\n.ba-a5.ba-doppel::after{content:\"\";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--bafalz,rgba(255,255,255,.55));}\n.ba-z{position:absolute;overflow:hidden;box-sizing:border-box;}\n.ba-txt{white-space:pre-line;overflow:visible;hyphens:auto;-webkit-hyphens:auto;color:var(--bac,#15171c);}\n.ba-txt p{margin:0 0 .55em;}\n.ba-txt p:last-child{margin:0;}\n.ba-foto{display:grid;place-items:center;}\n.ba-foto span{position:relative;font:600 2.1cqw Barlow,Arial,sans-serif;color:var(--baw,#fff);background:var(--bafl,rgba(19,29,69,.62));padding:.5cqw 1.2cqw;border-radius:99px;max-width:86%;text-align:center;line-height:1.25;}\n.ba-doppel .ba-foto span{font-size:1.05cqw;}\n.ba-foto-farbe{background:radial-gradient(120% 90% at 78% 18%,var(--baf1,#6f8be0) 0,var(--baf2,#3550b5) 38%,var(--baf3,#1b2a6b) 100%);}\n.ba-foto-dunkel{background:radial-gradient(110% 80% at 30% 22%,var(--bad1,#4a63c4) 0,var(--bad2,#263d8f) 40%,var(--bad3,#0e1535) 100%);}\n.ba-foto-duo{background:linear-gradient(155deg,var(--bao1,#dfe6fb) 0,var(--bao2,#8ea2e6) 35%,var(--bad2,#263d8f) 78%,var(--bao4,#131d45) 100%);}\n.ba-foto-frei svg{position:absolute;inset:0;width:100%;height:100%;}\n.ba-foto-frei span{position:absolute;top:44%;}\n.ba-logo{background:var(--bapapier,#fff);border:1px solid var(--balin,#d3d8e3);border-radius:.8cqw;display:grid;place-items:center;font:600 2.6cqw 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.14em;color:var(--balogo,#9aa1b3);text-transform:uppercase;}\n.ba-anz{background:repeating-linear-gradient(135deg,var(--baa1,#eef1f7) 0 2cqw,var(--baa2,#e3e8f2) 2cqw 4cqw);display:grid;place-items:center;}\n.ba-anz span{font:600 2.5cqw Barlow,Arial,sans-serif;color:var(--bagrau,#5b6170);background:var(--bapapier,#fff);padding:.8cqw 1.6cqw;border-radius:.6cqw;text-align:center;max-width:80%;line-height:1.3;}\n.ba-tab{display:grid;align-content:start;font-family:Barlow,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow:visible;color:var(--batinte,#15171c);}\n.ba-tz{display:grid;align-items:center;padding:0 1.2cqw;}\n.ba-tz:nth-child(even){background:var(--baa1,#eef1f7);}\n.ba-tz.kopf{font-weight:600;color:var(--bagrau,#5b6170);background:none;border-bottom:.25cqw solid var(--bablau,#263d8f);}\n.ba-tz.wir{background:var(--bablau,#263d8f);color:var(--baw,#fff);font-weight:600;}\n.ba-tz span:first-child{font-weight:600;}\n@media (prefers-reduced-motion:reduce){.ba-k:active{transform:none;}}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
+/* Personal presentation links, functional snapshots and voluntary later-use statistics.
+   No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
+(function(root){
+  'use strict';
+  const FIELDS=['firma','anrede','ansprech','email','adresse','strasse','plz','ort','ustid','web','telefon'];
+  const SCENES=['start','worum','verb','antrieb','buehne','groesse','platz','extras','bon','ja'];
+  const ACTIONS=['sicht','weiter','zurueck','auswahl','preis','3d','angebot','vertrag','info','scroll'];
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const str=(v,n=200)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n);
+  const tokenOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(s);
