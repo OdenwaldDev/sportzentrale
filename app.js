@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.199', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.200', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.200',v:'0.99.200',datum:'2026-12-04',titel:'Verträge: du gibst jeden Schritt frei',kurz:'Partner unterschreiben im Dokument an drei Stellen. Danach entscheidest du per Mitteilung: an den Vorstand, Rechnung senden oder planen. Bezahlt ist erst rot, dann orange, dann grün.',punkte:[{ic:'i',r:'team',t:'Unterschreiben im Dokument',d:'Der Link gilt 48 Stunden. Die Firma unterschreibt einmal und zeichnet mit einem Tipp an zwei Stellen ab, unten steht 1 von 3, 2 von 3, 3 von 3. Jede Stelle bekommt die Uhrzeit, sie steht im Protokoll des Vertrags. Statt zu unterschreiben kann sie auch eine Frage schicken.'},{ic:'i',r:'team',t:'Freigabe per Mitteilung',d:'Hat der Partner unterschrieben, fragt die App dich und die Betreuung: an den Vorstand? Erst mit Ja geht der Vertrag per Mail an den Vorstand. Ist er vollständig, kommt „Vertrag vollständig“ mit „Rechnung senden“ oder „Rechnung planen“.'},{ic:'i',r:'team',t:'Rechnung planen',d:'Eine geplante Rechnung geht am gewählten Tag von selbst per Mail raus, mit 14 Tagen Zahlungsziel. Die Folgerechnungen des Vertrags gehen dann ebenfalls am Rechnungstag raus.'},{ic:'i',r:'team',t:'Bezahlt: rot, orange, grün',d:'In der Rechnungsmail meldet der Partner mit einem Tipp „überwiesen“ (orange, ihr bekommt eine Mitteilung). Mit „Zahlung erhalten“ wird die Rechnung grün, ein Teilbetrag bleibt orange.'},{ic:'i',r:'team',t:'Partner im Blick',d:'Unter Verträge stehen alle laufenden Partner mit drei Ampeln: Vertrag, Rechnung, Laufzeit. Die App meldet sich, wenn ein Link bald abläuft, eine Rechnung überfällig ist oder ein gekündigter Vertrag ausläuft und die Fläche neu besetzt werden muss.'}]},
   {id:'0.99.199',v:'0.99.199',datum:'2026-12-04',titel:'Verträge: Der Vorstand zeichnet per Link gegen',kurz:'Hat eine Firma unterschrieben, bekommt der Vorstand den Vertrag per Mail mit eigenem Link und unterschreibt am Handy. Danach kommt die Meldung „Vertrag vollständig“.',punkte:[{ic:'i',r:'team',t:'Per Link an den Vorstand',d:'Jede Person, die für den Verein unterschreibt, bekommt eine Mail mit eigenem Link und der Fassung der Firma. Sind genug Unterschriften da, ist der Vertrag geschlossen, abgelegt und geht an die Firma.'},{ic:'i',r:'team',t:'Wer unterschreibt für den Verein',d:'Unter Verträge steht, wer per Link gegenzeichnet. Namen und Mail-Adressen trägt der Admin ein. Der Weg über Papier und Scan bleibt.'},{ic:'i',r:'team',t:'Vertrag vollständig',d:'Ist ein Vertrag von beiden Seiten unterschrieben, meldet die App das der Partner-Leitung, mit dem Stand der Rechnung.'}]},
   {id:'0.99.198',v:'0.99.198',datum:'2026-12-04',titel:'Zusagen: Rechnung bleibt beim Vertrag',kurz:'Unterschreibt eine Firma mit Zusage über den Link, hängen Zusage und Vorab-Rechnung jetzt am unterschriebenen Vertrag. Es gibt keine zweite Rechnung für dieselbe Saison.',punkte:[{ic:'i',r:'team',t:'Vom Angebot zum Vertrag',d:'Bisher blieben Zusage und Vorab-Rechnung am Angebot hängen, das nach der Unterschrift storniert ist. Im Rechnungsmonat wäre dann eine zweite Rechnung entstanden. Jetzt übernimmt der Vertrag beides.'}]},
   {id:'0.99.197',v:'0.99.197',datum:'2026-12-04',titel:'Doppelpass: keine fast leeren Seiten mehr',kurz:'Im neuen Design werden auch Beiträge über mehrere Seiten eingepasst. Das Dezemberheft hat jetzt 60 statt 64 Seiten.',punkte:[{ic:'i',r:'team',t:'Einpassen über mehrere Seiten',d:'Bleiben am Ende eines langen Beitrags nur wenige Zeilen übrig, wird die Schrift des ganzen Beitrags etwas kleiner, höchstens bis 10,5 Punkt. Das Foto oben bleibt groß.'},{ic:'i',r:'team',t:'Kästen sparsam',d:'Jeder Kasten wie Nächstes Heimspiel oder Partner werden steht höchstens zweimal im Heft. Sonst bleibt der Platz weiß.'},{ic:'i',r:'team',t:'Impressum',d:'Bei vielen Partnern wird die Schrift im Impressum kleiner, nie unter 9 Punkt.'}]},
@@ -44337,7 +44338,7 @@ function g143Box(v){
   const D = G143.d; if(!D || !VT.d) return '';
   const L = (D.vertraege || {})[v.id] || [], fertig = L.filter(l => l.erledigt_am).length, pflegen = !!VT.d.pflegen;
   const knopf = pflegen ? `<button type="button" class="btn ghost sm" data-g143senden="${g143E(v.id)}">${L.length ? 'Erneut an den Vorstand schicken' : 'An den Vorstand schicken'}</button>` : '';
-  if(!L.length && !D.personen) return `<div class="g143-box"><b>Per Link an den Vorstand</b><p class="note">Sobald der Admin unter „Wer unterschreibt für den Verein“ Namen und Mail-Adressen einträgt, geht jeder Vertrag nach der Unterschrift der Firma von selbst an den Vorstand. Bis dahin bleibt der Weg über Papier.</p></div>`;
+  if(!L.length && !D.personen) return `<div class="g143-box"><b>Per Link an den Vorstand</b><p class="note">Sobald der Admin unter „Wer unterschreibt für den Verein“ Namen und Mail-Adressen einträgt, geht ein Vertrag nach der Unterschrift der Firma mit deiner Freigabe an den Vorstand. Bis dahin bleibt der Weg über Papier.</p></div>`;
   return `<div class="g143-box"><b>Per Link an den Vorstand</b>
     <p class="note">${L.length ? `${fertig} von ${D.noetig} Unterschriften da. ` : 'Noch nicht verschickt. '}Unterschreibt der Vorstand per Link, ist der Vertrag danach von selbst geschlossen, abgelegt und an die Firma geschickt.</p>
     ${L.length ? `<ul class="g143-l">${L.map(g143LinkZeile).join('')}</ul>` : ''}${knopf}</div>`;
@@ -44348,7 +44349,7 @@ function g143ListeHtml(){
   const G = G143.liste; if(!G) return '';
   const L = (G.liste || []).filter(x => x.aktiv);
   return `<div class="card g143-wer"><div class="vt-kopf"><div><h3 class="trh">Wer unterschreibt für den Verein</h3>
-      <p class="note">${g143E(typeof vtRegelSatz === 'function' ? vtRegelSatz() : '')} Wer hier steht, bekommt jeden Vertrag nach der Unterschrift der Firma per Mail mit einem eigenen Link zum Gegenzeichnen.</p></div>
+      <p class="note">${g143E(typeof vtRegelSatz === 'function' ? vtRegelSatz() : '')} Wer hier steht, bekommt einen Vertrag nach der Unterschrift der Firma und deiner Freigabe per Mail mit einem eigenen Link zum Gegenzeichnen.</p></div>
       ${G.pflegen ? `<button type="button" class="btn ghost" id="g143Bearb">${L.length ? 'Ändern' : 'Eintragen'}</button>` : ''}</div>
     ${L.length ? `<ul class="g143-l">${L.map(x => `<li><span>${g143E(x.name)} <small>(${g143E(x.funktion)})</small></span><span>${g143E(x.email)}${x.vorsitz ? ' · Vorsitz' : ''}</span></li>`).join('')}</ul>`
       : '<p class="vt-leer">Noch niemand eingetragen. Bis dahin geht nichts an den Vorstand, der Weg über Papier bleibt.</p>'}</div>`;
@@ -44405,6 +44406,146 @@ function g143Bearbeiten(fertig){
 })();
 
 (function(){var s=document.createElement('style');s.textContent="/* 0.99.199 · Vorstand zeichnet per Link gegen (svm143.js) */\n.g143-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;}\n.g143-box .note{margin:0;}\n.g143-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px;}\n.g143-l li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;border-bottom:1px dashed var(--line);padding-bottom:6px;}\n.g143-l li:last-child{border-bottom:0;padding-bottom:0;}\n.g143-l small{color:var(--ink3);}\n.g143-ok{color:#1f8a4c;}\n.g143-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.g143-wer{margin-bottom:12px;}\n.g143-wer .g143-l li span:last-child{color:var(--ink2);overflow-wrap:anywhere;}\n.g143-z{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line);}\n.g143-z .g143-m,.g143-z .g143-zf{grid-column:1/-1;}\n.g143-zf{display:flex;justify-content:space-between;align-items:center;gap:10px;}\n@media (max-width:520px){.g143-z{grid-template-columns:1fr;}}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.200 · Vertragsweg: Freigabe, Rechnung senden oder planen, Zahlung gemeldet und erhalten (283_vertragsweg.sql)
+   Albert, 04.12.2026: „Ich will das dann immer freigeben.“ Mitteilung „Partner hat unterschrieben“ mit „An den Vorstand“, danach
+   „Vertrag vollständig“ mit „Rechnung senden“ oder „Rechnung planen“. Bezahlstatus rot (offen), orange (Partner meldet überwiesen
+   oder Teilzahlung), grün (Zahlung erhalten). Dazu eine Übersicht aller laufenden Verträge mit drei Ampeln.
+   Das Blatt „Ablauf“ öffnet sich über #vertragsweg=<Vertrag>, aus Mitteilungen und an jedem Vertrag im Reiter Verträge.
+   Verschickt wird vom Server (partner-deck), nie aus dem Browser.
+   ===================================================================== */
+const VW = { liste:null, laden:null };
+const vwE = s => svEsc(s == null ? '' : String(s));
+const vwEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+const vwTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
+const vwUhr = d => { if(!d) return ''; const x = new Date(d); return isNaN(+x) ? '' : x.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' Uhr'; };
+const vwHeute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const VW_AMPEL = { rot:'offen', orange:'gemeldet', gruen:'bezahlt', grau:'' };
+const vwPunkt = (f, t) => `<span class="vw-p vw-${vwE(f)}"><i aria-hidden="true"></i>${vwE(t || '')}</span>`;
+
+function vwSchritt(nr, titel, fertig, inhalt){
+  return `<li class="vw-s${fertig ? ' ok' : ''}"><span class="vw-n" aria-hidden="true">${fertig ? SVI('check') : nr}</span><div><b>${vwE(titel)}</b>${inhalt}</div></li>`; }
+
+function vwRechnungHtml(r, S){
+  const ampel = r.ampel === 'gruen' ? 'bezahlt' : r.gemeldet_am ? 'Partner meldet: überwiesen' : (+r.eingang > 0 ? 'Teilzahlung ' + vwEur(r.eingang) : r.ueberfaellig ? 'überfällig' : 'offen');
+  const stand = r.status === 'bezahlt' ? `Bezahlt am ${vwTag(r.bezahlt_am || r.eingang_am)}.`
+    : r.verschickt ? `Verschickt am ${vwTag(r.verschickt_am)}, zahlbar bis ${vwTag(r.faellig)}.`
+    : r.geplant_fuer ? `Geplant: geht am ${vwTag(r.geplant_fuer)} von selbst per Mail raus.`
+    : r.mail_fehler ? `Noch nicht verschickt (${vwE(r.mail_fehler)}).` : 'Liegt bereit, noch nicht verschickt.';
+  const k = [];
+  if(r.status === 'offen' && !r.verschickt){
+    k.push(`<button type="button" class="btn sm" data-vwsend="${vwE(r.id)}">${SVI('mail')} Rechnung senden</button>`);
+    k.push(`<button type="button" class="btn ghost sm" data-vwplan="${vwE(r.id)}">${r.geplant_fuer ? 'Planung ändern' : 'Rechnung planen'}</button>`); }
+  if(r.status === 'offen' && r.verschickt) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
+  if(r.status === 'offen') k.push(`<button type="button" class="btn sm vw-ok-btn" data-vwgeld="${vwE(r.id)}">Zahlung erhalten</button>`);
+  return `<div class="vw-r"><div class="vw-rk"><b>${vwE(r.nr)}</b><span>${vwEur(r.brutto)}</span>${vwPunkt(r.ampel, ampel)}</div>
+    <p class="note">${stand}${r.gemeldet_notiz ? ' Notiz des Partners: „' + vwE(r.gemeldet_notiz) + '“' : ''}</p>${k.length ? `<div class="vw-kn">${k.join('')}</div>` : ''}</div>`; }
+
+function vwBlattHtml(S){
+  const P = S.partner || {}, V = S.vorstand || {}, R = S.rechnungen || [];
+  const felder = (P.felder || []).filter(f => f.am);
+  const p1 = vwSchritt(1, 'Partner hat unterschrieben', !!P.am,
+    P.am ? `<p class="note">${vwE(P.name || '')}${P.name ? ', ' : ''}${vwUhr(P.am)}${P.link ? ', über den Link' : ''}.</p>${felder.length ? `<ul class="vw-f">${felder.map(f => `<li>${SVI('check')} ${vwE(f.titel || f.feld)} <small>${vwUhr(f.am)}</small></li>`).join('')}</ul>` : ''}`
+         : '<p class="note">Noch nicht unterschrieben.</p>');
+  const fertigV = S.status === 'aktiv';
+  const links = (V.links || []);
+  const zahl = links.filter(l => l.erledigt_am).length, noetig = V.noetig || 2;
+  let vInhalt = '';
+  if(fertigV) vInhalt = `<p class="note">${V.gegen_art === 'papier' ? 'Auf Papier gegengezeichnet (Scan liegt bei den Verträgen).' : 'Über den Link unterschrieben'}${V.zweite ? ': ' + vwE([V.erste && V.erste.name, V.zweite.name].filter(Boolean).join(' und ')) + ', ' + vwUhr(V.zweite.am) : ''}.</p>`;
+  else if(S.status === 'unterschrieben'){
+    vInhalt = links.length ? `<p class="note">${zahl} von ${noetig} Unterschriften.</p><ul class="vw-f">${links.map(l => `<li>${l.erledigt_am ? SVI('check') : '<i class="vw-leer" aria-hidden="true"></i>'} ${vwE(l.name)} <small>${l.erledigt_am ? 'unterschrieben ' + vwUhr(l.erledigt_am) : !l.offen ? 'Link abgelaufen' : l.geoeffnet_am ? 'geöffnet' : l.mail_ok ? 'Mail raus' : 'Mail wird verschickt'}</small></li>`).join('')}</ul>`
+      : `<p class="note">${V.freigabe_offen ? 'Wartet auf deine Freigabe.' : 'Noch nicht an den Vorstand geschickt.'}${V.personen ? '' : ' Unter „Wer unterschreibt für den Verein“ ist noch niemand eingetragen.'}</p>`;
+    if(S.pflegen && P.am) vInhalt += `<div class="vw-kn"><button type="button" class="btn sm" data-vwvorstand="${vwE(S.id)}">${links.length ? 'Erneut an den Vorstand' : 'An den Vorstand'}</button></div>`; }
+  else vInhalt = '<p class="note">Kommt nach der Unterschrift des Partners.</p>';
+  const p2 = vwSchritt(2, 'Vorstand', fertigV, vInhalt);
+  const offenR = R.filter(r => r.status === 'offen');
+  let rInhalt = R.map(r => vwRechnungHtml(r, S)).join('');
+  if(!R.length) rInhalt = `<p class="note">${S.erste_rechnung_am ? 'Laut Vertrag ist die erste Rechnung am ' + vwTag(S.erste_rechnung_am) + ' dran.' : 'Noch keine Rechnung.'}</p>`;
+  if(fertigV && +S.netto_jahr > 0) rInhalt += `<label class="vw-auto"><input type="checkbox" id="vwAuto"${S.rechnung_auto ? ' checked' : ''}><span>Rechnungen dieses Vertrags am Rechnungstag von selbst schicken${S.rhythmus === 'jaehrlich' && S.saisons > 1 ? ' (auch die der Folgesaisons)' : ''}</span></label>`;
+  const p3 = vwSchritt(3, 'Rechnung und Zahlung', R.length > 0 && !offenR.length, rInhalt);
+  const lauf = S.ende ? `<p class="note vw-lz">Laufzeit bis ${vwTag(S.ende)}${S.verlaengerung === 'beendet' ? ', gekündigt' : S.auto_verlaengerung ? ', verlängert sich automatisch' : ''}.</p>` : '';
+  return `<div class="vw-sheet"><h2>${vwE(S.firma)}</h2><p class="msub">${vwE(S.nr)} · ${vwEur(S.netto_gesamt)} netto</p>${lauf}<ol class="vw-w">${p1}${p2}${p3}</ol><p class="vt-hin" id="vwMsg" role="status"></p></div>`; }
+
+async function vwOeffnen(id){
+  let S; try{ S = await svtRpc('vertragsweg_stand', { p_vertrag:id }); }catch(e){ svtErr(e); return; }
+  const M = svModal(vwBlattHtml(S)), msg = t => { const m = M.querySelector('#vwMsg'); if(m) m.textContent = t || ''; };
+  const neu = async t => { if(t) kToast(t); VW.laden = null; try{ if(typeof vtLaden === 'function') vtLaden(true); }catch(e){} closeOverlay(); setTimeout(() => vwOeffnen(id), 120); };
+  const mit = (b, fn) => async () => { if(b.disabled) return; b.disabled = true; msg(''); try{ await fn(); }catch(e){ b.disabled = false; msg(String((e && e.message) || e)); } };
+  M.querySelectorAll('[data-vwvorstand]').forEach(b => b.onclick = mit(b, async () => { const r = await svtRpc('partner_gegen_senden', { p_vertrag:b.dataset.vwvorstand }); neu(`✓ An ${r && r.n === 1 ? 'eine Person' : ((r && r.n) || 0) + ' Personen'} aus dem Vorstand geschickt`); }));
+  M.querySelectorAll('[data-vwsend]').forEach(b => b.onclick = mit(b, async () => {
+    const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
+    if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.'); neu('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); }));
+  M.querySelectorAll('[data-vwplan]').forEach(b => b.onclick = () => vwPlanen(S, (S.rechnungen || []).find(r => r.id === b.dataset.vwplan), neu));
+  M.querySelectorAll('[data-vwgeld]').forEach(b => b.onclick = () => vwGeld((S.rechnungen || []).find(r => r.id === b.dataset.vwgeld), neu));
+  const au = M.querySelector('#vwAuto'); if(au) au.onchange = async () => { try{ await svtRpc('partner_rechnung_auto', { p_vertrag:S.id, p_an:au.checked }); kToast(au.checked ? '✓ Rechnungen gehen am Rechnungstag von selbst raus' : 'Rechnungen gehen wieder nur auf Tipp raus'); }catch(e){ au.checked = !au.checked; svtErr(e); } };
+}
+
+// Rechnung planen: Vorschlag ist der Rechnungstag laut Vertrag, sonst in 14 Tagen
+function vwPlanen(S, r, fertig){ if(!r) return;
+  const vor = r.geplant_fuer || (S.erste_rechnung_am && S.erste_rechnung_am > vwHeute() ? S.erste_rechnung_am : vwHeute());
+  const M = svModal(`<div class="vw-sheet"><h2>Rechnung planen</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)} an ${vwE(S.firma)}</p>
+    <label class="vw-feld">Geht von selbst per Mail raus am<input type="date" id="vwD" value="${vwE(vor)}" min="${vwHeute()}"></label>
+    <p class="note">Am Tag des Versands bekommt die Rechnung dieses Datum und 14 Tage Zahlungsziel. Die Folgerechnungen des Vertrags gehen dann ebenfalls am Rechnungstag von selbst raus.</p>
+    <p class="vt-hin" id="vwM2" role="status"></p><div class="btnrow">${r.geplant_fuer ? '<button type="button" class="btn ghost" id="vwWeg">Planung aufheben</button>' : ''}<button type="button" class="btn" id="vwOk">Planen</button></div></div>`);
+  const go = async d => { try{ await svtRpc('partner_rechnung_planen', { p_rechnung:r.id, p_datum:d }); fertig(d ? '✓ Geplant für den ' + vwTag(d) : 'Planung aufgehoben'); }catch(e){ M.querySelector('#vwM2').textContent = String((e && e.message) || e); } };
+  M.querySelector('#vwOk').onclick = () => { const d = M.querySelector('#vwD').value; if(!d){ M.querySelector('#vwM2').textContent = 'Bitte ein Datum wählen.'; return; } go(d); };
+  const w = M.querySelector('#vwWeg'); if(w) w.onclick = () => go(null); }
+
+// Zahlung erhalten: voller Betrag ist vorgeschlagen, weniger gilt als Teilzahlung
+function vwGeld(r, fertig){ if(!r) return; const rest = Math.round((+r.brutto - (+r.eingang || 0)) * 100) / 100;
+  const M = svModal(`<div class="vw-sheet"><h2>Zahlung erhalten</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)}${+r.eingang > 0 ? ', schon eingegangen ' + vwEur(r.eingang) : ''}</p>
+    <label class="vw-feld">Betrag auf dem Konto<input type="number" inputmode="decimal" step="0.01" min="0.01" id="vwB" value="${rest.toFixed(2)}"></label>
+    <label class="vw-feld">Eingegangen am<input type="date" id="vwT" value="${vwHeute()}" max="${vwHeute()}"></label>
+    <p class="vt-hin" id="vwM3" role="status"></p><div class="btnrow"><button type="button" class="btn vw-ok-btn" id="vwOk">Zahlung erhalten</button></div></div>`);
+  M.querySelector('#vwOk').onclick = async () => { const b = +String(M.querySelector('#vwB').value).replace(',', '.'), t = M.querySelector('#vwT').value;
+    try{ const x = await svtRpc('partner_zahlung_erhalten', { p_rechnung:r.id, p_betrag:b, p_datum:t || null }); fertig(x && x.bezahlt ? '✓ Bezahlt' : '✓ Teilzahlung eingetragen, offen noch ' + vwEur(x && x.offen)); }
+    catch(e){ M.querySelector('#vwM3').textContent = String((e && e.message) || e); } }; }
+
+// Übersicht mit drei Ampeln über den Verträgen
+function vwListeHtml(L){
+  if(!L || !L.length) return '';
+  return `<div class="card vw-liste"><h3 class="trh">Partner im Blick</h3><p class="note">Vertrag, Rechnung, Laufzeit. Ein Tipp öffnet den Ablauf.</p>
+    <div class="vw-tab" role="list">${L.map(x => `<button type="button" class="vw-z" role="listitem" data-vwopen="${vwE(x.id)}"><b>${vwE(x.firma)}</b>
+      ${vwPunkt(x.vertrag, x.vertrag_text)}${vwPunkt(x.rechnung, x.rechnung_text)}${vwPunkt(x.laufzeit, x.laufzeit_text)}</button>`).join('')}</div></div>`; }
+
+(function(){
+  if(typeof vtZeigen !== 'function' || window._vw144) return; window._vw144 = true;
+  const alt = vtZeigen;
+  vtZeigen = function(B){
+    alt(B);
+    if(!B) return;
+    const einsetzen = () => {
+      if(!B.isConnected || !B.querySelector('.vt')) return;
+      const k = B.querySelector('.vt'), w = B.querySelector('.vw-liste'); if(w) w.remove();
+      if(VW.liste && VW.liste.length) k.insertAdjacentHTML('beforebegin', vwListeHtml(VW.liste));
+      B.querySelectorAll('article.vt-k[data-vt]').forEach(a => { if(a.querySelector('[data-vwopen]')) return;
+        if(!(VW.liste || []).some(x => x.id === a.dataset.vt)) return;
+        const f = a.querySelector('footer'); const h = `<button type="button" class="btn ghost sm vw-ab" data-vwopen="${vwE(a.dataset.vt)}">Ablauf</button>`;
+        if(f) f.insertAdjacentHTML('afterbegin', h); else a.insertAdjacentHTML('beforeend', h); });
+      B.querySelectorAll('[data-vwopen]').forEach(b => b.onclick = () => vwOeffnen(b.dataset.vwopen));
+    };
+    if(VW.liste) einsetzen();
+    if(!VW.laden) VW.laden = svtRpc('vertragsweg_liste').then(d => { VW.liste = d || []; return d; }).catch(e => { VW.laden = null; throw e; });
+    VW.laden.then(einsetzen).catch(() => {});
+  };
+  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) VW.laden = null; return vl(neu); }; }
+})();
+
+/* ---------- Mitteilungen: „Ablauf öffnen“, und die Adresse #vertragsweg=<Vertrag> ---------- */
+if(typeof svzInhalt === 'function'){ const _zi144 = svzInhalt; svzInhalt = async function(m){ const x = await _zi144.apply(this, arguments);
+  try{ const d = (m && m.data) || {}; if(['vertrag_vollstaendig', 'zahlung_gemeldet', 'zahlung_ueberfaellig', 'vertrag_frei', 'vertragsweg'].includes(d.typ) && /^[0-9a-f-]{36}$/i.test(d.vertrag || ''))
+    x.knopf = `<button class="btn" type="button" data-vwm="${vwE(d.vertrag)}">${d.typ === 'vertrag_vollstaendig' ? 'Rechnung senden oder planen' : d.typ === 'zahlung_gemeldet' ? 'Zahlung prüfen' : 'Ablauf öffnen'}</button>`; }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz144 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz144.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-vwm]').forEach(b => b.onclick = () => { const i = b.dataset.vwm; closeOverlay(); setTimeout(() => vwOeffnen(i), 80); }); }catch(e){} return r; }; }
+function vwAusAdresse(h){ const m = /^#?vertragsweg=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) vwOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
+if(typeof svZiel === 'function'){ const _z144 = svZiel; svZiel = function(h){ if(vwAusAdresse(h)) return Promise.resolve(true); return _z144.apply(this, arguments); }; }
+(function(){ let h = ''; try{ h = location.hash; }catch(e){}
+  if(/^#vertragsweg=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} vwAusAdresse(h); } })();
+window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
+  if(/^#vertragsweg=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} vwAusAdresse(h); } });
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.200 · Vertragsweg: Ablauf je Vertrag, Ampeln (svm144.js) */\n.vw-sheet h2{margin:0 0 2px;}\n.vw-lz{margin:6px 0 0;}\n.vw-w{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;}\n.vw-s{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;}\n.vw-s>div{display:grid;gap:6px;min-width:0;}\n.vw-s .note{margin:0;}\n.vw-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:800;font-size:14px;color:var(--ink2);}\n.vw-s.ok .vw-n{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-n svg,.vw-f svg{width:14px;height:14px;}\n.vw-f{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;}\n.vw-f li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}\n.vw-f li svg{color:#1f8a4c;}\n.vw-f small{color:var(--ink3);font-variant-numeric:tabular-nums;}\n.vw-leer{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);}\n.vw-r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;}\n.vw-rk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;}\n.vw-rk span:not(.vw-p){font-variant-numeric:tabular-nums;color:var(--ink2);}\n.vw-kn{display:flex;flex-wrap:wrap;gap:8px;}\n.vw-ok-btn{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-p{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);}\n.vw-p i{width:10px;height:10px;border-radius:50%;background:var(--ink3);flex:none;}\n.vw-rot i{background:#d64545;}\n.vw-orange i{background:#e8930c;}\n.vw-gruen i{background:#1f8a4c;}\n.vw-grau i{background:var(--line);}\n.vw-auto{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;}\n.vw-auto input{width:20px;height:20px;margin:1px 0 0;flex:none;}\n.vw-feld{display:grid;gap:6px;font-size:14px;margin:12px 0 6px;}\n.vw-feld input{min-height:44px;font-size:16px;}\n.vw-liste{margin-bottom:12px;}\n.vw-tab{display:grid;gap:6px;margin-top:8px;}\n.vw-z{display:grid;grid-template-columns:minmax(120px,1.4fr) repeat(3,minmax(0,1fr));gap:4px 12px;align-items:center;text-align:left;width:100%;\n  background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;color:inherit;font:inherit;cursor:pointer;}\n.vw-z:last-child{border-bottom:0;}\n.vw-z b{overflow-wrap:anywhere;}\n@media (max-width:640px){.vw-z{grid-template-columns:1fr 1fr;}.vw-z b{grid-column:1/-1;}}\n.vw-ab{margin-right:6px;}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
