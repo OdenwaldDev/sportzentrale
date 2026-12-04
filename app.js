@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.193', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.194', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.194',v:'0.99.194',datum:'2026-12-04',titel:'Doppelpass: Druckdatei in zwei Designs',kurz:'Beim Schreiben der Druckdatei wählst du jetzt: bisheriges Design in A4 oder neues Design in A5.',punkte:[{ic:'i',r:'team',t:'Bisheriges Design, beste Qualität',d:'A4 mit zwei Spalten wie bisher. Fotos bleiben beim Hochladen bis 4000 Pixel groß, nach dem Schreiben nennt die App die kleinste Bildauflösung im Heft.'},{ic:'i',r:'team',t:'Neues Design in A5',d:'Text in einer Spalte, Ränder für Doppelseiten gespiegelt, Fotos ohne Anschnitt. Passt ein Text nicht auf die Seite, läuft er von selbst auf einer Seite Fortsetzung weiter. Der Dialog nennt die neue Seitenzahl.'}]},
   {id:'0.99.193',v:'0.99.193',datum:'2026-12-04',titel:'Vertrag als PDF: Unterschriftsprotokoll',kurz:'Wurde per Link unterschrieben, hat das Vertrags-PDF jetzt eine eigene Seite mit dem Protokoll.',punkte:[{ic:'i',r:'team',t:'Unterschriftsprotokoll im PDF',d:'Die Seite nennt, wann der Link erstellt und geöffnet wurde, wann und von wem unterschrieben wurde, das Gerät und zwei Prüfsummen. Verträge, die anders unterschrieben wurden, sehen aus wie bisher.'}]},
   {id:'0.99.192',v:'0.99.192',datum:'2026-12-04',titel:'Unterschrift: gleich hier oder per Link',kurz:'Im Termin-Modus hast du jetzt beide Wege: gleich auf diesem Gerät unterschreiben lassen oder den Link schicken.',punkte:[{ic:'i',r:'team',t:'Jetzt unterschreiben',d:'Sitzt die Firma neben dir, tippst du auf „Jetzt unterschreiben“. Das Gerät zeigt nur noch den Vertrag mit dem großen Unterschriftsfeld. „Zurück“ bringt dich wieder in den Termin-Modus.'},{ic:'i',r:'team',t:'Link schicken',d:'„Link schicken“ öffnet die Auswahl: WhatsApp, SMS oder E-Mail, dazu Link kopieren und QR-Code. Die Nachricht steht fertig im jeweiligen Programm auf deinem Gerät, du schickst sie dort ab.'}]},
   {id:'0.99.191',v:'0.99.191',datum:'2026-12-04',titel:'Unterschrift per Link: ein Knopf für WhatsApp',kurz:'Im Kasten „Zur Unterschrift schicken“ gibt es nur noch „Per WhatsApp schicken“.',punkte:[{ic:'i',r:'team',t:'Ein Weg über WhatsApp',d:'Der zweite Knopf für den Versand über ein anderes Gerät ist weg. „Per WhatsApp schicken“ öffnet WhatsApp auf deinem Gerät mit Nummer und fertigem Text, du schickst die Nachricht selbst ab.'}]},
@@ -43785,6 +43786,291 @@ async function ggAkte(id){ const A = document.querySelector('#modal .spo-akte');
   if(!B.isConnected) return; ggZeichnen(x, B); }
 if(typeof spoSponsor === 'function'){ const _g = spoSponsor; spoSponsor = function(id){ const r = _g.apply(this, arguments); try{ ggAkte(id); }catch(e){} return r; }; }
 
+/* =====================================================================
+   Sportzentrale 0.99.194 · Doppelpass: Druckdatei im bisherigen und im neuen Design
+   Albert, 04.12.2026 (nach der Rückmeldung der Redaktion): beide Fassungen zum Exportieren anbieten, die bisherige in bester Qualität
+   und das neue Heft. Die Redaktion hatte eingewandt, dass sich das neue Format und zwei Spalten nicht vertragen.
+   - Bisheriges Design: unverändert der Satz aus svm105.js (DIN A4, zwei Spalten).
+   - Neues Design (Präfix hn): eigener Satz in DIN A5 nach den Regeln der Heft-Layouts (276): Rand innen 14, außen 11, oben 13, unten 15 mm,
+     eine Schräge von 8 Grad, die nach rechts steigt. Gesetzt wird in A5, nicht in A4 und verkleinert.
+     Fließtext läuft einspaltig über den Satzspiegel (in A5 wären zwei Spalten zu schmal). Die Ränder sind auf Doppelseiten gespiegelt:
+     Rubrik und Seitenzahl stehen außen, der breitere Rand liegt am Bund. Fotos auf Textseiten werden nie angeschnitten.
+   - Derselbe Inhalt, dieselben Daten, dieselben Hinweise: hnHeft(C) liefert wie hsHeft(C) je Seite { o, warn }, Vorschau und PDF zeichnen dieselben Bausteine.
+   - A5 fasst je Seite etwa halb so viel Text wie A4. Passt ein Text nicht und steht dahinter keine leere Seite derselben Sorte, bekommt er in der Druckdatei
+     von selbst eine Seite „Fortsetzung“. Der Plan des Hefts bleibt, wie er ist. Der Dialog nennt die neue Seitenzahl und was zur vollen Lage fehlt.
+   - Der Dialog „Druckdatei“ fragt nach dem Design und nennt nach dem Schreiben die kleinste Bildauflösung im Heft.
+   - Fotos werden beim Hochladen bis 4000 Pixel an der langen Seite behalten (vorher 2600), damit auch ganzseitige Bilder in A4 scharf drucken.
+   Steht im Bündel hinter svm138.js. Die Vorschau zum Bearbeiten bleibt im bisherigen Design.
+   ===================================================================== */
+const HN = { W:148, H:210, S:Math.tan(8 * Math.PI / 180), OBEN:19, UNTEN:194, PT:9.6, C:null, P:null };
+// Rechte Seite (ungerade Seitenzahl): Bund links. Linke Seite: Bund rechts.
+function hnG(i){ const re = (i + 1) % 2 === 1; return re ? { re, x0:14, x1:137, w:123 } : { re, x0:11, x1:134, w:123 }; }
+// Band in der Schräge des Hefts: links unten (x, y), Breite w, Höhe h; die Kanten steigen nach rechts
+function hnBand(B, x, y, w, h, f, opt){ const d = w * HN.S; B.p([[x, y], [x + w, y - d], [x + w, y - d + h], [x, y + h]], f, opt); }
+function hnRahmen(B, i, C, rubrik){ const G = hnG(i), nr = i + 1, aus = G.re ? G.x1 : G.x0, inn = G.re ? G.x0 : G.x1;
+  const mx = G.re ? G.x1 - 8.4 : G.x0, slash = (x, f) => B.p([[x + 1.7, 6.4], [x + 4.8, 6.4], [x + 3.1, 11.6], [x, 11.6]], f);
+  slash(mx, HS_C.blau); slash(mx + 3.7, HS_C.or);
+  B.t(String(rubrik || '').toUpperCase(), G.re ? mx - 1.8 : mx + 10.2, 10.7, 'k', 8.6, HS_C.blau, { ls:.11, a:G.re ? 'r' : 'l' });
+  B.t(('Doppelpass · ' + hsHeftMonat(C.heft)).toUpperCase(), inn, 10.7, 'k', 6.2, HS_C.grau, { ls:.14, a:G.re ? 'l' : 'r' });
+  B.l(G.x0, 14, G.x1, 14, HS_C.lin, .22); B.l(G.x0, 197.6, G.x1, 197.6, HS_C.lin, .22);
+  B.t(String(nr), aus, 203.8, 'h', 12, HS_C.blau, { a:G.re ? 'r' : 'l' });
+  B.t('SV/BSC MÖRLENBACH', inn, 203.2, 'k', 6.2, HS_C.grau, { ls:.14, a:G.re ? 'l' : 'r' }); return G; }
+// Überschrift mit Dachzeile und Vorspann. Gibt die nächste freie Höhe zurück.
+function hnKopf(B, G, y, d, opt){ opt = opt || {}; const x = G.x0, w = G.w;
+  if(d.dach){ B.t(String(d.dach).toUpperCase(), x, y + 2.6, 'k', 8, HS_C.or, { ls:.12 }); y += 5.8; }
+  if(d.kopf){ const t = String(d.kopf).toUpperCase(); let pt = opt.pt || 23, L = hsUmbruch(t, 'h', pt, w, true);
+    while((L.length > 3 || L.some(l => l.w > w)) && pt > 14){ pt -= 1.5; L = hsUmbruch(t, 'h', pt, w, true); }
+    const lh = pt * HS_MM * 1.0; L.slice(0, 5).forEach((l, j) => B.t(l.t, x, y + pt * HS_MM * .78 + j * lh, 'h', pt, HS_C.ink)); y += L.length * lh + 2.6; }
+  if(d.vorspann){ y = B.abs(d.vorspann, x, y + 3.2, w, 'f', 9.8, HS_C.ink, { lh:4.7, max:6 }) + .4; }
+  return y; }
+// Foto über die Satzbreite, nie angeschnitten: Das Feld bekommt das Seitenverhältnis des Bildes. Ist es zu hoch, wird es schmaler und steht mittig.
+function hnFoto(B, G, k, y, maxH, bu){ const b = HS.B[k], v = b && b.w > 0 && b.h > 0 ? b.w / b.h : 1.5; let w = G.w, h = w / v;
+  if(h > maxH){ h = maxH; w = h * v; } const x = G.x0 + (G.w - w) / 2;
+  if(b && b.url) B.b(k, x, y, w, h, { fit:'cover' }); else { B.r(x, y, w, h, HS_C.flaeche); B.hin(x, y, w, h, b === 'x' ? 'Das Foto ließ sich nicht laden' : 'Foto wird geladen'); }
+  if(bu){ const L = hsUmbruch(bu, 'i', 7.4, G.w).slice(0, 2); L.forEach((l, j) => B.t(l.t, G.x0, y + h + 3.6 + j * 3.3, 'i', 7.4, HS_C.grau)); return y + h + 3.6 + L.length * 3.3 + 1; }
+  return y + h + 3.4; }
+// Überschrift, Foto und einspaltiger Text zwischen zwei Höhen. Gibt die Zeilen zurück, die nicht mehr gepasst haben.
+function hnTextTeil(B, G, d, y, unten, opt){ opt = opt || {};
+  if(!opt.ohneKopf) y = hnKopf(B, G, y, d) + 1.8;
+  if(d.foto) y = hnFoto(B, G, 'f:' + d.foto, y, Math.max(34, (unten - y) * .46), d.bu) + 1.6;
+  const Z = opt.zeilen || hsTextZeilen(d.text, G.w, HN.PT);
+  if(!Z.length){ if(opt.ende) opt.ende.y = y - 3; return null; }
+  const h = unten - y; if(h < 10){ B.warn.push('Für den Text ist kein Platz mehr auf der Seite.'); return Z; }
+  const ges = Z.reduce((a, z) => a + z.h + z.vor, 0), rest = hsGiessen(B, Z, [{ x:G.x0, y, w:G.w, h }]); if(opt.ende) opt.ende.y = y + Math.min(h, ges);
+  return rest.length ? rest : null; }
+function hnAnzeige(B, a, x, y, w, h, C){ return hsAnzeige(B, a, x, y, w, h, C); }
+
+/* ---------- Die Seiten ---------- */
+function hnTitel(B, s, i, C){ const d = s.daten || {}, h = C.heft, N = (C.auto.naechste || []), W = HN.W, S = HN.S;
+  const heim = N.find(g => g.sub === 'A' && g.wh) || N.find(g => g.wh), vor = heim ? N.find(g => g !== heim && g.wh && g.d === heim.d) : null;
+  B.r(-3, -3, W + 6, HN.H + 6, HS_C.nacht);
+  const fk = d.foto ? 'f:' + d.foto : null, yo = x => 86 - (x + 3) * S, yu = x => 172 - (x + 3) * S, feld = [[-3, yo(-3)], [W + 3, yo(W + 3)], [W + 3, yu(W + 3)], [-3, yu(-3)]];
+  if(fk && HS.B[fk] && HS.B[fk].url) B.b(fk, -3, yo(W + 3), W + 6, yu(-3) - yo(W + 3), { fit:'cover', clip:feld });
+  else { B.p(feld, HS_C.blau);
+    B.p([[70, yu(70)], [118, yo(118)], [140, yo(140)], [92, yu(92)]], HS_C.hell);
+    B.p([[-3, yu(-3) - 22], [30, yo(30)], [40, yo(40)], [-3, yu(-3) - 6]], HS_C.weiss, { op:.1 });
+    B.b('wappen', 33, 96, 82, 46.6, { fit:'contain' });
+    if(fk) B.hin(14, 90, 120, 66, HS.B[fk] === 'x' ? 'Das Titelbild ließ sich nicht laden' : 'Titelbild wird geladen'); }
+  if(fk && HS.B[fk] && HS.B[fk].url) B.b('wappen', 11, 9, 28, 15.9, { fit:'contain' });
+  const mon = hsHeftMonat(h).toUpperCase(), mw = hsBreite(mon, 'h', 11, .06) + 9;
+  B.p([[137 - mw + 2.2, 10], [137, 10], [137 - 2.2, 18.6], [137 - mw, 18.6]], HS_C.or); B.t(mon, 137 - mw / 2, 16, 'h', 11, HS_C.weiss, { ls:.06, a:'c' });
+  let pt = 88; const wa = t => hsBreite(t, 'h', pt, -.01); while(pt > 44 && wa('DOPPEL') + wa('PASS') > 126) pt -= 1;
+  const yb = 31 + pt * HS_MM * .74; B.t('DOPPEL', 11, yb, 'h', pt, HS_C.weiss, { ls:-.01 }); B.t('PASS', 11 + wa('DOPPEL'), yb, 'h', pt, HS_C.or, { ls:-.01 });
+  B.t('DAS STADIONHEFT DES SV/BSC MÖRLENBACH', 11.4, yb + 7, 'k', 8.2, HS_C.hell, { ls:.2 });
+  let y = 177;
+  if(d.kopf){ B.t(String(d.dach || 'In diesem Heft').toUpperCase(), 11, y, 'k', 8.4, HS_C.hell, { ls:.16 }); y += 8.6;
+    const L = hsUmbruch(String(d.kopf).toUpperCase(), 'h', 20, 126, true).slice(0, 2); L.forEach((l, j) => B.t(l.t, 11, y + j * 7.4, 'h', 20, HS_C.weiss)); y += L.length * 7.4 - 1.4; }
+  else if(heim){ B.t(('Heimspiel · ' + hsTagLang(heim.d) + (heim.z ? ' · ' + heim.z + ' Uhr' : '')).toUpperCase(), 11, y, 'k', 8.4, HS_C.hell, { ls:.16 }); y += 8.6;
+    B.tp((heim.heim + ' - ' + heim.gast).toUpperCase(), 11, y, 'h', 20, HS_C.weiss, 126); y += 6; }
+  if(d.vorspann) B.abs(d.vorspann, 11, y, 126, 't', 8.8, HS_C.weiss, { max:2, lh:4.2 });
+  else if(!d.kopf && vor) B.t('Vorspiel' + (vor.z ? ' um ' + vor.z + ' Uhr' : '') + ': ' + vor.heim + ' - ' + vor.gast, 11, y, 't', 8.8, HS_C.weiss, { op:.86 });
+  B.l(11, 199.6, 137, 199.6, HS_C.weiss, .2); B.t('WESCHNITZTALSTADION', 11, 204, 'k', 6.4, HS_C.weiss, { ls:.18, op:.75 }); B.t('SV 1896 · BSC 1959', 137, 204, 'k', 6.4, HS_C.weiss, { ls:.18, a:'r', op:.75 }); }
+
+function hnInhalt(B, s, i, C){ const d = s.daten || {}, G = hnRahmen(B, i, C, HS_RUBRIK.inhalt);
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || hsHeftMonat(C.heft), kopf:d.kopf || 'In diesem Heft', vorspann:d.vorspann }, { pt:30 }) + 3;
+  const E = []; C.S.forEach((p, j) => { if(j === i || ['titel', 'anzeige', 'anzeigen', 'inhalt'].includes(p.typ) || (C.fort[j] != null)) return; const t = hsSeitenTitel(p, C.V[j]); if(t) E.push({ nr:j + 1, t, r:HS_RUBRIK[p.typ] || '' }); });
+  const Zt = d.text ? hsTextZeilen(d.text, G.w - 10, 8.6) : [], th = Zt.length ? Math.min(52, Zt.reduce((a, z) => a + z.h + z.vor, 0) + 9) : 0, unten = HN.UNTEN - (th ? th + 4 : 0);
+  let n = 0; for(const e of E){ if(y + 8 > unten) break; B.t(String(e.nr).padStart(2, '0'), G.x0, y + 4.4, 'h', 15, HS_C.or);
+    B.t(e.r.toUpperCase(), G.x0 + 11, y + 1.2, 'k', 6.2, HS_C.grau, { ls:.14 }); B.tp(e.t, G.x0 + 11, y + 5.2, 'f', 9.6, HS_C.ink, G.w - 11);
+    y += 7.4; B.l(G.x0, y, G.x1, y, HS_C.lin, .2); y += 2.4; n++; }
+  if(!E.length) B.hin(G.x0, y, G.w, 34, 'Das Verzeichnis füllt sich, sobald Seiten Überschriften haben');
+  if(n < E.length) B.warn.push((E.length - n) + ' Einträge passen nicht mehr ins Verzeichnis.');
+  if(th){ const yk = HN.UNTEN - th; B.r(G.x0, yk, G.w, th, HS_C.flaeche); const rest = hsGiessen(B, Zt, [{ x:G.x0 + 5, y:yk + 4.5, w:G.w - 10, h:th - 8 }]);
+    if(rest.length) B.warn.push('Der Text ist zu lang: ' + rest.length + ' Zeilen passen nicht mehr.'); } }
+
+// Kasten mit Wappen und Ergebnis, oben und unten in der Schräge angeschnitten
+function hnSpielKopf(B, G, y, g, sub){ const I = hsSpielInfo(g), H = 40, m = G.x0 + G.w / 2; B.r(G.x0, y, G.w, H, HS_C.nacht);
+  B.p([[G.x0, y + H], [G.x0, y + H - 26 * HN.S - 3], [G.x0 + 26, y + H]], HS_C.or); B.p([[G.x1, y], [G.x1, y + 26 * HN.S + 3], [G.x1 - 26, y]], HS_C.hell);
+  B.t(((g.nr ? g.nr + '. Spiel · ' : '') + HS_LIGA[sub] + ' · ' + hsTagLang(g.d) + (g.z ? ' · ' + g.z + ' Uhr' : '')).toUpperCase(), m, y + 6.6, 'k', 6.6, HS_C.hell, { ls:.14, a:'c' });
+  const team = (name, cx) => { const k = hsWappenKey(name); if(HS.B[k] && HS.B[k].url) B.b(k, cx - 10, y + 10, 20, 13.6, { fit:'contain' }); else B.t(String(name).replace(/[^A-Za-zÄÖÜ]/g, '').slice(0, 1).toUpperCase(), cx, y + 21.4, 'h', 22, HS_C.weiss, { a:'c', op:.35 });
+    const L = hsUmbruch(String(name).toUpperCase(), 'h', 8.6, 40).slice(0, 2); L.forEach((l, j) => B.t(l.t, cx, y + 29.4 + j * 3.6, 'h', 8.6, HS_C.weiss, { a:'c', ls:.02 })); };
+  team(g.heim, G.x0 + 23); team(g.gast, G.x1 - 23);
+  B.t(I.erg, m, y + 25.4, 'h', 42, HS_C.weiss, { a:'c' });
+  if(I.hz) B.t('HALBZEIT ' + I.hz, m, y + 32, 'k', 7, HS_C.hell, { ls:.14, a:'c' });
+  return { y:y + H, I }; }
+
+function hnBericht(B, s, i, C, v){ const d = s.daten || {}, g = v.g, G = hnRahmen(B, i, C, HS_RUBRIK[s.typ]), x = G.x0, w = G.w;
+  if(!g){ B.hin(x, HN.OBEN, w, 46, 'Das gewählte Spiel gibt es in den Daten nicht mehr'); B.warn.push('Das gewählte Spiel fehlt in den Daten.'); return null; }
+  const K = hnSpielKopf(B, G, HN.OBEN - 1, g, v.sub), I = K.I, hatText = !!(d.text || d.kopf || d.vorspann || d.foto); let y = K.y + 5.4;
+  if(hatText){
+    if(I.tore.length){ B.t('TORE', x, y, 'k', 7, HS_C.or, { ls:.14 }); y = B.abs(hsToreZeile(I), x + 11, y, w - 11, 't', 7.8, HS_C.ink, { lh:3.7, max:4 }) + .3; }
+    if(I.rot.length){ B.t('ROT', x, y, 'k', 7, HS_C.or, { ls:.14 }); y = B.abs(I.rot.join('  ·  '), x + 11, y, w - 11, 't', 7.8, HS_C.ink, { lh:3.7, max:2 }) + .3; }
+    if(I.tore.length || I.rot.length){ y += .8; B.l(x, y, G.x1, y, HS_C.lin, .22); y += 4.2; } }
+  else { B.t('SPIELVERLAUF', x, y + .8, 'k', 8, HS_C.or, { ls:.12 }); y += 5.6;
+    if(!I.tore.length && !I.rot.length){ y = B.abs(g.th + g.tg === 0 ? 'Keine Tore.' : 'Zu diesem Spiel liegt kein Verlauf vor.', x, y + 2.6, w, 't', 8.8, HS_C.grau) + 1.6; }
+    const zwei = I.tore.length > 9, je = zwei ? Math.ceil(I.tore.length / 2) : I.tore.length, y0 = y, ww = zwei ? (w - 5) / 2 : w;
+    I.tore.forEach((t, k) => { const xx = zwei && k >= je ? x + ww + 5 : x, yy = y0 + (zwei && k >= je ? k - je : k) * 7.2;
+      B.r(xx, yy, 10, 5.4, t.wir ? HS_C.blau : HS_C.flaeche); B.t(t.min.replace('.', '') + "'", xx + 5, yy + 3.9, 'k', 7.4, t.wir ? HS_C.weiss : HS_C.grau, { a:'c' });
+      B.t(t.stand, xx + 13, yy + 4.2, 'h', 10.5, HS_C.ink); B.tp(t.n + (t.zus ? ' (' + t.zus + ')' : ''), xx + 24, yy + 4, t.wir ? 'f' : 't', 8.6, HS_C.ink, ww - 25); B.l(xx, yy + 6.3, xx + ww, yy + 6.3, HS_C.lin, .2); });
+    y = y0 + je * 7.2 + 1.6;
+    if(I.rot.length){ B.t('ROT', x, y + 2.8, 'k', 7, HS_C.or, { ls:.14 }); y = B.abs(I.rot.join('  ·  '), x + 11, y + 2.8, w - 11, 't', 7.8, HS_C.ink, { lh:3.7, max:2 }) + 1.6; } }
+  const zeig = d.zeigen !== 'ohne' && I.elf.length, L = zeig ? I.elf.flatMap(t => hsUmbruch(t, 't', 7.4, w - 8)) : [], hh = zeig ? 8 + L.length * 3.4 : 0;
+  const kasten = yk => { B.r(x, yk, w, hh, HS_C.flaeche); B.t((/m(ö|oe)rlenbach/i.test(g.heim) ? g.heim : g.gast).toUpperCase(), x + 4, yk + 4.8, 'k', 6.6, HS_C.blau, { ls:.14 }); L.forEach((l, j) => B.t(l.t, x + 4, yk + 8.8 + j * 3.4, 't', 7.4, HS_C.ink)); };
+  if(!hatText){ if(zeig) kasten(y + 3); B.hin(x, y + (zeig ? hh + 8 : 3), w, 22, 'Zum Spiel fehlt noch der Text. Antippen und schreiben.'); B.warn.push('Zum Spiel fehlt noch der Text.'); return null; }
+  const o = {}, rest = hnTextTeil(B, G, d, y, HN.UNTEN - (zeig ? hh + 4 : 0), { ohneKopf:!d.kopf && !d.vorspann, ende:o });
+  if(zeig) kasten(rest || o.y == null ? HN.UNTEN - hh : Math.min(HN.UNTEN - hh, o.y + 5));
+  return rest; }
+
+function hnTextSeite(B, s, i, C, v){ const d = s.daten || {}, a = s.a ? C.A[s.a] : null, G = hnRahmen(B, i, C, HS_RUBRIK[s.typ] || 'Verein');
+  let unten = HN.UNTEN; if(a || (s.a && !a)){ unten = 113; B.l(G.x0, 117, G.x1, 117, HS_C.lin, .22); hnAnzeige(B, a, G.x0, 121, G.w, 73, C); }
+  const fort = C.fort[i];
+  if(fort != null){ B.t(('Fortsetzung von Seite ' + (fort.von + 1)).toUpperCase(), G.x0, HN.OBEN + 2.6, 'k', 7.2, HS_C.or, { ls:.14 });
+    return hnTextTeil(B, G, {}, HN.OBEN + 6.4, unten, { ohneKopf:true, zeilen:fort.zeilen }); }
+  if(!hsHatText(s) && !d.dach){ B.hin(G.x0, HN.OBEN, G.w, Math.min(90, unten - HN.OBEN), 'Diese Seite ist noch leer. Antippen und Überschrift, Text und Foto setzen.'); B.warn.push('Die Seite ist noch leer.'); return null; }
+  return hnTextTeil(B, G, d, HN.OBEN, unten, {}); }
+
+function hnSpielZeile(B, G, y, g){ const I = hsSpielInfo(g), wir = n => /m(ö|oe)rlenbach/i.test(n), m = G.x0 + G.w / 2;
+  B.t(((g.nr ? g.nr + '. Spiel · ' : '') + hsTagKurz(g.d) + hsDat(g.d).getFullYear()).toUpperCase(), G.x0, y + 2.8, 'k', 6.4, HS_C.grau, { ls:.14 });
+  B.tp(g.heim.toUpperCase(), m - 9.5, y + 9.2, 'h', 11.5, wir(g.heim) ? HS_C.blau : HS_C.ink, 50, { a:'r' }); B.tp(g.gast.toUpperCase(), m + 9.5, y + 9.2, 'h', 11.5, wir(g.gast) ? HS_C.blau : HS_C.ink, 50);
+  B.r(m - 7.8, y + 4.2, 15.6, 6.6, HS_C.nacht); B.t(I.erg, m, y + 9.2, 'h', 11.5, HS_C.weiss, { a:'c' });
+  let yy = y + 14.2; if(I.tore.length) yy = B.abs('Tore: ' + hsToreZeile(I), G.x0, yy, G.w, 't', 7.2, HS_C.grau, { lh:3.3, max:3, a:'c' });
+  B.l(G.x0, yy + .4, G.x1, yy + .4, HS_C.lin, .2); return yy + 4.4; }
+function hnErgebnisse(B, s, i, C, v){ const d = s.daten || {}, L = v.liste || (C.auto.spiele || {})[v.sub] || [], G = hnRahmen(B, i, C, HS_RUBRIK[s.typ]);
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || HS_LIGA[v.sub], kopf:d.kopf || 'Die letzten Spiele', vorspann:d.vorspann }) + 3;
+  if(!L.length){ B.hin(G.x0, y, G.w, 40, 'Seit dem letzten Heft gibt es noch keine Ergebnisse'); return null; }
+  let n = 0; for(const g of L){ if(y > 172) break; y = hnSpielZeile(B, G, y, g); n++; }
+  if(n < L.length) B.warn.push((L.length - n) + ' Spiele passen nicht mehr auf die Seite.');
+  if(d.text && y < 172) return hnTextTeil(B, G, { text:d.text }, y + 1.6, HN.UNTEN, { ohneKopf:true }); return null; }
+function hnTerminZeile(B, G, y, tag, titel, unter, opt){ const x = hsDat(tag), X = G.x0; opt = opt || {};
+  B.r(X, y, 13, 11.4, opt.heim ? HS_C.blau : HS_C.flaeche); B.t(String(x.getDate()).padStart(2, '0'), X + 6.5, y + 6.7, 'h', 13.5, opt.heim ? HS_C.weiss : HS_C.blau, { a:'c' });
+  B.t(HS_MON[x.getMonth()].slice(0, 3).toUpperCase(), X + 6.5, y + 9.9, 'k', 5.6, opt.heim ? HS_C.weiss : HS_C.grau, { ls:.14, a:'c' });
+  B.tp(titel, X + 16.5, y + 5, 'f', 9.6, HS_C.ink, G.w - 16.5); B.tp(unter, X + 16.5, y + 9.2, 't', 7.6, HS_C.grau, G.w - 16.5); return y + 13.8; }
+function hnVorschau(B, s, i, C, v){ const d = s.daten || {}, N = (C.auto.naechste || []).filter(g => g.sub === v.sub), G = hnRahmen(B, i, C, HS_RUBRIK[s.typ]);
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || HS_LIGA[v.sub], kopf:d.kopf || 'Die nächsten Spiele', vorspann:d.vorspann }) + 3;
+  if(!N.length) B.hin(G.x0, y, G.w, 32, 'Es sind noch keine weiteren Spiele angesetzt');
+  N.slice(0, d.text ? 5 : 10).forEach(g => { y = hnTerminZeile(B, G, y, g.d, g.heim + ' - ' + g.gast, HS_TAG[hsDat(g.d).getDay()] + (g.z ? ', ' + g.z + ' Uhr' : '') + ' · ' + (g.wh ? 'Heimspiel im Weschnitztalstadion' : 'auswärts'), { heim:g.wh }); });
+  if(d.text) return hnTextTeil(B, G, { text:d.text }, y + 2.4, HN.UNTEN, { ohneKopf:true }); return null; }
+
+function hnTabelle(B, s, i, C){ const d = s.daten || {}, T = C.auto.tabelle || {}, subs = (d.welche && d.welche !== 'beide' ? [d.welche] : ['A', 'D2']).filter(k => (T[k] || []).length), G = hnRahmen(B, i, C, HS_RUBRIK.tabelle), X = G.x0;
+  let y = HN.OBEN; if(!subs.length){ B.hin(X, y, G.w, 46, 'Es liegt noch keine Tabelle vor'); B.warn.push('Es liegt noch keine Tabelle vor.'); return; }
+  const zeilen = subs.reduce((a, k) => a + T[k].length, 0), frei = HN.UNTEN - HN.OBEN - subs.length * 15 - (subs.length - 1) * 5 - (d.text ? 16 : 0), zh = Math.max(3.9, Math.min(6.4, frei / Math.max(1, zeilen))), pt = zh < 4.6 ? 7.2 : 8.2;
+  const SP = [['SP', 78], ['S', 85], ['U', 91.5], ['N', 98], ['TORE', 109.5], ['DIFF', 116.5], ['PKT', 122]];
+  subs.forEach((k, n) => { B.t(HS_LIGA[k].toUpperCase(), X, y + 6.6, 'h', 18, HS_C.ink); if(C.auto.tabelle_stand) B.t(('Stand ' + hsDatum(C.auto.tabelle_stand)).toUpperCase(), G.x1, y + 6.6, 'k', 6.2, HS_C.grau, { ls:.14, a:'r' });
+    y += 11.4; B.t('PL', X + 3.6, y, 'k', 5.8, HS_C.grau, { ls:.12, a:'c' }); B.t('VEREIN', X + 8.4, y, 'k', 5.8, HS_C.grau, { ls:.12 }); SP.forEach(c => B.t(c[0], X + c[1], y, 'k', 5.8, HS_C.grau, { ls:.12, a:'r' })); y += 1.6;
+    T[k].forEach((z, j) => { const wir = z.wir, c = wir ? HS_C.weiss : HS_C.ink; if(wir) B.r(X, y, G.w, zh, HS_C.blau); else if(j % 2 === 0) B.r(X, y, G.w, zh, HS_C.flaeche);
+      const yb = y + zh * .72; B.t(String(z.pl), X + 3.6, yb, 'h', pt + .8, wir ? HS_C.weiss : HS_C.blau, { a:'c' }); B.tp(z.club, X + 8.4, yb, wir ? 'f' : 't', pt, c, 61);
+      [z.sp, z.s, z.u, z.n, z.t + ':' + z.gt, (z.t - z.gt > 0 ? '+' : '') + (z.t - z.gt)].forEach((t, q) => B.t(String(t), X + SP[q][1], yb, 't', pt - .2, c, { a:'r' })); B.t(String(z.pkt), X + 122, yb, 'h', pt + .8, c, { a:'r' }); y += zh; });
+    y += n < subs.length - 1 ? 7 : 3; });
+  if(d.text) B.abs(d.text, X, y + 3.4, G.w, 't', 7.8, HS_C.grau, { lh:3.7, max:4 }); }
+
+function hnTermine(B, s, i, C){ const d = s.daten || {}, weg = new Set(d.weg || []), G = hnRahmen(B, i, C, HS_RUBRIK.termine);
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || 'Was ansteht', kopf:d.kopf || 'Termine', vorspann:d.vorspann }) + 3;
+  const L = (C.auto.naechste || []).filter(g => g.wh).slice(0, 6).map(g => ({ d:g.d, t:g.heim + ' - ' + g.gast, u:HS_TAG[hsDat(g.d).getDay()] + (g.z ? ', ' + g.z + ' Uhr' : '') + ' · ' + HS_LIGA[g.sub] + ' · Weschnitztalstadion', heim:true }))
+    .concat((C.auto.termine || []).filter(e => !weg.has(e.id)).map(e => ({ d:e.d, t:e.titel, u:[HS_TAG[hsDat(e.d).getDay()] + (e.z ? ', ' + e.z + (e.zb ? ' bis ' + e.zb : '') + ' Uhr' : ''), e.ende && e.ende !== e.d ? 'bis ' + hsTagKurz(e.ende) : '', e.ort].filter(Boolean).join(' · ') })))
+    .concat((d.extra || []).filter(e => e && hsDat(e.d) && e.t).map(e => ({ d:e.d, t:e.t, u:e.u || HS_TAG[hsDat(e.d).getDay()] })))
+    .sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  if(!L.length){ B.hin(G.x0, y, G.w, 40, 'Für die nächsten Wochen steht noch nichts im Kalender'); return; }
+  let n = 0; for(const e of L){ if(y > 181) break; y = hnTerminZeile(B, G, y, e.d, e.t, e.u, { heim:e.heim }); n++; }
+  if(n < L.length) B.warn.push((L.length - n) + ' Termine passen nicht mehr auf die Seite.'); }
+
+function hnTraining(B, s, i, C){ const d = Object.keys(s.daten || {}).length ? s.daten : ((C.auto.vorlage || {}).training || {}), Z = (d.zeilen || []).filter(z => z && z.m), G = hnRahmen(B, i, C, HS_RUBRIK.training), X0 = G.x0;
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || 'Komm vorbei', kopf:d.kopf || 'Trainingszeiten', vorspann:d.vorspann }) + 4;
+  if(!Z.length){ B.hin(X0, y, G.w, 46, 'Die Trainingszeiten sind noch nicht eingetragen'); B.warn.push('Die Trainingszeiten fehlen.'); return; }
+  const X = [0, 31, 70, 95], Wd = [29, 37, 23, 28]; ['MANNSCHAFT', 'ZEITEN', 'ORT', 'TRAINER'].forEach((t, k) => B.t(t, X0 + X[k] + (k ? 0 : 2), y, 'k', 5.8, HS_C.grau, { ls:.12 })); y += 1.8;
+  const pt = Z.length > 16 ? 6.8 : 7.6, lh = pt * HS_MM * 1.28; let n = 0;
+  for(const z of Z){ const L = [z.m, z.z, z.o, z.t].map((t, k) => hsUmbruch(String(t || '').replace(/\s*\n\s*/g, ' · '), k ? 't' : 'f', pt, Wd[k] - (k ? 0 : 2))), hh = Math.max(1, ...L.map(l => l.length)) * lh + 2.6;
+    if(y + hh > HN.UNTEN){ B.warn.push((Z.length - n) + ' Zeilen der Trainingszeiten passen nicht mehr auf die Seite.'); break; }
+    if(n % 2 === 0) B.r(X0, y, G.w, hh, HS_C.flaeche); L.forEach((l, k) => l.forEach((q, j) => B.t(q.t, X0 + X[k] + (k ? 0 : 2), y + 1.1 + lh * .8 + j * lh, k ? 't' : 'f', pt, k ? HS_C.ink : HS_C.blau))); y += hh; n++; }
+  if(d.text && y < 180) B.abs(d.text, X0, y + 5.4, G.w, 't', 7.8, HS_C.grau, { lh:3.7, max:4 }); }
+
+function hnImpressum(B, s, i, C){ const d = Object.keys(s.daten || {}).length ? s.daten : ((C.auto.vorlage || {}).impressum || {}), G = hnRahmen(B, i, C, HS_RUBRIK.impressum), X = G.x0;
+  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || 'Doppelpass', kopf:d.kopf || 'Impressum' }) + 3;
+  const P = Object.values(C.A).map(a => shpKurz(a.firma)).sort((a, b) => a.localeCompare(b, 'de')), ptP = P.length > 30 ? 6.8 : 7.6, lhP = ptP * HS_MM * 1.42, je = Math.ceil(P.length / 2), hP = P.length ? 12 + je * lhP + 3 : 0;
+  const unten = 170 - (hP ? hP + 5 : 0);
+  if(d.text){ const rest = hsGiessen(B, hsTextZeilen(d.text, G.w, 8.6), [{ x:X, y, w:G.w, h:unten - y }]); if(rest.length) B.warn.push('Der Text ist zu lang: ' + rest.length + ' Zeilen passen nicht mehr.'); }
+  else { B.hin(X, y, G.w, 44, 'Der Text fürs Impressum fehlt noch'); B.warn.push('Der Text fürs Impressum fehlt.'); }
+  if(P.length){ const yk = 170 - hP; B.r(X, yk, G.w, hP, HS_C.flaeche); B.t('UNSERE PARTNER IN DIESEM HEFT', X + 4.5, yk + 6.4, 'k', 6.8, HS_C.blau, { ls:.14 });
+    P.forEach((n, j) => B.tp(n, X + 4.5 + (j >= je ? (G.w - 9) / 2 + 3 : 0), yk + 12 + (j >= je ? j - je : j) * lhP, 't', ptP, HS_C.ink, (G.w - 9) / 2 - 2)); }
+  B.b('wappen', X, 174, 36, 20.5, { fit:'contain' }); B.abs('Der SV/BSC dankt allen Partnern. Wer sie bei der nächsten Entscheidung berücksichtigt, hilft dem Verein.', X + 41, 181.5, G.w - 41, 'i', 8, HS_C.grau, { lh:3.9, max:3 }); }
+
+function hnAnzeigenSeite(B, s, i, C){ const a = s.a ? C.A[s.a] : null, b = s.b ? C.A[s.b] : null;
+  if(s.typ === 'anzeige'){ if(!a){ B.hin(8, 8, 132, 194, 'Für diese Seite ist noch keine Anzeige gewählt'); B.warn.push('Für die Seite ist noch keine Anzeige gewählt.'); } else hnAnzeige(B, a, 7, 7, 134, 196, C); return; }
+  hnAnzeige(B, a, 8, 9, 132, 91, C); B.l(22, 105, 126, 105, HS_C.lin, .22); hnAnzeige(B, b, 8, 110, 132, 91, C);
+  if(!a && !b) B.warn.push('Auf der Seite steht noch keine Anzeige.'); }
+
+/* ---------- Das ganze Heft im neuen Design: derselbe Ablauf wie hsHeft, nur mit den Seiten für A5 ---------- */
+// Ein Durchlauf über alle Seiten. voll: Seiten, deren Text nicht passt und hinter denen keine leere Seite derselben Sorte steht.
+function hnLauf(C){ let belegt = new Set(), out = [], voll = [];
+  for(let runde = 0; runde < 4; runde++){ C.V = hsVerteilen(C.S, C.auto, belegt); C.fort = {}; out = []; voll = []; const neu = new Set();
+    C.S.forEach((s, i) => { const B = hsBlatt(), v = C.V[i]; let rest = null;
+      try{
+        if(s.typ === 'titel') hnTitel(B, s, i, C); else if(s.typ === 'inhalt') hnInhalt(B, s, i, C); else if(s.typ === 'tabelle') hnTabelle(B, s, i, C); else if(s.typ === 'termine') hnTermine(B, s, i, C);
+        else if(s.typ === 'training') hnTraining(B, s, i, C); else if(s.typ === 'impressum') hnImpressum(B, s, i, C); else if(s.typ === 'anzeige' || s.typ === 'anzeigen') hnAnzeigenSeite(B, s, i, C);
+        else if(C.fort[i] != null) rest = hnTextSeite(B, s, i, C, v);
+        else if(v && v.art === 'bericht') rest = hnBericht(B, s, i, C, v); else if(v && v.art === 'ergebnisse') rest = hnErgebnisse(B, s, i, C, v); else if(v && v.art === 'vorschau') rest = hnVorschau(B, s, i, C, v);
+        else rest = hnTextSeite(B, s, i, C, v);
+      }catch(e){ B.o.length = 0; B.hin(11, 20, 123, 46, 'Diese Seite ließ sich nicht setzen'); B.warn.push('Die Seite ließ sich nicht setzen: ' + (e && e.message || e)); }
+      if(rest && rest.length){ const n = C.S[i + 1];
+        if(n && n.typ === s.typ && !hsHatText(n) && !(n.daten || {}).art){ C.fort[i + 1] = { von:C.fort[i] != null ? C.fort[i].von : i, zeilen:rest }; neu.add(i + 1); }
+        else { voll.push(i); B.warn.push('Der Text ist zu lang: ' + rest.length + ' Zeilen passen nicht mehr.'); } }
+      out.push({ o:B.o, warn:B.warn }); });
+    if(neu.size === belegt.size && [...neu].every(x => belegt.has(x))) break; belegt = neu; }
+  return { out, voll }; }
+// A5 fasst je Seite etwa halb so viel Text wie A4. Damit kein Satz verloren geht, bekommt ein Text, der nicht passt, von selbst eine Seite „Fortsetzung“ dahinter.
+// C.plus nennt danach, wie viele Seiten dazugekommen sind. Der Plan des Hefts wird dabei nicht geändert.
+function hnHeft(C){ C.auto = C.auto || {}; let S = C.S.slice(), R = null, plus = 0;
+  for(let lauf = 0; lauf < 16; lauf++){ C.S = S; R = hnLauf(C); if(!R.voll.length || plus >= 40) break;
+    R.voll.slice().reverse().forEach(i => { S.splice(i + 1, 0, { typ:S[i].typ, daten:{}, selbst:true }); plus++; }); }
+  C.plus = plus; return R.out; }
+
+/* ---------- Design wählen, Bildauflösung, Dialog ---------- */
+// Setzt das Heft im gewünschten Design und ruft fn(Seiten) auf. Danach steht alles wieder im bisherigen Design (Vorschau zum Bearbeiten).
+async function hnMitDesign(design, fn){ const alt = { W:HS.W, H:HS.H };
+  try{ let P; if(design === 'neu'){ HS.W = HN.W; HS.H = HN.H; P = hnSetzen(); } else P = hvSetzen();
+    return await fn(P); }
+  finally{ HS.W = alt.W; HS.H = alt.H; } }
+function hnSetzen(){ const A = {}; (HV.d.anzeigen || []).forEach(a => { A[a.id] = a; }); HN.C = { heft:HV.d.heft, S:hvSeiten(), A, auto:HV.auto }; HN.P = hnHeft(HN.C); return HN.P; }
+// Was vor dem Druck noch offen ist, je Design. Das bisherige Design nimmt die Liste der Vorschau.
+function hnHinweisListe(design){ if(design !== 'neu') return { n:HV.d.seiten.length, plus:0, L:hvHinweisListe() };
+  const P = hnSetzen(), n = P.length, plus = HN.C.plus || 0, L = [];
+  if(plus) L.push({ i:null, t:`Im neuen Design hat das Heft ${n} Seiten statt ${n - plus}. A5 fasst je Seite weniger Text, lange Texte laufen deshalb auf ${plus === 1 ? 'einer eigenen Seite' : plus + ' eigenen Seiten'} weiter.` });
+  P.forEach((p, i) => p.warn.forEach(w => L.push({ i, t:w })));
+  if(n % 4) L.push({ i:null, t:`Das Heft hat ${n} Seiten. Zur vollen Lage ${(4 - n % 4) === 1 ? 'fehlt 1 Seite' : 'fehlen ' + (4 - n % 4) + ' Seiten'}.` });
+  const off = typeof hvOffeneAnzeigen === 'function' ? hvOffeneAnzeigen() : []; if(off.length) L.push({ i:null, t:(off.length === 1 ? '1 Anzeige steht' : off.length + ' Anzeigen stehen') + ' noch nicht im Plan: ' + off.slice(0, 6).map(a => shpKurz(a.firma)).join(', ') + (off.length > 6 ? ' und weitere' : '') + '.' });
+  return { n, plus, L }; }
+function hnHinweisHtml(H){ const L = H.L; return L.length ? `<p class="note"><b>${L.length === 1 ? 'Ein Punkt ist' : L.length + ' Punkte sind'} noch offen:</b></p><ul class="hv-ul">${L.slice(0, 8).map(x => `<li>${x.i == null ? '' : 'Seite ' + (x.i + 1) + ': '}${hvE(x.t)}</li>`).join('')}${L.length > 8 ? `<li>und ${L.length - 8} weitere</li>` : ''}</ul>` : '<p class="note">Alles da. Das Heft kann in den Druck.</p>'; }
+// Kleinste Auflösung der Fotos und Druckvorlagen in ihrer gedruckten Größe (Wappen und Platzhalter zählen nicht)
+function hnAufloesung(seiten){ let min = Infinity; const schwach = [];
+  (seiten || []).forEach((p, i) => { for(const q of p.o || []){ if(q.o !== 'b' || !/^(f:|az:)/.test(String(q.k))) continue; const b = HS.B[q.k]; if(!b || !b.w) continue;
+      const L = hsLage(q, b), dpi = Math.round(b.w / (L.w / 25.4)); if(dpi < min) min = dpi; if(dpi < 150) schwach.push({ seite:i + 1, dpi }); } });
+  return { min:isFinite(min) ? min : null, schwach }; }
+function hnQualiText(Q){ if(Q.min == null) return 'Im Heft stehen keine Fotos.';
+  return Q.schwach.length ? `Achtung: ${Q.schwach.length === 1 ? 'Ein Bild hat' : Q.schwach.length + ' Bilder haben'} weniger als 150 dpi (Seite ${[...new Set(Q.schwach.map(x => x.seite))].join(', ')}). Im Druck ${Q.schwach.length === 1 ? 'wird es' : 'werden sie'} unscharf.`
+    : `Kleinste Bildauflösung im Heft: ${Q.min} dpi${Q.min >= 250 ? ', das ist Druckqualität.' : ', das reicht für den Druck.'}`; }
+// Fotos fürs Heft: bis 4000 Pixel an der langen Seite (vorher 2600)
+// Der Speicher nimmt höchstens 8 MB je Bild: Wird die Datei zu groß, geht es eine Stufe kleiner.
+{ const klein = hsBildKlein; hsBildKlein = async function(file, max){ let v = null; for(const m of [Math.max(max || 0, 4000), 3200, 2600]){ v = await klein(file, m); if(v.blob.size <= 7.5e6) break; } return v; }; }
+// Wappen und andere Bilder ohne JPEG: bis 3000 Pixel in die Datei (vorher 1600)
+hsBildLaden = async function(key, quelle){ try{ const blob = quelle instanceof Blob ? quelle : await fetch(quelle).then(r => { if(!r.ok) throw new Error('fehlt'); return r.blob(); });
+    const url = URL.createObjectURL(blob), img = await new Promise((ok, nein) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => nein(new Error('kein Bild')); im.src = url; });
+    const w = img.naturalWidth || 300, h = img.naturalHeight || 150, jpg = /jpe?g/i.test(blob.type); let daten;
+    if(jpg) daten = new Uint8Array(await blob.arrayBuffer());
+    else { const m = Math.min(1, 3000 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * m)); c.height = Math.max(1, Math.round(h * m)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); daten = c.toDataURL('image/png'); }
+    HS.B[key] = { url, w, h, daten, art:jpg ? 'JPEG' : 'PNG', nr:++hsBildNr }; return HS.B[key]; }
+  catch(e){ HS.B[key] = 'x'; return null; } };
+hvDateiName = function(design){ const m = /^(\d{4})-(\d{2})/.exec(HV.d.heft.monat || HV.d.heft.erscheint || ''); return 'Doppelpass_' + (m ? m[1] + '-' + m[2] : 'Heft') + (design === 'neu' ? '_neues-Design_A5' : design === 'alt' ? '_A4' : '') + '.pdf'; };
+hvDruckDialog = function(){ const h = HV.d.heft, H0 = hnHinweisListe('alt');
+  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Druckdatei</h2><div class="msub" id="hnSub">${hvE(h.titel)} · ${H0.n} Seiten</div></div></div>
+    ${h.status !== 'freigegeben' && h.status !== 'gedruckt' ? '<p class="note">Das Heft ist noch nicht freigegeben. Zum Ansehen und Prüfen kannst du die Datei trotzdem schreiben.</p>' : ''}
+    <div class="hn-wahl" role="radiogroup" aria-label="Design der Druckdatei">
+      <label><input type="radio" name="hnDes" value="alt" checked><span><b>Bisheriges Design</b><small>DIN A4, Text in zwei Spalten. So wie die Vorschau.</small></span></label>
+      <label><input type="radio" name="hnDes" value="neu"><span><b>Neues Design</b><small>DIN A5, Text in einer Spalte, Ränder für Doppelseiten gespiegelt.</small></span></label></div>
+    <div id="hnHin" aria-live="polite">${hnHinweisHtml(H0)}</div>
+    <label class="sh-schalter"><input type="checkbox" id="hvBeschnitt"><span><b>Mit 3 mm Beschnitt rundum</b><small>für randlosen Druck. Die Druckerei sagt, ob sie das braucht.</small></span></label>
+    <p class="note" id="hvDStand" aria-live="polite">Alle Schriften sind eingebettet, Text und Flächen sind Vektoren, Fotos gehen in voller Auflösung in die Datei.</p>
+    <div class="pz-tc-dlgk"><button type="button" class="btn" id="hvDOk">Druckdatei schreiben</button><button type="button" class="btn ghost" id="hvDAb">Abbrechen</button></div>`);
+  const wahl = () => (M.querySelector('input[name=hnDes]:checked') || {}).value === 'neu' ? 'neu' : 'alt';
+  M.querySelectorAll('input[name=hnDes]').forEach(r => { r.onchange = () => { const alt = { W:HS.W, H:HS.H }; let H; try{ if(wahl() === 'neu'){ HS.W = HN.W; HS.H = HN.H; } H = hnHinweisListe(wahl()); }finally{ HS.W = alt.W; HS.H = alt.H; }
+    M.querySelector('#hnHin').innerHTML = hnHinweisHtml(H); M.querySelector('#hnSub').textContent = h.titel + ' · ' + H.n + ' Seiten'; }; });
+  M.querySelector('#hvDAb').onclick = () => closeOverlay();
+  M.querySelector('#hvDOk').onclick = async () => { const b = M.querySelector('#hvDOk'), st = M.querySelector('#hvDStand'), rand = M.querySelector('#hvBeschnitt').checked, des = wahl(); b.disabled = true;
+    try{ st.textContent = 'Lade die Bilder …'; await hvBilder(); let Q = null, n = 0;
+      const blob = await hnMitDesign(des, async P => { Q = hnAufloesung(P); n = P.length; return hsPdf(P, { beschnitt:rand, titel:h.titel + (des === 'neu' ? ' (neues Design)' : ''), schritt:(a, z) => { st.textContent = `Schreibe Seite ${a} von ${z} …`; } }); });
+      window.HN_LETZT = { design:des, seiten:n, quali:Q, format:des === 'neu' ? 'A5' : 'A4', bytes:blob.size };
+      closeOverlay(); await svdSichern(blob, hvDateiName(des)); if(typeof kToast === 'function') kToast('Druckdatei geschrieben (' + (des === 'neu' ? 'neues Design, A5' : 'bisheriges Design, A4') + ', ' + n + ' Seiten). ' + hnQualiText(Q)); }
+    catch(e){ st.textContent = 'Das hat nicht geklappt: ' + (e.message || e); b.disabled = false; } }; };
+
+(function(){var s=document.createElement('style');s.textContent=".hn-wahl{display:grid;gap:8px;margin:12px 0 6px;}\n.hn-wahl label{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:11px 12px;border:1.5px solid var(--line,#d9dee8);border-radius:12px;cursor:pointer;background:var(--card,#fff);}\n.hn-wahl label:has(input:checked){border-color:var(--brand,#263d8f);background:color-mix(in srgb,var(--brand,#263d8f) 7%,var(--card,#fff));}\n.hn-wahl label:has(input:focus-visible){outline:2px solid var(--brand,#263d8f);outline-offset:2px;}\n.hn-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--brand,#263d8f);}\n.hn-wahl b{display:block;font-size:14.5px;color:var(--ink);}\n.hn-wahl small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.4;}\n.hn-wahl span{display:block;min-width:0;}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
