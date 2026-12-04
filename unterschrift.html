@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head><meta data-schutz="1" http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' blob:; upgrade-insecure-requests"><meta name="referrer" content="no-referrer"><script>(function(){try{if(window.top!==window.self){var h=null;try{h=window.top.location.hostname;}catch(e){}if(h===null){document.documentElement.style.display='none';}}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#070b1e">
+<title>Vertrag unterschreiben · SV/BSC Mörlenbach</title>
+<link rel="icon" href="icon-192.png">
+<style>
+/* Beta 0.99.190 · Einstieg für die Unterschrift per Link. Prüft den einmaligen Link und führt direkt zum Vertrag.
+   Der Schlüssel steht hinter dem #, er wird nie an einen Server als Adresse geschickt. */
+@font-face{font-family:'InterV';src:url('fonts/inter-var.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'BarlowC';src:url('fonts/barlowc-800.woff2') format('woff2');font-weight:800;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{background:#070b1e;color:#fff;font:400 17px/1.5 'InterV',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;
+  padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom))}
+.logo{position:relative;width:132px;height:132px;display:grid;place-items:center;margin-bottom:6px}
+.logo img{width:88px;height:auto;position:relative}
+.logo i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(91,155,255,.16);border-top-color:#5b9bff;animation:dreh 1.4s linear infinite}
+.logo.still i{animation:none;border-color:rgba(91,155,255,.28)}
+.auge{margin:0;font-weight:700;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a9c4ff}
+h1{margin:0;font:800 clamp(34px,9vw,54px)/1 'BarlowC',system-ui,sans-serif;font-style:italic;text-transform:uppercase;text-wrap:balance}
+p{margin:0;max-width:34em;color:#d5def5;text-wrap:pretty}
+.tel{color:#fff;font-weight:600;user-select:all;-webkit-user-select:all}
+button{margin-top:10px;min-height:48px;padding:0 22px;border:0;border-radius:12px;background:#fff;color:#0f1a44;font:700 16px/1 inherit;cursor:pointer}
+button:active{transform:scale(.97)}
+@keyframes dreh{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.logo i{animation:none}button:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" id="uL"><i></i><img src="partner/wappen.png" width="320" height="182" alt=""></div>
+  <p class="auge">SV/BSC Mörlenbach</p>
+  <h1 id="uH">Einen Moment</h1>
+  <p id="uT">Wir öffnen euren Vertrag.</p>
+  <p id="uK" hidden>Fragen? Unser Büro erreicht ihr unter <span class="tel">06209 5290</span>.</p>
+  <button type="button" id="uN" hidden>Noch einmal versuchen</button>
+</main>
+<script>
+(function(){
+  var C={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"}, t='';
+  try{ t=(new URLSearchParams(location.hash.slice(1)).get('t')||'').toLowerCase(); }catch(e){}
+  var $=function(i){ return document.getElementById(i); };
+  function zeig(h,p,nochmal){ $('uL').classList.add('still'); $('uH').textContent=h; $('uT').textContent=p; $('uK').hidden=false; $('uN').hidden=!nochmal; }
+  function los(){
+    $('uL').classList.remove('still'); $('uN').hidden=true;
+    if(!/^[a-f0-9]{64}$/.test(t))return zeig('Link unvollständig','Bitte öffnet den Link noch einmal direkt aus der Nachricht.');
+    fetch(C.url+'/rest/v1/rpc/partner_sign_laden',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anon,Authorization:'Bearer '+C.anon},body:JSON.stringify({p_token:t})})
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); })
+      .then(function(x){ var j=x.j||{}, f=j.firma?String(j.firma):'Eure Firma';
+        if(x.status===429)return zeig('Kurz warten','Das waren gerade zu viele Versuche. Bitte in einer Minute noch einmal öffnen.',true);
+        if(x.ok&&j.status==='offen'&&/^[a-f0-9]{32}$/.test(j.code||'')){ location.replace('partner.html?reise=0#d='+j.code+'&u='+t); return; }
+        if(j.status==='unterschrieben')return zeig('Schon unterschrieben',f+' hat den Vertrag bereits unterschrieben. Vielen Dank. Der Link gilt nur für eine Unterschrift.');
+        if(j.status==='abgelaufen')return zeig('Link abgelaufen','Dieser Link gilt nicht mehr. Meldet euch kurz bei uns, dann schicken wir einen neuen.');
+        zeig('Link nicht gültig','Diesen Link kennen wir nicht. Bitte öffnet ihn noch einmal direkt aus der Nachricht.'); })
+      .catch(function(){ zeig('Gerade keine Verbindung','Der Link gilt weiter. Bitte prüft die Verbindung und versucht es noch einmal.',true); });
+  }
+  $('uN').onclick=los; los();
+})();
+</script>
+</body>
+</html>
