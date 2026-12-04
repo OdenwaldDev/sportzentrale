@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.201', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.202', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.202',v:'0.99.202',datum:'2026-12-04',titel:'Rechnungsstraße: jede Rechnung geprüft, bevor sie rausgeht',kurz:'Offene Rechnungen werden im Hintergrund gebaut und von sieben Prüfern durchgesehen. Was nicht stimmt, geht nicht raus. Dazu eine neue Rechnung mit Girocode, der sich wirklich scannen lässt.',punkte:[{ic:'i',r:'team',t:'Neuer Reiter Rechnungsstraße',d:'Unter Partner, Verwaltung: je Rechnung die Stationen gebaut, geprüft, verschickt, bezahlt und die Prüfer Pflichtangaben, Beträge, Girocode, E-Rechnung, PDF, Texte und Versand. Ein Tipp zeigt jeden Befund und das PDF.'},{ic:'i',r:'team',t:'Angehalten statt falsch verschickt',d:'Findet ein Prüfer einen Fehler, geht die Rechnung von selbst nicht raus und das Partner-Team bekommt eine Mitteilung. Aus dem Ablauf geht sie nur mit „Trotzdem senden“.'},{ic:'i',r:'team',t:'Girocode je Rechnung',d:'An oder aus je Rechnung, dazu eine Vorgabe je Vertrag. Der Code wird nach dem Bauen zurückgelesen und muss genau Empfänger, IBAN, Betrag und Zweck ergeben. Umlaute wie in Mörlenbach stehen jetzt richtig drin.'},{ic:'i',r:'team',t:'Rechnung neu gestaltet',d:'Kopfdaten rechts, Leistungszeitraum mit Ende, „Zu zahlen“ mit Frist groß, Girocode daneben, Fußzeile mit Verein, Kontakt, Bank und Steuer.'}]},
   {id:'0.99.201',v:'0.99.201',datum:'2026-12-04',titel:'Rechnungen: E-Rechnung und neue Mail an Partner',kurz:'Jede Rechnung an Partner ist jetzt auch eine E-Rechnung (ZUGFeRD). Die Mail dazu ist neu: klar gegliedert, mit Bankdaten und dem Knopf „Wir haben überwiesen“.',punkte:[{ic:'i',r:'team',t:'E-Rechnung im PDF',d:'Das PDF trägt die Rechnungsdaten im Format ZUGFeRD (EN 16931). Die Buchhaltung des Partners kann sie direkt übernehmen, öffnen und drucken geht wie bisher. Fehlt in den Vereinsdaten etwas Nötiges (Adresse, Steuernummer oder USt-IdNr., IBAN), geht das PDF wie bisher raus, ohne E-Rechnung.'},{ic:'i',r:'team',t:'Die Mail zur Rechnung',d:'Wofür die Rechnung ist, Betrag, Frist, Bankdaten und Verwendungszweck auf einen Blick, am Handy wie am Rechner. Der Knopf „Wir haben überwiesen“ meldet die Zahlung direkt bei uns.'}]},
   {id:'0.99.200',v:'0.99.200',datum:'2026-12-04',titel:'Verträge: du gibst jeden Schritt frei',kurz:'Partner unterschreiben im Dokument an drei Stellen. Danach entscheidest du per Mitteilung: an den Vorstand, Rechnung senden oder planen. Bezahlt ist erst rot, dann orange, dann grün.',punkte:[{ic:'i',r:'team',t:'Unterschreiben im Dokument',d:'Der Link gilt 48 Stunden. Die Firma unterschreibt einmal und zeichnet mit einem Tipp an zwei Stellen ab, unten steht 1 von 3, 2 von 3, 3 von 3. Jede Stelle bekommt die Uhrzeit, sie steht im Protokoll des Vertrags. Statt zu unterschreiben kann sie auch eine Frage schicken.'},{ic:'i',r:'team',t:'Freigabe per Mitteilung',d:'Hat der Partner unterschrieben, fragt die App dich und die Betreuung: an den Vorstand? Erst mit Ja geht der Vertrag per Mail an den Vorstand. Ist er vollständig, kommt „Vertrag vollständig“ mit „Rechnung senden“ oder „Rechnung planen“.'},{ic:'i',r:'team',t:'Rechnung planen',d:'Eine geplante Rechnung geht am gewählten Tag von selbst per Mail raus, mit 14 Tagen Zahlungsziel. Die Folgerechnungen des Vertrags gehen dann ebenfalls am Rechnungstag raus.'},{ic:'i',r:'team',t:'Bezahlt: rot, orange, grün',d:'In der Rechnungsmail meldet der Partner mit einem Tipp „überwiesen“ (orange, ihr bekommt eine Mitteilung). Mit „Zahlung erhalten“ wird die Rechnung grün, ein Teilbetrag bleibt orange.'},{ic:'i',r:'team',t:'Partner im Blick',d:'Unter Verträge stehen alle laufenden Partner mit drei Ampeln: Vertrag, Rechnung, Laufzeit. Die App meldet sich, wenn ein Link bald abläuft, eine Rechnung überfällig ist oder ein gekündigter Vertrag ausläuft und die Fläche neu besetzt werden muss.'}]},
   {id:'0.99.199',v:'0.99.199',datum:'2026-12-04',titel:'Verträge: Der Vorstand zeichnet per Link gegen',kurz:'Hat eine Firma unterschrieben, bekommt der Vorstand den Vertrag per Mail mit eigenem Link und unterschreibt am Handy. Danach kommt die Meldung „Vertrag vollständig“.',punkte:[{ic:'i',r:'team',t:'Per Link an den Vorstand',d:'Jede Person, die für den Verein unterschreibt, bekommt eine Mail mit eigenem Link und der Fassung der Firma. Sind genug Unterschriften da, ist der Vertrag geschlossen, abgelegt und geht an die Firma.'},{ic:'i',r:'team',t:'Wer unterschreibt für den Verein',d:'Unter Verträge steht, wer per Link gegenzeichnet. Namen und Mail-Adressen trägt der Admin ein. Der Weg über Papier und Scan bleibt.'},{ic:'i',r:'team',t:'Vertrag vollständig',d:'Ist ein Vertrag von beiden Seiten unterschrieben, meldet die App das der Partner-Leitung, mit dem Stand der Rechnung.'}]},
@@ -44547,6 +44548,174 @@ window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newU
   if(/^#vertragsweg=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} vwAusAdresse(h); } });
 
 (function(){var s=document.createElement('style');s.textContent="/* 0.99.200 · Vertragsweg: Ablauf je Vertrag, Ampeln (svm144.js) */\n.vw-sheet h2{margin:0 0 2px;}\n.vw-lz{margin:6px 0 0;}\n.vw-w{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;}\n.vw-s{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;}\n.vw-s>div{display:grid;gap:6px;min-width:0;}\n.vw-s .note{margin:0;}\n.vw-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:800;font-size:14px;color:var(--ink2);}\n.vw-s.ok .vw-n{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-n svg,.vw-f svg{width:14px;height:14px;}\n.vw-f{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;}\n.vw-f li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}\n.vw-f li svg{color:#1f8a4c;}\n.vw-f small{color:var(--ink3);font-variant-numeric:tabular-nums;}\n.vw-leer{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);}\n.vw-r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;}\n.vw-rk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;}\n.vw-rk span:not(.vw-p){font-variant-numeric:tabular-nums;color:var(--ink2);}\n.vw-kn{display:flex;flex-wrap:wrap;gap:8px;}\n.vw-ok-btn{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-p{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);}\n.vw-p i{width:10px;height:10px;border-radius:50%;background:var(--ink3);flex:none;}\n.vw-rot i{background:#d64545;}\n.vw-orange i{background:#e8930c;}\n.vw-gruen i{background:#1f8a4c;}\n.vw-grau i{background:var(--line);}\n.vw-auto{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;}\n.vw-auto input{width:20px;height:20px;margin:1px 0 0;flex:none;}\n.vw-feld{display:grid;gap:6px;font-size:14px;margin:12px 0 6px;}\n.vw-feld input{min-height:44px;font-size:16px;}\n.vw-liste{margin-bottom:12px;}\n.vw-tab{display:grid;gap:6px;margin-top:8px;}\n.vw-z{display:grid;grid-template-columns:minmax(120px,1.4fr) repeat(3,minmax(0,1fr));gap:4px 12px;align-items:center;text-align:left;width:100%;\n  background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;color:inherit;font:inherit;cursor:pointer;}\n.vw-z:last-child{border-bottom:0;}\n.vw-z b{overflow-wrap:anywhere;}\n@media (max-width:640px){.vw-z{grid-template-columns:1fr 1fr;}.vw-z b{grid-column:1/-1;}}\n.vw-ab{margin-right:6px;}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.202 · Rechnungsstraße: jede Rechnung gebaut, geprüft, verschickt, bezahlt (284_rechnungsstrasse.sql)
+   Albert, 04.12.2026: „Da muss so eine kleine Produktionsstraße und ein Overview mit Agenten geben, dass das alles läuft.“
+   Reiter „Rechnungen“ im Partner-Bereich (Gruppe Verwaltung, hinter Verträge). Oben der Stand der Straße mit „Jetzt prüfen“,
+   darunter je Rechnung die Stationen und die sieben Prüfer. Ein Tipp öffnet die Rechnung mit allen Befunden, PDF und Girocode-Schalter.
+   Gebaut und geprüft wird nur auf dem Server (partner-deck). Die App liest, schaltet den Girocode und stößt an.
+   ===================================================================== */
+const RS = { d:null, laden:null, filter:'offen' };
+const rsE = s => svEsc(s == null ? '' : String(s));
+const rsEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+const rsTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
+const rsZeit = d => { if(!d) return ''; const x = new Date(d), min = Math.round((Date.now() - x) / 60000);
+  return isNaN(+x) ? '' : min < 1 ? 'gerade eben' : min < 60 ? `vor ${min} Min.` : min < 1440 ? `heute ${x.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' })} Uhr` : x.toLocaleDateString('de-DE'); };
+const RS_PRUEFER = [['angaben', 'Pflichtangaben'], ['summen', 'Beträge'], ['girocode', 'Girocode'], ['erechnung', 'E-Rechnung'], ['pdf', 'PDF'], ['texte', 'Texte'], ['versand', 'Versand']];
+const RS_STUFE = { ok:'In Ordnung', hinweis:'Hinweis', fehler:'Fehler', aus:'Aus' };
+
+// Stationen einer Rechnung: gebaut, geprüft, verschickt, bezahlt (mit „gemeldet“ dazwischen)
+function rsStationen(r){
+  const gebaut = !!r.gebaut_am, geprueft = gebaut && !!r.pruef_status;
+  const st = [
+    ['gebaut', 'Gebaut', gebaut ? 'ok' : 'leer'],
+    ['geprueft', geprueft && r.pruef_status === 'fehler' ? 'Angehalten' : 'Geprüft', !geprueft ? 'leer' : r.pruef_status === 'fehler' ? 'fehler' : r.pruef_status === 'hinweis' ? 'hinweis' : 'ok'],
+    ['raus', r.geplant_fuer && !r.verschickt ? 'Geplant' : 'Verschickt', r.verschickt ? 'ok' : r.geplant_fuer ? 'hinweis' : 'leer'],
+    ['bezahlt', r.status === 'bezahlt' ? 'Bezahlt' : r.gemeldet_am ? 'Gemeldet' : +r.eingang > 0 ? 'Teilzahlung' : 'Bezahlt', r.status === 'bezahlt' ? 'ok' : (r.gemeldet_am || +r.eingang > 0) ? 'hinweis' : r.ueberfaellig ? 'fehler' : 'leer']];
+  return `<ol class="rs-st" aria-label="Stationen">${st.map(([k, t, f]) => `<li class="rs-${f}" data-rs-st="${k}"><i aria-hidden="true">${f === 'ok' ? SVI('check') : ''}</i><span>${rsE(t)}</span></li>`).join('')}</ol>`; }
+
+function rsPrueferChips(r){
+  const B = Array.isArray(r.pruefung) ? r.pruefung : [];
+  return `<ul class="rs-pr" aria-label="Prüfer">${RS_PRUEFER.map(([k, t]) => { const b = B.find(x => x.pruefer === k); const f = b ? b.stufe : 'leer';
+    return `<li class="rs-${f}" title="${rsE(t + ': ' + (b ? (RS_STUFE[f] || '') + '. ' + b.text : 'noch nicht geprüft'))}"><i aria-hidden="true"></i>${rsE(t)}</li>`; }).join('')}</ul>`; }
+
+function rsKarte(r){
+  const kurz = r.status === 'bezahlt' ? `Bezahlt am ${rsTag(r.bezahlt_am)}` : r.angehalten || r.pruef_status === 'fehler' ? 'Angehalten, bitte prüfen'
+    : r.verschickt ? `Verschickt ${rsTag(r.verschickt_am)}, zahlbar bis ${rsTag(r.faellig)}` : r.geplant_fuer ? `Geht am ${rsTag(r.geplant_fuer)} raus` : 'Bereit zum Versand';
+  return `<button type="button" class="rs-k${r.pruef_status === 'fehler' && r.status === 'offen' ? ' rs-k-rot' : ''}" data-rs="${rsE(r.id)}">
+    <span class="rs-kopf"><b>${rsE(r.firma || 'Partner')}</b><span class="rs-betrag">${rsEur(r.brutto)}</span></span>
+    <span class="rs-zeile"><span>${rsE(r.nr)}</span><span>${rsE(kurz)}</span>${r.e_rechnung ? '<span class="rs-tag">E-Rechnung</span>' : ''}${r.girocode && r.mit_girocode ? '<span class="rs-tag">Girocode</span>' : ''}</span>
+    ${rsStationen(r)}${rsPrueferChips(r)}</button>`; }
+
+function rsHtml(D){
+  const L = D.rechnungen || [], offen = L.filter(r => r.status === 'offen');
+  const n = { bereit: offen.filter(r => r.pruef_status === 'ok' || r.pruef_status === 'hinweis').length, fehler: offen.filter(r => r.pruef_status === 'fehler').length,
+    warten: offen.filter(r => !r.pruef_status).length, raus: offen.filter(r => r.verschickt).length, bezahlt: L.filter(r => r.status === 'bezahlt').length,
+    summe: offen.reduce((s, r) => s + (+r.brutto || 0) - (+r.eingang || 0), 0) };
+  const l = D.lauf;
+  const liste = RS.filter === 'offen' ? offen : RS.filter === 'fehler' ? offen.filter(r => r.pruef_status === 'fehler') : L;
+  return `<div class="card rs"><div class="rs-band"><div><h3 class="trh">Rechnungsstraße</h3>
+      <p class="note">Jede offene Rechnung wird im Hintergrund gebaut und von sieben Prüfern durchgesehen. Was nicht stimmt, geht nicht raus.</p></div>
+      <button type="button" class="btn sm" id="rsLos">${SVI('refresh')} Jetzt prüfen</button></div>
+    <p class="rs-lauf" id="rsLauf">${l && l.am ? `Letzter Lauf ${rsE(rsZeit(l.am))}${l.gebaut ? `, ${l.gebaut} gebaut` : ''}${l.gleich ? `, ${l.gleich} unverändert` : ''}${l.dauer_ms ? ` in ${(l.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}.` : 'Die Straße ist noch nicht gelaufen.'}</p>
+    <div class="rs-zahlen">
+      <div class="rs-z rs-ok"><b>${n.bereit}</b><span>geprüft</span></div>
+      <div class="rs-z ${n.fehler ? 'rs-fehler' : ''}"><b>${n.fehler}</b><span>angehalten</span></div>
+      <div class="rs-z"><b>${n.raus}</b><span>verschickt</span></div>
+      <div class="rs-z"><b>${rsE(rsEur(n.summe))}</b><span>noch offen</span></div>
+    </div>
+    <div class="rs-filter" role="tablist">${[['offen', `Offen (${offen.length})`], ['fehler', `Angehalten (${n.fehler})`], ['alle', `Mit bezahlten (${L.length})`]].map(([k, t]) =>
+      `<button type="button" role="tab" aria-selected="${RS.filter === k}" class="chip${RS.filter === k ? ' on' : ''}" data-rsf="${k}">${rsE(t)}</button>`).join('')}</div>
+    <div class="rs-liste">${liste.length ? liste.map(rsKarte).join('') : `<p class="empty">${RS.filter === 'fehler' ? 'Nichts angehalten. Alles in Ordnung.' : 'Keine offenen Rechnungen.'}</p>`}</div>
+    <details class="rs-wie"><summary>So arbeitet die Straße</summary><ol>
+      <li><b>Bauen:</b> Alle 20 Minuten, nach jeder Änderung an Rechnung, Vertrag oder Vereinsdaten und auf Tipp. Unverändertes wird nicht neu gebaut.</li>
+      <li><b>Prüfen:</b> Pflichtangaben, Beträge, Girocode (wird aus dem fertigen Code zurückgelesen), E-Rechnung, PDF, Texte ohne Lücken, Versand.</li>
+      <li><b>Anhalten:</b> Bei einem Fehler geht die Rechnung von selbst nie raus. Das Partner-Team bekommt eine Mitteilung.</li>
+      <li><b>Verschicken und bezahlt:</b> wie bisher im Ablauf des Vertrags, mit „Wir haben überwiesen“ und „Zahlung erhalten“.</li></ol></details>
+  </div>`; }
+
+async function rsLaden(neu){ if(neu) RS.laden = null; if(!RS.laden) RS.laden = svtRpc('rechnungsstrasse').then(d => { RS.d = d || { rechnungen:[] }; return RS.d; }).catch(e => { RS.laden = null; throw e; }); return RS.laden; }
+
+async function rsZeigen(B){
+  if(!B) return;
+  if(!RS.d){ B.innerHTML = '<div class="card"><div class="empty">Lade die Rechnungsstraße …</div></div>';
+    try{ await rsLaden(); }catch(e){ B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div></div>`; return; } }
+  if(!B.isConnected) return;
+  B.innerHTML = rsHtml(RS.d);
+  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { RS.filter = b.dataset.rsf; rsZeigen(B); });
+  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => rsOeffnen(b.dataset.rs));
+  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
+    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
+      const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
+      setTimeout(async () => { await rsLaden(true).catch(() => {}); if(B.isConnected && SPO.view === 'rstrasse') rsZeigen(B); }, 6000); }
+    catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
+}
+
+function rsBlatt(r){
+  const B = Array.isArray(r.pruefung) ? r.pruefung : [];
+  const eigen = r.girocode_eigen === true ? 'an' : r.girocode_eigen === false ? 'aus' : 'vertrag';
+  return `<div class="rs-blatt"><h2>${rsE(r.firma || 'Partner')}</h2><p class="msub">${rsE(r.nr)} · ${rsEur(r.brutto)} · Vertrag ${rsE(r.vertrag_nr || '')}</p>
+    ${rsStationen(r)}
+    <h3 class="rs-h">Prüfer${r.gebaut_am ? ` <small>gebaut ${rsE(rsZeit(r.gebaut_am))}${r.dauer_ms ? `, ${(r.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}</small>` : ''}</h3>
+    ${B.length ? `<ul class="rs-bef">${B.map(b => `<li class="rs-${rsE(b.stufe)}"><i aria-hidden="true"></i><div><b>${rsE(b.titel)}</b> <span class="rs-stufe">${rsE(RS_STUFE[b.stufe] || '')}</span><p>${rsE(b.text)}</p></div></li>`).join('')}</ul>`
+      : '<p class="note">Noch nicht durch die Straße gelaufen. „Neu bauen“ prüft sie sofort.</p>'}
+    ${r.status === 'offen' ? `<fieldset class="rs-gc"><legend>Girocode auf dieser Rechnung</legend>
+      ${[['vertrag', `Wie der Vertrag (${r.girocode_vertrag === false ? 'aus' : 'an'})`], ['an', 'An'], ['aus', 'Aus']].map(([k, t]) =>
+        `<label><input type="radio" name="rsgc" value="${k}"${eigen === k ? ' checked' : ''}> ${rsE(t)}</label>`).join('')}</fieldset>
+      <label class="rs-vgc"><input type="checkbox" id="rsVgc"${r.girocode_vertrag !== false ? ' checked' : ''}> Girocode auf allen Rechnungen dieses Vertrags</label>` : ''}
+    <p class="vt-hin" id="rsMsg" role="status"></p>
+    <div class="btnrow rs-kn">
+      <button type="button" class="btn ghost" id="rsPdf"${r.gebaut_am ? '' : ' disabled'}>${SVI('file')} PDF ansehen</button>
+      ${r.status === 'offen' ? `<button type="button" class="btn ghost" id="rsNeu">${SVI('refresh')} Neu bauen</button>` : ''}
+      ${r.vertrag ? `<button type="button" class="btn" id="rsAblauf">Ablauf öffnen</button>` : ''}</div></div>`; }
+
+async function rsOeffnen(id){
+  try{ await rsLaden(); }catch(e){ svtErr(e); return; }
+  let r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id);
+  if(!r){ try{ await rsLaden(true); }catch(e){} r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!r){ kToast('Rechnung nicht gefunden'); return; }
+  const M = svModal(rsBlatt(r)), msg = t => { const m = M.querySelector('#rsMsg'); if(m) m.textContent = t || ''; };
+  const auffrischen = async t => { if(t) kToast(t); await rsLaden(true).catch(() => {}); closeOverlay(); const B = document.getElementById('spoB');
+    if(B && typeof SPO !== 'undefined' && SPO.view === 'rstrasse') rsZeigen(B); setTimeout(() => rsOeffnen(id), 120); };
+  const neuBauen = async () => { const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ produktion:id } }); if(error) throw error; if(!data || !data.ok) throw new Error((data && data.error) || 'Bauen ging nicht'); };
+  const pdf = M.querySelector('#rsPdf'); if(pdf) pdf.onclick = async () => { pdf.disabled = true; msg('');
+    try{ const x = await svtRpc('rechnung_pdf', { p_rechnung:id }); if(!x || !x.ok) throw new Error('Noch kein PDF abgelegt.');
+      const bin = atob(x.pdf), u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      spoDownload(new Blob([u8], { type:'application/pdf' }), x.name || (r.nr + '.pdf')); }
+    catch(e){ msg(String((e && e.message) || e)); } finally{ pdf.disabled = false; } };
+  const neu = M.querySelector('#rsNeu'); if(neu) neu.onclick = async () => { neu.disabled = true; msg('Wird gebaut und geprüft …');
+    try{ await neuBauen(); auffrischen('✓ Neu gebaut und geprüft'); }catch(e){ neu.disabled = false; msg(String((e && e.message) || e)); } };
+  const ab = M.querySelector('#rsAblauf'); if(ab) ab.onclick = () => { closeOverlay(); setTimeout(() => { if(typeof vwOeffnen === 'function') vwOeffnen(r.vertrag); }, 80); };
+  M.querySelectorAll('input[name="rsgc"]').forEach(x => x.onchange = async () => { msg('');
+    try{ await svtRpc('rechnung_girocode', { p_rechnung:id, p_an:x.value === 'vertrag' ? null : x.value === 'an' });
+      try{ await neuBauen(); }catch(e){} auffrischen(x.value === 'aus' ? 'Girocode aus, Rechnung neu gebaut' : '✓ Girocode gespeichert, Rechnung neu gebaut'); }
+    catch(e){ msg(String((e && e.message) || e)); } });
+  const vg = M.querySelector('#rsVgc'); if(vg) vg.onchange = async () => { msg('');
+    try{ await svtRpc('vertrag_girocode', { p_vertrag:r.vertrag, p_an:vg.checked }); auffrischen(vg.checked ? '✓ Girocode für den Vertrag an' : 'Girocode für den Vertrag aus'); }
+    catch(e){ vg.checked = !vg.checked; msg(String((e && e.message) || e)); } };
+}
+
+/* ---------- Reiter im Partner-Bereich ---------- */
+if(typeof SPO_REITER !== 'undefined' && !SPO_REITER.some(r => r[0] === 'rstrasse')){ const i = SPO_REITER.findIndex(r => r[0] === 'vertraege');
+  SPO_REITER.splice(i < 0 ? SPO_REITER.length : i + 1, 0, ['rstrasse', 'Rechnungsstraße']); }
+if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'verwaltung'); if(g && !g[2].includes('rstrasse')){ const i = g[2].indexOf('vertraege'); g[2].splice(i < 0 ? 0 : i + 1, 0, 'rstrasse'); } }
+if(typeof spoBody === 'function'){ const _b145 = spoBody; spoBody = function(){ if(SPO.view === 'rstrasse'){ const B = document.getElementById('spoB'); if(B){ RS.d = null; RS.laden = null; rsZeigen(B); } return; } return _b145.apply(this, arguments); }; }
+
+/* ---------- Im Ablauf eines Vertrags: Stand der Straße an jeder Rechnung ---------- */
+if(typeof vwRechnungHtml === 'function'){ const _vr = vwRechnungHtml; vwRechnungHtml = function(r, S){ let h = _vr.apply(this, arguments);
+  try{ const x = ((RS.d && RS.d.rechnungen) || []).find(y => y.id === r.id); if(x && x.pruef_status){ const t = x.pruef_status === 'fehler' ? 'Rechnungsstraße: angehalten' : x.pruef_status === 'hinweis' ? 'Rechnungsstraße: geprüft, mit Hinweis' : 'Rechnungsstraße: geprüft';
+    h = h.replace('<div class="vw-rk">', `<div class="vw-rk"><button type="button" class="rs-mini rs-${rsE(x.pruef_status)}" data-rsmini="${rsE(r.id)}"><i aria-hidden="true"></i>${rsE(t)}</button>`); } }catch(e){}
+  return h; }; }
+if(typeof vwOeffnen === 'function'){ const _vo = vwOeffnen; vwOeffnen = async function(id){ try{ await rsLaden(); }catch(e){} const x = await _vo.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-rsmini]').forEach(b => b.onclick = () => { const i = b.dataset.rsmini; closeOverlay(); setTimeout(() => rsOeffnen(i), 80); }); }catch(e){}
+  // Senden angehalten: Befunde zeigen und „Trotzdem senden“ anbieten (nur aus der App, nie von selbst)
+  try{ document.querySelectorAll('#modal [data-vwsend]').forEach(b => { b.onclick = async () => {
+    b.disabled = true; const m = document.querySelector('#modal #vwMsg');
+    try{ const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
+      if(data && data.angehalten){ b.disabled = false; if(m) m.innerHTML = `${rsE(data.fehler)} <button type="button" class="btn sm rs-trotzdem" data-rstrotz="${rsE(b.dataset.vwsend)}">Trotzdem senden</button>`;
+        const t = document.querySelector('#modal [data-rstrotz]'); if(t) t.onclick = async () => { t.disabled = true;
+          try{ const r2 = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend, trotzdem:true } }); if(r2.error) throw r2.error;
+            if(!r2.data || !r2.data.ok) throw new Error((r2.data && r2.data.fehler) || 'Die Rechnung ging nicht raus.'); kToast('✓ Rechnung an ' + (r2.data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
+          catch(e){ t.disabled = false; if(m) m.textContent = String((e && e.message) || e); } };
+        return; }
+      if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.');
+      kToast('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
+    catch(e){ b.disabled = false; if(m) m.textContent = String((e && e.message) || e); } }; }); }catch(e){}
+  return x; }; }
+
+/* ---------- Mitteilung „Rechnung angehalten“ und die Adresse #rechnungen=<Rechnung> ---------- */
+if(typeof svzInhalt === 'function'){ const _zi145 = svzInhalt; svzInhalt = async function(m){ const x = await _zi145.apply(this, arguments);
+  try{ const d = (m && m.data) || {}; if(d.typ === 'rechnung_angehalten' && /^[0-9a-f-]{36}$/i.test(d.rechnung || '')) x.knopf = `<button class="btn" type="button" data-rsm="${rsE(d.rechnung)}">Rechnung ansehen</button>`; }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz145 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz145.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-rsm]').forEach(b => b.onclick = () => { const i = b.dataset.rsm; closeOverlay(); setTimeout(() => rsOeffnen(i), 80); }); }catch(e){} return r; }; }
+function rsAusAdresse(h){ const m = /^#?rechnungen=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) rsOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
+if(typeof svZiel === 'function'){ const _z145 = svZiel; svZiel = function(h){ if(rsAusAdresse(h)) return Promise.resolve(true); return _z145.apply(this, arguments); }; }
+(function(){ let h = ''; try{ h = location.hash; }catch(e){} if(/^#rechnungen=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} rsAusAdresse(h); } })();
+window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
+  if(/^#rechnungen=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} rsAusAdresse(h); } });
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.202 · Rechnungsstraße (svm145.js) */\n.rs{display:grid;gap:12px;}\n.rs-band{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;}\n.rs-band .note{margin:4px 0 0;max-width:60ch;}\n.rs-lauf{margin:0;font-size:13px;color:var(--ink3);}\n.rs-zahlen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}\n.rs-z{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px;}\n.rs-z b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere;}\n.rs-z span{font-size:12px;color:var(--ink3);}\n.rs-z.rs-ok b{color:#1f8a4c;}\n.rs-z.rs-fehler{border-color:#d64545;}\n.rs-z.rs-fehler b{color:#d64545;}\n@media (max-width:560px){.rs-zahlen{grid-template-columns:repeat(2,minmax(0,1fr));}}\n.rs-filter{display:flex;flex-wrap:wrap;gap:6px;}\n.rs-liste{display:grid;gap:8px;}\n.rs-k{display:grid;gap:8px;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:inherit;font:inherit;cursor:pointer;}\n.rs-k:active{transform:scale(.99);}\n.rs-k-rot{border-color:#d64545;box-shadow:inset 4px 0 0 #d64545;}\n.rs-kopf{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}\n.rs-kopf b{overflow-wrap:anywhere;}\n.rs-betrag{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}\n.rs-zeile{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--ink2);}\n.rs-tag{font-size:11px;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);}\n/* Stationen als Leiste: Punkt über dem Wort, Linie zwischen den Punkten (passt auch am schmalen Handy) */\n.rs-st{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}\n.rs-st li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink3);text-align:center;min-width:0;}\n.rs-st li span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.rs-st li i{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;background:var(--card, #fff);}\n.rs-st li i svg{width:11px;height:11px;}\n.rs-st li:not(:last-child)::after{content:\"\";position:absolute;top:8px;left:calc(50% + 11px);right:calc(-50% + 11px);height:2px;background:var(--line);}\n.rs-st li.rs-ok{color:var(--ink);}\n.rs-st li.rs-ok i{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.rs-st li.rs-ok::after{background:#1f8a4c;}\n.rs-st li.rs-hinweis i{border-color:#e8930c;background:#e8930c;}\n.rs-st li.rs-fehler i{border-color:#d64545;background:#d64545;}\n.rs-st li.rs-fehler{color:#d64545;font-weight:700;}\n/* Prüfer als kleine Marken */\n.rs-pr{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;}\n.rs-pr li{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3);}\n.rs-pr li i,.rs-bef li > i,.rs-mini i{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none;}\n.rs-ok > i{background:#1f8a4c !important;}\n.rs-hinweis > i{background:#e8930c !important;}\n.rs-fehler > i{background:#d64545 !important;}\n.rs-aus > i{background:transparent !important;border:1.5px solid var(--ink3);}\n.rs-pr li.rs-fehler{color:#d64545;font-weight:700;}\n/* Blatt einer Rechnung */\n.rs-blatt{display:grid;gap:10px;}\n.rs-blatt h2{margin:0;}\n.rs-blatt .msub{margin:0;}\n.rs-h{margin:6px 0 0;font-size:15px;}\n.rs-h small{font-weight:400;color:var(--ink3);font-size:12px;}\n.rs-bef{list-style:none;margin:0;padding:0;display:grid;gap:8px;}\n.rs-bef li{display:grid;grid-template-columns:12px 1fr;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:8px;}\n.rs-bef li:last-child{border-bottom:0;}\n.rs-bef li > i{margin-top:5px;width:10px;height:10px;}\n.rs-bef p{margin:2px 0 0;font-size:13px;color:var(--ink2);overflow-wrap:anywhere;}\n.rs-stufe{font-size:12px;color:var(--ink3);}\n.rs-gc{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;}\n.rs-gc legend{font-size:13px;color:var(--ink2);padding:0 4px;}\n.rs-gc label,.rs-vgc{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer;}\n.rs-gc input,.rs-vgc input{width:20px;height:20px;margin:0;}\n.rs-kn{flex-wrap:wrap;}\n.rs-wie summary{cursor:pointer;font-size:13px;color:var(--ink2);}\n.rs-wie ol{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--ink2);}\n/* Im Ablauf des Vertrags */\n.rs-mini{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink2);cursor:pointer;}\n.rs-mini.rs-fehler{border-color:#d64545;color:#d64545;}\n.rs-trotzdem{margin-left:6px;background:#d64545;border-color:#d64545;color:#fff;}\n@media (prefers-reduced-motion:reduce){.rs-k:active{transform:none;}}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */

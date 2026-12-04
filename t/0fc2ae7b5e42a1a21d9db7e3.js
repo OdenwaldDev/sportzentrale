@@ -1,0 +1,445 @@
+  const alt = { W:HS.W, H:HS.H }; try{ HS.W = HN.W; HS.H = HN.H; HNA.P = hnSetzen(); } finally{ HS.W = alt.W; HS.H = alt.H; }
+  HNA.S = HN.C.S; HNA.i = 0; const H = hnHinweisListe('neu'), n = HNA.P.length, L = H.L;
+  hnAZu(); HNA.zurueck = von;
+  const O = document.createElement('div'); O.id = 'hnAns'; O.className = 'hn-ans'; O.setAttribute('role', 'dialog'); O.setAttribute('aria-modal', 'true'); O.setAttribute('aria-labelledby', 'hnAT');
+  O.innerHTML = `<div class="hn-a-kopf"><div><h2 id="hnAT">Neues Design</h2><p>DIN A5 · ${n} Seiten · so liegt das Heft aufgeschlagen. Ein Tipp auf eine Seite öffnet sie im Plan.</p></div>
+      <div class="hn-a-akt"><button type="button" class="btn" id="hnADruck">Druckdatei</button><button type="button" class="hn-a-x" id="hnAZu" aria-label="Schließen">✕</button></div></div>
+    <div class="hn-a-buehne"><button type="button" class="hn-a-nav" id="hnAVor" aria-label="Zurückblättern">‹</button><div class="hn-a-buch" id="hnABuch"></div><button type="button" class="hn-a-nav" id="hnAWeiter" aria-label="Weiterblättern">›</button></div>
+    <div class="hn-a-wo" id="hnAWo" aria-live="polite"></div>
+    <div class="hn-a-leiste" role="group" aria-label="Seiten">${HNA.P.map((p, i) => `<button type="button" class="hn-a-ch${p.warn.length ? ' hin' : ''}${HNA.S[i] && HNA.S[i].selbst ? ' neu' : ''}" data-hna="${i}" aria-label="Zu Seite ${i + 1}">${i + 1}</button>`).join('')}</div>
+    ${(H.info || []).length || L.length ? `<details class="hn-a-hinw"${L.length ? ' open' : ''}><summary>${L.length ? (L.length === 1 ? 'Ein Punkt ist offen' : L.length + ' Punkte sind offen') : 'Was das neue Design geändert hat'}</summary>${hnHinweisHtml(H)}</details>` : ''}`;
+  document.body.appendChild(O); document.documentElement.classList.add('hn-a-offen');
+  O.querySelector('#hnAZu').onclick = hnAZu; O.querySelector('#hnAVor').onclick = () => hnABlaettern(-1); O.querySelector('#hnAWeiter').onclick = () => hnABlaettern(1);
+  O.querySelector('#hnADruck').onclick = () => { hnAZu(); if(!document.querySelector('#modal input[name=hnDes]')) hvDruckDialog(); const r = document.querySelector('#modal input[name=hnDes][value=neu]'); if(r){ r.checked = true; r.dispatchEvent(new Event('change')); } };
+  O.querySelectorAll('[data-hna]').forEach(b => b.onclick = () => { HNA.i = +b.dataset.hna; hnAZeichnen(); });
+  let px = null; const buch = O.querySelector('#hnABuch'); buch.addEventListener('pointerdown', e => { px = e.clientX; }); buch.addEventListener('pointerup', e => { if(px != null && Math.abs(e.clientX - px) > 50) hnABlaettern(e.clientX < px ? 1 : -1); px = null; });
+  HNA.taste = e => { if(!document.getElementById('hnAns')) return; if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); hnAZu(); } else if(e.key === 'ArrowRight'){ e.preventDefault(); hnABlaettern(1); } else if(e.key === 'ArrowLeft'){ e.preventDefault(); hnABlaettern(-1); }
+    else if(e.key === 'Tab'){ const f = [...O.querySelectorAll('button:not([disabled]), summary')].filter(x => x.offsetParent !== null); if(!f.length) return; const a = f[0], z = f[f.length - 1];
+      if(e.shiftKey && document.activeElement === a){ e.preventDefault(); z.focus(); } else if(!e.shiftKey && document.activeElement === z){ e.preventDefault(); a.focus(); } } };
+  document.addEventListener('keydown', HNA.taste, true);
+  hnAZeichnen(); O.querySelector('#hnAZu').focus(); }
+// Knopf „Neues Design ansehen“ im Kopf des Hefts, auch in der Leseansicht
+if(typeof hvMalen === 'function'){ const _m = hvMalen; hvMalen = function(B){ const r = _m.apply(this, arguments);
+  try{ if(HV.d && HV.d.seiten.length && !B.querySelector('#hnSichtB')){ const d = B.querySelector('#hvDruck'), akt = B.querySelector('.hv-kopf .sh-akt'), h = '<button type="button" class="btn ghost" id="hnSichtB">Neues Design ansehen</button>';
+      if(d) d.insertAdjacentHTML('afterend', h); else if(akt) akt.insertAdjacentHTML('beforeend', h);
+      const k = B.querySelector('#hnSichtB'); if(k) k.onclick = () => (typeof hvVerlassen === 'function' ? hvVerlassen() : Promise.resolve(true)).then(ok => { if(ok) hnAnsicht(); }); } }catch(e){}
+  return r; }; }
+
+(function(){var s=document.createElement('style');s.textContent=".hn-wahl{display:grid;gap:8px;margin:12px 0 6px;}\n.hn-wahl label{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:11px 12px;border:1.5px solid var(--line,#d9dee8);border-radius:12px;cursor:pointer;background:var(--card,#fff);}\n.hn-wahl label:has(input:checked){border-color:var(--brand,#263d8f);background:color-mix(in srgb,var(--brand,#263d8f) 7%,var(--card,#fff));}\n.hn-wahl label:has(input:focus-visible){outline:2px solid var(--brand,#263d8f);outline-offset:2px;}\n.hn-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--brand,#263d8f);}\n.hn-wahl b{display:block;font-size:14.5px;color:var(--ink);}\n.hn-wahl small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.4;}\n.hn-wahl span{display:block;min-width:0;}\n.hn-sehen{margin:2px 0 6px;}\n.hn-info{color:var(--ink2);}\n/* Neues Design ansehen (0.99.196): eigenes Blatt über der App, über den Dialogen (.overlay hat 60) */\nhtml.hn-a-offen{overflow:hidden;}\n.hn-ans,.hn-ans *{box-sizing:border-box;}\n.hn-ans{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:10px;overflow:auto;overscroll-behavior:contain;\n  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));\n  background:var(--hn-a-grund,#0b1020);color:var(--hn-a-text,#eef1f7);}\n.hn-a-kopf{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-kopf h2{margin:0;font-size:22px;letter-spacing:-.02em;}\n.hn-a-kopf p{margin:4px 0 0;font-size:13.5px;line-height:1.45;color:var(--hn-a-leise,#b9c2d6);max-width:60ch;}\n.hn-a-akt{display:flex;gap:8px;align-items:center;flex:none;}\n.hn-a-x{width:44px;height:44px;border:0;border-radius:12px;background:rgba(148,163,196,.16);color:inherit;font-size:18px;cursor:pointer;}\n.hn-a-x:focus-visible,.hn-a-nav:focus-visible,.hn-a-ch:focus-visible,.hn-a-blatt:focus-visible{outline:3px solid #5b9bff;outline-offset:2px;}\n.hn-a-buehne{display:flex;align-items:center;gap:8px;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-nav{flex:none;width:44px;height:64px;border:0;border-radius:12px;background:rgba(148,163,196,.14);color:inherit;font-size:28px;cursor:pointer;}\n.hn-a-nav:disabled{opacity:.3;cursor:default;}\n.hn-a-buch{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;max-width:min(1040px,calc((100dvh - 250px) * 1.41));margin:0 auto;touch-action:pan-y;}\n.hn-a-buch.einzel{grid-template-columns:1fr;max-width:min(520px,calc((100dvh - 230px) * .705));}\n.hn-a-seite{margin:0;min-width:0;display:flex;flex-direction:column;gap:6px;}\n.hn-a-seite.leer{visibility:hidden;}\n.hn-a-blatt{position:relative;display:block;width:100%;padding:0;border:0;background:#fff;aspect-ratio:148/210;cursor:pointer;overflow:hidden;}\n.hn-a-blatt:disabled{cursor:default;}\n.hn-a-blatt svg{display:block;width:100%;height:100%;}\n.hn-a-seite.li .hn-a-blatt::after,.hn-a-seite.re .hn-a-blatt::after{content:\"\";position:absolute;top:0;bottom:0;width:5%;pointer-events:none;}\n.hn-a-seite.li .hn-a-blatt::after{right:0;background:linear-gradient(to right,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-buch:not(.einzel) .hn-a-seite.re .hn-a-blatt::after{left:0;background:linear-gradient(to left,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-seite figcaption{font-size:12.5px;line-height:1.35;color:var(--hn-a-leise,#b9c2d6);}\n.hn-a-seite figcaption b{color:inherit;font-variant-numeric:tabular-nums;margin-right:4px;}\n.hn-a-was,.hn-a-hin{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;background:rgba(148,163,196,.18);}\n.hn-a-hin{background:rgba(229,112,41,.22);color:#ffc9a6;}\n.hn-a-wo{text-align:center;font-size:13px;color:var(--hn-a-leise,#b9c2d6);font-variant-numeric:tabular-nums;}\n.hn-a-leiste{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:1180px;margin:0 auto;}\n.hn-a-ch{min-width:36px;height:36px;padding:0 6px;border:1px solid rgba(148,163,196,.28);border-radius:9px;background:transparent;color:inherit;font-size:12.5px;font-variant-numeric:tabular-nums;cursor:pointer;}\n.hn-a-ch.neu{border-style:dashed;}\n.hn-a-ch.hin{border-color:#e57029;}\n.hn-a-ch.on{background:#263d8f;border-color:#263d8f;color:#fff;}\n.hn-a-hinw{max-width:760px;width:100%;margin:0 auto;padding:10px 14px;border-radius:12px;background:rgba(148,163,196,.1);font-size:13.5px;}\n.hn-a-hinw summary{cursor:pointer;font-weight:600;min-height:28px;}\n.hn-a-hinw .note,.hn-a-hinw li{color:var(--hn-a-text,#eef1f7);}\n@media (hover:hover) and (pointer:fine){.hn-a-ch:hover{border-color:#5b9bff;}.hn-a-nav:not(:disabled):hover{background:rgba(148,163,196,.24);}}\n@media (max-width:560px){.hn-a-kopf{flex-wrap:wrap;}.hn-a-nav{width:36px;height:52px;font-size:22px;}.hn-a-kopf h2{font-size:19px;}}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.199 · Vorstand zeichnet per Link gegen (282_vorstand_gegenzeichnen.sql, gegenzeichnen.html)
+   Albert, 04.12.2026: „Partner unterschreibt > Vertrag kommt automatisch zurück > geht an unseren Vorstand (per Mail) > kommt unterschrieben
+   zurück > wird abgelegt > Meldung „Vertrag vollständig“.“ Zum Weg des Vorstands: „Beides“, also Link per Mail und weiter Papier (200).
+   Diese Datei hängt sich an den Reiter „Verträge“ (svm123.js, vtZeigen): oben die Liste, wer für den Verein unterschreibt (pflegt der Admin),
+   an jedem wartenden Vertrag der Stand der Links mit „An den Vorstand schicken“. Verschickt wird vom Server (partner-deck), nie aus dem Browser.
+   ===================================================================== */
+const G143 = { d:null, laden:null, liste:null, listeLaden:null };
+const g143E = s => svEsc(s == null ? '' : String(s));
+function g143Laden(neu){
+  if(neu){ G143.laden = null; G143.listeLaden = null; }
+  if(!G143.laden) G143.laden = svtRpc('partner_gegen_uebersicht').then(d => { G143.d = d; return d; }).catch(e => { G143.laden = null; throw e; });
+  if(!G143.listeLaden) G143.listeLaden = svtRpc('partner_gegenzeichner_laden').then(d => { G143.liste = d; return d; }).catch(e => { G143.listeLaden = null; throw e; });
+  return Promise.all([G143.laden, G143.listeLaden]);
+}
+function g143Uhr(iso){ if(!iso) return ''; const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) + ' Uhr'; }
+
+// Stand je Person: ✓ unterschrieben, geöffnet, Mail raus, Mail fehlgeschlagen
+function g143LinkZeile(l){
+  const st = l.erledigt_am ? `<b class="g143-ok">${SVI('check')} unterschrieben am ${g143E(g143Uhr(l.erledigt_am))}</b>`
+    : !l.offen ? '<span class="vt-leer">Link gilt nicht mehr</span>'
+    : l.geoeffnet_am ? `geöffnet am ${g143E(g143Uhr(l.geoeffnet_am))}`
+    : l.mail_ok ? `Mail raus, noch nicht geöffnet`
+    : l.mail_fehler ? `<b class="vt-warn">Mail ging nicht raus: ${g143E(l.mail_fehler)}</b>` : 'Mail wird verschickt';
+  return `<li><span>${g143E(l.name)} <small>(${g143E(l.funktion)})</small></span><span>${st}</span></li>`;
+}
+function g143Box(v){
+  const D = G143.d; if(!D || !VT.d) return '';
+  const L = (D.vertraege || {})[v.id] || [], fertig = L.filter(l => l.erledigt_am).length, pflegen = !!VT.d.pflegen;
+  const knopf = pflegen ? `<button type="button" class="btn ghost sm" data-g143senden="${g143E(v.id)}">${L.length ? 'Erneut an den Vorstand schicken' : 'An den Vorstand schicken'}</button>` : '';
+  if(!L.length && !D.personen) return `<div class="g143-box"><b>Per Link an den Vorstand</b><p class="note">Sobald der Admin unter „Wer unterschreibt für den Verein“ Namen und Mail-Adressen einträgt, geht ein Vertrag nach der Unterschrift der Firma mit deiner Freigabe an den Vorstand. Bis dahin bleibt der Weg über Papier.</p></div>`;
+  return `<div class="g143-box"><b>Per Link an den Vorstand</b>
+    <p class="note">${L.length ? `${fertig} von ${D.noetig} Unterschriften da. ` : 'Noch nicht verschickt. '}Unterschreibt der Vorstand per Link, ist der Vertrag danach von selbst geschlossen, abgelegt und an die Firma geschickt.</p>
+    ${L.length ? `<ul class="g143-l">${L.map(g143LinkZeile).join('')}</ul>` : ''}${knopf}</div>`;
+}
+
+// Liste der Personen, die für den Verein unterschreiben
+function g143ListeHtml(){
+  const G = G143.liste; if(!G) return '';
+  const L = (G.liste || []).filter(x => x.aktiv);
+  return `<div class="card g143-wer"><div class="vt-kopf"><div><h3 class="trh">Wer unterschreibt für den Verein</h3>
+      <p class="note">${g143E(typeof vtRegelSatz === 'function' ? vtRegelSatz() : '')} Wer hier steht, bekommt einen Vertrag nach der Unterschrift der Firma und deiner Freigabe per Mail mit einem eigenen Link zum Gegenzeichnen.</p></div>
+      ${G.pflegen ? `<button type="button" class="btn ghost" id="g143Bearb">${L.length ? 'Ändern' : 'Eintragen'}</button>` : ''}</div>
+    ${L.length ? `<ul class="g143-l">${L.map(x => `<li><span>${g143E(x.name)} <small>(${g143E(x.funktion)})</small></span><span>${g143E(x.email)}${x.vorsitz ? ' · Vorsitz' : ''}</span></li>`).join('')}</ul>`
+      : '<p class="vt-leer">Noch niemand eingetragen. Bis dahin geht nichts an den Vorstand, der Weg über Papier bleibt.</p>'}</div>`;
+}
+function g143Bearbeiten(fertig){
+  const G = G143.liste || { liste:[] }, vor = (typeof vtVorstand === 'function' ? vtVorstand() : []);
+  let L = (G.liste || []).filter(x => x.aktiv).map(x => Object.assign({}, x));
+  if(!L.length) L = vor.map(x => ({ name:x.name, funktion:x.funktion, email:'', vorsitz:/vorsitz/i.test(x.funktion) }));
+  if(!L.length) L = [{ name:'', funktion:'', email:'', vorsitz:false }];
+  const zeile = (x, i) => `<div class="g143-z" data-i="${i}"><label>Name<input data-k="name" maxlength="80" value="${g143E(x.name)}" autocomplete="off"></label>
+      <label>Funktion<input data-k="funktion" maxlength="80" value="${g143E(x.funktion)}" autocomplete="off"></label>
+      <label class="g143-m">Mail-Adresse<input data-k="email" type="email" inputmode="email" maxlength="120" value="${g143E(x.email)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="g143-zf"><label class="svt-cb"><input type="checkbox" data-k="vorsitz"${x.vorsitz ? ' checked' : ''}><span>Vorsitz</span></label><button type="button" class="vt-link" data-weg="${i}">Entfernen</button></div></div>`;
+  const M = svModal(`<div class="vt-sheet"><h2>Wer unterschreibt für den Verein</h2>
+    <p class="msub">Laut Vereinsdaten: ${g143E(G.vorstand || 'kein Vorstand eingetragen')}. „Vorsitz“ heißt Erster oder stellvertretender Vorsitzender. Die Mail-Adressen nutzt die App nur für die Links zum Gegenzeichnen.</p>
+    <div class="svt-form" id="g143Z"></div><button type="button" class="vt-link" id="g143Plus">Person hinzufügen</button>
+    <p class="vt-hin" id="g143Msg"></p><div class="btnrow"><button type="button" class="btn" id="g143Ok">Speichern</button></div></div>`);
+  const Z = M.querySelector('#g143Z');
+  const lesen = () => Z.querySelectorAll('.g143-z').forEach(z => { const x = L[+z.dataset.i]; z.querySelectorAll('[data-k]').forEach(f => { x[f.dataset.k] = f.type === 'checkbox' ? f.checked : f.value; }); });
+  const malen = () => { Z.innerHTML = L.map(zeile).join(''); Z.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { lesen(); L.splice(+b.dataset.weg, 1); malen(); }); };
+  malen();
+  M.querySelector('#g143Plus').onclick = () => { lesen(); if(L.length < 8){ L.push({ name:'', funktion:'', email:'', vorsitz:false }); malen(); } };
+  const ok = M.querySelector('#g143Ok');
+  ok.onclick = async () => { lesen(); ok.disabled = true; M.querySelector('#g143Msg').textContent = '';
+    try{ G143.liste = await svtRpc('partner_gegenzeichner_setzen', { p: L.filter(x => String(x.name).trim() || String(x.email).trim()).map(x => ({ id:x.id || null, name:x.name, funktion:x.funktion, email:x.email, vorsitz:!!x.vorsitz, aktiv:true })) });
+      closeOverlay(); kToast('✓ Gespeichert'); G143.laden = null; fertig(); }
+    catch(e){ ok.disabled = false; M.querySelector('#g143Msg').textContent = String((e && e.message) || e); } };
+}
+
+// An vtZeigen hängen: nach dem Zeichnen die Liste oben und je wartendem Vertrag den Kasten einsetzen
+(function(){
+  if(typeof vtZeigen !== 'function' || window._g143) return; window._g143 = true;
+  const alt = vtZeigen;
+  vtZeigen = function(B){
+    alt(B);
+    if(!B || !VT.d) return;
+    const einsetzen = () => {
+      if(!B.isConnected || !B.querySelector('.vt')) return;
+      const k = B.querySelector('.vt'), w = B.querySelector('.g143-wer'); if(w) w.remove();
+      if(G143.liste){ k.insertAdjacentHTML('beforebegin', g143ListeHtml()); const e = B.querySelector('#g143Bearb'); if(e) e.onclick = () => g143Bearbeiten(() => g143Laden(true).then(einsetzen).catch(svtErr)); }
+      B.querySelectorAll('article.vt-gegen[data-vt]').forEach(a => { const v = (VT.d.liste || []).find(x => x.id === a.dataset.vt); if(!v) return;
+        const vor = a.querySelector('.g143-box'); if(vor) vor.remove();
+        const h = g143Box(v); if(!h) return; const p = a.querySelector('.vt-papier'), f = a.querySelector('footer');
+        (p || f).insertAdjacentHTML('beforebegin', h); });
+      B.querySelectorAll('[data-g143senden]').forEach(b => b.onclick = async () => { b.disabled = true;
+        try{ const r = await svtRpc('partner_gegen_senden', { p_vertrag: b.dataset.g143senden }); kToast(`✓ An ${r.n === 1 ? 'eine Person' : r.n + ' Personen'} aus dem Vorstand verschickt`); await g143Laden(true); einsetzen(); }
+        catch(e){ b.disabled = false; svtErr(e); } });
+    };
+    if(G143.d && G143.liste) einsetzen();
+    g143Laden(false).then(einsetzen).catch(() => {});
+  };
+  // Neu laden der Verträge lädt auch den Stand der Links neu
+  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) g143Laden(true).catch(() => {}); return vl(neu); }; }
+})();
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.199 · Vorstand zeichnet per Link gegen (svm143.js) */\n.g143-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;}\n.g143-box .note{margin:0;}\n.g143-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px;}\n.g143-l li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;border-bottom:1px dashed var(--line);padding-bottom:6px;}\n.g143-l li:last-child{border-bottom:0;padding-bottom:0;}\n.g143-l small{color:var(--ink3);}\n.g143-ok{color:#1f8a4c;}\n.g143-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.g143-wer{margin-bottom:12px;}\n.g143-wer .g143-l li span:last-child{color:var(--ink2);overflow-wrap:anywhere;}\n.g143-z{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line);}\n.g143-z .g143-m,.g143-z .g143-zf{grid-column:1/-1;}\n.g143-zf{display:flex;justify-content:space-between;align-items:center;gap:10px;}\n@media (max-width:520px){.g143-z{grid-template-columns:1fr;}}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.200 · Vertragsweg: Freigabe, Rechnung senden oder planen, Zahlung gemeldet und erhalten (283_vertragsweg.sql)
+   Albert, 04.12.2026: „Ich will das dann immer freigeben.“ Mitteilung „Partner hat unterschrieben“ mit „An den Vorstand“, danach
+   „Vertrag vollständig“ mit „Rechnung senden“ oder „Rechnung planen“. Bezahlstatus rot (offen), orange (Partner meldet überwiesen
+   oder Teilzahlung), grün (Zahlung erhalten). Dazu eine Übersicht aller laufenden Verträge mit drei Ampeln.
+   Das Blatt „Ablauf“ öffnet sich über #vertragsweg=<Vertrag>, aus Mitteilungen und an jedem Vertrag im Reiter Verträge.
+   Verschickt wird vom Server (partner-deck), nie aus dem Browser.
+   ===================================================================== */
+const VW = { liste:null, laden:null };
+const vwE = s => svEsc(s == null ? '' : String(s));
+const vwEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+const vwTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
+const vwUhr = d => { if(!d) return ''; const x = new Date(d); return isNaN(+x) ? '' : x.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' Uhr'; };
+const vwHeute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const VW_AMPEL = { rot:'offen', orange:'gemeldet', gruen:'bezahlt', grau:'' };
+const vwPunkt = (f, t) => `<span class="vw-p vw-${vwE(f)}"><i aria-hidden="true"></i>${vwE(t || '')}</span>`;
+
+function vwSchritt(nr, titel, fertig, inhalt){
+  return `<li class="vw-s${fertig ? ' ok' : ''}"><span class="vw-n" aria-hidden="true">${fertig ? SVI('check') : nr}</span><div><b>${vwE(titel)}</b>${inhalt}</div></li>`; }
+
+function vwRechnungHtml(r, S){
+  const ampel = r.ampel === 'gruen' ? 'bezahlt' : r.gemeldet_am ? 'Partner meldet: überwiesen' : (+r.eingang > 0 ? 'Teilzahlung ' + vwEur(r.eingang) : r.ueberfaellig ? 'überfällig' : 'offen');
+  const stand = r.status === 'bezahlt' ? `Bezahlt am ${vwTag(r.bezahlt_am || r.eingang_am)}.`
+    : r.verschickt ? `Verschickt am ${vwTag(r.verschickt_am)}, zahlbar bis ${vwTag(r.faellig)}.`
+    : r.geplant_fuer ? `Geplant: geht am ${vwTag(r.geplant_fuer)} von selbst per Mail raus.`
+    : r.mail_fehler ? `Noch nicht verschickt (${vwE(r.mail_fehler)}).` : 'Liegt bereit, noch nicht verschickt.';
+  const k = [];
+  if(r.status === 'offen' && !r.verschickt){
+    k.push(`<button type="button" class="btn sm" data-vwsend="${vwE(r.id)}">${SVI('mail')} Rechnung senden</button>`);
+    k.push(`<button type="button" class="btn ghost sm" data-vwplan="${vwE(r.id)}">${r.geplant_fuer ? 'Planung ändern' : 'Rechnung planen'}</button>`); }
+  if(r.status === 'offen' && r.verschickt) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
+  if(r.status === 'offen') k.push(`<button type="button" class="btn sm vw-ok-btn" data-vwgeld="${vwE(r.id)}">Zahlung erhalten</button>`);
+  return `<div class="vw-r"><div class="vw-rk"><b>${vwE(r.nr)}</b><span>${vwEur(r.brutto)}</span>${vwPunkt(r.ampel, ampel)}</div>
+    <p class="note">${stand}${r.gemeldet_notiz ? ' Notiz des Partners: „' + vwE(r.gemeldet_notiz) + '“' : ''}</p>${k.length ? `<div class="vw-kn">${k.join('')}</div>` : ''}</div>`; }
+
+function vwBlattHtml(S){
+  const P = S.partner || {}, V = S.vorstand || {}, R = S.rechnungen || [];
+  const felder = (P.felder || []).filter(f => f.am);
+  const p1 = vwSchritt(1, 'Partner hat unterschrieben', !!P.am,
+    P.am ? `<p class="note">${vwE(P.name || '')}${P.name ? ', ' : ''}${vwUhr(P.am)}${P.link ? ', über den Link' : ''}.</p>${felder.length ? `<ul class="vw-f">${felder.map(f => `<li>${SVI('check')} ${vwE(f.titel || f.feld)} <small>${vwUhr(f.am)}</small></li>`).join('')}</ul>` : ''}`
+         : '<p class="note">Noch nicht unterschrieben.</p>');
+  const fertigV = S.status === 'aktiv';
+  const links = (V.links || []);
+  const zahl = links.filter(l => l.erledigt_am).length, noetig = V.noetig || 2;
+  let vInhalt = '';
+  if(fertigV) vInhalt = `<p class="note">${V.gegen_art === 'papier' ? 'Auf Papier gegengezeichnet (Scan liegt bei den Verträgen).' : 'Über den Link unterschrieben'}${V.zweite ? ': ' + vwE([V.erste && V.erste.name, V.zweite.name].filter(Boolean).join(' und ')) + ', ' + vwUhr(V.zweite.am) : ''}.</p>`;
+  else if(S.status === 'unterschrieben'){
+    vInhalt = links.length ? `<p class="note">${zahl} von ${noetig} Unterschriften.</p><ul class="vw-f">${links.map(l => `<li>${l.erledigt_am ? SVI('check') : '<i class="vw-leer" aria-hidden="true"></i>'} ${vwE(l.name)} <small>${l.erledigt_am ? 'unterschrieben ' + vwUhr(l.erledigt_am) : !l.offen ? 'Link abgelaufen' : l.geoeffnet_am ? 'geöffnet' : l.mail_ok ? 'Mail raus' : 'Mail wird verschickt'}</small></li>`).join('')}</ul>`
+      : `<p class="note">${V.freigabe_offen ? 'Wartet auf deine Freigabe.' : 'Noch nicht an den Vorstand geschickt.'}${V.personen ? '' : ' Unter „Wer unterschreibt für den Verein“ ist noch niemand eingetragen.'}</p>`;
+    if(S.pflegen && P.am) vInhalt += `<div class="vw-kn"><button type="button" class="btn sm" data-vwvorstand="${vwE(S.id)}">${links.length ? 'Erneut an den Vorstand' : 'An den Vorstand'}</button></div>`; }
+  else vInhalt = '<p class="note">Kommt nach der Unterschrift des Partners.</p>';
+  const p2 = vwSchritt(2, 'Vorstand', fertigV, vInhalt);
+  const offenR = R.filter(r => r.status === 'offen');
+  let rInhalt = R.map(r => vwRechnungHtml(r, S)).join('');
+  if(!R.length) rInhalt = `<p class="note">${S.erste_rechnung_am ? 'Laut Vertrag ist die erste Rechnung am ' + vwTag(S.erste_rechnung_am) + ' dran.' : 'Noch keine Rechnung.'}</p>`;
+  if(fertigV && +S.netto_jahr > 0) rInhalt += `<label class="vw-auto"><input type="checkbox" id="vwAuto"${S.rechnung_auto ? ' checked' : ''}><span>Rechnungen dieses Vertrags am Rechnungstag von selbst schicken${S.rhythmus === 'jaehrlich' && S.saisons > 1 ? ' (auch die der Folgesaisons)' : ''}</span></label>`;
+  const p3 = vwSchritt(3, 'Rechnung und Zahlung', R.length > 0 && !offenR.length, rInhalt);
+  const lauf = S.ende ? `<p class="note vw-lz">Laufzeit bis ${vwTag(S.ende)}${S.verlaengerung === 'beendet' ? ', gekündigt' : S.auto_verlaengerung ? ', verlängert sich automatisch' : ''}.</p>` : '';
+  return `<div class="vw-sheet"><h2>${vwE(S.firma)}</h2><p class="msub">${vwE(S.nr)} · ${vwEur(S.netto_gesamt)} netto</p>${lauf}<ol class="vw-w">${p1}${p2}${p3}</ol><p class="vt-hin" id="vwMsg" role="status"></p></div>`; }
+
+async function vwOeffnen(id){
+  let S; try{ S = await svtRpc('vertragsweg_stand', { p_vertrag:id }); }catch(e){ svtErr(e); return; }
+  const M = svModal(vwBlattHtml(S)), msg = t => { const m = M.querySelector('#vwMsg'); if(m) m.textContent = t || ''; };
+  const neu = async t => { if(t) kToast(t); VW.laden = null; try{ if(typeof vtLaden === 'function') vtLaden(true); }catch(e){} closeOverlay(); setTimeout(() => vwOeffnen(id), 120); };
+  const mit = (b, fn) => async () => { if(b.disabled) return; b.disabled = true; msg(''); try{ await fn(); }catch(e){ b.disabled = false; msg(String((e && e.message) || e)); } };
+  M.querySelectorAll('[data-vwvorstand]').forEach(b => b.onclick = mit(b, async () => { const r = await svtRpc('partner_gegen_senden', { p_vertrag:b.dataset.vwvorstand }); neu(`✓ An ${r && r.n === 1 ? 'eine Person' : ((r && r.n) || 0) + ' Personen'} aus dem Vorstand geschickt`); }));
+  M.querySelectorAll('[data-vwsend]').forEach(b => b.onclick = mit(b, async () => {
+    const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
+    if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.'); neu('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); }));
+  M.querySelectorAll('[data-vwplan]').forEach(b => b.onclick = () => vwPlanen(S, (S.rechnungen || []).find(r => r.id === b.dataset.vwplan), neu));
+  M.querySelectorAll('[data-vwgeld]').forEach(b => b.onclick = () => vwGeld((S.rechnungen || []).find(r => r.id === b.dataset.vwgeld), neu));
+  const au = M.querySelector('#vwAuto'); if(au) au.onchange = async () => { try{ await svtRpc('partner_rechnung_auto', { p_vertrag:S.id, p_an:au.checked }); kToast(au.checked ? '✓ Rechnungen gehen am Rechnungstag von selbst raus' : 'Rechnungen gehen wieder nur auf Tipp raus'); }catch(e){ au.checked = !au.checked; svtErr(e); } };
+}
+
+// Rechnung planen: Vorschlag ist der Rechnungstag laut Vertrag, sonst in 14 Tagen
+function vwPlanen(S, r, fertig){ if(!r) return;
+  const vor = r.geplant_fuer || (S.erste_rechnung_am && S.erste_rechnung_am > vwHeute() ? S.erste_rechnung_am : vwHeute());
+  const M = svModal(`<div class="vw-sheet"><h2>Rechnung planen</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)} an ${vwE(S.firma)}</p>
+    <label class="vw-feld">Geht von selbst per Mail raus am<input type="date" id="vwD" value="${vwE(vor)}" min="${vwHeute()}"></label>
+    <p class="note">Am Tag des Versands bekommt die Rechnung dieses Datum und 14 Tage Zahlungsziel. Die Folgerechnungen des Vertrags gehen dann ebenfalls am Rechnungstag von selbst raus.</p>
+    <p class="vt-hin" id="vwM2" role="status"></p><div class="btnrow">${r.geplant_fuer ? '<button type="button" class="btn ghost" id="vwWeg">Planung aufheben</button>' : ''}<button type="button" class="btn" id="vwOk">Planen</button></div></div>`);
+  const go = async d => { try{ await svtRpc('partner_rechnung_planen', { p_rechnung:r.id, p_datum:d }); fertig(d ? '✓ Geplant für den ' + vwTag(d) : 'Planung aufgehoben'); }catch(e){ M.querySelector('#vwM2').textContent = String((e && e.message) || e); } };
+  M.querySelector('#vwOk').onclick = () => { const d = M.querySelector('#vwD').value; if(!d){ M.querySelector('#vwM2').textContent = 'Bitte ein Datum wählen.'; return; } go(d); };
+  const w = M.querySelector('#vwWeg'); if(w) w.onclick = () => go(null); }
+
+// Zahlung erhalten: voller Betrag ist vorgeschlagen, weniger gilt als Teilzahlung
+function vwGeld(r, fertig){ if(!r) return; const rest = Math.round((+r.brutto - (+r.eingang || 0)) * 100) / 100;
+  const M = svModal(`<div class="vw-sheet"><h2>Zahlung erhalten</h2><p class="msub">${vwE(r.nr)} über ${vwEur(r.brutto)}${+r.eingang > 0 ? ', schon eingegangen ' + vwEur(r.eingang) : ''}</p>
+    <label class="vw-feld">Betrag auf dem Konto<input type="number" inputmode="decimal" step="0.01" min="0.01" id="vwB" value="${rest.toFixed(2)}"></label>
+    <label class="vw-feld">Eingegangen am<input type="date" id="vwT" value="${vwHeute()}" max="${vwHeute()}"></label>
+    <p class="vt-hin" id="vwM3" role="status"></p><div class="btnrow"><button type="button" class="btn vw-ok-btn" id="vwOk">Zahlung erhalten</button></div></div>`);
+  M.querySelector('#vwOk').onclick = async () => { const b = +String(M.querySelector('#vwB').value).replace(',', '.'), t = M.querySelector('#vwT').value;
+    try{ const x = await svtRpc('partner_zahlung_erhalten', { p_rechnung:r.id, p_betrag:b, p_datum:t || null }); fertig(x && x.bezahlt ? '✓ Bezahlt' : '✓ Teilzahlung eingetragen, offen noch ' + vwEur(x && x.offen)); }
+    catch(e){ M.querySelector('#vwM3').textContent = String((e && e.message) || e); } }; }
+
+// Übersicht mit drei Ampeln über den Verträgen
+function vwListeHtml(L){
+  if(!L || !L.length) return '';
+  return `<div class="card vw-liste"><h3 class="trh">Partner im Blick</h3><p class="note">Vertrag, Rechnung, Laufzeit. Ein Tipp öffnet den Ablauf.</p>
+    <div class="vw-tab" role="list">${L.map(x => `<button type="button" class="vw-z" role="listitem" data-vwopen="${vwE(x.id)}"><b>${vwE(x.firma)}</b>
+      ${vwPunkt(x.vertrag, x.vertrag_text)}${vwPunkt(x.rechnung, x.rechnung_text)}${vwPunkt(x.laufzeit, x.laufzeit_text)}</button>`).join('')}</div></div>`; }
+
+(function(){
+  if(typeof vtZeigen !== 'function' || window._vw144) return; window._vw144 = true;
+  const alt = vtZeigen;
+  vtZeigen = function(B){
+    alt(B);
+    if(!B) return;
+    const einsetzen = () => {
+      if(!B.isConnected || !B.querySelector('.vt')) return;
+      const k = B.querySelector('.vt'), w = B.querySelector('.vw-liste'); if(w) w.remove();
+      if(VW.liste && VW.liste.length) k.insertAdjacentHTML('beforebegin', vwListeHtml(VW.liste));
+      B.querySelectorAll('article.vt-k[data-vt]').forEach(a => { if(a.querySelector('[data-vwopen]')) return;
+        if(!(VW.liste || []).some(x => x.id === a.dataset.vt)) return;
+        const f = a.querySelector('footer'); const h = `<button type="button" class="btn ghost sm vw-ab" data-vwopen="${vwE(a.dataset.vt)}">Ablauf</button>`;
+        if(f) f.insertAdjacentHTML('afterbegin', h); else a.insertAdjacentHTML('beforeend', h); });
+      B.querySelectorAll('[data-vwopen]').forEach(b => b.onclick = () => vwOeffnen(b.dataset.vwopen));
+    };
+    if(VW.liste) einsetzen();
+    if(!VW.laden) VW.laden = svtRpc('vertragsweg_liste').then(d => { VW.liste = d || []; return d; }).catch(e => { VW.laden = null; throw e; });
+    VW.laden.then(einsetzen).catch(() => {});
+  };
+  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) VW.laden = null; return vl(neu); }; }
+})();
+
+/* ---------- Mitteilungen: „Ablauf öffnen“, und die Adresse #vertragsweg=<Vertrag> ---------- */
+if(typeof svzInhalt === 'function'){ const _zi144 = svzInhalt; svzInhalt = async function(m){ const x = await _zi144.apply(this, arguments);
+  try{ const d = (m && m.data) || {}; if(['vertrag_vollstaendig', 'zahlung_gemeldet', 'zahlung_ueberfaellig', 'vertrag_frei', 'vertragsweg'].includes(d.typ) && /^[0-9a-f-]{36}$/i.test(d.vertrag || ''))
+    x.knopf = `<button class="btn" type="button" data-vwm="${vwE(d.vertrag)}">${d.typ === 'vertrag_vollstaendig' ? 'Rechnung senden oder planen' : d.typ === 'zahlung_gemeldet' ? 'Zahlung prüfen' : 'Ablauf öffnen'}</button>`; }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz144 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz144.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-vwm]').forEach(b => b.onclick = () => { const i = b.dataset.vwm; closeOverlay(); setTimeout(() => vwOeffnen(i), 80); }); }catch(e){} return r; }; }
+function vwAusAdresse(h){ const m = /^#?vertragsweg=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) vwOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
+if(typeof svZiel === 'function'){ const _z144 = svZiel; svZiel = function(h){ if(vwAusAdresse(h)) return Promise.resolve(true); return _z144.apply(this, arguments); }; }
+(function(){ let h = ''; try{ h = location.hash; }catch(e){}
+  if(/^#vertragsweg=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} vwAusAdresse(h); } })();
+window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
+  if(/^#vertragsweg=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} vwAusAdresse(h); } });
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.200 · Vertragsweg: Ablauf je Vertrag, Ampeln (svm144.js) */\n.vw-sheet h2{margin:0 0 2px;}\n.vw-lz{margin:6px 0 0;}\n.vw-w{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;}\n.vw-s{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;}\n.vw-s>div{display:grid;gap:6px;min-width:0;}\n.vw-s .note{margin:0;}\n.vw-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:800;font-size:14px;color:var(--ink2);}\n.vw-s.ok .vw-n{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-n svg,.vw-f svg{width:14px;height:14px;}\n.vw-f{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;}\n.vw-f li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}\n.vw-f li svg{color:#1f8a4c;}\n.vw-f small{color:var(--ink3);font-variant-numeric:tabular-nums;}\n.vw-leer{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--line);}\n.vw-r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;}\n.vw-rk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;}\n.vw-rk span:not(.vw-p){font-variant-numeric:tabular-nums;color:var(--ink2);}\n.vw-kn{display:flex;flex-wrap:wrap;gap:8px;}\n.vw-ok-btn{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.vw-p{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);}\n.vw-p i{width:10px;height:10px;border-radius:50%;background:var(--ink3);flex:none;}\n.vw-rot i{background:#d64545;}\n.vw-orange i{background:#e8930c;}\n.vw-gruen i{background:#1f8a4c;}\n.vw-grau i{background:var(--line);}\n.vw-auto{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;}\n.vw-auto input{width:20px;height:20px;margin:1px 0 0;flex:none;}\n.vw-feld{display:grid;gap:6px;font-size:14px;margin:12px 0 6px;}\n.vw-feld input{min-height:44px;font-size:16px;}\n.vw-liste{margin-bottom:12px;}\n.vw-tab{display:grid;gap:6px;margin-top:8px;}\n.vw-z{display:grid;grid-template-columns:minmax(120px,1.4fr) repeat(3,minmax(0,1fr));gap:4px 12px;align-items:center;text-align:left;width:100%;\n  background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;color:inherit;font:inherit;cursor:pointer;}\n.vw-z:last-child{border-bottom:0;}\n.vw-z b{overflow-wrap:anywhere;}\n@media (max-width:640px){.vw-z{grid-template-columns:1fr 1fr;}.vw-z b{grid-column:1/-1;}}\n.vw-ab{margin-right:6px;}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.202 · Rechnungsstraße: jede Rechnung gebaut, geprüft, verschickt, bezahlt (284_rechnungsstrasse.sql)
+   Albert, 04.12.2026: „Da muss so eine kleine Produktionsstraße und ein Overview mit Agenten geben, dass das alles läuft.“
+   Reiter „Rechnungen“ im Partner-Bereich (Gruppe Verwaltung, hinter Verträge). Oben der Stand der Straße mit „Jetzt prüfen“,
+   darunter je Rechnung die Stationen und die sieben Prüfer. Ein Tipp öffnet die Rechnung mit allen Befunden, PDF und Girocode-Schalter.
+   Gebaut und geprüft wird nur auf dem Server (partner-deck). Die App liest, schaltet den Girocode und stößt an.
+   ===================================================================== */
+const RS = { d:null, laden:null, filter:'offen' };
+const rsE = s => svEsc(s == null ? '' : String(s));
+const rsEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+const rsTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
+const rsZeit = d => { if(!d) return ''; const x = new Date(d), min = Math.round((Date.now() - x) / 60000);
+  return isNaN(+x) ? '' : min < 1 ? 'gerade eben' : min < 60 ? `vor ${min} Min.` : min < 1440 ? `heute ${x.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' })} Uhr` : x.toLocaleDateString('de-DE'); };
+const RS_PRUEFER = [['angaben', 'Pflichtangaben'], ['summen', 'Beträge'], ['girocode', 'Girocode'], ['erechnung', 'E-Rechnung'], ['pdf', 'PDF'], ['texte', 'Texte'], ['versand', 'Versand']];
+const RS_STUFE = { ok:'In Ordnung', hinweis:'Hinweis', fehler:'Fehler', aus:'Aus' };
+
+// Stationen einer Rechnung: gebaut, geprüft, verschickt, bezahlt (mit „gemeldet“ dazwischen)
+function rsStationen(r){
+  const gebaut = !!r.gebaut_am, geprueft = gebaut && !!r.pruef_status;
+  const st = [
+    ['gebaut', 'Gebaut', gebaut ? 'ok' : 'leer'],
+    ['geprueft', geprueft && r.pruef_status === 'fehler' ? 'Angehalten' : 'Geprüft', !geprueft ? 'leer' : r.pruef_status === 'fehler' ? 'fehler' : r.pruef_status === 'hinweis' ? 'hinweis' : 'ok'],
+    ['raus', r.geplant_fuer && !r.verschickt ? 'Geplant' : 'Verschickt', r.verschickt ? 'ok' : r.geplant_fuer ? 'hinweis' : 'leer'],
+    ['bezahlt', r.status === 'bezahlt' ? 'Bezahlt' : r.gemeldet_am ? 'Gemeldet' : +r.eingang > 0 ? 'Teilzahlung' : 'Bezahlt', r.status === 'bezahlt' ? 'ok' : (r.gemeldet_am || +r.eingang > 0) ? 'hinweis' : r.ueberfaellig ? 'fehler' : 'leer']];
+  return `<ol class="rs-st" aria-label="Stationen">${st.map(([k, t, f]) => `<li class="rs-${f}" data-rs-st="${k}"><i aria-hidden="true">${f === 'ok' ? SVI('check') : ''}</i><span>${rsE(t)}</span></li>`).join('')}</ol>`; }
+
+function rsPrueferChips(r){
+  const B = Array.isArray(r.pruefung) ? r.pruefung : [];
+  return `<ul class="rs-pr" aria-label="Prüfer">${RS_PRUEFER.map(([k, t]) => { const b = B.find(x => x.pruefer === k); const f = b ? b.stufe : 'leer';
+    return `<li class="rs-${f}" title="${rsE(t + ': ' + (b ? (RS_STUFE[f] || '') + '. ' + b.text : 'noch nicht geprüft'))}"><i aria-hidden="true"></i>${rsE(t)}</li>`; }).join('')}</ul>`; }
+
+function rsKarte(r){
+  const kurz = r.status === 'bezahlt' ? `Bezahlt am ${rsTag(r.bezahlt_am)}` : r.angehalten || r.pruef_status === 'fehler' ? 'Angehalten, bitte prüfen'
+    : r.verschickt ? `Verschickt ${rsTag(r.verschickt_am)}, zahlbar bis ${rsTag(r.faellig)}` : r.geplant_fuer ? `Geht am ${rsTag(r.geplant_fuer)} raus` : 'Bereit zum Versand';
+  return `<button type="button" class="rs-k${r.pruef_status === 'fehler' && r.status === 'offen' ? ' rs-k-rot' : ''}" data-rs="${rsE(r.id)}">
+    <span class="rs-kopf"><b>${rsE(r.firma || 'Partner')}</b><span class="rs-betrag">${rsEur(r.brutto)}</span></span>
+    <span class="rs-zeile"><span>${rsE(r.nr)}</span><span>${rsE(kurz)}</span>${r.e_rechnung ? '<span class="rs-tag">E-Rechnung</span>' : ''}${r.girocode && r.mit_girocode ? '<span class="rs-tag">Girocode</span>' : ''}</span>
+    ${rsStationen(r)}${rsPrueferChips(r)}</button>`; }
+
+function rsHtml(D){
+  const L = D.rechnungen || [], offen = L.filter(r => r.status === 'offen');
+  const n = { bereit: offen.filter(r => r.pruef_status === 'ok' || r.pruef_status === 'hinweis').length, fehler: offen.filter(r => r.pruef_status === 'fehler').length,
+    warten: offen.filter(r => !r.pruef_status).length, raus: offen.filter(r => r.verschickt).length, bezahlt: L.filter(r => r.status === 'bezahlt').length,
+    summe: offen.reduce((s, r) => s + (+r.brutto || 0) - (+r.eingang || 0), 0) };
+  const l = D.lauf;
+  const liste = RS.filter === 'offen' ? offen : RS.filter === 'fehler' ? offen.filter(r => r.pruef_status === 'fehler') : L;
+  return `<div class="card rs"><div class="rs-band"><div><h3 class="trh">Rechnungsstraße</h3>
+      <p class="note">Jede offene Rechnung wird im Hintergrund gebaut und von sieben Prüfern durchgesehen. Was nicht stimmt, geht nicht raus.</p></div>
+      <button type="button" class="btn sm" id="rsLos">${SVI('refresh')} Jetzt prüfen</button></div>
+    <p class="rs-lauf" id="rsLauf">${l && l.am ? `Letzter Lauf ${rsE(rsZeit(l.am))}${l.gebaut ? `, ${l.gebaut} gebaut` : ''}${l.gleich ? `, ${l.gleich} unverändert` : ''}${l.dauer_ms ? ` in ${(l.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}.` : 'Die Straße ist noch nicht gelaufen.'}</p>
+    <div class="rs-zahlen">
+      <div class="rs-z rs-ok"><b>${n.bereit}</b><span>geprüft</span></div>
+      <div class="rs-z ${n.fehler ? 'rs-fehler' : ''}"><b>${n.fehler}</b><span>angehalten</span></div>
+      <div class="rs-z"><b>${n.raus}</b><span>verschickt</span></div>
+      <div class="rs-z"><b>${rsE(rsEur(n.summe))}</b><span>noch offen</span></div>
+    </div>
+    <div class="rs-filter" role="tablist">${[['offen', `Offen (${offen.length})`], ['fehler', `Angehalten (${n.fehler})`], ['alle', `Mit bezahlten (${L.length})`]].map(([k, t]) =>
+      `<button type="button" role="tab" aria-selected="${RS.filter === k}" class="chip${RS.filter === k ? ' on' : ''}" data-rsf="${k}">${rsE(t)}</button>`).join('')}</div>
+    <div class="rs-liste">${liste.length ? liste.map(rsKarte).join('') : `<p class="empty">${RS.filter === 'fehler' ? 'Nichts angehalten. Alles in Ordnung.' : 'Keine offenen Rechnungen.'}</p>`}</div>
+    <details class="rs-wie"><summary>So arbeitet die Straße</summary><ol>
+      <li><b>Bauen:</b> Alle 20 Minuten, nach jeder Änderung an Rechnung, Vertrag oder Vereinsdaten und auf Tipp. Unverändertes wird nicht neu gebaut.</li>
+      <li><b>Prüfen:</b> Pflichtangaben, Beträge, Girocode (wird aus dem fertigen Code zurückgelesen), E-Rechnung, PDF, Texte ohne Lücken, Versand.</li>
+      <li><b>Anhalten:</b> Bei einem Fehler geht die Rechnung von selbst nie raus. Das Partner-Team bekommt eine Mitteilung.</li>
+      <li><b>Verschicken und bezahlt:</b> wie bisher im Ablauf des Vertrags, mit „Wir haben überwiesen“ und „Zahlung erhalten“.</li></ol></details>
+  </div>`; }
+
+async function rsLaden(neu){ if(neu) RS.laden = null; if(!RS.laden) RS.laden = svtRpc('rechnungsstrasse').then(d => { RS.d = d || { rechnungen:[] }; return RS.d; }).catch(e => { RS.laden = null; throw e; }); return RS.laden; }
+
+async function rsZeigen(B){
+  if(!B) return;
+  if(!RS.d){ B.innerHTML = '<div class="card"><div class="empty">Lade die Rechnungsstraße …</div></div>';
+    try{ await rsLaden(); }catch(e){ B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div></div>`; return; } }
+  if(!B.isConnected) return;
+  B.innerHTML = rsHtml(RS.d);
+  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { RS.filter = b.dataset.rsf; rsZeigen(B); });
+  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => rsOeffnen(b.dataset.rs));
+  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
+    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
+      const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
+      setTimeout(async () => { await rsLaden(true).catch(() => {}); if(B.isConnected && SPO.view === 'rstrasse') rsZeigen(B); }, 6000); }
+    catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
+}
+
+function rsBlatt(r){
+  const B = Array.isArray(r.pruefung) ? r.pruefung : [];
+  const eigen = r.girocode_eigen === true ? 'an' : r.girocode_eigen === false ? 'aus' : 'vertrag';
+  return `<div class="rs-blatt"><h2>${rsE(r.firma || 'Partner')}</h2><p class="msub">${rsE(r.nr)} · ${rsEur(r.brutto)} · Vertrag ${rsE(r.vertrag_nr || '')}</p>
+    ${rsStationen(r)}
+    <h3 class="rs-h">Prüfer${r.gebaut_am ? ` <small>gebaut ${rsE(rsZeit(r.gebaut_am))}${r.dauer_ms ? `, ${(r.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}</small>` : ''}</h3>
+    ${B.length ? `<ul class="rs-bef">${B.map(b => `<li class="rs-${rsE(b.stufe)}"><i aria-hidden="true"></i><div><b>${rsE(b.titel)}</b> <span class="rs-stufe">${rsE(RS_STUFE[b.stufe] || '')}</span><p>${rsE(b.text)}</p></div></li>`).join('')}</ul>`
+      : '<p class="note">Noch nicht durch die Straße gelaufen. „Neu bauen“ prüft sie sofort.</p>'}
+    ${r.status === 'offen' ? `<fieldset class="rs-gc"><legend>Girocode auf dieser Rechnung</legend>
+      ${[['vertrag', `Wie der Vertrag (${r.girocode_vertrag === false ? 'aus' : 'an'})`], ['an', 'An'], ['aus', 'Aus']].map(([k, t]) =>
+        `<label><input type="radio" name="rsgc" value="${k}"${eigen === k ? ' checked' : ''}> ${rsE(t)}</label>`).join('')}</fieldset>
+      <label class="rs-vgc"><input type="checkbox" id="rsVgc"${r.girocode_vertrag !== false ? ' checked' : ''}> Girocode auf allen Rechnungen dieses Vertrags</label>` : ''}
+    <p class="vt-hin" id="rsMsg" role="status"></p>
+    <div class="btnrow rs-kn">
+      <button type="button" class="btn ghost" id="rsPdf"${r.gebaut_am ? '' : ' disabled'}>${SVI('file')} PDF ansehen</button>
+      ${r.status === 'offen' ? `<button type="button" class="btn ghost" id="rsNeu">${SVI('refresh')} Neu bauen</button>` : ''}
+      ${r.vertrag ? `<button type="button" class="btn" id="rsAblauf">Ablauf öffnen</button>` : ''}</div></div>`; }
+
+async function rsOeffnen(id){
+  try{ await rsLaden(); }catch(e){ svtErr(e); return; }
+  let r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id);
+  if(!r){ try{ await rsLaden(true); }catch(e){} r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!r){ kToast('Rechnung nicht gefunden'); return; }
+  const M = svModal(rsBlatt(r)), msg = t => { const m = M.querySelector('#rsMsg'); if(m) m.textContent = t || ''; };
+  const auffrischen = async t => { if(t) kToast(t); await rsLaden(true).catch(() => {}); closeOverlay(); const B = document.getElementById('spoB');
+    if(B && typeof SPO !== 'undefined' && SPO.view === 'rstrasse') rsZeigen(B); setTimeout(() => rsOeffnen(id), 120); };
+  const neuBauen = async () => { const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ produktion:id } }); if(error) throw error; if(!data || !data.ok) throw new Error((data && data.error) || 'Bauen ging nicht'); };
+  const pdf = M.querySelector('#rsPdf'); if(pdf) pdf.onclick = async () => { pdf.disabled = true; msg('');
+    try{ const x = await svtRpc('rechnung_pdf', { p_rechnung:id }); if(!x || !x.ok) throw new Error('Noch kein PDF abgelegt.');
+      const bin = atob(x.pdf), u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      spoDownload(new Blob([u8], { type:'application/pdf' }), x.name || (r.nr + '.pdf')); }
+    catch(e){ msg(String((e && e.message) || e)); } finally{ pdf.disabled = false; } };
+  const neu = M.querySelector('#rsNeu'); if(neu) neu.onclick = async () => { neu.disabled = true; msg('Wird gebaut und geprüft …');
+    try{ await neuBauen(); auffrischen('✓ Neu gebaut und geprüft'); }catch(e){ neu.disabled = false; msg(String((e && e.message) || e)); } };
+  const ab = M.querySelector('#rsAblauf'); if(ab) ab.onclick = () => { closeOverlay(); setTimeout(() => { if(typeof vwOeffnen === 'function') vwOeffnen(r.vertrag); }, 80); };
+  M.querySelectorAll('input[name="rsgc"]').forEach(x => x.onchange = async () => { msg('');
+    try{ await svtRpc('rechnung_girocode', { p_rechnung:id, p_an:x.value === 'vertrag' ? null : x.value === 'an' });
+      try{ await neuBauen(); }catch(e){} auffrischen(x.value === 'aus' ? 'Girocode aus, Rechnung neu gebaut' : '✓ Girocode gespeichert, Rechnung neu gebaut'); }
+    catch(e){ msg(String((e && e.message) || e)); } });
+  const vg = M.querySelector('#rsVgc'); if(vg) vg.onchange = async () => { msg('');
+    try{ await svtRpc('vertrag_girocode', { p_vertrag:r.vertrag, p_an:vg.checked }); auffrischen(vg.checked ? '✓ Girocode für den Vertrag an' : 'Girocode für den Vertrag aus'); }
+    catch(e){ vg.checked = !vg.checked; msg(String((e && e.message) || e)); } };
+}
+
+/* ---------- Reiter im Partner-Bereich ---------- */
+if(typeof SPO_REITER !== 'undefined' && !SPO_REITER.some(r => r[0] === 'rstrasse')){ const i = SPO_REITER.findIndex(r => r[0] === 'vertraege');
+  SPO_REITER.splice(i < 0 ? SPO_REITER.length : i + 1, 0, ['rstrasse', 'Rechnungsstraße']); }
+if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'verwaltung'); if(g && !g[2].includes('rstrasse')){ const i = g[2].indexOf('vertraege'); g[2].splice(i < 0 ? 0 : i + 1, 0, 'rstrasse'); } }
+if(typeof spoBody === 'function'){ const _b145 = spoBody; spoBody = function(){ if(SPO.view === 'rstrasse'){ const B = document.getElementById('spoB'); if(B){ RS.d = null; RS.laden = null; rsZeigen(B); } return; } return _b145.apply(this, arguments); }; }
+
+/* ---------- Im Ablauf eines Vertrags: Stand der Straße an jeder Rechnung ---------- */
+if(typeof vwRechnungHtml === 'function'){ const _vr = vwRechnungHtml; vwRechnungHtml = function(r, S){ let h = _vr.apply(this, arguments);
+  try{ const x = ((RS.d && RS.d.rechnungen) || []).find(y => y.id === r.id); if(x && x.pruef_status){ const t = x.pruef_status === 'fehler' ? 'Rechnungsstraße: angehalten' : x.pruef_status === 'hinweis' ? 'Rechnungsstraße: geprüft, mit Hinweis' : 'Rechnungsstraße: geprüft';
+    h = h.replace('<div class="vw-rk">', `<div class="vw-rk"><button type="button" class="rs-mini rs-${rsE(x.pruef_status)}" data-rsmini="${rsE(r.id)}"><i aria-hidden="true"></i>${rsE(t)}</button>`); } }catch(e){}
+  return h; }; }
+if(typeof vwOeffnen === 'function'){ const _vo = vwOeffnen; vwOeffnen = async function(id){ try{ await rsLaden(); }catch(e){} const x = await _vo.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-rsmini]').forEach(b => b.onclick = () => { const i = b.dataset.rsmini; closeOverlay(); setTimeout(() => rsOeffnen(i), 80); }); }catch(e){}
+  // Senden angehalten: Befunde zeigen und „Trotzdem senden“ anbieten (nur aus der App, nie von selbst)
+  try{ document.querySelectorAll('#modal [data-vwsend]').forEach(b => { b.onclick = async () => {
+    b.disabled = true; const m = document.querySelector('#modal #vwMsg');
+    try{ const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend } }); if(error) throw error;
+      if(data && data.angehalten){ b.disabled = false; if(m) m.innerHTML = `${rsE(data.fehler)} <button type="button" class="btn sm rs-trotzdem" data-rstrotz="${rsE(b.dataset.vwsend)}">Trotzdem senden</button>`;
+        const t = document.querySelector('#modal [data-rstrotz]'); if(t) t.onclick = async () => { t.disabled = true;
+          try{ const r2 = await SVB.sb.functions.invoke('partner-deck', { body:{ rechnung:b.dataset.vwsend, trotzdem:true } }); if(r2.error) throw r2.error;
+            if(!r2.data || !r2.data.ok) throw new Error((r2.data && r2.data.fehler) || 'Die Rechnung ging nicht raus.'); kToast('✓ Rechnung an ' + (r2.data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
+          catch(e){ t.disabled = false; if(m) m.textContent = String((e && e.message) || e); } };
+        return; }
+      if(!data || !data.ok) throw new Error((data && data.fehler) || 'Die Rechnung ging nicht raus.');
+      kToast('✓ Rechnung an ' + (data.an || 'den Partner') + ' verschickt'); RS.laden = null; closeOverlay(); setTimeout(() => vwOeffnen(id), 120); }
+    catch(e){ b.disabled = false; if(m) m.textContent = String((e && e.message) || e); } }; }); }catch(e){}
+  return x; }; }
+
+/* ---------- Mitteilung „Rechnung angehalten“ und die Adresse #rechnungen=<Rechnung> ---------- */
+if(typeof svzInhalt === 'function'){ const _zi145 = svzInhalt; svzInhalt = async function(m){ const x = await _zi145.apply(this, arguments);
+  try{ const d = (m && m.data) || {}; if(d.typ === 'rechnung_angehalten' && /^[0-9a-f-]{36}$/i.test(d.rechnung || '')) x.knopf = `<button class="btn" type="button" data-rsm="${rsE(d.rechnung)}">Rechnung ansehen</button>`; }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz145 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz145.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-rsm]').forEach(b => b.onclick = () => { const i = b.dataset.rsm; closeOverlay(); setTimeout(() => rsOeffnen(i), 80); }); }catch(e){} return r; }; }
+function rsAusAdresse(h){ const m = /^#?rechnungen=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) rsOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
+if(typeof svZiel === 'function'){ const _z145 = svZiel; svZiel = function(h){ if(rsAusAdresse(h)) return Promise.resolve(true); return _z145.apply(this, arguments); }; }
+(function(){ let h = ''; try{ h = location.hash; }catch(e){} if(/^#rechnungen=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} rsAusAdresse(h); } })();
+window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
+  if(/^#rechnungen=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} rsAusAdresse(h); } });
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.202 · Rechnungsstraße (svm145.js) */\n.rs{display:grid;gap:12px;}\n.rs-band{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;}\n.rs-band .note{margin:4px 0 0;max-width:60ch;}\n.rs-lauf{margin:0;font-size:13px;color:var(--ink3);}\n.rs-zahlen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}\n.rs-z{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px;}\n.rs-z b{font-size:20px;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere;}\n.rs-z span{font-size:12px;color:var(--ink3);}\n.rs-z.rs-ok b{color:#1f8a4c;}\n.rs-z.rs-fehler{border-color:#d64545;}\n.rs-z.rs-fehler b{color:#d64545;}\n@media (max-width:560px){.rs-zahlen{grid-template-columns:repeat(2,minmax(0,1fr));}}\n.rs-filter{display:flex;flex-wrap:wrap;gap:6px;}\n.rs-liste{display:grid;gap:8px;}\n.rs-k{display:grid;gap:8px;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:inherit;font:inherit;cursor:pointer;}\n.rs-k:active{transform:scale(.99);}\n.rs-k-rot{border-color:#d64545;box-shadow:inset 4px 0 0 #d64545;}\n.rs-kopf{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}\n.rs-kopf b{overflow-wrap:anywhere;}\n.rs-betrag{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}\n.rs-zeile{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--ink2);}\n.rs-tag{font-size:11px;font-weight:700;letter-spacing:.04em;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);}\n/* Stationen als Leiste: Punkt über dem Wort, Linie zwischen den Punkten (passt auch am schmalen Handy) */\n.rs-st{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}\n.rs-st li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink3);text-align:center;min-width:0;}\n.rs-st li span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.rs-st li i{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;background:var(--card, #fff);}\n.rs-st li i svg{width:11px;height:11px;}\n.rs-st li:not(:last-child)::after{content:\"\";position:absolute;top:8px;left:calc(50% + 11px);right:calc(-50% + 11px);height:2px;background:var(--line);}\n.rs-st li.rs-ok{color:var(--ink);}\n.rs-st li.rs-ok i{background:#1f8a4c;border-color:#1f8a4c;color:#fff;}\n.rs-st li.rs-ok::after{background:#1f8a4c;}\n.rs-st li.rs-hinweis i{border-color:#e8930c;background:#e8930c;}\n.rs-st li.rs-fehler i{border-color:#d64545;background:#d64545;}\n.rs-st li.rs-fehler{color:#d64545;font-weight:700;}\n/* Prüfer als kleine Marken */\n.rs-pr{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;}\n.rs-pr li{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3);}\n.rs-pr li i,.rs-bef li > i,.rs-mini i{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none;}\n.rs-ok > i{background:#1f8a4c !important;}\n.rs-hinweis > i{background:#e8930c !important;}\n.rs-fehler > i{background:#d64545 !important;}\n.rs-aus > i{background:transparent !important;border:1.5px solid var(--ink3);}\n.rs-pr li.rs-fehler{color:#d64545;font-weight:700;}\n/* Blatt einer Rechnung */\n.rs-blatt{display:grid;gap:10px;}\n.rs-blatt h2{margin:0;}\n.rs-blatt .msub{margin:0;}\n.rs-h{margin:6px 0 0;font-size:15px;}\n.rs-h small{font-weight:400;color:var(--ink3);font-size:12px;}\n.rs-bef{list-style:none;margin:0;padding:0;display:grid;gap:8px;}\n.rs-bef li{display:grid;grid-template-columns:12px 1fr;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding-bottom:8px;}\n.rs-bef li:last-child{border-bottom:0;}\n.rs-bef li > i{margin-top:5px;width:10px;height:10px;}\n.rs-bef p{margin:2px 0 0;font-size:13px;color:var(--ink2);overflow-wrap:anywhere;}\n.rs-stufe{font-size:12px;color:var(--ink3);}\n.rs-gc{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;}\n.rs-gc legend{font-size:13px;color:var(--ink2);padding:0 4px;}\n.rs-gc label,.rs-vgc{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer;}\n.rs-gc input,.rs-vgc input{width:20px;height:20px;margin:0;}\n.rs-kn{flex-wrap:wrap;}\n.rs-wie summary{cursor:pointer;font-size:13px;color:var(--ink2);}\n.rs-wie ol{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13px;color:var(--ink2);}\n/* Im Ablauf des Vertrags */\n.rs-mini{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--ink2);cursor:pointer;}\n.rs-mini.rs-fehler{border-color:#d64545;color:#d64545;}\n.rs-trotzdem{margin-left:6px;background:#d64545;border-color:#d64545;color:#fff;}\n@media (prefers-reduced-motion:reduce){.rs-k:active{transform:none;}}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
+/* Personal presentation links, functional snapshots and voluntary later-use statistics.
+   No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
+(function(root){
+  'use strict';
+  const FIELDS=['firma','anrede','ansprech','email','adresse','strasse','plz','ort','ustid','web','telefon'];
+  const SCENES=['start','worum','verb','antrieb','buehne','groesse','platz','extras','bon','ja'];
+  const ACTIONS=['sicht','weiter','zurueck','auswahl','preis','3d','angebot','vertrag','info','scroll'];
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const str=(v,n=200)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n);
+  const tokenOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(s);
