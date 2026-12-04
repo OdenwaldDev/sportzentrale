@@ -21,27 +21,28 @@ function hnErgebnisBand(B, G, y, g, I, ohneTore){ const x = G.x0, w = G.w, tw = 
   let yy = y + 6.4; Lt.forEach(l => { B.t(l.t, x + 36, yy, 'f', 11, HS_C.weiss); yy += 4.9; }); Lo.forEach(l => { B.t(l.t, x + 36, yy + .3, 'f', 9.5, HS_C.hell); yy += 4.2; });
   return y + h + 5; }
 // Ein Beitrag von oben: Muster S2 (Foto quer oben), E2 (Porträt neben dem Vorspann) oder S1. Gibt die Zeilen zurück, die nicht gepasst haben.
-function hnArtikel(B, G, d, opt){ opt = opt || {}; const lv = opt.lv || 0, st = HN.STUFE[lv], k = d.foto ? 'f:' + d.foto : null, unten = opt.unten || HN.UNTEN, sp = opt.spiel;
+// opt.nurText: Der Beitrag läuft über mehrere Seiten, eingepasst wird dann nur die Schrift, das Foto bleibt groß.
+function hnArtikel(B, G, d, opt){ opt = opt || {}; const lv = opt.lv || 0, st = HN.STUFE[lv], fl = opt.nurText ? 0 : lv, sf = HN.STUFE[fl], k = d.foto ? 'f:' + d.foto : null, unten = opt.unten || HN.UNTEN, sp = opt.spiel;
   let y = HN.OBEN, lay = 'S1', gesetzt = false;
-  if(k && hnV(k) >= 1.3 && hnScharf(k) >= 154 && lv <= 1){ const yu = hnFotoOben(B, G, k, d.bu); y = yu + 6; lay = 'S2'; gesetzt = true;
+  if(k && hnV(k) >= 1.3 && hnScharf(k) >= 154 && fl <= 1){ const yu = hnFotoOben(B, G, k, d.bu); y = yu + 6; lay = 'S2'; gesetzt = true;
     if(sp){ B.r(G.x0, yu - 19, 40, 17, HS_C.or); B.t(sp.I.erg, G.x0 + 20, yu - 19 + 12.8, 'h', 34, HS_C.weiss, { a:'c' }); } }
   y = hnKopf(B, G, y, d);
   if(sp && lay === 'S1') y = hnErgebnisBand(B, G, y, sp.g, sp.I);
   let text = d.text || '';
   if(k && !gesetzt && d.vorspann && hnV(k) < 1.3){ const F = hnFotoRechts(B, G, k, y + 1, d.bu), wn = F.x - 5 - G.x0; let yv = hnVorspann(B, G.x0, y, wn, d.vorspann);
-    if(text && F.y - yv > 12){ const r = hnNeben(B, text, G.x0, yv, wn, F.y, st[1]); text = r.text; yv = r.y; }
+    if(text && F.y - yv > 12){ const r = hnNeben(B, text, G.x0, yv, wn, F.y, st[1], st[2]); text = r.text; yv = r.y; }
     y = Math.max(yv, F.y) + 1; gesetzt = true; lay = 'E2'; }
   else if(d.vorspann) y = hnVorspann(B, G.x0, y, G.w, d.vorspann);
   if(sp && lay === 'S2'){ const zu = [sp.g.heim + ' - ' + sp.g.gast, sp.I.hz ? 'Halbzeit ' + sp.I.hz : '', sp.I.tore.length ? 'Tore: ' + hsToreZeile(sp.I) : ''].filter(Boolean).join(' · ');
     y = B.abs(zu, G.x0, y + 3.4, G.w, 'f', 9.5, HS_C.grau, { lh:4.2, max:4 }) + 1.5; }
-  if(k && !gesetzt) y = hnFotoSpalte(B, G, k, y + 1, Math.max(lv ? 26 : 34, (unten - y) * st[0]), d.bu) + 1;
+  if(k && !gesetzt) y = hnFotoSpalte(B, G, k, y + 1, Math.max(fl ? 26 : 34, (unten - y) * sf[0]), d.bu) + 1;
   B.lay = lay;
-  const Z = hnTextZeilen(text, G.w, st[1]);
+  const Z = hnTextZeilen(text, G.w, st[1], st[2]);
   if(!Z.length){ B.ende = y; return null; }
   if(unten - y < 12){ B.warn.push('Für den Text ist kein Platz mehr auf der Seite.'); B.ende = y; return Z; }
   const r = hnGiessen(B, Z, G.x0, y, unten); B.ende = r.y; return r.rest.length ? r.rest : null; }
 // E2: Fließtext läuft neben dem Porträt weiter (ganze Wörter, keine Trennung in der schmalen Spalte). Gibt den Rest des Textes zurück.
-function hnNeben(B, text, x, y, w, bis, pt){ const lh = pt * HS_MM * 1.35, P = String(text).replace(/\r/g, '').split('\n').map(a => a.trim()).filter(Boolean); let i = 0, erster = true;
+function hnNeben(B, text, x, y, w, bis, pt, lhf){ const lh = pt * HS_MM * (lhf || 1.35), P = String(text).replace(/\r/g, '').split('\n').map(a => a.trim()).filter(Boolean); let i = 0, erster = true;
   while(i < P.length){ const a = P[i]; if(/^##\s*/.test(a)) break; const vor = erster ? 0 : lh * .45, L = hsUmbruch(a, 't', pt, w, true), passt = Math.floor((bis - y - vor + .01) / lh); if(passt <= 0) break;
     const n = Math.min(passt, L.length); y += vor; L.slice(0, n).forEach(l => { y += lh; B.t(l.t, x, y - lh * .27, 't', pt, HS_C.ink); }); erster = false;
     if(n < L.length){ const genutzt = L.slice(0, n).reduce((s, l) => s + l.t.split(/\s+/).filter(Boolean).length, 0); P[i] = a.split(/\s+/).filter(Boolean).slice(genutzt).join(' '); break; }
@@ -133,7 +134,7 @@ function hnBericht(B, s, i, C, v){ const d = s.daten || {}, g = v.g, G = hnRahme
     if(I.rot.length){ B.t('ROT', G.x0, y + 3.5, 'k', 9.5, HS_C.or, { ls:.1 }); y = B.abs(I.rot.join('  ·  '), G.x0 + 12, y + 3.5, G.w - 12, 't', 10, HS_C.ink, { lh:4.4, max:2 }) + 2; }
     if(zeig){ kasten(y + 2); y += hh + 4; }
     B.hin(G.x0, y + 3, G.w, Math.max(12, Math.min(26, HN.UNTEN - y - 3)), 'Zum Spiel fehlt noch der Text. Antippen und schreiben.'); B.warn.push('Zum Spiel fehlt noch der Text.'); B.ende = null; return null; }
-  const rest = hnArtikel(B, G, Object.assign({}, d, { dach }), { lv:hnLv(C, s), unten:HN.UNTEN - (zeig ? hh + 5 : 0), spiel:{ g, I } });
+  const rest = hnArtikel(B, G, Object.assign({}, d, { dach }), { lv:hnLv(C, s), nurText:!!(C.nurText && C.nurText.has(s)), unten:HN.UNTEN - (zeig ? hh + 5 : 0), spiel:{ g, I } });
   if(zeig){ const yk = rest || B.ende == null ? HN.UNTEN - hh : Math.min(HN.UNTEN - hh, B.ende + 5); kasten(yk); B.ende = yk + hh; }
   return rest; }
 
@@ -143,7 +144,7 @@ function hnTextSeite(B, s, i, C, v){ const d = s.daten || {}, a = s.a ? C.A[s.a]
   if(F){ B.lay = a || s.a ? 'P5' : 'S1'; hnTp(B, 'FORTSETZUNG VON SEITE ' + (F.von + 1), G.x0, HN.OBEN + 3.2, 'k', 9.5, HS_C.or, G.w, { ls:.1 });
     const r = hnGiessen(B, F.zeilen, G.x0, HN.OBEN + 7, unten); B.ende = a || s.a ? null : r.y; return r.rest.length ? r.rest : null; }
   if(!hsHatText(s) && !d.dach){ B.lay = 'frei'; B.hin(G.x0, HN.OBEN, G.w, Math.min(90, unten - HN.OBEN), 'Diese Seite ist noch leer. Antippen und Überschrift, Text und Foto setzen.'); B.warn.push('Die Seite ist noch leer.'); return null; }
-  const rest = hnArtikel(B, G, d, { unten, lv:hnLv(C, s) }); if(a || s.a){ if(B.lay === 'S1') B.lay = 'P5'; B.ende = null; } return rest; }
+  const rest = hnArtikel(B, G, d, { unten, lv:hnLv(C, s), nurText:!!(C.nurText && C.nurText.has(s)) }); if(a || s.a){ if(B.lay === 'S1') B.lay = 'P5'; B.ende = null; } return rest; }
 
 // S3: Ergebnisse als Band, je Spiel ein Feld mit Datum, Gegner, Torschützen, Ergebnis und S, U oder N (Bedeutung nie nur über Farbe)
 function hnErgZeile(B, G, y, g, k){ const I = hsSpielInfo(g), wir = n => /m(ö|oe)rlenbach/i.test(n), heim = g.wh != null ? !!g.wh : wir(g.heim), gegner = heim ? g.gast : g.heim, a = heim ? g.th : g.tg, b = heim ? g.tg : g.th;
@@ -216,15 +217,18 @@ function hnTraining(B, s, i, C, F){ const d = F ? F.d : Object.keys(s.daten || {
   return null; }
 
 function hnImpressum(B, s, i, C){ const d = Object.keys(s.daten || {}).length ? s.daten : ((C.auto.vorlage || {}).impressum || {}), G = hnRahmen(B, i, C, HS_RUBRIK.impressum), X = G.x0; B.lay = 'R1';
-  let y = hnKopf(B, G, HN.OBEN, { dach:d.dach || 'Doppelpass', kopf:d.kopf || 'Impressum' }, { pt:34, zeilen:1 });
-  const P = Object.values(C.A).map(a => shpKurz(a.firma)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')), ptP = P.length > 24 ? 9 : 10, lhP = ptP * HS_MM * 1.35, je = Math.ceil(P.length / 2), hP = P.length ? 13 + je * lhP + 3 : 0;
-  const dankY = HN.UNTEN - 21, unten = dankY - (hP ? hP + 6 : 4);
-  if(d.text){ const r = hnGiessen(B, hnTextZeilen(d.text, G.w, 10.5), X, y, unten); if(r.rest.length) B.warn.push('Der Text ist zu lang: ' + r.rest.length + ' Zeilen passen nicht mehr.'); }
+  const y = hnKopf(B, G, HN.OBEN, { dach:d.dach || 'Doppelpass', kopf:d.kopf || 'Impressum' }, { pt:34, zeilen:1 });
+  const P = Object.values(C.A).map(a => shpKurz(a.firma)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')), je = Math.ceil(P.length / 2);
+  // Viel Text und viele Partner: erst die Liste, dann der Text eine Stufe kleiner, nie unter 9 Punkt
+  // Reicht das nicht, fällt die Dankeszeile mit Wappen unten weg
+  let wahl = null, dankY = 0; for(const [pt, ptP, ohne] of [[10.5, 10], [10.5, 9.5], [10, 9.5], [10, 9], [10, 9, 1], [9.5, 9, 1], [9, 9, 1]]){ dankY = ohne ? HN.UNTEN + 6 : HN.UNTEN - 21; const lhP = ptP * HS_MM * 1.3, hP = P.length ? 13 + je * lhP + 3 : 0, unten = dankY - (hP ? hP + 6 : 4), Z = d.text ? hnTextZeilen(d.text, G.w, pt) : [];
+    const h = Z.reduce((a, z, k) => a + z.h + (k ? z.vor : 0), 0); wahl = { pt, ptP, lhP, hP, unten, Z }; if(y + h <= unten + .01) break; }
+  if(d.text){ const r = hnGiessen(B, wahl.Z, X, y, wahl.unten); if(r.rest.length) B.warn.push('Der Text ist zu lang: ' + r.rest.length + ' Zeilen passen nicht mehr.'); }
   else { B.hin(X, y, G.w, 44, 'Der Text fürs Impressum fehlt noch'); B.warn.push('Der Text fürs Impressum fehlt.'); }
-  if(P.length){ const yk = dankY - 6 - hP; if(yk < y + 10) B.warn.push('Die Liste der Partner ist für die Seite zu lang.');
-    B.r(X, yk, G.w, hP, HS_C.flaeche); B.t('UNSERE PARTNER IN DIESEM HEFT', X + 5, yk + 7, 'k', 9.5, HS_C.blau, { ls:.1 });
-    P.forEach((n, j) => hnTp(B, n, X + 5 + (j >= je ? (G.w - 10) / 2 + 3 : 0), yk + 13 + (j >= je ? j - je : j) * lhP, 't', ptP, HS_C.ink, (G.w - 10) / 2 - 3)); }
-  B.b('wappen', X, dankY, 34, 19, { fit:'contain' }); B.abs('Der SV/BSC dankt allen Partnern. Wer sie bei der nächsten Entscheidung berücksichtigt, hilft dem Verein.', X + 40, dankY + 6, G.w - 40, 'i', 10, HS_C.grau, { lh:4.3, max:3 }); }
+  if(P.length){ const yk = dankY - 6 - wahl.hP; if(yk < y + 10) B.warn.push('Die Liste der Partner ist für die Seite zu lang.');
+    B.r(X, yk, G.w, wahl.hP, HS_C.flaeche); B.t('UNSERE PARTNER IN DIESEM HEFT', X + 5, yk + 7, 'k', 9.5, HS_C.blau, { ls:.1 });
+    P.forEach((n, j) => hnTp(B, n, X + 5 + (j >= je ? (G.w - 10) / 2 + 3 : 0), yk + 13 + (j >= je ? j - je : j) * wahl.lhP, 't', wahl.ptP, HS_C.ink, (G.w - 10) / 2 - 3)); }
+  if(dankY < HN.UNTEN) B.b('wappen', X, dankY, 34, 19, { fit:'contain' }); if(dankY < HN.UNTEN) B.abs('Der SV/BSC dankt allen Partnern. Wer sie bei der nächsten Entscheidung berücksichtigt, hilft dem Verein.', X + 40, dankY + 6, G.w - 40, 'i', 10, HS_C.grau, { lh:4.3, max:3 }); }
 
 // P1 ganze Seite, P2 zwei halbe Anzeigen im Satzspiegel
 function hnAnzeigenSeite(B, s, i, C){ const a = s.a ? C.A[s.a] : null, b = s.b ? C.A[s.b] : null;
@@ -235,11 +239,14 @@ function hnAnzeigenSeite(B, s, i, C){ const a = s.a ? C.A[s.a] : null, b = s.b ?
 
 /* ---------- Füllen: Kästen auf halb leeren Seiten, Seiten bis zur vollen Lage ---------- */
 function hnFuellBox(B, s, i, C){ if(B.ende == null) return; const frei = HN.UNTEN - B.ende; if(frei < HN.FUELL) return;
-  const G = hnG(i), H = hnHeim(C), tr = C.S.findIndex(p => p.typ === 'training');
-  if(frei >= 104 && H.length){ const n = Math.min(3, H.length, Math.floor((frei - 30) / 24)); let y = HN.UNTEN - (19 + n * 24);
+  const G = hnG(i), H = hnHeim(C), tr = C.S.findIndex(p => p.typ === 'training'), zahl = C.fzN || (C.fzN = {}), mehr = a => { zahl[a] = (zahl[a] || 0) + 1; };
+  // Jeder Kasten höchstens zweimal im Heft, der große Block mit den Heimspielen einmal und nur, wenn es keine eigene Seite dafür gibt. Sonst bleibt der Platz weiß.
+  const darf = a => (zahl[a] || 0) < (a === 'heimspiele' ? 1 : 2), seite = C.S.some(p => p.fueller && p.art === 'heimspiele');
+  if(frei >= 104 && H.length && !seite && darf('heimspiele')){ mehr('heimspiele'); const n = Math.min(3, H.length, Math.floor((frei - 30) / 24)); let y = HN.UNTEN - (19 + n * 24);
     y = hnKopf(B, G, y, { dach:'Kommt vorbei', kopf:'Die nächsten Heimspiele' }, { pt:24, zeilen:1 });
     H.slice(0, n).forEach(g => { y = hnKachel(B, G, y, g.d, g.heim + ' - ' + g.gast, hnHeimText(g), true); }); B.fuell = 'heimspiele'; return; }
-  const arten = [H.length ? 'heim' : null, 'werde', tr >= 0 && tr !== i ? 'training' : null].filter(Boolean), art = arten[(C.fz++) % arten.length];
+  const arten = [H.length ? 'heim' : null, 'werde', tr >= 0 && tr !== i ? 'training' : null].filter(a => a && darf(a)); if(!arten.length) return;
+  const art = arten[(C.fz++) % arten.length]; mehr(art);
   if(art === 'heim'){ const g = H[0], h = 38, y = HN.UNTEN - h; B.r(G.x0, y, G.w, h, HS_C.nacht); B.p([[G.x1 - 34, y], [G.x1, y], [G.x1, y + 34 * HN.S]], HS_C.or);
     B.t('NÄCHSTES HEIMSPIEL', G.x0 + 5, y + 8.2, 'k', 9.5, HS_C.hell, { ls:.1 });
     hnTp(B, (g.heim + ' - ' + g.gast).toUpperCase(), G.x0 + 5, y + 18.6, 'h', 20, HS_C.weiss, G.w - 10, { min:13 });
@@ -268,7 +275,7 @@ function hnFuellSeite(B, s, i, C){ const G = hnG(i), H = hnHeim(C);
 /* ---------- Das ganze Heft im neuen Design ---------- */
 // Ein Durchlauf über alle Seiten. voll: Seiten, deren Text oder Liste nicht passt und hinter denen keine passende Seite steht.
 function hnLauf(C){ let belegt = new Set(), out = [], voll = [];
-  for(let runde = 0; runde < 4; runde++){ C.V = hsVerteilen(C.S, C.auto, belegt); C.fort = {}; C.fz = 0; out = []; voll = []; const neu = new Set();
+  for(let runde = 0; runde < 4; runde++){ C.V = hsVerteilen(C.S, C.auto, belegt); C.fort = {}; C.fz = 0; C.fzN = {}; out = []; voll = []; const neu = new Set();
     C.S.forEach((s, i) => { const B = hsBlatt(), v = C.V[i], F = C.fort[i]; let rest = null; B.lay = ''; B.ende = null;
       try{
         if(s.fueller) hnFuellSeite(B, s, i, C);
@@ -285,22 +292,23 @@ function hnLauf(C){ let belegt = new Set(), out = [], voll = [];
       if(liste || zeilen){ const n = C.S[i + 1], von = F ? F.von : i;
         if(liste && n && n.selbst && n.liste && n.typ === s.typ){ C.fort[i + 1] = Object.assign({ art:'liste', von }, rest); neu.add(i + 1); }
         else if(zeilen && n && n.typ === s.typ && !n.liste && !n.fueller && (n.selbst || (!hsHatText(n) && !(n.daten || {}).art))){ C.fort[i + 1] = { art:'text', von, zeilen:rest }; neu.add(i + 1); }
-        else { voll.push({ i, n:zeilen ? rest.length : 0, fort:!!F, liste }); B.warn.push(liste ? 'Die Liste ist zu lang für die Seite.' : 'Der Text ist zu lang: ' + rest.length + ' Zeilen passen nicht mehr.'); } }
+        else { voll.push({ i, von, n:zeilen ? rest.length : 0, fort:!!F, liste }); B.warn.push(liste ? 'Die Liste ist zu lang für die Seite.' : 'Der Text ist zu lang: ' + rest.length + ' Zeilen passen nicht mehr.'); } }
       out.push({ o:B.o, warn:B.warn, lay:B.lay, fuell:B.fuell || null }); });
     if(neu.size === belegt.size && [...neu].every(x => belegt.has(x))) break; belegt = neu; }
   return { out, voll }; }
 // A5 fasst je Seite etwa halb so viel Text wie A4. Fehlen nur wenige Zeilen (HN.KNAPP), wird der Beitrag eingepasst (HN.STUFE),
 // sonst kommt eine Seite „Fortsetzung“ dazu. Am Ende wird bis zur vollen Lage aufgefüllt. C.S bekommt die Seiten der Druckdatei, der Plan bleibt.
-function hnHeft(C){ C.auto = C.auto || {}; C.eng = new Map(); HN.zc.clear(); const T = C.auto.tabelle || {}, S = [];
+function hnHeft(C){ C.auto = C.auto || {}; C.eng = new Map(); C.nurText = new Set(); HN.zc.clear(); const T = C.auto.tabelle || {}, S = [];
   C.S.forEach(s => { const d = s.daten || {};
     if(s.typ === 'tabelle' && (!d.welche || d.welche === 'beide') && (T.A || []).length && (T.D2 || []).length){
       S.push(Object.assign({}, s, { daten:Object.assign({}, d, { welche:'A' }) })); S.push({ typ:'tabelle', daten:Object.assign({}, d, { welche:'D2', text:'' }), selbst:true, _i:s._i }); }
     else S.push(s); });
   let plus = S.length - C.S.length, R = null;
   for(let lauf = 0; lauf < 120; lauf++){ C.S = S; R = hnLauf(C); if(!R.voll.length || plus >= 60) break;
-    R.voll.slice().reverse().forEach(v => { const s = S[v.i], lv = C.eng.get(s);
-      if(!v.liste && !v.fort && lv !== 'x' && (lv || 0) < HN.STUFE.length - 1 && v.n <= HN.KNAPP) C.eng.set(s, (lv || 0) + 1);
-      else { if(!v.liste && !v.fort) C.eng.set(s, 'x'); S.splice(v.i + 1, 0, { typ:s.typ, daten:{ art:'fort' }, selbst:true, liste:!!v.liste, _i:s._i }); plus++; } }); }
+    // Bei einer Fortsetzung wird der ganze Beitrag eingepasst: Die Stufe hängt an der ersten Seite, ihre Zeilen laufen auf alle Fortsetzungen.
+    R.voll.slice().reverse().forEach(v => { const s = S[v.i], o = S[v.von] || s, lv = C.eng.get(o);
+      if(!v.liste && lv !== 'x' && (lv || 0) < HN.STUFE.length - 1 && v.n <= HN.KNAPP){ C.eng.set(o, (lv || 0) + 1); if(v.fort) C.nurText.add(o); }
+      else { if(!v.liste && v.n <= HN.KNAPP) C.eng.set(o, 'x'); S.splice(v.i + 1, 0, { typ:s.typ, daten:{ art:'fort' }, selbst:true, liste:!!v.liste, _i:s._i }); plus++; } }); }
   const fehlt = (4 - R.out.length % 4) % 4; let fuell = [];
   if(fehlt){ fuell = [hnHeim(C).length ? 'heimspiele' : null, 'werde', 'autogramme', 'autogramme'].filter(Boolean).slice(0, fehlt);
     let pos = S.findIndex(s => s.typ === 'impressum'); if(pos < 0) pos = S.length && S[S.length - 1].typ === 'anzeige' ? S.length - 1 : S.length;
@@ -324,7 +332,7 @@ function hnHinweisListe(design){ if(design !== 'neu') return { n:HV.d.seiten.len
   if(n !== basis) info.push(`Im neuen Design hat das Heft ${n} Seiten statt ${basis}.`
     + (plus ? ` Auf A5 passt je Seite weniger Text, ${plus === 1 ? 'eine Seite kommt' : plus + ' Seiten kommen'} für Fortsetzungen und Tabellen dazu.` : '')
     + (F.length ? ` ${F.length === 1 ? 'Eine Seite' : F.length + ' Seiten'} (${[...new Set(F.map(a => HN_FUELL_KOPF[a]))].join(', ')}) ${F.length === 1 ? 'ergänzt' : 'ergänzen'} das Heft, damit die Seitenzahl durch vier teilbar ist.` : ''));
-  if(C.eingepasst) info.push(`${C.eingepasst === 1 ? 'Ein Beitrag ist' : C.eingepasst + ' Beiträge sind'} eingepasst: Foto etwas kleiner oder Schrift bis 11 Punkt, statt eine fast leere Seite anzuhängen.`);
+  if(C.eingepasst) info.push(`${C.eingepasst === 1 ? 'Ein Beitrag ist' : C.eingepasst + ' Beiträge sind'} eingepasst: Foto etwas kleiner oder Schrift bis 10,5 Punkt, statt eine fast leere Seite anzuhängen.`);
   P.forEach((p, i) => p.warn.forEach(w => L.push({ i, t:w })));
   if(n % 4) L.push({ i:null, t:`Das Heft hat ${n} Seiten. Zur vollen Lage ${(4 - n % 4) === 1 ? 'fehlt 1 Seite' : 'fehlen ' + (4 - n % 4) + ' Seiten'}.` });
   const off = typeof hvOffeneAnzeigen === 'function' ? hvOffeneAnzeigen() : []; if(off.length) L.push({ i:null, t:(off.length === 1 ? '1 Anzeige steht' : off.length + ' Anzeigen stehen') + ' noch nicht im Plan: ' + off.slice(0, 6).map(a => shpKurz(a.firma)).join(', ') + (off.length > 6 ? ' und weitere' : '') + '.' });
@@ -401,42 +409,3 @@ function hnABlaettern(r){ const P = hnPaar(HNA.i).filter(x => x != null), n = HN
 function hnAZu(){ const O = document.getElementById('hnAns'); if(O) O.remove(); if(HNA.taste) document.removeEventListener('keydown', HNA.taste, true); HNA.taste = null; document.documentElement.classList.remove('hn-a-offen');
   const z = HNA.zurueck; HNA.zurueck = null; if(z && z.isConnected) try{ z.focus(); }catch(e){} }
 async function hnAnsicht(){ if(!HV.d) return; const von = document.activeElement; try{ await hvBilder(); }catch(e){}
-  const alt = { W:HS.W, H:HS.H }; try{ HS.W = HN.W; HS.H = HN.H; HNA.P = hnSetzen(); } finally{ HS.W = alt.W; HS.H = alt.H; }
-  HNA.S = HN.C.S; HNA.i = 0; const H = hnHinweisListe('neu'), n = HNA.P.length, L = H.L;
-  hnAZu(); HNA.zurueck = von;
-  const O = document.createElement('div'); O.id = 'hnAns'; O.className = 'hn-ans'; O.setAttribute('role', 'dialog'); O.setAttribute('aria-modal', 'true'); O.setAttribute('aria-labelledby', 'hnAT');
-  O.innerHTML = `<div class="hn-a-kopf"><div><h2 id="hnAT">Neues Design</h2><p>DIN A5 · ${n} Seiten · so liegt das Heft aufgeschlagen. Ein Tipp auf eine Seite öffnet sie im Plan.</p></div>
-      <div class="hn-a-akt"><button type="button" class="btn" id="hnADruck">Druckdatei</button><button type="button" class="hn-a-x" id="hnAZu" aria-label="Schließen">✕</button></div></div>
-    <div class="hn-a-buehne"><button type="button" class="hn-a-nav" id="hnAVor" aria-label="Zurückblättern">‹</button><div class="hn-a-buch" id="hnABuch"></div><button type="button" class="hn-a-nav" id="hnAWeiter" aria-label="Weiterblättern">›</button></div>
-    <div class="hn-a-wo" id="hnAWo" aria-live="polite"></div>
-    <div class="hn-a-leiste" role="group" aria-label="Seiten">${HNA.P.map((p, i) => `<button type="button" class="hn-a-ch${p.warn.length ? ' hin' : ''}${HNA.S[i] && HNA.S[i].selbst ? ' neu' : ''}" data-hna="${i}" aria-label="Zu Seite ${i + 1}">${i + 1}</button>`).join('')}</div>
-    ${(H.info || []).length || L.length ? `<details class="hn-a-hinw"${L.length ? ' open' : ''}><summary>${L.length ? (L.length === 1 ? 'Ein Punkt ist offen' : L.length + ' Punkte sind offen') : 'Was das neue Design geändert hat'}</summary>${hnHinweisHtml(H)}</details>` : ''}`;
-  document.body.appendChild(O); document.documentElement.classList.add('hn-a-offen');
-  O.querySelector('#hnAZu').onclick = hnAZu; O.querySelector('#hnAVor').onclick = () => hnABlaettern(-1); O.querySelector('#hnAWeiter').onclick = () => hnABlaettern(1);
-  O.querySelector('#hnADruck').onclick = () => { hnAZu(); if(!document.querySelector('#modal input[name=hnDes]')) hvDruckDialog(); const r = document.querySelector('#modal input[name=hnDes][value=neu]'); if(r){ r.checked = true; r.dispatchEvent(new Event('change')); } };
-  O.querySelectorAll('[data-hna]').forEach(b => b.onclick = () => { HNA.i = +b.dataset.hna; hnAZeichnen(); });
-  let px = null; const buch = O.querySelector('#hnABuch'); buch.addEventListener('pointerdown', e => { px = e.clientX; }); buch.addEventListener('pointerup', e => { if(px != null && Math.abs(e.clientX - px) > 50) hnABlaettern(e.clientX < px ? 1 : -1); px = null; });
-  HNA.taste = e => { if(!document.getElementById('hnAns')) return; if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); hnAZu(); } else if(e.key === 'ArrowRight'){ e.preventDefault(); hnABlaettern(1); } else if(e.key === 'ArrowLeft'){ e.preventDefault(); hnABlaettern(-1); }
-    else if(e.key === 'Tab'){ const f = [...O.querySelectorAll('button:not([disabled]), summary')].filter(x => x.offsetParent !== null); if(!f.length) return; const a = f[0], z = f[f.length - 1];
-      if(e.shiftKey && document.activeElement === a){ e.preventDefault(); z.focus(); } else if(!e.shiftKey && document.activeElement === z){ e.preventDefault(); a.focus(); } } };
-  document.addEventListener('keydown', HNA.taste, true);
-  hnAZeichnen(); O.querySelector('#hnAZu').focus(); }
-// Knopf „Neues Design ansehen“ im Kopf des Hefts, auch in der Leseansicht
-if(typeof hvMalen === 'function'){ const _m = hvMalen; hvMalen = function(B){ const r = _m.apply(this, arguments);
-  try{ if(HV.d && HV.d.seiten.length && !B.querySelector('#hnSichtB')){ const d = B.querySelector('#hvDruck'), akt = B.querySelector('.hv-kopf .sh-akt'), h = '<button type="button" class="btn ghost" id="hnSichtB">Neues Design ansehen</button>';
-      if(d) d.insertAdjacentHTML('afterend', h); else if(akt) akt.insertAdjacentHTML('beforeend', h);
-      const k = B.querySelector('#hnSichtB'); if(k) k.onclick = () => (typeof hvVerlassen === 'function' ? hvVerlassen() : Promise.resolve(true)).then(ok => { if(ok) hnAnsicht(); }); } }catch(e){}
-  return r; }; }
-
-(function(){var s=document.createElement('style');s.textContent=".hn-wahl{display:grid;gap:8px;margin:12px 0 6px;}\n.hn-wahl label{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:11px 12px;border:1.5px solid var(--line,#d9dee8);border-radius:12px;cursor:pointer;background:var(--card,#fff);}\n.hn-wahl label:has(input:checked){border-color:var(--brand,#263d8f);background:color-mix(in srgb,var(--brand,#263d8f) 7%,var(--card,#fff));}\n.hn-wahl label:has(input:focus-visible){outline:2px solid var(--brand,#263d8f);outline-offset:2px;}\n.hn-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--brand,#263d8f);}\n.hn-wahl b{display:block;font-size:14.5px;color:var(--ink);}\n.hn-wahl small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.4;}\n.hn-wahl span{display:block;min-width:0;}\n.hn-sehen{margin:2px 0 6px;}\n.hn-info{color:var(--ink2);}\n/* Neues Design ansehen (0.99.196): eigenes Blatt über der App, über den Dialogen (.overlay hat 60) */\nhtml.hn-a-offen{overflow:hidden;}\n.hn-ans,.hn-ans *{box-sizing:border-box;}\n.hn-ans{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:10px;overflow:auto;overscroll-behavior:contain;\n  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));\n  background:var(--hn-a-grund,#0b1020);color:var(--hn-a-text,#eef1f7);}\n.hn-a-kopf{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-kopf h2{margin:0;font-size:22px;letter-spacing:-.02em;}\n.hn-a-kopf p{margin:4px 0 0;font-size:13.5px;line-height:1.45;color:var(--hn-a-leise,#b9c2d6);max-width:60ch;}\n.hn-a-akt{display:flex;gap:8px;align-items:center;flex:none;}\n.hn-a-x{width:44px;height:44px;border:0;border-radius:12px;background:rgba(148,163,196,.16);color:inherit;font-size:18px;cursor:pointer;}\n.hn-a-x:focus-visible,.hn-a-nav:focus-visible,.hn-a-ch:focus-visible,.hn-a-blatt:focus-visible{outline:3px solid #5b9bff;outline-offset:2px;}\n.hn-a-buehne{display:flex;align-items:center;gap:8px;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-nav{flex:none;width:44px;height:64px;border:0;border-radius:12px;background:rgba(148,163,196,.14);color:inherit;font-size:28px;cursor:pointer;}\n.hn-a-nav:disabled{opacity:.3;cursor:default;}\n.hn-a-buch{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;max-width:min(1040px,calc((100dvh - 250px) * 1.41));margin:0 auto;touch-action:pan-y;}\n.hn-a-buch.einzel{grid-template-columns:1fr;max-width:min(520px,calc((100dvh - 230px) * .705));}\n.hn-a-seite{margin:0;min-width:0;display:flex;flex-direction:column;gap:6px;}\n.hn-a-seite.leer{visibility:hidden;}\n.hn-a-blatt{position:relative;display:block;width:100%;padding:0;border:0;background:#fff;aspect-ratio:148/210;cursor:pointer;overflow:hidden;}\n.hn-a-blatt:disabled{cursor:default;}\n.hn-a-blatt svg{display:block;width:100%;height:100%;}\n.hn-a-seite.li .hn-a-blatt::after,.hn-a-seite.re .hn-a-blatt::after{content:\"\";position:absolute;top:0;bottom:0;width:5%;pointer-events:none;}\n.hn-a-seite.li .hn-a-blatt::after{right:0;background:linear-gradient(to right,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-buch:not(.einzel) .hn-a-seite.re .hn-a-blatt::after{left:0;background:linear-gradient(to left,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-seite figcaption{font-size:12.5px;line-height:1.35;color:var(--hn-a-leise,#b9c2d6);}\n.hn-a-seite figcaption b{color:inherit;font-variant-numeric:tabular-nums;margin-right:4px;}\n.hn-a-was,.hn-a-hin{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;background:rgba(148,163,196,.18);}\n.hn-a-hin{background:rgba(229,112,41,.22);color:#ffc9a6;}\n.hn-a-wo{text-align:center;font-size:13px;color:var(--hn-a-leise,#b9c2d6);font-variant-numeric:tabular-nums;}\n.hn-a-leiste{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:1180px;margin:0 auto;}\n.hn-a-ch{min-width:36px;height:36px;padding:0 6px;border:1px solid rgba(148,163,196,.28);border-radius:9px;background:transparent;color:inherit;font-size:12.5px;font-variant-numeric:tabular-nums;cursor:pointer;}\n.hn-a-ch.neu{border-style:dashed;}\n.hn-a-ch.hin{border-color:#e57029;}\n.hn-a-ch.on{background:#263d8f;border-color:#263d8f;color:#fff;}\n.hn-a-hinw{max-width:760px;width:100%;margin:0 auto;padding:10px 14px;border-radius:12px;background:rgba(148,163,196,.1);font-size:13.5px;}\n.hn-a-hinw summary{cursor:pointer;font-weight:600;min-height:28px;}\n.hn-a-hinw .note,.hn-a-hinw li{color:var(--hn-a-text,#eef1f7);}\n@media (hover:hover) and (pointer:fine){.hn-a-ch:hover{border-color:#5b9bff;}.hn-a-nav:not(:disabled):hover{background:rgba(148,163,196,.24);}}\n@media (max-width:560px){.hn-a-kopf{flex-wrap:wrap;}.hn-a-nav{width:36px;height:52px;font-size:22px;}.hn-a-kopf h2{font-size:19px;}}\n";document.head.appendChild(s);})();
-(function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
-/* Personal presentation links, functional snapshots and voluntary later-use statistics.
-   No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
-(function(root){
-  'use strict';
-  const FIELDS=['firma','anrede','ansprech','email','adresse','strasse','plz','ort','ustid','web','telefon'];
-  const SCENES=['start','worum','verb','antrieb','buehne','groesse','platz','extras','bon','ja'];
-  const ACTIONS=['sicht','weiter','zurueck','auswahl','preis','3d','angebot','vertrag','info','scroll'];
-  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const str=(v,n=200)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n);
-  const tokenOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(s);

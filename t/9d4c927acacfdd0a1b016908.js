@@ -718,7 +718,7 @@ if(typeof spoSponsor === 'function'){ const _g = spoSponsor; spoSponsor = functi
      Fotos: randabfallend oben nur, wenn sie quer und für 154 mm Breite scharf genug sind (200 dpi); sonst in der Spalte, nie verzerrt,
      nie größer gedruckt, als die Pixel hergeben. Angeschnitten wird nur in der Schräge und im Beschnitt.
    - Derselbe Inhalt, dieselben Daten: hnHeft(C) liefert wie hsHeft(C) je Seite { o, warn, lay }, Vorschau und PDF zeichnen dieselben Bausteine.
-   - Mehr Seiten, nie weniger Inhalt: Fehlen nur wenige Zeilen, wird der Beitrag eingepasst (Foto kleiner, dann Schrift bis 11 Punkt). Sonst läuft
+   - Mehr Seiten, nie weniger Inhalt: Fehlen nur wenige Zeilen, wird der Beitrag eingepasst (Foto kleiner, dann Schrift bis 10,5 Punkt). Sonst läuft
      Text auf einer Seite „Fortsetzung“ weiter, lange Listen (Ergebnisse, Termine, Trainingszeiten) ebenso, zwei Tabellen stehen auf zwei Seiten.
      Bleibt unten auf einer Seite viel frei, füllt ein Kasten (nächstes Heimspiel, Partner werden, Training). Am Ende ergänzt das Heft Seiten
      (Heimspiele, Partner werden, Autogramme), bis die Seitenzahl durch vier teilbar ist. Der Plan des Hefts in der Datenbank bleibt, wie er ist.
@@ -728,8 +728,8 @@ if(typeof spoSponsor === 'function'){ const _g = spoSponsor; spoSponsor = functi
    Steht im Bündel hinter svm138.js. Die Vorschau zum Bearbeiten bleibt im bisherigen Design.
    ===================================================================== */
 const HN = { W:148, H:210, S:Math.tan(8 * Math.PI / 180), OBEN:13, UNTEN:195, PT:11.5, C:null, P:null, zc:new Map(),
-  // Stufen fürs Einpassen: [Anteil des Fotos an der freien Höhe, Schriftgröße]. Erst wird das Foto kleiner, dann die Schrift.
-  STUFE:[[.5, 11.5], [.4, 11.5], [.32, 11.5], [.3, 11.25], [.28, 11]], KNAPP:10, FUELL:52, DPI:200 };
+  // Stufen fürs Einpassen: [Anteil des Fotos an der freien Höhe, Schriftgröße, Zeilenabstand]. Erst wird das Foto kleiner, dann die Schrift (bis 10,5 Punkt).
+  STUFE:[[.5, 11.5, 1.35], [.4, 11.5, 1.35], [.32, 11.5, 1.35], [.3, 11.25, 1.35], [.28, 11, 1.32], [.26, 10.75, 1.3], [.24, 10.5, 1.3]], KNAPP:10, FUELL:52, DPI:200 };
 const HN_LAY = { T1:'Vollbild mit Schriftzug', T2:'Schräger Schnitt', E1:'Inhalt in Modulen', E2:'Text mit Porträt', S1:'Bericht einspaltig', S2:'Bericht mit Bild oben',
   S3:'Ergebnisband', S5:'Tabelle groß', Z1:'Farbseite', Z2:'Termine als Kacheln', R1:'Trainingszeiten und Kontakt', P1:'Partnerseite ganz', P2:'Zwei halbe Anzeigen', P5:'Text mit Anzeige', frei:'Freie Seite' };
 const HN_FUELL_KOPF = { heimspiele:'Unsere nächsten Heimspiele', werde:'Partner werden', autogramme:'Autogramme' };
@@ -746,8 +746,8 @@ function hnTp(B, t, x, y, f, pt, c, max, opt){ opt = opt || {}; t = String(t == 
   if(br(p) > max){ let n = voll.length; while(n > 1){ n--; t = voll.slice(0, n).replace(/[\s,.;:·-]+$/, '') + '…'; if(br(p) <= max) break; } }
   B.t(t, x, y, f, p, c, opt); return p; }
 // Fließtext in Zeilen (11,5 Punkt, Zeilenabstand 1,35). „## “ am Zeilenanfang ist eine Zwischenüberschrift in Barlow 600.
-function hnTextZeilen(text, w, pt){ const k = pt + '|' + w + '|' + text; let Z = HN.zc.get(k); if(Z) return Z.slice();
-  Z = []; const lh = pt * HS_MM * 1.35; let erster = true;
+function hnTextZeilen(text, w, pt, lhf){ lhf = lhf || 1.35; const k = pt + '|' + lhf + '|' + w + '|' + text; let Z = HN.zc.get(k); if(Z) return Z.slice();
+  Z = []; const lh = pt * HS_MM * lhf; let erster = true;
   for(const roh of String(text || '').replace(/\r/g, '').split('\n')){ const a = roh.trim(); if(!a) continue;
     const zw = /^##\s*/.test(a), f = zw ? 'f' : 't', L = hsUmbruch(zw ? a.replace(/^##\s*/, '') : a, f, pt, w);
     L.forEach((l, j) => Z.push({ t:l.t, f, pt, c:zw ? HS_C.blau : HS_C.ink, ls:0, h:lh, vor:j === 0 && !erster ? (zw ? lh * .7 : lh * .45) : 0, halt:zw })); erster = false; }
