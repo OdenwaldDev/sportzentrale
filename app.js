@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.197', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.199', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.199',v:'0.99.199',datum:'2026-12-04',titel:'Verträge: Der Vorstand zeichnet per Link gegen',kurz:'Hat eine Firma unterschrieben, bekommt der Vorstand den Vertrag per Mail mit eigenem Link und unterschreibt am Handy. Danach kommt die Meldung „Vertrag vollständig“.',punkte:[{ic:'i',r:'team',t:'Per Link an den Vorstand',d:'Jede Person, die für den Verein unterschreibt, bekommt eine Mail mit eigenem Link und der Fassung der Firma. Sind genug Unterschriften da, ist der Vertrag geschlossen, abgelegt und geht an die Firma.'},{ic:'i',r:'team',t:'Wer unterschreibt für den Verein',d:'Unter Verträge steht, wer per Link gegenzeichnet. Namen und Mail-Adressen trägt der Admin ein. Der Weg über Papier und Scan bleibt.'},{ic:'i',r:'team',t:'Vertrag vollständig',d:'Ist ein Vertrag von beiden Seiten unterschrieben, meldet die App das der Partner-Leitung, mit dem Stand der Rechnung.'}]},
+  {id:'0.99.198',v:'0.99.198',datum:'2026-12-04',titel:'Zusagen: Rechnung bleibt beim Vertrag',kurz:'Unterschreibt eine Firma mit Zusage über den Link, hängen Zusage und Vorab-Rechnung jetzt am unterschriebenen Vertrag. Es gibt keine zweite Rechnung für dieselbe Saison.',punkte:[{ic:'i',r:'team',t:'Vom Angebot zum Vertrag',d:'Bisher blieben Zusage und Vorab-Rechnung am Angebot hängen, das nach der Unterschrift storniert ist. Im Rechnungsmonat wäre dann eine zweite Rechnung entstanden. Jetzt übernimmt der Vertrag beides.'}]},
   {id:'0.99.197',v:'0.99.197',datum:'2026-12-04',titel:'Doppelpass: keine fast leeren Seiten mehr',kurz:'Im neuen Design werden auch Beiträge über mehrere Seiten eingepasst. Das Dezemberheft hat jetzt 60 statt 64 Seiten.',punkte:[{ic:'i',r:'team',t:'Einpassen über mehrere Seiten',d:'Bleiben am Ende eines langen Beitrags nur wenige Zeilen übrig, wird die Schrift des ganzen Beitrags etwas kleiner, höchstens bis 10,5 Punkt. Das Foto oben bleibt groß.'},{ic:'i',r:'team',t:'Kästen sparsam',d:'Jeder Kasten wie Nächstes Heimspiel oder Partner werden steht höchstens zweimal im Heft. Sonst bleibt der Platz weiß.'},{ic:'i',r:'team',t:'Impressum',d:'Bei vielen Partnern wird die Schrift im Impressum kleiner, nie unter 9 Punkt.'}]},
   {id:'0.99.196',v:'0.99.196',datum:'2026-12-04',titel:'Doppelpass: neues Design nach den Heft-Layouts',kurz:'Das Heft in A5 folgt jetzt den 27 Seitenmustern: größere Schrift, Fotos oben über die ganze Breite, Doppelseiten zum Ansehen.',punkte:[{ic:'i',r:'team',t:'Satz nach den Layouts',d:'Fließtext in 11,5 Punkt, Überschriften und Vorspann wie in den Mustern, nichts kleiner als 9 Punkt. Jede Seite folgt einem Muster, zum Beispiel Bericht mit Bild oben, Ergebnisband oder Termine als Kacheln.'},{ic:'i',r:'team',t:'Neues Design ansehen',d:'Im Heft steht der Knopf „Neues Design ansehen“: alle Seiten als Doppelseiten wie im gedruckten Heft. Ein Tipp auf eine Seite öffnet sie zum Bearbeiten.'},{ic:'i',r:'team',t:'Keine halb leeren Seiten',d:'Bleibt unten viel Platz, steht dort das nächste Heimspiel oder ein Hinweis für Partner. Fehlen Seiten bis zur vollen Lage, ergänzt das Heft sie von selbst.'},{ic:'i',r:'team',t:'Für die Druckerei',d:'Beim neuen Design ist der Beschnitt vorgewählt. Der Dialog nennt Format, Seitenzahl und Papier für die Anfrage bei der Druckerei.'}]},
   {id:'0.99.195',v:'0.99.195',datum:'2026-12-04',titel:'Doppelpass: neues Design ohne fast leere Seiten',kurz:'Im neuen Design werden Beiträge eingepasst, wenn nur wenige Zeilen fehlen. Das Verzeichnis fasst jetzt auch viele Einträge.',punkte:[{ic:'i',r:'team',t:'Einpassen statt Fortsetzung',d:'Fehlen nur wenige Zeilen, wird zuerst das Foto etwas kleiner, dann die Schrift, höchstens bis 9 Punkt. Erst bei langen Texten gibt es eine Seite Fortsetzung.'},{ic:'i',r:'team',t:'Verzeichnis',d:'Bei vielen Beiträgen rücken die Zeilen enger zusammen oder stehen in zwei Spalten.'}]},
@@ -44305,6 +44307,104 @@ if(typeof hvMalen === 'function'){ const _m = hvMalen; hvMalen = function(B){ co
   return r; }; }
 
 (function(){var s=document.createElement('style');s.textContent=".hn-wahl{display:grid;gap:8px;margin:12px 0 6px;}\n.hn-wahl label{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:11px 12px;border:1.5px solid var(--line,#d9dee8);border-radius:12px;cursor:pointer;background:var(--card,#fff);}\n.hn-wahl label:has(input:checked){border-color:var(--brand,#263d8f);background:color-mix(in srgb,var(--brand,#263d8f) 7%,var(--card,#fff));}\n.hn-wahl label:has(input:focus-visible){outline:2px solid var(--brand,#263d8f);outline-offset:2px;}\n.hn-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--brand,#263d8f);}\n.hn-wahl b{display:block;font-size:14.5px;color:var(--ink);}\n.hn-wahl small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.4;}\n.hn-wahl span{display:block;min-width:0;}\n.hn-sehen{margin:2px 0 6px;}\n.hn-info{color:var(--ink2);}\n/* Neues Design ansehen (0.99.196): eigenes Blatt über der App, über den Dialogen (.overlay hat 60) */\nhtml.hn-a-offen{overflow:hidden;}\n.hn-ans,.hn-ans *{box-sizing:border-box;}\n.hn-ans{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:10px;overflow:auto;overscroll-behavior:contain;\n  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));\n  background:var(--hn-a-grund,#0b1020);color:var(--hn-a-text,#eef1f7);}\n.hn-a-kopf{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-kopf h2{margin:0;font-size:22px;letter-spacing:-.02em;}\n.hn-a-kopf p{margin:4px 0 0;font-size:13.5px;line-height:1.45;color:var(--hn-a-leise,#b9c2d6);max-width:60ch;}\n.hn-a-akt{display:flex;gap:8px;align-items:center;flex:none;}\n.hn-a-x{width:44px;height:44px;border:0;border-radius:12px;background:rgba(148,163,196,.16);color:inherit;font-size:18px;cursor:pointer;}\n.hn-a-x:focus-visible,.hn-a-nav:focus-visible,.hn-a-ch:focus-visible,.hn-a-blatt:focus-visible{outline:3px solid #5b9bff;outline-offset:2px;}\n.hn-a-buehne{display:flex;align-items:center;gap:8px;max-width:1180px;width:100%;margin:0 auto;}\n.hn-a-nav{flex:none;width:44px;height:64px;border:0;border-radius:12px;background:rgba(148,163,196,.14);color:inherit;font-size:28px;cursor:pointer;}\n.hn-a-nav:disabled{opacity:.3;cursor:default;}\n.hn-a-buch{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;max-width:min(1040px,calc((100dvh - 250px) * 1.41));margin:0 auto;touch-action:pan-y;}\n.hn-a-buch.einzel{grid-template-columns:1fr;max-width:min(520px,calc((100dvh - 230px) * .705));}\n.hn-a-seite{margin:0;min-width:0;display:flex;flex-direction:column;gap:6px;}\n.hn-a-seite.leer{visibility:hidden;}\n.hn-a-blatt{position:relative;display:block;width:100%;padding:0;border:0;background:#fff;aspect-ratio:148/210;cursor:pointer;overflow:hidden;}\n.hn-a-blatt:disabled{cursor:default;}\n.hn-a-blatt svg{display:block;width:100%;height:100%;}\n.hn-a-seite.li .hn-a-blatt::after,.hn-a-seite.re .hn-a-blatt::after{content:\"\";position:absolute;top:0;bottom:0;width:5%;pointer-events:none;}\n.hn-a-seite.li .hn-a-blatt::after{right:0;background:linear-gradient(to right,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-buch:not(.einzel) .hn-a-seite.re .hn-a-blatt::after{left:0;background:linear-gradient(to left,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hn-a-seite figcaption{font-size:12.5px;line-height:1.35;color:var(--hn-a-leise,#b9c2d6);}\n.hn-a-seite figcaption b{color:inherit;font-variant-numeric:tabular-nums;margin-right:4px;}\n.hn-a-was,.hn-a-hin{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;background:rgba(148,163,196,.18);}\n.hn-a-hin{background:rgba(229,112,41,.22);color:#ffc9a6;}\n.hn-a-wo{text-align:center;font-size:13px;color:var(--hn-a-leise,#b9c2d6);font-variant-numeric:tabular-nums;}\n.hn-a-leiste{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:1180px;margin:0 auto;}\n.hn-a-ch{min-width:36px;height:36px;padding:0 6px;border:1px solid rgba(148,163,196,.28);border-radius:9px;background:transparent;color:inherit;font-size:12.5px;font-variant-numeric:tabular-nums;cursor:pointer;}\n.hn-a-ch.neu{border-style:dashed;}\n.hn-a-ch.hin{border-color:#e57029;}\n.hn-a-ch.on{background:#263d8f;border-color:#263d8f;color:#fff;}\n.hn-a-hinw{max-width:760px;width:100%;margin:0 auto;padding:10px 14px;border-radius:12px;background:rgba(148,163,196,.1);font-size:13.5px;}\n.hn-a-hinw summary{cursor:pointer;font-weight:600;min-height:28px;}\n.hn-a-hinw .note,.hn-a-hinw li{color:var(--hn-a-text,#eef1f7);}\n@media (hover:hover) and (pointer:fine){.hn-a-ch:hover{border-color:#5b9bff;}.hn-a-nav:not(:disabled):hover{background:rgba(148,163,196,.24);}}\n@media (max-width:560px){.hn-a-kopf{flex-wrap:wrap;}.hn-a-nav{width:36px;height:52px;font-size:22px;}.hn-a-kopf h2{font-size:19px;}}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Sportzentrale 0.99.199 · Vorstand zeichnet per Link gegen (282_vorstand_gegenzeichnen.sql, gegenzeichnen.html)
+   Albert, 04.12.2026: „Partner unterschreibt > Vertrag kommt automatisch zurück > geht an unseren Vorstand (per Mail) > kommt unterschrieben
+   zurück > wird abgelegt > Meldung „Vertrag vollständig“.“ Zum Weg des Vorstands: „Beides“, also Link per Mail und weiter Papier (200).
+   Diese Datei hängt sich an den Reiter „Verträge“ (svm123.js, vtZeigen): oben die Liste, wer für den Verein unterschreibt (pflegt der Admin),
+   an jedem wartenden Vertrag der Stand der Links mit „An den Vorstand schicken“. Verschickt wird vom Server (partner-deck), nie aus dem Browser.
+   ===================================================================== */
+const G143 = { d:null, laden:null, liste:null, listeLaden:null };
+const g143E = s => svEsc(s == null ? '' : String(s));
+function g143Laden(neu){
+  if(neu){ G143.laden = null; G143.listeLaden = null; }
+  if(!G143.laden) G143.laden = svtRpc('partner_gegen_uebersicht').then(d => { G143.d = d; return d; }).catch(e => { G143.laden = null; throw e; });
+  if(!G143.listeLaden) G143.listeLaden = svtRpc('partner_gegenzeichner_laden').then(d => { G143.liste = d; return d; }).catch(e => { G143.listeLaden = null; throw e; });
+  return Promise.all([G143.laden, G143.listeLaden]);
+}
+function g143Uhr(iso){ if(!iso) return ''; const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) + ' Uhr'; }
+
+// Stand je Person: ✓ unterschrieben, geöffnet, Mail raus, Mail fehlgeschlagen
+function g143LinkZeile(l){
+  const st = l.erledigt_am ? `<b class="g143-ok">${SVI('check')} unterschrieben am ${g143E(g143Uhr(l.erledigt_am))}</b>`
+    : !l.offen ? '<span class="vt-leer">Link gilt nicht mehr</span>'
+    : l.geoeffnet_am ? `geöffnet am ${g143E(g143Uhr(l.geoeffnet_am))}`
+    : l.mail_ok ? `Mail raus, noch nicht geöffnet`
+    : l.mail_fehler ? `<b class="vt-warn">Mail ging nicht raus: ${g143E(l.mail_fehler)}</b>` : 'Mail wird verschickt';
+  return `<li><span>${g143E(l.name)} <small>(${g143E(l.funktion)})</small></span><span>${st}</span></li>`;
+}
+function g143Box(v){
+  const D = G143.d; if(!D || !VT.d) return '';
+  const L = (D.vertraege || {})[v.id] || [], fertig = L.filter(l => l.erledigt_am).length, pflegen = !!VT.d.pflegen;
+  const knopf = pflegen ? `<button type="button" class="btn ghost sm" data-g143senden="${g143E(v.id)}">${L.length ? 'Erneut an den Vorstand schicken' : 'An den Vorstand schicken'}</button>` : '';
+  if(!L.length && !D.personen) return `<div class="g143-box"><b>Per Link an den Vorstand</b><p class="note">Sobald der Admin unter „Wer unterschreibt für den Verein“ Namen und Mail-Adressen einträgt, geht jeder Vertrag nach der Unterschrift der Firma von selbst an den Vorstand. Bis dahin bleibt der Weg über Papier.</p></div>`;
+  return `<div class="g143-box"><b>Per Link an den Vorstand</b>
+    <p class="note">${L.length ? `${fertig} von ${D.noetig} Unterschriften da. ` : 'Noch nicht verschickt. '}Unterschreibt der Vorstand per Link, ist der Vertrag danach von selbst geschlossen, abgelegt und an die Firma geschickt.</p>
+    ${L.length ? `<ul class="g143-l">${L.map(g143LinkZeile).join('')}</ul>` : ''}${knopf}</div>`;
+}
+
+// Liste der Personen, die für den Verein unterschreiben
+function g143ListeHtml(){
+  const G = G143.liste; if(!G) return '';
+  const L = (G.liste || []).filter(x => x.aktiv);
+  return `<div class="card g143-wer"><div class="vt-kopf"><div><h3 class="trh">Wer unterschreibt für den Verein</h3>
+      <p class="note">${g143E(typeof vtRegelSatz === 'function' ? vtRegelSatz() : '')} Wer hier steht, bekommt jeden Vertrag nach der Unterschrift der Firma per Mail mit einem eigenen Link zum Gegenzeichnen.</p></div>
+      ${G.pflegen ? `<button type="button" class="btn ghost" id="g143Bearb">${L.length ? 'Ändern' : 'Eintragen'}</button>` : ''}</div>
+    ${L.length ? `<ul class="g143-l">${L.map(x => `<li><span>${g143E(x.name)} <small>(${g143E(x.funktion)})</small></span><span>${g143E(x.email)}${x.vorsitz ? ' · Vorsitz' : ''}</span></li>`).join('')}</ul>`
+      : '<p class="vt-leer">Noch niemand eingetragen. Bis dahin geht nichts an den Vorstand, der Weg über Papier bleibt.</p>'}</div>`;
+}
+function g143Bearbeiten(fertig){
+  const G = G143.liste || { liste:[] }, vor = (typeof vtVorstand === 'function' ? vtVorstand() : []);
+  let L = (G.liste || []).filter(x => x.aktiv).map(x => Object.assign({}, x));
+  if(!L.length) L = vor.map(x => ({ name:x.name, funktion:x.funktion, email:'', vorsitz:/vorsitz/i.test(x.funktion) }));
+  if(!L.length) L = [{ name:'', funktion:'', email:'', vorsitz:false }];
+  const zeile = (x, i) => `<div class="g143-z" data-i="${i}"><label>Name<input data-k="name" maxlength="80" value="${g143E(x.name)}" autocomplete="off"></label>
+      <label>Funktion<input data-k="funktion" maxlength="80" value="${g143E(x.funktion)}" autocomplete="off"></label>
+      <label class="g143-m">Mail-Adresse<input data-k="email" type="email" inputmode="email" maxlength="120" value="${g143E(x.email)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="g143-zf"><label class="svt-cb"><input type="checkbox" data-k="vorsitz"${x.vorsitz ? ' checked' : ''}><span>Vorsitz</span></label><button type="button" class="vt-link" data-weg="${i}">Entfernen</button></div></div>`;
+  const M = svModal(`<div class="vt-sheet"><h2>Wer unterschreibt für den Verein</h2>
+    <p class="msub">Laut Vereinsdaten: ${g143E(G.vorstand || 'kein Vorstand eingetragen')}. „Vorsitz“ heißt Erster oder stellvertretender Vorsitzender. Die Mail-Adressen nutzt die App nur für die Links zum Gegenzeichnen.</p>
+    <div class="svt-form" id="g143Z"></div><button type="button" class="vt-link" id="g143Plus">Person hinzufügen</button>
+    <p class="vt-hin" id="g143Msg"></p><div class="btnrow"><button type="button" class="btn" id="g143Ok">Speichern</button></div></div>`);
+  const Z = M.querySelector('#g143Z');
+  const lesen = () => Z.querySelectorAll('.g143-z').forEach(z => { const x = L[+z.dataset.i]; z.querySelectorAll('[data-k]').forEach(f => { x[f.dataset.k] = f.type === 'checkbox' ? f.checked : f.value; }); });
+  const malen = () => { Z.innerHTML = L.map(zeile).join(''); Z.querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { lesen(); L.splice(+b.dataset.weg, 1); malen(); }); };
+  malen();
+  M.querySelector('#g143Plus').onclick = () => { lesen(); if(L.length < 8){ L.push({ name:'', funktion:'', email:'', vorsitz:false }); malen(); } };
+  const ok = M.querySelector('#g143Ok');
+  ok.onclick = async () => { lesen(); ok.disabled = true; M.querySelector('#g143Msg').textContent = '';
+    try{ G143.liste = await svtRpc('partner_gegenzeichner_setzen', { p: L.filter(x => String(x.name).trim() || String(x.email).trim()).map(x => ({ id:x.id || null, name:x.name, funktion:x.funktion, email:x.email, vorsitz:!!x.vorsitz, aktiv:true })) });
+      closeOverlay(); kToast('✓ Gespeichert'); G143.laden = null; fertig(); }
+    catch(e){ ok.disabled = false; M.querySelector('#g143Msg').textContent = String((e && e.message) || e); } };
+}
+
+// An vtZeigen hängen: nach dem Zeichnen die Liste oben und je wartendem Vertrag den Kasten einsetzen
+(function(){
+  if(typeof vtZeigen !== 'function' || window._g143) return; window._g143 = true;
+  const alt = vtZeigen;
+  vtZeigen = function(B){
+    alt(B);
+    if(!B || !VT.d) return;
+    const einsetzen = () => {
+      if(!B.isConnected || !B.querySelector('.vt')) return;
+      const k = B.querySelector('.vt'), w = B.querySelector('.g143-wer'); if(w) w.remove();
+      if(G143.liste){ k.insertAdjacentHTML('beforebegin', g143ListeHtml()); const e = B.querySelector('#g143Bearb'); if(e) e.onclick = () => g143Bearbeiten(() => g143Laden(true).then(einsetzen).catch(svtErr)); }
+      B.querySelectorAll('article.vt-gegen[data-vt]').forEach(a => { const v = (VT.d.liste || []).find(x => x.id === a.dataset.vt); if(!v) return;
+        const vor = a.querySelector('.g143-box'); if(vor) vor.remove();
+        const h = g143Box(v); if(!h) return; const p = a.querySelector('.vt-papier'), f = a.querySelector('footer');
+        (p || f).insertAdjacentHTML('beforebegin', h); });
+      B.querySelectorAll('[data-g143senden]').forEach(b => b.onclick = async () => { b.disabled = true;
+        try{ const r = await svtRpc('partner_gegen_senden', { p_vertrag: b.dataset.g143senden }); kToast(`✓ An ${r.n === 1 ? 'eine Person' : r.n + ' Personen'} aus dem Vorstand verschickt`); await g143Laden(true); einsetzen(); }
+        catch(e){ b.disabled = false; svtErr(e); } });
+    };
+    if(G143.d && G143.liste) einsetzen();
+    g143Laden(false).then(einsetzen).catch(() => {});
+  };
+  // Neu laden der Verträge lädt auch den Stand der Links neu
+  if(typeof vtLaden === 'function'){ const vl = vtLaden; vtLaden = function(neu){ if(neu) g143Laden(true).catch(() => {}); return vl(neu); }; }
+})();
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.199 · Vorstand zeichnet per Link gegen (svm143.js) */\n.g143-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;}\n.g143-box .note{margin:0;}\n.g143-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px;}\n.g143-l li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;border-bottom:1px dashed var(--line);padding-bottom:6px;}\n.g143-l li:last-child{border-bottom:0;padding-bottom:0;}\n.g143-l small{color:var(--ink3);}\n.g143-ok{color:#1f8a4c;}\n.g143-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.g143-wer{margin-bottom:12px;}\n.g143-wer .g143-l li span:last-child{color:var(--ink2);overflow-wrap:anywhere;}\n.g143-z{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line);}\n.g143-z .g143-m,.g143-z .g143-zf{grid-column:1/-1;}\n.g143-zf{display:flex;justify-content:space-between;align-items:center;gap:10px;}\n@media (max-width:520px){.g143-z{grid-template-columns:1fr;}}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
