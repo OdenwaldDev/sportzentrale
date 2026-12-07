@@ -240,8 +240,8 @@ function spoOhneGes(x){ return x.status==='partner'&&!spoGespr(x,spoNeu()); }
 function spoMitGes(x){ return x.status==='partner'&&spoGespr(x,spoNeu()); }   // Gegenstück (Sven, 16.11.2026): mit plus ohne Gespräch ergibt alle Partner
 function spoVip(x){ return !!x.vip; }   // Wunschfirma (Sven, 16.11.2026): nur ein Stern, keine Rangfolge
 // Alte Struktur oder neues Konzept (Albert, 16.11.2026): Ziel ist das neue Konzept für alle Partner. Überführt heißt: ein unterschriebener oder aktiver Vertrag im neuen Vertragssystem (partner_vertraege). Wer Partner ist und so einen Vertrag noch nicht hat, gehört zur alten Struktur.
-// Neues Konzept: unterschriebener oder laufender Vertrag, auch wenn die Firma noch auf „Angebot“ steht (Gegenzeichnung offen, 0.99.215)
-function spoNeuK(x){ if(!x||x.status==='abgesagt'||typeof PE==='undefined'||!PE.d)return false; const h=typeof svtHeute==='function'?svtHeute():new Date().toISOString().slice(0,10); return (PE.d.vertraege||[]).some(v=>v.sponsor===x.id&&v.art!=='spende'&&['unterschrieben','aktiv'].includes(v.status)&&(!v.ende||v.ende>=h)); }
+// Neues Konzept: Vertrag mit allen Unterschriften, also vom Verein gegengezeichnet (Status aktiv). Solange die Gegenzeichnung fehlt, steht die Firma unter Unterwegs oder Alte Struktur (Sven, 0.99.216).
+function spoNeuK(x){ if(!x||x.status==='abgesagt'||typeof PE==='undefined'||!PE.d)return false; const h=typeof svtHeute==='function'?svtHeute():new Date().toISOString().slice(0,10); return (PE.d.vertraege||[]).some(v=>v.sponsor===x.id&&v.art!=='spende'&&v.status==='aktiv'&&(!v.ende||v.ende>=h)); }
 function spoAlt(x){ return x.status==='partner'&&!spoNeuK(x); }
 function spoPartner(x){ return x.status==='partner'||spoNeuK(x); }
 function spoZahl(k){ return k==='termin'?SPO.S.filter(spoTermin).length:k==='ohneges'?SPO.S.filter(spoOhneGes).length:k==='mitges'?SPO.S.filter(spoMitGes).length:k==='vip'?SPO.S.filter(spoVip).length:k==='alt'?SPO.S.filter(spoAlt).length:k==='neu'?SPO.S.filter(spoNeuK).length:null; }
