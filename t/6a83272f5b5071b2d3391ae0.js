@@ -745,6 +745,13 @@ const EV_VORLAGEN = {
   nachspielzeit:{ titel:'Nachspielzeit', s:{ kicker:'NEU · ZUM ERSTEN MAL', zeile1:'NACH', zeile2:'SPIELZEIT.', unter:'DER SV/BSC FANTREFF',
     lead1:'Nach dem Spiel.', lead2:'Zusammen im Verein.', anlass:'', ort:'Danach gemeinsam im Clubhaus',
     kastenTitel:'BLEIBT NACH DEM SPIEL NOCH DA.', programm:'Erste & Zweite. Fans. Musik & Essen.', hinweis:'', foto:'night' } },
+  // 0.99.210: Marcel, 06.12.2026: Dank nach dem Spieltag und Hinweis auf die Weihnachtsfeier für die interne Ankündigungsgruppe, im selben CI wie die Spieltagsposts
+  danke:{ titel:'Danke und Einladung', s:{ kicker:'SV/BSC MÖRLENBACH SAGT', zeile1:'DANKE', zeile2:'EUCH ALLEN.', unter:'FÜR EURE UNTERSTÜTZUNG',
+    lead1:'Ihr wart da, auf und neben dem Platz.', lead2:'Jetzt feiern wir zusammen.', anlass:'Weihnachtsfeier', ort:'Clubhaus Mörlenbach',
+    kastenTitel:'ALLE SIND EINGELADEN.', programm:'Spieler, Trainer, Helfer und Familien.', hinweis:'', foto:'linie-abend' } },
+  weihnachtsfeier:{ titel:'Weihnachtsfeier', s:{ kicker:'SV/BSC MÖRLENBACH LÄDT EIN', zeile1:'WEIHNACHTS', zeile2:'FEIER.', unter:'FÜR ALLE IM VEREIN',
+    lead1:'Ein Jahr Fußball.', lead2:'Ein Abend zusammen.', anlass:'Weihnachtsfeier', ort:'Clubhaus Mörlenbach',
+    kastenTitel:'ALLE SIND EINGELADEN.', programm:'Spieler, Trainer, Helfer und Familien.', hinweis:'', foto:'linie-abend' } },
   frei:{ titel:'Eigenes Event', s:{ kicker:'SV/BSC MÖRLENBACH LÄDT EIN', zeile1:'VEREINS', zeile2:'ABEND.', unter:'FÜR ALLE IM VEREIN',
     lead1:'', lead2:'', anlass:'', ort:'Clubhaus Mörlenbach', kastenTitel:'DAS ERWARTET EUCH', programm:'', hinweis:'', foto:'linie-abend' } }
 };

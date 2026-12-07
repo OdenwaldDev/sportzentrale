@@ -554,6 +554,118 @@ window.addEventListener('hashchange', merAusAdresse);
 { const _si147 = svInit; svInit = function(){ const r = _si147.apply(this, arguments); merAusAdresse(); return r; }; }
 
 (function(){var s=document.createElement('style');s.textContent="/* Merchandise (0.99.207): Unterreiter wie im Bildarchiv (.ba-sichten aus svm140.css) */\n.mer-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;}\n";document.head.appendChild(s);})();
+/* 0.99.211 · Drop: Zahlung im Reiter Drops (287_drop_zahlung.sql, Funktion drop-zahlung)
+   Albert, 01.12.2026: „Erst Bezahlung. Drop rum. Brauchen Geld vor Bestellung.“ Albert, 07.12.2026: Bestätigungsmails mit Bezahlung.
+   Unter der Bestellübersicht: offen und bezahlt mit Summen, je Rechnung „Bezahlt eintragen“ (danach geht die Bestätigung mit der bezahlten
+   Rechnung raus), Versand der Rechnungen und Erinnerungen. An echte Besteller geht erst etwas, wenn Albert den Drop freigegeben hat.
+   Daten: app_drop_zahlungen(slug), app_drop_bezahlt(id, art, datum, cent, notiz), app_drop_senden(slug, art). Adressen und E-Mails nur im Blatt. */
+const DRZ = { slug:null, d:null, fehler:'', filter:'offen', laedt:false, frage:null };
+const DRZ_ST = { offen:'Offen', bezahlt:'Bezahlt', storniert:'Storniert' };
+const DRZ_ART = { ueberweisung:'Überweisung', paypal:'PayPal', bar:'Bar' };
+const DRZ_MAIL = { rechnung:'Rechnung', erinnerung1:'Erinnerung 1', erinnerung2:'Erinnerung 2', bezahlt:'Bestätigung' };
+const drzEur = c => (Number(c || 0) / 100).toLocaleString('de-DE', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
+const drzTag = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+const drzZeit = s => { if(!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }); };
+const drzHeute = () => new Date().toLocaleDateString('sv-SE', { timeZone:'Europe/Berlin' });
+const drzIc = n => (typeof SVI === 'function' ? SVI(n) : '');
+
+async function drzLaden(slug){
+  DRZ.laedt = true;
+  try{ DRZ.d = await svtRpc('app_drop_zahlungen', { p_slug:slug }); DRZ.slug = slug; DRZ.fehler = ''; }
+  catch(e){ DRZ.d = null; DRZ.slug = slug; DRZ.fehler = (e && e.message) || String(e); }
+  finally{ DRZ.laedt = false; } }
+
+/* Abschnitt unter der Bestellübersicht; ohne eingerichtete Zahlung erscheint nichts */
+function drzAbschnitt(B){
+  const box = B.querySelector('.drp'); if(!box || !DRP.slug) return;
+  let el = box.querySelector('#drzBox'); if(!el){ el = document.createElement('section'); el.id = 'drzBox'; el.className = 'drz'; el.setAttribute('aria-label', 'Zahlung');
+    const h = box.querySelector('.drp-h'); box.insertBefore(el, h || null); }
+  if(DRZ.slug !== DRP.slug || (!DRZ.d && !DRZ.fehler)){
+    el.innerHTML = '<p class="note">Lade Zahlung …</p>';
+    if(!DRZ.laedt){ const s = DRP.slug; drzLaden(s).then(() => { if(DRP.slug === s && B.isConnected) drzAbschnitt(B); }); }
+    return; }
+  if(DRZ.fehler){ el.innerHTML = `<h4 class="drp-h">Zahlung</h4><p class="note">⚠️ ${svEsc(DRZ.fehler)}</p>`; return; }
+  const D = DRZ.d, c = D.cfg; if(!c){ el.remove(); return; }
+  const R = D.rechnungen || [], S = D.summe || {};
+  const gesperrt = !c.freigabe && !c.test;
+  const testAn = (c.einstellung && Array.isArray(c.einstellung.test_an)) ? c.einstellung.test_an : [];
+  const ohneMail = R.filter(r => r.status === 'offen' && !(r.mails && r.mails.rechnung)).length;
+  const offenMitMail = k => R.filter(r => r.status === 'offen' && r.mails && r.mails.rechnung && !r.mails[k]).length;
+  const modus = c.freigabe ? '<span class="drz-modus drz-frei">Freigegeben</span> Mails gehen an alle Besteller.'
+    : c.test ? `<span class="drz-modus drz-test">Testmodus</span> Mails gehen nur an ${testAn.map(svEsc).join(', ') || 'niemanden'}.`
+    : '<span class="drz-modus drz-zu">Gesperrt</span> Der Versand an die Besteller ist noch nicht freigegeben. Das gibt Albert frei.';
+  const L = R.filter(r => DRZ.filter === 'alle' || r.status === DRZ.filter);
+  const zeile = r => { const m = r.mails || {}, f = Object.keys(m).filter(k => /_fehler$/.test(k));
+    const marken = Object.keys(DRZ_MAIL).filter(k => m[k] && m[k].stand === 'ok').map(k => `<i title="${svEsc(DRZ_MAIL[k] + ' am ' + drzZeit(m[k].at))}">${svEsc(DRZ_MAIL[k])}</i>`).join('');
+    return `<button type="button" class="drz-z drz-${r.status}" data-drzid="${svEsc(r.id)}">
+      <span class="drz-z-k"><b>${svEsc(r.name)}</b><small>${svEsc(r.rechnungsnr)} · ${(r.teile || []).length} ${(r.teile || []).length === 1 ? 'Teil' : 'Teile'}${r.status === 'bezahlt' ? ' · ' + svEsc(DRZ_ART[r.zahlart] || '') + ' am ' + svEsc(drzTag(r.bezahlt_am)) : ''}</small>
+        <span class="drz-marken">${marken || '<i class="leer">noch keine Mail</i>'}${f.length ? '<i class="fehl">Versand fehlgeschlagen</i>' : ''}</span></span>
+      <span class="drz-z-eur">${drzEur(r.brutto_cent)}</span><span class="drz-st">${DRZ_ST[r.status] || svEsc(r.status)}</span></button>`; };
+  const knopf = (art, text, n) => `<button type="button" class="btn${art === 'rechnung' ? '' : ' ghost'}" data-drzsend="${art}"${gesperrt || !n ? ' disabled' : ''}>${drzIc('mail')} ${text}${n ? ` <span class="drz-n">${n}</span>` : ''}</button>`;
+  el.innerHTML = `<h4 class="drp-h">Zahlung</h4>
+    <p class="note drz-modus-z">${modus}${c.frist ? ` Frist: <b>${svEsc(drzTag(c.frist))}</b>.` : ''}</p>
+    <div class="drp-k">
+      <div class="drp-t${S.n_offen ? ' drp-warn' : ''}"><span>Offen</span><b>${drzEur(S.offen)}</b><small>${S.n_offen || 0} ${S.n_offen === 1 ? 'Rechnung' : 'Rechnungen'}</small></div>
+      <div class="drp-t drp-gut"><span>Bezahlt</span><b>${drzEur(S.bezahlt)}</b><small>${S.n_bezahlt || 0} ${S.n_bezahlt === 1 ? 'Rechnung' : 'Rechnungen'}</small></div>
+    </div>
+    <div class="btnrow drz-send">${knopf('rechnung', R.length ? 'Rechnungen verschicken' : 'Rechnungen erstellen und verschicken', R.length ? ohneMail : 1)}${knopf('erinnerung1', 'Erinnerung 1', offenMitMail('erinnerung1'))}${knopf('erinnerung2', 'Erinnerung 2', offenMitMail('erinnerung2'))}</div>
+    <p class="drp-frage" id="drzFrage" hidden></p>
+    ${R.length ? `<div class="drp-chips drz-filter" role="group" aria-label="Zahlung filtern">${[['offen', 'Offen'], ['bezahlt', 'Bezahlt'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" class="chip${DRZ.filter === k ? ' on' : ''}" data-drzf="${k}" aria-pressed="${DRZ.filter === k}">${l}</button>`).join('')}</div>
+      <div class="drp-liste drz-liste">${L.length ? L.map(zeile).join('') : '<p class="note">Keine Rechnung in diesem Stand.</p>'}</div>`
+      : '<p class="note">Noch keine Rechnungen. Sie entstehen beim ersten Verschicken, eine je Bestellung.</p>'}`;
+  el.querySelectorAll('[data-drzf]').forEach(b => b.onclick = () => { DRZ.filter = b.dataset.drzf; drzAbschnitt(B); });
+  el.querySelectorAll('[data-drzid]').forEach(b => b.onclick = () => drzBlatt(b.dataset.drzid, B));
+  el.querySelectorAll('[data-drzsend]').forEach(b => b.onclick = () => {
+    const art = b.dataset.drzsend, n = art === 'rechnung' ? (R.length ? ohneMail : null) : offenMitMail(art), f = el.querySelector('#drzFrage');
+    const wer = c.freigabe ? (n == null ? 'alle Besteller' : `${n} ${n === 1 ? 'Person' : 'Personen'}`) : 'die Testadresse';
+    f.hidden = false; f.innerHTML = `${svEsc(DRZ_MAIL[art])} jetzt an ${wer} schicken? Jede Mail geht nur einmal raus. <span class="btnrow"><button type="button" class="btn" id="drzJa">Ja, schicken</button><button type="button" class="btn ghost" id="drzNein">Nein</button></span>`;
+    f.querySelector('#drzNein').onclick = () => { f.hidden = true; };
+    f.querySelector('#drzJa').onclick = async () => { f.querySelector('#drzJa').disabled = true;
+      try{ await svtRpc('app_drop_senden', { p_slug:DRP.slug, p_art:art }); kToast('✓ Versand läuft, gleich steht er hier'); f.hidden = true;
+        setTimeout(async () => { await drzLaden(DRP.slug); if(B.isConnected) drzAbschnitt(B); }, 6000); }
+      catch(e){ f.innerHTML = '⚠️ ' + svEsc((e && e.message) || String(e)); } }; }); }
+
+/* Blatt je Rechnung: Anschrift und E-Mail nur hier; Zahlung eintragen mit Zahlart, Datum und Betrag */
+function drzBlatt(id, B){
+  const r = ((DRZ.d && DRZ.d.rechnungen) || []).find(x => x.id === id); if(!r) return;
+  const m = r.mails || {};
+  const verlauf = Object.keys(DRZ_MAIL).filter(k => m[k]).map(k => `<li>${svEsc(DRZ_MAIL[k])}: ${m[k].stand === 'ok' ? 'verschickt ' + svEsc(drzZeit(m[k].at)) : 'wird gerade verschickt'}</li>`)
+    .concat(Object.keys(m).filter(k => /_fehler$/.test(k)).map(k => `<li class="fehl">${svEsc(DRZ_MAIL[k.replace(/_fehler$/, '')] || k)}: fehlgeschlagen (${svEsc(m[k].fehler || '')})</li>`)).join('');
+  const M = svModal(`<div class="drp-sheet drz-sheet"><h2>${svEsc(r.name)}</h2>
+    <p class="msub">Rechnung <b>${svEsc(r.rechnungsnr)}</b> · ${drzEur(r.brutto_cent)} · <span class="drz-st drz-${r.status}">${DRZ_ST[r.status] || ''}</span></p>
+    <div class="drp-adr"><div>${svEsc(r.strasse || '')}<br>${svEsc([r.plz, r.ort].filter(Boolean).join(' '))}</div><div><a href="mailto:${svEsc(r.email)}">${svEsc(r.email)}</a></div></div>
+    <div class="drp-teile">${(r.teile || []).map(t => `<div class="drp-teil"><div><b>${svEsc(typeof drpGrName === 'function' ? drpGrName(t.groesse) : t.groesse)}</b><small>${drzEur(t.cent)} · Nr. ${t.nr}</small></div></div>`).join('')}</div>
+    ${verlauf ? `<h4 class="drp-h">Mails</h4><ul class="drz-verlauf">${verlauf}</ul>` : ''}
+    ${r.status === 'bezahlt' ? `<p class="note">Bezahlt per ${svEsc(DRZ_ART[r.zahlart] || '')} am ${svEsc(drzTag(r.bezahlt_am))}, eingegangen ${drzEur(r.eingang_cent)}${r.zahl_notiz ? ' · ' + svEsc(r.zahl_notiz) : ''}.</p>` : ''}
+    ${r.status === 'offen' ? `<h4 class="drp-h">Zahlung eintragen</h4>
+      <div class="drz-form">
+        <label>Zahlart<select id="drzArt"><option value="ueberweisung">Überweisung</option><option value="paypal">PayPal</option><option value="bar">Bar</option></select></label>
+        <label>Eingang am<input type="date" id="drzDatum" value="${drzHeute()}" max="${drzHeute()}"></label>
+        <label>Betrag in €<input type="text" inputmode="decimal" id="drzBetrag" value="${(r.brutto_cent / 100).toFixed(2).replace('.', ',')}"></label>
+        <label class="drz-notiz">Notiz (freiwillig)<input type="text" id="drzNotiz" maxlength="300" placeholder="z. B. Buchung vom Kontoauszug"></label>
+      </div>
+      <p class="note drz-hinweis">${(c => c && c.freigabe ? `Danach bekommt ${svEsc(r.name.split(/\s+/)[0] || 'die Person')} die Bestätigung mit der bezahlten Rechnung.`
+        : c && c.test ? 'Im Testmodus geht die Bestätigung nur an die Testadresse.' : 'Solange der Drop gesperrt ist, geht keine Bestätigung raus.')(DRZ.d.cfg)}</p>
+      <div class="btnrow"><button type="button" class="btn" id="drzBezahlt">${drzIc('check')} Bezahlt eintragen</button></div>
+      <p class="drp-frage" id="drzFehler" hidden></p>` : ''}</div>`);
+  const k = M.querySelector('#drzBezahlt'); if(!k) return;
+  k.onclick = async () => {
+    const roh = String(M.querySelector('#drzBetrag').value || '').trim().replace(/\./g, '').replace(',', '.'), cent = Math.round(Number(roh) * 100), fe = M.querySelector('#drzFehler');
+    if(!roh || !isFinite(cent) || cent < r.brutto_cent){ fe.hidden = false; fe.textContent = `Der Betrag muss mindestens ${drzEur(r.brutto_cent)} sein.`; return; }
+    k.disabled = true;
+    try{ await svtRpc('app_drop_bezahlt', { p_id:r.id, p_art:M.querySelector('#drzArt').value, p_datum:M.querySelector('#drzDatum').value || null, p_cent:cent, p_notiz:M.querySelector('#drzNotiz').value || null });
+      kToast('✓ Bezahlt eingetragen'); closeOverlay(); await drzLaden(DRP.slug); if(B.isConnected) drzAbschnitt(B);
+      setTimeout(async () => { await drzLaden(DRP.slug); if(B.isConnected) drzAbschnitt(B); }, 6000); }
+    catch(e){ k.disabled = false; fe.hidden = false; fe.textContent = '⚠️ ' + ((e && e.message) || String(e)); } }; }
+
+/* An die Bestellübersicht hängen: nach jedem Zeichnen; „Neu laden“ und Drop-Wechsel laden auch die Zahlung neu */
+if(typeof drpZeichnen === 'function'){
+  const _z148 = drpZeichnen;
+  drpZeichnen = function(B){ _z148.apply(this, arguments);
+    try{ const n = B.querySelector('#drpNeu'); if(n){ const alt = n.onclick; n.onclick = () => { DRZ.d = null; DRZ.slug = null; if(alt) alt(); }; }
+      drzAbschnitt(B); }catch(e){ console.warn('Drop-Zahlung', e); } }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* 0.99.211 · Drop: Zahlung im Reiter Drops (svm148.js) */\n.drz{display:block;}\n.drz-modus-z{margin:0 0 4px;max-width:70ch;}\n.drz-modus{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);margin-right:4px;}\n.drz-modus.drz-frei{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drz-modus.drz-test{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drz-modus.drz-zu{background:rgba(148,163,196,.12);}\n.drz-send{margin:4px 0 8px;}\n.drz-send .btn[disabled]{opacity:.5;cursor:not-allowed;}\n.drz-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:rgba(148,163,196,.22);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}\n.drz-filter{margin:8px 0;}\n.drz-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drz-z-k{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}\n.drz-z-k b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drz-z-k small{color:var(--ink3);font-size:12.5px;}\n.drz-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}\n.drz-st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line2);white-space:nowrap;}\n.drz-bezahlt .drz-st,.drz-st.drz-bezahlt{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drz-offen .drz-st,.drz-st.drz-offen{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drz-storniert{opacity:.6;}\n.drz-marken{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}\n.drz-marken i{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(148,163,196,.14);color:var(--ink2);}\n.drz-marken i.leer{background:none;padding:0;color:var(--ink3);font-weight:600;}\n.drz-marken i.fehl{background:rgba(239,68,68,.16);color:inherit;}\n.drz-verlauf{margin:0 0 8px;padding-left:18px;font-size:13.5px;line-height:1.5;}\n.drz-verlauf .fehl{color:#c2410c;}\n.drz-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}\n.drz-form label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink2);}\n.drz-form .drz-notiz{grid-column:1/-1;}\n.drz-form select,.drz-form input{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--card,#fff);color:inherit;width:100%;box-sizing:border-box;}\n.drz-hinweis{margin:8px 0 0;max-width:62ch;}\n@media (max-width:560px){.drz-z{flex-wrap:wrap;}.drz-z-k{flex-basis:100%;}}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
