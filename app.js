@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.207', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.209', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18910,6 +18910,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.209',v:'0.99.209',datum:'2026-12-07',titel:'Seitenleiste: offenen Bereich zuklappen',kurz:'Auch der Bereich der Seite, auf der du gerade bist, lässt sich in der Seitenleiste am Rechner zuklappen.',punkte:[{ic:'i',r:'team',t:'Ein Tipp klappt zu, noch einer wieder auf',d:'Der Kopf des Bereichs bleibt farbig, damit du siehst, wo deine Seite liegt. Beim Wechsel auf eine andere Seite ist deren Bereich wieder offen.'}]},
+  {id:'0.99.208',v:'0.99.208',datum:'2026-12-07',titel:'Seitenleiste: Bereich mit einer Seite',kurz:'Hat ein Bereich in der Seitenleiste am Rechner nur eine Seite für dich, öffnet ein Klick auf den Bereich direkt diese Seite.',punkte:[{ic:'i',r:'team',t:'Jugend sieht aus wie die anderen Bereiche',d:'Vorher stand bei einem Bereich mit nur einer Seite die Überschrift ohne Pfeil und die Seite darunter. Jetzt ist der Bereich eine Zeile wie die anderen, ein Klick öffnet die Seite. Kommt eine zweite Seite dazu, wird er wieder ein Ordner zum Aufklappen.'}]},
   {id:'0.99.207',v:'0.99.207',datum:'2026-12-07',titel:'Merchandise hat einen eigenen Platz',kurz:'Drops und Shop-Finanzen stehen nicht mehr bei Partner, sondern unter „Kommunikation und Marketing“ auf der neuen Seite Merchandise.',punkte:[{ic:'i',r:'team',t:'Ordner heißt jetzt „Kommunikation und Marketing“',d:'Im Menü und in der Seitenleiste. Darin steht hinter dem Bildarchiv die neue Seite Merchandise.'},{ic:'i',r:'team',t:'Drops und Shop-Finanzen unter Merchandise',d:'Oben wählst du zwischen Drops und Shop-Finanzen. Im Partner-Bereich gibt es beide Reiter nicht mehr. Die Mitteilung zum Drop und der Knopf „Zur Bestellübersicht“ führen direkt dorthin.'},{ic:'i',r:'team',t:'Rechte wie bisher',d:'Sehen kann es weiter, wer den Shop betreut, dazu Admins und für die Shop-Finanzen der Vorstand.'}]},
   {id:'0.99.206',v:'0.99.206',datum:'2026-12-07',titel:'Partnerblatt: Leistungen als Liste',kurz:'Im Partnerblatt als PDF stehen die Leistungen jedes Pakets jetzt einzeln untereinander, wie auf der Partnerseite.',punkte:[{ic:'i',r:'team',t:'Ein Punkt je Leistung',d:'Bande, Partnerkarten, Partnerabend, Heimspiel und die Vorstellung im Stadionheft Doppelpass stehen in jedem Paket als eigene Punkte. Dass alle Preise netto je Saison gelten, steht unten in der Fußnote.'}]},
   {id:'0.99.205',v:'0.99.205',datum:'2026-12-07',titel:'Partnerblatt als PDF angepasst',kurz:'Das Partnerblatt 2027/28 zum Herunterladen zeigt die Pakete jetzt wie die Partnerseite: vom größten zum kleinsten, ohne Partner- und Supporterwand.',punkte:[{ic:'i',r:'team',t:'Seite mit den Paketen neu',d:'Oben steht der 1896 Hauptpartner (vergeben), darunter 1896 Partner, Premium Partner, Club Partner und Club Supporter. Bei der Bande steht in Klammern, dass Druckkosten hinzukommen und die Montage enthalten ist. Der Club Supporter wird im Stadionheft Doppelpass vorgestellt.'}]},
@@ -38877,12 +38879,12 @@ if(typeof spoBody === 'function'){ const _b = spoBody; spoBody = function(){ if(
    Bereiche alle aufgeklappt untereinander, und der erste hieß „Übersicht“. Albert: „Ordner wie am Handy.“
    Jetzt in der Leiste am Rechner (ab 761 px, also auch in der schmalen Leiste mit Symbolen auf kleinen Laptops: dort war es eine
    Spalte mit über 20 Symbolen ohne jede Gliederung): „Heute“ steht oben allein, jeder Bereich ist eine Zeile zum Aufklappen. Offen ist
-   der Bereich der Seite, auf der man gerade ist, dazu höchstens einer, den man selbst aufklappt. Ein Bereich mit nur einer Seite bleibt offen.
+   der Bereich der Seite, auf der man gerade ist, dazu höchstens einer, den man selbst aufklappt. Ein Bereich mit nur einer Seite ist seit 0.99.208 ein Link direkt auf diese Seite (Lukas, 07.12.2026: „Jugend“ sah komisch aus).
    Die Knöpfe, ihre Rechte und die Unterseiten (svm88) ändern sich nicht: Diese Datei blendet nur aus (Klasse s124-zu) und ordnet nichts um,
    außer „Heute“ nach oben.
    In automatischen Tests aus, window.S115_TEST schaltet es ein (wie die Ordner am Handy aus svm115 und svm121).
    ===================================================================== */
-const S124 = { offen:null };
+const S124 = { offen:null, zu:null };   // zu: Bereich der offenen Seite, von Hand zugeklappt (0.99.209)
 const s124An = () => !(navigator.webdriver && !window.S115_TEST);
 const s124Breit = () => matchMedia('(min-width:761px)').matches;   // breite Leiste und die schmale mit Symbolen (kleiner Laptop, Tablet quer)
 const s124Name = g => g === 'Übersicht' && typeof S121_NAME !== 'undefined' ? S121_NAME : g;
@@ -38893,7 +38895,7 @@ function s124Stand(){
     const nav = document.querySelector('.side .snav'); if(!nav) return;
     const an = s124An() && s124Breit();
     if(!an){ nav.querySelectorAll('.s124-zu').forEach(x => x.classList.remove('s124-zu'));
-      nav.querySelectorAll(':scope > .sgrp.s124-k').forEach(h => { h.classList.remove('s124-k'); h.removeAttribute('role'); h.removeAttribute('tabindex'); h.removeAttribute('aria-expanded'); if(h.dataset.n77g && h.textContent !== h.dataset.n77g) h.textContent = h.dataset.n77g; });
+      nav.querySelectorAll(':scope > .sgrp.s124-k').forEach(h => { h.classList.remove('s124-k', 's124-l', 's124-akt', 's124-hier'); delete h.dataset.s124tab; h.removeAttribute('aria-current'); h.removeAttribute('role'); h.removeAttribute('tabindex'); h.removeAttribute('aria-expanded'); if(h.dataset.n77g && h.textContent !== h.dataset.n77g) h.textContent = h.dataset.n77g; });
       return; }
     // „Heute“ steht über den Bereichen
     const heute = nav.querySelector(':scope > button[data-tab="home"]'), erster = nav.querySelector(':scope > .sgrp');
@@ -38901,9 +38903,18 @@ function s124Stand(){
     const akt = s124Aktiv(nav), sicht = b => b.style.display !== 'none' && !(b.classList.contains('adm-only') && typeof canManage === 'function' && !canManage());
     let kopf = null, teile = [];
     const fertig = () => { if(!kopf) return; const g = kopf.dataset.n77g, n = teile.filter(x => x.matches('button[data-tab]') && sicht(x)).length;
-      const ordner = g !== 'App' && n > 1, auf = !ordner || g === akt || g === S124.offen;
-      const name = ordner ? s124Name(g) : g; if(kopf.textContent !== name) kopf.textContent = name;
-      kopf.classList.toggle('s124-k', ordner);
+      // 0.99.208: Bereich mit genau einer sichtbaren Seite ist ein Link auf diese Seite (Kopf wie ein Ordner, ohne Pfeil).
+      // Kommt eine zweite Seite dazu, wird er von selbst wieder ein Ordner.
+      const einzel = g !== 'App' && n === 1 ? teile.find(x => x.matches('button[data-tab]') && sicht(x)) : null;
+      const ordner = g !== 'App' && n > 1, auf = !ordner || (g === akt && S124.zu !== g) || g === S124.offen;
+      const name = ordner || einzel ? s124Name(g) : g; if(kopf.textContent !== name) kopf.textContent = name;
+      kopf.classList.toggle('s124-k', ordner || !!einzel); kopf.classList.toggle('s124-l', !!einzel);
+      kopf.classList.toggle('s124-akt', !!einzel && einzel.classList.contains('active'));
+      if(einzel){ kopf.dataset.s124tab = einzel.dataset.tab; kopf.setAttribute('role', 'link'); kopf.tabIndex = 0; kopf.removeAttribute('aria-expanded');
+        if(einzel.classList.contains('active')) kopf.setAttribute('aria-current', 'page'); else kopf.removeAttribute('aria-current');
+        teile.forEach(x => x.classList.toggle('s124-zu', x === einzel || !(g === akt))); return; }
+      delete kopf.dataset.s124tab; kopf.removeAttribute('aria-current');
+      kopf.classList.toggle('s124-hier', ordner && !auf && g === akt);   // zugeklappt, aber die offene Seite liegt darin
       if(ordner){ kopf.setAttribute('role', 'button'); kopf.tabIndex = 0; kopf.setAttribute('aria-expanded', auf ? 'true' : 'false'); }
       else { kopf.removeAttribute('role'); kopf.removeAttribute('tabindex'); kopf.removeAttribute('aria-expanded'); }
       teile.forEach(x => x.classList.toggle('s124-zu', !auf)); };
@@ -38911,18 +38922,22 @@ function s124Stand(){
     fertig();
   }catch(e){ console.warn('Seitenleiste 0.99.86', e); }
 }
-function s124Klick(h){ if(!h.classList.contains('s124-k')) return; const g = h.dataset.n77g; S124.offen = S124.offen === g ? null : g; s124Stand(); }
+function s124Klick(h){ if(!h.classList.contains('s124-k')) return; if(h.classList.contains('s124-l')){ const t = h.dataset.s124tab; if(t && typeof goTab === 'function') goTab(t); return; } const g = h.dataset.n77g; const akt = s124Aktiv(h.parentNode);
+  // 0.99.209: auch der Bereich der offenen Seite lässt sich zuklappen
+  if(g === akt){ S124.zu = S124.zu === g ? null : g; if(S124.offen === g) S124.offen = null; }
+  else S124.offen = S124.offen === g ? null : g;
+  s124Stand(); }
 document.addEventListener('click', e => { const h = e.target.closest && e.target.closest('.side .snav > .sgrp.s124-k'); if(h) s124Klick(h); });
 document.addEventListener('keydown', e => { if(e.key !== 'Enter' && e.key !== ' ') return; const h = e.target.closest && e.target.closest('.side .snav > .sgrp.s124-k'); if(h){ e.preventDefault(); s124Klick(h); } });
 // Nach jedem Ordnen und Zeichnen der Leiste neu einteilen. Beim Wechsel der Seite ist nur der Bereich der neuen Seite offen.
 if(typeof n77Seite === 'function'){ const _s = n77Seite; n77Seite = function(){ const r = _s.apply(this, arguments); s124Stand(); return r; }; }
 if(typeof n88Zeichnen === 'function'){ const _z = n88Zeichnen; n88Zeichnen = function(){ const r = _z.apply(this, arguments); s124Stand(); return r; }; }
 if(typeof sv4NavVis === 'function'){ const _v = sv4NavVis; sv4NavVis = function(){ const r = _v.apply(this, arguments); s124Stand(); return r; }; }
-if(typeof goTab === 'function'){ const _g = goTab; goTab = function(){ let von = null; try{ von = svCurTab(); }catch(e){} const r = _g.apply(this, arguments); try{ if(von !== svCurTab()) S124.offen = null; }catch(e){} s124Stand(); setTimeout(s124Stand, 0); return r; }; }
+if(typeof goTab === 'function'){ const _g = goTab; goTab = function(){ let von = null; try{ von = svCurTab(); }catch(e){} const r = _g.apply(this, arguments); try{ if(von !== svCurTab()){ S124.offen = null; S124.zu = null; } }catch(e){} s124Stand(); setTimeout(s124Stand, 0); return r; }; }
 addEventListener('resize', s124Stand, { passive:true });
 setTimeout(s124Stand, 0);
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm124css'; s.textContent="/* Beta 0.99.86 · Seitenleiste am Rechner: Bereiche als Ordner wie im Menü am Handy */\n@media(min-width:1181px){\n  .side .snav .sgrp.s124-k{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 12px;margin-top:2px;border-radius:9px;font-size:11.5px;color:var(--ink2);}\n  .side .snav .sgrp.s124-k::after{content:\"\";flex:none;width:6px;height:6px;margin-right:5px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease;opacity:.75;}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]::after{transform:rotate(45deg);}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]{color:var(--ink);}\n  .side .snav .sgrp.s124-k:hover{background:var(--line2);color:var(--ink);}\n  .side .snav .sgrp.s124-k:focus-visible{outline:2px solid #3b78ff;outline-offset:-2px;}\n}\n@media(min-width:761px){.side .snav .s124-zu{display:none!important;}}\n/* Schmale Leiste mit Symbolen (kleiner Laptop): der Name des Bereichs als kleine Zeile, darunter klappen seine Symbole auf */\n@media(min-width:761px) and (max-width:1180px){\n  .side .snav .sgrp.s124-k{display:block;height:auto;border-top:0;margin:2px 4px 0;padding:7px 2px 6px;font-size:11px;line-height:1.15;font-weight:700;letter-spacing:0;text-transform:none;text-align:center;color:var(--ink2);cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:9px;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;}\n  .side .snav .sgrp.s124-k::after{content:\"\";display:block;width:5px;height:5px;margin:5px auto 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);opacity:.7;}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]{color:var(--ink);background:var(--line2);}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]::after{transform:rotate(-135deg);margin-top:8px;}\n  .side .snav .sgrp.s124-k:hover{background:var(--line2);color:var(--ink);}\n  .side .snav .sgrp.s124-k:focus-visible{outline:2px solid #3b78ff;outline-offset:-2px;}\n}\n@media(prefers-reduced-motion:reduce){.side .snav .sgrp.s124-k::after{transition:none;}}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm124css'; s.textContent="/* Beta 0.99.86 · Seitenleiste am Rechner: Bereiche als Ordner wie im Menü am Handy */\n@media(min-width:1181px){\n  .side .snav .sgrp.s124-k{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:10px 12px;margin-top:2px;border-radius:9px;font-size:11.5px;color:var(--ink2);}\n  .side .snav .sgrp.s124-k::after{content:\"\";flex:none;width:6px;height:6px;margin-right:5px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .15s ease;opacity:.75;}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]::after{transform:rotate(45deg);}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]{color:var(--ink);}\n  .side .snav .sgrp.s124-k:hover{background:var(--line2);color:var(--ink);}\n  .side .snav .sgrp.s124-k:focus-visible{outline:2px solid #3b78ff;outline-offset:-2px;}\n}\n@media(min-width:761px){.side .snav .s124-zu{display:none!important;}}\n/* Schmale Leiste mit Symbolen (kleiner Laptop): der Name des Bereichs als kleine Zeile, darunter klappen seine Symbole auf */\n@media(min-width:761px) and (max-width:1180px){\n  .side .snav .sgrp.s124-k{display:block;height:auto;border-top:0;margin:2px 4px 0;padding:7px 2px 6px;font-size:11px;line-height:1.15;font-weight:700;letter-spacing:0;text-transform:none;text-align:center;color:var(--ink2);cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:9px;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;}\n  .side .snav .sgrp.s124-k::after{content:\"\";display:block;width:5px;height:5px;margin:5px auto 0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);opacity:.7;}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]{color:var(--ink);background:var(--line2);}\n  .side .snav .sgrp.s124-k[aria-expanded=\"true\"]::after{transform:rotate(-135deg);margin-top:8px;}\n  .side .snav .sgrp.s124-k:hover{background:var(--line2);color:var(--ink);}\n  .side .snav .sgrp.s124-k:focus-visible{outline:2px solid #3b78ff;outline-offset:-2px;}\n}\n@media(prefers-reduced-motion:reduce){.side .snav .sgrp.s124-k::after{transition:none;}}\n/* 0.99.208 · Bereich mit nur einer Seite: Kopf wie ein Ordner, ein Tipp öffnet die Seite, ohne Pfeil (Platz bleibt, gleiche Höhe) */\n@media(min-width:761px){\n  .side .snav .sgrp.s124-l::after{visibility:hidden!important;}\n  .side .snav .sgrp.s124-l.s124-akt{color:var(--brand2);background:var(--line2);}\n}\n/* 0.99.209 · Bereich der offenen Seite zugeklappt: Kopf bleibt markiert */\n@media(min-width:761px){\n  .side .snav .sgrp.s124-k.s124-hier{color:var(--brand2);}\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.90 · Bandenplan ab Saison 2027/28 (gehört zum Bandenplan, svm101.js, und zum Bandencreator, svm79.js)
    Albert, 18.11.2026: „Da braucht man so einen einfachen Switch: aktuell und ab Saison 27/28. An der Mittellinie eine
