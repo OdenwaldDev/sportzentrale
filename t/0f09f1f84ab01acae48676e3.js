@@ -500,6 +500,60 @@ if(typeof rsKarte === 'function'){ const _rk146 = rsKarte;
     const i = h.lastIndexOf('</button>'); return i < 0 ? h : h.slice(0, i) + `<span class="as-mini">${SVI('home')} Anschrift vorgeschlagen, bitte bestätigen</span>` + h.slice(i); }; }
 
 (function(){var s=document.createElement('style');s.textContent="/* 0.99.203 · Anschrift des Partners im Blatt der Rechnung (svm146.js) */\n.as{display:grid;gap:8px;}\n.as .rs-h small{font-weight:600;color:var(--ink3);}\n.as-adr{margin:0;line-height:1.45;overflow-wrap:anywhere;}\n.as-q{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink3);}\n.as-q svg{width:14px;height:14px;color:#1f8a4c;flex:none;}\n.as-vor{border:1px solid #d9a13a;border-radius:14px;padding:12px 14px;box-shadow:inset 4px 0 0 #d9a13a;}\n.as-leer{border:1px solid var(--line);border-radius:14px;padding:12px 14px;}\n.as .note{margin:0;max-width:62ch;}\n.as-felder{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;}\n.as-felder label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink2);}\n.as-felder input{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card, #fff);color:inherit;width:100%;box-sizing:border-box;}\n@media (max-width:560px){.as-felder{grid-template-columns:1fr;}}\n.as-auszug{margin:0;font-size:13px;color:var(--ink2);background:var(--bg2, rgba(0,0,0,.035));border-radius:10px;padding:8px 10px;overflow-wrap:anywhere;}\n.as-auszug span{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);margin-bottom:2px;}\n.as-quelle{margin:0;font-size:13px;}\n.as-quelle a{display:inline-flex;align-items:center;gap:6px;min-height:44px;}\n.as-quelle svg{width:14px;height:14px;}\n.as-wirkung{margin:0;font-size:12px;color:var(--ink3);max-width:62ch;}\n.as-mini{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#9a6a12;}\n.as-mini svg{width:13px;height:13px;}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Beta 0.99.207 · Merchandise unter Kommunikation und Marketing
+   Lukas, 07.12.2026: „Das Thema Drops ist bei Partner gelandet. Das gehört aber in Kommunikation und Marketing unter einen
+   Bereich Merchandise.“ Dazu: Der Ordner heißt „Kommunikation und Marketing“, die Shop-Finanzen ziehen mit, Merchandise hat
+   Unterreiter, damit später mehr dazukommen kann, die Rechte bleiben, wie sie sind.
+   - Eigene Seite „Merchandise“ (Reiter merch) im Ordner Kommunikation und Marketing, hinter dem Bildarchiv.
+   - Unterreiter: „Drops“ (svm137.js, Admin oder Recht „shop“) und „Shop-Finanzen“ (svm56.js, Admin, Vorstand oder Recht „shop“).
+     Wer keinen davon sieht, sieht auch die Seite nicht.
+   - Im Partner-Bereich gibt es beide Reiter nicht mehr. Steht SPO.view noch auf drops oder shopfin, öffnet sich Merchandise.
+   - Adressen #drops (Mitteilung „Drop zu“) und #merch führen hierher, ebenso der Knopf „Zur Bestellübersicht“ in Mitteilungen.
+   Neuer Unterreiter: in merSichten() eintragen, eigene Prüfung wie drpAn()/sfAn(), Zeichnen in merRender().
+   ===================================================================== */
+const MER = { sicht:null };
+const MER_GRUPPE = 'Kommunikation und Marketing';
+function merSichten(){ const t = [];
+  try{ if(drpDarf()) t.push(['drops', 'Drops']); }catch(e){}
+  try{ if(sfDarf()) t.push(['shopfin', 'Shop-Finanzen']); }catch(e){}
+  return t; }
+const merDarf = () => merSichten().length > 0;
+try{ SV_PAGES.merch = ['Merchandise', 'Drops, Vorbestellungen und was der Shop einbringt']; SV_TBL.merch = ['shirt', 'Merch']; }catch(e){}
+// Menü: hinter dem Bildarchiv. N77_GRP ist eine Kopie von S115_BEREICHE (svm115, svm119, svm140), darum beide.
+const merHinter = L => { if(!L || L.includes('merch')) return; const i = Math.max(L.indexOf('studio'), L.indexOf('plakat'), L.indexOf('bildarchiv')); L.splice(i < 0 ? L.length : i + 1, 0, 'merch'); };
+try{ merHinter(N77_GRP[MER_GRUPPE]); }catch(e){}
+try{ const K = S115_BEREICHE.find(x => x[0] === MER_GRUPPE); if(K) merHinter(K[1]); }catch(e){}
+{ const _ta147 = svTabAllowed; svTabAllowed = function(t){ return t === 'merch' ? merDarf() : _ta147.apply(this, arguments); }; }
+{ const _gt147 = goTab; goTab = function(tab){ const r = _gt147.apply(this, arguments);
+    try{ if(svCurTab() === 'merch') merRender(); }catch(e){ console.warn('Merchandise', e); } return r; }; }
+
+function merPanel(){ return document.getElementById('panel-merch'); }
+function merRender(){ const P = merPanel(); if(!P || svCurTab() !== 'merch') return;
+  const tabs = merSichten();
+  if(!tabs.length){ P.innerHTML = '<div class="card"><div class="empty">Merchandise sehen Admins, der Vorstand und wer den Shop betreut.</div></div>'; return; }
+  if(!tabs.some(t => t[0] === MER.sicht)) MER.sicht = tabs[0][0];
+  P.innerHTML = `<div class="mer-kopf"><div class="ba-sichten mer-sichten" role="tablist" aria-label="Merchandise">${tabs.map(t => `<button type="button" role="tab" data-mersicht="${t[0]}" aria-selected="${MER.sicht === t[0]}">${svEsc(t[1])}</button>`).join('')}</div></div><div id="merB"></div>`;
+  P.querySelectorAll('[data-mersicht]').forEach(b => b.onclick = () => { if(MER.sicht === b.dataset.mersicht) return; MER.sicht = b.dataset.mersicht; merRender(); });
+  const B = P.querySelector('#merB');
+  if(MER.sicht === 'drops') drpRender(B); else if(MER.sicht === 'shopfin') sfRender(B); }
+// Von überall: Merchandise mit einem Unterreiter öffnen
+function merOeffnen(sicht){ if(sicht) MER.sicht = sicht; try{ if(typeof closeOverlay === 'function' && document.querySelector('#overlay.open')) closeOverlay(); }catch(e){}
+  if(svCurTab() === 'merch') merRender(); else goTab('merch'); }
+
+// Alte Wege in den Partner-Bereich (gespeicherte Ansicht, ältere Links) landen hier
+{ const _sb147 = spoBody; spoBody = function(){ if(SPO.view === 'drops' || SPO.view === 'shopfin'){ const v = SPO.view; SPO.view = 'zentrale'; if(merSichten().some(t => t[0] === v)){ merOeffnen(v); return; } } return _sb147.apply(this, arguments); }; }
+
+// Adresse #merch
+function merAusAdresse(){ if(location.hash !== '#merch') return; const t0 = Date.now();
+  const los = () => { const g = document.getElementById('gate');
+    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} if(merDarf()) merOeffnen(); }
+    else if(Date.now() - t0 < 60000) setTimeout(los, 400); };
+  los(); }
+window.addEventListener('hashchange', merAusAdresse);
+{ const _si147 = svInit; svInit = function(){ const r = _si147.apply(this, arguments); merAusAdresse(); return r; }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Merchandise (0.99.207): Unterreiter wie im Bildarchiv (.ba-sichten aus svm140.css) */\n.mer-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */

@@ -198,7 +198,7 @@ function pdForm(d,vor){
 (function(){ try{ const s=document.createElement('style'); s.id='svm55css'; s.textContent="/* Sportzentrale Beta 0.57 · Pitch-Decks */\n.pd-kopf{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;}\n.pd-kopf>div{flex:1 1 260px;min-width:0;}\n.pd-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;}\n.pd-kk{position:relative;overflow:hidden;padding:12px 14px 16px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);}\n.pd-kk b{display:block;font-size:24px;font-weight:800;}\n.pd-kk b small{font-size:13px;color:var(--ink3);font-weight:600;}\n.pd-kk span{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px;}\n.pd-kk i{position:absolute;left:0;bottom:0;height:4px;background:linear-gradient(90deg,#2f6bff,#18b1fc);}\n.pd-kk.eng{border-color:rgba(247,113,28,.5);}\n.pd-kk.eng b{color:#f7a35c;}\n.pd-kk.eng i{background:#f7711c;}\n.pd-a{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line2);}\n.pd-a>div:first-child{flex:1 1 240px;min-width:0;}\n.pd-a b{font-size:14.5px;}\n.pd-a small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px;line-height:1.4;}\n.pd-a.antrag b{color:#4ade80;}\n.pd-ak{display:flex;gap:6px;flex:none;}\n.pd-as{font-style:normal;font-weight:700;}\n.pd-as.s-fehler{color:#f87171;}\n.pd-as.s-versendet,.pd-as.s-uebernommen{color:#4ade80;}\n.pd-l{display:flex;flex-direction:column;gap:0;}\n.pd-d.aus{opacity:.6;}\n.pd-dk{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}\n.pd-dk b{font-size:16px;}\n.pd-dk small{display:block;color:var(--ink3);font-size:12.5px;margin-top:3px;}\n.pd-ok{color:#4ade80;font-size:12.5px;}\n.pd-emp{flex:none;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(247,113,28,.16);color:#f7a35c;}\n.pd-dl{display:flex;gap:8px;margin:10px 0;}\n.pd-dl input{flex:1;min-width:0;font-size:12.5px;}\n.pd-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px;}\n.pd-f textarea{width:100%;resize:vertical;}\n.pd-h{margin:16px 0 4px;font-size:15px;}\n.pd-lv{font-size:12.5px;color:var(--ink3);margin:-4px 0 10px;display:flex;align-items:center;gap:10px;}\n.pd-lv img{max-height:56px;max-width:200px;background:#fff;padding:6px;border-radius:8px;}\n#pdBau{margin-left:4px;}\nhtml[data-theme=\"hell\"] body .pd-kk.eng b,html[data-theme=\"hell\"] body .pd-emp{color:#c2560f;}\nhtml[data-theme=\"hell\"] body .pd-a.antrag b,html[data-theme=\"hell\"] body .pd-ok{color:#15803d;}\n/* 0.72: Präsentationen. Kein rohes Linkfeld mehr, ein Hauptknopf (WhatsApp), Station der Firma als Etikett, Weiteres im Mehr-Menü */\n.pd-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;flex:none;}\n.pd-schau svg,.pd-a b svg{width:14px;height:14px;vertical-align:-2px;}\n.pd-akt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;}\n.pd-akt>.btn{min-height:44px!important;}\n.pd-akt>.btn.sm{min-height:40px!important;}\n.pd-mehr{position:relative;margin-left:auto;}\n.pd-mehr summary{list-style:none;display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);cursor:pointer;font-weight:800;color:var(--ink2);}\n.pd-mehr summary::-webkit-details-marker{display:none;}\n.pd-mehr[open]>div{position:absolute;right:0;top:calc(100% + 6px);z-index:8;display:grid;gap:6px;min-width:210px;padding:8px;border-radius:14px;background:var(--surface2,#182033);border:1px solid var(--line);box-shadow:0 14px 34px -14px rgba(0,0,0,.6);}\n.pd-mehr[open]>div .btn{justify-content:flex-start;min-height:44px!important;}\n@media (max-width:420px){ .pd-akt>.pd-wa{flex:1 1 100%;} }\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.59 · Shop-Finanzen
-   - Partner → „Shop-Finanzen“ (Admin, Vorstand, Recht „shop“): Umsatz, Wareneinsatz, Rohertrag, Marge, offene Zahlungen
+   - Kommunikation und Marketing → Merchandise → „Shop-Finanzen“ (seit 0.99.207, vorher im Partner-Bereich; Admin, Vorstand, Recht „shop“): Umsatz, Wareneinsatz, Rohertrag, Marge, offene Zahlungen
    - Monate, Linien, Top-Produkte, Rückvergütung von 11teamsports nach Staffel
    - Hinweise: Positionen ohne Einkaufspreis, Preise nicht nach Hausregel (,96 bzw. ,59 bei BSC)
    - Export für die Buchhaltung als Excel (mehrere Blätter) oder CSV, Sicherungen jetzt anlegen und als Datei laden
@@ -216,13 +216,9 @@ function sfZeitraum(k){ const h=new Date(), y=h.getFullYear();
 const SF_LINIE={mannschaft:'Mannschaft','1896':'1896',merch:'Merch'};
 const SF_MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 
-/* Reiter im Partner-Bereich */
-{ const _sr56=spoRender; spoRender=async function(){ const r=await _sr56.apply(this,arguments);
-  try{ const seg=document.querySelector('#panel-sponsoring .spo-seg'); if(seg&&sfDarf()&&!seg.querySelector('[data-spov="shopfin"]')){ const b=document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.spov='shopfin'; b.textContent='Shop-Finanzen';
-      if(SPO.view==='shopfin')b.classList.add('on'); seg.appendChild(b);
-      b.onclick=()=>{ SPO.view='shopfin'; seg.querySelectorAll('[data-spov]').forEach(x=>x.classList.toggle('on',x===b)); spoBody(); }; } }catch(e){ console.warn('Shop-Finanzen',e); }
-  return r; }; }
-{ const _sb56=spoBody; spoBody=function(){ if(SPO.view==='shopfin'){ const B=document.getElementById('spoB'); if(B)sfRender(B); return; } return _sb56.apply(this,arguments); }; }
+/* Seit 0.99.207 kein Reiter mehr im Partner-Bereich: Die Shop-Finanzen stehen unter Kommunikation und Marketing, Merchandise (svm147.js).
+   sfAn() sagt, ob die Ansicht gerade offen ist. */
+function sfAn(){ return typeof MER !== 'undefined' && typeof svCurTab === 'function' && svCurTab() === 'merch' && MER.sicht === 'shopfin'; }
 
 async function sfLaden(){ if(!SF.von){ [SF.von,SF.bis]=sfZeitraum(SF.zr); } SF.d=await svtRpc('shop_finanzen',{p_von:SF.von,p_bis:SF.bis}); return SF.d; }
 
@@ -230,7 +226,7 @@ async function sfRender(B){
   if(!sfDarf()){ B.innerHTML='<div class="card"><div class="empty">Die Shop-Finanzen sehen Admin, Vorstand und wer den Shop betreut.</div></div>'; return; }
   B.innerHTML='<div class="card"><div class="empty">Lade Shop-Finanzen …</div></div>';
   try{ await sfLaden(); }catch(e){ B.innerHTML=`<div class="card"><div class="empty">⚠️ ${svEsc(e.message||e)}</div></div>`; return; }
-  if(SPO.view!=='shopfin')return;
+  if(!sfAn())return;
   const D=SF.d, K=D.kpi||{}, P=D.partner||{};
   const zr=[['jahr','Dieses Jahr'],['saison','Saison'],['30','30 Tage'],['vorjahr','Vorjahr']];
   const tile=(t,v,s,cls)=>`<div class="sf-t${cls?' '+cls:''}"><span>${t}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;

@@ -1510,7 +1510,7 @@ const S115_BEREICHE = [
   ['Veranstaltungen', ['veranstaltungen', 'helfer']],
   ['Partner',       ['sponsoring', 'foerderung']],
   ['Verein',        ['verein', 'kasse', 'play']],
-  ['Kommunikation', ['studio', 'export']],
+  ['Kommunikation und Marketing', ['studio', 'export']],
   ['Verwaltung',    ['admin', 'pruefung']]
 ];
 const S115 = { offen:null };
@@ -2038,9 +2038,9 @@ const S119_WEG = ['gegner', 'totw'];
 (function(){
   try{
     const i = S115_BEREICHE.findIndex(x => x[0] === 'Spieltag'); if(i >= 0) S115_BEREICHE.splice(i, 1);
-    const k = S115_BEREICHE.find(x => x[0] === 'Kommunikation');
+    const k = S115_BEREICHE.find(x => x[0] === 'Kommunikation und Marketing');
     if(k && !k[1].includes('plakat')){ const j = k[1].indexOf('studio'); k[1].splice(j < 0 ? 0 : j + 1, 0, 'plakat'); }
-    delete N77_GRP['Spieltag']; if(k) N77_GRP['Kommunikation'] = k[1].slice();
+    delete N77_GRP['Spieltag']; if(k) N77_GRP['Kommunikation und Marketing'] = k[1].slice();
     [N77_SEITE, N77_MENUE].forEach(L => { const j = L.indexOf('Spieltag'); if(j >= 0) L.splice(j, 1); });
   }catch(e){ console.warn('Menü ohne Spieltag', e); }
 })();
@@ -2065,7 +2065,7 @@ const S120_GRUPPEN = [
   ['firmen', 'Firmen', ['sponsoren', 'ansprechen', 'decks']],
   ['bausteine', 'Bausteine', ['bausteine']],
   ['flaechen', 'Werbeflächen', ['trikots', 'banden', 'bandencreator', 'stadionheft', 'ausruestung']],
-  ['verwaltung', 'Verwaltung', ['steuerung', 'ablage', 'shopfin']]
+  ['verwaltung', 'Verwaltung', ['steuerung', 'ablage']]
 ];
 // Am Handy steht der kurze Name auf dem Knopf (nur Anzeige, vorgelesen wird der lange)
 const S120_KURZ = { flaechen:'Flächen' };

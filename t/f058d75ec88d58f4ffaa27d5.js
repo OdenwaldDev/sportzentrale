@@ -81,7 +81,7 @@ async function drpRender(B){
   if(!drpDarf()){ B.innerHTML = '<div class="card"><div class="empty">Die Drops sehen Admins und wer den Shop betreut.</div></div>'; return; }
   if(!DRP.d) B.innerHTML = '<div class="card"><div class="empty">Lade Drops …</div></div>';
   try{ await drpLaden(!DRP.drops); DRP.fehler = ''; }catch(e){ DRP.fehler = (e && e.message) || String(e); }
-  if(SPO.view !== 'drops' || !B.isConnected) return;
+  if(!drpAn() || !B.isConnected) return;
   drpZeichnen(B); drpUhr(B); }
 
 function drpZeichnen(B){
@@ -125,10 +125,10 @@ function drpZeichnen(B){
 /* Restzeit läuft mit, alle zwei Minuten kommen neue Bestellungen dazu (nie während ein Fenster offen ist oder jemand tippt) */
 function drpUhr(B){ clearInterval(DRP.uhr);
   DRP.uhr = setInterval(() => {
-    if(SPO.view !== 'drops' || !B.isConnected){ clearInterval(DRP.uhr); return; }
+    if(!drpAn() || !B.isConnected){ clearInterval(DRP.uhr); return; }
     const r = B.querySelector('#drpRest'); if(r && DRP.d && DRP.d.drop){ const S = drpStand(DRP.d.drop); if(S.rest) r.textContent = S.rest; const zb = B.querySelector('#drpZeitBalken'); if(zb){ const pz = drpFortschritt(DRP.d.drop); zb.style.width = pz + '%'; zb.parentElement.setAttribute('aria-valuenow', pz); } }
     if(Date.now() - DRP.geladen > 120000 && !document.hidden && !document.querySelector('#overlay.open') && document.activeElement?.id !== 'drpQ'){
-      DRP.geladen = Date.now(); drpLaden(true).then(() => { if(SPO.view === 'drops' && B.isConnected && !document.querySelector('#overlay.open')) drpZeichnen(B); }).catch(() => {}); }
+      DRP.geladen = Date.now(); drpLaden(true).then(() => { if(drpAn() && B.isConnected && !document.querySelector('#overlay.open')) drpZeichnen(B); }).catch(() => {}); }
   }, 20000); }
 
 async function drpKopieren(txt){
@@ -169,21 +169,14 @@ function drpDetail(key, B){
     f.querySelector('#drpJa').onclick = () => setzen([id], 'storniert'); f.querySelector('#drpNein').onclick = () => { f.hidden = true; }; }));
   const alle = M.querySelector('#drpAlleOk'); if(alle) alle.onclick = () => setzen(t.filter(x => x.status === 'neu').map(x => x.id), 'bestaetigt'); }
 
-/* Reiter im Partner-Bereich (wie die Shop-Finanzen nur für Berechtigte), Gruppe „Übersicht“ */
-if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'start'); if(g && !g[2].includes('drops')) g[2].push('drops'); }
-{ const _sr137 = spoRender; spoRender = async function(){ const r = await _sr137.apply(this, arguments);
-  try{ const seg = document.querySelector('#panel-sponsoring .spo-seg');
-    if(seg && drpDarf() && !seg.querySelector('[data-spov="drops"]')){ const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.spov = 'drops'; b.textContent = 'Drops';
-      if(SPO.view === 'drops') b.classList.add('on');
-      const nach = seg.querySelector('[data-spov="termine"]') || seg.querySelector('[data-spov="zentrale"]'); if(nach && nach.nextSibling) seg.insertBefore(b, nach.nextSibling); else seg.appendChild(b);
-      b.onclick = () => { SPO.view = 'drops'; seg.querySelectorAll('[data-spov]').forEach(x => x.classList.toggle('on', x === b)); spoBody(); }; } }catch(e){ console.warn('Drops', e); }
-  return r; }; }
-{ const _sb137 = spoBody; spoBody = function(){ if(SPO.view === 'drops'){ const B = document.getElementById('spoB'); if(B) drpRender(B); try{ if(typeof s120Zeig === 'function') s120Zeig(); }catch(e){} return; } return _sb137.apply(this, arguments); }; }
+/* Seit 0.99.207 kein Reiter mehr im Partner-Bereich: Die Drops stehen unter Kommunikation und Marketing, Merchandise (svm147.js).
+   drpAn() sagt, ob die Ansicht gerade offen ist. */
+function drpAn(){ return typeof MER !== 'undefined' && typeof svCurTab === 'function' && svCurTab() === 'merch' && MER.sicht === 'drops'; }
 
-/* Adresse #drops (aus der Mitteilung) öffnet den Reiter */
+/* Adresse #drops (aus der Mitteilung) öffnet Merchandise mit den Drops */
 function drpAusAdresse(h){ if(!/^#?drops$/.test(String(h || ''))) return false; const t0 = Date.now();
   const los = () => { const g = document.getElementById('gate');
-    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ if(drpDarf() && typeof n88Partner === 'function') n88Partner('drops'); }
+    if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done') && typeof SVU !== 'undefined' && SVU && SVU.id){ if(drpDarf() && typeof merOeffnen === 'function') merOeffnen('drops'); }
     else if(Date.now() - t0 < 60000) setTimeout(los, 400); };
   los(); return true; }
 if(typeof svZiel === 'function'){ const _z137 = svZiel; svZiel = function(h){ if(drpAusAdresse(h)) return Promise.resolve(true); return _z137.apply(this, arguments); }; }
@@ -195,7 +188,7 @@ if(typeof svzInhalt === 'function'){ const _zi137 = svzInhalt; svzInhalt = async
   if((d.shop === 'vorbestellung' || d.shop === 'drop_abschluss') && drpDarf()) x.knopf = `<button class="btn" type="button" data-drpgo="1">${(typeof SVI === 'function' ? SVI('layers') : '')} Zur Bestellübersicht</button>`;
   return x; }; }
 document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-drpgo]'); if(!b) return;
-  e.preventDefault(); try{ closeOverlay(); }catch(x){} setTimeout(() => { if(typeof n88Partner === 'function') n88Partner('drops'); else { SPO.view = 'drops'; goTab('sponsoring'); } }, 60); });
+  e.preventDefault(); try{ closeOverlay(); }catch(x){} setTimeout(() => { if(typeof merOeffnen === 'function') merOeffnen('drops'); }, 60); });
 
 (function(){var s=document.createElement('style');s.textContent="/* Reiter „Drops“ (svm137.js) */\n.drp-kopf{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-start;}\n.drp-kn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.drp-kn select{min-height:40px;border-radius:12px;padding:0 10px;}\n.drp-lauf{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);}\n.drp-lauf.drp-offen{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drp-lauf.drp-bald{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drp-lauf.drp-vorbei{background:rgba(148,163,196,.12);}\n.drp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 6px;}\n.drp-t{padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:rgba(148,163,196,.06);min-width:0;}\n.drp-t span{display:block;font-size:12.5px;color:var(--ink3);}\n.drp-t b{display:block;font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;}\n.drp-t small{display:block;font-size:12px;color:var(--ink3);margin-top:3px;line-height:1.35;}\n.drp-t.drp-warn{border-color:rgba(234,179,8,.55);}\n.drp-h{margin:18px 0 8px;font-size:15px;}\n.drp-grn{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}\n.drp-gr h4{margin:0 0 6px;font-size:13px;color:var(--ink3);font-weight:700;}\n.drp-gr h4 span{float:right;font-variant-numeric:tabular-nums;}\n.drp-tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}\n.drp-tab th{text-align:left;width:64px;padding:5px 0;font-weight:700;}\n.drp-tab td{padding:5px 0;display:flex;align-items:center;gap:8px;}\n.drp-tab td b{min-width:28px;text-align:right;}\n.drp-bar{display:block;height:10px;border-radius:6px;background:var(--acc,#f59e0b);width:var(--w);max-width:calc(100% - 40px);}\n.drp-tab tfoot th,.drp-tab tfoot td{border-top:1px solid var(--line2);padding-top:7px;}\n.drp-tab tfoot td{justify-content:flex-end;}\n.drp-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;}\n.drp-filter input{flex:1 1 200px;min-height:40px;border-radius:12px;padding:0 12px;}\n.drp-chips{display:flex;flex-wrap:wrap;gap:6px;}\n.drp-liste{display:flex;flex-direction:column;gap:6px;}\n.drp-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drp-z:hover{background:rgba(148,163,196,.12);}\n.drp-z-k{flex:1 1 auto;min-width:0;}\n.drp-z-k b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drp-z-k small{display:block;color:var(--ink3);font-size:12px;}\n.drp-z-t{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n.drp-z-t i{font-style:normal;font-weight:700;font-size:12.5px;padding:2px 8px;border-radius:8px;border:1px solid var(--line2);}\n.drp-z-t i.weg{text-decoration:line-through;opacity:.55;}\n.drp-st{font-size:12px;color:var(--ink3);min-width:74px;text-align:right;}\n.drp-z.drp-neu .drp-st{color:#eab308;font-weight:700;}\n.drp-z.drp-storniert{opacity:.6;}\n.drp-sheet .drp-adr{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:8px 0 14px;padding:12px;border-radius:14px;border:1px solid var(--line2);line-height:1.5;word-break:break-word;}\n.drp-teile{display:flex;flex-direction:column;gap:8px;}\n.drp-teil{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.drp-teil small{display:block;color:var(--ink3);font-size:12px;}\n.drp-frage{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);}\n.drp-frage .btnrow{margin-top:8px;}\n.drp-txt{width:100%;font:13px/1.45 ui-monospace,monospace;}\n@media (max-width:560px){ .drp-z{flex-wrap:wrap;} .drp-z-t{justify-content:flex-start;} .drp-st{min-width:0;} }\n.drp-teil .chip.on{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.65);font-weight:800;}\n.drp-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px;text-align:right}\n.drp-t.drp-gut{border-color:rgba(34,197,94,.5)}\n.drp-t small br{display:block}\n@media (max-width:560px){ .drp-z-eur{order:3;min-width:0} }\n\n.drp-ti{display:flex;align-items:center;gap:8px;}.drp-ti svg{width:20px;height:20px;flex:none;}\n.drp-zeit{height:6px;border-radius:999px;background:rgba(148,163,196,.2);margin-top:8px;overflow:hidden;max-width:360px;}\n.drp-zeit i{display:block;height:100%;border-radius:999px;background:var(--acc,#f59e0b);transition:width .6s ease-out;}\n.drp .btn svg,.drp-kn .btn svg,[data-drpgo] svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;}\n";document.head.appendChild(s);})();
 /* =====================================================================
@@ -383,8 +376,8 @@ const baLesen = () => !!(BA.darf && BA.darf.lesen), baSchreiben = () => !!(BA.da
 try{ SV_PAGES.bildarchiv = ['Bildarchiv', 'Fotos suchen, beschreiben und für Heft und Spieltag bereitlegen']; SV_TBL.bildarchiv = ['camera', 'Bilder']; }catch(e){}
 // Menü: Kommunikation, hinter Studio und Spieltagsstudio. N77_GRP ist eine Kopie von S115_BEREICHE (svm115, svm119), darum beide.
 const baHinter = L => { if(!L || L.includes('bildarchiv')) return; const i = Math.max(L.indexOf('studio'), L.indexOf('plakat')); L.splice(i < 0 ? L.length : i + 1, 0, 'bildarchiv'); };
-try{ baHinter(N77_GRP.Kommunikation || N77_GRP.Werkzeuge); }catch(e){}
-try{ const K = S115_BEREICHE.find(x => x[0] === 'Kommunikation'); if(K) baHinter(K[1]); }catch(e){}
+try{ baHinter(N77_GRP['Kommunikation und Marketing'] || N77_GRP.Kommunikation || N77_GRP.Werkzeuge); }catch(e){}
+try{ const K = S115_BEREICHE.find(x => x[0] === 'Kommunikation und Marketing' || x[0] === 'Kommunikation'); if(K) baHinter(K[1]); }catch(e){}
 { const _ta140 = svTabAllowed; svTabAllowed = function(t){ return t === 'bildarchiv' ? (baLesen() || baLayDarf()) : _ta140.apply(this, arguments); }; }
 { const _gt140 = goTab; goTab = function(tab){ const war = svCurTab(), r = _gt140.apply(this, arguments);
     try{ if(svCurTab() === 'bildarchiv' && war !== 'bildarchiv'){ if(!baLesen() && baLayDarf()) BA.sicht = 'layouts'; baRender(); baDarfLaden().then(() => baFrisch()); } }catch(e){ console.warn('Bildarchiv', e); } return r; }; }
