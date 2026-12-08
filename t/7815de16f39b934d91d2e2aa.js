@@ -167,7 +167,11 @@ function svtPanel(){ let P=document.getElementById('panel-teams'); if(P)return P
 { const _gt=goTab; goTab=function(tab){ if(tab==='teams')svtPanel(); const r=_gt.apply(this,arguments); try{ if(svCurTab()==='teams')svtRender(); }catch(e){ console.warn('Teams',e); } return r; }; }
 function svtOpen(id){ SVT.team=id; SVT.view=null; SVT.t=0; goTab('teams'); }
 
-async function svtLoad(force){
+// 0.99.219: Lief schon ein Laden (z.B. beim Öffnen über svtOpen), kam das zweite sofort zurück und der Kader stand leer da. Jetzt wartet es.
+async function svtLoad(force){ if(!SVT.team)return;
+  while(SVT._p){ await SVT._p; if(SVT.t&&SVT._k===SVT.team+SVT.saison)return; }
+  SVT._p=svtLoad0(force); try{ await SVT._p; }finally{ SVT._p=null; } }
+async function svtLoad0(force){
   if(!SVT.team)return; if(SVT.busy)return; if(!force&&SVT.t&&Date.now()-SVT.t<30000&&SVT._k===SVT.team+SVT.saison)return;
   SVT.busy=true;
   try{
@@ -250,7 +254,7 @@ function svtKader(B){
           <td class="${warn?'svt-warn':''}">${svtPct(s.quote)}${s.ohne>=3?` <span class="svt-tag r" title="unentschuldigt">${s.ohne}× o.G.</span>`:''}</td>
           ${mini?'':`<td>${s.einsatz||''}</td><td>${s.tore||''}</td><td>${svtEinChip(s.avg)}</td>`}</tr>`; }).join('')}</tbody></table></div>`
       :`<div class="empty">Noch niemand im Kader. Leg ${mini?'die Kinder':'die Spieler'} an oder übernimm sie aus der Vorsaison.</div>`}
-    <p class="note small">Nur Namen, Jahrgang und Sportliches. Keine Telefonnummern oder Mails von Kindern.</p></div>`;
+    <p class="note small">Nur Namen, Jahrgang und Sportliches. Keine Telefonnummern von Kindern. Eine Mail nur für das eigene App-Konto, mit Einwilligung der Eltern.</p></div>`;
   B.querySelectorAll('[data-svtp]').forEach(r=>r.onclick=()=>svtSpielerModal(r.dataset.svtp));
   B.querySelector('#svtNeu').onclick=()=>svtSpielerForm(null);
   B.querySelector('#svtAuf').onclick=svtAufruecken;

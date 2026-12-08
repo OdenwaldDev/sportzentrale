@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.218', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.219', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15177,7 +15177,11 @@ function svtPanel(){ let P=document.getElementById('panel-teams'); if(P)return P
 { const _gt=goTab; goTab=function(tab){ if(tab==='teams')svtPanel(); const r=_gt.apply(this,arguments); try{ if(svCurTab()==='teams')svtRender(); }catch(e){ console.warn('Teams',e); } return r; }; }
 function svtOpen(id){ SVT.team=id; SVT.view=null; SVT.t=0; goTab('teams'); }
 
-async function svtLoad(force){
+// 0.99.219: Lief schon ein Laden (z.B. beim Öffnen über svtOpen), kam das zweite sofort zurück und der Kader stand leer da. Jetzt wartet es.
+async function svtLoad(force){ if(!SVT.team)return;
+  while(SVT._p){ await SVT._p; if(SVT.t&&SVT._k===SVT.team+SVT.saison)return; }
+  SVT._p=svtLoad0(force); try{ await SVT._p; }finally{ SVT._p=null; } }
+async function svtLoad0(force){
   if(!SVT.team)return; if(SVT.busy)return; if(!force&&SVT.t&&Date.now()-SVT.t<30000&&SVT._k===SVT.team+SVT.saison)return;
   SVT.busy=true;
   try{
@@ -15260,7 +15264,7 @@ function svtKader(B){
           <td class="${warn?'svt-warn':''}">${svtPct(s.quote)}${s.ohne>=3?` <span class="svt-tag r" title="unentschuldigt">${s.ohne}× o.G.</span>`:''}</td>
           ${mini?'':`<td>${s.einsatz||''}</td><td>${s.tore||''}</td><td>${svtEinChip(s.avg)}</td>`}</tr>`; }).join('')}</tbody></table></div>`
       :`<div class="empty">Noch niemand im Kader. Leg ${mini?'die Kinder':'die Spieler'} an oder übernimm sie aus der Vorsaison.</div>`}
-    <p class="note small">Nur Namen, Jahrgang und Sportliches. Keine Telefonnummern oder Mails von Kindern.</p></div>`;
+    <p class="note small">Nur Namen, Jahrgang und Sportliches. Keine Telefonnummern von Kindern. Eine Mail nur für das eigene App-Konto, mit Einwilligung der Eltern.</p></div>`;
   B.querySelectorAll('[data-svtp]').forEach(r=>r.onclick=()=>svtSpielerModal(r.dataset.svtp));
   B.querySelector('#svtNeu').onclick=()=>svtSpielerForm(null);
   B.querySelector('#svtAuf').onclick=svtAufruecken;
@@ -18912,6 +18916,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.219',v:'0.99.219',datum:'2026-12-08',titel:'Jugend: Kinder bekommen ein eigenes App-Konto',kurz:'Jugendtrainer laden die Kinder ihres Kaders in die App ein. Vorher unterschreiben die Eltern die Einwilligung, wir legen sie für jedes Kind ab. Das Kind sieht nur die Termine seiner Mannschaft und sagt selbst zu oder ab.',punkte:[{ic:'i',r:'team',t:'In die App einladen',d:'Im Teambereich in der Akte eines Kindes: „In die App einladen“. Es entsteht ein Link für die Eltern, der 30 Tage gilt. Im Kader steht bei jedem Kind, wie weit es ist.'},{ic:'i',r:'team',t:'Einwilligung der Eltern',d:'Die Eltern öffnen den Link ohne Anmeldung, lesen, was gespeichert wird, bestätigen zwei Punkte und unterschreiben am Handy. Erst dann entsteht das Konto. Die Einwilligung lässt sich in der Akte ansehen und als Datei sichern.'},{ic:'i',t:'Für die Kinder',d:'Startseite und „Meine Mannschaft“ zeigen die Termine der eigenen Mannschaft für sechs Wochen. „Dabei“ oder „Kann nicht“ mit Grund, das Trainerteam sieht es sofort.'}]},
   {id:'0.99.218',v:'0.99.218',datum:'2026-12-08',titel:'Partner: Rechnung sofort im Angebot, Vertrag vorab prüfen',kurz:'Die Wahl „Rechnung sofort“ reist jetzt mit dem Angebot zur Firma. Im Termin lässt sich der Vertrag vor dem Versand prüfen.',punkte:[{ic:'i',r:'team',t:'Rechnung sofort bleibt im Angebot',d:'Schaltet ihr im Termin „Rechnung sofort“ an, sieht die Firma das auf ihrem eigenen Gerät genauso im Vertrag. Vorher galt der Schalter nur auf dem Gerät, auf dem er gesetzt wurde, und die Firma bekam August.'},{ic:'i',r:'team',t:'Vertrag vorab prüfen',d:'Unter „Angebot an Partner senden“ klappt ihr den Vertrag auf, so wie ihn die Firma unterschreibt: Laufzeit, wann die Rechnung kommt, alle Bedingungen.'}]},
   {id:'0.99.217',v:'0.99.217',datum:'2026-12-08',titel:'Drops: eigenes Konto der Abteilung',kurz:'Geld für Drops wie den Sweater geht auf das Konto der Abteilung bei der Volksbank Kurpfalz, Partner bleiben beim Gesamtverein.',punkte:[{ic:'i',r:'team',t:'Konto für Drops und Extra-Sachen',d:'In der Steuerung unter Vereinsdaten gibt es einen eigenen Abschnitt für das Konto der Abteilung. Drop-Rechnungen, Erinnerungen und das PDF nennen nur noch dieses Konto.'},{ic:'i',r:'team',t:'Partner bleiben beim Gesamtverein',d:'Rechnungen an Partner laufen weiter über das Konto des Gesamtvereins. Fehlt das Konto für Drops, verschickt die App keine Drop-Rechnung und sagt, wo es fehlt.'}]},
   {id:'0.99.216',v:'0.99.216',datum:'2026-12-07',titel:'Partner: Neues Konzept erst mit allen Unterschriften',kurz:'Eine Firma steht erst im Neuen Konzept, wenn auch der Verein gegengezeichnet hat.',punkte:[{ic:'i',r:'team',t:'Erst mit Gegenzeichnung',d:'Im Filter „Neues Konzept“ stehen nur Firmen, deren Vertrag beide Seiten unterschrieben haben. Hat nur die Firma unterschrieben, steht sie noch unter „Unterwegs“ oder „Alte Struktur“, bis der Verein gegenzeichnet.'}]},
@@ -44977,6 +44982,154 @@ if(typeof drpZeichnen === 'function'){
       drzAbschnitt(B); }catch(e){ console.warn('Drop-Zahlung', e); } }; }
 
 (function(){var s=document.createElement('style');s.textContent="/* 0.99.211 · Drop: Zahlung im Reiter Drops (svm148.js) */\n.drz{display:block;}\n.drz-modus-z{margin:0 0 4px;max-width:70ch;}\n.drz-modus{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;border:1px solid var(--line2);margin-right:4px;}\n.drz-modus.drz-frei{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drz-modus.drz-test{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drz-modus.drz-zu{background:rgba(148,163,196,.12);}\n.drz-send{margin:4px 0 8px;}\n.drz-send .btn[disabled]{opacity:.5;cursor:not-allowed;}\n.drz-n{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:rgba(148,163,196,.22);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}\n.drz-filter{margin:8px 0;}\n.drz-z{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,196,.05);color:inherit;font:inherit;cursor:pointer;min-height:48px;}\n.drz-z-k{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}\n.drz-z-k b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.drz-z-k small{color:var(--ink3);font-size:12.5px;}\n.drz-z-eur{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}\n.drz-st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line2);white-space:nowrap;}\n.drz-bezahlt .drz-st,.drz-st.drz-bezahlt{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);}\n.drz-offen .drz-st,.drz-st.drz-offen{background:rgba(234,179,8,.14);border-color:rgba(234,179,8,.45);}\n.drz-storniert{opacity:.6;}\n.drz-marken{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}\n.drz-marken i{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:rgba(148,163,196,.14);color:var(--ink2);}\n.drz-marken i.leer{background:none;padding:0;color:var(--ink3);font-weight:600;}\n.drz-marken i.fehl{background:rgba(239,68,68,.16);color:inherit;}\n.drz-verlauf{margin:0 0 8px;padding-left:18px;font-size:13.5px;line-height:1.5;}\n.drz-verlauf .fehl{color:#c2410c;}\n.drz-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}\n.drz-form label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--ink2);}\n.drz-form .drz-notiz{grid-column:1/-1;}\n.drz-form select,.drz-form input{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--card,#fff);color:inherit;width:100%;box-sizing:border-box;}\n.drz-hinweis{margin:8px 0 0;max-width:62ch;}\n@media (max-width:560px){.drz-z{flex-wrap:wrap;}.drz-z-k{flex-basis:100%;}}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Beta 0.99.219 · Jugendspieler in der App (295_jugend_konten.sql, eltern.html, admin-users Aktion jugend_einwilligung)
+   Albert, 08.12.2026: „Jugendtrainer dürfen ihre Jungs einladen.“ Das Kind bekommt ein eigenes Konto, die Eltern
+   unterschreiben vorher die Einwilligung, und wir legen sie für jedes Kind ab. Sichtbar ist nur die eigene Mannschaft.
+   - Trainer: in der Akte eines Kindes (Teambereich, svm24) „In die App einladen“. Es entsteht ein Link für die Eltern
+     (eltern.html), der 30 Tage gilt. Im Kader steht je Kind, wie weit es ist. Die abgelegte Einwilligung lässt sich ansehen
+     und als Datei sichern.
+   - Kind (Rolle Spieler mit profiles.jugend_spieler): Startseite und „Meine Mannschaft“ zeigen nur die Termine der eigenen
+     Mannschaft für sechs Wochen, mit Zusage und Absage. Kalender, Spielerkonto und alles andere sind ausgeblendet.
+   Ob ein Konto ein Kinderkonto ist, merkt sich das Gerät je Konto (sv_jkind:<id>), damit Tab-Leiste und Startseite gleich
+   beim Start stimmen. Die Rechte prüft immer die Datenbank.
+   ===================================================================== */
+const JK = { d:null, am:0, laeuft:null, stand:{}, standAm:{} };
+const jkE = v => svEsc(v == null ? '' : String(v));
+const JK_GRUND = [['krank', 'krank'], ['verletzt', 'verletzt'], ['schule', 'Schule'], ['urlaub', 'Urlaub'], ['privat', 'privat'], ['ohne', 'ohne Grund']];
+const JK_ART = { training:'Training', spiel:'Spiel', turnier:'Turnier', sonst:'Termin' };
+function jkKey(){ try{ return 'sv_jkind:' + ((SVU && SVU.id) || ''); }catch(e){ return 'sv_jkind:'; } }
+function jkIstKind(){ try{ return svRole() === 'spieler' && localStorage.getItem(jkKey()) === '1'; }catch(e){ return false; } }
+function jkTag(d){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if(!m) return String(d || '');
+  const t = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0); const diff = Math.round((t - h) / 864e5);
+  return (diff === 0 ? 'Heute' : diff === 1 ? 'Morgen' : ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][t.getDay()] + ', ' + m[3] + '.' + m[2] + '.'); }
+function jkCss(){ if(document.getElementById('svm149css2')) return; const s = document.createElement('style'); s.id = 'svm149css2'; s.textContent = '#panel-meinteam.jk-an .mt-wrap{display:none}'; document.head.appendChild(s); }
+
+/* ---------- Kinderkonto: Navigation und Startseite ---------- */
+function jkAnwenden(){ if(!jkIstKind()) return;
+  try{ HT_ROLLE.spieler = { h:'Für dich', z:['meinteam'] }; SV_TABBAR.spieler = ['home', 'meinteam']; }catch(e){}
+  try{ HT_TEXT.meinteam = 'Termine, Zu- und Absagen'; SV_PAGES.meinteam = ['Meine Mannschaft', 'Termine der Mannschaft, Zu- und Absagen']; }catch(e){}
+  try{ MT100_TABS.spieler = ['home', 'meinteam']; }catch(e){}
+  try{ HZ_SICHT.jugendkind = { a:['jkHome', 'frKarte', 'svRemind'], b:[], c:[], d:[], e:[],
+      weg:['sk96Karte', 'kalHome', 'szHome', 'spHome', 'sptHome', 'kbHome', 'svCockpit', 'trHome', 'sc2Home', 'e95Karte', 'prioHeute', 'shHome', 'ogHome', 'svrMeine', 'ablHeute', 'svHeute', 'appStore', 'o1karte'], listen:false }; }catch(e){} }
+if(typeof hzSicht === 'function'){ const _hz149 = hzSicht; hzSicht = function(){ return jkIstKind() ? 'jugendkind' : _hz149.apply(this, arguments); }; }
+jkAnwenden();
+
+async function jkLaden(neu){ if(JK.laeuft) return JK.laeuft; if(JK.d && !neu && Date.now() - JK.am < 60000) return JK.d;
+  JK.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('jugend_mein_team'); if(error) throw error; JK.d = data || { ok:false }; }
+    catch(e){ JK.d = JK.d || { ok:false, grund:'fehler' }; } JK.am = Date.now(); JK.laeuft = null; return JK.d; })();
+  return JK.laeuft; }
+
+function jkTerminHtml(t, kurz){
+  const was = (JK_ART[t.art] || 'Termin') + (t.gegner ? (t.heim === false ? ' bei ' : ' gegen ') + t.gegner : t.titel ? ': ' + t.titel : '');
+  const st = t.abgesagt ? '<span class="jk-st weg">Fällt aus</span>' : t.antwort === 'ja' ? '<span class="jk-st ja">Du bist dabei</span>'
+    : t.antwort === 'nein' ? `<span class="jk-st nein">Abgesagt${t.grund && t.grund !== 'ohne' ? ', ' + jkE((JK_GRUND.find(g => g[0] === t.grund) || [, t.grund])[1]) : ''}</span>` : '<span class="jk-st offen">Noch offen</span>';
+  return `<div class="jk-t" data-jkt="${jkE(t.id)}"><div class="jk-k"><b>${jkE(jkTag(t.datum))}${t.zeit ? ' · ' + jkE(String(t.zeit).slice(0, 5)) + ' Uhr' : ''}</b><span>${jkE(was)}</span>${t.ort && !kurz ? `<small>${jkE(t.ort)}</small>` : ''}${st}</div>
+    ${t.abgesagt ? '' : `<div class="jk-b"><button type="button" class="jk-ja${t.antwort === 'ja' ? ' an' : ''}" data-jka="ja" aria-pressed="${t.antwort === 'ja'}">Dabei</button><button type="button" class="jk-nein${t.antwort === 'nein' ? ' an' : ''}" data-jka="nein" aria-pressed="${t.antwort === 'nein'}">Kann nicht</button></div>`}</div>`; }
+
+function jkBinden(W){
+  W.querySelectorAll('[data-jkt] [data-jka]').forEach(b => b.onclick = async () => { const z = b.closest('[data-jkt]'), id = z.dataset.jkt, a = b.dataset.jka;
+    if(a === 'nein'){ jkGrund(z, id); return; } await jkAntwort(id, 'ja', null); }); }
+function jkGrund(z, id){ if(z.querySelector('.jk-g')) return;
+  z.insertAdjacentHTML('beforeend', `<div class="jk-g" role="group" aria-label="Warum kannst du nicht?"><span>Warum?</span>${JK_GRUND.map(g => `<button type="button" data-jkg="${g[0]}">${jkE(g[1])}</button>`).join('')}</div>`);
+  z.querySelectorAll('[data-jkg]').forEach(b => b.onclick = () => jkAntwort(id, 'nein', b.dataset.jkg)); }
+async function jkAntwort(id, a, g){
+  try{ const { error } = await SVB.sb.rpc('jugend_antwort', { p_termin:id, p_antwort:a, p_grund:g }); if(error) throw error;
+    const t = ((JK.d && JK.d.termine) || []).find(x => x.id === id); if(t){ t.antwort = a; t.grund = g; }
+    kToast(a === 'ja' ? 'Zugesagt. Bis dann!' : 'Abgesagt. Dein Trainer sieht es.'); jkZeichnen(); }
+  catch(e){ kToast(String((e && e.message) || e)); } }
+
+function jkZeichnen(){ jkKarte(); if(typeof svCurTab === 'function' && svCurTab() === 'meinteam') jkSeite(); }
+function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementById('panel-home'); if(!home) return; const d = JK.d;
+  let k = document.getElementById('jkHome');
+  if(!k){ k = document.createElement('section'); k.id = 'jkHome'; k.className = 'card jk'; k.setAttribute('aria-label', 'Deine Termine'); }
+  const hello = document.getElementById('svHello'), soll = (hello && hello.parentNode === home) ? hello.nextSibling : home.firstChild; if(soll !== k && k.parentNode !== home) home.insertBefore(k, soll);
+  if(!d){ k.innerHTML = '<h3>Deine Termine</h3><p class="note">Lädt …</p>'; return; }
+  if(!d.ok){ k.innerHTML = `<h3>Deine Mannschaft</h3><p class="note">${d.grund === 'kein_team' ? 'Du stehst gerade in keinem Kader. Sag deinem Trainer Bescheid.' : 'Gerade lässt sich nichts laden. Bitte später nochmal.'}</p>`; return; }
+  const T = (d.termine || []).filter(t => !t.abgesagt).slice(0, 3);
+  k.innerHTML = `<h3>Hallo ${jkE(d.vorname)}, ${jkE(d.mannschaft && d.mannschaft.name)}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an. Dein Trainer trägt die nächsten ein.</p>'}
+    ${(d.termine || []).length > 3 ? '<button type="button" class="btn sm ghost" id="jkAlle">Alle Termine</button>' : ''}`;
+  jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
+  let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
+  if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }
+  if(!d.ok){ W.innerHTML = `<div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_team' ? 'Du stehst gerade in keinem Kader. Sag deinem Trainer Bescheid.' : 'Gerade lässt sich nichts laden. Bitte später nochmal.'}</p></div>`; return; }
+  const tr = (d.trainer || []).map(x => jkE(x.name) + (x.funktion === 'haupttrainer' ? ' (Trainer)' : x.funktion === 'co' ? ' (Co-Trainer)' : x.funktion === 'betreuer' ? ' (Betreuer)' : '')).join(', ');
+  W.innerHTML = `<div class="card"><h3>${jkE(d.mannschaft && d.mannschaft.name)}</h3>${tr ? `<p class="note">Trainerteam: ${tr}</p>` : ''}</div>
+    <div class="card"><h3>Termine der nächsten sechs Wochen</h3>${(d.termine || []).length ? `<div class="jk-l">${d.termine.map(t => jkTerminHtml(t, false)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
+      <p class="note" style="margin-top:10px">Sag bitte rechtzeitig ab, wenn du nicht kannst. Deine Zu- und Absagen sieht nur dein Trainerteam.</p></div>`;
+  jkBinden(W); }
+if(typeof mt100Oeffnen === 'function'){ const _mo149 = mt100Oeffnen; mt100Oeffnen = async function(){ if(!jkIstKind()) return _mo149.apply(this, arguments); jkSeite(); await jkLaden(true); jkSeite(); }; }
+if(typeof svCockpit === 'function'){ const _ck149 = svCockpit; svCockpit = function(){ const r = _ck149.apply(this, arguments); try{ if(jkIstKind()){ jkKarte(); jkLaden().then(jkKarte); } }catch(e){} return r; }; }
+
+async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) return; const vorher = jkIstKind();
+    const d = await jkLaden(true); const kind = !!(d && (d.ok || d.grund === 'kein_team'));
+    if(d && d.grund === 'fehler') return;
+    try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
+    if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
+    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
+try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
+
+/* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */
+const jkJugend = m => !!m && !['h1', 'h2'].includes(m);
+async function jkStand(m, neu){ if(!jkJugend(m)) return {}; if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
+  try{ const { data, error } = await SVB.sb.rpc('jugend_einladungen_stand', { p_m:m }); if(error) throw error;
+    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ JK.stand[m] = JK.stand[m] || {}; }
+  return JK.stand[m]; }
+function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
+  if(x.konto) return x.konto.angemeldet ? ['ok', 'In der App'] : ['halb', 'Einwilligung da, noch nicht angemeldet'];
+  const e = x.einladung; if(!e) return ['', 'Nicht eingeladen'];
+  if(e.abgelaufen) return ['alt', 'Link abgelaufen'];
+  return ['offen', e.geoeffnet ? 'Eltern haben den Link geöffnet' : 'Eingeladen, wartet auf die Eltern']; }
+function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
+function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
+
+if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
+        // Tabelle am Rechner, Karten am Handy (svm25)
+        B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
+          const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}
+    return r; }; }
+
+if(typeof svtSpielerModal === 'function'){ const _sm149 = svtSpielerModal; svtSpielerModal = async function(sid){ const p = _sm149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)){ const M = document.getElementById('modal'), br = M && M.querySelector('.btnrow');
+        if(br && !M.querySelector('#jkBox')){ br.insertAdjacentHTML('afterend', '<div class="jk-box" id="jkBox"><p class="note">Lade App-Stand …</p></div>'); jkBox(sid, m); } } }catch(e){}
+    return p; }; }
+async function jkBox(sid, m, neu){ const B = document.getElementById('jkBox'); if(!B) return; const k = (SVT.K || []).find(x => x.spieler === sid), v = (k && k.vereinsspieler) || {};
+  const S = await jkStand(m, neu), x = S[sid], st = jkStufe(x); if(!document.getElementById('jkBox')) return;
+  const e = x && x.einladung;
+  B.innerHTML = `<h4 class="svt-h4">${SVI('phone')} Eigene App</h4><p class="note"><span class="jk-dot jk-${st[0] || 'nein'}"></span> ${jkE(st[1])}${e && !x.konto ? ` · eingeladen am ${new Date(e.am).toLocaleDateString('de-DE')}` : ''}${x && x.konto && e && e.eltern ? ` · Einwilligung von ${jkE(e.eltern)}` : ''}</p>
+    <div class="btnrow">${x && x.konto ? `<button class="btn sm ghost" id="jkEw" type="button">${SVI('shield')} Einwilligung ansehen</button>`
+      : `<button class="btn sm" id="jkNeu" type="button">${SVI('send')} ${e && !e.abgelaufen ? 'Neuen Link' : 'In die App einladen'}</button>${e && !e.abgelaufen ? '<button class="btn sm ghost" id="jkWeg" type="button">Einladung zurückziehen</button>' : ''}`}</div>
+    <div id="jkForm"></div>`;
+  const ew = B.querySelector('#jkEw'); if(ew) ew.onclick = () => jkEinwilligung(sid, v);
+  const wg = B.querySelector('#jkWeg'); if(wg) wg.onclick = async () => { try{ const { error } = await SVB.sb.rpc('jugend_einladung_zurueck', { p_spieler:sid, p_m:m }); if(error) throw error; kToast('Der Link gilt nicht mehr.'); jkBox(sid, m, true); }catch(err){ kToast(String(err.message || err)); } };
+  const nu = B.querySelector('#jkNeu'); if(nu) nu.onclick = () => { const F = B.querySelector('#jkForm');
+    F.innerHTML = `<p class="note">${jkE(v.vorname || 'Das Kind')} bekommt ein eigenes Konto und sieht nur die Termine der Mannschaft. Vorher unterschreiben die Eltern über einen Link die Einwilligung, die wir für jedes Kind ablegen.</p>
+      <label class="jk-f">E-Mail der Eltern (freiwillig, wird im Formular vorausgefüllt)<input type="email" id="jkMail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de"></label>
+      <div class="btnrow"><button class="btn sm" id="jkLos" type="button">Link für die Eltern erstellen</button></div>`;
+    F.querySelector('#jkLos').onclick = async () => { const b = F.querySelector('#jkLos'); b.disabled = true;
+      try{ const { data, error } = await SVB.sb.rpc('jugend_einladen', { p_spieler:sid, p_m:m, p_eltern_mail:F.querySelector('#jkMail').value || null }); if(error) throw error;
+        const link = jkLink(data.token), txt = jkText(v.vorname || 'Euer Kind', link, data.gueltig_bis);
+        F.innerHTML = `<div class="linkbox"><code>${jkE(link)}</code><div class="btnrow"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp an die Eltern</a><button class="btn ghost" id="jkKo" type="button">${SVI('copy')} Text kopieren</button></div>
+          <p class="note small">Der Link gilt 30 Tage und nur für ${jkE(v.vorname || 'dieses Kind')}. Ein neuer Link macht den alten ungültig.</p></div>`;
+        F.querySelector('#jkKo').onclick = () => kCopy(txt); JK.standAm[m] = 0; jkStand(m, true); }
+      catch(err){ b.disabled = false; kToast(String(err.message || err)); } }; }; }
+
+async function jkEinwilligung(sid, v){
+  let d = null; try{ const r = await SVB.sb.rpc('jugend_einwilligung_zeigen', { p_spieler:sid }); if(r.error) throw r.error; d = r.data; }catch(e){ kToast(String(e.message || e)); return; }
+  if(!d){ kToast('Für dieses Kind ist keine Einwilligung abgelegt.'); return; }
+  const T = d.text || {}, am = new Date(d.am).toLocaleString('de-DE', { dateStyle:'long', timeStyle:'short' });
+  const html = `<h2 style="margin:0 0 6px">${jkE(T.titel)}</h2><p class="note">Fassung ${jkE(d.fassung)} · abgelegt am ${jkE(am)}</p>
+    ${(T.absaetze || []).map(a => `<p>${jkE(a)}</p>`).join('')}<ul>${(T.haken || []).map(h => `<li>${jkE(h)} <b>bestätigt</b></li>`).join('')}</ul>
+    <p><b>Kind:</b> ${jkE(d.kind)} (${jkE(d.mannschaft)})<br><b>Elternteil:</b> ${jkE(d.eltern_name)}, ${jkE(d.eltern_mail)}<br><b>Anmeldung mit:</b> ${jkE(d.kind_mail)}</p>
+    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p>
+    <p class="note small">Prüfsumme des Textes: ${jkE(d.text_sha256)}</p>`;
+  const M = svModal(`<div class="jk-doc">${html}</div><div class="btnrow"><button class="btn" id="jkDl" type="button">${SVI('download')} Als Datei sichern</button></div>`);
+  M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], { type:'text/html' })); a.download = 'Einwilligung ' + String(d.kind || 'Kind').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n";document.head.appendChild(s);})();
 (function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
 /* Personal presentation links, functional snapshots and voluntary later-use statistics.
    No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */

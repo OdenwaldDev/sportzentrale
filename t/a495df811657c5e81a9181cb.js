@@ -1,3 +1,85 @@
+if(typeof mt100Oeffnen === 'function'){ const _mo149 = mt100Oeffnen; mt100Oeffnen = async function(){ if(!jkIstKind()) return _mo149.apply(this, arguments); jkSeite(); await jkLaden(true); jkSeite(); }; }
+if(typeof svCockpit === 'function'){ const _ck149 = svCockpit; svCockpit = function(){ const r = _ck149.apply(this, arguments); try{ if(jkIstKind()){ jkKarte(); jkLaden().then(jkKarte); } }catch(e){} return r; }; }
+
+async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) return; const vorher = jkIstKind();
+    const d = await jkLaden(true); const kind = !!(d && (d.ok || d.grund === 'kein_team'));
+    if(d && d.grund === 'fehler') return;
+    try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
+    if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
+    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
+try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
+
+/* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */
+const jkJugend = m => !!m && !['h1', 'h2'].includes(m);
+async function jkStand(m, neu){ if(!jkJugend(m)) return {}; if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
+  try{ const { data, error } = await SVB.sb.rpc('jugend_einladungen_stand', { p_m:m }); if(error) throw error;
+    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ JK.stand[m] = JK.stand[m] || {}; }
+  return JK.stand[m]; }
+function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
+  if(x.konto) return x.konto.angemeldet ? ['ok', 'In der App'] : ['halb', 'Einwilligung da, noch nicht angemeldet'];
+  const e = x.einladung; if(!e) return ['', 'Nicht eingeladen'];
+  if(e.abgelaufen) return ['alt', 'Link abgelaufen'];
+  return ['offen', e.geoeffnet ? 'Eltern haben den Link geöffnet' : 'Eingeladen, wartet auf die Eltern']; }
+function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
+function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
+
+if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
+        // Tabelle am Rechner, Karten am Handy (svm25)
+        B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
+          const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}
+    return r; }; }
+
+if(typeof svtSpielerModal === 'function'){ const _sm149 = svtSpielerModal; svtSpielerModal = async function(sid){ const p = _sm149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)){ const M = document.getElementById('modal'), br = M && M.querySelector('.btnrow');
+        if(br && !M.querySelector('#jkBox')){ br.insertAdjacentHTML('afterend', '<div class="jk-box" id="jkBox"><p class="note">Lade App-Stand …</p></div>'); jkBox(sid, m); } } }catch(e){}
+    return p; }; }
+async function jkBox(sid, m, neu){ const B = document.getElementById('jkBox'); if(!B) return; const k = (SVT.K || []).find(x => x.spieler === sid), v = (k && k.vereinsspieler) || {};
+  const S = await jkStand(m, neu), x = S[sid], st = jkStufe(x); if(!document.getElementById('jkBox')) return;
+  const e = x && x.einladung;
+  B.innerHTML = `<h4 class="svt-h4">${SVI('phone')} Eigene App</h4><p class="note"><span class="jk-dot jk-${st[0] || 'nein'}"></span> ${jkE(st[1])}${e && !x.konto ? ` · eingeladen am ${new Date(e.am).toLocaleDateString('de-DE')}` : ''}${x && x.konto && e && e.eltern ? ` · Einwilligung von ${jkE(e.eltern)}` : ''}</p>
+    <div class="btnrow">${x && x.konto ? `<button class="btn sm ghost" id="jkEw" type="button">${SVI('shield')} Einwilligung ansehen</button>`
+      : `<button class="btn sm" id="jkNeu" type="button">${SVI('send')} ${e && !e.abgelaufen ? 'Neuen Link' : 'In die App einladen'}</button>${e && !e.abgelaufen ? '<button class="btn sm ghost" id="jkWeg" type="button">Einladung zurückziehen</button>' : ''}`}</div>
+    <div id="jkForm"></div>`;
+  const ew = B.querySelector('#jkEw'); if(ew) ew.onclick = () => jkEinwilligung(sid, v);
+  const wg = B.querySelector('#jkWeg'); if(wg) wg.onclick = async () => { try{ const { error } = await SVB.sb.rpc('jugend_einladung_zurueck', { p_spieler:sid, p_m:m }); if(error) throw error; kToast('Der Link gilt nicht mehr.'); jkBox(sid, m, true); }catch(err){ kToast(String(err.message || err)); } };
+  const nu = B.querySelector('#jkNeu'); if(nu) nu.onclick = () => { const F = B.querySelector('#jkForm');
+    F.innerHTML = `<p class="note">${jkE(v.vorname || 'Das Kind')} bekommt ein eigenes Konto und sieht nur die Termine der Mannschaft. Vorher unterschreiben die Eltern über einen Link die Einwilligung, die wir für jedes Kind ablegen.</p>
+      <label class="jk-f">E-Mail der Eltern (freiwillig, wird im Formular vorausgefüllt)<input type="email" id="jkMail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de"></label>
+      <div class="btnrow"><button class="btn sm" id="jkLos" type="button">Link für die Eltern erstellen</button></div>`;
+    F.querySelector('#jkLos').onclick = async () => { const b = F.querySelector('#jkLos'); b.disabled = true;
+      try{ const { data, error } = await SVB.sb.rpc('jugend_einladen', { p_spieler:sid, p_m:m, p_eltern_mail:F.querySelector('#jkMail').value || null }); if(error) throw error;
+        const link = jkLink(data.token), txt = jkText(v.vorname || 'Euer Kind', link, data.gueltig_bis);
+        F.innerHTML = `<div class="linkbox"><code>${jkE(link)}</code><div class="btnrow"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp an die Eltern</a><button class="btn ghost" id="jkKo" type="button">${SVI('copy')} Text kopieren</button></div>
+          <p class="note small">Der Link gilt 30 Tage und nur für ${jkE(v.vorname || 'dieses Kind')}. Ein neuer Link macht den alten ungültig.</p></div>`;
+        F.querySelector('#jkKo').onclick = () => kCopy(txt); JK.standAm[m] = 0; jkStand(m, true); }
+      catch(err){ b.disabled = false; kToast(String(err.message || err)); } }; }; }
+
+async function jkEinwilligung(sid, v){
+  let d = null; try{ const r = await SVB.sb.rpc('jugend_einwilligung_zeigen', { p_spieler:sid }); if(r.error) throw r.error; d = r.data; }catch(e){ kToast(String(e.message || e)); return; }
+  if(!d){ kToast('Für dieses Kind ist keine Einwilligung abgelegt.'); return; }
+  const T = d.text || {}, am = new Date(d.am).toLocaleString('de-DE', { dateStyle:'long', timeStyle:'short' });
+  const html = `<h2 style="margin:0 0 6px">${jkE(T.titel)}</h2><p class="note">Fassung ${jkE(d.fassung)} · abgelegt am ${jkE(am)}</p>
+    ${(T.absaetze || []).map(a => `<p>${jkE(a)}</p>`).join('')}<ul>${(T.haken || []).map(h => `<li>${jkE(h)} <b>bestätigt</b></li>`).join('')}</ul>
+    <p><b>Kind:</b> ${jkE(d.kind)} (${jkE(d.mannschaft)})<br><b>Elternteil:</b> ${jkE(d.eltern_name)}, ${jkE(d.eltern_mail)}<br><b>Anmeldung mit:</b> ${jkE(d.kind_mail)}</p>
+    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p>
+    <p class="note small">Prüfsumme des Textes: ${jkE(d.text_sha256)}</p>`;
+  const M = svModal(`<div class="jk-doc">${html}</div><div class="btnrow"><button class="btn" id="jkDl" type="button">${SVI('download')} Als Datei sichern</button></div>`);
+  M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], { type:'text/html' })); a.download = 'Einwilligung ' + String(d.kind || 'Kind').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }
+
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent=".bd-buehne{position:relative}.bd-bearbeiten{position:absolute;right:14px;bottom:14px;min-height:44px;padding:10px 16px;border:1px solid #d8deeb;border-radius:12px;background:#fff;color:#1d2760;font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 3px 14px #101e3630;cursor:pointer}.bd-bearbeiten:focus-visible,.bd-partner-dialog button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-kundenfreigabe{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:16px;font-size:15px;line-height:1.4}.bd-kundenfreigabe input{width:22px;height:22px;accent-color:#1d2760}.bd-projekt-hinweis{font-size:13px;line-height:1.45;color:#596173;margin:12px 0}.bd-partner-dialog{position:fixed;inset:0;z-index:2147483300;background:#101b35b3;display:grid;place-items:center;padding:16px}.bd-partner-dialog>section{display:flex;flex-direction:column;width:min(1500px,100%);height:calc(100vh - 32px);height:calc(100dvh - 32px);max-height:1100px;overflow:hidden;background:#f5f6f9;border:1px solid #dbe1ee;border-radius:20px;box-shadow:0 24px 90px #050c2660}.bd-partner-dialog header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 20px;background:#fff;border-bottom:1px solid #e0e4ed}.bd-partner-dialog small{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#62708c}.bd-partner-dialog h2{font:700 22px Barlow,system-ui,sans-serif;margin:3px 0;color:#1d2760}.bd-partner-dialog header button{width:44px;height:44px;border:0;border-radius:12px;background:#edf0f7;color:#1d2760;font-size:28px;cursor:pointer}.bd-partner-dialog [data-bd-status]{margin:0;padding:10px 20px;font:500 14px/1.4 Barlow,system-ui,sans-serif;color:#6b3b20;background:#fff4e6}.bd-partner-dialog [data-bd-status]:empty{display:none}.bd-partner-dialog iframe{flex:1;min-height:0;width:100%;border:0;background:#f5f6f9}.bd-partner-dialog [hidden],.bd-kundenfreigabe[hidden],.bd-bearbeiten[hidden]{display:none!important}@media(max-width:600px){.bd-partner-dialog{padding:0}.bd-partner-dialog>section{height:100vh;height:100dvh;max-height:none;border:0;border-radius:0}.bd-partner-dialog header{padding:10px 14px}.bd-bearbeiten{bottom:10px;right:10px}}\n.bd-creator-vorschau{position:relative;aspect-ratio:16/10;min-height:220px;overflow:hidden;border:1px solid #dbe1ee;border-radius:14px;background:#e9eef4}.bd-creator-vorschau canvas{display:block;position:absolute;inset:0;width:100%;height:100%}.bd-creator-projekt [hidden]{display:none!important}\n\n.bd-creator-hat-projekt .pz-tc-links>:not(.bd-creator-projekt),.bd-creator-hat-projekt .pz-tc-rechts>section:not(:first-child),.bd-creator-hat-projekt .pz-bc-felder,.bd-creator-hat-projekt .pz-bc-schalter{display:none}.bd-creator-hat-projekt .bd-creator-projekt{margin-top:0}\n.bd-motive{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bd-motive[hidden]{display:none}.bd-motive button{min-height:44px;padding:10px 14px;border:1px solid #9caac0;border-radius:8px;background:#fff;color:#1d2760;font:600 15px/1.2 Barlow,system-ui,sans-serif;cursor:pointer}.bd-motive button[aria-pressed=\"true\"]{border-color:#1d2760;box-shadow:inset 0 -3px #e8741f}.bd-motive button:focus-visible{outline:3px solid #e8741f;outline-offset:3px}.bd-motive button:disabled{opacity:.65;cursor:wait}\n\n.bd-bb-farben button::before{content:\"\";display:inline-block;width:.75em;height:.75em;margin-inline-end:.5em;border-radius:50%;background:#e8741f;box-shadow:inset 0 0 0 1px #0002}\n.bd-bb-farben [data-bb-farbe=\"rosa\"]::before{background:#ca0f86}\n.bd-bb-farben [aria-disabled=\"true\"]{cursor:wait}\n";document.head.appendChild(s);})();
+/* Personal presentation links, functional snapshots and voluntary later-use statistics.
+   No third-party analytics, coordinates, device IDs, automatic mail or guessed probability. */
+(function(root){
+  'use strict';
+  const FIELDS=['firma','anrede','ansprech','email','adresse','strasse','plz','ort','ustid','web','telefon'];
+  const SCENES=['start','worum','verb','antrieb','buehne','groesse','platz','extras','bon','ja'];
+  const ACTIONS=['sicht','weiter','zurueck','auswahl','preis','3d','angebot','vertrag','info','scroll'];
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const str=(v,n=200)=>String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n);
+  const tokenOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{20,128}$/.test(s);
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
   function cleanSnapshot(raw){
     raw=raw&&typeof raw==='object'?raw:{};const st=raw.stand&&typeof raw.stand==='object'?raw.stand:{},w=raw.wahl&&typeof raw.wahl==='object'?raw.wahl:{},f=raw.felder&&typeof raw.felder==='object'?raw.felder:{};
