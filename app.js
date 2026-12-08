@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.216', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.217', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18912,6 +18912,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.217',v:'0.99.217',datum:'2026-12-08',titel:'Drops: eigenes Konto der Abteilung',kurz:'Geld für Drops wie den Sweater geht auf das Konto der Abteilung bei der Volksbank Kurpfalz, Partner bleiben beim Gesamtverein.',punkte:[{ic:'i',r:'team',t:'Konto für Drops und Extra-Sachen',d:'In der Steuerung unter Vereinsdaten gibt es einen eigenen Abschnitt für das Konto der Abteilung. Drop-Rechnungen, Erinnerungen und das PDF nennen nur noch dieses Konto.'},{ic:'i',r:'team',t:'Partner bleiben beim Gesamtverein',d:'Rechnungen an Partner laufen weiter über das Konto des Gesamtvereins. Fehlt das Konto für Drops, verschickt die App keine Drop-Rechnung und sagt, wo es fehlt.'}]},
   {id:'0.99.216',v:'0.99.216',datum:'2026-12-07',titel:'Partner: Neues Konzept erst mit allen Unterschriften',kurz:'Eine Firma steht erst im Neuen Konzept, wenn auch der Verein gegengezeichnet hat.',punkte:[{ic:'i',r:'team',t:'Erst mit Gegenzeichnung',d:'Im Filter „Neues Konzept“ stehen nur Firmen, deren Vertrag beide Seiten unterschrieben haben. Hat nur die Firma unterschrieben, steht sie noch unter „Unterwegs“ oder „Alte Struktur“, bis der Verein gegenzeichnet.'}]},
   {id:'0.99.215',v:'0.99.215',datum:'2026-12-07',titel:'Partner: Angebot aus dem Termin hält die Plätze fest',kurz:'Schickt das Partner-Team im Termin ein Angebot, sind die Plätze darin bis zum Ablauf für die Firma reserviert.',punkte:[{ic:'i',r:'team',t:'Reserviert bis zum Ablauf',d:'Ein Angebot über „Angebot an Partner senden“ hält Pakete, Banden und Ärmel 14 Tage fest. Andere Firmen sehen den Platz in der Zeit als vergeben, die Firma selbst kann jederzeit unterschreiben.'},{ic:'i',r:'team',t:'Danach von selbst wieder frei',d:'Läuft das Angebot ab oder wird es zurückgezogen, ist der Platz wieder frei. Angebote, die sich eine Firma selbst über die Seite holt, halten weiterhin nichts fest.'},{ic:'i',r:'team',t:'Filter Neues Konzept zeigt alle Unterschriften',d:'Eine Firma mit unterschriebenem Vertrag zählt jetzt zum Neuen Konzept und zu den Partnern, auch wenn die Gegenzeichnung noch offen ist und sie in der Liste noch auf „Angebot“ steht.'},{ic:'i',r:'team',t:'Text passt dazu',d:'Im Vorschlag, in der Mail und im PDF steht jetzt „Die Preise und die Plätze halten wir … fest“ statt „Freie Plätze vergeben wir nach der Reihenfolge der Unterschriften“.'}]},
   {id:'0.99.214',v:'0.99.214',datum:'2026-12-07',titel:'Partner: Verlängerung auch bei älteren Ständen vorgewählt',kurz:'Wer eine Präsentation von vor dem letzten Update weiterführt, hat jetzt auch die automatische Verlängerung vorgewählt.',punkte:[{ic:'i',r:'team',t:'Verlängerung vorgewählt',d:'Geteilte Links und gespeicherte Auswahlen von vor 0.99.213 hatten die Verlängerung noch aus. Jetzt ist sie an, außer in der Präsentation wurde „Läuft von selbst weiter“ ausgeschaltet.'}]},
@@ -48533,6 +48534,10 @@ function peVerein(H){
       <label class="pe-f"><span>Gemeinnützig (Spendenquittungen)</span><select id="peV_gemeinnuetzig" ${darf?'':'disabled'}><option value=""${g===''?' selected':''}>Noch offen</option><option value="true"${g==='true'?' selected':''}>Ja, Freistellungsbescheid liegt vor</option><option value="false"${g==='false'?' selected':''}>Nein</option></select></label></div>
     <div class="pe-2">${f('finanzamt','Finanzamt','','maxlength="60"')}${f('freistellung_datum','Freistellungsbescheid vom','date')}</div>
     <p class="note">Die Umsatzsteuer gilt für Leistungen mit Gegenleistung (Werbung). Spenden ohne Gegenleistung laufen ohne Umsatzsteuer. Im Zweifel mit dem Steuerberater des Vereins klären.</p>
+    <h3>Konto für Drops und Extra-Sachen</h3>
+    <p class="note">Partner und Sponsoring laufen über das Konto oben (Gesamtverein). Drops wie der Sweater und andere Extra-Sachen gehen immer auf dieses Konto der Abteilung (Volksbank Kurpfalz). Ohne dieses Konto verschickt die App keine Drop-Rechnung.</p>
+    ${f('drop_kontoinhaber','Kontoinhaber','', 'maxlength="70" placeholder="'+peE(v.name||'')+'"')}${f('drop_iban','IBAN','','maxlength="34" autocomplete="off"')}
+    <div class="pe-2">${f('drop_bic','BIC','','maxlength="11"')}${f('drop_bank','Bank','','maxlength="60" placeholder="Volksbank Kurpfalz"')}</div>
     <h3>Für Verträge</h3>
     <div class="pe-2">${f('name','Verein','','maxlength="120"')}${f('abteilung','Abteilung','','maxlength="80"')}</div>
     <div class="pe-2">${f('strasse','Straße','','maxlength="120"')}${f('ort','PLZ, Ort','','maxlength="80"')}</div>
@@ -48554,9 +48559,10 @@ function peVerein(H){
     <p class="note">Steht hier eine Handynummer, bekommt der Ansprechpartner in der Präsentation einen WhatsApp-Knopf. Leer lassen, dann gibt es nur Anrufen und Mail.</p>
     ${darf?`<div class="btnrow"><button type="button" class="btn" id="peVok">Speichern</button></div>`:'<p class="note">Ändern kann die Abteilungsleitung.</p>'}</div>`;
   const b=H.querySelector('#peVok'); if(b)b.onclick=()=>paEinmal(b,async()=>{ const p={};
-    ['kontoinhaber','iban','bic','bank','steuernr','ustid','ust_satz','finanzamt','freistellung_datum','name','abteilung','strasse','ort','register','email','vertreter','vertreter_funktion','glaeubiger_id','heimspiele','zuschauer','jugend','vorstand','telefon','whatsapp','vertretung','vollmacht'].forEach(k=>{ p[k]=H.querySelector('#peV_'+k).value.trim(); });
+    ['kontoinhaber','iban','bic','bank','drop_kontoinhaber','drop_iban','drop_bic','drop_bank','steuernr','ustid','ust_satz','finanzamt','freistellung_datum','name','abteilung','strasse','ort','register','email','vertreter','vertreter_funktion','glaeubiger_id','heimspiele','zuschauer','jugend','vorstand','telefon','whatsapp','vertretung','vollmacht'].forEach(k=>{ p[k]=H.querySelector('#peV_'+k).value.trim(); });
     const gw=H.querySelector('#peV_gemeinnuetzig').value; p.gemeinnuetzig=gw===''?null:gw==='true';   // „Noch offen“ bleibt offen
     if(p.iban&&!spoIbanOk(p.iban)){ kToast('Die IBAN stimmt noch nicht. Bitte jede Ziffer prüfen.'); return; }
+    if(p.drop_iban&&!spoIbanOk(p.drop_iban)){ kToast('Konto für Drops: Die IBAN stimmt noch nicht. Bitte jede Ziffer prüfen.'); return; }
     try{ await peRpc('partner_vereinsdaten_setzen',{p},'✓ Gespeichert'); }catch(e){} },'Speichert …');
 }
 

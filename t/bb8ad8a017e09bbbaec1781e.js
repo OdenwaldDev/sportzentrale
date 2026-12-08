@@ -250,6 +250,10 @@ function peVerein(H){
       <label class="pe-f"><span>Gemeinnützig (Spendenquittungen)</span><select id="peV_gemeinnuetzig" ${darf?'':'disabled'}><option value=""${g===''?' selected':''}>Noch offen</option><option value="true"${g==='true'?' selected':''}>Ja, Freistellungsbescheid liegt vor</option><option value="false"${g==='false'?' selected':''}>Nein</option></select></label></div>
     <div class="pe-2">${f('finanzamt','Finanzamt','','maxlength="60"')}${f('freistellung_datum','Freistellungsbescheid vom','date')}</div>
     <p class="note">Die Umsatzsteuer gilt für Leistungen mit Gegenleistung (Werbung). Spenden ohne Gegenleistung laufen ohne Umsatzsteuer. Im Zweifel mit dem Steuerberater des Vereins klären.</p>
+    <h3>Konto für Drops und Extra-Sachen</h3>
+    <p class="note">Partner und Sponsoring laufen über das Konto oben (Gesamtverein). Drops wie der Sweater und andere Extra-Sachen gehen immer auf dieses Konto der Abteilung (Volksbank Kurpfalz). Ohne dieses Konto verschickt die App keine Drop-Rechnung.</p>
+    ${f('drop_kontoinhaber','Kontoinhaber','', 'maxlength="70" placeholder="'+peE(v.name||'')+'"')}${f('drop_iban','IBAN','','maxlength="34" autocomplete="off"')}
+    <div class="pe-2">${f('drop_bic','BIC','','maxlength="11"')}${f('drop_bank','Bank','','maxlength="60" placeholder="Volksbank Kurpfalz"')}</div>
     <h3>Für Verträge</h3>
     <div class="pe-2">${f('name','Verein','','maxlength="120"')}${f('abteilung','Abteilung','','maxlength="80"')}</div>
     <div class="pe-2">${f('strasse','Straße','','maxlength="120"')}${f('ort','PLZ, Ort','','maxlength="80"')}</div>
@@ -271,9 +275,10 @@ function peVerein(H){
     <p class="note">Steht hier eine Handynummer, bekommt der Ansprechpartner in der Präsentation einen WhatsApp-Knopf. Leer lassen, dann gibt es nur Anrufen und Mail.</p>
     ${darf?`<div class="btnrow"><button type="button" class="btn" id="peVok">Speichern</button></div>`:'<p class="note">Ändern kann die Abteilungsleitung.</p>'}</div>`;
   const b=H.querySelector('#peVok'); if(b)b.onclick=()=>paEinmal(b,async()=>{ const p={};
-    ['kontoinhaber','iban','bic','bank','steuernr','ustid','ust_satz','finanzamt','freistellung_datum','name','abteilung','strasse','ort','register','email','vertreter','vertreter_funktion','glaeubiger_id','heimspiele','zuschauer','jugend','vorstand','telefon','whatsapp','vertretung','vollmacht'].forEach(k=>{ p[k]=H.querySelector('#peV_'+k).value.trim(); });
+    ['kontoinhaber','iban','bic','bank','drop_kontoinhaber','drop_iban','drop_bic','drop_bank','steuernr','ustid','ust_satz','finanzamt','freistellung_datum','name','abteilung','strasse','ort','register','email','vertreter','vertreter_funktion','glaeubiger_id','heimspiele','zuschauer','jugend','vorstand','telefon','whatsapp','vertretung','vollmacht'].forEach(k=>{ p[k]=H.querySelector('#peV_'+k).value.trim(); });
     const gw=H.querySelector('#peV_gemeinnuetzig').value; p.gemeinnuetzig=gw===''?null:gw==='true';   // „Noch offen“ bleibt offen
     if(p.iban&&!spoIbanOk(p.iban)){ kToast('Die IBAN stimmt noch nicht. Bitte jede Ziffer prüfen.'); return; }
+    if(p.drop_iban&&!spoIbanOk(p.drop_iban)){ kToast('Konto für Drops: Die IBAN stimmt noch nicht. Bitte jede Ziffer prüfen.'); return; }
     try{ await peRpc('partner_vereinsdaten_setzen',{p},'✓ Gespeichert'); }catch(e){} },'Speichert …');
 }
 
