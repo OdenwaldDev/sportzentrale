@@ -470,9 +470,10 @@ function svtTermin(tid){
   const t=SVT.T.find(x=>x.id===tid); if(!t)return; const mini=svtStufe()==='mini', spiel=t.art!=='training';
   const K=SVT.K.filter(k=>k.status!=='abgang'), st={};
   K.forEach(k=>{ const a=SVT.A.find(x=>x.termin===tid&&x.spieler===k.spieler), r=SVT.R.find(x=>x.termin===tid&&x.spieler===k.spieler);
-    st[k.spieler]=a?{status:a.status,grund:a.grund,eindruck:a.eindruck,einsatz:a.einsatz,tore:a.tore}:{status:r?(r.antwort==='nein'?'weg':r.antwort==='ja'?'da':''):'',grund:r&&r.grund||null,vor:!!r}; });
+    st[k.spieler]=a?{status:a.status,grund:a.grund,eindruck:a.eindruck,einsatz:a.einsatz,tore:a.tore,vorlagen:a.vorlagen,minuten:a.minuten,notiz:a.notiz}:{status:r?(r.antwort==='nein'?'weg':r.antwort==='ja'?'da':''):'',grund:r&&r.grund||null,vor:!!r}; });
   const rm=k=>{ const r=SVT.R.find(x=>x.termin===tid&&x.spieler===k); return r?`<span class="svt-rm ${r.antwort}" title="Rückmeldung ${r.via==='link'?'über den Link':'vom Trainer'}">${r.antwort==='ja'?'✓ zugesagt':r.antwort==='nein'?'✗ '+svEsc(SVT_GRUND[r.grund]||'abgesagt'):'? vielleicht'}</span>`:''; };
   const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(SVT_ART[t.art])}${t.gegner?' gegen '+svEsc(t.gegner):''}</h2><div class="msub">${svEsc(svtDat(t.datum,true))}${t.zeit?' · '+svEsc(t.zeit.slice(0,5))+' Uhr':''}${t.ort?' · '+svEsc(t.ort):''}</div></div></div>
+    ${spiel?`<div class="svt-erg" aria-label="Ergebnis"><span>Wir</span><button type="button" class="svt-st" data-erg="w-">−</button><b id="svtEW">${t.tore_wir??0}</b><button type="button" class="svt-st" data-erg="w+">+</button><i>:</i><button type="button" class="svt-st" data-erg="g-">−</button><b id="svtEG">${t.tore_gegner??0}</b><button type="button" class="svt-st" data-erg="g+">+</button><span>${svEsc(t.gegner||'Gegner')}</span></div>`:''}
     <div class="btnrow"><button class="btn sm ghost" id="svtTE" type="button">Termin bearbeiten</button><button class="btn sm ghost" id="svtAlle" type="button">Alle da</button></div>
     <div class="svt-anw" id="svtAW"></div>
     <div class="btnrow sbact"><button class="btn" id="svtAS" type="button">${SVI('check')} Speichern</button><button class="btn ghost" id="svtX" type="button">Schließen</button></div>`);
@@ -482,20 +483,26 @@ function svtTermin(tid){
       <div class="svt-seg3" data-p="${id}">${[['da','da'],['spaet','spät'],['weg','fehlt']].filter(([x])=>!(mini&&x==='spaet')).map(([x,l])=>`<button type="button" class="${s.status===x?'on '+x:''}" data-s="${x}">${l}</button>`).join('')}</div>
       ${s.status==='weg'?`<select data-g="${id}" aria-label="Grund">${Object.entries(SVT_GRUND).map(([g,l])=>`<option value="${g}"${(s.grund||'ohne')===g?' selected':''}>${l}</option>`).join('')}</select>`:''}
       ${!mini&&s.status&&s.status!=='weg'?`<div class="svt-ei" data-p="${id}">${[[2,'+'],[3,'○'],[5,'−']].map(([n,l])=>`<button type="button" class="${s.eindruck===n?'on e'+n:''}" data-e="${n}" aria-label="Eindruck ${l}">${l}</button>`).join('')}</div>`:''}
-      ${spiel&&!mini&&s.status&&s.status!=='weg'?`<select data-x="${id}" aria-label="Einsatz"><option value="">Einsatz</option>${[['start','Startelf'],['ein','eingewechselt'],['bank','Bank'],['nicht','nicht gespielt']].map(([x,l])=>`<option value="${x}"${s.einsatz===x?' selected':''}>${l}</option>`).join('')}</select><input data-t="${id}" type="number" min="0" max="30" inputmode="numeric" placeholder="Tore" value="${svEsc(s.tore??'')}" aria-label="Tore">`:''}</div>`; }).join('')||'<div class="empty">Noch niemand im Kader.</div>';
+      ${spiel&&!mini&&s.status&&s.status!=='weg'?`<select data-x="${id}" aria-label="Einsatz"><option value="">Einsatz</option>${[['start','Startelf'],['ein','eingewechselt'],['bank','Bank'],['nicht','nicht gespielt']].map(([x,l])=>`<option value="${x}"${s.einsatz===x?' selected':''}>${l}</option>`).join('')}</select><input data-t="${id}" type="number" min="0" max="30" inputmode="numeric" placeholder="Tore" value="${svEsc(s.tore??'')}" aria-label="Tore"><input data-v="${id}" type="number" min="0" max="30" inputmode="numeric" placeholder="Vorl." value="${svEsc(s.vorlagen??'')}" aria-label="Vorlagen">`:''}</div>`; }).join('')||'<div class="empty">Noch niemand im Kader.</div>';
     W.querySelectorAll('.svt-seg3 [data-s]').forEach(b=>b.onclick=()=>{ const p=b.parentNode.dataset.p; st[p].status=st[p].status===b.dataset.s?'':b.dataset.s; st[p].vor=false; draw(); });
     W.querySelectorAll('.svt-ei [data-e]').forEach(b=>b.onclick=()=>{ const p=b.parentNode.dataset.p, n=+b.dataset.e; st[p].eindruck=st[p].eindruck===n?null:n; draw(); });
     W.querySelectorAll('[data-g]').forEach(s=>s.onchange=()=>{ st[s.dataset.g].grund=s.value; });
     W.querySelectorAll('[data-x]').forEach(s=>s.onchange=()=>{ st[s.dataset.x].einsatz=s.value||null; });
-    W.querySelectorAll('[data-t]').forEach(s=>s.oninput=()=>{ st[s.dataset.t].tore=s.value===''?null:+s.value; }); };
+    W.querySelectorAll('[data-t]').forEach(s=>s.oninput=()=>{ st[s.dataset.t].tore=s.value===''?null:+s.value; });
+    W.querySelectorAll('[data-v]').forEach(s=>s.oninput=()=>{ st[s.dataset.v].vorlagen=s.value===''?null:+s.value; }); };
+  // 0.99.220: Ergebnis direkt im Termin eintragen (Schnellbericht)
+  const erg={w:t.tore_wir??null,g:t.tore_gegner??null,neu:false};
+  M.querySelectorAll('[data-erg]').forEach(b=>b.onclick=()=>{ const k=b.dataset.erg[0], d=b.dataset.erg[1]==='+'?1:-1; erg[k]=Math.max(0,Math.min(40,(erg[k]||0)+d)); erg.neu=true;
+    if(erg.w==null)erg.w=0; if(erg.g==null)erg.g=0; M.querySelector('#svtEW').textContent=erg.w; M.querySelector('#svtEG').textContent=erg.g; });
   draw();
   M.querySelector('#svtX').onclick=()=>closeOverlay();
   M.querySelector('#svtTE').onclick=()=>svtTerminForm(t);
   M.querySelector('#svtAlle').onclick=()=>{ K.forEach(k=>{ if(!st[k.spieler].status){ st[k.spieler].status='da'; st[k.spieler].vor=false; } }); draw(); };
   M.querySelector('#svtAS').onclick=async()=>{
     const hatte=new Set(SVT.A.filter(a=>a.termin===tid).map(a=>a.spieler));
-    const p=K.filter(k=>st[k.spieler].status||hatte.has(k.spieler)).map(k=>{ const s=st[k.spieler]; return {spieler:k.spieler,status:s.status||null,grund:s.status==='weg'?(s.grund||'ohne'):null,eindruck:s.status&&s.status!=='weg'?s.eindruck:null,einsatz:spiel?s.einsatz:null,tore:spiel?s.tore:null}; });
-    try{ await svtRpc('team_anwesenheit_save',{p_termin:tid,p}); kToast('✓ Anwesenheit gespeichert'); closeOverlay(); await svtReload(); }catch(e){ svtErr(e); } };
+    const p=K.filter(k=>st[k.spieler].status||hatte.has(k.spieler)).map(k=>{ const s=st[k.spieler]; return {spieler:k.spieler,status:s.status||null,grund:s.status==='weg'?(s.grund||'ohne'):null,eindruck:s.status&&s.status!=='weg'?s.eindruck:null,einsatz:spiel?s.einsatz:null,tore:spiel?s.tore:null,vorlagen:spiel?s.vorlagen:null,minuten:spiel?s.minuten:null,notiz:s.notiz||null}; });
+    try{ if(spiel&&erg.neu)await svtRpc('team_termin_save',{p:{id:tid,tore_wir:erg.w,tore_gegner:erg.g}});
+      await svtRpc('team_anwesenheit_save',{p_termin:tid,p}); kToast('✓ Anwesenheit gespeichert'); closeOverlay(); await svtReload(); }catch(e){ svtErr(e); } };
 }
 
 /* ---------- Aufstellung (volle Ausstattung und Basis) ---------- */
