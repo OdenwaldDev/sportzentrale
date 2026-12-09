@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.225', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.226', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.226',v:'0.99.226',datum:'2026-12-09',titel:'Partnerreise: neues Startbild',kurz:'Die Partnerreise beginnt jetzt mit unserem Platz am Abend unter Flutlicht.',punkte:[{ic:'i',r:'team',t:'Das Bild entstand aus dem echten Foto vom Platz, der Tagesclip mit Schatten ist raus.'}]},
   {id:'0.99.225',v:'0.99.225',datum:'2026-12-09',titel:'Partner: mehrere Bilder im eigenen Projekt',kurz:'Unter dem großen Bild eines Projekts stehen jetzt bis zu vier Ausschnitte mit Bildtext.',punkte:[{ic:'i',r:'team',t:'Zum Beispiel Details eines Wandbilds oder die Tafel für Werbepartner.'}]},
   {id:'0.99.224',v:'0.99.224',datum:'2026-12-09',titel:'Partner: eigenes Projekt in der Präsentation',kurz:'Eine Präsentation kann ein Projekt nur für diesen Partner zeigen, mit Bild, Text und Punkten.',punkte:[{ic:'i',r:'team',t:'Steht nur in der Präsentation dieses einen Partners, direkt nach „Warum wir an euch gedacht haben“.'}]},
   {id:'0.99.223',v:'0.99.223',datum:'2026-12-09',titel:'Kostenlos im Fit-Inn trainieren',kurz:'Spieler der Ersten und Zweiten melden sich in der App mit einer Unterschrift beim Fit-Inn an. Der Verein und das Fit-Inn zeichnen digital gegen, danach meldest du dich für die Ersteinweisung.',punkte:[{ic:'i',r:'spieler',t:'Karte auf der Startseite: Text lesen, Angaben ergänzen, unterschreiben. Du siehst, wo deine Anmeldung gerade steht.'},{ic:'i',r:'team',t:'Die benannten Personen im Verein bekommen eine Mitteilung und zeichnen in der App gegen, das Fit-Inn bekommt danach eine Mail.'}]},
