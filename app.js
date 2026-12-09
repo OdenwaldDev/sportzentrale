@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.233', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.234', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.234',v:'0.99.234',datum:'2026-12-09',titel:'Knöpfe in Mails',kurz:'Die Knöpfe in unseren Mails sind jetzt auch in Outlook am iPhone zu sehen. Vorher blieb dort an ihrer Stelle eine weiße Fläche.',punkte:[{ic:'i',r:'admin',t:'Gilt für Verträge, Rechnungen, Einladungen und Drops. Schon verschickte Mails bleiben, wie sie sind.'}]},
   {id:'0.99.233',v:'0.99.233',datum:'2026-12-09',titel:'1896 Plätze in der Präsentation',kurz:'Die Präsentation für Partner zeigt jetzt beim 1896 Partner, wie viele der acht Plätze schon vergeben sind.',punkte:[{ic:'i',r:'team',t:'Gezählt wird ab der nächsten Saison. Ist die Branche einer Firma schon vergeben, steht dort wie bisher nur das.'}]},
   {id:'0.99.232',v:'0.99.232',datum:'2026-12-09',titel:'Geburtstag bei der Anmeldung',kurz:'Wer sich neu anmeldet, trägt jetzt auch sein Geburtsdatum ein. Wer schon dabei ist und kein Datum hinterlegt hat, wird einmal auf der Startseite gefragt.',punkte:[{ic:'i',t:'Das Datum sieht nur die Abteilungsleitung. Es steht dann auch bei den Geburtstagen im Kalender.'}]},
   {id:'0.99.231',v:'0.99.231',datum:'2026-12-09',titel:'Persönliche Einladung in die App',kurz:'Die Leitung kann jetzt auch Personen ohne Zugang einen persönlichen Link schicken. Name, Rolle und Mannschaft stehen dann schon drin.',punkte:[{ic:'i',r:'admin',t:'Der Link begrüßt mit Vornamen, die Person trägt nur noch E-Mail und Handynummer ein. Freigegeben wird wie immer im Korb.'}]},
