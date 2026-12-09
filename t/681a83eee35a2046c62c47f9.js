@@ -254,7 +254,7 @@ function hnFuellBox(B, s, i, C){ if(B.ende == null) return; const frei = HN.UNTE
     hnTp(B, (HS_LIGA[g.sub] ? HS_LIGA[g.sub] + ' · ' : '') + 'Weschnitztalstadion', G.x0 + 5, y + 32.6, 'f', 9.5, HS_C.hell, G.w - 10); }
   else if(art === 'werde'){ const h = 36, y = HN.UNTEN - h; B.r(G.x0, y, G.w, h, HS_C.flaeche); B.b('wappen', G.x0 + 5, y + 7, 34, 22, { fit:'contain' });
     B.t('PARTNER WERDEN', G.x0 + 45, y + 8.6, 'k', 9.5, HS_C.or, { ls:.1 }); hnTp(B, 'Euer Betrieb im Doppelpass?', G.x0 + 45, y + 15.6, 'f', 12.5, HS_C.ink, G.w - 50);
-    hnTp(B, 'Bande, Trikot, Heft und unsere Kanäle.', G.x0 + 45, y + 21.8, 't', 10.5, HS_C.ink, G.w - 50); hnTp(B, 'Sprecht uns an: Büro 06209 5290', G.x0 + 45, y + 28.4, 'f', 10.5, HS_C.blau, G.w - 50); }
+    hnTp(B, 'Bande, Trikot, Heft und unsere Kanäle.', G.x0 + 45, y + 21.8, 't', 10.5, HS_C.ink, G.w - 50); hnTp(B, 'Sprecht uns an: fussball@sv-moerlenbach.de', G.x0 + 45, y + 28.4, 'f', 10.5, HS_C.blau, G.w - 50); }
   else { const h = 30, y = HN.UNTEN - h; B.r(G.x0, y, G.w, h, HS_C.flaeche);
     B.t('MITMACHEN', G.x0 + 5, y + 8.6, 'k', 9.5, HS_C.or, { ls:.1 }); hnTp(B, 'Training für alle Altersklassen', G.x0 + 5, y + 15.6, 'f', 12.5, HS_C.ink, G.w - 10);
     hnTp(B, 'Alle Zeiten stehen auf Seite ' + (tr + 1) + '.', G.x0 + 5, y + 22.4, 't', 10.5, HS_C.ink, G.w - 10); }
@@ -265,7 +265,7 @@ function hnFuellSeite(B, s, i, C){ const G = hnG(i), H = hnHeim(C);
     let pt = 100; while(pt > 40 && hsBreite('PARTNER', 'h', pt) > G.w) pt -= 1; const lh = pt * HS_MM * .9;
     B.t('WERDE', G.x0, 22 + lh * .78, 'h', pt, HS_C.weiss); B.t('PARTNER', G.x0, 22 + lh * 1.78, 'h', pt, HS_C.weiss);
     B.abs('Bande, Trikot, Doppelpass und unsere Kanäle: Gemeinsam finden wir das Paket, das zu eurem Betrieb passt.', G.x0, 160, G.w, 'f', 13.5, HS_C.weiss, { lh:6.2, max:4 });
-    B.t('Sprecht uns an: Büro 06209 5290', G.x0, 189, 'h', 16, HS_C.weiss); hnRahmen(B, i, C, 'Partner', true); return; }
+    B.t('Sprecht uns an: fussball@sv-moerlenbach.de', G.x0, 189, 'h', 16, HS_C.weiss); hnRahmen(B, i, C, 'Partner', true); return; }
   if(s.art === 'heimspiele'){ hnRahmen(B, i, C, 'Termine'); B.lay = 'Z2'; let y = hnKopf(B, G, HN.OBEN, { dach:'Kommt vorbei', kopf:'Unsere nächsten Heimspiele' }, { pt:34, zeilen:2 });
     H.slice(0, 6).forEach(g => { if(y + 20 <= HN.UNTEN) y = hnKachel(B, G, y, g.d, g.heim + ' - ' + g.gast, hnHeimText(g) + ' · Weschnitztalstadion', true); }); return; }
   hnRahmen(B, i, C, 'Verein'); B.lay = 'frei'; const y = hnKopf(B, G, HN.OBEN, { dach:'Platz für', kopf:'Autogramme' }, { pt:34, zeilen:1 }) + 2;

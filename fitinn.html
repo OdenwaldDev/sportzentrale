@@ -8,7 +8,7 @@
 <title>Teilnahmevereinbarung gegenzeichnen · SV/BSC Mörlenbach</title>
 <link rel="icon" href="icon-192.png">
 <style>
-/* Beta 0.99.223 · Teilnahmevereinbarung Fit-Inn gegenzeichnen (299), Stil wie vereinbarung.html. Der Schlüssel steht hinter dem #, er geht nie als Adresse an einen Server.
+/* Beta 0.99.223 · Teilnahmevereinbarung Fit-Inn gegenzeichnen (299), Stil wie vereinbarung.html. 0.99.228 (300): erst nach der Einweisung gegenzeichnen (Haken und Tag), Zusatzpakete mit Bankverbindung, Gruppentermin. Der Schlüssel steht hinter dem #, er geht nie als Adresse an einen Server.
    Der Text kommt als Bausteine aus der Datenbank und wird nur mit textContent gesetzt (kein HTML aus der Datenbank).
    Partner: lesen, eigene Angaben eintragen, unterschreiben. Vorstand: lesen, unterschreiben (Regel der Satzung wie beim Gegenzeichnen). */
 @font-face{font-family:'InterV';src:url('fonts/inter-var.woff2') format('woff2');font-weight:100 900;font-display:swap}
@@ -102,6 +102,12 @@ button:active:not(:disabled){transform:scale(.97)}
 .mitte h1{margin:0;font:800 clamp(28px,7vw,40px)/1.05 'BarlowC',system-ui,sans-serif;font-style:italic;text-transform:uppercase;color:var(--navy)}
 .mitte p{margin:0;color:var(--leise);max-width:34em}
 .tel{font-weight:600;user-select:all;-webkit-user-select:all}
+.info{display:grid;gap:6px;margin:10px 0 0}
+.info div{display:grid;grid-template-columns:minmax(110px,32%) 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--linie)}
+.info dt{color:var(--leise);font-size:14px}
+.info dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.iban{font-variant-numeric:tabular-nums;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
+input[type=date]{font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #c9cedb;border-radius:10px;background:#fff;color:var(--text)}
 @media (max-width:520px){.doc{padding:20px 16px}.zwei{grid-template-columns:1fr}.etab .z,.etab .kz2{grid-template-columns:1fr 1fr}.band .in{flex-direction:column;align-items:flex-start;gap:10px}.band img{width:72px}}
 @media (prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
 @media print{body{background:#fff}.band{background:#fff;color:#000}.band .auge,.band p.unter{color:#333}.nodruck{display:none!important}main{margin:0;max-width:none}.karte{border:0;padding:0}}
@@ -149,9 +155,17 @@ button:active:not(:disabled){transform:scale(.97)}
     $('vAuge').textContent=offen?'Für das Fit-Inn gegenzeichnen':(D.status==='erledigt'?'Von allen unterschrieben':'Beendet');
     $('vTitel').textContent=D.titel||'Teilnahmevereinbarung'; $('vUnter').textContent=(D.unter||'')+' · Fassung '+(D.fassung||'');
     var h=el('div','karte hinweis');
-    if(offen) add(h,el('h2','','Hallo Fit-Inn'),el('p','',D.name+' möchte über die Fußballabteilung bei euch trainieren. Spieler und Verein haben unterschrieben. Jetzt fehlt nur noch eure Unterschrift ganz unten.'));
+    if(offen) add(h,el('h2','','Hallo Fit-Inn'),el('p','',D.name+' trainiert über die Fußballabteilung bei euch. Spieler und Verein haben unterschrieben. Bitte zeichnet ganz unten gegen, sobald '+((a.vorname||'')||'der Spieler')+' zur Einweisung bei euch war.'));
     else if(D.status==='erledigt') add(h,el('span','chip ok','Geschlossen'),el('p','','Die Teilnahmevereinbarung ist von allen drei Seiten unterschrieben. Zum Ablegen könnt ihr diese Seite drucken oder als PDF sichern.'));
     else add(h,el('span','chip','Beendet'),el('p','','Die Teilnahme über den Verein endet zum '+tag(D.ende_zum)+'.'));
+    var pk=(D.pakete||[]).filter(function(x){ return x&&x.status==='gebucht'; }), ab=(D.pakete||[]).filter(function(x){ return x&&x.status==='abbestellt'; });
+    var dl=el('dl','info'); function zeile(k,v,cls){ var d=el('div'); add(d,el('dt','',k),el('dd',cls||'',v)); dl.appendChild(d); }
+    zeile('Spieler',(a.vorname||'')+' '+(a.nachname||'')+(a.mannschaft?', '+a.mannschaft:'')); zeile('Kontakt',[a.mobil,a.email].filter(Boolean).join(' · ')||'');
+    zeile('Erster Termin',D.gruppe&&D.termin?(D.termin.kurz||'Gruppentermin'):'macht er mit euch aus'); if(D.einweisung_am)zeile('Einweisung',tag(D.einweisung_am));
+    zeile('Zusatzpakete',pk.length?pk.map(function(x){ return x.titel+' ('+x.preis+')'; }).join(', ')+', zahlt der Spieler selbst':'keine');
+    if(ab.length)zeile('Abbestellt',ab.map(function(x){ return x.titel+(x.ab?' am '+tag(x.ab):''); }).join(', '));
+    if(D.bank&&D.bank.iban){ zeile('Kontoinhaber',D.bank.inhaber||''); zeile('IBAN',String(D.bank.iban).replace(/(.{4})/g,'$1 ').trim(),'iban'); }
+    h.appendChild(dl);
     m.appendChild(h);
     var doc=el('article','karte doc'), k=el('div','dkopf'); add(k,el('p','auge','SV/BSC Mörlenbach · Fußballabteilung'),el('h2','',D.titel||'Teilnahmevereinbarung'),el('div','u',D.unter||''),el('div','f','Fassung '+(D.fassung||'')));
     doc.appendChild(k);
@@ -168,13 +182,15 @@ button:active:not(:disabled){transform:scale(.97)}
       s.appendChild(inp('vName','Euer Name','Wer unterschreibt für das Fit-Inn',80,'name'));
       s.appendChild(inp('vOrt','Ort','z. B. Mörlenbach',80,'address-level2'));
       s.appendChild(inp('vNr','Mitgliedsnummer (wenn schon vergeben)','Könnt ihr auch leer lassen',40,'off'));
+      var le=el('label','f'), di=el('input'); di.type='date'; di.id='vTag'; di.value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10); add(le,el('span','','Tag der Einweisung'),di); s.appendChild(le);
+      var le2=el('label','hak'), c2=el('input'); c2.type='checkbox'; c2.id='vEin'; add(le2,c2,el('span','',((a.vorname||'')||'Der Spieler')+' war zur Einweisung bei uns.')); s.appendChild(le2);
       var l=el('label','hak'), c=el('input'); c.type='checkbox'; c.id='vZu'; add(l,c,el('span','','Wir haben die Teilnahmevereinbarung gelesen und schließen sie für das Fit-Inn ab.')); s.appendChild(l);
       var fd=el('div','feld'), cv=el('canvas'); cv.id='vC'; cv.setAttribute('aria-label','Feld für die Unterschrift'); add(fd,cv,el('i'),el('em','','Hier unterschreiben')); s.appendChild(fd);
       var z=el('div','zeile'), b1=el('button','leise','Löschen'), b2=el('button','los','Für das Fit-Inn unterschreiben'); b1.type=b2.type='button'; b1.id='vL'; b2.id='vS'; b2.disabled=true; add(z,b1,b2); s.appendChild(z);
       var msg=el('p','msg'); msg.id='vM'; msg.setAttribute('role','alert'); s.appendChild(msg);
-      s.appendChild(el('p','','Danach bekommt ihr die Daten zum Anlegen per Mail. Bitte erst freischalten, wenn der Spieler zur Ersteinweisung da war.')).style.cssText='font-size:14px;color:#5c6178;margin:0';
+      s.appendChild(el('p','','Danach bekommt ihr die Daten zum Anlegen noch einmal gesammelt per Mail, und der Spieler bekommt Bescheid, dass es losgeht.')).style.cssText='font-size:14px;color:#5c6178;margin:0';
       f.appendChild(s); m.appendChild(f);
-      c.onchange=pruefen; ['vName','vOrt'].forEach(function(i){ f.querySelector('#'+i).addEventListener('input',pruefen); }); b2.onclick=senden; }
+      c.onchange=pruefen; c2.onchange=pruefen; ['vName','vOrt'].forEach(function(i){ f.querySelector('#'+i).addEventListener('input',pruefen); }); b2.onclick=senden; }
     $('vWarte').hidden=true; $('vSeite').hidden=false; if(offen)feld();
   }
   function inp(id,label,hilfe,max,ac){ var l=el('label','f'), i=el('input'); i.type='text'; i.id=id; i.maxLength=max; i.autocomplete=ac; add(l,el('span','',label),el('small','',hilfe),i); return l; }
@@ -187,12 +203,12 @@ button:active:not(:disabled){transform:scale(.97)}
     cv.onpointerup=cv.onpointercancel=function(){ zieht=false; };
     $('vL').onclick=function(){ cx.clearRect(0,0,cv.width,cv.height); leer=true; pruefen(); }; }
   function w(i){ var x=$(i); return x?x.value.trim():''; }
-  function pruefen(){ $('vS').disabled=busy||leer||!$('vZu').checked||w('vName').length<3||w('vOrt').length<2; }
+  function pruefen(){ $('vS').disabled=busy||leer||!$('vZu').checked||!$('vEin').checked||w('vName').length<3||w('vOrt').length<2; }
   function png(){ var c=document.createElement('canvas'); c.width=cv.width; c.height=cv.height; var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(cv,0,0); return c.toDataURL('image/png'); }
   function senden(){ if($('vS').disabled)return; busy=true; pruefen(); $('vM').textContent=''; $('vS').textContent='Wird gespeichert …';
-    rpc('fitinn_unterschreiben',{p_token:t,p:{unterschrift:png(),name:w('vName'),ort:w('vOrt'),mitgliedsnummer:w('vNr')}}).then(function(x){ var j=x.j||{}; busy=false; $('vS').textContent='Für das Fit-Inn unterschreiben';
+    rpc('fitinn_unterschreiben',{p_token:t,p:{unterschrift:png(),name:w('vName'),ort:w('vOrt'),mitgliedsnummer:w('vNr'),einweisung:$('vEin').checked,einweisung_am:w('vTag')}}).then(function(x){ var j=x.j||{}; busy=false; $('vS').textContent='Für das Fit-Inn unterschreiben';
       if(!x.ok){ $('vM').textContent=x.status===429?'Das waren gerade zu viele Versuche. Bitte in einer Minute noch einmal.':(j.message||'Das hat nicht geklappt. Bitte versucht es noch einmal.'); pruefen(); return; }
-      zeig('Danke, alles unterschrieben','Ihr bekommt gleich eine Mail mit den Daten zum Anlegen. Der Spieler meldet sich bei euch für die Ersteinweisung.');
+      zeig('Danke, alles unterschrieben','Ihr bekommt gleich eine Mail mit den Daten zum Anlegen. Der Spieler bekommt Bescheid, dass sein Training losgeht.');
     }).catch(function(){ busy=false; $('vS').textContent='Für das Fit-Inn unterschreiben'; $('vM').textContent='Gerade keine Verbindung. Bitte noch einmal tippen.'; pruefen(); }); }
   $('vN').onclick=laden; laden();
 })();

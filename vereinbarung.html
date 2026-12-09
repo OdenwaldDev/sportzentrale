@@ -109,7 +109,7 @@ button:active:not(:disabled){transform:scale(.97)}
 </head>
 <body>
 <div id="vWarte" class="mitte"><img src="partner/wappen.png" width="160" height="91" alt=""><p class="auge" style="color:#5c6178">SV/BSC Mörlenbach</p><h1 id="vH">Einen Moment</h1><p id="vT">Wir öffnen die Vereinbarung.</p>
-  <p id="vK" hidden>Fragen? Ihr erreicht uns unter <span class="tel" id="vTel">06209 5290</span>.</p><button type="button" id="vN" hidden>Noch einmal versuchen</button></div>
+  <p id="vK" hidden>Fragen? Schreibt uns an <span class="tel" id="vTel">fussball@sv-moerlenbach.de</span>.</p><button type="button" id="vN" hidden>Noch einmal versuchen</button></div>
 <div id="vSeite" hidden>
   <header class="band"><div class="in"><img src="partner/wappen.png" width="320" height="182" alt="SV/BSC Mörlenbach"><div><p class="auge" id="vAuge"></p><h1 id="vTitel"></h1><p class="unter" id="vUnter"></p></div></div></header>
   <main id="vMain"></main>
@@ -136,7 +136,6 @@ button:active:not(:disabled){transform:scale(.97)}
     var holen=function(n){ return rpc('vereinbarung_laden',{p_token:t}).catch(function(e){ if(n>0)return new Promise(function(r){ setTimeout(r,1200); }).then(function(){ return holen(n-1); }); throw e; }); };
     holen(2).then(function(x){ var j=x.j||{};
       if(x.status===429)return zeig('Kurz warten','Das waren gerade zu viele Versuche. Bitte in einer Minute noch einmal öffnen.',true);
-      if(j.verein&&j.verein.telefon)$('vTel').textContent=j.verein.telefon;
       if(j.status==='ungueltig'||!j.status)return zeig('Link nicht gültig','Diesen Link kennen wir nicht. Bitte öffnet ihn noch einmal direkt aus der Nachricht.');
       if(j.status==='abgelaufen')return zeig('Link abgelaufen','Dieser Link gilt nicht mehr. Wir schicken euch gern einen neuen.');
       if(j.status==='widerrufen')return zeig('Vereinbarung zurückgezogen','Diese Vereinbarung gilt nicht mehr. Bei Fragen meldet euch bei uns.');
