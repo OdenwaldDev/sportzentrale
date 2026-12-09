@@ -76,6 +76,8 @@ input:focus-visible,button:focus-visible{outline:3px solid #5b9bff;outline-offse
 (function(){
   var C={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"}, t='', D=null, striche=0;
   try{ t=(new URLSearchParams(location.hash.slice(1)).get('t')||'').toLowerCase(); }catch(e){}
+  // 0.99.230: iOS Safari öffnet einen zweiten Link derselben Seite oft im schon offenen Tab und ändert nur das #. Ohne Neuladen bliebe der alte Vertrag stehen.
+  window.addEventListener('hashchange', function(){ location.reload(); });
   var $=function(i){ return document.getElementById(i); };
   var esc=function(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   function status(h,p,nochmal){ $('eH').textContent=h; $('eT').textContent=p; $('eN').hidden=!nochmal; $('eS').hidden=false; $('eF').hidden=true; }
