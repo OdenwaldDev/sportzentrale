@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.228', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.229', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.229',v:'0.99.229',datum:'2026-12-09',titel:'Fit-Inn auch für das Team um die Senioren',kurz:'Abteilungsleitung, Seniorenleitung, Trainer und Betreuer der Ersten und Zweiten können sich jetzt wie die Spieler im Fit-Inn anmelden.',punkte:[{ic:'i',r:'team',t:'Wer bei den Senioren mitarbeitet, bekommt die Einladung in der App. Der Verein zahlt wie bei den Spielern.'}]},
   {id:'0.99.228',v:'0.99.228',datum:'2026-12-09',titel:'Fit-Inn: Anmeldung in Schritten',kurz:'Vor der Unterschrift siehst du, was du im Fit-Inn bekommst, und wählst Zusatzpakete und den ersten Gruppentermin.',punkte:[{ic:'i',r:'team',t:'Nach der Unterschrift des Vereins: Telefon, Mail und eine fertige Nachricht für den Termin zur Einweisung. Das Fit-Inn zeichnet nach der Einweisung gegen.'},{ic:'i',r:'team',t:'Zusatzpakete wie Sauna jederzeit dazubuchen oder abbestellen. Erinnerungen für alle, die sich noch nicht angemeldet haben.'},{ic:'i',r:'team',t:'Bei Partnern steht statt der Nummer der Geschäftsstelle jetzt die Mail der Abteilung.'}]},
   {id:'0.99.227',v:'0.99.227',datum:'2026-12-09',titel:'Vereinbarung: Link hält Aussetzer aus',kurz:'Die Seite zum Unterschreiben lädt bei einem kurzen Netzaussetzer selbst nach.',punkte:[{ic:'i',r:'team',t:'Erst nach drei Versuchen erscheint „Gerade keine Verbindung“. Ein Fehler beim Aufbau der Seite wird jetzt eigens genannt.'}]},
   {id:'0.99.226',v:'0.99.226',datum:'2026-12-09',titel:'Partnerreise: neues Startbild',kurz:'Die Partnerreise beginnt jetzt mit unserem Platz am Abend unter Flutlicht.',punkte:[{ic:'i',r:'team',t:'Das Bild entstand aus dem echten Foto vom Platz, der Tagesclip mit Schatten ist raus.'}]},
@@ -45738,7 +45739,7 @@ async function fiAnmelden(){
       <label>Straße und Hausnummer<input id="fiStr" maxlength="100" autocomplete="street-address"></label>
       <label>Postleitzahl und Ort<input id="fiPlz" maxlength="80" autocomplete="postal-code" placeholder="69509 Mörlenbach"></label>
       <div class="fi-zwei"><label>Handy<input id="fiMob" type="tel" maxlength="40" autocomplete="tel"></label><label>E-Mail<input id="fiMail" type="email" maxlength="120" autocomplete="email" value="${fiE(v.email || '')}"></label></div>
-      <p class="note small">Mannschaft: ${v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft'}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
+      <p class="note small">${v.mannschaft === 'f' ? 'Dabei als ' + fiE(v.funktion || 'Seniorenleitung') : 'Mannschaft: ' + (v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft')}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
       <div id="fiWahl" class="fi-wahlzeile"></div>
       <label>Ort der Unterschrift<input id="fiOrt" maxlength="80" value="Mörlenbach"></label>
       <label class="fi-hak"><input type="checkbox" id="fiZu"><span>Ich habe die Teilnahmevereinbarung gelesen und schließe sie so ab.</span></label>

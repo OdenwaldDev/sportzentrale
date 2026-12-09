@@ -661,7 +661,7 @@ async function fiAnmelden(){
       <label>Straße und Hausnummer<input id="fiStr" maxlength="100" autocomplete="street-address"></label>
       <label>Postleitzahl und Ort<input id="fiPlz" maxlength="80" autocomplete="postal-code" placeholder="69509 Mörlenbach"></label>
       <div class="fi-zwei"><label>Handy<input id="fiMob" type="tel" maxlength="40" autocomplete="tel"></label><label>E-Mail<input id="fiMail" type="email" maxlength="120" autocomplete="email" value="${fiE(v.email || '')}"></label></div>
-      <p class="note small">Mannschaft: ${v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft'}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
+      <p class="note small">${v.mannschaft === 'f' ? 'Dabei als ' + fiE(v.funktion || 'Seniorenleitung') : 'Mannschaft: ' + (v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft')}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
       <div id="fiWahl" class="fi-wahlzeile"></div>
       <label>Ort der Unterschrift<input id="fiOrt" maxlength="80" value="Mörlenbach"></label>
       <label class="fi-hak"><input type="checkbox" id="fiZu"><span>Ich habe die Teilnahmevereinbarung gelesen und schließe sie so ab.</span></label>
