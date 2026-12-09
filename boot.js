@@ -223,7 +223,7 @@ const HAND={"willkommen":{"w":4283,"h":978,"g":["M518 958Q488 958 468.5 936Q449 
 function handSvg(k,o){ const h=HAND[k]; o=o||{}; const d0=o.delay||0, dur=o.dauer||1.1, step=o.schritt||0.19;
   return `<svg class="gw-hand" viewBox="-30 0 ${h.w+60} ${h.h}" role="img" aria-label="${esc(o.label||'')}">`+h.g.map((d,i)=>`<path d="${d}" pathLength="1" style="--d:${(d0+i*step).toFixed(2)}s;--t:${dur}s"/>`).join('')+'</svg>'; }
 SV.hand=handSvg;
-var GW=null; const GWD={vor:'',nach:'',email:'',tel:''};
+var GW=null; const GWD={vor:'',nach:'',email:'',tel:'',geb:''};
 function gwOpen(){ if(!GW){ GW=document.createElement('div'); GW.id='gw'; GW.innerHTML='<div class="gw-glow" aria-hidden="true"></div><div class="gw-in" id="gwIn"></div>'; gate.appendChild(GW); card.innerHTML=''; }   // Karte leeren: sonst gäbe es #gGo und #gMsg doppelt
   load.classList.add('hide'); card.style.display='none'; gate.classList.add('gw-an'); const R=document.getElementById('gwIn'); R.className='gw-in'; return R; }
 function gwClose(){ if(GW){ GW.remove(); GW=null; } gate.classList.remove('gw-an'); }
@@ -251,24 +251,30 @@ function viewName(){
   document.getElementById('gwF').onsubmit=e=>{ e.preventDefault(); GWD.vor=v.value.trim(); GWD.nach=document.getElementById('gwNach').value.trim();
     if((GWD.vor+GWD.nach).length<2){ msg(document.getElementById('gMsg'),'err','Bitte Vor- und Nachname eintragen.'); return; } viewKontakt(); };
 }
+// 0.99.232: Geburtsdatum bei der Anmeldung (303). Erlaubt ab 1920 bis heute vor sechs Jahren, wie private.geb_gueltig.
+function gwGebMax(){ const d=new Date(); d.setFullYear(d.getFullYear()-6); return d.toISOString().slice(0,10); }
+function gwGebOk(v){ return /^\d{4}-\d{2}-\d{2}$/.test(v||'') && v>='1920-01-01' && v<=gwGebMax(); }
 function viewKontakt(){
   const R=gwOpen(); R.classList.add('gw-seite');
-  R.innerHTML=`${GW_PUNKTE(2)}<h2>Wie erreichen wir dich${GWD.vor?', '+esc(GWD.vor):''}?</h2><p class="gw-t">Die Mail brauchst du, um dein Passwort festzulegen. Mit der Handynummer erkennt die Leitung dich schneller.</p>
+  R.innerHTML=`${GW_PUNKTE(2)}<h2>Wie erreichen wir dich${GWD.vor?', '+esc(GWD.vor):''}?</h2><p class="gw-t">Die Mail brauchst du, um dein Passwort festzulegen. Mit Handynummer und Geburtsdatum erkennt die Leitung dich schneller.</p>
     <form class="g-form" id="gwF" autocomplete="on"><div class="g-msg" id="gMsg"></div>
       <div class="g-field"><label for="gwMail">E-Mail</label><div class="g-in"><input id="gwMail" type="email" autocomplete="email" inputmode="email" placeholder="name@beispiel.de" required value="${esc(GWD.email)}"></div></div>
       <div class="g-field"><label for="gwTel">Handynummer</label><div class="g-in"><input id="gwTel" type="tel" autocomplete="tel" inputmode="tel" placeholder="z. B. 0171 2345678" required minlength="6" maxlength="25" pattern="\\+?[0-9][0-9 /()\\-]{5,24}" value="${esc(GWD.tel)}"></div></div>
+      <div class="g-field"><label for="gwGeb">Geburtsdatum</label><div class="g-in"><input id="gwGeb" type="date" autocomplete="bday" required min="1920-01-01" max="${gwGebMax()}" value="${esc(GWD.geb||'')}"></div></div>
       <input id="gWeb" name="website" tabindex="-1" autocomplete="off" class="g-falle" aria-hidden="true">
       <button class="g-btn" id="gGo" type="submit">Weiter ${I('chev')}</button>
       <p class="g-klein">Wir nutzen deine Angaben nur für den Zugang zur App des Vereins. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
       <div class="g-oauth" id="gOauth"></div>
       <button class="g-link" type="button" id="gwZu">← Zurück</button></form>`;
   const m=document.getElementById('gMsg'); (document.getElementById('gwMail').value?document.getElementById('gwTel'):document.getElementById('gwMail')).focus({preventScroll:true});
-  document.getElementById('gwZu').onclick=()=>{ GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim(); viewName(); };
+  document.getElementById('gwZu').onclick=()=>{ GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim(); GWD.geb=document.getElementById('gwGeb').value; viewName(); };
   oauthKnoepfe(document.getElementById('gOauth'),m);
   document.getElementById('gwF').onsubmit=async e=>{ e.preventDefault(); const b=document.getElementById('gGo'); msg(m,'',''); busy(b,true,'Einen Moment …');
     GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim();
+    GWD.geb=document.getElementById('gwGeb').value;
+    if(!gwGebOk(GWD.geb)){ busy(b,false); msg(m,'err','Bitte dein Geburtsdatum eintragen.'); return; }
     // Rolle und Mannschaft fragt die App nicht: 'sonstiges' ist nur der Platzhalter, die Zuordnung macht der Server
-    const body={action:'anfrage',app_url:svBasis(),name:(GWD.vor+' '+GWD.nach).trim(),email:GWD.email,art:'sonstiges',team:'',tel:GWD.tel,website:document.getElementById('gWeb').value};
+    const body={action:'anfrage',app_url:svBasis(),name:(GWD.vor+' '+GWD.nach).trim(),email:GWD.email,art:'sonstiges',team:'',tel:GWD.tel,geb:GWD.geb,website:document.getElementById('gWeb').value};
     try{ const {data,error}=await sb.functions.invoke('admin-users',{body});
       if(error){ let t=error.message; try{ const j=await error.context.json(); if(j&&j.error)t=j.error; }catch(_){} throw new Error(t); }
       if(data&&data.error)throw new Error(data.error);

@@ -284,6 +284,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
     <div class="feld"><label for="f-name">Vor- und Nachname</label><input id="f-name" name="name" autocomplete="name" maxlength="80" required></div>
     <div class="feld"><label for="f-mail">E-Mail</label><input id="f-mail" name="email" type="email" autocomplete="email" inputmode="email" maxlength="120" required aria-describedby="f-mail-h"><small id="f-mail-h"></small></div>
     <div class="feld"><label for="f-tel">Handynummer</label><input id="f-tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="25" placeholder="zum Beispiel 0171 2345678" required></div>
+    <div class="feld"><label for="f-geb">Geburtsdatum</label><input id="f-geb" name="geb" type="date" autocomplete="bday" min="1920-01-01" required></div>
     <div class="feld"><label for="f-art">Wer bist du im Verein?</label><select id="f-art" name="art" required>
       <option value="">Bitte wählen</option><option value="spieler">Spieler/in</option><option value="trainer">Trainer/in</option><option value="eltern">Eltern</option><option value="helfer">Helfer/in</option><option value="sonstiges">Mitglied, Fan oder etwas anderes</option></select></div>
     <div class="feld" id="f-team-z" hidden><label for="f-team">Mannschaft <span style="font-weight:400;color:var(--ink3)">(wenn du magst)</span></label><input id="f-team" name="team" maxlength="40" placeholder="zum Beispiel 1. Mannschaft oder A-Jugend"></div>
@@ -338,6 +339,9 @@ var $=function(s){return document.querySelector(s)}, KEY='svbsc-test';
 var geraet=null, schritt=0, kennung=null, busy=false;
 // Persönlicher Link (?k=…, 146): Vorname bekannt, kein Formular; off=1 heißt, der Schritt „Postfach“ entfällt, weil der Zugang schon besteht
 var pers=false, off=0, vorname='';
+// 0.99.232: Geburtsdatum (303), ab 1920 bis heute vor sechs Jahren
+function gebMax(){var d=new Date();d.setFullYear(d.getFullYear()-6);return d.toISOString().slice(0,10)}
+function gebOk(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')&&v>='1920-01-01'&&v<=gebMax()}
 // 0.99.231: persönliche Einladung ohne Konto (test.html?e=<Kennung>, 302_app_einladung.sql): Name, Art und Mannschaft stehen schon da
 var einl=null, ek='';
 function einlFuellen(){var F=$('#formular');if(!einl||einl.erledigt)return;F.elements.name.value=einl.name||'';F.elements.art.value=einl.art||'';F.elements.team.value=einl.team||'';
@@ -441,19 +445,20 @@ $('#w-start').onclick=function(){zeigStart(true)};
 $('#a-zurueck').onclick=function(){zeigStart(true)};
 $('#a-direkt').onclick=function(){geraet=$('#formular').elements.geraet.value||'android';off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();zeig()};
 var F=$('#formular');
+try{F.elements.geb.max=gebMax()}catch(e){}
 F.elements.geraet.forEach(function(r){r.onchange=anmText});
 F.addEventListener('input',function(){$('#f-fehler').textContent=''});
 F.elements.art.onchange=function(){var a=F.elements.art.value;$('#f-team-z').hidden=!(a==='spieler'||a==='trainer'||a==='eltern')};
 F.onsubmit=function(e){e.preventDefault();if(busy)return;
   if(SZ&&fs<FR.length-1){szWeiter();return}
   var name=F.elements.name.value.trim(),mail=F.elements.email.value.trim().toLowerCase(),art=F.elements.art.value,g=F.elements.geraet.value,tel=F.elements.tel.value.trim(),fe=$('#f-fehler');
-  var f=name.length<3||name.indexOf(' ')<1?['name','Bitte Vor- und Nachnamen eintragen.']:!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)?['email','Bitte eine gültige E-Mail-Adresse eintragen.']:!/^\+?[0-9][0-9 \/()\-]{5,24}$/.test(tel)?['tel','Bitte deine Handynummer eintragen.']:!art?['art','Bitte auswählen, wer du im Verein bist.']:!F.elements.ok.checked?['ok','Bitte das Häkchen setzen.']:null;
+  var f=name.length<3||name.indexOf(' ')<1?['name','Bitte Vor- und Nachnamen eintragen.']:!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)?['email','Bitte eine gültige E-Mail-Adresse eintragen.']:!/^\+?[0-9][0-9 \/()\-]{5,24}$/.test(tel)?['tel','Bitte deine Handynummer eintragen.']:!gebOk(F.elements.geb.value)?['geb','Bitte dein Geburtsdatum eintragen.']:!art?['art','Bitte auswählen, wer du im Verein bist.']:!F.elements.ok.checked?['ok','Bitte das Häkchen setzen.']:null;
   if(f){if(SZ)for(var j=0;j<FR.length;j++)if(FR[j][0]===f[0]&&j!==fs)frage(j,true);fe.textContent=f[1];try{F.elements[f[0]].focus()}catch(x){}return}
   if(!CFG||!CFG.url){fe.textContent='Die Anmeldung ist gerade nicht erreichbar. Bitte später noch einmal versuchen.';return}
   busy=true;fe.textContent='';var B=$('#f-los');B.disabled=true;B.textContent='Wird eingetragen …';
   var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},25000);
   fetch(CFG.url+'/functions/v1/admin-users',{method:'POST',signal:ctl.signal,headers:{apikey:CFG.anon,authorization:'Bearer '+CFG.anon,'content-type':'application/json'},
-    body:JSON.stringify({action:'anfrage',email:mail,name:name,art:art,team:F.elements.team.value.trim(),tel:tel,website:F.elements.website.value,app_url:location.origin+'/',test:{geraet:g}})})
+    body:JSON.stringify({action:'anfrage',email:mail,name:name,art:art,team:F.elements.team.value.trim(),tel:tel,geb:F.elements.geb.value,website:F.elements.website.value,app_url:location.origin+'/',test:{geraet:g}})})
    .then(function(r){return r.json().then(function(d){return {s:r.status,d:d}})})
    .then(function(x){if(x.s===200&&x.d&&x.d.ok){pers=false;off=0;vorname=einl?String(einl.vorname||''):'';if(einl&&ek)ruf('app_einladung_fertig',{p_token:ek});geraet=g;schritt=0;kennung=x.d.token||('ohne-'+Date.now());zeig();ruf('app_test_stand').then(function(d){if(d&&typeof d.dabei==='number'){S.dabei=d.dabei;stand(true)}})}
       else fe.textContent=(x.d&&x.d.error)||'Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.'})
@@ -476,12 +481,14 @@ var SZ=!(navigator.webdriver&&!/[?&]szenen=1/.test(location.search)), fs=0;
 var FR=[['name','Wie <em>heißt du?</em>','Vor- und Nachname, so wie man dich im Verein kennt.'],
   ['email','Deine <em>E-Mail.</em>',''],
   ['tel','Deine <em>Handynummer.</em>','Für Rückfragen zur Freigabe. Die Nummer sieht nur die Abteilungsleitung.'],
+  ['geb','Wann hast du <em>Geburtstag?</em>','Damit wir dir gratulieren können. Das Datum sieht nur die Abteilungsleitung.'],
   ['art','Wer bist du <em>im Verein?</em>','Tipp an, was am besten passt.'],
   ['ok','Fast <em>geschafft.</em>','Ein Haken noch, dann legen wir deinen Zugang an.']];
 function szPruef(k){var v=F.elements,n;
   if(k==='name'){n=v.name.value.trim();return n.length<3||n.indexOf(' ')<1?'Bitte Vor- und Nachnamen eintragen.':''}
   if(k==='email')return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.email.value.trim())?'':'Bitte eine gültige E-Mail-Adresse eintragen.';
   if(k==='tel')return /^\+?[0-9][0-9 \/()\-]{5,24}$/.test(v.tel.value.trim())?'':'Bitte deine Handynummer eintragen.';
+  if(k==='geb')return gebOk(v.geb.value)?'':'Bitte dein Geburtsdatum eintragen.';
   if(k==='art')return v.art.value?'':'Bitte antippen, wer du im Verein bist.';
   return ''}
 function szTeam(){var a=F.elements.art.value;return a==='spieler'||a==='trainer'||a==='eltern'}
