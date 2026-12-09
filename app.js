@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.230', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.231', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.231',v:'0.99.231',datum:'2026-12-09',titel:'Persönliche Einladung in die App',kurz:'Die Leitung kann jetzt auch Personen ohne Zugang einen persönlichen Link schicken. Name, Rolle und Mannschaft stehen dann schon drin.',punkte:[{ic:'i',r:'admin',t:'Der Link begrüßt mit Vornamen, die Person trägt nur noch E-Mail und Handynummer ein. Freigegeben wird wie immer im Korb.'}]},
   {id:'0.99.230',v:'0.99.230',datum:'2026-12-09',titel:'Links zum Unterschreiben laden immer',kurz:'Wer mehrere Links zum Unterschreiben nacheinander öffnet, sieht jetzt immer den richtigen Vertrag.',punkte:[{ic:'i',r:'team',t:'Am iPhone blieb beim zweiten Link manchmal der erste Vertrag stehen. Behoben für Vorstand, Partner, Fit-Inn und Eltern.'}]},
   {id:'0.99.229',v:'0.99.229',datum:'2026-12-09',titel:'Fit-Inn auch für das Team um die Senioren',kurz:'Abteilungsleitung, Seniorenleitung, Trainer und Betreuer der Ersten und Zweiten können sich jetzt wie die Spieler im Fit-Inn anmelden.',punkte:[{ic:'i',r:'team',t:'Wer bei den Senioren mitarbeitet, bekommt die Einladung in der App. Der Verein zahlt wie bei den Spielern.'}]},
   {id:'0.99.228',v:'0.99.228',datum:'2026-12-09',titel:'Fit-Inn: Anmeldung in Schritten',kurz:'Vor der Unterschrift siehst du, was du im Fit-Inn bekommst, und wählst Zusatzpakete und den ersten Gruppentermin.',punkte:[{ic:'i',r:'team',t:'Nach der Unterschrift des Vereins: Telefon, Mail und eine fertige Nachricht für den Termin zur Einweisung. Das Fit-Inn zeichnet nach der Einweisung gegen.'},{ic:'i',r:'team',t:'Zusatzpakete wie Sauna jederzeit dazubuchen oder abbestellen. Erinnerungen für alle, die sich noch nicht angemeldet haben.'},{ic:'i',r:'team',t:'Bei Partnern steht statt der Nummer der Geschäftsstelle jetzt die Mail der Abteilung.'}]},

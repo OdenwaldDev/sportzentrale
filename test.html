@@ -338,6 +338,11 @@ var $=function(s){return document.querySelector(s)}, KEY='svbsc-test';
 var geraet=null, schritt=0, kennung=null, busy=false;
 // Persönlicher Link (?k=…, 146): Vorname bekannt, kein Formular; off=1 heißt, der Schritt „Postfach“ entfällt, weil der Zugang schon besteht
 var pers=false, off=0, vorname='';
+// 0.99.231: persönliche Einladung ohne Konto (test.html?e=<Kennung>, 302_app_einladung.sql): Name, Art und Mannschaft stehen schon da
+var einl=null, ek='';
+function einlFuellen(){var F=$('#formular');if(!einl||einl.erledigt)return;F.elements.name.value=einl.name||'';F.elements.art.value=einl.art||'';F.elements.team.value=einl.team||'';
+  $('#f-team-z').hidden=!(einl.art==='spieler'||einl.art==='trainer'||einl.art==='eltern');
+  var R=document.getElementById('rollen');if(R)[].forEach.call(R.children,function(c){c.setAttribute('aria-pressed',c.dataset.rolle===einl.art)})}
 function merken(){try{localStorage.setItem(KEY,JSON.stringify({g:geraet,s:schritt,k:kennung,t:Date.now(),p:pers?1:0,o:off,v:vorname}))}catch(e){}}
 function nimm(m){geraet=m.g;schritt=m.s;kennung=m.k;pers=!!m.p;off=m.o?1:0;vorname=String(m.v||'')}
 function gemerkt(){try{var m=JSON.parse(localStorage.getItem(KEY)||'null');if(m&&m.k&&(m.g==='android'||m.g==='ios')&&Date.now()-m.t<60*864e5)return m}catch(e){}return null}
@@ -392,7 +397,7 @@ function zeigStart(fokus){
   if(fokus){$('#t-start').focus({preventScroll:true});window.scrollTo(0,0)}
 }
 function zeigAnm(g){
-  nur('anm');var F=$('#formular');F.elements.geraet.value=g;anmText();
+  nur('anm');var F=$('#formular');F.elements.geraet.value=g;anmText();einlFuellen();
   $('#t-anm').focus({preventScroll:true});window.scrollTo(0,0);
 }
 function anmText(){var g=$('#formular').elements.geraet.value;
@@ -426,7 +431,9 @@ function zeig(){
 document.querySelectorAll('[data-geraet]').forEach(function(b){b.onclick=function(){var g=b.dataset.geraet,m=gemerkt();
   // mit persönlichem Link: Handy wählen oder wechseln, ohne Formular
   if(pers&&kennung){if(geraet!==g){ruf('app_tester_start',{p_token:kennung,p_geraet:g});schritt=0}geraet=g;zeig();return}
-  if(m&&m.g===g){nimm(m);zeig()}else zeigAnm(g)}});
+  if(m&&m.g===g){nimm(m);zeig()}
+  else if(einl&&einl.erledigt){geraet=g;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig()}
+  else zeigAnm(g)}});
 $('#weiter').onclick=function(){var m=gemerkt();if(m){nimm(m);zeig()}};
 $('#w-ok').onclick=function(){schritt++;zeig()};
 $('#w-zurueck').onclick=function(){if(schritt>0){schritt--;zeig()}};
@@ -448,7 +455,7 @@ F.onsubmit=function(e){e.preventDefault();if(busy)return;
   fetch(CFG.url+'/functions/v1/admin-users',{method:'POST',signal:ctl.signal,headers:{apikey:CFG.anon,authorization:'Bearer '+CFG.anon,'content-type':'application/json'},
     body:JSON.stringify({action:'anfrage',email:mail,name:name,art:art,team:F.elements.team.value.trim(),tel:tel,website:F.elements.website.value,app_url:location.origin+'/',test:{geraet:g}})})
    .then(function(r){return r.json().then(function(d){return {s:r.status,d:d}})})
-   .then(function(x){if(x.s===200&&x.d&&x.d.ok){pers=false;off=0;vorname='';geraet=g;schritt=0;kennung=x.d.token||('ohne-'+Date.now());zeig();ruf('app_test_stand').then(function(d){if(d&&typeof d.dabei==='number'){S.dabei=d.dabei;stand(true)}})}
+   .then(function(x){if(x.s===200&&x.d&&x.d.ok){pers=false;off=0;vorname=einl?String(einl.vorname||''):'';if(einl&&ek)ruf('app_einladung_fertig',{p_token:ek});geraet=g;schritt=0;kennung=x.d.token||('ohne-'+Date.now());zeig();ruf('app_test_stand').then(function(d){if(d&&typeof d.dabei==='number'){S.dabei=d.dabei;stand(true)}})}
       else fe.textContent=(x.d&&x.d.error)||'Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.'})
    .catch(function(){fe.textContent='Keine Verbindung. Bitte Internet prüfen und noch einmal versuchen. Deine Eingaben bleiben stehen.'})
    .then(function(){clearTimeout(tm);busy=false;B.disabled=false;B.textContent='Eintragen und weiter'});
@@ -479,13 +486,15 @@ function szPruef(k){var v=F.elements,n;
   return ''}
 function szTeam(){var a=F.elements.art.value;return a==='spieler'||a==='trainer'||a==='eltern'}
 function szTeile(k){return k==='ok'?[F.querySelector('label.ja'),$('#f-los'),F.querySelector('#f-los+.hinweis')]:k==='art'?[$('#rollen'),$('#f-team-z')]:[F.elements[k].closest('.feld')]}
-function frage(i,zur){fs=Math.max(0,Math.min(FR.length-1,i));var k=FR[fs][0],A=$('#anm'),x=$('#a-text');
+function szWeg(k){return !!(einl&&!einl.erledigt&&(k==='name'||k==='art'))}
+function frage(i,zur){var d=zur?-1:1;while(i>=0&&i<FR.length&&szWeg(FR[i][0]))i+=d;if(i<0){zeigStart(true);return}
+  fs=Math.max(0,Math.min(FR.length-1,i));var k=FR[fs][0],A=$('#anm'),x=$('#a-text'),SI=FR.filter(function(q){return !szWeg(q[0])}),si=SI.indexOf(FR[fs]);
   [].forEach.call(F.querySelectorAll('.feld,label.ja,#f-los,#f-los+.hinweis,#rollen'),function(e){e.classList.add('sz-zu')});
   szTeile(k).forEach(function(e){if(e)e.classList.remove('sz-zu')});
-  $('#f-fehler').textContent='';$('#a-auge').textContent='FRAGE '+(fs+1)+' VON '+FR.length;$('#t-anm').innerHTML=FR[fs][1];
+  $('#f-fehler').textContent='';$('#a-auge').textContent='FRAGE '+(si+1)+' VON '+SI.length;$('#t-anm').innerHTML=FR[fs][1];
   x.textContent=FR[fs][2];x.hidden=!FR[fs][2];
   $('#f-weiter').hidden=k==='ok'||(k==='art'&&!szTeam());
-  $('#sz-schiene').innerHTML=FR.map(function(_,j){return '<i class="'+(j<fs?'fertig':j===fs?'an':'')+'"></i>'}).join('');
+  $('#sz-schiene').innerHTML=SI.map(function(_,j){return '<i class="'+(j<si?'fertig':j===si?'an':'')+'"></i>'}).join('');
   A.classList.remove('rein','szl','szr');void A.offsetWidth;A.classList.add(zur?'szl':'szr');
   window.scrollTo(0,0);
   if(k!=='ok'&&k!=='art')setTimeout(function(){try{F.elements[k].focus({preventScroll:true})}catch(e){}},40);
@@ -520,6 +529,19 @@ var P0=new URLSearchParams(location.search);
 // Aus der App (0.99.52): wer schon einen Zugang hat, geht ohne Formular direkt zur Installation
 if((q==='android'||q==='ios')&&P0.get('direkt')){geraet=q;off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();zeig()}
 else if(q==='android'||q==='ios'){var m0=gemerkt();if(m0&&m0.g===q){nimm(m0);schritt=Math.max(m0.s,P0.get('weiter')&&!off?1:0);zeig()}else if(P0.get('weiter')){geraet=q;schritt=1;kennung='mail-'+Date.now();zeig()}else zeigAnm(q)}
+// Persönliche Einladung ohne Konto (0.99.231): test.html?e=<Kennung>
+var eq=P0.get('e');
+if(eq&&/^[0-9a-f]{32}$/.test(eq)){
+  ruf('app_einladung_start',{p_token:eq}).then(function(d){
+    if(!d||!d.ok){var h=$('#s-hinweis');h.hidden=false;h.textContent='Dieser persönliche Link gilt nicht mehr. Wähle unten dein Handy und trag dich kurz ein.';return}
+    einl=d;ek=eq;vorname=String(d.vorname||'').slice(0,40);
+    var t=$('#t-start');t.textContent='';t.appendChild(document.createTextNode(vorname?'Hi '+vorname+'.':'Hallo.'));t.appendChild(document.createElement('br'));
+    var em=document.createElement('em');em.textContent=d.erledigt?'Schön, dass du dabei bist.':'Willkommen in unserer App.';t.appendChild(em);
+    $('#s-intro').textContent=d.erledigt?'Du hast dich schon eingetragen. Wähle dein Handy, dann geht es mit der Installation weiter.':
+      (d.titel?'Du bist als '+d.titel+' eingeladen. ':'')+'Wähle dein Handy. Name und Rolle stehen schon drin, es fehlen nur noch E-Mail und Handynummer.';
+    zeigStart(true);
+  });
+}
 // Persönlicher Link aus der Karte „App-Test“: test.html?k=<Kennung>
 var kq=P0.get('k');
 if(kq&&/^[0-9a-f]{20,80}$/.test(kq)){
