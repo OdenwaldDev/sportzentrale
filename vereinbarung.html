@@ -133,14 +133,16 @@ button:active:not(:disabled){transform:scale(.97)}
   function laden(){
     $('vN').hidden=true; $('vK').hidden=true; $('vH').textContent='Einen Moment'; $('vT').textContent='Wir öffnen die Vereinbarung.';
     if(!/^[a-f0-9]{64}$/.test(t))return zeig('Link unvollständig','Bitte öffnet den Link noch einmal direkt aus der Nachricht.');
-    rpc('vereinbarung_laden',{p_token:t}).then(function(x){ var j=x.j||{};
+    var holen=function(n){ return rpc('vereinbarung_laden',{p_token:t}).catch(function(e){ if(n>0)return new Promise(function(r){ setTimeout(r,1200); }).then(function(){ return holen(n-1); }); throw e; }); };
+    holen(2).then(function(x){ var j=x.j||{};
       if(x.status===429)return zeig('Kurz warten','Das waren gerade zu viele Versuche. Bitte in einer Minute noch einmal öffnen.',true);
       if(j.verein&&j.verein.telefon)$('vTel').textContent=j.verein.telefon;
       if(j.status==='ungueltig'||!j.status)return zeig('Link nicht gültig','Diesen Link kennen wir nicht. Bitte öffnet ihn noch einmal direkt aus der Nachricht.');
       if(j.status==='abgelaufen')return zeig('Link abgelaufen','Dieser Link gilt nicht mehr. Wir schicken euch gern einen neuen.');
       if(j.status==='widerrufen')return zeig('Vereinbarung zurückgezogen','Diese Vereinbarung gilt nicht mehr. Bei Fragen meldet euch bei uns.');
-      D=j; W=JSON.parse(JSON.stringify((j.werte&&j.werte.felder)||{})); bauen();
-    }).catch(function(){ zeig('Gerade keine Verbindung','Der Link gilt weiter. Bitte prüft die Verbindung und versucht es noch einmal.',true); });
+      D=j; W=JSON.parse(JSON.stringify((j.werte&&j.werte.felder)||{}));
+      try{ bauen(); }catch(e){ if(window.console)console.error(e); zeig('Seite konnte nicht aufgebaut werden','Der Link gilt weiter. Bitte öffnet ihn in Chrome oder Safari noch einmal.',true); }
+    },function(){ zeig('Gerade keine Verbindung','Der Link gilt weiter. Bitte prüft die Verbindung und versucht es noch einmal.',true); });
   }
 
   // Text mit Platzhaltern {{feld}}: eingetragener Wert, sonst eine markierte Lücke
