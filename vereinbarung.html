@@ -53,6 +53,7 @@ main{max-width:760px;margin:-12px auto 0;padding:0 14px max(40px,env(safe-area-i
 .abs .nr{color:var(--leise);font-variant-numeric:tabular-nums}
 .abs p{margin:0;text-wrap:pretty}
 .abs.ohne{grid-template-columns:1fr}
+.abs>div{min-width:0}
 .abs ol{margin:4px 0 0;padding-left:1.4em}
 .abs ol li{margin:2px 0}
 .bsp{font-size:14px;color:var(--leise);background:#f6f7fa;border-radius:8px;padding:8px 10px;margin:4px 0 0}
@@ -62,7 +63,7 @@ main{max-width:760px;margin:-12px auto 0;padding:0 14px max(40px,env(safe-area-i
 .ein{background:var(--feld);border-bottom:2px solid var(--orange);padding:0 4px;border-radius:3px;font-weight:600}
 .ein.leer{color:#b06a2b;font-weight:500;font-style:italic}
 .tab{overflow-x:auto;margin:6px 0 4px}
-.tab table{border-collapse:collapse;width:100%;font-size:14px;min-width:420px}
+.tab table{border-collapse:collapse;width:100%;font-size:14px}
 .tab th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--leise);border-bottom:2px solid var(--navy);padding:6px 8px}
 .tab td{border-bottom:1px solid var(--linie);padding:7px 8px;font-variant-numeric:tabular-nums}
 .anlage{margin-top:34px;padding-top:20px;border-top:2px dashed var(--linie)}
@@ -147,7 +148,7 @@ button:active:not(:disabled){transform:scale(.97)}
     String(txt||'').split(/(\{\{[a-z0-9_]+\}\})/).forEach(function(s){
       var m=/^\{\{([a-z0-9_]+)\}\}$/.exec(s);
       if(!m){ if(s)p.appendChild(document.createTextNode(s)); return; }
-      var v=W[m[1]], sp=el('span','ein'+(v?'':' leer'),v?String(v):(offen()&&partner()?(feldDef(m[1]).label||'wird eingetragen'):'offen'));
+      var v=W[m[1]], sp=el('span','ein'+(v?'':' leer'),v?String(v):(offen()&&partner()?(feldDef(m[1]).kurz||feldDef(m[1]).label||'wird eingetragen'):'offen'));
       sp.setAttribute('data-ph',m[1]); p.appendChild(sp);
     });
     return p;
@@ -223,7 +224,7 @@ button:active:not(:disabled){transform:scale(.97)}
     if(offen())feld();
   }
   function auffrischen(k){
-    document.querySelectorAll('[data-ph="'+k+'"]').forEach(function(s){ var v=W[k]; s.textContent=v?String(v):(feldDef(k).label||'wird eingetragen'); s.className='ein'+(v?'':' leer'); });
+    document.querySelectorAll('[data-ph="'+k+'"]').forEach(function(s){ var v=W[k]; s.textContent=v?String(v):(feldDef(k).kurz||feldDef(k).label||'wird eingetragen'); s.className='ein'+(v?'':' leer'); });
     document.querySelectorAll('[data-kz="'+k+'"]').forEach(function(s){ s.className='kz'+(W[k]?' an':''); s.firstChild.textContent=W[k]?'✓':''; });
     document.querySelectorAll('[data-tab="'+k+'"]').forEach(function(tb){ var ta=tb.firstChild; while(ta.rows.length>1)ta.deleteRow(1); var rows=(W[k]||[]).filter(function(r){ return r.some(function(c){ return c; }); });
       if(!rows.length){ var tr=ta.insertRow(), td=tr.insertCell(); td.colSpan=ta.rows[0].cells.length; td.textContent='Tragt die Kurse unten bei euren Angaben ein.'; td.style.color='#5c6178'; }
