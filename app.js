@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.238', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.239', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.239',v:'0.99.239',datum:'2026-12-10',titel:'Rechnung von Hand verschickt',kurz:'Eine Rechnung, die wir selbst per Outlook verschickt haben, kann die App nicht noch einmal schicken. So geht kein zweites PDF mit einem anderen Konto raus.',punkte:[{ic:'i',r:'team',t:'Kein Knopf zum Schicken',d:'In der Liste der Rechnungen und im Ablauf des Vertrags steht dann „von Hand verschickt“. Bezahlt eintragen geht wie immer.'},{ic:'i',r:'team',t:'Das PDF bleibt das verschickte',d:'Der Knopf PDF zeigt genau die Datei, die an die Firma ging.'}]},
   {id:'0.99.238',v:'0.99.238',datum:'2026-12-10',titel:'Fit-Inn: verbindliche Punkte',kurz:'Die drei Punkte vor der Unterschrift sind jetzt deutlicher: Wer den Saunabereich nutzt, ohne ihn gebucht zu haben, verliert seine Mitgliedschaft sofort. Und wer angemeldet ist, aber nicht trainiert, dem kann der Verein zum Monatsende kündigen.',punkte:[{ic:'i',t:'Jeder Punkt zeigt „Pflicht“ und wird grün mit „Bestätigt“, sobald er angehakt ist. Die Hinweise dazu klappen beim Antippen auf.'}]},
   {id:'0.99.237',v:'0.99.237',datum:'2026-12-10',titel:'Fit-Inn: Zusagen vor der Unterschrift',kurz:'Wer sich fürs Fit-Inn anmeldet, bestätigt vor der Unterschrift drei Punkte: Die Angaben gehen an das Fit-Inn, das Angebot wird auch genutzt, und ohne Zusatzpaket bleibt der Saunabereich tabu.',punkte:[{ic:'i',t:'Unter jedem Punkt steht zum Aufklappen, was dahinter steckt. Der Verein zahlt das Training, darum ist uns das wichtig.'},{ic:'i',t:'Wer die Sauna später abbestellt, bestätigt den Punkt zur Sauna dabei noch einmal.'}]},
   {id:'0.99.236',v:'0.99.236',datum:'2026-12-10',titel:'Banden scharf im Druck',kurz:'Das Druck-PDF aus dem Bandencreator enthält Logo und Schrift jetzt als Kontur. Die Bande ist damit in jeder Größe scharf, auch wenn das Logo nur klein vorliegt.',punkte:[{ic:'i',r:'team',t:'Unter den Knöpfen steht eine Ampel zur Druckqualität. Sie sagt, wann eine Vektordatei vom Partner besser wäre.'},{ic:'i',r:'team',t:'Die Druckansicht zeigt genau die Konturen, die in der Datei stehen.'}]},
@@ -44639,14 +44640,16 @@ function vwSchritt(nr, titel, fertig, inhalt){
 function vwRechnungHtml(r, S){
   const ampel = r.ampel === 'gruen' ? 'bezahlt' : r.gemeldet_am ? 'Partner meldet: überwiesen' : (+r.eingang > 0 ? 'Teilzahlung ' + vwEur(r.eingang) : r.ueberfaellig ? 'überfällig' : 'offen');
   const stand = r.status === 'bezahlt' ? `Bezahlt am ${vwTag(r.bezahlt_am || r.eingang_am)}.`
+    : r.von_hand ? `Von Hand verschickt, zahlbar bis ${vwTag(r.faellig)}. Geht nicht über die App raus.`
     : r.verschickt ? `Verschickt am ${vwTag(r.verschickt_am)}, zahlbar bis ${vwTag(r.faellig)}.`
     : r.geplant_fuer ? `Geplant: geht am ${vwTag(r.geplant_fuer)} von selbst per Mail raus.`
     : r.mail_fehler ? `Noch nicht verschickt (${vwE(r.mail_fehler)}).` : 'Liegt bereit, noch nicht verschickt.';
   const k = [];
-  if(r.status === 'offen' && !r.verschickt){
+  if(r.von_hand){ /* 0.99.239 (306): von Hand verschickt, geht nicht über die App raus */ }
+  else if(r.status === 'offen' && !r.verschickt){
     k.push(`<button type="button" class="btn sm" data-vwsend="${vwE(r.id)}">${SVI('mail')} Rechnung senden</button>`);
     k.push(`<button type="button" class="btn ghost sm" data-vwplan="${vwE(r.id)}">${r.geplant_fuer ? 'Planung ändern' : 'Rechnung planen'}</button>`); }
-  if(r.status === 'offen' && r.verschickt) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
+  if(r.status === 'offen' && r.verschickt && !r.von_hand) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
   if(r.status === 'offen') k.push(`<button type="button" class="btn sm vw-ok-btn" data-vwgeld="${vwE(r.id)}">Zahlung erhalten</button>`);
   return `<div class="vw-r"><div class="vw-rk"><b>${vwE(r.nr)}</b><span>${vwEur(r.brutto)}</span>${vwPunkt(r.ampel, ampel)}</div>
     <p class="note">${stand}${r.gemeldet_notiz ? ' Notiz des Partners: „' + vwE(r.gemeldet_notiz) + '“' : ''}</p>${k.length ? `<div class="vw-kn">${k.join('')}</div>` : ''}</div>`; }
@@ -49325,7 +49328,7 @@ function peHeute(H){
     else if(a.art==='zahlung'&&a.rechnung&&/^spende:/.test(a.schluessel||'')){ standard=false; k('bezahlt','Ist eingegangen',''); k('spende-nein','Kommt nicht'); }
     else if(a.art==='zahlung'&&a.rechnung&&saisonRe){ standard=false;   // seit 0.99.81: ein Tipp schickt die Rechnung per Mail, wenn eine Adresse hinterlegt ist
       const rr=(D.rechnungen||[]).find(x=>x.id===a.rechnung), an=peReMail(rr,v);
-      if(an&&!(rr&&rr.mail&&rr.mail.ok)){ k('re-mail',SVI('mail')+' Per Mail schicken',''); k('re-pdf',SVI('download')+' PDF'); m('erledigt','Ist raus'); }
+      if(an&&!(rr&&rr.mail&&rr.mail.ok)&&!(rr&&rr.von_hand)){ k('re-mail',SVI('mail')+' Per Mail schicken',''); k('re-pdf',SVI('download')+' PDF'); m('erledigt','Ist raus'); }
       else { k('re-pdf',SVI('download')+' PDF',''); k('erledigt','Ist raus'); }
       m('spaeter7','In 7 Tagen'); }
     else if(a.art==='zahlung'&&/^rechnung-vor:/.test(a.schluessel||'')){ standard=false; k('erledigt','Geprüft, passt',''); m('spaeter7','In 7 Tagen'); }
@@ -49634,9 +49637,9 @@ function peLaufzeiten(H){
 function peRechnungen(H){
   const D=PE.d, R=D.rechnungen.slice().sort((a,b)=>(a.status==='offen')===(b.status==='offen')?(a.datum<b.datum?1:-1):a.status==='offen'?-1:1), vd=D.verein||{};
   H.innerHTML=`${vd.iban?'':`<div class="card pe-hin"><b>Bankverbindung fehlt</b><p>Für Girocode und Rechnung bitte unter Vereinsdaten IBAN und Kontoinhaber eintragen.</p></div>`}
-    <div class="pe-liste">${R.map(r=>`<div class="pe-re ${peE(r.status)}"><div><b>${peE(r.empfaenger&&r.empfaenger.firma||peFirma(r.sponsor))}</b><small>${peE(r.nr)} · ${peDat(r.datum)}${r.status==='offen'?` · fällig ${peDat(r.faellig)}`:r.bezahlt_am?` · bezahlt ${peDat(r.bezahlt_am)}`:''}${r.art==='spende'?' · Spende':''}${r.mail&&r.mail.ok?` · per Mail raus am ${peDat(String(r.mail.at||'').slice(0,10))}`:''}</small></div>
+    <div class="pe-liste">${R.map(r=>`<div class="pe-re ${peE(r.status)}"><div><b>${peE(r.empfaenger&&r.empfaenger.firma||peFirma(r.sponsor))}</b><small>${peE(r.nr)} · ${peDat(r.datum)}${r.status==='offen'?` · fällig ${peDat(r.faellig)}`:r.bezahlt_am?` · bezahlt ${peDat(r.bezahlt_am)}`:''}${r.art==='spende'?' · Spende':''}${r.mail&&r.mail.ok?` · per Mail raus am ${peDat(String(r.mail.at||'').slice(0,10))}`:''}${r.von_hand?' · von Hand verschickt, geht nicht über die App raus':''}</small></div>
       <div class="pe-re-r"><strong>${peEur(r.brutto,true)}</strong><div class="btnrow"><button type="button" class="btn ghost sm" data-perp="${r.id}">${SVI('download')} PDF</button>
-      ${r.status==='offen'&&r.art==='rechnung'&&peReMail(r)?`<button type="button" class="btn ghost sm" data-perm="${r.id}">${SVI('mail')} ${r.mail&&r.mail.ok?'Erneut schicken':'Per Mail schicken'}</button>`:''}${r.status==='offen'?`<button type="button" class="btn sm" data-perb="${r.id}">Bezahlt</button>`:''}${r.art==='spende'&&r.quittung==='offen'&&r.status==='bezahlt'?(peGem()?`<button type="button" class="btn ghost sm" data-perq="${r.id}">Bestätigung erstellt</button>`:'<small class="pe-hinw">Gemeinnützigkeit noch offen, Bestätigung erst nach Klärung</small>'):''}</div></div></div>`).join('')||'<div class="card"><div class="empty">Noch keine Rechnungen. Sie entstehen beim Abschluss im Termin oder über den Link.</div></div>'}</div>`;
+      ${r.status==='offen'&&r.art==='rechnung'&&!r.von_hand&&peReMail(r)?`<button type="button" class="btn ghost sm" data-perm="${r.id}">${SVI('mail')} ${r.mail&&r.mail.ok?'Erneut schicken':'Per Mail schicken'}</button>`:''}${r.status==='offen'?`<button type="button" class="btn sm" data-perb="${r.id}">Bezahlt</button>`:''}${r.art==='spende'&&r.quittung==='offen'&&r.status==='bezahlt'?(peGem()?`<button type="button" class="btn ghost sm" data-perq="${r.id}">Bestätigung erstellt</button>`:'<small class="pe-hinw">Gemeinnützigkeit noch offen, Bestätigung erst nach Klärung</small>'):''}</div></div></div>`).join('')||'<div class="card"><div class="empty">Noch keine Rechnungen. Sie entstehen beim Abschluss im Termin oder über den Link.</div></div>'}</div>`;
   H.querySelectorAll('[data-perp]').forEach(b=>b.onclick=()=>peRechnungPdf(R.find(x=>x.id===b.dataset.perp)));
   H.querySelectorAll('[data-perm]').forEach(b=>b.onclick=()=>paEinmal(b,()=>peRechnungMail(b.dataset.perm),'Schickt …'));
   H.querySelectorAll('[data-perb]').forEach(b=>b.onclick=async()=>{ const r=await peDatumFrage('Bezahlt am?','Tag des Zahlungseingangs.'); if(r)await peRpc('partner_rechnung_bezahlt',{p_id:b.dataset.perb,p_datum:r.d,p_bezahlt:true},'✓ Verbucht'); });
@@ -49657,6 +49660,10 @@ async function peRechnungMail(id){ const r=(PE.d.rechnungen||[]).find(x=>x.id===
     kToast(data&&data.ok?'✓ Rechnung '+r.nr+' ist per Mail raus'+(data.an?' an '+data.an:''):'⚠️ '+((data&&data.fehler)||'Die Mail ging nicht raus')); await peNeu(); }
   catch(e){ kToast('⚠️ '+(e.message||e)); } }
 async function peRechnungPdf(R){ if(!R)return;
+  // 0.99.239 (306): von Hand verschickt, das PDF kommt aus der festen Ablage, nie neu gebaut (sonst stünde ein anderes Konto drin)
+  if(R.von_hand){ try{ const x=await svtRpc('rechnung_pdf',{p_rechnung:R.id}); if(!x||!x.ok) throw new Error('Das verschickte PDF ist noch nicht abgelegt.');
+      const bin=atob(x.pdf), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      spoDownload(new Blob([u],{type:'application/pdf'}),x.name||(R.nr+'.pdf')); }catch(e){ kToast('⚠️ '+(e.message||e)); } return; }
   try{ await sxScript('vendor/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); const doc=PLIB.rechnungPdf(window.jspdf.jsPDF,R,PE.d.verein||{});
     spoDownload(doc.output('blob'),R.nr+'.pdf'); }catch(e){ kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
 

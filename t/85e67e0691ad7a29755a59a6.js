@@ -771,7 +771,7 @@ function peHeute(H){
     else if(a.art==='zahlung'&&a.rechnung&&/^spende:/.test(a.schluessel||'')){ standard=false; k('bezahlt','Ist eingegangen',''); k('spende-nein','Kommt nicht'); }
     else if(a.art==='zahlung'&&a.rechnung&&saisonRe){ standard=false;   // seit 0.99.81: ein Tipp schickt die Rechnung per Mail, wenn eine Adresse hinterlegt ist
       const rr=(D.rechnungen||[]).find(x=>x.id===a.rechnung), an=peReMail(rr,v);
-      if(an&&!(rr&&rr.mail&&rr.mail.ok)){ k('re-mail',SVI('mail')+' Per Mail schicken',''); k('re-pdf',SVI('download')+' PDF'); m('erledigt','Ist raus'); }
+      if(an&&!(rr&&rr.mail&&rr.mail.ok)&&!(rr&&rr.von_hand)){ k('re-mail',SVI('mail')+' Per Mail schicken',''); k('re-pdf',SVI('download')+' PDF'); m('erledigt','Ist raus'); }
       else { k('re-pdf',SVI('download')+' PDF',''); k('erledigt','Ist raus'); }
       m('spaeter7','In 7 Tagen'); }
     else if(a.art==='zahlung'&&/^rechnung-vor:/.test(a.schluessel||'')){ standard=false; k('erledigt','Geprüft, passt',''); m('spaeter7','In 7 Tagen'); }

@@ -147,14 +147,16 @@ function vwSchritt(nr, titel, fertig, inhalt){
 function vwRechnungHtml(r, S){
   const ampel = r.ampel === 'gruen' ? 'bezahlt' : r.gemeldet_am ? 'Partner meldet: überwiesen' : (+r.eingang > 0 ? 'Teilzahlung ' + vwEur(r.eingang) : r.ueberfaellig ? 'überfällig' : 'offen');
   const stand = r.status === 'bezahlt' ? `Bezahlt am ${vwTag(r.bezahlt_am || r.eingang_am)}.`
+    : r.von_hand ? `Von Hand verschickt, zahlbar bis ${vwTag(r.faellig)}. Geht nicht über die App raus.`
     : r.verschickt ? `Verschickt am ${vwTag(r.verschickt_am)}, zahlbar bis ${vwTag(r.faellig)}.`
     : r.geplant_fuer ? `Geplant: geht am ${vwTag(r.geplant_fuer)} von selbst per Mail raus.`
     : r.mail_fehler ? `Noch nicht verschickt (${vwE(r.mail_fehler)}).` : 'Liegt bereit, noch nicht verschickt.';
   const k = [];
-  if(r.status === 'offen' && !r.verschickt){
+  if(r.von_hand){ /* 0.99.239 (306): von Hand verschickt, geht nicht über die App raus */ }
+  else if(r.status === 'offen' && !r.verschickt){
     k.push(`<button type="button" class="btn sm" data-vwsend="${vwE(r.id)}">${SVI('mail')} Rechnung senden</button>`);
     k.push(`<button type="button" class="btn ghost sm" data-vwplan="${vwE(r.id)}">${r.geplant_fuer ? 'Planung ändern' : 'Rechnung planen'}</button>`); }
-  if(r.status === 'offen' && r.verschickt) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
+  if(r.status === 'offen' && r.verschickt && !r.von_hand) k.push(`<button type="button" class="btn ghost sm" data-vwsend="${vwE(r.id)}">Erneut schicken</button>`);
   if(r.status === 'offen') k.push(`<button type="button" class="btn sm vw-ok-btn" data-vwgeld="${vwE(r.id)}">Zahlung erhalten</button>`);
   return `<div class="vw-r"><div class="vw-rk"><b>${vwE(r.nr)}</b><span>${vwEur(r.brutto)}</span>${vwPunkt(r.ampel, ampel)}</div>
     <p class="note">${stand}${r.gemeldet_notiz ? ' Notiz des Partners: „' + vwE(r.gemeldet_notiz) + '“' : ''}</p>${k.length ? `<div class="vw-kn">${k.join('')}</div>` : ''}</div>`; }
