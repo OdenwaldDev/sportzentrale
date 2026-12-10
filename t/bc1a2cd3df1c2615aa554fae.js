@@ -77,7 +77,7 @@ function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P)
     return r; }; }
 
 /* ---------- Start: nur, was eine Handlung verlangt ---------- */
-try{ HZ_SICHT.spielermin = { a:['fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+try{ HZ_SICHT.spielermin = { a:['fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
 if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
 const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
 if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ const P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
@@ -110,11 +110,21 @@ function min153AbwKarte(){
   if(!a){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'abwHome'; k.className = 'card'; k.setAttribute('aria-label', 'Deine Abwesenheit'); home.appendChild(k); }
   const laeuft = a.von <= kalHeute();
-  const html = `<h3>${laeuft ? 'Du bist gerade abgemeldet' : 'Du bist bald weg'}</h3><p class="note">${min153E(min153Grund(a.grund))}: vom ${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}. Für Trainings in dieser Zeit bist du automatisch abgemeldet.</p>
+  const html = `<h3>${laeuft ? 'Du bist gerade abgemeldet' : 'Du bist bald weg'}</h3><p class="note">${min153E(min153Grund(a.grund))}: vom ${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}. Für Trainings und Termine in dieser Zeit bist du automatisch abgemeldet.</p>
     <div class="btnrow"><button type="button" class="btn ghost" data-min-abw>Abwesenheit ansehen</button></div>`;
   if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-min-abw]').onclick = () => goTab('abwesend'); }
 }
-if(typeof hzOrdnen === 'function'){ const _ho153 = hzOrdnen; hzOrdnen = function(){ try{ min153AbwKarte(); min153StartKarte(); }catch(e){ console.warn('Start 0.99.240', e); } return _ho153.apply(this, arguments); }; }
+// Nachtrag 0.99.241: Hinweis zur Abwesenheit, immer da (ohne „Später“), nur mit verbundenem Spieler, unter Fit-Inn und Fragen
+function min153AbwTipp(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('abwTipp'); const d = MIN153.abw;
+  if(!svMinimal() || !d || !d.ok){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'abwTipp'; k.className = 'card'; k.setAttribute('aria-label', 'Abwesenheit eintragen');
+    k.innerHTML = `<h3>Bist du mal nicht da?</h3><p class="note">Trag Urlaub und andere Abwesenheiten frühzeitig ein. Dann weiß der Trainer Bescheid und plant ohne dich, und du bekommst in der Zeit keine Fragen zum Training.</p>
+      <div class="btnrow"><button type="button" class="btn ghost" data-min-abwtipp>Abwesenheit eintragen</button></div>`;
+    k.querySelector('[data-min-abwtipp]').onclick = () => goTab('abwesend'); home.appendChild(k); }
+}
+if(typeof hzOrdnen === 'function'){ const _ho153 = hzOrdnen; hzOrdnen = function(){ try{ min153AbwKarte(); min153StartKarte(); min153AbwTipp(); }catch(e){ console.warn('Start 0.99.240', e); } return _ho153.apply(this, arguments); }; }
 
 /* ---------- Termine: nur Eigenes, 14 Tage, dazu immer das nächste Spiel ---------- */
 async function min153Fragen(){ try{ const h = kalHeute(); const { data, error } = await SVB.sb.rpc('meine_termin_fragen', { p_von:kalAdd(h, -1), p_bis:kalAdd(h, 120) }); if(error) throw error;
@@ -159,8 +169,31 @@ if(typeof kalDetail === 'function'){ const _kd153 = kalDetail; kalDetail = funct
   try{ const M = document.getElementById('modal'), i = kalItem(id);
     if(M && min153Art(i)){ const t = M.querySelector('.kal-dh .kal-tag'); if(t) t.textContent = min153Art(i); }
     // Spieler: „In den Kalender“ bleibt, Teilen und WhatsApp nicht
-    if(M && svMinimal()) M.querySelectorAll('#kalShare, .kal-akt a[href*="wa.me"], .kal-akt [data-wa]').forEach(x => x.remove()); }catch(e){}
+    if(M && svMinimal()) M.querySelectorAll('#kalShare, .kal-akt a[href*="wa.me"], .kal-akt [data-wa]').forEach(x => x.remove());
+    // Nachtrag 0.99.241: Termin mit Abstimmung, auf deren Liste man steht: eigene Antwort und Zu- oder Absage wie beim Training
+    if(M && svMinimal() && i && i.k === 'event'){ const ep = ((MIN153.fragen && MIN153.fragen.event_polls) || {})[String(i.id)]; if(ep && ep.poll) min153EvAntwort(i, ep); } }catch(e){}
   return r; }; }
+async function min153EvAntwort(i, ep){
+  const M = document.getElementById('modal'); if(!M || M.querySelector('#minEvAntw')) return; const akt = M.querySelector('.kal-akt');
+  const box = document.createElement('div'); box.className = 's102-antw'; box.id = 'minEvAntw'; if(akt) akt.before(box); else M.appendChild(box);
+  const vorbei = (i.bis || i.d) < kalHeute() || !!ep.zu;
+  box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
+  let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:ep.poll }).order('created_at', { ascending:false }).limit(1); f = (r.data || [])[0] || null; }catch(e){}
+  if(!box.isConnected) return;
+  const mal = () => { const a = (f && f.antwort) || ep.antwort;
+    box.innerHTML = `<p class="s102-st ${a === 'ja' ? 'ja' : a === 'nein' ? 'nein' : 'offen'}">${a === 'ja' ? 'Du hast zugesagt.' : a === 'nein' ? 'Du hast abgesagt.' : 'Deine Antwort ist noch offen.'}</p>`
+      + (vorbei ? '<p class="note">Der Termin ist vorbei oder die Abstimmung ist geschlossen.</p>' : !f ? '<p class="note">Für diesen Termin gibt es noch keine Frage an dich. Melde dich bitte beim Trainerteam.</p>'
+        : `<div class="s102-kn"><button type="button" class="btn${a === 'ja' ? '' : ' ghost'}" data-min-eva="ja" aria-pressed="${a === 'ja'}">Ich bin dabei</button><button type="button" class="btn${a === 'nein' ? '' : ' ghost'}" data-min-eva="nein" aria-pressed="${a === 'nein'}">Ich kann nicht</button></div><p class="note small">Ändern kannst du bis zum Termin.</p>`);
+    box.querySelectorAll('[data-min-eva]').forEach(b => b.onclick = () => paEinmal(b, async () => {
+      const w = b.dataset.minEva;
+      // Veranstaltungen brauchen keinen Grund; s117AbsageWenn fragt den Server und öffnet nur bei Training und Spiel das Fenster
+      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); })) return; }catch(e){} }
+      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
+        kToast(w === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
+        try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){} }
+      catch(e){ kToast(min153Fehler(e)); } }, 'Speichert …')); };
+  mal();
+}
 
 /* ---------- Abwesenheit ---------- */
 async function min153AbwLaden(){ if(MIN153.abwLaedt) return MIN153.abwLaedt;
@@ -181,7 +214,7 @@ function min153AbwZeichnen(meldung){
   const h = kalHeute(), max = kalAdd(h, 365), L = d.liste || [];
   const F = MIN153.form || (MIN153.form = { von:h, bis:kalAdd(h, 1), grund:'urlaub', notiz:'' });
   P.innerHTML = `<div class="min-wrap">
-    <div class="card"><h3>Ich bin weg</h3><p class="note">Trag frühzeitig ein, wann du nicht kannst. Für alle Trainings in dem Zeitraum bist du dann automatisch abgemeldet und bekommst keine Erinnerungen.</p>
+    <div class="card"><h3>Ich bin weg</h3><p class="note">Trag frühzeitig ein, wann du nicht kannst. Für alle Trainings und Termine in dem Zeitraum bist du dann automatisch abgemeldet.</p>
       <div class="min-zwei"><label>Von<input type="date" id="minVon" value="${min153E(F.von)}" min="${h}" max="${max}"></label><label>Bis<input type="date" id="minBis" value="${min153E(F.bis)}" min="${h}" max="${max}"></label></div>
       <div class="min-gruende" role="group" aria-label="Grund">${MIN153_GRUND.map(g => `<button type="button" data-min-grund="${g[0]}" aria-pressed="${F.grund === g[0]}">${min153E(g[1])}</button>`).join('')}</div>
       <label class="min-feld">Notiz für den Trainer (freiwillig)<textarea id="minNotiz" maxlength="200" rows="2">${min153E(F.notiz)}</textarea></label>
@@ -198,9 +231,9 @@ function min153AbwZeichnen(meldung){
     if(!F.von || !F.bis || F.bis < F.von){ msg.className = 'min-msg fehler'; msg.textContent = 'Bitte einen gültigen Zeitraum wählen.'; return; }
     los.disabled = true; los.textContent = 'Einen Moment …';
     try{ const { data, error } = await SVB.sb.rpc('meine_abwesenheit_setzen', { p_von:F.von, p_bis:F.bis, p_grund:F.grund, p_notiz:F.notiz || null }); if(error) throw error;
-      const n = +(data && data.trainings) || 0, von = F.von, bis = F.bis;
+      const n = +(data && data.abgesagt) || 0, von = F.von, bis = F.bis;
       MIN153.form = null; await min153AbwLaden(); min153Danach();
-      min153AbwZeichnen(['ok', `Du bist vom ${min153Tag(von)} bis ${min153Tag(bis)} abgemeldet. ${n === 1 ? '1 Training in dieser Zeit ist abgesagt.' : n + ' Trainings in dieser Zeit sind abgesagt.'}`]);
+      min153AbwZeichnen(['ok', min153AbwText(von, bis, n)]);
     }catch(e){ los.disabled = false; los.textContent = 'Eintragen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } };
   P.querySelectorAll('[data-min-weg]').forEach(b => b.onclick = async () => {
     if(!b.classList.contains('sicher')){ b.classList.add('sicher'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if(b.isConnected && b.classList.contains('sicher')){ b.classList.remove('sicher'); b.textContent = 'Löschen'; } }, 5000); return; }
@@ -209,6 +242,9 @@ function min153AbwZeichnen(meldung){
       await min153AbwLaden(); min153Danach(); min153AbwZeichnen(['ok', 'Gelöscht. Deine Absagen aus diesem Zeitraum sind zurückgenommen.']); }
     catch(e){ b.disabled = false; b.classList.remove('sicher'); b.textContent = 'Löschen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } });
 }
+// Nachtrag 0.99.241: Zahl aus abgesagt (alle Abstimmungen im Zeitraum), ohne Absage nur der Zeitraum
+function min153AbwText(von, bis, n){ const t = `Du bist vom ${min153Tag(von)} bis ${min153Tag(bis)} abgemeldet.`;
+  return n > 0 ? t + ' ' + (n === 1 ? '1 Termin in dieser Zeit ist abgesagt.' : n + ' Termine in dieser Zeit sind abgesagt.') : t; }
 // Nach Eintragen oder Löschen: Fragen, Termine und Startseite neu
 function min153Danach(){
   try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){}

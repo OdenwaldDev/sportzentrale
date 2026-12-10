@@ -388,9 +388,10 @@ function wege(){
       link:['SVBSC in TestFlight öffnen',S.testflight],ok:'Ist installiert',hilfe:'Öffnet sich nur der App Store, fehlt TestFlight noch. Geh einen Schritt zurück. Zeigt TestFlight keinen verfügbaren Build, schreib uns an fussball@sv-moerlenbach.de.'});
     I.push({t:'Anmelden und <em>loslegen.</em>',x:'Öffne jetzt SVBSC auf deinem iPhone.',tun:ANMELDEN,link:null,ok:'Fertig, ich bin dabei',hilfe:'Für SVBSC gilt deine beim Verein hinterlegte E-Mail mit deinem App-Passwort. Mit „Passwort vergessen“ kannst du ein neues festlegen. Ein neu angefragter Zugang braucht noch die Freigabe der Abteilung.'});
   }else{
-    I.push({t:'Du stehst auf <em>der Liste.</em>',x:'Die Testversion fürs iPhone liegt bei Apple zur Prüfung. Sobald sie frei ist, bekommst du von uns eine Mail mit dem Link. Bis dahin läuft die App schon im Browser, auch als Symbol auf dem Startbildschirm.',
-      tun:['Öffne die App in Safari über den Knopf.','Tippe unten auf Teilen, das Quadrat mit dem Pfeil.','Wähle „Zum Home-Bildschirm“.'],
-      link:['App in Safari öffnen','./'],ok:null,warten:true,hilfe:'Du bekommst eine Nachricht, sobald der iPhone-Test startet.'});
+    // Weg geschlossen (0.99.241): am iPhone sofort im Browser, als Symbol auf dem Startbildschirm. Kein Warten, keine Liste.
+    I.push({t:'Leg dir die App auf den <em>Startbildschirm.</em>',x:'Am iPhone läuft SVBSC im Browser. Mit dem Symbol auf dem Startbildschirm öffnet sie sich wie eine App.',
+      tun:['Öffne die App in Safari über den Knopf.','Tippe unten auf Teilen, das Quadrat mit dem Pfeil.','Wähle „Zum Home-Bildschirm“.','Öffne die App über das neue Symbol und erlaube Mitteilungen.'],
+      link:['App in Safari öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Mitteilungen kommen am iPhone nur, wenn du die App über das Symbol auf dem Startbildschirm öffnest.'});
   }
   return {android:A.slice(off),ios:I.slice(off)};
 }
@@ -405,8 +406,8 @@ function zeigAnm(g){
   $('#t-anm').focus({preventScroll:true});window.scrollTo(0,0);
 }
 function anmText(){var g=$('#formular').elements.geraet.value;
-  if(!SZ)$('#a-text').textContent=g==='ios'?(iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Sobald Apple die Testversion freigibt, bekommst du den Link per Mail. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
-  $('#f-mail-h').textContent=g==='ios'?(iosOffen()?'Hierhin kommt die Mail für deinen SVBSC-Zugang.':'An diese Adresse kommt der Link zur Testversion.'):'An diese Adresse kommen dein Zugang und der Link zum Test.';
+  if(!SZ)$('#a-text').textContent=g==='ios'?(iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
+  $('#f-mail-h').textContent=g==='ios'?'Hierhin kommt die Mail für deinen SVBSC-Zugang.':'An diese Adresse kommen dein Zugang und der Link zum Test.';
 }
 function zeig(){
   var W=wege()[geraet];if(schritt>W.length)schritt=W.length;
@@ -469,7 +470,7 @@ function stand(nurZahl){
   $('[data-geraet="android"]').dataset.offen=S.android==='offen';
   $('[data-geraet="ios"]').dataset.offen=iosOffen();
   $('#s-android').textContent=S.android==='offen'?'Über Google Play':'Jetzt eintragen';
-  $('#s-ios').textContent=iosOffen()?'Über TestFlight':'Auf die Liste';
+  $('#s-ios').textContent=iosOffen()?'Über TestFlight':'Im Browser, sofort startklar';
   $('#stand').hidden=false;
   if(!nurZahl){if(!$('#weg').hidden)zeig();if(!$('#anm').hidden)anmText()}
 }
