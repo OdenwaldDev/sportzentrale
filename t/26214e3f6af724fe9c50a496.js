@@ -1185,6 +1185,21 @@ async function zgKarte(){
 }
 
 /* ---------- Der Korb ---------- */
+// 0.99.240 (309_freigabe_spieler.sql): Vorschlag aus dem Kader in Worten und Auswahlfeld „Spieler im Kader“
+function zkSpHtml(K){
+  if(!Array.isArray(K.kader)) return '';
+  const v = K.vorschlag, L = K.kader;
+  const satz = !v ? 'Kein passender Spieler gefunden. Steht die Person im Kader, wähle sie hier aus.'
+    : v.stufe === 0 ? `Verbunden mit ${v.name}, ${v.team}.`
+    : v.stufe === 1 ? `${v.name}, ${v.team} (${v.grund}).`
+    : `Vermutlich ${v.name}, ${v.team} (${v.grund}).`;
+  return `<h3>Spieler im Kader</h3>
+    <div class="zk-sp"><p class="zk-sp-v${v ? ' ja' : ''}">${svEsc(satz)}</p>
+    <select id="zkSp" aria-label="Spieler im Kader"><option value="">Kein Spieler</option>${L.map(x => `<option value="${svEsc(x.id)}">${svEsc(x.name)} · ${svEsc(x.team)}${x.konto ? ' · hat schon ein Konto' : ''}</option>`).join('')}</select>
+    <p class="zk-klein" id="zkSpName" aria-live="polite"></p></div>`;
+}
+function zkSpFehler(e){ const t = String((e && e.message) || e || '');
+  return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
 async function zgKorb(id, rolleWahl){
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
@@ -1202,6 +1217,9 @@ async function zgKorb(id, rolleWahl){
   const std = k => { const b = (K.bereiche || []).find(x => x.key === k); return Z.rolle === 'admin' || !!(b && (b.vorgabe || []).includes(eff())); };
   const an = k => k in Z.hand ? Z.hand[k] : (std(k) || (!!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
   const zeile = (t, w) => `<div><dt>${t}</dt><dd>${w ? svEsc(w) : '<em>nicht angegeben</em>'}</dd></div>`;
+  // 0.99.240: Den Spieler wählt man im Feld „Spieler im Kader“ (zkSpHtml), nicht mehr über einen Haken im Korb
+  const zkHuete = (K.huete || []).filter(h => !(Array.isArray(K.kader) && h.typ === 'spieler'));
+  Z.sp = K.vorschlag && K.vorschlag.id ? K.vorschlag.id : '';
   const M = svModal(`<div class="zk" id="zk">
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
     <h2>${svEsc(P.name || P.email)}</h2>
@@ -1210,9 +1228,10 @@ async function zgKorb(id, rolleWahl){
     ${P.bestaetigt ? '' : '<p class="zk-hinweis">Die E-Mail-Adresse ist noch nicht bestätigt.</p>'}
     ${K.doppelt ? `<p class="zk-hinweis">Es gibt schon ein Konto mit diesem Namen (${svEsc(zgName(K.doppelt.rolle))}, Adresse bei ${svEsc(K.doppelt.wo)}). Bitte prüfen, ob das alte Konto noch gebraucht wird.</p>` : ''}
     <h3>Im Korb</h3>
-    <div class="zk-korb" id="zkKorb">${(K.huete || []).length ? (K.huete || []).map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
+    <div class="zk-korb" id="zkKorb">${zkHuete.length ? zkHuete.map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
         return `<label class="zk-hut${wahl ? '' : ' fest'}">${wahl ? `<input type="checkbox" data-zkh="${wahl}" checked>` : `<span class="zk-ic" aria-hidden="true">${ZK_ICON[h.typ] || '●'}</span>`}<span><b>${svEsc(h.titel)}</b><small>${svEsc(h.text || '')}</small></span></label>`; }).join('')
       : '<p class="zk-leer">Der Abgleich mit Kader, Organigramm und Helferpool hat nichts gefunden. Die Person kommt mit der einfachen Rolle rein.</p>'}</div>
+    ${zkSpHtml(K)}
     <h3>Freigeben als</h3>
     <select id="zkRolle" aria-label="Rolle">${frDarf ? '<optgroup label="Rolle">' : ''}${rollen.map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('')}${frDarf ? '</optgroup><optgroup label="Funktion in Bereichen">' + ['f:leitung', 'f:stellv'].map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('') + '</optgroup>' : ''}</select>
     <p class="zk-hinweis" id="zkRolleHinweis" hidden></p>
@@ -1239,6 +1258,9 @@ async function zgKorb(id, rolleWahl){
   };
   sel.onchange = () => { Z.rolle = sel.value; malen(); };
   M.querySelectorAll('[data-zkh]').forEach(c => c.onchange = () => { Z[c.dataset.zkh] = c.checked; });
+  { const ss = M.querySelector('#zkSp'), nh = M.querySelector('#zkSpName');
+    const zeig = () => { const x = (K.kader || []).find(k => k.id === Z.sp); if(nh){ nh.textContent = x ? (svRole() === 'admin' ? 'Wird als ' + x.name + ' geführt.' : 'Wird mit ' + x.name + ' verbunden.') : 'Die Person bleibt ohne Spieler und behält den Namen ' + (P.name || P.email) + '.'; } };
+    if(ss){ ss.value = Z.sp; ss.onchange = () => { Z.sp = ss.value; zeig(); }; zeig(); } }
   malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
   const nein = M.querySelector('#zkNein'); if(nein) nein.onclick = async () => { nein.disabled = true;
@@ -1268,7 +1290,16 @@ async function zgKorb(id, rolleWahl){
       }else if(rolle!==K.rolle_jetzt){
         const {error}=await SVB.sb.rpc('admin_update',{p_id:id,p_role:rolle,p_active:null,p_name:null});if(error)throw error;
       }
-      if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push('Spieler'); }
+      if(Array.isArray(K.kader)){
+        // 0.99.240: verbunden wird der gewählte Spieler, das Konto heißt danach wie im Kader
+        if(Z.sp){
+          const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
+          if(error) fehl.push(zkSpFehler(error));
+          else if(svRole() === 'admin'){ const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id }); if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name; }
+        }else if(K.spieler || (K.vorschlag && K.vorschlag.stufe === 0)){
+          const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
+        }
+      }else if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push(zkSpFehler(error)); }
       if(Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
       if(K.frei){ try{ await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); }catch(e){} }
       closeOverlay();
@@ -1282,7 +1313,7 @@ async function zgKorb(id, rolleWahl){
 }
 { const _ar91 = svAdminRender; svAdminRender = async function(){ const r = await _ar91.apply(this, arguments); try{ await zgKarte(); }catch(e){} return r; }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n/* 0.99.240: Spieler im Kader, Haken im dunklen Modus erkennbar */\n.zk-sp{display:flex;flex-direction:column;gap:8px}\n.zk-sp-v{margin:0;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-sp-v.ja{border-left:3px solid var(--brand2,#5b9bff)}\n.zk-hut input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;accent-color:#3b78ff;color-scheme:light;background:#fff;border:0;padding:0;min-height:0;box-shadow:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.4 · Fragen mit Ja und Nein (138_fragen.sql)
    Albert, 11.11.2026: „Auf der Push können Spieler dann einfach ja oder nein tippen.“

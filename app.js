@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.239', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.240', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.240',v:'0.99.240',datum:'2026-12-10',titel:'Die App für Spieler, aufs Wesentliche',kurz:'Spieler sehen nur noch Start, Termine, Abwesenheit und Fit-Inn. Unter Abwesenheit trägt jeder selbst ein, wann er nicht kann, die Trainings in der Zeit sind dann gleich abgesagt.',punkte:[{ic:'i',t:'Termine zeigen die nächsten zwei Wochen der eigenen Mannschaft und das nächste Spiel. Zu- und Absagen gehen wie bisher.'},{ic:'i',r:'admin',t:'Die schlanke Ansicht schaltet ein Admin unter Nutzer & Rollen ein und aus. Aus heißt: wie bisher.'},{ic:'i',r:'admin',t:'Bei der Freigabe schlägt die App den passenden Spieler aus dem Kader vor, auch bei Spitznamen oder Tippfehlern. Gibt ein Admin frei, bekommt das Konto den Namen aus dem Kader.'}]},
   {id:'0.99.239',v:'0.99.239',datum:'2026-12-10',titel:'Rechnung von Hand verschickt',kurz:'Eine Rechnung, die wir selbst per Outlook verschickt haben, kann die App nicht noch einmal schicken. So geht kein zweites PDF mit einem anderen Konto raus.',punkte:[{ic:'i',r:'team',t:'Kein Knopf zum Schicken',d:'In der Liste der Rechnungen und im Ablauf des Vertrags steht dann „von Hand verschickt“. Bezahlt eintragen geht wie immer.'},{ic:'i',r:'team',t:'Das PDF bleibt das verschickte',d:'Der Knopf PDF zeigt genau die Datei, die an die Firma ging.'}]},
   {id:'0.99.238',v:'0.99.238',datum:'2026-12-10',titel:'Fit-Inn: verbindliche Punkte',kurz:'Die drei Punkte vor der Unterschrift sind jetzt deutlicher: Wer den Saunabereich nutzt, ohne ihn gebucht zu haben, verliert seine Mitgliedschaft sofort. Und wer angemeldet ist, aber nicht trainiert, dem kann der Verein zum Monatsende kündigen.',punkte:[{ic:'i',t:'Jeder Punkt zeigt „Pflicht“ und wird grün mit „Bestätigt“, sobald er angehakt ist. Die Hinweise dazu klappen beim Antippen auf.'}]},
   {id:'0.99.237',v:'0.99.237',datum:'2026-12-10',titel:'Fit-Inn: Zusagen vor der Unterschrift',kurz:'Wer sich fürs Fit-Inn anmeldet, bestätigt vor der Unterschrift drei Punkte: Die Angaben gehen an das Fit-Inn, das Angebot wird auch genutzt, und ohne Zusatzpaket bleibt der Saunabereich tabu.',punkte:[{ic:'i',t:'Unter jedem Punkt steht zum Aufklappen, was dahinter steckt. Der Verein zahlt das Training, darum ist uns das wichtig.'},{ic:'i',t:'Wer die Sauna später abbestellt, bestätigt den Punkt zur Sauna dabei noch einmal.'}]},
@@ -34231,6 +34232,21 @@ async function zgKarte(){
 }
 
 /* ---------- Der Korb ---------- */
+// 0.99.240 (309_freigabe_spieler.sql): Vorschlag aus dem Kader in Worten und Auswahlfeld „Spieler im Kader“
+function zkSpHtml(K){
+  if(!Array.isArray(K.kader)) return '';
+  const v = K.vorschlag, L = K.kader;
+  const satz = !v ? 'Kein passender Spieler gefunden. Steht die Person im Kader, wähle sie hier aus.'
+    : v.stufe === 0 ? `Verbunden mit ${v.name}, ${v.team}.`
+    : v.stufe === 1 ? `${v.name}, ${v.team} (${v.grund}).`
+    : `Vermutlich ${v.name}, ${v.team} (${v.grund}).`;
+  return `<h3>Spieler im Kader</h3>
+    <div class="zk-sp"><p class="zk-sp-v${v ? ' ja' : ''}">${svEsc(satz)}</p>
+    <select id="zkSp" aria-label="Spieler im Kader"><option value="">Kein Spieler</option>${L.map(x => `<option value="${svEsc(x.id)}">${svEsc(x.name)} · ${svEsc(x.team)}${x.konto ? ' · hat schon ein Konto' : ''}</option>`).join('')}</select>
+    <p class="zk-klein" id="zkSpName" aria-live="polite"></p></div>`;
+}
+function zkSpFehler(e){ const t = String((e && e.message) || e || '');
+  return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
 async function zgKorb(id, rolleWahl){
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
@@ -34248,6 +34264,9 @@ async function zgKorb(id, rolleWahl){
   const std = k => { const b = (K.bereiche || []).find(x => x.key === k); return Z.rolle === 'admin' || !!(b && (b.vorgabe || []).includes(eff())); };
   const an = k => k in Z.hand ? Z.hand[k] : (std(k) || (!!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
   const zeile = (t, w) => `<div><dt>${t}</dt><dd>${w ? svEsc(w) : '<em>nicht angegeben</em>'}</dd></div>`;
+  // 0.99.240: Den Spieler wählt man im Feld „Spieler im Kader“ (zkSpHtml), nicht mehr über einen Haken im Korb
+  const zkHuete = (K.huete || []).filter(h => !(Array.isArray(K.kader) && h.typ === 'spieler'));
+  Z.sp = K.vorschlag && K.vorschlag.id ? K.vorschlag.id : '';
   const M = svModal(`<div class="zk" id="zk">
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
     <h2>${svEsc(P.name || P.email)}</h2>
@@ -34256,9 +34275,10 @@ async function zgKorb(id, rolleWahl){
     ${P.bestaetigt ? '' : '<p class="zk-hinweis">Die E-Mail-Adresse ist noch nicht bestätigt.</p>'}
     ${K.doppelt ? `<p class="zk-hinweis">Es gibt schon ein Konto mit diesem Namen (${svEsc(zgName(K.doppelt.rolle))}, Adresse bei ${svEsc(K.doppelt.wo)}). Bitte prüfen, ob das alte Konto noch gebraucht wird.</p>` : ''}
     <h3>Im Korb</h3>
-    <div class="zk-korb" id="zkKorb">${(K.huete || []).length ? (K.huete || []).map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
+    <div class="zk-korb" id="zkKorb">${zkHuete.length ? zkHuete.map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
         return `<label class="zk-hut${wahl ? '' : ' fest'}">${wahl ? `<input type="checkbox" data-zkh="${wahl}" checked>` : `<span class="zk-ic" aria-hidden="true">${ZK_ICON[h.typ] || '●'}</span>`}<span><b>${svEsc(h.titel)}</b><small>${svEsc(h.text || '')}</small></span></label>`; }).join('')
       : '<p class="zk-leer">Der Abgleich mit Kader, Organigramm und Helferpool hat nichts gefunden. Die Person kommt mit der einfachen Rolle rein.</p>'}</div>
+    ${zkSpHtml(K)}
     <h3>Freigeben als</h3>
     <select id="zkRolle" aria-label="Rolle">${frDarf ? '<optgroup label="Rolle">' : ''}${rollen.map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('')}${frDarf ? '</optgroup><optgroup label="Funktion in Bereichen">' + ['f:leitung', 'f:stellv'].map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('') + '</optgroup>' : ''}</select>
     <p class="zk-hinweis" id="zkRolleHinweis" hidden></p>
@@ -34285,6 +34305,9 @@ async function zgKorb(id, rolleWahl){
   };
   sel.onchange = () => { Z.rolle = sel.value; malen(); };
   M.querySelectorAll('[data-zkh]').forEach(c => c.onchange = () => { Z[c.dataset.zkh] = c.checked; });
+  { const ss = M.querySelector('#zkSp'), nh = M.querySelector('#zkSpName');
+    const zeig = () => { const x = (K.kader || []).find(k => k.id === Z.sp); if(nh){ nh.textContent = x ? (svRole() === 'admin' ? 'Wird als ' + x.name + ' geführt.' : 'Wird mit ' + x.name + ' verbunden.') : 'Die Person bleibt ohne Spieler und behält den Namen ' + (P.name || P.email) + '.'; } };
+    if(ss){ ss.value = Z.sp; ss.onchange = () => { Z.sp = ss.value; zeig(); }; zeig(); } }
   malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
   const nein = M.querySelector('#zkNein'); if(nein) nein.onclick = async () => { nein.disabled = true;
@@ -34314,7 +34337,16 @@ async function zgKorb(id, rolleWahl){
       }else if(rolle!==K.rolle_jetzt){
         const {error}=await SVB.sb.rpc('admin_update',{p_id:id,p_role:rolle,p_active:null,p_name:null});if(error)throw error;
       }
-      if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push('Spieler'); }
+      if(Array.isArray(K.kader)){
+        // 0.99.240: verbunden wird der gewählte Spieler, das Konto heißt danach wie im Kader
+        if(Z.sp){
+          const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
+          if(error) fehl.push(zkSpFehler(error));
+          else if(svRole() === 'admin'){ const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id }); if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name; }
+        }else if(K.spieler || (K.vorschlag && K.vorschlag.stufe === 0)){
+          const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
+        }
+      }else if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push(zkSpFehler(error)); }
       if(Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
       if(K.frei){ try{ await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); }catch(e){} }
       closeOverlay();
@@ -34328,7 +34360,7 @@ async function zgKorb(id, rolleWahl){
 }
 { const _ar91 = svAdminRender; svAdminRender = async function(){ const r = await _ar91.apply(this, arguments); try{ await zgKarte(); }catch(e){} return r; }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n/* 0.99.240: Spieler im Kader, Haken im dunklen Modus erkennbar */\n.zk-sp{display:flex;flex-direction:column;gap:8px}\n.zk-sp-v{margin:0;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-sp-v.ja{border-left:3px solid var(--brand2,#5b9bff)}\n.zk-hut input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;accent-color:#3b78ff;color-scheme:light;background:#fff;border:0;padding:0;min-height:0;box-shadow:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.4 · Fragen mit Ja und Nein (138_fragen.sql)
    Albert, 11.11.2026: „Auf der Push können Spieler dann einfach ja oder nein tippen.“
@@ -50951,6 +50983,305 @@ if(typeof htGehe === 'function'){ const _hg = htGehe; htGehe = function(k){ if(k
 (function(){ try{ const s=document.createElement('style'); s.id='svm65css'; s.textContent="/* 0.69 Ergebnis-Grafiken im Spieltagsstudio */\n.er-spiel select,.er-wrap .tk-feld select{min-height:44px;padding:6px 10px;border:1.5px solid var(--line,rgba(29,39,96,.16));border-radius:9px;font:inherit;font-size:14px;font-weight:600;background:var(--surface2,#fff);color:inherit;width:100%}\n.er-neu{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#1f8bff;color:#fff;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:1px}\n.er-hand{display:grid;gap:8px;padding:10px;border:1px dashed var(--line,rgba(29,39,96,.2));border-radius:10px}\n.er-hand .pk-seg{margin:0}\n.er-tore{grid-template-columns:1fr 1fr}\n.er-ausgang{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;border-radius:10px;font-weight:700;font-size:14px;line-height:1.35;background:rgba(125,180,255,.12);border-left:4px solid #7db4ff}\n.er-ausgang.er-sieg{background:rgba(255,194,61,.14);border-left-color:#ffc23d}\n.er-ausgang.er-niederlage{background:rgba(159,179,209,.12);border-left-color:#9fb3d1}\n.er-bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}\n.er-bg{position:relative;display:block;padding:0;aspect-ratio:3/4;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#0b1430;cursor:pointer;max-width:100%}\n.er-bg img{width:100%;height:100%;object-fit:cover;display:block}\n.er-bg span{position:absolute;left:0;right:0;bottom:0;padding:14px 4px 4px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:11px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.er-bg.on{border-color:#1f8bff;box-shadow:0 0 0 2px rgba(31,139,255,.35)}\n.er-bg:focus-visible{outline:2px solid #1f8bff;outline-offset:2px}\n.er-text{display:grid;gap:6px}\n.er-text-k{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}\n.er-text-k span{display:flex;gap:6px;flex-wrap:wrap}\n.er-text textarea{width:100%;min-height:170px;padding:10px 12px;border:1.5px solid var(--line,rgba(29,39,96,.16));border-radius:9px;font:inherit;font-size:14px;line-height:1.55;resize:vertical;background:var(--surface2,#fff);color:inherit}\n#erMwInfo{display:block;font-size:12px;opacity:.75;font-weight:500}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svstcss'; s.textContent="/* SV/BSC Studio */\nbody.st-voll main{max-width:none!important;padding:10px 14px 10px!important}\nbody.st-voll .ptitle,body.st-voll #hubbar{display:none!important}\n.st-warn{margin-bottom:12px}\n.st-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}\n.st-such input{min-width:260px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}\n.st-imp{cursor:pointer}\n.st-pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}\n.st-pk{display:flex;flex-direction:column;gap:10px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;color:var(--ink);font:inherit}\n.st-pk:hover{border-color:var(--accent,#3d7bff)}\n.st-pk-bild{display:block;width:100%;aspect-ratio:16/9;background:#0e1330;border-radius:8px;overflow:hidden;position:relative}\n.st-pk-bild .st-host,.st-ft .st-host,.st-kivf .st-host{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}\n.st-pk-t{display:grid;gap:2px}.st-pk-t b{font-size:15px;line-height:1.25}.st-pk-t small{color:var(--ink3);font-size:12px}\n.st-arch{margin-top:18px}\n/* Editor */\n.st-ed{display:flex;flex-direction:column;height:calc(100vh - 92px);min-height:560px}\n.st-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 2px 10px;border-bottom:1px solid var(--line)}\n.st-top #stZur svg{transform:rotate(180deg)}\n.st-titel{font:800 20px/1.2 'Barlow Condensed',var(--font,sans-serif);text-transform:uppercase;letter-spacing:.02em;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--ink);padding:4px 8px;min-width:280px}\n.st-titel:hover,.st-titel:focus{border-color:var(--line);outline:none}\n.st-stat{font-size:12px;color:var(--ink3);white-space:nowrap}.st-stat.speichert,.st-stat.ungespeichert{color:var(--warn,#f5b44a)}.st-stat.fehler{color:var(--red,#ff6b6b)}\n.st-live{display:flex;gap:4px}.st-av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 11px sans-serif;color:#fff;cursor:pointer;border:2px solid var(--surface)}\n.st-main{flex:1;display:flex;min-height:0;gap:10px;padding-top:10px}\n.st-side{width:212px;flex:0 0 auto;display:flex;flex-direction:column;min-height:0}\n.st-fl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}\n.st-fi{position:relative;display:grid;grid-template-columns:20px 1fr;gap:4px 6px;padding:6px;border-radius:10px;border:2px solid transparent;cursor:pointer}\n.st-fi.on{border-color:var(--accent,#3d7bff);background:var(--surface2)}.st-fi.skip .st-ft{opacity:.45}.st-fi.drag{opacity:.4}.st-fi.ziel{border-top:3px solid #e8741f}\n.st-fn{font-size:11px;color:var(--ink3);text-align:right;padding-top:2px}\n.st-ft{position:relative;overflow:hidden;border-radius:4px;background:#0e1330;box-shadow:0 1px 3px rgba(0,0,0,.25)}\n.st-fl-l{grid-column:2;font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-fl-l i{font-style:normal;color:var(--warn,#f5b44a)}\n.st-fa{position:absolute;right:8px;top:8px;display:none;gap:3px}.st-fi:hover .st-fa{display:flex}\n.st-fa button{background:rgba(14,19,48,.85);color:#fff;border:0;border-radius:6px;font-size:12px;padding:3px 6px;cursor:pointer}.st-fa button.sure{background:#c0392b}\n.st-neuf{margin-top:8px}\n.st-mitte{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}\n.st-tools{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px}\n.st-tools .sp{flex:1}\n.st-tl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin-left:6px}\n.st-tip{color:var(--ink3);font-size:12px}\n.st-in{background:var(--bg,#0b0f24);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:13px}\n.st-num{width:64px}.st-lbl{min-width:200px}\n.st-tb{min-width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);cursor:pointer;font-size:13px;padding:0 6px}\n.st-tb.on{background:var(--accent,#3d7bff);border-color:var(--accent,#3d7bff);color:#fff}.st-tb.st-rot:hover{background:#c0392b;color:#fff}\n.st-sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}.st-sw0{background:transparent;color:var(--ink3);font-size:12px}\n.st-col{width:30px;height:28px;border:0;background:none;padding:0;cursor:pointer}\n.st-warnb{font-size:11px;font-weight:700;color:#1c1c22;background:#f5b44a;border-radius:6px;padding:2px 6px}.st-okb{font-size:11px;font-weight:700;color:#0e3d24;background:#7ee2a8;border-radius:6px;padding:2px 6px}\n.st-bc{display:flex;gap:2px;align-items:center;color:var(--ink3)}.st-bc button{background:none;border:0;color:var(--ink2);cursor:pointer;font:inherit;font-size:12px;padding:2px 4px;border-radius:6px}.st-bc button.on{color:var(--ink);font-weight:700;background:var(--surface2)}\n.st-canvas{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(rgba(127,127,127,.06) 0 25%,transparent 0 50%) 0 0/24px 24px;border-radius:12px;overflow:auto;padding:20px}\n.st-buehne{position:relative;flex:0 0 auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}\n.st-buehne>.st-host{position:absolute;left:0;top:0;transform-origin:0 0}\n.st-ov{position:absolute;inset:0;pointer-events:none}\n.st-box{position:absolute;border:1.5px solid #3d7bff;pointer-events:none}.st-box.zwei{border-style:dashed}\n.st-h{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #3d7bff;border-radius:2px;pointer-events:auto}\n.st-h-nw{left:-6px;top:-6px;cursor:nwse-resize}.st-h-n{left:calc(50% - 5px);top:-6px;cursor:ns-resize}.st-h-ne{right:-6px;top:-6px;cursor:nesw-resize}.st-h-e{right:-6px;top:calc(50% - 5px);cursor:ew-resize}\n.st-h-se{right:-6px;bottom:-6px;cursor:nwse-resize}.st-h-s{left:calc(50% - 5px);bottom:-6px;cursor:ns-resize}.st-h-sw{left:-6px;bottom:-6px;cursor:nesw-resize}.st-h-w{left:-6px;top:calc(50% - 5px);cursor:ew-resize}\n.st-rot{position:absolute;left:calc(50% - 7px);top:-30px;width:14px;height:14px;border-radius:50%;background:#fff;border:1.5px solid #3d7bff;pointer-events:auto;cursor:grab}\n.st-lab{position:absolute;left:-1px;top:-20px;background:#3d7bff;color:#fff;font:600 10px sans-serif;padding:2px 6px;border-radius:4px 4px 4px 0;white-space:nowrap}\n.st-hl{position:absolute;background:#e8741f}.st-hl.x{top:0;bottom:0;width:1px}.st-hl.y{left:0;right:0;height:1px}\n.st-rm{position:absolute;border:2px solid;pointer-events:none}.st-rm span{position:absolute;left:-2px;top:-18px;color:#fff;font:600 10px sans-serif;padding:1px 5px;border-radius:3px;white-space:nowrap}\n.st-rz{position:absolute;pointer-events:none;transition:left .08s linear,top .08s linear}.st-rz span{position:absolute;left:14px;top:14px;color:#fff;font:600 10px sans-serif;padding:1px 5px;border-radius:3px;white-space:nowrap}\n.st-kp{position:absolute;pointer-events:auto;width:24px;height:24px;border-radius:50% 50% 50% 0;border:0;background:#e8741f;color:#fff;font-size:12px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3)}\n.st-notiz{display:flex;flex-direction:column;gap:4px}.st-notiz label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)}\n.st-notiz textarea{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical}\n.st-rechts{width:320px;flex:0 0 auto;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}\n.st-rechts h4{margin:6px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}.st-rechts h5{margin:10px 0 6px}\n.st-baul{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}\n.st-bau{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 8px;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}.st-bau:hover{border-color:#e8741f}\n.st-mf{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.st-mf button{background:var(--surface2);border:1px solid var(--line);color:var(--ink2);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}.st-mf button.on{background:var(--accent,#3d7bff);border-color:var(--accent,#3d7bff);color:#fff}.st-mf button:disabled{opacity:.4}\n.st-drop{display:flex;align-items:center;gap:8px;justify-content:center;border:2px dashed var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--ink2);cursor:pointer;margin-bottom:10px}.st-drop.over{border-color:#e8741f;color:var(--ink)}\n.st-mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}\n.st-m{display:flex;flex-direction:column;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:4px;cursor:pointer;color:var(--ink2);font:inherit;font-size:11px}\n.st-m img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/12px 12px}.st-m span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#modal.st-modal{max-width:920px}\n.st-kn{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.st-kn textarea{background:var(--bg,#0b0f24);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px}\n.st-kz{font-size:12px;color:var(--ink3);display:flex;align-items:center;justify-content:space-between}\n.st-ksug{display:flex;flex-wrap:wrap;gap:4px}.st-ksug button{background:var(--surface2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer}\n.st-k{border-top:1px solid var(--line2);padding:10px 0}.st-k.erl{opacity:.55}.st-kh{display:flex;justify-content:space-between;font-size:12px}.st-kh small{color:var(--ink3)}\n.st-k p{margin:4px 0;font-size:13px;line-height:1.45}.st-at{color:#e8741f}.st-ka{margin:4px 0 0 10px;padding-left:8px;border-left:2px solid var(--line);font-size:12.5px}\n.st-kb{display:flex;gap:8px}.st-kb button{background:none;border:0;color:var(--accent,#3d7bff);cursor:pointer;font-size:12px;padding:0}\n.st-vn{display:flex;gap:6px;margin-bottom:12px}.st-vn .st-in{flex:1}\n.st-v{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;border-top:1px solid var(--line2);padding:8px 0}.st-v small{color:var(--ink3);font-size:11px}.st-v button{grid-row:1/3;grid-column:2}\n.st-exp{display:grid;gap:8px;margin:12px 0}.st-ex{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}.st-ex small{grid-column:2;color:var(--ink3)}\n.st-chk{display:flex;gap:6px;align-items:center;font-size:13px}\n.st-kim{margin:8px 0}.st-rechts textarea#stKiP{width:100%;box-sizing:border-box;background:var(--bg,#0b0f24);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;margin-bottom:8px}\n.st-kiv{display:flex;flex-direction:column;gap:8px;margin:8px 0}.st-kivf{position:relative;overflow:hidden;border-radius:6px;background:#0e1330}\n.st-diff{display:flex;flex-direction:column;gap:8px;margin:8px 0;font-size:13px}.st-diff del{display:block;color:#ff8a8a;text-decoration:line-through}.st-diff ins{display:block;color:#7ee2a8;text-decoration:none}\n.st-pl{display:flex;flex-direction:column;gap:8px;margin:12px 0}.st-pe{display:grid;grid-template-columns:48px 1fr 1fr auto auto auto;gap:8px;align-items:center}\n.st-pf{width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--surface2)}.st-pf img{width:100%;height:100%;object-fit:cover}\n.st-nur .st-tools .st-tb,.st-nur .st-tools .st-sw{display:none}\n/* Präsentieren */\n.st-praes{position:fixed;inset:0;z-index:10000;background:#000;display:flex;align-items:center;justify-content:center}\n.st-pb{position:relative;overflow:hidden;cursor:pointer}.st-pb .st-host{position:absolute;left:0;top:0;transform-origin:0 0}\n.st-pz{position:fixed;right:18px;bottom:14px;color:rgba(255,255,255,.55);font:600 13px sans-serif}\n.st-px,.st-pr{position:fixed;top:14px;background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;opacity:.25;transition:opacity .2s}.st-px{right:14px}.st-pr{right:60px}\n.st-praes:hover .st-px,.st-praes:hover .st-pr{opacity:.9}\n@media(max-width:1100px){.st-rechts{position:fixed;right:10px;top:120px;bottom:20px;z-index:50;box-shadow:0 10px 40px rgba(0,0,0,.4)}.st-side{width:150px}}\n@media(max-width:760px){.st-side{display:none}.st-ed{height:auto}.st-canvas{min-height:50vh}}\n/* studio.kaderwerk.pro: nur das Studio */\nhtml.st-app .side,html.st-app .tabbar,html.st-app #hubbar,html.st-app .gsearch,html.st-app #trFab{display:none!important}\nhtml.st-app .mainwrap{margin-left:0!important}\nhtml.st-app body{padding-left:0!important}\nhtml.st-app main{margin-left:0!important;max-width:none!important}\n/* Beta 0.44: Kontextmenü wie in Canva */\n.st-ctx{position:fixed;z-index:20000;min-width:250px;max-width:340px;background:#14193a;color:#eef1fb;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);font-size:13.5px}\n.st-ci{position:relative;display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer}\n.st-ci:hover,.st-ci.offen{background:rgba(255,255,255,.08)}.st-ci:disabled{opacity:.38;cursor:default;background:none}\n.st-ci.rot .st-cit{color:#ff9a8a}\n.st-cic{width:20px;text-align:center;flex:0 0 auto;opacity:.85}.st-cit{flex:1}\n.st-ci kbd{font:11px ui-monospace,monospace;color:rgba(238,241,251,.5);background:none;border:0}\n.st-cpf{opacity:.6}\n.st-cs{height:1px;background:rgba(255,255,255,.1);margin:5px 4px}\n.st-ck{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:rgba(238,241,251,.5);padding:6px 10px 2px}\n.st-csub{display:none;position:absolute;top:0;left:100%;margin-left:4px}\n.st-ci.offen>.st-csub{display:block}\n.st-cg{display:grid;grid-template-columns:repeat(3,96px);gap:6px;padding:6px}.st-cg button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:#0b0f24;cursor:pointer;aspect-ratio:16/10}\n.st-cg button:hover{border-color:#e8741f}.st-cg img{width:100%;height:100%;object-fit:cover;display:block}.st-cg small{grid-column:1/-1;color:rgba(238,241,251,.6);padding:4px}\n.st-cdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.3);vertical-align:middle}\n/* Master-Modus */\n.st-mhin{display:flex;flex-direction:column;gap:3px;padding:10px;margin:0 0 8px;border-radius:10px;background:rgba(232,116,31,.12);border:1px solid rgba(232,116,31,.35);font-size:12px}.st-mhin b{color:#e8741f}.st-mhin small{color:var(--ink2);line-height:1.35}\n.st-ed.st-mmod .st-canvas{background-image:repeating-linear-gradient(45deg,rgba(232,116,31,.06) 0 14px,transparent 14px 28px)}\n#stMaster.on{border-color:#e8741f;color:#e8741f}\n.st-mtag{display:inline-block;font-style:normal;font-size:11px;font-weight:700;line-height:1;padding:2px 4px;border-radius:4px;background:rgba(143,201,236,.18);color:#8fc9ec;vertical-align:middle}\n/* Bildpool */\n.st-mk{display:flex;gap:8px;align-items:center;margin-bottom:8px}.st-mk .st-in{flex:1}.st-mz{font-size:12px;color:var(--ink3);white-space:nowrap}\n.st-mf small{opacity:.6;font-size:11px}\n.st-mw{position:relative}.st-mw .st-m{width:100%}\n.st-mi{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:6px;border:0;background:rgba(11,15,36,.75);color:#fff;cursor:pointer;opacity:0;transition:opacity .15s}\n.st-mw:hover .st-mi,.st-mi:focus{opacity:1}\n#modal.st-pool{max-width:1100px}#modal.st-pool .st-mg{max-height:62vh;overflow:auto}\n.st-md{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}.st-md img{width:100%;border-radius:10px;background:#0b0f24}.st-md .st-in{width:100%;box-sizing:border-box;margin-bottom:10px}\n.st-md .st-tl{display:block;margin:4px 0}\n@media(max-width:700px){.st-md{grid-template-columns:1fr}}\n/* Export und Teilen */\n#modal.st-expm{max-width:860px}\n.st-el{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin:14px 0 8px}.st-el small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}\n.st-ef{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}\n.st-eo{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;background:var(--surface2);border:1.5px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);font:inherit;cursor:pointer;align-items:start}\n.st-eo .st-ei{grid-row:1/3;font-size:24px;line-height:1}.st-eo b{font-size:14px}.st-eo small{color:var(--ink3);font-size:12px;line-height:1.35}\n.st-eo:hover{border-color:rgba(232,116,31,.6)}.st-eo.on{border-color:#e8741f;background:rgba(232,116,31,.1)}\n.st-eg{display:grid;grid-template-columns:1fr 1fr;gap:18px}\n.st-seg{display:flex;gap:6px;flex-wrap:wrap}.st-seg button{flex:1;min-width:110px;display:flex;flex-direction:column;gap:2px;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--ink);font:inherit;font-weight:600;font-size:13px;cursor:pointer;text-align:left}\n.st-seg button small{font-weight:400;font-size:11.5px;color:var(--ink3)}.st-seg button.on{border-color:#e8741f;background:rgba(232,116,31,.1)}\n.st-ew .st-in{margin-top:8px;width:100%;box-sizing:border-box}.st-ew .st-chk{margin-top:10px}.st-ew .btnrow{margin-top:18px;align-items:center}\n.st-ep{padding:30px 6px;text-align:center}.st-epb{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:0 auto 14px;max-width:420px}.st-epb i{display:block;height:100%;background:linear-gradient(90deg,#e8741f,#f5a35c);transition:width .6s}\n.st-ed1{display:flex;gap:14px;align-items:center;padding:14px;border-radius:12px;background:rgba(126,226,168,.08);border:1px solid rgba(126,226,168,.3)}.st-edi{font-size:28px}.st-ed1 b{display:block}.st-ed1 small{color:var(--ink3)}\n.st-eaz{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}\n.st-esl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}\n.st-eb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;font-size:22px;text-decoration:none;cursor:pointer}.st-eb span{font-size:12.5px}.st-eb:hover{border-color:#e8741f}\n@media(max-width:700px){.st-ef{grid-template-columns:1fr 1fr}.st-eg{grid-template-columns:1fr}.st-esl{grid-template-columns:1fr 1fr}}\n/* Beta 0.45: Bereiche und Sichtbarkeit */\n.st-bb{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--bc) 22%,transparent);color:color-mix(in srgb,var(--bc) 55%,#fff);border:1px solid color-mix(in srgb,var(--bc) 50%,transparent);margin-bottom:4px;white-space:nowrap}\n.st-bb.gross{font-size:11px;margin:0}\n.st-bdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bc,#5b5b66);margin-right:5px;vertical-align:middle}\n.st-bf{margin-top:10px}.st-bf button small{opacity:.6}\n.st-bw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}\n.st-bo{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer}\n.st-bo small{color:var(--ink3);font-size:11.5px;line-height:1.3}.st-bo.on{border-color:var(--bc);background:color-mix(in srgb,var(--bc) 14%,transparent)}\n.st-sicht{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;color:var(--ink2);font:inherit;font-size:12px;cursor:pointer}.st-sicht:hover{border-color:var(--ink3)}\n.st-swh{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--surface2);border-radius:10px;padding:10px 12px}.st-swh p{margin:2px 0 0;font-size:13px}\n@media(max-width:600px){.st-bw,.st-swh{grid-template-columns:1fr}}\n/* Beta 0.46 · Sperre und Verlauf */\n.st-lock{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.st-lock.mine{background:color-mix(in srgb,#22c55e 18%,transparent);color:var(--ink)}\n.st-sperre{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;font-size:13.5px;line-height:1.4;border-bottom:1px solid var(--line2)}\n.st-sperre>span:nth-child(2){flex:1 1 260px}.st-sperre.zu{background:color-mix(in srgb,#e8741f 16%,var(--surface))}.st-sperre.frei{background:color-mix(in srgb,#22c55e 12%,var(--surface))}\n.st-sp-i{font-size:16px}\n.st-pk-lock{display:inline-block;justify-self:start;margin-top:3px;font-size:11.5px;font-weight:700;color:#e8741f}\n.st-verl{display:flex;flex-direction:column}.st-vt{margin:12px 0 2px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}\n.st-ve{border-top:1px solid var(--line2);padding:8px 0;font-size:13px;line-height:1.4}.st-vk{display:grid;grid-template-columns:42px 1fr;gap:6px}\n.st-vz{color:var(--ink3);font-variant-numeric:tabular-nums}.st-ve small{color:var(--ink3)}.st-vd{margin:3px 0 0 48px;color:var(--ink2);font-size:12px}\n.st-vb{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0 48px}.st-vp{display:flex;gap:10px;margin:8px 0 0;flex-wrap:wrap}.st-vp:not([hidden]){display:flex}\n.st-vf{margin:0;display:flex;flex-direction:column;gap:4px}.st-vf figcaption{font-size:11px;color:var(--ink3)}.st-vbild{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:#fff}\n.st-vbild .st-host{transform-origin:0 0;position:absolute;left:0;top:0}\n.st-v.auto b{font-weight:600;color:var(--ink2)}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm43css'; s.textContent="/* Beta 0.42 */\n.pf43-sep{margin:18px 2px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}\n.pf4-sec .pf43-treue{margin:0 0 12px;max-width:360px}\n.pf4-sec .card.pf43-vr{background:none;border:0;box-shadow:none;padding:0;margin:0}\n.pf4-sec .pf43-ts{margin:10px 0 0}\n.pf4-sec h5.pf41h{margin-top:16px}\n.rk43 .rk43mehr{margin-top:8px}\n.pf4-sec[data-k=\"train\"] .trprof .trprof-h{justify-content:flex-end}\n.pf4-sec[data-k=\"train\"] .trprof .trprof-h h3.trh{display:none}\n.pf4-sec .card.trprof{background:none;border:0;box-shadow:none;padding:0;margin:0}\n/* Datenprüfung */\n.dp .dp-seg{margin:0 0 14px}\n.dp .dp-seg em,.dp .dp-team em{font-style:normal;font-weight:800;margin-left:4px;color:var(--warn,#f5b44a)}\n.dp .dp-team{margin:0 0 12px}\n.dp-intro{margin:0 0 12px}\n.dp-warn{margin:0 0 12px}\n.dp-d,.dp-v,.dp-s{margin-bottom:12px}\n.dp-dh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-bottom:10px}\n.dp-sc{font-weight:800;font-size:13px;min-width:34px;text-align:center;padding:3px 8px;border-radius:999px;background:var(--line2);color:var(--ink)}\n.dp-q{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3)}\n.dp-pp,.dp-vv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-bottom:10px}\n.dp-p{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}\n.dp-p.on{border-color:var(--accent,#3d7bff)}\n.dp-p input{margin-top:3px}\n.dp-pn{display:grid;gap:2px;min-width:0}\n.dp-pn b{cursor:pointer;overflow-wrap:anywhere}\n.dp-pn small{color:var(--ink3);font-size:12px}\n.dp-pn em{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)}\n.dp-p.on .dp-pn em{color:var(--accent,#3d7bff)}\n.dp-tw{overflow-x:auto;margin:0 0 8px}\n.dp-t{width:100%;border-collapse:collapse;font-size:13px}\n.dp-t th,.dp-t td{padding:6px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}\n.dp-t thead th{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;font-weight:700}\n.dp-t tbody th{font-weight:600;color:var(--ink2);white-space:nowrap}\n.dp-t tbody th small{display:block;font-weight:500;color:var(--warn,#f5b44a);font-size:11px;white-space:normal}\n.dp-t tr.dp-wid td,.dp-t tr.dp-wid th{background:rgba(245,180,74,.06)}\n.dp-t td.dp-leer{color:var(--bad,#ff8a8a);font-weight:600}\n.dp-t td.dp-na{color:var(--ink3)}\n.dp-t td small{color:var(--ink3);font-size:11px}\n.dp-t td.dp-ann small{display:block;font-weight:500}\n.dp-sp tbody th b{cursor:pointer}\n.dp-sh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}\n.dp-sh .dp-src{margin-left:auto;display:flex;gap:4px}\n.dp-sh .src50.off{opacity:.35;text-decoration:line-through}\n.dp-hw{margin:0 0 10px;padding-left:18px;font-size:13px;color:var(--ink2)}\n.dp-ok{color:var(--good,#5fe09b)}\n.dp-erl{margin-top:8px}\n.dp-mv{margin-top:10px}\n"; document.head.appendChild(s); }catch(e){} })();
+/* =====================================================================
+   Beta 0.99.240 · Minimalansicht für Spieler (307_spieler_minimal.sql, 308_spieler_abwesenheit.sql)
+   Lukas, 10.12.2026 (Auftrag „Minimalversion für Spieler“): Ein Konto mit der Rolle spieler (Erste und Zweite) sieht vier
+   Menüpunkte und kann drei Dinge: zu- und absagen, abwesend melden, im Fit-Inn anmelden. Alles andere ist für diese Rolle
+   unsichtbar. Vorbild ist das Fit-Inn-Blatt: ein Schritt je Bild, ein Knopf, klare Sprache.
+   Grundsätze:
+   - Ausblenden, nicht löschen. Kein vorhandener Code und keine Funktion wird entfernt, Rechte ändern sich nicht.
+   - Ein Schalter „Minimalansicht für Spieler“ (Nutzer & Rollen, nur Admin, private.spieler_ansicht). Aus heißt: wie in 0.99.238.
+     Das Gerät merkt sich den Stand je Konto (sv_spmin:<id>), damit die Ansicht schon beim Start stimmt.
+   - Nur die Rolle spieler. Kinderkonten (svm149, sv_jkind) behalten ihre eigene Sicht. Wer zusätzliche Bereiche hat
+     (svDarf(t) === true), behält sie und dafür auch „Mehr“.
+   Teile: Menü (Start, Termine, Abwesenheit, Fit-Inn), Start nur mit dem, was eine Handlung verlangt, Termine nur Eigenes für
+   14 Tage plus das nächste Spiel, Abwesenheit (neu), Kopfzeile ohne Suche, Mein Konto schlank, kein Passkey-Fenster,
+   im Willkommen kein Schritt zur Store-App.
+   Präfix min153, MIN153.
+   ===================================================================== */
+const MIN153 = { an:null, team:null, fragen:null, abw:null, abwLaedt:null, merk:null, liste:[], orig:null };
+const min153E = v => svEsc(v == null ? '' : String(v));
+const MIN153_TABS = ['home', 'kalender', 'abwesend', 'fitinn'];
+const MIN153_GRUND = [['urlaub', 'Urlaub'], ['arbeit', 'Arbeit'], ['uni', 'Schule/Uni'], ['familie', 'Familie'], ['privat', 'Privat']];
+const min153Key = () => { try{ return 'sv_spmin:' + ((SVU && SVU.id) || ''); }catch(e){ return 'sv_spmin:'; } };
+function min153Kind(){ try{ return typeof jkIstKind === 'function' && jkIstKind(); }catch(e){ return false; } }
+// Gilt die Minimalansicht für dieses Konto? Ohne gemerkten Stand gilt die Vorgabe der Datenbank: an.
+function svMinimal(){
+  try{ if(svRole() !== 'spieler' || min153Kind()) return false;
+    if(MIN153.an === null){ const v = localStorage.getItem(min153Key()); MIN153.an = v === null ? true : v === '1'; }
+    return !!MIN153.an; }catch(e){ return false; } }
+// Zusätzliche Bereiche, die die Leitung dieser Person ausdrücklich gegeben hat (dann bleibt „Mehr“)
+function min153Extra(){ try{ if(typeof SVR === 'undefined' || !SVR.loaded || !SVR.darf) return false;
+    return Object.keys(SVR.darf).some(k => SVR.darf[k] === true && !/^termine(:|$)/.test(k)); }catch(e){ return false; } }
+
+/* ---------- Aussehen ---------- */
+function min153Css(){ if(document.getElementById('svm153css')) return; const s = document.createElement('style'); s.id = 'svm153css';
+  s.textContent = `body.sv-min153 #tbSearch,body.sv-min153 #gSearchBox{display:none!important}
+body.sv-min153:not(.min153-mehr) #tMore{display:none!important}
+body.sv-min153 #svOnline,body.sv-min153 #svOnline2{display:none!important}
+body.sv-min153 .side .snav>.sgrp,body.sv-min153 .side .snav>.sp-nav{display:none!important}
+#panel-home[data-hz^="spielermin"]>.hz-k.ruhig{display:none}
+body.sv-min153.kal-an .kal-fbar,body.sv-min153 #panel-kalender .trtop,body.sv-min153 #kalFrueher{display:none!important}
+#modal.min153-konto #huKonto,#modal.min153-konto .o1-konto,#modal.min153-konto #svPrefSec,#modal.min153-konto #pskAcc,#modal.min153-konto #spAcc,
+#modal.min153-konto #ablAcc,#modal.min153-konto #svShare,#modal.min153-konto #svReload,#modal.min153-konto .hap43l,#modal.min153-konto details.n77-tech,
+#modal.min153-konto .n77-links a[href="hilfe.html"]{display:none!important}
+#panel-abwesend{display:none}#panel-abwesend.active{display:block}
+.min-wrap{display:grid;gap:14px;max-width:620px}.min-wrap h3{margin:0 0 6px;font-size:19px}.min-wrap .note{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.min-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei input,.min-feld textarea{font:inherit;font-size:16px;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);width:100%;box-sizing:border-box}
+.min-feld textarea{min-height:64px;resize:vertical}.min-feld{margin-top:12px}
+.min-gruende{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.min-gruende button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface2,rgba(148,163,196,.12));color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.min-gruende button[aria-pressed="true"]{background:var(--brand,#2f6bff);border-color:var(--brand,#2f6bff);color:#fff}
+.min-los{width:100%;min-height:54px;font-size:16.5px;justify-content:center;margin-top:14px}
+.min-msg{margin-top:10px;font-size:14.5px;line-height:1.5}.min-msg.ok{color:var(--green,#1a8f55);font-weight:650}.min-msg.fehler{color:var(--red,#d14343)}
+.min-eintr{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}
+.min-eintr+.min-eintr{margin-top:8px}.min-eintr b{display:block}.min-eintr small{display:block;color:var(--ink2);font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+.min-eintr button{flex:none;min-height:44px}.min-eintr button.sicher{background:var(--red,#d14343);border-color:var(--red,#d14343);color:#fff}
+#minStart .min-naechst{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1));width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+#minStart .min-naechst small{display:block;color:var(--ink2);font-size:13px}#minStart h3,#abwHome h3{margin:0 0 4px;font-size:18px}
+#abwHome .btnrow,#minStart .btnrow{margin-top:12px}
+.min-schalter{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}.min-schalter input{width:24px;height:24px;flex:none;margin-top:4px}`;
+  document.head.appendChild(s); }
+
+/* ---------- Schalter: Stand merken und anwenden ---------- */
+function min153Merken(an){ MIN153.an = !!an; try{ localStorage.setItem(min153Key(), an ? '1' : '0'); }catch(e){} }
+function min153Orig(){ if(MIN153.orig) return MIN153.orig;
+  MIN153.orig = { tabbar:(SV_TABBAR.spieler || []).slice(), mt:(typeof MT100_TABS !== 'undefined' && MT100_TABS.spieler || []).slice() }; return MIN153.orig; }
+function min153Anwenden(){
+  min153Css(); const an = svMinimal(); const o = min153Orig();
+  try{ document.body.classList.toggle('sv-min153', an); document.body.classList.toggle('min153-mehr', an && min153Extra()); }catch(e){}
+  try{ if(an){ SV_TABBAR.spieler = MIN153_TABS.slice(); if(typeof MT100_TABS !== 'undefined') MT100_TABS.spieler = MIN153_TABS.slice(); }
+    else if(svRole() === 'spieler' && !min153Kind()){ SV_TABBAR.spieler = o.tabbar.slice(); if(typeof MT100_TABS !== 'undefined') MT100_TABS.spieler = o.mt.slice(); } }catch(e){}
+  try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){}
+  try{ min153Leiste(); }catch(e){}
+  try{ if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+  try{ if(typeof svCurTab === 'function'){ const t = svCurTab(); if(!svTabAllowed(t)) goTab('home'); else if(t === 'kalender' && typeof kalRender === 'function') kalRender(); } }catch(e){}
+}
+
+/* ---------- Menü ---------- */
+SV_TBL.abwesend = ['clock', 'Abwesenheit']; SV_TBL.fitinn = ['activity', 'Fit-Inn'];
+Object.assign(SV_PAGES, { abwesend:['Abwesenheit', 'Trag ein, wann du nicht kannst'] });
+try{ SVR_TAB.abwesend = null; SVR_TAB.fitinn = null; }catch(e){}
+{ const _ta153 = svTabAllowed; svTabAllowed = function(t){
+    if(t === 'abwesend' || t === 'fitinn') return svMinimal();
+    if(svMinimal() && !['home', 'kalender'].includes(t)){ let dazu = false; try{ dazu = typeof svDarf === 'function' && svDarf(t) === true; }catch(e){} if(!dazu) return false; }
+    return _ta153.apply(this, arguments); }; }
+{ const _bt153 = svBuildTabbar; svBuildTabbar = function(){ const r = _bt153.apply(this, arguments);
+    try{ document.body.classList.toggle('sv-min153', svMinimal()); }catch(e){}
+    try{ if(svMinimal()){ const h = document.querySelector('#tabbar .ti[data-tab="home"]'); if(h) h.innerHTML = SVI('home') + 'Start';
+      document.querySelectorAll('#tabbar .ti[data-tab="fitinn"]').forEach(b => { b.onclick = () => goTab('fitinn'); }); } }catch(e){}
+    return r; }; }
+if(typeof sptTabbar === 'function'){ const _sp153 = sptTabbar; sptTabbar = function(){ if(svMinimal()) return; return _sp153.apply(this, arguments); }; }
+// Seitenleiste am Rechner: dieselben vier Punkte, ohne Ordner und ohne „Was ist neu“
+function min153Leiste(){
+  const nav = document.querySelector('.side .snav'); if(!nav) return;
+  nav.querySelectorAll('[data-min153]').forEach(b => { if(!svMinimal()) b.remove(); });
+  const home = nav.querySelector(':scope > button[data-tab="home"]');
+  if(!svMinimal()){ if(home && home.dataset.min153t){ home.innerHTML = home.dataset.min153t; delete home.dataset.min153t; } return; }
+  if(home && !home.dataset.min153t){ home.dataset.min153t = home.innerHTML; home.innerHTML = SVI('home') + '<span>Start</span>'; }
+  let nach = nav.querySelector(':scope > button[data-tab="kalender"]') || home;
+  ['abwesend', 'fitinn'].forEach(t => { let b = nav.querySelector(':scope > button[data-min153="' + t + '"]');
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.dataset.tab = t; b.dataset.min153 = t; b.innerHTML = SVI(SV_TBL[t][0]) + '<span>' + svEsc(SV_TBL[t][1]) + '</span>'; b.onclick = () => goTab(t); }
+    if(nach && b.previousElementSibling !== nach) nach.after(b); nach = b; });
+  nav.querySelectorAll('.s124-zu').forEach(x => x.classList.remove('s124-zu'));
+}
+if(typeof s124Stand === 'function'){ const _s153 = s124Stand; s124Stand = function(){ if(svMinimal()){ try{ min153Leiste(); }catch(e){} return; } return _s153.apply(this, arguments); }; }
+if(typeof sv4NavVis === 'function'){ const _v153 = sv4NavVis; sv4NavVis = function(){ const r = _v153.apply(this, arguments); try{ min153Leiste(); }catch(e){} return r; }; }
+
+function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P) return P;
+  const ref = document.getElementById('panel-home') || document.querySelector('.panel'); if(!ref) return null;
+  P = document.createElement('section'); P.className = 'panel'; P.id = 'panel-abwesend'; ref.parentNode.insertBefore(P, ref.nextSibling); return P; }
+{ const _gt153 = goTab; goTab = function(tab){
+    // Fit-Inn: öffnet die vorhandene Anmeldung oder den Stand, die Seite bleibt, wo sie ist
+    if(tab === 'fitinn'){ if(svMinimal()){ try{ fiAnmelden(); }catch(e){ console.warn('Fit-Inn', e); } return; } tab = 'home'; }
+    if(tab === 'abwesend') min153Panel();
+    const war = typeof svCurTab === 'function' ? svCurTab() : '';
+    const r = _gt153.apply(this, arguments.length ? [tab].concat([].slice.call(arguments, 1)) : arguments);
+    try{ if(svCurTab() === 'abwesend' && war !== 'abwesend') min153AbwSeite(true); }catch(e){ console.warn('Abwesenheit', e); }
+    try{ if(svMinimal() && svCurTab() === 'home'){ const t = document.getElementById('pgTitle'), s = document.getElementById('pgSub'); if(t) t.textContent = 'Start'; if(s) s.textContent = 'Was gerade für dich ansteht'; } }catch(e){}
+    try{ min153Leiste(); }catch(e){}
+    return r; }; }
+
+/* ---------- Start: nur, was eine Handlung verlangt ---------- */
+try{ HZ_SICHT.spielermin = { a:['fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
+const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
+if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ const P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
+  // Alles, was hier nicht ausdrücklich steht, bleibt weg: auch Karten, die erst später ein Modul anlegt
+  const da = new Set(P.a.concat(P.c)); if(min153FiFertig()) da.delete('fiHome');
+  const home = document.getElementById('panel-home'), weg = [];
+  if(home) [...home.children].forEach(x => { if(x.id && !da.has(x.id) && x.id !== 'svHello' && x.id !== 'hzAnp' && !x.classList.contains('hz-k')) weg.push(x.id); });
+  return Object.assign({}, P, { a:P.a.filter(i => da.has(i)), weg, listen:false }); }; }
+function min153Sichtbar(id){ const el = document.getElementById(id); return !!(el && typeof hzDa === 'function' && hzDa(el)); }
+function min153StartKarte(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('minStart');
+  if(!svMinimal()){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'minStart'; k.className = 'card'; k.setAttribute('aria-label', 'Gerade steht nichts an'); home.appendChild(k); }
+  const etwas = ['fiLeit', 'frKarte', 'abwHome', 'fiHome'].some(min153Sichtbar);
+  if(k.hidden !== etwas) k.hidden = etwas; if(etwas) return;
+  const n = min153Liste().filter(i => (i.bis || i.d) >= kalHeute())[0];
+  const wann = i => [kalRel(i.d) || kalLang(i.d), i.z ? i.z + ' Uhr' : ''].filter(Boolean).join(' · ');
+  const was = i => i.k === 'spiel' ? (i.heim === false ? 'Bei ' : 'Gegen ') + (i.gegner || 'Gegner offen') : (i.t || 'Termin');
+  const html = `<h3>Gerade steht nichts an.</h3>${n ? `<p class="note">Dein nächster Termin:</p><button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><b>${min153E(was(n))}</b><small>${min153E(wann(n))}</small></span>${SVI('chev')}</button>`
+    : (KAL.loaded ? '<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>' : '<p class="note">Deine Termine werden geladen …</p>')}`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid); }
+}
+// Karte „Du bist abgemeldet“: eine laufende oder bevorstehende eigene Abwesenheit
+const min153Tag = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? m[3] + '.' + m[2] + '.' : String(d || ''); };
+const min153Grund = g => (MIN153_GRUND.find(x => x[0] === g) || [g, g])[1];
+function min153AbwKarte(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('abwHome'); const d = MIN153.abw, a = svMinimal() && d && d.ok && (d.liste || [])[0];
+  if(!a){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'abwHome'; k.className = 'card'; k.setAttribute('aria-label', 'Deine Abwesenheit'); home.appendChild(k); }
+  const laeuft = a.von <= kalHeute();
+  const html = `<h3>${laeuft ? 'Du bist gerade abgemeldet' : 'Du bist bald weg'}</h3><p class="note">${min153E(min153Grund(a.grund))}: vom ${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}. Für Trainings in dieser Zeit bist du automatisch abgemeldet.</p>
+    <div class="btnrow"><button type="button" class="btn ghost" data-min-abw>Abwesenheit ansehen</button></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-min-abw]').onclick = () => goTab('abwesend'); }
+}
+if(typeof hzOrdnen === 'function'){ const _ho153 = hzOrdnen; hzOrdnen = function(){ try{ min153AbwKarte(); min153StartKarte(); }catch(e){ console.warn('Start 0.99.240', e); } return _ho153.apply(this, arguments); }; }
+
+/* ---------- Termine: nur Eigenes, 14 Tage, dazu immer das nächste Spiel ---------- */
+async function min153Fragen(){ try{ const h = kalHeute(); const { data, error } = await SVB.sb.rpc('meine_termin_fragen', { p_von:kalAdd(h, -1), p_bis:kalAdd(h, 120) }); if(error) throw error;
+    MIN153.fragen = data || null; if(data && data.team) MIN153.team = data.team; }catch(e){ MIN153.fragen = MIN153.fragen || null; } return MIN153.fragen; }
+function min153Mischen(){ const F = MIN153.fragen; if(!F || !Array.isArray(F.items)) return; const ids = new Set(KAL.items.map(i => String(i.id)));
+  F.items.forEach(i => { if(!ids.has(String(i.id))) KAL.items.push(i); }); }
+function min153Eigen(i){
+  const m = MIN153.team ? 'h' + MIN153.team : null, ev = new Set(((MIN153.fragen && MIN153.fragen.events) || []).map(String));
+  if(!i || i.k === 'geb') return false;
+  if(i.k === 'training') return true;                 // der Server liefert nur Trainings und Abstimmungen, auf deren Liste man steht
+  if(i.k === 'spiel') return !!m && i.m === m;
+  if(i.k === 'event'){ if(ev.has(String(i.id))) return true; const S = i.sicht || [];
+    return !!m && S.length > 0 && S.includes('team:' + m) && S.every(x => /^team:/.test(x)); }
+  return false; }
+function min153Liste(){
+  if(!KAL.loaded) return [];
+  const h = kalHeute(), bis = kalAdd(h, 14);
+  const eigen = KAL.items.filter(i => min153Eigen(i) && (i.bis || i.d) >= h);
+  const L = eigen.filter(i => i.d <= bis);
+  const spiel = eigen.filter(i => i.k === 'spiel' && !i.erg).sort((a, b) => a.d.localeCompare(b.d) || String(a.z || '').localeCompare(String(b.z || '')))[0];
+  if(spiel && !L.includes(spiel)) L.push(spiel);
+  return L.sort((a, b) => a.d.localeCompare(b.d) || String(a.z || '99').localeCompare(String(b.z || '99')));
+}
+if(typeof kalSichtbar === 'function'){ const _ks153 = kalSichtbar; kalSichtbar = function(){ return svMinimal() ? min153Liste() : _ks153.apply(this, arguments); }; }
+if(typeof kalRender === 'function'){ const _kr153 = kalRender; kalRender = function(){
+  if(!svMinimal()) return _kr153.apply(this, arguments);
+  KAL.view = 'liste'; const r = _kr153.apply(this, arguments);
+  try{ const P = document.getElementById('panel-kalender'); if(P){
+      P.querySelectorAll('.trtop, #kalFrueher, .kal-fbar').forEach(x => x.remove());
+      const leer = P.querySelector('#kalBody .empty'); if(leer) leer.textContent = 'In den nächsten 14 Tagen steht für dich nichts an.';
+      const kn = P.querySelector('.kal-leer'); if(kn) kn.remove();
+      if(!P.querySelector('.min-kalkopf')){ const p = document.createElement('p'); p.className = 'note min-kalkopf'; p.style.margin = '0 0 12px';
+        p.textContent = 'Deine Termine der nächsten 14 Tage und dein nächstes Spiel. Tippe auf einen Termin, um zu- oder abzusagen.'; P.insertBefore(p, P.firstChild); } } }catch(e){ console.warn('Termine 0.99.240', e); }
+  return r; }; }
+if(typeof kalLoad === 'function'){ const _kl153 = kalLoad; kalLoad = async function(){ const r = await _kl153.apply(this, arguments);
+  try{ if(svMinimal()){ if(!MIN153.fragen) await min153Fragen(); min153Mischen(); if(svCurTab() === 'kalender') kalRender(); if(typeof hzOrdnen === 'function') hzOrdnen(); } }catch(e){} return r; }; }
+// Abstimmungen zu Spielen und Sonstigem sehen aus wie ein Training, heißen aber wie das, was sie sind
+const min153Art = i => i && i.ab ? (i.ab === 'spiel' ? 'Spiel' : 'Abstimmung') : '';
+if(typeof kalItemHtml === 'function'){ const _ki153 = kalItemHtml; kalItemHtml = function(i){ const h = _ki153.apply(this, arguments);
+  return min153Art(i) ? h.replace('<span class="kal-tag">Training</span>', '<span class="kal-tag">' + min153Art(i) + '</span>') : h; }; }
+if(typeof kalDetail === 'function'){ const _kd153 = kalDetail; kalDetail = function(id){ const r = _kd153.apply(this, arguments);
+  try{ const M = document.getElementById('modal'), i = kalItem(id);
+    if(M && min153Art(i)){ const t = M.querySelector('.kal-dh .kal-tag'); if(t) t.textContent = min153Art(i); }
+    // Spieler: „In den Kalender“ bleibt, Teilen und WhatsApp nicht
+    if(M && svMinimal()) M.querySelectorAll('#kalShare, .kal-akt a[href*="wa.me"], .kal-akt [data-wa]').forEach(x => x.remove()); }catch(e){}
+  return r; }; }
+
+/* ---------- Abwesenheit ---------- */
+async function min153AbwLaden(){ if(MIN153.abwLaedt) return MIN153.abwLaedt;
+  MIN153.abwLaedt = (async () => { try{ const { data, error } = await SVB.sb.rpc('meine_abwesenheit'); if(error) throw error; MIN153.abw = data || null; }
+    catch(e){ MIN153.abw = MIN153.abw || { ok:false, grund:'fehler' }; } MIN153.abwLaedt = null; return MIN153.abw; })();
+  return MIN153.abwLaedt; }
+const min153Fehler = e => { try{ return typeof svFehlerText === 'function' ? svFehlerText(e) : ((e && e.message) || 'Das hat nicht geklappt.'); }catch(x){ return 'Das hat nicht geklappt.'; } };
+async function min153AbwSeite(neu){
+  const P = min153Panel(); if(!P) return; min153Css();
+  if(!MIN153.abw || neu){ if(!MIN153.abw) P.innerHTML = '<div class="min-wrap"><div class="card">Lädt …</div></div>'; await min153AbwLaden(); }
+  min153AbwZeichnen();
+}
+function min153AbwZeichnen(meldung){
+  const P = min153Panel(); if(!P) return; const d = MIN153.abw;
+  if(!d || !d.ok){ P.innerHTML = `<div class="min-wrap"><div class="card"><h3>Ich bin weg</h3><p class="note">${d && d.grund === 'kein_spieler'
+      ? 'Dein Konto ist noch keinem Spieler zugeordnet. Bitte sag der Abteilungsleitung Bescheid, danach kannst du hier eintragen, wann du nicht kannst.'
+      : 'Deine Abwesenheiten lassen sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
+  const h = kalHeute(), max = kalAdd(h, 365), L = d.liste || [];
+  const F = MIN153.form || (MIN153.form = { von:h, bis:kalAdd(h, 1), grund:'urlaub', notiz:'' });
+  P.innerHTML = `<div class="min-wrap">
+    <div class="card"><h3>Ich bin weg</h3><p class="note">Trag frühzeitig ein, wann du nicht kannst. Für alle Trainings in dem Zeitraum bist du dann automatisch abgemeldet und bekommst keine Erinnerungen.</p>
+      <div class="min-zwei"><label>Von<input type="date" id="minVon" value="${min153E(F.von)}" min="${h}" max="${max}"></label><label>Bis<input type="date" id="minBis" value="${min153E(F.bis)}" min="${h}" max="${max}"></label></div>
+      <div class="min-gruende" role="group" aria-label="Grund">${MIN153_GRUND.map(g => `<button type="button" data-min-grund="${g[0]}" aria-pressed="${F.grund === g[0]}">${min153E(g[1])}</button>`).join('')}</div>
+      <label class="min-feld">Notiz für den Trainer (freiwillig)<textarea id="minNotiz" maxlength="200" rows="2">${min153E(F.notiz)}</textarea></label>
+      <button type="button" class="btn min-los" id="minLos">Eintragen</button>
+      <p class="min-msg${meldung ? ' ' + meldung[0] : ''}" id="minMsg" role="status" aria-live="polite">${meldung ? min153E(meldung[1]) : ''}</p></div>
+    <div class="card"><h3>Deine Einträge</h3>${L.length ? L.map(a => `<div class="min-eintr"><span><b>${min153E(min153Grund(a.grund))}</b><small>${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}${a.notiz ? ' · ' + min153E(a.notiz) : ''}</small></span>
+        <button type="button" class="btn ghost" data-min-weg="${min153E(a.id)}">Löschen</button></div>`).join('') : '<p class="note">Du hast gerade nichts eingetragen.</p>'}</div></div>`;
+  const merk = () => { F.von = P.querySelector('#minVon').value; F.bis = P.querySelector('#minBis').value; F.notiz = P.querySelector('#minNotiz').value; };
+  P.querySelector('#minVon').onchange = () => { merk(); if(F.bis < F.von){ F.bis = F.von; P.querySelector('#minBis').value = F.von; } };
+  P.querySelector('#minBis').onchange = merk; P.querySelector('#minNotiz').oninput = merk;
+  P.querySelectorAll('[data-min-grund]').forEach(b => b.onclick = () => { F.grund = b.dataset.minGrund; P.querySelectorAll('[data-min-grund]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); });
+  const msg = P.querySelector('#minMsg'), los = P.querySelector('#minLos');
+  los.onclick = async () => { merk(); if(los.disabled) return;
+    if(!F.von || !F.bis || F.bis < F.von){ msg.className = 'min-msg fehler'; msg.textContent = 'Bitte einen gültigen Zeitraum wählen.'; return; }
+    los.disabled = true; los.textContent = 'Einen Moment …';
+    try{ const { data, error } = await SVB.sb.rpc('meine_abwesenheit_setzen', { p_von:F.von, p_bis:F.bis, p_grund:F.grund, p_notiz:F.notiz || null }); if(error) throw error;
+      const n = +(data && data.trainings) || 0, von = F.von, bis = F.bis;
+      MIN153.form = null; await min153AbwLaden(); min153Danach();
+      min153AbwZeichnen(['ok', `Du bist vom ${min153Tag(von)} bis ${min153Tag(bis)} abgemeldet. ${n === 1 ? '1 Training in dieser Zeit ist abgesagt.' : n + ' Trainings in dieser Zeit sind abgesagt.'}`]);
+    }catch(e){ los.disabled = false; los.textContent = 'Eintragen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } };
+  P.querySelectorAll('[data-min-weg]').forEach(b => b.onclick = async () => {
+    if(!b.classList.contains('sicher')){ b.classList.add('sicher'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if(b.isConnected && b.classList.contains('sicher')){ b.classList.remove('sicher'); b.textContent = 'Löschen'; } }, 5000); return; }
+    b.disabled = true; b.textContent = 'Löscht …';
+    try{ const { error } = await SVB.sb.rpc('meine_abwesenheit_loeschen', { p_id:b.dataset.minWeg }); if(error) throw error;
+      await min153AbwLaden(); min153Danach(); min153AbwZeichnen(['ok', 'Gelöscht. Deine Absagen aus diesem Zeitraum sind zurückgenommen.']); }
+    catch(e){ b.disabled = false; b.classList.remove('sicher'); b.textContent = 'Löschen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } });
+}
+// Nach Eintragen oder Löschen: Fragen, Termine und Startseite neu
+function min153Danach(){
+  try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){}
+  try{ MIN153.fragen = null; if(typeof kalLoad === 'function') kalLoad(null, null, true); }catch(e){}
+  try{ min153AbwKarte(); if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+}
+
+/* ---------- Mein Konto, Passkey-Fenster, Willkommen ---------- */
+{ const _sm153 = svModal; svModal = function(){ try{ const M = document.getElementById('modal'); if(M) M.classList.remove('min153-konto'); }catch(e){} return _sm153.apply(this, arguments); }; }
+{ const _ac153 = svAccount; svAccount = function(){ const r = _ac153.apply(this, arguments);
+  try{ if(svMinimal()){ const M = document.getElementById('modal'); if(M){ M.classList.add('min153-konto'); const h = M.querySelector('#n77Ueber > h4'); if(h) h.textContent = 'Rechtliches'; } } }catch(e){}
+  return r; }; }
+if(typeof pskHinweis === 'function'){ const _ph153 = pskHinweis; pskHinweis = function(){ if(svMinimal()) return; return _ph153.apply(this, arguments); }; }
+if(typeof w94Schritte === 'function'){ const _ws153 = w94Schritte; w94Schritte = function(){ if(!svMinimal()) return _ws153.apply(this, arguments);
+  const st = W94.store; W94.store = ''; try{ return _ws153.apply(this, arguments); } finally { W94.store = st; } }; }
+
+/* ---------- Schalter für Admins unter Nutzer & Rollen ---------- */
+async function min153SchalterKarte(){
+  const P = document.getElementById('panel-admin'); if(!P || typeof isAdmin !== 'function' || !isAdmin()) return;
+  let k = P.querySelector('#min153Schalter');
+  if(!k){ k = document.createElement('div'); k.className = 'card'; k.id = 'min153Schalter'; P.insertBefore(k, P.firstChild); min153Css(); }
+  let an = null; try{ const { data, error } = await SVB.sb.rpc('spieler_minimal'); if(error) throw error; an = !!data; }catch(e){}
+  if(!k.isConnected) return;
+  k.innerHTML = `<label class="min-schalter"><span><h3 style="margin:0">Minimalansicht für Spieler</h3><span class="note" style="display:block;margin-top:6px">Spieler sehen nur Start, Termine, Abwesenheit und Fit-Inn. Aus heißt: Spieler sehen die App wie bisher. Gilt beim nächsten Öffnen der App, ohne neue Version.</span></span>
+    <input type="checkbox" id="min153An"${an ? ' checked' : ''}${an === null ? ' disabled' : ''} aria-label="Minimalansicht für Spieler"></label>${an === null ? '<p class="note">Der Stand ließ sich gerade nicht laden.</p>' : ''}`;
+  const c = k.querySelector('#min153An'); c.onchange = async () => { c.disabled = true;
+    try{ const { error } = await SVB.sb.rpc('spieler_minimal_setzen', { p_an:c.checked }); if(error) throw error; kToast(c.checked ? 'Minimalansicht für Spieler ist an.' : 'Minimalansicht für Spieler ist aus.'); }
+    catch(e){ c.checked = !c.checked; kToast(min153Fehler(e)); } c.disabled = false; };
+}
+if(typeof svAdminRender === 'function'){ const _ar153 = svAdminRender; svAdminRender = async function(){ const r = await _ar153.apply(this, arguments); try{ await min153SchalterKarte(); }catch(e){} return r; }; }
+
+/* ---------- Start der App ---------- */
+async function min153Pruefen(){
+  if(svRole() !== 'spieler' || min153Kind()) return;
+  try{ const { data, error } = await SVB.sb.rpc('spieler_minimal'); if(error) throw error; const an = !!data;
+    if(an !== svMinimal()){ min153Merken(an); min153Anwenden(); } else min153Merken(an); }catch(e){}
+  if(!svMinimal()) return;
+  await Promise.all([min153Fragen(), min153AbwLaden()]);
+  try{ if(!KAL.loaded && !KAL.busy) kalLoad(); else { min153Mischen(); if(svCurTab() === 'kalender') kalRender(); } }catch(e){}
+  try{ if(typeof fiKarten === 'function') fiKarten(false); }catch(e){}
+  try{ min153AbwKarte(); if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+}
+try{ min153Anwenden(); }catch(e){ console.warn('Minimalansicht', e); }
+{ const _sa153 = typeof svrApply === 'function' ? svrApply : null; if(_sa153) svrApply = function(){ const r = _sa153.apply(this, arguments); try{ if(svMinimal()) min153Anwenden(); }catch(e){} return r; }; }
+try{ const los = () => { min153Pruefen(); setTimeout(min153Pruefen, 4000); }; if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los(); }catch(e){}
+document.addEventListener('visibilitychange', () => { try{ if(document.visibilityState === 'visible' && svRole() === 'spieler') min153Pruefen(); }catch(e){} });
+
 
 /* Veranstaltungsstudio: private Fotoserien, unabhängig vom Spielplan. */
 const FOST = { epoche:0, operationNr:0, ansichtNr:0, uid:'', host:null, weg:'studio', d:null, id:null, version:0, frei:null, dirty:false, revision:0,
