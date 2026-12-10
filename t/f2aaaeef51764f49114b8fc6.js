@@ -665,7 +665,8 @@ function bcGestalten(I){
       <section class="pz-tc-block pz-tc-teilen" aria-label="Druckdaten"><button type="button" class="pz-tc-b or" id="bcPdf">${SVI('download')}<span>Druck-PDF</span></button>
         <button type="button" class="pz-tc-b" id="bcPng">${SVI('download')}<span>PNG</span></button><button type="button" class="pz-tc-b" id="bcSvg">${SVI('download')}<span>SVG</span></button>
         <button type="button" class="pz-tc-b" id="bcBild">${SVI('share')}<span>Bild vom Platz</span></button>
-        <p>Das PDF hat die Originalgröße mit 2 cm Beschnitt und Schnittmarken. Das Bild vom Platz ist für WhatsApp oder Mail.</p></section>
+        <p id="bcQual" class="pz-bc-qual" role="status"></p>
+        <p>Das Druck-PDF hat die Originalgröße mit 2 cm Beschnitt und Schnittmarken. Logo und Schrift stehen als Kontur darin, darum ist es in jeder Größe scharf. Das Bild vom Platz ist für WhatsApp oder Mail.</p></section>
       <section class="pz-tc-block" aria-labelledby="bcEh"><div class="pz-tc-bk"><h3 id="bcEh">Gespeicherte Banden</h3><button type="button" class="pz-tc-k" id="bcSpeichern">Speichern</button></div><div id="bcListe" class="pz-tc-liste"></div></section>
     </div></div>`;
   const $ = q => I.querySelector(q);
@@ -753,10 +754,22 @@ function bcInfo(){
   const kmin = Math.min(...i.kontrast.map(k => k.wert)); if(isFinite(kmin)) teile.push(`Kontrast ${String(kmin).replace('.', ',')} : 1`);
   el.innerHTML = teile.join(' · ') + (i.warn.length ? `<span class="pz-bc-warn">${i.warn.map(bcE).join(' ')}</span>` : '') + (BC.res && BC.res.logoFehler ? `<span class="pz-bc-warn">Das Logo ließ sich nicht laden.</span>` : '');
   void s;
+  // 0.99.236: Ampel zur Druckqualität (Vektor, Kontur, Kontur aus kleiner Vorlage, Pixelbild)
+  const qe = document.getElementById('bcQual');
+  if(qe && BANDE.qualitaet){ const q = BANDE.qualitaet(s, BC.res, BC.lay), gut = q.stufe === 'vektor' || q.stufe === 'spur', mittel = q.stufe === 'bild';
+    qe.className = 'pz-bc-qual ' + (gut ? 'gut' : mittel ? 'mittel' : 'schwach'); qe.dataset.stufe = q.stufe;
+    qe.innerHTML = `<b>Druckqualität: ${bcE(q.kurz)}</b><span>${bcE(q.text)}</span>`; }
 }
 function bcBuehne(){
   const cv = document.getElementById('bcCv'); if(!cv || !BC.lay) return;
-  if(BC.sicht === 'druck') BANDE.flach(cv, BC.lay, BC.res, { raster:BC.raster });
+  if(BC.sicht === 'druck'){
+    // 0.99.236: Die Druckansicht zeigt die Konturen der Druckdatei. Bis sie gerechnet sind, steht kurz die normale Vorschau.
+    const lay = BC.lay, res = BC.res, sig = JSON.stringify([lay.format, lay.stil, lay.layout, BC.spec.logoId || '', (BC.spec.logo || '').length, BC.spec.logoFarbe || '', BC.spec.name || '', BC.spec.nameAn === true, BC.spec.bbSatz || 0, BC.spec.bbFarbe || '']);
+    BANDE.flach(cv, lay, res, { raster:BC.raster, vektor:BC.vek && BC.vek.sig === sig ? BC.vek.V : null });
+    if(BANDE.vektor && !(BC.vek && BC.vek.sig === sig) && BC.vekLauf !== sig){ BC.vekLauf = sig;
+      BANDE.vektor(lay, res, bcSpecVoll()).then(V => { BC.vek = { sig, V }; if(BC.vekLauf === sig) BC.vekLauf = null; if(BC.sicht === 'druck') bcBuehne(); })
+        .catch(e => { console.warn(e); if(BC.vekLauf === sig) BC.vekLauf = null; BC.vek = { sig, V:null }; }); }
+  }
   else BC.kamera = BANDE.szene(cv, { haupt:{ L:BC.lay, res:BC.res }, nachbarn:[], nachbarFest:bcNbFest() });
   cv.setAttribute('aria-label', `Vorschau: Bande ${BC.spec.firma || ''}, ${bcFormatT(BC.lay.format)}, ${BC.sicht === 'druck' ? 'Druckansicht' : 'am Platz'}`);
   try{ bcWo(); }catch(e){}
@@ -829,9 +842,18 @@ async function bcExport(art, btn){
         if(!res.logoBild) throw new Error('Das BB-Zeichen konnte nicht geladen werden. Bitte versuche es noch einmal.');
         layout=BANDE.layout(sp,res);
       }
-      if(art === 'pdf'){ await bcJsPdf(); const r = await BANDE.pdf(layout,res,sp); BC.letzterExport = { art, name:r.name, seite:r.seite, groesse:r.blob.size }; bcLaden2(r.blob, r.name); kToast('PDF ist fertig: ' + bcFormatT(layout.format) + ' mit Beschnitt.'); }
+      if(art === 'pdf'){
+        // 0.99.236: zuerst als Vektor (alles Pfade, in jeder Größe scharf). Nur wenn das nicht geht, wie früher als Bild mit 100 dpi.
+        let r = null, grund = '';
+        try{ r = await BANDE.pdfVektor(layout,res,sp); }catch(e){ console.warn(e); grund = e.message || ''; }
+        if(r){ BC.letzterExport = { art, name:r.name, seite:r.seite, groesse:r.blob.size, vektor:true, stufe:r.vektor.qualitaet.stufe }; bcLaden2(r.blob, r.name);
+          kToast('Druck-PDF ist fertig: ' + bcFormatT(layout.format) + ' mit Beschnitt, ' + (r.vektor.teile.some(t => t.t === 'img') ? 'Logo als Bild.' : 'alles als Kontur.')); }
+        else { await bcJsPdf(); r = await BANDE.pdf(layout,res,sp); BC.letzterExport = { art, name:r.name, seite:r.seite, groesse:r.blob.size, vektor:false, grund }; bcLaden2(r.blob, r.name); kToast('PDF als Bild mit 100 dpi gespeichert. Als Kontur ging es nicht' + (grund ? ': ' + grund : '.')); }
+      }
       else if(art === 'png'){ const r = await BANDE.png(layout,res,sp); BC.letzterExport = { art, name:r.name, breite:r.breite, hoehe:r.hoehe }; bcLaden2(r.blob, r.name); kToast(`PNG ist fertig (${r.breite} mal ${r.hoehe} Pixel).`); }
-      else if(art === 'svg'){ const r = await BANDE.svg(layout,res,sp); BC.letzterExport = { art, name:r.name, groesse:r.blob.size }; bcLaden2(r.blob, r.name); kToast('SVG ist fertig.'); }
+      else if(art === 'svg'){ let r = null; try{ r = await BANDE.svgVektor(layout,res,sp); }catch(e){ console.warn(e); }
+        const vek = !!r; if(!r) r = await BANDE.svg(layout,res,sp);
+        BC.letzterExport = { art, name:r.name, groesse:r.blob.size, vektor:vek }; bcLaden2(r.blob, r.name); kToast(vek ? 'SVG ist fertig, alles als Kontur.' : 'SVG ist fertig.'); }
       else {
         const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;left:-9999px;top:0;width:1200px;height:750px'; document.body.appendChild(c);
         BANDE.szene(c, { haupt:{L:layout,res}, nachbarn:[], nachbarFest:bcNbFest() });
