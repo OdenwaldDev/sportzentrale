@@ -134,10 +134,39 @@ function svPushGeraetErstellen(app){
       await pruefen();if(gueltig(k))await anmelden(k,abo.endpoint,pruefen);
     }
   }
+  // Eine Sammelmeldung kann weitere offene Aufgaben enthalten. Nur das genaue Einzelziel schließen.
+  async function zugangErledigt(anfrageId,meldungId){
+    const person=uid(), mark=lesen(marke);
+    if(!person||window.__svbcOut||mark?.uid!==person||!mark.an)return;
+    const ziele=new Set(['#zugang='+anfrageId]);
+    if(meldungId!=null&&/^\d+$/.test(String(meldungId)))ziele.add('#meldung='+meldungId);
+    const gehoertDazu=n=>{
+      const ziel=n.data?.url;
+      if(typeof ziel!=='string')return false;
+      try{
+        const u=new URL(ziel,location.href);
+        return u.origin===location.origin&&ziele.has(u.hash);
+      }catch(e){return false;}
+    };
+    const aktuell=()=>uid()===person&&!window.__svbcOut&&lesen(marke)?.id===mark.id;
+    try{
+      if(nativ()){
+        const push=plugin();
+        if(!push?.getDeliveredNotifications||!push.removeDeliveredNotifications)return;
+        const {notifications}=await push.getDeliveredNotifications();
+        const passend=notifications.filter(n=>!n.groupSummary&&gehoertDazu(n));
+        if(passend.length&&aktuell())await push.removeDeliveredNotifications({notifications:passend});
+      }else{
+        const reg=await navigator.serviceWorker?.getRegistration();
+        const liste=await reg?.getNotifications?.();
+        if(liste&&aktuell())for(const n of liste)if(n.data?.geraet===mark.id&&gehoertDazu(n))n.close();
+      }
+    }catch(e){/* Der Server hat die Anfrage auch dann erledigt, wenn das Gerät keine Meldungen schließen kann. */}
+  }
   const auffrischen=()=>{void nachholen().catch(()=>{});};
   window.addEventListener('online',auffrischen);
   const offen=()=>auftraege().some(j=>j.uid===uid());
-  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,gesperrt:()=>lesen(marke)?.an===false};
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,gesperrt:()=>lesen(marke)?.an===false};
 }
 
 /* =====================================================================

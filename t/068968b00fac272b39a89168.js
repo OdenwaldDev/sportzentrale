@@ -1386,19 +1386,30 @@ function szLauf(){
    - Nach dem Bestätigen: Blatt mit „… bestätigt“ und den übrigen Wartenden (zgFertigZeigen, von svm91.js aufgerufen).
    Freigegeben wird nur im Korb, nie aus der Mitteilung oder der Karte heraus.
    ===================================================================== */
-const ZH = { L:[], am:0, laeuft:false };
+const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, abgleich:null, erneut:false };
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 async function zhLaden(neu){
   if(typeof canManage !== 'function' || !canManage() || !(typeof SVB !== 'undefined' && SVB.sb)) { ZH.L = []; return ZH.L; }
   if(!neu && Date.now() - ZH.am < 20000) return ZH.L;
-  try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; ZH.L = (data || []).filter(a => !a.frei); ZH.am = Date.now(); }
-  catch(e){ ZH.L = []; }
+  if(!ZH.laedt)ZH.laedt=(async()=>{
+    try{
+      const {data,error}=await SVB.sb.rpc('zugang_liste2');
+      if(!error && Array.isArray(data)){
+        ZH.L=data.filter(a=>!a.frei && !zgErledigt.has(a.id));
+        ZH.am=Date.now();
+      }
+    }finally{ZH.laedt=null;}
+  })();
+  try{await ZH.laedt;}catch(e){} // Bei einer Störung bleibt die zuletzt bekannte Liste sichtbar.
   return ZH.L;
 }
 function zhZeit(a){ try{ return typeof svAgo === 'function' ? svAgo(a) : ''; }catch(e){ return ''; } }
 async function zhKarte(neu){
   const home = document.getElementById('panel-home'); if(!home) return;
-  await zhLaden(neu); let k = document.getElementById('zgHome');
+  zhVerbinden();await zhLaden(neu);zhHomeZeigen(home);
+}
+function zhHomeZeigen(home){
+  let k = document.getElementById('zgHome');
   if(!ZH.L.length){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'zgHome'; k.className = 'card zh-karte'; k.setAttribute('aria-label', 'Neue Nutzer'); home.appendChild(k); }
   const html = `<div class="sechead" style="margin:0 0 6px">${ZH.L.length === 1 ? 'Neuer Nutzer wartet' : ZH.L.length + ' neue Nutzer warten'}</div>
@@ -1413,7 +1424,84 @@ async function zhKarte(neu){
 function zhOeffnen(id){ if(typeof zgKorb === 'function') zgKorb(id); }
 function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} try{ goTab('admin'); }catch(e){} }
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
-setInterval(() => { try{ if(document.visibilityState === 'visible' && typeof canManage === 'function' && canManage() && document.getElementById('panel-home')) zhKarte(true); }catch(e){} }, 60000);
+// Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
+function zhVerbinden(){
+  const konto=typeof SVU!=='undefined' && SVU?.id;
+  if(!konto || typeof canManage!=='function' || !canManage() || !SVB?.sb?.channel)return;
+  if(ZH.konto===konto && ZH.kanal)return;
+  if(ZH.kanal)SVB.sb.removeChannel(ZH.kanal);
+  ZH.konto=konto;ZH.verbunden=false;
+  const kanal=SVB.sb.channel('zugang-leitung-'+konto);
+  ZH.kanal=kanal;
+  kanal.on('postgres_changes',{event:'*',schema:'public',table:'meldungen',filter:'user_id=eq.'+konto},event=>{
+    if(ZH.kanal!==kanal || !canManage())return;
+    const d=event.new?.data;
+    if(d?.typ!=='zugang' || !d.anfrage)return;
+    if(d.erledigt===true)zgEntschieden(d.anfrage,event.new.id);
+    else if(event.eventType==='INSERT')zhAbgleichen();
+  }).subscribe(status=>{
+    if(ZH.kanal!==kanal)return;
+    ZH.verbunden=status==='SUBSCRIBED';
+    if(ZH.verbunden)zhAbgleichen();
+  });
+}
+
+function zhErledigt(id){
+  ZH.L=ZH.L.filter(a=>a.id!==id);
+  const home=document.getElementById('panel-home');if(home)zhHomeZeigen(home);
+  // Ein Sammel-Push kann weitere Meldungen enthalten, die weiter lesbar sein sollen.
+  for(const btn of document.querySelectorAll('#overlay.open [data-zhm]')){
+    if(btn.dataset.zhm!==id)continue;
+    const box=btn.closest('.svz');btn.closest('.svz-m')?.remove();
+    const rest=box?.querySelectorAll('.svz-m').length;
+    if(rest){box.querySelector('h2').textContent=rest===1?'Deine Nachricht':rest+' Nachrichten';}
+    else if(box){closeOverlay();kToast(zgEntschiedenText);}
+  }
+  const fertig=document.querySelector('#overlay.open .zh-fertig');
+  fertig?.querySelectorAll('[data-zh]').forEach(b=>{if(b.dataset.zh===id)b.remove();});
+  if(fertig?.querySelector('.zh-h')){
+    const uebrig=ZH.L.length;fertig.querySelector('.zh-h').textContent=uebrig===0?'Es wartet niemand mehr.':uebrig===1?'Noch einer wartet':'Noch '+uebrig+' warten';
+  }
+  if(typeof FR!=='undefined' && FR.offen.some(f=>f.anfrage===id)){
+    FR.offen=FR.offen.filter(f=>f.anfrage!==id);frKarte();
+  }
+  if(typeof SC2!=='undefined' && SC2.meld.some(m=>m.data?.typ==='zugang' && m.data.anfrage===id)){
+    SC2.meld=SC2.meld.filter(m=>m.data?.typ!=='zugang' || m.data.anfrage!==id);
+    sc2HomeCard();if(document.querySelector('#panel-scout.active'))sc2ScoutBox();
+  }
+}
+async function zhAbgleichen(){
+  if(document.visibilityState==='hidden' || typeof canManage!=='function' || !canManage() || typeof SVB==='undefined')return;
+  if(ZH.abgleich){ZH.erneut=true;return ZH.abgleich;}
+  ZH.abgleich=(async()=>{
+    try{
+      const bekannt=new Set(ZH.L.map(a=>a.id));
+      for(const row of document.querySelectorAll('[data-zg][data-antrag],#overlay.open #zk[data-antrag],#overlay.open [data-zhm]')){
+        bekannt.add(row.dataset.zg||row.dataset.antrag||row.dataset.zhm);
+      }
+      if(typeof FR!=='undefined')for(const f of FR.offen)if(f.anfrage)bekannt.add(f.anfrage);
+      if(typeof SC2!=='undefined')for(const m of SC2.meld)if(m.data?.typ==='zugang')bekannt.add(m.data.anfrage);
+      const {data,error}=await SVB.sb.rpc('zugang_liste');
+      if(error || !Array.isArray(data))return;
+      const offen=new Set(data.map(a=>a.id));
+      for(const id of bekannt)if(!offen.has(id))zgEntschieden(id);
+      if(data.some(a=>!ZH.L.some(z=>z.id===a.id))){
+        await zhKarte(true);
+        if(document.querySelector('#panel-admin.active'))await zgKarte(true);
+      }
+    }catch(e){}finally{
+      ZH.abgleich=null;
+      if(ZH.erneut){ZH.erneut=false;void zhAbgleichen();}
+    }
+  })();
+  return ZH.abgleich;
+}
+function zhAuffrischen(){zhVerbinden();void zhAbgleichen();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)zhAuffrischen();});
+window.addEventListener('online',zhAuffrischen);
+window.addEventListener('focus',zhAuffrischen);
+setInterval(()=>{if(!ZH.verbunden || document.querySelector('#overlay.open #zk[data-antrag]'))zhAuffrischen();},10000);
+setInterval(()=>{if(ZH.verbunden)void zhAbgleichen();},60000);
 
 /* ---------- Nach dem Bestätigen: „Spieler bestätigt“ und die übrigen Wartenden ---------- */
 async function zgFertigZeigen(P, rolleTitel, fehl, mail, id){
@@ -1435,10 +1523,10 @@ async function zgFertigZeigen(P, rolleTitel, fehl, mail, id){
 if(typeof svzInhalt === 'function'){ const _zi113 = svzInhalt; svzInhalt = async function(m){ const x = await _zi113.apply(this, arguments);
   try{ const d = (m && m.data) || {}; if(d.typ === 'zugang' && /^[0-9a-f-]{36}$/i.test(d.anfrage || '')) x.knopf = `<button class="btn" type="button" data-zhm="${zhE(d.anfrage)}">Anfrage ansehen</button>`; }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz113 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz113.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-zhm]').forEach(b => b.onclick = () => { const i = b.dataset.zhm; closeOverlay(); setTimeout(() => zhOeffnen(i), 80); }); }catch(e){} return r; }; }
+  try{ document.querySelectorAll('#modal [data-zhm]').forEach(b=>{ const id=b.dataset.zhm; if(zgErledigt.has(id))zhErledigt(id);else b.onclick=()=>{closeOverlay();zhOeffnen(id);}; }); }catch(e){} return r; }; }
 const ZH_START = (() => { try{ return location.hash; }catch(e){ return ''; } })();
 function zhAusAdresse(h){ const m = /^#?zugang=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
-  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) zhOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
+  const los = () => { const g = document.getElementById('gate'); if(typeof svzKontoBereit==='function' && svzKontoBereit() && g && g.classList.contains('done')) zhOeffnen(m[1]); else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
 if(typeof svZiel === 'function'){ const _z113 = svZiel; svZiel = function(h){ if(zhAusAdresse(h)) return Promise.resolve(true); return _z113.apply(this, arguments); }; }
 window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
   if(/^#zugang=/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} zhAusAdresse(h); } });

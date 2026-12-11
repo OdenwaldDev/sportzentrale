@@ -1147,12 +1147,40 @@ const zgFr = r => (typeof R80_FROLLE !== 'undefined' && R80_FROLLE[r]) || '';
 const zgFrVor = (korb, rolle) => { const H = (korb && korb.huete) || []; if(!['viewer', 'spieler', 'helfer'].includes(rolle)) return null;
   return H.some(h => h.typ === 'leitung' && /^verantwortlich/.test(h.text || '')) ? 'f:leitung' : H.some(h => h.typ === 'stellv') ? 'f:stellv' : null; };
 const zgName = r => zgFr(r) || (typeof SV_ROLE_INFO !== 'undefined' && SV_ROLE_INFO[r] && SV_ROLE_INFO[r].t) || (typeof ROLE_T !== 'undefined' && ROLE_T[r]) || r;
-async function zgKarte(){
+const zgErledigt = new Set();
+let zgLadenFolge=0;
+const zgEntschiedenText = 'Diese Zugangsanfrage wurde bereits entschieden.';
+function zgZeileWeg(z){
+  const karte=z.closest('.zg-karte');
+  z.remove();
+  if(!karte)return;
+  const zahl=karte.querySelectorAll('[data-zg]').length;
+  if(zahl)karte.querySelector('.zg-n').textContent=zahl;else karte.remove();
+}
+function zgEntschieden(id,meldungId){
+  if(!zgErledigt.has(id) || meldungId)void SVB.pushGeraet?.zugangErledigt?.(id,meldungId);
+  zgErledigt.add(id);
+  document.querySelectorAll('[data-zg][data-antrag]').forEach(z=>{if(z.dataset.zg===id)zgZeileWeg(z);});
+  const korb=document.querySelector('#overlay.open #zk');
+  const offen=korb?.dataset.antrag===id && !korb.inert;
+  if(offen){closeOverlay();kToast(zgEntschiedenText);}
+  if(typeof zhErledigt==='function')zhErledigt(id);
+  return offen;
+}
+function zgFehler(id,e){
+  if(zgErledigt.has(id)||e?.code==='P0002'||/Anfrage.*(?:nicht mehr|bereits entschieden)/i.test(String(e?.message||e))){
+    if(!zgEntschieden(id))kToast(zgEntschiedenText);return;
+  }
+  kToast('⚠️ '+String(e?.message||e));
+}
+async function zgKarte(nurNeue=false){
   const P = document.getElementById('panel-admin'); if(!P || typeof canManage !== 'function' || !canManage()) return;
   let L = [];
   try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
   catch(e){ try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
-  P.querySelectorAll('.zg-karte').forEach(x => x.remove());
+  L=L.filter(a=>a.frei || !zgErledigt.has(a.id));
+  const bestand=P.querySelector('.zg-karte');
+  if(!nurNeue)bestand?.remove();
   L.filter(a => !a.frei).forEach(a => P.querySelectorAll(`.urow[data-u="${a.id}"]`).forEach(r => r.remove()));   // offene Anfragen nur oben, nicht doppelt als „gesperrt“
   if(!L.length) return;
   const ADM = typeof isAdmin === 'function' && isAdmin();
@@ -1163,25 +1191,31 @@ async function zgKarte(){
       <p style="margin:6px 0 0;font-size:13.5px">${L.some(a => !a.frei) ? 'Diese Personen haben sich selbst angemeldet und warten auf die Freigabe. Bis dahin sehen sie keine Daten.' : 'Schon freigeschaltet mit der einfachen Rolle. Im Korb liegt noch etwas, das du bestätigen solltest.'}</p></div></div>
     <div class="zg-liste">${L.map(a => { const vor = (a.korb && a.korb.rolle) || ZG_ROLLE_VORSCHLAG[a.art] || 'viewer', wahl0 = rollen.includes(vor) ? vor : (ZG_ROLLE_VORSCHLAG[a.art] || 'viewer'), wahl = !a.frei && a.art === 'spieler' ? 'spieler' : (FRL && zgFrVor(a.korb, wahl0)) || wahl0;
       const hu = ((a.korb && a.korb.huete) || []).map(h => h.titel).filter((t, i, l) => l.indexOf(t) === i);
-      return `<div class="zg-z" data-zg="${svEsc(a.id)}">
+      return `<div class="zg-z" data-zg="${svEsc(a.id)}"${a.frei?'':' data-antrag'}>
       <div class="zg-wer"><b>${svEsc(a.name || a.email)}</b><span>${svEsc(a.email)}${a.tel ? ' · ' + svEsc(a.tel) : ''}</span>
         <small>${svEsc([ZG_ART_T[a.art] || 'Angaben fehlen noch', a.team].filter(Boolean).join(' · '))} · ${svEsc(typeof svAgo === 'function' ? svAgo(a.am) : '')}${a.frei ? ' · freigeschaltet als ' + svEsc(zgName(a.rolle_jetzt)) + ', Korb noch offen' : a.bestaetigt ? '' : ' · E-Mail noch nicht bestätigt'}</small>
         ${hu.length ? `<div class="zg-hut">${hu.slice(0, 5).map(t => `<i>${svEsc(t)}</i>`).join('')}${hu.length > 5 ? `<i>+${hu.length - 5}</i>` : ''}</div>` : ''}</div>
       <select data-zgr aria-label="Rolle für ${svEsc(a.name || a.email)}">${rollen.concat(FRL ? ['f:leitung', 'f:stellv'] : []).map(r => `<option value="${r}"${wahl === r ? ' selected' : ''}>${svEsc(zgName(r))}</option>`).join('')}</select>
       <div class="zg-akt"><button type="button" class="btn sm" data-zgf>${SVI('check')} ${a.frei ? 'Korb ansehen' : 'Anfrage prüfen'}</button>${a.frei ? '<button type="button" class="btn sm ghost" data-zgp>Passt so</button>' : '<button type="button" class="btn sm ghost" data-zga>Ablehnen</button>'}</div>
     </div>`; }).join('')}</div>`;
-  P.insertBefore(k, P.firstChild);
+  if(!nurNeue || !bestand)P.insertBefore(k, P.firstChild);
   k.querySelectorAll('.zg-z').forEach(z => {
     const id = z.dataset.zg;
-    z.querySelector('[data-zgf]').onclick = () => zgKorb(id, z.querySelector('[data-zgr]').value);
-    const weg = () => { z.remove(); if(!k.querySelector('.zg-z')) k.remove(); };
+    z.querySelector('[data-zgf]').onclick = () => zgKorb(id, z.querySelector('[data-zgr]').value, !z.hasAttribute('data-antrag'));
+    const weg=()=>zgZeileWeg(z);
     const ab = z.querySelector('[data-zga]'); if(ab) ab.onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
-      try{ await SVB.admin('ablehnen', { user_id:id }); kToast('Anfrage abgelehnt'); weg(); }
-      catch(e){ b.disabled = false; kToast('⚠️ ' + e.message); } };
+      try{ await SVB.admin('ablehnen', { user_id:id }); zgEntschieden(id);kToast('Anfrage abgelehnt'); }
+      catch(e){ b.disabled = false; zgFehler(id,e); } };
     const ps = z.querySelector('[data-zgp]'); if(ps) ps.onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
       try{ const { error } = await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); if(error) throw error; kToast('✓ Bleibt bei der einfachen Rolle'); weg(); }
       catch(e){ b.disabled = false; kToast('⚠️ ' + e.message); } };
   });
+  // Offene Auswahlen bleiben in ihrem DOM-Knoten, wenn eine andere Anfrage dazukommt.
+  if(nurNeue && bestand){
+    const liste=bestand.querySelector('.zg-liste'),ids=new Set(Array.from(liste.children,z=>z.dataset.zg));
+    for(const z of Array.from(k.querySelector('.zg-liste').children).reverse())if(!ids.has(z.dataset.zg))liste.prepend(z);
+    bestand.querySelector('.zg-n').textContent=liste.children.length;
+  }
 }
 
 /* ---------- Der Korb ---------- */
@@ -1203,9 +1237,13 @@ function zkSpHtml(K){
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
   return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
-async function zgKorb(id, rolleWahl){
+async function zgKorb(id, rolleWahl, nachpflege=false){
+  if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
+  const folge=++zgLadenFolge;
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
-  catch(e){ kToast('⚠️ ' + String(e.message || e).replace(/^.*?: /, '')); return; }
+  catch(e){zgFehler(id,e);return;}
+  if(folge!==zgLadenFolge)return;
+  if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
   const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : !K.frei && P.art==='spieler' && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
   // 0.99.23: Wer laut Organigramm einen Bereich leitet oder vertritt, wird als Abteilungsleiter oder Stellvertreter vorgeschlagen, nicht als Gast.
@@ -1226,7 +1264,9 @@ async function zgKorb(id, rolleWahl){
   Z.sp=kandidat&&!kandidat.konto&&v.stufe<=1&&!v.geb_konflikt?kandidat.id:'';
   const ausgewaehlt=()=>kader.find(x=>x.id===Z.sp&&!x.konto);
   const zuordnungFehlt=()=>!K.frei&&eff()==='spieler'&&!ausgewaehlt();
-  const M = svModal(`<div class="zk" id="zk">
+  if(folge!==zgLadenFolge)return;
+  if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
+  const M = svModal(`<div class="zk" id="zk"${K.frei?'':' data-antrag="'+svEsc(id)+'"'}>
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
     <h2>${svEsc(P.name || P.email)}</h2>
     <p class="zk-sub">hat eingetragen:</p>
@@ -1271,13 +1311,20 @@ async function zgKorb(id, rolleWahl){
   if(sp){sp.value=Z.sp;sp.onchange=()=>{Z.sp=sp.value;malen();};}
   malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
-  const nein = M.querySelector('#zkNein'); if(nein) nein.onclick = async () => { nein.disabled = true;
-    try{ await SVB.admin('ablehnen', { user_id:id }); kToast('Anfrage abgelehnt'); closeOverlay(); try{ if(typeof frLaden === 'function') frLaden(true).then(frKarte); }catch(e){} try{ if(typeof zhKarte === 'function') zhKarte(true); }catch(e){} await svAdminRender(true); }catch(e){ nein.disabled = false; kToast('⚠️ ' + e.message); } };
+  const nein=M.querySelector('#zkNein'),formular=M.querySelector('#zk');
+  if(nein)nein.onclick=async()=>{
+    if(formular.inert)return;
+    formular.inert=true;
+    try{
+      await SVB.admin('ablehnen',{user_id:id});zgEntschieden(id);kToast('Anfrage abgelehnt');
+      if(formular.isConnected)closeOverlay();
+    }catch(e){formular.inert=false;zgFehler(id,e);}
+    finally{formular.inert=false;}
+  };
   M.querySelector('#zkOk').onclick = async ev => { const b = ev.currentTarget; const fehl = [];
     const fs = Z.rolle.startsWith('f:') ? Z.rolle.slice(2) : null, rolle = eff();
     if(zuordnungFehlt()){malen();sp?.focus();return;}
     if(fs && !(K.bereiche || []).some(x => an(x.key) && !std(x.key))){ kToast(zgName(Z.rolle) + ': bitte unten mindestens einen Bereich antippen.'); return; }
-    const formular=M.querySelector('#zk');
     if(formular.inert)return;
     formular.inert=true;b.disabled=true;
     try{
@@ -1293,6 +1340,7 @@ async function zgKorb(id, rolleWahl){
         [auftrag.funktionen,auftrag.bereiche,auftrag.teile].some(obj=>Object.keys(obj).length);
       if(!K.frei){
         const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(rolle==='spieler'?{spieler_id:Z.sp}:{}),...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
+        zgEntschieden(id);
         mail=r&&r.mail==='gesendet'?', die Mail ist raus':'';
       }else if(mitAuftrag){
         const konto=rolle!==K.rolle_jetzt?{schritt:'rolle',rolle}:null;
@@ -1316,13 +1364,14 @@ async function zgKorb(id, rolleWahl){
       }else if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push(zkSpFehler(error)); }
       if(Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
       if(K.frei){ try{ await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); }catch(e){} }
-      closeOverlay();
-      if(typeof zgFertigZeigen !== 'function') kToast(fehl.length ? `⚠️ ${P.name || P.email} ist freigeschaltet, aber nicht gesetzt: ${fehl.join(', ')}` : `✓ ${P.name || P.email} ist freigeschaltet als ${zgName(Z.rolle)}${mail}`);
+      const hier=formular.isConnected;
+      if(hier)closeOverlay();
+      if(!hier || typeof zgFertigZeigen !== 'function') kToast(fehl.length ? `⚠️ ${P.name || P.email} ist freigeschaltet, aber nicht gesetzt: ${fehl.join(', ')}` : `✓ ${P.name || P.email} ist freigeschaltet als ${zgName(Z.rolle)}${mail}`);
       try{ if(typeof frLaden === 'function') frLaden(true).then(frKarte); }catch(e){}
       await svAdminRender(true);
       // 0.99.45: „Spieler bestätigt“ mit den übrigen Wartenden (svm113.js)
-      if(typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
-    }catch(e){ b.disabled=false; kToast('⚠️ ' + String(e.message || e)); }
+      if(hier && typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
+    }catch(e){ formular.inert=false;b.disabled=false;zgFehler(id,e); }
     finally{formular.inert=false;}
   };
 }
@@ -1342,7 +1391,7 @@ function frKnopf(t,w,id){ return `<button type="button" class="btn${w==='ja'?'':
 
 async function frLaden(force){
   if(!force&&Date.now()-FR.geladen<20000)return FR.offen;
-  try{ const {data,error}=await SVB.sb.rpc('fragen_offen'); if(error)throw error; FR.offen=Array.isArray(data)?data:[]; FR.geladen=Date.now(); }
+  try{ const {data,error}=await SVB.sb.rpc('fragen_offen'); if(error)throw error; FR.offen=Array.isArray(data)?data.filter(f=>!f.anfrage || typeof zgErledigt==='undefined' || !zgErledigt.has(f.anfrage)):[]; FR.geladen=Date.now(); }
   catch(e){ FR.offen=[]; }
   return FR.offen;
 }

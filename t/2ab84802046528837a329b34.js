@@ -93,24 +93,32 @@ async function fiGegenLaden(id,meld){
       <div><dt>Zusatzpakete</dt><dd>${fiE((x.pakete || []).filter(p => p.status === 'gebucht').map(p => p.titel).join(', ') || 'keine')}</dd></div></dl>
     <div class="fi-sigs"><figure><img alt="Unterschrift Spieler" src="${fiE(x.spieler_sig || '')}"><figcaption>Spieler</figcaption></figure>${x.verein_sig ? `<figure><img alt="Unterschrift Verein" src="${fiE(x.verein_sig)}"><figcaption>Verein</figcaption></figure>` : ''}</div>
     <details class="fi-doc"><summary>Text der Vereinbarung (Fassung ${fiE(x.fassung)})</summary><div id="fiText2" class="fi-text"></div></details>
-    ${offen ? `<div class="fi-form"><h3>Für die Fußballabteilung gegenzeichnen</h3><p class="note small">Du unterschreibst als ${fiE(x.ich || '')} (benannte Person nach § 2 Abs. 3 der Kooperationsvereinbarung).</p>
+    ${offen ? `<div class="fi-form">${x.zugangsproblem
+      ? `<h3>Vereinszugang prüfen</h3><p role="status">${fiE(x.zugangsproblem)}</p>`
+      : `<h3>Für die Fußballabteilung gegenzeichnen</h3><p>Der Vereinszugang ist freigegeben. ${x.kader_pausiert ? 'Im Kader ist eine Spielpause eingetragen. Kläre vor der Unterschrift mit dem Trainer, ob die Teilnahme passt.' : 'Wenn du Rücksprache halten möchtest, lass den Antrag offen.'}</p><p class="note small">Du unterschreibst als ${fiE(x.ich || '')} (benannte Person nach § 2 Abs. 3 der Kooperationsvereinbarung).</p>
       <label>Ort<input id="fiOrt2" maxlength="80" value="Mörlenbach"></label>${fiFeldHtml('fiC2')}
-      <div class="btnrow"><button type="button" class="btn ghost" id="fiWeg2">Löschen</button><button type="button" class="btn" id="fiGo" disabled>Gegenzeichnen</button></div>
+      <div class="btnrow"><button type="button" class="btn ghost" id="fiWeg2">Löschen</button><button type="button" class="btn" id="fiGo" disabled>Gegenzeichnen</button></div>`}
       <p class="fi-msg" id="fiMsg2" role="alert"></p>
       <details class="fi-nein"><summary>Nicht bestätigen</summary><label>Kurzer Grund für den Spieler<input id="fiGrund" maxlength="300"></label><div class="btnrow"><button type="button" class="btn ghost" id="fiAb">Nicht bestätigen</button></div></details></div>` : ''}
     ${laeuft ? `<details class="fi-nein"><summary>Zum Monatsende abmelden</summary><label>Grund (bleibt intern)<input id="fiGrund2" maxlength="300"></label><div class="btnrow"><button type="button" class="btn ghost" id="fiEnde">Abmelden</button></div><p class="note small">${x.status === 'aktiv' ? 'Das Fit-Inn bekommt eine Mail.' : ''}</p></details>` : ''}
     <div class="btnrow"><button type="button" class="btn ghost" id="fiZurL">Zur Übersicht</button></div></div>`);
   fiText(M.querySelector('#fiText2'), x.text);
   M.querySelector('#fiZurL').onclick = () => fiListe();
-  if(offen){
+  if(offen && !x.zugangsproblem){
     let F; const pr = () => { M.querySelector('#fiGo').disabled = !F || F.leer; };
     F = fiFeld(M.querySelector('#fiC2'), pr); M.querySelector('#fiWeg2').onclick = () => F.weg();
     M.querySelector('#fiGo').onclick = async () => { const b = M.querySelector('#fiGo'); b.disabled = true; b.textContent = 'Wird gespeichert …';
       try{ const { data, error } = await fiSb().rpc('fitinn_gegenzeichnen', { p_id: id, p: { unterschrift: F.png(), ort: (M.querySelector('#fiOrt2').value || '').trim() } }); if(error) throw error;
+        if(data?.schon){ await fiGegen(id); return; }
         FI.am = 0; svModal(`<div class="fi-blatt fi-danke"><h2>Gegengezeichnet</h2><p>${data && data.mail_fitinn === false ? 'Die Anmeldung geht an das Fit-Inn, sobald dessen Mail-Adresse eingetragen ist.' : 'Der Verein hat die Anmeldung bestätigt. Ob die Anmeldedaten verschickt wurden, sieht der Spieler in der App.'} ${fiE(x.name)} bekommt Bescheid.</p>
           <div class="btnrow"><button type="button" class="btn ghost" id="fiWeiter">Zur Übersicht</button></div></div>`);
         document.getElementById('fiWeiter').onclick = () => fiListe(); fiKarten(true);
-      }catch(e){ M.querySelector('#fiMsg2').textContent = (e && e.message) || 'Das hat nicht geklappt.'; b.textContent = 'Gegenzeichnen'; pr(); } };
+      }catch(e){
+        if(e?.code === 'P0251'){ await fiGegen(id); return; }
+        M.querySelector('#fiMsg2').textContent = e?.message || 'Das hat nicht geklappt.'; b.textContent = 'Gegenzeichnen'; pr();
+      } };
+  }
+  if(offen){
     M.querySelector('#fiAb').onclick = async () => { try{ const { error } = await fiSb().rpc('fitinn_ablehnen', { p_id: id, p_grund: (M.querySelector('#fiGrund').value || '').trim() }); if(error) throw error; FI.am = 0; fiListe(); fiKarten(true); }
       catch(e){ M.querySelector('#fiMsg2').textContent = (e && e.message) || 'Das hat nicht geklappt.'; } };
   }

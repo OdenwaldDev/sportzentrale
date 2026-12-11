@@ -614,7 +614,7 @@ async function sc2Load(force){
     const since=new Date(Date.now()-60*864e5).toISOString();
     const [f,b,pl,j,m]=await Promise.all([SVB.sb.from('scout_follow').select('player_id,created_at,last_stand'),SVB.sb.from('kader_bedarf').select('*'),SVB.sb.from('saison_plan').select('*'),
       SVB.sb.from('scout_jobs').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(40),SVB.sb.from('meldungen').select('*').order('created_at',{ascending:false}).limit(60)]);
-    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=m.data||[];
+    SC2.follow=new Set((f.data||[]).map(x=>x.player_id)); SC2.bedarf=b.data||[]; SC2.plan=pl.data||[]; SC2.jobs=j.data||[]; SC2.meld=(m.data||[]).filter(x=>x.data?.typ!=='zugang' || (!x.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(x.data.anfrage))));
     SC2.loaded=true;
   }catch(e){ console.warn('Scouting',e); SC2.loaded=true; }
   SC2.loading=false; sc2After();
