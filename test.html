@@ -132,6 +132,8 @@ header img{border-radius:0;object-fit:contain}
 #anm,#weg{padding:clamp(16px,4vw,32px);background:#172543;border:1px solid var(--line);border-radius:var(--r)}
 #weg[data-phase="warten"]{border-top:4px solid var(--brand2)}
 #weg[data-phase="fertig"]{border-top:4px solid var(--ok)}
+.spam{display:grid;gap:4px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,196,131,.55);border-left:5px solid #ffc483;background:rgba(255,196,131,.13);color:var(--ink)}
+.spam b{font-weight:700;color:#ffd7a8}.spam p{color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 #weg[data-phase="fertig"] .schiene{margin-bottom:4px}
 #weg h2,#anm h2{text-transform:none;font-size:clamp(39px,10vw,62px);overflow-wrap:anywhere}
 .schiene i{height:6px}
@@ -303,6 +305,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
   <p class="auge" id="w-auge"></p>
   <h2 id="w-titel" tabindex="-1"></h2>
   <p class="intro" id="w-text"></p>
+  <div class="spam" id="w-spam" role="note" hidden><b>Keine Mail da? Schau im Spam-Ordner nach.</b><p id="w-spam-t"></p></div>
   <ol class="tun" id="w-tun"></ol>
   <a class="prim" id="w-link" target="_blank" rel="noopener"></a>
   <button class="sek" id="w-ok"></button>
@@ -330,6 +333,8 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 'use strict';
 (function(){
 var CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
+// Absender aller Mails zum Zugang (wie in boot.js). Landet oft im Spam, darum steht er offen auf der Seite (0.99.244).
+var ABSENDER='svbsc@kaderwerk.pro';
 // Stand des Tests: kommt vom Server (ohne neue Version umstellbar), sonst gelten diese Werte
 var S={android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
   play_store:'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc',testflight:'',dabei:null,ziel:12};
@@ -356,8 +361,8 @@ function melde(){if(kennung&&!/^direkt-/.test(kennung))ruf('app_tester_schritt',
 
 var ANMELDEN=['Öffne die App und melde dich mit deiner E-Mail und deinem Passwort an. Hast du die Sportzentrale schon im Browser genutzt, gilt derselbe Zugang.','Erlaube Mitteilungen. Dann kommen Training, Spiel und Termine direkt aufs Handy.'];
 var POST={t:'Schau in dein <em>Postfach.</em>',x:'Wir haben dir gerade eine Mail geschickt. Damit legst du deinen Zugang zur App an.',
-  tun:['Öffne die Mail von der SV/BSC Sportzentrale.','Tippe auf den Knopf und lege dein Passwort fest.','Die Abteilung schaltet dich frei, meist noch am selben Tag. Mach hier ruhig schon weiter.'],
-  link:null,ok:'Erledigt',hilfe:'Keine Mail da? Schau im Spam-Ordner nach. Nach fünf Minuten kannst du dich einfach noch einmal eintragen. Wenn du schon einen Zugang hast, steht in der Mail ein Knopf zum Anmelden.'};
+  tun:['Öffne die Mail von der SV/BSC Sportzentrale.','Tippe auf den Knopf und lege dein Passwort fest.','Die Abteilung schaltet dich frei, meist noch am selben Tag. Du bekommst dann eine zweite Mail. Auch die kann im Spam landen.'],
+  link:null,ok:'Erledigt',spam:true,hilfe:'Nach fünf Minuten kannst du dich einfach noch einmal eintragen. Wenn du schon einen Zugang hast, steht in der Mail ein Knopf zum Anmelden.'};
 function wege(){
   var A=[POST,{t:'Jetzt in die <em>Testgruppe.</em>',x:'Google braucht diesen Schritt, damit du die App installieren darfst.',
       tun:['Öffne unsere Google-Gruppe „'+S.gruppe_name+'“.','Melde dich mit dem Google-Konto an, das du im Play Store nutzt, und tippe auf „Gruppe beitreten“.','Komm danach auf diese Seite zurück.'],
@@ -407,7 +412,7 @@ function zeigAnm(g){
 }
 function anmText(){var g=$('#formular').elements.geraet.value;
   if(!SZ)$('#a-text').textContent=g==='ios'?(iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
-  $('#f-mail-h').textContent=g==='ios'?'Hierhin kommt die Mail für deinen SVBSC-Zugang.':'An diese Adresse kommen dein Zugang und der Link zum Test.';
+  $('#f-mail-h').textContent='Wir schicken dir gleich eine Mail an diese Adresse. Sie kommt von '+ABSENDER+'.';
 }
 function zeig(){
   var W=wege()[geraet];if(schritt>W.length)schritt=W.length;
@@ -415,6 +420,8 @@ function zeig(){
   var name=geraet==='android'?'ANDROID':'IPHONE', fertig=schritt>=W.length, s=W[Math.min(schritt,W.length-1)];
   $('#schiene').innerHTML=W.map(function(_,i){return '<i class="'+(fertig||i<schritt?'fertig':i===schritt?'an':'')+'"></i>'}).join('');
   $('#weg').dataset.phase=fertig?'fertig':s.warten?'warten':'schritt';
+  // Spam-Hinweis offen im Schritt Postfach, nicht in der Hilfe (Nachtrag 2, 0.99.244)
+  $('#w-spam').hidden=fertig||!s.spam;$('#w-spam-t').textContent='Sie kommt von '+ABSENDER+' und landet dort oft. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.';
   if(fertig){
     $('#w-auge').textContent=gruss()+name+' · GESCHAFFT';$('#w-titel').innerHTML='Danke. <em>Du bist dabei.</em>';
     $('#w-text').textContent='Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';

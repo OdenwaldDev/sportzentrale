@@ -1,7 +1,9 @@
 #modal.min153-konto .n77-links a[href="hilfe.html"]{display:none!important}
 #panel-abwesend{display:none}#panel-abwesend.active{display:block}
 .min-wrap{display:grid;gap:14px;max-width:620px}.min-wrap h3{margin:0 0 6px;font-size:19px}.min-wrap .note{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
-.min-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei label{min-width:0}.min-zwei input{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+@media (max-width:479.98px){.min-zwei{grid-template-columns:minmax(0,1fr)}}
 .min-zwei input,.min-feld textarea{font:inherit;font-size:16px;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);width:100%;box-sizing:border-box}
 .min-feld textarea{min-height:64px;resize:vertical}.min-feld{margin-top:12px}
 .min-gruende{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.min-gruende button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface2,rgba(148,163,196,.12));color:var(--ink);font:inherit;font-weight:600;cursor:pointer}

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.245', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.244', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18933,6 +18933,7 @@ async function avUpdateFenster(id){
    ===================================================================== */
 const SV_PATCHES=[
   {id:'0.99.245',v:'0.99.245',datum:'2026-12-11',titel:'Mitteilungen öffnen',kurz:'Wenn du auf eine Mitteilung tippst, bleibt sie beim Öffnen sichtbar. Ein Update kann die Gegenzeichnung nicht mehr verdecken.',punkte:[]},
+  {id:'0.99.244',v:'0.99.244',datum:'2026-12-11',titel:'Mails im Spam, Abwesenheit am iPhone',kurz:'Unsere Mails landen oft im Spam-Ordner. Auf dem Weg zur App steht das jetzt gleich beim Schritt Postfach, mit dem Absender. Auf der Seite Abwesenheit stehen „Von“ und „Bis“ am Handy untereinander.',punkte:[{ic:'i',t:'Keine Mail da? Schau im Spam-Ordner nach. Sie kommt von svbsc@kaderwerk.pro. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.'},{ic:'i',t:'Nach der Freigabe kommt eine zweite Mail. Auch die kann im Spam landen.'},{ic:'i',t:'Am iPhone lagen die Datumsfelder auf der Seite Abwesenheit vorher übereinander. Auf breiteren Bildschirmen stehen beide weiter nebeneinander.'},{ic:'i',r:'admin',t:'Der Weg übers iPhone mit TestFlight ist auf der Anmeldeseite einmal geschlossen, iPhones gehen in die App im Browser. Wieder öffnen geht in der Karte „App-Test“.'}]},
   {id:'0.99.242',v:'0.99.242',datum:'2026-12-11',titel:'Gegenzeichnungen und Fit-Inn',kurz:'Nach der Freigabe für den Versand an den Vorstand verschwindet die Versandfrage bei allen Zuständigen. Nach der letzten Unterschrift verschwindet auch die Fristerinnerung.',punkte:[{ic:'i',r:'team',t:'Ein alter Hinweis löst keine weitere Mail an den Vorstand aus.'},{ic:'i',r:'admin',t:'Ist ein Mailabsender gesperrt, hält die App den Versand an.'},{ic:'i',r:'team',t:'Der Link aus der Fit-Inn-Mitteilung öffnet direkt die zugehörige Anmeldung.'}]},
   {id:'0.99.241',v:'0.99.241',datum:'2026-12-10',titel:'Spieler: Abwesenheit im Blick, Feiern zusagen',kurz:'Auf dem Start steht jetzt immer die Karte „Bist du mal nicht da?“. Zu Feiern und anderen Terminen mit Abstimmung sagst du direkt im Termin zu oder ab.',punkte:[{ic:'i',t:'Nach dem Eintragen einer Abwesenheit steht da, wie viele Termine in der Zeit abgesagt sind. Gab es keine, steht nur der Zeitraum.'},{ic:'i',r:'admin',t:'Das Fenster „Freigeben“ öffnet deutlich schneller. Der Vorschlag für den Spieler bleibt derselbe.'},{ic:'i',r:'admin',t:'Anmeldeseite am iPhone: Ist der Weg über TestFlight zu, führt sie direkt zur App im Browser mit Symbol auf dem Startbildschirm, ohne Warteliste.'}]},
   {id:'0.99.240',v:'0.99.240',datum:'2026-12-10',titel:'Die App für Spieler, aufs Wesentliche',kurz:'Spieler sehen nur noch Start, Termine, Abwesenheit und Fit-Inn. Unter Abwesenheit trägt jeder selbst ein, wann er nicht kann, die Trainings in der Zeit sind dann gleich abgesagt.',punkte:[{ic:'i',t:'Termine zeigen die nächsten zwei Wochen der eigenen Mannschaft und das nächste Spiel. Zu- und Absagen gehen wie bisher.'},{ic:'i',r:'admin',t:'Die schlanke Ansicht schaltet ein Admin unter Nutzer & Rollen ein und aus. Aus heißt: wie bisher.'},{ic:'i',r:'admin',t:'Bei der Freigabe schlägt die App den passenden Spieler aus dem Kader vor, auch bei Spitznamen oder Tippfehlern. Gibt ein Admin frei, bekommt das Konto den Namen aus dem Kader.'}]},
@@ -51093,7 +51094,9 @@ body.sv-min153.kal-an .kal-fbar,body.sv-min153 #panel-kalender .trtop,body.sv-mi
 #modal.min153-konto .n77-links a[href="hilfe.html"]{display:none!important}
 #panel-abwesend{display:none}#panel-abwesend.active{display:block}
 .min-wrap{display:grid;gap:14px;max-width:620px}.min-wrap h3{margin:0 0 6px;font-size:19px}.min-wrap .note{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
-.min-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei label{min-width:0}.min-zwei input{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+@media (max-width:479.98px){.min-zwei{grid-template-columns:minmax(0,1fr)}}
 .min-zwei input,.min-feld textarea{font:inherit;font-size:16px;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);width:100%;box-sizing:border-box}
 .min-feld textarea{min-height:64px;resize:vertical}.min-feld{margin-top:12px}
 .min-gruende{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.min-gruende button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface2,rgba(148,163,196,.12));color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
