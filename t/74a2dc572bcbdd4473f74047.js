@@ -675,7 +675,7 @@ const P696Laufpost = (() => {
       if (!ctx.current() || load.disabled) return;
       load.disabled = true;
       try {
-        const image = await api(ctx.d.id, 'bild', {lauf:run.id});
+        const image = await ctx.readImage(run.id);
         if (!ctx.current() || !container.isConnected) return;
         if (!image.bild) {container.replaceChildren(); return;}
         container.replaceChildren(figure(image.bild, image));
@@ -700,7 +700,7 @@ const P696Laufpost = (() => {
     const close = button('Schließen',()=>sub.close());
     const pic = node('div'); const status = node('p'); status.setAttribute('role','status');
     const controls = node('div', '', 'p696-fotoaktionen');
-    const shared = tick('Dieses Foto auch im Teamtreff zeigen.');
+    const shared = tick('Dieses Foto auch im Teamtreff zeigen. Das Team und die Vereinsleitung können es ansehen.');
     const check = ctx.state.kandidaten.includes(run.id) && !ctx.state.erreicht ? tick('Diesen Lauf für die 5-km-Wochenaufgabe eintragen (+3 XP).',mission) : null;
     const old = ctx.state.bilder[run.id]; shared.input.checked = !!old?.geteilt;
     let jpeg = null, version = 0, pending = !!old;
@@ -785,11 +785,17 @@ const P696Laufpost = (() => {
     if(capable)actions.append(button('Mit Zielfoto',()=>editor(choices.find(r=>r.id===select.value),ctx,true)));
     section.append(actions);return section;
   }
+  function feedPhotos(list,shared,ctx){
+    for(const slot of list.querySelectorAll('[data-p696-feedfoto]')){
+      const id=slot.dataset.p696Feedfoto;
+      if(shared(id))addImage(slot,{id},ctx);
+    }
+  }
   async function mount(dlg,d,tab,refresh,msg,prepare) {
     const prev=states.get(dlg);
     if(prev)prev.observers.forEach(o=>o.disconnect());
     const body=dlg.querySelector('.p696-body'), user=owner();
-    const ctx={dlg,d,body,refresh,msg,prepare,observers:[],current:()=>states.get(dlg)===ctx&&dlg.open&&body.isConnected&&owner()===user};
+    const ctx={dlg,d,body,refresh,msg,prepare,observers:[],readImage:id=>api(d.id,'bild',{lauf:id}),current:()=>states.get(dlg)===ctx&&dlg.open&&body.isConnected&&owner()===user};
     states.set(dlg,ctx);
     if(!['profil','puls','locker','lauf'].includes(tab)||!d.teilnahme||!d.darf)return;
     const receipt=tab==='lauf'&&body.querySelector('.p696-result [data-go^="laufeintrag/"]');
@@ -799,10 +805,7 @@ const P696Laufpost = (() => {
       ctx.state=data;
       if(tab==='locker'){body.querySelector('#p696weeks')?.after(missionCard(ctx));return;}
       if(tab==='puls'){
-        for(const slot of body.querySelectorAll('[data-p696-feedfoto]')){
-          const id=slot.dataset.p696Feedfoto;
-          if(data.bilder[id]?.geteilt)addImage(slot,{id},ctx);
-        }return;
+        feedPhotos(body,id=>data.bilder[id]?.geteilt,ctx);return;
       }
       if(d.jugendschutz)return;
       if(!d.foto||!d.teilen){
@@ -824,7 +827,7 @@ const P696Laufpost = (() => {
       }
     }catch(error){if(ctx.current())msg(error.message||'Die Laufbilder konnten nicht geladen werden.');}
   }
-  return {mount};
+  return {mount,feedPhotos};
 })();
 
 /* PROJECT 696 öffnet innerhalb der angemeldeten Vereins-App. */
@@ -847,8 +850,8 @@ const P696 = (() => {
   const options=(xs,sel)=>xs.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(t)+'</option>').join('');
   const select=(title,name,xs,sel)=>'<label>'+esc(title)+'<select aria-label="'+esc(title)+'" name="'+name+'">'+options(xs,sel)+'</select></label>';
   const stat=(v,t)=>'<div class="p696-stat"><b>'+v+'</b><span>'+esc(t)+'</span></div>';
-  const photo=r=>{
-    const src=photos[r.pid];
+  const photo=(r,portraits=photos)=>{
+    const src=portraits[r.pid];
     const initials=(r.name||'?').trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('');
     return /^data:image\/(?:png|jpeg|webp);base64,/i.test(src||'')?'<img class="p696-avatar" src="'+esc(src)+'" alt="">':'<i class="p696-avatar" aria-hidden="true">'+esc(initials)+'</i>';
   };
@@ -1121,7 +1124,7 @@ const P696 = (() => {
     if(!d.teilnahme){
       if(d.jugendschutz&&!d.elternfreigabe)h+=section('Teilnahme für Jugendliche','<p>Für deine Teilnahme benötigt die Vereinsleitung die Freigabe deiner Erziehungsberechtigten.</p>');
       else if(d.darf&&d.start&&Date.now()<Date.parse(d.ende))h+=section('Mitlaufen', '<p>Die Teilnahme ist freiwillig. Deine bestätigten Kilometer zählen zum Teamziel.</p><p>'+(d.jugendschutz?'Die Standortdaten dienen zur Distanzmessung. Der Verein speichert keine GPS-Spur von dir.':'Die Vereinsleitung kann deine GPS-Spur bei einer offenen Laufprüfung einsehen. Für deine GPS-Spuren und die einzelnen Messwerte beim gemeinsamen Laufbandtraining gilt ab Laufende eine Frist von '+(d.tage===1?'einem Tag':esc(d.tage)+' Tagen')+'. Danach endet der Zugriff. Der nächste stündliche Löschlauf entfernt die Messdaten.')+'</p><p>Du kannst deine Daten exportieren und deine Teilnahme jederzeit löschen.</p>'+
-        check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
+        check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
       else h+=section('Teilnahme', '<p>'+(!d.start?'Die Vereinsleitung legt zuerst den Start fest.':d.darf?'Die Teilnahme ist abgeschlossen.':'Diese Challenge ist für freigeschaltete Spieler der ausgewählten Mannschaften.')+'</p>');
       return h;
     }
@@ -1246,9 +1249,61 @@ const P696 = (() => {
   }
   function feed(){
     const t=d.team||{};return '<div class="p696-kicker">TEAM PULSE</div><h2>Heute im Team</h2><div class="p696-stats">'+stat(fmt(t.heute_aktiv),'heute gelaufen')+stat(km(t.heute),'km heute')+stat(km(t.woche),'km diese Woche')+stat(km(t.vorwoche),'km letzte Woche')+'</div><p>'+fmt(t.dabei)+' von '+fmt(t.mitglieder)+' Teilnehmern waren diese Woche dabei, '+fmt(t.erstmals)+' erstmals.</p>'+pulseEvents()+
-      (d.sichtbar||[]).slice(0,40).map(r=>section(r.name,'<div data-p696-feedfoto="'+esc(r.id)+'"></div><div class="p696-row">'+photo(r)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p><div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>'+
-        r.kommentare.map(x=>'<p><b>'+esc(x.name)+'</b> '+esc(x.text)+(d.admin?action('moderieren/'+x.id,'Entfernen'):'')+'</p>').join('')+field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Kommentieren'))).join('')+
-      (!d.sichtbar?.length?'<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>':'');
+      feedCards(d.sichtbar,{portraits:photos,moderate:d.admin});
+  }
+  function feedCards(rows,{portraits,readOnly=false,moderate=false}){
+    if(!rows?.length)return '<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>';
+    return rows.slice(0,40).map(r=>{
+      const reactions=readOnly?'':'<div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>';
+      const comments=r.kommentare.map(x=>'<p><b>'+esc(x.name)+'</b> '+esc(x.text)+(moderate&&!readOnly?action('moderieren/'+x.id,'Entfernen'):'')+'</p>').join('');
+      const reply=readOnly?'':field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Kommentieren');
+      return section(r.name,'<div data-p696-feedfoto="'+esc(r.id)+'"></div><div class="p696-row">'+photo(r,portraits)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p>'+reactions+comments+reply);
+    }).join('');
+  }
+
+  let preview=null;
+  function showFeed(c){
+    const uid=me();
+    if(!uid)return;
+    preview?.close();
+    const sheet=document.createElement('dialog');
+    preview=sheet;
+    sheet.className='p696';sheet.setAttribute('aria-label','Mannschaftsfeed aus Spielersicht');
+    sheet.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+action('leitung','Leitung')+'<button type="button" class="p696-close" aria-label="Schließen">×</button></div></header>'+
+      '<div class="p696-body"><div class="p696-kicker">Spieleransicht · Nur lesen</div><h2>Heute im Team</h2><p role="status">Mannschaftsfeed wird geladen …</p><div data-beitraege></div></div>';
+    const body=sheet.querySelector('.p696-body'),status=body.querySelector('[role=status]'),list=body.querySelector('[data-beitraege]');
+    const current=()=>sheet.open&&preview===sheet&&me()===uid;
+    const observers=[];
+    const read=lauf=>rpc('p696_spieleransicht',{c,lauf});
+    sheet.querySelector('.p696-close').onclick=()=>sheet.close();
+    sheet.querySelector('[data-go="leitung"]').onclick=()=>{
+      if(!current())return;
+      sheet.close();
+      if(!(dlg?.open&&d?.id===c&&tab==='admin'))void open(c,'admin');
+    };
+    sheet.addEventListener('close',()=>{
+      observers.forEach(o=>o.disconnect());
+      if(preview===sheet)preview=null;
+      sheet.remove();
+    },{once:true});
+    document.body.append(sheet);sheet.showModal();
+    async function load(){
+      status.textContent='Mannschaftsfeed wird geladen …';
+      try{
+        const data=await read(null);
+        if(!current())return;
+        const teams=(data.teams||[]).map(t=>({'1':'Erste','2':'Zweite'})[t]||t);
+        status.textContent=[data.name,teams.join(' und ')].filter(Boolean).join(' · ');
+        list.innerHTML=feedCards(data.sichtbar,{readOnly:true,portraits:data.fotos||{}});
+        P696Laufpost.feedPhotos(list,id=>!!data.bilder?.[id],{body,current,observers,readImage:read});
+      }catch(error){
+        if(!current())return;
+        status.textContent=error.message||'Der Mannschaftsfeed konnte nicht geladen werden.';
+        list.innerHTML=action('erneut','Erneut versuchen');
+        list.querySelector('button').onclick=()=>{list.replaceChildren();void load();};
+      }
+    }
+    void load();
   }
   function podium(){
     const mitMannschaft=new Set([...(d.sichtbar||[]),...(scores.rang||[])].map(r=>String(r.mannschaft)));
@@ -1349,7 +1404,7 @@ const P696 = (() => {
     const ledger=new Map();
     for(const entry of locker?.konto||[])ledger.set(entry.art,(ledger.get(entry.art)||0)+Number(entry.xp));
     const breakdown=ledger.size?'<details><summary>Wie sich meine XP zusammensetzen</summary><dl class="p696-ledger">'+Array.from(ledger,([key,x])=>'<dt>'+esc(categories[key]||'Weitere Buchungen')+'</dt><dd>'+fmt(x,2)+' XP</dd>').join('')+'</dl></details>':'';
-    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Laufbilder ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
+    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Laufbilder ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
     return card+'<div class="p696-stats">'+stat(km(m),'km gelaufen')+stat(runs.length,'bestätigte Läufe')+stat(m?clock(s*1000/m):'–','Ø min/km')+stat(fmt(xp,2),'Challenge-XP')+'</div>'+breakdown+goal+calendar(runs)+
       section('Meine Läufe',history||'<p>Dein erster gespeicherter Lauf erscheint hier.</p>')+
       personalRecap()+section('Persönliche Grafik',check('grafikname','Meinen Namen in die Grafik aufnehmen',false)+action('recap/9:16','Story 9:16')+action('recap/4:5','Beitrag 4:5')+action('recap/1:1','Quadrat 1:1'))+
@@ -1392,7 +1447,7 @@ const P696 = (() => {
   }
   function management(){
     if(!admin)return '<p>Vereinsverwaltung wird geladen.</p>';
-    const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
+    const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+action('spieleransicht','Mannschaftsfeed ansehen')+
       section('Zeitraum und Ziel',field('Name','name',k.name)+field('Start, lokale Zeit','start',local(k.start_am),'datetime-local')+
       field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field(winter?'Festes Startziel in km':'Teamziel in km','ziel',k.ziel/1000,'number',winter?'readonly':'step="0.1"')+
       select('Mannschaften','team',[['beide','Erste und Zweite'],['1','Erste'],['2','Zweite']],k.teams.length>1?'beide':k.teams[0])+

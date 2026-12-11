@@ -205,6 +205,7 @@
     const [cmd,id,extra]=btn.dataset.go.split('/');const f=form();busy=true;btn.disabled=true;
     try{
       if(cmd==='zu'){dlg.close();return;}
+      if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
       if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'||cmd==='laufimport'){
         tab=cmd==='tab'?id:cmd==='laufimport'?'lauf':'locker';if(cmd==='laufimport')source='uhr';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
@@ -378,7 +379,7 @@
     finally{busy=false;btn.disabled=false;if(cmd==='start'&&btn.isConnected)btn.textContent=T.state().run?'Fortsetzen':'GPS-Lauf starten';}
   }
   function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
-  async function open(id){
+  async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
       dlg.addEventListener('close',()=>{forgetFix();if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
@@ -393,7 +394,7 @@
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
     dlg.querySelector('button').onclick=()=>dlg.close();
-    forgetFix();notice='';tab='team';month='';source='gps';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    forgetFix();notice='';tab=initialTab;month='';source='gps';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
       const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
@@ -408,7 +409,7 @@
       if(activeRun||!navigator.onLine)await localView(activeRun);
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
       await refresh(activeRun?.c||id||null);if(!current()||!d)return;
-      if(d.teilnahme&&d.darf&&activeRun){tab='lauf';render();live();}
+      if(initialTab==='team'&&d.teilnahme&&d.darf&&activeRun){tab='lauf';render();live();}
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
       if(queue.some(r=>r.phase==='queued')||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
@@ -439,14 +440,16 @@
       el.dataset.end=manage?'':x.ende;
       homeModel=manage?null:x;
       if(manage){
-        el.innerHTML=action('leitung','Laufchallenge verwalten');
+        el.innerHTML='<h3>Laufchallenge</h3><div class="p696-actions">'+action('spieleransicht','Mannschaftsfeed ansehen',true)+action('leitung','Laufchallenge verwalten')+'</div>';
+        el.querySelector('[data-go="spieleransicht"]').onclick=()=>showFeed(x.id);
+        el.querySelector('[data-go="leitung"]').onclick=()=>open(x.id,'admin');
       }else{
         el.dataset.challenge=x.id;
         el.innerHTML='<div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
           action('los',x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
         gemeinsamAnsicht(el,'home',x,recheckHome);
       }
-      el.querySelector('button').onclick=()=>open(x.id);
+      if(!manage)el.querySelector('button').onclick=()=>open(x.id);
       el.onclick=manage?null:event=>{
         if(!event.target.closest('button,a,input,label,textarea,select,summary')&&!window.getSelection()?.toString())void open(x.id);
       };
@@ -479,6 +482,7 @@
   }
   async function logout(uid){
     if(!uid)return;
+    preview?.close();
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));}catch(e){}}
     forgetStand(uid);if(queuedHome===uid)queuedHome=null;
     if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
