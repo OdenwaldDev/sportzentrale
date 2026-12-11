@@ -404,7 +404,12 @@ if(!window.SVBC?.fitinnDirekt){
   }
   if(typeof svZiel==='function'){
     const weiter=svZiel;
-    svZiel=async function(h){
+    svZiel=async function(){
+      UPD.pushLaedt=(UPD.pushLaedt||0)+1;
+      try{return await oeffnen.apply(this,arguments);}
+      finally{UPD.pushLaedt--;}
+    };
+    async function oeffnen(h){
       if(fiAusAdresse(h))return true;
       const m=/^#?meldung=(\d{1,20})$/.exec(String(h||''));
       if(m&&window.SVBC.fitMeldungsziel){
@@ -417,7 +422,7 @@ if(!window.SVBC?.fitinnDirekt){
         }
       }
       return weiter.apply(this,arguments);
-    };
+    }
   }
   window.addEventListener('hashchange',e=>{const h=new URL(e.newURL).hash;if(fiAusAdresse(h))history.replaceState(history.state,'',location.pathname+location.search);});
   navigator.serviceWorker?.addEventListener('message',e=>{const ziel=e.data?.svbcZiel;if(typeof ziel==='string'&&fiAusAdresse(ziel.replace(/^.*#/,'')))void svzMerkzettel();});

@@ -66,6 +66,7 @@ document.addEventListener('input',e=>{ try{ if(e.target&&e.target.closest&&e.tar
 { const _co=closeOverlay; closeOverlay=function(){ UPD.dirty=false; const r=_co.apply(this,arguments); if(UPD.warte)setTimeout(updVersuchen,400); return r; }; }
 
 appSafeToReload=function(){
+  if(UPD.pushLaedt||document.querySelector('#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu]'))return false;
   try{ if(crmIsTyping())return false; }catch(e){}
   if(typeof SYNC_ST!=='undefined'&&(SYNC_ST==='pending'||SYNC_ST==='err'))return false;
   try{ if(mvpDirty)return false; }catch(e){}
@@ -79,7 +80,7 @@ async function updHart(){
   try{ const ks=await caches.keys(); await Promise.all(ks.filter(k=>k.startsWith('svbc-scout-')).map(k=>caches.delete(k))); }catch(e){}
   try{ const r=await navigator.serviceWorker.getRegistration(); if(r)await r.unregister(); }catch(e){}
 }
-appReload=function(hart){
+appReload=function(hart,automatisch){
   const ziel=_appNew||String(Date.now()), s=updLesen();
   const n=s.build===ziel?(s.n||0)+1:1; updSchreiben({build:ziel,n,von:APP_BUILD});
   try{ sessionStorage.setItem('svbcReloadFor',ziel); }catch(e){}
@@ -87,7 +88,7 @@ appReload=function(hart){
   const go=()=>location.replace(location.pathname+'?v='+encodeURIComponent(ziel)+location.hash);
   (async()=>{
     try{ if(hart===true||n>=2)await updHart(); else { const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(r)await r.update().catch(()=>{}); } }catch(e){}
-    go();
+    if(!automatisch||appSafeToReload())go();else updVersuchen();
   })();
 };
 function updBanner(text){
@@ -101,7 +102,7 @@ function updVersuchen(){
   if(!_appNew||_appNew===APP_BUILD)return;
   const s=updLesen();
   if(s.build===_appNew&&(s.n||0)>=3){ updBanner('🔄 <b>Neue Version</b> · bitte einmal tippen'); return; }  // nicht endlos neu laden
-  if(appSafeToReload()){ clearInterval(UPD.warte); UPD.warte=null; appReload(); return; }
+  if(appSafeToReload()){ clearInterval(UPD.warte); UPD.warte=null; appReload(false,true); return; }
   appShowUpdate();
   if(!UPD.warte)UPD.warte=setInterval(()=>{ if(document.visibilityState==='visible')updVersuchen(); },3000);
 }
@@ -579,6 +580,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.245',v:'0.99.245',datum:'2026-12-11',titel:'Mitteilungen öffnen',kurz:'Wenn du auf eine Mitteilung tippst, bleibt sie beim Öffnen sichtbar. Ein Update kann die Gegenzeichnung nicht mehr verdecken.',punkte:[]},
   {id:'0.99.242',v:'0.99.242',datum:'2026-12-11',titel:'Gegenzeichnungen und Fit-Inn',kurz:'Nach der Freigabe für den Versand an den Vorstand verschwindet die Versandfrage bei allen Zuständigen. Nach der letzten Unterschrift verschwindet auch die Fristerinnerung.',punkte:[{ic:'i',r:'team',t:'Ein alter Hinweis löst keine weitere Mail an den Vorstand aus.'},{ic:'i',r:'admin',t:'Ist ein Mailabsender gesperrt, hält die App den Versand an.'},{ic:'i',r:'team',t:'Der Link aus der Fit-Inn-Mitteilung öffnet direkt die zugehörige Anmeldung.'}]},
   {id:'0.99.241',v:'0.99.241',datum:'2026-12-10',titel:'Spieler: Abwesenheit im Blick, Feiern zusagen',kurz:'Auf dem Start steht jetzt immer die Karte „Bist du mal nicht da?“. Zu Feiern und anderen Terminen mit Abstimmung sagst du direkt im Termin zu oder ab.',punkte:[{ic:'i',t:'Nach dem Eintragen einer Abwesenheit steht da, wie viele Termine in der Zeit abgesagt sind. Gab es keine, steht nur der Zeitraum.'},{ic:'i',r:'admin',t:'Das Fenster „Freigeben“ öffnet deutlich schneller. Der Vorschlag für den Spieler bleibt derselbe.'},{ic:'i',r:'admin',t:'Anmeldeseite am iPhone: Ist der Weg über TestFlight zu, führt sie direkt zur App im Browser mit Symbol auf dem Startbildschirm, ohne Warteliste.'}]},
   {id:'0.99.240',v:'0.99.240',datum:'2026-12-10',titel:'Die App für Spieler, aufs Wesentliche',kurz:'Spieler sehen nur noch Start, Termine, Abwesenheit und Fit-Inn. Unter Abwesenheit trägt jeder selbst ein, wann er nicht kann, die Trainings in der Zeit sind dann gleich abgesagt.',punkte:[{ic:'i',t:'Termine zeigen die nächsten zwei Wochen der eigenen Mannschaft und das nächste Spiel. Zu- und Absagen gehen wie bisher.'},{ic:'i',r:'admin',t:'Die schlanke Ansicht schaltet ein Admin unter Nutzer & Rollen ein und aus. Aus heißt: wie bisher.'},{ic:'i',r:'admin',t:'Bei der Freigabe schlägt die App den passenden Spieler aus dem Kader vor, auch bei Spitznamen oder Tippfehlern. Gibt ein Admin frei, bekommt das Konto den Namen aus dem Kader.'}]},

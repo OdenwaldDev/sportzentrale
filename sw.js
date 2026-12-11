@@ -2,9 +2,9 @@
    - App-Seite: erst Netz (max. 4 s), sonst gespeicherte Version → startet auch im Funkloch
    - Icons/Wappen/Chart-Bibliothek: aus dem Speicher, im Hintergrund aufgefrischt
    - Sync (Make) und version.json laufen NIE über den Speicher */
-const BUILD = 'beta-0.99.242';
+const BUILD = 'beta-0.99.245';
 const CACHE = 'svbc-scout-' + BUILD;
-const TEILE = /*__TEILE__*/{"app":{"sha":"564ea774b633d0d6cfd52ef2517b313f0ca1f3580e1f43605b6ffd2473d88311","n":6653454,"teile":[["1eeee513b7e3f9993c1da8fc",119605],["0fd429ea9741280ad7c0cc3c",65658],["8e6ec1bc7baeed60a6213c93",142679],["32d068bab6f20e6465911f90",63294],["c2c5ed0f20d5fc8ce0bd10bc",135056],["316f24228b3bf0ec943b4fe1",59940],["b14bbc427398d38b3eb21ad7",100056],["c01909b296f06f45cb8e235d",82508],["2cb7f39d0b484525c20d0be4",132305],["c1c4bc4b972ebfe3db50e421",55922],["01dfa892d8bc217b8013cf2e",155733],["b0713f9e80c1dcd91ba8f662",71441],["d367b63bc991016290e70f5c",90809],["bd763c07ede04343a2586c14",208140],["a0e885bb7cd23710be4c3137",98908],["28c25fe19ab4db094ef8c026",79552],["2127804e64ecab77107ba01d",132143],["9a4d6ed6c78ef616ebca6998",55077],["00071a1d395638c1f945d920",79368],["2fc96a601d2fb14c587401f0",69602],["36029ac835a0f26b3a5e244a",209680],["1bde1d90ec2c3cec80c6c08e",262152],["d3d7324faa125bbd45c23a57",120104],["314c00ee3f60aaece9fbdc2b",123547],["40a0378c289bea72a80fdeb8",96659],["0d6f43dcd35ad6fe8d89f54b",152108],["5d03f969d9d676965129dc9c",69022],["820087d6a6f13f95ad4061b8",60645],["711d4a4f0b71cf939df96a3a",210372],["c977c12049b23c4bf50bf711",58709],["5f10502300aa71b58394a656",82596],["5cb35704219c3723d2d3eaad",182893],["d6fc7846d824cb5ca064df47",118911],["9e6df82054ccef1736db34e8",55867],["f2aaaeef51764f49114b8fc6",79696],["3b8f614baa966ef04ff561e6",54652],["9b5ef3f05cb48a519d988757",63631],["201549b52dd5714b208447fc",201003],["79bc0adaa3cce3571329c67a",94827],["10bdedc45101e02989823ecc",59296],["87db4b64c35fa535224ac8ed",95698],["f333422834a46352e02983b0",262176],["408d59bf2b89b9cf2f9af5af",170509],["f2346c3265ea669ec3d48d5c",71020],["54215a5e912d788b2eb5da0a",330390],["06c30844f1957d1c0d2ca4b0",49194],["bc78ee863214a6b27573a828",139903],["f058d75ec88d58f4ffaa27d5",114469],["681a83eee35a2046c62c47f9",49699],["5791370bbd20031fac4e2d1f",98707],["43e0edc92b5bc81fcb7bddf4",125323],["e4ed82c695be5bc2cfa5254c",157104],["38f3348a56c13fdb916a8027",58557],["85e67e0691ad7a29755a59a6",77440],["cea3cf11912bcc8de0d8240a",103920],["a79377d7a66d72a357c16e51",142844],["bc1a2cd3df1c2615aa554fae",53671],["2984c71685fb155f862a3a11",198664]]},"fest":{"vendor/supabase.js":"dff1e545f4f35bd42895cd6f","icons.js":"4e8b7d861289247d459c4de6","boot.js":"a724d05ce4d6e0f76cf084d1","vendor/chart.umd.min.js":"81ffafe13c37e1b25793b020"}}/*__ENDE__*/;   /* vom Build: Prüfsummen, siehe „Update in Teilen“ unten */
+const TEILE = /*__TEILE__*/{"app":{"sha":"3278770866cb29306d45dc9844d58838c655e950ef5cf47073d35ae90e226bdb","n":6654434,"teile":[["1eeee513b7e3f9993c1da8fc",119605],["8fde7cefeca551588940ee18",65658],["8e6ec1bc7baeed60a6213c93",142679],["32d068bab6f20e6465911f90",63294],["c2c5ed0f20d5fc8ce0bd10bc",135056],["316f24228b3bf0ec943b4fe1",59940],["b14bbc427398d38b3eb21ad7",100056],["c01909b296f06f45cb8e235d",82508],["2cb7f39d0b484525c20d0be4",132305],["c1c4bc4b972ebfe3db50e421",55922],["01dfa892d8bc217b8013cf2e",155733],["b0713f9e80c1dcd91ba8f662",71441],["d367b63bc991016290e70f5c",90809],["07cd2c184b936cb4e212f937",208473],["a0e885bb7cd23710be4c3137",98908],["28c25fe19ab4db094ef8c026",79552],["2127804e64ecab77107ba01d",132143],["9a4d6ed6c78ef616ebca6998",55077],["00071a1d395638c1f945d920",79368],["2fc96a601d2fb14c587401f0",69602],["379250051f837a9f314da6f7",210162],["1bde1d90ec2c3cec80c6c08e",262152],["d3d7324faa125bbd45c23a57",120104],["314c00ee3f60aaece9fbdc2b",123547],["40a0378c289bea72a80fdeb8",96659],["0d6f43dcd35ad6fe8d89f54b",152108],["5d03f969d9d676965129dc9c",69022],["820087d6a6f13f95ad4061b8",60645],["711d4a4f0b71cf939df96a3a",210372],["c977c12049b23c4bf50bf711",58709],["5f10502300aa71b58394a656",82596],["5cb35704219c3723d2d3eaad",182893],["d6fc7846d824cb5ca064df47",118911],["9e6df82054ccef1736db34e8",55867],["f2aaaeef51764f49114b8fc6",79696],["3b8f614baa966ef04ff561e6",54652],["9b5ef3f05cb48a519d988757",63631],["201549b52dd5714b208447fc",201003],["79bc0adaa3cce3571329c67a",94827],["10bdedc45101e02989823ecc",59296],["87db4b64c35fa535224ac8ed",95698],["f333422834a46352e02983b0",262176],["408d59bf2b89b9cf2f9af5af",170509],["f2346c3265ea669ec3d48d5c",71020],["54215a5e912d788b2eb5da0a",330390],["06c30844f1957d1c0d2ca4b0",49194],["bc78ee863214a6b27573a828",139903],["f058d75ec88d58f4ffaa27d5",114469],["681a83eee35a2046c62c47f9",49699],["5791370bbd20031fac4e2d1f",98707],["43e0edc92b5bc81fcb7bddf4",125323],["e7cc719d650a722c10f658f2",157269],["38f3348a56c13fdb916a8027",58557],["85e67e0691ad7a29755a59a6",77440],["cea3cf11912bcc8de0d8240a",103920],["a79377d7a66d72a357c16e51",142844],["bc1a2cd3df1c2615aa554fae",53671],["2984c71685fb155f862a3a11",198664]]},"fest":{"vendor/supabase.js":"dff1e545f4f35bd42895cd6f","icons.js":"4e8b7d861289247d459c4de6","boot.js":"4f3940fff21427209b904757","vendor/chart.umd.min.js":"81ffafe13c37e1b25793b020"}}/*__ENDE__*/;   /* vom Build: Prüfsummen, siehe „Update in Teilen“ unten */
 const fv = p => './' + p + '?v=' + (TEILE && TEILE.fest && TEILE.fest[p] ? TEILE.fest[p].slice(0, 12) : BUILD);   /* feste Datei: Prüfsumme statt Version in der Adresse */
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-64.png', './crest.svg', './logo.png',
   './fonts/inter-var.woff2', './fonts/barlowc-700.woff2', fv('vendor/supabase.js'), fv('icons.js'), fv('boot.js'), './app.js?v=' + BUILD, fv('vendor/chart.umd.min.js')];
@@ -102,8 +102,7 @@ self.addEventListener('activate', e => {
   })());
 });
 
-function isPage(req, url) {
-  if (req.mode === 'navigate') return true;
+function istAppSeite(url) {
   const scope = new URL(self.registration.scope);
   return url.origin === scope.origin && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
 }
@@ -140,7 +139,8 @@ self.addEventListener('fetch', e => {
   if (url.pathname.includes('/formulare/')) return;          /* Vereinsformulare (PDF) nie in den App-Speicher */
   if (url.pathname.endsWith('/team.html') || url.pathname.endsWith('/portal.js') || /\/(b-)?[A-Za-z0-9]{8,40}$/.test(url.pathname)) return;  /* Spielerseite + kurze Links immer frisch */
   const scope = new URL(self.registration.scope);
-  if (isPage(req, url) && url.origin === scope.origin) { e.respondWith(pageFirstNetwork(req)); return; }
+  if (istAppSeite(url)) { e.respondWith(pageFirstNetwork(req)); return; }
+  if (req.mode === 'navigate') return; /* Eigenständige Formulare gehören nicht auf den Cacheplatz der Vereins-App. */
   if (teileSicher(url)) { e.respondWith(ausSpeicher(req)); return; }   /* 0.99.44: sonst lädt die Nachfrage im Hintergrund doch wieder die ganze Datei */
   if (url.origin === scope.origin && url.pathname.startsWith(scope.pathname + 't/')) return;   /* Stücke holt nur dieser Service Worker selbst */
   if (url.origin === scope.origin && url.pathname.startsWith(scope.pathname)) { e.respondWith(assetStaleWhileRevalidate(req)); return; }
@@ -175,11 +175,13 @@ self.addEventListener('notificationclick', e => {
     // Merkzettel: falls das Handy die Adresse beim Öffnen verliert (iPhone-App), holt die App das Ziel beim Start ab
     try { const c = await caches.open('svbc-ziel'); await c.put(new Request(new URL('./__ziel', scope).href), new Response(JSON.stringify({ ziel, t: Date.now() }), { headers: { 'content-type': 'application/json' } })); } catch (_) {}
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of list) {
-      if (c.url.startsWith(scope)) {   // offene App: Nachricht schicken, auch wenn das Nach-vorne-Holen nicht erlaubt ist
-        try { c.postMessage(/^[a-z]+$/.test(ziel) ? { svbcGo: ziel } : { svbcZiel: ziel }); } catch (_) { continue; }
-        try { await c.focus(); } catch (_) {}
-        return; }
+    if (istAppSeite(new URL(target))) for (const c of list) {
+      if (!istAppSeite(new URL(c.url))) continue;
+      try {
+        await c.focus();
+        c.postMessage(/^[a-z]+$/.test(ziel) ? { svbcGo: ziel } : { svbcZiel: ziel });
+        return;
+      } catch (_) { /* Das Fenster kann inzwischen geschlossen sein. */ }
     }
     await self.clients.openWindow(target);
   })());

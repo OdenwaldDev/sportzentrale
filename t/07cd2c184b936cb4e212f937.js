@@ -1404,15 +1404,23 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=([\d,]
 async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
     const j=await r.json(); return j&&j.ziel&&Date.now()-(+j.t||0)<600000?j.ziel:null; }catch(e){ return null; } }
-function svzBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id&&typeof _remoteDone!=='undefined'&&_remoteDone; }
+function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id; }
+function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
   const z=svzParse(h); if(!z)return false;
-  const t0=Date.now(); while(!svzBereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
-  if(!svzBereit())return false;
+  const bereit=z.ids?svzKontoBereit:svzBereit;
+  const t0=Date.now(); while(!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
+  if(!bereit())return false;
   if(z.tab){ try{ if(z.tab==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(z.tab); }catch(e){} return true; }
   const k=z.ids.join(','); if(SVZ.laeuft===k||(SVZ.offen===k&&document.querySelector('#overlay.open .svz')))return true;
   SVZ.laeuft=k; try{ await svMeldungZeigen(z.ids); }finally{ SVZ.laeuft=null; } return true; }
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
+  const start=window.SVBC?.startMitteilung;
+  if(start){
+    delete window.SVBC.startMitteilung;
+    if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
+    return svZiel(start,'start');
+  }
   let h=(location.hash||'').slice(1);
   if(/^(meldung|frage)=/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
   const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); return false; }

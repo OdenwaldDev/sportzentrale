@@ -435,7 +435,7 @@ function viewBlocked(kind){
 /* ---------- Immer die neueste Version, noch vor dem Start (Beta 0.99.44) ----------
    Albert, 15.11.2026: „Das Allererste muss sein: Ist die App noch aktuell? Keiner soll mit der alten App rumrennen.“
    Bisher prüfte erst die fertig gestartete App (svm35.js) und lud dann neu: Die alte Fassung lief also erst einmal an.
-   Jetzt läuft die Prüfung gleich mit der Anmeldung los, und gewartet wird direkt vor dem Laden der App:
+   Beim normalen Start läuft die Prüfung vor dem Laden der App. Eine Mitteilung öffnet zuerst ihr Ziel:
    1) version.json sagt, welcher Stand der neueste ist. Ist diese Seite älter (sie kam nach 4 s Wartezeit aus dem
       Speicher), wird einmal neu geladen.
    2) Der Service Worker der neuen Version setzt app.js aus den geänderten Stücken zusammen (sw.js, tools/teile.py).
@@ -454,17 +454,20 @@ function svAktuellStart(){
     const sw=reg?zeit(reg.update().then(()=>1).catch(()=>null),6000):Promise.resolve(null);   // läuft schon, während version.json geholt wird
     const v=await zeit(fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),3000);
     const neu=v&&typeof v.build==='string'&&v.build&&CFG.build&&v.build!==CFG.build?v.build:'';
+    if(pushBeimStart)return 'mitteilung';
     if(neu){
       let s={}; try{ s=JSON.parse(sessionStorage.getItem('svbcUpd')||'{}')||{}; }catch(e){ s={}; }
       const n=s.build===neu?(s.n||0)+1:1;
       if(n<=2){   // höchstens zweimal, dann lieber mit dem alten Stand starten als im Kreis laden
         try{ sessionStorage.setItem('svbcUpd',JSON.stringify({build:neu,n,von:CFG.build})); sessionStorage.setItem('svbcReloadFor',neu); }catch(e){}
         loading('Neue Version wird geladen …'); await sw;
+        if(pushBeimStart)return 'mitteilung';
         location.replace(location.pathname+'?v='+encodeURIComponent(neu)+location.hash);
         return new Promise(()=>{});   // der Start hält hier an, die Seite lädt neu
       }
     }
     await sw;
+    if(pushBeimStart)return 'mitteilung';
     try{
       const w=reg&&(reg.installing||reg.waiting);
       if(w&&w.state!=='activated'&&w.state!=='redundant'){
@@ -481,7 +484,6 @@ function svAktuellStart(){
 
 /* ---------- Ablauf ---------- */
 async function enter(opts){
-  svAktuellStart();
   loading('Anmelden …');
   let prof=null;
   try{ const {data,error}=await sb.rpc('touch_me'); if(error)throw error; prof=Array.isArray(data)?data[0]:data; SV.offline=false; }
@@ -534,13 +536,21 @@ function SV_LEER(){ return {version:'leer',body:{generated:'',players:[],jugend:
 const fitId = value => /^#?fitinn=([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i.exec(String(value || '').replace(/^\.\//,''))?.[1];
 const fitMeld = value => /^#?meldung=(\d{1,20})$/.exec(String(value || '').replace(/^\.\//,''))?.[1];
 let fitStartZiel = location.hash, bestandLaedt = false, fitModul = null, fitSkriptVersuch = 0, fitFolge = 0;
+function pushHash(ziel){
+  const wert=String(ziel||'').replace(/^\.\//,'').replace(/^#/,'');
+  if(fitId(wert)||/^meldung=\d{1,20}(?:,\d{1,20}){0,19}$/.test(wert)||
+     /^frage=[\da-f-]{36}(?::(?:ja|nein))?$/i.test(wert)||/^[a-z]+$/.test(wert))return '#'+wert;
+  return '';
+}
+let pushBeimStart=!!pushHash(location.hash)&&!/^#[a-z]+$/.test(location.hash);
 async function fitMerkziel(){
   try{
     if(!window.caches)return '';
     const c=await caches.open('svbc-ziel'), r=await c.match('./__ziel'); if(!r)return '';
-    const j=await r.json(); if(Date.now()-j.t>=600000||(!fitId(j.ziel)&&!fitMeld(j.ziel)))return '';
+    const j=await r.json(); if(!(Date.now()-j.t>=0&&Date.now()-j.t<600000)||!pushHash(j.ziel))return '';
     if(fitStartZiel&&fitStartZiel.replace(/^#/,'')!==j.ziel)return '';
-    await c.delete('./__ziel');return '#'+j.ziel;
+    await c.delete('./__ziel');
+    return '#'+j.ziel;
   }catch(e){return '';}
 }
 SV.fitMeldungsziel=async meld=>{
@@ -604,23 +614,26 @@ async function fitStart(ziel){
     return true;
   }catch(e){if(folge===fitFolge)fitFehler(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.');return true;}
 }
-function fitEingang(ziel){
-  if(!fitId(ziel)&&!fitMeld(ziel))return false;
-  if(window.__SVBC_USER&&!SV.fitinnDirekt)return false;
-  const hash='#'+String(ziel).replace(/^\.\//,'').replace(/^#/,'');
-  if(SV.fitinnDirekt&&hash===fitStartZiel)return true;
+function fitEingang(ziel,vonPush=true){
+  const hash=pushHash(ziel);if(!hash)return false;
+  if(!SV.fitinnDirekt&&(gate.classList.contains('done')||typeof window.svZiel==='function'))return false;
+  if(!vonPush&&/^#[a-z]+$/.test(hash))return false;
+  pushBeimStart=true;
+  if(hash===fitStartZiel)return true;
   fitStartZiel=hash;history.replaceState(history.state,'',location.pathname+location.search+hash);
-  if(bestandLaedt||SV.fitinnDirekt){card.replaceChildren();location.reload();}
+  if(bestandLaedt||fitFolge||SV.fitinnDirekt){card.replaceChildren();location.reload();}
   return true;
 }
-window.addEventListener('hashchange',()=>fitEingang(location.hash));
-navigator.serviceWorker?.addEventListener('message',e=>fitEingang(e.data?.svbcZiel));
+window.addEventListener('hashchange',()=>fitEingang(location.hash,false));
+navigator.serviceWorker?.addEventListener('message',e=>fitEingang(e.data?.svbcZiel||e.data?.svbcGo));
 const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins:null;
 if(native){
   // Capacitor liefert einen beim Kaltstart gepufferten Tap nur an den ersten Listener.
   // Andere Meldungen später an die normale Push-Navigation in svm60 weiterreichen.
   native.PushNotifications?.addListener('pushNotificationActionPerformed',a=>{
-    if(!fitEingang(a?.notification?.data?.url)){
+    const daten=a?.notification?.data, antwort={SVBC_JA:'ja',SVBC_NEIN:'nein'}[a?.actionId];
+    const ziel=antwort&&daten?.frage?'#frage='+daten.frage+':'+antwort:daten?.url;
+    if(!fitEingang(ziel)){
       if(SV.nativePushOeffnen)SV.nativePushOeffnen(a);else SV.nativePushWartet=a;
     }
   });
@@ -636,6 +649,7 @@ async function loadAndStart(){
   // 0.99.70: Partner-Start. Auf partner.kaderwerk.pro und mit #partnerstart führt die Anmeldung zur Seite für den Termin (partnerstart.html), nicht in die App.
   if(/^partner\./.test(location.hostname)||location.hash==='#partnerstart'){ location.replace('partnerstart.html'); return; }
   const gemerkt=await fitMerkziel();
+  if(gemerkt)pushBeimStart=true;
   if(!fitStartZiel&&gemerkt){fitStartZiel=gemerkt;history.replaceState(null,'',location.pathname+location.search+gemerkt);}
   if(await fitStart(fitStartZiel))return;
   bestandLaedt=true;
@@ -656,7 +670,9 @@ async function loadAndStart(){
   }
   if(!ds){ viewLogin('Keine Verbindung. Für den ersten Start auf diesem Gerät wird Internet gebraucht.','err'); return; }
   window.__SVBC_DATA=ds.body; window.__SVBC_USER=SV.profile; window.__SVBC_DSVER=ds.version;
-  if(!SV.offline){ try{ await svAktuellStart(); }catch(e){} }
+  if(!SV.offline&&!pushBeimStart)await svAktuellStart();
+  // Der erste Tabwechsel ersetzt beim Start den Hash. Dem Router das Ziel einmal direkt übergeben.
+  if(pushBeimStart)SV.startMitteilung=pushHash(fitStartZiel);
   loading('App wird gestartet …',100);
   document.body.classList.add('role-'+SV.profile.role);
   if(!(SV.profile.role==='admin'||SV.profile.role==='vorstand'||SV.profile.role==='planer'||SV.profile.role==='trainer'))document.body.classList.add('ro');
