@@ -50,7 +50,7 @@
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden.')+'</p>'+entries+
+    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Fehlt ein Lauf, prüfe die Trainingsfreigabe in Apple Health oder Health Connect.')+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       const chosen=runs.filter((r,i)=>selected['training'+i]);
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
@@ -240,8 +240,18 @@
         try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}}
       if(cmd==='start'){
+        if(fixPending)return;
+        msg('');
         const seq=openGeneration,uid=me(),challenge=d;
         forgetFix();
+        if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')){
+          btn.textContent='Standort wird geprüft …';
+          try{await T.position();}catch(error){
+            if(seq===openGeneration&&me()===uid&&dlg.open){if(T.state().run)msg(error.message);else fixMessage=error.message;render();}
+            return;
+          }
+          if(!dlg.open||seq!==openGeneration||me()!==uid)return;
+        }
         if(!T.state().run)for(let i=3;i>0;i--){btn.textContent=String(i);await new Promise(r=>setTimeout(r,1000));if(!dlg.open||seq!==openGeneration||me()!==uid)return;}
         await T.start(challenge,{hear:!!f.hoeren,vibrate:!!f.vibrieren});
       }
@@ -457,7 +467,7 @@
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active;if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined')for(const s of Object.values(HZ_SICHT))if(Array.isArray(s.a)&&!s.a.includes('p696entry'))s.a.push('p696entry');
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}

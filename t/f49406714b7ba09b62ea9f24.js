@@ -384,10 +384,10 @@ function i1Lesen(){ try{ return JSON.parse(localStorage.getItem(I1_KEY)||'{}')||
 function i1Schreiben(o){ try{ localStorage.setItem(I1_KEY,JSON.stringify(o)); }catch(e){} }
 function i1Handy(){ try{ return /iPhone|iPod|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))||matchMedia('(max-width:820px) and (pointer:coarse)').matches; }catch(e){ return false; } }
 function i1IOS(){ try{ return svIsIOS(); }catch(e){ return /iPad|iPhone|iPod/.test(navigator.userAgent); } }
-function i1App(){ try{ return avApp(); }catch(e){ try{ return svStandalone(); }catch(x){ return false; } } }
+function i1App(){ try{ if(window.Capacitor?.isNativePlatform?.())return true; return avApp(); }catch(e){ try{ return svStandalone(); }catch(x){ return false; } } }
 function i1Angemeldet(){ try{ return document.getElementById('gate').classList.contains('done')&&typeof _remoteDone!=='undefined'&&_remoteDone&&typeof SVU!=='undefined'&&!!SVU; }catch(e){ return false; } }
 function i1Frei(){ // nichts anderes offen: kein Fenster, kein Update-Hinweis, keine Tastatur
-  try{ const ov=document.getElementById('overlay'); if(ov&&ov.classList.contains('open'))return false;
+  try{ if(document.querySelector('#overlay.open, #w94, dialog[open]'))return false;
     const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.offsetParent!==null&&!a.closest('#gate.done'))return false; }catch(e){}   // 0.74: ein verstecktes Anmeldefeld zählt nicht
   return document.visibilityState==='visible';
 }
@@ -403,23 +403,25 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); I1.ev=e; 
 window.addEventListener('appinstalled',()=>{ I1.ev=null; i1Fertig('app'); i1Zu(); try{ kToast('📲 Installiert. Ab jetzt einfach über das Symbol starten'); }catch(e){} });
 
 async function i1Art(){
+  if(document.querySelector('#gate:not(.done) .g-install, #appStore, #w94'))return null;
   if(!i1App()){
     if(!(i1Handy()||I1.ev))return null;           // am Computer nur, wenn der Browser wirklich installieren kann
     try{ if(typeof s114Offen==='function'&&await s114Offen())return null; }catch(e){}   // seit 0.99.52: Ist die echte App offen, wirbt die Karte auf der Startseite dafür, nicht das Startbildschirm-Blatt
     return i1Faellig('app')?'app':null;
   }
   // läuft als App: Mitteilungen anbieten, wenn möglich und noch aus
-  try{ if(!svPushSupported()||Notification.permission==='denied')return null;
-    const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off')return null; }catch(e){ return null; }
+  try{ const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off')return null; }catch(e){ return null; }
   return i1Faellig('push')?'push':null;
 }
-function i1Inhalt(art){
+function i1Inhalt(art,store){
+  if(store)return `<div class="i1-kopf"><b>SVBSC auf deinem Handy</b></div><p>Melde dich in der App mit deinem Vereinszugang an.</p>
+    <div class="i1-knoepfe"><a class="btn" href="${svEsc(s114Link(store))}">${store==='android-hilfe'?'Installationsweg öffnen':store==='android'?'Zu Google Play':store==='ios'?'Zu TestFlight':'Zum App Store'}</a><button type="button" class="btn ghost" data-i1="spaeter">Später</button></div>`;
   const vorteile=`<ul class="i1-vt"><li>${SVI('bell')}<span>Mitteilungen bei Abstimmungen, Kandidaten und Neuigkeiten</span></li>
     <li>${SVI('check')}<span>Startet sofort, ohne Adressleiste, bleibt angemeldet</span></li><li>${SVI('refresh')}<span>Aktualisiert sich von selbst</span></li></ul>`;
   if(art==='push')return `<div class="i1-kopf"><div class="i1-ic">${SVI('bell')}</div><div><b>Mitteilungen einschalten?</b><small>Damit du Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy bekommst.</small></div></div>
     <div class="i1-knoepfe"><button class="btn" type="button" data-i1="push">${SVI('bell')} Einschalten</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   let wie;
-  if(I1.ev)wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
+  if(I1.ev&&!i1IOS())wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   else if(i1IOS())wie=`<ol class="i1-schritte"><li>Unten auf <b>Teilen</b> tippen <span class="i1-teilen" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span></li>
       <li><b>„Zum Home-Bildschirm“</b> wählen und bestätigen</li><li>Ab dann über das neue Symbol öffnen und dort einmal anmelden</li></ol>
     <div class="i1-knoepfe"><button class="btn ghost" type="button" data-i1="spaeter">Später</button><button class="btn ghost" type="button" data-i1="habs">Erledigt</button></div>`;
@@ -430,10 +432,12 @@ function i1Inhalt(art){
 async function i1Zeigen(force){
   if(I1.offen)return; const art=force||await i1Art(); if(!art)return;
   if(!force&&(!i1Frei()||(art==='push'&&!i1Angemeldet())))return;   // Installieren auch schon vor der Anmeldung (iPhone: App hat eigene Anmeldung)
+  const store=art==='app'&&typeof s114Offen==='function'?(await s114Offen()||(s114Geraet()==='android'?'android-hilfe':'')):'';
+  if(I1.offen||(!force&&!i1Frei()))return;
   let el=I1.el; if(!el){ el=document.createElement('div'); el.id='i1blatt'; el.className='i1-blatt'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','false');
     document.body.appendChild(el); I1.el=el; }
   el.dataset.art=art; el.setAttribute('aria-label',art==='push'?'Mitteilungen einschalten':'Als App installieren');
-  el.innerHTML=`<div class="i1-griff" aria-hidden="true"></div><button class="i1-x" type="button" data-i1="spaeter" aria-label="Schließen">×</button>${i1Inhalt(art)}`;
+  el.innerHTML=`<div class="i1-griff" aria-hidden="true"></div><button class="i1-x" type="button" data-i1="spaeter" aria-label="Schließen">×</button>${i1Inhalt(art,store)}`;
   el.querySelectorAll('[data-i1]').forEach(b=>b.onclick=()=>i1Aktion(b.dataset.i1,b));
   i1Wischen(el);
   I1.offen=true; I1.gezeigt=true; el.style.transform='';
@@ -446,7 +450,7 @@ async function i1Aktion(k,b){
   if(k==='habs'){ i1Spaeter(art); i1Zu(); try{ kToast('Danke! Öffne die Sportzentrale ab jetzt über das Symbol auf dem Startbildschirm'); }catch(e){} return; }
   if(k==='install'&&I1.ev){ const ev=I1.ev; I1.ev=null; window.__svBip=null; try{ ev.prompt(); const r=await ev.userChoice; if(r&&r.outcome==='accepted'){ i1Fertig('app'); i1Zu(); } else { i1Spaeter('app'); i1Zu(); } }catch(e){ i1Spaeter('app'); i1Zu(); } return; }
   if(k==='push'){ b.disabled=true; let ok=false; try{ ok=await svPushOn(); }catch(e){ try{ kToast('⚠️ '+e.message); }catch(x){} }
-    if(ok)i1Fertig('push'); else i1Spaeter('push'); i1Zu(); }
+    if(ok&&await svPushState()==='on')i1Fertig('push'); else i1Spaeter('push'); i1Zu(); }
 }
 // Nach unten wischen schließt (wie ein Blatt), kleines Ziehen springt zurück
 function i1Wischen(el){
@@ -726,10 +730,10 @@ const O1_UEB={
 function o1Schritte(role){
   role=role||o1Rolle(); const me=N2.me||{}, L=(me.lernen)||{}, g=k=>n2Genutzt([k]);
   const S=[
-    {id:'app',t:'App installieren',d:'Startet wie eine richtige App und bleibt angemeldet.',ok:()=>i1App()||me.app||L['s:app'],los:()=>{ if(i1App())return; I1.gezeigt=false; i1Zeigen('app'); }},
-    {id:'push',t:'Mitteilungen einschalten',d:'Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy.',ok:()=>me.push||L['s:push'],los:async()=>{
-      if(i1IOS()&&!i1App()){ kToast('Auf dem iPhone gehen Mitteilungen nur in der installierten App. Erst Schritt 1.'); return; }
-      try{ if(await svPushOn()){ await o1Setzen({'s:push':true}); if(N2.me)N2.me.push=true; o1Karte(); } }catch(e){ kToast('⚠️ '+e.message); } }},
+    {id:'app',t:'App installieren',d:'Startet wie eine richtige App und bleibt angemeldet.',ok:()=>i1App(),los:()=>{ if(i1App())return; I1.gezeigt=false; i1Zeigen('app'); }},
+    {id:'push',t:'Mitteilungen einschalten',d:'Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy.',ok:()=>O1.pushUid===svPushUid()&&O1.push==='on',los:async()=>{
+      if(s114Geraet()&&!i1App()){ await i1Zeigen('app');return; }
+      try{ await svPushOn();await o1PushLesen(true);o1Karte(); }catch(e){ kToast('⚠️ '+e.message); } }},
     {id:'tour',t:'Kurzer Rundgang',d:'Wo du was findest, in einer Minute.',ok:()=>L['s:tour'],los:()=>{ O1.tourVonO1=true; try{ svTour(); }catch(e){ o1Setzen({'s:tour':true}).then(o1Karte); } }}];
   const ueb=id=>({id:'u:'+id,t:O1_UEB[id].t+' üben',d:O1_UEB[id].d,uebung:true,ok:()=>L['s:u:'+id],los:()=>o1Uebung(id)});
   if(['admin','vorstand','planer'].includes(role)){ S.push(ueb('eye'),ueb('kand'),{id:'v:kplan',t:'Kaderplanung ansehen',d:'Plan-Elf der nächsten Saison und was fehlt.',ok:()=>L['s:v:kplan']||g('v:kplan'),los:()=>goTab('kplan')}); }
@@ -740,8 +744,15 @@ function o1Schritte(role){
   return S;
 }
 function o1Stand(){ const S=o1Schritte(); const fertig=S.filter(s=>{ try{ return !!s.ok(); }catch(e){ return false; } }); return {S,fertig:fertig.length,alle:S.length}; }
+async function o1PushLesen(neu=false){
+  const uid=svPushUid();if(!uid)return;
+  if(!neu&&O1.pushUid===uid&&Date.now()-O1.pushAm<30000)return;
+  const n=(O1.pushLauf||0)+1;O1.pushLauf=n;O1.pushAm=Date.now();O1.pushUid=uid;O1.push='unknown';
+  const st=s114Geraet()&&!i1App()?'off':await svPushState().catch(()=>'unknown');
+  if(O1.pushLauf===n&&svPushUid()===uid)O1.push=st;
+}
 async function o1Pruefen(){ // automatisch erledigte Schritte festhalten, bei allem erledigt: fertig
-  if(!N2.me)return; const L=o1L(), neu={}; o1Schritte().forEach(s=>{ let ok=false; try{ ok=!!s.ok(); }catch(e){} if(ok&&!L['s:'+s.id])neu['s:'+s.id]=true; });
+  if(!N2.me)return; const uid=svPushUid();await o1PushLesen();if(uid!==svPushUid()||window.__svbcOut)return;const L=o1L(), neu={}; o1Schritte().forEach(s=>{ if(s.id==='app'||s.id==='push')return;let ok=false; try{ ok=!!s.ok(); }catch(e){} if(ok&&!L['s:'+s.id])neu['s:'+s.id]=true; });
   const st=o1Stand(); if(st.fertig===st.alle&&!L.fertig)neu.fertig=true;
   if(Object.keys(neu).length)await o1Setzen(neu);
 }

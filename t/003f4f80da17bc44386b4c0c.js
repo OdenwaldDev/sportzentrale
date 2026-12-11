@@ -79,12 +79,11 @@ function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P)
     return r; }; }
 
 /* ---------- Start: nur, was eine Handlung verlangt ---------- */
-try{ HZ_SICHT.spielermin = { a:['fiLeit', 'frKarte', 'abwHome', 'fiHome', 'p696entry'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+try{ HZ_SICHT.spielermin = { a:['appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome', 'p696entry'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
 if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
 const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
 if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ let P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
   // Alles, was hier nicht ausdrücklich steht, bleibt weg: auch Karten, die erst später ein Modul anlegt
-  if(document.querySelector('#appStore [data-s114=los]')?.getAttribute('href')===S114_APPLE)P={...P,a:P.a.concat('appStore')};
   const da = new Set(P.a.concat(P.c)); if(min153FiFertig()) da.delete('fiHome');
   const home = document.getElementById('panel-home'), weg = [];
   if(home) [...home.children].forEach(x => { if(x.id && !da.has(x.id) && x.id !== 'svHello' && x.id !== 'hzAnp' && !x.classList.contains('hz-k')) weg.push(x.id); });
@@ -261,9 +260,6 @@ function min153Danach(){
   try{ if(svMinimal()){ const M = document.getElementById('modal'); if(M){ M.classList.add('min153-konto'); const h = M.querySelector('#n77Ueber > h4'); if(h) h.textContent = 'Rechtliches'; } } }catch(e){}
   return r; }; }
 if(typeof pskHinweis === 'function'){ const _ph153 = pskHinweis; pskHinweis = function(){ if(svMinimal()) return; return _ph153.apply(this, arguments); }; }
-if(typeof w94Schritte === 'function'){ const _ws153 = w94Schritte; w94Schritte = function(){ if(!svMinimal()) return _ws153.apply(this, arguments);
-  const st = W94.store; W94.store = ''; try{ return _ws153.apply(this, arguments); } finally { W94.store = st; } }; }
-
 /* ---------- Schalter für Admins unter Nutzer & Rollen ---------- */
 async function min153SchalterKarte(){
   const P = document.getElementById('panel-admin'); if(!P || typeof isAdmin !== 'function' || !isAdmin()) return;
@@ -405,7 +401,7 @@ const P696Tracker = (() => {
     const seasonEnd=challengeEnd==null?(row.until??Infinity):new Date(challengeEnd).getTime();
     return Math.min(seasonEnd,Date.parse(row.data.beginn)+86400000);
   }
-  let fixTimeout, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
+  let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
   const owner=()=>window.__svbcOut ? null : (window.__SVBC_USER?.id||window.SVBC?.user?.id);
   const memberships=new Map();
   const membershipKey=(uid,c)=>uid+'/'+c;
@@ -421,6 +417,22 @@ const P696Tracker = (() => {
     if(error)throw Object.assign(new Error(error.message),{code:error.code});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
+  }
+  function gpsProblem(error){
+    if(error?.code===1||error?.code==='NOT_AUTHORIZED'||error?.name==='NotAllowedError')return 'Standort gesperrt. Erlaube den genauen Standort in den App- oder Website-Einstellungen und versuche es erneut.';
+    if(error?.code==='GPS_DISABLED')return 'GPS ist ausgeschaltet. Aktiviere den Standort am Handy und tippe auf „Fortsetzen“.';
+    if(error?.code===3)return 'Noch kein GPS-Signal. Geh ins Freie und versuche es erneut.';
+    return error?.code===2?'Der Standort ist gerade nicht verfügbar. Prüfe, ob GPS eingeschaltet ist.':error?.message||'Prüfe die Standortfreigabe und versuche es erneut.';
+  }
+  async function position(){
+    if(!navigator.geolocation?.getCurrentPosition)throw new Error('Dieses Gerät stellt kein GPS bereit.');
+    const fix=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,err=>no(new Error(gpsProblem(err))),
+      {enableHighAccuracy:true,maximumAge:0,timeout:14000}));
+    const {latitude,longitude,accuracy}=fix.coords;
+    const age=Date.now()-fix.timestamp;
+    if(!E.point(latitude,longitude,accuracy,fix.timestamp,0)||accuracy>45||age>15000||age< -5000)
+      throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
+    return {latitude,longitude,accuracy};
   }
   function save() {
     if(!run)return Promise.resolve();

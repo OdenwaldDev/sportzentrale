@@ -302,6 +302,148 @@ async function svDataCard(P){
 }
 { const _ar0=svAdminRender; svAdminRender=async function(){ const r=await _ar0.apply(this,arguments); try{ await svDataCard(document.getElementById('panel-admin')); }catch(e){} return r; }; }
 
+// Wird in boot.js mitgeliefert, auch beim direkten Einstieg aus einer Mitteilung.
+function svPushGeraetErstellen(app){
+  const prefix='sv_push_offen:',marke='sv_push_geraet',cacheName='svbc-push-freigabe';
+  const uid=()=>window.__SVBC_USER?.id||app.profile?.id||'';
+  const ersatz=new Map();
+  const get=(k)=>{if(ersatz.has(k))return ersatz.get(k);try{return localStorage.getItem(k);}catch(e){return null;}};
+  const put=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);ersatz.delete(k);}
+    catch(e){ersatz.set(k,v);}};
+
+  const lesen=(k)=>{try{return JSON.parse(get(k));}catch(e){return null;}};
+  const nativ=()=>!!window.Capacitor?.isNativePlatform?.();
+  const plugin=()=>window.Capacitor?.Plugins?.PushNotifications;
+  const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const scope=()=>new URL('./__push_freigabe',location.href).href;
+  let generation=0,folge=Promise.resolve();
+  function exklusiv(fn){
+    if(navigator.locks?.request)return navigator.locks.request('svbc-push-geraet',fn);
+    const p=folge.then(fn);folge=p.catch(()=>{});return p;
+  }
+  async function begrenzt(p,ms){let timer;try{return await Promise.race([p,new Promise((_,j)=>{timer=setTimeout(()=>j(Error('Zeitüberschreitung')),ms);})]);}finally{clearTimeout(timer);}}
+  function gueltig(k){return !!k&&!window.__svbcOut&&uid()===k.uid&&generation===k.generation&&get(marke)===k.marke;}
+  async function sitzung(person=uid()){
+    const k={uid:person,generation,marke:get(marke)};
+    try{const {data}=await begrenzt(app.sb.auth.getSession(),5000);const s=data?.session;return person&&s?.user?.id===person&&s.access_token?{...k,token:s.access_token}:null;}catch(e){return null;}
+  }
+  async function rpc(k,name,body){
+    if(!k)throw Error('Bitte melde dich erneut an.');
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),8000);
+    try{const r=await fetch(app.cfg.url+'/rest/v1/rpc/'+name,{method:'POST',
+      headers:{apikey:app.cfg.anon,Authorization:'Bearer '+k.token,'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:ac.signal});
+      if(!r.ok)throw Error('Die Mitteilungseinstellungen konnten nicht gespeichert werden.');
+    }finally{clearTimeout(timer);}
+  }
+  async function freigabe(o){
+    if(nativ())return;
+    const c=await caches.open(cacheName);await c.put(scope(),new Response(JSON.stringify(o)));
+  }
+  function auftraege(){
+    const keys=new Set(ersatz.keys());try{for(const key of Object.keys(localStorage))keys.add(key);}catch(e){}
+    return [...keys].filter(k=>k.startsWith(prefix)).map(key=>({key,...lesen(key)})).filter(j=>j.uid);
+  }
+  async function entkoppeln(j,k){
+    if(!get(j.key))return;
+    const aktiv=lesen(marke);
+    const fremd=aktiv?.an&&aktiv.uid!==j.uid;
+    if(j.lokal&&!fremd){
+      try{
+        if(j.nativ){
+          const p=plugin();if(!p?.unregister)throw Error();
+          await p.unregister();
+        }else{
+          const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();
+          if(abo&&(!j.ziel||abo.endpoint===j.ziel)){
+            if(!j.ziel){j.ziel=abo.endpoint;j.server=true;put(j.key,JSON.stringify(j));}
+            if(!await abo.unsubscribe()&&await reg.pushManager.getSubscription())throw Error();
+          }
+        }
+        j.lokal=false;
+      }catch(e){/* Beim nächsten Start erneut versuchen. */}
+    }
+    if(fremd)j.lokal=false;
+    if(j.server&&j.ziel&&k?.uid===j.uid){
+      try{await rpc(k,j.nativ?'push_nativ_abmelden':'push_unsub',j.nativ?{p_token:j.ziel}:{p_endpoint:j.ziel});j.server=false;}catch(e){}
+    }
+    if(!j.server&&!j.lokal)put(j.key,null);else put(j.key,JSON.stringify(j));
+  }
+  async function abmelden(person=uid(),{nurLokal=false}={}){
+    ++generation;if(!person)return;
+    const vor=lesen(marke),alt=get('sv_push_konto');
+    if((vor?.uid||alt)&&(vor?.uid||alt)!==person)return;
+    const neu={uid:person,id:id(),an:false,wechsel:vor?.wechsel||false};
+    put(marke,JSON.stringify(neu));
+    const key=prefix+id(),native=nativ(),ziel=vor?.ziel||(native?get('sv_push_token'):null);
+    const j={key,uid:person,nativ:native,ziel,lokal:true,server:!!ziel};
+    put(key,JSON.stringify(j));
+    const session=nurLokal?null:begrenzt(sitzung(person),900).catch(()=>null);
+    // Die Sperre gilt vor dem Netzaufruf. Auch bereits angezeigte Web-/Store-Mitteilungen schließen.
+    const sperre=freigabe(neu).catch(()=>{});
+    const schliessen=(async()=>{if(native){await plugin()?.removeAllDeliveredNotifications?.();return;}
+      await caches.delete('svbc-ziel');
+      const reg=await navigator.serviceWorker?.getRegistration();for(const n of await reg?.getNotifications?.()||[])n.close();
+      await navigator.clearAppBadge?.();
+    })().catch(()=>{});
+    const arbeit=exklusiv(async()=>{await entkoppeln(j,await session);if(get(marke)===JSON.stringify(neu)){put('sv_push_konto',null);if(!get(key))put('sv_push_token',null);}});
+    try{await begrenzt(Promise.allSettled([sperre,schliessen,arbeit]),3000);}catch(e){}
+  }
+  async function vorbereiten(k){
+    if(!gueltig(k))return false;
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      for(const j of auftraege())await entkoppeln(j,k);
+      return gueltig(k)&&!auftraege().some(j=>j.lokal);
+    });
+  }
+  async function verwerfen(k,ziel){
+    if(!k||!ziel)return;
+    await exklusiv(async()=>{
+      const m=lesen(marke);
+      // Ein anderer Tipp hat dieselbe Adresse inzwischen wirksam übernommen.
+      if(m?.an&&m.ziel===ziel)return;
+      const key=prefix+id(),j={key,uid:k.uid,nativ:nativ(),ziel,lokal:true,server:true};
+      put(key,JSON.stringify(j));await entkoppeln(j,k);
+    });
+  }
+  async function anmelden(k,ziel,fn){
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      const native=nativ(),key=prefix+id(),j={key,uid:k.uid,nativ:native,ziel,lokal:true,server:true};
+      // Vor dem ersten Netzschritt sichern. Auch ein beendeter Prozess kann später aufräumen.
+      put(key,JSON.stringify(j));
+      try{await fn();}catch(e){await entkoppeln(j,k);throw e;}
+      if(!gueltig(k)){await entkoppeln(j,k);return false;}
+      const vor=lesen(marke),wechsel=!!(vor?.wechsel||(vor?.uid&&vor.uid!==k.uid));
+      const neu={uid:k.uid,id:id(),an:true,ziel,wechsel};
+      await freigabe({uid:k.uid,id:neu.id,an:true,wechsel});
+      if(!gueltig(k)){const akt=lesen(marke);await freigabe({uid:akt?.uid,id:akt?.id,an:false});await entkoppeln(j,k);return false;}
+      put(marke,JSON.stringify(neu));put('sv_push_konto',k.uid);
+      if(native)put('sv_push_token',ziel);
+      for(const alt of auftraege())if(alt.ziel===ziel&&alt.nativ===native)put(alt.key,null);
+      return true;
+    });
+  }
+  async function nachholen(){
+    const person=uid();if(!person||window.__svbcOut)return;
+    const m=lesen(marke),alt=m?.uid||get('sv_push_konto');
+    if(alt&&alt!==person&&m?.an!==false){await abmelden(alt,{nurLokal:true});return;}
+    const k=await sitzung(person);if(!gueltig(k))return;
+    if(auftraege().length)await exklusiv(async()=>{for(const j of auftraege())await entkoppeln(j,k);});
+    if(!m&&!nativ()&&gueltig(k)){
+      // Bestehende Abos erst nach belegtem Geräte-Eintrag für genau dieses Mitglied übernehmen.
+      const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();if(!abo)return;
+      const pruefen=async()=>{const {data,error}=await app.sb.from('push_subs').select('endpoint').eq('endpoint',abo.endpoint).eq('user_id',person).maybeSingle();if(error||!data)throw Error('Kein bestätigtes Abo');};
+      await pruefen();if(gueltig(k))await anmelden(k,abo.endpoint,pruefen);
+    }
+  }
+  const auffrischen=()=>{void nachholen().catch(()=>{});};
+  window.addEventListener('online',auffrischen);
+  const offen=()=>auftraege().some(j=>j.uid===uid());
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,gesperrt:()=>lesen(marke)?.an===false};
+}
+
 /* =====================================================================
    SV/BSC Scout · Runde 5
    - Positionen & Spielerdaten fürs ganze Team (auch Trainer), statt nur auf einem Gerät
@@ -387,59 +529,94 @@ function svB64ToU8(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); s+='='.repeat((4
 function svU8ToB64(u){ let s=''; new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function svDeviceName(){ const u=navigator.userAgent; const d=/iPhone/.test(u)?'iPhone':/iPad/.test(u)||svIsIOS()&&/Mac/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Gerät';
   const b=/Edg\//.test(u)?'Edge':/Firefox\//.test(u)?'Firefox':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':''; return (d+(b?' · '+b:'')).slice(0,60); }
+// Ein bereits offener Login-Tab kann noch das boot.js der Vorversion verwenden.
+if(!SVB.pushGeraet){
+  SVB.pushGeraet=svPushGeraetErstellen(SVB);SVB.vorPushAbmeldung=SVB.pushGeraet.abmelden;SVB.pushGeraet.auffrischen();
+  const vorher=SVB.signOut;let abmeldung=false;
+  if(vorher)SVB.signOut=async function(...args){abmeldung=true;await SVB.vorPushAbmeldung();return vorher.apply(this,args);};
+  SVB.sb.auth.onAuthStateChange?.((art,s)=>{
+    const alt=SVB.pushGeraet.uid();
+    if(!abmeldung&&alt&&(art==='SIGNED_OUT'||s?.user?.id&&s.user.id!==alt))void SVB.vorPushAbmeldung(alt,{nurLokal:true});
+  });
+}
+const {uid:svPushUid,gueltig:svPushGueltig,sitzung:svPushSitzung,rpc:svPushRpc}=SVB.pushGeraet;
 async function svPushState(){
   if(svIsIOS()&&!svStandalone())return 'ios-install';
   if(!svPushSupported())return 'unsupported';
   if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission!=='granted'||SVB.pushGeraet.gesperrt())return 'off';
+  const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
   try{ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); if(!sub)return 'off';
-    const {data}=await SVB.sb.from('push_subs').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle(); return data?'on':'off'; }catch(e){ return 'off'; }
+    const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_subs').select('endpoint').eq('endpoint',sub.endpoint).eq('user_id',konto.uid).maybeSingle(),6000);
+    if(error||!svPushGueltig(konto))return 'unknown';
+    return data?'on':'off';
+  }catch(e){ return 'unknown'; }
 }
 async function svPushTest(){
   const {data,error}=await SVB.sb.functions.invoke('reminders',{body:{action:'test'}});
   if(error)throw new Error('Test-Mitteilung ging nicht raus');
   if(data&&data.ok===false)throw new Error(data.error||'Test-Mitteilung ging nicht raus');
+  if(!(Number(data?.sent)>0))throw new Error('Der Mitteilungsdienst hat keinen Versand bestätigt.');
   return data;
 }
-async function svPushOn(){
-  const st=await svPushState();
-  if(st==='ios-install'){ svPushHelp('ios'); return false; }
-  if(st==='unsupported'){ kToast('Dieser Browser kann leider keine Mitteilungen empfangen.'); return false; }
-  if(st==='denied'){ svPushHelp('denied'); return false; }
-  const perm=await Notification.requestPermission();
-  if(perm!=='granted'){ svPushHelp('denied'); return false; }
+async function svPushOn(hilfe=true){
+  if(typeof s114Geraet==='function'&&s114Geraet()&&!svStandalone()){
+    if(hilfe)await i1Zeigen('app');return false;
+  }
+  if(svIsIOS()&&!svStandalone()){ if(hilfe)svPushHelp('ios'); return false; }
+  if(!svPushSupported()){ kToast('Dieser Browser kann keine Mitteilungen empfangen.'); return false; }
+  if(Notification.permission==='denied'){ if(hilfe)svPushHelp('denied'); return false; }
+  // Unter iOS muss die Systemabfrage direkt aus dem Tipp kommen, vor jedem Netzaufruf.
+  const sitzung=svPushSitzung();
+  const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(perm!=='granted'){ if(hilfe&&perm==='denied')svPushHelp('denied'); return false; }
+  const konto=await sitzung;if(!svPushGueltig(konto))return false;
+  if(!await SVB.pushGeraet.vorbereiten(konto))return false;
   const {data:pub,error:e1}=await SVB.sb.rpc('push_public_key'); if(e1||!pub)throw new Error('Erinnerungen sind noch nicht eingerichtet');
-  const reg=await navigator.serviceWorker.ready;
+  let timer;
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(new Error('Der Mitteilungsdienst ist noch nicht bereit. Öffne die App erneut und versuche es noch einmal.')),12000);
+  })]).finally(()=>clearTimeout(timer));
+  if(!svPushGueltig(konto))return false;
   let sub=await reg.pushManager.getSubscription();
   if(sub){ try{ const k=sub.options&&sub.options.applicationServerKey; if(k&&svU8ToB64(k)!==pub){ await sub.unsubscribe(); sub=null; } }catch(e){} }
+  if(!svPushGueltig(konto))return false;
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:svB64ToU8(pub)});
+  if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,sub.endpoint);return false;}
   const j=sub.toJSON();
-  const {error}=await SVB.sb.rpc('push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:svDeviceName()});
-  if(error){ try{await sub.unsubscribe();}catch(e){} throw new Error(/check/.test(error.message||'')?'Dieser Browser nutzt einen unbekannten Mitteilungsdienst':'Anmelden fehlgeschlagen'); }
-  try{ await svPushTest(); kToast('🔔 Erinnerungen sind an. Gleich kommt eine Test-Mitteilung'); }catch(e){ kToast('🔔 Erinnerungen sind an'); }
+  const erledigt=await SVB.pushGeraet.anmelden(konto,j.endpoint,()=>svPushRpc(konto,'push_sub',
+    {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:svDeviceName()}));
+  if(!erledigt)return false;
+  kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
   return true;
 }
 async function svPushOff(){
-  try{ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription();
-    if(sub){ await SVB.sb.rpc('push_unsub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } }catch(e){}
-  kToast('🔕 Erinnerungen auf diesem Gerät ausgeschaltet');
+  await SVB.vorPushAbmeldung();
+  if(SVB.pushGeraet.offen())kToast('Die Abmeldung ist vorgemerkt. Öffne die Vereins-App wieder mit Internetverbindung.');
+  else if(await svPushState()==='off')kToast('Mitteilungen sind auf diesem Gerät ausgeschaltet.');
+}
+function svPushHinweis(){
+  if(svIsIOS())return 'Öffne auf dem iPhone Einstellungen → Mitteilungen → SVBSC und aktiviere „Mitteilungen erlauben“. Öffne danach die Vereins-App erneut.';
+  if(typeof SVN!=='undefined'&&SVN.nativ&&SVN.plattform==='android')return 'Halte das SVBSC-Symbol gedrückt. Öffne App-Info → Benachrichtigungen und erlaube die Mitteilungen. Kehre dann zur App zurück.';
+  return 'Öffne in den Website-Einstellungen deines Browsers den Eintrag für die Sportzentrale und erlaube Benachrichtigungen. Öffne die App danach erneut.';
 }
 function svPushHelp(kind){
   const ios=`<ol class="svsteps"><li>Unten in Safari auf <b>Teilen</b> tippen (Quadrat mit Pfeil).</li><li><b>„Zum Home-Bildschirm“</b> wählen und bestätigen.</li><li>Die App <b>vom Home-Bildschirm</b> öffnen und hier nochmal auf „Erinnerungen aufs Handy“ tippen.</li></ol><p class="note">Apple erlaubt Mitteilungen nur für Apps auf dem Home-Bildschirm (ab iOS 16.4).</p>`;
-  const den=`<p>Mitteilungen sind für diese App gerade <b>blockiert</b>.</p><ol class="svsteps"><li><b>iPhone:</b> Einstellungen → Mitteilungen → Sportzentrale → Mitteilungen erlauben.</li><li><b>Android/Chrome:</b> Schloss-Symbol neben der Adresse bzw. App-Info → Benachrichtigungen → erlauben.</li><li>Danach hier nochmal einschalten.</li></ol>`;
+  const den='<p>'+svPushHinweis()+'</p>';
   svModal(`<div class="mhead" style="gap:14px"><div class="rm-ic" style="width:48px;height:48px">${SVI('bell')}</div><div><h2 style="margin:0">Erinnerungen aufs Handy</h2><div class="msub">${kind==='ios'?'So geht’s auf dem iPhone':'Mitteilungen erlauben'}</div></div></div><div style="margin-top:16px">${kind==='ios'?ios:den}</div>`);
 }
 async function svPushChip(host,big){
   if(!host)return; if(!canEdit()&&!svMyCands().length){ host.innerHTML=''; return; }
   const st=await svPushState(); if(st==='unsupported'){ host.innerHTML=''; return; }
   if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Du bekommst Erinnerungen auf dieses Gerät">${SVI('bell')} Erinnerungen an</span>`; if(!big)return; }
-  const lbl=st==='denied'?'Mitteilungen blockiert':'Erinnerungen aufs Handy';
+  const lbl=st==='denied'?'Mitteilungen blockiert':st==='unknown'?'Mitteilungsstatus prüfen':'Erinnerungen aufs Handy';
   if(big){
     host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Auf diesem Gerät an</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
       :`<div class="pushrow"><button class="btn sm" data-pon>${SVI('bell')} ${lbl}</button></div>`;
     host.insertAdjacentHTML('beforeend','<p class="note">Du bekommst eine Mitteilung, sobald bei einem deiner Kandidaten der letzte Kontakt zu lange her ist, und montags eine kurze Übersicht. Jedes Gerät einzeln einschalten.</p>');
   } else host.innerHTML=`<button class="pushchip" data-pon>${SVI('bell')} ${lbl}</button>`;
-  const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
-  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.devices>1?' an '+r.devices+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
+  const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ if(st!=='unknown')await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
+  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
   const of=host.querySelector('[data-poff]'); if(of)of.onclick=async()=>{ await svPushOff(); svPushChip(host,big); svPushRefreshAll(host); };
 }
 function svPushRefreshAll(except){ ['svPushHome','svPushKand'].forEach(id=>{ const h=document.getElementById(id); if(h&&h!==except)svPushChip(h); }); }

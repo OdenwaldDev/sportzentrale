@@ -1,3 +1,145 @@
+// Wird in boot.js mitgeliefert, auch beim direkten Einstieg aus einer Mitteilung.
+function svPushGeraetErstellen(app){
+  const prefix='sv_push_offen:',marke='sv_push_geraet',cacheName='svbc-push-freigabe';
+  const uid=()=>window.__SVBC_USER?.id||app.profile?.id||'';
+  const ersatz=new Map();
+  const get=(k)=>{if(ersatz.has(k))return ersatz.get(k);try{return localStorage.getItem(k);}catch(e){return null;}};
+  const put=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);ersatz.delete(k);}
+    catch(e){ersatz.set(k,v);}};
+
+  const lesen=(k)=>{try{return JSON.parse(get(k));}catch(e){return null;}};
+  const nativ=()=>!!window.Capacitor?.isNativePlatform?.();
+  const plugin=()=>window.Capacitor?.Plugins?.PushNotifications;
+  const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const scope=()=>new URL('./__push_freigabe',location.href).href;
+  let generation=0,folge=Promise.resolve();
+  function exklusiv(fn){
+    if(navigator.locks?.request)return navigator.locks.request('svbc-push-geraet',fn);
+    const p=folge.then(fn);folge=p.catch(()=>{});return p;
+  }
+  async function begrenzt(p,ms){let timer;try{return await Promise.race([p,new Promise((_,j)=>{timer=setTimeout(()=>j(Error('Zeitüberschreitung')),ms);})]);}finally{clearTimeout(timer);}}
+  function gueltig(k){return !!k&&!window.__svbcOut&&uid()===k.uid&&generation===k.generation&&get(marke)===k.marke;}
+  async function sitzung(person=uid()){
+    const k={uid:person,generation,marke:get(marke)};
+    try{const {data}=await begrenzt(app.sb.auth.getSession(),5000);const s=data?.session;return person&&s?.user?.id===person&&s.access_token?{...k,token:s.access_token}:null;}catch(e){return null;}
+  }
+  async function rpc(k,name,body){
+    if(!k)throw Error('Bitte melde dich erneut an.');
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),8000);
+    try{const r=await fetch(app.cfg.url+'/rest/v1/rpc/'+name,{method:'POST',
+      headers:{apikey:app.cfg.anon,Authorization:'Bearer '+k.token,'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:ac.signal});
+      if(!r.ok)throw Error('Die Mitteilungseinstellungen konnten nicht gespeichert werden.');
+    }finally{clearTimeout(timer);}
+  }
+  async function freigabe(o){
+    if(nativ())return;
+    const c=await caches.open(cacheName);await c.put(scope(),new Response(JSON.stringify(o)));
+  }
+  function auftraege(){
+    const keys=new Set(ersatz.keys());try{for(const key of Object.keys(localStorage))keys.add(key);}catch(e){}
+    return [...keys].filter(k=>k.startsWith(prefix)).map(key=>({key,...lesen(key)})).filter(j=>j.uid);
+  }
+  async function entkoppeln(j,k){
+    if(!get(j.key))return;
+    const aktiv=lesen(marke);
+    const fremd=aktiv?.an&&aktiv.uid!==j.uid;
+    if(j.lokal&&!fremd){
+      try{
+        if(j.nativ){
+          const p=plugin();if(!p?.unregister)throw Error();
+          await p.unregister();
+        }else{
+          const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();
+          if(abo&&(!j.ziel||abo.endpoint===j.ziel)){
+            if(!j.ziel){j.ziel=abo.endpoint;j.server=true;put(j.key,JSON.stringify(j));}
+            if(!await abo.unsubscribe()&&await reg.pushManager.getSubscription())throw Error();
+          }
+        }
+        j.lokal=false;
+      }catch(e){/* Beim nächsten Start erneut versuchen. */}
+    }
+    if(fremd)j.lokal=false;
+    if(j.server&&j.ziel&&k?.uid===j.uid){
+      try{await rpc(k,j.nativ?'push_nativ_abmelden':'push_unsub',j.nativ?{p_token:j.ziel}:{p_endpoint:j.ziel});j.server=false;}catch(e){}
+    }
+    if(!j.server&&!j.lokal)put(j.key,null);else put(j.key,JSON.stringify(j));
+  }
+  async function abmelden(person=uid(),{nurLokal=false}={}){
+    ++generation;if(!person)return;
+    const vor=lesen(marke),alt=get('sv_push_konto');
+    if((vor?.uid||alt)&&(vor?.uid||alt)!==person)return;
+    const neu={uid:person,id:id(),an:false,wechsel:vor?.wechsel||false};
+    put(marke,JSON.stringify(neu));
+    const key=prefix+id(),native=nativ(),ziel=vor?.ziel||(native?get('sv_push_token'):null);
+    const j={key,uid:person,nativ:native,ziel,lokal:true,server:!!ziel};
+    put(key,JSON.stringify(j));
+    const session=nurLokal?null:begrenzt(sitzung(person),900).catch(()=>null);
+    // Die Sperre gilt vor dem Netzaufruf. Auch bereits angezeigte Web-/Store-Mitteilungen schließen.
+    const sperre=freigabe(neu).catch(()=>{});
+    const schliessen=(async()=>{if(native){await plugin()?.removeAllDeliveredNotifications?.();return;}
+      await caches.delete('svbc-ziel');
+      const reg=await navigator.serviceWorker?.getRegistration();for(const n of await reg?.getNotifications?.()||[])n.close();
+      await navigator.clearAppBadge?.();
+    })().catch(()=>{});
+    const arbeit=exklusiv(async()=>{await entkoppeln(j,await session);if(get(marke)===JSON.stringify(neu)){put('sv_push_konto',null);if(!get(key))put('sv_push_token',null);}});
+    try{await begrenzt(Promise.allSettled([sperre,schliessen,arbeit]),3000);}catch(e){}
+  }
+  async function vorbereiten(k){
+    if(!gueltig(k))return false;
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      for(const j of auftraege())await entkoppeln(j,k);
+      return gueltig(k)&&!auftraege().some(j=>j.lokal);
+    });
+  }
+  async function verwerfen(k,ziel){
+    if(!k||!ziel)return;
+    await exklusiv(async()=>{
+      const m=lesen(marke);
+      // Ein anderer Tipp hat dieselbe Adresse inzwischen wirksam übernommen.
+      if(m?.an&&m.ziel===ziel)return;
+      const key=prefix+id(),j={key,uid:k.uid,nativ:nativ(),ziel,lokal:true,server:true};
+      put(key,JSON.stringify(j));await entkoppeln(j,k);
+    });
+  }
+  async function anmelden(k,ziel,fn){
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      const native=nativ(),key=prefix+id(),j={key,uid:k.uid,nativ:native,ziel,lokal:true,server:true};
+      // Vor dem ersten Netzschritt sichern. Auch ein beendeter Prozess kann später aufräumen.
+      put(key,JSON.stringify(j));
+      try{await fn();}catch(e){await entkoppeln(j,k);throw e;}
+      if(!gueltig(k)){await entkoppeln(j,k);return false;}
+      const vor=lesen(marke),wechsel=!!(vor?.wechsel||(vor?.uid&&vor.uid!==k.uid));
+      const neu={uid:k.uid,id:id(),an:true,ziel,wechsel};
+      await freigabe({uid:k.uid,id:neu.id,an:true,wechsel});
+      if(!gueltig(k)){const akt=lesen(marke);await freigabe({uid:akt?.uid,id:akt?.id,an:false});await entkoppeln(j,k);return false;}
+      put(marke,JSON.stringify(neu));put('sv_push_konto',k.uid);
+      if(native)put('sv_push_token',ziel);
+      for(const alt of auftraege())if(alt.ziel===ziel&&alt.nativ===native)put(alt.key,null);
+      return true;
+    });
+  }
+  async function nachholen(){
+    const person=uid();if(!person||window.__svbcOut)return;
+    const m=lesen(marke),alt=m?.uid||get('sv_push_konto');
+    if(alt&&alt!==person&&m?.an!==false){await abmelden(alt,{nurLokal:true});return;}
+    const k=await sitzung(person);if(!gueltig(k))return;
+    if(auftraege().length)await exklusiv(async()=>{for(const j of auftraege())await entkoppeln(j,k);});
+    if(!m&&!nativ()&&gueltig(k)){
+      // Bestehende Abos erst nach belegtem Geräte-Eintrag für genau dieses Mitglied übernehmen.
+      const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();if(!abo)return;
+      const pruefen=async()=>{const {data,error}=await app.sb.from('push_subs').select('endpoint').eq('endpoint',abo.endpoint).eq('user_id',person).maybeSingle();if(error||!data)throw Error('Kein bestätigtes Abo');};
+      await pruefen();if(gueltig(k))await anmelden(k,abo.endpoint,pruefen);
+    }
+  }
+  const auffrischen=()=>{void nachholen().catch(()=>{});};
+  window.addEventListener('online',auffrischen);
+  const offen=()=>auftraege().some(j=>j.uid===uid());
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,gesperrt:()=>lesen(marke)?.an===false};
+}
+
 /* =====================================================================
    SV/BSC Scout · Zugang: Anmeldung, Einladung, Laden der geschützten Daten
    Die öffentliche Seite enthält KEINE Spielerdaten. Erst nach erfolgreicher
@@ -37,6 +179,7 @@ const MEM={}, store={getItem:k=>{ try{ const v=localStorage.getItem(k); return v
 // Passkeys (Beta 0.77): Supabase Auth bietet sie als Beta, nur mit ausdrücklichem Einschalten im Client
 const sb=window.supabase.createClient(CFG.url,CFG.anon,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'svbc-auth',flowType:'implicit',storage:store,experimental:{passkey:true}}});
 const SV=window.SVBC={sb,cfg:CFG,profile:null,offline:false,ROLE_T,initials,esc};
+SV.pushGeraet=svPushGeraetErstellen(SV);SV.vorPushAbmeldung=SV.pushGeraet.abmelden;
 // Sitzung aus dem Einladungs-/Anmeldelink zusätzlich im Speicher halten: Wird der Browser-Speicher zwischendurch geleert
 // (zweiter Tab mit demselben Link, In-App-Browser von WhatsApp …), lässt sie sich wiederherstellen statt „Auth session missing“.
 let KEEP=null; const keepS=s=>{ if(s&&s.access_token&&s.refresh_token)KEEP={access_token:s.access_token,refresh_token:s.refresh_token}; };
@@ -115,13 +258,61 @@ const IDB={
 };
 
 /* ---------- Ansichten ---------- */
+function handySystem(){
+  const ua=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';
+  return /Android/.test(ua)?'android':'';
+}
+function handyStandalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}
+const handyStoreLink='https://apps.apple.com/de/app/id6833882593';
+function handyStoreWeg(os,d){
+  if(os==='ios'&&d?.iosStore===true)return 'ios-store';
+  if(os==='android'&&d?.android==='offen'&&d.gruppe)return 'android';
+  return '';
+}
+function handyLink(weg){if(weg==='ios-pwa'||weg==='android-hilfe')return 'test.html?geraet='+(weg==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';return weg==='ios-store'?handyStoreLink:'test.html?geraet='+encodeURIComponent(weg)+'&direkt=1';}
+let handyStand=null, handyStandAm=0, handyLauf=null;
+function handyStatus(){
+  if(handyStand&&Date.now()-handyStandAm<600000)return Promise.resolve(handyStand);
+  if(!handyLauf)handyLauf=(async()=>{
+    try{const {data,error}=await sb.rpc('app_test_stand');
+      if(!error&&data&&typeof data==='object'){handyStand=data;handyStandAm=Date.now();}
+    }catch(e){}finally{handyLauf=null;}
+    return handyStand;
+  })();
+  return handyLauf;
+}
+SV.handy={system:handySystem,standalone:handyStandalone,status:handyStatus,storeWeg:handyStoreWeg,link:handyLink};
 function installHilfe(){
-  if(window.Capacitor?.isNativePlatform?.()||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return '';
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(!ios&&!/Android/.test(navigator.userAgent))return '';
-  return '<details class="g-install"><summary>SVBSC auf dem Handy installieren</summary><p>'+
-    (ios?'Öffne die Vereins-App in Safari. Tippe auf Teilen und dann auf „Zu Home-Bildschirm hinzufügen“. Falls angeboten, aktiviere „Als Web-App öffnen“.':'Öffne die Vereins-App in Chrome. Tippe im Menü oben rechts auf „App installieren“ oder „Zum Startbildschirm hinzufügen“.')+
-    '</p><p>Öffne anschließend das Vereinssymbol. Wenn eine Anmeldung erscheint, nimm dieselbe E-Mail-Adresse.</p></details>';
+  if(window.Capacitor?.isNativePlatform?.())return '';
+  const os=handySystem();
+  if(!os||handyStandalone())return '';
+  const ios=os==='ios';
+  return '<aside class="g-install" aria-label="App installieren"><b data-install-titel>'+ (ios?'SVBSC auf dein iPhone holen':'SVBSC auf deinem Android-Handy')+'</b>'+
+    '<p data-install-text>'+(ios?'Öffne diese Seite in Safari. Tippe auf Teilen und dann auf „Zu Home-Bildschirm hinzufügen“. Falls angeboten, wähle „Als Web-App öffnen“. Starte SVBSC über das Vereinssymbol.':'Der Installationsweg führt dich zur Android-App. Melde dich dort mit deiner bisherigen E-Mail-Adresse an.')+'</p>'+
+    '<a data-install-link href="'+handyLink(ios?'ios-pwa':os)+'" target="_blank" rel="noopener">'+(ios?'Installationshilfe öffnen':'Android-App einrichten')+'</a></aside>';
+}
+function installWegPruefen(root){
+  const box=root.querySelector('.g-install');if(!box)return;
+  const os=handySystem();
+  handyStatus().then(d=>{
+    if(!box.isConnected||!d)return;
+    const weg=handyStoreWeg(os,d),text=box.querySelector('[data-install-text]'),link=box.querySelector('[data-install-link]');
+    if(weg==='ios-store'){
+      text.textContent='Installiere SVBSC und melde dich mit deiner bisherigen E-Mail-Adresse an.';
+      link.href=handyLink(weg);link.textContent='Im App Store öffnen';
+    }else if(os==='android'){
+      text.textContent=weg?'Der Vereinstest läuft über Google Play. Die Anleitung führt dich zur Testgruppe und zur Installation.':'Der Play-Test ist derzeit geschlossen. Bis dahin kannst du SVBSC in Chrome über das Menü zum Startbildschirm hinzufügen.';
+      if(weg){
+        link.textContent='Android-App über Google Play holen';
+        if(!box.querySelector('[data-play-direkt]')){
+          const play=document.createElement('a');play.dataset.playDirekt='';play.href='https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc';
+          play.target='_blank';play.rel='noopener';play.textContent='Schon Tester? Direkt zum Play Store';box.append(play);
+        }
+      }
+      else link.hidden=true;
+    }
+  });
 }
 function viewLogin(note,kind){
   card.innerHTML=`<h2>Willkommen</h2>
@@ -139,7 +330,7 @@ function viewLogin(note,kind){
     <div class="g-neu"><b>Neu hier?</b><span>Die Vereinsleitung prüft deine Anfrage und schaltet den Zugang frei.</span>
       <button class="g-btn" id="gNeu" type="button">Zugang anfragen ${I('chev')}</button></div>
     <div class="g-foot">${I('lock')}<span>Nur für Mitglieder des Vereins. Neue Zugänge schaltet die Leitung frei. Alle Daten sind verschlüsselt übertragen.</span></div>`;
-  showCard(); eyeWire(card);
+  showCard(); eyeWire(card); installWegPruefen(card);
   const m=document.getElementById('gMsg'); if(note)msg(m,kind||'info',note);
   const em=document.getElementById('gEmail'), pw=document.getElementById('gPw');
   (em.value?pw:em).focus({preventScroll:true});
@@ -241,6 +432,7 @@ function viewHallo(){
   R.innerHTML=`<img class="gw-logo" src="logo.png" alt="SV/BSC Mörlenbach">${handSvg('willkommen',{delay:.9,label:'Willkommen'})}
     <p class="gw-sub">Frag hier deinen Vereinszugang an.</p>${installHilfe()}
     <div class="gw-akt"><button class="g-btn" id="gwLos" type="button">Los geht’s ${I('chev')}</button><button class="g-link" id="gwAlt" type="button">Ich habe schon einen Zugang</button></div>`;
+  installWegPruefen(R);
   // Antippen überspringt das Schreiben
   R.querySelector('.gw-hand').onclick=()=>R.classList.add('fertig');
   document.getElementById('gwLos').onclick=()=>viewName();
@@ -508,7 +700,7 @@ async function enter(opts){
       if(!z.art){ viewAngaben(z); return; }
       viewWartet(z); return; }
     viewBlocked('locked'); return; }
-  SV.profile=prof; ls.set('svbcProfile',JSON.stringify(prof)); await keepNow();
+  SV.profile=prof; SV.pushGeraet.auffrischen(); ls.set('svbcProfile',JSON.stringify(prof)); await keepNow();
   if(opts.mode==='recovery'){ viewSetPassword('recovery',prof); return; }
   if(!prof.pw_set&&!SV.offline){ viewSetPassword('invite',prof); return; }   // noch kein eigenes Passwort → erst festlegen (egal ob per Link, Code oder gespeicherter Anmeldung)
   await loadAndStart();
@@ -693,7 +885,8 @@ async function loadAndStart(){
 /* ---------- Öffentliche Funktionen für die App ---------- */
 SV.signOut=async function(){
   window.__svbcOut=true;
-  if(typeof P696!=='undefined')await P696.logout(window.__SVBC_USER?.id);
+  const id=window.__SVBC_USER?.id||SV.profile?.id;
+  await Promise.allSettled([SV.vorPushAbmeldung?.(id),typeof P696!=='undefined'?P696.logout(id):null]);
   try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
   ['svbcOutbox','svbcProfile','svbcReloadFor','svbc-backend'].forEach(k=>ls.set(k,null));
   try{ sessionStorage.clear(); }catch(e){}
@@ -714,12 +907,12 @@ SV.errText=errText; SV.isNet=isNet; SV.pwScore=pwScore;
 SV.passkey={geht:pkGeht,geraet:pkGeraet,fehler:pkFehler,merken:on=>ls.set('svbcPasskey',on?'1':null)};
 sb.auth.onAuthStateChange((ev,s)=>{
   if(s)keepS(s);
+  const prior=window.__SVBC_USER?.id||SV.profile?.id;
   if(SV.fitinnDirekt && (ev==='SIGNED_OUT' || (s && s.user.id!==SV.profile?.id))){
     card.replaceChildren();
-    location.reload();
+    void Promise.resolve(window.__svbcOut?null:SV.vorPushAbmeldung?.(prior,{nurLokal:true})).finally(()=>location.reload());
     return;
   }
-  const prior=window.__SVBC_USER?.id;
   if(!prior||window.__svbcOut||!(ev==='SIGNED_OUT'||(s?.user?.id&&s.user.id!==prior)))return;
   window.__svbcOut=true;
   document.body.classList.add('gated');
@@ -727,7 +920,7 @@ sb.auth.onAuthStateChange((ev,s)=>{
   // Clear the former account's home data before loading the new account from another tab.
   ls.set('svbcOutbox',null);ls.set('svbcProfile',null);
   const challenge=typeof P696!=='undefined'?P696.logout(prior):null;
-  void Promise.allSettled([IDB.clear(),challenge]).then(()=>location.replace(location.pathname));
+  void Promise.allSettled([IDB.clear(),challenge,SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).then(()=>location.replace(location.pathname));
 });
 
 /* ---------- Start: Links aus Einladungen / E-Mails auswerten ---------- */

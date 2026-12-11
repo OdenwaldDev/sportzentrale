@@ -236,6 +236,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 @keyframes wackel{20%{transform:translateX(-7px)}50%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
 @media (prefers-reduced-motion:reduce){.szr,.szl,.wackel{animation:none!important}}
 @media (prefers-reduced-motion:reduce){#intro *,#intro{animation:none!important}#intro .in-h b{transform:none}#intro .in-strahl{opacity:.8;transform:rotate(var(--w))}}
+#w-schnell:not([hidden]){display:grid;gap:8px;margin-top:8px}#w-schnell a{min-height:44px;display:grid;place-items:center}
 </style>
 </head>
 <body>
@@ -308,6 +309,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
   <div class="spam" id="w-spam" role="note" hidden><b>Keine Mail da? Schau im Spam-Ordner nach.</b><p id="w-spam-t"></p></div>
   <ol class="tun" id="w-tun"></ol>
   <a class="prim" id="w-link" target="_blank" rel="noopener"></a>
+  <div id="w-schnell" hidden><a class="sek" id="w-play-test" target="_blank" rel="noopener">2. Zum Play-Test</a><a class="sek" id="w-play-store" target="_blank" rel="noopener">3. Im Play Store installieren</a></div>
   <button class="sek" id="w-ok"></button>
   <p class="hinweis" id="w-hinweis"></p>
   <details id="w-hilfe"><summary>Es klappt nicht?</summary><p id="w-hilfe-t"></p></details>
@@ -339,7 +341,10 @@ var ABSENDER='svbsc@kaderwerk.pro';
 var S={iosStore:false,android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
   play_store:'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc',testflight:'',dabei:null,ziel:12};
 var TF='https://apps.apple.com/app/testflight/id899247664', MAIL='mailto:fussball@sv-moerlenbach.de?subject=SVBSC%20App-Test';
-function iosOffen(){return S.ios==='offen'&&!!S.testflight}
+var P0=new URLSearchParams(location.search);
+var vereinsEinstieg=P0.has('e')||P0.get('installation')==='pwa'||(P0.get('geraet')==='android'&&P0.has('direkt'))||!location.search;
+function iosOffen(){return !vereinsEinstieg&&S.ios==='offen'&&!!S.testflight}
+function androidWeb(){return vereinsEinstieg&&(!S.gruppe||S.android!=='offen')}
 var $=function(s){return document.querySelector(s)}, KEY='svbsc-test';
 var geraet=null, schritt=0, kennung=null, busy=false;
 // Persönlicher Link (?k=…, 146): Vorname bekannt, kein Formular; off=1 heißt, der Schritt „Postfach“ entfällt, weil der Zugang schon besteht
@@ -352,9 +357,9 @@ var einl=null, ek='';
 function einlFuellen(){var F=$('#formular');if(!einl||einl.erledigt)return;F.elements.name.value=einl.name||'';F.elements.art.value=einl.art||'';F.elements.team.value=einl.team||'';
   $('#f-team-z').hidden=!(einl.art==='spieler'||einl.art==='trainer'||einl.art==='eltern');
   var R=document.getElementById('rollen');if(R)[].forEach.call(R.children,function(c){c.setAttribute('aria-pressed',c.dataset.rolle===einl.art)})}
-function merken(){try{localStorage.setItem(KEY,JSON.stringify({g:geraet,s:schritt,k:kennung,t:Date.now(),p:pers?1:0,o:off,v:vorname}))}catch(e){}}
+function merken(){if(P0.has('e')||P0.has('k')&&P0.get('k')!==kennung)return;try{localStorage.setItem(KEY,JSON.stringify({g:geraet,s:schritt,k:kennung,t:Date.now(),p:pers?1:0,o:off,v:vorname}))}catch(e){}}
 function nimm(m){geraet=m.g;schritt=m.s;kennung=m.k;pers=!!m.p;off=m.o?1:0;vorname=String(m.v||'')}
-function gemerkt(){try{var m=JSON.parse(localStorage.getItem(KEY)||'null');if(m&&m.k&&(m.g==='android'||m.g==='ios')&&Date.now()-m.t<60*864e5)return m}catch(e){}return null}
+function gemerkt(){if(P0.has('e'))return null;try{var m=JSON.parse(localStorage.getItem(KEY)||'null');if(P0.has('k')&&P0.get('k')!==m?.k)return null;if(m&&m.k&&(m.g==='android'||m.g==='ios')&&Date.now()-m.t<60*864e5)return m}catch(e){}return null}
 function ruf(fn,body){if(!CFG||!CFG.url)return Promise.resolve(null);
   return fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.anon,'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
 function melde(){if(kennung&&!/^direkt-/.test(kennung))ruf('app_tester_schritt',{p_token:kennung,p_schritt:Math.min(9,schritt+off)})}
@@ -385,6 +390,12 @@ function wege(){
       tun:['Sobald der Android-Test offen ist, bekommst du von uns eine Mail mit dem Link.','Dann fehlen nur noch „Tester werden“ und „Installieren“. Das dauert zwei Minuten.','Bis dahin kannst du die App schon im Browser nutzen.'],
       link:['App im Browser öffnen','./'],ok:null,warten:true,hilfe:'Du bekommst eine Nachricht, sobald der Android-Test startet.'});
   }
+  if(vereinsEinstieg&&S.android==='offen'&&S.gruppe){
+    A=[POST,{t:'SVBSC über <em>Google Play.</em>',x:'Nutze für alle Schritte dasselbe Google-Konto. Bist du schon Tester? Dann kannst du direkt zum Play Store.',tun:[],schnell:true,link:['1. Testgruppe öffnen',S.gruppe],ok:null,hilfe:'Tritt zuerst der Google-Gruppe bei. Öffne anschließend den Play-Test und tippe auf „Tester werden“. Danach kannst du SVBSC im Play Store installieren. Melde dich mit deiner bisherigen E-Mail-Adresse an.'}];
+  }
+  if(androidWeb()){
+    A=[POST,{t:'SVBSC auf dein <em>Handy holen.</em>',x:'Du kannst den Vereinszugang in Chrome als App öffnen.',tun:['Öffne SVBSC in Chrome.','Tippe im Menü auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.','Öffne das Vereinssymbol und melde dich mit deiner bisherigen E-Mail-Adresse an.'],link:['Vereins-App öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Die Anmeldung funktioniert auch direkt im Browser.'}];
+  }
   var I=[POST];
   if(S.iosStore){
     I.push({t:'SVBSC aufs <em>iPhone.</em>',x:'Die Vereins-App ist im App Store verfügbar.',tun:['Installiere SVBSC und öffne das neue Vereinssymbol.','Melde dich mit deiner bisherigen Vereins-E-Mail an.'],link:['Im App Store öffnen','https://apps.apple.com/de/app/id6833882593'],ok:'Weiter',hilfe:'Dein Konto und deine Mannschaft bleiben dieselben.'});
@@ -414,19 +425,25 @@ function zeigAnm(g){
 }
 function anmText(){var g=$('#formular').elements.geraet.value;
   if(!SZ)$('#a-text').textContent=g==='ios'?(S.iosStore?'Trag dich für den Vereinszugang ein. Danach kannst du SVBSC im App Store laden.':iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
+  if(einl&&!einl.erledigt&&!SZ)$('#a-text').textContent=[einl.titel,einl.team].filter(Boolean).join(' · ');
   $('#f-mail-h').textContent='Wir schicken dir gleich eine Mail an diese Adresse. Sie kommt von '+ABSENDER+'.';
 }
 function zeig(){
-  var W=wege()[geraet];if(schritt>W.length)schritt=W.length;
+  var W=wege()[geraet];
+  var installation=W.findIndex(function(s){return s.schnell});
+  if(installation>=0&&schritt>installation)schritt=installation;
+  if(schritt>W.length)schritt=W.length;
   nur('weg');
   var name=geraet==='android'?'ANDROID':'IPHONE', fertig=schritt>=W.length, s=W[Math.min(schritt,W.length-1)];
   $('#schiene').innerHTML=W.map(function(_,i){return '<i class="'+(fertig||i<schritt?'fertig':i===schritt?'an':'')+'"></i>'}).join('');
   $('#weg').dataset.phase=fertig?'fertig':s.warten?'warten':'schritt';
   // Spam-Hinweis offen im Schritt Postfach, nicht in der Hilfe (Nachtrag 2, 0.99.244)
   $('#w-spam').hidden=fertig||!s.spam;$('#w-spam-t').textContent='Sie kommt von '+ABSENDER+' und landet dort oft. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.';
+  var schnell=!fertig&&s.schnell;$('#w-schnell').hidden=!schnell;
+  if(schnell){$('#w-play-test').href=S.play_test;$('#w-play-store').href=S.play_store;}
   if(fertig){
     $('#w-auge').textContent=gruss()+name+' · GESCHAFFT';$('#w-titel').innerHTML='Danke. <em>Du bist dabei.</em>';
-    $('#w-text').textContent=geraet==='ios'&&S.iosStore?'Öffne SVBSC und melde dich mit deiner Vereins-E-Mail an.':'Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';
+    $('#w-text').textContent=geraet==='ios'&&S.iosStore?'Öffne SVBSC und melde dich mit deiner Vereins-E-Mail an.':(geraet==='ios'&&!iosOffen()||geraet==='android'&&androidWeb())?'Öffne das Vereinssymbol auf deinem Home-Bildschirm und melde dich an.':'Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';
     $('#w-tun').innerHTML='';$('#w-link').hidden=false;$('#w-link').textContent='Rückmeldung schreiben';$('#w-link').href=MAIL;$('#w-link').removeAttribute('target');
     $('#w-ok').hidden=true;$('#w-hinweis').textContent='Kennst du noch jemanden im Verein? Schick die Seite weiter: svbsc.kaderwerk.pro/test.html';$('#w-hilfe').hidden=true;
   }else{
@@ -445,9 +462,9 @@ function zeig(){
 document.querySelectorAll('[data-geraet]').forEach(function(b){b.onclick=function(){var g=b.dataset.geraet,m=gemerkt();
   // mit persönlichem Link: Handy wählen oder wechseln, ohne Formular
   if(pers&&kennung){if(geraet!==g){ruf('app_tester_start',{p_token:kennung,p_geraet:g});schritt=0}geraet=g;zeig();return}
-  if(m&&m.g===g){nimm(m);zeig()}
-  else if(einl&&einl.erledigt){geraet=g;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig()}
-  else zeigAnm(g)}});
+  if(einl&&!einl.erledigt){zeigAnm(g);return}
+  if(einl&&einl.erledigt){geraet=g;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig()}
+  else if(m&&m.g===g){nimm(m);zeig()}else zeigAnm(g)}});
 $('#weiter').onclick=function(){var m=gemerkt();if(m){nimm(m);zeig()}};
 $('#w-ok').onclick=function(){schritt++;zeig()};
 $('#w-zurueck').onclick=function(){if(schritt>0){schritt--;zeig()}};
@@ -487,7 +504,7 @@ function stand(nurZahl){
    Albert, 17.11.2026: „Mach den Funnel eher wie die Partnerreise zum Durchklicken. Einfach geiles Onboarding.“
    Das Formular bleibt dasselbe (gleiche Felder, gleiche Prüfung, derselbe Aufruf), es zeigt nur eine Frage je Bild.
    In automatischen Tests bleibt es ein Formular auf einer Seite, außer mit ?szenen=1. */
-var SZ=!(navigator.webdriver&&!/[?&]szenen=1/.test(location.search)), fs=0;
+var SZ=!P0.has('e')&&!(navigator.webdriver&&!/[?&]szenen=1/.test(location.search)), fs=0;
 var FR=[['name','Wie <em>heißt du?</em>','Vor- und Nachname, so wie man dich im Verein kennt.'],
   ['email','Deine <em>E-Mail.</em>',''],
   ['tel','Deine <em>Handynummer.</em>','Für Rückfragen zur Freigabe. Die Nummer sieht nur die Abteilungsleitung.'],
@@ -537,11 +554,18 @@ if(SZ){
   // Start: die Überschrift stand eben schon im Vorspann, hier gleich die Frage
   $('#t-start').innerHTML='Welches Handy<br><em>hast du?</em>';$('#f-geraet').hidden=true;$('#s-intro').textContent='Tipp es an. Wir führen dich Schritt für Schritt zur App.';
 }
-var ua=navigator.userAgent, vor=/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':null;
-if(vor)document.querySelector('[data-geraet="'+vor+'"]').classList.add('vor');
+var ua=navigator.userAgent, vor=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/.test(ua)?'android':null;
+if(vor){
+  var bevorzugt=document.querySelector('[data-geraet="'+vor+'"]');
+  bevorzugt.classList.add('vor');bevorzugt.parentNode.prepend(bevorzugt);
+  $('#t-start').textContent=vor==='ios'?'SVBSC auf deinem iPhone':'SVBSC auf deinem Android-Handy';
+  $('#s-intro').textContent='Mit deinem Handy geht es hier zur Einrichtung.';
+  var direkt=document.createElement('a');direkt.className='leise';direkt.textContent='Schon einen Zugang? Direkt zur Installation';
+  direkt.href='?geraet='+vor+'&direkt=1&installation=pwa';
+  if(!location.search&&!gemerkt())bevorzugt.parentNode.after(direkt);
+}
 stand();zeigStart(false);
-var q=new URLSearchParams(location.search).get('geraet');
-var P0=new URLSearchParams(location.search);
+var q=P0.get('geraet');
 // Link aus der Mail „Es geht los“: wer schon eingetragen ist, landet direkt beim nächsten Schritt, auch auf einem anderen Gerät
 // Aus der App (0.99.52): wer schon einen Zugang hat, geht ohne Formular direkt zur Installation
 if((q==='android'||q==='ios')&&P0.get('direkt')){geraet=q;off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();zeig()}
@@ -556,12 +580,24 @@ if(eq&&/^[0-9a-f]{32}$/.test(eq)){
     var em=document.createElement('em');em.textContent=d.erledigt?'Schön, dass du dabei bist.':'Willkommen in unserer App.';t.appendChild(em);
     $('#s-intro').textContent=d.erledigt?'Du hast dich schon eingetragen. Wähle dein Handy, dann geht es mit der Installation weiter.':
       (d.titel?'Du bist als '+d.titel+' eingeladen. ':'')+'Wähle dein Handy. Name und Rolle stehen schon drin, es fehlen nur noch E-Mail und Handynummer.';
+    if(vor&&d.erledigt){geraet=vor;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig();return}
+    if(vor){
+      zeigAnm(vor);
+      $('#a-auge').textContent='DEINE VEREINSEINLADUNG';
+      $('#t-anm').textContent=vorname?'Hallo '+vorname+'.':'Willkommen im Verein.';
+      $('#a-text').textContent=[d.titel,einl.team].filter(Boolean).join(' · ');
+      var form=$('#formular');form.querySelector('fieldset').hidden=true;
+      if(form.elements.name.value.trim().includes(' '))form.elements.name.closest('.feld').hidden=true;
+      if(form.elements.art.value)form.elements.art.closest('.feld').hidden=true;
+      if(form.elements.team.value)$('#f-team-z').hidden=true;
+      return;
+    }
     zeigStart(true);
   });
 }
 // Persönlicher Link aus der Karte „App-Test“: test.html?k=<Kennung>
 var kq=P0.get('k');
-if(kq&&/^[0-9a-f]{20,80}$/.test(kq)){
+if(!P0.has('e')&&kq&&/^[0-9a-f]{20,80}$/.test(kq)){
   ruf('app_tester_start',{p_token:kq}).then(function(d){
     if(!d||!d.ok){var h=$('#s-hinweis');h.hidden=false;h.textContent='Dieser persönliche Link gilt nicht mehr. Wähle unten dein Handy und trag dich kurz neu ein.';return}
     var m=gemerkt();pers=true;kennung=kq;vorname=String(d.vorname||'').slice(0,40);off=d.konto==='frei'?1:0;
@@ -596,7 +632,7 @@ document.addEventListener('pointerdown',function(e){var b=e.target.closest&&e.ta
 var _nur=nur;nur=function(id){var r=_nur.apply(this,arguments);if(vorbei)fx('wisch');return r};
 var _zeig=zeig,gepfiffen=false;zeig=function(){var r=_zeig.apply(this,arguments);if($('#weg').dataset.phase==='fertig'&&!gepfiffen&&ton){gepfiffen=true;fx('fertig');try{var p=klang('pfiff',1);p.currentTime=0;p.play().catch(function(){})}catch(e){}}return r};
 (function(){var I=$('#intro'),auto=navigator.webdriver&&!/[?&]intro=1/.test(location.search),gesehen=false;try{gesehen=sessionStorage.getItem('svbsc-intro')==='1'}catch(e){}
-  if(auto||gesehen){vorbei=true;return}
+  if(auto||gesehen||vor||P0.has('e')||P0.has('direkt')){vorbei=true;return}
   I.hidden=false;document.documentElement.style.overflow='hidden';
   function los(mit){if(vorbei)return;vorbei=true;try{sessionStorage.setItem('svbsc-intro','1')}catch(e){}
     if(mit&&!tonAus()){tonSetz(true);fx('wisch')}else if(!mit)tonMerk(false);

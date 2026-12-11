@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.248', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.249', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2765,6 +2765,148 @@ async function svDataCard(P){
 }
 { const _ar0=svAdminRender; svAdminRender=async function(){ const r=await _ar0.apply(this,arguments); try{ await svDataCard(document.getElementById('panel-admin')); }catch(e){} return r; }; }
 
+// Wird in boot.js mitgeliefert, auch beim direkten Einstieg aus einer Mitteilung.
+function svPushGeraetErstellen(app){
+  const prefix='sv_push_offen:',marke='sv_push_geraet',cacheName='svbc-push-freigabe';
+  const uid=()=>window.__SVBC_USER?.id||app.profile?.id||'';
+  const ersatz=new Map();
+  const get=(k)=>{if(ersatz.has(k))return ersatz.get(k);try{return localStorage.getItem(k);}catch(e){return null;}};
+  const put=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);ersatz.delete(k);}
+    catch(e){ersatz.set(k,v);}};
+
+  const lesen=(k)=>{try{return JSON.parse(get(k));}catch(e){return null;}};
+  const nativ=()=>!!window.Capacitor?.isNativePlatform?.();
+  const plugin=()=>window.Capacitor?.Plugins?.PushNotifications;
+  const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const scope=()=>new URL('./__push_freigabe',location.href).href;
+  let generation=0,folge=Promise.resolve();
+  function exklusiv(fn){
+    if(navigator.locks?.request)return navigator.locks.request('svbc-push-geraet',fn);
+    const p=folge.then(fn);folge=p.catch(()=>{});return p;
+  }
+  async function begrenzt(p,ms){let timer;try{return await Promise.race([p,new Promise((_,j)=>{timer=setTimeout(()=>j(Error('Zeitüberschreitung')),ms);})]);}finally{clearTimeout(timer);}}
+  function gueltig(k){return !!k&&!window.__svbcOut&&uid()===k.uid&&generation===k.generation&&get(marke)===k.marke;}
+  async function sitzung(person=uid()){
+    const k={uid:person,generation,marke:get(marke)};
+    try{const {data}=await begrenzt(app.sb.auth.getSession(),5000);const s=data?.session;return person&&s?.user?.id===person&&s.access_token?{...k,token:s.access_token}:null;}catch(e){return null;}
+  }
+  async function rpc(k,name,body){
+    if(!k)throw Error('Bitte melde dich erneut an.');
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),8000);
+    try{const r=await fetch(app.cfg.url+'/rest/v1/rpc/'+name,{method:'POST',
+      headers:{apikey:app.cfg.anon,Authorization:'Bearer '+k.token,'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:ac.signal});
+      if(!r.ok)throw Error('Die Mitteilungseinstellungen konnten nicht gespeichert werden.');
+    }finally{clearTimeout(timer);}
+  }
+  async function freigabe(o){
+    if(nativ())return;
+    const c=await caches.open(cacheName);await c.put(scope(),new Response(JSON.stringify(o)));
+  }
+  function auftraege(){
+    const keys=new Set(ersatz.keys());try{for(const key of Object.keys(localStorage))keys.add(key);}catch(e){}
+    return [...keys].filter(k=>k.startsWith(prefix)).map(key=>({key,...lesen(key)})).filter(j=>j.uid);
+  }
+  async function entkoppeln(j,k){
+    if(!get(j.key))return;
+    const aktiv=lesen(marke);
+    const fremd=aktiv?.an&&aktiv.uid!==j.uid;
+    if(j.lokal&&!fremd){
+      try{
+        if(j.nativ){
+          const p=plugin();if(!p?.unregister)throw Error();
+          await p.unregister();
+        }else{
+          const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();
+          if(abo&&(!j.ziel||abo.endpoint===j.ziel)){
+            if(!j.ziel){j.ziel=abo.endpoint;j.server=true;put(j.key,JSON.stringify(j));}
+            if(!await abo.unsubscribe()&&await reg.pushManager.getSubscription())throw Error();
+          }
+        }
+        j.lokal=false;
+      }catch(e){/* Beim nächsten Start erneut versuchen. */}
+    }
+    if(fremd)j.lokal=false;
+    if(j.server&&j.ziel&&k?.uid===j.uid){
+      try{await rpc(k,j.nativ?'push_nativ_abmelden':'push_unsub',j.nativ?{p_token:j.ziel}:{p_endpoint:j.ziel});j.server=false;}catch(e){}
+    }
+    if(!j.server&&!j.lokal)put(j.key,null);else put(j.key,JSON.stringify(j));
+  }
+  async function abmelden(person=uid(),{nurLokal=false}={}){
+    ++generation;if(!person)return;
+    const vor=lesen(marke),alt=get('sv_push_konto');
+    if((vor?.uid||alt)&&(vor?.uid||alt)!==person)return;
+    const neu={uid:person,id:id(),an:false,wechsel:vor?.wechsel||false};
+    put(marke,JSON.stringify(neu));
+    const key=prefix+id(),native=nativ(),ziel=vor?.ziel||(native?get('sv_push_token'):null);
+    const j={key,uid:person,nativ:native,ziel,lokal:true,server:!!ziel};
+    put(key,JSON.stringify(j));
+    const session=nurLokal?null:begrenzt(sitzung(person),900).catch(()=>null);
+    // Die Sperre gilt vor dem Netzaufruf. Auch bereits angezeigte Web-/Store-Mitteilungen schließen.
+    const sperre=freigabe(neu).catch(()=>{});
+    const schliessen=(async()=>{if(native){await plugin()?.removeAllDeliveredNotifications?.();return;}
+      await caches.delete('svbc-ziel');
+      const reg=await navigator.serviceWorker?.getRegistration();for(const n of await reg?.getNotifications?.()||[])n.close();
+      await navigator.clearAppBadge?.();
+    })().catch(()=>{});
+    const arbeit=exklusiv(async()=>{await entkoppeln(j,await session);if(get(marke)===JSON.stringify(neu)){put('sv_push_konto',null);if(!get(key))put('sv_push_token',null);}});
+    try{await begrenzt(Promise.allSettled([sperre,schliessen,arbeit]),3000);}catch(e){}
+  }
+  async function vorbereiten(k){
+    if(!gueltig(k))return false;
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      for(const j of auftraege())await entkoppeln(j,k);
+      return gueltig(k)&&!auftraege().some(j=>j.lokal);
+    });
+  }
+  async function verwerfen(k,ziel){
+    if(!k||!ziel)return;
+    await exklusiv(async()=>{
+      const m=lesen(marke);
+      // Ein anderer Tipp hat dieselbe Adresse inzwischen wirksam übernommen.
+      if(m?.an&&m.ziel===ziel)return;
+      const key=prefix+id(),j={key,uid:k.uid,nativ:nativ(),ziel,lokal:true,server:true};
+      put(key,JSON.stringify(j));await entkoppeln(j,k);
+    });
+  }
+  async function anmelden(k,ziel,fn){
+    return exklusiv(async()=>{
+      if(!gueltig(k))return false;
+      const native=nativ(),key=prefix+id(),j={key,uid:k.uid,nativ:native,ziel,lokal:true,server:true};
+      // Vor dem ersten Netzschritt sichern. Auch ein beendeter Prozess kann später aufräumen.
+      put(key,JSON.stringify(j));
+      try{await fn();}catch(e){await entkoppeln(j,k);throw e;}
+      if(!gueltig(k)){await entkoppeln(j,k);return false;}
+      const vor=lesen(marke),wechsel=!!(vor?.wechsel||(vor?.uid&&vor.uid!==k.uid));
+      const neu={uid:k.uid,id:id(),an:true,ziel,wechsel};
+      await freigabe({uid:k.uid,id:neu.id,an:true,wechsel});
+      if(!gueltig(k)){const akt=lesen(marke);await freigabe({uid:akt?.uid,id:akt?.id,an:false});await entkoppeln(j,k);return false;}
+      put(marke,JSON.stringify(neu));put('sv_push_konto',k.uid);
+      if(native)put('sv_push_token',ziel);
+      for(const alt of auftraege())if(alt.ziel===ziel&&alt.nativ===native)put(alt.key,null);
+      return true;
+    });
+  }
+  async function nachholen(){
+    const person=uid();if(!person||window.__svbcOut)return;
+    const m=lesen(marke),alt=m?.uid||get('sv_push_konto');
+    if(alt&&alt!==person&&m?.an!==false){await abmelden(alt,{nurLokal:true});return;}
+    const k=await sitzung(person);if(!gueltig(k))return;
+    if(auftraege().length)await exklusiv(async()=>{for(const j of auftraege())await entkoppeln(j,k);});
+    if(!m&&!nativ()&&gueltig(k)){
+      // Bestehende Abos erst nach belegtem Geräte-Eintrag für genau dieses Mitglied übernehmen.
+      const reg=await navigator.serviceWorker?.getRegistration(),abo=await reg?.pushManager?.getSubscription();if(!abo)return;
+      const pruefen=async()=>{const {data,error}=await app.sb.from('push_subs').select('endpoint').eq('endpoint',abo.endpoint).eq('user_id',person).maybeSingle();if(error||!data)throw Error('Kein bestätigtes Abo');};
+      await pruefen();if(gueltig(k))await anmelden(k,abo.endpoint,pruefen);
+    }
+  }
+  const auffrischen=()=>{void nachholen().catch(()=>{});};
+  window.addEventListener('online',auffrischen);
+  const offen=()=>auftraege().some(j=>j.uid===uid());
+  return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,gesperrt:()=>lesen(marke)?.an===false};
+}
+
 /* =====================================================================
    SV/BSC Scout · Runde 5
    - Positionen & Spielerdaten fürs ganze Team (auch Trainer), statt nur auf einem Gerät
@@ -2850,59 +2992,94 @@ function svB64ToU8(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); s+='='.repeat((4
 function svU8ToB64(u){ let s=''; new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function svDeviceName(){ const u=navigator.userAgent; const d=/iPhone/.test(u)?'iPhone':/iPad/.test(u)||svIsIOS()&&/Mac/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Gerät';
   const b=/Edg\//.test(u)?'Edge':/Firefox\//.test(u)?'Firefox':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':''; return (d+(b?' · '+b:'')).slice(0,60); }
+// Ein bereits offener Login-Tab kann noch das boot.js der Vorversion verwenden.
+if(!SVB.pushGeraet){
+  SVB.pushGeraet=svPushGeraetErstellen(SVB);SVB.vorPushAbmeldung=SVB.pushGeraet.abmelden;SVB.pushGeraet.auffrischen();
+  const vorher=SVB.signOut;let abmeldung=false;
+  if(vorher)SVB.signOut=async function(...args){abmeldung=true;await SVB.vorPushAbmeldung();return vorher.apply(this,args);};
+  SVB.sb.auth.onAuthStateChange?.((art,s)=>{
+    const alt=SVB.pushGeraet.uid();
+    if(!abmeldung&&alt&&(art==='SIGNED_OUT'||s?.user?.id&&s.user.id!==alt))void SVB.vorPushAbmeldung(alt,{nurLokal:true});
+  });
+}
+const {uid:svPushUid,gueltig:svPushGueltig,sitzung:svPushSitzung,rpc:svPushRpc}=SVB.pushGeraet;
 async function svPushState(){
   if(svIsIOS()&&!svStandalone())return 'ios-install';
   if(!svPushSupported())return 'unsupported';
   if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission!=='granted'||SVB.pushGeraet.gesperrt())return 'off';
+  const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
   try{ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); if(!sub)return 'off';
-    const {data}=await SVB.sb.from('push_subs').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle(); return data?'on':'off'; }catch(e){ return 'off'; }
+    const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_subs').select('endpoint').eq('endpoint',sub.endpoint).eq('user_id',konto.uid).maybeSingle(),6000);
+    if(error||!svPushGueltig(konto))return 'unknown';
+    return data?'on':'off';
+  }catch(e){ return 'unknown'; }
 }
 async function svPushTest(){
   const {data,error}=await SVB.sb.functions.invoke('reminders',{body:{action:'test'}});
   if(error)throw new Error('Test-Mitteilung ging nicht raus');
   if(data&&data.ok===false)throw new Error(data.error||'Test-Mitteilung ging nicht raus');
+  if(!(Number(data?.sent)>0))throw new Error('Der Mitteilungsdienst hat keinen Versand bestätigt.');
   return data;
 }
-async function svPushOn(){
-  const st=await svPushState();
-  if(st==='ios-install'){ svPushHelp('ios'); return false; }
-  if(st==='unsupported'){ kToast('Dieser Browser kann leider keine Mitteilungen empfangen.'); return false; }
-  if(st==='denied'){ svPushHelp('denied'); return false; }
-  const perm=await Notification.requestPermission();
-  if(perm!=='granted'){ svPushHelp('denied'); return false; }
+async function svPushOn(hilfe=true){
+  if(typeof s114Geraet==='function'&&s114Geraet()&&!svStandalone()){
+    if(hilfe)await i1Zeigen('app');return false;
+  }
+  if(svIsIOS()&&!svStandalone()){ if(hilfe)svPushHelp('ios'); return false; }
+  if(!svPushSupported()){ kToast('Dieser Browser kann keine Mitteilungen empfangen.'); return false; }
+  if(Notification.permission==='denied'){ if(hilfe)svPushHelp('denied'); return false; }
+  // Unter iOS muss die Systemabfrage direkt aus dem Tipp kommen, vor jedem Netzaufruf.
+  const sitzung=svPushSitzung();
+  const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(perm!=='granted'){ if(hilfe&&perm==='denied')svPushHelp('denied'); return false; }
+  const konto=await sitzung;if(!svPushGueltig(konto))return false;
+  if(!await SVB.pushGeraet.vorbereiten(konto))return false;
   const {data:pub,error:e1}=await SVB.sb.rpc('push_public_key'); if(e1||!pub)throw new Error('Erinnerungen sind noch nicht eingerichtet');
-  const reg=await navigator.serviceWorker.ready;
+  let timer;
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(new Error('Der Mitteilungsdienst ist noch nicht bereit. Öffne die App erneut und versuche es noch einmal.')),12000);
+  })]).finally(()=>clearTimeout(timer));
+  if(!svPushGueltig(konto))return false;
   let sub=await reg.pushManager.getSubscription();
   if(sub){ try{ const k=sub.options&&sub.options.applicationServerKey; if(k&&svU8ToB64(k)!==pub){ await sub.unsubscribe(); sub=null; } }catch(e){} }
+  if(!svPushGueltig(konto))return false;
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:svB64ToU8(pub)});
+  if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,sub.endpoint);return false;}
   const j=sub.toJSON();
-  const {error}=await SVB.sb.rpc('push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:svDeviceName()});
-  if(error){ try{await sub.unsubscribe();}catch(e){} throw new Error(/check/.test(error.message||'')?'Dieser Browser nutzt einen unbekannten Mitteilungsdienst':'Anmelden fehlgeschlagen'); }
-  try{ await svPushTest(); kToast('🔔 Erinnerungen sind an. Gleich kommt eine Test-Mitteilung'); }catch(e){ kToast('🔔 Erinnerungen sind an'); }
+  const erledigt=await SVB.pushGeraet.anmelden(konto,j.endpoint,()=>svPushRpc(konto,'push_sub',
+    {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ua:svDeviceName()}));
+  if(!erledigt)return false;
+  kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
   return true;
 }
 async function svPushOff(){
-  try{ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription();
-    if(sub){ await SVB.sb.rpc('push_unsub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } }catch(e){}
-  kToast('🔕 Erinnerungen auf diesem Gerät ausgeschaltet');
+  await SVB.vorPushAbmeldung();
+  if(SVB.pushGeraet.offen())kToast('Die Abmeldung ist vorgemerkt. Öffne die Vereins-App wieder mit Internetverbindung.');
+  else if(await svPushState()==='off')kToast('Mitteilungen sind auf diesem Gerät ausgeschaltet.');
+}
+function svPushHinweis(){
+  if(svIsIOS())return 'Öffne auf dem iPhone Einstellungen → Mitteilungen → SVBSC und aktiviere „Mitteilungen erlauben“. Öffne danach die Vereins-App erneut.';
+  if(typeof SVN!=='undefined'&&SVN.nativ&&SVN.plattform==='android')return 'Halte das SVBSC-Symbol gedrückt. Öffne App-Info → Benachrichtigungen und erlaube die Mitteilungen. Kehre dann zur App zurück.';
+  return 'Öffne in den Website-Einstellungen deines Browsers den Eintrag für die Sportzentrale und erlaube Benachrichtigungen. Öffne die App danach erneut.';
 }
 function svPushHelp(kind){
   const ios=`<ol class="svsteps"><li>Unten in Safari auf <b>Teilen</b> tippen (Quadrat mit Pfeil).</li><li><b>„Zum Home-Bildschirm“</b> wählen und bestätigen.</li><li>Die App <b>vom Home-Bildschirm</b> öffnen und hier nochmal auf „Erinnerungen aufs Handy“ tippen.</li></ol><p class="note">Apple erlaubt Mitteilungen nur für Apps auf dem Home-Bildschirm (ab iOS 16.4).</p>`;
-  const den=`<p>Mitteilungen sind für diese App gerade <b>blockiert</b>.</p><ol class="svsteps"><li><b>iPhone:</b> Einstellungen → Mitteilungen → Sportzentrale → Mitteilungen erlauben.</li><li><b>Android/Chrome:</b> Schloss-Symbol neben der Adresse bzw. App-Info → Benachrichtigungen → erlauben.</li><li>Danach hier nochmal einschalten.</li></ol>`;
+  const den='<p>'+svPushHinweis()+'</p>';
   svModal(`<div class="mhead" style="gap:14px"><div class="rm-ic" style="width:48px;height:48px">${SVI('bell')}</div><div><h2 style="margin:0">Erinnerungen aufs Handy</h2><div class="msub">${kind==='ios'?'So geht’s auf dem iPhone':'Mitteilungen erlauben'}</div></div></div><div style="margin-top:16px">${kind==='ios'?ios:den}</div>`);
 }
 async function svPushChip(host,big){
   if(!host)return; if(!canEdit()&&!svMyCands().length){ host.innerHTML=''; return; }
   const st=await svPushState(); if(st==='unsupported'){ host.innerHTML=''; return; }
   if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Du bekommst Erinnerungen auf dieses Gerät">${SVI('bell')} Erinnerungen an</span>`; if(!big)return; }
-  const lbl=st==='denied'?'Mitteilungen blockiert':'Erinnerungen aufs Handy';
+  const lbl=st==='denied'?'Mitteilungen blockiert':st==='unknown'?'Mitteilungsstatus prüfen':'Erinnerungen aufs Handy';
   if(big){
     host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Auf diesem Gerät an</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
       :`<div class="pushrow"><button class="btn sm" data-pon>${SVI('bell')} ${lbl}</button></div>`;
     host.insertAdjacentHTML('beforeend','<p class="note">Du bekommst eine Mitteilung, sobald bei einem deiner Kandidaten der letzte Kontakt zu lange her ist, und montags eine kurze Übersicht. Jedes Gerät einzeln einschalten.</p>');
   } else host.innerHTML=`<button class="pushchip" data-pon>${SVI('bell')} ${lbl}</button>`;
-  const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
-  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.devices>1?' an '+r.devices+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
+  const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ if(st!=='unknown')await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
+  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
   const of=host.querySelector('[data-poff]'); if(of)of.onclick=async()=>{ await svPushOff(); svPushChip(host,big); svPushRefreshAll(host); };
 }
 function svPushRefreshAll(except){ ['svPushHome','svPushKand'].forEach(id=>{ const h=document.getElementById(id); if(h&&h!==except)svPushChip(h); }); }
@@ -18932,6 +19109,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.249',v:'0.99.249',datum:'2026-12-11',titel:'SVBSC auf deinem Handy einrichten',kurz:'Am Handy siehst du gleich den passenden Installationsweg. Öffne anschließend das Vereinssymbol, melde dich an und schalte dort die Mitteilungen für Training und Spiel ein.',punkte:[{ic:'i',r:'team',t:'Für einen GPS-Lauf gibst du den Standort beim Start frei. Ein Laufband wählst du beim Verbinden aus.'}]},
   {id:'0.99.248',v:'0.99.248',datum:'2026-12-11',titel:'Wer bei Project 696 mitläuft',kurz:'Die Winterrunde ist für die Erste offen. Spielst du in der Zweiten und möchtest mitlaufen? Schreib Albert.',punkte:[{ic:'i',r:'team',t:'Die Läufe zählen bis einschließlich 23. Januar. In der Rangliste erscheinen die freigegebenen Läufe.'}]},
   {id:'0.99.247',v:'0.99.247',datum:'2026-12-11',titel:'Die Winterlaufchallenge',kurz:'Die erste Mannschaft sammelt ab 11. Dezember gemeinsam 696 Kilometer. Die Laufkarte findest du auf deiner Startseite.',punkte:[{ic:'i',r:'team',t:'Auf der Karte siehst du deinen Lauf. Jede Woche kannst du dir eine neue Spurfarbe, einen Punktejoker oder einen Aufnäher fürs Profil erlaufen.'}]},
   {id:'0.99.246',v:'0.99.246',datum:'2026-12-11',titel:'Deine Fit-Inn-Termine',kurz:'Nach der Freigabe durch den Verein kannst du Einweisung und Athletiktraining einzeln wählen. In der App siehst du, ob du einen Platz hast oder auf der Warteliste stehst.',punkte:[]},
@@ -23808,10 +23986,10 @@ function i1Lesen(){ try{ return JSON.parse(localStorage.getItem(I1_KEY)||'{}')||
 function i1Schreiben(o){ try{ localStorage.setItem(I1_KEY,JSON.stringify(o)); }catch(e){} }
 function i1Handy(){ try{ return /iPhone|iPod|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))||matchMedia('(max-width:820px) and (pointer:coarse)').matches; }catch(e){ return false; } }
 function i1IOS(){ try{ return svIsIOS(); }catch(e){ return /iPad|iPhone|iPod/.test(navigator.userAgent); } }
-function i1App(){ try{ return avApp(); }catch(e){ try{ return svStandalone(); }catch(x){ return false; } } }
+function i1App(){ try{ if(window.Capacitor?.isNativePlatform?.())return true; return avApp(); }catch(e){ try{ return svStandalone(); }catch(x){ return false; } } }
 function i1Angemeldet(){ try{ return document.getElementById('gate').classList.contains('done')&&typeof _remoteDone!=='undefined'&&_remoteDone&&typeof SVU!=='undefined'&&!!SVU; }catch(e){ return false; } }
 function i1Frei(){ // nichts anderes offen: kein Fenster, kein Update-Hinweis, keine Tastatur
-  try{ const ov=document.getElementById('overlay'); if(ov&&ov.classList.contains('open'))return false;
+  try{ if(document.querySelector('#overlay.open, #w94, dialog[open]'))return false;
     const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.offsetParent!==null&&!a.closest('#gate.done'))return false; }catch(e){}   // 0.74: ein verstecktes Anmeldefeld zählt nicht
   return document.visibilityState==='visible';
 }
@@ -23827,23 +24005,25 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); I1.ev=e; 
 window.addEventListener('appinstalled',()=>{ I1.ev=null; i1Fertig('app'); i1Zu(); try{ kToast('📲 Installiert. Ab jetzt einfach über das Symbol starten'); }catch(e){} });
 
 async function i1Art(){
+  if(document.querySelector('#gate:not(.done) .g-install, #appStore, #w94'))return null;
   if(!i1App()){
     if(!(i1Handy()||I1.ev))return null;           // am Computer nur, wenn der Browser wirklich installieren kann
     try{ if(typeof s114Offen==='function'&&await s114Offen())return null; }catch(e){}   // seit 0.99.52: Ist die echte App offen, wirbt die Karte auf der Startseite dafür, nicht das Startbildschirm-Blatt
     return i1Faellig('app')?'app':null;
   }
   // läuft als App: Mitteilungen anbieten, wenn möglich und noch aus
-  try{ if(!svPushSupported()||Notification.permission==='denied')return null;
-    const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off')return null; }catch(e){ return null; }
+  try{ const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off')return null; }catch(e){ return null; }
   return i1Faellig('push')?'push':null;
 }
-function i1Inhalt(art){
+function i1Inhalt(art,store){
+  if(store)return `<div class="i1-kopf"><b>SVBSC auf deinem Handy</b></div><p>Melde dich in der App mit deinem Vereinszugang an.</p>
+    <div class="i1-knoepfe"><a class="btn" href="${svEsc(s114Link(store))}">${store==='android-hilfe'?'Installationsweg öffnen':store==='android'?'Zu Google Play':store==='ios'?'Zu TestFlight':'Zum App Store'}</a><button type="button" class="btn ghost" data-i1="spaeter">Später</button></div>`;
   const vorteile=`<ul class="i1-vt"><li>${SVI('bell')}<span>Mitteilungen bei Abstimmungen, Kandidaten und Neuigkeiten</span></li>
     <li>${SVI('check')}<span>Startet sofort, ohne Adressleiste, bleibt angemeldet</span></li><li>${SVI('refresh')}<span>Aktualisiert sich von selbst</span></li></ul>`;
   if(art==='push')return `<div class="i1-kopf"><div class="i1-ic">${SVI('bell')}</div><div><b>Mitteilungen einschalten?</b><small>Damit du Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy bekommst.</small></div></div>
     <div class="i1-knoepfe"><button class="btn" type="button" data-i1="push">${SVI('bell')} Einschalten</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   let wie;
-  if(I1.ev)wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
+  if(I1.ev&&!i1IOS())wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   else if(i1IOS())wie=`<ol class="i1-schritte"><li>Unten auf <b>Teilen</b> tippen <span class="i1-teilen" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span></li>
       <li><b>„Zum Home-Bildschirm“</b> wählen und bestätigen</li><li>Ab dann über das neue Symbol öffnen und dort einmal anmelden</li></ol>
     <div class="i1-knoepfe"><button class="btn ghost" type="button" data-i1="spaeter">Später</button><button class="btn ghost" type="button" data-i1="habs">Erledigt</button></div>`;
@@ -23854,10 +24034,12 @@ function i1Inhalt(art){
 async function i1Zeigen(force){
   if(I1.offen)return; const art=force||await i1Art(); if(!art)return;
   if(!force&&(!i1Frei()||(art==='push'&&!i1Angemeldet())))return;   // Installieren auch schon vor der Anmeldung (iPhone: App hat eigene Anmeldung)
+  const store=art==='app'&&typeof s114Offen==='function'?(await s114Offen()||(s114Geraet()==='android'?'android-hilfe':'')):'';
+  if(I1.offen||(!force&&!i1Frei()))return;
   let el=I1.el; if(!el){ el=document.createElement('div'); el.id='i1blatt'; el.className='i1-blatt'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','false');
     document.body.appendChild(el); I1.el=el; }
   el.dataset.art=art; el.setAttribute('aria-label',art==='push'?'Mitteilungen einschalten':'Als App installieren');
-  el.innerHTML=`<div class="i1-griff" aria-hidden="true"></div><button class="i1-x" type="button" data-i1="spaeter" aria-label="Schließen">×</button>${i1Inhalt(art)}`;
+  el.innerHTML=`<div class="i1-griff" aria-hidden="true"></div><button class="i1-x" type="button" data-i1="spaeter" aria-label="Schließen">×</button>${i1Inhalt(art,store)}`;
   el.querySelectorAll('[data-i1]').forEach(b=>b.onclick=()=>i1Aktion(b.dataset.i1,b));
   i1Wischen(el);
   I1.offen=true; I1.gezeigt=true; el.style.transform='';
@@ -23870,7 +24052,7 @@ async function i1Aktion(k,b){
   if(k==='habs'){ i1Spaeter(art); i1Zu(); try{ kToast('Danke! Öffne die Sportzentrale ab jetzt über das Symbol auf dem Startbildschirm'); }catch(e){} return; }
   if(k==='install'&&I1.ev){ const ev=I1.ev; I1.ev=null; window.__svBip=null; try{ ev.prompt(); const r=await ev.userChoice; if(r&&r.outcome==='accepted'){ i1Fertig('app'); i1Zu(); } else { i1Spaeter('app'); i1Zu(); } }catch(e){ i1Spaeter('app'); i1Zu(); } return; }
   if(k==='push'){ b.disabled=true; let ok=false; try{ ok=await svPushOn(); }catch(e){ try{ kToast('⚠️ '+e.message); }catch(x){} }
-    if(ok)i1Fertig('push'); else i1Spaeter('push'); i1Zu(); }
+    if(ok&&await svPushState()==='on')i1Fertig('push'); else i1Spaeter('push'); i1Zu(); }
 }
 // Nach unten wischen schließt (wie ein Blatt), kleines Ziehen springt zurück
 function i1Wischen(el){
@@ -24150,10 +24332,10 @@ const O1_UEB={
 function o1Schritte(role){
   role=role||o1Rolle(); const me=N2.me||{}, L=(me.lernen)||{}, g=k=>n2Genutzt([k]);
   const S=[
-    {id:'app',t:'App installieren',d:'Startet wie eine richtige App und bleibt angemeldet.',ok:()=>i1App()||me.app||L['s:app'],los:()=>{ if(i1App())return; I1.gezeigt=false; i1Zeigen('app'); }},
-    {id:'push',t:'Mitteilungen einschalten',d:'Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy.',ok:()=>me.push||L['s:push'],los:async()=>{
-      if(i1IOS()&&!i1App()){ kToast('Auf dem iPhone gehen Mitteilungen nur in der installierten App. Erst Schritt 1.'); return; }
-      try{ if(await svPushOn()){ await o1Setzen({'s:push':true}); if(N2.me)N2.me.push=true; o1Karte(); } }catch(e){ kToast('⚠️ '+e.message); } }},
+    {id:'app',t:'App installieren',d:'Startet wie eine richtige App und bleibt angemeldet.',ok:()=>i1App(),los:()=>{ if(i1App())return; I1.gezeigt=false; i1Zeigen('app'); }},
+    {id:'push',t:'Mitteilungen einschalten',d:'Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy.',ok:()=>O1.pushUid===svPushUid()&&O1.push==='on',los:async()=>{
+      if(s114Geraet()&&!i1App()){ await i1Zeigen('app');return; }
+      try{ await svPushOn();await o1PushLesen(true);o1Karte(); }catch(e){ kToast('⚠️ '+e.message); } }},
     {id:'tour',t:'Kurzer Rundgang',d:'Wo du was findest, in einer Minute.',ok:()=>L['s:tour'],los:()=>{ O1.tourVonO1=true; try{ svTour(); }catch(e){ o1Setzen({'s:tour':true}).then(o1Karte); } }}];
   const ueb=id=>({id:'u:'+id,t:O1_UEB[id].t+' üben',d:O1_UEB[id].d,uebung:true,ok:()=>L['s:u:'+id],los:()=>o1Uebung(id)});
   if(['admin','vorstand','planer'].includes(role)){ S.push(ueb('eye'),ueb('kand'),{id:'v:kplan',t:'Kaderplanung ansehen',d:'Plan-Elf der nächsten Saison und was fehlt.',ok:()=>L['s:v:kplan']||g('v:kplan'),los:()=>goTab('kplan')}); }
@@ -24164,8 +24346,15 @@ function o1Schritte(role){
   return S;
 }
 function o1Stand(){ const S=o1Schritte(); const fertig=S.filter(s=>{ try{ return !!s.ok(); }catch(e){ return false; } }); return {S,fertig:fertig.length,alle:S.length}; }
+async function o1PushLesen(neu=false){
+  const uid=svPushUid();if(!uid)return;
+  if(!neu&&O1.pushUid===uid&&Date.now()-O1.pushAm<30000)return;
+  const n=(O1.pushLauf||0)+1;O1.pushLauf=n;O1.pushAm=Date.now();O1.pushUid=uid;O1.push='unknown';
+  const st=s114Geraet()&&!i1App()?'off':await svPushState().catch(()=>'unknown');
+  if(O1.pushLauf===n&&svPushUid()===uid)O1.push=st;
+}
 async function o1Pruefen(){ // automatisch erledigte Schritte festhalten, bei allem erledigt: fertig
-  if(!N2.me)return; const L=o1L(), neu={}; o1Schritte().forEach(s=>{ let ok=false; try{ ok=!!s.ok(); }catch(e){} if(ok&&!L['s:'+s.id])neu['s:'+s.id]=true; });
+  if(!N2.me)return; const uid=svPushUid();await o1PushLesen();if(uid!==svPushUid()||window.__svbcOut)return;const L=o1L(), neu={}; o1Schritte().forEach(s=>{ if(s.id==='app'||s.id==='push')return;let ok=false; try{ ok=!!s.ok(); }catch(e){} if(ok&&!L['s:'+s.id])neu['s:'+s.id]=true; });
   const st=o1Stand(); if(st.fertig===st.alle&&!L.fertig)neu.fertig=true;
   if(Object.keys(neu).length)await o1Setzen(neu);
 }
@@ -34582,12 +34771,9 @@ async function at93Links(k){
    Beta 0.99.9 · Willkommen beim ersten Start (Albert, 12.11.2026)
    „Wenn die jemand installiert, soll es ein Onboarding geben … alle Berechtigungen, die wir brauchen, gleich mit einholen.
     Auch wegen Push-Nachrichten, die sind ja super wichtig für uns.“
-   Ein kurzer Ablauf über den ganzen Bildschirm, einmal je Person: Begrüßung, Mitteilungen erlauben (erst erklären, dann fragt
-   das Handy), im Browser der Hinweis auf den Startbildschirm, fertig. Danach übernimmt „Deine ersten Schritte“ (svm52.js).
-   Gemerkt wird es bei der Person (lernen_setzen, Schlüssel w:fertig), nicht im Gerät. Mikrofon fragt die Store-App erst ab
-   der nächsten Fassung ab, die Berechtigung fehlt in Build 4 noch.
+   Die Begrüßung gehört zum Vereinskonto. Installation und Mitteilungen werden je Gerät geprüft.
    ===================================================================== */
-const W94 = { i:0, offen:false, S:[] };
+const W94 = { i:0, offen:false, S:[], push:'off', key:'', kurz:false, laedt:false };
 function w94Css(){ if(document.getElementById('svm94css')) return; const s = document.createElement('style'); s.id = 'svm94css';
   s.textContent = `#w94{position:fixed;inset:0;z-index:9000;background:var(--bg,#05070c);color:var(--ink,#eef2fb);display:flex;flex-direction:column;padding:calc(22px + env(safe-area-inset-top,0px)) 22px calc(22px + env(safe-area-inset-bottom,0px));overflow:auto;
   background-image:radial-gradient(120% 55% at 50% -10%,rgba(47,107,255,.28),transparent 60%)}
@@ -34599,21 +34785,29 @@ function w94Css(){ if(document.getElementById('svm94css')) return; const s = doc
 #w94 ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}#w94 li{display:flex;gap:10px;color:var(--ink2,#a9b3c7)}#w94 li b{color:var(--ink,#eef2fb)}
 #w94 li::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--brand2,#5b9bff);margin-top:9px}
 #w94 .w-akt{display:grid;gap:10px;margin-top:6px}#w94 .btn{min-height:54px;font-size:16.5px;justify-content:center}
-#w94 .w-leise{background:none;border:0;color:var(--ink2,#a9b3c7);font:inherit;padding:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#w94 .w-leise{background:none;border:0;min-height:44px;color:var(--ink2,#a9b3c7);font:inherit;padding:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #w94 .w-ok{color:#3ecf8e;font-weight:650}
 @media (prefers-reduced-motion:no-preference){#w94 .w-in{animation:w94rein .3s cubic-bezier(.2,.7,.2,1) both}@keyframes w94rein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}`;
   document.head.appendChild(s); }
 function w94Nativ(){ try{ return !!(typeof SVN !== 'undefined' && SVN.nativ); }catch(e){ return false; } }
 function w94Schritte(){
   const me = (typeof SVU !== 'undefined' && SVU) || {}, vn = String(me.name || '').split(' ')[0];
-  const S = [{ id:'hallo', bild:'\u{1F44B}', t:`Schön, dass du dabei bist${vn ? ', ' + vn : ''}!`, x:'Das ist die App des SV/BSC. In einer Minute ist alles eingerichtet.', hand:true,
-    punkte:[['Zusagen mit einem Tipp', 'Training und Spiel beantwortest du direkt in der Mitteilung.'], ['Deine Aufgaben', 'Was für dich ansteht, steht oben auf der Startseite.'], ['Alles an einem Ort', 'Termine, Helferplan und Neuigkeiten aus dem Verein.']], los:'Los geht es' }];
-  S.push({ id:'push', bild:'\u{1F514}', t:'Mitteilungen erlauben', x:'Darüber kommen Trainingsabfragen, Erinnerungen und deine Aufgaben. Ohne Mitteilungen verpasst du das Wichtigste. Wir schicken nur, was dich betrifft.',
-    hinweis: (typeof i1IOS === 'function' && i1IOS() && !w94Nativ() && typeof i1App === 'function' && !i1App()) ? 'Auf dem iPhone gehen Mitteilungen im Browser erst, wenn die App auf dem Startbildschirm liegt. Das kommt im nächsten Schritt.' : 'Gleich fragt dein Handy nach. Bitte „Erlauben“ antippen.',
-    los:'Mitteilungen erlauben', aktion:'push', spaeter:'Später' });
-  if(W94.store) S.push({ id:'store', bild:'\u{1F4F2}', t:'Hol dir die echte App', x:(W94.store==='ios-store'?'Über den App Store kommt SVBSC aufs iPhone.':W94.store === 'ios' ? 'Über TestFlight kommt sie aufs iPhone.' : 'Über Google Play kommt sie aufs Handy.') + ' Melde dich dort mit deinem bisherigen Vereinszugang an.', los:'App holen', aktion:'store', spaeter:'Später' });
-  else if(!w94Nativ() && typeof i1App === 'function' && !i1App()) S.push({ id:'app', bild:'\u{1F4F2}', t:'Auf den Startbildschirm', x:'So startet die Sportzentrale wie eine richtige App und bleibt angemeldet.', los:'Zeig mir, wie', aktion:'app', spaeter:'Später' });
-  S.push({ id:'fertig', bild:'✅', t:'Fertig. Du bist startklar.', x:'Oben auf der Startseite steht, was für dich ansteht. Unter „Deine ersten Schritte“ findest du einen kurzen Rundgang.', los:'Zur Startseite' });
+  const S = W94.kurz||W94.mobilAuto?[]:[{ id:'hallo', bild:'', t:`Schön, dass du dabei bist${vn ? ', ' + vn : ''}!`, x:'Hier findest du deine Termine und antwortest auf Trainingsabfragen.', hand:true,
+    punkte:[['Zusagen mit einem Tipp', 'Deine Antwort landet direkt beim Trainer.'], ['Deine Aufgaben', 'Offene Anfragen findest du unter Start.']], los:'Los geht es' }];
+  const mobil=!!s114Geraet(), installiert=w94Nativ()||i1App();
+  if(W94.store==='android-hilfe')S.push({id:'store',t:'SVBSC auf dein Android-Handy',x:'Hier siehst du, wie du die Android-App des Vereins bekommst.',los:'Installationsweg öffnen',aktion:'store',spaeter:'Später'});
+  else if(W94.store)S.push({id:'store',bild:'',t:W94.store==='android'?'SVBSC auf dein Android-Handy':'SVBSC auf dein iPhone',
+    x:(W94.store==='android'?'Öffne den Vereinstest bei Google Play.':W94.store==='ios'?'Öffne den Vereinstest über TestFlight.':'Hol dir SVBSC im App Store.')+' Melde dich anschließend mit deinem Vereinszugang an.',
+    los:W94.store==='android'?'Zu Google Play':W94.store==='ios'?'Zu TestFlight':'Zum App Store',aktion:'store',spaeter:'Später'});
+  else if(mobil&&!installiert)S.push({id:'app',bild:'',t:'SVBSC auf den Startbildschirm',
+    x:i1IOS()?'Öffne SVBSC in Safari. Tippe auf Teilen und wähle „Zu Home-Bildschirm hinzufügen“. Falls angeboten, aktiviere „Als Web-App öffnen“.':'Öffne im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“.',
+    hinweis:'Öffne danach das Vereinssymbol. Dort kannst du die Mitteilungen für Training und Spiel einschalten.',los:'Verstanden'});
+  if((installiert||!mobil)&&W94.push!=='on')S.push({id:'push',bild:'',t:'Mitteilungen erlauben',
+    x:'So erreichen dich Trainingsabfragen, kurzfristige Änderungen und Erinnerungen auf diesem Gerät.',
+    hinweis:W94.push==='denied'?svPushHinweis():W94.push==='unsupported'?'Dieses Gerät unterstützt hier keine Mitteilungen. Deine Termine findest du in der Vereins-App.':W94.push==='unknown'?'Der Status ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.':'Tippe auf „Mitteilungen erlauben“ und bestätige die Nachfrage auf deinem Gerät.',
+    los:W94.push==='unsupported'?'Weiter':W94.push==='denied'||W94.push==='unknown'?'Status prüfen':'Mitteilungen erlauben',
+    aktion:W94.push==='unsupported'?null:W94.push==='denied'||W94.push==='unknown'?'status':'push',spaeter:W94.push==='unsupported'?null:'Später'});
+  if(!W94.mobilAuto)S.push({id:'fertig',bild:'',t:'Deine Vereins-App',x:'Unter Start siehst du deine offenen Anfragen. Alle Trainings- und Spieltermine findest du im Kalender.',los:'Zur Startseite'});
   return S;
 }
 function w94Zeig(){
@@ -34621,27 +34815,40 @@ function w94Zeig(){
   if(!s){ if(el) el.remove(); W94.offen = false; document.body.classList.remove('w94-offen'); return; }
   if(!el){ el = document.createElement('div'); el.id = 'w94'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Willkommen'); document.body.appendChild(el); }
   el.innerHTML = `<div class="w-in" data-w="${svEsc(s.id)}"><div class="w-sch">${W94.S.map((_, i) => `<i class="${i <= W94.i ? 'an' : ''}"></i>`).join('')}</div>
-    ${s.hand && window.SVBC && SVBC.hand ? `<div class="w-bild hand">${SVBC.hand('willkommen', { delay:.2, label:'Willkommen' })}</div>` : `<div class="w-bild" aria-hidden="true">${s.bild}</div>`}<h2 tabindex="-1">${svEsc(s.t)}</h2><p>${svEsc(s.x)}</p>
+    ${s.hand && window.SVBC && SVBC.hand ? `<div class="w-bild hand">${SVBC.hand('willkommen', { delay:.2, label:'Willkommen' })}</div>` : ''}<h2 tabindex="-1">${svEsc(s.t)}</h2><p>${svEsc(s.x)}</p>
     ${s.punkte ? `<ul>${s.punkte.map(p => `<li><span><b>${svEsc(p[0])}.</b> ${svEsc(p[1])}</span></li>`).join('')}</ul>` : ''}
-    ${s.hinweis ? `<p style="font-size:14.5px">${svEsc(s.hinweis)}</p>` : ''}<p class="w-ok" id="w94ok" hidden></p>
-    <div class="w-akt"><button type="button" class="btn" id="w94los">${svEsc(s.los)}</button>${s.spaeter ? `<button type="button" class="w-leise" id="w94sp">${svEsc(s.spaeter)}</button>` : ''}</div></div>`;
+    ${s.hinweis ? `<p style="font-size:14.5px">${svEsc(s.hinweis)}</p>` : ''}<p class="w-ok" id="w94ok" role="status" hidden></p>
+    <div class="w-akt">${s.aktion==='store'?`<a class="btn" id="w94los" href="${svEsc(s114Link(W94.store))}" target="_blank" rel="noopener">${svEsc(s.los)}</a>`:`<button type="button" class="btn" id="w94los">${svEsc(s.los)}</button>`}${s.spaeter ? `<button type="button" class="w-leise" id="w94sp">${svEsc(s.spaeter)}</button>` : ''}</div></div>`;
   const weiter = () => { W94.i++; if(W94.i >= W94.S.length) w94Ende(); else w94Zeig(); };
   el.querySelector('#w94los').onclick = async ev => { const b = ev.currentTarget;
-    if(s.aktion === 'push'){ b.disabled = true; b.textContent = 'Einen Moment …'; let an = false;
-      try{ an = !!(await svPushOn()); }catch(e){ an = false; }
-      try{ if(an && typeof o1Setzen === 'function'){ await o1Setzen({ 's:push':true }); if(typeof N2 !== 'undefined' && N2.me) N2.me.push = true; } }catch(e){}
-      try{ if(typeof n2Ev === 'function') n2Ev(an ? 'a:willkommen:push_an' : 'a:willkommen:push_aus'); }catch(e){}
-      if(an){ const o = el.querySelector('#w94ok'); o.hidden = false; o.textContent = '✓ Mitteilungen sind an.'; b.disabled = false; b.textContent = 'Weiter'; s.aktion = null; return; }
-      b.disabled = false; b.textContent = 'Weiter'; s.aktion = null; const o = el.querySelector('#w94ok'); o.hidden = false; o.style.color = 'inherit';
-      o.textContent = 'Noch nicht eingeschaltet. Du kannst es jederzeit unter Mein Konto nachholen.'; return; }
-    if(s.aktion === 'store'){ s.aktion = null; try{ window.open(s114Link(W94.store), '_blank', 'noopener'); }catch(e){} b.textContent = 'Weiter'; return; }
-    if(s.aktion === 'app'){ s.aktion = null; try{ if(typeof I1 !== 'undefined') I1.gezeigt = false; el.style.display = 'none'; await i1Zeigen('app'); }catch(e){} el.style.display = ''; b.textContent = 'Weiter'; return; }
+    if(s.aktion==='store'){ if(W94.mobilAuto){weiter();return;}const sp=el.querySelector('#w94sp');if(sp)sp.textContent='Weiter';return; }
+    if(s.aktion==='push'||s.aktion==='status'){
+      b.disabled=true;const skip=el.querySelector('#w94sp');if(skip)skip.disabled=true;
+      const o=el.querySelector('#w94ok');o.hidden=true;
+      try{
+        if(s.aktion==='push')await svPushOn(false);
+        W94.push=await svPushState();
+      }catch(e){W94.push='unknown';}
+      if(!el.isConnected||el.querySelector('#w94los')!==b)return;
+      const an=W94.push==='on';
+      if(an){
+        if(W94.mobilAuto){weiter();return;}
+        s.aktion=null;b.textContent='Weiter';o.textContent='Mitteilungen sind auf diesem Gerät an.';if(skip)skip.hidden=true;
+      }else{
+        s.aktion=W94.push==='off'?'push':W94.push==='unsupported'?null:'status';
+        b.textContent=s.aktion==='push'?'Erneut einschalten':s.aktion==='status'?'Status prüfen':'Weiter';
+        o.textContent=W94.push==='denied'?svPushHinweis():W94.push==='unknown'?'Der Status konnte nicht bestätigt werden. Prüfe die Verbindung und versuche es erneut.':W94.push==='unsupported'?'Dieses Gerät unterstützt hier keine Mitteilungen.':'Mitteilungen sind noch aus. Du kannst es erneut versuchen oder später unter „Mein Konto“ einschalten.';
+      }
+      o.hidden=false;o.style.color=an?'':'inherit';b.disabled=false;if(skip)skip.disabled=false;return;
+    }
     weiter(); };
   const sp = el.querySelector('#w94sp'); if(sp) sp.onclick = weiter;
   try{ el.querySelector('h2').focus({ preventScroll:true }); }catch(e){}
 }
 async function w94Ende(){ const el = document.getElementById('w94'); if(el) el.remove(); W94.offen = false; document.body.classList.remove('w94-offen');
-  try{ if(typeof o1Setzen === 'function') await o1Setzen({ 'w:fertig':true, 'w:am':Date.now(), 'w:wo':w94Nativ() ? 'store' : 'web' }); }catch(e){}
+  if(window.__svbcOut||W94.uid!==SVU.id)return;
+  try{if(W94.key)localStorage.setItem(W94.key,'1');}catch(e){}
+  try{ if(!W94.kurz&&typeof o1Setzen === 'function') await o1Setzen({ 'w:fertig':true, 'w:am':Date.now(), 'w:wo':w94Nativ() ? 'store' : 'web' }); }catch(e){}
   try{ if(typeof o1Karte === 'function') o1Karte(); }catch(e){} }
 async function w94Start(force){
   if(W94.offen) return; if(typeof SVU === 'undefined' || !SVU || !SVU.id) return;
@@ -34650,10 +34857,25 @@ async function w94Start(force){
   let me = null; try{ if(typeof n2Meine === 'function') me = await n2Meine(); }catch(e){}
   if(!force && (!me || typeof me.lernen !== 'object' || me.lernen === null)){ W94.versuch = (W94.versuch || 0) + 1; if(W94.versuch <= 3) setTimeout(() => { try{ n2Meine(true).then(() => w94Start()); }catch(e){} }, 4000); return; }
   const L = (typeof o1L === 'function' && o1L()) || {};
-  if(!force && L['w:fertig']) return;
-  if(!force && (document.querySelector('#overlay.open') || document.getElementById('svnSperre'))) { setTimeout(() => w94Start(), 4000); return; }
-  try{ W94.store = (typeof s114Offen === 'function') ? await s114Offen() : ''; }catch(e){ W94.store = ''; }
-  w94Css(); W94.S = w94Schritte(); W94.i = 0; W94.offen = true; document.body.classList.add('w94-offen'); w94Zeig();
+  const installiert=w94Nativ()||i1App(), mobil=!!s114Geraet();
+  const key='sv_w94_eingerichtet:'+SVU.id+':'+(w94Nativ()?'nativ':installiert?'pwa':'browser');
+  let gesehen=false;try{gesehen=localStorage.getItem(key)==='1';}catch(e){}
+  if(!force&&((L['w:fertig']&&!mobil)||gesehen))return;
+  if(!force&&document.querySelector('#overlay.open, #svnSperre, dialog[open]')){setTimeout(()=>w94Start(),4000);return;}
+  if(W94.offen||W94.laedt)return;
+  W94.laedt=true;
+  const uid=SVU.id;
+  try{
+    W94.kurz=!!L['w:fertig']&&!force; W94.mobilAuto=mobil&&!force; W94.key=key; W94.uid=uid;
+    W94.store=W94.mobilAuto&&installiert?'':typeof s114Offen==='function'?await s114Offen():'';
+    if(!W94.store&&!installiert&&s114Geraet()==='android')W94.store='android-hilfe';
+    W94.push=(installiert||!mobil)?await svPushState():'ios-install';
+    if(typeof SVU==='undefined'||SVU?.id!==uid)return;
+    if(W94.mobilAuto&&installiert&&(W94.push==='on'||W94.push==='unsupported')){await w94Ende();return;}
+    if(!force&&document.querySelector('#overlay.open, #svnSperre, dialog[open]')){setTimeout(()=>w94Start(),4000);return;}
+    w94Css();W94.S=w94Schritte();W94.i=0;W94.offen=true;
+    document.body.classList.add('w94-offen');w94Zeig();
+  }finally{W94.laedt=false;}
 }
 if(typeof svCockpit === 'function'){ const _ck94 = svCockpit; let einmal = false; svCockpit = function(){ const r = _ck94.apply(this, arguments); if(!einmal){ einmal = true; setTimeout(() => { try{ w94Start(); }catch(e){} }, 1800); } return r; }; }
 
@@ -38132,9 +38354,10 @@ if(/^#zugang=/.test(ZH_START)) zhAusAdresse(ZH_START);
    ===================================================================== */
 const S114_APPLE='https://apps.apple.com/de/app/id6833882593';
 const ST114 = { d:null, am:0, l:null };
-function s114Geraet(){ try{ const ua = navigator.userAgent || ''; if(/iPhone|iPod/.test(ua)) return 'ios'; if(/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; if(/Android/.test(ua)) return 'android'; }catch(e){} return null; }
+function s114Geraet(){ try{ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.system(); const ua = navigator.userAgent || ''; if(/iPhone|iPod/.test(ua)) return 'ios'; if(/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; if(/Android/.test(ua)) return 'android'; }catch(e){} return null; }
 function s114Nativ(){ try{ return !!(typeof SVN !== 'undefined' && SVN.nativ); }catch(e){ return false; } }
 async function s114Stand(){
+  if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.status();
   if(ST114.d && Date.now() - ST114.am < 10 * 60000) return ST114.d;
   if(ST114.l) return ST114.l;
   ST114.l = (async () => { try{ if(!(typeof SVB !== 'undefined' && SVB.sb)) return ST114.d; const {data,error}=await SVB.sb.rpc('app_test_stand'); if(error) throw error; if(data && typeof data === 'object'){ ST114.d = data; ST114.am = Date.now(); } }catch(e){} return ST114.d; })();
@@ -38145,11 +38368,12 @@ async function s114Offen(){
   if(s114Nativ()) return '';
   const g = s114Geraet(); if(!g) return '';
   const d = await s114Stand(); if(!d) return '';
+  if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.storeWeg(g,d);
   if(g === 'ios' && d.iosStore)return 'ios-store';
-  if(g === 'ios') return (d.ios === 'offen' && d.testflight) ? 'ios' : '';
+  if(g === 'ios') return '';
   return (d.android === 'offen' && d.gruppe) ? 'android' : '';
 }
-function s114Link(g){ if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
+function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='ios-pwa'||g==='android-hilfe')return 'test.html?geraet='+(g==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
 function s114Zu(g){ try{ const t = +localStorage.getItem('sv_store_zu:' + g) || 0; return Date.now() < t; }catch(e){ return false; } }
 function s114Merk(g, tage){ try{ localStorage.setItem('sv_store_zu:' + g, String(Date.now() + tage * 864e5)); }catch(e){} }
 async function s114Karte(){
@@ -38160,18 +38384,52 @@ async function s114Karte(){
     const art=s114Nativ()?'nativ':navigator.standalone||matchMedia('(display-mode: standalone)').matches?'pwa':'browser';
     void SVB.sb.rpc('ios_einstieg',{p_art:art}).then(r=>{if(r.error)ST114.konto=null;},()=>{ST114.konto=null;});
   }
-  const g = ok ? await s114Offen() : '';
-  let k = document.getElementById('appStore');   // erst nach dem Warten suchen, sonst legen zwei gleichzeitige Läufe zwei Karten an
-  if(!g || s114Zu(g)){ if(k) k.remove(); return; }
-  if(!k){ k = document.createElement('section'); k.id = 'appStore'; k.className = 'card s114-karte'; k.setAttribute('aria-label', 'Die echte App'); home.appendChild(k); }
-  const store = g==='ios-store'?'App Store':g==='ios'?'TestFlight':'Google Play';
-  const html = `<div class="s114-kopf"><img src="icon-192.png" alt="" width="44" height="44"><div><b>SVBSC auf deinem Handy</b>
-    <small>${g==='ios-store'?'Für dein iPhone im App Store':g==='ios'?'Aufs iPhone über TestFlight':'Für Android bei Google Play'}.</small></div></div>
-    <p class="s114-p">Dein Zugang bleibt derselbe. Melde dich in der App einfach mit deiner E-Mail an. Der Browser geht weiter wie bisher.</p>
-    <div class="s114-akt"><a class="btn" href="${svEsc(s114Link(g))}" data-s114="los">App über ${store} holen</a><button type="button" class="btn ghost" data-s114="spaeter">Später</button></div>`;
-  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
-    const sp = k.querySelector('[data-s114="spaeter"]'); if(sp) sp.onclick = () => { s114Merk(g, 14); k.remove(); };
-    const lo = k.querySelector('[data-s114="los"]'); if(lo) lo.onclick = () => { try{ if(typeof n2Ev === 'function') n2Ev('a:store:holen:' + g); }catch(e){} }; }
+  const os=s114Geraet(), id=ok&&SVU.id;
+  const lauf=(ST114.lauf||0)+1;ST114.lauf=lauf;
+  const installiert=s114Nativ()||svStandalone();
+  let weg=ok&&os?await s114Offen():'';
+  if(!weg&&ok&&os&&!installiert)weg=os==='ios'?'ios-pwa':'android-hilfe';
+  if(weg&&s114Zu(weg))weg='';
+  let zustand='';
+  if(ok&&os&&installiert&&!weg){
+    try{zustand=await svPushState();}catch(e){zustand='unknown';}
+    if(zustand==='on')zustand='';
+  }
+  if(ST114.lauf!==lauf||id!==(typeof SVU!=='undefined'&&SVU&&SVU.id))return;
+  let k=document.getElementById('appStore');
+  if(!weg&&!zustand){k?.remove();return;}
+  if(!k){k=document.createElement('section');k.id='appStore';k.className='card s114-karte';home.appendChild(k);}
+  const titel=weg?'SVBSC auf deinem Handy':'Mitteilungen auf diesem Handy';
+  let inhalt,aktionen;
+  if(weg){
+    const labels={'ios-store':'Im App Store öffnen',android:'Android-App über Google Play holen','ios-pwa':'Installation auf dem iPhone ansehen','android-hilfe':'Installationsweg öffnen'};
+    const texte={'ios-store':'Installiere SVBSC und nutze deinen bisherigen Vereinszugang.',android:'Öffne die Anleitung zum geschlossenen Google-Play-Test. In der App gilt dein bisheriger Zugang.','ios-pwa':'Öffne die Seite in Safari. Tippe auf Teilen und auf „Zu Home-Bildschirm hinzufügen“. Starte danach über das Vereinssymbol.','android-hilfe':'Hier findest du den aktuellen Installationsweg für dein Android-Handy.'};
+    const ziel=s114Link(weg);
+    inhalt=texte[weg];
+    aktionen='<a class="btn" href="'+svEsc(ziel)+'" data-s114="los" target="_blank" rel="noopener">'+labels[weg]+'</a><button type="button" class="btn ghost" data-s114="spaeter">Später</button>';
+    if(weg==='android')aktionen+='<a class="btn ghost" href="https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc" target="_blank" rel="noopener">Schon Tester? Direkt zum Play Store</a>';
+  }else{
+    inhalt=zustand==='denied'?svPushHinweis():zustand==='unsupported'?(os==='ios'?'Push auf dem iPhone braucht iOS 16.4 oder neuer und das Vereinssymbol auf dem Home-Bildschirm.':'Diese App-Version unterstützt hier keine Mitteilungen. Prüfe, ob ein Update verfügbar ist.'):zustand==='unknown'?'Der Mitteilungsstatus lässt sich gerade nicht abrufen. Prüfe deine Verbindung und versuche es erneut.':'Schalte Push ein, damit Trainingsabfragen und Terminänderungen direkt auf diesem Handy ankommen.';
+    const aktivieren=zustand==='off';
+    aktionen='<button type="button" class="btn" data-s114="'+(aktivieren?'push':'pruefen')+'">'+(aktivieren?'Mitteilungen einschalten':'Status erneut prüfen')+'</button>';
+  }
+  k.setAttribute('aria-label',titel);
+  const html='<div class="s114-kopf"><img src="icon-192.png" alt="" width="44" height="44"><b>'+titel+'</b></div><p class="s114-p">'+svEsc(inhalt)+'</p><div class="s114-akt">'+aktionen+'</div><p class="s114-p" data-s114-feedback role="status"></p>';
+  if(k.dataset.h===html)return;
+  k.dataset.h=html;k.innerHTML=html;
+  const spaeter=k.querySelector('[data-s114=spaeter]');
+  if(spaeter)spaeter.onclick=()=>{s114Merk(weg,14);void s114Karte();};
+  const aktiv=k.querySelector('[data-s114=push],[data-s114=pruefen]');
+  if(aktiv)aktiv.onclick=async()=>{
+    aktiv.disabled=true;
+    const meldung=k.querySelector('[data-s114-feedback]');
+    try{
+      if(aktiv.dataset.s114==='push')meldung.textContent=await svPushOn(false)?'Mitteilungen sind eingeschaltet.':'Prüfe die Freigabe auf diesem Gerät.';
+      else meldung.textContent='Status geprüft.';
+    }catch(e){meldung.textContent='Die Einrichtung ist offen. Prüfe deine Verbindung und versuche es erneut.';}
+    finally{aktiv.disabled=false;await s114Karte();}
+  };
+  const los=k.querySelector('[data-s114=los]');if(los)los.onclick=()=>{try{if(typeof n2Ev==='function')n2Ev('a:store:holen:'+weg);}catch(e){}};
 }
 if(typeof renderHome === 'function'){ const _rh114 = renderHome; renderHome = function(){ const r = _rh114.apply(this, arguments); try{ s114Karte(); }catch(e){} return r; }; }
 
@@ -38185,7 +38443,9 @@ if(typeof svzInhalt==='function'){
   };
 }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n"; document.head.appendChild(s); }catch(e){} })();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.getElementById('appStore'))void s114Karte();});
+
+(function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n\n.s114-karte [data-s114-feedback]:empty{display:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.54 · Das Menü „Mehr“ nach Bereichen, als Ordner
    Albert, 16.11.2026: „Eine schlanke App, nur was wirklich notwendig ist. Die Bereiche wie im Konzept, und wenn man mehr will, geht man in
@@ -46803,24 +47063,39 @@ if(SVN.nativ){
   // ---------- Mitteilungen über APNs/FCM ----------
   const PN=()=>SVN.plug.PushNotifications;
   svPushState=async function(){ const P=PN(); if(!P)return 'unsupported';
-    try{ const p=await P.checkPermissions(); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'off'; }
-    const t=svnLs('sv_push_token'); if(!t)return 'off';
-    try{ const {data}=await SVB.sb.from('push_native').select('token').eq('token',t).maybeSingle(); return data?'on':'off'; }catch(e){ return 'off'; } };
-  svPushOn=async function(){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
-    let p=await P.checkPermissions(); if(p.receive!=='granted')p=await P.requestPermissions();
-    if(p.receive!=='granted'){ svPushHelp('denied'); return false; }
-    const token=await new Promise((ok,nein)=>{ let fertig=false; const t=setTimeout(()=>{ if(!fertig)nein(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')); },15000);
-      P.addListener('registration',r=>{ fertig=true; clearTimeout(t); ok(r.value); });
-      P.addListener('registrationError',e=>{ fertig=true; clearTimeout(t); nein(new Error('Anmelden für Mitteilungen fehlgeschlagen')); });
-      P.register(); });
-    const {error}=await SVB.sb.rpc('push_nativ_anmelden',{p_token:token,p_plattform:SVN.plattform==='ios'?'ios':'android',p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')});
-    if(error)throw new Error('Anmelden fehlgeschlagen');
-    svnLs('sv_push_token',token);
-    try{ await svPushTest(); kToast('🔔 Mitteilungen sind an. Gleich kommt eine Test-Mitteilung'); }catch(e){ kToast('🔔 Mitteilungen sind an'); }
+    try{ const p=await SVB.pushGeraet.begrenzt(P.checkPermissions(),4000); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'unknown'; }
+    const t=svnLs('sv_push_token'); if(!t||SVB.pushGeraet.gesperrt())return 'off';
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
+    try{ const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_native').select('token').eq('token',t).eq('user_id',konto.uid).maybeSingle(),6000); if(error||!svPushGueltig(konto))return 'unknown'; return data?'on':'off'; }catch(e){ return 'unknown'; } };
+  svPushOn=async function(hilfe=true){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return false;
+    let p=await P.checkPermissions();
+    if(!svPushGueltig(konto))return false;
+    if(p.receive!=='granted'&&p.receive!=='denied')p=await P.requestPermissions();
+    if(p.receive!=='granted'){ if(hilfe&&p.receive==='denied')svPushHelp('denied'); return false; }
+    if(!svPushGueltig(konto))return false;
+    if(!await SVB.pushGeraet.vorbereiten(konto))return false;
+    const listener=[];
+    let timer;
+    let token;
+    try{
+      let empfangen,fehler;
+      const antwort=new Promise((resolve,reject)=>{empfangen=resolve;fehler=reject;});
+      listener.push(await P.addListener('registration',r=>empfangen(r.value)));
+      listener.push(await P.addListener('registrationError',()=>fehler(new Error('Anmelden für Mitteilungen fehlgeschlagen'))));
+      token=await Promise.race([antwort,Promise.resolve(P.register()).then(()=>antwort),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')),15000);
+      })]);
+    }finally{
+      clearTimeout(timer);
+      for(const eintrag of listener){try{await eintrag?.remove();}catch(e){}}
+    }
+    if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,token);return false;}
+    const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
+      {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
+    if(!erledigt)return false;
+    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
     return true; };
-  svPushOff=async function(){ const t=svnLs('sv_push_token'); try{ if(t)await SVB.sb.rpc('push_nativ_abmelden',{p_token:t}); }catch(e){}
-    try{ const P=PN(); if(P&&P.unregister)await P.unregister(); }catch(e){} svnLs('sv_push_token',null);
-    kToast('🔕 Mitteilungen auf diesem Gerät ausgeschaltet'); };
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
   // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
@@ -46892,7 +47167,7 @@ function svnLoeschenDialog(){
     try{ const {data,error}=await SVB.sb.functions.invoke('admin-users',{body:{action:'selbst_loeschen',bestaetigung:'LÖSCHEN',app_url:typeof svBasis==='function'?svBasis():''}});
       let msg=data&&data.error; if(error&&!msg){ try{ msg=(await error.context.json()).error; }catch(x){} }
       if(error||!data||!data.ok)throw new Error(msg||'Das Konto konnte gerade nicht gelöscht werden.');
-      try{ if(SVN.nativ)await svPushOff(); }catch(x){}
+      try{ await SVB.vorPushAbmeldung(svPushUid(),{nurLokal:true}); }catch(x){}
       try{ await SVB.sb.auth.signOut(); }catch(x){}
       try{ localStorage.clear(); sessionStorage.clear(); }catch(x){}
       svModal('<div class="og-form"><h2>Dein Konto ist gelöscht</h2><p>Danke für deine Zeit im Team.</p></div>');
@@ -51288,12 +51563,11 @@ function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P)
     return r; }; }
 
 /* ---------- Start: nur, was eine Handlung verlangt ---------- */
-try{ HZ_SICHT.spielermin = { a:['fiLeit', 'frKarte', 'abwHome', 'fiHome', 'p696entry'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+try{ HZ_SICHT.spielermin = { a:['appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome', 'p696entry'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
 if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
 const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
 if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ let P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
   // Alles, was hier nicht ausdrücklich steht, bleibt weg: auch Karten, die erst später ein Modul anlegt
-  if(document.querySelector('#appStore [data-s114=los]')?.getAttribute('href')===S114_APPLE)P={...P,a:P.a.concat('appStore')};
   const da = new Set(P.a.concat(P.c)); if(min153FiFertig()) da.delete('fiHome');
   const home = document.getElementById('panel-home'), weg = [];
   if(home) [...home.children].forEach(x => { if(x.id && !da.has(x.id) && x.id !== 'svHello' && x.id !== 'hzAnp' && !x.classList.contains('hz-k')) weg.push(x.id); });
@@ -51470,9 +51744,6 @@ function min153Danach(){
   try{ if(svMinimal()){ const M = document.getElementById('modal'); if(M){ M.classList.add('min153-konto'); const h = M.querySelector('#n77Ueber > h4'); if(h) h.textContent = 'Rechtliches'; } } }catch(e){}
   return r; }; }
 if(typeof pskHinweis === 'function'){ const _ph153 = pskHinweis; pskHinweis = function(){ if(svMinimal()) return; return _ph153.apply(this, arguments); }; }
-if(typeof w94Schritte === 'function'){ const _ws153 = w94Schritte; w94Schritte = function(){ if(!svMinimal()) return _ws153.apply(this, arguments);
-  const st = W94.store; W94.store = ''; try{ return _ws153.apply(this, arguments); } finally { W94.store = st; } }; }
-
 /* ---------- Schalter für Admins unter Nutzer & Rollen ---------- */
 async function min153SchalterKarte(){
   const P = document.getElementById('panel-admin'); if(!P || typeof isAdmin !== 'function' || !isAdmin()) return;
@@ -51614,7 +51885,7 @@ const P696Tracker = (() => {
     const seasonEnd=challengeEnd==null?(row.until??Infinity):new Date(challengeEnd).getTime();
     return Math.min(seasonEnd,Date.parse(row.data.beginn)+86400000);
   }
-  let fixTimeout, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
+  let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
   const owner=()=>window.__svbcOut ? null : (window.__SVBC_USER?.id||window.SVBC?.user?.id);
   const memberships=new Map();
   const membershipKey=(uid,c)=>uid+'/'+c;
@@ -51630,6 +51901,22 @@ const P696Tracker = (() => {
     if(error)throw Object.assign(new Error(error.message),{code:error.code});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
+  }
+  function gpsProblem(error){
+    if(error?.code===1||error?.code==='NOT_AUTHORIZED'||error?.name==='NotAllowedError')return 'Standort gesperrt. Erlaube den genauen Standort in den App- oder Website-Einstellungen und versuche es erneut.';
+    if(error?.code==='GPS_DISABLED')return 'GPS ist ausgeschaltet. Aktiviere den Standort am Handy und tippe auf „Fortsetzen“.';
+    if(error?.code===3)return 'Noch kein GPS-Signal. Geh ins Freie und versuche es erneut.';
+    return error?.code===2?'Der Standort ist gerade nicht verfügbar. Prüfe, ob GPS eingeschaltet ist.':error?.message||'Prüfe die Standortfreigabe und versuche es erneut.';
+  }
+  async function position(){
+    if(!navigator.geolocation?.getCurrentPosition)throw new Error('Dieses Gerät stellt kein GPS bereit.');
+    const fix=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,err=>no(new Error(gpsProblem(err))),
+      {enableHighAccuracy:true,maximumAge:0,timeout:14000}));
+    const {latitude,longitude,accuracy}=fix.coords;
+    const age=Date.now()-fix.timestamp;
+    if(!E.point(latitude,longitude,accuracy,fix.timestamp,0)||accuracy>45||age>15000||age< -5000)
+      throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
+    return {latitude,longitude,accuracy};
   }
   function save() {
     if(!run)return Promise.resolve();
@@ -51695,9 +51982,15 @@ const P696Tracker = (() => {
     if((!active&&!closing)||!run)return;
     if(run.owner!==owner()){void pause('Konto gewechselt.');return;}
     const points=run.data.punkte;
-    if(!p||p[0]<(Date.parse(run.data.beginn)/1000)||p[0]>(Date.now()/1000+5)||p[0]<=(points.at(-1)?.[0]||0))return;
+    if(!p||p[0]<Math.max(Date.parse(run.data.beginn),watchStarted)/1000||p[0]>(Date.now()/1000+5)||p[0]<=(points.at(-1)?.[0]||0))return;
     if(p[0]>run.until/1000){if(!closing)void pause(limitNotice);return;}
     if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.');return;}
+    if(!points.length){
+      if(p[3]>45)return;
+      // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
+      run.data.beginn=new Date(p[0]*1000).toISOString();
+      void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
+    }
     const seg=E.segment(points.at(-1),p);points.push(p);run.preview=(run.preview||0)+(seg?.m||0);
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
     const km=Math.floor(run.preview/1000);
@@ -51719,12 +52012,10 @@ const P696Tracker = (() => {
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
         run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;await save();
-        // Ohne Verbindung bleibt der Lauf lokal und wird später geprüft.
-        void rpc('p696_starten',{c:d.id,schluessel:run.id}).catch(()=>{});
       }
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
@@ -51737,7 +52028,7 @@ const P696Tracker = (() => {
       }
       watchSignal();
       limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice);},Math.max(0,run.until-Date.now()));
-      const fail=err=>{if(gen!==generation)return;signal=err?.message||'GPS unterbrochen. Bitte prüfe die Standortfreigabe.';
+      const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
         let id;
@@ -51761,7 +52052,7 @@ const P696Tracker = (() => {
         const wid=navigator.geolocation.watchPosition(pos=>{if(gen===generation){watchSignal();record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,run.part));}},fail,{enableHighAccuracy:true,maximumAge:0,timeout:18000});
         stopWatch=()=>navigator.geolocation.clearWatch(wid);
       }
-    }catch(error){if(run)await pause('Start angehalten.');else unlock();throw error;}finally{checking=false;notify();}
+    }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
   }
   async function finish(){
     const r=run;if(!r)return;await pause();if(run!==r)return;
@@ -51816,13 +52107,25 @@ const P696Tracker = (() => {
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!bridge('BackgroundGeolocation')&&!bridge('Project696Gps'))void pause('Der Browser war im Hintergrund. Setze den Lauf fort.');});
-  return {start,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
 const P696Devices = (() => {
   const service='00001826-0000-1000-8000-00805f9b34fb', characteristic='00002acd-0000-1000-8000-00805f9b34fb';
   const native=()=>P696Tracker.bridge('BluetoothLe');
+  function deviceProblem(error){
+    const detail=String(error?.message||'');
+    if(/permission|not authorized|unauthorized/i.test(detail)||['NotAllowedError','SecurityError'].includes(error?.name))
+      return 'Bluetooth-Zugriff gesperrt. Erlaube der App Geräte in der Nähe oder prüfe die Website-Berechtigungen. Tippe danach erneut auf „Laufband verbinden“.';
+    if(/cancelled|canceled|abgebrochen|no device selected/i.test(detail))
+      return 'Kein Laufband ausgewählt. Du kannst die Geräteauswahl erneut öffnen.';
+    if(/disabled|turned off|powered off|not enabled/i.test(detail))
+      return 'Bluetooth ist ausgeschaltet. Schalte es am Handy ein und versuche es erneut.';
+    if(error?.name==='NotSupportedError'||/not available|not supported/i.test(detail))
+      return 'Bluetooth steht hier nicht zur Verfügung. Du kannst unter „Sportuhr“ eine Trainingsdatei importieren.';
+    return 'Kein FTMS-Laufband verbunden. Schalte das Laufband ein, bleib in seiner Nähe und versuche es erneut.';
+  }
   async function connect(onValue,onDisconnect){
     const plugin=native();
     if(plugin){
@@ -51855,7 +52158,8 @@ const P696Devices = (() => {
       await ch.startNotifications();return close;
     }catch(e){close();throw e;}
   }
-  return {available:()=>!!native()||!!navigator.bluetooth,connect};
+  return {available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
+    connect:(onValue,onDisconnect)=>connect(onValue,onDisconnect).catch(error=>{throw new Error(deviceProblem(error));})};
 })();
 
 /* Live-Nähe ist eine freiwillige, vorläufige Anzeige. Der Server wertet nur abgeschlossene Läufe. */
@@ -52367,7 +52671,7 @@ const P696 = (() => {
     return window.P696RunMap?.render(points,{theme:'dark',height:218,trackColor:trailColor(),...options})||'';
   }
   function sourcePicker(){
-    const choices=[['gps','Handy-GPS'],['uhr','Sportuhr'],...(activePeriod(d)&&P696Devices.available()?[['band','Laufband']]:[])];
+    const choices=[['gps','Handy-GPS'],['uhr','Sportuhr'],...(activePeriod(d)?[['band','Laufband']]:[])];
     if(!choices.some(([id])=>id===source))source='gps';
     return '<div class="p696-source" role="group" aria-label="Laufquelle">'+choices.map(([id,label])=>'<button type="button" aria-pressed="'+(source===id)+'" data-go="quelle/'+id+'">'+label+'</button>').join('')+'</div>';
   }
@@ -52381,38 +52685,35 @@ const P696 = (() => {
   }
   function gpsSetup(){
     const native=T.bridge('Project696Gps')||T.bridge('BackgroundGeolocation');
-    const canCheck=typeof navigator.geolocation?.getCurrentPosition==='function';
+    const canCheck=!native&&typeof navigator.geolocation?.getCurrentPosition==='function';
     const text=native?'Während der Aufzeichnung kann dein Gerät auch bei gesperrtem Display messen.':'Lass die App und das Display beim Laufen geöffnet. Im Hintergrund pausiert der Browser.';
     const map=startFix?'<div class="p696-map-frame">'+runMap([startFix],{live:true})+'</div>':'';
     return '<section class="p696-start-card"><div class="p696-kicker">GPS einrichten</div><h3>'+ (startFix?'Startpunkt gefunden':'Dein Startpunkt')+'</h3>'+
-      '<p>'+esc(startFix?text:'Du kannst den Standort im Freien prüfen. Die Aufzeichnung beginnt erst, wenn du den Lauf startest.')+'</p>'+
+      '<p>'+esc(native?'Beim ersten Lauf fragt dein Handy nach dem genauen Standort. Die Wertung beginnt mit dem ersten GPS-Punkt.':canCheck?'Die App braucht deinen genauen Standort. Mit „Standort prüfen“ kannst du den Empfang testen, bevor du losläufst.':'Dieses Gerät stellt kein GPS bereit. Über „Sportuhr“ kannst du eine Trainingsdatei importieren.')+'</p>'+
       '<div id="p696fix" role="status">'+esc(fixMessage)+'</div>'+map+'<div class="p696-actions">'+
       (!startFix&&canCheck?'<button type="button" class="p696-btn primary" data-go="standort" '+(fixPending?'disabled':'')+'>'+(fixPending?'Standort wird gesucht …':'Standort prüfen')+'</button>':'')+
-      action('start','GPS-Lauf starten',!!startFix||!canCheck)+'</div>'+(!startFix?'<small>'+esc(text)+'</small>':'')+'</section>'+courseGuide();
+      (canCheck||native?action('start','GPS-Lauf starten',!!startFix||!!native):'')+'</div>'+(canCheck||native?'<small>'+esc(text)+'</small>':'')+'</section>'+courseGuide();
   }
   function devicesForSource(){
-    if(source==='band')return section('Bluetooth-Laufband','<p>Schalte das Laufband ein und halte das Handy in Reichweite. Die App übernimmt die am Gerät gemessene Distanz.</p>'+action('band','Laufband verbinden',true));
-    return section('Lauf von der Uhr','<p>Wähle ein aufgezeichnetes Lauftraining. Die Vereinsleitung prüft den Import vor der Wertung.</p>'+
+    if(source==='band')return section('Bluetooth-Laufband',P696Devices.available()?
+      '<p>Schalte Bluetooth und das Laufband ein. Tippe auf „Laufband verbinden“, erlaube den Gerätezugriff und wähle dein Laufband. Es muss Distanz über FTMS übertragen.</p>'+action('band','Laufband verbinden',true):
+      '<p>In dieser App-Version oder diesem Browser ist die Bluetooth-Kopplung nicht verfügbar. Hast du das Training mit der Uhr aufgezeichnet, kannst du es als GPX- oder TCX-Datei importieren.</p>'+action('quelle/uhr','Zum Dateiimport',true));
+    return section('Lauf von der Uhr','<p>'+(T.bridge('Project696Health')?'Synchronisiere deine Uhr zuerst mit Apple Health oder Health Connect. Beim ersten Import gibst du der Vereins-App Lesezugriff auf deine Lauftrainings.':'Exportiere das Lauftraining aus deiner Uhren-App als GPX- oder TCX-Datei und wähle es hier aus.')+'</p>'+
       (T.bridge('Project696Health')?action('health','Läufe von der Uhr holen',true)+(autoOption(me(),d.id)?action('autoaus','Automatischen Uhrenimport ausschalten'):''):'')+
       '<label>Eigene Trainingsdatei (GPX oder TCX)<input type="file" name="datei" accept=".gpx,.tcx"></label>'+action('datei','Trainingsdatei übernehmen'));
   }
-  function checkLocation(){
+  async function checkLocation(){
     if(fixPending)return;
     const token=++fixRequest,uid=me(),challenge=d.id;
     fixMessage='Suche einen genauen GPS-Punkt …';fixPending=true;render();
-    const settle=(point,note)=>{
-      if(token!==fixRequest||viewOwner!==uid||me()!==uid||!dlg.open||d?.id!==challenge)return;
-      fixMessage=note;startFix=point;fixPending=false;
-      if(tab==='lauf'&&source==='gps'&&!T.state().run){render();dlg.querySelector('[data-go="'+(point?'start':'standort')+'"]')?.focus({preventScroll:true});}
-    };
+    let point=null,note;
     try{
-      navigator.geolocation.getCurrentPosition(fix=>{
-        const {latitude,longitude,accuracy}=fix.coords;
-        if(!E.point(latitude,longitude,accuracy,fix.timestamp,0)||accuracy>45){settle(null,'Das GPS-Signal ist noch ungenau. Versuche es draußen erneut.');return;}
-        settle([latitude,longitude],'Standort auf etwa '+Math.round(accuracy)+' m genau.');
-      },err=>settle(null,err.code===1?'Standort gesperrt. Erlaube den Zugriff in den App- oder Website-Einstellungen.':err.code===3?'Noch kein GPS-Signal. Geh ins Freie und versuche es erneut.':'Der Standort ist gerade nicht verfügbar.'),
-      {enableHighAccuracy:true,maximumAge:0,timeout:14000});
-    }catch{settle(null,'Dieses Gerät kann den Standort gerade nicht prüfen.');}
+      const fix=await T.position();
+      point=[fix.latitude,fix.longitude];note='Standort auf etwa '+Math.round(fix.accuracy)+' m genau.';
+    }catch(error){note=error.message;}
+    if(token!==fixRequest||viewOwner!==uid||me()!==uid||!dlg.open||d?.id!==challenge)return;
+    fixMessage=note;startFix=point;fixPending=false;
+    if(tab==='lauf'&&source==='gps'&&!T.state().run){render();dlg.querySelector('[data-go="'+(point?'start':'standort')+'"]')?.focus({preventScroll:true});}
   }
   function forgetFix(){fixRequest++;fixPending=false;startFix=null;fixMessage='';}
   function tracker(){
@@ -52431,8 +52732,8 @@ const P696 = (() => {
       }
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
-    if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?'Aufzeichnung läuft':'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
-      '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+action('fertig',ended?'Lauf speichern':'Lauf beenden',ended)+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
+    if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
+      '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
     if(!run&&d.start&&Date.now()>=Date.parse(d.start)){
@@ -52771,7 +53072,7 @@ const P696 = (() => {
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden.')+'</p>'+entries+
+    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Fehlt ein Lauf, prüfe die Trainingsfreigabe in Apple Health oder Health Connect.')+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       const chosen=runs.filter((r,i)=>selected['training'+i]);
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
@@ -52961,8 +53262,18 @@ const P696 = (() => {
         try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}}
       if(cmd==='start'){
+        if(fixPending)return;
+        msg('');
         const seq=openGeneration,uid=me(),challenge=d;
         forgetFix();
+        if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')){
+          btn.textContent='Standort wird geprüft …';
+          try{await T.position();}catch(error){
+            if(seq===openGeneration&&me()===uid&&dlg.open){if(T.state().run)msg(error.message);else fixMessage=error.message;render();}
+            return;
+          }
+          if(!dlg.open||seq!==openGeneration||me()!==uid)return;
+        }
         if(!T.state().run)for(let i=3;i>0;i--){btn.textContent=String(i);await new Promise(r=>setTimeout(r,1000));if(!dlg.open||seq!==openGeneration||me()!==uid)return;}
         await T.start(challenge,{hear:!!f.hoeren,vibrate:!!f.vibrieren});
       }
@@ -53178,7 +53489,7 @@ const P696 = (() => {
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active;if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined')for(const s of Object.values(HZ_SICHT))if(Array.isArray(s.a)&&!s.a.includes('p696entry'))s.a.push('p696entry');
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}

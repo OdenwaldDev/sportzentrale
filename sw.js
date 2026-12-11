@@ -2,9 +2,9 @@
    - App-Seite: erst Netz (max. 4 s), sonst gespeicherte Version → startet auch im Funkloch
    - Icons/Wappen/Chart-Bibliothek: aus dem Speicher, im Hintergrund aufgefrischt
    - Sync (Make) und version.json laufen NIE über den Speicher */
-const BUILD = 'beta-0.99.248';
+const BUILD = 'beta-0.99.249';
 const CACHE = 'svbc-scout-' + BUILD;
-const TEILE = /*__TEILE__*/{"app":{"sha":"110347ef89d0f581ff3e1f3b83c966eff209a1a1bf4ec84630ec233b24b44566","n":6858131,"teile":[["1eeee513b7e3f9993c1da8fc",119605],["b64d9c11e30e67da2adce14c",65658],["8e6ec1bc7baeed60a6213c93",142679],["32d068bab6f20e6465911f90",63294],["c2c5ed0f20d5fc8ce0bd10bc",135056],["316f24228b3bf0ec943b4fe1",59940],["b14bbc427398d38b3eb21ad7",100056],["c01909b296f06f45cb8e235d",82508],["2cb7f39d0b484525c20d0be4",132305],["c1c4bc4b972ebfe3db50e421",55922],["01dfa892d8bc217b8013cf2e",155733],["b0713f9e80c1dcd91ba8f662",71441],["d367b63bc991016290e70f5c",90809],["07cd2c184b936cb4e212f937",208473],["a0e885bb7cd23710be4c3137",98908],["28c25fe19ab4db094ef8c026",79552],["2127804e64ecab77107ba01d",132143],["9a4d6ed6c78ef616ebca6998",55077],["00071a1d395638c1f945d920",79368],["2fc96a601d2fb14c587401f0",69602],["16fe1e257eda9a1cfcb50a71",212067],["1bde1d90ec2c3cec80c6c08e",262152],["d3d7324faa125bbd45c23a57",120104],["314c00ee3f60aaece9fbdc2b",123547],["40a0378c289bea72a80fdeb8",96659],["0d6f43dcd35ad6fe8d89f54b",152108],["5d03f969d9d676965129dc9c",69022],["820087d6a6f13f95ad4061b8",60645],["711d4a4f0b71cf939df96a3a",210372],["c977c12049b23c4bf50bf711",58709],["5f10502300aa71b58394a656",82596],["5cb35704219c3723d2d3eaad",182893],["d6fc7846d824cb5ca064df47",118911],["9e6df82054ccef1736db34e8",55867],["f2aaaeef51764f49114b8fc6",79696],["3b8f614baa966ef04ff561e6",54652],["9b5ef3f05cb48a519d988757",63631],["85ccfa17b0e4b98e5d5564e0",202163],["79bc0adaa3cce3571329c67a",94827],["10bdedc45101e02989823ecc",59296],["87db4b64c35fa535224ac8ed",95698],["62fc242cfbad7619cca195fe",262179],["8645558cf63ada38760e3993",171313],["f2346c3265ea669ec3d48d5c",71020],["54215a5e912d788b2eb5da0a",330390],["06c30844f1957d1c0d2ca4b0",49194],["bc78ee863214a6b27573a828",139903],["f058d75ec88d58f4ffaa27d5",114469],["681a83eee35a2046c62c47f9",49699],["5791370bbd20031fac4e2d1f",98707],["3cab64dfd411ea02b590da2e",140179],["0ab5ad97d4fd6fd9558196e8",149554],["38f3348a56c13fdb916a8027",58557],["85e67e0691ad7a29755a59a6",77440],["cea3cf11912bcc8de0d8240a",103920],["a79377d7a66d72a357c16e51",142844],["9bc9051c8c603342ec18e13d",61315],["4785caff28288d140c2b7b51",127427],["33a2a94a9e5926d660ef4b9a",57613],["2984c71685fb155f862a3a11",198664]]},"fest":{"vendor/supabase.js":"dff1e545f4f35bd42895cd6f","icons.js":"4e8b7d861289247d459c4de6","boot.js":"a54e790a76e14340f5fa1741","vendor/chart.umd.min.js":"81ffafe13c37e1b25793b020"}}/*__ENDE__*/;   /* vom Build: Prüfsummen, siehe „Update in Teilen“ unten */
+const TEILE = /*__TEILE__*/{"app":{"sha":"691a1312ab9be510db05f2a0218aec4ad0d5f0fc1bf3dc3fc82379969b7941f1","n":6877982,"teile":[["1eeee513b7e3f9993c1da8fc",119605],["d87026dd4d13fab9c7b16955",65658],["79cba4aa9ff6aaa1af609a1f",152747],["32d068bab6f20e6465911f90",63294],["c2c5ed0f20d5fc8ce0bd10bc",135056],["316f24228b3bf0ec943b4fe1",59940],["b14bbc427398d38b3eb21ad7",100056],["c01909b296f06f45cb8e235d",82508],["2cb7f39d0b484525c20d0be4",132305],["c1c4bc4b972ebfe3db50e421",55922],["01dfa892d8bc217b8013cf2e",155733],["b0713f9e80c1dcd91ba8f662",71441],["d367b63bc991016290e70f5c",90809],["07cd2c184b936cb4e212f937",208473],["a0e885bb7cd23710be4c3137",98908],["28c25fe19ab4db094ef8c026",79552],["2127804e64ecab77107ba01d",132143],["9a4d6ed6c78ef616ebca6998",55077],["00071a1d395638c1f945d920",79368],["2fc96a601d2fb14c587401f0",69602],["f00084e1d8fe6484e63b1554",212476],["1bde1d90ec2c3cec80c6c08e",262152],["d3d7324faa125bbd45c23a57",120104],["314c00ee3f60aaece9fbdc2b",123547],["40a0378c289bea72a80fdeb8",96659],["f49406714b7ba09b62ea9f24",153206],["5d03f969d9d676965129dc9c",69022],["820087d6a6f13f95ad4061b8",60645],["711d4a4f0b71cf939df96a3a",210372],["c977c12049b23c4bf50bf711",58709],["5f10502300aa71b58394a656",82596],["5cb35704219c3723d2d3eaad",182893],["d6fc7846d824cb5ca064df47",118911],["9e6df82054ccef1736db34e8",55867],["f2aaaeef51764f49114b8fc6",79696],["3b8f614baa966ef04ff561e6",54652],["9b5ef3f05cb48a519d988757",63631],["0b1d3eb0138cef45ac9da6fe",203836],["79bc0adaa3cce3571329c67a",94827],["10bdedc45101e02989823ecc",59296],["87db4b64c35fa535224ac8ed",95698],["dad4b0204c2f0260f625905b",180549],["94c7144175f109c6bfbcd919",255879],["f2346c3265ea669ec3d48d5c",71020],["54215a5e912d788b2eb5da0a",330390],["06c30844f1957d1c0d2ca4b0",49194],["bc78ee863214a6b27573a828",139903],["f058d75ec88d58f4ffaa27d5",114469],["681a83eee35a2046c62c47f9",49699],["5791370bbd20031fac4e2d1f",98707],["3cab64dfd411ea02b590da2e",140179],["0ab5ad97d4fd6fd9558196e8",149554],["787b64de8a0937440a14cc92",59107],["85e67e0691ad7a29755a59a6",77440],["cea3cf11912bcc8de0d8240a",103920],["a79377d7a66d72a357c16e51",142844],["003f4f80da17bc44386b4c0c",62245],["a69b9b3ea7b9a867f8d50390",129017],["877957b823221653a5627af5",58210],["2984c71685fb155f862a3a11",198664]]},"fest":{"vendor/supabase.js":"dff1e545f4f35bd42895cd6f","icons.js":"4e8b7d861289247d459c4de6","boot.js":"c6eaabc51d61aed4c7cf031e","vendor/chart.umd.min.js":"81ffafe13c37e1b25793b020"}}/*__ENDE__*/;   /* vom Build: Prüfsummen, siehe „Update in Teilen“ unten */
 const fv = p => './' + p + '?v=' + (TEILE && TEILE.fest && TEILE.fest[p] ? TEILE.fest[p].slice(0, 12) : BUILD);   /* feste Datei: Prüfsumme statt Version in der Adresse */
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-64.png', './crest.svg', './logo.png',
   './fonts/inter-var.woff2', './fonts/barlowc-700.woff2', fv('vendor/supabase.js'), fv('icons.js'), fv('boot.js'), './app.js?v=' + BUILD, fv('vendor/chart.umd.min.js')];
@@ -150,6 +150,14 @@ self.addEventListener('fetch', e => {
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 
 /* ---------- Erinnerungen (Push) ---------- */
+// Freigabe und Konto liegen getrennt vom Versionscache. Ohne bestätigte Zuordnung
+// bleiben private Inhalte auch dann geschlossen, wenn das Netz beim Abmelden abbricht.
+async function svPushFreigabe(){
+  try{const c=await caches.open('svbc-push-freigabe');
+    const r=await c.match(new URL('./__push_freigabe',self.registration.scope).href);
+    if(!r)return {alt:true};const m=await r.json();return m?.an&&m.uid&&m.id?m:null;
+  }catch(e){return null;}
+}
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
@@ -159,7 +167,16 @@ self.addEventListener('push', e => {
   // Frage mit zwei Knöpfen direkt in der Mitteilung (Beta 0.99.4, siehe 138_fragen.sql)
   if (d.frage) opts.actions = [{ action: 'ja', title: String(d.ja || 'Ja').slice(0, 30) }, { action: 'nein', title: String(d.nein || 'Nein').slice(0, 30) }];
   e.waitUntil((async () => {
-    await self.registration.showNotification(title, opts);
+    const m=await svPushFreigabe();if(!m)return;
+    const neutral=m.alt||(m.wechsel&&d.svbc_empfaenger!==m.uid);
+    if(d.svbc_empfaenger&&m.uid&&d.svbc_empfaenger!==m.uid)return;
+    const anzeige=neutral?{icon:'./icon-192.png',badge:'./favicon-64.png',tag:'svbc-hinweis',lang:'de',
+      body:'Öffne die Vereins-App, um deine Mitteilungen zu sehen.',data:{neutral:true}}:opts;
+    anzeige.data.geraet=m.id||'alt';
+    await self.registration.showNotification(neutral?'SV/BSC Mörlenbach':title,anzeige);
+    const jetzt=await svPushFreigabe();if(!jetzt||(jetzt.id||'alt')!==anzeige.data.geraet){for(const n of await self.registration.getNotifications({tag:anzeige.tag}))if(n.data?.geraet===anzeige.data.geraet)n.close();return;}
+    if(neutral)return;
+
     try { if (self.navigator && self.navigator.setAppBadge) { if (d.n > 0) await self.navigator.setAppBadge(d.n); else await self.navigator.clearAppBadge(); } } catch (_) {}
   })());
 });
@@ -172,6 +189,9 @@ self.addEventListener('notificationclick', e => {
   try { const u = new URL(roh, scope); if (u.origin === new URL(scope).origin) target = u.href; } catch (_) {}
   const ziel = target.split('#')[1] || 'kandidaten';
   e.waitUntil((async () => {
+    const m=await svPushFreigabe();if(!m)return;
+    if(nd.geraet&&nd.geraet!==(m.id||'alt'))return;
+    if(m.alt||nd.neutral||!nd.geraet){await self.clients.openWindow(scope);return;}
     // Merkzettel: falls das Handy die Adresse beim Öffnen verliert (iPhone-App), holt die App das Ziel beim Start ab
     try { const c = await caches.open('svbc-ziel'); await c.put(new Request(new URL('./__ziel', scope).href), new Response(JSON.stringify({ ziel, t: Date.now() }), { headers: { 'content-type': 'application/json' } })); } catch (_) {}
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

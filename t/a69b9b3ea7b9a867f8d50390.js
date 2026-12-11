@@ -54,9 +54,15 @@
     if((!active&&!closing)||!run)return;
     if(run.owner!==owner()){void pause('Konto gewechselt.');return;}
     const points=run.data.punkte;
-    if(!p||p[0]<(Date.parse(run.data.beginn)/1000)||p[0]>(Date.now()/1000+5)||p[0]<=(points.at(-1)?.[0]||0))return;
+    if(!p||p[0]<Math.max(Date.parse(run.data.beginn),watchStarted)/1000||p[0]>(Date.now()/1000+5)||p[0]<=(points.at(-1)?.[0]||0))return;
     if(p[0]>run.until/1000){if(!closing)void pause(limitNotice);return;}
     if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.');return;}
+    if(!points.length){
+      if(p[3]>45)return;
+      // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
+      run.data.beginn=new Date(p[0]*1000).toISOString();
+      void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
+    }
     const seg=E.segment(points.at(-1),p);points.push(p);run.preview=(run.preview||0)+(seg?.m||0);
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
     const km=Math.floor(run.preview/1000);
@@ -78,12 +84,10 @@
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
         run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;await save();
-        // Ohne Verbindung bleibt der Lauf lokal und wird später geprüft.
-        void rpc('p696_starten',{c:d.id,schluessel:run.id}).catch(()=>{});
       }
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
@@ -96,7 +100,7 @@
       }
       watchSignal();
       limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice);},Math.max(0,run.until-Date.now()));
-      const fail=err=>{if(gen!==generation)return;signal=err?.message||'GPS unterbrochen. Bitte prüfe die Standortfreigabe.';
+      const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
         let id;
@@ -120,7 +124,7 @@
         const wid=navigator.geolocation.watchPosition(pos=>{if(gen===generation){watchSignal();record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,run.part));}},fail,{enableHighAccuracy:true,maximumAge:0,timeout:18000});
         stopWatch=()=>navigator.geolocation.clearWatch(wid);
       }
-    }catch(error){if(run)await pause('Start angehalten.');else unlock();throw error;}finally{checking=false;notify();}
+    }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
   }
   async function finish(){
     const r=run;if(!r)return;await pause();if(run!==r)return;
@@ -175,13 +179,25 @@
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!bridge('BackgroundGeolocation')&&!bridge('Project696Gps'))void pause('Der Browser war im Hintergrund. Setze den Lauf fort.');});
-  return {start,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
 const P696Devices = (() => {
   const service='00001826-0000-1000-8000-00805f9b34fb', characteristic='00002acd-0000-1000-8000-00805f9b34fb';
   const native=()=>P696Tracker.bridge('BluetoothLe');
+  function deviceProblem(error){
+    const detail=String(error?.message||'');
+    if(/permission|not authorized|unauthorized/i.test(detail)||['NotAllowedError','SecurityError'].includes(error?.name))
+      return 'Bluetooth-Zugriff gesperrt. Erlaube der App Geräte in der Nähe oder prüfe die Website-Berechtigungen. Tippe danach erneut auf „Laufband verbinden“.';
+    if(/cancelled|canceled|abgebrochen|no device selected/i.test(detail))
+      return 'Kein Laufband ausgewählt. Du kannst die Geräteauswahl erneut öffnen.';
+    if(/disabled|turned off|powered off|not enabled/i.test(detail))
+      return 'Bluetooth ist ausgeschaltet. Schalte es am Handy ein und versuche es erneut.';
+    if(error?.name==='NotSupportedError'||/not available|not supported/i.test(detail))
+      return 'Bluetooth steht hier nicht zur Verfügung. Du kannst unter „Sportuhr“ eine Trainingsdatei importieren.';
+    return 'Kein FTMS-Laufband verbunden. Schalte das Laufband ein, bleib in seiner Nähe und versuche es erneut.';
+  }
   async function connect(onValue,onDisconnect){
     const plugin=native();
     if(plugin){
@@ -214,7 +230,8 @@ const P696Devices = (() => {
       await ch.startNotifications();return close;
     }catch(e){close();throw e;}
   }
-  return {available:()=>!!native()||!!navigator.bluetooth,connect};
+  return {available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
+    connect:(onValue,onDisconnect)=>connect(onValue,onDisconnect).catch(error=>{throw new Error(deviceProblem(error));})};
 })();
 
 /* Live-Nähe ist eine freiwillige, vorläufige Anzeige. Der Server wertet nur abgeschlossene Läufe. */
@@ -726,7 +743,7 @@ const P696 = (() => {
     return window.P696RunMap?.render(points,{theme:'dark',height:218,trackColor:trailColor(),...options})||'';
   }
   function sourcePicker(){
-    const choices=[['gps','Handy-GPS'],['uhr','Sportuhr'],...(activePeriod(d)&&P696Devices.available()?[['band','Laufband']]:[])];
+    const choices=[['gps','Handy-GPS'],['uhr','Sportuhr'],...(activePeriod(d)?[['band','Laufband']]:[])];
     if(!choices.some(([id])=>id===source))source='gps';
     return '<div class="p696-source" role="group" aria-label="Laufquelle">'+choices.map(([id,label])=>'<button type="button" aria-pressed="'+(source===id)+'" data-go="quelle/'+id+'">'+label+'</button>').join('')+'</div>';
   }
@@ -740,38 +757,35 @@ const P696 = (() => {
   }
   function gpsSetup(){
     const native=T.bridge('Project696Gps')||T.bridge('BackgroundGeolocation');
-    const canCheck=typeof navigator.geolocation?.getCurrentPosition==='function';
+    const canCheck=!native&&typeof navigator.geolocation?.getCurrentPosition==='function';
     const text=native?'Während der Aufzeichnung kann dein Gerät auch bei gesperrtem Display messen.':'Lass die App und das Display beim Laufen geöffnet. Im Hintergrund pausiert der Browser.';
     const map=startFix?'<div class="p696-map-frame">'+runMap([startFix],{live:true})+'</div>':'';
     return '<section class="p696-start-card"><div class="p696-kicker">GPS einrichten</div><h3>'+ (startFix?'Startpunkt gefunden':'Dein Startpunkt')+'</h3>'+
-      '<p>'+esc(startFix?text:'Du kannst den Standort im Freien prüfen. Die Aufzeichnung beginnt erst, wenn du den Lauf startest.')+'</p>'+
+      '<p>'+esc(native?'Beim ersten Lauf fragt dein Handy nach dem genauen Standort. Die Wertung beginnt mit dem ersten GPS-Punkt.':canCheck?'Die App braucht deinen genauen Standort. Mit „Standort prüfen“ kannst du den Empfang testen, bevor du losläufst.':'Dieses Gerät stellt kein GPS bereit. Über „Sportuhr“ kannst du eine Trainingsdatei importieren.')+'</p>'+
       '<div id="p696fix" role="status">'+esc(fixMessage)+'</div>'+map+'<div class="p696-actions">'+
       (!startFix&&canCheck?'<button type="button" class="p696-btn primary" data-go="standort" '+(fixPending?'disabled':'')+'>'+(fixPending?'Standort wird gesucht …':'Standort prüfen')+'</button>':'')+
-      action('start','GPS-Lauf starten',!!startFix||!canCheck)+'</div>'+(!startFix?'<small>'+esc(text)+'</small>':'')+'</section>'+courseGuide();
+      (canCheck||native?action('start','GPS-Lauf starten',!!startFix||!!native):'')+'</div>'+(canCheck||native?'<small>'+esc(text)+'</small>':'')+'</section>'+courseGuide();
   }
   function devicesForSource(){
-    if(source==='band')return section('Bluetooth-Laufband','<p>Schalte das Laufband ein und halte das Handy in Reichweite. Die App übernimmt die am Gerät gemessene Distanz.</p>'+action('band','Laufband verbinden',true));
-    return section('Lauf von der Uhr','<p>Wähle ein aufgezeichnetes Lauftraining. Die Vereinsleitung prüft den Import vor der Wertung.</p>'+
+    if(source==='band')return section('Bluetooth-Laufband',P696Devices.available()?
+      '<p>Schalte Bluetooth und das Laufband ein. Tippe auf „Laufband verbinden“, erlaube den Gerätezugriff und wähle dein Laufband. Es muss Distanz über FTMS übertragen.</p>'+action('band','Laufband verbinden',true):
+      '<p>In dieser App-Version oder diesem Browser ist die Bluetooth-Kopplung nicht verfügbar. Hast du das Training mit der Uhr aufgezeichnet, kannst du es als GPX- oder TCX-Datei importieren.</p>'+action('quelle/uhr','Zum Dateiimport',true));
+    return section('Lauf von der Uhr','<p>'+(T.bridge('Project696Health')?'Synchronisiere deine Uhr zuerst mit Apple Health oder Health Connect. Beim ersten Import gibst du der Vereins-App Lesezugriff auf deine Lauftrainings.':'Exportiere das Lauftraining aus deiner Uhren-App als GPX- oder TCX-Datei und wähle es hier aus.')+'</p>'+
       (T.bridge('Project696Health')?action('health','Läufe von der Uhr holen',true)+(autoOption(me(),d.id)?action('autoaus','Automatischen Uhrenimport ausschalten'):''):'')+
       '<label>Eigene Trainingsdatei (GPX oder TCX)<input type="file" name="datei" accept=".gpx,.tcx"></label>'+action('datei','Trainingsdatei übernehmen'));
   }
-  function checkLocation(){
+  async function checkLocation(){
     if(fixPending)return;
     const token=++fixRequest,uid=me(),challenge=d.id;
     fixMessage='Suche einen genauen GPS-Punkt …';fixPending=true;render();
-    const settle=(point,note)=>{
-      if(token!==fixRequest||viewOwner!==uid||me()!==uid||!dlg.open||d?.id!==challenge)return;
-      fixMessage=note;startFix=point;fixPending=false;
-      if(tab==='lauf'&&source==='gps'&&!T.state().run){render();dlg.querySelector('[data-go="'+(point?'start':'standort')+'"]')?.focus({preventScroll:true});}
-    };
+    let point=null,note;
     try{
-      navigator.geolocation.getCurrentPosition(fix=>{
-        const {latitude,longitude,accuracy}=fix.coords;
-        if(!E.point(latitude,longitude,accuracy,fix.timestamp,0)||accuracy>45){settle(null,'Das GPS-Signal ist noch ungenau. Versuche es draußen erneut.');return;}
-        settle([latitude,longitude],'Standort auf etwa '+Math.round(accuracy)+' m genau.');
-      },err=>settle(null,err.code===1?'Standort gesperrt. Erlaube den Zugriff in den App- oder Website-Einstellungen.':err.code===3?'Noch kein GPS-Signal. Geh ins Freie und versuche es erneut.':'Der Standort ist gerade nicht verfügbar.'),
-      {enableHighAccuracy:true,maximumAge:0,timeout:14000});
-    }catch{settle(null,'Dieses Gerät kann den Standort gerade nicht prüfen.');}
+      const fix=await T.position();
+      point=[fix.latitude,fix.longitude];note='Standort auf etwa '+Math.round(fix.accuracy)+' m genau.';
+    }catch(error){note=error.message;}
+    if(token!==fixRequest||viewOwner!==uid||me()!==uid||!dlg.open||d?.id!==challenge)return;
+    fixMessage=note;startFix=point;fixPending=false;
+    if(tab==='lauf'&&source==='gps'&&!T.state().run){render();dlg.querySelector('[data-go="'+(point?'start':'standort')+'"]')?.focus({preventScroll:true});}
   }
   function forgetFix(){fixRequest++;fixPending=false;startFix=null;fixMessage='';}
   function tracker(){
@@ -790,8 +804,8 @@ const P696 = (() => {
       }
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
-    if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?'Aufzeichnung läuft':'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
-      '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+action('fertig',ended?'Lauf speichern':'Lauf beenden',ended)+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
+    if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
+      '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
     if(!run&&d.start&&Date.now()>=Date.parse(d.start)){

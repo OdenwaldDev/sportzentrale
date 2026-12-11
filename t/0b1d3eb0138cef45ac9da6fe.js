@@ -1519,12 +1519,9 @@ async function at93Links(k){
    Beta 0.99.9 · Willkommen beim ersten Start (Albert, 12.11.2026)
    „Wenn die jemand installiert, soll es ein Onboarding geben … alle Berechtigungen, die wir brauchen, gleich mit einholen.
     Auch wegen Push-Nachrichten, die sind ja super wichtig für uns.“
-   Ein kurzer Ablauf über den ganzen Bildschirm, einmal je Person: Begrüßung, Mitteilungen erlauben (erst erklären, dann fragt
-   das Handy), im Browser der Hinweis auf den Startbildschirm, fertig. Danach übernimmt „Deine ersten Schritte“ (svm52.js).
-   Gemerkt wird es bei der Person (lernen_setzen, Schlüssel w:fertig), nicht im Gerät. Mikrofon fragt die Store-App erst ab
-   der nächsten Fassung ab, die Berechtigung fehlt in Build 4 noch.
+   Die Begrüßung gehört zum Vereinskonto. Installation und Mitteilungen werden je Gerät geprüft.
    ===================================================================== */
-const W94 = { i:0, offen:false, S:[] };
+const W94 = { i:0, offen:false, S:[], push:'off', key:'', kurz:false, laedt:false };
 function w94Css(){ if(document.getElementById('svm94css')) return; const s = document.createElement('style'); s.id = 'svm94css';
   s.textContent = `#w94{position:fixed;inset:0;z-index:9000;background:var(--bg,#05070c);color:var(--ink,#eef2fb);display:flex;flex-direction:column;padding:calc(22px + env(safe-area-inset-top,0px)) 22px calc(22px + env(safe-area-inset-bottom,0px));overflow:auto;
   background-image:radial-gradient(120% 55% at 50% -10%,rgba(47,107,255,.28),transparent 60%)}
@@ -1536,21 +1533,29 @@ function w94Css(){ if(document.getElementById('svm94css')) return; const s = doc
 #w94 ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}#w94 li{display:flex;gap:10px;color:var(--ink2,#a9b3c7)}#w94 li b{color:var(--ink,#eef2fb)}
 #w94 li::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--brand2,#5b9bff);margin-top:9px}
 #w94 .w-akt{display:grid;gap:10px;margin-top:6px}#w94 .btn{min-height:54px;font-size:16.5px;justify-content:center}
-#w94 .w-leise{background:none;border:0;color:var(--ink2,#a9b3c7);font:inherit;padding:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#w94 .w-leise{background:none;border:0;min-height:44px;color:var(--ink2,#a9b3c7);font:inherit;padding:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #w94 .w-ok{color:#3ecf8e;font-weight:650}
 @media (prefers-reduced-motion:no-preference){#w94 .w-in{animation:w94rein .3s cubic-bezier(.2,.7,.2,1) both}@keyframes w94rein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}`;
   document.head.appendChild(s); }
 function w94Nativ(){ try{ return !!(typeof SVN !== 'undefined' && SVN.nativ); }catch(e){ return false; } }
 function w94Schritte(){
   const me = (typeof SVU !== 'undefined' && SVU) || {}, vn = String(me.name || '').split(' ')[0];
-  const S = [{ id:'hallo', bild:'\u{1F44B}', t:`Schön, dass du dabei bist${vn ? ', ' + vn : ''}!`, x:'Das ist die App des SV/BSC. In einer Minute ist alles eingerichtet.', hand:true,
-    punkte:[['Zusagen mit einem Tipp', 'Training und Spiel beantwortest du direkt in der Mitteilung.'], ['Deine Aufgaben', 'Was für dich ansteht, steht oben auf der Startseite.'], ['Alles an einem Ort', 'Termine, Helferplan und Neuigkeiten aus dem Verein.']], los:'Los geht es' }];
-  S.push({ id:'push', bild:'\u{1F514}', t:'Mitteilungen erlauben', x:'Darüber kommen Trainingsabfragen, Erinnerungen und deine Aufgaben. Ohne Mitteilungen verpasst du das Wichtigste. Wir schicken nur, was dich betrifft.',
-    hinweis: (typeof i1IOS === 'function' && i1IOS() && !w94Nativ() && typeof i1App === 'function' && !i1App()) ? 'Auf dem iPhone gehen Mitteilungen im Browser erst, wenn die App auf dem Startbildschirm liegt. Das kommt im nächsten Schritt.' : 'Gleich fragt dein Handy nach. Bitte „Erlauben“ antippen.',
-    los:'Mitteilungen erlauben', aktion:'push', spaeter:'Später' });
-  if(W94.store) S.push({ id:'store', bild:'\u{1F4F2}', t:'Hol dir die echte App', x:(W94.store==='ios-store'?'Über den App Store kommt SVBSC aufs iPhone.':W94.store === 'ios' ? 'Über TestFlight kommt sie aufs iPhone.' : 'Über Google Play kommt sie aufs Handy.') + ' Melde dich dort mit deinem bisherigen Vereinszugang an.', los:'App holen', aktion:'store', spaeter:'Später' });
-  else if(!w94Nativ() && typeof i1App === 'function' && !i1App()) S.push({ id:'app', bild:'\u{1F4F2}', t:'Auf den Startbildschirm', x:'So startet die Sportzentrale wie eine richtige App und bleibt angemeldet.', los:'Zeig mir, wie', aktion:'app', spaeter:'Später' });
-  S.push({ id:'fertig', bild:'✅', t:'Fertig. Du bist startklar.', x:'Oben auf der Startseite steht, was für dich ansteht. Unter „Deine ersten Schritte“ findest du einen kurzen Rundgang.', los:'Zur Startseite' });
+  const S = W94.kurz||W94.mobilAuto?[]:[{ id:'hallo', bild:'', t:`Schön, dass du dabei bist${vn ? ', ' + vn : ''}!`, x:'Hier findest du deine Termine und antwortest auf Trainingsabfragen.', hand:true,
+    punkte:[['Zusagen mit einem Tipp', 'Deine Antwort landet direkt beim Trainer.'], ['Deine Aufgaben', 'Offene Anfragen findest du unter Start.']], los:'Los geht es' }];
+  const mobil=!!s114Geraet(), installiert=w94Nativ()||i1App();
+  if(W94.store==='android-hilfe')S.push({id:'store',t:'SVBSC auf dein Android-Handy',x:'Hier siehst du, wie du die Android-App des Vereins bekommst.',los:'Installationsweg öffnen',aktion:'store',spaeter:'Später'});
+  else if(W94.store)S.push({id:'store',bild:'',t:W94.store==='android'?'SVBSC auf dein Android-Handy':'SVBSC auf dein iPhone',
+    x:(W94.store==='android'?'Öffne den Vereinstest bei Google Play.':W94.store==='ios'?'Öffne den Vereinstest über TestFlight.':'Hol dir SVBSC im App Store.')+' Melde dich anschließend mit deinem Vereinszugang an.',
+    los:W94.store==='android'?'Zu Google Play':W94.store==='ios'?'Zu TestFlight':'Zum App Store',aktion:'store',spaeter:'Später'});
+  else if(mobil&&!installiert)S.push({id:'app',bild:'',t:'SVBSC auf den Startbildschirm',
+    x:i1IOS()?'Öffne SVBSC in Safari. Tippe auf Teilen und wähle „Zu Home-Bildschirm hinzufügen“. Falls angeboten, aktiviere „Als Web-App öffnen“.':'Öffne im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“.',
+    hinweis:'Öffne danach das Vereinssymbol. Dort kannst du die Mitteilungen für Training und Spiel einschalten.',los:'Verstanden'});
+  if((installiert||!mobil)&&W94.push!=='on')S.push({id:'push',bild:'',t:'Mitteilungen erlauben',
+    x:'So erreichen dich Trainingsabfragen, kurzfristige Änderungen und Erinnerungen auf diesem Gerät.',
+    hinweis:W94.push==='denied'?svPushHinweis():W94.push==='unsupported'?'Dieses Gerät unterstützt hier keine Mitteilungen. Deine Termine findest du in der Vereins-App.':W94.push==='unknown'?'Der Status ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.':'Tippe auf „Mitteilungen erlauben“ und bestätige die Nachfrage auf deinem Gerät.',
+    los:W94.push==='unsupported'?'Weiter':W94.push==='denied'||W94.push==='unknown'?'Status prüfen':'Mitteilungen erlauben',
+    aktion:W94.push==='unsupported'?null:W94.push==='denied'||W94.push==='unknown'?'status':'push',spaeter:W94.push==='unsupported'?null:'Später'});
+  if(!W94.mobilAuto)S.push({id:'fertig',bild:'',t:'Deine Vereins-App',x:'Unter Start siehst du deine offenen Anfragen. Alle Trainings- und Spieltermine findest du im Kalender.',los:'Zur Startseite'});
   return S;
 }
 function w94Zeig(){
@@ -1558,27 +1563,40 @@ function w94Zeig(){
   if(!s){ if(el) el.remove(); W94.offen = false; document.body.classList.remove('w94-offen'); return; }
   if(!el){ el = document.createElement('div'); el.id = 'w94'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Willkommen'); document.body.appendChild(el); }
   el.innerHTML = `<div class="w-in" data-w="${svEsc(s.id)}"><div class="w-sch">${W94.S.map((_, i) => `<i class="${i <= W94.i ? 'an' : ''}"></i>`).join('')}</div>
-    ${s.hand && window.SVBC && SVBC.hand ? `<div class="w-bild hand">${SVBC.hand('willkommen', { delay:.2, label:'Willkommen' })}</div>` : `<div class="w-bild" aria-hidden="true">${s.bild}</div>`}<h2 tabindex="-1">${svEsc(s.t)}</h2><p>${svEsc(s.x)}</p>
+    ${s.hand && window.SVBC && SVBC.hand ? `<div class="w-bild hand">${SVBC.hand('willkommen', { delay:.2, label:'Willkommen' })}</div>` : ''}<h2 tabindex="-1">${svEsc(s.t)}</h2><p>${svEsc(s.x)}</p>
     ${s.punkte ? `<ul>${s.punkte.map(p => `<li><span><b>${svEsc(p[0])}.</b> ${svEsc(p[1])}</span></li>`).join('')}</ul>` : ''}
-    ${s.hinweis ? `<p style="font-size:14.5px">${svEsc(s.hinweis)}</p>` : ''}<p class="w-ok" id="w94ok" hidden></p>
-    <div class="w-akt"><button type="button" class="btn" id="w94los">${svEsc(s.los)}</button>${s.spaeter ? `<button type="button" class="w-leise" id="w94sp">${svEsc(s.spaeter)}</button>` : ''}</div></div>`;
+    ${s.hinweis ? `<p style="font-size:14.5px">${svEsc(s.hinweis)}</p>` : ''}<p class="w-ok" id="w94ok" role="status" hidden></p>
+    <div class="w-akt">${s.aktion==='store'?`<a class="btn" id="w94los" href="${svEsc(s114Link(W94.store))}" target="_blank" rel="noopener">${svEsc(s.los)}</a>`:`<button type="button" class="btn" id="w94los">${svEsc(s.los)}</button>`}${s.spaeter ? `<button type="button" class="w-leise" id="w94sp">${svEsc(s.spaeter)}</button>` : ''}</div></div>`;
   const weiter = () => { W94.i++; if(W94.i >= W94.S.length) w94Ende(); else w94Zeig(); };
   el.querySelector('#w94los').onclick = async ev => { const b = ev.currentTarget;
-    if(s.aktion === 'push'){ b.disabled = true; b.textContent = 'Einen Moment …'; let an = false;
-      try{ an = !!(await svPushOn()); }catch(e){ an = false; }
-      try{ if(an && typeof o1Setzen === 'function'){ await o1Setzen({ 's:push':true }); if(typeof N2 !== 'undefined' && N2.me) N2.me.push = true; } }catch(e){}
-      try{ if(typeof n2Ev === 'function') n2Ev(an ? 'a:willkommen:push_an' : 'a:willkommen:push_aus'); }catch(e){}
-      if(an){ const o = el.querySelector('#w94ok'); o.hidden = false; o.textContent = '✓ Mitteilungen sind an.'; b.disabled = false; b.textContent = 'Weiter'; s.aktion = null; return; }
-      b.disabled = false; b.textContent = 'Weiter'; s.aktion = null; const o = el.querySelector('#w94ok'); o.hidden = false; o.style.color = 'inherit';
-      o.textContent = 'Noch nicht eingeschaltet. Du kannst es jederzeit unter Mein Konto nachholen.'; return; }
-    if(s.aktion === 'store'){ s.aktion = null; try{ window.open(s114Link(W94.store), '_blank', 'noopener'); }catch(e){} b.textContent = 'Weiter'; return; }
-    if(s.aktion === 'app'){ s.aktion = null; try{ if(typeof I1 !== 'undefined') I1.gezeigt = false; el.style.display = 'none'; await i1Zeigen('app'); }catch(e){} el.style.display = ''; b.textContent = 'Weiter'; return; }
+    if(s.aktion==='store'){ if(W94.mobilAuto){weiter();return;}const sp=el.querySelector('#w94sp');if(sp)sp.textContent='Weiter';return; }
+    if(s.aktion==='push'||s.aktion==='status'){
+      b.disabled=true;const skip=el.querySelector('#w94sp');if(skip)skip.disabled=true;
+      const o=el.querySelector('#w94ok');o.hidden=true;
+      try{
+        if(s.aktion==='push')await svPushOn(false);
+        W94.push=await svPushState();
+      }catch(e){W94.push='unknown';}
+      if(!el.isConnected||el.querySelector('#w94los')!==b)return;
+      const an=W94.push==='on';
+      if(an){
+        if(W94.mobilAuto){weiter();return;}
+        s.aktion=null;b.textContent='Weiter';o.textContent='Mitteilungen sind auf diesem Gerät an.';if(skip)skip.hidden=true;
+      }else{
+        s.aktion=W94.push==='off'?'push':W94.push==='unsupported'?null:'status';
+        b.textContent=s.aktion==='push'?'Erneut einschalten':s.aktion==='status'?'Status prüfen':'Weiter';
+        o.textContent=W94.push==='denied'?svPushHinweis():W94.push==='unknown'?'Der Status konnte nicht bestätigt werden. Prüfe die Verbindung und versuche es erneut.':W94.push==='unsupported'?'Dieses Gerät unterstützt hier keine Mitteilungen.':'Mitteilungen sind noch aus. Du kannst es erneut versuchen oder später unter „Mein Konto“ einschalten.';
+      }
+      o.hidden=false;o.style.color=an?'':'inherit';b.disabled=false;if(skip)skip.disabled=false;return;
+    }
     weiter(); };
   const sp = el.querySelector('#w94sp'); if(sp) sp.onclick = weiter;
   try{ el.querySelector('h2').focus({ preventScroll:true }); }catch(e){}
 }
 async function w94Ende(){ const el = document.getElementById('w94'); if(el) el.remove(); W94.offen = false; document.body.classList.remove('w94-offen');
-  try{ if(typeof o1Setzen === 'function') await o1Setzen({ 'w:fertig':true, 'w:am':Date.now(), 'w:wo':w94Nativ() ? 'store' : 'web' }); }catch(e){}
+  if(window.__svbcOut||W94.uid!==SVU.id)return;
+  try{if(W94.key)localStorage.setItem(W94.key,'1');}catch(e){}
+  try{ if(!W94.kurz&&typeof o1Setzen === 'function') await o1Setzen({ 'w:fertig':true, 'w:am':Date.now(), 'w:wo':w94Nativ() ? 'store' : 'web' }); }catch(e){}
   try{ if(typeof o1Karte === 'function') o1Karte(); }catch(e){} }
 async function w94Start(force){
   if(W94.offen) return; if(typeof SVU === 'undefined' || !SVU || !SVU.id) return;
@@ -1587,10 +1605,25 @@ async function w94Start(force){
   let me = null; try{ if(typeof n2Meine === 'function') me = await n2Meine(); }catch(e){}
   if(!force && (!me || typeof me.lernen !== 'object' || me.lernen === null)){ W94.versuch = (W94.versuch || 0) + 1; if(W94.versuch <= 3) setTimeout(() => { try{ n2Meine(true).then(() => w94Start()); }catch(e){} }, 4000); return; }
   const L = (typeof o1L === 'function' && o1L()) || {};
-  if(!force && L['w:fertig']) return;
-  if(!force && (document.querySelector('#overlay.open') || document.getElementById('svnSperre'))) { setTimeout(() => w94Start(), 4000); return; }
-  try{ W94.store = (typeof s114Offen === 'function') ? await s114Offen() : ''; }catch(e){ W94.store = ''; }
-  w94Css(); W94.S = w94Schritte(); W94.i = 0; W94.offen = true; document.body.classList.add('w94-offen'); w94Zeig();
+  const installiert=w94Nativ()||i1App(), mobil=!!s114Geraet();
+  const key='sv_w94_eingerichtet:'+SVU.id+':'+(w94Nativ()?'nativ':installiert?'pwa':'browser');
+  let gesehen=false;try{gesehen=localStorage.getItem(key)==='1';}catch(e){}
+  if(!force&&((L['w:fertig']&&!mobil)||gesehen))return;
+  if(!force&&document.querySelector('#overlay.open, #svnSperre, dialog[open]')){setTimeout(()=>w94Start(),4000);return;}
+  if(W94.offen||W94.laedt)return;
+  W94.laedt=true;
+  const uid=SVU.id;
+  try{
+    W94.kurz=!!L['w:fertig']&&!force; W94.mobilAuto=mobil&&!force; W94.key=key; W94.uid=uid;
+    W94.store=W94.mobilAuto&&installiert?'':typeof s114Offen==='function'?await s114Offen():'';
+    if(!W94.store&&!installiert&&s114Geraet()==='android')W94.store='android-hilfe';
+    W94.push=(installiert||!mobil)?await svPushState():'ios-install';
+    if(typeof SVU==='undefined'||SVU?.id!==uid)return;
+    if(W94.mobilAuto&&installiert&&(W94.push==='on'||W94.push==='unsupported')){await w94Ende();return;}
+    if(!force&&document.querySelector('#overlay.open, #svnSperre, dialog[open]')){setTimeout(()=>w94Start(),4000);return;}
+    w94Css();W94.S=w94Schritte();W94.i=0;W94.offen=true;
+    document.body.classList.add('w94-offen');w94Zeig();
+  }finally{W94.laedt=false;}
 }
 if(typeof svCockpit === 'function'){ const _ck94 = svCockpit; let einmal = false; svCockpit = function(){ const r = _ck94.apply(this, arguments); if(!einmal){ einmal = true; setTimeout(() => { try{ w94Start(); }catch(e){} }, 1800); } return r; }; }
 

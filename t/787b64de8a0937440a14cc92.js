@@ -6,24 +6,39 @@
   // ---------- Mitteilungen über APNs/FCM ----------
   const PN=()=>SVN.plug.PushNotifications;
   svPushState=async function(){ const P=PN(); if(!P)return 'unsupported';
-    try{ const p=await P.checkPermissions(); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'off'; }
-    const t=svnLs('sv_push_token'); if(!t)return 'off';
-    try{ const {data}=await SVB.sb.from('push_native').select('token').eq('token',t).maybeSingle(); return data?'on':'off'; }catch(e){ return 'off'; } };
-  svPushOn=async function(){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
-    let p=await P.checkPermissions(); if(p.receive!=='granted')p=await P.requestPermissions();
-    if(p.receive!=='granted'){ svPushHelp('denied'); return false; }
-    const token=await new Promise((ok,nein)=>{ let fertig=false; const t=setTimeout(()=>{ if(!fertig)nein(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')); },15000);
-      P.addListener('registration',r=>{ fertig=true; clearTimeout(t); ok(r.value); });
-      P.addListener('registrationError',e=>{ fertig=true; clearTimeout(t); nein(new Error('Anmelden für Mitteilungen fehlgeschlagen')); });
-      P.register(); });
-    const {error}=await SVB.sb.rpc('push_nativ_anmelden',{p_token:token,p_plattform:SVN.plattform==='ios'?'ios':'android',p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')});
-    if(error)throw new Error('Anmelden fehlgeschlagen');
-    svnLs('sv_push_token',token);
-    try{ await svPushTest(); kToast('🔔 Mitteilungen sind an. Gleich kommt eine Test-Mitteilung'); }catch(e){ kToast('🔔 Mitteilungen sind an'); }
+    try{ const p=await SVB.pushGeraet.begrenzt(P.checkPermissions(),4000); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'unknown'; }
+    const t=svnLs('sv_push_token'); if(!t||SVB.pushGeraet.gesperrt())return 'off';
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
+    try{ const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_native').select('token').eq('token',t).eq('user_id',konto.uid).maybeSingle(),6000); if(error||!svPushGueltig(konto))return 'unknown'; return data?'on':'off'; }catch(e){ return 'unknown'; } };
+  svPushOn=async function(hilfe=true){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return false;
+    let p=await P.checkPermissions();
+    if(!svPushGueltig(konto))return false;
+    if(p.receive!=='granted'&&p.receive!=='denied')p=await P.requestPermissions();
+    if(p.receive!=='granted'){ if(hilfe&&p.receive==='denied')svPushHelp('denied'); return false; }
+    if(!svPushGueltig(konto))return false;
+    if(!await SVB.pushGeraet.vorbereiten(konto))return false;
+    const listener=[];
+    let timer;
+    let token;
+    try{
+      let empfangen,fehler;
+      const antwort=new Promise((resolve,reject)=>{empfangen=resolve;fehler=reject;});
+      listener.push(await P.addListener('registration',r=>empfangen(r.value)));
+      listener.push(await P.addListener('registrationError',()=>fehler(new Error('Anmelden für Mitteilungen fehlgeschlagen'))));
+      token=await Promise.race([antwort,Promise.resolve(P.register()).then(()=>antwort),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')),15000);
+      })]);
+    }finally{
+      clearTimeout(timer);
+      for(const eintrag of listener){try{await eintrag?.remove();}catch(e){}}
+    }
+    if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,token);return false;}
+    const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
+      {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
+    if(!erledigt)return false;
+    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
     return true; };
-  svPushOff=async function(){ const t=svnLs('sv_push_token'); try{ if(t)await SVB.sb.rpc('push_nativ_abmelden',{p_token:t}); }catch(e){}
-    try{ const P=PN(); if(P&&P.unregister)await P.unregister(); }catch(e){} svnLs('sv_push_token',null);
-    kToast('🔕 Mitteilungen auf diesem Gerät ausgeschaltet'); };
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
   // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
@@ -95,7 +110,7 @@ function svnLoeschenDialog(){
     try{ const {data,error}=await SVB.sb.functions.invoke('admin-users',{body:{action:'selbst_loeschen',bestaetigung:'LÖSCHEN',app_url:typeof svBasis==='function'?svBasis():''}});
       let msg=data&&data.error; if(error&&!msg){ try{ msg=(await error.context.json()).error; }catch(x){} }
       if(error||!data||!data.ok)throw new Error(msg||'Das Konto konnte gerade nicht gelöscht werden.');
-      try{ if(SVN.nativ)await svPushOff(); }catch(x){}
+      try{ await SVB.vorPushAbmeldung(svPushUid(),{nurLokal:true}); }catch(x){}
       try{ await SVB.sb.auth.signOut(); }catch(x){}
       try{ localStorage.clear(); sessionStorage.clear(); }catch(x){}
       svModal('<div class="og-form"><h2>Dein Konto ist gelöscht</h2><p>Danke für deine Zeit im Team.</p></div>');
