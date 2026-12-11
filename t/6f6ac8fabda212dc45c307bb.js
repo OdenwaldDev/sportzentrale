@@ -712,7 +712,7 @@ if(typeof htGehe === 'function'){ const _hg = htGehe; htGehe = function(k){ if(k
    im Willkommen kein Schritt zur Store-App.
    Präfix min153, MIN153.
    ===================================================================== */
-const MIN153 = { an:null, team:null, fragen:null, abw:null, abwLaedt:null, merk:null, liste:[], orig:null };
+const MIN153 = { an:null, fragen:null, fragenAbruf:0, abw:null, abwLaedt:null, merk:null, liste:[], orig:null };
 const min153E = v => svEsc(v == null ? '' : String(v));
 const MIN153_TABS = ['home', 'kalender', 'abwesend', 'fitinn'];
 const MIN153_GRUND = [['urlaub', 'Urlaub'], ['arbeit', 'Arbeit'], ['uni', 'Schule/Uni'], ['familie', 'Familie'], ['privat', 'Privat']];
@@ -725,7 +725,7 @@ function svMinimal(){
     return !!MIN153.an; }catch(e){ return false; } }
 // Zusätzliche Bereiche, die die Leitung dieser Person ausdrücklich gegeben hat (dann bleibt „Mehr“)
 function min153Extra(){ try{ if(typeof SVR === 'undefined' || !SVR.loaded || !SVR.darf) return false;
-    return Object.keys(SVR.darf).some(k => SVR.darf[k] === true && !/^termine(:|$)/.test(k)); }catch(e){ return false; } }
+    return Object.keys(SVR.darf).some(k => SVR.darf[k] === true && !/^termine(:|$)|^team:/.test(k)); }catch(e){ return false; } }
 
 /* ---------- Aussehen ---------- */
 function min153Css(){ if(document.getElementById('svm153css')) return; const s = document.createElement('style'); s.id = 'svm153css';

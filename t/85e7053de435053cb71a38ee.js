@@ -726,7 +726,7 @@ function svrHinweis(){
   document.body.appendChild(d); d.querySelector('button').onclick=()=>{ try{ appReload(); }catch(e){ location.reload(); } };
 }
 function svDarf(k){ if(!SVR.loaded)return null; if(SVR.role==='admin')return true; return Object.prototype.hasOwnProperty.call(SVR.darf,k)?SVR.darf[k]:null; }
-function svrTeams(){ if(!SVR.loaded)return []; return SVR.mann.filter(m=>m.id!=='h1'&&svDarf('team:'+m.id)); }
+function svrTeams(){ if(!SVR.loaded||SVR.role==='spieler')return []; return SVR.mann.filter(m=>m.id!=='h1'&&svDarf('team:'+m.id)); }
 function svrTeamsAny(){ return svrTeams().length>0; }
 function svrFunk(mid){ const f=SVR.funk.find(x=>x.mannschaft===mid); return f?f.funktion:null; }
 
@@ -778,7 +778,7 @@ function svrSubOk(k){
 /* ---------- Übersicht: eigene Mannschaften als erste Kachel ---------- */
 function svrHomeTeams(){
   const home=document.getElementById('panel-home'); if(!home)return; let box=document.getElementById('svrMeine');
-  const meine=SVR.loaded?SVR.funk.map(f=>Object.assign({},SVR.mann.find(m=>m.id===f.mannschaft)||{},{funktion:f.funktion})).filter(m=>m.id&&m.id!=='h1'):[];
+  const meine=SVR.loaded&&SVR.role!=='spieler'?SVR.funk.map(f=>Object.assign({},SVR.mann.find(m=>m.id===f.mannschaft)||{},{funktion:f.funktion})).filter(m=>m.id&&m.id!=='h1'):[];
   if(!meine.length){ if(box)box.remove(); return; }
   if(!box){ box=document.createElement('div'); box.id='svrMeine'; box.className='card svr-meine'; const ck=document.getElementById('svCockpit'); if(ck)ck.after(box); else home.prepend(box); }
   box.innerHTML=`<h3 class="trh">${SVI('users')} Deine Mannschaft${meine.length>1?'en':''}</h3><div class="svr-mgrid">${meine.map(m=>`<button type="button" class="svr-m" data-svrm="${svEsc(m.id)}"><b>${svEsc(m.kurz)}</b><span>${svEsc(m.name)}</span><em>${svEsc(SVR_FUNK[m.funktion]||'')}</em></button>`).join('')}</div>`;
@@ -805,6 +805,9 @@ async function svrAdminExtras(){
     const sync=()=>{
       d.classList.toggle('pflicht',rs.value==='jugend');
       const team=f.querySelector('#svInvTeam'), erste=team.querySelector('option[value="h1"]');
+      const gebunden=zgTeamGebunden(rs.value);
+      team.disabled=gebunden; d.hidden=gebunden;
+      if(gebunden && team.value){team.value='';team.dispatchEvent(new Event('change'));}
       if(erste){
         erste.disabled=erste.hidden=rs.value!=='trainer';
         if(erste.disabled && team.value==='h1'){ team.value=''; team.dispatchEvent(new Event('change')); }
@@ -813,7 +816,7 @@ async function svrAdminExtras(){
     rs.addEventListener('change',sync); sync();
     const auswahl=f.querySelector('#svInvTeam'), funktion=f.querySelector('#svInvFunk');
     const draft=P._draft;
-    if(draft && draft.role===rs.value && draft.mannschaft &&
+    if(!auswahl.disabled && draft && draft.role===rs.value && draft.mannschaft &&
        [...auswahl.options].some(o=>o.value===draft.mannschaft && !o.disabled)){
       auswahl.value=draft.mannschaft;
       if(SVR_FUNK[draft.funktion]) funktion.value=draft.funktion;
@@ -822,7 +825,7 @@ async function svrAdminExtras(){
     f.addEventListener('input',merken); f.addEventListener('change',merken);
     // Absenden: Mannschaft und Funktion mitschicken (die Nutzerverwaltung trägt sie gleich ein)
     const go=f.onsubmit; f.onsubmit=async e=>{
-      const team=f.querySelector('#svInvTeam').value, funk=f.querySelector('#svInvFunk').value;
+      const team=zgTeamGebunden(rs.value)?'':f.querySelector('#svInvTeam').value, funk=f.querySelector('#svInvFunk').value;
       if(rs.value==='jugend'&&!team){ e.preventDefault(); kToast('Bitte die Mannschaft wählen'); return; }
       SVR._inv=team?{mannschaft:team,funktion:funk}:null; return go.call(f,e);
     };

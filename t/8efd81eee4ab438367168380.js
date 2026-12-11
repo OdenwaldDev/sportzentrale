@@ -505,6 +505,328 @@ const P696Club = (() => {
   window.P696RunMap={routes,media,render};
 })();
 
+const P696Gemeinsam=(()=>{
+  const daten=new WeakMap(), T=P696Tracker;
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const km=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
+  const api=(id,aktion,p={},uid=T.owner())=>T.rpc('p696_gemeinsam',{c:id,aktion,p},uid);
+  let zeige=null,timer=0,folge=0,ausstehend=Promise.resolve();
+  function lauf(id){
+    const s=T.state(),r=s.run;
+    return s.active&&r?.owner===T.owner()&&r.c===id?r.id:null;
+  }
+  function stop(sofort=false){
+    if(!sofort&&(!zeige||lauf(zeige.c)===zeige.lauf))return;
+    folge++;
+    const alt=zeige;zeige=null;clearInterval(timer);timer=0;
+    if(alt&&T.owner()===alt.uid)ausstehend=api(alt.c,'aus',{lauf:alt.lauf},alt.uid).catch(()=>false);
+    return ausstehend;
+  }
+  async function start(id){
+    const r=lauf(id),uid=T.owner();
+    if(!r||!uid)throw Error('Starte zuerst die Aufzeichnung.');
+    const ablauf=stop(true),token=++folge;
+    await ablauf;
+    if(token!==folge||lauf(id)!==r)throw Error('Die Aufzeichnung ist beendet.');
+    const ok=await api(id,'an',{lauf:r},uid);
+    if(!ok||token!==folge||lauf(id)!==r||T.owner()!==uid){
+      if(ok&&T.owner()===uid&&(!zeige||zeige.lauf!==r))await api(id,'aus',{lauf:r},uid);
+      throw Error('Die Aufzeichnung hat sich geändert. Prüfe deinen Lauf.');
+    }
+    const s={c:id,lauf:r,uid,wartet:false};zeige=s;
+    timer=setInterval(async()=>{
+      if(zeige!==s)return;
+      if(lauf(id)!==r){stop(true);return;}
+      if(s.wartet)return;
+      s.wartet=true;
+      try{if(!await api(id,'puls',{lauf:r},uid)&&zeige===s)stop(true);}
+      catch{if(zeige===s)stop(true);}
+      finally{s.wartet=false;}
+    },20000);
+  }
+  window.addEventListener('p696track',()=>stop());
+  async function refresh(d){
+    if(!d?.id||!d.admin&&(!d.teilnahme||!d.darf||d.jugendschutz)){if(d)daten.delete(d);return;}
+    const uid=T.owner();
+    try{const x=await api(d.id,'stand',{},uid);if(uid===T.owner())daten.set(d,x||{});}
+    catch{daten.delete(d);}
+  }
+  function namen(liste,anzahl){
+    const sichtbar=liste.slice(0,anzahl);
+    return sichtbar.map(r=>esc(r.name)).join(' · ')+(sichtbar.length<liste.length?' + '+(liste.length-sichtbar.length):'');
+  }
+  function besten(titel,liste,kompakt){
+    const wer=namen(liste||[],kompakt?1:undefined);
+    return '<div class="p696-best"><small>'+titel+'</small><b>'+(wer||'Noch offen')+'</b>'+
+      (wer?'<span>'+km.format(liste[0].meter/1000)+' km</span>':'')+'</div>';
+  }
+  function praemienverlauf(wochen){
+    if(!wochen?.length)return '';
+    const datum=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
+    const liste=wochen.map(w=>{
+      const wer=w.gewinner.map(r=>esc(r.name)).join(' · ');
+      const wert=wer?wer+' · '+km.format(w.gewinner[0].meter/1000)+' km':'Keine freigegebene Wertung';
+      return '<li><small>Woche ab <time datetime="'+esc(w.montag)+'">'+datum.format(new Date(w.montag+'T12:00:00Z'))+
+        '</time></small><br><b>'+esc(w.praemie)+'</b><br>'+wert+'</li>';
+    });
+    return '<h3>Frühere Wochenprämien</h3><ul>'+liste.join('')+'</ul>';
+  }
+  const knopf=(a,t,key='')=>'<button type="button" class="p696-btn" data-gem="'+a+'" data-karte="'+esc(key)+'">'+t+'</button>';
+  function html(tab,d){
+    const x=daten.get(d);
+    if(!d?.id)return '';
+    if(tab==='admin'&&d.admin){
+      return '<details class="p696-block p696-gemadmin"><summary>Wochenprämie</summary><p>'+
+        (x?.praemie?'Für diese Woche zugesagt: '+esc(x.praemie):'Für diese Woche ist noch keine Prämie zugesagt.')+
+        '</p><label>Prämie für diese Woche<input name="gemTitel" maxlength="100" placeholder="Zum Beispiel 5 Weihnachtslose" value="'+esc(x?.praemie)+'"></label>'+
+        '<label class="p696-check"><input type="checkbox" name="gemOk"> Die Vereinsleitung hat diese Prämie zugesagt.</label>'+
+        knopf('praemie','Prämie bestätigen')+(x?.praemie?knopf('praemie_aus','Zusage zurücknehmen'):'')+'<p data-gem-info role="status"></p>'+praemienverlauf(x?.praemienverlauf)+'</details>';
+    }
+    if(!d.teilnahme||!d.darf||d.jugendschutz)return '';
+    if(tab==='lauf'){
+      const id=lauf(d.id);if(!id)return '';
+      const an=zeige?.lauf===id&&zeige?.uid===T.owner(),meinLauf=x?.live?.find(r=>r.ich);
+      const jubel=Number(meinLauf?.jubel||0);
+      const applaus=an&&meinLauf?'<p role="status">'+(jubel===0?'Noch keine Anfeuerungen.':jubel===1?'Eine Person feuert dich an.':jubel+' Personen feuern dich an.')+'</p>':'';
+      return '<section class="p696-block p696-gem"><h3>Dein Lauf im Club</h3><p>'+
+        (an?'Dein Name ist für diesen Lauf im Club sichtbar.':'Erwachsene Teilnehmer können deinen Namen sehen und dich anfeuern, bis du pausierst oder den Lauf beendest. Deine Strecke bleibt privat.')+
+        '</p>'+applaus+knopf(an?'aus':'an',an?'Live-Anzeige beenden':'Diesen Lauf mit Namen zeigen')+'<p data-gem-info role="status"></p></section>';
+    }
+    if(!['home','team'].includes(tab)||!x||!Array.isArray(x.live))return '';
+    const kompakt=tab==='home';
+    const fuehrung='<div class="p696-besten">'+besten('Tagesführung',x.tag,kompakt)+besten('Wochenführung',x.woche,kompakt)+
+      besten('Gesamtführung',x.gesamt,kompakt)+'</div>';
+    const praemie=x.praemie?'<p class="p696-wochenpreis">Wochenprämie · <b>'+esc(x.praemie)+'</b></p>':'';
+    const anzahl='<h3>'+x.live.length+' Läufer live</h3>';
+    if(kompakt)return '<section class="p696-block p696-gem">'+anzahl+(x.live.length?'<p>'+namen(x.live,2)+'</p>':'')+
+      fuehrung+praemie+'</section>';
+    const personen=x.live.map(r=>'<li><span><b>'+esc(r.name)+'</b>'+(r.ich?' · Du':'')+
+      '<small>'+Number(r.jubel)+' '+(Number(r.jubel)===1?'Anfeuerung':'Anfeuerungen')+'</small></span>'+
+      (!r.ich&&!r.angefeuert?knopf('anfeuern','Anfeuern',r.karte):r.angefeuert?'<span class="p696-jubel">Angefeuert</span>':'')+'</li>').join('');
+    return '<section class="p696-block p696-gem">'+anzahl+
+      (personen?'<ul>'+personen+'</ul>':'<p>Gerade teilt niemand einen Live-Lauf.</p>')+
+      fuehrung+'<small>Bestätigte Kilometer mit Namensfreigabe. Die Woche beginnt am Montag.</small>'+praemie+
+      '<p data-gem-info role="status"></p></section>';
+  }
+  function bind(host,d,neu,msg){
+    for(const b of host.querySelectorAll('[data-gem]'))b.onclick=async e=>{
+      e.stopPropagation();
+      const a=b.dataset.gem,box=b.closest('.p696-block'),info=box.querySelector('[data-gem-info]');
+      b.disabled=true;
+      try{
+        if(a==='an')await start(d.id);
+        else if(a==='aus'){
+          const entfernt=await stop(true);
+          if(entfernt===false){
+            await neu(d.id);
+            throw Error('Die Verbindung fehlt. Dein Name verschwindet spätestens 70 Sekunden nach der letzten Aktualisierung.');
+          }
+        }else if(a==='anfeuern')await api(d.id,a,{karte:b.dataset.karte});
+        else if(a==='praemie'){
+          const titel=box.querySelector('[name="gemTitel"]').value.trim();
+          if(!titel||!box.querySelector('[name="gemOk"]').checked)throw Error('Gib die zugesagte Prämie ein und bestätige die Zusage.');
+          await api(d.id,a,{titel,bestaetigt:true});
+        }else if(a==='praemie_aus')await api(d.id,a);
+        await neu(d.id);
+      }catch(err){
+        info.textContent=err?.message||'Die Änderung konnte nicht gespeichert werden. Versuche es erneut.';
+        if(!info.isConnected&&msg)msg(info.textContent);
+      }finally{b.disabled=false;}
+    };
+  }
+  return {html,bind,refresh,stop};
+})();
+
+/* Laufbilder bleiben bis zum ausdrücklichen Teilen im eigenen Profil. */
+const P696Laufpost = (() => {
+  const states = new WeakMap();
+  const api = (c, aktion, p = {}) => P696Tracker.rpc('p696_laufpost', {c, aktion, p});
+  const owner = () => P696Tracker.owner();
+  function node(tag, text, css) {
+    const n = document.createElement(tag);
+    if (text) n.textContent = text;
+    if (css) n.className = css;
+    return n;
+  }
+  function button(label, fn, primary = false) {
+    const b = node('button', label, 'p696-btn' + (primary ? ' primary' : ''));
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  }
+  function figure(jpeg, run) {
+    const f = node('figure', '', 'p696-runshot');
+    const photo = node('img'); photo.src = jpeg; photo.alt = 'Foto nach dem Lauf';
+    const caption = node('figcaption');
+    const km = (Number(run.meter) / 1000).toLocaleString('de-DE', {maximumFractionDigits: 2});
+    const seconds = Number(run.zeit);
+    const time = Math.floor(seconds/60) + ':' + String(seconds % 60).padStart(2, '0');
+    caption.append(node('b', km+' km'), node('span', time+' min in Bewegung'));
+    f.append(photo, caption);
+    return f;
+  }
+  function tick(label, checked = false) {
+    const el = node('label', '', 'p696-check');
+    const input = node('input'); input.type = 'checkbox'; input.checked = checked;
+    el.append(input, document.createTextNode(label)); return {el, input};
+  }
+  function addImage(container, run, ctx) {
+    const load = button('Laufbild anzeigen', async () => {
+      if (!ctx.current() || load.disabled) return;
+      load.disabled = true;
+      try {
+        const image = await api(ctx.d.id, 'bild', {lauf:run.id});
+        if (!ctx.current() || !container.isConnected) return;
+        if (!image.bild) {container.replaceChildren(); return;}
+        container.replaceChildren(figure(image.bild, image));
+      } catch {
+        if (ctx.current() && load.isConnected) {load.disabled=false; load.textContent='Laufbild erneut laden';}
+      }
+    });
+    container.append(load);
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(x=>x.isIntersecting)) {observer.disconnect(); load.click();}
+      }, {root:ctx.body});
+      observer.observe(container);
+      ctx.observers.push(observer);
+    }
+  }
+  async function editor(run, ctx, mission = false) {
+    if (!ctx.current() || !ctx.d.foto || !ctx.d.teilen || ctx.d.jugendschutz || ctx.dlg.querySelector('.p696-sheet[open]')) return;
+    const sub = node('dialog', '', 'p696-sheet p696-fotosheet');
+    sub.setAttribute('aria-label','Dein Laufbild');
+    const title = node('h3','Dein Laufbild');
+    const close = button('Schließen',()=>sub.close());
+    const pic = node('div'); const status = node('p'); status.setAttribute('role','status');
+    const controls = node('div', '', 'p696-fotoaktionen');
+    const shared = tick('Dieses Foto auch im Teamtreff zeigen.');
+    const check = ctx.state.kandidaten.includes(run.id) && !ctx.state.erreicht ? tick('Diesen Lauf für die 5-km-Wochenaufgabe eintragen (+3 XP).',mission) : null;
+    const old = ctx.state.bilder[run.id]; shared.input.checked = !!old?.geteilt;
+    let jpeg = null, version = 0, pending = !!old;
+    const here = () => ctx.current() && sub.open && sub.isConnected;
+    const fields = node('fieldset'); fields.className='p696-fotofelder';
+    function picker(camera) {
+      const label = node('label', camera ? 'Selfie aufnehmen' : 'Foto auswählen', 'p696-fotowahl');
+      const input = node('input'); input.type='file'; input.accept='image/jpeg,image/png,image/webp';
+      if (camera) input.setAttribute('capture','user');
+      input.onchange = async () => {
+        if (!here() || !input.files?.length) return;
+        const token=++version; pending=true; save.disabled=true; status.textContent='Vorschau wird erstellt …';
+        try {
+          const value=await ctx.prepare(input.files[0]);
+          if (token!==version || !here()) return;
+          jpeg=value;pic.replaceChildren(figure(value,run));status.textContent='Deine Vorschau';
+        } catch(e) {if(token===version&&here())status.textContent=e.message;}
+        finally {if(token===version&&here()){pending=false;save.disabled=!jpeg&&!old;}}
+      };
+      label.append(input);return label;
+    }
+    const save = button('Speichern', async () => {
+      if (!here() || pending || save.disabled) return;
+      fields.disabled=true; save.disabled=true;
+      try {
+        const change={lauf:run.id,geteilt:shared.input.checked,wochencheck:!!check?.input.checked};
+        if(jpeg)change.bild=jpeg;
+        await api(ctx.d.id,jpeg?'speichern':'teilen',change);
+        if(!here())return;
+        sub.close(); await ctx.refresh(ctx.d.id);
+      } catch(e){if(here()){fields.disabled=false;save.disabled=false;status.textContent=e.message;}}
+    }, true);
+    save.disabled=true;
+    fields.append(picker(true),picker(false),shared.el);
+    if(check)fields.append(check.el);
+    controls.append(save,close);
+    if(old){
+      const remove=button('Foto löschen',()=>{
+        remove.disabled=true;
+        const confirm=button('Foto endgültig löschen',async()=>{
+          if(!here()||confirm.disabled)return;
+          confirm.disabled=true;fields.disabled=true;
+          try {await api(ctx.d.id,'loeschen',{lauf:run.id});if(here()){sub.close();await ctx.refresh(ctx.d.id);}}
+          catch(e){if(here()){confirm.disabled=false;fields.disabled=false;status.textContent=e.message;}}
+        });
+        controls.append(confirm);confirm.focus();
+      });controls.append(remove);
+    }
+    sub.append(title,node('p','Wähle ein Bild von dir allein. Distanz und Zeit stammen aus deinem bestätigten Lauf.'),pic,fields,controls,status);
+    sub.addEventListener('close',()=>{version++;sub.remove();},{once:true});
+    ctx.dlg.append(sub);sub.showModal();
+    if(old){
+      try{
+        const image=await api(ctx.d.id,'bild',{lauf:run.id});
+        if(!here()||version)return;
+        if(image.bild){pic.replaceChildren(figure(image.bild,image));save.disabled=false;}
+      }catch(e){if(here()&&!version)status.textContent=e.message;}
+      finally{if(!version)pending=false;}
+    }
+  }
+  function missionCard(ctx) {
+    const state=ctx.state, section=node('section','','p696-block p696-fuenfer');
+    section.append(node('h3','Die 5-km-Runde'));
+    const capable=ctx.d.foto && ctx.d.teilen && !ctx.d.jugendschutz;
+    section.append(node('p',state.erreicht?'Diese Woche erledigt. Deine 3 XP sind im Punktekonto.':
+      'Lauf diese Woche 5 km am Stück. Trag die bestätigte Runde hier ein und hol dir 3 XP.'+(capable?' Ein Zielfoto kannst du dazulegen.':'')));
+    const choices=state.kandidaten.map(id=>(ctx.d.meine||[]).find(r=>r.id===id)).filter(Boolean);
+    if(state.erreicht||!choices.length)return section;
+    const label=node('label','Dein Lauf');const select=node('select');
+    choices.forEach(run=>{
+      const option=node('option',new Date(run.am).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'})+' · '+
+        (Number(run.meter)/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km');
+      option.value=run.id;select.append(option);
+    });label.append(select);section.append(label);
+    const actions=node('div','','p696-fotoaktionen');
+    const add=button(capable?'Ohne Foto eintragen':'Lauf eintragen',async()=>{
+      if(!ctx.current()||add.disabled)return;
+      add.disabled=true;
+      try{await api(ctx.d.id,'eintragen',{lauf:select.value});if(ctx.current())await ctx.refresh(ctx.d.id);}
+      catch(e){if(ctx.current()){add.disabled=false;ctx.msg(e.message);}}
+    },true);actions.append(add);
+    if(capable)actions.append(button('Mit Zielfoto',()=>editor(choices.find(r=>r.id===select.value),ctx,true)));
+    section.append(actions);return section;
+  }
+  async function mount(dlg,d,tab,refresh,msg,prepare) {
+    const prev=states.get(dlg);
+    if(prev)prev.observers.forEach(o=>o.disconnect());
+    const body=dlg.querySelector('.p696-body'), user=owner();
+    const ctx={dlg,d,body,refresh,msg,prepare,observers:[],current:()=>states.get(dlg)===ctx&&dlg.open&&body.isConnected&&owner()===user};
+    states.set(dlg,ctx);
+    if(!['profil','puls','locker','lauf'].includes(tab)||!d.teilnahme||!d.darf)return;
+    const receipt=tab==='lauf'&&body.querySelector('.p696-result [data-go^="laufeintrag/"]');
+    if(tab==='lauf'&&!receipt || tab==='puls'&&d.jugendschutz)return;
+    try{
+      const data=await api(d.id,'stand');if(!ctx.current())return;
+      ctx.state=data;
+      if(tab==='locker'){body.querySelector('#p696weeks')?.after(missionCard(ctx));return;}
+      if(tab==='puls'){
+        for(const slot of body.querySelectorAll('[data-p696-feedfoto]')){
+          const id=slot.dataset.p696Feedfoto;
+          if(data.bilder[id]?.geteilt)addImage(slot,{id},ctx);
+        }return;
+      }
+      if(d.jugendschutz)return;
+      if(!d.foto||!d.teilen){
+        const confirmed=(d.meine||[]).some(run=>run.status==='verified');
+        const settings=button('Foto-Freigabe im Profil ansehen',()=>{
+          if(!ctx.current())return;
+          if(tab!=='profil')dlg.querySelector('[data-go="tab/profil"]')?.click();
+          requestAnimationFrame(()=>dlg.querySelector('input[name="'+(d.teilen?'foto':'teilen')+'"]')?.focus());
+        });
+        if(receipt && (d.meine||[]).some(run=>run.status==='verified'&&run.id===receipt.dataset.go.split('/')[1]))receipt.after(settings);
+        else if(tab==='profil'&&confirmed)body.querySelector('details[data-run-id]')?.before(settings);
+        return;
+      }
+      for(const row of receipt?[receipt]:body.querySelectorAll('details[data-run-id]')){
+        const id=receipt?row.dataset.go.split('/')[1]:row.dataset.runId;
+        const run=(d.meine||[]).find(x=>x.id===id&&x.status==='verified');if(!run)continue;
+        const edit=button(data.bilder[id]?'Mein Laufbild':'Selfie zum Lauf',()=>editor(run,ctx));
+        if(receipt)row.after(edit);else row.append(edit);
+      }
+    }catch(error){if(ctx.current())msg(error.message||'Die Laufbilder konnten nicht geladen werden.');}
+  }
+  return {mount};
+})();
+
 /* PROJECT 696 öffnet innerhalb der angemeldeten Vereins-App. */
 const P696 = (() => {
   const T=P696Tracker,E=P696Engine, rpc=T.rpc;
@@ -611,14 +933,19 @@ const P696 = (() => {
     const scroll=dlg.querySelector('.p696-body')?.scrollTop||0;
     const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
     dlg.style.setProperty('--week-trail',trailColor());
+    if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(pack?toolbar('pack','Wolfpack'):'')+(manage?toolbar('admin','Leitung'):'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
-      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+((pages[tab]||dashboard)())+'</form>'+
+      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+((pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
     dlg.querySelector('.p696-body').scrollTop=scroll;
     dlg.querySelector('form').onsubmit=e=>e.preventDefault();
     if(!offline&&((d.teilnahme&&d.darf)||(tab==='admin'&&d.admin))&&typeof P696Club!=='undefined')P696Club.bind(dlg,d,refresh,msg);
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
+    if(!offline){
+      gemeinsamBinden(dlg,d,refresh);
+      if(member&&typeof P696Laufpost!=='undefined')P696Laufpost.mount(dlg,d,tab,refresh,msg,rewardPhoto);
+    }
   }
   const niceDay=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
   const picture=data=>typeof data==='string'&&data.length<=260000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(data)?'<img alt="" class="p696-reward-picture" src="'+esc(data)+'">':'';
@@ -717,12 +1044,78 @@ const P696 = (() => {
     const largest=Math.max(1000,...days.map(x=>x.meters));
     return section('Deine letzten sieben Tage','<div class="p696-week-chart">'+days.map(x=>'<div title="'+niceDay(x.key)+'"><b>'+km(x.meters)+'<small> km</small></b><i aria-hidden="true" style="height:'+Math.max(2,Math.round(42*x.meters/largest))+'px"></i><span>'+esc(x.date)+'</span></div>').join('')+'</div>');
   }
+  // Der Server liefert nur das aktuell sichtbare Ziel. Beide Anzeigen nutzen denselben Stand.
+  function teamZahl(stand){
+    if(!stand||!Number.isFinite(stand.meter)||!(stand.ziel>0))return '<p>Der Kilometerstand ist gerade nicht verfügbar.</p>';
+    const meter=stand.meter,ziel=stand.ziel,prozent=Math.min(100,Math.floor(meter*1000/ziel)/10);
+    return (stand.stufe?'<small class="p696-etappe">Stufe '+esc(stand.stufe)+'</small>':'')+
+      '<div class="p696-total">'+fmt(Math.floor(meter/10)/100,2)+' <small>km</small></div>'+
+      '<p>von '+km(ziel)+' Mannschaftskilometern</p><progress max="100" value="'+prozent+'" aria-label="Gemeinsames Laufziel"></progress>'+
+      '<small>'+fmt(prozent,1)+' %'+(meter>=ziel?' · Ziel erreicht':'')+'</small>';
+  }
+  function teamAnzeige(stand){return '<div class="p696-teamzahl">'+teamZahl(stand)+'</div>';}
+  function farbe(el,stand){if(el)el.dataset.laufstufe=String(stand?.stufe||1);}
+  let homeModel=null;
+  const socialAnsichten=new WeakMap();
+  function gemeinsamHtml(view,stand){
+    return typeof P696Gemeinsam==='undefined'?'':P696Gemeinsam.html(view,stand);
+  }
+  async function gemeinsamLaden(stand){
+    if(typeof P696Gemeinsam!=='undefined'&&(stand?.teilnahme&&stand.darf||stand?.admin))await P696Gemeinsam.refresh(stand);
+  }
+  function gemeinsamBinden(host,stand,callback){
+    if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.bind(host,stand,callback,msg);
+  }
+  function gemeinsamAnsicht(host,view,stand,callback){
+    const wrapper=host?.querySelector('[data-gemeinsam-slot]');
+    if(!wrapper)return;
+    const html=gemeinsamHtml(view,stand);
+    if(socialAnsichten.get(wrapper)===html)return;
+    socialAnsichten.set(wrapper,html);
+    wrapper.innerHTML=html;gemeinsamBinden(host,stand,callback);
+  }
+  let teamTimer=0,teamAbfrage=false;
+  async function liveKilometer(){
+    if(teamAbfrage||document.hidden||!navigator.onLine)return;
+    const uid=me(),entry=document.getElementById('p696entry');
+    if(entry?.dataset.end&&Date.parse(entry.dataset.end)<=Date.now())entry.remove();
+    const banner=uid&&entry?.isConnected&&entry.dataset.owner===uid&&entry.offsetWidth?entry:null;
+    const club=uid&&dlg?.open&&viewOwner===uid&&(tab==='team'||tab==='lauf'&&T.state().active)&&!offline&&(d?.darf||d?.admin)?d:null;
+    const ids=new Set([banner?.dataset.challenge,club?.id].filter(Boolean));
+    if(!ids.size){clearInterval(teamTimer);teamTimer=0;return;}
+    teamAbfrage=true;
+    try{
+      for(const id of ids){
+        const model=club?.id===id?club:homeModel?.id===id?homeModel:null;
+        const [stand]=await Promise.all([rpc('p696_teamstand',{c:id}),gemeinsamLaden(model).catch(()=>{})]);
+        if(me()!==uid||!navigator.onLine)return;
+        if(!stand){if(banner?.dataset.challenge===id)banner.remove();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
+        if(!Number.isFinite(stand.meter)||!(stand.ziel>0))continue;
+        if(banner?.isConnected&&banner.dataset.challenge===id){
+          const n=banner.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(banner,stand);
+          if(model)gemeinsamAnsicht(banner,'home',model,recheckHome);
+        }
+        if(club?.id===id&&dlg?.open&&d===club&&viewOwner===uid){
+          d.stand=stand;farbe(dlg,stand);gemeinsamAnsicht(dlg,tab,d,refresh);
+          const hero=dlg.querySelector('.p696-hero .p696-teamzahl');if(hero)hero.innerHTML=teamZahl(stand);
+          const rest=dlg.querySelector('[data-laufrest]');if(rest)rest.textContent=km(Math.max(0,stand.ziel-stand.meter));
+          const weg=dlg.querySelector('[data-laufweg]');if(weg)weg.innerHTML=teamWeg(stand);
+        }
+      }
+    }catch(e){/* Beim nächsten Abruf erneut versuchen. */}finally{teamAbfrage=false;}
+  }
+  function teamTicker(){if(!teamTimer)teamTimer=setInterval(liveKilometer,15000);}
+  function teamWeg(stand){
+    if(!stand)return '';
+    const meter=stand.meter,ziel=stand.ziel;
+    const marken=[...new Set([100000,200000,300000,400000,500000,600000].filter(n=>n<ziel).concat(ziel))];
+    return '<div class="p696-marks">'+marken.map(n=>'<span class="'+(n<=meter?'on':'')+'">'+km(n)+'</span>').join('')+'</div><p>'+
+      (meter>=ziel?'Das Team hat das Ziel erreicht.':'Noch '+km(ziel-meter)+' km bis zum gemeinsamen Ziel.')+'</p>';
+  }
   function dashboard(){
-    const t=d.team||{}, ratio=Math.min(1,(t.meter||0)/d.ziel), remaining=Math.max(0,d.ziel-(t.meter||0)), days=Math.max(0,(Date.parse(d.ende)-Date.now())/864e5);
-    const elapsed=d.start?Math.max(1,(Math.min(Date.now(),Date.parse(d.ende))-Date.parse(d.start))/864e5):0;
-    const header='<article class="p696-hero '+(ratio===1?'gold':'')+'"><div class="p696-kicker">SV/BSC MÖRLENBACH</div><h2>'+esc(d.name)+'</h2>';
-    const distance='<div class="p696-total">'+km(d.team?t.meter:d.ziel)+' <small>km</small></div>';
-    let h=header+distance+(d.team?'<p>von '+km(d.ziel)+' Mannschaftskilometern</p><progress max="100" value="'+ratio*100+'" aria-label="Gemeinsames Laufziel"></progress><div class="p696-between"><b>'+fmt(ratio*100)+' %</b><span>'+ (d.start?'bis '+deadline(d.ende):'Start wird festgelegt')+'</span></div>':'<p>Mannschaftsziel'+(d.start?' · bis '+esc(deadline(d.ende)):'')+'</p>')+'</article>';
+    const t=d.team||{},stand=d.stand,remaining=stand?km(Math.max(0,stand.ziel-stand.meter)):'…',days=Math.max(0,(Date.parse(d.ende)-Date.now())/864e5);
+    let h='<article class="p696-hero"><div class="p696-kicker">SV/BSC MÖRLENBACH</div><h2>'+esc(d.name)+'</h2>'+
+      ((d.darf||d.admin)?teamAnzeige(stand):'')+(d.start?'<p class="p696-frist">bis '+esc(deadline(d.ende))+'</p>':'')+'</article>';
     if((d.wahl||[]).length>1)h+=select('Challenge','challenge',d.wahl.map(k=>[k.id,k.name]),d.id)+action('wechsel','Challenge anzeigen');
     if(d.teilnahme&&!d.darf)return h+section('Deine Teilnahme','<p>Deine Teilnahme ist derzeit gesperrt. Du kannst deine eigenen Daten exportieren oder löschen.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme löschen'));
     if(!d.teilnahme){
@@ -734,8 +1127,8 @@ const P696 = (() => {
     }
     const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):activePeriod(d)?action('tab/lauf','Lauf aufzeichnen',true):Date.now()>Date.parse(d.ende)?action('laufimport','Training importieren',true):action('tab/lauf','Zur Startlinie',true);
     h+='<div class="p696-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)?action('tab/pack','Gemeinsam laufen'):'')+'</div>'+personalWeek()+weekChart()+
-      '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat(km(remaining),'km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
-    h+=section('Unser Weg','<div class="p696-marks">'+[...new Set([100000,200000,300000,400000,500000,600000].filter(n=>n<d.ziel).concat(d.ziel))].map(n=>'<span class="'+(n<=t.meter?'on':'')+'">'+km(n)+'</span>').join('')+'</div><p>'+ (ratio===1?'Das Team hat das Ziel erreicht.':!days?'Die Challenge ist beendet.':!t.meter?'Mit dem ersten bestätigten Lauf beginnt die Prognose.':'Bis zum Ziel fehlen im Schnitt '+km(remaining/days)+' km pro Tag. Bisher sind es '+km(t.meter/elapsed)+'.')+'</p>');
+      '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat('<span data-laufrest>'+remaining+'</span>','km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
+    h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
     h+=rewards()+seasonRecap();
     return h+(d.jugendschutz?'':podium());
   }
@@ -853,7 +1246,7 @@ const P696 = (() => {
   }
   function feed(){
     const t=d.team||{};return '<div class="p696-kicker">TEAM PULSE</div><h2>Heute im Team</h2><div class="p696-stats">'+stat(fmt(t.heute_aktiv),'heute gelaufen')+stat(km(t.heute),'km heute')+stat(km(t.woche),'km diese Woche')+stat(km(t.vorwoche),'km letzte Woche')+'</div><p>'+fmt(t.dabei)+' von '+fmt(t.mitglieder)+' Teilnehmern waren diese Woche dabei, '+fmt(t.erstmals)+' erstmals.</p>'+pulseEvents()+
-      (d.sichtbar||[]).slice(0,40).map(r=>section(r.name,'<div class="p696-row">'+photo(r)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p><div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>'+
+      (d.sichtbar||[]).slice(0,40).map(r=>section(r.name,'<div data-p696-feedfoto="'+esc(r.id)+'"></div><div class="p696-row">'+photo(r)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p><div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>'+
         r.kommentare.map(x=>'<p><b>'+esc(x.name)+'</b> '+esc(x.text)+(d.admin?action('moderieren/'+x.id,'Entfernen'):'')+'</p>').join('')+field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Kommentieren'))).join('')+
       (!d.sichtbar?.length?'<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>':'');
   }
@@ -956,7 +1349,7 @@ const P696 = (() => {
     const ledger=new Map();
     for(const entry of locker?.konto||[])ledger.set(entry.art,(ledger.get(entry.art)||0)+Number(entry.xp));
     const breakdown=ledger.size?'<details><summary>Wie sich meine XP zusammensetzen</summary><dl class="p696-ledger">'+Array.from(ledger,([key,x])=>'<dt>'+esc(categories[key]||'Weitere Buchungen')+'</dt><dd>'+fmt(x,2)+' XP</dd>').join('')+'</dl></details>':'';
-    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',d.teilen)+check('foto','Mein Spielerfoto bei freigegebenen Läufen zeigen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
+    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Laufbilder ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
     return card+'<div class="p696-stats">'+stat(km(m),'km gelaufen')+stat(runs.length,'bestätigte Läufe')+stat(m?clock(s*1000/m):'–','Ø min/km')+stat(fmt(xp,2),'Challenge-XP')+'</div>'+breakdown+goal+calendar(runs)+
       section('Meine Läufe',history||'<p>Dein erster gespeicherter Lauf erscheint hier.</p>')+
       personalRecap()+section('Persönliche Grafik',check('grafikname','Meinen Namen in die Grafik aufnehmen',false)+action('recap/9:16','Story 9:16')+action('recap/4:5','Beitrag 4:5')+action('recap/1:1','Quadrat 1:1'))+
@@ -999,9 +1392,9 @@ const P696 = (() => {
   }
   function management(){
     if(!admin)return '<p>Vereinsverwaltung wird geladen.</p>';
-    const k=admin.challenge;return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
+    const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
       section('Zeitraum und Ziel',field('Name','name',k.name)+field('Start, lokale Zeit','start',local(k.start_am),'datetime-local')+
-      field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field('Teamziel in km','ziel',k.ziel/1000,'number','step="0.1"')+
+      field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field(winter?'Festes Startziel in km':'Teamziel in km','ziel',k.ziel/1000,'number',winter?'readonly':'step="0.1"')+
       select('Mannschaften','team',[['beide','Erste und Zweite'],['1','Erste'],['2','Zweite']],k.teams.length>1?'beide':k.teams[0])+
       field('GPS-Spuren aufbewahren, Tage','tage',k.aufbewahrung,'number','min="1" max="30"')+
       (Array.isArray(k.multiplikatoren)?'<fieldset><legend>Wolfpack-Multiplikator</legend>'+k.multiplikatoren.map((v,i)=>field(i===3?'Ab fünf Läufern':(i+2)+' Läufer','faktor'+i,v,'number','min="1" max="1.5" step="0.01"')).join('')+'</fieldset>':'')+action('konfigurieren','Challenge speichern',true)+action('neu','Weitere Challenge anlegen'))+

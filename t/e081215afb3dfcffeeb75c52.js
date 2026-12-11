@@ -263,7 +263,7 @@ async function jwSStart(S){
         <div class="jw-form" aria-label="Letzte Trainings">${form.map(f => `<i class="f-${jwE(f)}" title="${f === 'da' ? 'da' : f === 'spaet' ? 'zu spät' : f === 'pause' ? 'Pause' : 'gefehlt'}"></i>`).join('')}</div></div></div>
     ${nb ? `<div class="jw-panel jw-ziel">${jwI('pokal')}<div><b>Nächste Belohnung bei ${jwE(nb.serie)} in Folge</b><span>${jwE(nb.text)}. Noch ${jwE(nb.fehlt)} ${nb.fehlt === 1 ? 'Training' : 'Trainings'}.</span></div></div>` : ''}
     <div class="jw-kacheln">
-      ${[['rang', 'rang', 'Ranglisten', 'Mannschaft und Jugend'], ['duell', 'duell', 'Duell', 'Fordere einen Mitspieler'], ['abz', 'medaille', 'Abzeichen', (w.abzeichen || []).filter(a => a.ist >= a.ziel).length + ' von ' + (w.abzeichen || []).length],
+      ${[['rang', 'rang', 'Ranglisten', zgTeamGebunden(svRole()) ? 'Deine Mannschaft' : 'Mannschaft und Jugend'], ['duell', 'duell', 'Duell', 'Fordere einen Mitspieler'], ['abz', 'medaille', 'Abzeichen', (w.abzeichen || []).filter(a => a.ist >= a.ziel).length + ' von ' + (w.abzeichen || []).length],
          ['skills', 'stern', 'Skills', (w.skills || []).length ? (w.skills || []).length + ' freigeschaltet' : 'Vergibt dein Trainer'], ['pause', 'sonne', 'Urlaub oder krank', 'Serie behalten'], ['freunde', 'freunde', 'Freunde einladen', 'Zum Probetraining']]
         .map(([z, i, t, u], n) => `<button type="button" class="jw-kachel" data-jwgeh="${z}" style="--n:${n}">${jwI(i)}<b>${jwE(t)}</b><span>${jwE(u)}</span></button>`).join('')}
     </div></div>`;
@@ -303,8 +303,10 @@ function jwPop(art, titel, text, x){ return new Promise(res => { const H = docum
 
 /* Ranglisten */
 const JW_WERTE = [['xp', 'XP'], ['tore', 'Tore'], ['vorlagen', 'Vorlagen'], ['serie', 'Serie'], ['training', 'Training'], ['spiele', 'Spiele']];
-async function jwSRang(S, arg){ arg = Object.assign({ b:'team', w:'xp' }, JW.rangWahl || {}, arg || {}); JW.rangWahl = arg;
-  S.innerHTML = `<div class="jw-seg" role="tablist">${[['team', 'Mannschaft'], ['jugend', 'Ganze Jugend']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${arg.b === k}" class="${arg.b === k ? 'an' : ''}" data-b="${k}">${l}</button>`).join('')}</div>
+async function jwSRang(S, arg){ arg = Object.assign({ b:'team', w:'xp' }, JW.rangWahl || {}, arg || {}); const imTeam=zgTeamGebunden(svRole());
+  if(imTeam)arg.b='team';
+  JW.rangWahl = arg;
+  S.innerHTML = `${imTeam?'<h3>Rangliste deiner Mannschaft</h3>':`<div class="jw-seg" role="tablist">${[['team', 'Mannschaft'], ['jugend', 'Ganze Jugend']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${arg.b === k}" class="${arg.b === k ? 'an' : ''}" data-b="${k}">${l}</button>`).join('')}</div>`}
     <div class="jw-chips">${JW_WERTE.map(([k, l]) => `<button type="button" class="${arg.w === k ? 'an' : ''}" data-w="${k}" aria-pressed="${arg.w === k}">${l}</button>`).join('')}</div><div id="jwRL"><div class="jw-lade"><i></i><i></i><i></i></div></div>`;
   S.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { jwTon('tap'); jwSRang(S, { b:b.dataset.b, w:arg.w }); });
   S.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { jwTon('tap'); jwSRang(S, { b:arg.b, w:b.dataset.w }); });

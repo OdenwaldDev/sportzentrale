@@ -548,6 +548,7 @@ function svDatenAsk(then){
 let SV_AUFMAP={}, SV_INV_AUF=null;
 const SV_AUF_STD={admin:['training','kasse','scouting','kader'],vorstand:['scouting','kader'],planer:['scouting','kader'],trainer:['training','scouting'],viewer:[]};
 { const _adm=SVB.admin; SVB.admin=async function(action,payload){
+  if(action==='invite'&&payload.role==='spieler')SV_INV_AUF=null;
   if(action==='invite'&&payload.vereinsauftrag&&SV_INV_AUF){
     const wahl=SV_INV_AUF.slice();
     const r=await _adm.call(this,action,{...payload,vereinsauftrag:{...payload.vereinsauftrag,einfuehrung:wahl}});
@@ -565,17 +566,18 @@ async function svAdminAuf(){
   const f=P.querySelector('#svInv'); if(f&&!f.querySelector('.invauf')){
     const rs=f.querySelector('#svInvRole'); let touched=false; SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice();
     const d=document.createElement('div'); d.className='invauf'; f.querySelector('#svInvGo').before(d);
-    const draw=()=>{ d.innerHTML=`<label>Aufgaben <small>(bestimmen Einführung & Pop-ups)</small></label><div class="chips">${svAufChips(SV_INV_AUF,'data-ia')}</div>`;
+    const draw=()=>{ d.hidden=rs.value==='spieler';if(d.hidden){touched=false;SV_INV_AUF=null;d.replaceChildren();return;} d.innerHTML=`<label>Aufgaben <small>(bestimmen Einführung & Pop-ups)</small></label><div class="chips">${svAufChips(SV_INV_AUF,'data-ia')}</div>`;
       d.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>{ touched=true; const k=b.dataset.ia; SV_INV_AUF=SV_INV_AUF.includes(k)?SV_INV_AUF.filter(x=>x!==k):SV_INV_AUF.concat(k); draw(); }); };
-    rs.addEventListener('change',()=>{ if(!touched){ SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice(); draw(); } }); draw();
+    rs.addEventListener('change',()=>{ if(!touched || rs.value==='spieler')SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice(); draw(); }); draw();
   }
-  P.querySelectorAll('.urow[data-u]').forEach(row=>{ const id=row.dataset.u, a=SV_AUFMAP[id]; if(!a||row.querySelector('.uauf'))return;
+  P.querySelectorAll('.urow[data-u]').forEach(row=>{ const id=row.dataset.u, a=SV_AUFMAP[id]; if((SV_USERS||[]).some(u=>u.id===id&&u.role==='spieler')){row.querySelector('.uauf')?.remove();return;} if(!a||row.querySelector('.uauf'))return;
     const s=document.createElement('button'); s.type='button'; s.className='uauf'; s.dataset.auf=id;
     s.innerHTML=`${(a.aufgaben||[]).map(k=>`<i style="--c:${SV_AUF[k].c}">${svEsc(SV_AUF[k].t)}</i>`).join('')||'<i>keine Aufgaben</i>'}${a.onboarding?' <em>✓ Einführung</em>':''}`;
     const nm=row.querySelector('.nm'); if(nm)nm.appendChild(s); s.onclick=()=>svAufEdit(id); });
 }
 function svAufEdit(id){
   const u=(SV_USERS||[]).find(x=>x.id===id)||{}, a=(SV_AUFMAP[id]||{}).aufgaben||[]; let sel=a.slice();
+  if(u.role==='spieler')return;
   svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Aufgaben von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Bestimmen die persönliche Einführung und welche Pop-ups angeboten werden. „Mannschaftskasse“ macht die Person zum Kassenwart.</div></div></div>
     <div class="chips" id="svAufE"></div><div class="btnrow sbact"><button class="btn" id="svAufS">Speichern</button><button class="btn ghost" id="svAufC">Abbrechen</button></div>`);
   const E=document.getElementById('svAufE'), draw=()=>{ E.innerHTML=svAufChips(sel,'data-ae'); E.querySelectorAll('[data-ae]').forEach(b=>b.onclick=()=>{ const k=b.dataset.ae; sel=sel.includes(k)?sel.filter(x=>x!==k):sel.concat(k); draw(); }); }; draw();

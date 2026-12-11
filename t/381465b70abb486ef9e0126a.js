@@ -6,19 +6,29 @@ async function svrMpSet(user,team,funk){
   kToast(funk?'✓ Eingetragen':'Ausgetragen'); await svrTeamsCard(); if(user===SVU.id)svrLoad(true); return true;
 }
 function svrMpAdd(team){
-  const m=SVR.mann.find(x=>x.id===team)||{}; const leute=(SV_USERS||[]).filter(u=>u.active);
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(m.name||'')}: Person eintragen</h2><div class="msub">Die Person sieht danach den Bereich dieser Mannschaft. Für die Traineransicht der Ersten und Zweiten braucht die Person auch die Rolle „Trainer“. Neue Trainer lädst du oben mit ihrer Mannschaft und Funktion ein.</div></div></div>
-    <div class="editgrid" style="grid-template-columns:1fr 1fr"><div class="field"><label>Person</label><select id="svrP">${leute.map(u=>`<option value="${svEsc(u.id)}">${svEsc(u.name||u.email)}</option>`).join('')}</select></div>
-    <div class="field"><label>Funktion</label><select id="svrF">${Object.entries(SVR_FUNK).map(([k,t])=>`<option value="${k}">${svEsc(t)}</option>`).join('')}</select></div></div>
+  const m=SVR.mann.find(x=>x.id===team)||{};
+  const leute=(SV_USERS||[]).filter(u=>u.active&&u.role!=='spieler');
+  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(m.name||'')}: Person eintragen</h2><div class="msub">Wähle die Funktion und die Person, die diese Mannschaft betreut. Für Helferkonten gibt es die Funktion „Betreuer“.</div></div></div>
+    <div class="editgrid" style="grid-template-columns:1fr 1fr"><div class="field"><label for="svrF">Funktion</label><select id="svrF">${Object.entries(SVR_FUNK).map(([k,t])=>`<option value="${k}">${svEsc(t)}</option>`).join('')}</select></div>
+    <div class="field"><label for="svrP">Person</label><select id="svrP"></select></div></div>
     <div class="btnrow sbact"><button class="btn" id="svrOk">Eintragen</button><button class="btn ghost" id="svrNo">Abbrechen</button></div>`);
+  const funktion=M.querySelector('#svrF'),person=M.querySelector('#svrP'),ok=M.querySelector('#svrOk');
+  if(leute.length && leute.every(u=>u.role==='helfer'))funktion.value='betreuer';
+  const zeigen=()=>{
+    const vorher=person.value, passend=leute.filter(u=>u.role!=='helfer'||funktion.value==='betreuer');
+    person.replaceChildren(...passend.map(u=>new Option(u.name||u.email,u.id,false,u.id===vorher)));
+    if(!passend.length)person.add(new Option('Kein passendes Konto',''));
+    person.disabled=ok.disabled=!passend.length;
+  };
+  funktion.onchange=zeigen;zeigen();
   M.querySelector('#svrNo').onclick=()=>closeOverlay();
-  M.querySelector('#svrOk').onclick=async()=>{ if(await svrMpSet(M.querySelector('#svrP').value,team,M.querySelector('#svrF').value))closeOverlay(); };
+  ok.onclick=async()=>{ if(person.value&&await svrMpSet(person.value,team,funktion.value))closeOverlay(); };
 }
 
 /* Bereiche einer Person: ein Schalter je Bereich. Grau hinterlegt = wie die Rolle, farbig = Ausnahme */
 async function svrPerson(id){
   const u=(SV_USERS||[]).find(x=>x.id===id)||{};
-  const M=svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Bereiche von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Rolle: ${svEsc((SV_ROLE_INFO[u.role]||{}).t||u.role||'')}. Je Bereich eine Funktion: Leitung, Stellvertretung oder Helfer. Einzelne Teile schaltest du darunter an oder aus.</div></div></div><div id="svrPB"><div class="note">Lade …</div></div>`);
+  const M=svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Bereiche von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Rolle: ${svEsc((SV_ROLE_INFO[u.role]||{}).t||u.role||'')}. ${u.role==='spieler'?'Hier stellst du den Zugriff auf Termine ein.':'Je Bereich eine Funktion: Leitung, Stellvertretung oder Helfer. Einzelne Teile schaltest du darunter an oder aus.'}</div></div></div><div id="svrPB"><div class="note">Lade …</div></div>`);
   const B=M.querySelector('#svrPB'); let D=null, F={}, ST={};
   const laden=async()=>{ const [a,f,st]=await Promise.all([SVB.sb.rpc('admin_rechte',{p_user:id}), SVB.sb.rpc('admin_funktionen',{p_user:id}), SVB.sb.from('bereiche').select('key,stufe')]);
     if(a.error){ B.innerHTML='<div class="empty">'+svEsc(a.error.message)+'</div>'; return; } D=a.data;
@@ -28,7 +38,7 @@ async function svrPerson(id){
   const ohneEigene=(k)=>{ const X=by(); let p=X[k]&&X[k].parent; while(p){ if(X[p]&&X[p].ausnahme!==null&&X[p].ausnahme!==undefined)return X[p].ausnahme; p=X[p]&&X[p].parent; } return X[k].team?true:!!X[k].vorgabe; };
   const eff=(k)=>{ const X=by(); return X[k].ausnahme!==null&&X[k].ausnahme!==undefined?X[k].ausnahme:ohneEigene(k); };
   function zeile(b,sub){ const e=eff(b.key), aus=b.ausnahme!==null&&b.ausnahme!==undefined;
-    return `<div class="svr-row${sub?' sub':''}${aus?' abw':''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${b.hinweis&&!sub?`<span>${svEsc(b.hinweis)}</span>`:''}${b.team?'<span class="svr-tag">in der Mannschaft eingetragen</span>':''}${sub&&ST[b.key]&&!/^team:/.test(b.key)?`<em class="svr-ab">${svEsc(AB_T[ST[b.key]]||'')}</em>`:''}${aus?`<button type="button" class="svr-reset" data-svrr="${svEsc(b.key)}">wie Rolle</button>`:''}</div>
+    return `<div class="svr-row${sub?' sub':''}${aus?' abw':''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${b.hinweis&&!sub?`<span>${svEsc(b.hinweis)}</span>`:''}${b.team?'<span class="svr-tag">in der Mannschaft eingetragen</span>':''}${sub&&ST[b.key]&&!/^team:/.test(b.key)?`<em class="svr-ab">${svEsc(AB_T[ST[b.key]]||'')}</em>`:''}${aus&&D.role!=='spieler'?`<button type="button" class="svr-reset" data-svrr="${svEsc(b.key)}">wie Rolle</button>`:''}</div>
       <button type="button" class="svr-sw${e?' on':''}" role="switch" aria-checked="${e}" aria-label="${svEsc(b.titel)}" data-svrs="${svEsc(b.key)}"><i></i></button></div>`; }
   // Kopf eines Bereichs: Funktion wählen (wie Rolle, Leitung, Stellvertretung, Helfer, kein Zugriff), darunter der Stand
   function kopf(t,kids){ const teile=kids.filter(k=>!/^team:/.test(k.key)), f=F[t.key]||'', e=eff(t.key), anK=teile.filter(k=>eff(k.key)).length;
@@ -39,18 +49,23 @@ async function svrPerson(id){
       <span class="svr-stand${e?' an':''}">${f?svEsc(teile.length||t.key==='finanzen'||f==='aus'?STUFE_T[f]:'Zugriff')+(angepasst?' (angepasst)':'')+': ':'Wie die Rolle: '}${svEsc(stand)}</span></div>
       <select class="svr-fk" data-svrf="${svEsc(t.key)}" aria-label="Funktion für ${svEsc(t.titel)}">${opts.map(([v,l])=>`<option value="${v}"${v===f?' selected':''}>${svEsc(l)}</option>`).join('')}</select></div>`; }
   function zeichnen(){
-    const L=(D.bereiche||[]).slice().sort((a,b)=>(a.sort||0)-(b.sort||0)), top=L.filter(b=>!b.parent);
-    const X=by(), AUF=(typeof R80_AUFGABEN!=='undefined'?R80_AUFGABEN:[]).map(a=>Object.assign({},a,{b:a.b.filter(k=>X[k])})).filter(a=>a.b.length);
+    const eigene=Array.isArray(D.eigene_teams)?D.eigene_teams:[];
+    const erlaubt=k=>zgRechtWaehlbar(D.role,k,eigene);
+    const L=(D.bereiche||[]).filter(b=>erlaubt(b.key)).sort((a,b)=>(a.sort||0)-(b.sort||0)), top=L.filter(b=>!b.parent);
+    const teams=eigene.map(id=>(D.bereiche||[]).find(b=>b.key==='team:'+id) ||
+      {titel:SVR.mann.find(m=>m.id===id)?.name||id});
+    const X=by(), AUF=(typeof R80_AUFGABEN!=='undefined'?R80_AUFGABEN:[]).filter(a=>a.b.every(erlaubt)).map(a=>Object.assign({},a,{b:a.b.filter(k=>X[k])})).filter(a=>a.b.length);
     const GR=typeof r80Gruppe==='function'?r80Gruppe:()=>'';
-    const grp=t=>{ const kids=L.filter(b=>b.parent===t.key);
+    const grp=t=>{ if(D.role==='spieler')return zeile(t,false); const kids=L.filter(b=>b.parent===t.key);
       return `<div class="svr-grp">${kopf(t,kids)}${kids.length?`<details class="svr-kids" data-k="${svEsc(t.key)}"><summary>${t.key==='mannschaften'?kids.filter(k=>/^team:/.test(k.key)).length+' Mannschaften, Leitungen':'Einzeln anpassen: '+kids.length+(kids.length===1?' Teil':' Teile')}</summary>${kids.map(k=>zeile(k,true)).join('')}</details>`:''}</div>`; };
     const gruppen=[]; top.forEach(t=>{ const g=GR(t.key); let e=gruppen.find(x=>x.g===g); if(!e){ e={g,L:[]}; gruppen.push(e); } e.L.push(t); });
     // aufgeklappte Teile nach dem Neuzeichnen offen lassen
     const aufOffen=!!(B.querySelector('details.svr-auf')||{}).open, kidsOffen=new Set([...B.querySelectorAll('details.svr-kids[open]')].map(d=>d.dataset.k));
     const fz=Object.entries(F).filter(([,v])=>v&&v!=='aus').map(([k,v])=>{ const t=X[k]; return t?`<span class="svr-fchip"><b>${svEsc(t.titel)}</b> ${svEsc(STUFE_T[v]||v)}</span>`:''; }).join('');
-    B.innerHTML=`<div class="svr-fs"><h3>Funktionen</h3>${fz?`<div class="svr-fl">${fz}</div>`:'<p class="note small">Noch keine eigene Funktion, alles wie die Rolle. Wähle unten je Bereich Leitung, Stellvertretung oder Helfer, beliebig viele Bereiche.</p>'}</div>
+    B.innerHTML=`${D.role==='spieler'?'':`<div class="svr-fs"><h3>Funktionen</h3>${fz?`<div class="svr-fl">${fz}</div>`:'<p class="note small">Noch keine eigene Funktion, alles wie die Rolle. Wähle unten je Bereich Leitung, Stellvertretung oder Helfer, beliebig viele Bereiche.</p>'}</div>`}
+      ${zgTeamGebunden(D.role)?`<section><h3>Eigene Mannschaft</h3>${teams.length?teams.map(t=>D.role==='helfer'&&t.key?zeile(t,true):`<p>${svEsc(t.titel)} · ${D.role==='spieler'?'automatisch über den Kaderplatz':'über die Mannschaft zugeordnet'}</p>`).join(''):'<p class="note small">Noch keine Mannschaft zugeordnet.</p>'}</section>`:''}
       <div class="svr-list">${gruppen.map(e=>`${e.g?`<h4 class="svr-gh">${svEsc(e.g)}</h4>`:''}${e.L.map(grp).join('')}`).join('')}</div>
-      ${AUF.length?`<details class="svr-auf"${aufOffen?' open':''}><summary><h3>Schnellwahl für typische Aufgaben</h3></summary><p class="note small">Ein Tipp schaltet frei, was zu dieser Aufgabe gehört, und nur das. Noch ein Tipp setzt es wieder auf die Rolle zurück.</p>
+      ${D.role!=='spieler'&&AUF.length?`<details class="svr-auf"${aufOffen?' open':''}><summary><h3>Schnellwahl für typische Aufgaben</h3></summary><p class="note small">Ein Tipp schaltet frei, was zu dieser Aufgabe gehört, und nur das. Noch ein Tipp setzt es wieder auf die Rolle zurück.</p>
       <div class="svr-auf-l">${AUF.map(a=>{ const an=a.b.every(eff); return `<button type="button" class="svr-auf-b${an?' on':''}" aria-pressed="${an}" data-svra="${svEsc(a.k)}"><b>${svEsc(a.t)}</b><span>${svEsc(a.d)}</span></button>`; }).join('')}</div></details>`:''}
       <p class="note small">Änderungen gelten sofort. Die Person sieht sie spätestens nach 5 Minuten oder beim nächsten Öffnen der App.</p>`;
     // Aufgabe an: was fehlt, wird freigeschaltet. Braucht sie dafür einen ganzen Oberbereich (z. B. Studio), bekommen dessen übrige
@@ -95,7 +110,7 @@ async function svrVorgCard(){
   if(error){ c.innerHTML='<div class="empty">Bereiche konnten nicht geladen werden.</div>'; return; }
   const R=[['vorstand','Vorstand'],['planer','Planer'],['trainer','Trainer'],['viewer','Gast'],['jugend','Jugend'],['spieler','Spieler'],['helfer','Helfer']];
   const top=(data||[]).filter(b=>!b.parent&&b.key!=='mannschaften'), kids=k=>(data||[]).filter(b=>b.parent===k);
-  const row=(b,sub)=>`<tr class="${sub?'sub':''}"><th>${svEsc(b.titel)}</th>${R.map(([r])=>`<td><input type="checkbox" aria-label="${svEsc(b.titel)}: ${r}" data-svrv="${svEsc(b.key)}|${r}"${(b.vorgabe||[]).includes(r)?' checked':''}></td>`).join('')}</tr>`;
+  const row=(b,sub)=>`<tr class="${sub?'sub':''}"><th>${svEsc(b.titel)}</th>${R.map(([r])=>`<td><input type="checkbox"${zgRechtWaehlbar(r,b.key)?'':' disabled'} aria-label="${svEsc(b.titel)}: ${r}" data-svrv="${svEsc(b.key)}|${r}"${(b.vorgabe||[]).includes(r)?' checked':''}></td>`).join('')}</tr>`;
   c.innerHTML=`<details class="svr-vorg"><summary><h3 style="margin:0;display:inline">Vorgaben je Rolle</h3> <span class="note small">Was jede Rolle ohne Ausnahme sieht. Neue Bereiche bekommen automatisch nur Admin und Vorstand.</span></summary>
     <div class="svr-tw"><table class="svr-vt"><thead><tr><th>Bereich</th>${R.map(([,t])=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${top.map((b,i)=>{ const g=typeof r80Gruppe==='function'?r80Gruppe(b.key):''; const neu=g&&(i===0||r80Gruppe(top[i-1].key)!==g); return (neu?`<tr class="svr-vg"><th colspan="${R.length+1}">${svEsc(g)}</th></tr>`:'')+row(b,false)+kids(b.key).map(k=>row(k,true)).join(''); }).join('')}</tbody></table></div></details>`;
   c.querySelectorAll('[data-svrv]').forEach(x=>x.onchange=async()=>{ const [k]=x.dataset.svrv.split('|');

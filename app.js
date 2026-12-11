@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.253', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.254', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -6904,6 +6904,7 @@ function svDatenAsk(then){
 let SV_AUFMAP={}, SV_INV_AUF=null;
 const SV_AUF_STD={admin:['training','kasse','scouting','kader'],vorstand:['scouting','kader'],planer:['scouting','kader'],trainer:['training','scouting'],viewer:[]};
 { const _adm=SVB.admin; SVB.admin=async function(action,payload){
+  if(action==='invite'&&payload.role==='spieler')SV_INV_AUF=null;
   if(action==='invite'&&payload.vereinsauftrag&&SV_INV_AUF){
     const wahl=SV_INV_AUF.slice();
     const r=await _adm.call(this,action,{...payload,vereinsauftrag:{...payload.vereinsauftrag,einfuehrung:wahl}});
@@ -6921,17 +6922,18 @@ async function svAdminAuf(){
   const f=P.querySelector('#svInv'); if(f&&!f.querySelector('.invauf')){
     const rs=f.querySelector('#svInvRole'); let touched=false; SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice();
     const d=document.createElement('div'); d.className='invauf'; f.querySelector('#svInvGo').before(d);
-    const draw=()=>{ d.innerHTML=`<label>Aufgaben <small>(bestimmen Einführung & Pop-ups)</small></label><div class="chips">${svAufChips(SV_INV_AUF,'data-ia')}</div>`;
+    const draw=()=>{ d.hidden=rs.value==='spieler';if(d.hidden){touched=false;SV_INV_AUF=null;d.replaceChildren();return;} d.innerHTML=`<label>Aufgaben <small>(bestimmen Einführung & Pop-ups)</small></label><div class="chips">${svAufChips(SV_INV_AUF,'data-ia')}</div>`;
       d.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>{ touched=true; const k=b.dataset.ia; SV_INV_AUF=SV_INV_AUF.includes(k)?SV_INV_AUF.filter(x=>x!==k):SV_INV_AUF.concat(k); draw(); }); };
-    rs.addEventListener('change',()=>{ if(!touched){ SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice(); draw(); } }); draw();
+    rs.addEventListener('change',()=>{ if(!touched || rs.value==='spieler')SV_INV_AUF=(SV_AUF_STD[rs.value]||[]).slice(); draw(); }); draw();
   }
-  P.querySelectorAll('.urow[data-u]').forEach(row=>{ const id=row.dataset.u, a=SV_AUFMAP[id]; if(!a||row.querySelector('.uauf'))return;
+  P.querySelectorAll('.urow[data-u]').forEach(row=>{ const id=row.dataset.u, a=SV_AUFMAP[id]; if((SV_USERS||[]).some(u=>u.id===id&&u.role==='spieler')){row.querySelector('.uauf')?.remove();return;} if(!a||row.querySelector('.uauf'))return;
     const s=document.createElement('button'); s.type='button'; s.className='uauf'; s.dataset.auf=id;
     s.innerHTML=`${(a.aufgaben||[]).map(k=>`<i style="--c:${SV_AUF[k].c}">${svEsc(SV_AUF[k].t)}</i>`).join('')||'<i>keine Aufgaben</i>'}${a.onboarding?' <em>✓ Einführung</em>':''}`;
     const nm=row.querySelector('.nm'); if(nm)nm.appendChild(s); s.onclick=()=>svAufEdit(id); });
 }
 function svAufEdit(id){
   const u=(SV_USERS||[]).find(x=>x.id===id)||{}, a=(SV_AUFMAP[id]||{}).aufgaben||[]; let sel=a.slice();
+  if(u.role==='spieler')return;
   svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Aufgaben von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Bestimmen die persönliche Einführung und welche Pop-ups angeboten werden. „Mannschaftskasse“ macht die Person zum Kassenwart.</div></div></div>
     <div class="chips" id="svAufE"></div><div class="btnrow sbact"><button class="btn" id="svAufS">Speichern</button><button class="btn ghost" id="svAufC">Abbrechen</button></div>`);
   const E=document.getElementById('svAufE'), draw=()=>{ E.innerHTML=svAufChips(sel,'data-ae'); E.querySelectorAll('[data-ae]').forEach(b=>b.onclick=()=>{ const k=b.dataset.ae; sel=sel.includes(k)?sel.filter(x=>x!==k):sel.concat(k); draw(); }); }; draw();
@@ -15106,7 +15108,7 @@ function svrHinweis(){
   document.body.appendChild(d); d.querySelector('button').onclick=()=>{ try{ appReload(); }catch(e){ location.reload(); } };
 }
 function svDarf(k){ if(!SVR.loaded)return null; if(SVR.role==='admin')return true; return Object.prototype.hasOwnProperty.call(SVR.darf,k)?SVR.darf[k]:null; }
-function svrTeams(){ if(!SVR.loaded)return []; return SVR.mann.filter(m=>m.id!=='h1'&&svDarf('team:'+m.id)); }
+function svrTeams(){ if(!SVR.loaded||SVR.role==='spieler')return []; return SVR.mann.filter(m=>m.id!=='h1'&&svDarf('team:'+m.id)); }
 function svrTeamsAny(){ return svrTeams().length>0; }
 function svrFunk(mid){ const f=SVR.funk.find(x=>x.mannschaft===mid); return f?f.funktion:null; }
 
@@ -15158,7 +15160,7 @@ function svrSubOk(k){
 /* ---------- Übersicht: eigene Mannschaften als erste Kachel ---------- */
 function svrHomeTeams(){
   const home=document.getElementById('panel-home'); if(!home)return; let box=document.getElementById('svrMeine');
-  const meine=SVR.loaded?SVR.funk.map(f=>Object.assign({},SVR.mann.find(m=>m.id===f.mannschaft)||{},{funktion:f.funktion})).filter(m=>m.id&&m.id!=='h1'):[];
+  const meine=SVR.loaded&&SVR.role!=='spieler'?SVR.funk.map(f=>Object.assign({},SVR.mann.find(m=>m.id===f.mannschaft)||{},{funktion:f.funktion})).filter(m=>m.id&&m.id!=='h1'):[];
   if(!meine.length){ if(box)box.remove(); return; }
   if(!box){ box=document.createElement('div'); box.id='svrMeine'; box.className='card svr-meine'; const ck=document.getElementById('svCockpit'); if(ck)ck.after(box); else home.prepend(box); }
   box.innerHTML=`<h3 class="trh">${SVI('users')} Deine Mannschaft${meine.length>1?'en':''}</h3><div class="svr-mgrid">${meine.map(m=>`<button type="button" class="svr-m" data-svrm="${svEsc(m.id)}"><b>${svEsc(m.kurz)}</b><span>${svEsc(m.name)}</span><em>${svEsc(SVR_FUNK[m.funktion]||'')}</em></button>`).join('')}</div>`;
@@ -15185,6 +15187,9 @@ async function svrAdminExtras(){
     const sync=()=>{
       d.classList.toggle('pflicht',rs.value==='jugend');
       const team=f.querySelector('#svInvTeam'), erste=team.querySelector('option[value="h1"]');
+      const gebunden=zgTeamGebunden(rs.value);
+      team.disabled=gebunden; d.hidden=gebunden;
+      if(gebunden && team.value){team.value='';team.dispatchEvent(new Event('change'));}
       if(erste){
         erste.disabled=erste.hidden=rs.value!=='trainer';
         if(erste.disabled && team.value==='h1'){ team.value=''; team.dispatchEvent(new Event('change')); }
@@ -15193,7 +15198,7 @@ async function svrAdminExtras(){
     rs.addEventListener('change',sync); sync();
     const auswahl=f.querySelector('#svInvTeam'), funktion=f.querySelector('#svInvFunk');
     const draft=P._draft;
-    if(draft && draft.role===rs.value && draft.mannschaft &&
+    if(!auswahl.disabled && draft && draft.role===rs.value && draft.mannschaft &&
        [...auswahl.options].some(o=>o.value===draft.mannschaft && !o.disabled)){
       auswahl.value=draft.mannschaft;
       if(SVR_FUNK[draft.funktion]) funktion.value=draft.funktion;
@@ -15202,7 +15207,7 @@ async function svrAdminExtras(){
     f.addEventListener('input',merken); f.addEventListener('change',merken);
     // Absenden: Mannschaft und Funktion mitschicken (die Nutzerverwaltung trägt sie gleich ein)
     const go=f.onsubmit; f.onsubmit=async e=>{
-      const team=f.querySelector('#svInvTeam').value, funk=f.querySelector('#svInvFunk').value;
+      const team=zgTeamGebunden(rs.value)?'':f.querySelector('#svInvTeam').value, funk=f.querySelector('#svInvFunk').value;
       if(rs.value==='jugend'&&!team){ e.preventDefault(); kToast('Bitte die Mannschaft wählen'); return; }
       SVR._inv=team?{mannschaft:team,funktion:funk}:null; return go.call(f,e);
     };
@@ -15239,19 +15244,29 @@ async function svrMpSet(user,team,funk){
   kToast(funk?'✓ Eingetragen':'Ausgetragen'); await svrTeamsCard(); if(user===SVU.id)svrLoad(true); return true;
 }
 function svrMpAdd(team){
-  const m=SVR.mann.find(x=>x.id===team)||{}; const leute=(SV_USERS||[]).filter(u=>u.active);
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(m.name||'')}: Person eintragen</h2><div class="msub">Die Person sieht danach den Bereich dieser Mannschaft. Für die Traineransicht der Ersten und Zweiten braucht die Person auch die Rolle „Trainer“. Neue Trainer lädst du oben mit ihrer Mannschaft und Funktion ein.</div></div></div>
-    <div class="editgrid" style="grid-template-columns:1fr 1fr"><div class="field"><label>Person</label><select id="svrP">${leute.map(u=>`<option value="${svEsc(u.id)}">${svEsc(u.name||u.email)}</option>`).join('')}</select></div>
-    <div class="field"><label>Funktion</label><select id="svrF">${Object.entries(SVR_FUNK).map(([k,t])=>`<option value="${k}">${svEsc(t)}</option>`).join('')}</select></div></div>
+  const m=SVR.mann.find(x=>x.id===team)||{};
+  const leute=(SV_USERS||[]).filter(u=>u.active&&u.role!=='spieler');
+  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(m.name||'')}: Person eintragen</h2><div class="msub">Wähle die Funktion und die Person, die diese Mannschaft betreut. Für Helferkonten gibt es die Funktion „Betreuer“.</div></div></div>
+    <div class="editgrid" style="grid-template-columns:1fr 1fr"><div class="field"><label for="svrF">Funktion</label><select id="svrF">${Object.entries(SVR_FUNK).map(([k,t])=>`<option value="${k}">${svEsc(t)}</option>`).join('')}</select></div>
+    <div class="field"><label for="svrP">Person</label><select id="svrP"></select></div></div>
     <div class="btnrow sbact"><button class="btn" id="svrOk">Eintragen</button><button class="btn ghost" id="svrNo">Abbrechen</button></div>`);
+  const funktion=M.querySelector('#svrF'),person=M.querySelector('#svrP'),ok=M.querySelector('#svrOk');
+  if(leute.length && leute.every(u=>u.role==='helfer'))funktion.value='betreuer';
+  const zeigen=()=>{
+    const vorher=person.value, passend=leute.filter(u=>u.role!=='helfer'||funktion.value==='betreuer');
+    person.replaceChildren(...passend.map(u=>new Option(u.name||u.email,u.id,false,u.id===vorher)));
+    if(!passend.length)person.add(new Option('Kein passendes Konto',''));
+    person.disabled=ok.disabled=!passend.length;
+  };
+  funktion.onchange=zeigen;zeigen();
   M.querySelector('#svrNo').onclick=()=>closeOverlay();
-  M.querySelector('#svrOk').onclick=async()=>{ if(await svrMpSet(M.querySelector('#svrP').value,team,M.querySelector('#svrF').value))closeOverlay(); };
+  ok.onclick=async()=>{ if(person.value&&await svrMpSet(person.value,team,funktion.value))closeOverlay(); };
 }
 
 /* Bereiche einer Person: ein Schalter je Bereich. Grau hinterlegt = wie die Rolle, farbig = Ausnahme */
 async function svrPerson(id){
   const u=(SV_USERS||[]).find(x=>x.id===id)||{};
-  const M=svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Bereiche von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Rolle: ${svEsc((SV_ROLE_INFO[u.role]||{}).t||u.role||'')}. Je Bereich eine Funktion: Leitung, Stellvertretung oder Helfer. Einzelne Teile schaltest du darunter an oder aus.</div></div></div><div id="svrPB"><div class="note">Lade …</div></div>`);
+  const M=svModal(`<div class="mhead"><div class="uav r-${svEsc(u.role||'')}" style="width:46px;height:46px;border-radius:14px">${svEsc(svIni(u.name||u.email||''))}</div><div><h2 style="margin:0">Bereiche von ${svEsc(svFirst(u.name)||u.email||'')}</h2><div class="msub">Rolle: ${svEsc((SV_ROLE_INFO[u.role]||{}).t||u.role||'')}. ${u.role==='spieler'?'Hier stellst du den Zugriff auf Termine ein.':'Je Bereich eine Funktion: Leitung, Stellvertretung oder Helfer. Einzelne Teile schaltest du darunter an oder aus.'}</div></div></div><div id="svrPB"><div class="note">Lade …</div></div>`);
   const B=M.querySelector('#svrPB'); let D=null, F={}, ST={};
   const laden=async()=>{ const [a,f,st]=await Promise.all([SVB.sb.rpc('admin_rechte',{p_user:id}), SVB.sb.rpc('admin_funktionen',{p_user:id}), SVB.sb.from('bereiche').select('key,stufe')]);
     if(a.error){ B.innerHTML='<div class="empty">'+svEsc(a.error.message)+'</div>'; return; } D=a.data;
@@ -15261,7 +15276,7 @@ async function svrPerson(id){
   const ohneEigene=(k)=>{ const X=by(); let p=X[k]&&X[k].parent; while(p){ if(X[p]&&X[p].ausnahme!==null&&X[p].ausnahme!==undefined)return X[p].ausnahme; p=X[p]&&X[p].parent; } return X[k].team?true:!!X[k].vorgabe; };
   const eff=(k)=>{ const X=by(); return X[k].ausnahme!==null&&X[k].ausnahme!==undefined?X[k].ausnahme:ohneEigene(k); };
   function zeile(b,sub){ const e=eff(b.key), aus=b.ausnahme!==null&&b.ausnahme!==undefined;
-    return `<div class="svr-row${sub?' sub':''}${aus?' abw':''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${b.hinweis&&!sub?`<span>${svEsc(b.hinweis)}</span>`:''}${b.team?'<span class="svr-tag">in der Mannschaft eingetragen</span>':''}${sub&&ST[b.key]&&!/^team:/.test(b.key)?`<em class="svr-ab">${svEsc(AB_T[ST[b.key]]||'')}</em>`:''}${aus?`<button type="button" class="svr-reset" data-svrr="${svEsc(b.key)}">wie Rolle</button>`:''}</div>
+    return `<div class="svr-row${sub?' sub':''}${aus?' abw':''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${b.hinweis&&!sub?`<span>${svEsc(b.hinweis)}</span>`:''}${b.team?'<span class="svr-tag">in der Mannschaft eingetragen</span>':''}${sub&&ST[b.key]&&!/^team:/.test(b.key)?`<em class="svr-ab">${svEsc(AB_T[ST[b.key]]||'')}</em>`:''}${aus&&D.role!=='spieler'?`<button type="button" class="svr-reset" data-svrr="${svEsc(b.key)}">wie Rolle</button>`:''}</div>
       <button type="button" class="svr-sw${e?' on':''}" role="switch" aria-checked="${e}" aria-label="${svEsc(b.titel)}" data-svrs="${svEsc(b.key)}"><i></i></button></div>`; }
   // Kopf eines Bereichs: Funktion wählen (wie Rolle, Leitung, Stellvertretung, Helfer, kein Zugriff), darunter der Stand
   function kopf(t,kids){ const teile=kids.filter(k=>!/^team:/.test(k.key)), f=F[t.key]||'', e=eff(t.key), anK=teile.filter(k=>eff(k.key)).length;
@@ -15272,18 +15287,23 @@ async function svrPerson(id){
       <span class="svr-stand${e?' an':''}">${f?svEsc(teile.length||t.key==='finanzen'||f==='aus'?STUFE_T[f]:'Zugriff')+(angepasst?' (angepasst)':'')+': ':'Wie die Rolle: '}${svEsc(stand)}</span></div>
       <select class="svr-fk" data-svrf="${svEsc(t.key)}" aria-label="Funktion für ${svEsc(t.titel)}">${opts.map(([v,l])=>`<option value="${v}"${v===f?' selected':''}>${svEsc(l)}</option>`).join('')}</select></div>`; }
   function zeichnen(){
-    const L=(D.bereiche||[]).slice().sort((a,b)=>(a.sort||0)-(b.sort||0)), top=L.filter(b=>!b.parent);
-    const X=by(), AUF=(typeof R80_AUFGABEN!=='undefined'?R80_AUFGABEN:[]).map(a=>Object.assign({},a,{b:a.b.filter(k=>X[k])})).filter(a=>a.b.length);
+    const eigene=Array.isArray(D.eigene_teams)?D.eigene_teams:[];
+    const erlaubt=k=>zgRechtWaehlbar(D.role,k,eigene);
+    const L=(D.bereiche||[]).filter(b=>erlaubt(b.key)).sort((a,b)=>(a.sort||0)-(b.sort||0)), top=L.filter(b=>!b.parent);
+    const teams=eigene.map(id=>(D.bereiche||[]).find(b=>b.key==='team:'+id) ||
+      {titel:SVR.mann.find(m=>m.id===id)?.name||id});
+    const X=by(), AUF=(typeof R80_AUFGABEN!=='undefined'?R80_AUFGABEN:[]).filter(a=>a.b.every(erlaubt)).map(a=>Object.assign({},a,{b:a.b.filter(k=>X[k])})).filter(a=>a.b.length);
     const GR=typeof r80Gruppe==='function'?r80Gruppe:()=>'';
-    const grp=t=>{ const kids=L.filter(b=>b.parent===t.key);
+    const grp=t=>{ if(D.role==='spieler')return zeile(t,false); const kids=L.filter(b=>b.parent===t.key);
       return `<div class="svr-grp">${kopf(t,kids)}${kids.length?`<details class="svr-kids" data-k="${svEsc(t.key)}"><summary>${t.key==='mannschaften'?kids.filter(k=>/^team:/.test(k.key)).length+' Mannschaften, Leitungen':'Einzeln anpassen: '+kids.length+(kids.length===1?' Teil':' Teile')}</summary>${kids.map(k=>zeile(k,true)).join('')}</details>`:''}</div>`; };
     const gruppen=[]; top.forEach(t=>{ const g=GR(t.key); let e=gruppen.find(x=>x.g===g); if(!e){ e={g,L:[]}; gruppen.push(e); } e.L.push(t); });
     // aufgeklappte Teile nach dem Neuzeichnen offen lassen
     const aufOffen=!!(B.querySelector('details.svr-auf')||{}).open, kidsOffen=new Set([...B.querySelectorAll('details.svr-kids[open]')].map(d=>d.dataset.k));
     const fz=Object.entries(F).filter(([,v])=>v&&v!=='aus').map(([k,v])=>{ const t=X[k]; return t?`<span class="svr-fchip"><b>${svEsc(t.titel)}</b> ${svEsc(STUFE_T[v]||v)}</span>`:''; }).join('');
-    B.innerHTML=`<div class="svr-fs"><h3>Funktionen</h3>${fz?`<div class="svr-fl">${fz}</div>`:'<p class="note small">Noch keine eigene Funktion, alles wie die Rolle. Wähle unten je Bereich Leitung, Stellvertretung oder Helfer, beliebig viele Bereiche.</p>'}</div>
+    B.innerHTML=`${D.role==='spieler'?'':`<div class="svr-fs"><h3>Funktionen</h3>${fz?`<div class="svr-fl">${fz}</div>`:'<p class="note small">Noch keine eigene Funktion, alles wie die Rolle. Wähle unten je Bereich Leitung, Stellvertretung oder Helfer, beliebig viele Bereiche.</p>'}</div>`}
+      ${zgTeamGebunden(D.role)?`<section><h3>Eigene Mannschaft</h3>${teams.length?teams.map(t=>D.role==='helfer'&&t.key?zeile(t,true):`<p>${svEsc(t.titel)} · ${D.role==='spieler'?'automatisch über den Kaderplatz':'über die Mannschaft zugeordnet'}</p>`).join(''):'<p class="note small">Noch keine Mannschaft zugeordnet.</p>'}</section>`:''}
       <div class="svr-list">${gruppen.map(e=>`${e.g?`<h4 class="svr-gh">${svEsc(e.g)}</h4>`:''}${e.L.map(grp).join('')}`).join('')}</div>
-      ${AUF.length?`<details class="svr-auf"${aufOffen?' open':''}><summary><h3>Schnellwahl für typische Aufgaben</h3></summary><p class="note small">Ein Tipp schaltet frei, was zu dieser Aufgabe gehört, und nur das. Noch ein Tipp setzt es wieder auf die Rolle zurück.</p>
+      ${D.role!=='spieler'&&AUF.length?`<details class="svr-auf"${aufOffen?' open':''}><summary><h3>Schnellwahl für typische Aufgaben</h3></summary><p class="note small">Ein Tipp schaltet frei, was zu dieser Aufgabe gehört, und nur das. Noch ein Tipp setzt es wieder auf die Rolle zurück.</p>
       <div class="svr-auf-l">${AUF.map(a=>{ const an=a.b.every(eff); return `<button type="button" class="svr-auf-b${an?' on':''}" aria-pressed="${an}" data-svra="${svEsc(a.k)}"><b>${svEsc(a.t)}</b><span>${svEsc(a.d)}</span></button>`; }).join('')}</div></details>`:''}
       <p class="note small">Änderungen gelten sofort. Die Person sieht sie spätestens nach 5 Minuten oder beim nächsten Öffnen der App.</p>`;
     // Aufgabe an: was fehlt, wird freigeschaltet. Braucht sie dafür einen ganzen Oberbereich (z. B. Studio), bekommen dessen übrige
@@ -15328,7 +15348,7 @@ async function svrVorgCard(){
   if(error){ c.innerHTML='<div class="empty">Bereiche konnten nicht geladen werden.</div>'; return; }
   const R=[['vorstand','Vorstand'],['planer','Planer'],['trainer','Trainer'],['viewer','Gast'],['jugend','Jugend'],['spieler','Spieler'],['helfer','Helfer']];
   const top=(data||[]).filter(b=>!b.parent&&b.key!=='mannschaften'), kids=k=>(data||[]).filter(b=>b.parent===k);
-  const row=(b,sub)=>`<tr class="${sub?'sub':''}"><th>${svEsc(b.titel)}</th>${R.map(([r])=>`<td><input type="checkbox" aria-label="${svEsc(b.titel)}: ${r}" data-svrv="${svEsc(b.key)}|${r}"${(b.vorgabe||[]).includes(r)?' checked':''}></td>`).join('')}</tr>`;
+  const row=(b,sub)=>`<tr class="${sub?'sub':''}"><th>${svEsc(b.titel)}</th>${R.map(([r])=>`<td><input type="checkbox"${zgRechtWaehlbar(r,b.key)?'':' disabled'} aria-label="${svEsc(b.titel)}: ${r}" data-svrv="${svEsc(b.key)}|${r}"${(b.vorgabe||[]).includes(r)?' checked':''}></td>`).join('')}</tr>`;
   c.innerHTML=`<details class="svr-vorg"><summary><h3 style="margin:0;display:inline">Vorgaben je Rolle</h3> <span class="note small">Was jede Rolle ohne Ausnahme sieht. Neue Bereiche bekommen automatisch nur Admin und Vorstand.</span></summary>
     <div class="svr-tw"><table class="svr-vt"><thead><tr><th>Bereich</th>${R.map(([,t])=>`<th>${t}</th>`).join('')}</tr></thead><tbody>${top.map((b,i)=>{ const g=typeof r80Gruppe==='function'?r80Gruppe(b.key):''; const neu=g&&(i===0||r80Gruppe(top[i-1].key)!==g); return (neu?`<tr class="svr-vg"><th colspan="${R.length+1}">${svEsc(g)}</th></tr>`:'')+row(b,false)+kids(b.key).map(k=>row(k,true)).join(''); }).join('')}</tbody></table></div></details>`;
   c.querySelectorAll('[data-svrv]').forEach(x=>x.onchange=async()=>{ const [k]=x.dataset.svrv.split('|');
@@ -19117,6 +19137,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.254',v:'0.99.254',datum:'2026-12-11',titel:'Der Laufclub auf deiner Startseite',kurz:'In der Ersten und Zweiten siehst du oben, wie viele Kilometer ihr schon gelaufen seid. Ein Tipp öffnet den Laufclub.',punkte:[{ic:'i',t:'Im Club siehst du, wer heute und diese Woche vorne liegt. Du kannst laufende Mitspieler anfeuern oder nach deiner Runde ein Foto mit Zeit und Distanz teilen.'},{ic:'i',r:'admin',t:'Bei einer Spielerfreigabe kannst du nur Termine auswählen. Die Mannschaft kommt aus dem Kader.'},{ic:'i',t:'In der Jugend zählt der bestätigte Kaderplatz. Beim Saisonwechsel wird eine eindeutige Zuordnung übernommen.'}]},
   {id:'0.99.253',v:'0.99.253',datum:'2026-12-11',titel:'Die Zeltkasse für den Abverkauf',kurz:'Am Verkaufsstand kannst du Artikel mit der Handykamera scannen und den Verkauf direkt buchen.',punkte:[{ic:'i',t:'Verkaufst du zusammen mit einem Partner, seht ihr über denselben Kassenlink, wie viele Artikel noch da sind.'}]},
   {id:'0.99.252',v:'0.99.252',datum:'2026-12-11',titel:'Die App aktualisiert sich im Hintergrund',kurz:'Du kannst die App während des Downloads weiter nutzen. Ein kurzer Hinweis zeigt dir, wenn die neue Version läuft.',punkte:[]},
   {id:'0.99.251',v:'0.99.251',datum:'2026-12-11',titel:'Gemeinsam über Zugangsanfragen entscheiden',kurz:'Die Abteilungsleitung sieht dieselben offenen Anfragen. Sobald jemand entscheidet, verschwindet die Anfrage bei den anderen.',punkte:[{ic:'i',r:'admin',t:'Beim Gegenzeichnen einer Fit-Inn-Spieleranmeldung wird der Vereinszugang nochmals geprüft.'}]},
@@ -32502,6 +32523,7 @@ async function r80Bereiche(neu){
 }
 // Was eine Rolle ohne Ausnahme sieht: oberste Bereiche mit Vorgabe, Unterbereiche nur, wenn sie davon abweichen
 function r80Rolle(r, L){
+  if(r==='spieler')L=L.filter(b=>zgRechtWaehlbar(r,b.key));
   const top = L.filter(b => !b.parent);
   const hat = b => r === 'admin' || (b.vorgabe || []).includes(r);
   const G = {};
@@ -32544,6 +32566,7 @@ async function r80RolleBearbeiten(r){
   const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Rolle ${svEsc(R.t || r)} anpassen</h2><div class="msub">Was jede Person mit dieser Rolle sieht, solange sie keine eigene Funktion oder Ausnahme hat. Änderungen gelten sofort für alle mit dieser Rolle.</div></div></div><div id="r80RB"><div class="note">Lade …</div></div>`);
   const B = M.querySelector('#r80RB');
   const zeichnen = L => {
+    L=L.filter(b=>zgRechtWaehlbar(r,b.key));
     const top = L.filter(b => !b.parent), kids = k => L.filter(b => b.parent === k && !/^team:/.test(b.key)), hat = b => (b.vorgabe || []).includes(r);
     const sw = (b, sub) => `<div class="svr-row${sub ? ' sub' : ''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${!sub && b.hinweis ? `<span>${svEsc(b.hinweis)}</span>` : ''}</div>
       <button type="button" class="svr-sw${hat(b) ? ' on' : ''}" role="switch" aria-checked="${hat(b)}" aria-label="${svEsc(b.titel)}" data-r80v="${svEsc(b.key)}"><i></i></button></div>`;
@@ -32583,7 +32606,8 @@ const R80_AUFGABEN = [
 /* ---------- Einladen mit Funktionen: Bereich und Funktion (Leitung, Stellvertretung, Helfer) gleich mitgeben ---------- */
 const R80_STUFE_T = { leitung:'Leitung', stellv:'Stellvertretung', helfer:'Helfer' };
 // Eine zusätzliche Aufgabe schaltet nur ihren Schlüssel frei. Mannschaften werden im Teamfeld vergeben.
-function r80Einzelrechte(box,bereiche,wahl) {
+function r80Einzelrechte(box,bereiche,wahl,rolle,eigeneTeams=[]) {
+  if(rolle==='spieler')return;
   const el=document.createElement('details'); el.className='r80-teilwahl';
   const summary=document.createElement('summary'); el.append(summary);
   const zaehlen=()=>{summary.textContent='Einzelne Aufgaben freischalten'+(wahl.size?' ('+wahl.size+')':'');};
@@ -32591,10 +32615,11 @@ function r80Einzelrechte(box,bereiche,wahl) {
   const intro=document.createElement('p');intro.className='r80-invh';
   intro.textContent='Zusätzlich zur Vereinsfunktion. Wähle genau die Aufgaben, die diese Person übernehmen soll.';el.append(intro);
   for(const b of bereiche.filter(x=>!x.parent)){
-    const kinder=bereiche.filter(x=>x.parent===b.key&&!x.key.startsWith('team:'));
+    const kinder=bereiche.filter(x=>x.parent===b.key && zgRechtWaehlbar(rolle,x.key,eigeneTeams) &&
+      (!x.key.startsWith('team:') || rolle==='helfer'));
     if(!kinder.length)continue;
     const gruppe=document.createElement('details'),titel=document.createElement('summary');
-    titel.textContent=b.titel;gruppe.append(titel);
+    titel.textContent=b.key==='mannschaften'&&rolle==='helfer'?'Zugeordnete Mannschaften':b.titel;gruppe.append(titel);
     for(const k of kinder){
       const label=document.createElement('label'),input=document.createElement('input');
       input.type='checkbox';input.checked=wahl.has(k.key);input.dataset.einzelrecht=k.key;
@@ -32616,17 +32641,29 @@ async function r80InvFunktionen(){
   const top = L.filter(b => !b.parent), kids = k => L.filter(b => b.parent === k && !/^team:/.test(b.key)).length, titel = k => (top.find(t => t.key === k) || {}).titel || k;
   const box = document.createElement('div'); box.className = 'r80-invf';
   const teile = new Set(), zeilen = [];   // {b: Bereich oder '', s: Stufe oder ''}
-  const bereichOpts = (z, i) => `<option value="">Bereich wählen</option>` + R80_GRUPPEN.concat(['Weitere']).map(g => { const T = top.filter(t => r80Gruppe(t.key) === g && (t.key === z.b || !zeilen.some((y, k) => k !== i && y.b === t.key))); return T.length ? `<optgroup label="${svEsc(g)}">${T.map(t => `<option value="${svEsc(t.key)}"${t.key === z.b ? ' selected' : ''}>${svEsc(t.titel)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const termine=top.find(b=>b.key==='termine');
+  const standard=!!termine?.vorgabe?.includes('spieler');
+  let spielerTermine=standard;
+  const rolle=()=>f.querySelector('#svInvRole').value;
+  const bereichOpts = (z, i) => `<option value="">Bereich wählen</option>` + R80_GRUPPEN.concat(['Weitere']).map(g => { const T = top.filter(t => zgRechtWaehlbar(rolle(),t.key) && r80Gruppe(t.key) === g && (t.key === z.b || !zeilen.some((y, k) => k !== i && y.b === t.key))); return T.length ? `<optgroup label="${svEsc(g)}">${T.map(t => `<option value="${svEsc(t.key)}"${t.key === z.b ? ' selected' : ''}>${svEsc(t.titel)}</option>`).join('')}</optgroup>` : ''; }).join('');
   const stufeOpts = z => !z.b ? `<option value="">erst Bereich wählen</option>` : !kids(z.b) && z.b !== 'finanzen' ? `<option value="leitung" selected>Zugriff</option>`
     : `<option value=""${z.s ? '' : ' selected'}>Funktion wählen</option>` + ['leitung', 'stellv', 'helfer'].map(s => `<option value="${s}"${s === z.s ? ' selected' : ''}>${R80_STUFE_T[s]}</option>`).join('');
   const zeichnen = () => {
     const rv0 = (f.querySelector('#svInvRole') || {}).value || '';
+    if(rv0==='spieler'){
+      zeilen.length=0;teile.clear();
+      box.innerHTML=`<label class="r80-spielertermine"><input type="checkbox" data-spieler-termine${spielerTermine?' checked':''}> Termine</label><p class="r80-invh">Die Mannschaft ergibt sich aus dem Kaderplatz. Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.</p>`;
+      box.querySelector('[data-spieler-termine]').onchange=e=>{spielerTermine=e.target.checked;};
+      return;
+    }
+    for(const z of zeilen)if(z.b&&!zgRechtWaehlbar(rv0,z.b)){z.b='';z.s='';}
+    for(const k of teile)if(!zgRechtWaehlbar(rv0,k))teile.delete(k);
     box.innerHTML = `<label>Funktionen</label><p class="r80-invh">${rv0.startsWith('f:') ? 'Mindestens ein Bereich. Je Bereich Leitung, Stellvertretung oder Helfer.' : 'Optional. Je Bereich Leitung, Stellvertretung oder Helfer, auch mehrere Bereiche.'}</p>
       ${zeilen.length ? `<div class="r80-invl">${zeilen.map((z, i) => `<div class="r80-invz"><div class="r80-invs"><select data-r80ib="${i}" aria-label="Bereich">${bereichOpts(z, i)}</select>
         <select data-r80is="${i}" aria-label="Funktion"${z.b ? '' : ' disabled'}>${stufeOpts(z)}</select></div>
         <button type="button" class="iconbtn" data-r80ix="${i}" aria-label="Funktion entfernen" title="Entfernen">✕</button></div>`).join('')}</div>` : ''}
       <button type="button" class="btn ghost r80-invadd">${SVI('plus')} Funktion hinzufügen</button>`;
-    if(rv0!=='admin')r80Einzelrechte(box,L,teile);
+    if(rv0!=='admin')r80Einzelrechte(box,L,teile,rv0);
     box.querySelectorAll('[data-r80ib]').forEach(s => s.onchange = () => { const z = zeilen[+s.dataset.r80ib]; z.b = s.value; z.s = z.b && !kids(z.b) && z.b !== 'finanzen' ? 'leitung' : (z.b ? (z.vor || (f.querySelector('#svInvRole').value.startsWith('f:') ? f.querySelector('#svInvRole').value.slice(2) : '')) : ''); zeichnen(); const n = box.querySelector(`[data-r80is="${s.dataset.r80ib}"]`); if(n && !n.disabled && !z.s) n.focus(); });
     box.querySelectorAll('[data-r80is]').forEach(s => s.onchange = () => { zeilen[+s.dataset.r80is].s = s.value; });
     box.querySelectorAll('[data-r80ix]').forEach(b => b.onclick = () => { zeilen.splice(+b.dataset.r80ix, 1); zeichnen(); });
@@ -32637,6 +32674,10 @@ async function r80InvFunktionen(){
   const go = f.onsubmit; f.onsubmit = async e => {
     const rs = f.querySelector('#svInvRole'), fr = rs && rs.value.startsWith('f:') ? rs.value : null;
     if(fr && !zeilen.some(z => z.b)){ e && e.preventDefault && e.preventDefault(); kToast(R80_FROLLE[fr] + ': bitte mindestens einen Bereich wählen.'); const n = box.querySelector('[data-r80ib]'); if(n) n.focus(); else box.querySelector('.r80-invadd').click(); return false; }
+    if(rs.value==='spieler'){
+      SVR._vereinsauftrag=spielerTermine===standard?null:{bereiche:{termine:spielerTermine}};
+      try{return await go.call(f,e);}finally{SVR._vereinsauftrag=null;}
+    }
     const offen = zeilen.find(z => z.b && !z.s);
     if(offen){ e && e.preventDefault && e.preventDefault(); kToast('Wähl bei „' + titel(offen.b) + '“ noch die Funktion.'); const n = box.querySelector(`[data-r80is="${zeilen.indexOf(offen)}"]`); if(n) n.focus(); return false; }
     const fk = zeilen.filter(z => z.b && z.s).map(z => ({ b:z.b, s:z.s, t:titel(z.b) }));
@@ -32665,6 +32706,10 @@ async function r80TeamFunktionen(){
     const F = L.filter(x => x.user_id === row.dataset.u && x.stufe !== 'aus');
     d.innerHTML = F.map(x => `<span>${svEsc(titel(x.bereich))} · ${svEsc((hatTeile(x.bereich)||x.bereich==='finanzen') ? R80_STUFE_T[x.stufe] || x.stufe : 'Zugriff')}</span>`).join('')
       + `<button type="button" class="btn ghost r80-fb">${SVI('layers')}${F.length ? 'Bereiche & Funktionen' : 'Funktionen vergeben'}</button>`;
+    if((SV_USERS||[]).some(u=>u.id===row.dataset.u&&u.role==='spieler')){
+      d.querySelector('.r80-fb').textContent='Spielerrechte';
+      b.title='Spielerrechte';b.setAttribute('aria-label','Spielerrechte');
+    }
     d.querySelector('.r80-fb').onclick = () => b.click();
   });
   try{ await r80TeamFRolle(L); }catch(e){ console.warn('Funktionsrollen Liste', e); }
@@ -34404,6 +34449,15 @@ function lnCodeDialog(schonDa, fertig){
    Freigeben öffnet immer den Korb: wer hat was eingetragen, welche Hüte hat der Abgleich gefunden, welche Rolle, welche Bereiche.
    ===================================================================== */
 const ZG_ART_T = { spieler:'Spieler/in', eltern:'Eltern', helfer:'Helfer/in', trainer:'Trainer/in', sonstiges:'Sonstiges' };
+// Mannschaftszugehörigkeit kommt aus dem Kader bzw. der bestätigten Zuordnung auf dem Server.
+function zgTeamGebunden(rolle){ return rolle === 'spieler' || rolle === 'helfer'; }
+function zgRechtWaehlbar(rolle,key,eigeneTeams=[]){
+  if(rolle==='spieler')return key==='termine';
+  if(rolle!=='helfer')return true;
+  if(key.startsWith('team:'))return eigeneTeams.includes(key.slice(5));
+  return key !== 'kader:jugend' && key !== 'mannschaften' && !key.startsWith('mannschaften:') &&
+    key !== 'mannschaft' && !key.startsWith('mannschaft:');
+}
 const ZG_ROLLE_VORSCHLAG = { trainer:'trainer', spieler:'spieler', helfer:'helfer' };   // 0.99.23: Spieler und Helfer sind eigene Rollen
 // Funktionsrollen (Abteilungsleiter, Stellvertreter) heißen wie unter Nutzer & Rollen (svm80.js). Technisch: Gast plus Funktion im Bereich.
 const zgFr = r => (typeof R80_FROLLE !== 'undefined' && R80_FROLLE[r]) || '';
@@ -34453,7 +34507,7 @@ async function zgKarte(nurNeue=false){
   const k = document.createElement('div'); k.className = 'card zg-karte';
   k.innerHTML = `<div class="adm-head"><div><h3 style="margin:0">Zugangsanfragen <span class="zg-n">${L.length}</span></h3>
       <p style="margin:6px 0 0;font-size:13.5px">${L.some(a => !a.frei) ? 'Diese Personen haben sich selbst angemeldet und warten auf die Freigabe. Bis dahin sehen sie keine Daten.' : 'Schon freigeschaltet mit der einfachen Rolle. Im Korb liegt noch etwas, das du bestätigen solltest.'}</p></div></div>
-    <div class="zg-liste">${L.map(a => { const vor = (a.korb && a.korb.rolle) || ZG_ROLLE_VORSCHLAG[a.art] || 'viewer', wahl0 = rollen.includes(vor) ? vor : (ZG_ROLLE_VORSCHLAG[a.art] || 'viewer'), wahl = !a.frei && a.art === 'spieler' ? 'spieler' : (FRL && zgFrVor(a.korb, wahl0)) || wahl0;
+    <div class="zg-liste">${L.map(a => { const vor = (a.korb && a.korb.rolle) || ZG_ROLLE_VORSCHLAG[a.art] || 'viewer', wahl0 = rollen.includes(vor) ? vor : (ZG_ROLLE_VORSCHLAG[a.art] || 'viewer'), wahl = a.frei && a.rolle_jetzt==='spieler' || !a.frei && a.art==='spieler' ? 'spieler' : (FRL && zgFrVor(a.korb, wahl0)) || wahl0;
       const hu = ((a.korb && a.korb.huete) || []).map(h => h.titel).filter((t, i, l) => l.indexOf(t) === i);
       return `<div class="zg-z" data-zg="${svEsc(a.id)}"${a.frei?'':' data-antrag'}>
       <div class="zg-wer"><b>${svEsc(a.name || a.email)}</b><span>${svEsc(a.email)}${a.tel ? ' · ' + svEsc(a.tel) : ''}</span>
@@ -34509,17 +34563,31 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
   if(folge!==zgLadenFolge)return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
-  const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : !K.frei && P.art==='spieler' && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
+  const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : (K.frei ? K.rolle_jetzt==='spieler' : P.art==='spieler') && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
   // 0.99.23: Wer laut Organigramm einen Bereich leitet oder vertritt, wird als Abteilungsleiter oder Stellvertreter vorgeschlagen, nicht als Gast.
   // Funktionen setzt nur ein Admin (admin_funktion_set), darum gibt es die Auswahl nur für ihn.
   const frDarf = !!K.rechte_aendern && rollen.includes('viewer') && typeof isAdmin === 'function' && isAdmin() && typeof R80_FROLLE !== 'undefined';
-  if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei || P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
+  if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
   if(frDarf){try{katalog=await r80Bereiche();}catch(e){kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
+  const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
+  const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
+  const bereiche=()=>(K.bereiche||[]).filter(b=>erlaubt(b.key));
   const std = k => { const b = (K.bereiche || []).find(x => x.key === k); return Z.rolle === 'admin' || !!(b && (b.vorgabe || []).includes(eff())); };
-  const an = k => k in Z.hand ? Z.hand[k] : (std(k) || (!!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
+  let bestehendeTermine=null;
+  if(K.frei && K.rolle_jetzt==='spieler' && K.rechte_aendern){
+    try{
+      const {data,error}=await SVB.sb.rpc('admin_rechte',{p_user:id});
+      if(error)throw error;
+      const termin=data?.bereiche?.find(b=>b.key==='termine');
+      if(!termin)throw Error();
+      bestehendeTermine=termin.ausnahme??!!termin.vorgabe;
+    }catch(e){kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
+  }
+  const bisher=k=>eff()==='spieler' && k==='termine' && bestehendeTermine!==null ? bestehendeTermine : std(k);
+  const an = k => k in Z.hand ? Z.hand[k] : (bisher(k) || (eff()!=='spieler' && !!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
   const zeile = (t, w) => `<div><dt>${t}</dt><dd>${w ? svEsc(w) : '<em>nicht angegeben</em>'}</dd></div>`;
   // 0.99.240: Den Spieler wählt man im Feld „Spieler im Kader“ (zkSpHtml), nicht mehr über einen Haken im Korb
   const zkHuete = (K.huete || []).filter(h => !(Array.isArray(K.kader) && h.typ === 'spieler'));
@@ -34527,6 +34595,11 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
   const v=K.vorschlag, kandidat=v&&kader.find(x=>x.id===v.id);
   Z.sp=kandidat&&!kandidat.konto&&v.stufe<=1&&!v.geb_konflikt?kandidat.id:'';
   const ausgewaehlt=()=>kader.find(x=>x.id===Z.sp&&!x.konto);
+  const eigeneNamen=()=>{
+    const spieler=ausgewaehlt();
+    if(spieler) return spieler.team_id===null?'':spieler.team||'';
+    return eigeneTeams.map(id=>katalog.find(b=>b.key==='team:'+id)?.titel||id).join(', ');
+  };
   const zuordnungFehlt=()=>!K.frei&&eff()==='spieler'&&!ausgewaehlt();
   if(folge!==zgLadenFolge)return;
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
@@ -34537,7 +34610,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
     <dl class="zk-wer">${zeile('Vorname', P.vorname)}${zeile('Name', P.nachname)}${zeile('E-Mail', P.email)}${zeile('Handynummer', P.tel)}${P.art && P.art !== 'sonstiges' || P.team ? zeile('Ich bin', [ZG_ART_T[P.art], P.team].filter(Boolean).join(' · ')) : ''}</dl>
     ${P.bestaetigt ? '' : '<p class="zk-hinweis">Die E-Mail-Adresse ist noch nicht bestätigt.</p>'}
     ${K.doppelt ? `<p class="zk-hinweis">Es gibt schon ein Konto mit diesem Namen (${svEsc(zgName(K.doppelt.rolle))}, Adresse bei ${svEsc(K.doppelt.wo)}). Bitte prüfen, ob das alte Konto noch gebraucht wird.</p>` : ''}
-    <h3>Im Korb</h3>
+    <h3 id="zkKorbTitel">Im Korb</h3>
     <div class="zk-korb" id="zkKorb">${zkHuete.length ? zkHuete.map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
         return `<label class="zk-hut${wahl ? '' : ' fest'}">${wahl ? `<input type="checkbox" data-zkh="${wahl}" checked>` : `<span class="zk-ic" aria-hidden="true">${ZK_ICON[h.typ] || '●'}</span>`}<span><b>${svEsc(h.titel)}</b><small>${svEsc(h.text || '')}</small></span></label>`; }).join('')
       : '<p class="zk-leer">Keine zusätzlichen Aufgaben gefunden.</p>'}</div>
@@ -34548,32 +34621,40 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
     ${K.rolle_moeglich === false ? `<p class="zk-hinweis">Vorschlag aus dem Organigramm: ${svEsc(zgName(K.rolle))}. Diese Rolle vergibt nur ein Admin.</p>` : ''}
     <h3>Mit diesen Rechten</h3>
     <div class="zk-rechte" id="zkRechte" role="group" aria-label="Bereiche"></div>
-    <p class="zk-klein">${K.rechte_aendern ? 'Die Auswahl oben gilt für den ganzen Bereich. Einzelne Aufgaben kannst du darunter ergänzen.' : 'Einzelne Bereiche ändert nur ein Admin. Du gibst mit den Rechten der Rolle frei.'}</p>
+    <p class="zk-klein" id="zkRechteHilfe">${K.rechte_aendern ? 'Die Auswahl oben gilt für den ganzen Bereich. Einzelne Aufgaben kannst du darunter ergänzen.' : 'Einzelne Bereiche ändert nur ein Admin. Du gibst mit den Rechten der Rolle frei.'}</p>
     <div id="zkTeile"></div><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
     <div class="zk-akt"><button type="button" class="btn" id="zkOk" aria-describedby="zkSatz">${SVI('check')} ${K.frei ? 'Bestätigen' : 'Freigeben'}</button>${K.frei ? '' : '<button type="button" class="btn ghost" id="zkNein">Ablehnen</button>'}<button type="button" class="btn ghost" id="zkAb">Abbrechen</button></div>
   </div>`);
   const R = M.querySelector('#zkRechte'), S = M.querySelector('#zkSatz'), sel = M.querySelector('#zkRolle'); sel.value = Z.rolle;
   const extra=M.querySelector('#zkTeile');
-  if(frDarf)r80Einzelrechte(extra,katalog,teile);
+  const aufgabenZeigen=()=>{
+    for(const k of teile)if(!erlaubt(k))teile.delete(k);
+    extra.replaceChildren();
+    if(frDarf && eff()!=='spieler')r80Einzelrechte(extra,katalog,teile,eff(),eigeneTeams);
+  };
   const malen = () => {
-    extra.hidden=!frDarf||Z.rolle==='admin';
-    { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ const t = Z.rolle === 'spieler' ? 'Spieler sehen Termine, ihr Spielerkonto und ihre Mannschaft (Kader, Spiele, Tabelle), nur zum Ansehen. „1. Mannschaft“ unten ist der Trainerbereich mit Schreibrechten, Verletzungen und Kontaktdaten. Für Spieler bitte aus lassen.'
-        : Z.rolle === 'helfer' ? 'Helfer sehen Termine und ihre eigenen Einsätze.' : Z.rolle === 'viewer' ? 'Gäste sehen Termine, Rankings und Teile des Scoutings. Für Spieler, Helfer, Abteilungsleiter und Stellvertreter gibt es eigene Rollen.'
+    const spielerrolle=eff()==='spieler';
+    extra.hidden=!frDarf||Z.rolle==='admin'||spielerrolle;
+    M.querySelector('#zkRechteHilfe').hidden=spielerrolle;
+    M.querySelector('#zkKorb').hidden=spielerrolle;
+    M.querySelector('#zkKorbTitel').hidden=spielerrolle;
+    { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ const t = Z.rolle === 'spieler' ? (eigeneNamen() ? 'Eigene Mannschaft: '+eigeneNamen()+'. Der Kaderplatz gibt die Mannschaft zum Ansehen frei.' : 'Über den Kaderplatz wird die eigene Mannschaft automatisch zum Ansehen freigegeben.') + ' Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.'
+        : Z.rolle === 'helfer' ? 'Helfer sehen ihre Einsätze. Mannschaftsrechte gibt es nur für zugeordnete Teams.' : Z.rolle === 'viewer' ? 'Gäste sehen Termine, Rankings und Teile des Scoutings. Für Spieler, Helfer, Abteilungsleiter und Stellvertreter gibt es eigene Rollen.'
         : Z.rolle.startsWith('f:') ? zgName(Z.rolle) + ': Tipp unten die Bereiche an, die die Person ' + (Z.rolle === 'f:leitung' ? 'leitet' : 'vertritt') + '. Dort bekommt sie alles, was zur Funktion gehört. Dazu sieht sie, was jeder Gast sieht.' : ''; hw.textContent = t; hw.hidden = !t; } }
-    R.innerHTML = (K.bereiche || []).map(b => { const on = an(b.key), ab = on !== std(b.key);
+    R.innerHTML = bereiche().map(b => { const on = an(b.key), ab = on !== std(b.key);
       return `<button type="button" class="zk-b${on ? ' an' : ''}${ab ? ' ab' : ''}" data-zkb="${svEsc(b.key)}" aria-pressed="${on}"${K.rechte_aendern && Z.rolle !== 'admin' ? '' : ' disabled'}${plus[b.key] && on ? ` title="${svEsc('wegen: ' + plus[b.key])}"` : ''}>${svEsc(b.titel)}</button>`; }).join('');
     R.querySelectorAll('[data-zkb]').forEach(b => b.onclick = () => { const k = b.dataset.zkb; Z.hand[k] = !an(k); malen(); });
-    const n = (K.bereiche || []).filter(b => an(b.key)).length;
+    const n = bereiche().filter(b => an(b.key)).length;
     const spieler=ausgewaehlt(),nh=M.querySelector('#zkSpName');
     if(nh)nh.textContent=spieler?(svRole()==='admin'?'Wird als '+spieler.name+' geführt.':'Wird mit '+spieler.name+' verbunden.'):zuordnungFehlt()?'Die Anfrage bleibt offen, bis du den Spieler zugeordnet hast.':'Ohne Zuordnung bleibt der Name aus der Anfrage erhalten.';
     M.querySelector('#zkOk').disabled=zuordnungFehlt();
     S.textContent = zuordnungFehlt()?'Wähle für den Spielerzugang den passenden Kadereintrag.':`${K.frei ? 'Bestätigen' : 'Freigeben'} als ${zgName(Z.rolle)} mit ${n === 1 ? 'einem Bereich' : n + ' Bereichen'}?`;
   };
-  sel.onchange = () => { Z.rolle = sel.value; malen(); };
+  sel.onchange = () => { Z.rolle = sel.value; for(const key of Object.keys(Z.hand))if(!erlaubt(key))delete Z.hand[key]; aufgabenZeigen(); malen(); };
   M.querySelectorAll('[data-zkh]').forEach(c => c.onchange = () => { Z[c.dataset.zkh] = c.checked; });
   const sp=M.querySelector('#zkSp');
   if(sp){sp.value=Z.sp;sp.onchange=()=>{Z.sp=sp.value;malen();};}
-  malen();
+  aufgabenZeigen(); malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
   const nein=M.querySelector('#zkNein'),formular=M.querySelector('#zk');
   if(nein)nein.onclick=async()=>{
@@ -34594,9 +34675,9 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
     try{
       let mail = '';
       const auftrag={funktionen:{},bereiche:{},teile:Object.fromEntries([...teile].map(k=>[k,true]))};
-      if(K.rechte_aendern && Z.rolle!=='admin')for(const x of (K.bereiche||[])){
+      if(K.rechte_aendern && Z.rolle!=='admin')for(const x of bereiche()){
         const on=an(x.key);
-        if(on===std(x.key))continue;
+        if(on===bisher(x.key))continue;
         if(fs && on)auftrag.funktionen[x.key]=fs;
         else auftrag.bereiche[x.key]=on;
       }
@@ -34626,7 +34707,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
         }
       }else if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push(zkSpFehler(error)); }
-      if(Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
+      if(rolle!=='spieler' && Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
       if(K.frei){ try{ await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); }catch(e){} }
       const hier=formular.isConnected;
       if(hier)closeOverlay();
@@ -34641,7 +34722,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
 }
 { const _ar91 = svAdminRender; svAdminRender = async function(){ const r = await _ar91.apply(this, arguments); try{ await zgKarte(); }catch(e){} return r; }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n/* 0.99.240: Spieler im Kader, Haken im dunklen Modus erkennbar */\n.zk-sp{display:flex;flex-direction:column;gap:8px}\n.zk-sp-v{margin:0;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-sp-v.ja{border-left:3px solid var(--brand2,#5b9bff)}\n.zk-hut input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;accent-color:#3b78ff;color-scheme:light;background:#fff;border:0;padding:0;min-height:0;box-shadow:none}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm91css'; s.textContent="/* Beta 0.99.3 · Zugangsanfragen */\n.zg-karte{border:1px solid rgba(91,155,255,.4)!important}\n.zg-n{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;margin-left:6px;border-radius:999px;background:var(--brand,#2f6bff);color:#fff;font-size:13px;vertical-align:2px}\n.zg-liste{display:flex;flex-direction:column;gap:10px;margin-top:12px}\n.zg-z{display:grid;grid-template-columns:1fr 170px auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zg-wer{display:flex;flex-direction:column;gap:2px;min-width:0}\n.zg-wer span,.zg-wer small{color:var(--ink3);font-size:13px;overflow-wrap:anywhere}\n.zg-z select{min-height:44px}\n.zg-akt{display:flex;gap:8px}\n.zg-akt .btn{min-height:44px}\n@media (max-width:640px){.zg-z{grid-template-columns:1fr}.zg-akt .btn{flex:1}}\n\n/* Beta 0.99.17 · Der Korb */\n.zg-hut{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}\n.zg-hut i{font-style:normal;font-size:12px;line-height:1;padding:5px 8px;border-radius:999px;background:rgba(91,155,255,.16);color:var(--ink,#eef2fb)}\n.zk{display:flex;flex-direction:column;gap:10px;min-width:0}\n.zk h2{margin:0;font-size:26px;line-height:1.1;overflow-wrap:anywhere}\n.zk h3{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.zk-auge,.zk-sub,.zk-klein{margin:0;font-size:13px;color:var(--ink3)}\n.zk-wer{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}\n.zk-wer div{min-width:0}\n.zk-wer dt{font-size:12px;color:var(--ink3)}\n.zk-wer dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}\n.zk-wer dd em{font-style:normal;font-weight:400;color:var(--ink3)}\n.zk-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);font-size:13.5px}\n.zk-korb[hidden]{display:none}\n.zk-korb{display:flex;flex-direction:column;gap:6px}\n.zk-hut{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-hut input{width:20px;height:20px;margin:0}\n.zk-hut .zk-ic{text-align:center;color:var(--brand2,#5b9bff)}\n.zk-hut span{display:flex;flex-direction:column;min-width:0}\n.zk-hut small{color:var(--ink3);font-size:12.5px;overflow-wrap:anywhere}\n.zk-leer{margin:0;font-size:13.5px;color:var(--ink3)}\n.zk select{min-height:44px;width:100%}\n.zk-rechte{display:flex;flex-wrap:wrap;gap:6px}\n.zk-b{min-height:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--line,#2a3550);background:transparent;color:var(--ink3);font:inherit;font-size:13.5px;cursor:pointer}\n.zk-b.an{background:var(--brand,#2f6bff);border-color:transparent;color:#fff}\n.zk-b.ab{box-shadow:0 0 0 2px rgba(245,158,11,.75)}\n.zk-b:disabled{cursor:default;opacity:.85}\n.zk-satz{margin:6px 0 0;font-weight:700;font-size:16px}\n.zk-akt{display:flex;flex-wrap:wrap;gap:8px}\n.zk-akt .btn{min-height:44px;flex:1 1 130px}\n.zk-wer div:nth-child(n+3){grid-column:1/-1}\n/* 0.99.240: Spieler im Kader, Haken im dunklen Modus erkennbar */\n.zk-sp{display:flex;flex-direction:column;gap:8px}\n.zk-sp-v{margin:0;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}\n.zk-sp-v.ja{border-left:3px solid var(--brand2,#5b9bff)}\n.zk-hut input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;accent-color:#3b78ff;color-scheme:light;background:#fff;border:0;padding:0;min-height:0;box-shadow:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.4 · Fragen mit Ja und Nein (138_fragen.sql)
    Albert, 11.11.2026: „Auf der Push können Spieler dann einfach ja oder nein tippen.“
@@ -35546,7 +35627,7 @@ const mt100Tag = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''
 /* ---------- Die beiden Rollen überall bekannt machen ---------- */
 try{
   SVB.ROLE_T.spieler = 'Spieler'; SVB.ROLE_T.helfer = 'Helfer';
-  SV_ROLE_INFO.spieler = { t:'Spieler', d:'Für Spieler der Ersten und Zweiten', yes:['Termine und Zusagen', 'Eigenes Spielerkonto', 'Meine Mannschaft: Kader, Spiele, Tabelle (nur ansehen)'], no:['Scouting, Kaderplanung, Bewertungen', 'Trainerbereich, Verletzungen, Kontaktdaten'] };
+  SV_ROLE_INFO.spieler = { t:'Spieler', d:'Für Spieler mit einem Kaderplatz', yes:['Termine und Zusagen', 'Die eigene Mannschaft im Überblick', 'Laufchallenge für freigeschaltete Mannschaften'], no:['Scouting, Kaderplanung, Bewertungen', 'Trainerbereich, Verletzungen, Kontaktdaten'] };
   SV_ROLE_INFO.helfer = { t:'Helfer', d:'Für Helferinnen und Helfer', yes:['Termine', 'Eigene Einsätze'], no:['Scouting, Kader, Mannschaften', 'Verwaltung'] };
   ['spieler', 'helfer'].forEach(r => { if(!SV_ROLES.includes(r)) SV_ROLES.push(r); if(!SV_VORSTAND_INVITE.includes(r)) SV_VORSTAND_INVITE.push(r); });
 }catch(e){ console.warn('Rollen', e); }
@@ -35596,7 +35677,7 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
   if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
-  const name = d.team === '2' ? '2. Mannschaft' : '1. Mannschaft';
+  const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Meine Mannschaft';
   const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span></div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
@@ -35668,6 +35749,7 @@ try{ if(document.readyState === 'loading') document.addEventListener('DOMContent
 
 /* ---------- Beim Start: wer Spieler ist, bekommt Mannschaft in Navigation und Startseite ---------- */
 async function mt100Start(){ try{ await mt100Laden(); if(!mt100Darf()) return;
+    if(typeof svMinimal==='function' && svMinimal() && typeof hzOrdnen==='function') hzOrdnen();
     Object.keys(HT_ROLLE).forEach(r => { const z = HT_ROLLE[r].z; if(!z.includes('meinteam')){ const i = z.indexOf('spielerkonto'); z.splice(i < 0 ? 0 : i + 1, 0, 'meinteam'); } });
     try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){}
     try{ if(typeof svCurTab === 'function' && svCurTab() === 'home' && typeof htRender === 'function') htRender(); }catch(e){}
@@ -46015,7 +46097,7 @@ async function jwSStart(S){
         <div class="jw-form" aria-label="Letzte Trainings">${form.map(f => `<i class="f-${jwE(f)}" title="${f === 'da' ? 'da' : f === 'spaet' ? 'zu spät' : f === 'pause' ? 'Pause' : 'gefehlt'}"></i>`).join('')}</div></div></div>
     ${nb ? `<div class="jw-panel jw-ziel">${jwI('pokal')}<div><b>Nächste Belohnung bei ${jwE(nb.serie)} in Folge</b><span>${jwE(nb.text)}. Noch ${jwE(nb.fehlt)} ${nb.fehlt === 1 ? 'Training' : 'Trainings'}.</span></div></div>` : ''}
     <div class="jw-kacheln">
-      ${[['rang', 'rang', 'Ranglisten', 'Mannschaft und Jugend'], ['duell', 'duell', 'Duell', 'Fordere einen Mitspieler'], ['abz', 'medaille', 'Abzeichen', (w.abzeichen || []).filter(a => a.ist >= a.ziel).length + ' von ' + (w.abzeichen || []).length],
+      ${[['rang', 'rang', 'Ranglisten', zgTeamGebunden(svRole()) ? 'Deine Mannschaft' : 'Mannschaft und Jugend'], ['duell', 'duell', 'Duell', 'Fordere einen Mitspieler'], ['abz', 'medaille', 'Abzeichen', (w.abzeichen || []).filter(a => a.ist >= a.ziel).length + ' von ' + (w.abzeichen || []).length],
          ['skills', 'stern', 'Skills', (w.skills || []).length ? (w.skills || []).length + ' freigeschaltet' : 'Vergibt dein Trainer'], ['pause', 'sonne', 'Urlaub oder krank', 'Serie behalten'], ['freunde', 'freunde', 'Freunde einladen', 'Zum Probetraining']]
         .map(([z, i, t, u], n) => `<button type="button" class="jw-kachel" data-jwgeh="${z}" style="--n:${n}">${jwI(i)}<b>${jwE(t)}</b><span>${jwE(u)}</span></button>`).join('')}
     </div></div>`;
@@ -46055,8 +46137,10 @@ function jwPop(art, titel, text, x){ return new Promise(res => { const H = docum
 
 /* Ranglisten */
 const JW_WERTE = [['xp', 'XP'], ['tore', 'Tore'], ['vorlagen', 'Vorlagen'], ['serie', 'Serie'], ['training', 'Training'], ['spiele', 'Spiele']];
-async function jwSRang(S, arg){ arg = Object.assign({ b:'team', w:'xp' }, JW.rangWahl || {}, arg || {}); JW.rangWahl = arg;
-  S.innerHTML = `<div class="jw-seg" role="tablist">${[['team', 'Mannschaft'], ['jugend', 'Ganze Jugend']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${arg.b === k}" class="${arg.b === k ? 'an' : ''}" data-b="${k}">${l}</button>`).join('')}</div>
+async function jwSRang(S, arg){ arg = Object.assign({ b:'team', w:'xp' }, JW.rangWahl || {}, arg || {}); const imTeam=zgTeamGebunden(svRole());
+  if(imTeam)arg.b='team';
+  JW.rangWahl = arg;
+  S.innerHTML = `${imTeam?'<h3>Rangliste deiner Mannschaft</h3>':`<div class="jw-seg" role="tablist">${[['team', 'Mannschaft'], ['jugend', 'Ganze Jugend']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${arg.b === k}" class="${arg.b === k ? 'an' : ''}" data-b="${k}">${l}</button>`).join('')}</div>`}
     <div class="jw-chips">${JW_WERTE.map(([k, l]) => `<button type="button" class="${arg.w === k ? 'an' : ''}" data-w="${k}" aria-pressed="${arg.w === k}">${l}</button>`).join('')}</div><div id="jwRL"><div class="jw-lade"><i></i><i></i><i></i></div></div>`;
   S.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { jwTon('tap'); jwSRang(S, { b:b.dataset.b, w:arg.w }); });
   S.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { jwTon('tap'); jwSRang(S, { b:arg.b, w:b.dataset.w }); });
@@ -47076,7 +47160,7 @@ if(typeof renderHome === 'function'){ const _rh152 = renderHome; renderHome = fu
 (function(){ try{ const s=document.createElement('style'); s.id='svm120css'; s.textContent="/* Beta 0.99.70 · Partner: Reiter in vier Gruppen, darunter die Seiten der Gruppe */\n#panel-sponsoring .s120-grp{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;}\n#panel-sponsoring .s120-tabs{display:flex;gap:6px;flex:1 1 0;min-width:0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding-right:26px!important;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);overflow-x:auto;scrollbar-width:none;padding:2px 0;}\n#panel-sponsoring .s120-tabs::-webkit-scrollbar{display:none;}\n#panel-sponsoring .s120-tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:rgba(148,163,196,.07);color:var(--ink2);font:inherit;font-weight:800;font-size:15px;white-space:nowrap;cursor:pointer;}\n#panel-sponsoring .s120-tabs button.on{background:var(--s120a,#8fc9ec);border-color:var(--s120a,#8fc9ec);color:var(--s120t,#141b47);}\nhtml[data-theme=\"hell\"] #panel-sponsoring .s120-tabs button.on{background:var(--s120ah,#1d2760);border-color:var(--s120ah,#1d2760);color:var(--s120th,#fff);}\n#panel-sponsoring .s120-tabs button:focus-visible,#panel-sponsoring .s120-start:focus-visible{outline:3px solid var(--pa-or,#e8741f);outline-offset:2px;}\n#panel-sponsoring .s120-tabs button[hidden],#panel-sponsoring .spo-seg button[hidden],#panel-sponsoring .spo-seg[hidden]{display:none!important;}\n#panel-sponsoring .s120-start{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--pa-knopf,#b8540c);color:var(--s120w,#fff);font-weight:800;font-size:14.5px;text-decoration:none;white-space:nowrap;}\n#panel-sponsoring .s120-start svg{width:17px;height:17px;}\n/* zweite Reihe: ruhige Textreiter mit Strich, damit die Ebenen klar sind */\n#panel-sponsoring .spo-top.s120 .svt-seg.spo-seg{gap:2px;padding:0;border-bottom:1px solid var(--line);}\n#panel-sponsoring .spo-top.s120 .spo-seg button{min-height:42px;padding:0 13px!important;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--ink3);font-size:14.5px!important;margin-bottom:-1px;}\n#panel-sponsoring .spo-top.s120 .spo-seg button.on{background:none!important;border-color:transparent!important;border-bottom-color:var(--pa-or,#e8741f)!important;color:var(--ink)!important;}\n@media (max-width:560px){ #panel-sponsoring .s120-start span{display:none;} #panel-sponsoring .s120-start{padding:0 13px;} #panel-sponsoring .s120-tabs button{padding:0 13px;font-size:14px;} #panel-sponsoring .s120-grp{gap:8px;} #panel-sponsoring .s120-tabs button[data-kurz]{font-size:0;} #panel-sponsoring .s120-tabs button[data-kurz]::after{content:attr(data-kurz);font-size:14px;} }\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm107css'; s.textContent="/* 0.99.33: Startseite nach dringend und wichtig (svm107.js) */\n#panel-home > [data-hz-weg]{display:none!important;}\n.hz-k{margin:20px 2px 8px;font-size:12.5px;line-height:1.3;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);}\n.hz-k.ruhig{text-transform:none;letter-spacing:0;font-weight:500;font-size:14.5px;margin:8px 2px 14px;}\n#svHello + .hz-k{margin-top:10px;}\n.hz-anp{display:block;width:100%;min-height:46px;margin:14px 0 18px;padding:10px 14px;border-radius:var(--r-lg,14px);border:1px dashed var(--line);background:none;color:var(--ink2);font:inherit;font-size:14px;text-align:center;cursor:pointer;}\n.hz-anp:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}\n/* Der Wisch-Tipp schiebt die Karte „Neue Meldungen“ kurz zur Seite: Das darf die Seite nicht breiter machen */\n#panel-home > #sc2Home{overflow-x:clip;overflow-clip-margin:14px;}\n/* Die Leitung braucht das Lagebild aus Kader, Training und Radar nicht auf der Startseite */\n#panel-home[data-hz=\"leitung\"] #svBriefBtn{display:none!important;}\n\n/* Beta 0.99.38: Startseite kürzer. Ablage in der To-do-Karte als eine Zeile zum Wischen, erledigte erste Schritte eingeklappt. */\n#panel-home #prioHeute .abl{flex-direction:row;align-items:center;gap:10px;min-width:0;}\n#panel-home #prioHeute .abl-k{margin:0;flex:none;}\n#panel-home #prioHeute .abl-l{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none;padding:2px;}\n#panel-home #prioHeute .abl-l::-webkit-scrollbar{display:none;}\n#panel-home #prioHeute .abl-o{flex:none;min-height:44px;max-width:230px;padding:6px 14px;border-radius:999px;}\n#panel-home #prioHeute .abl-o small,#panel-home #prioHeute .abl-o .abl-ic{display:none;}\n#panel-home #prioHeute .abl-o b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;}\n.o1-liste.o1-kurz li.ok{display:none;}\n.o1-sum{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:10px 0 0;padding:0 12px;border-radius:12px;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;text-align:left;}\n.o1-sum span{font-weight:700;color:var(--ink);}.o1-sum small{margin-left:auto;text-decoration:underline;text-underline-offset:3px;}\n.o1-sum svg{width:18px;height:18px;color:var(--green,#1a8f55);flex:none;}\n\n#hzTrainer{margin:8px 0 16px;border:1px solid var(--line);border-radius:18px;overflow:hidden;color:var(--ink);background:var(--card);}\n#hzTrainer .hz-trkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#102346;color:#fff;padding:18px 20px;border-left:5px solid #68b4ef;}\n#hzTrainer .hz-trkopf p,#hzTrainer h3{margin:0 0 4px;font-size:13px;font-weight:650;line-height:1.4;}\n#hzTrainer .hz-trkopf p{color:#bbd6f4;}\n#hzTrainer h2{margin:0;color:#fff;font-size:clamp(23px,4vw,30px);line-height:1.12;letter-spacing:-.025em;}\n#hzTrainer .hz-termine{display:grid;grid-template-columns:1fr 1fr;}\n#hzTrainer .hz-termine section{display:flex;min-width:0;align-items:flex-start;flex-direction:column;padding:14px 18px 8px;overflow-wrap:anywhere;}\n#hzTrainer .hz-termine section+section{border-left:1px solid var(--line);}\n#hzTrainer h3,#hzTrainer section span{color:var(--ink2);}\n#hzTrainer section strong{font-size:18px;line-height:1.25;}\n#hzTrainer section span{display:block;margin:3px 0;font-size:14px;line-height:1.4;}\n#hzTrainer button{border:0;background:transparent;color:var(--ink);min-height:44px;min-width:44px;text-align:left;font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px;}\n#hzTrainer button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}\n#hzTrainer section button{margin-top:auto;}\n#hzTrainer footer{display:flex;align-items:center;gap:20px;padding:1px 18px;border-top:1px solid var(--line);}\n#hzTrainer .hz-teamwahl{display:flex;gap:7px;} #hzTrainer .hz-teamwahl button{color:#fff;} #hzTrainer .hz-teamwahl [aria-pressed=\"false\"]{color:#c5d2e8;text-decoration:none;}\n#hzTrainer>p,#hzTrainer>button{margin-left:18px;}\n@media(max-width:480px){#hzTrainer .hz-termine{grid-template-columns:1fr;} #hzTrainer .hz-termine section{padding:12px 16px 3px;} #hzTrainer .hz-termine section+section{border-left:0;border-top:1px solid var(--line);} #hzTrainer .hz-trkopf{padding:14px 16px;}}\n\n#hzTrainer .hz-trkopf img{width:54px;height:42px;object-fit:contain;flex:none;}\n#hzTrainer button[data-trziel=\"antwort\"],#hzTrainer button[data-trziel=\"abst\"]{display:inline-flex;align-items:center;margin:8px 0 6px;padding:0 14px;border-radius:10px;background:#244fc8;color:#fff;text-decoration:none;}\n#hzTrainer footer button{text-decoration:none;display:inline-flex;gap:7px;align-items:center;}\n#hzTrainer footer button::after{content:'›';color:var(--ink2);font-size:19px;}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm92css'; s.textContent="/* Beta 0.99.4 · Fragen mit Ja und Nein */\n.fr-karte{border:1px solid rgba(91,155,255,.45)!important;margin-bottom:14px}\n.fr-h{margin:0 0 10px;font-size:17px}\n.fr-liste{display:flex;flex-direction:column;gap:10px}\n.fr-z{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.08));transition:box-shadow .3s,background .3s}\n.fr-z.fr-hin{box-shadow:0 0 0 2px var(--brand,#2f6bff)}\n.fr-tx{display:flex;flex-direction:column;gap:2px;min-width:0}\n.fr-tx span,.fr-tx small{color:var(--ink3);font-size:13.5px;overflow-wrap:anywhere}\n.fr-akt{display:flex;gap:8px;flex:none}\n.fr-akt .btn{min-height:44px;white-space:nowrap}\n.fr-akt .btn[disabled]{opacity:.5}\n@media (max-width:640px){.fr-z{grid-template-columns:1fr}.fr-akt .btn{flex:1}}\n"; document.head.appendChild(s); }catch(e){} })();
-(function(){ try{ const s=document.createElement('style'); s.id='svm80css'; s.textContent="/* ===== Beta 0.82 · Rollen und Bereiche ===== */\n.r80-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));}\n.rolecard.r80{display:flex;flex-direction:column;gap:2px;}\n.r80-dl{margin:4px 0 10px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.4;}\n.r80-dl dt{color:var(--ink3);font-weight:700;font-size:11px;letter-spacing:.03em;text-transform:uppercase;padding-top:1px;white-space:nowrap;}\n.r80-dl dd{margin:0;color:var(--ink2);}\n.r80-alles{margin:4px 0 10px;font-size:13px;color:var(--ink2);font-weight:650;}\n.r80-note{margin:-4px 0 10px;}\n.svr-gh{margin:10px 0 0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);}\n.svr-gh:first-child{margin-top:0;}\n.svr-auf{margin-top:12px;}\n.svr-auf h3{margin:0;font-size:15px;}\n.svr-auf .note{margin:4px 0 10px;}\n.svr-auf-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;}\n.svr-auf-b{font:inherit;text-align:left;display:flex;flex-direction:column;gap:3px;padding:10px 12px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);color:inherit;cursor:pointer;}\n.svr-auf-b b{font-size:13.5px;}\n.svr-auf-b span{font-size:13px;color:var(--ink3);}\n.svr-auf-b.on{border-color:var(--brand2);background:rgba(91,155,255,.10);}\n.svr-auf-b.on b::after{content:' ✓';color:var(--ok);}\n.svr-auf-b:disabled{opacity:.55;}\n.svr-vt tr.svr-vg th{padding-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-align:left;}\n/* Schalter „an“ auch im hellen Design grün (die helle Fassung färbte an und aus gleich grau) */\nhtml[data-theme=\"hell\"] .svr-sw.on,.svr-sw.on{background:#16a34a;}\n/* 0.83 · Funktionen je Bereich */\n.svr-fs{margin-top:12px;}\n.svr-fs h3{margin:0 0 6px;font-size:15px;}\n.svr-fl{display:flex;flex-wrap:wrap;gap:6px;}\n.svr-fchip{display:inline-flex;gap:6px;align-items:baseline;padding:5px 10px;border-radius:999px;background:rgba(91,155,255,.12);font-size:13px;}\n.svr-kopf{align-items:flex-start;}\n.svr-stand{font-size:13px!important;color:var(--ink3)!important;}\n.svr-stand.an{color:var(--ink2)!important;font-weight:600;}\n.svr-fk{flex:none;min-height:44px;max-width:46%;font:inherit;font-size:14px;font-weight:650;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;}\n.svr-row.abw .svr-fk{border-color:var(--brand2);}\n.svr-kopf .svr-rt b::after{content:none!important;}\n.svr-ab{font-style:normal;font-size:11px;font-weight:700;color:var(--ink3);margin-left:4px;}\ndetails.svr-auf{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;}\ndetails.svr-auf summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;}\ndetails.svr-auf summary::-webkit-details-marker{display:none;}\ndetails.svr-auf summary h3::before{content:'▸ ';color:var(--ink3);}\ndetails.svr-auf[open] summary h3::before{content:'▾ ';}\n.r80-edit{margin-top:auto;align-self:flex-start;min-height:44px;}\n.r80-rl{display:flex;flex-direction:column;gap:8px;margin-top:12px;}\n/* 0.83 · Mannschaft */\n.s81-sort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;}\n.s81-sort span{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin-right:4px;}\n.s81-sort button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.s81-sort button.on{background:var(--brand);border-color:var(--brand);color:#fff;}   /* 0.99.38: --brand2 ist im dunklen Modus hell, weiße Schrift darauf hatte nur 2,8 : 1 */\n.s81-inj{white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle;}\n.k1-leiste{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;}\n.s81-feste .adm-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;}\n.s81-l{display:flex;flex-direction:column;gap:6px;margin-top:12px;}\n.s81-l.vorbei{opacity:.7;}\n.s81-ev{font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);cursor:pointer;}\n.s81-d{display:flex;flex-direction:column;min-width:78px;font-size:13px;}\n.s81-d small,.s81-t small{color:var(--ink3);font-size:12.5px;}\n.s81-t{display:flex;flex-direction:column;flex:1;min-width:0;}\n.s81-h{margin:16px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}\n.q50-del{margin-left:auto;}\n.q50-del.sure{color:#b42318;border-color:#b42318;}\n/* 0.83 · Mini-Apps */\n.ma-karte{margin-top:12px;}\n.ma-kopf{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}\n.ma-kopf h3{margin:0;font-size:16px;}\n.ma-tage{display:flex;flex-direction:column;gap:10px;margin-top:10px;}\n.ma-tag{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}\n.ma-tk{display:flex;flex-direction:column;gap:2px;font-size:13.5px;}\n.ma-tk span{color:var(--ink2);}\n.ma-zahlen{display:flex;flex-wrap:wrap;gap:6px;}\n.ma-zahlen span{font-size:13px;font-weight:650;padding:3px 9px;border-radius:999px;}\n.ma-zahlen .offen{background:rgba(234,88,12,.12);color:#c2410c;}\n.ma-zahlen .ok{background:rgba(22,163,74,.12);color:#15803d;}\n.ma-auf{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px;}\n.ma-auf span{color:var(--ink2);font-size:13px;}\n.ma-auf.offen span{color:#c2410c;font-weight:650;}\n.ma-filter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;}\n.ma-filter button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.ma-filter button.on{background:var(--brand2);border-color:var(--brand2);color:#fff;}\n\n.ma-kl{display:flex;flex-direction:column;}\n.ma-mehr{margin-top:10px;}\n.ma-such{margin-bottom:8px;}\n.ma-k{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.ma-k small{display:block;color:var(--ink3);font-size:12.5px;}\n.ma-kt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n/* 0.99.74: am Handy stehen die Marken unter dem Namen, damit Name und Verein nicht in zwei Zeilen brechen */\n.ma-k>div:first-child{min-width:0;} .ma-k b{overflow-wrap:anywhere;}\n@media (max-width:560px){ .ma-k{flex-direction:column;align-items:flex-start;gap:5px;} .ma-kt{justify-content:flex-start;} }\n.ma-p,.ma-g{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;}\n.ma-p{background:rgba(91,155,255,.14);}\n.ma-g{background:rgba(148,163,196,.18);}\n.svr-sw.sure{outline:3px solid #f59e0b;outline-offset:2px;}\n@media (max-width:560px){ .svr-kopf{flex-wrap:wrap;} .svr-kopf .svr-fk{max-width:none;width:100%;order:3;} }\n/* 0.84 · Einladen mit Funktionen */\n.r80-invf{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;}\n.r80-invh{margin:-4px 0 0;font-size:13px;color:var(--ink2);}\n.r80-invl{display:flex;flex-direction:column;gap:10px;}\n.r80-invz{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center;}\n.r80-invs{display:grid;grid-template-columns:1fr minmax(140px,200px);gap:8px;}\n.r80-invz select{min-height:44px;width:100%;}\n.r80-invz .iconbtn{width:44px;height:44px;}\n.r80-invadd{align-self:flex-start;min-height:44px;}\n@media (max-width:560px){ .r80-invs{grid-template-columns:1fr;gap:6px;} .r80-invz{padding:8px;border:1px solid var(--line);border-radius:12px;} }\n/* 0.84 · Funktionen in der Team-Liste: eigene Zeile über die ganze Breite */\n.urow .r80-hid{display:none!important;}\n.urow > .r80-uf{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}\n.urow > .r80-uf span{font-size:12px;font-weight:650;line-height:1.35;padding:3px 9px;border-radius:999px;background:rgba(91,155,255,.14);color:var(--ink);word-break:normal;overflow-wrap:break-word;max-width:100%;}\n.r80-fb{min-height:44px;gap:6px;font-size:13px;}\n.r80-fb svg{width:16px;height:16px;}\n/* 0.85 · Funktionsrollen */\n.r80-invfr{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:12px;background:rgba(91,155,255,.12);color:var(--ink);font-size:13px;}\n\n.r80-teilwahl {margin:.7rem 0;padding:.2rem .75rem;border:1px solid var(--line,#b6bbc5);border-radius:8px}\n.r80-teilwahl summary {display:list-item;box-sizing:border-box;min-height:44px;cursor:pointer;font-weight:650;padding:.65rem 0}\n.r80-teilwahl details {margin:.1rem 0 .1rem .5rem}\n.r80-teilwahl label {display:flex;align-items:center;gap:.6rem;min-height:44px;margin:0}\n.r80-teilwahl input[type=checkbox] {width:1.2rem;height:1.2rem;flex:0 0 auto}\n\n.spo-einzel .btn[aria-pressed=true] {background:var(--blau,#174782);color:#fff}\n.spo-einzel ~ #spoB #bcBestand {display:none}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm80css'; s.textContent="/* ===== Beta 0.82 · Rollen und Bereiche ===== */\n.r80-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));}\n.rolecard.r80{display:flex;flex-direction:column;gap:2px;}\n.r80-dl{margin:4px 0 10px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.4;}\n.r80-dl dt{color:var(--ink3);font-weight:700;font-size:11px;letter-spacing:.03em;text-transform:uppercase;padding-top:1px;white-space:nowrap;}\n.r80-dl dd{margin:0;color:var(--ink2);}\n.r80-alles{margin:4px 0 10px;font-size:13px;color:var(--ink2);font-weight:650;}\n.r80-note{margin:-4px 0 10px;}\n.svr-gh{margin:10px 0 0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);}\n.svr-gh:first-child{margin-top:0;}\n.svr-auf{margin-top:12px;}\n.svr-auf h3{margin:0;font-size:15px;}\n.svr-auf .note{margin:4px 0 10px;}\n.svr-auf-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;}\n.svr-auf-b{font:inherit;text-align:left;display:flex;flex-direction:column;gap:3px;padding:10px 12px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);color:inherit;cursor:pointer;}\n.svr-auf-b b{font-size:13.5px;}\n.svr-auf-b span{font-size:13px;color:var(--ink3);}\n.svr-auf-b.on{border-color:var(--brand2);background:rgba(91,155,255,.10);}\n.svr-auf-b.on b::after{content:' ✓';color:var(--ok);}\n.svr-auf-b:disabled{opacity:.55;}\n.svr-vt tr.svr-vg th{padding-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-align:left;}\n/* Schalter „an“ auch im hellen Design grün (die helle Fassung färbte an und aus gleich grau) */\nhtml[data-theme=\"hell\"] .svr-sw.on,.svr-sw.on{background:#16a34a;}\n/* 0.83 · Funktionen je Bereich */\n.svr-fs{margin-top:12px;}\n.svr-fs h3{margin:0 0 6px;font-size:15px;}\n.svr-fl{display:flex;flex-wrap:wrap;gap:6px;}\n.svr-fchip{display:inline-flex;gap:6px;align-items:baseline;padding:5px 10px;border-radius:999px;background:rgba(91,155,255,.12);font-size:13px;}\n.svr-kopf{align-items:flex-start;}\n.svr-stand{font-size:13px!important;color:var(--ink3)!important;}\n.svr-stand.an{color:var(--ink2)!important;font-weight:600;}\n.svr-fk{flex:none;min-height:44px;max-width:46%;font:inherit;font-size:14px;font-weight:650;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;}\n.svr-row.abw .svr-fk{border-color:var(--brand2);}\n.svr-kopf .svr-rt b::after{content:none!important;}\n.svr-ab{font-style:normal;font-size:11px;font-weight:700;color:var(--ink3);margin-left:4px;}\ndetails.svr-auf{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;}\ndetails.svr-auf summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;}\ndetails.svr-auf summary::-webkit-details-marker{display:none;}\ndetails.svr-auf summary h3::before{content:'▸ ';color:var(--ink3);}\ndetails.svr-auf[open] summary h3::before{content:'▾ ';}\n.r80-edit{margin-top:auto;align-self:flex-start;min-height:44px;}\n.r80-rl{display:flex;flex-direction:column;gap:8px;margin-top:12px;}\n/* 0.83 · Mannschaft */\n.s81-sort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;}\n.s81-sort span{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin-right:4px;}\n.s81-sort button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.s81-sort button.on{background:var(--brand);border-color:var(--brand);color:#fff;}   /* 0.99.38: --brand2 ist im dunklen Modus hell, weiße Schrift darauf hatte nur 2,8 : 1 */\n.s81-inj{white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle;}\n.k1-leiste{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;}\n.s81-feste .adm-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;}\n.s81-l{display:flex;flex-direction:column;gap:6px;margin-top:12px;}\n.s81-l.vorbei{opacity:.7;}\n.s81-ev{font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);cursor:pointer;}\n.s81-d{display:flex;flex-direction:column;min-width:78px;font-size:13px;}\n.s81-d small,.s81-t small{color:var(--ink3);font-size:12.5px;}\n.s81-t{display:flex;flex-direction:column;flex:1;min-width:0;}\n.s81-h{margin:16px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}\n.q50-del{margin-left:auto;}\n.q50-del.sure{color:#b42318;border-color:#b42318;}\n/* 0.83 · Mini-Apps */\n.ma-karte{margin-top:12px;}\n.ma-kopf{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}\n.ma-kopf h3{margin:0;font-size:16px;}\n.ma-tage{display:flex;flex-direction:column;gap:10px;margin-top:10px;}\n.ma-tag{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}\n.ma-tk{display:flex;flex-direction:column;gap:2px;font-size:13.5px;}\n.ma-tk span{color:var(--ink2);}\n.ma-zahlen{display:flex;flex-wrap:wrap;gap:6px;}\n.ma-zahlen span{font-size:13px;font-weight:650;padding:3px 9px;border-radius:999px;}\n.ma-zahlen .offen{background:rgba(234,88,12,.12);color:#c2410c;}\n.ma-zahlen .ok{background:rgba(22,163,74,.12);color:#15803d;}\n.ma-auf{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px;}\n.ma-auf span{color:var(--ink2);font-size:13px;}\n.ma-auf.offen span{color:#c2410c;font-weight:650;}\n.ma-filter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;}\n.ma-filter button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.ma-filter button.on{background:var(--brand2);border-color:var(--brand2);color:#fff;}\n\n.ma-kl{display:flex;flex-direction:column;}\n.ma-mehr{margin-top:10px;}\n.ma-such{margin-bottom:8px;}\n.ma-k{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.ma-k small{display:block;color:var(--ink3);font-size:12.5px;}\n.ma-kt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n/* 0.99.74: am Handy stehen die Marken unter dem Namen, damit Name und Verein nicht in zwei Zeilen brechen */\n.ma-k>div:first-child{min-width:0;} .ma-k b{overflow-wrap:anywhere;}\n@media (max-width:560px){ .ma-k{flex-direction:column;align-items:flex-start;gap:5px;} .ma-kt{justify-content:flex-start;} }\n.ma-p,.ma-g{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;}\n.ma-p{background:rgba(91,155,255,.14);}\n.ma-g{background:rgba(148,163,196,.18);}\n.svr-sw.sure{outline:3px solid #f59e0b;outline-offset:2px;}\n@media (max-width:560px){ .svr-kopf{flex-wrap:wrap;} .svr-kopf .svr-fk{max-width:none;width:100%;order:3;} }\n/* 0.84 · Einladen mit Funktionen */\n.r80-invf{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;}\n.r80-invf .r80-spielertermine{display:flex;align-items:center;gap:8px;min-height:44px}\n.invauf[hidden],.svr-inv[hidden]{display:none!important}\n.r80-invh{margin:-4px 0 0;font-size:13px;color:var(--ink2);}\n.r80-invl{display:flex;flex-direction:column;gap:10px;}\n.r80-invz{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center;}\n.r80-invs{display:grid;grid-template-columns:1fr minmax(140px,200px);gap:8px;}\n.r80-invz select{min-height:44px;width:100%;}\n.r80-invz .iconbtn{width:44px;height:44px;}\n.r80-invadd{align-self:flex-start;min-height:44px;}\n@media (max-width:560px){ .r80-invs{grid-template-columns:1fr;gap:6px;} .r80-invz{padding:8px;border:1px solid var(--line);border-radius:12px;} }\n/* 0.84 · Funktionen in der Team-Liste: eigene Zeile über die ganze Breite */\n.urow .r80-hid{display:none!important;}\n.urow > .r80-uf{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}\n.urow > .r80-uf span{font-size:12px;font-weight:650;line-height:1.35;padding:3px 9px;border-radius:999px;background:rgba(91,155,255,.14);color:var(--ink);word-break:normal;overflow-wrap:break-word;max-width:100%;}\n.r80-fb{min-height:44px;gap:6px;font-size:13px;}\n.r80-fb svg{width:16px;height:16px;}\n/* 0.85 · Funktionsrollen */\n.r80-invfr{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:12px;background:rgba(91,155,255,.12);color:var(--ink);font-size:13px;}\n\n.r80-teilwahl {margin:.7rem 0;padding:.2rem .75rem;border:1px solid var(--line,#b6bbc5);border-radius:8px}\n.r80-teilwahl summary {display:list-item;box-sizing:border-box;min-height:44px;cursor:pointer;font-weight:650;padding:.65rem 0}\n.r80-teilwahl details {margin:.1rem 0 .1rem .5rem}\n.r80-teilwahl label {display:flex;align-items:center;gap:.6rem;min-height:44px;margin:0}\n.r80-teilwahl input[type=checkbox] {width:1.2rem;height:1.2rem;flex:0 0 auto}\n\n.spo-einzel .btn[aria-pressed=true] {background:var(--blau,#174782);color:#fff}\n.spo-einzel ~ #spoB #bcBestand {display:none}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm71css'; s.textContent="/* Beta 0.76 · Termine für Abteilungen, Mithelfen, Werbebild, Rückmeldungen. Ruhig: flache Flächen, eine Akzentfarbe, Tipp-Ziele 44 */\n.kal-hg{display:inline-block;align-self:flex-start;width:fit-content;margin-top:6px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--brand2);background:var(--brandSoft);border-radius:99px;padding:3px 9px}\n.kal-hg.ich{color:var(--ink2);background:var(--surface2)}\n.kal-f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}\n.kal-f2>.field,.kal-f2>label{min-width:0}\n.kal-f2 .kal-sicht>div{flex-wrap:wrap}\n.kal-f2 .kal-w{grid-column:1/-1}\n@media (max-width:520px){.kal-f2{grid-template-columns:minmax(0,1fr)}}\n.kal-gast{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}\n.kal-gast:empty{display:none}\n.kal-gp{display:inline-flex;align-items:center;gap:2px;padding:0 2px 0 12px;min-height:36px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font-size:14px}\n.kal-gp button{all:unset;position:relative;cursor:pointer;width:44px;height:44px;margin:-4px -4px -4px 0;display:grid;place-items:center;color:var(--ink3)}\n.kal-gp button svg{width:14px;height:14px}\n.kal-gl{display:flex;flex-direction:column;gap:4px;margin-top:6px}\n.kal-gz{all:unset;position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--surface2);font-size:15px}\n.kal-gz svg{width:16px;height:16px;color:var(--brand2)}\n.kal-ag{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface2)}\n.kal-ag summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:44px;justify-content:center}\n.kal-ag summary::-webkit-details-marker{display:none}\n.kal-ag summary small{color:var(--ink2);font-size:13px}\n.kal-am{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px}\n.kal-zeile{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}\n.kal-zeile select,.kal-zeile input{flex:1 1 200px;min-height:44px}\n.kal-zeile .btn{min-height:44px}\n.kal-helf{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:12px}\n.kal-hs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}\n.kal-hs:last-child{border-bottom:0}\n.kal-hs>div{display:flex;flex-direction:column;gap:2px;min-width:0}\n.kal-hs span{font-size:14.5px}\n.kal-hs small{font-size:13px;color:var(--ink2)}\n.kal-hs .btn{min-height:44px;flex:0 0 auto}\n\n/* Werbebild */\n.wb{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}\n@media (max-width:700px){.wb{grid-template-columns:1fr}}\n.wb-vor{background:var(--surface2);border-radius:14px;padding:10px;display:grid;place-items:center}\n.wb-vor canvas{width:100%;height:auto;max-height:38vh;object-fit:contain;border-radius:6px;display:block}\n.wb-ein{display:flex;flex-direction:column;gap:12px;min-width:0}\n.wb-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n.wb-seg button{all:unset;position:relative;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:10px;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--surface2)}\n.wb-seg button b{font-size:14.5px}\n.wb-seg button small{font-size:12px;color:var(--ink2)}\n.wb-seg button[aria-pressed=\"true\"]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}\n.wb-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}\n.wb-f{all:unset;position:relative;cursor:pointer;box-sizing:border-box;aspect-ratio:9/16;max-height:110px;border-radius:8px;overflow:hidden;border:2px solid transparent;background:var(--surface2);display:grid;place-items:center;font-size:12.5px;color:var(--ink2);text-align:center}\n.wb-f img{width:100%;height:100%;object-fit:cover;display:block}\n.wb-f.on{border-color:var(--brand)}\n.wb-eig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}\n.wb-eig svg{width:20px;height:20px}\n.wb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}\n\n/* Rückmeldungen */\n.rm-seg{margin:12px 0}\n.rm-zahl{font-style:normal;font-size:12px;font-weight:700;background:var(--brand);color:#fff;border-radius:99px;padding:1px 7px;margin-left:4px}\n.rm-art{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}\n.rm-z{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--surface2)}\n.rm-z p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}\n.rm-k{display:flex;align-items:center;gap:8px;flex-wrap:wrap}\n.rm-k small{color:var(--ink2);font-size:13px;margin-left:auto}\n.rm-st{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--ink2)}\n.rm-st.s-neu{background:var(--brandSoft);color:var(--brand2)}\n.rm-st.s-umgesetzt{background:rgba(34,197,94,.16);color:#16a34a}\n.rm-ant{background:var(--brandSoft);border-radius:8px;padding:8px 10px}\n.rm-meta{display:block;margin-top:6px;color:var(--ink3);font-size:12.5px}\n.rm-bear{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}\n.rm-bear select{min-height:44px;flex:0 0 auto}\n.rm-bear input{min-height:44px;flex:1 1 180px}\n.rm-bear .btn{min-height:44px}\n.rm-badge[hidden]{display:none!important}\n\n/* 0.76 Prüfstraße Bedienung */\nhtml body:not(#_).kal-an main{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}\n.kal-sicht .kal-chip,.wb-chips .kal-chip,.rm-art .kal-chip{min-height:44px}\n.rm-seg button{min-height:44px}\n.kal-sieht{margin:10px 0 0;font-size:14px;color:var(--ink2)}\n.kal-shin{margin:0 0 8px}\n.kal-zeile input,.kal-zeile select,.rm-bear input,.rm-bear select{box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;padding:0 12px;font:inherit;font-size:16px}\n.kal-ag summary{position:relative;padding-right:40px}\n.kal-ag summary::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;border:solid var(--ink3);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}\n.kal-ag[open] summary::after{transform:translateY(-30%) rotate(-135deg)}\n#moreSheet .rm-sheet{background:var(--surface2)!important;border:1px solid var(--line)!important;box-shadow:none!important;background-image:none!important}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm69css'; s.textContent="/* Beta 0.75 · Veranstaltungen und Export. Ruhig wie 0.74: Flächen, eine Kante, Vereinsblau als Akzent, Orange nur für „frei“. */\n.vst-kopf{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:2px 2px 14px}\n.vst-kopf h2{margin:0;font-size:24px;letter-spacing:-.02em}\n.vst-kopf p{margin:4px 0 0;color:var(--ink2);max-width:60ch;line-height:1.45;font-size:14px}\n.vst-liste{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}\n.vst-liste.alt{opacity:.85}\n.vst-k{all:unset;box-sizing:border-box;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;min-height:64px;\n  background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer;color:var(--ink)}\n.vst-k:hover{border-color:var(--brand2)}\n.vst-k:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}\n.vst-k.ab .vst-kt>b{text-decoration:line-through;text-decoration-thickness:1px}\n.vst-kd{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface2);border-radius:10px;height:52px}\n.vst-kd b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}\n.vst-kd small{font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em}\n.vst-kt{min-width:0;display:flex;flex-direction:column;gap:3px}\n.vst-kt>b{font-size:15.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.vst-kt>small{color:var(--ink2);font-size:13px}\n.vst-kk{color:var(--ink3)!important;font-size:12.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.vst-ks{display:flex;flex-direction:column;align-items:flex-end;gap:4px}\n.vst-ks small{font-size:12px;color:var(--brand2)}\n.vst-ks>svg{width:16px;height:16px;color:var(--ink3)}\n.vst-st{font-style:normal;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--surface2);color:var(--ink2);white-space:nowrap}\n.vst-st.s-planung{background:var(--brandSoft);color:var(--brand2)}\n.vst-st.s-laeuft{background:rgba(34,197,94,.14);color:#4ade80}\n.vst-st.s-abgesagt{background:rgba(240,82,82,.12);color:#fca5a5}\nhtml[data-theme=\"hell\"] body .vst-st.s-laeuft{color:#166534}\nhtml[data-theme=\"hell\"] body .vst-st.s-abgesagt{color:#991b1b}\nhtml[data-theme=\"hell\"] body .vst-st.s-planung{color:var(--brand)}\n.vst-bal{height:5px;border-radius:9px;background:var(--surface3,rgba(148,163,196,.14));overflow:hidden;margin-top:4px;max-width:260px}\n.vst-bal i{display:block;height:100%;background:var(--brand2);border-radius:9px}\n.vst-bz{font-size:12px!important;color:var(--ink2)!important}\n.vst-vor{all:unset;cursor:pointer;color:var(--brand2);font-weight:600;font-size:14px;padding:12px 4px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center}\n.vst-leer b{display:block;font-size:16px;margin-bottom:6px}\n.vst-leer p{margin:0;color:var(--ink2);line-height:1.5}\n.vst-zur{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--brand2);font-weight:600;font-size:14px;min-height:44px;margin:0 0 6px}\n.vst-zur svg{width:16px;height:16px;transform:rotate(180deg)}\n.vst-head h2{margin:0;font-size:22px;letter-spacing:-.02em;text-wrap:balance}\n.vst-h1{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}\n.vst-h1 p{margin:4px 0 0;color:var(--ink2);font-size:14px}\n.vst-lt{font-size:13px!important}\n.vst-bes{margin:12px 0 0;line-height:1.5;color:var(--ink);white-space:pre-wrap}\n.vst-zahlen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}\n.vst-zahlen>div{background:var(--surface2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}\n.vst-zahlen b{font-size:20px;font-variant-numeric:tabular-nums}\n.vst-zahlen b small{font-size:13px;color:var(--ink2);font-weight:600}\n.vst-zahlen span{font-size:13px;color:var(--ink2)}\n.vst-akt{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}\n.vst-akt .btn{min-height:44px!important}\n.vst-seg{margin:12px 0}\n.vst-seg button{min-height:44px}\n.vst-b h3,.vst-kinder h3{margin:0;font-size:16px}\n.vst-bk{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px}\n.vst-bk small{color:var(--ink2);font-size:12.5px}\n.vst-bk p{margin:6px 0 0;color:var(--ink2);font-size:13.5px}\n.vst-nix{color:var(--ink3);font-size:13.5px;margin:4px 0}\n.vst-s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line)}\n.vst-sk{display:flex;flex-direction:column;gap:2px;min-width:0}\n.vst-sk b{font-size:14px;font-variant-numeric:tabular-nums}\n.vst-sk span{font-size:13.5px;color:var(--ink)}\n.vst-sk small{font-size:12.5px;color:var(--ink2)}\n.vst-sb{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--ink2);grid-row:1;grid-column:2}\n.vst-sb svg{width:18px;height:18px}\n.vst-sp{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}\n.vst-p{display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 10px;min-height:32px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font-size:13px}\n.vst-p.hp{border-style:dashed}\n.vst-p button{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;color:var(--ink3)}\n.vst-p button svg{width:14px;height:14px}\n.vst-frei{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:0 12px;min-height:32px;border-radius:99px;border:1px dashed var(--accent);color:var(--accent);font-size:13px;font-weight:600}\n.vst-frei svg{width:14px;height:14px}\n.vst-frei.aus{cursor:default}\n.vst-voll{font-size:12.5px;color:var(--ink3);align-self:center}\n.vst-add{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--brand2);font-weight:600;font-size:14px;min-height:44px;margin-top:6px}\n.vst-add svg{width:16px;height:16px}\n.vst-plus{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 18px}\n.vst-plus .btn{min-height:44px!important}\n.vst-kz{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 120px 16px;align-items:center;gap:10px;width:100%;padding:10px 0;border-top:1px solid var(--line);min-height:52px}\n.vst-kz span{display:flex;flex-direction:column;min-width:0}\n.vst-kz b{font-size:14.5px}\n.vst-kz small{font-size:12.5px;color:var(--ink2)}\n.vst-kz>svg{width:16px;height:16px;color:var(--ink3)}\n.vst-kz .vst-bz{display:none}\n.vst-form{display:flex;flex-direction:column;gap:12px;margin-top:14px}\n.vst-f{display:flex;flex-direction:column;gap:6px;min-width:0}\n.vst-f label{font-size:12.5px;font-weight:650;color:var(--ink2)}\n.vst-f input,.vst-f select,.vst-f textarea{font:inherit;font-size:16px;min-height:44px;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);box-sizing:border-box;width:100%}\n.vst-f textarea{min-height:80px;resize:vertical;line-height:1.45}\n.vst-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.vst-zeile{display:flex;gap:8px}\n.vst-zeile input{flex:1}\n.vst-chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;min-height:44px}\n.vst-chk input{width:22px;height:22px;margin-top:1px;flex:none}\n.vst-pw{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;margin:10px 0}\n.vst-pw h4{margin:8px 2px 2px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.vst-pz{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-height:52px;border-radius:11px;background:var(--surface2);border:1px solid var(--line)}\n.vst-pz:hover{border-color:var(--brand2)}\n.vst-pz[hidden]{display:none}\n.vst-pz b{font-size:14.5px}\n.vst-pz small{font-size:12.5px;color:var(--ink2)}\n.vst-hinw b{display:block;margin-bottom:4px}\n.vst-hinw p{margin:0 0 10px;color:var(--ink2);line-height:1.45}\n.vst-hinw.ok{border-color:rgba(34,197,94,.35)!important}\n.vst-hz{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}\n.vst-hz>div:first-child{display:flex;flex-direction:column;min-width:0}\n.vst-hz b{font-size:14.5px}\n.vst-hz small{font-size:12.5px;color:var(--ink2)}\n.vst-hz.drin small{color:#4ade80}\nhtml[data-theme=\"hell\"] body .vst-hz.drin small{color:#166534}\n.vst-ha{display:flex;gap:6px;flex:none}\n.vst-ha .btn{min-height:40px!important}\n.vst-tz{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}\n.vst-tz>div{display:flex;flex-direction:column;min-width:0}\n.vst-tz small{font-size:12.5px;color:var(--ink2)}\n.vst-mneu{border-top:1px solid var(--line);padding-top:12px}\n.vst-cp{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line)}\n.vst-cp small{color:var(--ink2);font-size:12.5px}\n.vst-txt{width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.5;padding:12px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);margin-top:12px}\n@media (max-width:520px){ .vst-k{grid-template-columns:46px minmax(0,1fr) auto;padding:10px 12px} .vst-kd{height:46px} .vst-ha .btn{padding:0 10px!important} }\n\n/* Export */\n.ex-g{margin:18px 2px 8px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}\n.ex-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}\n.ex-q{all:unset;box-sizing:border-box;cursor:pointer;display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px!important;margin:0!important;min-height:72px}\n.ex-q>span{display:flex;flex-direction:column;gap:3px;min-width:0}\n.ex-q b{font-size:15px}\n.ex-q small{font-size:13px;color:var(--ink2);line-height:1.4}\n.ex-q>svg{width:16px;height:16px;color:var(--ink3);flex:none}\n.ex-fs{display:flex!important;flex-direction:row!important;gap:4px;flex-wrap:wrap;margin-top:4px}\n.ex-fs i{font-style:normal;font-size:11.5px;font-weight:650;padding:2px 7px;border-radius:99px;background:var(--surface2);color:var(--ink2)}\n.ex-fmt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}\n.ex-f{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px;min-height:60px;border-radius:12px;border:1px solid var(--line);background:var(--surface2)}\n.ex-f b{font-size:15px}\n.ex-f span{font-size:12.5px;color:var(--ink2)}\n.ex-f.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}\n.ex-f:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}\n.ex-stat{min-height:22px;margin-top:12px;font-size:13.5px;color:var(--ink2)}\n\n/* 0.75 Prüfstraße: all:unset setzt auch position zurück; sonst wird eine unsichtbare Tippfläche riesig */\n.vst-k,.vst-vor,.vst-zur,.vst-sb,.vst-p,.vst-p button,.vst-frei,.vst-add,.vst-kz,.vst-pz,.ex-q,.ex-f{position:relative}\n.vst-p button{min-width:44px;min-height:44px;margin:-6px -4px -6px -6px}\n.vst-p button:disabled{opacity:.4}\n.vst-f[hidden],.vst-pz[hidden]{display:none!important}\n.ex-hw{margin:12px 0 0;font-size:13px;color:var(--ink2)}\n.ex-kt{padding-right:44px;min-width:0}\n.ex-kt h2{overflow-wrap:anywhere}\n.ex-f.on b::after{content:'';display:inline-block;width:6px;height:11px;margin-left:8px;border:solid var(--brand);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}\n.vst-akt .btn{flex:1 1 auto}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm58css'; s.textContent="/* Heute: Liste der häufigsten Bereiche je Rolle, im Stil einer iPhone-Einstellungsliste */\n.ht{margin:4px 0 18px}\n.ht-h{font-size:20px;font-weight:750;letter-spacing:-.02em;margin:0 4px 10px;color:var(--ink);text-wrap:balance}\n.ht-liste{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}\n.ht-z,.ht-mehr{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}\n.ht-z+.ht-z::before{content:\"\";position:absolute;top:0;left:58px;right:0;height:1px;background:var(--line)}\n.ht-z:active,.ht-mehr:active{background:var(--card2)}\n@media (hover:hover){.ht-z:hover,.ht-mehr:hover{background:var(--card2)}}\n.ht-z:focus-visible,.ht-mehr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}\n.ht-ic{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--c);color:#fff}\n.ht-ic svg{width:18px;height:18px;stroke-width:2.1}\n.ht-tx{flex:1;min-width:0;display:grid;gap:2px}\n.ht-tx b{font-size:16px;font-weight:620;letter-spacing:-.01em;line-height:1.25}\n.ht-tx small{font-size:13.5px;color:var(--ink2);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.ht-tx small.ht-heute{color:var(--accent);font-weight:600}\n.ht-n{flex:none;min-width:24px;height:24px;padding:0 7px;border-radius:12px;display:grid;place-items:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--card2);color:var(--ink2)}\n.ht-n.rot{background:var(--red);color:#fff}\n.ht-pf{flex:none;color:var(--ink3);display:grid;place-items:center;transition:transform .2s var(--ease,ease)}\n.ht-pf svg{width:16px;height:16px;stroke-width:2.4}\n.ht-pf.auf{transform:rotate(90deg)}\n/* Zugeklappte Scouting-Listen */\n.ht-mehr{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);margin:4px 0 16px;justify-content:space-between}\n.ht-mehr span:first-child{display:grid;gap:2px}\n.ht-mehr b{font-size:16px;font-weight:620}\n.ht-mehr small{font-size:13.5px;color:var(--ink2)}\n#panel-home.ht-kompakt:not(.ht-offen)>:is(#vrHome,#homeTiles,#homeKand,#svAct,#homeCrm,.sechead,#homeFocus,#homeWechsel,#homeGems,.frow,#homePress){display:none!important}\n/* Die neue Liste ersetzt die Schnellknöpfe im Cockpit, Hinweise und Lagebild bleiben */\n#panel-home.ht-kompakt #svCockpit .svc-acts,#panel-home.ht-kompakt #svCockpit .svc-top{display:none!important}\n@media (prefers-reduced-motion:reduce){.ht-pf{transition:none}}\n/* 0.74: Leerzustand für Jugendtrainer ohne Mannschaft */\n.ht-leer{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card);color:var(--ink)}\n.ht-leer b{display:block;font-size:16px;margin-bottom:6px}\n.ht-leer p{margin:0;color:var(--ink2);line-height:1.5;font-size:14.5px}\n.ht-leer+.ht-liste{margin-top:10px}\n"; document.head.appendChild(s); }catch(e){} })();
@@ -51634,7 +51718,7 @@ if(typeof htGehe === 'function'){ const _hg = htGehe; htGehe = function(k){ if(k
    im Willkommen kein Schritt zur Store-App.
    Präfix min153, MIN153.
    ===================================================================== */
-const MIN153 = { an:null, team:null, fragen:null, abw:null, abwLaedt:null, merk:null, liste:[], orig:null };
+const MIN153 = { an:null, fragen:null, fragenAbruf:0, abw:null, abwLaedt:null, merk:null, liste:[], orig:null };
 const min153E = v => svEsc(v == null ? '' : String(v));
 const MIN153_TABS = ['home', 'kalender', 'abwesend', 'fitinn'];
 const MIN153_GRUND = [['urlaub', 'Urlaub'], ['arbeit', 'Arbeit'], ['uni', 'Schule/Uni'], ['familie', 'Familie'], ['privat', 'Privat']];
@@ -51647,7 +51731,7 @@ function svMinimal(){
     return !!MIN153.an; }catch(e){ return false; } }
 // Zusätzliche Bereiche, die die Leitung dieser Person ausdrücklich gegeben hat (dann bleibt „Mehr“)
 function min153Extra(){ try{ if(typeof SVR === 'undefined' || !SVR.loaded || !SVR.darf) return false;
-    return Object.keys(SVR.darf).some(k => SVR.darf[k] === true && !/^termine(:|$)/.test(k)); }catch(e){ return false; } }
+    return Object.keys(SVR.darf).some(k => SVR.darf[k] === true && !/^termine(:|$)|^team:/.test(k)); }catch(e){ return false; } }
 
 /* ---------- Aussehen ---------- */
 function min153Css(){ if(document.getElementById('svm153css')) return; const s = document.createElement('style'); s.id = 'svm153css';
@@ -51701,7 +51785,7 @@ Object.assign(SV_PAGES, { abwesend:['Abwesenheit', 'Trag ein, wann du nicht kann
 try{ SVR_TAB.abwesend = null; SVR_TAB.fitinn = null; }catch(e){}
 { const _ta153 = svTabAllowed; svTabAllowed = function(t){
     if(t === 'abwesend' || t === 'fitinn') return svMinimal();
-    if(svMinimal() && !['home', 'kalender'].includes(t)){ let dazu = false; try{ dazu = typeof svDarf === 'function' && svDarf(t) === true; }catch(e){} if(!dazu) return false; }
+    if(svMinimal() && !['home', 'kalender', 'meinteam'].includes(t)){ let dazu = false; try{ dazu = typeof svDarf === 'function' && svDarf(t) === true; }catch(e){} if(!dazu) return false; }
     return _ta153.apply(this, arguments); }; }
 { const _bt153 = svBuildTabbar; svBuildTabbar = function(){ const r = _bt153.apply(this, arguments);
     try{ document.body.classList.toggle('sv-min153', svMinimal()); }catch(e){}
@@ -51740,7 +51824,7 @@ function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P)
     return r; }; }
 
 /* ---------- Start: nur, was eine Handlung verlangt ---------- */
-try{ HZ_SICHT.spielermin = { a:['appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome', 'p696entry'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+try{ HZ_SICHT.spielermin = { a:['p696entry', 'appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
 if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
 const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
 if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ let P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
@@ -51756,13 +51840,21 @@ function min153StartKarte(){
   if(!svMinimal()){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'minStart'; k.className = 'card'; k.setAttribute('aria-label', 'Gerade steht nichts an'); home.appendChild(k); }
   const etwas = HZ_SICHT.spielermin.a.some(min153Sichtbar);
-  if(k.hidden !== etwas) k.hidden = etwas; if(etwas) return;
+  const mitTeam = typeof mt100Darf === 'function' && mt100Darf();
+  k.setAttribute('aria-label', etwas ? 'Meine Mannschaft' : 'Gerade steht nichts an');
+  k.hidden = etwas && !mitTeam;
+  if(k.hidden) return;
   const n = min153Liste().filter(i => (i.bis || i.d) >= kalHeute())[0];
   const wann = i => [kalRel(i.d) || kalLang(i.d), i.z ? i.z + ' Uhr' : ''].filter(Boolean).join(' · ');
   const was = i => i.k === 'spiel' ? (i.heim === false ? 'Bei ' : 'Gegen ') + (i.gegner || 'Gegner offen') : (i.t || 'Termin');
-  const html = `<h3>Gerade steht nichts an.</h3>${n ? `<p class="note">Dein nächster Termin:</p><button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><b>${min153E(was(n))}</b><small>${min153E(wann(n))}</small></span>${SVI('chev')}</button>`
+  let html = etwas ? '' : `<h3>Gerade steht nichts an.</h3>${n ? `<p class="note">Dein nächster Termin:</p><button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><b>${min153E(was(n))}</b><small>${min153E(wann(n))}</small></span>${SVI('chev')}</button>`
     : (KAL.loaded ? '<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>' : '<p class="note">Deine Termine werden geladen …</p>')}`;
-  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid); }
+  if(mitTeam) html += '<button type="button" class="btn ghost" data-min-team>Meine Mannschaft</button>';
+  if(k.dataset.h !== html){
+    k.dataset.h = html; k.innerHTML = html;
+    const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid);
+    const team = k.querySelector('[data-min-team]'); if(team) team.onclick = () => goTab('meinteam');
+  }
 }
 // Karte „Du bist abgemeldet“: eine laufende oder bevorstehende eigene Abwesenheit
 const min153Tag = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? m[3] + '.' + m[2] + '.' : String(d || ''); };
@@ -51790,16 +51882,29 @@ function min153AbwTipp(){
 if(typeof hzOrdnen === 'function'){ const _ho153 = hzOrdnen; hzOrdnen = function(){ try{ min153AbwKarte(); min153StartKarte(); min153AbwTipp(); }catch(e){ console.warn('Start 0.99.240', e); } return _ho153.apply(this, arguments); }; }
 
 /* ---------- Termine: nur Eigenes, 14 Tage, dazu immer das nächste Spiel ---------- */
-async function min153Fragen(){ try{ const h = kalHeute(); const { data, error } = await SVB.sb.rpc('meine_termin_fragen', { p_von:kalAdd(h, -1), p_bis:kalAdd(h, 120) }); if(error) throw error;
-    MIN153.fragen = data || null; if(data && data.team) MIN153.team = data.team; }catch(e){ MIN153.fragen = MIN153.fragen || null; } return MIN153.fragen; }
+async function min153Fragen(){
+  const abruf = ++MIN153.fragenAbruf, konto = min153Key();
+  MIN153.fragen = null;
+  try{
+    const h = kalHeute();
+    const { data, error } = await SVB.sb.rpc('meine_termin_fragen', { p_von:kalAdd(h,-1), p_bis:kalAdd(h,120) });
+    if(!error && data && abruf === MIN153.fragenAbruf && konto === min153Key()){
+      const team = 'team_id' in data ? data.team_id : ({1:'h1',2:'h2'})[data.team];
+      MIN153.fragen = { ...data, team_id:team || null, konto };
+    }
+  }catch(e){ /* Bis ein Abruf gelingt, werden keine Mannschaftstermine angezeigt. */ }
+  return MIN153.fragen;
+}
 function min153Mischen(){ const F = MIN153.fragen; if(!F || !Array.isArray(F.items)) return; const ids = new Set(KAL.items.map(i => String(i.id)));
   F.items.forEach(i => { if(!ids.has(String(i.id))) KAL.items.push(i); }); }
 function min153Eigen(i){
-  const m = MIN153.team ? 'h' + MIN153.team : null, ev = new Set(((MIN153.fragen && MIN153.fragen.events) || []).map(String));
+  const f = MIN153.fragen && MIN153.fragen.konto === min153Key() ? MIN153.fragen : null;
+  const m = f && f.team_id;
   if(!i || i.k === 'geb') return false;
+  if(i.k === 'training' && i.ab) return !!f && (f.items || []).some(x => String(x.id) === String(i.id));
   if(i.k === 'training') return true;                 // der Server liefert nur Trainings und Abstimmungen, auf deren Liste man steht
   if(i.k === 'spiel') return !!m && i.m === m;
-  if(i.k === 'event'){ if(ev.has(String(i.id))) return true; const S = i.sicht || [];
+  if(i.k === 'event'){ if(f && (f.events || []).some(id => String(id) === String(i.id))) return true; const S = i.sicht || [];
     return !!m && S.length > 0 && S.includes('team:' + m) && S.every(x => /^team:/.test(x)); }
   return false; }
 function min153Liste(){
@@ -51822,8 +51927,9 @@ if(typeof kalRender === 'function'){ const _kr153 = kalRender; kalRender = funct
       if(!P.querySelector('.min-kalkopf')){ const p = document.createElement('p'); p.className = 'note min-kalkopf'; p.style.margin = '0 0 12px';
         p.textContent = 'Deine Termine der nächsten 14 Tage und dein nächstes Spiel. Tippe auf einen Termin, um zu- oder abzusagen.'; P.insertBefore(p, P.firstChild); } } }catch(e){ console.warn('Termine 0.99.240', e); }
   return r; }; }
-if(typeof kalLoad === 'function'){ const _kl153 = kalLoad; kalLoad = async function(){ const r = await _kl153.apply(this, arguments);
-  try{ if(svMinimal()){ if(!MIN153.fragen) await min153Fragen(); min153Mischen(); if(svCurTab() === 'kalender') kalRender(); if(typeof hzOrdnen === 'function') hzOrdnen(); } }catch(e){} return r; }; }
+if(typeof kalLoad === 'function'){ const _kl153 = kalLoad; kalLoad = async function(){ const fragen = svMinimal() ? min153Fragen() : null;
+  const r = await _kl153.apply(this, arguments);
+  try{ if(fragen && svMinimal()){ await fragen; min153Mischen(); if(svCurTab() === 'kalender') kalRender(); if(typeof hzOrdnen === 'function') hzOrdnen(); } }catch(e){} return r; }; }
 // Abstimmungen zu Spielen und Sonstigem sehen aus wie ein Training, heißen aber wie das, was sie sind
 const min153Art = i => i && i.ab ? (i.ab === 'spiel' ? 'Spiel' : 'Abstimmung') : '';
 if(typeof kalItemHtml === 'function'){ const _ki153 = kalItemHtml; kalItemHtml = function(i){ const h = _ki153.apply(this, arguments);
@@ -51953,7 +52059,7 @@ try{ const los = () => { min153Pruefen(); setTimeout(min153Pruefen, 4000); }; if
 document.addEventListener('visibilitychange', () => { try{ if(document.visibilityState === 'visible' && svRole() === 'spieler') min153Pruefen(); }catch(e){} });
 
 
-(function(){const s=document.createElement('style');s.textContent=".p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--mute:#b5bdbe;--orange:#d6ff41;--line:#353b40;color-scheme:dark;background:var(--ink);color:var(--paper);font:16px/1.45 InterV,system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:0 24px 32px;width:min(760px,94vw);max-width:100%;max-height:90dvh;overflow:auto;box-sizing:border-box}\n.p696 *, .p696-sheet *{box-sizing:border-box}\n.p696::backdrop,.p696-sheet::backdrop{background:rgb(2 8 20 / 78%)}\n.p696 header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}\n.p696 header span,.p696-kicker,.p696-entry small,.p696-item small,.p696-medal small{font:700 13px/1.4 Barlow,system-ui,sans-serif;letter-spacing:.13em;color:#c6cfc6}\n.p696 nav{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}\n.p696 nav button,.p696 header button,.p696-btn{min-height:44px;min-width:44px;padding:9px 14px;border:1px solid #4c545b;border-radius:8px;background:#191d22;color:#fff;font:650 15px/1.3 system-ui;cursor:pointer}\n.p696 nav button{border-color:transparent;background:transparent;white-space:nowrap;color:#b2babc}\n.p696 nav button[aria-current=page]{color:#fff;border-bottom:3px solid var(--orange);border-radius:0}\n.p696-btn.primary,.p696-entry .primary{background:#d6ff41;border-color:#d6ff41;color:#141a0c}\n.p696 :focus-visible,.p696-sheet :focus-visible{outline:3px solid #c4a4ff;outline-offset:3px}\n.p696-btn:disabled{opacity:.68}\n.p696 h2,.p696 h3,.p696-item h3,.p696-sheet h3,.p696-entry h3{margin:.25em 0 .45em;line-height:1.04;font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.01em;color:inherit}\n.p696 h2{font-size:clamp(34px,8vw,66px)}.p696 h3,.p696-sheet h3{font-size:clamp(24px,5vw,36px)}.p696 p,.p696-sheet p{color:var(--mute);margin:.55em 0 .9em}\n.p696-hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,5vw,44px);background:#0b1c34;border-radius:12px;border-left:5px solid var(--orange)}\n.p696-hero::before,.p696-entry::before{content:\"\";position:absolute;inset:0;z-index:-1;background:center 64%/cover url('project696/media/winterstart.webp');opacity:.24}\n.p696-hero.gold{border-color:#ddf787}.p696-total,.p696-instrument strong{font:400 clamp(70px,16vw,126px)/1 Anton,Impact,sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.p696-total small{font:700 .23em/1 system-ui;color:var(--orange)}\n.p696 progress{appearance:none;display:block;width:100%;height:8px;border:0;background:#414b41;border-radius:4px;overflow:hidden;margin:12px 0}.p696 progress::-webkit-progress-bar{background:#414b41}.p696 progress::-webkit-progress-value{background:var(--orange);transition:width .5s ease}.p696 progress::-moz-progress-bar{background:var(--orange)}\n.p696-between,.p696-row,.p696-actions,.p696-entry{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.p696-between,.p696-entry{justify-content:space-between}.p696-actions{margin:12px 0}.p696-between span,.p696-stat span{font-size:14px;color:var(--mute)}\n.p696-stats,.p696-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.p696-stat{padding:10px 0;border-top:1px solid var(--line);display:grid}.p696-stat b{font:400 32px/1.3 Anton,Impact,sans-serif}\n.p696-block{border-top:1px solid var(--line);padding:18px 0;margin-top:8px}.p696-marks,.p696-heat{display:flex;flex-wrap:wrap;gap:5px}.p696-marks span,.p696-chip{display:inline-block;padding:6px 9px;border:1px solid var(--line);border-radius:4px;font-size:13px}.p696-marks .on{background:#395538;color:#fff}\n.p696-heat span{width:15px;height:15px;border:1px solid #4d5b70;border-radius:3px}.heat1{background:#3363a0}.heat2{background:#5e9be6}.heat3{background:#d6ff41}\n.p696 label,.p696-sheet label{display:grid;gap:5px;margin:10px 0;color:#e7eae3;font-size:15px}.p696 input:not([type=checkbox]),.p696 select,.p696-sheet select,.p696-sheet input{width:100%;min-height:44px;color:#fff;background:#171b20;border:1px solid #4c545b;padding:9px 12px;border-radius:6px;font:inherit}\n.p696 .p696-check{display:flex;align-items:center;gap:12px;min-height:44px}.p696-check input{width:21px;height:21px;accent-color:#d6ff41}\n.p696 .p696-btn,.p696-sheet .p696-btn{margin:2px}.p696 details{border-bottom:1px solid var(--line);padding:6px 0}.p696 summary{min-height:44px;padding:10px 0;cursor:pointer}.p696 #p696note:empty{display:none}.p696 #p696note:not(:empty){padding:12px;background:#273020;border-radius:6px}\n.p696-ranks{list-style:decimal inside;padding:0}.p696-ranks li{border-bottom:1px solid var(--line);padding:8px 0}.p696-avatar{width:38px;height:38px;display:inline-grid;place-items:center;vertical-align:middle;object-fit:cover;border-radius:50%;background:#373141;color:#fff;margin-right:8px;font-style:normal}.p696-ranks b{float:right}\n.p696-instrument{padding:22px;background:#191d22;border-left:4px solid var(--orange)}.p696 svg,.p696-sheet svg{max-width:100%}.p696-instrument svg,.p696-sheet svg{display:block;width:100%;max-height:150px}.p696-instrument path,.p696-sheet svg path{fill:none;stroke:#d6ff41;stroke-width:2}\n.p696-item,.p696-medal{position:relative;background:#192124;border:1px solid #3b4346;border-radius:10px;padding:14px;min-width:0}.p696-item h3,.p696-medal h4{font-size:19px;margin:7px 0}.p696-item p,.p696-medal p{font-size:14px}.p696-medal:not(.earned){background:#15191d}.p696-item.Gold,.p696-medal.earned{border-color:#b89a56}.p696-token{width:60px;height:54px;clip-path:polygon(50% 0,95% 22%,95% 75%,50% 100%,5% 75%,5% 22%);display:grid;place-items:center;color:#142031;background:#d39767;font:700 22px/1 system-ui}.Silber .p696-token{background:#c2d1df}.Gold .p696-token{background:#ecd38f}\n.p696-sheet{width:min(440px,94vw);padding:22px}.p696-reveal{display:grid;place-items:center;min-height:100px;border:1px solid #887199;color:#d9b8ed;font:bold 24px/1.2 system-ui}\n.p696-entry{position:relative;isolation:isolate;overflow:hidden;border-left:4px solid #d6ff41!important;background:#161c1d!important;color:white!important}.p696-entry h3{color:white;font-size:30px}\n@media(max-width:500px){.p696{width:100%;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:env(safe-area-inset-top) 16px max(26px,env(safe-area-inset-bottom));border:0;border-radius:0}.p696-sheet{max-height:82dvh}.p696-stats{grid-template-columns:1fr 1fr}.p696 nav{margin-right:-12px}.p696-total{font-size:72px}}\n@media(prefers-reduced-motion:no-preference){.p696-hero,.p696-item,.p696-medal.earned{animation:p696in .24s ease-out both}.p696-reveal{animation:p696reveal .42s ease-out}.p696 button:active{transform:translateY(1px)}@keyframes p696in{from{opacity:.55;transform:translateY(4px)}}@keyframes p696reveal{from{transform:scale(.94);opacity:.2}}}\n@media(prefers-reduced-motion:reduce){.p696 *,.p696-sheet *{animation:none!important;transition:none!important}}\n.p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--orange:#d6ff41;--line:#353b40;box-shadow:0 24px 100px rgb(1 5 15 / .5);overscroll-behavior:contain}\n.p696 header{background:var(--ink)}.p696 header button{font-size:23px}\n.p696 nav{position:sticky;top:0;z-index:2;background:var(--ink);border-bottom:1px solid var(--line);margin:0 0 16px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,rgba(8,21,39,.91),rgba(8,21,39,.34)),url('project696/media/winterstart.webp');opacity:1}\n.p696 h2{overflow-wrap:anywhere}.p696 .p696-hero h2,.p696 .p696-player h2{margin-bottom:10px}\n.p696-hero .p696-kicker,.p696-player .p696-kicker{color:#d8e5ce}\n.p696 .p696-stats,.p696-sheet .p696-stats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--field)}\n.p696-stat{padding:12px;border:0}.p696-stat span{font-size:13px}\n.p696-state{display:block;color:#d6ff93;font-weight:700}.p696-instrument{background:linear-gradient(118deg,#252d26,#191e20);border-radius:8px}\n.p696-instrument.ready{padding:clamp(16px,5vw,36px)}.p696-instrument.ready p{max-width:48ch}\n.p696 .p696-offline{padding:10px 12px;border:1px solid #977749;border-radius:6px;color:#ffe5bd;background:#2c241d}\n.p696-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.p696-filters label{min-width:0}\n.p696-ranks{list-style:none}.p696-ranks li{display:grid;grid-template-columns:1.75em 38px minmax(0,1fr) auto;gap:8px;align-items:center}.p696-ranks li>span{overflow-wrap:anywhere}.p696-position{color:#c4cbd7;font-variant-numeric:tabular-nums}.p696-ranks .p696-avatar{margin:0}\n.p696-player{background:linear-gradient(115deg,#112941,#172139 72%,#362c2c);border-left:5px solid var(--orange);border-radius:10px;padding:clamp(18px,4vw,36px)}.p696-player>b{color:#ddcaef}\n.p696-showcase,.p696-boxrun,.p696-archive li{display:flex;align-items:center;gap:12px}.p696-showcase{flex-wrap:wrap}.p696-show{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}.p696-show .p696-emblem{width:38px;height:40px}\n.p696-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:10px 0}.p696-calendar>small{text-align:center;color:#bec5c2}\n.p696-day{min-height:44px;background:#191d22;border:1px solid #33393b;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;border-radius:4px}.p696-day b{font-size:13px;font-weight:500}.p696-day small{font-size:11px;overflow-wrap:anywhere}.p696-day.trained{background:#30432d;border-color:#7b9b66;color:white}\n.p696-splits{margin:10px 0 16px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.p696-splits caption{text-align:left;font-weight:bold}.p696-splits td,.p696-splits th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}.p696-splits th:first-child{text-align:left}\n.p696-items{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}\n.p696-item,.p696-medal{background:linear-gradient(140deg,#252b2d,#1b1e23 75%);display:flex;align-items:flex-start;flex-direction:column;gap:4px}\n.p696-item .p696-item-actions{margin-top:auto}.p696-items p{margin:3px 0 7px}.p696-item h3,.p696-medal h4{margin:2px 0;font:700 19px/1.1 Barlow,system-ui,sans-serif;overflow-wrap:anywhere}\n.p696-emblem,.p696-sheet .p696-emblem{--metal:#dfa47c;--metal-light:#ffe2c9;--metal-dark:#72503b;display:block;width:68px;height:68px;flex-shrink:0;max-height:none;filter:drop-shadow(0 3px 2px rgb(0 0 0 / .2))}\n.p696-emblem.tone-Silber{--metal:#a7bbcc;--metal-light:#e4f6ff;--metal-dark:#4e6278}.p696-emblem.tone-Gold{--metal:#e4bb65;--metal-light:#fff2bf;--metal-dark:#816535}.p696-emblem.tone-Elite{--metal:#9baedc;--metal-light:#edeeff;--metal-dark:#4e5381}.p696-emblem.tone-Secret{--metal:#a4a7b3;--metal-light:#e6e9f2;--metal-dark:#555b69}\n.p696-emblem .rim,.p696-sheet .p696-emblem .rim{fill:var(--metal-dark);stroke:var(--metal-light);stroke-width:1.4}.p696-emblem .face,.p696-sheet .p696-emblem .face{fill:#292530;stroke:var(--metal);stroke-width:2}\n.p696-emblem .shine,.p696-sheet .p696-emblem .shine{fill:none;stroke:var(--metal-dark);stroke-width:1.3}.p696-emblem .symbol,.p696-sheet .p696-emblem .symbol{fill:none;stroke:var(--metal-light);stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6}\n.p696-boxrun{padding:16px;border:1px solid #63536b;border-radius:10px;background:linear-gradient(100deg,#302a36,#202026)}.p696-boxrun>div{flex:1}\n.p696-reveal{padding:18px;border-radius:8px;gap:6px}.p696-sheet .p696-reveal .p696-emblem{width:92px;height:92px}\n.p696-archive{list-style:none;padding:0}.p696-archive li{padding:5px 0}.p696-archive .p696-emblem{width:38px;height:38px}.p696-mission h4{margin:10px 0 2px}\n.p696 fieldset{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:6px}.p696-actions{align-items:stretch}\n.p696-sheet label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}.p696-sheet input[type=checkbox]{width:21px;height:21px;min-height:0;flex-shrink:0}\n@media(max-width:500px){.p696 nav{margin-right:0}.p696 .p696-stats{grid-template-columns:1fr 1fr}.p696 .p696-total{font-size:clamp(54px,17vw,80px)}.p696-day{min-height:38px}.p696-calendar small{font-size:11px}.p696-sheet{padding:16px}.p696-hero{padding:18px}.p696-hero h2{font-size:clamp(32px,9vw,44px)}}\n@media(max-width:360px){.p696{padding-right:10px;padding-left:10px}.p696-filters{gap:0 6px}.p696-filters select{padding:6px}.p696-ranks li{gap:4px}}\n.p696 nav button{flex:0 0 auto}.p696 nav{scroll-padding-inline:6px}\n.p696-result{padding:16px;border:1px solid #6d8767;border-left:4px solid #9cc9bb;border-radius:8px;margin:12px 0;background:#142b36}\n.p696-events{list-style:none;padding:0}.p696-events li{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}.p696-events li span{color:#b6bfc0;font-size:13px}\n.p696-equipped{display:grid;gap:8px}.p696-equipped article{display:flex;align-items:center;gap:12px;padding:12px;background:#252e29;border:1px solid #688578;border-left:4px solid #a2cfac;border-radius:8px}.p696-equipped .p696-emblem{width:50px;height:50px}\n.p696-ledger{display:grid;grid-template-columns:1fr auto;gap:4px 12px}.p696-ledger dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}\n.p696-reward{margin:14px 0;padding:16px;border:1px solid #4c545b;border-left:4px solid #8ba16f;border-radius:10px;background:linear-gradient(112deg,#252c29,#1c2021);overflow:hidden}.p696-reward small{font-weight:700;color:#c8d1c7;letter-spacing:.06em}.p696-reward h3{margin:.16em 0}.p696-reward.near{border-left-color:#dfa168}.p696-reward.unlocked{border-color:#bfa16b;background:linear-gradient(112deg,#353722,#202526 65%)}.p696-reward .p696-emblem{width:53px;height:53px}\n.p696-reward-picture{width:100%;height:auto;max-height:230px;object-fit:contain;background:#101b28;border-radius:6px;margin-bottom:12px}.p696-hall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin:12px 0}.p696-hall dt{color:#c2cac5}.p696-hall dd{margin:0;font-weight:650;overflow-wrap:anywhere}\n.p696-sheet textarea{width:100%;padding:10px;resize:vertical;min-height:78px;border:1px solid #4c545b;border-radius:6px;background:#171b20;color:white;font:inherit}\n@media(prefers-reduced-motion:no-preference){.p696-reward.unlocked .p696-emblem{animation:p696unlock .44s ease-out}@keyframes p696unlock{from{transform:scale(.82) rotate(-8deg);opacity:.5}to{transform:none;opacity:1}}}\n\n/* Die Leiste bleibt beim Blättern erreichbar, auch im Browserdialog der Vereins-App. */\ndialog.p696[open]{display:flex;flex-direction:column;width:min(790px,96vw);height:min(900px,92dvh);max-height:92dvh;padding:0;overflow:hidden}\n.p696>header{flex:none;padding:7px clamp(14px,4vw,30px);gap:8px;background:#0e1014}\n.p696 header .p696-brand{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#f3f5ef;font:800 16px/1 InterV,system-ui,sans-serif;letter-spacing:-.055em}\n.p696-brand i{display:block;width:23px;height:17px;transform:skewX(-18deg);background:repeating-linear-gradient(90deg,#d6ff41 0 5px,transparent 5px 8px)}\n.p696-tools{display:flex;align-items:center;gap:4px}.p696 .p696-tools button{border:0;background:transparent;color:#bdc5c6;font:650 13px/1.1 InterV,system-ui,sans-serif;padding:7px;min-width:0}\n.p696 .p696-tools button[aria-current=page]{color:#d6ff41}.p696 .p696-tools .p696-close{min-width:44px;font:400 27px/1 system-ui}\n.p696-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:18px clamp(16px,4vw,32px) 25px}\n.p696-body form{margin:0}.p696 #p696note:not(:empty){flex:none;margin:0;padding:9px 18px;border-radius:0;color:#e5efdc;border-left:3px solid #d6ff41}\n.p696>nav{display:flex;flex:none;position:static;overflow:visible;margin:0;padding:4px 8px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:#13161a}\n.p696>nav button{flex:1;min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;color:#aeb8bb;border:0;border-radius:4px;padding:4px 2px;min-height:51px;font:650 13px/1.2 InterV,system-ui,sans-serif}\n.p696>nav button[aria-current=page]{color:#d6ff41;border:0;background:#20261c;border-radius:6px}\n.p696 .p696-icon{display:inline-block;width:21px;height:21px;max-height:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n.p696>nav button[aria-current=page] svg{stroke-width:2.1}\n.p696 h2,.p696 h3,.p696-sheet h3{font-family:InterV,system-ui,sans-serif;font-weight:720;letter-spacing:-.05em}\n.p696 h2{font-size:clamp(34px,6.5vw,54px)}.p696 h3,.p696-sheet h3{font-size:clamp(21px,4vw,27px)}\n.p696 h4{font-family:InterV,system-ui,sans-serif}.p696-kicker,.p696-level small,.p696-gear small{text-transform:uppercase;letter-spacing:.1em;font-size:12px}\n.p696 .p696-btn,.p696-sheet .p696-btn{font-family:InterV,system-ui,sans-serif;font-weight:670}\n.p696-hero{display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(275px,37vh,390px);background:#181d21;border:1px solid #424b40;border-radius:12px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,#090e17c9,#0c101b14 82%),linear-gradient(0deg,#080d12ce,transparent 65%),url('project696/media/winterstart.webp');background-position:center,center,60% 19%}\n.p696 .p696-hero h2{margin:4px 0 14px;font-size:clamp(28px,5vw,44px);color:#fff}.p696-hero .p696-kicker{color:#ebf3e8}\n.p696 .p696-total{font-size:clamp(62px,13vw,106px);line-height:1;letter-spacing:-.045em;transform:skew(-4deg);transform-origin:left center;color:#f5f8ee}\n.p696 .p696-hero p,.p696 .p696-hero span{color:#e1e9e3}.p696-hero .p696-between{font-size:13px}.p696-entry h3{position:relative}\n.p696-entry::before{background-position:center,center,60% 25%}.p696 .p696-result{position:relative;isolation:isolate;border:1px solid #414a3e;border-radius:12px;margin:12px 0;padding:clamp(20px,4vw,32px);background:linear-gradient(90deg,#0d1218d9,#151d2033),url('project696/media/ziel.webp') 62% 40%/cover}\n.p696-result h3{font:400 clamp(44px,9vw,66px)/1 Anton,Impact,sans-serif!important;color:#fff}.p696 .p696-result p{color:#e2e8de}.p696-result .p696-kicker{color:#d6ff93}\n.p696-level{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:14px;border:1px solid #4d4358;border-radius:12px;background:linear-gradient(115deg,#302739,#191b21 80%);padding:17px;margin:16px 0}\n.p696-level>div>small{font-weight:700;color:#d9c3f1}.p696-level h3{margin:2px 0;font-size:23px}.p696-level span{font-size:14px;color:#cec4d7}\n.p696-level-number{clip-path:polygon(50% 0,95% 22%,95% 76%,50% 100%,5% 76%,5% 22%);display:grid;place-items:center;min-height:63px;background:linear-gradient(135deg,#edd7ff,#6d537f 53%,#bc9ccf);color:#19141e;font:400 31px/1 Anton,Impact,sans-serif}\n.p696 .p696-level progress,.p696 .p696-week-goal progress{height:5px;margin:8px 0;background:#423b4b}\n.p696 .p696-level progress::-webkit-progress-value,.p696 .p696-week-goal progress::-webkit-progress-value{background:#c4a4ff}.p696 .p696-level progress::-moz-progress-bar,.p696 .p696-week-goal progress::-moz-progress-bar{background:#c4a4ff}\n.p696-club-mission>div{margin:19px 0 9px}.p696-club-mission h3{margin:0}.p696-week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}\n.p696-week-goal,.p696-week-item,.p696-start-card{background:var(--field);border:1px solid #3c4248;border-radius:11px;padding:16px}.p696-week-goal.achieved{border-color:#687e50}\n.p696-week-goal .p696-between{gap:4px;align-items:baseline}.p696-week-goal .p696-between b{font-size:17px}.p696-week-goal small{color:#d1b3f2}.p696-week-goal p{font-size:14px;margin:7px 0}\n.p696-gear,.p696-week-item{display:flex;align-items:center;gap:12px}.p696-gear{margin:13px 0 8px}.p696-gear small,.p696-gear b{display:block}\n.p696-gear-art{display:grid;place-items:center;flex:none;width:42px;height:44px;color:var(--metal);border:1px solid var(--metal);background:#19191f;border-radius:10px}\n.p696-week-item{margin:8px 0;align-items:flex-start}.p696-week-item small{font-size:13px;color:var(--mute)}.p696-week-item h4{margin:3px 0;font-size:18px}.p696-week-item p{margin:4px 0 8px}\n.p696-week-goal .p696-btn,.p696-week-item .p696-btn{margin:2px 0;color:#eff4e7;background:transparent}.p696-week-item .p696-btn[aria-pressed=true]{border-color:#a1bb70;color:#deefa9}\n.p696-text-action{display:block;width:100%;margin:8px 0 -7px;padding:8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:#dcc3f4;text-align:left;min-height:44px;font:650 14px/1.3 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-text-action[aria-pressed=true]{color:#d6ff41}\n.p696-week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.p696-week-chart>div{height:81px;display:grid;grid-template-rows:20px 43px 18px;justify-items:center;align-items:end;line-height:1}\n.p696-week-chart b,.p696-week-chart span{font-size:12px}.p696-week-chart small{font-size:11px}.p696-week-chart i{display:block;width:min(25px,80%);background:var(--orange);border-radius:3px 3px 0 0}.p696-week-chart span{color:var(--mute)}\n.p696-source{display:flex;gap:4px;background:#1a1e23;border-radius:9px;padding:4px;margin:14px 0}\n.p696-source button{flex:1;min-width:0;min-height:44px;border:0;border-radius:7px;background:transparent;color:#c6cace;font:650 15px/1.2 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-source button[aria-pressed=true]{background:#394536;color:#f4ffde}.p696-start-card small{display:block;color:var(--mute);font-size:14px}\n.p696 #p696fix:not(:empty){margin:10px 0;color:#deefc2;font-weight:600}.p696-map-frame:not(:empty){overflow:hidden;margin:12px 0;border:1px solid #37453e;border-radius:8px}\n.p696 .p696-player{background:linear-gradient(110deg,#292631,#1b1e23);border-color:#ac8ac2}\n@media(max-width:600px){\n  dialog.p696[open]{width:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;margin:0}\n  .p696>header{padding-top:max(5px,env(safe-area-inset-top))}.p696-body{scrollbar-gutter:auto}\n}\n@media(max-width:370px){.p696>header{padding-inline:10px}.p696 header .p696-brand{font-size:14px;gap:6px}.p696-brand i{width:17px}.p696 .p696-tools button{padding-inline:4px}.p696-week-chart small{display:none}}\n\n.p696-map-credit{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:0 6px;padding:0 8px;font:12px/1.35 system-ui}\n.p696-map-credit a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px;color:inherit;text-decoration:underline}\n";document.head.appendChild(s);})();
+(function(){const s=document.createElement('style');s.textContent=".p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--mute:#b5bdbe;--orange:#d6ff41;--line:#353b40;color-scheme:dark;background:var(--ink);color:var(--paper);font:16px/1.45 InterV,system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:0 24px 32px;width:min(760px,94vw);max-width:100%;max-height:90dvh;overflow:auto;box-sizing:border-box}\n.p696 *, .p696-sheet *{box-sizing:border-box}\n.p696::backdrop,.p696-sheet::backdrop{background:rgb(2 8 20 / 78%)}\n.p696 header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}\n.p696 header span,.p696-kicker,.p696-entry small,.p696-item small,.p696-medal small{font:700 13px/1.4 Barlow,system-ui,sans-serif;letter-spacing:.13em;color:#c6cfc6}\n.p696 nav{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}\n.p696 nav button,.p696 header button,.p696-btn{min-height:44px;min-width:44px;padding:9px 14px;border:1px solid #4c545b;border-radius:8px;background:#191d22;color:#fff;font:650 15px/1.3 system-ui;cursor:pointer}\n.p696 nav button{border-color:transparent;background:transparent;white-space:nowrap;color:#b2babc}\n.p696 nav button[aria-current=page]{color:#fff;border-bottom:3px solid var(--orange);border-radius:0}\n.p696-btn.primary,.p696-entry .primary{background:#d6ff41;border-color:#d6ff41;color:#141a0c}\n.p696 :focus-visible,.p696-sheet :focus-visible{outline:3px solid #c4a4ff;outline-offset:3px}\n.p696-btn:disabled{opacity:.68}\n.p696 h2,.p696 h3,.p696-item h3,.p696-sheet h3,.p696-entry h3{margin:.25em 0 .45em;line-height:1.04;font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.01em;color:inherit}\n.p696 h2{font-size:clamp(34px,8vw,66px)}.p696 h3,.p696-sheet h3{font-size:clamp(24px,5vw,36px)}.p696 p,.p696-sheet p{color:var(--mute);margin:.55em 0 .9em}\n.p696-hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,5vw,44px);background:#0b1c34;border-radius:12px;border-left:5px solid var(--orange)}\n.p696-hero::before,.p696-entry::before{content:\"\";position:absolute;inset:0;z-index:-1;background:center 64%/cover url('project696/media/winterstart.webp');opacity:.24}\n.p696-hero.gold{border-color:#ddf787}.p696-total,.p696-instrument strong{font:400 clamp(70px,16vw,126px)/1 Anton,Impact,sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.p696-total small{font:700 .23em/1 system-ui;color:var(--orange)}\n.p696 progress{appearance:none;display:block;width:100%;height:8px;border:0;background:#414b41;border-radius:4px;overflow:hidden;margin:12px 0}.p696 progress::-webkit-progress-bar{background:#414b41}.p696 progress::-webkit-progress-value{background:var(--orange);transition:width .5s ease}.p696 progress::-moz-progress-bar{background:var(--orange)}\n.p696-between,.p696-row,.p696-actions,.p696-entry{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.p696-between,.p696-entry{justify-content:space-between}.p696-actions{margin:12px 0}.p696-between span,.p696-stat span{font-size:14px;color:var(--mute)}\n.p696-stats,.p696-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.p696-stat{padding:10px 0;border-top:1px solid var(--line);display:grid}.p696-stat b{font:400 32px/1.3 Anton,Impact,sans-serif}\n.p696-block{border-top:1px solid var(--line);padding:18px 0;margin-top:8px}.p696-marks,.p696-heat{display:flex;flex-wrap:wrap;gap:5px}.p696-marks span,.p696-chip{display:inline-block;padding:6px 9px;border:1px solid var(--line);border-radius:4px;font-size:13px}.p696-marks .on{background:#395538;color:#fff}\n.p696-heat span{width:15px;height:15px;border:1px solid #4d5b70;border-radius:3px}.heat1{background:#3363a0}.heat2{background:#5e9be6}.heat3{background:#d6ff41}\n.p696 label,.p696-sheet label{display:grid;gap:5px;margin:10px 0;color:#e7eae3;font-size:15px}.p696 input:not([type=checkbox]),.p696 select,.p696-sheet select,.p696-sheet input{width:100%;min-height:44px;color:#fff;background:#171b20;border:1px solid #4c545b;padding:9px 12px;border-radius:6px;font:inherit}\n.p696 .p696-check{display:flex;align-items:center;gap:12px;min-height:44px}.p696-check input{width:21px;height:21px;accent-color:#d6ff41}\n.p696 .p696-btn,.p696-sheet .p696-btn{margin:2px}.p696 details{border-bottom:1px solid var(--line);padding:6px 0}.p696 summary{min-height:44px;padding:10px 0;cursor:pointer}.p696 #p696note:empty{display:none}.p696 #p696note:not(:empty){padding:12px;background:#273020;border-radius:6px}\n.p696-ranks{list-style:decimal inside;padding:0}.p696-ranks li{border-bottom:1px solid var(--line);padding:8px 0}.p696-avatar{width:38px;height:38px;display:inline-grid;place-items:center;vertical-align:middle;object-fit:cover;border-radius:50%;background:#373141;color:#fff;margin-right:8px;font-style:normal}.p696-ranks b{float:right}\n.p696-instrument{padding:22px;background:#191d22;border-left:4px solid var(--orange)}.p696 svg,.p696-sheet svg{max-width:100%}.p696-instrument svg,.p696-sheet svg{display:block;width:100%;max-height:150px}.p696-instrument path,.p696-sheet svg path{fill:none;stroke:#d6ff41;stroke-width:2}\n.p696-item,.p696-medal{position:relative;background:#192124;border:1px solid #3b4346;border-radius:10px;padding:14px;min-width:0}.p696-item h3,.p696-medal h4{font-size:19px;margin:7px 0}.p696-item p,.p696-medal p{font-size:14px}.p696-medal:not(.earned){background:#15191d}.p696-item.Gold,.p696-medal.earned{border-color:#b89a56}.p696-token{width:60px;height:54px;clip-path:polygon(50% 0,95% 22%,95% 75%,50% 100%,5% 75%,5% 22%);display:grid;place-items:center;color:#142031;background:#d39767;font:700 22px/1 system-ui}.Silber .p696-token{background:#c2d1df}.Gold .p696-token{background:#ecd38f}\n.p696-sheet{width:min(440px,94vw);padding:22px}.p696-reveal{display:grid;place-items:center;min-height:100px;border:1px solid #887199;color:#d9b8ed;font:bold 24px/1.2 system-ui}\n.p696-entry{position:relative;isolation:isolate;overflow:hidden;border-left:4px solid #d6ff41!important;background:#161c1d;color:white!important}.p696-entry h3{color:white;font-size:30px}\n@media(max-width:500px){.p696{width:100%;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:env(safe-area-inset-top) 16px max(26px,env(safe-area-inset-bottom));border:0;border-radius:0}.p696-sheet{max-height:82dvh}.p696-stats{grid-template-columns:1fr 1fr}.p696 nav{margin-right:-12px}.p696-total{font-size:72px}}\n@media(prefers-reduced-motion:no-preference){.p696-hero,.p696-item,.p696-medal.earned{animation:p696in .24s ease-out both}.p696-reveal{animation:p696reveal .42s ease-out}.p696 button:active{transform:translateY(1px)}@keyframes p696in{from{opacity:.55;transform:translateY(4px)}}@keyframes p696reveal{from{transform:scale(.94);opacity:.2}}}\n@media(prefers-reduced-motion:reduce){.p696 *,.p696-sheet *{animation:none!important;transition:none!important}}\n.p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--orange:#d6ff41;--line:#353b40;box-shadow:0 24px 100px rgb(1 5 15 / .5);overscroll-behavior:contain}\n.p696 header{background:var(--ink)}.p696 header button{font-size:23px}\n.p696 nav{position:sticky;top:0;z-index:2;background:var(--ink);border-bottom:1px solid var(--line);margin:0 0 16px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,rgba(8,21,39,.91),rgba(8,21,39,.34)),url('project696/media/winterstart.webp');opacity:1}\n.p696 h2{overflow-wrap:anywhere}.p696 .p696-hero h2,.p696 .p696-player h2{margin-bottom:10px}\n.p696-hero .p696-kicker,.p696-player .p696-kicker{color:#d8e5ce}\n.p696 .p696-stats,.p696-sheet .p696-stats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--field)}\n.p696-stat{padding:12px;border:0}.p696-stat span{font-size:13px}\n.p696-state{display:block;color:#d6ff93;font-weight:700}.p696-instrument{background:linear-gradient(118deg,#252d26,#191e20);border-radius:8px}\n.p696-instrument.ready{padding:clamp(16px,5vw,36px)}.p696-instrument.ready p{max-width:48ch}\n.p696 .p696-offline{padding:10px 12px;border:1px solid #977749;border-radius:6px;color:#ffe5bd;background:#2c241d}\n.p696-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.p696-filters label{min-width:0}\n.p696-ranks{list-style:none}.p696-ranks li{display:grid;grid-template-columns:1.75em 38px minmax(0,1fr) auto;gap:8px;align-items:center}.p696-ranks li>span{overflow-wrap:anywhere}.p696-position{color:#c4cbd7;font-variant-numeric:tabular-nums}.p696-ranks .p696-avatar{margin:0}\n.p696-player{background:linear-gradient(115deg,#112941,#172139 72%,#362c2c);border-left:5px solid var(--orange);border-radius:10px;padding:clamp(18px,4vw,36px)}.p696-player>b{color:#ddcaef}\n.p696-showcase,.p696-boxrun,.p696-archive li{display:flex;align-items:center;gap:12px}.p696-showcase{flex-wrap:wrap}.p696-show{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}.p696-show .p696-emblem{width:38px;height:40px}\n.p696-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:10px 0}.p696-calendar>small{text-align:center;color:#bec5c2}\n.p696-day{min-height:44px;background:#191d22;border:1px solid #33393b;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;border-radius:4px}.p696-day b{font-size:13px;font-weight:500}.p696-day small{font-size:11px;overflow-wrap:anywhere}.p696-day.trained{background:#30432d;border-color:#7b9b66;color:white}\n.p696-splits{margin:10px 0 16px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.p696-splits caption{text-align:left;font-weight:bold}.p696-splits td,.p696-splits th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}.p696-splits th:first-child{text-align:left}\n.p696-items{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}\n.p696-item,.p696-medal{background:linear-gradient(140deg,#252b2d,#1b1e23 75%);display:flex;align-items:flex-start;flex-direction:column;gap:4px}\n.p696-item .p696-item-actions{margin-top:auto}.p696-items p{margin:3px 0 7px}.p696-item h3,.p696-medal h4{margin:2px 0;font:700 19px/1.1 Barlow,system-ui,sans-serif;overflow-wrap:anywhere}\n.p696-emblem,.p696-sheet .p696-emblem{--metal:#dfa47c;--metal-light:#ffe2c9;--metal-dark:#72503b;display:block;width:68px;height:68px;flex-shrink:0;max-height:none;filter:drop-shadow(0 3px 2px rgb(0 0 0 / .2))}\n.p696-emblem.tone-Silber{--metal:#a7bbcc;--metal-light:#e4f6ff;--metal-dark:#4e6278}.p696-emblem.tone-Gold{--metal:#e4bb65;--metal-light:#fff2bf;--metal-dark:#816535}.p696-emblem.tone-Elite{--metal:#9baedc;--metal-light:#edeeff;--metal-dark:#4e5381}.p696-emblem.tone-Secret{--metal:#a4a7b3;--metal-light:#e6e9f2;--metal-dark:#555b69}\n.p696-emblem .rim,.p696-sheet .p696-emblem .rim{fill:var(--metal-dark);stroke:var(--metal-light);stroke-width:1.4}.p696-emblem .face,.p696-sheet .p696-emblem .face{fill:#292530;stroke:var(--metal);stroke-width:2}\n.p696-emblem .shine,.p696-sheet .p696-emblem .shine{fill:none;stroke:var(--metal-dark);stroke-width:1.3}.p696-emblem .symbol,.p696-sheet .p696-emblem .symbol{fill:none;stroke:var(--metal-light);stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6}\n.p696-boxrun{padding:16px;border:1px solid #63536b;border-radius:10px;background:linear-gradient(100deg,#302a36,#202026)}.p696-boxrun>div{flex:1}\n.p696-reveal{padding:18px;border-radius:8px;gap:6px}.p696-sheet .p696-reveal .p696-emblem{width:92px;height:92px}\n.p696-archive{list-style:none;padding:0}.p696-archive li{padding:5px 0}.p696-archive .p696-emblem{width:38px;height:38px}.p696-mission h4{margin:10px 0 2px}\n.p696 fieldset{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:6px}.p696-actions{align-items:stretch}\n.p696-sheet label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}.p696-sheet input[type=checkbox]{width:21px;height:21px;min-height:0;flex-shrink:0}\n@media(max-width:500px){.p696 nav{margin-right:0}.p696 .p696-stats{grid-template-columns:1fr 1fr}.p696 .p696-total{font-size:clamp(54px,17vw,80px)}.p696-day{min-height:38px}.p696-calendar small{font-size:11px}.p696-sheet{padding:16px}.p696-hero{padding:18px}.p696-hero h2{font-size:clamp(32px,9vw,44px)}}\n@media(max-width:360px){.p696{padding-right:10px;padding-left:10px}.p696-filters{gap:0 6px}.p696-filters select{padding:6px}.p696-ranks li{gap:4px}}\n.p696 nav button{flex:0 0 auto}.p696 nav{scroll-padding-inline:6px}\n.p696-result{padding:16px;border:1px solid #6d8767;border-left:4px solid #9cc9bb;border-radius:8px;margin:12px 0;background:#142b36}\n.p696-events{list-style:none;padding:0}.p696-events li{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}.p696-events li span{color:#b6bfc0;font-size:13px}\n.p696-equipped{display:grid;gap:8px}.p696-equipped article{display:flex;align-items:center;gap:12px;padding:12px;background:#252e29;border:1px solid #688578;border-left:4px solid #a2cfac;border-radius:8px}.p696-equipped .p696-emblem{width:50px;height:50px}\n.p696-ledger{display:grid;grid-template-columns:1fr auto;gap:4px 12px}.p696-ledger dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}\n.p696-reward{margin:14px 0;padding:16px;border:1px solid #4c545b;border-left:4px solid #8ba16f;border-radius:10px;background:linear-gradient(112deg,#252c29,#1c2021);overflow:hidden}.p696-reward small{font-weight:700;color:#c8d1c7;letter-spacing:.06em}.p696-reward h3{margin:.16em 0}.p696-reward.near{border-left-color:#dfa168}.p696-reward.unlocked{border-color:#bfa16b;background:linear-gradient(112deg,#353722,#202526 65%)}.p696-reward .p696-emblem{width:53px;height:53px}\n.p696-reward-picture{width:100%;height:auto;max-height:230px;object-fit:contain;background:#101b28;border-radius:6px;margin-bottom:12px}.p696-hall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin:12px 0}.p696-hall dt{color:#c2cac5}.p696-hall dd{margin:0;font-weight:650;overflow-wrap:anywhere}\n.p696-sheet textarea{width:100%;padding:10px;resize:vertical;min-height:78px;border:1px solid #4c545b;border-radius:6px;background:#171b20;color:white;font:inherit}\n@media(prefers-reduced-motion:no-preference){.p696-reward.unlocked .p696-emblem{animation:p696unlock .44s ease-out}@keyframes p696unlock{from{transform:scale(.82) rotate(-8deg);opacity:.5}to{transform:none;opacity:1}}}\n\n/* Die Leiste bleibt beim Blättern erreichbar, auch im Browserdialog der Vereins-App. */\ndialog.p696[open]{display:flex;flex-direction:column;width:min(790px,96vw);height:min(900px,92dvh);max-height:92dvh;padding:0;overflow:hidden}\n.p696>header{flex:none;padding:7px clamp(14px,4vw,30px);gap:8px;background:#0e1014}\n.p696 header .p696-brand{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#f3f5ef;font:800 16px/1 InterV,system-ui,sans-serif;letter-spacing:-.055em}\n.p696-brand i{display:block;width:23px;height:17px;transform:skewX(-18deg);background:repeating-linear-gradient(90deg,#d6ff41 0 5px,transparent 5px 8px)}\n.p696-tools{display:flex;align-items:center;gap:4px}.p696 .p696-tools button{border:0;background:transparent;color:#bdc5c6;font:650 13px/1.1 InterV,system-ui,sans-serif;padding:7px;min-width:0}\n.p696 .p696-tools button[aria-current=page]{color:#d6ff41}.p696 .p696-tools .p696-close{min-width:44px;font:400 27px/1 system-ui}\n.p696-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:18px clamp(16px,4vw,32px) 25px}\n.p696-body form{margin:0}.p696 #p696note:not(:empty){flex:none;margin:0;padding:9px 18px;border-radius:0;color:#e5efdc;border-left:3px solid #d6ff41}\n.p696>nav{display:flex;flex:none;position:static;overflow:visible;margin:0;padding:4px 8px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:#13161a}\n.p696>nav button{flex:1;min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;color:#aeb8bb;border:0;border-radius:4px;padding:4px 2px;min-height:51px;font:650 13px/1.2 InterV,system-ui,sans-serif}\n.p696>nav button[aria-current=page]{color:#d6ff41;border:0;background:#20261c;border-radius:6px}\n.p696 .p696-icon{display:inline-block;width:21px;height:21px;max-height:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n.p696>nav button[aria-current=page] svg{stroke-width:2.1}\n.p696 h2,.p696 h3,.p696-sheet h3{font-family:InterV,system-ui,sans-serif;font-weight:720;letter-spacing:-.05em}\n.p696 h2{font-size:clamp(34px,6.5vw,54px)}.p696 h3,.p696-sheet h3{font-size:clamp(21px,4vw,27px)}\n.p696 h4{font-family:InterV,system-ui,sans-serif}.p696-kicker,.p696-level small,.p696-gear small{text-transform:uppercase;letter-spacing:.1em;font-size:12px}\n.p696 .p696-btn,.p696-sheet .p696-btn{font-family:InterV,system-ui,sans-serif;font-weight:670}\n.p696-hero{display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(275px,37vh,390px);background:#181d21;border:1px solid #424b40;border-radius:12px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,#090e17c9,#0c101b14 82%),linear-gradient(0deg,#080d12ce,transparent 65%),url('project696/media/winterstart.webp');background-position:center,center,60% 19%}\n.p696 .p696-hero h2{margin:4px 0 14px;font-size:clamp(28px,5vw,44px);color:#fff}.p696-hero .p696-kicker{color:#ebf3e8}\n.p696 .p696-total{font-size:clamp(62px,13vw,106px);line-height:1;letter-spacing:-.045em;transform:skew(-4deg);transform-origin:left center;color:#f5f8ee}\n.p696 .p696-hero p,.p696 .p696-hero span{color:#e1e9e3}.p696-hero .p696-between{font-size:13px}.p696-entry h3{position:relative}\n.p696-entry::before{background-position:center,center,60% 25%}.p696 .p696-result{position:relative;isolation:isolate;border:1px solid #414a3e;border-radius:12px;margin:12px 0;padding:clamp(20px,4vw,32px);background:linear-gradient(90deg,#0d1218d9,#151d2033),url('project696/media/ziel.webp') 62% 40%/cover}\n.p696-result h3{font:400 clamp(44px,9vw,66px)/1 Anton,Impact,sans-serif!important;color:#fff}.p696 .p696-result p{color:#e2e8de}.p696-result .p696-kicker{color:#d6ff93}\n.p696-level{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:14px;border:1px solid #4d4358;border-radius:12px;background:linear-gradient(115deg,#302739,#191b21 80%);padding:17px;margin:16px 0}\n.p696-level>div>small{font-weight:700;color:#d9c3f1}.p696-level h3{margin:2px 0;font-size:23px}.p696-level span{font-size:14px;color:#cec4d7}\n.p696-level-number{clip-path:polygon(50% 0,95% 22%,95% 76%,50% 100%,5% 76%,5% 22%);display:grid;place-items:center;min-height:63px;background:linear-gradient(135deg,#edd7ff,#6d537f 53%,#bc9ccf);color:#19141e;font:400 31px/1 Anton,Impact,sans-serif}\n.p696 .p696-level progress,.p696 .p696-week-goal progress{height:5px;margin:8px 0;background:#423b4b}\n.p696 .p696-level progress::-webkit-progress-value,.p696 .p696-week-goal progress::-webkit-progress-value{background:#c4a4ff}.p696 .p696-level progress::-moz-progress-bar,.p696 .p696-week-goal progress::-moz-progress-bar{background:#c4a4ff}\n.p696-club-mission>div{margin:19px 0 9px}.p696-club-mission h3{margin:0}.p696-week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}\n.p696-week-goal,.p696-week-item,.p696-start-card{background:var(--field);border:1px solid #3c4248;border-radius:11px;padding:16px}.p696-week-goal.achieved{border-color:#687e50}\n.p696-week-goal .p696-between{gap:4px;align-items:baseline}.p696-week-goal .p696-between b{font-size:17px}.p696-week-goal small{color:#d1b3f2}.p696-week-goal p{font-size:14px;margin:7px 0}\n.p696-gear,.p696-week-item{display:flex;align-items:center;gap:12px}.p696-gear{margin:13px 0 8px}.p696-gear small,.p696-gear b{display:block}\n.p696-gear-art{display:grid;place-items:center;flex:none;width:42px;height:44px;color:var(--metal);border:1px solid var(--metal);background:#19191f;border-radius:10px}\n.p696-week-item{margin:8px 0;align-items:flex-start}.p696-week-item small{font-size:13px;color:var(--mute)}.p696-week-item h4{margin:3px 0;font-size:18px}.p696-week-item p{margin:4px 0 8px}\n.p696-week-goal .p696-btn,.p696-week-item .p696-btn{margin:2px 0;color:#eff4e7;background:transparent}.p696-week-item .p696-btn[aria-pressed=true]{border-color:#a1bb70;color:#deefa9}\n.p696-text-action{display:block;width:100%;margin:8px 0 -7px;padding:8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:#dcc3f4;text-align:left;min-height:44px;font:650 14px/1.3 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-text-action[aria-pressed=true]{color:#d6ff41}\n.p696-week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.p696-week-chart>div{height:81px;display:grid;grid-template-rows:20px 43px 18px;justify-items:center;align-items:end;line-height:1}\n.p696-week-chart b,.p696-week-chart span{font-size:12px}.p696-week-chart small{font-size:11px}.p696-week-chart i{display:block;width:min(25px,80%);background:var(--orange);border-radius:3px 3px 0 0}.p696-week-chart span{color:var(--mute)}\n.p696-source{display:flex;gap:4px;background:#1a1e23;border-radius:9px;padding:4px;margin:14px 0}\n.p696-source button{flex:1;min-width:0;min-height:44px;border:0;border-radius:7px;background:transparent;color:#c6cace;font:650 15px/1.2 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-source button[aria-pressed=true]{background:#394536;color:#f4ffde}.p696-start-card small{display:block;color:var(--mute);font-size:14px}\n.p696 #p696fix:not(:empty){margin:10px 0;color:#deefc2;font-weight:600}.p696-map-frame:not(:empty){overflow:hidden;margin:12px 0;border:1px solid #37453e;border-radius:8px}\n.p696 .p696-player{background:linear-gradient(110deg,#292631,#1b1e23);border-color:#ac8ac2}\n@media(max-width:600px){\n  dialog.p696[open]{width:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;margin:0}\n  .p696>header{padding-top:max(5px,env(safe-area-inset-top))}.p696-body{scrollbar-gutter:auto}\n}\n@media(max-width:370px){.p696>header{padding-inline:10px}.p696 header .p696-brand{font-size:14px;gap:6px}.p696-brand i{width:17px}.p696 .p696-tools button{padding-inline:4px}.p696-week-chart small{display:none}}\n\n.p696-map-credit{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:0 6px;padding:0 8px;font:12px/1.35 system-ui}\n.p696-map-credit a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px;color:inherit;text-decoration:underline}\n\n/* Die Winterrunde auf der Spielerstartseite. */\n#p696entry{overflow:hidden;isolation:isolate;min-height:145px;box-sizing:border-box;padding:clamp(20px,4vw,36px);gap:16px 24px;color:#f8faf5;background:#101914 url('project696/media/winterstart.webp') center 55%/cover!important}\n#p696entry::before{background:#07110d;opacity:.72}\n#p696entry::after{content:\"\";position:absolute;left:0;bottom:0;width:38%;height:3px;background:#d6ff41;transform-origin:left}\n#p696entry small{color:#d6ff41;text-transform:uppercase}\n#p696entry h3{font-size:clamp(2rem,7vw,3rem);margin:.14em 0;overflow-wrap:anywhere}\n#p696entry p{margin:0;color:#e5e9e3}\n#p696entry button{min-height:48px;min-width:48px}\n#p696entry button:focus-visible{outline:3px solid white;outline-offset:4px}\n@media(prefers-reduced-motion:no-preference){#p696entry::after{animation:p696-einlauf .75s ease-out both}@keyframes p696-einlauf{from{transform:scaleX(0)}to{transform:scaleX(1)}}}\n/* Nachtblau am Start. Die freigeschaltete Etappe setzt den Farbakzent. */\n.p696[data-laufstufe],#p696entry[data-laufstufe]{--laufakzent:#79d9ff;--lauffeld:#0b253b;--orange:var(--laufakzent)}\n.p696[data-laufstufe=\"2\"],#p696entry[data-laufstufe=\"2\"]{--laufakzent:#ffae8b;--lauffeld:#342036}\n.p696[data-laufstufe=\"3\"],#p696entry[data-laufstufe=\"3\"]{--laufakzent:#ffdc81;--lauffeld:#193333}\n#p696entry[data-laufstufe]{border-left-color:var(--laufakzent)!important;box-shadow:inset 0 0 0 200vmax rgb(4 17 34 / .69)!important;cursor:pointer}\n#p696entry[data-laufstufe] h3{margin:.25rem 0 .45rem!important;font:750 clamp(22px,6.6vw,36px)/1.07 InterV,system-ui,sans-serif!important;letter-spacing:-.04em;color:#ffffff!important}\n#p696entry[data-laufstufe] .p696-teamzahl p{color:#f1f6fc!important;font:500 14px/1.35 InterV,system-ui,sans-serif!important}\n#p696entry[data-laufstufe] .p696-total{color:#fff!important;font:750 clamp(42px,11vw,70px)/1 InterV,system-ui,sans-serif!important;letter-spacing:-.05em}\n#p696entry[data-laufstufe] .p696-total small{font:650 .36em/1 InterV,system-ui,sans-serif;letter-spacing:normal}\n#p696entry .p696-entry-social:not(:empty){border-top:1px solid #6c8499;padding-top:12px;cursor:default}\n#p696entry[data-laufstufe]::before{display:none}\n#p696entry[data-laufstufe]::after,.p696[data-laufstufe] .p696-brand i{background:var(--laufakzent)}\n.p696[data-laufstufe] .p696-brand i{clip-path:polygon(15% 0,38% 0,23% 100%,0 100%,15% 0,50% 0,73% 0,58% 100%,35% 100%,50% 0,84% 0,100% 0,85% 100%,69% 100%,84% 0)}\n.p696[data-laufstufe] .p696-hero{background:var(--lauffeld);border-color:var(--laufakzent)}\n.p696[data-laufstufe] .p696-hero::before{background:center 45%/cover url('project696/media/winterstart.webp');opacity:.29}\n#p696entry[data-laufstufe] small,.p696[data-laufstufe] .p696-total small,.p696[data-laufstufe] .p696-etappe{color:var(--laufakzent)}\n.p696[data-laufstufe] .p696-btn.primary,#p696entry[data-laufstufe] .primary{color:#111922;background:var(--laufakzent);border-color:var(--laufakzent)}\n.p696-teamzahl{font-variant-numeric:tabular-nums}\n.p696-teamzahl .p696-etappe{display:block;font:700 13px/1.5 system-ui;letter-spacing:.08em;text-transform:uppercase}\n#p696entry .p696-entry-content{flex:1 1 16rem;min-width:0}\n#p696entry .p696-total{font-size:clamp(2.4rem,10vw,4.2rem);line-height:1.04}\n#p696entry .p696-total small{font-size:.35em;letter-spacing:normal;text-transform:none}\n#p696entry .p696-teamzahl>small:last-child,.p696-frist{font-size:13px}\n.p696-teamzahl progress{display:block;appearance:none;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;margin:9px 0 4px;background:#42536a;accent-color:var(--laufakzent)}\n.p696-teamzahl progress::-webkit-progress-bar{background:#42536a}\n.p696-teamzahl progress::-webkit-progress-value{background:var(--laufakzent)}\n.p696-teamzahl progress::-moz-progress-bar{background:var(--laufakzent)}\n\n.p696-entry-social{flex-basis:100%;min-width:0}.p696-entry-social:empty{display:none}\n.p696[data-laufstufe]>nav button[aria-current=page]{background:var(--lauffeld);color:var(--laufakzent)}\n\n.p696 .p696-runshot{position:relative;display:grid;place-items:center;isolation:isolate;margin:.8rem 0 1rem;overflow:hidden;border-radius:.9rem;background:#111720}\n.p696 .p696-runshot img{display:block;width:100%;height:auto;max-height:34rem;object-fit:contain}\n.p696 .p696-runshot figcaption{position:absolute;inset:auto auto .65rem .65rem;max-width:calc(100% - 1.3rem);padding:.5rem .75rem;display:flex;align-items:baseline;gap:.65rem;flex-wrap:wrap;color:white;border-radius:.45rem;background:rgba(9,17,26,.88)}\n.p696 .p696-runshot figcaption b{font-size:clamp(1.65rem,6vw,2.4rem);line-height:1;letter-spacing:-.04em}\n.p696 .p696-runshot figcaption span{font-size:.875rem}\n.p696 .p696-fotofelder{margin:.8rem 0;border:0;padding:0;min-width:0}\n.p696 .p696-fotowahl{padding:.45rem 0}\n.p696 .p696-fotowahl input{max-width:100%;min-width:0}\n.p696 .p696-fotoaktionen{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}\n\n.p696-gem{color:inherit}.p696-gem h3{margin:0 0 8px}.p696-gem ul{list-style:none;padding:0;margin:0}\n.p696-gem li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}\n.p696-gem li small,.p696-best small,.p696-best span{display:block}.p696-gem small{font-size:.82rem}\n.p696-besten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr));gap:12px;margin:12px 0}\n.p696-best b{display:block;overflow-wrap:anywhere;font-weight:700}.p696-jubel{font-size:.85rem}\n.p696-gem [data-gem-info]:empty,.p696-gemadmin [data-gem-info]:empty{display:none}\n\n#p696entry .p696-entry-social{font-family:InterV,system-ui,sans-serif}\n#p696entry .p696-entry-social p,#p696entry .p696-entry-social li{color:#eef6fa!important}\n#p696entry .p696-entry-social h3{margin:0 0 .4rem!important;font-size:clamp(18px,4vw,24px)!important}\n#p696entry .p696-entry-social .p696-block{margin:0;padding:4px 0}\n\n#p696entry .p696-besten{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font:500 14px/1.35 InterV,system-ui,sans-serif}\n#p696entry .p696-best small{font:600 12px/1.35 InterV,system-ui,sans-serif;text-transform:none;letter-spacing:0}\n#p696entry .p696-best b{margin:.25rem 0 .1rem}\n#p696entry .p696-best span{font-variant-numeric:tabular-nums;color:#e3edf6}\n@media(max-width:350px){#p696entry .p696-besten{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr))}}\n";document.head.appendChild(s);})();
 /* Eigene Messungen bleiben bis zur bestätigten Annahme im Gerätespeicher des Spielerkontos. */
 const P696Engine = (() => {
   const rad = Math.PI / 180;
@@ -52610,6 +52716,328 @@ const P696Club = (() => {
   window.P696RunMap={routes,media,render};
 })();
 
+const P696Gemeinsam=(()=>{
+  const daten=new WeakMap(), T=P696Tracker;
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const km=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
+  const api=(id,aktion,p={},uid=T.owner())=>T.rpc('p696_gemeinsam',{c:id,aktion,p},uid);
+  let zeige=null,timer=0,folge=0,ausstehend=Promise.resolve();
+  function lauf(id){
+    const s=T.state(),r=s.run;
+    return s.active&&r?.owner===T.owner()&&r.c===id?r.id:null;
+  }
+  function stop(sofort=false){
+    if(!sofort&&(!zeige||lauf(zeige.c)===zeige.lauf))return;
+    folge++;
+    const alt=zeige;zeige=null;clearInterval(timer);timer=0;
+    if(alt&&T.owner()===alt.uid)ausstehend=api(alt.c,'aus',{lauf:alt.lauf},alt.uid).catch(()=>false);
+    return ausstehend;
+  }
+  async function start(id){
+    const r=lauf(id),uid=T.owner();
+    if(!r||!uid)throw Error('Starte zuerst die Aufzeichnung.');
+    const ablauf=stop(true),token=++folge;
+    await ablauf;
+    if(token!==folge||lauf(id)!==r)throw Error('Die Aufzeichnung ist beendet.');
+    const ok=await api(id,'an',{lauf:r},uid);
+    if(!ok||token!==folge||lauf(id)!==r||T.owner()!==uid){
+      if(ok&&T.owner()===uid&&(!zeige||zeige.lauf!==r))await api(id,'aus',{lauf:r},uid);
+      throw Error('Die Aufzeichnung hat sich geändert. Prüfe deinen Lauf.');
+    }
+    const s={c:id,lauf:r,uid,wartet:false};zeige=s;
+    timer=setInterval(async()=>{
+      if(zeige!==s)return;
+      if(lauf(id)!==r){stop(true);return;}
+      if(s.wartet)return;
+      s.wartet=true;
+      try{if(!await api(id,'puls',{lauf:r},uid)&&zeige===s)stop(true);}
+      catch{if(zeige===s)stop(true);}
+      finally{s.wartet=false;}
+    },20000);
+  }
+  window.addEventListener('p696track',()=>stop());
+  async function refresh(d){
+    if(!d?.id||!d.admin&&(!d.teilnahme||!d.darf||d.jugendschutz)){if(d)daten.delete(d);return;}
+    const uid=T.owner();
+    try{const x=await api(d.id,'stand',{},uid);if(uid===T.owner())daten.set(d,x||{});}
+    catch{daten.delete(d);}
+  }
+  function namen(liste,anzahl){
+    const sichtbar=liste.slice(0,anzahl);
+    return sichtbar.map(r=>esc(r.name)).join(' · ')+(sichtbar.length<liste.length?' + '+(liste.length-sichtbar.length):'');
+  }
+  function besten(titel,liste,kompakt){
+    const wer=namen(liste||[],kompakt?1:undefined);
+    return '<div class="p696-best"><small>'+titel+'</small><b>'+(wer||'Noch offen')+'</b>'+
+      (wer?'<span>'+km.format(liste[0].meter/1000)+' km</span>':'')+'</div>';
+  }
+  function praemienverlauf(wochen){
+    if(!wochen?.length)return '';
+    const datum=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'});
+    const liste=wochen.map(w=>{
+      const wer=w.gewinner.map(r=>esc(r.name)).join(' · ');
+      const wert=wer?wer+' · '+km.format(w.gewinner[0].meter/1000)+' km':'Keine freigegebene Wertung';
+      return '<li><small>Woche ab <time datetime="'+esc(w.montag)+'">'+datum.format(new Date(w.montag+'T12:00:00Z'))+
+        '</time></small><br><b>'+esc(w.praemie)+'</b><br>'+wert+'</li>';
+    });
+    return '<h3>Frühere Wochenprämien</h3><ul>'+liste.join('')+'</ul>';
+  }
+  const knopf=(a,t,key='')=>'<button type="button" class="p696-btn" data-gem="'+a+'" data-karte="'+esc(key)+'">'+t+'</button>';
+  function html(tab,d){
+    const x=daten.get(d);
+    if(!d?.id)return '';
+    if(tab==='admin'&&d.admin){
+      return '<details class="p696-block p696-gemadmin"><summary>Wochenprämie</summary><p>'+
+        (x?.praemie?'Für diese Woche zugesagt: '+esc(x.praemie):'Für diese Woche ist noch keine Prämie zugesagt.')+
+        '</p><label>Prämie für diese Woche<input name="gemTitel" maxlength="100" placeholder="Zum Beispiel 5 Weihnachtslose" value="'+esc(x?.praemie)+'"></label>'+
+        '<label class="p696-check"><input type="checkbox" name="gemOk"> Die Vereinsleitung hat diese Prämie zugesagt.</label>'+
+        knopf('praemie','Prämie bestätigen')+(x?.praemie?knopf('praemie_aus','Zusage zurücknehmen'):'')+'<p data-gem-info role="status"></p>'+praemienverlauf(x?.praemienverlauf)+'</details>';
+    }
+    if(!d.teilnahme||!d.darf||d.jugendschutz)return '';
+    if(tab==='lauf'){
+      const id=lauf(d.id);if(!id)return '';
+      const an=zeige?.lauf===id&&zeige?.uid===T.owner(),meinLauf=x?.live?.find(r=>r.ich);
+      const jubel=Number(meinLauf?.jubel||0);
+      const applaus=an&&meinLauf?'<p role="status">'+(jubel===0?'Noch keine Anfeuerungen.':jubel===1?'Eine Person feuert dich an.':jubel+' Personen feuern dich an.')+'</p>':'';
+      return '<section class="p696-block p696-gem"><h3>Dein Lauf im Club</h3><p>'+
+        (an?'Dein Name ist für diesen Lauf im Club sichtbar.':'Erwachsene Teilnehmer können deinen Namen sehen und dich anfeuern, bis du pausierst oder den Lauf beendest. Deine Strecke bleibt privat.')+
+        '</p>'+applaus+knopf(an?'aus':'an',an?'Live-Anzeige beenden':'Diesen Lauf mit Namen zeigen')+'<p data-gem-info role="status"></p></section>';
+    }
+    if(!['home','team'].includes(tab)||!x||!Array.isArray(x.live))return '';
+    const kompakt=tab==='home';
+    const fuehrung='<div class="p696-besten">'+besten('Tagesführung',x.tag,kompakt)+besten('Wochenführung',x.woche,kompakt)+
+      besten('Gesamtführung',x.gesamt,kompakt)+'</div>';
+    const praemie=x.praemie?'<p class="p696-wochenpreis">Wochenprämie · <b>'+esc(x.praemie)+'</b></p>':'';
+    const anzahl='<h3>'+x.live.length+' Läufer live</h3>';
+    if(kompakt)return '<section class="p696-block p696-gem">'+anzahl+(x.live.length?'<p>'+namen(x.live,2)+'</p>':'')+
+      fuehrung+praemie+'</section>';
+    const personen=x.live.map(r=>'<li><span><b>'+esc(r.name)+'</b>'+(r.ich?' · Du':'')+
+      '<small>'+Number(r.jubel)+' '+(Number(r.jubel)===1?'Anfeuerung':'Anfeuerungen')+'</small></span>'+
+      (!r.ich&&!r.angefeuert?knopf('anfeuern','Anfeuern',r.karte):r.angefeuert?'<span class="p696-jubel">Angefeuert</span>':'')+'</li>').join('');
+    return '<section class="p696-block p696-gem">'+anzahl+
+      (personen?'<ul>'+personen+'</ul>':'<p>Gerade teilt niemand einen Live-Lauf.</p>')+
+      fuehrung+'<small>Bestätigte Kilometer mit Namensfreigabe. Die Woche beginnt am Montag.</small>'+praemie+
+      '<p data-gem-info role="status"></p></section>';
+  }
+  function bind(host,d,neu,msg){
+    for(const b of host.querySelectorAll('[data-gem]'))b.onclick=async e=>{
+      e.stopPropagation();
+      const a=b.dataset.gem,box=b.closest('.p696-block'),info=box.querySelector('[data-gem-info]');
+      b.disabled=true;
+      try{
+        if(a==='an')await start(d.id);
+        else if(a==='aus'){
+          const entfernt=await stop(true);
+          if(entfernt===false){
+            await neu(d.id);
+            throw Error('Die Verbindung fehlt. Dein Name verschwindet spätestens 70 Sekunden nach der letzten Aktualisierung.');
+          }
+        }else if(a==='anfeuern')await api(d.id,a,{karte:b.dataset.karte});
+        else if(a==='praemie'){
+          const titel=box.querySelector('[name="gemTitel"]').value.trim();
+          if(!titel||!box.querySelector('[name="gemOk"]').checked)throw Error('Gib die zugesagte Prämie ein und bestätige die Zusage.');
+          await api(d.id,a,{titel,bestaetigt:true});
+        }else if(a==='praemie_aus')await api(d.id,a);
+        await neu(d.id);
+      }catch(err){
+        info.textContent=err?.message||'Die Änderung konnte nicht gespeichert werden. Versuche es erneut.';
+        if(!info.isConnected&&msg)msg(info.textContent);
+      }finally{b.disabled=false;}
+    };
+  }
+  return {html,bind,refresh,stop};
+})();
+
+/* Laufbilder bleiben bis zum ausdrücklichen Teilen im eigenen Profil. */
+const P696Laufpost = (() => {
+  const states = new WeakMap();
+  const api = (c, aktion, p = {}) => P696Tracker.rpc('p696_laufpost', {c, aktion, p});
+  const owner = () => P696Tracker.owner();
+  function node(tag, text, css) {
+    const n = document.createElement(tag);
+    if (text) n.textContent = text;
+    if (css) n.className = css;
+    return n;
+  }
+  function button(label, fn, primary = false) {
+    const b = node('button', label, 'p696-btn' + (primary ? ' primary' : ''));
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  }
+  function figure(jpeg, run) {
+    const f = node('figure', '', 'p696-runshot');
+    const photo = node('img'); photo.src = jpeg; photo.alt = 'Foto nach dem Lauf';
+    const caption = node('figcaption');
+    const km = (Number(run.meter) / 1000).toLocaleString('de-DE', {maximumFractionDigits: 2});
+    const seconds = Number(run.zeit);
+    const time = Math.floor(seconds/60) + ':' + String(seconds % 60).padStart(2, '0');
+    caption.append(node('b', km+' km'), node('span', time+' min in Bewegung'));
+    f.append(photo, caption);
+    return f;
+  }
+  function tick(label, checked = false) {
+    const el = node('label', '', 'p696-check');
+    const input = node('input'); input.type = 'checkbox'; input.checked = checked;
+    el.append(input, document.createTextNode(label)); return {el, input};
+  }
+  function addImage(container, run, ctx) {
+    const load = button('Laufbild anzeigen', async () => {
+      if (!ctx.current() || load.disabled) return;
+      load.disabled = true;
+      try {
+        const image = await api(ctx.d.id, 'bild', {lauf:run.id});
+        if (!ctx.current() || !container.isConnected) return;
+        if (!image.bild) {container.replaceChildren(); return;}
+        container.replaceChildren(figure(image.bild, image));
+      } catch {
+        if (ctx.current() && load.isConnected) {load.disabled=false; load.textContent='Laufbild erneut laden';}
+      }
+    });
+    container.append(load);
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(x=>x.isIntersecting)) {observer.disconnect(); load.click();}
+      }, {root:ctx.body});
+      observer.observe(container);
+      ctx.observers.push(observer);
+    }
+  }
+  async function editor(run, ctx, mission = false) {
+    if (!ctx.current() || !ctx.d.foto || !ctx.d.teilen || ctx.d.jugendschutz || ctx.dlg.querySelector('.p696-sheet[open]')) return;
+    const sub = node('dialog', '', 'p696-sheet p696-fotosheet');
+    sub.setAttribute('aria-label','Dein Laufbild');
+    const title = node('h3','Dein Laufbild');
+    const close = button('Schließen',()=>sub.close());
+    const pic = node('div'); const status = node('p'); status.setAttribute('role','status');
+    const controls = node('div', '', 'p696-fotoaktionen');
+    const shared = tick('Dieses Foto auch im Teamtreff zeigen.');
+    const check = ctx.state.kandidaten.includes(run.id) && !ctx.state.erreicht ? tick('Diesen Lauf für die 5-km-Wochenaufgabe eintragen (+3 XP).',mission) : null;
+    const old = ctx.state.bilder[run.id]; shared.input.checked = !!old?.geteilt;
+    let jpeg = null, version = 0, pending = !!old;
+    const here = () => ctx.current() && sub.open && sub.isConnected;
+    const fields = node('fieldset'); fields.className='p696-fotofelder';
+    function picker(camera) {
+      const label = node('label', camera ? 'Selfie aufnehmen' : 'Foto auswählen', 'p696-fotowahl');
+      const input = node('input'); input.type='file'; input.accept='image/jpeg,image/png,image/webp';
+      if (camera) input.setAttribute('capture','user');
+      input.onchange = async () => {
+        if (!here() || !input.files?.length) return;
+        const token=++version; pending=true; save.disabled=true; status.textContent='Vorschau wird erstellt …';
+        try {
+          const value=await ctx.prepare(input.files[0]);
+          if (token!==version || !here()) return;
+          jpeg=value;pic.replaceChildren(figure(value,run));status.textContent='Deine Vorschau';
+        } catch(e) {if(token===version&&here())status.textContent=e.message;}
+        finally {if(token===version&&here()){pending=false;save.disabled=!jpeg&&!old;}}
+      };
+      label.append(input);return label;
+    }
+    const save = button('Speichern', async () => {
+      if (!here() || pending || save.disabled) return;
+      fields.disabled=true; save.disabled=true;
+      try {
+        const change={lauf:run.id,geteilt:shared.input.checked,wochencheck:!!check?.input.checked};
+        if(jpeg)change.bild=jpeg;
+        await api(ctx.d.id,jpeg?'speichern':'teilen',change);
+        if(!here())return;
+        sub.close(); await ctx.refresh(ctx.d.id);
+      } catch(e){if(here()){fields.disabled=false;save.disabled=false;status.textContent=e.message;}}
+    }, true);
+    save.disabled=true;
+    fields.append(picker(true),picker(false),shared.el);
+    if(check)fields.append(check.el);
+    controls.append(save,close);
+    if(old){
+      const remove=button('Foto löschen',()=>{
+        remove.disabled=true;
+        const confirm=button('Foto endgültig löschen',async()=>{
+          if(!here()||confirm.disabled)return;
+          confirm.disabled=true;fields.disabled=true;
+          try {await api(ctx.d.id,'loeschen',{lauf:run.id});if(here()){sub.close();await ctx.refresh(ctx.d.id);}}
+          catch(e){if(here()){confirm.disabled=false;fields.disabled=false;status.textContent=e.message;}}
+        });
+        controls.append(confirm);confirm.focus();
+      });controls.append(remove);
+    }
+    sub.append(title,node('p','Wähle ein Bild von dir allein. Distanz und Zeit stammen aus deinem bestätigten Lauf.'),pic,fields,controls,status);
+    sub.addEventListener('close',()=>{version++;sub.remove();},{once:true});
+    ctx.dlg.append(sub);sub.showModal();
+    if(old){
+      try{
+        const image=await api(ctx.d.id,'bild',{lauf:run.id});
+        if(!here()||version)return;
+        if(image.bild){pic.replaceChildren(figure(image.bild,image));save.disabled=false;}
+      }catch(e){if(here()&&!version)status.textContent=e.message;}
+      finally{if(!version)pending=false;}
+    }
+  }
+  function missionCard(ctx) {
+    const state=ctx.state, section=node('section','','p696-block p696-fuenfer');
+    section.append(node('h3','Die 5-km-Runde'));
+    const capable=ctx.d.foto && ctx.d.teilen && !ctx.d.jugendschutz;
+    section.append(node('p',state.erreicht?'Diese Woche erledigt. Deine 3 XP sind im Punktekonto.':
+      'Lauf diese Woche 5 km am Stück. Trag die bestätigte Runde hier ein und hol dir 3 XP.'+(capable?' Ein Zielfoto kannst du dazulegen.':'')));
+    const choices=state.kandidaten.map(id=>(ctx.d.meine||[]).find(r=>r.id===id)).filter(Boolean);
+    if(state.erreicht||!choices.length)return section;
+    const label=node('label','Dein Lauf');const select=node('select');
+    choices.forEach(run=>{
+      const option=node('option',new Date(run.am).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'})+' · '+
+        (Number(run.meter)/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km');
+      option.value=run.id;select.append(option);
+    });label.append(select);section.append(label);
+    const actions=node('div','','p696-fotoaktionen');
+    const add=button(capable?'Ohne Foto eintragen':'Lauf eintragen',async()=>{
+      if(!ctx.current()||add.disabled)return;
+      add.disabled=true;
+      try{await api(ctx.d.id,'eintragen',{lauf:select.value});if(ctx.current())await ctx.refresh(ctx.d.id);}
+      catch(e){if(ctx.current()){add.disabled=false;ctx.msg(e.message);}}
+    },true);actions.append(add);
+    if(capable)actions.append(button('Mit Zielfoto',()=>editor(choices.find(r=>r.id===select.value),ctx,true)));
+    section.append(actions);return section;
+  }
+  async function mount(dlg,d,tab,refresh,msg,prepare) {
+    const prev=states.get(dlg);
+    if(prev)prev.observers.forEach(o=>o.disconnect());
+    const body=dlg.querySelector('.p696-body'), user=owner();
+    const ctx={dlg,d,body,refresh,msg,prepare,observers:[],current:()=>states.get(dlg)===ctx&&dlg.open&&body.isConnected&&owner()===user};
+    states.set(dlg,ctx);
+    if(!['profil','puls','locker','lauf'].includes(tab)||!d.teilnahme||!d.darf)return;
+    const receipt=tab==='lauf'&&body.querySelector('.p696-result [data-go^="laufeintrag/"]');
+    if(tab==='lauf'&&!receipt || tab==='puls'&&d.jugendschutz)return;
+    try{
+      const data=await api(d.id,'stand');if(!ctx.current())return;
+      ctx.state=data;
+      if(tab==='locker'){body.querySelector('#p696weeks')?.after(missionCard(ctx));return;}
+      if(tab==='puls'){
+        for(const slot of body.querySelectorAll('[data-p696-feedfoto]')){
+          const id=slot.dataset.p696Feedfoto;
+          if(data.bilder[id]?.geteilt)addImage(slot,{id},ctx);
+        }return;
+      }
+      if(d.jugendschutz)return;
+      if(!d.foto||!d.teilen){
+        const confirmed=(d.meine||[]).some(run=>run.status==='verified');
+        const settings=button('Foto-Freigabe im Profil ansehen',()=>{
+          if(!ctx.current())return;
+          if(tab!=='profil')dlg.querySelector('[data-go="tab/profil"]')?.click();
+          requestAnimationFrame(()=>dlg.querySelector('input[name="'+(d.teilen?'foto':'teilen')+'"]')?.focus());
+        });
+        if(receipt && (d.meine||[]).some(run=>run.status==='verified'&&run.id===receipt.dataset.go.split('/')[1]))receipt.after(settings);
+        else if(tab==='profil'&&confirmed)body.querySelector('details[data-run-id]')?.before(settings);
+        return;
+      }
+      for(const row of receipt?[receipt]:body.querySelectorAll('details[data-run-id]')){
+        const id=receipt?row.dataset.go.split('/')[1]:row.dataset.runId;
+        const run=(d.meine||[]).find(x=>x.id===id&&x.status==='verified');if(!run)continue;
+        const edit=button(data.bilder[id]?'Mein Laufbild':'Selfie zum Lauf',()=>editor(run,ctx));
+        if(receipt)row.after(edit);else row.append(edit);
+      }
+    }catch(error){if(ctx.current())msg(error.message||'Die Laufbilder konnten nicht geladen werden.');}
+  }
+  return {mount};
+})();
+
 /* PROJECT 696 öffnet innerhalb der angemeldeten Vereins-App. */
 const P696 = (() => {
   const T=P696Tracker,E=P696Engine, rpc=T.rpc;
@@ -52716,14 +53144,19 @@ const P696 = (() => {
     const scroll=dlg.querySelector('.p696-body')?.scrollTop||0;
     const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
     dlg.style.setProperty('--week-trail',trailColor());
+    if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(pack?toolbar('pack','Wolfpack'):'')+(manage?toolbar('admin','Leitung'):'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
-      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+((pages[tab]||dashboard)())+'</form>'+
+      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+((pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
     dlg.querySelector('.p696-body').scrollTop=scroll;
     dlg.querySelector('form').onsubmit=e=>e.preventDefault();
     if(!offline&&((d.teilnahme&&d.darf)||(tab==='admin'&&d.admin))&&typeof P696Club!=='undefined')P696Club.bind(dlg,d,refresh,msg);
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
+    if(!offline){
+      gemeinsamBinden(dlg,d,refresh);
+      if(member&&typeof P696Laufpost!=='undefined')P696Laufpost.mount(dlg,d,tab,refresh,msg,rewardPhoto);
+    }
   }
   const niceDay=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
   const picture=data=>typeof data==='string'&&data.length<=260000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(data)?'<img alt="" class="p696-reward-picture" src="'+esc(data)+'">':'';
@@ -52822,12 +53255,78 @@ const P696 = (() => {
     const largest=Math.max(1000,...days.map(x=>x.meters));
     return section('Deine letzten sieben Tage','<div class="p696-week-chart">'+days.map(x=>'<div title="'+niceDay(x.key)+'"><b>'+km(x.meters)+'<small> km</small></b><i aria-hidden="true" style="height:'+Math.max(2,Math.round(42*x.meters/largest))+'px"></i><span>'+esc(x.date)+'</span></div>').join('')+'</div>');
   }
+  // Der Server liefert nur das aktuell sichtbare Ziel. Beide Anzeigen nutzen denselben Stand.
+  function teamZahl(stand){
+    if(!stand||!Number.isFinite(stand.meter)||!(stand.ziel>0))return '<p>Der Kilometerstand ist gerade nicht verfügbar.</p>';
+    const meter=stand.meter,ziel=stand.ziel,prozent=Math.min(100,Math.floor(meter*1000/ziel)/10);
+    return (stand.stufe?'<small class="p696-etappe">Stufe '+esc(stand.stufe)+'</small>':'')+
+      '<div class="p696-total">'+fmt(Math.floor(meter/10)/100,2)+' <small>km</small></div>'+
+      '<p>von '+km(ziel)+' Mannschaftskilometern</p><progress max="100" value="'+prozent+'" aria-label="Gemeinsames Laufziel"></progress>'+
+      '<small>'+fmt(prozent,1)+' %'+(meter>=ziel?' · Ziel erreicht':'')+'</small>';
+  }
+  function teamAnzeige(stand){return '<div class="p696-teamzahl">'+teamZahl(stand)+'</div>';}
+  function farbe(el,stand){if(el)el.dataset.laufstufe=String(stand?.stufe||1);}
+  let homeModel=null;
+  const socialAnsichten=new WeakMap();
+  function gemeinsamHtml(view,stand){
+    return typeof P696Gemeinsam==='undefined'?'':P696Gemeinsam.html(view,stand);
+  }
+  async function gemeinsamLaden(stand){
+    if(typeof P696Gemeinsam!=='undefined'&&(stand?.teilnahme&&stand.darf||stand?.admin))await P696Gemeinsam.refresh(stand);
+  }
+  function gemeinsamBinden(host,stand,callback){
+    if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.bind(host,stand,callback,msg);
+  }
+  function gemeinsamAnsicht(host,view,stand,callback){
+    const wrapper=host?.querySelector('[data-gemeinsam-slot]');
+    if(!wrapper)return;
+    const html=gemeinsamHtml(view,stand);
+    if(socialAnsichten.get(wrapper)===html)return;
+    socialAnsichten.set(wrapper,html);
+    wrapper.innerHTML=html;gemeinsamBinden(host,stand,callback);
+  }
+  let teamTimer=0,teamAbfrage=false;
+  async function liveKilometer(){
+    if(teamAbfrage||document.hidden||!navigator.onLine)return;
+    const uid=me(),entry=document.getElementById('p696entry');
+    if(entry?.dataset.end&&Date.parse(entry.dataset.end)<=Date.now())entry.remove();
+    const banner=uid&&entry?.isConnected&&entry.dataset.owner===uid&&entry.offsetWidth?entry:null;
+    const club=uid&&dlg?.open&&viewOwner===uid&&(tab==='team'||tab==='lauf'&&T.state().active)&&!offline&&(d?.darf||d?.admin)?d:null;
+    const ids=new Set([banner?.dataset.challenge,club?.id].filter(Boolean));
+    if(!ids.size){clearInterval(teamTimer);teamTimer=0;return;}
+    teamAbfrage=true;
+    try{
+      for(const id of ids){
+        const model=club?.id===id?club:homeModel?.id===id?homeModel:null;
+        const [stand]=await Promise.all([rpc('p696_teamstand',{c:id}),gemeinsamLaden(model).catch(()=>{})]);
+        if(me()!==uid||!navigator.onLine)return;
+        if(!stand){if(banner?.dataset.challenge===id)banner.remove();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
+        if(!Number.isFinite(stand.meter)||!(stand.ziel>0))continue;
+        if(banner?.isConnected&&banner.dataset.challenge===id){
+          const n=banner.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(banner,stand);
+          if(model)gemeinsamAnsicht(banner,'home',model,recheckHome);
+        }
+        if(club?.id===id&&dlg?.open&&d===club&&viewOwner===uid){
+          d.stand=stand;farbe(dlg,stand);gemeinsamAnsicht(dlg,tab,d,refresh);
+          const hero=dlg.querySelector('.p696-hero .p696-teamzahl');if(hero)hero.innerHTML=teamZahl(stand);
+          const rest=dlg.querySelector('[data-laufrest]');if(rest)rest.textContent=km(Math.max(0,stand.ziel-stand.meter));
+          const weg=dlg.querySelector('[data-laufweg]');if(weg)weg.innerHTML=teamWeg(stand);
+        }
+      }
+    }catch(e){/* Beim nächsten Abruf erneut versuchen. */}finally{teamAbfrage=false;}
+  }
+  function teamTicker(){if(!teamTimer)teamTimer=setInterval(liveKilometer,15000);}
+  function teamWeg(stand){
+    if(!stand)return '';
+    const meter=stand.meter,ziel=stand.ziel;
+    const marken=[...new Set([100000,200000,300000,400000,500000,600000].filter(n=>n<ziel).concat(ziel))];
+    return '<div class="p696-marks">'+marken.map(n=>'<span class="'+(n<=meter?'on':'')+'">'+km(n)+'</span>').join('')+'</div><p>'+
+      (meter>=ziel?'Das Team hat das Ziel erreicht.':'Noch '+km(ziel-meter)+' km bis zum gemeinsamen Ziel.')+'</p>';
+  }
   function dashboard(){
-    const t=d.team||{}, ratio=Math.min(1,(t.meter||0)/d.ziel), remaining=Math.max(0,d.ziel-(t.meter||0)), days=Math.max(0,(Date.parse(d.ende)-Date.now())/864e5);
-    const elapsed=d.start?Math.max(1,(Math.min(Date.now(),Date.parse(d.ende))-Date.parse(d.start))/864e5):0;
-    const header='<article class="p696-hero '+(ratio===1?'gold':'')+'"><div class="p696-kicker">SV/BSC MÖRLENBACH</div><h2>'+esc(d.name)+'</h2>';
-    const distance='<div class="p696-total">'+km(d.team?t.meter:d.ziel)+' <small>km</small></div>';
-    let h=header+distance+(d.team?'<p>von '+km(d.ziel)+' Mannschaftskilometern</p><progress max="100" value="'+ratio*100+'" aria-label="Gemeinsames Laufziel"></progress><div class="p696-between"><b>'+fmt(ratio*100)+' %</b><span>'+ (d.start?'bis '+deadline(d.ende):'Start wird festgelegt')+'</span></div>':'<p>Mannschaftsziel'+(d.start?' · bis '+esc(deadline(d.ende)):'')+'</p>')+'</article>';
+    const t=d.team||{},stand=d.stand,remaining=stand?km(Math.max(0,stand.ziel-stand.meter)):'…',days=Math.max(0,(Date.parse(d.ende)-Date.now())/864e5);
+    let h='<article class="p696-hero"><div class="p696-kicker">SV/BSC MÖRLENBACH</div><h2>'+esc(d.name)+'</h2>'+
+      ((d.darf||d.admin)?teamAnzeige(stand):'')+(d.start?'<p class="p696-frist">bis '+esc(deadline(d.ende))+'</p>':'')+'</article>';
     if((d.wahl||[]).length>1)h+=select('Challenge','challenge',d.wahl.map(k=>[k.id,k.name]),d.id)+action('wechsel','Challenge anzeigen');
     if(d.teilnahme&&!d.darf)return h+section('Deine Teilnahme','<p>Deine Teilnahme ist derzeit gesperrt. Du kannst deine eigenen Daten exportieren oder löschen.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme löschen'));
     if(!d.teilnahme){
@@ -52839,8 +53338,8 @@ const P696 = (() => {
     }
     const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):activePeriod(d)?action('tab/lauf','Lauf aufzeichnen',true):Date.now()>Date.parse(d.ende)?action('laufimport','Training importieren',true):action('tab/lauf','Zur Startlinie',true);
     h+='<div class="p696-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)?action('tab/pack','Gemeinsam laufen'):'')+'</div>'+personalWeek()+weekChart()+
-      '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat(km(remaining),'km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
-    h+=section('Unser Weg','<div class="p696-marks">'+[...new Set([100000,200000,300000,400000,500000,600000].filter(n=>n<d.ziel).concat(d.ziel))].map(n=>'<span class="'+(n<=t.meter?'on':'')+'">'+km(n)+'</span>').join('')+'</div><p>'+ (ratio===1?'Das Team hat das Ziel erreicht.':!days?'Die Challenge ist beendet.':!t.meter?'Mit dem ersten bestätigten Lauf beginnt die Prognose.':'Bis zum Ziel fehlen im Schnitt '+km(remaining/days)+' km pro Tag. Bisher sind es '+km(t.meter/elapsed)+'.')+'</p>');
+      '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat('<span data-laufrest>'+remaining+'</span>','km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
+    h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
     h+=rewards()+seasonRecap();
     return h+(d.jugendschutz?'':podium());
   }
@@ -52958,7 +53457,7 @@ const P696 = (() => {
   }
   function feed(){
     const t=d.team||{};return '<div class="p696-kicker">TEAM PULSE</div><h2>Heute im Team</h2><div class="p696-stats">'+stat(fmt(t.heute_aktiv),'heute gelaufen')+stat(km(t.heute),'km heute')+stat(km(t.woche),'km diese Woche')+stat(km(t.vorwoche),'km letzte Woche')+'</div><p>'+fmt(t.dabei)+' von '+fmt(t.mitglieder)+' Teilnehmern waren diese Woche dabei, '+fmt(t.erstmals)+' erstmals.</p>'+pulseEvents()+
-      (d.sichtbar||[]).slice(0,40).map(r=>section(r.name,'<div class="p696-row">'+photo(r)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p><div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>'+
+      (d.sichtbar||[]).slice(0,40).map(r=>section(r.name,'<div data-p696-feedfoto="'+esc(r.id)+'"></div><div class="p696-row">'+photo(r)+'<b>'+km(r.meter)+' km</b><span>'+esc(date(r.am))+'</span></div><p>'+clock(r.zeit)+' · '+clock(r.zeit*1000/Math.max(1,r.meter))+' min/km · '+fmt(r.reaktionen)+' Reaktionen</p><div class="p696-actions">'+['Stark','Respekt','Feuer','Maschine','Weiter so','Teamplayer'].map(a=>action('reagiere/'+r.id+'/'+a,a)).join('')+'</div>'+
         r.kommentare.map(x=>'<p><b>'+esc(x.name)+'</b> '+esc(x.text)+(d.admin?action('moderieren/'+x.id,'Entfernen'):'')+'</p>').join('')+field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Kommentieren'))).join('')+
       (!d.sichtbar?.length?'<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>':'');
   }
@@ -53061,7 +53560,7 @@ const P696 = (() => {
     const ledger=new Map();
     for(const entry of locker?.konto||[])ledger.set(entry.art,(ledger.get(entry.art)||0)+Number(entry.xp));
     const breakdown=ledger.size?'<details><summary>Wie sich meine XP zusammensetzen</summary><dl class="p696-ledger">'+Array.from(ledger,([key,x])=>'<dt>'+esc(categories[key]||'Weitere Buchungen')+'</dt><dd>'+fmt(x,2)+' XP</dd>').join('')+'</dl></details>':'';
-    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',d.teilen)+check('foto','Mein Spielerfoto bei freigegebenen Läufen zeigen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
+    const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen im Team zeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Laufbilder ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
     return card+'<div class="p696-stats">'+stat(km(m),'km gelaufen')+stat(runs.length,'bestätigte Läufe')+stat(m?clock(s*1000/m):'–','Ø min/km')+stat(fmt(xp,2),'Challenge-XP')+'</div>'+breakdown+goal+calendar(runs)+
       section('Meine Läufe',history||'<p>Dein erster gespeicherter Lauf erscheint hier.</p>')+
       personalRecap()+section('Persönliche Grafik',check('grafikname','Meinen Namen in die Grafik aufnehmen',false)+action('recap/9:16','Story 9:16')+action('recap/4:5','Beitrag 4:5')+action('recap/1:1','Quadrat 1:1'))+
@@ -53104,9 +53603,9 @@ const P696 = (() => {
   }
   function management(){
     if(!admin)return '<p>Vereinsverwaltung wird geladen.</p>';
-    const k=admin.challenge;return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
+    const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
       section('Zeitraum und Ziel',field('Name','name',k.name)+field('Start, lokale Zeit','start',local(k.start_am),'datetime-local')+
-      field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field('Teamziel in km','ziel',k.ziel/1000,'number','step="0.1"')+
+      field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field(winter?'Festes Startziel in km':'Teamziel in km','ziel',k.ziel/1000,'number',winter?'readonly':'step="0.1"')+
       select('Mannschaften','team',[['beide','Erste und Zweite'],['1','Erste'],['2','Zweite']],k.teams.length>1?'beide':k.teams[0])+
       field('GPS-Spuren aufbewahren, Tage','tage',k.aufbewahrung,'number','min="1" max="30"')+
       (Array.isArray(k.multiplikatoren)?'<fieldset><legend>Wolfpack-Multiplikator</legend>'+k.multiplikatoren.map((v,i)=>field(i===3?'Ab fünf Läufern':(i+2)+' Läufer','faktor'+i,v,'number','min="1" max="1.5" step="0.01"')).join('')+'</fieldset>':'')+action('konfigurieren','Challenge speichern',true)+action('neu','Weitere Challenge anlegen'))+
@@ -53379,20 +53878,23 @@ const P696 = (() => {
     if(!isCurrent())return;
     if(!next?.id){d=null;dlg.close();return;}
     const member=next.teilnahme&&next.darf;
-    const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek]=await Promise.all([
+    const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek,teamStand]=await Promise.all([
       member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null,
       tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
       reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz?rpc('p696_wertungen',{c:next.id}):{},
       tab==='admin'&&next.admin?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
       member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):{},
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
-      member?weekAct(next.id,'stand'):null
+      member?weekAct(next.id,'stand'):null,
+      next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null
     ]);
     if(!isCurrent())return;
     if((member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined')await P696Club.refresh(next);
     if(!isCurrent())return;
+    await gemeinsamLaden(next).catch(()=>{});
+    if(!isCurrent())return;
     if(d?.id!==next.id)forgetFix();
-    d=next;week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
   }
@@ -53577,7 +54079,7 @@ const P696 = (() => {
   async function open(id){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',forgetFix);
+      dlg.addEventListener('close',()=>{forgetFix();if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
@@ -53615,25 +54117,49 @@ const P696 = (() => {
   }
   async function home(){
     const uid=me(),host=document.getElementById('panel-home');
-    let el=host?.querySelector('#p696entry');
-    if(el?.dataset.owner!==uid){el?.remove();el=null;}
+    const role=()=>typeof svRole==='function'?svRole():window.__SVBC_USER?.role;
+    let el=host?.querySelector('#p696entry, #p696verwaltung');
+    const remove=()=>{el?.remove();el=null;homeModel=null;};
+    if(el&&(el.dataset.owner!==uid||el.dataset.role!==role()||!navigator.onLine||
+       (el.dataset.end&&Date.parse(el.dataset.end)<=Date.now())))remove();
     if(!uid||!host)return;
     if(uid===homeUid&&Date.now()-homeAt<60000&&el)return;
     if(queuedHome===uid)return;
     const show=x=>{
       if(uid!==me())return;
-      if(!x?.id){el?.remove();return;}
-      if(!el){el=document.createElement('section');el.id='p696entry';el.className='card p696-entry';el.dataset.owner=uid;host.append(el);}
-      el.innerHTML='<div><small>LAUFCHALLENGE</small><h3>'+esc(x.name)+'</h3><p>'+km(x.ziel)+' km als Mannschaft</p></div>'+action('los','Zur Challenge',true);
+      const manage=role()==='admin'&&x?.admin===true;
+      const player=role()==='spieler'&&x?.darf===true&&Number.isFinite(x.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
+      if(!navigator.onLine||!x?.id||(!manage&&!player)){remove();return;}
+      if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
+      el.dataset.role=role();
+      el.id=manage?'p696verwaltung':'p696entry';
+      el.className=manage?'card':'card p696-entry';
+      el.dataset.end=manage?'':x.ende;
+      homeModel=manage?null:x;
+      if(manage){
+        el.innerHTML=action('leitung','Laufchallenge verwalten');
+      }else{
+        el.dataset.challenge=x.id;
+        el.innerHTML='<div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
+          action('los',x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
+        gemeinsamAnsicht(el,'home',x,recheckHome);
+      }
       el.querySelector('button').onclick=()=>open(x.id);
+      el.onclick=manage?null:event=>{
+        if(!event.target.closest('button,a,input,label,textarea,select,summary')&&!window.getSelection()?.toString())void open(x.id);
+      };
+      if(!manage){farbe(el,x.stand);teamTicker();}
+      if(typeof hzOrdnen==='function')hzOrdnen();
     };
     homeUid=uid;homeAt=Date.now();queuedHome=uid;
-    const cached=cachedStand(uid);
-    if(cached)show(cached);
     try{
       if(navigator.onLine){
         const latest=await rpc('p696_stand',{c:null});
         if(uid!==me()||queuedHome!==uid)return;
+        if(latest?.id&&latest.darf&&role()==='spieler'){
+          [latest.stand]=await Promise.all([rpc('p696_teamstand',{c:latest.id}).catch(()=>null),gemeinsamLaden(latest).catch(()=>{})]);
+          if(uid!==me()||queuedHome!==uid)return;
+        }
         show(latest);
         const apply=async(id,stand)=>{
           if(uid!==me()||queuedHome!==uid)return;
@@ -53647,14 +54173,15 @@ const P696 = (() => {
         if(current())void syncWatch(latest).catch(()=>{});
       }
     }
-    catch(e){homeAt=0;}finally{if(queuedHome===uid)queuedHome=null;}
+    catch(e){homeAt=0;if(uid===me())remove();}finally{if(queuedHome===uid)queuedHome=null;}
   }
   async function logout(uid){
     if(!uid)return;
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));}catch(e){}}
     forgetStand(uid);if(queuedHome===uid)queuedHome=null;
-    if(homeUid===uid){homeAt=0;homeUid='';}
-    const entry=document.getElementById('p696entry');if(entry?.dataset.owner===uid)entry.remove();
+    if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
+    if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop(true);
+    const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();
     if(lastReceipt?.owner===uid)lastReceipt=null;
     if(viewOwner===uid){
       openGeneration++;tabGeneration++;viewOwner=null;forgetFix();inputCache.clear();
@@ -53668,7 +54195,16 @@ const P696 = (() => {
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
-  if(typeof HZ_SICHT!=='undefined')for(const s of Object.values(HZ_SICHT))if(Array.isArray(s.a)&&!s.a.includes('p696entry'))s.a.push('p696entry');
+  if(typeof HZ_SICHT!=='undefined'){
+    for(const key of ['spieler','spielermin']){
+      const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');
+    }
+    const b=HZ_SICHT.leitung?.b;if(b&&!b.includes('p696verwaltung'))b.push('p696verwaltung');
+  }
+  const recheckHome=()=>{homeAt=0;void home();};
+  window.addEventListener('offline',recheckHome);
+  window.addEventListener('online',recheckHome);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){recheckHome();void liveKilometer();}});
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}
   if(location.hash==='#project696')setTimeout(()=>open(),0);
   return {open,home,logout};

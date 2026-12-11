@@ -112,6 +112,7 @@ async function r80Bereiche(neu){
 }
 // Was eine Rolle ohne Ausnahme sieht: oberste Bereiche mit Vorgabe, Unterbereiche nur, wenn sie davon abweichen
 function r80Rolle(r, L){
+  if(r==='spieler')L=L.filter(b=>zgRechtWaehlbar(r,b.key));
   const top = L.filter(b => !b.parent);
   const hat = b => r === 'admin' || (b.vorgabe || []).includes(r);
   const G = {};
@@ -154,6 +155,7 @@ async function r80RolleBearbeiten(r){
   const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Rolle ${svEsc(R.t || r)} anpassen</h2><div class="msub">Was jede Person mit dieser Rolle sieht, solange sie keine eigene Funktion oder Ausnahme hat. Änderungen gelten sofort für alle mit dieser Rolle.</div></div></div><div id="r80RB"><div class="note">Lade …</div></div>`);
   const B = M.querySelector('#r80RB');
   const zeichnen = L => {
+    L=L.filter(b=>zgRechtWaehlbar(r,b.key));
     const top = L.filter(b => !b.parent), kids = k => L.filter(b => b.parent === k && !/^team:/.test(b.key)), hat = b => (b.vorgabe || []).includes(r);
     const sw = (b, sub) => `<div class="svr-row${sub ? ' sub' : ''}"><div class="svr-rt"><b>${svEsc(b.titel)}</b>${!sub && b.hinweis ? `<span>${svEsc(b.hinweis)}</span>` : ''}</div>
       <button type="button" class="svr-sw${hat(b) ? ' on' : ''}" role="switch" aria-checked="${hat(b)}" aria-label="${svEsc(b.titel)}" data-r80v="${svEsc(b.key)}"><i></i></button></div>`;
@@ -193,7 +195,8 @@ const R80_AUFGABEN = [
 /* ---------- Einladen mit Funktionen: Bereich und Funktion (Leitung, Stellvertretung, Helfer) gleich mitgeben ---------- */
 const R80_STUFE_T = { leitung:'Leitung', stellv:'Stellvertretung', helfer:'Helfer' };
 // Eine zusätzliche Aufgabe schaltet nur ihren Schlüssel frei. Mannschaften werden im Teamfeld vergeben.
-function r80Einzelrechte(box,bereiche,wahl) {
+function r80Einzelrechte(box,bereiche,wahl,rolle,eigeneTeams=[]) {
+  if(rolle==='spieler')return;
   const el=document.createElement('details'); el.className='r80-teilwahl';
   const summary=document.createElement('summary'); el.append(summary);
   const zaehlen=()=>{summary.textContent='Einzelne Aufgaben freischalten'+(wahl.size?' ('+wahl.size+')':'');};
@@ -201,10 +204,11 @@ function r80Einzelrechte(box,bereiche,wahl) {
   const intro=document.createElement('p');intro.className='r80-invh';
   intro.textContent='Zusätzlich zur Vereinsfunktion. Wähle genau die Aufgaben, die diese Person übernehmen soll.';el.append(intro);
   for(const b of bereiche.filter(x=>!x.parent)){
-    const kinder=bereiche.filter(x=>x.parent===b.key&&!x.key.startsWith('team:'));
+    const kinder=bereiche.filter(x=>x.parent===b.key && zgRechtWaehlbar(rolle,x.key,eigeneTeams) &&
+      (!x.key.startsWith('team:') || rolle==='helfer'));
     if(!kinder.length)continue;
     const gruppe=document.createElement('details'),titel=document.createElement('summary');
-    titel.textContent=b.titel;gruppe.append(titel);
+    titel.textContent=b.key==='mannschaften'&&rolle==='helfer'?'Zugeordnete Mannschaften':b.titel;gruppe.append(titel);
     for(const k of kinder){
       const label=document.createElement('label'),input=document.createElement('input');
       input.type='checkbox';input.checked=wahl.has(k.key);input.dataset.einzelrecht=k.key;
@@ -226,17 +230,29 @@ async function r80InvFunktionen(){
   const top = L.filter(b => !b.parent), kids = k => L.filter(b => b.parent === k && !/^team:/.test(b.key)).length, titel = k => (top.find(t => t.key === k) || {}).titel || k;
   const box = document.createElement('div'); box.className = 'r80-invf';
   const teile = new Set(), zeilen = [];   // {b: Bereich oder '', s: Stufe oder ''}
-  const bereichOpts = (z, i) => `<option value="">Bereich wählen</option>` + R80_GRUPPEN.concat(['Weitere']).map(g => { const T = top.filter(t => r80Gruppe(t.key) === g && (t.key === z.b || !zeilen.some((y, k) => k !== i && y.b === t.key))); return T.length ? `<optgroup label="${svEsc(g)}">${T.map(t => `<option value="${svEsc(t.key)}"${t.key === z.b ? ' selected' : ''}>${svEsc(t.titel)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const termine=top.find(b=>b.key==='termine');
+  const standard=!!termine?.vorgabe?.includes('spieler');
+  let spielerTermine=standard;
+  const rolle=()=>f.querySelector('#svInvRole').value;
+  const bereichOpts = (z, i) => `<option value="">Bereich wählen</option>` + R80_GRUPPEN.concat(['Weitere']).map(g => { const T = top.filter(t => zgRechtWaehlbar(rolle(),t.key) && r80Gruppe(t.key) === g && (t.key === z.b || !zeilen.some((y, k) => k !== i && y.b === t.key))); return T.length ? `<optgroup label="${svEsc(g)}">${T.map(t => `<option value="${svEsc(t.key)}"${t.key === z.b ? ' selected' : ''}>${svEsc(t.titel)}</option>`).join('')}</optgroup>` : ''; }).join('');
   const stufeOpts = z => !z.b ? `<option value="">erst Bereich wählen</option>` : !kids(z.b) && z.b !== 'finanzen' ? `<option value="leitung" selected>Zugriff</option>`
     : `<option value=""${z.s ? '' : ' selected'}>Funktion wählen</option>` + ['leitung', 'stellv', 'helfer'].map(s => `<option value="${s}"${s === z.s ? ' selected' : ''}>${R80_STUFE_T[s]}</option>`).join('');
   const zeichnen = () => {
     const rv0 = (f.querySelector('#svInvRole') || {}).value || '';
+    if(rv0==='spieler'){
+      zeilen.length=0;teile.clear();
+      box.innerHTML=`<label class="r80-spielertermine"><input type="checkbox" data-spieler-termine${spielerTermine?' checked':''}> Termine</label><p class="r80-invh">Die Mannschaft ergibt sich aus dem Kaderplatz. Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.</p>`;
+      box.querySelector('[data-spieler-termine]').onchange=e=>{spielerTermine=e.target.checked;};
+      return;
+    }
+    for(const z of zeilen)if(z.b&&!zgRechtWaehlbar(rv0,z.b)){z.b='';z.s='';}
+    for(const k of teile)if(!zgRechtWaehlbar(rv0,k))teile.delete(k);
     box.innerHTML = `<label>Funktionen</label><p class="r80-invh">${rv0.startsWith('f:') ? 'Mindestens ein Bereich. Je Bereich Leitung, Stellvertretung oder Helfer.' : 'Optional. Je Bereich Leitung, Stellvertretung oder Helfer, auch mehrere Bereiche.'}</p>
       ${zeilen.length ? `<div class="r80-invl">${zeilen.map((z, i) => `<div class="r80-invz"><div class="r80-invs"><select data-r80ib="${i}" aria-label="Bereich">${bereichOpts(z, i)}</select>
         <select data-r80is="${i}" aria-label="Funktion"${z.b ? '' : ' disabled'}>${stufeOpts(z)}</select></div>
         <button type="button" class="iconbtn" data-r80ix="${i}" aria-label="Funktion entfernen" title="Entfernen">✕</button></div>`).join('')}</div>` : ''}
       <button type="button" class="btn ghost r80-invadd">${SVI('plus')} Funktion hinzufügen</button>`;
-    if(rv0!=='admin')r80Einzelrechte(box,L,teile);
+    if(rv0!=='admin')r80Einzelrechte(box,L,teile,rv0);
     box.querySelectorAll('[data-r80ib]').forEach(s => s.onchange = () => { const z = zeilen[+s.dataset.r80ib]; z.b = s.value; z.s = z.b && !kids(z.b) && z.b !== 'finanzen' ? 'leitung' : (z.b ? (z.vor || (f.querySelector('#svInvRole').value.startsWith('f:') ? f.querySelector('#svInvRole').value.slice(2) : '')) : ''); zeichnen(); const n = box.querySelector(`[data-r80is="${s.dataset.r80ib}"]`); if(n && !n.disabled && !z.s) n.focus(); });
     box.querySelectorAll('[data-r80is]').forEach(s => s.onchange = () => { zeilen[+s.dataset.r80is].s = s.value; });
     box.querySelectorAll('[data-r80ix]').forEach(b => b.onclick = () => { zeilen.splice(+b.dataset.r80ix, 1); zeichnen(); });
@@ -247,6 +263,10 @@ async function r80InvFunktionen(){
   const go = f.onsubmit; f.onsubmit = async e => {
     const rs = f.querySelector('#svInvRole'), fr = rs && rs.value.startsWith('f:') ? rs.value : null;
     if(fr && !zeilen.some(z => z.b)){ e && e.preventDefault && e.preventDefault(); kToast(R80_FROLLE[fr] + ': bitte mindestens einen Bereich wählen.'); const n = box.querySelector('[data-r80ib]'); if(n) n.focus(); else box.querySelector('.r80-invadd').click(); return false; }
+    if(rs.value==='spieler'){
+      SVR._vereinsauftrag=spielerTermine===standard?null:{bereiche:{termine:spielerTermine}};
+      try{return await go.call(f,e);}finally{SVR._vereinsauftrag=null;}
+    }
     const offen = zeilen.find(z => z.b && !z.s);
     if(offen){ e && e.preventDefault && e.preventDefault(); kToast('Wähl bei „' + titel(offen.b) + '“ noch die Funktion.'); const n = box.querySelector(`[data-r80is="${zeilen.indexOf(offen)}"]`); if(n) n.focus(); return false; }
     const fk = zeilen.filter(z => z.b && z.s).map(z => ({ b:z.b, s:z.s, t:titel(z.b) }));
@@ -275,6 +295,10 @@ async function r80TeamFunktionen(){
     const F = L.filter(x => x.user_id === row.dataset.u && x.stufe !== 'aus');
     d.innerHTML = F.map(x => `<span>${svEsc(titel(x.bereich))} · ${svEsc((hatTeile(x.bereich)||x.bereich==='finanzen') ? R80_STUFE_T[x.stufe] || x.stufe : 'Zugriff')}</span>`).join('')
       + `<button type="button" class="btn ghost r80-fb">${SVI('layers')}${F.length ? 'Bereiche & Funktionen' : 'Funktionen vergeben'}</button>`;
+    if((SV_USERS||[]).some(u=>u.id===row.dataset.u&&u.role==='spieler')){
+      d.querySelector('.r80-fb').textContent='Spielerrechte';
+      b.title='Spielerrechte';b.setAttribute('aria-label','Spielerrechte');
+    }
     d.querySelector('.r80-fb').onclick = () => b.click();
   });
   try{ await r80TeamFRolle(L); }catch(e){ console.warn('Funktionsrollen Liste', e); }
@@ -304,62 +328,3 @@ function r80InvFRolle(){
       Z.forEach(z => { z.vor = s; if(z.b && (kidsN(z.b)||z.b==='finanzen')) z.s = s; }); if(!Z.length) Z.push({ b:'', s:'', vor:s }); }
     box._zeichnen();
     if(s && e && e.isTrusted){ const n = box.querySelector('[data-r80ib="0"]'); if(n && !n.value) n.focus(); } };
-  const kidsN = k => (box._kids ? box._kids(k) : 1);
-  rs.addEventListener('change', sync);
-  if(d0 && R80_FROLLE[d0]){ rs.value = d0; rs.dispatchEvent(new Event('change')); } else sync();
-}
-{ const _ar = svAdminRender; svAdminRender = async function(){ const r = await _ar.apply(this, arguments); try{ r80InvFRolle(); }catch(e){ console.warn('Funktionsrollen', e); } return r; }; }
-// Team-Liste: Rollenauswahl je Person mit den Funktionsrollen; Gast mit Funktionen zeigt die höchste Stufe
-async function r80TeamFRolle(L){
-  const P = document.getElementById('panel-admin'); if(!P || !isAdmin()) return; R80_LF = L || [];
-  P.querySelectorAll('select[data-role]').forEach(s => {
-    const u = (SV_USERS || []).find(x => x.id === s.dataset.role); if(!u) return;
-    const F = (L || []).filter(x => x.user_id === u.id && x.stufe !== 'aus'), cur = u.role === 'viewer' ? r80HoechsteStufe(F) : null;
-    if(!s.querySelector('optgroup')){ const alt = s.innerHTML;
-      s.innerHTML = `<optgroup label="Rolle">${alt}</optgroup>${r80FOpts()}`;
-      const orig = s.onchange; s.onchange = async function(){
-        const wahl = s.value, nm = u.name || u.email || 'Die Person', F = (R80_LF || []).filter(x => x.user_id === u.id && x.stufe !== 'aus'), cur = u.role === 'viewer' ? r80HoechsteStufe(F) : null;
-        if(!wahl.startsWith('f:')){
-          // Gast mit Funktionen auf eine echte Rolle: Funktionen auf Wunsch mit entfernen
-          if(F.length && !confirm(nm + ' hat Funktionen in ' + F.length + (F.length === 1 ? ' Bereich' : ' Bereichen') + '. Wenn du weitermachst, werden sie entfernt und es gilt nur die Rolle „' + ((SV_ROLE_INFO[wahl] || {}).t || wahl) + '“. Weiter?')){ s.value = cur || u.role; return; }
-          if(F.length){ for(const x of F){ try{ await SVB.sb.rpc('admin_funktion_set', { p_user:u.id, p_bereich:x.bereich, p_stufe:null }); }catch(e){} } }
-          if(wahl === u.role){ kToast('✓ ' + nm + ' ist jetzt ' + ((SV_ROLE_INFO[wahl] || {}).t || wahl)); return svAdminRender(true); }
-          return orig && orig.apply(this, arguments); }
-        if(u.role !== 'viewer' && !confirm(nm + ' verliert die Rolle „' + ((SV_ROLE_INFO[u.role] || {}).t || u.role) + '“ und bekommt nur noch die Bereiche, die du gleich wählst. Weiter?')){ s.value = cur || u.role; return; }
-        try{ if(u.role !== 'viewer'){ const { error } = await SVB.sb.rpc('admin_update', { p_id:u.id, p_role:'viewer', p_active:null, p_name:null }); if(error) throw error; u.role = 'viewer'; }
-          kToast(R80_FROLLE[wahl] + ': jetzt die Bereiche wählen und dort „' + R80_STUFE_T[wahl.slice(2)] + '“ einstellen');
-          R80_NACH_DLG = true; await svrPerson(u.id);
-        }catch(e){ kToast('⚠️ ' + String(e.message || e)); svAdminRender(true); } }; }
-    if(cur) s.value = cur;
-  });
-}
-// Einladungstext nennt die Funktionsrolle, nicht „Gast“
-let R80_FR_LETZTE = null;
-{ const _lb = svLinkBox; svLinkBox = function(link, name, role, kind){ const fr = R80_FR_LETZTE; R80_FR_LETZTE = null;
-  if(!fr || role !== 'viewer') return _lb.apply(this, arguments);
-  const I = SV_ROLE_INFO.viewer, t = I.t; I.t = fr; try{ return _lb.apply(this, arguments); } finally { I.t = t; } }; }
-let R80_NACH_DLG = false;
-let R80_LF = [];
-
-/* =====================================================================
-   Beta 0.83 · Verbesserungen von Julian für die Mannschaft
-   1. Nachname: Spielerauswahl (Verletzung, Training, Abwesenheit, Material) aus der aktuellen Spielerliste, nach Nachname.
-      Spielerliste lässt sich nach Nachname sortieren (Kopf „Spieler“ oder Knopf über der Liste).
-   2. Spalte „Verfügbar“: nur das Stichwort der Verletzung, der ganze Text als Tooltip.
-   3. Verletzungen und Abwesenheiten zeigen nur die gewählte Mannschaft (bei der Zweiten keine Spieler der Ersten).
-   4. Reiter „Veranstaltungen“ für 1. und 2. Mannschaft: Weihnachtsfeier, Abschlussfahrt … als Termin der Mannschaft.
-   ===================================================================== */
-
-/* ---------- 1. Nachname ---------- */
-function svNachname(n){ const t = String(n || '').trim().split(/\s+/).filter(Boolean); return t.length > 1 ? t[t.length - 1] : (t[0] || ''); }
-function svNachCmp(a, b){ return svNachname(a && a.name).localeCompare(svNachname(b && b.name), 'de') || String(a && a.name || '').localeCompare(String(b && b.name || ''), 'de'); }
-
-// Spielerliste: Sortierung über der Liste umschalten (auch am Handy, wo es keinen Tabellenkopf gibt)
-{ const _ar81 = mnAfterRender; mnAfterRender = function(v){ const r = _ar81.apply(this, arguments);
-  try{ if(v !== 'players') return r; const B = document.getElementById('trBody'); if(!B || B.querySelector('.s81-sort')) return r;
-    const S = MN.sp || {}, nach = S.sort === '_nach';
-    const d = document.createElement('div'); d.className = 's81-sort'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Sortieren');
-    d.innerHTML = `<span>Sortieren</span><button type="button" data-s81="pos" aria-pressed="${!S.sort}" class="${!S.sort ? 'on' : ''}">Position</button><button type="button" data-s81="_nach" aria-pressed="${nach}" class="${nach ? 'on' : ''}">Nachname${nach && S.dir < 0 ? ' Z bis A' : ' A bis Z'}</button>`;
-    const leiste = B.querySelector('.k1-leiste'); if(leiste) leiste.after(d); else B.prepend(d);
-    d.querySelectorAll('[data-s81]').forEach(b => b.onclick = () => { const k = b.dataset.s81;
-      if(k === 'pos'){ S.sort = null; S.dir = 1; } else if(S.sort === '_nach'){ S.dir *= -1; } else { S.sort = '_nach'; S.dir = 1; }

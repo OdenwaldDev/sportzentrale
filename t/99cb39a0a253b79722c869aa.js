@@ -180,20 +180,23 @@
     if(!isCurrent())return;
     if(!next?.id){d=null;dlg.close();return;}
     const member=next.teilnahme&&next.darf;
-    const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek]=await Promise.all([
+    const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek,teamStand]=await Promise.all([
       member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null,
       tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
       reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz?rpc('p696_wertungen',{c:next.id}):{},
       tab==='admin'&&next.admin?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
       member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):{},
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
-      member?weekAct(next.id,'stand'):null
+      member?weekAct(next.id,'stand'):null,
+      next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null
     ]);
     if(!isCurrent())return;
     if((member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined')await P696Club.refresh(next);
     if(!isCurrent())return;
+    await gemeinsamLaden(next).catch(()=>{});
+    if(!isCurrent())return;
     if(d?.id!==next.id)forgetFix();
-    d=next;week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
   }
@@ -378,7 +381,7 @@
   async function open(id){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',forgetFix);
+      dlg.addEventListener('close',()=>{forgetFix();if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
@@ -416,25 +419,49 @@
   }
   async function home(){
     const uid=me(),host=document.getElementById('panel-home');
-    let el=host?.querySelector('#p696entry');
-    if(el?.dataset.owner!==uid){el?.remove();el=null;}
+    const role=()=>typeof svRole==='function'?svRole():window.__SVBC_USER?.role;
+    let el=host?.querySelector('#p696entry, #p696verwaltung');
+    const remove=()=>{el?.remove();el=null;homeModel=null;};
+    if(el&&(el.dataset.owner!==uid||el.dataset.role!==role()||!navigator.onLine||
+       (el.dataset.end&&Date.parse(el.dataset.end)<=Date.now())))remove();
     if(!uid||!host)return;
     if(uid===homeUid&&Date.now()-homeAt<60000&&el)return;
     if(queuedHome===uid)return;
     const show=x=>{
       if(uid!==me())return;
-      if(!x?.id){el?.remove();return;}
-      if(!el){el=document.createElement('section');el.id='p696entry';el.className='card p696-entry';el.dataset.owner=uid;host.append(el);}
-      el.innerHTML='<div><small>LAUFCHALLENGE</small><h3>'+esc(x.name)+'</h3><p>'+km(x.ziel)+' km als Mannschaft</p></div>'+action('los','Zur Challenge',true);
+      const manage=role()==='admin'&&x?.admin===true;
+      const player=role()==='spieler'&&x?.darf===true&&Number.isFinite(x.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
+      if(!navigator.onLine||!x?.id||(!manage&&!player)){remove();return;}
+      if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
+      el.dataset.role=role();
+      el.id=manage?'p696verwaltung':'p696entry';
+      el.className=manage?'card':'card p696-entry';
+      el.dataset.end=manage?'':x.ende;
+      homeModel=manage?null:x;
+      if(manage){
+        el.innerHTML=action('leitung','Laufchallenge verwalten');
+      }else{
+        el.dataset.challenge=x.id;
+        el.innerHTML='<div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
+          action('los',x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
+        gemeinsamAnsicht(el,'home',x,recheckHome);
+      }
       el.querySelector('button').onclick=()=>open(x.id);
+      el.onclick=manage?null:event=>{
+        if(!event.target.closest('button,a,input,label,textarea,select,summary')&&!window.getSelection()?.toString())void open(x.id);
+      };
+      if(!manage){farbe(el,x.stand);teamTicker();}
+      if(typeof hzOrdnen==='function')hzOrdnen();
     };
     homeUid=uid;homeAt=Date.now();queuedHome=uid;
-    const cached=cachedStand(uid);
-    if(cached)show(cached);
     try{
       if(navigator.onLine){
         const latest=await rpc('p696_stand',{c:null});
         if(uid!==me()||queuedHome!==uid)return;
+        if(latest?.id&&latest.darf&&role()==='spieler'){
+          [latest.stand]=await Promise.all([rpc('p696_teamstand',{c:latest.id}).catch(()=>null),gemeinsamLaden(latest).catch(()=>{})]);
+          if(uid!==me()||queuedHome!==uid)return;
+        }
         show(latest);
         const apply=async(id,stand)=>{
           if(uid!==me()||queuedHome!==uid)return;
@@ -448,14 +475,15 @@
         if(current())void syncWatch(latest).catch(()=>{});
       }
     }
-    catch(e){homeAt=0;}finally{if(queuedHome===uid)queuedHome=null;}
+    catch(e){homeAt=0;if(uid===me())remove();}finally{if(queuedHome===uid)queuedHome=null;}
   }
   async function logout(uid){
     if(!uid)return;
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));}catch(e){}}
     forgetStand(uid);if(queuedHome===uid)queuedHome=null;
-    if(homeUid===uid){homeAt=0;homeUid='';}
-    const entry=document.getElementById('p696entry');if(entry?.dataset.owner===uid)entry.remove();
+    if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
+    if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop(true);
+    const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();
     if(lastReceipt?.owner===uid)lastReceipt=null;
     if(viewOwner===uid){
       openGeneration++;tabGeneration++;viewOwner=null;forgetFix();inputCache.clear();
@@ -469,7 +497,16 @@
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
-  if(typeof HZ_SICHT!=='undefined')for(const s of Object.values(HZ_SICHT))if(Array.isArray(s.a)&&!s.a.includes('p696entry'))s.a.push('p696entry');
+  if(typeof HZ_SICHT!=='undefined'){
+    for(const key of ['spieler','spielermin']){
+      const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');
+    }
+    const b=HZ_SICHT.leitung?.b;if(b&&!b.includes('p696verwaltung'))b.push('p696verwaltung');
+  }
+  const recheckHome=()=>{homeAt=0;void home();};
+  window.addEventListener('offline',recheckHome);
+  window.addEventListener('online',recheckHome);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){recheckHome();void liveKilometer();}});
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}
   if(location.hash==='#project696')setTimeout(()=>open(),0);
   return {open,home,logout};

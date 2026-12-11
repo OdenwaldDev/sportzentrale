@@ -477,7 +477,7 @@ const mt100Tag = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''
 /* ---------- Die beiden Rollen überall bekannt machen ---------- */
 try{
   SVB.ROLE_T.spieler = 'Spieler'; SVB.ROLE_T.helfer = 'Helfer';
-  SV_ROLE_INFO.spieler = { t:'Spieler', d:'Für Spieler der Ersten und Zweiten', yes:['Termine und Zusagen', 'Eigenes Spielerkonto', 'Meine Mannschaft: Kader, Spiele, Tabelle (nur ansehen)'], no:['Scouting, Kaderplanung, Bewertungen', 'Trainerbereich, Verletzungen, Kontaktdaten'] };
+  SV_ROLE_INFO.spieler = { t:'Spieler', d:'Für Spieler mit einem Kaderplatz', yes:['Termine und Zusagen', 'Die eigene Mannschaft im Überblick', 'Laufchallenge für freigeschaltete Mannschaften'], no:['Scouting, Kaderplanung, Bewertungen', 'Trainerbereich, Verletzungen, Kontaktdaten'] };
   SV_ROLE_INFO.helfer = { t:'Helfer', d:'Für Helferinnen und Helfer', yes:['Termine', 'Eigene Einsätze'], no:['Scouting, Kader, Mannschaften', 'Verwaltung'] };
   ['spieler', 'helfer'].forEach(r => { if(!SV_ROLES.includes(r)) SV_ROLES.push(r); if(!SV_VORSTAND_INVITE.includes(r)) SV_VORSTAND_INVITE.push(r); });
 }catch(e){ console.warn('Rollen', e); }
@@ -527,7 +527,7 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
   if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
-  const name = d.team === '2' ? '2. Mannschaft' : '1. Mannschaft';
+  const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Meine Mannschaft';
   const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span></div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
@@ -599,6 +599,7 @@ try{ if(document.readyState === 'loading') document.addEventListener('DOMContent
 
 /* ---------- Beim Start: wer Spieler ist, bekommt Mannschaft in Navigation und Startseite ---------- */
 async function mt100Start(){ try{ await mt100Laden(); if(!mt100Darf()) return;
+    if(typeof svMinimal==='function' && svMinimal() && typeof hzOrdnen==='function') hzOrdnen();
     Object.keys(HT_ROLLE).forEach(r => { const z = HT_ROLLE[r].z; if(!z.includes('meinteam')){ const i = z.indexOf('spielerkonto'); z.splice(i < 0 ? 0 : i + 1, 0, 'meinteam'); } });
     try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){}
     try{ if(typeof svCurTab === 'function' && svCurTab() === 'home' && typeof htRender === 'function') htRender(); }catch(e){}

@@ -1,3 +1,62 @@
+  const kidsN = k => (box._kids ? box._kids(k) : 1);
+  rs.addEventListener('change', sync);
+  if(d0 && R80_FROLLE[d0]){ rs.value = d0; rs.dispatchEvent(new Event('change')); } else sync();
+}
+{ const _ar = svAdminRender; svAdminRender = async function(){ const r = await _ar.apply(this, arguments); try{ r80InvFRolle(); }catch(e){ console.warn('Funktionsrollen', e); } return r; }; }
+// Team-Liste: Rollenauswahl je Person mit den Funktionsrollen; Gast mit Funktionen zeigt die höchste Stufe
+async function r80TeamFRolle(L){
+  const P = document.getElementById('panel-admin'); if(!P || !isAdmin()) return; R80_LF = L || [];
+  P.querySelectorAll('select[data-role]').forEach(s => {
+    const u = (SV_USERS || []).find(x => x.id === s.dataset.role); if(!u) return;
+    const F = (L || []).filter(x => x.user_id === u.id && x.stufe !== 'aus'), cur = u.role === 'viewer' ? r80HoechsteStufe(F) : null;
+    if(!s.querySelector('optgroup')){ const alt = s.innerHTML;
+      s.innerHTML = `<optgroup label="Rolle">${alt}</optgroup>${r80FOpts()}`;
+      const orig = s.onchange; s.onchange = async function(){
+        const wahl = s.value, nm = u.name || u.email || 'Die Person', F = (R80_LF || []).filter(x => x.user_id === u.id && x.stufe !== 'aus'), cur = u.role === 'viewer' ? r80HoechsteStufe(F) : null;
+        if(!wahl.startsWith('f:')){
+          // Gast mit Funktionen auf eine echte Rolle: Funktionen auf Wunsch mit entfernen
+          if(F.length && !confirm(nm + ' hat Funktionen in ' + F.length + (F.length === 1 ? ' Bereich' : ' Bereichen') + '. Wenn du weitermachst, werden sie entfernt und es gilt nur die Rolle „' + ((SV_ROLE_INFO[wahl] || {}).t || wahl) + '“. Weiter?')){ s.value = cur || u.role; return; }
+          if(F.length){ for(const x of F){ try{ await SVB.sb.rpc('admin_funktion_set', { p_user:u.id, p_bereich:x.bereich, p_stufe:null }); }catch(e){} } }
+          if(wahl === u.role){ kToast('✓ ' + nm + ' ist jetzt ' + ((SV_ROLE_INFO[wahl] || {}).t || wahl)); return svAdminRender(true); }
+          return orig && orig.apply(this, arguments); }
+        if(u.role !== 'viewer' && !confirm(nm + ' verliert die Rolle „' + ((SV_ROLE_INFO[u.role] || {}).t || u.role) + '“ und bekommt nur noch die Bereiche, die du gleich wählst. Weiter?')){ s.value = cur || u.role; return; }
+        try{ if(u.role !== 'viewer'){ const { error } = await SVB.sb.rpc('admin_update', { p_id:u.id, p_role:'viewer', p_active:null, p_name:null }); if(error) throw error; u.role = 'viewer'; }
+          kToast(R80_FROLLE[wahl] + ': jetzt die Bereiche wählen und dort „' + R80_STUFE_T[wahl.slice(2)] + '“ einstellen');
+          R80_NACH_DLG = true; await svrPerson(u.id);
+        }catch(e){ kToast('⚠️ ' + String(e.message || e)); svAdminRender(true); } }; }
+    if(cur) s.value = cur;
+  });
+}
+// Einladungstext nennt die Funktionsrolle, nicht „Gast“
+let R80_FR_LETZTE = null;
+{ const _lb = svLinkBox; svLinkBox = function(link, name, role, kind){ const fr = R80_FR_LETZTE; R80_FR_LETZTE = null;
+  if(!fr || role !== 'viewer') return _lb.apply(this, arguments);
+  const I = SV_ROLE_INFO.viewer, t = I.t; I.t = fr; try{ return _lb.apply(this, arguments); } finally { I.t = t; } }; }
+let R80_NACH_DLG = false;
+let R80_LF = [];
+
+/* =====================================================================
+   Beta 0.83 · Verbesserungen von Julian für die Mannschaft
+   1. Nachname: Spielerauswahl (Verletzung, Training, Abwesenheit, Material) aus der aktuellen Spielerliste, nach Nachname.
+      Spielerliste lässt sich nach Nachname sortieren (Kopf „Spieler“ oder Knopf über der Liste).
+   2. Spalte „Verfügbar“: nur das Stichwort der Verletzung, der ganze Text als Tooltip.
+   3. Verletzungen und Abwesenheiten zeigen nur die gewählte Mannschaft (bei der Zweiten keine Spieler der Ersten).
+   4. Reiter „Veranstaltungen“ für 1. und 2. Mannschaft: Weihnachtsfeier, Abschlussfahrt … als Termin der Mannschaft.
+   ===================================================================== */
+
+/* ---------- 1. Nachname ---------- */
+function svNachname(n){ const t = String(n || '').trim().split(/\s+/).filter(Boolean); return t.length > 1 ? t[t.length - 1] : (t[0] || ''); }
+function svNachCmp(a, b){ return svNachname(a && a.name).localeCompare(svNachname(b && b.name), 'de') || String(a && a.name || '').localeCompare(String(b && b.name || ''), 'de'); }
+
+// Spielerliste: Sortierung über der Liste umschalten (auch am Handy, wo es keinen Tabellenkopf gibt)
+{ const _ar81 = mnAfterRender; mnAfterRender = function(v){ const r = _ar81.apply(this, arguments);
+  try{ if(v !== 'players') return r; const B = document.getElementById('trBody'); if(!B || B.querySelector('.s81-sort')) return r;
+    const S = MN.sp || {}, nach = S.sort === '_nach';
+    const d = document.createElement('div'); d.className = 's81-sort'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Sortieren');
+    d.innerHTML = `<span>Sortieren</span><button type="button" data-s81="pos" aria-pressed="${!S.sort}" class="${!S.sort ? 'on' : ''}">Position</button><button type="button" data-s81="_nach" aria-pressed="${nach}" class="${nach ? 'on' : ''}">Nachname${nach && S.dir < 0 ? ' Z bis A' : ' A bis Z'}</button>`;
+    const leiste = B.querySelector('.k1-leiste'); if(leiste) leiste.after(d); else B.prepend(d);
+    d.querySelectorAll('[data-s81]').forEach(b => b.onclick = () => { const k = b.dataset.s81;
+      if(k === 'pos'){ S.sort = null; S.dir = 1; } else if(S.sort === '_nach'){ S.dir *= -1; } else { S.sort = '_nach'; S.dir = 1; }
       MN.sp = S; trRender(); }); }catch(e){ console.warn('Sortieren 0.83', e); }
   return r; }; }
 
