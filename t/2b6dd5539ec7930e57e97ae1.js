@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.253',v:'0.99.253',datum:'2026-12-11',titel:'Die Zeltkasse für den Abverkauf',kurz:'Am Verkaufsstand kannst du Artikel mit der Handykamera scannen und den Verkauf direkt buchen.',punkte:[{ic:'i',t:'Verkaufst du zusammen mit einem Partner, seht ihr über denselben Kassenlink, wie viele Artikel noch da sind.'}]},
   {id:'0.99.252',v:'0.99.252',datum:'2026-12-11',titel:'Die App aktualisiert sich im Hintergrund',kurz:'Du kannst die App während des Downloads weiter nutzen. Ein kurzer Hinweis zeigt dir, wenn die neue Version läuft.',punkte:[]},
   {id:'0.99.251',v:'0.99.251',datum:'2026-12-11',titel:'Gemeinsam über Zugangsanfragen entscheiden',kurz:'Die Abteilungsleitung sieht dieselben offenen Anfragen. Sobald jemand entscheidet, verschwindet die Anfrage bei den anderen.',punkte:[{ic:'i',r:'admin',t:'Beim Gegenzeichnen einer Fit-Inn-Spieleranmeldung wird der Vereinszugang nochmals geprüft.'}]},
   {id:'0.99.250',v:'0.99.250',datum:'2026-12-11',titel:'Ein Link für den Spielerzugang',kurz:'Über /test können Spieler ihren Zugang anfragen. Die Abteilungsleitung prüft die Anfrage und ordnet sie dem Kader zu.',punkte:[{ic:'i',r:'admin',t:'Offene Anfragen findest du unter Nutzer & Rollen.'}]},
