@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.251', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.252', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -670,7 +670,7 @@ function appInit(){
     document.getElementById('appRefresh').onclick=()=>{ if(SYNC_ST==='pending'){kToast('Wird noch gespeichert: gleich nochmal');return;} _appNew=_appNew||String(Date.now()); appReload(); };
     document.getElementById('appShareTop').onclick=appShare;
   }
-  if(/[?&]v=/.test(location.search)){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
+  if(/[?&]v=/.test(location.search)){ try{ const url=new URL(location.href); url.searchParams.delete('v'); history.replaceState(history.state,'',url); }catch(e){} }
   const h=(location.hash||'').slice(1); if(/^[a-z]+$/.test(h)&&document.getElementById('panel-'+h)){ try{goTab(h);}catch(e){} }
   renderAppInstall();
   appRegisterSW();

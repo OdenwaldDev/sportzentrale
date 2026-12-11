@@ -611,6 +611,179 @@ const svnLs=(k,v)=>{ try{ if(v===undefined)return localStorage.getItem(k); if(v=
 if(SVN.nativ){
   document.documentElement.classList.add('nativ','nativ-'+SVN.plattform);
 
-  // ---------- Updates in der Store-App (Beta 0.65) ----------
-  // Die Dateien liegen in der App selbst. Neue Versionen holt der Capgo-Updater still im Hintergrund (Funktion app-ota),
-  // sie gelten ab dem nächsten Öffnen. Service Worker und version.json-Abfrage der Web-App sind hier aus.
+  // Capgo läuft schon am Anmeldebildschirm. Die Store-App braucht keinen Web-Service-Worker.
+  appRegisterSW=function(){};
+  appCheckUpdate=async function(){ await SVB.nativUpdatePruefen?.(); return null; };
+
+  // ---------- Mitteilungen über APNs/FCM ----------
+  const PN=()=>SVN.plug.PushNotifications;
+  svPushState=async function(){ const P=PN(); if(!P)return 'unsupported';
+    try{ const p=await SVB.pushGeraet.begrenzt(P.checkPermissions(),4000); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'unknown'; }
+    const t=svnLs('sv_push_token'); if(!t||SVB.pushGeraet.gesperrt())return 'off';
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
+    try{ const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_native').select('token').eq('token',t).eq('user_id',konto.uid).maybeSingle(),6000); if(error||!svPushGueltig(konto))return 'unknown'; return data?'on':'off'; }catch(e){ return 'unknown'; } };
+  svPushOn=async function(hilfe=true){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return false;
+    let p=await P.checkPermissions();
+    if(!svPushGueltig(konto))return false;
+    if(p.receive!=='granted'&&p.receive!=='denied')p=await P.requestPermissions();
+    if(p.receive!=='granted'){ if(hilfe&&p.receive==='denied')svPushHelp('denied'); return false; }
+    if(!svPushGueltig(konto))return false;
+    if(!await SVB.pushGeraet.vorbereiten(konto))return false;
+    const listener=[];
+    let timer;
+    let token;
+    try{
+      let empfangen,fehler;
+      const antwort=new Promise((resolve,reject)=>{empfangen=resolve;fehler=reject;});
+      listener.push(await P.addListener('registration',r=>empfangen(r.value)));
+      listener.push(await P.addListener('registrationError',()=>fehler(new Error('Anmelden für Mitteilungen fehlgeschlagen'))));
+      token=await Promise.race([antwort,Promise.resolve(P.register()).then(()=>antwort),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')),15000);
+      })]);
+    }finally{
+      clearTimeout(timer);
+      for(const eintrag of listener){try{await eintrag?.remove();}catch(e){}}
+    }
+    if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,token);return false;}
+    const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
+      {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
+    if(!erledigt)return false;
+    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
+    return true; };
+  // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
+  // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
+  // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
+  try{ const P=PN(); if(P){ SVB.nativePushOeffnen=a=>{ try{
+      const d=(a&&a.notification&&a.notification.data)||{}; const act=String((a&&a.actionId)||'');
+      const w=act==='SVBC_JA'?'ja':act==='SVBC_NEIN'?'nein':null;
+      if(w&&d.frage&&typeof svZiel==='function'){ svZiel('frage='+String(d.frage)+':'+w,'push'); return; }
+      const u=d.url||''; const h=String(u).replace(/^\.\//,'');
+      if(/^#(?:frage|fitinn)=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
+      if(/^#meldung=[\d,]+$/.test(h)&&typeof svZiel==='function'){ try{ if(typeof svzMerkzettel==='function')svzMerkzettel(); }catch(x){} svZiel(h.slice(1),'push'); }
+      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }; if(SVB.nativePushWartet){ const a=SVB.nativePushWartet; delete SVB.nativePushWartet; setTimeout(()=>SVB.nativePushOeffnen(a),0); } } }catch(e){}
+
+  // ---------- Teilen und Tippen ----------
+  const SH=SVN.plug.Share;
+  if(SH&&SH.share){ const alt=navigator.share&&navigator.share.bind(navigator);
+    navigator.share=async d=>{ d=d||{}; if(d.files&&d.files.length){ if(alt)return alt(d); throw Object.assign(new Error('Dateien teilen geht hier nicht'),{name:'NotAllowedError'}); }
+      try{ await SH.share({title:d.title||'',text:d.text||'',url:d.url||undefined,dialogTitle:'Teilen'}); }catch(e){ if(/cancel/i.test(String(e&&e.message)))throw Object.assign(new Error('abgebrochen'),{name:'AbortError'}); throw e; } }; }
+  const HP=SVN.plug.Haptics;
+  if(HP&&typeof svHaptic==='function'){ svHaptic=function(kind){ try{ if((typeof sv43Reduced==='function'&&sv43Reduced())||(typeof sv43HapOn==='function'&&!sv43HapOn()))return;
+      if(kind==='success'||kind==='warn')HP.notification({type:kind==='success'?'SUCCESS':'WARNING'}); else HP.impact({style:kind==='medium'?'MEDIUM':'LIGHT'}); }catch(e){} }; }
+
+  // ---------- Entsperren mit Face ID oder Fingerabdruck ----------
+  const BIO=()=>SVN.plug.NativeBiometric;
+  async function svnBioVerfuegbar(){ try{ const B=BIO(); if(!B)return false; const r=await B.isAvailable(); return !!(r&&r.isAvailable); }catch(e){ return false; } }
+  async function svnEntsperren(){
+    if(svnLs('sv_bio')!=='an'||SVN.gesperrt)return; const B=BIO(); if(!B)return;
+    SVN.gesperrt=true; let w=document.getElementById('svnSperre');
+    if(!w){ w=document.createElement('div'); w.id='svnSperre'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true'); w.setAttribute('aria-label','App gesperrt');
+      w.innerHTML=`<div class="svn-sp"><img src="icon-192.png" alt="" width="72" height="72"><h2>Sportzentrale</h2><p>Zum Öffnen entsperren.</p><button type="button" class="btn" id="svnAuf">Entsperren</button></div>`;
+      document.body.appendChild(w); w.querySelector('#svnAuf').onclick=()=>pruefen(); }
+    w.hidden=false;
+    async function pruefen(){ try{ await B.verifyIdentity({reason:'Sportzentrale entsperren',title:'Sportzentrale',subtitle:'',description:''}); w.hidden=true; SVN.gesperrt=false; }catch(e){ /* bleibt gesperrt, Knopf erneut */ } }
+    pruefen();
+  }
+  const APP=SVN.plug.App;
+  try{ if(APP){ let weg=0; APP.addListener('appStateChange',s=>{ if(!s.isActive)weg=Date.now(); else if(weg&&Date.now()-weg>60000)svnEntsperren(); }); } }catch(e){}
+  // Android öffnet die App über eine Adresse: Knopf Ja oder Nein in der Mitteilung (#frage=<id>:ja), später auch Links von der Webseite
+  SVB.nativeLinkOeffnen=h=>svZiel(h,'push');
+  if(SVB.nativeLinkWartet){ const h=SVB.nativeLinkWartet; delete SVB.nativeLinkWartet; setTimeout(()=>SVB.nativeLinkOeffnen(h),0); }
+  // Eine Frage kommt an, während die App offen ist: gleich oben auf der Startseite zeigen
+  try{ const P=PN(); if(P)P.addListener('pushNotificationReceived',n=>{ try{ if(n&&n.data&&n.data.frage&&typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} }); }catch(e){}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>svnEntsperren()); else svnEntsperren();
+  SVN.bioVerfuegbar=svnBioVerfuegbar; SVN.entsperren=svnEntsperren;
+}
+
+// ---------- Mein Konto: Face ID (nur App) und Konto löschen (überall) ----------
+{ const _acc=svAccount; svAccount=function(){ const r=_acc.apply(this,arguments); setTimeout(svnKonto,0); return r; }; }
+async function svnKonto(){
+  const M=document.getElementById('modal'); if(!M||M.querySelector('#svnLoeschSek'))return;
+  const app=[...M.querySelectorAll('.editsec')].find(s=>/^App/.test((s.querySelector('h4')||{}).textContent||''));
+  if(SVN.nativ&&SVN.bioVerfuegbar&&await SVN.bioVerfuegbar()&&!M.querySelector('#svnBio')){
+    const d=document.createElement('label'); d.className='ap-sw'; d.innerHTML=`<input type="checkbox" id="svnBio"${svnLs('sv_bio')==='an'?' checked':''}><span><b>Mit Face ID oder Fingerabdruck sperren</b><small>Nach einer Minute im Hintergrund fragt die App beim Öffnen danach.</small></span>`;
+    (app||M).appendChild(d); d.querySelector('input').onchange=e=>svnLs('sv_bio',e.target.checked?'an':'aus'); }
+  const s=document.createElement('div'); s.className='editsec'; s.id='svnLoeschSek';
+  s.innerHTML=`<h4>Konto löschen</h4><p class="note">Löscht dein Konto und deine Anmeldung dauerhaft. Was du für den Verein eingetragen hast (zum Beispiel Trainings oder Aufgaben), bleibt ohne deinen Namen erhalten.</p>
+    <button type="button" class="btn ghost svn-rot" id="svnLoesch">${SVI('trash')} Konto löschen …</button>`;
+  M.appendChild(s); s.querySelector('#svnLoesch').onclick=svnLoeschenDialog;
+}
+function svnLoeschenDialog(){
+  const M=svModal(`<div class="og-form"><h2>Konto wirklich löschen?</h2>
+    <p>Das lässt sich nicht rückgängig machen. Du wirst abgemeldet und kannst die Sportzentrale erst wieder nutzen, wenn dich jemand neu einlädt.</p>
+    <label class="svn-best"><span>Zur Bestätigung <b>LÖSCHEN</b> eingeben</span><input id="svnBest" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <p class="note" id="svnFehler" role="alert" hidden></p>
+    <div class="btnrow sbact"><button type="button" class="btn svn-rotvoll" id="svnJa" disabled>Konto löschen</button><button type="button" class="btn ghost" id="svnNein">Abbrechen</button></div></div>`);
+  const i=M.querySelector('#svnBest'), ja=M.querySelector('#svnJa'), f=M.querySelector('#svnFehler');
+  i.oninput=()=>{ ja.disabled=i.value.trim().toUpperCase()!=='LÖSCHEN'; };
+  M.querySelector('#svnNein').onclick=()=>closeOverlay();
+  ja.onclick=async()=>{ ja.disabled=true; ja.textContent='Wird gelöscht …'; f.hidden=true;
+    try{ const {data,error}=await SVB.sb.functions.invoke('admin-users',{body:{action:'selbst_loeschen',bestaetigung:'LÖSCHEN',app_url:typeof svBasis==='function'?svBasis():''}});
+      let msg=data&&data.error; if(error&&!msg){ try{ msg=(await error.context.json()).error; }catch(x){} }
+      if(error||!data||!data.ok)throw new Error(msg||'Das Konto konnte gerade nicht gelöscht werden.');
+      try{ await SVB.vorPushAbmeldung(svPushUid(),{nurLokal:true}); }catch(x){}
+      try{ await SVB.sb.auth.signOut(); }catch(x){}
+      try{ localStorage.clear(); sessionStorage.clear(); }catch(x){}
+      svModal('<div class="og-form"><h2>Dein Konto ist gelöscht</h2><p>Danke für deine Zeit im Team.</p></div>');
+      setTimeout(()=>location.reload(),2500);
+    }catch(e){ f.textContent=e.message||String(e); f.hidden=false; ja.disabled=false; ja.textContent='Konto löschen'; } };
+  setTimeout(()=>i.focus(),60);
+}
+
+(function(){ try{ const s=document.createElement('style'); s.id='svm60css'; s.textContent="/* Store-Apps: Sperrbildschirm, Konto löschen */\n#svnSperre{position:fixed;inset:0;z-index:2147483000;background:#05070c;display:grid;place-items:center;padding:24px;padding-top:max(24px,env(safe-area-inset-top))}\n#svnSperre[hidden]{display:none!important}\n.svn-sp{display:grid;justify-items:center;gap:12px;text-align:center;color:#eef2f8}\n.svn-sp img{border-radius:22.37%}\n.svn-sp h2{margin:6px 0 0;font-size:22px;font-weight:750;letter-spacing:-.02em}\n.svn-sp p{margin:0;color:#a2acbf;font-size:15px}\n.svn-sp .btn{min-width:200px;min-height:48px;margin-top:10px}\n.btn.svn-rot{color:#f87171!important;border-color:color-mix(in srgb,#f87171 40%,transparent)!important}\nhtml[data-theme=\"hell\"] .btn.svn-rot{color:#b91c1c!important}\n.btn.svn-rotvoll{background:#dc2626!important;color:#fff!important;border-color:transparent!important}\n.btn.svn-rotvoll:disabled{opacity:.45}\n.svn-best{display:grid;gap:6px;margin:14px 0 4px;font-size:14px}\n.svn-best input{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:16px;letter-spacing:.06em}\n/* In der App: kein Hinweis „zum Homescreen hinzufügen“ */\nhtml.nativ .installcard,html.nativ #appInstall{display:none!important}\n"; document.head.appendChild(s); }catch(e){} })();
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);

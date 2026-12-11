@@ -169,6 +169,212 @@ function svPushGeraetErstellen(app){
   return {uid,gueltig,sitzung,rpc,offen,begrenzt,vorbereiten,anmelden,verwerfen,abmelden,auffrischen,zugangErledigt,gesperrt:()=>lesen(marke)?.an===false};
 }
 
+// Capgo verwaltet Download, Prüfsumme und Rollback. Die Web-Oberfläche kennt
+// den richtigen Zeitpunkt für den Wechsel, auch vor der ersten Anmeldung.
+function svNativUpdateStart(sv) {
+  const cap = window.Capacitor;
+  if (!cap?.isNativePlatform?.()) return;
+  const updater = cap.Plugins?.CapacitorUpdater;
+  if (!updater?.notifyAppReady || sv.nativUpdatePruefen) return;
+
+  const version = String(sv.cfg.build || '').replace(/^beta-/, '');
+  const neuer = (a, b) => /^\d+\.\d+\.\d+$/.test(a) &&
+    a.localeCompare(b || '0.0.0', 'en', {numeric: true}) > 0;
+  let bereit = false, aktiv = false, wechselt = false, wechselTimer, seit = 0;
+  let hinweis = false, fehlversuche = 0;
+
+  function zeigeHinweis() {
+    if (!hinweis || document.visibilityState !== 'visible') return;
+    hinweis = false;
+    sv.updateHinweis('beta-' + version);
+    try { localStorage.setItem('sv-nativ-update-stand', version); } catch (_) {}
+  }
+
+  function wechselVormerken(ms) {
+    clearTimeout(wechselTimer);
+    wechselTimer = setTimeout(uebernehmen, ms);
+  }
+
+  async function uebernehmen() {
+    if (!bereit || aktiv || wechselt || document.visibilityState !== 'visible') return;
+    aktiv = true;
+    try {
+      const paket = await updater.getNextBundle?.();
+      if (!paket?.id || !neuer(paket.version, version) ||
+          !['pending', 'success'].includes(paket.status)) return;
+      if (sv.updateSicher() !== true) { wechselVormerken(2500); return; }
+      wechselt = true;
+      // getNextBundle liefert ausschließlich bereits entpackte und geprüfte Dateien.
+      await updater.reload();
+    } catch (_) {
+      if (wechselt && ++fehlversuche < 3) wechselVormerken(3000);
+      wechselt = false;
+    } finally { aktiv = false; }
+  }
+
+  function beiRueckkehr() {
+    if (document.visibilityState !== 'visible') return;
+    zeigeHinweis();
+    void uebernehmen();
+  }
+  async function pruefen() {
+    beiRueckkehr();
+    // Start und Rückkehr prüft Capgo selbst. Der zusätzliche Abruf ist für
+    // lange offene Sitzungen, manuelles Aktualisieren und wieder verfügbares Netz.
+    if (document.visibilityState !== 'visible' || Date.now() - seit < 30000 || navigator.onLine === false) return;
+    seit = Date.now();
+    try { await updater.triggerUpdateCheck?.(); } catch (_) {}
+  }
+  sv.nativUpdatePruefen = pruefen;
+
+  // Die Hülle würde sonst schon beim Wechsel zu WhatsApp eine geöffnete
+  // Unterschrift oder einen Lauf verwerfen. Ein echter Kaltstart bleibt möglich.
+  async function starten() {
+    try {
+      await updater.setMultiDelay?.({delayConditions: [{kind: 'kill'}]});
+    } catch (_) {}
+    try {
+      const result = await updater.notifyAppReady();
+      const paket = result?.bundle;
+      if (paket?.id && !['builtin','unknown'].includes(paket.id) && paket.version === version) {
+        let vorher;
+        try { vorher = localStorage.getItem('sv-nativ-update-stand'); } catch (_) {}
+        hinweis = neuer(version, vorher);
+      }
+      bereit = true;
+      beiRueckkehr();
+    } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', beiRueckkehr);
+  window.addEventListener('online', pruefen);
+  setInterval(pruefen, 5 * 60000);
+  try {
+    updater.addListener?.('updateAvailable', () => wechselVormerken(400))?.catch?.(() => {});
+    cap.Plugins.App?.addListener?.('appStateChange', state => { if (state.isActive) beiRueckkehr(); })?.catch?.(() => {});
+  } catch (_) {}
+  void starten();
+}
+
+// Wird schon am Anmeldebildschirm gestartet. Der Worker lädt die neue Fassung
+// parallel. Erst seine Bestätigung und ein sicherer Moment erlauben den Wechsel.
+function svWebUpdateErstellen(sv) {
+  if (!/^https?:$/.test(location.protocol) || window.Capacitor?.isNativePlatform?.()) return null;
+  const build = sv.cfg.build;
+  let sw;
+  try { sw = navigator.serviceWorker; } catch (_) {} // Einige private Browser sperren den Zugriff.
+  let workerGesperrt = false;
+  let lauf = null, anmeldung = null, workerPruefung = null, letztePruefung = 0, ergebnis = null;
+  let ziel = '', bestaetigt = '', bestaetiger = null, warten = 0, wechselt = false;
+  function neuer(a, b) {
+    if (!a || a === b) return false;
+    const teile = v => /^beta-(\d+)\.(\d+)\.(\d+)$/.exec(v)?.slice(1).map(Number);
+    const links = teile(a), rechts = teile(b);
+    if (!links || !rechts) return true;
+    const i = links.findIndex((zahl, index) => zahl !== rechts[index]);
+    return i >= 0 && links[i] > rechts[i];
+  }
+  function versuch() {
+    try { return JSON.parse(sessionStorage.getItem('svbcUpd') || '{}') || {}; } catch (_) { return {}; }
+  }
+  function registrieren() {
+    if (!sw) return Promise.resolve(null);
+    if (!anmeldung) anmeldung = sw.register('sw.js', {scope:'./', updateViaCache:'none'}).then(reg => {
+      workerGesperrt = false;
+      return reg;
+    }).catch(error => {
+      anmeldung = null;
+      workerGesperrt = !sw.controller && ['SecurityError','NotSupportedError'].includes(error?.name);
+      if (workerGesperrt) versuchen();
+      return null;
+    });
+    return anmeldung;
+  }
+  function versuchen() {
+    clearTimeout(warten);
+    if (wechselt || !ziel || (sw && (!workerGesperrt || sw.controller) && (bestaetigt !== ziel || bestaetiger !== sw.controller))) return;
+    if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
+    if (!sv.updateSicher()) { sv.updateWartet?.(ziel, false); warten = setTimeout(versuchen, 2500); return; }
+    const s = versuch(), n = s.build === ziel ? Number(s.n || 0) + 1 : 1;
+    if (n > 2) { sv.updateWartet?.(ziel, true); return; }
+    try {
+      sessionStorage.setItem('svbcUpd', JSON.stringify({build:ziel, n, von:build}));
+    } catch (_) { return; } // Ohne sitzungsfesten Zähler nur beim nächsten regulären Öffnen wechseln.
+    sv.vorWebUpdate?.();
+    wechselt = true;
+    location.reload(); // Behält Einladungsparameter, Push-Ziel und Browserhistorie.
+  }
+  function bereit(worker, stand) {
+    if (!worker || worker !== sw?.controller || typeof stand !== 'string') return;
+    bestaetiger = worker;
+    bestaetigt = stand;
+    if (neuer(stand, build) && (!ziel || neuer(stand, ziel))) ziel = stand;
+    versuchen();
+  }
+  function standErfragen() {
+    const worker = sw?.controller;
+    if (!worker || typeof MessageChannel !== 'function') return;
+    const kanal = new MessageChannel();
+    const timer = setTimeout(() => kanal.port1.close(), 2000);
+    kanal.port1.onmessage = e => {
+      clearTimeout(timer);
+      kanal.port1.close();
+      bereit(worker, e.data?.svbcNeu);
+    };
+    try { worker.postMessage({svbcStand:true}, [kanal.port2]); }
+    catch (_) { clearTimeout(timer); kanal.port1.close(); kanal.port2.close(); }
+  }
+  function workerAktualisieren() {
+    if (!sw || workerPruefung) return;
+    workerPruefung = registrieren().then(reg => reg?.update()).catch(() => {}).finally(() => { workerPruefung = null; });
+  }
+  function pruefen(sofort = false) {
+    if (navigator.onLine === false) return Promise.resolve(null);
+    if (lauf) return lauf;
+    if (!sofort && Date.now() - letztePruefung < 3000) { versuchen(); return Promise.resolve(ergebnis); }
+    letztePruefung = Date.now();
+    workerAktualisieren();
+    standErfragen();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6500);
+    lauf = (async () => {
+      const r = await fetch('version.json?t=' + letztePruefung, {cache:'no-store',signal:controller.signal});
+      if (!r.ok) return null;
+      const stand = (await r.json()).build;
+      if (typeof stand !== 'string' || !stand) return null;
+      if (neuer(stand, build) && (!ziel || neuer(stand, ziel))) ziel = stand;
+      versuchen();
+      return !!ziel;
+    })().catch(() => null).then(result => (ergebnis = result)).finally(() => { clearTimeout(timer); lauf = null; });
+    return lauf;
+  }
+  function nochmal() {
+    try { if (versuch().n >= 2) sessionStorage.removeItem('svbcUpd'); } catch (_) {}
+    void pruefen(true);
+    versuchen();
+  }
+  let gemeldet = false;
+  function gestartet() {
+    if (gemeldet) return;
+    gemeldet = true;
+    try {
+      const s = versuch(), gesehen = localStorage.getItem('svbcWebGestartet');
+      if (!gesehen || neuer(build, gesehen)) localStorage.setItem('svbcWebGestartet', build);
+      if (s.build === build) sessionStorage.removeItem('svbcUpd');
+      if ((s.build === build && s.von && s.von !== build) || (gesehen && neuer(build, gesehen))) sv.updateHinweis(build);
+    } catch (_) {}
+    versuchen();
+  }
+  sw?.addEventListener('controllerchange', standErfragen);
+  sw?.addEventListener('message', e => bereit(e.source, e.data?.svbcNeu));
+  window.addEventListener('online', () => pruefen(true));
+  window.addEventListener('focus', () => pruefen());
+  window.addEventListener('pageshow', () => pruefen());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefen(); });
+  setInterval(() => { if (!document.hidden) pruefen(); }, 5 * 60 * 1000);
+  setTimeout(pruefen, 0);
+  return {pruefen, registrieren, versuchen, gestartet, nochmal, get ziel() { return ziel; }};
+}
+
 /* =====================================================================
    SV/BSC Scout · Zugang: Anmeldung, Einladung, Laden der geschützten Daten
    Die öffentliche Seite enthält KEINE Spielerdaten. Erst nach erfolgreicher
@@ -216,7 +422,7 @@ async function keepNow(){ try{ const {data:{session}}=await sb.auth.getSession()
 async function ensureSession(){ const {data:{session}}=await sb.auth.getSession(); if(session)return true; if(!KEEP)return false; const {error}=await sb.auth.setSession(KEEP); return !error; }
 
 /* ---------- kleine Helfer ---------- */
-function showCard(){ gwClose(); load.classList.add('hide'); card.style.display=''; }
+function showCard(){ gwClose(); load.classList.add('hide'); card.style.display=''; SV.webUpdate?.gestartet(); }
 function loading(txt,pct){
   gwClose(); load.classList.remove('hide'); card.style.display='none';
   load.querySelector('p').textContent=txt||'';
@@ -661,56 +867,6 @@ function viewBlocked(kind){
   showCard(); document.getElementById('gOut').onclick=()=>SV.signOut();
 }
 
-/* ---------- Immer die neueste Version, noch vor dem Start (Beta 0.99.44) ----------
-   Albert, 15.11.2026: „Das Allererste muss sein: Ist die App noch aktuell? Keiner soll mit der alten App rumrennen.“
-   Bisher prüfte erst die fertig gestartete App (svm35.js) und lud dann neu: Die alte Fassung lief also erst einmal an.
-   Beim normalen Start läuft die Prüfung vor dem Laden der App. Eine Mitteilung öffnet zuerst ihr Ziel:
-   1) version.json sagt, welcher Stand der neueste ist. Ist diese Seite älter (sie kam nach 4 s Wartezeit aus dem
-      Speicher), wird einmal neu geladen.
-   2) Der Service Worker der neuen Version setzt app.js aus den geänderten Stücken zusammen (sw.js, tools/teile.py).
-      Darauf wird gewartet, sonst holte die Seite die ganze Datei doch wieder aus dem Netz.
-   Ohne Netz oder wenn das Netz zu langsam ist, startet die App mit dem gespeicherten Stand: Am Sportplatz im Funkloch
-   muss sie laufen. svm35.js prüft danach weiter und lädt neu, sobald es geht. */
-let _svAkt=null;
-function svAktuellStart(){
-  if(_svAkt)return _svAkt;
-  _svAkt=(async()=>{
-    if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return 'ohne-netz';
-    // In der Store-App holt der Updater der Hülle die neue Fassung (app-ota): keine eigene Abfrage, kein Service Worker
-    try{ const C=window.Capacitor; if(C&&C.isNativePlatform&&C.isNativePlatform())return 'huelle'; }catch(e){}
-    const zeit=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
-    let reg=null; try{ reg=navigator.serviceWorker?await zeit(navigator.serviceWorker.getRegistration(),1500):null; }catch(e){ reg=null; }
-    const sw=reg?zeit(reg.update().then(()=>1).catch(()=>null),6000):Promise.resolve(null);   // läuft schon, während version.json geholt wird
-    const v=await zeit(fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),3000);
-    const neu=v&&typeof v.build==='string'&&v.build&&CFG.build&&v.build!==CFG.build?v.build:'';
-    if(pushBeimStart)return 'mitteilung';
-    if(neu){
-      let s={}; try{ s=JSON.parse(sessionStorage.getItem('svbcUpd')||'{}')||{}; }catch(e){ s={}; }
-      const n=s.build===neu?(s.n||0)+1:1;
-      if(n<=2){   // höchstens zweimal, dann lieber mit dem alten Stand starten als im Kreis laden
-        try{ sessionStorage.setItem('svbcUpd',JSON.stringify({build:neu,n,von:CFG.build})); sessionStorage.setItem('svbcReloadFor',neu); }catch(e){}
-        loading('Neue Version wird geladen …'); await sw;
-        if(pushBeimStart)return 'mitteilung';
-        location.replace(location.pathname+'?v='+encodeURIComponent(neu)+location.hash);
-        return new Promise(()=>{});   // der Start hält hier an, die Seite lädt neu
-      }
-    }
-    await sw;
-    if(pushBeimStart)return 'mitteilung';
-    try{
-      const w=reg&&(reg.installing||reg.waiting);
-      if(w&&w.state!=='activated'&&w.state!=='redundant'){
-        loading('Neue Version wird geladen …');
-        await zeit(new Promise(r=>{ w.addEventListener('statechange',()=>{ if(w.state==='activated'||w.state==='redundant')r(1); }); }),25000);
-        if(navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==reg.active)
-          await zeit(new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',()=>r(1),{once:true})),3000);
-      }
-    }catch(e){}
-    return neu?'alt':'aktuell';
-  })().catch(()=>'fehler');
-  return _svAkt;
-}
-
 /* ---------- Ablauf ---------- */
 async function enter(opts){
   loading('Anmelden …');
@@ -836,7 +992,6 @@ async function fitStart(ziel){
     SV.fitinnDirekt=true;gate.classList.add('fit-direkt');
     const c=window.Capacitor;
     if(c?.isNativePlatform?.()){
-      void c.Plugins?.CapacitorUpdater?.notifyAppReady?.().catch(()=>{});
       if(ls.get('sv_bio')==='an'){
         try{await c.Plugins.NativeBiometric.verifyIdentity({reason:'Sportzentrale entsperren',title:'Sportzentrale'});}
         catch(e){fitFehler('Entsperre die Vereins-App, um die Teilnahme anzusehen.');return true;}
@@ -904,14 +1059,13 @@ async function loadAndStart(){
   }
   if(!ds){ viewLogin('Keine Verbindung. Für den ersten Start auf diesem Gerät wird Internet gebraucht.','err'); return; }
   window.__SVBC_DATA=ds.body; window.__SVBC_USER=SV.profile; window.__SVBC_DSVER=ds.version;
-  if(!SV.offline&&!pushBeimStart)await svAktuellStart();
   // Der erste Tabwechsel ersetzt beim Start den Hash. Dem Router das Ziel einmal direkt übergeben.
   if(pushBeimStart)SV.startMitteilung=pushHash(fitStartZiel);
   loading('App wird gestartet …',100);
   document.body.classList.add('role-'+SV.profile.role);
   if(!(SV.profile.role==='admin'||SV.profile.role==='vorstand'||SV.profile.role==='planer'||SV.profile.role==='trainer'))document.body.classList.add('ro');
   const s=document.createElement('script'); s.src='app.js?v='+encodeURIComponent(CFG.build||'');
-  s.onload=()=>{ document.body.classList.remove('gated'); gate.classList.add('done'); setTimeout(()=>{ gate.style.display='none'; },600); };
+  s.onload=()=>{ document.body.classList.remove('gated'); gate.classList.add('done'); SV.webUpdate?.gestartet(); setTimeout(()=>{ gate.style.display='none'; },600); };
   s.onerror=()=>{ viewLogin('Die App konnte nicht geladen werden. Bitte neu laden.','err'); };
   document.body.appendChild(s);
 }
@@ -957,8 +1111,27 @@ sb.auth.onAuthStateChange((ev,s)=>{
   void Promise.allSettled([IDB.clear(),challenge,SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).then(()=>location.replace(location.pathname));
 });
 
+// Der Anmeldebildschirm fokussiert das erste Feld selbst. Erst eine Eingabe,
+// ein laufender Dialog oder eine echte Anmeldung hält die Übernahme auf.
+SV.updateSicher=()=>{
+  if(document.visibilityState!=='visible'||window.__svbcOut||SV.fitinnDirekt)return false;
+  if(gate.classList.contains('done'))return typeof appSafeToReload==='function'&&appSafeToReload();
+  const login=card.querySelector('#gLogin');
+  if(pushBeimStart||!login||!login.getClientRects().length||card.querySelector('button:disabled'))return false;
+  return Array.from(login.querySelectorAll('input')).every(el=>el.value===el.defaultValue);
+};
+SV.updateHinweis=version=>{
+  if(document.getElementById('svUpdateHinweis'))return;
+  const el=document.createElement('div');
+  el.id='svUpdateHinweis'; el.setAttribute('role','status');
+  el.textContent='Aktualisiert auf '+String(version).replace(/^beta-/,'Beta ');
+  document.body.append(el); setTimeout(()=>el.remove(),4500);
+};
+SV.webUpdate=svWebUpdateErstellen(SV);
+
 /* ---------- Start: Links aus Einladungen / E-Mails auswerten ---------- */
 (async function start(){
+  svNativUpdateStart(SV);
   const h=new URLSearchParams(location.hash.slice(1)), q=new URLSearchParams(location.search);
   const clean=()=>{ try{ history.replaceState(null,'',location.pathname); }catch(e){} };
   try{
