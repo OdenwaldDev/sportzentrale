@@ -722,7 +722,7 @@ function viewDanke(){
     ${handSvg('danke',{delay:.5,dauer:1,schritt:.16,label:'Danke'})}
     <p class="gw-gross">Vielen Dank für deine Angaben${GWD.vor?', '+esc(GWD.vor):''}.</p>
     <p class="gw-t">Deine Anfrage wird jetzt überprüft. Das dauert meistens nicht lange.</p>
-    <div class="g-msg info show">Wir haben dir eine Mail an <b>${esc(GWD.email)}</b> geschickt. Tipp darin auf den Knopf und lege dein Passwort fest. Keine Mail da? Schau auch im Spam-Ordner nach, sie kommt von svbsc@kaderwerk.pro.</div>
+    <div class="g-msg info show">Prüfe das Postfach von <b>${esc(GWD.email)}</b> und den Spam-Ordner. Über den Link in der Mail legst du dein Passwort fest. Fehlt die Mail? <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang">Bei Albert nachfragen</a></div>
     <div class="g-form"><button class="g-btn alt" id="gCode2" type="button">${I('mail')} Lieber einen Code eingeben</button><button class="g-link" type="button" id="gBack">Zur Anmeldung</button></div>`;
   document.getElementById('gCode2').onclick=()=>{ const e=GWD.email; gwClose(); viewCode(e); };
   document.getElementById('gBack').onclick=()=>{ gwClose(); viewLogin(); };
@@ -730,8 +730,8 @@ function viewDanke(){
 
 function viewPostfach(email){
   card.innerHTML=`<h2>Schau in dein Postfach</h2>
-    <p class="sub">Wir haben dir eine Mail an <b style="color:#dbe3f0">${esc(email)}</b> geschickt. Tipp auf den Knopf darin, dann legst du dein Passwort fest.</p>
-    <div class="g-form"><div class="g-msg info show">Keine Mail da? Bitte auch im Spam-Ordner nachsehen. Sie kommt von svbsc@kaderwerk.pro.</div>
+    <p class="sub">Prüfe das Postfach von <b style="color:#dbe3f0">${esc(email)}</b>. Über den Link in der Mail legst du dein Passwort fest.</p>
+    <div class="g-form"><div class="g-msg info show">Keine Mail da? Schau auch im Spam-Ordner nach. Fehlt sie dort? <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang">Albert schreiben</a></div>
       <button class="g-btn alt" id="gCode2" type="button">${I('mail')} Lieber einen Code eingeben</button>
       <button class="g-link" type="button" id="gBack">← Zurück zur Anmeldung</button></div>`;
   showCard();
@@ -744,7 +744,7 @@ function viewWartet(prof){
   R.innerHTML=`${GW_PUNKTE(3)}<svg class="gw-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
     ${handSvg('danke',{delay:.4,dauer:1,schritt:.16,label:'Danke'})}
     <p class="gw-gross">Fast geschafft${vn?', '+esc(vn):''}!</p>
-    <p class="gw-t">Deine Anfrage liegt bei der Abteilungsleitung. Bei Spielern prüfen wir die Zuordnung zum Kader. Sobald dein Zugang freigegeben ist, bekommst du eine E-Mail.</p>
+    <p class="gw-t">Deine Anfrage liegt bei der Abteilungsleitung. Bei Spielern prüfen wir die Zuordnung zum Kader. Mit „Bin ich schon frei?“ kannst du den aktuellen Stand prüfen.</p>
     <div class="g-form"><button class="g-btn" id="gNochmal" type="button">Bin ich schon frei? ${I('chev')}</button>
       <button class="g-btn alt" id="gOut" type="button">${I('logout')} Abmelden</button></div>`;
   document.getElementById('gNochmal').onclick=async ev=>{ busy(ev.currentTarget,true,'Prüfen …'); await enter({}); };
@@ -1094,7 +1094,8 @@ SV.admin=async function(action,payload){
 SV.errText=errText; SV.isNet=isNet; SV.pwScore=pwScore;
 SV.passkey={geht:pkGeht,geraet:pkGeraet,fehler:pkFehler,merken:on=>ls.set('svbcPasskey',on?'1':null)};
 sb.auth.onAuthStateChange((ev,s)=>{
-  if(s)keepS(s);
+  if(ev==='SIGNED_OUT')KEEP=null;
+  else if(s)keepS(s);
   const prior=window.__SVBC_USER?.id||SV.profile?.id;
   if(SV.fitinnDirekt && (ev==='SIGNED_OUT' || (s && s.user.id!==SV.profile?.id))){
     card.replaceChildren();
@@ -1140,6 +1141,15 @@ SV.webUpdate=svWebUpdateErstellen(SV);
         const token_hash=h.get(tag); clean(); loading('Einladung wird geprüft …');
         const {data:vd,error}=await sb.auth.verifyOtp({token_hash,type});
         if(error || !vd?.session){
+          // Beim erneuten Öffnen eines verbrauchten Links gilt weiterhin der normale
+          // Sitzungscheck. Ein Link allein darf keine Sitzung oder Passwortänderung auslösen.
+          const adresse=h.get('e')?.trim().toLowerCase();
+          if(tag!=='recovery' && adresse){
+            const {data:bestand}=await sb.auth.getSession();
+            if(bestand?.session?.user?.email?.toLowerCase()===adresse){
+              await enter({}); return;
+            }
+          }
           viewLogin(error && isNet(error) ? errText(error) :
             'Dieser Link konnte nicht bestätigt werden. Melde dich mit deinem Vereinszugang an oder fordere einen neuen Code per E-Mail an.', 'err');
           return;
@@ -1156,7 +1166,15 @@ SV.webUpdate=svWebUpdateErstellen(SV);
     }
     if(h.get('error_description')){ clean(); viewLogin(errText(new Error(h.get('error_description'))),'err'); return; }
     if(q.get('code')){ clean(); loading('Anmelden …'); const {error}=await sb.auth.exchangeCodeForSession(q.get('code')); if(error){ viewLogin(errText(error),'err'); return; } await enter({viaLink:true}); return; }
-    const {data:{session}}=await sb.auth.getSession();
+    const {data:{session},error:lesefehler}=await sb.auth.getSession();
+    if(lesefehler && isNet(lesefehler) && ls.get('svbcProfile')){
+      card.innerHTML='<h2>Verbindung unterbrochen</h2><p class="sub">Wir konnten deine Anmeldung gerade nicht prüfen. Sobald dein Handy wieder Netz hat, kannst du hier weitermachen.</p><button class="g-btn" id="gNetzNeu" type="button">Erneut verbinden</button>';
+      showCard();
+      const erneut=()=>location.reload();
+      document.getElementById('gNetzNeu').onclick=erneut;
+      if(!navigator.onLine)window.addEventListener('online',erneut,{once:true});
+      return;
+    }
     if(session){ await enter({}); return; }
     if(!navigator.onLine&&ls.get('svbcProfile')){ SV.offline=true; await enter({}); return; }
     viewLogin();

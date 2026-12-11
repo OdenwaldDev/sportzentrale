@@ -93,6 +93,7 @@ async function svAdminRender(reload){
         <div class="st">${st}<br>${svEsc(seen)}${u.invited_by_name?' · von '+svEsc(u.invited_by_name):''}</div>
         ${ADM?`<select data-role="${svEsc(u.id)}"${me?' disabled title="Deine eigene Rolle kannst du nicht ändern"':''}>${svRoleOpts(u.role)}</select>`:`<span class="rolechip r-${svEsc(u.role)}" style="justify-self:start"><i></i>${svEsc(svRolleVon(u))}</span>`}
         <div class="acts">${me?'':`
+          ${canLink&&pend&&!u.last_seen&&u.active&&u.role==='spieler'?`<button type="button" class="btn sm" data-outlook="${svEsc(u.id)}">Für Outlook vorbereiten</button>`:''}
           ${canLink?`<button class="iconbtn" data-link="${svEsc(u.id)}" title="${pend?'Neuen Einladungslink erstellen':'Neuen Anmelde-Link erstellen'}">${SVI('link')}</button>`:''}
           ${ADM?`<button class="iconbtn" data-act="${svEsc(u.id)}" title="${u.active?'Zugang sperren':'Zugang wieder freigeben'}">${SVI(u.active?'ban':'check')}</button>
           <button class="iconbtn danger" data-del="${svEsc(u.id)}" title="Zugang löschen">${SVI('trash')}</button>`:''}`}</div>
@@ -124,6 +125,30 @@ async function svAdminRender(reload){
       }
       const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
     catch(e){ kToast('⚠️ '+String(e.message||e)); }finally{b.disabled=false;}
+  });
+  P.querySelectorAll('[data-outlook]').forEach(b=>b.onclick=async()=>{
+    const u=SV_USERS.find(x=>x.id===b.dataset.outlook);
+    if(!u||b.disabled)return;
+    b.disabled=true;
+    try{
+      const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink',zweck:'spieler_outlook',mail:false});
+      const ziel=new URL(r.link), fragment=new URLSearchParams(ziel.hash.slice(1));
+      const adresse=fragment.get('e');
+      if(!adresse||adresse.toLowerCase()!==String(u.email).toLowerCase())throw new Error('Die Anmeldeadresse hat sich geändert. Lade die Nutzerliste neu.');
+      const text='Hallo '+(svFirst(u.name)||'')+',\n\ndein Spielerzugang beim SV/BSC Mörlenbach ist freigegeben. Öffne diesen persönlichen Link und lege dein Passwort fest:\n\n'+r.link+'\n\nViele Grüße\nDeine Abteilungsleitung';
+      const entwurf=new URL('https://outlook.office.com/mail/deeplink/compose');
+      entwurf.searchParams.set('to',adresse);entwurf.searchParams.set('subject','Dein Spielerzugang beim SV/BSC Mörlenbach');
+      const m=svModal(`<div class="og-form"><h2>Einladung über Outlook</h2><p>Kopiere den Text für ${svEsc(adresse)}. Öffne den Entwurf und füge ihn dort ein.</p>
+        <textarea readonly aria-label="Einladungstext"></textarea><p role="status"></p><div class="btnrow"><button type="button" class="btn" data-kopieren>Text kopieren</button>
+        <a class="btn ghost" href="${svEsc(entwurf.href)}" target="_blank" rel="noopener noreferrer">Outlook öffnen</a></div></div>`);
+      const feld=m.querySelector('textarea');feld.value=text;
+      m.querySelector('[data-kopieren]').onclick=async()=>{
+        const status=m.querySelector('[role=status]');
+        try{await navigator.clipboard.writeText(text);status.textContent='Text kopiert. Öffne jetzt den Outlook-Entwurf.';}
+        catch(e){feld.focus();feld.select();status.textContent='Der Text ist markiert. Kopiere ihn über das Menü deines Geräts.';}
+      };
+    }catch(e){kToast('Einladung konnte nicht vorbereitet werden: '+String(e.message||e));}
+    finally{b.disabled=false;}
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;

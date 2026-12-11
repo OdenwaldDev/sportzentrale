@@ -1424,7 +1424,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
       if(!K.frei){
         const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(rolle==='spieler'?{spieler_id:Z.sp}:{}),...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
         zgEntschieden(id);
-        mail=r&&r.mail==='gesendet'?', die Mail ist raus':'';
+        mail=r?.mail==='gesendet'?', die Mail wurde zum Versand angenommen':'. Der Mailversand ist unbestätigt. Bitte gib der Person Bescheid';
       }else if(mitAuftrag){
         const konto=rolle!==K.rolle_jetzt?{schritt:'rolle',rolle}:null;
         const {error}=await SVB.sb.rpc('admin_vereinsauftrag',{p_user:id,p_auftrag:auftrag,p_konto:konto});

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.255', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.256', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2556,6 +2556,7 @@ async function svAdminRender(reload){
         <div class="st">${st}<br>${svEsc(seen)}${u.invited_by_name?' · von '+svEsc(u.invited_by_name):''}</div>
         ${ADM?`<select data-role="${svEsc(u.id)}"${me?' disabled title="Deine eigene Rolle kannst du nicht ändern"':''}>${svRoleOpts(u.role)}</select>`:`<span class="rolechip r-${svEsc(u.role)}" style="justify-self:start"><i></i>${svEsc(svRolleVon(u))}</span>`}
         <div class="acts">${me?'':`
+          ${canLink&&pend&&!u.last_seen&&u.active&&u.role==='spieler'?`<button type="button" class="btn sm" data-outlook="${svEsc(u.id)}">Für Outlook vorbereiten</button>`:''}
           ${canLink?`<button class="iconbtn" data-link="${svEsc(u.id)}" title="${pend?'Neuen Einladungslink erstellen':'Neuen Anmelde-Link erstellen'}">${SVI('link')}</button>`:''}
           ${ADM?`<button class="iconbtn" data-act="${svEsc(u.id)}" title="${u.active?'Zugang sperren':'Zugang wieder freigeben'}">${SVI(u.active?'ban':'check')}</button>
           <button class="iconbtn danger" data-del="${svEsc(u.id)}" title="Zugang löschen">${SVI('trash')}</button>`:''}`}</div>
@@ -2587,6 +2588,30 @@ async function svAdminRender(reload){
       }
       const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
     catch(e){ kToast('⚠️ '+String(e.message||e)); }finally{b.disabled=false;}
+  });
+  P.querySelectorAll('[data-outlook]').forEach(b=>b.onclick=async()=>{
+    const u=SV_USERS.find(x=>x.id===b.dataset.outlook);
+    if(!u||b.disabled)return;
+    b.disabled=true;
+    try{
+      const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink',zweck:'spieler_outlook',mail:false});
+      const ziel=new URL(r.link), fragment=new URLSearchParams(ziel.hash.slice(1));
+      const adresse=fragment.get('e');
+      if(!adresse||adresse.toLowerCase()!==String(u.email).toLowerCase())throw new Error('Die Anmeldeadresse hat sich geändert. Lade die Nutzerliste neu.');
+      const text='Hallo '+(svFirst(u.name)||'')+',\n\ndein Spielerzugang beim SV/BSC Mörlenbach ist freigegeben. Öffne diesen persönlichen Link und lege dein Passwort fest:\n\n'+r.link+'\n\nViele Grüße\nDeine Abteilungsleitung';
+      const entwurf=new URL('https://outlook.office.com/mail/deeplink/compose');
+      entwurf.searchParams.set('to',adresse);entwurf.searchParams.set('subject','Dein Spielerzugang beim SV/BSC Mörlenbach');
+      const m=svModal(`<div class="og-form"><h2>Einladung über Outlook</h2><p>Kopiere den Text für ${svEsc(adresse)}. Öffne den Entwurf und füge ihn dort ein.</p>
+        <textarea readonly aria-label="Einladungstext"></textarea><p role="status"></p><div class="btnrow"><button type="button" class="btn" data-kopieren>Text kopieren</button>
+        <a class="btn ghost" href="${svEsc(entwurf.href)}" target="_blank" rel="noopener noreferrer">Outlook öffnen</a></div></div>`);
+      const feld=m.querySelector('textarea');feld.value=text;
+      m.querySelector('[data-kopieren]').onclick=async()=>{
+        const status=m.querySelector('[role=status]');
+        try{await navigator.clipboard.writeText(text);status.textContent='Text kopiert. Öffne jetzt den Outlook-Entwurf.';}
+        catch(e){feld.focus();feld.select();status.textContent='Der Text ist markiert. Kopiere ihn über das Menü deines Geräts.';}
+      };
+    }catch(e){kToast('Einladung konnte nicht vorbereitet werden: '+String(e.message||e));}
+    finally{b.disabled=false;}
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
@@ -19137,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.256',v:'0.99.256',datum:'2026-12-11',titel:'Dein Spielerzugang',kurz:'Öffnest du deinen alten Anmeldelink auf demselben Gerät, kannst du mit deiner bestehenden Anmeldung weitermachen. Fehlt die Einladungsmail, erreichst du Albert direkt im Formular.',punkte:[{ic:'i',r:'admin',t:'Nach der Freigabe siehst du, ob der Maildienst die Nachricht angenommen hat.'}]},
   {id:'0.99.255',v:'0.99.255',datum:'2026-12-11',titel:'Zweite Anmeldung eines Spielers prüfen',kurz:'Ist ein Kaderplatz schon mit einem Konto verbunden, kannst du die beiden Anmeldeadressen direkt in der Anfrage vergleichen.',punkte:[{ic:'i',r:'admin',t:'Fehlt die Zuordnung, führt dich der Knopf zur Spielerauswahl. Die Anfrage bleibt bis zu deiner Entscheidung offen.'}]},
   {id:'0.99.254',v:'0.99.254',datum:'2026-12-11',titel:'Der Laufclub auf deiner Startseite',kurz:'In der Ersten und Zweiten siehst du oben, wie viele Kilometer ihr schon gelaufen seid. Ein Tipp öffnet den Laufclub.',punkte:[{ic:'i',t:'Im Club siehst du, wer heute und diese Woche vorne liegt. Du kannst laufende Mitspieler anfeuern oder nach deiner Runde ein Foto mit Zeit und Distanz teilen.'},{ic:'i',r:'admin',t:'Bei einer Spielerfreigabe kannst du nur Termine auswählen. Die Mannschaft kommt aus dem Kader.'},{ic:'i',t:'In der Jugend zählt der bestätigte Kaderplatz. Beim Saisonwechsel wird eine eindeutige Zuordnung übernommen.'}]},
   {id:'0.99.253',v:'0.99.253',datum:'2026-12-11',titel:'Die Zeltkasse für den Abverkauf',kurz:'Am Verkaufsstand kannst du Artikel mit der Handykamera scannen und den Verkauf direkt buchen.',punkte:[{ic:'i',t:'Verkaufst du zusammen mit einem Partner, seht ihr über denselben Kassenlink, wie viele Artikel noch da sind.'}]},
@@ -34734,7 +34760,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false){
       if(!K.frei){
         const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(rolle==='spieler'?{spieler_id:Z.sp}:{}),...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
         zgEntschieden(id);
-        mail=r&&r.mail==='gesendet'?', die Mail ist raus':'';
+        mail=r?.mail==='gesendet'?', die Mail wurde zum Versand angenommen':'. Der Mailversand ist unbestätigt. Bitte gib der Person Bescheid';
       }else if(mitAuftrag){
         const konto=rolle!==K.rolle_jetzt?{schritt:'rolle',rolle}:null;
         const {error}=await SVB.sb.rpc('admin_vereinsauftrag',{p_user:id,p_auftrag:auftrag,p_konto:konto});
