@@ -1,0 +1,664 @@
+  const weekAct=(c,aktion,p={})=>rpc('p696_wochenitems',{c,aktion,p});
+  const manage=(art,p={})=>rpc('p696_verwalten',{c:d.id,art,p});
+  const healthKey=(uid,c)=>'sv696/uhr/'+uid+'/'+c;
+  let autoWork=null;
+  function autoOption(uid,c,membership=d?.id===c?d.mitglied_seit:null){
+    try{
+      const saved=JSON.parse(localStorage.getItem(healthKey(uid,c)));
+      return membership&&saved?.mitglied_seit===membership?saved:null;
+    }catch(e){return null;}
+  }
+  async function accountWorkouts(plugin,options){
+    const upgrade='Aktualisiere die Vereins-App, um Trainings sicher mit deinem Konto zu verbinden.';
+    if(typeof plugin.accountWorkouts!=='function')throw new Error(upgrade);
+    try{return await plugin.accountWorkouts(options);}
+    catch(e){if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);throw e;}
+  }
+  async function syncWatch(snapshot){
+    const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
+    const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
+    if(autoWork||!plugin||!navigator.onLine||!uid||!c||!snapshot.teilnahme||!snapshot.darf||!cfg?.since)return;
+    const from=Math.floor(Math.max(cfg.since,Date.parse(snapshot.start))/1000);
+    const to=Math.floor(Math.min(Date.now(),Date.parse(snapshot.ende))/1000);
+    if(from>=to||Date.now()-(cfg.checked||0)<60000)return;
+    const permitted=()=>uid===me()&&autoOption(uid,c,membership)?.since===cfg.since;
+    autoWork=(async()=>{
+      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid});
+      if(!permitted())return 0;
+      const seen=new Set(cfg.seen||[]);
+      const queued=new Set((await E.list(uid)).filter(x=>x.c===c&&x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
+      let count=0;
+      for(const row of data.runs||[]){
+        if(!permitted())return count;
+        const id=row.quelle+'/'+row.extern;
+        if(!row.extern||seen.has(id))continue;
+        if(!queued.has(id)){await T.enqueue(c,row,uid);count++;}
+        seen.add(id);
+      }
+      if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen]}));
+      return count;
+    })().finally(()=>{autoWork=null;});
+    return autoWork;
+  }
+  async function health(){
+    const uid=me(),challenge=d.id,membership=d.mitglied_seit;const plugin=T.bridge('Project696Health');if(!plugin)throw new Error('Direkter Import ist auf diesem Gerät nicht verfügbar.');
+    const from=Math.floor(Math.max(Date.parse(d.start),Date.parse(membership||d.start),Date.parse(locker?.option?.seit||d.start))/1000);
+    const to=Math.floor(Math.min(Date.now(),Date.parse(d.ende))/1000);
+    if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)throw new Error('Im Teilnahmezeitraum liegen noch keine Trainings.');
+    const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid});
+    if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
+    const runs=from<to?data.runs||[]:[];
+    const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
+    const enabled=!!autoOption(uid,challenge);
+    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden.')+'</p>'+entries+
+      check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
+      const chosen=runs.filter((r,i)=>selected['training'+i]);
+      if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
+      if(me()!==uid||d?.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert. Bitte öffne den Uhrenimport erneut.');
+      if(selected.automatisch&&!enabled)localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since:Date.now(),seen:[]}));
+      if(!selected.automatisch)localStorage.removeItem(healthKey(uid,challenge));
+      for(const r of chosen)await T.enqueue(challenge,r,uid);
+      if(chosen.length===1)lastReceipt={owner:uid,c:challenge,source:chosen[0].quelle,start:chosen[0].beginn};
+      msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
+    },'Auswahl übernehmen');
+  }
+  async function band(){
+    const c=d.id,uid=me(),membership=d.mitglied_seit;
+    if(!activePeriod(d))throw new Error('Das Laufband kannst du im laufenden Challenge-Zeitraum aufzeichnen.');
+    let first=null,last=null,stopped=false,sub=null,status='';
+    const trace=[],match=!!d.pack&&!d.jugendschutz;
+    function display(){
+      if(!sub?.open)return;
+      if(last)sub.querySelector('.p696-band').textContent=km(last.m-first.m)+' km';
+      if(status)sub.querySelector('[role=status]').textContent=status;
+    }
+    const close=await P696Devices.connect(m=>{
+      if(stopped)return;
+      if(last&&m.m<last.m){stopped=true;status='Der Zähler wurde zurückgesetzt. Du kannst die bisherige Strecke speichern.';display();return;}
+      const v={m:m.m,t:Date.now()};
+      if(last&&(v.m===last.m||v.t<=last.t))return;
+      first??=v;last=v;
+      if(match){
+        trace.push([(v.t-first.t)/1000,v.m-first.m]);
+        if(trace.length>=20000){stopped=true;status='Speichergrenze erreicht. Bitte speichere das Training.';}
+      }
+      display();
+    },()=>{stopped=true;status='Verbindung beendet. Die bisherige Strecke kann gespeichert werden.';display();});
+    if(uid!==me()||c!==d?.id||membership!==d.mitglied_seit||!dlg.open||!activePeriod(d)){await close();return;}
+    sub=sheet('Laufband verbunden','<p>Starte das Training am Laufband. Gemessen wird ab dem ersten Distanzwert.</p><strong class="p696-band">Warte auf Distanz …</strong>',async()=>{
+      if(me()!==uid||!last||last.m<=first.m)throw new Error('Es liegt noch keine Trainingsdistanz vor.');
+      const stand=navigator.onLine?await rpc('p696_stand',{c}):d;
+      if(uid!==me()||stand?.id!==c||stand.mitglied_seit!==membership||!activePeriod(stand,first.t)||!activePeriod(stand,last.t)||!activePeriod(stand))throw new Error('Das Laufbandtraining liegt außerhalb deiner laufenden Teilnahme.');
+      const beginn=new Date(first.t).toISOString();
+      await T.enqueue(c,{quelle:'ftms',sport:'treadmill',indoor:true,beginn,ende:new Date(last.t).toISOString(),meter:last.m-first.m,sekunden:Math.max(1,Math.round((last.t-first.t)/1000)),pack:match,...(match?{bandspur:trace}:{})},uid);
+      lastReceipt={owner:uid,c,source:'ftms',start:beginn};
+    },'Training beenden und speichern');
+    display();
+    const confirmLoss=()=>{
+      if(!last||last.m===first.m){sub.close();return;}
+      if(sub.querySelector('[data-band-discard]'))return;
+      const btn=document.createElement('button');btn.type='button';btn.className='p696-btn';btn.dataset.bandDiscard='1';btn.textContent='Trainingsdistanz verwerfen';
+      sub.querySelector('[role=status]').textContent='Beim Schließen geht die noch nicht gespeicherte Strecke verloren.';
+      sub.querySelector('.p696-actions').append(btn);btn.onclick=()=>sub.close();
+    };
+    sub.querySelector('button').onclick=confirmLoss;
+    sub.addEventListener('cancel',e=>{e.preventDefault();confirmLoss();});
+    sub.addEventListener('close',()=>{void Promise.resolve(close()).catch(()=>{});},{once:true});
+  }
+  function cachedStand(uid,id){
+    try{
+      const latest=JSON.parse(localStorage.getItem(localStand(uid)));
+      if(!id||latest?.id===id)return latest;
+      return JSON.parse(localStorage.getItem(localStand(uid)+'/'+id));
+    }catch(e){return null;}
+  }
+  function forgetStand(uid,id){
+    try{
+      const base=localStand(uid);
+      if(id)localStorage.removeItem(base+'/'+id);
+      else for(const key of Object.keys(localStorage))if(key.startsWith(base+'/'))localStorage.removeItem(key);
+      if(!id||cachedStand(uid)?.id===id)localStorage.removeItem(base);
+    }catch(e){}
+  }
+  function rememberStand(uid){
+    try{
+      const snapshot=JSON.stringify({id:d.id,name:d.name,start:d.start,ende:d.ende,ziel:d.ziel,pack:d.pack,jugendschutz:d.jugendschutz,teilnahme:true,darf:true,mitglied_seit:d.mitglied_seit,spurfarbe:trailColor()});
+      localStorage.setItem(localStand(uid),snapshot);localStorage.setItem(localStand(uid)+'/'+d.id,snapshot);
+    }catch(e){}
+  }
+  function localChallenges(uid){
+    const ids=new Set(),base=localStand(uid)+'/',watch=healthKey(uid,'');
+    try{
+      for(const key of Object.keys(localStorage)){
+        if(key.startsWith(base))ids.add(key.slice(base.length));
+        if(key.startsWith(watch))ids.add(key.slice(watch.length));
+      }
+      const cached=cachedStand(uid);if(cached?.id)ids.add(cached.id);
+    }catch(e){}
+    if(T.state().run?.owner===uid)ids.add(T.state().run.c);
+    return ids;
+  }
+  async function reconcileStand(uid,id,stand){
+    if(!id||uid!==me())return;
+    const allowed=stand?.id===id&&stand.teilnahme&&stand.darf,member=allowed?stand.mitglied_seit:null;
+    if(allowed&&!member)throw new Error('Die Bestätigung deiner Teilnahme fehlt. Bitte lade die Challenge erneut.');
+    const saved=cachedStand(uid,id);
+    if(!member||saved&&saved.mitglied_seit!==member)forgetStand(uid,id);
+    if(!member||!autoOption(uid,id,member)){
+      try{localStorage.removeItem(healthKey(uid,id));}catch(e){}
+    }
+    if(dlg?.open&&d?.id===id&&viewOwner===uid&&d.teilnahme&&(!member||d.mitglied_seit!==member)){
+      for(const sub of dlg.querySelectorAll('dialog[open]'))sub.close();
+      forgetFix();lastReceipt=null;
+      if(typeof P696Live!=='undefined')P696Live.bind(dlg,{id,pack:false});
+    }
+    await T.reconcile(uid,id,member||null);
+  }
+  async function reconcileLookup(uid,requested,next,current,apply){
+    const id=requested||next?.id;
+    if(id&&current())await apply(id,next);
+    if(requested||!current())return;
+    const previous=localChallenges(uid);
+    for(const row of await E.list(uid))previous.add(row.c);
+    previous.delete(id);
+    await Promise.all([...previous].map(async other=>{
+      if(!current())return;
+      const state=await rpc('p696_stand',{c:other});
+      if(current())await apply(other,state);
+    }));
+  }
+  async function reloadQueue(uid,c){
+    const rows=await E.list(uid);
+    return rows.filter(x=>x.c===c&&['queued','conflict'].includes(x.phase));
+  }
+  async function refresh(id=d?.id){
+    const seq=++tabGeneration,uid=me(),isCurrent=()=>seq===tabGeneration&&me()===uid&&dlg?.open;
+    if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;tab='lauf';render();live();}return;}
+    const next=await rpc('p696_stand',{c:id||null});
+    if(!isCurrent())return;
+    await reconcileLookup(uid,id,next,isCurrent,(c,s)=>reconcileStand(uid,c,s));
+    if(!isCurrent())return;
+    if(!next?.id){d=null;dlg.close();return;}
+    const member=next.teilnahme&&next.darf;
+    const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek]=await Promise.all([
+      member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null,
+      tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
+      reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz?rpc('p696_wertungen',{c:next.id}):{},
+      tab==='admin'&&next.admin?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
+      member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):{},
+      tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
+      member?weekAct(next.id,'stand'):null
+    ]);
+    if(!isCurrent())return;
+    if((member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined')await P696Club.refresh(next);
+    if(!isCurrent())return;
+    if(d?.id!==next.id)forgetFix();
+    d=next;week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    if(member)rememberStand(uid);else forgetStand(uid,d.id);
+    render();live();
+  }
+  async function click(e){
+    const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){dlg.close();return;}if(busy)return;if(viewOwner!==me()){dlg.close();return;}
+    const [cmd,id,extra]=btn.dataset.go.split('/');const f=form();busy=true;btn.disabled=true;
+    try{
+      if(cmd==='zu'){dlg.close();return;}
+      if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'||cmd==='laufimport'){
+        tab=cmd==='tab'?id:cmd==='laufimport'?'lauf':'locker';if(cmd==='laufimport')source='uhr';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
+        const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
+        monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+        if(tab==='admin'||(!offline&&week?.woche&&week.woche!==monday.toISOString().slice(0,10)))await refresh();
+        const destination=cmd==='wochenfund'?Array.from(dlg.querySelectorAll('[data-owned]')).find(el=>el.dataset.owned===id)||dlg.querySelector('#p696collection h3'):cmd==='wochenziele'?dlg.querySelector('#p696weeks h3'):null;
+        if(destination){destination.scrollIntoView({block:'start'});destination.focus({preventScroll:true});}
+        else dlg.querySelector('[aria-current=page]')?.focus({preventScroll:true});return;
+      }
+      if(cmd==='fokus'||cmd==='ausruesten'){
+        const uid=me(),c=d.id,seq=openGeneration,item=(week?.items||[]).find(i=>i.key===id);
+        if(cmd==='ausruesten'&&(!item||item.eingesetzt))return;
+        const state=cmd==='fokus'?await weekAct(c,'fokus',{id:week.fokus===id?null:id}):await weekAct(c,'ausruesten',{key:id,aktiv:!item.aktiv});
+        if(seq!==openGeneration||!dlg.open||me()!==uid||d?.id!==c)return;
+        week=state;rememberStand(uid);render();
+        Array.from(dlg.querySelectorAll('[data-go]')).find(el=>el.dataset.go===btn.dataset.go)?.focus({preventScroll:true});return;
+      }
+      if(cmd==='quelle'){if(T.state().run)return;source=id;forgetFix();notice='';render();dlg.querySelector('.p696-source [aria-pressed=true]')?.focus({preventScroll:true});return;}
+      if(cmd==='standort'){checkLocation();return;}
+      if(cmd==='laufeintrag'){
+        tab='profil';notice='';render();
+        const row=Array.from(dlg.querySelectorAll('[data-run-id]')).find(el=>el.dataset.runId===id);
+        if(row){row.open=true;row.scrollIntoView({block:'start'});row.querySelector('summary').focus({preventScroll:true});}return;
+      }
+      if(cmd==='lockerbereich'){
+        const target=['collection','boxes','trophies'].includes(id)&&dlg.querySelector('#p696'+id+' h3');
+        if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}return;
+      }
+      if(cmd==='monat'){
+        month=moveMonth(month,id==='weiter'?1:-1);const old=dlg.querySelector('#p696calendar');old.outerHTML=calendar(verified());
+        const nav=dlg.querySelector('[data-go="monat/'+id+'"]:not(:disabled)')||dlg.querySelector('#p696calendar button:not(:disabled)');nav?.focus();return;
+      }
+      if(cmd==='laufwechsel'){await open(T.state().run?.c);return;}
+      if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
+      if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
+        try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
+        catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}}
+      if(cmd==='start'){
+        const seq=openGeneration,uid=me(),challenge=d;
+        forgetFix();
+        if(!T.state().run)for(let i=3;i>0;i--){btn.textContent=String(i);await new Promise(r=>setTimeout(r,1000));if(!dlg.open||seq!==openGeneration||me()!==uid)return;}
+        await T.start(challenge,{hear:!!f.hoeren,vibrate:!!f.vibrieren});
+      }
+      if(cmd==='pausieren')await T.pause();
+      if(cmd==='fertig'){
+        const r=T.state().run;await T.finish();
+        if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
+      }
+      if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
+      if(['start','pausieren','fertig'].includes(cmd)){queue=(await E.list(me())).filter(r=>['queued','conflict'].includes(r.phase)&&r.c===d.id);render();live();if(cmd!=='fertig'||!navigator.onLine)return;}
+      if(['verwerfen','entfernen','loeschen','austreten'].includes(cmd)){
+        sheet(cmd==='austreten'?'Teilnahme und Daten löschen?':'Diesen Lauf löschen?', '<p>Dieser Schritt kann nicht rückgängig gemacht werden.</p>',async()=>{
+          if(cmd==='verwerfen')await T.discard();if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
+          if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
+        },'Löschen');return;
+      }
+      if(cmd==='health'){await health();return;}
+      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Automatischer Import ausgeschaltet.');render();return;}
+      if(cmd==='band'){await band();return;}
+      if(cmd==='datei'){const file=dlg.querySelector('[name=datei]').files[0];if(!file||file.size>3000000)throw new Error('Bitte eine Datei bis 3 MB wählen.');
+        const uid=me(),challenge=d.id,data=E.parseFile(await file.text());
+        const take=async indoor=>{
+          await T.enqueue(challenge,{...data,indoor},uid);
+          lastReceipt={owner:uid,c:challenge,source:data.quelle,start:data.beginn};msg('Trainingsdatei übernommen.');
+        };
+        if(data.indoor===null){
+          sheet('Wo bist du gelaufen?','<p>Die TCX-Datei enthält Zeit und Distanz. Vor dem Übertragen fehlt noch der Trainingsort.</p>'+
+            select('Trainingsort','ort',[['','Bitte auswählen'],['indoor','Indoor / Laufband'],['outdoor','Outdoor']],''),
+            async choice=>{if(!['indoor','outdoor'].includes(choice.ort))throw new Error('Wähle Indoor oder Outdoor aus.');await take(choice.ort==='indoor');},'Training übernehmen');return;
+        }
+        await take(data.indoor);
+      }
+      if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
+      if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
+      if(cmd==='reagiere')await act('reaktion',{id,wert:extra});
+      if(cmd==='kommentar')await act('kommentar',{id,wert:f['text'+id]});
+      if(cmd==='moderieren')await manage('kommentar_entfernen',{id});
+      if(cmd==='pulsewahl'){await rpc('p696_pulsewahl',{c:d.id,aktiv:!!f.pulseaktiv});msg('Freigabe gespeichert.');}
+      if(cmd==='einstellungen')await act(cmd,{teilen:!d.jugendschutz&&!!f.teilen,foto:!d.jugendschutz&&!!f.foto,pack:!d.jugendschutz&&!!f.pack,wochenziel:Number(f.wochenziel)});
+      if(cmd==='option')await lockAct(cmd,{zufall:!!f.zufall});
+      if(cmd==='favoriten')await lockAct(cmd,{titel:[...dlg.querySelectorAll('input[name^=fav]:checked')].map(el=>el.value)});
+      if(cmd==='oeffnen'){
+        locker=await lockAct(cmd,{id});render();const item=locker.boxen.find(b=>b.id===id);
+        sheet(item.item.titel,'<div class="p696-reveal '+esc(item.stufe)+'">'+emblem(item.item.code,item.stufe)+'<span>'+esc(item.stufe)+'</span></div><p>'+esc(item.item.zweck)+'</p>');return;
+      }
+      if(cmd==='item'||cmd==='geben'){
+        const b=locker.boxen.find(x=>x.id===id);let fields='<p>'+esc(b.item.zweck)+'</p>';
+        if(cmd==='item'&&b.item.code==='random'){
+          sheet(b.item.titel,fields+'<p>Für den Vorschlag müssen eure Zeitfenster mindestens 15 Minuten überlappen. Das Tempo muss passen, eure Strecken dürfen sich um höchstens 2 km unterscheiden. Der Mitspieler kann annehmen oder ablehnen.</p>',()=>lockAct('partner_ziehen',{id}),'Partner vorschlagen');return;
+        }
+        if(cmd==='geben'||['wichteln','geschenk','paar'].includes(b.item.effekt)){
+          if(!locker.mitspieler.length)throw new Error('Aktuell steht kein freigegebener Laufpartner zur Auswahl.');
+          fields+=select('Mitspieler','ziel',locker.mitspieler.map(x=>[x.id,x.name]));
+        }
+        if(cmd==='item'&&b.item.effekt==='tausch'){
+          const closed=locker.boxen.filter(x=>!x.offen&&!x.getauscht&&x.gueltig&&x.chancen.modus==='zufall');
+          if(!closed.length)throw new Error('Du brauchst eine geschlossene Zufallsbox, deren Inhalt noch nicht getauscht wurde.');
+          fields+=select('Geschlossene Box','box',closed.map(x=>[x.id,x.stufe+' · '+date(x.am)]));
+        }
+        if(cmd==='item'&&['wechsel','mission'].includes(b.item.effekt)){
+          const missions=locker.missionen.filter(x=>x.stand<x.ziel&&(x.persoenlich??['laeufe','tage','pack','partner','wochenende'].includes(x.art)));
+          if(!missions.length)throw new Error('Aktuell gibt es keine offene persönliche Wochenmission.');
+          fields+=select('Persönliche Mission','mission',missions.map(x=>[x.id,x.titel]));
+        }
+        sheet(b.item.titel,fields,params=>lockAct(cmd==='geben'?'schenken':'aktivieren',{id,...params}),cmd==='geben'?'Verschenken':'Einsetzen');return;
+      }
+      if(['partner_annehmen','partner_ablehnen'].includes(cmd))await lockAct(cmd,{id});
+      if(cmd==='itemregel'){
+        const r=admin.itemregeln.regeln.find(row=>row.code===id);
+        if(!r)return;
+        const limits=key=>'required min="'+Number(r[key+'_min'])+'" max="'+Number(r[key+'_max'])+'" step="'+Number(r.schritt||1)+'"';
+        sheet(r.titel,field(r.wert_label||'Wert','wert',r.wert,'number',limits('wert'))+
+          field(r.kappe_label||'Obergrenze','kappe',r.kappe,'number',limits('kappe')),v=>lockAct('itemregel',{code:r.code,wert:Number(v.wert),kappe:Number(v.kappe)}));return;
+      }
+      if(cmd==='reward'){const r=(admin.stufen||[]).find(r=>(r.id||'haupt')===id)||(id==='haupt'?{haupt:true}:id==='neu'?{haupt:false}:null);if(r)editReward(r);return;}
+      if(cmd==='rewardweg'){
+        sheet('Zwischenbelohnung entfernen?','<p>Die Stufe und ihre Hinweise werden aus dieser Challenge entfernt.</p>',()=>rpc('p696_abschluss',{c:d.id,aktion:'entfernen',p:{id}}),'Entfernen');return;
+      }
+      if(cmd==='recap'){await recap(id,!!f.grafikname);return;}
+      if(cmd==='export'){
+        const x=await rpc('p696_export',{c:d.id});const report={...x};
+        if(d.teilnahme&&!d.jugendschutz&&scores.aktiv!==undefined)report.persoenliche_ereignisse_freigegeben=scores.aktiv;
+        if(locker)for(const key of ['konto','trophaeen','boxen'])if(!(key in report))report[key]=locker[key];
+        download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'meine-challenge.json');return;
+      }
+      if(cmd==='jugendfreigabe'||cmd==='altersfreigabe'){
+        const grant=extra==='ja',minor=cmd==='jugendfreigabe';
+        sheet(grant?'Freigabe eintragen':'Freigabe widerrufen',grant?field('Referenz für den geprüften Nachweis','beleg','','text','required minlength="2" maxlength="80"'):minor?'<p>Die Teilnahme und die Challenge-Daten dieses Jugendlichen werden gelöscht.</p>':'<p>Die Altersfreigabe für diese Person wird widerrufen.</p>',
+          f=>manage(cmd,{person:id,erlaubt:grant,beleg:f.beleg||'',...(minor?{fassung:'696-J1'}:{})}),grant?'Freigeben':'Widerrufen');return;
+      }
+      if(cmd==='konfigurieren'||cmd==='neu'){
+        const bisher=cmd==='konfigurieren'?admin.challenge:{};
+        const zeit=(wert,original)=>wert&&wert===local(original)?original:wert?iso(wert):null;
+        const k=await manage(cmd,{name:f.name,ziel:Math.round(Number(f.ziel)*1000),start:zeit(f.start,bisher.start_am),ende:zeit(f.ende,bisher.ende),team:f.team,tage:Number(f.tage),belohnung:cmd==='neu'?'':admin.challenge.belohnung||'',...(f.faktor0?{multiplikatoren:[0,1,2,3].map(i=>Number(f['faktor'+i]))}:{})});
+        if(cmd==='neu'){await refresh(k.challenge.id);return;}}
+      if(cmd==='mission')await lockAct('mission_anlegen',{titel:f.mtitel,art:f.mart,boxquelle:f.boxquelle,ziel:f.mziel,xp:f.mxp,start:iso(f.mstart),ende:iso(f.mende)});
+      if(cmd==='chancen')await lockAct('regel',Object.fromEntries(Object.keys(admin.challenge.chancen).map(k=>[k,f['chance'+k].split(',').map(Number)])));
+      if(cmd==='gruppe'){
+        const r=await manage('detail',{id});
+        const list=(r.gruppenpruefungen||[]).map(x=>'<p>'+date(x.am)+' · '+esc(groupLabel(x.nachher))+' · '+esc(x.grund)+'</p>').join('');
+        sheet('Gruppenbonus prüfen','<p>'+esc(groupLabel(r.gruppe_status))+'</p><p>'+esc(r.gruppenhinweis||'Die Basismeter werden separat gewertet.')+'</p>'+
+          (list?'<details><summary>Bisherige Gruppenentscheidungen</summary>'+list+'</details>':'')+
+          select('Gruppenwertung','erlaubt',[['','Bitte wählen'],['ja','Bonus freigeben'],['nein','Bonus ablehnen']],'')+
+          field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>{
+            if(!p.erlaubt)throw new Error('Wähle die Gruppenwertung aus.');
+            return manage('gruppenpruefen',{id,erlaubt:p.erlaubt==='ja',grund:p.grund});
+          });return;
+      }
+      if(cmd==='detail'){
+        const r=await manage('detail',{id});const path=E.mapPath(r.raw||[]);
+        const runner=admin.pruefen.find(x=>x.id===id)?.name||'';
+        const chart=path?'<svg class="p696-map" role="img" viewBox="0 0 300 140" aria-label="Private GPS-Spur"><path d="'+path+'"></path></svg>':'<p>Keine gespeicherte GPS-Spur.</p>';
+        const history=(r.protokoll||r.pruefungen||[]).map(x=>'<p>'+date(x.am)+' · '+stateLabel(x.nachher)+' · '+km(x.neue_meter)+' km · '+esc(x.grund)+'</p>').join('');
+        sheet('Lauf prüfen','<b>'+esc(runner)+'</b><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+'</p><p>'+date(r.beginn)+' bis '+date(r.ende)+'</p><div class="p696-stats">'+stat(km(r.messmeter??r.meter),'km gemessen')+stat(km(r.meter),'km gewertet')+stat(clock(r.sekunden),'in Bewegung')+'</div>'+chart+
+          '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r.splits)+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
+          field('Gewertete Distanz in Metern','meter',r.meter,'number','min="0" max="200000" required')+
+          select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
+      }
+      await refresh();
+    }catch(error){msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
+    finally{busy=false;btn.disabled=false;if(cmd==='start'&&btn.isConnected)btn.textContent=T.state().run?'Fortsetzen':'GPS-Lauf starten';}
+  }
+  function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
+  async function open(id){
+    if(!me())return;
+    if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
+      dlg.addEventListener('close',forgetFix);
+      dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
+       if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
+       if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
+       if(['rang','zeit','modus','mannschaft'].includes(el.name)){if(el.name==='rang')filter=el.value;if(el.name==='zeit')period=el.value;if(el.name==='modus')mode=el.value;if(el.name==='mannschaft')teamFilter=el.value;const old=el.closest('section');const tmp=document.createElement('div');tmp.innerHTML=podium();old.replaceWith(tmp.firstElementChild);dlg.querySelector('[name='+el.name+']')?.focus();}};
+    }
+    if(dlg.open&&viewOwner===me()&&dlg.querySelector('.p696-sheet[open]'))return;
+    const seq=++openGeneration,uid=me();viewOwner=uid;
+    if(!dlg.open)dlg.showModal();
+    const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
+    dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
+    dlg.querySelector('button').onclick=()=>dlg.close();
+    forgetFix();notice='';tab='team';month='';source='gps';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    const cached=cachedStand(uid);
+    async function localView(activeRun){
+      const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
+      if(!snapshot?.id||!current())return false;
+      const rows=await reloadQueue(uid,snapshot.id);
+      if(!current())return false;
+      d=snapshot;queue=rows;photos={};locker=null;admin=null;offline=true;tab='lauf';render();live();return true;
+    }
+    try{
+      await T.recover(id||cached?.id);if(!current())return;
+      const activeRun=T.state().run;
+      if(activeRun||!navigator.onLine)await localView(activeRun);
+      if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
+      await refresh(activeRun?.c||id||null);if(!current()||!d)return;
+      if(d.teilnahme&&d.darf&&activeRun){tab='lauf';render();live();}
+      const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
+      if(queue.some(r=>r.phase==='queued')||imported){await T.sync();if(current())await refresh(d.id);}
+    }catch(error){
+      if(!current())return;
+      if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
+      const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
+    }
+  }
+  async function home(){
+    const uid=me(),host=document.getElementById('panel-home');
+    let el=host?.querySelector('#p696entry');
+    if(el?.dataset.owner!==uid){el?.remove();el=null;}
+    if(!uid||!host)return;
+    if(uid===homeUid&&Date.now()-homeAt<60000&&el)return;
+    if(queuedHome===uid)return;
+    const show=x=>{
+      if(uid!==me())return;
+      if(!x?.id){el?.remove();return;}
+      if(!el){el=document.createElement('section');el.id='p696entry';el.className='card p696-entry';el.dataset.owner=uid;host.append(el);}
+      el.innerHTML='<div><small>LAUFCHALLENGE</small><h3>'+esc(x.name)+'</h3><p>'+km(x.ziel)+' km als Mannschaft</p></div>'+action('los','Zur Challenge',true);
+      el.querySelector('button').onclick=()=>open(x.id);
+    };
+    homeUid=uid;homeAt=Date.now();queuedHome=uid;
+    const cached=cachedStand(uid);
+    if(cached)show(cached);
+    try{
+      if(navigator.onLine){
+        const latest=await rpc('p696_stand',{c:null});
+        if(uid!==me()||queuedHome!==uid)return;
+        show(latest);
+        const apply=async(id,stand)=>{
+          if(uid!==me()||queuedHome!==uid)return;
+          const current=d?.id===id&&dlg?.open&&viewOwner===uid;
+          const changed=current&&(!!stand?.darf!==!!d.darf||!!stand?.teilnahme!==!!d.teilnahme||stand?.mitglied_seit!==d.mitglied_seit);
+          await reconcileStand(uid,id,stand);
+          if(changed&&uid===me()&&dlg.open&&d?.id===id)await refresh(id);
+        };
+        const current=()=>uid===me()&&queuedHome===uid;
+        await reconcileLookup(uid,null,latest,current,apply);
+        if(current())void syncWatch(latest).catch(()=>{});
+      }
+    }
+    catch(e){homeAt=0;}finally{if(queuedHome===uid)queuedHome=null;}
+  }
+  async function logout(uid){
+    if(!uid)return;
+    for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));}catch(e){}}
+    forgetStand(uid);if(queuedHome===uid)queuedHome=null;
+    if(homeUid===uid){homeAt=0;homeUid='';}
+    const entry=document.getElementById('p696entry');if(entry?.dataset.owner===uid)entry.remove();
+    if(lastReceipt?.owner===uid)lastReceipt=null;
+    if(viewOwner===uid){
+      openGeneration++;tabGeneration++;viewOwner=null;forgetFix();inputCache.clear();
+      if(typeof P696Live!=='undefined'&&dlg)P696Live.bind(dlg,{pack:false});
+      for(const sub of dlg?.querySelectorAll('dialog[open]')||[])sub.close();
+      dlg?.close();dlg?.replaceChildren();d=null;week=null;locker=null;scores={};admin=null;photos={};season={};queue=[];
+    }
+    if(T.state().run?.owner===uid)await T.pause('Abgemeldet. Dein Lauf ist pausiert.').catch(()=>{});
+  }
+  window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
+  window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
+    const s=T.state(),key=(s.run?.id||'')+'/'+s.active;if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+  window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
+  if(typeof HZ_SICHT!=='undefined')for(const s of Object.values(HZ_SICHT))if(Array.isArray(s.a)&&!s.a.includes('p696entry'))s.a.push('p696entry');
+  if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}
+  if(location.hash==='#project696')setTimeout(()=>open(),0);
+  return {open,home,logout};
+})();
+
+/* Veranstaltungsstudio: private Fotoserien, unabhängig vom Spielplan. */
+const FOST = { epoche:0, operationNr:0, ansichtNr:0, uid:'', host:null, weg:'studio', d:null, id:null, version:0, frei:null, dirty:false, revision:0,
+  format:'feed', index:0, phase:'fotos', busy:false, speichern:null, timer:null, module:null,
+  thumbs:new Map(), blobs:new Map(), bilder:new Map(), ladeBlobs:new Map(), ladeThumbs:new Map(), ladeBilder:new Map(), urls:new Map(), renderNr:0, meldung:'', konflikt:null, paket:null };
+const fostE = v => svEsc(String(v == null ? '' : v));
+const fostKlon = d => JSON.parse(JSON.stringify(d));
+const fostQ = s => FOST.host && FOST.host.querySelector(s);
+const fostRecht = () => typeof pkDarf === 'function' && pkDarf();
+const fostSchluessel = () => 'sv_fotoserie_entwurf_' + FOST.uid;
+// Jeder asynchrone Auftrag gehört einem Konto und einer geöffneten Datenfassung.
+// Der tatsächliche Anmeldestand wird ebenfalls geprüft, auch vor dem nächsten Studio-Aufruf.
+const fostKonto = () => SVB.user && SVB.user.id || '';
+function fostKontext(){ return {uid:FOST.uid,epoche:FOST.epoche}; }
+function fostGueltig(k){ return !!k && !!k.uid && k.uid===FOST.uid && k.uid===fostKonto() && k.epoche===FOST.epoche && (k.operation===undefined || k.operation===FOST.operationNr); }
+function fostPruefKontext(k){ if(!fostGueltig(k)){ const e=Error('Der frühere Vorgang wurde beendet.');e.name='VstVeraltet';throw e; } }
+async function fostWarten(p,k){ try{const r=await p;fostPruefKontext(k);return r;}catch(e){fostPruefKontext(k);throw e;} }
+function fostEigenerStand(k){ k.epoche=FOST.epoche; }
+function fostMeldung(t){ FOST.meldung = String(t || ''); const e=fostQ('[data-fost-status]'); if(e)e.textContent=FOST.meldung; }
+function fostFehlerSichtbar(){const e=fostQ('[data-fost-status]');if(e){e.tabIndex=-1;e.scrollIntoView({block:'center',behavior:'auto'});e.focus({preventScroll:true});}}
+function fostFehler(e){ return String(e && e.message || e || 'Bitte erneut versuchen.').slice(0,700); }
+async function fostModule(){
+  if(!FOST.module) FOST.module=Promise.all(['core','bilder','render','export'].map(n=>import('./studio-serien/veranstaltung_'+n+'.mjs?v='+encodeURIComponent(APP_BUILD)))).then(([core,bilder,render,ex])=>({core,bilder,render,ex})).catch(e=>{ FOST.module=null; throw e; });
+  return FOST.module;
+}
+async function fostRpc(name,args={}){
+  if(!SVB.sb || !SVB.user)throw Error('Bitte zuerst anmelden.');
+  const {data,error}=await SVB.sb.rpc(name,args); if(error)throw Error(error.message || 'Speichern ist gerade nicht möglich.');
+  if(data && data.ok===false && !data.konflikt)throw Error(data.error || 'Die Änderung konnte nicht gespeichert werden.');
+  return data;
+}
+function fostEntwurfMerken(){
+  if(!FOST.d || !FOST.dirty || !FOST.uid)return;
+  try{ sessionStorage.setItem(fostSchluessel(),JSON.stringify({id:FOST.id,version:FOST.version,daten:FOST.d})); }catch(e){}
+}
+function fostAendern(zeichnen=true){
+  if(FOST.busy)return; FOST.dirty=true; FOST.revision++; FOST.frei=null; FOST.paket=null;
+  fostEntwurfMerken(); clearTimeout(FOST.timer); FOST.timer=setTimeout(()=>fostSpeichern().catch(()=>{}),1000);
+  fostMeldung('Änderungen werden gespeichert …');
+  const cb=fostQ('#fostGeprueft'); if(cb)cb.checked=false;
+  const teilen=fostQ('#fostBilderTeilen'); if(teilen)teilen.hidden=true;
+  if(zeichnen)fostZeichnen();
+}
+function fostUebernehmen(r){ FOST.epoche++;FOST.id=r.id; FOST.version=r.version; FOST.d=fostKlon(r.daten); FOST.frei=r.frei; FOST.dirty=false; FOST.konflikt=null; FOST.revision++; }
+async function fostSpeichern(){
+  clearTimeout(FOST.timer);const eintritt=fostKontext();
+  if(!fostGueltig(eintritt))return false;
+  if(FOST.speichern){ await FOST.speichern;if(!fostGueltig(eintritt))return false;if(FOST.dirty && !FOST.konflikt)return fostSpeichern();return !FOST.dirty; }
+  if(!FOST.dirty || !FOST.d)return true;if(FOST.konflikt)return false;
+  const rev=FOST.revision,uid=FOST.uid,epoche=FOST.epoche,id=FOST.id,daten=fostKlon(FOST.d),version=FOST.version;
+  const lauf=(async()=>{
+    try{
+      const r=await fostRpc('fotoserie_merken',{p_id:id,p_version:version,p_daten:daten});
+      if(FOST.uid!==uid || fostKonto()!==uid || FOST.epoche!==epoche || (FOST.id!==id && id!==null))return false;
+      if(r.konflikt){FOST.konflikt=r;fostEntwurfMerken();fostKonfliktZeigen();return false;}
+      FOST.id=r.id;FOST.version=r.version;FOST.frei=r.frei;
+      if(FOST.revision===rev){FOST.dirty=false;try{sessionStorage.removeItem(fostSchluessel());}catch(e){}fostMeldung('Gespeichert');}
+      else{fostEntwurfMerken();clearTimeout(FOST.timer);FOST.timer=setTimeout(()=>fostSpeichern().catch(()=>{}),500);}
+      return !FOST.dirty;
+    }catch(e){if(FOST.uid!==uid || fostKonto()!==uid || FOST.epoche!==epoche)return false;fostEntwurfMerken();fostMeldung('Noch nicht gespeichert. '+fostFehler(e));return false;}
+  })();
+  FOST.speichern=lauf;try{return await lauf;}finally{if(FOST.speichern===lauf)FOST.speichern=null;}
+}
+function fostKonfliktZeigen(){
+  const box=fostQ('#fostKonflikt'); if(!box)return;
+  box.hidden=false; box.innerHTML='<b>Jemand hat diese Serie inzwischen geändert.</b><p>Deine Änderungen bleiben hier erhalten. Lade den aktuellen Stand oder sichere deine Fassung als eigene Serie.</p><div class="fost-row"><button type="button" class="fost-btn" id="fostServer">Aktuellen Stand laden</button><button type="button" class="fost-btn fost-secondary" id="fostKopie">Meine Fassung als Kopie sichern</button></div>';
+  fostQ('#fostServer').onclick=()=>{const r=FOST.konflikt; if(!r)return; fostUebernehmen(r); try{sessionStorage.removeItem(fostSchluessel());}catch(e){} fostEditor();};
+  fostQ('#fostKopie').onclick=()=>fostArbeit(async k=>{
+    const {core}=await fostWarten(fostModule(),k),alt=fostKlon(FOST.d),leer=core.neu();leer.titel=(alt.titel+' Kopie').slice(0,160);leer.fakten=alt.fakten;
+    const neu=await fostWarten(fostRpc('fotoserie_merken',{p_id:null,p_version:0,p_daten:leer}),k);
+    for(const p of alt.fotos){const pfad=neu.id+'/'+p.id+'.'+p.pfad.split('.').pop();const r=await fostWarten(SVB.sb.storage.from('studio-fotoserien').copy(p.pfad,pfad),k);if(r.error)throw Error('Die Kopie eines Fotos ist fehlgeschlagen. Deine bisherige Fassung bleibt erhalten.');p.pfad=pfad;}
+    alt.titel=leer.titel;const r=await fostWarten(fostRpc('fotoserie_merken',{p_id:neu.id,p_version:neu.version,p_daten:alt}),k);
+    if(r.konflikt)throw Error('Die neue Kopie wurde gleichzeitig geändert. Bitte erneut versuchen.');fostRessourcenFrei();fostUebernehmen(r);fostEigenerStand(k);try{sessionStorage.removeItem(fostSchluessel());}catch(e){}fostEditor();fostMeldung('Als eigene Serie gespeichert.');
+  });
+  fostMeldung('Speicherkonflikt. Bitte eine der beiden Möglichkeiten wählen.');
+}
+function fostRessourcenFrei(){
+  FOST.renderNr++;for(const b of FOST.bilder.values())b.close?.();FOST.bilder.clear();FOST.blobs.clear();
+  FOST.ladeBlobs.clear();FOST.ladeThumbs.clear();FOST.ladeBilder.clear();
+  for(const u of FOST.thumbs.values())URL.revokeObjectURL(u);FOST.thumbs.clear();FOST.urls.clear();FOST.paket=null;
+}
+function fostSitzungWechseln(uid=''){
+  fostEntwurfMerken();clearTimeout(FOST.timer);FOST.epoche++;FOST.operationNr++;FOST.ansichtNr++;
+  fostRessourcenFrei();FOST.d=null;FOST.id=null;FOST.version=0;FOST.dirty=false;FOST.frei=null;FOST.konflikt=null;FOST.entfernt=null;FOST.meldung='';FOST.busy=false;FOST.speichern=null;FOST.uid=uid;
+  if(FOST.host?.querySelector('.fost'))FOST.host.replaceChildren();
+  if(FOST.nativeBlatt){try{FOST.nativeBlatt.remove();}catch(e){}FOST.nativeBlatt=null;}
+}
+async function fostStart(P,weg='studio'){
+  const uid=fostKonto();if(FOST.uid!==uid)fostSitzungWechseln(uid);
+  if(!P || !fostRecht() || !uid)return;
+  FOST.host=P;FOST.weg=weg;const k=fostKontext(),ansicht=++FOST.ansichtNr;document.body.classList.remove('st-voll');
+  try{await fostWarten(fostModule(),k);if(ansicht!==FOST.ansichtNr || P!==FOST.host)return;if(FOST.d)fosteOderListe();else await fostListe();}
+  catch(e){if(!fostGueltig(k) || ansicht!==FOST.ansichtNr || P!==FOST.host || e.name==='VstVeraltet')return;P.innerHTML='<div class="card"><h2>Veranstaltungen</h2><p>'+fostE(fostFehler(e))+'</p><button type="button" class="btn" id="fostNochmal">Erneut versuchen</button></div>';P.querySelector('#fostNochmal').onclick=()=>fostStart(P,weg);}
+}
+function fosteOderListe(){fostEditor();}
+function fostKopf(untertitel){return '<header class="fost-head"><div><span class="fost-eyebrow">SV/BSC STUDIO</span><h2>Veranstaltungen</h2><p>'+fostE(untertitel)+'</p></div><button type="button" class="fost-btn fost-secondary" id="fostZurueck">'+(FOST.d?'Alle Fotoserien':'Zurück zum Studio')+'</button></header>';}
+function fostZurueckBinden(){ const b=fostQ('#fostZurueck'); if(b)b.onclick=async()=>{
+  if(FOST.busy)return;const k=fostKontext();if(FOST.d){if(!await fostSpeichern() || !fostGueltig(k))return;FOST.epoche++;FOST.d=null; FOST.id=null; fostRessourcenFrei(); return fostListe();}
+  FOST.host=null; if(FOST.weg==='studio'){ST.ansicht='liste';stListe();}else tkModus('spieltag');
+};}
+async function fostListe(){
+  const P=FOST.host,k=fostKontext(),ansicht=++FOST.ansichtNr;if(!P || !fostGueltig(k))return;
+  P.innerHTML='<div class="fost">'+fostKopf('Aus euren Fotos wird eine zusammenhängende Serie für Instagram.')+'<div class="fost-intro"><div><h3>Fotos von eurer Veranstaltung</h3><p>Fotos auswählen, Reihenfolge und Ausschnitte prüfen. Feed und Story bekommen jeweils einen eigenen Satz im Vereinsdesign.</p><p class="fost-meta">Bis zu 40 Ausgangsfotos. Höchstens 20 Folien je Serie.</p></div><button type="button" class="fost-btn" id="fostNeu">Neue Fotoserie</button></div><p data-fost-status role="status" aria-live="polite">Lade Fotoserien …</p><div id="fostProjekte" class="fost-projekte"></div></div>';
+  fostZurueckBinden(); fostQ('#fostNeu').onclick=()=>fostArbeit(fostNeu);
+  let entwurf;try{entwurf=JSON.parse(sessionStorage.getItem(fostSchluessel())||'null');}catch(e){}
+  if(entwurf?.id && entwurf.daten){const b=document.createElement('button');b.type='button';b.className='fost-btn fost-secondary';b.textContent='Ungespeicherte Änderungen wiederherstellen';b.onclick=()=>fostOeffnen(entwurf.id,entwurf);fostQ('.fost-intro').appendChild(b);}
+  try{const liste=await fostWarten(fostRpc('fotoserie_liste'),k);if(ansicht!==FOST.ansichtNr || P!==FOST.host || FOST.d || !P.contains(fostQ('#fostProjekte')))return;
+    const aktiv=liste.filter(p=>!p.archiviert),archiv=liste.filter(p=>p.archiviert);
+    const karte=p=>'<button type="button" class="fost-projekt" data-fost-id="'+fostE(p.id)+'"><b>'+fostE(p.titel)+'</b><span>'+p.anzahl_fotos+' Fotos · '+p.anzahl_feed+' Feed · '+p.anzahl_story+' Story</span><small>'+(p.archiviert?'Archiv':p.frei?'Geprüft':'Entwurf')+'</small></button>';
+    fostQ('#fostProjekte').innerHTML=(aktiv.length?aktiv.map(karte).join(''):'<p>Noch keine Fotoserie. Lege eine Serie an und wähle eure Fotos aus.</p>')+(archiv.length?'<details><summary>Archiv ('+archiv.length+')</summary>'+archiv.map(karte).join('')+'</details>':'');
+    fostQ('#fostProjekte').querySelectorAll('[data-fost-id]').forEach(b=>b.onclick=()=>fostOeffnen(b.dataset.fostId));fostMeldung('');
+  }catch(e){if(fostGueltig(k) && ansicht===FOST.ansichtNr && P===FOST.host && e.name!=='VstVeraltet')fostMeldung('Die Fotoserien konnten nicht geladen werden. '+fostFehler(e));}
+}
+async function fostNeu(k=fostKontext()){
+  const {core}=await fostWarten(fostModule(),k);FOST.epoche++;fostEigenerStand(k);FOST.entfernt=null;FOST.d=core.neu();FOST.d.titel='Neue Fotoserie';FOST.id=null;FOST.version=0;FOST.frei=null;FOST.konflikt=null;FOST.phase='fotos';FOST.index=0;FOST.dirty=true;FOST.revision++;
+  const ok=await fostWarten(fostSpeichern(),k);if(!ok){FOST.d=null;return;}fostEditor();fostQ('#fostTitel')?.focus();
+}
+async function fostOeffnen(id,entwurf){await fostArbeit(async k=>{
+  if(FOST.dirty && !await fostWarten(fostSpeichern(),k))return;
+  const r=await fostWarten(fostRpc('fotoserie_laden',{p_id:id}),k);
+  if(r.archiviert){fostMeldung('Diese Serie liegt im Archiv.');const box=fostQ('#fostProjekte');if(box){const b=document.createElement('button');b.type='button';b.className='fost-btn';b.textContent='Serie aus dem Archiv holen';b.onclick=()=>fostArbeit(async neuK=>{const n=await fostWarten(fostRpc('fotoserie_archivieren',{p_id:id,p_version:r.version,p_an:false}),neuK);if(n.konflikt)throw Error('Der Archifostand wurde inzwischen geändert. Bitte die Liste neu laden.');fostRessourcenFrei();fostUebernehmen(n);fostEigenerStand(neuK);fostEditor();});box.prepend(b);}return;}
+  fostRessourcenFrei();fostUebernehmen(r);fostEigenerStand(k);FOST.phase='fotos';FOST.index=0;
+  if(entwurf){const {core}=await fostWarten(fostModule(),k);FOST.d=core.normalisieren(entwurf.daten);FOST.dirty=true;FOST.revision++;if(entwurf.version!==r.version)FOST.konflikt=r;}
+  fostEditor();if(entwurf){fostEntwurfMerken();if(FOST.konflikt)fostKonfliktZeigen();else fostMeldung('Ungespeicherte Änderungen wiederhergestellt. Bitte speichern.');}
+});}
+async function fostArbeit(tun){
+  if(FOST.busy || !FOST.uid || FOST.uid!==fostKonto())return;const k=fostKontext();k.operation=++FOST.operationNr;FOST.busy=true;fostBusy();
+  try{return await tun(k);}catch(e){if(fostGueltig(k) && e.name!=='VstVeraltet'){fostMeldung(fostFehler(e));fostFehlerSichtbar();}}
+  finally{if(k.uid===FOST.uid && k.uid===fostKonto() && k.operation===FOST.operationNr){FOST.busy=false;fostBusy();}}
+}
+function fostBusy(){if(!FOST.host)return;FOST.host.querySelectorAll('.fost input,.fost textarea,.fost select,.fost button').forEach(e=>{if(FOST.busy){e.dataset.fostWarDisabled=e.disabled?'1':'0';e.disabled=true;}else if(e.dataset.fostWarDisabled!==undefined){e.disabled=e.dataset.fostWarDisabled==='1';delete e.dataset.fostWarDisabled;}});FOST.host.querySelector('.fost')?.setAttribute('aria-busy',FOST.busy?'true':'false');}
+function fostFeld(label,id,wert,max=240){return '<label class="fost-feld" for="'+id+'"><span>'+label+'</span><input id="'+id+'" value="'+fostE(wert)+'" maxlength="'+max+'"></label>';}
+function fostEditor(){
+  const d=FOST.d,P=FOST.host;if(!P||!d)return;
+  P.innerHTML='<div class="fost">'+fostKopf(d.titel)+'<div class="fost-toolbar"><nav aria-label="Fotoserie bearbeiten">'+[['fotos','1. Fotos'],['serie','2. Serie'],['download','3. Download']].map(([k,t])=>'<button type="button" class="fost-tab '+(FOST.phase===k?'on':'')+'" data-fost-phase="'+k+'" aria-current="'+(FOST.phase===k?'step':'false')+'">'+t+'</button>').join('')+'</nav><button type="button" class="fost-btn fost-secondary" id="fostSpeichern">Speichern</button></div><p class="fost-status" data-fost-status role="status" aria-live="polite">'+fostE(FOST.meldung||'Gespeichert')+'</p><div class="fost-warn" id="fostKonflikt" role="alert" hidden></div><div id="fostInhalt"></div></div>';
+  fostZurueckBinden();fostQ('#fostSpeichern').onclick=()=>fostSpeichern();
+  P.querySelectorAll('[data-fost-phase]').forEach(b=>b.onclick=()=>{FOST.phase=b.dataset.fostPhase;fostEditor();fostQ('#fostInhalt h3')?.focus();});
+  if(FOST.phase==='fotos')fostFotos();else if(FOST.phase==='serie')fostSerie();else fostDownload();
+  if(FOST.konflikt)fostKonfliktZeigen();if(FOST.busy)fostBusy();
+}
+function fostFotos(){
+  const d=FOST.d,f=d.fakten,h=fostQ('#fostInhalt');
+  h.innerHTML='<div class="fost-fakten"><h3 tabindex="-1">Was war los?</h3><div class="fost-grid">'+fostFeld('Name der Fotoserie','fostTitel',d.titel,160)+fostFeld('Veranstaltung','fostAnlass',f.anlass)+fostFeld('Datum','fostDatum',f.datum,80)+fostFeld('Ort','fostOrt',f.ort)+'</div>'+fostFeld('Unsere Aufgabe, zum Beispiel Bewirtung','fostRolle',f.rolle)+'<label class="fost-feld"><span>Was soll der Beitrag erzählen?</span><textarea id="fostFakten" rows="3" maxlength="6000" placeholder="Nur Angaben, die ihr sicher wisst.">'+fostE(f.text)+'</textarea></label></div><section class="fost-fotobereich"><div class="fost-row"><div><h3>Fotos auswählen <span id="fostFotoAnzahl">'+d.fotos.length+'/40</span></h3><p>JPEG, PNG oder WebP. HEIC, wenn dein Browser es lesen kann. Je Eingabefoto höchstens 25 MiB.</p></div><label class="fost-btn fost-upload">Fotos hochladen<input type="file" id="fostDateien" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif" multiple></label></div><p class="fost-meta">Die Kameradateien auf deinem Gerät bleiben unverändert. Im privaten Studio speichern wir neu berechnete Bilder mit bis zu 3200 Pixeln an der langen Seite, ohne Kamerametadaten.</p><div id="fostGalerie" class="fost-galerie"></div></section><div class="fost-vorschlag"><h3>Eine Serie zusammenstellen</h3><p>Ein gemeinsames Raster verbindet die Folien. Du kannst danach jedes Foto, jeden Ausschnitt und jeden Text ändern.</p><div class="fost-row"><label class="fost-feld"><span>Feed, bis zu</span><input id="fostFeedAnzahl" type="number" min="1" max="20" value="'+(d.feed.length||8)+'"></label><label class="fost-feld"><span>Story, bis zu</span><input id="fostStoryAnzahl" type="number" min="1" max="20" value="'+(d.story.length||3)+'"></label><button type="button" class="fost-btn" id="fostVorschlag">Serie zusammenstellen</button><button type="button" class="fost-btn fost-secondary" id="fostKi">Mit KI kuratieren</button></div><p class="fost-meta">Die KI erhält kleine Bildkopien und deine Veranstaltungsangaben für einen Vorschlag zu Auswahl, Reihenfolge und Texten. Sie veröffentlicht nichts. Ohne KI kannst du die Serie vollständig selbst bearbeiten.</p><div id="fostNeuHinweis" class="fost-warn" hidden></div></div>';
+  for(const [id,key] of [['fostAnlass','anlass'],['fostDatum','datum'],['fostOrt','ort'],['fostRolle','rolle']])fostQ('#'+id).oninput=e=>{f[key]=e.target.value;fostAendern(false);};
+  fostQ('#fostTitel').oninput=e=>{d.titel=e.target.value;fostAendern(false);};fostQ('#fostFakten').oninput=e=>{f.text=e.target.value;fostAendern(false);};
+  fostQ('#fostDateien').onchange=e=>{const files=[...e.target.files];e.target.value='';fostHochladen(files);};
+  fostQ('#fostVorschlag').onclick=()=>fostVorschlagFragen(false);fostQ('#fostKi').onclick=()=>fostVorschlagFragen(true);fostGalerie();
+}
+function fostGalerie(){const h=fostQ('#fostGalerie');if(!h)return;const d=FOST.d;
+  h.innerHTML=d.fotos.map((p,i)=>'<article class="fost-foto '+(p.ausgeschlossen?'aus':'')+'"><div class="fost-thumb" data-fost-thumb="'+fostE(p.id)+'"></div><b>'+String(i+1).padStart(2,'0')+' '+fostE(p.name)+'</b><label><input type="checkbox" data-fost-nehmen="'+fostE(p.id)+'" '+(!p.ausgeschlossen?'checked':'')+'> Im Vorschlag verwenden</label><label class="fost-feld"><span>Bildinhalt</span><select data-fost-rolle="'+fostE(p.id)+'">'+[['','Automatisch / offen'],['auftakt','Überblick'],['aktion','Aktion'],['detail','Detail'],['gruppe','Gruppe / Team'],['helfer','Helfer'],['abschluss','Abschluss']].map(([v,t])=>'<option value="'+v+'"'+(p.rolle===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+(p.analyse?.grund?'<small>'+fostE(p.analyse.grund)+'</small>':'')+'</article>').join('')||'<div class="fost-leer">Wähle eure Fotos aus. Danach kannst du die Serie zusammenstellen.</div>';
+  h.querySelectorAll('[data-fost-nehmen]').forEach(e=>e.onchange=()=>{d.fotos.find(p=>p.id===e.dataset.fostNehmen).ausgeschlossen=!e.checked;fostAendern(false);});
+  h.querySelectorAll('[data-fost-rolle]').forEach(e=>e.onchange=()=>{d.fotos.find(p=>p.id===e.dataset.fostRolle).rolle=e.value;fostAendern(false);});
+  fostMiniaturen(h);
+}
+async function fostBlob(p){
+  const k=fostKontext();fostPruefKontext(k);
+  if(!FOST.d?.fotos.some(f=>f.id===p.id && f.pfad===p.pfad)){const e=Error('Die frühere Fotoauswahl wurde beendet.');e.name='VstVeraltet';throw e;}
+  if(FOST.blobs.has(p.id)){const b=FOST.blobs.get(p.id);FOST.blobs.delete(p.id);FOST.blobs.set(p.id,b);return b;}
+  if(FOST.ladeBlobs.has(p.id))return fostWarten(FOST.ladeBlobs.get(p.id),k);
+  const lauf=(async()=>{const r=await fostWarten(SVB.sb.storage.from('studio-fotoserien').download(p.pfad),k);if(r.error || !r.data)throw Error('„'+p.name+'“ konnte nicht geladen werden. Bitte erneut versuchen.');
+    FOST.blobs.set(p.id,r.data);while(FOST.blobs.size>4)FOST.blobs.delete(FOST.blobs.keys().next().value);return r.data;})();
+  FOST.ladeBlobs.set(p.id,lauf);try{return await lauf;}finally{if(FOST.ladeBlobs.get(p.id)===lauf)FOST.ladeBlobs.delete(p.id);}
+}
+async function fostThumb(p){
+  const k=fostKontext();fostPruefKontext(k);if(FOST.thumbs.has(p.id))return FOST.thumbs.get(p.id);if(FOST.ladeThumbs.has(p.id))return fostWarten(FOST.ladeThumbs.get(p.id),k);
+  const lauf=(async()=>{const {bilder}=await fostWarten(fostModule(),k),blob=await fostWarten(fostBlob(p),k),mini=await fostWarten(bilder.miniatur(blob),k);
+    const url=URL.createObjectURL(mini.blob);FOST.thumbs.set(p.id,url);return url;})();
+  FOST.ladeThumbs.set(p.id,lauf);try{return await lauf;}finally{if(FOST.ladeThumbs.get(p.id)===lauf)FOST.ladeThumbs.delete(p.id);}
+}
+async function fostMiniaturen(h){
+  if(!h)return;const k=fostKontext(),id=FOST.id;
+  for(const el of h.querySelectorAll('[data-fost-thumb]')){
+    if(!fostGueltig(k) || !h.isConnected || id!==FOST.id)return;
+    try{const p=FOST.d.fotos.find(p=>p.id===el.dataset.fostThumb);if(!p)continue;const url=await fostWarten(fostThumb(p),k);if(!h.isConnected || id!==FOST.id)return;
+      const im=document.createElement('img');im.src=url;im.alt=p.name;im.loading='lazy';el.replaceChildren(im);
+    }catch(e){if(!fostGueltig(k) || !h.isConnected || e.name==='VstVeraltet')return;el.textContent='Vorschau nicht geladen';}
+  }
+}
+async function fostBild(id){
+  const k=fostKontext();fostPruefKontext(k);const p=FOST.d?.fotos.find(p=>p.id===id);if(!p)throw Error('Ein Foto fehlt. Bitte die Bildauswahl prüfen.');
+  if(FOST.bilder.has(id)){const b=FOST.bilder.get(id);FOST.bilder.delete(id);FOST.bilder.set(id,b);return b;}
+  if(FOST.ladeBilder.has(id))return fostWarten(FOST.ladeBilder.get(id),k);
+  const lauf=(async()=>{
+    const blob=await fostWarten(fostBlob(p),k);let bild;
+    try{
+      if(typeof createImageBitmap==='function'){try{bild=await createImageBitmap(blob);fostPruefKontext(k);}catch(e){if(e.name==='VstVeraltet')throw e;}}
+      if(!bild){fostPruefKontext(k);const u=URL.createObjectURL(blob);try{bild=await new Promise((ok,nein)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>nein(Error('Das Foto lässt sich nicht anzeigen.'));im.src=u;});}finally{URL.revokeObjectURL(u);}fostPruefKontext(k);}
+      FOST.bilder.set(id,bild);while(FOST.bilder.size>3){const key=FOST.bilder.keys().next().value;FOST.bilder.get(key).close?.();FOST.bilder.delete(key);}return bild;
+    }catch(e){bild?.close?.();throw e;}
+  })();
+  FOST.ladeBilder.set(id,lauf);try{return await lauf;}finally{if(FOST.ladeBilder.get(id)===lauf)FOST.ladeBilder.delete(id);}
+}
+async function fostHochladen(files){await fostArbeit(async k=>{
+  const {bilder}=await fostWarten(fostModule(),k),fehler=[];
+  if(!files.length)return;if(FOST.d.fotos.length+files.length>40)throw Error('Es passen noch '+(40-FOST.d.fotos.length)+' Fotos in diese Serie. Bitte entsprechend weniger auswählen.');
+  if(!await fostWarten(fostSpeichern(),k))return;const serieId=FOST.id;
+  for(let i=0;i<files.length;i++){
+    fostPruefKontext(k);fostMeldung('Foto '+(i+1)+'/'+files.length+' wird vorbereitet …');

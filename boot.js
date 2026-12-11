@@ -693,6 +693,7 @@ async function loadAndStart(){
 /* ---------- Öffentliche Funktionen für die App ---------- */
 SV.signOut=async function(){
   window.__svbcOut=true;
+  if(typeof P696!=='undefined')await P696.logout(window.__SVBC_USER?.id);
   try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
   ['svbcOutbox','svbcProfile','svbcReloadFor','svbc-backend'].forEach(k=>ls.set(k,null));
   try{ sessionStorage.clear(); }catch(e){}
@@ -711,7 +712,23 @@ SV.admin=async function(action,payload){
 };
 SV.errText=errText; SV.isNet=isNet; SV.pwScore=pwScore;
 SV.passkey={geht:pkGeht,geraet:pkGeraet,fehler:pkFehler,merken:on=>ls.set('svbcPasskey',on?'1':null)};
-sb.auth.onAuthStateChange((ev,s)=>{ if(s)keepS(s); if(SV.fitinnDirekt&&((s&&s.user.id!==SV.profile?.id)||ev==='SIGNED_OUT')){ card.replaceChildren();location.reload();return; } if(ev==='SIGNED_OUT'&&window.__SVBC_USER){ location.replace(location.pathname); } });
+sb.auth.onAuthStateChange((ev,s)=>{
+  if(s)keepS(s);
+  if(SV.fitinnDirekt && (ev==='SIGNED_OUT' || (s && s.user.id!==SV.profile?.id))){
+    card.replaceChildren();
+    location.reload();
+    return;
+  }
+  const prior=window.__SVBC_USER?.id;
+  if(!prior||window.__svbcOut||!(ev==='SIGNED_OUT'||(s?.user?.id&&s.user.id!==prior)))return;
+  window.__svbcOut=true;
+  document.body.classList.add('gated');
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  // Clear the former account's home data before loading the new account from another tab.
+  ls.set('svbcOutbox',null);ls.set('svbcProfile',null);
+  const challenge=typeof P696!=='undefined'?P696.logout(prior):null;
+  void Promise.allSettled([IDB.clear(),challenge]).then(()=>location.replace(location.pathname));
+});
 
 /* ---------- Start: Links aus Einladungen / E-Mails auswerten ---------- */
 (async function start(){
