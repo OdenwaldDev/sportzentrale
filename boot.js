@@ -617,6 +617,10 @@ async function oauthKnoepfe(box,m){ if(!box)return; const O=await oauthAn(); con
 
 /* ---------- 137: Zugang anfragen ---------- */
 const ZG_ARTEN=[['spieler','Spieler/in'],['eltern','Eltern'],['helfer','Helfer/in'],['trainer','Trainer/in'],['sonstiges','Sonstiges']];
+function pruefeAnfrageAntwort(data){
+  if(data?.error)throw new Error(data.error);
+  if(data?.ok!==true)throw new Error('Der Verein hat den Eingang noch nicht bestätigt. Bitte versuche es erneut.');
+}
 function viewAnfrage(email){
   card.innerHTML=`<h2>Zugang anfragen</h2>
     <p class="sub">Ein paar Angaben, dann bekommst du eine Mail. Darin legst du dein Passwort fest, und die Leitung schaltet dich frei.</p>
@@ -643,7 +647,7 @@ function viewAnfrage(email){
     const body={action:'anfrage',app_url:svBasis(),name:document.getElementById('gName').value.trim(),email:document.getElementById('gEmail').value.trim(),art,team:document.getElementById('gTeam').value.trim(),tel:document.getElementById('gTel').value.trim(),website:document.getElementById('gWeb').value};
     try{ const {data,error}=await sb.functions.invoke('admin-users',{body});
       if(error){ let t=error.message; try{ const j=await error.context.json(); if(j&&j.error)t=j.error; }catch(_){} throw new Error(t); }
-      if(data&&data.error)throw new Error(data.error);
+      pruefeAnfrageAntwort(data);
       ls.set('svbcLastEmail',body.email); window.__svbcAnfrage=data; viewPostfach(body.email); }
     catch(err){ busy(b,false); msg(m,'err',/Zu viele|Bitte/.test(err.message)?err.message:errText(err)); }
   };
@@ -712,7 +716,7 @@ function viewKontakt(){
     const body={action:'anfrage',app_url:svBasis(),name:(GWD.vor+' '+GWD.nach).trim(),email:GWD.email,art:'sonstiges',team:'',tel:GWD.tel,geb:GWD.geb,website:document.getElementById('gWeb').value};
     try{ const {data,error}=await sb.functions.invoke('admin-users',{body});
       if(error){ let t=error.message; try{ const j=await error.context.json(); if(j&&j.error)t=j.error; }catch(_){} throw new Error(t); }
-      if(data&&data.error)throw new Error(data.error);
+      pruefeAnfrageAntwort(data);
       ls.set('svbcLastEmail',GWD.email); window.__svbcAnfrage=data; viewDanke(); }
     catch(err){ busy(b,false); msg(m,'err',/Zu viele|Bitte/.test(err.message)?err.message:errText(err)); } };
 }
@@ -721,17 +725,17 @@ function viewDanke(){
   R.innerHTML=`${GW_PUNKTE(3)}<svg class="gw-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
     ${handSvg('danke',{delay:.5,dauer:1,schritt:.16,label:'Danke'})}
     <p class="gw-gross">Vielen Dank für deine Angaben${GWD.vor?', '+esc(GWD.vor):''}.</p>
-    <p class="gw-t">Deine Anfrage wird jetzt überprüft. Das dauert meistens nicht lange.</p>
-    <div class="g-msg info show">Prüfe das Postfach von <b>${esc(GWD.email)}</b> und den Spam-Ordner. Über den Link in der Mail legst du dein Passwort fest. Fehlt die Mail? <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang">Bei Albert nachfragen</a></div>
+    <p class="gw-t">Deine Anfrage ist angekommen.</p>
+    <div class="g-msg info show">Schau im Postfach von <b>${esc(GWD.email)}</b> und im Spam-Ordner nach. Wenn nach fünf Minuten keine Mail da ist, schreib von deiner Anmeldeadresse an Albert. <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang&amp;body=Hallo%20Albert%2C%0Aich%20habe%20meinen%20Zugang%20zur%20Vereins-App%20angefragt.%20Mir%20fehlt%20die%20Anmeldemail.">Bei Albert nachfragen</a></div>
     <div class="g-form"><button class="g-btn alt" id="gCode2" type="button">${I('mail')} Lieber einen Code eingeben</button><button class="g-link" type="button" id="gBack">Zur Anmeldung</button></div>`;
   document.getElementById('gCode2').onclick=()=>{ const e=GWD.email; gwClose(); viewCode(e); };
   document.getElementById('gBack').onclick=()=>{ gwClose(); viewLogin(); };
 }
 
 function viewPostfach(email){
-  card.innerHTML=`<h2>Schau in dein Postfach</h2>
-    <p class="sub">Prüfe das Postfach von <b style="color:#dbe3f0">${esc(email)}</b>. Über den Link in der Mail legst du dein Passwort fest.</p>
-    <div class="g-form"><div class="g-msg info show">Keine Mail da? Schau auch im Spam-Ordner nach. Fehlt sie dort? <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang">Albert schreiben</a></div>
+  card.innerHTML=`<h2>Deine Anfrage ist angekommen</h2>
+    <p class="sub">Prüfe das Postfach von <b style="color:#dbe3f0">${esc(email)}</b>. Sobald du die Mail bekommst, kannst du über den Link weitermachen.</p>
+    <div class="g-form"><div class="g-msg info show">Auch nach fünf Minuten keine Mail im Postfach oder im Spam-Ordner? Schreib von deiner Anmeldeadresse an Albert. <a class="g-kontakthilfe" href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang&amp;body=Hallo%20Albert%2C%0Aich%20habe%20meinen%20Zugang%20zur%20Vereins-App%20angefragt.%20Mir%20fehlt%20die%20Anmeldemail.">Albert schreiben</a></div>
       <button class="g-btn alt" id="gCode2" type="button">${I('mail')} Lieber einen Code eingeben</button>
       <button class="g-link" type="button" id="gBack">← Zurück zur Anmeldung</button></div>`;
   showCard();

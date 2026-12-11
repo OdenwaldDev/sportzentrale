@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.258',v:'0.99.258',datum:'2026-12-11',titel:'Wenn deine Anmeldemail fehlt',kurz:'Nach der Zugangsanfrage siehst du, wie es weitergeht. Fehlt die Mail, kannst du Albert direkt aus der Anmeldung schreiben. Der Text ist schon vorbereitet.',punkte:[]},
   {id:'0.99.257',v:'0.99.257',datum:'2026-12-11',titel:'Vereinspostfach für Zugangsmails',kurz:'Der Versand über Microsoft 365 ist vorbereitet. Einladungen für freigegebene Spieler im Erwachsenenkader kann die Leitung weiterhin einzeln über Outlook nachreichen.',punkte:[]},
   {id:'0.99.256',v:'0.99.256',datum:'2026-12-11',titel:'Dein Spielerzugang',kurz:'Öffnest du deinen alten Anmeldelink auf demselben Gerät, kannst du mit deiner bestehenden Anmeldung weitermachen. Fehlt die Einladungsmail, erreichst du Albert direkt im Formular.',punkte:[{ic:'i',r:'admin',t:'Nach der Freigabe siehst du, ob der Maildienst die Nachricht angenommen hat.'}]},
   {id:'0.99.255',v:'0.99.255',datum:'2026-12-11',titel:'Zweite Anmeldung eines Spielers prüfen',kurz:'Ist ein Kaderplatz schon mit einem Konto verbunden, kannst du die beiden Anmeldeadressen direkt in der Anfrage vergleichen.',punkte:[{ic:'i',r:'admin',t:'Fehlt die Zuordnung, führt dich der Knopf zur Spielerauswahl. Die Anfrage bleibt bis zu deiner Entscheidung offen.'}]},

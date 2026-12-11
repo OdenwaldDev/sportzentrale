@@ -313,7 +313,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
   <p class="auge" id="w-auge"></p>
   <h2 id="w-titel" tabindex="-1"></h2>
   <p class="intro" id="w-text"></p>
-  <div class="spam" id="w-spam" role="note" hidden><b>Keine Mail da? Schau im Spam-Ordner nach.</b><p id="w-spam-t"></p><a href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang">Anmeldemail bei Albert anfragen</a></div>
+  <div class="spam" id="w-spam" role="note" hidden><b>Keine Mail da? Schau im Spam-Ordner nach.</b><p id="w-spam-t"></p><a href="mailto:albert.klee@sv-moerlenbach.de?subject=Spielerzugang&amp;body=Hallo%20Albert%2C%0Aich%20habe%20meinen%20Zugang%20zur%20Vereins-App%20angefragt.%20Mir%20fehlt%20die%20Anmeldemail.">Anmeldemail bei Albert anfragen</a></div>
   <ol class="tun" id="w-tun"></ol>
   <a class="prim" id="w-link" target="_blank" rel="noopener"></a>
   <div id="w-schnell" hidden><a class="sek" id="w-play-test" target="_blank" rel="noopener">2. Zum Play-Test</a><a class="sek" id="w-play-store" target="_blank" rel="noopener">3. Im Play Store installieren</a></div>
@@ -342,7 +342,6 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 'use strict';
 (function(){
 var CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
-// Absender aller Mails zum Zugang (wie in boot.js). Landet oft im Spam, darum steht er offen auf der Seite (0.99.244).
 
 // Stand des Tests: kommt vom Server (ohne neue Version umstellbar), sonst gelten diese Werte
 var S={iosStore:false,android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
@@ -373,7 +372,7 @@ function ruf(fn,body){if(!CFG||!CFG.url)return Promise.resolve(null);
 function melde(){if(kennung&&!/^direkt-/.test(kennung))ruf('app_tester_schritt',{p_token:kennung,p_schritt:Math.min(9,schritt+off)})}
 
 var ANMELDEN=['Öffne die App und melde dich mit deiner E-Mail und deinem Passwort an. Hast du die Sportzentrale schon im Browser genutzt, gilt derselbe Zugang.','Erlaube Mitteilungen. Dann kommen Training, Spiel und Termine direkt aufs Handy.'];
-var POST={t:'Schau in dein <em>Postfach.</em>',x:'Prüfe deine E-Mails und bestätige deine Adresse. Neue Vereinszugänge prüft anschließend die Abteilungsleitung.',
+var POST={t:'Schau in dein <em>Postfach.</em>',x:'Deine Anfrage ist angekommen. Sobald du die Mail bekommst, öffne den Link. Fehlt die Mail, kannst du dich hier direkt bei Albert melden.',
   tun:['Öffne die Mail von der SV/BSC Sportzentrale.','Tippe auf den Knopf und lege dein Passwort fest.','Die Abteilungsleitung prüft deinen Kaderplatz. Sobald du freigegeben bist, kannst du dich mit deinem Passwort anmelden.'],
   link:null,ok:'Erledigt',spam:true,hilfe:'Wenn nach fünf Minuten auch im Spam-Ordner nichts liegt, schreib Albert von der Adresse, mit der du dich angemeldet hast.'};
 function wege(){
