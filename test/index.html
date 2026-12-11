@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="de"><head><base href="../"><meta data-schutz="1" http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' blob:; upgrade-insecure-requests"><meta name="referrer" content="strict-origin-when-cross-origin"><script>(function(){try{if(window.top!==window.self){var h=null;try{h=window.top.location.hostname;}catch(e){}if(h===null){document.documentElement.style.display='none';}}}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vereinszugang · SV/BSC Mörlenbach</title>
+<meta name="description" content="Beantrage deinen Zugang zur Vereins-App des SV/BSC Mörlenbach. Die Abteilungsleitung prüft deine Anfrage.">
+<meta property="og:title" content="Dein Zugang zur Vereins-App · SV/BSC Mörlenbach">
+<meta property="og:description" content="Hier beantragst du deinen Vereinszugang. Die Abteilungsleitung prüft deine Anfrage.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://svbsc.kaderwerk.pro/icon-512.png">
+<meta name="theme-color" content="#101a32">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon-64.png">
+<link rel="preload" href="fonts/barlowc-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'InterV';src:url('fonts/inter-var.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'BarlowC';src:url('fonts/barlowc-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'BarlowC';src:url('fonts/barlowc-800.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#05070c;--feld:#0b1020;--card:#0f1525;--card2:#141c31;--ink:#eef2fb;--ink2:#a9b3c7;--ink3:#77829a;--line:#222b40;--brand:#2f6bff;--brand2:#5b9bff;--ok:#3ecf8e;--r:16px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'InterV',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background-image:radial-gradient(120% 60% at 50% -10%,rgba(47,107,255,.22),transparent 60%),repeating-linear-gradient(90deg,transparent 0 59px,rgba(255,255,255,.022) 59px 60px)}
+.h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.shell{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px}
+header{display:flex;align-items:center;gap:12px}
+header img{width:44px;height:44px;border-radius:11px}
+header b{font:800 19px/1 'BarlowC',sans-serif;letter-spacing:.04em;text-transform:uppercase}
+header small{display:block;color:var(--ink3);font-size:12.5px;margin-top:3px}
+.chip{margin-left:auto;font:700 11px/1 'InterV',sans-serif;letter-spacing:.14em;color:var(--brand2);border:1px solid rgba(91,155,255,.4);border-radius:99px;padding:7px 10px;white-space:nowrap}
+h1,h2{font-family:'BarlowC',system-ui,sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.005em;margin:0;text-wrap:balance}
+main{display:grid;gap:22px}
+h1{font-size:clamp(38px,11.4vw,58px);line-height:.94}
+h1 em,h2 em{font-style:normal;color:var(--brand2)}
+h2{font-size:clamp(31px,9.4vw,42px);line-height:.98}
+h2:focus,h1:focus{outline:none}
+p{margin:0;color:var(--ink2)}
+.intro{font-size:17px;color:var(--ink2);max-width:34em}
+.nutzen{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.nutzen li{display:flex;gap:12px;align-items:flex-start;color:var(--ink)}
+.nutzen i{flex:none;width:26px;height:26px;border-radius:8px;background:rgba(47,107,255,.16);color:var(--brand2);display:grid;place-items:center;font:800 14px/1 'BarlowC',sans-serif;font-style:normal;margin-top:1px}
+.nutzen span{color:var(--ink2)}.nutzen b{color:var(--ink);font-weight:600}
+.frage{font:700 12px/1 'InterV',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,a.btn{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.geraet{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:var(--r);padding:16px 14px;text-align:left;display:grid;gap:4px;transition:border-color .15s,background .15s,transform .15s}
+.geraet strong{font:800 24px/1 'BarlowC',sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.geraet small{color:var(--ink3);font-size:13px}
+.geraet.vor{border-color:var(--brand);background:linear-gradient(180deg,rgba(47,107,255,.2),rgba(47,107,255,.06))}
+.geraet:active{transform:scale(.98)}
+.prim{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border:0;border-radius:14px;background:var(--brand);color:#fff;font-weight:650;font-size:16.5px;text-decoration:none;padding:12px 18px;box-shadow:0 10px 30px -12px rgba(47,107,255,.9);transition:transform .12s,filter .12s}
+.prim:active{transform:scale(.985);filter:brightness(1.1)}
+.sek{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:14px;background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none;padding:10px 16px}
+.sek.ok{border-color:rgba(62,207,142,.5);color:var(--ok)}
+.leise{background:none;border:0;color:var(--ink2);padding:10px 4px;text-decoration:underline;text-underline-offset:3px;text-align:left}
+:focus-visible{outline:2px solid var(--brand2);outline-offset:3px;border-radius:10px}
+.karte{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.weg{display:grid;gap:16px}
+.auge{font:700 12px/1 'InterV',sans-serif;letter-spacing:.14em;color:var(--brand2)}
+.schiene{display:flex;gap:6px}
+.schiene i{flex:1;height:4px;border-radius:4px;background:var(--line);transition:background .25s}
+.schiene i.an{background:var(--brand)}.schiene i.fertig{background:var(--ok)}
+ol.tun{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:12px}
+ol.tun li{counter-increment:n;display:flex;gap:12px;color:var(--ink)}
+ol.tun li::before{content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);color:var(--ink2);display:grid;place-items:center;font-size:13px;font-weight:650;margin-top:1px;font-variant-numeric:tabular-nums}
+.hinweis{font-size:14px;color:var(--ink3)}
+details{border-top:1px solid var(--line);padding:12px 0 0}
+details+details{margin-top:12px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';color:var(--ink3);font-weight:400}
+details[open] summary::after{content:'\2212'}
+details p{margin-top:8px;font-size:15px}
+.zeile{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stand{display:grid;gap:8px}
+.stand .bal{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.stand .bal b{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));border-radius:8px;transition:width .6s cubic-bezier(.2,.7,.2,1)}
+.stand small{color:var(--ink2);font-variant-numeric:tabular-nums}
+.fertig-z{width:56px;height:56px;border-radius:50%;background:rgba(62,207,142,.14);color:var(--ok);display:grid;place-items:center;font-size:28px}
+.pc{display:none}
+form{display:grid;gap:14px}
+.feld{display:grid;gap:6px}
+.feld label,.feld legend{font-size:13.5px;font-weight:600;color:var(--ink2);padding:0}
+.feld input,.feld select{width:100%;min-height:52px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16.5px;padding:12px 14px;-webkit-appearance:none;appearance:none}
+.feld select{background-image:linear-gradient(45deg,transparent 50%,var(--ink3) 50%),linear-gradient(135deg,var(--ink3) 50%,transparent 50%);background-position:calc(100% - 20px) 23px,calc(100% - 14px) 23px;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+.feld input:focus,.feld select:focus{outline:2px solid var(--brand2);outline-offset:1px;border-color:transparent}
+.feld small{color:var(--ink3);font-size:13px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.umschalt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.umschalt label{position:relative;display:block}
+.umschalt input{position:absolute;opacity:0;inset:0;min-height:0}
+.umschalt span{display:grid;place-items:center;min-height:50px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--ink2);font-weight:650}
+.umschalt input:checked+span{border-color:var(--brand);color:#fff;background:linear-gradient(180deg,rgba(47,107,255,.28),rgba(47,107,255,.1))}
+.umschalt input:focus-visible+span{outline:2px solid var(--brand2);outline-offset:2px}
+.ja{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;color:var(--ink2)}
+.ja input{flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:var(--brand)}
+.falle{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.fehler{color:#ff8f8f;font-size:14.5px;min-height:1.2em}
+.prim[disabled]{opacity:.6}
+footer{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--ink3);border-top:1px solid var(--line);padding-top:16px}
+footer a{color:var(--ink2)}
+a{color:var(--brand2)}
+[hidden]{display:none!important}
+.rein{animation:rein .32s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rein{animation:none}*{transition:none!important}}
+@media (min-width:860px){.pc{display:block}.shell{padding-top:44px}}
+
+/* Die Gestaltung folgt dem Vereinsblau und lässt die Gerätewahl im ersten Blick. */
+:root{--bg:#101a32;--card:#182642;--line:#3c506e;--ink:#fff;--ink2:#d9e3f6;--ink3:#b7c7e1;--brand:#2f5fd0;--brand2:#b1cdff;--r:20px}
+body{background-image:linear-gradient(165deg,#182b52 0,transparent 560px)}
+.shell{max-width:1024px;gap:24px;padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+header{min-height:48px}
+header img{border-radius:0;object-fit:contain}
+.chip{letter-spacing:.08em;color:var(--ink2);border-color:var(--line)}
+#start,#anm,#weg{min-width:0}
+.hero{isolation:isolate;position:relative;overflow:hidden;border-radius:var(--r);border:1px solid #536e9c;display:grid;align-content:end;gap:12px;min-height:260px;padding:24px 19px;background:#162b53}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0d1830 3%,#0d1830ed 32%,#0d18304d 100%),url('plakat/foto/ball-flutlicht.webp') center 55% / cover no-repeat}
+.hero h1{font-size:clamp(43px,12vw,84px);text-wrap:initial;overflow-wrap:anywhere}
+.hero .intro{font-size:15px;color:#edf3ff}
+.frage{font-size:14px;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--ink)}
+.wahl{grid-template-columns:repeat(2,minmax(0,1fr))}
+.geraet{min-height:88px;padding:14px;gap:6px;background:#1b315c;border-color:#5979b6}
+.geraet strong{font-size:27px;text-transform:none}
+.geraet small{color:var(--ink2);line-height:1.3}
+.geraet small::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffc483;margin:0 7px 2px 0}
+.geraet[data-offen="true"] small::before{background:var(--ok)}
+.geraet.vor{border-color:#b1cdff}
+.nutzen{gap:0;border-top:1px solid var(--line)}
+.nutzen li{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.nutzen i{background:transparent;color:var(--brand2);width:20px}
+#anm,#weg{padding:clamp(16px,4vw,32px);background:#172543;border:1px solid var(--line);border-radius:var(--r)}
+#weg[data-phase="warten"]{border-top:4px solid var(--brand2)}
+#weg[data-phase="fertig"]{border-top:4px solid var(--ok)}
+.spam{display:grid;gap:4px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,196,131,.55);border-left:5px solid #ffc483;background:rgba(255,196,131,.13);color:var(--ink)}
+.spam b{font-weight:700;color:#ffd7a8}.spam p{color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+#weg[data-phase="fertig"] .schiene{margin-bottom:4px}
+#weg h2,#anm h2{text-transform:none;font-size:clamp(39px,10vw,62px);overflow-wrap:anywhere}
+.schiene i{height:6px}
+.schiene i.an{background:var(--brand2)}
+.leise,summary,footer a,.ja a,details p a{min-height:44px}
+footer a,.ja a,details p a{display:inline-flex;align-items:center}
+summary{align-items:center}
+details{padding-top:0}
+details+details{margin-top:0}
+details p{margin:0 0 12px;overflow-wrap:anywhere}
+.ja{min-height:44px}
+.feld,.feld select{min-width:0}
+.fehler:empty,.hinweis:empty{display:none}
+footer{align-items:center}
+@media(min-width:720px){
+  .hero{min-height:365px;padding:42px}
+  #start .nutzen{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px;border-top:0}
+  #anm,#weg{width:min(100%,660px);justify-self:center}
+}
+
+/* ---------- Vorspann (0.99.70): Flutlicht, bewegtes Wappen, Ton. Liegt über der Seite und fährt nach dem ersten Tipp weg ---------- */
+#intro{position:fixed;inset:0;z-index:50;background:#070b1e;color:#fff;display:grid;place-items:center;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) 24px max(28px,env(safe-area-inset-bottom))}
+#intro[hidden]{display:none}
+#intro .in-hg{position:absolute;inset:0}
+#intro .in-hg img{width:100%;height:100%;object-fit:cover;animation:in-zoom 16s ease-out both}
+#intro .in-hg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,11,30,.55) 0%,rgba(7,11,30,.2) 32%,rgba(7,11,30,.82) 70%,#070b1e 100%)}
+#intro .in-strahl{position:absolute;top:-12%;width:70%;height:95%;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 72%);filter:blur(14px);transform-origin:50% 0;opacity:0;animation:in-strahl 1.6s .25s ease-out forwards;pointer-events:none}
+#intro .in-strahl.a{left:-22%;--w:24deg}#intro .in-strahl.b{right:-22%;--w:-24deg;animation-delay:.5s}
+#intro .in-mitte{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;width:min(100%,420px)}
+#intro .in-logo{position:relative;width:176px;height:176px;display:grid;place-items:center;margin-bottom:6px;animation:in-logo 1s .15s cubic-bezier(.2,1.5,.35,1) both}
+#intro .in-logo img{width:118px;height:auto;position:relative;filter:drop-shadow(0 10px 26px rgba(0,0,0,.55));animation:in-atem 4.2s 1.3s ease-in-out infinite}
+#intro .in-logo i{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(91,155,255,.14);border-top-color:#5b9bff;border-right-color:rgba(91,155,255,.45);animation:in-dreh 1.5s cubic-bezier(.5,.2,.5,.8) infinite}
+#intro .in-logo i.b{inset:16px;border-width:2px;border-top-color:transparent;border-right-color:transparent;border-bottom-color:rgba(232,116,31,.8);border-left-color:rgba(232,116,31,.3);animation-duration:2.2s;animation-direction:reverse}
+#intro .in-auge{margin:0;font:700 12px/1.2 'InterV',system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9c4ff;animation:in-auf .6s .7s both}
+#intro .in-h{font-size:clamp(40px,12.5vw,58px);line-height:.94;font-style:italic}
+#intro .in-h span{display:block;overflow:hidden;padding:.04em .08em}
+#intro .in-h b{display:block;font-weight:800;transform:translateY(105%);animation:in-zeile .7s cubic-bezier(.2,.8,.2,1) forwards}
+#intro .in-h span:nth-child(1) b{animation-delay:.85s}#intro .in-h span:nth-child(2) b{animation-delay:1.05s}
+#intro .in-h em{font-style:inherit;color:#ff8a3c}
+#intro .in-t{margin:0;font-size:16px;line-height:1.45;color:#d7def5;max-width:30ch;animation:in-auf .6s 1.35s both}
+#in-los{margin-top:10px;display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 30px;border:0;border-radius:14px;background:#e8741f;color:#16100a;font:800 21px/1 'BarlowC',system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;box-shadow:0 14px 34px -12px rgba(232,116,31,.9);animation:in-auf .6s 1.6s both,in-puls 2.4s 2.6s ease-in-out infinite}
+#in-los svg{width:22px;height:22px}
+#in-los:active{transform:scale(.97)}
+#in-still{min-height:44px;padding:0 14px;border:0;background:none;color:#b9c3e6;font:600 14px/1 'InterV',system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer;animation:in-auf .6s 1.85s both}
+#intro.weg{animation:in-weg .62s cubic-bezier(.7,0,.25,1) forwards;pointer-events:none}
+#intro.weg .in-logo{animation:in-flug .5s ease-in forwards}
+#tonB{margin-left:8px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:inherit;cursor:pointer;flex:none}
+#tonB svg{width:22px;height:22px}
+#tonB .w1,#tonB .w2{opacity:0;transition:opacity .2s}
+#tonB[aria-pressed="true"]{color:#ff8a3c}
+#tonB[aria-pressed="true"] .w1,#tonB[aria-pressed="true"] .w2{opacity:1}
+@keyframes in-zoom{from{transform:scale(1.16)}to{transform:scale(1)}}
+@keyframes in-strahl{from{opacity:0;transform:rotate(0deg) scaleY(.6)}to{opacity:1;transform:rotate(var(--w)) scaleY(1)}}
+@keyframes in-logo{from{opacity:0;transform:scale(.4) translateY(30px)}to{opacity:1;transform:none}}
+@keyframes in-atem{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.03)}}
+@keyframes in-dreh{to{transform:rotate(360deg)}}
+@keyframes in-auf{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes in-zeile{to{transform:none}}
+@keyframes in-puls{0%,100%{box-shadow:0 14px 34px -12px rgba(232,116,31,.9)}50%{box-shadow:0 14px 44px -6px rgba(232,116,31,1)}}
+@keyframes in-weg{to{transform:translateY(-102%);opacity:.6}}
+@keyframes in-flug{to{transform:translateY(-40vh) scale(.3);opacity:0}}
+/* ---------- Durchklicken (0.99.71): eine Frage je Bild, Flutlicht im Hintergrund, Farben wie im Vorspann ----------
+   Gilt nur mit body.sz. In automatischen Tests bleibt die Seite wie vorher (ein Formular), ?szenen=1 schaltet die Szenen ein. */
+body.sz{background:#070b1e;background-image:none}
+body.sz::before{content:"";position:fixed;inset:0;z-index:-2;background:#070b1e url('partner/r-nachthoch.webp') center/cover no-repeat}
+body.sz::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,11,30,.8) 0%,rgba(7,11,30,.66) 30%,rgba(7,11,30,.93) 72%,#070b1e 100%)}
+body.sz .shell{min-height:100vh;min-height:100dvh}
+body.sz main{flex:1;align-content:center}
+body.sz[data-sicht="start"] main{align-content:start;padding-top:4vh}
+body.sz:not([data-sicht="start"]) main>section.karte,body.sz:not([data-sicht="start"]) footer{display:none}
+body.sz .chip{display:none}
+body.sz #tonB{margin-left:auto}
+body.sz h1,body.sz h2{font-style:italic}
+body.sz h1 em,body.sz h2 em{color:#ff8a3c}
+body.sz #anm h2,body.sz #weg h2{font-size:clamp(40px,12vw,56px);line-height:.95}
+body.sz .auge{color:#a9c4ff}
+body.sz .intro{color:#d7def5}
+body.sz .geraet,body.sz .karte,body.sz .feld input,body.sz .rolle{background:rgba(12,18,44,.74);border-color:rgba(169,196,255,.26);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+body.sz .geraet{padding:22px 16px;min-height:104px;align-content:center}
+body.sz .geraet strong{font-size:30px;font-style:italic}
+body.sz .geraet.vor{border-color:#ff8a3c;background:linear-gradient(180deg,rgba(232,116,31,.26),rgba(232,116,31,.08))}
+body.sz .prim{background:#e8741f;color:#1a1206;font:800 21px/1 'BarlowC',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;min-height:58px;box-shadow:0 14px 34px -12px rgba(232,116,31,.9)}
+body.sz .schiene i.an{background:#ff8a3c}
+body.sz .feld input{min-height:62px;font-size:19px;font-weight:600;border-radius:16px;border-width:1.5px}
+body.sz .feld input:focus{outline:0;border-color:#8fb8ff;box-shadow:0 0 0 4px rgba(91,155,255,.22)}
+body.sz .feld label{font-size:14px;color:#c9d4f2}
+body.sz #anm .feld:not(#f-team-z) label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.sz .ja{font-size:16px;color:#e6ebfb;padding:16px;border-radius:16px;border:1.5px solid rgba(169,196,255,.26);background:rgba(12,18,44,.74)}
+body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
+.sz-zu{display:none!important}
+.rollen{display:grid;gap:8px}
+.rolle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;padding:10px 18px;border-radius:16px;border:1.5px solid var(--line);color:var(--ink);font-weight:650;font-size:17.5px;text-align:left;transition:transform .12s,border-color .12s,background .12s}
+.rolle:active{transform:scale(.985)}
+.rolle[aria-pressed="true"]{border-color:#ff8a3c;background:linear-gradient(180deg,rgba(232,116,31,.3),rgba(232,116,31,.1))}
+.rolle[aria-pressed="true"]::after{content:'\2713';color:#ff8a3c;font-weight:800}
+.szr{animation:szr .34s cubic-bezier(.2,.8,.2,1) both}.szl{animation:szl .34s cubic-bezier(.2,.8,.2,1) both}
+.wackel{animation:wackel .32s}
+@keyframes szr{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+@keyframes szl{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+@keyframes wackel{20%{transform:translateX(-7px)}50%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+@media (prefers-reduced-motion:reduce){.szr,.szl,.wackel{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#intro *,#intro{animation:none!important}#intro .in-h b{transform:none}#intro .in-strahl{opacity:.8;transform:rotate(var(--w))}}
+#w-schnell:not([hidden]){display:grid;gap:8px;margin-top:8px}#w-schnell a{min-height:44px;display:grid;place-items:center}
+.sammellink header .chip,.sammellink #tonB{display:none}
+.sammellink #anm{padding-top:0;gap:12px;overflow:hidden}
+.sammellink #a-auge{margin:0 calc(-1 * clamp(16px,4vw,32px));padding:20px clamp(16px,4vw,32px) 57px;background:linear-gradient(90deg,rgba(8,19,37,.9),rgba(8,19,37,.34)),url('plakat/foto/ball-flutlicht.webp') center 53%/cover;color:#cde2ff}
+.sammellink #t-anm{margin-top:-55px;color:white;font-size:clamp(34px,7vw,50px)}
+.sammellink #s-anmelden{padding:0;display:inline-flex;align-items:center;width:fit-content}
+.sammellink #formular{border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div id="intro" hidden>
+  <div class="in-hg" aria-hidden="true"><img src="partner/r-nachthoch.webp" alt=""></div>
+  <div class="in-strahl a" aria-hidden="true"></div><div class="in-strahl b" aria-hidden="true"></div>
+  <div class="in-mitte">
+    <div class="in-logo"><i aria-hidden="true"></i><i class="b" aria-hidden="true"></i><img src="partner/r-svbsc.png" alt="SV/BSC Mörlenbach" width="480" height="273"></div>
+    <p class="in-auge">SV/BSC Mörlenbach · Fußball</p>
+    <h1 class="in-h"><span><b>Unser Verein.</b></span><span><b><em>Auf deinem Handy.</em></b></span></h1>
+    <p class="in-t">Training, Termine und alles, was im Verein ansteht. In zwei Minuten bist du drin.</p>
+    <button type="button" id="in-los">Los geht's<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <button type="button" id="in-still">Ohne Ton starten</button>
+  </div>
+</div>
+<div class="shell">
+<header><img src="kit/wappen.png" alt="" width="44" height="44"><div><b>SVBSC</b><small>SV/BSC Mörlenbach · Fußball</small></div><span class="chip">TESTPHASE</span><button id="tonB" type="button" aria-pressed="false" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w1" d="M16.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M19 6.5a8 8 0 0 1 0 11"/></svg></button></header>
+
+<main id="main">
+<section id="start" class="weg rein" aria-labelledby="t-start">
+  <div class="hero"><h1 id="t-start" tabindex="-1">Unser Verein.<br><em>Auf deinem Handy.</em></h1>
+  <p class="hinweis" id="s-hinweis" hidden></p>
+  <p class="intro" id="s-intro">Teste die Vereinsapp auf deinem Handy. Wähle dein Gerät und sieh, wie du mitmachen kannst.</p></div>
+  <p class="frage" id="f-geraet">Welches Handy hast du?</p>
+  <div class="wahl" role="group" aria-labelledby="f-geraet">
+    <button class="geraet" data-geraet="android"><strong>Android</strong><small id="s-android">Über Google Play</small></button>
+    <button class="geraet" data-geraet="ios"><strong>iPhone</strong><small id="s-ios">Über TestFlight</small></button>
+  </div>
+  <button class="leise" id="weiter" hidden>Da weitermachen, wo du warst</button>
+  <div class="karte stand" id="stand"><div class="zeile"><b id="stand-t">Geschlossener Vereinstest</b><small id="stand-z">Zugang über den Verein</small></div><p class="hinweis">Die App bleibt im geschlossenen Test. Du brauchst einen freigeschalteten Vereinszugang. Bei Android kommt die Google-Testgruppe dazu.</p></div>
+  <ul class="nutzen">
+    <li><i aria-hidden="true">✓</i><span><b>Zusagen mit einem Tipp.</b> Training und Spiel direkt in der Mitteilung beantworten.</span></li>
+    <li><i aria-hidden="true">✓</i><span><b>Alles an einem Ort.</b> Termine, Helferplan und was im Verein ansteht.</span></li>
+    <li><i aria-hidden="true">✓</i><span><b>Nichts verpassen.</b> Wichtiges kommt als Mitteilung aufs Handy.</span></li>
+  </ul>
+  <div class="karte pc"><b>Am Handy geht es am einfachsten.</b><p>Öffne dort diese Seite: <b>svbsc.kaderwerk.pro/test</b></p></div>
+</section>
+
+<section id="anm" class="weg" hidden aria-labelledby="t-anm">
+  <div class="schiene" id="sz-schiene" hidden aria-hidden="true"></div>
+  <p class="auge" id="a-auge">DEIN TESTZUGANG</p>
+  <h2 id="t-anm" tabindex="-1">Kurz eintragen. <em>Dann geht es los.</em></h2>
+  <p class="intro" id="a-text"></p>
+  <a href="./" id="s-anmelden" class="leise" hidden>Schon freigeschaltet? Zur Anmeldung</a>
+  <form id="formular" novalidate>
+    <fieldset class="feld"><legend>Dein Handy</legend><div class="umschalt">
+      <label><input type="radio" name="geraet" value="android"><span>Android</span></label>
+      <label><input type="radio" name="geraet" value="ios"><span>iPhone</span></label></div></fieldset>
+    <div class="feld"><label for="f-name">Vor- und Nachname</label><input id="f-name" name="name" autocomplete="name" maxlength="80" required></div>
+    <div class="feld"><label for="f-mail">E-Mail</label><input id="f-mail" name="email" type="email" autocomplete="email" inputmode="email" maxlength="120" required aria-describedby="f-mail-h"><small id="f-mail-h"></small></div>
+    <div class="feld"><label for="f-tel">Handynummer</label><input id="f-tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="25" placeholder="zum Beispiel 0171 2345678" required></div>
+    <div class="feld"><label for="f-geb">Geburtsdatum</label><input id="f-geb" name="geb" type="date" autocomplete="bday" min="1920-01-01" required></div>
+    <div class="feld"><label for="f-art">Wer bist du im Verein?</label><select id="f-art" name="art" required>
+      <option value="">Bitte wählen</option><option value="spieler">Spieler/in</option><option value="trainer">Trainer/in</option><option value="eltern">Eltern</option><option value="helfer">Helfer/in</option><option value="sonstiges">Mitglied, Fan oder etwas anderes</option></select></div>
+    <div class="feld" id="f-team-z" hidden><label for="f-team">Mannschaft <span style="font-weight:400;color:var(--ink3)">(wenn du magst)</span></label><input id="f-team" name="team" maxlength="40" placeholder="zum Beispiel 1. Mannschaft oder A-Jugend"></div>
+    <div class="falle" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label class="ja"><input type="checkbox" name="ok" required><span>Ich möchte die App testen und einen Zugang bekommen. Ihr dürft mir dazu Mails schicken. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></span></label>
+    <p class="fehler" id="f-fehler" role="alert"></p>
+    <button class="prim" id="f-weiter" type="button" hidden>Weiter</button>
+    <button class="prim" id="f-los" type="submit">Eintragen und weiter</button>
+    <p class="hinweis">Du nutzt die App schon im Browser? Trag dieselbe E-Mail ein. Dein Zugang bleibt, wie er ist.</p>
+  </form>
+  <div class="zeile"><button class="leise" id="a-zurueck">← Zurück</button><button class="leise" id="a-direkt">Ich habe schon einen Zugang</button></div>
+</section>
+
+<section id="weg" class="weg" hidden aria-live="polite">
+  <div class="schiene" id="schiene" aria-hidden="true"></div>
+  <p class="auge" id="w-auge"></p>
+  <h2 id="w-titel" tabindex="-1"></h2>
+  <p class="intro" id="w-text"></p>
+  <div class="spam" id="w-spam" role="note" hidden><b>Keine Mail da? Schau im Spam-Ordner nach.</b><p id="w-spam-t"></p></div>
+  <ol class="tun" id="w-tun"></ol>
+  <a class="prim" id="w-link" target="_blank" rel="noopener"></a>
+  <div id="w-schnell" hidden><a class="sek" id="w-play-test" target="_blank" rel="noopener">2. Zum Play-Test</a><a class="sek" id="w-play-store" target="_blank" rel="noopener">3. Im Play Store installieren</a></div>
+  <button class="sek" id="w-ok"></button>
+  <p class="hinweis" id="w-hinweis"></p>
+  <details id="w-hilfe"><summary>Es klappt nicht?</summary><p id="w-hilfe-t"></p></details>
+  <div class="zeile"><button class="leise" id="w-zurueck">Zurück</button><button class="leise" id="w-start">Zur Startseite</button></div>
+</section>
+
+<section class="karte" aria-labelledby="t-fragen">
+  <h2 id="t-fragen" style="font-size:26px;margin-bottom:6px">Gut zu wissen</h2>
+  <details><summary>Kostet das etwas?</summary><p>Nein. Die App ist kostenlos, ohne Werbung und ohne Käufe.</p></details>
+  <details><summary>Brauche ich einen Zugang vom Verein?</summary><p>Ja, und den bekommst du hier gleich mit: Mit dem Eintragen legen wir deinen Zugang an. Du bestätigst deine E-Mail, legst ein Passwort fest, und die Abteilung gibt dich frei. Die App ist für Mitglieder, Spieler, Trainer, Eltern und Helfer der Fußballabteilung.</p></details>
+  <details><summary>Warum eine Testgruppe?</summary><p>Die Android-App ist nur für unsere Testgruppe freigegeben. Tritt ihr mit dem Google-Konto bei, das du im Play Store nutzt. Ein öffentlicher Store-Start ist nicht vorgesehen. Deinen Zugang zur Vereinsapp schaltet weiterhin die Abteilung frei.</p></details>
+  <details><summary>Geht es auch ohne Store?</summary><p>Ja. Die App läuft auch im Browser unter <a href="./">svbsc.kaderwerk.pro</a> und lässt sich von dort auf den Startbildschirm legen.</p></details>
+  <details><summary>Was passiert mit meinen Daten?</summary><p>Wir speichern, was du hier einträgst: Name, E-Mail, Handynummer, deine Rolle im Verein und ob du Android oder iPhone nutzt. Die Handynummer sieht nur die Abteilungsleitung, für Rückfragen zur Freigabe. Damit legen wir deinen Zugang an und sagen dir Bescheid, wenn es weitergeht. Mehr steht im <a href="datenschutz.html">Datenschutz</a>.</p></details>
+  <details><summary>Wem schreibe ich, wenn etwas hakt?</summary><p>An <a href="mailto:fussball@sv-moerlenbach.de?subject=SVBSC%20App-Test">fussball@sv-moerlenbach.de</a>. Schreib dazu, welches Handy du hast und bei welchem Schritt es nicht weitergeht.</p></details>
+</section>
+</main>
+
+<footer><a href="datenschutz.html">Datenschutz</a><a href="hilfe.html">Hilfe</a><a href="./">Zur App im Browser</a><span>Sportverein Mörlenbach 1896 e.V.</span></footer>
+</div>
+<noscript><p style="padding:20px">Bitte JavaScript einschalten. Hilfe: fussball@sv-moerlenbach.de</p></noscript>
+
+<script>
+'use strict';
+(function(){
+var CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
+// Absender aller Mails zum Zugang (wie in boot.js). Landet oft im Spam, darum steht er offen auf der Seite (0.99.244).
+var ABSENDER='svbsc@kaderwerk.pro';
+// Stand des Tests: kommt vom Server (ohne neue Version umstellbar), sonst gelten diese Werte
+var S={iosStore:false,android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
+  play_store:'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc',testflight:'',dabei:null,ziel:12};
+var TF='https://apps.apple.com/app/testflight/id899247664', MAIL='mailto:fussball@sv-moerlenbach.de?subject=SVBSC%20App-Test';
+var P0=new URLSearchParams(location.search);
+var sammelLink=!['e','k','geraet','direkt','weiter','szene','szenen','intro'].some(function(k){return P0.has(k)});
+var vereinsEinstieg=sammelLink||P0.has('e')||P0.get('installation')==='pwa'||(P0.get('geraet')==='android'&&P0.has('direkt'))||!location.search;
+function iosOffen(){return !vereinsEinstieg&&S.ios==='offen'&&!!S.testflight}
+function androidWeb(){return vereinsEinstieg&&(!S.gruppe||S.android!=='offen')}
+var $=function(s){return document.querySelector(s)}, KEY='svbsc-test';
+var geraet=null, schritt=0, kennung=null, busy=false;
+// Persönlicher Link (?k=…, 146): Vorname bekannt, kein Formular; off=1 heißt, der Schritt „Postfach“ entfällt, weil der Zugang schon besteht
+var pers=false, off=0, vorname='';
+// 0.99.232: Geburtsdatum (303), ab 1920 bis heute vor sechs Jahren
+function gebMax(){var d=new Date();d.setFullYear(d.getFullYear()-6);return d.toISOString().slice(0,10)}
+function gebOk(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')&&v>='1920-01-01'&&v<=gebMax()}
+// 0.99.231: persönliche Einladung ohne Konto (test.html?e=<Kennung>, 302_app_einladung.sql): Name, Art und Mannschaft stehen schon da
+var einl=null, ek='';
+function einlFuellen(){var F=$('#formular');if(!einl||einl.erledigt)return;F.elements.name.value=einl.name||'';F.elements.art.value=einl.art||'';F.elements.team.value=einl.team||'';
+  $('#f-team-z').hidden=!(einl.art==='spieler'||einl.art==='trainer'||einl.art==='eltern');
+  var R=document.getElementById('rollen');if(R)[].forEach.call(R.children,function(c){c.setAttribute('aria-pressed',c.dataset.rolle===einl.art)})}
+function merken(){if(P0.has('e')||P0.has('k')&&P0.get('k')!==kennung)return;try{localStorage.setItem(KEY,JSON.stringify({g:geraet,s:schritt,k:kennung,t:Date.now(),p:pers?1:0,o:off,v:vorname}))}catch(e){}}
+function nimm(m){geraet=m.g;schritt=m.s;kennung=m.k;pers=!!m.p;off=m.o?1:0;vorname=String(m.v||'')}
+function gemerkt(){if(P0.has('e'))return null;try{var m=JSON.parse(localStorage.getItem(KEY)||'null');if(P0.has('k')&&P0.get('k')!==m?.k)return null;if(m&&m.k&&(m.g==='android'||m.g==='ios')&&Date.now()-m.t<60*864e5)return m}catch(e){}return null}
+function ruf(fn,body){if(!CFG||!CFG.url)return Promise.resolve(null);
+  return fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.anon,'content-type':'application/json'},body:JSON.stringify(body||{})}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+function melde(){if(kennung&&!/^direkt-/.test(kennung))ruf('app_tester_schritt',{p_token:kennung,p_schritt:Math.min(9,schritt+off)})}
+
+var ANMELDEN=['Öffne die App und melde dich mit deiner E-Mail und deinem Passwort an. Hast du die Sportzentrale schon im Browser genutzt, gilt derselbe Zugang.','Erlaube Mitteilungen. Dann kommen Training, Spiel und Termine direkt aufs Handy.'];
+var POST={t:'Schau in dein <em>Postfach.</em>',x:'Prüfe deine E-Mails und bestätige deine Adresse. Neue Vereinszugänge prüft anschließend die Abteilungsleitung.',
+  tun:['Öffne die Mail von der SV/BSC Sportzentrale.','Tippe auf den Knopf und lege dein Passwort fest.','Die Abteilungsleitung prüft neue Anfragen und die Zuordnung zum Kader. Nach der Freigabe bekommst du eine zweite Mail. Auch die kann im Spam landen.'],
+  link:null,ok:'Erledigt',spam:true,hilfe:'Nach fünf Minuten kannst du dich einfach noch einmal eintragen. Wenn du schon einen Zugang hast, steht in der Mail ein Knopf zum Anmelden.'};
+function wege(){
+  var A=[POST,{t:'Jetzt in die <em>Testgruppe.</em>',x:'Google braucht diesen Schritt, damit du die App installieren darfst.',
+      tun:['Öffne unsere Google-Gruppe „'+S.gruppe_name+'“.','Melde dich mit dem Google-Konto an, das du im Play Store nutzt, und tippe auf „Gruppe beitreten“.','Komm danach auf diese Seite zurück.'],
+      link:['Testgruppe öffnen',S.gruppe],ok:'Ich bin in der Gruppe',
+      hilfe:'Steht dort „Beitritt beantragen“, bist du noch kein Mitglied. Warte dann auf die Bestätigung per Mail. Bist du mit mehreren Google-Konten angemeldet, wähle oben rechts das Konto, das auch dein Play Store nutzt.'}];
+  if(S.android==='offen'){
+    A.push({t:'Jetzt <em>Tester werden.</em>',x:'Du bist in der Gruppe. Jetzt fehlt noch der Beitritt zum Test bei Google.',
+      tun:['Öffne die Testseite mit demselben Google-Konto.','Tippe auf „Tester werden“.','Zeigt Google „Du bist Tester“, komm hierher zurück.'],
+      link:['Testseite bei Google öffnen',S.play_test],ok:'Google zeigt: Ich bin Tester',
+      hilfe:'Zeigt Google „App nicht verfügbar“, ist meist ein anderes Google-Konto aktiv als in der Gruppe. Warte nach dem Beitritt zur Gruppe ein paar Minuten und lade die Testseite neu.'});
+    A.push({t:'App <em>installieren.</em>',x:'Der Play Store zeigt dir jetzt die Testversion.',
+      tun:['Nutze im Play Store dasselbe Konto wie eben.','Tippe auf „Installieren“.'],
+      link:['Im Play Store öffnen',S.play_store],ok:'Ist installiert',
+      hilfe:'Findet der Play Store die App nicht, schließe ihn ganz und öffne ihn neu. Manchmal dauert es nach dem Testbeitritt bis zu einer Stunde.'});
+    A.push({t:'Anmelden und <em>dabeibleiben.</em>',x:'Fast fertig. Jetzt noch rein in die App.',
+      tun:ANMELDEN.concat(['Teste die Funktionen, die du im Verein brauchst. Wenn etwas hakt, melde es uns über „Idee oder Fehler melden“ in der App.']),
+      link:null,ok:'Fertig, ich bin dabei',hilfe:'Anmeldung klappt nicht oder die Freigabe dauert? Schreib uns an fussball@sv-moerlenbach.de.'});
+  }else{
+    A.push({t:'Du bist dabei. <em>Der Android-Test ist noch nicht offen.</em>',x:'Mehr brauchst du gerade nicht zu tun.',
+      tun:['Sobald der Android-Test offen ist, bekommst du von uns eine Mail mit dem Link.','Dann fehlen nur noch „Tester werden“ und „Installieren“. Das dauert zwei Minuten.','Bis dahin kannst du die App schon im Browser nutzen.'],
+      link:['App im Browser öffnen','./'],ok:null,warten:true,hilfe:'Du bekommst eine Nachricht, sobald der Android-Test startet.'});
+  }
+  if(vereinsEinstieg&&S.android==='offen'&&S.gruppe){
+    A=[POST,{t:'SVBSC über <em>Google Play.</em>',x:'Nutze für alle Schritte dasselbe Google-Konto. Bist du schon Tester? Dann kannst du direkt zum Play Store.',tun:[],schnell:true,link:['1. Testgruppe öffnen',S.gruppe],ok:null,hilfe:'Tritt zuerst der Google-Gruppe bei. Öffne anschließend den Play-Test und tippe auf „Tester werden“. Danach kannst du SVBSC im Play Store installieren. Melde dich mit deiner bisherigen E-Mail-Adresse an.'}];
+  }
+  if(androidWeb()){
+    A=[POST,{t:'SVBSC auf dein <em>Handy holen.</em>',x:'Du kannst den Vereinszugang in Chrome als App öffnen.',tun:['Öffne SVBSC in Chrome.','Tippe im Menü auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.','Öffne das Vereinssymbol und melde dich mit deiner bisherigen E-Mail-Adresse an.'],link:['Vereins-App öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Die Anmeldung funktioniert auch direkt im Browser.'}];
+  }
+  var I=[POST];
+  if(S.iosStore){
+    I.push({t:'SVBSC aufs <em>iPhone.</em>',x:'Die Vereins-App ist im App Store verfügbar.',tun:['Installiere SVBSC und öffne das neue Vereinssymbol.','Melde dich mit deiner bisherigen Vereins-E-Mail an.'],link:['Im App Store öffnen','https://apps.apple.com/de/app/id6833882593'],ok:'Weiter',hilfe:'Dein Konto und deine Mannschaft bleiben dieselben.'});
+  }else if(iosOffen()){
+    I.push({t:'Erst <em>TestFlight</em> holen.',x:'Das ist Apples kostenlose App für Testversionen.',tun:['Öffne den App Store über den Knopf.','Lade TestFlight und komm hierher zurück.'],
+      link:['TestFlight im App Store',TF],ok:'TestFlight ist installiert',hilfe:'TestFlight ist von Apple und kostenlos. Du brauchst dafür nur deine Apple-ID. Hast du TestFlight schon, tippe einfach auf „TestFlight ist installiert“.'});
+    I.push({t:'SVBSC <em>installieren.</em>',x:'Der Link öffnet unsere Testversion in TestFlight.',tun:['Öffne den Link auf deinem iPhone.','Tippe in TestFlight auf „Akzeptieren“ und anschließend auf „Installieren“.','Wenn SVBSC schon installiert ist, tippe auf „Update“ oder „Öffnen“.'],
+      link:['SVBSC in TestFlight öffnen',S.testflight],ok:'Ist installiert',hilfe:'Öffnet sich nur der App Store, fehlt TestFlight noch. Geh einen Schritt zurück. Zeigt TestFlight keinen verfügbaren Build, schreib uns an fussball@sv-moerlenbach.de.'});
+    I.push({t:'Anmelden und <em>loslegen.</em>',x:'Öffne jetzt SVBSC auf deinem iPhone.',tun:ANMELDEN,link:null,ok:'Fertig, ich bin dabei',hilfe:'Für SVBSC gilt deine beim Verein hinterlegte E-Mail mit deinem App-Passwort. Mit „Passwort vergessen“ kannst du ein neues festlegen. Ein neu angefragter Zugang braucht noch die Freigabe der Abteilung.'});
+  }else{
+    // Weg geschlossen (0.99.241): am iPhone sofort im Browser, als Symbol auf dem Startbildschirm. Kein Warten, keine Liste.
+    I.push({t:'Leg dir die App auf den <em>Startbildschirm.</em>',x:'Am iPhone läuft SVBSC im Browser. Mit dem Symbol auf dem Startbildschirm öffnet sie sich wie eine App.',
+      tun:['Öffne die App in Safari über den Knopf.','Tippe in Safari auf Teilen, gegebenenfalls im Menü „Mehr“.','Wähle „Zu Home-Bildschirm hinzufügen“ und, falls angeboten, „Als Web-App öffnen“.','Öffne die App über das neue Symbol und erlaube Mitteilungen.'],
+      link:['App in Safari öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Mitteilungen kommen am iPhone nur, wenn du die App über das Symbol auf dem Startbildschirm öffnest.'});
+  }
+  return {android:A.slice(off),ios:I.slice(off)};
+}
+function gruss(){return vorname?'HI '+vorname.toUpperCase()+' · ':''}
+function nur(id){['start','anm','weg'].forEach(function(x){$('#'+x).hidden=x!==id});var el=$('#'+id);el.classList.remove('rein');void el.offsetWidth;el.classList.add('rein')}
+function zeigStart(fokus){
+  nur('start');var m=gemerkt();$('#weiter').hidden=!m;
+  if(fokus){$('#t-start').focus({preventScroll:true});window.scrollTo(0,0)}
+}
+function zeigAnm(g){
+  nur('anm');var F=$('#formular');F.elements.geraet.value=g;anmText();einlFuellen();
+  $('#t-anm').focus({preventScroll:true});window.scrollTo(0,0);
+}
+function anmText(){var g=$('#formular').elements.geraet.value;
+  if(!SZ)$('#a-text').textContent=g==='ios'?(S.iosStore?'Trag dich für den Vereinszugang ein. Danach kannst du SVBSC im App Store laden.':iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
+  if(sammelLink)$('#a-text').textContent=g==='android'||g==='ios'?'Trag deine Daten ein. Wir gleichen Spieleranfragen mit dem Kader ab und geben den Zugang im Verein frei.':'Trag deine Daten ein und wähle dein Handy für die Installationshilfe. Die Abteilungsleitung prüft deine Anfrage.';
+  if(einl&&!einl.erledigt&&!SZ)$('#a-text').textContent=[einl.titel,einl.team].filter(Boolean).join(' · ');
+  $('#f-mail-h').textContent='Wir schicken dir gleich eine Mail an diese Adresse. Sie kommt von '+ABSENDER+'.';
+}
+function zeig(){
+  var W=wege()[geraet];
+  var installation=W.findIndex(function(s){return s.schnell});
+  if(installation>=0&&schritt>installation)schritt=installation;
+  if(schritt>W.length)schritt=W.length;
+  nur('weg');
+  var name=geraet==='android'?'ANDROID':'IPHONE', fertig=schritt>=W.length, s=W[Math.min(schritt,W.length-1)];
+  $('#schiene').innerHTML=W.map(function(_,i){return '<i class="'+(fertig||i<schritt?'fertig':i===schritt?'an':'')+'"></i>'}).join('');
+  $('#weg').dataset.phase=fertig?'fertig':s.warten?'warten':'schritt';
+  // Spam-Hinweis offen im Schritt Postfach, nicht in der Hilfe (Nachtrag 2, 0.99.244)
+  $('#w-spam').hidden=fertig||!s.spam;$('#w-spam-t').textContent='Sie kommt von '+ABSENDER+' und landet dort oft. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.';
+  var schnell=!fertig&&s.schnell;$('#w-schnell').hidden=!schnell;
+  if(schnell){$('#w-play-test').href=S.play_test;$('#w-play-store').href=S.play_store;}
+  if(fertig){
+    $('#w-auge').textContent=gruss()+name+' · GESCHAFFT';$('#w-titel').innerHTML='Danke. <em>Du bist dabei.</em>';
+    $('#w-text').textContent=geraet==='ios'&&S.iosStore?'Öffne SVBSC und melde dich mit deiner Vereins-E-Mail an.':(geraet==='ios'&&!iosOffen()||geraet==='android'&&androidWeb())?'Öffne das Vereinssymbol auf deinem Home-Bildschirm und melde dich an.':'Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';
+    $('#w-tun').innerHTML='';$('#w-link').hidden=false;$('#w-link').textContent='Rückmeldung schreiben';$('#w-link').href=MAIL;$('#w-link').removeAttribute('target');
+    $('#w-ok').hidden=true;$('#w-hinweis').textContent='Kennst du noch jemanden im Verein? Der gemeinsame Link ist svbsc.kaderwerk.pro/test.';$('#w-hilfe').hidden=true;
+  }else{
+    $('#w-auge').textContent=gruss()+name+(W.length>1?' · SCHRITT '+(schritt+1)+' VON '+W.length:'');$('#w-titel').innerHTML=s.t;$('#w-text').textContent=s.x;
+    $('#w-tun').innerHTML='';s.tun.forEach(function(t){var li=document.createElement('li');var sp=document.createElement('span');sp.textContent=t;li.appendChild(sp);$('#w-tun').appendChild(li)});
+    var L=$('#w-link');L.hidden=!(s.link&&s.link[1]);if(s.link&&s.link[1]){L.textContent=s.link[0]+(s.link[1]==='./'?'':' ↗');L.href=s.link[1];if(s.link[1]==='./')L.removeAttribute('target');else L.target='_blank'}
+    var ok=$('#w-ok');ok.hidden=!s.ok;ok.textContent=s.ok?s.ok+' →':'';ok.className=s.link&&s.link[1]?'sek':'prim';
+    var ohne=s.link&&s.link[0]==='Testgruppe öffnen'&&!S.gruppe;
+    $('#w-hinweis').textContent=ohne?'Die Testgruppe wird gerade eingerichtet. Schau in Kürze noch einmal vorbei.':s.warten?'Wir melden uns per Mail. Du kannst die Seite jetzt schließen.':s.link&&s.link[1]&&s.link[1]!=='./'?'Öffnet sich in einem neuen Tab. Diese Seite bleibt für dich offen.':'';
+    if(ohne)ok.hidden=true;
+    $('#w-hilfe').hidden=false;$('#w-hilfe').open=false;$('#w-hilfe-t').textContent=s.hilfe;
+  }
+  $('#w-zurueck').hidden=schritt===0;$('#w-zurueck').textContent='← Voriger Schritt';
+  merken();melde();$('#w-titel').focus({preventScroll:true});window.scrollTo(0,0);
+}
+document.querySelectorAll('[data-geraet]').forEach(function(b){b.onclick=function(){var g=b.dataset.geraet,m=gemerkt();
+  // mit persönlichem Link: Handy wählen oder wechseln, ohne Formular
+  if(pers&&kennung){if(geraet!==g){ruf('app_tester_start',{p_token:kennung,p_geraet:g});schritt=0}geraet=g;zeig();return}
+  if(einl&&!einl.erledigt){zeigAnm(g);return}
+  if(einl&&einl.erledigt){geraet=g;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig()}
+  else if(m&&m.g===g){nimm(m);zeig()}else zeigAnm(g)}});
+$('#weiter').onclick=function(){var m=gemerkt();if(!m)return;
+  if(sammelLink){if(m.p)return;geraet=vor||m.g;off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();}else nimm(m);
+  zeig()};
+$('#w-ok').onclick=function(){schritt++;zeig()};
+$('#w-zurueck').onclick=function(){if(schritt>0){schritt--;zeig()}};
+$('#w-start').onclick=function(){if(sammelLink){sammelAnfrage();return}zeigStart(true)};
+$('#a-zurueck').onclick=function(){zeigStart(true)};
+$('#a-direkt').onclick=function(){geraet=$('#formular').elements.geraet.value||'android';off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();zeig()};
+var F=$('#formular');
+try{F.elements.geb.max=gebMax()}catch(e){}
+F.elements.geraet.forEach(function(r){r.onchange=anmText});
+F.addEventListener('input',function(){$('#f-fehler').textContent=''});
+F.elements.art.onchange=function(){var a=F.elements.art.value;$('#f-team-z').hidden=!(a==='spieler'||a==='trainer'||a==='eltern')};
+F.onsubmit=function(e){e.preventDefault();if(busy)return;
+  if(SZ&&fs<FR.length-1){szWeiter();return}
+  var name=F.elements.name.value.trim(),mail=F.elements.email.value.trim().toLowerCase(),art=F.elements.art.value,g=F.elements.geraet.value,tel=F.elements.tel.value.trim(),fe=$('#f-fehler');
+  var f=!g?['geraet','Bitte wähle Android oder iPhone für die Installation.']:name.length<3||name.indexOf(' ')<1?['name','Bitte Vor- und Nachnamen eintragen.']:!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)?['email','Bitte eine gültige E-Mail-Adresse eintragen.']:!/^\+?[0-9][0-9 \/()\-]{5,24}$/.test(tel)?['tel','Bitte deine Handynummer eintragen.']:!gebOk(F.elements.geb.value)?['geb','Bitte dein Geburtsdatum eintragen.']:!art?['art','Bitte auswählen, wer du im Verein bist.']:!F.elements.ok.checked?['ok','Bitte das Häkchen setzen.']:null;
+  if(f){if(SZ)for(var j=0;j<FR.length;j++)if(FR[j][0]===f[0]&&j!==fs)frage(j,true);fe.textContent=f[1];var feld=f[0]==='geraet'?F.querySelector('input[name=geraet]'):F.elements[f[0]];if(feld&&feld.focus)feld.focus();return}
+  if(!CFG||!CFG.url){fe.textContent='Die Anmeldung ist gerade nicht erreichbar. Bitte später noch einmal versuchen.';return}
+  busy=true;fe.textContent='';var B=$('#f-los');B.disabled=true;B.textContent='Wird eingetragen …';
+  var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},25000);
+  fetch(CFG.url+'/functions/v1/admin-users',{method:'POST',signal:ctl.signal,headers:{apikey:CFG.anon,authorization:'Bearer '+CFG.anon,'content-type':'application/json'},
+    body:JSON.stringify({action:'anfrage',email:mail,name:name,art:art,team:F.elements.team.value.trim(),tel:tel,geb:F.elements.geb.value,website:F.elements.website.value,app_url:location.origin+'/',test:{geraet:g}})})
+   .then(function(r){return r.json().then(function(d){return {s:r.status,d:d}})})
+   .then(function(x){if(x.s===200&&x.d&&x.d.ok){pers=false;off=0;vorname=einl?String(einl.vorname||''):'';if(einl&&ek)ruf('app_einladung_fertig',{p_token:ek});geraet=g;schritt=0;kennung=x.d.token||('ohne-'+Date.now());zeig();ruf('app_test_stand').then(function(d){if(d&&typeof d.dabei==='number'){S.dabei=d.dabei;stand(true)}})}
+      else fe.textContent=(x.d&&x.d.error)||'Das hat gerade nicht geklappt. Bitte gleich noch einmal versuchen.'})
+   .catch(function(){fe.textContent='Keine Verbindung. Bitte Internet prüfen und noch einmal versuchen. Deine Eingaben bleiben stehen.'})
+   .then(function(){clearTimeout(tm);busy=false;B.disabled=false;B.textContent=sammelLink?'Zugang anfragen':'Eintragen und weiter'});
+};
+function stand(nurZahl){
+  $('[data-geraet="android"]').dataset.offen=S.android==='offen';
+  $('[data-geraet="ios"]').dataset.offen=!!S.iosStore||iosOffen();
+  $('#s-android').textContent=S.android==='offen'?'Über Google Play':'Jetzt eintragen';
+  $('#s-ios').textContent=S.iosStore?'Im App Store':iosOffen()?'Über TestFlight':'Im Browser, sofort startklar';
+  $('#stand').hidden=false;
+  if(!nurZahl){if(!$('#weg').hidden)zeig();if(!$('#anm').hidden)anmText()}
+}
+/* ---------- Durchklicken (0.99.71) ----------
+   Albert, 17.11.2026: „Mach den Funnel eher wie die Partnerreise zum Durchklicken. Einfach geiles Onboarding.“
+   Das Formular bleibt dasselbe (gleiche Felder, gleiche Prüfung, derselbe Aufruf), es zeigt nur eine Frage je Bild.
+   In automatischen Tests bleibt es ein Formular auf einer Seite, außer mit ?szenen=1. */
+var SZ=!sammelLink&&!P0.has('e')&&!(navigator.webdriver&&!/[?&]szenen=1/.test(location.search)), fs=0;
+var FR=[['name','Wie <em>heißt du?</em>','Vor- und Nachname, so wie man dich im Verein kennt.'],
+  ['email','Deine <em>E-Mail.</em>',''],
+  ['tel','Deine <em>Handynummer.</em>','Für Rückfragen zur Freigabe. Die Nummer sieht nur die Abteilungsleitung.'],
+  ['geb','Wann hast du <em>Geburtstag?</em>','Damit wir dir gratulieren können. Das Datum sieht nur die Abteilungsleitung.'],
+  ['art','Wer bist du <em>im Verein?</em>','Tipp an, was am besten passt.'],
+  ['ok','Fast <em>geschafft.</em>','Ein Haken noch, dann legen wir deinen Zugang an.']];
+function szPruef(k){var v=F.elements,n;
+  if(k==='name'){n=v.name.value.trim();return n.length<3||n.indexOf(' ')<1?'Bitte Vor- und Nachnamen eintragen.':''}
+  if(k==='email')return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v.email.value.trim())?'':'Bitte eine gültige E-Mail-Adresse eintragen.';
+  if(k==='tel')return /^\+?[0-9][0-9 \/()\-]{5,24}$/.test(v.tel.value.trim())?'':'Bitte deine Handynummer eintragen.';
+  if(k==='geb')return gebOk(v.geb.value)?'':'Bitte dein Geburtsdatum eintragen.';
+  if(k==='art')return v.art.value?'':'Bitte antippen, wer du im Verein bist.';
+  return ''}
+function szTeam(){var a=F.elements.art.value;return a==='spieler'||a==='trainer'||a==='eltern'}
+function szTeile(k){return k==='ok'?[F.querySelector('label.ja'),$('#f-los'),F.querySelector('#f-los+.hinweis')]:k==='art'?[$('#rollen'),$('#f-team-z')]:[F.elements[k].closest('.feld')]}
+function szWeg(k){return !!(einl&&!einl.erledigt&&(k==='name'||k==='art'))}
+function frage(i,zur){var d=zur?-1:1;while(i>=0&&i<FR.length&&szWeg(FR[i][0]))i+=d;if(i<0){zeigStart(true);return}
+  fs=Math.max(0,Math.min(FR.length-1,i));var k=FR[fs][0],A=$('#anm'),x=$('#a-text'),SI=FR.filter(function(q){return !szWeg(q[0])}),si=SI.indexOf(FR[fs]);
+  [].forEach.call(F.querySelectorAll('.feld,label.ja,#f-los,#f-los+.hinweis,#rollen'),function(e){e.classList.add('sz-zu')});
+  szTeile(k).forEach(function(e){if(e)e.classList.remove('sz-zu')});
+  $('#f-fehler').textContent='';$('#a-auge').textContent='FRAGE '+(si+1)+' VON '+SI.length;$('#t-anm').innerHTML=FR[fs][1];
+  x.textContent=FR[fs][2];x.hidden=!FR[fs][2];
+  $('#f-weiter').hidden=k==='ok'||(k==='art'&&!szTeam());
+  $('#sz-schiene').innerHTML=SI.map(function(_,j){return '<i class="'+(j<si?'fertig':j===si?'an':'')+'"></i>'}).join('');
+  A.classList.remove('rein','szl','szr');void A.offsetWidth;A.classList.add(zur?'szl':'szr');
+  window.scrollTo(0,0);
+  if(k!=='ok'&&k!=='art')setTimeout(function(){try{F.elements[k].focus({preventScroll:true})}catch(e){}},40);
+  else $('#t-anm').focus({preventScroll:true});
+}
+function szWeiter(){var k=FR[fs][0],f=szPruef(k),fe=$('#f-fehler');
+  if(f){fe.textContent=f;var z=szTeile(k)[0];if(z){z.classList.remove('wackel');void z.offsetWidth;z.classList.add('wackel')}try{if(F.elements[k]&&k!=='art')F.elements[k].focus()}catch(e){}return}
+  fx('wisch');frage(fs+1)}
+if(SZ){
+  document.body.classList.add('sz');$('#sz-schiene').hidden=false;
+  // Rollen als große Knöpfe, das Auswahlfeld bleibt als Speicher im Formular
+  var RO=document.createElement('div');RO.id='rollen';RO.className='rollen sz-zu';RO.setAttribute('role','group');RO.setAttribute('aria-label','Wer bist du im Verein?');
+  [].forEach.call(F.elements.art.options,function(o){if(!o.value)return;var b=document.createElement('button');b.type='button';b.className='rolle';b.dataset.rolle=o.value;b.setAttribute('aria-pressed','false');b.textContent=o.textContent;
+    b.onclick=function(){F.elements.art.value=o.value;F.elements.art.onchange();[].forEach.call(RO.children,function(c){c.setAttribute('aria-pressed',c===b)});$('#f-fehler').textContent='';
+      if(szTeam()){$('#f-weiter').hidden=false;setTimeout(function(){try{F.elements.team.focus({preventScroll:true})}catch(e){}},40)}else{$('#f-weiter').hidden=true;setTimeout(function(){if(FR[fs][0]==='art'){fx('wisch');frage(fs+1)}},260)}};
+    RO.appendChild(b)});
+  F.insertBefore(RO,F.elements.art.closest('.feld'));
+  $('#f-weiter').onclick=szWeiter;
+  F.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'&&fs<FR.length-1){e.preventDefault();szWeiter()}});
+  $('#a-zurueck').onclick=function(){if(fs>0)frage(fs-1,true);else zeigStart(true)};
+  var _za=zeigAnm;zeigAnm=function(){var r=_za.apply(this,arguments);frage(0);return r};
+  var _ns=nur;nur=function(id){document.body.dataset.sicht=id;return _ns.apply(this,arguments)};
+  // Start: die Überschrift stand eben schon im Vorspann, hier gleich die Frage
+  $('#t-start').innerHTML='Welches Handy<br><em>hast du?</em>';$('#f-geraet').hidden=true;$('#s-intro').textContent='Tipp es an. Wir führen dich Schritt für Schritt zur App.';
+}
+var ua=navigator.userAgent, vor=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/.test(ua)?'android':null;
+if(vor){
+  var bevorzugt=document.querySelector('[data-geraet="'+vor+'"]');
+  bevorzugt.classList.add('vor');bevorzugt.parentNode.prepend(bevorzugt);
+  $('#t-start').textContent=vor==='ios'?'SVBSC auf deinem iPhone':'SVBSC auf deinem Android-Handy';
+  $('#s-intro').textContent='Mit deinem Handy geht es hier zur Einrichtung.';
+  var direkt=document.createElement('a');direkt.className='leise';direkt.textContent='Schon einen Zugang? Direkt zur Installation';
+  direkt.href=location.pathname+'?geraet='+vor+'&direkt=1&installation=pwa';
+  if(!location.search&&!sammelLink&&!gemerkt())bevorzugt.parentNode.after(direkt);
+}
+function sammelAnfrage(){
+  document.body.classList.add('sammellink');
+  F.elements.art.value='spieler';F.elements.art.onchange();
+  F.querySelector('fieldset').hidden=!!vor;
+  $('#s-anmelden').hidden=false;
+  F.querySelector('label.ja span').firstChild.textContent='Ich möchte einen Vereinszugang beantragen und dazu E-Mails bekommen. ';
+  $('#a-auge').textContent='SPIELER & VEREINSTEAM';
+  $('#t-anm').textContent='Dein Vereinszugang';
+  $('#a-zurueck').hidden=true;$('#a-direkt').hidden=true;
+  $('#f-los').textContent='Zugang anfragen';
+  const fort=$('#weiter'),letzter=gemerkt();
+  if(letzter&&!letzter.p){fort.textContent='Installation fortsetzen';fort.hidden=false;$('#anm').append(fort);}
+  zeigAnm(vor||'');
+}
+var aktuellerStand=ruf('app_test_stand').then(function(d){if(d&&typeof d==='object'){Object.keys(S).forEach(function(k){if(d[k]!==undefined&&d[k]!==null&&d[k]!=='')S[k]=d[k]});if(d.dabei===null)S.dabei=null;stand()}});
+stand();if(sammelLink)sammelAnfrage();else zeigStart(false);
+var q=P0.get('geraet');
+// Link aus der Mail „Es geht los“: wer schon eingetragen ist, landet direkt beim nächsten Schritt, auch auf einem anderen Gerät
+// Aus der App (0.99.52): wer schon einen Zugang hat, geht ohne Formular direkt zur Installation
+if((q==='android'||q==='ios')&&P0.get('direkt')){geraet=q;off=1;pers=false;vorname='';schritt=0;kennung='direkt-'+Date.now();zeig()}
+else if(q==='android'||q==='ios'){var m0=gemerkt();if(m0&&m0.g===q){nimm(m0);schritt=Math.max(m0.s,P0.get('weiter')&&!off?1:0);zeig()}else if(P0.get('weiter')){geraet=q;schritt=1;kennung='mail-'+Date.now();zeig()}else zeigAnm(q)}
+// Persönliche Einladung ohne Konto (0.99.231): test.html?e=<Kennung>
+var eq=P0.get('e');
+if(eq&&/^[0-9a-f]{32}$/.test(eq)){
+  ruf('app_einladung_start',{p_token:eq}).then(function(d){
+    if(!d||!d.ok){var h=$('#s-hinweis');h.hidden=false;h.textContent='Dieser persönliche Link gilt nicht mehr. Wähle unten dein Handy und trag dich kurz ein.';return}
+    einl=d;ek=eq;vorname=String(d.vorname||'').slice(0,40);
+    var t=$('#t-start');t.textContent='';t.appendChild(document.createTextNode(vorname?'Hi '+vorname+'.':'Hallo.'));t.appendChild(document.createElement('br'));
+    var em=document.createElement('em');em.textContent=d.erledigt?'Schön, dass du dabei bist.':'Willkommen in unserer App.';t.appendChild(em);
+    $('#s-intro').textContent=d.erledigt?'Du hast dich schon eingetragen. Wähle dein Handy, dann geht es mit der Installation weiter.':
+      (d.titel?'Du bist als '+d.titel+' eingeladen. ':'')+'Wähle dein Handy. Name und Rolle stehen schon drin, es fehlen nur noch E-Mail und Handynummer.';
+    if(vor&&d.erledigt){geraet=vor;off=1;pers=false;schritt=0;kennung='direkt-'+Date.now();zeig();return}
+    if(vor){
+      zeigAnm(vor);
+      $('#a-auge').textContent='DEINE VEREINSEINLADUNG';
+      $('#t-anm').textContent=vorname?'Hallo '+vorname+'.':'Willkommen im Verein.';
+      $('#a-text').textContent=[d.titel,einl.team].filter(Boolean).join(' · ');
+      var form=$('#formular');form.querySelector('fieldset').hidden=true;
+      if(form.elements.name.value.trim().includes(' '))form.elements.name.closest('.feld').hidden=true;
+      if(form.elements.art.value)form.elements.art.closest('.feld').hidden=true;
+      if(form.elements.team.value)$('#f-team-z').hidden=true;
+      return;
+    }
+    zeigStart(true);
+  });
+}
+// Persönlicher Link aus der Karte „App-Test“: test.html?k=<Kennung>
+var kq=P0.get('k');
+if(!P0.has('e')&&kq&&/^[0-9a-f]{20,80}$/.test(kq)){
+  Promise.all([ruf('app_tester_start',{p_token:kq}),aktuellerStand]).then(function(antworten){
+    var d=antworten[0];
+    if(!d||!d.ok){var h=$('#s-hinweis');h.hidden=false;h.textContent='Dieser persönliche Link gilt nicht mehr. Wähle unten dein Handy und trag dich kurz neu ein.';return}
+    var m=gemerkt();pers=true;kennung=kq;vorname=String(d.vorname||'').slice(0,40);off=d.konto==='frei'?1:0;
+    if(d.geraet==='android'||d.geraet==='ios'){geraet=d.geraet;schritt=Math.max(0,(+d.schritt||0)-off);if(m&&m.k===kq&&m.g===geraet)schritt=Math.max(schritt,m.s);zeig();return}
+    // Handy noch offen: Begrüßung mit Vornamen, dann nur noch Android oder iPhone wählen
+    geraet=null;var t=$('#t-start');t.textContent='';t.appendChild(document.createTextNode(vorname?'Hi '+vorname+'.':'Hallo.'));t.appendChild(document.createElement('br'));
+    var em=document.createElement('em');em.textContent='Schön, dass du testest.';t.appendChild(em);
+    $('#s-intro').textContent=off?'Dein Zugang zur App steht schon. Sag uns nur noch, welches Handy du hast, dann führen wir dich Schritt für Schritt zur App.':'Sag uns nur noch, welches Handy du hast, dann führen wir dich Schritt für Schritt zur App.';
+    $('#weiter').hidden=true;zeigStart(true);$('#weiter').hidden=true;
+  });
+}
+
+/* ---------- Vorspann und Ton (0.99.70) ----------
+   Albert, 17.11.2026: der Weg zur App soll sich anfühlen wie die Partnerreise, mit bewegtem Wappen wie in der App und einer Melodie.
+   Effekte beim Tippen entstehen im Browser (Web Audio), die Melodie ist partner/r-musik.mp3, der Pfiff am Ende partner/r-pfiff.mp3.
+   Der Vorspann kommt einmal je Sitzung, nie in automatischen Tests (außer mit ?intro=1). Ton geht erst mit dem ersten Tipp an. */
+var ton=false,AC=null,AUS=null,A={},vorbei=false;
+function ac(){if(!AC){try{var K=window.AudioContext||window.webkitAudioContext;AC=new K();AUS=AC.createGain();AUS.gain.value=.5;AUS.connect(AC.destination)}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume().catch(function(){});return AC}
+function rausch(c,d){var n=Math.max(1,Math.floor(c.sampleRate*d)),b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(var i=0;i<n;i++)x[i]=Math.random()*2-1;var q=c.createBufferSource();q.buffer=b;return q}
+function ton1(c,typ,f0,f1,d,l,ab){var t=c.currentTime+(ab||0),o=c.createOscillator(),g=c.createGain();o.type=typ;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+d*.7);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(l,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AUS);o.start(t);o.stop(t+d+.02)}
+function luft(c,f0,f1,d,l){var t=c.currentTime,q=rausch(c,d),f=c.createBiquadFilter(),g=c.createGain();f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(l,t+d*.35);g.gain.exponentialRampToValueAtTime(.0001,t+d);q.connect(f);f.connect(g);g.connect(AUS);q.start(t)}
+var FX={tipp:function(c){ton1(c,'sine',185,68,.15,.5)},wahl:function(c){ton1(c,'triangle',523,0,.11,.16);ton1(c,'triangle',784,0,.16,.14,.07)},wisch:function(c){luft(c,380,2600,.3,.2)},fertig:function(c){ton1(c,'triangle',523,0,.14,.16);ton1(c,'triangle',659,0,.14,.16,.1);ton1(c,'triangle',784,0,.3,.18,.2)}};
+function fx(k){if(!ton||!FX[k])return;var c=ac();if(!c)return;try{FX[k](c)}catch(e){}}
+function klang(k,vol,loop){if(!A[k]){A[k]=new Audio('partner/r-'+k+'.mp3');A[k].preload='auto'}A[k].volume=vol;A[k].loop=!!loop;return A[k]}
+// Lautstärke steckt in den Dateien selbst (0.99.73): Das iPhone ignoriert volume an Audio-Elementen.
+function tonSetz(an){ton=an;$('#tonB').setAttribute('aria-pressed',an);var m=klang('musik',1,true);if(an){ac();m.play().catch(function(){})}else Object.keys(A).forEach(function(k){A[k].pause()})}
+function tonMerk(an){try{localStorage.setItem('svbsc-ton',an?'1':'0')}catch(e){}}
+function tonAus(){try{return localStorage.getItem('svbsc-ton')==='0'}catch(e){return false}}
+$('#tonB').onclick=function(){tonSetz(!ton);tonMerk(ton);if(ton)fx('wahl')};
+document.addEventListener('pointerdown',function(e){var b=e.target.closest&&e.target.closest('button,a.prim,summary,label.ja,.umschalt label');if(!b||b.disabled||b.id==='tonB'||b.id==='in-los'||b.id==='in-still')return;fx(b.hasAttribute('data-geraet')||b.id==='w-ok'?'wahl':'tipp')},{passive:true});
+// Jeder Wechsel der Ansicht klingt, der letzte Schritt mit drei Tönen und dem Pfiff
+var _nur=nur;nur=function(id){var r=_nur.apply(this,arguments);if(vorbei)fx('wisch');return r};
+var _zeig=zeig,gepfiffen=false;zeig=function(){var r=_zeig.apply(this,arguments);if($('#weg').dataset.phase==='fertig'&&!gepfiffen&&ton){gepfiffen=true;fx('fertig');try{var p=klang('pfiff',1);p.currentTime=0;p.play().catch(function(){})}catch(e){}}return r};
+(function(){var I=$('#intro'),auto=navigator.webdriver&&!/[?&]intro=1/.test(location.search),gesehen=false;try{gesehen=sessionStorage.getItem('svbsc-intro')==='1'}catch(e){}
+  if(auto||gesehen||sammelLink||vor||P0.has('e')||P0.has('direkt')){vorbei=true;return}
+  I.hidden=false;document.documentElement.style.overflow='hidden';
+  function los(mit){if(vorbei)return;vorbei=true;try{sessionStorage.setItem('svbsc-intro','1')}catch(e){}
+    if(mit&&!tonAus()){tonSetz(true);fx('wisch')}else if(!mit)tonMerk(false);
+    I.classList.add('weg');document.documentElement.style.overflow='';setTimeout(function(){I.hidden=true},700)}
+  $('#in-los').onclick=function(){los(true)};$('#in-still').onclick=function(){los(false)};
+})();
+
+})();
+</script>
+</body></html>

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.249', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.250', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2578,8 +2578,15 @@ async function svAdminRender(reload){
   });
   P.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.act); if(!u)return;
-    try{ const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
-    catch(e){ kToast('⚠️ '+String(e.message||e)); }
+    b.disabled=true;
+    try{
+      if(!u.active){
+        const {data:offen,error}=await SVB.sb.rpc('zugang_liste');
+        if(error||!Array.isArray(offen))throw new Error('Zugangsanfragen konnten nicht geladen werden. Bitte versuche es erneut.');
+        if(offen.some(a=>a.id===u.id)){await zgKorb(u.id);return;}
+      }
+      const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
+    catch(e){ kToast('⚠️ '+String(e.message||e)); }finally{b.disabled=false;}
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
@@ -19109,6 +19116,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.250',v:'0.99.250',datum:'2026-12-11',titel:'Ein Link für den Spielerzugang',kurz:'Über /test können Spieler ihren Zugang anfragen. Die Abteilungsleitung prüft die Anfrage und ordnet sie dem Kader zu.',punkte:[{ic:'i',r:'admin',t:'Offene Anfragen findest du unter Nutzer & Rollen.'}]},
   {id:'0.99.249',v:'0.99.249',datum:'2026-12-11',titel:'SVBSC auf deinem Handy einrichten',kurz:'Am Handy siehst du gleich den passenden Installationsweg. Öffne anschließend das Vereinssymbol, melde dich an und schalte dort die Mitteilungen für Training und Spiel ein.',punkte:[{ic:'i',r:'team',t:'Für einen GPS-Lauf gibst du den Standort beim Start frei. Ein Laufband wählst du beim Verbinden aus.'}]},
   {id:'0.99.248',v:'0.99.248',datum:'2026-12-11',titel:'Wer bei Project 696 mitläuft',kurz:'Die Winterrunde ist für die Erste offen. Spielst du in der Zweiten und möchtest mitlaufen? Schreib Albert.',punkte:[{ic:'i',r:'team',t:'Die Läufe zählen bis einschließlich 23. Januar. In der Rangliste erscheinen die freigegebenen Läufe.'}]},
   {id:'0.99.247',v:'0.99.247',datum:'2026-12-11',titel:'Die Winterlaufchallenge',kurz:'Die erste Mannschaft sammelt ab 11. Dezember gemeinsam 696 Kilometer. Die Laufkarte findest du auf deiner Startseite.',punkte:[{ic:'i',r:'team',t:'Auf der Karte siehst du deinen Lauf. Jede Woche kannst du dir eine neue Spurfarbe, einen Punktejoker oder einen Aufnäher fürs Profil erlaufen.'}]},
@@ -34413,14 +34421,14 @@ async function zgKarte(){
   const k = document.createElement('div'); k.className = 'card zg-karte';
   k.innerHTML = `<div class="adm-head"><div><h3 style="margin:0">Zugangsanfragen <span class="zg-n">${L.length}</span></h3>
       <p style="margin:6px 0 0;font-size:13.5px">${L.some(a => !a.frei) ? 'Diese Personen haben sich selbst angemeldet und warten auf die Freigabe. Bis dahin sehen sie keine Daten.' : 'Schon freigeschaltet mit der einfachen Rolle. Im Korb liegt noch etwas, das du bestätigen solltest.'}</p></div></div>
-    <div class="zg-liste">${L.map(a => { const vor = (a.korb && a.korb.rolle) || ZG_ROLLE_VORSCHLAG[a.art] || 'viewer', wahl0 = rollen.includes(vor) ? vor : (ZG_ROLLE_VORSCHLAG[a.art] || 'viewer'), wahl = (FRL && zgFrVor(a.korb, wahl0)) || wahl0;
+    <div class="zg-liste">${L.map(a => { const vor = (a.korb && a.korb.rolle) || ZG_ROLLE_VORSCHLAG[a.art] || 'viewer', wahl0 = rollen.includes(vor) ? vor : (ZG_ROLLE_VORSCHLAG[a.art] || 'viewer'), wahl = !a.frei && a.art === 'spieler' ? 'spieler' : (FRL && zgFrVor(a.korb, wahl0)) || wahl0;
       const hu = ((a.korb && a.korb.huete) || []).map(h => h.titel).filter((t, i, l) => l.indexOf(t) === i);
       return `<div class="zg-z" data-zg="${svEsc(a.id)}">
       <div class="zg-wer"><b>${svEsc(a.name || a.email)}</b><span>${svEsc(a.email)}${a.tel ? ' · ' + svEsc(a.tel) : ''}</span>
         <small>${svEsc([ZG_ART_T[a.art] || 'Angaben fehlen noch', a.team].filter(Boolean).join(' · '))} · ${svEsc(typeof svAgo === 'function' ? svAgo(a.am) : '')}${a.frei ? ' · freigeschaltet als ' + svEsc(zgName(a.rolle_jetzt)) + ', Korb noch offen' : a.bestaetigt ? '' : ' · E-Mail noch nicht bestätigt'}</small>
         ${hu.length ? `<div class="zg-hut">${hu.slice(0, 5).map(t => `<i>${svEsc(t)}</i>`).join('')}${hu.length > 5 ? `<i>+${hu.length - 5}</i>` : ''}</div>` : ''}</div>
       <select data-zgr aria-label="Rolle für ${svEsc(a.name || a.email)}">${rollen.concat(FRL ? ['f:leitung', 'f:stellv'] : []).map(r => `<option value="${r}"${wahl === r ? ' selected' : ''}>${svEsc(zgName(r))}</option>`).join('')}</select>
-      <div class="zg-akt"><button type="button" class="btn sm" data-zgf>${SVI('check')} ${a.frei ? 'Korb ansehen' : 'Freigeben'}</button>${a.frei ? '<button type="button" class="btn sm ghost" data-zgp>Passt so</button>' : '<button type="button" class="btn sm ghost" data-zga>Ablehnen</button>'}</div>
+      <div class="zg-akt"><button type="button" class="btn sm" data-zgf>${SVI('check')} ${a.frei ? 'Korb ansehen' : 'Anfrage prüfen'}</button>${a.frei ? '<button type="button" class="btn sm ghost" data-zgp>Passt so</button>' : '<button type="button" class="btn sm ghost" data-zga>Ablehnen</button>'}</div>
     </div>`; }).join('')}</div>`;
   P.insertBefore(k, P.firstChild);
   k.querySelectorAll('.zg-z').forEach(z => {
@@ -34439,15 +34447,17 @@ async function zgKarte(){
 /* ---------- Der Korb ---------- */
 // 0.99.240 (309_freigabe_spieler.sql): Vorschlag aus dem Kader in Worten und Auswahlfeld „Spieler im Kader“
 function zkSpHtml(K){
-  if(!Array.isArray(K.kader)) return '';
-  const v = K.vorschlag, L = K.kader;
-  const satz = !v ? 'Kein passender Spieler gefunden. Steht die Person im Kader, wähle sie hier aus.'
-    : v.stufe === 0 ? `Verbunden mit ${v.name}, ${v.team}.`
-    : v.stufe === 1 ? `${v.name}, ${v.team} (${v.grund}).`
-    : `Vermutlich ${v.name}, ${v.team} (${v.grund}).`;
+  if(!Array.isArray(K.kader))return '';
+  const v=K.vorschlag, fund=v&&K.kader.find(x=>x.id===v.id);
+  let satz='Kein eindeutiger Treffer. Prüfe die Angaben und wähle den Spieler aus dem Vereinskader, wenn du ihn zuordnen kannst.';
+  if(fund){
+    satz=fund.name+' · '+fund.team+'. '+(v.grund||'Kadereintrag gefunden')+'.';
+    if(v.geb_konflikt)satz+=' Das angegebene Geburtsdatum weicht vom Kader ab.';
+    if(fund.konto)satz+=' Dieser Spieler hat schon ein Konto. Kläre zuerst, welches Konto er nutzt.';
+  }else if(K.person?.art==='spieler'){satz+=' Für ein Jugendkind kann der Trainer den Jugendzugang einrichten.';}
   return `<h3>Spieler im Kader</h3>
     <div class="zk-sp"><p class="zk-sp-v${v ? ' ja' : ''}">${svEsc(satz)}</p>
-    <select id="zkSp" aria-label="Spieler im Kader"><option value="">Kein Spieler</option>${L.map(x => `<option value="${svEsc(x.id)}">${svEsc(x.name)} · ${svEsc(x.team)}${x.konto ? ' · hat schon ein Konto' : ''}</option>`).join('')}</select>
+    <select id="zkSp" aria-label="Spieler im Kader" aria-describedby="zkSpName"><option value="">Spieler auswählen</option>${K.kader.map(x => `<option value="${svEsc(x.id)}"${x.konto?' disabled':''}>${svEsc(x.name)} · ${svEsc(x.team)}${x.konto ? ' · hat schon ein Konto' : ''}</option>`).join('')}</select>
     <p class="zk-klein" id="zkSpName" aria-live="polite"></p></div>`;
 }
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
@@ -34457,11 +34467,11 @@ async function zgKorb(id, rolleWahl){
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
   catch(e){ kToast('⚠️ ' + String(e.message || e).replace(/^.*?: /, '')); return; }
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
-  const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
+  const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : !K.frei && P.art==='spieler' && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
   // 0.99.23: Wer laut Organigramm einen Bereich leitet oder vertritt, wird als Abteilungsleiter oder Stellvertreter vorgeschlagen, nicht als Gast.
   // Funktionen setzt nur ein Admin (admin_funktion_set), darum gibt es die Auswahl nur für ihn.
   const frDarf = !!K.rechte_aendern && rollen.includes('viewer') && typeof isAdmin === 'function' && isAdmin() && typeof R80_FROLLE !== 'undefined';
-  if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
+  if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei || P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
   if(frDarf){try{katalog=await r80Bereiche();}catch(e){kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
@@ -34471,7 +34481,11 @@ async function zgKorb(id, rolleWahl){
   const zeile = (t, w) => `<div><dt>${t}</dt><dd>${w ? svEsc(w) : '<em>nicht angegeben</em>'}</dd></div>`;
   // 0.99.240: Den Spieler wählt man im Feld „Spieler im Kader“ (zkSpHtml), nicht mehr über einen Haken im Korb
   const zkHuete = (K.huete || []).filter(h => !(Array.isArray(K.kader) && h.typ === 'spieler'));
-  Z.sp = K.vorschlag && K.vorschlag.id ? K.vorschlag.id : '';
+  const kader=Array.isArray(K.kader)?K.kader:[];
+  const v=K.vorschlag, kandidat=v&&kader.find(x=>x.id===v.id);
+  Z.sp=kandidat&&!kandidat.konto&&v.stufe<=1&&!v.geb_konflikt?kandidat.id:'';
+  const ausgewaehlt=()=>kader.find(x=>x.id===Z.sp&&!x.konto);
+  const zuordnungFehlt=()=>!K.frei&&eff()==='spieler'&&!ausgewaehlt();
   const M = svModal(`<div class="zk" id="zk">
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
     <h2>${svEsc(P.name || P.email)}</h2>
@@ -34482,7 +34496,7 @@ async function zgKorb(id, rolleWahl){
     <h3>Im Korb</h3>
     <div class="zk-korb" id="zkKorb">${zkHuete.length ? zkHuete.map(h => { const wahl = h.typ === 'spieler' ? 'spieler' : h.typ === 'helfer' ? 'helfer' : '';
         return `<label class="zk-hut${wahl ? '' : ' fest'}">${wahl ? `<input type="checkbox" data-zkh="${wahl}" checked>` : `<span class="zk-ic" aria-hidden="true">${ZK_ICON[h.typ] || '●'}</span>`}<span><b>${svEsc(h.titel)}</b><small>${svEsc(h.text || '')}</small></span></label>`; }).join('')
-      : '<p class="zk-leer">Der Abgleich mit Kader, Organigramm und Helferpool hat nichts gefunden. Die Person kommt mit der einfachen Rolle rein.</p>'}</div>
+      : '<p class="zk-leer">Keine zusätzlichen Aufgaben gefunden.</p>'}</div>
     ${zkSpHtml(K)}
     <h3>Freigeben als</h3>
     <select id="zkRolle" aria-label="Rolle">${frDarf ? '<optgroup label="Rolle">' : ''}${rollen.map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('')}${frDarf ? '</optgroup><optgroup label="Funktion in Bereichen">' + ['f:leitung', 'f:stellv'].map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('') + '</optgroup>' : ''}</select>
@@ -34492,7 +34506,7 @@ async function zgKorb(id, rolleWahl){
     <div class="zk-rechte" id="zkRechte" role="group" aria-label="Bereiche"></div>
     <p class="zk-klein">${K.rechte_aendern ? 'Die Auswahl oben gilt für den ganzen Bereich. Einzelne Aufgaben kannst du darunter ergänzen.' : 'Einzelne Bereiche ändert nur ein Admin. Du gibst mit den Rechten der Rolle frei.'}</p>
     <div id="zkTeile"></div><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
-    <div class="zk-akt"><button type="button" class="btn" id="zkOk">${SVI('check')} ${K.frei ? 'Bestätigen' : 'Freigeben'}</button>${K.frei ? '' : '<button type="button" class="btn ghost" id="zkNein">Ablehnen</button>'}<button type="button" class="btn ghost" id="zkAb">Abbrechen</button></div>
+    <div class="zk-akt"><button type="button" class="btn" id="zkOk" aria-describedby="zkSatz">${SVI('check')} ${K.frei ? 'Bestätigen' : 'Freigeben'}</button>${K.frei ? '' : '<button type="button" class="btn ghost" id="zkNein">Ablehnen</button>'}<button type="button" class="btn ghost" id="zkAb">Abbrechen</button></div>
   </div>`);
   const R = M.querySelector('#zkRechte'), S = M.querySelector('#zkSatz'), sel = M.querySelector('#zkRolle'); sel.value = Z.rolle;
   const extra=M.querySelector('#zkTeile');
@@ -34506,21 +34520,26 @@ async function zgKorb(id, rolleWahl){
       return `<button type="button" class="zk-b${on ? ' an' : ''}${ab ? ' ab' : ''}" data-zkb="${svEsc(b.key)}" aria-pressed="${on}"${K.rechte_aendern && Z.rolle !== 'admin' ? '' : ' disabled'}${plus[b.key] && on ? ` title="${svEsc('wegen: ' + plus[b.key])}"` : ''}>${svEsc(b.titel)}</button>`; }).join('');
     R.querySelectorAll('[data-zkb]').forEach(b => b.onclick = () => { const k = b.dataset.zkb; Z.hand[k] = !an(k); malen(); });
     const n = (K.bereiche || []).filter(b => an(b.key)).length;
-    S.textContent = `${K.frei ? 'Bestätigen' : 'Freigeben'} als ${zgName(Z.rolle)} mit ${n === 1 ? 'einem Bereich' : n + ' Bereichen'}?`;
+    const spieler=ausgewaehlt(),nh=M.querySelector('#zkSpName');
+    if(nh)nh.textContent=spieler?(svRole()==='admin'?'Wird als '+spieler.name+' geführt.':'Wird mit '+spieler.name+' verbunden.'):zuordnungFehlt()?'Die Anfrage bleibt offen, bis du den Spieler zugeordnet hast.':'Ohne Zuordnung bleibt der Name aus der Anfrage erhalten.';
+    M.querySelector('#zkOk').disabled=zuordnungFehlt();
+    S.textContent = zuordnungFehlt()?'Wähle für den Spielerzugang den passenden Kadereintrag.':`${K.frei ? 'Bestätigen' : 'Freigeben'} als ${zgName(Z.rolle)} mit ${n === 1 ? 'einem Bereich' : n + ' Bereichen'}?`;
   };
   sel.onchange = () => { Z.rolle = sel.value; malen(); };
   M.querySelectorAll('[data-zkh]').forEach(c => c.onchange = () => { Z[c.dataset.zkh] = c.checked; });
-  { const ss = M.querySelector('#zkSp'), nh = M.querySelector('#zkSpName');
-    const zeig = () => { const x = (K.kader || []).find(k => k.id === Z.sp); if(nh){ nh.textContent = x ? (svRole() === 'admin' ? 'Wird als ' + x.name + ' geführt.' : 'Wird mit ' + x.name + ' verbunden.') : 'Die Person bleibt ohne Spieler und behält den Namen ' + (P.name || P.email) + '.'; } };
-    if(ss){ ss.value = Z.sp; ss.onchange = () => { Z.sp = ss.value; zeig(); }; zeig(); } }
+  const sp=M.querySelector('#zkSp');
+  if(sp){sp.value=Z.sp;sp.onchange=()=>{Z.sp=sp.value;malen();};}
   malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
   const nein = M.querySelector('#zkNein'); if(nein) nein.onclick = async () => { nein.disabled = true;
     try{ await SVB.admin('ablehnen', { user_id:id }); kToast('Anfrage abgelehnt'); closeOverlay(); try{ if(typeof frLaden === 'function') frLaden(true).then(frKarte); }catch(e){} try{ if(typeof zhKarte === 'function') zhKarte(true); }catch(e){} await svAdminRender(true); }catch(e){ nein.disabled = false; kToast('⚠️ ' + e.message); } };
   M.querySelector('#zkOk').onclick = async ev => { const b = ev.currentTarget; const fehl = [];
     const fs = Z.rolle.startsWith('f:') ? Z.rolle.slice(2) : null, rolle = eff();
+    if(zuordnungFehlt()){malen();sp?.focus();return;}
     if(fs && !(K.bereiche || []).some(x => an(x.key) && !std(x.key))){ kToast(zgName(Z.rolle) + ': bitte unten mindestens einen Bereich antippen.'); return; }
-    b.disabled = true;
+    const formular=M.querySelector('#zk');
+    if(formular.inert)return;
+    formular.inert=true;b.disabled=true;
     try{
       let mail = '';
       const auftrag={funktionen:{},bereiche:{},teile:Object.fromEntries([...teile].map(k=>[k,true]))};
@@ -34533,7 +34552,7 @@ async function zgKorb(id, rolleWahl){
       const mitAuftrag=Z.rolle!=='admin' && K.rechte_aendern &&
         [auftrag.funktionen,auftrag.bereiche,auftrag.teile].some(obj=>Object.keys(obj).length);
       if(!K.frei){
-        const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
+        const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(rolle==='spieler'?{spieler_id:Z.sp}:{}),...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
         mail=r&&r.mail==='gesendet'?', die Mail ist raus':'';
       }else if(mitAuftrag){
         const konto=rolle!==K.rolle_jetzt?{schritt:'rolle',rolle}:null;
@@ -34542,7 +34561,10 @@ async function zgKorb(id, rolleWahl){
       }else if(rolle!==K.rolle_jetzt){
         const {error}=await SVB.sb.rpc('admin_update',{p_id:id,p_role:rolle,p_active:null,p_name:null});if(error)throw error;
       }
-      if(Array.isArray(K.kader)){
+      if(!K.frei && rolle==='spieler'){
+        // Kaderzuordnung und Aktivierung wurden gemeinsam auf dem Server bestätigt.
+        if(svRole()==='admin')P.name=ausgewaehlt().name;
+      }else if(Array.isArray(K.kader)){
         // 0.99.240: verbunden wird der gewählte Spieler, das Konto heißt danach wie im Kader
         if(Z.sp){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
@@ -34560,7 +34582,8 @@ async function zgKorb(id, rolleWahl){
       await svAdminRender(true);
       // 0.99.45: „Spieler bestätigt“ mit den übrigen Wartenden (svm113.js)
       if(typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
-    }catch(e){ b.disabled = false; kToast('⚠️ ' + String(e.message || e)); }
+    }catch(e){ b.disabled=false; kToast('⚠️ ' + String(e.message || e)); }
+    finally{formular.inert=false;}
   };
 }
 { const _ar91 = svAdminRender; svAdminRender = async function(){ const r = await _ar91.apply(this, arguments); try{ await zgKarte(); }catch(e){} return r; }; }
@@ -34650,7 +34673,11 @@ async function svFrageAntwort(id,wert,via){
    Der Admin stellt hier um, sobald Google oder Apple freigeben, und schickt allen Wartenden mit einem Tipp Bescheid.
    ===================================================================== */
 const AT93 = { L:null };
-const AT93_SCHRITT = { android:['Eingetragen','Mail bestätigt','In der Gruppe','Tester bei Google','Installiert','Fertig'], ios:['Eingetragen','Mail bestätigt','TestFlight da','Installiert','Fertig'] };
+function at93Installationsstand(person, ausgangstext){
+  if(person.store) return 'nutzt die Store-App';
+  // Dieselbe Schrittzahl bedeutet bei PWA, Store und TestFlight etwas anderes.
+  return person.schritt > 0 ? 'Installationshilfe geöffnet' : ausgangstext;
+}
 const AT93_KONTO = { frei:'Zugang frei', anfrage:'wartet auf Freigabe', ohne:'noch kein Konto', gesperrt:'gesperrt' };
 function at93Css(){ if(document.getElementById('svm93css')) return; const s = document.createElement('style'); s.id = 'svm93css';
   s.textContent = `.at-karte .at-zahl{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.at-zahl div{flex:1;min-width:120px;padding:12px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.08))}
@@ -34661,6 +34688,11 @@ function at93Css(){ if(document.getElementById('svm93css')) return; const s = do
 .at-g.ok{border-color:rgba(62,207,142,.6);color:#3ecf8e}.at-st{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(148,163,196,.2)}
 .at-st .at-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.at-st input[type=url]{flex:1;min-width:200px;min-height:44px}.at-st label{display:flex;gap:8px;align-items:center;min-height:44px}`;
   document.head.appendChild(s); }
+async function at93Teilen(text){if(!text)return false;
+    if(navigator.share){ try{ await navigator.share({ text }); return true; }catch(e){ if(e && e.name === 'AbortError') return true; } }
+    try{ await navigator.clipboard.writeText(text); kToast('✓ Text mit Link kopiert'); return true; }catch(e){ return false; }
+}
+
 async function at93Karte(){
   const P = document.getElementById('panel-admin'); if(!P || typeof canManage !== 'function' || !canManage()) return;
   let D = null; try{ const { data, error } = await SVB.sb.rpc('app_tester_liste'); if(error) throw error; D = data; }catch(e){ return; }
@@ -34668,13 +34700,13 @@ async function at93Karte(){
   const T = (D && D.tester) || [], S = (D && D.stand) || {}, ADM = typeof isAdmin === 'function' && isAdmin();
   const nA = T.filter(t => t.geraet === 'android').length, nI = T.filter(t => t.geraet === 'ios').length, ziel = +S.ziel || 12;
   const wA = T.filter(t => t.geraet === 'android' && !t.benachrichtigt).length, wI = T.filter(t => t.geraet === 'ios' && !t.benachrichtigt).length;
-  const zeile = t => { const st = (AT93_SCHRITT[t.geraet] || [])[Math.min(t.schritt || 0, (AT93_SCHRITT[t.geraet] || []).length - 1)] || '';
-    const store = t.store ? 'nutzt die Store-App' : '';
+  const zeile = t => { const st = at93Installationsstand(t, 'Erfasst');
     return `<div class="at-z"><b>${svEsc(t.name || t.email)}</b><span class="at-g${t.store ? ' ok' : ''}">${t.geraet === 'ios' ? 'IPHONE' : t.geraet === 'android' ? 'ANDROID' : 'HANDY OFFEN'}</span>
-      <small>${svEsc([store || st, AT93_KONTO[t.konto] || '', typeof svAgo === 'function' ? svAgo(t.am) : ''].filter(Boolean).join(' · '))}</small></div>`; };
+      <small>${svEsc([st, AT93_KONTO[t.konto] || '', typeof svAgo === 'function' ? svAgo(t.am) : ''].filter(Boolean).join(' · '))}</small></div>`; };
   const k = document.createElement('div'); k.className = 'card at-karte';
   k.innerHTML = `<div class="adm-head"><div><h3 style="margin:0">App-Test</h3>
-      <p style="margin:6px 0 0;font-size:13.5px">Wer sich unter <b>svbsc.kaderwerk.pro/test.html</b> einträgt, steht hier. Der Zugang zur App läuft wie gewohnt über die Zugangsanfragen.</p></div></div>
+      <p style="margin:6px 0 0;font-size:13.5px">Teile den gemeinsamen Link mit deiner Mannschaft. Neue Spieler prüfst du oben in den Zugangsanfragen.</p></div></div>
+    <div class="at-r"><a href="https://svbsc.kaderwerk.pro/test" target="_blank" rel="noopener">svbsc.kaderwerk.pro/test</a><button type="button" class="btn" data-mannschaft-teilen>Link für die Mannschaft teilen</button></div>
     <div class="at-zahl"><div><b>${nA}</b><span>Android, Ziel ${ziel}</span><div class="at-bal"><i style="width:${Math.min(100, Math.round(nA / ziel * 100))}%"></i></div></div>
       <div><b>${nI}</b><span>iPhone</span></div><div><b>${T.filter(t => t.store).length + ((D && D.ohne_anmeldung) || []).length}</b><span>nutzen die Store-App</span></div></div>
     ${T.length ? `<div class="at-liste">${T.map(zeile).join('')}</div>` : '<p class="note">Noch niemand eingetragen. Schick den Link an die Mannschaften.</p>'}
@@ -34687,6 +34719,9 @@ async function at93Karte(){
         <button type="button" class="btn sm" data-atsp>Speichern</button></div>
       <p class="note" style="margin:0">Erst speichern, dann Bescheid geben. Jede Person bekommt die Mail genau einmal.</p></div>` : ''}`;
   const zg = P.querySelector('.zg-karte'); if(zg) zg.after(k); else P.insertBefore(k, P.firstChild);
+  k.querySelector('[data-mannschaft-teilen]').onclick=async()=>{
+    if(!await at93Teilen('Hier könnt ihr euren Zugang zur Vereins-App anfragen: https://svbsc.kaderwerk.pro/test'))kToast('Den gemeinsamen Link kannst du direkt neben dem Knopf kopieren.');
+  };
   try{ await at93Links(k); }catch(e){}
   try{ await at93Spieler(k); }catch(e){}
   if(!ADM) return;
@@ -34744,26 +34779,23 @@ async function at93Links(k){
   const box = document.createElement('div'); box.className = 'at-st at-links';
   box.innerHTML = `<b>Persönliche Links <span style="font-weight:400;color:var(--ink2,#a9b3c7)">${K.filter(x => x.store).length} von ${K.length} nutzen die Store-App</span></b>
     <p class="note" style="margin:0">Für alle, die schon einen Zugang haben. Tippe auf „Link teilen“ und schick ihn zum Beispiel per WhatsApp. Die Seite begrüßt die Person mit Vornamen und führt ohne Formular bis zur installierten App. Von selbst wird nichts verschickt.</p>
-    ${K.map(x => { const st = x.store ? 'nutzt die Store-App' : x.link ? ((AT93_SCHRITT[x.geraet] || [])[Math.min(x.schritt || 0, (AT93_SCHRITT[x.geraet] || []).length - 1)] || 'Link erstellt') : '';
+    ${K.map(x => { const st = at93Installationsstand(x, x.link ? 'Link erstellt' : '');
       return `<div class="at-r" data-atl="${svEsc(x.id)}" style="align-items:center"><span style="flex:1;min-width:140px"><b>${svEsc(x.name || '')}</b>${st ? ` <small style="color:${x.store ? '#3ecf8e' : 'var(--ink2,#a9b3c7)'}">${svEsc(st)}</small>` : ''}</span>
       <select data-atlg aria-label="Handy von ${svEsc(x.name || '')}" style="min-height:44px"><option value="">Handy offen</option><option value="android"${x.geraet === 'android' ? ' selected' : ''}>Android</option><option value="ios"${x.geraet === 'ios' ? ' selected' : ''}>iPhone</option></select>
       <button type="button" class="btn sm" data-atlb>Link teilen</button>
       <input type="text" readonly data-atlu hidden aria-label="Persönlicher Link für ${svEsc(x.name || '')}" style="flex-basis:100%;min-height:44px;font-size:13px"></div>`; }).join('')}`;
   const vor = k.querySelector('.at-st'); if(vor) k.insertBefore(box, vor); else k.appendChild(box);
-  const teilen = async (z) => { const text = z.dataset.text; if(!text) return false;
-    if(navigator.share){ try{ await navigator.share({ text }); return true; }catch(e){ if(e && e.name === 'AbortError') return true; } }
-    try{ await navigator.clipboard.writeText(text); kToast('✓ Text mit Link kopiert'); return true; }catch(e){ return false; } };
   box.querySelectorAll('[data-atl]').forEach(z => { const b = z.querySelector('[data-atlb]'), sel = z.querySelector('[data-atlg]'), u = z.querySelector('[data-atlu]');
     sel.onchange = () => { delete z.dataset.text; };
     u.onfocus = () => { try{ u.select(); }catch(e){} };
     b.onclick = async () => {
-      if(z.dataset.text){ if(!(await teilen(z))) kToast('Link steht unten zum Kopieren'); return; }   // zweiter Tipp: sofort teilen, ohne Wartezeit dazwischen
+      if(z.dataset.text){ if(!(await at93Teilen(z.dataset.text))) kToast('Link steht unten zum Kopieren'); return; }   // zweiter Tipp: sofort teilen, ohne Wartezeit dazwischen
       b.disabled = true;
       try{ const { data:r, error:e } = await SVB.sb.rpc('app_tester_link', { p_user:z.dataset.atl, p_geraet:sel.value || null }); if(e) throw e;
         const url = basis + 'test.html?k=' + r.token;
         z.dataset.text = `Hi ${r.vorname || ''}, hier ist dein persönlicher Link zum Test der SVBSC-App. Am Handy öffnen, die Seite führt dich Schritt für Schritt: ${url}`.replace('Hi ,', 'Hi,');
         u.value = url; u.hidden = false; b.disabled = false; b.textContent = 'Jetzt teilen';
-        if(!(await teilen(z))) kToast('Link ist da. Noch einmal tippen zum Teilen oder unten kopieren.'); }
+        if(!(await at93Teilen(z.dataset.text))) kToast('Link ist da. Noch einmal tippen zum Teilen oder unten kopieren.'); }
       catch(e){ b.disabled = false; kToast('⚠️ ' + String((e && e.message) || e)); } }; });
 }
 

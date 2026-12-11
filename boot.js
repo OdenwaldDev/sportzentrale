@@ -509,7 +509,7 @@ function viewWartet(prof){
   R.innerHTML=`${GW_PUNKTE(3)}<svg class="gw-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
     ${handSvg('danke',{delay:.4,dauer:1,schritt:.16,label:'Danke'})}
     <p class="gw-gross">Fast geschafft${vn?', '+esc(vn):''}!</p>
-    <p class="gw-t">Deine Anfrage wird überprüft. Die Leitung schaltet dich frei, meistens noch am selben Tag. Du bekommst dann eine Mail und bist mit einem Tipp drin.</p>
+    <p class="gw-t">Deine Anfrage liegt bei der Abteilungsleitung. Bei Spielern prüfen wir die Zuordnung zum Kader. Sobald dein Zugang freigegeben ist, bekommst du eine E-Mail.</p>
     <div class="g-form"><button class="g-btn" id="gNochmal" type="button">Bin ich schon frei? ${I('chev')}</button>
       <button class="g-btn alt" id="gOut" type="button">${I('logout')} Abmelden</button></div>`;
   document.getElementById('gNochmal').onclick=async ev=>{ busy(ev.currentTarget,true,'Prüfen …'); await enter({}); };
@@ -688,7 +688,12 @@ async function enter(opts){
   let prof=null;
   try{ const {data,error}=await sb.rpc('touch_me'); if(error)throw error; prof=Array.isArray(data)?data[0]:data; SV.offline=false; }
   catch(e){
-    if(isNet(e)){ try{ prof=JSON.parse(ls.get('svbcProfile')||'null'); }catch(_){ prof=null; } SV.offline=true;
+    if(isNet(e)){
+      try{
+        const cached=JSON.parse(ls.get('svbcProfile')||'null'), {data}=await sb.auth.getSession();
+        prof=cached?.active&&cached.id&&data?.session?.user?.id===cached.id?cached:null;
+      }catch(_){ prof=null; }
+      SV.offline=true;
       if(!prof){ viewLogin('Keine Verbindung. Für die erste Anmeldung auf diesem Gerät wird Internet gebraucht.','err'); return; } }
     else { viewLogin(errText(e),'err'); return; }
   }

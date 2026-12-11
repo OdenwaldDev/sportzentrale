@@ -115,8 +115,15 @@ async function svAdminRender(reload){
   });
   P.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.act); if(!u)return;
-    try{ const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
-    catch(e){ kToast('⚠️ '+String(e.message||e)); }
+    b.disabled=true;
+    try{
+      if(!u.active){
+        const {data:offen,error}=await SVB.sb.rpc('zugang_liste');
+        if(error||!Array.isArray(offen))throw new Error('Zugangsanfragen konnten nicht geladen werden. Bitte versuche es erneut.');
+        if(offen.some(a=>a.id===u.id)){await zgKorb(u.id);return;}
+      }
+      const {error}=await SVB.sb.rpc('admin_update',{p_id:u.id,p_role:null,p_active:!u.active,p_name:null}); if(error)throw error; kToast(u.active?'🔒 '+u.name+' gesperrt':'✓ '+u.name+' wieder freigegeben'); svAdminRender(true); }
+    catch(e){ kToast('⚠️ '+String(e.message||e)); }finally{b.disabled=false;}
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
