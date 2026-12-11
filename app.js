@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.256', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.257', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.257',v:'0.99.257',datum:'2026-12-11',titel:'Vereinspostfach für Zugangsmails',kurz:'Der Versand über Microsoft 365 ist vorbereitet. Einladungen für freigegebene Spieler im Erwachsenenkader kann die Leitung weiterhin einzeln über Outlook nachreichen.',punkte:[]},
   {id:'0.99.256',v:'0.99.256',datum:'2026-12-11',titel:'Dein Spielerzugang',kurz:'Öffnest du deinen alten Anmeldelink auf demselben Gerät, kannst du mit deiner bestehenden Anmeldung weitermachen. Fehlt die Einladungsmail, erreichst du Albert direkt im Formular.',punkte:[{ic:'i',r:'admin',t:'Nach der Freigabe siehst du, ob der Maildienst die Nachricht angenommen hat.'}]},
   {id:'0.99.255',v:'0.99.255',datum:'2026-12-11',titel:'Zweite Anmeldung eines Spielers prüfen',kurz:'Ist ein Kaderplatz schon mit einem Konto verbunden, kannst du die beiden Anmeldeadressen direkt in der Anfrage vergleichen.',punkte:[{ic:'i',r:'admin',t:'Fehlt die Zuordnung, führt dich der Knopf zur Spielerauswahl. Die Anfrage bleibt bis zu deiner Entscheidung offen.'}]},
   {id:'0.99.254',v:'0.99.254',datum:'2026-12-11',titel:'Der Laufclub auf deiner Startseite',kurz:'In der Ersten und Zweiten siehst du oben, wie viele Kilometer ihr schon gelaufen seid. Ein Tipp öffnet den Laufclub.',punkte:[{ic:'i',t:'Im Club siehst du, wer heute und diese Woche vorne liegt. Du kannst laufende Mitspieler anfeuern oder nach deiner Runde ein Foto mit Zeit und Distanz teilen.'},{ic:'i',r:'admin',t:'Bei einer Spielerfreigabe kannst du nur Termine auswählen. Die Mannschaft kommt aus dem Kader.'},{ic:'i',t:'In der Jugend zählt der bestätigte Kaderplatz. Beim Saisonwechsel wird eine eindeutige Zuordnung übernommen.'}]},

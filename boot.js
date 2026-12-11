@@ -1136,27 +1136,35 @@ SV.webUpdate=svWebUpdateErstellen(SV);
   const h=new URLSearchParams(location.hash.slice(1)), q=new URLSearchParams(location.search);
   const clean=()=>{ try{ history.replaceState(null,'',location.pathname); }catch(e){} };
   try{
-    for(const [tag,type] of [['invite','invite'],['login','magiclink'],['recovery','recovery']]){
-      if(h.get(tag)){
-        const token_hash=h.get(tag); clean(); loading('Einladung wird geprüft …');
-        const {data:vd,error}=await sb.auth.verifyOtp({token_hash,type});
-        if(error || !vd?.session){
-          // Beim erneuten Öffnen eines verbrauchten Links gilt weiterhin der normale
-          // Sitzungscheck. Ein Link allein darf keine Sitzung oder Passwortänderung auslösen.
-          const adresse=h.get('e')?.trim().toLowerCase();
-          if(tag!=='recovery' && adresse){
-            const {data:bestand}=await sb.auth.getSession();
-            if(bestand?.session?.user?.email?.toLowerCase()===adresse){
-              await enter({}); return;
-            }
-          }
-          viewLogin(error && isNet(error) ? errText(error) :
-            'Dieser Link konnte nicht bestätigt werden. Melde dich mit deinem Vereinszugang an oder fordere einen neuen Code per E-Mail an.', 'err');
-          return;
-        }
-        keepS(vd&&vd.session);
-        await enter({viaLink:true,mode:type==='recovery'?'recovery':'invite'}); return;
+    const alterLink=['invite','login','recovery'].find(tag=>h.has(tag));
+    if(h.has('bestaetigen')||alterLink){
+      const type=h.has('bestaetigen')?h.get('art'):alterLink==='login'?'magiclink':alterLink;
+      const token_hash=h.get('bestaetigen')||h.get(alterLink);
+      const titel={magiclink:'In der Vereins-App anmelden',signup:'Vereinszugang bestätigen',invite:'Einladung annehmen',recovery:'Neues Passwort festlegen',email_change:'Neue Anmeldeadresse bestätigen'};
+      if(!Object.prototype.hasOwnProperty.call(titel,type)||!token_hash){ clean();viewLogin('Dieser Bestätigungslink ist unvollständig.','err');return; }
+      const adresse=h.get('e')?.trim().toLowerCase();
+      if(adresse&&(type==='invite'||type==='magiclink')){
+        const {data:bestand}=await sb.auth.getSession();
+        if(bestand?.session?.user?.email?.toLowerCase()===adresse){clean();await enter({});return;}
       }
+      card.innerHTML='<h2>'+titel[type]+'</h2><p class="sub">Tippe auf den Knopf, um deinen persönlichen Link zu verwenden.</p><div class="g-form"><button class="g-btn" id="gMailWeiter" type="button">'+titel[type]+'</button><button class="g-link" id="gMailZurueck" type="button">Zur Anmeldung</button></div>';
+      showCard();
+      const weiter=document.getElementById('gMailWeiter'), zurueck=document.getElementById('gMailZurueck');
+      zurueck.onclick=()=>{clean();viewLogin();};
+      weiter.onclick=async()=>{
+        if(weiter.disabled)return;
+        weiter.disabled=true;zurueck.disabled=true;
+        try{
+          const {data,error}=await sb.auth.verifyOtp({token_hash,type});
+          if(error)throw error;
+          clean();
+          if(!data?.session){viewLogin(type==='email_change'?'Die Bestätigung ist angekommen. Prüfe auch dein anderes Postfach.':'Öffne die Anmeldung, um mit deinem Vereinszugang weiterzumachen.');return;}
+          keepS(data.session);
+          if(type==='email_change'){await enter({});return;}
+          await enter({viaLink:true,mode:type==='recovery'?'recovery':'invite'});
+        }catch(e){clean();viewLogin(errText(e),'err');}
+      };
+      return;
     }
     if(h.get('access_token')&&h.get('refresh_token')){          /* Link aus Supabase-E-Mail (z.B. Passwort zurücksetzen) */
       const type=h.get('type'); clean(); loading('Anmelden …');
