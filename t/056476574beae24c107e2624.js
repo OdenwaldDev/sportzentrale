@@ -692,6 +692,9 @@ const fiTerminAn = d => !!(d && d.termin && d.termin.status !== 'abgesagt');
 const fiBenannt={einweisung:'Einweisung in der Gruppe',athletik:'Athletiktraining mit Niklas'};
 const fiTerminZeit=iso=>new Date(iso).toLocaleString('de-DE',{timeZone:'Europe/Berlin',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const fiVersand=d=>d.versand_ok?'Deine Anmeldedaten wurden an das Fit-Inn geschickt.':'Der Versand deiner Anmeldedaten an das Fit-Inn ist noch offen.';
+function fiOffeneAntworten(wahl){
+  return Object.values(wahl || {}).filter(e => e?.offen && e.dabei == null).length;
+}
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
@@ -720,7 +723,7 @@ const fiWahlGesehen=new Set();
 let fiWahlTimer;
 function fiUmfrage(d){
   if(document.querySelector('.i1-blatt.auf')&&typeof i1Zu==='function')i1Zu();
-  const M=svModal('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>Dein Verein hat zugestimmt.</h2><p>'+fiE(fiVersand(d))+'</p><p>Für einen Platz zählt deine Anmeldung hier in der App. Bitte antworte auch, wenn du schon auf WhatsApp zugesagt hast.</p><div data-fi-antworten></div><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
+  const M=svModal('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>Dein Verein hat zugestimmt.</h2><p>'+fiE(fiVersand(d))+'</p><p>Bitte antworte für jeden Termin einzeln, auch wenn du schon auf WhatsApp zugesagt hast. Mitmachen kannst du, wenn hier „Du hast einen Platz“ steht.</p><div data-fi-antworten></div><p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]');
   let daten=d.terminwahl;
   function zeichnen(fokus){
@@ -733,6 +736,9 @@ function fiUmfrage(d){
       }).join('');
       return '<fieldset class="fi-termin"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr · '+e.plaetze+' Plätze</span><small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow">'+buttons+'</div></fieldset>';
     }).join('');
+    const fehlt=fiOffeneAntworten(daten);
+    M.querySelector('[data-fi-fehlt]').textContent=fehlt===2?'Für beide Termine fehlt deine Antwort.':fehlt===1?'Für einen Termin fehlt noch deine Antwort.':'';
+    M.querySelector('[data-fi-schluss]').textContent=fehlt?'Später antworten':'Fertig';
     if(fokus)box.querySelector('[data-fi-wert="'+fokus+'"]')?.focus();
   }
   zeichnen();
@@ -750,7 +756,7 @@ function fiUmfrage(d){
 function fiUmfrageAnstossen(d){
   clearTimeout(fiWahlTimer);
   const t=d.teilnahme,w=d.terminwahl;
-  if(!w||!t||!Object.values(w).some(e=>e.offen&&e.dabei===null))return;
+  if(!t||!fiOffeneAntworten(w))return;
   const key=t.id+':'+d.versand_ok, ende=Date.now()+120000;
   function zeigen(){
     if(fiWahlGesehen.has(key)||FI.d!==d||document.visibilityState!=='visible'||!document.querySelector('#panel-home.active'))return;
@@ -779,7 +785,10 @@ function fiKarteSpieler(home, d){
     : `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h3></div>
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
        ${fiSchritte(t.status)}<div class="btnrow"><button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
-  const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>Dein Verein hat zugestimmt.</h3></div><p>'+fiE(fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>Meine Termine</button><button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
+  const fehlt=fiOffeneAntworten(d?.terminwahl);
+  const letzter=d?.terminwahl?.einweisung?.offen && d.terminwahl.einweisung.dabei==null?'die Einweisung':'das Athletiktraining';
+  const aufforderung=fehlt===2?'Für Einweisung und Athletiktraining fehlt deine Antwort.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
+  const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>Dein Verein hat zugestimmt.</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button><button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
     const w=k.querySelector('[data-fi-termine]');if(w)w.onclick=async()=>{const aktuell=await fiLaden(true);if(aktuell?.terminwahl)fiUmfrage(aktuell);else fiStatus();};
     const a = k.querySelector('[data-fi-an]'); if(a) a.onclick = () => fiAnmelden();

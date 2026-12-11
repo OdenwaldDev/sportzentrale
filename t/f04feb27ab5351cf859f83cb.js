@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.261',v:'0.99.261',datum:'2026-12-11',titel:'Deine Termine im Fit-Inn',kurz:'Auf der Startseite siehst du, ob für die Einweisung oder den Athletikkurs noch deine Antwort fehlt.',punkte:[{ic:'i',r:'team',t:'Sag für jeden Termin einzeln zu oder ab. Ob du einen Platz hast oder auf der Warteliste stehst, siehst du direkt nach deiner Antwort.'}]},
   {id:'0.99.260',v:'0.99.260',datum:'2026-12-11',titel:'Wer kommt zum Fit-Inn?',kurz:'Die Terminliste und der einzelne Antrag zeigen die Zusagen für Einweisung und Athletiktraining getrennt.',punkte:[{ic:'i',r:'team',t:'Die Terminliste zeigt Uhrzeit und Zusagen. Im Antrag siehst du auch, wenn eine Antwort fehlt.'}]},
   {id:'0.99.259',v:'0.99.259',datum:'2026-12-11',titel:'Eine persönliche Antwort zum Fit-Inn-Antrag',kurz:'Die Fußballabteilung kann einen offenen Antrag mit einer persönlichen Nachricht ablehnen.',punkte:[{ic:'i',r:'team',t:'Die Leitung kann den Brief vor dem Versand bearbeiten und den Mailstand im Antrag nachsehen.'}]},
   {id:'0.99.258',v:'0.99.258',datum:'2026-12-11',titel:'Wenn deine Anmeldemail fehlt',kurz:'Nach der Zugangsanfrage siehst du, wie es weitergeht. Fehlt die Mail, kannst du Albert direkt aus der Anmeldung schreiben. Der Text ist schon vorbereitet.',punkte:[]},
