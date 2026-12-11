@@ -1,3 +1,10 @@
+   Das interne Profil (partner_profil, partner_bitten) wird hier nicht gelesen und nicht verändert.
+   ===================================================================== */
+const R122 = { d: null, am: 0, laedt: null };
+const R122_SZ = [['start', 'Start'], ['worum', 'Worum es geht'], ['verb', 'Woher kennt ihr uns?'], ['antrieb', 'Was wäre euch wichtig?'], ['buehne', 'Euer Name am Platz'],
+  ['groesse', 'Wie wollt ihr dabei sein?'], ['platz', 'Euer Platz'], ['extras', 'Schwarzes Brett'], ['bon', 'Zettel'], ['ja', 'Seid ihr dabei?']];
+const R122_SZN = Object.fromEntries(R122_SZ);
+const R122_GRUND = { kinder: 'Kindern etwas ermöglichen', sehen: 'Im Ort gesehen werden', leute: 'Gute Leute finden', netz: 'Andere Betriebe treffen', zurueck: 'Etwas zurückgeben', vorn: 'Vorne mit dabei sein' };
 const R122_VERB = { hier: 'von hier', familie: 'einer spielt bei uns', ehemalig: 'hat selbst hier gespielt', partner: 'ist schon Partner', neu: 'kennt uns noch kaum' };
 const R122_PLATZ = { bande: 'an der Bande', trikot: 'auf einem Jugendtrikot', tag: 'ein Heimspiel lang', wand: 'lieber leise dabei' };
 const R122_PAKET = { keins: 'ein einzelner Baustein', supporter: 'Club Supporter', club: 'Club Partner', premium: 'Premium Partner', p1896: '1896 Partner' };

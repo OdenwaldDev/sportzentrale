@@ -115,10 +115,18 @@ const IDB={
 };
 
 /* ---------- Ansichten ---------- */
+function installHilfe(){
+  if(window.Capacitor?.isNativePlatform?.()||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return '';
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!ios&&!/Android/.test(navigator.userAgent))return '';
+  return '<details class="g-install"><summary>SVBSC auf dem Handy installieren</summary><p>'+
+    (ios?'Öffne die Vereins-App in Safari. Tippe auf Teilen und dann auf „Zu Home-Bildschirm hinzufügen“. Falls angeboten, aktiviere „Als Web-App öffnen“.':'Öffne die Vereins-App in Chrome. Tippe im Menü oben rechts auf „App installieren“ oder „Zum Startbildschirm hinzufügen“.')+
+    '</p><p>Öffne anschließend das Vereinssymbol. Wenn eine Anmeldung erscheint, nimm dieselbe E-Mail-Adresse.</p></details>';
+}
 function viewLogin(note,kind){
   card.innerHTML=`<h2>Willkommen</h2>
     <p class="sub">Melde dich mit deinem Vereinszugang an. Über „Zugang anfragen“ erreichst du die Vereinsleitung.</p>
-    <div class="g-oauth" id="gOauth"></div>
+    ${installHilfe()}<div class="g-oauth" id="gOauth"></div>
     <form class="g-form" id="gLogin" autocomplete="on">
       <div class="g-msg" id="gMsg"></div>
       <div class="g-field"><label for="gEmail">E-Mail</label><div class="g-in"><input id="gEmail" type="email" autocomplete="username" inputmode="email" placeholder="name@beispiel.de" required value="${esc(ls.get('svbcLastEmail')||'')}"></div></div>
@@ -231,7 +239,7 @@ const GW_PUNKTE=n=>`<div class="gw-dots" aria-label="Schritt ${n} von 3">${[1,2,
 function viewHallo(){
   const R=gwOpen(); R.classList.add('gw-hallo');
   R.innerHTML=`<img class="gw-logo" src="logo.png" alt="SV/BSC Mörlenbach">${handSvg('willkommen',{delay:.9,label:'Willkommen'})}
-    <p class="gw-sub">Schön, dass du da bist. In einer Minute bist du angemeldet.</p>
+    <p class="gw-sub">Frag hier deinen Vereinszugang an.</p>${installHilfe()}
     <div class="gw-akt"><button class="g-btn" id="gwLos" type="button">Los geht’s ${I('chev')}</button><button class="g-link" id="gwAlt" type="button">Ich habe schon einen Zugang</button></div>`;
   // Antippen überspringt das Schreiben
   R.querySelector('.gw-hand').onclick=()=>R.classList.add('fertig');

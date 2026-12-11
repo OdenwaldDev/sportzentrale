@@ -1438,6 +1438,20 @@ async function at93Karte(){
   try{ await at93Links(k); }catch(e){}
   try{ await at93Spieler(k); }catch(e){}
   if(!ADM) return;
+  const {data:storeStand,error:storeFehler}=await SVB.sb.rpc('app_test_stand');
+  if(!storeFehler&&typeof storeStand?.iosStore==='boolean'){
+    const live=storeStand.iosStore;
+    const box=document.createElement('div');box.className='at-st';
+    box.innerHTML='<b>iPhone-App im App Store</b><p class="note">'+(live?'Der Deutschland-Link ist freigeschaltet.':'Prüfe den nicht gelisteten Deutschland-Link auf einem iPhone. Erst danach gibst du ihn für die Spieler frei.')+'</p><button class="btn ghost" type="button"></button>';
+    const b=box.querySelector('button');b.textContent=live?'Store-Hinweis ausschalten':'Geprüften Store-Link freigeben';k.appendChild(box);
+    b.onclick=async()=>{
+      if(!b.dataset.geprueft){b.dataset.geprueft='1';b.textContent=live?'Ja, ausschalten':'Ja, einmaligen Hinweis an iPhone-Nutzer auslösen';return;}
+      b.disabled=true;
+      try{const {error}=await SVB.sb.rpc('ios_store_freigeben',{p_live:!live});if(error)throw error;
+        if(typeof ST114!=='undefined')ST114.am=0;await at93Karte();}
+      catch(e){b.disabled=false;kToast(e.message||'Speichern fehlgeschlagen');}
+    };
+  }
   k.querySelector('[data-atsp]').onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
     try{ const tf = k.querySelector('[data-attf]').value.trim();
       if(tf && !/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]{4,20}$/.test(tf)) throw new Error('Der TestFlight-Link sieht anders aus: https://testflight.apple.com/join/…');
@@ -1534,7 +1548,7 @@ function w94Schritte(){
   S.push({ id:'push', bild:'\u{1F514}', t:'Mitteilungen erlauben', x:'Darüber kommen Trainingsabfragen, Erinnerungen und deine Aufgaben. Ohne Mitteilungen verpasst du das Wichtigste. Wir schicken nur, was dich betrifft.',
     hinweis: (typeof i1IOS === 'function' && i1IOS() && !w94Nativ() && typeof i1App === 'function' && !i1App()) ? 'Auf dem iPhone gehen Mitteilungen im Browser erst, wenn die App auf dem Startbildschirm liegt. Das kommt im nächsten Schritt.' : 'Gleich fragt dein Handy nach. Bitte „Erlauben“ antippen.',
     los:'Mitteilungen erlauben', aktion:'push', spaeter:'Später' });
-  if(W94.store) S.push({ id:'store', bild:'\u{1F4F2}', t:'Hol dir die echte App', x:(W94.store === 'ios' ? 'Über TestFlight kommt sie aufs iPhone.' : 'Über Google Play kommt sie aufs Handy.') + ' Mitteilungen kommen dort zuverlässig an, und die App startet sofort. Dein Zugang bleibt derselbe.', los:'App holen', aktion:'store', spaeter:'Später' });
+  if(W94.store) S.push({ id:'store', bild:'\u{1F4F2}', t:'Hol dir die echte App', x:(W94.store==='ios-store'?'Über den App Store kommt SVBSC aufs iPhone.':W94.store === 'ios' ? 'Über TestFlight kommt sie aufs iPhone.' : 'Über Google Play kommt sie aufs Handy.') + ' Melde dich dort mit deinem bisherigen Vereinszugang an.', los:'App holen', aktion:'store', spaeter:'Später' });
   else if(!w94Nativ() && typeof i1App === 'function' && !i1App()) S.push({ id:'app', bild:'\u{1F4F2}', t:'Auf den Startbildschirm', x:'So startet die Sportzentrale wie eine richtige App und bleibt angemeldet.', los:'Zeig mir, wie', aktion:'app', spaeter:'Später' });
   S.push({ id:'fertig', bild:'✅', t:'Fertig. Du bist startklar.', x:'Oben auf der Startseite steht, was für dich ansteht. Unter „Deine ersten Schritte“ findest du einen kurzen Rundgang.', los:'Zur Startseite' });
   return S;

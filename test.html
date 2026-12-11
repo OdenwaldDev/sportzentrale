@@ -336,7 +336,7 @@ var CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJ
 // Absender aller Mails zum Zugang (wie in boot.js). Landet oft im Spam, darum steht er offen auf der Seite (0.99.244).
 var ABSENDER='svbsc@kaderwerk.pro';
 // Stand des Tests: kommt vom Server (ohne neue Version umstellbar), sonst gelten diese Werte
-var S={android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
+var S={iosStore:false,android:'bald',ios:'bald',gruppe:'',gruppe_name:'SVBSC Tester',play_test:'https://play.google.com/apps/testing/pro.kaderwerk.svbsc',
   play_store:'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc',testflight:'',dabei:null,ziel:12};
 var TF='https://apps.apple.com/app/testflight/id899247664', MAIL='mailto:fussball@sv-moerlenbach.de?subject=SVBSC%20App-Test';
 function iosOffen(){return S.ios==='offen'&&!!S.testflight}
@@ -386,7 +386,9 @@ function wege(){
       link:['App im Browser öffnen','./'],ok:null,warten:true,hilfe:'Du bekommst eine Nachricht, sobald der Android-Test startet.'});
   }
   var I=[POST];
-  if(iosOffen()){
+  if(S.iosStore){
+    I.push({t:'SVBSC aufs <em>iPhone.</em>',x:'Die Vereins-App ist im App Store verfügbar.',tun:['Installiere SVBSC und öffne das neue Vereinssymbol.','Melde dich mit deiner bisherigen Vereins-E-Mail an.'],link:['Im App Store öffnen','https://apps.apple.com/de/app/id6833882593'],ok:'Weiter',hilfe:'Dein Konto und deine Mannschaft bleiben dieselben.'});
+  }else if(iosOffen()){
     I.push({t:'Erst <em>TestFlight</em> holen.',x:'Das ist Apples kostenlose App für Testversionen.',tun:['Öffne den App Store über den Knopf.','Lade TestFlight und komm hierher zurück.'],
       link:['TestFlight im App Store',TF],ok:'TestFlight ist installiert',hilfe:'TestFlight ist von Apple und kostenlos. Du brauchst dafür nur deine Apple-ID. Hast du TestFlight schon, tippe einfach auf „TestFlight ist installiert“.'});
     I.push({t:'SVBSC <em>installieren.</em>',x:'Der Link öffnet unsere Testversion in TestFlight.',tun:['Öffne den Link auf deinem iPhone.','Tippe in TestFlight auf „Akzeptieren“ und anschließend auf „Installieren“.','Wenn SVBSC schon installiert ist, tippe auf „Update“ oder „Öffnen“.'],
@@ -395,7 +397,7 @@ function wege(){
   }else{
     // Weg geschlossen (0.99.241): am iPhone sofort im Browser, als Symbol auf dem Startbildschirm. Kein Warten, keine Liste.
     I.push({t:'Leg dir die App auf den <em>Startbildschirm.</em>',x:'Am iPhone läuft SVBSC im Browser. Mit dem Symbol auf dem Startbildschirm öffnet sie sich wie eine App.',
-      tun:['Öffne die App in Safari über den Knopf.','Tippe unten auf Teilen, das Quadrat mit dem Pfeil.','Wähle „Zum Home-Bildschirm“.','Öffne die App über das neue Symbol und erlaube Mitteilungen.'],
+      tun:['Öffne die App in Safari über den Knopf.','Tippe in Safari auf Teilen, gegebenenfalls im Menü „Mehr“.','Wähle „Zu Home-Bildschirm hinzufügen“ und, falls angeboten, „Als Web-App öffnen“.','Öffne die App über das neue Symbol und erlaube Mitteilungen.'],
       link:['App in Safari öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Mitteilungen kommen am iPhone nur, wenn du die App über das Symbol auf dem Startbildschirm öffnest.'});
   }
   return {android:A.slice(off),ios:I.slice(off)};
@@ -411,7 +413,7 @@ function zeigAnm(g){
   $('#t-anm').focus({preventScroll:true});window.scrollTo(0,0);
 }
 function anmText(){var g=$('#formular').elements.geraet.value;
-  if(!SZ)$('#a-text').textContent=g==='ios'?(iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
+  if(!SZ)$('#a-text').textContent=g==='ios'?(S.iosStore?'Trag dich für den Vereinszugang ein. Danach kannst du SVBSC im App Store laden.':iosOffen()?'Der iPhone-Test ist offen. Trag dich ein, dann führen wir dich durch TestFlight, die Installation und deine Anmeldung bei SVBSC. Deinen Vereinszugang beantragst du dabei gleich mit.':'Trag dich ein. Am iPhone läuft die App im Browser, du legst sie dir als Symbol auf den Startbildschirm. Dein Zugang zur App wird gleich mit angelegt.'):'Trag dich ein, dann führen wir dich Schritt für Schritt bis zur installierten App. Dein Zugang wird gleich mit angelegt.';
   $('#f-mail-h').textContent='Wir schicken dir gleich eine Mail an diese Adresse. Sie kommt von '+ABSENDER+'.';
 }
 function zeig(){
@@ -424,7 +426,7 @@ function zeig(){
   $('#w-spam').hidden=fertig||!s.spam;$('#w-spam-t').textContent='Sie kommt von '+ABSENDER+' und landet dort oft. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.';
   if(fertig){
     $('#w-auge').textContent=gruss()+name+' · GESCHAFFT';$('#w-titel').innerHTML='Danke. <em>Du bist dabei.</em>';
-    $('#w-text').textContent='Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';
+    $('#w-text').textContent=geraet==='ios'&&S.iosStore?'Öffne SVBSC und melde dich mit deiner Vereins-E-Mail an.':'Wenn dir etwas auffällt, schreib uns. Du bleibst im geschlossenen Vereinstest.';
     $('#w-tun').innerHTML='';$('#w-link').hidden=false;$('#w-link').textContent='Rückmeldung schreiben';$('#w-link').href=MAIL;$('#w-link').removeAttribute('target');
     $('#w-ok').hidden=true;$('#w-hinweis').textContent='Kennst du noch jemanden im Verein? Schick die Seite weiter: svbsc.kaderwerk.pro/test.html';$('#w-hilfe').hidden=true;
   }else{
@@ -475,9 +477,9 @@ F.onsubmit=function(e){e.preventDefault();if(busy)return;
 };
 function stand(nurZahl){
   $('[data-geraet="android"]').dataset.offen=S.android==='offen';
-  $('[data-geraet="ios"]').dataset.offen=iosOffen();
+  $('[data-geraet="ios"]').dataset.offen=!!S.iosStore||iosOffen();
   $('#s-android').textContent=S.android==='offen'?'Über Google Play':'Jetzt eintragen';
-  $('#s-ios').textContent=iosOffen()?'Über TestFlight':'Im Browser, sofort startklar';
+  $('#s-ios').textContent=S.iosStore?'Im App Store':iosOffen()?'Über TestFlight':'Im Browser, sofort startklar';
   $('#stand').hidden=false;
   if(!nurZahl){if(!$('#weg').hidden)zeig();if(!$('#anm').hidden)anmText()}
 }

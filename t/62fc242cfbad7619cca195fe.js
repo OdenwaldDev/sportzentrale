@@ -1450,18 +1450,19 @@ if(/^#zugang=/.test(ZH_START)) zhAusAdresse(ZH_START);
    Beta 0.99.52 · Die echte App für alle (Albert, 16.11.2026)
    „Ich will die Leute auf die Android und auf die Apple native App einfach drauf haben.“
    - Wer die Sportzentrale im Browser oder als Startbildschirm-Symbol am Handy nutzt, bekommt auf der Startseite eine ruhige Karte
-     „Hol dir die echte App“. Der Browser-Zugang bleibt, wie er ist (iPhone-Nutzer arbeiten schon damit weiter).
+     „SVBSC auf deinem Handy“. Der Browser-Zugang bleibt, wie er ist (iPhone-Nutzer arbeiten schon damit weiter).
    - Ob der Weg für Android oder iPhone offen ist, kommt wie auf /test.html aus app_test_stand() (ohne neue Version umstellbar).
    - Der Knopf führt auf /test.html?direkt=1: ohne Formular, der Zugang besteht ja schon.
    - Die Karte erscheint nie in der Store-App selbst und nie am Computer. „Später“ blendet sie 14 Tage aus (je Gerät).
    ===================================================================== */
+const S114_APPLE='https://apps.apple.com/de/app/id6833882593';
 const ST114 = { d:null, am:0, l:null };
 function s114Geraet(){ try{ const ua = navigator.userAgent || ''; if(/iPhone|iPod/.test(ua)) return 'ios'; if(/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; if(/Android/.test(ua)) return 'android'; }catch(e){} return null; }
 function s114Nativ(){ try{ return !!(typeof SVN !== 'undefined' && SVN.nativ); }catch(e){ return false; } }
 async function s114Stand(){
   if(ST114.d && Date.now() - ST114.am < 10 * 60000) return ST114.d;
   if(ST114.l) return ST114.l;
-  ST114.l = (async () => { try{ if(!(typeof SVB !== 'undefined' && SVB.sb)) return ST114.d; const { data, error } = await SVB.sb.rpc('app_test_stand'); if(error) throw error; if(data && typeof data === 'object'){ ST114.d = data; ST114.am = Date.now(); } }catch(e){} return ST114.d; })();
+  ST114.l = (async () => { try{ if(!(typeof SVB !== 'undefined' && SVB.sb)) return ST114.d; const {data,error}=await SVB.sb.rpc('app_test_stand'); if(error) throw error; if(data && typeof data === 'object'){ ST114.d = data; ST114.am = Date.now(); } }catch(e){} return ST114.d; })();
   try{ return await ST114.l; } finally { ST114.l = null; }
 }
 // Ist für dieses Handy ein Weg zur echten App offen? Gibt 'ios', 'android' oder '' zurück.
@@ -1469,22 +1470,28 @@ async function s114Offen(){
   if(s114Nativ()) return '';
   const g = s114Geraet(); if(!g) return '';
   const d = await s114Stand(); if(!d) return '';
+  if(g === 'ios' && d.iosStore)return 'ios-store';
   if(g === 'ios') return (d.ios === 'offen' && d.testflight) ? 'ios' : '';
   return (d.android === 'offen' && d.gruppe) ? 'android' : '';
 }
-function s114Link(g){ return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
+function s114Link(g){ if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
 function s114Zu(g){ try{ const t = +localStorage.getItem('sv_store_zu:' + g) || 0; return Date.now() < t; }catch(e){ return false; } }
 function s114Merk(g, tage){ try{ localStorage.setItem('sv_store_zu:' + g, String(Date.now() + tage * 864e5)); }catch(e){} }
 async function s114Karte(){
   const home = document.getElementById('panel-home'); if(!home) return;
   const ok = (typeof SVU !== 'undefined' && SVU && SVU.id);
+  if(ok&&s114Geraet()==='ios'&&ST114.konto!==SVU.id){
+    const id=SVU.id;ST114.konto=id;
+    const art=s114Nativ()?'nativ':navigator.standalone||matchMedia('(display-mode: standalone)').matches?'pwa':'browser';
+    void SVB.sb.rpc('ios_einstieg',{p_art:art}).then(r=>{if(r.error)ST114.konto=null;},()=>{ST114.konto=null;});
+  }
   const g = ok ? await s114Offen() : '';
   let k = document.getElementById('appStore');   // erst nach dem Warten suchen, sonst legen zwei gleichzeitige Läufe zwei Karten an
   if(!g || s114Zu(g)){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'appStore'; k.className = 'card s114-karte'; k.setAttribute('aria-label', 'Die echte App'); home.appendChild(k); }
-  const store = g === 'ios' ? 'TestFlight' : 'Google Play';
-  const html = `<div class="s114-kopf"><img src="icon-192.png" alt="" width="44" height="44"><div><b>Hol dir die echte App</b>
-    <small>${g === 'ios' ? 'Aufs iPhone über TestFlight' : 'Auf dein Android-Handy über Google Play'}. Mitteilungen kommen zuverlässig an, die App startet sofort und bleibt angemeldet.</small></div></div>
+  const store = g==='ios-store'?'App Store':g==='ios'?'TestFlight':'Google Play';
+  const html = `<div class="s114-kopf"><img src="icon-192.png" alt="" width="44" height="44"><div><b>SVBSC auf deinem Handy</b>
+    <small>${g==='ios-store'?'Für dein iPhone im App Store':g==='ios'?'Aufs iPhone über TestFlight':'Für Android bei Google Play'}.</small></div></div>
     <p class="s114-p">Dein Zugang bleibt derselbe. Melde dich in der App einfach mit deiner E-Mail an. Der Browser geht weiter wie bisher.</p>
     <div class="s114-akt"><a class="btn" href="${svEsc(s114Link(g))}" data-s114="los">App über ${store} holen</a><button type="button" class="btn ghost" data-s114="spaeter">Später</button></div>`;
   if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
@@ -1492,6 +1499,16 @@ async function s114Karte(){
     const lo = k.querySelector('[data-s114="los"]'); if(lo) lo.onclick = () => { try{ if(typeof n2Ev === 'function') n2Ev('a:store:holen:' + g); }catch(e){} }; }
 }
 if(typeof renderHome === 'function'){ const _rh114 = renderHome; renderHome = function(){ const r = _rh114.apply(this, arguments); try{ s114Karte(); }catch(e){} return r; }; }
+
+if(typeof svzInhalt==='function'){
+  const vorher=svzInhalt;
+  svzInhalt=async function(m){
+    const ansicht=await vorher.apply(this,arguments);
+    if(m.data?.typ==='ios_store_start'&&(await s114Stand())?.iosStore)
+      ansicht.knopf='<a class="btn" href="'+S114_APPLE+'" target="_blank" rel="noopener">Im App Store öffnen</a>';
+    return ansicht;
+  };
+}
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
@@ -2169,10 +2186,3 @@ if(typeof sv4NavVis === 'function'){ const _v = sv4NavVis; sv4NavVis = function(
      3. Unter „Wen ansprechen“ die Karte „Was Firmen in der Präsentation wichtig war“: je Grund, wer ihn genannt hat und wer
         dazu noch nichts gebucht hat (offene Möglichkeiten).
    Gelesen wird nur über partner_reise_uebersicht() und partner_reise_auswertung() (193, Recht „sponsoring“).
-   Das interne Profil (partner_profil, partner_bitten) wird hier nicht gelesen und nicht verändert.
-   ===================================================================== */
-const R122 = { d: null, am: 0, laedt: null };
-const R122_SZ = [['start', 'Start'], ['worum', 'Worum es geht'], ['verb', 'Woher kennt ihr uns?'], ['antrieb', 'Was wäre euch wichtig?'], ['buehne', 'Euer Name am Platz'],
-  ['groesse', 'Wie wollt ihr dabei sein?'], ['platz', 'Euer Platz'], ['extras', 'Schwarzes Brett'], ['bon', 'Zettel'], ['ja', 'Seid ihr dabei?']];
-const R122_SZN = Object.fromEntries(R122_SZ);
-const R122_GRUND = { kinder: 'Kindern etwas ermöglichen', sehen: 'Im Ort gesehen werden', leute: 'Gute Leute finden', netz: 'Andere Betriebe treffen', zurueck: 'Etwas zurückgeben', vorn: 'Vorne mit dabei sein' };

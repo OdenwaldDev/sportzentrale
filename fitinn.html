@@ -163,7 +163,8 @@ input[type=date]{font:inherit;font-size:16px;padding:10px 12px;border:1.5px soli
     var pk=(D.pakete||[]).filter(function(x){ return x&&x.status==='gebucht'; }), ab=(D.pakete||[]).filter(function(x){ return x&&x.status==='abbestellt'; });
     var dl=el('dl','info'); function zeile(k,v,cls){ var d=el('div'); add(d,el('dt','',k),el('dd',cls||'',v)); dl.appendChild(d); }
     zeile('Spieler',(a.vorname||'')+' '+(a.nachname||'')+(a.mannschaft?', '+a.mannschaft:'')); zeile('Kontakt',[a.mobil,a.email].filter(Boolean).join(' · ')||'');
-    zeile('Erster Termin',D.gruppe&&D.termin?(D.termin.kurz||'Gruppentermin'):'macht er mit euch aus'); if(D.einweisung_am)zeile('Einweisung',tag(D.einweisung_am));
+    if(D.terminwahl){Object.keys(D.terminwahl).forEach(function(art){var e=D.terminwahl[art];zeile(art==='einweisung'?'Gruppeneinweisung':'Athletiktraining',e.status==='abgesagt'?'Termin abgesagt':e.stand==='platz'?'Platz bestätigt':e.stand==='warteliste'?'Warteliste':e.stand==='nein'?(art==='einweisung'?'Einzeltermin':'abgesagt'):'Antwort offen');});}
+    else zeile('Erster Termin',D.gruppe&&D.termin?(D.termin.kurz||'Gruppentermin'):'macht er mit euch aus'); if(D.einweisung_am)zeile('Einweisung',tag(D.einweisung_am));
     zeile('Zusatzpakete',pk.length?pk.map(function(x){ return x.titel+' ('+x.preis+')'; }).join(', ')+', zahlt der Spieler selbst':'keine');
     if(ab.length)zeile('Abbestellt',ab.map(function(x){ return x.titel+(x.ab?' am '+tag(x.ab):''); }).join(', '));
     if(D.bank&&D.bank.iban){ zeile('Kontoinhaber',D.bank.inhaber||''); zeile('IBAN',String(D.bank.iban).replace(/(.{4})/g,'$1 ').trim(),'iban'); }
