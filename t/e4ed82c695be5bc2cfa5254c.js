@@ -121,8 +121,36 @@ function fiTerminLeit(tm, L){
     ${tm.status !== 'abgesagt' ? `<div class="btnrow">${tm.status !== 'fix' ? `<button type="button" class="btn" data-fi-tm="fix">Termin steht, Spieler benachrichtigen</button>` : ''}<button type="button" class="btn ghost" data-fi-tm="abgesagt">Termin absagen</button></div>` : ''}
     <small id="fiTmMsg" role="status"></small></div>`;
 }
-async function fiGegen(id){
-  let x; try{ const { data, error } = await fiSb().rpc('fitinn_teilnahme', { p_id: id }); if(error) throw error; x = data; }catch(e){ return svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Kein Zugriff')}</p>`); }
+let fiAnfrage=null;
+async function fiGegen(id,meld){
+  if(!fiAnfrage||fiAnfrage.id!==id){
+    const anfrage={id};
+    anfrage.laden=fiGegenLaden(id,meld).finally(()=>{if(fiAnfrage===anfrage)fiAnfrage=null;});
+    fiAnfrage=anfrage;
+  }
+  const ok=await fiAnfrage.laden;
+  if(ok!==false&&meld)void fiSb().rpc('meldungen_gelesen',{p_ids:[meld]}).then(()=>{},()=>{});
+  return ok;
+}
+async function fiGegenLaden(id,meld){
+  const M0=svModal('<h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p>');
+  const status=M0.querySelector('[data-fi-laden]'), abbruch=new AbortController(), uhr=setTimeout(()=>abbruch.abort(),10000);
+  let x;
+  try{
+    if(!navigator.onLine)throw new Error('offline');
+    const {data,error}=await fiSb().rpc('fitinn_teilnahme',{p_id:id}).abortSignal(abbruch.signal);
+    if(error)throw error;
+    if(!data?.id)throw new Error('unbekannt');
+    x=data;
+  }catch(e){
+    if(!status.isConnected)return false;
+    const text=e?.code==='42501'?'Du hast keine Berechtigung für diese Teilnahme.':
+      e?.message==='Diese Anmeldung gibt es nicht.'?'Diese Teilnahme ist nicht mehr verfügbar.':
+      !navigator.onLine?'Du bist offline. Stelle eine Verbindung her und versuche es erneut.':'Die Teilnahme konnte nicht geladen werden. Prüfe deine Verbindung.';
+    const box=svModal('<h2>Fit-Inn</h2><p role="alert">'+fiE(text)+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+    box.querySelector('[data-fi-neu]').onclick=()=>fiGegen(id,meld);return false;
+  }finally{clearTimeout(uhr);}
+  if(!status.isConnected||M0.closest('#overlay')&&!M0.closest('#overlay').classList.contains('open'))return false;
   const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
     <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
@@ -159,15 +187,34 @@ async function fiGegen(id){
 }
 
 /* ---------- Adressen und Mitteilungen ---------- */
-function fiAusAdresse(h){ const m = /^#?fitinn(?:=([0-9a-f-]{36}))?$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
-  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) { if(m[1]) fiGegen(m[1]); else fiAnmelden(); }
-    else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
-const FI_START = (() => { try{ return location.hash; }catch(e){ return ''; } })();
-if(typeof svZiel === 'function'){ const _z151 = svZiel; svZiel = function(h){ if(fiAusAdresse(h)) return Promise.resolve(true); return _z151.apply(this, arguments); }; }
-window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
-  if(/^#fitinn/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} fiAusAdresse(h); } });
-if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const t = e.data && e.data.svbcZiel; if(typeof t === 'string' && /fitinn/.test(t)) fiAusAdresse(t.replace(/^.*#/, '#')); });
-if(/^#fitinn/.test(FI_START)) fiAusAdresse(FI_START);
+if(!window.SVBC?.fitinnDirekt){
+  let zuletzt='',offenSeit=0;
+  function fiAusAdresse(h){
+    const m=/^#?fitinn(?:=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))?$/i.exec(String(h||''));if(!m)return false;
+    const ziel=m[1]||'eigen';if(ziel===zuletzt&&Date.now()-offenSeit<500)return true;
+    zuletzt=ziel;offenSeit=Date.now();if(m[1])void fiGegen(m[1]);else void fiAnmelden();return true;
+  }
+  if(typeof svZiel==='function'){
+    const weiter=svZiel;
+    svZiel=async function(h){
+      if(fiAusAdresse(h))return true;
+      const m=/^#?meldung=(\d{1,20})$/.exec(String(h||''));
+      if(m&&window.SVBC.fitMeldungsziel){
+        try{
+          const id=await window.SVBC.fitMeldungsziel(m[1]);
+          if(id){await fiGegen(id,m[1]);return true;}
+        }catch(e){
+          const box=svModal('<h2>Mitteilung</h2><p role="alert">'+(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.')+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+          box.querySelector('[data-fi-neu]').onclick=()=>svZiel(h);return true;
+        }
+      }
+      return weiter.apply(this,arguments);
+    };
+  }
+  window.addEventListener('hashchange',e=>{const h=new URL(e.newURL).hash;if(fiAusAdresse(h))history.replaceState(history.state,'',location.pathname+location.search);});
+  navigator.serviceWorker?.addEventListener('message',e=>{const ziel=e.data?.svbcZiel;if(typeof ziel==='string'&&fiAusAdresse(ziel.replace(/^.*#/,'')))void svzMerkzettel();});
+  if(/^#fitinn/.test(location.hash))fiAusAdresse(location.hash);
+}
 if(typeof svzInhalt === 'function'){ const _zi151 = svzInhalt; svzInhalt = async function(m){ const x = await _zi151.apply(this, arguments);
   try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
     x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Termin ausmachen' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }

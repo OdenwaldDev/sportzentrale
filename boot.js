@@ -529,9 +529,116 @@ async function fetchDataset(token,versuch){
   }
 }
 function SV_LEER(){ return {version:'leer',body:{generated:'',players:[],jugend:[],clubs:{},ligaGA:{},startelf:{formation:'4-4-2',slots:{}},startelfLast:{formation:'4-4-2',slots:{}},startelfNow:{formation:'4-4-2',slots:{}}}}; }
+/* Eine einzelne Push-Mitteilung kann eine Fit-Inn-Teilnahme meinen. Erst das eigene
+   Meldungsziel lesen. Für die Vereinbarung entscheidet weiterhin fitinn_teilnahme. */
+const fitId = value => /^#?fitinn=([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i.exec(String(value || '').replace(/^\.\//,''))?.[1];
+const fitMeld = value => /^#?meldung=(\d{1,20})$/.exec(String(value || '').replace(/^\.\//,''))?.[1];
+let fitStartZiel = location.hash, bestandLaedt = false, fitModul = null, fitSkriptVersuch = 0, fitFolge = 0;
+async function fitMerkziel(){
+  try{
+    if(!window.caches)return '';
+    const c=await caches.open('svbc-ziel'), r=await c.match('./__ziel'); if(!r)return '';
+    const j=await r.json(); if(Date.now()-j.t>=600000||(!fitId(j.ziel)&&!fitMeld(j.ziel)))return '';
+    if(fitStartZiel&&fitStartZiel.replace(/^#/,'')!==j.ziel)return '';
+    await c.delete('./__ziel');return '#'+j.ziel;
+  }catch(e){return '';}
+}
+SV.fitMeldungsziel=async meld=>{
+  const ac=new AbortController(), uhr=setTimeout(()=>ac.abort(),8000);
+  try{
+    const {data,error}=await sb.from('meldungen').select('url').eq('id',meld).eq('user_id',SV.profile.id).abortSignal(ac.signal).maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error('meldung-fehlt');
+    return fitId(data.url);
+  }finally{clearTimeout(uhr);}
+};
+function fitZurApp(){
+  history.replaceState(null,'',location.pathname+location.search);location.reload();
+}
+function fitFehler(text){
+  card.innerHTML='<h2>Fit-Inn</h2><p class="sub" role="alert"></p><div class="g-form"><button type="button" class="g-btn" data-fit-neu>Erneut versuchen</button><button type="button" class="g-btn alt" data-fit-app>Zur Vereins-App</button></div>';
+  card.querySelector('p').textContent=text;showCard();
+  card.querySelector('[data-fit-neu]').onclick=()=>enter({});
+  card.querySelector('[data-fit-app]').onclick=fitZurApp;
+}
+SV.fitModal=html=>{
+  card.innerHTML='<button type="button" class="g-btn alt" data-fit-app>Zur Vereins-App</button><div class="fi-inhalt">'+html+'</div>';
+  card.querySelector('[data-fit-app]').onclick=fitZurApp;showCard();
+  const box=card.querySelector('.fi-inhalt');(box.querySelector('h2')||box).setAttribute('tabindex','-1');(box.querySelector('h2')||box).focus();return box;
+};
+function fitSkript(){
+  if(!fitModul)fitModul=new Promise((ok,no)=>{
+    const s=document.createElement('script');
+    const fehler=()=>{clearTimeout(uhr);s.onload=s.onerror=null;fitModul=null;s.remove();no(new Error('Fit-Inn konnte nicht geladen werden'));};
+    const uhr=setTimeout(fehler,8000);
+    const versuch=++fitSkriptVersuch;
+    s.src='fitinn-intern.js?v='+encodeURIComponent(CFG.build||'')+(versuch>1?'&versuch='+versuch:'');
+    s.onload=()=>{clearTimeout(uhr);ok();};s.onerror=fehler;document.body.appendChild(s);
+  });
+  return fitModul;
+}
+async function fitStart(ziel){
+  const meld=fitMeld(ziel);let id=fitId(ziel);
+  if(!id&&!meld)return false;
+  const folge=++fitFolge;
+  loading(meld?'Mitteilung wird geöffnet …':'Teilnahme wird geöffnet …');
+  try{
+    if(SV.offline||!navigator.onLine){fitFehler('Du bist offline. Stelle eine Verbindung her und öffne die Mitteilung erneut.');return true;}
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session||session.user.id!==SV.profile.id){viewLogin('Melde dich mit deinem Vereinszugang an.','err');return true;}
+    if(meld)id=await SV.fitMeldungsziel(meld);
+    if(folge!==fitFolge)return true;
+    if(!id)return false;
+    SV.fitinnDirekt=true;gate.classList.add('fit-direkt');
+    const c=window.Capacitor;
+    if(c?.isNativePlatform?.()){
+      void c.Plugins?.CapacitorUpdater?.notifyAppReady?.().catch(()=>{});
+      if(ls.get('sv_bio')==='an'){
+        try{await c.Plugins.NativeBiometric.verifyIdentity({reason:'Sportzentrale entsperren',title:'Sportzentrale'});}
+        catch(e){fitFehler('Entsperre die Vereins-App, um die Teilnahme anzusehen.');return true;}
+      }
+    }
+    await fitSkript();
+    if(folge!==fitFolge)return true;
+    await SV.fitDetail(id,meld);
+    return true;
+  }catch(e){if(folge===fitFolge)fitFehler(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.');return true;}
+}
+function fitEingang(ziel){
+  if(!fitId(ziel)&&!fitMeld(ziel))return false;
+  if(window.__SVBC_USER&&!SV.fitinnDirekt)return false;
+  const hash='#'+String(ziel).replace(/^\.\//,'').replace(/^#/,'');
+  if(SV.fitinnDirekt&&hash===fitStartZiel)return true;
+  fitStartZiel=hash;history.replaceState(history.state,'',location.pathname+location.search+hash);
+  if(bestandLaedt||SV.fitinnDirekt){card.replaceChildren();location.reload();}
+  return true;
+}
+window.addEventListener('hashchange',()=>fitEingang(location.hash));
+navigator.serviceWorker?.addEventListener('message',e=>fitEingang(e.data?.svbcZiel));
+const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins:null;
+if(native){
+  // Capacitor liefert einen beim Kaltstart gepufferten Tap nur an den ersten Listener.
+  // Andere Meldungen später an die normale Push-Navigation in svm60 weiterreichen.
+  native.PushNotifications?.addListener('pushNotificationActionPerformed',a=>{
+    if(!fitEingang(a?.notification?.data?.url)){
+      if(SV.nativePushOeffnen)SV.nativePushOeffnen(a);else SV.nativePushWartet=a;
+    }
+  });
+  native.App?.addListener('appUrlOpen',ev=>{const h=String(ev?.url||'').split('#')[1];if(h&&!fitEingang(h)){if(SV.nativeLinkOeffnen)SV.nativeLinkOeffnen(h);else SV.nativeLinkWartet=h;}});
+  native.App?.addListener('appStateChange',ev=>{
+    if(SV.fitinnDirekt&&!ev.isActive&&ls.get('sv_bio')==='an'&&card.querySelector('.fi-inhalt')){
+      card.replaceChildren();location.reload();
+    }
+  });
+}
+
 async function loadAndStart(){
   // 0.99.70: Partner-Start. Auf partner.kaderwerk.pro und mit #partnerstart führt die Anmeldung zur Seite für den Termin (partnerstart.html), nicht in die App.
   if(/^partner\./.test(location.hostname)||location.hash==='#partnerstart'){ location.replace('partnerstart.html'); return; }
+  const gemerkt=await fitMerkziel();
+  if(!fitStartZiel&&gemerkt){fitStartZiel=gemerkt;history.replaceState(null,'',location.pathname+location.search+gemerkt);}
+  if(await fitStart(fitStartZiel))return;
+  bestandLaedt=true;
   loading('Daten werden vorbereitet …');
   const {data:{session}}=await sb.auth.getSession();
   let cached=await IDB.get('dataset'), ver=null, ds=null;
@@ -580,7 +687,7 @@ SV.admin=async function(action,payload){
 };
 SV.errText=errText; SV.isNet=isNet; SV.pwScore=pwScore;
 SV.passkey={geht:pkGeht,geraet:pkGeraet,fehler:pkFehler,merken:on=>ls.set('svbcPasskey',on?'1':null)};
-sb.auth.onAuthStateChange((ev,s)=>{ if(s)keepS(s); if(ev==='SIGNED_OUT'&&window.__SVBC_USER){ location.replace(location.pathname); } });
+sb.auth.onAuthStateChange((ev,s)=>{ if(s)keepS(s); if(SV.fitinnDirekt&&((s&&s.user.id!==SV.profile?.id)||ev==='SIGNED_OUT')){ card.replaceChildren();location.reload();return; } if(ev==='SIGNED_OUT'&&window.__SVBC_USER){ location.replace(location.pathname); } });
 
 /* ---------- Start: Links aus Einladungen / E-Mails auswerten ---------- */
 (async function start(){

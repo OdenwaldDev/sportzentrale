@@ -1361,7 +1361,7 @@ async function svFrageAntwort(id,wert,via){
     if(error)throw error;
     FR.offen=FR.offen.filter(f=>String(f.id)!==String(id)); frKarte();
     if(typeof svHaptic==='function')svHaptic('success');
-    kToast(`✓ ${(data&&data.text)||(wert==='ja'?'Ja':'Nein')} gespeichert`);
+    kToast(data&&data.erledigt ? data.text : `✓ ${(data&&data.text)||(wert==='ja'?'Ja':'Nein')} gespeichert`);
     return true;
   }catch(e){
     if(z)z.querySelectorAll('button').forEach(b=>b.disabled=false);

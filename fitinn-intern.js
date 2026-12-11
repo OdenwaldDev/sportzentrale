@@ -1,0 +1,432 @@
+(function(){const SVB=window.SVBC,svModal=SVB.fitModal;
+/* =====================================================================
+   Beta 0.99.223 · Kostenlos im Fit-Inn trainieren (299_fitinn_teilnahme.sql)
+   Albert, 09.12.2026: „Die Spieler kriegen eine Push-Nachricht, unterschreiben es einmal, dann kriegen wir von allen, die sich anmelden
+   wollen, eine Push, wo wir gegenzeichnen können. Dann geht an das Fit-Inn eine E-Mail, wo die es gegenzeichnen können, so wie bei den
+   Partnern. Dann werden die Spieler automatisch eingetragen. Das Fit-Inn braucht Name, Anschrift, Geburtsdatum in der E-Mail.
+   Es muss dann erst einen Termin zur Ersteinweisung geben. Dafür soll sich der Spieler beim Fit-Inn melden.“
+   - Spieler der Ersten und Zweiten: Karte #fiHome auf der Startseite, Anmeldung mit Text, Angaben und Unterschrift (fiAnmelden).
+   - Benannte Personen (fitinn_cfg.unterzeichner): Karte #fiLeit, Gegenzeichnen (fiGegen), Übersicht mit Abmelden (fiListe).
+   - Adressen: #fitinn (eigene Anmeldung), #fitinn=<id> (Gegenzeichnen). Mitteilungen mit data.typ 'fitinn' bekommen einen Knopf.
+   0.99.228 (300): Anmeldung in Schritten (Leistungen, Zusatzpakete mit Bankverbindung, Gruppentermin, Unterschrift), danach Kontakt zum Fit-Inn
+   mit fertiger Nachricht, Zusatzpakete jederzeit, Gruppentermin für die benannten Personen (steht oder fällt aus).
+   0.99.237 (304): Schritt „Deine Zusagen“ vor der Unterschrift (Daten ans Fit-Inn, regelmäßig trainieren, ohne Zusatzpaket nicht in die Sauna),
+   je Punkt eine Erklärung zum Aufklappen. Wer die Sauna abbestellt, sagt vorher zu, den Saunabereich nicht mehr zu nutzen.
+   Präfix fi, FI. Text der Vereinbarung nur mit textContent.
+   ===================================================================== */
+const FI = { d: null, am: 0, l: null };
+const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
+const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+async function fiLaden(neu){
+  const sb = fiSb(); if(!sb) return null;
+  if(!neu && FI.d && Date.now() - FI.am < 60000) return FI.d;
+  try{ const { data, error } = await sb.rpc('fitinn_stand'); if(error) throw error; FI.d = data; FI.am = Date.now(); }catch(e){ FI.d = null; }
+  return FI.d;
+}
+const FI_STAND = {
+  spieler: ['Unterschrieben', 'Jetzt zeichnet die Fußballabteilung gegen. Danach findest du hier Telefon und Mail fürs Fit-Inn.'],
+  verein: ['Termin zur Einweisung ausmachen', 'Der Verein hat unterschrieben. Melde dich beim Fit-Inn für deine Einweisung, danach zeichnet das Fit-Inn gegen und es geht los.'],
+  aktiv: ['Du bist dabei', 'Alle haben unterschrieben, du kannst trainieren. Denk an dein Handtuch und deine Trinkflasche.'],
+  abgelehnt: ['Nicht bestätigt', ''], beendet: ['Teilnahme beendet', ''], zurueck: ['Zurückgezogen', '']
+};
+const fiTerminAn = d => !!(d && d.termin && d.termin.status !== 'abgesagt');
+function fiKarteSpieler(home, d){
+  let k = document.getElementById('fiHome'); const t = d && d.teilnahme;
+  const zeigen = d && d.offen && d.darf && (!t || ['spieler', 'verein'].includes(t.status) || (t.status === 'aktiv' && Date.now() - new Date(t.fitinn_am || 0) < 21 * 864e5)
+    || (['abgelehnt', 'zurueck'].includes(t.status) && Date.now() - new Date(t.spieler_am || 0) < 7 * 864e5));
+  if(!zeigen){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'fiHome'; k.className = 'card fi-karte'; k.setAttribute('aria-label', 'Fit-Inn'); home.appendChild(k); }
+  const st = t && FI_STAND[t.status];
+  const grp = t && t.gruppe && fiTerminAn(d) && ['spieler', 'verein'].includes(t.status);
+  const html = !t || ['zurueck'].includes(t.status)
+    ? `<div class="fi-kopf"><span class="fi-tag">Gesundheitspartner</span><h3>Kostenlos im Fit-Inn trainieren</h3></div>
+       <p>Geräte, Kurse und Getränke im Fit-Inn, den Beitrag zahlt der Verein. Hol dir deine Mitgliedschaft, einmal unterschreiben, fertig.</p>
+       ${fiTerminAn(d) ? `<p class="fi-hl">Erster Termin: ${fiE(d.termin.kurz || '')}</p>` : ''}
+       <div class="btnrow"><button type="button" class="btn" data-fi-an>Jetzt anmelden</button></div>`
+    : `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h3></div>
+       ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
+       ${fiSchritte(t.status)}<div class="btnrow"><button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
+    const a = k.querySelector('[data-fi-an]'); if(a) a.onclick = () => fiAnmelden();
+    const s = k.querySelector('[data-fi-st]'); if(s) s.onclick = () => fiStatus(); }
+}
+function fiSchritte(st){
+  const n = { spieler: 1, verein: 2, aktiv: 4 }[st]; if(!n) return '';
+  return `<ol class="fi-weg" aria-label="Stand">${['Du', 'Verein', 'Einweisung', 'Los'].map((x, i) => `<li class="${i < n ? 'ok' : ''}">${x}</li>`).join('')}</ol>`;
+}
+function fiKarteLeit(home, d){
+  let k = document.getElementById('fiLeit');
+  if(!(d && d.unterzeichner && d.offen)){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'fiLeit'; k.className = 'card fi-karte fi-leit'; k.setAttribute('aria-label', 'Fit-Inn Anmeldungen'); home.appendChild(k); }
+  const n = +d.offene_gegen || 0;
+  const html = `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${n ? (n === 1 ? 'Eine Anmeldung wartet auf dich' : n + ' Anmeldungen warten auf dich') : 'Anmeldungen der Spieler'}</h3></div>
+    <p>${n ? 'Bitte für die Fußballabteilung gegenzeichnen. Danach geht die Anmeldung von selbst an das Fit-Inn.' : 'Wer sich angemeldet hat, wer wartet und wer schon trainiert.'}</p>
+    ${d.termin && d.termin_zahl != null ? `<p class="fi-hl">${fiE(d.termin.kurz || 'Gruppentermin')}: ${+d.termin_zahl} ${+d.termin_zahl === 1 ? 'Spieler' : 'Spieler'} gemeldet${d.termin.status === 'fix' ? ', Termin steht' : d.termin.status === 'abgesagt' ? ', abgesagt' : ''}</p>` : ''}
+    <div class="btnrow"><button type="button" class="btn${n ? '' : ' ghost'}" data-fi-liste>${n ? 'Gegenzeichnen' : 'Übersicht'}</button></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-fi-liste]').onclick = () => fiListe(); }
+  if(!n && !(FI.l && FI.l.length) && !(d.termin && +d.termin_zahl)) { k.remove(); }
+}
+async function fiKarten(neu){
+  if(window.SVBC?.fitinnDirekt)return;
+  const home = document.getElementById('panel-home'); if(!home) return;
+  const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
+  if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
+  fiKarteSpieler(home, d); fiKarteLeit(home, d);
+}
+function fiSicht(){ try{ for(const s of Object.keys(HZ_SICHT)){ const a = HZ_SICHT[s].a; if(Array.isArray(a)){ if(!a.includes('fiLeit')) a.unshift('fiLeit'); if(!a.includes('fiHome')) a.push('fiHome'); } } }catch(e){} }
+fiSicht();
+if(typeof renderHome === 'function'){ const _rh151 = renderHome; renderHome = function(){ const r = _rh151.apply(this, arguments); try{ fiKarten(false); }catch(e){} return r; }; }
+
+/* ---------- Text der Vereinbarung (Bausteine wie 298) ---------- */
+function fiText(box, text){
+  const bl = (text && text.bloecke) || [];
+  for(const b of bl){ const s = document.createElement('section'); s.className = 'fi-block'; const h = document.createElement('h4');
+    if(b.nr){ const x = document.createElement('b'); x.textContent = b.nr + ' '; h.appendChild(x); } h.appendChild(document.createTextNode(b.titel || '')); s.appendChild(h);
+    for(const a of (b.absaetze || [])){ const p = document.createElement('div'); p.className = 'fi-abs';
+      if(a.n){ const n = document.createElement('span'); n.className = 'fi-n'; n.textContent = a.n; p.appendChild(n); }
+      const w = document.createElement('div'); if(a.t != null){ const t = document.createElement('p'); t.textContent = (a.b ? a.b + ' ' : '') + a.t; w.appendChild(t); }
+      if(a.liste){ const ul = document.createElement('ul'); for(const x of a.liste){ const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); } w.appendChild(ul); }
+      p.appendChild(w); s.appendChild(p); }
+    box.appendChild(s); }
+}
+/* ---------- Unterschriftsfeld ---------- */
+function fiFeld(cv, wenn){
+  const r = cv.getBoundingClientRect(), dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0f1a44';
+  const F = { leer: true, zieht: false, last: null };
+  const p = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  cv.onpointerdown = e => { F.zieht = true; F.last = p(e); try{ cv.setPointerCapture(e.pointerId); }catch(_){} cx.beginPath(); cx.arc(F.last.x, F.last.y, 1.2, 0, 7); cx.fillStyle = '#0f1a44'; cx.fill(); F.leer = false; wenn(); e.preventDefault(); };
+  cv.onpointermove = e => { if(!F.zieht) return; const q = p(e); cx.beginPath(); cx.moveTo(F.last.x, F.last.y); cx.lineTo(q.x, q.y); cx.stroke(); F.last = q; e.preventDefault(); };
+  cv.onpointerup = cv.onpointercancel = () => { F.zieht = false; };
+  F.weg = () => { cx.clearRect(0, 0, cv.width, cv.height); F.leer = true; wenn(); };
+  F.png = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, 0, 0); return c.toDataURL('image/png'); };
+  return F;
+}
+const fiFeldHtml = id => `<div class="fi-feld"><canvas id="${id}" aria-label="Feld für deine Unterschrift"></canvas><i></i><em>Hier mit dem Finger unterschreiben</em></div>`;
+
+/* ---------- Spieler: anmelden in Schritten (0.99.228) ----------
+   Albert, 09.12.2026: Vor dem Unterschreiben muss klar sein, was der Spieler bekommt (Basismitgliedschaft, Kurse, Getränke), was er mitbringt
+   (Handtuch, Trinkflasche), welche Zusatzpakete es gibt (zahlt er selbst, dafür Bankverbindung) und ob er zum ersten Gruppentermin kommt. */
+const fiIbanOk = v => { const x = String(v || '').replace(/\s/g, '').toUpperCase(); if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(x)) return false;
+  const r = (x.slice(4) + x.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55)); let m = 0; for(const ch of r) m = (m * 10 + +ch) % 97; return m === 1; };
+const fiBankHtml = (pre, titel) => `<div class="fi-bank" id="${pre}Bank"><h4>${fiE(titel || 'Bankverbindung für die Zusatzpakete')}</h4>
+  <p class="note small">Zusatzpakete zahlst du selbst, das Fit-Inn bucht sie von deinem Konto ab. Die Bankverbindung sieht nur das Fit-Inn, nicht der Verein.</p>
+  <label>Kontoinhaber<input id="${pre}Inh" maxlength="80" autocomplete="name"></label>
+  <label>IBAN<input id="${pre}Iban" maxlength="42" autocomplete="off" inputmode="text" placeholder="DE00 0000 0000 0000 0000 00"></label>
+  <label class="fi-hak"><input type="checkbox" id="${pre}BankZu"><span>Das Fit-Inn darf meine Zusatzpakete von diesem Konto abbuchen. Das Lastschriftmandat bekomme ich direkt vom Fit-Inn.</span></label></div>`;
+const fiBankWert = (M, pre) => ({ inhaber: (M.querySelector('#' + pre + 'Inh').value || '').trim(), iban: (M.querySelector('#' + pre + 'Iban').value || '').trim(), zustimmung: M.querySelector('#' + pre + 'BankZu').checked });
+const fiBankFehler = b => b.inhaber.length < 3 ? 'Bitte den Kontoinhaber eintragen.' : !fiIbanOk(b.iban) ? 'Die IBAN stimmt nicht. Bitte noch einmal prüfen.' : !b.zustimmung ? 'Bitte bestätige die Abbuchung durch das Fit-Inn.' : '';
+function fiLeistHtml(d){
+  const l = Array.isArray(d.leistungen) ? d.leistungen : [], m = Array.isArray(d.mitbringen) ? d.mitbringen : [];
+  return `<ul class="fi-leist">${l.map(x => `<li>${fiE(x)}</li>`).join('')}</ul><p class="fi-zahlt">Das zahlt alles der Verein. Für dich kostenlos.</p>
+    ${m.length ? `<div class="fi-mit"><b>Bring selbst mit</b><span>${fiE(m.join(' und '))}. Das gibt es im Fit-Inn nicht.</span></div>` : ''}`;
+}
+/* ---------- Zusagen vor der Unterschrift (0.99.237, 304) ----------
+   Albert, 10.12.2026: Vor der Unterschrift abhaken: Daten gehen ans Fit-Inn, regelmäßig hingehen (der Verein zahlt dafür), und wer die Sauna
+   nicht gebucht hat, nutzt den Saunabereich auf keinen Fall (Tarif auf Vertrauensbasis, sonst ist die ganze Kooperation in Gefahr).
+   Die Punkte und ihre Erklärungen kommen vom Server (fitinn_stand.zusagen), abgehakt wird je Punkt, geprüft wird auch am Server. */
+const fiZusPunkte = (d, gebucht) => ((d && d.zusagen && d.zusagen.punkte) || []).filter(z => !z.nur_ohne || !(gebucht || []).includes(z.nur_ohne));
+const fiZusHtml = (punkte, an) => `<div class="fi-zus">${punkte.map(z => `<div class="fi-zu">${z.titel ? `<div class="fi-zuk"><b>${fiE(z.titel)}</b><span class="fi-zust" aria-hidden="true"></span></div>` : ''}<label class="fi-hak"><input type="checkbox" data-fi-zu="${fiE(z.key)}"${an && an.has(z.key) ? ' checked' : ''}><span>${fiE(z.text)}</span></label>
+  <details class="fi-info"><summary><i class="fi-i" aria-hidden="true">i</i><span>${fiE(z.frage || 'Mehr dazu')}</span></summary><div class="fi-infot">${(z.info || []).map(x => `<p>${fiE(x)}</p>`).join('')}</div></details></div>`).join('')}</div>`;
+async function fiAnmelden(){
+  const d = await fiLaden(true);
+  if(!d || !d.ok) return;
+  if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
+  if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
+  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)) return fiStatus();
+  const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = fiTerminAn(d) ? d.termin : null;
+  const zus = fiZusPunkte(d, []), zuOk = new Set();
+  const schritte = ['leist'].concat(pk.length ? ['pakete'] : [], tm ? ['termin'] : [], zus.length ? ['zusagen'] : [], ['unterschrift']);
+  const NAMEN = { leist: 'Das bekommst du', pakete: 'Zusatzpakete', termin: 'Erster Termin', zusagen: 'Zusagen', unterschrift: 'Unterschreiben' };
+  const M = svModal(`<div class="fi-blatt fi-onb"><p class="fi-auge">Gesundheitspartner der Fußballabteilung</p><h2>Kostenlos im Fit‑Inn trainieren</h2>
+    <ol class="fi-pfad" aria-label="Schritte">${schritte.map((x, i) => `<li data-fi-pf="${i}">${fiE(NAMEN[x])}</li>`).join('')}</ol>
+    <section class="fi-schritt" data-fi-s="leist"><h3>Das bekommst du</h3>${fiLeistHtml(d)}
+      <div class="fi-ablauf"><b>So läuft es</b><ol><li>Du unterschreibst hier in der App.</li><li>Die Fußballabteilung zeichnet gegen.</li><li>Du machst deinen Termin zur Einweisung beim Fit-Inn aus${tm ? ' oder kommst zum Gruppentermin' : ''}.</li><li>Nach der Einweisung zeichnet das Fit-Inn gegen, dann geht es los.</li></ol></div></section>
+    ${pk.length ? `<section class="fi-schritt" data-fi-s="pakete" hidden><h3>Zusatzpakete</h3><p class="note">Freiwillig und auf deine Kosten, direkt mit dem Fit-Inn. Kannst du auch später jederzeit in der App dazubuchen.</p>
+      <div class="fi-pks">${pk.map(p => `<label class="fi-pk"><input type="checkbox" data-fi-pk="${fiE(p.key)}"><span><b>${fiE(p.titel)}</b><em>${fiE(p.preis || '')}</em><small>${fiE(p.text || '')}</small></span></label>`).join('')}</div>
+      <div id="fiBankWrap" hidden>${fiBankHtml('fiA')}</div></section>` : ''}
+    ${tm ? `<section class="fi-schritt" data-fi-s="termin" hidden><h3>Dein erster Termin</h3>
+      <div class="fi-termin"><b>${fiE(tm.titel || 'Einweisung in der Gruppe')}</b><span>${fiE(tm.kurz || '')}</span>${tm.text ? `<small>${fiE(tm.text)}</small>` : ''}</div>
+      <label class="fi-wahl"><input type="radio" name="fiGr" value="1"><span><b>Ja, ich bin dabei</b><small>Einweisung zusammen mit den anderen, danach direkt der erste Kurs.</small></span></label>
+      <label class="fi-wahl"><input type="radio" name="fiGr" value="0"><span><b>Nein, ich mache selbst einen Termin aus</b><small>Telefon, Mail und eine fertige Nachricht bekommst du nach der Unterschrift vom Verein.</small></span></label>
+      <p class="note small">${tm.status === 'fix' ? 'Der Termin steht.' : 'Der Gruppentermin findet statt, wenn genug Spieler zusammenkommen. Du bekommst Bescheid.'}</p></section>` : ''}
+    ${zus.length ? `<section class="fi-schritt" data-fi-s="zusagen" hidden><h3>Deine Zusagen</h3>
+      <p class="note">Der Verein zahlt dein Training. Dafür sind diese Punkte verbindlich. Bitte lies die Hinweise und hake jeden Punkt an, erst dann geht es zur Unterschrift.</p>
+      <div id="fiZusBox"></div></section>` : ''}
+    <section class="fi-schritt" data-fi-s="unterschrift" hidden><h3>Angaben und Unterschrift</h3>
+      <details class="fi-doc"><summary>${fiE(d.titel || 'Teilnahmevereinbarung')} lesen</summary><div id="fiText" class="fi-text"></div></details>
+      <div class="fi-form">
+      <div class="fi-zwei"><label>Vorname<input id="fiVor" maxlength="60" autocomplete="given-name" value="${fiE(v.vorname || '')}"></label><label>Nachname<input id="fiNach" maxlength="60" autocomplete="family-name" value="${fiE(v.nachname || '')}"></label></div>
+      <label>Geburtsdatum<input id="fiGeb" type="date" value="${fiE(v.geburtsdatum || '')}"></label>
+      <label>Straße und Hausnummer<input id="fiStr" maxlength="100" autocomplete="street-address"></label>
+      <label>Postleitzahl und Ort<input id="fiPlz" maxlength="80" autocomplete="postal-code" placeholder="69509 Mörlenbach"></label>
+      <div class="fi-zwei"><label>Handy<input id="fiMob" type="tel" maxlength="40" autocomplete="tel"></label><label>E-Mail<input id="fiMail" type="email" maxlength="120" autocomplete="email" value="${fiE(v.email || '')}"></label></div>
+      <p class="note small">${v.mannschaft === 'f' ? 'Dabei als ' + fiE(v.funktion || 'Seniorenleitung') : 'Mannschaft: ' + (v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft')}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
+      <div id="fiWahl" class="fi-wahlzeile"></div>
+      <label>Ort der Unterschrift<input id="fiOrt" maxlength="80" value="Mörlenbach"></label>
+      <label class="fi-hak"><input type="checkbox" id="fiZu"><span>Ich habe die Teilnahmevereinbarung gelesen und schließe sie so ab.</span></label>
+      ${fiFeldHtml('fiC')}
+      <div class="btnrow"><button type="button" class="btn ghost" id="fiWeg">Löschen</button><button type="button" class="btn" id="fiLos" disabled>Unterschreiben und anmelden</button></div></div></section>
+    <p class="fi-msg" id="fiMsg" role="alert"></p>
+    <div class="btnrow fi-nav"><button type="button" class="btn ghost" id="fiZur" hidden>Zurück</button><button type="button" class="btn" id="fiWeiter">Weiter</button></div></div>`);
+  fiText(M.querySelector('#fiText'), d.text);
+  let F = null, i = 0; const msg = t => { M.querySelector('#fiMsg').textContent = t || ''; };
+  const gewaehlt = () => [...M.querySelectorAll('[data-fi-pk]:checked')].map(x => x.dataset.fiPk);
+  const gruppe = () => { const r = M.querySelector('input[name=fiGr]:checked'); return r ? r.value === '1' : null; };
+  const pruefen = () => { M.querySelector('#fiLos').disabled = !F || F.leer || !M.querySelector('#fiZu').checked; };
+  M.querySelectorAll('[data-fi-pk]').forEach(x => x.onchange = () => { M.querySelector('#fiBankWrap').hidden = !gewaehlt().length; });
+  const zusJetzt = () => fiZusPunkte(d, gewaehlt());
+  const zusZeigen = () => { const box = M.querySelector('#fiZusBox'); if(!box) return; const pu = zusJetzt(); for(const k of [...zuOk]) if(!pu.some(z => z.key === k)) zuOk.delete(k);
+    box.innerHTML = fiZusHtml(pu, zuOk); box.querySelectorAll('[data-fi-zu]').forEach(x => x.onchange = () => { x.checked ? zuOk.add(x.dataset.fiZu) : zuOk.delete(x.dataset.fiZu); msg(''); }); };
+  const fehler = s => { if(s === 'pakete' && gewaehlt().length) return fiBankFehler(fiBankWert(M, 'fiA')); if(s === 'termin' && gruppe() === null) return 'Bitte wähle, ob du beim Gruppentermin dabei bist.';
+    if(s === 'zusagen' && zusJetzt().some(z => !zuOk.has(z.key))) return 'Bitte bestätige alle Punkte. Was dahinter steckt, steht jeweils unter dem Punkt.'; return ''; };
+  const zeige = n => { i = n; M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
+    M.querySelectorAll('[data-fi-pf]').forEach(x => { const k = +x.dataset.fiPf; x.className = k < i ? 'ok' : k === i ? 'an' : ''; });
+    M.querySelector('#fiZur').hidden = i === 0; M.querySelector('#fiWeiter').hidden = schritte[i] === 'unterschrift'; msg('');
+    if(schritte[i] === 'zusagen') zusZeigen();
+    if(schritte[i] === 'unterschrift'){
+      const w = gewaehlt().map(k => (pk.find(p => p.key === k) || {}).titel).filter(Boolean), g = gruppe();
+      M.querySelector('#fiWahl').innerHTML = `<span>Zusatzpakete: <b>${fiE(w.length ? w.join(', ') + ' (zahlst du selbst)' : 'keine')}</b></span>${tm ? `<span>Gruppentermin: <b>${g ? 'dabei' : 'nein, eigener Termin'}</b></span>` : ''}${zus.length ? `<span>Zusagen: <b>${zusJetzt().length} bestätigt</b></span>` : ''}`;
+      if(!F){ F = fiFeld(M.querySelector('#fiC'), pruefen); M.querySelector('#fiWeg').onclick = () => F.weg(); }
+    }
+    try{ M.scrollTop = 0; M.querySelector('.fi-pfad').scrollIntoView({ block: 'nearest' }); const pf = M.querySelector('.fi-pfad'), an = pf.querySelector('li.an'); if(an) pf.scrollLeft = Math.max(0, an.offsetLeft - pf.offsetLeft - (pf.clientWidth - an.offsetWidth) / 2); }catch(e){} };
+  M.querySelector('#fiWeiter').onclick = () => { const f = fehler(schritte[i]); if(f) return msg(f); zeige(i + 1); };
+  M.querySelector('#fiZur').onclick = () => zeige(Math.max(0, i - 1));
+  M.querySelector('#fiZu').onchange = pruefen;
+  window.fiZuSchritt = n => zeige(n);
+  zeige(0);
+  M.querySelector('#fiLos').onclick = async () => {
+    const b = M.querySelector('#fiLos'), w = id => (M.querySelector(id).value || '').trim(); b.disabled = true; b.textContent = 'Wird gespeichert …'; msg('');
+    const pks = gewaehlt();
+    try{ const { error } = await fiSb().rpc('fitinn_anmelden', { p: { vorname: w('#fiVor'), nachname: w('#fiNach'), geburtsdatum: w('#fiGeb'), strasse: w('#fiStr'), plz_ort: w('#fiPlz'),
+        mobil: w('#fiMob'), email: w('#fiMail'), ort: w('#fiOrt'), gelesen: true, fassung: d.sha, unterschrift: F.png(), pakete: pks, bank: pks.length ? fiBankWert(M, 'fiA') : null, gruppe: gruppe() === true,
+        zusagen: zusJetzt().filter(z => zuOk.has(z.key)).map(z => z.key), zusagen_fassung: (d.zusagen && d.zusagen.fassung) || null } });
+      if(error) throw error;
+      await fiLaden(true); const g = gruppe();
+      svModal(`<div class="fi-blatt fi-danke"><h2>Danke, du bist angemeldet</h2><p>Jetzt zeichnet die Fußballabteilung gegen. ${g && tm ? 'Du bist für den Gruppentermin eingetragen: ' + fiE(tm.kurz || '') + '.' : 'Danach findest du hier Telefon, Mail und eine fertige Nachricht, um deinen Termin zur Einweisung auszumachen.'}</p>${fiSchritte('spieler')}
+        ${(d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}.</span></p>` : ''}</div>`);
+      fiKarten(true);
+    }catch(e){ msg((e && e.message) || 'Das hat nicht geklappt. Bitte versuch es noch einmal.'); b.textContent = 'Unterschreiben und anmelden'; pruefen(); }
+  };
+}
+
+/* ---------- Kontakt zum Fit-Inn mit fertiger Nachricht ---------- */
+function fiVorlage(d, t){
+  const a = (t && t.angaben) || {}, vn = a.vorname || '', nm = [a.vorname, a.nachname].filter(Boolean).join(' ');
+  const betreff = `Terminanfrage Einweisung: ${nm} (SV/BSC Mörlenbach)`;
+  const text = `Hallo liebes Fit-Inn-Team,\n\nich bin ${nm} aus der ${a.mannschaft || 'Mannschaft'} des SV/BSC Mörlenbach. Ich habe mich über die Fußballabteilung für die Trainingsmitgliedschaft bei euch angemeldet, der Verein hat schon unterschrieben.\n\nIch würde gern einen Termin für meine Einweisung ausmachen. Am besten passt es mir:\n\n\nGeburtsdatum: ${fiTag(a.geburtsdatum)}\nHandy: ${a.mobil || ''}\n\nViele Grüße\n${vn}`;
+  return { betreff, text };
+}
+function fiKontaktHtml(d, t){
+  const mail = d.mail || '', tel = d.telefon || '', v = fiVorlage(d, t), e = encodeURIComponent;
+  return `<div class="fi-kbox"><b>Termin zur Einweisung ausmachen</b>
+    <div class="fi-kwege">${tel ? `<a class="btn" href="tel:${fiE(tel.replace(/[^\d+]/g, ''))}">Anrufen: ${fiE(tel)}</a>` : ''}
+      ${mail ? `<a class="btn ghost" href="mailto:${fiE(mail)}?subject=${e(v.betreff)}&body=${e(v.text)}">Mail schreiben</a>
+      <a class="btn ghost" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to=${e(mail)}&su=${e(v.betreff)}&body=${e(v.text)}">In Gmail öffnen</a>` : ''}</div>
+    ${mail ? `<p class="note small">Mail an <span class="fi-kontakt">${fiE(mail)}</span>. Die Nachricht ist schon vorbereitet, trag nur noch ein, wann es dir passt.</p>` : ''}
+    <details class="fi-vorlage"><summary>Nachricht ansehen und kopieren</summary><pre id="fiVorl">${fiE('Betreff: ' + v.betreff + '\n\n' + v.text)}</pre><button type="button" class="btn ghost" id="fiKopie">Text kopieren</button></details>
+    ${d.kontakt ? `<p class="note small">${fiE(d.kontakt)}</p>` : ''}</div>`;
+}
+function fiKopieBinden(M){ const k = M.querySelector('#fiKopie'); if(!k) return; k.onclick = async () => { const txt = M.querySelector('#fiVorl').textContent;
+  try{ await navigator.clipboard.writeText(txt); k.textContent = 'Kopiert'; }catch(e){ const r = document.createRange(); r.selectNodeContents(M.querySelector('#fiVorl')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); k.textContent = 'Markiert, jetzt kopieren'; } }; }
+function fiPaketeHtml(d, t){
+  const kat = Array.isArray(d.pakete) ? d.pakete : []; if(!kat.length) return '';
+  const st = k => { const x = (t.pakete || []).filter(p => p.key === k).pop(); return x && x.status === 'gebucht'; };
+  return `<div class="fi-pkbox"><b>Zusatzpakete</b><p class="note small">Zahlst du selbst direkt an das Fit-Inn. Jederzeit dazubuchen oder abbestellen, das Fit-Inn bekommt Bescheid.</p>
+    ${kat.map(p => `<div class="fi-pkz"><span><b>${fiE(p.titel)}</b><small>${fiE(p.preis || '')}</small></span>${st(p.key)
+      ? `<span class="fi-st fi-aktiv">gebucht</span><button type="button" class="btn ghost" data-fi-ab="${fiE(p.key)}">Abbestellen</button>`
+      : `<button type="button" class="btn ghost" data-fi-dazu="${fiE(p.key)}">Dazubuchen</button>`}</div>`).join('')}
+    ${t.bank ? `<p class="note small">Konto: ${fiE(t.bank_inhaber || '')} ${fiE(t.bank)}</p>` : ''}</div>`;
+}
+async function fiPaket(key, an){
+  const d = await fiLaden(true), t = d && d.teilnahme; if(!t) return;
+  const p = (d.pakete || []).find(x => x.key === key) || { titel: key };
+  if(an && !t.bank){
+    const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} dazubuchen</h2><p>${fiE(p.preis || '')}. ${fiE(p.text || '')}</p>${fiBankHtml('fiP')}
+      <p class="fi-msg" id="fiPMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiPZur">Zurück</button><button type="button" class="btn" id="fiPGo">Verbindlich dazubuchen</button></div></div>`);
+    M.querySelector('#fiPZur').onclick = () => fiStatus();
+    M.querySelector('#fiPGo').onclick = async () => { const bk = fiBankWert(M, 'fiP'), f = fiBankFehler(bk); if(f) return M.querySelector('#fiPMsg').textContent = f;
+      try{ const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: true, p_bank: bk }); if(error) throw error; FI.am = 0; fiStatus(); }catch(e){ M.querySelector('#fiPMsg').textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+    return;
+  }
+  try{ const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: !!an, p_bank: null }); if(error) throw error; FI.am = 0; fiStatus(); fiKarten(true); }
+  catch(e){ svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Hat nicht geklappt')}</p>`); }
+}
+/* Was der Spieler zugesagt hat (zum Nachlesen) */
+function fiZusStandHtml(d, t){
+  const pu = (t.bestaetigt && t.bestaetigt.punkte) || {}, gebucht = (t.pakete || []).filter(p => p.status === 'gebucht').map(p => p.key);
+  const L = fiZusPunkte(d, gebucht).filter(z => pu[z.key]); if(!L.length) return '';
+  return `<details class="fi-doc fi-zusst"><summary>Deine Zusagen</summary><ul>${L.map(z => `<li>${fiE(z.text)}<small>bestätigt am ${fiTag(pu[z.key].am)}</small></li>`).join('')}</ul></details>`;
+}
+/* Zusatzpaket abbestellen, an dem eine Zusage hängt (Sauna): erst zusagen, den Bereich nicht mehr zu nutzen, dann abbestellen. */
+async function fiAbMitZusage(key){
+  const d = await fiLaden(true), p = ((d && d.pakete) || []).find(x => x.key === key) || { titel: key }, pu = fiZusPunkte(d, []).filter(z => z.nur_ohne === key);
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} abbestellen</h2><p>Das Fit-Inn bekommt Bescheid. Ab dann gilt für dich:</p>${fiZusHtml(pu)}
+    <p class="fi-msg" id="fiXMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiXZur">Zurück</button><button type="button" class="btn" id="fiXGo">${fiE(p.titel)} abbestellen</button></div></div>`);
+  M.querySelector('#fiXZur').onclick = () => fiStatus();
+  M.querySelector('#fiXGo').onclick = async () => { const m = M.querySelector('#fiXMsg'), b = M.querySelector('#fiXGo');
+    if(pu.some(z => !M.querySelector('[data-fi-zu="' + z.key + '"]').checked)) return m.textContent = 'Bitte bestätige den Punkt.';
+    b.disabled = true;
+    try{ const r = await fiSb().rpc('fitinn_bestaetigen', { p_punkte: pu.map(z => z.key), p_fassung: d.zusagen.fassung }); if(r.error) throw r.error;
+      const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: false, p_bank: null }); if(error) throw error; FI.am = 0; fiStatus(); fiKarten(true); }
+    catch(e){ b.disabled = false; m.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+}
+async function fiStatus(){
+  const d = await fiLaden(true); const t = d && d.teilnahme; if(!t) return fiAnmelden();
+  const st = FI_STAND[t.status] || ['', ''], laeuft = ['spieler', 'verein', 'aktiv'].includes(t.status), tm = fiTerminAn(d) ? d.termin : null;
+  const grp = t.gruppe && tm && ['spieler', 'verein'].includes(t.status);
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn</p><h2>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h2>${st[1] && !(grp && t.status === 'verein') ? `<p>${fiE(st[1])}</p>` : ''}${fiSchritte(t.status)}
+    ${grp ? `<div class="fi-termin"><b>${fiE(tm.titel || 'Gruppentermin')}</b><span>${fiE(tm.kurz || '')}</span>${tm.text ? `<small>${fiE(tm.text)}</small>` : ''}<small>${tm.status === 'fix' ? 'Der Termin steht.' : 'Findet statt, wenn genug Spieler zusammenkommen. Du bekommst Bescheid.'}</small>
+      <button type="button" class="btn ghost" id="fiGrNein">Doch nicht, ich mache selbst einen Termin aus</button></div>`
+      : tm && ['spieler', 'verein'].includes(t.status) ? `<div class="fi-termin leise"><span>Gruppentermin: ${fiE(tm.kurz || '')}</span><button type="button" class="btn ghost" id="fiGrJa">Ich komme doch zum Gruppentermin</button></div>` : ''}
+    ${t.status === 'verein' && !grp ? fiKontaktHtml(d, t) : ''}
+    ${t.status === 'aktiv' ? `<p class="fi-hl">Einweisung am ${fiTag(t.einweisung_am || t.fitinn_am)}. Viel Spaß beim Training!</p>` : ''}
+    ${laeuft && (d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}. Das gibt es im Fit-Inn nicht.</span></p>` : ''}
+    ${laeuft ? fiPaketeHtml(d, t) : ''}${laeuft ? fiZusStandHtml(d, t) : ''}
+    <dl class="fi-dl"><div><dt>Du</dt><dd>${fiTag(t.spieler_am)}</dd></div><div><dt>Verein</dt><dd>${t.verein_am ? fiE(t.verein_name || '') + ', ' + fiTag(t.verein_am) : 'offen'}</dd></div><div><dt>Fit-Inn</dt><dd>${t.fitinn_am ? fiTag(t.fitinn_am) : 'offen'}</dd></div></dl>
+    ${t.status === 'aktiv' && d.mail ? `<p class="note small">Fragen ans Fit-Inn: ${fiE(d.telefon || '')} · <span class="fi-kontakt">${fiE(d.mail)}</span></p>` : ''}
+    ${t.ende_zum ? `<p class="note">Endet zum ${fiTag(t.ende_zum)}.</p>` : ''}${t.grund && t.status !== 'beendet' ? `<p class="note">${fiE(t.grund)}</p>` : ''}
+    ${t.status === 'spieler' ? `<div class="btnrow"><button type="button" class="btn ghost" id="fiZurueck">Anmeldung zurückziehen</button></div>` : ''}
+    ${['abgelehnt', 'zurueck', 'beendet'].includes(t.status) && d.offen && d.darf ? `<div class="btnrow"><button type="button" class="btn" id="fiNeu">Neu anmelden</button></div>` : ''}</div>`);
+  fiKopieBinden(M);
+  M.querySelectorAll('[data-fi-dazu]').forEach(b => b.onclick = () => fiPaket(b.dataset.fiDazu, true));
+  M.querySelectorAll('[data-fi-ab]').forEach(b => b.onclick = () => { if(fiZusPunkte(d, []).some(z => z.nur_ohne === b.dataset.fiAb)) return fiAbMitZusage(b.dataset.fiAb);
+    if(b.dataset.sicher){ fiPaket(b.dataset.fiAb, false); } else { b.dataset.sicher = '1'; b.textContent = 'Wirklich abbestellen?'; } });
+  const grSet = async ja => { try{ const { error } = await fiSb().rpc('fitinn_gruppe', { p_ja: ja }); if(error) throw error; FI.am = 0; fiStatus(); fiKarten(true); }catch(e){ svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Hat nicht geklappt')}</p>`); } };
+  const gn = M.querySelector('#fiGrNein'); if(gn) gn.onclick = () => grSet(false);
+  const gj = M.querySelector('#fiGrJa'); if(gj) gj.onclick = () => grSet(true);
+  const z = M.querySelector('#fiZurueck'); if(z) z.onclick = async () => { z.disabled = true; try{ const { error } = await fiSb().rpc('fitinn_zurueckziehen'); if(error) throw error; closeOverlay(); fiKarten(true); }catch(e){ z.disabled = false; z.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+  const n = M.querySelector('#fiNeu'); if(n) n.onclick = () => fiAnmelden();
+}
+
+/* ---------- Verein: Übersicht, gegenzeichnen, ablehnen, abmelden ---------- */
+const FI_ST_L = { spieler: 'wartet auf dich', verein: 'wartet auf Einweisung', aktiv: 'trainiert', beendet: 'beendet', abgelehnt: 'abgelehnt' };
+async function fiListe(){
+  let r; try{ const { data, error } = await fiSb().rpc('fitinn_liste'); if(error) throw error; r = data; }catch(e){ return svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Kein Zugriff')}</p>`); }
+  FI.l = r.liste || [];
+  const L = FI.l, n = s => L.filter(x => x.status === s).length;
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Gesundheitspartner</p><h2>Anmeldungen der Spieler</h2>
+    <div class="fi-zahlen"><div><b>${n('spieler')}</b><span>warten auf euch</span></div><div><b>${n('verein')}</b><span>warten auf Einweisung</span></div><div><b>${n('aktiv')}</b><span>trainieren</span></div></div>
+    ${r.mail_fitinn ? '' : `<p class="fi-warn">Die Mail-Adresse des Fit-Inn fehlt noch. Gegenzeichnen geht trotzdem, die Mails an das Fit-Inn gehen raus, sobald die Adresse eingetragen ist.</p>`}
+    ${r.termin ? fiTerminLeit(r.termin, L) : ''}
+    <p class="note small">Eingeladen: ${+r.eingeladen || 0} Spielerkonten. Wer sich nicht anmeldet, bekommt bis zu drei Erinnerungen.</p>
+    ${L.length ? `<ul class="fi-liste">${L.map(x => `<li><button type="button" data-fi-id="${fiE(x.id)}"><span class="fi-av" aria-hidden="true">${fiE((x.name || '?').trim()[0] || '?')}</span>
+      <span class="fi-tx"><b>${fiE(x.name)}</b><small>${fiE((x.angaben && x.angaben.mannschaft) || '')} · ${fiE(FI_ST_L[x.status] || x.status)}${x.gruppe ? ' · Gruppentermin' : ''}${x.pakete ? ' · ' + x.pakete + ' Zusatzpaket' + (x.pakete > 1 ? 'e' : '') : ''}${x.mail_fehler ? ' · Mail nicht raus' : ''}</small></span>
+      <span class="fi-st fi-${fiE(x.status)}">${fiE(FI_ST_L[x.status] || x.status)}</span></button></li>`).join('')}</ul>` : '<p class="note">Noch keine Anmeldungen.</p>'}</div>`);
+  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => fiGegen(b.dataset.fiId));
+  M.querySelectorAll('[data-fi-tm]').forEach(b => b.onclick = async () => { if(!b.dataset.sicher){ b.dataset.sicher = '1'; b.textContent = b.dataset.fiTm === 'fix' ? 'Wirklich? Alle gemeldeten Spieler bekommen Bescheid' : 'Wirklich absagen? Alle gemeldeten Spieler bekommen Bescheid'; return; }
+    b.disabled = true; try{ const { data, error } = await fiSb().rpc('fitinn_termin_setzen', { p_status: b.dataset.fiTm }); if(error) throw error; FI.am = 0; await fiListe(); fiKarten(true);
+      const h = document.getElementById('fiTmMsg'); if(h) h.textContent = (data && data.benachrichtigt != null) ? data.benachrichtigt + ' Spieler benachrichtigt.' : ''; }
+    catch(e){ b.disabled = false; b.textContent = (e && e.message) || 'Hat nicht geklappt'; } });
+}
+function fiTerminLeit(tm, L){
+  const da = L.filter(x => x.gruppe && ['spieler', 'verein', 'aktiv'].includes(x.status));
+  return `<div class="fi-termin"><b>${fiE(tm.titel || 'Gruppentermin')}</b><span>${fiE(tm.kurz || '')}</span>
+    <span class="fi-hl">${da.length} ${da.length === 1 ? 'Spieler gemeldet' : 'Spieler gemeldet'}${tm.status === 'fix' ? ', Termin steht' : tm.status === 'abgesagt' ? ', abgesagt' : ''}</span>
+    ${da.length ? `<small>${fiE(da.map(x => x.name).join(', '))}</small>` : ''}
+    ${tm.status !== 'abgesagt' ? `<div class="btnrow">${tm.status !== 'fix' ? `<button type="button" class="btn" data-fi-tm="fix">Termin steht, Spieler benachrichtigen</button>` : ''}<button type="button" class="btn ghost" data-fi-tm="abgesagt">Termin absagen</button></div>` : ''}
+    <small id="fiTmMsg" role="status"></small></div>`;
+}
+let fiAnfrage=null;
+async function fiGegen(id,meld){
+  if(!fiAnfrage||fiAnfrage.id!==id){
+    const anfrage={id};
+    anfrage.laden=fiGegenLaden(id,meld).finally(()=>{if(fiAnfrage===anfrage)fiAnfrage=null;});
+    fiAnfrage=anfrage;
+  }
+  const ok=await fiAnfrage.laden;
+  if(ok!==false&&meld)void fiSb().rpc('meldungen_gelesen',{p_ids:[meld]}).then(()=>{},()=>{});
+  return ok;
+}
+async function fiGegenLaden(id,meld){
+  const M0=svModal('<h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p>');
+  const status=M0.querySelector('[data-fi-laden]'), abbruch=new AbortController(), uhr=setTimeout(()=>abbruch.abort(),10000);
+  let x;
+  try{
+    if(!navigator.onLine)throw new Error('offline');
+    const {data,error}=await fiSb().rpc('fitinn_teilnahme',{p_id:id}).abortSignal(abbruch.signal);
+    if(error)throw error;
+    if(!data?.id)throw new Error('unbekannt');
+    x=data;
+  }catch(e){
+    if(!status.isConnected)return false;
+    const text=e?.code==='42501'?'Du hast keine Berechtigung für diese Teilnahme.':
+      e?.message==='Diese Anmeldung gibt es nicht.'?'Diese Teilnahme ist nicht mehr verfügbar.':
+      !navigator.onLine?'Du bist offline. Stelle eine Verbindung her und versuche es erneut.':'Die Teilnahme konnte nicht geladen werden. Prüfe deine Verbindung.';
+    const box=svModal('<h2>Fit-Inn</h2><p role="alert">'+fiE(text)+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+    box.querySelector('[data-fi-neu]').onclick=()=>fiGegen(id,meld);return false;
+  }finally{clearTimeout(uhr);}
+  if(!status.isConnected||M0.closest('#overlay')&&!M0.closest('#overlay').classList.contains('open'))return false;
+  const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
+    <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
+      <div><dt>Anschrift</dt><dd>${fiE([a.strasse, a.plz_ort].filter(Boolean).join(', '))}</dd></div><div><dt>Kontakt</dt><dd>${fiE([a.mobil, a.email].filter(Boolean).join(' · '))}</dd></div>
+      <div><dt>Spieler</dt><dd>unterschrieben am ${fiTag(x.spieler_am)}</dd></div><div><dt>Verein</dt><dd>${x.verein_am ? fiE(x.verein_name || '') + ', ' + fiTag(x.verein_am) : 'offen'}</dd></div>
+      <div><dt>Fit-Inn</dt><dd>${x.fitinn_am ? fiE(x.fitinn_name || '') + ', ' + fiTag(x.fitinn_am) : 'offen'}</dd></div>
+      <div><dt>Erster Termin</dt><dd>${x.gruppe ? 'Gruppentermin' : 'macht er mit dem Fit-Inn aus'}${x.einweisung_am ? ', Einweisung am ' + fiTag(x.einweisung_am) : ''}</dd></div>
+      <div><dt>Zusatzpakete</dt><dd>${fiE((x.pakete || []).filter(p => p.status === 'gebucht').map(p => p.titel).join(', ') || 'keine')}</dd></div></dl>
+    <div class="fi-sigs"><figure><img alt="Unterschrift Spieler" src="${fiE(x.spieler_sig || '')}"><figcaption>Spieler</figcaption></figure>${x.verein_sig ? `<figure><img alt="Unterschrift Verein" src="${fiE(x.verein_sig)}"><figcaption>Verein</figcaption></figure>` : ''}</div>
+    <details class="fi-doc"><summary>Text der Vereinbarung (Fassung ${fiE(x.fassung)})</summary><div id="fiText2" class="fi-text"></div></details>
+    ${offen ? `<div class="fi-form"><h3>Für die Fußballabteilung gegenzeichnen</h3><p class="note small">Du unterschreibst als ${fiE(x.ich || '')} (benannte Person nach § 2 Abs. 3 der Kooperationsvereinbarung).</p>
+      <label>Ort<input id="fiOrt2" maxlength="80" value="Mörlenbach"></label>${fiFeldHtml('fiC2')}
+      <div class="btnrow"><button type="button" class="btn ghost" id="fiWeg2">Löschen</button><button type="button" class="btn" id="fiGo" disabled>Gegenzeichnen</button></div>
+      <p class="fi-msg" id="fiMsg2" role="alert"></p>
+      <details class="fi-nein"><summary>Nicht bestätigen</summary><label>Kurzer Grund für den Spieler<input id="fiGrund" maxlength="300"></label><div class="btnrow"><button type="button" class="btn ghost" id="fiAb">Nicht bestätigen</button></div></details></div>` : ''}
+    ${laeuft ? `<details class="fi-nein"><summary>Zum Monatsende abmelden</summary><label>Grund (bleibt intern)<input id="fiGrund2" maxlength="300"></label><div class="btnrow"><button type="button" class="btn ghost" id="fiEnde">Abmelden</button></div><p class="note small">${x.status === 'aktiv' ? 'Das Fit-Inn bekommt eine Mail.' : ''}</p></details>` : ''}
+    <div class="btnrow"><button type="button" class="btn ghost" id="fiZurL">Zur Übersicht</button></div></div>`);
+  fiText(M.querySelector('#fiText2'), x.text);
+  M.querySelector('#fiZurL').onclick = () => fiListe();
+  if(offen){
+    let F; const pr = () => { M.querySelector('#fiGo').disabled = !F || F.leer; };
+    F = fiFeld(M.querySelector('#fiC2'), pr); M.querySelector('#fiWeg2').onclick = () => F.weg();
+    M.querySelector('#fiGo').onclick = async () => { const b = M.querySelector('#fiGo'); b.disabled = true; b.textContent = 'Wird gespeichert …';
+      try{ const { data, error } = await fiSb().rpc('fitinn_gegenzeichnen', { p_id: id, p: { unterschrift: F.png(), ort: (M.querySelector('#fiOrt2').value || '').trim() } }); if(error) throw error;
+        FI.am = 0; svModal(`<div class="fi-blatt fi-danke"><h2>Gegengezeichnet</h2><p>${data && data.mail_fitinn === false ? 'Die Anmeldung geht an das Fit-Inn, sobald dessen Mail-Adresse eingetragen ist.' : 'Das Fit-Inn bekommt jetzt eine Mail, der Spieler Telefon und Mail für seinen Termin zur Einweisung.'} ${fiE(x.name)} bekommt Bescheid.</p>
+          <div class="btnrow"><button type="button" class="btn ghost" id="fiWeiter">Zur Übersicht</button></div></div>`);
+        document.getElementById('fiWeiter').onclick = () => fiListe(); fiKarten(true);
+      }catch(e){ M.querySelector('#fiMsg2').textContent = (e && e.message) || 'Das hat nicht geklappt.'; b.textContent = 'Gegenzeichnen'; pr(); } };
+    M.querySelector('#fiAb').onclick = async () => { try{ const { error } = await fiSb().rpc('fitinn_ablehnen', { p_id: id, p_grund: (M.querySelector('#fiGrund').value || '').trim() }); if(error) throw error; FI.am = 0; fiListe(); fiKarten(true); }
+      catch(e){ M.querySelector('#fiMsg2').textContent = (e && e.message) || 'Das hat nicht geklappt.'; } };
+  }
+  const en = M.querySelector('#fiEnde'); if(en) en.onclick = async () => { en.disabled = true;
+    try{ const { error } = await fiSb().rpc('fitinn_beenden', { p_id: id, p_grund: (M.querySelector('#fiGrund2').value || '').trim() }); if(error) throw error; fiListe(); }catch(e){ en.disabled = false; en.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+}
+
+/* ---------- Adressen und Mitteilungen ---------- */
+if(!window.SVBC?.fitinnDirekt){
+  let zuletzt='',offenSeit=0;
+  function fiAusAdresse(h){
+    const m=/^#?fitinn(?:=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))?$/i.exec(String(h||''));if(!m)return false;
+    const ziel=m[1]||'eigen';if(ziel===zuletzt&&Date.now()-offenSeit<500)return true;
+    zuletzt=ziel;offenSeit=Date.now();if(m[1])void fiGegen(m[1]);else void fiAnmelden();return true;
+  }
+  if(typeof svZiel==='function'){
+    const weiter=svZiel;
+    svZiel=async function(h){
+      if(fiAusAdresse(h))return true;
+      const m=/^#?meldung=(\d{1,20})$/.exec(String(h||''));
+      if(m&&window.SVBC.fitMeldungsziel){
+        try{
+          const id=await window.SVBC.fitMeldungsziel(m[1]);
+          if(id){await fiGegen(id,m[1]);return true;}
+        }catch(e){
+          const box=svModal('<h2>Mitteilung</h2><p role="alert">'+(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.')+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+          box.querySelector('[data-fi-neu]').onclick=()=>svZiel(h);return true;
+        }
+      }
+      return weiter.apply(this,arguments);
+    };
+  }
+  window.addEventListener('hashchange',e=>{const h=new URL(e.newURL).hash;if(fiAusAdresse(h))history.replaceState(history.state,'',location.pathname+location.search);});
+  navigator.serviceWorker?.addEventListener('message',e=>{const ziel=e.data?.svbcZiel;if(typeof ziel==='string'&&fiAusAdresse(ziel.replace(/^.*#/,'')))void svzMerkzettel();});
+  if(/^#fitinn/.test(location.hash))fiAusAdresse(location.hash);
+}
+if(typeof svzInhalt === 'function'){ const _zi151 = svzInhalt; svzInhalt = async function(m){ const x = await _zi151.apply(this, arguments);
+  try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
+    x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Termin ausmachen' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz151 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz151.apply(this, arguments);
+  try{ document.querySelectorAll('#modal [data-fim]').forEach(b => b.onclick = () => { const i = b.dataset.fim; closeOverlay(); setTimeout(() => i ? fiGegen(i) : fiAnmelden(), 80); }); }catch(e){} return r; }; }
+
+SVB.fitDetail=fiGegen;const style=document.createElement('style');style.textContent="/* Beta 0.99.223 · Fit-Inn (svm151.js) */\n.fi-karte .fi-kopf{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}\n.fi-karte h3{margin:0;font-size:18px;line-height:1.2}\n.fi-karte p{margin:4px 0 8px;line-height:1.45}\n.fi-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e8741f}\n.fi-kontakt{font-weight:600;user-select:all;-webkit-user-select:all}\n.fi-weg{list-style:none;display:flex;gap:6px;margin:6px 0 10px;padding:0;counter-reset:fw}\n.fi-weg li{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 4px;border-radius:8px;background:rgba(127,140,180,.14);color:inherit;opacity:.7}\n.fi-weg li.ok{background:rgba(31,138,76,.18);opacity:1}\n.fi-weg li.ok::before{content:'✓ '}\n.fi-blatt{display:flex;flex-direction:column;gap:10px;max-width:640px}\n.fi-blatt h2{margin:0}\n.fi-auge{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#e8741f}\n.fi-so{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-doc{border:1px solid rgba(127,140,180,.3);border-radius:10px;padding:8px 12px}\n.fi-doc summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}\n.fi-text{max-height:46vh;overflow:auto;padding:4px 2px 8px;font-size:14px;line-height:1.5}\n.fi-block{margin-top:12px}\n.fi-block h4{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.03em}\n.fi-block h4 b{color:#e8741f}\n.fi-abs{display:grid;grid-template-columns:2.2em 1fr;gap:4px;margin:0 0 6px}\n.fi-abs>div{min-width:0}\n.fi-abs p{margin:0}\n.fi-abs ul{margin:2px 0 0;padding-left:1.2em}\n.fi-n{opacity:.65;font-variant-numeric:tabular-nums}\n.fi-form{display:grid;gap:10px}\n.fi-form h3{margin:6px 0 0}\n.fi-form label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-form input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.fi-hak{display:flex !important;grid-template-columns:none;gap:10px;align-items:flex-start;font-weight:500 !important;cursor:pointer}\n.fi-hak input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-feld{position:relative;background:#fff;border-radius:12px;touch-action:none;height:180px;border:1px solid rgba(127,140,180,.45)}\n.fi-feld canvas{width:100%;height:100%;display:block;border-radius:12px}\n.fi-feld i{position:absolute;left:16px;right:16px;bottom:42px;border-bottom:1.5px solid #9aa6c4;pointer-events:none}\n.fi-feld em{position:absolute;left:16px;bottom:14px;font-style:normal;font-size:13px;color:#5d6889;pointer-events:none}\n.fi-msg{margin:0;min-height:1.3em;color:#d9483b;font-weight:600}\n.fi-warn{margin:0;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.14);font-size:14px}\n.fi-dl{margin:0;display:grid;gap:6px}\n.fi-dl div{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px}\n.fi-dl dt{opacity:.7;font-size:14px}\n.fi-dl dd{margin:0;overflow-wrap:anywhere}\n.fi-sigs{display:flex;gap:10px;flex-wrap:wrap}\n.fi-sigs figure{margin:0;background:#fff;border-radius:10px;padding:6px;border:1px solid rgba(127,140,180,.3)}\n.fi-sigs img{display:block;max-width:220px;max-height:80px}\n.fi-sigs figcaption{font-size:12px;color:#5d6889;text-align:center}\n.fi-nein summary{cursor:pointer;font-size:14px;opacity:.8;min-height:32px;display:flex;align-items:center}\n.fi-nein{display:grid;gap:8px}\n.fi-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n.fi-zahlen div{border-radius:10px;padding:10px;background:rgba(127,140,180,.12);display:grid;gap:2px}\n.fi-zahlen b{font-size:22px;font-variant-numeric:tabular-nums}\n.fi-zahlen span{font-size:12px;opacity:.75}\n.fi-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fi-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(127,140,180,.3);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px}\n.fi-av{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:rgba(232,116,31,.2);font-weight:700;flex:none}\n.fi-tx{flex:1;min-width:0;display:grid}\n.fi-tx small{opacity:.7}\n.fi-st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(127,140,180,.18);white-space:nowrap}\n.fi-st.fi-spieler{background:rgba(232,116,31,.22)}\n.fi-st.fi-aktiv{background:rgba(31,138,76,.22)}\n.fi-danke h2{color:#1f8a4c}\n@media (max-width:520px){.fi-zwei{grid-template-columns:1fr}}\n/* 0.99.228 · Anmeldung in Schritten, Kontakt zum Fit-Inn, Zusatzpakete, Gruppentermin */\n.fi-hl{font-weight:600;color:#e8741f}\n.fi-pfad{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}\n.fi-pfad li{flex:1 0 auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(127,140,180,.14);opacity:.65;white-space:nowrap}\n.fi-pfad li.an{background:#e8741f;color:#fff;opacity:1}\n.fi-pfad li.ok{background:rgba(31,138,76,.2);opacity:1}\n.fi-pfad li.ok::before{content:'✓ '}\n.fi-schritt{display:flex;flex-direction:column;gap:10px}\n.fi-schritt[hidden],.fi-blatt [hidden]{display:none !important}\n.fi-schritt h3{margin:4px 0 0}\n.fi-leist{list-style:none;margin:0;padding:0;display:grid;gap:8px}\n.fi-leist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(31,138,76,.1);font-weight:600}\n.fi-leist li::before{content:'✓';color:#1f8a4c;font-weight:800}\n.fi-zahlt{margin:0;font-weight:600}\n.fi-mit{margin:0;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.12);border-left:4px solid #e8741f}\n.fi-mit b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-ablauf{display:grid;gap:4px;font-size:14px}\n.fi-ablauf ol{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-pks{display:grid;gap:8px}\n.fi-pk,.fi-wahl{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35);cursor:pointer;min-height:48px}\n.fi-pk input,.fi-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-pk span,.fi-wahl span{display:grid;gap:2px;min-width:0}\n.fi-pk em{font-style:normal;font-weight:700;color:#e8741f}\n.fi-pk small,.fi-wahl small{opacity:.75;font-size:13px}\n.fi-pk:has(input:checked),.fi-wahl:has(input:checked){border-color:#e8741f;background:rgba(232,116,31,.08)}\n.fi-bank{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(127,140,180,.1)}\n.fi-bank h4{margin:0;font-size:15px}\n.fi-bank label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-bank input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-termin{display:grid;gap:4px;padding:12px;border-radius:12px;background:rgba(20,27,71,.08);border-left:4px solid #141b47}\n.fi-termin span{font-weight:600}\n.fi-termin small{opacity:.8;font-size:13px}\n.fi-termin.leise{border-left-color:rgba(127,140,180,.5)}\n.fi-wahlzeile{display:grid;gap:2px;font-size:14px}\n.fi-nav{justify-content:space-between}\n.fi-nav #fiWeiter{margin-left:auto}\n.fi-kbox{display:grid;gap:8px;padding:12px;border-radius:12px;border:1.5px solid #e8741f}\n.fi-kwege{display:flex;flex-wrap:wrap;gap:8px}\n.fi-kwege .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}\n.fi-vorlage summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}\n.fi-vorlage pre{white-space:pre-wrap;font:inherit;font-size:13px;background:rgba(127,140,180,.1);padding:10px;border-radius:8px;margin:6px 0;user-select:text}\n.fi-pkbox{display:grid;gap:6px}\n.fi-pkz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,140,180,.25)}\n.fi-pkz>span:first-child{flex:1;display:grid;min-width:120px}\n.fi-pkz small{opacity:.75}\n/* 0.99.237: Zusagen vor der Unterschrift, Erklärung zum Aufklappen */\n.fi-zus{display:grid;gap:12px}\n.fi-zu{display:grid;gap:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35)}\n.fi-zu:has(input:checked){border-color:#1f8a4c;background:rgba(31,138,76,.12)}\n.fi-zu .fi-hak input{accent-color:#1f8a4c}\n.fi-zuk{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.fi-zuk b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-zust{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(232,116,31,.16);color:#e8741f;white-space:nowrap}\n.fi-zust::before{content:'Pflicht'}\n.fi-zu:has(input:checked) .fi-zust{background:#1f8a4c;color:#fff}\n.fi-zu:has(input:checked) .fi-zust::before{content:'Bestätigt'}\n.fi-zu .fi-hak{min-height:44px}\n.fi-info summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#e8741f}\n.fi-info summary::-webkit-details-marker{display:none}\n.fi-info summary:focus-visible{outline:2px solid #e8741f;outline-offset:2px;border-radius:8px}\n.fi-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:13px;font-weight:700;font-style:normal;line-height:1}\n.fi-infot{display:grid;gap:8px;padding:2px 0 4px 30px;font-size:14px;line-height:1.45}\n.fi-infot p{margin:0}\n.fi-zusst ul{margin:8px 0 4px;padding-left:18px;display:grid;gap:8px;font-size:14px}\n.fi-zusst small{display:block;opacity:.7}\n";document.head.appendChild(style);})();

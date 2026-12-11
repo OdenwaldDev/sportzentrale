@@ -27,14 +27,14 @@
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
   // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
-  try{ const P=PN(); if(P){ P.addListener('pushNotificationActionPerformed',a=>{ try{
+  try{ const P=PN(); if(P){ SVB.nativePushOeffnen=a=>{ try{
       const d=(a&&a.notification&&a.notification.data)||{}; const act=String((a&&a.actionId)||'');
       const w=act==='SVBC_JA'?'ja':act==='SVBC_NEIN'?'nein':null;
       if(w&&d.frage&&typeof svZiel==='function'){ svZiel('frage='+String(d.frage)+':'+w,'push'); return; }
       const u=d.url||''; const h=String(u).replace(/^\.\//,'');
-      if(/^#frage=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
+      if(/^#(?:frage|fitinn)=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
       if(/^#meldung=[\d,]+$/.test(h)&&typeof svZiel==='function'){ try{ if(typeof svzMerkzettel==='function')svzMerkzettel(); }catch(x){} svZiel(h.slice(1),'push'); }
-      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }); } }catch(e){}
+      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }; if(SVB.nativePushWartet){ const a=SVB.nativePushWartet; delete SVB.nativePushWartet; setTimeout(()=>SVB.nativePushOeffnen(a),0); } } }catch(e){}
 
   // ---------- Teilen und Tippen ----------
   const SH=SVN.plug.Share;
@@ -61,7 +61,8 @@
   const APP=SVN.plug.App;
   try{ if(APP){ let weg=0; APP.addListener('appStateChange',s=>{ if(!s.isActive)weg=Date.now(); else if(weg&&Date.now()-weg>60000)svnEntsperren(); }); } }catch(e){}
   // Android öffnet die App über eine Adresse: Knopf Ja oder Nein in der Mitteilung (#frage=<id>:ja), später auch Links von der Webseite
-  try{ if(APP)APP.addListener('appUrlOpen',ev=>{ try{ const h=String((ev&&ev.url)||'').split('#')[1]||''; if(h&&typeof svZiel==='function')svZiel(h,'push'); }catch(e){} }); }catch(e){}
+  SVB.nativeLinkOeffnen=h=>svZiel(h,'push');
+  if(SVB.nativeLinkWartet){ const h=SVB.nativeLinkWartet; delete SVB.nativeLinkWartet; setTimeout(()=>SVB.nativeLinkOeffnen(h),0); }
   // Eine Frage kommt an, während die App offen ist: gleich oben auf der Startseite zeigen
   try{ const P=PN(); if(P)P.addListener('pushNotificationReceived',n=>{ try{ if(n&&n.data&&n.data.frage&&typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} }); }catch(e){}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>svnEntsperren()); else svnEntsperren();

@@ -1,4 +1,4 @@
-window.VEREIN=Object.freeze({"id":"svbsc","marke":"Kaderwerk","texte":{"name":"SV/BSC Mörlenbach","kurz":"SV/BSC","ort":"Mörlenbach","ort_adjektiv":"Mörlenbacher","ort_ascii":"Moerlenbach","schluessel":"moerlenbach","fde_schluessel":"svbscmoerlenbach","website":"sv-moerlenbach.de","vereinsfarben":"Blau-Weiß","kabine_host":"svbsc.albertklee.de","kasse_host":"mannschaftskasse.albertklee.de","app_url":"https://svbsc.kaderwerk.pro/","mail":"svbsc@albertklee.de","mail_alt":"sportzentrale@albertklee.de","fupa_slug":"svbsc-moerlenbach"},"farben":{"brand":"#2f6bff","brand2":"#5b9bff"},"mannschaften":[{"sub":"A","name":"1. Mannschaft","fde":"svbscmoerlenbach"},{"sub":"D2","name":"2. Mannschaft","fde":"svbscmoerlenbachii"}],"personen":{"planer":["Dome","Nico","Ervin"],"planer_start":["Dome","Nico"]},"sportplatz":{"lat":49.5989,"lon":8.7353,"name":"Weschnitztalstadion"},"patch_ab":null});
+window.VEREIN=Object.freeze({"id":"svbsc","marke":"Kaderwerk","texte":{"name":"SV/BSC Mörlenbach","kurz":"SV/BSC","ort":"Mörlenbach","ort_adjektiv":"Mörlenbacher","ort_ascii":"Moerlenbach","schluessel":"moerlenbach","fde_schluessel":"svbscmoerlenbach","website":"sv-moerlenbach.de","vereinsfarben":"Blau-Weiß","kabine_host":"svbsc.albertklee.de","kasse_host":"mannschaftskasse.albertklee.de","app_url":"https://svbsc.kaderwerk.pro/","mail":"svbsc@kaderwerk.pro","mail_alt":"sportzentrale@albertklee.de","fupa_slug":"svbsc-moerlenbach"},"farben":{"brand":"#2f6bff","brand2":"#5b9bff"},"mannschaften":[{"sub":"A","name":"1. Mannschaft","fde":"svbscmoerlenbach"},{"sub":"D2","name":"2. Mannschaft","fde":"svbscmoerlenbachii"}],"personen":{"planer":["Dome","Nico","Ervin"],"planer_start":["Dome","Nico"]},"sportplatz":{"lat":49.5989,"lon":8.7353,"name":"Weschnitztalstadion"},"patch_ab":null});
 /* ================= DATEN ================= */
 const DATA = window.__SVBC_DATA;
 const LIGA_W = {GL:1.55, KOL:1.25, A:1.00, B:0.78, C:0.60, D:0.42};
@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.241', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.242', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18923,6 +18923,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.242',v:'0.99.242',datum:'2026-12-11',titel:'Gegenzeichnungen und Fit-Inn',kurz:'Nach der Freigabe für den Versand an den Vorstand verschwindet die Versandfrage bei allen Zuständigen. Nach der letzten Unterschrift verschwindet auch die Fristerinnerung.',punkte:[{ic:'i',r:'team',t:'Ein alter Hinweis löst keine weitere Mail an den Vorstand aus.'},{ic:'i',r:'admin',t:'Ist ein Mailabsender gesperrt, hält die App den Versand an.'},{ic:'i',r:'team',t:'Der Link aus der Fit-Inn-Mitteilung öffnet direkt die zugehörige Anmeldung.'}]},
   {id:'0.99.241',v:'0.99.241',datum:'2026-12-10',titel:'Spieler: Abwesenheit im Blick, Feiern zusagen',kurz:'Auf dem Start steht jetzt immer die Karte „Bist du mal nicht da?“. Zu Feiern und anderen Terminen mit Abstimmung sagst du direkt im Termin zu oder ab.',punkte:[{ic:'i',t:'Nach dem Eintragen einer Abwesenheit steht da, wie viele Termine in der Zeit abgesagt sind. Gab es keine, steht nur der Zeitraum.'},{ic:'i',r:'admin',t:'Das Fenster „Freigeben“ öffnet deutlich schneller. Der Vorschlag für den Spieler bleibt derselbe.'},{ic:'i',r:'admin',t:'Anmeldeseite am iPhone: Ist der Weg über TestFlight zu, führt sie direkt zur App im Browser mit Symbol auf dem Startbildschirm, ohne Warteliste.'}]},
   {id:'0.99.240',v:'0.99.240',datum:'2026-12-10',titel:'Die App für Spieler, aufs Wesentliche',kurz:'Spieler sehen nur noch Start, Termine, Abwesenheit und Fit-Inn. Unter Abwesenheit trägt jeder selbst ein, wann er nicht kann, die Trainings in der Zeit sind dann gleich abgesagt.',punkte:[{ic:'i',t:'Termine zeigen die nächsten zwei Wochen der eigenen Mannschaft und das nächste Spiel. Zu- und Absagen gehen wie bisher.'},{ic:'i',r:'admin',t:'Die schlanke Ansicht schaltet ein Admin unter Nutzer & Rollen ein und aus. Aus heißt: wie bisher.'},{ic:'i',r:'admin',t:'Bei der Freigabe schlägt die App den passenden Spieler aus dem Kader vor, auch bei Spitznamen oder Tippfehlern. Gibt ein Admin frei, bekommt das Konto den Namen aus dem Kader.'}]},
   {id:'0.99.239',v:'0.99.239',datum:'2026-12-10',titel:'Rechnung von Hand verschickt',kurz:'Eine Rechnung, die wir selbst per Outlook verschickt haben, kann die App nicht noch einmal schicken. So geht kein zweites PDF mit einem anderen Konto raus.',punkte:[{ic:'i',r:'team',t:'Kein Knopf zum Schicken',d:'In der Liste der Rechnungen und im Ablauf des Vertrags steht dann „von Hand verschickt“. Bezahlt eintragen geht wie immer.'},{ic:'i',r:'team',t:'Das PDF bleibt das verschickte',d:'Der Knopf PDF zeigt genau die Datei, die an die Firma ging.'}]},
@@ -34409,7 +34410,7 @@ async function svFrageAntwort(id,wert,via){
     if(error)throw error;
     FR.offen=FR.offen.filter(f=>String(f.id)!==String(id)); frKarte();
     if(typeof svHaptic==='function')svHaptic('success');
-    kToast(`✓ ${(data&&data.text)||(wert==='ja'?'Ja':'Nein')} gespeichert`);
+    kToast(data&&data.erledigt ? data.text : `✓ ${(data&&data.text)||(wert==='ja'?'Ja':'Nein')} gespeichert`);
     return true;
   }catch(e){
     if(z)z.querySelectorAll('button').forEach(b=>b.disabled=false);
@@ -45801,7 +45802,7 @@ function jwTrAnalyse(B){ const m = SVT.team, W = jwTrWerte(), h = jwHeute();
    ===================================================================== */
 const FI = { d: null, am: 0, l: null };
 const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
-const fiTag = d => { if(!d) return ''; const m = String(d).slice(0, 10).split('-'); return m.length === 3 ? m[2] + '.' + m[1] + '.' + m[0] : ''; };
+const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
 const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
 async function fiLaden(neu){
   const sb = fiSb(); if(!sb) return null;
@@ -45853,6 +45854,7 @@ function fiKarteLeit(home, d){
   if(!n && !(FI.l && FI.l.length) && !(d.termin && +d.termin_zahl)) { k.remove(); }
 }
 async function fiKarten(neu){
+  if(window.SVBC?.fitinnDirekt)return;
   const home = document.getElementById('panel-home'); if(!home) return;
   const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
   if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
@@ -46113,8 +46115,36 @@ function fiTerminLeit(tm, L){
     ${tm.status !== 'abgesagt' ? `<div class="btnrow">${tm.status !== 'fix' ? `<button type="button" class="btn" data-fi-tm="fix">Termin steht, Spieler benachrichtigen</button>` : ''}<button type="button" class="btn ghost" data-fi-tm="abgesagt">Termin absagen</button></div>` : ''}
     <small id="fiTmMsg" role="status"></small></div>`;
 }
-async function fiGegen(id){
-  let x; try{ const { data, error } = await fiSb().rpc('fitinn_teilnahme', { p_id: id }); if(error) throw error; x = data; }catch(e){ return svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Kein Zugriff')}</p>`); }
+let fiAnfrage=null;
+async function fiGegen(id,meld){
+  if(!fiAnfrage||fiAnfrage.id!==id){
+    const anfrage={id};
+    anfrage.laden=fiGegenLaden(id,meld).finally(()=>{if(fiAnfrage===anfrage)fiAnfrage=null;});
+    fiAnfrage=anfrage;
+  }
+  const ok=await fiAnfrage.laden;
+  if(ok!==false&&meld)void fiSb().rpc('meldungen_gelesen',{p_ids:[meld]}).then(()=>{},()=>{});
+  return ok;
+}
+async function fiGegenLaden(id,meld){
+  const M0=svModal('<h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p>');
+  const status=M0.querySelector('[data-fi-laden]'), abbruch=new AbortController(), uhr=setTimeout(()=>abbruch.abort(),10000);
+  let x;
+  try{
+    if(!navigator.onLine)throw new Error('offline');
+    const {data,error}=await fiSb().rpc('fitinn_teilnahme',{p_id:id}).abortSignal(abbruch.signal);
+    if(error)throw error;
+    if(!data?.id)throw new Error('unbekannt');
+    x=data;
+  }catch(e){
+    if(!status.isConnected)return false;
+    const text=e?.code==='42501'?'Du hast keine Berechtigung für diese Teilnahme.':
+      e?.message==='Diese Anmeldung gibt es nicht.'?'Diese Teilnahme ist nicht mehr verfügbar.':
+      !navigator.onLine?'Du bist offline. Stelle eine Verbindung her und versuche es erneut.':'Die Teilnahme konnte nicht geladen werden. Prüfe deine Verbindung.';
+    const box=svModal('<h2>Fit-Inn</h2><p role="alert">'+fiE(text)+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+    box.querySelector('[data-fi-neu]').onclick=()=>fiGegen(id,meld);return false;
+  }finally{clearTimeout(uhr);}
+  if(!status.isConnected||M0.closest('#overlay')&&!M0.closest('#overlay').classList.contains('open'))return false;
   const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
     <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
@@ -46151,15 +46181,34 @@ async function fiGegen(id){
 }
 
 /* ---------- Adressen und Mitteilungen ---------- */
-function fiAusAdresse(h){ const m = /^#?fitinn(?:=([0-9a-f-]{36}))?$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
-  const los = () => { const g = document.getElementById('gate'); if(typeof _remoteDone !== 'undefined' && _remoteDone && g && g.classList.contains('done')) { if(m[1]) fiGegen(m[1]); else fiAnmelden(); }
-    else if(Date.now() - t0 < 60000) setTimeout(los, 400); }; los(); return true; }
-const FI_START = (() => { try{ return location.hash; }catch(e){ return ''; } })();
-if(typeof svZiel === 'function'){ const _z151 = svZiel; svZiel = function(h){ if(fiAusAdresse(h)) return Promise.resolve(true); return _z151.apply(this, arguments); }; }
-window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newURL).hash; }catch(x){ h = location.hash; }
-  if(/^#fitinn/.test(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} fiAusAdresse(h); } });
-if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { const t = e.data && e.data.svbcZiel; if(typeof t === 'string' && /fitinn/.test(t)) fiAusAdresse(t.replace(/^.*#/, '#')); });
-if(/^#fitinn/.test(FI_START)) fiAusAdresse(FI_START);
+if(!window.SVBC?.fitinnDirekt){
+  let zuletzt='',offenSeit=0;
+  function fiAusAdresse(h){
+    const m=/^#?fitinn(?:=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))?$/i.exec(String(h||''));if(!m)return false;
+    const ziel=m[1]||'eigen';if(ziel===zuletzt&&Date.now()-offenSeit<500)return true;
+    zuletzt=ziel;offenSeit=Date.now();if(m[1])void fiGegen(m[1]);else void fiAnmelden();return true;
+  }
+  if(typeof svZiel==='function'){
+    const weiter=svZiel;
+    svZiel=async function(h){
+      if(fiAusAdresse(h))return true;
+      const m=/^#?meldung=(\d{1,20})$/.exec(String(h||''));
+      if(m&&window.SVBC.fitMeldungsziel){
+        try{
+          const id=await window.SVBC.fitMeldungsziel(m[1]);
+          if(id){await fiGegen(id,m[1]);return true;}
+        }catch(e){
+          const box=svModal('<h2>Mitteilung</h2><p role="alert">'+(e?.message==='meldung-fehlt'?'Diese Mitteilung ist für dein Konto nicht verfügbar.':'Die Mitteilung konnte nicht geladen werden. Prüfe deine Verbindung.')+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
+          box.querySelector('[data-fi-neu]').onclick=()=>svZiel(h);return true;
+        }
+      }
+      return weiter.apply(this,arguments);
+    };
+  }
+  window.addEventListener('hashchange',e=>{const h=new URL(e.newURL).hash;if(fiAusAdresse(h))history.replaceState(history.state,'',location.pathname+location.search);});
+  navigator.serviceWorker?.addEventListener('message',e=>{const ziel=e.data?.svbcZiel;if(typeof ziel==='string'&&fiAusAdresse(ziel.replace(/^.*#/,'')))void svzMerkzettel();});
+  if(/^#fitinn/.test(location.hash))fiAusAdresse(location.hash);
+}
 if(typeof svzInhalt === 'function'){ const _zi151 = svzInhalt; svzInhalt = async function(m){ const x = await _zi151.apply(this, arguments);
   try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
     x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Termin ausmachen' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
@@ -46643,14 +46692,14 @@ if(SVN.nativ){
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
   // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
-  try{ const P=PN(); if(P){ P.addListener('pushNotificationActionPerformed',a=>{ try{
+  try{ const P=PN(); if(P){ SVB.nativePushOeffnen=a=>{ try{
       const d=(a&&a.notification&&a.notification.data)||{}; const act=String((a&&a.actionId)||'');
       const w=act==='SVBC_JA'?'ja':act==='SVBC_NEIN'?'nein':null;
       if(w&&d.frage&&typeof svZiel==='function'){ svZiel('frage='+String(d.frage)+':'+w,'push'); return; }
       const u=d.url||''; const h=String(u).replace(/^\.\//,'');
-      if(/^#frage=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
+      if(/^#(?:frage|fitinn)=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
       if(/^#meldung=[\d,]+$/.test(h)&&typeof svZiel==='function'){ try{ if(typeof svzMerkzettel==='function')svzMerkzettel(); }catch(x){} svZiel(h.slice(1),'push'); }
-      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }); } }catch(e){}
+      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }; if(SVB.nativePushWartet){ const a=SVB.nativePushWartet; delete SVB.nativePushWartet; setTimeout(()=>SVB.nativePushOeffnen(a),0); } } }catch(e){}
 
   // ---------- Teilen und Tippen ----------
   const SH=SVN.plug.Share;
@@ -46677,7 +46726,8 @@ if(SVN.nativ){
   const APP=SVN.plug.App;
   try{ if(APP){ let weg=0; APP.addListener('appStateChange',s=>{ if(!s.isActive)weg=Date.now(); else if(weg&&Date.now()-weg>60000)svnEntsperren(); }); } }catch(e){}
   // Android öffnet die App über eine Adresse: Knopf Ja oder Nein in der Mitteilung (#frage=<id>:ja), später auch Links von der Webseite
-  try{ if(APP)APP.addListener('appUrlOpen',ev=>{ try{ const h=String((ev&&ev.url)||'').split('#')[1]||''; if(h&&typeof svZiel==='function')svZiel(h,'push'); }catch(e){} }); }catch(e){}
+  SVB.nativeLinkOeffnen=h=>svZiel(h,'push');
+  if(SVB.nativeLinkWartet){ const h=SVB.nativeLinkWartet; delete SVB.nativeLinkWartet; setTimeout(()=>SVB.nativeLinkOeffnen(h),0); }
   // Eine Frage kommt an, während die App offen ist: gleich oben auf der Startseite zeigen
   try{ const P=PN(); if(P)P.addListener('pushNotificationReceived',n=>{ try{ if(n&&n.data&&n.data.frage&&typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} }); }catch(e){}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>svnEntsperren()); else svnEntsperren();

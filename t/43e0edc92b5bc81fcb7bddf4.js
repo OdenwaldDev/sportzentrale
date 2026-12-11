@@ -528,7 +528,7 @@ function jwTrAnalyse(B){ const m = SVT.team, W = jwTrWerte(), h = jwHeute();
    ===================================================================== */
 const FI = { d: null, am: 0, l: null };
 const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
-const fiTag = d => { if(!d) return ''; const m = String(d).slice(0, 10).split('-'); return m.length === 3 ? m[2] + '.' + m[1] + '.' + m[0] : ''; };
+const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
 const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
 async function fiLaden(neu){
   const sb = fiSb(); if(!sb) return null;
@@ -580,6 +580,7 @@ function fiKarteLeit(home, d){
   if(!n && !(FI.l && FI.l.length) && !(d.termin && +d.termin_zahl)) { k.remove(); }
 }
 async function fiKarten(neu){
+  if(window.SVBC?.fitinnDirekt)return;
   const home = document.getElementById('panel-home'); if(!home) return;
   const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
   if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
