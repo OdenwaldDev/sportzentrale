@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.247', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.248', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18932,7 +18932,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
-  {id:'0.99.247',v:'0.99.247',datum:'2026-12-11',titel:'Die Winterlaufchallenge',kurz:'Erste und Zweite laufen gemeinsam Richtung 696 Kilometer. Sobald die Vereinsleitung den Start festlegt, findest du die Challenge auf deiner Startseite.',punkte:[{ic:'i',r:'team',t:'Auf der Karte siehst du deinen Lauf. Jede Woche kannst du dir eine neue Spurfarbe, einen Punktejoker oder einen Aufnäher fürs Profil erlaufen.'}]},
+  {id:'0.99.248',v:'0.99.248',datum:'2026-12-11',titel:'Wer bei Project 696 mitläuft',kurz:'Die Winterrunde ist für die Erste offen. Spielst du in der Zweiten und möchtest mitlaufen? Schreib Albert.',punkte:[{ic:'i',r:'team',t:'Die Läufe zählen bis einschließlich 23. Januar. In der Rangliste erscheinen die freigegebenen Läufe.'}]},
+  {id:'0.99.247',v:'0.99.247',datum:'2026-12-11',titel:'Die Winterlaufchallenge',kurz:'Die erste Mannschaft sammelt ab 11. Dezember gemeinsam 696 Kilometer. Die Laufkarte findest du auf deiner Startseite.',punkte:[{ic:'i',r:'team',t:'Auf der Karte siehst du deinen Lauf. Jede Woche kannst du dir eine neue Spurfarbe, einen Punktejoker oder einen Aufnäher fürs Profil erlaufen.'}]},
   {id:'0.99.246',v:'0.99.246',datum:'2026-12-11',titel:'Deine Fit-Inn-Termine',kurz:'Nach der Freigabe durch den Verein kannst du Einweisung und Athletiktraining einzeln wählen. In der App siehst du, ob du einen Platz hast oder auf der Warteliste stehst.',punkte:[]},
   {id:'0.99.245',v:'0.99.245',datum:'2026-12-11',titel:'Mitteilungen öffnen',kurz:'Wenn du auf eine Mitteilung tippst, bleibt sie beim Öffnen sichtbar. Ein Update kann die Gegenzeichnung nicht mehr verdecken.',punkte:[]},
   {id:'0.99.244',v:'0.99.244',datum:'2026-12-11',titel:'Mails im Spam, Abwesenheit am iPhone',kurz:'Unsere Mails landen oft im Spam-Ordner. Auf dem Weg zur App steht das jetzt gleich beim Schritt Postfach, mit dem Absender. Auf der Seite Abwesenheit stehen „Von“ und „Bis“ am Handy untereinander.',punkte:[{ic:'i',t:'Keine Mail da? Schau im Spam-Ordner nach. Sie kommt von svbsc@kaderwerk.pro. Markiere sie als „Kein Spam“, dann kommen die nächsten richtig an.'},{ic:'i',t:'Nach der Freigabe kommt eine zweite Mail. Auch die kann im Spam landen.'},{ic:'i',t:'Am iPhone lagen die Datumsfelder auf der Seite Abwesenheit vorher übereinander. Auf breiteren Bildschirmen stehen beide weiter nebeneinander.'},{ic:'i',r:'admin',t:'Der Weg übers iPhone mit TestFlight ist auf der Anmeldeseite einmal geschlossen, iPhones gehen in die App im Browser. Wieder öffnen geht in der Karte „App-Test“.'}]},
@@ -52484,6 +52485,9 @@ const P696 = (() => {
       (!d.sichtbar?.length?'<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>':'');
   }
   function podium(){
+    const mitMannschaft=new Set([...(d.sichtbar||[]),...(scores.rang||[])].map(r=>String(r.mannschaft)));
+    const mehrereTeams=mitMannschaft.has('1')&&mitMannschaft.has('2');
+    if(!mehrereTeams)teamFilter='alle';
     const extended=['xp','comeback','hype','mvp'].includes(filter);
     const selectedPeriod=filter==='mvp'&&period==='alle'?'woche':period;
     const showMode=!extended||filter==='comeback';
@@ -52529,7 +52533,7 @@ const P696 = (() => {
     const periods=[...(filter==='mvp'?[]:[['alle','Gesamte Challenge']]),['woche','Diese Woche'],['letzte','Letzte Woche']];
     const modes=[['alle','Alle'],['innen','Indoor'],['aussen','Outdoor'],...(extended?[]:[['uhr','Sportuhr']])];
     let place=0;
-    return section('Rangliste','<div class="p696-filters">'+select('Wertung','rang',[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter)+'</div>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
+    return section('Rangliste','<div class="p696-filters">'+select('Wertung','rang',[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
     (['five','ten'].includes(filter)?'<p>Gewertet wird der schnellste Abschnitt zwischen vollen Kilometern. Ein Lauf über exakt diese Distanz zählt auch mit seiner Gesamtzeit.</p>':'')+'<ol class="p696-ranks">'+a.map((x,i)=>'<li><span class="p696-position">'+(i&&val(a[i-1])===val(x)?place:(place=i+1))+'</span>'+photo(x)+'<span>'+esc(x.name)+(x.meins?' · du':'')+'</span><b>'+label(x)+'</b></li>').join('')+'</ol>'+(!a.length?'<p>Für diese Auswahl gibt es noch keinen freigegebenen Lauf.</p>':''));
   }
   const monthLabel=stamp=>new Date(stamp+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
