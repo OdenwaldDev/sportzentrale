@@ -700,6 +700,22 @@ function fiAntwortText(e,art){
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
   return e.offen?'Antwort offen':'Anmeldung geschlossen';
 }
+function fiTerminstandLeitung(x){
+  if(!['spieler','verein','aktiv'].includes(x.status))return '';
+  const zeilen=Object.entries(fiBenannt).map(([art,name])=>{
+    const e=x.terminwahl?.[art];
+    if(!e)return '';
+    let antwort=fiAntwortText(e,art);
+    if(e.status!=='abgesagt'){
+      if(x.status==='spieler')antwort=e.offen?'Antwort erst nach Gegenzeichnung möglich':'Anmeldung geschlossen';
+      else if(e.stand==='platz')antwort='Verbindlich zugesagt';
+      else if(e.stand==='nein')antwort=art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt';
+      else if(e.stand==='offen')antwort='Keine Rückmeldung';
+    }
+    return '<div><dt>'+fiE(name)+'<br><small>'+fiE(fiTerminZeit(e.beginn))+' Uhr</small></dt><dd>'+fiE(antwort)+'</dd></div>';
+  }).join('');
+  return zeilen?'<section aria-label="Terminantworten"><h3>Terminantworten</h3><dl class="fi-dl">'+zeilen+'</dl></section>':'';
+}
 const fiWahlGesehen=new Set();
 let fiWahlTimer;
 function fiUmfrage(d){

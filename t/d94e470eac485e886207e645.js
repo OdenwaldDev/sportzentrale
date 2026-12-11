@@ -185,8 +185,11 @@ async function fiListe(){
   const belegung=listen?Object.entries(fiBenannt).map(([art,name])=>{
     const e=listen[art];if(!e)return '';
     const platz=e.liste.filter(x=>x.dabei&&x.rang<=e.plaetze),warte=e.liste.filter(x=>x.dabei&&x.rang>e.plaetze);
-    return '<details class="fi-termin"><summary>'+name+' · '+platz.length+' / '+e.plaetze+' · Warteliste '+warte.length+'</summary>'+
-      (e.status==='abgesagt'?'<p>Termin abgesagt.</p>':'')+e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(!x.dabei?(art==='einweisung'?'Einzeltermin':'abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):'Platz '+x.rang)+'</p>').join('')+
+    const abgesagt=e.status==='abgesagt';
+    const stand=abgesagt?'Termin abgesagt':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
+    const namen=e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):'Verbindlich zugesagt')+'</p>').join('');
+    return '<details class="fi-termin"><summary>'+name+' · '+fiE(fiTerminZeit(e.beginn))+' Uhr<br>'+stand+(!abgesagt&&warte.length?' · Warteliste '+warte.length:'')+'</summary>'+
+      (abgesagt?'<p>Für diesen Termin gibt es keine gültigen Plätze.</p>':namen||'<p>Bisher hat niemand geantwortet.</p>')+
       (new Date(e.beginn)>new Date()&&e.status!=='abgesagt'?'<div class="btnrow">'+(e.status==='fix'?'':'<button class="btn ghost" type="button" data-fi-einheit="'+art+':fix">Termin bestätigen</button>')+'<button class="btn ghost" type="button" data-fi-einheit="'+art+':abgesagt">Termin absagen</button></div>':'')+'</details>';
   }).join(''):'';
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Gesundheitspartner</p><h2>Anmeldungen der Spieler</h2>
@@ -252,11 +255,13 @@ async function fiGegenLaden(id,meld){
   const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
     ${offen ? '<div class="btnrow"><button type="button" class="btn ghost" id="fiAb">Antrag ablehnen</button></div>' : x.status==='abgelehnt' ? '<button type="button" class="btn ghost" id="fiAb">Nachricht und Versand ansehen</button>' : ''}
+    ${fiTerminstandLeitung(x)}
     <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
       <div><dt>Anschrift</dt><dd>${fiE([a.strasse, a.plz_ort].filter(Boolean).join(', '))}</dd></div><div><dt>Kontakt</dt><dd>${fiE([a.mobil, a.email].filter(Boolean).join(' · '))}</dd></div>
       <div><dt>Spieler</dt><dd>unterschrieben am ${fiTag(x.spieler_am)}</dd></div><div><dt>Verein</dt><dd>${x.verein_am ? fiE(x.verein_name || '') + ', ' + fiTag(x.verein_am) : 'offen'}</dd></div>
       <div><dt>Fit-Inn</dt><dd>${x.fitinn_am ? fiE(x.fitinn_name || '') + ', ' + fiTag(x.fitinn_am) : 'offen'}</dd></div>
-      <div><dt>Erster Termin</dt><dd>${x.terminwahl?.einweisung ? fiE(fiAntwortText(x.terminwahl.einweisung,'einweisung').replace('Du hast einen Platz.','Gruppenplatz bestätigt')) : x.gruppe ? 'Gruppentermin' : 'macht er mit dem Fit-Inn aus'}${x.einweisung_am ? ', Einweisung am ' + fiTag(x.einweisung_am) : ''}</dd></div>
+      ${!x.terminwahl?.einweisung ? '<div><dt>Erster Termin</dt><dd>'+(x.gruppe?'Gruppentermin':'Individuelle Einweisung')+'</dd></div>':''}
+      ${x.einweisung_am ? '<div><dt>Einweisung erfolgt</dt><dd>'+fiTag(x.einweisung_am)+'</dd></div>':''}
       <div><dt>Zusatzpakete</dt><dd>${fiE((x.pakete || []).filter(p => p.status === 'gebucht').map(p => p.titel).join(', ') || 'keine')}</dd></div></dl>
     <div class="fi-sigs"><figure><img alt="Unterschrift Spieler" src="${fiE(x.spieler_sig || '')}"><figcaption>Spieler</figcaption></figure>${x.verein_sig ? `<figure><img alt="Unterschrift Verein" src="${fiE(x.verein_sig)}"><figcaption>Verein</figcaption></figure>` : ''}</div>
     <details class="fi-doc"><summary>Text der Vereinbarung (Fassung ${fiE(x.fassung)})</summary><div id="fiText2" class="fi-text"></div></details>

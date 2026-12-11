@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.259', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.260', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.260',v:'0.99.260',datum:'2026-12-11',titel:'Wer kommt zum Fit-Inn?',kurz:'Die Terminliste und der einzelne Antrag zeigen die Zusagen für Einweisung und Athletiktraining getrennt.',punkte:[{ic:'i',r:'team',t:'Die Terminliste zeigt Uhrzeit und Zusagen. Im Antrag siehst du auch, wenn eine Antwort fehlt.'}]},
   {id:'0.99.259',v:'0.99.259',datum:'2026-12-11',titel:'Eine persönliche Antwort zum Fit-Inn-Antrag',kurz:'Die Fußballabteilung kann einen offenen Antrag mit einer persönlichen Nachricht ablehnen.',punkte:[{ic:'i',r:'team',t:'Die Leitung kann den Brief vor dem Versand bearbeiten und den Mailstand im Antrag nachsehen.'}]},
   {id:'0.99.258',v:'0.99.258',datum:'2026-12-11',titel:'Wenn deine Anmeldemail fehlt',kurz:'Nach der Zugangsanfrage siehst du, wie es weitergeht. Fehlt die Mail, kannst du Albert direkt aus der Anmeldung schreiben. Der Text ist schon vorbereitet.',punkte:[]},
   {id:'0.99.257',v:'0.99.257',datum:'2026-12-11',titel:'Vereinspostfach für Zugangsmails',kurz:'Der Versand über Microsoft 365 ist vorbereitet. Einladungen für freigegebene Spieler im Erwachsenenkader kann die Leitung weiterhin einzeln über Outlook nachreichen.',punkte:[]},
@@ -46611,6 +46612,22 @@ function fiAntwortText(e,art){
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
   return e.offen?'Antwort offen':'Anmeldung geschlossen';
 }
+function fiTerminstandLeitung(x){
+  if(!['spieler','verein','aktiv'].includes(x.status))return '';
+  const zeilen=Object.entries(fiBenannt).map(([art,name])=>{
+    const e=x.terminwahl?.[art];
+    if(!e)return '';
+    let antwort=fiAntwortText(e,art);
+    if(e.status!=='abgesagt'){
+      if(x.status==='spieler')antwort=e.offen?'Antwort erst nach Gegenzeichnung möglich':'Anmeldung geschlossen';
+      else if(e.stand==='platz')antwort='Verbindlich zugesagt';
+      else if(e.stand==='nein')antwort=art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt';
+      else if(e.stand==='offen')antwort='Keine Rückmeldung';
+    }
+    return '<div><dt>'+fiE(name)+'<br><small>'+fiE(fiTerminZeit(e.beginn))+' Uhr</small></dt><dd>'+fiE(antwort)+'</dd></div>';
+  }).join('');
+  return zeilen?'<section aria-label="Terminantworten"><h3>Terminantworten</h3><dl class="fi-dl">'+zeilen+'</dl></section>':'';
+}
 const fiWahlGesehen=new Set();
 let fiWahlTimer;
 function fiUmfrage(d){
@@ -46948,8 +46965,11 @@ async function fiListe(){
   const belegung=listen?Object.entries(fiBenannt).map(([art,name])=>{
     const e=listen[art];if(!e)return '';
     const platz=e.liste.filter(x=>x.dabei&&x.rang<=e.plaetze),warte=e.liste.filter(x=>x.dabei&&x.rang>e.plaetze);
-    return '<details class="fi-termin"><summary>'+name+' · '+platz.length+' / '+e.plaetze+' · Warteliste '+warte.length+'</summary>'+
-      (e.status==='abgesagt'?'<p>Termin abgesagt.</p>':'')+e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(!x.dabei?(art==='einweisung'?'Einzeltermin':'abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):'Platz '+x.rang)+'</p>').join('')+
+    const abgesagt=e.status==='abgesagt';
+    const stand=abgesagt?'Termin abgesagt':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
+    const namen=e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):'Verbindlich zugesagt')+'</p>').join('');
+    return '<details class="fi-termin"><summary>'+name+' · '+fiE(fiTerminZeit(e.beginn))+' Uhr<br>'+stand+(!abgesagt&&warte.length?' · Warteliste '+warte.length:'')+'</summary>'+
+      (abgesagt?'<p>Für diesen Termin gibt es keine gültigen Plätze.</p>':namen||'<p>Bisher hat niemand geantwortet.</p>')+
       (new Date(e.beginn)>new Date()&&e.status!=='abgesagt'?'<div class="btnrow">'+(e.status==='fix'?'':'<button class="btn ghost" type="button" data-fi-einheit="'+art+':fix">Termin bestätigen</button>')+'<button class="btn ghost" type="button" data-fi-einheit="'+art+':abgesagt">Termin absagen</button></div>':'')+'</details>';
   }).join(''):'';
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Gesundheitspartner</p><h2>Anmeldungen der Spieler</h2>
@@ -47015,11 +47035,13 @@ async function fiGegenLaden(id,meld){
   const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
   const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
     ${offen ? '<div class="btnrow"><button type="button" class="btn ghost" id="fiAb">Antrag ablehnen</button></div>' : x.status==='abgelehnt' ? '<button type="button" class="btn ghost" id="fiAb">Nachricht und Versand ansehen</button>' : ''}
+    ${fiTerminstandLeitung(x)}
     <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
       <div><dt>Anschrift</dt><dd>${fiE([a.strasse, a.plz_ort].filter(Boolean).join(', '))}</dd></div><div><dt>Kontakt</dt><dd>${fiE([a.mobil, a.email].filter(Boolean).join(' · '))}</dd></div>
       <div><dt>Spieler</dt><dd>unterschrieben am ${fiTag(x.spieler_am)}</dd></div><div><dt>Verein</dt><dd>${x.verein_am ? fiE(x.verein_name || '') + ', ' + fiTag(x.verein_am) : 'offen'}</dd></div>
       <div><dt>Fit-Inn</dt><dd>${x.fitinn_am ? fiE(x.fitinn_name || '') + ', ' + fiTag(x.fitinn_am) : 'offen'}</dd></div>
-      <div><dt>Erster Termin</dt><dd>${x.terminwahl?.einweisung ? fiE(fiAntwortText(x.terminwahl.einweisung,'einweisung').replace('Du hast einen Platz.','Gruppenplatz bestätigt')) : x.gruppe ? 'Gruppentermin' : 'macht er mit dem Fit-Inn aus'}${x.einweisung_am ? ', Einweisung am ' + fiTag(x.einweisung_am) : ''}</dd></div>
+      ${!x.terminwahl?.einweisung ? '<div><dt>Erster Termin</dt><dd>'+(x.gruppe?'Gruppentermin':'Individuelle Einweisung')+'</dd></div>':''}
+      ${x.einweisung_am ? '<div><dt>Einweisung erfolgt</dt><dd>'+fiTag(x.einweisung_am)+'</dd></div>':''}
       <div><dt>Zusatzpakete</dt><dd>${fiE((x.pakete || []).filter(p => p.status === 'gebucht').map(p => p.titel).join(', ') || 'keine')}</dd></div></dl>
     <div class="fi-sigs"><figure><img alt="Unterschrift Spieler" src="${fiE(x.spieler_sig || '')}"><figcaption>Spieler</figcaption></figure>${x.verein_sig ? `<figure><img alt="Unterschrift Verein" src="${fiE(x.verein_sig)}"><figcaption>Verein</figcaption></figure>` : ''}</div>
     <details class="fi-doc"><summary>Text der Vereinbarung (Fassung ${fiE(x.fassung)})</summary><div id="fiText2" class="fi-text"></div></details>
