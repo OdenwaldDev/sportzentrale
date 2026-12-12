@@ -106,7 +106,7 @@ async function svAdminRender(reload){
   $$('#svInv').onsubmit=async e=>{
     e.preventDefault(); const b=$$('#svInvGo'); b.disabled=true; b.textContent='Einladen …';
     const name=$$('#svInvName').value.trim(), email=$$('#svInvMail').value.trim(), role=$$('#svInvRole').value;
-    try{ const r=await SVB.admin('invite',{name,email,role}); P._draft=null; await svAdminRender(true); svLinkBox(r.link,name,role,'invite'); }
+    try{ const r=await SVB.admin('invite',{name,email,role}); P._draft=null; await svAdminRender(true); svLinkBox(r.link,name,role,'invite',r.mail,email); }
     catch(err){ b.disabled=false; b.innerHTML=SVI('plus')+' Einladen'; kToast('⚠️ '+err.message); }
   };
   P.querySelectorAll('[data-role]').forEach(s=>s.onchange=async()=>{
@@ -152,7 +152,7 @@ async function svAdminRender(reload){
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
-    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink'}); svLinkBox(r.link,u.name,u.role,u.pw_set?'login':'invite'); }
+    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink'}); svLinkBox(r.link,u.name,u.role,u.pw_set?'login':'invite',r.mail,u.email); }
     catch(e){ kToast('⚠️ '+e.message); } b.disabled=false;
   });
   P.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{

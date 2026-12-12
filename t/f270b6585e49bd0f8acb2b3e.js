@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.265',v:'0.99.265',datum:'2026-12-12',titel:'Spielereinladung nachholen',kurz:'Fehlt einem freigegebenen Spieler seine erste Zugangsmail, kann die Vereinsleitung den Versand an seine hinterlegte Adresse nachholen.',punkte:[]},
   {id:'0.99.263',v:'0.99.263',datum:'2026-12-12',titel:'Fit-Inn-Absagen am Handy',kurz:'Beim Schreiben bleibt der Sendeknopf über der Handy-Leiste erreichbar.',punkte:[{ic:'i',r:'admin',t:'Steht der Versand aus, versucht die App es bis zu sieben Tage lang erneut. Den Stand siehst du im Antrag.'}]},
   {id:'0.99.262',v:'0.99.262',datum:'2026-12-11',titel:'Der Mannschaftsfeed aus Spielersicht',kurz:'Die Vereinsleitung kann den Teamtreff auf der Startseite öffnen und die geteilten Läufe ansehen.',punkte:[{ic:'i',r:'admin',t:'Du siehst die Laufbilder und Kommentare deiner Challenge auch ohne eigene Teilnahme.'}]},
   {id:'0.99.261',v:'0.99.261',datum:'2026-12-11',titel:'Deine Termine im Fit-Inn',kurz:'Auf der Startseite siehst du, ob für die Einweisung oder den Athletikkurs noch deine Antwort fehlt.',punkte:[{ic:'i',r:'team',t:'Sag für jeden Termin einzeln zu oder ab. Ob du einen Platz hast oder auf der Warteliste stehst, siehst du direkt nach deiner Antwort.'}]},

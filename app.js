@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.263', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.265', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2569,7 +2569,7 @@ async function svAdminRender(reload){
   $$('#svInv').onsubmit=async e=>{
     e.preventDefault(); const b=$$('#svInvGo'); b.disabled=true; b.textContent='Einladen …';
     const name=$$('#svInvName').value.trim(), email=$$('#svInvMail').value.trim(), role=$$('#svInvRole').value;
-    try{ const r=await SVB.admin('invite',{name,email,role}); P._draft=null; await svAdminRender(true); svLinkBox(r.link,name,role,'invite'); }
+    try{ const r=await SVB.admin('invite',{name,email,role}); P._draft=null; await svAdminRender(true); svLinkBox(r.link,name,role,'invite',r.mail,email); }
     catch(err){ b.disabled=false; b.innerHTML=SVI('plus')+' Einladen'; kToast('⚠️ '+err.message); }
   };
   P.querySelectorAll('[data-role]').forEach(s=>s.onchange=async()=>{
@@ -2615,7 +2615,7 @@ async function svAdminRender(reload){
   });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
     const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
-    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink'}); svLinkBox(r.link,u.name,u.role,u.pw_set?'login':'invite'); }
+    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink'}); svLinkBox(r.link,u.name,u.role,u.pw_set?'login':'invite',r.mail,u.email); }
     catch(e){ kToast('⚠️ '+e.message); } b.disabled=false;
   });
   P.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.265',v:'0.99.265',datum:'2026-12-12',titel:'Spielereinladung nachholen',kurz:'Fehlt einem freigegebenen Spieler seine erste Zugangsmail, kann die Vereinsleitung den Versand an seine hinterlegte Adresse nachholen.',punkte:[]},
   {id:'0.99.263',v:'0.99.263',datum:'2026-12-12',titel:'Fit-Inn-Absagen am Handy',kurz:'Beim Schreiben bleibt der Sendeknopf über der Handy-Leiste erreichbar.',punkte:[{ic:'i',r:'admin',t:'Steht der Versand aus, versucht die App es bis zu sieben Tage lang erneut. Den Stand siehst du im Antrag.'}]},
   {id:'0.99.262',v:'0.99.262',datum:'2026-12-11',titel:'Der Mannschaftsfeed aus Spielersicht',kurz:'Die Vereinsleitung kann den Teamtreff auf der Startseite öffnen und die geteilten Läufe ansehen.',punkte:[{ic:'i',r:'admin',t:'Du siehst die Laufbilder und Kommentare deiner Challenge auch ohne eigene Teilnahme.'}]},
   {id:'0.99.261',v:'0.99.261',datum:'2026-12-11',titel:'Deine Termine im Fit-Inn',kurz:'Auf der Startseite siehst du, ob für die Einweisung oder den Athletikkurs noch deine Antwort fehlt.',punkte:[{ic:'i',r:'team',t:'Sag für jeden Termin einzeln zu oder ab. Ob du einen Platz hast oder auf der Warteliste stehst, siehst du direkt nach deiner Antwort.'}]},
@@ -33537,18 +33538,23 @@ if(typeof maHelferKarte === 'function') maHelferKarte = function(){ return hplKa
 /* ---------- Einladung zusätzlich per E-Mail (0.88) ----------
    Bisher gab die App nur den Link zurück; wer ihn nicht teilte, bekam nichts. Jetzt verschickt der Server die Einladung
    und neue Links auch selbst per E-Mail (admin-users mit mail:true, Resend), und die Box sagt, ob die Mail raus ist. */
-const HPL_MAIL = { letzt:null };
-if(typeof SVB !== 'undefined' && SVB.admin){ const _ad85 = SVB.admin; SVB.admin = async function(action, payload){
+if(typeof SVB !== 'undefined' && SVB.admin){ const _ad85 = SVB.admin; SVB.admin = function(action, payload){
   if(action === 'invite' || action === 'link') payload = Object.assign({ mail:true }, payload || {});
-  const r = await _ad85.call(this, action, payload);
-  if(action === 'invite' || action === 'link') HPL_MAIL.letzt = { mail:r && r.mail, email:(payload && payload.email) || null, t:Date.now() };
-  return r; }; }
-if(typeof svLinkBox === 'function'){ const _lb85 = svLinkBox; svLinkBox = function(link, name){ const r = _lb85.apply(this, arguments);
-  try{ const m = HPL_MAIL.letzt, box = document.querySelector('#svInvOut .linkbox'); if(m && box && Date.now() - m.t < 15000){
-    const p = document.createElement('p'); p.className = 'note hpl-mailst ' + (m.mail === 'gesendet' ? 'ok' : 'warn');
-    p.textContent = m.mail === 'gesendet' ? '✓ Die E-Mail mit dem Link ist raus' + (m.email ? ' an ' + m.email : '') + '. Teilen per WhatsApp geht zusätzlich.' : m.mail === 'fehler' ? 'Die E-Mail ging gerade nicht raus. Teil den Link bitte per WhatsApp oder Mail.' : 'Den Link bitte per WhatsApp oder Mail teilen.';
-    box.insertBefore(p, box.querySelector('code')); HPL_MAIL.letzt = null; } }catch(e){}
-  return r; }; }
+  return _ad85.call(this, action, payload);
+}; }
+if(typeof svLinkBox === 'function'){ const _lb85 = svLinkBox; svLinkBox = function(link, name, role, kind, mail, email){
+  const r = _lb85.apply(this, arguments);
+  const box = document.querySelector('#svInvOut .linkbox');
+  if(mail && box){
+    const p = document.createElement('p'); p.className = 'note hpl-mailst ' + (mail === 'gesendet' ? 'ok' : 'warn');
+    if(mail === 'gesendet') p.textContent = 'Der Maildienst hat die Einladung' + (email ? ' an ' + email : '') + ' angenommen.';
+    else if(mail === 'unklar') p.textContent = 'Ob die Mail angekommen ist, ist unklar. Frag die Person, bevor du den Link erneut verschickst.';
+    else if(mail === 'fehler') p.textContent = 'Die Einladung konnte nicht verschickt werden. Du kannst diesen Link direkt an die Person weitergeben.';
+    else p.textContent = 'Den Link bitte persönlich weitergeben.';
+    box.insertBefore(p, box.querySelector('code'));
+  }
+  return r;
+}; }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm85css'; s.textContent="/* Beta 0.88 · Helferplan */\n.hpl{padding:14px 16px;}\n.hpl-kopf{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}\n.hpl-kopf .trh{margin:0;}\n.hpl-off{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;background:rgba(232,116,31,.14);color:var(--ink);}\n.hpl-off::before{content:\"\";width:7px;height:7px;border-radius:50%;background:#e8741f;}\n.hpl-off.ok{background:rgba(34,197,94,.14);}\n.hpl-off.ok::before{background:#22c55e;}\n.hpl-tage{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:12px 0 4px;padding-bottom:4px;scrollbar-width:none;}\n.hpl-tage::-webkit-scrollbar{display:none;}\n.hpl-tage button{flex:none;min-height:52px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;}\n.hpl-tage button b{display:block;font-size:14px;}\n.hpl-tage button small{display:block;font-size:12px;color:var(--ink2);}\n.hpl-tage button.on{border-color:var(--brand2);box-shadow:inset 0 0 0 1px var(--brand2);}\n.hpl-sp{margin:6px 0 10px;}\n.hpl-mein{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:2px 0;margin-bottom:12px;}\n.hpl-mein summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;}\n.hpl-mein ul{margin:0 0 10px;padding-left:18px;}\n.hpl-mein li small{color:var(--ink2);margin-left:6px;}\n.hpl-g{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px;}\n.hpl-g>h4{margin:0;padding:10px 12px;font-size:14px;font-weight:800;background:var(--surface3);border-bottom:1px solid var(--line);}\n.hpl-g>.note,.hpl-g>p{padding:0 12px;}\n.hpl-a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;}\n.hpl-a+.hpl-a{border-top:1px solid var(--line);}\n.hpl-at b{font-size:15px;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;}\n.hpl-at small{display:block;color:var(--ink2);font-size:12.5px;margin-top:2px;}\n.hpl-n{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:13.5px;color:var(--ink2);}\n.hpl-p{display:inline-flex;align-items:center;gap:2px;}\n.hpl-p.ich{color:var(--ink);font-weight:700;}\n.hpl-p.ok{color:var(--ink);}\n.hpl-p.nein{text-decoration:line-through;}\n.hpl-p button{border:0;background:none;color:var(--ink2);font-size:16px;line-height:1;min-width:40px;min-height:40px;margin:-8px 0;cursor:pointer;border-radius:8px;}\n.hpl-p button:hover{background:var(--surface3);}\n.hpl-frei{color:#fdba74;font-weight:600;}\nhtml[data-theme=\"hell\"] .hpl-frei{color:#c2410c;}\n.hpl-a.leer .hpl-at b{color:var(--ink);}\n.card.hpl .hpl-a .btn.hpl-ein{min-height:44px!important;white-space:nowrap;}\n.hpl .hpl-ein.raus{color:var(--ink2);}\n.hpl-set{border:1px solid var(--line);border-radius:12px;padding:0 12px 12px;}\n.hpl-set summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:800;cursor:pointer;}\n.hpl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin:10px 0;}\n.hpl-form .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2);}\n.hpl-form select,.hpl-form input:not([type=checkbox]),.hpl-wer input{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface3);color:var(--ink);font:inherit;}\n.hpl-wer{display:flex;flex-direction:column;gap:10px;margin-top:12px;}\n.hpl-wer .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2);}\n@media (max-width:560px){ .hpl{padding:12px;} .hpl-a{gap:8px;padding:10px;} .card.hpl .hpl-a .btn.hpl-ein{padding:0 10px!important;} }\n.hpl-wer .chips{display:flex;flex-wrap:wrap;gap:8px;}\n.hpl-wer .pchip{min-height:44px;}\n.hpl-mailst{margin:8px 0;font-weight:600;} .hpl-mailst.ok{color:var(--ink);} .hpl-mailst.warn{color:#fdba74;} html[data-theme=\"hell\"] .hpl-mailst.warn{color:#c2410c;}\n.hpl-sync{margin:4px 0 0;color:var(--ink2);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}\n.card p.hpl-sync.warn{color:#f59e0b!important;} html[data-theme=\"hell\"] .card p.hpl-sync.warn{color:#b45309!important;}\n.hpl-sync .hpl-sk{min-height:40px;}\n"; document.head.appendChild(s); }catch(e){} })();
 /* Beta 0.89 · Planung als Board (Wunsch von Albert, 06.11.2026)
