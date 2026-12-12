@@ -400,7 +400,22 @@ function wege(){
       link:['App im Browser öffnen','./'],ok:null,warten:true,hilfe:'Du bekommst eine Nachricht, sobald der Android-Test startet.'});
   }
   if(vereinsEinstieg&&S.android==='offen'&&S.gruppe){
-    A=[POST,{t:'SVBSC über <em>Google Play.</em>',x:'Nutze für alle Schritte dasselbe Google-Konto. Bist du schon Tester? Dann kannst du direkt zum Play Store.',tun:[],schnell:true,link:['1. Testgruppe öffnen',S.gruppe],ok:null,hilfe:'Tritt zuerst der Google-Gruppe bei. Öffne anschließend den Play-Test und tippe auf „Tester werden“. Danach kannst du SVBSC im Play Store installieren. Melde dich mit deiner bisherigen E-Mail-Adresse an.'}];
+    // Ein Schritt nach dem anderen (0.99.276): Wer gleich zum Play Store springt, sieht dort nur „Nicht gefunden“.
+    A=[POST,{t:'Testgruppe <em>beitreten.</em>',x:'Google braucht das, damit du die App laden darfst.',
+      tun:['Tippe unten auf „Testgruppe öffnen“.','Melde dich mit dem Google-Konto an, das du im Play Store nutzt.','Tippe oben auf „Gruppe beitreten“. Komm danach hierher zurück.'],
+      link:['Testgruppe öffnen',S.gruppe],ok:'Erledigt, weiter',
+      hilfe:'Bist du mit mehreren Google-Konten angemeldet, wähle oben rechts das Konto, das auch dein Play Store nutzt. Bist du schon in der Gruppe, tippe einfach auf „Erledigt, weiter“.'},
+     {t:'Tester <em>werden.</em>',x:'Nimm dasselbe Google-Konto wie eben.',
+      tun:['Tippe unten auf „Testseite öffnen“.','Tippe dort auf „Tester werden“.','Steht dort „Du bist Tester“ oder „You are a tester“, komm hierher zurück.'],
+      link:['Testseite öffnen',S.play_test],ok:'Ich bin Tester, weiter',
+      hilfe:'Zeigt Google „App nicht verfügbar“, ist meist ein anderes Google-Konto aktiv als in der Gruppe. Warte nach dem Beitritt zur Gruppe ein paar Minuten und lade die Testseite neu.'},
+     {t:'App <em>installieren.</em>',x:'Jetzt zeigt dir der Play Store die App.',
+      tun:['Tippe unten auf „Im Play Store öffnen“ und dann auf „Installieren“.','Steht dort „Nicht gefunden“? Prüfe im Play Store oben rechts, ob dasselbe Google-Konto aktiv ist.','Google braucht manchmal 10 bis 15 Minuten. Tippe dann auf „Wiederholen“.'],
+      link:['Im Play Store öffnen',S.play_store],ok:'Ist installiert, weiter',
+      hilfe:'Findet der Play Store die App weiter nicht, schließe ihn ganz und öffne ihn neu. In seltenen Fällen dauert es bis zu einer Stunde.'},
+     {t:'Anmelden und <em>Mitteilungen erlauben.</em>',x:'Fast fertig.',
+      tun:['Öffne die App und melde dich mit deiner E-Mail-Adresse und deinem Passwort an.','Erlaube die Mitteilungen. Darüber kommen Trainingsabfragen, Spiele und Termine.'],
+      link:null,ok:'Fertig, ich bin dabei',hilfe:'Anmeldung klappt nicht? Schreib uns an fussball@sv-moerlenbach.de.'}];
   }
   if(androidWeb()){
     A=[POST,{t:'SVBSC auf dein <em>Handy holen.</em>',x:'Du kannst den Vereinszugang in Chrome als App öffnen.',tun:['Öffne SVBSC in Chrome.','Tippe im Menü auf „Zum Startbildschirm hinzufügen“ oder „App installieren“.','Öffne das Vereinssymbol und melde dich mit deiner bisherigen E-Mail-Adresse an.'],link:['Vereins-App öffnen','./'],ok:'Fertig, ich bin dabei',hilfe:'Die Anmeldung funktioniert auch direkt im Browser.'}];
