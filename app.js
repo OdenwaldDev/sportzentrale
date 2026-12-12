@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.269', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.270', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+{id:'0.99.270',v:'0.99.270',datum:'2026-12-12',titel:'Spielerzugang ohne Prüfcode',kurz:'Neue Spieler gibt die Vereinsleitung mit einem Tipp frei, danach sind sie sofort in der App.',punkte:[{ic:'i',t:'Die Leitung sieht den Namen, wählt den Kaderplatz und tippt auf Freigeben. Der Spieler wird dann automatisch angemeldet.'}]},
   {id:'0.99.269',v:'0.99.269',datum:'2026-12-12',titel:'Dein Spielerzugang',kurz:'Wähle dein Passwort beim Anmelden. Sobald dich die Vereinsleitung freigibt, bekommst du eine Mitteilung auf dein Handy.'},
   {id:'0.99.268',v:'0.99.268',datum:'2026-12-12',titel:'Die Zeltkasse nimmt PayPal',kurz:'Am Verkaufsstand kann der Kunde jetzt per QR-Code bezahlen.',punkte:[{ic:'i',t:'Du wählst PayPal, der Kunde scannt den Code mit der Handykamera und zahlt genau den Betrag. Trinkgeld lässt sich dazuwählen.'}]},
   {id:'0.99.266',v:'0.99.266',datum:'2026-12-12',titel:'Der Laufclub auf der Startseite der Leitung',kurz:'Tippe auf die Mannschaftskilometer, um den Club zu öffnen.',punkte:[{ic:'i',r:'admin',t:'Auf Start siehst du den aktuellen Kilometerstand. Im Club findest du den Teamtreff und unter Leitung die Verwaltung.'}]},

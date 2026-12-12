@@ -1,119 +1,144 @@
 (async function(){
 'use strict';
-const $=id=>document.getElementById(id), cfg=window.SPIELERSTART_CFG, schluessel='svbc_spielerstart_1';
+const $=id=>document.getElementById(id), cfg=window.SPIELERSTART_CFG, schluessel='svbc_spielerstart_1', zugangsschluessel='svbc_spielerstart_zugang';
 const sb=window.supabase.createClient(cfg.url,cfg.anon,{auth:{storageKey:'svbc-auth',detectSessionInUrl:false}});
 const fehler=t=>{$('fehler').textContent=t||'';};
 const element=(tag,inhalt)=>{const el=document.createElement(tag);el.textContent=inhalt;return el;};
 function lesen(key,storage=localStorage){try{return JSON.parse(storage.getItem(key));}catch{return null;}}
 function aufrufen(aktion,daten={}){
-  return fetch(cfg.url+'/functions/v1/admin-users',{method:'POST',headers:{apikey:cfg.anon,Authorization:'Bearer '+cfg.anon,'Content-Type':'application/json'},
-    body:JSON.stringify({action:'spielerstart_'+aktion,...daten}),signal:AbortSignal.timeout(25000)}).then(async r=>{
-      const j=await r.json();if(!r.ok)throw Error(j.error||'Bitte versuche es erneut.');return j;});
+return fetch(cfg.url+'/functions/v1/admin-users',{method:'POST',headers:{apikey:cfg.anon,Authorization:'Bearer '+cfg.anon,'Content-Type':'application/json'},
+body:JSON.stringify({action:'spielerstart_'+aktion,...daten}),signal:AbortSignal.timeout(25000)}).then(async r=>{
+const j=await r.json();if(!r.ok)throw Error(j.error||'Bitte versuche es erneut.');return j;});
 }
 function frist(arbeit){let timer;return Promise.race([arbeit,new Promise((_,no)=>{timer=setTimeout(()=>no(Error('Das Handy hat die Mitteilungen noch nicht eingerichtet. Bitte versuche es erneut.')),12000);})]).finally(()=>clearTimeout(timer));}
 async function push(){
-  const cap=window.Capacitor,P=cap?.Plugins?.PushNotifications;
-  if(cap?.isNativePlatform?.()&&P){
-    const status=await P.requestPermissions();
-    if(status.receive!=='granted') throw Error('Erlaube Mitteilungen in den App-Einstellungen und versuche es erneut.');
-    const handles=[];
-    try{
-      return await frist(new Promise((ja,nein)=>{(async()=>{
-        handles.push(await P.addListener('registration',t=>ja({art:cap.getPlatform(),token:t.value})));
-        handles.push(await P.addListener('registrationError',()=>nein(Error('Das Handy konnte sich nicht für Mitteilungen anmelden.'))));
-        await P.register();
-      })().catch(nein);}));
-    }finally{for(const h of handles)await h.remove();}
-  }
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)
-    throw Error('Öffne die Vereins-App auf deinem Handy. Auf dem iPhone in Safari „Teilen“ und „Zum Home-Bildschirm“ wählen. Öffne danach das neue App-Symbol.');
-  const erlaubt=await Notification.requestPermission();
-  if(erlaubt!=='granted')throw Error('Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen für diese App und kehre hierher zurück.');
-  await navigator.serviceWorker.register('./sw.js');const reg=await frist(navigator.serviceWorker.ready);
-  let abo=await reg.pushManager.getSubscription();
-  if(!abo){const {pub}=await aufrufen('schluessel');const bytes=Uint8Array.from(atob(pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    abo=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});}
-  const j=abo.toJSON();return {art:'web',endpoint:j.endpoint,...j.keys};
+const cap=window.Capacitor,P=cap?.Plugins?.PushNotifications;
+if(cap?.isNativePlatform?.()&&P){
+const status=await P.requestPermissions();
+if(status.receive!=='granted') throw Error('Erlaube Mitteilungen in den App-Einstellungen und versuche es erneut.');
+const handles=[];
+try{
+return await frist(new Promise((ja,nein)=>{(async()=>{
+handles.push(await P.addListener('registration',t=>ja({art:cap.getPlatform(),token:t.value})));
+handles.push(await P.addListener('registrationError',()=>nein(Error('Das Handy konnte sich nicht für Mitteilungen anmelden.'))));
+await P.register();
+})().catch(nein);}));
+}finally{for(const h of handles)await h.remove();}
 }
-let beleg=lesen(schluessel),timer;
+if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)
+throw Error('Öffne die Vereins-App auf deinem Handy. Auf dem iPhone in Safari „Teilen“ und „Zum Home-Bildschirm“ wählen. Öffne danach das neue App-Symbol.');
+const erlaubt=await Notification.requestPermission();
+if(erlaubt!=='granted')throw Error('Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen für diese App und kehre hierher zurück.');
+await navigator.serviceWorker.register('./sw.js');const reg=await frist(navigator.serviceWorker.ready);
+let abo=await reg.pushManager.getSubscription();
+if(!abo){const {pub}=await aufrufen('schluessel');const bytes=Uint8Array.from(atob(pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+abo=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});}
+const j=abo.toJSON();return {art:'web',endpoint:j.endpoint,...j.keys};
+}
+let beleg=lesen(schluessel),timer,anmeldeLauf=false;
 function speichern(b){localStorage.setItem(schluessel,JSON.stringify(b));beleg=b;}
 function ansicht(id){for(const x of ['antrag','warten','leitung','installation'])$(x).hidden=x!==id;}
+const FREI_TEXT='Melde dich jetzt mit deiner E-Mail und deinem selbst gewählten Passwort an.';
+// Das Passwort liegt nur bis zur Freigabe in diesem Tab (sessionStorage) und wird nach der Anmeldung gelöscht.
+async function selbstAnmelden(){
+const z=lesen(zugangsschluessel,sessionStorage);if(!z?.mail||!z?.pass||anmeldeLauf)return;
+anmeldeLauf=true;$('stand').textContent='Du bist freigegeben. Einen Moment, du wirst angemeldet …';
+try{
+const {error}=await sb.auth.signInWithPassword({email:z.mail,password:z.pass});
+if(error)throw error;
+sessionStorage.removeItem(zugangsschluessel);localStorage.removeItem(schluessel);
+if('caches' in window)await caches.delete('svbc-spielerstart').catch(()=>{});
+location.replace('./');
+}catch{anmeldeLauf=false;$('stand').textContent=FREI_TEXT;}
+}
 async function wartestand(){
-  if(!beleg)return;const j=await aufrufen('stand',{beleg:beleg.beleg});fehler();
-  if(j.stand==='unbekannt'&&!beleg.abgesendet){ansicht('antrag');return;}
-  ansicht('warten');const offen=j.stand==='offen',frei=j.stand==='frei';
-  $('titel').textContent=offen?'Dein Antrag ist da':frei?'Du bist freigeschaltet':j.stand==='abgelehnt'?'Dein Antrag wurde abgelehnt':'Dein Antrag ist abgelaufen';
-  $('stand').textContent=offen?'Bitte warte noch auf die Freigabe. Du kannst die App schließen.':frei?'Melde dich jetzt mit deiner E-Mail und deinem selbst gewählten Passwort an.':'Melde dich bei der Vereinsleitung, wenn du Fragen dazu hast.';
-  $('pruefcode').hidden=!offen;$('code').textContent=beleg.code;$('aktualisieren').hidden=!offen;$('anmelden').hidden=!frei;
-  clearTimeout(timer);
-  if(offen)timer=setTimeout(()=>{if(!document.hidden)wartestand().catch(()=>fehler('Der Stand konnte nicht aktualisiert werden.'));},15000);
-  else if(!frei){$('aktualisieren').hidden=false;$('aktualisieren').textContent='Neue Anfrage';$('aktualisieren').onclick=()=>{localStorage.removeItem(schluessel);location.reload();};}
+if(!beleg)return;const j=await aufrufen('stand',{beleg:beleg.beleg});fehler();
+if(j.stand==='unbekannt'&&!beleg.abgesendet){ansicht('antrag');return;}
+ansicht('warten');const offen=j.stand==='offen',frei=j.stand==='frei';
+$('titel').textContent=offen?'Dein Antrag ist da':frei?'Du bist freigeschaltet':j.stand==='abgelehnt'?'Dein Antrag wurde abgelehnt':'Dein Antrag ist abgelaufen';
+$('stand').textContent=offen?'Die Vereinsleitung prüft deinen Antrag. Lass diese Seite offen, dann wirst du gleich automatisch angemeldet. Du kannst auch die App schließen und über die Mitteilung zurückkehren.':frei?FREI_TEXT:'Melde dich bei der Vereinsleitung, wenn du Fragen dazu hast.';
+$('pruefcode').hidden=!(offen&&beleg.erneuern);$('code').textContent=beleg.code;$('aktualisieren').hidden=!offen;$('anmelden').hidden=!frei;
+clearTimeout(timer);
+if(offen)timer=setTimeout(()=>{if(!document.hidden)wartestand().catch(()=>fehler('Der Stand konnte nicht aktualisiert werden.'));},3000);
+else if(frei)selbstAnmelden();
+else{sessionStorage.removeItem(zugangsschluessel);$('aktualisieren').hidden=false;$('aktualisieren').textContent='Neue Anfrage';$('aktualisieren').onclick=()=>{localStorage.removeItem(schluessel);location.reload();};}
 }
 $('anmelden').onclick=()=>{localStorage.removeItem(schluessel);if('caches' in window)caches.delete('svbc-spielerstart').catch(()=>{});};
 $('aktualisieren').onclick=()=>wartestand().catch(e=>fehler(e.message));
 $('formular').onsubmit=async ev=>{
-  ev.preventDefault();const knopf=$('senden');knopf.disabled=true;fehler();
-  try{
-    if(new TextEncoder().encode($('pass').value).length>72)throw Error('Dein Passwort darf höchstens 72 Bytes lang sein. Bitte kürze es etwas.');
-    const geraet=await push();
-    if(!beleg){const bytes=crypto.getRandomValues(new Uint8Array(32));speichern({beleg:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),
-      code:String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')});}
-    if(geraet.art==='web'){const c=await caches.open('svbc-spielerstart');await c.put(new URL('./__wartend',location.href),new Response('1'));}
-    await aufrufen('anmelden',{beleg:beleg.beleg,code:beleg.code,name:$('name').value,email:$('mail').value,tel:$('tel').value,
-      geb:$('geb').value,team:$('team').value,passwort:$('pass').value,erneuern:$('erneuern').checked,geraet});
-    const einladung=sessionStorage.getItem('svbc_start_einladung');
-    if(einladung){const {error}=await sb.rpc('app_einladung_fertig',{p_token:einladung});if(!error)sessionStorage.removeItem('svbc_start_einladung');}
-    speichern({...beleg,abgesendet:true});$('pass').value='';await wartestand();
-  }catch(e){fehler(e.message||'Die Anfrage ist noch nicht bestätigt. Bitte erneut versuchen.');}finally{knopf.disabled=false;}
+ev.preventDefault();const knopf=$('senden');knopf.disabled=true;fehler();
+try{
+if(new TextEncoder().encode($('pass').value).length>72)throw Error('Dein Passwort darf höchstens 72 Bytes lang sein. Bitte kürze es etwas.');
+const geraet=await push();
+if(!beleg){const bytes=crypto.getRandomValues(new Uint8Array(32));speichern({beleg:Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''),
+code:String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')});}
+if(geraet.art==='web'){const c=await caches.open('svbc-spielerstart');await c.put(new URL('./__wartend',location.href),new Response('1'));}
+await aufrufen('anmelden',{beleg:beleg.beleg,code:beleg.code,name:$('name').value,email:$('mail').value,tel:$('tel').value,
+geb:$('geb').value,team:$('team').value,passwort:$('pass').value,erneuern:$('erneuern').checked,geraet});
+const einladung=sessionStorage.getItem('svbc_start_einladung');
+if(einladung){const {error}=await sb.rpc('app_einladung_fertig',{p_token:einladung});if(!error)sessionStorage.removeItem('svbc_start_einladung');}
+if(!$('erneuern').checked)sessionStorage.setItem(zugangsschluessel,JSON.stringify({mail:$('mail').value.trim(),pass:$('pass').value}));
+speichern({...beleg,abgesendet:true,erneuern:$('erneuern').checked});$('pass').value='';await wartestand();
+}catch(e){fehler(e.message||'Die Anfrage ist noch nicht bestätigt. Bitte erneut versuchen.');}finally{knopf.disabled=false;}
 };
+const klein=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+function kaderVorschlag(a,kader){
+if(a.spieler)return a.spieler;
+const w=klein(a.name);if(w.length<2)return '';
+const treffer=kader.filter(k=>{const n=klein(k.name);return w.every(x=>n.includes(x));});
+return treffer.length===1?treffer[0].id:'';
+}
 async function verwaltung(){
-  ansicht('leitung');
-  const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Error('Öffne diese Seite aus deinem angemeldeten Leitungskonto.');
-  const liste=$('liste');liste.replaceChildren();
-  if(!data.anfragen.length)liste.append(element('p','Alle Spieleranfragen sind bearbeitet.'));
-  for(const a of data.anfragen){
-    const karte=element('article','');karte.append(element('h2',a.name),element('p',[a.team,a.email,a.tel,a.geb].join(' · ')));
-    const auswahl=element('select','');auswahl.setAttribute('aria-label','Kaderplatz für '+a.name);auswahl.append(new Option('Kaderplatz auswählen',''));
-    for(const k of data.kader)auswahl.append(new Option(k.name+' · '+k.team,k.id));
-    if(a.spieler)auswahl.value=a.spieler;
-    if(!a.erneuern)karte.append(element('p','Gleiche den Code persönlich oder über einen schon bekannten Vereinskontakt mit dem Spieler ab.'));
-    if(a.erneuern)karte.append(element('strong','Passwort erneuern'),element('p','Rufe den Spieler über seine bisherige Nummer '+(a.bisher_tel||'(nicht hinterlegt)')+' an und lass dir den Code nennen.'));
-    const label=element('label','Prüfcode vom Handy des Spielers'),code=element('input','');code.inputMode='numeric';code.maxLength=6;label.append(code);
-    const ok=element('button',a.erneuern?'Passwortwechsel bestätigen':'Spieler freigeben'),nein=element('button','Ablehnen');nein.className='leise';
-    async function entscheiden(annehmen){
-      if(annehmen&&(!auswahl.value||!/^\d{6}$/.test(code.value))){fehler('Wähle den Kaderplatz und gib den sechsstelligen Code vom Spieler ein.');return;}
-      if(!annehmen && nein.dataset.sicher!=='1'){nein.dataset.sicher='1';nein.textContent='Ablehnung bestätigen';return;}
-      ok.disabled=nein.disabled=true;
-      try{const r=await sb.rpc('spielerstart_pruefen',{p_id:a.id,p_spieler:auswahl.value,p_code:code.value,p_annehmen:annehmen});
-        if(r.error)throw Error(r.error.message);fehler(annehmen?'Spieler freigegeben.':'Anfrage abgelehnt.');await verwaltung();}
-      catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{ok.disabled=nein.disabled=false;}
-    }
-    ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,label,ok,document.createTextNode(' '),nein);liste.append(karte);
-  }
+ansicht('leitung');
+const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Error('Öffne diese Seite aus deinem angemeldeten Leitungskonto.');
+const liste=$('liste');liste.replaceChildren();
+if(!data.anfragen.length)liste.append(element('p','Alle Spieleranfragen sind bearbeitet.'));
+for(const a of data.anfragen){
+const karte=element('article','');karte.append(element('h2',a.name),element('p',[a.team,a.email,a.tel,a.geb].join(' · ')));
+const auswahl=element('select','');auswahl.setAttribute('aria-label','Kaderplatz für '+a.name);auswahl.append(new Option('Kaderplatz auswählen',''));
+for(const k of data.kader)auswahl.append(new Option(k.name+' · '+k.team,k.id));
+auswahl.value=kaderVorschlag(a,data.kader);
+if(!a.erneuern)karte.append(element('p','Prüfe, ob Name, Geburtsdatum, Handynummer und Kaderplatz zusammenpassen. Danach wird der Spieler sofort freigeschaltet und angemeldet.'));
+let code=null;
+if(a.erneuern){
+karte.append(element('strong','Passwort erneuern'),element('p','Rufe den Spieler über seine bisherige Nummer '+(a.bisher_tel||'(nicht hinterlegt)')+' an und lass dir den Code nennen.'));
+const label=element('label','Prüfcode vom Handy des Spielers');code=element('input','');code.inputMode='numeric';code.maxLength=6;label.append(code);karte.append(label);
+}
+const ok=element('button',a.erneuern?'Passwortwechsel bestätigen':'Freigeben'),nein=element('button','Ablehnen');nein.className='leise';
+async function entscheiden(annehmen){
+if(annehmen&&(!auswahl.value||(a.erneuern&&!/^\d{6}$/.test(code.value)))){fehler(a.erneuern?'Wähle den Kaderplatz und gib den sechsstelligen Code vom Spieler ein.':'Wähle den passenden Kaderplatz aus.');return;}
+if(!annehmen && nein.dataset.sicher!=='1'){nein.dataset.sicher='1';nein.textContent='Ablehnung bestätigen';return;}
+ok.disabled=nein.disabled=true;
+try{const r=await sb.rpc('spielerstart_pruefen',{p_id:a.id,p_spieler:auswahl.value,p_code:a.erneuern?code.value:null,p_annehmen:annehmen});
+if(r.error)throw Error(r.error.message);fehler(annehmen?'Spieler freigegeben.':'Anfrage abgelehnt.');await verwaltung();}
+catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{ok.disabled=nein.disabled=false;}
+}
+ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,ok,document.createTextNode(' '),nein);liste.append(karte);
+}
 }
 try{
-  if(location.hash==='#leitung'){await verwaltung();return;}
-  const kennung=new URLSearchParams(location.hash.slice(1)).get('e')||'';
-  const gueltig=x=>/^[0-9a-f]{20,80}$/.test(x);
-  async function einladen(token){
-    if(!gueltig(token))throw Error('Bitte füge deinen persönlichen Einladungslink ein.');
-    const {data,error}=await sb.rpc('app_einladung_start',{p_token:token});
-    if(error||!data?.ok||data.erledigt||data.art!=='spieler')throw Error('Diese Einladung ist nicht mehr offen. Du kannst direkt mit dem Formular weitermachen.');
-    sessionStorage.setItem('svbc_start_einladung',token);
-    $('name').value=data.name||'';$('team').value=data.team||'';$('transfer').hidden=true;
-  }
-  $('uebernehmen').onclick=async()=>{try{const u=new URL($('einladungslink').value);if(u.origin!==location.origin)throw Error('Bitte verwende die Vereinseinladung.');await einladen(u.searchParams.get('e')||new URLSearchParams(u.hash.slice(1)).get('e'));fehler();}catch(e){fehler(e.message);}};
-  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(!beleg&&ios&&!window.Capacitor?.isNativePlatform?.()&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){ansicht('installation');
-    if(gueltig(kennung)){
-      $('einladung-mitnehmen').hidden=false;
-      $('kopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);fehler('Kopiert. Jetzt kannst du die App installieren.');}catch{fehler('Kopiere den ursprünglichen Einladungslink aus deiner Nachricht.');}};
-    }return;}
-  if(location.hash==='#passwort'){$('erneuern').checked=true;$('erneuern').closest('details').open=true;}
-  $('geb').max=new Date().toISOString().slice(0,10);
-  const vor=lesen('svbc_start_vor',sessionStorage);if(vor){if(vor.einladung)sessionStorage.setItem('svbc_start_einladung',vor.einladung);for(const f of ['name','mail','tel','geb','team'])$(f).value=vor[f]||'';sessionStorage.removeItem('svbc_start_vor');}
-  if(gueltig(kennung)&&!beleg){try{await einladen(kennung);}catch(e){fehler(e.message);}}
-  if(beleg){ansicht('warten');$('titel').textContent='Anfrage wird geladen';await wartestand();}else ansicht('antrag');
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&beleg)wartestand().catch(e=>fehler(e.message));});
+if(location.hash==='#leitung'){await verwaltung();return;}
+const kennung=new URLSearchParams(location.hash.slice(1)).get('e')||'';
+const gueltig=x=>/^[0-9a-f]{20,80}$/.test(x);
+async function einladen(token){
+if(!gueltig(token))throw Error('Bitte füge deinen persönlichen Einladungslink ein.');
+const {data,error}=await sb.rpc('app_einladung_start',{p_token:token});
+if(error||!data?.ok||data.erledigt||data.art!=='spieler')throw Error('Diese Einladung ist nicht mehr offen. Du kannst direkt mit dem Formular weitermachen.');
+sessionStorage.setItem('svbc_start_einladung',token);
+$('name').value=data.name||'';$('team').value=data.team||'';$('transfer').hidden=true;
+}
+$('uebernehmen').onclick=async()=>{try{const u=new URL($('einladungslink').value);if(u.origin!==location.origin)throw Error('Bitte verwende die Vereinseinladung.');await einladen(u.searchParams.get('e')||new URLSearchParams(u.hash.slice(1)).get('e'));fehler();}catch(e){fehler(e.message);}};
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!beleg&&ios&&!window.Capacitor?.isNativePlatform?.()&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone){ansicht('installation');
+if(gueltig(kennung)){
+$('einladung-mitnehmen').hidden=false;
+$('kopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);fehler('Kopiert. Jetzt kannst du die App installieren.');}catch{fehler('Kopiere den ursprünglichen Einladungslink aus deiner Nachricht.');}};
+}return;}
+if(location.hash==='#passwort'){$('erneuern').checked=true;$('erneuern').closest('details').open=true;}
+$('geb').max=new Date().toISOString().slice(0,10);
+const vor=lesen('svbc_start_vor',sessionStorage);if(vor){if(vor.einladung)sessionStorage.setItem('svbc_start_einladung',vor.einladung);for(const f of ['name','mail','tel','geb','team'])$(f).value=vor[f]||'';sessionStorage.removeItem('svbc_start_vor');}
+if(gueltig(kennung)&&!beleg){try{await einladen(kennung);}catch(e){fehler(e.message);}}
+if(beleg){ansicht('warten');$('titel').textContent='Anfrage wird geladen';await wartestand();}else ansicht('antrag');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&beleg)wartestand().catch(e=>fehler(e.message));});
 }catch(e){fehler(e.message);}
 })();
