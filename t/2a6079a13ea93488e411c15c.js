@@ -12,7 +12,11 @@
     const upgrade='Aktualisiere die Vereins-App, um Trainings sicher mit deinem Konto zu verbinden.';
     if(typeof plugin.accountWorkouts!=='function')throw new Error(upgrade);
     try{return await plugin.accountWorkouts(options);}
-    catch(e){if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);throw e;}
+    catch(e){
+      if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);
+      if(/Uhrenimport braucht Android 14/.test(e?.message||''))throw new Error('Für den Uhrenabgleich brauchst du Android 14 oder neuer. Du kannst deinen Lauf mit Handy-GPS aufzeichnen.');
+      throw e;
+    }
   }
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
@@ -50,7 +54,7 @@
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Fehlt ein Lauf, prüfe die Trainingsfreigabe in Apple Health oder Health Connect.')+'</p>'+entries+
+    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       const chosen=runs.filter((r,i)=>selected['training'+i]);
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
@@ -149,7 +153,7 @@
     }
     if(dlg?.open&&d?.id===id&&viewOwner===uid&&d.teilnahme&&(!member||d.mitglied_seit!==member)){
       for(const sub of dlg.querySelectorAll('dialog[open]'))sub.close();
-      forgetFix();lastReceipt=null;
+      fixMessage='';lastReceipt=null;
       if(typeof P696Live!=='undefined')P696Live.bind(dlg,{id,pack:false});
     }
     await T.reconcile(uid,id,member||null);
@@ -195,7 +199,7 @@
     if(!isCurrent())return;
     await gemeinsamLaden(next).catch(()=>{});
     if(!isCurrent())return;
-    if(d?.id!==next.id)forgetFix();
+    if(d?.id!==next.id)fixMessage='';
     d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
@@ -213,8 +217,8 @@
         return;
       }
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
-      if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'||cmd==='laufimport'){
-        tab=cmd==='tab'?id:cmd==='laufimport'?'lauf':'locker';if(cmd==='laufimport')source='uhr';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
+      if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'){
+        tab=cmd==='tab'?id:'locker';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
         monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
         if(tab==='admin'||(!offline&&week?.woche&&week.woche!==monday.toISOString().slice(0,10)))await refresh();
@@ -230,8 +234,6 @@
         week=state;rememberStand(uid);render();
         Array.from(dlg.querySelectorAll('[data-go]')).find(el=>el.dataset.go===btn.dataset.go)?.focus({preventScroll:true});return;
       }
-      if(cmd==='quelle'){if(T.state().run)return;source=id;forgetFix();notice='';render();dlg.querySelector('.p696-source [aria-pressed=true]')?.focus({preventScroll:true});return;}
-      if(cmd==='standort'){checkLocation();return;}
       if(cmd==='laufeintrag'){
         tab='profil';notice='';render();
         const row=Array.from(dlg.querySelectorAll('[data-run-id]')).find(el=>el.dataset.runId===id);
@@ -249,22 +251,24 @@
       if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
       if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
         try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
-        catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}}
+        catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
       if(cmd==='start'){
-        if(fixPending)return;
-        msg('');
+        if(!activePeriod(d))throw new Error('Öffne die aktive Challenge und tritt ihr zuerst bei.');
         const seq=openGeneration,uid=me(),challenge=d;
-        forgetFix();
-        if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')){
-          btn.textContent='Standort wird geprüft …';
-          try{await T.position();}catch(error){
-            if(seq===openGeneration&&me()===uid&&dlg.open){if(T.state().run)msg(error.message);else fixMessage=error.message;render();}
-            return;
-          }
-          if(!dlg.open||seq!==openGeneration||me()!==uid)return;
+        const aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===challenge.id&&d?.mitglied_seit===challenge.mitglied_seit;
+        gpsPending=seq;tab='lauf';fixMessage='Standort wird gesucht …';msg('');render();
+        try{
+          if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation'))await T.position();
+          if(!aktuell())return;
+          fixMessage='';
+          await T.start(challenge,{hear:!!inputCache.get('hoeren'),vibrate:!!inputCache.get('vibrieren')});
+        }catch(error){
+          if(aktuell()){fixMessage=error.message;if(T.state().run)msg(error.message);}
+          return;
+        }finally{
+          if(gpsPending===seq)gpsPending=0;
+          if(aktuell()){render();live();}
         }
-        if(!T.state().run)for(let i=3;i>0;i--){btn.textContent=String(i);await new Promise(r=>setTimeout(r,1000));if(!dlg.open||seq!==openGeneration||me()!==uid)return;}
-        await T.start(challenge,{hear:!!f.hoeren,vibrate:!!f.vibrieren});
       }
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
@@ -279,22 +283,19 @@
           if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
         },'Löschen');return;
       }
-      if(cmd==='health'){await health();return;}
-      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Automatischer Import ausgeschaltet.');render();return;}
-      if(cmd==='band'){await band();return;}
-      if(cmd==='datei'){const file=dlg.querySelector('[name=datei]').files[0];if(!file||file.size>3000000)throw new Error('Bitte eine Datei bis 3 MB wählen.');
-        const uid=me(),challenge=d.id,data=E.parseFile(await file.text());
-        const take=async indoor=>{
-          await T.enqueue(challenge,{...data,indoor},uid);
-          lastReceipt={owner:uid,c:challenge,source:data.quelle,start:data.beginn};msg('Trainingsdatei übernommen.');
-        };
-        if(data.indoor===null){
-          sheet('Wo bist du gelaufen?','<p>Die TCX-Datei enthält Zeit und Distanz. Vor dem Übertragen fehlt noch der Trainingsort.</p>'+
-            select('Trainingsort','ort',[['','Bitte auswählen'],['indoor','Indoor / Laufband'],['outdoor','Outdoor']],''),
-            async choice=>{if(!['indoor','outdoor'].includes(choice.ort))throw new Error('Wähle Indoor oder Outdoor aus.');await take(choice.ort==='indoor');},'Training übernehmen');return;
-        }
-        await take(data.indoor);
+      if(cmd==='uhrverbinden'){
+        const uid=me(),c=d.id,mitglied=d.mitglied_seit,seq=openGeneration,jetzt=Date.now();
+        const plugin=T.bridge('Project696Health');
+        if(!plugin||!d.teilnahme||!d.darf||!mitglied)throw new Error('Öffne die Vereins-App mit deiner aktiven Teilnahme.');
+        const ende=Math.floor(jetzt/1000);
+        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid});
+        if(seq!==openGeneration||!dlg.open||uid!==me()||d?.id!==c||d.mitglied_seit!==mitglied)return;
+        localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:mitglied,since:jetzt,seen:[]}));
+        msg('Uhrenabgleich eingeschaltet. Freigegebene Läufe kommen beim Öffnen des Laufclubs an.');render();return;
       }
+      if(cmd==='health'){await health();return;}
+      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Uhrenabgleich ausgeschaltet.');render();return;}
+      if(cmd==='band'){await band();return;}
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
       if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
       if(cmd==='reagiere')await act('reaktion',{id,wert:extra});
@@ -383,13 +384,13 @@
       }
       await refresh();
     }catch(error){msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
-    finally{busy=false;btn.disabled=false;if(cmd==='start'&&btn.isConnected)btn.textContent=T.state().run?'Fortsetzen':'GPS-Lauf starten';}
+    finally{busy=false;btn.disabled=false;}
   }
   function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',()=>{stopLesefeed();forgetFix();if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
@@ -401,7 +402,7 @@
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
     dlg.querySelector('button').onclick=()=>dlg.close();
-    forgetFix();notice='';tab=initialTab;month='';source='gps';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
       const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
@@ -501,7 +502,7 @@
     const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();
     if(lastReceipt?.owner===uid)lastReceipt=null;
     if(viewOwner===uid){
-      openGeneration++;tabGeneration++;viewOwner=null;forgetFix();inputCache.clear();
+      openGeneration++;tabGeneration++;viewOwner=null;fixMessage='';inputCache.clear();
       if(typeof P696Live!=='undefined'&&dlg)P696Live.bind(dlg,{pack:false});
       for(const sub of dlg?.querySelectorAll('dialog[open]')||[])sub.close();
       dlg?.close();dlg?.replaceChildren();d=null;week=null;locker=null;scores={};admin=null;photos={};season={};queue=[];

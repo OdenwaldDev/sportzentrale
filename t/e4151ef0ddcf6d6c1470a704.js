@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.279',v:'0.99.279',datum:'2026-12-12',titel:'Mit GPS loslaufen',kurz:'Starte deinen Lauf direkt im Club. Eine kompatible Sportuhr kannst du im Profil verbinden.',punkte:[{ic:'i',t:'Beim Start fragt dein Handy nach dem Standort. Neue Uhrenläufe lassen sich beim Öffnen abgleichen.'}]},
 {id:'0.99.278',v:'0.99.278',datum:'2026-12-12',titel:'Klarer Hinweis bei der Anmeldung',kurz:'Stimmt bei der Anmeldung etwas nicht, steht jetzt dabei, wie Spieler ohne Passwort in die App kommen.',punkte:[{ic:'i',t:'Spieler nutzen „Als Spieler anmelden“ oder ihren persönlichen Zugangslink.'}]},
 {id:'0.99.277',v:'0.99.277',datum:'2026-12-12',titel:'Mitteilungen gehören dazu',kurz:'Sind die Mitteilungen aus, erinnert die App jetzt bei jedem Start daran. Darüber kommen Trainingsabfragen, Spiele und Termine.',punkte:[{ic:'i',t:'Ein Tipp auf „Einschalten“ genügt.'}]},
 {id:'0.99.276',v:'0.99.276',datum:'2026-12-12',titel:'Android-App in vier Schritten',kurz:'Die Anleitung für die App aus Google Play zeigt jetzt immer nur einen Schritt: Testgruppe, Tester werden, installieren, anmelden.',punkte:[{ic:'i',t:'Bei „Nicht gefunden“ im Play Store steht direkt dabei, was zu tun ist.'}]},

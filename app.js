@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.278', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.279', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.279',v:'0.99.279',datum:'2026-12-12',titel:'Mit GPS loslaufen',kurz:'Starte deinen Lauf direkt im Club. Eine kompatible Sportuhr kannst du im Profil verbinden.',punkte:[{ic:'i',t:'Beim Start fragt dein Handy nach dem Standort. Neue Uhrenläufe lassen sich beim Öffnen abgleichen.'}]},
 {id:'0.99.278',v:'0.99.278',datum:'2026-12-12',titel:'Klarer Hinweis bei der Anmeldung',kurz:'Stimmt bei der Anmeldung etwas nicht, steht jetzt dabei, wie Spieler ohne Passwort in die App kommen.',punkte:[{ic:'i',t:'Spieler nutzen „Als Spieler anmelden“ oder ihren persönlichen Zugangslink.'}]},
 {id:'0.99.277',v:'0.99.277',datum:'2026-12-12',titel:'Mitteilungen gehören dazu',kurz:'Sind die Mitteilungen aus, erinnert die App jetzt bei jedem Start daran. Darüber kommen Trainingsabfragen, Spiele und Termine.',punkte:[{ic:'i',t:'Ein Tipp auf „Einschalten“ genügt.'}]},
 {id:'0.99.276',v:'0.99.276',datum:'2026-12-12',titel:'Android-App in vier Schritten',kurz:'Die Anleitung für die App aus Google Play zeigt jetzt immer nur einen Schritt: Testgruppe, Tester werden, installieren, anmelden.',punkte:[{ic:'i',t:'Bei „Nicht gefunden“ im Play Store steht direkt dabei, was zu tun ist.'}]},
@@ -52439,37 +52440,7 @@ const P696Engine = (() => {
     if(!(flags&4)||i+3>v.byteLength)return null;
     return {m:v.getUint8(i)+256*v.getUint8(i+1)+65536*v.getUint8(i+2),speed};
   }
-  function parseFile(xml) {
-    const doc=new DOMParser().parseFromString(xml,'application/xml');
-    if(doc.querySelector('parsererror') || /<!DOCTYPE/i.test(xml)) throw new Error('Ungültige Trainingsdatei.');
-    if(/strava/i.test(xml)) throw new Error('Dieser Anbieter erlaubt die Weitergabe an eine Vereinsrangliste nicht.');
-    const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS('*',tag));
-    const val=(root,tag)=>nodes(root,tag)[0]?.textContent?.trim()||'';
-    const tcx=doc.documentElement.localName==='TrainingCenterDatabase';
-    if(!tcx && doc.documentElement.localName!=='gpx')throw new Error('Bitte eine GPX- oder TCX-Datei wählen.');
-    const sessions=nodes(doc,tcx?'Activity':'trk');
-    if(sessions.length!==1)throw new Error('Bitte genau einen aufgezeichneten Lauf auswählen.');
-    const session=sessions[0], sport=tcx?session.getAttribute('Sport'):val(session,'type');
-    if(!/^(run|running|jogging|treadmill([ _]running)?)$/i.test(sport||''))throw new Error('In der Datei ist kein Lauf als Sportart angegeben.');
-    const points=[];
-    for(const [i,t] of nodes(session,tcx?'Track':'trkseg').entries()){
-      for(const row of nodes(t,tcx?'Trackpoint':'trkpt')){
-        const lat=tcx?val(row,'LatitudeDegrees'):row.getAttribute('lat'), lon=tcx?val(row,'LongitudeDegrees'):row.getAttribute('lon');
-        if(!lat||!lon)continue;
-        const p=point(Number(lat),Number(lon),15,Date.parse(val(row,tcx?'Time':'time')),i);
-        if(!p)throw new Error('Mindestens ein Messpunkt ist unlesbar.'); points.push(p);
-      }
-    }
-    const source=tcx?'tcx':'gpx';
-    if(points.length>1)return {quelle:source,sport:'running',indoor:false,beginn:new Date(points[0][0]*1000).toISOString(),ende:new Date(points.at(-1)[0]*1000).toISOString(),punkte:points};
-    if(!tcx)throw new Error('Die Datei enthält keine Strecke.');
-    const laps=nodes(session,'Lap'); let m=0,sec=0,end=0;
-    for(const lap of laps){const d=Number(val(lap,'DistanceMeters')),s=Number(val(lap,'TotalTimeSeconds'));m+=d;sec+=s;end=Math.max(end,Date.parse(lap.getAttribute('StartTime'))+s*1000);}
-    const beg=Date.parse(laps[0]?.getAttribute('StartTime'));
-    if(!Number.isFinite(beg+end)||sec<1||m<1)throw new Error('Zeit und Distanz der Trainingseinheit fehlen.');
-    return {quelle:source,sport:'running',indoor:/^treadmill/i.test(sport)?true:null,beginn:new Date(beg).toISOString(),ende:new Date(end).toISOString(),meter:Math.round(m),sekunden:Math.round(sec)};
-  }
-  return {distance,segment,metrics,make,point,list,put,remove,mapPath,ftms,parseFile};
+  return {distance,segment,metrics,make,point,list,put,remove,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
@@ -52692,7 +52663,7 @@ const P696Tracker = (() => {
           }catch(e){
             const key=membershipKey(uid,row.c);
             if(uid!==owner()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
-            row.error=e.message;if(e.code==='23P01')row.phase='conflict';await E.put(row);
+            row.error=e.message;if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
           }
         }
       }while(syncAgain&&owner()===uid);
@@ -52719,7 +52690,7 @@ const P696Devices = (() => {
     if(/disabled|turned off|powered off|not enabled/i.test(detail))
       return 'Bluetooth ist ausgeschaltet. Schalte es am Handy ein und versuche es erneut.';
     if(error?.name==='NotSupportedError'||/not available|not supported/i.test(detail))
-      return 'Bluetooth steht hier nicht zur Verfügung. Du kannst unter „Sportuhr“ eine Trainingsdatei importieren.';
+      return 'Bluetooth steht auf diesem Gerät nicht zur Verfügung. Du kannst deinen Lauf mit dem Handy-GPS aufzeichnen.';
     return 'Kein FTMS-Laufband verbunden. Schalte das Laufband ein, bleib in seiner Nähe und versuche es erneut.';
   }
   async function connect(onValue,onDisconnect){
@@ -53442,7 +53413,7 @@ const P696 = (() => {
   const weekTitles={runs:'Die zweite Runde',meters:'Zwölf für den Club',days:'Dranbleiben'};
   const weekKinds={trail:'Kartenfarbe',boost:'Laufbooster',patch:'Profilabzeichen'};
   const weekEffects={trail:'Färbt deine Laufspur auf der Karte.',boost:'Einmal 4 zusätzliche XP für den nächsten bestätigten Lauf.',patch:'Zeigt dein Abzeichen für drei Lauftage im Profil.'};
-  let week=null,source='gps',course=0,startFix=null,fixMessage='',fixRequest=0,fixPending=false;
+  let week=null,course=0,fixMessage='',gpsPending=0;
   const role=()=>typeof svRole==='function'?svRole():window.__SVBC_USER?.role;
   const clubBesuch=()=>role()==='admin'&&d?.admin===true&&!d.teilnahme;
   const me=()=>T.owner();const verify=r=>r.status==='verified';
@@ -53653,13 +53624,13 @@ const P696 = (() => {
     if(!d.teilnahme){
       if(clubBesuch()){
         h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>')+rewards()+
-          '<div class="p696-actions">'+action('tab/puls','Zum Teamtreff',true)+action('tab/profil','Mein Laufprofil')+'</div>';
+          '<div class="p696-actions">'+(d.darf&&Date.now()<Date.parse(d.ende)?action('tab/lauf','Zum Laufstart',true):'')+action('tab/puls','Zum Teamtreff')+action('tab/profil','Mein Laufprofil')+'</div>';
         return h;
       }
       h+=beitritt();
       return h;
     }
-    const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):activePeriod(d)?action('tab/lauf','Lauf aufzeichnen',true):Date.now()>Date.parse(d.ende)?action('laufimport','Training importieren',true):action('tab/lauf','Zur Startlinie',true);
+    const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):activePeriod(d)?action('start','GPS aktivieren und loslaufen',true):Date.now()>Date.parse(d.ende)?action('tab/profil','Meine Läufe ansehen',true):action('tab/lauf','Zur Startlinie',true);
     h+='<div class="p696-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)?action('tab/pack','Gemeinsam laufen'):'')+'</div>'+personalWeek()+weekChart()+
       '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat('<span data-laufrest>'+remaining+'</span>','km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
     h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
@@ -53674,7 +53645,7 @@ const P696 = (() => {
   }
   function clubEinstieg(id){
     const titel={lauf:'Dein Lauf',locker:'The Locker',profil:window.__SVBC_USER?.name||'Mein Laufprofil'};
-    const text={lauf:'Hier kannst du nach deinem Beitritt GPS, Sportuhr oder Laufband auswählen.',
+    const text={lauf:'Nach dem Beitritt kannst du deinen ersten GPS-Lauf starten. Deine Sportuhr richtest du im Profil ein.',
       locker:'Mit deiner Teilnahme starten die Wochenaufgaben und deine Sammlung.',
       profil:'Nach deinem Beitritt kannst du im Club kommentieren und andere anfeuern. Einen Lauf brauchst du dafür nicht.'};
     let angebot=beitritt();
@@ -53685,11 +53656,6 @@ const P696 = (() => {
   function runMap(points,options={}){
     return window.P696RunMap?.render(points,{theme:'dark',height:218,trackColor:trailColor(),...options})||'';
   }
-  function sourcePicker(){
-    const choices=[['gps','Handy-GPS'],['uhr','Sportuhr'],...(activePeriod(d)?[['band','Laufband']]:[])];
-    if(!choices.some(([id])=>id===source))source='gps';
-    return '<div class="p696-source" role="group" aria-label="Laufquelle">'+choices.map(([id,label])=>'<button type="button" aria-pressed="'+(source===id)+'" data-go="quelle/'+id+'">'+label+'</button>').join('')+'</div>';
-  }
   function courseGuide(){
     const routes=window.P696RunMap?.routes;
     if(!routes?.length)return '';
@@ -53698,39 +53664,34 @@ const P696 = (() => {
       select('Strecke ansehen','strecke',routes.map((r,i)=>[i,r.title+' · '+km(r.meters)+' km']),course)+
       '<div class="p696-map-frame" id="p696course">'+runMap(route.points)+'</div></details>';
   }
+  function uhrQuellen(){
+    const os=window.Capacitor?.getPlatform?.();
+    if(os==='ios')return 'Apple Health liefert Läufe, die mit der Apple Watch aufgezeichnet wurden.';
+    if(os==='android')return 'Health Connect unterstützt hier Lauftrainings aus Samsung Health, Fitbit und Google Fit.';
+    return 'Unterstützt werden die Apple Watch auf dem iPhone sowie Samsung Health, Fitbit und Google Fit über Health Connect ab Android 14.';
+  }
   function gpsSetup(){
     const native=T.bridge('Project696Gps')||T.bridge('BackgroundGeolocation');
-    const canCheck=!native&&typeof navigator.geolocation?.getCurrentPosition==='function';
-    const text=native?'Während der Aufzeichnung kann dein Gerät auch bei gesperrtem Display messen.':'Lass die App und das Display beim Laufen geöffnet. Im Hintergrund pausiert der Browser.';
-    const map=startFix?'<div class="p696-map-frame">'+runMap([startFix],{live:true})+'</div>':'';
-    return '<section class="p696-start-card"><div class="p696-kicker">GPS einrichten</div><h3>'+ (startFix?'Startpunkt gefunden':'Dein Startpunkt')+'</h3>'+
-      '<p>'+esc(native?'Beim ersten Lauf fragt dein Handy nach dem genauen Standort. Die Wertung beginnt mit dem ersten GPS-Punkt.':canCheck?'Die App braucht deinen genauen Standort. Mit „Standort prüfen“ kannst du den Empfang testen, bevor du losläufst.':'Dieses Gerät stellt kein GPS bereit. Über „Sportuhr“ kannst du eine Trainingsdatei importieren.')+'</p>'+
-      '<div id="p696fix" role="status">'+esc(fixMessage)+'</div>'+map+'<div class="p696-actions">'+
-      (!startFix&&canCheck?'<button type="button" class="p696-btn primary" data-go="standort" '+(fixPending?'disabled':'')+'>'+(fixPending?'Standort wird gesucht …':'Standort prüfen')+'</button>':'')+
-      (canCheck||native?action('start','GPS-Lauf starten',!!startFix||!!native):'')+'</div>'+(canCheck||native?'<small>'+esc(text)+'</small>':'')+'</section>'+courseGuide();
+    const gps=!!native||typeof navigator.geolocation?.watchPosition==='function'&&typeof navigator.geolocation?.getCurrentPosition==='function';
+    return '<section class="p696-start-card"><h3>Mit dem Handy laufen</h3>'+
+      (gps?(gpsPending===openGeneration?'<button type="button" class="p696-btn primary" disabled>Standort wird gesucht …</button>':action('start','GPS aktivieren und loslaufen',true))+
+        '<small>'+ (native?'Erlaube den genauen Standort, wenn dein Handy danach fragt.':'Lass die App beim Laufen sichtbar und das Display an.')+'</small>':
+        '<p>Dieses Gerät stellt keinen Standort bereit. Öffne den Laufclub auf deinem Handy.</p>')+
+      '<p id="p696fix" role="status">'+esc(fixMessage)+'</p></section>';
   }
-  function devicesForSource(){
-    if(source==='band')return section('Bluetooth-Laufband',P696Devices.available()?
-      '<p>Schalte Bluetooth und das Laufband ein. Tippe auf „Laufband verbinden“, erlaube den Gerätezugriff und wähle dein Laufband. Es muss Distanz über FTMS übertragen.</p>'+action('band','Laufband verbinden',true):
-      '<p>In dieser App-Version oder diesem Browser ist die Bluetooth-Kopplung nicht verfügbar. Hast du das Training mit der Uhr aufgezeichnet, kannst du es als GPX- oder TCX-Datei importieren.</p>'+action('quelle/uhr','Zum Dateiimport',true));
-    return section('Lauf von der Uhr','<p>'+(T.bridge('Project696Health')?'Synchronisiere deine Uhr zuerst mit Apple Health oder Health Connect. Beim ersten Import gibst du der Vereins-App Lesezugriff auf deine Lauftrainings.':'Exportiere das Lauftraining aus deiner Uhren-App als GPX- oder TCX-Datei und wähle es hier aus.')+'</p>'+
-      (T.bridge('Project696Health')?action('health','Läufe von der Uhr holen',true)+(autoOption(me(),d.id)?action('autoaus','Automatischen Uhrenimport ausschalten'):''):'')+
-      '<label>Eigene Trainingsdatei (GPX oder TCX)<input type="file" name="datei" accept=".gpx,.tcx"></label>'+action('datei','Trainingsdatei übernehmen'));
+  function uhrEinstellung(){
+    const plugin=T.bridge('Project696Health');
+    if(!plugin)return '<p>'+uhrQuellen()+' Dafür brauchst du eine Vereins-App mit Uhrenanbindung.</p>';
+    const aktiv=!!autoOption(me(),d.id);
+    const vorbei=Date.now()>=Date.parse(d.ende);
+    let knoepfe=aktiv||vorbei?action('health','Frühere Läufe auswählen'):action('uhrverbinden','Sportuhr verbinden',true);
+    if(aktiv)knoepfe+=action('autoaus','Uhrenabgleich ausschalten');
+    return '<p>'+uhrQuellen()+'</p>'+(aktiv&&!vorbei?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
-  async function checkLocation(){
-    if(fixPending)return;
-    const token=++fixRequest,uid=me(),challenge=d.id;
-    fixMessage='Suche einen genauen GPS-Punkt …';fixPending=true;render();
-    let point=null,note;
-    try{
-      const fix=await T.position();
-      point=[fix.latitude,fix.longitude];note='Standort auf etwa '+Math.round(fix.accuracy)+' m genau.';
-    }catch(error){note=error.message;}
-    if(token!==fixRequest||viewOwner!==uid||me()!==uid||!dlg.open||d?.id!==challenge)return;
-    fixMessage=note;startFix=point;fixPending=false;
-    if(tab==='lauf'&&source==='gps'&&!T.state().run){render();dlg.querySelector('[data-go="'+(point?'start':'standort')+'"]')?.focus({preventScroll:true});}
+  function geraeteDetails(){
+    return '<details class="p696-courses"><summary>Sportuhr und Geräte</summary>'+uhrEinstellung()+
+      (activePeriod(d)&&P696Devices.available()?'<p>Bluetooth-Laufband mit FTMS</p>'+action('band','Laufband verbinden'):'')+'</details>';
   }
-  function forgetFix(){fixRequest++;fixPending=false;startFix=null;fixMessage='';}
   function tracker(){
     const {run,active,signal}=T.state();
     const same=run?.c===d.id;
@@ -53748,14 +53709,15 @@ const P696 = (() => {
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
     if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
+      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.</p>':'')+
       '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
     if(!run&&d.start&&Date.now()>=Date.parse(d.start)){
       const open=Date.now()<=Date.parse(d.ende);
-      h+=sourcePicker()+(source==='gps'?(open?gpsSetup():''):devicesForSource());
+      h+=(open?gpsSetup():'')+geraeteDetails()+(open?courseGuide():'');
     }
-    if(same||source==='gps')h+=section('Kilometerfeedback',check('hoeren','Kilometer ansagen',inputCache.get('hoeren'))+check('vibrieren','Kurz vibrieren',inputCache.get('vibrieren')));
+    if(same||!run&&activePeriod(d))h+='<details class="p696-courses"><summary>Kilometerfeedback</summary>'+check('hoeren','Kilometer ansagen',inputCache.get('hoeren'))+check('vibrieren','Kurz vibrieren',inputCache.get('vibrieren'))+'</details>';
     if(queue.length)h+=section('Auf diesem Gerät',queue.map(r=>'<p>'+esc(date(r.data.beginn))+' · '+(r.phase==='conflict'?'Prüfung nötig · ':'')+esc(r.error||'Wartet auf Übertragung')+'</p>'+action('entfernen/'+r.id,'Lokalen Eintrag verwerfen')).join('')+(queue.some(r=>r.phase==='queued')?action('sync','Erneut übertragen'):''));
     return h;
   }
@@ -53964,7 +53926,7 @@ const P696 = (() => {
     for(const entry of locker?.konto||[])ledger.set(entry.art,(ledger.get(entry.art)||0)+Number(entry.xp));
     const breakdown=ledger.size?'<details><summary>Wie sich meine XP zusammensetzen</summary><dl class="p696-ledger">'+Array.from(ledger,([key,x])=>'<dt>'+esc(categories[key]||'Weitere Buchungen')+'</dt><dd>'+fmt(x,2)+' XP</dd>').join('')+'</dl></details>':'';
     const sharing=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Laufbilder ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack);
-    return card+'<div class="p696-stats">'+stat(km(m),'km gelaufen')+stat(runs.length,'bestätigte Läufe')+stat(m?clock(s*1000/m):'–','Ø min/km')+stat(fmt(xp,2),'Challenge-XP')+'</div>'+breakdown+goal+calendar(runs)+
+    return card+section('Meine Sportuhr',uhrEinstellung())+'<div class="p696-stats">'+stat(km(m),'km gelaufen')+stat(runs.length,'bestätigte Läufe')+stat(m?clock(s*1000/m):'–','Ø min/km')+stat(fmt(xp,2),'Challenge-XP')+'</div>'+breakdown+goal+calendar(runs)+
       section('Meine Läufe',history||'<p>Dein erster gespeicherter Lauf erscheint hier.</p>')+
       personalRecap()+section('Persönliche Grafik',check('grafikname','Meinen Namen in die Grafik aufnehmen',false)+action('recap/9:16','Story 9:16')+action('recap/4:5','Beitrag 4:5')+action('recap/1:1','Quadrat 1:1'))+
       section('Deine Einstellungen',sharing+field('Freiwilliges Wochenziel in km · 0 schaltet es aus','wochenziel',d.wochenziel||0,'number','min="0" max="200"')+action('einstellungen','Einstellungen speichern')+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'));
@@ -54113,7 +54075,11 @@ const P696 = (() => {
     const upgrade='Aktualisiere die Vereins-App, um Trainings sicher mit deinem Konto zu verbinden.';
     if(typeof plugin.accountWorkouts!=='function')throw new Error(upgrade);
     try{return await plugin.accountWorkouts(options);}
-    catch(e){if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);throw e;}
+    catch(e){
+      if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);
+      if(/Uhrenimport braucht Android 14/.test(e?.message||''))throw new Error('Für den Uhrenabgleich brauchst du Android 14 oder neuer. Du kannst deinen Lauf mit Handy-GPS aufzeichnen.');
+      throw e;
+    }
   }
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
@@ -54151,7 +54117,7 @@ const P696 = (() => {
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Fehlt ein Lauf, prüfe die Trainingsfreigabe in Apple Health oder Health Connect.')+'</p>'+entries+
+    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       const chosen=runs.filter((r,i)=>selected['training'+i]);
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
@@ -54250,7 +54216,7 @@ const P696 = (() => {
     }
     if(dlg?.open&&d?.id===id&&viewOwner===uid&&d.teilnahme&&(!member||d.mitglied_seit!==member)){
       for(const sub of dlg.querySelectorAll('dialog[open]'))sub.close();
-      forgetFix();lastReceipt=null;
+      fixMessage='';lastReceipt=null;
       if(typeof P696Live!=='undefined')P696Live.bind(dlg,{id,pack:false});
     }
     await T.reconcile(uid,id,member||null);
@@ -54296,7 +54262,7 @@ const P696 = (() => {
     if(!isCurrent())return;
     await gemeinsamLaden(next).catch(()=>{});
     if(!isCurrent())return;
-    if(d?.id!==next.id)forgetFix();
+    if(d?.id!==next.id)fixMessage='';
     d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
@@ -54314,8 +54280,8 @@ const P696 = (() => {
         return;
       }
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
-      if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'||cmd==='laufimport'){
-        tab=cmd==='tab'?id:cmd==='laufimport'?'lauf':'locker';if(cmd==='laufimport')source='uhr';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
+      if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'){
+        tab=cmd==='tab'?id:'locker';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
         monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
         if(tab==='admin'||(!offline&&week?.woche&&week.woche!==monday.toISOString().slice(0,10)))await refresh();
@@ -54331,8 +54297,6 @@ const P696 = (() => {
         week=state;rememberStand(uid);render();
         Array.from(dlg.querySelectorAll('[data-go]')).find(el=>el.dataset.go===btn.dataset.go)?.focus({preventScroll:true});return;
       }
-      if(cmd==='quelle'){if(T.state().run)return;source=id;forgetFix();notice='';render();dlg.querySelector('.p696-source [aria-pressed=true]')?.focus({preventScroll:true});return;}
-      if(cmd==='standort'){checkLocation();return;}
       if(cmd==='laufeintrag'){
         tab='profil';notice='';render();
         const row=Array.from(dlg.querySelectorAll('[data-run-id]')).find(el=>el.dataset.runId===id);
@@ -54350,22 +54314,24 @@ const P696 = (() => {
       if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
       if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
         try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
-        catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}}
+        catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
       if(cmd==='start'){
-        if(fixPending)return;
-        msg('');
+        if(!activePeriod(d))throw new Error('Öffne die aktive Challenge und tritt ihr zuerst bei.');
         const seq=openGeneration,uid=me(),challenge=d;
-        forgetFix();
-        if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')){
-          btn.textContent='Standort wird geprüft …';
-          try{await T.position();}catch(error){
-            if(seq===openGeneration&&me()===uid&&dlg.open){if(T.state().run)msg(error.message);else fixMessage=error.message;render();}
-            return;
-          }
-          if(!dlg.open||seq!==openGeneration||me()!==uid)return;
+        const aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===challenge.id&&d?.mitglied_seit===challenge.mitglied_seit;
+        gpsPending=seq;tab='lauf';fixMessage='Standort wird gesucht …';msg('');render();
+        try{
+          if(!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation'))await T.position();
+          if(!aktuell())return;
+          fixMessage='';
+          await T.start(challenge,{hear:!!inputCache.get('hoeren'),vibrate:!!inputCache.get('vibrieren')});
+        }catch(error){
+          if(aktuell()){fixMessage=error.message;if(T.state().run)msg(error.message);}
+          return;
+        }finally{
+          if(gpsPending===seq)gpsPending=0;
+          if(aktuell()){render();live();}
         }
-        if(!T.state().run)for(let i=3;i>0;i--){btn.textContent=String(i);await new Promise(r=>setTimeout(r,1000));if(!dlg.open||seq!==openGeneration||me()!==uid)return;}
-        await T.start(challenge,{hear:!!f.hoeren,vibrate:!!f.vibrieren});
       }
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
@@ -54380,22 +54346,19 @@ const P696 = (() => {
           if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
         },'Löschen');return;
       }
-      if(cmd==='health'){await health();return;}
-      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Automatischer Import ausgeschaltet.');render();return;}
-      if(cmd==='band'){await band();return;}
-      if(cmd==='datei'){const file=dlg.querySelector('[name=datei]').files[0];if(!file||file.size>3000000)throw new Error('Bitte eine Datei bis 3 MB wählen.');
-        const uid=me(),challenge=d.id,data=E.parseFile(await file.text());
-        const take=async indoor=>{
-          await T.enqueue(challenge,{...data,indoor},uid);
-          lastReceipt={owner:uid,c:challenge,source:data.quelle,start:data.beginn};msg('Trainingsdatei übernommen.');
-        };
-        if(data.indoor===null){
-          sheet('Wo bist du gelaufen?','<p>Die TCX-Datei enthält Zeit und Distanz. Vor dem Übertragen fehlt noch der Trainingsort.</p>'+
-            select('Trainingsort','ort',[['','Bitte auswählen'],['indoor','Indoor / Laufband'],['outdoor','Outdoor']],''),
-            async choice=>{if(!['indoor','outdoor'].includes(choice.ort))throw new Error('Wähle Indoor oder Outdoor aus.');await take(choice.ort==='indoor');},'Training übernehmen');return;
-        }
-        await take(data.indoor);
+      if(cmd==='uhrverbinden'){
+        const uid=me(),c=d.id,mitglied=d.mitglied_seit,seq=openGeneration,jetzt=Date.now();
+        const plugin=T.bridge('Project696Health');
+        if(!plugin||!d.teilnahme||!d.darf||!mitglied)throw new Error('Öffne die Vereins-App mit deiner aktiven Teilnahme.');
+        const ende=Math.floor(jetzt/1000);
+        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid});
+        if(seq!==openGeneration||!dlg.open||uid!==me()||d?.id!==c||d.mitglied_seit!==mitglied)return;
+        localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:mitglied,since:jetzt,seen:[]}));
+        msg('Uhrenabgleich eingeschaltet. Freigegebene Läufe kommen beim Öffnen des Laufclubs an.');render();return;
       }
+      if(cmd==='health'){await health();return;}
+      if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Uhrenabgleich ausgeschaltet.');render();return;}
+      if(cmd==='band'){await band();return;}
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
       if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
       if(cmd==='reagiere')await act('reaktion',{id,wert:extra});
@@ -54484,13 +54447,13 @@ const P696 = (() => {
       }
       await refresh();
     }catch(error){msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
-    finally{busy=false;btn.disabled=false;if(cmd==='start'&&btn.isConnected)btn.textContent=T.state().run?'Fortsetzen':'GPS-Lauf starten';}
+    finally{busy=false;btn.disabled=false;}
   }
   function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',()=>{stopLesefeed();forgetFix();if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
@@ -54502,7 +54465,7 @@ const P696 = (() => {
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
     dlg.querySelector('button').onclick=()=>dlg.close();
-    forgetFix();notice='';tab=initialTab;month='';source='gps';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
       const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
@@ -54602,7 +54565,7 @@ const P696 = (() => {
     const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();
     if(lastReceipt?.owner===uid)lastReceipt=null;
     if(viewOwner===uid){
-      openGeneration++;tabGeneration++;viewOwner=null;forgetFix();inputCache.clear();
+      openGeneration++;tabGeneration++;viewOwner=null;fixMessage='';inputCache.clear();
       if(typeof P696Live!=='undefined'&&dlg)P696Live.bind(dlg,{pack:false});
       for(const sub of dlg?.querySelectorAll('dialog[open]')||[])sub.close();
       dlg?.close();dlg?.replaceChildren();d=null;week=null;locker=null;scores={};admin=null;photos={};season={};queue=[];

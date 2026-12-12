@@ -381,37 +381,7 @@ const P696Engine = (() => {
     if(!(flags&4)||i+3>v.byteLength)return null;
     return {m:v.getUint8(i)+256*v.getUint8(i+1)+65536*v.getUint8(i+2),speed};
   }
-  function parseFile(xml) {
-    const doc=new DOMParser().parseFromString(xml,'application/xml');
-    if(doc.querySelector('parsererror') || /<!DOCTYPE/i.test(xml)) throw new Error('Ungültige Trainingsdatei.');
-    if(/strava/i.test(xml)) throw new Error('Dieser Anbieter erlaubt die Weitergabe an eine Vereinsrangliste nicht.');
-    const nodes=(root,tag)=>Array.from(root.getElementsByTagNameNS('*',tag));
-    const val=(root,tag)=>nodes(root,tag)[0]?.textContent?.trim()||'';
-    const tcx=doc.documentElement.localName==='TrainingCenterDatabase';
-    if(!tcx && doc.documentElement.localName!=='gpx')throw new Error('Bitte eine GPX- oder TCX-Datei wählen.');
-    const sessions=nodes(doc,tcx?'Activity':'trk');
-    if(sessions.length!==1)throw new Error('Bitte genau einen aufgezeichneten Lauf auswählen.');
-    const session=sessions[0], sport=tcx?session.getAttribute('Sport'):val(session,'type');
-    if(!/^(run|running|jogging|treadmill([ _]running)?)$/i.test(sport||''))throw new Error('In der Datei ist kein Lauf als Sportart angegeben.');
-    const points=[];
-    for(const [i,t] of nodes(session,tcx?'Track':'trkseg').entries()){
-      for(const row of nodes(t,tcx?'Trackpoint':'trkpt')){
-        const lat=tcx?val(row,'LatitudeDegrees'):row.getAttribute('lat'), lon=tcx?val(row,'LongitudeDegrees'):row.getAttribute('lon');
-        if(!lat||!lon)continue;
-        const p=point(Number(lat),Number(lon),15,Date.parse(val(row,tcx?'Time':'time')),i);
-        if(!p)throw new Error('Mindestens ein Messpunkt ist unlesbar.'); points.push(p);
-      }
-    }
-    const source=tcx?'tcx':'gpx';
-    if(points.length>1)return {quelle:source,sport:'running',indoor:false,beginn:new Date(points[0][0]*1000).toISOString(),ende:new Date(points.at(-1)[0]*1000).toISOString(),punkte:points};
-    if(!tcx)throw new Error('Die Datei enthält keine Strecke.');
-    const laps=nodes(session,'Lap'); let m=0,sec=0,end=0;
-    for(const lap of laps){const d=Number(val(lap,'DistanceMeters')),s=Number(val(lap,'TotalTimeSeconds'));m+=d;sec+=s;end=Math.max(end,Date.parse(lap.getAttribute('StartTime'))+s*1000);}
-    const beg=Date.parse(laps[0]?.getAttribute('StartTime'));
-    if(!Number.isFinite(beg+end)||sec<1||m<1)throw new Error('Zeit und Distanz der Trainingseinheit fehlen.');
-    return {quelle:source,sport:'running',indoor:/^treadmill/i.test(sport)?true:null,beginn:new Date(beg).toISOString(),ende:new Date(end).toISOString(),meter:Math.round(m),sekunden:Math.round(sec)};
-  }
-  return {distance,segment,metrics,make,point,list,put,remove,mapPath,ftms,parseFile};
+  return {distance,segment,metrics,make,point,list,put,remove,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
