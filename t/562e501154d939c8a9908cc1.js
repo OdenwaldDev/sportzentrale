@@ -1564,7 +1564,7 @@ async function s114Offen(){
   if(g === 'ios') return '';
   return (d.android === 'offen' && d.gruppe) ? 'android' : '';
 }
-function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='ios-pwa'||g==='android-hilfe')return 'test.html?geraet='+(g==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
+function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='android-hilfe')return 'test.html?geraet=android&direkt=1';if(g==='ios-pwa')return 'test.html?geraet=ios&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
 function s114Zu(g){ try{ const t = +localStorage.getItem('sv_store_zu:' + g) || 0; return Date.now() < t; }catch(e){ return false; } }
 function s114Merk(g, tage){ try{ localStorage.setItem('sv_store_zu:' + g, String(Date.now() + tage * 864e5)); }catch(e){} }
 async function s114Karte(){

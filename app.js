@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.273', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.274', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+{id:'0.99.274',v:'0.99.274',datum:'2026-12-12',titel:'Android mit der echten App',kurz:'Auf Android führen die Hinweise jetzt direkt zur App aus Google Play statt zur Installation im Browser.',punkte:[{ic:'i',t:'Die Anleitung zeigt drei kurze Schritte für Google Play.'}]},
 {id:'0.99.273',v:'0.99.273',datum:'2026-12-12',titel:'Android-App leichter finden',kurz:'Beim Spielerzugang steht jetzt auch der Weg über Google Play mit Anleitung, neben der Installation auf den Startbildschirm.',punkte:[{ic:'i',t:'Wer auf Android auf die Freigabe wartet, sieht beide Wege und kann direkt starten.'}]},
 {id:'0.99.272',v:'0.99.272',datum:'2026-12-12',titel:'Spielerzugang einfacher',kurz:'Der Spielerzugang zeigt jetzt klare Schritte für Android und sagt genau, welches Feld noch nicht stimmt.',punkte:[{ic:'i',t:'Passwort lässt sich beim Tippen anzeigen.'},{ic:'i',t:'Wer den Samsung-Browser nutzt, bekommt den Tipp, Chrome zu öffnen.'},{ic:'i',t:'Fehlermeldungen stehen direkt am Feld und sagen, was zu tun ist.'}]},
 {id:'0.99.271',v:'0.99.271',datum:'2026-12-12',titel:'Laufchallenge ohne Altersnachweis',kurz:'Spieler der 1. und 2. Mannschaft und die Leitung laufen direkt mit, ein Altersnachweis ist nicht mehr nötig.',punkte:[{ic:'i',t:'Unter Laufen gibt es sofort den Beitritt zur Challenge, ohne Altersfrage.'}]},
@@ -38726,7 +38727,7 @@ async function s114Offen(){
   if(g === 'ios') return '';
   return (d.android === 'offen' && d.gruppe) ? 'android' : '';
 }
-function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='ios-pwa'||g==='android-hilfe')return 'test.html?geraet='+(g==='ios-pwa'?'ios':'android')+'&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
+function s114Link(g){ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.link(g);if(g==='android-hilfe')return 'test.html?geraet=android&direkt=1';if(g==='ios-pwa')return 'test.html?geraet=ios&direkt=1&installation=pwa';if(g==='ios-store')return S114_APPLE;return 'test.html?geraet=' + encodeURIComponent(g) + '&direkt=1'; }
 function s114Zu(g){ try{ const t = +localStorage.getItem('sv_store_zu:' + g) || 0; return Date.now() < t; }catch(e){ return false; } }
 function s114Merk(g, tage){ try{ localStorage.setItem('sv_store_zu:' + g, String(Date.now() + tage * 864e5)); }catch(e){} }
 async function s114Karte(){
