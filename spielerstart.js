@@ -39,7 +39,7 @@ const j=abo.toJSON();return {art:'web',endpoint:j.endpoint,...j.keys};
 }
 let beleg=lesen(schluessel),timer,anmeldeLauf=false;
 function speichern(b){localStorage.setItem(schluessel,JSON.stringify(b));beleg=b;}
-function ansicht(id){for(const x of ['antrag','warten','leitung','installation'])$(x).hidden=x!==id;}
+function ansicht(id){for(const x of ['antrag','warten','leitung','installation','zugang'])$(x).hidden=x!==id;}
 const FREI_TEXT='Melde dich jetzt mit deiner E-Mail und deinem selbst gewählten Passwort an.';
 // Das Passwort liegt nur bis zur Freigabe in diesem Tab (sessionStorage) und wird nach der Anmeldung gelöscht.
 async function selbstAnmelden(){
@@ -108,6 +108,55 @@ const w=klein(a.name);if(w.length<2)return '';
 const treffer=kader.filter(k=>{const n=klein(k.name);return w.every(x=>n.includes(x));});
 return treffer.length===1?treffer[0].id:'';
 }
+// Persönlicher Zugangslink: Die Leitung erstellt ihn für freigegebene Spieler ohne Passwort. Der Link steht nur hier im Browser, gespeichert wird nur sein Prüfwert.
+async function zugangslinks(){
+const box=$('linkliste');box.replaceChildren();
+const {data,error}=await sb.rpc('spielerstart_link_liste');
+if(error){box.append(element('p','Die Liste konnte nicht geladen werden.'));return;}
+if(!(data||[]).length){box.append(element('p','Alle freigegebenen Spieler haben schon ein Passwort.'));return;}
+for(const k of data){
+const karte=element('article','');karte.append(element('h2',k.name),element('p',k.email+(k.offen?' · Link erstellt, noch nicht genutzt':'')));
+const neu=element('button',k.offen?'Neuen Link erstellen':'Zugangslink erstellen'),feld=element('input',''),teilen=element('button','Link teilen');
+feld.readOnly=true;feld.hidden=true;feld.setAttribute('aria-label','Zugangslink für '+k.name);feld.onfocus=()=>feld.select();
+teilen.className='leise';teilen.hidden=true;
+neu.onclick=async()=>{neu.disabled=true;try{
+const r=await sb.rpc('spielerstart_link_anlegen',{p_konto:k.id});if(r.error)throw Error(r.error.message);
+feld.value=location.origin+location.pathname+'#z='+r.data;feld.hidden=false;teilen.hidden=false;neu.textContent='Neuen Link erstellen';
+try{await navigator.clipboard.writeText(feld.value);fehler('Link für '+k.name+' kopiert. Er gilt 7 Tage und nur einmal.');}catch{fehler('Link erstellt. Tippe auf „Link teilen“ oder kopiere ihn aus dem Feld.');}
+}catch(e){fehler(e.message);}finally{neu.disabled=false;}};
+teilen.onclick=async()=>{const text='Hier ist dein persönlicher Zugang zur SV/BSC App. Öffne den Link, wähle dein Passwort und du bist drin: '+feld.value;
+try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(feld.value);fehler('Link kopiert.');}}catch{}};
+karte.append(neu,feld,teilen);box.append(karte);
+}
+}
+// Seite hinter dem persönlichen Zugangslink: E-Mail, eigenes Passwort zweimal, danach direkt angemeldet.
+function zugangsseite(token){
+ansicht('zugang');
+const sagen=t=>{$('zfehler').textContent=t||'';if(t)$('zfehler').scrollIntoView({block:'center'});};
+const feldfehler=(id,t)=>{$(id).setAttribute('aria-invalid','true');$(id).focus();sagen(t);};
+$('zzeigen').onchange=()=>{$('zpass').type=$('zpass2').type=$('zzeigen').checked?'text':'password';};
+$('zform').onsubmit=async ev=>{
+ev.preventDefault();sagen();for(const id of ['zmail','zpass','zpass2'])$(id).removeAttribute('aria-invalid');
+const mail=$('zmail').value.trim(),pw=$('zpass').value,knopf=$('zsenden');
+if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail))return feldfehler('zmail','Bitte gib deine E-Mail-Adresse ein. Sie braucht ein @ und eine Endung wie .de oder .com.');
+if(pw.length<10)return feldfehler('zpass','Dein Passwort hat erst '+pw.length+' Zeichen. Es braucht mindestens 10.');
+if(new TextEncoder().encode(pw).length>72)return feldfehler('zpass','Dein Passwort ist zu lang. Bitte kürze es etwas.');
+if(pw!==$('zpass2').value)return feldfehler('zpass2','Die beiden Passwörter sind nicht gleich. Tippe das Passwort noch einmal ein.');
+knopf.disabled=true;knopf.textContent='Einen Moment …';
+try{
+let gespeichert=false,grund=null;
+try{await aufrufen('einloesen',{token,email:mail,passwort:pw});gespeichert=true;}catch(e){grund=e;}
+// Wurde der Link schon genutzt, kann das Passwort trotzdem schon gespeichert sein (zum Beispiel nach einem Funkloch).
+if(!gespeichert&&!/nicht mehr gültig/.test(grund.message||''))throw grund;
+const {error}=await sb.auth.signInWithPassword({email:mail,password:pw});
+if(error)throw gespeichert?Error('Dein Passwort ist gespeichert. Melde dich jetzt in der Vereins-App mit deiner E-Mail-Adresse und diesem Passwort an.'):grund;
+try{localStorage.removeItem(schluessel);sessionStorage.removeItem(zugangsschluessel);}catch{}
+if(android&&!nativ){$('zform').hidden=true;$('zkopf').hidden=true;$('zfertig').hidden=false;$('zfertig').scrollIntoView();}
+else location.replace('./');
+}catch(e){sagen(e instanceof TypeError||e?.name==='TimeoutError'?'Die Verbindung hat nicht geklappt. Prüfe dein Internet und tippe noch einmal auf den Knopf.':(e.message||'Bitte versuche es erneut.'));}
+finally{knopf.disabled=false;knopf.textContent='Passwort speichern und anmelden';}
+};
+}
 async function verwaltung(){
 ansicht('leitung');
 const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Error('Öffne diese Seite aus deinem angemeldeten Leitungskonto.');
@@ -135,9 +184,12 @@ catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{ok.disabled=
 }
 ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,ok,document.createTextNode(' '),nein);liste.append(karte);
 }
+await zugangslinks();
 }
 try{
 if(location.hash==='#leitung'){await verwaltung();return;}
+const zugang=new URLSearchParams(location.hash.slice(1)).get('z')||'';
+if(/^[0-9a-f]{64}$/.test(zugang)){zugangsseite(zugang);return;}
 const kennung=new URLSearchParams(location.hash.slice(1)).get('e')||'';
 const gueltig=x=>/^[0-9a-f]{20,80}$/.test(x);
 async function einladen(token){
