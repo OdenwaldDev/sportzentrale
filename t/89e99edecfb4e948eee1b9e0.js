@@ -919,6 +919,8 @@ const P696 = (() => {
   const weekKinds={trail:'Kartenfarbe',boost:'Laufbooster',patch:'Profilabzeichen'};
   const weekEffects={trail:'Färbt deine Laufspur auf der Karte.',boost:'Einmal 4 zusätzliche XP für den nächsten bestätigten Lauf.',patch:'Zeigt dein Abzeichen für drei Lauftage im Profil.'};
   let week=null,source='gps',course=0,startFix=null,fixMessage='',fixRequest=0,fixPending=false;
+  const role=()=>typeof svRole==='function'?svRole():window.__SVBC_USER?.role;
+  const clubBesuch=()=>role()==='admin'&&d?.admin===true&&!d.teilnahme;
   const me=()=>T.owner();const verify=r=>r.status==='verified';
   const verified=()=>d.meine?.filter(verify)||[];
   const groupLabel=s=>({freigegeben:'Gruppenbonus freigegeben',pruefen:'Gruppenbonus in Prüfung',abgelehnt:'Gruppenbonus abgelehnt'})[s]||'';
@@ -928,8 +930,10 @@ const P696 = (() => {
   function section(t,body,id){return '<section class="p696-block"'+(id?' id="'+esc(id)+'"':'')+'><h3'+(id?' tabindex="-1"':'')+'>'+esc(t)+'</h3>'+body+'</section>';}
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
+    stopLesefeed();
     const member=d.teilnahme&&d.darf;
-    const tabs=offline?[['lauf','Laufen']]:views.filter(([id])=>id==='team'||member);
+    const browsing=!offline&&clubBesuch();
+    const tabs=offline?[['lauf','Laufen']]:views.filter(([id])=>id==='team'||member||browsing);
     const pack=!offline&&member&&!d.jugendschutz,manage=!offline&&d.admin;
     const pages={team:dashboard,lauf:tracker,pack:planner,puls:feed,profil:profile,locker:inventory,admin:management};
     if(!tabs.some(([id])=>id===tab)&&!(tab==='pack'&&pack)&&!(tab==='admin'&&manage))tab=tabs[0][0];
@@ -938,7 +942,7 @@ const P696 = (() => {
     dlg.style.setProperty('--week-trail',trailColor());
     if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(pack?toolbar('pack','Wolfpack'):'')+(manage?toolbar('admin','Leitung'):'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
-      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+((pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
+      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
     dlg.querySelector('.p696-body').scrollTop=scroll;
@@ -947,6 +951,7 @@ const P696 = (() => {
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
     if(!offline){
       gemeinsamBinden(dlg,d,refresh);
+      if(browsing&&tab==='puls')lesefeed(dlg.querySelector('[data-lesefeed]'),d.id);
       if(member&&typeof P696Laufpost!=='undefined')P696Laufpost.mount(dlg,d,tab,refresh,msg,rewardPhoto);
     }
   }
@@ -1122,10 +1127,12 @@ const P696 = (() => {
     if((d.wahl||[]).length>1)h+=select('Challenge','challenge',d.wahl.map(k=>[k.id,k.name]),d.id)+action('wechsel','Challenge anzeigen');
     if(d.teilnahme&&!d.darf)return h+section('Deine Teilnahme','<p>Deine Teilnahme ist derzeit gesperrt. Du kannst deine eigenen Daten exportieren oder löschen.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme löschen'));
     if(!d.teilnahme){
-      if(d.jugendschutz&&!d.elternfreigabe)h+=section('Teilnahme für Jugendliche','<p>Für deine Teilnahme benötigt die Vereinsleitung die Freigabe deiner Erziehungsberechtigten.</p>');
-      else if(d.darf&&d.start&&Date.now()<Date.parse(d.ende))h+=section('Mitlaufen', '<p>Die Teilnahme ist freiwillig. Deine bestätigten Kilometer zählen zum Teamziel.</p><p>'+(d.jugendschutz?'Die Standortdaten dienen zur Distanzmessung. Der Verein speichert keine GPS-Spur von dir.':'Die Vereinsleitung kann deine GPS-Spur bei einer offenen Laufprüfung einsehen. Für deine GPS-Spuren und die einzelnen Messwerte beim gemeinsamen Laufbandtraining gilt ab Laufende eine Frist von '+(d.tage===1?'einem Tag':esc(d.tage)+' Tagen')+'. Danach endet der Zugriff. Der nächste stündliche Löschlauf entfernt die Messdaten.')+'</p><p>Du kannst deine Daten exportieren und deine Teilnahme jederzeit löschen.</p>'+
-        check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
-      else h+=section('Teilnahme', '<p>'+(!d.start?'Die Vereinsleitung legt zuerst den Start fest.':d.darf?'Die Teilnahme ist abgeschlossen.':'Diese Challenge ist für freigeschaltete Spieler der ausgewählten Mannschaften.')+'</p>');
+      if(clubBesuch()){
+        h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>')+rewards()+
+          '<div class="p696-actions">'+action('tab/puls','Zum Teamtreff',true)+action('tab/profil','Mein Laufprofil')+'</div>';
+        return h;
+      }
+      h+=beitritt();
       return h;
     }
     const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):activePeriod(d)?action('tab/lauf','Lauf aufzeichnen',true):Date.now()>Date.parse(d.ende)?action('laufimport','Training importieren',true):action('tab/lauf','Zur Startlinie',true);
@@ -1134,6 +1141,22 @@ const P696 = (() => {
     h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
     h+=rewards()+seasonRecap();
     return h+(d.jugendschutz?'':podium());
+  }
+  function beitritt(){
+      if(d.jugendschutz&&!d.elternfreigabe)return section('Teilnahme für Jugendliche','<p>Für deine Teilnahme benötigt die Vereinsleitung die Freigabe deiner Erziehungsberechtigten.</p>');
+      else if(d.darf&&d.start&&Date.now()<Date.parse(d.ende))return section('Mitlaufen', '<p>Die Teilnahme ist freiwillig. Deine bestätigten Kilometer zählen zum Teamziel.</p><p>'+(d.jugendschutz?'Die Standortdaten dienen zur Distanzmessung. Der Verein speichert keine GPS-Spur von dir.':'Die Vereinsleitung kann deine GPS-Spur bei einer offenen Laufprüfung einsehen. Für deine GPS-Spuren und die einzelnen Messwerte beim gemeinsamen Laufbandtraining gilt ab Laufende eine Frist von '+(d.tage===1?'einem Tag':esc(d.tage)+' Tagen')+'. Danach endet der Zugriff. Der nächste stündliche Löschlauf entfernt die Messdaten.')+'</p><p>Du kannst deine Daten exportieren und deine Teilnahme jederzeit löschen.</p>'+
+        check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
+      else return section('Teilnahme', '<p>'+(!d.start?'Die Vereinsleitung legt zuerst den Start fest.':d.darf?'Die Teilnahme ist abgeschlossen.':'Diese Challenge ist für freigeschaltete Spieler der ausgewählten Mannschaften.')+'</p>');
+  }
+  function clubEinstieg(id){
+    const titel={lauf:'Dein Lauf',locker:'The Locker',profil:window.__SVBC_USER?.name||'Mein Laufprofil'};
+    const text={lauf:'Hier kannst du nach deinem Beitritt GPS, Sportuhr oder Laufband auswählen.',
+      locker:'Mit deiner Teilnahme starten die Wochenaufgaben und deine Sammlung.',
+      profil:'Nach deinem Beitritt kannst du im Club kommentieren und andere anfeuern. Einen Lauf brauchst du dafür nicht.'};
+    let angebot=beitritt();
+    if(!d.darf&&!d.jugendschutz&&d.id==='00000000-0696-4000-8000-000000000001')
+      angebot=section('Eigene Teilnahme','<p>Für den Beitritt prüft die Leitung die Kaderzuordnung oder den Leitungszugang und den Altersnachweis.</p>'+action('alterspruefung','Altersfreigabe in der Leitung ansehen'));
+    return '<div class="p696-kicker">696 RUN CLUB</div><h2>'+esc(titel[id])+'</h2><p>'+text[id]+'</p>'+angebot;
   }
   function runMap(points,options={}){
     return window.P696RunMap?.render(points,{theme:'dark',height:218,trackColor:trailColor(),...options})||'';
@@ -1248,8 +1271,8 @@ const P696 = (() => {
     return section('Im Verein',body);
   }
   function feed(){
-    const t=d.team||{};return '<div class="p696-kicker">TEAM PULSE</div><h2>Heute im Team</h2><div class="p696-stats">'+stat(fmt(t.heute_aktiv),'heute gelaufen')+stat(km(t.heute),'km heute')+stat(km(t.woche),'km diese Woche')+stat(km(t.vorwoche),'km letzte Woche')+'</div><p>'+fmt(t.dabei)+' von '+fmt(t.mitglieder)+' Teilnehmern waren diese Woche dabei, '+fmt(t.erstmals)+' erstmals.</p>'+pulseEvents()+
-      feedCards(d.sichtbar,{portraits:photos,moderate:d.admin});
+    const t=d.team||{};return '<div class="p696-kicker">TEAM PULSE</div><h2>Heute im Team</h2><div class="p696-stats">'+stat(fmt(t.heute_aktiv),'heute gelaufen')+stat(km(t.heute),'km heute')+stat(km(t.woche),'km diese Woche')+stat(km(t.vorwoche),'km letzte Woche')+'</div><p>'+fmt(t.dabei)+' von '+fmt(t.mitglieder)+' Teilnehmern waren diese Woche dabei, '+fmt(t.erstmals)+' erstmals.</p>'+(d.teilnahme?pulseEvents():'')+
+      (clubBesuch()?'<div data-lesefeed></div>':feedCards(d.sichtbar,{portraits:photos,moderate:d.admin}));
   }
   function feedCards(rows,{portraits,readOnly=false,moderate=false}){
     if(!rows?.length)return '<p>Hier erscheinen Läufe, die Mitspieler für das Team freigeben.</p>';
@@ -1273,8 +1296,6 @@ const P696 = (() => {
       '<div class="p696-body"><div class="p696-kicker">Spieleransicht · Nur lesen</div><h2>Heute im Team</h2><p role="status">Mannschaftsfeed wird geladen …</p><div data-beitraege></div></div>';
     const body=sheet.querySelector('.p696-body'),status=body.querySelector('[role=status]'),list=body.querySelector('[data-beitraege]');
     const current=()=>sheet.open&&preview===sheet&&me()===uid;
-    const observers=[];
-    const read=lauf=>rpc('p696_spieleransicht',{c,lauf});
     sheet.querySelector('.p696-close').onclick=()=>sheet.close();
     sheet.querySelector('[data-go="leitung"]').onclick=()=>{
       if(!current())return;
@@ -1282,11 +1303,25 @@ const P696 = (() => {
       if(!(dlg?.open&&d?.id===c&&tab==='admin'))void open(c,'admin');
     };
     sheet.addEventListener('close',()=>{
-      observers.forEach(o=>o.disconnect());
-      if(preview===sheet)preview=null;
+      if(preview===sheet){stopLesefeed();preview=null;}
       sheet.remove();
     },{once:true});
     document.body.append(sheet);sheet.showModal();
+    lesefeed(list,c,status);
+  }
+  let leseGeneration=0,leseObserver=[];
+  function stopLesefeed(){
+    leseGeneration++;
+    leseObserver.forEach(o=>o.disconnect());leseObserver=[];
+  }
+  function lesefeed(list,c,status){
+    if(!list)return;
+    const sheet=list.closest('dialog'),body=list.closest('.p696-body'),uid=me();
+    if(!status){status=document.createElement('p');status.setAttribute('role','status');list.before(status);}
+    stopLesefeed();
+    const generation=leseGeneration;
+    const current=()=>generation===leseGeneration&&sheet.open&&list.isConnected&&uid===me();
+    const read=lauf=>rpc('p696_spieleransicht',{c,lauf});
     async function load(){
       status.textContent='Mannschaftsfeed wird geladen …';
       try{
@@ -1295,7 +1330,7 @@ const P696 = (() => {
         const teams=(data.teams||[]).map(t=>({'1':'Erste','2':'Zweite'})[t]||t);
         status.textContent=[data.name,teams.join(' und ')].filter(Boolean).join(' · ');
         list.innerHTML=feedCards(data.sichtbar,{readOnly:true,portraits:data.fotos||{}});
-        P696Laufpost.feedPhotos(list,id=>!!data.bilder?.[id],{body,current,observers,readImage:read});
+        P696Laufpost.feedPhotos(list,id=>!!data.bilder?.[id],{body,current,observers:leseObserver,readImage:read});
       }catch(error){
         if(!current())return;
         status.textContent=error.message||'Der Mannschaftsfeed konnte nicht geladen werden.';
@@ -1464,7 +1499,7 @@ const P696 = (() => {
   function approvals(){
     const list=(rows,actionName)=>rows.map(x=>'<div class="p696-between"><span>'+esc(x.name)+' · '+(x.freigegeben?'Freigegeben':'Offen')+'</span>'+action(actionName+'/'+x.person+'/'+(x.freigegeben?'nein':'ja'),x.freigegeben?'Freigabe widerrufen':'Freigabe eintragen')+'</div>').join('');
     return (admin.jugend?.length?section('Freigaben für Jugendliche',list(admin.jugend,'jugendfreigabe')):'')+
-      (admin.alterspruefung?.length?section('Alter prüfen',list(admin.alterspruefung,'altersfreigabe')):'');
+      (admin.alterspruefung?.length?section('Alter prüfen',list(admin.alterspruefung,'altersfreigabe'),'p696altersfreigabe'):'');
   }
   function sheet(title,body,save,accept='Speichern'){
     const sub=document.createElement('dialog');sub.className='p696-sheet';sub.setAttribute('aria-label',title);
