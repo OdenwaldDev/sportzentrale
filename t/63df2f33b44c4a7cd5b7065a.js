@@ -119,7 +119,7 @@
   function forgetStand(uid,id){
     try{
       const base=localStand(uid);
-      if(id)localStorage.removeItem(base+'/'+id);
+      if(id){localStorage.removeItem(base+'/'+id);localStorage.removeItem(setupKey(uid,id));}
       else for(const key of Object.keys(localStorage))if(key.startsWith(base+'/'))localStorage.removeItem(key);
       if(!id||cachedStand(uid)?.id===id)localStorage.removeItem(base);
     }catch(e){}
@@ -252,6 +252,30 @@
       if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
         try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
+      if(cmd==='anleitung'){
+        anleitungSetzen(!anleitungOffen());render();dlg.querySelector('[data-go="anleitung"]')?.focus({preventScroll:true});return;
+      }
+      if(cmd==='uhrhilfe'){
+        const sub=sheet('Sportuhr einrichten','<p>'+uhrQuellen()+'</p><p>Öffne den Laufclub in einer Vereins-App mit Uhrenanbindung und tippe auf „Sportuhr verbinden“.</p>');
+        const weg=typeof s114Offen==='function'?await s114Offen().catch(()=>''):'';
+        if(sub.open&&['ios-store','android'].includes(weg)){
+          const link=document.createElement('a');link.className='p696-btn';link.href=s114Link(weg);link.textContent=weg==='ios-store'?'Zum App Store':'Zur Android-Installation';link.target='_blank';link.rel='noopener';sub.querySelector('.p696-actions').prepend(link);
+        }
+        return;
+      }
+      if(cmd==='gpsfreigabe'){
+        if(!setupMoeglich())return;
+        const uid=me(),c=d.id,seit=d.mitglied_seit,seq=openGeneration;
+        const aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===c&&d.mitglied_seit===seit;
+        const status=dlg.querySelector('#p696fix');
+        if(status)status.textContent='Standort wird gesucht …';
+        try{
+          await T.position();
+          if(!aktuell())return;
+          gpsGeprueft=setupKey(uid,c);fixMessage=activePeriod(d)?'Standort gefunden. Du kannst jetzt loslaufen.':'Standort gefunden. Start ist am '+date(d.start)+'.';
+        }catch(error){if(!aktuell())return;gpsGeprueft='';fixMessage=error.message;}
+        render();dlg.querySelector('[data-go="gpsfreigabe"]')?.focus({preventScroll:true});return;
+      }
       if(cmd==='start'){
         if(!activePeriod(d))throw new Error('Öffne die aktive Challenge und tritt ihr zuerst bei.');
         const seq=openGeneration,uid=me(),challenge=d;
@@ -262,8 +286,9 @@
           if(!aktuell())return;
           fixMessage='';
           await T.start(challenge,{hear:!!inputCache.get('hoeren'),vibrate:!!inputCache.get('vibrieren')});
+          if(aktuell()&&T.state().active)anleitungSetzen(false);
         }catch(error){
-          if(aktuell()){fixMessage=error.message;if(T.state().run)msg(error.message);}
+          if(aktuell()){gpsGeprueft='';fixMessage=error.message;if(T.state().run)msg(error.message);}
           return;
         }finally{
           if(gpsPending===seq)gpsPending=0;
@@ -390,7 +415,7 @@
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',()=>{stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
@@ -402,7 +427,7 @@
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
     dlg.querySelector('button').onclick=()=>dlg.close();
-    fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
+    gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
       const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
@@ -495,7 +520,7 @@
   async function logout(uid){
     if(!uid)return;
     stopLesefeed();preview?.close();
-    for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));}catch(e){}}
+    for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));localStorage.removeItem(setupKey(uid,id));}catch(e){}}
     forgetStand(uid);if(queuedHome===uid)queuedHome=null;
     if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
     if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop(true);
