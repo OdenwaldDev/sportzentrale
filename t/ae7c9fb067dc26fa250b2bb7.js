@@ -549,6 +549,33 @@ function fiAbsageSichtbar(el){
   return !!el?.isConnected&&(!overlay||overlay.classList.contains('open'));
 }
 
+// Android kann die Tastatur über den Layout-Viewport legen. Der sichtbare Ausschnitt
+// gilt nur für dieses Blatt, auch wenn der Nutzer die Vorschau aufklappt.
+function fiAbsageBildschirm(box){
+  const rahmen=box.closest('#overlay,#gate'), fenster=window.visualViewport;
+  if(!rahmen||!fenster)return;
+  const blatt=box.querySelector('.fi-absage');
+  const messen=()=>{
+    rahmen.style.setProperty('--fi-sichtbar',fenster.height+'px');
+    rahmen.style.setProperty('--fi-oben',fenster.offsetTop+'px');
+  };
+  const ende=new MutationObserver(()=>{
+    if(blatt.isConnected&&(rahmen.id==='gate'? !rahmen.classList.contains('done'):rahmen.classList.contains('open')))return;
+    fenster.removeEventListener('resize',messen);
+    fenster.removeEventListener('scroll',messen);
+    ende.disconnect();
+    if(!rahmen.querySelector('.fi-absage-aktionen')||rahmen.contains(blatt)){
+      rahmen.style.removeProperty('--fi-sichtbar');
+      rahmen.style.removeProperty('--fi-oben');
+    }
+  });
+  ende.observe(rahmen,{attributes:true,attributeFilter:['class']});
+  ende.observe(box.closest('#gcard')||box,{childList:true});
+  fenster.addEventListener('resize',messen);
+  fenster.addEventListener('scroll',messen);
+  messen();
+}
+
 async function fiAbsageOeffnen(x){
   const M=svModal('<div class="fi-blatt"><h2>Fit-Inn-Antrag</h2><p role="status">Die Anmeldedaten werden geladen …</p></div>');
   const blatt=M.querySelector('.fi-blatt');
@@ -558,27 +585,32 @@ async function fiAbsageOeffnen(x){
     if(post.status==='abgelehnt')return fiAbsageStand(x,post);
     if(post.status!=='spieler')return fiGegen(x.id);
     const vorname=String(x.angaben?.vorname||'').trim();
-    const box=svModal('<div class="fi-blatt fi-form fi-absage"><p class="fi-auge">Fit-Inn · Fußballabteilung</p><h2>Antrag ablehnen</h2><p>E-Mail an <strong>'+fiE(x.name)+'</strong><br>'+fiE(post.an||'Es fehlt eine bestätigte E-Mail-Adresse.')+'</p>'+
+    const box=svModal('<div class="fi-blatt fi-form fi-absage"><div class="fi-absage-inhalt"><p class="fi-auge">Fit-Inn · Fußballabteilung</p><h2>Antrag ablehnen</h2><p>E-Mail an <strong>'+fiE(x.name)+'</strong><br>'+fiE(post.an||'Es fehlt eine bestätigte E-Mail-Adresse.')+'</p>'+
       (post.team==='f'?'<label>Grund für diesen Antrag<input data-grund maxlength="350" required></label><p class="note small">Der Grund erscheint an der markierten Stelle im Brief.</p>':'')+
       '<label>Deine Nachricht<textarea id="fiAbsageText" rows="12" maxlength="1800"></textarea></label><p class="note small">Passe den Grund an, bevor du die Nachricht abschickst.</p>'+
-      '<label><input type="checkbox" data-geprueft> Ich habe den Grund geprüft und die Nachricht für diesen Antrag gelesen.</label><details><summary>E-Mail-Vorschau</summary><div data-brief></div></details><p role="alert" data-fehler></p><div class="btnrow"><button class="btn" type="button" data-senden>Ablehnen und E-Mail senden</button><button class="btn ghost" type="button" data-zurueck>Zurück zum Antrag</button></div></div>');
+      '<label><input type="checkbox" data-geprueft> Ich habe den Grund geprüft und die Nachricht für diesen Antrag gelesen.</label><details><summary>E-Mail-Vorschau</summary><div data-brief></div></details></div><p role="alert" data-fehler></p><div class="btnrow fi-absage-aktionen"><button class="btn" type="button" data-senden>Ablehnen und E-Mail senden</button><button class="btn ghost" type="button" data-zurueck>Zurück zum Antrag</button></div></div>');
+    fiAbsageBildschirm(box);
     const feld=box.querySelector('textarea'), send=box.querySelector('[data-senden]'), fehler=box.querySelector('[data-fehler]'), back=box.querySelector('[data-zurueck]');
-    const grund=box.querySelector('[data-grund]');
+    const grund=box.querySelector('[data-grund]'), gelesen=box.querySelector('[data-geprueft]');
+    let sendet=false;
     const brieftext=()=>grund?feld.value.replace('[Grund ergänzen]',()=>grund.value.trim()):feld.value;
     const vorschau=()=>{
       const inhalt=brieftext();
-      send.disabled=!post.an||inhalt.trim().length<12||inhalt.length>1800||inhalt.includes('[Grund ergänzen]')||(grund&&(grund.value.trim().length<12||!inhalt.includes(grund.value.trim())))||!box.querySelector('[data-geprueft]').checked;
+      send.disabled=sendet||!post.an||inhalt.trim().length<12||inhalt.length>1800||inhalt.includes('[Grund ergänzen]')||(grund&&(grund.value.trim().length<12||!inhalt.includes(grund.value.trim())))||!gelesen.checked;
       box.querySelector('[data-brief]').innerHTML=fiAbsageBrief(inhalt).html;
     };
-    feld.value=fiAbsageVorlage(vorname,post.team); feld.oninput=()=>{box.querySelector('[data-geprueft]').checked=false;vorschau();};if(grund)grund.oninput=feld.oninput;box.querySelector('[data-geprueft]').onchange=vorschau;vorschau();
+    feld.value=fiAbsageVorlage(vorname,post.team); feld.oninput=()=>{gelesen.checked=false;vorschau();};if(grund)grund.oninput=feld.oninput;gelesen.onchange=vorschau;vorschau();
     back.onclick=()=>fiGegen(x.id);
     send.onclick=async()=>{
-      send.disabled=true;feld.disabled=true;back.disabled=true;fehler.textContent='';
+      if(sendet||send.disabled)return;
+      sendet=true;send.disabled=true;feld.disabled=true;back.disabled=true;gelesen.disabled=true;
+      if(grund)grund.disabled=true;
+      fehler.textContent='';
       try{
         const stand=await fiAbsageRpc('fitinn_absage_senden',{p_id:x.id,p_text:brieftext().trim(),p_an:post.an,p_grund:grund?.value.trim()||null});
         FI.am=0;FI.l=null;void fiKarten(true);
         if(fiAbsageSichtbar(send))fiAbsageStand(x,stand);
-      }catch(e){fehler.textContent=e.message||'Die Entscheidung konnte nicht bestätigt werden. Bitte prüfe deine Verbindung.';feld.disabled=false;back.disabled=false;vorschau();}
+      }catch(e){fehler.textContent=e.message||'Die Entscheidung konnte nicht bestätigt werden. Bitte prüfe deine Verbindung.';sendet=false;feld.disabled=false;back.disabled=false;gelesen.disabled=false;if(grund)grund.disabled=false;vorschau();}
     };
   }catch(e){
     if(!fiAbsageSichtbar(blatt))return;
@@ -592,7 +624,7 @@ function fiAbsageStand(x,p,versuch=0){
     wartet:'Die E-Mail wartet auf den Versand aus dem Vereinspostfach.',
     sendet:'Die E-Mail wird an Microsoft übergeben.',
     angenommen:'Microsoft hat die E-Mail aus dem Vereinspostfach zum Versand angenommen.',
-    offen:'Die E-Mail wurde noch nicht verschickt. Du kannst sie im Vereins-Outlook senden.',
+    offen:'Die E-Mail wurde noch nicht verschickt.',
     unklar:'Der Versand ist unklar. Prüfe in Outlook unter „Gesendete Elemente“, ob die Nachricht vorliegt.',
     outlook:'Der Brief ist für den Versand im Vereins-Outlook vorbereitet.',
     vergeben:'Jemand aus der Leitung hat den Versand in Outlook übernommen.',
@@ -600,7 +632,9 @@ function fiAbsageStand(x,p,versuch=0){
     manuell:'Du oder jemand aus der Leitung hat den Versand in Outlook bestätigt.'
   };
   const manuell=p.stand==='outlook', bereit=['offen','wartet'].includes(p.stand);
-  const M=svModal('<div class="fi-blatt fi-absage"><p class="fi-auge">Fit-Inn · Entscheidung</p><h2>Antrag abgelehnt</h2><p><strong>'+fiE(x.name)+'</strong></p><p role="status">'+fiE(texte[p.stand]||'Diese frühere Absage wurde in der App hinterlegt. Ihr E-Mail-Versand wurde damals nicht erfasst.')+'</p>'+
+  const nachversand=bereit&&Date.parse(p.automatisch_bis)>Date.now();
+  const hinweis=nachversand?' Die App versucht den Versand bis zu sieben Tage lang erneut.':bereit?' Für den Versand kannst du den Brief in Outlook übernehmen.':'';
+  const M=svModal('<div class="fi-blatt fi-absage"><p class="fi-auge">Fit-Inn · Entscheidung</p><h2>Antrag abgelehnt</h2><p><strong>'+fiE(x.name)+'</strong></p><p role="status">'+fiE(texte[p.stand]||'Diese frühere Absage wurde in der App hinterlegt. Ihr E-Mail-Versand wurde damals nicht erfasst.')+hinweis+'</p>'+
     (p.an?'<p class="note small">Empfänger: '+fiE(p.an)+(p.entscheidung?'<br>Entschieden am '+fiE(new Date(p.entscheidung).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})):'')+'</p>':'')+
     (p.text?'<details><summary>Nachricht ansehen</summary>'+fiAbsageBrief(p.text).html+'</details>':'')+
     (manuell?'<p>Öffne den Brief als Entwurf in Outlook und sende ihn aus dem Vereinspostfach. Bestätige den Versand anschließend hier.</p><div class="btnrow"><button class="btn" data-entwurf>Outlook-Entwurf laden</button><button class="btn ghost" data-kopieren>Für Outlook im Browser kopieren</button></div><p class="note" data-kopie role="status"></p><button class="btn ghost" data-erledigt>Ich habe die E-Mail in Outlook gesendet</button><button class="btn ghost" data-frei>Ungesendeten Entwurf verwerfen und freigeben</button>':'')+
