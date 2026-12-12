@@ -435,8 +435,8 @@ function isNet(e){ const m=String((e&&(e.message||e.name))||e||''); return /fetc
 function errText(e){
   const m=String((e&&e.message)||e||'');
   if(isNet(e))return 'Keine Verbindung. Bitte Internet prüfen und nochmal versuchen.';
-  if(/Invalid login credentials/i.test(m))return 'E-Mail oder Passwort stimmt nicht. Noch keinen Zugang? Unten auf „Zugang anfragen“ tippen.';
-  if(/Email not confirmed/i.test(m))return 'Dein Zugang ist noch nicht bestätigt. Nutze den Einladungslink.';
+  if(/Invalid login credentials/i.test(m))return 'E-Mail oder Passwort stimmt nicht. Du bist Spieler und hast noch kein Passwort? Tippe unten auf „Als Spieler anmelden“ oder nutze deinen persönlichen Zugangslink von der Vereinsleitung.';
+  if(/Email not confirmed/i.test(m))return 'Dein Zugang ist noch nicht eingerichtet. Nutze deinen Einladungslink oder, als Spieler, deinen persönlichen Zugangslink von der Vereinsleitung.';
   if(/expired|invalid|otp/i.test(m)&&/token|otp|link|expired/i.test(m))return 'Der Link bzw. Code ist abgelaufen oder wurde schon benutzt. Frag deinen Admin nach einem neuen.';
   if(/Signups not allowed|not found|User not found/i.test(m))return 'Diese Adresse kennen wir noch nicht. Tipp unten auf „Neu hier? Zugang anfragen“, das dauert eine Minute.';
   if(/rate|too many|security purposes/i.test(m))return 'Zu viele Versuche. Bitte einen Moment warten.';
