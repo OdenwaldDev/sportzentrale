@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.268',v:'0.99.268',datum:'2026-12-12',titel:'Die Zeltkasse nimmt PayPal',kurz:'Am Verkaufsstand kann der Kunde jetzt per QR-Code bezahlen.',punkte:[{ic:'i',t:'Du wählst PayPal, der Kunde scannt den Code mit der Handykamera und zahlt genau den Betrag. Trinkgeld lässt sich dazuwählen.'}]},
   {id:'0.99.266',v:'0.99.266',datum:'2026-12-12',titel:'Der Laufclub auf der Startseite der Leitung',kurz:'Tippe auf die Mannschaftskilometer, um den Club zu öffnen.',punkte:[{ic:'i',r:'admin',t:'Auf Start siehst du den aktuellen Kilometerstand. Im Club findest du den Teamtreff und unter Leitung die Verwaltung.'}]},
   {id:'0.99.265',v:'0.99.265',datum:'2026-12-12',titel:'Spielereinladung nachholen',kurz:'Fehlt einem freigegebenen Spieler seine erste Zugangsmail, kann die Vereinsleitung den Versand an seine hinterlegte Adresse nachholen.',punkte:[]},
   {id:'0.99.263',v:'0.99.263',datum:'2026-12-12',titel:'Fit-Inn-Absagen am Handy',kurz:'Beim Schreiben bleibt der Sendeknopf über der Handy-Leiste erreichbar.',punkte:[{ic:'i',r:'admin',t:'Steht der Versand aus, versucht die App es bis zu sieben Tage lang erneut. Den Stand siehst du im Antrag.'}]},
