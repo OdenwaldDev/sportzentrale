@@ -410,15 +410,16 @@ async function i1Art(){
     return i1Faellig('app')?'app':null;
   }
   // läuft als App: Mitteilungen anbieten, wenn möglich und noch aus
-  try{ const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off')return null; }catch(e){ return null; }
-  return i1Faellig('push')?'push':null;
+  try{ const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off'&&st!=='denied')return null; }catch(e){ return null; }
+  // 0.99.277: Mitteilungen sind Pflicht. Solange sie aus oder gesperrt sind, erinnert die App bei jedem Start und bei jeder Rückkehr, ohne Wartezeit.
+  return 'push';
 }
 function i1Inhalt(art,store){
   if(store)return `<div class="i1-kopf"><b>SVBSC auf deinem Handy</b></div><p>Melde dich in der App mit deinem Vereinszugang an.</p>
     <div class="i1-knoepfe"><a class="btn" href="${svEsc(s114Link(store))}">${store==='android-hilfe'?'Installationsweg öffnen':store==='android'?'Zu Google Play':store==='ios'?'Zu TestFlight':'Zum App Store'}</a><button type="button" class="btn ghost" data-i1="spaeter">Später</button></div>`;
   const vorteile=`<ul class="i1-vt"><li>${SVI('bell')}<span>Mitteilungen bei Abstimmungen, Kandidaten und Neuigkeiten</span></li>
     <li>${SVI('check')}<span>Startet sofort, ohne Adressleiste, bleibt angemeldet</span></li><li>${SVI('refresh')}<span>Aktualisiert sich von selbst</span></li></ul>`;
-  if(art==='push')return `<div class="i1-kopf"><div class="i1-ic">${SVI('bell')}</div><div><b>Mitteilungen einschalten?</b><small>Damit du Abstimmungen, Erinnerungen und Neuigkeiten direkt aufs Handy bekommst.</small></div></div>
+  if(art==='push')return `<div class="i1-kopf"><div class="i1-ic">${SVI('bell')}</div><div><b>Bitte Mitteilungen einschalten</b><small>Ohne Mitteilungen kommen Trainingsabfragen, Spiele und Termine nicht bei dir an.</small></div></div>
     <div class="i1-knoepfe"><button class="btn" type="button" data-i1="push">${SVI('bell')} Einschalten</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   let wie;
   if(I1.ev&&!i1IOS())wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;

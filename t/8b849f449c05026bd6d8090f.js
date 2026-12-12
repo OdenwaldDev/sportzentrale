@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+{id:'0.99.277',v:'0.99.277',datum:'2026-12-12',titel:'Mitteilungen gehören dazu',kurz:'Sind die Mitteilungen aus, erinnert die App jetzt bei jedem Start daran. Darüber kommen Trainingsabfragen, Spiele und Termine.',punkte:[{ic:'i',t:'Ein Tipp auf „Einschalten“ genügt.'}]},
 {id:'0.99.276',v:'0.99.276',datum:'2026-12-12',titel:'Android-App in vier Schritten',kurz:'Die Anleitung für die App aus Google Play zeigt jetzt immer nur einen Schritt: Testgruppe, Tester werden, installieren, anmelden.',punkte:[{ic:'i',t:'Bei „Nicht gefunden“ im Play Store steht direkt dabei, was zu tun ist.'}]},
 {id:'0.99.275',v:'0.99.275',datum:'2026-12-12',titel:'Persönlicher Zugangslink',kurz:'Die Vereinsleitung kann freigegebenen Spielern einen persönlichen Link schicken. Dort wählt der Spieler sein Passwort selbst und ist sofort in der App.',punkte:[{ic:'i',t:'Der Link gilt 7 Tage und nur einmal.'},{ic:'i',t:'Auf Android geht es danach direkt zur App aus Google Play.'}]},
 {id:'0.99.274',v:'0.99.274',datum:'2026-12-12',titel:'Android mit der echten App',kurz:'Auf Android führen die Hinweise jetzt direkt zur App aus Google Play statt zur Installation im Browser.',punkte:[{ic:'i',t:'Die Anleitung zeigt drei kurze Schritte für Google Play.'}]},
