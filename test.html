@@ -287,6 +287,8 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
   <h2 id="t-anm" tabindex="-1">Kurz eintragen. <em>Dann geht es los.</em></h2>
   <p class="intro" id="a-text"></p>
   <a href="./" id="s-anmelden" class="leise" hidden>Schon freigeschaltet? Zur Anmeldung</a>
+  <p><a id="spielerstart-direkt" class="prim" href="spielerstart.html">Als Spieler anmelden</a></p>
+  <button id="anderer-zugang" class="sek" type="button" hidden>Als Trainer, Elternteil oder Helfer anmelden</button>
   <form id="formular" novalidate>
     <fieldset class="feld"><legend>Dein Handy</legend><div class="umschalt">
       <label><input type="radio" name="geraet" value="android"><span>Android</span></label>
@@ -485,13 +487,19 @@ var F=$('#formular');
 try{F.elements.geb.max=gebMax()}catch(e){}
 F.elements.geraet.forEach(function(r){r.onchange=anmText});
 F.addEventListener('input',function(){$('#f-fehler').textContent=''});
-F.elements.art.onchange=function(){var a=F.elements.art.value;$('#f-team-z').hidden=!(a==='spieler'||a==='trainer'||a==='eltern')};
+function spielerStartZiel(){return 'spielerstart.html'+(einl&&ek?'#e='+encodeURIComponent(ek):'');}
+$('#spielerstart-direkt').onclick=function(){this.href=spielerStartZiel();};
+F.elements.art.onchange=function(){var a=F.elements.art.value;$('#f-team-z').hidden=!(a==='spieler'||a==='trainer'||a==='eltern');if(a==='spieler')location.assign(spielerStartZiel());};
 F.onsubmit=function(e){e.preventDefault();if(busy)return;
   if(SZ&&fs<FR.length-1){szWeiter();return}
   var name=F.elements.name.value.trim(),mail=F.elements.email.value.trim().toLowerCase(),art=F.elements.art.value,g=F.elements.geraet.value,tel=F.elements.tel.value.trim(),fe=$('#f-fehler');
   var f=!g?['geraet','Bitte wähle Android oder iPhone für die Installation.']:name.length<3||name.indexOf(' ')<1?['name','Bitte Vor- und Nachnamen eintragen.']:!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)?['email','Bitte eine gültige E-Mail-Adresse eintragen.']:!/^\+?[0-9][0-9 \/()\-]{5,24}$/.test(tel)?['tel','Bitte deine Handynummer eintragen.']:!gebOk(F.elements.geb.value)?['geb','Bitte dein Geburtsdatum eintragen.']:!art?['art','Bitte auswählen, wer du im Verein bist.']:!F.elements.ok.checked?['ok','Bitte das Häkchen setzen.']:null;
   if(f){if(SZ)for(var j=0;j<FR.length;j++)if(FR[j][0]===f[0]&&j!==fs)frage(j,true);fe.textContent=f[1];var feld=f[0]==='geraet'?F.querySelector('input[name=geraet]'):F.elements[f[0]];if(feld&&feld.focus)feld.focus();return}
   if(!CFG||!CFG.url){fe.textContent='Die Anmeldung ist gerade nicht erreichbar. Bitte später noch einmal versuchen.';return}
+  if(art==='spieler'){
+    try{sessionStorage.setItem('svbc_start_vor',JSON.stringify({name:name,mail:mail,tel:tel,geb:F.elements.geb.value,team:F.elements.team.value,einladung:einl&&ek?ek:null}));}catch(_){}
+    location.assign(spielerStartZiel());return;
+  }
   busy=true;fe.textContent='';var B=$('#f-los');B.disabled=true;B.textContent='Wird eingetragen …';
   var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort()},25000);
   fetch(CFG.url+'/functions/v1/admin-users',{method:'POST',signal:ctl.signal,headers:{apikey:CFG.anon,authorization:'Bearer '+CFG.anon,'content-type':'application/json'},
@@ -576,7 +584,7 @@ if(vor){
 }
 function sammelAnfrage(){
   document.body.classList.add('sammellink');
-  F.elements.art.value='spieler';F.elements.art.onchange();
+  F.elements.art.value='';$('#f-team-z').hidden=true;
   F.querySelector('fieldset').hidden=!!vor;
   $('#s-anmelden').hidden=false;
   F.querySelector('label.ja span').firstChild.textContent='Ich möchte einen Vereinszugang beantragen und dazu E-Mails bekommen. ';
@@ -586,7 +594,8 @@ function sammelAnfrage(){
   $('#f-los').textContent='Zugang anfragen';
   const fort=$('#weiter'),letzter=gemerkt();
   if(letzter&&!letzter.p){fort.textContent='Installation fortsetzen';fort.hidden=false;$('#anm').append(fort);}
-  zeigAnm(vor||'');
+  zeigAnm(vor||'');F.hidden=true;$('#anderer-zugang').hidden=false;
+  $('#anderer-zugang').onclick=function(){F.hidden=false;this.hidden=true;F.elements.art.focus();};
 }
 var aktuellerStand=ruf('app_test_stand').then(function(d){if(d&&typeof d==='object'){Object.keys(S).forEach(function(k){if(d[k]!==undefined&&d[k]!==null&&d[k]!=='')S[k]=d[k]});if(d.dabei===null)S.dabei=null;stand()}});
 stand();if(sammelLink)sammelAnfrage();else zeigStart(false);
@@ -600,7 +609,7 @@ var eq=P0.get('e');
 if(eq&&/^[0-9a-f]{32}$/.test(eq)){
   ruf('app_einladung_start',{p_token:eq}).then(function(d){
     if(!d||!d.ok){var h=$('#s-hinweis');h.hidden=false;h.textContent='Dieser persönliche Link gilt nicht mehr. Wähle unten dein Handy und trag dich kurz ein.';return}
-    einl=d;ek=eq;vorname=String(d.vorname||'').slice(0,40);
+    einl=d;ek=eq;if(!d.erledigt&&d.art==='spieler'){location.replace(spielerStartZiel());return;}vorname=String(d.vorname||'').slice(0,40);
     var t=$('#t-start');t.textContent='';t.appendChild(document.createTextNode(vorname?'Hi '+vorname+'.':'Hallo.'));t.appendChild(document.createElement('br'));
     var em=document.createElement('em');em.textContent=d.erledigt?'Schön, dass du dabei bist.':'Willkommen in unserer App.';t.appendChild(em);
     $('#s-intro').textContent=d.erledigt?'Du hast dich schon eingetragen. Wähle dein Handy, dann geht es mit der Installation weiter.':

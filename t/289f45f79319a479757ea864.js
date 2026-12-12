@@ -1189,6 +1189,10 @@ function zgFehler(id,e){
 }
 async function zgKarte(nurNeue=false){
   const P = document.getElementById('panel-admin'); if(!P || typeof canManage !== 'function' || !canManage()) return;
+  if(!P.querySelector('[data-spielerstart]')){
+    const link=document.createElement('a');link.dataset.spielerstart='1';link.className='btn';link.href='spielerstart.html#leitung';
+    link.textContent='Spieleranfragen prüfen';P.prepend(link);
+  }
   let L = [];
   try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
   catch(e){ try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }

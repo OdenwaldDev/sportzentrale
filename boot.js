@@ -563,7 +563,7 @@ function viewLogin(note,kind){
       <button class="g-btn alt" id="gCodeBtn" type="button">${I('mail')} Code per E-Mail, ohne Passwort</button>
     </form>
     <div class="g-neu"><b>Neu hier?</b><span>Die Vereinsleitung prüft deine Anfrage und schaltet den Zugang frei.</span>
-      <button class="g-btn" id="gNeu" type="button">Zugang anfragen ${I('chev')}</button></div>
+      <a class="g-btn" href="spielerstart.html">Als Spieler anmelden</a><button class="g-btn alt" id="gNeu" type="button">Anderen Vereinszugang anfragen ${I('chev')}</button></div>
     <div class="g-foot">${I('lock')}<span>Nur für Mitglieder des Vereins. Neue Zugänge schaltet die Leitung frei. Alle Daten sind verschlüsselt übertragen.</span></div>`;
   showCard(); eyeWire(card); installWegPruefen(card);
   const m=document.getElementById('gMsg'); if(note)msg(m,kind||'info',note);
@@ -799,13 +799,13 @@ function viewCode(email,sent,reset){
 function viewForgot(email){
   /* Neues Passwort per Code: funktioniert unabhängig von Weiterleitungs-Einstellungen, weil die App den Code selbst prüft */
   card.innerHTML=`<h2>Passwort vergessen?</h2>
-    <p class="sub">Kein Problem. Wir schicken dir einen Code per E-Mail, danach legst du ein neues Passwort fest.</p>
+    <p class="sub">Du hast dein Passwort bei der Spieleranmeldung selbst festgelegt?</p><a class="g-btn" href="./spielerstart.html#passwort">Spielerpasswort erneuern</a><p class="sub">Für andere Vereinszugänge kannst du einen Code anfordern.</p>
     <form class="g-form" id="gFg">
       <div class="g-msg" id="gMsg"></div>
       <div class="g-field"><label for="gEmail">E-Mail</label><div class="g-in"><input id="gEmail" type="email" autocomplete="username" inputmode="email" required value="${esc(email||'')}"></div></div>
       <button class="g-btn" id="gGo" type="submit">${I('mail')} Code senden</button>
       <button class="g-link" type="button" id="gFgLink">Lieber einen Link per E-Mail</button>
-      <div class="g-msg info show">Klappt beides nicht? Dein Admin kann dir in der Nutzerverwaltung jederzeit einen neuen Anmelde-Link erstellen.</div>
+      <div class="g-msg info show">Wenn du hier nicht weiterkommst, melde dich bei der Vereinsleitung.</div>
       <button class="g-link" type="button" id="gBack">← Zurück zur Anmeldung</button>
     </form>`;
   showCard();
@@ -1189,6 +1189,7 @@ SV.webUpdate=svWebUpdateErstellen(SV);
     }
     if(session){ await enter({}); return; }
     if(!navigator.onLine&&ls.get('svbcProfile')){ SV.offline=true; await enter({}); return; }
+    try{const wartend=JSON.parse(localStorage.getItem('svbc_spielerstart_1'));if(wartend?.abgesendet && location.hash!=='#anmelden'){location.replace('spielerstart.html');return;}}catch(_){}
     viewLogin();
   }catch(e){ viewLogin(errText(e),'err'); }
 })();
