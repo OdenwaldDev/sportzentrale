@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+{id:'0.99.271',v:'0.99.271',datum:'2026-12-12',titel:'Laufchallenge ohne Altersnachweis',kurz:'Spieler der 1. und 2. Mannschaft und die Leitung laufen direkt mit, ein Altersnachweis ist nicht mehr nötig.',punkte:[{ic:'i',t:'Unter Laufen gibt es sofort den Beitritt zur Challenge, ohne Altersfrage.'}]},
 {id:'0.99.270',v:'0.99.270',datum:'2026-12-12',titel:'Spielerzugang ohne Prüfcode',kurz:'Neue Spieler gibt die Vereinsleitung mit einem Tipp frei, danach sind sie sofort in der App.',punkte:[{ic:'i',t:'Die Leitung sieht den Namen, wählt den Kaderplatz und tippt auf Freigeben. Der Spieler wird dann automatisch angemeldet.'}]},
   {id:'0.99.269',v:'0.99.269',datum:'2026-12-12',titel:'Dein Spielerzugang',kurz:'Wähle dein Passwort beim Anmelden. Sobald dich die Vereinsleitung freigibt, bekommst du eine Mitteilung auf dein Handy.'},
   {id:'0.99.268',v:'0.99.268',datum:'2026-12-12',titel:'Die Zeltkasse nimmt PayPal',kurz:'Am Verkaufsstand kann der Kunde jetzt per QR-Code bezahlen.',punkte:[{ic:'i',t:'Du wählst PayPal, der Kunde scannt den Code mit der Handykamera und zahlt genau den Betrag. Trinkgeld lässt sich dazuwählen.'}]},

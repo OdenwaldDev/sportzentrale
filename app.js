@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.270', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.271', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+{id:'0.99.271',v:'0.99.271',datum:'2026-12-12',titel:'Laufchallenge ohne Altersnachweis',kurz:'Spieler der 1. und 2. Mannschaft und die Leitung laufen direkt mit, ein Altersnachweis ist nicht mehr nötig.',punkte:[{ic:'i',t:'Unter Laufen gibt es sofort den Beitritt zur Challenge, ohne Altersfrage.'}]},
 {id:'0.99.270',v:'0.99.270',datum:'2026-12-12',titel:'Spielerzugang ohne Prüfcode',kurz:'Neue Spieler gibt die Vereinsleitung mit einem Tipp frei, danach sind sie sofort in der App.',punkte:[{ic:'i',t:'Die Leitung sieht den Namen, wählt den Kaderplatz und tippt auf Freigeben. Der Spieler wird dann automatisch angemeldet.'}]},
   {id:'0.99.269',v:'0.99.269',datum:'2026-12-12',titel:'Dein Spielerzugang',kurz:'Wähle dein Passwort beim Anmelden. Sobald dich die Vereinsleitung freigibt, bekommst du eine Mitteilung auf dein Handy.'},
   {id:'0.99.268',v:'0.99.268',datum:'2026-12-12',titel:'Die Zeltkasse nimmt PayPal',kurz:'Am Verkaufsstand kann der Kunde jetzt per QR-Code bezahlen.',punkte:[{ic:'i',t:'Du wählst PayPal, der Kunde scannt den Code mit der Handykamera und zahlt genau den Betrag. Trinkgeld lässt sich dazuwählen.'}]},
@@ -53670,7 +53671,7 @@ const P696 = (() => {
       profil:'Nach deinem Beitritt kannst du im Club kommentieren und andere anfeuern. Einen Lauf brauchst du dafür nicht.'};
     let angebot=beitritt();
     if(!d.darf&&!d.jugendschutz&&d.id==='00000000-0696-4000-8000-000000000001')
-      angebot=section('Eigene Teilnahme','<p>Für den Beitritt prüft die Leitung die Kaderzuordnung oder den Leitungszugang und den Altersnachweis.</p>'+action('alterspruefung','Altersfreigabe in der Leitung ansehen'));
+      angebot=section('Eigene Teilnahme','<p>Für den Beitritt prüft die Leitung die Kaderzuordnung oder den Leitungszugang.</p>');
     return '<div class="p696-kicker">696 RUN CLUB</div><h2>'+esc(titel[id])+'</h2><p>'+text[id]+'</p>'+angebot;
   }
   function runMap(points,options={}){

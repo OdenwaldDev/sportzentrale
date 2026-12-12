@@ -1155,7 +1155,7 @@ const P696 = (() => {
       profil:'Nach deinem Beitritt kannst du im Club kommentieren und andere anfeuern. Einen Lauf brauchst du dafür nicht.'};
     let angebot=beitritt();
     if(!d.darf&&!d.jugendschutz&&d.id==='00000000-0696-4000-8000-000000000001')
-      angebot=section('Eigene Teilnahme','<p>Für den Beitritt prüft die Leitung die Kaderzuordnung oder den Leitungszugang und den Altersnachweis.</p>'+action('alterspruefung','Altersfreigabe in der Leitung ansehen'));
+      angebot=section('Eigene Teilnahme','<p>Für den Beitritt prüft die Leitung die Kaderzuordnung oder den Leitungszugang.</p>');
     return '<div class="p696-kicker">696 RUN CLUB</div><h2>'+esc(titel[id])+'</h2><p>'+text[id]+'</p>'+angebot;
   }
   function runMap(points,options={}){
