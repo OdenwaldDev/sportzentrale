@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.285',v:'0.99.285',datum:'2026-12-13',titel:'Drop: Erinnerung mit GiroCode',kurz:'Die Zahlungserinnerung im Drop ist freundlicher und bringt einen GiroCode für die Überweisung mit.',punkte:[{ic:'i',r:'admin',t:'Die Erinnerung nennt den Stand der Bestellung und enthält PayPal-Knopf, Konto und GiroCode.'}]},
   {id:'0.99.284',v:'0.99.284',datum:'2026-12-13',titel:'Zeltkasse in ruhigem Look',kurz:'Für den Zeltverkauf: ruhigeres Design, bezahlt wird bar oder per PayPal.',punkte:[{ic:'i',r:'admin',t:'Karte gibt es am Zelt nicht und ist als Zahlart entfernt.'}]},
   {id:'0.99.283',v:'0.99.283',datum:'2026-12-13',titel:'Zeltkasse am Handy',kurz:'Für den Zeltverkauf: Knöpfe lassen sich am Handy besser treffen.',punkte:[{ic:'i',r:'admin',t:'Beim Kassieren ist der Titel ganz lesbar, die Info-Knöpfe haben eine größere Trefferfläche.'}]},
   {id:'0.99.282',v:'0.99.282',datum:'2026-12-12',titel:'Zeltkasse mit persönlichen Links',kurz:'Für den Zeltverkauf: Jede Person bekommt ihren eigenen Link und sieht nur ihren Bereich.',punkte:[{ic:'i',r:'admin',t:'Im Reiter Team lädst du Helfer ein und legst fest, an welchen Tagen sie arbeiten.'}]},
