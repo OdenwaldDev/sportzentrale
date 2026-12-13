@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.286', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.287', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.287',v:'0.99.287',datum:'2026-12-13',titel:'Drop: PayPal-Zahlungen buchen sich von selbst',kurz:'Zahlt jemand seine Drop-Rechnung per PayPal, trägt die App das von selbst als bezahlt ein und schickt die Bestätigung.',punkte:[{ic:'i',r:'admin',t:'PayPal meldet jede Zahlung an die App. Passen Empfänger, Betrag und Rechnung, wird sie als bezahlt gebucht und die Mail „Bezahlt. Danke dir.“ geht raus.'},{ic:'i',r:'admin',t:'Neue Zahlungslinks bringen die Meldeadresse mit. Für schon verschickte Links muss sie einmal in den PayPal-Einstellungen stehen.'},{ic:'i',r:'admin',t:'Überweisungen und Barzahlungen werden weiter von Hand eingetragen.'}]},
   {id:'0.99.286',v:'0.99.286',datum:'2026-12-13',titel:'Drop: Erinnerung in der Mehrzahl',kurz:'Wer mehrere Sweater bestellt hat, wird in der Zahlungserinnerung passend angesprochen.',punkte:[{ic:'i',r:'admin',t:'Bei mehreren Teilen heißt es jetzt „deine Sweater“ statt „dein Sweater“.'}]},
   {id:'0.99.285',v:'0.99.285',datum:'2026-12-13',titel:'Drop: Erinnerung mit GiroCode',kurz:'Die Zahlungserinnerung im Drop ist freundlicher und bringt einen GiroCode für die Überweisung mit.',punkte:[{ic:'i',r:'admin',t:'Die Erinnerung nennt den Stand der Bestellung und enthält PayPal-Knopf, Konto und GiroCode.'}]},
   {id:'0.99.284',v:'0.99.284',datum:'2026-12-13',titel:'Zeltkasse in ruhigem Look',kurz:'Für den Zeltverkauf: ruhigeres Design, bezahlt wird bar oder per PayPal.',punkte:[{ic:'i',r:'admin',t:'Karte gibt es am Zelt nicht und ist als Zahlart entfernt.'}]},
