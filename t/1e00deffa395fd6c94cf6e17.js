@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.283',v:'0.99.283',datum:'2026-12-13',titel:'Zeltkasse am Handy',kurz:'Für den Zeltverkauf: Knöpfe lassen sich am Handy besser treffen.',punkte:[{ic:'i',r:'admin',t:'Beim Kassieren ist der Titel ganz lesbar, die Info-Knöpfe haben eine größere Trefferfläche.'}]},
   {id:'0.99.282',v:'0.99.282',datum:'2026-12-12',titel:'Zeltkasse mit persönlichen Links',kurz:'Für den Zeltverkauf: Jede Person bekommt ihren eigenen Link und sieht nur ihren Bereich.',punkte:[{ic:'i',r:'admin',t:'Im Reiter Team lädst du Helfer ein und legst fest, an welchen Tagen sie arbeiten.'}]},
   {id:'0.99.281',v:'0.99.281',datum:'2026-12-12',titel:'Zeltkasse mit Tagesabschluss',kurz:'Für den Zeltverkauf: Jeder Tag lässt sich abschließen, die Inventur zählt per Scan.',punkte:[{ic:'i',r:'admin',t:'Nach dem Abschluss bucht niemand mehr in diesen Tag. Am Ende gibt es eine Endinventur.'}]},
   {id:'0.99.280',v:'0.99.280',datum:'2026-12-12',titel:'Dein erster Lauf',kurz:'Gib direkt im Laufclub GPS frei oder verbinde deine Sportuhr.',punkte:[{ic:'i',t:'Die kurze Anleitung lässt sich schließen und am Laufstart wieder öffnen.'}]},
