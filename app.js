@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.283', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.284', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.284',v:'0.99.284',datum:'2026-12-13',titel:'Zeltkasse in ruhigem Look',kurz:'Für den Zeltverkauf: ruhigeres Design, bezahlt wird bar oder per PayPal.',punkte:[{ic:'i',r:'admin',t:'Karte gibt es am Zelt nicht und ist als Zahlart entfernt.'}]},
   {id:'0.99.283',v:'0.99.283',datum:'2026-12-13',titel:'Zeltkasse am Handy',kurz:'Für den Zeltverkauf: Knöpfe lassen sich am Handy besser treffen.',punkte:[{ic:'i',r:'admin',t:'Beim Kassieren ist der Titel ganz lesbar, die Info-Knöpfe haben eine größere Trefferfläche.'}]},
   {id:'0.99.282',v:'0.99.282',datum:'2026-12-12',titel:'Zeltkasse mit persönlichen Links',kurz:'Für den Zeltverkauf: Jede Person bekommt ihren eigenen Link und sieht nur ihren Bereich.',punkte:[{ic:'i',r:'admin',t:'Im Reiter Team lädst du Helfer ein und legst fest, an welchen Tagen sie arbeiten.'}]},
   {id:'0.99.281',v:'0.99.281',datum:'2026-12-12',titel:'Zeltkasse mit Tagesabschluss',kurz:'Für den Zeltverkauf: Jeder Tag lässt sich abschließen, die Inventur zählt per Scan.',punkte:[{ic:'i',r:'admin',t:'Nach dem Abschluss bucht niemand mehr in diesen Tag. Am Ende gibt es eine Endinventur.'}]},
