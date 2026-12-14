@@ -1,0 +1,603 @@
+#modal.min153-konto .n77-links a[href="hilfe.html"]{display:none!important}
+#panel-abwesend{display:none}#panel-abwesend.active{display:block}
+.min-wrap{display:grid;gap:14px;max-width:620px}.min-wrap h3{margin:0 0 6px;font-size:19px}.min-wrap .note{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.min-zwei{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.min-zwei label,.min-feld{display:grid;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.min-zwei label{min-width:0}.min-zwei input{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+@media (max-width:479.98px){.min-zwei{grid-template-columns:minmax(0,1fr)}}
+.min-zwei input,.min-feld textarea{font:inherit;font-size:16px;min-height:48px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);width:100%;box-sizing:border-box}
+.min-feld textarea{min-height:64px;resize:vertical}.min-feld{margin-top:12px}
+.min-gruende{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.min-gruende button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface2,rgba(148,163,196,.12));color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.min-gruende button[aria-pressed="true"]{background:var(--brand,#2f6bff);border-color:var(--brand,#2f6bff);color:#fff}
+.min-los{width:100%;min-height:54px;font-size:16.5px;justify-content:center;margin-top:14px}
+.min-msg{margin-top:10px;font-size:14.5px;line-height:1.5}.min-msg.ok{color:var(--green,#1a8f55);font-weight:650}.min-msg.fehler{color:var(--red,#d14343)}
+.min-eintr{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}
+.min-eintr+.min-eintr{margin-top:8px}.min-eintr b{display:block}.min-eintr small{display:block;color:var(--ink2);font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+.min-eintr button{flex:none;min-height:44px}.min-eintr button.sicher{background:var(--red,#d14343);border-color:var(--red,#d14343);color:#fff}
+#minStart .min-naechst{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1));width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+#minStart .min-naechst small{display:block;color:var(--ink2);font-size:13px}#minStart h3,#abwHome h3{margin:0 0 4px;font-size:18px}
+#abwHome .btnrow,#minStart .btnrow{margin-top:12px}
+.min-schalter{display:flex;gap:14px;align-items:flex-start;justify-content:space-between}.min-schalter input{width:24px;height:24px;flex:none;margin-top:4px}`;
+  document.head.appendChild(s); }
+
+/* ---------- Schalter: Stand merken und anwenden ---------- */
+function min153Merken(an){ MIN153.an = !!an; try{ localStorage.setItem(min153Key(), an ? '1' : '0'); }catch(e){} }
+function min153Orig(){ if(MIN153.orig) return MIN153.orig;
+  MIN153.orig = { tabbar:(SV_TABBAR.spieler || []).slice(), mt:(typeof MT100_TABS !== 'undefined' && MT100_TABS.spieler || []).slice() }; return MIN153.orig; }
+function min153Anwenden(){
+  min153Css(); const an = svMinimal(); const o = min153Orig();
+  try{ document.body.classList.toggle('sv-min153', an); document.body.classList.toggle('min153-mehr', an && min153Extra()); }catch(e){}
+  try{ if(an){ SV_TABBAR.spieler = MIN153_TABS.slice(); if(typeof MT100_TABS !== 'undefined') MT100_TABS.spieler = MIN153_TABS.slice(); }
+    else if(svRole() === 'spieler' && !min153Kind()){ SV_TABBAR.spieler = o.tabbar.slice(); if(typeof MT100_TABS !== 'undefined') MT100_TABS.spieler = o.mt.slice(); } }catch(e){}
+  try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){}
+  try{ min153Leiste(); }catch(e){}
+  try{ if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+  try{ if(typeof svCurTab === 'function'){ const t = svCurTab(); if(!svTabAllowed(t)) goTab('home'); else if(t === 'kalender' && typeof kalRender === 'function') kalRender(); } }catch(e){}
+}
+
+/* ---------- Menü ---------- */
+SV_TBL.abwesend = ['clock', 'Abwesenheit']; SV_TBL.fitinn = ['activity', 'Fit-Inn'];
+Object.assign(SV_PAGES, { abwesend:['Abwesenheit', 'Trag ein, wann du nicht kannst'] });
+try{ SVR_TAB.abwesend = null; SVR_TAB.fitinn = null; }catch(e){}
+{ const _ta153 = svTabAllowed; svTabAllowed = function(t){
+    if(t === 'abwesend' || t === 'fitinn') return svMinimal();
+    if(svMinimal() && !['home', 'kalender', 'meinteam'].includes(t)){ let dazu = false; try{ dazu = typeof svDarf === 'function' && svDarf(t) === true; }catch(e){} if(!dazu) return false; }
+    return _ta153.apply(this, arguments); }; }
+{ const _bt153 = svBuildTabbar; svBuildTabbar = function(){ const r = _bt153.apply(this, arguments);
+    try{ document.body.classList.toggle('sv-min153', svMinimal()); }catch(e){}
+    try{ if(svMinimal()){ const h = document.querySelector('#tabbar .ti[data-tab="home"]'); if(h) h.innerHTML = SVI('home') + 'Start';
+      document.querySelectorAll('#tabbar .ti[data-tab="fitinn"]').forEach(b => { b.onclick = () => goTab('fitinn'); }); } }catch(e){}
+    return r; }; }
+if(typeof sptTabbar === 'function'){ const _sp153 = sptTabbar; sptTabbar = function(){ if(svMinimal()) return; return _sp153.apply(this, arguments); }; }
+// Seitenleiste am Rechner: dieselben vier Punkte, ohne Ordner und ohne „Was ist neu“
+function min153Leiste(){
+  const nav = document.querySelector('.side .snav'); if(!nav) return;
+  nav.querySelectorAll('[data-min153]').forEach(b => { if(!svMinimal()) b.remove(); });
+  const home = nav.querySelector(':scope > button[data-tab="home"]');
+  if(!svMinimal()){ if(home && home.dataset.min153t){ home.innerHTML = home.dataset.min153t; delete home.dataset.min153t; } return; }
+  if(home && !home.dataset.min153t){ home.dataset.min153t = home.innerHTML; home.innerHTML = SVI('home') + '<span>Start</span>'; }
+  let nach = nav.querySelector(':scope > button[data-tab="kalender"]') || home;
+  ['abwesend', 'fitinn'].forEach(t => { let b = nav.querySelector(':scope > button[data-min153="' + t + '"]');
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.dataset.tab = t; b.dataset.min153 = t; b.innerHTML = SVI(SV_TBL[t][0]) + '<span>' + svEsc(SV_TBL[t][1]) + '</span>'; b.onclick = () => goTab(t); }
+    if(nach && b.previousElementSibling !== nach) nach.after(b); nach = b; });
+  nav.querySelectorAll('.s124-zu').forEach(x => x.classList.remove('s124-zu'));
+}
+if(typeof s124Stand === 'function'){ const _s153 = s124Stand; s124Stand = function(){ if(svMinimal()){ try{ min153Leiste(); }catch(e){} return; } return _s153.apply(this, arguments); }; }
+if(typeof sv4NavVis === 'function'){ const _v153 = sv4NavVis; sv4NavVis = function(){ const r = _v153.apply(this, arguments); try{ min153Leiste(); }catch(e){} return r; }; }
+
+function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P) return P;
+  const ref = document.getElementById('panel-home') || document.querySelector('.panel'); if(!ref) return null;
+  P = document.createElement('section'); P.className = 'panel'; P.id = 'panel-abwesend'; ref.parentNode.insertBefore(P, ref.nextSibling); return P; }
+{ const _gt153 = goTab; goTab = function(tab){
+    // Fit-Inn: öffnet die vorhandene Anmeldung oder den Stand, die Seite bleibt, wo sie ist
+    if(tab === 'fitinn'){ if(svMinimal()){ try{ fiAnmelden(); }catch(e){ console.warn('Fit-Inn', e); } return; } tab = 'home'; }
+    if(tab === 'abwesend') min153Panel();
+    const war = typeof svCurTab === 'function' ? svCurTab() : '';
+    const r = _gt153.apply(this, arguments.length ? [tab].concat([].slice.call(arguments, 1)) : arguments);
+    try{ if(svCurTab() === 'abwesend' && war !== 'abwesend') min153AbwSeite(true); }catch(e){ console.warn('Abwesenheit', e); }
+    try{ if(svMinimal() && svCurTab() === 'home'){ const t = document.getElementById('pgTitle'), s = document.getElementById('pgSub'); if(t) t.textContent = 'Start'; if(s) s.textContent = 'Was gerade für dich ansteht'; } }catch(e){}
+    try{ min153Leiste(); }catch(e){}
+    return r; }; }
+
+/* ---------- Start: nur, was eine Handlung verlangt ---------- */
+try{ HZ_SICHT.spielermin = { a:['p696entry', 'appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
+if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
+const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
+if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ let P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
+  // Alles, was hier nicht ausdrücklich steht, bleibt weg: auch Karten, die erst später ein Modul anlegt
+  const da = new Set(P.a.concat(P.c)); if(min153FiFertig()) da.delete('fiHome');
+  const home = document.getElementById('panel-home'), weg = [];
+  if(home) [...home.children].forEach(x => { if(x.id && !da.has(x.id) && x.id !== 'svHello' && x.id !== 'hzAnp' && !x.classList.contains('hz-k')) weg.push(x.id); });
+  return Object.assign({}, P, { a:P.a.filter(i => da.has(i)), weg, listen:false }); }; }
+function min153Sichtbar(id){ const el = document.getElementById(id); return !!(el && typeof hzDa === 'function' && hzDa(el)); }
+function min153StartKarte(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('minStart');
+  if(!svMinimal()){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'minStart'; k.className = 'card'; k.setAttribute('aria-label', 'Gerade steht nichts an'); home.appendChild(k); }
+  const etwas = HZ_SICHT.spielermin.a.some(min153Sichtbar);
+  const mitTeam = typeof mt100Darf === 'function' && mt100Darf();
+  k.setAttribute('aria-label', etwas ? 'Meine Mannschaft' : 'Gerade steht nichts an');
+  k.hidden = etwas && !mitTeam;
+  if(k.hidden) return;
+  const n = min153Liste().filter(i => (i.bis || i.d) >= kalHeute())[0];
+  const wann = i => [kalRel(i.d) || kalLang(i.d), i.z ? i.z + ' Uhr' : ''].filter(Boolean).join(' · ');
+  const was = i => i.k === 'spiel' ? (i.heim === false ? 'Bei ' : 'Gegen ') + (i.gegner || 'Gegner offen') : (i.t || 'Termin');
+  let html = etwas ? '' : `<h3>Gerade steht nichts an.</h3>${n ? `<p class="note">Dein nächster Termin:</p><button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><b>${min153E(was(n))}</b><small>${min153E(wann(n))}</small></span>${SVI('chev')}</button>`
+    : (KAL.loaded ? '<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>' : '<p class="note">Deine Termine werden geladen …</p>')}`;
+  if(mitTeam) html += '<button type="button" class="btn ghost" data-min-team>Meine Mannschaft</button>';
+  if(k.dataset.h !== html){
+    k.dataset.h = html; k.innerHTML = html;
+    const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid);
+    const team = k.querySelector('[data-min-team]'); if(team) team.onclick = () => goTab('meinteam');
+  }
+}
+// Karte „Du bist abgemeldet“: eine laufende oder bevorstehende eigene Abwesenheit
+const min153Tag = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? m[3] + '.' + m[2] + '.' : String(d || ''); };
+const min153Grund = g => (MIN153_GRUND.find(x => x[0] === g) || [g, g])[1];
+function min153AbwKarte(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('abwHome'); const d = MIN153.abw, a = svMinimal() && d && d.ok && (d.liste || [])[0];
+  if(!a){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'abwHome'; k.className = 'card'; k.setAttribute('aria-label', 'Deine Abwesenheit'); home.appendChild(k); }
+  const laeuft = a.von <= kalHeute();
+  const html = `<h3>${laeuft ? 'Du bist gerade abgemeldet' : 'Du bist bald weg'}</h3><p class="note">${min153E(min153Grund(a.grund))}: vom ${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}. Für Trainings und Termine in dieser Zeit bist du automatisch abgemeldet.</p>
+    <div class="btnrow"><button type="button" class="btn ghost" data-min-abw>Abwesenheit ansehen</button></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-min-abw]').onclick = () => goTab('abwesend'); }
+}
+// Nachtrag 0.99.241: Hinweis zur Abwesenheit, immer da (ohne „Später“), nur mit verbundenem Spieler, unter Fit-Inn und Fragen
+function min153AbwTipp(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('abwTipp'); const d = MIN153.abw;
+  if(!svMinimal() || !d || !d.ok){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'abwTipp'; k.className = 'card'; k.setAttribute('aria-label', 'Abwesenheit eintragen');
+    k.innerHTML = `<h3>Bist du mal nicht da?</h3><p class="note">Trag Urlaub und andere Abwesenheiten frühzeitig ein. Dann weiß der Trainer Bescheid und plant ohne dich, und du bekommst in der Zeit keine Fragen zum Training.</p>
+      <div class="btnrow"><button type="button" class="btn ghost" data-min-abwtipp>Abwesenheit eintragen</button></div>`;
+    k.querySelector('[data-min-abwtipp]').onclick = () => goTab('abwesend'); home.appendChild(k); }
+}
+if(typeof hzOrdnen === 'function'){ const _ho153 = hzOrdnen; hzOrdnen = function(){ try{ min153AbwKarte(); min153StartKarte(); min153AbwTipp(); }catch(e){ console.warn('Start 0.99.240', e); } return _ho153.apply(this, arguments); }; }
+
+/* ---------- Termine: nur Eigenes, 14 Tage, dazu immer das nächste Spiel ---------- */
+async function min153Fragen(){
+  const abruf = ++MIN153.fragenAbruf, konto = min153Key();
+  MIN153.fragen = null;
+  try{
+    const h = kalHeute();
+    const { data, error } = await SVB.sb.rpc('meine_termin_fragen', { p_von:kalAdd(h,-1), p_bis:kalAdd(h,120) });
+    if(!error && data && abruf === MIN153.fragenAbruf && konto === min153Key()){
+      const team = 'team_id' in data ? data.team_id : ({1:'h1',2:'h2'})[data.team];
+      MIN153.fragen = { ...data, team_id:team || null, konto };
+    }
+  }catch(e){ /* Bis ein Abruf gelingt, werden keine Mannschaftstermine angezeigt. */ }
+  return MIN153.fragen;
+}
+function min153Mischen(){ const F = MIN153.fragen; if(!F || !Array.isArray(F.items)) return; const ids = new Set(KAL.items.map(i => String(i.id)));
+  F.items.forEach(i => { if(!ids.has(String(i.id))) KAL.items.push(i); }); }
+function min153Eigen(i){
+  const f = MIN153.fragen && MIN153.fragen.konto === min153Key() ? MIN153.fragen : null;
+  const m = f && f.team_id;
+  if(!i || i.k === 'geb') return false;
+  if(i.k === 'training' && i.ab) return !!f && (f.items || []).some(x => String(x.id) === String(i.id));
+  if(i.k === 'training') return true;                 // der Server liefert nur Trainings und Abstimmungen, auf deren Liste man steht
+  if(i.k === 'spiel') return !!m && i.m === m;
+  if(i.k === 'event'){ if(f && (f.events || []).some(id => String(id) === String(i.id))) return true; const S = i.sicht || [];
+    return !!m && S.length > 0 && S.includes('team:' + m) && S.every(x => /^team:/.test(x)); }
+  return false; }
+function min153Liste(){
+  if(!KAL.loaded) return [];
+  const h = kalHeute(), bis = kalAdd(h, 14);
+  const eigen = KAL.items.filter(i => min153Eigen(i) && (i.bis || i.d) >= h);
+  const L = eigen.filter(i => i.d <= bis);
+  const spiel = eigen.filter(i => i.k === 'spiel' && !i.erg).sort((a, b) => a.d.localeCompare(b.d) || String(a.z || '').localeCompare(String(b.z || '')))[0];
+  if(spiel && !L.includes(spiel)) L.push(spiel);
+  return L.sort((a, b) => a.d.localeCompare(b.d) || String(a.z || '99').localeCompare(String(b.z || '99')));
+}
+if(typeof kalSichtbar === 'function'){ const _ks153 = kalSichtbar; kalSichtbar = function(){ return svMinimal() ? min153Liste() : _ks153.apply(this, arguments); }; }
+if(typeof kalRender === 'function'){ const _kr153 = kalRender; kalRender = function(){
+  if(!svMinimal()) return _kr153.apply(this, arguments);
+  KAL.view = 'liste'; const r = _kr153.apply(this, arguments);
+  try{ const P = document.getElementById('panel-kalender'); if(P){
+      P.querySelectorAll('.trtop, #kalFrueher, .kal-fbar').forEach(x => x.remove());
+      const leer = P.querySelector('#kalBody .empty'); if(leer) leer.textContent = 'In den nächsten 14 Tagen steht für dich nichts an.';
+      const kn = P.querySelector('.kal-leer'); if(kn) kn.remove();
+      if(!P.querySelector('.min-kalkopf')){ const p = document.createElement('p'); p.className = 'note min-kalkopf'; p.style.margin = '0 0 12px';
+        p.textContent = 'Deine Termine der nächsten 14 Tage und dein nächstes Spiel. Tippe auf einen Termin, um zu- oder abzusagen.'; P.insertBefore(p, P.firstChild); } } }catch(e){ console.warn('Termine 0.99.240', e); }
+  return r; }; }
+if(typeof kalLoad === 'function'){ const _kl153 = kalLoad; kalLoad = async function(){ const fragen = svMinimal() ? min153Fragen() : null;
+  const r = await _kl153.apply(this, arguments);
+  try{ if(fragen && svMinimal()){ await fragen; min153Mischen(); if(svCurTab() === 'kalender') kalRender(); if(typeof hzOrdnen === 'function') hzOrdnen(); } }catch(e){} return r; }; }
+// Abstimmungen zu Spielen und Sonstigem sehen aus wie ein Training, heißen aber wie das, was sie sind
+const min153Art = i => i && i.ab ? (i.ab === 'spiel' ? 'Spiel' : 'Abstimmung') : '';
+if(typeof kalItemHtml === 'function'){ const _ki153 = kalItemHtml; kalItemHtml = function(i){ const h = _ki153.apply(this, arguments);
+  return min153Art(i) ? h.replace('<span class="kal-tag">Training</span>', '<span class="kal-tag">' + min153Art(i) + '</span>') : h; }; }
+if(typeof kalDetail === 'function'){ const _kd153 = kalDetail; kalDetail = function(id){ const r = _kd153.apply(this, arguments);
+  try{ const M = document.getElementById('modal'), i = kalItem(id);
+    if(M && min153Art(i)){ const t = M.querySelector('.kal-dh .kal-tag'); if(t) t.textContent = min153Art(i); }
+    // Spieler: „In den Kalender“ bleibt, Teilen und WhatsApp nicht
+    if(M && svMinimal()) M.querySelectorAll('#kalShare, .kal-akt a[href*="wa.me"], .kal-akt [data-wa]').forEach(x => x.remove());
+    // Nachtrag 0.99.241: Termin mit Abstimmung, auf deren Liste man steht: eigene Antwort und Zu- oder Absage wie beim Training
+    if(M && svMinimal() && i && i.k === 'event'){ const ep = ((MIN153.fragen && MIN153.fragen.event_polls) || {})[String(i.id)]; if(ep && ep.poll) min153EvAntwort(i, ep); } }catch(e){}
+  return r; }; }
+async function min153EvAntwort(i, ep){
+  const M = document.getElementById('modal'); if(!M || M.querySelector('#minEvAntw')) return; const akt = M.querySelector('.kal-akt');
+  const box = document.createElement('div'); box.className = 's102-antw'; box.id = 'minEvAntw'; if(akt) akt.before(box); else M.appendChild(box);
+  const vorbei = (i.bis || i.d) < kalHeute() || !!ep.zu;
+  box.innerHTML = '<p class="note">Lade deine Antwort …</p>';
+  let f = null; try{ const r = await SVB.sb.from('push_fragen').select('id,antwort').eq('art', 'poll').contains('ziel', { poll:ep.poll }).order('created_at', { ascending:false }).limit(1); f = (r.data || [])[0] || null; }catch(e){}
+  if(!box.isConnected) return;
+  const mal = () => { const a = (f && f.antwort) || ep.antwort;
+    box.innerHTML = `<p class="s102-st ${a === 'ja' ? 'ja' : a === 'nein' ? 'nein' : 'offen'}">${a === 'ja' ? 'Du hast zugesagt.' : a === 'nein' ? 'Du hast abgesagt.' : 'Deine Antwort ist noch offen.'}</p>`
+      + (vorbei ? '<p class="note">Der Termin ist vorbei oder die Abstimmung ist geschlossen.</p>' : !f ? '<p class="note">Für diesen Termin gibt es noch keine Frage an dich. Melde dich bitte beim Trainerteam.</p>'
+        : `<div class="s102-kn"><button type="button" class="btn${a === 'ja' ? '' : ' ghost'}" data-min-eva="ja" aria-pressed="${a === 'ja'}">Ich bin dabei</button><button type="button" class="btn${a === 'nein' ? '' : ' ghost'}" data-min-eva="nein" aria-pressed="${a === 'nein'}">Ich kann nicht</button></div><p class="note small">Ändern kannst du bis zum Termin.</p>`);
+    box.querySelectorAll('[data-min-eva]').forEach(b => b.onclick = () => paEinmal(b, async () => {
+      const w = b.dataset.minEva;
+      // Veranstaltungen brauchen keinen Grund; s117AbsageWenn fragt den Server und öffnet nur bei Training und Spiel das Fenster
+      if(w === 'nein' && typeof s117AbsageWenn === 'function'){ try{ if(await s117AbsageWenn(f.id, x => { f.antwort = x; ep.antwort = x; mal(); })) return; }catch(e){} }
+      try{ const r = await SVB.sb.rpc('frage_antwort', { p_id:f.id, p_wert:w, p_via:'app' }); if(r.error) throw r.error; f.antwort = w; ep.antwort = w; mal();
+        kToast(w === 'ja' ? 'Zusage ist gespeichert.' : 'Absage ist gespeichert.');
+        try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){} }
+      catch(e){ kToast(min153Fehler(e)); } }, 'Speichert …')); };
+  mal();
+}
+
+/* ---------- Abwesenheit ---------- */
+async function min153AbwLaden(){ if(MIN153.abwLaedt) return MIN153.abwLaedt;
+  MIN153.abwLaedt = (async () => { try{ const { data, error } = await SVB.sb.rpc('meine_abwesenheit'); if(error) throw error; MIN153.abw = data || null; }
+    catch(e){ MIN153.abw = MIN153.abw || { ok:false, grund:'fehler' }; } MIN153.abwLaedt = null; return MIN153.abw; })();
+  return MIN153.abwLaedt; }
+const min153Fehler = e => { try{ return typeof svFehlerText === 'function' ? svFehlerText(e) : ((e && e.message) || 'Das hat nicht geklappt.'); }catch(x){ return 'Das hat nicht geklappt.'; } };
+async function min153AbwSeite(neu){
+  const P = min153Panel(); if(!P) return; min153Css();
+  if(!MIN153.abw || neu){ if(!MIN153.abw) P.innerHTML = '<div class="min-wrap"><div class="card">Lädt …</div></div>'; await min153AbwLaden(); }
+  min153AbwZeichnen();
+}
+function min153AbwZeichnen(meldung){
+  const P = min153Panel(); if(!P) return; const d = MIN153.abw;
+  if(!d || !d.ok){ P.innerHTML = `<div class="min-wrap"><div class="card"><h3>Ich bin weg</h3><p class="note">${d && d.grund === 'kein_spieler'
+      ? 'Dein Konto ist noch keinem Spieler zugeordnet. Bitte sag der Abteilungsleitung Bescheid, danach kannst du hier eintragen, wann du nicht kannst.'
+      : 'Deine Abwesenheiten lassen sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
+  const h = kalHeute(), max = kalAdd(h, 365), L = d.liste || [];
+  const F = MIN153.form || (MIN153.form = { von:h, bis:kalAdd(h, 1), grund:'urlaub', notiz:'' });
+  P.innerHTML = `<div class="min-wrap">
+    <div class="card"><h3>Ich bin weg</h3><p class="note">Trag frühzeitig ein, wann du nicht kannst. Für alle Trainings und Termine in dem Zeitraum bist du dann automatisch abgemeldet.</p>
+      <div class="min-zwei"><label>Von<input type="date" id="minVon" value="${min153E(F.von)}" min="${h}" max="${max}"></label><label>Bis<input type="date" id="minBis" value="${min153E(F.bis)}" min="${h}" max="${max}"></label></div>
+      <div class="min-gruende" role="group" aria-label="Grund">${MIN153_GRUND.map(g => `<button type="button" data-min-grund="${g[0]}" aria-pressed="${F.grund === g[0]}">${min153E(g[1])}</button>`).join('')}</div>
+      <label class="min-feld">Notiz für den Trainer (freiwillig)<textarea id="minNotiz" maxlength="200" rows="2">${min153E(F.notiz)}</textarea></label>
+      <button type="button" class="btn min-los" id="minLos">Eintragen</button>
+      <p class="min-msg${meldung ? ' ' + meldung[0] : ''}" id="minMsg" role="status" aria-live="polite">${meldung ? min153E(meldung[1]) : ''}</p></div>
+    <div class="card"><h3>Deine Einträge</h3>${L.length ? L.map(a => `<div class="min-eintr"><span><b>${min153E(min153Grund(a.grund))}</b><small>${min153E(min153Tag(a.von))} bis ${min153E(min153Tag(a.bis))}${a.notiz ? ' · ' + min153E(a.notiz) : ''}</small></span>
+        <button type="button" class="btn ghost" data-min-weg="${min153E(a.id)}">Löschen</button></div>`).join('') : '<p class="note">Du hast gerade nichts eingetragen.</p>'}</div></div>`;
+  const merk = () => { F.von = P.querySelector('#minVon').value; F.bis = P.querySelector('#minBis').value; F.notiz = P.querySelector('#minNotiz').value; };
+  P.querySelector('#minVon').onchange = () => { merk(); if(F.bis < F.von){ F.bis = F.von; P.querySelector('#minBis').value = F.von; } };
+  P.querySelector('#minBis').onchange = merk; P.querySelector('#minNotiz').oninput = merk;
+  P.querySelectorAll('[data-min-grund]').forEach(b => b.onclick = () => { F.grund = b.dataset.minGrund; P.querySelectorAll('[data-min-grund]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); });
+  const msg = P.querySelector('#minMsg'), los = P.querySelector('#minLos');
+  los.onclick = async () => { merk(); if(los.disabled) return;
+    if(!F.von || !F.bis || F.bis < F.von){ msg.className = 'min-msg fehler'; msg.textContent = 'Bitte einen gültigen Zeitraum wählen.'; return; }
+    los.disabled = true; los.textContent = 'Einen Moment …';
+    try{ const { data, error } = await SVB.sb.rpc('meine_abwesenheit_setzen', { p_von:F.von, p_bis:F.bis, p_grund:F.grund, p_notiz:F.notiz || null }); if(error) throw error;
+      const n = +(data && data.abgesagt) || 0, von = F.von, bis = F.bis;
+      MIN153.form = null; await min153AbwLaden(); min153Danach();
+      min153AbwZeichnen(['ok', min153AbwText(von, bis, n)]);
+    }catch(e){ los.disabled = false; los.textContent = 'Eintragen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } };
+  P.querySelectorAll('[data-min-weg]').forEach(b => b.onclick = async () => {
+    if(!b.classList.contains('sicher')){ b.classList.add('sicher'); b.textContent = 'Wirklich löschen?'; setTimeout(() => { if(b.isConnected && b.classList.contains('sicher')){ b.classList.remove('sicher'); b.textContent = 'Löschen'; } }, 5000); return; }
+    b.disabled = true; b.textContent = 'Löscht …';
+    try{ const { error } = await SVB.sb.rpc('meine_abwesenheit_loeschen', { p_id:b.dataset.minWeg }); if(error) throw error;
+      await min153AbwLaden(); min153Danach(); min153AbwZeichnen(['ok', 'Gelöscht. Deine Absagen aus diesem Zeitraum sind zurückgenommen.']); }
+    catch(e){ b.disabled = false; b.classList.remove('sicher'); b.textContent = 'Löschen'; msg.className = 'min-msg fehler'; msg.textContent = min153Fehler(e); } });
+}
+// Nachtrag 0.99.241: Zahl aus abgesagt (alle Abstimmungen im Zeitraum), ohne Absage nur der Zeitraum
+function min153AbwText(von, bis, n){ const t = `Du bist vom ${min153Tag(von)} bis ${min153Tag(bis)} abgemeldet.`;
+  return n > 0 ? t + ' ' + (n === 1 ? '1 Termin in dieser Zeit ist abgesagt.' : n + ' Termine in dieser Zeit sind abgesagt.') : t; }
+// Nach Eintragen oder Löschen: Fragen, Termine und Startseite neu
+function min153Danach(){
+  try{ if(typeof frLaden === 'function') frLaden(true).then(() => { try{ frKarte(); }catch(e){} }); }catch(e){}
+  try{ MIN153.fragen = null; if(typeof kalLoad === 'function') kalLoad(null, null, true); }catch(e){}
+  try{ min153AbwKarte(); if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+}
+
+/* ---------- Mein Konto, Passkey-Fenster, Willkommen ---------- */
+{ const _sm153 = svModal; svModal = function(){ try{ const M = document.getElementById('modal'); if(M) M.classList.remove('min153-konto'); }catch(e){} return _sm153.apply(this, arguments); }; }
+{ const _ac153 = svAccount; svAccount = function(){ const r = _ac153.apply(this, arguments);
+  try{ if(svMinimal()){ const M = document.getElementById('modal'); if(M){ M.classList.add('min153-konto'); const h = M.querySelector('#n77Ueber > h4'); if(h) h.textContent = 'Rechtliches'; } } }catch(e){}
+  return r; }; }
+if(typeof pskHinweis === 'function'){ const _ph153 = pskHinweis; pskHinweis = function(){ if(svMinimal()) return; return _ph153.apply(this, arguments); }; }
+/* ---------- Schalter für Admins unter Nutzer & Rollen ---------- */
+async function min153SchalterKarte(){
+  const P = document.getElementById('panel-admin'); if(!P || typeof isAdmin !== 'function' || !isAdmin()) return;
+  let k = P.querySelector('#min153Schalter');
+  if(!k){ k = document.createElement('div'); k.className = 'card'; k.id = 'min153Schalter'; P.insertBefore(k, P.firstChild); min153Css(); }
+  let an = null; try{ const { data, error } = await SVB.sb.rpc('spieler_minimal'); if(error) throw error; an = !!data; }catch(e){}
+  if(!k.isConnected) return;
+  k.innerHTML = `<label class="min-schalter"><span><h3 style="margin:0">Minimalansicht für Spieler</h3><span class="note" style="display:block;margin-top:6px">Spieler sehen nur Start, Termine, Abwesenheit und Fit-Inn. Aus heißt: Spieler sehen die App wie bisher. Gilt beim nächsten Öffnen der App, ohne neue Version.</span></span>
+    <input type="checkbox" id="min153An"${an ? ' checked' : ''}${an === null ? ' disabled' : ''} aria-label="Minimalansicht für Spieler"></label>${an === null ? '<p class="note">Der Stand ließ sich gerade nicht laden.</p>' : ''}`;
+  const c = k.querySelector('#min153An'); c.onchange = async () => { c.disabled = true;
+    try{ const { error } = await SVB.sb.rpc('spieler_minimal_setzen', { p_an:c.checked }); if(error) throw error; kToast(c.checked ? 'Minimalansicht für Spieler ist an.' : 'Minimalansicht für Spieler ist aus.'); }
+    catch(e){ c.checked = !c.checked; kToast(min153Fehler(e)); } c.disabled = false; };
+}
+if(typeof svAdminRender === 'function'){ const _ar153 = svAdminRender; svAdminRender = async function(){ const r = await _ar153.apply(this, arguments); try{ await min153SchalterKarte(); }catch(e){} return r; }; }
+
+/* ---------- Start der App ---------- */
+async function min153Pruefen(){
+  if(svRole() !== 'spieler' || min153Kind()) return;
+  try{ const { data, error } = await SVB.sb.rpc('spieler_minimal'); if(error) throw error; const an = !!data;
+    if(an !== svMinimal()){ min153Merken(an); min153Anwenden(); } else min153Merken(an); }catch(e){}
+  if(!svMinimal()) return;
+  await Promise.all([min153Fragen(), min153AbwLaden()]);
+  try{ if(!KAL.loaded && !KAL.busy) kalLoad(); else { min153Mischen(); if(svCurTab() === 'kalender') kalRender(); } }catch(e){}
+  try{ if(typeof fiKarten === 'function') fiKarten(false); }catch(e){}
+  try{ min153AbwKarte(); if(typeof hzOrdnen === 'function') hzOrdnen(); }catch(e){}
+}
+try{ min153Anwenden(); }catch(e){ console.warn('Minimalansicht', e); }
+{ const _sa153 = typeof svrApply === 'function' ? svrApply : null; if(_sa153) svrApply = function(){ const r = _sa153.apply(this, arguments); try{ if(svMinimal()) min153Anwenden(); }catch(e){} return r; }; }
+try{ const los = () => { min153Pruefen(); setTimeout(min153Pruefen, 4000); }; if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los(); }catch(e){}
+document.addEventListener('visibilitychange', () => { try{ if(document.visibilityState === 'visible' && svRole() === 'spieler') min153Pruefen(); }catch(e){} });
+
+/* =====================================================================
+   Beta 0.99.291 · Offene Spieleranfragen für die Leitung (Lukas, 14.12.2026)
+   - Karte #ssHome auf der Startseite der Leitung unter „Wartet auf dich“ (HZ_SICHT.leitung.a in svm107.js):
+     je offene Anfrage aus „Als Spieler anmelden“ Name und Mannschaft, Knopf „Prüfen“ öffnet spielerstart.html#leitung.
+   - Mitteilungen mit data.typ 'spielerstart' („Neue Spieleranfrage“, „Spieleranfrage wartet“) führen beim Antippen
+     direkt dorthin; stehen sie mit anderen Nachrichten zusammen, tragen sie den Knopf „Prüfen“.
+   - In Nutzer & Rollen trägt der Knopf „Spieleranfragen prüfen“ (svm91.js, [data-spielerstart]) die Zahl der offenen Anfragen.
+   Daten: public.spielerstart_offen() (352), nur Admin und Vorstand, ohne Kontaktdaten. Freigegeben wird nur auf spielerstart.html.
+   ===================================================================== */
+const SS = { L: [], am: 0, laedt: null };
+const SS_ZIEL = 'spielerstart.html#leitung';
+const ssE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function ssDarf(){ return typeof canManage === 'function' && canManage() && typeof SVB !== 'undefined' && !!SVB.sb; }
+async function ssLaden(neu){
+  if(!ssDarf()){ SS.L = []; return SS.L; }
+  if(!neu && Date.now() - SS.am < 20000) return SS.L;
+  if(!SS.laedt) SS.laedt = (async () => {
+    try{ const { data, error } = await SVB.sb.rpc('spielerstart_offen'); if(!error && Array.isArray(data)){ SS.L = data; SS.am = Date.now(); } }
+    finally{ SS.laedt = null; }
+  })();
+  try{ await SS.laedt; }catch(e){}   // Bei einer Störung bleibt die zuletzt bekannte Liste stehen.
+  return SS.L;
+}
+function ssOeffnen(){ try{ if(typeof closeOverlay === 'function') closeOverlay(); }catch(e){} location.href = SS_ZIEL; }
+function ssSeit(t){ try{ return typeof svAgo === 'function' ? svAgo(t) : ''; }catch(e){ return ''; } }
+function ssHomeZeigen(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('ssHome');
+  if(!SS.L.length || !ssDarf()){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'ssHome'; k.className = 'card zh-karte ss-karte'; k.setAttribute('aria-label', 'Spieleranfragen'); home.appendChild(k); }
+  const n = SS.L.length;
+  const html = `<div class="sechead" style="margin:0 0 6px">${n === 1 ? 'Spieleranfrage wartet' : n + ' Spieleranfragen warten'}</div>
+    <div class="zh-liste">${SS.L.slice(0, 5).map(a => `<a class="zh-z ss-z" href="${SS_ZIEL}" data-ss="${ssE(a.id)}"><span class="zh-av" aria-hidden="true">${ssE((String(a.name || '?').trim()[0] || '?').toUpperCase())}</span>
+      <span class="zh-tx"><b>${ssE(a.name)}</b><small>${ssE([a.team, a.erneuern ? 'Passwort erneuern' : '', ssSeit(a.am)].filter(Boolean).join(' · '))}</small></span><span class="zh-go" aria-hidden="true">›</span></a>`).join('')}</div>
+    ${n > 5 ? `<p class="zh-mehr">und ${n - 5} weitere</p>` : ''}
+    <div class="btnrow"><a class="btn" href="${SS_ZIEL}" data-ss-pruefen>Prüfen</a></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; }
+}
+function ssZahlZeigen(){
+  const n = SS.L.length;
+  document.querySelectorAll('a[data-spielerstart]').forEach(a => {
+    const html = 'Spieleranfragen prüfen' + (n ? ` <span class="ss-zahl" data-ss-zahl>${n}</span>` : '');
+    if(a.dataset.h !== html){ a.dataset.h = html; a.innerHTML = html; }
+    a.setAttribute('aria-label', n ? `Spieleranfragen prüfen, ${n} offen` : 'Spieleranfragen prüfen, keine offen');
+  });
+}
+async function ssAuffrischen(neu){ if(!ssDarf()) return; await ssLaden(neu); ssHomeZeigen(); ssZahlZeigen(); }
+if(typeof renderHome === 'function'){ const _rh154 = renderHome; renderHome = function(){ const r = _rh154.apply(this, arguments); try{ void ssAuffrischen(false); }catch(e){} return r; }; }
+if(typeof zgKarte === 'function'){ const _zg154 = zgKarte; zgKarte = async function(){ const r = await _zg154.apply(this, arguments); try{ await ssAuffrischen(false); ssZahlZeigen(); }catch(e){} return r; }; }
+document.addEventListener('visibilitychange', () => { if(!document.hidden) void ssAuffrischen(true); });
+window.addEventListener('focus', () => void ssAuffrischen(false));
+setInterval(() => { if(!document.hidden && document.querySelector('#panel-home.active, #panel-admin.active')) void ssAuffrischen(true); }, 60000);
+
+/* ---------- Mitteilungen zur Spieleranfrage: Antippen führt zur Freigabe ---------- */
+if(typeof svzInhalt === 'function'){ const _zi154 = svzInhalt; svzInhalt = async function(m){ const x = await _zi154.apply(this, arguments);
+  try{ if(m && m.data && m.data.typ === 'spielerstart') x.knopf = `<a class="btn" href="${SS_ZIEL}" data-ss-pruefen>Prüfen</a>`; }catch(e){} return x; }; }
+if(typeof svMeldungZeigen === 'function'){ const _mz154 = svMeldungZeigen; svMeldungZeigen = async function(ids){
+  try{
+    if(Array.isArray(ids) && ids.length && typeof SVB !== 'undefined' && SVB.sb){
+      const { data, error } = await SVB.sb.from('meldungen').select('id,data,gelesen_at').in('id', ids);
+      // Nur wenn alle angetippten Nachrichten Spieleranfragen sind, direkt weiter. Sonst das übliche Blatt mit dem Knopf „Prüfen“.
+      if(!error && Array.isArray(data) && data.length === ids.length && data.every(m => m.data && m.data.typ === 'spielerstart')){
+        const neu = data.filter(m => !m.gelesen_at).map(m => m.id);
+        if(neu.length){ try{ await SVB.sb.rpc('meldungen_gelesen', { p_ids: neu }); }catch(e){} }
+        ssOeffnen(); return;
+      }
+    }
+  }catch(e){}
+  return _mz154.apply(this, arguments);
+}; }
+
+(function(){var s=document.createElement('style');s.textContent=".ss-karte .zh-z{text-decoration:none}\n.ss-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:#ff8731;color:#041127;font-weight:800;font-size:13px;line-height:1;vertical-align:middle}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   Beta 0.99.306 · Spielerstart: Einstieg für neue Spieler (Albert, 14.12.2026)
+   „Onboarden neue Spieler, Konfigurator adidas Squadra 25, Trikotgröße, Anzugsgröße, App, Fitti,
+    Kontakte Leitung und Trainer, Gruppen. Interaktiver cooler Funnel im Laufchallenge-Style.“
+   - Karte #obHome auf der Startseite (Spieler der Ersten und Zweiten mit Kaderplatz), solange nicht fertig.
+   - Vollbild #obHub (z-index 55 wie das Stadionheft-Blatt, Dialoge der App mit 60 liegen darüber):
+     Start, Trikot, Anzug, App, Fit-Inn, Kontakte, Gruppen, Fertig. Jeder Schritt wird sofort gespeichert.
+   - Leitung (Admin, Vorstand): Karte #obLeit unter Nutzer & Rollen mit Kontakten, Gruppenlinks und der Größenliste.
+   Daten: 367_spieler_onboarding.sql. Kontakte und Gruppenlinks stehen nur in der Datenbank, nie im Repo.
+   Verschickt wird nichts: Anrufen, WhatsApp und Beitreten löst immer die Person selbst aus.
+   ===================================================================== */
+const OB = { d: null, i: 0, laedt: null, seite: 'vorn' };
+const OB_GR = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+const OB_SCHRITTE = ['start', 'trikot', 'anzug', 'app', 'fitinn', 'kontakte', 'gruppen', 'fertig'];
+const OB_ZAEHLT = ['groessen', 'app', 'fitinn', 'kontakte', 'gruppen'];
+const obE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const obSb = () => (typeof SVB !== 'undefined' && SVB.sb) || null;
+const obVor = n => String(n || '').trim().split(/\s+/)[0] || '';
+const obNach = n => { const t = String(n || '').trim().split(/\s+/); return (t.length > 1 ? t[t.length - 1] : t[0] || '').toUpperCase(); };
+const obTeamT = t => t === '2' ? 'Zweite Mannschaft' : 'Erste Mannschaft';
+const obRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
+const obWa = t => { let d = String(t || '').replace(/[^0-9]/g, ''); if(d.startsWith('00')) d = d.slice(2); else if(d.startsWith('0')) d = '49' + d.slice(1); return d; };
+
+async function obLaden(neu){
+  const sb = obSb(); if(!sb) return null;
+  if(!neu && OB.d) return OB.d;
+  if(!OB.laedt) OB.laedt = (async () => {
+    try{ const { data, error } = await sb.rpc('onboarding_laden'); if(!error && data) OB.d = data; }catch(e){}
+    finally{ OB.laedt = null; }
+  })();
+  await OB.laedt; return OB.d;
+}
+async function obSetzen(p){
+  const sb = obSb(); if(!sb) return;
+  try{ const { data, error } = await sb.rpc('onboarding_setzen', { p }); if(error) throw error; if(data) OB.d = data; }
+  catch(e){ if(typeof kToast === 'function') kToast('Speichern ging gerade nicht: ' + String(e.message || e)); }
+  obHomeZeigen();
+}
+const obErledigt = d => OB_ZAEHLT.filter(k => d && d.schritte && d.schritte[k]).length;
+
+/* ---------- Karte auf der Startseite ---------- */
+function obHomeZeigen(){
+  const home = document.getElementById('panel-home'); if(!home) return;
+  let k = document.getElementById('obHome'); const d = OB.d;
+  if(!d || !d.ok || d.fertig){ if(k) k.remove(); return; }
+  if(!k){ k = document.createElement('section'); k.id = 'obHome'; k.className = 'card ob-karte'; k.setAttribute('aria-label', 'Spielerstart'); home.prepend(k); }
+  const n = obErledigt(d), neu = n === 0;
+  const html = `<span class="ob-kicker">Spielerstart · ${obE(obTeamT(d.team))}</span>
+    <h3>${neu ? 'Willkommen im Team' : 'Fast startklar'}${d.name ? ', ' + obE(obVor(d.name)) : ''}</h3>
+    <p>${neu ? 'Trikot- und Anzugsgröße, App, Fit-Inn, deine Ansprechpartner und die Gruppen. Zwei Minuten, dann bist du startklar.' : `${n} von ${OB_ZAEHLT.length} erledigt. Mach den Rest in einer Minute fertig.`}</p>
+    <div class="ob-bar" aria-hidden="true"><i style="width:${Math.round(n / OB_ZAEHLT.length * 100)}%"></i></div>
+    <div class="btnrow"><button type="button" class="btn ob-los" data-ob-start>${neu ? 'Los geht’s' : 'Weitermachen'}</button></div>`;
+  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-ob-start]').onclick = () => obOeffnen(); }
+}
+async function obKarte(neu){
+  const d = await obLaden(neu); obHomeZeigen();
+  try{
+    if(d && d.ok && !d.fertig && obErledigt(d) === 0 && (!navigator.webdriver || window.OB_TEST)){
+      const key = 'sv_ob_auto:' + ((typeof SVU !== 'undefined' && SVU && SVU.id) || '');
+      if(!localStorage.getItem(key) && !document.querySelector('#overlay.open, #obHub, #jwHub')){
+        localStorage.setItem(key, '1'); setTimeout(() => { if(!document.querySelector('#overlay.open')) obOeffnen(); }, 1600);
+      }
+    }
+  }catch(e){}
+}
+
+/* ---------- Vollbild ---------- */
+function obOeffnen(schritt){
+  const d = OB.d; if(!d || !d.ok) return;
+  let h = document.getElementById('obHub');
+  if(!h){ h = document.createElement('div'); h.id = 'obHub'; h.className = 'ob'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); h.setAttribute('aria-label', 'Spielerstart'); document.body.appendChild(h); }
+  document.documentElement.classList.add('ob-offen');
+  OB.i = schritt != null ? schritt : obStartSchritt(d);
+  obZeichnen();
+}
+function obStartSchritt(d){
+  const s = d.schritte || {};
+  if(!s.groessen) return d.trikot ? 2 : (obErledigt(d) ? 1 : 0);
+  for(const [i, k] of [[3, 'app'], [4, 'fitinn'], [5, 'kontakte'], [6, 'gruppen']]) if(!s[k]) return i;
+  return 7;
+}
+function obZu(){ const h = document.getElementById('obHub'); if(h) h.remove(); document.documentElement.classList.remove('ob-offen'); obHomeZeigen(); }
+function obGehe(i, rueck){
+  OB.i = Math.max(0, Math.min(OB_SCHRITTE.length - 1, i)); OB.rueck = !!rueck; obZeichnen();
+}
+function obZeichnen(){
+  const h = document.getElementById('obHub'); if(!h) return;
+  const s = OB_SCHRITTE[OB.i], d = OB.d, n = OB_SCHRITTE.length - 2;
+  const nr = Math.min(Math.max(OB.i, 1), n + 1) - 1;
+  h.innerHTML = `<div class="ob-rahmen">
+    <header class="ob-kopf"><span class="ob-kicker">Spielerstart${OB.i && OB.i <= n ? ` · Schritt ${nr + 1} von ${n}` : ''}</span>
+      <button type="button" class="ob-x" data-ob-zu aria-label="Schließen">×</button></header>
+    ${OB.i && OB.i <= n ? `<div class="ob-punkte" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i class="${k < nr ? 'ok' : k === nr ? 'an' : ''}"></i>`).join('')}</div>` : ''}
+    <main class="ob-buehne ${OB.rueck ? 'rueck' : ''}" data-ob-schritt="${s}">${obInhalt(s, d)}</main></div>`;
+  h.querySelector('[data-ob-zu]').onclick = obZu;
+  obBinden(h, s);
+  const f = h.querySelector('h2'); if(f){ f.setAttribute('tabindex', '-1'); try{ f.focus({ preventScroll: true }); }catch(e){} }
+}
+function obNav(weiter, txt, zurueck=true){
+  return `<div class="ob-nav">${zurueck ? '<button type="button" class="ob-btn ob-zweit" data-ob-zurueck>Zurück</button>' : '<span></span>'}
+    <button type="button" class="ob-btn primary" data-ob-weiter${weiter ? '' : ' disabled'}>${obE(txt || 'Weiter')}</button></div>`;
+}
+
+/* Trikot und Anzug als Zeichnung, kein Markenlogo */
+function obShirt(art, gr, seite, name){
+  const i = Math.max(0, OB_GR.indexOf(gr)), sc = 0.86 + i * 0.035;
+  const blau = '#1d2760', akz = '#2f8bef';
+  const koerper = 'M60 20 L90 8 Q110 22 130 8 L160 20 L198 60 L176 86 L160 74 L160 196 L60 196 L60 74 L44 86 L22 60 Z';
+  const kragen = art === 'anzug' ? '<path d="M96 9 L110 30 L124 9" fill="none" stroke="#fff" stroke-width="5"/><line x1="110" y1="30" x2="110" y2="196" stroke="#c9d3e6" stroke-width="2.4"/>'
+    : '<path d="M90 8 Q110 30 130 8" fill="none" stroke="#fff" stroke-width="6"/>';
+  const vorn = art === 'anzug'
+    ? `<path d="M60 74 L60 196 L100 196 L100 30 Z" fill="${blau}" opacity=".0"/><text x="80" y="70" class="ob-wap" text-anchor="middle">SV/BSC</text>`
+    : `<text x="110" y="78" class="ob-wap" text-anchor="middle">SV/BSC</text>`;
+  const hinten = `<text x="110" y="74" class="ob-name" text-anchor="middle">${obE((name || '').slice(0, 12))}</text><text x="110" y="150" class="ob-nr" text-anchor="middle">?</text>`;
+  return `<svg class="ob-shirt ${seite === 'hinten' ? 'hinten' : ''}" viewBox="0 0 220 206" role="img" aria-label="${art === 'anzug' ? 'Trainingsanzug' : 'Trikot'} Größe ${obE(gr || 'offen')}">
+    <g transform="translate(110 103) scale(${sc}) translate(-110 -103)">
+      <path d="${koerper}" fill="${art === 'anzug' ? '#101633' : blau}" stroke="#0a0f24" stroke-width="2"/>
+      <path d="M160 20 L198 60 L176 86 L160 74 Z M60 20 L22 60 L44 86 L60 74 Z" fill="${art === 'anzug' ? '#1d2760' : akz}" opacity=".9"/>
+      <path d="M60 182 L160 182 L160 196 L60 196 Z" fill="${akz}" opacity="${art === 'anzug' ? '.55' : '0'}"/>
+      ${seite === 'hinten' ? '<path d="M90 8 Q110 16 130 8" fill="none" stroke="#fff" stroke-width="5"/>' + hinten : kragen + vorn}
+    </g></svg>`;
+}
+function obGroessen(feld, wert){
+  return `<div class="ob-gr" role="radiogroup" aria-label="${feld === 'anzug' ? 'Anzugsgröße' : 'Trikotgröße'}">${OB_GR.map(g =>
+    `<button type="button" role="radio" aria-checked="${g === wert}" class="ob-chip${g === wert ? ' an' : ''}" data-ob-gr="${g}">${g}</button>`).join('')}</div>`;
+}
+
+function obInhalt(s, d){
+  const vor = obVor(d.name);
+  if(s === 'start') return `<section class="ob-hero">
+      <span class="ob-kicker">${obE(obTeamT(d.team))} · Saison 26/27</span>
+      <h2>Willkommen im Team${vor ? ',<br>' + obE(vor) : ''}.</h2>
+      <p>In zwei Minuten bist du startklar: deine Größen für den neuen adidas Squadra 25, die App, das Fit-Inn, deine Ansprechpartner und die Gruppen.</p>
+      <ol class="ob-liste"><li>Trikot und Anzug</li><li>App und Mitteilungen</li><li>Fit-Inn</li><li>Kontakte und Gruppen</li></ol>
+    </section>${obNav(true, 'Los geht’s', false)}`;
+  if(s === 'trikot' || s === 'anzug'){
+    const anz = s === 'anzug', wert = anz ? (OB.anzug || d.anzug) : (OB.trikot || d.trikot);
+    return `<section class="ob-konf">
+      <span class="ob-kicker">adidas Squadra 25 · ${anz ? 'Trainingsanzug' : 'Trikot'}</span>
+      <h2>${anz ? 'Deine Anzugsgröße' : 'Deine Trikotgröße'}</h2>
+      <div class="ob-buehne-shirt">${obShirt(anz ? 'anzug' : 'trikot', wert || 'M', OB.seite, obNach(d.name))}
+        <div class="ob-gross" aria-live="polite">${obE(wert || '?')}</div></div>
+      ${anz ? '' : `<button type="button" class="ob-dreh" data-ob-dreh>${OB.seite === 'hinten' ? 'Vorderseite zeigen' : 'Rückseite zeigen'}</button>`}
+      ${obGroessen(anz ? 'anzug' : 'trikot', wert)}
+      ${anz && (OB.trikot || d.trikot) && !wert ? `<button type="button" class="ob-dreh" data-ob-gleich>Gleiche Größe wie beim Trikot (${obE(OB.trikot || d.trikot)})</button>` : ''}
+      <p class="ob-klein">Liegst du zwischen zwei Größen, nimm die größere. Deine Größe geht nur an die Vereinsleitung für die Bestellung.</p>
+    </section>${obNav(!!wert)}`;
+  }
+  if(s === 'app') return `<section>
+      <span class="ob-kicker">App</span><h2>Nichts mehr verpassen</h2>
+      <p>Training, Spiele und Zusagen laufen über die App. Mit eingeschalteten Mitteilungen bekommst du jede Frage direkt aufs Handy und antwortest mit einem Tipp.</p>
+      <div class="ob-status" data-ob-push><span class="ob-dot"></span><b>Wird geprüft …</b></div>
+      <div class="ob-aktion"><button type="button" class="ob-btn primary" data-ob-pushan hidden>Mitteilungen einschalten</button>
+        ${typeof i1Zeigen === 'function' && typeof svStandalone === 'function' && !svStandalone() ? '<button type="button" class="ob-btn ob-zweit" data-ob-home>App auf den Startbildschirm</button>' : ''}</div>
+    </section>${obNav(true)}`;
+  if(s === 'fitinn') return `<section>
+      <span class="ob-kicker">Gesundheitspartner</span><h2>Kostenlos ins Fit-Inn</h2>
+      <p>Geräte, Kurse und Getränke im Fit-Inn, den Beitrag zahlt der Verein.</p>
+      <div class="ob-status" data-ob-fi><span class="ob-dot"></span><b>Wird geladen …</b></div>
+      <div class="ob-aktion" data-ob-fiakt></div>
+    </section>${obNav(true)}`;
+  if(s === 'kontakte'){
+    const k = d.kontakte || [];
+    return `<section>
+      <span class="ob-kicker">Deine Ansprechpartner</span><h2>Wen du fragen kannst</h2>
+      ${k.length ? `<div class="ob-karten">${k.map(x => `<article class="ob-person">
+          <span class="ob-av" aria-hidden="true">${obE((x.name || '?').trim()[0] || '?')}</span>
+          <div><b>${obE(x.name)}</b><small>${obE(x.rolle || '')}</small></div>
+          ${x.tel ? `<div class="ob-pk"><a class="ob-mini" href="tel:${obE(String(x.tel).replace(/[^0-9+]/g, ''))}">Anrufen</a>
+            <a class="ob-mini" href="https://wa.me/${obE(obWa(x.tel))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
+        </article>`).join('')}</div>
+        ${k.some(x => x.tel) ? '<button type="button" class="ob-btn ob-zweit" data-ob-vcf>Alle ins Telefonbuch</button>' : ''}`
+        : '<p class="ob-klein">Die Vereinsleitung trägt deine Ansprechpartner gerade ein. Du findest sie später hier.</p>'}
+    </section>${obNav(true)}`;
+  }
+  if(s === 'gruppen'){
+    const g = d.gruppen || [], drin = OB.gruppen || {};
+    return `<section>
+      <span class="ob-kicker">Gruppen</span><h2>Rein in die Gruppen</h2>
+      <p>Hier läuft alles Schnelle: Treffpunkte, Fahrgemeinschaften, Fotos.</p>
+      ${g.length ? `<div class="ob-karten">${g.map((x, i) => `<article class="ob-person ob-gruppe${drin[i] ? ' drin' : ''}">
+          <span class="ob-av" aria-hidden="true">${drin[i] ? '✓' : '#'}</span>
+          <div><b>${obE(x.titel)}</b>${x.text ? `<small>${obE(x.text)}</small>` : ''}</div>
+          <a class="ob-mini${drin[i] ? '' : ' an'}" href="${obE(x.link)}" target="_blank" rel="noopener noreferrer" data-ob-gr-i="${i}">${drin[i] ? 'Geöffnet' : 'Beitreten'}</a>
+        </article>`).join('')}</div>`
+        : '<p class="ob-klein">Den Link zur Gruppe bekommst du von deinem Trainer.</p>'}
+    </section>${obNav(true)}`;
+  }
+  return `<section class="ob-hero ob-ende">
+      <div class="ob-konfetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i % 7) * 0.12}s;--r:${(i * 53) % 360}deg"></i>`).join('')}</div>
+      <span class="ob-kicker">${obE(obTeamT(d.team))}</span>
+      <h2 class="ob-bereit">Startklar.</h2>
+      <div class="ob-chips"><span>Trikot ${obE(d.trikot || OB.trikot || '?')}</span><span>Anzug ${obE(d.anzug || OB.anzug || '?')}</span></div>
+      <p>Wir sehen uns auf dem Platz${vor ? ', ' + obE(vor) : ''}.</p>
+    </section><div class="ob-nav"><span></span><button type="button" class="ob-btn primary" data-ob-fertig>Zur App</button></div>`;
+}
+
+async function obPushZeigen(h){
+  const box = h.querySelector('[data-ob-push]'), an = h.querySelector('[data-ob-pushan]'); if(!box) return;
+  let st = 'unknown'; try{ if(typeof svPushState === 'function') st = await svPushState(); }catch(e){}
+  if(OB_SCHRITTE[OB.i] !== 'app') return;
+  const ok = st === 'on';
+  box.className = 'ob-status' + (ok ? ' ok' : '');
+  box.querySelector('b').textContent = ok ? 'Mitteilungen sind an' : st === 'ios-install' ? 'Erst die App auf den Startbildschirm legen' : st === 'denied' ? 'Mitteilungen sind im Handy gesperrt' : 'Mitteilungen sind noch aus';
+  if(an) an.hidden = ok || st === 'unsupported';
+  if(ok) obSetzen({ schritt: 'app' });
+}
+async function obFiZeigen(h){
+  const box = h.querySelector('[data-ob-fi]'), akt = h.querySelector('[data-ob-fiakt]'); if(!box) return;
+  let d = null; try{ if(typeof fiLaden === 'function') d = await fiLaden(true); }catch(e){}
+  if(OB_SCHRITTE[OB.i] !== 'fitinn') return;
+  const t = d && d.teilnahme;
+  let txt, ok = false, knopf = '';
+  if(!d || !d.ok || !d.offen || !d.darf){ txt = 'Die Anmeldung öffnet bald. Du bekommst Bescheid.'; ok = true; }
+  else if(t && !['zurueck', 'abgelehnt'].includes(t.status)){ txt = t.status === 'aktiv' ? 'Du trainierst schon im Fit-Inn.' : 'Du bist angemeldet. Der Rest läuft.'; ok = true; knopf = '<button type="button" class="ob-btn ob-zweit" data-ob-fist>Details</button>'; }
+  else { txt = 'Noch nicht angemeldet.'; knopf = '<button type="button" class="ob-btn primary" data-ob-fian>Jetzt anmelden</button>'; }
