@@ -5,8 +5,12 @@
     }).catch(no));
   }
   function unlock(){releaseLock?.();releaseLock=null;}
+  // 0.99.290: Im Browser stoppt GPS, sobald das Handy sperrt. Während eines Laufs bleibt das Display darum an (Screen Wake Lock).
+  let wake=null;
+  async function wakeOn(){try{if(!active||wake||document.hidden||!navigator.wakeLock?.request)return;wake=await navigator.wakeLock.request('screen');wake.addEventListener?.('release',()=>{wake=null;});if(!active)wakeOff();}catch(_){wake=null;}}
+  function wakeOff(){const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
-    generation++;active=false;clearTimeout(fixTimeout);clearTimeout(limitTimer);const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
@@ -87,7 +91,7 @@
       }
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
@@ -178,8 +182,9 @@
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();}
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!bridge('BackgroundGeolocation')&&!bridge('Project696Gps'))void pause('Der Browser war im Hintergrund. Setze den Lauf fort.');});
-  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -1224,7 +1229,7 @@ const P696 = (() => {
     }else{
       body='<div class="p696-actions">'+start+uhr+'</div>'+status;
     }
-    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben.</p>':'';
+    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben. Die App hält es für dich an, sperr das Handy bitte nicht.</p>':'';
     return '<section class="p696-start-card p696-setup" aria-label="Lauf einrichten"><h3>'+(offen?'Vor deinem ersten Lauf':'Dein Laufstart')+'</h3>'+body+hinweis+
       '<button type="button" class="p696-setup-toggle" data-go="anleitung" aria-expanded="'+offen+'">'+(offen?'Anleitung schließen':'Einrichtung ansehen')+'</button></section>';
   }
@@ -1254,7 +1259,7 @@ const P696 = (() => {
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
     if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
-      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.</p>':'')+
+      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an. Lass die App offen und sperr das Handy nicht, sonst pausiert dein Lauf.':'Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.')+'</p>':'')+
       '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';

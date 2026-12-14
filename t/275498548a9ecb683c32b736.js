@@ -806,7 +806,7 @@ function zuRechnung(z, fertig){
 function zuRechnungDaten(z){ const r = z.rechnung;
   return { id:r.id, nr:r.nr, datum:r.datum, art:'rechnung', empfaenger:r.empfaenger || {}, positionen:r.positionen || [], netto:r.netto, ust_satz:r.ust_satz, brutto:r.brutto, faellig:r.faellig, zweck:r.zweck, zeit_von:null, zeit_bis:null, vertrag:null }; }
 async function zuPdfBlob(z){ await sxScript('vendor/jspdf.umd.min.js', () => window.jspdf && window.jspdf.jsPDF);
-  const doc = PLIB.rechnungPdf(window.jspdf.jsPDF, zuRechnungDaten(z), ZU.d.verein || {}, null); return doc.output('blob'); }
+  const doc = PLIB.rechnungPdf(window.jspdf.jsPDF, zuRechnungDaten(z), PLIB.partnerKonto(ZU.d.verein || {}), null); return doc.output('blob'); }
 function zuText(z){ const r = z.rechnung, vn = (ZU.d.verein && ZU.d.verein.name) || 'SV/BSC Mörlenbach';
   return `Guten Tag${z.ansprech ? ' ' + z.ansprech : ''},\n\nvielen Dank für die Zusage zur Partnerschaft in der Saison ${ZU.d.saison_text}. Anbei die Rechnung ${r.nr} über ${zuEur(r.brutto)} (${zuEur(r.netto)} netto)${r.faellig ? ', zahlbar bis ' + zuTag(r.faellig) : ''}.\n\nHerzliche Grüße\n${vn}`; }
 function zuSenden(z, fertig){

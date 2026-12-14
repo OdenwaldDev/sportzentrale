@@ -12832,6 +12832,20 @@ var KEY=null,KID='demo';
   if(KEY)KID=KEY.slice(0,10);
   window.addEventListener('hashchange',function(){if(/[#&]k=[A-Za-z0-9]{16,}/.test(location.hash))location.reload();});
 })();
+// Itemliste 0.99.290: QR-Codes tragen die Adresse dieser Seite mit #a=<Artikelnummer>.
+// Mit der Handykamera gescannt, oeffnet sich die Artikelkarte (verkaufen, Bestand, zaehlen).
+var ZK_LINK_A=null;
+function zkHashArtikel(){var m=(location.hash||'').match(/[#&]a=([A-Za-z0-9]{3,20})/);if(!m)return false;ZK_LINK_A=m[1];try{history.replaceState(null,'',location.pathname+location.search+'#');}catch(e){}return true;}
+function zkKarteAusLink(){
+  if(!ZK_LINK_A||typeof AMAP==='undefined'||!CFG||(!ME&&!DEMO))return;
+  if((!DEMO||window.__ZKW)&&!lsGet(OKKEY,false))return;
+  var nr=ZK_LINK_A;ZK_LINK_A=null;
+  if(!AMAP[nr]){toast('Diesen Artikel kennt die Kasse nicht.');return;}
+  if(document.querySelector('.sheet-bg'))return;
+  artikelKarte(nr,{tab:aktSchicht()?'verkauf':'bestand'});
+}
+zkHashArtikel();
+window.addEventListener('hashchange',function(){if(zkHashArtikel())setTimeout(zkKarteAusLink,0);});
 var EVKEY='zk2:'+KID+':events',SENTKEY='zk2:'+KID+':sent',CURKEY='zk2:'+KID+':cursor',CFGKEY='zk2:'+KID+':cfg',SESSKEY='zk2:'+KID+':sess',LASTKEY='zk2:'+KID+':last';
 if(!DEMO&&KEY){var cc=lsGet(CFGKEY,null);if(cc)setCfg(cc);}else if(DEMO)setCfg(DEMO);
 var ICHKEY='zk2:'+KID+':ich',TEAMKEY='zk2:'+KID+':team',OKKEY='zk2:'+KID+':ok';
@@ -13030,7 +13044,10 @@ var cam={zaehl:null,stream:null,timer:null,det:null,state:'aus',paused:false,las
 var SCHLAF_MS=60000;
 function camHint(t){var s=$('#scstat');if(s)s.textContent=t||'';}
 function parseCode(txt){
-  if(!txt)return null;var p=String(txt).trim().split('|');
+  if(!txt)return null;
+  var u=String(txt).trim().match(/[#?&]a=([A-Za-z0-9]{3,20})(?:&g=([A-Za-z0-9]{1,5}))?/);
+  if(u&&/^https?:/.test(String(txt).trim())){return AMAP[u[1]]?{nr:u[1],gr:null,url:true}:null;}
+  var p=String(txt).trim().split('|');
   if(p[0]==='ZK1'&&AMAP[p[1]])return {nr:p[1],gr:p[2]||null};
   if(AMAP[String(txt).trim()])return {nr:String(txt).trim(),gr:null};
   return null;
@@ -13092,7 +13109,7 @@ function onCode(txt){
   cam.last=c.nr;cam.lastSeen=now;cam.paused=true;beep();vib(30);
   var a=AMAP[c.nr];
   if(c.gr&&a.groessen.indexOf(c.gr)>=0){addToCart(a,c.gr);camResume();return;}
-  groessenSheet(c.nr,{onAdd:function(){camResume();},onClose:function(){camResume();}});
+  artikelKarte(c.nr,{onAdd:function(){camResume();},onClose:function(){camResume();}});
 }
 function addToCart(a,gr){ui.cart.push({nr:a.nr,gr:gr,preis:a.vk,ek:a.ek});saveCart();beep(1500);toast(a.name+' '+gr+' im Korb');updateScanUI();}
 function toggleTorch(){var tr=cam.stream&&cam.stream.getVideoTracks()[0];if(!tr)return;cam.torch=!cam.torch;tr.applyConstraints({advanced:[{torch:cam.torch}]}).catch(function(){});var b=$('#torch');if(b)b.setAttribute('aria-pressed',cam.torch);}
@@ -13334,8 +13351,9 @@ function render(){
   if(!CFG||(!ME&&!DEMO)){renderStatus();return;}
   if((!DEMO||window.__ZKW)&&!lsGet(OKKEY,false)){renderWillkommen();return;}
   if(ui.intro!=null){renderIntro();return;}
-  if(!isAdmin()&&!aktSchicht()){renderStart();return;}
+  if(!isAdmin()&&!aktSchicht()){renderStart();if(ZK_LINK_A)setTimeout(zkKarteAusLink,0);return;}
   renderRahmen();
+  if(ZK_LINK_A)setTimeout(zkKarteAusLink,0);
 }
 function renderMain(){
   var m=$('#main');if(!m)return;
@@ -13691,6 +13709,79 @@ function groessenSheet(nr,opts){
     }
   });
   return o;
+}
+/* ====== Artikelkarte (0.99.290): ein Schild, drei Wege ====== */
+function verkauftAnzahl(nr){var n={};(D.schichten?Object.keys(D.schichten):[]).forEach(function(id){var s=D.schichten[id];(s.verkaeufe||[]).forEach(function(v){if(v.storno)return;(v.pos||[]).forEach(function(p){if(p.nr===nr)n[p.gr]=(n[p.gr]||0)+1;});});});return n;}
+function zaehlDarf(){return isAdmin()||!!aktSchicht();}
+function artikelKarte(nr,opts){
+  opts=opts||{};var a=AMAP[nr];if(!a)return;
+  var tab=opts.tab||'verkauf',force=false,fertig=false,loc={};
+  var o=ov('');
+  function schliessen(){if(fertig)return;fertig=true;o.remove();}
+  function seg(){return '<div class="seg" style="margin:12px 0 4px;grid-template-columns:repeat(3,1fr)"><button data-t="verkauf" aria-pressed="'+(tab==='verkauf')+'">Verkaufen</button><button data-t="bestand" aria-pressed="'+(tab==='bestand')+'">Bestand</button><button data-t="zaehlen" aria-pressed="'+(tab==='zaehlen')+'">Zählen</button></div>';}
+  function draw(){
+    var rab=a.uvp?Math.round((1-a.vk/a.uvp)*100):0;
+    var h='<div class="sheet"><div class="griff"></div><div class="row"><div class="sp"><h2>'+esc(a.name)+'</h2><div class="muted">'+esc(a.farbe)+' · '+esc(a.gruppe||'')+' · Art.-Nr. '+esc(a.nr)+'</div></div><button class="zu" data-x="zu" aria-label="Schließen">×</button></div>'
+     +'<div class="row" style="margin-top:8px;gap:10px;align-items:baseline"><b style="font-size:28px">'+fmt(a.vk)+'</b>'+(a.uvp?'<span class="muted" style="text-decoration:line-through">'+fmt(a.uvp)+'</span><span class="tag gruen">'+rab+' % unter UVP</span>':'')+'</div>'
+     +seg();
+    if(tab==='verkauf'){
+      if(!aktSchicht()){h+='<div class="hinweis">Zum Verkaufen erst eine Schicht starten. Bestand und Zählen gehen auch so.</div>';}
+      else{
+        h+='<h3 style="margin:10px 0 10px">Welche Größe?</h3><div class="groessen">';
+        a.groessen.forEach(function(g){var r=remainingFor(nr,g),aus=r<=0&&!force;
+          h+='<button class="gr'+(aus?' aus':'')+(r>0&&r<=2?' knapp':'')+'" data-g="'+esc(g)+'"><b>'+esc(g)+'</b><span>'+(r>0?'noch '+r:(force?'App sagt 0':'keine mehr'))+'</span>'+(alterHint(g)?'<small>'+esc(alterHint(g))+'</small>':'')+'</button>';});
+        h+='</div>';
+        if(!force&&a.groessen.some(function(g){return remainingFor(nr,g)<=0;}))h+='<div style="margin-top:14px;text-align:center"><button class="chip" data-x="force" style="min-height:40px">Die App sagt 0, aber ich habe es hier</button></div>';
+      }
+    }else if(tab==='bestand'){
+      var vk=verkauftAnzahl(nr),sumR=0,sumP=0,sumV=0;
+      h+='<table class="tab" style="margin-top:8px"><tr><th>Größe</th><th class="r">Geplant</th><th class="r">Verkauft</th><th class="r">Noch da</th></tr>';
+      a.groessen.forEach(function(g){var r=D.lager[kk(nr,g)]||0,pl=(a.plan&&a.plan[g])||0,v=vk[g]||0;sumR+=r;sumP+=pl;sumV+=v;
+        h+='<tr><td>'+esc(g)+(alterHint(g)?' <small class="muted">'+esc(alterHint(g))+'</small>':'')+'</td><td class="r">'+pl+'</td><td class="r">'+v+'</td><td class="r"><b style="color:'+(r<=0?'var(--bad)':(r<=1?'var(--warn,#b7791f)':'inherit'))+'">'+r+'</b></td></tr>';});
+      h+='<tr><td><b>Summe</b></td><td class="r"><b>'+sumP+'</b></td><td class="r"><b>'+sumV+'</b></td><td class="r"><b>'+sumR+'</b></td></tr></table>'
+       +'<div class="kz" style="margin-top:10px"><div class="k"><small>Umsatz</small><b>'+fmt(sumV*a.vk)+'</b></div>'+(isAdmin()?'<div class="k"><small>Einkauf je Stück</small><b>'+fmt(a.ek)+'</b></div><div class="k"><small>Gewinn bisher</small><b>'+fmt(sumV*(a.vk-a.ek))+'</b></div>':'')+'</div>'
+       +(isAdmin()?'<button class="knopf hell" data-x="liefer" style="margin-top:12px">Lieferung oder Bestand korrigieren</button>':'');
+    }else{
+      if(!zaehlDarf()){h+='<div class="hinweis">Zählen geht während deiner Schicht. Starte zuerst deine Schicht.</div>';}
+      else{
+        var offen=a.groessen.filter(function(g){return loc[g]==null;}).length;
+        h+='<div class="muted" style="margin:8px 0 4px">Wie viele hast du von jeder Größe in der Hand?</div>';
+        a.groessen.forEach(function(g){var v=loc[g];
+          h+='<div class="zeile"><div class="n"><b>Größe '+esc(g)+'</b>'+(alterHint(g)?'<small>'+esc(alterHint(g))+'</small>':'')+'</div><div class="stepper"><button class="zl" data-zg="'+esc(g)+'" data-d="-1" aria-label="weniger">−</button><button class="zahl'+(v==null?' leer':'')+'" data-x="num" data-zg="'+esc(g)+'" aria-label="Zahl eingeben"><b>'+(v==null?'–':v)+'</b></button><button class="zl" data-zg="'+esc(g)+'" data-d="1" aria-label="mehr">+</button></div></div>';});
+        h+='<div class="stack" style="margin-top:12px">'+(offen?'<button class="chip" data-x="nullen" style="align-self:flex-start">Alle übrigen sind 0</button>':'')
+         +'<button class="knopf gruen" data-x="zok"'+(offen?' disabled':'')+'>'+(offen?'Noch '+offen+(offen===1?' Größe':' Größen')+' offen':'Zählung speichern')+'</button>'
+         +'<button class="knopf hell" data-x="inventur">Ganze Inventur mit der Liste</button></div>';
+      }
+    }
+    h+='</div>';o.innerHTML=h;
+  }
+  draw();
+  o.addEventListener('click',function(e){
+    var t=e.target.closest('button');
+    if(!t){if(e.target===o){schliessen();if(opts.onClose)opts.onClose();}return;}
+    if(t.dataset.t){tab=t.dataset.t;draw();return;}
+    var x=t.dataset.x;
+    if(x==='zu'){schliessen();if(opts.onClose)opts.onClose();return;}
+    if(x==='force'){force=true;draw();return;}
+    if(x==='liefer'){schliessen();if(opts.onClose)opts.onClose();lieferungSheet(nr);return;}
+    if(t.dataset.g){vib(20);schliessen();addToCart(a,t.dataset.g);if(opts.onAdd)opts.onAdd();else if(ui.screen==='scan')updateScanUI();else renderMain();return;}
+    if(t.dataset.zg&&t.dataset.d){var g=t.dataset.zg,d=+t.dataset.d,v=loc[g];loc[g]=v==null?(d>0?1:0):Math.max(0,v+d);draw();return;}
+    if(x==='num'){var g2=t.dataset.zg;ganzzahl('Größe '+g2+', wie viele?',loc[g2],function(n){loc[g2]=n;draw();});return;}
+    if(x==='nullen'){a.groessen.forEach(function(g){if(loc[g]==null)loc[g]=0;});draw();return;}
+    if(x==='zok'){var map={};a.groessen.forEach(function(g){map[kk(nr,g)]=loc[g];});var s=aktSchicht();
+      addEvent(isAdmin()&&!s?{typ:'inventur',schicht:null,tag:null,zaehl:map}:{typ:'inventur',schicht:s?s.id:null,zaehl:map});
+      schliessen();D=berechne();toast(a.name+' '+a.farbe+' gezählt');if(opts.onClose)opts.onClose();renderMain();return;}
+    if(x==='inventur'){schliessen();if(opts.onClose)opts.onClose();inventurFrei();return;}
+  });
+  return o;
+}
+function inventurFrei(){
+  var s=aktSchicht();if(!isAdmin()&&!s){toast('Zählen geht während deiner Schicht.');return;}
+  zaehlModul({titel:'Inventur mit der Liste',hinweis:'Scanne den QR-Code eines Artikels auf der Itemliste oder tippe ihn an. Dann zählst du jede Größe. Die App zeigt dir keine Sollzahlen.',onFertig:function(map,sum){
+    var V=zaehlVergleich(map);
+    addEvent(isAdmin()&&!s?{typ:'inventur',schicht:null,tag:null,zaehl:map}:{typ:'inventur',schicht:s.id,zaehl:map});
+    D=berechne();toast('Inventur gespeichert: '+sum+' Teile'+(V.teile?', '+V.teile+' fehlen':''));renderMain();
+  }});
 }
 function korbSheet(onDone){
   var o=ov('');
@@ -14411,7 +14502,7 @@ document.addEventListener('click',function(e){
   else if(a==='nachtrag-aus'){ui.nachtrag=false;ui.cart=[];saveCart();renderMain();}
   else if(a==='bfilt'){ui.bestFilter=v;renderMain();}
   else if(a==='bknapp'){ui.nurKnapp=!ui.nurKnapp;renderMain();}
-  else if(a==='bart')lieferungSheet(b.dataset.nr);
+  else if(a==='bart')artikelKarte(b.dataset.nr,{tab:'bestand'});
   else if(a==='buchf'){ui.buchFilter=v;renderMain();}
   else if(a==='vzeile')verkaufSheet(b.dataset.id);
   else if(a==='ende')abschlussAssistent();

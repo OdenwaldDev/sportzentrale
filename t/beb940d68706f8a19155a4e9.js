@@ -171,7 +171,7 @@ async function peRechnungPdf(R){ if(!R)return;
   if(R.von_hand){ try{ const x=await svtRpc('rechnung_pdf',{p_rechnung:R.id}); if(!x||!x.ok) throw new Error('Das verschickte PDF ist noch nicht abgelegt.');
       const bin=atob(x.pdf), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       spoDownload(new Blob([u],{type:'application/pdf'}),x.name||(R.nr+'.pdf')); }catch(e){ kToast('⚠️ '+(e.message||e)); } return; }
-  try{ await sxScript('vendor/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); const doc=PLIB.rechnungPdf(window.jspdf.jsPDF,R,PE.d.verein||{});
+  try{ await sxScript('vendor/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); const doc=PLIB.rechnungPdf(window.jspdf.jsPDF,R,PLIB.partnerKonto(PE.d.verein||{}));
     spoDownload(doc.output('blob'),R.nr+'.pdf'); }catch(e){ kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
 
 // ---------- Katalog ----------

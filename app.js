@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.287', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.290', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.290',v:'0.99.290',datum:'2026-12-14',titel:'Zeltkasse mit Artikelkarte, Laufclub hält das Display an',kurz:'Ein QR-Code je Artikel öffnet Verkaufen, Bestand oder Zählen. Beim GPS-Lauf im Browser bleibt das Display an.',punkte:[{ic:'i',r:'admin',t:'Zeltkasse: Der QR-Code auf der Itemliste öffnet die Artikelkarte. Dort wählst du die Größe zum Verkaufen, siehst den Bestand oder zählst den Artikel. Mit der Handykamera gescannt, öffnet sich die Karte direkt.'},{ic:'i',r:'admin',t:'Zeltkasse: „Ganze Inventur mit der Liste“ zählt alle Artikel nacheinander per Scan.'},{ic:'i',t:'Laufclub: Während eines GPS-Laufs im Browser hält die App das Display an, damit der Lauf nicht nach zwei Minuten pausiert.'}]},
+  {id:'0.99.289',v:'0.99.289',datum:'2026-12-14',titel:'Partner-Rechnungen auf die Volksbank Kurpfalz',kurz:'Rechnungen an Partner nennen jetzt das Konto der Abteilung bei der Volksbank Kurpfalz, auch im Girocode.',punkte:[{ic:'i',r:'admin',t:'Die Bankverbindung kommt aus den Vereinsdaten, Feld „Konto für Drops und Extra-Sachen“. Rechnungen, Girocode, E-Rechnung und die Partnerseite nach der Unterschrift nehmen dieses Konto.'},{ic:'i',r:'admin',t:'Schon verschickte Rechnungen ändern sich nicht. Eine Rechnung neu bauen lassen, dann steht das neue Konto drauf.'}]},
+  {id:'0.99.288',v:'0.99.288',datum:'2026-12-14',titel:'Alle Mails aus dem Vereinspostfach',kurz:'Mails der App kommen jetzt immer von albert.klee@sv-moerlenbach.de: Verträge, Rechnungen, Einladungen, Drops und Berichte.',punkte:[{ic:'i',r:'admin',t:'Die App schickt über Microsoft direkt aus dem Vereinspostfach. Verträge und Rechnungen liegen danach auch in „Gesendete Elemente“.'},{ic:'i',r:'admin',t:'Es gibt keinen Ersatzweg über einen anderen Absender mehr. Ist das Postfach nicht angeschlossen, hält der Versand an und die App vermerkt den Grund.'}]},
   {id:'0.99.287',v:'0.99.287',datum:'2026-12-13',titel:'Drop: PayPal-Zahlungen buchen sich von selbst',kurz:'Zahlt jemand seine Drop-Rechnung per PayPal, trägt die App das von selbst als bezahlt ein und schickt die Bestätigung.',punkte:[{ic:'i',r:'admin',t:'PayPal meldet jede Zahlung an die App. Passen Empfänger, Betrag und Rechnung, wird sie als bezahlt gebucht und die Mail „Bezahlt. Danke dir.“ geht raus.'},{ic:'i',r:'admin',t:'Neue Zahlungslinks bringen die Meldeadresse mit. Für schon verschickte Links muss sie einmal in den PayPal-Einstellungen stehen.'},{ic:'i',r:'admin',t:'Überweisungen und Barzahlungen werden weiter von Hand eingetragen.'}]},
   {id:'0.99.286',v:'0.99.286',datum:'2026-12-13',titel:'Drop: Erinnerung in der Mehrzahl',kurz:'Wer mehrere Sweater bestellt hat, wird in der Zahlungserinnerung passend angesprochen.',punkte:[{ic:'i',r:'admin',t:'Bei mehreren Teilen heißt es jetzt „deine Sweater“ statt „dein Sweater“.'}]},
   {id:'0.99.285',v:'0.99.285',datum:'2026-12-13',titel:'Drop: Erinnerung mit GiroCode',kurz:'Die Zahlungserinnerung im Drop ist freundlicher und bringt einen GiroCode für die Überweisung mit.',punkte:[{ic:'i',r:'admin',t:'Die Erinnerung nennt den Stand der Bestellung und enthält PayPal-Knopf, Konto und GiroCode.'}]},
@@ -43808,7 +43811,7 @@ function zuRechnung(z, fertig){
 function zuRechnungDaten(z){ const r = z.rechnung;
   return { id:r.id, nr:r.nr, datum:r.datum, art:'rechnung', empfaenger:r.empfaenger || {}, positionen:r.positionen || [], netto:r.netto, ust_satz:r.ust_satz, brutto:r.brutto, faellig:r.faellig, zweck:r.zweck, zeit_von:null, zeit_bis:null, vertrag:null }; }
 async function zuPdfBlob(z){ await sxScript('vendor/jspdf.umd.min.js', () => window.jspdf && window.jspdf.jsPDF);
-  const doc = PLIB.rechnungPdf(window.jspdf.jsPDF, zuRechnungDaten(z), ZU.d.verein || {}, null); return doc.output('blob'); }
+  const doc = PLIB.rechnungPdf(window.jspdf.jsPDF, zuRechnungDaten(z), PLIB.partnerKonto(ZU.d.verein || {}), null); return doc.output('blob'); }
 function zuText(z){ const r = z.rechnung, vn = (ZU.d.verein && ZU.d.verein.name) || 'SV/BSC Mörlenbach';
   return `Guten Tag${z.ansprech ? ' ' + z.ansprech : ''},\n\nvielen Dank für die Zusage zur Partnerschaft in der Saison ${ZU.d.saison_text}. Anbei die Rechnung ${r.nr} über ${zuEur(r.brutto)} (${zuEur(r.netto)} netto)${r.faellig ? ', zahlbar bis ' + zuTag(r.faellig) : ''}.\n\nHerzliche Grüße\n${vn}`; }
 function zuSenden(z, fertig){
@@ -50216,6 +50219,8 @@ PLIB.ibanSchoen=s=>String(s||'').replace(/\s/g,'').replace(/(.{4})/g,'$1 ').trim
 
 // ---------- Rechnung als PDF (jsPDF), mit Girocode ----------
 // V: der Vertrag zur Rechnung (für den Leistungszeitraum). Ohne Angabe sucht die App ihn in den geladenen Verträgen.
+// Albert, 14.12.2026: Partner-Rechnungen immer auf das Konto Volksbank Kurpfalz (Felder drop_* der Vereinsdaten).
+PLIB.partnerKonto=function(vd){ if(!vd||!String(vd.drop_iban||'').trim()) return vd||{}; return Object.assign({},vd,{iban:vd.drop_iban,bic:vd.drop_bic||'',bank:vd.drop_bank||'',kontoinhaber:vd.drop_kontoinhaber||vd.kontoinhaber||vd.name}); };
 PLIB.rechnungPdf=function(jsPDF,R,vd,V){
   if(!V){ try{ V=((typeof PE!=='undefined'&&PE&&PE.d&&PE.d.vertraege)||[]).find(x=>x.id===R.vertrag)||null; }catch(e){ V=null; } }
   const doc=new jsPDF({unit:'pt',format:'a4'}), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), L=56;
@@ -50737,7 +50742,7 @@ async function peRechnungPdf(R){ if(!R)return;
   if(R.von_hand){ try{ const x=await svtRpc('rechnung_pdf',{p_rechnung:R.id}); if(!x||!x.ok) throw new Error('Das verschickte PDF ist noch nicht abgelegt.');
       const bin=atob(x.pdf), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       spoDownload(new Blob([u],{type:'application/pdf'}),x.name||(R.nr+'.pdf')); }catch(e){ kToast('⚠️ '+(e.message||e)); } return; }
-  try{ await sxScript('vendor/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); const doc=PLIB.rechnungPdf(window.jspdf.jsPDF,R,PE.d.verein||{});
+  try{ await sxScript('vendor/jspdf.umd.min.js',()=>window.jspdf&&window.jspdf.jsPDF); const doc=PLIB.rechnungPdf(window.jspdf.jsPDF,R,PLIB.partnerKonto(PE.d.verein||{}));
     spoDownload(doc.output('blob'),R.nr+'.pdf'); }catch(e){ kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
 
 // ---------- Katalog ----------
@@ -52508,8 +52513,12 @@ const P696Tracker = (() => {
     }).catch(no));
   }
   function unlock(){releaseLock?.();releaseLock=null;}
+  // 0.99.290: Im Browser stoppt GPS, sobald das Handy sperrt. Während eines Laufs bleibt das Display darum an (Screen Wake Lock).
+  let wake=null;
+  async function wakeOn(){try{if(!active||wake||document.hidden||!navigator.wakeLock?.request)return;wake=await navigator.wakeLock.request('screen');wake.addEventListener?.('release',()=>{wake=null;});if(!active)wakeOff();}catch(_){wake=null;}}
+  function wakeOff(){const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
-    generation++;active=false;clearTimeout(fixTimeout);clearTimeout(limitTimer);const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
@@ -52590,7 +52599,7 @@ const P696Tracker = (() => {
       }
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
@@ -52681,8 +52690,9 @@ const P696Tracker = (() => {
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();}
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!bridge('BackgroundGeolocation')&&!bridge('Project696Gps'))void pause('Der Browser war im Hintergrund. Setze den Lauf fort.');});
-  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -53727,7 +53737,7 @@ const P696 = (() => {
     }else{
       body='<div class="p696-actions">'+start+uhr+'</div>'+status;
     }
-    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben.</p>':'';
+    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben. Die App hält es für dich an, sperr das Handy bitte nicht.</p>':'';
     return '<section class="p696-start-card p696-setup" aria-label="Lauf einrichten"><h3>'+(offen?'Vor deinem ersten Lauf':'Dein Laufstart')+'</h3>'+body+hinweis+
       '<button type="button" class="p696-setup-toggle" data-go="anleitung" aria-expanded="'+offen+'">'+(offen?'Anleitung schließen':'Einrichtung ansehen')+'</button></section>';
   }
@@ -53757,7 +53767,7 @@ const P696 = (() => {
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
     if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
-      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.</p>':'')+
+      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an. Lass die App offen und sperr das Handy nicht, sonst pausiert dein Lauf.':'Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.')+'</p>':'')+
       '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
