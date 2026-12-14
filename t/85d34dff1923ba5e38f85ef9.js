@@ -93,7 +93,7 @@ async function svAdminRender(reload){
         <div class="st">${st}<br>${svEsc(seen)}${u.invited_by_name?' · von '+svEsc(u.invited_by_name):''}</div>
         ${ADM?`<select data-role="${svEsc(u.id)}"${me?' disabled title="Deine eigene Rolle kannst du nicht ändern"':''}>${svRoleOpts(u.role)}</select>`:`<span class="rolechip r-${svEsc(u.role)}" style="justify-self:start"><i></i>${svEsc(svRolleVon(u))}</span>`}
         <div class="acts">${me?'':`
-          ${canLink&&pend&&!u.last_seen&&u.active&&u.role==='spieler'?`<button type="button" class="btn sm" data-outlook="${svEsc(u.id)}">Für Outlook vorbereiten</button>`:''}
+          ${(ADM||SVU.role==='vorstand')&&pend&&u.active&&u.role==='spieler'?`<button type="button" class="btn sm" data-spzugang="${svEsc(u.id)}">Zugangslink schicken</button>`:''}
           ${canLink?`<button class="iconbtn" data-link="${svEsc(u.id)}" title="${pend?'Neuen Einladungslink erstellen':'Neuen Anmelde-Link erstellen'}">${SVI('link')}</button>`:''}
           ${ADM?`<button class="iconbtn" data-act="${svEsc(u.id)}" title="${u.active?'Zugang sperren':'Zugang wieder freigeben'}">${SVI(u.active?'ban':'check')}</button>
           <button class="iconbtn danger" data-del="${svEsc(u.id)}" title="Zugang löschen">${SVI('trash')}</button>`:''}`}</div>
@@ -150,8 +150,11 @@ async function svAdminRender(reload){
     }catch(e){kToast('Einladung konnte nicht vorbereitet werden: '+String(e.message||e));}
     finally{b.disabled=false;}
   });
+  P.querySelectorAll('[data-spzugang]').forEach(b=>b.onclick=()=>{ const u=SV_USERS.find(x=>x.id===b.dataset.spzugang); if(u)svSpZugang(u,b); });
   P.querySelectorAll('[data-link]').forEach(b=>b.onclick=async()=>{
-    const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return; b.disabled=true;
+    const u=SV_USERS.find(x=>x.id===b.dataset.link); if(!u)return;
+    if(u.role==='spieler'&&u.active&&!u.pw_set&&!u.last_sign_in_at){ svSpZugang(u,b); return; }
+    b.disabled=true;
     try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink'}); svLinkBox(r.link,u.name,u.role,u.pw_set?'login':'invite',r.mail,u.email); }
     catch(e){ kToast('⚠️ '+e.message); } b.disabled=false;
   });
@@ -226,6 +229,43 @@ function svInit(){
   svTiles();
   { const _ar=crmAfterRemote; crmAfterRemote=function(){ const r=_ar.apply(this,arguments); svActivitySoon(); return r; }; }
   if(SVB.offline)syncState('err');
+}
+
+// 0.99.305: Zugangslink für einen freigegebenen Spieler ohne Passwort, mit Handynummer und WhatsApp
+async function svSpZugang(u,b){
+  if(b){ if(b.disabled)return; b.disabled=true; }
+  try{
+    const {data:t,error}=await SVB.sb.rpc('spielerstart_link_anlegen2',{p_konto:u.id});
+    if(error||!t)throw new Error(error&&error.message||'Der Link konnte nicht erstellt werden.');
+    const basis=/^https?:/.test(location.protocol)?location.href:'https://svbsc.kaderwerk.pro/', link=new URL('spielerstart.html#z='+t,basis).href;
+    let tel=''; try{ const r=await SVB.sb.rpc('konto_tel',{p_konto:u.id}); tel=r.data||''; }catch(e){}
+    const text='Hallo '+(svFirst(u.name)||'')+', hier ist dein Zugang zur Vereins-App. Tipp auf den Link, gib deine E-Mail ein und zweimal ein Passwort. Dann bist du drin:\n\n'+link+'\n\nDer Link gilt 7 Tage.';
+    const m=svModal(`<div class="og-form"><h2>Zugangslink für ${svEsc(u.name||'')}</h2>
+      <p>Damit legt ${svEsc(svFirst(u.name)||'er')} sein Passwort selbst fest. Der Link gilt 7 Tage und nur einmal.</p>
+      <label>Handynummer<input type="tel" data-sptel autocomplete="off" placeholder="+49 …"></label>
+      <textarea readonly aria-label="Nachricht"></textarea><p role="status"></p>
+      <div class="btnrow"><button type="button" class="btn" data-spwa>In WhatsApp öffnen</button><button type="button" class="btn ghost" data-spcopy>Text kopieren</button></div></div>`);
+    const feld=m.querySelector('textarea'), tf=m.querySelector('[data-sptel]'), st=m.querySelector('[role=status]');
+    feld.value=text; tf.value=tel;
+    const telSichern=async()=>{
+      const v=tf.value.trim(); if(!v||v===tel)return v;
+      const {data,error}=await SVB.sb.rpc('konto_tel_setzen',{p_konto:u.id,p_tel:v});
+      if(error)throw new Error(error.message); tel=data||v; st.textContent='Handynummer gespeichert.'; return tel;
+    };
+    tf.addEventListener('change',()=>telSichern().catch(e=>{st.textContent=String(e.message||e);}));
+    m.querySelector('[data-spwa]').onclick=async()=>{
+      try{
+        const v=await telSichern();
+        let d=String(v||'').replace(/[^0-9]/g,''); if(d.startsWith('00'))d=d.slice(2); else if(d.startsWith('0'))d='49'+d.slice(1);
+        window.open('https://wa.me/'+(d||'')+'?text='+encodeURIComponent(text),'_blank','noopener');
+      }catch(e){ st.textContent=String(e.message||e); }
+    };
+    m.querySelector('[data-spcopy]').onclick=async()=>{
+      try{ await navigator.clipboard.writeText(text); st.textContent='Text kopiert.'; }
+      catch(e){ feld.focus(); feld.select(); st.textContent='Der Text ist markiert. Kopiere ihn über das Menü deines Geräts.'; }
+    };
+  }catch(e){ kToast('Zugangslink: '+String(e.message||e)); }
+  finally{ if(b)b.disabled=false; }
 }
 
 /* =====================================================================
