@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.293', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.294', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.294',v:'0.99.294',datum:'2026-12-14',titel:'Partner-Rechnungen auf das Hauptkassenkonto',kurz:'Rechnungen an Partner nennen wieder das Hauptkassenkonto des Gesamtvereins.',punkte:[{ic:'i',r:'admin',t:'Auf Wunsch des Vorstands Finanzen gehen alle Zahlungen von Partnern auf das Hauptkassenkonto. Rechnung, Girocode und Partnerseite zeigen dieses Konto.'},{ic:'i',r:'admin',t:'Das Konto der Abteilung bleibt für Drops und Extra-Sachen.'}]},
   {id:'0.99.293',v:'0.99.293',datum:'2026-12-14',titel:'Laufchallenge: Mannschaftsduell und Wochenserie',kurz:'Die Laufkarte zeigt jetzt, ob die Erste oder die Zweite mehr Kilometer gesammelt hat, und deine eigene Serie.',punkte:[{ic:'i',t:'Mannschaftsduell: Erste gegen Zweite, mit Kilometern und Zahl der Läufer, ohne Namen.'},{ic:'i',t:'Deine Serie: Jede Woche mit mindestens zwei Läufen zählt. Alle 3 Wochen gibt es einen Serienschutz, der eine verpasste Woche auffängt.'},{ic:'i',t:'Die Karte sagt dir, wie viele Läufe diese Woche noch fehlen.'}]},
   {id:'0.99.292',v:'0.99.292',datum:'2026-12-14',titel:'Store-App: Links öffnen direkt in der App',kurz:'Die Android-App kann Links zu svbsc.kaderwerk.pro künftig direkt öffnen. Am iPhone führt der Weg zur App wieder zur Store-App über TestFlight.',punkte:[{ic:'i',t:'Am iPhone führt „Weg zur App“ wieder zur echten App über TestFlight. Sie holt neue Versionen von selbst.'},{ic:'i',r:'admin',t:'Die Web-App liefert die Datei für Android-App-Links aus. Wirksam wird das mit dem nächsten Android-Build.'}]},
   {id:'0.99.291',v:'0.99.291',datum:'2026-12-14',titel:'Spieleranmeldung: klar, was als Nächstes kommt',kurz:'Nach „Als Spieler anmelden“ steht jetzt klar da, dass die Anmeldung eingegangen ist und die Vereinsleitung freischaltet.',punkte:[{ic:'i',t:'Direkt nach dem Absenden: „Deine Anmeldung ist eingegangen. Die Vereinsleitung schaltet dich frei, meist noch am selben Tag.“'},{ic:'i',t:'Wer sich auf demselben Handy vor der Freigabe anmelden will, sieht diesen Satz statt „E-Mail oder Passwort stimmt nicht“.'},{ic:'i',r:'admin',t:'Liegt eine Spieleranfrage länger als zwei Stunden, erinnert die App die Leitung einmal am Tag zwischen 8 und 21 Uhr.'},{ic:'i',r:'admin',t:'Offene Spieleranfragen stehen auf der Startseite unter „Wartet auf dich“, mit Name, Mannschaft und dem Knopf „Prüfen“. Die Mitteilung „Neue Spieleranfrage“ führt direkt zur Freigabe.'},{ic:'i',r:'admin',t:'In Nutzer & Rollen zeigt „Spieleranfragen prüfen“, wie viele Anfragen offen sind.'}]},
@@ -50223,7 +50224,8 @@ PLIB.ibanSchoen=s=>String(s||'').replace(/\s/g,'').replace(/(.{4})/g,'$1 ').trim
 // ---------- Rechnung als PDF (jsPDF), mit Girocode ----------
 // V: der Vertrag zur Rechnung (für den Leistungszeitraum). Ohne Angabe sucht die App ihn in den geladenen Verträgen.
 // Albert, 14.12.2026: Partner-Rechnungen immer auf das Konto Volksbank Kurpfalz (Felder drop_* der Vereinsdaten).
-PLIB.partnerKonto=function(vd){ if(!vd||!String(vd.drop_iban||'').trim()) return vd||{}; return Object.assign({},vd,{iban:vd.drop_iban,bic:vd.drop_bic||'',bank:vd.drop_bank||'',kontoinhaber:vd.drop_kontoinhaber||vd.kontoinhaber||vd.name}); };
+/* Gerald Lohrer, 14.12.2026: Partner zahlen auf das Hauptkassenkonto. Abteilungskonto nur mit partner_konto='abteilung'. */
+PLIB.partnerKonto=function(vd){ if(!vd||vd.partner_konto!=='abteilung'||!String(vd.drop_iban||'').trim()) return vd||{}; return Object.assign({},vd,{iban:vd.drop_iban,bic:vd.drop_bic||'',bank:vd.drop_bank||'',kontoinhaber:vd.drop_kontoinhaber||vd.kontoinhaber||vd.name}); };
 PLIB.rechnungPdf=function(jsPDF,R,vd,V){
   if(!V){ try{ V=((typeof PE!=='undefined'&&PE&&PE.d&&PE.d.vertraege)||[]).find(x=>x.id===R.vertrag)||null; }catch(e){ V=null; } }
   const doc=new jsPDF({unit:'pt',format:'a4'}), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), L=56;
