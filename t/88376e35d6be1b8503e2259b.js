@@ -475,15 +475,15 @@ async function avAdminVersionen(){
 { const _arV=svAdminRender; svAdminRender=async function(){ const r=await _arV.apply(this,arguments); try{ await avAdminVersionen(); }catch(e){ console.warn('Versionen',e); } return r; }; }
 
 /* ---------- Update-Nachricht ---------- */
-function avText(u,link){
+function avText(u,link,pwNeu){
   const fn=svFirst(u.name)||'du';
   return `Hallo ${fn}! In der SV/BSC Sportzentrale gibt es ein Update (${avV(APP_BUILD)}).\n\nMach die App einfach einmal ganz zu und öffne sie wieder, dann holt sie sich die neue Version von selbst. Wenn sie offen ist, reicht auch einmal nach unten ziehen.`
-    +(link?`\n\nFalls du danach abgemeldet bist, tipp auf diesen Link, der meldet dich direkt an:\n${link}\n\nDer Link ist nur für dich und nur begrenzt gültig.`:'');
+    +(link&&pwNeu?`\n\nFalls du dein Passwort nicht mehr weißt: Über diesen Link legst du ein neues fest und bist direkt drin. Tipp dir das Passwort selbst ein und schreib es dir auf:\n${link}\n\nDer Link ist nur für dich und gilt 3 Tage.`:link?`\n\nFalls du danach abgemeldet bist, tipp auf diesen Link, der meldet dich direkt an:\n${link}\n\nDer Link ist nur für dich und nur begrenzt gültig.`:'');
 }
 async function avUpdateFenster(id){
   const u=SV_USERS.find(x=>x.id===id); if(!u)return;
   const info=(AV_DATA||{})[id]||{}, S=avStatus(info), g=info.geraete||[];
-  const st={ziel:avZiel(u,info),mitLink:true,links:{},laedt:false};
+  const st={ziel:avZiel(u,info),mitLink:true,links:{},neu:{},laedt:false};
   const M=svModal(`<div class="og-form av-f"><h2>📲 Update für ${svEsc(u.name||u.email)}</h2>
     <div class="av-stand ${S.k}"><b>${S.k==='ok'?'✓ Ist auf dem neuesten Stand':S.k==='alt'?'⚠️ Hat noch eine ältere Version':'Noch keine Meldung von einem Gerät'}</b>
       <span>${g.length?g.slice(0,4).map(x=>`${svEsc(avV(x.build))} · ${svEsc(avGeraetText(x))} · ${svEsc(svAgo(x.zuletzt))}`).join('<br>')
@@ -506,11 +506,11 @@ async function avUpdateFenster(id){
   const T=M.querySelector('#avTxt'), WA=M.querySelector('#avWa'), CB=M.querySelector('#avMitLink');
   let eigen=false; T.addEventListener('input',()=>{ eigen=true; setWa(); });
   function setWa(){ WA.href='https://wa.me/?text='+encodeURIComponent(T.value); }
-  function fuellen(){ if(eigen)return; const l=st.mitLink?st.links[st.ziel]:null; T.value=avText(u,l||(st.mitLink?'(Link wird erstellt …)':'')); setWa(); }
+  function fuellen(){ if(eigen)return; const l=st.mitLink?st.links[st.ziel]:null; T.value=avText(u,l||(st.mitLink?'(Link wird erstellt …)':''),!!(l&&st.neu[st.ziel])); setWa(); }
   async function linkHolen(){
     if(!st.mitLink||st.links[st.ziel])return fuellen();
     const z=st.ziel; st.laedt=true; fuellen(); WA.classList.add('dis');
-    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink',app_url:AV_ADR[z]}); st.links[z]=r.link; }
+    try{ const r=await SVB.admin('link',{user_id:u.id,kind:'magiclink',app_url:AV_ADR[z]}); st.links[z]=r.link; st.neu[z]=r.art==='passwort_neu'; }
     catch(e){ kToast('⚠️ '+e.message); st.mitLink=false; CB.checked=false; }
     st.laedt=false; WA.classList.remove('dis'); if(st.ziel===z)fuellen();
   }
@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.303',v:'0.99.303',datum:'2026-12-14',titel:'Link für ein neues Passwort aus Nutzer & Rollen',kurz:'Der Anmelde-Link im Update-Fenster klappt jetzt auch bei Spielern.',punkte:[{ic:'i',r:'admin',t:'Bei Spielerkonten erstellt „Anmelde-Link mitschicken“ jetzt einen Link für ein neues Passwort, statt mit einer Fehlermeldung abzubrechen. Der Link gilt 3 Tage und einmal.'}]},
   {id:'0.99.302',v:'0.99.302',datum:'2026-12-14',titel:'Passwort vergessen: Mail kommt jetzt an',kurz:'Bis das Vereinspostfach freigeschaltet ist, kommt die Mail für ein neues Passwort von Supabase.',punkte:[{ic:'i',t:'Die Mail für ein neues Passwort kommt im Moment von noreply@mail.app.supabase.io. Schau auch im Spam nach. Mit dem Link darin wählst du ein neues Passwort.'},{ic:'i',r:'admin',t:'Supabase schickt nur wenige Mails pro Stunde. Klappt es nicht, bekommt die Leitung eine Mitteilung.'}]},
   {id:'0.99.301',v:'0.99.301',datum:'2026-12-14',titel:'Passwort vergessen? Jetzt per Mail',kurz:'Spieler holen sich ein neues Passwort jetzt selbst per Mail, ganz ohne Prüfcode.',punkte:[{ic:'i',t:'Auf der Anmeldeseite unter „Passwort vergessen“ auf „Neues Spielerpasswort per Mail“ tippen und die E-Mail eingeben. Mit dem Link aus der Mail und deinem Geburtsdatum wählst du ein neues Passwort und bist sofort drin.'},{ic:'i',r:'admin',t:'Unter „Persönlicher Zugangslink“ auf der Freigabeseite erstellt die Leitung jetzt auch für Spieler mit Passwort einen Link für ein neues Passwort, zum Beispiel für WhatsApp. Er gilt 3 Tage und einmal.'},{ic:'i',r:'admin',t:'Kommt die Mail nicht durch, bekommt die Leitung eine Mitteilung.'}]},
   {id:'0.99.300',v:'0.99.300',datum:'2026-12-14',titel:'Laufchallenge: Laufband ohne Bluetooth, fairer zählen, Wochenstand',kurz:'Laufband-Läufe trägst du jetzt auch ohne Bluetooth ein, mit Foto vom Display. Dazu Schutz gegen Rad und Auto und ein Wochenstand per Mitteilung.',punkte:[{ic:'i',t:'Laufband ohne Bluetooth: Strecke, Zeit und ein Foto vom Display eintragen. Die Kilometer zählen, sobald die Vereinsleitung das Foto bestätigt hat.'},{ic:'i',t:'Abschnitte schneller als 25 km/h zählen nicht mehr. Ein Lauf mit Radtempo geht zur Prüfung an die Leitung.'},{ic:'i',t:'Mit eingeschaltetem Teamfortschritt kommt samstags eine Erinnerung, wenn dir für deine Wochenserie noch ein Lauf fehlt, und sonntags der Stand im Duell Erste gegen Zweite.'},{ic:'i',r:'admin',t:'Wartet ein Lauf auf Prüfung, bekommt die Leitung höchstens einmal am Tag einen Hinweis. Das Foto vom Laufband steht in der Prüfung.'}]},
