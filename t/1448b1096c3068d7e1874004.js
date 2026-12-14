@@ -66,6 +66,35 @@
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
     },'Auswahl übernehmen');
   }
+  // Laufband ohne Bluetooth: Handeintrag mit Foto vom Display, zählt erst nach Bestätigung durch die Leitung.
+  function handlauf(){
+    const c=d.id,uid=me(),membership=d.mitglied_seit;
+    if(!activePeriod(d))throw new Error('Das Laufband kannst du im laufenden Challenge-Zeitraum eintragen.');
+    const pad=n=>String(n).padStart(2,'0'),t=new Date(Date.now()-45*60000);
+    const vor=t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+'T'+pad(t.getHours())+':'+pad(t.getMinutes());
+    sheet('Laufband ohne Bluetooth','<p>Trag ein, was das Laufband am Ende anzeigt, und fotografiere das Display mit Strecke und Zeit. Die Vereinsleitung schaut sich das Foto an, danach zählen die Kilometer.</p>'+
+      field('Start','beginn',vor,'datetime-local','required')+field('Strecke in Kilometern','km','','number','min="0.2" max="42.2" step="0.01" inputmode="decimal" required')+
+      field('Zeit in Minuten','min','','number','min="3" max="300" step="1" inputmode="numeric" required')+
+      '<label>Foto vom Display<input name="foto" type="file" accept="image/*" capture="environment" required></label>',async f=>{
+      if(me()!==uid||d?.id!==c||d.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert.');
+      const meter=Math.round(parseFloat(String(f.km).replace(',','.'))*1000),sekunden=Math.round(parseFloat(f.min)*60),start=Date.parse(f.beginn);
+      if(!Number.isFinite(meter)||meter<200||meter>42200)throw new Error('Bitte eine Strecke zwischen 0,2 und 42,2 km eintragen.');
+      if(!Number.isFinite(sekunden)||sekunden<180||sekunden>18000)throw new Error('Bitte die Zeit in Minuten eintragen (3 bis 300).');
+      const tempo=sekunden/(meter/1000);
+      if(tempo<170)throw new Error('So schnell läuft niemand auf dem Laufband. Bitte Strecke und Zeit prüfen.');
+      if(tempo>1200)throw new Error('Das ist eher Gehen als Laufen. Bitte Strecke und Zeit prüfen.');
+      if(!Number.isFinite(start))throw new Error('Bitte den Start angeben.');
+      const ende=start+sekunden*1000;
+      if(ende>Date.now()+60000)throw new Error('Das Training muss schon vorbei sein.');
+      if(!activePeriod(d,start)||!activePeriod(d,ende))throw new Error('Das Training liegt außerhalb deiner Teilnahme.');
+      const foto=await rewardPhoto(f.foto);
+      if(!foto)throw new Error('Bitte ein Foto vom Display machen.');
+      const beginn=new Date(start).toISOString();
+      await T.enqueue(c,{quelle:'manuell',sport:'treadmill',indoor:true,beginn,ende:new Date(ende).toISOString(),meter,sekunden,foto},uid);
+      lastReceipt={owner:uid,c,source:'manuell',start:beginn};
+      msg('Gespeichert. Die Kilometer zählen, sobald die Vereinsleitung das Foto bestätigt hat.');
+    },'Eintragen');
+  }
   async function band(){
     const c=d.id,uid=me(),membership=d.mitglied_seit;
     if(!activePeriod(d))throw new Error('Das Laufband kannst du im laufenden Challenge-Zeitraum aufzeichnen.');
@@ -321,6 +350,7 @@
       if(cmd==='health'){await health();return;}
       if(cmd==='autoaus'){localStorage.removeItem(healthKey(me(),d.id));msg('Uhrenabgleich ausgeschaltet.');render();return;}
       if(cmd==='band'){await band();return;}
+      if(cmd==='handlauf'){handlauf();return;}
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
       if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
       if(cmd==='reagiere')await act('reaktion',{id,wert:extra});
@@ -403,7 +433,7 @@
         const chart=path?'<svg class="p696-map" role="img" viewBox="0 0 300 140" aria-label="Private GPS-Spur"><path d="'+path+'"></path></svg>':'<p>Keine gespeicherte GPS-Spur.</p>';
         const history=(r.protokoll||r.pruefungen||[]).map(x=>'<p>'+date(x.am)+' · '+stateLabel(x.nachher)+' · '+km(x.neue_meter)+' km · '+esc(x.grund)+'</p>').join('');
         sheet('Lauf prüfen','<b>'+esc(runner)+'</b><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+'</p><p>'+date(r.beginn)+' bis '+date(r.ende)+'</p><div class="p696-stats">'+stat(km(r.messmeter??r.meter),'km gemessen')+stat(km(r.meter),'km gewertet')+stat(clock(r.sekunden),'in Bewegung')+'</div>'+chart+
-          '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r.splits)+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
+          '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r.splits)+(typeof r.foto==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.foto)?'<img class="p696-beleg" src="'+r.foto+'" alt="Foto vom Laufband-Display">':'')+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
           field('Gewertete Distanz in Metern','meter',r.meter,'number','min="0" max="200000" required')+
           select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
       }
