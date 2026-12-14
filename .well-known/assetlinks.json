@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "pro.kaderwerk.svbsc",
+      "sha256_cert_fingerprints": ["EE:FC:6A:3D:8A:96:0A:44:FA:E5:9A:56:49:FA:A7:07:EE:B5:46:FE:03:E5:F6:9B:0B:9E:42:2B:91:35:F7:A8"]
+    }
+  }
+]
