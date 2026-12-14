@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.295', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.296', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.296',v:'0.99.296',datum:'2026-12-14',titel:'Laufchallenge: Lauf endet von selbst',kurz:'Vergessen, den Lauf zu beenden? Nach 15 Minuten ohne Bewegung speichert die App ihn von selbst.',punkte:[{ic:'i',t:'Nach 15 Minuten ohne Bewegung endet die Aufnahme. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.'},{ic:'i',t:'Danach siehst du „Lauf aufgenommen und gespeichert“ und kannst mit „Weiter aufnehmen“ gleich einen neuen Lauf starten, zum Beispiel für den Rückweg.'},{ic:'i',t:'Im Browser pausiert der Lauf nicht mehr, wenn du kurz die App wechselst. Die Zeit im Hintergrund zählt nicht, danach misst die App weiter.'}]},
   {id:'0.99.295',v:'0.99.295',datum:'2026-12-14',titel:'Fit-Inn: Einweisung am Dienstag, Kurs am Donnerstag',kurz:'Wähle in der App deine Uhrzeit für die Einweisung am Dienstag und bestätige den Athletikkurs am Donnerstag.',punkte:[{ic:'i',t:'Einweisung mit Trainingsplan am Dienstag 15.12. von 18 bis 21 Uhr: ab 18, ab 19 oder ab 20 Uhr, oder du machst selbst einen Termin aus. Nur mit Einweisung wirst du im Fit-Inn freigeschaltet.'},{ic:'i',t:'Der Athletikkurs mit Niklas ist am Donnerstag 17.12. um 19:30 Uhr. Wer schon zugesagt hat, bestätigt die Uhrzeit mit „Verstanden“.'},{ic:'i',t:'Fürs Fit-Inn braucht es Mitteilungen: Ohne sie geht es bei Anmeldung und Terminwahl nicht weiter.'},{ic:'i',r:'admin',t:'Die Termine wählen Spieler jetzt schon direkt nach der eigenen Unterschrift. Die Leitung sieht je Uhrzeit, wer kommt.'}]},
   {id:'0.99.294',v:'0.99.294',datum:'2026-12-14',titel:'Partner-Rechnungen auf das Hauptkassenkonto',kurz:'Rechnungen an Partner nennen wieder das Hauptkassenkonto des Gesamtvereins.',punkte:[{ic:'i',r:'admin',t:'Auf Wunsch des Vorstands Finanzen gehen alle Zahlungen von Partnern auf das Hauptkassenkonto. Rechnung, Girocode und Partnerseite zeigen dieses Konto.'},{ic:'i',r:'admin',t:'Das Konto der Abteilung bleibt für Drops und Extra-Sachen.'}]},
   {id:'0.99.293',v:'0.99.293',datum:'2026-12-14',titel:'Laufchallenge: Mannschaftsduell und Wochenserie',kurz:'Die Laufkarte zeigt jetzt, ob die Erste oder die Zweite mehr Kilometer gesammelt hat, und deine eigene Serie.',punkte:[{ic:'i',t:'Mannschaftsduell: Erste gegen Zweite, mit Kilometern und Zahl der Läufer, ohne Namen.'},{ic:'i',t:'Deine Serie: Jede Woche mit mindestens zwei Läufen zählt. Alle 3 Wochen gibt es einen Serienschutz, der eine verpasste Woche auffängt.'},{ic:'i',t:'Die Karte sagt dir, wie viele Läufe diese Woche noch fehlen.'}]},
@@ -52580,6 +52581,31 @@ const P696Tracker = (() => {
   const E=P696Engine;
   let run=null, stopWatch=null, active=false, checking=false, writing=Promise.resolve(), syncWork=null;
   let syncAgain=false, pausing=null, limitTimer;
+  // 0.99.296 (Wunsch aus der Mannschaft, 14.12.2026): Nach 15 Minuten ohne Bewegung endet der Lauf von selbst.
+  // Gezählt wird bis zur letzten Bewegung, die Standzeit fällt weg. Bewegung heißt: mehr als 35 m
+  // (oder die doppelte GPS-Ungenauigkeit) vom letzten Ankerpunkt entfernt.
+  const STILL_S=900;
+  let stillTimer, autoBusy=false, rewatch=null, hiddenAt=0;
+  function moved(p){
+    const a=run.anker;
+    if(!a||E.distance(a,p)>Math.max(35,2*Math.max(a[3],p[3]))){run.anker=p;run.bewegt=p[0];}
+  }
+  const stillSeit=(t=Date.now()/1000)=>run?.bewegt?t-run.bewegt:0;
+  async function autoStop(){
+    const r=run;if(!r||autoBusy||r.phase==='queued')return;autoBusy=true;
+    try{
+      await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.');
+      if(run!==r)return;
+      const cut=(r.bewegt||0)+5;
+      r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
+      const m=E.metrics(r.data.punkte);r.preview=m.m;r.moving=m.sec;
+      const info={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,m:m.m,sec:m.sec};
+      if(r.data.punkte.length<2||m.m<50){await discard();info.leer=true;}
+      else await finish();
+      window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
+    }finally{autoBusy=false;}
+  }
+  function stillPruefen(){if(active&&run&&stillSeit()>=STILL_S)void autoStop();}
   const limitNotice='Aufzeichnungszeit beendet. Du kannst die bisherige Strecke speichern.';
   function recordingLimit(row,challengeEnd){
     const seasonEnd=challengeEnd==null?(row.until??Infinity):new Date(challengeEnd).getTime();
@@ -52638,7 +52664,7 @@ const P696Tracker = (() => {
   async function wakeOn(){try{if(!active||wake||document.hidden||!navigator.wakeLock?.request)return;wake=await navigator.wakeLock.request('screen');wake.addEventListener?.('release',()=>{wake=null;});if(!active)wakeOff();}catch(_){wake=null;}}
   function wakeOff(){const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
-    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
@@ -52695,7 +52721,7 @@ const P696Tracker = (() => {
       run.data.beginn=new Date(p[0]*1000).toISOString();
       void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
     }
-    const seg=E.segment(points.at(-1),p);points.push(p);run.preview=(run.preview||0)+(seg?.m||0);
+    const seg=E.segment(points.at(-1),p);points.push(p);moved(p);if(!closing&&stillSeit(p[0])>=STILL_S){void autoStop();return;}run.preview=(run.preview||0)+(seg?.m||0);
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
     const km=Math.floor(run.preview/1000);
     if(km>lastFeedback){if(vibrate)navigator.vibrate?.(80);if(hear&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(km+' Kilometer'));lastFeedback=km;}
@@ -52732,6 +52758,9 @@ const P696Tracker = (() => {
       }
       watchSignal();
       limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice);},Math.max(0,run.until-Date.now()));
+      // Nach einer Pause zählt die Standzeit neu.
+      if(run.bewegt)run.bewegt=Math.max(run.bewegt,Date.now()/1000);
+      clearInterval(stillTimer);stillTimer=setInterval(()=>{if(gen===generation)stillPruefen();},30000);
       const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
@@ -52753,7 +52782,11 @@ const P696Tracker = (() => {
         id=await registration;
       }else{
         if(!navigator.geolocation)throw new Error('Dieses Gerät stellt kein GPS bereit.');
-        const wid=navigator.geolocation.watchPosition(pos=>{if(gen===generation){watchSignal();record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,run.part));}},fail,{enableHighAccuracy:true,maximumAge:0,timeout:18000});
+        let wid;
+        const beginWatch=()=>{wid=navigator.geolocation.watchPosition(pos=>{if(gen===generation){watchSignal();record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,run.part));}},fail,{enableHighAccuracy:true,maximumAge:0,timeout:18000});};
+        beginWatch();
+        // Im Browser misst das Handy im Hintergrund nicht. Zurück in der App läuft die Messung weiter, die Lücke zählt nicht.
+        rewatch=()=>{if(gen!==generation)return;navigator.geolocation.clearWatch(wid);beginWatch();watchSignal();};
         stopWatch=()=>navigator.geolocation.clearWatch(wid);
       }
     }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
@@ -52811,8 +52844,14 @@ const P696Tracker = (() => {
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!bridge('BackgroundGeolocation')&&!bridge('Project696Gps'))void pause('Der Browser war im Hintergrund. Setze den Lauf fort.');});
-  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
+  document.addEventListener('visibilitychange',()=>{
+    if(!active)return;
+    if(document.hidden){hiddenAt=Date.now();return;}
+    const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
+    stillPruefen();if(!active)return;
+    if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
+  });
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -53875,7 +53914,7 @@ const P696 = (() => {
     }else{
       body='<div class="p696-actions">'+start+uhr+'</div>'+status;
     }
-    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben. Die App hält es für dich an, sperr das Handy bitte nicht.</p>':'';
+    const hinweis=start&&!native?'<p class="p696-displayhinweis">Beim Lauf im Browser muss das Display anbleiben. Die App hält es für dich an, sperr das Handy bitte nicht. Musik und andere Apps im Hintergrund gehen mit der Store-App.</p>':'';
     return '<section class="p696-start-card p696-setup" aria-label="Lauf einrichten"><h3>'+(offen?'Vor deinem ersten Lauf':'Dein Laufstart')+'</h3>'+body+hinweis+
       '<button type="button" class="p696-setup-toggle" data-go="anleitung" aria-expanded="'+offen+'">'+(offen?'Anleitung schließen':'Einrichtung ansehen')+'</button></section>';
   }
@@ -53905,7 +53944,7 @@ const P696 = (() => {
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
     if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
-      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an. Lass die App offen und sperr das Handy nicht, sonst pausiert dein Lauf.':'Lass die App sichtbar und das Display an. Beim Sperren pausiert dein Lauf.')+'</p>':'')+
+      (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an.':'Lass das Display an.')+' Wechselst du die App oder sperrst das Handy, misst der Browser nicht und diese Zeit zählt nicht. Nach 15 Minuten ohne Bewegung endet dein Lauf von selbst.</p>':'')+
       '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
@@ -54796,6 +54835,18 @@ const P696 = (() => {
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+  // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
+  window.addEventListener('p696auto',e=>{
+    const x=e.detail||{};if(x.owner!==me())return;
+    if(!x.leer)lastReceipt={owner:x.owner,c:x.c,id:x.id,source:x.source,start:x.start};
+    if(!dlg?.open){msg(x.leer?'Lauf ohne Strecke beendet.':'Lauf aufgenommen und gespeichert.');return;}
+    const text=x.leer?'<p>Seit 15 Minuten hast du dich nicht bewegt. Eine Strecke war nicht dabei, darum wurde nichts gespeichert.</p>'
+      :'<p class="p696-auto"><strong>'+km(x.m)+' km</strong> · '+clock(x.sec)+' in Bewegung</p><p>Seit 15 Minuten hast du dich nicht bewegt. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.</p><p>Läufst du weiter, zum Beispiel nach einer Pause oder auf dem Rückweg? Dann starte einfach einen neuen Lauf.</p>';
+    sheet(x.leer?'Lauf beendet':'Lauf aufgenommen und gespeichert',text,async()=>{
+      tab='lauf';await refresh();setTimeout(()=>dlg?.querySelector('[data-go="start"]')?.click(),0);
+    },'Weiter aufnehmen');
+    void refresh().catch(()=>{});
+  });
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined'){
     for(const key of ['spieler','spielermin','leitung']){

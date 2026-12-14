@@ -537,6 +537,18 @@
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+  // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
+  window.addEventListener('p696auto',e=>{
+    const x=e.detail||{};if(x.owner!==me())return;
+    if(!x.leer)lastReceipt={owner:x.owner,c:x.c,id:x.id,source:x.source,start:x.start};
+    if(!dlg?.open){msg(x.leer?'Lauf ohne Strecke beendet.':'Lauf aufgenommen und gespeichert.');return;}
+    const text=x.leer?'<p>Seit 15 Minuten hast du dich nicht bewegt. Eine Strecke war nicht dabei, darum wurde nichts gespeichert.</p>'
+      :'<p class="p696-auto"><strong>'+km(x.m)+' km</strong> · '+clock(x.sec)+' in Bewegung</p><p>Seit 15 Minuten hast du dich nicht bewegt. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.</p><p>Läufst du weiter, zum Beispiel nach einer Pause oder auf dem Rückweg? Dann starte einfach einen neuen Lauf.</p>';
+    sheet(x.leer?'Lauf beendet':'Lauf aufgenommen und gespeichert',text,async()=>{
+      tab='lauf';await refresh();setTimeout(()=>dlg?.querySelector('[data-go="start"]')?.click(),0);
+    },'Weiter aufnehmen');
+    void refresh().catch(()=>{});
+  });
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined'){
     for(const key of ['spieler','spielermin','leitung']){

@@ -460,6 +460,31 @@ const P696Tracker = (() => {
   const E=P696Engine;
   let run=null, stopWatch=null, active=false, checking=false, writing=Promise.resolve(), syncWork=null;
   let syncAgain=false, pausing=null, limitTimer;
+  // 0.99.296 (Wunsch aus der Mannschaft, 14.12.2026): Nach 15 Minuten ohne Bewegung endet der Lauf von selbst.
+  // Gezählt wird bis zur letzten Bewegung, die Standzeit fällt weg. Bewegung heißt: mehr als 35 m
+  // (oder die doppelte GPS-Ungenauigkeit) vom letzten Ankerpunkt entfernt.
+  const STILL_S=900;
+  let stillTimer, autoBusy=false, rewatch=null, hiddenAt=0;
+  function moved(p){
+    const a=run.anker;
+    if(!a||E.distance(a,p)>Math.max(35,2*Math.max(a[3],p[3]))){run.anker=p;run.bewegt=p[0];}
+  }
+  const stillSeit=(t=Date.now()/1000)=>run?.bewegt?t-run.bewegt:0;
+  async function autoStop(){
+    const r=run;if(!r||autoBusy||r.phase==='queued')return;autoBusy=true;
+    try{
+      await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.');
+      if(run!==r)return;
+      const cut=(r.bewegt||0)+5;
+      r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
+      const m=E.metrics(r.data.punkte);r.preview=m.m;r.moving=m.sec;
+      const info={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,m:m.m,sec:m.sec};
+      if(r.data.punkte.length<2||m.m<50){await discard();info.leer=true;}
+      else await finish();
+      window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
+    }finally{autoBusy=false;}
+  }
+  function stillPruefen(){if(active&&run&&stillSeit()>=STILL_S)void autoStop();}
   const limitNotice='Aufzeichnungszeit beendet. Du kannst die bisherige Strecke speichern.';
   function recordingLimit(row,challengeEnd){
     const seasonEnd=challengeEnd==null?(row.until??Infinity):new Date(challengeEnd).getTime();
