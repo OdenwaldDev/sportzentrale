@@ -613,11 +613,13 @@ const P696Gemeinsam=(()=>{
     if(!['home','team'].includes(tab)||!x||!Array.isArray(x.live))return '';
     const kompakt=tab==='home';
     const fuehrung='<div class="p696-besten">'+besten('Tagesführung',x.tag,kompakt)+besten('Wochenführung',x.woche,kompakt)+
-      besten('Gesamtführung',x.gesamt,kompakt)+'</div>';
+      besten('Gesamtführung',x.gesamt,kompakt)+'</div>'+
+      ((x.vorwoche?.length||x.bester_lauf?.length)?'<div class="p696-besten">'+besten('Letzte Woche',x.vorwoche,kompakt)+
+      besten('Längster Lauf',x.bester_lauf,kompakt)+'</div>':'');
     const praemie=x.praemie?'<p class="p696-wochenpreis">Wochenprämie · <b>'+esc(x.praemie)+'</b></p>':'';
     const anzahl='<h3>'+x.live.length+' Läufer live</h3>';
     if(kompakt)return '<section class="p696-block p696-gem">'+anzahl+(x.live.length?'<p>'+namen(x.live,2)+'</p>':'')+
-      fuehrung+praemie+'</section>';
+      fuehrung+'<small>Die Woche zählt von Montag bis Sonntag.</small>'+praemie+'</section>';
     const personen=x.live.map(r=>'<li><span><b>'+esc(r.name)+'</b>'+(r.ich?' · Du':'')+
       '<small>'+Number(r.jubel)+' '+(Number(r.jubel)===1?'Anfeuerung':'Anfeuerungen')+'</small></span>'+
       (!r.ich&&!r.angefeuert?knopf('anfeuern','Anfeuern',r.karte):r.angefeuert?'<span class="p696-jubel">Angefeuert</span>':'')+'</li>').join('');

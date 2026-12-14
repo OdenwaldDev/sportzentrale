@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.303', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.304', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.304',v:'0.99.304',datum:'2026-12-14',titel:'Laufchallenge: letzte Woche und längster Lauf',kurz:'Im Laufclub stehen jetzt auch die Führung der letzten Woche und der längste Lauf.',punkte:[{ic:'i',t:'Neu unter der Führung: „Letzte Woche“ und „Längster Lauf“. So bleibt ein starker Lauf vom Sonntag auch am Montag sichtbar.'},{ic:'i',t:'Die Wochenführung zählt wie die Wochenserie von Montag bis Sonntag. Das steht jetzt auch auf der Startseite.'}]},
   {id:'0.99.303',v:'0.99.303',datum:'2026-12-14',titel:'Link für ein neues Passwort aus Nutzer & Rollen',kurz:'Der Anmelde-Link im Update-Fenster klappt jetzt auch bei Spielern.',punkte:[{ic:'i',r:'admin',t:'Bei Spielerkonten erstellt „Anmelde-Link mitschicken“ jetzt einen Link für ein neues Passwort, statt mit einer Fehlermeldung abzubrechen. Der Link gilt 3 Tage und einmal.'}]},
   {id:'0.99.302',v:'0.99.302',datum:'2026-12-14',titel:'Passwort vergessen: Mail kommt jetzt an',kurz:'Bis das Vereinspostfach freigeschaltet ist, kommt die Mail für ein neues Passwort von Supabase.',punkte:[{ic:'i',t:'Die Mail für ein neues Passwort kommt im Moment von noreply@mail.app.supabase.io. Schau auch im Spam nach. Mit dem Link darin wählst du ein neues Passwort.'},{ic:'i',r:'admin',t:'Supabase schickt nur wenige Mails pro Stunde. Klappt es nicht, bekommt die Leitung eine Mitteilung.'}]},
   {id:'0.99.301',v:'0.99.301',datum:'2026-12-14',titel:'Passwort vergessen? Jetzt per Mail',kurz:'Spieler holen sich ein neues Passwort jetzt selbst per Mail, ganz ohne Prüfcode.',punkte:[{ic:'i',t:'Auf der Anmeldeseite unter „Passwort vergessen“ auf „Neues Spielerpasswort per Mail“ tippen und die E-Mail eingeben. Mit dem Link aus der Mail und deinem Geburtsdatum wählst du ein neues Passwort und bist sofort drin.'},{ic:'i',r:'admin',t:'Unter „Persönlicher Zugangslink“ auf der Freigabeseite erstellt die Leitung jetzt auch für Spieler mit Passwort einen Link für ein neues Passwort, zum Beispiel für WhatsApp. Er gilt 3 Tage und einmal.'},{ic:'i',r:'admin',t:'Kommt die Mail nicht durch, bekommt die Leitung eine Mitteilung.'}]},
@@ -53275,11 +53276,13 @@ const P696Gemeinsam=(()=>{
     if(!['home','team'].includes(tab)||!x||!Array.isArray(x.live))return '';
     const kompakt=tab==='home';
     const fuehrung='<div class="p696-besten">'+besten('Tagesführung',x.tag,kompakt)+besten('Wochenführung',x.woche,kompakt)+
-      besten('Gesamtführung',x.gesamt,kompakt)+'</div>';
+      besten('Gesamtführung',x.gesamt,kompakt)+'</div>'+
+      ((x.vorwoche?.length||x.bester_lauf?.length)?'<div class="p696-besten">'+besten('Letzte Woche',x.vorwoche,kompakt)+
+      besten('Längster Lauf',x.bester_lauf,kompakt)+'</div>':'');
     const praemie=x.praemie?'<p class="p696-wochenpreis">Wochenprämie · <b>'+esc(x.praemie)+'</b></p>':'';
     const anzahl='<h3>'+x.live.length+' Läufer live</h3>';
     if(kompakt)return '<section class="p696-block p696-gem">'+anzahl+(x.live.length?'<p>'+namen(x.live,2)+'</p>':'')+
-      fuehrung+praemie+'</section>';
+      fuehrung+'<small>Die Woche zählt von Montag bis Sonntag.</small>'+praemie+'</section>';
     const personen=x.live.map(r=>'<li><span><b>'+esc(r.name)+'</b>'+(r.ich?' · Du':'')+
       '<small>'+Number(r.jubel)+' '+(Number(r.jubel)===1?'Anfeuerung':'Anfeuerungen')+'</small></span>'+
       (!r.ich&&!r.angefeuert?knopf('anfeuern','Anfeuern',r.karte):r.angefeuert?'<span class="p696-jubel">Angefeuert</span>':'')+'</li>').join('');
