@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.297', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.298', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.298',v:'0.99.298',datum:'2026-12-14',titel:'Fit-Inn: Erinnerung kommt sofort',kurz:'Die Erinnerung an die Uhrzeit für die Einweisung geht jetzt sofort als Mitteilung raus.',punkte:[{ic:'i',r:'admin',t:'Die Erinnerung an Spieler ohne Uhrzeit wartet nicht mehr auf den nächsten Versandlauf.'}]},
   {id:'0.99.297',v:'0.99.297',datum:'2026-12-14',titel:'Fit-Inn: Erinnerung an die Uhrzeit',kurz:'Wer noch keine Uhrzeit für die Einweisung gewählt hat, bekommt eine Erinnerung.',punkte:[{ic:'i',r:'admin',t:'Spieler ohne Uhrzeit für die Einweisung am Dienstag bekommen heute Abend eine Mitteilung und, falls nötig, am Dienstag um 12 Uhr noch eine.'}]},
   {id:'0.99.296',v:'0.99.296',datum:'2026-12-14',titel:'Laufchallenge: Lauf endet von selbst',kurz:'Vergessen, den Lauf zu beenden? Nach 15 Minuten ohne Bewegung speichert die App ihn von selbst.',punkte:[{ic:'i',t:'Nach 15 Minuten ohne Bewegung endet die Aufnahme. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.'},{ic:'i',t:'Danach siehst du „Lauf aufgenommen und gespeichert“ und kannst mit „Weiter aufnehmen“ gleich einen neuen Lauf starten, zum Beispiel für den Rückweg.'},{ic:'i',t:'Im Browser pausiert der Lauf nicht mehr, wenn du kurz die App wechselst. Die Zeit im Hintergrund zählt nicht, danach misst die App weiter.'}]},
   {id:'0.99.295',v:'0.99.295',datum:'2026-12-14',titel:'Fit-Inn: Einweisung am Dienstag, Kurs am Donnerstag',kurz:'Wähle in der App deine Uhrzeit für die Einweisung am Dienstag und bestätige den Athletikkurs am Donnerstag.',punkte:[{ic:'i',t:'Einweisung mit Trainingsplan am Dienstag 15.12. von 18 bis 21 Uhr: ab 18, ab 19 oder ab 20 Uhr, oder du machst selbst einen Termin aus. Nur mit Einweisung wirst du im Fit-Inn freigeschaltet.'},{ic:'i',t:'Der Athletikkurs mit Niklas ist am Donnerstag 17.12. um 19:30 Uhr. Wer schon zugesagt hat, bestätigt die Uhrzeit mit „Verstanden“.'},{ic:'i',t:'Fürs Fit-Inn braucht es Mitteilungen: Ohne sie geht es bei Anmeldung und Terminwahl nicht weiter.'},{ic:'i',r:'admin',t:'Die Termine wählen Spieler jetzt schon direkt nach der eigenen Unterschrift. Die Leitung sieht je Uhrzeit, wer kommt.'}]},
