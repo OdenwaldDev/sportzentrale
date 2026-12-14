@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.300', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.301', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19162,6 +19162,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.301',v:'0.99.301',datum:'2026-12-14',titel:'Passwort vergessen? Jetzt per Mail',kurz:'Spieler holen sich ein neues Passwort jetzt selbst per Mail, ganz ohne Prüfcode.',punkte:[{ic:'i',t:'Auf der Anmeldeseite unter „Passwort vergessen“ auf „Neues Spielerpasswort per Mail“ tippen und die E-Mail eingeben. Mit dem Link aus der Mail und deinem Geburtsdatum wählst du ein neues Passwort und bist sofort drin.'},{ic:'i',r:'admin',t:'Unter „Persönlicher Zugangslink“ auf der Freigabeseite erstellt die Leitung jetzt auch für Spieler mit Passwort einen Link für ein neues Passwort, zum Beispiel für WhatsApp. Er gilt 3 Tage und einmal.'},{ic:'i',r:'admin',t:'Kommt die Mail nicht durch, bekommt die Leitung eine Mitteilung.'}]},
   {id:'0.99.300',v:'0.99.300',datum:'2026-12-14',titel:'Laufchallenge: Laufband ohne Bluetooth, fairer zählen, Wochenstand',kurz:'Laufband-Läufe trägst du jetzt auch ohne Bluetooth ein, mit Foto vom Display. Dazu Schutz gegen Rad und Auto und ein Wochenstand per Mitteilung.',punkte:[{ic:'i',t:'Laufband ohne Bluetooth: Strecke, Zeit und ein Foto vom Display eintragen. Die Kilometer zählen, sobald die Vereinsleitung das Foto bestätigt hat.'},{ic:'i',t:'Abschnitte schneller als 25 km/h zählen nicht mehr. Ein Lauf mit Radtempo geht zur Prüfung an die Leitung.'},{ic:'i',t:'Mit eingeschaltetem Teamfortschritt kommt samstags eine Erinnerung, wenn dir für deine Wochenserie noch ein Lauf fehlt, und sonntags der Stand im Duell Erste gegen Zweite.'},{ic:'i',r:'admin',t:'Wartet ein Lauf auf Prüfung, bekommt die Leitung höchstens einmal am Tag einen Hinweis. Das Foto vom Laufband steht in der Prüfung.'}]},
   {id:'0.99.299',v:'0.99.299',datum:'2026-12-14',titel:'Spieler mit bestehendem Konto freigeben',kurz:'Meldet sich ein Spieler neu an, obwohl er schon ein Konto hat, kann die Leitung ihn trotzdem freigeben.',punkte:[{ic:'i',r:'admin',t:'Passen E-Mail, Kaderplatz, gespeicherte Handynummer und Geburtsdatum zum bestehenden Konto, gilt nach „Freigeben“ das neue Passwort aus der Anmeldung. Vorher hieß es hier „Dieses Konto hat schon einen Zugang“.'},{ic:'i',r:'admin',t:'Konten mit Funktionen oder eigenen Bereichen gibt nur ein Admin so frei, ihre Rolle bleibt.'}]},
   {id:'0.99.298',v:'0.99.298',datum:'2026-12-14',titel:'Fit-Inn: Erinnerung kommt sofort',kurz:'Die Erinnerung an die Uhrzeit für die Einweisung geht jetzt sofort als Mitteilung raus.',punkte:[{ic:'i',r:'admin',t:'Die Erinnerung an Spieler ohne Uhrzeit wartet nicht mehr auf den nächsten Versandlauf.'}]},

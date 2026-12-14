@@ -813,7 +813,7 @@ function viewCode(email,sent,reset){
 function viewForgot(email){
   /* Neues Passwort per Code: funktioniert unabhängig von Weiterleitungs-Einstellungen, weil die App den Code selbst prüft */
   card.innerHTML=`<h2>Passwort vergessen?</h2>
-    <p class="sub">Du hast dein Passwort bei der Spieleranmeldung selbst festgelegt?</p><a class="g-btn" href="./spielerstart.html#passwort">Spielerpasswort erneuern</a><p class="sub">Für andere Vereinszugänge kannst du einen Code anfordern.</p>
+    <p class="sub">Du hast dein Passwort bei der Spieleranmeldung selbst festgelegt?</p><a class="g-btn" href="./spielerstart.html#vergessen">Neues Spielerpasswort per Mail</a><p class="sub">Für andere Vereinszugänge kannst du einen Code anfordern.</p>
     <form class="g-form" id="gFg">
       <div class="g-msg" id="gMsg"></div>
       <div class="g-field"><label for="gEmail">E-Mail</label><div class="g-in"><input id="gEmail" type="email" autocomplete="username" inputmode="email" required value="${esc(email||'')}"></div></div>
