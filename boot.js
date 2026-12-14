@@ -432,6 +432,17 @@ function loading(txt,pct){
 function msg(el,kind,text){ if(!el)return; el.className='g-msg '+kind+(text?' show':''); el.textContent=text||''; }
 function busy(btn,on,label){ if(!btn)return; if(on){btn.dataset.l=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+(label||'');} else {btn.disabled=false;if(btn.dataset.l)btn.innerHTML=btn.dataset.l;} }
 function isNet(e){ const m=String((e&&(e.message||e.name))||e||''); return /fetch|network|Failed|Load failed|NetworkError|timeout|ERR_/i.test(m)||!navigator.onLine; }
+/* 0.99.291: Offene Spieleranfrage von diesem Gerät. spielerstart.js legt sie nach dem Absenden unter diesem Schlüssel ab (beleg, mail).
+   Nur dann ersetzt der Satz die Meldung „E-Mail oder Passwort stimmt nicht“. Auf anderen Geräten bleibt die Antwort gleich, so lässt sich keine Adresse ausforschen. */
+const ANFRAGE_KEY='svbc_spielerstart_1', ANFRAGE_OFFEN='Deine Anmeldung ist eingegangen. Die Vereinsleitung schaltet dich frei, meist noch am selben Tag. Danach meldest du dich mit dieser E-Mail und deinem Passwort an.';
+function anfrageHier(mail){ try{ const b=JSON.parse(ls.get(ANFRAGE_KEY)||'null'); return b&&b.abgesendet&&b.mail&&/^[0-9a-f]{64}$/.test(b.beleg||'')&&b.mail===String(mail||'').trim().toLowerCase()?b:null; }catch(e){ return null; } }
+async function anfrageNochOffen(b){
+  // Fragt den Stand genau dieser Anfrage (geheimer Beleg, nur auf diesem Gerät). Ohne Antwort gilt, was das Gerät weiß.
+  try{ const r=await fetch(CFG.url+'/functions/v1/admin-users',{method:'POST',headers:{apikey:CFG.anon,Authorization:'Bearer '+CFG.anon,'Content-Type':'application/json'},
+      body:JSON.stringify({action:'spielerstart_stand',beleg:b.beleg}),signal:AbortSignal.timeout(6000)});
+    if(!r.ok)return true; const j=await r.json(); return j.stand==='offen'; }
+  catch(e){ return true; }
+}
 function errText(e){
   const m=String((e&&e.message)||e||'');
   if(isNet(e))return 'Keine Verbindung. Bitte Internet prüfen und nochmal versuchen.';
@@ -581,7 +592,10 @@ function viewLogin(note,kind){
         location.replace(location.pathname); return; }
       const {error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value}); if(error)throw error;
       ls.set('svbcLastEmail',em.value.trim()); window.__svbcPwLogin=true; await enter({}); }   // __svbcPwLogin: die App bietet danach einmal an, einen Passkey einzurichten (svm74p.js)
-    catch(err){ busy(b,false); msg(m,'err',errText(err)); pw.select(); }
+    catch(err){
+      const a=!CFG.istDemo&&/Invalid login credentials/i.test(String((err&&err.message)||err||''))&&anfrageHier(em.value);
+      if(a&&await anfrageNochOffen(a)){ busy(b,false); msg(m,'info',ANFRAGE_OFFEN); return; }
+      busy(b,false); msg(m,'err',errText(err)); pw.select(); }
   };
   const pkB=document.getElementById('gPk');
   if(pkB)pkB.onclick=async()=>{

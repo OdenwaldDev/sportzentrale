@@ -41,6 +41,8 @@ let beleg=lesen(schluessel),timer,anmeldeLauf=false;
 function speichern(b){localStorage.setItem(schluessel,JSON.stringify(b));beleg=b;}
 function ansicht(id){for(const x of ['antrag','warten','leitung','installation','zugang'])$(x).hidden=x!==id;}
 const FREI_TEXT='Melde dich jetzt mit deiner E-Mail und deinem selbst gewählten Passwort an.';
+// Abschlussbild nach dem Absenden. Derselbe Satz steht auf der Anmeldeseite (boot.js, ANFRAGE_OFFEN), wenn sich jemand von diesem Gerät vor der Freigabe anmelden will.
+const EINGANG_TITEL='Deine Anmeldung ist eingegangen',EINGANG_TEXT='Die Vereinsleitung schaltet dich frei, meist noch am selben Tag. Danach meldest du dich mit dieser E-Mail und deinem Passwort an.';
 // Das Passwort liegt nur bis zur Freigabe in diesem Tab (sessionStorage) und wird nach der Anmeldung gelöscht.
 async function selbstAnmelden(){
 const z=lesen(zugangsschluessel,sessionStorage);if(!z?.mail||!z?.pass||anmeldeLauf)return;
@@ -57,8 +59,10 @@ async function wartestand(){
 if(!beleg)return;const j=await aufrufen('stand',{beleg:beleg.beleg});fehler();
 if(j.stand==='unbekannt'&&!beleg.abgesendet){ansicht('antrag');return;}
 ansicht('warten');const offen=j.stand==='offen',frei=j.stand==='frei';
-$('titel').textContent=offen?'Dein Antrag ist da':frei?'Du bist freigeschaltet':j.stand==='abgelehnt'?'Dein Antrag wurde abgelehnt':'Dein Antrag ist abgelaufen';
-$('stand').textContent=offen?'Die Vereinsleitung prüft deinen Antrag. Lass diese Seite offen, dann wirst du gleich automatisch angemeldet. Du kannst auch die App schließen und über die Mitteilung zurückkehren.':frei?FREI_TEXT:'Melde dich bei der Vereinsleitung, wenn du Fragen dazu hast.';
+const eingang=offen&&!beleg.erneuern;
+$('titel').textContent=eingang?EINGANG_TITEL:offen?'Dein Antrag ist da':frei?'Du bist freigeschaltet':j.stand==='abgelehnt'?'Dein Antrag wurde abgelehnt':'Dein Antrag ist abgelaufen';
+$('stand').textContent=eingang?EINGANG_TEXT:offen?'Die Vereinsleitung prüft deinen Antrag. Lass diese Seite offen, dann wirst du gleich automatisch angemeldet. Du kannst auch die App schließen und über die Mitteilung zurückkehren.':frei?FREI_TEXT:'Melde dich bei der Vereinsleitung, wenn du Fragen dazu hast.';
+$('eingang').hidden=!eingang;$('eingangmail').textContent=beleg.mail||'';$('eingangmailzeile').hidden=!beleg.mail;
 $('pruefcode').hidden=!(offen&&beleg.erneuern);$('code').textContent=beleg.code;$('aktualisieren').hidden=!offen;$('anmelden').hidden=!frei;
 clearTimeout(timer);
 if(offen)timer=setTimeout(()=>{if(!document.hidden)wartestand().catch(()=>fehler('Der Stand konnte nicht aktualisiert werden.'));},3000);
@@ -95,7 +99,7 @@ geb:$('geb').value,team:$('team').value,passwort:$('pass').value,erneuern:$('ern
 const einladung=sessionStorage.getItem('svbc_start_einladung');
 if(einladung){const {error}=await sb.rpc('app_einladung_fertig',{p_token:einladung});if(!error)sessionStorage.removeItem('svbc_start_einladung');}
 if(!$('erneuern').checked)sessionStorage.setItem(zugangsschluessel,JSON.stringify({mail:$('mail').value.trim(),pass:$('pass').value}));
-speichern({...beleg,abgesendet:true,erneuern:$('erneuern').checked});$('pass').value='';await wartestand();
+speichern({...beleg,abgesendet:true,erneuern:$('erneuern').checked,mail:$('mail').value.trim().toLowerCase(),seit:Date.now()});$('pass').value='';await wartestand();
 }catch(e){let t=e.message||'Die Anfrage ist noch nicht bestätigt. Bitte erneut versuchen.';
 if(e instanceof TypeError||e.name==='TimeoutError')t='Die Verbindung hat nicht geklappt. Prüfe dein Internet und tippe noch einmal auf den Knopf.';
 else if(t==='Prüfe deine Angaben, das Passwort und die Mitteilungen.')t='Die Anfrage wurde nicht angenommen. Prüfe, ob die Mitteilungen erlaubt sind und ob dein Geburtsdatum stimmt. '+(android?'Öffne diese Seite am besten in Chrome. ':'')+'Dann tippe noch einmal auf den Knopf.';
