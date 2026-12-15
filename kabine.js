@@ -10,7 +10,11 @@ const MERK = 'svbc_kabine';
 const GT = [['XS',83,86],['S',87,92],['M',93,100],['L',101,108],['XL',109,118],['2XL',119,130],['3XL',131,142],['4XL',143,154]];
 const lesen = () => { try { return JSON.parse(localStorage.getItem(MERK)) || {}; } catch (e) { return {}; } };
 const K = Object.assign({ trikot: '', anzug: '', team: '', neu: '' }, lesen());
-const merken = () => { try { localStorage.setItem(MERK, JSON.stringify({ trikot: K.trikot, anzug: K.anzug, team: K.team, neu: K.neu, vorname: K.vorname || '', nachname: K.nachname || '' })); } catch (e) {} };
+// Bis zum Absenden ist der Merker nur ein Zwischenstand (ab: false). Erst beim Absenden kommen E-Mail und ab: true dazu;
+// svm155 übernimmt die Größen nur dann und nur für das Konto mit genau dieser E-Mail (0.99.322).
+const merken = ab => { try { const m = String(($('mail') && $('mail').value) || '').trim().toLowerCase();
+  localStorage.setItem(MERK, JSON.stringify({ trikot: K.trikot, anzug: K.anzug, team: K.team, neu: K.neu, vorname: K.vorname || '', nachname: K.nachname || '',
+    ab: ab === true, mail: ab === true ? m : '', seit: Date.now() })); } catch (e) {} };
 
 const szenen = () => [...document.querySelectorAll('#antrag .kb-sz')];
 let i = 0;
@@ -54,6 +58,8 @@ function pruefen(k){
     const grenze = new Date(); grenze.setFullYear(grenze.getFullYear() - 18);
     if (g > grenze.toISOString().slice(0, 10)) return falsch('geb', 'Für Jugendspieler richtet die Jugendleitung den Vereinszugang mit den Eltern ein. Melde dich bei deinem Trainer.'); }
   if (k === 'tel') { const t = $('tel').value.replace(/[^\d+ ()\/-]/g, ' ').replace(/\s+/g, ' ').trim(); $('tel').value = t;
+    const ziffern = t.replace(/\D/g, '').length;
+    if (ziffern > 0 && ziffern < 6) return falsch('tel', 'Die Nummer ist zu kurz. Bitte gib deine ganze Handynummer ein, zum Beispiel 0176 1234567.');
     if (!/^\+?[\d ()\/-]{6,25}$/.test(t)) return falsch('tel', 'Bitte gib deine Handynummer nur mit Ziffern ein, zum Beispiel 0176 1234567.'); }
   if (k === 'mail') { const m = $('mail').value.trim(); $('mail').value = m;
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(m)) return falsch('mail', 'Bitte prüfe deine E-Mail-Adresse. Sie braucht ein @ und eine Endung wie .de oder .com.'); }
@@ -104,8 +110,20 @@ async function trikotMalen(){
     await v.setzen({ art: 'heim', grund: '#2f5fd0', akzent: '#ffffff', belegung: {}, rueckname: name || ' ', ohneNummer: true });
     v.detail(null, true); v.fokus('gesamt', true); v.drehen('hinten', true);
     const cv = await v.png({ breite: 720, hoehe: 900, ohneRahmen: true, grund: 'transparent' }); if (lauf !== T3.lauf) return;
-    const t = $('kbTrikot'), img = t.querySelector('img'); img.src = cv.toDataURL('image/png'); T3.name = name; t.classList.add('echt');
+    const t = $('kbTrikot'), img = t.querySelector('img'); img.src = zuschnitt(cv).toDataURL('image/png'); T3.name = name; t.classList.add('echt');
   } catch (e) { /* ohne WebGL bleibt das freigestellte Foto mit dem Namen darüber */ }
+}
+// Schneidet die durchsichtigen Ränder des gerenderten Trikots ab (0.99.322): vorher war das Trikot im Spind klein und der Name kaum lesbar.
+function zuschnitt(cv){
+  try {
+    const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0 || (x1 - x0) < w * .2) return cv;
+    x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4);
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
+  } catch (e) { return cv; }
 }
 function teamZeigen(){
   // Die Mannschaft wählt nie der Spieler, sondern die Leitung bei der Freigabe (Albert, 15.12.2026).
@@ -148,7 +166,23 @@ function ansichtLesen(){
   if (body.dataset.ansicht === 'tuer' && sicht === 'antrag') return;   // Tür bleibt zu, bis sie geöffnet wird
   body.dataset.ansicht = sicht;
   if (sicht === 'warten') { body.dataset.spind = 'an'; bg('holz'); nameAusMerk(); groesseZeigen('fertig'); const f = $('kbFort'); if (f) f.style.width = '100%'; $('kbSchritt').textContent = ''; }
-  if (sicht === 'installation') { body.dataset.spind = 'aus'; bg('bank'); }
+  if (sicht === 'installation') { body.dataset.spind = 'aus'; bg('bank'); storeHinweis(); }
+}
+/* Ist die iPhone-App im App Store (app_test_stand().iosStore), führt die Kabine dorthin statt zum Home-Bildschirm (0.99.322). */
+const STORE = 'https://apps.apple.com/de/app/id6833882593';
+let storeGefragt = false;
+async function storeHinweis(){
+  if (storeGefragt) return; storeGefragt = true;
+  try {
+    const c = window.SPIELERSTART_CFG; if (!c || !c.url) return;
+    const r = await fetch(c.url + '/rest/v1/rpc/app_test_stand', { method: 'POST', headers: { apikey: c.anon, Authorization: 'Bearer ' + c.anon, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(8000) });
+    const d = r.ok ? await r.json() : null; if (!d || d.iosStore !== true) return;
+    const sec = $('installation'), h = sec && sec.querySelector('h1'), p = sec && sec.querySelector('p:not([id])'); if (!h || !p) return;
+    h.textContent = 'Hol dir zuerst unsere App';
+    p.textContent = 'Lade die SV/BSC-App aus dem App Store. Öffne sie und tippe auf „Als Spieler anmelden“. Dort kommst du wieder in die Kabine, und die Freigabe erreicht dich direkt auf deinem iPhone.';
+    if (!$('kbStore')) { const a = Object.assign(document.createElement('a'), { id: 'kbStore', className: 'knopf', href: STORE, target: '_blank', rel: 'noopener', textContent: 'Zum App Store' }); p.after(a); }
+    sec.dataset.store = '1';
+  } catch (e) { /* ohne Antwort bleibt der Weg über den Home-Bildschirm */ }
 }
 function nameAusMerk(){
   if (!$('name').value && (K.vorname || K.nachname)) $('name').value = [K.vorname, K.nachname].filter(Boolean).join(' ');
@@ -191,7 +225,7 @@ function start(){
     const k = szenen()[i] && szenen()[i].dataset.k; if (k === 'fertig') return;
     ev.preventDefault(); weiter();
   }, true);
-  document.getElementById('formular').addEventListener('submit', () => { merken(); }, true);
+  document.getElementById('formular').addEventListener('submit', () => { merken(true); }, true);
   $('name').addEventListener('input', () => nameZeigen(false));
   $('name').addEventListener('change', () => { nameZeigen(true); merken(); });
   // Meldet spielerstart.js beim Absenden einen Fehler an einem Feld, springen wir zu dessen Schritt

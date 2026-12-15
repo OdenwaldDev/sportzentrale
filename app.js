@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.321', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.322', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19202,6 +19202,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.322',v:'0.99.322',datum:'2026-12-15',titel:'Kabine für Neuzugänge verfeinert',kurz:'Dein Trikot hängt größer im Spind, und auf dem iPhone führt die Kabine direkt zur App im App Store, sobald es sie dort gibt.',punkte:[{ic:'s',r:'spieler',t:'Ist die Handynummer zu kurz, sagt dir die Kabine genau das.'},{ic:'s',r:'spieler',t:'Deine Größen gehen erst nach dem Absenden in die App, und nur an dein eigenes Konto.'}]},
   {id:'0.99.321',v:'0.99.321',datum:'2026-12-15',titel:'Fit-Inn: Wohnort frei eintragen',kurz:'Bei der Anmeldung im Fit-Inn stehen Postleitzahl und Wohnort jetzt in zwei eigenen Feldern, jeder Ort geht.',punkte:[{ic:'s',r:'spieler',t:'Fehlt etwas an der Anschrift, sagt dir die App genau, was.'}]},
   {id:'0.99.320',v:'0.99.320',datum:'2026-12-15',titel:'Klarere zweite Zahlungserinnerung',kurz:'Die zweite Erinnerung bei Drops nennt jetzt Betrag, die verpasste Frist und eine neue Frist.',punkte:[{ic:'s',r:'leitung',t:'Ist die Frist vorbei, setzt die Mail eine neue Frist fünf Tage ab heute.'}]},
   {id:'0.99.319',v:'0.99.319',datum:'2026-12-15',titel:'Dein Trikot hängt im Spind',kurz:'Im Spind hängt jetzt unser echtes Trikot aus dem Trikot-Creator, mit deinem Namen auf dem Rücken, an einem Holzbügel.',punkte:[{ic:'s',r:'spieler',t:'Dein Name steht unter „Merlebäscher Jungs“, wie auf dem echten Trikot.'}]},
@@ -52610,7 +52611,11 @@ async function obLaden(neu){
     try{ const { data, error } = await sb.rpc('onboarding_laden'); if(!error && data) OB.d = data; }catch(e){}
     // Größen aus der Kabine (kabine.html, 0.99.308) einmal übernehmen, wenn noch keine gespeichert sind
     try{
-      const k = JSON.parse(localStorage.getItem('svbc_kabine') || 'null');
+      let k = JSON.parse(localStorage.getItem('svbc_kabine') || 'null');
+      // Nur nach dem Absenden in der Kabine und nur für das Konto mit derselben E-Mail (0.99.322); alte Merker nach 14 Tagen weg
+      if(k && k.seit && Date.now() - k.seit > 14 * 864e5){ localStorage.removeItem('svbc_kabine'); k = null; }
+      if(k && k.ab === true){ let mail = ''; try{ mail = String(((await sb.auth.getUser()).data.user || {}).email || '').toLowerCase(); }catch(e){} if(!mail || mail !== k.mail) k = null; }
+      else k = null;
       if(k && OB.d && OB.d.ok && !OB.d.trikot && OB_GR.includes(k.trikot)){
         const p = { trikot: k.trikot }; if(OB_GR.includes(k.anzug)){ p.anzug = k.anzug; p.schritt = 'groessen'; }
         const r = await sb.rpc('onboarding_setzen', { p }); if(!r.error && r.data) OB.d = r.data;

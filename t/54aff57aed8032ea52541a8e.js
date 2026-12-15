@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.322',v:'0.99.322',datum:'2026-12-15',titel:'Kabine für Neuzugänge verfeinert',kurz:'Dein Trikot hängt größer im Spind, und auf dem iPhone führt die Kabine direkt zur App im App Store, sobald es sie dort gibt.',punkte:[{ic:'s',r:'spieler',t:'Ist die Handynummer zu kurz, sagt dir die Kabine genau das.'},{ic:'s',r:'spieler',t:'Deine Größen gehen erst nach dem Absenden in die App, und nur an dein eigenes Konto.'}]},
   {id:'0.99.321',v:'0.99.321',datum:'2026-12-15',titel:'Fit-Inn: Wohnort frei eintragen',kurz:'Bei der Anmeldung im Fit-Inn stehen Postleitzahl und Wohnort jetzt in zwei eigenen Feldern, jeder Ort geht.',punkte:[{ic:'s',r:'spieler',t:'Fehlt etwas an der Anschrift, sagt dir die App genau, was.'}]},
   {id:'0.99.320',v:'0.99.320',datum:'2026-12-15',titel:'Klarere zweite Zahlungserinnerung',kurz:'Die zweite Erinnerung bei Drops nennt jetzt Betrag, die verpasste Frist und eine neue Frist.',punkte:[{ic:'s',r:'leitung',t:'Ist die Frist vorbei, setzt die Mail eine neue Frist fünf Tage ab heute.'}]},
   {id:'0.99.319',v:'0.99.319',datum:'2026-12-15',titel:'Dein Trikot hängt im Spind',kurz:'Im Spind hängt jetzt unser echtes Trikot aus dem Trikot-Creator, mit deinem Namen auf dem Rücken, an einem Holzbügel.',punkte:[{ic:'s',r:'spieler',t:'Dein Name steht unter „Merlebäscher Jungs“, wie auf dem echten Trikot.'}]},

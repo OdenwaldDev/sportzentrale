@@ -77,6 +77,7 @@ for(const id of ['name','mail','tel','geb','team','pass'])$(id).removeAttribute(
 const name=$('name').value.trim(),mail=$('mail').value.trim(),tel=$('tel').value.replace(/[^\d+ ()\/-]/g,' ').replace(/\s+/g,' ').trim(),geb=$('geb').value,team=$('team').value.trim(),pw=$('pass').value;
 if(name.length<3||!/\s/.test(name))fall('name','Bitte gib Vor- und Nachname ein, zum Beispiel „Max Mustermann“.');
 if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail))fall('mail','Bitte prüfe deine E-Mail-Adresse. Sie braucht ein @ und eine Endung wie .de oder .com.');
+if(tel.replace(/\D/g,'').length>0&&tel.replace(/\D/g,'').length<6)fall('tel','Die Nummer ist zu kurz. Bitte gib deine ganze Handynummer ein, zum Beispiel 0176 1234567.');
 if(!/^\+?[\d ()\/-]{6,25}$/.test(tel))fall('tel','Bitte gib deine Handynummer nur mit Ziffern ein, zum Beispiel 0176 1234567.');
 if(!geb)fall('geb','Bitte wähle dein Geburtsdatum aus.');
 const grenze=new Date();grenze.setFullYear(grenze.getFullYear()-18);

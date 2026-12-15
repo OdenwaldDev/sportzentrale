@@ -415,7 +415,11 @@ async function obLaden(neu){
     try{ const { data, error } = await sb.rpc('onboarding_laden'); if(!error && data) OB.d = data; }catch(e){}
     // Größen aus der Kabine (kabine.html, 0.99.308) einmal übernehmen, wenn noch keine gespeichert sind
     try{
-      const k = JSON.parse(localStorage.getItem('svbc_kabine') || 'null');
+      let k = JSON.parse(localStorage.getItem('svbc_kabine') || 'null');
+      // Nur nach dem Absenden in der Kabine und nur für das Konto mit derselben E-Mail (0.99.322); alte Merker nach 14 Tagen weg
+      if(k && k.seit && Date.now() - k.seit > 14 * 864e5){ localStorage.removeItem('svbc_kabine'); k = null; }
+      if(k && k.ab === true){ let mail = ''; try{ mail = String(((await sb.auth.getUser()).data.user || {}).email || '').toLowerCase(); }catch(e){} if(!mail || mail !== k.mail) k = null; }
+      else k = null;
       if(k && OB.d && OB.d.ok && !OB.d.trikot && OB_GR.includes(k.trikot)){
         const p = { trikot: k.trikot }; if(OB_GR.includes(k.anzug)){ p.anzug = k.anzug; p.schritt = 'groessen'; }
         const r = await sb.rpc('onboarding_setzen', { p }); if(!r.error && r.data) OB.d = r.data;

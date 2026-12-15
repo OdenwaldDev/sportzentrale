@@ -81,6 +81,8 @@ body[data-spind="an"] .kb-spind{opacity:1;transform:translateX(-50%)}
 .kb-trikot{position:absolute;z-index:1;top:3.4%;left:52.8%;width:78%;transform:translateX(-50%);transform-origin:50% 0;filter:drop-shadow(0 16px 18px rgba(0,0,0,.6))}
 .kb-trikot img{display:block;width:100%}
 .kb-trikot.echt .kb-rname{display:none}
+.kb-trikot.echt{top:16%;width:70%}
+#installation .knopf{margin-top:6px;text-decoration:none}
 .kb-trikot:not(.echt) img{width:72%;margin:20% auto 0}
 .kb-trikot.schwing{animation:kbSchwing 1.6s var(--ease)}
 @keyframes kbSchwing{0%{transform:translateX(-50%) rotate(0)}18%{transform:translateX(-50%) rotate(2.6deg)}42%{transform:translateX(-50%) rotate(-1.7deg)}66%{transform:translateX(-50%) rotate(.8deg)}100%{transform:translateX(-50%) rotate(0)}}
