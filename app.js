@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.309', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.310', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19202,6 +19202,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.310',v:'0.99.310',datum:'2026-12-15',titel:'Vertrag und Rechnung in einer Mail',kurz:'Zeichnet der Vorstand gegen und ist die erste Rechnung gleich fällig, bekommt die Firma Vertrag und Rechnung in einer Mail.',punkte:[{ic:'i',r:'admin',t:'Die Rechnung liegt als eigenes PDF bei, gebaut und geprüft von der Rechnungsstraße. Hält die Prüfung sie an oder passt die Adresse nicht, geht sie wie bisher getrennt raus.'},{ic:'i',r:'admin',t:'Auf Papier gegengezeichnete Verträge bleiben wie bisher.'}]},
   {id:'0.99.309',v:'0.99.309',datum:'2026-12-15',titel:'Kabine: Die Mannschaft legt die Leitung fest',kurz:'Neue Spieler wählen in der Kabine keine Mannschaft mehr. Erste oder Zweite entscheidet die Leitung bei der Freigabe.',punkte:[{ic:'i',t:'In der Kabine fragen wir nur noch, ob du neu bei uns bist. In welcher Mannschaft du spielst, legt die Vereinsleitung fest.'},{ic:'i',r:'admin',t:'Bei „Als Neuzugang aufnehmen“ ist keine Mannschaft vorgewählt. Du wählst Erste oder Zweite, erst dann lässt sich der Spieler aufnehmen.'}]},
   {id:'0.99.308',v:'0.99.308',datum:'2026-12-15',titel:'Die Kabine: Neuzugänge melden sich selbst an',kurz:'Neue Spieler öffnen die Kabinentür, hängen ihr Trikot mit Namen in den Spind und melden sich Schritt für Schritt an.',punkte:[{ic:'i',t:'„Als Spieler anmelden“ führt jetzt in die Kabine: Tür auf, Trikot mit deinem Namen im Spind, dann Name, Mannschaft, Geburtstag, Handy, E-Mail, Größen und Passwort, jeweils ein Schritt.'},{ic:'i',t:'Deine Trikot- und Anzugsgröße landet nach der Freigabe von selbst im Spielerstart.'},{ic:'i',r:'admin',t:'Neuzugänge, die noch nicht im Kader stehen, nimmst du unter „Spieleranfragen prüfen“ mit „Als Neuzugang aufnehmen“ auf. Die App legt sie mit Name, Geburtsdatum und Mannschaft im Kader an und schaltet sie frei.'},{ic:'i',r:'admin',t:'Den Link für Neuzugänge teilst du unter Nutzer & Rollen in der Karte „Spielerstart“.'}]},
   {id:'0.99.307',v:'0.99.307',datum:'2026-12-15',titel:'Spielerstart: Größenrechner wie im Sweater-Drop',kurz:'Wer seine Größe nicht kennt, rechnet sie aus Körpergröße, Gewicht und Statur aus.',punkte:[{ic:'i',t:'Bei Trikot und Trainingsanzug steht jetzt „Welche Größe passt mir?“. Körpergröße, Gewicht, Statur und gewünschten Sitz eintragen, die App empfiehlt eine Größe nach der adidas Größentabelle und übernimmt sie mit einem Tipp.'},{ic:'i',t:'Darunter die Maße von adidas für Brust, Taille und Hüfte von XS bis 4XL. Beim Anzug gilt für die Hose der Taillenumfang.'}]},
