@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.315', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.316', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19202,6 +19202,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.316',v:'0.99.316',datum:'2026-12-15',titel:'Neue Bilder in der Kabine',kurz:'Die Kabine für Neuzugänge zeigt jetzt eine echte Kreisliga-Kabine, einen alten Holzspind und am Ende unseren Platz in Mörlenbach am Abend.',punkte:[{ic:'s',r:'spieler',t:'Wer sich als neuer Spieler anmeldet, sieht eine Kabine, wie es sie bei uns gibt.'}]},
   {id:'0.99.315',v:'0.99.315',datum:'2026-12-15',titel:'Leonardo-Filme über den neuen Weg',kurz:'Filme entstehen jetzt mit Leonardo Motion 2.0.',punkte:[{ic:'i',r:'admin',t:'Der alte Film-Weg von Leonardo ist abgeschaltet.'}]},
   {id:'0.99.314',v:'0.99.314',datum:'2026-12-15',titel:'Kurze Filme aus Leonardo',kurz:'Aus fertigen Leonardo-Bildern entstehen kurze Filme ohne Ton.',punkte:[{ic:'i',r:'admin',t:'Nur über den Zeitplan-Schlüssel, nur aus eigenen fertigen Bildern.'}]},
   {id:'0.99.313',v:'0.99.313',datum:'2026-12-15',titel:'Leonardo-Bilder abholen',kurz:'Fertige Bilder aus Leonardo lassen sich für Präsentationen abholen.',punkte:[{ic:'i',r:'admin',t:'Nur über den Zeitplan-Schlüssel und nur aus dem Ordner der Entwürfe.'}]},
