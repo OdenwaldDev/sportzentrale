@@ -201,7 +201,26 @@ try{const r=await sb.rpc('spielerstart_pruefen',{p_id:a.id,p_spieler:auswahl.val
 if(r.error)throw Error(r.error.message);fehler(annehmen?'Spieler freigegeben.':'Anfrage abgelehnt.');await verwaltung();}
 catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{ok.disabled=nein.disabled=false;}
 }
-ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,ok,document.createTextNode(' '),nein);liste.append(karte);
+ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,ok,document.createTextNode(' '),nein);
+// Neuzugang (368): steht noch nicht im Kader, kam meist über die Kabine. Legt den Spieler im Kader an und gibt ihn frei.
+if(!a.erneuern){
+const nz=element('div','');nz.className='neuzugang';
+const neuIst=/neuzugang/i.test(a.team||'')&&!auswahl.value;
+nz.append(element('strong',neuIst?'Neuzugang':'Noch nicht im Kader?'),element('p',neuIst?'Steht noch nicht im Kader. Wähle die Mannschaft, die App legt ihn mit Name und Geburtsdatum an und schaltet ihn frei.':'Dann nimm ihn als Neuzugang auf. Die App legt ihn im Kader an und schaltet ihn frei.'));
+const mannschaft=element('select','');mannschaft.setAttribute('aria-label','Mannschaft für den Neuzugang '+a.name);
+mannschaft.append(new Option('1. Mannschaft','1'),new Option('2. Mannschaft','2'));mannschaft.value=/(^|\D)2\.?\s|zweite|II\b/i.test(a.team||'')?'2':'1';
+const nzKnopf=element('button','Als Neuzugang aufnehmen');if(!neuIst)nzKnopf.className='leise';
+nzKnopf.onclick=async()=>{
+if(nzKnopf.dataset.sicher!=='1'){nzKnopf.dataset.sicher='1';nzKnopf.textContent=a.name+' in die '+(mannschaft.value==='2'?'Zweite':'Erste')+' aufnehmen?';return;}
+nzKnopf.disabled=ok.disabled=nein.disabled=true;
+try{const r=await sb.rpc('spielerstart_neuzugang',{p_id:a.id,p_team:mannschaft.value});if(r.error)throw Error(r.error.message);
+fehler(a.name+' ist als Neuzugang im Kader und freigeschaltet.');await verwaltung();}
+catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{nzKnopf.disabled=ok.disabled=nein.disabled=false;}
+};
+mannschaft.onchange=()=>{delete nzKnopf.dataset.sicher;nzKnopf.textContent='Als Neuzugang aufnehmen';};
+nz.append(mannschaft,nzKnopf);karte.append(nz);
+}
+liste.append(karte);
 }
 await zugangslinks();
 }

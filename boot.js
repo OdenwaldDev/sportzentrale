@@ -574,7 +574,7 @@ function viewLogin(note,kind){
       <button class="g-btn alt" id="gCodeBtn" type="button">${I('mail')} Code per E-Mail, ohne Passwort</button>
     </form>
     <div class="g-neu"><b>Neu hier?</b><span>Die Vereinsleitung prüft deine Anfrage und schaltet den Zugang frei.</span>
-      <a class="g-btn" href="spielerstart.html">Als Spieler anmelden</a><button class="g-btn alt" id="gNeu" type="button">Anderen Vereinszugang anfragen ${I('chev')}</button></div>
+      <a class="g-btn" href="kabine.html">Als Spieler anmelden</a><button class="g-btn alt" id="gNeu" type="button">Anderen Vereinszugang anfragen ${I('chev')}</button></div>
     <div class="g-foot">${I('lock')}<span>Nur für Mitglieder des Vereins. Neue Zugänge schaltet die Leitung frei. Alle Daten sind verschlüsselt übertragen.</span></div>`;
   showCard(); eyeWire(card); installWegPruefen(card);
   const m=document.getElementById('gMsg'); if(note)msg(m,kind||'info',note);
@@ -1203,7 +1203,7 @@ SV.webUpdate=svWebUpdateErstellen(SV);
     }
     if(session){ await enter({}); return; }
     if(!navigator.onLine&&ls.get('svbcProfile')){ SV.offline=true; await enter({}); return; }
-    try{const wartend=JSON.parse(localStorage.getItem('svbc_spielerstart_1'));if(wartend?.abgesendet && location.hash!=='#anmelden'){location.replace('spielerstart.html');return;}}catch(_){}
+    try{const wartend=JSON.parse(localStorage.getItem('svbc_spielerstart_1'));if(wartend?.abgesendet && location.hash!=='#anmelden'){location.replace('kabine.html');return;}}catch(_){}
     viewLogin();
   }catch(e){ viewLogin(errText(e),'err'); }
 })();

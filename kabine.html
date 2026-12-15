@@ -1,0 +1,135 @@
+<!doctype html><html lang="de"><head><meta data-schutz="1" http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' blob:; upgrade-insecure-requests"><meta name="referrer" content="no-referrer"><script>(function(){try{if(window.top!==window.self){var h=null;try{h=window.top.location.hostname;}catch(e){}if(h===null){document.documentElement.style.display='none';}}}catch(e){}})();</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07090c"><meta name="robots" content="noindex"><link rel="manifest" href="manifest.webmanifest"><title>Kabine · SV/BSC Mörlenbach</title>
+<script>(function(){var h=location.hash;if(h==='#leitung'||h==='#vergessen'||/^#(?:.*&)?z=/.test(h))location.replace('spielerstart.html'+h);})();</script>
+<link rel="preload" href="partner/r-barlowcondensed-800i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="kabine.css?v=1"></head><body class="kb" data-ansicht="tuer">
+<div class="kb-buehne" aria-hidden="true">
+<div class="kb-bg kb-bg-nacht"><img src="partner/r-nacht.webp" alt=""></div>
+<div class="kb-bg kb-bg-bank"><video id="kbFilm" muted playsinline loop preload="none" poster="partner/r-schuhe.webp"><source src="partner/r-schuhe.mp4" type="video/mp4"></video></div>
+<div class="kb-bg kb-bg-holz"><img src="partner/r-schrank-holz.webp" alt=""></div>
+<div class="kb-licht"></div><div class="kb-korn"></div><div class="kb-vignette"></div>
+</div>
+
+<div class="kb-tuer" id="kbTuer">
+<div class="kb-fluegel kb-fluegel-l"><span class="kb-niet n1"></span><span class="kb-niet n2"></span><span class="kb-niet n3"></span><span class="kb-niet n4"></span></div>
+<div class="kb-fluegel kb-fluegel-r"><span class="kb-griff"></span><span class="kb-niet n1"></span><span class="kb-niet n2"></span><span class="kb-niet n3"></span><span class="kb-niet n4"></span></div>
+<div class="kb-tuer-inhalt">
+<div class="kb-schild"><img src="logo.png" alt=""><span class="kb-schild-k">Kabine 1</span><span class="kb-schild-h">Heim</span></div>
+<p class="kb-tuer-text">SV/BSC Mörlenbach</p>
+<h1 class="kb-tuer-titel"><span>Dein Platz</span><span>wartet schon.</span></h1>
+<button type="button" class="kb-los" id="kbAuf">Tür aufmachen</button>
+<p class="kb-tuer-klein">Zwei Minuten. Danach hängt dein Trikot im Spind.</p>
+</div>
+</div>
+
+<header class="kb-kopf"><img src="logo.png" alt=""><span>Kabine</span><div class="kb-fort" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0"><i id="kbFort"></i></div><span id="kbSchritt" class="kb-schritt"></span></header>
+
+<div class="kb-spind" id="kbSpind" aria-hidden="true">
+<div class="kb-spind-innen">
+<div class="kb-tape" id="kbTape"><span id="kbTapeName">Neuzugang</span><small id="kbTapeTeam"></small></div>
+<div class="kb-haken"></div>
+<div class="kb-buegel"><svg viewBox="0 0 200 70"><path d="M100 4c9 0 14 6 14 12 0 7-6 9-11 13l-3 2L12 62c-6 3-4 6 2 6h172c6 0 8-3 2-6L100 31" fill="none" stroke="#c9a46a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="kb-trikot" id="kbTrikot"><img src="partner/k-trikot-hinten.webp" alt=""><span class="kb-rname" id="kbRname">DEIN NAME</span><span class="kb-rverein" id="kbRverein"></span><span class="kb-groesse" id="kbGroesse" hidden></span></div>
+</div>
+</div>
+
+<main class="kb-main">
+<section id="installation" hidden><h1>Zuerst auf dein iPhone legen</h1><p>Öffne diese Seite in Safari. Tippe auf „Teilen“ und „Zum Home-Bildschirm“. Öffne danach das neue App-Symbol und wähle „Als Spieler anmelden“. So kann dich die Freigabe auf deinem iPhone erreichen.</p><p id="einladung-mitnehmen" hidden>Du hast eine persönliche Einladung. Kopiere sie vor der Installation. Im App-Symbol kannst du sie unter „Persönliche Einladung übernehmen“ einfügen. <button id="kopieren" type="button">Einladung kopieren</button></p></section>
+<section id="antrag" hidden>
+<div class="kb-sz kb-willkommen" data-k="willkommen" hidden>
+<p class="kb-kicker">Willkommen beim SV/BSC Mörlenbach</p>
+<h1 class="kb-h"><span>Schön,</span><span>dass du da bist.</span></h1>
+<p class="kb-txt">Hier sitzt die Mannschaft vor jedem Spiel. Gleich hängt dein eigenes Trikot im Spind. Wir brauchen nur ein paar Angaben, danach gibt dich die Vereinsleitung frei und du bist in der App.</p>
+<div class="kb-nav"><button type="button" class="kb-los" data-weiter>Zu meinem Spind</button></div>
+</div>
+<div id="samsung" class="kb-karte" hidden><b>Du nutzt den Samsung Internet Browser</b><p>Mit Chrome klappt die Anfrage am sichersten. Kopiere den Link, öffne Chrome und füge ihn dort ein.</p><button type="button" id="linkkopieren" class="kb-zweit">Link kopieren</button></div>
+<form id="formular" novalidate>
+<div class="kb-sz" data-k="name" hidden>
+<p class="kb-kicker">Dein Name</p><h2 class="kb-h"><span>Wie heißt du?</span></h2>
+<label class="kb-feld"><span>Vor- und Nachname</span><input id="name" autocomplete="name" maxlength="80" required placeholder="Max Mustermann"></label>
+<p class="kb-txt kb-leise">Steht so auf deinem Trikot und in der Mannschaftsliste.</p>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="team" hidden>
+<p class="kb-kicker">Deine Mannschaft</p><h2 class="kb-h"><span>Wo läufst du auf?</span></h2>
+<div class="kb-chips kb-chips-gross" role="radiogroup" aria-label="Mannschaft"><button type="button" class="kb-chip" data-team="1">1. Mannschaft</button><button type="button" class="kb-chip" data-team="2">2. Mannschaft</button></div>
+<p class="kb-frage">Bist du neu bei uns?</p>
+<div class="kb-chips" role="radiogroup" aria-label="Neu im Verein"><button type="button" class="kb-chip" data-neu="1">Ja, ich bin neu</button><button type="button" class="kb-chip" data-neu="0">Ich spiele schon hier</button></div>
+<input id="team" type="hidden" maxlength="40" required>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="geb" hidden>
+<p class="kb-kicker">Geburtstag</p><h2 class="kb-h"><span>Wann hast du</span><span>Geburtstag?</span></h2>
+<label class="kb-feld"><span>Geburtsdatum</span><input id="geb" type="date" autocomplete="bday" min="1920-01-01" required></label>
+<p class="kb-txt kb-leise">Damit wir dich eindeutig zuordnen können. Und an deinem Geburtstag gratuliert die Mannschaft.</p>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="tel" hidden>
+<p class="kb-kicker">Handy</p><h2 class="kb-h"><span>Wie erreicht dich</span><span>dein Trainer?</span></h2>
+<label class="kb-feld"><span>Handynummer</span><input id="tel" type="tel" autocomplete="tel" maxlength="25" required placeholder="0176 1234567"></label>
+<p class="kb-txt kb-leise">Nur für die Vereinsleitung und dein Trainerteam.</p>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="mail" hidden>
+<p class="kb-kicker">Anmeldung</p><h2 class="kb-h"><span>Deine E-Mail</span><span>für die App</span></h2>
+<label class="kb-feld"><span>E-Mail-Adresse</span><input id="mail" type="email" autocomplete="username" maxlength="120" required placeholder="name@beispiel.de"></label>
+<p class="kb-txt kb-leise">Damit meldest du dich später in der Vereins-App an.</p>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="trikot" hidden>
+<p class="kb-kicker">adidas Squadra 25</p><h2 class="kb-h"><span>Deine</span><span>Trikotgröße</span></h2>
+<div class="kb-chips kb-gr" role="radiogroup" aria-label="Trikotgröße"><button type="button" class="kb-chip" data-gr="trikot" data-wert="XS">XS</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="S">S</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="M">M</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="L">L</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="XL">XL</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="2XL">2XL</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="3XL">3XL</button><button type="button" class="kb-chip" data-gr="trikot" data-wert="4XL">4XL</button></div>
+<details class="kb-rechner"><summary>Welche Größe passt mir?</summary><div class="kb-rechner-in">
+<div class="kb-zwei"><label class="kb-feld kb-klein"><span>Körpergröße in cm</span><input data-r="cm" inputmode="numeric" maxlength="3" placeholder="180"></label><label class="kb-feld kb-klein"><span>Gewicht in kg</span><input data-r="kg" inputmode="numeric" maxlength="3" placeholder="78"></label></div>
+<div class="kb-chips kb-chips-klein" aria-label="Statur"><button type="button" class="kb-chip" data-statur="-2">Schlank</button><button type="button" class="kb-chip an" data-statur="0">Normal</button><button type="button" class="kb-chip" data-statur="3">Sportlich</button><button type="button" class="kb-chip" data-statur="2">Kräftig</button></div>
+<button type="button" class="kb-zweit" data-rechnen>Größe berechnen</button><p class="kb-rechner-erg" role="status" aria-live="polite"></p>
+<p class="kb-txt kb-leise">Geschätzt nach der adidas Größentabelle für Herren-Oberteile. Am genauesten ist das Maßband an der breitesten Stelle der Brust.</p></div></details>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="anzug" hidden>
+<p class="kb-kicker">adidas Squadra 25</p><h2 class="kb-h"><span>Und der</span><span>Trainingsanzug?</span></h2>
+<div class="kb-chips kb-gr" role="radiogroup" aria-label="Anzugsgröße"><button type="button" class="kb-chip" data-gr="anzug" data-wert="XS">XS</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="S">S</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="M">M</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="L">L</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="XL">XL</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="2XL">2XL</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="3XL">3XL</button><button type="button" class="kb-chip" data-gr="anzug" data-wert="4XL">4XL</button></div>
+<button type="button" class="kb-zweit" data-gleich hidden>Gleiche Größe wie beim Trikot</button>
+<p class="kb-txt kb-leise">Liegst du zwischen zwei Größen, nimm die größere. Für die Hose zählt der Taillenumfang.</p>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="pass" hidden>
+<p class="kb-kicker">Dein Schlüssel</p><h2 class="kb-h"><span>Wähle dein</span><span>Passwort</span></h2>
+<label class="kb-feld"><span>Passwort</span><input id="pass" type="password" minlength="10" autocomplete="new-password" aria-describedby="pwinfo" required></label>
+<small id="pwinfo" class="kb-txt kb-leise">Mindestens 10 Zeichen. Speichere es auf deinem Handy.</small>
+<label class="kb-haken-l"><input id="zeigen" type="checkbox"> Passwort anzeigen</label>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button><button type="button" class="kb-los" data-weiter>Weiter</button></div>
+</div>
+<div class="kb-sz" data-k="fertig" hidden>
+<p class="kb-kicker">Fast geschafft</p><h2 class="kb-h"><span>Dein Spind</span><span>ist bereit.</span></h2>
+<dl class="kb-liste" id="kbListe"></dl>
+<p class="kb-txt">Gleich fragt dein Handy, ob die App dir Mitteilungen schicken darf. Tippe auf „Zulassen“. So erfährst du sofort, wenn du freigeschaltet bist.</p>
+<button id="senden" class="kb-los kb-voll">Mitteilungen erlauben und anmelden</button>
+<small class="kb-txt kb-leise">Mit dem Absenden fragst du deinen Vereinszugang an. <a href="datenschutz.html">Datenschutz</a></small>
+<details class="kb-mehr"><summary>Probleme oder schon ein Konto?</summary>
+<p><a href="spielerstart.html#vergessen" id="zuvergessen">Passwort vergessen? Link per Mail anfordern</a></p>
+<label class="kb-haken-l"><input id="erneuern" type="checkbox"> Ich habe mein Spielerpasswort vergessen. Die Vereinsleitung prüft meinen Antrag über unseren bisherigen Kontakt.</label>
+<details id="transfer"><summary>Persönliche Einladung übernehmen</summary><label class="kb-feld kb-klein"><span>Eingefügter Einladungslink</span><input id="einladungslink" autocomplete="off"></label><button type="button" class="kb-zweit" id="uebernehmen">Einladung übernehmen</button></details>
+</details>
+<div class="kb-nav"><button type="button" class="kb-zurueck" data-zurueck>Zurück</button></div>
+</div>
+</form>
+</section>
+<section id="warten" hidden><h1 id="titel"></h1><p id="stand"></p><div id="eingang" hidden><p id="eingangmailzeile" class="karte leise">Deine E-Mail für die Anmeldung<br><b id="eingangmail"></b></p><small>Lässt du diese Seite offen, meldet sie dich nach der Freigabe von selbst an.</small></div><div id="pruefcode" class="karte" hidden><b>Dein Prüfcode</b><p class="pin" id="code"></p><small>Nenne diesen Code der Vereinsleitung am Telefon. Er gehört zu deinem Antrag auf ein neues Passwort.</small></div>
+<div id="androidhilfe" class="karte" hidden><b>Danach: die App aus Google Play</b><p>Auf Android nutzt du die richtige App aus Google Play. Die Anleitung hat drei Schritte. Nutze dort dasselbe Google-Konto wie auf deinem Handy.</p><a class="knopf" id="playweg" href="test.html?geraet=android&amp;direkt=1" target="_blank" rel="noopener">Google-Play-Anleitung öffnen</a><small>Bleib auf dieser Seite, bis du freigeschaltet bist. Die Anleitung kannst du schon jetzt öffnen.</small></div>
+<button id="aktualisieren" class="leise">Stand prüfen</button> <a class="knopf" id="anmelden" href="./#anmelden" hidden>In die Vereins-App</a></section>
+<section id="vergessen" hidden><h1>Passwort vergessen?</h1><p>Gib die E-Mail ein, mit der du im Verein gemeldet bist. Wir schicken dir einen Link. Damit wählst du ein neues Passwort und bist sofort drin.</p>
+<form id="vform" novalidate><label for="vmail">Deine E-Mail-Adresse</label><input id="vmail" type="email" autocomplete="username" maxlength="120" required>
+<output id="vfehler" role="alert"></output><button id="vsenden">Link per Mail schicken</button></form>
+<div id="vfertig" class="karte" hidden><b>Schau in dein Postfach</b><p>Wenn die Adresse bei uns gemeldet ist, ist die Mail unterwegs. Sie kommt vom Verein oder von noreply@mail.app.supabase.io. Schau auch im Spam nach. Tipp auf den Link darin und wähle dein neues Passwort.</p><small>Keine Mail da? Melde dich bei der Vereinsleitung, sie schickt dir einen Link per WhatsApp.</small></div>
+<p><a href="./#anmelden">Zurück zur Anmeldung</a></p></section>
+<section id="zugang" hidden><div id="zkopf"><h1 id="ztitel">Dein Zugang zur Vereins-App</h1><p>Wähle jetzt dein eigenes Passwort. Danach bist du sofort drin.</p></div>
+<form id="zform" novalidate><label for="zmail">Deine E-Mail-Adresse</label><input id="zmail" type="email" autocomplete="username" maxlength="120" required><small>Nimm die Adresse, mit der du im Verein gemeldet bist.</small>
+<div id="zgebbox" hidden><label for="zgeb">Dein Geburtsdatum</label><input id="zgeb" type="date" autocomplete="bday" min="1920-01-01"><small>Zur Sicherheit, damit nur du ein neues Passwort setzen kannst.</small></div>
+<label for="zpass">Neues Passwort</label><input id="zpass" type="password" minlength="10" autocomplete="new-password" required><small>Mindestens 10 Zeichen. Speichere das Passwort auf deinem Handy.</small>
+<label for="zpass2">Passwort wiederholen</label><input id="zpass2" type="password" minlength="10" autocomplete="new-password" required>
+<label><input id="zzeigen" type="checkbox" style="width:auto;min-height:0;margin-right:8px"> Passwort anzeigen</label>
+<output id="zfehler" role="alert"></output><button id="zsenden">Passwort speichern und anmelden</button><small><a href="datenschutz.html">Datenschutz</a></small></form>
+<div id="zfertig" hidden><h1>Geschafft, dein Zugang steht</h1><p>Dein Passwort ist gespeichert.</p><div class="karte"><b>Jetzt die App aus Google Play holen</b><p>Die Anleitung hat drei Schritte. Nutze dort dasselbe Google-Konto wie auf deinem Handy. Melde dich in der App mit deiner E-Mail-Adresse und deinem neuen Passwort an und erlaube die Mitteilungen.</p><a class="knopf" id="zplay" href="test.html?geraet=android&amp;direkt=1">Google-Play-Anleitung öffnen</a></div><a class="knopf leise" id="zweiter" href="./">Erst einmal im Browser weiter</a></div></section>
+<section id="leitung" hidden><h1>Spieler freigeben</h1><div id="liste"></div><h2>Persönlicher Zugangslink</h2><p>Der Spieler öffnet den Link, wählt sein eigenes Passwort und ist sofort in der App. Für Spieler ohne Passwort gilt der Link 7 Tage, für ein neues Passwort 3 Tage, jeweils nur einmal. Teile ihn nur mit der Person selbst.</p><div id="linkliste"></div></section><output id="fehler" role="status" aria-live="polite"></output>
+</main>
+<script src="vendor/supabase.js"></script><script>window.SPIELERSTART_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};</script><script src="kabine.js?v=1"></script><script src="spielerstart.js?v=368"></script></body></html>

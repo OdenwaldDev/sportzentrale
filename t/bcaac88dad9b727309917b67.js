@@ -413,6 +413,15 @@ async function obLaden(neu){
   if(!neu && OB.d) return OB.d;
   if(!OB.laedt) OB.laedt = (async () => {
     try{ const { data, error } = await sb.rpc('onboarding_laden'); if(!error && data) OB.d = data; }catch(e){}
+    // Größen aus der Kabine (kabine.html, 0.99.308) einmal übernehmen, wenn noch keine gespeichert sind
+    try{
+      const k = JSON.parse(localStorage.getItem('svbc_kabine') || 'null');
+      if(k && OB.d && OB.d.ok && !OB.d.trikot && OB_GR.includes(k.trikot)){
+        const p = { trikot: k.trikot }; if(OB_GR.includes(k.anzug)){ p.anzug = k.anzug; p.schritt = 'groessen'; }
+        const r = await sb.rpc('onboarding_setzen', { p }); if(!r.error && r.data) OB.d = r.data;
+      }
+      if(k && OB.d && OB.d.ok) localStorage.removeItem('svbc_kabine');
+    }catch(e){}
     finally{ OB.laedt = null; }
   })();
   await OB.laedt; return OB.d;
