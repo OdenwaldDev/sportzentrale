@@ -49,7 +49,7 @@ function pruefen(k){
   ['name','mail','tel','geb','pass'].forEach(id => $(id) && $(id).removeAttribute('aria-invalid')); meld('');
   if (k === 'name') { const n = $('name').value.trim().replace(/\s+/g, ' '); $('name').value = n;
     if (n.length < 3 || !/\s/.test(n)) return falsch('name', 'Bitte gib Vor- und Nachname ein, zum Beispiel „Max Mustermann“.'); }
-  if (k === 'team') { if (!K.team) { meld('Bitte wähle deine Mannschaft.'); return false; } if (K.neu === '') { meld('Sag uns kurz, ob du neu bei uns bist.'); return false; } }
+  if (k === 'team' && K.neu === '') { meld('Sag uns kurz, ob du neu bei uns bist.'); return false; }
   if (k === 'geb') { const g = $('geb').value; if (!g) return falsch('geb', 'Bitte wähle dein Geburtsdatum aus.');
     const grenze = new Date(); grenze.setFullYear(grenze.getFullYear() - 18);
     if (g > grenze.toISOString().slice(0, 10)) return falsch('geb', 'Für Jugendspieler richtet die Jugendleitung den Vereinszugang mit den Eltern ein. Melde dich bei deinem Trainer.'); }
@@ -77,9 +77,10 @@ function nameZeigen(schwing){
   if (schwing && !ruhig) { const t = $('kbTrikot'); t.classList.remove('schwing'); void t.offsetWidth; t.classList.add('schwing'); }
 }
 function teamZeigen(){
-  $('kbTapeTeam').textContent = K.team ? (K.team === '2' ? '2. Mannschaft' : '1. Mannschaft') : '';
-  $('team').value = K.team ? (K.team === '2' ? '2. Mannschaft' : '1. Mannschaft') + (K.neu === '1' ? ' · Neuzugang' : '') : '';
-  document.querySelectorAll('[data-team]').forEach(b => { const an = b.dataset.team === K.team; b.classList.toggle('an', an); b.setAttribute('aria-checked', String(an)); b.setAttribute('role', 'radio'); });
+  // Die Mannschaft wählt nie der Spieler, sondern die Leitung bei der Freigabe (Albert, 15.12.2026).
+  const wert = K.neu === '1' ? 'Neuzugang' : K.neu === '0' ? 'Spielt schon hier' : '';
+  $('kbTapeTeam').textContent = K.neu === '1' ? 'Neuzugang' : '';
+  $('team').value = wert;
   document.querySelectorAll('[data-neu]').forEach(b => { const an = b.dataset.neu === K.neu; b.classList.toggle('an', an); b.setAttribute('aria-checked', String(an)); b.setAttribute('role', 'radio'); });
   $('kbRverein').textContent = K.neu === '1' ? 'NEU' : '';
   const t = $('kbTape'); t.classList.remove('neu'); void t.offsetWidth; t.classList.add('neu');
@@ -107,7 +108,7 @@ function rechnen(box){
 function liste(){
   const dl = $('kbListe'); dl.replaceChildren();
   const g = $('geb').value ? $('geb').value.split('-').reverse().join('.') : '';
-  [['Name', $('name').value.trim()], ['Mannschaft', $('team').value], ['Geburtstag', g], ['Handy', $('tel').value], ['E-Mail', $('mail').value.trim()], ['Trikot', K.trikot], ['Anzug', K.anzug]]
+  [['Name', $('name').value.trim()], ['Neu bei uns', K.neu === '1' ? 'Ja, Neuzugang' : K.neu === '0' ? 'Nein, spielt schon hier' : ''], ['Geburtstag', g], ['Handy', $('tel').value], ['E-Mail', $('mail').value.trim()], ['Trikot', K.trikot], ['Anzug', K.anzug]]
     .forEach(([a, b]) => { if (!b) return; const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = a; dd.textContent = b; dl.append(dt, dd); });
 }
 
@@ -147,7 +148,6 @@ function start(){
   document.addEventListener('click', ev => {
     const w = ev.target.closest('[data-weiter]'); if (w) { ev.preventDefault(); weiter(); return; }
     const z = ev.target.closest('[data-zurueck]'); if (z) { ev.preventDefault(); meld(''); zeige(Math.max(0, i - 1), true); return; }
-    const t = ev.target.closest('[data-team]'); if (t) { K.team = t.dataset.team; merken(); teamZeigen(); meld(''); return; }
     const n = ev.target.closest('[data-neu]'); if (n) { K.neu = n.dataset.neu; merken(); teamZeigen(); meld(''); return; }
     const g = ev.target.closest('[data-gr]'); if (g) { K[g.dataset.gr] = g.dataset.wert; merken(); groesseZeigen(g.dataset.gr); meld('');
       if (!ruhig) { const tr = $('kbTrikot'); tr.classList.remove('schwing'); void tr.offsetWidth; tr.classList.add('schwing'); } try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} return; }
