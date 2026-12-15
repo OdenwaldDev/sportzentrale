@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.319',v:'0.99.319',datum:'2026-12-15',titel:'Dein Trikot hängt im Spind',kurz:'Im Spind hängt jetzt unser echtes Trikot aus dem Trikot-Creator, mit deinem Namen auf dem Rücken, an einem Holzbügel.',punkte:[{ic:'s',r:'spieler',t:'Dein Name steht unter „Merlebäscher Jungs“, wie auf dem echten Trikot.'}]},
   {id:'0.99.318',v:'0.99.318',datum:'2026-12-15',titel:'Echtes Trikot im Spind',kurz:'Im Spind hängt jetzt das Foto unseres Heimtrikots, mit Kragen und Bündchen.',punkte:[{ic:'s',r:'spieler',t:'Dein Name steht auf dem Rücken des echten Trikots.'}]},
   {id:'0.99.317',v:'0.99.317',datum:'2026-12-15',titel:'Die Kabine bewegt sich',kurz:'Hinter der Anmeldung für Neuzugänge läuft jetzt ein ruhiger Film einer Kabine.',punkte:[{ic:'s',r:'spieler',t:'Wer sich als neuer Spieler anmeldet, steht in einer Kabine, in der das Licht leicht flackert.'}]},
   {id:'0.99.316',v:'0.99.316',datum:'2026-12-15',titel:'Neue Bilder in der Kabine',kurz:'Die Kabine für Neuzugänge zeigt jetzt eine echte Kreisliga-Kabine, einen alten Holzspind und am Ende unseren Platz in Mörlenbach am Abend.',punkte:[{ic:'s',r:'spieler',t:'Wer sich als neuer Spieler anmeldet, sieht eine Kabine, wie es sie bei uns gibt.'}]},

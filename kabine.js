@@ -75,6 +75,37 @@ function nameZeigen(schwing){
   const r = $('kbRname'); r.style.fontSize = ''; const max = (r.parentElement.clientWidth || 200) * .74;
   if (r.scrollWidth > max) r.style.fontSize = Math.max(11, parseFloat(getComputedStyle(r).fontSize) * max / r.scrollWidth) + 'px';
   if (schwing && !ruhig) { const t = $('kbTrikot'); t.classList.remove('schwing'); void t.offsetWidth; t.classList.add('schwing'); }
+  clearTimeout(T3.warte); T3.warte = setTimeout(trikotMalen, 350);
+}
+
+/* ---------- Echtes Trikot aus dem 3D-Modell wie im Partnerflow (0.99.319) ----------
+   Dasselbe Modell aus unseren Produktfotos wie im Trikot-Creator, von hinten, mit dem Namen des
+   Spielers statt „SV/BSC MÖRLENBACH“ und ohne Rückennummer. Klappt WebGL nicht, bleibt das Foto. */
+const T3 = { v: null, laden: null, name: null, lauf: 0, warte: 0 };
+const skript = src => new Promise((ok, nein) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+function t3Buehne(){
+  if (T3.v) return Promise.resolve(T3.v);
+  if (!T3.laden) T3.laden = (async () => {
+    if (!window.TRIKOT3D) await skript('trikot3d.js');
+    try { await document.fonts.load('800 120px KbC'); } catch (e) {}
+    const host = document.createElement('div'); host.setAttribute('aria-hidden', 'true'); host.inert = true;
+    host.style.cssText = 'position:fixed;left:-3000px;top:0;width:720px;height:900px;pointer-events:none;opacity:0';
+    document.body.appendChild(host);
+    const v = TRIKOT3D.buehne(host, { three: 'vendor/three.min.js', kit: 'kit/', schrift: 'KbC', marken: false, rahmen: false });
+    await v.bereit; T3.v = v; return v;
+  })().catch(e => { T3.laden = null; throw e; });
+  return T3.laden;
+}
+async function trikotMalen(){
+  const name = (K.nachname || K.vorname || '').toUpperCase();
+  if (T3.name === name) return; const lauf = ++T3.lauf;
+  try {
+    const v = await t3Buehne(); if (lauf !== T3.lauf) return;
+    await v.setzen({ art: 'heim', grund: '#2f5fd0', akzent: '#ffffff', belegung: {}, rueckname: name || ' ', ohneNummer: true });
+    v.detail(null, true); v.fokus('gesamt', true); v.drehen('hinten', true);
+    const cv = await v.png({ breite: 720, hoehe: 900, ohneRahmen: true, grund: 'transparent' }); if (lauf !== T3.lauf) return;
+    const t = $('kbTrikot'), img = t.querySelector('img'); img.src = cv.toDataURL('image/png'); T3.name = name; t.classList.add('echt');
+  } catch (e) { /* ohne WebGL bleibt das freigestellte Foto mit dem Namen darüber */ }
 }
 function teamZeigen(){
   // Die Mannschaft wählt nie der Spieler, sondern die Leitung bei der Freigabe (Albert, 15.12.2026).
@@ -82,7 +113,6 @@ function teamZeigen(){
   $('kbTapeTeam').textContent = K.neu === '1' ? 'Neuzugang' : '';
   $('team').value = wert;
   document.querySelectorAll('[data-neu]').forEach(b => { const an = b.dataset.neu === K.neu; b.classList.toggle('an', an); b.setAttribute('aria-checked', String(an)); b.setAttribute('role', 'radio'); });
-  $('kbRverein').textContent = K.neu === '1' ? 'NEU' : '';
   const t = $('kbTape'); t.classList.remove('neu'); void t.offsetWidth; t.classList.add('neu');
 }
 function groesseZeigen(k){
