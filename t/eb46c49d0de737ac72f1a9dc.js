@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.314',v:'0.99.314',datum:'2026-12-15',titel:'Kurze Filme aus Leonardo',kurz:'Aus fertigen Leonardo-Bildern entstehen kurze Filme ohne Ton.',punkte:[{ic:'i',r:'admin',t:'Nur über den Zeitplan-Schlüssel, nur aus eigenen fertigen Bildern.'}]},
   {id:'0.99.313',v:'0.99.313',datum:'2026-12-15',titel:'Leonardo-Bilder abholen',kurz:'Fertige Bilder aus Leonardo lassen sich für Präsentationen abholen.',punkte:[{ic:'i',r:'admin',t:'Nur über den Zeitplan-Schlüssel und nur aus dem Ordner der Entwürfe.'}]},
   {id:'0.99.312',v:'0.99.312',datum:'2026-12-15',titel:'Rechnung an andere Adresse nie im Vertrag',kurz:'Geht die Rechnung an eine andere Adresse als der Vertrag, kommt sie nie mit in die Vertragsmail.',punkte:[{ic:'i',r:'admin',t:'Passt die Rechnungsadresse nicht zum Vertragskontakt oder hält die Prüfung die Rechnung an, geht sie getrennt raus. Das gilt jetzt auch, wenn „Rechnung mit Vertrag“ eingeschaltet ist.'}]},
   {id:'0.99.311',v:'0.99.311',datum:'2026-12-15',titel:'Bilder für die Kabine aus Leonardo',kurz:'Die App kann Bilder mit dem Leonardo-Guthaben des Vereins erzeugen, zuerst für die Kabine der Neuzugänge.',punkte:[{ic:'i',r:'admin',t:'Erzeugt wird nur über den Zeitplan, nie aus dem Browser. Der Schlüssel bleibt in Supabase. Auf den Bildern sind keine Menschen, keine Schrift und keine Marken.'}]},
