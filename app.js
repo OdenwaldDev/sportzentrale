@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.317', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.318', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19202,6 +19202,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.318',v:'0.99.318',datum:'2026-12-15',titel:'Echtes Trikot im Spind',kurz:'Im Spind hängt jetzt das Foto unseres Heimtrikots, mit Kragen und Bündchen.',punkte:[{ic:'s',r:'spieler',t:'Dein Name steht auf dem Rücken des echten Trikots.'}]},
   {id:'0.99.317',v:'0.99.317',datum:'2026-12-15',titel:'Die Kabine bewegt sich',kurz:'Hinter der Anmeldung für Neuzugänge läuft jetzt ein ruhiger Film einer Kabine.',punkte:[{ic:'s',r:'spieler',t:'Wer sich als neuer Spieler anmeldet, steht in einer Kabine, in der das Licht leicht flackert.'}]},
   {id:'0.99.316',v:'0.99.316',datum:'2026-12-15',titel:'Neue Bilder in der Kabine',kurz:'Die Kabine für Neuzugänge zeigt jetzt eine echte Kreisliga-Kabine, einen alten Holzspind und am Ende unseren Platz in Mörlenbach am Abend.',punkte:[{ic:'s',r:'spieler',t:'Wer sich als neuer Spieler anmeldet, sieht eine Kabine, wie es sie bei uns gibt.'}]},
   {id:'0.99.315',v:'0.99.315',datum:'2026-12-15',titel:'Leonardo-Filme über den neuen Weg',kurz:'Filme entstehen jetzt mit Leonardo Motion 2.0.',punkte:[{ic:'i',r:'admin',t:'Der alte Film-Weg von Leonardo ist abgeschaltet.'}]},

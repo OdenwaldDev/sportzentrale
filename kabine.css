@@ -78,12 +78,12 @@ body[data-spind="an"] .kb-spind{opacity:1;transform:translateX(-50%)}
 .kb-haken{position:absolute;z-index:2;top:11%;left:50%;width:10px;height:16px;margin-left:-5px;border-radius:3px;background:linear-gradient(90deg,#777,#ddd,#777)}
 .kb-buegel{position:absolute;z-index:2;top:12.5%;left:50%;width:56%;transform:translateX(-50%)}
 .kb-buegel svg{display:block;width:100%}
-.kb-trikot{position:absolute;z-index:1;top:19%;left:50%;width:74%;transform:translateX(-50%);transform-origin:50% 0;filter:drop-shadow(0 16px 18px rgba(0,0,0,.6))}
+.kb-trikot{position:absolute;z-index:1;top:17%;left:50%;width:84%;transform:translateX(-50%);transform-origin:50% 0;filter:drop-shadow(0 16px 18px rgba(0,0,0,.6))}
 .kb-trikot img{display:block;width:100%}
 .kb-trikot.schwing{animation:kbSchwing 1.6s var(--ease)}
 @keyframes kbSchwing{0%{transform:translateX(-50%) rotate(0)}18%{transform:translateX(-50%) rotate(2.6deg)}42%{transform:translateX(-50%) rotate(-1.7deg)}66%{transform:translateX(-50%) rotate(.8deg)}100%{transform:translateX(-50%) rotate(0)}}
-.kb-rname{position:absolute;left:12%;right:12%;top:15%;text-align:center;color:#fff;font:800 clamp(16px,5.2vw,30px)/1 KbC,sans-serif;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:clip;text-shadow:0 1px 0 rgba(0,0,0,.25);mix-blend-mode:normal;opacity:.96}
-.kb-rverein{position:absolute;left:0;right:0;top:31%;text-align:center;color:rgba(255,255,255,.92);font:800 italic clamp(40px,13vw,74px)/1 KbC,sans-serif;letter-spacing:-.01em}
+.kb-rname{position:absolute;left:22%;right:22%;top:19%;text-align:center;color:#fff;font:800 clamp(16px,5.2vw,30px)/1 KbC,sans-serif;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:clip;text-shadow:0 1px 0 rgba(0,0,0,.25);mix-blend-mode:normal;opacity:.96}
+.kb-rverein{position:absolute;left:0;right:0;top:34%;text-align:center;color:rgba(255,255,255,.92);font:800 italic clamp(40px,13vw,74px)/1 KbC,sans-serif;letter-spacing:-.01em}
 .kb-groesse{position:absolute;right:15%;top:-3%;padding:5px 9px 4px;border-radius:3px;background:var(--orange);color:#1b0d02;font:800 16px KbC;box-shadow:0 5px 10px rgba(0,0,0,.45);transform:rotate(7deg)}
 
 /* ---------- Szenen ---------- */
