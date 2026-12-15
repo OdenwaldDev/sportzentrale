@@ -550,6 +550,13 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.323',v:'0.99.323',datum:'2026-12-15',titel:'Spielerstart: Ausstattung Stück für Stück',kurz:'Neue Spieler bekommen ihre Oberteile in der richtigen Größe vorgeschlagen, dazu 11teamsports mit 35 %, die Wunschnummer und die wichtigsten Nummern.',punkte:[
+    {t:'Einmal Maß nehmen: Größe, Gewicht, Figur zum Antippen und Schuhgröße. Größe, Gewicht und Figur bleiben nur auf dem Handy.'},
+    {t:'Spieltrikot, Präsentationsshirt und Präsentationsjacke je auf einer eigenen Bühne, im echten Squadra-25-Modell aus dem Trikot-Creator, Größen S bis XXL, Sitz eng, normal oder locker.'},
+    {t:'11teamsports Schritt für Schritt: 35 % auf die Vereinskollektion, 15 % auf alles andere, Einladungslink und Clubcode direkt in der App.'},
+    {t:'Wunschnummer und zweite Wahl: Dein Trikot zeigt gleich Name und Nummer, vergebene Nummern laut Kader sind zu sehen. Dazu die Frage nach dem alten Verein für den Spielerpass.'},
+    {t:'Die fünf wichtigsten Nummern zum Anrufen, für WhatsApp und zum Kopieren.'},
+    {t:'Für die Leitung: Einladungslink und Clubcode eintragen, Größenliste mit Sitz, Schuhgröße, Nummer und Wechsel.',r:'admin'}]},
   {id:'0.99.322',v:'0.99.322',datum:'2026-12-15',titel:'Kabine für Neuzugänge verfeinert',kurz:'Dein Trikot hängt größer im Spind, und auf dem iPhone führt die Kabine direkt zur App im App Store, sobald es sie dort gibt.',punkte:[{ic:'s',r:'spieler',t:'Ist die Handynummer zu kurz, sagt dir die Kabine genau das.'},{ic:'s',r:'spieler',t:'Deine Größen gehen erst nach dem Absenden in die App, und nur an dein eigenes Konto.'}]},
   {id:'0.99.321',v:'0.99.321',datum:'2026-12-15',titel:'Fit-Inn: Wohnort frei eintragen',kurz:'Bei der Anmeldung im Fit-Inn stehen Postleitzahl und Wohnort jetzt in zwei eigenen Feldern, jeder Ort geht.',punkte:[{ic:'s',r:'spieler',t:'Fehlt etwas an der Anschrift, sagt dir die App genau, was.'}]},
   {id:'0.99.320',v:'0.99.320',datum:'2026-12-15',titel:'Klarere zweite Zahlungserinnerung',kurz:'Die zweite Erinnerung bei Drops nennt jetzt Betrag, die verpasste Frist und eine neue Frist.',punkte:[{ic:'s',r:'leitung',t:'Ist die Frist vorbei, setzt die Mail eine neue Frist fünf Tage ab heute.'}]},

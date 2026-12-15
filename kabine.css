@@ -20,7 +20,7 @@ button{font:inherit;cursor:pointer}
 .kb-bg-nacht img{animation:kbZoom 26s ease-in-out infinite alternate;transform-origin:50% 60%}
 .kb-bg-holz video{transform:scale(1.04)}
 .kb-bg-holz::after{content:'';position:absolute;inset:0;background:rgba(8,10,22,.62)}
-.kb-bg-bank video{filter:brightness(.62) saturate(1.05)}
+.kb-bg-bank{position:absolute}.kb-bg-bank::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.38);pointer-events:none}/* nie filter am video (iPhone friert ein) */
 body[data-bg="nacht"] .kb-bg-nacht,body[data-bg="bank"] .kb-bg-bank,body[data-bg="holz"] .kb-bg-holz{opacity:1}
 .kb-licht{position:absolute;inset:0;pointer-events:none;background:radial-gradient(70% 55% at 50% -6%,rgba(255,214,160,.34),transparent 70%);mix-blend-mode:screen;opacity:.9}
 body.kb-flacker .kb-licht{animation:kbFlacker 1.3s steps(1) 1}

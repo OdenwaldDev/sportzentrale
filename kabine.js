@@ -135,7 +135,7 @@ function teamZeigen(){
 }
 function groesseZeigen(k){
   const g = k === 'anzug' ? K.anzug : K.trikot, tag = $('kbGroesse');
-  tag.hidden = !g || (k !== 'trikot' && k !== 'anzug' && k !== 'fertig'); tag.textContent = k === 'anzug' ? 'Anzug ' + g : g;
+  tag.hidden = !g || (k !== 'trikot' && k !== 'anzug' && k !== 'fertig'); const gt = g === '2XL' ? 'XXL' : g; tag.textContent = k === 'anzug' ? 'Anzug ' + gt : gt;
   document.querySelectorAll('[data-gr]').forEach(b => { const an = K[b.dataset.gr] === b.dataset.wert; b.classList.toggle('an', an); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(an)); });
 }
 function rechnen(box){
@@ -147,8 +147,9 @@ function rechnen(box){
   const st = +((box.querySelector('[data-statur].an') || {}).dataset || { statur: 0 }).statur || 0;
   const brust = Math.round(60 + 0.52 * kg - 0.12 * (cm - 178) + st);
   let j = 0; while (j < GT.length - 1 && brust > GT[j][2] + 0.5) j++;
+  j = Math.min(5, Math.max(1, j)); // bestellt wird S bis XXL (Albert, 15.12.2026)
   K.trikot = GT[j][0]; merken(); groesseZeigen('trikot');
-  erg.replaceChildren(document.createTextNode('Geschätzter Brustumfang rund ' + brust + ' cm. Bei adidas ist das Größe '), Object.assign(document.createElement('b'), { textContent: GT[j][0] }),
+  erg.replaceChildren(document.createTextNode('Geschätzter Brustumfang rund ' + brust + ' cm. Bei adidas ist das Größe '), Object.assign(document.createElement('b'), { textContent: GT[j][0] === '2XL' ? 'XXL' : GT[j][0] }),
     document.createTextNode('. Wir haben sie für dich gewählt.' + (cm > 189 ? ' Ab 1,90 m führt adidas Langgrößen, sag das gern deinem Trainer.' : '')));
 }
 

@@ -387,19 +387,39 @@ if(typeof svMeldungZeigen === 'function'){ const _mz154 = svMeldungZeigen; svMel
 (function(){var s=document.createElement('style');s.textContent=".ss-karte .zh-z{text-decoration:none}\n.ss-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:#ff8731;color:#041127;font-weight:800;font-size:13px;line-height:1;vertical-align:middle}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.306 · Spielerstart: Einstieg für neue Spieler (Albert, 14.12.2026)
-   „Onboarden neue Spieler, Konfigurator adidas Squadra 25, Trikotgröße, Anzugsgröße, App, Fitti,
-    Kontakte Leitung und Trainer, Gruppen. Interaktiver cooler Funnel im Laufchallenge-Style.“
+   Beta 0.99.323 · Ausstattung (Albert, 15.12.2026): Körper einmal eingeben (Größe, Gewicht, Figur als Bild,
+   Schuhgröße), daraus Vorschläge für Spieltrikot, Short, Stutzen, Präsentationsshirt, Jacke, Hose, je mit Sitz
+   eng, normal, locker. 11teamsports Schritt für Schritt (35 % Vereinskollektion, 15 % auf alles andere),
+   Wunschnummer, die fünf Ansprechpartner zum Kopieren.
    - Karte #obHome auf der Startseite (Spieler der Ersten und Zweiten mit Kaderplatz), solange nicht fertig.
-   - Vollbild #obHub (z-index 55 wie das Stadionheft-Blatt, Dialoge der App mit 60 liegen darüber):
-     Start, Trikot, Anzug, App, Fit-Inn, Kontakte, Gruppen, Fertig. Jeder Schritt wird sofort gespeichert.
-   - Leitung (Admin, Vorstand): Karte #obLeit unter Nutzer & Rollen mit Kontakten, Gruppenlinks und der Größenliste.
-   Daten: 367_spieler_onboarding.sql. Kontakte und Gruppenlinks stehen nur in der Datenbank, nie im Repo.
+   - Vollbild #obHub (z-index 55 wie das Stadionheft-Blatt, Dialoge der App mit 60 liegen darüber).
+   - Leitung (Admin, Vorstand): Karte #obLeit unter Nutzer & Rollen.
+   Daten: 367_spieler_onboarding.sql und 370_spieler_ausstattung.sql. Kontakte, Gruppenlinks, Einladungslink und
+   Clubcode von 11teamsports stehen nur in der Datenbank, nie im Repo. Körpergröße, Gewicht und Figur bleiben im Gerät.
    Verschickt wird nichts: Anrufen, WhatsApp und Beitreten löst immer die Person selbst aus.
+   Grafiken tauschen: OB_BILD (Fotos) und obTeilSvg, obFigurSvg (Zeichnungen), siehe docs/UEBERGABE_NEUZUGANG_CODEX.md.
    ===================================================================== */
-const OB = { d: null, i: 0, laedt: null, seite: 'vorn' };
+const OB = { d: null, i: 0, laedt: null, ei: 0, seite: 'vorn', farbe: 'heim', g: null, k: null };
 const OB_GR = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
-const OB_SCHRITTE = ['start', 'trikot', 'anzug', 'app', 'fitinn', 'kontakte', 'gruppen', 'fertig'];
-const OB_ZAEHLT = ['groessen', 'app', 'fitinn', 'kontakte', 'gruppen'];
+/* Bestellt wird S bis XXL (Albert, 15.12.2026: „Größe S - XXL reichen!“). Gespeichert wird 2XL, gezeigt XXL. */
+const OB_AUSWAHL = ['S', 'M', 'L', 'XL', '2XL'];
+const obGrT = g => g === '2XL' ? 'XXL' : (g || '');
+const OB_SCHRITTE = ['start', 'koerper', 'trikot', 'shirt', 'jacke', 'elf', 'nummer', 'app', 'fitinn', 'kontakte', 'gruppen', 'fertig'];
+const OB_ZAEHLT = ['groessen', 'elf', 'nummer', 'app', 'fitinn', 'kontakte', 'gruppen'];
+/* Nur Oberteile (Albert, 15.12.2026: „Bestellen nur Oberteile, Hosen haben wir genug“). Je Teil ein eigener Schritt. */
+const OB_TEILE = {
+  trikot: { t: 'Spieltrikot', k: 'Spielkleidung', art: 'ober', sub: 'Orange und Blau, eine Größe für beide', bild: 'Trikot' },
+  shirt: { t: 'Präsentationsshirt', k: 'Präsentation', art: 'ober', sub: 'Weiß, adidas Squadra 25. Für Anreise und Aufwärmen', bild: 'Shirt' },
+  jacke: { t: 'Präsentationsjacke', k: 'Präsentation', art: 'ober', sub: 'Schwarz, adidas Squadra 25', bild: 'Jacke' }
+};
+const OB_FIGUR = {
+  schlank: { t: 'Schlank', b: -2, w: -2, sh: 34, wa: 26, hp: 29, arm: 11 },
+  normal: { t: 'Normal', b: 0, w: 0, sh: 38, wa: 31, hp: 32, arm: 13 },
+  sportlich: { t: 'Sportlich', b: 3, w: -4, sh: 45, wa: 29, hp: 31, arm: 15 },
+  kraeftig: { t: 'Kräftig', b: 2, w: 5, sh: 43, wa: 40, hp: 39, arm: 16 }
+};
+/* Fotos aus dem Trikot-Creator und der Präsentation. Hat Codex eigene Grafiken gebaut, hier den Pfad eintragen. */
+const OB_BILD = { heim: 'kit/foto-heim-vorn.webp', auswaerts: 'kit/foto-ausw-vorn.webp', jacke: 'kit/anzug/aermel-links.webp', shirt: 'kit/foto-heim-vorn.webp' };
 const obE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const obSb = () => (typeof SVB !== 'undefined' && SVB.sb) || null;
 const obVor = n => String(n || '').trim().split(/\s+/)[0] || '';
@@ -407,6 +427,22 @@ const obNach = n => { const t = String(n || '').trim().split(/\s+/); return (t.l
 const obTeamT = t => t === '2' ? 'Zweite Mannschaft' : 'Erste Mannschaft';
 const obRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
 const obWa = t => { let d = String(t || '').replace(/[^0-9]/g, ''); if(d.startsWith('00')) d = d.slice(2); else if(d.startsWith('0')) d = '49' + d.slice(1); return d; };
+const obUid = () => { try{ return (typeof SVU !== 'undefined' && SVU && SVU.id) || ''; }catch(e){ return ''; } };
+const obVib = () => { try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){} };
+
+/* Körperangaben nur im Gerät */
+function obKLaden(){ if(OB.k) return OB.k; let k = null; try{ k = JSON.parse(localStorage.getItem('sv_ob_k:' + obUid()) || 'null'); }catch(e){}
+  OB.k = Object.assign({ cm: '', kg: '', figur: '', schuh: '' }, k || {}); if(OB.d && OB.d.schuh && !OB.k.schuh) OB.k.schuh = OB.d.schuh; return OB.k; }
+function obKMerken(){ try{ localStorage.setItem('sv_ob_k:' + obUid(), JSON.stringify(OB.k)); }catch(e){} }
+/* Größen je Teil: {g, sitz, hand} */
+function obGLaden(){
+  if(OB.g) return OB.g;
+  const d = OB.d || {}, s = d.groessen || {}, g = {};
+  for(const t of Object.keys(OB_TEILE)) if(s[t] && s[t].g) g[t] = { g: s[t].g, sitz: s[t].sitz || 'normal', hand: true };
+  if(!g.trikot && d.trikot) g.trikot = { g: d.trikot, sitz: 'normal', hand: true };
+  if(!g.jacke && d.anzug) g.jacke = { g: d.anzug, sitz: 'normal', hand: true };
+  return OB.g = g;
+}
 
 async function obLaden(neu){
   const sb = obSb(); if(!sb) return null;
@@ -421,8 +457,9 @@ async function obLaden(neu){
       if(k && k.ab === true){ let mail = ''; try{ mail = String(((await sb.auth.getUser()).data.user || {}).email || '').toLowerCase(); }catch(e){} if(!mail || mail !== k.mail) k = null; }
       else k = null;
       if(k && OB.d && OB.d.ok && !OB.d.trikot && OB_GR.includes(k.trikot)){
-        const p = { trikot: k.trikot }; if(OB_GR.includes(k.anzug)){ p.anzug = k.anzug; p.schritt = 'groessen'; }
-        const r = await sb.rpc('onboarding_setzen', { p }); if(!r.error && r.data) OB.d = r.data;
+        const gr = { trikot: { g: k.trikot }, shirt: { g: k.trikot } };
+        if(OB_GR.includes(k.anzug)) gr.jacke = { g: k.anzug };
+        const r = await sb.rpc('onboarding_setzen', { p: { groessen: gr } }); if(!r.error && r.data){ OB.d = r.data; OB.g = null; }
       }
       if(k && OB.d && OB.d.ok) localStorage.removeItem('svbc_kabine');
     }catch(e){}
@@ -447,7 +484,7 @@ function obHomeZeigen(){
   const n = obErledigt(d), neu = n === 0;
   const html = `<span class="ob-kicker">Spielerstart · ${obE(obTeamT(d.team))}</span>
     <h3>${neu ? 'Willkommen im Team' : 'Fast startklar'}${d.name ? ', ' + obE(obVor(d.name)) : ''}</h3>
-    <p>${neu ? 'Trikot- und Anzugsgröße, App, Fit-Inn, deine Ansprechpartner und die Gruppen. Zwei Minuten, dann bist du startklar.' : `${n} von ${OB_ZAEHLT.length} erledigt. Mach den Rest in einer Minute fertig.`}</p>
+    <p>${neu ? 'Deine Ausstattung, 35 % bei 11teamsports, deine Nummer, App, Fit-Inn und die Leute, die du kennen musst. Fünf Minuten.' : `${n} von ${OB_ZAEHLT.length} erledigt. Mach den Rest in ein paar Minuten fertig.`}</p>
     <div class="ob-bar" aria-hidden="true"><i style="width:${Math.round(n / OB_ZAEHLT.length * 100)}%"></i></div>
     <div class="btnrow"><button type="button" class="btn ob-los" data-ob-start>${neu ? 'Los geht’s' : 'Weitermachen'}</button></div>`;
   if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html; k.querySelector('[data-ob-start]').onclick = () => obOeffnen(); }
@@ -456,7 +493,7 @@ async function obKarte(neu){
   const d = await obLaden(neu); obHomeZeigen();
   try{
     if(d && d.ok && !d.fertig && obErledigt(d) === 0 && (!navigator.webdriver || window.OB_TEST)){
-      const key = 'sv_ob_auto:' + ((typeof SVU !== 'undefined' && SVU && SVU.id) || '');
+      const key = 'sv_ob_auto:' + obUid();
       if(!localStorage.getItem(key) && !document.querySelector('#overlay.open, #obHub, #jwHub')){
         localStorage.setItem(key, '1'); setTimeout(() => { if(!document.querySelector('#overlay.open')) obOeffnen(); }, 1600);
       }
@@ -470,30 +507,90 @@ function obOeffnen(schritt){
   let h = document.getElementById('obHub');
   if(!h){ h = document.createElement('div'); h.id = 'obHub'; h.className = 'ob'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); h.setAttribute('aria-label', 'Spielerstart'); document.body.appendChild(h); }
   document.documentElement.classList.add('ob-offen');
-  OB.i = schritt != null ? schritt : obStartSchritt(d);
+  obKLaden(); obGLaden();
+  OB.i = schritt != null ? (typeof schritt === 'string' ? Math.max(0, OB_SCHRITTE.indexOf(schritt)) : schritt) : obStartSchritt(d);
   obZeichnen();
 }
 function obStartSchritt(d){
   const s = d.schritte || {};
-  if(!s.groessen) return d.trikot ? 2 : (obErledigt(d) ? 1 : 0);
-  for(const [i, k] of [[3, 'app'], [4, 'fitinn'], [5, 'kontakte'], [6, 'gruppen']]) if(!s[k]) return i;
-  return 7;
+  if(!s.groessen){ const g = d.groessen || {}; if(g.trikot && g.shirt) return OB_SCHRITTE.indexOf('jacke'); if(g.trikot) return OB_SCHRITTE.indexOf('shirt'); if(Object.keys(g).length || d.trikot) return OB_SCHRITTE.indexOf('trikot'); return obErledigt(d) ? 1 : 0; }
+  for(const k of ['elf', 'nummer', 'app', 'fitinn', 'kontakte', 'gruppen']) if(!s[k]) return OB_SCHRITTE.indexOf(k);
+  return OB_SCHRITTE.length - 1;
 }
-function obZu(){ const h = document.getElementById('obHub'); if(h) h.remove(); document.documentElement.classList.remove('ob-offen'); obHomeZeigen(); }
+function obZu(){ const h = document.getElementById('obHub'); try{ if(OB.lenis){ OB.lenis.destroy(); OB.lenis = null; } if(OB.shader){ OB.shader.dispose(); OB.shader = null; OB.shaderF = null; } }catch(e){} if(h) h.remove(); document.documentElement.classList.remove('ob-offen'); obHomeZeigen(); }
 function obGehe(i, rueck){
-  OB.i = Math.max(0, Math.min(OB_SCHRITTE.length - 1, i)); OB.rueck = !!rueck; obZeichnen();
+  const los = () => { OB.i = Math.max(0, Math.min(OB_SCHRITTE.length - 1, i)); OB.rueck = !!rueck; if(OB_SCHRITTE[OB.i] === 'elf') OB.ei = rueck ? 3 : 0;
+    obZeichnen(); const h = document.getElementById('obHub'); if(h) h.scrollTop = 0; if(OB.lenis) try{ OB.lenis.scrollTo(0, { immediate: true }); }catch(e){} };
+  obUebergang(los, rueck ? 'zurueck' : 'vor');
+}
+/* View Transitions (Google Modern Web Guidance): Schritte gleiten, die große Größe verwandelt sich (Layout-Animation wie bei Codrops).
+   Ohne Unterstützung oder bei „Bewegung reduzieren“ einfach sofort. */
+function obUebergang(fn, art){
+  if(!document.startViewTransition || obRuhig() || navigator.webdriver){ fn(); return; }
+  document.documentElement.dataset.obVt = art || 'vor';
+  try{ const t = document.startViewTransition(fn); t.finished.finally(() => { delete document.documentElement.dataset.obVt; }); }catch(e){ fn(); }
+}
+/* Nachladen der Gestaltungs-Bibliotheken (vendor/ob-ausstattung.min.js: Lenis, Fitty, Paper Shaders), nur im Spielerstart */
+let OB_V = null;
+function obVendor(){ if(window.OBV) return Promise.resolve(window.OBV); if(!OB_V) OB_V = new Promise(ok => { const s = document.createElement('script'); s.src = 'vendor/ob-ausstattung.min.js'; s.onload = () => ok(window.OBV || null); s.onerror = () => ok(null); document.head.appendChild(s); }); return OB_V; }
+const OB_FARBEN = { grund: ['#041127', '#0b2a5c', '#2f5fd0', '#0c0e12'], auswaerts: ['#1a0c04', '#5c2a0b', '#ff8731', '#0c0e12'], hell: ['#041127', '#2b3340', '#c9d1dc', '#0c0e12'], jacke: ['#05060a', '#1c2230', '#2f5fd0', '#0c0e12'], elf: ['#0c1402', '#3d5a0e', '#d6ff41', '#0c0e12'] };
+async function obDeko(hub){
+  const V = await obVendor(); if(!V || !document.body.contains(hub)) return;
+  // Paper Shaders: ruhiger Farbverlauf hinter allem, in den Farben des Vereins
+  try{
+    const bg = hub.querySelector('.ob-bg'), farben = OB_FARBEN.grund.map(c => V.getShaderColorFromString(c));
+    OB.shader = new V.ShaderMount(bg, V.meshGradientFragmentShader, { u_colors: farben, u_colorsCount: 4, u_distortion: .75, u_swirl: .25, u_grainMixer: 0, u_grainOverlay: .06,
+      u_fit: 0, u_scale: 1, u_rotation: 0, u_offsetX: 0, u_offsetY: 0, u_originX: .5, u_originY: .5, u_worldWidth: 0, u_worldHeight: 0 }, undefined, obRuhig() ? 0 : .35, 0, 1);
+  }catch(e){ OB.shader = null; }
+  // Lenis: weiches Scrollen im Vollbild (Rad und Trackpad; am Handy bleibt das normale Wischen)
+  try{
+    if(!obRuhig()){ OB.lenis = new V.Lenis({ wrapper: hub, content: hub.querySelector('.ob-inhalt'), smoothWheel: true, lerp: .12 });
+      const lauf = t => { if(!OB.lenis) return; OB.lenis.raf(t); requestAnimationFrame(lauf); }; requestAnimationFrame(lauf); }
+  }catch(e){ OB.lenis = null; }
+  obNachZeichnen(hub, OB_SCHRITTE[OB.i]);
+}
+function obSplit(hub){
+  if(obRuhig()) return;
+  hub.querySelectorAll('.ob-buehne.neu h2').forEach(h2 => {
+    if(h2.dataset.split) return; h2.dataset.split = '1'; let n = 0;
+    const lauf = el => [...el.childNodes].forEach(k => {
+      if(k.nodeType === 3){ const f = document.createDocumentFragment(); k.textContent.split(/(\s+)/).forEach(w => { if(!w) return; if(/^\s+$/.test(w)){ f.appendChild(document.createTextNode(w)); return; }
+        const a = document.createElement('span'); a.className = 'ob-w'; const b = document.createElement('span'); b.textContent = w; b.style.animationDelay = (n++ * 55) + 'ms'; a.appendChild(b); f.appendChild(a); }); k.replaceWith(f); }
+      else if(k.nodeType === 1 && k.tagName !== 'BR') lauf(k);
+    });
+    lauf(h2);
+  });
+}
+function obKippen(hub){
+  const b = hub.querySelector('.ob-buehne3'); if(!b || obRuhig() || b.dataset.kipp) return; b.dataset.kipp = '1';
+  const setz = (x, y) => { b.style.setProperty('--rx', (y * -7).toFixed(2) + 'deg'); b.style.setProperty('--ry', (x * 9).toFixed(2) + 'deg'); };
+  b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); setz((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+  b.addEventListener('pointerleave', () => setz(0, 0));
+}
+function obNachZeichnen(hub, s){
+  obSplit(hub); obKippen(hub);
+  const V = window.OBV; if(!V) return;
+  // Farbe des Hintergrunds je Schritt
+  try{ if(OB.shader){ const f = s === 'trikot' ? (OB.farbe === 'auswaerts' ? 'auswaerts' : 'grund') : s === 'shirt' ? 'hell' : s === 'jacke' ? 'jacke' : s === 'elf' ? 'elf' : 'grund';
+    if(OB.shaderF !== f){ OB.shaderF = f; OB.shader.setUniforms({ u_colors: OB_FARBEN[f].map(c => V.getShaderColorFromString(c)) }); } } }catch(e){}
+  // Fitty: die Größe füllt ihren Rahmen, egal ob S oder 4XL
+  try{ hub.querySelectorAll('.ob-gross-fit').forEach(el => V.fitty(el, { minSize: 56, maxSize: 210, multiLine: false })); }catch(e){}
+  try{ hub.querySelectorAll('.ob-fit').forEach(el => V.fitty(el, { minSize: 40, maxSize: 160, multiLine: false })); }catch(e){}
 }
 function obZeichnen(){
-  const h = document.getElementById('obHub'); if(!h) return;
+  const hub = document.getElementById('obHub'); if(!hub) return;
+  // Fester Hintergrund (Paper Shaders) bleibt stehen, nur der Inhalt wird neu gezeichnet
+  let h = hub.querySelector(':scope > .ob-inhalt');
+  if(!h){ hub.innerHTML = '<div class="ob-bg" aria-hidden="true"></div><div class="ob-inhalt"></div>'; h = hub.querySelector('.ob-inhalt'); obDeko(hub); }
   const s = OB_SCHRITTE[OB.i], d = OB.d, n = OB_SCHRITTE.length - 2;
-  const nr = Math.min(Math.max(OB.i, 1), n + 1) - 1;
+  const nr = Math.min(Math.max(OB.i, 1), n + 1) - 1, marke = s + ':' + (s === 'elf' ? OB.ei : ''), neu = OB.zuletzt !== marke; OB.zuletzt = marke;
   h.innerHTML = `<div class="ob-rahmen">
     <header class="ob-kopf"><span class="ob-kicker">Spielerstart${OB.i && OB.i <= n ? ` · Schritt ${nr + 1} von ${n}` : ''}</span>
       <button type="button" class="ob-x" data-ob-zu aria-label="Schließen">×</button></header>
-    ${OB.i && OB.i <= n ? `<div class="ob-punkte" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i class="${k < nr ? 'ok' : k === nr ? 'an' : ''}"></i>`).join('')}</div>` : ''}
-    <main class="ob-buehne ${OB.rueck ? 'rueck' : ''}" data-ob-schritt="${s}">${obInhalt(s, d)}</main></div>`;
+    ${OB.i && OB.i <= n ? `<div class="ob-punkte" style="grid-template-columns:repeat(${n},1fr)" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<i class="${k < nr ? 'ok' : k === nr ? 'an' : ''}"></i>`).join('')}</div>` : ''}
+    <main class="ob-buehne ${OB.rueck ? 'rueck' : ''}${neu ? ' neu' : ''}" data-ob-schritt="${s}">${obInhalt(s, d)}</main></div>`;
   h.querySelector('[data-ob-zu]').onclick = obZu;
-  obBinden(h, s);
+  obBinden(h, s); obNachZeichnen(hub, s);
   const f = h.querySelector('h2'); if(f){ f.setAttribute('tabindex', '-1'); try{ f.focus({ preventScroll: true }); }catch(e){} }
 }
 function obNav(weiter, txt, zurueck=true){
@@ -501,41 +598,18 @@ function obNav(weiter, txt, zurueck=true){
     <button type="button" class="ob-btn primary" data-ob-weiter${weiter ? '' : ' disabled'}>${obE(txt || 'Weiter')}</button></div>`;
 }
 
-/* Trikot und Anzug als Zeichnung, kein Markenlogo */
-function obShirt(art, gr, seite, name){
-  const i = Math.max(0, OB_GR.indexOf(gr)), sc = 0.86 + i * 0.035;
-  const blau = '#1d2760', akz = '#2f8bef';
-  const koerper = 'M60 20 L90 8 Q110 22 130 8 L160 20 L198 60 L176 86 L160 74 L160 196 L60 196 L60 74 L44 86 L22 60 Z';
-  const kragen = art === 'anzug' ? '<path d="M96 9 L110 30 L124 9" fill="none" stroke="#fff" stroke-width="5"/><line x1="110" y1="30" x2="110" y2="196" stroke="#c9d3e6" stroke-width="2.4"/>'
-    : '<path d="M90 8 Q110 30 130 8" fill="none" stroke="#fff" stroke-width="6"/>';
-  const vorn = art === 'anzug'
-    ? `<path d="M60 74 L60 196 L100 196 L100 30 Z" fill="${blau}" opacity=".0"/><text x="80" y="70" class="ob-wap" text-anchor="middle">SV/BSC</text>`
-    : `<text x="110" y="78" class="ob-wap" text-anchor="middle">SV/BSC</text>`;
-  const hinten = `<text x="110" y="74" class="ob-name" text-anchor="middle">${obE((name || '').slice(0, 12))}</text><text x="110" y="150" class="ob-nr" text-anchor="middle">?</text>`;
-  return `<svg class="ob-shirt ${seite === 'hinten' ? 'hinten' : ''}" viewBox="0 0 220 206" role="img" aria-label="${art === 'anzug' ? 'Trainingsanzug' : 'Trikot'} Größe ${obE(gr || 'offen')}">
-    <g transform="translate(110 103) scale(${sc}) translate(-110 -103)">
-      <path d="${koerper}" fill="${art === 'anzug' ? '#101633' : blau}" stroke="#0a0f24" stroke-width="2"/>
-      <path d="M160 20 L198 60 L176 86 L160 74 Z M60 20 L22 60 L44 86 L60 74 Z" fill="${art === 'anzug' ? '#1d2760' : akz}" opacity=".9"/>
-      <path d="M60 182 L160 182 L160 196 L60 196 Z" fill="${akz}" opacity="${art === 'anzug' ? '.55' : '0'}"/>
-      ${seite === 'hinten' ? '<path d="M90 8 Q110 16 130 8" fill="none" stroke="#fff" stroke-width="5"/>' + hinten : kragen + vorn}
-    </g></svg>`;
-}
-function obGroessen(feld, wert){
-  return `<div class="ob-gr" role="radiogroup" aria-label="${feld === 'anzug' ? 'Anzugsgröße' : 'Trikotgröße'}">${OB_GR.map(g =>
-    `<button type="button" role="radio" aria-checked="${g === wert}" class="ob-chip${g === wert ? ' an' : ''}" data-ob-gr="${g}">${g}</button>`).join('')}</div>`;
-}
-
-/* Größenrechner wie im Sweater-Drop: adidas Größentabelle Herren-Oberteile (adidas.de, Stand 12/2026), 4XL aus der Tall-Tabelle. Alles bleibt im Gerät. */
+/* ---------- Rechner: adidas Größentabelle Herren (adidas.de, Stand 12/2026), 4XL aus der Tall-Tabelle ---------- */
 const OB_GT = [
-  { g: 'XS', a: 83, b: 86, t: '71 bis 74', h: '82 bis 85' },
-  { g: 'S', a: 87, b: 92, t: '75 bis 80', h: '86 bis 91' },
-  { g: 'M', a: 93, b: 100, t: '81 bis 88', h: '92 bis 99' },
-  { g: 'L', a: 101, b: 108, t: '89 bis 96', h: '100 bis 107' },
-  { g: 'XL', a: 109, b: 118, t: '97 bis 106', h: '108 bis 116' },
-  { g: '2XL', a: 119, b: 130, t: '107 bis 119', h: '117 bis 125' },
-  { g: '3XL', a: 131, b: 142, t: '120 bis 132', h: '126 bis 135' },
-  { g: '4XL', a: 143, b: 154, t: '133 bis 145', h: '136 bis 145' }
+  { g: 'XS', a: 83, b: 86, t: '71 bis 74', h: '82 bis 85', ta: 71, tb: 74 },
+  { g: 'S', a: 87, b: 92, t: '75 bis 80', h: '86 bis 91', ta: 75, tb: 80 },
+  { g: 'M', a: 93, b: 100, t: '81 bis 88', h: '92 bis 99', ta: 81, tb: 88 },
+  { g: 'L', a: 101, b: 108, t: '89 bis 96', h: '100 bis 107', ta: 89, tb: 96 },
+  { g: 'XL', a: 109, b: 118, t: '97 bis 106', h: '108 bis 116', ta: 97, tb: 106 },
+  { g: '2XL', a: 119, b: 130, t: '107 bis 119', h: '117 bis 125', ta: 107, tb: 119 },
+  { g: '3XL', a: 131, b: 142, t: '120 bis 132', h: '126 bis 135', ta: 120, tb: 132 },
+  { g: '4XL', a: 143, b: 154, t: '133 bis 145', h: '136 bis 145', ta: 133, tb: 145 }
 ];
+/* Alte Schnittstelle (Runde 476): Brustumfang aus Größe, Gewicht, Statur */
 function obRechnen(cm, kg, statur, locker){
   const GT = OB_GT, brust = Math.round(60 + 0.52 * kg - 0.12 * (cm - 178) + statur);
   let i = 0; while(i < GT.length - 1 && brust > GT[i].b + 0.5) i++;
@@ -553,52 +627,155 @@ function obRechnen(cm, kg, statur, locker){
   if(cm > 189) t += ' Ab 1,90 m führt adidas eigene Langgrößen. Schreib das am besten der Leitung dazu.';
   return { g: GT[i].g, text: t };
 }
-function obFinder(anz){
-  const f = OB.f || (OB.f = { cm: '', kg: '', statur: '0', sitz: '0', offen: false }), r = OB.fErg;
-  const chip = (name, wert, txt) => `<label><input type="radio" name="${name}" value="${wert}"${String(f[name]) === wert ? ' checked' : ''}><span>${txt}</span></label>`;
-  const empf = r && r.anz === anz ? r : null;
-  return `<details class="ob-finder"${f.offen ? ' open' : ''} data-ob-finder>
-    <summary>Welche Größe passt mir?</summary>
-    <div class="ob-f-in">
-      <div class="ob-f-zwei">
-        <label class="ob-f-feld">Körpergröße in cm<input data-ob-f="cm" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 180" value="${obE(f.cm)}"></label>
-        <label class="ob-f-feld">Gewicht in kg<input data-ob-f="kg" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 78" value="${obE(f.kg)}"></label>
-      </div>
-      <fieldset class="ob-f-wahl"><legend>Statur</legend><div class="ob-f-chips">${chip('statur', '-2', 'Schlank')}${chip('statur', '0', 'Normal')}${chip('statur', '3', 'Sportlich')}${chip('statur', '2', 'Kräftig')}</div></fieldset>
-      <fieldset class="ob-f-wahl"><legend>So soll ${anz ? 'er' : 'es'} sitzen</legend><div class="ob-f-chips">${chip('sitz', '0', 'Normal')}${chip('sitz', '1', 'Locker')}</div></fieldset>
-      <button type="button" class="ob-btn ob-f-knopf" data-ob-rechnen>Größe berechnen</button>
-      <p class="ob-f-meld" role="status" aria-live="polite">${obE(OB.fMeld || '')}</p>
-      ${empf ? `<div class="ob-f-erg"><span class="ob-kicker">Unsere Empfehlung</span><b>${obE(empf.g)}</b><p>${obE(empf.text)}</p>
-        <button type="button" class="ob-btn" data-ob-nimm="${obE(empf.g)}">Größe ${obE(empf.g)} übernehmen</button></div>` : ''}
-      <p class="ob-klein">Der Rechner schätzt deinen Brustumfang aus Größe, Gewicht und Statur. Am genauesten ist das Maßband: an der breitesten Stelle der Brust messen.${anz ? ' Für die Hose zählt der Taillenumfang.' : ''}</p>
-      <div class="ob-f-tab"><table><caption>adidas Herren, Körpermaße in cm</caption>
-        <thead><tr><th scope="col">Größe</th><th scope="col">Brust</th><th scope="col">Taille</th><th scope="col">Hüfte</th></tr></thead>
-        <tbody>${OB_GT.map(x => `<tr class="${empf && empf.g === x.g ? 'an' : ''}"><th scope="row">${x.g}</th><td>${x.a} bis ${x.b}</td><td>${x.t}</td><td>${x.h}</td></tr>`).join('')}</tbody></table></div>
-      <p class="ob-klein">Der Squadra 25 ist gerade geschnitten (Regular Fit). Maße laut adidas Größentabelle für Herren-Oberteile, 4XL laut adidas Langgrößen.</p>
-    </div></details>`;
+/* Maße aus dem Körperprofil: Brust für Oberteile, Taille für Short und Hose */
+function obMasse(k){
+  const cm = +k.cm, kg = +k.kg, f = OB_FIGUR[k.figur] || OB_FIGUR.normal;
+  if(!(cm >= 140 && cm <= 215 && kg >= 40 && kg <= 180)) return null;
+  const brust = 60 + 0.52 * kg - 0.12 * (cm - 178) + f.b;
+  return { brust: Math.round(brust), taille: Math.round(brust - 12 + f.w), cm };
+}
+function obVorschlag(teil, sitz, k){
+  k = k || OB.k || {};
+  const m = obMasse(k); if(!m) return null;
+  const unten = OB_TEILE[teil].art === 'unter', v = unten ? m.taille : m.brust, a = unten ? 'ta' : 'a', b = unten ? 'tb' : 'b';
+  let i = 0; while(i < OB_GT.length - 1 && v > OB_GT[i][b] + 0.5) i++;
+  const lage = (v - OB_GT[i][a]) / Math.max(1, OB_GT[i][b] - OB_GT[i][a]);
+  let t = (unten ? 'Taille' : 'Brust') + ' rund ' + v + ' cm, das ist bei adidas ' + OB_GT[i].g + '.';
+  if(sitz === 'eng' && i > 0 && lage < 0.34){ i--; t += ' Für den engen Sitz eine Nummer kleiner.'; }
+  else if(sitz === 'eng') t += ' Enger geht bei dir nicht, ohne dass es zwickt.';
+  if(sitz === 'locker' && i < OB_GT.length - 1){ i++; t += ' Für den lockeren Sitz eine Nummer größer.'; }
+  if(sitz !== 'locker' && teil === 'jacke' && lage > 0.66 && i < OB_GT.length - 1){ i++; t += ' Die Jacke trägst du über dem Shirt, darum eine größer.'; }
+  if(m.cm > 189 && !unten) t += ' Ab 1,90 m gibt es Langgrößen, sag der Leitung Bescheid.';
+  if(i < 1){ i = 1; t += ' Wir bestellen ab S, S ist deine Größe.'; }
+  if(i > 5){ i = 5; t += ' Wir bestellen bis XXL. Wenn XXL zu eng ist, sag der Leitung Bescheid.'; }
+  return { g: OB_GT[i].g, text: t.replace(/\b2XL\b/g, 'XXL') };
+}
+/* Vorschläge auf alle Teile anwenden, die nicht von Hand gewählt sind */
+function obVorschlaegeAnwenden(){
+  const g = obGLaden();
+  for(const t of Object.keys(OB_TEILE)){
+    const alt = g[t] || { sitz: 'normal' }; if(alt.hand) continue;
+    const v = obVorschlag(t, alt.sitz || 'normal'); if(v) g[t] = { g: v.g, sitz: alt.sitz || 'normal', hand: false };
+  }
+}
+
+/* ---------- Zeichnungen (ohne Marken, ohne Gesicht) ---------- */
+function obFigurSvg(key){
+  const f = OB_FIGUR[key], x = 80;
+  return `<svg viewBox="0 0 160 300" class="ob-figur" aria-hidden="true">
+    <circle cx="${x}" cy="34" r="19"/>
+    <rect x="${x - 7}" y="50" width="14" height="16" rx="5"/>
+    <path d="M${x - f.sh} 76 Q${x} 58 ${x + f.sh} 76 L${x + f.wa} 168 L${x + f.hp} 196 L${x - f.hp} 196 L${x - f.wa} 168 Z"/>
+    <line x1="${x - f.sh + 4}" y1="82" x2="${x - f.sh - 6}" y2="186" stroke-width="${f.arm}"/><line x1="${x + f.sh - 4}" y1="82" x2="${x + f.sh + 6}" y2="186" stroke-width="${f.arm}"/>
+    <line x1="${x - f.hp / 2 - 1}" y1="194" x2="${x - f.hp / 2 - 3}" y2="288" stroke-width="${Math.round(f.hp * .62)}"/><line x1="${x + f.hp / 2 + 1}" y1="194" x2="${x + f.hp / 2 + 3}" y2="288" stroke-width="${Math.round(f.hp * .62)}"/>
+  </svg>`;
+}
+function obTeilBild(teil){
+  const R = OB_R.fertig, k = teil === 'trikot' ? OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v') : teil === 'shirt' ? 'weiss-v' : teil === 'jacke' ? 'anzug-v' : null;
+  if(k && R[k]) return `<img src="${R[k]}" alt="${obE(OB_TEILE[teil].t)}" class="echt">`;
+  if(teil === 'trikot') return `<img src="kit/foto-${OB.farbe === 'heim' ? 'heim' : 'ausw'}-${OB.seite === 'hinten' ? 'hinten' : 'vorn'}.webp" alt="Spieltrikot ${OB.farbe === 'heim' ? 'Blau' : 'Orange'}" loading="lazy">`;
+  if(teil === 'shirt') return `<img src="${OB_BILD.shirt}" alt="Präsentationsshirt weiß" class="ob-weiss" loading="lazy">`;
+  if(teil === 'jacke') return `<img src="${OB_BILD.jacke}" alt="Präsentationsjacke schwarz" class="ob-jacke" loading="lazy">`;
+  return '';
+}
+
+/* ---------- Bausteine der Größen-Schritte ---------- */
+function obTeilSchritt(teil){
+  const T = OB_TEILE[teil], g = obGLaden()[teil] || { sitz: 'normal' }, nr = Object.keys(OB_TEILE).indexOf(teil) + 1;
+  const v = obVorschlag(teil, g.sitz || 'normal'), sitz = g.sitz || 'normal';
+  const weite = { eng: .92, normal: 1, locker: 1.09 }[sitz];
+  return `<section class="ob-konf ob-stueck" data-teil="${teil}">
+    <span class="ob-kicker">Ausstattung · Teil ${nr} von ${Object.keys(OB_TEILE).length}</span>
+    <h2 class="ob-stueck-h">${obE(T.t)}</h2>
+    <p class="ob-stueck-sub">${obE(T.sub)}</p>
+    <div class="ob-teil ob-buehne3" style="--weite:${weite}" data-teil="${teil}">
+      <div class="ob-teil-bild">${obTeilBild(teil)}</div>
+      <div class="ob-gross-wrap" aria-live="polite"><span class="ob-gross-fit" data-gr="${obE(g.g || '')}">${obE(obGrT(g.g) || '?')}</span></div>
+      ${teil === 'trikot' ? `<div class="ob-farbe" role="group" aria-label="Farbe ansehen"><button type="button" class="${OB.farbe === 'heim' ? 'an' : ''}" data-ob-farbe="heim"><i style="background:#2f5fd0"></i>Blau</button><button type="button" class="${OB.farbe === 'auswaerts' ? 'an' : ''}" data-ob-farbe="auswaerts"><i style="background:#ff8731"></i>Orange</button><button type="button" data-ob-dreh>${OB.seite === 'hinten' ? 'Vorderseite' : 'Rücken mit Namen'}</button></div>` : ''}
+    </div>
+    ${v ? `<p class="ob-vor">${g.hand && g.g !== v.g ? `Unser Vorschlag wäre <b>${obE(obGrT(v.g))}</b>. <button type="button" class="ob-link" data-ob-vor="${teil}">Übernehmen</button>` : obE(v.text)}</p>` : '<p class="ob-vor">Tipp deine Größe an.</p>'}
+    <div class="ob-gr ob-gr-gross" role="radiogroup" aria-label="Größe ${obE(T.t)}">${OB_AUSWAHL.map(w => `<button type="button" role="radio" aria-checked="${w === g.g}" class="ob-chip${w === g.g ? ' an' : ''}" data-ob-teil="${teil}" data-ob-gr="${w}">${obE(obGrT(w))}</button>`).join('')}</div>
+    <h3 class="ob-h3">So soll ${teil === 'jacke' ? 'sie' : 'es'} sitzen</h3>
+    <div class="ob-sitz" role="radiogroup" aria-label="Sitz ${obE(T.t)}">${[['eng', 'Eng', 'körpernah'], ['normal', 'Normal', 'wie gekauft'], ['locker', 'Locker', 'eine Nummer luftiger']].map(([k, t, u]) => `<button type="button" role="radio" aria-checked="${sitz === k}" class="${sitz === k ? 'an' : ''}" data-ob-teil="${teil}" data-ob-sitz="${k}"><b>${t}</b><small>${u}</small></button>`).join('')}</div>
+  </section>`;
+}
+const obTeileOk = teile => teile.every(t => (obGLaden()[t] || {}).g);
+
+/* ---------- 11teamsports ---------- */
+function obElfSeite(i, d){
+  const e = d.elf || {};
+  if(i === 0) return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/r-aufwaerm.webp')">
+      <span class="ob-kicker">11teamsports · Dein Vorteil</span>
+      <div class="ob-zahl"><b data-ob-zaehl="35">35</b><span>%</span></div>
+      <p class="ob-elf-gross">auf unsere Vereinskollektion im Clubshop.</p>
+      <div class="ob-zahl ob-zahl-klein"><b data-ob-zaehl="15">15</b><span>%</span><em>auf alles andere im Onlineshop, zum Beispiel Schuhe.</em></div>
+      <p class="ob-klein">Immer ein Nachlass pro Artikel, nicht zusammen. Und jeder Einkauf über deinen Zugang zählt für den Verein: Daraus bekommen wir Ausrüstung.</p></div>`;
+  if(i === 1) return `<div class="ob-elf-seite">
+      <span class="ob-kicker">Schritt 1 · Registrieren</span><h3>Kostenloses Konto</h3>
+      <div class="ob-handy" aria-hidden="true"><div class="ob-handy-in"><i></i><i></i><i class="kurz"></i><span>Registrieren</span></div></div>
+      <p>Leg dir ein kostenloses Konto bei 11teamsports an. Das geht auf 11teamsports.com oder in der App „House of Clubs“ für iPhone und Android.</p>
+      <a class="ob-btn ob-zweit" href="https://www.11teamsports.com/de-de/" target="_blank" rel="noopener noreferrer">11teamsports.com öffnen</a></div>`;
+  if(i === 2) return `<div class="ob-elf-seite">
+      <span class="ob-kicker">Schritt 2 · Mit dem SV/BSC verbinden</span><h3>Damit der Rabatt greift</h3>
+      ${e.link ? `<p>Neu bei 11teamsports? Dann über unseren Einladungslink, das verbindet dich gleich mit dem Verein.</p>
+        <a class="ob-btn primary ob-elf-link" href="${obE(e.link)}" target="_blank" rel="noopener noreferrer" data-ob-elflink>Mit dem SV/BSC verbinden</a>` : '<p>Den Einladungslink bekommst du von der Vereinsleitung.</p>'}
+      ${e.code ? `<p>Schon Kunde? Dann gib im Profil unseren Clubcode ein:</p>
+        <div class="ob-code"><b>${obE(e.code)}</b><button type="button" class="ob-mini" data-ob-kopie="${obE(e.code)}">Kopieren</button></div>` : e.link ? '' : '<p class="ob-klein">Den Clubcode bekommst du ebenfalls von der Leitung.</p>'}
+    </div>`;
+  return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/r-schuhe.webp')">
+      <span class="ob-kicker">Schritt 3 · Bestellen</span><h3>So bestellst du</h3>
+      <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li>Vereinskollektion: im Clubshop den SV/BSC über den Namen suchen.</li><li>Im Laden: Clubcode aus deinem Profil zeigen oder den Verein nennen.</li></ol>
+      <p class="ob-klein">Fragen zu Clubshop und App: <a href="mailto:digital@11teamsports.com">digital@11teamsports.com</a></p></div>`;
 }
 
 function obInhalt(s, d){
-  const vor = obVor(d.name);
+  const vor = obVor(d.name), K = obKLaden();
   if(s === 'start') return `<section class="ob-hero">
       <span class="ob-kicker">${obE(obTeamT(d.team))} · Saison 26/27</span>
-      <h2>Willkommen im Team${vor ? ',<br>' + obE(vor) : ''}.</h2>
-      <p>In zwei Minuten bist du startklar: deine Größen für den neuen adidas Squadra 25, die App, das Fit-Inn, deine Ansprechpartner und die Gruppen.</p>
-      <ol class="ob-liste"><li>Trikot und Anzug</li><li>App und Mitteilungen</li><li>Fit-Inn</li><li>Kontakte und Gruppen</li></ol>
+      <h2 class="ob-start-h"><span class="ob-fit-z"><span class="ob-fit">Willkommen</span></span><span class="ob-fit-z"><span class="ob-fit">im Team${vor ? ',' : '.'}</span></span>${vor ? `<span class="ob-fit-z ob-lime"><span class="ob-fit">${obE(vor)}.</span></span>` : ''}</h2>
+      <p>Wir machen dich in ein paar Minuten startklar: deine Ausstattung in den richtigen Größen, deine 35 % bei 11teamsports, deine Nummer und die Leute, die du kennen musst.</p>
+      <ol class="ob-liste"><li>Ausstattung in deinen Größen</li><li>11teamsports</li><li>Deine Nummer</li><li>App, Fit-Inn, Kontakte, Gruppen</li></ol>
     </section>${obNav(true, 'Los geht’s', false)}`;
-  if(s === 'trikot' || s === 'anzug'){
-    const anz = s === 'anzug', wert = anz ? (OB.anzug || d.anzug) : (OB.trikot || d.trikot);
+  if(s === 'koerper'){
+    const ok = K.figur && K.schuh;
     return `<section class="ob-konf">
-      <span class="ob-kicker">adidas Squadra 25 · ${anz ? 'Trainingsanzug' : 'Trikot'}</span>
-      <h2>${anz ? 'Deine Anzugsgröße' : 'Deine Trikotgröße'}</h2>
-      <div class="ob-buehne-shirt">${obShirt(anz ? 'anzug' : 'trikot', wert || 'M', OB.seite, obNach(d.name))}
-        <div class="ob-gross" aria-live="polite">${obE(wert || '?')}</div></div>
-      ${anz ? '' : `<button type="button" class="ob-dreh" data-ob-dreh>${OB.seite === 'hinten' ? 'Vorderseite zeigen' : 'Rückseite zeigen'}</button>`}
-      ${obGroessen(anz ? 'anzug' : 'trikot', wert)}
-      ${anz && (OB.trikot || d.trikot) && !wert ? `<button type="button" class="ob-dreh" data-ob-gleich>Gleiche Größe wie beim Trikot (${obE(OB.trikot || d.trikot)})</button>` : ''}
-      ${obFinder(anz)}
-      <p class="ob-klein">Liegst du zwischen zwei Größen, nimm die größere. Deine Größe geht nur an die Vereinsleitung für die Bestellung.</p>
-    </section>${obNav(!!wert)}`;
+      <span class="ob-kicker">Ausstattung · Schritt 1</span><h2>Einmal Maß nehmen</h2>
+      <p>Daraus schlagen wir dir Trikot, Präsentationsshirt und Jacke vor. Größe, Gewicht und Figur bleiben nur auf deinem Handy.</p>
+      <div class="ob-f-zwei">
+        <label class="ob-f-feld">Körpergröße in cm<input data-ob-k="cm" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 182" value="${obE(K.cm)}"></label>
+        <label class="ob-f-feld">Gewicht in kg<input data-ob-k="kg" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 80" value="${obE(K.kg)}"></label>
+      </div>
+      <h3 class="ob-h3">Welche Figur passt am ehesten?</h3>
+      <div class="ob-figuren" role="radiogroup" aria-label="Figur">${Object.keys(OB_FIGUR).map(f => `<button type="button" role="radio" aria-checked="${K.figur === f}" class="ob-fig${K.figur === f ? ' an' : ''}" data-ob-figur="${f}">${obFigurSvg(f)}<span>${OB_FIGUR[f].t}</span></button>`).join('')}</div>
+      <h3 class="ob-h3">Schuhgröße</h3>
+      <div class="ob-schuh"><button type="button" class="ob-chip" data-ob-schuh="-1" aria-label="Kleiner">−</button><output data-ob-schuhw aria-live="polite">${obE(String(K.schuh || '?').replace('.', ','))}</output><button type="button" class="ob-chip" data-ob-schuh="1" aria-label="Größer">+</button></div>
+      <p class="ob-klein">Halbe Größen gehen auch.</p>
+    </section>${obNav(ok)}`;
+  }
+  if(OB_TEILE[s]) return obTeilSchritt(s) + obNav(obTeileOk([s]));
+  if(s === 'elf') return `<section class="ob-elf">
+      <div class="ob-elf-bahn" data-ob-ei="${OB.ei}">${obElfSeite(OB.ei, d)}</div>
+      <div class="ob-elf-punkte" aria-hidden="true">${[0, 1, 2, 3].map(i => `<i class="${i === OB.ei ? 'an' : ''}"></i>`).join('')}</div>
+    </section>${obNav(true, OB.ei < 3 ? 'Weiter' : 'Verstanden')}`;
+  if(s === 'nummer'){
+    const a = d.angaben || {}, A = OB.a || (OB.a = { nummer: a.nummer || '', nummer2: a.nummer2 || '', wechsel: a.wechsel == null ? null : a.wechsel, verein_alt: a.verein_alt || '' });
+    const weg = OB.vergeben || [], belegt = n => n && weg.includes(+n);
+    return `<section class="ob-konf">
+      <span class="ob-kicker">Deine Nummer</span><h2>Welche Nummer willst du?</h2>
+      <div class="ob-teil ob-buehne3 ob-nr-buehne"><div class="ob-teil-bild">${(() => { const k = OB.farbe + '-n' + (A.nummer || ''), u = A.nummer && OB_R.fertig[k]; return u ? `<img src="${u}" alt="Dein Trikot mit Nummer ${obE(A.nummer)}" class="echt">` : `<img src="kit/foto-${OB.farbe === 'heim' ? 'heim' : 'ausw'}-hinten.webp" alt="" loading="lazy">`; })()}</div>
+        <div class="ob-gross-wrap"><span class="ob-gross-fit">${obE(A.nummer || '?')}</span></div></div>
+      <p>Die Nummer vergibt die Leitung. Sag uns deine Wunschnummer und eine zweite Wahl.</p>
+      <div class="ob-f-zwei">
+        <label class="ob-f-feld">Wunschnummer<input data-ob-a="nummer" inputmode="numeric" maxlength="2" placeholder="1 bis 99" value="${obE(A.nummer)}"></label>
+        <label class="ob-f-feld">Zweite Wahl<input data-ob-a="nummer2" inputmode="numeric" maxlength="2" placeholder="1 bis 99" value="${obE(A.nummer2)}"></label>
+      </div>
+      <p class="ob-nr-hinw" data-ob-nrh role="status">${belegt(A.nummer) ? 'Die ' + obE(A.nummer) + ' trägt laut Kader schon jemand. Nimm am besten eine zweite Wahl dazu.' : ''}</p>
+      ${weg.length ? `<div class="ob-vergeben"><small>Laut Kader schon vergeben</small><div>${weg.map(n => `<span>${n}</span>`).join('')}</div></div>` : ''}
+      <h3 class="ob-h3">Warst du zuletzt bei einem anderen Verein gemeldet?</h3>
+      <div class="ob-sitz ob-ja" role="radiogroup" aria-label="Vereinswechsel"><button type="button" role="radio" aria-checked="${A.wechsel === true}" class="${A.wechsel === true ? 'an' : ''}" data-ob-wechsel="1">Ja</button><button type="button" role="radio" aria-checked="${A.wechsel === false}" class="${A.wechsel === false ? 'an' : ''}" data-ob-wechsel="0">Nein</button></div>
+      ${A.wechsel === true ? `<label class="ob-f-feld ob-breit ob-text">Bei welchem Verein?<input data-ob-a="verein_alt" maxlength="80" autocomplete="off" placeholder="Name des Vereins" value="${obE(A.verein_alt)}"></label>
+        <p class="ob-klein">Den Antrag für deinen Spielerpass stellt unsere Vereinsleitung. Gib deinem alten Verein bitte Bescheid, dass du wechselst.</p>` : ''}
+    </section>${obNav(A.wechsel !== null && !(A.nummer && !/^([1-9]|[1-9][0-9])$/.test(A.nummer)))}`;
   }
   if(s === 'app') return `<section>
       <span class="ob-kicker">App</span><h2>Nichts mehr verpassen</h2>
@@ -616,14 +793,16 @@ function obInhalt(s, d){
   if(s === 'kontakte'){
     const k = d.kontakte || [];
     return `<section>
-      <span class="ob-kicker">Deine Ansprechpartner</span><h2>Wen du fragen kannst</h2>
-      ${k.length ? `<div class="ob-karten">${k.map(x => `<article class="ob-person">
-          <span class="ob-av" aria-hidden="true">${obE((x.name || '?').trim()[0] || '?')}</span>
-          <div><b>${obE(x.name)}</b><small>${obE(x.rolle || '')}</small></div>
+      <span class="ob-kicker">Deine Ansprechpartner</span><h2>Die Nummern, die du brauchst</h2>
+      <p>Speicher sie dir am besten gleich ein. In die Gruppen holen wir dich.</p>
+      ${k.length ? `<div class="ob-karten">${k.map((x, n) => `<article class="ob-person" style="--n:${n}">
+          <span class="ob-av" aria-hidden="true">${obE(String(x.name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join(''))}</span>
+          <div><b>${obE(x.name)}</b><small>${obE(x.rolle || '')}</small>${x.tel ? `<span class="ob-tel">${obE(x.tel)}</span>` : ''}</div>
           ${x.tel ? `<div class="ob-pk"><a class="ob-mini" href="tel:${obE(String(x.tel).replace(/[^0-9+]/g, ''))}">Anrufen</a>
             <a class="ob-mini" href="https://wa.me/${obE(obWa(x.tel))}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
         </article>`).join('')}</div>
-        ${k.some(x => x.tel) ? '<button type="button" class="ob-btn ob-zweit" data-ob-vcf>Alle ins Telefonbuch</button>' : ''}`
+        ${k.some(x => x.tel) ? `<div class="ob-kopier"><b>Zum Kopieren</b><pre data-ob-liste>${obE(obKontaktText(k))}</pre>
+          <div class="ob-aktion"><button type="button" class="ob-btn" data-ob-kopie-liste>Alle Nummern kopieren</button><button type="button" class="ob-btn ob-zweit" data-ob-vcf>Alle ins Telefonbuch</button></div></div>` : ''}`
         : '<p class="ob-klein">Die Vereinsleitung trägt deine Ansprechpartner gerade ein. Du findest sie später hier.</p>'}
     </section>${obNav(true)}`;
   }
@@ -637,18 +816,88 @@ function obInhalt(s, d){
           <div><b>${obE(x.titel)}</b>${x.text ? `<small>${obE(x.text)}</small>` : ''}</div>
           <a class="ob-mini${drin[i] ? '' : ' an'}" href="${obE(x.link)}" target="_blank" rel="noopener noreferrer" data-ob-gr-i="${i}">${drin[i] ? 'Geöffnet' : 'Beitreten'}</a>
         </article>`).join('')}</div>`
-        : '<p class="ob-klein">Den Link zur Gruppe bekommst du von deinem Trainer.</p>'}
+        : '<p class="ob-klein">In die Gruppen der Mannschaft holt dich die Vereinsleitung.</p>'}
     </section>${obNav(true)}`;
   }
+  const G = obGLaden(), a = d.angaben || {};
   return `<section class="ob-hero ob-ende">
       <div class="ob-konfetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i % 7) * 0.12}s;--r:${(i * 53) % 360}deg"></i>`).join('')}</div>
       <span class="ob-kicker">${obE(obTeamT(d.team))}</span>
       <h2 class="ob-bereit">Startklar.</h2>
-      <div class="ob-chips"><span>Trikot ${obE(d.trikot || OB.trikot || '?')}</span><span>Anzug ${obE(d.anzug || OB.anzug || '?')}</span></div>
+      <div class="ob-chips">${Object.keys(OB_TEILE).filter(t => G[t] && G[t].g).map(t => `<span>${obE(OB_TEILE[t].t)} ${obE(obGrT(G[t].g))}</span>`).join('')}${a.nummer ? `<span>Wunschnummer ${obE(a.nummer)}</span>` : ''}</div>
       <p>Wir sehen uns auf dem Platz${vor ? ', ' + obE(vor) : ''}.</p>
     </section><div class="ob-nav"><span></span><button type="button" class="ob-btn primary" data-ob-fertig>Zur App</button></div>`;
 }
+function obKontaktText(k){ return k.filter(x => x.tel).map(x => `${x.name}${x.rolle ? ' (' + x.rolle + ')' : ''}: ${x.tel}`).join('\n'); }
 
+async function obKopieren(text){ try{ await navigator.clipboard.writeText(text); if(typeof kToast === 'function') kToast('Kopiert'); return true; }catch(e){ if(typeof kToast === 'function') kToast('Kopieren ging nicht, bitte von Hand markieren.'); return false; } }
+
+/* Bilder aus dem Trikot-Creator (trikot3d.js, wie in Partnerflow und Kabine): echtes Squadra-25-Modell mit Wappen.
+   Schlüssel: heim-v, auswaerts-v (vorn, leicht gedreht), heim-h, auswaerts-h (Rücken mit Namen), weiss-v (Präsentationsshirt:
+   dasselbe Modell, im Gerät auf Weiß mit schwarzen Streifen umgefärbt), anzug-v (Präsentationsjacke). Bis es fertig ist,
+   steht das Foto da; ohne WebGL bleibt es beim Foto. */
+const OB_R = { fertig: {}, laeuft: null, v: null };
+async function obRBuehne(){
+  if(OB_R.v) return OB_R.v;
+  if(!window.TRIKOT3D) await new Promise((ok, nein) => { const s = document.createElement('script'); s.src = 'trikot3d.js'; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+  try{ await document.fonts.load('800 120px BarlowC'); }catch(e){}
+  const host = document.createElement('div'); host.setAttribute('aria-hidden', 'true'); host.inert = true;
+  host.style.cssText = 'position:fixed;left:-3000px;top:0;width:720px;height:900px;pointer-events:none;opacity:0'; document.body.appendChild(host);
+  const v = TRIKOT3D.buehne(host, { three: 'vendor/three.min.js', kit: 'kit/', schrift: 'BarlowC', marken: false, rahmen: false });
+  if(v.bereit) await v.bereit; return OB_R.v = v;
+}
+function obWeiss(cv){
+  const x = cv.getContext('2d'), img = x.getImageData(0, 0, cv.width, cv.height), d = img.data;
+  for(let i = 0; i < d.length; i += 4){
+    if(d[i + 3] < 8) continue; const r = d[i], g = d[i + 1], b = d[i + 2], lum = .3 * r + .59 * g + .11 * b;
+    if(b - Math.max(r, g) > 25){ const v = 205 + 47 * Math.min(1, Math.max(0, (lum - 40) / 110)); d[i] = d[i + 1] = v; d[i + 2] = v - 1; }
+    else if(Math.min(r, g, b) > 150){ const v = 28 + 60 * Math.min(1, (255 - lum) / 80); d[i] = d[i + 1] = d[i + 2] = v; }
+  }
+  x.putImageData(img, 0, 0); return cv;
+}
+async function obRender(key){
+  if(OB_R.fertig[key] !== undefined) return OB_R.fertig[key];
+  const vorher = OB_R.laeuft; let fertig; OB_R.laeuft = new Promise(r => fertig = r);
+  try{ await vorher; }catch(e){}
+  try{
+    if(OB_R.fertig[key] !== undefined) return OB_R.fertig[key];
+    const v = await obRBuehne(), [satz, seite] = key.split('-'), anzug = satz === 'anzug', art = anzug ? 'anzug' : satz === 'auswaerts' ? 'auswaerts' : 'heim';
+    const nr = /^n\d{1,2}$/.test(seite) ? seite.slice(1) : null, hinten = seite === 'h' || !!nr;
+    await v.setzen({ art, grund: anzug ? '#14161b' : art === 'auswaerts' ? '#ff8731' : '#2f5fd0', akzent: '#ffffff', belegung: {}, ohneNummer: !nr, nummer: nr || undefined, rueckname: hinten ? (obNach(OB.d && OB.d.name) || ' ') : undefined });
+    v.detail(null, true); v.fokus('gesamt', true); v.drehen(hinten ? 'hinten' : -.32, true);
+    let cv = await v.png({ breite: 480, hoehe: 600, ohneRahmen: true, grund: 'transparent' });
+    cv = obZuschnitt(cv); if(cv && satz === 'weiss') obWeiss(cv);
+    return OB_R.fertig[key] = cv ? cv.toDataURL('image/png') : null;
+  }catch(e){ return OB_R.fertig[key] = null; }
+  finally{ fertig(); }
+}
+async function obNummerBild(){
+  const n = OB.a && OB.a.nummer; if(!n || !/^([1-9]|[1-9][0-9])$/.test(n)) return;
+  const url = await obRender(OB.farbe + '-n' + n); if(!url || OB_SCHRITTE[OB.i] !== 'nummer' || OB.a.nummer !== n) return;
+  const img = document.querySelector('#obHub .ob-nr-buehne .ob-teil-bild img'); if(img){ img.src = url; img.className = 'echt neu3d'; }
+}
+/* Nach dem Zeichnen eines Größen-Schritts die 3D-Bilder nachladen und nur das Bild tauschen */
+async function obBilderNachladen(s){
+  const keys = s === 'trikot' ? [OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v')] : s === 'shirt' ? ['weiss-v'] : s === 'jacke' ? ['anzug-v'] : [];
+  for(const k of keys){
+    const url = await obRender(k); if(!url || OB_SCHRITTE[OB.i] !== s) continue;
+    const teil = k.startsWith('weiss') ? 'shirt' : k.startsWith('anzug') ? 'jacke' : 'trikot';
+    if(teil === 'trikot' && k !== OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v')) continue;
+    const img = document.querySelector(`#obHub .ob-teil[data-teil="${teil}"] .ob-teil-bild img`); if(img && img.src !== url){ img.src = url; img.className = 'echt neu3d'; }
+  }
+}
+/* Durchsichtige Ränder abschneiden wie in kabine.js; leeres Bild heißt: 3D ging nicht */
+function obZuschnitt(cv){
+  try{
+    const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for(let y = 0; y < h; y += 2) for(let x = 0; x < w; x += 2) if(d[(y * w + x) * 4 + 3] > 24){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+    if(x1 < 0 || (x1 - x0) < w * .2) return null;
+    x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4);
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(cv, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
+  }catch(e){ return null; }
+}
 async function obPushZeigen(h){
   const box = h.querySelector('[data-ob-push]'), an = h.querySelector('[data-ob-pushan]'); if(!box) return;
   let st = 'unknown'; try{ if(typeof svPushState === 'function') st = await svPushState(); }catch(e){}
