@@ -14,8 +14,8 @@ const merken = () => { try { localStorage.setItem(MERK, JSON.stringify({ trikot:
 
 const szenen = () => [...document.querySelectorAll('#antrag .kb-sz')];
 let i = 0;
-function film(an){ const v = $('kbFilm'); if (!v) return; try { if (an && !ruhig) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); } catch (e) {} }
-function bg(name){ body.dataset.bg = name; film(name === 'bank'); }
+function film(an, id){ const v = $(id || 'kbFilm'); if (!v) return; try { if (an && !ruhig) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); } catch (e) {} }
+function bg(name){ body.dataset.bg = name; film(name === 'bank'); film(name === 'holz', 'kbRaum'); }
 function fortschritt(){
   const n = szenen().length - 1, f = $('kbFort'), s = $('kbSchritt');
   if (f) f.style.width = Math.round(Math.max(0, i) / n * 100) + '%';
