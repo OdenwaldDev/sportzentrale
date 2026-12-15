@@ -512,6 +512,59 @@ function obGroessen(feld, wert){
     `<button type="button" role="radio" aria-checked="${g === wert}" class="ob-chip${g === wert ? ' an' : ''}" data-ob-gr="${g}">${g}</button>`).join('')}</div>`;
 }
 
+/* Größenrechner wie im Sweater-Drop: adidas Größentabelle Herren-Oberteile (adidas.de, Stand 12/2026), 4XL aus der Tall-Tabelle. Alles bleibt im Gerät. */
+const OB_GT = [
+  { g: 'XS', a: 83, b: 86, t: '71 bis 74', h: '82 bis 85' },
+  { g: 'S', a: 87, b: 92, t: '75 bis 80', h: '86 bis 91' },
+  { g: 'M', a: 93, b: 100, t: '81 bis 88', h: '92 bis 99' },
+  { g: 'L', a: 101, b: 108, t: '89 bis 96', h: '100 bis 107' },
+  { g: 'XL', a: 109, b: 118, t: '97 bis 106', h: '108 bis 116' },
+  { g: '2XL', a: 119, b: 130, t: '107 bis 119', h: '117 bis 125' },
+  { g: '3XL', a: 131, b: 142, t: '120 bis 132', h: '126 bis 135' },
+  { g: '4XL', a: 143, b: 154, t: '133 bis 145', h: '136 bis 145' }
+];
+function obRechnen(cm, kg, statur, locker){
+  const GT = OB_GT, brust = Math.round(60 + 0.52 * kg - 0.12 * (cm - 178) + statur);
+  let i = 0; while(i < GT.length - 1 && brust > GT[i].b + 0.5) i++;
+  let t = 'Geschätzter Brustumfang: rund ' + brust + ' cm. ';
+  if(brust < GT[0].a - 2) t += 'Das liegt unter Größe XS. XS ist die kleinste Größe und sitzt bei dir eher locker.';
+  else if(brust > GT[GT.length - 1].b + 1) t += '4XL ist die größte Größe und kann bei dir eng sitzen. Sprich am besten kurz mit der Leitung.';
+  else {
+    t += 'Bei adidas ist das Größe ' + GT[i].g + ' (' + GT[i].a + ' bis ' + GT[i].b + ' cm).';
+    if(!locker && i < GT.length - 1 && brust >= GT[i].b - 1) t += ' Du liegst nah an ' + GT[i + 1].g + '. Wenn du unsicher bist, nimm die größere.';
+  }
+  if(locker){
+    if(i < GT.length - 1){ i++; t += ' Für den lockeren Sitz eine Nummer größer: ' + GT[i].g + '.'; }
+    else t += ' Größer als 4XL gibt es nicht.';
+  }
+  if(cm > 189) t += ' Ab 1,90 m führt adidas eigene Langgrößen. Schreib das am besten der Leitung dazu.';
+  return { g: GT[i].g, text: t };
+}
+function obFinder(anz){
+  const f = OB.f || (OB.f = { cm: '', kg: '', statur: '0', sitz: '0', offen: false }), r = OB.fErg;
+  const chip = (name, wert, txt) => `<label><input type="radio" name="${name}" value="${wert}"${String(f[name]) === wert ? ' checked' : ''}><span>${txt}</span></label>`;
+  const empf = r && r.anz === anz ? r : null;
+  return `<details class="ob-finder"${f.offen ? ' open' : ''} data-ob-finder>
+    <summary>Welche Größe passt mir?</summary>
+    <div class="ob-f-in">
+      <div class="ob-f-zwei">
+        <label class="ob-f-feld">Körpergröße in cm<input data-ob-f="cm" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 180" value="${obE(f.cm)}"></label>
+        <label class="ob-f-feld">Gewicht in kg<input data-ob-f="kg" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="z. B. 78" value="${obE(f.kg)}"></label>
+      </div>
+      <fieldset class="ob-f-wahl"><legend>Statur</legend><div class="ob-f-chips">${chip('statur', '-2', 'Schlank')}${chip('statur', '0', 'Normal')}${chip('statur', '3', 'Sportlich')}${chip('statur', '2', 'Kräftig')}</div></fieldset>
+      <fieldset class="ob-f-wahl"><legend>So soll ${anz ? 'er' : 'es'} sitzen</legend><div class="ob-f-chips">${chip('sitz', '0', 'Normal')}${chip('sitz', '1', 'Locker')}</div></fieldset>
+      <button type="button" class="ob-btn ob-f-knopf" data-ob-rechnen>Größe berechnen</button>
+      <p class="ob-f-meld" role="status" aria-live="polite">${obE(OB.fMeld || '')}</p>
+      ${empf ? `<div class="ob-f-erg"><span class="ob-kicker">Unsere Empfehlung</span><b>${obE(empf.g)}</b><p>${obE(empf.text)}</p>
+        <button type="button" class="ob-btn" data-ob-nimm="${obE(empf.g)}">Größe ${obE(empf.g)} übernehmen</button></div>` : ''}
+      <p class="ob-klein">Der Rechner schätzt deinen Brustumfang aus Größe, Gewicht und Statur. Am genauesten ist das Maßband: an der breitesten Stelle der Brust messen.${anz ? ' Für die Hose zählt der Taillenumfang.' : ''}</p>
+      <div class="ob-f-tab"><table><caption>adidas Herren, Körpermaße in cm</caption>
+        <thead><tr><th scope="col">Größe</th><th scope="col">Brust</th><th scope="col">Taille</th><th scope="col">Hüfte</th></tr></thead>
+        <tbody>${OB_GT.map(x => `<tr class="${empf && empf.g === x.g ? 'an' : ''}"><th scope="row">${x.g}</th><td>${x.a} bis ${x.b}</td><td>${x.t}</td><td>${x.h}</td></tr>`).join('')}</tbody></table></div>
+      <p class="ob-klein">Der Squadra 25 ist gerade geschnitten (Regular Fit). Maße laut adidas Größentabelle für Herren-Oberteile, 4XL laut adidas Langgrößen.</p>
+    </div></details>`;
+}
+
 function obInhalt(s, d){
   const vor = obVor(d.name);
   if(s === 'start') return `<section class="ob-hero">
@@ -530,6 +583,7 @@ function obInhalt(s, d){
       ${anz ? '' : `<button type="button" class="ob-dreh" data-ob-dreh>${OB.seite === 'hinten' ? 'Vorderseite zeigen' : 'Rückseite zeigen'}</button>`}
       ${obGroessen(anz ? 'anzug' : 'trikot', wert)}
       ${anz && (OB.trikot || d.trikot) && !wert ? `<button type="button" class="ob-dreh" data-ob-gleich>Gleiche Größe wie beim Trikot (${obE(OB.trikot || d.trikot)})</button>` : ''}
+      ${obFinder(anz)}
       <p class="ob-klein">Liegst du zwischen zwei Größen, nimm die größere. Deine Größe geht nur an die Vereinsleitung für die Bestellung.</p>
     </section>${obNav(!!wert)}`;
   }
