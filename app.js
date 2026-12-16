@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.330', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.331', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19203,6 +19203,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.331',v:'0.99.331',datum:'2026-12-16',titel:'Rückennummern: unser Kader zählt',kurz:'In „Meine Mannschaft“ gelten die Nummern aus unserem Kader. Keine Nummer steht mehr doppelt.',punkte:[{t:'Nur wer bei uns noch nicht im Kader steht, bekommt die Nummer aus FuPa.'}]},
   {id:'0.99.330',v:'0.99.330',datum:'2026-12-16',titel:'Rückennummern für Neuzugänge',kurz:'Neue Spieler sehen ihre Rückennummer jetzt auch in „Meine Mannschaft“.',punkte:[{t:'Die Nummer gilt, sobald die Leitung sie im Kader eingetragen hat.'}]},
   {id:'0.99.329',v:'0.99.329',datum:'2026-12-16',titel:'Spielerstart: 11teamsports verbinden',kurz:'Ein Tipp verbindet dein 11teamsports-Konto mit dem SV/BSC. Der Clubcode steht daneben zum Kopieren.',punkte:[{t:'Der Code steht groß auf einem Ticket. Antippen kopiert ihn, die App zeigt dir kurz „Kopiert“.'},{t:'Von Hand geht es in drei Schritten: einloggen, „Club beitreten“, Code einfügen.'}]},
   {id:'0.99.328',v:'0.99.328',datum:'2026-12-16',titel:'Fit-Inn: Kurs',kurz:'Beim Athletikkurs ist „Ich bin dabei“ jetzt immer der hervorgehobene Knopf.',punkte:[{t:'Deine Antwort erkennst du am Haken.'}]},
