@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.330',v:'0.99.330',datum:'2026-12-16',titel:'Rückennummern für Neuzugänge',kurz:'Neue Spieler sehen ihre Rückennummer jetzt auch in „Meine Mannschaft“.',punkte:[{t:'Die Nummer gilt, sobald die Leitung sie im Kader eingetragen hat.'}]},
   {id:'0.99.329',v:'0.99.329',datum:'2026-12-16',titel:'Spielerstart: 11teamsports verbinden',kurz:'Ein Tipp verbindet dein 11teamsports-Konto mit dem SV/BSC. Der Clubcode steht daneben zum Kopieren.',punkte:[{t:'Der Code steht groß auf einem Ticket. Antippen kopiert ihn, die App zeigt dir kurz „Kopiert“.'},{t:'Von Hand geht es in drei Schritten: einloggen, „Club beitreten“, Code einfügen.'}]},
   {id:'0.99.328',v:'0.99.328',datum:'2026-12-16',titel:'Fit-Inn: Kurs',kurz:'Beim Athletikkurs ist „Ich bin dabei“ jetzt immer der hervorgehobene Knopf.',punkte:[{t:'Deine Antwort erkennst du am Haken.'}]},
   {id:'0.99.327',v:'0.99.327',datum:'2026-12-16',titel:'Deine Startseite',kurz:'Unter Orga findest du deine Termine und Aufgaben. Fit-Inn und Laufchallenge stehen bei Gesundheit.',punkte:[{t:'Die App lädt Programm und Daten parallel. Bei der Laufchallenge siehst du die Kilometer schon, während die Rangliste lädt.'}]},
