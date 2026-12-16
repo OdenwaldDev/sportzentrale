@@ -94,7 +94,7 @@ function min153StartKarte(){
   let k = document.getElementById('minStart');
   if(!svMinimal()){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'minStart'; k.className = 'card'; k.setAttribute('aria-label', 'Gerade steht nichts an'); home.appendChild(k); }
-  const etwas = HZ_SICHT.spielermin.a.some(min153Sichtbar);
+  const etwas = HZ_SICHT.spielermin.a.some(id=>id!=='p696entry'&&id!=='fiHome'&&min153Sichtbar(id));
   const mitTeam = typeof mt100Darf === 'function' && mt100Darf();
   k.setAttribute('aria-label', etwas ? 'Meine Mannschaft' : 'Gerade steht nichts an');
   k.hidden = etwas && !mitTeam;

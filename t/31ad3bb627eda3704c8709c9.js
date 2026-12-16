@@ -481,7 +481,9 @@
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
     }
   }
-  async function home(){
+  // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.
+  let emptyHome=null,homeRequest=0,homeRequestRole='';
+  async function home(automatic=false){
     const uid=me(),host=document.getElementById('panel-home');
     let el=host?.querySelector('#p696entry, #p696verwaltung');
     const remove=()=>{el?.remove();el=null;homeModel=null;};
@@ -489,7 +491,13 @@
        (el.dataset.end&&Date.parse(el.dataset.end)<=Date.now())))remove();
     if(!uid||!host)return;
     if(uid===homeUid&&Date.now()-homeAt<60000&&el)return;
-    if(queuedHome===uid)return;
+    const requestedRole=role();
+    if(automatic&&!el&&emptyHome?.uid===uid&&emptyHome.role===requestedRole&&Date.now()<emptyHome.until)return;
+    if(queuedHome===uid&&homeRequestRole===requestedRole)return;
+    if(!navigator.onLine)return;
+    const generation=++homeRequest;
+    homeRequestRole=requestedRole;emptyHome=null;
+    const valid=()=>generation===homeRequest&&uid===me()&&role()===requestedRole&&navigator.onLine;
     const show=x=>{
       if(uid!==me())return;
       const manage=role()==='admin'&&x?.admin===true;
@@ -500,13 +508,21 @@
       el.id=banner?'p696entry':'p696verwaltung';
       el.className=banner?'card p696-entry':'card';
       el.dataset.end=banner?x.ende:'';
+      const prev=homeModel;
       homeModel=banner?x:null;
+      // Bei unveränderter Teilnahme den Fokus und den vorhandenen Inhalt erhalten.
+      if(banner&&prev&&prev.id===x.id&&el.dataset.challenge===x.id&&
+         ['admin','name','darf','teilnahme','mitglied_seit','jugendschutz'].every(k=>prev[k]===x[k])){
+        const total=el.querySelector('.p696-teamzahl');
+        if(total&&JSON.stringify(prev.stand)!==JSON.stringify(x.stand))total.innerHTML=teamZahl(x.stand);
+        farbe(el,x.stand);teamTicker();return;
+      }
       if(banner){
         el.dataset.challenge=x.id;
         el.innerHTML='<div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
           action('los',manage||x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
         el.querySelector('[data-go="los"]').onclick=()=>open(x.id);
-        gemeinsamAnsicht(el,'home',x,recheckHome);
+        if(x.admin||x.teilnahme&&!x.jugendschutz)el.querySelector('[data-gemeinsam-slot]').setAttribute('aria-busy','true');
         el.onclick=event=>{
           if(!event.target.closest('button,a,input,label,textarea,select,summary')&&!window.getSelection()?.toString())void open(x.id);
         };
@@ -527,31 +543,46 @@
     try{
       if(navigator.onLine){
         const latest=await rpc('p696_stand',{c:null});
-        if(uid!==me()||queuedHome!==uid)return;
+        if(!valid())return;
+        let social;
         if(latest?.id&&(latest.darf&&role()==='spieler'||latest.admin===true&&role()==='admin')){
-          [latest.stand]=await Promise.all([rpc('p696_teamstand',{c:latest.id}).catch(()=>null),gemeinsamLaden(latest).catch(()=>{})]);
-          if(uid!==me()||queuedHome!==uid)return;
+          const team=rpc('p696_teamstand',{c:latest.id}).catch(()=>null);
+          if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
+          latest.stand=await team;
+          if(!valid())return;
         }
         show(latest);
+        if(el&&homeModel===latest){
+          delete el.dataset.ranks;
+          if(!social&&host.dataset.bereich==='gesundheit')social=gemeinsamLaden(latest).catch(()=>{});
+          if(!social)el.dataset.ranks='pending';
+        }
+        if(!latest?.id)emptyHome={uid,role:requestedRole,until:Date.now()+15000};
+        // Die Platzierung im Team darf das erste Bild nicht blockieren.
+        const finishSocial=social?.then(()=>{
+          if(!valid()||!el?.isConnected||homeModel!==latest)return;
+          gemeinsamAnsicht(el,'home',latest,recheckHome);
+          el.querySelector('[data-gemeinsam-slot]')?.removeAttribute('aria-busy');
+        });
         const apply=async(id,stand)=>{
-          if(uid!==me()||queuedHome!==uid)return;
+          if(!valid())return;
           const current=d?.id===id&&dlg?.open&&viewOwner===uid;
           const changed=current&&(!!stand?.darf!==!!d.darf||!!stand?.teilnahme!==!!d.teilnahme||stand?.mitglied_seit!==d.mitglied_seit);
           await reconcileStand(uid,id,stand);
           if(changed&&uid===me()&&dlg.open&&d?.id===id)await refresh(id);
         };
-        const current=()=>uid===me()&&queuedHome===uid;
-        await reconcileLookup(uid,null,latest,current,apply);
+        const current=valid;
+        await Promise.all([reconcileLookup(uid,null,latest,current,apply),finishSocial]);
         if(current())void syncWatch(latest).catch(()=>{});
       }
     }
-    catch(e){homeAt=0;if(uid===me())remove();}finally{if(queuedHome===uid)queuedHome=null;}
+    catch(e){if(valid()){homeAt=0;remove();}}finally{if(generation===homeRequest)queuedHome=null;}
   }
   async function logout(uid){
     if(!uid)return;
     stopLesefeed();preview?.close();
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));localStorage.removeItem(setupKey(uid,id));}catch(e){}}
-    forgetStand(uid);if(queuedHome===uid)queuedHome=null;
+    forgetStand(uid);if(queuedHome===uid){homeRequest++;queuedHome=null;}emptyHome=null;
     if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
     if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop(true);
     const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();
@@ -586,11 +617,15 @@
     }
     const b=HZ_SICHT.leitung?.b;if(b&&!b.includes('p696verwaltung'))b.push('p696verwaltung');
   }
-  const recheckHome=()=>{homeAt=0;void home();};
+  const recheckHome=()=>{
+    homeAt=0;emptyHome=null;
+    if(!navigator.onLine){homeRequest++;queuedHome=null;}
+    return home();
+  };
   window.addEventListener('offline',recheckHome);
   window.addEventListener('online',recheckHome);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){recheckHome();void liveKilometer();}});
-  if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home();return r;};}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){void recheckHome();if(dlg?.open)void liveKilometer(true);}});
+  if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
   if(location.hash==='#project696')setTimeout(()=>open(),0);
   return {open,home,logout};
 })();

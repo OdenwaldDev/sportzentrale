@@ -1061,12 +1061,20 @@ async function loadAndStart(){
   if(await fitStart(fitStartZiel))return;
   bestandLaedt=true;
   loading('Daten werden vorbereitet …');
-  const {data:{session}}=await sb.auth.getSession();
-  let cached=await IDB.get('dataset'), ver=null, ds=null;
-  if(!SV.offline){ try{ const {data,error}=await sb.rpc('dataset_version'); if(error)throw error; ver=data; }catch(e){ if(!isNet(e))throw e; SV.offline=true; } }
+  // App-Code schon während der Datenprüfung übertragen. Ausführen erst nach Freigabe wie bisher.
+  const appUrl='app.js?v='+encodeURIComponent(CFG.build||'');
+  if(!SV.offline&&!document.querySelector('link[data-sv-start]')){
+    const link=document.createElement('link');
+    link.rel='preload';link.as='script';link.href=appUrl;link.dataset.svStart='1';
+    document.head.appendChild(link);
+  }
+  const [{data:{session}},local]=await Promise.all([sb.auth.getSession(),IDB.get('dataset')]);
+  let cached=local, ver=null, ds=null;
   // 0.99.23: Spieler und Helfer bekommen den Datenbestand (Kader, Scouting, Bewertungen) nicht. Ein früher gespeicherter Stand wird verworfen.
   const ohneBestand=['spieler','helfer'].includes((SV.profile&&SV.profile.role)||'');
   if(ohneBestand&&cached){ try{ await IDB.clear(); }catch(e){} cached=null; }
+  // Ohne nutzbare lokale Kopie kann ein Versionsvergleich keinen Download ersparen.
+  if(cached?.version&&!SV.offline){ try{ const {data,error}=await sb.rpc('dataset_version'); if(error)throw error; ver=data; }catch(e){ if(!isNet(e))throw e; SV.offline=true; } }
   if(cached&&cached.version&&(SV.offline||cached.version===ver)){ ds=cached; }
   else if(!SV.offline&&session){
     try{ ds=await fetchDataset(session.access_token); await IDB.set('dataset',ds); }
@@ -1082,7 +1090,7 @@ async function loadAndStart(){
   loading('App wird gestartet …',100);
   document.body.classList.add('role-'+SV.profile.role);
   if(!(SV.profile.role==='admin'||SV.profile.role==='vorstand'||SV.profile.role==='planer'||SV.profile.role==='trainer'))document.body.classList.add('ro');
-  const s=document.createElement('script'); s.src='app.js?v='+encodeURIComponent(CFG.build||'');
+  const s=document.createElement('script'); s.src=appUrl;
   s.onload=()=>{ document.body.classList.remove('gated'); gate.classList.add('done'); SV.webUpdate?.gestartet(); setTimeout(()=>{ gate.style.display='none'; },600); };
   s.onerror=()=>{ viewLogin('Die App konnte nicht geladen werden. Bitte neu laden.','err'); };
   document.body.appendChild(s);

@@ -238,6 +238,36 @@ function hzTitel(home, z, text, ruhig){ let t = home.querySelector(':scope > .hz
   if(!t){ t = document.createElement('h2'); t.className = 'hz-k'; t.dataset.hz = z; }
   if(t.textContent !== text) t.textContent = text; t.classList.toggle('ruhig', !!ruhig); return t; }
 
+// Filtert nur bereits freigegebene Karten. Die Leitung behält ihre Verwaltungsaufgaben in Orga.
+function hzBereiche(home,hello,plan){
+  const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
+  const minimal=plan.k==='spielermin';
+  const uid=typeof SVU!=='undefined'&&SVU?.id;
+  let row=hello.querySelector('.hz-bereiche');
+  if(!uid||(!fitness.length&&!minimal&&plan.k!=='spieler')){
+    row?.remove();delete home.dataset.bereich;return;
+  }
+  if(HZ.bereichUid!==uid){HZ.bereichUid=uid;home.dataset.bereich='orga';}
+  if(!home.dataset.bereich)home.dataset.bereich='orga';
+  if(!row){
+    row=document.createElement('div');row.className='hz-bereiche';
+    row.innerHTML='<div class="hz-switch" role="group" aria-label="Meine Startseite">'+
+      '<button type="button" data-bereich="orga"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>Orga</button>'+
+      '<button type="button" data-bereich="gesundheit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11C0 4 8 1 12 7c4-6 12-3 9 4m-16 4 7 6 7-6M2 12h6l2-3 3 7 2-4h7"/></svg>Gesundheit</button></div>'+
+      '<div class="hz-fit"><button type="button">Fit-Inn öffnen →</button><span>Aktuell gibt es hier keine weiteren Angebote.</span></div>';
+    row.querySelector('.hz-fit button').onclick=()=>{if(typeof svMinimal==='function'&&svMinimal())goTab('fitinn');};
+    row.querySelectorAll('[data-bereich]').forEach(btn=>btn.onclick=()=>{
+      if(home.dataset.bereich===btn.dataset.bereich)return;
+      home.dataset.bereich=btn.dataset.bereich;
+      hzOrdnen();
+      if(home.dataset.bereich==='gesundheit')window.dispatchEvent(new Event('sv-health-open'));
+    });
+    hello.append(row);
+  }
+  row.querySelectorAll('[data-bereich]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.bereich===home.dataset.bereich)));
+  row.querySelector('.hz-fit button').hidden=!minimal||fitness.includes('fiHome');
+  row.querySelector('.hz-fit span').hidden=fitness.length>0||minimal;
+}
 function hzOrdnen(){ const home = document.getElementById('panel-home'), hello = document.getElementById('svHeute') && document.getElementById('svHello'); if(!home || !hello || hello.parentNode !== home || HZ.laeuft) return;
   HZ.laeuft = true; if(HZ.beob) HZ.beob.disconnect();
   try{ const P = hzPlan(); HZ.k = P.k; HZ.scout = !!P.scout; home.dataset.hz = P.k + (P.scout ? ' scout' : '');
@@ -256,7 +286,9 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     // Karten, die hier noch niemand kennt, bleiben sichtbar: unter „Im Blick“
     const fremd = kinder.filter(x => x.id && !bekannt.has(x) && !weg.has(x.id) && !HZ_LISTEN.includes(x.id) && x.id !== 'hzAnp' && !x.classList.contains('hz-k'));
     const listen = kinder.filter(x => !bekannt.has(x) && !fremd.includes(x) && !x.classList.contains('hz-k') && x.id !== 'hzAnp');   // Scouting-Listen und ihre Überschriften in ihrer Reihenfolge
-    const hatA = A.some(hzDa), hatB = B.some(hzDa), hatD = D.concat(fremd).some(hzDa);
+    hzBereiche(home,hello,P);
+    const orga=x=>hzDa(x)&&x.id!=='fiHome'&&x.id!=='p696entry';
+    const hatA = A.some(orga), hatB = B.some(orga), hatD = D.concat(fremd).some(orga);
     const folge = [hello, trainer, hatA || !trainer ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
     home.querySelectorAll(':scope > .hz-k').forEach(t => { if(!folge.includes(t)) t.remove(); });
     // Nur umhängen, was nicht an seinem Platz steht: Wer gerade in einer Karte tippt, behält so fast immer seinen Platz. Geht der Fokus doch verloren, kommt er zurück.

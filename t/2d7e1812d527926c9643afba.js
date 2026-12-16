@@ -1133,14 +1133,14 @@ const P696 = (() => {
     wrapper.innerHTML=html;gemeinsamBinden(host,stand,callback);
   }
   let teamTimer=0,teamAbfrage=false;
-  async function liveKilometer(){
+  async function liveKilometer(dialogOnly=false){
     if(teamAbfrage||document.hidden||!navigator.onLine)return;
     const uid=me(),entry=document.getElementById('p696entry');
     if(entry?.dataset.end&&Date.parse(entry.dataset.end)<=Date.now())entry.remove();
-    const banner=uid&&entry?.isConnected&&entry.dataset.owner===uid&&entry.offsetWidth?entry:null;
+    const banner=!dialogOnly&&queuedHome!==uid&&uid&&entry?.isConnected&&entry.dataset.owner===uid&&entry.offsetWidth?entry:null;
     const club=uid&&dlg?.open&&viewOwner===uid&&(tab==='team'||tab==='lauf'&&T.state().active)&&!offline&&(d?.darf||d?.admin)?d:null;
     const ids=new Set([banner?.dataset.challenge,club?.id].filter(Boolean));
-    if(!ids.size){clearInterval(teamTimer);teamTimer=0;return;}
+    if(!ids.size){if(dialogOnly||queuedHome===uid)return;clearInterval(teamTimer);teamTimer=0;return;}
     teamAbfrage=true;
     try{
       for(const id of ids){
@@ -1149,8 +1149,10 @@ const P696 = (() => {
         if(me()!==uid||!navigator.onLine)return;
         if(!stand){if(banner?.dataset.challenge===id)banner.remove();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
         if(!Number.isFinite(stand.meter)||!(stand.ziel>0))continue;
-        if(banner?.isConnected&&banner.dataset.challenge===id){
-          const n=banner.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(banner,stand);
+        if(banner?.isConnected&&banner.dataset.challenge===id&&queuedHome!==uid&&banner.dataset.role===role()){
+          const n=banner.querySelector('.p696-teamzahl');if(n&&JSON.stringify(homeModel?.stand)!==JSON.stringify(stand))n.innerHTML=teamZahl(stand);
+          if(homeModel)homeModel.stand=stand;
+          farbe(banner,stand);
           if(model)gemeinsamAnsicht(banner,'home',model,recheckHome);
         }
         if(club?.id===id&&dlg?.open&&d===club&&viewOwner===uid){
@@ -1162,6 +1164,21 @@ const P696 = (() => {
       }
     }catch(e){/* Beim nächsten Abruf erneut versuchen. */}finally{teamAbfrage=false;}
   }
+  window.addEventListener('sv-health-open',()=>{
+    const entry=document.getElementById('p696entry');
+    if(entry?.dataset.owner!==me()||entry.dataset.role!==role())return;
+    teamTicker();
+    if(Date.now()-homeAt>15000){void recheckHome();return;}
+    if(entry.dataset.ranks==='pending'&&homeModel){
+      delete entry.dataset.ranks;
+      const model=homeModel,owner=me();
+      void gemeinsamLaden(model).then(()=>{
+        if(owner!==me()||!entry.isConnected||entry.dataset.role!==role()||homeModel!==model||!navigator.onLine)return;
+        gemeinsamAnsicht(entry,'home',model,recheckHome);
+        entry.querySelector('[data-gemeinsam-slot]')?.removeAttribute('aria-busy');
+      });
+    }
+  });
   function teamTicker(){if(!teamTimer)teamTimer=setInterval(liveKilometer,15000);}
   function teamWeg(stand){
     if(!stand)return '';
