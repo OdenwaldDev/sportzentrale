@@ -714,6 +714,7 @@ async function fiLaden(neu){
   const sb = fiSb(); if(!sb) return null;
   if(!neu && FI.d && Date.now() - FI.am < 60000) return FI.d;
   try{ const { data, error } = await sb.rpc('fitinn_stand'); if(error) throw error; FI.d = data; FI.am = Date.now(); }catch(e){ FI.d = null; }
+  try{ const { data, error } = await sb.rpc('fitinn_plan'); FI.p = error ? null : data; }catch(e){ FI.p = null; }
   return FI.d;
 }
 const FI_STAND = {
@@ -841,7 +842,7 @@ function fiUmfrageAnstossen(d){
 function fiKarteSpieler(home, d){
   let k = document.getElementById('fiHome'); const t = d && d.teilnahme;
   const wahl=d?.terminwahl&&Object.values(d.terminwahl).some(e=>e.offen)&&t&&['spieler','verein','aktiv'].includes(t.status);
-  const zeigen = d && d.offen && d.darf && (wahl || !t || ['spieler', 'verein'].includes(t.status) || (t.status === 'aktiv' && Date.now() - new Date(t.fitinn_am || 0) < 21 * 864e5)
+  const zeigen = d && d.offen && d.darf && (wahl || !t || ['spieler', 'verein'].includes(t.status) || (t.status === 'aktiv' && (fiPlanDa() || Date.now() - new Date(t.fitinn_am || 0) < 21 * 864e5))
     || (['abgelehnt', 'zurueck'].includes(t.status) && Date.now() - new Date(t.spieler_am || 0) < 7 * 864e5));
   if(!zeigen){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'fiHome'; k.className = 'card fi-karte'; k.setAttribute('aria-label', 'Fit-Inn'); home.appendChild(k); }
@@ -854,15 +855,16 @@ function fiKarteSpieler(home, d){
        <div class="btnrow"><button type="button" class="btn" data-fi-an>Jetzt anmelden</button></div>`
     : `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h3></div>
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
-       ${fiSchritte(t.status)}<div class="btnrow"><button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
+       ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status)}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(d?.terminwahl);
   const letzter=d?.terminwahl?.einweisung?.fehlt?'die Einweisung am Dienstag':'den Athletikkurs am Donnerstag';
   const aufforderung=fehlt===2?'Wähle deine Uhrzeit für die Einweisung und sag, ob du zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
-  const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button><button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
+  const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
     const w=k.querySelector('[data-fi-termine]');if(w)w.onclick=async()=>{const aktuell=await fiLaden(true);if(aktuell?.terminwahl)fiUmfrage(aktuell);else fiStatus();};
     const a = k.querySelector('[data-fi-an]'); if(a) a.onclick = () => fiAnmelden();
-    const s = k.querySelector('[data-fi-st]'); if(s) s.onclick = () => fiStatus(); }
+    const s = k.querySelector('[data-fi-st]'); if(s) s.onclick = () => fiStatus();
+    const pb = k.querySelector('[data-fi-plan]'); if(pb) pb.onclick = () => fiPlanBlatt(); }
   if(wahl)fiUmfrageAnstossen(d);
 }
 function fiSchritte(st){

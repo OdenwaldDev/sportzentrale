@@ -9,7 +9,7 @@ async function snZeichnen(B, m, sid, ed){
   B.innerHTML = `<h4 class="svt-h4">Notizen${sid ? '' : ' zur Mannschaft'}</h4>
     ${d.schreiben || edN ? snFormHtml(m, !sid, edN) : ''}
     <div class="sn-liste">${L.map(n => snZeile(n, m)).join('') || `<p class="note">${d.schreiben ? 'Noch keine Notizen.' : 'Für dich sind hier keine Notizen freigegeben.'}</p>`}</div>
-    <p class="note sn-recht">Spieler und Eltern sehen Notizen nie. Bitte sachlich bleiben und nichts zur Gesundheit notieren.</p>`;
+    <p class="note sn-recht">Spieler und Eltern sehen Notizen nie. Notizen ans Trainerteam lesen auch die Admins der Abteilung, „Nur ich“ bleibt bei dir. Bitte sachlich bleiben und nichts zur Gesundheit notieren.</p>`;
   const F = B.querySelector('.sn-form');
   if(F){ let s = edN ? edN.sicht : SN.sicht;
     F.querySelectorAll('[data-sn-s]').forEach(k => k.onclick = () => { s = k.dataset.snS; F.querySelectorAll('[data-sn-s]').forEach(x => { x.classList.toggle('on', x === k); x.setAttribute('aria-checked', x === k); });

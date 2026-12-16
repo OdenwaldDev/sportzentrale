@@ -81,7 +81,7 @@ function min153Panel(){ let P = document.getElementById('panel-abwesend'); if(P)
 /* ---------- Start: nur, was eine Handlung verlangt ---------- */
 try{ HZ_SICHT.spielermin = { a:['p696entry', 'appStore', 'fiLeit', 'frKarte', 'abwHome', 'fiHome'], b:[], c:['minStart', 'abwTipp'], d:[], e:[], weg:[], listen:false }; }catch(e){}
 if(typeof hzSicht === 'function'){ const _hz153 = hzSicht; hzSicht = function(){ return svMinimal() ? 'spielermin' : _hz153.apply(this, arguments); }; }
-const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status)); }catch(e){ return false; } };
+const min153FiFertig = () => { try{ const t = FI.d && FI.d.teilnahme; return !!(t && !Object.values(FI.d.terminwahl||{}).some(e=>e.offen) && !['spieler', 'verein'].includes(t.status) && !(t.status === 'aktiv' && typeof fiPlanDa === 'function' && fiPlanDa())); }catch(e){ return false; } };
 if(typeof hzPlan === 'function'){ const _hp153 = hzPlan; hzPlan = function(){ let P = _hp153.apply(this, arguments); if(!svMinimal() || P.k !== 'spielermin') return P;
   // Alles, was hier nicht ausdrücklich steht, bleibt weg: auch Karten, die erst später ein Modul anlegt
   const da = new Set(P.a.concat(P.c)); if(min153FiFertig()) da.delete('fiHome');
