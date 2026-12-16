@@ -710,16 +710,19 @@ function obElfSeite(i, d){
       <span class="ob-kicker">Schritt 1 · Registrieren</span><h3>Kostenloses Konto</h3>
       <p>Leg dir ein kostenloses Konto bei 11teamsports an. Das geht auf 11teamsports.com oder in der App „House of Clubs“ für iPhone und Android.</p>
       <a class="ob-btn ob-zweit" href="https://www.11teamsports.com/de-de/" target="_blank" rel="noopener noreferrer">11teamsports.com öffnen</a></div>`;
-  if(i === 2) return `<div class="ob-elf-seite ob-foto" style="--bild:url('partner/k-elf-3.webp')">
-      <span class="ob-kicker">Schritt 2 · Mit dem SV/BSC verbinden</span><h3>Damit der Rabatt greift</h3>
-      ${e.link ? `<p>Neu bei 11teamsports? Dann über unseren Einladungslink, das verbindet dich gleich mit dem Verein.</p>
+  if(i === 2) return `<div class="ob-elf-seite ob-foto ob-elf-verb" style="--bild:url('partner/k-elf-3.webp')">
+      <span class="ob-kicker">Schritt 2 · Mit dem SV/BSC verbinden</span><h3>${e.link ? 'Ein Tipp, fertig' : 'Damit der Rabatt greift'}</h3>
+      ${e.link ? `<p>Bei 11teamsports angemeldet? Dann tipp hier, und dein Konto gehört zum SV/BSC. Das geht für neue und für bestehende Konten.</p>
         <a class="ob-btn primary ob-elf-link" href="${obE(e.link)}" target="_blank" rel="noopener noreferrer" data-ob-elflink>Mit dem SV/BSC verbinden</a>` : '<p>Den Einladungslink bekommst du von der Vereinsleitung.</p>'}
-      ${e.code ? `<p>Schon Kunde? Dann gib im Profil unseren Clubcode ein:</p>
-        <div class="ob-code"><b>${obE(e.code)}</b><button type="button" class="ob-mini" data-ob-kopie="${obE(e.code)}">Kopieren</button></div>` : e.link ? '' : '<p class="ob-klein">Den Clubcode bekommst du ebenfalls von der Leitung.</p>'}
+      ${e.code ? `<div class="ob-ticket" data-ob-ticket>
+          <small>${e.link ? 'Oder von Hand: unser Clubcode' : 'Unser Clubcode'}</small>
+          <div class="ob-code"><b>${obE(e.code)}</b><button type="button" class="ob-mini" data-ob-kopie="${obE(e.code)}" data-ob-kopie-fb>Kopieren</button></div>
+          <ol class="ob-weg"><li>Einloggen</li><li>„Club beitreten“</li><li>Code einfügen</li></ol>
+          <p class="ob-klein">Im Laden zeigst du einfach diesen Code.</p></div>` : e.link ? '' : '<p class="ob-klein">Den Clubcode bekommst du ebenfalls von der Leitung.</p>'}
     </div>`;
   return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/k-auswaerts-v.webp')">
       <span class="ob-kicker">Schritt 3 · Bestellen</span><h3>So bestellst du</h3>
-      <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li>Vereinskollektion: im Clubshop den SV/BSC über den Namen suchen.</li><li>Im Laden: Clubcode aus deinem Profil zeigen oder den Verein nennen.</li></ol>
+      <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li>Vereinskollektion: im Clubshop den SV/BSC über den Namen suchen.</li><li>Im Laden: unseren Clubcode zeigen oder den Verein nennen.</li></ol>
       <p class="ob-klein">Fragen zu Clubshop und App: <a href="mailto:digital@11teamsports.com">digital@11teamsports.com</a></p></div>`;
 }
 
