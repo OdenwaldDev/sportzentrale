@@ -419,7 +419,7 @@ const OB_FIGUR = {
   kraeftig: { t: 'Kräftig', b: 2, w: 5, sh: 43, wa: 40, hp: 39, arm: 16 }
 };
 /* Fotos aus dem Trikot-Creator und der Präsentation. Hat Codex eigene Grafiken gebaut, hier den Pfad eintragen. */
-const OB_BILD = { heim: 'kit/foto-heim-vorn.webp', auswaerts: 'kit/foto-ausw-vorn.webp', jacke: 'kit/anzug/aermel-links.webp', shirt: 'kit/foto-heim-vorn.webp' };
+const OB_BILD = { heim:'partner/k-heim-v.webp', auswaerts:'partner/k-auswaerts-v.webp', shirt:'partner/k-weiss-v.webp', jacke:'partner/k-anzug-v.webp' };
 const obE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const obSb = () => (typeof SVB !== 'undefined' && SVB.sb) || null;
 const obVor = n => String(n || '').trim().split(/\s+/)[0] || '';
@@ -507,6 +507,8 @@ function obOeffnen(schritt){
   let h = document.getElementById('obHub');
   if(!h){ h = document.createElement('div'); h.id = 'obHub'; h.className = 'ob'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-modal', 'true'); h.setAttribute('aria-label', 'Spielerstart'); document.body.appendChild(h); }
   document.documentElement.classList.add('ob-offen');
+  const profil = JSON.stringify([obUid(), d.name]);
+  if(OB_R.profil !== profil){ OB_R.fertig = {}; OB_R.profil = profil; }
   obKLaden(); obGLaden();
   OB.i = schritt != null ? (typeof schritt === 'string' ? Math.max(0, OB_SCHRITTE.indexOf(schritt)) : schritt) : obStartSchritt(d);
   obZeichnen();
@@ -661,21 +663,15 @@ function obVorschlaegeAnwenden(){
 
 /* ---------- Zeichnungen (ohne Marken, ohne Gesicht) ---------- */
 function obFigurSvg(key){
-  const f = OB_FIGUR[key], x = 80;
-  return `<svg viewBox="0 0 160 300" class="ob-figur" aria-hidden="true">
-    <circle cx="${x}" cy="34" r="19"/>
-    <rect x="${x - 7}" y="50" width="14" height="16" rx="5"/>
-    <path d="M${x - f.sh} 76 Q${x} 58 ${x + f.sh} 76 L${x + f.wa} 168 L${x + f.hp} 196 L${x - f.hp} 196 L${x - f.wa} 168 Z"/>
-    <line x1="${x - f.sh + 4}" y1="82" x2="${x - f.sh - 6}" y2="186" stroke-width="${f.arm}"/><line x1="${x + f.sh - 4}" y1="82" x2="${x + f.sh + 6}" y2="186" stroke-width="${f.arm}"/>
-    <line x1="${x - f.hp / 2 - 1}" y1="194" x2="${x - f.hp / 2 - 3}" y2="288" stroke-width="${Math.round(f.hp * .62)}"/><line x1="${x + f.hp / 2 + 1}" y1="194" x2="${x + f.hp / 2 + 3}" y2="288" stroke-width="${Math.round(f.hp * .62)}"/>
-  </svg>`;
+  return `<svg viewBox="0 0 160 300" class="ob-figur" aria-hidden="true"><use href="partner/k-form-${key}.svg#figur"/></svg>`;
 }
 function obTeilBild(teil){
   const R = OB_R.fertig, k = teil === 'trikot' ? OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v') : teil === 'shirt' ? 'weiss-v' : teil === 'jacke' ? 'anzug-v' : null;
   if(k && R[k]) return `<img src="${R[k]}" alt="${obE(OB_TEILE[teil].t)}" class="echt">`;
+  if(teil === 'trikot' && OB.seite !== 'hinten') return `<img class="echt" src="${OB_BILD[OB.farbe]}" alt="Spieltrikot ${OB.farbe === 'heim' ? 'Blau' : 'Orange'}">`;
   if(teil === 'trikot') return `<img src="kit/foto-${OB.farbe === 'heim' ? 'heim' : 'ausw'}-${OB.seite === 'hinten' ? 'hinten' : 'vorn'}.webp" alt="Spieltrikot ${OB.farbe === 'heim' ? 'Blau' : 'Orange'}" loading="lazy">`;
-  if(teil === 'shirt') return `<img src="${OB_BILD.shirt}" alt="Präsentationsshirt weiß" class="ob-weiss" loading="lazy">`;
-  if(teil === 'jacke') return `<img src="${OB_BILD.jacke}" alt="Präsentationsjacke schwarz" class="ob-jacke" loading="lazy">`;
+  if(teil === 'shirt') return `<img src="${OB_BILD.shirt}" alt="Präsentationsshirt weiß" class="echt" loading="lazy">`;
+  if(teil === 'jacke') return `<img src="${OB_BILD.jacke}" alt="Präsentationsjacke schwarz" class="echt" loading="lazy">`;
   return '';
 }
 
@@ -687,7 +683,7 @@ function obTeilSchritt(teil){
   return `<section class="ob-konf ob-stueck" data-teil="${teil}">
     <span class="ob-kicker">Ausstattung · Teil ${nr} von ${Object.keys(OB_TEILE).length}</span>
     <h2 class="ob-stueck-h">${obE(T.t)}</h2>
-    <p class="ob-stueck-sub">${obE(T.sub)}</p>
+    <p class="ob-stueck-sub">${obE(T.sub)}${teil === 'trikot' ? '' : ' · Modellvorschau'}</p>
     <div class="ob-teil ob-buehne3" style="--weite:${weite}" data-teil="${teil}">
       <div class="ob-teil-bild">${obTeilBild(teil)}</div>
       <div class="ob-gross-wrap" aria-live="polite"><span class="ob-gross-fit" data-gr="${obE(g.g || '')}">${obE(obGrT(g.g) || '?')}</span></div>
@@ -696,7 +692,7 @@ function obTeilSchritt(teil){
     ${v ? `<p class="ob-vor">${g.hand && g.g !== v.g ? `Unser Vorschlag wäre <b>${obE(obGrT(v.g))}</b>. <button type="button" class="ob-link" data-ob-vor="${teil}">Übernehmen</button>` : obE(v.text)}</p>` : '<p class="ob-vor">Tipp deine Größe an.</p>'}
     <div class="ob-gr ob-gr-gross" role="radiogroup" aria-label="Größe ${obE(T.t)}">${OB_AUSWAHL.map(w => `<button type="button" role="radio" aria-checked="${w === g.g}" class="ob-chip${w === g.g ? ' an' : ''}" data-ob-teil="${teil}" data-ob-gr="${w}">${obE(obGrT(w))}</button>`).join('')}</div>
     <h3 class="ob-h3">So soll ${teil === 'jacke' ? 'sie' : 'es'} sitzen</h3>
-    <div class="ob-sitz" role="radiogroup" aria-label="Sitz ${obE(T.t)}">${[['eng', 'Eng', 'körpernah'], ['normal', 'Normal', 'wie gekauft'], ['locker', 'Locker', 'eine Nummer luftiger']].map(([k, t, u]) => `<button type="button" role="radio" aria-checked="${sitz === k}" class="${sitz === k ? 'an' : ''}" data-ob-teil="${teil}" data-ob-sitz="${k}"><b>${t}</b><small>${u}</small></button>`).join('')}</div>
+    <div class="ob-sitz" role="radiogroup" aria-label="Sitz ${obE(T.t)}">${[['eng', 'Eng', 'körpernah'], ['normal', 'Normal', 'regulär'], ['locker', 'Locker', 'mehr Platz']].map(([k, t, u]) => `<button type="button" role="radio" aria-checked="${sitz === k}" class="${sitz === k ? 'an' : ''}" data-ob-teil="${teil}" data-ob-sitz="${k}"><svg aria-hidden="true" viewBox="0 0 64 64"><use href="partner/k-sitz-${k}.svg#schnitt"/></svg><b>${t}</b><small>${u}</small></button>`).join('')}</div>
   </section>`;
 }
 const obTeileOk = teile => teile.every(t => (obGLaden()[t] || {}).g);
@@ -704,25 +700,24 @@ const obTeileOk = teile => teile.every(t => (obGLaden()[t] || {}).g);
 /* ---------- 11teamsports ---------- */
 function obElfSeite(i, d){
   const e = d.elf || {};
-  if(i === 0) return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/r-aufwaerm.webp')">
+  if(i === 0) return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/k-heim-v.webp')">
       <span class="ob-kicker">11teamsports · Dein Vorteil</span>
       <div class="ob-zahl"><b data-ob-zaehl="35">35</b><span>%</span></div>
       <p class="ob-elf-gross">auf unsere Vereinskollektion im Clubshop.</p>
       <div class="ob-zahl ob-zahl-klein"><b data-ob-zaehl="15">15</b><span>%</span><em>auf alles andere im Onlineshop, zum Beispiel Schuhe.</em></div>
       <p class="ob-klein">Immer ein Nachlass pro Artikel, nicht zusammen. Und jeder Einkauf über deinen Zugang zählt für den Verein: Daraus bekommen wir Ausrüstung.</p></div>`;
-  if(i === 1) return `<div class="ob-elf-seite">
+  if(i === 1) return `<div class="ob-elf-seite ob-foto" style="--bild:url('partner/k-elf-2.webp')">
       <span class="ob-kicker">Schritt 1 · Registrieren</span><h3>Kostenloses Konto</h3>
-      <div class="ob-handy" aria-hidden="true"><div class="ob-handy-in"><i></i><i></i><i class="kurz"></i><span>Registrieren</span></div></div>
       <p>Leg dir ein kostenloses Konto bei 11teamsports an. Das geht auf 11teamsports.com oder in der App „House of Clubs“ für iPhone und Android.</p>
       <a class="ob-btn ob-zweit" href="https://www.11teamsports.com/de-de/" target="_blank" rel="noopener noreferrer">11teamsports.com öffnen</a></div>`;
-  if(i === 2) return `<div class="ob-elf-seite">
+  if(i === 2) return `<div class="ob-elf-seite ob-foto" style="--bild:url('partner/k-elf-3.webp')">
       <span class="ob-kicker">Schritt 2 · Mit dem SV/BSC verbinden</span><h3>Damit der Rabatt greift</h3>
       ${e.link ? `<p>Neu bei 11teamsports? Dann über unseren Einladungslink, das verbindet dich gleich mit dem Verein.</p>
         <a class="ob-btn primary ob-elf-link" href="${obE(e.link)}" target="_blank" rel="noopener noreferrer" data-ob-elflink>Mit dem SV/BSC verbinden</a>` : '<p>Den Einladungslink bekommst du von der Vereinsleitung.</p>'}
       ${e.code ? `<p>Schon Kunde? Dann gib im Profil unseren Clubcode ein:</p>
         <div class="ob-code"><b>${obE(e.code)}</b><button type="button" class="ob-mini" data-ob-kopie="${obE(e.code)}">Kopieren</button></div>` : e.link ? '' : '<p class="ob-klein">Den Clubcode bekommst du ebenfalls von der Leitung.</p>'}
     </div>`;
-  return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/r-schuhe.webp')">
+  return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/k-auswaerts-v.webp')">
       <span class="ob-kicker">Schritt 3 · Bestellen</span><h3>So bestellst du</h3>
       <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li>Vereinskollektion: im Clubshop den SV/BSC über den Namen suchen.</li><li>Im Laden: Clubcode aus deinem Profil zeigen oder den Verein nennen.</li></ol>
       <p class="ob-klein">Fragen zu Clubshop und App: <a href="mailto:digital@11teamsports.com">digital@11teamsports.com</a></p></div>`;
@@ -730,11 +725,11 @@ function obElfSeite(i, d){
 
 function obInhalt(s, d){
   const vor = obVor(d.name), K = obKLaden();
-  if(s === 'start') return `<section class="ob-hero">
+  if(s === 'start') return `<section class="ob-hero ob-anpfiff">
+      <div class="ob-duo" aria-hidden="true"><img src="${OB_BILD.auswaerts}" alt=""><img src="${OB_BILD.heim}" alt=""></div>
       <span class="ob-kicker">${obE(obTeamT(d.team))} · Saison 26/27</span>
       <h2 class="ob-start-h"><span class="ob-fit-z"><span class="ob-fit">Willkommen</span></span><span class="ob-fit-z"><span class="ob-fit">im Team${vor ? ',' : '.'}</span></span>${vor ? `<span class="ob-fit-z ob-lime"><span class="ob-fit">${obE(vor)}.</span></span>` : ''}</h2>
-      <p>Wir machen dich in ein paar Minuten startklar: deine Ausstattung in den richtigen Größen, deine 35 % bei 11teamsports, deine Nummer und die Leute, die du kennen musst.</p>
-      <ol class="ob-liste"><li>Ausstattung in deinen Größen</li><li>11teamsports</li><li>Deine Nummer</li><li>App, Fit-Inn, Kontakte, Gruppen</li></ol>
+      <p>Wähle deine Größen und deine Wunschnummer. Hier findest du auch den Clubshop und deine Ansprechpartner.</p>
     </section>${obNav(true, 'Los geht’s', false)}`;
   if(s === 'koerper'){
     const ok = K.figur && K.schuh;
@@ -856,31 +851,32 @@ function obWeiss(cv){
   x.putImageData(img, 0, 0); return cv;
 }
 async function obRender(key){
-  if(OB_R.fertig[key] !== undefined) return OB_R.fertig[key];
+  const speicher = OB_R.fertig;
+  if(speicher[key] !== undefined) return speicher[key];
   const vorher = OB_R.laeuft; let fertig; OB_R.laeuft = new Promise(r => fertig = r);
   try{ await vorher; }catch(e){}
   try{
-    if(OB_R.fertig[key] !== undefined) return OB_R.fertig[key];
+    if(speicher[key] !== undefined) return speicher[key];
     const v = await obRBuehne(), [satz, seite] = key.split('-'), anzug = satz === 'anzug', art = anzug ? 'anzug' : satz === 'auswaerts' ? 'auswaerts' : 'heim';
     const nr = /^n\d{1,2}$/.test(seite) ? seite.slice(1) : null, hinten = seite === 'h' || !!nr;
     await v.setzen({ art, grund: anzug ? '#14161b' : art === 'auswaerts' ? '#ff8731' : '#2f5fd0', akzent: '#ffffff', belegung: {}, ohneNummer: !nr, nummer: nr || undefined, rueckname: hinten ? (obNach(OB.d && OB.d.name) || ' ') : undefined });
     v.detail(null, true); v.fokus('gesamt', true); v.drehen(hinten ? 'hinten' : -.32, true);
-    let cv = await v.png({ breite: 480, hoehe: 600, ohneRahmen: true, grund: 'transparent' });
+    let cv = await v.png({ breite: 768, hoehe: 960, ohneRahmen: true, grund: 'transparent' });
     cv = obZuschnitt(cv); if(cv && satz === 'weiss') obWeiss(cv);
-    return OB_R.fertig[key] = cv ? cv.toDataURL('image/png') : null;
-  }catch(e){ return OB_R.fertig[key] = null; }
+    return speicher[key] = cv ? cv.toDataURL('image/png') : null;
+  }catch(e){ return speicher[key] = null; }
   finally{ fertig(); }
 }
 async function obNummerBild(){
   const n = OB.a && OB.a.nummer; if(!n || !/^([1-9]|[1-9][0-9])$/.test(n)) return;
-  const url = await obRender(OB.farbe + '-n' + n); if(!url || OB_SCHRITTE[OB.i] !== 'nummer' || OB.a.nummer !== n) return;
+  const profil = OB_R.profil, farbe = OB.farbe, url = await obRender(farbe + '-n' + n); if(profil !== OB_R.profil || farbe !== OB.farbe || !url || OB_SCHRITTE[OB.i] !== 'nummer' || OB.a.nummer !== n) return;
   const img = document.querySelector('#obHub .ob-nr-buehne .ob-teil-bild img'); if(img){ img.src = url; img.className = 'echt neu3d'; }
 }
 /* Nach dem Zeichnen eines Größen-Schritts die 3D-Bilder nachladen und nur das Bild tauschen */
 async function obBilderNachladen(s){
   const keys = s === 'trikot' ? [OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v')] : s === 'shirt' ? ['weiss-v'] : s === 'jacke' ? ['anzug-v'] : [];
   for(const k of keys){
-    const url = await obRender(k); if(!url || OB_SCHRITTE[OB.i] !== s) continue;
+    const profil = OB_R.profil, url = await obRender(k); if(profil !== OB_R.profil || !url || OB_SCHRITTE[OB.i] !== s) continue;
     const teil = k.startsWith('weiss') ? 'shirt' : k.startsWith('anzug') ? 'jacke' : 'trikot';
     if(teil === 'trikot' && k !== OB.farbe + '-' + (OB.seite === 'hinten' ? 'h' : 'v')) continue;
     const img = document.querySelector(`#obHub .ob-teil[data-teil="${teil}"] .ob-teil-bild img`); if(img && img.src !== url){ img.src = url; img.className = 'echt neu3d'; }

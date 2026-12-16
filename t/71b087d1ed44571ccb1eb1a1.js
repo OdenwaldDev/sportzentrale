@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.324',v:'0.99.324',datum:'2026-12-15',titel:'Dein Start im Team',kurz:'Schon bei der Größenwahl siehst du unsere Trikots.',punkte:[{t:'Die neuen Abbildungen zeigen dir, wie eng oder locker das Oberteil sitzt.'}]},
   {id:'0.99.323',v:'0.99.323',datum:'2026-12-15',titel:'Spielerstart: Ausstattung Stück für Stück',kurz:'Neue Spieler bekommen ihre Oberteile in der richtigen Größe vorgeschlagen, dazu 11teamsports mit 35 %, die Wunschnummer und die wichtigsten Nummern.',punkte:[
     {t:'Einmal Maß nehmen: Größe, Gewicht, Figur zum Antippen und Schuhgröße. Größe, Gewicht und Figur bleiben nur auf dem Handy.'},
     {t:'Spieltrikot, Präsentationsshirt und Präsentationsjacke je auf einer eigenen Bühne, im echten Squadra-25-Modell aus dem Trikot-Creator, Größen S bis XXL, Sitz eng, normal oder locker.'},
