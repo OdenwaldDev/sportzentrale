@@ -303,16 +303,18 @@ function s117Absage(id,fertig){
     <div class="s117-g" role="group" aria-label="Grund">${S117_GRUND.map(([k,t])=>`<button type="button" class="chip" data-s117g="${k}" aria-pressed="false">${svEsc(t)}</button>`).join('')}</div>
     <label class="s117-l" for="s117n">Kurz dazu <small id="s117h">(freiwillig)</small></label>
     <textarea id="s117n" maxlength="200" rows="3" placeholder="Zum Beispiel: Spätschicht bis 22 Uhr"></textarea>
+    <label class="svt-cb s117-e" id="s117e" hidden><input type="checkbox" id="s117ek"><span>Ich bin einverstanden, dass mein Trainerteam diesen Grund sieht. Er wird zum Saisonende gelöscht. Wenn du das nicht möchtest, wähle Privat.</span></label>
     <p class="s117-f" id="s117f" role="alert" hidden></p>
     <div class="btnrow"><button type="button" class="btn" id="s117ok" disabled>Absage senden</button><button type="button" class="btn ghost" id="s117ja">Ich komme doch</button></div></div>`);
   const ta=M.querySelector('#s117n'), ok=M.querySelector('#s117ok'), h=M.querySelector('#s117h'), f=M.querySelector('#s117f');
-  const pruef=()=>{ const privat=S117.grund==='privat', n=ta.value.trim().length; h.textContent=privat?'(bei Privat bitte ein paar Worte, mindestens 10 Zeichen)':'(freiwillig)'; ok.disabled=!S117.grund||(privat&&n<10); };
+  const ew=M.querySelector('#s117e'), ek=M.querySelector('#s117ek'), ges=()=>S117.grund==='krank'||S117.grund==='verletzt'; ek.onchange=()=>pruef();   // 0.99.326: Gesundheitsgründe nur mit Einwilligung
+  const pruef=()=>{ const privat=S117.grund==='privat', n=ta.value.trim().length; h.textContent=privat?'(bei Privat bitte ein paar Worte, mindestens 10 Zeichen)':'(freiwillig)'; ew.hidden=!ges(); ok.disabled=!S117.grund||(privat&&n<10)||(ges()&&!ek.checked); };
   M.querySelectorAll('[data-s117g]').forEach(b=>b.onclick=()=>{ S117.grund=b.dataset.s117g; M.querySelectorAll('[data-s117g]').forEach(x=>{ const an=x===b; x.classList.toggle('on',an); x.setAttribute('aria-pressed',an?'true':'false'); }); f.hidden=true; pruef(); if(S117.grund==='privat')ta.focus(); });
   ta.oninput=pruef;
   const zu=()=>{ try{ document.getElementById('svClose').click(); }catch(e){ try{ closeModal(); }catch(x){} } };
   const neu=()=>{ try{ if(typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} try{ if(svCurTab()==='kalender'&&typeof kalRender==='function')kalRender(); }catch(e){} };
   ok.onclick=async()=>{ ok.disabled=true;
-    try{ const r=await SVB.sb.rpc('frage_grund',{p_id:id,p_grund:S117.grund,p_notiz:ta.value.trim()||null}); if(r.error)throw r.error;
+    try{ const r=await SVB.sb.rpc('frage_grund2',{p_id:id,p_grund:S117.grund,p_notiz:ta.value.trim()||null,p_gesund_ok:ges()&&ek.checked}); if(r.error)throw r.error;
       const cb=S117.fertig; zu(); kToast('Absage ist gespeichert. Dein Trainer sieht den Grund.'); try{ cb&&cb('nein'); }catch(e){} neu(); }
     catch(e){ f.textContent=String((e&&e.message)||e).replace(/^.*?:\s*/,''); f.hidden=false; pruef(); } };
   M.querySelector('#s117ja').onclick=async()=>{ const cb=S117.fertig;
@@ -343,7 +345,7 @@ window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).has
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string')s117AusAdresse(t); });
 if(/^#absage=/.test(S117_START))s117AusAdresse(S117_START);
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm117css'; s.textContent="/* Beta 0.99.66 · Absage mit Grund */\n.s117 h2{margin:0 0 6px;}\n.s117-g{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px;}\n.s117-g .chip{min-height:44px;padding:10px 14px!important;font-size:15px;}\n.s117 .btnrow .btn{min-height:46px;}\n.s117-l{display:block;font-weight:700;font-size:14px;margin:0 0 6px;} .s117-l small{font-weight:500;opacity:.75;}\n.s117 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(127,127,127,.4));background:var(--card,transparent);color:inherit;resize:vertical;}\n.s117-f{margin:10px 0 0;color:#dc2626;font-size:14px;}\n.s117 .btnrow{margin-top:16px;}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm117css'; s.textContent="/* Beta 0.99.66 · Absage mit Grund */\n.s117 h2{margin:0 0 6px;}\n.s117-g{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px;}\n.s117-g .chip{min-height:44px;padding:10px 14px!important;font-size:15px;}\n.s117 .btnrow .btn{min-height:46px;}\n.s117-l{display:block;font-weight:700;font-size:14px;margin:0 0 6px;} .s117-l small{font-weight:500;opacity:.75;}\n.s117 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(127,127,127,.4));background:var(--card,transparent);color:inherit;resize:vertical;}\n.s117-f{margin:10px 0 0;color:#dc2626;font-size:14px;}\n.s117 .btnrow{margin-top:16px;}\n\n.s117-e{align-items:flex-start;margin:0 0 12px;line-height:1.4;} .s117-e[hidden]{display:none;} .s117-e input{margin-top:2px;}\n"; document.head.appendChild(s); }catch(e){} })();
 /* ===== Beta 0.99.68 · Partner: geplante Termine, Kalender, Verlauf mit Namen =====
    Wunsch aus dem Partner-Team (17.11.2026):
    1. Ein vereinbarter Termin lässt sich schon eintragen. Er steht bei der Firma unter „Geplant“, in der Firmenliste, in der Zentrale
