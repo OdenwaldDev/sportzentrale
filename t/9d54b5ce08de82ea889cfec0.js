@@ -98,6 +98,8 @@ function jkBewegung(k,d){
     <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
     <p aria-live="polite"></p>
     <small>Ohne GPS und Rangliste. Schließen löscht beide Läufe.</small>
+    <button class="jk-backup" type="button" role="switch" aria-checked="false">Bei Neustart fortsetzen</button>
+    <small class="jk-savehint">Nur für diesen Lauf. Zeiten bleiben auf diesem Gerät bis zu sechs Stunden abrufbar.</small>
     <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Bei einer Bildschirmsperre läuft die Uhr weiter. Nach dem Neuladen öffne im selben Tab „Mein Lauf“. Die Uhr merkt sich Zeit und Zwischenzeiten für bis zu sechs Stunden. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
   svTageskarte(box,d,d.mannschaft.id);
   run.hidden=true;box.append(run);
@@ -237,26 +239,59 @@ function jkBewegung(k,d){
   let since=null,total=0,timer,done=false;
   const lap=run.querySelector('[data-lap]'),list=run.querySelector('.jk-abschnitte');
   const marks=[];
-  // Nur die offene Stoppuhr im aktuellen Tab, keine Strecke oder Tagesantworten.
+  // Standard bleibt die Sitzung. Eine Gerätesicherung gilt nur für den aktuellen Lauf.
   const key='sv:jk:lauf:1',limit=6*3600000;
-  const owner=JSON.stringify([uid,d.mannschaft.id]);
-  function forget(){try{sessionStorage.removeItem(key)}catch{}}
+  const owner=JSON.stringify([uid,d.mannschaft.id]),localKey=key+':'+owner;
+  const backup=run.querySelector('.jk-backup'),hint=run.querySelector('.jk-savehint'),initial=hint.textContent;
+  // Abgelaufene Sicherungen beim nächsten Aufruf auch ohne Öffnen der Uhr entfernen.
+  try{
+    for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key+':'))){
+      let t;
+      try{t=JSON.parse(localStorage.getItem(k))?.at}catch{}
+      if(!Number.isSafeInteger(t)||t>Date.now()||Date.now()-t>limit)localStorage.removeItem(k);
+    }
+  }catch{}
+  let revision=null;
+  function showBackup(on,text=initial){
+    backup.setAttribute('aria-checked',String(on));hint.textContent=text;
+  }
+  function forget(){
+    try{sessionStorage.removeItem(key)}catch{}
+    try{if(revision&&localStorage.getItem(localKey)===revision)localStorage.removeItem(localKey)}catch{}
+    revision=null;showBackup(false);
+  }
   function checkpoint(){
     if(!run.isConnected||!run.open||run.hidden||end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind())return;
-    try{sessionStorage.setItem(key,JSON.stringify({owner,at:Date.now(),ms:elapsed(),running:since!==null,marks}))}catch{}
+    const value=JSON.stringify({owner,at:Date.now(),ms:elapsed(),running:since!==null,marks});
+    if(backup.getAttribute('aria-checked')==='true'){
+      try{
+        if(localStorage.getItem(localKey)!==revision)throw Error();
+        localStorage.setItem(localKey,value);revision=value;
+        try{sessionStorage.removeItem(key)}catch{}
+        return;
+      }catch{showBackup(false,'Gerätesicherung nicht möglich. Lass diesen Tab offen.')}
+    }
+    try{sessionStorage.setItem(key,value)}catch{hint.textContent='Speichern nicht möglich. Lass die Laufuhr geöffnet.'}
   }
+  backup.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||done||!uid||uid!==SVU?.id||!jkIstKind())return;
+    if(backup.getAttribute('aria-checked')==='true')forget();
+    else showBackup(true,'Öffne nach dem Neustart „Mein Lauf“. Beenden löscht die Sicherung.');
+    checkpoint();
+  };
   box.jkSichern=checkpoint;
   function recover(){
     if(!end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind()||run.hidden||!run.isConnected)return;
     let data;
-    try{data=JSON.parse(sessionStorage.getItem(key))}catch{forget();return}
-    if(!data)return;
-    forget();
+    try{revision=localStorage.getItem(localKey)}catch{}
+    try{data=JSON.parse(revision||sessionStorage.getItem(key))}catch{forget();return}
+    if(!data){forget();return}
     const now=Date.now(),age=now-data.at;
     if(data.owner!==owner||!Number.isSafeInteger(data.at)||age<0||age>limit||
        !Number.isSafeInteger(data.ms)||data.ms<0||data.ms+age>limit||typeof data.running!=='boolean'||
        !Array.isArray(data.marks)||data.marks.length>99||
-       data.marks.some((v,i)=>!Number.isSafeInteger(v)||v<=(data.marks[i-1]||0)||v*1000>data.ms))return;
+       data.marks.some((v,i)=>!Number.isSafeInteger(v)||v<=(data.marks[i-1]||0)||v*1000>data.ms)){forget();return}
+    if(revision)showBackup(true,'Auf diesem Gerät gesichert. Beenden löscht die Sicherung.');
     marks.push(...data.marks);total=data.ms;end.disabled=false;
     if(data.running){total+=age;since=now;timer=setInterval(paint,500)}
     start.textContent=data.running?'Pause':'Weiter';
@@ -348,7 +383,7 @@ function jkBewegung(k,d){
     run.querySelector('strong').textContent=clock(seconds);
     if(done||previous&&compare.hidden)comparison(seconds);
     undoLap.hidden=done||since!==null||!marks.length;
-    end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
+    backup.hidden=hint.hidden=done;end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
     lap.disabled=seconds<=(marks.at(-1)||0);
     if(done){
       const value=km.value.trim().replace(',','.'),dist=Number(value);
@@ -357,6 +392,7 @@ function jkBewegung(k,d){
   };
   function clearRun(){
     if(!end.disabled&&uid===SVU?.id)forget();
+    backup.hidden=hint.hidden=false;showBackup(false);
     phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
     end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
   }

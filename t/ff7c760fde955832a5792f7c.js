@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.370',v:'0.99.370',datum:'2026-12-17',titel:'Nach dem Neustart weiterlaufen',kurz:'Die A- und B-Jugend kann eine offene Laufuhr auf dem eigenen Gerät sichern.',punkte:[
+    {t:'Schalte „Bei Neustart fortsetzen“ für deinen Lauf ein. Öffne danach auf demselben Gerät wieder „Mein Lauf“. Beenden löscht die Sicherung.'}
+  ]},
   {id:'0.99.369',v:'0.99.369',datum:'2026-12-17',titel:'Deine Laufuhr',kurz:'Die Laufuhr der A- und B-Jugend merkt sich eine offene Einheit beim Neuladen.',punkte:[
     {t:'Öffne im selben Tab erneut „Mein Lauf“. Die Uhr übernimmt deine Zwischenzeiten und berücksichtigt Pausen.'},
     {t:'Bei drei Aufgaben erklärt das Technikjahr, warum im DFB-Video eine andere Wochennummer steht.'}
