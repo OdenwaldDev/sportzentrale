@@ -724,6 +724,8 @@ function fwLockerWahl(host,d){
  if(!host||FW.wahl?.art!=='coach')return;
  const owner=FW.owner;
  const units=new Map(d.plan.paare.flat().map(u=>[u.k,u.titel]));
+ const marked=new Map(fwSchwerAktuell(d));
+ const relevant=[...units].filter(([k])=>marked.has(k));
  const area=document.createElement('details');area.className='fw-locker';
  area.innerHTML='<summary>Locker starten</summary><p>Bei welchen Übungen möchtest du nächstes Mal an einen lockeren Einstieg erinnert werden? Deine Wahl bleibt auf diesem Gerät. Tippe erneut zum Entfernen.</p><div class="fw-metriken"></div><p role="status"></p>';
  const list=area.querySelector('div'),msg=area.querySelector('[role=status]');
@@ -732,13 +734,35 @@ function fwLockerWahl(host,d){
   for(const b of list.children){
    const on=FW.wahl.locker?.[b.dataset.unit]===true;
    b.setAttribute('aria-pressed',String(on));if(on)count++;
+   for(const suggestion of host.querySelectorAll('[data-vorschlag]')){
+    if(suggestion.dataset.vorschlag===b.dataset.unit)suggestion.setAttribute('aria-pressed',String(on));
+   }
   }
   area.querySelector('summary').textContent='Locker starten'+(count?' · '+count:'');
  };
+ if(relevant.length){
+  const block=document.createElement('section');
+  block.className='fw-rueckmeldung';
+  block.innerHTML='<strong>Beim nächsten Mal</strong><p>Diese Übungen hast du heute als zu schwer markiert. Tippe auf die Übungen, bei denen du locker starten möchtest. Deine Wahl bleibt auf diesem Gerät.</p><div class="fw-metriken"></div><p role="status"></p>';
+  host.append(block);
+  const target=block.querySelector('div');
+  for(const [k,title] of relevant){
+   const b=document.createElement('button');b.type='button';b.textContent=title;
+   b.dataset.vorschlag=k;target.append(b);
+   b.onclick=()=>{
+    if(!b.isConnected||owner!==SVU?.id||owner!==FW.owner||FW.wahl?.art!=='coach'||FW.d!==d||
+       !fwSchwerAktuell(d).some(([key,x])=>key===k&&x.id===marked.get(k).id))return;
+    const source=Array.from(list.children).find(x=>x.dataset.unit===k);
+    if(!source)return;
+    source.click();
+    block.querySelector('[role=status]').textContent=msg.textContent;
+   };
+  }
+ }
  for(const [k,title] of units){
   const b=document.createElement('button');b.type='button';b.dataset.unit=k;b.textContent=title;
   b.onclick=()=>{
-   if(owner!==SVU?.id||owner!==FW.owner||!b.isConnected)return;
+   if(owner!==SVU?.id||owner!==FW.owner||!b.isConnected||FW.d!==d||FW.wahl?.art!=='coach')return;
    const locker={...FW.wahl.locker};
    if(locker[k])delete locker[k];else locker[k]=true;
    const choice={...FW.wahl,locker};
