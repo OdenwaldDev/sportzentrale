@@ -480,7 +480,38 @@ function jqZettel(root,m,sid,d,valid){
    ===================================================================== */
 const FW = { d:null, i:0, phase:'start', wdh:{}, kg:{}, t:null, puls:null, pulsMax:0, raf:0 };
 const fwE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
-const fwSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+// Superview verwendet denselben Trainingsablauf mit einem flüchtigen, geschlossenen RPC-Adapter.
+async function fwProbe(view){
+ const user=SVU?.id;
+ const valid=()=>!!user&&SVU?.id===user&&SVU.role==='admin'&&!SVU.jugend_spieler&&
+  !window.__svbcOut&&view===HZ.view&&view?.ready&&view.on&&view.uid===user;
+ if(!valid()||!view.plan?.paare?.length||document.getElementById('fwHub'))return false;
+ const names=['Hex Bar Squats oder Kreuzheben','Burpees mit Boxjumps','Laufende Ausfallschritte','Pogo Jumps','Landmine Squats und Press','Landmine Core Rotation','Kettlebell Rudern','Kettlebell Swing','Kabelzug Brustpresse','Kabelzug Oberkörper-Rotation','TRX Klappmesser'];
+ const keys='hexbar burpee_box ausfallschritt pogo landmine_press landmine_rotation kb_rudern kb_swing kabel_brust kabel_rotation trx_klappmesser'.split(' ');
+ const paare=view.plan.paare.map(pair=>pair.map(titel=>{
+  const i=names.indexOf(titel);return {titel,k:keys[i],kg:i>=0&&![1,3,10].includes(i)};
+ }));
+ if(paare.flat().some(u=>!u.k))return false;
+ const d={darf:true,liste:false,saetze:[],letzte:{},best:{},plan:{...view.plan,paare,id:'probe',aktiv:true}};
+ const demo={valid,rpc:async(name,a={})=>{
+  if(!valid()||FW.demo!==demo)return {error:{code:'PROBE'}};
+  const rows=d.saetze;
+  if(name==='fitinn_satz_zeit'){
+   d.einheit??={id:'probe',fertig:false};
+   if(!rows.some(s=>s.id===a.p_vorgang))rows.push({id:a.p_vorgang,uebung:a.p_uebung,nr:1+rows.filter(s=>s.uebung===a.p_uebung).length,wdh:a.p_wdh,kg:a.p_kg,dauer_s:a.p_dauer});
+  }else if(name==='fitinn_satz_korrigieren'){
+   const s=rows.find(x=>x.id===a.p_id);if(!s)return {error:{}};
+   Object.assign(s,{kg:a.p_kg,wdh:a.p_wdh});
+  }else if(name==='fitinn_abschluss'&&d.einheit){
+   Object.assign(d.einheit,{fertig:true,cardio_min:a.p_cardio,rpe:a.p_rpe,punkte:0,bestwerte:0});
+  }else if(name!=='fitinn_workout')return {error:{code:'PROBE'}};
+  return {data:structuredClone(d)};
+ }};
+ fwSitzungEnde();FW.owner=user;FW.demo=demo;FW.wahl={art:'coach'};
+ await fwStart();
+ return true;
+}
+const fwSb = () => FW.demo?FW.demo:(typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
 const fwKg = v => v == null ? '' : String(Number(v)).replace('.', ',') + ' kg';
 const fwRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
 
@@ -721,6 +752,7 @@ function fwSatzNr(rows,nr){
  return matches.length===1?matches[0]:null;
 }
 function fwLockerWahl(host,d){
+ if(FW.demo)return;
  if(!host||FW.wahl?.art!=='coach')return;
  const owner=FW.owner;
  const units=new Map(d.plan.paare.flat().map(u=>[u.k,u.titel]));
@@ -1300,6 +1332,7 @@ function fwUhrMerken(before,after,t){
  FW.uhr.zeiten.set(added[0].id,{startMs:t.startMs,ende:t.ende,sekunden:t.sekunden});
 }
 function fwSatzUhrwert(h,ergebnis=false){
+ if(FW.demo)return;
  const uid=FW.owner,last=FW.letzter,cap=window.Capacitor,os=cap?.getPlatform?.();
  const api=cap?.Plugins?.SVSteps,slot=ergebnis?h.querySelector('.fw-heute'):h.querySelector('.fw-check')||h.querySelector('.fw-messwert');
  const unit=FW.d?.einheit?.id;
@@ -1387,6 +1420,7 @@ function fwSatzUhrwert(h,ergebnis=false){
  };
 }
 function fwGurtPanel(){
+ if(FW.demo)return "";
  if(FW.wahl?.art!=='coach'||!fwPulsGeht())return '';
  return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
 }
@@ -1508,11 +1542,12 @@ const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'h
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
 function fwSitzungEnde(){
+  FW.demo=null;
   FW.kurzprofil=null;FW.fremdeSaetze=null;FW.schwerZurueck=null;FW.pauseZurueck=null;FW.reihenfolge=null;
   FW.ton?.close().catch(()=>{});FW.ton=null;
   FW.restzeit=null;FW.anfrage=null;FW.owner=null;FW.schwer=null;FW.uhr=null;FW.wahl=null;FW.wdh={};FW.kg={};FW.i=0;FW.phase='start';
   FW.pausenwahl=null;FW.vorTermin=null;FW.teamAuto=false;FW.teamHinweis=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;fwZeitEnde();FW.reserve={};FW.letzter=null;fwTrennen(); FW.modus=null; FW.d=null; clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); }
-function fwZu(){ fwSitzungEnde(); try{ if(typeof fiKarten === 'function'){ const k = document.getElementById('fiHome'); if(k) k.dataset.h = ''; fiKarten(true); } }catch(e){} }
+function fwZu(){ const probe=FW.demo;fwSitzungEnde();if(probe)return; try{ if(typeof fiKarten === 'function'){ const k = document.getElementById('fiHome'); if(k) k.dataset.h = ''; fiKarten(true); } }catch(e){} }
 function fwSitzungAktuell(job){
   return job===FW.anfrage && !!FW.owner && FW.owner===SVU?.id;
 }
@@ -1531,7 +1566,7 @@ fwSb()?.auth?.onAuthStateChange?.((event,session)=>{
   if(event==='SIGNED_OUT'||(id&&fwEnergieFenster&&id!==fwEnergieFenster.uid))fwEnergieVergessen();
   if(event==='SIGNED_OUT'||(id&&(FW.owner||FW.pauseZurueck?.owner||FW.schwerZurueck?.owner)&&id!==(FW.owner||FW.pauseZurueck?.owner||FW.schwerZurueck?.owner)))fwSitzungEnde();
 });
-const fwKopf = (titel, mitte) => `<header class="fw-kopf2"><button type="button" class="fw-x" data-fw-zu aria-label="Schließen">Schließen</button><span>${mitte || ''}</span>${fwPulsHtml()}</header>${titel ? `<p class="fw-auge">${fwE(titel)}</p>` : ''}`;
+const fwKopf = (titel, mitte) => `<header class="fw-kopf2" ${FW.demo?'data-probe="1"':''}><button type="button" class="fw-x" data-fw-zu aria-label="Schließen">Schließen</button><span>${(FW.demo?'<small>Probelauf · ohne Eintrag</small>':'')+(mitte || '')}</span>${fwPulsHtml()}</header>${titel ? `<p class="fw-auge">${fwE(titel)}</p>` : ''}`;
 function fwWochenwert(w,now=Date.now()){
  const item=w?.woche;
  return w?.art==='coach'&&Number.isInteger(item?.wahl)&&item.wahl>=0&&item.wahl<=2&&
@@ -1623,6 +1658,7 @@ function fwBinden(h){
  }
  h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = ()=>{
   if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id)return fwZu();
+  if(FW.demo)return fwZu();
   const saved=h.querySelector('#fwSek')?.fwPauseStand?.()||FW.restzeit;
   const heavy=fwSchwerAktuell(FW.d);
   const memory=heavy.length?{owner:FW.owner,rows:Object.fromEntries(heavy)}:FW.schwerZurueck;
@@ -1632,6 +1668,7 @@ function fwBinden(h){
  }); }
 
 async function fwStart(dayChoice){
+  if(FW.demo&&!FW.demo.valid())return fwSitzungEnde();
   if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
   const who=typeof SVU!=='undefined'?SVU?.id:null;
   if(fwEnergieFenster&&who!==fwEnergieFenster.uid)fwEnergieVergessen();
@@ -1698,10 +1735,10 @@ async function fwStart(dayChoice){
   fwBinden(h);
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);
-  if(FW.wahl.art==='coach')fwDaten(h);
+  if(!FW.demo&&FW.wahl.art==='coach')fwDaten(h);
   fwCheck(h);
-  const treff=document.createElement('div');h.querySelector('.fw-liste').after(treff);fwTreff(treff);
-  if(FW.wahl.art==='coach'&&typeof svTageskarte==='function'){
+  const treff=document.createElement('div');h.querySelector('.fw-liste').after(treff);if(!FW.demo)fwTreff(treff);
+  if(!FW.demo&&FW.wahl.art==='coach'&&typeof svTageskarte==='function'){
    const slot=document.createElement('div');h.querySelector('.fw-geraet').before(slot);svTageskarte(slot,d,'senior');
   }
   const planList=h.querySelector('.fw-liste');

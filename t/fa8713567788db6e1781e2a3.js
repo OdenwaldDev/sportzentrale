@@ -1016,7 +1016,7 @@ function hzBereiche(home,hello,plan){
   }
   const studioState=()=>{
     if(view?.on&&view.plan?.titel&&!(typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.teilnahme?.status==='aktiv'&&FI.p?.darf))
-      return ['preview',view.plan.titel,'Plan ansehen',''];
+      return ['preview',view.plan.titel,'Zum Training',''];
     if((!player&&!view)||typeof FI==='undefined'||FI.owner!==uid||SVU?.id!==uid||!FI.d?.ok)return null;
     const d=FI.d,t=d.teilnahme,status=t?.status;
     if(!d.darf)return null;
@@ -1042,7 +1042,11 @@ function hzBereiche(home,hello,plan){
       banner.onclick=()=>{
        const current=studioState();
        if(!banner.isConnected||!current||current[0]!==banner.dataset.aktion)return;
-       if(current[0]==='preview')return hzPlanVorschau(row,view);
+       if(current[0]==='preview'){
+         if(typeof fwProbe!=='function')return hzPlanVorschau(row,view);
+         row.querySelector('.hz-form')?.clearDay?.();hzPartnerIntro();
+         return fwProbe(view).then(ok=>{if(ok===false)hzPlanVorschau(row,view)});
+       }
        if(current[0]==='plan'){
         const day=row.querySelector('.hz-form'),mode=day?.trainingMode?.();
         day?.clearDay?.();hzPartnerIntro();

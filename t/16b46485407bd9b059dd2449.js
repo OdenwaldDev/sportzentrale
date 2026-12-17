@@ -79,7 +79,7 @@ function fwErgebnis(){
   fwBinden(h);fwSatzUhrwert(h,true);
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);
-  void fwAbendWahl(h.querySelector('.fw-ergb'),e);
+  if(!FW.demo)void fwAbendWahl(h.querySelector('.fw-ergb'),e);
   const awards=h.querySelector('.fw-recap .fw-emblems');
   if(awards){
    awards.setAttribute('aria-label','Deine Auszeichnungen');
@@ -92,7 +92,8 @@ function fwErgebnis(){
     review.querySelector('summary').textContent='Begleitung anpassen';
     fwKurzfeedback(review,fwOffen(d)<0);
   }
-  fwAktivenergie(h);
+  if(!FW.demo)fwAktivenergie(h);
+  if(FW.demo){h.querySelectorAll('.fw-pkt,.fw-punktinfo,#fwEnergie,.fw-drei>div:last-child').forEach(el=>el.remove());return}
   const z = h.querySelector('#fwPkt'), ziel = e.punkte || 0; if(fwRuhig()){ z.textContent = ziel; return; }
   const t0 = performance.now(); const lauf = t => { if(!z.isConnected) return; const u = Math.min(1, (t - t0) / 900); z.textContent = Math.round(ziel * (1 - Math.pow(1 - u, 3))); if(u < 1) requestAnimationFrame(lauf); }; requestAnimationFrame(lauf);
 }
@@ -180,6 +181,7 @@ function fwAktivenergie(h){
   }
 }
 function fwSpitzenHtml(d){
+ if(FW.demo)return "";
   const S = d.spitzen || [], R = d.rang || []; if(!S.length && !R.length && !d.liste) return '';
   return `<section class="fw-spitzen"><h3>Spitzen der Woche</h3><p>Teamwertung ab Montag. 10 Punkte je abgeschlossenem Trainingstag, höchstens 30. Mit deiner Freigabe sieht dein Team deinen gekürzten Namen und deine Spitzenwerte mit Wiederholungen und Trainingsgewicht. Puls und Anstrengung bleiben privat.</p>
     ${R.length ? `<ol class="fw-rang">${R.map(r => `<li class="${r.ich ? 'ich' : ''}"><span>${fwE(r.ich ? 'Du' : r.name)}</span><b>${r.punkte}</b></li>`).join('')}</ol>` : ''}
@@ -552,6 +554,7 @@ function fwTreff(slot){
 }
 
 function fwWahl(id){
+ if(FW.demo)return FW.wahl;
  const key='fitinn-option-v1:'+id;
  try{
   const w=JSON.parse(localStorage.getItem(key)||'null');
@@ -560,6 +563,7 @@ function fwWahl(id){
  }catch{return null}
 }
 function fwMerken(id,data){
+ if(FW.demo)return false;
  if(!id||SVU?.id!==id)return false;
  try{
   const k='fitinn-option-v1:'+id;
@@ -773,6 +777,7 @@ function fwMonatscheck(h,slot,owner){
  reset();recap.append(box);
 }
 function fwVorlieben(h){
+ if(FW.demo){h.querySelector(".fw-optionen")?.remove();return}
  const slot=h.querySelector('.fw-optionen');if(!slot)return;
  const owner=FW.owner;
  slot.innerHTML='<summary>Meine Begleitung</summary>'+

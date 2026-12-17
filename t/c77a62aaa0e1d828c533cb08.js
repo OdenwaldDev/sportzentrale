@@ -1,6 +1,6 @@
     }
   }
-  if(check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
+  if(!FW.demo&&check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
   if(check?.isConnected)fwCoachPanel(footer,d);
   if(!check)h.querySelector('h2').after(footer);
   const wieder=h.querySelector('.fw-wieder');
@@ -133,7 +133,7 @@ function fwZeitart(h,sport,valid){
  const kmNow=()=>Number(distance().replace(',','.'));
  function compare(){
   const target=get('[data-diff]');target.textContent='';
-  if(!finished||!current()||remember.disabled)return;
+  if(FW.demo||!finished||!current()||remember.disabled)return;
   try{
    const prev=readLog().find(x=>!run||kmNow()>0&&x.km===kmNow());
    if(!prev)return;
@@ -142,7 +142,7 @@ function fwZeitart(h,sport,valid){
   }catch{}
  }
  remember.onclick=()=>{
-  if(!current()||!finished||remember.disabled)return;
+  if(FW.demo||!current()||!finished||remember.disabled)return;
   if(distance()&&(!/^\d{1,3}([.,]\d{1,3})?$/.test(distance())||kmNow()<=0||Math.round(total/1000/kmNow())<1)){
    hint.textContent='Prüfe die Strecke oder lass das Feld leer.';return;
   }
@@ -156,7 +156,7 @@ function fwZeitart(h,sport,valid){
   }catch{hint.textContent='Speichern nicht möglich. Prüfe den Gerätespeicher.'}
  };
  clear.onclick=()=>{
-  if(!current())return;
+  if(FW.demo||!current())return;
   if(clear.textContent==='Verlauf löschen'){clear.textContent='Verlauf wirklich löschen?';return}
   try{
    localStorage.removeItem(storageKey);renderLog([]);log.open=false;get('[data-diff]').textContent='';
@@ -214,7 +214,7 @@ function fwZeitart(h,sport,valid){
    Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min/km · '+(km*3600000/total).toLocaleString('de-DE',{maximumFractionDigits:1})+' km/h':'Prüfe die Strecke in Kilometern.';
  };
  save.onclick=async()=>{
-  if(!current()||!finished||save.disabled)return;
+  if(FW.demo||!current()||!finished||save.disabled)return;
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.';return}
   save.disabled=true;status.textContent='Wird eingetragen …';
   try{
@@ -227,7 +227,9 @@ function fwZeitart(h,sport,valid){
   }catch{if(current()){save.disabled=false;status.textContent='Eintrag nicht bestätigt. Bitte erneut versuchen.'}}
  };
  box.showModal();
- if(current())try{renderLog(readLog())}catch{hint.textContent='Verlauf auf diesem Gerät nicht verfügbar.'}
+ if(FW.demo){
+  remember.hidden=save.hidden=true;hint.textContent='Probelauf · keine Speicherung';save.previousElementSibling.hidden=true;
+ }else if(current())try{renderLog(readLog())}catch{hint.textContent='Verlauf auf diesem Gerät nicht verfügbar.'}
 }
 function fwKurzprofil(h,check){
  const owner=FW.owner;
@@ -561,6 +563,7 @@ function fwPauseHinweis(){ const m = document.querySelector('#fwHub #fwPh'); if(
   m.textContent = rest <= 0 ? 'Wenn du mehr Zeit brauchst, verlängere die Pause.' : FW.modus==='easy'?'Lass dir Zeit. Der Timer ist ein Vorschlag.':FW.wahl?.ton==='direkt'?'Pause. Erst bereit, dann weiter.':'Atme ruhig weiter.'; }
 // Nur nach lokaler Wahl. Die Satz-ID wird mit der frisch geladenen Einheit abgeglichen.
 function fwPauseLokal(action,d,stand){
+ if(FW.demo)return null;
  const owner=FW.owner;
  if(!owner||owner!==SVU?.id)return null;
  const key='fitinn-pause-v1:'+owner;
@@ -681,7 +684,7 @@ function fwPause(rekord,deadline){
     heavy.disabled=true;heavy.textContent='Zu schwer · gemerkt';heavy.setAttribute('aria-pressed','true');
     h.querySelector('#fwReserve').hidden=true;
     h.querySelector('#fwFeedback').textContent='Die Rückmeldung gilt für diese Einheit.';
-    if(FW.wahl?.art==='coach')h.querySelector('#fwMerkeLocker').hidden=false;
+    if(!FW.demo&&FW.wahl?.art==='coach')h.querySelector('#fwMerkeLocker').hidden=false;
   }
   const clock=h.querySelector('#fwSek'),account=FW.owner;
   let timer;
@@ -736,7 +739,7 @@ function fwPause(rekord,deadline){
     h.querySelector('#fwReserve').hidden=true;
     h.querySelector('#fwReserve').setAttribute('aria-pressed','false');
     h.querySelector('#fwFeedback').textContent='Nimm dir mehr Zeit. Für den Rest der Einheit sind Steigerungsvorschläge aus.';
-    if(FW.wahl?.art==='coach'&&FW.letzter?.k)h.querySelector('#fwMerkeLocker').hidden=false;
+    if(!FW.demo&&FW.wahl?.art==='coach'&&FW.letzter?.k)h.querySelector('#fwMerkeLocker').hidden=false;
     h.querySelector('#fwWeiter').classList.remove('fw-jetzt');
     const row=d.saetze?.at(-1);
     if(row?.id&&d.einheit?.id&&row.uebung===FW.letzter?.k){
