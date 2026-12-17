@@ -564,7 +564,9 @@ function hzTagesform(home,uid){
  '<article><h3 tabindex="-1">Wie geht’s dir heute?</h3><div role="group" aria-label="Tagesform"><button><canvas aria-hidden="true"></canvas>Gut</button><button><canvas aria-hidden="true"></canvas>Nicht so gut</button></div>'+
  '<section hidden><button>Nicht fit</button><button>Anstrengende Woche</button><button>Erkältet</button><button>Erschöpft</button><button>Was anderes</button></section><button class="hz-pass">Überspringen</button></article><p role="status"></p>';
  const [check,metrics]=box.querySelectorAll('header button'),question=box.querySelector('h3'),faces=box.querySelector('[role=group]'),why=box.querySelector('section'),pass=box.querySelector('.hz-pass'),note=box.querySelector('p');
+ let clearOverview=()=>{};
  const screen=view=>{
+  if(view==='start')clearOverview();
   box.dataset.view=view;
   if(metrics.textContent!=='Tagescheck')metrics.textContent=view==='werte'?'Zurück':'Meine Werte';
   if(view!=='werte'&&home.querySelector('.hz-sync')?.open)home.querySelector('.hz-sync').open=false;
@@ -628,7 +630,7 @@ function hzTagesform(home,uid){
  const cap=window.Capacitor,os=cap?.getPlatform?.(),api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
  const out=document.createElement('div'),menu=document.createElement('div');
  const reset=()=>{
-  seq++;clearTimeout(retryTimer);cancel?.();out.replaceChildren();
+  seq++;clearTimeout(retryTimer);cancel?.();clearOverview();out.replaceChildren();
   for(const b of menu.querySelectorAll('button')){b.disabled=false;b.setAttribute('aria-pressed','false')}
  };
  box.clearDay=()=>{reset();choose(-1)};
@@ -673,6 +675,70 @@ function hzTagesform(home,uid){
   !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
   !home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0&&
   !document.getElementById('fwHub');
+ // The native read may ask for permission. Only a deliberate tap can start a combined read.
+ const panel=document.createElement('div');
+ panel.className='hz-vitals';
+ panel.innerHTML='<button type="button" aria-expanded="false"><span></span><b></b><small></small></button><div role="status"></div>';
+ const open=panel.firstElementChild,summary=panel.lastElementChild;
+ const keys=api.restingWeek?['sleep','rest','energy']:['sleep','energy'];
+ open.firstChild.textContent=os==='ios'?'Apple Health':'Health Connect';
+ const caption=()=>{open.children[1].textContent='Deine Woche';open.lastChild.textContent=(api.restingWeek?'Schlaf, Ruhepuls und Aktivenergie':'Schlaf und Aktivenergie')+' abrufen'};
+ caption();box.querySelector('header').after(panel);
+ clearOverview=()=>{
+  summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();
+ };
+ function addTrend(key,days){
+  const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
+  const now=new Date(),latest=days[6],max=Math.max(...days)||1;
+  const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
+  row.className='hz-series';row.dataset.measure=key;
+  label.textContent=measures[key][0]+(key==='sleep'&&now.getHours()<12?' · vorläufig':'');
+  value.textContent=format(latest);
+  const description=[];
+  days.forEach((v,i)=>{
+   const date=new Date(now);date.setDate(date.getDate()+i-6);
+   const dot=document.createElement('i');
+   if(Number.isFinite(v))dot.style.height=Math.max(2,Math.round(v/max*44))+'px';
+   else dot.className='hz-gap';
+   dot.style.animationDelay=i*35+'ms';
+   graph.append(dot);
+   description.push(date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' '+format(v));
+  });
+  graph.setAttribute('role','img');graph.setAttribute('aria-label',description.join(', '));
+  row.append(label,value,graph);summary.append(row);
+ }
+ const expand=()=>{
+  open.setAttribute('aria-expanded','true');open.children[1].textContent='Heute';
+  open.lastChild.textContent='Werte ausblenden';
+ };
+ open.onclick=async()=>{
+  const close=open.getAttribute('aria-expanded')==='true';
+  reset();if(close||!active())return;
+  expand();
+  const id=++seq,valid=()=>seq===id&&active()&&['menü','werte'].includes(box.dataset.view);
+  if(!valid()){clearOverview();return}
+  const when=new Date(),cut=new Date(when);
+  cut.setHours(when.getHours()<12?12:24,0,0,0);
+  const end=Math.min(+cut,+when+900000);
+  cancel=fwMessfenster(summary,'sleep',reset,valid,end);
+  const stamp=summary.firstElementChild;
+  for(const key of keys){
+   stamp.textContent=measures[key][0]+' wird abgerufen';
+   try{
+    const data=await fwGeraeteLesen(uid,valid,()=>key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
+    if(!valid()||Date.now()>=end)return;
+    const days=key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
+    addTrend(key,days||Array(7).fill(null));
+    if(key==='sleep'&&days?.[6])option.hidden=false;
+   }catch(err){
+    if(!valid())return;
+    if(err?.code==='HEALTH_ACCOUNT'||err?.code==='HEALTH_ACCESS'||err?.code==='HEALTH_WINDOW')summary.replaceChildren();
+    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);return;
+   }
+  }
+  stamp.textContent='7 Tage bis heute · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+  summary.append(stamp);
+ };
  const autoKey='sv-sleep-morning:'+uid;
  const option=document.createElement('label'),opt=document.createElement('input');
  option.className='hz-morning';opt.type='checkbox';
@@ -740,7 +806,10 @@ function hzTagesform(home,uid){
      }
    }
    if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
-   if(sleep&&days[6])option.hidden=false;
+   if(sleep&&days[6]){
+    option.hidden=false;
+    if(silent){expand();addTrend('sleep',days)}
+   }
    const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
    const peak=Math.max(...days)||1,now=new Date();
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';

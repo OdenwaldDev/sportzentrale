@@ -1,3 +1,105 @@
+    const sensor=h.querySelector('.fw-gurt');
+    if(sensor)sensor.hidden=true;
+    try{ const { data, error } = await fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe });
+      if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(['P0409','P0410'].includes(error?.code)){
+        const finished=error.code==='P0409';
+        h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
+          '<h2 tabindex="-1">'+(finished?'Schon abgeschlossen':'Stand hat sich geändert')+'</h2>'+
+          '<p role="status">'+(finished?'Dein Ergebnis liegt schon vor. Deine Angaben aus dieser Ansicht wurden nicht übernommen.':'Die Sätze haben sich geändert oder ein neuer Trainingstag hat begonnen. Du hast mit diesem Versuch nichts abgeschlossen.')+'</p>'+
+          '<div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwUeb">Aktuellen Stand laden</button></div></div>';
+        fwBinden(h);
+        h.querySelector('#fwUeb').onclick=fwStart;
+        h.scrollTop=0;
+        h.querySelector('h2').focus();
+        return;
+      }
+      if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
+         data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
+      FW.d = data; fwErgebnis(); }
+    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id)return;b.disabled = false;
+      if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
+      h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
+}
+// Abwärmen: bei hoher eigener Anstrengung, vielen Sätzen gibt es fünf ruhige Minuten und die Mobilisation.
+function fwAbwaermen(d){
+  if(!['plan','easy'].includes(FW.modus))return false;
+  const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20; }
+async function fwAbendWahl(box,e){
+  if(!box||!e.id||!e.fertig||!FW.owner)return;
+  const owner=FW.owner;
+  const aktuell=()=>box.isConnected&&owner===FW.owner&&SVU?.id===owner&&FW.d?.einheit?.id===e.id;
+  const wahl=async an=>{
+    if(!aktuell())return;
+    const btn=box.querySelector('[data-abend]');
+    if(btn)btn.disabled=true;
+    try{
+      const {data,error}=await fwSb().rpc('fw_abend_wahl',{p_einheit:e.id,p_an:an});
+      if(!aktuell())return;
+      if(error)throw error;
+      if(!data){btn?.closest('section')?.remove();return}
+      const section=btn?.closest('section')||document.createElement('section');
+      section.innerHTML='<p>Albert kann bis Mitternacht deinen Namen und den heutigen Trainingstag sehen, wenn du beides teilst. Deine Messwerte bleiben privat.</p><button class="btn ghost" type="button" data-abend></button><p role="status"></p>';
+      const b=section.querySelector('button');
+      b.textContent=data.geteilt?'Freigabe zurücknehmen':'Nur heute mit Albert teilen';
+      b.onclick=()=>wahl(!data.geteilt);
+      if(!btn)box.append(section);
+    }catch{
+      if(btn&&aktuell()){btn.disabled=false;btn.nextElementSibling.textContent='Status unklar. Bitte erneut versuchen.'}
+    }
+  };
+  await wahl(null);
+}
+function fwErgebnis(){
+  fwPauseLokal('end',FW.d);
+  FW.restzeit=null;
+  FW.letzter=null;FW.schwer=null;FW.pausenwahl=null;
+  fwTrennen();
+  fwHub().scrollTop=0;
+  const d = FW.d, e = d.einheit || {}, h = fwHub(), n = (d.saetze || []).length, vol = (d.saetze || []).reduce((a, s) => a + (Number(s.kg) || 0) * s.wdh, 0);
+  h.innerHTML = `<div class="fw-b fw-ergb">${fwKopf('Fit-Inn · Ergebnis')}
+    <section class="fw-heute" aria-label="Dein Training">
+    <h2>Training abgeschlossen</h2>
+    ${fwOffen(d)>=0?'<p class="fw-teilbilanz">Heute kürzer · '+n+' Sätze erfasst. Du musst nichts nachholen.</p>':''}
+    <div class="fw-pkt"><b id="fwPkt">0</b><span>Trainingspunkte</span></div>
+    <div class="fw-drei"><div><b>${n}</b><span>Sätze</span></div><div><b>${vol.toLocaleString('de-DE')}</b><span>kg bewegt</span></div><div class="${e.bestwerte ? 'fw-best' : ''}"><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
+    ${fwBilanz(d)}
+    </section>
+    ${e.rpe?`<p>Deine Einschätzung · ${Number(e.rpe)} von 10</p>`:''}
+    ${FW.wahl?.art==='coach'?'<details class="fw-optionen"></details>':''}
+    ${fwSatzvergleich(d)}
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Fertig</button></div>
+    ${fwAbwaermen(d) ? `<div class="fw-cool"><b>${e.rpe >= 8 ? 'Du hast die Einheit als anstrengend bewertet.' : 'Zum Ausklang'}</b><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Wie fühlst du dich danach?</p></div>` : ''}
+    ${fwWoche(d)}
+    <p class="note small">${Number.isFinite(d.woche_punkte)?'Diese Woche hast du '+d.woche_punkte+' Punkte gesammelt.':''}</p>
+    <details class="fw-punktinfo"><summary>So zählen deine Punkte</summary><p>Jeder Satz bringt 5 Punkte, bis zu 24 Sätze. Dazu kommen je ein Punkt pro Cardio-Minute bis 30 Minuten und 15 Punkte für jeden neuen Bestwert.</p></details>
+    ${fwRueckblick(d.verlauf)}
+    ${fwSpitzenHtml(d)}
+    </div>`;
+  fwBinden(h);fwSatzUhrwert(h,true);
+  fwVerlaufEinrichten(h,d);
+  fwVorlieben(h);
+  void fwAbendWahl(h.querySelector('.fw-ergb'),e);
+  const awards=h.querySelector('.fw-recap .fw-emblems');
+  if(awards){
+   awards.setAttribute('aria-label','Deine Auszeichnungen');
+   awards.setAttribute('role','group');
+   h.querySelector('.fw-heute').after(awards);
+   h.querySelector('.fw-recap summary').textContent='Deine letzten 28 Tage';
+  }
+  const review=h.querySelector('.fw-optionen');
+  if(review){
+    review.querySelector('summary').textContent='Begleitung anpassen';
+    fwKurzfeedback(review,fwOffen(d)<0);
+  }
+  fwAktivenergie(h);
+  const z = h.querySelector('#fwPkt'), ziel = e.punkte || 0; if(fwRuhig()){ z.textContent = ziel; return; }
+  const t0 = performance.now(); const lauf = t => { if(!z.isConnected) return; const u = Math.min(1, (t - t0) / 900); z.textContent = Math.round(ziel * (1 - Math.pow(1 - u, 3))); if(u < 1) requestAnimationFrame(lauf); }; requestAnimationFrame(lauf);
+}
+// Nur in dieser laufenden Ansicht, ohne Speicherzugriff und ohne Messwerte.
+let fwEnergieFenster=null,fwEnergieTimer;
+function fwEnergieVergessen(){
+ clearTimeout(fwEnergieTimer);fwEnergieFenster=null;
 }
 function fwAktivenergie(h){
   const uid=FW.owner;
