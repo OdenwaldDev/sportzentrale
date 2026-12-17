@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.350',v:'0.99.350',datum:'2026-12-17',titel:'Übung finden',kurz:'Suche im Technikjahr nach einem Stichwort oder einer Kalenderwoche.',punkte:[{t:'Die Treffer zeigen dir, mit welcher Stufe du weitermachen kannst.',r:'team'}]},
   {id:'0.99.349',v:'0.99.349',datum:'2026-12-17',titel:'Beim nächsten Mal',kurz:'War ein Satz zu schwer? Im Coach siehst du die Übung beim Abschluss wieder.',punkte:[{t:'Tippe auf die Übung, wenn du beim nächsten Training locker einsteigen möchtest. Ein weiterer Tipp entfernt die Erinnerung.',r:'team'}]},
   {id:'0.99.348',v:'0.99.348',datum:'2026-12-17',titel:'Deine Zeit im Fit-Inn',kurz:'Du kannst Laufband und Athletik auf deinem Gerät festhalten.',punkte:[{t:'Bei gleicher Strecke siehst du die Zeit vom letzten Lauf. Der Trainingstag im Verein bleibt ein eigener Eintrag.',r:'team'}]},
   {id:'0.99.347',v:'0.99.347',datum:'2026-12-17',titel:'Deine Woche im Vergleich',kurz:'Blättere in deinen Gerätewerten durch die letzten sieben Tage.',punkte:[{t:'Wenn genug Messungen vorliegen, kannst du Schlaf und Ruhepuls mit den Tagen davor vergleichen.',r:'team'}]},
