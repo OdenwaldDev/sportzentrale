@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.375',v:'0.99.375',datum:'2026-12-18',titel:'Schreibt deine Uhr Daten?',kurz:'Prüfe im Fit-Inn, für welche Tage Schlaf, Ruhepuls und Aktivenergie vorliegen.',punkte:[
+    {t:'Öffne im Coach den Wochenverlauf von Apple Health oder Health Connect. Dort kannst du alle drei Messarten gemeinsam prüfen.',r:'team'}
+  ]},
   {id:'0.99.374',v:'0.99.374',datum:'2026-12-17',titel:'Schrittfreigabe in der Jugend',kurz:'Die App prüft die Freigabe auch während der Anzeige.',punkte:[
     {t:'Fehlt die Freigabe oder lässt sie sich nicht mehr prüfen, verschwinden deine Schrittzahlen. Die Uhr wird dafür nicht erneut ausgelesen.'}
   ]},

@@ -1154,6 +1154,62 @@ function fwDaten(h){
       }
     };
   }
+  if(!FW.demo&&typeof api.fitnessWeek==='function'&&typeof api.restingWeek==='function'&&
+     (!Array.isArray(methods)||['fitnessWeek','restingWeek'].every(k=>methods.some(m=>m.name===k)))){
+    const check=document.createElement('button');
+    check.type='button';check.className='btn ghost';check.dataset.datencheck='';
+    check.textContent='Schlaf, Ruhepuls und Aktivenergie prüfen';
+    const result=document.createElement('div');result.className='fw-datenstand';result.hidden=true;
+    result.setAttribute('aria-live','polite');
+    panel.querySelector('.fw-metriken').before(check,result);
+    check.onclick=async()=>{
+      if(check.disabled)return;
+      reset();
+      const id=seq,start=new Date();
+      const valid=()=>id===seq&&panel.isConnected&&panel.open&&uid===SVU?.id&&uid===FW.owner&&
+        FW.wahl?.art==='coach'&&!FW.demo&&!window.__svbcOut&&!document.hidden;
+      if(!valid())return;
+      check.disabled=true;result.hidden=false;result.textContent='Prüfe die letzten sieben Tage …';
+      let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},30000);
+      cancel=()=>{clearTimeout(timer);check.disabled=false;result.hidden=true;result.replaceChildren()};
+      const fragment=document.createDocumentFragment();
+      let missing=false;
+      try{
+        for(const k of ['sleep','rest','energy']){
+          let data;
+          try{
+            data=await fwGeraeteLesen(uid,valid,()=>k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}),k);
+          }catch(err){
+            if(!valid())return;
+            if(['HEALTH_ACCESS','HEALTH_ACCOUNT','HEALTH_WINDOW'].includes(err?.code))throw err;
+          }
+          if(!valid())return;
+          const values=!fwAktuelleWoche(data)?null:k==='sleep'?fwSchlafTage(data):data.days.map(n=>Number.isFinite(n)&&(k==='rest'?n>0:n>=0)?n:null);
+          const last=values?.findLastIndex(n=>n!==null)??-1;
+          const row=document.createElement('div'),label=document.createElement('strong'),when=document.createElement('span');
+          label.textContent=fwMessarten[k][0];
+          if(last<0)when.textContent=data==null?'Abruf fehlgeschlagen':values?'Keine Werte':'Zeitraum prüfen';
+          else{
+            const day=new Date(data.start);day.setDate(day.getDate()+last);
+            const date=last===6?'Heute':last===5?'Gestern':day.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'});
+            when.textContent=date+' · '+values.filter(n=>n!==null).length+' von 7 Tagen';
+          }
+          missing||=last!==6;
+          row.append(label,when);fragment.append(row);
+        }
+        const now=new Date();
+        if(start.toDateString()!==now.toDateString()||start.getTimezoneOffset()!==now.getTimezoneOffset()||(start.getHours()<12)!==(now.getHours()<12))throw Error();
+        const note=document.createElement('p');
+        note.textContent=missing?'Nicht alles ist aktuell. Prüfe die Freigaben in '+(os==='ios'?'Apple Health':'Health Connect')+' und synchronisiere deine Uhr.':'Für heute liegen Einträge vor. Das bestätigt keine Live-Verbindung.';
+        fragment.append(note);result.replaceChildren(fragment);
+      }catch(err){
+        if(valid())result.textContent=err?.verbindung?'Kontoprüfung unterbrochen. Bitte erneut versuchen.':fwZugriffHinweis(os,err,'Datencheck');
+      }finally{
+        if(valid()){clearTimeout(timer);check.disabled=false;timer=setTimeout(()=>{if(id===seq)reset()},60000)}
+        else if(id===seq)reset();
+      }
+    };
+  }
   panel.fwAusblenden=reset;
   panel.ontoggle=()=>{if(!panel.open)reset()};
   buttons.forEach(b=>b.onclick=async()=>{
@@ -1161,9 +1217,12 @@ function fwDaten(h){
     const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
     if(!current())return;
     b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
+    const wait=setTimeout(()=>{if(current()){reset();status.textContent='Keine Antwort. Bitte erneut abrufen.'}},30000);
+    cancel=()=>clearTimeout(wait);
     try{
       const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}),k);
       if(!current())return;
+      clearTimeout(wait);
       if(fwEinzelwerte[k]){
         cancel=fwEinzelwert(status,k,data,os,reset,current);return;
       }
@@ -1200,7 +1259,7 @@ function fwDaten(h){
       ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);
-    }catch(err){if(current())status.textContent=fwZugriffHinweis(os,err,name)}
+    }catch(err){clearTimeout(wait);if(current())status.textContent=fwZugriffHinweis(os,err,name)}
   });
 }
 function fwPausenplan(d){
