@@ -807,7 +807,16 @@ function hzTagesform(home,uid){
    const date=new Date(now);date.setDate(date.getDate()+i-6);
    const count=days.filter(Number.isFinite).length;
    const source=open.firstChild.textContent+' · '+date.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+' · '+count+' von 7 Tagen mit Daten';
-   const calc=!ok?'Für diesen Tag fehlt ein Messwert. Der leere Ring bedeutet nicht null.':max===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(max)+' (Höchstwert der letzten 7 Tage) ergibt rund '+Math.round(n/max*100)+' % Ringfüllung.';
+   let missing='Für diesen Tag fehlt ein Messwert. Der leere Ring bedeutet nicht null.';
+   if(!ok){
+    let j=i-1;
+    while(j>=0&&!Number.isFinite(days[j]))j--;
+    if(j>=0){
+     const prior=new Date(now);prior.setDate(prior.getDate()+j-6);
+     missing+=' Letzter Wert davor am '+prior.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+': '+format(days[j])+'.';
+    }else missing+=' In dieser Ansicht gibt es keinen früheren Wert.';
+   }
+   const calc=!ok?missing:max===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(max)+' (Höchstwert der letzten 7 Tage) ergibt rund '+Math.round(n/max*100)+' % Ringfüllung.';
    const meaning={sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ein voller Ring bedeutet einen höheren Puls, nicht mehr Erholung.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
    return hzRing(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],ok&&max>0?n/max:0,{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning});
   };
@@ -853,28 +862,38 @@ function hzTagesform(home,uid){
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const stamp=summary.firstElementChild;
   const comparisons=[];
+  const unavailable=[];
   let hasReadings=false;
   for(const key of keys){
    stamp.textContent=measures[key][0]+' wird abgerufen';
    try{
-    const data=await fwGeraeteLesen(uid,valid,()=>key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
+    // Nur ein technischer Einzelausfall darf die Kontoprüfung nach dem Lesen passieren.
+    const unavailableValue=Symbol();
+    const data=await fwGeraeteLesen(uid,valid,async()=>{
+     try{return await (key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}))}
+     catch(err){
+      if(err?.message==='Unavailable'&&!err.code)return unavailableValue;
+      throw err;
+     }
+    },key);
+    if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
-    const days=key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
+    const days=data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
     if(days?.some(Number.isFinite))hasReadings=true;
     addTrend(key,days||Array(7).fill(null));
     if(key!=='energy')comparisons.push({key,days:days||[]});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(err){
     if(!valid())return;
-    if(err?.code==='HEALTH_ACCOUNT'||err?.code==='HEALTH_ACCESS'||err?.code==='HEALTH_WINDOW')summary.replaceChildren();
+    summary.replaceChildren();option.hidden=true;
     stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);return;
    }
   }
   if(!hasReadings){
    const reason=document.createElement('p'),again=document.createElement('button');
-   open.children[1].textContent='Keine Messwerte';
+   open.children[1].textContent=unavailable.length?'Abruf fehlgeschlagen':'Keine Messwerte';
    open.lastChild.textContent='Letzte sieben Tage';
-   reason.textContent='Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
+   reason.textContent=unavailable.length?'Gerade nicht erreichbar: '+unavailable.join(', ')+'. Versuche es gleich noch einmal.':'Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
    again.type='button';again.textContent='Erneut abrufen';
    again.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
    summary.replaceChildren(reason,again);
@@ -885,7 +904,8 @@ function hzTagesform(home,uid){
    summary.append(details);
   }
   weekNav(comparisons,when);
-  stamp.textContent='7 Tage bis heute · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+  stamp.textContent='7 Tage bis heute · Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+  if(unavailable.length)stamp.textContent+=' · Abruf fehlgeschlagen für '+unavailable.join(', ')+'.';
   summary.append(stamp);
  };
  const weeklyKey='sv-weight-check-v1:'+uid;
@@ -1072,7 +1092,8 @@ function hzRing(label,value,unit,fraction,color,details){
  const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
  number.textContent=value;suffix.textContent=unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
  dial.type='button';dial.append(c,number,caption);
- dial.setAttribute('aria-label',label+' '+value+' '+unit+' · Details');
+ const reading=value==='·'?'Keine Daten':value+' '+unit.trim();
+ dial.setAttribute('aria-label',label+' '+reading+' · Details');
  dial.setAttribute('aria-expanded','false');
  dial.style.setProperty('--ringfarbe',color);
  dial.onclick=()=>{
@@ -1090,7 +1111,7 @@ function hzRing(label,value,unit,fraction,color,details){
    Erholung:'84 % ist ein Beispiel. Die App hat deine Erholung weder gemessen noch aus deinem Ruhepuls berechnet.',
    Belastung:'12,6 von 21 ist ein Beispiel. 12,6 geteilt durch 21 ergibt 60 % Ringfüllung. Der Wert stammt aus keiner Trainingseinheit.'
   };
-  title.textContent=label+' · '+value+unit;
+  title.textContent=label+' · '+reading;
   source.textContent=details?.source||'Demo · keine persönlichen Messwerte';
   calc.textContent=details?.calc||example[label];
   meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];

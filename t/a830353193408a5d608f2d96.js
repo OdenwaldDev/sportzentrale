@@ -360,7 +360,40 @@ function jkBewegung(k,d){
     }
     box.style.removeProperty('visibility');
   };
-  run.ontoggle=()=>{if(!run.open)clearRun();else if(ball.open)run.open=false};
+  // Nur bewusste Bedienung abfangen. Konto- und Rechtewechsel müssen sofort schließen.
+  let freigegeben=null,fragt=false;
+  box.addEventListener('click',async event=>{
+    const ziel=event.target.closest('summary,button[data-tag],.sv-tageskarte button[data-key]');
+    if(!ziel||ziel===freigegeben||!run.open||run.hidden||(!done&&end.disabled&&!km.value.trim()))return;
+    if(ziel.matches('summary')&&(!ziel.parentElement.open||
+       ![box,run,box.querySelector('.sv-tageskarte')].includes(ziel.parentElement)))return;
+    if(ziel.matches('[data-key]')&&ziel.getAttribute('aria-pressed')==='true')return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(fragt)return;
+    fragt=true;
+    try{
+      const ok=await svTrainingFrage('Laufansicht schließen?',[
+        ['Nur auf diesem Gerät','Beim Schließen gehen deine Laufzeiten und Zwischenzeiten verloren.'],
+        ...(since!==null?[['Lauf aktiv','Die Uhr läuft weiter, bis du das Schließen bestätigst.']]:[])
+      ],'Zeiten verwerfen','Lauf behalten');
+      if(!ok||!ziel.isConnected||!box.open||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()||document.hidden)return;
+      freigegeben=ziel;ziel.click();
+    }finally{freigegeben=null;fragt=false}
+  },true);
+  let neuZeichnen=false;
+  box.jkLaufBehalten=aktuell=>{
+    if(!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()||!box.isConnected)return false;
+    if(aktuell&&aktuell.grund!=='fehler'&&(!aktuell.ok||aktuell.mannschaft?.id!==d.mannschaft.id))return false;
+    neuZeichnen=true;return true;
+  };
+  run.ontoggle=()=>{
+    if(!run.open){
+      clearRun();
+      if(neuZeichnen&&box.isConnected&&uid===SVU?.id&&jkIstKind()){
+        neuZeichnen=false;jkKarte();
+      }
+    }else if(ball.open)run.open=false;
+  };
   start.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
     if(done){
@@ -386,9 +419,9 @@ function jkBewegung(k,d){
     hilfe:'Pausiere und sprich mit einer erwachsenen Vertrauensperson und deinem Trainer. Lass Beschwerden abklären, bevor du weitertrainierst.'
   };
   const revoke=box.querySelector('.jk-widerruf');
-  let seq=0,armed=false,revoking=false;
+  let seq=0,armed=false,revoking=false,expiry;
   const reset=()=>{
-    seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
+    clearTimeout(expiry);seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
     choices.forEach(b=>b.setAttribute('aria-pressed','false'));
     btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
   };
@@ -423,7 +456,7 @@ function jkBewegung(k,d){
   btn.onclick=async()=>{
     if(revoking||!active())return;
     const id=++seq;
-    const valid=()=>id===seq&&box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind();
+    const valid=()=>id===seq&&active();
     if(!valid())return;
     if(btn.dataset.show==='1'&&out.querySelector('ol')){reset();return}
     const read=armed;armed=false;btn.disabled=true;out.replaceChildren();
@@ -438,9 +471,18 @@ function jkBewegung(k,d){
         out.textContent='Nur du siehst hier sieben Tagessummen. Keine Übertragung an den Verein. Nur auf deinem eigenen Handy öffnen. Du kannst den Zugriff in den Geräteeinstellungen entziehen.';
         armed=true;btn.textContent='Eigene Schritte anzeigen';return;
       }
+      const begin=new Date(Date.now()),midnight=new Date(begin);
+      midnight.setHours(24,0,0,0);
+      const until=Math.min(+midnight,+begin+15*60000);
       const result=await api.week({account:uid});if(!valid())return;
       if(!await granted()||!valid()){if(valid()){revoke.hidden=true;out.textContent='Keine aktuelle Freigabe.'}return}
-      if(!Number.isFinite(result.start)||result.days?.length!==7)throw Error();
+      const now=new Date(Date.now()),first=new Date(now);
+      first.setDate(first.getDate()-6);
+      if(!Number.isSafeInteger(result?.start)||!Array.isArray(result.days)||result.days.length!==7||
+         new Date(result.start).toDateString()!==first.toDateString()||now<begin||now>=until||
+         begin.getTimezoneOffset()!==now.getTimezoneOffset()){
+        out.textContent='Die Woche ist nicht aktuell. Bitte rufe deine Schritte erneut ab.';return;
+      }
       const list=document.createElement('ol');
       const peak=Math.max(1,...result.days.filter(Number.isSafeInteger));
       result.days.forEach((v,i)=>{
@@ -456,6 +498,11 @@ function jkBewegung(k,d){
         list.append(item);
       });
       out.append(list);btn.dataset.show='1';btn.textContent='Werte ausblenden';
+      clearTimeout(expiry);
+      expiry=setTimeout(()=>{
+        if(id!==seq||!list.isConnected)return;
+        out.replaceChildren();delete btn.dataset.show;btn.textContent='Schrittfreigabe prüfen';
+      },Math.max(0,until-Date.now()));
     }catch(err){if(valid())out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Du kannst die App ohne Schritte weiter nutzen.'}
     finally{if(valid())btn.disabled=false}
   };
@@ -731,7 +778,7 @@ const SV_WOCHEN=[
 ["around the world", "lFn-9CWoRXE", 27, "Rolle den Ball unter der Sohle und kreise mit dem anderen Fuß um den ruhenden Ball.", "Tippe den Ball leicht hoch und fang ihn nach einem Bodenkontakt.", "Verbinde den Übersteiger mit einer kontrollierten Mitnahme."],
 ["Spezial Torabschluss", "6eBRigbNi8o", 27, "Schließe einen flachen Ball seitlich ins freie Tor ab.", "Nimm den Ball vor dem Abschluss quer mit.", "Schließe abwechselnd von links und rechts ab."]
 ];
-function svTrainingFrage(title,lines,action){
+function svTrainingFrage(title,lines,action,keep){
  return new Promise(resolve=>{
   const dlg=document.createElement('dialog');
   dlg.className='sv-trainfrage';dlg.setAttribute('aria-label',title);
@@ -741,7 +788,7 @@ function svTrainingFrage(title,lines,action){
    txt.textContent=label;part.append(txt,document.createTextNode(value));dlg.append(part);
   }
   const cancel=document.createElement('button'),yes=document.createElement('button');
-  cancel.type=yes.type='button';cancel.textContent='Abbrechen';cancel.autofocus=true;
+  cancel.type=yes.type='button';cancel.textContent=keep||'Abbrechen';if(keep)dlg.dataset.keep='';cancel.autofocus=true;
   yes.textContent=action;yes.dataset.accept='';yes.onclick=()=>dlg.close('ok');cancel.onclick=()=>dlg.close();
   dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='ok')};
   dlg.append(cancel,yes);document.body.append(dlg);dlg.showModal();

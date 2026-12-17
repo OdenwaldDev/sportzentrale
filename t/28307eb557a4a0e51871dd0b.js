@@ -354,6 +354,14 @@ function jqVergleich(d,m){
  return '<aside class="jq-vergleich">'+check+'<strong>Dein Vergleich · '+period(a.quartal)+'</strong><p>'+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+compare+extra+pairView+tempo+timeline+follow+'</aside>';
 }
 function jqZettel(root,m,sid,d,valid){
+ if(!jqZettel.schutz){
+  const ausblenden=()=>document.querySelectorAll('.jq-rueckblick[open]').forEach(past=>{
+   past.open=false;past.dispatchEvent(new Event('jq-leeren'));
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)ausblenden()});
+  window.addEventListener('pagehide',ausblenden);
+  jqZettel.schutz=true;
+ }
  if(!d.trainer||!['a','b'].includes(m))return;
  for(const x of d.verlauf.filter(x=>x.meins&&x.team===m)){
  const el=document.createElement('details'),q=x.bogen.quartal;
@@ -372,9 +380,10 @@ function jqZettel(root,m,sid,d,valid){
   let request=0;
   const clear=()=>{request++;body.replaceChildren()};
   el.addEventListener('toggle',()=>{if(!el.open){past.open=false;clear()}});
+  past.addEventListener('jq-leeren',clear);
   past.ontoggle=async()=>{
    clear();
-   if(!past.open||!el.open||!valid())return;
+   if(document.hidden||!past.open||!el.open||!valid())return;
    const id=request,active=()=>valid()&&id===request&&past.isConnected&&past.open&&el.open;
    body.textContent='Ziel wird geladen …';
    try{
@@ -554,8 +563,28 @@ function fwFigurStart(box, k, preview=false){
   if(!box || !/^[a-z_]+$/.test(k)) return;
   const bild = new Image();
   bild.alt = '';
+  const labelStart=box.getAttribute('aria-label')||'Übungsbild';
+  const src='fitness/'+k+'.webp';
+  box.fwBild=bild;
+  bild.onerror=()=>{
+    if(!box.isConnected||box.fwBild!==bild)return;
+    const title=labelStart.replace('Bild vergrößern für ','');
+    box.classList.add('fw-fehlbild');box.hidden=false;
+    box.removeAttribute('aria-busy');
+    box.setAttribute('aria-label','Bild erneut laden für '+title);
+    box.textContent='Bild erneut laden';
+    box.onclick=()=>{
+      if(box.fwBild!==bild||box.hasAttribute('aria-busy'))return;
+      box.setAttribute('aria-busy','true');box.textContent='Bild wird geladen …';
+      bild.src=src;
+    };
+  };
   bild.onload = () => {
-    if(!box.isConnected) return;
+    if(!box.isConnected||box.fwBild!==bild) return;
+    if(box.classList.contains('fw-fehlbild')){
+      box.classList.remove('fw-fehlbild');box.removeAttribute('aria-busy');
+      box.setAttribute('aria-label',labelStart);
+    }
     box.replaceChildren(bild);
     if(preview&&box.nextElementSibling?.tagName==='B')box.append(box.nextElementSibling);
     box.hidden = false;
@@ -699,7 +728,7 @@ function fwFigurStart(box, k, preview=false){
       dialog.showModal();
     };
   };
-  bild.src = 'fitness/' + k + '.webp';
+  bild.src = src;
 }
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
@@ -745,6 +774,12 @@ function fwEmpfehlung(d,u,satz=1){
  if(!today.length&&ref?.fertig===false&&FW.wahl?.art==='coach'){
   return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
    text:'Die letzte Einheit blieb offen. '+(u.kg?'Wähle dein Gewicht für heute.':'Wähle deine Wiederholungen für heute.')};
+ }
+ // Der Ist-Wert bleibt im Verlauf. Das nächste Ziel richtet sich nach dem aktuellen Plan.
+ if(FW.wahl?.art==='coach'&&ref&&Number.isInteger(max)&&max>=min&&ref.wdh>max){
+  const ruhig=FW.modus==='easy'||fwLockerGrund(d)||FW.wahl.locker?.[u.k]===true;
+  return {...basis,wdh:ruhig?min:max,planGrenze:true,
+   text:'Dein Plan sieht '+min+' bis '+max+' Wiederholungen vor. Du musst die '+ref.wdh+' vom letzten Mal nicht wiederholen.'};
  }
  const note=FW.wahl?.locker?.[u.k]===true;
  if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
@@ -919,7 +954,13 @@ function fwRueckblick(v){
     <div class="fw-emblems">${auszeichnungen.map(([name,value,cap,unit],i)=>`<div class="${value>=cap?'earned':''}">
       <i aria-hidden="true" class="fw-medaille" style="background-position:${50*i}% center"></i>
       <b>${name}</b><span>${value>=cap?erreicht(i):value+' / '+cap}</span><small>${cap} ${unit}</small></div>`).join('')}</div>
-    <p>Nur für dich. Die Auszeichnungen beruhen auf abgeschlossenen Einheiten seit deinem Start.</p>
+    <details class="fw-ordeninfo"><summary>Was zählt für die Abzeichen?</summary>
+      <p>Nur für dich, auch ohne Uhr. Ein Haken zählt für die Wochenserie. Für Abzeichen zählt der Trainingsabschluss.</p>
+      <p><b>Anpfiff</b> · Schließe deine erste Einheit ab.</p>
+      <p><b>Rhythmus</b> · Vier Wochen in Folge mit je einem Abschluss. Die Woche startet montags. Du siehst deine längste Serie.</p>
+      <p><b>Ausdauer</b> · Zehn Trainingstage mit Cardio-Minuten. Pausen dazwischen sind möglich.</p>
+      ${Number.isSafeInteger(v.cardio_tage)&&v.cardio_tage>=0&&v.cardio_tage<10?'<p class="fw-ordenziel">'+(v.cardio_tage===9?'Noch ein Tag mit Cardio.':'Noch '+(10-v.cardio_tage)+' Tage mit Cardio.')+'</p>':''}
+    </details>
   </details>`;
 }
 function fwWoche(d){
@@ -1087,6 +1128,32 @@ function fwDaten(h){
   let seq=0;
   let cancel;
   function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  const methods=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;
+  if(!FW.demo&&typeof api.fitnessWeek==='function'&&(!Array.isArray(methods)||methods.some(m=>m.name==='fitnessWeek'))){
+    const probe=document.createElement('button'),result=document.createElement('output');
+    probe.type='button';probe.className='btn ghost';probe.dataset.pulsprobe='';
+    probe.textContent='Puls der letzten 15 Minuten prüfen';
+    result.setAttribute('aria-live','polite');result.hidden=true;
+    panel.querySelector('summary').after(probe,result);
+    probe.onclick=async()=>{
+      if(probe.disabled)return;
+      reset();
+      const id=seq,valid=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!FW.demo&&!document.hidden;
+      if(!valid())return;
+      probe.disabled=true;result.hidden=false;result.textContent='Puls wird geprüft …';
+      let timer=setTimeout(()=>{if(valid()){reset();result.hidden=false;result.textContent='Keine Antwort. Prüfe die Synchronisierung deiner Uhr.'}},20000);
+      cancel=()=>{clearTimeout(timer);probe.disabled=false;result.hidden=true;result.textContent=''};
+      try{
+        const text=await fwPulsProbe(api,uid,valid,os==='ios'?'Apple Health':'Health Connect');
+        if(valid())result.textContent=text;
+      }catch(err){
+        if(valid())result.textContent=err?.verbindung?'Verbindung unterbrochen. Bitte erneut prüfen.':fwZugriffHinweis(os,err,'Puls');
+      }finally{
+        if(valid()){clearTimeout(timer);probe.disabled=false;timer=setTimeout(()=>{if(id===seq)reset()},60000)}
+        else if(id===seq)reset()
+      }
+    };
+  }
   panel.fwAusblenden=reset;
   panel.ontoggle=()=>{if(!panel.open)reset()};
   buttons.forEach(b=>b.onclick=async()=>{

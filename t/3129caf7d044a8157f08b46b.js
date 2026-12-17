@@ -750,6 +750,9 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   let k = document.getElementById('jkHome');
   if(!k){ k = document.createElement('section'); k.id = 'jkHome'; k.className = 'card jk'; k.setAttribute('aria-label', 'Deine Termine'); }
   const hello = document.getElementById('svHello'), soll = (hello && hello.parentNode === home) ? hello.nextSibling : home.firstChild; if(soll !== k && k.parentNode !== home) home.insertBefore(k, soll);
+  // Ein Terminabruf darf eine laufende oder pausierte Stoppuhr nicht ersetzen.
+  const bewegung=k.querySelector('.jk-bewegung[open]');
+  if(bewegung?.jkLaufBehalten?.(d))return;
   if(!d){ k.innerHTML = '<h3>Deine Termine</h3><p class="note">Lädt …</p>'; return; }
   if(!d.ok){ k.innerHTML = `<h3>Deine Mannschaft</h3><p class="note">${d.grund === 'kein_team' ? 'Du stehst gerade in keinem Kader. Sag deinem Trainer Bescheid.' : 'Gerade lässt sich nichts laden. Bitte später nochmal.'}</p>`; return; }
   const T = (d.termine || []).filter(t => !t.abgesagt).slice(0, 3);

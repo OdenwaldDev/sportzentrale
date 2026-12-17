@@ -131,6 +131,15 @@ function fwSportCss(){return `<style>
  #fwHub .fw-zeitart [hidden]{display:none}
  #fwHub :is(.fw-zeitart,.fw-sportwahl) :focus-visible{outline:2px solid #fff;outline-offset:-3px}
  </style>`}
+async function fwPulsProbe(sensor,uid,valid,source){
+    const now=Date.now(),fromMs=String(now-900000),toMs=String(now);
+    const r=await fwGeraeteLesen(uid,valid,()=>sensor.fitnessWeek({account:uid,metric:'pulse',fromMs,toMs}));
+    if(!valid())return;
+    if(!Number.isFinite(r?.meanBpm)||r.meanBpm<=0)
+     return 'Kein Pulswert verfügbar. Prüfe die Freigabe und synchronisiere deine Uhr. Du kannst auch ohne Uhr starten.';
+    else if(r.fromMs!==fromMs||r.toMs!==toMs)return 'Zeitraum nicht bestätigt. Bitte erneut prüfen.';
+    else return source+' liefert Pulswerte. Starte die Aufzeichnung auf deiner Uhr.';
+}
 function fwZeitStand(owner,now=Date.now()){
  if(!owner)return null;
  const key='fitinn-aktiv-v1:'+owner;
@@ -149,10 +158,26 @@ function fwZeitStand(owner,now=Date.now()){
  return null;
 }
 function fwWiederStart(owner,d){
+ fwWiederStart.warte?.disconnect();
+ fwWiederStart.warte=null;
  if(!owner||owner!==SVU?.id||!d?.ok||!d.darf||FI.d!==d||fiJugend()||FW.demo||window.__svbcOut||
-    document.querySelector('#fwHub,dialog[open],#overlay.open')||typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return;
+    document.querySelector('#fwHub')||typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return;
  const x=fwZeitStand(owner);
  if(!x)return;
+ // Ein Hinweis beim Kaltstart darf die laufende Einheit nicht verdecken.
+ const blockiert=()=>document.querySelector('dialog[open],#overlay.open');
+ if(blockiert()){
+  const warten=new MutationObserver(()=>{
+   if(fwWiederStart.warte!==warten)return;
+   const passt=owner===SVU?.id&&FI.d===d&&!window.__svbcOut&&!document.querySelector('#fwHub');
+   if(passt&&blockiert())return;
+   warten.disconnect();fwWiederStart.warte=null;
+   if(passt&&fwZeitStand(owner)?.phaseStart===x.phaseStart)fwWiederStart(owner,d);
+  });
+  fwWiederStart.warte=warten;
+  warten.observe(document.body,{subtree:true,childList:true,attributeFilter:['open','class']});
+  return;
+ }
  if(d.teilnahme?.status!=='aktiv'){
   if(x.sport==='Athletik'&&fiKursHeute(d))fwKursDirekt(owner,d);
   return;
@@ -238,14 +263,23 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const wishes=new Map([['easy','Ruhiger anfangen'],['break','Mehr Pausen einplanen'],['same','Tempo beibehalten']]);
  const wish=get('[data-wish]');
  const nextHint=document.createElement('p');nextHint.hidden=true;nextHint.dataset.nextWish='';
- let pauseAt=null;
+ let pauseAt=null,pauseErledigt=false;
  nextHint.setAttribute('role','status');
  info.after(nextHint);
  function renderLog(rows){
-  const prev=rows[0],next=wishes.get(prev?.wish);
+  const prev=rows[0],next=pauseErledigt&&prev?.wish==='break'?null:wishes.get(prev?.wish);
   pauseAt=null;
   nextHint.hidden=finished||!next;
   nextHint.textContent=next&&!finished?'Dein Vorsatz vom letzten Mal: '+next+'.':'';
+  if(!run&&next&&!finished){
+   const aufwaermen=prev.warm??0;
+   const kursSekunden=Number.isInteger(aufwaermen)&&aufwaermen>=0?prev.s-aufwaermen:0;
+   if(prev.wish==='break'&&kursSekunden>=120&&(phaseStart===null||since!==null)&&total===0){
+    pauseAt=Math.floor(kursSekunden/2);
+    nextHint.textContent='Mehr Pausen · Nach '+fmt(pauseAt)+' im Kurs erinnere ich dich einmal. Cardio zählt extra.';
+   }else if(prev.wish==='easy')nextHint.textContent='Du wolltest ruhiger anfangen. Frag Niklas nach einer leichteren Variante.';
+   else if(prev.wish==='same'&&kursSekunden>0)nextHint.textContent='Tempo beibehalten · Letzter Kurs '+fmt(kursSekunden)+' ohne Cardio und Pausen.';
+  }
   if(run&&next&&!finished){
    if(prev.wish==='break'&&prev.s>=120&&!total){
     pauseAt=Math.floor(prev.s/2);
@@ -337,7 +371,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(!uid||FW.demo||uid!==SVU?.id||uid!==FW.owner||!phaseStart)return;
   try{
    if(weg){if(fwZeitStand(uid)?.phaseStart===phaseStart)localStorage.removeItem(key);return}
-   localStorage.setItem(key,JSON.stringify({sport,phaseStart,total,since,pauseTime,warm,warmMs,warmEnd}));
+   localStorage.setItem(key,JSON.stringify({sport,phaseStart,total,since,pauseTime,warm,warmMs,warmEnd,pauseErledigt}));
   }catch{info.textContent='Zwischenstand nicht verfügbar. Lass die App geöffnet.'}
  }
  let seq=0,expiry,syncTask,automatic,lastCheck=0,planSync=()=>{};
@@ -390,8 +424,30 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    planSync();
   };
   const btn=mess.querySelector('button'),out=mess.querySelector('output');
-  btn.hidden=true;
-  btn.onclick=()=>readWindow(null,btn,out);
+  btn.textContent='Puls der letzten 15 Minuten prüfen';
+  btn.onclick=async()=>{
+   if(phaseStart!==null)return readWindow(null,btn,out);
+   if(btn.disabled||!current()||parked||document.hidden||uid!==SVU?.id||!uid||FW.demo)return;
+   resetMess();
+   const id=seq;
+   const valid=()=>current()&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut&&id===seq&&!parked&&!document.hidden&&phaseStart===null&&
+    ((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
+   btn.disabled=true;out.textContent=source+' wird geprüft …';
+   expiry=setTimeout(()=>{if(valid()){resetMess();out.textContent='Keine Antwort. Prüfe die Synchronisierung deiner Uhr.'}},20000);
+   try{
+    const text=await fwPulsProbe(sensor,uid,valid,source);
+    if(valid())out.textContent=text;
+   }catch(err){
+    if(!valid())return;
+    if(!err?.verbindung&&['HEALTH_ACCESS','HEALTH_ACCOUNT','HEALTH_WINDOW','UNIMPLEMENTED'].includes(err?.code)){
+     automatic.checked=false;clearTimeout(syncTask);
+    }
+    out.textContent=err?.verbindung?'Verbindung unterbrochen. Bitte erneut prüfen.':fwZugriffHinweis(os,err,'Puls');
+   }finally{
+    if(valid()){clearTimeout(expiry);btn.disabled=false;expiry=setTimeout(resetMess,60000)}
+    else if(id===seq){automatic.checked=false;clearTimeout(syncTask);resetMess()}
+   }
+  };
   historyRead=readWindow;
   log.addEventListener('toggle',()=>{if(!log.open&&historyOutput)resetMess()});
   async function readWindow(row,btn,out){
@@ -447,9 +503,9 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  }
  const paint=()=>{
   timer.textContent=fmt(Math.floor((elapsed()-warmMs)/1000));
-  if(pauseAt!==null&&since!==null&&elapsed()>=pauseAt*1000){
-   pauseAt=null;
-   nextHint.textContent='Zeit für eine Pause? Du kannst die Uhr kurz anhalten.';
+  if(pauseAt!==null&&!warm&&since!==null&&elapsed()-warmMs>=pauseAt*1000){
+   pauseAt=null;pauseErledigt=true;sichern();
+   nextHint.textContent=run?'Zeit für eine Pause? Du kannst die Uhr kurz anhalten.':'Brauchst du eine Pause? Sag Niklas kurz Bescheid und tippe auf Pause.';
   }
   if(warm&&since!==null&&elapsed()>=600000)info.textContent='Aufgewärmt? Starte den Kurs, wenn Niklas loslegt.';
  };
@@ -480,7 +536,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  observer.observe(document.body,{childList:true});observer.observe(h,{childList:true});
  document.addEventListener('visibilitychange',track);
  const pause=()=>{
-  pauseAt=null;nextHint.hidden=true;
+  pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
   pauseTime=Date.now();total=elapsed();since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();
@@ -494,6 +550,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    info.textContent='Kurs läuft';main.textContent='Pause';sichern();paint();return;
   }
   if(since!==null)return pause();
+  if(automatic&&phaseStart===null){resetMess();mess.querySelector('button').textContent='Uhrwerte abrufen'}
   phaseStart??=Date.now();
   if(!run)get('[data-warm]').hidden=true;
   if(automatic){
@@ -577,11 +634,13 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const stand=!FW.demo&&fwZeitStand(uid);
  if(stand&&stand.sport===sport){
   ({phaseStart,total,since,pauseTime,warm,warmMs,warmEnd}=stand);
+  pauseErledigt=stand.pauseErledigt===true;
   startDay=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
   if(!run)get('[data-warm]').hidden=true;
   if(warmMs)get('[data-split]').textContent='Cardio · '+fmt(Math.floor(warmMs/1000));
   if(automatic){
    mess.querySelector('button').hidden=false;
+   mess.querySelector('button').textContent='Uhrwerte abrufen';
    mess.querySelector('output').textContent='Zeit wiederhergestellt. Der automatische Uhrabruf ist aus.';
   }
   main.textContent=since===null?'Fortsetzen':warm?'Kurs starten':'Pause';
@@ -751,6 +810,7 @@ function fwSatz(){
   const h = fwHub();
   h.scrollTop=0;
   const wZiel=Math.max(1,Math.min(200,E.wdh)), kZiel=Math.max(0,Math.min(400,E.kg||0));
+  if(E.planGrenze)wdh=wZiel;
   if(E.locker){wdh=E.wdh;kg=0}
   const anders=!E.locker&&FW.wahl?.art==='coach'&&FW.modus!=='easy'&&vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
   h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${erledigt + 1} von ${F.length}`)}
@@ -762,7 +822,7 @@ function fwSatz(){
     <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'Trag deine tatsächlichen Wiederholungen ein.':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
     <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
       <small id="fwMessinfo">Optional. Die Dauer wird mit dem Satz gespeichert. Der Puls bleibt auf diesem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
-    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${E.locker&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
+    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${(E.locker||E.planGrenze)&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
     <div class="fw-ein">
       <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><input id="fwW" aria-label="Wiederholungen" autocomplete="off" inputmode="numeric" enterkeyhint="done" value="${wdh}"><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
       ${u.kg ? `<div class="fw-zahl"><span>Gewicht in kg</span><div><button type="button" data-fw-k="-2.5" aria-label="Weniger Gewicht">−</button><input id="fwK" aria-label="Gewicht in kg" autocomplete="off" inputmode="decimal" enterkeyhint="done" value="${String(kg).replace('.', ',')}"><button type="button" data-fw-k="2.5" aria-label="Mehr Gewicht">+</button></div></div>` : ''}
@@ -938,6 +998,15 @@ function fwPauseLokal(action,d,stand){
   const last=d?.saetze?.at(-1)?.id;
   if(action==='delete'){localStorage.removeItem(key);return localStorage.getItem(key)===null}
   if(!fwWahl(owner)?.pauseMerken){localStorage.removeItem(key);return null}
+  // Alte Fenster kennen den jüngsten Satz noch nicht. Die fremde Pause
+  // weder anzeigen noch überschreiben. Ein neuer Satz kennt seinen Vorgänger.
+  const stored=localStorage.getItem(key);
+  let row=null;
+  try{row=JSON.parse(stored)}catch{}
+  if((action==='load'||action==='save')&&row?.last!=null&&row.last!==last&&
+     !d?.saetze?.some(s=>s.id===row.last)&&
+     row.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+     Number.isSafeInteger(row.end)&&row.end>Date.now()&&row.end-Date.now()<=3600000)return null;
   if(action==='save'&&stand&&stand.last===last&&stand.owner===owner){
    const {end,day}=stand;
    const existing=fwPauseLokal('peek',d);
@@ -948,7 +1017,6 @@ function fwPauseLokal(action,d,stand){
    }
    localStorage.setItem(key,JSON.stringify(row));return null;
   }
-  const row=JSON.parse(localStorage.getItem(key)||'null');
   if(!row)return null;
   if(action==='end'&&(row.last!==last||(stand&&row.end!==stand.end)))return null;
   if((action==='load'||action==='peek')&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
