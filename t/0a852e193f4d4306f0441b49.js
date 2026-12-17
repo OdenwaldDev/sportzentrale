@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.343',v:'0.99.343',datum:'2026-12-17',titel:'Rechte im Jugendbereich',kurz:'Die Jugendleitung sieht in der App genau den Jugendbereich.',punkte:[{t:'Zweite und SOMA sind für die Jugendleitung gesperrt. In Nutzer und Rollen steht dort die Ausnahme aus.',r:'admin'}]},
   {id:'0.99.342',v:'0.99.342',datum:'2026-12-17',titel:'Erinnerung an den Athletikkurs',kurz:'Wer schon zu- oder abgesagt hat, bekommt keine weitere Anfrage.',punkte:[{t:'Auch auf der Warteliste ist deine Antwort schon gespeichert.',r:'team'}]},
   {id:'0.99.341',v:'0.99.341',datum:'2026-12-17',titel:'Kleineres Handy-Update',kurz:'Die Übungsbilder im Fit-Inn sind direkt in der App dabei.',punkte:[{t:'Die großen Filme der Partnerpräsentation laden erst beim Ansehen. Offline siehst du die Standbilder.'}]},
   {id:'0.99.340',v:'0.99.340',datum:'2026-12-17',titel:'Athletiktraining im Fit-Inn',kurz:'Aus der Kurserinnerung kommst du direkt zur Terminwahl.',punkte:[{t:'Bei einer Zusage mit festem Platz kannst du den Termin in deinen Kalender übernehmen.'}] },
