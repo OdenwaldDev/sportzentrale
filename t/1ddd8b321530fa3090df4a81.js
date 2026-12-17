@@ -355,9 +355,9 @@ function hzBewegung(row,uid){
       box.manualRequest=null;
       if(document.hidden||!drawer.open){reset();return}
       values=data.days;auto.hidden=false;draw(6);
-    }catch{
+    }catch(err){
       if(!current()||seq!==ticket)return;
-      reset();box.querySelector('[role=status]').textContent='Keine Werte verfügbar. Prüfe Gerät, Datenquelle und Lesefreigabe in '+source+'.';
+      reset();box.querySelector('[role=status]').textContent=fwZugriffHinweis(os,err,'Schritte');
     }
   };
 }
@@ -368,9 +368,9 @@ document.addEventListener('visibilitychange',()=>{
     else d.refresh?.();
   }
 });
-async function hzFoto(row,uid){
+async function hzFoto(row,uid,onboarding=false){
   if(typeof SVB==='undefined'||!SVB?.sb||typeof scSquare!=='function')return;
-  const valid=()=>!window.__svbcOut&&row.isConnected&&SVU?.id===uid&&HZ.bereichUid===uid;
+  const valid=()=>!window.__svbcOut&&row.isConnected&&SVU?.id===uid&&(onboarding||HZ.bereichUid===uid);
   const key='sv-foto-spaeter:'+uid;
   const target=document.createElement('div');target.className='hz-photo';row.append(target);
   const show=data=>{
@@ -378,13 +378,15 @@ async function hzFoto(row,uid){
     target.replaceChildren();
     if(data.foto){
       const img=new Image();img.alt='Dein Spielerfoto';img.src=data.foto;
-      row.parentElement.querySelector(':scope > div:first-child').append(img);img.className='hz-portrait';return;
+      const host=onboarding?target:row.parentElement.querySelector(':scope > div:first-child');
+      if(!host)return;
+      host.querySelector('.hz-portrait')?.remove();host.append(img);img.className='hz-portrait';return;
     }
     const add=document.createElement('button');add.textContent='+ Profilbild hinzufügen';target.append(add);
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';
-      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Das Foto erscheint auf deiner Spielerkarte und in freigegebenen Vereinsansichten. Für öffentliche Beiträge fragen wir dich separat.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden alt="Ausschnitt"><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
+      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Das Foto erscheint auf deiner Spielerkarte und in der Online-Leiste deines Teams und in freigegebenen Vereinsansichten. Für öffentliche Beiträge fragen wir dich separat.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden alt="Ausschnitt"><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
       target.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
       const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');
       later.onclick=()=>dlg.close();
@@ -404,10 +406,15 @@ async function hzFoto(row,uid){
           if(!valid())return;
           if(r.error||!r.data?.foto)throw Error();
           dlg.close();show(r.data);
+          if(onboarding){
+            const parent=document.querySelector('#svHello .hz-bereiche');
+            if(parent&&HZ.bereichUid===uid&&SVU.role==='spieler'&&!HZ.view){parent.querySelector('.hz-photo')?.remove();hzFoto(parent,uid)}
+          }
         }catch{save.disabled=f.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
       };
     }
     add.onclick=open;
+    if(onboarding)return;
     try{if(!localStorage.getItem(key)&&!document.querySelector('dialog[open],#overlay.open')&&row.getClientRects().length){
       localStorage.setItem(key,'1');open();
     }}catch{}
@@ -469,7 +476,9 @@ function hzEquipment(home,uid){
     if(!valid())return;
     target.textContent='Vereinslink wird geladen …';
     try{
-      const {data,error}=await SVB.sb.rpc('onboarding_laden');
+      const view=HZ.view;
+      const {data,error}=view?.ready&&view.uid===uid&&SVU.role==='admin'&&view.elf
+        ?{data:{ok:true,elf:view.elf}}:await SVB.sb.rpc('onboarding_laden');
       if(!valid()||seq!==n)return;
       if(error||!data?.ok)throw Error();
       const {code,link}=data.elf||{};
@@ -620,7 +629,7 @@ function hzTagesform(home,uid){
  const out=document.createElement('div'),menu=document.createElement('div');
  const reset=()=>{
   seq++;clearTimeout(retryTimer);cancel?.();out.replaceChildren();
-  for(const b of menu.children){b.disabled=false;b.setAttribute('aria-pressed','false')}
+  for(const b of menu.querySelectorAll('button')){b.disabled=false;b.setAttribute('aria-pressed','false')}
  };
  box.clearDay=()=>{reset();choose(-1)};
  if(!['ios','android'].includes(os)||!api?.fitnessWeek||typeof fwGeraeteLesen!=='function'){
@@ -635,12 +644,30 @@ function hzTagesform(home,uid){
  menu.setAttribute('role','group');menu.setAttribute('aria-label',source.textContent);
  menu.className='hz-metrics';out.className='hz-night';out.setAttribute('role','status');
  box.append(source,menu,out);
- for(const key of api.restingWeek?['sleep','rest']:['sleep']){
+ const measures={
+  sleep:['Schlaf'],rest:['Ruhepuls','bpm'],
+  distance:['Strecke','km','Tagesstrecke aus deiner Gesundheits-App. Auch Wege außerhalb des Trainings zählen.'],
+  energy:['Aktivenergie','kcal','Geschätzte Aktivkalorien des Tages, einschließlich anderer Aktivitäten.'],
+  pulse:['Tagespuls','bpm','Durchschnitt der erfassten Pulswerte. Kein Live-Puls.'],
+  weight:['Gewicht','kg','Tagesmittel der erfassten Gewichtswerte. Nur für dich sichtbar.']
+ };
+ for(const key of Object.keys(measures)){
+  if(key==='rest'&&!api.restingWeek)continue;
   const b=document.createElement('button');
-  b.type='button';b.className=key==='sleep'?'hz-read':'hz-rest';
-  b.textContent=key==='sleep'?'Schlaf':'Ruhepuls';
+  b.type='button';b.className=key==='sleep'?'hz-read':'hz-'+key;
+  b.textContent=measures[key][0];
   b.onclick=()=>load(key,b);menu.append(b);
  }
+ const extra=document.createElement('details');
+ extra.className='hz-extra';
+ extra.innerHTML='<summary>Weitere Messwerte</summary><small>Wähle einen Wert, um den letzten Eintrag der vergangenen sieben Tage abzurufen. Er bleibt auf diesem Gerät.</small><div></div>';
+ for(const [key,[title]] of Object.entries(fwEinzelwerte)){
+  const b=document.createElement('button');b.type='button';b.dataset.single=key;
+  b.textContent=key==='oxygen'?'Sauerstoffsättigung':title;
+  b.onclick=()=>load(key,b);extra.lastElementChild.append(b);
+ }
+ extra.ontoggle=()=>{if(!extra.open&&extra.querySelector('[aria-pressed=true]'))reset()};
+ menu.append(extra);
  reset();
  const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
   !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
@@ -685,14 +712,17 @@ function hzTagesform(home,uid){
  async function load(key,read,silent=false,repeated=false){
   const close=!repeated&&read.getAttribute('aria-pressed')==='true';
   reset();if(close)return;
-  const sleep=key==='sleep',name=read.textContent;
-  const id=++seq,valid=()=>seq===id&&active();
+  const sleep=key==='sleep',name=read.textContent,single=!!fwEinzelwerte[key];
+  if(!single)extra.open=false;
+  const id=++seq,valid=()=>seq===id&&active()&&(!single||extra.open);
   if(!valid())return;
   read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):sleep?api.fitnessWeek({account:uid,metric:'sleep'}):api.restingWeek({account:uid}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
    if(!valid())return;
-   const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?data.days.map(n=>Number.isFinite(n)&&n>0?n:null):null;
+   if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
+   const zero=key==='distance'||key==='energy';
+   const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(zero?n>=0:n>0)?n:null):null;
    if(silent&&new Date().getHours()>=12){reset();return}
    if(silent&&days&&!days[6]&&again.checked&&!repeated){
      const now=new Date(),due=new Date(+now+300000);
@@ -709,10 +739,10 @@ function hzTagesform(home,uid){
        return;
      }
    }
-   if(!days?.some(Boolean)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
+   if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
    if(sleep&&days[6])option.hidden=false;
-   const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:1})+' bpm':Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
-   const peak=Math.max(...days),now=new Date();
+   const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
+   const peak=Math.max(...days)||1,now=new Date();
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
    function select(i){
@@ -720,10 +750,11 @@ function hzTagesform(home,uid){
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
     const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
     const pending=sleep&&i===6&&now.getHours()<12;
-    out.querySelector('small').textContent=!sleep?'Ruhepuls · '+date(end)+(i===6?' · bisher':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
-    out.querySelector('strong').textContent=days[i]?fmt(days[i]):'Keine Daten';
+    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
+    out.querySelector('strong').textContent=Number.isFinite(days[i])?fmt(days[i]):'Keine Daten';
     const insight=out.querySelector('.hz-insight');
-    if(!days[i])insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    if(!Number.isFinite(days[i]))insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    else if(measures[key][2])insight.textContent=measures[key][2];
     else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
     else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
     [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
@@ -731,8 +762,8 @@ function hzTagesform(home,uid){
    days.forEach((n,i)=>{
     const date=new Date(now);date.setDate(date.getDate()+i-6);
     const day=date.toLocaleDateString('de-DE',{weekday:'short'}),bar=document.createElement('button');
-    bar.type='button';bar.setAttribute('aria-label',day+' '+(n?fmt(n):'keine Daten'));
-    bar.innerHTML=(n?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
+    bar.type='button';bar.setAttribute('aria-label',day+' '+(Number.isFinite(n)?fmt(n):'keine Daten'));
+    bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
     bar.onclick=()=>select(i);chart.append(bar);
    });
    select(6);chart.scrollLeft=chart.scrollWidth;
@@ -741,7 +772,7 @@ function hzTagesform(home,uid){
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
    }
    cancel=fwMessfenster(out,key,reset,valid);
-  }catch(err){if(valid())out.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':name+' nicht verfügbar. Prüfe Verbindung und Freigabe.'}
+  }catch(err){if(valid())out.textContent=fwZugriffHinweis(os,err,name)}
   finally{if(seq===id&&!out.childElementCount)read.setAttribute('aria-pressed','false')}
  };
  return box;
@@ -764,6 +795,53 @@ window.addEventListener('storage',e=>{
    if(again)again.parentElement.hidden=true;
  }
 });
+function hzVorschau(home,hello,kind){
+  const u=typeof SVU!=='undefined'&&SVU;
+  const old=hello.querySelector('.hz-super');
+  if(!u?.id||u.role!=='admin'||u.jugend_spieler||kind||window.__svbcOut){
+    old?.remove();HZ.view=null;return null;
+  }
+  if(HZ.view?.uid!==u.id){
+    old?.remove();
+    const v=HZ.view={uid:u.id,key:'sv-view:'+u.id,on:true};
+    try{v.on=localStorage.getItem(v.key)!=='off'}catch{}
+    (async()=>{
+      try{
+        const {data,error}=await SVB.sb.rpc('sv_superview');
+        if(error||!data?.ok||HZ.view!==v||SVU?.id!==v.uid||window.__svbcOut)return;
+        v.ready=true;v.plan=data.plan;v.elf=data.elf;hzOrdnen();
+      }catch{}
+    })();
+  }
+  const v=HZ.view;
+  if(!v.ready)return null;
+  if(!old){
+    const btn=document.createElement('button');btn.type='button';btn.className='hz-super';
+    btn.setAttribute('role','switch');btn.textContent='Superview';btn.append(document.createElement('i'));
+    hello.firstElementChild.append(btn);
+    btn.onclick=()=>{
+      if(v!==HZ.view||v.uid!==SVU?.id)return;
+      v.on=!v.on;
+      try{localStorage.setItem(v.key,v.on?'on':'off')}catch{}
+      home.dataset.bereich=v.on?'gesundheit':'orga';hzOrdnen();
+    };
+  }
+  hello.querySelector('.hz-super').setAttribute('aria-checked',String(v.on));
+  return v;
+}
+function hzPlanVorschau(row,v){
+  if(v!==HZ.view||!v?.on||v.uid!==SVU?.id||!v.plan)return;
+  const d=document.createElement('dialog'),p=v.plan;
+  d.className='hz-read';d.setAttribute('aria-label','Fit-Inn Vorschau');
+  d.innerHTML='<button autofocus>Schließen</button><small>Fit-Inn · Vorschau</small><h2></h2><p></p>';
+  d.querySelector('button').onclick=()=>d.close();
+  d.querySelector('h2').textContent=p.titel;
+  d.querySelector('p').textContent=p.saetze+' Sätze · '+p.wdh_von+' bis '+p.wdh_bis+' Wiederholungen · '+p.pause_s+' s Pause';
+  for(const [i,pair] of (p.paare||[]).entries()){
+    const item=document.createElement('section');item.textContent=(i+1)+'. '+(pair||[]).join(' / ');d.append(item);
+  }
+  row.append(d);d.onclose=()=>d.remove();d.showModal();
+}
 function hzBereiche(home,hello,plan){
   if(HZ.dayHome!==home){
    HZ.dayObserver?.disconnect();HZ.dayHome=home;
@@ -777,9 +855,18 @@ function hzBereiche(home,hello,plan){
    });
    HZ.dayObserver.observe(home,{attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
   }
-  if(!['spieler','spielermin'].includes(plan.k))home.classList.remove('hz-hat-studio');
+  const view=hzVorschau(home,hello,plan.k==='jugendkind'||typeof jkIstKind==='function'&&jkIstKind());
+  if(!view&&!['spieler','spielermin'].includes(plan.k))home.classList.remove('hz-hat-studio');
+  const diary=home.querySelector(':scope > .hz-technik');
+  const seniorDiary=SVU?.id&&['spieler','spielermin'].includes(plan.k)&&!view&&!SVU.jugend_spieler&&
+    !(typeof jkIstKind==='function'&&jkIstKind())&&!(typeof min153Kind==='function'&&min153Kind());
+  if(diary&&(!seniorDiary||diary.owner!==SVU.id))diary.remove();
+  else if(diary){
+    diary.hidden=home.dataset.bereich!=='gesundheit';
+    if(diary.hidden)diary.querySelector('details').open=false;
+  }
   const oldGear=home.querySelector(':scope > .hz-gear');
-  if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!['spieler','spielermin'].includes(plan.k)||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
+  if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||(!view&&!['spieler','spielermin'].includes(plan.k))||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
   const oldSync=home.querySelector(':scope > .hz-sync');
   if(oldSync&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!['spieler','spielermin'].includes(plan.k)||typeof jkIstKind==='function'&&jkIstKind()))oldSync.remove();
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
@@ -790,10 +877,10 @@ function hzBereiche(home,hello,plan){
   const minimal=plan.k==='spielermin';
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
-  if(!uid||(!fitness.length&&!minimal&&plan.k!=='spieler')){
+  if(!uid||(!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
     row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
   }
-  const player=(minimal||plan.k==='spieler')&&!(typeof min153Kind==='function'&&min153Kind());
+  const player=(minimal||plan.k==='spieler'||!!view?.on)&&!(typeof min153Kind==='function'&&min153Kind());
   if(HZ.bereichUid!==uid||HZ.player!==player){
     row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
     HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
@@ -817,12 +904,20 @@ function hzBereiche(home,hello,plan){
     hello.append(row);
     if(player){
       const nav=row.querySelector('.hz-switch');nav.prepend(nav.lastElementChild);
-      hzBewegung(row,uid);hzFoto(row,uid);
+      if(!view){hzBewegung(row,uid);hzFoto(row,uid);}
     }
   }
-  if(player)hzTag(row,home,minimal);
+  if(player&&!view)hzTag(row,home,minimal);
+  if(seniorDiary&&home.dataset.bereich==='gesundheit'&&typeof svWochenplan==='function'&&!diary?.isConnected){
+    const entry=document.createElement('section');
+    entry.className='hz-technik';entry.owner=uid;
+    home.append(entry);
+    svWochenplan(entry,'senior',true)(true);
+  }
   const studioState=()=>{
-    if(!player||typeof FI==='undefined'||FI.owner!==uid||SVU?.id!==uid||!FI.d?.ok)return null;
+    if(view?.on&&view.plan?.titel&&!(typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.teilnahme?.status==='aktiv'&&FI.p?.darf))
+      return ['preview',view.plan.titel,'Plan ansehen',''];
+    if((!player&&!view)||typeof FI==='undefined'||FI.owner!==uid||SVU?.id!==uid||!FI.d?.ok)return null;
     const d=FI.d,t=d.teilnahme,status=t?.status;
     if(!d.darf)return null;
     if(!status||status==='zurueck'||status==='beendet')return d.offen?['an','Fit-Inn','Jetzt anmelden','']:null;
@@ -847,6 +942,7 @@ function hzBereiche(home,hello,plan){
       banner.onclick=()=>{
        const current=studioState();
        if(!banner.isConnected||!current||current[0]!==banner.dataset.aktion)return;
+       if(current[0]==='preview')return hzPlanVorschau(row,view);
        if(current[0]==='plan'){
         const day=row.querySelector('.hz-form'),mode=day?.trainingMode?.();
         day?.clearDay?.();hzPartnerIntro();
@@ -882,5 +978,5 @@ function hzBereiche(home,hello,plan){
     if(invite.textContent!==label)invite.textContent=label;
   }else invite?.remove();
   const day=row.querySelector('.hz-form');
-  if(player&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
+  if(player&&!view&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
     if(!day)(row.querySelector('.hz-kurs')||banner||row.querySelector('.hz-switch')).after(hzTagesform(home,uid));

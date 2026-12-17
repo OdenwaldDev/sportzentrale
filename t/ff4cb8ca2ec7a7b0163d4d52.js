@@ -593,6 +593,8 @@ function obZeichnen(){
     <main class="ob-buehne ${OB.rueck ? 'rueck' : ''}${neu ? ' neu' : ''}" data-ob-schritt="${s}">${obInhalt(s, d)}</main></div>`;
   h.querySelector('[data-ob-zu]').onclick = obZu;
   obBinden(h, s); obNachZeichnen(hub, s);
+  const slot=h.querySelector('[data-ob-foto]');
+  if(slot&&typeof hzFoto==='function'&&typeof SVU!=='undefined'&&SVU?.id&&SVU.role==='spieler'&&!SVU.jugend_spieler)hzFoto(slot,SVU.id,true);
   const f = h.querySelector('h2'); if(f){ f.setAttribute('tabindex', '-1'); try{ f.focus({ preventScroll: true }); }catch(e){} }
 }
 function obNav(weiter, txt, zurueck=true){
@@ -732,7 +734,7 @@ function obInhalt(s, d){
       <div class="ob-duo" aria-hidden="true"><img src="${OB_BILD.auswaerts}" alt=""><img src="${OB_BILD.heim}" alt=""></div>
       <span class="ob-kicker">${obE(obTeamT(d.team))} · Saison 26/27</span>
       <h2 class="ob-start-h"><span class="ob-fit-z"><span class="ob-fit">Willkommen</span></span><span class="ob-fit-z"><span class="ob-fit">im Team${vor ? ',' : '.'}</span></span>${vor ? `<span class="ob-fit-z ob-lime"><span class="ob-fit">${obE(vor)}.</span></span>` : ''}</h2>
-      <p>Wähle deine Größen und deine Wunschnummer. Hier findest du auch den Clubshop und deine Ansprechpartner.</p>
+      <p>Wähle deine Größen und deine Wunschnummer.</p><div data-ob-foto></div>
     </section>${obNav(true, 'Los geht’s', false)}`;
   if(s === 'koerper'){
     const ok = K.figur && K.schuh;

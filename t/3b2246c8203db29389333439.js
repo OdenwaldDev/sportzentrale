@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.344', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.345', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -972,11 +972,49 @@ async function svActivity(){
 }
 function svActivitySoon(){ clearTimeout(_svActT); _svActT=setTimeout(svActivity,900); }
 let SV_ONLINE=[];
-function svOnlineRender(){
-  const others=SV_ONLINE.filter(u=>u.id!==SVU.id);
-  const html=others.length?`<span class="dot"></span><span class="avs">${others.slice(0,5).map(u=>`<i class="r-${svEsc(u.role)}" title="${svEsc(u.name)} ist online">${svEsc(svIni(u.name))}</i>`).join('')}</span><span class="lbl">${others.length===1?svEsc(svFirst(others[0].name))+' ist online':others.length+' Kollegen online'}</span>`
-    :'<span class="lbl">Nur du bist gerade online</span>';
-  document.querySelectorAll('#svOnline,#svOnline2').forEach(el=>{ el.innerHTML=html; el.classList.toggle('allein',!others.length); });   // 0.74: allein nichts anzeigen
+let svOnlineRequest=0,svOnlineLast=null,svOnlineTimer;
+function svOnlineClear(bars){
+  for(const el of bars){el.replaceChildren();el.classList.add('allein');el.setAttribute('aria-hidden','true')}
+}
+function svOnlineSuspend(){
+  clearTimeout(svOnlineTimer);svOnlineRequest++;svOnlineLast=null;
+  svOnlineClear(document.querySelectorAll('#svOnline,#svOnline2'));
+}
+document.addEventListener('visibilitychange',()=>document.hidden?svOnlineSuspend():svOnlineRender());
+window.addEventListener('pagehide',svOnlineSuspend);
+window.addEventListener('pageshow',e=>{if(e.persisted)svOnlineRender()});
+async function svOnlineRender(){
+  if(document.hidden||window.__svbcOut||!SVU?.id||SVU.jugend_spieler){svOnlineSuspend();return}
+  const uid=SVU.id,role=SVU.role,bars=[...document.querySelectorAll('#svOnline,#svOnline2')];
+  const ids=SV_ONLINE.map(u=>u.id).filter(id=>id!==uid&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)).slice(0,100);
+  const key=JSON.stringify([uid,SVU.role,SVU.jugend_spieler,ids]);
+  if(svOnlineLast?.key===key&&Date.now()-svOnlineLast.at<30000&&bars.length===svOnlineLast.bars.length&&bars.every((el,i)=>el===svOnlineLast.bars[i]))return;
+  const request=++svOnlineRequest;
+  clearTimeout(svOnlineTimer);
+  if(svOnlineLast?.key!==key)svOnlineClear(bars);
+  svOnlineLast={key,at:Date.now(),bars};
+  if(!ids.length||!bars.length)return;
+  svOnlineTimer=setTimeout(svOnlineRender,60000);
+  const current=()=>SVU?.id===uid&&SVU.role===role&&!SVU.jugend_spieler&&!window.__svbcOut&&!document.hidden;
+  try{
+    const {data,error}=await SVB.sb.rpc('sv_online_fotos',{ids});
+    if(request!==svOnlineRequest)return;
+    svOnlineClear(bars);
+    if(!current()){svOnlineSuspend();return}
+    if(error||!Array.isArray(data?.personen)){svOnlineLast=null;return}
+    if(!data.personen.length)return;
+    for(const el of bars){
+      const stack=document.createElement('span');stack.className='sv-faces';
+      for(const u of data.personen.slice(0,5)){
+        const face=document.createElement('i');face.textContent=u.kuerzel||'?';
+        face.setAttribute('role','img');face.setAttribute('aria-label',(u.kuerzel||'Mitspieler')+' online');stack.append(face);
+        if(typeof u.foto!=='string'||!u.foto.startsWith('data:image/jpeg;base64,'))continue;
+        const img=new Image();img.alt='';img.onload=()=>{if(request===svOnlineRequest&&current())face.replaceChildren(img)};img.src=u.foto;
+      }
+      if(data.anzahl>5){const more=document.createElement('b');more.textContent='+'+(data.anzahl-5);stack.append(more)}
+      el.classList.remove('allein');el.removeAttribute('aria-hidden');el.append(stack);
+    }
+  }catch{if(request===svOnlineRequest){svOnlineClear(bars);svOnlineLast=null}}
 }
 function svRealtime(){
   try{
@@ -986,7 +1024,7 @@ function svRealtime(){
       .on('postgres_changes',{event:'*',schema:'public',table:'lineup'},pull)
       .on('presence',{event:'sync'},()=>{ const st=ch.presenceState(), m=new Map();
         Object.values(st).forEach(arr=>arr.forEach(u=>{ if(u&&u.id)m.set(u.id,u); })); SV_ONLINE=[...m.values()]; svOnlineRender(); })
-      .subscribe(async s=>{ if(s==='SUBSCRIBED'){ try{ await ch.track({id:SVU.id,name:SVU.name||SVU.email,role:svRole()}); }catch(e){} } });
+      .subscribe(async s=>{ if(s==='SUBSCRIBED'){ try{ await ch.track({id:SVU.id}); }catch(e){} } });
     SVB.channel=ch;
   }catch(e){}
 }

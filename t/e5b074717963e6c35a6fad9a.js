@@ -17,7 +17,11 @@
     h.querySelector('h2').after(note);
   }
   const localPause=fwPauseLokal('load',d);
-  if(!FW.restzeit&&wieder?.isConnected)FW.restzeit=localPause;
+  if(wieder?.isConnected){
+   if(!FW.restzeit)FW.restzeit=localPause;
+   else if(localPause&&FW.restzeit.unit===localPause.unit&&FW.restzeit.last===localPause.last)
+    FW.restzeit.end=Math.max(FW.restzeit.end,localPause.end);
+  }
   fwRestzeit(wieder,d);
   if(wieder?.isConnected&&FW.restzeit&&FW.restzeit.end>Date.now()){
    const saved=FW.restzeit,btn=document.createElement('button');
@@ -234,7 +238,7 @@ function fwSatz(){
    reps.setAttribute('aria-invalid',String(badW));
    weight?.setAttribute('aria-invalid',String(!!badK));
    weight?.classList.toggle('fw-wide',k.length>3);
-   msg.textContent=badW?'Bitte 1 bis 200 ganze Wiederholungen eingeben.':badK?'Bitte 0 bis 400 kg mit höchstens einer Nachkommastelle eingeben.':'';
+   msg.textContent=badW?'Bitte 1 bis 200 ganze Wiederholungen eingeben.':badK&&!k?'Trag dein Gewicht ein. Ohne Zusatzgewicht gib 0 ein.':badK?'Bitte 0 bis 400 kg mit höchstens einer Nachkommastelle eingeben.':'';
    if(!badW)wdh=Number(w);
    if(weight&&!badK)kg=Number(k);
    return badW?reps:badK?weight:null;
@@ -385,13 +389,13 @@ function fwPauseLokal(action,d,stand){
   }
   const row=JSON.parse(localStorage.getItem(key)||'null');
   if(!row)return null;
-  if(action==='end'&&row.last!==last)return null;
-  if(action==='load'&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
+  if(action==='end'&&(row.last!==last||(stand&&row.end!==stand.end)))return null;
+  if((action==='load'||action==='peek')&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
      row.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
      Number.isSafeInteger(row.end)&&row.end>Date.now()&&row.end-Date.now()<=3600000){
    return {owner,unit:d.einheit.id,count:d.saetze.length,last,day:row.day,end:row.end};
   }
-  localStorage.removeItem(key);
+  if(action!=='peek')localStorage.removeItem(key);
  }catch{}
  return null;
 }
@@ -499,12 +503,16 @@ function fwPause(rekord,deadline){
   const tick=()=>{
     if(!clock.isConnected||account!==FW.owner||account!==SVU?.id){clearInterval(timer);if(FW.t===timer)fwDisplayAus();return}
     const before=rest;
+    if(end<=Date.now()&&FW.d===d){
+      const later=fwPauseLokal('peek',d);
+      if(later&&later.end>end)end=later.end;
+    }
     rest=Math.max(0,Math.ceil((end-Date.now())/1000));
     if(before!==rest)zeig();
     h.querySelector('#fwWeiter')?.classList.toggle('fw-jetzt',rest===0);
     fwPausensignal(before,rest,end);
     if(rest>0)return;
-    clearInterval(FW.t);fwDisplayAus();fwPauseLokal('end',d);
+    clearInterval(FW.t);fwDisplayAus();fwPauseLokal('end',d,{end});
   };
   h.querySelector('#fwKurzEnde').onclick=e=>{
     if(!account||account!==FW.owner||account!==SVU?.id||!e.currentTarget.isConnected||FW.d!==d||e.currentTarget.disabled)return;
@@ -520,7 +528,15 @@ function fwPause(rekord,deadline){
        plan:d.plan.id,paare:[...fwReihenfolge(d)],
        neuWaehlen:Object.values(FW.schwer||{}).filter(x=>x.owner===account&&x.unit===d.einheit.id&&x.plan===d.plan.id).map(x=>x.id)}:null;
   };
-  clock.fwAktualisieren=tick;
+  clock.fwAktualisieren=()=>{
+    if(!clock.isConnected||FW.d!==d||account!==FW.owner||account!==SVU?.id)return;
+    const later=fwPauseLokal('peek',d);
+    if(later&&later.end>end){
+      end=later.end;
+      if(rest===0){startTimer();return}
+    }
+    tick();
+  };
   const startTimer=()=>{
     clearInterval(FW.t);tick();
     if(rest>0){
@@ -652,7 +668,9 @@ function fwAbschluss(){
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
 }
 // Abwärmen: bei hoher eigener Anstrengung, vielen Sätzen gibt es fünf ruhige Minuten und die Mobilisation.
-function fwAbwaermen(d){ const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20; }
+function fwAbwaermen(d){
+  if(!['plan','easy'].includes(FW.modus))return false;
+  const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20; }
 async function fwAbendWahl(box,e){
   if(!box||!e.id||!e.fertig||!FW.owner)return;
   const owner=FW.owner;

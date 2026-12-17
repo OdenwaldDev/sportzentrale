@@ -1,5 +1,5 @@
   }else if(day){day.clearDay();day.remove()}
-  if(player&&!SVU.jugend_spieler){
+  if((player||view)&&!SVU.jugend_spieler){
     let gear=home.querySelector(':scope > .hz-gear');
     if(!gear){gear=hzEquipment(home,uid);home.append(gear)}
     if(home.dataset.bereich!=='gesundheit'&&gear.open)gear.open=false;
@@ -31,7 +31,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     const hatA = A.some(orga), hatB = B.some(orga), hatD = D.concat(fremd).some(orga);
     const folge = [hello, trainer, hatA || !trainer ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
     const sync=hello.querySelector('.hz-bereiche')?.hzSync;
-    for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear'))folge.splice(i,1);
+    for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear,.hz-technik'))folge.splice(i,1);
     if(sync){
       sync.removeAttribute('data-hz-weg');
       const run=folge.findIndex(x=>x.id==='p696entry');
@@ -42,6 +42,8 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
       const run=folge.findIndex(x=>x.id==='p696entry');
       folge.splice(run<0?1:run+1,0,gear);
     }
+    const diary=home.querySelector(':scope > .hz-technik');
+    if(diary)folge.splice(gear?folge.indexOf(gear)+1:1,0,diary);
     home.querySelectorAll(':scope > .hz-k').forEach(t => { if(!folge.includes(t)) t.remove(); });
     // Nur umhängen, was nicht an seinem Platz steht: Wer gerade in einer Karte tippt, behält so fast immer seinen Platz. Geht der Fokus doch verloren, kommt er zurück.
     const fokus = document.activeElement; let ref = home.firstElementChild;

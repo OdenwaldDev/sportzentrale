@@ -330,7 +330,8 @@ function jkBewegung(k,d){
   }
   box.jkVerbergen=()=>{
     ball.clear();
-    learn.open=false;sheet.replaceChildren();loadId++;
+    learn.open=false;sheet.replaceChildren();loadId++;rueckweg=null;
+    box.querySelector('.sv-jahr')?.dispatchEvent(new Event('sv-ziel-schliessen'));
     reset();
     if(done||!run.open||run.hidden||end.disabled||SVU?.id!==uid||!jkIstKind()){
       box.open=false;clearRun();return;
@@ -645,17 +646,21 @@ function svBallPhasen(host,k){
   if(!host.isConnected||host.querySelector('.sv-phasen'))return;
   const frame=document.createElement('div');frame.className='sv-phasen '+k;
   frame.append(player,ball);
+  const caption=document.createElement('p');caption.className='sv-ballhinweis';
+  const hints=k==='schulter'?['Schau über die Schulter. Welcher Weg ist frei?','Nimm den Ball in den freien Raum mit.']:['Schau zuerst, wohin du den Ball mitnehmen willst.','Bleibt der Ball nach dem Kontakt in deiner Reichweite?'];
   const next=document.createElement('button');next.type='button';next.textContent='Position 2 zeigen';
   const show=i=>{
+   caption.textContent=(i+1)+' / 2 · '+hints[i];
    frame.classList.toggle('zwei',i===1);
    next.textContent=i?'Position 1 zeigen':'Position 2 zeigen';
    frame.setAttribute('aria-label',player.alt+', Position '+(i+1)+' von 2');
   };
   frame.setAttribute('role','img');show(0);
   next.onclick=()=>show(frame.classList.contains('zwei')?0:1);
-  host.append(frame,next);
+  const credit=document.createElement('small');credit.textContent='SV/BSC · KI-generierte Übungsgrafik';
+  host.replaceChildren(frame,caption,credit,next);
   svBildfolge(host,show,next);
- }).catch(()=>{});
+ }).catch(()=>{if(host.isConnected&&!host.childElementCount)host.textContent='Bilder nicht verfügbar. Beim Öffnen erneut versuchen.'});
 }
 
 // DFB Ich kann, KW nach Position der Play-Schaltflächen. Eigene Vereinsstufen.

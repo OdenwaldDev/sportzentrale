@@ -731,7 +731,7 @@ function min153Extra(){ try{ if(typeof SVR === 'undefined' || !SVR.loaded || !SV
 function min153Css(){ if(document.getElementById('svm153css')) return; const s = document.createElement('style'); s.id = 'svm153css';
   s.textContent = `body.sv-min153 #tbSearch,body.sv-min153 #gSearchBox{display:none!important}
 body.sv-min153:not(.min153-mehr) #tMore{display:none!important}
-body.sv-min153 #svOnline,body.sv-min153 #svOnline2{display:none!important}
+body.sv-min153 #svOnline,body.sv-min153 #svOnline2.allein{display:none!important}
 body.sv-min153 .side .snav>.sgrp,body.sv-min153 .side .snav>.sp-nav{display:none!important}
 #panel-home[data-hz^="spielermin"]>.hz-k.ruhig{display:none}
 body.sv-min153.kal-an .kal-fbar,body.sv-min153 #panel-kalender .trtop,body.sv-min153 #kalFrueher{display:none!important}

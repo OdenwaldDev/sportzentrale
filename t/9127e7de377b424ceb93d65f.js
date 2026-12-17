@@ -2,9 +2,13 @@
     <div class="btnrow"><button type="button" class="btn sm" id="snOk">${n ? 'Änderung speichern' : 'Notiz speichern'}</button>${n ? '<button type="button" class="btn sm ghost" id="snAb">Abbrechen</button>' : ''}</div></div>`;
 }
 async function snZeichnen(B, m, sid, ed){
-  if(!B) return; let d;
-  try{ d = await svtRpc('notizen_laden', { p_m:m, p_spieler:sid || null }); }catch(e){ B.innerHTML = '<p class="note">Notizen konnten nicht geladen werden.</p>'; return; }
-  if(!B.isConnected) return;
+  if(!B||!SVU?.id||SVT.team!==m) return; let d;
+  const uid=SVU.id,request=B.snRequest=Symbol();
+  const valid=()=>B.isConnected&&B.snRequest===request&&uid===SVU?.id&&SVT.team===m&&!window.__svbcOut;
+  if(SN.uid!==uid||SN.team!==m){SN.uid=uid;SN.team=m;SN.sicht='ich';SN.bleibt=true}
+  B.replaceChildren();
+  try{ d = await svtRpc('notizen_laden', { p_m:m, p_spieler:sid || null }); }catch(e){ if(valid())B.innerHTML = '<p class="note">Notizen konnten nicht geladen werden.</p>'; return; }
+  if(!valid()) return;
   const L = d.notizen || [], edN = ed ? L.find(x => x.id === ed && x.meine) : null;
   B.innerHTML = `<h4 class="svt-h4">Notizen${sid ? '' : ' zur Mannschaft'}</h4>
     ${d.schreiben || edN ? snFormHtml(m, !sid, edN) : ''}
@@ -15,14 +19,18 @@ async function snZeichnen(B, m, sid, ed){
   if(F){ let s = edN ? edN.sicht : SN.sicht;
     F.querySelectorAll('[data-sn-s]').forEach(k => k.onclick = () => { s = k.dataset.snS; F.querySelectorAll('[data-sn-s]').forEach(x => { x.classList.toggle('on', x === k); x.setAttribute('aria-checked', x === k); });
       F.querySelector('.sn-cb').hidden=s==='ich'; F.querySelector('#snHin').textContent = s === 'bereich' ? 'Sieht das Trainerteam und die ' + snLeitungT(m) + '.' : SN_SICHT[s][1]; });
-    const ab = F.querySelector('#snAb'); if(ab) ab.onclick = () => snZeichnen(B, m, sid);
-    F.querySelector('#snOk').onclick = async () => { const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
+    const ab = F.querySelector('#snAb'); if(ab) ab.onclick = () => valid()&&snZeichnen(B, m, sid);
+    const save=F.querySelector('#snOk');
+    save.onclick = async () => { if(!valid()||save.disabled)return; const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
       if(!t){ kToast('Die Notiz ist leer.'); return; }
+      save.disabled=true;
       try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
-        if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ kToast(String(e.message || e)); } }; }
-  B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => snZeichnen(B, m, sid, k.dataset.snEd));
-  B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
-    try{ await svtRpc('notiz_weg', { p_id:k.dataset.snWeg }); kToast('Notiz gelöscht'); snZeichnen(B, m, sid); }catch(e){ kToast(String(e.message || e)); } });
+        if(!valid())return;
+        if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ if(valid()){save.disabled=false;kToast(String(e.message || e))} } }; }
+  B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => valid()&&snZeichnen(B, m, sid, k.dataset.snEd));
+  B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(!valid()||k.disabled)return; if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
+    k.disabled=true;
+    try{ await svtRpc('notiz_weg', { p_id:k.dataset.snWeg }); if(!valid())return; kToast('Notiz gelöscht'); snZeichnen(B, m, sid); }catch(e){ if(valid()){k.disabled=false;kToast(String(e.message || e))} } });
 }
 function snTeamBlatt(){ const m = SVT.team; if(!m) return;
   const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Notizen zur Mannschaft</h2><div class="msub">${snE((() => { try{ return svtM(m).name; }catch(e){ return m; } })())}</div></div></div><div class="sn-box" id="snTeam"><p class="note">Lade Notizen …</p></div>`);
@@ -230,6 +238,25 @@ function jqFragen(m,typ){
   lernen:'Probiert er den besprochenen Lösungsweg in der nächsten Szene?'};
  return JQ_FRAGEN;
 }
+function jqSzene(m,typ,k){
+ const tor=typ==='tor',a=m==='a';
+ const impulses=tor?{
+  ball:['Rückpass mit einem anlaufenden Gegner',a?'Welche Anschlussoption hast du mit dem ersten Kontakt offengehalten?':'Wohin konntest du den Ball mitnehmen?'],
+  blick:['Kurz bevor der Verteidiger zurückspielt',a?'Woran hast du erkannt, von welcher Seite der Druck kommt?':'Wo war der nächste Gegner, bevor der Ball kam?'],
+  duell:['Ein Angreifer läuft allein auf das Tor zu',a?'Was hat für dich den Moment zum Herauskommen bestimmt?':'Wann bist du dem Angreifer entgegengegangen?'],
+  frei:['Ein Mitspieler am Ball wird seitlich zugestellt',a?'Wie hast du deinen Passwinkel verändert, als der Gegner nachgerückt ist?':'Wo konnte dein Mitspieler dich gut anspielen?'],
+  team:['Ballverlust vor der Abwehr',a?'Welche Lücke hast du gesehen und wie konntest du die Abwehr darauf hinweisen?':'Wem hast du etwas zugerufen und was hast du gesagt?'],
+  lernen:['Eine ähnliche Szene nach einem Hinweis zur Stellung',a?'Wie hat sich deine Position zum Ball und zur letzten Linie verändert?':'Wo standest du beim zweiten Versuch?']
+ }:{
+  ball:['Zuspiel mit Gegner im Rücken',a?'Welche nächste Aktion war nach deinem ersten Kontakt möglich?':'Auf welcher Seite hattest du Platz?'],
+  blick:['Unmittelbar vor einer Ballannahme im Mittelfeld',a?'Welche zweite Anspielstation war für dich sichtbar?':'Was hast du vor dem Zuspiel gesehen?'],
+  duell:a?['Gegner dribbelt auf dich zu','Wie hat die Absicherung hinter dir deine Entscheidung beeinflusst?']:['Du hast den Ball vor einem Gegner','Was sprach für das Dribbling, was für den Pass?'],
+  frei:['Direkt nach dem eigenen Pass',a?'Welchen Passweg konntest du für einen dritten Spieler öffnen?':'Wo warst du wieder anspielbar?'],
+  team:['Die eigene Mannschaft verliert den Ball',a?'Woran hast du erkannt, ob du nachsetzen oder absichern solltest?':'Wem konntest du in dem Moment helfen?'],
+  lernen:['Die nächste ähnliche Szene nach einer Absprache',a?'Wie hat sich deine Aufgabe verändert, als der Gegner früher angelaufen ist?':'Was hast du diesmal anders probiert?']
+ };
+ return impulses[k];
+}
 function jqVergleich(d,m){
  const own=d.verlauf.filter(x=>x.meins&&x.team===m&&x.bogen?.quartal<=d.quartal)
   .sort((x,y)=>y.bogen.quartal.localeCompare(x.bogen.quartal));
@@ -279,7 +306,18 @@ function jqVergleich(d,m){
  const rows=compared.map(k=>'<div><dt>'+names[k]+'</dt><dd><span>'+JQ_STUFEN[b[k]]+'</span><span>'+(a[k]===b[k]?'Unverändert':JQ_STUFEN[a[k]])+'</span></dd></div>').join('');
  const compare=rows?(b.ziel&&(!check||previous!==b)?'<p>Damals als Ziel festgehalten<br><strong>'+snE(b.ziel)+'</strong></p>':'')+
   '<div class="jq-perioden"><span>'+period(b.quartal)+'</span><span>'+period(a.quartal)+'</span></div><dl>'+rows+'</dl><small>'+compared.length+' von 6 Bereichen in beiden Quartalen beobachtet.</small>':
-  '<p>'+(several&&b?'Noch kein Bereich wurde in beiden Quartalen beobachtet.':'Für einen Vergleich fehlen mehrere Szenen aus zwei passenden Quartalen.')+'</p>';
+  '<p>'+(several&&b?'Keine gemeinsamen Beobachtungen für '+period(b.quartal)+' und '+period(a.quartal)+'.':'Für einen Vergleich fehlen mehrere Szenen aus zwei passenden Quartalen.')+'</p>';
+ // Ein offenes Feld ist keine Bewertung. Nur eigene, gleichartige Beobachtungen vergleichen.
+ const gaps=several&&b&&!pending&&d.trainer===true?keys.flatMap(k=>{
+  if(!seen(a[k])||seen(b[k]))return [];
+  const older=own.find(x=>same(x)&&x.bogen.quartal<b.quartal&&seen(x.bogen[k]))?.bogen;
+  if(!older)return [];
+  const prompt=m==='a'?'Was war in den beiden Situationen anders? Welche Lösung willst du im nächsten Spiel ausprobieren?':'Erinnerst du dich an eine Szene dazu? Was hat dir geholfen?';
+  return ['<details><summary>'+names[k]+'</summary><ol>'+
+   [older,a].map(v=>'<li><time>'+period(v.quartal)+'</time><span>'+JQ_STUFEN[v[k]]+'</span></li>').join('')+
+   '</ol><p>'+snE(questions[k])+'</p><p><strong>Im Gespräch</strong><br>'+prompt+'</p></details>'];
+ }):[];
+ const extra=gaps.length?'<section class="jq-luecken"><strong>Früher beobachtet</strong><p>Für '+period(b.quartal)+' fehlt hier eine Einschätzung. Du siehst jeweils deine letzte vergleichbare Beobachtung vor diesem Quartal.</p>'+gaps.join('')+'</section>':'';
  const tandem=d.trainer===true&&!pending&&several?keys.flatMap(k=>{
   if(!seen(a[k]))return [];
   const levels=other.filter(x=>x.meins===false&&seen(x.bogen[k])).map(x=>x.bogen[k]);
@@ -294,8 +332,14 @@ function jqVergleich(d,m){
   '<ul>'+tandem.sort((x,y)=>Number(x.agrees)-Number(y.agrees)).map(x=>x.html).join('')+'</ul>'+
   '<small>Nur Bereiche mit mehreren Szenen und mindestens zwei Einschätzungen. Gleiche Stufen werden einmal genannt.</small></details>':'';
  const follow=different.length?'<h4>Gemeinsam beobachten</h4><p>Ihr habt unterschiedliche Eindrücke. Schaut euch dieselbe Szene an und fragt den Spieler, was er wahrgenommen hat.</p>'+
-  different.map(k=>'<p><strong>'+names[k]+'</strong><br>'+snE(questions[k])+'</p>').join(''):'';
- return '<aside class="jq-vergleich">'+check+'<strong>Dein Vergleich · '+period(a.quartal)+'</strong><p>'+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+compare+pairView+tempo+timeline+follow+'</aside>';
+  different.map(k=>{
+   const intro='<p><strong>'+names[k]+'</strong><br>'+snE(questions[k])+'</p>';
+   if(d.trainer!==true||pending)return intro;
+   const [scene,ask]=jqSzene(m,a.typ,k);
+   return '<details class="jq-szene"><summary>'+names[k]+' · '+snE(scene)+'</summary>'+
+    '<p>'+snE(questions[k])+'</p><p><strong>Frag den Spieler</strong><br>'+snE(ask)+'</p></details>';
+  }).join(''):'';
+ return '<aside class="jq-vergleich">'+check+'<strong>Dein Vergleich · '+period(a.quartal)+'</strong><p>'+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+compare+extra+pairView+tempo+timeline+follow+'</aside>';
 }
 function jqZettel(root,m,sid,d,valid){
  if(!d.trainer||!['a','b'].includes(m))return;
@@ -424,7 +468,7 @@ function jqZettel(root,m,sid,d,valid){
  }
 }
 
-(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil .jq-vorhaben summary{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}\n.jq-profil .jq-vorhaben p{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil .jq-vorhaben summary{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}\n.jq-profil .jq-vorhaben p{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo,.jq-luecken) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n\n.jq-profil .jq-luecken{margin:18px 0;padding:16px;background:color-mix(in srgb,#8bbb96 10%,transparent);border-radius:16px;text-wrap:pretty}\n.jq-profil .jq-luecken summary{font-weight:650}\n.jq-profil .jq-luecken li span{overflow-wrap:anywhere}\n\n.jq-vergleich .jq-szene summary{min-height:44px;box-sizing:border-box;padding:12px 0;line-height:1.4;cursor:pointer;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-vergleich .jq-szene[open] p:last-child{padding:12px 14px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);text-wrap:pretty}\n";document.head.appendChild(s);})();
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,
@@ -632,10 +676,17 @@ function fwEmpfehlung(d,u,satz=1){
   return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
    text:u.kg?'Der letzte Satz war dir zu schwer. Wähle das Gewicht neu.':'Der letzte Satz war dir zu schwer. Passe die Wiederholungen an.'};
  }
+ // Nach erneutem Öffnen fehlen die Rückmeldungen zu bereits erfassten Sätzen.
+ if(FW.wahl?.art==='coach'&&u.kg&&today.length&&ref&&FW.fremdeSaetze?.has(ref.id)){
+  return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
+   text:'Wie schwer der letzte Satz war, ist offen. Wähle dein Gewicht neu.'};
+ }
  const note=FW.wahl?.locker?.[u.k]===true;
  if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
  if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
+ const grund=fwLockerGrund(d);
+ if(grund)return {...basis,text:grund+' Bleib heute bei einer gut kontrollierbaren Belastung. Du musst den letzten Wert nicht erreichen.'};
  const feedback=FW.reserve?.[u.k];
  const passend=FW.wahl?.art==='coach'&&FW.modus==='plan'&&today.length>0&&fwReserveMoeglich(d)&&
   feedback?.nr===today.length&&feedback.satzId===ref.id&&feedback.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
@@ -644,9 +695,23 @@ function fwEmpfehlung(d,u,satz=1){
  if(passend&&basis.wdh>=min&&basis.wdh<max)return {...basis,wdh:basis.wdh+1,text:'Du hattest bei dieser Übung noch Reserve. Wenn die Bewegung sauber bleibt, kannst du eine Wiederholung mehr probieren.'+(u.kg?' Das Gewicht bleibt gleich.':'')};
  return {...basis,text:passend&&basis.wdh>=max?'Du hast das obere Planziel erreicht. Bleib bei der bisherigen Belastung.':'Die letzten Werte sind eine Orientierung. Beende den Satz, sobald die Bewegung unsauber wird.'};
 }
+function fwLockerGrund(d){
+ if(FW.wahl?.art!=='coach')return '';
+ if(fwWochenwert(FW.wahl)===1)return 'Die Woche war dir zu viel.';
+ if(['leicht','beides'].includes(FW.wahl.wunsch))return 'Du möchtest weniger Belastung.';
+ const rpe=d?.verlauf?.letzte_rpe;
+ return Number.isInteger(rpe)&&rpe>=8&&rpe<=10?'Letzte Einheit: '+rpe+' von 10.':'';
+}
 function fwReserveMoeglich(d){
+ if(fwLockerGrund(d)||fwSchwerAktuell(d).length)return false;
  if(!Array.isArray(d?.termine)||d.termineVeraltet||typeof svTageslage!=='function')return false;
  return !svTageslage(d,'senior','fit','offen','frei').pause;
+}
+// Nur in dieser App-Sitzung, unabhängig von der Dauer der Pause.
+function fwSchwerAktuell(d,entries=FW.schwer){
+ if(!FW.owner||FW.owner!==SVU?.id||!d?.einheit?.id||d.einheit.fertig||!d.plan?.id)return [];
+ return Object.entries(entries||{}).filter(([k,x])=>x.owner===FW.owner&&x.unit===d.einheit.id&&
+   x.plan===d.plan.id&&d.saetze?.some(row=>row.id===x.id&&row.uebung===k));
 }
 function fwSatzNr(rows,nr){
  if(!Array.isArray(rows)||!Number.isSafeInteger(nr)||nr<1)return null;
@@ -796,7 +861,7 @@ async function fwGeraeteLesen(uid,valid,read,metric=''){
  const check=async()=>{
   if(!valid())throw Error('Beendet');
   const result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'});
-  if(!valid()||result?.error||result?.data!==true)throw Error('Keine Freigabe');
+  if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
  await check();
  if(!valid())throw Error('Beendet');
@@ -852,11 +917,15 @@ function fwNacht(panel,body){
    out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+fwVergleich(days,'sleep')+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
    cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
    btn.textContent='Schlafwerte ausblenden';
-  }catch(err){if(valid(id))out.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Schlafdaten nicht verfügbar. Du kannst den Check ohne sie nutzen.'}
+  }catch(err){if(valid(id))out.textContent=fwZugriffHinweis(os,err,'Schlafdaten')}
   finally{if(id===seq)btn.disabled=false}
  };
  box.fwAusblenden=reset;
 }
+window.addEventListener('storage',e=>{
+ if(FW.owner&&e.key==='fitinn-pause-v1:'+FW.owner&&e.newValue&&!document.hidden)
+  document.querySelector('#fwHub #fwSek')?.fwAktualisieren?.();
+});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
  if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
@@ -876,6 +945,36 @@ function fwVergleich(days,key,now=new Date()){
  const baseline='Median aus '+prior.length+' früheren Schlafzeiträumen: '+duration(minutes).replace(/[.]$/,'')+'.';
  if(now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
  return '<p>'+baseline+' Zuletzt '+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
+}
+function fwZugriffHinweis(os,err,subject){
+ const message=err?.message;
+ if(err?.code==='HEALTH_ACCOUNT')return 'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt. Nutze das ursprünglich verbundene Konto.';
+ if(err?.code==='HEALTH_WINDOW'||message==='Zeitraum geändert. Bitte erneut abrufen.')return 'Abfrage veraltet. Bitte erneut abrufen.';
+ if(message==='Cancelled')return 'Abgebrochen. Du kannst ohne Tracker weitertrainieren.';
+ if(message==='Android 14')return 'Die Geräteanbindung dieser App braucht Android 14 oder neuer. Du kannst ohne Tracker weitertrainieren.';
+ if(err?.code==='HEALTH_ACCESS')return 'Kein Zugriff. '+subject+' nicht verfügbar. Die App konnte den Zugriff für dein Konto nicht bestätigen. Du kannst ohne Tracker weitertrainieren.';
+ const path=os==='ios'?'Öffne Health und tippe auf dein Profilbild. Wähle unter Datenschutz die Apps und dann SVBSC.':
+  'Suche in den Einstellungen nach Health Connect. Öffne die App-Berechtigungen für SVBSC.';
+ return subject+' nicht verfügbar. '+path+' Prüfe die Lesefreigabe und ob dein Tracker den Wert erfasst hat. Training geht auch ohne Tracker.';
+}
+const fwEinzelwerte=Object.freeze({
+ oxygen:['SpO₂','%'],pressure:['Blutdruck','mmHg'],glucose:['Blutzucker','mmol/l'],
+ breath:['Atemfrequenz','pro Min.'],hrv:['HRV','ms']
+});
+function fwEinzelwert(status,k,data,os,reset,current){
+ const values=data?.values,age=Date.now()-data?.time;
+ if(!Array.isArray(values)||values.length!==(k==='pressure'?2:1)||!Array.from(values).every(n=>Number.isFinite(n)&&n>0)||
+    !Number.isSafeInteger(data.time)||!Number.isFinite(age)||age<0||age>=604800000||(k==='oxygen'&&values[0]>100)){
+  status.textContent='Kein freigegebener Wert in den letzten sieben Tagen.';return;
+ }
+ const [name,unit]=fwEinzelwerte[k];
+ const label=k==='hrv'?(os==='ios'?'HRV (SDNN)':'HRV (RMSSD)'):name;
+ const stamp=new Date(data.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+ const value=document.createElement('strong'),hint=document.createElement('p');
+ value.textContent=label+' · '+values.map(n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})).join('/')+' '+unit;
+ hint.textContent='Letzter Eintrag vom '+stamp+' Uhr. Kein Livewert. Keine medizinische Bewertung.';
+ status.replaceChildren(value,hint);
+ return fwMessfenster(status,k,reset,current,data.time+604800000);
 }
 function fwDaten(h){
   const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
@@ -902,21 +1001,8 @@ function fwDaten(h){
     try{
       const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}),k);
       if(!current())return;
-      if(['oxygen','pressure','glucose','breath','hrv'].includes(k)){
-        const values=data?.values,age=Date.now()-data?.time;
-        if(!Array.isArray(values)||values.length!==(k==='pressure'?2:1)||!values.every(n=>Number.isFinite(n)&&n>0)||
-           !Number.isSafeInteger(data.time)||!Number.isFinite(age)||age<0||age>604800000||(k==='oxygen'&&values[0]>100)){
-          status.textContent='Kein freigegebener Wert in den letzten sieben Tagen.';return;
-        }
-        const label=k==='hrv'?(os==='ios'?'HRV (SDNN)':'HRV (RMSSD)'):name;
-        const stamp=new Date(data.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-        status.replaceChildren();
-        const value=document.createElement('strong');
-        value.textContent=label+' · '+values.map(n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})).join('/')+' '+unit;
-        const hint=document.createElement('p');
-        hint.textContent='Letzter Eintrag vom '+stamp+' Uhr. Kein Livewert. Keine medizinische Bewertung.';
-        status.append(value,hint);
-        cancel=fwMessfenster(status,k,reset,current,data.time+604800000);return;
+      if(fwEinzelwerte[k]){
+        cancel=fwEinzelwert(status,k,data,os,reset,current);return;
       }
       if(!fwAktuelleWoche(data)){status.textContent='Keine aktuellen Wochenwerte. Prüfe den Zeitraum auf deinem Gerät.';return}
       const avg=['pulse','rest','weight'].includes(k);
@@ -924,25 +1010,34 @@ function fwDaten(h){
       const valid=days.filter(n=>n!==null);
       if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
       const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
+      const lastIndex=days.lastIndexOf(valid.at(-1));
+      let summary='';
       const list=days.map((n,i)=>{
         const date=new Date(data.start);date.setDate(date.getDate()+i);
         const day=date.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
         const mins=Math.round(n*60);
         const duration=[mins>=60?Math.floor(mins/60)+' h':'',mins%60?mins%60+' min':''].filter(Boolean).join(' ')||'< 1 min';
         const number=n===null?'Kein Wert':k==='sleep'?duration:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
+        if(i===lastIndex){
+          const today=i===6,sleep=k==='sleep';
+          const when=today?(sleep?(new Date().getHours()<12?'Seit gestern Mittag':'Bis heute Mittag'):'Heute bisher'):
+            (sleep?'Schlafzeitraum bis ':'Letzter Tageswert · ')+day+(sleep?' um 12 Uhr':'');
+          const missing=today?'':'<small>'+(sleep?'Für den aktuellen Schlafzeitraum fehlt ein Wert.':'Für heute fehlt ein Wert.')+'</small>';
+          summary='<div class="fw-messstand"><small>'+when+'</small><strong>'+number+'</strong>'+missing+'</div>';
+        }
         return '<li><span>'+day+'</span><b>'+number+'</b></li>';
       }).reverse().join('');
-      status.innerHTML=`<p>${name} · ${k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' von Mittag bis Mittag':avg?'Tagesmittel':'Tagessumme'} in ${unit}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
+      status.innerHTML=`${summary}<p>${name} · ${k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' von Mittag bis Mittag':avg?'Tagesmittel':'Tagessumme'} in ${unit}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
         const date=new Date(data.start);date.setDate(date.getDate()+i);
         const ok=Number.isFinite(n)&&n>=0;
         return '<span><b>'+(ok?fmt(n):'·')+'</b><i style="height:'+(ok?Math.round(n/max*70):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
-      }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
+      }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
-      ${['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      ${lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
       ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);
-    }catch(err){if(current())status.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Prüfe deine Freigabe und die App-Version.'}
+    }catch(err){if(current())status.textContent=fwZugriffHinweis(os,err,name)}
   });
 }
 function fwPausenplan(d){
@@ -968,11 +1063,46 @@ function fwPaarzeit(d,sek){
  if(measured.length!==pair.length)return title+'. '+(pauses?'Allein für Pausen dazwischen '+fmt(pauses)+' ':'')+'Für eine Zeitschätzung fehlen Satzzeiten.';
  return title+' · ca. '+fmt(pauses+measured.reduce((a,b)=>a+b,0))+' Auf Basis deiner letzten Satzzeiten'+(pauses?' mit '+fmt(pauses)+' Pause dazwischen.':'.')+' Ohne Aufwärmen und Gerätewechsel.';
 }
+function fwZeitwahl(host,rows,owner){
+ const group=document.createElement('div'),label=document.createElement('small'),msg=document.createElement('p');
+ group.className='fw-metriken fw-zeitwahl';group.setAttribute('role','group');group.setAttribute('aria-label','Verfügbare Zeit');
+ label.textContent=rows?'Zeit ab dem nächsten Satz':'Zeit für künftige Einheiten';
+ msg.setAttribute('role','status');msg.className='fw-zeitinfo';
+ host.append(label,group,msg);
+ const valid=()=>owner&&owner===FW.owner&&owner===SVU?.id&&FW.wahl?.art==='coach'&&group.isConnected;
+ function draw(){
+  const min=FW.wahl?.zeitMin,chosen=[15,30,45,60].includes(min);
+  for(const button of group.children)button.setAttribute('aria-pressed',String(Number(button.value)===(chosen?min:0)));
+  msg.textContent='';msg.hidden=!chosen;
+  if(!chosen)return;
+  if(!rows){msg.textContent='Beim nächsten Start berücksichtigt die Zeitübersicht '+min+' Minuten. Dein Plan bleibt gleich.';return}
+  let end=null,unknown=false;
+  for(const [index,row] of rows){
+   if(row.missing){unknown=true;break}
+   if(row.total>min*60)break;
+   end={index,...row};
+  }
+  msg.textContent=end?'Bis Paar '+(end.index+1)+' brauchst du ungefähr '+Math.ceil(end.total/60)+' Min. '+(unknown?'Für weitere Paare fehlen Zeiten.':'Plane zusätzlich Zeit für Gerätewechsel ein.'):
+   unknown?'Für das nächste Paar fehlen Satzzeiten.':'Das nächste Paar dauert voraussichtlich länger. Kürze dafür keine Pausen.';
+ }
+ for(const value of [15,30,45,60,0]){
+  const b=document.createElement('button');b.type='button';b.value=String(value);b.textContent=value?value+' Min.':'Offen';
+  b.onclick=()=>{
+   if(!valid())return;
+   const w={...FW.wahl};if(value)w.zeitMin=value;else delete w.zeitMin;
+   if(!fwMerken(owner,w)){msg.hidden=false;msg.textContent='Die Auswahl konnte nicht gespeichert werden.';return}
+   FW.wahl=w;draw();
+  };
+  group.append(b);
+ }
+ draw();
+}
 function fwZeitfenster(h,d,sek,hide){
  const box=h.querySelector('.fw-zeitfenster');
  if(!box)return;
  box.hidden=true;
  const list=box.querySelector('ol');
+ box.querySelector('.fw-zeitbudget')?.remove();
  list.replaceChildren();
  if(hide||FW.wahl?.art!=='coach'||!d?.plan?.paare?.length||!Number.isInteger(sek)||sek<1)return;
  const counts=new Map();
@@ -986,7 +1116,9 @@ function fwZeitfenster(h,d,sek,hide){
   if(n++)total+=sek;
   rows.set(x.paar,{total,n,missing});
  }
- if(rows.size<2)return;
+ if(!rows.size)return;
+ const budget=document.createElement('div');budget.className='fw-zeitbudget';
+ list.before(budget);fwZeitwahl(budget,rows,FW.owner);
  for(const [index,row] of rows){
   const li=document.createElement('li'),label=document.createElement('span'),time=document.createElement('strong');
   label.textContent='Bis Paar '+(index+1)+' · '+row.n+(row.n===1?' Satz':' Sätze');
@@ -1007,7 +1139,7 @@ function fwPausenblick(h){
   span.textContent=el.hidden||FW.wahl?.art!=='coach'?'':fwPaarzeit(FW.d,fwPausenplan(FW.d).sek);
   span.hidden=!span.textContent;
   const detail=h.querySelector('.fw-zeitfenster');
-  if(detail&&!detail.hidden)detail.querySelector('summary').after(span);
+  if(detail&&!detail.hidden&&detail.querySelectorAll('li').length>1)detail.querySelector('summary').after(span);
   else if(detail&&detail.contains(span))detail.before(span);
  }
  if(el.hidden){el.textContent='';return}
@@ -1068,6 +1200,7 @@ function fwCheck(h){
   const week=fwWochenwert(FW.wahl);
   const auto=!!current&&FW.modus!=='stop'&&(!FW.modus||FW.teamAuto||(fresh&&FW.modus!=='rest'));
   const reasons=[];
+  if(fwSchwerAktuell(FW.d).length)reasons.push('Ein Satz war dir heute zu schwer');
   if(Number.isInteger(last)&&last>=8&&last<=10)reasons.push('Letzte Anstrengung '+last+' von 10');
   if(week===1)reasons.push('Die Woche war dir zu viel');
   if(FW.wahl?.art==='coach'&&['leicht','beides'].includes(FW.wahl.wunsch))reasons.push('Du möchtest weniger Belastung');
@@ -1351,7 +1484,7 @@ const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'h
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
 function fwSitzungEnde(){
-  FW.kurzprofil=null;FW.pauseZurueck=null;FW.reihenfolge=null;
+  FW.kurzprofil=null;FW.fremdeSaetze=null;FW.schwerZurueck=null;FW.pauseZurueck=null;FW.reihenfolge=null;
   FW.ton?.close().catch(()=>{});FW.ton=null;
   FW.restzeit=null;FW.anfrage=null;FW.owner=null;FW.schwer=null;FW.uhr=null;FW.wahl=null;FW.wdh={};FW.kg={};FW.i=0;FW.phase='start';
   FW.pausenwahl=null;FW.vorTermin=null;FW.teamAuto=false;FW.teamHinweis=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;fwZeitEnde();FW.reserve={};FW.letzter=null;fwTrennen(); FW.modus=null; FW.d=null; clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); }
@@ -1365,12 +1498,14 @@ async function fwLaden(job){
   let result=null;
   try{const {data,error}=await sb.rpc('fitinn_workout');if(!error)result=data}catch{}
   if(!fwSitzungAktuell(job))return null;
+  const bekannt=new Set((FW.d?.saetze||[]).filter(s=>!FW.fremdeSaetze?.has(s.id)).map(s=>s.id));
+  FW.fremdeSaetze=new Set((result?.saetze||[]).filter(s=>!bekannt.has(s.id)).map(s=>s.id));
   FW.d=result;return result;
 }
 fwSb()?.auth?.onAuthStateChange?.((event,session)=>{
   const id=session?.user?.id;
   if(event==='SIGNED_OUT'||(id&&fwEnergieFenster&&id!==fwEnergieFenster.uid))fwEnergieVergessen();
-  if(event==='SIGNED_OUT'||(id&&(FW.owner||FW.pauseZurueck?.owner)&&id!==(FW.owner||FW.pauseZurueck?.owner)))fwSitzungEnde();
+  if(event==='SIGNED_OUT'||(id&&(FW.owner||FW.pauseZurueck?.owner||FW.schwerZurueck?.owner)&&id!==(FW.owner||FW.pauseZurueck?.owner||FW.schwerZurueck?.owner)))fwSitzungEnde();
 });
 const fwKopf = (titel, mitte) => `<header class="fw-kopf2"><button type="button" class="fw-x" data-fw-zu aria-label="Schließen">Schließen</button><span>${mitte || ''}</span>${fwPulsHtml()}</header>${titel ? `<p class="fw-auge">${fwE(titel)}</p>` : ''}`;
 function fwWochenwert(w,now=Date.now()){
@@ -1465,7 +1600,10 @@ function fwBinden(h){
  h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = ()=>{
   if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id)return fwZu();
   const saved=h.querySelector('#fwSek')?.fwPauseStand?.()||FW.restzeit;
+  const heavy=fwSchwerAktuell(FW.d);
+  const memory=heavy.length?{owner:FW.owner,rows:Object.fromEntries(heavy)}:FW.schwerZurueck;
   fwZu();
+  if(memory&&memory.owner===SVU?.id)FW.schwerZurueck=memory;
   if(saved&&saved.owner===SVU?.id&&saved.end>Date.now())FW.pauseZurueck=saved;
  }); }
 
@@ -1474,8 +1612,9 @@ async function fwStart(dayChoice){
   const who=typeof SVU!=='undefined'?SVU?.id:null;
   if(fwEnergieFenster&&who!==fwEnergieFenster.uid)fwEnergieVergessen();
   if(FW.owner!==who){
-   const saved=FW.pauseZurueck;
+   const saved=FW.pauseZurueck,memory=FW.schwerZurueck;
    fwSitzungEnde();FW.owner=who;
+   if(who&&memory?.owner===who)FW.schwerZurueck=memory;
    if(who&&saved?.owner===who&&saved.end>Date.now())FW.restzeit=saved;
   }else fwZeitEnde();
   const job=FW.anfrage={};
@@ -1490,6 +1629,14 @@ async function fwStart(dayChoice){
   if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who);
   const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
   if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  if(FW.schwerZurueck){
+    const heavy=fwSchwerAktuell(d,FW.schwerZurueck.rows);
+    FW.schwerZurueck=null;
+    if(heavy.length){
+      FW.schwer=Object.fromEntries(heavy);FW.reserve={};
+      if(!['rest','stop'].includes(FW.modus))FW.modus='easy';
+    }
+  }
   const pending=FW.restzeit;
   if(pending?.owner===who&&pending.unit===d.einheit?.id&&!d.einheit.fertig&&pending.end>Date.now()&&
      pending.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
@@ -1498,7 +1645,7 @@ async function fwStart(dayChoice){
       FW.reihenfolge={owner:who,plan:d.plan.id,tag:pending.day,paare:[...pending.paare]};
     }
     for(const row of d.saetze){
-      if(!pending.neuWaehlen?.includes(row.id))continue;
+      if(pending.plan!==d.plan.id||!pending.neuWaehlen?.includes(row.id))continue;
       FW.schwer??={};
       FW.schwer[row.uebung]={owner:who,unit:pending.unit,plan:d.plan.id,id:row.id};
       if(!['rest','stop'].includes(FW.modus))FW.modus='easy';
