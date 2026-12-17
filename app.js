@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.373', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.374', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.374',v:'0.99.374',datum:'2026-12-17',titel:'Schrittfreigabe in der Jugend',kurz:'Die App prüft die Freigabe auch während der Anzeige.',punkte:[
+    {t:'Fehlt die Freigabe oder lässt sie sich nicht mehr prüfen, verschwinden deine Schrittzahlen. Die Uhr wird dafür nicht erneut ausgelesen.'}
+  ]},
   {id:'0.99.373',v:'0.99.373',datum:'2026-12-17',titel:'Deine Lernzettel',kurz:'In der A- und B-Jugend kannst du deine Ziele aus zwei Quartalen vergleichen.',punkte:[
     {t:'Unter „Was klappt schon?“ findest du die Stärken aus deinen freigegebenen Lernzetteln. Deine eigene Einschätzung bleibt privat.'}
   ]},
@@ -48033,9 +48036,13 @@ function jkBewegung(k,d){
     hilfe:'Pausiere und sprich mit einer erwachsenen Vertrauensperson und deinem Trainer. Lass Beschwerden abklären, bevor du weitertrainierst.'
   };
   const revoke=box.querySelector('.jk-widerruf');
-  let seq=0,armed=false,revoking=false,expiry;
+  let seq=0,armed=false,revoking=false,expiry,recheck,deadline;
+  const cancelChecks=()=>{
+    clearTimeout(expiry);clearTimeout(recheck);clearTimeout(deadline);
+    delete btn.dataset.show;
+  };
   const reset=()=>{
-    clearTimeout(expiry);seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
+    cancelChecks();seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
     choices.forEach(b=>b.setAttribute('aria-pressed','false'));
     btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
   };
@@ -48053,7 +48060,7 @@ function jkBewegung(k,d){
   revoke.onclick=async()=>{
     if(!active()||revoking||revoke.hidden)return;
     const id=++seq;
-    revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
+    cancelChecks();revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
     btn.textContent='Schrittfreigabe prüfen';delete btn.dataset.show;
     try{
       const yes=await svTrainingFrage('Schrittfreigabe widerrufen?',[
@@ -48073,6 +48080,14 @@ function jkBewegung(k,d){
     const valid=()=>id===seq&&active();
     if(!valid())return;
     if(btn.dataset.show==='1'&&out.querySelector('ol')){reset();return}
+    cancelChecks();
+    const hide=(message,allowRevoke=false)=>{
+      if(id!==seq)return;
+      cancelChecks();seq++;armed=false;btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
+      revoke.hidden=!allowRevoke||!active();out.replaceChildren();
+      if(active())out.textContent=message;
+    };
+    deadline=setTimeout(()=>hide('Keine Antwort. Prüfe deine Verbindung und versuche es erneut.',!revoke.hidden),30000);
     const read=armed;armed=false;btn.disabled=true;out.replaceChildren();
     btn.textContent='Schrittfreigabe prüfen';
     try{
@@ -48112,13 +48127,27 @@ function jkBewegung(k,d){
         list.append(item);
       });
       out.append(list);btn.dataset.show='1';btn.textContent='Werte ausblenden';
-      clearTimeout(expiry);
-      expiry=setTimeout(()=>{
-        if(id!==seq||!list.isConnected)return;
-        out.replaceChildren();delete btn.dataset.show;btn.textContent='Schrittfreigabe prüfen';
-      },Math.max(0,until-Date.now()));
+      clearTimeout(deadline);
+      expiry=setTimeout(()=>hide(''),Math.max(0,until-Date.now()));
+      // Nur den Freigabestatus prüfen. Keine erneute Anfrage an das Gerät.
+      const checkAgain=async()=>{
+        if(id!==seq)return;
+        if(!valid()||!list.isConnected||Date.now()>=until||Date.now()<+begin){hide('');return}
+        const offline=()=>hide('Freigabe gerade nicht prüfbar. Die Schritte sind ausgeblendet.',true);
+        deadline=setTimeout(offline,8000);
+        try{
+          const r=await SVB.sb.rpc('jk_bewegung_erlaubt');
+          if(id!==seq)return;
+          clearTimeout(deadline);
+          if(!valid()||!list.isConnected||Date.now()>=until||Date.now()<+begin){hide('');return}
+          if(r.error){offline();return}
+          if(r.data!==true){hide('Keine aktuelle Freigabe.');return}
+          recheck=setTimeout(checkAgain,60000);
+        }catch{offline()}
+      };
+      recheck=setTimeout(checkAgain,60000);
     }catch(err){if(valid())out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Du kannst die App ohne Schritte weiter nutzen.'}
-    finally{if(valid())btn.disabled=false}
+    finally{if(id===seq)clearTimeout(deadline);if(valid())btn.disabled=false}
   };
 }
 window.addEventListener('pagehide',()=>document.querySelector('#jkHome .jk-bewegung')?.jkSichern?.());

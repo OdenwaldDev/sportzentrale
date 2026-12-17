@@ -519,9 +519,13 @@ function jkBewegung(k,d){
     hilfe:'Pausiere und sprich mit einer erwachsenen Vertrauensperson und deinem Trainer. Lass Beschwerden abklären, bevor du weitertrainierst.'
   };
   const revoke=box.querySelector('.jk-widerruf');
-  let seq=0,armed=false,revoking=false,expiry;
+  let seq=0,armed=false,revoking=false,expiry,recheck,deadline;
+  const cancelChecks=()=>{
+    clearTimeout(expiry);clearTimeout(recheck);clearTimeout(deadline);
+    delete btn.dataset.show;
+  };
   const reset=()=>{
-    clearTimeout(expiry);seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
+    cancelChecks();seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
     choices.forEach(b=>b.setAttribute('aria-pressed','false'));
     btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
   };
@@ -539,7 +543,7 @@ function jkBewegung(k,d){
   revoke.onclick=async()=>{
     if(!active()||revoking||revoke.hidden)return;
     const id=++seq;
-    revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
+    cancelChecks();revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
     btn.textContent='Schrittfreigabe prüfen';delete btn.dataset.show;
     try{
       const yes=await svTrainingFrage('Schrittfreigabe widerrufen?',[
@@ -559,6 +563,14 @@ function jkBewegung(k,d){
     const valid=()=>id===seq&&active();
     if(!valid())return;
     if(btn.dataset.show==='1'&&out.querySelector('ol')){reset();return}
+    cancelChecks();
+    const hide=(message,allowRevoke=false)=>{
+      if(id!==seq)return;
+      cancelChecks();seq++;armed=false;btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
+      revoke.hidden=!allowRevoke||!active();out.replaceChildren();
+      if(active())out.textContent=message;
+    };
+    deadline=setTimeout(()=>hide('Keine Antwort. Prüfe deine Verbindung und versuche es erneut.',!revoke.hidden),30000);
     const read=armed;armed=false;btn.disabled=true;out.replaceChildren();
     btn.textContent='Schrittfreigabe prüfen';
     try{
@@ -598,13 +610,27 @@ function jkBewegung(k,d){
         list.append(item);
       });
       out.append(list);btn.dataset.show='1';btn.textContent='Werte ausblenden';
-      clearTimeout(expiry);
-      expiry=setTimeout(()=>{
-        if(id!==seq||!list.isConnected)return;
-        out.replaceChildren();delete btn.dataset.show;btn.textContent='Schrittfreigabe prüfen';
-      },Math.max(0,until-Date.now()));
+      clearTimeout(deadline);
+      expiry=setTimeout(()=>hide(''),Math.max(0,until-Date.now()));
+      // Nur den Freigabestatus prüfen. Keine erneute Anfrage an das Gerät.
+      const checkAgain=async()=>{
+        if(id!==seq)return;
+        if(!valid()||!list.isConnected||Date.now()>=until||Date.now()<+begin){hide('');return}
+        const offline=()=>hide('Freigabe gerade nicht prüfbar. Die Schritte sind ausgeblendet.',true);
+        deadline=setTimeout(offline,8000);
+        try{
+          const r=await SVB.sb.rpc('jk_bewegung_erlaubt');
+          if(id!==seq)return;
+          clearTimeout(deadline);
+          if(!valid()||!list.isConnected||Date.now()>=until||Date.now()<+begin){hide('');return}
+          if(r.error){offline();return}
+          if(r.data!==true){hide('Keine aktuelle Freigabe.');return}
+          recheck=setTimeout(checkAgain,60000);
+        }catch{offline()}
+      };
+      recheck=setTimeout(checkAgain,60000);
     }catch(err){if(valid())out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Du kannst die App ohne Schritte weiter nutzen.'}
-    finally{if(valid())btn.disabled=false}
+    finally{if(id===seq)clearTimeout(deadline);if(valid())btn.disabled=false}
   };
 }
 window.addEventListener('pagehide',()=>document.querySelector('#jkHome .jk-bewegung')?.jkSichern?.());

@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.374',v:'0.99.374',datum:'2026-12-17',titel:'Schrittfreigabe in der Jugend',kurz:'Die App prüft die Freigabe auch während der Anzeige.',punkte:[
+    {t:'Fehlt die Freigabe oder lässt sie sich nicht mehr prüfen, verschwinden deine Schrittzahlen. Die Uhr wird dafür nicht erneut ausgelesen.'}
+  ]},
   {id:'0.99.373',v:'0.99.373',datum:'2026-12-17',titel:'Deine Lernzettel',kurz:'In der A- und B-Jugend kannst du deine Ziele aus zwei Quartalen vergleichen.',punkte:[
     {t:'Unter „Was klappt schon?“ findest du die Stärken aus deinen freigegebenen Lernzetteln. Deine eigene Einschätzung bleibt privat.'}
   ]},
