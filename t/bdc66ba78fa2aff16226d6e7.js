@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.377',v:'0.99.377',datum:'2026-12-18',titel:'Ballwege auf Rasen',kurz:'Sieh im Technikjahr, wie du den Ball um die Markierungen führst.',punkte:[
+    {t:'Die Draufsicht zeigt den Weg auf dem Platz. Flugbahnen siehst du weiter von der Seite.',r:'team'}
+  ]},
   {id:'0.99.376',v:'0.99.376',datum:'2026-12-18',titel:'Eine Uhr pro Einheit',kurz:'Fit-Inn erkennt, wenn du den Kurs oder das Laufband in einem zweiten Fenster bedienst.',punkte:[
     {t:'Bei einer Änderung im anderen Fenster schützt die App den neueren Zwischenstand. Öffne das Training dort oder lade die Ansicht neu.',r:'team'}
   ]},

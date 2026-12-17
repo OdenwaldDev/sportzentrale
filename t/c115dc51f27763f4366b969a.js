@@ -1018,7 +1018,7 @@ function svRumpfBilder(host,level){
  }).catch(()=>host.remove());
 }
 function svBallweg(w,l){
- const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><ellipse cy="3" rx="8" ry="6" fill="#102b21" opacity=".48"/><circle r="6" fill="#ff9851" stroke="#ffd199"/><circle r="2.4" fill="#904515"/></g>';
+ const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><image href="fitness/markierung.webp" x="-6" y="-6" width="12" height="12"/></g>';
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
  let path,marks='',label,alt='';
  switch(w){
