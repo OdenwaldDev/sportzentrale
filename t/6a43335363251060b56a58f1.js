@@ -1004,6 +1004,7 @@ function fwVergleich(days,key,now=new Date()){
 }
 function fwZugriffHinweis(os,err,subject){
  const message=err?.message;
+ if(err?.code==='UNIMPLEMENTED')return 'Diese App-Version kann den Wert noch nicht lesen. Prüfe im '+(os==='ios'?'App Store':'Play Store')+', ob ein Update für SVBSC verfügbar ist. Du kannst ohne Tracker weitertrainieren.';
  if(err?.code==='HEALTH_ACCOUNT')return 'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt. Nutze das ursprünglich verbundene Konto.';
  if(err?.code==='HEALTH_WINDOW'||message==='Zeitraum geändert. Bitte erneut abrufen.')return 'Abfrage veraltet. Bitte erneut abrufen.';
  if(message==='Cancelled')return 'Abgebrochen. Du kannst ohne Tracker weitertrainieren.';

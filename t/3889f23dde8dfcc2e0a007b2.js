@@ -746,12 +746,14 @@ function hzTagesform(home,uid){
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const stamp=summary.firstElementChild;
   const comparisons=[];
+  let hasReadings=false;
   for(const key of keys){
    stamp.textContent=measures[key][0]+' wird abgerufen';
    try{
     const data=await fwGeraeteLesen(uid,valid,()=>key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
     if(!valid()||Date.now()>=end)return;
     const days=key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
+    if(days?.some(Number.isFinite))hasReadings=true;
     addTrend(key,days||Array(7).fill(null));
     if(key!=='energy')comparisons.push('<strong>'+measures[key][0]+'</strong>'+fwVergleich(days||[],key,when));
     if(key==='sleep'&&days?.[6])option.hidden=false;
@@ -760,6 +762,16 @@ function hzTagesform(home,uid){
     if(err?.code==='HEALTH_ACCOUNT'||err?.code==='HEALTH_ACCESS'||err?.code==='HEALTH_WINDOW')summary.replaceChildren();
     stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);return;
    }
+  }
+  if(!hasReadings){
+   const reason=document.createElement('p'),again=document.createElement('button');
+   open.children[1].textContent='Keine Messwerte';
+   open.lastChild.textContent='Letzte sieben Tage';
+   reason.textContent='Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
+   again.type='button';again.textContent='Erneut abrufen';
+   again.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
+   summary.replaceChildren(reason,again);
+   return;
   }
   if(comparisons.length){
    const details=document.createElement('details');details.className='hz-baseline';
