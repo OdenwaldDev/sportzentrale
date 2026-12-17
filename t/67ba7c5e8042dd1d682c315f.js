@@ -140,6 +140,12 @@ async function fwPulsProbe(sensor,uid,valid,source){
     else if(r.fromMs!==fromMs||r.toMs!==toMs)return 'Zeitraum nicht bestätigt. Bitte erneut prüfen.';
     else return source+' liefert Pulswerte. Starte die Aufzeichnung auf deiner Uhr.';
 }
+function fwPulsDrittel(start,stop){
+ const ms=stop-start;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(stop)||start<=0||ms<180000||ms>14400000)return [];
+ const edge=i=>String(start+Math.floor(ms*i/3));
+ return ['Anfang','Mitte','Ende'].map((label,i)=>({label,fromMs:edge(i),toMs:edge(i+1)}));
+}
 function fwZeitStand(owner,now=Date.now()){
  if(!owner)return null;
  const key='fitinn-aktiv-v1:'+owner;
@@ -390,6 +396,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(historyButton)historyButton.disabled=false;
   historyOutput=historyButton=null;
   if(!mess.isConnected)return;
+  box.querySelector('.fw-drittel')?.remove();
   mess.querySelector('output').textContent='';
   mess.querySelector('button').disabled=false;
  };
@@ -497,6 +504,44 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const rest=Math.max(0,Math.floor((until-begin-activeMs)/1000));
    const note=rest?' · inklusive '+fmt(rest)+' Pause':'';
    clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nBis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
+   const parts=blocks.map(([name,a,b])=>[name,fwPulsDrittel(a,b)]).filter(([,ranges])=>ranges.length);
+   if(parts.length&&lines.some(line=>line.includes(' bpm'))){
+    const group=document.createElement('section'),detail=document.createElement('button'),report=document.createElement('div');
+    group.className='fw-drittel';detail.type='button';detail.textContent='Pulsverlauf abrufen';
+    report.setAttribute('role','status');group.append(detail,report);out.after(group);
+    detail.onclick=async()=>{
+     if(!valid()||detail.disabled||!group.isConnected)return;
+     const alive=()=>valid()&&group.isConnected&&uid===FW.owner;
+     clearTimeout(expiry);detail.disabled=true;report.textContent='Puls wird abgerufen …';
+     expiry=setTimeout(()=>{if(alive()){resetMess();out.textContent='Abruf abgelaufen. Bitte erneut versuchen.'}},30000);
+     const fragment=document.createDocumentFragment();
+     try{
+      for(const [name,ranges] of parts){
+       const head=document.createElement('strong'),grid=document.createElement('div');
+       head.textContent=name+' · Ø Puls in bpm';grid.className='fw-drittelwerte';
+       fragment.append(head,grid);
+       for(const {label,fromMs,toMs} of ranges){
+        if(!alive())return;
+        const r=await fwGeraeteLesen(uid,alive,()=>sensor.fitnessWeek({account:uid,metric:'pulse',fromMs,toMs}));
+        if(!alive())return;
+        const value=r?.fromMs===fromMs&&r?.toMs===toMs&&Number.isFinite(r.meanBpm)&&r.meanBpm>0?Math.round(r.meanBpm):null;
+        const cell=document.createElement('span'),number=document.createElement('b');
+        number.textContent=value===null?'Fehlt':String(value);
+        cell.append(label,number);grid.append(cell);
+       }
+      }
+      const note=document.createElement('small');
+      note.textContent='Ab drei Minuten teilen wir jede Phase in Drittel. Pausen zählen mit. Auch bei angezeigten Werten kann die Uhr einzelne Messungen ausgelassen haben.';
+      fragment.append(note);report.replaceChildren(fragment);detail.remove();
+      expiry=setTimeout(resetMess,60000);
+     }catch(err){
+      if(!alive())return;
+      clearTimeout(expiry);resetMess();
+      if(err?.code==='HEALTH_ACCESS'&&!err.verbindung){automatic.checked=false;clearTimeout(syncTask)}
+      out.textContent='Pulsverlauf nicht verfügbar. Prüfe Verbindung und Freigabe.';
+     }
+    };
+   }
    expiry=setTimeout(resetMess,60000);
   };
   document.addEventListener('visibilitychange',interruptRead);
