@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.364', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.365', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -1007,7 +1007,10 @@ async function svOnlineRender(){
       const stack=document.createElement('span');stack.className='sv-faces';
       for(const u of data.personen.slice(0,5)){
         const face=document.createElement('i');face.textContent=u.kuerzel||'?';
-        face.setAttribute('role','img');face.setAttribute('aria-label',(u.kuerzel||'Mitspieler')+' online');stack.append(face);
+        const name=u.kurzname||u.kuerzel||'Mitspieler';
+        face.tabIndex=0;face.dataset.name=name;face.setAttribute('role','img');face.setAttribute('aria-label',name+' online');
+        face.onkeydown=e=>{if(e.key==='Escape')face.blur()};
+        face.onclick=()=>face.focus({preventScroll:true});stack.append(face);
         if(typeof u.foto!=='string'||!u.foto.startsWith('data:image/jpeg;base64,'))continue;
         const img=new Image();img.alt='';img.onload=()=>{if(request===svOnlineRequest&&current())face.replaceChildren(img)};img.src=u.foto;
       }

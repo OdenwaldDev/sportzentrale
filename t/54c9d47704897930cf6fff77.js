@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.365',v:'0.99.365',datum:'2026-12-17',titel:'Athletikkurs und Spielerfoto',kurz:'Im Fit-Inn kannst du Cardio und Kurs getrennt stoppen. Wähle im Profil ein Bild und verschiebe es im Kreis, bis der Ausschnitt passt.',punkte:[{t:'Tippe auf ein Online-Bild, um den Namen zu sehen. Die Erste findet ihre Spielvorbereitung unter Meine Mannschaft.',r:'team'}]},
   {id:'0.99.364',v:'0.99.364',datum:'2026-12-17',titel:'Technikjahr',kurz:'Öffne über deine Übungstage genau die Stufe, die du geübt hast.',punkte:[{t:'Über das Datum gelangst du zurück. Der Blick in die Übung zählt nicht als Training.',r:'team'}]},
   {id:'0.99.363',v:'0.99.363',datum:'2026-12-17',titel:'Deine Trainingserfolge',kurz:'Sieh nach dem Training, welche persönlichen Erfolge du erreicht hast.',punkte:[{t:'Die Trainingslast kannst du freiwillig aus Dauer und Anstrengung berechnen.',r:'team'}]},
   {id:'0.99.362',v:'0.99.362',datum:'2026-12-17',titel:'Deine Ringe',kurz:'Tippe auf einen Ring, um zu sehen, woher der Wert kommt.',punkte:[{t:'Die Ansicht zeigt die Quelle und erklärt die Ringfüllung für den gewählten Tag.',r:'team'}]},

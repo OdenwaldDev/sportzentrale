@@ -498,13 +498,21 @@ function fiAdresseFehler(str, plz, ort){
   if(String(ort||'').trim().length < 2) return 'Bitte trag deinen Wohnort ein.';
   return '';
 }
+function fiKursHeute(d,now=Date.now()){
+  const e=d?.terminwahl?.athletik,start=Date.parse(e?.beginn);
+  return !!(d?.ok&&d.darf&&['verein','aktiv'].includes(d.teilnahme?.status)&&
+    e?.stand==='platz'&&e.dabei===true&&['fix','geplant'].includes(e.status)&&
+    start===Date.parse('2026-12-17T19:30:00+01:00')&&now>=start-1800000&&now<start+7200000);
+}
 async function fiAnmelden(neuerAntrag=false,kurs=false){
+  const kursOwner=typeof SVU!=='undefined'&&SVU?.id;
   const d = await fiLaden(true);
   if(!d || !d.ok) return;
   if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
   if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
   if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
   if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
+    if(kurs&&kursOwner&&kursOwner===SVU?.id&&FI.d===d&&!fiJugend()&&fiKursHeute(d)&&typeof fwKursDirekt==='function'&&fwKursDirekt(kursOwner,d))return;
     if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
     return fiStatus();
   }

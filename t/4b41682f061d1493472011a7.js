@@ -1326,10 +1326,12 @@ async function fwGurtNativ(plugin,valid,lost){
 function fwUhrMerken(before,after,t){
  if(FW.wahl?.art!=='coach'||!t?.sekunden||!after.einheit?.id||FW.owner!==SVU?.id)return;
  const added=after.saetze.filter(x=>x.id&&!before.saetze.some(y=>y.id===x.id));
- if(added.length!==1||added[0].dauer_s!==t.sekunden||added[0].uebung!==FW.letzter.k)return;
+ if(added.length!==1||added[0].dauer_s!==t.sekunden||added[0].uebung!==FW.letzter?.k||
+    added[0].id!==FW.letzter.satzId||added[0].id!==after.gespeicherter_satz||
+    (before.einheit?.id&&before.einheit.id!==after.einheit.id))return;
  const unit=after.einheit.id;
  if(FW.uhr?.unit!==unit||FW.uhr.uid!==FW.owner)FW.uhr={unit,uid:FW.owner,zeiten:new Map()};
- FW.uhr.zeiten.set(added[0].id,{startMs:t.startMs,ende:t.ende,sekunden:t.sekunden});
+ FW.uhr.zeiten.set(added[0].id,{k:added[0].uebung,satzId:added[0].id,startMs:t.startMs,ende:t.ende,sekunden:t.sekunden});
 }
 function fwSatzUhrwert(h,ergebnis=false){
  if(FW.demo)return;
@@ -1339,9 +1341,13 @@ function fwSatzUhrwert(h,ergebnis=false){
  const validTime=t=>Number.isInteger(t?.sekunden)&&t.sekunden>=1&&t.sekunden<=3600&&
    Number.isSafeInteger(t.startMs)&&Number.isSafeInteger(t.ende)&&t.ende>t.startMs&&t.ende<=Date.now()&&
    Math.abs(t.ende-t.startMs-t.sekunden*1000)<=510;
+ const passt=(s,t)=>validTime(t)&&s.id===t.satzId&&s.uebung===t.k&&s.dauer_s===t.sekunden;
+ const gehoertZuSatz=t=>!!t&&!!unit&&FW.d?.einheit?.id===unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit&&
+   FW.d.saetze.some(s=>FW.uhr.zeiten.get(s.id)===t&&passt(s,t));
  const rows=ergebnis&&unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit?
-   FW.d.saetze.map(s=>({s,t:FW.uhr.zeiten.get(s.id)})).filter(({s,t})=>validTime(t)&&s.dauer_s===t.sekunden):[];
- let chosen=ergebnis?rows.at(-1)?.t:last;
+   FW.d.saetze.map(s=>({s,t:FW.uhr.zeiten.get(s.id)})).filter(({s,t})=>passt(s,t)):[];
+ let chosen=ergebnis?rows.at(-1)?.t:FW.uhr?.zeiten.get(last?.satzId);
+ if(!gehoertZuSatz(chosen)||(!ergebnis&&(last.k!==chosen.k||last.startMs!==chosen.startMs||last.ende!==chosen.ende||last.sekunden!==chosen.sekunden)))return;
  if(!slot||!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!['ios','android'].includes(os)||
    !api?.fitnessWeek||!validTime(chosen))return;
  const area=document.createElement('details');
@@ -1358,8 +1364,7 @@ function fwSatzUhrwert(h,ergebnis=false){
  const reset=()=>{seq++;clearTimeout(expiry);out.textContent='';btn.disabled=false;btn.textContent=labelRead};
  const valid=id=>id===seq&&area.isConnected&&area.open&&!document.hidden&&FW.owner===uid&&SVU?.id===uid&&
     FW.letzter===last&&FW.wahl?.art==='coach'&&!window.__svbcOut&&
-    (!ergebnis||(FW.d?.einheit?.id===unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit&&
-      FW.d.saetze.some(s=>FW.uhr.zeiten.get(s.id)===chosen&&s.dauer_s===chosen.sekunden)));
+    gehoertZuSatz(chosen);
  if(ergebnis){
    area.querySelector('summary').textContent='Puls nach Satz ansehen';
    const select=document.createElement('select');
@@ -1735,7 +1740,16 @@ async function fwStart(dayChoice,kabine=false){
   fwBinden(h);
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);
-  if(!FW.demo&&FW.wahl.art==='coach')fwDaten(h);
+  if(!FW.demo&&FW.wahl.art==='coach'){
+   fwDaten(h);
+   const geraet=h.querySelector('.fw-geraet'),start=h.querySelector('#fwLos');
+   if(geraet&&!geraet.hidden&&start){
+    const link=document.createElement('button');link.type='button';link.className='btn ghost';
+    link.textContent=(window.Capacitor?.getPlatform?.()==='ios'?'Apple Health':'Health Connect')+' nutzen?';
+    link.onclick=()=>{geraet.open=true;geraet.querySelector('summary').focus()};
+    start.after(link);
+   }
+  }
   fwCheck(h);
   const treff=document.createElement('div');h.querySelector('.fw-liste').after(treff);if(!FW.demo)fwTreff(treff);
   if(!FW.demo&&FW.wahl.art==='coach'&&typeof svTageskarte==='function'){

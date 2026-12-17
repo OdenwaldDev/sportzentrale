@@ -504,6 +504,11 @@ try{
 /* ---------- Meine Mannschaft ---------- */
 function mt100Css(){ if(document.getElementById('svm100css')) return; const s = document.createElement('style'); s.id = 'svm100css';
   s.textContent = `#panel-meinteam{display:none}#panel-meinteam.active{display:block}
+.mt-plan{grid-column:1/-1;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.mt-plan label{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer}
+.mt-plan input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.mt-plan summary{cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;font-weight:650}
+.mt-plan p{margin:0 0 12px}.mt-plan b{display:block}
 .mt-wrap{display:grid;gap:14px;max-width:860px}.mt-wrap h3{margin:0 0 10px;font-size:17px}.mt-wrap .note{margin:0;color:var(--ink2);font-size:13.5px;line-height:1.5}
 .mt-l{display:grid;gap:8px}.mt-z{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}
 .mt-z .d{color:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums;min-width:74px}.mt-z .t{min-width:0;overflow-wrap:anywhere}.mt-z .t small{display:block;color:var(--ink2);font-size:13px}
@@ -529,24 +534,74 @@ function mt100Panel(){ let P = document.getElementById('panel-meinteam'); if(P) 
 // Treffpunkt am Spiel (165): Zeit, Ort und Hinweis vom Trainerteam
 function mt100Treff(t){ if(!t || !(t.z || t.ort || t.info)) return '';
   return `<small class="mt-treff"><b>Treffpunkt${t.z ? ' ' + mt100E(t.z) + ' Uhr' : ''}</b>${t.ort ? (t.z ? ', ' : ': ') + mt100E(t.ort) : ''}${t.info ? '. ' + mt100E(t.info) : ''}</small>`; }
+// Vereinsblatt der Ersten. Nur eine private Lesehilfe, keine Protokollierung.
+function mt100Vorbereitung(team,spiel){
+  if(String(team)!=='1'||spiel.abgesagt||spiel.verlegt) return '';
+  const zeit=/^([01]\d|2[0-3]):([0-5]\d)(?::00)?$/.exec(spiel.zeit||'');
+  if(!zeit||Number(zeit[1])<6) return '';
+  const stunde=Number(zeit[1])-3;
+  const essen=stunde<6?'Plane dein Frühstück vor dem frühen Spiel.':
+    'Gegen '+String(stunde).padStart(2,'0')+':'+zeit[2]+' Uhr passt eine größere Mahlzeit.';
+  return `<details class="mt-plan"><summary>Spiel vorbereiten</summary>
+    <p><b>Am Vorabend</b> Pack deine Tasche mit Trinkflasche und einem Snack für die Halbzeit. Iss etwas Vertrautes und plane mindestens acht Stunden Schlaf ein.</p>
+    <p><b>Vor dem Anpfiff</b> ${essen} Nimm etwas, das du vor dem Sport gut verträgst.</p>
+    <p><b>Nach dem Spiel</b> Trink etwas und plane Zeit zum Essen ein.</p></details>`;
+}
+function mt100Hinweise(panel){
+  const box=panel.querySelector('[data-spielhinweise]');
+  if(!box) return;
+  const felder=Array.from(box.querySelectorAll('input'));
+  const status=box.querySelector('[role=status]');
+  let konto, stand, schreibt=false;
+  async function laden(speichern){
+    if(schreibt || !box.isConnected) return;
+    schreibt=true;
+    felder.forEach(f=>f.disabled=true);
+    status.textContent=speichern?'Speichert …':'Lädt …';
+    try{
+      const id=(await SVB.sb.auth.getSession()).data.session?.user?.id;
+      if(!id || (konto && konto!==id) || !box.isConnected) throw Error();
+      konto=id;
+      const params=speichern?{p_vorabend:felder[0].checked,p_treff:felder[1].checked}:{};
+      const {data,error}=await SVB.sb.rpc('spielhinweis_wunsch',{p_konto:id,...params});
+      if(!box.isConnected) return;
+      if(error || !data?.ok || typeof data.vorabend!=='boolean' || typeof data.treff!=='boolean') throw Error();
+      stand=[data.vorabend,data.treff];
+      status.textContent=speichern?'Gespeichert.':'';
+    }catch(e){
+      status.textContent=speichern?'Speichern fehlgeschlagen. Bitte erneut versuchen.':'Einstellungen nicht verfügbar. Öffne den Bereich erneut.';
+    }finally{
+      schreibt=false;
+      felder.forEach((f,i)=>{f.checked=!!stand?.[i]; f.disabled=!stand;});
+    }
+  }
+  box.addEventListener('toggle',()=>{if(box.open) laden(false);});
+  box.addEventListener('change',()=>laden(true));
+}
 function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const d = MT100.d;
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
   if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
   const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Meine Mannschaft';
-  const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span></div>`).join('');
+  const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
   const kader = (d.kader || []).map(p => `<div class="mt-sp${p.ich ? ' ich' : ''}"><b class="mt-nr"${p.nr ? ` aria-label="Rückennummer ${p.nr}"` : ' aria-hidden="true"'}>${p.nr || ''}</b><i>${mt100E(p.pos || '')}</i><span>${mt100E(p.name)}${p.ich ? ' (du)' : ''}</span></div>`).join('');
   const tab = (d.tabelle || []).map(x => `<tr class="${x.wir ? 'wir' : ''}"><td>${x.platz}</td><td>${mt100E(x.club)}</td><td>${x.spiele ?? ''}</td><td class="mt-weg">${x.tore ?? ''}:${x.gegentore ?? ''}</td><td>${x.punkte ?? ''}</td></tr>`).join('');
   P.innerHTML = `<div class="mt-wrap">
     <div class="card"><h3>Nächste Spiele · ${mt100E(name)}</h3>${spiele ? `<div class="mt-l">${spiele}</div>` : '<p class="note">Gerade steht kein Spiel im Plan.</p>'}
-      <p class="note" style="margin-top:10px">Training und deine Zusagen findest du unter Termine und oben auf der Startseite.</p></div>
+      <p class="note" style="margin-top:10px">Training und deine Zusagen findest du unter Termine und oben auf der Startseite.</p>
+      ${String(d.team)==='1' ? `<details class="mt-plan" data-spielhinweise><summary>Erinnerungen für meine Spiele</summary>
+        <p>Du kannst deine Auswahl schon speichern. Der Versand ist noch aus.</p>
+        <label><input type="checkbox" disabled>Am Vorabend um 19 Uhr</label>
+        <label><input type="checkbox" disabled>Eine Stunde vor dem Treffpunkt</label>
+        <p class="note">Du hast schon einen Kalenderalarm? Lass den passenden Hinweis aus.</p>
+        <div role="status"></div></details>` : ''}</div>
     <div class="card"><h3>Letzte Ergebnisse</h3>${erg ? `<div class="mt-l">${erg}</div>` : '<p class="note">Noch keine Ergebnisse in dieser Saison.</p>'}</div>
     <div class="card"><h3>Tabelle</h3>${tab ? `<div class="mt-scroll"><table class="mt-tab"><thead><tr><th>#</th><th>Verein</th><th>Sp.</th><th class="mt-weg">Tore</th><th>Pkt.</th></tr></thead><tbody>${tab}</tbody></table></div>
       ${d.tabelle_stand ? `<p class="note" style="margin-top:8px">Stand ${mt100E(mt100Tag(d.tabelle_stand))}</p>` : ''}` : '<p class="note">Die Tabelle ist noch nicht da.</p>'}</div>
     <div class="card"><h3>Kader · ${(d.kader || []).length} Spieler</h3>${kader ? `<div class="mt-kader">${kader}</div>` : '<p class="note">Der Kader ist noch leer.</p>'}</div>
-    <p class="note">Du siehst hier, was die Mannschaft betrifft. Verletzungen, Kontaktdaten und Bewertungen stehen nur dem Trainerteam offen.</p></div>`; }
+    <p class="note">Du siehst hier, was die Mannschaft betrifft. Verletzungen, Kontaktdaten und Bewertungen stehen nur dem Trainerteam offen.</p></div>`; mt100Hinweise(P); }
 async function mt100Oeffnen(){ mt100Render(); await mt100Laden(true); if(typeof svCurTab === 'function' && svCurTab() === 'meinteam') mt100Render(); }
 
 try{ SVR_TAB.meinteam = null; }catch(e){}

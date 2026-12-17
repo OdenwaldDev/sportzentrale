@@ -386,21 +386,51 @@ async function hzFoto(row,uid,onboarding=false){
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';
-      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Das Foto erscheint auf deiner Spielerkarte und in der Online-Leiste deines Teams und in freigegebenen Vereinsansichten. Für öffentliche Beiträge fragen wir dich separat.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden alt="Ausschnitt"><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
+      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Dein Foto erscheint vorerst im Spielerprofil, im Team und in freigegebenen Vereinsansichten. Vor einer Veröffentlichung fragen wir dich.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden tabindex="0" alt="Ausschnitt"><div class="hz-crop" hidden>Bild verschieben und zoomen<input aria-label="Zoom" type="range" min="1" max="3" step=".05" value="1"></div><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
       target.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
       const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');
+      const crop=dlg.querySelector('.hz-crop'),zoom=crop.querySelector('input');
+      let source,x,y,drag;
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=320;
+      function draw(dx=0,dy=0){
+        if(!source||f.disabled)return;
+        const w=source.naturalWidth,h=source.naturalHeight,size=Math.min(w,h)/Number(zoom.value);
+        x=Math.max(size/2,Math.min(w-size/2,x-dx*size));
+        y=Math.max(size/2,Math.min(h-size/2,y-dy*size));
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#19201f';ctx.fillRect(0,0,320,320);
+        ctx.drawImage(source,x-size/2,y-size/2,size,size,0,0,320,320);
+        let q=.9,url=canvas.toDataURL('image/jpeg',q);
+        while(url.length>150000&&q>.4)url=canvas.toDataURL('image/jpeg',q-=.1);
+        img.src=url;save.disabled=url.length>150000;
+        msg.textContent=save.disabled?'Wähle ein weniger detailreiches Foto.':'';
+      }
+      zoom.oninput=()=>draw();img.draggable=false;
+      img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);drag=e};
+      img.onlostpointercapture=()=>drag=null;
+      img.onpointermove=e=>{if(drag&&drag.pointerId===e.pointerId){
+        draw((e.clientX-drag.clientX)/img.clientWidth,(e.clientY-drag.clientY)/img.clientHeight);drag=e;
+      }};
+      img.onkeydown=e=>{
+        const dir={ArrowLeft:[-.04,0],ArrowRight:[.04,0],ArrowUp:[0,-.04],ArrowDown:[0,.04]}[e.key];
+        if(dir){e.preventDefault();draw(...dir)}
+      };
       later.onclick=()=>dlg.close();
       f.onchange=async()=>{
-        save.disabled=true;img.hidden=true;
+        source=drag=null;save.disabled=true;img.hidden=crop.hidden=true;
         const file=f.files[0];if(!file)return;
         if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>12*1024*1024){msg.textContent='Bitte JPG, PNG oder WebP bis 12 MB wählen.';return;}
-        try{const photo=await scSquare(file,320);if(!valid()||file!==f.files[0])return;
-          img.src=photo;img.hidden=false;save.disabled=false;msg.textContent='';
-        }catch{msg.textContent='Dieses Bild lässt sich nicht öffnen.';}
+        const url=URL.createObjectURL(file);
+        try{
+          const pic=new Image();pic.src=url;await pic.decode();
+          if(!valid()||!dlg.open||file!==f.files[0])return;
+          source=pic;zoom.value='1';x=pic.naturalWidth/2;y=pic.naturalHeight/2;
+          draw();img.hidden=crop.hidden=false;
+        }catch{if(file===f.files[0])msg.textContent='Dieses Bild lässt sich nicht öffnen.'}
+        finally{URL.revokeObjectURL(url)}
       };
       save.onclick=async()=>{
         if(!valid()||img.hidden)return;
-        save.disabled=f.disabled=true;
+        save.disabled=f.disabled=zoom.disabled=true;
         try{
           const r=await SVB.sb.rpc('mein_vereinsfoto',{p_foto:img.src});
           if(!valid())return;
@@ -410,7 +440,7 @@ async function hzFoto(row,uid,onboarding=false){
             const parent=document.querySelector('#svHello .hz-bereiche');
             if(parent&&HZ.bereichUid===uid&&SVU.role==='spieler'&&!HZ.view){parent.querySelector('.hz-photo')?.remove();hzFoto(parent,uid)}
           }
-        }catch{save.disabled=f.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
+        }catch{save.disabled=f.disabled=zoom.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
       };
     }
     add.onclick=open;

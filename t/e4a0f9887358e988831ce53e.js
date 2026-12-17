@@ -1430,7 +1430,9 @@ const SVZ_ART={scout_update:['⚽','Spieltag-Update'],scout_job:['🔎','KI-Auft
 function svzZeit(t){ try{ return new Date(t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Uhr'; }catch(e){ return ''; } }
 function svzSpieler(id,txt){ const p=typeof trP==='function'&&trP(id); if(!p)return '';
   return `<div class="tra l-info svz-sp" data-svzp="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div class="tra-b"><b>${svEsc(p.name)}</b><span>${svEsc(txt||[p.pos,p.club].filter(Boolean).join(' · '))}</span></div><button class="btn sm ghost" type="button">Profil</button></div>`; }
-async function svzInhalt(m){ const d=m.data||{}; let h='', knopf='', ohneText=false;
+async function svzInhalt(m){ const d=m.data||{};
+  if(d.typ==='spielerfoto')return {h:'<div data-svzfoto></div>'};
+  let h='', knopf='', ohneText=false;
   if(m.art==='radar'&&Array.isArray(d.radar)&&d.radar.length){
     let R=[]; try{ const {data}=await SVB.sb.from('radar').select('id,key,stand,typ,lvl,player_id,club_key,titel,detail,data,created_at').in('id',d.radar.slice(0,60)); R=data||[]; }catch(e){}
     const pos=new Map(d.radar.map((x,i)=>[String(x),i])); R.sort((a,b)=>(pos.get(String(a.id))??99)-(pos.get(String(b.id))??99));
@@ -1461,6 +1463,12 @@ async function svMeldungZeigen(ids){
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
   const W=document.querySelector('#modal .svz'); if(W){
+    const fotoplatz=W.querySelector('[data-svzfoto]');
+    if(fotoplatz&&typeof hzFoto==='function'&&SVU?.id&&SVU.role==='spieler'&&!SVU.jugend_spieler){
+      hzFoto(fotoplatz,SVU.id,true).then(()=>{
+        if(fotoplatz.isConnected&&!fotoplatz.querySelector('button,img'))fotoplatz.textContent='Foto gerade nicht verfügbar. Bitte öffne die Nachricht später erneut.';
+      });
+    }
     W.querySelectorAll('[data-svp],[data-svzp]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const id=x.dataset.svp||x.dataset.svzp; closeOverlay(); setTimeout(()=>openModal(id),60); });
     W.querySelectorAll('[data-svzgo]').forEach(b=>b.onclick=()=>{ closeOverlay(); const t=b.dataset.svzgo; if(t==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(t); });
     W.querySelectorAll('[data-svzspiel]').forEach(b=>b.onclick=async()=>{

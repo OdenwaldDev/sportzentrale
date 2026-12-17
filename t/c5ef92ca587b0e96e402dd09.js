@@ -53,35 +53,7 @@ function fwSportwahl(h,d,kabine){
  if(!head||!owner||owner!==SVU?.id||!d?.darf||typeof fiJugend==='function'&&fiJugend())return;
  const root=document.createElement('div');root.className='fw-sportwahl';
  root.setAttribute('role','group');root.setAttribute('aria-label','Trainingsart');
- root.innerHTML=`<style>
- #fwHub .fw-sportwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#202826;border-radius:18px;padding:4px;gap:2px;margin:6px 0 16px}
- #fwHub .fw-sportwahl :is(button,span){display:grid;place-items:center;min-height:46px;color:#ebf3ee;background:transparent;border:none;box-shadow:none;padding:0;letter-spacing:-.02em;border-radius:14px;font:inherit;font-weight:600;font-size:clamp(14px,3.8vw,16px)}
- #fwHub .fw-sportwahl span,#fwHub .fw-zeitart button[data-main]{background:#c7dfbb;color:#17241e}
- @media(max-height:740px){
- #fwHub .fw-startb:has(.fw-sportwahl)>.fw-unten:not(:empty){padding:4px 8px!important;margin-block:0!important;gap:4px!important}
- #fwHub .fw-startb:has(.fw-sportwahl)>.fw-unten strong{font-size:18px!important}
- #fwHub .fw-startb:has(.fw-sportwahl)>.fw-auge{display:none!important}
- #fwHub .fw-startb>.fw-sportwahl{margin:0 0 4px;padding:2px}
- #fwHub .fw-startb>.fw-sportwahl+h2{margin:0 0 4px!important;font-size:23px!important}
- #fwHub .fw-startb:has(.fw-sportwahl)>.fw-check{margin-block:0!important;padding-block:0!important}
- #fwHub .fw-startb:has(.fw-sportwahl)>.fw-check p{margin-block:4px!important}
- }
- #fwHub .fw-sportwahl button:disabled{color:#a6aca8}
- #fwHub .fw-zeitart{width:min(440px,94vw);max-width:94vw;max-height:88dvh;box-sizing:border-box;margin:auto;padding:clamp(16px,5vw,28px);border:none;border-radius:26px;background:#1b2221;color:#f5f8f2;text-align:center;color-scheme:dark;overscroll-behavior:contain}
- #fwHub .fw-zeitart::backdrop{background:rgb(8 14 12 / .77)}
- #fwHub .fw-zeitart h2{color:#f5f8f2;margin:8px 0 16px;font-size:30px}
- #fwHub .fw-zeitart small{color:#c7dfbb;text-transform:uppercase;letter-spacing:.11em;font-size:13px;font-weight:620}
- #fwHub .fw-zeitart [role=timer]{display:block;font-variant-numeric:tabular-nums;font-weight:560;font-size:clamp(40px,11vw,62px);letter-spacing:-.045em;line-height:1.3;color:#dcedce}
- #fwHub .fw-zeitart :is(p,label){color:#ccd7d3;font-size:15px;line-height:1.44;text-wrap:pretty;margin:12px auto}
- #fwHub .fw-zeitart button,#fwHub .fw-zeitart input{display:block;font:inherit;font-size:16px;box-sizing:border-box;border:0;border-radius:16px;width:100%;margin:10px 0 0;padding:12px;min-height:50px;color:#f5f8f2;background:#323d39;text-align:center;font-weight:600}
- #fwHub .fw-zeitart [data-localinfo]{display:block;text-transform:none;color:#c5d3cd;letter-spacing:0;font:400 14px/1.4 system-ui}
- #fwHub .fw-zeitart [data-log] summary{cursor:pointer;min-height:44px;padding:12px 0;color:#c7dfbb}
- #fwHub .fw-zeitart [data-log] ol{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
- #fwHub .fw-zeitart [data-log] li{padding:10px 0;border-bottom:1px solid #ffffff20}
- #fwHub .fw-zeitart button[data-close]{background:transparent}
- #fwHub .fw-zeitart [hidden]{display:none}
- #fwHub :is(.fw-zeitart,.fw-sportwahl) :focus-visible{outline:2px solid #fff;outline-offset:-3px}
- </style><span aria-current="true">Kraftplan</span><button type="button">Laufband</button><button type="button">Athletik</button>`;
+ root.innerHTML=fwSportCss()+`<span aria-current="true">Kraftplan</span><button type="button">Laufband</button><button type="button">Athletik</button>`;
  head.before(root);
  const valid=()=>root.isConnected&&FW.d===d&&owner===FW.owner&&SVU?.id===owner&&!window.__svbcOut;
  const blocked=()=>['stop','rest'].includes(FW.modus);
@@ -107,7 +79,8 @@ function fwSportwahl(h,d,kabine){
  #fwHub .fw-back{font:500 16px system-ui;text-transform:none;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
  </style><h2 tabindex="-1">Was trainierst du heute?</h2>
  <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
- <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>`;
+ <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>
+ <button type="button"><img src="fitness/studio.webp" alt="">Athletikkurs mit Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
@@ -121,6 +94,47 @@ function fwSportwahl(h,d,kabine){
  show(true);
 }
 
+function fwSportCss(){return `<style>
+ #fwHub .fw-sportwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#202826;border-radius:18px;padding:4px;gap:2px;margin:6px 0 16px}
+ #fwHub .fw-sportwahl :is(button,span){display:grid;place-items:center;min-height:46px;color:#ebf3ee;background:transparent;border:none;box-shadow:none;padding:0;letter-spacing:-.02em;border-radius:14px;font:inherit;font-weight:600;font-size:clamp(14px,3.8vw,16px)}
+ #fwHub .fw-sportwahl span,#fwHub .fw-zeitart button[data-main]{background:#c7dfbb;color:#17241e}
+ @media(max-height:740px){
+ #fwHub .fw-startb:has(.fw-sportwahl)>.fw-unten:not(:empty){padding:4px 8px!important;margin-block:0!important;gap:4px!important}
+ #fwHub .fw-startb:has(.fw-sportwahl)>.fw-unten strong{font-size:18px!important}
+ #fwHub .fw-startb:has(.fw-sportwahl)>.fw-auge{display:none!important}
+ #fwHub .fw-startb>.fw-sportwahl{margin:0 0 4px;padding:2px}
+ #fwHub .fw-startb>.fw-sportwahl+h2{margin:0 0 4px!important;font-size:23px!important}
+ #fwHub .fw-startb:has(.fw-sportwahl)>.fw-check{margin-block:0!important;padding-block:0!important}
+ #fwHub .fw-startb:has(.fw-sportwahl)>.fw-check p{margin-block:4px!important}
+ }
+ #fwHub .fw-sportwahl button:disabled{color:#a6aca8}
+ #fwHub .fw-zeitart{width:min(440px,94vw);max-width:94vw;max-height:88dvh;box-sizing:border-box;margin:auto;padding:clamp(16px,5vw,28px);border:none;border-radius:26px;background:#1b2221;color:#f5f8f2;text-align:center;color-scheme:dark;overscroll-behavior:contain}
+ #fwHub .fw-zeitart::backdrop{background:rgb(8 14 12 / .77)}
+ #fwHub .fw-zeitart h2{color:#f5f8f2;margin:8px 0 16px;font-size:30px}
+ #fwHub .fw-zeitart small{color:#c7dfbb;text-transform:uppercase;letter-spacing:.11em;font-size:13px;font-weight:620}
+ #fwHub .fw-zeitart [role=timer]{display:block;font-variant-numeric:tabular-nums;font-weight:560;font-size:clamp(40px,11vw,62px);letter-spacing:-.045em;line-height:1.3;color:#dcedce}
+ #fwHub .fw-zeitart :is(p,label){color:#ccd7d3;font-size:15px;line-height:1.44;text-wrap:pretty;margin:12px auto}
+ #fwHub .fw-zeitart button,#fwHub .fw-zeitart input{display:block;font:inherit;font-size:16px;box-sizing:border-box;border:0;border-radius:16px;width:100%;margin:10px 0 0;padding:12px;min-height:50px;color:#f5f8f2;background:#323d39;text-align:center;font-weight:600}
+ #fwHub .fw-zeitart [data-localinfo]{display:block;text-transform:none;color:#c5d3cd;letter-spacing:0;font:400 14px/1.4 system-ui}
+ #fwHub .fw-zeitart [data-log] summary{cursor:pointer;min-height:44px;padding:12px 0;color:#c7dfbb}
+ #fwHub .fw-zeitart [data-log] ol{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+ #fwHub .fw-zeitart [data-log] li{padding:10px 0;border-bottom:1px solid #ffffff20}
+ #fwHub .fw-zeitart button[data-close]{background:transparent}
+ #fwHub .fw-zeitart [data-sync]{display:flex;align-items:center;text-align:left;gap:12px;font:500 15px/1.35 system-ui;color:#dbe8dd;min-height:48px}
+ #fwHub .fw-zeitart [data-sync] input{width:24px;height:24px;min-height:0;flex:none;accent-color:#c7dfbb}
+ #fwHub .fw-zeitart [data-split]{display:block;letter-spacing:0;text-transform:none;font-size:16px;margin:6px 0 16px}
+ #fwHub .fw-zeitart output{display:block;font:550 16px/1.55 system-ui;color:#dcedce;font-variant-numeric:tabular-nums}
+ #fwHub .fw-zeitart [data-sync]~small,#fwHub .fw-zeitart .fw-kursquelle{display:block;font:400 14px/1.4 system-ui;text-transform:none;letter-spacing:normal;margin-top:8px}
+ #fwHub .fw-zeitart [hidden]{display:none}
+ #fwHub :is(.fw-zeitart,.fw-sportwahl) :focus-visible{outline:2px solid #fff;outline-offset:-3px}
+ </style>`}
+function fwKursDirekt(owner,d){
+ if(!owner||owner!==SVU?.id||fiJugend()||FI.d!==d||!fiKursHeute(d)||document.getElementById('fwHub')||FW.demo||window.__svbcOut)return false;
+ fwSitzungEnde();FW.owner=owner;FW.modus='plan';FW.wahl=fwWahl(owner)||{art:'buch'};
+ const h=fwHub();h.innerHTML=fwSportCss();
+ fwZeitart(h,'Athletik',()=>FW.owner===owner&&owner===SVU?.id&&h.isConnected&&!window.__svbcOut,true,d.teilnahme.status==='aktiv');
+ return true;
+}
 function fwLast(host,valid,minutes=null,effort=null){
  const box=document.createElement('details');box.className='fw-last';
  box.innerHTML=`<summary>Persönliche Trainingslast</summary>
@@ -142,7 +156,7 @@ function fwLast(host,valid,minutes=null,effort=null){
  duration.oninput=rating.onchange=update;
  host.append(box);update();
 }
-function fwZeitart(h,sport,valid){
+function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  const run=sport==='Laufband',box=document.createElement('dialog');
  box.className='fw-zeitart';box.setAttribute('aria-labelledby','fwSportTitel');
  box.innerHTML=`<small>Fit-Inn</small><h2 id="fwSportTitel"></h2><strong role="timer" aria-label="Trainingszeit">00:00</strong>
@@ -158,7 +172,8 @@ function fwZeitart(h,sport,valid){
  <button type="button" data-close>Zurück</button>`;
  h.append(box);
  const get=s=>box.querySelector(s),timer=get('[role=timer]'),main=get('[data-main]'),end=get('[data-end]'),back=get('[data-close]'),info=get('[data-info]'),save=get('[data-save]'),status=get('[data-saved]');
- get('h2').textContent=sport;
+ if(!aktiv)save.remove();
+ get('h2').textContent=run?sport:'Athletikkurs mit Niklas';
  const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
  const current=()=>valid()&&box.isConnected&&box.open;
  let since=null,total=0,task=null,startDay=null,finished=false;
@@ -171,7 +186,8 @@ function fwZeitart(h,sport,valid){
    !/^\d{4}-\d\d-\d\d$/.test(x.day)||!(x.km===null||run&&Number.isFinite(x.km)&&x.km>0&&x.km<1000)))throw Error();
   return rows.slice(0,12);
  };
- const describe=x=>x.day.split('-').reverse().join('.')+' · '+fmt(x.s)+(x.km?' · '+x.km.toLocaleString('de-DE')+' km':'');
+ const describe=x=>x.day.split('-').reverse().join('.')+' · '+fmt(x.s)+
+  (!run&&Number.isInteger(x.warm)&&x.warm>0&&x.warm<=x.s?' · Cardio '+fmt(x.warm)+' · Kurs '+fmt(x.s-x.warm):'')+(x.km?' · '+x.km.toLocaleString('de-DE')+' km':'');
  function renderLog(rows){
   log.hidden=!rows.length;
   get('[data-log] summary').textContent='Letzte Einheit · '+(rows.length?fmt(rows[0].s):'');
@@ -196,7 +212,7 @@ function fwZeitart(h,sport,valid){
   }
   if(total>86400000){hint.textContent='Dauer über 24 Stunden. Bitte prüfe die Uhr.';return}
   try{
-   const rows=[{day:startDay,s:Math.floor(total/1000),km:kmNow()||null},...readLog()].slice(0,12);
+   const rows=[{day:startDay,s:Math.floor(total/1000),km:kmNow()||null,...(!run&&(warm||warmEnd)?{warm:Math.floor((warm?total:warmMs)/1000)}:{})},...readLog()].slice(0,12);
    localStorage.setItem(storageKey,JSON.stringify(rows));renderLog(rows);
    remember.disabled=true;remember.textContent='Auf diesem Gerät gespeichert';
    if(run)get('input').disabled=true;
@@ -214,40 +230,156 @@ function fwZeitart(h,sport,valid){
   }catch{clear.textContent='Löschen fehlgeschlagen'}
  };
  const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
- const paint=()=>{timer.textContent=fmt(Math.floor(elapsed()/1000))};
+ let pauseTime=null,warm=false,warmMs=0,phaseStart=null,warmEnd=null,finishTime=null;
+ const kurs=document.createElement('section');
+ if(!run){
+  kurs.innerHTML=`<p>Starte auf deiner Uhr ein Training. Die App misst die Zeit ab deinem Tipp.</p>
+   <button type="button" data-warm>Cardio starten</button>
+   <small data-split></small>`;
+  main.before(kurs);
+  main.textContent='Kurs direkt starten';
+  info.textContent='Vor dem Kurs · 10 bis 15 Minuten Cardio';
+  const warmBtn=get('[data-warm]');
+  warmBtn.onclick=()=>{
+   if(!current()||startDay||finished||['rest','stop'].includes(FW.modus))return;
+   warm=true;main.click();
+  };
+ }
+ const sensor=window.Capacitor?.Plugins?.SVSteps,os=window.Capacitor?.getPlatform?.();
+ const uid=FW.owner;
+ let seq=0,expiry,syncTask,automatic,lastCheck=0;
+ const mess=document.createElement('div');
+ const resetMess=()=>{
+  seq++;clearTimeout(expiry);
+  if(!mess.isConnected)return;
+  mess.querySelector('output').textContent='';
+  mess.querySelector('button').disabled=false;
+ };
+ if(!FW.demo&&(solo||FW.wahl?.art==='coach')&&sensor?.fitnessWeek&&['ios','android'].includes(os)){
+  mess.innerHTML='<label data-sync><input type="checkbox">Alle 5 Minuten bei geöffneter Ansicht abrufen</label><button type="button">Uhrwerte abrufen</button><output role="status"></output><small>Aus '+(os==='ios'?'Apple Health':'Health Connect')+' nach der Synchronisierung. Nur hier sichtbar.</small>';
+  const source=os==='ios'?'Apple Health':'Health Connect';
+  mess.querySelector('label').lastChild.textContent=source+' nutzen und alle 5 Minuten aktualisieren';
+  mess.querySelector('small').textContent='Mit deiner Zustimmung liest die App Puls und Aktivenergie für diese Einheit bei geöffneter Ansicht. Nur du siehst die Werte. Ausschalten beendet den Abruf.';
+  (run?main:kurs).before(mess);
+  automatic=mess.querySelector('input');
+  automatic.onchange=()=>{
+   clearInterval(syncTask);resetMess();
+   if(!automatic.checked||!current())return;
+   lastCheck=Date.now();
+   const check=()=>{
+    if(!current()||!automatic.checked||finished||since===null||document.hidden||btn.disabled||Date.now()-lastCheck<300000)return;
+    lastCheck=Date.now();btn.click();
+   };
+   syncTask=setInterval(check,5000);
+  };
+  const btn=mess.querySelector('button'),out=mess.querySelector('output');
+  btn.hidden=true;
+  btn.onclick=async()=>{
+   if(!current()||btn.disabled||!phaseStart||document.hidden||(!solo&&FW.wahl?.art!=='coach'))return;
+   resetMess();
+   const id=seq,until=finishTime??Date.now();
+   const valid=()=>current()&&uid===SVU?.id&&id===seq&&!document.hidden&&(solo||FW.wahl?.art==='coach')&&!FW.demo;
+   btn.disabled=true;out.textContent='Werte werden abgerufen …';
+   expiry=setTimeout(()=>{if(valid()){resetMess();out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
+   const blocks=warmEnd?[['Cardio',phaseStart,warmEnd],['Kurs',warmEnd,until]]:[[warm||run?'Cardio':'Kurs',phaseStart,until]];
+   const lines=[];
+   for(const [name,start,stop] of blocks){
+    if(!valid())return;
+    if(stop-start<1000||stop-start>14400000){lines.push(name+' · Kein gültiger Zeitraum');continue}
+    const fromMs=String(start),toMs=String(stop),values=[];
+    for(const metric of ['pulse','energy']){
+     if(!valid())return;
+     try{
+      const r=await fwGeraeteLesen(uid,valid,()=>sensor.fitnessWeek({account:uid,metric,fromMs,toMs}));
+      if(!valid())return;
+      if(r?.fromMs!==fromMs||r?.toMs!==toMs)continue;
+      const n=metric==='pulse'?r.meanBpm:r.kcal;
+      if(Number.isFinite(n)&&n>0)values.push(metric==='pulse'?'Ø '+Math.round(n)+' bpm':'ca. '+Math.round(n)+' kcal');
+     }catch{if(!valid())return}
+    }
+    if(values.length===1)values.push(values[0].includes('bpm')?'Aktivenergie fehlt':'Puls fehlt');
+    lines.push(name+' · '+(values.join(' · ')||'Keine Werte. Freigabe und Synchronisierung prüfen.'));
+   }
+   if(!valid())return;
+   clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nBis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · inklusive Pausen.';btn.disabled=false;
+   expiry=setTimeout(resetMess,60000);
+  };
+  document.addEventListener('visibilitychange',resetMess);
+ }
+ const paint=()=>{
+  timer.textContent=fmt(Math.floor((elapsed()-warmMs)/1000));
+  if(warm&&since!==null&&elapsed()>=600000)info.textContent='Aufgewärmt? Starte den Kurs, wenn Niklas loslegt.';
+ };
  const track=()=>{
   clearInterval(task);
   if(current()&&since!==null&&!document.hidden){paint();task=setInterval(paint,250)}
  };
  const clean=()=>{
+  clearInterval(syncTask);resetMess();document.removeEventListener('visibilitychange',resetMess);
   clearInterval(task);observer.disconnect();document.removeEventListener('visibilitychange',track);
   if(FW.displayStop===release&&release)fwDisplayAus();
-  box.remove();
+  box.remove();if(solo&&h.isConnected&&FW.owner===uid)fwZu();
  };
  let release;
  const observer=new MutationObserver(()=>{if(!current())clean()});
  observer.observe(document.body,{childList:true});observer.observe(h,{childList:true});
  document.addEventListener('visibilitychange',track);
  const pause=()=>{
-  total=elapsed();since=null;track();paint();fwDisplayAus();
+  pauseTime=Date.now();total=elapsed();since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';
  };
  main.onclick=()=>{
   if(!current()||finished||['rest','stop'].includes(FW.modus))return;
+  if(warm&&since!==null){
+   if(elapsed()<1000){info.textContent='Cardio läuft. Tippe beim Wechsel auf Kurs starten.';return}
+   warmMs=elapsed();warmEnd=Date.now();warm=false;resetMess();
+   get('[data-split]').textContent='Cardio · '+fmt(Math.floor(warmMs/1000));
+   info.textContent='Kurs läuft';main.textContent='Pause';paint();return;
+  }
   if(since!==null)return pause();
+  phaseStart??=Date.now();
+  if(!run)get('[data-warm]').hidden=true;
+  if(automatic){
+   mess.querySelector('button').hidden=false;
+   if(automatic.checked&&!lastCheck)lastCheck=phaseStart;
+  }
   startDay??=day();since=Date.now();track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
-  info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent='Pause';back.textContent='Beenden';end.hidden=true;
+  info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent=warm?'Kurs starten':'Pause';back.textContent='Beenden';end.hidden=true;
+  if(warm)info.textContent='Cardio · 10 bis 15 Minuten';
  };
  end.onclick=()=>{
   if(!current()||finished)return;
   if(since!==null)pause();
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
+  finishTime=since===null&&pauseTime?pauseTime:Date.now();clearInterval(syncTask);resetMess();
   finished=true;main.hidden=end.hidden=true;back.textContent='Schließen';
+  if(!run){
+   timer.textContent=fmt(Math.floor(total/1000));
+   get('[data-split]').textContent=warmEnd?'Cardio '+fmt(Math.floor(warmMs/1000))+' · Kurs '+fmt(Math.floor((total-warmMs)/1000)):warm?'Nur Cardio':'Kurs';
+  }
+  if(!run){
+   if(!aktiv)save.remove();
+ get('h2').textContent=warm?'Cardio abgeschlossen':'Kurs abgeschlossen';
+   kurs.querySelector('p').hidden=true;
+   info.after(kurs);
+   if(!automatic&&!FW.demo){
+    kurs.querySelector('p').hidden=false;
+    kurs.querySelector('p').textContent='Zeit erfasst. Für Uhrwerte brauchst du die App mit freigegebenem Gesundheitszugriff.';
+   }
+  }
+  if(automatic){
+   get('[data-result]').before(mess);
+   mess.querySelector('small').className='fw-kursquelle';
+   mess.prepend(mess.querySelector('output'));
+   get('[data-sync]').hidden=true;
+   mess.querySelector('small').textContent='Puls und Aktivenergie aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Nur hier sichtbar. Bei fehlenden Werten nach dem Synchronisieren erneut abrufen.';
+   if(automatic.checked)mess.querySelector('button').click();
+  }
   info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;compare();
   if(!FW.demo)fwLast(get('[data-result]'),current,Math.round(total/60000));
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.'}
-  back.focus();
+  back.focus({preventScroll:true});box.scrollTop=0;
  };
  const close=()=>{
   if(!finished&&since!==null){pause();return}
@@ -263,6 +395,7 @@ function fwZeitart(h,sport,valid){
    Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min/km · '+(km*3600000/total).toLocaleString('de-DE',{maximumFractionDigits:1})+' km/h':'Prüfe die Strecke in Kilometern.';
  };
  save.onclick=async()=>{
+  if(!aktiv)return;
   if(FW.demo||!current()||!finished||save.disabled)return;
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.';return}
   save.disabled=true;status.textContent='Wird eingetragen …';
@@ -622,6 +755,8 @@ function fwPauseLokal(action,d,stand){
   if(!fwWahl(owner)?.pauseMerken){localStorage.removeItem(key);return null}
   if(action==='save'&&stand&&stand.last===last&&stand.owner===owner){
    const {end,day}=stand;
+   const existing=fwPauseLokal('peek',d);
+   if(existing&&existing.end>end)return existing;
    localStorage.setItem(key,JSON.stringify({last,end,day}));return null;
   }
   const row=JSON.parse(localStorage.getItem(key)||'null');
@@ -725,7 +860,9 @@ function fwPause(rekord,deadline){
    h.querySelector('#fwWeiter').textContent=rest===0?'Nächster Satz':'Weiter';
    p.dataset.rest=rest;fwPauseHinweis();p.hidden=rest>0;
   };
-  let end=deadline??((FW.letzter?.ende||Date.now())+sek*1000);
+  // Eine Verlängerung aus einem zweiten Fenster darf beim Wiedereinstieg nicht verloren gehen.
+  const gemeinsam=wert=>Math.max(wert,fwPauseLokal('peek',d)?.end||0);
+  let end=gemeinsam(deadline??((FW.letzter?.ende||Date.now())+sek*1000));
   rest=Math.max(0,Math.ceil((end-Date.now())/1000));zeig();
   fwSatzFeedback(h,d);
   if(previous?.id&&FW.schwer?.[previous.uebung]?.id===previous.id){
@@ -777,7 +914,8 @@ function fwPause(rekord,deadline){
   const startTimer=()=>{
     clearInterval(FW.t);tick();
     if(rest>0){
-     fwPauseLokal('save',d,clock.fwPauseStand());
+     const neuer=fwPauseLokal('save',d,clock.fwPauseStand());
+     if(neuer&&neuer.end>end){end=neuer.end;tick()}
      FW.t=timer=setInterval(tick,200);
      fwDisplayAn(null,clock,()=>FW.t===timer&&FW.d===d&&end>Date.now());
     }
@@ -795,7 +933,7 @@ function fwPause(rekord,deadline){
       FW.schwer??={};
       FW.schwer[row.uebung]={owner:FW.owner,unit:d.einheit.id,plan:d.plan.id,id:row.id};
     }
-    FW.reserve={};FW.modus='easy';end=Math.max(end,Date.now()+60000);rest=Math.ceil((end-Date.now())/1000);umfang=Math.max(umfang,rest);
+    FW.reserve={};FW.modus='easy';end=Math.max(gemeinsam(end),Date.now()+60000);rest=Math.ceil((end-Date.now())/1000);umfang=Math.max(umfang,rest);
     zeig();startTimer();h.querySelector('#fwLocker').textContent='Zu schwer · gemerkt';h.querySelector('#fwLocker').disabled=true;
   };
   h.querySelector('#fwStopp').onclick=()=>fwUnterbrechen(h);
@@ -808,7 +946,9 @@ function fwPause(rekord,deadline){
   h.querySelector('#fwMehr').onclick = () => {
     if(!wahl.isConnected||owner!==SVU?.id||owner!==FW.owner)return;
     const now=Date.now();
-    umfang=end<=now?20:umfang+20;
+    if(FW.d!==d)return;
+    end=gemeinsam(end);
+    umfang=end<=now?20:Math.max(umfang,Math.ceil((end-now)/1000))+20;
     end=Math.max(now,end)+20000;rest=Math.ceil((end-now)/1000);
     if(!dauerhaft&&wahl.hidden){
       wahl.hidden=false;
