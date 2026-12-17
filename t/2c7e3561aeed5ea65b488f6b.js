@@ -855,19 +855,53 @@ function fwSatz(){
    if(weight)weight.value=String(kg).replace('.',',');
    validate();
   }
+  // Unbestätigte Zahlen nur im Tab. Weder Messdaten noch eine Gutschrift wiederherstellen.
+  const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  const draftKey='fitinn:satz:entwurf',owner=FW.owner;
+  const stamp=JSON.stringify([owner,day(),d.plan.id,d.einheit?.id??null,d.saetze?.map(s=>s.id),u.k,x.satz,!!u.kg,FW.modus,!!E.locker]);
+  const current=()=>owner&&owner===SVU?.id&&FW.owner===owner&&FW.d===d&&!FW.demo&&!d.einheit?.fertig&&reps.isConnected;
+  let offer;
+  function discard(){
+    offer?.remove();
+    try{if(JSON.parse(sessionStorage.getItem(draftKey))?.stamp===stamp)sessionStorage.removeItem(draftKey)}catch{}
+  }
+  function remember(){
+    if(!current())return;
+    discard();
+    if(validate())return;
+    try{sessionStorage.setItem(draftKey,JSON.stringify({stamp,at:Date.now(),wdh,kg:weight?kg:null}))}catch{}
+  }
+  if(current())try{
+    const draft=JSON.parse(sessionStorage.getItem(draftKey));
+    if(draft&&draft.stamp===stamp&&Number.isSafeInteger(draft.at)&&Date.now()>=draft.at&&Date.now()-draft.at<3600000&&
+       Number.isInteger(draft.wdh)&&draft.wdh>=1&&draft.wdh<=200&&
+       (weight?Number.isInteger(draft.kg*10)&&typeof draft.kg==='number'&&draft.kg>=0&&draft.kg<=400:draft.kg===null)){
+      offer=document.createElement('section');offer.className='fw-entwurf';
+      const text=document.createElement('p'),use=document.createElement('button'),remove=document.createElement('button');
+      text.textContent='Offene Eingabe · '+draft.wdh+' Wdh.'+(weight?' · '+fwKg(draft.kg):'');
+      use.type=remove.type='button';use.textContent='Übernehmen';remove.textContent='Verwerfen';
+      use.onclick=()=>{
+        if(!current()||FW.zeit?.aktiv||reps.disabled||!offer.isConnected||Date.now()-draft.at>=3600000){discard();return}
+        wdh=draft.wdh;if(weight)kg=draft.kg;
+        showValues();source.textContent='Eingabe übernommen. Satz noch offen.';offer.remove();
+      };
+      remove.onclick=discard;
+      offer.append(text,use,remove);source.after(offer);
+    }else if(draft)sessionStorage.removeItem(draftKey);
+  }catch{}
   if(E.locker&&weight){weight.value='';weight.placeholder='kg'}
   weight?.classList.toggle('fw-wide',weight.value.length>3);
   for(const field of [reps,weight].filter(Boolean)){
    field.setAttribute('aria-describedby','fwMsg');
    field.onfocus=()=>field.select();
-   field.oninput=()=>{source.textContent='Deine Eingabe';validate()};
+   field.oninput=()=>{source.textContent='Deine Eingabe';remember()};
    field.onkeydown=e=>{
     if(e.key==='Enter'){e.preventDefault();const bad=validate();if(bad)bad.focus();else field.blur()}
    };
   }
   const apply=h.querySelector('#fwVorschlag');
   if(apply)apply.onclick=()=>{
-   wdh=wZiel;kg=kZiel;showValues();source.textContent='Vorschlag übernommen';
+   wdh=wZiel;kg=kZiel;showValues();remember();source.textContent='Vorschlag übernommen';
   };
   h.querySelectorAll('[data-fw-w],[data-fw-k]').forEach(b=>b.onclick=()=>{
    if(E.locker&&weight&&!weight.value.trim()){
@@ -881,7 +915,7 @@ function fwSatz(){
    const bad=validate();if(bad){bad.focus();return}
    if(b.dataset.fwW)wdh=Math.max(1,Math.min(200,wdh+Number(b.dataset.fwW)));
    else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
-   showValues();source.textContent='Deine Eingabe';
+   showValues();remember();source.textContent='Deine Eingabe';
   });
   h.querySelector('#fwUeb').onclick = fwStart;
   h.querySelector('#fwAbbruch').onclick=()=>fwUnterbrechen(h);
@@ -908,6 +942,7 @@ function fwSatz(){
   h.querySelector('#fwOk').onclick = async () => { const ok = h.querySelector('#fwOk'); ok.disabled = true;
     if(FW.owner!==SVU?.id||FW.zeit?.aktiv)return;
     if(!versuch){const bad=validate();if(bad){ok.disabled=false;bad.focus();return}}
+    offer?.remove();
     h.querySelector('#fwUeb').disabled=true;
     const t=FW.zeit;
     versuch??={ende:t?.ende??Date.now(),args:{p_saetze:d.saetze||[],p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
@@ -918,6 +953,7 @@ function fwSatz(){
     h.querySelector('#fwMessen').disabled=true;
     try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
       if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if((!error&&data?.darf)||['P0412','P0411','P0409'].includes(error?.code))discard();
       if(error?.code==='P0412'){
         const zurueck=h.querySelector('#fwUeb');
         zurueck.disabled=false;zurueck.textContent='Aktuellen Stand laden';

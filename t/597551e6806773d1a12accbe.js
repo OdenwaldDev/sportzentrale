@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.371',v:'0.99.371',datum:'2026-12-17',titel:'Offene Eingabe im Fit-Inn',kurz:'Du kannst Wiederholungen und Gewicht nach dem Neuladen im selben Tab prüfen.',punkte:[
+    {t:'Öffne denselben Satz innerhalb einer Stunde. Erst mit deiner Bestätigung zählt er zum Training.',r:'team'}
+  ]},
   {id:'0.99.370',v:'0.99.370',datum:'2026-12-17',titel:'Nach dem Neustart weiterlaufen',kurz:'Die A- und B-Jugend kann eine offene Laufuhr auf dem eigenen Gerät sichern.',punkte:[
     {t:'Schalte „Bei Neustart fortsetzen“ für deinen Lauf ein. Öffne danach auf demselben Gerät wieder „Mein Lauf“. Beenden löscht die Sicherung.'}
   ]},
