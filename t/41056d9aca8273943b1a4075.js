@@ -373,11 +373,34 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const sensor=window.Capacitor?.Plugins?.SVSteps,os=window.Capacitor?.getPlatform?.();
  const uid=FW.owner;
  const key='fitinn-aktiv-v1:'+uid;
+ let zeitSnapshot=null;
+ function zeitKonflikt(){
+  if(!uid||FW.demo||uid!==SVU?.id||uid!==FW.owner)return false;
+  try{return localStorage.getItem(key)!==zeitSnapshot}catch{return false}
+ }
+ function zeitAbgleich(){
+  if(finished||!current()||!zeitKonflikt())return;
+  finished=true;since=null;parked=true;clearInterval(task);clearTimeout(syncTask);resetMess();
+  window.removeEventListener('pageshow',resumePage);
+  document.removeEventListener('visibilitychange',track);
+  if(FW.displayStop===release&&release)fwDisplayAus();
+  const note=document.createElement('p');
+  note.setAttribute('role','status');
+  note.textContent='Die Einheit wurde in einem anderen Fenster geändert. Öffne das Training dort oder lade diese Seite neu.';
+  const leave=document.createElement('button');
+  leave.type='button';leave.textContent='Schließen';
+  leave.onclick=()=>{box.close();clean()};
+  box.oncancel=e=>{e.preventDefault();leave.click()};
+  box.replaceChildren(note,leave);leave.focus();
+ }
+ function zeitWechsel(e){if(e.key===key||e.key===null)zeitAbgleich()}
  function sichern(weg=false){
   if(!uid||FW.demo||uid!==SVU?.id||uid!==FW.owner||!phaseStart)return;
   try{
-   if(weg){if(fwZeitStand(uid)?.phaseStart===phaseStart)localStorage.removeItem(key);return}
-   localStorage.setItem(key,JSON.stringify({sport,phaseStart,total,since,pauseTime,warm,warmMs,warmEnd,pauseErledigt}));
+   if(zeitKonflikt()){queueMicrotask(zeitAbgleich);return}
+   if(weg){if(fwZeitStand(uid)?.phaseStart===phaseStart)localStorage.removeItem(key);zeitSnapshot=null;return}
+   const value=JSON.stringify({sport,phaseStart,total,since,pauseTime,warm,warmMs,warmEnd,pauseErledigt});
+   localStorage.setItem(key,value);zeitSnapshot=value;
   }catch{info.textContent='Zwischenstand nicht verfügbar. Lass die App geöffnet.'}
  }
  let seq=0,expiry,syncTask,automatic,lastCheck=0,planSync=()=>{};
@@ -571,6 +594,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const clean=()=>{
   window.removeEventListener('pagehide',park);
   window.removeEventListener('pageshow',resumePage);
+  window.removeEventListener('storage',zeitWechsel);
   clearTimeout(syncTask);resetMess();document.removeEventListener('visibilitychange',interruptRead);
   clearInterval(task);observer.disconnect();document.removeEventListener('visibilitychange',track);
   if(FW.displayStop===release&&release)fwDisplayAus();
@@ -677,6 +701,18 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  };
  box.showModal();
  const stand=!FW.demo&&fwZeitStand(uid);
+ if(!FW.demo){
+  if(stand&&stand.sport===sport)zeitSnapshot=JSON.stringify(stand);
+  window.addEventListener('storage',zeitWechsel);
+  box.addEventListener('click',e=>{
+   if(!finished&&zeitKonflikt()){e.stopImmediatePropagation();e.preventDefault();zeitAbgleich()}
+  },true);
+  if(zeitKonflikt()){
+   zeitAbgleich();
+   if(stand&&stand.sport!==sport)box.querySelector('p').textContent='Es läuft bereits eine andere Einheit. Öffne sie zuerst und beende sie, bevor du wechselst.';
+   return;
+  }
+ }
  if(stand&&stand.sport===sport){
   ({phaseStart,total,since,pauseTime,warm,warmMs,warmEnd}=stand);
   pauseErledigt=stand.pauseErledigt===true;
