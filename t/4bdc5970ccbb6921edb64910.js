@@ -298,7 +298,7 @@ function ds156ZfZeigen(s, meldung){
    - Je Notiz: wer sie sieht (nur ich, Trainerteam, Trainerteam und Leitung) und ob sie beim Spieler bleibt.
    - Der Server entscheidet, was jemand sieht. Kinder und Eltern sehen Notizen nie.
    ===================================================================== */
-const SN = { sicht:'trainer', bleibt:true };
+const SN = Object.freeze({ sicht:'ich', bleibt:false });
 const SN_SICHT = { ich:['Nur ich', 'Sieht niemand außer dir.'], trainer:['Trainerteam', 'Sieht das Trainerteam dieser Mannschaft.'], bereich:['Trainerteam und Leitung', 'Sieht das Trainerteam und die Leitung des Bereichs.'] };
 function snE(s){ return typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 function snDat(s){ try{ return new Date(s).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' }); }catch(e){ return ''; } }

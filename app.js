@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.356', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.357', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19310,6 +19310,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.357',v:'0.99.357',datum:'2026-12-17',titel:'Trainernotizen',kurz:'Neue Notizen sind zunächst nur für dich sichtbar.',punkte:[{t:'Wenn die Notiz schon geändert wurde, bleibt dein Entwurf offen.',r:'team'}]},
   {id:'0.99.356',v:'0.99.356',datum:'2026-12-17',titel:'Athletikkurs',kurz:'Die Kursliste bietet eine Vorschau für die zweite Erinnerung.',punkte:[{t:'Nur bei offenen Antworten und erst nach Bestätigung.',r:'admin'}]},
   {id:'0.99.355',v:'0.99.355',datum:'2026-12-17',titel:'Laufchallenge und Technikjahr',kurz:'Das Laufbild lädt direkt in der Karte. Unter „Übung finden“ kannst du angefangene oder gemerkte Aufgaben auswählen.',punkte:[{t:'Die Übung öffnet sich auf der passenden Stufe.',r:'team'}]},
   {id:'0.99.354',v:'0.99.354',datum:'2026-12-17',titel:'Deine Messwerte',kurz:'Wenn die Woche leer ist, kannst du nach dem Synchronisieren direkt erneut abrufen.',punkte:[{t:'Bei einer fehlenden Gerätefunktion siehst du einen Hinweis zum App-Update.',r:'team'}]},
@@ -56311,7 +56312,7 @@ function ds156ZfZeigen(s, meldung){
    - Je Notiz: wer sie sieht (nur ich, Trainerteam, Trainerteam und Leitung) und ob sie beim Spieler bleibt.
    - Der Server entscheidet, was jemand sieht. Kinder und Eltern sehen Notizen nie.
    ===================================================================== */
-const SN = { sicht:'trainer', bleibt:true };
+const SN = Object.freeze({ sicht:'ich', bleibt:false });
 const SN_SICHT = { ich:['Nur ich', 'Sieht niemand außer dir.'], trainer:['Trainerteam', 'Sieht das Trainerteam dieser Mannschaft.'], bereich:['Trainerteam und Leitung', 'Sieht das Trainerteam und die Leitung des Bereichs.'] };
 function snE(s){ return typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 function snDat(s){ try{ return new Date(s).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' }); }catch(e){ return ''; } }
@@ -56336,7 +56337,6 @@ async function snZeichnen(B, m, sid, ed){
   if(!B||!SVU?.id||SVT.team!==m) return; let d;
   const uid=SVU.id,request=B.snRequest=Symbol();
   const valid=()=>B.isConnected&&B.snRequest===request&&uid===SVU?.id&&SVT.team===m&&!window.__svbcOut;
-  if(SN.uid!==uid||SN.team!==m){SN.uid=uid;SN.team=m;SN.sicht='ich';SN.bleibt=true}
   B.replaceChildren();
   try{ d = await svtRpc('notizen_laden', { p_m:m, p_spieler:sid || null }); }catch(e){ if(valid())B.innerHTML = '<p class="note">Notizen konnten nicht geladen werden.</p>'; return; }
   if(!valid()) return;
@@ -56355,9 +56355,9 @@ async function snZeichnen(B, m, sid, ed){
     save.onclick = async () => { if(!valid()||save.disabled)return; const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
       if(!t){ kToast('Die Notiz ist leer.'); return; }
       save.disabled=true;
-      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
+      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, stand:edN ? edN.geaendert_am||edN.am : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
         if(!valid())return;
-        if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ if(valid()){save.disabled=false;kToast(String(e.message || e))} } }; }
+        kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ if(valid()){save.disabled=false;kToast(String(e.message || e))} } }; }
   B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => valid()&&snZeichnen(B, m, sid, k.dataset.snEd));
   B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(!valid()||k.disabled)return; if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
     k.disabled=true;

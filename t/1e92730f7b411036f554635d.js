@@ -5,7 +5,6 @@ async function snZeichnen(B, m, sid, ed){
   if(!B||!SVU?.id||SVT.team!==m) return; let d;
   const uid=SVU.id,request=B.snRequest=Symbol();
   const valid=()=>B.isConnected&&B.snRequest===request&&uid===SVU?.id&&SVT.team===m&&!window.__svbcOut;
-  if(SN.uid!==uid||SN.team!==m){SN.uid=uid;SN.team=m;SN.sicht='ich';SN.bleibt=true}
   B.replaceChildren();
   try{ d = await svtRpc('notizen_laden', { p_m:m, p_spieler:sid || null }); }catch(e){ if(valid())B.innerHTML = '<p class="note">Notizen konnten nicht geladen werden.</p>'; return; }
   if(!valid()) return;
@@ -24,9 +23,9 @@ async function snZeichnen(B, m, sid, ed){
     save.onclick = async () => { if(!valid()||save.disabled)return; const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
       if(!t){ kToast('Die Notiz ist leer.'); return; }
       save.disabled=true;
-      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
+      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, stand:edN ? edN.geaendert_am||edN.am : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
         if(!valid())return;
-        if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ if(valid()){save.disabled=false;kToast(String(e.message || e))} } }; }
+        kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ if(valid()){save.disabled=false;kToast(String(e.message || e))} } }; }
   B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => valid()&&snZeichnen(B, m, sid, k.dataset.snEd));
   B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(!valid()||k.disabled)return; if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
     k.disabled=true;
