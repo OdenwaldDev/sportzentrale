@@ -98,7 +98,7 @@ function jkBewegung(k,d){
     <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
     <p aria-live="polite"></p>
     <small>Ohne GPS und Rangliste. Schließen löscht beide Läufe.</small>
-    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Die Uhr läuft bei gesperrtem Bildschirm weiter, solange die App im Speicher bleibt. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
+    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Bei einer Bildschirmsperre läuft die Uhr weiter. Nach dem Neuladen öffne im selben Tab „Mein Lauf“. Die Uhr merkt sich Zeit und Zwischenzeiten für bis zu sechs Stunden. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
   svTageskarte(box,d,d.mannschaft.id);
   run.hidden=true;box.append(run);
   const ball=jkBallversuch(box,run,uid);
@@ -237,6 +237,32 @@ function jkBewegung(k,d){
   let since=null,total=0,timer,done=false;
   const lap=run.querySelector('[data-lap]'),list=run.querySelector('.jk-abschnitte');
   const marks=[];
+  // Nur die offene Stoppuhr im aktuellen Tab, keine Strecke oder Tagesantworten.
+  const key='sv:jk:lauf:1',limit=6*3600000;
+  const owner=JSON.stringify([uid,d.mannschaft.id]);
+  function forget(){try{sessionStorage.removeItem(key)}catch{}}
+  function checkpoint(){
+    if(!run.isConnected||!run.open||run.hidden||end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind())return;
+    try{sessionStorage.setItem(key,JSON.stringify({owner,at:Date.now(),ms:elapsed(),running:since!==null,marks}))}catch{}
+  }
+  box.jkSichern=checkpoint;
+  function recover(){
+    if(!end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind()||run.hidden||!run.isConnected)return;
+    let data;
+    try{data=JSON.parse(sessionStorage.getItem(key))}catch{forget();return}
+    if(!data)return;
+    forget();
+    const now=Date.now(),age=now-data.at;
+    if(data.owner!==owner||!Number.isSafeInteger(data.at)||age<0||age>limit||
+       !Number.isSafeInteger(data.ms)||data.ms<0||data.ms+age>limit||typeof data.running!=='boolean'||
+       !Array.isArray(data.marks)||data.marks.length>99||
+       data.marks.some((v,i)=>!Number.isSafeInteger(v)||v<=(data.marks[i-1]||0)||v*1000>data.ms))return;
+    marks.push(...data.marks);total=data.ms;end.disabled=false;
+    if(data.running){total+=age;since=now;timer=setInterval(paint,500)}
+    start.textContent=data.running?'Pause':'Weiter';
+    splits();paint();checkpoint();
+    resultText.textContent=data.running?'Lauf wiederhergestellt. Die Zeit lief weiter.':'Lauf wiederhergestellt. Die Uhr ist pausiert.';
+  }
   const compare=run.querySelector('.jk-vergleich');
   let previous=null;
   function distance(){
@@ -300,7 +326,7 @@ function jkBewegung(k,d){
   const undoLap=run.querySelector('[data-undo-lap]');
   undoLap.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||document.hidden||since!==null||done||!marks.length||uid!==SVU?.id||!jkIstKind())return;
-    const removed=marks.pop();
+    const removed=marks.pop();checkpoint();
     splits();paint();
     resultText.textContent='Zwischenzeit bei '+clock(removed)+' gelöscht. Die Laufzeit bleibt gleich.';
     if(!marks.length)start.focus({preventScroll:true});
@@ -309,7 +335,7 @@ function jkBewegung(k,d){
     if(!run.isConnected||!run.open||run.hidden||since===null||done||uid!==SVU?.id||!jkIstKind())return;
     const seconds=Math.floor(elapsed()/1000);
     if(seconds<=(marks.at(-1)||0)||marks.length>=99)return;
-    marks.push(seconds);splits();paint();
+    marks.push(seconds);splits();paint();checkpoint();
     resultText.textContent='Zwischenzeit '+marks.length+' bei '+clock(seconds)+'.';
   };
   const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
@@ -330,6 +356,7 @@ function jkBewegung(k,d){
     }
   };
   function clearRun(){
+    if(!end.disabled&&uid===SVU?.id)forget();
     phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
     end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
   }
@@ -392,7 +419,7 @@ function jkBewegung(k,d){
       if(neuZeichnen&&box.isConnected&&uid===SVU?.id&&jkIstKind()){
         neuZeichnen=false;jkKarte();
       }
-    }else if(ball.open)run.open=false;
+    }else if(ball.open)run.open=false;else recover();
   };
   start.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
@@ -402,12 +429,12 @@ function jkBewegung(k,d){
     }
     if(since===null){resultText.textContent='';since=Date.now();start.textContent='Pause';timer=setInterval(paint,500);end.disabled=false}
     else{total=elapsed();since=null;clearInterval(timer);start.textContent='Weiter';resultText.textContent='Lauf pausiert.'}
-    paint();
+    paint();checkpoint();
   };
   end.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
     if(done||elapsed()<1000)return;
-    total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
+    forget();total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
   };
   km.oninput=paint;
   const out=box.querySelector('.jk-werte'),btn=box.querySelector('.jk-freigabe');
@@ -507,6 +534,7 @@ function jkBewegung(k,d){
     finally{if(valid())btn.disabled=false}
   };
 }
+window.addEventListener('pagehide',()=>document.querySelector('#jkHome .jk-bewegung')?.jkSichern?.());
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)document.querySelectorAll('.sv-tageskarte[open] [data-week-refresh]').forEach(b=>b.svRefresh?.());
   document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>document.hidden?box.jkVerbergen?.():box.jkZurueck?.());

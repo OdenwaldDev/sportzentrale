@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.368', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.369', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,10 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.369',v:'0.99.369',datum:'2026-12-17',titel:'Deine Laufuhr',kurz:'Die Laufuhr der A- und B-Jugend merkt sich eine offene Einheit beim Neuladen.',punkte:[
+    {t:'Öffne im selben Tab erneut „Mein Lauf“. Die Uhr übernimmt deine Zwischenzeiten und berücksichtigt Pausen.'},
+    {t:'Bei drei Aufgaben erklärt das Technikjahr, warum im DFB-Video eine andere Wochennummer steht.'}
+  ]},
   {id:'0.99.368',v:'0.99.368',datum:'2026-12-17',titel:'Dein Training im Blick',kurz:'Im Technikjahr führt dich dein Verlauf direkt zur nächsten Stufe.',punkte:[
     {t:'Vor dem Fit-Inn-Training kannst du auf unterstützten Handys prüfen, ob ein Pulswert aus den letzten 15 Minuten vorliegt.',r:'team'},
     {t:'Beim Krafttraining bleiben deine letzten Wiederholungen sichtbar. Der Coach begrenzt den Vorschlag auf dein Planziel.',r:'team'},
@@ -47596,7 +47600,7 @@ function jkBewegung(k,d){
     <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
     <p aria-live="polite"></p>
     <small>Ohne GPS und Rangliste. Schließen löscht beide Läufe.</small>
-    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Die Uhr läuft bei gesperrtem Bildschirm weiter, solange die App im Speicher bleibt. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
+    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Bei einer Bildschirmsperre läuft die Uhr weiter. Nach dem Neuladen öffne im selben Tab „Mein Lauf“. Die Uhr merkt sich Zeit und Zwischenzeiten für bis zu sechs Stunden. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
   svTageskarte(box,d,d.mannschaft.id);
   run.hidden=true;box.append(run);
   const ball=jkBallversuch(box,run,uid);
@@ -47735,6 +47739,32 @@ function jkBewegung(k,d){
   let since=null,total=0,timer,done=false;
   const lap=run.querySelector('[data-lap]'),list=run.querySelector('.jk-abschnitte');
   const marks=[];
+  // Nur die offene Stoppuhr im aktuellen Tab, keine Strecke oder Tagesantworten.
+  const key='sv:jk:lauf:1',limit=6*3600000;
+  const owner=JSON.stringify([uid,d.mannschaft.id]);
+  function forget(){try{sessionStorage.removeItem(key)}catch{}}
+  function checkpoint(){
+    if(!run.isConnected||!run.open||run.hidden||end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind())return;
+    try{sessionStorage.setItem(key,JSON.stringify({owner,at:Date.now(),ms:elapsed(),running:since!==null,marks}))}catch{}
+  }
+  box.jkSichern=checkpoint;
+  function recover(){
+    if(!end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind()||run.hidden||!run.isConnected)return;
+    let data;
+    try{data=JSON.parse(sessionStorage.getItem(key))}catch{forget();return}
+    if(!data)return;
+    forget();
+    const now=Date.now(),age=now-data.at;
+    if(data.owner!==owner||!Number.isSafeInteger(data.at)||age<0||age>limit||
+       !Number.isSafeInteger(data.ms)||data.ms<0||data.ms+age>limit||typeof data.running!=='boolean'||
+       !Array.isArray(data.marks)||data.marks.length>99||
+       data.marks.some((v,i)=>!Number.isSafeInteger(v)||v<=(data.marks[i-1]||0)||v*1000>data.ms))return;
+    marks.push(...data.marks);total=data.ms;end.disabled=false;
+    if(data.running){total+=age;since=now;timer=setInterval(paint,500)}
+    start.textContent=data.running?'Pause':'Weiter';
+    splits();paint();checkpoint();
+    resultText.textContent=data.running?'Lauf wiederhergestellt. Die Zeit lief weiter.':'Lauf wiederhergestellt. Die Uhr ist pausiert.';
+  }
   const compare=run.querySelector('.jk-vergleich');
   let previous=null;
   function distance(){
@@ -47798,7 +47828,7 @@ function jkBewegung(k,d){
   const undoLap=run.querySelector('[data-undo-lap]');
   undoLap.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||document.hidden||since!==null||done||!marks.length||uid!==SVU?.id||!jkIstKind())return;
-    const removed=marks.pop();
+    const removed=marks.pop();checkpoint();
     splits();paint();
     resultText.textContent='Zwischenzeit bei '+clock(removed)+' gelöscht. Die Laufzeit bleibt gleich.';
     if(!marks.length)start.focus({preventScroll:true});
@@ -47807,7 +47837,7 @@ function jkBewegung(k,d){
     if(!run.isConnected||!run.open||run.hidden||since===null||done||uid!==SVU?.id||!jkIstKind())return;
     const seconds=Math.floor(elapsed()/1000);
     if(seconds<=(marks.at(-1)||0)||marks.length>=99)return;
-    marks.push(seconds);splits();paint();
+    marks.push(seconds);splits();paint();checkpoint();
     resultText.textContent='Zwischenzeit '+marks.length+' bei '+clock(seconds)+'.';
   };
   const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
@@ -47828,6 +47858,7 @@ function jkBewegung(k,d){
     }
   };
   function clearRun(){
+    if(!end.disabled&&uid===SVU?.id)forget();
     phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
     end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
   }
@@ -47890,7 +47921,7 @@ function jkBewegung(k,d){
       if(neuZeichnen&&box.isConnected&&uid===SVU?.id&&jkIstKind()){
         neuZeichnen=false;jkKarte();
       }
-    }else if(ball.open)run.open=false;
+    }else if(ball.open)run.open=false;else recover();
   };
   start.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
@@ -47900,12 +47931,12 @@ function jkBewegung(k,d){
     }
     if(since===null){resultText.textContent='';since=Date.now();start.textContent='Pause';timer=setInterval(paint,500);end.disabled=false}
     else{total=elapsed();since=null;clearInterval(timer);start.textContent='Weiter';resultText.textContent='Lauf pausiert.'}
-    paint();
+    paint();checkpoint();
   };
   end.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
     if(done||elapsed()<1000)return;
-    total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
+    forget();total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
   };
   km.oninput=paint;
   const out=box.querySelector('.jk-werte'),btn=box.querySelector('.jk-freigabe');
@@ -48005,6 +48036,7 @@ function jkBewegung(k,d){
     finally{if(valid())btn.disabled=false}
   };
 }
+window.addEventListener('pagehide',()=>document.querySelector('#jkHome .jk-bewegung')?.jkSichern?.());
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)document.querySelectorAll('.sv-tageskarte[open] [data-week-refresh]').forEach(b=>b.svRefresh?.());
   document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>document.hidden?box.jkVerbergen?.():box.jkZurueck?.());
@@ -48970,7 +49002,7 @@ function svWochenplan(host,art,diary=false){
   ${done(active)>=level+1?'<button data-repeat aria-pressed="'+(merkstufe(saved,active)===level+1)+'">'+(merkstufe(saved,active)===level+1?'Stufe '+(level+1)+' gemerkt · Entfernen':repeat(active)?'Stufe '+(level+1)+' statt '+merkstufe(saved,active)+' vormerken':'Stufe '+(level+1)+' zum Wiederholen vormerken')+'</button>':''}</article>
   ${aufgabenVerlauf(log)}
   ${progress(log,stand)}
-  <details><summary>${alt?'DFB-Original · andere Übung':'DFB-Video · '+title}</summary><p>„Ich kann …“, Seite ${page}. Unsere Stufen sind eigene Varianten. ${alt?'Das Video zeigt „'+title+'“. Es ist keine Anleitung für „'+special+'“. Anspruchsvolle Übungen nur mit Trainerteam. ':''}Erst beim Öffnen werden Daten an YouTube übertragen.</p><a target="_blank" rel="noopener noreferrer" href="https://youtu.be/${video}">Auf YouTube ansehen ↗</a></details>
+  <details><summary>${alt?'DFB-Original · andere Übung':'DFB-Video · '+title}</summary><p>„Ich kann …“, Seite ${page}. Unsere Stufen sind eigene Varianten. ${[19,34,35].includes(active)?'Im Heft ist das Woche '+active+', im Videotitel steht '+({19:18,34:35,35:34})[active]+'/52. ':''} ${alt?'Das Video zeigt „'+title+'“. Es ist keine Anleitung für „'+special+'“. Anspruchsvolle Übungen nur mit Trainerteam. ':''}Erst beim Öffnen werden Daten an YouTube übertragen.</p><a target="_blank" rel="noopener noreferrer" href="https://youtu.be/${video}">Auf YouTube ansehen ↗</a></details>
   <p>${persist?'Stufen, Zeitpunkte und Merkliste bleiben für dieses Konto auf diesem Gerät.':'Stufen, Zeitpunkte und Merkliste bleiben nur in dieser Ansicht, bis du sie auf diesem Gerät speicherst.'}</p>
   ${key?'<button data-save>'+(persist?'Lokale Stufen löschen':'Stufen auf diesem Gerät speichern')+'</button>':''}${legacy?'<button data-clearold>Frühere lokale Stufen löschen</button>':''}${historyView()}${formerTeams.map(team=>historyView(team)).join('')}<p role="alert">${error}</p>`;
   const finder=body.querySelector('.sj-finden'),query=finder.querySelector('input');

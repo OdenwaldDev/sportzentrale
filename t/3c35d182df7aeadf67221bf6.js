@@ -550,6 +550,10 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.369',v:'0.99.369',datum:'2026-12-17',titel:'Deine Laufuhr',kurz:'Die Laufuhr der A- und B-Jugend merkt sich eine offene Einheit beim Neuladen.',punkte:[
+    {t:'Öffne im selben Tab erneut „Mein Lauf“. Die Uhr übernimmt deine Zwischenzeiten und berücksichtigt Pausen.'},
+    {t:'Bei drei Aufgaben erklärt das Technikjahr, warum im DFB-Video eine andere Wochennummer steht.'}
+  ]},
   {id:'0.99.368',v:'0.99.368',datum:'2026-12-17',titel:'Dein Training im Blick',kurz:'Im Technikjahr führt dich dein Verlauf direkt zur nächsten Stufe.',punkte:[
     {t:'Vor dem Fit-Inn-Training kannst du auf unterstützten Handys prüfen, ob ein Pulswert aus den letzten 15 Minuten vorliegt.',r:'team'},
     {t:'Beim Krafttraining bleiben deine letzten Wiederholungen sichtbar. Der Coach begrenzt den Vorschlag auf dein Planziel.',r:'team'},
