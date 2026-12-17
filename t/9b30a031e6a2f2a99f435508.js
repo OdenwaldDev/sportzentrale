@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.362',v:'0.99.362',datum:'2026-12-17',titel:'Deine Ringe',kurz:'Tippe auf einen Ring, um zu sehen, woher der Wert kommt.',punkte:[{t:'Die Ansicht zeigt die Quelle und erklärt die Ringfüllung für den gewählten Tag.',r:'team'}]},
   {id:'0.99.361',v:'0.99.361',datum:'2026-12-17',titel:'Eigene Messwerte',kurz:'Nach dem ersten Abruf bleiben die Beispiele in dieser Sitzung ausgeblendet.',punkte:[{t:'Mit „Werte abrufen“ öffnest du deine Übersicht wieder.',r:'team'}]},
   {id:'0.99.360',v:'0.99.360',datum:'2026-12-17',titel:'Gesundheit',kurz:'Über „Jetzt verbinden“ kannst du deine Werte auf dem Handy abrufen.',punkte:[{t:'Die Demo wird beim Abruf durch deine Messwerte ersetzt. Die Ringe vergleichen sie mit deiner Woche.',r:'team'}]},
   {id:'0.99.359',v:'0.99.359',datum:'2026-12-17',titel:'Gesundheit',kurz:'Krafttraining oder Cardio direkt über das Bild auswählen.',punkte:[{t:'Die Wochenansicht zeigt gekennzeichnete Beispiele, bis du eigene Werte abrufst.',r:'team'}]},
