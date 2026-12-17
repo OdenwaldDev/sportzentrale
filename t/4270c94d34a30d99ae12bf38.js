@@ -1,6 +1,7 @@
     }
   }
   if(check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
+  if(check?.isConnected)fwCoachPanel(footer,d);
   if(!check)h.querySelector('h2').after(footer);
   const wieder=h.querySelector('.fw-wieder');
   if(d.plan.aktiv===false&&!d.einheit?.fertig){
@@ -190,6 +191,9 @@ function fwSatz(){
   FW.restzeit=null;
   FW.beginn??=Date.now();
   const d = FW.d, F = fwFolge(d), i = fwOffen(d); if(i < 0) return fwAbschluss();
+  const counts=new Map();
+  for(const s of d.saetze||[])counts.set(s.uebung,(counts.get(s.uebung)||0)+1);
+  const rest=F.filter(s=>s.satz>(counts.get(s.u.k)||0)),erledigt=F.length-rest.length;
   const x=F[i],u=x.u,E=fwEmpfehlung(d,u,x.satz),vor=E.ref,heute=(d.saetze||[]).filter(s=>s.uebung===u.k);
   let wdh = vor ? vor.wdh : E.wdh, kg = vor ? Number(vor.kg) || 0 : (E.kg || 0);
   if(FW.modus==='easy'&&!vor){wdh=d.plan.wdh_von;kg=0}
@@ -198,8 +202,8 @@ function fwSatz(){
   const wZiel=Math.max(1,Math.min(200,E.wdh)), kZiel=Math.max(0,Math.min(400,E.kg||0));
   if(E.locker){wdh=E.wdh;kg=0}
   const anders=!E.locker&&FW.wahl?.art==='coach'&&FW.modus!=='easy'&&vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
-  h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${i + 1} von ${F.length}`)}
-    <div class="fw-bahn"><i style="width:${Math.round(i / F.length * 100)}%"></i></div>
+  h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${erledigt + 1} von ${F.length}`)}
+    <div class="fw-bahn"><i style="width:${Math.round(erledigt / F.length * 100)}%"></i></div>
     <p class="fw-paar">Paar ${x.paar+1} von ${d.plan.paare.length}</p>
     <button type="button" class="fw-fig" aria-label="Bild vergrößern für ${fwE(u.titel)}" hidden></button>
     <h2>${fwE(u.titel)}</h2><p class="fw-tipp">${fwE(FW_TIPP[u.k] || '')}</p>
@@ -270,7 +274,23 @@ function fwSatz(){
   });
   h.querySelector('#fwUeb').onclick = fwStart;
   h.querySelector('#fwAbbruch').onclick=()=>fwUnterbrechen(h);
-  const mehr=F.some((item,index)=>index>i&&item.satz>(d.saetze||[]).filter(s=>s.uebung===item.u.k).length);
+  const mehr=rest.length>1;
+  const spaeter=fwReihenfolge(d);
+  const anderes=rest.find(s=>s.paar!==x.paar);
+  const frei=!d.plan.paare[x.paar].some(v=>counts.has(v.k));
+  if(frei&&anderes){
+   const menu=document.createElement('details');
+   menu.className='fw-optionen fw-tausch';
+   menu.innerHTML='<summary>Gerät belegt?</summary><p>Das ganze Paar kommt später dran. Weiter mit '+fwE(anderes.u.titel)+'.</p><button type="button" class="btn ghost">Paar zurückstellen</button>';
+   if(spaeter.length)menu.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost">Zur Planfolge</button>');
+   menu.querySelectorAll('button').forEach((btn,index)=>btn.onclick=()=>{
+    if(!btn.isConnected||FW.owner!==SVU?.id||FW.d!==d||FW.zeit||h.querySelector('#fwOk').disabled)return;
+    FW.reihenfolge=index?null:{owner:FW.owner,plan:d.plan.id,tag,paare:[...spaeter.filter(p=>p!==x.paar),x.paar]};
+    fwSatz();
+    const heading=h.querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
+   });
+   h.querySelector('#fwMsg').before(menu);
+  }
   fwUhr(h,mehr,validate);
   const tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
   let versuch;
@@ -279,13 +299,20 @@ function fwSatz(){
     if(!versuch){const bad=validate();if(bad){ok.disabled=false;bad.focus();return}}
     h.querySelector('#fwUeb').disabled=true;
     const t=FW.zeit;
-    versuch??={ende:t?.ende??Date.now(),args:{p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
+    versuch??={ende:t?.ende??Date.now(),args:{p_saetze:d.saetze||[],p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
       p_dauer:t?.sekunden??null,p_vorgang:t?.id??crypto.randomUUID(),p_tag:t?.tag??tag}};
     const {ende,args}=versuch;
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
+    h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;
     try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
       if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(error?.code==='P0412'){
+        const zurueck=h.querySelector('#fwUeb');
+        zurueck.disabled=false;zurueck.textContent='Aktuellen Stand laden';
+        h.querySelector('#fwMsg').textContent='Dein Training hat sich geändert. Prüfe die gespeicherten Sätze, bevor du weitermachst.';
+        return;
+      }
       if(error?.code==='P0411'){
         h.querySelector('#fwUeb').disabled=false;
         h.querySelector('#fwMsg').textContent='Der Plan hat sich geändert. Dieser Satz wurde nicht gespeichert. Prüfe den Plan in der Übersicht.';
@@ -305,7 +332,7 @@ function fwSatz(){
         if(t?.startMs)FW.beginn=t.startMs;
       }
       FW.energieEnde=ende;
-      FW.letzter={satzId:data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
+      FW.letzter={satzId:data.gespeicherter_satz??data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
       fwUhrMerken(d,data,t);fwZeitEnde();FW.d=data;
       const best = Number((d.best || {})[u.k] || 0), wert = (u.kg && kg > 0 ? kg : 1) * wdh; fwPause(best > 0 && wert > best ? u : null);
     }catch(e){ if(!ok.isConnected)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
@@ -405,6 +432,8 @@ function fwPausenton(sek){
 function fwPause(rekord,deadline){
   const d = FW.d, i = fwOffen(d); if(i < 0) return fwAbschluss(rekord);
   const previous=d.saetze?.at(-1);
+  const paar=d.plan.paare.findIndex(block=>block.some(u=>u.k===previous?.uebung));
+  const fertig=paar>=0&&d.plan.paare[paar].every(u=>d.saetze.filter(row=>row.uebung===u.k).length>=d.plan.saetze);
   const title=d.plan.paare.flat().find(u=>u.k===previous?.uebung)?.titel;
   const F = fwFolge(d), naechste = F[i], sek = fwPausenplan(d).sek; let rest = sek,umfang=sek;
   const dauerhaft=FW.wahl?.art==='coach'&&['pause','beides'].includes(FW.wahl.wunsch);
@@ -418,7 +447,7 @@ function fwPause(rekord,deadline){
     ${fwGurtPanel()}<p class="fw-pausenpuls" data-pausenpuls hidden></p><p class="fw-messwert" ${FW.letzter?.anzahl?'':'hidden'}>${fwMesswert()}</p>${FW.letzter?.diagramm||''}
 
     <div class="fw-check">${title?'<small class="fw-vorher">Gerade erledigt · '+fwE(title)+' · Satz '+Number(previous.nr)+'</small>':''}<div><button type="button" id="fwReserve"  aria-pressed="false">Sauber mit Reserve</button><button type="button" id="fwLocker" aria-pressed="false">Satz war zu schwer</button><button type="button" id="fwStopp">Beschwerden</button></div><p role="status" id="fwFeedback"></p><button type="button" id="fwMerkeLocker" hidden></button></div>
-    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${i>0&&F[i-1].paar!==naechste.paar?"Paar "+(F[i-1].paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${fertig?"Paar "+(paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
     <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div></div>`;
   fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h); h.scrollTop=0; clearInterval(FW.t);
   const sound=h.querySelector('#fwTon');
@@ -488,6 +517,7 @@ function fwPause(rekord,deadline){
     return FW.d===d&&end>Date.now()&&last&&d.einheit?.id?
       {owner:account,unit:d.einheit.id,count:d.saetze.length,last,end,day,
        // Nur bei Rückkehr innerhalb der laufenden App. fwPauseLokal speichert weiterhin ausschließlich last/end/day.
+       plan:d.plan.id,paare:[...fwReihenfolge(d)],
        neuWaehlen:Object.values(FW.schwer||{}).filter(x=>x.owner===account&&x.unit===d.einheit.id&&x.plan===d.plan.id).map(x=>x.id)}:null;
   };
   clock.fwAktualisieren=tick;

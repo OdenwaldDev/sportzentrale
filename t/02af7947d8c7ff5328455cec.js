@@ -690,7 +690,7 @@ function hzTagesform(home,uid){
   if(!valid())return;
   read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):sleep?api.fitnessWeek({account:uid,metric:'sleep'}):api.restingWeek({account:uid}));
+   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):sleep?api.fitnessWeek({account:uid,metric:'sleep'}):api.restingWeek({account:uid}),key);
    if(!valid())return;
    const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?data.days.map(n=>Number.isFinite(n)&&n>0?n:null):null;
    if(silent&&new Date().getHours()>=12){reset();return}
@@ -741,7 +741,7 @@ function hzTagesform(home,uid){
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
    }
    cancel=fwMessfenster(out,key,reset,valid);
-  }catch{if(valid())out.textContent=name+' nicht verfügbar. Prüfe Verbindung und Freigabe.'}
+  }catch(err){if(valid())out.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':name+' nicht verfügbar. Prüfe Verbindung und Freigabe.'}
   finally{if(seq===id&&!out.childElementCount)read.setAttribute('aria-pressed','false')}
  };
  return box;

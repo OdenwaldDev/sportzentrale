@@ -150,6 +150,27 @@ async function jqStart(host,m,sid,previousView){
  d.verlauf.map(({bogen:b,von,am,team:bTeam})=>'<details><summary>'+q(b.quartal)+' · '+snE(von)+' · '+snDat(am)+'</summary>'+(b.typ?'<p>'+snE(bTeam.toUpperCase())+' · '+(b.typ==='tor'?'Tor':'Feld')+' · '+snE(({spiel:'Spiel',training:'Training',beides:'Training und Spiel'})[b.kontext]||'')+' · Tempo '+snE(JQ_TEMPO[b.intensitaet]||JQ_TEMPO.offen)+'</p>':'')+Object.entries({...JQ_TEXT,...jqFragen(bTeam,b.typ)}).map(([k,t])=>'<p><small>'+t+'</small><br>'+snE(JQ_FRAGEN[k]?JQ_STUFEN[b[k]]:b[k])+'</p>').join('')+'</details>').join('');
  jqZettel(root,m,sid,d,valid);
  const form=root.querySelector('form');if(!form)return;
+ if(ab){
+  const last=d.verlauf.filter(x=>x.meins===true&&x.team===m&&x.bogen?.quartal<d.quartal)
+   .sort((a,b)=>b.bogen.quartal.localeCompare(a.bogen.quartal))[0]?.bogen;
+  if(last){
+   const review=document.createElement('details'),head=document.createElement('summary');
+   review.className='jq-vorhaben';
+   head.textContent='Mein letzter Bogen · '+q(last.quartal);
+   review.append(head);
+   for(const [k,label] of [['stimme','Wunsch des Spielers'],['ziel','Trainingsziel'],['versuch','Geplanter Rollenwechsel']]){
+    if(typeof last[k]!=='string'||!last[k].trim())continue;
+    const line=document.createElement('p'),strong=document.createElement('strong');
+    strong.textContent=label;line.append(strong,document.createElement('br'),document.createTextNode(last[k]));
+    review.append(line);
+   }
+   if(review.childElementCount>1){
+    const prompt=document.createElement('p');
+    prompt.textContent=m==='a'?'Kam es zum Rollenwechsel? Falls ja, welche Entscheidung hat der Spieler selbst übernommen?':'Habt ihr die Position ausprobiert? Falls ja, wie hat sie sich für den Spieler angefühlt?';
+    review.append(prompt);form.before(review);
+   }
+  }
+ }
  const advice=document.createElement('aside');
  advice.setAttribute('aria-live','polite');
  form.elements.namedItem('versuch').parentElement.before(advice);
@@ -403,7 +424,7 @@ function jqZettel(root,m,sid,d,valid){
  }
 }
 
-(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil .jq-vorhaben summary{display:flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}\n.jq-profil .jq-vorhaben p{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n";document.head.appendChild(s);})();
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,
@@ -578,7 +599,22 @@ function fwFigurStart(box, k, preview=false){
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
-function fwFolge(d){ const F = []; ((d.plan && d.plan.paare) || []).forEach((paar, pi) => { for(let s = 1; s <= d.plan.saetze; s++) paar.forEach(u => F.push({ u, satz:s, paar:pi })); }); return F; }
+function fwReihenfolge(d){
+ const r=FW.reihenfolge;
+ if(!r||r.owner!==FW.owner||r.plan!==d.plan?.id||r.tag!==new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}))return [];
+ return r.paare;
+}
+function fwFolge(d){ const F = []; ((d.plan && d.plan.paare) || []).forEach((paar, pi) => { for(let s = 1; s <= d.plan.saetze; s++) paar.forEach(u => F.push({ u, satz:s, paar:pi })); });
+ const spaeter=fwReihenfolge(d);
+ if(spaeter.length)F.sort((a,b)=>spaeter.indexOf(a.paar)-spaeter.indexOf(b.paar));
+ else if(d.saetze?.length){
+  // Nach Neustart erst das zuletzt angefangene Paar beenden.
+  const key=d.saetze.at(-1).uebung,block=F.find(x=>x.u.k===key)?.paar;
+  const offen=F.some(x=>x.paar===block&&d.saetze.filter(s=>s.uebung===x.u.k).length<x.satz);
+  if(offen)F.sort((a,b)=>Number(b.paar===block)-Number(a.paar===block));
+ }
+ return F;
+}
 function fwOffen(d){ const F = fwFolge(d), n = {}; (d.saetze || []).forEach(s => { n[s.uebung] = (n[s.uebung] || 0) + 1; }); return F.findIndex(x => (n[x.u.k] || 0) < x.satz); }
 // Innerhalb des Plans bleiben. Keine automatische Laststeigerung.
 function fwEmpfehlung(d,u,satz=1){
@@ -601,12 +637,16 @@ function fwEmpfehlung(d,u,satz=1){
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
  if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
  const feedback=FW.reserve?.[u.k];
- const passend=FW.wahl?.art==='coach'&&FW.modus==='plan'&&today.length>0&&
+ const passend=FW.wahl?.art==='coach'&&FW.modus==='plan'&&today.length>0&&fwReserveMoeglich(d)&&
   feedback?.nr===today.length&&feedback.satzId===ref.id&&feedback.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
   feedback.wdh===basis.wdh&&feedback.kg===basis.kg&&feedback.plan===d.plan.id&&
   feedback.owner===FW.owner&&FW.owner===SVU?.id;
  if(passend&&basis.wdh>=min&&basis.wdh<max)return {...basis,wdh:basis.wdh+1,text:'Du hattest bei dieser Übung noch Reserve. Wenn die Bewegung sauber bleibt, kannst du eine Wiederholung mehr probieren.'+(u.kg?' Das Gewicht bleibt gleich.':'')};
  return {...basis,text:passend&&basis.wdh>=max?'Du hast das obere Planziel erreicht. Bleib bei der bisherigen Belastung.':'Die letzten Werte sind eine Orientierung. Beende den Satz, sobald die Bewegung unsauber wird.'};
+}
+function fwReserveMoeglich(d){
+ if(!Array.isArray(d?.termine)||d.termineVeraltet||typeof svTageslage!=='function')return false;
+ return !svTageslage(d,'senior','fit','offen','frei').pause;
 }
 function fwSatzNr(rows,nr){
  if(!Array.isArray(rows)||!Number.isSafeInteger(nr)||nr<1)return null;
@@ -652,7 +692,7 @@ function fwSatzFeedback(h,d){
  const can=FW.wahl?.art==='coach'&&row&&u;
  const later=can&&rows.length<d.plan.saetze;
  const pinned=()=>FW.wahl?.locker?.[k]===true;
- button.hidden=!later||FW.modus!=='plan'||pinned()||row.wdh<d.plan.wdh_von||row.wdh>=d.plan.wdh_bis;
+ button.hidden=!later||FW.modus!=='plan'||!fwReserveMoeglich(d)||pinned()||row.wdh<d.plan.wdh_von||row.wdh>=d.plan.wdh_bis;
  const remember=h.querySelector('#fwMerkeLocker');
  remember.hidden=!can||!pinned();
  remember.setAttribute('aria-pressed',String(pinned()));
@@ -669,7 +709,7 @@ function fwSatzFeedback(h,d){
   msg.textContent=pinned()?'Bei '+u.titel+' erinnert dich dieses Gerät an einen lockeren Einstieg.':'Erinnerung für diese Übung gelöscht.';
  };
  button.onclick=()=>{
-  if(button.hidden||FW.owner!==SVU?.id||FW.modus!=='plan')return;
+  if(button.hidden||FW.owner!==SVU?.id||FW.modus!=='plan'||!fwReserveMoeglich(d))return;
   FW.reserve??={};
   if(FW.reserve[k])delete FW.reserve[k];
   else FW.reserve[k]={owner:FW.owner,plan:d.plan.id,satzId:row.id,nr:rows.length,wdh:Number(row.wdh),kg:u.kg?Number(row.kg)||0:null,tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})};
@@ -752,7 +792,7 @@ function fwSchlafTage(data,now=new Date()){
   return Number.isFinite(n)&&n>0&&n<=hours?n:null;
  });
 }
-async function fwGeraeteLesen(uid,valid,read){
+async function fwGeraeteLesen(uid,valid,read,metric=''){
  const check=async()=>{
   if(!valid())throw Error('Beendet');
   const result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'});
@@ -760,8 +800,15 @@ async function fwGeraeteLesen(uid,valid,read){
  };
  await check();
  if(!valid())throw Error('Beendet');
+ const start=new Date();
  const data=await read();
  await check();
+ if(metric){
+  const now=new Date();
+  const noon=metric==='sleep'&&(start.getHours()<12)!==(now.getHours()<12);
+  if(noon||start.toDateString()!==now.toDateString()||start.getTimezoneOffset()!==now.getTimezoneOffset()||now<start||now-start>=900000)
+   throw Object.assign(Error('Bitte erneut abrufen.'),{code:'HEALTH_WINDOW'});
+ }
  return data;
 }
 // Gerätewerte sind Momentaufnahmen. Nur während der geöffneten Ansicht halten.
@@ -797,7 +844,7 @@ function fwNacht(panel,body){
   if(out.childElementCount){reset();return}
   const id=++seq;btn.disabled=true;out.textContent='Schlafdaten werden abgerufen …';
   try{
-   const data=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'sleep'}));
+   const data=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'sleep'}),'sleep');
    if(!valid(id))return;
    const days=fwSchlafTage(data);
    if(!days?.[6]){out.textContent='Kein aktueller Schlafwert verfügbar. Wähle selbst, wie deine Nacht war.';return}
@@ -805,7 +852,7 @@ function fwNacht(panel,body){
    out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+fwVergleich(days,'sleep')+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
    cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
    btn.textContent='Schlafwerte ausblenden';
-  }catch(err){if(valid(id))out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Schlafdaten nicht verfügbar. Du kannst den Check ohne sie nutzen.'}
+  }catch(err){if(valid(id))out.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Schlafdaten nicht verfügbar. Du kannst den Check ohne sie nutzen.'}
   finally{if(id===seq)btn.disabled=false}
  };
  box.fwAusblenden=reset;
@@ -853,7 +900,7 @@ function fwDaten(h){
     if(!current())return;
     b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
     try{
-      const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}));
+      const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}),k);
       if(!current())return;
       if(['oxygen','pressure','glucose','breath','hrv'].includes(k)){
         const values=data?.values,age=Date.now()-data?.time;
@@ -895,7 +942,7 @@ function fwDaten(h){
       ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);
-    }catch(err){if(current())status.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Prüfe deine Freigabe und die App-Version.'}
+    }catch(err){if(current())status.textContent=err?.code==='HEALTH_WINDOW'?'Abfrage veraltet. Bitte erneut abrufen.':err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Prüfe deine Freigabe und die App-Version.'}
   });
 }
 function fwPausenplan(d){
@@ -985,12 +1032,13 @@ function fwCheck(h){
   const info=h.querySelector('.fw-teaminfo');
   if(info&&calendar){
    info.textContent=calendar.info;
-   info.hidden=!calendar.info||!Array.isArray(FW.d?.termine);
+   info.hidden=!calendar.info;
   }
   const change=mode=>{
     FW.teamAuto=false;
-    if(mode!=='plan')FW.reserve={};
+    if(mode!=='plan'||!calendar||calendar.pause||!Array.isArray(FW.d?.termine)||FW.d.termineVeraltet)FW.reserve={};
     FW.modus=mode;
+    h.querySelector('.fw-coach')?.fwUpdate?.();
     const sensor=h.querySelector('.fw-gurt'),pause=mode==='stop'||mode==='rest';
     if(sensor)sensor.hidden=pause;
     if(pause){
@@ -1111,10 +1159,13 @@ function fwSatzUhrwert(h,ergebnis=false){
  area.innerHTML='<summary>Puls im letzten Satz abrufen</summary><p></p><button type="button" class="fw-link"></button><p role="status"></p>';
  const btn=area.querySelector('button'),out=area.querySelector('[role=status]');
  const source=os==='ios'?'Apple Health':'Health Connect';
- area.querySelector('p').textContent='Durchschnitt der verfügbaren Messwerte. Die Uhr kann später synchronisieren. Nur hier sichtbar.';
- btn.textContent='Aus '+source+' lesen';slot.after(area);
+ const labelRead='Aus '+source+' lesen';
+ const time=ms=>new Date(ms).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const describe=()=>{area.querySelector('p').textContent=chosen?
+   time(chosen.startMs)+' bis '+time(chosen.ende)+' Uhr · Ø Puls während des Satzes. Nur hier sichtbar.':''};
+ describe();btn.textContent=labelRead;slot.after(area);
  let seq=0,expiry;
- const reset=()=>{seq++;clearTimeout(expiry);out.textContent='';btn.disabled=false};
+ const reset=()=>{seq++;clearTimeout(expiry);out.textContent='';btn.disabled=false;btn.textContent=labelRead};
  const valid=id=>id===seq&&area.isConnected&&area.open&&!document.hidden&&FW.owner===uid&&SVU?.id===uid&&
     FW.letzter===last&&FW.wahl?.art==='coach'&&!window.__svbcOut&&
     (!ergebnis||(FW.d?.einheit?.id===unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit&&
@@ -1135,7 +1186,7 @@ function fwSatzUhrwert(h,ergebnis=false){
    });
    select.selectedIndex=rows.length-1;
    select.onchange=()=>{
-     reset();chosen=rows[select.selectedIndex]?.t;
+     reset();chosen=rows[select.selectedIndex]?.t;describe();
      label.textContent=select.selectedOptions[0]?.dataset.title||'';
    };
    select.onchange();btn.before(select,label);
@@ -1161,8 +1212,12 @@ function fwSatzUhrwert(h,ergebnis=false){
    try{
      const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'pulse',fromMs,toMs}));
      if(!valid(id))return;
-     const ok=r?.fromMs===fromMs&&r?.toMs===toMs&&Number.isFinite(r?.meanBpm)&&r.meanBpm>0;
-     out.textContent=ok?'Ø '+Math.round(r.meanBpm)+' bpm · '+chosen.sekunden+' s Satzzeit. Die Messung kann Lücken haben.':'Für diesen Satz ist noch kein Puls verfügbar.';
+     const mismatch=(r?.fromMs!=null||r?.toMs!=null||r?.meanBpm!=null)&&(r?.fromMs!==fromMs||r?.toMs!==toMs);
+     const ok=!mismatch&&Number.isFinite(r?.meanBpm)&&r.meanBpm>0;
+     out.textContent=mismatch?'Zeitraum passt nicht zum Satz. Messwert verworfen.':
+       ok?'Ø '+Math.round(r.meanBpm)+' bpm · '+chosen.sekunden+' s Satzzeit. Die Messung kann Lücken haben.':
+       'Noch kein Puls für diesen Satz. Prüfe die Freigabe und versuche es nach der Synchronisierung erneut.';
+     if(!ok)btn.textContent='Erneut abrufen';
      expiry=setTimeout(reset,60000);
    }catch{if(valid(id))out.textContent='Kein Abruf möglich. Prüfe Verbindung und Freigabe.'}
    finally{
@@ -1296,7 +1351,7 @@ const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'h
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
 function fwSitzungEnde(){
-  FW.kurzprofil=null;FW.pauseZurueck=null;
+  FW.kurzprofil=null;FW.pauseZurueck=null;FW.reihenfolge=null;
   FW.ton?.close().catch(()=>{});FW.ton=null;
   FW.restzeit=null;FW.anfrage=null;FW.owner=null;FW.schwer=null;FW.uhr=null;FW.wahl=null;FW.wdh={};FW.kg={};FW.i=0;FW.phase='start';
   FW.pausenwahl=null;FW.vorTermin=null;FW.teamAuto=false;FW.teamHinweis=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;fwZeitEnde();FW.reserve={};FW.letzter=null;fwTrennen(); FW.modus=null; FW.d=null; clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); }
@@ -1438,9 +1493,12 @@ async function fwStart(dayChoice){
   const pending=FW.restzeit;
   if(pending?.owner===who&&pending.unit===d.einheit?.id&&!d.einheit.fertig&&pending.end>Date.now()&&
      pending.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
-     pending.last===d.saetze?.at(-1)?.id&&pending.count===d.saetze.length&&pending.neuWaehlen?.length){
+     pending.last===d.saetze?.at(-1)?.id&&pending.count===d.saetze.length){
+    if(pending.plan===d.plan.id&&pending.paare?.length){
+      FW.reihenfolge={owner:who,plan:d.plan.id,tag:pending.day,paare:[...pending.paare]};
+    }
     for(const row of d.saetze){
-      if(!pending.neuWaehlen.includes(row.id))continue;
+      if(!pending.neuWaehlen?.includes(row.id))continue;
       FW.schwer??={};
       FW.schwer[row.uebung]={owner:who,unit:pending.unit,plan:d.plan.id,id:row.id};
       if(!['rest','stop'].includes(FW.modus))FW.modus='easy';

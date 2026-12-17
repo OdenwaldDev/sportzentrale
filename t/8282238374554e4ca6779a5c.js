@@ -92,6 +92,7 @@ function jkBewegung(k,d){
     <strong>00:00</strong>
     <div class="jk-wahl"><button type="button" data-start>Start</button><button type="button" data-end disabled>Beenden</button></div>
     <button type="button" data-lap hidden>Zwischenzeit</button>
+    <button type="button" data-undo-lap hidden>Letzte Zwischenzeit löschen</button>
     <div class="jk-abschnitte" hidden></div>
     <div class="jk-vergleich" hidden></div>
     <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
@@ -174,6 +175,7 @@ function jkBewegung(k,d){
         }
         for(const row of rows){
         const date=document.createElement('small'),stamp=new Date(row.am);
+        const ab=row.am&&Number.isFinite(stamp.getTime())?stamp.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}):'';
         const team=row.team==='a'?'U19':row.team==='b'?'U17':'';
         date.textContent=[team,Number.isFinite(stamp.getTime())?stamp.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):''].filter(Boolean).join(' · ');
         const item=document.createElement('article');item.className='jk-zettel';group.append(item);item.append(date);
@@ -190,7 +192,7 @@ function jkBewegung(k,d){
             learn.open=false;
             year.dispatchEvent(new CustomEvent('sv-aufgabe',{detail:row.kw}));
             if(row.team===d.mannschaft.id){
-              year.dispatchEvent(new CustomEvent('sv-ziel',{detail:{kw:row.kw,text:row.ziel,back:()=>{
+              year.dispatchEvent(new CustomEvent('sv-ziel',{detail:{kw:row.kw,text:row.ziel,gut:row.gut,ab,back:()=>{
                 if(!learn.isConnected||uid!==SVU?.id||!jkIstKind())return;
                 rueckweg={q,team:row.team,kw:row.kw,am:row.am};
                 year.open=false;learn.open=true;
@@ -205,6 +207,7 @@ function jkBewegung(k,d){
               treffer=treffer===null?{go,group,item}:false;
             }
             stage.className='jk-uebstand';stage.dataset.kw=String(row.kw);
+            if(ab)stage.dataset.ab=ab;
             item.append(stage);
           }
           item.append(go);
@@ -289,6 +292,14 @@ function jkBewegung(k,d){
       rows.map(([n,dur,end])=>'<tr><th scope="row">'+n+'</th><td>'+clock(dur)+'<i aria-hidden="true" style="width:'+100*dur/longest+'%"></i></td><td>'+clock(end)+'</td></tr>').join('')+
       '</tbody></table><small>Nur aktive Zeit. Deine Pausen zählen nicht mit.</small>';
   }
+  const undoLap=run.querySelector('[data-undo-lap]');
+  undoLap.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||document.hidden||since!==null||done||!marks.length||uid!==SVU?.id||!jkIstKind())return;
+    const removed=marks.pop();
+    splits();paint();
+    resultText.textContent='Zwischenzeit bei '+clock(removed)+' gelöscht. Die Laufzeit bleibt gleich.';
+    if(!marks.length)start.focus({preventScroll:true});
+  };
   lap.onclick=()=>{
     if(!run.isConnected||!run.open||run.hidden||since===null||done||uid!==SVU?.id||!jkIstKind())return;
     const seconds=Math.floor(elapsed()/1000);
@@ -305,6 +316,7 @@ function jkBewegung(k,d){
     if(phase.textContent!==label)phase.textContent=label;
     run.querySelector('strong').textContent=clock(seconds);
     if(done||previous&&compare.hidden)comparison(seconds);
+    undoLap.hidden=done||since!==null||!marks.length;
     end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
     lap.disabled=seconds<=(marks.at(-1)||0);
     if(done){
@@ -314,7 +326,7 @@ function jkBewegung(k,d){
   };
   function clearRun(){
     phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
-    end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
+    end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=undoLap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
   }
   box.jkVerbergen=()=>{
     ball.clear();
@@ -451,7 +463,8 @@ document.addEventListener('visibilitychange',()=>{
 function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
  const days=svTeamtage(d,heute);
  const match=days.filter(t=>t.art!=='training'&&t.abstand>=0).sort((a,b)=>a.abstand-b.abstand)[0];
- const info=match?'Im Kalender · '+(match.abstand===0?'heute':match.abstand===1?'morgen':'in '+match.abstand+' Tagen')+' '+(match.art==='spiel'?'Spiel':'Turnier'):'Kein kommendes Spiel im geladenen Zeitraum.';
+ const unknown=!Array.isArray(d?.termine)||d.termineVeraltet===true;
+ const info=(unknown?'Teamkalender prüfen. ':'')+(match?'Im Kalender · '+(match.abstand===0?'heute':match.abstand===1?'morgen':'in '+match.abstand+' Tagen')+' '+(match.art==='spiel'?'Spiel':'Turnier'):unknown?'Termine nicht aktuell.':'Kein kommendes Spiel im geladenen Zeitraum.');
  const pick=(titel,text,bild='')=>({titel,text,bild,info});
  const rest=(titel,text)=>({...pick(titel,text),pause:true});
  if(antwort==='stopp')return pick('Training aussetzen','Bei Schmerzen, Krankheit oder ungeklärten Beschwerden pausieren und fachlich abklären lassen.'+(art==='senior'?'':' Sprich mit einer erwachsenen Vertrauensperson.'));
@@ -464,6 +477,7 @@ function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateSt
   return rest('Dein Teamplan hat Vorrang',reason+' Besprich die Belastung mit deinem Trainer und lass die Zusatzrunde aus.');
  }
  if(days.some(t=>t.art!=='training'&&t.abstand===-1)||termin==='gestern')return rest('Nach dem Spiel',(termin==='gestern'?'Du hast gestern gespielt.':'Gestern stand '+eventName(days.find(t=>t.art!=='training'&&t.abstand===-1))+' im Teamkalender.')+' Wenn du dabei warst, plane heute keine zusätzliche Belastung ein.');
+ if(unknown)return pick('Termine abgleichen','Aktualisiere zuerst die Teamtermine oder kläre mit deinem Trainer, was ansteht.');
  if(termin!=='frei')return pick('Termin abgleichen','Fehlt ein Spiel oder Training im Kalender? Prüfe auch andere Mannschaften und Schulsport.');
  if(art==='b')return pick('Erster Kontakt','Nimm dir auf einer freien, ebenen Fläche einen Ball. Rolle ihn leicht vor, nimm ihn mit dem ersten Kontakt seitlich mit und folge ihm. Wechsle den Fuß. Bleibt der Ball in Reichweite?','mitnahme');
  if(art==='a')return pick('Vor dem Zuspiel','Markiere zwei freie Wege mit flachen Markierungen. Schau dich zuerst um. Rolle den Ball an und nimm ihn in die gewählte Richtung mit. Was hast du vor deinem ersten Kontakt gesehen?','schulter');
@@ -508,15 +522,21 @@ function svTerminUpdate(host,body,d,art,paint,uid){
    if(running()){msg.textContent='Laufansicht geöffnet. Termine bleiben unverändert.';return}
    if(error||!Array.isArray(data?.termine)||data.termine.some(t=>!t||typeof t.art!=='string'||typeof t.datum!=='string'||!Number.isFinite(Date.parse(t.datum))||new Date(t.datum).toISOString().slice(0,10)!==t.datum))throw Error();
    if(senior?(!data.darf||!data.plan||data.plan.id!==d.plan?.id):(!data.ok||data.mannschaft?.id!==art))throw Error();
-   const fresh={termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt}))};
+   const fresh={termineVeraltet:false,termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt}))};
    const tpl=document.createElement('template');tpl.innerHTML=svTeamwoche(fresh,art);
    body.querySelector('[data-week-list]').replaceWith(tpl.content.querySelector('[data-week-list]'));
    const view=Object.assign({},d,fresh);
-   if(senior){d.termine=fresh.termine;fwCheck(hub)}
+   Object.assign(d,fresh);
+   if(senior)fwCheck(hub);
    paint(view);
    msg.textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
   }catch{
-   if(job===version&&valid()&&!document.hidden)msg.textContent='Termine nicht aktualisiert. Prüfe den Teamkalender.';
+   if(job===version&&valid()&&!document.hidden&&!running()){
+    d.termineVeraltet=true;
+    if(senior)fwCheck(hub);
+    paint(d);
+    msg.textContent='Termine nicht aktualisiert. Prüfe den Teamkalender.';
+   }
   }finally{if(job===version&&button.isConnected)button.disabled=false}
  };
  button.onclick=button.svRefresh=refresh;

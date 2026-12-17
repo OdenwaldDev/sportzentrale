@@ -427,6 +427,12 @@ async function svdSichern(quelle, name){
         const r = await FS.writeFile({ path:'teilen/' + name, data:b64, directory:'CACHE', recursive:true });
         if(r && r.uri){ try{ await SH.share({ files:[r.uri], dialogTitle:'Sichern oder teilen' }); }catch(e){ if(!/cancel|abgebrochen/i.test(String(e && e.message))) throw e; }
           if(da()) w.remove(); return 'geteilt'; } }catch(e){ console.warn('Teilen über das Dateisystem', e); } }
+    if(/^(Fit-Inn-Athletik|Training-\d{4}-\d{2}-\d{2})\.ics$/i.test(name)){
+      if(!da())return 'abgebrochen';
+      if(!window.confirm('Das Teilen auf diesem Gerät ist nicht verfügbar. Kalenderdatei im privaten App-Speicher auf dem Server ablegen? Der Downloadlink gilt zehn Minuten.')){
+        w.remove();return 'abgebrochen';
+      }
+    }
     // Weg 2: eigener Ordner im privaten Speicher, Adresse für zehn Minuten
     const uid = await svdKonto(); if(!uid) return fehler('Bitte neu anmelden und nochmal versuchen.');
     svdAufraeumen();

@@ -249,18 +249,19 @@ function fiKalender(e,jetzt=Date.now()){
  const start=Date.parse(e?.beginn);
  if(!e?.offen||e.status==='abgesagt'||e.stand!=='platz'||e.dabei!==true||!e.verstanden||!(start>jetzt))return null;
  const zeit=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
- const stamp=zeit(start),alarm=start-jetzt>3600000;
+ const stamp=zeit(start),minuten=start-jetzt>3600000?60:start-jetzt>900000?15:0,alarm=minuten>0;
  const titel='Athletiktraining im Fit-Inn';
  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Fit-Inn//DE','BEGIN:VEVENT',
  'UID:athletik-'+stamp+'@sv-moerlenbach.de','DTSTAMP:'+zeit(jetzt),'DTSTART:'+stamp,
- 'SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT1H','DESCRIPTION:Athletiktraining in einer Stunde','END:VALARM']:[]),
+ 'CLASS:PRIVATE','SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY',minuten===60?'TRIGGER:-PT1H':'TRIGGER:-PT15M',minuten===60?'DESCRIPTION:Athletiktraining in einer Stunde':'DESCRIPTION:Athletiktraining in 15 Minuten','END:VALARM']:[]),
  'END:VEVENT','END:VCALENDAR',''].join('\r\n');
  const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:'Fit-Inn',dates:stamp+'/'+stamp});
- return {ics,google,alarm};
+ return {ics,google,alarm,minuten};
 }
 function fiKalenderLinks(e){
  const k=fiKalender(e);if(!k)return '';
- return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei enthält eine Erinnerung 1 Stunde vorher. Bei Google bitte „1 Stunde vorher“ auswählen.':'Der Kurs beginnt in weniger als einer Stunde.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
+ const zeit=k.minuten===60?'1 Stunde':'15 Minuten';
+ return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei erinnert '+zeit+' vorher. Bei Google bitte „'+zeit+' vorher“ auswählen.':'Noch höchstens 15 Minuten. Die Datei enthält keinen Alarm.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
 }
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
