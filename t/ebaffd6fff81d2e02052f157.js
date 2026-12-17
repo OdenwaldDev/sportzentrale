@@ -645,7 +645,7 @@ function fwCoachPanel(footer,d){
  box.ontoggle=()=>draw();
  box.fwUpdate=()=>draw();
 }
-function fwEinrichten(h,who){
+function fwEinrichten(h,who,kabine){
  h.innerHTML='<div class="fw-b">'+fwKopf('Dein Training')+'<h2>Was darf die App nutzen?</h2>'+
  '<p>Beim Speichern gehen Sätze, Gewicht, Wiederholungen, optionale Satzzeit, Cardio und deine freiwillige Anstrengung an die Vereinsdatenbank. Die Rangliste ist eine eigene Entscheidung.</p>'+
  '<p>Mit Begleitung nutzt dieses Gerät deinen Verlauf und Kalender für Vorschläge. Sensoren brauchen einen eigenen Klick. Messwerte und Tagescheck werden nicht an den Verein gesendet.</p>'+
@@ -654,7 +654,7 @@ function fwEinrichten(h,who){
  fwBinden(h);
  h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
   if(who!==SVU?.id)return;
-  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart();
+  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart(undefined,kabine);
  });
 }
 function fwKurzfeedback(review,voll){

@@ -1062,7 +1062,7 @@ function hzBereiche(home,hello,plan){
        if(current[0]==='plan'){
         const day=row.querySelector('.hz-form'),mode=day?.trainingMode?.();
         day?.clearDay?.();hzPartnerIntro();
-        return fwStart(mode?{uid,mode}:undefined);
+        return fwStart(mode?{uid,mode}:undefined,true);
        }
        if(current[0]==='an')return fiAnmelden();
        if(current[0]==='wahl')return fiAnmelden(false,true);

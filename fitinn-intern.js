@@ -719,7 +719,7 @@ async function fiPlanDirekt(){
   if(typeof fwStart==='function'){
     const day=document.querySelector('#panel-home .hz-form');
     const mode=day?.trainingMode?.(owner);day?.clearDay?.();
-    return fwStart(mode?{uid:owner,mode}:undefined);
+    return fwStart(mode?{uid:owner,mode}:undefined,true);
   }
   return fiPlanBlatt();
 }

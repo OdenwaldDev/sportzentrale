@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.357', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.358', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19310,6 +19310,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.358',v:'0.99.358',datum:'2026-12-17',titel:'Fit-Inn',kurz:'Wähle direkt zwischen Krafttraining, Laufband und Athletik.',punkte:[{t:'Angefangene Krafttrainings kannst du direkt fortsetzen.',r:'team'}]},
   {id:'0.99.357',v:'0.99.357',datum:'2026-12-17',titel:'Trainernotizen',kurz:'Neue Notizen sind zunächst nur für dich sichtbar.',punkte:[{t:'Wenn die Notiz schon geändert wurde, bleibt dein Entwurf offen.',r:'team'}]},
   {id:'0.99.356',v:'0.99.356',datum:'2026-12-17',titel:'Athletikkurs',kurz:'Die Kursliste bietet eine Vorschau für die zweite Erinnerung.',punkte:[{t:'Nur bei offenen Antworten und erst nach Bestätigung.',r:'admin'}]},
   {id:'0.99.355',v:'0.99.355',datum:'2026-12-17',titel:'Laufchallenge und Technikjahr',kurz:'Das Laufbild lädt direkt in der Karte. Unter „Übung finden“ kannst du angefangene oder gemerkte Aufgaben auswählen.',punkte:[{t:'Die Übung öffnet sich auf der passenden Stufe.',r:'team'}]},
@@ -38477,7 +38478,7 @@ function hzBereiche(home,hello,plan){
        if(current[0]==='plan'){
         const day=row.querySelector('.hz-form'),mode=day?.trainingMode?.();
         day?.clearDay?.();hzPartnerIntro();
-        return fwStart(mode?{uid,mode}:undefined);
+        return fwStart(mode?{uid,mode}:undefined,true);
        }
        if(current[0]==='an')return fiAnmelden();
        if(current[0]==='wahl')return fiAnmelden(false,true);
@@ -49934,7 +49935,7 @@ async function fiPlanDirekt(){
   if(typeof fwStart==='function'){
     const day=document.querySelector('#panel-home .hz-form');
     const mode=day?.trainingMode?.(owner);day?.clearDay?.();
-    return fwStart(mode?{uid:owner,mode}:undefined);
+    return fwStart(mode?{uid:owner,mode}:undefined,true);
   }
   return fiPlanBlatt();
 }
@@ -56839,7 +56840,7 @@ async function fwProbe(view){
   return {data:structuredClone(d)};
  }};
  fwSitzungEnde();FW.owner=user;FW.demo=demo;FW.wahl={art:'coach'};
- await fwStart();
+ await fwStart(undefined,true);
  return true;
 }
 const fwSb = () => FW.demo?FW.demo:(typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
@@ -57999,7 +58000,7 @@ function fwBinden(h){
   if(saved&&saved.owner===SVU?.id&&saved.end>Date.now())FW.pauseZurueck=saved;
  }); }
 
-async function fwStart(dayChoice){
+async function fwStart(dayChoice,kabine=false){
   if(FW.demo&&!FW.demo.valid())return fwSitzungEnde();
   if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
   const who=typeof SVU!=='undefined'?SVU?.id:null;
@@ -58019,7 +58020,7 @@ async function fwStart(dayChoice){
   }
   FW.wahl=FW.wahl||fwWahl(who);
   if(FW.wahl?.woche&&fwWochenwert(FW.wahl)===null){delete FW.wahl.woche;fwMerken(who,FW.wahl)}
-  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who);
+  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who,kabine);
   const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
   if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
   if(FW.schwerZurueck){
@@ -58055,7 +58056,7 @@ async function fwStart(dayChoice){
     ${fwWoche(d)}
     ${fwRueckblick(d.verlauf)}
     <details class="fw-optionen"></details><details class="fw-geraet" hidden></details>
-    ${i>=0?`<section class="fw-check"><h3>Wie geht es dir heute?</h3><small class="fw-teaminfo" hidden></small>
+    ${i>=0?`<section class="fw-check"><h3>Intensität</h3><small class="fw-teaminfo" hidden></small>
     <div><button type="button" data-mode="plan">Nach Plan</button><button type="button" data-mode="easy">Locker</button><button type="button" data-mode="rest">Erholung</button><button type="button" data-mode="stop">Beschwerden</button></div><p role="status"></p><small class="fw-pausenblick" role="status"></small><small class="fw-paarzeit" hidden></small>
     <details class="fw-zeitfenster" hidden><summary style="line-height:1.4;padding:14px 0">Wie viel Zeit brauche ich?</summary><ol style="padding:0;list-style:none;font-variant-numeric:tabular-nums"></ol><small></small></details></section>`:''}
     <p>${fwE(`${d.plan.saetze} Sätze je Übung, ${d.plan.wdh_von} bis ${d.plan.wdh_bis} Wiederholungen. Die beiden Übungen eines Paars im Wechsel, dazwischen kurz Pause.`)}</p>
@@ -58167,10 +58168,10 @@ async function fwStart(dayChoice){
   const report=h.querySelector('#fwBilanzHeute');if(report)report.onclick=fwErgebnis;
   const en = h.querySelector('#fwEnde'); if(en) en.onclick = fwAbschluss;
 
-  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d);
+  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d,kabine&&!getan&&!d.einheit?.fertig);
 }
 
-function fwSportwahl(h,d){
+function fwSportwahl(h,d,kabine){
  const owner=FW.owner,head=h.querySelector('.fw-startb h2');
  if(!head||!owner||owner!==SVU?.id||!d?.darf||typeof fiJugend==='function'&&fiJugend())return;
  const root=document.createElement('div');root.className='fw-sportwahl';
@@ -58214,6 +58215,32 @@ function fwSportwahl(h,d){
  root.querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(valid()&&!blocked()&&!h.querySelector('.fw-zeitart'))fwZeitart(h,b.textContent,valid);
  });
+ if(!kabine||blocked())return;
+ const pane=head.parentElement,menu=document.createElement('section');
+ menu.className='fw-kabine';
+ menu.innerHTML=`<style>
+ #fwHub .fw-startb.in-kabine>:not(.fw-kopf2,.fw-kabine),#fwHub .fw-startb:not(.in-kabine)>.fw-kabine,#fwHub .in-kabine .fw-back,#fwHub .fw-kabine~.fw-sportwahl{display:none!important}
+ #fwHub .fw-kabine img{display:block;width:100%;border-radius:20px;aspect-ratio:16/9;object-fit:cover}
+ #fwHub .fw-kabine h2{font:600 clamp(23px,6vw,32px)/1.15 system-ui;letter-spacing:-.04em;margin:24px 0 16px;color:#fafbf8}
+ #fwHub .fw-kabine button,#fwHub .fw-back{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;padding:18px 20px;min-height:64px;border:0;border-radius:17px;background:#242e2b;color:#f5f8f6;font:600 19px/1.3 system-ui;margin:0 0 10px}
+ #fwHub .fw-kabine button:first-of-type{background:#bddac7;color:#152720}
+ #fwHub .fw-kabine small{display:block;color:inherit;font:400 14px/1.5 system-ui;opacity:.85}
+ #fwHub .fw-kabine button:after{content:'›';font:300 28px/1 system-ui}
+ #fwHub .fw-back{font-size:16px;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
+ </style><img src="partner/fitinn-kabine.webp" alt=""><h2>Was trainierst du heute?</h2>
+ <button type="button"><span>Krafttraining<small>${fwE(d.plan.titel)}</small></span></button>
+ <button type="button">Laufband</button><button type="button">Athletik</button>`;
+ const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
+ pane.querySelector('.fw-kopf2').after(menu,back);
+ const show=on=>{
+  if(!valid())return;
+  pane.classList.toggle('in-kabine',on&&!blocked());h.scrollTop=0;
+  (pane.classList.contains('in-kabine')?menu.querySelector('button'):back).focus({preventScroll:true});
+ };
+ back.onclick=()=>show(true);
+ const modes=root.querySelectorAll('button');
+ menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else modes[i-1].click()});
+ show(true);
 }
 
 function fwZeitart(h,sport,valid){
@@ -59601,7 +59628,7 @@ function fwCoachPanel(footer,d){
  box.ontoggle=()=>draw();
  box.fwUpdate=()=>draw();
 }
-function fwEinrichten(h,who){
+function fwEinrichten(h,who,kabine){
  h.innerHTML='<div class="fw-b">'+fwKopf('Dein Training')+'<h2>Was darf die App nutzen?</h2>'+
  '<p>Beim Speichern gehen Sätze, Gewicht, Wiederholungen, optionale Satzzeit, Cardio und deine freiwillige Anstrengung an die Vereinsdatenbank. Die Rangliste ist eine eigene Entscheidung.</p>'+
  '<p>Mit Begleitung nutzt dieses Gerät deinen Verlauf und Kalender für Vorschläge. Sensoren brauchen einen eigenen Klick. Messwerte und Tagescheck werden nicht an den Verein gesendet.</p>'+
@@ -59610,7 +59637,7 @@ function fwEinrichten(h,who){
  fwBinden(h);
  h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
   if(who!==SVU?.id)return;
-  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart();
+  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart(undefined,kabine);
  });
 }
 function fwKurzfeedback(review,voll){

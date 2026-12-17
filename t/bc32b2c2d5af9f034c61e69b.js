@@ -507,7 +507,7 @@ async function fwProbe(view){
   return {data:structuredClone(d)};
  }};
  fwSitzungEnde();FW.owner=user;FW.demo=demo;FW.wahl={art:'coach'};
- await fwStart();
+ await fwStart(undefined,true);
  return true;
 }
 const fwSb = () => FW.demo?FW.demo:(typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
@@ -1667,7 +1667,7 @@ function fwBinden(h){
   if(saved&&saved.owner===SVU?.id&&saved.end>Date.now())FW.pauseZurueck=saved;
  }); }
 
-async function fwStart(dayChoice){
+async function fwStart(dayChoice,kabine=false){
   if(FW.demo&&!FW.demo.valid())return fwSitzungEnde();
   if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
   const who=typeof SVU!=='undefined'?SVU?.id:null;
@@ -1687,7 +1687,7 @@ async function fwStart(dayChoice){
   }
   FW.wahl=FW.wahl||fwWahl(who);
   if(FW.wahl?.woche&&fwWochenwert(FW.wahl)===null){delete FW.wahl.woche;fwMerken(who,FW.wahl)}
-  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who);
+  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who,kabine);
   const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
   if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
   if(FW.schwerZurueck){
@@ -1723,7 +1723,7 @@ async function fwStart(dayChoice){
     ${fwWoche(d)}
     ${fwRueckblick(d.verlauf)}
     <details class="fw-optionen"></details><details class="fw-geraet" hidden></details>
-    ${i>=0?`<section class="fw-check"><h3>Wie geht es dir heute?</h3><small class="fw-teaminfo" hidden></small>
+    ${i>=0?`<section class="fw-check"><h3>Intensität</h3><small class="fw-teaminfo" hidden></small>
     <div><button type="button" data-mode="plan">Nach Plan</button><button type="button" data-mode="easy">Locker</button><button type="button" data-mode="rest">Erholung</button><button type="button" data-mode="stop">Beschwerden</button></div><p role="status"></p><small class="fw-pausenblick" role="status"></small><small class="fw-paarzeit" hidden></small>
     <details class="fw-zeitfenster" hidden><summary style="line-height:1.4;padding:14px 0">Wie viel Zeit brauche ich?</summary><ol style="padding:0;list-style:none;font-variant-numeric:tabular-nums"></ol><small></small></details></section>`:''}
     <p>${fwE(`${d.plan.saetze} Sätze je Übung, ${d.plan.wdh_von} bis ${d.plan.wdh_bis} Wiederholungen. Die beiden Übungen eines Paars im Wechsel, dazwischen kurz Pause.`)}</p>

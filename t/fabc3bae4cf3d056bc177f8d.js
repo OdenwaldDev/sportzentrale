@@ -45,10 +45,10 @@
   const report=h.querySelector('#fwBilanzHeute');if(report)report.onclick=fwErgebnis;
   const en = h.querySelector('#fwEnde'); if(en) en.onclick = fwAbschluss;
 
-  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d);
+  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d,kabine&&!getan&&!d.einheit?.fertig);
 }
 
-function fwSportwahl(h,d){
+function fwSportwahl(h,d,kabine){
  const owner=FW.owner,head=h.querySelector('.fw-startb h2');
  if(!head||!owner||owner!==SVU?.id||!d?.darf||typeof fiJugend==='function'&&fiJugend())return;
  const root=document.createElement('div');root.className='fw-sportwahl';
@@ -92,6 +92,32 @@ function fwSportwahl(h,d){
  root.querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(valid()&&!blocked()&&!h.querySelector('.fw-zeitart'))fwZeitart(h,b.textContent,valid);
  });
+ if(!kabine||blocked())return;
+ const pane=head.parentElement,menu=document.createElement('section');
+ menu.className='fw-kabine';
+ menu.innerHTML=`<style>
+ #fwHub .fw-startb.in-kabine>:not(.fw-kopf2,.fw-kabine),#fwHub .fw-startb:not(.in-kabine)>.fw-kabine,#fwHub .in-kabine .fw-back,#fwHub .fw-kabine~.fw-sportwahl{display:none!important}
+ #fwHub .fw-kabine img{display:block;width:100%;border-radius:20px;aspect-ratio:16/9;object-fit:cover}
+ #fwHub .fw-kabine h2{font:600 clamp(23px,6vw,32px)/1.15 system-ui;letter-spacing:-.04em;margin:24px 0 16px;color:#fafbf8}
+ #fwHub .fw-kabine button,#fwHub .fw-back{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;padding:18px 20px;min-height:64px;border:0;border-radius:17px;background:#242e2b;color:#f5f8f6;font:600 19px/1.3 system-ui;margin:0 0 10px}
+ #fwHub .fw-kabine button:first-of-type{background:#bddac7;color:#152720}
+ #fwHub .fw-kabine small{display:block;color:inherit;font:400 14px/1.5 system-ui;opacity:.85}
+ #fwHub .fw-kabine button:after{content:'›';font:300 28px/1 system-ui}
+ #fwHub .fw-back{font-size:16px;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
+ </style><img src="partner/fitinn-kabine.webp" alt=""><h2>Was trainierst du heute?</h2>
+ <button type="button"><span>Krafttraining<small>${fwE(d.plan.titel)}</small></span></button>
+ <button type="button">Laufband</button><button type="button">Athletik</button>`;
+ const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
+ pane.querySelector('.fw-kopf2').after(menu,back);
+ const show=on=>{
+  if(!valid())return;
+  pane.classList.toggle('in-kabine',on&&!blocked());h.scrollTop=0;
+  (pane.classList.contains('in-kabine')?menu.querySelector('button'):back).focus({preventScroll:true});
+ };
+ back.onclick=()=>show(true);
+ const modes=root.querySelectorAll('button');
+ menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else modes[i-1].click()});
+ show(true);
 }
 
 function fwZeitart(h,sport,valid){
