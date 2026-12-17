@@ -646,14 +646,30 @@ function fwCoachPanel(footer,d){
  box.fwUpdate=()=>draw();
 }
 function fwEinrichten(h,who,kabine){
- h.innerHTML='<div class="fw-b">'+fwKopf('Dein Training')+'<h2>Was darf die App nutzen?</h2>'+
- '<p>Beim Speichern gehen Sätze, Gewicht, Wiederholungen, optionale Satzzeit, Cardio und deine freiwillige Anstrengung an die Vereinsdatenbank. Die Rangliste ist eine eigene Entscheidung.</p>'+
- '<p>Mit Begleitung nutzt dieses Gerät deinen Verlauf und Kalender für Vorschläge. Sensoren brauchen einen eigenen Klick. Messwerte und Tagescheck werden nicht an den Verein gesendet.</p>'+
- '<p>Nur deine Wahl und selbst gewählte Vorlieben bleiben für dieses Konto auf dem Gerät. Du kannst sie jederzeit löschen.</p>'+
- '<div class="fw-unten"><button class="btn fw-haupt" data-wahl="coach">Mit Begleitung</button><button class="btn ghost" data-wahl="buch">Nur Trainingstagebuch</button><button class="btn ghost" data-fw-zu>Schließen</button></div></div>';
+ h.innerHTML=`<div class="fw-b fw-willkommen">${fwKopf('')}
+ <style>
+ #fwHub .fw-willkommen{max-width:560px;margin:auto}
+ #fwHub .fw-willkommen img{width:100%;aspect-ratio:16/9;display:block;border-radius:20px}
+ #fwHub .fw-willkommen h2{font:600 clamp(24px,6vw,32px)/1.16 system-ui;letter-spacing:-.04em;margin:20px 0 12px;color:#fafbf8;text-wrap:balance}
+ #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.45 system-ui;color:#d4dfd9;margin:8px 0;text-wrap:pretty}
+ #fwHub .fw-willkommen summary{padding:12px 0;color:#bddac7;cursor:pointer}
+ #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:600 18px/1.3 system-ui;background:#28342f;color:white;margin:10px 0}
+ #fwHub .fw-willkommen [data-wahl]:focus-visible{outline:2px solid white;outline-offset:2px}
+ #fwHub .fw-willkommen [data-wahl]:first-of-type{background:#bddac7;color:#152720}
+ #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 system-ui;margin-top:4px;text-wrap:pretty}
+ </style>
+ <img src="partner/fitinn-kabine.webp" alt="">
+ <h2 tabindex="-1">Wie möchtest du trainieren?</h2>
+ <p>Beide Varianten speichern deine Sätze, Gewichte, Wiederholungen und Cardiozeiten in der Vereinsdatenbank. Satzzeit und Anstrengung sind freiwillig.</p>
+ <details><summary>Was bleibt privat?</summary>
+ <p>Sensoren aktivierst du selbst. Messwerte und Tagescheck gehen nicht an den Verein. Ob du in der Rangliste erscheinst, entscheidest du separat.</p>
+ <p>Deine Auswahl und Vorlieben bleiben auf diesem Gerät. Du kannst sie jederzeit löschen.</p></details>
+ <button type="button" data-wahl="coach">Mit Begleitung<small>Dein Gerät nutzt deinen Verlauf und Kalender für Trainingsvorschläge.</small></button>
+ <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du bestimmst den Ablauf und trägst deine Sätze selbst ein.</small></button></div>`;
  fwBinden(h);
+ h.querySelector('h2').focus({preventScroll:true});
  h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
-  if(who!==SVU?.id)return;
+  if(who!==SVU?.id||!b.isConnected||window.__svbcOut||typeof fiJugend==='function'&&fiJugend())return;
   FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart(undefined,kabine);
  });
 }

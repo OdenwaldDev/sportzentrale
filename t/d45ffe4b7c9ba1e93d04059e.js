@@ -467,7 +467,7 @@
     const seq=++openGeneration,uid=me();viewOwner=uid;
     if(!dlg.open)dlg.showModal();
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
-    dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><p role="status">Laufchallenge wird geladen …</p>';
+    dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><div style="background:#15202c url(partner/laufkurve.webp) right center/cover;border-radius:18px;padding:90px 20px 20px;color:white"><strong style="font:32px Anton,system-ui;text-shadow:0 2px 6px black">LAUFCHALLENGE</strong><p role="status">Laufchallenge wird geladen</p></div>';
     dlg.querySelector('button').onclick=()=>dlg.close();
     gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
@@ -543,10 +543,10 @@
       }else{
         el.onclick=null;el.innerHTML='<h3>Laufchallenge</h3>';
       }
-      if(manage){
+      if(manage&&!banner){
         const links=document.createElement('div');links.className='p696-actions';
-        links.innerHTML=action('spieleransicht','Mannschaftsfeed ansehen')+action('leitung','Laufchallenge verwalten');
-        links.querySelector('[data-go="spieleransicht"]').onclick=()=>showFeed(x.id);
+        links.innerHTML=action('leitung','Laufchallenge öffnen');
+
         links.querySelector('[data-go="leitung"]').onclick=()=>open(x.id,'admin');
         el.append(links);
       }

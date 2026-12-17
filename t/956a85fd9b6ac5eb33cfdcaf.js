@@ -1752,6 +1752,10 @@ async function fwStart(dayChoice,kabine=false){
     const resume=h.querySelector('.fw-wieder');
     if(!getan&&!d.einheit?.fertig&&d.plan.aktiv!==false){
      heading.textContent=d.plan.titel;
+     if(kabine){
+      heading.style.cssText='background:linear-gradient(90deg,#101615e6,transparent),url(partner/fitinn-kabine.webp) center 63% / cover;border-radius:20px;min-height:130px;padding:20px;display:flex;align-items:center;color:white';
+      h.querySelector('.fw-auge').hidden=true;
+     }
      h.querySelector('.fw-auge').textContent='Fit-Inn · Heute';
     }
     overview.append(title,desc,planList);

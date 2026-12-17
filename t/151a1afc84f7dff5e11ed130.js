@@ -97,22 +97,23 @@ function fwSportwahl(h,d,kabine){
  menu.className='fw-kabine';
  menu.innerHTML=`<style>
  #fwHub .fw-startb.in-kabine>:not(.fw-kopf2,.fw-kabine),#fwHub .fw-startb:not(.in-kabine)>.fw-kabine,#fwHub .in-kabine .fw-back,#fwHub .fw-kabine~.fw-sportwahl{display:none!important}
- #fwHub .fw-kabine img{display:block;width:100%;border-radius:20px;aspect-ratio:16/9;object-fit:cover}
- #fwHub .fw-kabine h2{font:600 clamp(23px,6vw,32px)/1.15 system-ui;letter-spacing:-.04em;margin:24px 0 16px;color:#fafbf8}
- #fwHub .fw-kabine button,#fwHub .fw-back{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;padding:18px 20px;min-height:64px;border:0;border-radius:17px;background:#242e2b;color:#f5f8f6;font:600 19px/1.3 system-ui;margin:0 0 10px}
- #fwHub .fw-kabine button:first-of-type{background:#bddac7;color:#152720}
- #fwHub .fw-kabine small{display:block;color:inherit;font:400 14px/1.5 system-ui;opacity:.85}
- #fwHub .fw-kabine button:after{content:'›';font:300 28px/1 system-ui}
- #fwHub .fw-back{font-size:16px;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
- </style><img src="partner/fitinn-kabine.webp" alt=""><h2>Was trainierst du heute?</h2>
- <button type="button"><span>Krafttraining<small>${fwE(d.plan.titel)}</small></span></button>
- <button type="button">Laufband</button><button type="button">Athletik</button>`;
+ #fwHub .fw-kabine h2:focus{outline:none}
+ #fwHub .fw-kabine h2{font:600 clamp(24px,6vw,34px)/1.15 system-ui;letter-spacing:-.04em;margin:12px 0 20px;color:#fafbf8}
+ #fwHub .fw-kabine button,#fwHub .fw-back{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;position:relative;isolation:isolate;overflow:hidden;padding:22px;min-height:clamp(165px,24svh,228px);border:0;border-radius:22px;background:#17221e;color:#fff;font:400 clamp(26px,7vw,34px)/1.1 Anton,system-ui;text-transform:uppercase;margin:0 0 14px}
+ #fwHub .fw-kabine img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+ #fwHub .fw-kabine button:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1415ed,transparent 95%)}
+ #fwHub .fw-kabine small{display:block;color:#e0eae4;font:500 14px/1.5 system-ui;text-transform:none;margin-top:6px}
+ #fwHub .fw-kabine span{font:600 14px system-ui;background:#bee1c9;color:#14251c;text-transform:none;border-radius:13px;padding:12px 16px;margin-top:22px}
+ #fwHub .fw-back{font:500 16px system-ui;text-transform:none;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
+ </style><h2 tabindex="-1">Was trainierst du heute?</h2>
+ <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
+ <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
   if(!valid())return;
   pane.classList.toggle('in-kabine',on&&!blocked());h.scrollTop=0;
-  (pane.classList.contains('in-kabine')?menu.querySelector('button'):back).focus({preventScroll:true});
+  (pane.classList.contains('in-kabine')?menu.querySelector('h2'):back).focus({preventScroll:true});
  };
  back.onclick=()=>show(true);
  const modes=root.querySelectorAll('button');
