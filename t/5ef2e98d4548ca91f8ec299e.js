@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.355',v:'0.99.355',datum:'2026-12-17',titel:'Laufchallenge und Technikjahr',kurz:'Das Laufbild lädt direkt in der Karte. Unter „Übung finden“ kannst du angefangene oder gemerkte Aufgaben auswählen.',punkte:[{t:'Die Übung öffnet sich auf der passenden Stufe.',r:'team'}]},
   {id:'0.99.354',v:'0.99.354',datum:'2026-12-17',titel:'Deine Messwerte',kurz:'Wenn die Woche leer ist, kannst du nach dem Synchronisieren direkt erneut abrufen.',punkte:[{t:'Bei einer fehlenden Gerätefunktion siehst du einen Hinweis zum App-Update.',r:'team'}]},
   {id:'0.99.353',v:'0.99.353',datum:'2026-12-17',titel:'Fit-Inn und Equipment',kurz:'Die Fotos nutzen den Platz auf breiten und schmalen Bildschirmen besser.',punkte:[]},
   {id:'0.99.352',v:'0.99.352',datum:'2026-12-17',titel:'Gesundheit',kurz:'Die drei Trainingsbanner passen sich an deinen Bildschirm an.',punkte:[{t:'Die Verwaltung steht unter dem Laufbild.',r:'admin'}]},
