@@ -687,6 +687,24 @@ function hzTagesform(home,uid){
  clearOverview=()=>{
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();
  };
+ function weekNav(){
+  const nav=document.createElement('div'),today=new Date();
+  nav.className='hz-date';nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
+  const [back,next]=nav.querySelectorAll('button');
+  let index=6;
+  function show(i){
+   if(i<0||i>6||!nav.isConnected||!active())return;
+   index=i;back.disabled=i===0;next.disabled=i===6;
+   const date=new Date(today);date.setDate(date.getDate()+i-6);
+   nav.children[1].textContent=i===6?'Heute':i===5?'Gestern':date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+   summary.querySelectorAll('.hz-series').forEach(row=>row.showDay(i));
+   const details=summary.querySelector('.hz-baseline');
+   if(details)details.hidden=i!==6;
+  }
+  back.onclick=()=>show(index-1);next.onclick=()=>show(index+1);
+  summary.prepend(nav);show(6);
+  open.children[1].textContent='Deine Woche';
+ }
  function addTrend(key,days){
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days)||1;
@@ -705,7 +723,12 @@ function hzTagesform(home,uid){
    description.push(date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' '+format(v));
   });
   graph.setAttribute('role','img');graph.setAttribute('aria-label',description.join(', '));
-  row.append(label,value,graph);summary.append(row);
+  row.showDay=i=>{
+   value.textContent=format(days[i]);
+   label.textContent=measures[key][0]+(i===6?(key==='sleep'?(now.getHours()<12?' · vorläufig':''):' · bisher'):'');
+   Array.from(graph.children).forEach((bar,j)=>bar.classList.toggle('hz-current',i===j));
+  };
+  row.append(label,value,graph);summary.append(row);row.showDay(6);
  }
  const expand=()=>{
   open.setAttribute('aria-expanded','true');open.children[1].textContent='Heute';
@@ -722,6 +745,7 @@ function hzTagesform(home,uid){
   const end=Math.min(+cut,+when+900000);
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const stamp=summary.firstElementChild;
+  const comparisons=[];
   for(const key of keys){
    stamp.textContent=measures[key][0]+' wird abgerufen';
    try{
@@ -729,6 +753,7 @@ function hzTagesform(home,uid){
     if(!valid()||Date.now()>=end)return;
     const days=key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
     addTrend(key,days||Array(7).fill(null));
+    if(key!=='energy')comparisons.push('<strong>'+measures[key][0]+'</strong>'+fwVergleich(days||[],key,when));
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(err){
     if(!valid())return;
@@ -736,6 +761,12 @@ function hzTagesform(home,uid){
     stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);return;
    }
   }
+  if(comparisons.length){
+   const details=document.createElement('details');details.className='hz-baseline';
+   details.innerHTML='<summary>Heute im Vergleich</summary>'+comparisons.join('');
+   summary.append(details);
+  }
+  weekNav();
   stamp.textContent='7 Tage bis heute · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   summary.append(stamp);
  };
