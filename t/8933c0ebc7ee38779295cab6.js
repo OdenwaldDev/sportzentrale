@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.364',v:'0.99.364',datum:'2026-12-17',titel:'Technikjahr',kurz:'Öffne über deine Übungstage genau die Stufe, die du geübt hast.',punkte:[{t:'Über das Datum gelangst du zurück. Der Blick in die Übung zählt nicht als Training.',r:'team'}]},
   {id:'0.99.363',v:'0.99.363',datum:'2026-12-17',titel:'Deine Trainingserfolge',kurz:'Sieh nach dem Training, welche persönlichen Erfolge du erreicht hast.',punkte:[{t:'Die Trainingslast kannst du freiwillig aus Dauer und Anstrengung berechnen.',r:'team'}]},
   {id:'0.99.362',v:'0.99.362',datum:'2026-12-17',titel:'Deine Ringe',kurz:'Tippe auf einen Ring, um zu sehen, woher der Wert kommt.',punkte:[{t:'Die Ansicht zeigt die Quelle und erklärt die Ringfüllung für den gewählten Tag.',r:'team'}]},
   {id:'0.99.361',v:'0.99.361',datum:'2026-12-17',titel:'Eigene Messwerte',kurz:'Nach dem ersten Abruf bleiben die Beispiele in dieser Sitzung ausgeblendet.',punkte:[{t:'Mit „Werte abrufen“ öffnest du deine Übersicht wieder.',r:'team'}]},
