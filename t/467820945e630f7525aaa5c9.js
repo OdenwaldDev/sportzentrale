@@ -459,7 +459,7 @@ function hzEquipment(home,uid){
   const card=document.createElement('details');
   card.className='hz-gear';
   const shop='https://www.11teamsports.com/de-de/';
-  card.innerHTML=`<summary><small>11teamsports</small><strong>Equipment</strong><span>Mindestens 15 % auf die UVP</span><b>Clubvorteil nutzen</b></summary>
+  card.innerHTML=`<summary><small>11teamsports</small><strong>Equipment</strong><span>Mindestens 15 % auf die UVP</span><b>Zum Shop</b></summary>
     <div class="hz-shop">
       <h3>Dein Clubcode</h3>
       <div data-beitritt role="status"></div>
