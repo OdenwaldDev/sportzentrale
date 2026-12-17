@@ -135,11 +135,29 @@ function jkBewegung(k,d){
         head.textContent=title(q)+' · '+rows.length+(rows.length===1?' Lernzettel':' Lernzettel');
         group.append(head);sheet.append(group);
         const previous=quarters[index+1];
-        const ersterZeitraum=quarters.length===1&&q&&rows.some(r=>r.team===d.mannschaft.id);
-        if(previous||ersterZeitraum){
+        const currentRows=index===0&&q?rows.filter(r=>r.team===d.mannschaft.id):[];
+        const both=previous&&currentRows.length;
+        if(previous||currentRows.length){
           const goals=document.createElement('details'),summary=document.createElement('summary');
-          goals.className='jk-vorher';summary.textContent=ersterZeitraum?'Wie läuft es mit meinem Ziel?':'Meine Ziele aus '+title(previous);
+          goals.className='jk-vorher';summary.textContent=both?'Meine Ziele im Vergleich':previous?'Meine Ziele aus '+title(previous):'Wie läuft es mit meinem Ziel?';
           goals.append(summary);
+          const content=document.createElement('div'),tabs=document.createElement('div');
+          if(both){
+            tabs.className='jk-quartalwahl';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Ziele auswählen');
+            for(const period of [previous,q]){
+              const btn=document.createElement('button');btn.type='button';btn.textContent=title(period);
+              btn.onclick=()=>{
+                if(!learn.isConnected||!learn.open||uid!==SVU?.id||loadId!==now||!jkIstKind()||btn.getAttribute('aria-pressed')==='true')return;
+                renderGoals(period===q);
+              };
+              tabs.append(btn);
+            }
+            goals.append(tabs);
+          }
+          goals.append(content);
+          function renderGoals(latest){
+          content.replaceChildren();
+          Array.from(tabs.children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===Number(latest))));
           const prompt=document.createElement('small');
           prompt.textContent=d.mannschaft.id==='a'?'In welcher Spielsituation hast du das Ziel selbst umgesetzt?':'Was klappt jetzt leichter? Denk an eine Szene aus dem Training.';
           const older=d.mannschaft.id==='a';
@@ -153,9 +171,9 @@ function jkBewegung(k,d){
             ['Brauche Hilfe','Frag beim nächsten Training: „Kannst du mir das einmal langsam zeigen und dann bei meinem Versuch zuschauen?“']
           ];
           prompt.textContent+=' Deine Auswahl bleibt nur bis zum Zuklappen sichtbar und wird nicht gespeichert.';
-          goals.append(prompt);
-          const blick=ersterZeitraum?rows.filter(r=>r.team===d.mannschaft.id):periods.get(previous);
-          if(ersterZeitraum)options.push(['Noch nicht ausprobiert',older?
+          content.append(prompt);
+          const blick=latest?currentRows:periods.get(previous);
+          if(latest)options.push(['Noch nicht ausprobiert',older?
             'Nimm dir für das nächste Trainingsspiel eine Szene vor. Woran erkennst du, wann du dein Ziel ausprobieren kannst?':
             'Zeig deinem Trainer dein Ziel vor der nächsten Einheit. Frag, bei welcher Übung du es ausprobieren kannst.']);
           for(const text of new Set(blick.map(r=>r.ziel))){
@@ -170,13 +188,32 @@ function jkBewegung(k,d){
               const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed','false');
               b.onclick=()=>{
                 const active=b.getAttribute('aria-pressed')==='true';clear();
-                if(active||!learn.isConnected||!learn.open||uid!==SVU?.id||loadId!==now||!jkIstKind())return;
+                if(active||!b.isConnected||!learn.isConnected||!learn.open||uid!==SVU?.id||loadId!==now||!jkIstKind())return;
                 b.setAttribute('aria-pressed','true');tip.textContent=hint;
               };
               choices.append(b);
             }
-            for(const el of [goals,group])el.addEventListener('toggle',()=>{if(!el.open)clear()});
-            goals.append(goal,choices,tip);
+            content.append(goal,choices,tip);
+          }
+          }
+          renderGoals(!previous);
+          for(const el of [goals,group])el.addEventListener('toggle',()=>{if(!el.open)renderGoals(!previous)});
+          if(both){
+            const compare=document.createElement('details'),caption=document.createElement('summary');
+            compare.className='jk-staerken';caption.textContent='Was klappt schon?';compare.append(caption);
+            for(const period of [previous,q]){
+              const heading=document.createElement('strong');heading.textContent=title(period);compare.append(heading);
+              const seen=new Set();
+              for(const r of periods.get(period)){
+                const team=r.team==='a'?'U19':r.team==='b'?'U17':'';
+                const line=[team,r.gut.trim()].filter(Boolean).join(' · ');
+                if(!r.gut.trim()||seen.has(line))continue;
+                const item=document.createElement('p');item.textContent=line;seen.add(line);compare.append(item);
+              }
+            }
+            const question=document.createElement('small');
+            question.textContent=d.mannschaft.id==='a'?'Welche Stärke konntest du zuletzt auch unter Gegnerdruck einsetzen?':'Was gelingt dir heute leichter als früher? Zeig deinem Trainer eine Szene.';
+            compare.append(question);group.append(compare);
           }
           group.append(goals);
         }

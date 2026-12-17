@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.373',v:'0.99.373',datum:'2026-12-17',titel:'Deine Lernzettel',kurz:'In der A- und B-Jugend kannst du deine Ziele aus zwei Quartalen vergleichen.',punkte:[
+    {t:'Unter „Was klappt schon?“ findest du die Stärken aus deinen freigegebenen Lernzetteln. Deine eigene Einschätzung bleibt privat.'}
+  ]},
   {id:'0.99.372',v:'0.99.372',datum:'2026-12-17',titel:'Pulsverlauf im Fit-Inn',kurz:'Sieh dir Anfang, Mitte und Ende von Cardio und Kurs getrennt an.',punkte:[
     {t:'Rufe zuerst die Uhrwerte ab. Ab drei Minuten pro Phase kannst du die Durchschnittswerte je Drittel ansehen. Fehlende Werte bleiben als solche erkennbar.',r:'team'}
   ]},
