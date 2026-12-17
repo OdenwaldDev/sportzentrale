@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.352',v:'0.99.352',datum:'2026-12-17',titel:'Gesundheit',kurz:'Die drei Trainingsbanner passen sich an deinen Bildschirm an.',punkte:[{t:'Die Verwaltung steht unter dem Laufbild.',r:'admin'}]},
   {id:'0.99.351',v:'0.99.351',datum:'2026-12-17',titel:'Startseite in Anthrazit',kurz:'Die Startseite bleibt auch bei hellem Handy-Design dunkel.',punkte:[{t:'Die Superview bietet einen Fit-Inn-Probelauf ohne Trainingseintrag.',r:'admin'}]},
   {id:'0.99.350',v:'0.99.350',datum:'2026-12-17',titel:'Übung finden',kurz:'Suche im Technikjahr nach einem Stichwort oder einer Kalenderwoche.',punkte:[{t:'Die Treffer zeigen dir, mit welcher Stufe du weitermachen kannst.',r:'team'}]},
   {id:'0.99.349',v:'0.99.349',datum:'2026-12-17',titel:'Beim nächsten Mal',kurz:'War ein Satz zu schwer? Im Coach siehst du die Übung beim Abschluss wieder.',punkte:[{t:'Tippe auf die Übung, wenn du beim nächsten Training locker einsteigen möchtest. Ein weiterer Tipp entfernt die Erinnerung.',r:'team'}]},
