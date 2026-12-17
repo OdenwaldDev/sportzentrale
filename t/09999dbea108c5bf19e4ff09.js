@@ -61,7 +61,7 @@ document.addEventListener('change',updEingabe,true);
   setTimeout(()=>SVB.webUpdate?.versuchen(),400); return r; }; }
 
 appSafeToReload=function(){
-  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
+  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
   if(typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return false;
   if(crmIsTyping()||document.activeElement?.isContentEditable)return false;
   if(SYNC_ST==='pending'||SYNC_ST==='err'||(typeof mvpDirty!=='undefined'&&mvpDirty))return false;
@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.366',v:'0.99.366',datum:'2026-12-17',titel:'Dein Trainingsverlauf',kurz:'Im Technikjahr siehst du, an welchen Aufgaben du in den letzten vier Wochen gearbeitet hast.',punkte:[{t:'Fit-Inn zeigt dir nach dem Krafttraining für jede Übung den Vergleichstag. War die frühere Einheit noch offen, wählst du im Coach das Gewicht neu.',r:'team'},{t:'Nach dem Kurs oder Laufband kannst du dir auf diesem Gerät einen Vorsatz fürs nächste Mal merken.',r:'team'}]},
   {id:'0.99.365',v:'0.99.365',datum:'2026-12-17',titel:'Athletikkurs und Spielerfoto',kurz:'Im Fit-Inn kannst du Cardio und Kurs getrennt stoppen. Wähle im Profil ein Bild und verschiebe es im Kreis, bis der Ausschnitt passt.',punkte:[{t:'Tippe auf ein Online-Bild, um den Namen zu sehen. Die Erste findet ihre Spielvorbereitung unter Meine Mannschaft.',r:'team'}]},
   {id:'0.99.364',v:'0.99.364',datum:'2026-12-17',titel:'Technikjahr',kurz:'Öffne über deine Übungstage genau die Stufe, die du geübt hast.',punkte:[{t:'Über das Datum gelangst du zurück. Der Blick in die Übung zählt nicht als Training.',r:'team'}]},
   {id:'0.99.363',v:'0.99.363',datum:'2026-12-17',titel:'Deine Trainingserfolge',kurz:'Sieh nach dem Training, welche persönlichen Erfolge du erreicht hast.',punkte:[{t:'Die Trainingslast kannst du freiwillig aus Dauer und Anstrengung berechnen.',r:'team'}]},

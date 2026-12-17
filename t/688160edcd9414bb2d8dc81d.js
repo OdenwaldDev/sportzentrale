@@ -463,10 +463,16 @@ document.addEventListener('visibilitychange',()=>{
 /* Gemeinsamer persönlicher Tagescheck. Antworten bleiben lokal, keine medizinische Freigabe. */
 function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
  const days=svTeamtage(d,heute);
+ if(['a','b'].includes(art)&&!d?.termineVeraltet&&['spiel','turnier'].includes(d?.vortag?.art)){
+  const prior=svTeamtage({termine:[d.vortag]},heute)[0];
+  if(prior?.abstand===-1)days.push(prior);
+ }
  const match=days.filter(t=>t.art!=='training'&&t.abstand>=0).sort((a,b)=>a.abstand-b.abstand)[0];
- const unknown=!Array.isArray(d?.termine)||d.termineVeraltet===true;
+ const unknown=!Array.isArray(d?.termine)||d.termineVeraltet===true||
+  d.termine.some(t=>!t||(!t.abgesagt&&['spiel','turnier','training'].includes(t.art)&&
+   (t.verlegt||!svTeamdatum(t.datum))));
  const info=(unknown?'Teamkalender prüfen. ':'')+(match?'Im Kalender · '+(match.abstand===0?'heute':match.abstand===1?'morgen':'in '+match.abstand+' Tagen')+' '+(match.art==='spiel'?'Spiel':'Turnier'):unknown?'Termine nicht aktuell.':'Kein kommendes Spiel im geladenen Zeitraum.');
- const pick=(titel,text,bild='')=>({titel,text,bild,info});
+ const pick=(titel,text,bild='')=>({titel,text,bild,info,...(unknown?{planOffen:true}:{})});
  const rest=(titel,text)=>({...pick(titel,text),pause:true});
  if(antwort==='stopp')return pick('Training aussetzen','Bei Schmerzen, Krankheit oder ungeklärten Beschwerden pausieren und fachlich abklären lassen.'+(art==='senior'?'':' Sprich mit einer erwachsenen Vertrauensperson.'));
  if(!antwort)return pick('Wie fühlst du dich?','Wähle deine Tagesform. Die Antwort bleibt in dieser Ansicht.');
@@ -485,11 +491,13 @@ function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateSt
  if(d.verlauf?.letzte_rpe>=8)return pick('Letzte Einheit war intensiv','Deine letzte Einschätzung lag bei mindestens 8 von 10. Prüfe, wie erholt du heute bist. Im Zweifel locker bleiben und mit dem Trainer abstimmen.');
  return {...pick('Locker bewegen','Wenn du regelmäßiges Laufen gewohnt bist und dein Trainingsplan es vorsieht, wähle eine vertraute kurze Runde in Gesprächstempo. Ein Spaziergang ist genauso möglich. Heute keine zusätzliche Distanzvorgabe.'),extra:true};
 }
+function svTeamdatum(datum){
+ return typeof datum==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(datum)&&Number.isFinite(Date.parse(datum))&&
+  new Date(datum).toISOString().slice(0,10)===datum;
+}
 function svTeamtage(d,heute){
  const start=Date.parse(heute);
- return (Array.isArray(d?.termine)?d.termine:[]).filter(t=>t&&!t.abgesagt&&['spiel','turnier','training'].includes(t.art)
-  &&typeof t.datum==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.datum)&&Number.isFinite(Date.parse(t.datum))
-  &&new Date(t.datum).toISOString().slice(0,10)===t.datum)
+ return (Array.isArray(d?.termine)?d.termine:[]).filter(t=>t&&!t.abgesagt&&!t.verlegt&&['spiel','turnier','training'].includes(t.art)&&svTeamdatum(t.datum))
   .map(t=>({art:t.art,datum:t.datum,abstand:(Date.parse(t.datum)-start)/86400000}))
   .sort((a,b)=>a.abstand-b.abstand||Number(a.art==='training')-Number(b.art==='training'));
 }
@@ -523,7 +531,7 @@ function svTerminUpdate(host,body,d,art,paint,uid){
    if(running()){msg.textContent='Laufansicht geöffnet. Termine bleiben unverändert.';return}
    if(error||!Array.isArray(data?.termine)||data.termine.some(t=>!t||typeof t.art!=='string'||typeof t.datum!=='string'||!Number.isFinite(Date.parse(t.datum))||new Date(t.datum).toISOString().slice(0,10)!==t.datum))throw Error();
    if(senior?(!data.darf||!data.plan||data.plan.id!==d.plan?.id):(!data.ok||data.mannschaft?.id!==art))throw Error();
-   const fresh={termineVeraltet:false,termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt}))};
+   const fresh={termineVeraltet:false,vortag:senior?null:data.vortag??null,termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt,verlegt:t?.verlegt}))};
    const tpl=document.createElement('template');tpl.innerHTML=svTeamwoche(fresh,art);
    body.querySelector('[data-week-list]').replaceWith(tpl.content.querySelector('[data-week-list]'));
    const view=Object.assign({},d,fresh);
@@ -796,6 +804,11 @@ const SV_TECHNIKBLICK=[
  'Bleibt der Ball beim Umkreisen ruhig liegen?',
  'In welche Richtung geht der Ball nach dem seitlichen Abschluss?'
 ];
+function svTechnikfrage(w,level){
+ if(w===6&&level===1)return 'Bleibt dein Oberkörper beim Armwechsel ruhig?';
+ if(w===6&&level===2)return 'Streckst du Arm und gegenüberliegendes Bein aus, ohne den Oberkörper zu verdrehen?';
+ return SV_TECHNIKBLICK[w-1];
+}
 // Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
 
 function svRumpfBilder(host,level){

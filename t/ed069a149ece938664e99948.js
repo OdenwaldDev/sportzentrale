@@ -684,6 +684,7 @@ function hzTagesform(home,uid){
   distance:['Strecke','km','Tagesstrecke aus deiner Gesundheits-App. Auch Wege außerhalb des Trainings zählen.'],
   energy:['Aktivenergie','kcal','Geschätzte Aktivkalorien des Tages, einschließlich anderer Aktivitäten.'],
   pulse:['Tagespuls','bpm','Durchschnitt der erfassten Pulswerte. Kein Live-Puls.'],
+  nutrition:['Nahrungsenergie','kcal','Summe der eingetragenen Kalorien. Einträge können fehlen. Die Zahl sagt nichts über die Qualität deiner Ernährung aus.'],
   weight:['Gewicht','kg','Tagesmittel der erfassten Gewichtswerte. Nur für dich sichtbar.']
  };
  for(const key of Object.keys(measures)){
@@ -691,7 +692,16 @@ function hzTagesform(home,uid){
   const b=document.createElement('button');
   b.type='button';b.className=key==='sleep'?'hz-read':'hz-'+key;
   b.textContent=measures[key][0];
-  b.onclick=()=>load(key,b);menu.append(b);
+  b.onclick=()=>load(key,b);
+  if(key==='nutrition'){
+   // An older Capacitor proxy can expose a function even when the native method is missing.
+   Promise.resolve().then(()=>os==='ios'
+    ?{nutrition:window.Capacitor.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='nutritionWeek'))}
+    :api.fitnessFeatures?.()).then(features=>{
+    if(features?.nutrition===true&&box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler)
+     menu.querySelector('.hz-extra')?.before(b);
+   }).catch(()=>{});
+  }else menu.append(b);
  }
  const extra=document.createElement('details');
  extra.className='hz-extra';
@@ -740,6 +750,8 @@ function hzTagesform(home,uid){
   const nav=document.createElement('div'),today=new Date();
   nav.className='hz-date';nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
   const [back,next]=nav.querySelectorAll('button');
+  const jump=document.createElement('button');
+  jump.type='button';jump.className='hz-prev-sleep';jump.hidden=true;
   let index=6;
   function show(i){
    if(i<0||i>6||!nav.isConnected||!active())return;
@@ -748,13 +760,22 @@ function hzTagesform(home,uid){
    nav.children[1].textContent=i===6?'Heute':i===5?'Gestern':date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
    rings.replaceChildren();
    summary.querySelectorAll('.hz-series').forEach(row=>{row.showDay(i);rings.append(row.dial(i))});
+   const sleep=summary.querySelector('[data-measure="sleep"]');
+   const prior=sleep?.previousSleep?.(i);
+   jump.hidden=!Number.isInteger(prior);
+   jump.onclick=null;jump.textContent='';
+   if(!jump.hidden){
+    const recorded=new Date(today);recorded.setDate(recorded.getDate()+prior-6);
+    jump.textContent='Schlaf vom '+recorded.toLocaleDateString('de-DE',{day:'numeric',month:'short'})+' ansehen';
+    jump.onclick=()=>{show(prior);next.focus({preventScroll:true})};
+   }
    const details=summary.querySelector('.hz-baseline');
    if(details)details.hidden=i!==6;
   }
   back.onclick=()=>show(index-1);next.onclick=()=>show(index+1);
   const rings=document.createElement('div');rings.className='hz-ringe';
   const legend=document.createElement('small');legend.textContent='Ringfüllung im Vergleich zum höchsten eigenen Wert der letzten 7 Tage. Keine Leistungsnote.';
-  summary.prepend(nav,rings,legend);show(6);
+  summary.prepend(nav,rings,jump,legend);show(6);
   open.children[1].textContent='Deine Woche';
  }
  function addTrend(key,days){
@@ -772,6 +793,10 @@ function hzTagesform(home,uid){
    return hzRing(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],ok&&max>0?n/max:0,{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning});
   };
   row.className='hz-series';row.dataset.measure=key;
+  if(key==='sleep')row.previousSleep=i=>{
+   if(Number.isFinite(days[i]))return;
+   for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
+  };
   label.textContent=measures[key][0]+(key==='sleep'&&now.getHours()<12?' · vorläufig':'');
   value.textContent=format(latest);
   const description=[];
@@ -845,6 +870,33 @@ function hzTagesform(home,uid){
   stamp.textContent='7 Tage bis heute · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   summary.append(stamp);
  };
+ const weeklyKey='sv-weight-check-v1:'+uid;
+ const weekly=document.createElement('label'),weeklyOpt=document.createElement('input');
+ weekly.className='hz-morning';weeklyOpt.type='checkbox';
+ weekly.append(weeklyOpt,'Einmal pro Woche beim Öffnen an mein Gewicht erinnern. Nur auf diesem Gerät.');
+ const prompt=document.createElement('div');prompt.className='hz-weekly';prompt.hidden=true;
+ prompt.innerHTML='<span>Möchtest du diese Woche dein Gewicht prüfen?</span><button type="button">Werte ansehen</button><button type="button">Diese Woche nicht</button>';
+ const weekDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const nextCheck=()=>Date.parse(weekDay())+7*86400000;
+ function postpone(){
+  prompt.hidden=true;
+  try{localStorage.setItem(weeklyKey,String(nextCheck()))}catch{weeklyOpt.checked=false}
+ }
+ weeklyOpt.onchange=()=>{
+  if(weeklyOpt.checked&&active())postpone();
+  else{weeklyOpt.checked=false;prompt.hidden=true;try{localStorage.removeItem(weeklyKey)}catch{}}
+ };
+ prompt.querySelector("button").onclick=()=>{
+  if(!active())return;
+  postpone();screen('werte');load('weight',menu.querySelector('.hz-weight'));
+ };
+ prompt.lastElementChild.onclick=()=>{if(active())postpone()};
+ extra.append(weekly);panel.after(prompt);
+ try{
+  const due=Number(localStorage.getItem(weeklyKey));
+  weeklyOpt.checked=Number.isSafeInteger(due)&&due>0;
+  if(weeklyOpt.checked&&Date.parse(weekDay())>=due)prompt.hidden=false;
+ }catch{}
  const autoKey='sv-sleep-morning:'+uid;
  const option=document.createElement('label'),opt=document.createElement('input');
  option.className='hz-morning';opt.type='checkbox';
@@ -891,7 +943,7 @@ function hzTagesform(home,uid){
   personal();
   read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
    const zero=key==='distance'||key==='energy';
@@ -930,6 +982,10 @@ function hzTagesform(home,uid){
     out.querySelector('strong').textContent=Number.isFinite(days[i])?fmt(days[i]):'Keine Daten';
     const insight=out.querySelector('.hz-insight');
     if(!Number.isFinite(days[i]))insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    else if(key==='nutrition'){
+     const count=days.filter(Number.isFinite).length;
+     insight.textContent='Einträge an '+count+' von 7 Tagen. '+measures[key][2];
+    }
     else if(measures[key][2])insight.textContent=measures[key][2];
     else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
     else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';

@@ -16,7 +16,6 @@
     note.textContent=getan ? (getan===1?'Ein Satz ist gespeichert.':getan+' Sätze sind gespeichert.')+' Du kannst die Einheit jetzt abschließen.' : 'Frag dein Trainerteam nach dem neuen Plan.';
     h.querySelector('h2').after(note);
   }
-  const localPause=fwPauseLokal('load',d);
   if(wieder?.isConnected){
    if(!FW.restzeit)FW.restzeit=localPause;
    else if(localPause&&FW.restzeit.unit===localPause.unit&&FW.restzeit.last===localPause.last)
@@ -128,6 +127,36 @@ function fwSportCss(){return `<style>
  #fwHub .fw-zeitart [hidden]{display:none}
  #fwHub :is(.fw-zeitart,.fw-sportwahl) :focus-visible{outline:2px solid #fff;outline-offset:-3px}
  </style>`}
+function fwZeitStand(owner,now=Date.now()){
+ if(!owner)return null;
+ const key='fitinn-aktiv-v1:'+owner;
+ try{
+  const x=JSON.parse(localStorage.getItem(key));
+  if(!x)return null;
+  if(['Athletik','Laufband'].includes(x.sport)&&typeof x.warm==='boolean'&&
+   Number.isSafeInteger(x.phaseStart)&&x.phaseStart>0&&x.phaseStart<=now&&now-x.phaseStart<6*3600000&&
+   Number.isSafeInteger(x.total)&&x.total>=0&&x.total<=now-x.phaseStart&&
+   Number.isSafeInteger(x.warmMs)&&x.warmMs>=0&&x.warmMs<=x.total+(x.since===null?0:now-x.since)&&
+   (x.warmEnd===null||Number.isSafeInteger(x.warmEnd)&&x.warmEnd>=x.phaseStart&&x.warmEnd<=now)&&
+   (x.since===null?Number.isSafeInteger(x.pauseTime)&&x.pauseTime>=x.phaseStart&&x.pauseTime<=now:
+    Number.isSafeInteger(x.since)&&x.since>=x.phaseStart+x.total&&x.since<=now))return x;
+  localStorage.removeItem(key);
+ }catch{}
+ return null;
+}
+function fwWiederStart(owner,d){
+ if(!owner||owner!==SVU?.id||!d?.ok||!d.darf||FI.d!==d||fiJugend()||FW.demo||window.__svbcOut||
+    document.querySelector('#fwHub,dialog[open],#overlay.open')||typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return;
+ const x=fwZeitStand(owner);
+ if(!x)return;
+ if(d.teilnahme?.status!=='aktiv'){
+  if(x.sport==='Athletik'&&fiKursHeute(d))fwKursDirekt(owner,d);
+  return;
+ }
+ fwSitzungEnde();FW.owner=owner;FW.modus='plan';FW.wahl=fwWahl(owner)||{art:'buch'};
+ const h=fwHub();h.innerHTML=fwSportCss();
+ fwZeitart(h,x.sport,()=>FW.owner===owner&&owner===SVU?.id&&h.isConnected&&!window.__svbcOut,true,true,true);
+}
 function fwKursDirekt(owner,d){
  if(!owner||owner!==SVU?.id||fiJugend()||FI.d!==d||!fiKursHeute(d)||document.getElementById('fwHub')||FW.demo||window.__svbcOut)return false;
  fwSitzungEnde();FW.owner=owner;FW.modus='plan';FW.wahl=fwWahl(owner)||{art:'buch'};
@@ -156,15 +185,18 @@ function fwLast(host,valid,minutes=null,effort=null){
  duration.oninput=rating.onchange=update;
  host.append(box);update();
 }
-function fwZeitart(h,sport,valid,solo=false,aktiv=true){
+function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const run=sport==='Laufband',box=document.createElement('dialog');
  box.className='fw-zeitart';box.setAttribute('aria-labelledby','fwSportTitel');
  box.innerHTML=`<small>Fit-Inn</small><h2 id="fwSportTitel"></h2><strong role="timer" aria-label="Trainingszeit">00:00</strong>
  <p data-info>Nur die Zeit zwischen Start und Pause zählt. Lass diese Ansicht geöffnet.</p>
  <div data-result hidden>${run?'<label>Strecke laut Laufband in km (optional)<input inputmode="decimal" autocomplete="off" maxlength="7" placeholder="z. B. 3,5"></label><p data-pace role="status"></p>':''}
  <p data-diff></p>
+ <label data-wish-label>Beim nächsten Mal
+ <select data-wish style="display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:#25322f;color:#f5fff9;border:0;border-radius:12px;padding:8px;margin:6px 0 12px">
+ <option value="">Kein Vermerk</option><option value="easy">Ruhiger anfangen</option><option value="break">Mehr Pausen einplanen</option><option value="same">Tempo beibehalten</option></select></label>
  <button type="button" data-local>Auf diesem Gerät merken</button>
- <small data-localinfo role="status">Speichert Datum, Zeit und ggf. Strecke der letzten 12 Einheiten je Sportart lokal. Nur auf deinem eigenen Gerät nutzen.</small>
+ <small data-localinfo role="status">Speichert deinen optionalen Vermerk, Datum, Dauer, Start, Kurswechsel, Ende und ggf. Strecke für bis zu 12 Einheiten je Sportart lokal. Keine Pulswerte oder Kalorien. Nur auf deinem eigenen Gerät nutzen.</small>
  <p>Der Verein erhält nur den Trainingstag, wenn du ihn einträgst.</p>
  <button type="button" data-save>Trainingstag eintragen</button><p role="status" data-saved></p></div>
  <button type="button" data-main>Starten</button><button type="button" data-end hidden>Beenden</button>
@@ -174,7 +206,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  const get=s=>box.querySelector(s),timer=get('[role=timer]'),main=get('[data-main]'),end=get('[data-end]'),back=get('[data-close]'),info=get('[data-info]'),save=get('[data-save]'),status=get('[data-saved]');
  if(!aktiv)save.remove();
  get('h2').textContent=run?sport:'Athletikkurs mit Niklas';
- const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const day=()=>new Date(Date.now()).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
  const current=()=>valid()&&box.isConnected&&box.open;
  let since=null,total=0,task=null,startDay=null,finished=false;
  const fmt=s=>[...(s>=3600?[Math.floor(s/3600)]:[]),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -188,10 +220,36 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  };
  const describe=x=>x.day.split('-').reverse().join('.')+' · '+fmt(x.s)+
   (!run&&Number.isInteger(x.warm)&&x.warm>0&&x.warm<=x.s?' · Cardio '+fmt(x.warm)+' · Kurs '+fmt(x.s-x.warm):'')+(x.km?' · '+x.km.toLocaleString('de-DE')+' km':'');
+ let historyRead=null,historyOutput=null,historyButton=null;
+ function canRead(x){
+  const n=Date.now();
+  return Number.isSafeInteger(x.start)&&Number.isSafeInteger(x.stop)&&x.start>=n-86400000&&x.stop<=n&&
+   x.stop-x.start>=x.s*1000&&x.stop-x.start<=14400000&&
+   new Date(x.start).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})===x.day&&
+   (x.split===null||!run&&Number.isSafeInteger(x.split)&&x.split>x.start&&x.split<x.stop);
+ }
+ const wishes=new Map([['easy','Ruhiger anfangen'],['break','Mehr Pausen einplanen'],['same','Tempo beibehalten']]);
+ const wish=get('[data-wish]');
+ const nextHint=document.createElement('p');nextHint.hidden=true;nextHint.dataset.nextWish='';
+ info.after(nextHint);
  function renderLog(rows){
+  const next=wishes.get(rows[0]?.wish);
+  nextHint.hidden=finished||!next;
+  nextHint.textContent=next&&!finished?'Dein Vorsatz vom letzten Mal: '+next+'.':'';
   log.hidden=!rows.length;
   get('[data-log] summary').textContent='Letzte Einheit · '+(rows.length?fmt(rows[0].s):'');
-  get('[data-log] ol').replaceChildren(...rows.map(x=>{const li=document.createElement('li');li.textContent=describe(x);return li}));
+  get('[data-log] ol').replaceChildren(...rows.map(x=>{const li=document.createElement('li');li.textContent=describe(x)+(wishes.has(x.wish)?' · '+wishes.get(x.wish):'');
+   if(historyRead&&canRead(x)){
+    const b=document.createElement('button'),o=document.createElement('output');
+    b.type='button';b.textContent='Puls und Aktivenergie abrufen';o.setAttribute('role','status');
+    b.onclick=()=>{
+     if(!current()||!log.open||!b.isConnected)return;
+     if(!canRead(x)){resetMess();b.disabled=true;b.textContent='Abrufzeit abgelaufen';return}
+     historyRead(x,b,o);
+    };
+    li.append(b,o);
+   }
+   return li}));
  }
  const distance=()=>run?get('input').value.trim():'';
  const kmNow=()=>Number(distance().replace(',','.'));
@@ -212,9 +270,9 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
   }
   if(total>86400000){hint.textContent='Dauer über 24 Stunden. Bitte prüfe die Uhr.';return}
   try{
-   const rows=[{day:startDay,s:Math.floor(total/1000),km:kmNow()||null,...(!run&&(warm||warmEnd)?{warm:Math.floor((warm?total:warmMs)/1000)}:{})},...readLog()].slice(0,12);
+   const rows=[{...(wishes.has(wish.value)?{wish:wish.value}:{}),day:startDay,start:phaseStart,stop:finishTime,split:warmEnd,s:Math.floor(total/1000),km:kmNow()||null,...(!run&&(warm||warmEnd)?{warm:Math.floor((warm?total:warmMs)/1000)}:{})},...readLog()].slice(0,12);
    localStorage.setItem(storageKey,JSON.stringify(rows));renderLog(rows);
-   remember.disabled=true;remember.textContent='Auf diesem Gerät gespeichert';
+   wish.disabled=true;remember.disabled=true;remember.textContent='Auf diesem Gerät gespeichert';
    if(run)get('input').disabled=true;
    hint.textContent='Unter „Letzte Einheit“ kannst du den Verlauf löschen.';
   }catch{hint.textContent='Speichern nicht möglich. Prüfe den Gerätespeicher.'}
@@ -223,7 +281,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
   if(FW.demo||!current())return;
   if(clear.textContent==='Verlauf löschen'){clear.textContent='Verlauf wirklich löschen?';return}
   try{
-   localStorage.removeItem(storageKey);renderLog([]);log.open=false;get('[data-diff]').textContent='';
+   localStorage.removeItem(storageKey);resetMess();renderLog([]);log.open=false;get('[data-diff]').textContent='';
    clear.textContent='Verlauf löschen';remember.disabled=false;remember.textContent='Auf diesem Gerät merken';
    if(run)get('input').disabled=false;
    hint.textContent='Verlauf gelöscht. Erneutes Speichern behält bis zu 12 Einheiten mit Datum, Zeit und ggf. Strecke lokal.';
@@ -247,41 +305,60 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  }
  const sensor=window.Capacitor?.Plugins?.SVSteps,os=window.Capacitor?.getPlatform?.();
  const uid=FW.owner;
- let seq=0,expiry,syncTask,automatic,lastCheck=0;
+ const key='fitinn-aktiv-v1:'+uid;
+ function sichern(weg=false){
+  if(!uid||FW.demo||uid!==SVU?.id||uid!==FW.owner||!phaseStart)return;
+  try{
+   if(weg){if(fwZeitStand(uid)?.phaseStart===phaseStart)localStorage.removeItem(key);return}
+   localStorage.setItem(key,JSON.stringify({sport,phaseStart,total,since,pauseTime,warm,warmMs,warmEnd}));
+  }catch{info.textContent='Zwischenstand nicht verfügbar. Lass die App geöffnet.'}
+ }
+ let seq=0,expiry,syncTask,automatic,lastCheck=0,planSync=()=>{};
+ let parked=false;
  const mess=document.createElement('div');
  const resetMess=()=>{
   seq++;clearTimeout(expiry);
+  if(historyOutput)historyOutput.textContent='';
+  if(historyButton)historyButton.disabled=false;
+  historyOutput=historyButton=null;
   if(!mess.isConnected)return;
   mess.querySelector('output').textContent='';
   mess.querySelector('button').disabled=false;
  };
- if(!FW.demo&&(solo||FW.wahl?.art==='coach')&&sensor?.fitnessWeek&&['ios','android'].includes(os)){
+ if(!FW.demo&&((solo&&!wieder)||FW.wahl?.art==='coach')&&sensor?.fitnessWeek&&['ios','android'].includes(os)){
   mess.innerHTML='<label data-sync><input type="checkbox">Alle 5 Minuten bei geöffneter Ansicht abrufen</label><button type="button">Uhrwerte abrufen</button><output role="status"></output><small>Aus '+(os==='ios'?'Apple Health':'Health Connect')+' nach der Synchronisierung. Nur hier sichtbar.</small>';
   const source=os==='ios'?'Apple Health':'Health Connect';
   mess.querySelector('label').lastChild.textContent=source+' nutzen und alle 5 Minuten aktualisieren';
   mess.querySelector('small').textContent='Mit deiner Zustimmung liest die App Puls und Aktivenergie für diese Einheit bei geöffneter Ansicht. Nur du siehst die Werte. Ausschalten beendet den Abruf.';
   (run?main:kurs).before(mess);
   automatic=mess.querySelector('input');
+  planSync=()=>{
+   clearTimeout(syncTask);
+   if(!current()||!automatic.checked||finished||since===null||parked||document.hidden)return;
+   const left=lastCheck+300000-Date.now();
+   if(left<=0&&btn.disabled){syncTask=setTimeout(planSync,30000);return}
+   if(left<=0){lastCheck=Date.now();btn.click()}
+   syncTask=setTimeout(planSync,left>0?Math.min(left,300000):300000);
+  };
   automatic.onchange=()=>{
-   clearInterval(syncTask);resetMess();
-   if(!automatic.checked||!current())return;
-   lastCheck=Date.now();
-   const check=()=>{
-    if(!current()||!automatic.checked||finished||since===null||document.hidden||btn.disabled||Date.now()-lastCheck<300000)return;
-    lastCheck=Date.now();btn.click();
-   };
-   syncTask=setInterval(check,5000);
+   resetMess();lastCheck=Date.now();planSync();
   };
   const btn=mess.querySelector('button'),out=mess.querySelector('output');
   btn.hidden=true;
-  btn.onclick=async()=>{
-   if(!current()||btn.disabled||!phaseStart||document.hidden||(!solo&&FW.wahl?.art!=='coach'))return;
+  btn.onclick=()=>readWindow(null,btn,out);
+  historyRead=readWindow;
+  log.addEventListener('toggle',()=>{if(!log.open&&historyOutput)resetMess()});
+  async function readWindow(row,btn,out){
+   if(!current()||btn.disabled||(!row&&!phaseStart)||parked||document.hidden||((!solo||wieder)&&FW.wahl?.art!=='coach'))return;
    resetMess();
-   const id=seq,until=finishTime??Date.now();
-   const valid=()=>current()&&uid===SVU?.id&&id===seq&&!document.hidden&&(solo||FW.wahl?.art==='coach')&&!FW.demo;
+   if(row){historyOutput=out;historyButton=btn}
+   const id=seq,until=row?row.stop:finishTime??Date.now();
+   const begin=row?row.start:phaseStart,split=row?row.split:warmEnd;
+   const cardio=run||(row?row.warm===row.s:warm);
+   const valid=()=>current()&&uid===SVU?.id&&(!row||log.open&&btn.isConnected&&canRead(row))&&id===seq&&!parked&&!document.hidden&&((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
    btn.disabled=true;out.textContent='Werte werden abgerufen …';
-   expiry=setTimeout(()=>{if(valid()){resetMess();out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
-   const blocks=warmEnd?[['Cardio',phaseStart,warmEnd],['Kurs',warmEnd,until]]:[[warm||run?'Cardio':'Kurs',phaseStart,until]];
+   expiry=setTimeout(()=>{if(valid()){resetMess();if(row)historyOutput=out;out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
+   const blocks=split?[['Cardio',begin,split],['Kurs',split,until]]:[[cardio?'Cardio':'Kurs',begin,until]];
    const lines=[];
    for(const [name,start,stop] of blocks){
     if(!valid())return;
@@ -295,7 +372,14 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
       if(r?.fromMs!==fromMs||r?.toMs!==toMs)continue;
       const n=metric==='pulse'?r.meanBpm:r.kcal;
       if(Number.isFinite(n)&&n>0)values.push(metric==='pulse'?'Ø '+Math.round(n)+' bpm':'ca. '+Math.round(n)+' kcal');
-     }catch{if(!valid())return}
+     }catch(err){
+      if(!valid())return;
+      if(['HEALTH_ACCESS','HEALTH_ACCOUNT','HEALTH_WINDOW','UNIMPLEMENTED'].includes(err?.code)){
+       clearTimeout(expiry);automatic.checked=false;clearTimeout(syncTask);
+       out.textContent=fwZugriffHinweis(os,err,'Uhrwerte');btn.disabled=false;
+       expiry=setTimeout(resetMess,60000);return;
+      }
+     }
     }
     if(values.length===1)values.push(values[0].includes('bpm')?'Aktivenergie fehlt':'Puls fehlt');
     lines.push(name+' · '+(values.join(' · ')||'Keine Werte. Freigabe und Synchronisierung prüfen.'));
@@ -311,11 +395,23 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
   if(warm&&since!==null&&elapsed()>=600000)info.textContent='Aufgewärmt? Starte den Kurs, wenn Niklas loslegt.';
  };
  const track=()=>{
-  clearInterval(task);
-  if(current()&&since!==null&&!document.hidden){paint();task=setInterval(paint,250)}
+  planSync();clearInterval(task);
+  if(current()&&since!==null&&!parked&&!document.hidden){paint();task=setInterval(paint,250)}
  };
+ const park=()=>{
+  parked=true;
+  clearInterval(task);clearTimeout(syncTask);resetMess();
+ };
+ const resumePage=()=>{
+  if(!parked)return;
+  parked=false;track();
+ };
+ window.addEventListener('pagehide',park);
+ window.addEventListener('pageshow',resumePage);
  const clean=()=>{
-  clearInterval(syncTask);resetMess();document.removeEventListener('visibilitychange',resetMess);
+  window.removeEventListener('pagehide',park);
+  window.removeEventListener('pageshow',resumePage);
+  clearTimeout(syncTask);resetMess();document.removeEventListener('visibilitychange',resetMess);
   clearInterval(task);observer.disconnect();document.removeEventListener('visibilitychange',track);
   if(FW.displayStop===release&&release)fwDisplayAus();
   box.remove();if(solo&&h.isConnected&&FW.owner===uid)fwZu();
@@ -327,7 +423,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  const pause=()=>{
   pauseTime=Date.now();total=elapsed();since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
-  info.textContent='Pause · Die Uhr steht.';
+  info.textContent='Pause · Die Uhr steht.';sichern();
  };
  main.onclick=()=>{
   if(!current()||finished||['rest','stop'].includes(FW.modus))return;
@@ -335,7 +431,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
    if(elapsed()<1000){info.textContent='Cardio läuft. Tippe beim Wechsel auf Kurs starten.';return}
    warmMs=elapsed();warmEnd=Date.now();warm=false;resetMess();
    get('[data-split]').textContent='Cardio · '+fmt(Math.floor(warmMs/1000));
-   info.textContent='Kurs läuft';main.textContent='Pause';paint();return;
+   info.textContent='Kurs läuft';main.textContent='Pause';sichern();paint();return;
   }
   if(since!==null)return pause();
   phaseStart??=Date.now();
@@ -346,14 +442,14 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
   }
   startDay??=day();since=Date.now();track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
   info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent=warm?'Kurs starten':'Pause';back.textContent='Beenden';end.hidden=true;
-  if(warm)info.textContent='Cardio · 10 bis 15 Minuten';
+  if(warm)info.textContent='Cardio · 10 bis 15 Minuten';sichern();
  };
  end.onclick=()=>{
   if(!current()||finished)return;
   if(since!==null)pause();
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
-  finishTime=since===null&&pauseTime?pauseTime:Date.now();clearInterval(syncTask);resetMess();
-  finished=true;main.hidden=end.hidden=true;back.textContent='Schließen';
+  finishTime=since===null&&pauseTime?pauseTime:Date.now();clearTimeout(syncTask);resetMess();
+  finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
   if(!run){
    timer.textContent=fmt(Math.floor(total/1000));
    get('[data-split]').textContent=warmEnd?'Cardio '+fmt(Math.floor(warmMs/1000))+' · Kurs '+fmt(Math.floor((total-warmMs)/1000)):warm?'Nur Cardio':'Kurs';
@@ -376,7 +472,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
    mess.querySelector('small').textContent='Puls und Aktivenergie aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Nur hier sichtbar. Bei fehlenden Werten nach dem Synchronisieren erneut abrufen.';
    if(automatic.checked)mess.querySelector('button').click();
   }
-  info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;compare();
+  nextHint.hidden=true;info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;compare();
   if(!FW.demo)fwLast(get('[data-result]'),current,Math.round(total/60000));
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.'}
   back.focus({preventScroll:true});box.scrollTop=0;
@@ -384,7 +480,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
  const close=()=>{
   if(!finished&&since!==null){pause();return}
   if(!finished&&startDay&&back.textContent!=='Zeit wirklich verwerfen?'){back.textContent='Zeit wirklich verwerfen?';return}
-  box.close();clean();
+  sichern(true);box.close();clean();
  };
  box.oncancel=e=>{e.preventDefault();close()};
  back.onclick=()=>{if(since!==null){pause();end.click()}else close()};
@@ -409,8 +505,20 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true){
   }catch{if(current()){save.disabled=false;status.textContent='Eintrag nicht bestätigt. Bitte erneut versuchen.'}}
  };
  box.showModal();
+ const stand=!FW.demo&&fwZeitStand(uid);
+ if(stand&&stand.sport===sport){
+  ({phaseStart,total,since,pauseTime,warm,warmMs,warmEnd}=stand);
+  startDay=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  if(!run)get('[data-warm]').hidden=true;
+  if(warmMs)get('[data-split]').textContent='Cardio · '+fmt(Math.floor(warmMs/1000));
+  if(automatic)mess.querySelector('button').hidden=false;
+  main.textContent=since===null?'Fortsetzen':warm?'Kurs starten':'Pause';
+  back.textContent=since===null?'Verwerfen':'Beenden';end.hidden=since!==null;
+  info.textContent=since===null?'Pause · Die Uhr steht.':warm?'Cardio läuft':run?'Laufband läuft':'Kurs läuft';
+  paint();track();
+ }
  if(FW.demo){
-  remember.hidden=save.hidden=true;hint.textContent='Probelauf · keine Speicherung';save.previousElementSibling.hidden=true;
+  get('[data-wish-label]').hidden=true;remember.hidden=save.hidden=true;hint.textContent='Probelauf · keine Speicherung';save.previousElementSibling.hidden=true;
  }else if(current())try{renderLog(readLog())}catch{hint.textContent='Verlauf auf diesem Gerät nicht verfügbar.'}
 }
 function fwKurzprofil(h,check){
@@ -744,6 +852,11 @@ function fwPausenpuls(){
 function fwPauseHinweis(){ const m = document.querySelector('#fwHub #fwPh'); if(!m) return; fwPausenpuls(); const rest = Number(m.dataset.rest || 0);
   m.textContent = rest <= 0 ? 'Wenn du mehr Zeit brauchst, verlängere die Pause.' : FW.modus==='easy'?'Lass dir Zeit. Der Timer ist ein Vorschlag.':FW.wahl?.ton==='direkt'?'Pause. Erst bereit, dann weiter.':'Atme ruhig weiter.'; }
 // Nur nach lokaler Wahl. Die Satz-ID wird mit der frisch geladenen Einheit abgeglichen.
+function fwPaarfolgeGueltig(d,paare){
+ const n=d.plan?.paare?.length;
+ return Array.isArray(paare)&&paare.length>0&&paare.length<=n&&
+  new Set(paare).size===paare.length&&paare.every(i=>Number.isInteger(i)&&i>=0&&i<n);
+}
 function fwPauseLokal(action,d,stand){
  if(FW.demo)return null;
  const owner=FW.owner;
@@ -757,15 +870,33 @@ function fwPauseLokal(action,d,stand){
    const {end,day}=stand;
    const existing=fwPauseLokal('peek',d);
    if(existing&&existing.end>end)return existing;
-   localStorage.setItem(key,JSON.stringify({last,end,day}));return null;
+   const row={last,end,day};
+   if(stand.plan===d.plan?.id&&stand.paare?.length&&fwPaarfolgeGueltig(d,stand.paare)){
+    row.plan=stand.plan;row.paare=stand.paare;
+   }
+   localStorage.setItem(key,JSON.stringify(row));return null;
   }
   const row=JSON.parse(localStorage.getItem(key)||'null');
   if(!row)return null;
   if(action==='end'&&(row.last!==last||(stand&&row.end!==stand.end)))return null;
   if((action==='load'||action==='peek')&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
      row.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
-     Number.isSafeInteger(row.end)&&row.end>Date.now()&&row.end-Date.now()<=3600000){
-   return {owner,unit:d.einheit.id,count:d.saetze.length,last,day:row.day,end:row.end};
+     Number.isSafeInteger(row.end)&&row.end>0&&row.end-Date.now()<=3600000){
+   if(row.end<=Date.now()){
+    // Nach einem Neustart bleibt die Gerätewahl gültig, auch wenn die Pause vorbei ist.
+    if(action==='load'){
+     if(row.plan!=null&&row.plan===d.plan?.id&&row.paare?.length&&fwPaarfolgeGueltig(d,row.paare)){
+      FW.reihenfolge={owner,plan:row.plan,tag:row.day,paare:[...row.paare]};
+     }
+     localStorage.removeItem(key);
+    }
+    return null;
+   }
+   const saved={owner,unit:d.einheit.id,count:d.saetze.length,last,day:row.day,end:row.end};
+   if(row.plan!=null&&row.plan===d.plan?.id&&fwPaarfolgeGueltig(d,row.paare)){
+    saved.plan=row.plan;saved.paare=row.paare;
+   }
+   return saved;
   }
   if(action!=='peek')localStorage.removeItem(key);
  }catch{}

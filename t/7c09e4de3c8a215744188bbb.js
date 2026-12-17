@@ -195,8 +195,21 @@ async function jqStart(host,m,sid,previousView){
      'Zwei Rollen im kleinen Spiel tauschen. Wo bietet sich der Spieler öfter an und welche Aufgabe macht ihm Spaß?';
    advice.textContent='Idee für zwei kurze Spielrunden. '+hint+' Frag danach, was sich leichter angefühlt hat.';
  };
- form.addEventListener('change',suggest);
  if(current)for(const e of form.elements)if(e.name)e.value=current[e.name]||'';
+ if(ab){
+  const role=form.elements.namedItem('typ'),drafts=new Map();
+  let previous=role.value;
+  const fields=Array.from(form.elements).filter(el=>el.name&&el!==role);
+  role.addEventListener('change',()=>{
+   if(!valid()||previous===role.value)return;
+   drafts.set(previous,fields.map(el=>el.value));
+   previous=role.value;
+   const values=drafts.get(previous);
+   fields.forEach((el,i)=>{el.value=values?.[i]??''});
+   form.querySelector('[role=status]').textContent='Nur die ausgewählte Rolle wird gespeichert.';
+  });
+ }
+ form.addEventListener('change',suggest);
  suggest();
  form.onsubmit=async e=>{
  e.preventDefault();if(!valid())return;
@@ -375,6 +388,13 @@ function jqZettel(root,m,sid,d,valid){
     goal.textContent=row.ziel;
     question.textContent=m==='a'?'Frag nach einer Spielszene. Welche Entscheidung würde der Spieler heute anders treffen?':'Lass dir einen Versuch zeigen. Was gelingt dem Spieler heute leichter?';
     body.replaceChildren(date,goal,question);
+    if(Number.isInteger(row.kw)&&row.kw>=1&&row.kw<=52&&typeof SV_TECHNIKBLICK!=='undefined'&&SV_TECHNIKBLICK[row.kw-1]){
+     const cue=document.createElement('p');
+     cue.className='jq-technikfrage';
+     cue.textContent=SV_TECHNIKBLICK[row.kw-1];
+     question.textContent=m==='a'?'In welcher Spielsituation hat dir das geholfen?':'Zeig mir, was dir heute leichter fällt.';
+     question.before(cue);
+    }
    }catch{if(active())body.textContent='Ziel gerade nicht erreichbar. Zum erneuten Laden zu- und aufklappen.'}
   };
  }
@@ -555,12 +575,23 @@ function fwFigurStart(box, k, preview=false){
       if(bild.naturalWidth>=1.9*bild.naturalHeight){
         const group=document.createElement('div');
         group.className='fw-views';
+        const phases={
+          hexbar:['Hocke','Stand'],ausfallschritt:['Stand','Ausfallschritt'],
+          pogo:['Bodenkontakt','In der Luft'],landmine_press:['Hocke','Hochdrücken'],
+          landmine_rotation:['Mitte','Zur Seite'],kb_rudern:['Arm lang','Heranziehen'],
+          kb_swing:['Rückschwung','Vorschwung'],kabel_brust:['An der Brust','Vorstrecken'],
+          kabel_rotation:['Mitte','Drehung'],trx_klappmesser:['Stütz','Hüfte hoch'],
+          burpee_boden:['Stütz','Hocke'],burpee_box:['Absprung','Landung']
+        }[k]||['Position 1','Position 2'];
+        group.setAttribute('role','group');group.setAttribute('aria-label','Bewegungsphasen');
+        detail.alt=phases.join(' und ');
         function display(i){
+          detail.alt=i?phases[i-1]:phases.join(' und ');
           [...group.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
           stage.dataset.pos=String(i);
           stage.scrollLeft=i===2?stage.scrollWidth:0;
         }
-        ['Beide','Position 1','Position 2'].forEach((text,i)=>{
+        ['Beide',...phases].forEach((text,i)=>{
           const b=document.createElement('button');
           b.type='button';b.textContent=text;
           b.setAttribute('aria-pressed',String(i===0));
@@ -648,8 +679,8 @@ function fwFigurStart(box, k, preview=false){
                   stop();front.hidden=!j;detail.hidden=!!j;hint.hidden=!j;
                   if(controls)controls.hidden=!!j;
                   [...angle.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-                  group.children[1].textContent=j?'Rechts vorn':'Position 1';
-                  group.children[2].textContent=j?'Links vorn':'Position 2';
+                  group.children[1].textContent=j?'Rechts vorn':phases[0];
+                  group.children[2].textContent=j?'Links vorn':phases[1];
                   display(0);
                 };
               });
@@ -711,6 +742,10 @@ function fwEmpfehlung(d,u,satz=1){
   return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
    text:'Wie schwer der letzte Satz war, ist offen. Wähle dein Gewicht neu.'};
  }
+ if(!today.length&&ref?.fertig===false&&FW.wahl?.art==='coach'){
+  return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
+   text:'Die letzte Einheit blieb offen. '+(u.kg?'Wähle dein Gewicht für heute.':'Wähle deine Wiederholungen für heute.')};
+ }
  const note=FW.wahl?.locker?.[u.k]===true;
  if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
@@ -735,7 +770,8 @@ function fwLockerGrund(d){
 function fwReserveMoeglich(d){
  if(fwLockerGrund(d)||fwSchwerAktuell(d).length)return false;
  if(!Array.isArray(d?.termine)||d.termineVeraltet||typeof svTageslage!=='function')return false;
- return !svTageslage(d,'senior','fit','offen','frei').pause;
+ const day=svTageslage(d,'senior','fit','offen','frei');
+ return !day.pause&&!day.planOffen;
 }
 // Nur in dieser App-Sitzung, unabhängig von der Dauer der Pause.
 function fwSchwerAktuell(d,entries=FW.schwer){
@@ -915,7 +951,10 @@ function fwSchlafTage(data,now=new Date()){
 async function fwGeraeteLesen(uid,valid,read,metric=''){
  const check=async()=>{
   if(!valid())throw Error('Beendet');
-  const result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'});
+  let result;
+  // Eine unterbrochene Kontoprüfung muss auch bereits gelesene Teilwerte verwerfen.
+  try{result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'})}
+  catch{result=null}
   if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
  await check();
@@ -1703,6 +1742,8 @@ async function fwStart(dayChoice,kabine=false){
       if(!['rest','stop'].includes(FW.modus))FW.modus='easy';
     }
   }
+  const localPause=fwPauseLokal('load',d);
+  if(!FW.restzeit&&localPause)FW.restzeit=localPause;
   const pending=FW.restzeit;
   if(pending?.owner===who&&pending.unit===d.einheit?.id&&!d.einheit.fertig&&pending.end>Date.now()&&
      pending.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&

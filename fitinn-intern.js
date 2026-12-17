@@ -425,6 +425,7 @@ async function fiKarten(neu){
   const owner=SVU?.id;
   const d = await fiLaden(neu); if(owner!==SVU?.id||d!==FI.d)return;
   if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
+  if(typeof fwWiederStart==='function')fwWiederStart(owner,d);
   if(d.unterzeichner && !FI.l){
     let list=[];
     try{const {data}=await fiSb().rpc('fitinn_liste');list=data?.liste||[]}catch{}
