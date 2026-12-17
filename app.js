@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.337', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.338', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19203,6 +19203,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.338',v:'0.99.338',datum:'2026-12-17',titel:'Jugendleitung lädt Jugendtrainer ein',kurz:'Jugendleiter und Stellvertreter können neue Jugendtrainer für ihre Teams selbst einladen.',punkte:[{t:'Die Trainer laden danach die Kinder ihrer Mannschaft ein, wie bisher mit Einwilligung der Eltern. Die Ansicht für die Jugendleitung folgt.'}]},
   {id:'0.99.337',v:'0.99.337',datum:'2026-12-17',titel:'Leitung ordnet Trainerteams zu',kurz:'Die Leitung eines Bereichs kann das Trainerteam ihrer Mannschaften selbst eintragen.',punkte:[{t:'Jugendleitung für die Jugendteams, Seniorenleitung für Erste, Zweite und SOMA. Die Ansicht dafür folgt.'}]},
   {id:'0.99.336',v:'0.99.336',datum:'2026-12-16',titel:'Besser lesbar im hellen Modus',kurz:'Die Angaben zum ausgewählten Spieltag und deine Zusage sind deutlicher.',punkte:[{t:'Im Helferplan erkennst du auch bei Tageslicht, wie viele Aufgaben noch frei sind.'}]},
   {id:'0.99.335',v:'0.99.335',datum:'2026-12-16',titel:'Dein Satz im Fit-Inn',kurz:'Du siehst das aktuelle Übungspaar und kannst deine zuletzt erfassten Werte direkt bestätigen.',punkte:[{t:'Den Vorschlag für heute übernimmst du mit einem Tipp. Auch nach Ablauf kannst du die Pause verlängern.'},{t:'Im Helferplan springst du direkt zur ersten freien Aufgabe. Jugendtermine und die Elternansicht sind auf dem Handy übersichtlicher.'}]},
