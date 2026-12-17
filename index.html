@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.366">
+<meta name="app-build" content="beta-0.99.367">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -1718,6 +1718,15 @@ body.onb-open{overflow:hidden;}
 .sp-sheet>span{font-size:22px;} .sp-sheet div{flex:1;min-width:0;} .sp-sheet b{display:block;font-size:14.5px;} .sp-sheet small{color:var(--ink2,#a2acbf);font-size:12px;}
 .sp-sheet em{font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;} .sp-sheet i{font-style:normal;font-size:20px;color:var(--ink3,#687288);}
 .trai-steps{margin:12px 0 4px 18px;font-size:13.5px;line-height:1.6;color:var(--ink2,#a2acbf);} .trai-steps b{color:var(--ink,#eef2f8);} .trai-steps code{font-size:12.5px;padding:1px 6px;border-radius:6px;background:var(--surface3,#182033);color:#fde68a;}
+
+.kb-hinweise{margin:12px 0;padding:4px 16px;background:#1b2422;color:#f4f8f6;border-radius:16px;overflow-wrap:anywhere;color-scheme:dark;min-width:0}
+.kb-hinweise summary,.kb-hinweise label{min-height:48px;align-content:center;cursor:pointer;font:600 16px/1.35 system-ui}
+.kb-hinweise label{display:flex;align-items:center;gap:12px}
+.kb-hinweise input[type=checkbox]{width:22px;height:22px;accent-color:#c7dfbb;flex:none}
+.kb-hinweise p{font:400 15px/1.45 system-ui;color:#d4dfd8;margin:4px 0 12px}
+.kb-hinweise select,.kb-hinweise button{width:100%;min-width:0;min-height:48px;font-size:16px;margin:4px 0 10px;border:0;border-radius:12px;padding:10px;box-sizing:border-box;color:#17241e;background:#c7dfbb}
+.kb-hinweise select,.kb-hinweise button.kb-back{color:#f4f8f6;background:#303e39}
+.kb-hinweise button:disabled{opacity:.6}
 
 /* ===================== SV/BSC Sportzentrale 4.0 ===================== */
 /* Seitenleiste: sichtbare, dezente Scrollbar statt versteckter Einträge */
@@ -4501,9 +4510,9 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.366", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.367", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=4e8b7d861289"></script>
-<script src="boot.js?v=fde85abc6af7"></script>
+<script src="boot.js?v=40871e56b1a2"></script>
 </body>
 </html>

@@ -133,9 +133,10 @@ function jkBewegung(k,d){
         head.textContent=title(q)+' · '+rows.length+(rows.length===1?' Lernzettel':' Lernzettel');
         group.append(head);sheet.append(group);
         const previous=quarters[index+1];
-        if(previous){
+        const ersterZeitraum=quarters.length===1&&q&&rows.some(r=>r.team===d.mannschaft.id);
+        if(previous||ersterZeitraum){
           const goals=document.createElement('details'),summary=document.createElement('summary');
-          goals.className='jk-vorher';summary.textContent='Meine Ziele aus '+title(previous);
+          goals.className='jk-vorher';summary.textContent=ersterZeitraum?'Wie läuft es mit meinem Ziel?':'Meine Ziele aus '+title(previous);
           goals.append(summary);
           const prompt=document.createElement('small');
           prompt.textContent=d.mannschaft.id==='a'?'In welcher Spielsituation hast du das Ziel selbst umgesetzt?':'Was klappt jetzt leichter? Denk an eine Szene aus dem Training.';
@@ -151,7 +152,11 @@ function jkBewegung(k,d){
           ];
           prompt.textContent+=' Deine Auswahl bleibt nur bis zum Zuklappen sichtbar und wird nicht gespeichert.';
           goals.append(prompt);
-          for(const text of new Set(periods.get(previous).map(r=>r.ziel))){
+          const blick=ersterZeitraum?rows.filter(r=>r.team===d.mannschaft.id):periods.get(previous);
+          if(ersterZeitraum)options.push(['Noch nicht ausprobiert',older?
+            'Nimm dir für das nächste Trainingsspiel eine Szene vor. Woran erkennst du, wann du dein Ziel ausprobieren kannst?':
+            'Zeig deinem Trainer dein Ziel vor der nächsten Einheit. Frag, bei welcher Übung du es ausprobieren kannst.']);
+          for(const text of new Set(blick.map(r=>r.ziel))){
             const goal=document.createElement('p'),choices=document.createElement('div'),tip=document.createElement('div');
             goal.textContent=text;choices.className='jk-rueckblick';choices.setAttribute('role','group');choices.setAttribute('aria-label',text);
             tip.className='jk-gespraech';tip.setAttribute('role','status');

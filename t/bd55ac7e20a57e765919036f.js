@@ -368,6 +368,91 @@ function kbSpielhinweis(p, modal){
   }
   laden(null);
 }
+async function kbHinweisKader(p,detail,offen){
+ if(p.team!=='1'||p.art!=='spiel'||p.event_id||!canTraining()||!svTabAllowed('kabine'))return;
+ const uid=SVU?.id,valid=()=>uid&&SVU?.id===uid&&offen()&&canTraining()&&svTabAllowed('kabine');
+ if(!valid())return;
+ const rpc=(name,args)=>SVB.sb.rpc('spielhinweis_'+name,args);
+ let games;
+ try{const r=await rpc('spiele',{p_poll:p.id});if(r.error)return;games=r.data}catch{return}
+ if(!valid()||!Array.isArray(games)||!games.length)return;
+ const box=document.createElement('details');
+ box.className='kb-hinweise';
+ box.innerHTML='<summary>Kader für Spielhinweise</summary><p>Nur ausgewählte Spieler mit Zusage und eigenen Erinnerungen kommen infrage. Speichern verschickt keine Nachricht.</p><select aria-label="Spiel wählen"><option value="">Spiel wählen</option></select><div></div><p role="status"></p>';
+ const select=box.querySelector('select'),list=box.querySelector('div'),status=box.querySelector('[role=status]');
+ for(const g of games)select.add(new Option(g.zeit+' · '+g.heim+' gegen '+g.gast,g.id));
+ detail.before(box);
+ let seq=0;
+ async function load(){
+  const n=++seq,id=select.value;
+  list.replaceChildren();status.textContent='';
+  if(!id||!valid())return;
+  const current=()=>n===seq&&valid()&&box.isConnected&&id===select.value;
+  status.textContent='Kader wird geladen …';
+  try{
+   const {data:d,error}=await rpc('kader_lesen',{p_spiel:id});
+   if(!current())return;
+   if(error||!d||(d.poll&&d.poll!==p.id))throw Error();
+   const poll=d.abstimmungen.find(x=>x.id===p.id);
+   const names=new Map(p.teilnehmer.map(x=>[x.id,x.name]));
+   const selected=new Set(d.spieler);
+   const players=(poll?.spieler||[]).filter(x=>names.get(x));
+   const stale=d.verlegt||d.spieler.some(x=>!players.includes(x));
+   status.textContent=stale?'Termin oder Teilnehmer geändert. Prüfe die Auswahl erneut.':!poll?'Diese Abstimmung passt nicht mehr zum Termin.':'';
+   const g=games.find(x=>x.id===id),match=document.createElement('p');
+   match.textContent=g.heim+' gegen '+g.gast+' · '+g.datum.split('-').reverse().join('.')+' · '+g.zeit+' Uhr';
+   list.append(match);
+   const checks=[];
+   for(const key of players){
+    const row=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.value=key;input.checked=selected.has(key);
+    row.append(input,document.createTextNode(names.get(key)));list.append(row);checks.push(input);
+   }
+   const save=document.createElement('button'),remove=document.createElement('button');
+   save.type=remove.type='button';remove.className='kb-back';
+   remove.textContent='Auswahl zurücknehmen';remove.hidden=!d.revision;
+   let busy=false;
+   const picks=()=>checks.filter(c=>c.checked).map(c=>c.value);
+   function count(){
+    const total=picks().length;
+    save.textContent=total+' ausgewählt · Speichern';save.disabled=!total||busy;
+    remove.textContent='Auswahl zurücknehmen';status.textContent='';
+   }
+   for(const c of checks)c.onchange=count;
+   async function write(ids){
+    if(!current()||busy)return;
+    busy=true;select.disabled=true;list.inert=true;status.textContent='Wird gespeichert …';
+    try{
+     const r=await rpc('kader_setzen',{p_spiel:id,p_poll:p.id,p_stand:d.stand,p_revision:d.revision,p_spieler:ids});
+     if(!current())return;
+     if(r.error||!r.data?.ok)throw Error();
+     d.revision=r.data.revision;remove.hidden=!d.revision;
+     if(!ids.length)for(const c of checks)c.checked=false;
+     busy=false;count();status.textContent=ids.length?'Auswahl gespeichert.':'Auswahl zurückgenommen.';
+    }catch{if(current())retry()}
+    finally{if(current()){busy=false;select.disabled=false;list.inert=false}}
+   }
+   save.onclick=()=>{if(picks().length)write(picks())};
+   remove.onclick=()=>{
+    if(remove.textContent==='Wirklich zurücknehmen?')write([]);
+    else remove.textContent='Wirklich zurücknehmen?';
+   };
+   const note=status.textContent;count();status.textContent=note;
+   if(players.length)list.append(save);
+   if(!players.length&&!note)status.textContent='Keine passenden Spieler in dieser Abstimmung.';
+   list.append(remove);
+  }catch{if(current())retry()}
+  function retry(){
+   const b=document.createElement('button');b.type='button';b.className='kb-back';
+   b.textContent='Neu laden';b.onclick=load;list.replaceChildren(b);
+   status.textContent='Stand nicht bestätigt. Bitte neu laden.';
+  }
+ }
+ select.onchange=load;
+ const linked=games.find(x=>x.zugeordnet);
+ if(linked){select.value=linked.id;box.ontoggle=()=>{if(box.open&&!seq)load()}}
+}
+
 function kbPollDetail(id,direkt){
   const p=KB.polls.find(x=>x.id===id); if(!p)return;
   const modal=svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('users')}</div><div><h2 style="margin:0">${svEsc(p.titel)}</h2><div class="msub">${kbWd(p.datum)}${p.zeit?' · '+svEsc(p.zeit):''}${p.ort?' · '+svEsc(p.ort):''}</div></div></div><div id="kbDet"></div>`);
@@ -375,6 +460,7 @@ function kbPollDetail(id,direkt){
   const E=modal.querySelector('#kbDet');
   const offen=()=>E.isConnected && E.closest('#overlay.open') && (!direkt ||
     (svCurTab()==='kabine' && KB.view==='abst' && mnCtx()===direkt.team && svTabAllowed('kabine') && direkt.darf()));
+  void kbHinweisKader(p,E,offen);
   const stimmen=()=>direkt ? direkt.votes : kbVotes(p);
   async function aendern(auftrag){
     if(E.inert || !offen()) return;

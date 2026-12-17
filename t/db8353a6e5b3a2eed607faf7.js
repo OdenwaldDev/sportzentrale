@@ -666,7 +666,19 @@ function hzTagesform(home,uid){
  box.clearDay=()=>{reset();choose(-1)};
  const demo=hzWerteBeispiel();
  box.querySelector('header').after(demo);
- if(!['ios','android'].includes(os)||!api?.fitnessWeek||typeof fwGeraeteLesen!=='function'){
+ const native=['ios','android'].includes(os);
+ const plugin=cap?.PluginHeaders?.find?.(h=>h.name==='SVSteps');
+ const supportsWeek=typeof api?.fitnessWeek==='function'&&
+  (!Array.isArray(plugin?.methods)||plugin.methods.some(m=>m.name==='fitnessWeek'));
+ if(!native||!supportsWeek||typeof fwGeraeteLesen!=='function'){
+  if(native&&!supportsWeek){
+   const connect=demo.querySelector('.hz-connect'),info=demo.lastElementChild;
+   connect.textContent='Update nötig';
+   connect.setAttribute('aria-expanded','false');
+   info.textContent=os==='ios'?
+    'Diese App-Version kann keine Trainingswerte aus Apple Health lesen. Prüfe in TestFlight oder im App Store, ob ein Update für SVBSC bereitsteht. Die Trainingszeit kannst du schon erfassen.':
+    'Diese App-Version kann keine Trainingswerte aus Health Connect lesen. Prüfe im Play Store, ob ein Update für SVBSC bereitsteht. Die Trainingszeit kannst du schon erfassen.';
+  }
 
   if(!home.querySelector('.hz-sync')){
    metrics.textContent='Tagescheck';
@@ -746,7 +758,7 @@ function hzTagesform(home,uid){
  clearOverview=()=>{
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();
  };
- function weekNav(){
+ function weekNav(comparisons,when){
   const nav=document.createElement('div'),today=new Date();
   nav.className='hz-date';nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
   const [back,next]=nav.querySelectorAll('button');
@@ -770,7 +782,14 @@ function hzTagesform(home,uid){
     jump.onclick=()=>{show(prior);next.focus({preventScroll:true})};
    }
    const details=summary.querySelector('.hz-baseline');
-   if(details)details.hidden=i!==6;
+   if(details){
+    const lines=comparisons.map(({key,days})=>{
+     const text=fwVergleich(days,key,when,i);
+     return text?'<strong>'+measures[key][0]+'</strong>'+text:'';
+    }).join('');
+    details.hidden=!lines;
+    details.innerHTML='<summary>'+nav.children[1].textContent+' im Vergleich</summary>'+lines;
+   }
   }
   back.onclick=()=>show(index-1);next.onclick=()=>show(index+1);
   const rings=document.createElement('div');rings.className='hz-ringe';
@@ -843,7 +862,7 @@ function hzTagesform(home,uid){
     const days=key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
     if(days?.some(Number.isFinite))hasReadings=true;
     addTrend(key,days||Array(7).fill(null));
-    if(key!=='energy')comparisons.push('<strong>'+measures[key][0]+'</strong>'+fwVergleich(days||[],key,when));
+    if(key!=='energy')comparisons.push({key,days:days||[]});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(err){
     if(!valid())return;
@@ -863,10 +882,9 @@ function hzTagesform(home,uid){
   }
   if(comparisons.length){
    const details=document.createElement('details');details.className='hz-baseline';
-   details.innerHTML='<summary>Heute im Vergleich</summary>'+comparisons.join('');
    summary.append(details);
   }
-  weekNav();
+  weekNav(comparisons,when);
   stamp.textContent='7 Tage bis heute · Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   summary.append(stamp);
  };

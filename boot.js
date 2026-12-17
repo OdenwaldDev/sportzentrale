@@ -181,7 +181,7 @@ function svNativUpdateStart(sv) {
   const neuer = (a, b) => /^\d+\.\d+\.\d+$/.test(a) &&
     a.localeCompare(b || '0.0.0', 'en', {numeric: true}) > 0;
   let bereit = false, aktiv = false, wechselt = false, wechselTimer, seit = 0;
-  let hinweis = false, fehlversuche = 0;
+  let nachpruefen = false, hinweis = false, fehlversuche = 0;
 
   function zeigeHinweis() {
     if (!hinweis || document.visibilityState !== 'visible') return;
@@ -196,7 +196,9 @@ function svNativUpdateStart(sv) {
   }
 
   async function uebernehmen() {
-    if (!bereit || aktiv || wechselt || document.visibilityState !== 'visible') return;
+    if (!bereit || wechselt || document.visibilityState !== 'visible') return;
+    // Mehrere Meldungen während eines laufenden Abrufs einmal nachholen.
+    if (aktiv) { nachpruefen = true; return; }
     aktiv = true;
     try {
       const paket = await updater.getNextBundle?.();
@@ -209,7 +211,11 @@ function svNativUpdateStart(sv) {
     } catch (_) {
       if (wechselt && ++fehlversuche < 3) wechselVormerken(3000);
       wechselt = false;
-    } finally { aktiv = false; }
+    } finally {
+      aktiv = false;
+      if (nachpruefen && !wechselt && !fehlversuche) wechselVormerken(0);
+      nachpruefen = false;
+    }
   }
 
   function beiRueckkehr() {

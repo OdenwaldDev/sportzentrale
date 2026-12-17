@@ -954,7 +954,8 @@ async function fwGeraeteLesen(uid,valid,read,metric=''){
   let result;
   // Eine unterbrochene Kontoprüfung muss auch bereits gelesene Teilwerte verwerfen.
   try{result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'})}
-  catch{result=null}
+  catch{throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true})}
+  if(result?.error && result.status===0)throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true});
   if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
  await check();
@@ -1024,21 +1025,21 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
  if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
 });
-function fwVergleich(days,key,now=new Date()){
- const sleep=key==='sleep',prior=days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
- const value=days[6];
- if(prior.length<4||!Number.isFinite(value)||value<=0)return '<p>Noch kein Vergleich. Heute und mindestens vier frühere Tage mit Daten werden benötigt.</p>';
+function fwVergleich(days,key,now=new Date(),index=6){
+ const sleep=key==='sleep',prior=days.slice(0,index).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+ const value=days[index],today=index===6;
+ if(prior.length<4||!Number.isFinite(value)||value<=0)return !today?'':'<p>Noch kein Vergleich. Heute und mindestens vier frühere Tage mit Daten werden benötigt.</p>';
  const median=(prior[Math.floor(prior.length/2)]+prior[Math.floor((prior.length-1)/2)])/2;
  const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
  if(!sleep){
   const delta=value-median;
-  return '<p>Ruhepuls · Median aus '+prior.length+' früheren Tagen: '+fmt(median)+' bpm. Heute bisher '+(Math.abs(delta)<0.05?'ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'.</p><p>Ein einzelner Wert erklärt die Ursache nicht.</p>';
+  return '<p>Ruhepuls · Median aus '+prior.length+' früheren Tagen: '+fmt(median)+' bpm. '+(today?'Heute bisher ':'An diesem Tag ')+(Math.abs(delta)<0.05?'ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'.</p><p>Ein einzelner Wert erklärt die Ursache nicht.</p>';
  }
  const minutes=Math.round(median*60),delta=Math.round(value*60)-minutes;
  const duration=n=>[n>=60?Math.floor(n/60)+' Std.':'',n%60?n%60+' Min.':''].filter(Boolean).join(' ')||'unter einer Minute';
  const baseline='Median aus '+prior.length+' früheren Schlafzeiträumen: '+duration(minutes).replace(/[.]$/,'')+'.';
- if(now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
- return '<p>'+baseline+' Zuletzt '+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
+ if(today&&now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
+ return '<p>'+baseline+(today?' Zuletzt ':' An diesem Tag ')+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
 }
 function fwZugriffHinweis(os,err,subject){
  const message=err?.message;
