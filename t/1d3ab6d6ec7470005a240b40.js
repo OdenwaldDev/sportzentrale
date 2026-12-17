@@ -121,6 +121,27 @@ function fwSportwahl(h,d,kabine){
  show(true);
 }
 
+function fwLast(host,valid,minutes=null,effort=null){
+ const box=document.createElement('details');box.className='fw-last';
+ box.innerHTML=`<summary>Persönliche Trainingslast</summary>
+ <p>Wie anstrengend war die ganze Einheit? Zähle Aufwärmen und Satzpausen mit, längere Unterbrechungen nicht.</p>
+ <label>Gesamtdauer in Minuten<input type="text" inputmode="numeric" autocomplete="off" maxlength="3"></label>
+ <label>Anstrengung<select><option value="">Auswählen</option>${Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+' von 10</option>').join('')}</select></label>
+ <output aria-live="polite"></output><p>Nur für deinen eigenen Vergleich. Die Rechnung bleibt in dieser Ansicht und bringt keine Zusatzpunkte.</p>`;
+ const duration=box.querySelector('input'),rating=box.querySelector('select'),out=box.querySelector('output');
+ if(Number.isInteger(minutes)&&minutes>0&&minutes<=999)duration.value=String(minutes);
+ if(Number.isInteger(effort)&&effort>=1&&effort<=10)rating.value=String(effort);
+ function update(){
+  const m=duration.value.trim(),r=Number(rating.value);
+  out.textContent='';
+  if(!valid()||!box.isConnected||!m)return;
+  if(!/^[1-9][0-9]{0,2}$/.test(m)){out.textContent='Gib ganze Minuten ein.';return}
+  if(!Number.isInteger(r)||r<1||r>10)return;
+  out.textContent=m+' Min. × '+r+' = '+(Number(m)*r).toLocaleString('de-DE')+' Belastungseinheiten';
+ }
+ duration.oninput=rating.onchange=update;
+ host.append(box);update();
+}
 function fwZeitart(h,sport,valid){
  const run=sport==='Laufband',box=document.createElement('dialog');
  box.className='fw-zeitart';box.setAttribute('aria-labelledby','fwSportTitel');
@@ -224,6 +245,7 @@ function fwZeitart(h,sport,valid){
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
   finished=true;main.hidden=end.hidden=true;back.textContent='Schließen';
   info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;compare();
+  if(!FW.demo)fwLast(get('[data-result]'),current,Math.round(total/60000));
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.'}
   back.focus();
  };
