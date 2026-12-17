@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.348',v:'0.99.348',datum:'2026-12-17',titel:'Deine Zeit im Fit-Inn',kurz:'Du kannst Laufband und Athletik auf deinem Gerät festhalten.',punkte:[{t:'Bei gleicher Strecke siehst du die Zeit vom letzten Lauf. Der Trainingstag im Verein bleibt ein eigener Eintrag.',r:'team'}]},
   {id:'0.99.347',v:'0.99.347',datum:'2026-12-17',titel:'Deine Woche im Vergleich',kurz:'Blättere in deinen Gerätewerten durch die letzten sieben Tage.',punkte:[{t:'Wenn genug Messungen vorliegen, kannst du Schlaf und Ruhepuls mit den Tagen davor vergleichen.',r:'team'}]},
   {id:'0.99.346',v:'0.99.346',datum:'2026-12-17',titel:'Dein Training im Fit-Inn',kurz:'Wähle Kraftplan, Laufband oder Athletik.',punkte:[{t:'Bei Laufband und Athletik kannst du die Zeit stoppen. Nur der bestätigte Trainingstag wird gespeichert.',r:'team'},{t:'Mit passender Geräteanbindung kannst du unter Gesundheit deine Woche abrufen.',r:'team'}]},
   {id:'0.99.345',v:'0.99.345',datum:'2026-12-17',titel:'Dein Foto im Team',kurz:'Du kannst dein Profilbild direkt beim Spielerstart ergänzen.',punkte:[{t:'Im Technikjahr zeigen dir Bildfolgen, wie du dich vor der Ballannahme umschaust oder den Ball seitlich mitnimmst.',r:'team'},{t:'Die Online-Leiste zeigt Fotos oder Initialen. Auf dem Startbildschirm siehst du das Vereinswappen mit beiden Ringen.',r:'team'}]},

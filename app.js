@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.347', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.348', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19310,6 +19310,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.348',v:'0.99.348',datum:'2026-12-17',titel:'Deine Zeit im Fit-Inn',kurz:'Du kannst Laufband und Athletik auf deinem Gerät festhalten.',punkte:[{t:'Bei gleicher Strecke siehst du die Zeit vom letzten Lauf. Der Trainingstag im Verein bleibt ein eigener Eintrag.',r:'team'}]},
   {id:'0.99.347',v:'0.99.347',datum:'2026-12-17',titel:'Deine Woche im Vergleich',kurz:'Blättere in deinen Gerätewerten durch die letzten sieben Tage.',punkte:[{t:'Wenn genug Messungen vorliegen, kannst du Schlaf und Ruhepuls mit den Tagen davor vergleichen.',r:'team'}]},
   {id:'0.99.346',v:'0.99.346',datum:'2026-12-17',titel:'Dein Training im Fit-Inn',kurz:'Wähle Kraftplan, Laufband oder Athletik.',punkte:[{t:'Bei Laufband und Athletik kannst du die Zeit stoppen. Nur der bestätigte Trainingstag wird gespeichert.',r:'team'},{t:'Mit passender Geräteanbindung kannst du unter Gesundheit deine Woche abrufen.',r:'team'}]},
   {id:'0.99.345',v:'0.99.345',datum:'2026-12-17',titel:'Dein Foto im Team',kurz:'Du kannst dein Profilbild direkt beim Spielerstart ergänzen.',punkte:[{t:'Im Technikjahr zeigen dir Bildfolgen, wie du dich vor der Ballannahme umschaust oder den Ball seitlich mitnimmst.',r:'team'},{t:'Die Online-Leiste zeigt Fotos oder Initialen. Auf dem Startbildschirm siehst du das Vereinswappen mit beiden Ringen.',r:'team'}]},
@@ -58032,6 +58033,10 @@ function fwSportwahl(h,d){
  #fwHub .fw-zeitart [role=timer]{display:block;font-variant-numeric:tabular-nums;font-weight:560;font-size:clamp(40px,11vw,62px);letter-spacing:-.045em;line-height:1.3;color:#dcedce}
  #fwHub .fw-zeitart :is(p,label){color:#ccd7d3;font-size:15px;line-height:1.44;text-wrap:pretty;margin:12px auto}
  #fwHub .fw-zeitart button,#fwHub .fw-zeitart input{display:block;font:inherit;font-size:16px;box-sizing:border-box;border:0;border-radius:16px;width:100%;margin:10px 0 0;padding:12px;min-height:50px;color:#f5f8f2;background:#323d39;text-align:center;font-weight:600}
+ #fwHub .fw-zeitart [data-localinfo]{display:block;text-transform:none;color:#c5d3cd;letter-spacing:0;font:400 14px/1.4 system-ui}
+ #fwHub .fw-zeitart [data-log] summary{cursor:pointer;min-height:44px;padding:12px 0;color:#c7dfbb}
+ #fwHub .fw-zeitart [data-log] ol{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+ #fwHub .fw-zeitart [data-log] li{padding:10px 0;border-bottom:1px solid #ffffff20}
  #fwHub .fw-zeitart button[data-close]{background:transparent}
  #fwHub .fw-zeitart [hidden]{display:none}
  #fwHub :is(.fw-zeitart,.fw-sportwahl) :focus-visible{outline:2px solid #fff;outline-offset:-3px}
@@ -58054,9 +58059,13 @@ function fwZeitart(h,sport,valid){
  box.innerHTML=`<small>Fit-Inn</small><h2 id="fwSportTitel"></h2><strong role="timer" aria-label="Trainingszeit">00:00</strong>
  <p data-info>Nur die Zeit zwischen Start und Pause zählt. Lass diese Ansicht geöffnet.</p>
  <div data-result hidden>${run?'<label>Strecke laut Laufband in km (optional)<input inputmode="decimal" autocomplete="off" maxlength="7" placeholder="z. B. 3,5"></label><p data-pace role="status"></p>':''}
- <p>Mit dem Eintrag vermerkst du nur den Trainingstag im Verein. Deine Messwerte bleiben in dieser Ansicht.</p>
+ <p data-diff></p>
+ <button type="button" data-local>Auf diesem Gerät merken</button>
+ <small data-localinfo role="status">Speichert Datum, Zeit und ggf. Strecke der letzten 12 Einheiten je Sportart lokal. Nur auf deinem eigenen Gerät nutzen.</small>
+ <p>Der Verein erhält nur den Trainingstag, wenn du ihn einträgst.</p>
  <button type="button" data-save>Trainingstag eintragen</button><p role="status" data-saved></p></div>
  <button type="button" data-main>Starten</button><button type="button" data-end hidden>Beenden</button>
+ <details data-log hidden><summary></summary><ol></ol><button type="button" data-clear>Verlauf löschen</button></details>
  <button type="button" data-close>Zurück</button>`;
  h.append(box);
  const get=s=>box.querySelector(s),timer=get('[role=timer]'),main=get('[data-main]'),end=get('[data-end]'),back=get('[data-close]'),info=get('[data-info]'),save=get('[data-save]'),status=get('[data-saved]');
@@ -58065,6 +58074,56 @@ function fwZeitart(h,sport,valid){
  const current=()=>valid()&&box.isConnected&&box.open;
  let since=null,total=0,task=null,startDay=null,finished=false;
  const fmt=s=>[...(s>=3600?[Math.floor(s/3600)]:[]),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
+ const storageKey='fitinn-zeit-v1:'+FW.owner+':'+(run?'run':'ath');
+ const log=get('[data-log]'),remember=get('[data-local]'),clear=get('[data-clear]'),hint=get('[data-localinfo]');
+ const readLog=()=>{
+  const rows=JSON.parse(localStorage.getItem(storageKey)||'[]');
+  if(!Array.isArray(rows)||rows.some(x=>!x||!Number.isInteger(x.s)||x.s<1||x.s>86400||
+   !/^\d{4}-\d\d-\d\d$/.test(x.day)||!(x.km===null||run&&Number.isFinite(x.km)&&x.km>0&&x.km<1000)))throw Error();
+  return rows.slice(0,12);
+ };
+ const describe=x=>x.day.split('-').reverse().join('.')+' · '+fmt(x.s)+(x.km?' · '+x.km.toLocaleString('de-DE')+' km':'');
+ function renderLog(rows){
+  log.hidden=!rows.length;
+  get('[data-log] summary').textContent='Letzte Einheit · '+(rows.length?fmt(rows[0].s):'');
+  get('[data-log] ol').replaceChildren(...rows.map(x=>{const li=document.createElement('li');li.textContent=describe(x);return li}));
+ }
+ const distance=()=>run?get('input').value.trim():'';
+ const kmNow=()=>Number(distance().replace(',','.'));
+ function compare(){
+  const target=get('[data-diff]');target.textContent='';
+  if(!finished||!current()||remember.disabled)return;
+  try{
+   const prev=readLog().find(x=>!run||kmNow()>0&&x.km===kmNow());
+   if(!prev)return;
+   const delta=Math.floor(total/1000)-prev.s;
+   target.textContent=(run?'Gleiche Strecke':'Letzte Einheit')+' am '+prev.day.split('-').reverse().join('.')+' · '+fmt(prev.s)+'. Heute '+(delta?fmt(Math.abs(delta))+(delta>0?' länger.':' kürzer.'):'gleich lang.');
+  }catch{}
+ }
+ remember.onclick=()=>{
+  if(!current()||!finished||remember.disabled)return;
+  if(distance()&&(!/^\d{1,3}([.,]\d{1,3})?$/.test(distance())||kmNow()<=0||Math.round(total/1000/kmNow())<1)){
+   hint.textContent='Prüfe die Strecke oder lass das Feld leer.';return;
+  }
+  if(total>86400000){hint.textContent='Dauer über 24 Stunden. Bitte prüfe die Uhr.';return}
+  try{
+   const rows=[{day:startDay,s:Math.floor(total/1000),km:kmNow()||null},...readLog()].slice(0,12);
+   localStorage.setItem(storageKey,JSON.stringify(rows));renderLog(rows);
+   remember.disabled=true;remember.textContent='Auf diesem Gerät gespeichert';
+   if(run)get('input').disabled=true;
+   hint.textContent='Unter „Letzte Einheit“ kannst du den Verlauf löschen.';
+  }catch{hint.textContent='Speichern nicht möglich. Prüfe den Gerätespeicher.'}
+ };
+ clear.onclick=()=>{
+  if(!current())return;
+  if(clear.textContent==='Verlauf löschen'){clear.textContent='Verlauf wirklich löschen?';return}
+  try{
+   localStorage.removeItem(storageKey);renderLog([]);log.open=false;get('[data-diff]').textContent='';
+   clear.textContent='Verlauf löschen';remember.disabled=false;remember.textContent='Auf diesem Gerät merken';
+   if(run)get('input').disabled=false;
+   hint.textContent='Verlauf gelöscht. Erneutes Speichern behält bis zu 12 Einheiten mit Datum, Zeit und ggf. Strecke lokal.';
+  }catch{clear.textContent='Löschen fehlgeschlagen'}
+ };
  const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
  const paint=()=>{timer.textContent=fmt(Math.floor(elapsed()/1000))};
  const track=()=>{
@@ -58096,7 +58155,7 @@ function fwZeitart(h,sport,valid){
   if(since!==null)pause();
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
   finished=true;main.hidden=end.hidden=true;back.textContent='Schließen';
-  info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;
+  info.textContent='Trainingszeit ohne Pausen';get('[data-result]').hidden=false;compare();
   if(startDay!==day()){save.hidden=true;status.textContent='Der Tag hat gewechselt. Prüfe deinen Trainingstag in der Übersicht.'}
   back.focus();
  };
@@ -58108,6 +58167,7 @@ function fwZeitart(h,sport,valid){
  box.oncancel=e=>{e.preventDefault();close()};
  back.onclick=()=>{if(since!==null){pause();end.click()}else close()};
  if(run)get('input').oninput=e=>{
+  compare();
   const raw=e.target.value.trim(),km=Number(raw.replace(',','.')),seconds=Math.round(total/1000/km);
   get('[data-pace]').textContent=!raw?'':/^\d{1,3}([.,]\d{1,3})?$/.test(raw)&&km>0&&seconds>=1?
    Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' min/km · '+(km*3600000/total).toLocaleString('de-DE',{maximumFractionDigits:1})+' km/h':'Prüfe die Strecke in Kilometern.';
@@ -58126,6 +58186,7 @@ function fwZeitart(h,sport,valid){
   }catch{if(current()){save.disabled=false;status.textContent='Eintrag nicht bestätigt. Bitte erneut versuchen.'}}
  };
  box.showModal();
+ if(current())try{renderLog(readLog())}catch{hint.textContent='Verlauf auf diesem Gerät nicht verfügbar.'}
 }
 function fwKurzprofil(h,check){
  const owner=FW.owner;
@@ -59506,7 +59567,7 @@ function fwVorlieben(h){
  const owner=FW.owner;
  slot.innerHTML='<summary>Meine Begleitung</summary>'+
  (FW.wahl?.art==='coach'?'<label>Ansprache<select><option value="ruhig">Ruhig</option><option value="direkt">Kurz und direkt</option></select></label><p>Was hat dir geholfen? Die letzte Auswahl bleibt nur auf diesem Gerät.</p><div class="fw-metriken"><button data-wunsch="pause">Mehr Pause</button><button data-wunsch="plan">Plan beibehalten</button><button data-wunsch="leicht">Weniger Belastung</button><button data-wunsch="beides">Locker mit mehr Pause</button></div><p data-wunsch-info role="status"></p>':'<p>Nur Trainingstagebuch aktiv.</p>')+
- '<button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
+ '<small>Beim Zurücksetzen wird auch der lokale Verlauf für Laufband und Athletik gelöscht.</small><button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
  const remember=document.createElement('label');
  remember.className='fw-pause-speichern';
  remember.innerHTML='<input type="checkbox" data-pause-speichern> Countdown nach Neustart fortsetzen';
@@ -59563,6 +59624,9 @@ function fwVorlieben(h){
  }
  slot.querySelector('[data-aus]').onclick=()=>{
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
+  try{
+   for(const kind of ['run','ath'])localStorage.removeItem('fitinn-zeit-v1:'+owner+':'+kind);
+  }catch{status.textContent='Der lokale Trainingsverlauf konnte nicht gelöscht werden.';return}
   if(!fwPauseLokal('delete')||!fwMerken(owner,null)){
    status.textContent='Nicht alles konnte auf diesem Gerät gelöscht werden. Bitte erneut auf „Wahl löschen“ tippen.';
    return;

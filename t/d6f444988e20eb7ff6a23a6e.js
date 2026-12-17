@@ -777,7 +777,7 @@ function fwVorlieben(h){
  const owner=FW.owner;
  slot.innerHTML='<summary>Meine Begleitung</summary>'+
  (FW.wahl?.art==='coach'?'<label>Ansprache<select><option value="ruhig">Ruhig</option><option value="direkt">Kurz und direkt</option></select></label><p>Was hat dir geholfen? Die letzte Auswahl bleibt nur auf diesem Gerät.</p><div class="fw-metriken"><button data-wunsch="pause">Mehr Pause</button><button data-wunsch="plan">Plan beibehalten</button><button data-wunsch="leicht">Weniger Belastung</button><button data-wunsch="beides">Locker mit mehr Pause</button></div><p data-wunsch-info role="status"></p>':'<p>Nur Trainingstagebuch aktiv.</p>')+
- '<button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
+ '<small>Beim Zurücksetzen wird auch der lokale Verlauf für Laufband und Athletik gelöscht.</small><button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
  const remember=document.createElement('label');
  remember.className='fw-pause-speichern';
  remember.innerHTML='<input type="checkbox" data-pause-speichern> Countdown nach Neustart fortsetzen';
@@ -834,6 +834,9 @@ function fwVorlieben(h){
  }
  slot.querySelector('[data-aus]').onclick=()=>{
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
+  try{
+   for(const kind of ['run','ath'])localStorage.removeItem('fitinn-zeit-v1:'+owner+':'+kind);
+  }catch{status.textContent='Der lokale Trainingsverlauf konnte nicht gelöscht werden.';return}
   if(!fwPauseLokal('delete')||!fwMerken(owner,null)){
    status.textContent='Nicht alles konnte auf diesem Gerät gelöscht werden. Bitte erneut auf „Wahl löschen“ tippen.';
    return;
