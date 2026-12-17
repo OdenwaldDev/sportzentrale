@@ -556,22 +556,6 @@ function hzPartnerIntro(){
  paint(begun);
  setTimeout(()=>box.remove(),reduce?500:570);
 }
-function hzWerteBeispiel(){
- const card=document.createElement('section');
- card.className='hz-muster';
- card.innerHTML='<aside><strong>Deine Woche</strong><small>Demo · Beispieldaten</small></aside><div></div>';
- for(const [label,value,color,week] of [
-  ['Schlaf','7 h 42','#abcafa',[61,74,68,85,80,74,77]],
-  ['Ruhepuls','56 bpm','#bfe2bb',[70,62,69,55,61,59,56]],
-  ['Aktivenergie','428 kcal','#ffac76',[40,64,35,84,55,32,63]]
- ]){
-  const item=document.createElement('div');
-  item.style.setProperty('--serie',color);
-  item.innerHTML='<small>'+label+'</small><strong>'+value+'</strong><div aria-hidden="true">'+week.map(h=>'<i style="height:'+h+'%"></i>').join('')+'</div>';
-  card.lastElementChild.append(item);
- }
- return card;
-}
 function hzTagesform(home,uid){
  const box=document.createElement('section');
  box.className='hz-form';
@@ -653,7 +637,7 @@ function hzTagesform(home,uid){
  const demo=hzWerteBeispiel();
  box.querySelector('header').after(demo);
  if(!['ios','android'].includes(os)||!api?.fitnessWeek||typeof fwGeraeteLesen!=='function'){
-  demo.insertAdjacentHTML('beforeend','<small>Eigene Werte in der SV/BSC-App mit Apple Health oder Health Connect verbinden.</small>');
+
   if(!home.querySelector('.hz-sync')){
    metrics.textContent='Tagescheck';
    metrics.onclick=check.onclick;
@@ -703,6 +687,9 @@ function hzTagesform(home,uid){
  open.firstChild.textContent=os==='ios'?'Apple Health':'Health Connect';
  const caption=()=>{open.children[1].textContent='Meine Daten abrufen';open.lastChild.textContent=(api.restingWeek?'Schlaf, Ruhepuls und Aktivenergie':'Schlaf und Aktivenergie')+' abrufen'};
  caption();demo.after(panel);
+ const connect=demo.querySelector('.hz-connect');
+ connect.setAttribute('aria-label','Jetzt verbinden mit '+open.firstChild.textContent);
+ connect.onclick=()=>{if(active()&&open.getAttribute('aria-expanded')==='false'){open.click();open.focus({preventScroll:true})}};
  clearOverview=()=>{
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();
  };
@@ -716,18 +703,26 @@ function hzTagesform(home,uid){
    index=i;back.disabled=i===0;next.disabled=i===6;
    const date=new Date(today);date.setDate(date.getDate()+i-6);
    nav.children[1].textContent=i===6?'Heute':i===5?'Gestern':date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
-   summary.querySelectorAll('.hz-series').forEach(row=>row.showDay(i));
+   rings.replaceChildren();
+   summary.querySelectorAll('.hz-series').forEach(row=>{row.showDay(i);rings.append(row.dial(i))});
    const details=summary.querySelector('.hz-baseline');
    if(details)details.hidden=i!==6;
   }
   back.onclick=()=>show(index-1);next.onclick=()=>show(index+1);
-  summary.prepend(nav);show(6);
+  const rings=document.createElement('div');rings.className='hz-ringe';
+  const legend=document.createElement('small');legend.textContent='Ringfüllung im Vergleich zum höchsten eigenen Wert der letzten 7 Tage. Keine Leistungsnote.';
+  summary.prepend(nav,rings,legend);show(6);
   open.children[1].textContent='Deine Woche';
  }
  function addTrend(key,days){
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days)||1;
   const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
+  row.dial=i=>{
+   const n=days[i],ok=Number.isFinite(n),minutes=Math.round(n*60);
+   const v=!ok?'·':key==='sleep'?Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'):Math.round(n).toLocaleString('de-DE');
+   return hzRing(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],ok?n/max:0,{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key]);
+  };
   row.className='hz-series';row.dataset.measure=key;
   label.textContent=measures[key][0]+(key==='sleep'&&now.getHours()<12?' · vorläufig':'');
   value.textContent=format(latest);
@@ -755,7 +750,7 @@ function hzTagesform(home,uid){
  };
  open.onclick=async()=>{
   const close=open.getAttribute('aria-expanded')==='true';
-  reset();if(close||!active())return;
+  reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
   expand();
   const id=++seq,valid=()=>seq===id&&active()&&['menü','werte'].includes(box.dataset.view);
   if(!valid()){clearOverview();return}
@@ -926,6 +921,45 @@ window.addEventListener('storage',e=>{
    if(again)again.parentElement.hidden=true;
  }
 });
+function hzRing(label,value,unit,fraction,color){
+ const dial=document.createElement('div'),c=document.createElement('canvas');
+ dial.className='hz-rund';c.width=c.height=420;c.setAttribute('aria-hidden','true');
+ const g=c.getContext('2d'),tau=2*Math.PI,start=-Math.PI/2;
+ const draw=k=>{
+  g.clearRect(0,0,420,420);g.save();g.translate(210,210);
+  const arc=(r,a,b,w,col)=>{
+   g.beginPath();g.strokeStyle=col;g.lineWidth=w;g.arc(0,0,r,a,b);g.stroke();
+  };
+  arc(184,0,tau,28,'#303a3e');
+  for(let i=0;i<60;i++)arc(151,start+i*tau/60,start+i*tau/60+.013,i%5?7:15,i%5?'#435055':'#859294');
+  if(fraction>0){
+   const end=start+tau*Math.min(1,fraction)*k;
+   g.lineCap='round';arc(184,start,end,28,color);
+   g.beginPath();g.fillStyle='#f9ffff';g.arc(184*Math.cos(end),184*Math.sin(end),7,0,tau);g.fill();
+  }
+  g.restore();
+ };
+ const startTime=performance.now();
+ const frame=t=>{if(!dial.isConnected)return;const x=Math.min(1,Math.max(0,(t-startTime)/520));draw(1-(1-x)**3);if(x<1)requestAnimationFrame(frame)};
+ draw(1);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(frame);
+ const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
+ number.textContent=value;suffix.textContent=unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
+ dial.append(c,number,caption);return dial;
+}
+function hzWerteBeispiel(){
+ const card=document.createElement('section');
+ card.className='hz-muster';
+ card.innerHTML='<aside><strong>Heute</strong><small aria-label="Demo · Beispieldaten">Demo</small></aside><div class="hz-ringe"></div>';
+ card.lastElementChild.append(hzRing('Schlaf','92','%',.92,'#a4baff'),hzRing('Erholung','84','%',.84,'#a1edb4'),hzRing('Belastung','12,6',' / 21',.6,'#54caff'));
+ const connect=document.createElement('button');
+ connect.type='button';connect.textContent='Jetzt verbinden';connect.className='hz-connect';
+ card.querySelector('aside').append(connect);
+ const info=document.createElement('small');info.hidden=true;
+ info.textContent='Öffne Gesundheit in der aktuellen SV/BSC-App auf deinem Handy. Dort kannst du Apple Health oder Health Connect freigeben. In der Superview sind nur Beispiele sichtbar.';
+ connect.onclick=()=>{info.hidden=!info.hidden;connect.setAttribute('aria-expanded',String(!info.hidden))};
+ card.append(info);
+ return card;
+}
 function hzVorschau(home,hello,kind){
   const u=typeof SVU!=='undefined'&&SVU;
   const old=hello.querySelector('.hz-super');

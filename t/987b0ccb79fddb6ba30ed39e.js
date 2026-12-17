@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.360',v:'0.99.360',datum:'2026-12-17',titel:'Gesundheit',kurz:'Über „Jetzt verbinden“ kannst du deine Werte auf dem Handy abrufen.',punkte:[{t:'Die Demo wird beim Abruf durch deine Messwerte ersetzt. Die Ringe vergleichen sie mit deiner Woche.',r:'team'}]},
   {id:'0.99.359',v:'0.99.359',datum:'2026-12-17',titel:'Gesundheit',kurz:'Krafttraining oder Cardio direkt über das Bild auswählen.',punkte:[{t:'Die Wochenansicht zeigt gekennzeichnete Beispiele, bis du eigene Werte abrufst.',r:'team'}]},
   {id:'0.99.358',v:'0.99.358',datum:'2026-12-17',titel:'Fit-Inn',kurz:'Wähle direkt zwischen Krafttraining, Laufband und Athletik.',punkte:[{t:'Angefangene Krafttrainings kannst du direkt fortsetzen.',r:'team'}]},
   {id:'0.99.357',v:'0.99.357',datum:'2026-12-17',titel:'Trainernotizen',kurz:'Neue Notizen sind zunächst nur für dich sichtbar.',punkte:[{t:'Wenn die Notiz schon geändert wurde, bleibt dein Entwurf offen.',r:'team'}]},
