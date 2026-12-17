@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.360', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.361', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19310,6 +19310,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.361',v:'0.99.361',datum:'2026-12-17',titel:'Eigene Messwerte',kurz:'Nach dem ersten Abruf bleiben die Beispiele in dieser Sitzung ausgeblendet.',punkte:[{t:'Mit „Werte abrufen“ öffnest du deine Übersicht wieder.',r:'team'}]},
   {id:'0.99.360',v:'0.99.360',datum:'2026-12-17',titel:'Gesundheit',kurz:'Über „Jetzt verbinden“ kannst du deine Werte auf dem Handy abrufen.',punkte:[{t:'Die Demo wird beim Abruf durch deine Messwerte ersetzt. Die Ringe vergleichen sie mit deiner Woche.',r:'team'}]},
   {id:'0.99.359',v:'0.99.359',datum:'2026-12-17',titel:'Gesundheit',kurz:'Krafttraining oder Cardio direkt über das Bild auswählen.',punkte:[{t:'Die Wochenansicht zeigt gekennzeichnete Beispiele, bis du eigene Werte abrufst.',r:'team'}]},
   {id:'0.99.358',v:'0.99.358',datum:'2026-12-17',titel:'Fit-Inn',kurz:'Wähle direkt zwischen Krafttraining, Laufband und Athletik.',punkte:[{t:'Angefangene Krafttrainings kannst du direkt fortsetzen.',r:'team'}]},
@@ -38107,6 +38108,19 @@ function hzTagesform(home,uid){
  caption();demo.after(panel);
  const connect=demo.querySelector('.hz-connect');
  connect.setAttribute('aria-label','Jetzt verbinden mit '+open.firstChild.textContent);
+ // Remember only the display choice for this tab, never samples or permission state.
+ const demoKey='sv-hide-health-example:'+uid;
+ function personal(){
+  if(demo.dataset.personal||SVU?.id!==uid||HZ.bereichUid!==uid||SVU.jugend_spieler||window.__svbcOut)return;
+  demo.dataset.personal='1';
+  demo.querySelector('.hz-ringe').remove();
+  demo.querySelector('aside small').remove();
+  demo.querySelector('aside strong').textContent=open.firstChild.textContent;
+  connect.textContent='Werte abrufen';
+  connect.setAttribute('aria-label','Werte abrufen mit '+open.firstChild.textContent);
+  try{sessionStorage.setItem(demoKey,'1')}catch{}
+ }
+ try{if(sessionStorage.getItem(demoKey)==='1'||localStorage.getItem('sv-sleep-morning:'+uid)==='1')personal()}catch{}
  connect.onclick=()=>{if(active()&&open.getAttribute('aria-expanded')==='false'){open.click();open.focus({preventScroll:true})}};
  clearOverview=()=>{
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();
@@ -38134,12 +38148,12 @@ function hzTagesform(home,uid){
  }
  function addTrend(key,days){
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
-  const now=new Date(),latest=days[6],max=Math.max(...days)||1;
+  const now=new Date(),latest=days[6],max=Math.max(...days.filter(Number.isFinite),0);
   const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
   row.dial=i=>{
    const n=days[i],ok=Number.isFinite(n),minutes=Math.round(n*60);
    const v=!ok?'·':key==='sleep'?Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'):Math.round(n).toLocaleString('de-DE');
-   return hzRing(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],ok?n/max:0,{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key]);
+   return hzRing(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],ok&&max>0?n/max:0,{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key]);
   };
   row.className='hz-series';row.dataset.measure=key;
   label.textContent=measures[key][0]+(key==='sleep'&&now.getHours()<12?' · vorläufig':'');
@@ -38148,7 +38162,7 @@ function hzTagesform(home,uid){
   days.forEach((v,i)=>{
    const date=new Date(now);date.setDate(date.getDate()+i-6);
    const dot=document.createElement('i');
-   if(Number.isFinite(v))dot.style.height=Math.max(2,Math.round(v/max*44))+'px';
+   if(Number.isFinite(v))dot.style.height=Math.max(2,Math.round(v/(max||1)*44))+'px';
    else dot.className='hz-gap';
    dot.style.animationDelay=i*35+'ms';
    graph.append(dot);
@@ -38172,6 +38186,7 @@ function hzTagesform(home,uid){
   expand();
   const id=++seq,valid=()=>seq===id&&active()&&['menü','werte'].includes(box.dataset.view);
   if(!valid()){clearOverview();return}
+  personal();
   const when=new Date(),cut=new Date(when);
   cut.setHours(when.getHours()<12?12:24,0,0,0);
   const end=Math.min(+cut,+when+900000);
@@ -38257,6 +38272,7 @@ function hzTagesform(home,uid){
   if(!single)extra.open=false;
   const id=++seq,valid=()=>seq===id&&active()&&(!single||extra.open);
   if(!valid())return;
+  personal();
   read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
   try{
    const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key}),key);
