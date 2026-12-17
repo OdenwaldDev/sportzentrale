@@ -1,0 +1,1524 @@
+    <label class="svt-cb sn-cb" ${s==='ich'?'hidden':''}><input type="checkbox" id="snBleibt" ${b ? 'checked' : ''}> <span>${team ? 'Auch künftige Trainer dieser Mannschaft sehen die Notiz' : 'Bleibt beim Spieler, auch für künftige Trainer'}</span></label>
+    <div class="btnrow"><button type="button" class="btn sm" id="snOk">${n ? 'Änderung speichern' : 'Notiz speichern'}</button>${n ? '<button type="button" class="btn sm ghost" id="snAb">Abbrechen</button>' : ''}</div></div>`;
+}
+async function snZeichnen(B, m, sid, ed){
+  if(!B) return; let d;
+  try{ d = await svtRpc('notizen_laden', { p_m:m, p_spieler:sid || null }); }catch(e){ B.innerHTML = '<p class="note">Notizen konnten nicht geladen werden.</p>'; return; }
+  if(!B.isConnected) return;
+  const L = d.notizen || [], edN = ed ? L.find(x => x.id === ed && x.meine) : null;
+  B.innerHTML = `<h4 class="svt-h4">Notizen${sid ? '' : ' zur Mannschaft'}</h4>
+    ${d.schreiben || edN ? snFormHtml(m, !sid, edN) : ''}
+    <div class="sn-liste">${L.map(n => snZeile(n, m)).join('') || `<p class="note">${d.schreiben ? 'Noch keine Notizen.' : 'Für dich sind hier keine Notizen freigegeben.'}</p>`}</div>
+    <p class="note sn-recht">Spieler und Eltern sehen Notizen nie. „Nur ich“ bleibt bei dir. Bitte sachlich bleiben und nichts zur Gesundheit notieren.</p>`;
+  if(sid&&!ed)jqStart(B,m,sid);
+  const F = B.querySelector('.sn-form');
+  if(F){ let s = edN ? edN.sicht : SN.sicht;
+    F.querySelectorAll('[data-sn-s]').forEach(k => k.onclick = () => { s = k.dataset.snS; F.querySelectorAll('[data-sn-s]').forEach(x => { x.classList.toggle('on', x === k); x.setAttribute('aria-checked', x === k); });
+      F.querySelector('.sn-cb').hidden=s==='ich'; F.querySelector('#snHin').textContent = s === 'bereich' ? 'Sieht das Trainerteam und die ' + snLeitungT(m) + '.' : SN_SICHT[s][1]; });
+    const ab = F.querySelector('#snAb'); if(ab) ab.onclick = () => snZeichnen(B, m, sid);
+    F.querySelector('#snOk').onclick = async () => { const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
+      if(!t){ kToast('Die Notiz ist leer.'); return; }
+      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
+        if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ kToast(String(e.message || e)); } }; }
+  B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => snZeichnen(B, m, sid, k.dataset.snEd));
+  B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
+    try{ await svtRpc('notiz_weg', { p_id:k.dataset.snWeg }); kToast('Notiz gelöscht'); snZeichnen(B, m, sid); }catch(e){ kToast(String(e.message || e)); } });
+}
+function snTeamBlatt(){ const m = SVT.team; if(!m) return;
+  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Notizen zur Mannschaft</h2><div class="msub">${snE((() => { try{ return svtM(m).name; }catch(e){ return m; } })())}</div></div></div><div class="sn-box" id="snTeam"><p class="note">Lade Notizen …</p></div>`);
+  snZeichnen(M.querySelector('#snTeam'), m, null);
+}
+// Akte des Spielers: Abschnitt Notizen unter der Akte
+if(typeof svtSpielerModal === 'function'){ const _sm157 = svtSpielerModal; svtSpielerModal = async function(sid){ const p = _sm157.apply(this, arguments);
+    try{ const M = document.getElementById('modal'), A = M && M.querySelector('#svtAkte');
+      if(A && !M.querySelector('#snBox')){ A.insertAdjacentHTML('afterend', '<div class="sn-box" id="snBox"><p class="note">Lade Notizen …</p></div>'); snZeichnen(M.querySelector('#snBox'), SVT.team, sid); } }catch(e){}
+    return p; }; }
+// Kader: Knopf „Notizen zur Mannschaft“
+if(typeof svtBody === 'function'){ const _sb157 = svtBody; svtBody = function(){ const r = _sb157.apply(this, arguments);
+    Promise.resolve(r).then(() => { try{ const P = document.getElementById('panel-teams'); if(!P || P.querySelector('#snTeamB') || !SVT.team || (SVT.view && SVT.view !== 'kader')) return;
+      const z = P.querySelector('#svtB') || P; z.insertAdjacentHTML('afterbegin', `<div class="sn-kopf"><button type="button" class="btn sm ghost" id="snTeamB">Notizen zur Mannschaft</button></div>`);
+      P.querySelector('#snTeamB').onclick = snTeamBlatt; jqStart(z,SVT.team,null); }catch(e){} });
+    return r; }; }
+
+const JQ_FRAGEN={
+ ball:'Wie nimmt das Kind den Ball für die nächste Aktion mit?',
+ blick:'Erkennt es vor der Ballannahme freie Räume und Mitspieler?',
+ duell:'Wie löst es ein Eins gegen eins mit oder ohne Ball?',
+ frei:'Bietet es sich nach dem Abspiel wieder an?',
+ team:'Wie unterstützt es andere nach einem Ballverlust?',
+ lernen:'Probiert es eine besprochene Lösung im Spiel aus?'
+};
+const JQ_TEXT={staerke:'Stärke mit konkreter Spielszene',rolle:'Welche Aufgabe und Position hatte das Kind?',stimme:'Was möchtest du als Nächstes lernen? Falls offen, Gespräch einplanen.',ziel:'Ein nächster Schritt im Training',versuch:'Welche Rolle probiert ihr wann aus? Woran erkennt ihr, ob sie passt?'};
+const JQ_TEMPO=Object.freeze({offen:'Nicht beobachtet',passend:'Wie vereinbart',dosiert:'Bewusst reduziert',wechselnd:'Wechselnd'});
+const JQ_STUFEN={offen:'Noch nicht beobachtet',begleitet:'Mit Hinweis',selbst:'Selbstständig',druck:'Auch unter Gegnerdruck'};
+async function jqStart(host,m,sid,previousView){
+ if(svtM(m)?.art!=='jugend')return;
+ const root=document.createElement('section');root.className='jq-profil';host.prepend(root);
+ const uid=SVU.id;
+ const valid=()=>root.isConnected&&SVU?.id===uid&&SVT.team===m;
+ async function render(bogen){
+ const d=await svtRpc('jq_profil',{p_m:m,p_s:sid,p_bogen:bogen||null});
+ if(!valid())return;
+ const q=x=>'Q'+Math.ceil(Number(x.slice(5,7))/3)+' '+x.slice(0,4);
+ const title=q(d.quartal)+' · bis '+snDat(d.bis);
+ if(!sid){
+ if(!d.trainer)return;
+ const left=Math.max(1,Math.ceil(((Date.parse(d.bis)-Date.parse(d.heute))/86400000+1)/7)||1);
+ const completed=Number.isInteger(d.wochenstand)&&d.wochenstand>=0?d.wochenstand:null;
+ const monday=Date.parse(d.heute)-((new Date(d.heute).getUTCDay()+6)%7)*86400000;
+ const weeks=1+Math.floor((Date.parse(d.bis)-monday)/604800000);
+ const target=completed===null?Math.ceil(d.offen/left):Math.ceil((d.offen+completed)/weeks);
+ const week=Math.max(0,target-(completed||0));
+ const rows=d.liste||[];
+ const resume=previousView?.uid===uid&&previousView.m===m&&previousView.q===d.quartal;
+ const deferred=new Set(resume?rows.filter(x=>previousView.deferred.has(x.id)).map(x=>x.id):[]);
+ let focus=resume?previousView.focus:'ball';
+ const topics={ball:'Erster Kontakt',blick:'Orientierung',duell:'Eins gegen eins',frei:'Anbieten',team:'Zusammenspiel',lernen:'Hinweise umsetzen'};
+ const days=Math.max(1,Math.floor((Date.parse(d.bis)-Date.parse(d.heute))/86400000)+1);
+ root.innerHTML='<details class="jq-plan"><summary>Entwicklung · '+d.offen+' offen · '+title+'</summary><div></div></details>';
+ const plan=root.querySelector('.jq-plan'),list=root.querySelector('.jq-plan>div');
+ plan.open=!!(resume&&previousView.open);
+ root.jqRefresh=()=>{
+  if(!valid())return;
+  const state={uid,m,q:d.quartal,deferred,focus,open:plan.open,cue:!!plan.querySelector(".jq-fokus")?.open};
+  root.remove();return jqStart(host,m,null,state);
+ };
+ if(d.offen){
+  const cue=document.createElement('details');cue.className='jq-fokus';
+  cue.innerHTML='<summary>Worauf achte ich heute?</summary><label>Schwerpunkt<select>'+
+    Object.entries(topics).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+
+    '</select></label><p></p><p></p><small>Beobachte eine konkrete Szene. Ein einzelner Versuch reicht für die Quartalsbewertung nicht aus.</small>';
+  const select=cue.querySelector('select');
+  const update=()=>{
+   if(!valid())return;
+   focus=select.value;
+   const [field,goal]=cue.querySelectorAll('p');
+   field.textContent='Feld · '+jqFragen(m,'feld')[focus];
+   goal.textContent='Tor · '+jqFragen(m,'tor')[focus];
+  };
+  select.value=focus;select.onchange=update;
+  cue.open=!!(resume&&previousView.cue);
+  list.before(cue);update();
+ }
+ function show(){
+  const todo=rows.filter(x=>!deferred.has(x.id));
+  const later=rows.filter(x=>deferred.has(x.id));
+  const row=(x,wait=false)=>'<div class="jq-person"><button type="button" data-id="'+snE(x.id)+'">'+snE(x.name)+'</button>'+
+   '<button type="button" data-move="'+snE(x.id)+'" aria-label="'+snE(x.name)+(wait?' wieder einplanen':' später beobachten')+'">'+(wait?'Zurück':'Später')+'</button></div>';
+  const n=Math.min(week,todo.length);
+  list.innerHTML=!d.offen?'<p>Du hast alle Bögen für dieses Quartal ausgefüllt.</p>':
+   (completed===null?'':'<p class="jq-wochenstand">Diese Woche · '+completed+' von '+target+' geplanten Bögen ausgefüllt</p>')+
+   '<p role="status">'+(!week?'Wochenziel erreicht. Die übrigen Bögen bleiben zugänglich.':n?(completed===null?(days<=7?'Bis Quartalsende beobachten · ':'In den nächsten sieben Tagen beobachten · '):'Diese Woche noch beobachten · ')+n:'Heute ist niemand mehr eingeplant.')+'</p>'+
+   '<p>Jede Trainerperson bewertet selbst. Zu wenig gesehen? „Später“ lässt den Bogen offen und gilt nur in dieser Ansicht.</p>'+
+   todo.slice(0,n).map(x=>row(x)).join('')+
+   (todo.length>n?'<details><summary>Danach · '+(todo.length-n)+'</summary>'+todo.slice(n).map(x=>row(x)).join('')+'</details>':'')+
+   (later.length?'<h4>Noch beobachten · '+later.length+'</h4>'+later.map(x=>row(x,true)).join(''):'');
+ }
+ show();
+ list.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn||!valid())return;
+  if(btn.dataset.id){svtSpielerModal(btn.dataset.id);return}
+  const x=rows.find(x=>String(x.id)===btn.dataset.move);
+  if(!x)return;
+  if(deferred.has(x.id))deferred.delete(x.id);else deferred.add(x.id);
+  show();
+  const next=list.querySelector(':scope > .jq-person [data-id]');
+  next?.focus({preventScroll:true});
+ };
+ return;
+ }
+ const attendance=()=>{
+  const t=d.training;
+  if(!t||![t.erfasst,t.dabei].every(n=>Number.isSafeInteger(n)&&n>=0)||t.dabei>t.erfasst)return '';
+  const total=Number.isSafeInteger(t.termine)&&t.termine>=t.erfasst?t.termine:null;
+  const breakdown=[t.spaet,t.abwesend].every(n=>Number.isSafeInteger(n)&&n>=0)&&t.spaet<=t.dabei&&t.abwesend+t.dabei===t.erfasst;
+  const missing=total===null?null:total-t.erfasst;
+  const graph=total&&breakdown?'<div class="jq-anteile" aria-hidden="true">'+[t.dabei,t.abwesend,missing].map((n,i)=>n?'<i data-art="'+i+'" style="flex:'+n+'"></i>':'').join('')+'</div>':'';
+  return '<section class="jq-teilnahme"><strong>Training im Quartal</strong>'+graph+'<p>'+
+   (t.erfasst?t.dabei+' von '+t.erfasst+' erfassten Terminen dabei':total===0?'Keine Teamtrainings bis heute':'Noch keine Teilnahme erfasst')+'</p>'+
+   (breakdown&&t.erfasst?'<small>Davon '+t.spaet+' verspätet dabei · '+t.abwesend+' abwesend</small>':'')+
+   (missing?'<p>'+missing+(missing===1?' Teamtermin ohne Eintrag':' Teamtermine ohne Eintrag')+' für diesen Spieler. Das zählt nicht als Abwesenheit.</p>':'')+'</section>';
+ };
+ const current=d.verlauf.find(x=>x.meins&&x.team===m&&x.bogen.quartal===d.quartal)?.bogen;
+ const ab=['a','b'].includes(m);
+ const select=(k,t,opts)=>'<label>'+t+'<select required name="'+k+'"><option value="">Bitte auswählen</option>'+Object.entries(opts).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select></label>';
+ const extra=ab?select('typ','Rolle',{feld:'Feld',tor:'Tor'})+select('kontext','Wo beobachtet?',{training:'Training',spiel:'Spiel',beides:'Training und Spiel'})+select('szenen','Grundlage',{eins:'Eine Szene',mehrere:'Mehrere Szenen'})+select('intensitaet','Wie hat der Spieler das vereinbarte Tempo umgesetzt?',JQ_TEMPO):'';
+ const field=(k,label)=>'<label>'+label+(JQ_FRAGEN[k]?'<select required name="'+k+'"><option value="">Bitte auswählen</option>'+Object.entries(JQ_STUFEN).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>':'<textarea required maxlength="300" rows="2" name="'+k+'"></textarea>')+'</label>';
+ root.innerHTML='<h3>'+(m==='a'?'U19 · Verantwortung im Spiel':m==='b'?'U17 · Eigene Lösungen finden':'Entwicklung')+'</h3>'+
+ attendance()+jqVergleich(d,m)+(d.trainer?'<details><summary>'+title+' · '+(current?'Bearbeiten':'Ausfüllen')+'</summary><p>Aktuelle Einschätzungen anderer Trainer siehst du erst nach deiner eigenen. Für Trainerteam und Jugendleitung, auch nach einem Teamwechsel. Keine Gesundheitsdaten. Private Notizen bleiben getrennt.</p><form autocomplete="off">'+extra+Object.entries({...jqFragen(m,current?.typ),...JQ_TEXT}).map(x=>field(...x)).join('')+'<button>Quartalsbogen speichern</button><p role="status"></p></form></details>':'')+
+ d.verlauf.map(({bogen:b,von,am,team:bTeam})=>'<details><summary>'+q(b.quartal)+' · '+snE(von)+' · '+snDat(am)+'</summary>'+(b.typ?'<p>'+snE(bTeam.toUpperCase())+' · '+(b.typ==='tor'?'Tor':'Feld')+' · '+snE(({spiel:'Spiel',training:'Training',beides:'Training und Spiel'})[b.kontext]||'')+' · Tempo '+snE(JQ_TEMPO[b.intensitaet]||JQ_TEMPO.offen)+'</p>':'')+Object.entries({...JQ_TEXT,...jqFragen(bTeam,b.typ)}).map(([k,t])=>'<p><small>'+t+'</small><br>'+snE(JQ_FRAGEN[k]?JQ_STUFEN[b[k]]:b[k])+'</p>').join('')+'</details>').join('');
+ jqZettel(root,m,sid,d,valid);
+ const form=root.querySelector('form');if(!form)return;
+ const advice=document.createElement('aside');
+ advice.setAttribute('aria-live','polite');
+ form.elements.namedItem('versuch').parentElement.before(advice);
+ const suggest=()=>{
+   const value=k=>form.elements.namedItem(k).value;
+   const safe=k=>['selbst','druck'].includes(value(k));
+   if(ab)for(const [k,t] of Object.entries(jqFragen(m,value('typ'))))form.elements.namedItem(k).parentElement.firstChild.textContent=t;
+   if(ab&&(!value('typ')||value('szenen')!=='mehrere')){
+     advice.textContent='Beobachte die bisherige Rolle in mehreren Szenen. Frag den Spieler, welche Aufgabe er ausprobieren möchte.';
+     return;
+   }
+   const hint=value('typ')==='tor'?'Ändert die Höhe der Abwehrlinie. Von wo kann der Torwart einen Rückpass sicher annehmen und weiterspielen?':safe('blick')&&safe('frei')?'Im Zentrum ausprobieren. Findet der Spieler vor dem Zuspiel eine offene Seite und danach eine Anschlussaktion?':
+     safe('duell')&&safe('ball')?'Auf dem Flügel ausprobieren. Wann entscheidet sich der Spieler für ein Dribbling, wann für den Pass?':
+     safe('team')&&safe('blick')?'Im Spielaufbau ausprobieren. Erkennt das Kind nach Ballgewinn eine freie Anspielstation?':
+     'Zwei Rollen im kleinen Spiel tauschen. Wo bietet sich der Spieler öfter an und welche Aufgabe macht ihm Spaß?';
+   advice.textContent='Idee für zwei kurze Spielrunden. '+hint+' Frag danach, was sich leichter angefühlt hat.';
+ };
+ form.addEventListener('change',suggest);
+ if(current)for(const e of form.elements)if(e.name)e.value=current[e.name]||'';
+ suggest();
+ form.onsubmit=async e=>{
+ e.preventDefault();if(!valid())return;
+ const btn=form.querySelector('button');btn.disabled=true;
+ try{
+ await render({...Object.fromEntries(new FormData(form)),quartal:d.quartal});
+ if(!valid())return;
+ kToast('Quartalsbogen gespeichert');
+ const old=document.querySelector('#panel-teams .jq-profil:has(.jq-plan)');
+ old?.jqRefresh?.();
+ }catch{btn.disabled=false;form.querySelector('[role=status]').textContent='Nicht gespeichert. Prüfe alle Felder, das Quartal und deine Verbindung.'}
+ };
+ }
+ try{await render()}catch{if(valid())root.textContent='Entwicklungsbogen derzeit nicht verfügbar.'}
+}
+
+function jqFragen(m,typ){
+ if(typ==='tor')return {
+  ball:'Wird der Rückpass in freien Raum mitgenommen?',
+  blick:'Wird vor dem Rückpass geprüft, wo Druck entsteht?',
+  duell:'Wird im Eins gegen eins der Winkel rechtzeitig verkürzt?',
+  frei:'Bietet sich der Torwart in einem offenen Passwinkel an?',
+  team:m==='a'?'Wie wird die letzte Linie bei Ballverlust organisiert?':'Wie wird ein freier Mitspieler angesprochen?',
+  lernen:'Wird die Ausgangsposition nach einem Hinweis angepasst?'};
+ if(m==='a')return {
+  ball:'Bereitet der erste Kontakt die nächste Aktion unter Druck vor?',
+  blick:'Wird vor der Annahme eine zweite Passoption erkannt?',
+  duell:'Passt die Wahl zwischen Stellen, Verzögern und Zugriff zur Absicherung?',
+  frei:'Entsteht nach dem Pass ein neuer Winkel für den dritten Spieler?',
+  team:'Wird nach Ballverlust abgesichert oder gemeinsam nachgesetzt?',
+  lernen:'Gelingt der vereinbarte Rollenwechsel bei verändertem Gegnerdruck?'};
+ if(m==='b')return {
+  ball:'Führt der erste Kontakt aus dem Druck?',
+  blick:'Schaut der Spieler vor dem Zuspiel in den freien Raum?',
+  duell:'Erkennt er, wann er ins Dribbling gehen oder abspielen kann?',
+  frei:'Zeigt er sich nach dem Abspiel wieder?',
+  team:'Hilft er nach Ballverlust dem nächsten Mitspieler?',
+  lernen:'Probiert er den besprochenen Lösungsweg in der nächsten Szene?'};
+ return JQ_FRAGEN;
+}
+function jqVergleich(d,m){
+ const own=d.verlauf.filter(x=>x.meins&&x.team===m&&x.bogen?.quartal<=d.quartal)
+  .sort((x,y)=>y.bogen.quartal.localeCompare(x.bogen.quartal));
+ const a=own[0]?.bogen;
+ if(!['a','b'].includes(m)||!['tor','feld'].includes(a?.typ)||!['spiel','training','beides'].includes(a.kontext))return '';
+ const same=x=>x.team===m&&x.bogen?.typ===a.typ&&x.bogen.kontext===a.kontext&&x.bogen.szenen==='mehrere';
+ const b=own.find(x=>same(x)&&x.bogen.quartal<a.quartal)?.bogen;
+ const names={ball:'Erster Kontakt',blick:'Orientierung',duell:'Duell',frei:'Anbieten',team:'Zusammenspiel',lernen:'Umsetzung'};
+ const keys=Object.keys(names),seen=v=>['begleitet','selbst','druck'].includes(v);
+ const several=a.szenen==='mehrere';
+ const compared=keys.filter(k=>several&&b&&seen(a[k])&&seen(b[k]));
+ const other=d.verlauf.filter(x=>!x.meins&&same(x)&&x.bogen.quartal===a.quartal);
+ const different=keys.filter(k=>several&&seen(a[k])&&other.some(x=>seen(x.bogen[k])&&x.bogen[k]!==a[k]));
+ const questions=jqFragen(m,a.typ);
+ const context={spiel:'Spiel',training:'Training',beides:'Training und Spiel'}[a.kontext];
+ const period=q=>'Q'+Math.ceil(Number(q.slice(5,7))/3)+' '+snE(q.slice(0,4));
+ // The last coaching goal may be newer than the last comparable rating.
+ const pending=a.quartal<d.quartal;
+ const previous=own.find(x=>x.bogen.quartal<d.quartal)?.bogen;
+ const question=m==='a'?'Welche Entscheidung hast du in der Szene getroffen? Was würdest du heute anders machen?':'Wann hat es zuletzt geklappt? Was hat dir dabei geholfen?';
+ const roleTrial=previous?.versuch&&d.trainer===true?'<details class="jq-rolle"><summary>Positionsversuch nachbesprechen</summary>'+
+  '<dl>'+[['Ausgangsrolle',previous.rolle],['Geplant in '+period(previous.quartal),previous.versuch],
+   ['Lernwunsch damals',previous.stimme],['Beobachtet in '+period(d.quartal),pending?null:a.rolle],
+   ['Lernwunsch heute',pending?null:a.stimme]].filter(([,v])=>v).map(([label,v])=>'<dt>'+label+'</dt><dd>'+snE(v)+'</dd>').join('')+'</dl>'+
+  '<p>'+(m==='a'?'Welche Aufgabe hat dir mehr Möglichkeiten eröffnet? Beschreib eine Situation, in der du dich anders entschieden hast.':'Wo bist du leichter ins Spiel gekommen? Zeig mir eine Szene, die dir Spaß gemacht hat.')+'</p>'+
+  (pending?'<small>Halte bei der Rolle fest, was ihr tatsächlich ausprobiert habt. Falls der Versuch noch offen ist, vermerke das dort.</small>':'')+'</details>':'';
+ const check=previous?.ziel&&d.trainer===true?'<section class="jq-zielblick"><small>Dein Ziel aus '+period(previous.quartal)+'</small>'+
+  '<strong>'+snE(previous.ziel)+'</strong>'+
+  (pending?'<p>Dein Bogen für '+period(d.quartal)+' ist noch offen. Beobachte das Ziel in mehreren Szenen.</p>':
+   '<p>Dein Bogen für '+period(d.quartal)+' liegt vor. Besprecht gemeinsam, was sich verändert hat.</p>')+
+  '<details><summary>Frage für das Gespräch</summary><p>'+question+'</p></details>'+roleTrial+'</section>':'';
+ // Only the signed-in coach's own observations in comparable settings.
+ const history=own.filter(same).filter((x,i,all)=>all.findIndex(y=>y.bogen.quartal===x.bogen.quartal)===i).reverse();
+ const tempoRows=history.filter(({bogen})=>['passend','dosiert','wechselnd'].includes(bogen.intensitaet));
+ const tempo=d.trainer===true&&tempoRows.length>=2?'<details class="jq-tempo"><summary>Vereinbartes Tempo im Verlauf</summary>'+
+  '<p>Deine Beobachtungen · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+
+  '<ol>'+tempoRows.map(({bogen:v})=>'<li><time>'+period(v.quartal)+'</time><span>'+JQ_TEMPO[v.intensitaet]+'</span></li>').join('')+'</ol>'+
+  '<small>Bewusst reduziertes Tempo ist keine Abwertung. Nur Quartale mit mehreren beobachteten Szenen sind aufgeführt.</small>'+
+  '<p>'+(m==='a'?'Frag nach einer Szene, in der der Spieler sein Tempo selbst gesteuert hat. Woran hat er die Entscheidung festgemacht?':'Frag den Spieler, wann er das abgesprochene Tempo gut halten konnte. Was hat ihm dabei geholfen?')+'</p></details>':'';
+ const tracks=keys.map(k=>{
+  const entries=history.filter(x=>seen(x.bogen[k]));
+  if(entries.length<2)return '';
+  const lines=entries.map(({bogen:v})=>'<li><time>'+period(v.quartal)+'</time><span>'+JQ_STUFEN[v[k]]+'</span></li>').join('');
+  return '<details><summary>'+names[k]+'</summary><p>'+snE(questions[k])+'</p><ol>'+lines+'</ol></details>';
+ }).join('');
+ const timeline=tracks&&history.length>2?'<details class="jq-lang"><summary>Verlauf nach Bereich</summary><p>Deine Beobachtungen aus mehreren Szenen · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'. Quartale ohne vergleichbare Beobachtung fehlen.</p>'+tracks+'</details>':'';
+ const rows=compared.map(k=>'<div><dt>'+names[k]+'</dt><dd><span>'+JQ_STUFEN[b[k]]+'</span><span>'+(a[k]===b[k]?'Unverändert':JQ_STUFEN[a[k]])+'</span></dd></div>').join('');
+ const compare=rows?(b.ziel&&(!check||previous!==b)?'<p>Damals als Ziel festgehalten<br><strong>'+snE(b.ziel)+'</strong></p>':'')+
+  '<div class="jq-perioden"><span>'+period(b.quartal)+'</span><span>'+period(a.quartal)+'</span></div><dl>'+rows+'</dl><small>'+compared.length+' von 6 Bereichen in beiden Quartalen beobachtet.</small>':
+  '<p>'+(several&&b?'Noch kein Bereich wurde in beiden Quartalen beobachtet.':'Für einen Vergleich fehlen mehrere Szenen aus zwei passenden Quartalen.')+'</p>';
+ const tandem=d.trainer===true&&!pending&&several?keys.flatMap(k=>{
+  if(!seen(a[k]))return [];
+  const levels=other.filter(x=>x.meins===false&&seen(x.bogen[k])).map(x=>x.bogen[k]);
+  if(!levels.length)return [];
+  const unique=[...new Set(levels)].sort();
+  const agrees=unique.every(v=>v===a[k]);
+  return [{agrees,html:'<li><strong>'+names[k]+'</strong><span>'+(agrees?'Gleiche Einschätzung':'Unterschiedlich')+'</span>'+
+   '<p>Du · '+snE(JQ_STUFEN[a[k]])+'</p><p>Weitere Beobachtungen · '+unique.map(v=>snE(JQ_STUFEN[v])).join(' / ')+'</p></li>'}];
+ }):[];
+ const pairView=tandem.length?'<details class="jq-abgleich"><summary>Im Trainerteam vergleichen</summary>'+
+  '<p>'+period(a.quartal)+' · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+
+  '<ul>'+tandem.sort((x,y)=>Number(x.agrees)-Number(y.agrees)).map(x=>x.html).join('')+'</ul>'+
+  '<small>Nur Bereiche mit mehreren Szenen und mindestens zwei Einschätzungen. Gleiche Stufen werden einmal genannt.</small></details>':'';
+ const follow=different.length?'<h4>Gemeinsam beobachten</h4><p>Ihr habt unterschiedliche Eindrücke. Schaut euch dieselbe Szene an und fragt den Spieler, was er wahrgenommen hat.</p>'+
+  different.map(k=>'<p><strong>'+names[k]+'</strong><br>'+snE(questions[k])+'</p>').join(''):'';
+ return '<aside class="jq-vergleich">'+check+'<strong>Dein Vergleich · '+period(a.quartal)+'</strong><p>'+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+compare+pairView+tempo+timeline+follow+'</aside>';
+}
+function jqZettel(root,m,sid,d,valid){
+ if(!d.trainer||!['a','b'].includes(m))return;
+ for(const x of d.verlauf.filter(x=>x.meins&&x.team===m)){
+ const el=document.createElement('details'),q=x.bogen.quartal;
+ el.innerHTML='<summary>Lernzettel ab '+snDat(q)+'</summary>'+
+ (q===d.quartal?'<p>Der Spieler sieht beide Sätze und die optional ausgewählte Übung. Eine neue Freigabe ersetzt deinen bisherigen Zettel im Quartal.</p><label>Das ist dir gelungen<textarea maxlength="240"></textarea></label><label>Das probierst du als Nächstes<textarea maxlength="240"></textarea></label><button type="button" data-an>Für Spieler freigeben</button>':'')+
+ '<button type="button" data-aus>Freigabe zurücknehmen</button><p role="status"></p>';
+ root.append(el);
+ el.className='jq-zettel';
+ const status=el.querySelector('p[role=status]');
+ el.querySelector('summary').after(status);
+ const remove=el.querySelector('[data-aus]'),publish=el.querySelector('[data-an]');
+ if(publish){
+  const past=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
+  past.className='jq-rueckblick';head.textContent='Mein letztes freigegebenes Ziel';
+  body.setAttribute('role','status');past.append(head,body);status.after(past);
+  let request=0;
+  const clear=()=>{request++;body.replaceChildren()};
+  el.addEventListener('toggle',()=>{if(!el.open){past.open=false;clear()}});
+  past.ontoggle=async()=>{
+   clear();
+   if(!past.open||!el.open||!valid())return;
+   const id=request,active=()=>valid()&&id===request&&past.isConnected&&past.open&&el.open;
+   body.textContent='Ziel wird geladen …';
+   try{
+    const row=await svtRpc('jq_letztes_ziel',{p_m:m,p_s:sid});
+    if(!active())return;
+    if(!row){body.textContent='Kein früheres Ziel für diese Mannschaft freigegeben.';return}
+    if(typeof row.ziel!=='string'||!/^\d{4}-(01|04|07|10)-01$/.test(row.quartal)||row.quartal>=q)throw Error();
+    const date=document.createElement('small'),goal=document.createElement('p'),question=document.createElement('p');
+    date.textContent='Q'+Math.ceil(Number(row.quartal.slice(5,7))/3)+' '+row.quartal.slice(0,4);
+    if(Number.isInteger(row.kw)&&row.kw>=1&&row.kw<=52&&typeof svVereinsAufgabe==='function')date.textContent+=' · '+svVereinsAufgabe(row.kw);
+    goal.textContent=row.ziel;
+    question.textContent=m==='a'?'Frag nach einer Spielszene. Welche Entscheidung würde der Spieler heute anders treffen?':'Lass dir einen Versuch zeigen. Was gelingt dem Spieler heute leichter?';
+    body.replaceChildren(date,goal,question);
+   }catch{if(active())body.textContent='Ziel gerade nicht erreichbar. Zum erneuten Laden zu- und aufklappen.'}
+  };
+ }
+ const lock=on=>el.querySelectorAll('button,textarea,select,input').forEach(t=>t.disabled=on);
+ remove.hidden=true;lock(true);
+ let pick=null;
+ if(q===d.quartal&&typeof svVereinsAufgabe==='function'){
+  const wrap=document.createElement('label');
+  wrap.textContent='Übung aus dem Technikjahr · freiwillig';
+  pick=document.createElement('select');pick.append(new Option('Ohne Übung',''));
+  const preview=document.createElement('aside');preview.hidden=true;
+  for(let w=1;w<=52;w++)pick.append(new Option('KW '+w+' · '+svVereinsAufgabe(w),String(w)));
+  pick.onchange=()=>{
+   const w=Number(pick.value);preview.hidden=!w;
+   preview.replaceChildren();
+   if(!w)return;
+   SV_WOCHEN[w-1].slice(3,6).forEach((text,i)=>{
+    const line=document.createElement('div'),level=document.createElement('strong');
+    level.textContent=['Einstieg','Stufe 2','Stufe 3'][i];
+    line.append(level,document.createTextNode(text));preview.append(line);
+   });
+  };
+  const search=document.createElement('input'),hits=document.createElement('div'),count=document.createElement('small');
+  search.type='search';search.placeholder='Übung suchen, z. B. Querpass';
+  search.setAttribute('aria-label','Übung im Technikjahr suchen');search.autocomplete='off';search.maxLength=60;
+  hits.className='jq-treffer';count.setAttribute('role','status');
+  const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
+  function filter(){
+   const query=clean(search.value.trim());
+   hits.replaceChildren();count.textContent='';
+   if(!query)return;
+   const words=query.split(/\s+/);
+   SV_WOCHEN.forEach(([,,,...steps],i)=>{
+    const name=svVereinsAufgabe(i+1);
+    const hay=clean(['KW '+(i+1),name,...steps].join(' '));
+    if(!words.every(word=>hay.includes(word)))return;
+    const b=document.createElement('button');b.type='button';
+    b.textContent='KW '+(i+1)+' · '+name;
+    b.onclick=()=>{pick.value=String(i+1);pick.onchange();search.value='';filter();pick.focus()};
+    hits.append(b);
+   });
+   count.textContent=hits.childElementCount?hits.childElementCount+' Treffer':'Keine Treffer. Die Auswahl bleibt erhalten.';
+  }
+  search.oninput=filter;
+  wrap.append(pick);el.querySelector('[data-an]').before(search,count,hits,wrap,preview);
+  lock(true);
+ }
+ let loaded=false,busy=false;
+ const old=document.createElement('p');old.hidden=true;remove.before(old);
+ el.ontoggle=async()=>{
+  if(!el.open||loaded||busy||!valid())return;
+  busy=true;status.textContent='Freigabe wird geprüft …';
+  try{
+   const row=await svtRpc('jq_eigene_freigabe',{p_m:m,p_s:sid,p_q:q});
+   if(!valid()||!el.isConnected)return;
+   if(row&&(typeof row.gut!=='string'||typeof row.ziel!=='string'))throw Error();
+   remove.hidden=!row;
+   if(row&&publish){
+    const fields=el.querySelectorAll('textarea');fields[0].value=row.gut;fields[1].value=row.ziel;
+    if(pick){pick.value=row.kw?String(row.kw):'';pick.onchange()}
+    publish.textContent='Freigabe aktualisieren';
+   }else if(row){
+    old.textContent=[row.gut,row.ziel,row.kw?svVereinsAufgabe(row.kw):''].filter(Boolean).join(' · ');old.hidden=false;
+   }
+   status.textContent=row?'Für den Spieler sichtbar.':'Noch kein Lernzettel freigegeben.';
+   loaded=true;lock(false);
+  }catch{status.textContent='Freigabe nicht abrufbar. Zum erneuten Prüfen schließen und öffnen.'}
+  finally{busy=false}
+ };
+ for(const b of el.querySelectorAll('[data-an],[data-aus]'))b.onclick=async()=>{
+  if(!valid()||!loaded||busy)return;
+  const an=b.hasAttribute('data-an'),[gut,ziel]=Array.from(el.querySelectorAll('textarea'),t=>t.value.trim());
+  if(an&&(!gut||!ziel)){status.textContent='Bitte beide Felder ausfüllen.';return}
+  const kw=an&&pick?.value?Number(pick.value):null;
+  const lines=an?[['Das ist dir gelungen',gut],['Dein nächster Schritt',ziel],['Technikjahr',kw?svVereinsAufgabe(kw):'Ohne Übung']]:[['Ab '+snDat(q),'Der Spieler kann diesen Lernzettel danach nicht mehr abrufen.']];
+  if(!await svTrainingFrage(an?'So sieht es der Spieler':'Freigabe zurücknehmen?',lines,an?'Für Spieler freigeben':'Zurücknehmen')||!valid()||!el.isConnected)return;
+  busy=true;lock(true);
+  try{
+   const args={p_m:m,p_s:sid,p_q:q,p_gut:an?gut:'',p_ziel:an?ziel:'',p_an:an};
+   if(kw)args.p_kw=kw;
+   await svtRpc(kw?'jq_zettel_mit_technik':'jq_zettel_setzen',args);
+   if(!valid()||!el.isConnected)return;
+   remove.hidden=!an;old.hidden=true;
+   if(publish)publish.textContent=an?'Freigabe aktualisieren':'Für Spieler freigeben';
+   status.textContent=an?'Für den Spieler sichtbar.':'Zurückgezogen.';
+  }
+  catch{status.textContent='Änderung fehlgeschlagen.'}
+  finally{busy=false;lock(false)}
+ };
+ }
+}
+
+(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n";document.head.appendChild(s);})();
+/* =====================================================================
+   svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
+   Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,
+   Bestwerte, Punkte, Spitzen der Woche, Abwärmen bei hoher Belastung, Puls live.
+   - Vollbild #fwHub (z-index 55, Dialoge der App liegen darüber). Einstieg: fwStart() aus dem Trainingsplan (svm151).
+   - Empfehlungen sind feste Regeln (fwEmpfehlung), keine KI. Der Server speichert Sätze, Aufwärmen und Anstrengung.
+   - Puls: per Pulsgurt mit BluetoothLe in der App oder Web Bluetooth im Browser. Er wird angezeigt und NICHT gespeichert oder verschickt.
+   - Grafiken je Übung kommen als Dateien (fitness/<schlüssel>.webp und .mp4), Auftrag in docs/UEBERGABE_WORKOUT_CODEX.md. Ohne Datei steht nur der Tipp.
+   ===================================================================== */
+const FW = { d:null, i:0, phase:'start', wdh:{}, kg:{}, t:null, puls:null, pulsMax:0, raf:0 };
+const fwE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+const fwSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+const fwKg = v => v == null ? '' : String(Number(v)).replace('.', ',') + ' kg';
+const fwRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
+
+/* ---------- Tipp je Übung und Platz für die Grafik ----------
+   Albert, 16.12.2026: keine Strichfiguren. Die Grafik kommt als Datei (fitness/<schlüssel>.webp, dazu .mp4 als kurze Schleife),
+   siehe docs/UEBERGABE_WORKOUT_CODEX.md. Solange es sie nicht gibt, bleibt der Platz zu und der Tipp steht allein. */
+const FW_TIPP = {
+  hexbar: 'Rücken gerade, Brust raus. Aus den Beinen hochdrücken, die Stange nah am Körper.',
+  burpee_box: 'Brust zum Boden, aufspringen, mit beiden Füßen sauber auf dem Kasten landen. Runter steigen, nicht springen.',
+  ausfallschritt: 'Großer Schritt, hinteres Knie knapp über dem Boden, Oberkörper aufrecht. Vorderes Knie bleibt über dem Fuß.',
+  pogo: 'Kurze, schnelle Sprünge aus dem Fußgelenk. Knie fast gestreckt, so kurz wie möglich am Boden.',
+  landmine_press: 'Tief in die Kniebeuge, dann in einer Bewegung hoch und die Stange nach vorn oben drücken.',
+  landmine_rotation: 'Arme lang, Rumpf fest. Die Stange im Bogen von Hüfte zu Hüfte führen, die Füße drehen mit.',
+  kb_rudern: 'Oberkörper nach vorn, Rücken gerade. Ellbogen eng am Körper nach hinten ziehen, kurz halten.',
+  kb_swing: 'Die Kraft kommt aus der Hüfte, nicht aus den Armen. Hüfte explosiv strecken, Kugel bis auf Brusthöhe.',
+  kabel_brust: 'Schrittstellung, Rumpf fest. Den Griff gerade nach vorn drücken und langsam zurückführen.',
+  kabel_rotation: 'Arme gestreckt, die Drehung kommt aus dem Oberkörper. Hüfte bleibt ruhig, langsam zurück.',
+  trx_klappmesser: 'Füße in den Schlaufen, Hände unter den Schultern. Hüfte hochziehen, Beine gestreckt, langsam zurück.'
+};
+function fwFigurStart(box, k, preview=false){
+  if(!box || !/^[a-z_]+$/.test(k)) return;
+  const bild = new Image();
+  bild.alt = '';
+  bild.onload = () => {
+    if(!box.isConnected) return;
+    box.replaceChildren(bild);
+    if(preview&&box.nextElementSibling?.tagName==='B')box.append(box.nextElementSibling);
+    box.hidden = false;
+    box.onclick = () => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'fw-detail';
+      dialog.setAttribute('aria-label', box.getAttribute('aria-label'));
+      const zu = document.createElement('button');
+      zu.type = 'button';
+      zu.textContent = 'Schließen';
+      const stage=document.createElement('div'),detail=bild.cloneNode();
+      stage.className='fw-stage';
+      stage.append(detail);
+      const label=document.createElement('p');
+      label.textContent=box.getAttribute('aria-label').replace('Bild vergrößern für ','');
+      dialog.append(label,stage);
+      if(bild.naturalWidth>=1.9*bild.naturalHeight){
+        const group=document.createElement('div');
+        group.className='fw-views';
+        function display(i){
+          [...group.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+          stage.dataset.pos=String(i);
+          stage.scrollLeft=i===2?stage.scrollWidth:0;
+        }
+        ['Beide','Position 1','Position 2'].forEach((text,i)=>{
+          const b=document.createElement('button');
+          b.type='button';b.textContent=text;
+          b.setAttribute('aria-pressed',String(i===0));
+          b.onclick=()=>display(i);
+          group.append(b);
+        });
+        dialog.append(group);
+        if(k==='burpee_boden'||k==='burpee_box'){
+          stage.classList.add('fw-burpee');
+          detail.className=k;
+          const other=new Image();
+          other.alt='';other.hidden=true;
+          other.className=k==='burpee_box'?'burpee_boden':'burpee_box';
+          const names=['Stütz','Hocke','Absprung','Auf der Box'];
+          const offset=k==='burpee_box'?2:0;
+          const notice=document.createElement('small'),retry=document.createElement('button');
+          notice.setAttribute('role','status');
+          retry.type='button';retry.className='fw-retry';retry.textContent='Erneut laden';
+          group.after(notice,retry);
+          for(let j=1;j<=2;j++)group.children[j].textContent=names[offset+j-1];
+          function loadPair(){
+            retry.hidden=true;
+            notice.textContent=offset?'Bodenphase wird geladen.':'Boxphase wird geladen.';
+            other.src='fitness/'+other.className+'.webp';
+          }
+          retry.onclick=()=>{
+            group.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+            loadPair();
+          };
+          other.onerror=()=>{
+            if(!dialog.open)return;
+            notice.textContent=offset?'Die Bodenphase fehlt. Du siehst nur den Sprung.':'Die Boxphase fehlt. Du siehst nur die Bodenphase.';
+            retry.hidden=false;
+          };
+          other.onload=()=>{
+            if(!dialog.open)return;
+            if(other.naturalWidth<1.9*other.naturalHeight)return other.onerror();
+            const previous=Number(stage.dataset.pos)||0;
+            const refocus=group.contains(document.activeElement);
+            notice.remove();retry.remove();
+            if(k==='burpee_box')stage.prepend(other);
+            else stage.append(other);
+            const buttons=[group.firstChild];
+            buttons[0].textContent='Übersicht';
+            function select(i){
+              const key=i===0?k:i<=2?'burpee_boden':'burpee_box';
+              for(const img of [detail,other]){
+                img.hidden=i!==0&&img.className!==key;
+                img.alt=i?names[i-1]:img.className==='burpee_box'?'Absprung und Landung':'Stütz und Hocke';
+              }
+              stage.dataset.pos=String(i?1+(i-1)%2:0);
+              stage.dataset.phase=String(i);
+              stage.scrollTop=0;
+              buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+            }
+            buttons[0].onclick=()=>select(0);
+            names.forEach((name,j)=>{
+              const b=document.createElement('button');b.type='button';
+              b.textContent=(j+1)+' · '+name;b.onclick=()=>select(j+1);buttons.push(b);
+            });
+            group.replaceChildren(...buttons);group.classList.add('fw-vier');
+            select(previous?previous+offset:0);
+            if(refocus)group.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+            svBildfolge(dialog,i=>select(i+1),group,4);
+            dialog.append(zu);
+          };
+          loadPair();
+        }else{
+          const stop=svBildfolge(dialog,i=>display(i+1),group);
+          if(k==='ausfallschritt'){
+            const front=new Image();
+            front.onload=()=>{
+              if(!dialog.isConnected||front.naturalWidth<1.9*front.naturalHeight)return;
+              front.hidden=true;front.alt='Ausfallschritte von vorn, rechts und links aus Sicht des Athleten';
+              detail.alt='Stand und Ausfallschritt von der Seite';
+              stage.append(front);
+              const angle=document.createElement('div'),controls=dialog.querySelector('.sv-bildfolge');
+              angle.className='fw-views fw-winkel';angle.setAttribute('role','group');angle.setAttribute('aria-label','Blickwinkel');
+              const hint=document.createElement('small');hint.hidden=true;
+              hint.textContent='Aus Sicht des Athleten. Zwei Endpositionen zum Vergleich.';
+              ['Seitlich','Von vorn'].forEach((name,j)=>{
+                const b=document.createElement('button');b.type='button';b.textContent=name;
+                b.setAttribute('aria-pressed',String(!j));angle.append(b);
+                b.onclick=()=>{
+                  stop();front.hidden=!j;detail.hidden=!!j;hint.hidden=!j;
+                  if(controls)controls.hidden=!!j;
+                  [...angle.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+                  group.children[1].textContent=j?'Rechts vorn':'Position 1';
+                  group.children[2].textContent=j?'Links vorn':'Position 2';
+                  display(0);
+                };
+              });
+              stage.before(angle);group.after(hint);
+            };
+            front.src='fitness/ausfallschritt_front.webp';
+          }
+        }
+      }
+      zu.className='fw-close';
+      dialog.append(zu);
+      zu.onclick=()=>dialog.close();
+      dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+      dialog.onclose = () => { dialog.remove(); if(box.isConnected) box.focus({preventScroll:true}); };
+      box.closest('#fwHub').append(dialog);
+      dialog.showModal();
+    };
+  };
+  bild.src = 'fitness/' + k + '.webp';
+}
+
+/* ---------- Reihenfolge und Empfehlung ---------- */
+// Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
+function fwFolge(d){ const F = []; ((d.plan && d.plan.paare) || []).forEach((paar, pi) => { for(let s = 1; s <= d.plan.saetze; s++) paar.forEach(u => F.push({ u, satz:s, paar:pi })); }); return F; }
+function fwOffen(d){ const F = fwFolge(d), n = {}; (d.saetze || []).forEach(s => { n[s.uebung] = (n[s.uebung] || 0) + 1; }); return F.findIndex(x => (n[x.u.k] || 0) < x.satz); }
+// Innerhalb des Plans bleiben. Keine automatische Laststeigerung.
+function fwEmpfehlung(d,u,satz=1){
+ const last=d.letzte?.[u.k]||[],min=Number(d.plan.wdh_von),max=Number(d.plan.wdh_bis);
+ const today=(d.saetze||[]).filter(s=>s.uebung===u.k);
+ const source=today.length?today:last;
+ const candidate=fwSatzNr(source,today.length?Math.max(1,satz-1):satz);
+ const valid=candidate&&Number.isInteger(candidate.wdh)&&candidate.wdh>0&&candidate.wdh<=200&&
+   (!u.kg||(Number.isFinite(candidate.kg)&&candidate.kg>=0&&candidate.kg<=400));
+ const ref=valid?candidate:null;
+ const basis={ref,wdh:Number(ref?.wdh)||min,kg:u.kg?Number(ref?.kg)||0:null};
+ const heavy=FW.schwer?.[u.k];
+ if(heavy&&FW.owner===SVU?.id&&heavy.owner===FW.owner&&heavy.unit===d.einheit?.id&&
+    heavy.plan===d.plan.id&&heavy.id===ref?.id&&today.length){
+  return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
+   text:u.kg?'Der letzte Satz war dir zu schwer. Wähle das Gewicht neu.':'Der letzte Satz war dir zu schwer. Passe die Wiederholungen an.'};
+ }
+ const note=FW.wahl?.locker?.[u.k]===true;
+ if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
+ if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
+ if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
+ const feedback=FW.reserve?.[u.k];
+ const passend=FW.wahl?.art==='coach'&&FW.modus==='plan'&&today.length>0&&
+  feedback?.nr===today.length&&feedback.satzId===ref.id&&feedback.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+  feedback.wdh===basis.wdh&&feedback.kg===basis.kg&&feedback.plan===d.plan.id&&
+  feedback.owner===FW.owner&&FW.owner===SVU?.id;
+ if(passend&&basis.wdh>=min&&basis.wdh<max)return {...basis,wdh:basis.wdh+1,text:'Du hattest bei dieser Übung noch Reserve. Wenn die Bewegung sauber bleibt, kannst du eine Wiederholung mehr probieren.'+(u.kg?' Das Gewicht bleibt gleich.':'')};
+ return {...basis,text:passend&&basis.wdh>=max?'Du hast das obere Planziel erreicht. Bleib bei der bisherigen Belastung.':'Die letzten Werte sind eine Orientierung. Beende den Satz, sobald die Bewegung unsauber wird.'};
+}
+function fwSatzNr(rows,nr){
+ if(!Array.isArray(rows)||!Number.isSafeInteger(nr)||nr<1)return null;
+ // Only legacy responses without any numbering have a positional order.
+ if(rows.every(s=>s&&s.nr===undefined))return rows[nr-1]||null;
+ const matches=rows.filter(s=>s?.nr===nr);
+ return matches.length===1?matches[0]:null;
+}
+function fwLockerWahl(host,d){
+ if(!host||FW.wahl?.art!=='coach')return;
+ const owner=FW.owner;
+ const units=new Map(d.plan.paare.flat().map(u=>[u.k,u.titel]));
+ const area=document.createElement('details');area.className='fw-locker';
+ area.innerHTML='<summary>Locker starten</summary><p>Bei welchen Übungen möchtest du nächstes Mal an einen lockeren Einstieg erinnert werden? Deine Wahl bleibt auf diesem Gerät. Tippe erneut zum Entfernen.</p><div class="fw-metriken"></div><p role="status"></p>';
+ const list=area.querySelector('div'),msg=area.querySelector('[role=status]');
+ const refresh=()=>{
+  let count=0;
+  for(const b of list.children){
+   const on=FW.wahl.locker?.[b.dataset.unit]===true;
+   b.setAttribute('aria-pressed',String(on));if(on)count++;
+  }
+  area.querySelector('summary').textContent='Locker starten'+(count?' · '+count:'');
+ };
+ for(const [k,title] of units){
+  const b=document.createElement('button');b.type='button';b.dataset.unit=k;b.textContent=title;
+  b.onclick=()=>{
+   if(owner!==SVU?.id||owner!==FW.owner||!b.isConnected)return;
+   const locker={...FW.wahl.locker};
+   if(locker[k])delete locker[k];else locker[k]=true;
+   const choice={...FW.wahl,locker};
+   if(!fwMerken(owner,choice)){msg.textContent='Auf diesem Gerät konnte nichts gespeichert werden.';return}
+   FW.wahl=choice;if(FW.reserve)delete FW.reserve[k];
+   msg.textContent=title+(locker[k]?' · Erinnerung gespeichert.':' · Erinnerung entfernt.');refresh();
+  };
+  list.append(b);
+ }
+ refresh();host.append(area);
+}
+function fwSatzFeedback(h,d){
+ const k=FW.letzter?.k,button=h.querySelector('#fwReserve'),msg=h.querySelector('#fwFeedback');
+ const rows=(d.saetze||[]).filter(s=>s.uebung===k),row=rows.at(-1);
+ const u=d.plan.paare.flat().find(x=>x.k===k);
+ const can=FW.wahl?.art==='coach'&&row&&u;
+ const later=can&&rows.length<d.plan.saetze;
+ const pinned=()=>FW.wahl?.locker?.[k]===true;
+ button.hidden=!later||FW.modus!=='plan'||pinned()||row.wdh<d.plan.wdh_von||row.wdh>=d.plan.wdh_bis;
+ const remember=h.querySelector('#fwMerkeLocker');
+ remember.hidden=!can||!pinned();
+ remember.setAttribute('aria-pressed',String(pinned()));
+ remember.textContent=pinned()?'Erinnerung entfernen':'Für diese Übung locker starten · auf Gerät merken';
+ remember.onclick=()=>{
+  if(!can||FW.owner!==SVU?.id)return;
+  const locker={...FW.wahl.locker};
+  if(pinned())delete locker[k];else locker[k]=true;
+  const choice={...FW.wahl,locker};
+  if(!fwMerken(FW.owner,choice)){msg.textContent='Auf diesem Gerät konnte nichts gespeichert werden.';return}
+  FW.wahl=choice;if(FW.reserve)delete FW.reserve[k];
+  remember.setAttribute('aria-pressed',String(pinned()));
+  remember.textContent=pinned()?'Erinnerung entfernen':'Für diese Übung locker starten · auf Gerät merken';
+  msg.textContent=pinned()?'Bei '+u.titel+' erinnert dich dieses Gerät an einen lockeren Einstieg.':'Erinnerung für diese Übung gelöscht.';
+ };
+ button.onclick=()=>{
+  if(button.hidden||FW.owner!==SVU?.id||FW.modus!=='plan')return;
+  FW.reserve??={};
+  if(FW.reserve[k])delete FW.reserve[k];
+  else FW.reserve[k]={owner:FW.owner,plan:d.plan.id,satzId:row.id,nr:rows.length,wdh:Number(row.wdh),kg:u.kg?Number(row.kg)||0:null,tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})};
+  button.setAttribute('aria-pressed',String(!!FW.reserve[k]));
+  msg.textContent=FW.reserve[k]?'Beim nächsten Satz von '+u.titel+' kannst du über eine weitere Wiederholung entscheiden.':'Vormerkung zurückgenommen.';
+ };
+}
+const fwMessarten = {
+  steps:['Schritte','Schritte'], sleep:['Schlaf','Stunden'], distance:['Strecke','km'], energy:['Aktivenergie','kcal'],
+  rest:['Ruhepuls','bpm'], pulse:['Tagespuls','bpm'], weight:['Gewicht','kg'],
+  oxygen:['SpO₂','%'],pressure:['Blutdruck','mmHg'],glucose:['Blutzucker','mmol/l'],
+  breath:['Atemfrequenz','pro Min.'],hrv:['HRV','ms']
+};
+function fwRueckblick(v){
+  const blocks=v?.bloecke;
+  if(!Array.isArray(blocks)||blocks.length!==4)return '';
+  const kurz=iso=>String(iso).slice(5,10).split("-").reverse().join(".")+".";
+  const days=blocks.reduce((sum,b)=>sum+b.tage,0);
+  const minutes=blocks.reduce((sum,b)=>sum+b.minuten,0);
+  const active=blocks.filter(b=>b.tage>0).length;
+  const erreicht=(i)=>{
+    const iso=v.orden?.[['anpfiff','rhythmus','ausdauer'][i]];
+    return typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)
+      ?'<time aria-label="Erreicht am '+iso.split('-').reverse().join('.')+'" datetime="'+iso+'">'+iso.split('-').reverse().join('.')+'</time>':'Erreicht';
+  };
+  const auszeichnungen=[
+    ['Anpfiff',v.einheiten,1,'Abschluss'],
+    ['Rhythmus',v.wochen_best,4,'Wochen in Folge'],
+    ['Ausdauer',v.cardio_tage,10,'Tage mit Cardio']
+  ];
+  return `<details class="fw-recap"><summary>Deine 28 Tage und Auszeichnungen</summary>
+    <p>${days===1?'1 abgeschlossener Trainingstag':days+' abgeschlossene Trainingstage'} · ${minutes} Min. Cardio</p>
+    <div class="fw-trendwahl" role="group" aria-label="Wochenvergleich">
+      <button type="button" aria-pressed="true" data-trend="tage">Tage</button>
+      ${blocks.every(b=>Number.isInteger(b.saetze))?'<button type="button" aria-pressed="false" data-trend="saetze">Sätze</button>':''}
+      <button type="button" aria-pressed="false" data-trend="minuten">Cardio</button>
+      <button type="button" aria-pressed="false" data-trend="rpe">Anstrengung</button>
+    </div>
+    <p class="fw-delta" role="status"></p>
+    <div class="fw-blocks">${blocks.map((b,i)=>`<div><span>${b.von&&b.bis?fwE(kurz(b.von)+' bis '+kurz(b.bis)):'Woche '+(i+1)}</span><b></b>
+      <meter min="0" max="7"></meter></div>`).join('')}</div>
+    <p>In ${active} von 4 Wochen aktiv. Ruhetage kosten keine Punkte.</p>
+    <section class="fw-reflex">
+      <h3>Wie war deine Woche?</h3>
+      <p>In den letzten sieben Tagen hast du ${blocks[3].tage===1?'eine Einheit':blocks[3].tage+' Einheiten'} abgeschlossen. Deine Antwort gilt zunächst nur hier.</p>
+      <div><button type="button" aria-pressed="false">Passt</button><button type="button" aria-pressed="false">Zu viel</button><button type="button" aria-pressed="false">Zu wenig Zeit</button></div>
+      <p role="status"></p>
+      ${FW.wahl?.art==='coach'?'<div class="fw-wochenwahl" hidden><small>Nur auf diesem Gerät. Eine Auswahl für sieben Tage. Eine neue ersetzt die bisherige.</small><button type="button" data-woche-save>Für 7 Tage merken</button><button type="button" data-woche-del hidden>Löschen</button><small role="status"></small></div>':''}
+    </section>
+    <h3>Deine Meilensteine</h3>
+    <div class="fw-emblems">${auszeichnungen.map(([name,value,cap,unit],i)=>`<div class="${value>=cap?'earned':''}">
+      <i aria-hidden="true" class="fw-medaille" style="background-position:${50*i}% center"></i>
+      <b>${name}</b><span>${value>=cap?erreicht(i):value+' / '+cap}</span><small>${cap} ${unit}</small></div>`).join('')}</div>
+    <p>Nur für dich. Die Auszeichnungen beruhen auf abgeschlossenen Einheiten seit deinem Start.</p>
+  </details>`;
+}
+function fwWoche(d){
+  const v=d.verlauf, tage=v?.tage;
+  if(!Array.isArray(tage)||tage.length!==7)return '';
+  const count=tage.filter(Boolean).length;
+  return `<section class="fw-week" aria-label="Dein Training der letzten sieben Tage">
+    <p>Letzte 7 Tage · bis heute</p>
+    <div class="fw-stats"><span><b>${count}</b>${count===1?"Trainingstag":"Trainingstage"}</span><span><b>${Number(v.cardio)}</b>Min. Cardio</span><span><b>${Number(v.serie)}</b>${Number(v.serie)===1?"Woche":"Wochen"} in Folge</span></div>
+    <div class="fw-days" aria-hidden="true">${tage.map(t=>'<i class="'+(t?'done':'')+'"></i>').join('')}</div>
+    ${v.serie>=2?'<strong>'+ (v.serie>=8?'Dauerläufer':v.serie>=4?'Im Rhythmus':'Drangeblieben')+' · '+Number(v.serie)+' Wochen</strong>':''}
+    ${v.letzte_rpe>=8?'<p>Zuletzt hast du die Belastung mit '+Number(v.letzte_rpe)+' von 10 bewertet.</p>':''}
+  </section>`;
+}
+function fwAktuelleWoche(data,now=new Date()){
+ if(!Array.isArray(data?.days)||data.days.length!==7||!Number.isSafeInteger(data.start))return false;
+ const first=new Date(now);first.setDate(first.getDate()-6);first.setHours(0,0,0,0);
+ return data.start>=first.getTime()&&data.start<=now.getTime()&&new Date(data.start).toDateString()===first.toDateString();
+}
+function fwSchlafTage(data,now=new Date()){
+ if(!fwAktuelleWoche(data,now))return null;
+ return data.days.map((n,i)=>{
+  const end=new Date(now);end.setDate(end.getDate()+i-6);end.setHours(12,0,0,0);
+  const start=new Date(end);start.setDate(start.getDate()-1);
+  const hours=(Math.min(end.getTime(),now.getTime())-start.getTime())/3600000;
+  return Number.isFinite(n)&&n>0&&n<=hours?n:null;
+ });
+}
+async function fwGeraeteLesen(uid,valid,read){
+ const check=async()=>{
+  if(!valid())throw Error('Beendet');
+  const result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'});
+  if(!valid()||result?.error||result?.data!==true)throw Error('Keine Freigabe');
+ };
+ await check();
+ if(!valid())throw Error('Beendet');
+ const data=await read();
+ await check();
+ return data;
+}
+// Gerätewerte sind Momentaufnahmen. Nur während der geöffneten Ansicht halten.
+function fwMessfenster(out,key,reset,valid,until=Infinity){
+ const now=new Date(),cut=new Date(now);
+ cut.setHours(key==='sleep'&&now.getHours()<12?12:24,0,0,0);
+ const end=Math.min(+cut,+now+900000,until);
+ const stamp=document.createElement('small');
+ stamp.textContent='Abgerufen um '+now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+ out.append(stamp);
+ const timer=setTimeout(()=>{
+   if(!valid())return;
+   reset();
+   out.textContent='Ansicht abgelaufen. Bitte erneut abrufen.';
+ },Math.max(0,end-Date.now()));
+ return ()=>clearTimeout(timer);
+}
+function fwNacht(panel,body){
+ const cap=window.Capacitor,os=cap?.getPlatform?.(),api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+ const uid=FW.owner;
+ if(!uid||FW.wahl?.art!=='coach'||!['ios','android'].includes(os)||!api?.fitnessWeek)return;
+ const box=document.createElement('div');box.className='fw-nacht';
+ const btn=document.createElement('button'),out=document.createElement('div');
+ const label='Schlaf aus '+(os==='ios'?'Apple Health':'Health Connect')+' ansehen';
+ btn.type='button';btn.textContent=label;out.setAttribute('role','status');
+ box.append(btn,out);body.querySelector('[data-key=nacht]').closest('fieldset').after(box);
+ let seq=0;
+ let cancel;
+ const reset=()=>{seq++;cancel?.();out.replaceChildren();btn.disabled=false;btn.textContent=label};
+ const valid=id=>id===seq&&panel.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!window.__svbcOut&&!document.hidden;
+ btn.onclick=async()=>{
+  if(!valid(seq))return;
+  if(out.childElementCount){reset();return}
+  const id=++seq;btn.disabled=true;out.textContent='Schlafdaten werden abgerufen …';
+  try{
+   const data=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'sleep'}));
+   if(!valid(id))return;
+   const days=fwSchlafTage(data);
+   if(!days?.[6]){out.textContent='Kein aktueller Schlafwert verfügbar. Wähle selbst, wie deine Nacht war.';return}
+   const min=Math.round(days[6]*60);
+   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+fwVergleich(days,'sleep')+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
+   cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
+   btn.textContent='Schlafwerte ausblenden';
+  }catch(err){if(valid(id))out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Schlafdaten nicht verfügbar. Du kannst den Check ohne sie nutzen.'}
+  finally{if(id===seq)btn.disabled=false}
+ };
+ box.fwAusblenden=reset;
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
+ if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
+});
+function fwVergleich(days,key,now=new Date()){
+ const sleep=key==='sleep',prior=days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+ const value=days[6];
+ if(prior.length<4||!Number.isFinite(value)||value<=0)return '<p>Noch kein Vergleich. Heute und mindestens vier frühere Tage mit Daten werden benötigt.</p>';
+ const median=(prior[Math.floor(prior.length/2)]+prior[Math.floor((prior.length-1)/2)])/2;
+ const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+ if(!sleep){
+  const delta=value-median;
+  return '<p>Ruhepuls · Median aus '+prior.length+' früheren Tagen: '+fmt(median)+' bpm. Heute bisher '+(Math.abs(delta)<0.05?'ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'.</p><p>Ein einzelner Wert erklärt die Ursache nicht.</p>';
+ }
+ const minutes=Math.round(median*60),delta=Math.round(value*60)-minutes;
+ const duration=n=>[n>=60?Math.floor(n/60)+' Std.':'',n%60?n%60+' Min.':''].filter(Boolean).join(' ')||'unter einer Minute';
+ const baseline='Median aus '+prior.length+' früheren Schlafzeiträumen: '+duration(minutes).replace(/[.]$/,'')+'.';
+ if(now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
+ return '<p>'+baseline+' Zuletzt '+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
+}
+function fwDaten(h){
+  const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
+  const api=cap?.isPluginAvailable?.('SVSteps') && cap.Plugins?.SVSteps;
+  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!api||!['ios','android'].includes(os))return;
+  const panel=h.querySelector('.fw-geraet');
+  if(!panel)return;
+  panel.hidden=false;
+  panel.innerHTML=`<summary>${os==='ios'?'Apple Health':'Health Connect'} · Wochenverlauf</summary>
+    <p>Wähle, welche Daten du für die letzten sieben Tage ansehen möchtest. ${os==='ios'?'Deine Apple Watch synchronisiert mit Apple Health.':'Dein Tracker muss mit Health Connect synchronisieren.'} Die Werte bleiben auf diesem Gerät und können zeitversetzt eintreffen.</p>
+    <div class="fw-metriken">${Object.entries(fwMessarten).map(([k,[name]])=>'<button type="button" data-mess="'+k+'" aria-pressed="false">'+name+'</button>').join('')}</div>
+    <div role="status"></div>`;
+  const status=panel.querySelector('[role=status]'), buttons=[...panel.querySelectorAll('button')];
+  let seq=0;
+  let cancel;
+  function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  panel.fwAusblenden=reset;
+  panel.ontoggle=()=>{if(!panel.open)reset()};
+  buttons.forEach(b=>b.onclick=async()=>{
+    reset();const id=seq,k=b.dataset.mess,[name,unit]=fwMessarten[k];
+    const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
+    if(!current())return;
+    b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
+    try{
+      const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}));
+      if(!current())return;
+      if(['oxygen','pressure','glucose','breath','hrv'].includes(k)){
+        const values=data?.values,age=Date.now()-data?.time;
+        if(!Array.isArray(values)||values.length!==(k==='pressure'?2:1)||!values.every(n=>Number.isFinite(n)&&n>0)||
+           !Number.isSafeInteger(data.time)||!Number.isFinite(age)||age<0||age>604800000||(k==='oxygen'&&values[0]>100)){
+          status.textContent='Kein freigegebener Wert in den letzten sieben Tagen.';return;
+        }
+        const label=k==='hrv'?(os==='ios'?'HRV (SDNN)':'HRV (RMSSD)'):name;
+        const stamp=new Date(data.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+        status.replaceChildren();
+        const value=document.createElement('strong');
+        value.textContent=label+' · '+values.map(n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})).join('/')+' '+unit;
+        const hint=document.createElement('p');
+        hint.textContent='Letzter Eintrag vom '+stamp+' Uhr. Kein Livewert. Keine medizinische Bewertung.';
+        status.append(value,hint);
+        cancel=fwMessfenster(status,k,reset,current,data.time+604800000);return;
+      }
+      if(!fwAktuelleWoche(data)){status.textContent='Keine aktuellen Wochenwerte. Prüfe den Zeitraum auf deinem Gerät.';return}
+      const avg=['pulse','rest','weight'].includes(k);
+      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>Number.isFinite(n)&&(avg?n>0:n>=0)?n:null);
+      const valid=days.filter(n=>n!==null);
+      if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
+      const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
+      const list=days.map((n,i)=>{
+        const date=new Date(data.start);date.setDate(date.getDate()+i);
+        const day=date.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+        const mins=Math.round(n*60);
+        const duration=[mins>=60?Math.floor(mins/60)+' h':'',mins%60?mins%60+' min':''].filter(Boolean).join(' ')||'< 1 min';
+        const number=n===null?'Kein Wert':k==='sleep'?duration:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
+        return '<li><span>'+day+'</span><b>'+number+'</b></li>';
+      }).reverse().join('');
+      status.innerHTML=`<p>${name} · ${k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' von Mittag bis Mittag':avg?'Tagesmittel':'Tagessumme'} in ${unit}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
+        const date=new Date(data.start);date.setDate(date.getDate()+i);
+        const ok=Number.isFinite(n)&&n>=0;
+        return '<span><b>'+(ok?fmt(n):'·')+'</b><i style="height:'+(ok?Math.round(n/max*70):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
+      }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
+      <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
+      ${['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
+      ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
+      cancel=fwMessfenster(status,k,reset,current);
+    }catch(err){if(current())status.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Prüfe deine Freigabe und die App-Version.'}
+  });
+}
+function fwPausenplan(d){
+ const plan=Number(d?.plan?.pause_s)||45;
+ const locker=FW.modus==='easy'?Math.max(0,60-plan):0;
+ const temp=FW.pausenwahl;
+ const heute=temp&&temp.owner===FW.owner&&temp.plan===d?.plan?.id&&temp.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const extra=(heute||(FW.wahl?.art==='coach'&&['pause','beides'].includes(FW.wahl.wunsch)))?20:0;
+ return {plan,locker,extra,sek:plan+locker+extra};
+}
+function fwPaarzeit(d,sek){
+ if(!d?.plan?.paare?.length||!Number.isInteger(sek)||sek<1)return '';
+ const counts=new Map();
+ for(const s of d.saetze||[])counts.set(s.uebung,(counts.get(s.uebung)||0)+1);
+ const open=fwFolge(d).filter(x=>x.satz>(counts.get(x.u.k)||0));
+ if(!open.length)return '';
+ const pair=open.filter(x=>x.paar===open[0].paar);
+ const times=pair.map(x=>fwSatzNr(d.letzte?.[x.u.k],x.satz)?.dauer_s);
+ const measured=times.filter(n=>Number.isSafeInteger(n)&&n>0&&n<=3600);
+ const pauses=(pair.length-1)*sek;
+ const fmt=n=>[n>=60?Math.floor(n/60)+' Min.':'',n%60?n%60+' Sek.':''].filter(Boolean).join(' ');
+ const title='Paar '+(open[0].paar+1)+' · '+pair.length+(pair.length===1?' Satz offen':' Sätze offen');
+ if(measured.length!==pair.length)return title+'. '+(pauses?'Allein für Pausen dazwischen '+fmt(pauses)+' ':'')+'Für eine Zeitschätzung fehlen Satzzeiten.';
+ return title+' · ca. '+fmt(pauses+measured.reduce((a,b)=>a+b,0))+' Auf Basis deiner letzten Satzzeiten'+(pauses?' mit '+fmt(pauses)+' Pause dazwischen.':'.')+' Ohne Aufwärmen und Gerätewechsel.';
+}
+function fwZeitfenster(h,d,sek,hide){
+ const box=h.querySelector('.fw-zeitfenster');
+ if(!box)return;
+ box.hidden=true;
+ const list=box.querySelector('ol');
+ list.replaceChildren();
+ if(hide||FW.wahl?.art!=='coach'||!d?.plan?.paare?.length||!Number.isInteger(sek)||sek<1)return;
+ const counts=new Map();
+ for(const s of d.saetze||[])counts.set(s.uebung,(counts.get(s.uebung)||0)+1);
+ let total=0,n=0,missing=0;
+ const rows=new Map();
+ for(const x of fwFolge(d)){
+  if(x.satz<=(counts.get(x.u.k)||0))continue;
+  const t=fwSatzNr(d.letzte?.[x.u.k],x.satz)?.dauer_s;
+  if(Number.isSafeInteger(t)&&t>0&&t<=3600)total+=t;else missing++;
+  if(n++)total+=sek;
+  rows.set(x.paar,{total,n,missing});
+ }
+ if(rows.size<2)return;
+ for(const [index,row] of rows){
+  const li=document.createElement('li'),label=document.createElement('span'),time=document.createElement('strong');
+  label.textContent='Bis Paar '+(index+1)+' · '+row.n+(row.n===1?' Satz':' Sätze');
+  time.textContent=row.missing?'Zeit offen':'ca. '+Math.ceil(row.total/60)+' Min.';
+  li.style.cssText='display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 0';
+  li.append(label,time);list.append(li);
+ }
+ box.querySelector('small:last-child').textContent='Ab dem nächsten Satz, mit '+sek+' Sek. Pause zwischen den Sätzen. Ohne Aufwärmen und Gerätewechsel.'+(missing?' Für '+missing+(missing===1?' Satz fehlt die letzte Zeit.':' Sätze fehlen die letzten Zeiten.'):' Grundlage sind deine letzten Satzzeiten.')+' Nimm dir bei Bedarf mehr Pause.';
+ box.hidden=false;
+}
+function fwPausenblick(h){
+ const el=h.querySelector('.fw-pausenblick');
+ if(!el)return;
+ el.hidden=['rest','stop'].includes(FW.modus);
+ fwZeitfenster(h,FW.d,fwPausenplan(FW.d).sek,el.hidden);
+ const span=h.querySelector('.fw-paarzeit');
+ if(span){
+  span.textContent=el.hidden||FW.wahl?.art!=='coach'?'':fwPaarzeit(FW.d,fwPausenplan(FW.d).sek);
+  span.hidden=!span.textContent;
+  const detail=h.querySelector('.fw-zeitfenster');
+  if(detail&&!detail.hidden)detail.querySelector('summary').after(span);
+  else if(detail&&detail.contains(span))detail.before(span);
+ }
+ if(el.hidden){el.textContent='';return}
+ const {plan,locker,extra,sek}=fwPausenplan(FW.d);
+ const why=[plan+' Sek. laut Plan'];
+ if(locker)why.push('+'+locker+' Sek. für „Locker“');
+ if(extra)why.push('+20 Sek. auf deinen Wunsch');
+ el.textContent=locker||extra?'Pause · '+sek+' Sek. ('+why.join(', ')+')':'Pause · '+sek+' Sek. laut Plan';
+}
+function fwCheck(h){
+  const box=h.querySelector('.fw-check');
+  if(!box)return;
+  const los=h.querySelector('#fwLos');
+  const msg=box.querySelector('p');
+  const calendar=FW.wahl?.art==='coach'&&typeof svTageslage==='function'?
+    svTageslage(FW.d,'senior','fit','offen','frei'):null;
+  const previous=FW.teamHinweis;
+  const current=calendar?.pause?calendar.text:null;
+  const fresh=current&&current!==previous;
+  const cleared=previous&&!current&&FW.teamAuto&&FW.modus==='rest';
+  FW.teamHinweis=current;
+  const info=h.querySelector('.fw-teaminfo');
+  if(info&&calendar){
+   info.textContent=calendar.info;
+   info.hidden=!calendar.info||!Array.isArray(FW.d?.termine);
+  }
+  const change=mode=>{
+    FW.teamAuto=false;
+    if(mode!=='plan')FW.reserve={};
+    FW.modus=mode;
+    const sensor=h.querySelector('.fw-gurt'),pause=mode==='stop'||mode==='rest';
+    if(sensor)sensor.hidden=pause;
+    if(pause){
+     FW.letzter=null;
+     if(FW.gurt||FW.koppelt||FW.puls)fwTrennen();
+    }
+    fwPausenblick(h);
+    box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+    box.closest('#fwHub')?.querySelector('.sv-jahr')?.dispatchEvent(new Event('sv-mode'));
+    if(los)los.disabled=mode==='stop'||mode==='rest';
+    const next=h.querySelector('[data-fw-next]');
+    if(next)next.hidden=mode==='stop'||mode==='rest';
+    msg.textContent=mode==='rest'?(calendar?.pause?calendar.text:'Heute keine Extraeinheit. Dein Trainingsstand bleibt erhalten.'):mode==='stop'?'Pausiere bei Schmerzen oder ungeklärten Beschwerden. Lass die Ursache fachlich abklären.':mode==='easy'?'Heute ohne Steigerung. Verlängere die Pause bei Bedarf.':'Du kannst jederzeit länger pausieren oder aufhören.';
+  };
+  // A deliberate day choice wins over later edits to weekly preferences.
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{box.fwManuell=true;change(b.dataset.mode)});
+  box.fwNeuBewerten=()=>{
+    if(!box.isConnected||FW.owner!==SVU?.id||FW.wahl?.art!=='coach'||!los||!los.isConnected)return '';
+    if(box.fwManuell||FW.d?.saetze?.length||['stop','rest'].includes(FW.modus))return 'Deine heutige Auswahl bleibt bestehen.';
+    const vorher=FW.modus;
+    FW.modus=null;
+    fwCheck(h);
+    if(vorher===FW.modus)return '';
+    return FW.modus==='easy'?'Heute ist jetzt „Locker“ vorausgewählt.':FW.modus==='plan'?'Heute ist wieder „Nach Plan“ vorausgewählt.':'Heute ist Erholung vorgesehen.';
+  };
+  const last=FW.wahl?.art==='coach'?FW.d?.verlauf?.letzte_rpe:null;
+  const week=fwWochenwert(FW.wahl);
+  const auto=!!current&&FW.modus!=='stop'&&(!FW.modus||FW.teamAuto||(fresh&&FW.modus!=='rest'));
+  const reasons=[];
+  if(Number.isInteger(last)&&last>=8&&last<=10)reasons.push('Letzte Anstrengung '+last+' von 10');
+  if(week===1)reasons.push('Die Woche war dir zu viel');
+  if(FW.wahl?.art==='coach'&&['leicht','beides'].includes(FW.wahl.wunsch))reasons.push('Du möchtest weniger Belastung');
+  const base=reasons.length?'easy':'plan';
+  if(auto&&!FW.teamAuto)FW.vorTermin=FW.modus;
+  change(auto?'rest':cleared?(FW.vorTermin==='easy'?'easy':base):FW.modus||base);
+  FW.teamAuto=auto;
+  if(reasons.length&&FW.modus==='easy'){
+    msg.textContent=reasons.join('. ')+'. Heute locker, ohne Steigerung. Du kannst auch pausieren.';
+  }
+  if(week===2&&FW.modus==='plan')msg.textContent='Letzte Woche war wenig Zeit. Such dir heute ein passendes Zeitfenster. Du musst nichts nachholen.';
+  if(week===0&&FW.modus==='plan')msg.textContent='Dein letzter Wochenrhythmus hat gepasst. Behalte ihn bei, wenn du dich heute gut fühlst.';
+
+}
+const fwPulsGeht = () => !!(fwGurtPlugin()||navigator.bluetooth?.requestDevice);
+function fwGurtPlugin(){
+ const cap=window.Capacitor;
+ return ['ios','android'].includes(cap?.getPlatform?.())&&cap.isPluginAvailable?.('BluetoothLe')?cap.Plugins?.BluetoothLe:null;
+}
+function fwGurtDaten(v){
+ if(!v||v.byteLength<2||((v.getUint8(0)&1)&&v.byteLength<3))return fwPulsSetzen(null,'Messwert fehlt');
+ if((v.getUint8(0)&6)===4)return fwPulsSetzen(null,'Sitz des Gurts prüfen');
+ fwPulsSetzen((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
+}
+async function fwGurtNativ(plugin,valid,lost){
+ // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
+ const prior=FW.bleEnde;
+ let release;
+ FW.bleEnde=new Promise(resolve=>{release=resolve});
+ let opt,dis,notify,connecting=false,started=false,closed=false;
+ const wake=()=>{if(valid())fwPulsVeraltet();else lost()};
+ const close=async()=>{
+  if(closed)return;
+  closed=true;
+  document.removeEventListener('visibilitychange',wake);
+  try{await notify?.remove()}catch{}
+  try{await dis?.remove()}catch{}
+  if(started)try{await plugin.stopNotifications(opt)}catch{}
+  if(connecting)try{await plugin.disconnect({deviceId:opt.deviceId})}catch{}
+  release();
+ };
+ const check=()=>{if(!valid()||closed)throw Error('Cancelled')};
+ try{
+  await prior;check();
+  const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
+  await plugin.initialize({androidNeverForLocation:true});check();
+  const {deviceId}=await plugin.requestDevice({services:[service]});check();
+  if(!deviceId)throw Error('Cancelled');
+  opt={deviceId,service,characteristic};
+  dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
+  connecting=true;
+  await plugin.connect({deviceId});check();
+  notify=await plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
+   if(closed)return;
+   if(!valid()){lost();return}
+   const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
+   if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null);
+   fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer));
+  });check();
+  started=true;
+  await plugin.startNotifications(opt);check();
+  document.addEventListener('visibilitychange',wake);
+  FW.abmelden=close;FW.gurt={native:true};
+ }catch(error){await close();throw error}
+}
+// Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.
+function fwUhrMerken(before,after,t){
+ if(FW.wahl?.art!=='coach'||!t?.sekunden||!after.einheit?.id||FW.owner!==SVU?.id)return;
+ const added=after.saetze.filter(x=>x.id&&!before.saetze.some(y=>y.id===x.id));
+ if(added.length!==1||added[0].dauer_s!==t.sekunden||added[0].uebung!==FW.letzter.k)return;
+ const unit=after.einheit.id;
+ if(FW.uhr?.unit!==unit||FW.uhr.uid!==FW.owner)FW.uhr={unit,uid:FW.owner,zeiten:new Map()};
+ FW.uhr.zeiten.set(added[0].id,{startMs:t.startMs,ende:t.ende,sekunden:t.sekunden});
+}
+function fwSatzUhrwert(h,ergebnis=false){
+ const uid=FW.owner,last=FW.letzter,cap=window.Capacitor,os=cap?.getPlatform?.();
+ const api=cap?.Plugins?.SVSteps,slot=ergebnis?h.querySelector('.fw-heute'):h.querySelector('.fw-check')||h.querySelector('.fw-messwert');
+ const unit=FW.d?.einheit?.id;
+ const validTime=t=>Number.isInteger(t?.sekunden)&&t.sekunden>=1&&t.sekunden<=3600&&
+   Number.isSafeInteger(t.startMs)&&Number.isSafeInteger(t.ende)&&t.ende>t.startMs&&t.ende<=Date.now()&&
+   Math.abs(t.ende-t.startMs-t.sekunden*1000)<=510;
+ const rows=ergebnis&&unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit?
+   FW.d.saetze.map(s=>({s,t:FW.uhr.zeiten.get(s.id)})).filter(({s,t})=>validTime(t)&&s.dauer_s===t.sekunden):[];
+ let chosen=ergebnis?rows.at(-1)?.t:last;
+ if(!slot||!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!['ios','android'].includes(os)||
+   !api?.fitnessWeek||!validTime(chosen))return;
+ const area=document.createElement('details');
+ area.className='fw-watch';
+ area.innerHTML='<summary>Puls im letzten Satz abrufen</summary><p></p><button type="button" class="fw-link"></button><p role="status"></p>';
+ const btn=area.querySelector('button'),out=area.querySelector('[role=status]');
+ const source=os==='ios'?'Apple Health':'Health Connect';
+ area.querySelector('p').textContent='Durchschnitt der verfügbaren Messwerte. Die Uhr kann später synchronisieren. Nur hier sichtbar.';
+ btn.textContent='Aus '+source+' lesen';slot.after(area);
+ let seq=0,expiry;
+ const reset=()=>{seq++;clearTimeout(expiry);out.textContent='';btn.disabled=false};
+ const valid=id=>id===seq&&area.isConnected&&area.open&&!document.hidden&&FW.owner===uid&&SVU?.id===uid&&
+    FW.letzter===last&&FW.wahl?.art==='coach'&&!window.__svbcOut&&
+    (!ergebnis||(FW.d?.einheit?.id===unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit&&
+      FW.d.saetze.some(s=>FW.uhr.zeiten.get(s.id)===chosen&&s.dauer_s===chosen.sekunden)));
+ if(ergebnis){
+   area.querySelector('summary').textContent='Puls nach Satz ansehen';
+   const select=document.createElement('select');
+   select.setAttribute('aria-label','Gemessener Satz');
+   const exercises=FW.d.plan.paare.flat();
+   const label=document.createElement('p');
+   label.id='fwUhrTitel';select.setAttribute('aria-describedby',label.id);
+   rows.forEach(({s,t},i)=>{
+     const title=exercises.find(x=>x.k===s.uebung)?.titel||s.uebung;
+     const clock=new Date(t.startMs).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+     const option=new Option(clock+' Uhr · Satz '+s.nr,String(i));
+     option.dataset.title=title+' · '+t.sekunden+' s';
+     select.add(option);
+   });
+   select.selectedIndex=rows.length-1;
+   select.onchange=()=>{
+     reset();chosen=rows[select.selectedIndex]?.t;
+     label.textContent=select.selectedOptions[0]?.dataset.title||'';
+   };
+   select.onchange();btn.before(select,label);
+ }
+ area.ontoggle=()=>{if(!area.open)reset()};
+ const hide=()=>{if(document.hidden){reset();area.open=false}};
+ document.addEventListener('visibilitychange',hide);
+ const watcher=new MutationObserver(()=>{
+   if(area.isConnected)return;
+   watcher.disconnect();document.removeEventListener('visibilitychange',hide);reset();
+ });
+ watcher.observe(h,{childList:true,subtree:true});
+ if(h.parentNode)watcher.observe(h.parentNode,{childList:true});
+ btn.onclick=async()=>{
+   if(!valid(seq)||btn.disabled||!validTime(chosen))return;
+   const fromMs=String(chosen.startMs),toMs=String(chosen.ende);
+   reset();const id=seq;btn.disabled=true;out.textContent='Wird abgerufen …';
+   const timeout=setTimeout(()=>{
+     if(seq!==id)return;
+     const show=valid(id);reset();
+     if(show)out.textContent='Keine Antwort. Versuch es später noch einmal.';
+   },15000);
+   try{
+     const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'pulse',fromMs,toMs}));
+     if(!valid(id))return;
+     const ok=r?.fromMs===fromMs&&r?.toMs===toMs&&Number.isFinite(r?.meanBpm)&&r.meanBpm>0;
+     out.textContent=ok?'Ø '+Math.round(r.meanBpm)+' bpm · '+chosen.sekunden+' s Satzzeit. Die Messung kann Lücken haben.':'Für diesen Satz ist noch kein Puls verfügbar.';
+     expiry=setTimeout(reset,60000);
+   }catch{if(valid(id))out.textContent='Kein Abruf möglich. Prüfe Verbindung und Freigabe.'}
+   finally{
+     clearTimeout(timeout);
+     if(seq===id){
+       if(!valid(id))reset();
+       else btn.disabled=false;
+     }
+   }
+ };
+}
+function fwGurtPanel(){
+ if(FW.wahl?.art!=='coach'||!fwPulsGeht())return '';
+ return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
+}
+function fwGurtZeigen(){
+ const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
+ const b=h.querySelector('button'),status=h.querySelector('[role=status]');
+ h.querySelector('p').hidden=!!FW.gurt;
+ const labelPuls=FW.gurt?'Live-Puls · verbunden':'Live-Puls per Bluetooth';
+ if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
+ b.disabled=!!FW.koppelt;
+ b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
+ const info=FW.gurtInfo||'Optional · Puls bleibt auf diesem Gerät';
+ if(status.textContent!==info)status.textContent=info;
+ const current=h.querySelector('[data-now-bpm]');current.hidden=!FW.puls;
+ current.textContent=FW.puls?FW.puls+' bpm':'';
+ const label=h.querySelector('[data-kurve]'),series=FW.kurve||[];
+ label.hidden=series.length<2;
+ if(label.hidden){label.textContent='';return}
+ const values=series.map(x=>x.bpm),lo=Math.min(...values),hi=Math.max(...values);
+ label.textContent='Letzte 30 s · '+lo+' bis '+hi+' bpm';
+}
+function fwTrennen(info=''){
+ const g=FW.gurt;
+ FW.kopplung=(FW.kopplung||0)+1;FW.koppelt=false;
+ FW.abmelden?.();FW.abmelden=null;FW.gurt=null;FW.pulsMax=0;
+ fwPulsSetzen(null,info);
+ if(g?.gatt?.connected)g.gatt.disconnect();
+}
+async function fwPulsVerbinden(){
+ const owner=document.getElementById('fwHub'),uid=FW.owner;
+ if(!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+    ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
+ if(FW.gurt){fwTrennen();return}
+ fwTrennen();const token=FW.kopplung;
+ const valid=()=>token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
+ try{
+  const plugin=fwGurtPlugin();
+  const lost=()=>{if(token===FW.kopplung)fwTrennen('Verbindung verloren')};
+  if(plugin){
+   await fwGurtNativ(plugin,valid,lost);
+   if(!valid()){lost();return}
+  }else{
+  const g=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+  if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+  FW.gurt=g;
+  g.addEventListener('gattserverdisconnected',lost);
+  let c;
+  const read=e=>{
+   if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+   fwGurtDaten(e.target.value);
+  };
+  const wake=()=>{
+   if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+   fwPulsVeraltet();
+  };
+  document.addEventListener('visibilitychange',wake);
+  FW.abmelden=()=>{document.removeEventListener('visibilitychange',wake);g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
+  const check=()=>{
+   if(valid())return true;
+   if(token===FW.kopplung)fwTrennen();
+   if(g!==FW.gurt&&g.gatt.connected)g.gatt.disconnect();
+   return false;
+  };
+  const server=await g.gatt.connect();if(!check())return;
+  const service=await server.getPrimaryService('heart_rate');if(!check())return;
+  c=await service.getCharacteristic('heart_rate_measurement');if(!check())return;
+  c.addEventListener('characteristicvaluechanged',read);
+  FW.gurtInfo='Warte auf Pulssignal';
+  await c.startNotifications();if(!check())return;
+  }
+  if(!FW.puls)FW.gurtInfo='Warte auf Pulssignal';
+  FW.koppelt=false;fwGurtZeigen();
+  if(!FW.puls&&!FW.signal)FW.signal=setTimeout(()=>fwPulsSetzen(null,'Kein Signal · Sitz prüfen'),10000);
+ }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/permission|unauthorized/i.test(e?.message)?'Bluetooth-Zugriff prüfen':'Verbindung fehlgeschlagen')}
+}
+// Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
+function fwPulsVeraltet(){
+ if(!FW.puls)return;
+ const age=Date.now()-FW.kurve.at(-1).time;
+ if(age<0||age>=10000)return fwPulsSetzen(null);
+ if(age<=3000)return;
+ fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
+ FW.signal=setTimeout(()=>fwPulsSetzen(null),10000-age);
+}
+function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
+ clearTimeout(FW.signal);FW.signal=null;
+ FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
+ FW.gurtInfo=FW.puls?'Puls live':info;
+ if(FW.puls){
+  const time=Date.now();
+  const previous=FW.kurve?.at(-1);
+  if(!previous||time<previous.time||time-previous.time>3000)FW.signalfolge=Symbol();
+  FW.kurve=(FW.kurve||[]).filter(x=>time>=x.time&&time-x.time<=30000).slice(-119);
+  FW.kurve.push({time,bpm:FW.puls});
+  FW.signal=setTimeout(()=>fwPulsVeraltet(),3001);
+  if(FW.zeit?.aktiv&&FW.owner===SVU?.id){
+   const t=FW.zeit;
+   const samples=t.messung??=[];
+   const gap=t.letztesSignal!=null&&(time-t.letztesSignal>3000||time<t.letztesSignal);
+   if(gap)t.luecke=true;
+   const cut=gap||!!t.unterbrochen;
+   t.unterbrochen=false;t.letztesSignal=time;
+   // Erst nach der Lückenprüfung für die Anzeige verdichten.
+   if(samples.length<28801)samples.push({time,bpm:FW.puls,cut});
+   else t.luecke=t.gekuerzt=true;
+   t.tief=Math.min(t.tief??FW.puls,FW.puls);t.anzahl++;t.summe+=FW.puls;t.spitze=Math.max(t.spitze,FW.puls);
+  }
+  FW.pulsMax=Math.max(FW.pulsMax,FW.puls);
+ }else{
+  FW.kurve=[];FW.signalfolge=null;
+  if(FW.zeit?.aktiv&&FW.zeit.anzahl){FW.zeit.luecke=true;FW.zeit.unterbrochen=true}
+ }
+ document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.querySelector('b').textContent=FW.puls||''});
+ fwGurtZeigen();fwPauseHinweis();
+}
+const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+
+/* ---------- Bildschirme ---------- */
+function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
+function fwSitzungEnde(){
+  FW.kurzprofil=null;FW.pauseZurueck=null;
+  FW.ton?.close().catch(()=>{});FW.ton=null;
+  FW.restzeit=null;FW.anfrage=null;FW.owner=null;FW.schwer=null;FW.uhr=null;FW.wahl=null;FW.wdh={};FW.kg={};FW.i=0;FW.phase='start';
+  FW.pausenwahl=null;FW.vorTermin=null;FW.teamAuto=false;FW.teamHinweis=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;fwZeitEnde();FW.reserve={};FW.letzter=null;fwTrennen(); FW.modus=null; FW.d=null; clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); }
+function fwZu(){ fwSitzungEnde(); try{ if(typeof fiKarten === 'function'){ const k = document.getElementById('fiHome'); if(k) k.dataset.h = ''; fiKarten(true); } }catch(e){} }
+function fwSitzungAktuell(job){
+  return job===FW.anfrage && !!FW.owner && FW.owner===SVU?.id;
+}
+async function fwLaden(job){
+  const sb=fwSb();
+  if(!sb||!fwSitzungAktuell(job))return null;
+  let result=null;
+  try{const {data,error}=await sb.rpc('fitinn_workout');if(!error)result=data}catch{}
+  if(!fwSitzungAktuell(job))return null;
+  FW.d=result;return result;
+}
+fwSb()?.auth?.onAuthStateChange?.((event,session)=>{
+  const id=session?.user?.id;
+  if(event==='SIGNED_OUT'||(id&&fwEnergieFenster&&id!==fwEnergieFenster.uid))fwEnergieVergessen();
+  if(event==='SIGNED_OUT'||(id&&(FW.owner||FW.pauseZurueck?.owner)&&id!==(FW.owner||FW.pauseZurueck?.owner)))fwSitzungEnde();
+});
+const fwKopf = (titel, mitte) => `<header class="fw-kopf2"><button type="button" class="fw-x" data-fw-zu aria-label="Schließen">Schließen</button><span>${mitte || ''}</span>${fwPulsHtml()}</header>${titel ? `<p class="fw-auge">${fwE(titel)}</p>` : ''}`;
+function fwWochenwert(w,now=Date.now()){
+ const item=w?.woche;
+ return w?.art==='coach'&&Number.isInteger(item?.wahl)&&item.wahl>=0&&item.wahl<=2&&
+  Number.isSafeInteger(item.am)&&item.am<=now&&now-item.am<604800000?item.wahl:null;
+}
+function fwWochenwahl(panel,choices,tips){
+ const box=panel.querySelector('.fw-wochenwahl'),owner=FW.owner;
+ const valid=()=>panel.isConnected&&owner&&owner===FW.owner&&owner===SVU?.id;
+ const current=()=>fwWochenwert(FW.wahl);
+ const info=panel.querySelector('p[role=status]');
+ const save=box?.querySelector('[data-woche-save]'),del=box?.querySelector('[data-woche-del]');
+ const status=box?.querySelector('small[role=status]');
+ let picked=null;
+ const show=i=>{
+  picked=i;
+  choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  info.textContent=tips[i]||'';
+  if(!box)return;
+  box.hidden=false;
+  const stored=current();
+  del.hidden=stored===null;
+  save.hidden=i===null||stored===i;
+  status.textContent=stored===null?'':stored===i?'Gemerkt bis '+new Date(FW.wahl.woche.am+604800000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'})+' Uhr.':'Noch gemerkt: '+choices[stored].textContent+'.';
+ };
+ choices.forEach((b,i)=>b.onclick=()=>{if(valid())show(i)});
+ if(!box)return;
+ const write=i=>{
+  if(!valid()||FW.wahl?.art!=='coach')return;
+  const next={...FW.wahl};
+  if(i===null)delete next.woche;else next.woche={wahl:i,am:Date.now()};
+  if(!fwMerken(owner,next)){status.textContent='Änderung konnte nicht gespeichert werden.';return}
+  FW.wahl=next;
+  show(i);
+  if(i===null)status.textContent='Auswahl gelöscht.';
+  const hint=panel.closest('#fwHub')?.querySelector('.fw-check')?.fwNeuBewerten?.();
+  if(hint)status.textContent+=' '+hint;
+ };
+ save.onclick=()=>{if(picked!==null)write(picked)};
+ del.onclick=()=>write(null);
+ if(current()!==null)show(current());
+}
+function fwBinden(h){
+ const pb=h.querySelector('.fw-pulsb');if(pb){pb.onclick=fwPulsVerbinden;fwGurtZeigen()}
+ const recap=h.querySelector('.fw-recap');
+ if(recap){
+   const blocks=FW.d?.verlauf?.bloecke;
+   const buttons=recap.querySelectorAll('[data-trend]');
+   const rows=recap.querySelectorAll('.fw-blocks>div');
+   const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+   const show=key=>{
+     if(!recap.isConnected||blocks?.length!==4||FW.owner!==SVU?.id)return;
+     buttons.forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.trend)));
+     const values=blocks.map(b=>Number.isFinite(b[key])?b[key]:null);
+     const max=key==='tage'?7:key==='rpe'?10:Math.max(1,...values);
+     rows.forEach((row,i)=>{
+       const meter=row.querySelector('meter'),value=values[i];
+       const label=value===null?'Keine Angabe':key==='tage'?value+' von 7':key==='saetze'?value+(value===1?' Satz':' Sätze'):key==='rpe'?'Ø '+fmt(value)+' / 10':fmt(value)+' Min.';
+       const {tage,rpe_anzahl:n}=blocks[i];
+       const known=Number.isInteger(n)&&n>=0&&n<=tage;
+       const sample=row.querySelector('small')||row.appendChild(document.createElement('small'));
+       sample.hidden=key!=='rpe';
+       sample.textContent=sample.hidden?'':!tage?'Keine abgeschlossene Einheit':known?n+' von '+tage+(tage===1?' Einheit bewertet':' Einheiten bewertet'):'Anzahl der Einschätzungen unbekannt';
+       if(key==='saetze'&&value>0){
+         const {gemessen:m,satzzeit:sec}=blocks[i];
+         sample.hidden=false;
+         sample.textContent=Number.isInteger(m)&&m>0&&m<=value&&Number.isInteger(sec)&&sec>0
+           ?(sec<60?sec+' s':Math.floor(sec/60)+' min '+String(sec%60).padStart(2,'0')+' s')+' · '+m+' von '+value+(value===1?' Satz':' Sätzen')+' gemessen'
+           :'Keine Satzzeit erfasst';
+       }
+       row.querySelector('b').textContent=key==='rpe'&&n===1?label.replace('Ø ',''):label;
+       meter.hidden=value===null;meter.max=max;meter.value=value??0;
+       meter.setAttribute('aria-label',row.querySelector('span').textContent+' · '+({tage:'Trainingstage',saetze:'Sätze',minuten:'Cardio',rpe:'Anstrengung'})[key]);
+       meter.setAttribute('aria-valuetext',row.querySelector('b').textContent);
+     });
+     const [a,b]=values.slice(-2),diff=Math.round((b-a)*10)/10;
+     const unit=key==='tage'?(Math.abs(diff)===1?'Tag':'Tage'):key==='saetze'?(Math.abs(diff)===1?'Satz':'Sätze'):key==='minuten'?'Min.':(Math.abs(diff)===1?'Punkt':'Punkte');
+     const partial=key==='rpe'&&blocks.slice(-2).some(x=>!Number.isInteger(x.rpe_anzahl)||x.rpe_anzahl!==x.tage);
+     const delta=a===null||b===null?'Angaben für den Vergleich fehlen.':partial?'Kein direkter Vergleich bei unvollständigen Angaben.':diff===0?'Gleich geblieben.':fmt(Math.abs(diff))+' '+unit+(diff>0?' mehr.':' weniger.');
+     recap.querySelector('.fw-delta').textContent='Letzte 7 Tage im Vergleich zu den 7 davor · '+delta+(key==='rpe'?' Nur eigene Einschätzungen zählen.':key==='saetze'?' Nur abgeschlossene Einheiten, Zeiten ohne Pausen.':'');
+   };
+   buttons.forEach(b=>b.onclick=()=>show(b.dataset.trend));
+   show('tage');
+ }
+ const reflection=h.querySelector('.fw-reflex');
+ if(reflection){
+   const choices=reflection.querySelectorAll('[aria-pressed]');
+   const tips=['Was hat gut funktioniert? Plane den gleichen freien Zeitraum für nächste Woche ein.','Plane bewusst Erholung ein. Besprich mit deinem Trainer, welche Einheit du kürzen oder weglassen kannst.','Wähle einen einzigen realistischen Termin. Du musst keine ausgefallenen Einheiten nachholen.'];
+   fwWochenwahl(reflection,choices,tips);
+ }
+ h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = ()=>{
+  if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id)return fwZu();
+  const saved=h.querySelector('#fwSek')?.fwPauseStand?.()||FW.restzeit;
+  fwZu();
+  if(saved&&saved.owner===SVU?.id&&saved.end>Date.now())FW.pauseZurueck=saved;
+ }); }
+
+async function fwStart(dayChoice){
+  if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
+  const who=typeof SVU!=='undefined'?SVU?.id:null;
+  if(fwEnergieFenster&&who!==fwEnergieFenster.uid)fwEnergieVergessen();
+  if(FW.owner!==who){
+   const saved=FW.pauseZurueck;
+   fwSitzungEnde();FW.owner=who;
+   if(who&&saved?.owner===who&&saved.end>Date.now())FW.restzeit=saved;
+  }else fwZeitEnde();
+  const job=FW.anfrage={};
+  const h = fwHub(); h.scrollTop=0; h.innerHTML = '<div class="fw-b"><p class="note">Lädt</p></div>';
+  if(!who){fwZu();return}
+  // Only reduce intensity. Never carry the health answer into storage or the workout RPC.
+  if(dayChoice?.uid===who&&['rest','easy'].includes(dayChoice.mode)&&!['stop','rest'].includes(FW.modus)){
+    FW.modus=dayChoice.mode;FW.teamAuto=false;FW.reserve={};
+  }
+  FW.wahl=FW.wahl||fwWahl(who);
+  if(FW.wahl?.woche&&fwWochenwert(FW.wahl)===null){delete FW.wahl.woche;fwMerken(who,FW.wahl)}
+  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who);
+  const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
+  if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  const pending=FW.restzeit;
+  if(pending?.owner===who&&pending.unit===d.einheit?.id&&!d.einheit.fertig&&pending.end>Date.now()&&
+     pending.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+     pending.last===d.saetze?.at(-1)?.id&&pending.count===d.saetze.length&&pending.neuWaehlen?.length){
+    for(const row of d.saetze){
+      if(!pending.neuWaehlen.includes(row.id))continue;
+      FW.schwer??={};
+      FW.schwer[row.uebung]={owner:who,unit:pending.unit,plan:d.plan.id,id:row.id};
+      if(!['rest','stop'].includes(FW.modus))FW.modus='easy';
+    }
+  }
+  const F = fwFolge(d), i = fwOffen(d), getan = (d.saetze || []).length, n = {}; (d.saetze || []).forEach(s => { n[s.uebung] = (n[s.uebung] || 0) + 1; });
+  h.innerHTML = `<div class="fw-b fw-startb">${fwKopf('Fit-Inn · ' + d.plan.titel)}
+    <h2>${d.einheit?.fertig?'Heute abgeschlossen':getan ? (i < 0 ? 'Alle Sätze geschafft' : 'Weiter geht es') : 'Bereit?'}</h2>
+    ${getan&&i>=0&&!d.einheit?.fertig?`<section class="fw-wieder" data-fw-next ${['rest','stop'].includes(FW.modus)?'hidden':''}>
+      <small>${getan} von ${F.length} Sätzen gespeichert</small>
+      <strong>${fwE(F[i].u.titel)}</strong>
+      <span>Paar ${F[i].paar+1} von ${d.plan.paare.length} · Satz ${F[i].satz} von ${d.plan.saetze}</span>
+    </section>`:''}
+    ${fwWoche(d)}
+    ${fwRueckblick(d.verlauf)}
+    <details class="fw-optionen"></details><details class="fw-geraet" hidden></details>
+    ${i>=0?`<section class="fw-check"><h3>Wie geht es dir heute?</h3><small class="fw-teaminfo" hidden></small>
+    <div><button type="button" data-mode="plan">Nach Plan</button><button type="button" data-mode="easy">Locker</button><button type="button" data-mode="rest">Erholung</button><button type="button" data-mode="stop">Beschwerden</button></div><p role="status"></p><small class="fw-pausenblick" role="status"></small><small class="fw-paarzeit" hidden></small>
+    <details class="fw-zeitfenster" hidden><summary style="line-height:1.4;padding:14px 0">Wie viel Zeit brauche ich?</summary><ol style="padding:0;list-style:none;font-variant-numeric:tabular-nums"></ol><small></small></details></section>`:''}
+    <p>${fwE(`${d.plan.saetze} Sätze je Übung, ${d.plan.wdh_von} bis ${d.plan.wdh_bis} Wiederholungen. Die beiden Übungen eines Paars im Wechsel, dazwischen kurz Pause.`)}</p>
+    <ol class="fw-liste">${d.plan.paare.map(paar => `<li>${paar.map(u => `<span class="${(n[u.k] || 0) >= d.plan.saetze ? 'ok' : ''}"><b>${fwE(u.titel)}</b><em>${(n[u.k] || 0)} von ${d.plan.saetze}</em></span>`).join('')}</li>`).join('')}</ol>
+    <div class="fw-unten">${d.einheit?.fertig?'<button type="button" class="btn fw-haupt" id="fwBilanzHeute">Ergebnis ansehen</button>':i >= 0 ? `<button type="button" class="btn fw-haupt" id="fwLos">${getan ? 'Weiter trainieren' : 'Training starten'}</button>` : ''}
+      ${getan&&!d.einheit?.fertig ? `<button type="button" class="btn ${i < 0 ? 'fw-haupt' : 'ghost'}" id="fwEnde">Training abschließen</button>` : ''}</div>
+    ${fwGurtPanel()}
+    ${fwSpitzenHtml(d)}</div>`;
+  fwBinden(h);
+  fwVerlaufEinrichten(h,d);
+  fwVorlieben(h);
+  if(FW.wahl.art==='coach')fwDaten(h);
+  fwCheck(h);
+  const treff=document.createElement('div');h.querySelector('.fw-liste').after(treff);fwTreff(treff);
+  if(FW.wahl.art==='coach'&&typeof svTageskarte==='function'){
+   const slot=document.createElement('div');h.querySelector('.fw-geraet').before(slot);svTageskarte(slot,d,'senior');
+  }
+  const planList=h.querySelector('.fw-liste');
+  const footer=h.querySelector('.fw-unten');
+  const check=h.querySelector('.fw-check');
+  if(check){
+    const overview=document.createElement('details');overview.className='fw-optionen';
+    const title=document.createElement('summary');title.textContent='Trainingsplan · '+d.plan.paare.length+(d.plan.paare.length===1?' Paar · ':' Paare · ')+F.length+' Sätze';
+    const desc=planList.previousElementSibling;
+    const heading=h.querySelector('h2');
+    const resume=h.querySelector('.fw-wieder');
+    if(!getan&&!d.einheit?.fertig&&d.plan.aktiv!==false){
+     heading.textContent=d.plan.titel;
+     h.querySelector('.fw-auge').textContent='Fit-Inn · Heute';
+    }
+    overview.append(title,desc,planList);
+    const units=d.plan.paare.flat();
+    overview.addEventListener('toggle',()=>{
+     if(!overview.open||overview.dataset.loaded)return;
+     overview.dataset.loaded='1';
+     planList.querySelectorAll('li>span').forEach((row,index)=>{
+      const u=units[index],name=row.querySelector('b');
+      if(!u||!name)return;
+      const button=document.createElement('button');
+      button.type='button';button.className='fw-planbild';button.hidden=true;
+      button.setAttribute('aria-label','Bild vergrößern für '+u.titel);
+      button.setAttribute('aria-haspopup','dialog');
+      name.before(button);
+      fwFigurStart(button,u.k,true);
+     });
+    });
+    const times=check.querySelector('.fw-paarzeit'),details=check.querySelector('.fw-zeitfenster');
+    if(d.einheit?.fertig){
+     check.remove();heading.after(footer,overview);
+    }else if(d.plan.aktiv===false){
+     heading.after(footer,overview);
+    }else{
+     heading.after(check,...(resume?[resume]:[]),footer,overview,details);
+     const health=h.querySelector('.fw-geraet');
+     if(health&&!health.hidden)footer.after(health);
+     if(!details.contains(times))details.before(times);
+    }
+    const first=F[i];
+    if(first&&!d.einheit?.fertig&&!h.querySelector('.fw-wieder')){
+      const next=document.createElement('p');next.className='fw-origin';next.dataset.fwNext='';next.hidden=['rest','stop'].includes(FW.modus);
+      const name=document.createElement('strong');
+      name.textContent=first.u.titel;
+      next.append('Zum Einstieg · Satz '+first.satz+' von '+d.plan.saetze,name);
+      footer.prepend(next);

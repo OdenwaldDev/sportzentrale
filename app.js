@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.338', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.339', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2404,14 +2404,83 @@ function svTiles(){
 }
 
 /* ---------- Begrüßung, Aktivität, Online ---------- */
+function svHeimMotiv(hour,month,weather){
+  const abend=hour>=17||hour<5;
+  const dunkel=weather?.is_day===0||(!weather&&abend);
+  const code=weather?.weather_code;
+  if(weather?.snowfall>0||[71,73,75,77,85,86].includes(code))return dunkel?'schneenacht':'schnee';
+  if(code>=51&&code<=99)return dunkel?'regennacht':'regen';
+  if(abend)return 'abend';
+  if(dunkel)return 'nebel';
+  if(code===45||code===48)return 'nebel';
+  if(code===3)return 'wolken';
+  if(hour<11)return 'morgen';
+  return month===12||month<=2?'winter':month<=5?'fruehling':month<=8?'sommer':'herbst';
+}
+function svHeimWetter(el){
+  const state=svHeimWetter.state??={next:0};
+  const paint=()=>{
+    if(!el.isConnected)return;
+    const now=new Date(),date=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',month:'numeric',hourCycle:'h23'}).formatToParts(now);
+    const part=t=>Number(date.find(x=>x.type===t).value);
+    const w=state.data;
+    const fresh=w&&now.getTime()-w.time*1000<1800000&&now.getTime()>=w.time*1000-60000;
+    const motif=svHeimMotiv(part('hour'),part('month'),fresh?w:null);
+    if(el.dataset.heim!==motif){
+      el.dataset.heim=motif;
+      el.style.setProperty('--heim-bild','url("./partner/heim-'+motif+'.webp")');
+    }
+    const card=el.firstElementChild;
+    if(!card)return;
+    let credit=card.querySelector('.sv-wetter');
+    if(!fresh){credit?.remove();return}
+    if(!credit){
+      credit=document.createElement('a');credit.className='sv-wetter';
+      credit.href='https://open-meteo.com/';credit.rel='noopener noreferrer';credit.target='_blank';
+      credit.textContent='Open-Meteo';card.append(credit);
+    }
+    credit.title='Mörlenbach · '+new Date(w.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
+  };
+  paint();
+  if(!state.timer){
+    const refresh=()=>{
+      if(document.hidden||!document.getElementById('svHello')||typeof SVU==='undefined'||!SVU?.id)return;
+      const node=document.getElementById('svHello');
+      const now=new Date(),date=now.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
+      const hour=Number(now.toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).slice(0,2));
+      const title=node.querySelector('h2')?.firstChild,day=node.querySelector('.hello-d');
+      const greeting=(hour<5||hour>=17?'Guten Abend':hour<11?'Guten Morgen':'Hallo')+', ';
+      if(title?.nodeType===3&&title.data!==greeting)title.data=greeting;
+      if(day&&!day.textContent.startsWith(date))day.textContent=date+day.textContent.slice(day.textContent.split(' · ')[0].length);
+      svHeimWetter(node);
+    };
+    state.timer=setInterval(refresh,60000);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pageshow',refresh);
+    window.addEventListener('online',()=>{state.next=0;refresh()});
+  }
+  if(document.hidden||state.pending||Date.now()<state.next||navigator.onLine===false)return;
+  state.next=Date.now()+300000;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+  state.pending=true;
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=49.60&longitude=8.74&current=weather_code,is_day,snowfall&timeformat=unixtime',{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+    .then(r=>r.ok?r.json():null).then(result=>{
+      const w=result?.current;
+      if(!Number.isSafeInteger(w?.time)||!Number.isInteger(w.weather_code)||w.weather_code<0||w.weather_code>99||
+        ![0,1].includes(w.is_day)||!Number.isFinite(w.snowfall)||w.snowfall<0||w.time*1000<Date.now()-1800000||w.time*1000>Date.now()+60000)return;
+      state.data=w;state.next=Math.min(Date.now()+900000,w.time*1000+1800000);
+      paint();
+    }).catch(()=>{}).finally(()=>{clearTimeout(timeout);state.pending=false});
+}
 function svHello(){
   const el=document.getElementById('svHello'); if(!el)return;
-  const h=new Date().getHours(), g=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
-  const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const h=Number(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).find(p=>p.type==='hour').value), g=h<5?'Guten Abend':h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
+  const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
   const st=(typeof DATA!=='undefined'&&DATA.updated)?' · Daten vom '+new Date(DATA.updated).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
   const helloHtml=`<div><h2>${g}, <span>${svEsc(svFirst(SVU.name)||'Coach')}</span></h2><p><span class="hello-d">${svEsc(d+st)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
     <div class="online" id="svOnline2"></div>`;
   if(el.__svHello!==helloHtml||!el.querySelector("#svOnline2")){el.innerHTML=helloHtml;el.__svHello=helloHtml;}
+  if(typeof svHeimWetter==='function')svHeimWetter(el);
   svOnlineRender();
 }
 const SV_FIELD={k:'Kontaktdaten',n:'Notiz',w:'Wechselchance',s:'Status',lc:'Kontakt',pl:'Zuständigkeit',rl:'Rolle',tp:'Zielposition',f:'Merkliste',mv:'MVP von Hand',mvd:'MVP von Hand',c:'Kontakt-Status',x:'Ex-Spieler',px:'Pipeline',u:'Wiedervorlage'};
@@ -19203,6 +19272,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.339',v:'0.99.339',datum:'2026-12-17',titel:'Dein nächster Schritt im Training',kurz:'Im Technikjahr findest du jede Woche eine Aufgabe mit drei Stufen. Du entscheidest, welche du wiederholen möchtest.',punkte:[{t:'In der A- und B-Jugend kannst du aus einem freigegebenen Lernzettel direkt zur passenden Übung wechseln. Deine persönlichen Stufen bleiben auf deinem Gerät.'},{t:'Im Fit-Inn kannst du Satzzeiten erfassen und dir für einzelne Übungen einen lockeren Einstieg merken. Nach deiner Kurszusage kannst du den Termin im Kalender speichern.'},{t:'Bei freiwilligen Treffzeiten im Fit-Inn sieht deine Mannschaft ab drei Zusagen die Anzahl. Die Namen bleiben verborgen.'}]},
   {id:'0.99.338',v:'0.99.338',datum:'2026-12-17',titel:'Jugendleitung lädt Jugendtrainer ein',kurz:'Jugendleiter und Stellvertreter können neue Jugendtrainer für ihre Teams selbst einladen.',punkte:[{t:'Die Trainer laden danach die Kinder ihrer Mannschaft ein, wie bisher mit Einwilligung der Eltern. Die Ansicht für die Jugendleitung folgt.'}]},
   {id:'0.99.337',v:'0.99.337',datum:'2026-12-17',titel:'Leitung ordnet Trainerteams zu',kurz:'Die Leitung eines Bereichs kann das Trainerteam ihrer Mannschaften selbst eintragen.',punkte:[{t:'Jugendleitung für die Jugendteams, Seniorenleitung für Erste, Zweite und SOMA. Die Ansicht dafür folgt.'}]},
   {id:'0.99.336',v:'0.99.336',datum:'2026-12-16',titel:'Besser lesbar im hellen Modus',kurz:'Die Angaben zum ausgewählten Spieltag und deine Zusage sind deutlicher.',punkte:[{t:'Im Helferplan erkennst du auch bei Tageslicht, wie viele Aufgaben noch frei sind.'}]},
@@ -37522,15 +37592,566 @@ function hzTitel(home, z, text, ruhig){ let t = home.querySelector(':scope > .hz
   if(t.textContent !== text) t.textContent = text; t.classList.toggle('ruhig', !!ruhig); return t; }
 
 // Filtert nur bereits freigegebene Karten. Die Leitung behält ihre Verwaltungsaufgaben in Orga.
+// Nur Tageswerte im Speicher der geöffneten Ansicht, niemals in Profil oder Teamdaten.
+function hzBewegung(row,uid){
+  const box=document.createElement('section');
+  box.className='hz-week';box.setAttribute('aria-label','Deine Bewegung');
+  const cap=window.Capacitor,os=cap?.getPlatform?.();
+  const native=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+  if(!native||!['ios','android'].includes(os))return;
+  const source=os==='ios'?'Apple Health':'Health Connect';
+  const drawer=document.createElement('details'),head=document.createElement('summary');
+  drawer.className='hz-sync';head.textContent=source;drawer.append(head,box);
+  row.append(drawer);row.hzSync=drawer;
+  const autoKey='sv-step-refresh:'+uid;
+  const auto=document.createElement('label');
+  auto.className='hz-auto';
+  auto.innerHTML='<input type="checkbox">Schritte beim Öffnen dieser Ansicht aktualisieren';
+  const opt=auto.firstChild;
+  try{opt.checked=localStorage.getItem(autoKey)==='1'}catch{}
+  auto.hidden=!opt.checked;drawer.append(auto);
+  opt.onchange=()=>{
+    if(!current())return;
+    try{
+      if(opt.checked)localStorage.setItem(autoKey,'1');
+      else localStorage.removeItem(autoKey);
+    }catch{opt.checked=false;box.querySelector('[role=status]').textContent='Einstellung konnte nicht gespeichert werden.'}
+    if(!opt.checked)reset();
+  };
+  drawer.refresh=()=>{
+    if(!current()||!drawer.open||document.hidden||!opt.checked||!drawer.getClientRects().length)return;
+    if(box.querySelector('input,button:disabled'))return;
+    reset();void read(true);
+  };
+  drawer.ontoggle=()=>{if(!drawer.open)reset();else drawer.refresh()};
+  const fmt=n=>n.toLocaleString('de-DE');
+  const current=()=>!window.__svbcOut&&box.isConnected&&SVU?.id===uid&&HZ.bereichUid===uid;
+  let seq=0,days=[],values=[];
+  const goalKey='sv-step-goal:'+uid;
+  function savedGoal(){
+    try{const n=Number(localStorage.getItem(goalKey));return Number.isSafeInteger(n)&&n>0&&n<=200000?n:null;}
+    catch{return null;}
+  }
+  let goal=null,selected=6,stamp='';
+  function reset(){
+    seq++;box.manualRequest=null;goal=savedGoal();selected=6;stamp='';
+    days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i-6);return d});
+    values=Array(7).fill(null);
+    box.innerHTML=(goal?'<button data-goal>Tagesziel '+fmt(goal)+' bearbeiten</button>':'')+
+      '<div class="hz-actions"><button data-read>Schritte abrufen</button></div><small>Letzte sieben Tage · nur auf diesem Gerät</small><p role="status"></p>';
+  }
+  box.clearWeek=reset;
+  reset();
+  function draw(i){
+    const value=values[i],max=Math.max(1,...values.filter(Number.isFinite));
+    const label=j=>days[j].toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+    selected=i;
+    const full=values.slice(0,6).filter((v,j)=>j!==i&&Number.isFinite(v));
+    const avg=full.length>=3?Math.round(full.reduce((a,b)=>a+b,0)/full.length):null;
+    const delta=value-avg;
+    const insight=value==null?'Für diesen Tag fehlt ein Eintrag. Er zählt nicht als null Schritte.':
+      avg===null?'Vergleich ab drei weiteren vergangenen Tagen mit Messwerten.':
+      'Ø '+fmt(avg)+' Schritte an '+full.length+' '+(i===6?'vergangenen':'anderen vergangenen')+' Tagen. '+
+      (delta===0?'Genau im Schnitt.':i===6&&delta<0?'Der Tag läuft noch.':fmt(Math.abs(delta))+' '+(delta>0?'mehr.':'weniger.'));
+    const pct=goal&&value!=null?Math.floor(value*100/goal):null;
+    const ring=pct==null?'':'<div class="hz-progress" role="img" aria-label="'+fmt(value)+' von '+fmt(goal)+' Schritten">'+
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="'+Math.min(100,value*100/goal)+' 100"/></svg>'+
+      '<b>'+(pct>999?'999+':pct)+'%</b></div>';
+    const total=values.reduce((sum,n)=>sum+(n??0),0),count=values.filter(Number.isFinite).length;
+    box.innerHTML='<div class="hz-score"><div><h3>'+(i===6?'Heute':label(i))+' · Schritte</h3><strong aria-live="polite">'+(value==null?'Kein Wert':fmt(value))+'</strong>'+
+      '<button data-goal>'+(goal?'Tagesziel '+fmt(goal):'Tagesziel setzen')+'</button></div>'+ring+'</div>'+
+      '<div class="hz-bars">'+days.map((d,j)=>'<button data-day="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+label(j)+', '+(values[j]==null?'kein Wert':fmt(values[j])+' Schritte')+'"><i class="'+(values[j]==null?'gap':'')+'" style="height:'+(values[j]==null?0:Math.max(3,Math.round(85*values[j]/max)))+'px"></i>'+d.toLocaleDateString('de-DE',{weekday:'short'}).replace('.','')+'</button>').join('')+'</div>'+
+      '<p>'+insight+'</p><small>'+fmt(total)+' Schritte · '+count+' von 7 Tagen erfasst<br>'+(source+' · Stand '+stamp)+' · Nur auf diesem Gerät</small><div class="hz-actions"><button data-read>Aktualisieren</button><button data-clear>Anzeige leeren</button></div><p role="status"></p>';
+
+  }
+  box.onclick=async e=>{
+    const b=e.target.closest('button');if(!b||!current())return;
+    if(new Date().toDateString()!==days[6].toDateString()){reset();return;}
+    if(b.hasAttribute('data-goal')){
+      box.innerHTML='<h3>Dein Tagesziel</h3><label>Schritte pro Tag<input type="number" inputmode="numeric" min="1" max="200000" required></label><small>Gilt zum Vergleich für alle sieben Tage.</small><label class="hz-remember"><input type="checkbox" '+(savedGoal()?'checked':'')+'>Ziel auf diesem Gerät merken</label><small>Schrittwerte werden dabei nicht gespeichert.</small><div class="hz-actions"><button data-apply>Übernehmen</button><button data-cancel>Abbrechen</button>'+(goal?'<button data-unset>Ziel entfernen</button>':'')+'</div>';
+      const input=box.querySelector('input');input.value=goal??'';input.focus();return;
+    }
+    if(b.matches('[data-apply],[data-unset],[data-cancel]')){
+      const input=box.querySelector('input');
+      if(b.hasAttribute('data-apply')){
+        if(!input.reportValidity())return;
+        goal=input.valueAsNumber;
+      }else if(b.hasAttribute('data-unset'))goal=null;
+      if(!b.hasAttribute('data-cancel')){
+        try{
+          if(goal&&box.querySelector('[type=checkbox]').checked)localStorage.setItem(goalKey,String(goal));
+          else localStorage.removeItem(goalKey);
+        }catch{box.querySelector('small').textContent='Speicher nicht verfügbar. Bitte prüfe die Geräteeinstellungen.';return;}
+      }
+      if(values.some(Number.isFinite))draw(selected);else reset();
+      box.querySelector('[data-goal]')?.focus({preventScroll:true});return;
+    }
+    if(b.hasAttribute('data-clear'))return reset();
+    if(b.hasAttribute('data-day')){
+      draw(+b.dataset.day);
+      box.querySelector('[aria-pressed=true]').focus({preventScroll:true});return;
+    }
+    if(!b.hasAttribute('data-read')||!native)return;
+    await read(false);
+  };
+  async function read(silent){
+    const ticket=++seq;
+    box.manualRequest=silent?null:ticket;
+    box.querySelectorAll('button').forEach(x=>x.disabled=true);
+    box.querySelector('[role=status]').textContent='Schritte werden gelesen …';
+    try{
+      const data=silent?await native.refreshWeek({account:uid}):await native.week({account:uid});
+      if(!current()||seq!==ticket)return;
+      if(data.start!==days[0].getTime()||data.days?.length!==7||!data.days.every(v=>v===null||(Number.isSafeInteger(v)&&v>=0)))throw Error();
+      if(!data.days.some(Number.isFinite))throw Error();
+      stamp=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+      box.manualRequest=null;
+      if(document.hidden||!drawer.open){reset();return}
+      values=data.days;auto.hidden=false;draw(6);
+    }catch{
+      if(!current()||seq!==ticket)return;
+      reset();box.querySelector('[role=status]').textContent='Keine Werte verfügbar. Prüfe Gerät, Datenquelle und Lesefreigabe in '+source+'.';
+    }
+  };
+}
+document.addEventListener('visibilitychange',()=>{
+  for(const d of document.querySelectorAll('.hz-sync[open]')){
+    const box=d.querySelector('.hz-week');
+    if(document.hidden){if(!box?.manualRequest)box?.clearWeek?.()}
+    else d.refresh?.();
+  }
+});
+async function hzFoto(row,uid){
+  if(typeof SVB==='undefined'||!SVB?.sb||typeof scSquare!=='function')return;
+  const valid=()=>!window.__svbcOut&&row.isConnected&&SVU?.id===uid&&HZ.bereichUid===uid;
+  const key='sv-foto-spaeter:'+uid;
+  const target=document.createElement('div');target.className='hz-photo';row.append(target);
+  const show=data=>{
+    if(!valid()||!data)return;
+    target.replaceChildren();
+    if(data.foto){
+      const img=new Image();img.alt='Dein Spielerfoto';img.src=data.foto;
+      row.parentElement.querySelector(':scope > div:first-child').append(img);img.className='hz-portrait';return;
+    }
+    const add=document.createElement('button');add.textContent='+ Profilbild hinzufügen';target.append(add);
+    function open(){
+      if(!valid())return;
+      const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';
+      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Das Foto erscheint auf deiner Spielerkarte und in freigegebenen Vereinsansichten. Für öffentliche Beiträge fragen wir dich separat.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden alt="Ausschnitt"><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
+      target.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
+      const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');
+      later.onclick=()=>dlg.close();
+      f.onchange=async()=>{
+        save.disabled=true;img.hidden=true;
+        const file=f.files[0];if(!file)return;
+        if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>12*1024*1024){msg.textContent='Bitte JPG, PNG oder WebP bis 12 MB wählen.';return;}
+        try{const photo=await scSquare(file,320);if(!valid()||file!==f.files[0])return;
+          img.src=photo;img.hidden=false;save.disabled=false;msg.textContent='';
+        }catch{msg.textContent='Dieses Bild lässt sich nicht öffnen.';}
+      };
+      save.onclick=async()=>{
+        if(!valid()||img.hidden)return;
+        save.disabled=f.disabled=true;
+        try{
+          const r=await SVB.sb.rpc('mein_vereinsfoto',{p_foto:img.src});
+          if(!valid())return;
+          if(r.error||!r.data?.foto)throw Error();
+          dlg.close();show(r.data);
+        }catch{save.disabled=f.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
+      };
+    }
+    add.onclick=open;
+    try{if(!localStorage.getItem(key)&&!document.querySelector('dialog[open],#overlay.open')&&row.getClientRects().length){
+      localStorage.setItem(key,'1');open();
+    }}catch{}
+  };
+  try{const r=await SVB.sb.rpc('mein_vereinsfoto');if(!r.error)show(r.data);}catch{}
+}
+// Ausschließlich die bereits freigegebene Liste der vereinfachten Spieleransicht.
+function hzTag(row,home,minimal){
+  let strip=row.querySelector('.hz-day');
+  const question=home.querySelector(':scope > #frKarte');
+  const count=hzDa(question)?question.querySelectorAll('[data-fr]').length:0;
+  let next=null;
+  if(minimal&&typeof min153Liste==='function'&&typeof kalDetail==='function'){
+    const now=new Date().toTimeString().slice(0,5);
+    next=min153Liste().find(x=>!x.erg&&(x.d>kalHeute()||
+      (x.d===kalHeute()&&(!x.z||String(x.z).slice(0,5)>=now))));
+  }
+  if(!next&&!count){strip?.remove();return;}
+  if(!strip){
+    strip=document.createElement('div');strip.className='hz-day';
+    row.querySelector('.hz-switch').after(strip);
+  }
+  const title=next&&(next.k==='spiel'?(next.heim===false?'Bei ':'Gegen ')+(next.gegner||'Gegner offen'):next.t||'Termin');
+  const when=next&&[kalRel(next.d)||kalLang(next.d),next.z?next.z+' Uhr':''].filter(Boolean).join(' · ');
+  const key=JSON.stringify([next?.id,title,when,count]);
+  if(strip.dataset.state===key)return;
+  strip.dataset.state=key;strip.replaceChildren();
+  function link(top,main,action){
+    const button=document.createElement('button'),small=document.createElement('small'),strong=document.createElement('b');
+    button.type='button';small.textContent=top;strong.textContent=main;
+    button.append(small,strong);button.onclick=action;strip.append(button);
+  }
+  if(next)link(when,title,()=>kalDetail(String(next.id)));
+  if(count)link(count===1?'Eine offene Frage':count+' offene Fragen','Antworten',()=>{
+    row.querySelector('[data-bereich=orga]').click();
+    const card=home.querySelector(':scope > #frKarte');
+    card?.scrollIntoView({block:'center'});
+    card?.querySelector('button')?.focus({preventScroll:true});
+  });
+}
+function hzEquipment(home,uid){
+  const card=document.createElement('details');
+  card.className='hz-gear';
+  const shop='https://www.11teamsports.com/de-de/';
+  card.innerHTML=`<summary><small>11teamsports</small><strong>Equipment</strong><span>Mindestens 15 % auf die UVP</span><b>Clubvorteil nutzen</b></summary>
+    <div class="hz-shop">
+      <h3>Dein Clubcode</h3>
+      <div data-beitritt role="status"></div>
+      <a class="hz-kaufen" target="_blank" rel="noopener noreferrer" href="${shop}">Zum 11teamsports-Shop</a>
+      <p>Schon verbunden? Bestell mit deinem Konto. Unsere Kollektion findest du im Clubshop unter „Mörlenbach“.</p>
+      <h3>Was hat das Team davon?</h3>
+      <p>Du sammelst persönliche Punkte. Dein Einkauf zählt auch für unsere Vereinskasse. Erreichen wir das gemeinsame Ziel, bekommt der SV/BSC Cashback oder Prämien. Damit können wir zum Beispiel Trainingsshirts fürs Team finanzieren.</p>
+    </div>`;
+  const target=card.querySelector('[data-beitritt]');
+  let seq=0;
+  const valid=()=>!window.__svbcOut&&card.isConnected&&card.open&&SVU?.id===uid&&HZ.bereichUid===uid&&home.dataset.bereich==='gesundheit';
+  async function load(){
+    const n=++seq;target.replaceChildren();
+    if(!valid())return;
+    target.textContent='Vereinslink wird geladen …';
+    try{
+      const {data,error}=await SVB.sb.rpc('onboarding_laden');
+      if(!valid()||seq!==n)return;
+      if(error||!data?.ok)throw Error();
+      const {code,link}=data.elf||{};
+      const direct=typeof link==='string'&&/^https:\/\/(?:www\.)?11teamsports\.com\/de-de\/l\/join-club\?club=[a-f0-9]{32}$/i.test(link);
+      const manual=typeof code==='string'&&/^[A-Za-z0-9 _.-]{3,40}$/.test(code);
+      if(!direct&&!manual)throw Error();
+      target.innerHTML=direct?'<a target="_blank" rel="noopener noreferrer">Dem SV/BSC beitreten</a>':'';
+      if(direct)target.firstChild.href=link;
+      if(manual){
+        const p=document.createElement('p'),btn=document.createElement('button');
+        p.textContent='Bei 11teamsports einloggen, „Club beitreten“ wählen, Code eingeben, fertig.';
+        btn.type='button';btn.textContent=code+' · Kopieren';
+        btn.onclick=async()=>{
+          if(!valid()||seq!==n)return;
+          try{await navigator.clipboard.writeText(code);btn.textContent=code+' · Kopiert'}
+          catch{btn.textContent=code+' · Bitte abschreiben'}
+        };
+        target.prepend(btn,p);
+      }
+    }catch{
+      if(!valid()||seq!==n)return;
+      target.innerHTML='<b>Vereinslink nicht verfügbar</b><p>Bitte warte mit der ersten Bestellung, bis dein Konto verbunden ist.</p><button type="button">Erneut versuchen</button>';
+      target.querySelector('button').onclick=load;
+    }
+  }
+  card.ontoggle=load;
+  return card;
+}
+function hzPartnerIntro(){
+ document.querySelector('.hz-intro')?.remove();
+ const box=document.createElement('div');
+ box.className='hz-intro';
+ box.setAttribute('aria-hidden','true');
+ box.innerHTML='<div class="hz-orbit"><img alt="" src="partner/fitinn-logo.png"></div><span>Gesundheitspartner des<br><b>SV/BSC Mörlenbach</b></span>';
+ const img=box.querySelector('img');
+ img.onerror=()=>box.remove();
+ document.body.append(box);
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const begun=performance.now();
+ // Mittelpunkt des weißen Punkts im Original mit 273 × 273 Pixeln.
+ function reveal(now){
+  if(!box.isConnected||reduce)return;
+  const rect=img.getBoundingClientRect(),screen=box.getBoundingClientRect();
+  const x=rect.left-screen.left+rect.width*139/273,y=rect.top-screen.top+rect.height*126/273;
+  const dot=rect.width*26/273;
+  const limit=Math.hypot(Math.max(x,screen.width-x),Math.max(y,screen.height-y))+4;
+  const rim=document.createElement('i');rim.className='hz-iris';
+  rim.style.left=x+'px';rim.style.top=y+'px';box.append(rim);
+  function open(time){
+   if(!box.isConnected)return;
+   const t=Math.min(1,Math.max(0,(time-now)/180));
+   box.querySelector('span').style.opacity=String(Math.max(0,1-t*1.6));
+   const r=t<.18?dot*t/.18:dot+(limit-dot)*Math.pow((t-.18)/.82,1.8);
+   const mask='radial-gradient(circle at '+x+'px '+y+'px,transparent '+Math.max(0,r-1)+'px,black '+r+'px)';
+   box.style.webkitMaskImage=mask;box.style.maskImage=mask;
+   rim.style.width=rim.style.height=(r*2+5)+'px';
+   if(t<1)requestAnimationFrame(open);else box.remove();
+  }
+  open(now);
+ }
+ function paint(now){
+  if(!box.isConnected)return;
+  const t=reduce?1:Math.min(1,Math.max(0,(now-begun)/220));
+  // Zwei feste Ausschnitte halten Wortmarke und Punkt sichtbar.
+  // Nur der Originalbogen wird vom linken Ende aus freigelegt.
+  const angle=144*t*t*(3-2*t)+'deg';
+  const mask=t===1?'none':'conic-gradient(from 267deg at 60% 73%,black 0deg '+angle+',transparent '+angle+'),linear-gradient(black,black),linear-gradient(black,black)';
+  img.style.webkitMaskImage=mask;img.style.maskImage=mask;
+  if(t<1)requestAnimationFrame(paint);
+  else{
+   box.dataset.complete='1';
+   if(!reduce)setTimeout(()=>requestAnimationFrame(reveal),75);
+  }
+ }
+ paint(begun);
+ setTimeout(()=>box.remove(),reduce?500:570);
+}
+function hzTagesform(home,uid){
+ const box=document.createElement('section');
+ box.className='hz-form';
+ const key=uid+'-'+new Date().toDateString();
+ box.innerHTML='<header><button type="button">Tagescheck</button><button type="button">Meine Werte</button></header>'+
+ '<article><h3 tabindex="-1">Wie geht’s dir heute?</h3><div role="group" aria-label="Tagesform"><button><canvas aria-hidden="true"></canvas>Gut</button><button><canvas aria-hidden="true"></canvas>Nicht so gut</button></div>'+
+ '<section hidden><button>Nicht fit</button><button>Anstrengende Woche</button><button>Erkältet</button><button>Erschöpft</button><button>Was anderes</button></section><button class="hz-pass">Überspringen</button></article><p role="status"></p>';
+ const [check,metrics]=box.querySelectorAll('header button'),question=box.querySelector('h3'),faces=box.querySelector('[role=group]'),why=box.querySelector('section'),pass=box.querySelector('.hz-pass'),note=box.querySelector('p');
+ const screen=view=>{
+  box.dataset.view=view;
+  if(metrics.textContent!=='Tagescheck')metrics.textContent=view==='werte'?'Zurück':'Meine Werte';
+  if(view!=='werte'&&home.querySelector('.hz-sync')?.open)home.querySelector('.hz-sync').open=false;
+  faces.hidden=view==='grund';why.hidden=!faces.hidden;
+  question.textContent=faces.hidden?'Oh je, was ist los?':'Wie geht’s dir heute?';
+  pass.textContent=faces.hidden?'Ohne Angabe weiter':'Überspringen';
+ };
+ screen(HZ.checkedToday===key?'menü':'start');
+ check.onclick=()=>{screen('start');question.focus()};
+ metrics.onclick=()=>screen(box.dataset.view==='werte'?'menü':'werte');
+ const answers=['','Lass es heute ruhig angehen.','Pausiere heute mit dem Training.'];
+ let selected=-1,until=0,expiry;
+ box.trainingMode=(owner=SVU?.id)=>box.isConnected&&!document.hidden&&owner===uid&&SVU?.id===uid&&
+  HZ.bereichUid===uid&&!SVU.jugend_spieler&&Date.now()<until?(selected===2?'rest':selected===1?'easy':null):null;
+ const choose=i=>{
+  selected=i;
+  const midnight=new Date();midnight.setHours(24,0,0,0);
+  until=Math.min(+midnight,Date.now()+900000);
+  clearTimeout(expiry);
+  if(i>=0)expiry=setTimeout(()=>choose(-1),Math.max(0,until-Date.now()));
+
+  note.textContent=answers[i]||'';
+ };
+ choose(-1);
+ const done=i=>{
+  HZ.checkedToday=key;choose(i);screen('menü');
+  (home.querySelector('.hz-studio')||check).focus({preventScroll:true});
+ };
+ pass.onclick=()=>done(-1);
+ [...why.children].forEach((btn,i)=>btn.onclick=()=>done([1,1,2,1,-1][i]));
+ box.querySelectorAll('article button').forEach(b=>b.type='button');
+ [...faces.children].forEach((btn,i)=>{
+  const frame=document.createElement('span'),base=btn.firstChild;
+  btn.prepend(frame);frame.append(base,base.cloneNode());
+  [...frame.children].forEach((c,on)=>{
+   c.width=c.height=360;
+   const g=c.getContext('2d');g.scale(3.6,3.6);g.translate(50,50);
+   const disk=g.createLinearGradient(-18,-48,20,48);
+   disk.addColorStop(0,on?(i?'#86c6ff':'#ffb969'):'rgba(120,142,135,.33)');
+   disk.addColorStop(1,on?(i?'#408ffc':'#ff7b28'):'rgba(12,17,19,.58)');
+   g.fillStyle=disk;g.beginPath();g.arc(0,0,47,0,Math.PI*2);g.fill();
+   const edge=g.createLinearGradient(0,-47,0,47);
+   edge.addColorStop(0,'rgba(233,250,242,.42)');edge.addColorStop(1,'rgba(233,250,242,.09)');
+   g.strokeStyle=edge;g.lineWidth=1;g.stroke();
+   g.rotate(i ? .09 : -.11);
+   g.fillStyle=g.strokeStyle=on?'#151d1e':'#d3dfd7';g.lineCap='round';g.lineWidth=4.5;
+   for(const x of [-14,14]){g.beginPath();g.ellipse(x,-8,3.3,6,0,0,Math.PI*2);g.fill()}
+   g.beginPath();g.moveTo(-18,i?21:10);g.quadraticCurveTo(0,i?4:34,18,i?21:10);g.stroke();
+  });
+  btn.onclick=()=>{
+   if(box.dataset.view!=='start'||faces.dataset.busy)return;
+   faces.dataset.busy='1';btn.classList.add('hz-picked');
+   setTimeout(()=>{
+    delete faces.dataset.busy;btn.classList.remove('hz-picked');
+    if(!box.isConnected||document.hidden||SVU?.id!==uid||box.dataset.view!=='start')return;
+    if(i){screen('grund');question.focus()}else done(0);
+   },matchMedia('(prefers-reduced-motion: reduce)').matches?140:290);
+  };
+ });
+ let seq=0,cancel,retryTimer;
+ const cap=window.Capacitor,os=cap?.getPlatform?.(),api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+ const out=document.createElement('div'),menu=document.createElement('div');
+ const reset=()=>{
+  seq++;clearTimeout(retryTimer);cancel?.();out.replaceChildren();
+  for(const b of menu.children){b.disabled=false;b.setAttribute('aria-pressed','false')}
+ };
+ box.clearDay=()=>{reset();choose(-1)};
+ if(!['ios','android'].includes(os)||!api?.fitnessWeek||typeof fwGeraeteLesen!=='function'){
+  if(!home.querySelector('.hz-sync')){
+   metrics.textContent='Tagescheck';
+   metrics.onclick=check.onclick;
+  }
+  return box;
+ }
+ const source=document.createElement('small');
+ source.textContent=(os==='ios'?'Apple Health':'Health Connect')+' · Letzte 7 Tage';
+ menu.setAttribute('role','group');menu.setAttribute('aria-label',source.textContent);
+ menu.className='hz-metrics';out.className='hz-night';out.setAttribute('role','status');
+ box.append(source,menu,out);
+ for(const key of api.restingWeek?['sleep','rest']:['sleep']){
+  const b=document.createElement('button');
+  b.type='button';b.className=key==='sleep'?'hz-read':'hz-rest';
+  b.textContent=key==='sleep'?'Schlaf':'Ruhepuls';
+  b.onclick=()=>load(key,b);menu.append(b);
+ }
+ reset();
+ const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
+  !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
+  !home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0&&
+  !document.getElementById('fwHub');
+ const autoKey='sv-sleep-morning:'+uid;
+ const option=document.createElement('label'),opt=document.createElement('input');
+ option.className='hz-morning';opt.type='checkbox';
+ try{opt.checked=localStorage.getItem(autoKey)==='1'}catch{}
+ option.hidden=!opt.checked;
+ option.append(opt,'Schlaf beim Öffnen von Gesundheit vor 12 Uhr abrufen. Nur auf diesem Gerät.');
+ const retry=document.createElement('label'),again=document.createElement('input');
+ retry.className='hz-morning';again.type='checkbox';retry.hidden=!opt.checked;
+ retry.append(again,'Wenn der aktuelle Wert fehlt, nach 5 Minuten einmal erneut prüfen. Nur bei offener Ansicht.');
+ const repeatKey=autoKey+':retry';
+ try{again.checked=opt.checked&&localStorage.getItem(repeatKey)==='1'}catch{}
+ if(typeof api.refreshSleep==='function')box.append(option,retry);
+ again.onchange=()=>{
+   clearTimeout(retryTimer);reset();
+   try{
+    if(again.checked&&active()&&opt.checked)localStorage.setItem(repeatKey,'1');
+    else{again.checked=false;localStorage.removeItem(repeatKey)}
+   }catch{again.checked=false;out.textContent='Einstellung konnte nicht gespeichert werden.';return}
+   if(again.checked)box.morning();
+ };
+ opt.onchange=()=>{
+  if(!active()){opt.checked=false;reset();return}
+  try{
+   if(opt.checked)localStorage.setItem(autoKey,'1');
+   else{localStorage.removeItem(autoKey);localStorage.removeItem(repeatKey);again.checked=false}
+   retry.hidden=!opt.checked;
+  }catch{opt.checked=false;reset();out.textContent='Einstellung konnte nicht gespeichert werden.';return}
+  if(!opt.checked)reset();
+ };
+ box.morning=()=>{
+  let enabled=false;
+  try{enabled=localStorage.getItem(autoKey)==='1'}catch{}
+  if(!enabled||!opt.checked||!option.isConnected||!active()||new Date().getHours()>=12||out.textContent)return;
+  load('sleep',menu.firstElementChild,true);
+ };
+ queueMicrotask(()=>box.morning());
+ async function load(key,read,silent=false,repeated=false){
+  const close=!repeated&&read.getAttribute('aria-pressed')==='true';
+  reset();if(close)return;
+  const sleep=key==='sleep',name=read.textContent;
+  const id=++seq,valid=()=>seq===id&&active();
+  if(!valid())return;
+  read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
+  try{
+   const data=await fwGeraeteLesen(uid,valid,()=>silent?api.refreshSleep({account:uid}):sleep?api.fitnessWeek({account:uid,metric:'sleep'}):api.restingWeek({account:uid}));
+   if(!valid())return;
+   const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?data.days.map(n=>Number.isFinite(n)&&n>0?n:null):null;
+   if(silent&&new Date().getHours()>=12){reset();return}
+   if(silent&&days&&!days[6]&&again.checked&&!repeated){
+     const now=new Date(),due=new Date(+now+300000);
+     if(due.getHours()<12&&due.toDateString()===now.toDateString()){
+       out.textContent='Noch keine aktuellen Schlafdaten. Nächste Prüfung in 5 Minuten.';
+       retryTimer=setTimeout(()=>{
+         if(!valid())return;
+         let enabled=false;
+         try{enabled=localStorage.getItem(autoKey)==='1'&&localStorage.getItem(repeatKey)==='1'}catch{}
+         const current=new Date();
+         if(!enabled||!opt.checked||!again.checked||current.getHours()>=12||current.toDateString()!==now.toDateString()||Math.abs(+current-Number(due))>60000){reset();return}
+         load('sleep',read,true,true);
+       },300000);
+       return;
+     }
+   }
+   if(!days?.some(Boolean)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
+   if(sleep&&days[6])option.hidden=false;
+   const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:1})+' bpm':Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
+   const peak=Math.max(...days),now=new Date();
+   out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
+   const chart=out.querySelector('.hz-bars');
+   function select(i){
+    const end=new Date(now),start=new Date(now);
+    end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
+    const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+    const pending=sleep&&i===6&&now.getHours()<12;
+    out.querySelector('small').textContent=!sleep?'Ruhepuls · '+date(end)+(i===6?' · bisher':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
+    out.querySelector('strong').textContent=days[i]?fmt(days[i]):'Keine Daten';
+    const insight=out.querySelector('.hz-insight');
+    if(!days[i])insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
+    else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
+    [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+   }
+   days.forEach((n,i)=>{
+    const date=new Date(now);date.setDate(date.getDate()+i-6);
+    const day=date.toLocaleDateString('de-DE',{weekday:'short'}),bar=document.createElement('button');
+    bar.type='button';bar.setAttribute('aria-label',day+' '+(n?fmt(n):'keine Daten'));
+    bar.innerHTML=(n?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
+    bar.onclick=()=>select(i);chart.append(bar);
+   });
+   select(6);chart.scrollLeft=chart.scrollWidth;
+   if(repeated&&days[6]){
+     const notice=document.createElement('p');notice.className='hz-sleep-update';
+     notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
+   }
+   cancel=fwMessfenster(out,key,reset,valid);
+  }catch{if(valid())out.textContent=name+' nicht verfügbar. Prüfe Verbindung und Freigabe.'}
+  finally{if(seq===id&&!out.childElementCount)read.setAttribute('aria-pressed','false')}
+ };
+ return box;
+}
+document.addEventListener('visibilitychange',()=>{
+ const box=document.querySelector('.hz-form');
+ if(document.hidden)box?.clearDay?.();else box?.morning?.();
+});
+window.addEventListener('pagehide',()=>document.querySelector('.hz-form')?.clearDay?.());
+window.addEventListener('storage',e=>{
+ const key='sv-sleep-morning:'+HZ.bereichUid;
+ if(e.key!==null&&e.key!==key&&e.key!==key+':retry')return;
+ if(e.newValue==='1')return;
+ const day=document.querySelector('.hz-form');
+ day?.clearDay?.();
+ const [opt,again]=day?.querySelectorAll('.hz-morning input')||[];
+ if(again)again.checked=false;
+ if(e.key!==key+':retry'){
+   if(opt)opt.checked=false;
+   if(again)again.parentElement.hidden=true;
+ }
+});
 function hzBereiche(home,hello,plan){
+  if(HZ.dayHome!==home){
+   HZ.dayObserver?.disconnect();HZ.dayHome=home;
+   let visible;
+   HZ.dayObserver=new MutationObserver(()=>{
+    const next=!home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0;
+    if(next===visible)return;
+    const day=home.querySelector('.hz-form');
+    if(!next)day?.clearDay?.();else if(visible===false)day?.morning?.();
+    visible=next;
+   });
+   HZ.dayObserver.observe(home,{attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+  }
+  if(!['spieler','spielermin'].includes(plan.k))home.classList.remove('hz-hat-studio');
+  const oldGear=home.querySelector(':scope > .hz-gear');
+  if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!['spieler','spielermin'].includes(plan.k)||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
+  const oldSync=home.querySelector(':scope > .hz-sync');
+  if(oldSync&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!['spieler','spielermin'].includes(plan.k)||typeof jkIstKind==='function'&&jkIstKind()))oldSync.remove();
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
+  if(plan.k==='jugendkind'||(typeof jkIstKind==='function'&&jkIstKind())){
+    hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
+    HZ.bereichUid=null;delete home.dataset.bereich;home.classList.remove('hz-player');return;
+  }
   const minimal=plan.k==='spielermin';
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!fitness.length&&!minimal&&plan.k!=='spieler')){
-    row?.remove();delete home.dataset.bereich;return;
+    row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
   }
-  if(HZ.bereichUid!==uid){HZ.bereichUid=uid;home.dataset.bereich='orga';}
+  const player=(minimal||plan.k==='spieler')&&!(typeof min153Kind==='function'&&min153Kind());
+  if(HZ.bereichUid!==uid||HZ.player!==player){
+    row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
+    HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
+  }
+  home.classList.toggle('hz-player',player);
   if(!home.dataset.bereich)home.dataset.bereich='orga';
   if(!row){
     row=document.createElement('div');row.className='hz-bereiche';
@@ -37541,15 +38162,90 @@ function hzBereiche(home,hello,plan){
     row.querySelector('.hz-fit button').onclick=()=>{if(typeof svMinimal==='function'&&svMinimal())goTab('fitinn');};
     row.querySelectorAll('[data-bereich]').forEach(btn=>btn.onclick=()=>{
       if(home.dataset.bereich===btn.dataset.bereich)return;
+      if(btn.dataset.bereich==='orga'&&row.hzSync){row.hzSync.open=false;row.hzSync.querySelector('.hz-week')?.clearWeek()}
       home.dataset.bereich=btn.dataset.bereich;
       hzOrdnen();
       if(home.dataset.bereich==='gesundheit')window.dispatchEvent(new Event('sv-health-open'));
     });
     hello.append(row);
+    if(player){
+      const nav=row.querySelector('.hz-switch');nav.prepend(nav.lastElementChild);
+      hzBewegung(row,uid);hzFoto(row,uid);
+    }
+  }
+  if(player)hzTag(row,home,minimal);
+  const studioState=()=>{
+    if(!player||typeof FI==='undefined'||FI.owner!==uid||SVU?.id!==uid||!FI.d?.ok)return null;
+    const d=FI.d,t=d.teilnahme,status=t?.status;
+    if(!d.darf)return null;
+    if(!status||status==='zurueck'||status==='beendet')return d.offen?['an','Fit-Inn','Jetzt anmelden','']:null;
+    const pending=typeof fiOffeneAntworten==='function'&&fiOffeneAntworten(d.terminwahl)>0;
+    if(status==='aktiv'&&FI.p?.darf===true&&FI.p.plan?.titel&&FI.p.plan.aktiv!==false&&typeof fwStart==='function'){
+      const count=FI.p.woche;
+      return ['plan',FI.p.plan.titel,FI.p.heute?'Training ansehen':'Zum Training',
+       FI.p.heute?'Heute trainiert':Number.isInteger(count)&&count>0?count+(count===1?' Einheit':' Einheiten')+' diese Woche':''];
+    }
+    if(pending&&['spieler','verein','aktiv'].includes(status))return ['wahl','Terminwahl','Termine öffnen',''];
+    const label={spieler:'Anmeldung eingereicht',verein:'Einweisung',aktiv:'Mitgliedschaft',abgelehnt:'Anmeldung prüfen'}[status];
+    return label?['status',label,'Details','']:null;
+  };
+  const state=studioState();
+  let banner=row.querySelector('.hz-studio');
+  home.classList.toggle('hz-hat-studio',!!state);
+  if(!state)banner?.remove();
+  else{
+    if(!banner){
+      banner=document.createElement('button');banner.type='button';banner.className='hz-studio';
+      banner.innerHTML='<small></small><strong></strong><span></span><b></b><i aria-hidden="true"><img src="fitness/studio.webp" alt=""></i>';
+      banner.onclick=()=>{
+       const current=studioState();
+       if(!banner.isConnected||!current||current[0]!==banner.dataset.aktion)return;
+       if(current[0]==='plan'){
+        const day=row.querySelector('.hz-form'),mode=day?.trainingMode?.();
+        day?.clearDay?.();hzPartnerIntro();
+        return fwStart(mode?{uid,mode}:undefined);
+       }
+       if(current[0]==='an')return fiAnmelden();
+       if(current[0]==='wahl')return fiAnmelden(false,true);
+       fiStatus();
+      };
+    }
+    const nav=row.querySelector('.hz-switch');
+    if(nav.nextElementSibling!==banner)nav.after(banner);
+    const [action,title,cta,detail]=state;
+    if(banner.dataset.aktion!==action)banner.dataset.aktion=action;
+    for(const [sel,value] of [['small',action==='an'?'Mitgliedschaft':'Fit-Inn'],['strong',title],['b',cta],['span',detail]]){
+     const node=banner.querySelector(sel);
+     if(node.textContent!==value)node.textContent=value;
+    }
+    if(banner.querySelector('span').hidden!==!detail)banner.querySelector('span').hidden=!detail;
+  }
+  // Offene Kursantwort direkt am Plan, ohne den Trainingsstart zu ersetzen.
+  let invite=row.querySelector('.hz-kurs');
+  const kurs=state?.[0]==='plan'&&FI.d.terminwahl?.athletik;
+  if(kurs?.offen&&kurs.fehlt&&kurs.status!=='abgesagt'&&new Date(kurs.beginn).getTime()>Date.now()){
+    if(!invite){
+      invite=document.createElement('button');invite.type='button';invite.className='hz-kurs';
+      invite.onclick=()=>{
+        if(invite.isConnected&&studioState()?.[0]==='plan'&&FI.d.terminwahl?.athletik?.fehlt)fiAnmelden(false,true);
+      };
+      banner.after(invite);
+    }
+    const label='Athletik · '+fiTerminZeit(kurs.beginn)+' Uhr · '+(kurs.dabei?'Bestätigen':'Antworten');
+    if(invite.textContent!==label)invite.textContent=label;
+  }else invite?.remove();
+  const day=row.querySelector('.hz-form');
+  if(player&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
+    if(!day)(row.querySelector('.hz-kurs')||banner||row.querySelector('.hz-switch')).after(hzTagesform(home,uid));
+  }else if(day){day.clearDay();day.remove()}
+  if(player&&!SVU.jugend_spieler){
+    let gear=home.querySelector(':scope > .hz-gear');
+    if(!gear){gear=hzEquipment(home,uid);home.append(gear)}
+    if(home.dataset.bereich!=='gesundheit'&&gear.open)gear.open=false;
   }
   row.querySelectorAll('[data-bereich]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.bereich===home.dataset.bereich)));
-  row.querySelector('.hz-fit button').hidden=!minimal||fitness.includes('fiHome');
-  row.querySelector('.hz-fit span').hidden=fitness.length>0||minimal;
+  row.querySelector('.hz-fit button').hidden=!!state||!minimal||fitness.includes('fiHome')||typeof FI!=='undefined';
+  row.querySelector('.hz-fit span').hidden=!!state||fitness.length>0||minimal;
 }
 function hzOrdnen(){ const home = document.getElementById('panel-home'), hello = document.getElementById('svHeute') && document.getElementById('svHello'); if(!home || !hello || hello.parentNode !== home || HZ.laeuft) return;
   HZ.laeuft = true; if(HZ.beob) HZ.beob.disconnect();
@@ -37573,6 +38269,18 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     const orga=x=>hzDa(x)&&x.id!=='fiHome'&&x.id!=='p696entry';
     const hatA = A.some(orga), hatB = B.some(orga), hatD = D.concat(fremd).some(orga);
     const folge = [hello, trainer, hatA || !trainer ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
+    const sync=hello.querySelector('.hz-bereiche')?.hzSync;
+    for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear'))folge.splice(i,1);
+    if(sync){
+      sync.removeAttribute('data-hz-weg');
+      const run=folge.findIndex(x=>x.id==='p696entry');
+      folge.splice(run<0?1:run+1,0,sync);
+    }
+    const gear=home.querySelector(':scope > .hz-gear');
+    if(gear){
+      const run=folge.findIndex(x=>x.id==='p696entry');
+      folge.splice(run<0?1:run+1,0,gear);
+    }
     home.querySelectorAll(':scope > .hz-k').forEach(t => { if(!folge.includes(t)) t.remove(); });
     // Nur umhängen, was nicht an seinem Platz steht: Wer gerade in einer Karte tippt, behält so fast immer seinen Platz. Geht der Fokus doch verloren, kommt er zurück.
     const fokus = document.activeElement; let ref = home.firstElementChild;
@@ -46041,10 +46749,30 @@ function jkAnwenden(){ if(!jkIstKind()) return;
 if(typeof hzSicht === 'function'){ const _hz149 = hzSicht; hzSicht = function(){ return jkIstKind() ? 'jugendkind' : _hz149.apply(this, arguments); }; }
 jkAnwenden();
 
-async function jkLaden(neu){ if(JK.laeuft) return JK.laeuft; if(JK.d && !neu && Date.now() - JK.am < 60000) return JK.d;
-  JK.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('jugend_mein_team'); if(error) throw error; JK.d = data || { ok:false }; }
-    catch(e){ JK.d = JK.d || { ok:false, grund:'fehler' }; } JK.am = Date.now(); JK.laeuft = null; return JK.d; })();
-  return JK.laeuft; }
+if(typeof SVB!=='undefined')SVB.sb?.auth?.onAuthStateChange?.((event,session)=>{
+  const id=session?.user?.id;
+  if(event==='SIGNED_OUT'||(id&&JK.standUid!==id)){JK.stand={};JK.standAm={};JK.standUid=null}
+  if(event!=='SIGNED_OUT'&&(!id||!JK.uid||JK.uid===id))return;
+  JK.uid=null;JK.d=null;JK.am=0;JK.laeuft=null;
+  const home=document.getElementById('jkHome');
+  home?.querySelector('.jk-bewegung')?.jkVerbergen?.();
+  home?.remove();
+});
+async function jkLaden(neu){
+  const uid=SVU?.id;
+  if(!uid)return {ok:false,grund:'fehler'};
+  if(JK.uid!==uid){JK.uid=uid;JK.d=null;JK.laeuft=null;document.getElementById('jkHome')?.remove()}
+  if(JK.laeuft)return JK.laeuft;
+  if(JK.d&&!neu&&Date.now()-JK.am<60000)return JK.d;
+  const job=Promise.resolve().then(async()=>{
+    let result;
+    try{const r=await SVB.sb.rpc('jugend_mein_team');if(r.error)throw r.error;result=r.data||{ok:false}}
+    catch{result={ok:false,grund:'fehler'}}
+    if(JK.laeuft!==job||SVU?.id!==uid)return {ok:false,grund:'fehler'};
+    JK.d=result;JK.am=Date.now();JK.laeuft=null;return result;
+  });
+  JK.laeuft=job;return job;
+}
 
 function jkTerminHtml(t, kurz){
   const was = (JK_ART[t.art] || 'Termin') + (t.gegner ? (t.heim === false ? ' bei ' : ' gegen ') + t.gegner : t.titel ? ': ' + t.titel : '');
@@ -46075,7 +46803,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   const T = (d.termine || []).filter(t => !t.abgesagt).slice(0, 3);
   k.innerHTML = `<h3>Hallo ${jkE(d.vorname)}, ${jkE(d.mannschaft && d.mannschaft.name)}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an. Dein Trainer trägt die nächsten ein.</p>'}
     ${(d.termine || []).length > 3 ? '<button type="button" class="btn sm ghost" id="jkAlle">Alle Termine</button>' : ''}`;
-  jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+  jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
   let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
   if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }
@@ -46098,9 +46826,14 @@ try{ if(document.readyState === 'loading') document.addEventListener('DOMContent
 
 /* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */
 const jkJugend = m => !!m && !['h1', 'h2'].includes(m);
-async function jkStand(m, neu){ if(!jkJugend(m)) return {}; if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
+async function jkStand(m, neu){ const uid=SVU?.id;
+  if(!uid||!jkJugend(m)) return {};
+  if(JK.standUid!==uid){JK.stand={};JK.standAm={};JK.standUid=uid}
+  const cache=JK.stand;
+  if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
   try{ const { data, error } = await SVB.sb.rpc('jugend_einladungen_stand', { p_m:m }); if(error) throw error;
-    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ JK.stand[m] = JK.stand[m] || {}; }
+    if(cache!==JK.stand||uid!==SVU?.id)return {};
+    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ if(cache!==JK.stand||uid!==SVU?.id)return {};JK.stand[m] = JK.stand[m] || {}; }
   return JK.stand[m]; }
 function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
   if(x.konto) return x.konto.angemeldet ? ['ok', 'In der App'] : ['halb', 'Einwilligung da, noch nicht angemeldet'];
@@ -46155,7 +46888,1440 @@ async function jkEinwilligung(sid, v){
   M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], { type:'text/html' })); a.download = 'Einwilligung ' + String(d.kind || 'Kind').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n.jk-wrap h3,.jk h3{font:800 clamp(24px,4vw,31px)/1.13 Heim,system-ui;letter-spacing:-.01em}\n.jk-l .jk-t{padding:16px;grid-template-columns:minmax(0,1fr) auto;gap:14px;border:1px solid var(--line);border-radius:16px}\n.jk-t .jk-k{gap:5px;line-height:1.35;overflow-wrap:anywhere}\n.jk-t .jk-k>b{font:800 21px/1.12 Heim,system-ui;font-variant-numeric:tabular-nums}\n.jk-t .jk-k small,.jk-t .jk-st{font-size:14px}\n.jk-t .jk-b button{font:650 15px InterV,system-ui;min-height:46px}\n.jk-t .jk-b .jk-ja.an{color:#07352b;background:#94edc8}\n.jk-t .jk-b .jk-nein.an{background:#942839;color:white}\n.jk-t .jk-b button:focus-visible{outline:3px solid #4287ee;outline-offset:3px}\n.jk-wrap .jk-box{overflow-wrap:anywhere}\n@media(max-width:600px){.jk-l .jk-t{grid-template-columns:minmax(0,1fr)}.jk-t .jk-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.jk-t .jk-b button{padding:7px 4px}}\n";document.head.appendChild(s);})();
+// Freiwillige Orientierung. Keine Speicherung von Antworten, kein Teamvergleich.
+function jkBewegung(k,d){
+  if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
+  const uid=SVU.id,box=document.createElement('details');
+  box.className='jk-bewegung';
+  box.innerHTML=`<summary>Mein Training und Erholung</summary>
+    <h3>Was steht heute an?</h3>
+    <div class="jk-wahl"><button type="button" data-tag="training">Training</button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
+    <p role="status"></p>
+    <p>Deine Auswahl verschwindet beim Schließen. Dein Team sieht sie nicht.</p>
+    <button type="button" class="jk-freigabe">Schrittfreigabe prüfen</button>
+    <div class="jk-werte" aria-live="polite"></div>
+    <button type="button" class="jk-widerruf" hidden>Schrittfreigabe widerrufen</button>`;
+  k.append(box);
+  const run=document.createElement('details');run.className='jk-lauf';
+  run.innerHTML=`<summary>Mein Lauf</summary><small class="jk-phase">Bereit</small>
+    <strong>00:00</strong>
+    <div class="jk-wahl"><button type="button" data-start>Start</button><button type="button" data-end disabled>Beenden</button></div>
+    <button type="button" data-lap hidden>Zwischenzeit</button>
+    <div class="jk-abschnitte" hidden></div>
+    <div class="jk-vergleich" hidden></div>
+    <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
+    <p aria-live="polite"></p>
+    <small>Ohne GPS und Rangliste. Schließen löscht beide Läufe.</small>
+    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Die Uhr läuft bei gesperrtem Bildschirm weiter, solange die App im Speicher bleibt. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
+  svTageskarte(box,d,d.mannschaft.id);
+  run.hidden=true;box.append(run);
+  const ball=jkBallversuch(box,run,uid);
+  const learn=document.createElement('details');
+  learn.innerHTML='<summary>Meine Lernzettel</summary><div></div>';box.append(learn);
+  const sheet=learn.querySelector('div');
+  let loadId=0,rueckweg=null;
+  learn.ontoggle=async()=>{
+    const now=++loadId;sheet.replaceChildren();
+    if(!learn.open)return;
+    const ziel=rueckweg;rueckweg=null;
+    let treffer=null;
+    sheet.textContent='Wird geladen …';
+    try{
+      const {data,error}=await SVB.sb.rpc('jq_meine_zettel');
+      if(!learn.isConnected||!learn.open||now!==loadId||SVU?.id!==uid||!jkIstKind())return;
+      if(error||!Array.isArray(data))throw Error();
+      sheet.textContent=data.length?'':'Noch kein Lernzettel für dich.';
+      const periods=new Map();
+      for(const row of data){
+        if(!row||typeof row.gut!=='string'||typeof row.ziel!=='string')continue;
+        const key=/^[0-9]{4}-(01|04|07|10)-01$/.test(row.quartal)?row.quartal:'';
+        if(!periods.has(key))periods.set(key,[]);
+        periods.get(key).push(row);
+      }
+      const quarters=[...periods.keys()].sort().reverse();
+      const title=q=>q?'Q'+Math.ceil(Number(q.slice(5,7))/3)+' '+q.slice(0,4):'Ohne Quartalsangabe';
+      for(const [index,q] of quarters.entries()){
+        const group=document.createElement('details'),head=document.createElement('summary');
+        group.className='jk-zeitraum';group.open=index===0;
+        const rows=periods.get(q);
+        head.textContent=title(q)+' · '+rows.length+(rows.length===1?' Lernzettel':' Lernzettel');
+        group.append(head);sheet.append(group);
+        const previous=quarters[index+1];
+        if(previous){
+          const goals=document.createElement('details'),summary=document.createElement('summary');
+          goals.className='jk-vorher';summary.textContent='Meine Ziele aus '+title(previous);
+          goals.append(summary);
+          const prompt=document.createElement('small');
+          prompt.textContent=d.mannschaft.id==='a'?'In welcher Spielsituation hast du das Ziel selbst umgesetzt?':'Was klappt jetzt leichter? Denk an eine Szene aus dem Training.';
+          const older=d.mannschaft.id==='a';
+          const options=older?[
+            ['Im Spiel gelungen','Welche Entscheidung hat dir geholfen? Erzähl deinem Trainer von der Szene und frag, in welcher anderen Rolle du das ausprobieren kannst.'],
+            ['Bisher im Training','Wann fehlt dir im Spiel die Zeit dafür? Bitte dein Trainerteam, genau diese Situation im nächsten Trainingsspiel zu beobachten.'],
+            ['Noch unsicher','Nimm eine konkrete Szene mit ins Gespräch. Frag, woran du beim nächsten Mal früher erkennen kannst, was zu tun ist.']
+          ]:[
+            ['Klappt schon','Denk an deinen besten Versuch. Was hast du direkt davor gemacht? Probier genau das beim nächsten Mal wieder.'],
+            ['Klappt manchmal','Vergleiche zwei Versuche. Was war anders, als es geklappt hat? Zeig deinem Trainer beide Varianten.'],
+            ['Brauche Hilfe','Frag beim nächsten Training: „Kannst du mir das einmal langsam zeigen und dann bei meinem Versuch zuschauen?“']
+          ];
+          prompt.textContent+=' Deine Auswahl bleibt nur bis zum Zuklappen sichtbar und wird nicht gespeichert.';
+          goals.append(prompt);
+          for(const text of new Set(periods.get(previous).map(r=>r.ziel))){
+            const goal=document.createElement('p'),choices=document.createElement('div'),tip=document.createElement('div');
+            goal.textContent=text;choices.className='jk-rueckblick';choices.setAttribute('role','group');choices.setAttribute('aria-label',text);
+            tip.className='jk-gespraech';tip.setAttribute('role','status');
+            const clear=()=>{
+              choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+              tip.textContent='';
+            };
+            for(const [label,hint] of options){
+              const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed','false');
+              b.onclick=()=>{
+                const active=b.getAttribute('aria-pressed')==='true';clear();
+                if(active||!learn.isConnected||!learn.open||uid!==SVU?.id||loadId!==now||!jkIstKind())return;
+                b.setAttribute('aria-pressed','true');tip.textContent=hint;
+              };
+              choices.append(b);
+            }
+            for(const el of [goals,group])el.addEventListener('toggle',()=>{if(!el.open)clear()});
+            goals.append(goal,choices,tip);
+          }
+          group.append(goals);
+        }
+        for(const row of rows){
+        const date=document.createElement('small'),stamp=new Date(row.am);
+        const team=row.team==='a'?'U19':row.team==='b'?'U17':'';
+        date.textContent=[team,Number.isFinite(stamp.getTime())?stamp.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):''].filter(Boolean).join(' · ');
+        const item=document.createElement('article');item.className='jk-zettel';group.append(item);item.append(date);
+        for(const [title,txt] of [['Das klappt schon',row.gut],['Dein nächster Schritt',row.ziel]]){
+          const line=document.createElement('p'),label=document.createElement('strong');
+          label.textContent=title;line.append(label,document.createTextNode(txt));item.append(line);
+        }
+        if(Number.isInteger(row.kw)&&row.kw>=1&&row.kw<=52){
+          const go=document.createElement('button');go.type='button';
+          go.textContent=svVereinsAufgabe(row.kw)+' ansehen ›';
+          go.onclick=()=>{
+            if(!learn.isConnected||loadId!==now||uid!==SVU?.id||!jkIstKind())return;
+            const year=box.querySelector('.sv-jahr');if(!year)return;
+            learn.open=false;
+            year.dispatchEvent(new CustomEvent('sv-aufgabe',{detail:row.kw}));
+            if(row.team===d.mannschaft.id){
+              year.dispatchEvent(new CustomEvent('sv-ziel',{detail:{kw:row.kw,text:row.ziel,back:()=>{
+                if(!learn.isConnected||uid!==SVU?.id||!jkIstKind())return;
+                rueckweg={q,team:row.team,kw:row.kw,am:row.am};
+                year.open=false;learn.open=true;
+                learn.querySelector('summary').focus();
+                learn.scrollIntoView({block:'start'});
+              }}}));
+            }
+          };
+          if(row.team===d.mannschaft.id){
+            const stage=document.createElement('div');
+            if(ziel&&ziel.q===q&&ziel.team===row.team&&ziel.kw===row.kw&&ziel.am===row.am){
+              treffer=treffer===null?{go,group,item}:false;
+            }
+            stage.className='jk-uebstand';stage.dataset.kw=String(row.kw);
+            item.append(stage);
+          }
+          item.append(go);
+        }
+        }
+      }
+      box.querySelector('.sv-jahr')?.dispatchEvent(new Event('sv-lernstand'));
+      // Nach dem Neuladen nur den weiterhin freigegebenen Zettel ansteuern.
+      if(treffer&&document.activeElement===learn.querySelector('summary')){
+        for(const g of sheet.querySelectorAll('.jk-zeitraum'))g.open=g===treffer.group;
+        treffer.go.focus({preventScroll:true});
+        treffer.item.scrollIntoView({block:'center'});
+      }
+    }catch{if(loadId===now)sheet.textContent='Lernzettel gerade nicht erreichbar.'}
+  };
+  const badge=document.createElement('div');
+  badge.className='jk-laufbadge';badge.hidden=true;
+  badge.innerHTML='<strong>Dein Lauf · Drangeblieben</strong>';
+  run.append(badge);
+  const [start,end]=run.querySelectorAll('button'),km=run.querySelector('input'),resultText=run.querySelector('[aria-live]');
+  const phase=run.querySelector('.jk-phase');
+  let since=null,total=0,timer,done=false;
+  const lap=run.querySelector('[data-lap]'),list=run.querySelector('.jk-abschnitte');
+  const marks=[];
+  const compare=run.querySelector('.jk-vergleich');
+  let previous=null;
+  function distance(){
+    const text=km.value.trim().replace(',','.');
+    return /^\d{1,3}(\.\d{1,3})?$/.test(text)&&Number(text)>0?Number(text):null;
+  }
+  function sections(seconds){
+    if(!marks.length)return [];
+    const points=marks.slice();
+    if(seconds>points.at(-1))points.push(seconds);
+    return points.map((t,i)=>t-(points[i-1]||0));
+  }
+  function comparison(seconds){
+    compare.hidden=!previous;
+    if(!previous)return;
+    const dist=distance();
+    const label=v=>v?' · '+v.toLocaleString('de-DE')+' km':'';
+    const old='Voriger Lauf · '+clock(previous.seconds)+label(previous.dist);
+    if(!done){compare.textContent=old;return}
+    const delta=seconds-previous.seconds;
+    const same=dist&&dist===previous.dist;
+    const info=same?(delta===0?'Gleiche aktive Zeit':clock(Math.abs(delta))+(delta<0?' kürzer':' länger'))+' auf '+dist.toLocaleString('de-DE')+' km.':'Für einen Zeitvergleich müssen beide Strecken gleich lang sein.';
+    compare.replaceChildren();
+    for(const [text,value] of [[old,previous.seconds],['Dieser Lauf · '+clock(seconds)+label(dist),seconds]]){
+      const line=document.createElement('div'),bar=document.createElement('i');
+      line.textContent=text;bar.setAttribute('aria-hidden','true');
+      bar.style.width=100*value/Math.max(previous.seconds,seconds)+'%';
+      line.append(bar);compare.append(line);
+    }
+    const note=document.createElement('small');note.textContent=info;compare.append(note);
+    const now=sections(seconds),before=previous.sections;
+    if(!same||now.length<2||now.length!==before.length)return;
+    const show=document.createElement('button'),table=document.createElement('table');
+    show.type='button';show.textContent='Gleiche Messpunkte? Abschnitte vergleichen';
+    show.setAttribute('aria-expanded','false');table.hidden=true;
+    show.onclick=()=>{
+      if(!show.isConnected||!run.open||!done||SVU?.id!==uid||!jkIstKind()){clearRun();return}
+      table.hidden=!table.hidden;
+      show.setAttribute('aria-expanded',String(!table.hidden));
+      show.textContent=table.hidden?'Gleiche Messpunkte? Abschnitte vergleichen':'Vergleich schließen';
+      table.innerHTML=table.hidden?'':'<caption>Aktive Zeit je Abschnitt</caption><thead><tr><th scope="col">Nr.</th><th scope="col">Vorher</th><th scope="col">Jetzt</th><th scope="col">Differenz</th></tr></thead><tbody>'+
+        now.map((value,i)=>{
+          const diff=value-before[i];
+          return '<tr><th scope="row">'+(i+1)+'</th><td>'+clock(before[i])+'</td><td>'+clock(value)+'</td><td>'+(diff===0?'gleich':(diff>0?'+':'−')+clock(Math.abs(diff)))+'</td></tr>';
+        }).join('')+'</tbody>';
+    };
+    compare.append(show,table);
+  }
+  function splits(){
+    const times=marks.slice(),secs=Math.floor(total/1000);
+    if(done&&times.length&&secs>times.at(-1))times.push(secs);
+    list.hidden=!times.length;
+    list.replaceChildren();
+    if(!times.length)return;
+    const rows=times.map((s,i)=>[i+1,s-(times[i-1]||0),s]).reverse();
+    const longest=Math.max(...rows.map(r=>r[1]));
+    list.innerHTML='<table><caption>Deine Abschnitte</caption><thead><tr><th>Nr.</th><th>Dauer</th><th>Gesamt</th></tr></thead><tbody>'+
+      rows.map(([n,dur,end])=>'<tr><th scope="row">'+n+'</th><td>'+clock(dur)+'<i aria-hidden="true" style="width:'+100*dur/longest+'%"></i></td><td>'+clock(end)+'</td></tr>').join('')+
+      '</tbody></table><small>Nur aktive Zeit. Deine Pausen zählen nicht mit.</small>';
+  }
+  lap.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||since===null||done||uid!==SVU?.id||!jkIstKind())return;
+    const seconds=Math.floor(elapsed()/1000);
+    if(seconds<=(marks.at(-1)||0)||marks.length>=99)return;
+    marks.push(seconds);splits();paint();
+    resultText.textContent='Zwischenzeit '+marks.length+' bei '+clock(seconds)+'.';
+  };
+  const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
+  const clock=sec=>String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+  const paint=()=>{
+    if(!run.isConnected||SVU?.id!==uid||!jkIstKind()){clearRun();return}
+    const seconds=Math.floor(elapsed()/1000);
+    const label=done?'Geschafft':since!==null?'Laufzeit':end.disabled?'Bereit':'Pausiert';
+    if(phase.textContent!==label)phase.textContent=label;
+    run.querySelector('strong').textContent=clock(seconds);
+    if(done||previous&&compare.hidden)comparison(seconds);
+    end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
+    lap.disabled=seconds<=(marks.at(-1)||0);
+    if(done){
+      const value=km.value.trim().replace(',','.'),dist=Number(value);
+      resultText.textContent='Lauf abgeschlossen.'+(!value?'':/^\d{1,3}(\.\d{1,3})?$/.test(value)&&dist>0?' Dein Tempo war '+clock(Math.round(total/1000/dist))+' min/km.':' Bitte prüfe die Strecke.');
+    }
+  };
+  function clearRun(){
+    phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
+    end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
+  }
+  box.jkVerbergen=()=>{
+    ball.clear();
+    learn.open=false;sheet.replaceChildren();loadId++;
+    reset();
+    if(done||!run.open||run.hidden||end.disabled||SVU?.id!==uid||!jkIstKind()){
+      box.open=false;clearRun();return;
+    }
+    km.value='';
+    if(document.hidden){
+      clearInterval(timer);
+      box.style.visibility='hidden';
+    }
+  };
+  box.jkZurueck=()=>{
+    if(box.style.visibility!=='hidden')return;
+    if(!box.isConnected||!box.open||!run.open||run.hidden||SVU?.id!==uid||!jkIstKind()){
+      clearRun();box.open=false;
+      if(SVU?.id!==uid||!jkIstKind()){box.remove();return}
+    }else{
+      clearInterval(timer);
+      if(since!==null)timer=setInterval(paint,500);
+      paint();
+      resultText.textContent=since===null?'Lauf pausiert. Mit „Weiter“ läuft die Zeit wieder.':'Die Zeit lief weiter.';
+    }
+    box.style.removeProperty('visibility');
+  };
+  run.ontoggle=()=>{if(!run.open)clearRun();else if(ball.open)run.open=false};
+  start.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
+    if(done){
+      const last={seconds:Math.floor(total/1000),dist:distance(),sections:sections(Math.floor(total/1000))};
+      clearRun();previous=last;
+    }
+    if(since===null){resultText.textContent='';since=Date.now();start.textContent='Pause';timer=setInterval(paint,500);end.disabled=false}
+    else{total=elapsed();since=null;clearInterval(timer);start.textContent='Weiter';resultText.textContent='Lauf pausiert.'}
+    paint();
+  };
+  end.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
+    if(done||elapsed()<1000)return;
+    total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
+  };
+  km.oninput=paint;
+  const out=box.querySelector('.jk-werte'),btn=box.querySelector('.jk-freigabe');
+  const tip=box.querySelector('[role=status]');
+  const choices=box.querySelectorAll('[data-tag]');
+  const info={
+    training:'Pack deine Trinkflasche ein. Besprich mit deinem Trainer, wie du dich heute fühlst. Vor dem Start wärmt ihr euch gemeinsam auf.',
+    frei:'Ein freier Tag gehört dazu. Du musst heute keine Schritte nachholen. Nimm dir Zeit für Schlaf und Erholung.',
+    hilfe:'Pausiere und sprich mit einer erwachsenen Vertrauensperson und deinem Trainer. Lass Beschwerden abklären, bevor du weitertrainierst.'
+  };
+  const revoke=box.querySelector('.jk-widerruf');
+  let seq=0,armed=false,revoking=false;
+  const reset=()=>{
+    seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
+    choices.forEach(b=>b.setAttribute('aria-pressed','false'));
+    btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
+  };
+  box.ontoggle=()=>{if(!box.open){reset();ball.clear();box.querySelector('.sv-tageskarte').open=false;learn.open=false;run.open=false;const year=box.querySelector('.sv-jahr');if(year)year.open=false;clearRun()}};
+  choices.forEach(b=>b.onclick=()=>{
+    reset();b.setAttribute('aria-pressed','true');tip.textContent=info[b.dataset.tag];
+    const card=box.querySelector('.sv-tageskarte');card.hidden=b.dataset.tag!=='training';if(card.hidden)card.open=false;
+    ball.clear();run.hidden=true;run.open=false;clearRun();
+  });
+  const granted=async()=>{
+    const r=await SVB.sb.rpc('jk_bewegung_erlaubt');
+    return !r.error&&r.data===true;
+  };
+  const active=()=>box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind()&&!document.hidden;
+  revoke.onclick=async()=>{
+    if(!active()||revoking||revoke.hidden)return;
+    const id=++seq;
+    revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
+    btn.textContent='Schrittfreigabe prüfen';delete btn.dataset.show;
+    try{
+      const yes=await svTrainingFrage('Schrittfreigabe widerrufen?',[
+        ['Dein Konto','Die App zeigt keine Schritte mehr an. Für eine erneute Nutzung brauchst du eine neue Freigabe.'],
+        ['Dein Handy','Die Berechtigung in Apple Health oder Health Connect kannst du zusätzlich in den Geräteeinstellungen entziehen.']
+      ],'Freigabe widerrufen');
+      if(!yes||id!==seq||!active())return;
+      const r=await SVB.sb.rpc('jk_bewegung_widerrufen',{p_konto:uid});
+      if(r.error||r.data!==true)throw Error();
+      if(id===seq&&active()){revoke.hidden=true;out.textContent='Schrittfreigabe widerrufen. Du kannst die App ohne Schritte weiter nutzen.'}
+    }catch{if(id===seq&&active())out.textContent='Widerruf nicht bestätigt. Bitte versuche es erneut.'}
+    finally{revoking=false;revoke.disabled=false;if(id===seq&&active())btn.disabled=false}
+  };
+  btn.onclick=async()=>{
+    if(revoking||!active())return;
+    const id=++seq;
+    const valid=()=>id===seq&&box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind();
+    if(!valid())return;
+    if(btn.dataset.show==='1'&&out.querySelector('ol')){reset();return}
+    const read=armed;armed=false;btn.disabled=true;out.replaceChildren();
+    btn.textContent='Schrittfreigabe prüfen';
+    try{
+      const ok=await granted();if(!valid())return;
+      revoke.hidden=!ok;
+      if(!ok){out.textContent='Für Schritte fehlt eine eigene Freigabe. Deine Mannschaftstermine kannst du wie gewohnt nutzen.';return}
+      const cap=window.Capacitor,api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+      if(!api||!['ios','android'].includes(cap.getPlatform?.())){out.textContent='Schritte sind nur in der unterstützten Handy-App verfügbar.';return}
+      if(!read){
+        out.textContent='Nur du siehst hier sieben Tagessummen. Keine Übertragung an den Verein. Nur auf deinem eigenen Handy öffnen. Du kannst den Zugriff in den Geräteeinstellungen entziehen.';
+        armed=true;btn.textContent='Eigene Schritte anzeigen';return;
+      }
+      const result=await api.week({account:uid});if(!valid())return;
+      if(!await granted()||!valid()){if(valid()){revoke.hidden=true;out.textContent='Keine aktuelle Freigabe.'}return}
+      if(!Number.isFinite(result.start)||result.days?.length!==7)throw Error();
+      const list=document.createElement('ol');
+      const peak=Math.max(1,...result.days.filter(Number.isSafeInteger));
+      result.days.forEach((v,i)=>{
+        const date=new Date(result.start);date.setDate(date.getDate()+i);
+        const item=document.createElement('li');
+        item.textContent=date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' · '+(Number.isSafeInteger(v)&&v>=0?v.toLocaleString('de-DE')+' Schritte':'Keine Daten');
+        if(Number.isSafeInteger(v)&&v>=0){
+          const bar=document.createElement('span');
+          bar.setAttribute('aria-hidden','true');
+          bar.style.width=(100*v/peak)+'%';
+          item.append(bar);
+        }
+        list.append(item);
+      });
+      out.append(list);btn.dataset.show='1';btn.textContent='Werte ausblenden';
+    }catch(err){if(valid())out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Du kannst die App ohne Schritte weiter nutzen.'}
+    finally{if(valid())btn.disabled=false}
+  };
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)document.querySelectorAll('.sv-tageskarte[open] [data-week-refresh]').forEach(b=>b.svRefresh?.());
+  document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>document.hidden?box.jkVerbergen?.():box.jkZurueck?.());
+});
+
+/* Gemeinsamer persönlicher Tagescheck. Antworten bleiben lokal, keine medizinische Freigabe. */
+function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
+ const days=svTeamtage(d,heute);
+ const match=days.filter(t=>t.art!=='training'&&t.abstand>=0).sort((a,b)=>a.abstand-b.abstand)[0];
+ const info=match?'Im Kalender · '+(match.abstand===0?'heute':match.abstand===1?'morgen':'in '+match.abstand+' Tagen')+' '+(match.art==='spiel'?'Spiel':'Turnier'):'Kein kommendes Spiel im geladenen Zeitraum.';
+ const pick=(titel,text,bild='')=>({titel,text,bild,info});
+ const rest=(titel,text)=>({...pick(titel,text),pause:true});
+ if(antwort==='stopp')return pick('Training aussetzen','Bei Schmerzen, Krankheit oder ungeklärten Beschwerden pausieren und fachlich abklären lassen.'+(art==='senior'?'':' Sprich mit einer erwachsenen Vertrauensperson.'));
+ if(!antwort)return pick('Wie fühlst du dich?','Wähle deine Tagesform. Die Antwort bleibt in dieser Ansicht.');
+ if(antwort==='matt'||schlaf==='kurz')return rest('Heute Erholung','Du hast Müdigkeit oder zu wenig Schlaf angegeben. Lass die Extraeinheit aus. Wenn du dich wohlfühlst, kannst du in Ruhe spazieren gehen. Plane heute genug Zeit zum Schlafen ein.');
+ const near=days.filter(t=>t.abstand===0||t.abstand===1).sort((a,b)=>a.abstand-b.abstand||Number(a.art==='training')-Number(b.art==='training'))[0];
+ const eventName=t=>({spiel:'ein Spiel',training:'ein Training',turnier:'ein Turnier'})[t.art];
+ if(termin==='nah'||near){
+  const reason=near?(near.abstand?'Morgen':'Heute')+' steht '+eventName(near)+' im Teamkalender.':'Du hast für heute oder morgen Training oder Spiel angegeben.';
+  return rest('Dein Teamplan hat Vorrang',reason+' Besprich die Belastung mit deinem Trainer und lass die Zusatzrunde aus.');
+ }
+ if(days.some(t=>t.art!=='training'&&t.abstand===-1)||termin==='gestern')return rest('Nach dem Spiel',(termin==='gestern'?'Du hast gestern gespielt.':'Gestern stand '+eventName(days.find(t=>t.art!=='training'&&t.abstand===-1))+' im Teamkalender.')+' Wenn du dabei warst, plane heute keine zusätzliche Belastung ein.');
+ if(termin!=='frei')return pick('Termin abgleichen','Fehlt ein Spiel oder Training im Kalender? Prüfe auch andere Mannschaften und Schulsport.');
+ if(art==='b')return pick('Erster Kontakt','Nimm dir auf einer freien, ebenen Fläche einen Ball. Rolle ihn leicht vor, nimm ihn mit dem ersten Kontakt seitlich mit und folge ihm. Wechsle den Fuß. Bleibt der Ball in Reichweite?','mitnahme');
+ if(art==='a')return pick('Vor dem Zuspiel','Markiere zwei freie Wege mit flachen Markierungen. Schau dich zuerst um. Rolle den Ball an und nimm ihn in die gewählte Richtung mit. Was hast du vor deinem ersten Kontakt gesehen?','schulter');
+ if(d.verlauf?.letzte_rpe>=8)return pick('Letzte Einheit war intensiv','Deine letzte Einschätzung lag bei mindestens 8 von 10. Prüfe, wie erholt du heute bist. Im Zweifel locker bleiben und mit dem Trainer abstimmen.');
+ return {...pick('Locker bewegen','Wenn du regelmäßiges Laufen gewohnt bist und dein Trainingsplan es vorsieht, wähle eine vertraute kurze Runde in Gesprächstempo. Ein Spaziergang ist genauso möglich. Heute keine zusätzliche Distanzvorgabe.'),extra:true};
+}
+function svTeamtage(d,heute){
+ const start=Date.parse(heute);
+ return (Array.isArray(d?.termine)?d.termine:[]).filter(t=>t&&!t.abgesagt&&['spiel','turnier','training'].includes(t.art)
+  &&typeof t.datum==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.datum)&&Number.isFinite(Date.parse(t.datum))
+  &&new Date(t.datum).toISOString().slice(0,10)===t.datum)
+  .map(t=>({art:t.art,datum:t.datum,abstand:(Date.parse(t.datum)-start)/86400000}))
+  .sort((a,b)=>a.abstand-b.abstand||Number(a.art==='training')-Number(b.art==='training'));
+}
+function svTeamwoche(d,art,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
+ const days=svTeamtage(d,heute).filter(t=>t.abstand>=0&&t.abstand<7);
+ const labels={spiel:'Spiel',turnier:'Turnier',training:'Training'};
+ const rows=days.map(t=>{
+  const date=new Date(t.datum).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'Europe/Berlin'});
+  return '<li><time datetime="'+t.datum+'">'+(t.abstand===0?'Heute':t.abstand===1?'Morgen':date)+'</time><strong>'+labels[t.art]+'</strong></li>';
+ }).join('');
+ const hint=art==='senior'?'Prüfe auch Termine mit anderen Teams.':'Gestern gespielt? Gib das unten an. Denk auch an Schulsport.';
+ return '<details class="sv-teamwoche"><summary>Teamtermine · nächste 7 Tage</summary>'+
+  '<div data-week-list>'+(rows?'<ul>'+rows+'</ul>':'<p>Keine Teamtermine für diese Tage geladen.</p>')+'</div>'+
+  '<small>'+hint+'</small><button type="button" data-week-refresh>Termine aktualisieren</button><small role="status"></small></details>';
+}
+function svTerminUpdate(host,body,d,art,paint,uid){
+ const button=body.querySelector('[data-week-refresh]'),msg=button.nextElementSibling;
+ const senior=art==='senior',hub=host.closest('#fwHub');
+ const valid=()=>uid&&uid===SVU?.id&&button.isConnected&&body.closest('.sv-tageskarte')?.open&&
+   (senior?FW.owner===uid&&FW.d===d:jkIstKind()&&d.mannschaft?.id===art);
+ let version=0;
+ const running=()=>host.querySelector('.jk-lauf[open]');
+ const refresh=async()=>{
+  if(!valid()||document.hidden)return;
+  if(running()){msg.textContent='Schließe zuerst die Laufansicht. Deine Zeiten werden dabei gelöscht.';return}
+  const job=++version;
+  button.disabled=true;msg.textContent='Termine werden geladen …';
+  try{
+   const {data,error}=await (senior?fwSb():SVB.sb).rpc(senior?'fitinn_workout':'jugend_mein_team');
+   if(job!==version||!valid()||document.hidden)return;
+   if(running()){msg.textContent='Laufansicht geöffnet. Termine bleiben unverändert.';return}
+   if(error||!Array.isArray(data?.termine)||data.termine.some(t=>!t||typeof t.art!=='string'||typeof t.datum!=='string'||!Number.isFinite(Date.parse(t.datum))||new Date(t.datum).toISOString().slice(0,10)!==t.datum))throw Error();
+   if(senior?(!data.darf||!data.plan||data.plan.id!==d.plan?.id):(!data.ok||data.mannschaft?.id!==art))throw Error();
+   const fresh={termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt}))};
+   const tpl=document.createElement('template');tpl.innerHTML=svTeamwoche(fresh,art);
+   body.querySelector('[data-week-list]').replaceWith(tpl.content.querySelector('[data-week-list]'));
+   const view=Object.assign({},d,fresh);
+   if(senior){d.termine=fresh.termine;fwCheck(hub)}
+   paint(view);
+   msg.textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  }catch{
+   if(job===version&&valid()&&!document.hidden)msg.textContent='Termine nicht aktualisiert. Prüfe den Teamkalender.';
+  }finally{if(job===version&&button.isConnected)button.disabled=false}
+ };
+ button.onclick=button.svRefresh=refresh;
+}
+function svTageskarte(host,d,art){
+ const uid=typeof SVU==='undefined'?null:SVU?.id;
+ let calendar=d;
+ const panel=document.createElement('details');panel.className='sv-tageskarte';
+ panel.innerHTML='<summary>Mein Tag · '+(art==='a'?'U19':art==='b'?'U17':'Fit-Inn')+'</summary><p>Kalender und Antworten helfen dir bei der Auswahl. Die Antworten bleiben bis zum Schließen hier auf dem Gerät. Du kannst den Check auslassen.</p><button type="button" class="sv-ein">Tagescheck erlauben</button><div class="sv-antwort"></div>';
+ host.append(panel);
+ const jahresplan=svWochenplan(host,art);
+ const ein=panel.querySelector('.sv-ein'),body=panel.querySelector('.sv-antwort');
+ panel.ontoggle=()=>{if(!panel.open){body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
+ ein.onclick=()=>{
+  ein.hidden=true;
+  const auswahl=(key,label,options)=>'<fieldset><legend>'+label+'</legend>'+Object.entries(options).map(([v,n])=>'<button type="button" data-key="'+key+'" data-v="'+v+'" aria-pressed="false">'+n+'</button>').join('')+'</fieldset>';
+  body.innerHTML=svTeamwoche(calendar,art)+auswahl('form','Wie fühlst du dich?',{fit:'Erholt',matt:'Müde',stopp:'Beschwerden'})+
+    auswahl('nacht','Wie war deine Nacht?',{gut:'Erholsam',kurz:'Zu kurz',offen:'Offen'})+
+    auswahl('plan','Was steht an?',{nah:'Heute oder morgen Training oder Spiel',gestern:'Gestern gespielt',frei:'Zeit für eine Extraeinheit'})+
+    '<article aria-live="polite"></article>';
+  if(art==='senior'&&typeof fwNacht==='function')fwNacht(panel,body);
+  const state={},article=body.querySelector('article');
+  const paint=(updated)=>{
+   if(updated)calendar=updated;
+   const r=svTageslage(calendar,art,state.form,state.nacht,state.plan);
+   jahresplan(!!r.bild||r.extra===true);
+   article.replaceChildren();
+   for(const [tag,txt] of [['small',r.info],['h3',r.titel],['p',r.text]]){const el=document.createElement(tag);el.textContent=txt;article.append(el)}
+   if(art!=='senior'){
+     const run=host.querySelector('.jk-lauf');
+     if(run){
+       run.hidden=state.form!=='fit'||state.nacht==='kurz'||state.plan!=='frei'||!r.bild;
+       if(run.hidden)run.open=false;
+       const ball=host.querySelector('.jk-ball');
+       if(ball){if(run.hidden)ball.clear();else ball.hidden=false}
+     }
+   }
+   if(art==='senior'&&state.form){
+     const hub=host.closest('#fwHub');
+     const key=state.form==='stopp'?'stop':r.pause?'rest':null;
+     if(key&&!hub?.querySelector('[data-mode=stop][aria-pressed=true]')&&!hub?.querySelector('[data-mode="'+key+'"][aria-pressed=true]'))hub?.querySelector('[data-mode="'+key+'"]')?.click();
+   }
+   if(r.bild){const target=document.createElement('div');article.append(target);svBallPhasen(target,r.bild)}
+  };
+  svTerminUpdate(host,body,d,art,paint,uid);
+  body.querySelectorAll('fieldset button').forEach(b=>b.onclick=()=>{
+   state[b.dataset.key]=b.dataset.v;
+   b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+   paint();
+  });paint();
+ };
+}
+// Zwei fotografische Positionen. Keine errechneten Zwischenhaltungen.
+function svBildfolge(host,show,manual,count=2){
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const controls=document.createElement('div'),play=document.createElement('button'),tempo=document.createElement('button');
+ controls.className='sv-bildfolge';
+ play.type=tempo.type='button';
+ let timer=null,delay=1700,phase=0,watch=null;
+ function stop(){
+  clearInterval(timer);timer=null;
+  play.textContent='Bildfolge starten';
+  watch?.disconnect();watch=null;
+  document.removeEventListener('visibilitychange',stop);
+  motion.removeEventListener('change',stop);
+  host.removeEventListener('close',stop);
+  document.removeEventListener('toggle',visibility,true);
+ }
+ function visibility(){
+  if(!host.isConnected||!host.getClientRects().length||document.hidden||motion.matches){stop();return false}
+  return true;
+ }
+ function tick(){if(visibility()){phase=(phase+1)%count;show(phase)}}
+ function start(){
+  if(!visibility())return;
+  phase=0;show(phase);play.textContent='Anhalten';
+  timer=setInterval(tick,delay);
+  document.addEventListener('visibilitychange',stop);
+  motion.addEventListener('change',stop);
+  host.addEventListener('close',stop);
+  document.addEventListener('toggle',visibility,true);
+  watch=new MutationObserver(visibility);
+  for(let n=host.parentElement;n;n=n.parentElement)watch.observe(n,{childList:true});
+ }
+ stop();
+ if(motion.matches)return stop;
+ play.onclick=()=>timer?stop():start();
+ tempo.textContent='Tempo 1×';
+ tempo.setAttribute('aria-label','Halbes Tempo');tempo.setAttribute('aria-pressed','false');
+ tempo.onclick=()=>{
+  delay=delay===1700?3400:1700;
+  tempo.textContent=delay===1700?'Tempo 1×':'Tempo ½×';
+  tempo.setAttribute('aria-pressed',String(delay===3400));
+  if(timer){clearInterval(timer);timer=setInterval(tick,delay)}
+ };
+ manual.addEventListener('click',stop);
+ controls.append(play,tempo);host.append(controls);
+ return stop;
+}
+function svBallPhasen(host,k){
+ const player=new Image(),ball=new Image();
+ player.alt=k==='schulter'?'Schulterblick und offene Annahme':'Erster Kontakt und Mitgehen';ball.alt='';
+ Promise.all([player,ball].map((img,i)=>new Promise((resolve,reject)=>{
+  img.onload=resolve;img.onerror=reject;img.src='fitness/'+(i?'spielball':k)+'.webp';
+ }))).then(()=>{
+  if(!host.isConnected||host.querySelector('.sv-phasen'))return;
+  const frame=document.createElement('div');frame.className='sv-phasen '+k;
+  frame.append(player,ball);
+  const next=document.createElement('button');next.type='button';next.textContent='Position 2 zeigen';
+  const show=i=>{
+   frame.classList.toggle('zwei',i===1);
+   next.textContent=i?'Position 1 zeigen':'Position 2 zeigen';
+   frame.setAttribute('aria-label',player.alt+', Position '+(i+1)+' von 2');
+  };
+  frame.setAttribute('role','img');show(0);
+  next.onclick=()=>show(frame.classList.contains('zwei')?0:1);
+  host.append(frame,next);
+  svBildfolge(host,show,next);
+ }).catch(()=>{});
+}
+
+// DFB Ich kann, KW nach Position der Play-Schaltflächen. Eigene Vereinsstufen.
+const SV_WOCHEN=[
+["Flugball", "6dDI6T7DVXw", 4, "Markiere eine freie Landezone auf dem Platz. Spiele den Ball im Bogen hinein.", "Triff die Zone zweimal.", "Wechsle nach jedem Ball den Fuß."],
+["Innenspann", "qpZlM9HsXiM", 4, "Passe mit dem Innenspann durch ein breites Hütchentor.", "Triff dreimal aus fünf Pässen.", "Versuche es mit dem ungewohnten Fuß."],
+["Koordination", "lp4HaCk8i08", 5, "Gehe seitlich über eine Linie und fange einen locker hochgeworfenen Ball.", "Wechsle die Richtung vor dem Fangen.", "Tippe vorher mit einer Hand ans Knie."],
+["Jonglieren", "fpaq12Bp_Pk", 5, "Lass den Ball einmal aufspringen, tippe ihn mit dem Fuß hoch und fang ihn.", "Schaffe drei Kontakte vor dem Fangen.", "Wechsle bei fünf Kontakten die Füße."],
+["Wurfkraft", "gamWpkvn5hw", 5, "Wirf den Ball beidhändig in einen freien Zielkreis.", "Lass ihn im Kreis aufkommen und zu dir zurückspringen.", "Wechsle zwischen zwei Zielen."],
+["Rumpfstabilität", "QBsGRtHWv5E", 6, "Bleibe im Vierfüßlerstand ruhig und hebe eine Hand kurz ab.", "Strecke einen Arm nach vorn und wechsle.", "Strecke dazu das gegenüberliegende Bein aus. Halte den Rücken ruhig."],
+["Dribbling", "4mb7Hx0vwmU", 6, "Dribble durch drei weit gesetzte Markierungen.", "Führe den Ball nur mit dem ungewohnten Fuß.", "Schau vor jeder Markierung kurz auf."],
+["Fintieren", "4pM6tulhpK4", 7, "Täusche am Hütchen mit der Schulter nach links an und gehe rechts vorbei.", "Wechsle die Richtung bei jedem Versuch.", "Spiele nach der Finte durch ein Zieltor."],
+["Außenrist", "vBvOdZdWA1o", 7, "Schiebe den Ball mit dem Außenrist durch ein Tor.", "Nimm ihn erst seitlich mit und passe dann.", "Spiele abwechselnd mit links und rechts."],
+["Juggling", "mu1e_fEbNBE", 8, "Tippe den Ball mit dem Fuß hoch und fange ihn nach einem Bodenkontakt.", "Klatsche vor dem Fangen einmal.", "Wechsle den Fuß nach jedem Versuch."],
+["Power Moves", "TDHl9VUv9O8", 8, "Steige seitlich über eine flache Linie und halte kurz das Gleichgewicht.", "Ziehe beim Schritt das freie Knie leicht hoch.", "Wechsle auf ein Signal die Seite."],
+["Dropkick", "VQ8G16u3CNM", 9, "Lass den Ball auf freiem Platz aufspringen und spiele ihn locker nach vorn.", "Ziele nach dem Aufspringen in eine breite Zone.", "Wechsle nach jedem Versuch den Fuß."],
+["Seilspringen", "D_0kpAvX1nY", 9, "Gehe im Seiltakt auf der Stelle, erst ohne Seil.", "Führe das Seil im Gehen langsam über den Kopf und steige hindurch.", "Finde einen gleichmäßigen Rhythmus ohne Hängenbleiben."],
+["Ball stoppen", "ftkoiozCFF8", 9, "Rolle den Ball an und stoppe ihn unter der Sohle.", "Stoppe abwechselnd mit beiden Füßen.", "Lenke den Ball beim Annehmen in ein Seitentor."],
+["Vollspann", "7tobGPWqDaE", 10, "Spiele einen ruhenden Ball mit dem Spann locker in ein freies Tor.", "Triff die vorher gewählte Torhälfte.", "Schließe aus dem langsamen Dribbling ab."],
+["Gleichgewicht", "rx2SQc7tmAM", 10, "Stehe neben einer stabilen Stütze kurz auf einem Bein.", "Tippe mit dem freien Fuß zwei Bodenmarken an.", "Rolle mit dem freien Fuß einen Ball vor und zurück."],
+["Turn & Pull", "YzHsF0molnw", 11, "Drehe dich im Gehen um eine Markierung und nimm den Ball mit.", "Drehe links und rechts herum.", "Ziehe den Ball mit der Sohle aus der Drehung."],
+["Tennisball", "oYnThqWCeM4", 11, "Lass einen Tennisball aufspringen und fange ihn.", "Fange mit der anderen Hand.", "Führe parallel den Fußball langsam mit der Sohle."],
+["Rennen", "AVSUbapMLqw", 12, "Laufe locker zwischen zwei Marken und bremse vor der Linie ab.", "Ändere auf dem Rückweg die Richtung.", "Nimm einen Ball mit und halte ihn beim Stoppen nah."],
+["Springen & Drehen", "uH-p-aOtVjw", 12, "Mache eine Vierteldrehung mit kleinen Schritten und bleibe ruhig stehen.", "Drehe in beide Richtungen.", "Nimm den Ball nach der Drehung direkt mit."],
+["Bounce & Flick", "7g30MDoO4GU", 13, "Lass den Ball aufspringen und hebe ihn mit dem Außenrist leicht an.", "Fange ihn vor dem zweiten Aufspringen.", "Wechsle die Seite nach jedem Versuch."],
+["Pfostenschießen", "w7LMCQZvHag", 13, "Passe flach auf eine schmale Zielmarkierung.", "Triff aus zwei verschiedenen Winkeln.", "Wechsle nach jedem Treffer den Fuß."],
+["Ballgefühl", "-N0s_NtR67E", 14, "Rolle den Ball so, dass er in einem markierten Feld liegen bleibt.", "Verkleinere das Feld.", "Spiele aus wechselnden Entfernungen."],
+["Burpees", "LhinwwxRzb0", 15, "Setze dich kontrolliert auf eine stabile Bank und stehe wieder auf.", "Halte beim Aufstehen kurz inne.", "Nimm nach dem Aufstehen einen ruhenden Ball mit."],
+["Fallrückzieher", "otboxCqo-xw", 15, "Spiele einen flachen Querpass nach einer Körperdrehung ins freie Tor.", "Nimm den Ball von der anderen Seite mit.", "Schließe mit dem ersten Kontakt flach ab."],
+["Zirkeln", "EEBeUAt_vUo", 15, "Spiele den Ball mit der Innenseite um eine Markierung.", "Triff dahinter ein breites Ziel.", "Spiele die Kurve von beiden Seiten."],
+["Wandvolley", "enZOh2ugJYU", 14, "Passe gegen eine erlaubte, freie Wand und stoppe den Rückpass.", "Spiele nach einem Bodenkontakt zurück.", "Wechsle bei jedem Pass den Fuß."],
+["Schwimmen", "QKHX-nJ5cQk", 16, "Gehe eine kurze Runde in lockerem Tempo.", "Finde einen gleichmäßigen Atemrhythmus.", "Wähle selbst einen Wendepunkt und kehre entspannt zurück."],
+["Radsprint", "t3Vto9G6dgA", 16, "Schiebe den Ball im Gehen an einer Linie entlang.", "Wechsle zwischen langsamem und zügigem Gehen.", "Stoppe an jeder Markierung kontrolliert."],
+["Planks", "fIuljRBfljQ", 17, "Stütze dich mit den Händen an einer stabilen Wand ab. Halte den Körper gerade.", "Verlagere das Gewicht langsam nach links und rechts.", "Löse abwechselnd eine Hand kurz von der Wand."],
+["Kopfball", "JUtmhYXxm9w", 17, "Wirf einen weichen Ball leicht hoch und verfolge seine Flugbahn.", "Fange ihn vor der Brust nach einem Seitenschritt.", "Sag vor dem Fangen an, wo er landen würde."],
+["Sitzjonglage", "FO_oVVs1W2g", 18, "Rolle im stabilen Sitzen den Ball zwischen den Füßen hin und her.", "Hebe ihn kurz mit einem Fuß an.", "Versuche zwei kontrollierte Kontakte vor dem Absetzen."],
+["Long Shot", "UzJscC6sup8", 18, "Passe auf dem Platz in ein entferntes, freies Zielfeld.", "Triff aus zwei Winkeln.", "Spiele abwechselnd kurz und lang."],
+["3 km", "GoSIoMLfHx0", 19, "Gehe eine vertraute kurze Runde ohne Zeitvorgabe.", "Wenn du regelmäßig läufst, wechsle lockeres Traben und Gehen ab.", "Bleibe im Gesprächstempo und wähle deine Pausen selbst."],
+["Head2toe", "N8ftHabldV4", 19, "Lass den Ball vom Oberschenkel auf den Boden fallen und nimm ihn mit.", "Berühre ihn vor dem Aufspringen mit dem Fuß.", "Wiederhole die Folge auf beiden Seiten."],
+["Squat Jump", "N4mStbZE4rM", 20, "Beuge die Knie leicht und richte dich ruhig auf.", "Hebe beim Aufrichten langsam die Fersen.", "Bleibe oben kurz stabil und senke die Fersen leise ab."],
+["Push Up", "Av6SC-FYNQA", 20, "Stütze beide Hände an der Wand ab und beuge die Arme leicht.", "Drücke dich langsam zurück, der Körper bleibt gerade.", "Halte auf halbem Weg kurz inne."],
+["Target Shoot", "foEq6yDw1W0", 21, "Markiere zwei freie Zielzonen und spiele in die linke.", "Wechsle nach jedem Schuss das Ziel.", "Benenne dein Ziel erst nach der Ballannahme."],
+["Ballkünstler", "dJx263wrJ5M", 21, "Balanciere den Ball auf dem Fuß und fange ihn.", "Hebe ihn kurz an und fange ihn wieder.", "Wechsle von einem Fuß zum anderen."],
+["Spann", "F_Q0OPmmAsk", 21, "Spiele mit dem Spann flach durch ein breites Tor.", "Schiebe den Ball vor dem Schuss seitlich vor.", "Wechsle zwischen linkem und rechtem Fuß."],
+["Hyrox-Ball", "SQ5ir5mCyEI", 22, "Rolle den Ball im Sitzen mit der Sohle zurück.", "Übergib den Ball an den anderen Fuß.", "Zeichne abwechselnd mit beiden Füßen kleine Kreise."],
+["Pass-Champ", "qp0jzvSfjPU", 23, "Passe gegen eine freie Wand und kontrolliere den Rückpass.", "Spiele fünf saubere Direktpässe.", "Wechsle bei jedem Direktpass den Fuß."],
+["Oberschenkel", "xTdxJS7GGgY", 23, "Lege den Ball auf den Oberschenkel, tippe ihn hoch und fang ihn.", "Verbinde zwei Kontakte mit verschiedenen Seiten.", "Lass einen kontrollierten Fußkontakt folgen."],
+["Stamina", "XE8pjfv_1vI", 22, "Dribble locker eine kleine Runde und gehe zurück.", "Halte den Ball auf beiden Wegen in Reichweite.", "Wechsle Richtung und Fuß, ohne das Tempo zu erhöhen."],
+["Einwurf", "ErD4Ir7Ndy0", 24, "Wirf mit beiden Händen über den Kopf zu einer Bodenmarke. Beide Füße bleiben am Boden.", "Triff abwechselnd zwei Ziele.", "Wirf so, dass der Ball nach dem Aufspringen das Ziel erreicht."],
+["Speed-Dribbling", "mT-_mpwaF5E", 24, "Dribble locker durch einen geraden Korridor.", "Baue einen kontrollierten Tempowechsel ein.", "Bremse den Ball am Ende in einer kleinen Zone ab."],
+["Flugball", "qvss0QlATcw", 25, "Spiele auf freiem Feld einen Bogenball in eine breite Zone.", "Verändere die Flugweite zwischen zwei Zielen.", "Wechsle den Fuß bei gleichbleibendem Ziel."],
+["Standweitsprung", "9HKSbBhxuRQ", 25, "Mache einen weiten Schritt und halte den Stand.", "Wechsle das führende Bein.", "Halte nach dem Schritt kurz auf einem Bein die Balance."],
+["Inside Juggle", "9Mvd4mFtLWo", 26, "Tippe den Ball mit der Fußinnenseite hoch und fange ihn.", "Schaffe zwei Kontakte nacheinander.", "Wechsle nach jedem Kontakt die Seite."],
+["Penalty+", "RG1GnfQTDUg", 26, "Wähle vor dem Schuss eine freie Torecke und spiele flach dorthin.", "Triff beide Ecken im Wechsel.", "Wähle die Ecke nach einem kurzen Blick nach vorn."],
+["around the world", "lFn-9CWoRXE", 27, "Rolle den Ball unter der Sohle und kreise mit dem anderen Fuß um den ruhenden Ball.", "Tippe den Ball leicht hoch und fang ihn nach einem Bodenkontakt.", "Verbinde den Übersteiger mit einer kontrollierten Mitnahme."],
+["Spezial Torabschluss", "6eBRigbNi8o", 27, "Schließe einen flachen Ball seitlich ins freie Tor ab.", "Nimm den Ball vor dem Abschluss quer mit.", "Schließe abwechselnd von links und rechts ab."]
+];
+function svTrainingFrage(title,lines,action){
+ return new Promise(resolve=>{
+  const dlg=document.createElement('dialog');
+  dlg.className='sv-trainfrage';dlg.setAttribute('aria-label',title);
+  const head=document.createElement('h2');head.textContent=title;dlg.append(head);
+  for(const [label,value] of lines){
+   const part=document.createElement('p'),txt=document.createElement('strong');
+   txt.textContent=label;part.append(txt,document.createTextNode(value));dlg.append(part);
+  }
+  const cancel=document.createElement('button'),yes=document.createElement('button');
+  cancel.type=yes.type='button';cancel.textContent='Abbrechen';cancel.autofocus=true;
+  yes.textContent=action;yes.dataset.accept='';yes.onclick=()=>dlg.close('ok');cancel.onclick=()=>dlg.close();
+  dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='ok')};
+  dlg.append(cancel,yes);document.body.append(dlg);dlg.showModal();
+ });
+}
+function svPlanWoche(now=new Date()){
+ const t=new Date(now.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})+'T00:00:00Z');
+ t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+ const year=t.getUTCFullYear();
+ return [year,1+Math.floor((t-Date.UTC(year,0,1))/604800000)];
+}
+function svVereinsAufgabe(w){return ({3:'Schritte und Fangen',5:'Zielwurf',11:'Stabiler Schritt',17:'Drehung am Ball',19:'Laufkontrolle',20:'Sicher drehen',24:'Aufstehen',25:'Flacher Abschluss',28:'Lockere Runde',29:'Balltempo',30:'Wandstütz',31:'Flugbahn lesen',34:'Dein Lauftempo',35:'Vom Oberschenkel zum Fuß',36:'Kontrolliert aufrichten',37:'Stütz an der Wand',41:'Sohlenkontrolle',44:'Locker am Ball',48:'Stabil landen',51:'Um den Ball',52:'Seitlich abschließen'})[w]||SV_WOCHEN[w-1][0]}
+// Eigene Beobachtungsfragen zur Vereinsvariante, keine Bewertung durch den Trainer.
+const SV_TECHNIKBLICK=[
+ 'Wo landet dein Ball im Verhältnis zur Zielzone?',
+ 'Rollt der Pass mittig durchs Tor oder zieht er zur Seite?',
+ 'Fängst du den Ball auch während des Seitwärtsschritts sicher?',
+ 'Bleibt der Ball nach deinem Kontakt in Reichweite?',
+ 'Wo kommt dein Wurf im Zielkreis auf?',
+ 'Bleibt dein Oberkörper beim Abheben der Hand ruhig?',
+ 'Kannst du nach jeder Markierung gleich die nächste ansteuern?',
+ 'Geht deine Schulter in die andere Richtung als der Ball?',
+ 'Wie genau triffst du mit dem Außenrist die Richtung?',
+ 'Springt der Ball nah genug zum Fangen auf?',
+ 'Wie ruhig stehst du nach dem Seitwärtsschritt?',
+ 'In welche Richtung fliegt der Ball nach dem Aufspringen?',
+ 'Bei welchem Schritt verlierst du den Rhythmus?',
+ 'Bleibt der Ball dort liegen, wo du ihn stoppen willst?',
+ 'Triffst du mit dem Spann die gewählte Stelle im Tor?',
+ 'Auf welcher Seite stehst du ruhiger?',
+ 'Bleibt der Ball nach der Drehung spielbereit vor dir?',
+ 'Wo erwartest du den Tennisball nach dem Aufspringen?',
+ 'Kommst du vor der Linie kontrolliert zum Stehen?',
+ 'Brauchst du nach der Drehung noch einen Ausgleichsschritt?',
+ 'Wie nah bleibt der Ball nach dem Anheben bei dir?',
+ 'Verfehlst du das Ziel eher links oder rechts?',
+ 'Bleibt der Ball im Feld oder rollt er darüber hinaus?',
+ 'Gelingt dir das Aufstehen ohne Schwung?',
+ 'Bleibt der Abschluss nach der Drehung flach?',
+ 'Wie eng läuft der Ball um die Markierung?',
+ 'Wo liegt der Ball nach deinem ersten Kontakt mit dem Rückpass?',
+ 'Wie gleichmäßig war dein Tempo auf der Runde?',
+ 'Wie nah bleibt der Ball an der Linie?',
+ 'Bleibt dein Körper im Stütz gerade?',
+ 'Wann erkennst du, wo der Ball landen wird?',
+ 'Gelingt der Wechsel zwischen beiden Füßen gleichmäßig?',
+ 'Fehlt deinem Pass Länge oder Richtung?',
+ 'An welcher Stelle hat sich dein Tempo verändert?',
+ 'Kannst du nach dem ersten Bodenkontakt direkt weiterspielen?',
+ 'Wie ruhig gelingt der Wechsel vom Beugen zum Aufrichten?',
+ 'Beugen sich beide Arme gleichmäßig?',
+ 'Triffst du die Zone, die du dir vorher ausgesucht hast?',
+ 'Zu welcher Seite kippt der Ball vom Fuß?',
+ 'Bleibt der Ball bis zum Tor am Boden?',
+ 'Wo stoppt der Ball nach dem Zurückrollen?',
+ 'Kannst du den Rückpass für die nächste Aktion vorlegen?',
+ 'Fliegt der Ball gerade hoch oder weicht er seitlich aus?',
+ 'Bleibt der Ball über die ganze Runde in deiner Nähe?',
+ 'Wo landet dein Einwurf im Verhältnis zur Marke?',
+ 'Bleibt der Ball im Korridor, wenn du das Tempo wechselst?',
+ 'Wie weit ist der erste Bodenkontakt von deiner Zielzone entfernt?',
+ 'Stehst du nach dem Schritt stabil oder setzt du noch einmal nach?',
+ 'Wie nah am Körper steigt der Ball mit der Innenseite hoch?',
+ 'Landet der flache Schuss in deiner gewählten Ecke?',
+ 'Bleibt der Ball beim Umkreisen ruhig liegen?',
+ 'In welche Richtung geht der Ball nach dem seitlichen Abschluss?'
+];
+// Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
+
+function svRumpfBilder(host,level){
+ if(!host)return;
+ const key=level===2?'vierfuessler':'vierfuessler_'+(level+1);
+ const names=['Hand abheben','Arm nach vorn strecken','Arm und gegenüberliegendes Bein strecken'];
+ const frames=['vierfuessler',key].map((k,i)=>{
+  const el=document.createElement('div'),image=new Image();
+  el.className='sv-phasen '+k+(i?' zwei':'');
+  image.alt=i?names[level]:'Vierfüßlerstand';
+  image.src='fitness/'+(k==='vierfuessler'?'vierfuessler':'vierfuessler_arm')+'.webp';
+  el.append(image);return el;
+ });
+ host.onclick=e=>e.stopPropagation();
+ Promise.all(frames.map(el=>el.firstChild.decode())).then(()=>{
+  if(!host.isConnected)return;
+  const next=document.createElement('button'),caption=document.createElement('small');
+  next.type='button';
+  let phase=0;
+  const show=i=>{
+   phase=i;frames.forEach((f,j)=>f.hidden=i!==j);
+   caption.textContent=(i?'2 von 2 · ':'1 von 2 · ')+frames[i].firstChild.alt;
+   next.textContent=i?'Zum Startbild':'Zweite Position zeigen';
+  };
+  next.onclick=()=>show(1-phase);
+  host.append(...frames,caption,next);show(0);host.hidden=false;
+  svBildfolge(host,show,next);
+ }).catch(()=>host.remove());
+}
+function svBallweg(w,l){
+ const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><ellipse cy="3" rx="8" ry="6" fill="#102b21" opacity=".48"/><circle r="6" fill="#ff9851" stroke="#ffd199"/><circle r="2.4" fill="#904515"/></g>';
+ const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
+ let path,marks='',label,alt='';
+ switch(w){
+ case 1:case 47:case 45:{
+  const two=w===47&&l===1,throwIn=w===45;
+  marks='<path d="M15 152H285" stroke="#fff" opacity=".65"/>'+field(202,141,75,22);
+  path='M30 150 Q140 14 238 150';
+  if(two||throwIn&&l===1){
+   marks+=field(111,141,64,22);alt='M30 150 Q86 61 143 150';
+  }
+  if(throwIn&&l===2)path='M30 150 Q108 15 177 150 Q205 100 238 150';
+  label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
+ }
+ case 12:case 21:{
+  const finish=w===12,ground=148;
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/><circle cx="78" cy="'+ground+'" r="5" fill="#ffbd79"/>';
+  if(finish&&l)marks+=field(192,139,92,24);
+  path=finish?'M60 39 Q60 100 78 148 Q91 113 108 126 Q166 48 246 148':'M60 39 Q60 100 78 148 Q101 91 127 119 Q162 34 210 78';
+  label='Seitenansicht · '+(finish?(l?'Nach dem Aufspringen in die Zone spielen':'Aufspringen lassen und nach vorn spielen'):(l?'Mit dem Außenrist anheben und fangen':'Nach dem Aufspringen leicht anheben'));
+  break;
+ }
+ case 25:
+  marks='<path d="M70 45V12H230V45" fill="none" stroke="white" stroke-width="3"/>';
+  path=l===0?'M24 144 H148 L169 29':l===1?'M276 144 H156 L139 111 L119 29':'M276 144 H156 L119 29';
+  if(l===2)alt='M24 144 H144 L181 29';
+  label=l===2?'Querpass direkt flach abschließen':l?'Von rechts mitnehmen und flach abschließen':'Querpass von links flach ins Tor spielen';
+  break;
+ case 31:
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
+  path=l?'M96 105 Q150 11 204 105':'M136 105 Q150 11 164 105';
+  if(l===2)marks+='<path d="M204 105 Q215 126 222 148" stroke="#ffcd90" stroke-dasharray="2 5" fill="none"/>'+field(197,146,50,16);
+  label='Seitenansicht · '+(l===2?'Landestelle ansagen, vor der Brust fangen':l?'Nach dem Seitenschritt fangen':'Flug des weichen Balls beobachten');
+  break;
+ case 41:
+  path=l===0?'M99 35 V139':l===1?'M99 35 V139 H201':'M139 90 A43 43 0 1 1 53 90 A43 43 0 1 1 139 90';
+  if(l===2)alt='M161 90 A43 43 0 1 0 247 90 A43 43 0 1 0 161 90';
+  label=l===2?'Im Sitzen abwechselnd kleine Kreise rollen':l?'Zurückrollen und an den anderen Fuß übergeben':'Im Sitzen zur Sohle zurückrollen';
+  break;
+ case 14:
+  marks=l===2?cone(229,68)+cone(229,128):field(123,73,54,45);
+  path='M150 19 L150 95'+(l===2?' L267 98':'');
+  label=l===2?'Bei der Annahme nach rechts mitnehmen':'Unter der Sohle stoppen';break;
+ case 15:case 52:
+  marks='<path d="M48 49V9H252V49" fill="none" stroke="white" stroke-width="3"/>';
+  if(w===15){
+   if(l)marks+=field(55,14,91,32);
+   path=l===2?'M173 161 L152 119 L102 30':l?'M150 149 L102 30':'M150 149 L150 30';
+   label=l===2?'Andribbeln und abschließen':l?'Ziel links wählen':'Aus dem Stand ins Tor';
+  }else{
+   path=l?'M30 144 L103 141 L195 29':'M83 146 L195 29';
+   if(l===2)alt='M270 144 L197 141 L105 29';
+   label=l===2?'Von beiden Seiten abschließen':l?'Quer mitnehmen und abschließen':'Seitlich zum Tor';
+  }break;
+ case 17:
+  marks=cone(150,79);path='M106 158 L106 79 A44 44 0 0 1 194 79 L194 158';
+  if(l)alt='M211 158 L211 79 A61 61 0 0 0 89 79 L89 158';
+  label=l?'In beide Richtungen drehen':'Um die Markierung zurück';break;
+ case 26:
+  marks=cone(150,94)+(l?field(75,14,150,34):'');
+  path='M150 158 Q33 88 150 31';if(l===2)alt='M150 158 Q267 88 150 31';
+  label=l===2?'Links und rechts um die Marke':'Mit Effet um die Marke';break;
+ case 33:
+  marks=field(98,11,104,39);
+  path=l===1?'M56 159 L150 30':'M150 159 L150 30';
+  if(l===1)alt='M244 159 L150 30';
+  if(l===2){marks+=field(183,76,68,34);alt='M150 159 L217 93'}
+  label=l===2?'Lang und kurz im Wechsel':l?'Zwei Winkel auf dasselbe Feld':'In das entfernte Feld passen';break;
+ case 44:
+  marks=cone(97,88)+cone(203,88);
+  path='M150 146 H97 A58 58 0 0 1 97 30 H203 A58 58 0 0 1 203 146 Z';
+  if(l===2)alt='M150 146 H203 A58 58 0 0 0 203 30 H97 A58 58 0 0 0 97 146 Z';
+  label=l===2?'Richtung und Fuß wechseln':'Locker um beide Marken';break;
+ case 7:
+  marks=[44,89,134].map(y=>cone(150,y)).join('');
+  path='M150 167 C216 136 208 117 150 111 S90 71 150 66 S210 32 150 14';
+  label='Im Slalom um drei Markierungen';break;
+ case 2:case 9:case 40:
+  marks=cone(92,43)+cone(208,43);
+  path=w!==2&&l?'M123 160 Q169 159 181 132 L143 15':'M150 160 L150 15';
+  label=w!==2&&l?'Seitlich vorlegen und durch das Tor spielen':'Durch das Hütchentor spielen';break;
+ case 8:
+  marks=cone(150,94)+(l===2?cone(169,30)+cone(251,30):'');
+  path='M150 162 Q150 126 186 112 T210 13';
+  if(l)alt='M150 162 Q150 126 114 112 T90 13';
+  if(l===2)marks+=cone(49,30)+cone(131,30);
+  label=l?'Abwechselnd rechts und links vorbei':'Links antäuschen, rechts vorbei';break;
+ case 22:
+  marks=field(139,16,22,22);path='M80 159 L150 27';
+  if(l)alt='M220 159 L150 27';
+  label=l?'Zwei Winkel, ein Ziel':'Flach zur Zielmarkierung';break;
+ case 23:
+  marks=l?field(125,20,50,42):field(91,13,118,65);
+  path='M150 162 L150 41';if(l===2)alt='M104 108 L150 41';
+  label='Der Ball bleibt im Feld liegen';break;
+ case 27:case 42:
+  marks='<path d="M56 19H244" stroke="#dadfd4" stroke-width="9"/>';
+  path='M94 158 L150 33 L206 158';label='Pass an die Wand und Rückweg';break;
+ case 38:case 50:
+  marks=field(44,14,61,36)+field(195,14,61,36);
+  if(w===50)marks+='<path d="M39 52V9H261V52" fill="none" stroke="white" stroke-width="3"/>';
+  path='M150 158 L74 33';if(l)alt='M150 158 L226 33';
+  label=l?'Im Wechsel links und rechts':'Beispiel für die linke Seite';break;
+ case 46:
+  marks=[27,90,153].map(y=>cone(100,y)+cone(200,y)).join('')+(l===2?field(107,9,86,40):'');
+  path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
+ default:return '';
+ }
+ return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+  ([1,12,21,31,45,47].includes(w)?'':'<path d="M10 0V180M290 0V180M10 90H290" stroke="#ffffff" opacity=".18"/>')+marks+
+  [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
+  '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
+  ([12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen">'+
+   ['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug'].map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
+  '<button type="button" data-playweg>Ballweg abspielen</button></details>';
+}
+function svWegStart(root){
+ const box=root.querySelector('.sj-weg');if(!box)return;
+ const play=box.querySelector('[data-playweg]'),ball=box.querySelector('[data-ball]'),paths=[...box.querySelectorAll('[data-route]')];
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ let frame=0,index=0,step=0,offset=0;
+ const contacts=[...box.querySelectorAll('[data-kontakt]')];
+ const fractions=Array.from({length:9},(_,i)=>i/8);
+ if(contacts.length){
+  // Die Teilstrecken enden exakt am Aufsprung und am Fuß.
+  const path=paths[0],parts=path.getAttribute('d').split(' Q'),probe=path.cloneNode(false);
+  const at=n=>{
+   probe.setAttribute('d',parts.slice(0,n+1).join(' Q'));
+   return probe.getTotalLength()/path.getTotalLength();
+  };
+  const a=at(1),b=at(2);
+  fractions.splice(0,9,0,a/2,a,(a+b)/2,b,b+(1-b)/4,(1+b)/2,b+3*(1-b)/4,1);
+ }
+ function select(n){contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String([2,4,8][i]===n)))}
+ contacts.forEach((b,i)=>b.onclick=e=>{
+  e.stopPropagation();offset=0;stop();step=[2,4,8][i];move(fractions[step]);select(step);
+ });
+ function move(fraction){
+  const route=paths[index],p=route.getPointAtLength(fraction*route.getTotalLength());
+  ball.setAttribute('transform','translate('+p.x+' '+p.y+')');
+ }
+ function stop(){
+  cancelAnimationFrame(frame);frame=0;
+  play.textContent=motion.matches?'Nächste Position':offset?'Fortsetzen':'Ballweg abspielen';
+ }
+ function reset(){offset=0;stop();index=step=0;select(0);if(box.open)move(0)}
+ box.ontoggle=reset;reset();
+ play.onclick=e=>{
+  e.stopPropagation();
+  if(frame){stop();return}
+  if(motion.matches){
+   if(step===8){index=(index+1)%paths.length;step=0}else step++;
+   move(fractions[step]);select(step);return;
+  }
+  select(0);step=0;play.textContent='Anhalten';
+  const start=performance.now()-offset;
+  function tick(now){
+   if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}
+   offset=Math.max(0,now-start);const elapsed=offset/2800;
+   index=Math.min(paths.length-1,Math.floor(elapsed));move(Math.min(1,(elapsed-index)*1.12));
+   if(elapsed>=paths.length){offset=0;stop()}else frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+ };
+}
+function svWochenplan(host,art){
+ const [year,week]=svPlanWoche(), box=document.createElement('details');
+ const uid=typeof SVU!=='undefined'&&SVU?.id,key=uid?'sv:technik:'+uid+':'+art+':'+year:null;
+ let saved={},persist=false,legacy=false,active=Math.min(week,52),level=0,allowed=false,error='';
+ try{if(key&&localStorage.getItem(key)){const obj=JSON.parse(localStorage.getItem(key));if(obj&&typeof obj==='object'&&!Array.isArray(obj)){saved=obj;persist=obj.version===2;legacy=!persist}}}catch{}
+ const months=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+ const ends=[5,9,14,18,22,27,31,35,40,44,48,52];
+ const month=w=>ends.findIndex(x=>w<=x);
+ const done=w=>[1,2,3].includes(saved[w])?saved[w]:0;
+ function journal(record,season){
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  const dates=new Map();
+  for(let w=1;w<=52;w++){
+   if(![1,2,3].includes(record[w]))continue;
+   for(let i=1;i<=record[w];i++){
+    const first=record['d'+w+'_'+i],extra=record['ueb'+w+'_'+i];
+    for(const d of new Set([first,...(Array.isArray(extra)?extra:[])])){
+    if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>today)continue;
+    const time=new Date(d+'T12:00:00Z');
+    if(!Number.isFinite(+time)||time.toISOString().slice(0,10)!==d)continue;
+    // Already a Berlin calendar date. The Thursday sets its ISO year.
+    time.setUTCDate(time.getUTCDate()+4-(time.getUTCDay()||7));
+    if(time.getUTCFullYear()!==Number(season))continue;
+    if(!dates.has(d))dates.set(d,[]);
+    dates.get(d).push([w,i,d!==first]);
+    }
+   }
+  }
+  const groups=new Map();
+  for(const date of [...dates.keys()].sort().reverse()){
+   const m=date.slice(0,7);
+   if(!groups.has(m))groups.set(m,[]);
+   groups.get(m).push(date);
+  }
+  if(!groups.size)return {dates,html:''};
+  const max=Math.max(...Array.from(groups.values(),g=>g.length));
+  const html='<section class="sj-log"><h4>Deine Übungstage</h4><small>Nur datierte Einträge. Jeder Tag zählt einmal.</small>'+
+   Array.from(groups,([m,days])=>'<details><summary><span>'+months[Number(m.slice(5))-1]+' '+m.slice(0,4)+'</span><b>'+days.length+(days.length===1?' Tag':' Tage')+'</b><i aria-hidden="true" style="width:'+100*days.length/max+'%"></i></summary>'+
+    days.map(d=>'<div><b>'+d.slice(8)+'.'+d.slice(5,7)+'.</b><ul>'+dates.get(d).map(([w,i,again])=>'<li>'+svVereinsAufgabe(w)+' · Stufe '+i+(again?' · Wiederholt':'')+'</li>').join('')+'</ul></div>').join('')+'</details>').join('')+'</section>';
+  return {dates,html};
+ }
+ function historyView(){
+  if(!key||SVU?.id!==uid)return '';
+  try{
+   const prefix=key.slice(0,-4),years=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&/^[0-9]{4}$/.test(k.slice(prefix.length))&&Number(k.slice(-4))<year).sort().reverse();
+   return years.map(k=>{
+    const y=k.slice(-4);
+    let old;
+    try{old=JSON.parse(localStorage.getItem(k))}catch{}
+    const erase='<button data-erase="'+y+'">Jahr '+y+' löschen</button>';
+    if(!old||typeof old!=='object'||Array.isArray(old))return '<details><summary>'+y+' · Nicht lesbar</summary>'+erase+'</details>';
+    const weeks=SV_WOCHEN.map((_,i)=>i+1).filter(w=>[1,2,3].includes(old[w]));
+    const full=weeks.filter(w=>old[w]===3).length;
+    const again=weeks.filter(w=>merkstufe(old,w)>0);
+    const stamp=w=>Number.isSafeInteger(old['t'+w])&&old['t'+w]>0&&old['t'+w]<=Date.now()?old['t'+w]:0;
+    const list=weeks.sort((a,b)=>Number(again.includes(b))-Number(again.includes(a))||stamp(b)-stamp(a)||b-a).map(w=>{
+     const stage=merkstufe(old,w)||Math.min(3,old[w]+1);
+     return '<button data-archiv="'+w+'" data-stufe="'+stage+'"><span>'+svVereinsAufgabe(w)+'</span><small>KW '+w+' · Stufe '+old[w]+' geschafft</small><small>'+(done(w)?'Aktuellen Stand öffnen':again.includes(w)||old[w]===3?'Stufe '+stage+' wiederholen':'Weiter mit Stufe '+stage)+' ›</small></button>';
+    }).join('');
+    return '<details class="sj-archiv"><summary>'+y+' · '+weeks.length+' von 52 Wochen</summary>'+
+      '<div class="sj-stat"><div><strong>'+weeks.length+'</strong>Aufgaben</div><div><strong>'+full+'</strong>Stufe 3</div><div><strong>'+again.length+'</strong>Vorgemerkt</div></div>'+
+      journal(old,y).html+'<p>Öffne eine Aufgabe im aktuellen Jahr. Dein bisheriger Stand bleibt im Archiv. Erst wenn du eine Stufe abhakst, zählt sie für '+year+'.</p>'+list+erase+'</details>';
+   }).join('');
+  }catch{return ''}
+ }
+ function merkstufe(record,w){
+  const max=record[w],target=record['r'+w];
+  if(![1,2,3].includes(max))return 0;
+  if(target===true)return max;
+  return Number.isInteger(target)&&target>=1&&target<=max?target:0;
+ }
+ const repeat=w=>merkstufe(saved,w)>0;
+ const einstieg=w=>repeat(w)?merkstufe(saved,w)-1:Math.min(2,done(w));
+ const choose=w=>{active=w;level=einstieg(w)};
+ function aufgabenVerlauf(log){
+  if(!done(active))return '';
+  const stages=[[],[],[]],days=new Set();
+  for(const date of [...log.dates.keys()].sort()){
+   for(const [w,i] of log.dates.get(date)){
+    if(w!==active)continue;
+    stages[i-1].push(date);days.add(date);
+   }
+  }
+  const short=d=>d.split('-').reverse().join('.');
+  return '<details class="sj-etappen"><summary>Dein Weg · '+(days.size?days.size+(days.size===1?' Übungstag':' Übungstage'):'Stufe '+done(active))+'</summary>'+
+   stages.map((dates,i)=>{
+    const text=dates.length?(dates.length===1?'Geübt am '+short(dates[0]):dates.length+' Tage · zuletzt '+short(dates.at(-1))):i+1===done(active)?'Abgehakt, Datum fehlt':'Kein eigener Eintrag';
+    return '<button data-etappe="'+i+'" aria-pressed="'+(level===i)+'"><span>Stufe '+(i+1)+'</span><small>'+text+'</small></button>';
+   }).join('')+'</details>';
+ }
+ function weiter(log){
+  const weeks=SV_WOCHEN.map((_,i)=>i+1).filter(done);
+  const latest=new Map();
+  for(const date of [...log.dates.keys()].sort()){
+   for(const [w] of log.dates.get(date))latest.set(w,date);
+  }
+  const time=w=>Number.isSafeInteger(saved['t'+w])&&saved['t'+w]>0&&saved['t'+w]<=Date.now()?saved['t'+w]:0;
+  const order=weeks.slice().sort((a,b)=>(latest.get(b)||'').localeCompare(latest.get(a)||'')||time(b)-time(a));
+  const again=order.filter(repeat);
+  return {weeks,again,recent:order,next:again[0]||order.find(w=>done(w)<3)};
+ }
+ function progress(log,{weeks,again,recent,next}){
+  if(!weeks.length)return '';
+  const full=weeks.filter(w=>done(w)===3).length;
+  const days=log.dates;
+  const others=[...new Set([...again,...recent,...weeks])].filter(w=>w!==next);
+  const recentDays=[...days.keys()].sort().reverse().slice(0,7);
+  const last=new Map();
+  for(const date of [...days.keys()].sort()){
+   for(const [w,stage] of days.get(date))last.set(w,{w,stage,date});
+  }
+  // Orientierung im eigenen Journal, kein Belastungsziel.
+  const cutoff=Date.parse(todayKey())-14*86400000;
+  const revisit=again.length?null:[...last.values()].filter(x=>Date.parse(x.date)<=cutoff)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.w-b.w)[0];
+  const reminder=revisit?'<section class="sj-revisit"><h4>Mal wieder ansehen?</h4><button type="button" data-revisit="'+revisit.w+'" data-stage="'+revisit.stage+'"><strong>'+svVereinsAufgabe(revisit.w)+'</strong><small>Stufe '+revisit.stage+' · Zuletzt geübt am '+revisit.date.split('-').reverse().join('.')+'</small></button></section>':'';
+  const jump=w=>'<button data-jump="'+w+'"><span>'+svVereinsAufgabe(w)+'</span><small>'+(repeat(w)?'Wiederholen':done(w)===3?'Geschafft':'Weiter mit')+' · Stufe '+(einstieg(w)+1)+' ›</small></button>';
+  const badges=[['Erster Kontakt',weeks.length,1,'Aufgabe'],['Drangeblieben',days.size,3,'verschiedene Tage'],['Feinschliff',full,5,'Aufgaben auf Stufe 3']];
+  return `<details class="sj-progress"><summary>Meine Entwicklung</summary>
+   ${next?'<p>'+(again.length?'Zur Wiederholung vorgemerkt':'Hier kannst du anknüpfen')+'</p>'+jump(next):''}
+   <div class="sj-stat"><div><strong>${weeks.length}</strong>${weeks.length===1?'Aufgabe':'Aufgaben'}</div><div><strong>${full}</strong>Stufe 3</div><div><strong>${again.length}</strong>Vorgemerkt</div></div>
+   ${reminder}
+   <h4>Meine Abzeichen</h4>
+   ${badges.map(([name,value,target,label],i)=>`<div class="sj-medal ${value>=target?'earned':''}"><div><b>${name}</b><small>${value>=target?'Erreicht · ':''}${Math.min(value,target)} / ${target} · ${label}</small></div></div>`).join('')}
+   <p>Es zählen deine eigenen Einträge. Pausen kosten dich nichts.</p>
+   ${recentDays.length?'<h4>Zuletzt abgehakt</h4><div class="sj-dates">'+recentDays.map(d=>'<time datetime="'+d+'">'+d.slice(8)+'.'+d.slice(5,7)+'.</time>').join('')+'</div>':''}
+   ${log.html}
+   ${others.length?'<h4>Weitere Aufgaben</h4>'+others.map(jump).join(''):''}</details>`;
+ }
+ choose(active);
+ box.className='sv-jahr';
+ box.innerHTML='<summary>Mein Technikjahr <span></span></summary><div></div>';
+ host.append(box);
+ const body=box.querySelector('div');
+ let goal=null;
+ function showGoal(){
+  body.querySelector('.sj-ziel')?.remove();
+  if(!goal||goal.kw!==active||!box.open||uid!==SVU?.id){goal=null;return}
+  const title=body.querySelector('.sj-title');if(!title)return;
+  const panel=document.createElement('aside'),label=document.createElement('small'),text=document.createElement('p'),back=document.createElement('button');
+  panel.className='sj-ziel';label.textContent='Dein Ziel vom Trainerteam';
+  text.textContent=goal.text;back.type='button';back.textContent='Zurück zu meinen Lernzetteln';
+  back.onclick=ev=>{
+   ev.stopPropagation();
+   if(goal&&uid===SVU?.id&&panel.isConnected)goal.back();
+  };
+  const reflection=document.createElement('details');
+  reflection.className='sj-selbst';
+  reflection.innerHTML='<summary>Wie klappt dein Ziel?</summary><label>Meine Einschätzung<select autocomplete="off">'+
+   '<option value="">Auswählen</option><option value="hilfe">Ich brauche noch Hilfe</option>'+
+   '<option value="solo">Allein klappt es</option><option value="team">Auch im Spiel klappt es</option></select></label>'+
+   '<p role="status"></p><small>Nur für dich. Beim Verlassen der Aufgabe wird die Auswahl gelöscht.</small>';
+  const hints=art==='a'?{
+   hilfe:'Wo wird es schwierig? Bitte deinen Trainer, genau diese Szene mit dir durchzugehen.',
+   solo:'Such im nächsten Trainingsspiel eine passende Situation. Was verändert sich, wenn ein Gegner Druck macht?',
+   team:'Erinnere dich an die Szene. Welche andere Lösung hattest du und warum hast du dich so entschieden?'
+  }:{
+   hilfe:'Zeig deinem Trainer, an welcher Stelle du hängen bleibst. Lass dir diesen Schritt vormachen.',
+   solo:'Probier es im nächsten Trainingsspiel. Woran merkst du, dass der Moment dafür passt?',
+   team:'Was hat dir in der Szene geholfen? Nimm dir genau das für das nächste Spiel vor.'
+  };
+  const pick=reflection.querySelector('select'),reply=reflection.querySelector('[role=status]'),current=goal;
+  const update=()=>{reply.textContent=hints[pick.value]||'';reply.hidden=!reply.textContent};
+  reflection.open=!!goal.open;pick.value=goal.choice||'';update();
+  reflection.ontoggle=()=>{if(current===goal&&panel.isConnected)current.open=reflection.open};
+  pick.onchange=e=>{
+   e.stopPropagation();
+   if(current!==goal||!panel.isConnected||uid!==SVU?.id)return;
+   current.choice=pick.value;current.open=reflection.open;update();
+  };
+  panel.append(label,text,reflection,back);title.after(panel);
+ }
+ box.addEventListener('sv-ziel',ev=>{
+  const target=ev.detail;
+  if(!['a','b'].includes(art)||!uid||uid!==SVU?.id||!box.open||target?.kw!==active||typeof target.text!=='string'||typeof target.back!=='function')return;
+  goal={kw:target.kw,text:target.text,back:target.back};showGoal();
+ });
+ function write(){
+  try{if(!key||SVU?.id!==uid)throw Error();if(persist)localStorage.setItem(key,JSON.stringify({...saved,version:2}));else localStorage.removeItem(key);error=''}
+  catch{error='Speichern nicht möglich. Prüfe deinen Browserspeicher.';return false}return true;
+ }
+ function lernstand(){
+  if(!['a','b'].includes(art)||!uid||uid!==SVU?.id||!box.isConnected)return;
+  const slots=host.querySelectorAll('.jk-uebstand');
+  if(!slots.length)return;
+  const byWeek=new Map();
+  for(const [date,entries] of [...journal(saved,year).dates].sort(([a],[b])=>b.localeCompare(a))){
+   for(const [w,stage] of entries){
+    if(!byWeek.has(w))byWeek.set(w,new Map());
+    const days=byWeek.get(w);
+    if(!days.has(date))days.set(date,[]);
+    days.get(date).push(stage);
+   }
+  }
+  for(const slot of slots){
+   const w=Number(slot.dataset.kw),n=done(w);
+   slot.replaceChildren();
+   if(!Number.isInteger(w)||w<1||w>52)continue;
+   const title=document.createElement('strong'),track=document.createElement('div'),detail=document.createElement('small');
+   title.textContent=n?'Technikjahr '+year+' · Stufe '+n+' von 3':'Einstieg · '+svVereinsAufgabe(w);
+   track.setAttribute('aria-hidden','true');
+   for(let i=0;i<3;i++){
+    const bar=document.createElement('i');if(i<n)bar.className='geschafft';track.append(bar);
+   }
+   const next=repeat(w)?'Stufe '+merkstufe(saved,w)+' zum Wiederholen gemerkt':n<3?'Als Nächstes Stufe '+(n+1):art==='a'?'Wann hat das im Spiel geklappt?':'Was fällt dir jetzt leichter?';
+   detail.textContent=next+' · '+(persist&&!error?'Nur auf diesem Gerät':'Nur in dieser Ansicht');
+   const preview=document.createElement('details'),head=document.createElement('summary'),task=document.createElement('p'),focus=document.createElement('small');
+   const start=einstieg(w);
+   preview.className='jk-vorschau';
+   head.textContent='Vorschau · Stufe '+(start+1);
+   task.className='sj-auftrag';
+   const steps=SV_WOCHEN[w-1].slice(3);
+   if(start){
+    const label=document.createElement('span'),extra=document.createElement('strong');
+    label.textContent='Neu in Stufe '+(start+1);
+    extra.textContent=steps[start];
+    task.append(steps.slice(0,start).join(' '),label,extra);
+   }else task.textContent=steps[0];
+   focus.textContent=(art==='a'?'Dein Spielblick · ':'Achte darauf · ')+SV_TECHNIKBLICK[w-1];
+   preview.append(head,task,focus);
+   const days=byWeek.get(w);
+   if(n&&days?.size){
+    const history=document.createElement('section'),heading=document.createElement('strong');
+    history.className='jk-uebwege';
+    heading.textContent=days.size===1?'An einem Tag geübt':'An '+days.size+' Tagen geübt';
+    history.append(heading);
+    for(const [date,steps] of [...days].slice(0,3)){
+     const line=document.createElement('div'),day=document.createElement('time'),stages=document.createElement('span');
+     day.dateTime=date;day.textContent=date.split('-').reverse().join('.');
+     stages.textContent=(steps.length===1?'Stufe ':'Stufen ')+steps.join(', ');
+     line.append(day,stages);history.append(line);
+    }
+    preview.append(history);
+   }
+   slot.append(title);
+   if(n)slot.append(track,detail);
+   slot.append(preview);
+  }
+ }
+ box.addEventListener('sv-lernstand',lernstand);
+ const todayKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const practiceKey=()=>'ueb'+active+'_'+(level+1);
+ const practiced=()=>Array.isArray(saved[practiceKey()])?saved[practiceKey()]:[];
+ const canPractice=()=>allowed&&done(active)>=level+1&&saved['d'+active+'_'+(level+1)]!==todayKey()&&svPlanWoche()[0]===year;
+ function draw(focus){
+  lernstand();
+  const ready=allowed&&!box.closest('#fwHub')?.querySelector(':is([data-mode=stop],[data-mode=rest])[aria-pressed=true]');
+  const count=SV_WOCHEN.filter((_,i)=>done(i+1)).length;
+  box.querySelector('span').textContent=count+' / 52';
+  const [title,video,page,...steps]=SV_WOCHEN[active-1],m=month(active);
+  const alt=[3,5,11,17,19,20,24,25,28,29,30,31,34,35,36,37,41,44,48,51,52].includes(active);
+  const special=svVereinsAufgabe(active),log=journal(saved,year);
+  const stand=weiter(log),w=stand.next;
+  const resume=ready&&w&&w!==active&&active===Math.min(week,52);
+  body.innerHTML=`${resume?`<button type="button" class="sj-resume" data-resume="${w}"><small>${repeat(w)?'Wiederholen':'Weitermachen'} · KW ${w} · Stufe ${einstieg(w)+1}</small><strong>${svVereinsAufgabe(w)||SV_WOCHEN[w-1][0]}</strong></button>`:''}<div class="sj-nav"><select aria-label="Monat">${months.map((n,i)=>'<option '+(i===m?'selected':'')+' value="'+i+'">'+n+'</option>').join('')}</select><button data-now>Diese Woche</button></div>
+  ${week===53?'<p>KW 53 ist deine freie Wiederholungswoche.</p>':''}
+  <div class="sj-weeks">${SV_WOCHEN.map((_,i)=>month(i+1)===m?'<button data-w="'+(i+1)+'" aria-label="Woche '+(i+1)+(done(i+1)?', Stufe '+done(i+1)+' geschafft':'')+'" aria-pressed="'+(i+1===active)+'">'+(i+1)+(done(i+1)?' ✓':'')+'</button>':'').join('')}</div>
+  <article><div class="sj-title"><small>KW ${active} · ${art==='a'?'U19':art==='b'?'U17':'Senioren'} · ${year}</small><h3>${special||title}</h3></div>
+  <div class="sj-band" aria-hidden="true">${SV_WOCHEN.map((_,i)=>'<i class="'+(done(i+1)?'done ':'')+(i+1===active?'now':'')+'"></i>').join('')}</div>
+  <div class="sj-steps">${steps.map((_,i)=>'<button data-l="'+i+'" aria-pressed="'+(i===level)+'">Stufe '+(i+1)+'</button>').join('')}</div>
+  ${active===7?'<img class="sj-aufbau" src="fitness/slalom.webp" alt="Start mit Ball links vor drei Markierungen in einer Reihe. Lass zwischen den Markierungen viel Platz.">':''}
+  <p class="sj-auftrag" aria-live="polite" aria-atomic="true">${level?steps.slice(0,level).join(' ')+'<span>Neu in Stufe '+(level+1)+'</span><strong>'+steps[level]+'</strong>':steps[0]}</p>
+  ${active===6?'<section class="sj-rumpf" hidden></section>':''}
+
+  <div class="sj-blick"><strong>${art==='b'?'Achte darauf':art==='a'?'Dein Spielblick':'Dein Technikcheck'}</strong>
+  <p>${active===6&&level===1?'Bleibt dein Oberkörper beim Armwechsel ruhig?':active===6&&level===2?'Streckst du Arm und gegenüberliegendes Bein aus, ohne den Oberkörper zu verdrehen?':SV_TECHNIKBLICK[active-1]}</p>
+  ${ready&&done(active)===level+1&&!repeat(active)&&level<2?'<button type="button" data-preview>Stufe '+(level+2)+' ansehen</button>':''}</div>
+  ${ready&&canPractice()?'<button data-practice aria-pressed="'+practiced().includes(todayKey())+'">'+(practiced().includes(todayKey())?'Heute wiederholt · Rückgängig':'Heute wiederholt')+'</button>':''}
+  ${ready?'<button data-mark'+(done(active)>=level+1?' class="sj-undo"':'')+'>'+(done(active)===level+1?'Stufe zurücknehmen':done(active)>level+1?'Bereits geschafft':'Stufe '+(level+1)+' geschafft')+'</button>':'<p>Nur zum Anschauen. Prüfe vor dem Üben deine Tagesform und den Teamplan in „Mein Tag“.</p>'}
+  <div role="status">${done(active)?'Dein Stand · Stufe '+done(active)+' von 3':''}</div>
+  ${done(active)>=level+1?'<button data-repeat aria-pressed="'+(merkstufe(saved,active)===level+1)+'">'+(merkstufe(saved,active)===level+1?'Stufe '+(level+1)+' gemerkt · Entfernen':repeat(active)?'Stufe '+(level+1)+' statt '+merkstufe(saved,active)+' vormerken':'Stufe '+(level+1)+' zum Wiederholen vormerken')+'</button>':''}</article>
+  ${aufgabenVerlauf(log)}
+  ${progress(log,stand)}
+  <details><summary>${alt?'DFB-Original · andere Übung':'DFB-Video · '+title}</summary><p>„Ich kann …“, Seite ${page}. Unsere Stufen sind eigene Varianten. ${alt?'Das Video zeigt „'+title+'“. Es ist keine Anleitung für „'+special+'“. Anspruchsvolle Übungen nur mit Trainerteam. ':''}Erst beim Öffnen werden Daten an YouTube übertragen.</p><a target="_blank" rel="noopener noreferrer" href="https://youtu.be/${video}">Auf YouTube ansehen ↗</a></details>
+  <p>${persist?'Stufen, Zeitpunkte und Merkliste bleiben für dieses Konto auf diesem Gerät.':'Stufen, Zeitpunkte und Merkliste bleiben nur in dieser Ansicht, bis du sie auf diesem Gerät speicherst.'}</p>
+  ${key?'<button data-save>'+(persist?'Lokale Stufen löschen':'Stufen auf diesem Gerät speichern')+'</button>':''}${legacy?'<button data-clearold>Frühere lokale Stufen löschen</button>':''}${historyView()}<p role="alert">${error}</p>`;
+  body.querySelector('select').onchange=e=>{choose((ends[Number(e.target.value)-1]||0)+1);draw('select')};
+  body.querySelectorAll('button').forEach(b=>b.type='button');
+  if(done(active)>level+1&&ready)body.querySelector('[data-mark]').disabled=true;
+  if(active===6)svRumpfBilder(body.querySelector('.sj-rumpf'),level);
+  showGoal();
+  if(focus)body.querySelector(focus)?.focus({preventScroll:true});
+ }
+ body.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const x=b.dataset;
+  if(key&&uid!==SVU?.id){box.remove();return}
+  if('erase'in x&&key&&uid===SVU?.id&&/^[0-9]{4}$/.test(x.erase)&&Number(x.erase)<year){
+   if(!await svTrainingFrage('Technikjahr '+x.erase+' löschen?',[['Auf diesem Gerät','Alle Stufen und Vormerkungen dieses Jahres werden entfernt.']],'Jahr löschen')||!box.isConnected||uid!==SVU?.id)return;
+   try{localStorage.removeItem(key.slice(0,-4)+x.erase)}catch{error='Löschen nicht möglich.'}
+   draw('select');return;
+  }
+  if('archiv'in x){
+   const w=Number(x.archiv),stage=Number(x.stufe);
+   if(!Number.isInteger(w)||w<1||w>52||![1,2,3].includes(stage))return;
+   choose(w);if(!done(w))level=stage-1;
+   draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('revisit'in x){
+   const w=Number(x.revisit),stage=Number(x.stage);
+   if(!Number.isInteger(w)||w<1||w>52||![1,2,3].includes(stage)||done(w)<stage)return;
+   active=w;level=stage-1;
+   draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('jump'in x||'resume'in x){
+   if('resume'in x&&(!allowed||weiter(journal(saved,year)).next!==Number(x.resume)))return;
+   choose(Number(x.jump??x.resume));draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('practice'in x&&canPractice()&&!box.closest('#fwHub')?.querySelector(':is([data-mode=stop],[data-mode=rest])[aria-pressed=true]')){
+   const date=todayKey(),k=practiceKey(),entries=new Set(practiced());
+   if(entries.has(date))entries.delete(date);else entries.add(date);
+   if(entries.size)saved[k]=[...entries];else delete saved[k];
+   if(persist)write();
+  }
+  if('repeat'in x&&done(active)>=level+1){
+   if(svPlanWoche()[0]!==year){error='Öffne das neue Technikjahr, um eine Stufe vorzumerken.';draw();return}
+   if(merkstufe(saved,active)===level+1)delete saved['r'+active];
+   else saved['r'+active]=level+1;
+   if(persist)write();
+  }
+  if('now'in x)choose(Math.min(week,52));
+  if('w'in x)choose(+x.w);
+  if('preview'in x&&level<2&&done(active)===level+1){
+   level++;draw('[data-l="'+level+'"]');body.querySelector('.sj-steps').scrollIntoView({block:'center'});return;
+  }
+  if('etappe'in x){
+   level=+x.etappe;
+   draw('[data-l="'+level+'"]');
+   body.querySelector('.sj-steps').scrollIntoView({block:'start'});
+   return;
+  }
+  if('l'in x)level=+x.l;
+  if('mark'in x&&allowed&&done(active)<=level+1){
+   const undo=done(active)===level+1;
+   if(svPlanWoche()[0]!==year){
+    error='Das neue Technikjahr hat begonnen. Öffne den Bereich erneut, bevor du eine Stufe speicherst.';
+    draw();return;
+   }
+   if(undo&&practiced().length&&(!await svTrainingFrage('Stufe zurücknehmen?',[['Wiederholungen','Auch die Übungstage für diese Stufe werden entfernt.']],'Stufe zurücknehmen')||!b.isConnected||uid!==SVU?.id))return;
+   const prior='vor'+active+'_'+(level+1),time='t'+active,reminder='r'+active;
+   const previous=saved[prior];
+   if(!undo)saved[prior]={stage:done(active),time:saved[time],repeat:saved[reminder]||false};
+   // Older versions only recorded the dates of explicitly completed stages.
+   const dated=[2,1].find(i=>i<=level&&typeof saved['d'+active+'_'+i]==='string')||0;
+   const restore=Number.isInteger(previous?.stage)&&previous.stage>=0&&previous.stage<=level?previous.stage:dated;
+   saved[active]=undo?restore:level+1;
+   const stamp='d'+active+'_'+(level+1);
+   delete saved[reminder];
+   if(undo){
+    delete saved[practiceKey()];delete saved[stamp];delete saved[prior];delete saved[time];
+    if(restore&&Number.isSafeInteger(previous?.time))saved[time]=previous.time;
+    if(restore&&(previous?.repeat===true||Number.isInteger(previous?.repeat)&&previous.repeat>0&&previous.repeat<=restore))saved[reminder]=previous.repeat;
+    if(!restore)delete saved[active];
+   }
+   else{saved['t'+active]=Date.now();saved[stamp]=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})}
+   if(persist)write()
+  }
+  if('clearold'in x&&legacy&&await svTrainingFrage('Frühere Stufen löschen?',[],'Stufen löschen')&&box.isConnected&&write()){saved={};legacy=false}
+  if('save'in x){
+   if(persist&&(!await svTrainingFrage('Technikjahr '+year+' löschen?',[['Auf diesem Gerät','Stufen, Zeitpunkte und Vormerkungen dieses Jahres werden entfernt.']],'Jahr löschen')||!box.isConnected||uid!==SVU?.id))return;
+   persist=!persist;if(!write())persist=!persist;else{legacy=false;if(!persist)saved={}}
+  }
+  draw('[data-'+Object.keys(x)[0]+'="'+Object.values(x)[0]+'"]');
+ };
+ box.addEventListener('sv-aufgabe',e=>{
+  if(!Number.isInteger(e.detail)||e.detail<1||e.detail>52||!uid||uid!==SVU?.id)return;
+  goal=null;choose(e.detail);
+  if(box.open){draw();showTask()}else{box.addEventListener('toggle',showTask,{once:true});box.open=true}
+  function showTask(){
+   if(!box.open||!box.isConnected)return;
+   body.querySelector('[data-l][aria-pressed=true]')?.focus({preventScroll:true});
+   body.querySelector('article')?.scrollIntoView({block:'center'});
+  }
+ });
+ box.addEventListener('sv-mode',()=>{if(box.open)draw()});
+ box.ontoggle=()=>{if(box.open)draw();else{goal=null;showGoal()}};
+ box.querySelector('span').textContent=SV_WOCHEN.filter((_,i)=>done(i+1)).length+' / 52';
+ return ok=>{allowed=ok;if(box.open)draw()};
+}
+
+// Gemeinsame Prägungen für Technikjahr und Fit-Inn. Keine externen Bildabrufe.
+function svPraegung(i,value,target){
+ const done=value>=target;
+ const [rim,light,shade,ink]=done?[
+  ['#cf855a','#ffe2b7','#84482b','#392320'],
+  ['#adbed1','#f5fbff','#637e97','#152638'],
+  ['#edb744','#fff1ad','#9f6619','#322316']
+ ][i%3]:['#78858c','#d2dade','#455158','#202c32'];
+ const sign=[
+  'M27 58V31L66 42 27 52M22 64H35M40 61L46 55 54 62 70 46',
+  'M21 49H32L39 35 48 63 55 42 60 49H75M29 36L35 28M61 68L67 60',
+  'M48 66C36 56 26 49 28 39C30 29 42 28 48 38C54 28 66 29 68 39C70 49 60 56 48 66M34 48H42L46 41 51 54 55 48H62',
+  'M43 32L58 42 52 59H34L29 42ZM43 32V24M29 42L20 39M34 59L28 66M52 59L58 66M58 42L66 39M63 27H77M69 34H74',
+  'M24 59L39 34 46 45M37 59L54 30 72 59ZM48 41L54 46 60 41',
+  'M48 22L55 41 74 48 55 55 48 74 41 55 22 48 41 41ZM30 27V35M26 31H34M65 61V69M61 65H69'
+ ][i];
+ const facets=Array.from({length:24},(_,j)=>'<path transform="rotate('+j*15+' 48 48)" fill="'+(j%2?rim:j<7||j>19?light:shade)+'" d="M48 8L58.36 9.36 48 14Z"/>').join('');
+ const pct=Math.min(100,Math.max(0,Number(value)||0)*100/target);
+ return `<svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="none">
+ <circle cx="48" cy="48" r="44" stroke="currentColor" opacity=".16" stroke-width="3"/>
+ <circle cx="48" cy="48" r="44" stroke="${done?rim:'currentColor'}" stroke-width="3" stroke-linecap="round" transform="rotate(-90 48 48)" pathLength="100" stroke-dasharray="${pct} 100"/>
+ <circle cx="48" cy="48" r="40" fill="${shade}"/><path fill="${rim}" d="M8 48A40 40 0 0 1 88 48Z"/>${facets}
+ <circle cx="48" cy="48" r="34" fill="${ink}" stroke="${light}" stroke-width="1.5"/>
+ <path d="M17 48A31 31 0 0 1 79 48" stroke="${rim}" opacity=".55"/>
+ <g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(0 2)" stroke="${shade}" d="${sign}"/><path stroke="${light}" d="${sign}"/></g>
+ ${done?'<circle cx="76" cy="76" r="13" fill="'+light+'" stroke="'+ink+'" stroke-width="2"/><path d="M70 76l4 4 8-9" stroke="'+ink+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`;
+}
+
+function jkBallversuch(box,run,uid){
+ const el=document.createElement('details');
+ el.className='jk-ball';el.hidden=true;box.append(el);
+ el.innerHTML=`<summary>Ball hochhalten</summary>
+ <p>Zähle jeden Kontakt, bis der Ball den Boden berührt. Dann stoppst du die Uhr.</p>
+ <strong aria-live="polite">Bereit</strong>
+ <output role="timer">0:00</output>
+ <label hidden>Ballkontakte<input inputmode="numeric" type="text" maxlength="5" autocomplete="off"></label>
+ <p role="status"></p><button type="button" data-versuch>Versuch starten</button><button type="button" data-neu hidden>Versuch verwerfen</button>
+ <small>Privates Üben. Beim Schließen werden deine lokalen Versuche gelöscht.</small>`;
+ const [title,time,label,input,msg,button]=['strong','output','label','input','[role=status]','button'].map(s=>el.querySelector(s));
+ let start=null,timer=null,best=null,seconds=null;
+ const valid=()=>el.isConnected&&el.open&&!el.hidden&&box.open&&SVU?.id===uid&&jkIstKind()&&!run.open;
+ const team=jkBallTeam(el,valid,()=>start===null,button);
+ function reset(){
+   team.close();clearInterval(timer);start=seconds=best=null;input.value='';label.hidden=true;discard.hidden=true;
+   time.textContent='0:00';title.textContent='Bereit';button.textContent='Versuch starten';msg.textContent='';
+ }
+ const discard=el.querySelector('[data-neu]');
+ discard.onclick=()=>{
+   const saved=best;reset();best=saved;
+   if(best!==null)title.textContent='Bestwert · '+best;
+ };
+ el.clear=()=>{el.hidden=true;el.open=false;reset()};
+ el.ontoggle=()=>{if(!el.open)reset();else if(run.open)el.open=false};
+ function tick(){
+   if(!valid()){reset();return}
+   const n=Math.floor((performance.now()-start)/1000);
+   time.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+ }
+ button.onclick=()=>{
+   if(!valid()){reset();return}
+   if(team.open)return;
+   if(start===null){
+     start=performance.now();title.textContent='Versuch läuft';msg.textContent='';
+     button.textContent='Stopp';tick();timer=setInterval(tick,250);return;
+   }
+   if(seconds===null){
+     clearInterval(timer);tick();seconds=(performance.now()-start)/1000;
+     title.textContent='Wie viele Kontakte?';label.hidden=false;button.textContent='Bestätigen';input.focus();return;
+   }
+   const n=Number(input.value);
+   if(!/^\d{1,5}$/.test(input.value)||n<1){msg.textContent='Gib eine ganze Zahl ab 1 ein.';input.focus();return}
+   // Grober Eingabeschutz im privaten Übungsmodus, kein Nachweis der Kontakte.
+   if(seconds<1||n>Math.ceil(seconds*10)){
+     msg.textContent='Die Zeit ist für diese Zahl sehr kurz. Prüfe die Eingabe oder starte neu.';
+     el.querySelector('[data-neu]').hidden=false;return;
+   }
+   el.querySelector('[data-neu]').hidden=true;
+   const record=best!==null&&n>best;
+   best=Math.max(best||0,n);
+   title.textContent=(record?'Neuer Bestwert':'Bestwert')+' · '+best;
+   msg.textContent=n+(n===1?' Kontakt':' Kontakte')+' in '+time.textContent+' min';
+   button.textContent='Neuer Versuch';start=seconds=null;label.hidden=true;input.value='';
+ };
+ return el;
+}
+
+function jkBallTeam(el,valid,idle,privateButton){
+ const panel=document.createElement('details');
+ panel.className='jk-team-ball';
+ panel.innerHTML=`<summary>Teamwertung</summary>
+ <p>Nur mit Freigabe. Dein Team sieht deinen Vornamen und deinen besten geteilten Versuch. Die App speichert dafür auch Start und Stopp. Du kannst deinen Eintrag entfernen.</p>
+ <p role="status"></p><ol></ol>
+ <label hidden>Ballkontakte<input inputmode="numeric" autocomplete="off" maxlength="5"></label>
+ <button type="button" data-action="liste">Freigabe prüfen</button>
+ <button type="button" data-remove hidden>Bestwert entfernen</button>
+ <button type="button" data-back>Zurück zum Üben</button>`;
+ el.append(panel);
+ const main=panel.querySelector('[data-action]'),del=panel.querySelector('[data-remove]'),back=panel.querySelector('[data-back]');
+ const msg=panel.querySelector('[role=status]'),list=panel.querySelector('ol'),label=panel.querySelector('label'),input=label.querySelector('input');
+ let generation=0,id=null;
+ function next(action,text){
+   main.dataset.action=action;main.textContent=text;
+   label.hidden=action!=='teilen';if(label.hidden)input.value='';
+ }
+ function close(){
+   generation++;panel.open=false;id=null;msg.textContent='';list.replaceChildren();
+   next('liste','Freigabe prüfen');main.disabled=del.disabled=false;del.hidden=true;
+   privateButton.hidden=false;
+ }
+ panel.ontoggle=()=>{
+   if(!panel.open||!idle()||!valid()){close();return}
+   privateButton.hidden=true;
+ };
+ back.onclick=close;
+ async function send(action){
+   if(!valid()||!panel.open||!idle()||main.disabled)return;
+   if(action==='teilen'&&(!/^\d{1,5}$/.test(input.value)||Number(input.value)<1)){
+     msg.textContent='Gib eine ganze Zahl ab 1 ein.';input.focus();return;
+   }
+   const seq=++generation;
+   const current=()=>seq===generation&&valid()&&panel.open;
+   main.disabled=del.disabled=true;msg.textContent='Einen Moment …';
+   try{
+     const {data,error}=await SVB.sb.rpc('jk_ball',{p_aktion:action,p_versuch:id,p_zahl:action==='teilen'?Number(input.value):null});
+     if(!current())return;
+     if(error||typeof data?.aktiv!=='boolean')throw Error();
+     if(!data.aktiv){
+       list.replaceChildren();del.hidden=true;id=null;next('liste','Erneut prüfen');
+       msg.textContent='Keine aktuelle Freigabe für die Teamwertung. Du kannst privat üben.';return;
+     }
+     if(action==='start'&&data.versuch){
+       id=data.versuch;del.hidden=true;next('stopp','Stopp');msg.textContent='Die Uhr läuft. Zähle deine Kontakte.';return;
+     }
+     if(action==='stopp'&&data.gestoppt){
+       next('teilen','Mit meinem Team teilen');msg.textContent='Gestoppt. Bestätige deine Kontakte innerhalb von zwei Minuten.';input.focus();return;
+     }
+     if(data.pruefen){msg.textContent='Die Zahl passt nicht zur Zeit. Prüfe deine Eingabe.';return}
+     if(!Array.isArray(data.liste))throw Error();
+     list.replaceChildren();
+     for(const r of data.liste){
+       const line=document.createElement('li');
+       const name=document.createElement('span'),count=document.createElement('b');
+       name.textContent=r.platz+'. '+r.name;count.textContent=String(r.zahl);
+       count.setAttribute('aria-label',r.zahl+' Kontakte');line.append(name,count);
+       if(r.ich)line.className='jk-eigen';
+       list.append(line);
+     }
+     msg.textContent=(action==='zurueck'?'Bestwert entfernt. ':data.neu?'Neuer persönlicher Bestwert. ':action==='teilen'?'Dein Bestwert bleibt bestehen. ':'')+
+       (data.liste.length?'Top 5 · Ballkontakte':'Noch kein Eintrag.');
+     id=null;del.hidden=!data.liste.some(r=>r.ich);next('start','Teamversuch starten');
+   }catch{
+     if(!current())return;
+     id=null;list.replaceChildren();del.hidden=true;next('liste','Stand prüfen');
+     msg.textContent='Keine Bestätigung. Prüfe den Stand oder übe privat.';
+   }finally{if(current())main.disabled=del.disabled=false}
+ }
+ main.onclick=()=>send(main.dataset.action);del.onclick=()=>send('zurueck');
+ return {close,get open(){return panel.open}};
+}
+
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n.jk-wrap h3,.jk h3{font:800 clamp(24px,4vw,31px)/1.13 Heim,system-ui;letter-spacing:-.01em}\n.jk-l .jk-t{padding:16px;grid-template-columns:minmax(0,1fr) auto;gap:14px;border:1px solid var(--line);border-radius:16px}\n.jk-t .jk-k{gap:5px;line-height:1.35;overflow-wrap:anywhere}\n.jk-t .jk-k>b{font:800 21px/1.12 Heim,system-ui;font-variant-numeric:tabular-nums}\n.jk-t .jk-k small,.jk-t .jk-st{font-size:14px}\n.jk-t .jk-b button{font:650 15px InterV,system-ui;min-height:46px}\n.jk-t .jk-b .jk-ja.an{color:#07352b;background:#94edc8}\n.jk-t .jk-b .jk-nein.an{background:#942839;color:white}\n.jk-t .jk-b button:focus-visible{outline:3px solid #4287ee;outline-offset:3px}\n.jk-wrap .jk-box{overflow-wrap:anywhere}\n@media(max-width:600px){.jk-l .jk-t{grid-template-columns:minmax(0,1fr)}.jk-t .jk-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.jk-t .jk-b button{padding:7px 4px}}\n\n#jkHome .jk-bewegung{margin-top:18px;padding:4px 12px;color:var(--ink)}\n#jkHome .jk-bewegung summary{font:650 17px/1.3 InterV,system-ui;cursor:pointer;padding:14px 0;min-height:44px}\n#jkHome .jk-bewegung h3{margin:8px 0;font:800 29px/1.1 Heim,system-ui;color:inherit;text-transform:none;letter-spacing:0}\n#jkHome .jk-bewegung .jk-wahl{display:flex;flex-wrap:wrap;gap:6px}\n#jkHome .jk-bewegung button{min-height:48px;flex:auto;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:10px;font:550 14px/1.3 InterV,system-ui;cursor:pointer}\n#jkHome .jk-bewegung button[aria-pressed=true]{background:var(--jk-sage,#98efd0);color:var(--jk-green,#082c25)}\n#jkHome .jk-bewegung p,#jkHome .jk-werte{font-size:15px;line-height:1.55;text-wrap:pretty;margin:12px 0}\n#jkHome .jk-bewegung .jk-freigabe{width:100%}\n#jkHome .jk-werte ol{font-variant-numeric:tabular-nums;list-style:none;padding:0;line-height:2}\n\n#jkHome .jk-werte li{padding:5px 0 9px;min-height:44px}\n#jkHome .jk-werte li span{display:block;height:6px;border-radius:4px;background:color-mix(in srgb,currentColor 45%,#34bd91)}\n\n.sv-tageskarte{color:inherit;line-height:1.45;text-wrap:pretty;margin:10px 0}\n.sv-tageskarte summary{min-height:48px;cursor:pointer;padding:12px 0;font:650 17px InterV,system-ui}\n.sv-tageskarte fieldset{border:0;min-width:0;padding:4px 0;margin:16px 0}\n.sv-tageskarte legend{font-weight:600;margin-bottom:6px}\n.sv-tageskarte button{min-height:48px;max-width:100%;font:inherit;font-size:15px;cursor:pointer;border:none;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:14px;color:inherit;padding:12px;margin:2px}\n.sv-tageskarte button[aria-pressed=true]{color:#102b21;background:#afe0ca}\n.sv-tageskarte article{padding:16px;background:color-mix(in srgb,#8fcaa9 13%,transparent);border-radius:18px}\n.sv-tageskarte h3{margin:8px 0;font-size:23px}\n.sv-phasen{position:relative;width:min(100%,380px);aspect-ratio:1;overflow:hidden;margin:auto}\n.sv-phasen img:first-child{width:200%;max-width:none;height:100%;position:absolute;left:0;top:0}\n.sv-phasen.zwei img:first-child{left:-100%}\n.sv-phasen img:last-child{width:13%;position:absolute;left:78%;bottom:4%;height:auto}\n.sv-phasen.schulter.zwei img:last-child{left:47%;bottom:3%}\n.sv-phasen.mitnahme img:last-child{left:65%}\n.sv-phasen.mitnahme.zwei img:last-child{left:76%}\n@media(prefers-reduced-motion:no-preference){.sv-phasen img:last-child{transition:left .35s ease,bottom .35s ease}}\n.sv-jahr{line-height:1.45;text-wrap:pretty;min-width:0}\n.sv-jahr summary,.sv-jahr a{display:block;cursor:pointer;color:inherit;padding:13px 0;min-height:48px;font-weight:600}\n.sv-jahr>summary{font-size:17px}\n.sv-jahr summary span{float:right;font-variant-numeric:tabular-nums;font-size:15px}\n.sv-jahr button,.sv-jahr select{min-height:46px;font:inherit;font-size:16px;border:0;border-radius:13px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);padding:8px;cursor:pointer;min-width:0}\n.sv-jahr option{background:Canvas;color:CanvasText}\n.sj-resume[data-resume]{display:grid;width:100%;text-align:left;justify-content:start;gap:3px;padding:12px 16px;background:#c5d6be;color:#1c3027;border:0;border-radius:16px;white-space:normal}\n.sj-resume[data-resume] small{font-size:13px;color:inherit;letter-spacing:normal}\n.sj-resume strong{font-size:17px;font-weight:600}\n.sj-nav,.sj-weeks,.sj-steps{display:flex;gap:4px;margin:10px 0;flex-wrap:wrap}\n.sj-nav>*{flex:1 1 105px}.sj-weeks button{flex:1 1 44px;font-variant-numeric:tabular-nums}.sj-steps button{flex:1 1 62px;font-size:14px}\n.sv-jahr article{background:color-mix(in srgb,#8fcaa9 16%,transparent);padding:16px;border-radius:19px;margin-top:16px}\n.sv-jahr h3{font-size:clamp(23px,6vw,32px);line-height:1.1;margin:7px 0;overflow-wrap:anywhere}\n.sv-jahr button[aria-pressed=true],.sv-jahr [data-preview],.sv-jahr [data-mark]:not(.sj-undo){background:#afe0ca;color:#102b21;font-weight:600}\n.sv-jahr [data-mark].sj-undo{background:transparent;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.sv-jahr [data-mark],.sv-jahr [data-save]{width:100%}.sv-jahr [role=status]:not(:empty){margin-top:12px}\n.sv-jahr p{margin:12px 0;font-size:15px}.sv-jahr [role=alert]:empty{display:none}\n.sv-jahr article{overflow:hidden}\n.sv-jahr .sj-weg figure{margin:0 auto 10px;max-width:440px}\n.sv-jahr .sj-weg svg{display:block;width:100%;background:#12473c;border-radius:16px}\n.sv-jahr .sj-weg figcaption{font-size:14px;text-align:center;padding:8px 0 0}\n.sv-jahr .sj-weg button{width:100%;font-weight:600}\n.sv-jahr .sj-kontakte{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}\n.sv-jahr .sj-kontakte button{flex:1 1 78px;padding:8px 3px;min-height:44px;font-size:13px}\n.sv-jahr .sj-auftrag,.jk-vorschau .sj-auftrag{text-wrap:pretty;line-height:1.45}\n.sv-jahr .sj-auftrag span,.jk-vorschau .sj-auftrag span{display:block;margin:12px 0 2px;font-size:13px;font-weight:500;letter-spacing:.02em;color:inherit}\n.sv-jahr .sj-auftrag strong,.jk-vorschau .sj-auftrag strong{display:block;font-size:17px;font-weight:600;line-height:1.35}\n.sv-jahr .sj-blick{margin:18px 0;text-align:left}\n.sv-jahr .sj-blick strong{font-size:13px;font-weight:600;letter-spacing:.02em}\n.sv-jahr .sj-blick p{margin:3px 0 8px;text-wrap:pretty}\n.sv-jahr .sj-blick button{width:100%;font-weight:600}\n.sv-jahr .sj-title{padding:21px 28% 16px 16px;margin:-16px -16px 0;background:url(\"fitness/spielball.webp\") right -29px center / 32% auto no-repeat}\n.sv-jahr .sj-title h3{font-size:clamp(26px,7vw,34px);text-wrap:balance}\n.sv-jahr .sj-band{display:flex;align-items:center;gap:2px;height:16px;margin-bottom:15px}\n.sv-jahr .sj-band i{height:8px;flex:1;background:currentColor;opacity:.22;border-radius:1px}\n.sv-jahr .sj-band i.done{opacity:1;background:#419e79}.sv-jahr .sj-band i.now{height:16px;opacity:1}\n.sv-jahr summary:before{content:'›';display:inline-block;margin-right:8px}\n.sv-jahr[open]>summary:before,.sv-jahr details[open]>summary:before{transform:rotate(90deg)}\n.sv-jahr button:disabled{opacity:.7;cursor:default}\n@media(min-width:640px){.sv-jahr .sj-title{background-size:120px auto}}\n.sv-jahr .sj-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:18px 0;font:500 12px/1.35 InterV,system-ui;text-align:center;overflow-wrap:anywhere}\n.sv-jahr .sj-stat strong{display:block;font:650 30px/1.25 InterV,system-ui;font-variant-numeric:tabular-nums}\n.sv-jahr .sj-etappen [data-etappe]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:6px 0;min-height:54px;padding:10px 12px;text-align:left}\n.sv-jahr .sj-etappen span{flex:none;font-weight:650}\n.sv-jahr .sj-etappen small{font-size:14px;line-height:1.35;text-align:right;font-variant-numeric:tabular-nums;text-wrap:balance}\n.sv-jahr .sj-progress h4{margin:18px 0 8px;color:inherit;font-size:17px}\n.sv-jahr .sj-medal{display:flex;align-items:center;gap:12px;padding:8px 0}\n.sv-jahr .sj-medal svg{flex:none;width:62px;color:currentColor}\n.sv-jahr .sj-progress small{font-size:13px;display:block;margin-top:3px}\n.sv-jahr [data-jump],.sv-jahr [data-repeat]{width:100%;margin-top:7px;min-height:48px}\n.sv-jahr [data-jump]{text-align:left;padding:12px 16px}\n.sv-jahr [data-repeat]{font-size:14px}\n.sv-jahr [data-jump] span{font-weight:600;overflow-wrap:anywhere}\n.sv-jahr .sj-dates{display:flex;flex-wrap:wrap;gap:8px}\n.sv-jahr .sj-dates time{padding:7px 10px;border-radius:8px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,#8fcaa9 17%,transparent)}\n.jk-zettel{padding:16px;margin:12px 0;border-radius:16px;background:color-mix(in srgb,#8fcaa9 13%,transparent);overflow-wrap:anywhere}\n.jk-zettel p{white-space:pre-line;line-height:1.45;margin:16px 0;text-wrap:pretty}\n.jk-zettel p>strong{display:block;font-size:13px;font-weight:600;line-height:1.4;margin-bottom:3px}\n.jk-zettel p:last-of-type{font-size:18px;font-weight:550;letter-spacing:-.015em}\n.jk-zettel p:last-of-type>strong{letter-spacing:normal;color:#a7e4c9}\n:root[data-theme=hell] .jk-zettel p:last-of-type>strong{color:#226448}\n.jk-zettel button{display:block;width:100%;border:0;border-radius:12px;padding:12px;color:#102b21;background:#afe0ca;font:600 16px InterV,system-ui;min-height:48px;cursor:pointer}\n.sv-trainfrage{margin:auto;inset:0;background:Canvas;color:CanvasText;width:min(420px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;padding:22px;border:none;border-radius:22px;text-align:left;overflow-wrap:anywhere}\n.sv-trainfrage::backdrop{background:rgba(7,15,20,.62)}\n.sv-trainfrage h2{color:inherit;margin:0 0 18px;font:650 23px/1.16 InterV,system-ui}\n.sv-trainfrage p{color:inherit;margin:16px 0;white-space:pre-line;font:400 16px/1.45 InterV,system-ui}\n.sv-trainfrage strong{display:block;font-size:13px;font-weight:600;opacity:.76;margin-bottom:3px}\n.sv-trainfrage button{border:0;cursor:pointer;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;width:100%;margin-top:8px;min-height:48px;padding:10px;border-radius:14px;font:600 16px InterV,system-ui}\n.sv-trainfrage [data-accept]{color:#102b21;background:#afe0ca}\n.sv-trainfrage button:focus-visible{outline:2px solid currentColor;outline-offset:2px}\n.sv-trainfrage{background:#102028;color:#f5faf8}\n:root[data-theme=hell] .sv-trainfrage{background:#f5f8f6;color:#102b21}\n.sv-jahr .sj-archiv [data-archiv]{display:grid;width:100%;text-align:left;gap:3px;padding:12px 0;background:none;color:inherit;white-space:normal;overflow-wrap:anywhere}\n.sv-jahr .sj-archiv [data-archiv] small{font-size:13px;font-weight:450}\n.sv-jahr .sj-archiv [data-archiv] small:last-child{font-weight:650}\n.sv-jahr .sj-archiv [data-archiv]{margin:0 0 8px}\n.sv-jahr .sj-archiv [data-erase]{margin-top:12px}\n.sv-jahr .sj-archiv [data-archiv] small:first-of-type{opacity:.82}\n.sv-bildfolge{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}\n.sv-bildfolge button{min-height:48px;flex:1 1 auto;white-space:normal}\n#fwHub .fw-detail .sv-bildfolge button{background:color-mix(in srgb,currentColor 8%,transparent);border-radius:12px;padding:10px 12px}\n#fwHub .fw-detail .sv-bildfolge button[aria-pressed=true]{color:#102b21;background:#afe0ca}\n#jkHome .jk-lauf [data-lap]{width:100%;margin-top:8px}\n#jkHome .jk-lauf [hidden]{display:none}\n#jkHome .jk-abschnitte{max-height:255px;overflow:auto;margin-block:14px;font-variant-numeric:tabular-nums}\n#jkHome .jk-abschnitte table{width:100%;font-size:15px;color:inherit;border-collapse:collapse}\n#jkHome .jk-abschnitte caption{text-align:left;font-weight:650;margin-bottom:8px}\n#jkHome .jk-abschnitte :is(th,td){text-align:right;padding:7px 4px;color:inherit}\n#jkHome .jk-abschnitte th:first-child{text-align:left}\n#jkHome .jk-abschnitte tbody tr:first-child{background:color-mix(in srgb,currentColor 8%,transparent)}\n#jkHome .jk-abschnitte small{display:block;margin:8px 0;font-size:13px}\n#jkHome .jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px;padding:4px 0 12px}\n#jkHome .jk-laufbadge svg{flex:none;width:60px;height:60px}\n#jkHome .jk-zeitraum{margin-block:10px 16px}\n#jkHome .jk-vorher{padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 5%,transparent);overflow-wrap:anywhere}\n#jkHome .jk-vorher summary{font-size:15px;min-height:46px;align-content:center}\n#jkHome .jk-vorher small{display:block;font-size:14px;line-height:1.45;padding-bottom:14px}\n#jkHome .jk-rueckblick{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px}\n#jkHome .jk-rueckblick button{flex:1 1 124px;white-space:normal}\n#jkHome .jk-gespraech:not(:empty){font-size:15px;line-height:1.45;text-wrap:pretty;padding-bottom:16px}\n#jkHome .jk-vorher p{font-weight:600;white-space:pre-line}\n#jkHome .jk-zeitraum .jk-zettel button{color:#102b21;background:#afe0ca;white-space:normal}\n\n.jk-uebstand:not(:empty){display:grid;gap:8px;margin:16px 0;font-size:15px;font-variant-numeric:tabular-nums}\n.jk-uebstand>div{display:flex;gap:5px}\n.jk-uebstand i{flex:1;height:6px;border-radius:4px;background:currentColor;opacity:.14}\n.jk-uebstand i.geschafft{opacity:.9}\n.jk-uebstand small{line-height:1.45;text-wrap:pretty}\n\n#jkHome .jk-vergleich:not([hidden]){display:grid;gap:12px;margin:16px 0;font-size:15px;font-variant-numeric:tabular-nums}\n#jkHome .jk-vergleich i,#jkHome .jk-abschnitte td i{display:block;height:5px;border-radius:4px;margin-top:5px;background:currentColor}\n#jkHome .jk-vergleich div:first-child i{opacity:.42}\n#jkHome .jk-abschnitte td i{margin-left:auto;height:3px;opacity:.65}\n#jkHome .jk-vergleich small{font-size:14px;line-height:1.45;text-wrap:pretty}\n\n.sv-jahr .sj-log{margin:18px 0;font-variant-numeric:tabular-nums}\n.sv-jahr .sj-log summary{display:grid;grid-template-columns:1fr auto;gap:6px;min-height:48px;align-items:center;cursor:pointer}\n.sv-jahr .sj-log summary b{font-size:14px;font-weight:550}\n.sv-jahr .sj-log summary i{grid-column:1/-1;height:6px;border-radius:4px;background:currentColor;opacity:.72}\n.sv-jahr .sj-log details>div{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:8px 0;font-size:15px}\n.sv-jahr .sj-log ul{list-style:none;padding:0;margin:0;line-height:1.55}\n.sv-jahr .sj-log summary span::before{content:'＋ ';font-weight:500}\n.sv-jahr .sj-log details[open] summary span::before{content:'− '}\n.sv-jahr .sj-log summary::before{content:none}\n.sv-jahr .sj-log summary span{float:none;text-align:left}\n.sv-jahr .sj-log summary b{text-align:right}\n.sv-jahr .sj-ziel{margin:0 0 16px;overflow-wrap:anywhere}\n.sv-jahr .sj-ziel p{margin:4px 0;text-wrap:pretty;font-size:17px;font-weight:500;line-height:1.35}\n.sv-jahr .sj-ziel button{min-height:44px;background:transparent;color:inherit;text-decoration:underline;text-underline-offset:4px;text-align:left;padding:6px 0}\n#jkHome .jk-lauf>.jk-phase{display:block;text-align:center;margin-top:12px;letter-spacing:.11em;text-transform:uppercase;font-size:12px;font-weight:650}\n#jkHome .jk-lauf>strong{display:block;text-align:center;font:550 clamp(52px,16vw,76px)/1.2 InterV,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.05em;margin:4px 0 16px}\n#jkHome .jk-lauf .jk-wahl button{flex:1;min-height:54px;font-size:16px}\n#jkHome .jk-lauf [data-start]{background:var(--jk-sage,#98efd0);color:var(--jk-green,#082c25)}\n#jkHome .jk-lauf [data-end]:disabled{opacity:.5}\n#jkHome .jk-lauf label{display:block;margin:16px 0 8px;font-size:14px}\n#jkHome .jk-lauf input{margin-top:6px;border:0;border-radius:12px;padding:8px 14px;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);font-variant-numeric:tabular-nums}\n#jkHome .jk-laufinfo summary{padding-block:14px;font-size:14px;cursor:pointer}\n.sv-jahr .sj-ziel .sj-selbst{margin:8px 0 14px;text-align:left}\n.sv-jahr .sj-selbst summary{cursor:pointer;min-height:44px;line-height:1.35;padding:12px 0;box-sizing:border-box;font-size:16px}\n.sv-jahr .sj-selbst label{display:grid;gap:6px;min-width:0;font-size:14px}\n.sv-jahr .sj-selbst select{width:100%;min-width:0;min-height:48px;font-size:16px}\n.sv-jahr .sj-selbst [role=status]{font-size:16px;line-height:1.45;text-wrap:pretty}\n.sv-jahr .sj-selbst small{display:block;margin-top:8px;line-height:1.4;text-transform:none;letter-spacing:normal}\n.jk-vergleich table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(12px,3.8vw,16px)}\n.jk-vergleich :is(th,td){padding:8px 0;text-align:right}\n.jk-vergleich th:first-child{text-align:left}\n.jk-vergleich caption{text-align:left;padding-top:12px}\n.jk-vergleich button{white-space:normal;min-height:48px;margin-top:12px;width:100%}\n.sv-phasen.vierfuessler img:first-child{width:168%;height:auto;top:8%;left:10%;clip-path:polygon(0 0,40% 0,40% 56%,46% 56%,46% 100%,0 100%)}\n.sv-phasen.vierfuessler.zwei img:first-child{left:-68%;clip-path:polygon(40% 0,100% 0,100% 100%,46% 100%,46% 56%,40% 56%)}\n.sv-phasen.vierfuessler_1.zwei img:first-child,.sv-phasen.vierfuessler_2.zwei img:first-child{width:168%;height:auto;top:8%;left:10%;clip-path:inset(0 54% 0 0)}\n.sv-phasen.vierfuessler_2.zwei img:first-child{left:-72%;clip-path:inset(0 0 0 46%)}\n.sj-rumpf .sv-phasen[hidden]{display:none}\n.sj-rumpf .sv-phasen{aspect-ratio:1.75}\n.sv-jahr .sj-rumpf .sv-phasen img:first-child{top:-22%}\n.sj-rumpf small{display:block;text-align:center;margin:8px 0}\n.sj-rumpf>button{width:100%;min-height:46px}\n.sv-tageskarte .sv-teamwoche{margin:8px 0 16px}\n.sv-tageskarte .sv-teamwoche summary{font-size:16px;min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.sv-teamwoche ul{list-style:none;padding:0;margin:0 0 8px}\n.sv-teamwoche li{display:flex;align-items:baseline;gap:12px;padding:8px 0;font-size:16px}\n.sv-teamwoche time{font-variant-numeric:tabular-nums;min-width:6.5em}\n.sv-teamwoche li strong{font-size:16px;font-weight:600}\n.sv-teamwoche small{display:block;font-size:14px;line-height:1.45;text-wrap:pretty}\n.jk-uebstand .jk-vorschau>summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;font-weight:600;list-style:none}\n.jk-vorschau>summary::-webkit-details-marker{display:none}\n.jk-vorschau>summary::after{content:\"\";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px}\n.jk-vorschau[open]>summary::after{transform:rotate(225deg)}\n.jk-uebstand .jk-vorschau p{line-height:1.45;margin:0 0 8px;text-wrap:pretty}\n.sv-jahr .sj-revisit button{display:grid;gap:4px;width:100%;text-align:left;padding:12px 16px;min-height:48px;line-height:1.4;overflow-wrap:anywhere}\n.sv-jahr .sj-revisit small{font-variant-numeric:tabular-nums;text-wrap:pretty}\n.jk-uebstand .jk-uebwege{margin-top:14px;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}\n.jk-uebstand .jk-uebwege>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding-block:3px}\n.jk-uebstand .jk-uebwege time{opacity:.82}\n\n.sv-jahr .sj-aufbau{display:block;width:100%;height:auto;aspect-ratio:3.3;object-fit:cover;object-position:center 55%;border-radius:14px;margin:12px 0}\n\n#jkHome .jk-ball{background:#1b2221;color:#f1f5ef;border-radius:20px;padding:0 16px;margin-top:12px}\n#jkHome .jk-ball[open]{padding-bottom:18px}\n#jkHome .jk-ball summary{padding:21px 65px 21px 0;color:#c7dfbb;background:url(\"fitness/spielball.webp\") center right / 54px auto no-repeat;cursor:pointer}\n#jkHome .jk-ball :is(p,small,label,strong){display:block;color:inherit;line-height:1.45;margin:10px 0}\n#jkHome .jk-ball output{display:block;color:#c7dfbb;font:600 52px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums}\n#jkHome .jk-ball :is(button,input){box-sizing:border-box;width:100%;min-height:50px;border:0;border-radius:15px;background:#c7dfbb;color:#17241e;font:600 16px InterV,system-ui}\n#jkHome .jk-ball input{background:#34453e;color:white;padding:8px 14px}\n#jkHome .jk-ball [hidden]{display:none}\n#jkHome .jk-lauf[open]+.jk-ball,#jkHome .jk-lauf:has(+.jk-ball[open]),#jkHome .jk-ball[hidden]{display:none!important}\n\nhtml[data-theme] #jkHome .jk-bewegung details.jk-ball{background-color:#1b2221!important;color:#f1f5ef!important;color-scheme:dark}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball :is(summary,output){color:#c7dfbb!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball :is(p,label,strong,small){color:#f1f5ef!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball button{background:#c7dfbb!important;color:#17241e!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball input{background:#34453e!important;color:white!important}\n\n#jkHome .jk-ball .jk-team-ball{background:transparent!important;margin:12px 0 0;padding:0}\n#jkHome .jk-ball .jk-team-ball summary{background:none;padding:14px 0}\n#jkHome .jk-team-ball ol{list-style:none;padding:0;font-variant-numeric:tabular-nums}\n#jkHome .jk-team-ball li{padding:7px 0;overflow-wrap:anywhere}\n#jkHome .jk-team-ball .jk-eigen{font-weight:700;color:#c7dfbb}\n#jkHome .jk-team-ball button{margin-top:8px}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball .jk-team-ball :is([data-back],[data-remove]){background:#34453e!important;color:#fff!important}\n#jkHome .jk-ball:has(.jk-team-ball[open])>:not(summary,.jk-team-ball){display:none!important}\n\n#jkHome .jk-team-ball li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline}\n#jkHome .jk-team-ball li b{font:650 20px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums;color:inherit}\n#jkHome .jk-team-ball li.jk-eigen{padding:10px 12px;border-radius:12px;background:#34453e}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.220 · Spielwelt für die Jugend (297_jugend_spielwelt.sql, Präfix jw / JW)
    Albert, 08.12.2026: „Eine geile App für die Kids, schnell, Look wie bei EA Sports FIFA, coole Übergänge,
@@ -46797,11 +48963,26 @@ const FI = { d: null, am: 0, l: null };
 const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
 const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+function fiJugend(){
+ return (typeof SVU!=='undefined'&&!!SVU?.jugend_spieler)||(typeof jkIstKind==='function'&&jkIstKind());
+}
 async function fiLaden(neu){
-  const sb = fiSb(); if(!sb) return null;
-  if(!neu && FI.d && Date.now() - FI.am < 60000) return FI.d;
-  try{ const { data, error } = await sb.rpc('fitinn_stand'); if(error) throw error; FI.d = data; FI.am = Date.now(); }catch(e){ FI.d = null; }
-  try{ const { data, error } = await sb.rpc('fitinn_plan'); FI.p = error ? null : data; }catch(e){ FI.p = null; }
+  const sb=fiSb(),owner=typeof SVU!=='undefined'&&SVU?.id;
+  if(fiJugend()){
+    Object.assign(FI,{owner:null,d:null,p:null,l:null,am:0,job:null});
+    return null;
+  }
+  if(!sb||!owner)return null;
+  if(FI.owner!==owner)Object.assign(FI,{owner,d:null,p:null,l:null,am:0});
+  if(!neu&&FI.d&&Date.now()-FI.am<60000)return FI.d;
+  const job=FI.job={};
+  const valid=()=>FI.job===job&&FI.owner===owner&&SVU?.id===owner&&!fiJugend();
+  let d=null,p=null;
+  try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
+  if(!valid())return null;
+  try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
+  if(!valid())return null;
+  Object.assign(FI,{d,p,am:Date.now()});
   return FI.d;
 }
 const FI_STAND = {
@@ -46831,12 +49012,29 @@ const fiVersand=d=>d.versand_ok?'Deine Anmeldedaten wurden an das Fit-Inn geschi
 function fiOffeneAntworten(wahl){
   return Object.values(wahl || {}).filter(e => e && ('fehlt' in e ? e.fehlt : e.offen && e.dabei == null)).length;
 }
+function fiKalender(e,jetzt=Date.now()){
+ const start=Date.parse(e?.beginn);
+ if(!e?.offen||e.status==='abgesagt'||e.stand!=='platz'||e.dabei!==true||!e.verstanden||!(start>jetzt))return null;
+ const zeit=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const stamp=zeit(start),alarm=start-jetzt>3600000;
+ const titel='Athletiktraining im Fit-Inn';
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Fit-Inn//DE','BEGIN:VEVENT',
+ 'UID:athletik-'+stamp+'@sv-moerlenbach.de','DTSTAMP:'+zeit(jetzt),'DTSTART:'+stamp,
+ 'SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT1H','DESCRIPTION:Athletiktraining in einer Stunde','END:VALARM']:[]),
+ 'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+ const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:'Fit-Inn',dates:stamp+'/'+stamp});
+ return {ics,google,alarm};
+}
+function fiKalenderLinks(e){
+ const k=fiKalender(e);if(!k)return '';
+ return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei enthält eine Erinnerung 1 Stunde vorher. Bei Google bitte „1 Stunde vorher“ auswählen.':'Der Kurs beginnt in weniger als einer Stunde.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
+}
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
   if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
-  if(art==='athletik'&&e.dabei&&!e.verstanden)return 'Bitte bestätige die Uhrzeit.';
+  if(art==='athletik'&&e.dabei&&!e.verstanden&&e.stand!=='warteliste')return 'Bitte bestätige die Uhrzeit.';
   if(e.stand==='platz')return 'Du hast einen Platz.';
   if(e.stand==='warteliste')return 'Warteliste · Platz '+(e.rang-e.plaetze);
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
@@ -46870,12 +49068,16 @@ function fiUmfrage(d,kopf){
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
+  const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
+  const aktuell=()=>dialog.isConnected&&(!owner||owner===SVU?.id);
   let daten=d.terminwahl||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
+    if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
-    box.innerHTML=Object.entries(fiBenannt).map(([art,name])=>{
+    box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
-      const zu=e.offen?'':' disabled';
+      if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiTerminZeit(e.beginn))+' Uhr · '+fiE(fiAntwortText(e,art))+'</p></details>';
+      const zu='';
       if(art==='einweisung'){
         const knoepfe=Object.entries(FI_SLOT).map(([k,txt])=>{const an=e.slot===k;
           return '<button type="button" class="btn '+(an?'':'ghost')+'" data-fi-slot="'+k+'" aria-pressed="'+an+'"'+zu+'>'+fiE(txt)+'</button>';}).join('');
@@ -46883,10 +49085,11 @@ function fiUmfrage(d,kopf){
           '<small><b>Nur mit Einweisung wirst du im Fit-Inn freigeschaltet.</b> Wann kommst du?</small><small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow fi-slots">'+knoepfe+'</div></fieldset>';
       }
       const ja=e.dabei===true, nein=e.dabei===false, offenVerst=ja&&!e.verstanden;
+      const wartet=ja&&e.stand==='warteliste';
       return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr · nur der Kurs, keine Einweisung</span>'+
-        (offenVerst?'<small><b>Der Kurs ist am Donnerstag um 19:30 Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
-          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>Ich bin dabei</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>Ich komme nicht</button></div>')+
-        '</fieldset>';
+        (offenVerst?(wartet?'<small>'+fiE(fiAntwortText(e,art))+'</small>':'')+'<small><b>Der Kurs ist am '+fiE(new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'})+' um '+new Date(e.beginn).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}))+' Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
+          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>'+(wartet?'Auf Warteliste':'Ich bin dabei')+'</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>'+(wartet?'Austragen':'Ich komme nicht')+'</button></div>')+
+        fiKalenderLinks(e)+'</fieldset>';
     }).join('');
     const fehlt=fiOffeneAntworten(daten);
     M.querySelector('[data-fi-fehlt]').textContent=fehlt===2?'Für Einweisung und Athletikkurs fehlt deine Antwort.':fehlt===1?'Ein Punkt fehlt noch.':'';
@@ -46894,20 +49097,30 @@ function fiUmfrage(d,kopf){
     if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
   }
   async function senden(art,dabei,slot,fokus){
+    if(!aktuell())return;
     box.querySelectorAll('button').forEach(x=>x.disabled=true); feedback.textContent='Wird gespeichert …';
     try{const {data,error}=await fiSb().rpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null});if(error)throw error;
+      if(!aktuell())return;
+      if(data?.[art]?.dabei!==dabei||(slot&&data[art].slot!==slot))throw Error('Bitte prüfe deine Auswahl erneut.');
       daten=data;FI.am=0;feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);}
-    catch(e){feedback.textContent='Antwort konnte nicht gespeichert werden. '+(e.message||'Bitte versuche es erneut.');}
+    catch(e){if(!aktuell())return;feedback.textContent='Antwort nicht bestätigt. Bitte versuche es erneut.';}
     zeichnen(fokus);
   }
   box.onclick=ev=>{
+    if(ev.target.closest('[data-fi-ics]')){
+      const k=aktuell()&&fiKalender(daten.athletik);if(!k)return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([k.ics],{type:'text/calendar;charset=utf-8'}));
+      link.download='Fit-Inn-Athletik.ics';document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);return;
+    }
     const s=ev.target.closest('[data-fi-slot]'); if(s&&!s.disabled)return senden('einweisung',s.dataset.fiSlot!=='selbst',s.dataset.fiSlot,s.dataset.fiSlot);
     const b=ev.target.closest('[data-fi-wert]'); if(!b||b.disabled)return;
     const [art,i]=b.dataset.fiWert.split(':'); senden(art,i==='0',null,b.dataset.fiWert);
   };
   zeichnen();
   if(!pushAn){ pbox.innerHTML='<p class="note">Einen Moment …</p>';
-    fiPushOk().then(ok=>{ if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
+    fiPushOk().then(ok=>{ if(!aktuell())return; if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
       pbox.innerHTML=fiPushHtml(); fiPushBinden(pbox,()=>{ pushAn=true; pbox.innerHTML=''; zeichnen(); }); }); }
   M.querySelector('[data-fi-schluss]').onclick=()=>{closeOverlay();fiKarten(true);};
 }
@@ -46944,7 +49157,9 @@ function fiKarteSpieler(home, d){
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
        ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status)}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(d?.terminwahl);
-  const letzter=d?.terminwahl?.einweisung?.fehlt?'die Einweisung am Dienstag':'den Athletikkurs am Donnerstag';
+  const einweisung=d?.terminwahl?.einweisung?.fehlt;
+  const beginn=d?.terminwahl?.[einweisung?'einweisung':'athletik']?.beginn;
+  const letzter=(einweisung?'die Einweisung':'den Athletikkurs')+(beginn?' am '+new Date(beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'}):'');
   const aufforderung=fehlt===2?'Wähle deine Uhrzeit für die Einweisung und sag, ob du zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
   const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
@@ -46973,9 +49188,18 @@ function fiKarteLeit(home, d){
 async function fiKarten(neu){
   if(window.SVBC?.fitinnDirekt)return;
   const home = document.getElementById('panel-home'); if(!home) return;
-  const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
-  if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
+  const owner=SVU?.id;
+  const d = await fiLaden(neu); if(owner!==SVU?.id||d!==FI.d)return;
+  if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
+  if(d.unterzeichner && !FI.l){
+    let list=[];
+    try{const {data}=await fiSb().rpc('fitinn_liste');list=data?.liste||[]}catch{}
+    if(owner!==SVU?.id||d!==FI.d)return;
+    FI.l=list;
+  }
+  if(owner!==SVU?.id||d!==FI.d)return;
   fiKarteSpieler(home, d); fiKarteLeit(home, d);
+  if(typeof hzOrdnen==='function')hzOrdnen();
 }
 function fiSicht(){ try{ for(const s of Object.keys(HZ_SICHT)){ const a = HZ_SICHT[s].a; if(Array.isArray(a)){ if(!a.includes('fiLeit')) a.unshift('fiLeit'); if(!a.includes('fiHome')) a.push('fiHome'); } } }catch(e){} }
 fiSicht();
@@ -47040,18 +49264,22 @@ function fiAdresseFehler(str, plz, ort){
   if(String(ort||'').trim().length < 2) return 'Bitte trag deinen Wohnort ein.';
   return '';
 }
-async function fiAnmelden(neuerAntrag=false){
+async function fiAnmelden(neuerAntrag=false,kurs=false){
   const d = await fiLaden(true);
   if(!d || !d.ok) return;
   if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
   if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
   if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
-  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)) return fiStatus();
+  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
+    if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
+    return fiStatus();
+  }
   const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
   const zus = fiZusPunkte(d, []), zuOk = new Set();
   const schritte = ['leist'].concat(fiPushPflicht() ? ['push'] : [], pk.length ? ['pakete'] : [], tm ? ['termin'] : [], zus.length ? ['zusagen'] : [], ['unterschrift']);
   const NAMEN = { push: 'Mitteilungen', leist: 'Das bekommst du', pakete: 'Zusatzpakete', termin: 'Erster Termin', zusagen: 'Zusagen', unterschrift: 'Unterschreiben' };
-  const M = svModal(`<div class="fi-blatt fi-onb"><p class="fi-auge">Gesundheitspartner der Fußballabteilung</p><h2>Kostenlos im Fit‑Inn trainieren</h2>
+  const M = svModal(`<div class="fi-blatt fi-onb"><header class="fi-studio"><p class="fi-auge">Fit-Inn</p><h2>Deine Anmeldung</h2></header>
+    <div class="fi-stand"><small role="status"></small><progress max="${schritte.length}" value="1" aria-label="Anmeldefortschritt"></progress></div>
     <ol class="fi-pfad" aria-label="Schritte">${schritte.map((x, i) => `<li data-fi-pf="${i}">${fiE(NAMEN[x])}</li>`).join('')}</ol>
     <section class="fi-schritt" data-fi-s="leist"><h3>Das bekommst du</h3>${fiLeistHtml(d)}
       <div class="fi-ablauf"><b>So läuft es</b><ol><li>Du unterschreibst hier in der App.</li><li>Die Fußballabteilung zeichnet gegen.</li><li>${d.wahl_im_verein ? 'Du wählst deine Termine in der App' : 'Du machst deinen Termin zur Einweisung beim Fit-Inn aus'}${tm ? ' oder kommst zum Gruppentermin' : ''}.</li><li>Nach der Einweisung zeichnet das Fit-Inn gegen, dann geht es los.</li></ol></div></section>
@@ -47094,7 +49322,11 @@ async function fiAnmelden(neuerAntrag=false){
     box.innerHTML = fiZusHtml(pu, zuOk); box.querySelectorAll('[data-fi-zu]').forEach(x => x.onchange = () => { x.checked ? zuOk.add(x.dataset.fiZu) : zuOk.delete(x.dataset.fiZu); msg(''); }); };
   const fehler = s => { if(s === 'push' && !pushOk) return 'Bitte erlaube zuerst die Mitteilungen.'; if(s === 'pakete' && gewaehlt().length) return fiBankFehler(fiBankWert(M, 'fiA')); if(s === 'termin' && gruppe() === null) return 'Bitte wähle, ob du beim Gruppentermin dabei bist.';
     if(s === 'zusagen' && zusJetzt().some(z => !zuOk.has(z.key))) return 'Bitte bestätige alle Punkte. Was dahinter steckt, steht jeweils unter dem Punkt.'; return ''; };
-  const zeige = n => { i = n; M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
+  const zeige = n => { i = n;
+    M.querySelector('.fi-stand small').textContent='Schritt '+(i+1)+' von '+schritte.length;
+    M.querySelector('.fi-stand progress').value=i+1;
+    M.querySelector('.fi-studio').hidden=i!==0;
+    M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
     M.querySelectorAll('[data-fi-pf]').forEach(x => { const k = +x.dataset.fiPf; x.className = k < i ? 'ok' : k === i ? 'an' : ''; });
     M.querySelector('#fiZur').hidden = i === 0; M.querySelector('#fiWeiter').hidden = schritte[i] === 'unterschrift'; msg('');
     if(schritte[i] === 'zusagen') zusZeigen();
@@ -47241,38 +49473,93 @@ function fiPlanHtml(pl){
     ${(a.punkte || []).length ? `<ul>${a.punkte.map(x => `<li>${fiE(x)}</li>`).join('')}</ul>` : ''}
     ${(a.paare || []).length ? `<ol class="fi-paare">${a.paare.map(x => `<li><span>${fiE(x[0])}</span>${x[1] ? `<i>im Wechsel mit</i><span>${fiE(x[1])}</span>` : ''}</li>`).join('')}</ol>` : ''}</section>`).join('');
 }
+async function fiPlanDirekt(){
+  const owner=SVU?.id;
+  if(!owner||fiJugend()||document.getElementById('fwHub'))return;
+  const d=await fiLaden(true);
+  if(owner!==SVU?.id||owner!==FI.owner||FI.d!==d||document.getElementById('fwHub'))return;
+  if(!d?.ok||!d.darf||d.teilnahme?.status!=='aktiv'||!fiPlanDa()){
+    return svModal('<h2>Fit-Inn</h2><p>Kein Trainingsplan verfügbar. Prüfe deine Mitgliedschaft und die Verbindung.</p>');
+  }
+  if(typeof hzPartnerIntro==='function')hzPartnerIntro();
+  if(typeof fwStart==='function'){
+    const day=document.querySelector('#panel-home .hz-form');
+    const mode=day?.trainingMode?.(owner);day?.clearDay?.();
+    return fwStart(mode?{uid:owner,mode}:undefined);
+  }
+  return fiPlanBlatt();
+}
 async function fiPlanBlatt(){
-  if(!fiPlanDa()) await fiLaden(true);
+  const owner=SVU?.id;
+  if(!owner||fiJugend())return;
+  if(FI.owner!==owner||!fiPlanDa())await fiLaden(true);
+  if(SVU?.id!==owner||FI.owner!==owner)return;
   if(!fiPlanDa()) return svModal('<h2>Trainingsplan</h2><p class="note">Gerade ist kein Trainingsplan hinterlegt.</p>');
   const p = FI.p, pl = p.plan;
   const M = svModal(`<div class="fi-blatt fi-planb"><p class="fi-auge">Fit-Inn · Trainingsplan</p><h2>${fiE(pl.titel)}</h2>
     <p class="note">${pl.von ? 'Von ' + fiE(pl.von) : ''}${pl.am ? (pl.von ? ', ' : '') + 'Einheit vom ' + fiTag(pl.am) : ''}${pl.hinweis ? '. ' + fiE(pl.hinweis) : ''}</p>
     <div class="fi-zahl" id="fiPlanZ"><div><b>${p.woche}</b><span>diese Woche</span></div><div><b>${p.serie}</b><span>${p.serie === 1 ? 'Woche in Folge' : 'Wochen in Folge'}</span></div><div><b>${p.gesamt}</b><span>insgesamt</span></div></div>
+    ${typeof fwStart==='function'?'<div class="btnrow"><button type="button" class="btn" id="fwEin">Training starten</button></div>':''}
     <div class="btnrow"><button type="button" class="btn${p.heute ? ' ghost' : ''}" id="fiHeute" aria-pressed="${!!p.heute}">${p.heute ? 'Heute eingetragen' : 'Heute trainiert'}</button>${!p.heute && !p.gestern ? '<button type="button" class="btn ghost" id="fiGestern">Gestern trainiert</button>' : ''}</div>
     ${p.team_woche ? `<p class="fi-hl">${fiE(fiMal(p.team_woche, 'Spieler hat', 'Spieler haben') + ' diese Woche schon eine Einheit eingetragen.')}</p>` : ''}<p class="fi-msg" id="fiPlanMsg" role="status" aria-live="polite"></p>
     ${fiPlanHtml(pl)}
     <p class="note small">Du trägst deine Einheiten selbst ein. Andere sehen nur, wie viele trainiert haben, keine Namen.</p></div>`);
-  const setzen = async (an, gestern) => { try{ const { data, error } = await fiSb().rpc('fitinn_training_setzen', { p_an: an, p_gestern: !!gestern }); if(error) throw error; FI.p = data; fiPlanBlatt(); const k = document.getElementById('fiHome'); if(k){ k.dataset.h = ''; } fiKarten(false); }
+  const setzen = async (an, gestern) => { try{ const { data, error } = await fiSb().rpc('fitinn_training_setzen', { p_an: an, p_gestern: !!gestern }); if(error) throw error;if(!current())return; FI.p = data; fiPlanBlatt(); const k = document.getElementById('fiHome'); if(k){ k.dataset.h = ''; } fiKarten(false); }
     catch(e){ const m = M.querySelector('#fiPlanMsg'); if(m) m.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
-  const h = M.querySelector('#fiHeute'); if(h) h.onclick = () => setzen(!p.heute, false);
-  const g = M.querySelector('#fiGestern'); if(g) g.onclick = () => setzen(true, true);
+  const start=M.querySelector('#fwEin');
+  const current=()=>M.isConnected&&!fiJugend()&&SVU?.id===owner&&FI.owner===owner&&FI.p===p;
+  if(start)start.onclick=()=>{
+    if(!current()||!start.isConnected||start.disabled||document.getElementById('fwHub'))return;
+    start.disabled=true;
+    if(typeof closeOverlay==='function')closeOverlay();
+    return fiPlanDirekt();
+  };
+  const h = M.querySelector('#fiHeute');
+  if(h&&start)h.classList.add('ghost');
+  if(h)h.onclick=()=>current()&&h.isConnected&&setzen(!p.heute,false);
+  const g = M.querySelector('#fiGestern'); if(g)g.onclick=()=>current()&&g.isConnected&&setzen(true,true);
 }
 window.fiPlanBlatt = fiPlanBlatt;
 
 /* ---------- Verein: Übersicht, gegenzeichnen, ablehnen, abmelden ---------- */
 const FI_ST_L = { spieler: 'wartet auf dich', verein: 'wartet auf Einweisung', aktiv: 'trainiert', beendet: 'beendet', abgelehnt: 'abgelehnt' };
+function fiKursliste(e,L){
+ const groups=[[],[],[],[]];
+ const labels=['Unterschrift im Verein fehlt','Bestätigung des Fit-Inn fehlt','Status prüfen','Aktiv'];
+ const wait=[],no=[];
+ for(const x of e.liste){
+  const name=fiE(x.name||'Ohne Namen');
+  if(x.dabei===false){no.push(name);continue}
+  if(x.dabei!==true||!Number.isInteger(x.rang)||x.rang<1){groups[2].push('<p>'+name+' · Platz offen</p>');continue}
+  if(x.rang>e.plaetze){wait.push(name+' · Platz '+(x.rang-e.plaetze));continue}
+  const entry=x.antrag&&L.find(z=>z.id===x.antrag);
+  const index=entry&&entry.status===x.antrag_status?({spieler:0,verein:1,aktiv:3}[entry.status]??2):2;
+  const time=x.verstanden===true?'Uhrzeit bestätigt':'Uhrzeit offen';
+  const content='<b>'+name+'</b><small>'+time+'</small>';
+  groups[index].push(entry&&index!==3?'<button type="button" data-fi-id="'+fiE(entry.id)+'">'+content+'<span>Antrag öffnen</span></button>':'<div>'+content+'</div>');
+ }
+ return '<section class="fi-kursliste">'+groups.map((rows,i)=>rows.length?'<h4>'+labels[i]+' · '+rows.length+'</h4>'+rows.join(''):'').join('')+
+  (wait.length?'<h4>Warteliste</h4><p>'+wait.join('<br>')+'</p>':'')+
+  (no.length?'<details><summary>Absagen · '+no.length+'</summary><p>'+no.join('<br>')+'</p></details>':'')+
+  (!e.liste.length?'<p>Bisher hat niemand geantwortet.</p>':'')+'</section>';
+}
 async function fiListe(){
+  const owner=SVU?.id,job=FI.listenJob={};
+  if(!owner||fiJugend())return;
+  const current=()=>owner===SVU?.id&&!fiJugend()&&FI.listenJob===job;
   let r; try{ const { data, error } = await fiSb().rpc('fitinn_liste'); if(error) throw error; r = data; }catch(e){ return svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Kein Zugriff')}</p>`); }
+  if(!current())return;
   FI.l = r.liste || [];
   const L = FI.l, n = s => L.filter(x => x.status === s).length;
   let listen,listenFehler;
   try{const antwort=await fiSb().rpc('fitinn_terminlisten');listen=antwort.data;listenFehler=antwort.error;}catch(e){listenFehler=e;}
+  if(!current())return;
   const belegung=listen?Object.entries(fiBenannt).map(([art,name])=>{
     const e=listen[art];if(!e)return '';
     const platz=e.liste.filter(x=>x.dabei&&x.rang<=e.plaetze),warte=e.liste.filter(x=>x.dabei&&x.rang>e.plaetze);
     const abgesagt=e.status==='abgesagt';
     const stand=abgesagt?'Termin abgesagt':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
-    const namen=e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?FI_SLOT[x.slot]:!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
+    const namen=art==='athletik'&&e.liste.every(x=>x.antrag)?fiKursliste(e,L):e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?FI_SLOT[x.slot]:!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
     const proSlot=art==='einweisung'?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
     return '<details class="fi-termin"><summary>'+name+' · '+fiE(fiTerminZeit(e.beginn))+' Uhr<br>'+stand+(!abgesagt&&warte.length?' · Warteliste '+warte.length:'')+'</summary>'+
       (abgesagt?'<p>Für diesen Termin gibt es keine gültigen Plätze.</p>':proSlot+namen||'<p>Bisher hat niemand geantwortet.</p>')+
@@ -47287,7 +49574,7 @@ async function fiListe(){
     ${L.length ? `<ul class="fi-liste">${L.map(x => `<li><button type="button" data-fi-id="${fiE(x.id)}"><span class="fi-av" aria-hidden="true">${fiE((x.name || '?').trim()[0] || '?')}</span>
       <span class="fi-tx"><b>${fiE(x.name)}</b><small>${fiE((x.angaben && x.angaben.mannschaft) || '')} · ${fiE(FI_ST_L[x.status] || x.status)}${r.termin && x.gruppe ? ' · Gruppentermin' : ''}${x.pakete ? ' · ' + x.pakete + ' Zusatzpaket' + (x.pakete > 1 ? 'e' : '') : ''}${x.mail_fehler ? ' · Mail nicht raus' : ''}</small></span>
       <span class="fi-st fi-${fiE(x.status)}">${fiE(FI_ST_L[x.status] || x.status)}</span></button></li>`).join('')}</ul>` : '<p class="note">Noch keine Anmeldungen.</p>'}</div>`);
-  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => fiGegen(b.dataset.fiId));
+  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => current()&&b.isConnected&&fiGegen(b.dataset.fiId));
   M.querySelectorAll('[data-fi-einheit]').forEach(b=>b.onclick=async()=>{
     const [art,status]=b.dataset.fiEinheit.split(':');
     if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Bestätigen und die gemeldeten Spieler benachrichtigen';return;}
@@ -47385,7 +49672,30 @@ async function fiGegenLaden(id,meld){
 /* ---------- Adressen und Mitteilungen ---------- */
 if(!window.SVBC?.fitinnDirekt){
   let zuletzt='',offenSeit=0;
+  async function fiAbend(){
+    const owner=SVU?.id;
+    if(!owner)return;
+    const m=svModal('<h2>Fit-Inn heute</h2><p data-abend-liste role="status">Lädt …</p>');
+    const l=m.querySelector('[data-abend-liste]');
+    const tag=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+    const heute=tag();
+    let beendet=false;
+    const schliessen=()=>{
+      beendet=true;l.textContent='Bitte erneut öffnen.';
+      clearInterval(timer);document.removeEventListener('visibilitychange',schliessen);
+    };
+    const timer=setInterval(()=>{if(!l.isConnected||owner!==SVU?.id||heute!==tag())schliessen()},500);
+    document.addEventListener('visibilitychange',schliessen);
+    try{
+      const {data}=await fiSb().rpc('fw_abend_heute');
+      if(beendet||SVU?.id!==owner||!l.isConnected)return;
+      l.textContent=data?.tag===tag()?(data.namen.join(' · ')||'Heute hat noch niemand einen Abschluss geteilt.'):'Übersicht nicht verfügbar.';
+    }catch{if(!beendet)l.textContent='Übersicht nicht verfügbar.'}
+  }
   function fiAusAdresse(h){
+    if(/^#?fitinn-abend$/i.test(h)){void fiAbend();return true}
+    if(/^#?fitinn-plan$/i.test(h)){void fiPlanDirekt();return true}
+    if(/^#?fitinn-kurs$/i.test(h)){void fiAnmelden(false,true);return true}
     const m=/^#?fitinn(?:=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))?$/i.exec(String(h||''));if(!m)return false;
     const ziel=m[1]||'eigen';if(ziel===zuletzt&&Date.now()-offenSeit<500)return true;
     zuletzt=ziel;offenSeit=Date.now();if(m[1])void fiGegen(m[1]);else void fiAnmelden();return true;
@@ -47417,12 +49727,12 @@ if(!window.SVBC?.fitinnDirekt){
   if(/^#fitinn/.test(location.hash))fiAusAdresse(location.hash);
 }
 if(typeof svzInhalt === 'function'){ const _zi151 = svzInhalt; svzInhalt = async function(m){ const x = await _zi151.apply(this, arguments);
-  try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
-    x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Meine Termine' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
+  try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'plan' ? 'plan' : d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
+    x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'plan' ? 'Trainingsplan öffnen' : d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Meine Termine' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz151 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz151.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-fim]').forEach(b => b.onclick = () => { const i = b.dataset.fim; closeOverlay(); setTimeout(() => i ? fiGegen(i) : fiAnmelden(), 80); }); }catch(e){} return r; }; }
+  try{ document.querySelectorAll('#modal [data-fim]').forEach(b => b.onclick = () => { const i = b.dataset.fim; closeOverlay(); setTimeout(() => i==='plan' ? fiPlanDirekt() : i ? fiGegen(i) : fiAnmelden(), 80); }); }catch(e){} return r; }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.223 · Fit-Inn (svm151.js) */\n.fi-karte .fi-kopf{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}\n.fi-karte h3{margin:0;font-size:18px;line-height:1.2}\n.fi-karte p{margin:4px 0 8px;line-height:1.45}\n.fi-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e8741f}\n.fi-kontakt{font-weight:600;user-select:all;-webkit-user-select:all}\n.fi-weg{list-style:none;display:flex;gap:6px;margin:6px 0 10px;padding:0;counter-reset:fw}\n.fi-weg li{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 4px;border-radius:8px;background:rgba(127,140,180,.14);color:inherit;opacity:.7}\n.fi-weg li.ok{background:rgba(31,138,76,.18);opacity:1}\n.fi-weg li.ok::before{content:'✓ '}\n.fi-blatt{display:flex;flex-direction:column;gap:10px;max-width:640px}\n.fi-blatt h2{margin:0}\n.fi-auge{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#e8741f}\n.fi-so{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-doc{border:1px solid rgba(127,140,180,.3);border-radius:10px;padding:8px 12px}\n.fi-doc summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}\n.fi-text{max-height:46vh;overflow:auto;padding:4px 2px 8px;font-size:14px;line-height:1.5}\n.fi-block{margin-top:12px}\n.fi-block h4{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.03em}\n.fi-block h4 b{color:#e8741f}\n.fi-abs{display:grid;grid-template-columns:2.2em 1fr;gap:4px;margin:0 0 6px}\n.fi-abs>div{min-width:0}\n.fi-abs p{margin:0}\n.fi-abs ul{margin:2px 0 0;padding-left:1.2em}\n.fi-n{opacity:.65;font-variant-numeric:tabular-nums}\n.fi-form{display:grid;gap:10px}\n.fi-form h3{margin:6px 0 0}\n.fi-form label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-form input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.fi-hak{display:flex !important;grid-template-columns:none;gap:10px;align-items:flex-start;font-weight:500 !important;cursor:pointer}\n.fi-hak input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-feld{position:relative;background:#fff;border-radius:12px;touch-action:none;height:180px;border:1px solid rgba(127,140,180,.45)}\n.fi-feld canvas{width:100%;height:100%;display:block;border-radius:12px}\n.fi-feld i{position:absolute;left:16px;right:16px;bottom:42px;border-bottom:1.5px solid #9aa6c4;pointer-events:none}\n.fi-feld em{position:absolute;left:16px;bottom:14px;font-style:normal;font-size:13px;color:#5d6889;pointer-events:none}\n.fi-msg{margin:0;min-height:1.3em;color:#d9483b;font-weight:600}\n.fi-warn{margin:0;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.14);font-size:14px}\n.fi-dl{margin:0;display:grid;gap:6px}\n.fi-dl div{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px}\n.fi-dl dt{opacity:.7;font-size:14px}\n.fi-dl dd{margin:0;overflow-wrap:anywhere}\n.fi-sigs{display:flex;gap:10px;flex-wrap:wrap}\n.fi-sigs figure{margin:0;background:#fff;border-radius:10px;padding:6px;border:1px solid rgba(127,140,180,.3)}\n.fi-sigs img{display:block;max-width:220px;max-height:80px}\n.fi-sigs figcaption{font-size:12px;color:#5d6889;text-align:center}\n.fi-nein summary{cursor:pointer;font-size:14px;opacity:.8;min-height:32px;display:flex;align-items:center}\n.fi-nein{display:grid;gap:8px}\n.fi-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n.fi-zahlen div{border-radius:10px;padding:10px;background:rgba(127,140,180,.12);display:grid;gap:2px}\n.fi-zahlen b{font-size:22px;font-variant-numeric:tabular-nums}\n.fi-zahlen span{font-size:12px;opacity:.75}\n.fi-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fi-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(127,140,180,.3);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px}\n.fi-av{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:rgba(232,116,31,.2);font-weight:700;flex:none}\n.fi-tx{flex:1;min-width:0;display:grid}\n.fi-tx small{opacity:.7}\n.fi-st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(127,140,180,.18);white-space:nowrap}\n.fi-st.fi-spieler{background:rgba(232,116,31,.22)}\n.fi-st.fi-aktiv{background:rgba(31,138,76,.22)}\n.fi-danke h2{color:#1f8a4c}\n@media (max-width:520px){.fi-zwei{grid-template-columns:1fr}}\n/* 0.99.228 · Anmeldung in Schritten, Kontakt zum Fit-Inn, Zusatzpakete, Gruppentermin */\n.fi-hl{font-weight:600;color:#e8741f}\n.fi-pfad{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}\n.fi-pfad li{flex:1 0 auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(127,140,180,.14);opacity:.65;white-space:nowrap}\n.fi-pfad li.an{background:#e8741f;color:#fff;opacity:1}\n.fi-pfad li.ok{background:rgba(31,138,76,.2);opacity:1}\n.fi-pfad li.ok::before{content:'✓ '}\n.fi-schritt{display:flex;flex-direction:column;gap:10px}\n.fi-schritt[hidden],.fi-blatt [hidden]{display:none !important}\n.fi-schritt h3{margin:4px 0 0}\n.fi-leist{list-style:none;margin:0;padding:0;display:grid;gap:8px}\n.fi-leist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(31,138,76,.1);font-weight:600}\n.fi-leist li::before{content:'✓';color:#1f8a4c;font-weight:800}\n.fi-zahlt{margin:0;font-weight:600}\n.fi-mit{margin:0;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.12);border-left:4px solid #e8741f}\n.fi-mit b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-ablauf{display:grid;gap:4px;font-size:14px}\n.fi-ablauf ol{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-pks{display:grid;gap:8px}\n.fi-pk,.fi-wahl{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35);cursor:pointer;min-height:48px}\n.fi-pk input,.fi-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-pk span,.fi-wahl span{display:grid;gap:2px;min-width:0}\n.fi-pk em{font-style:normal;font-weight:700;color:#e8741f}\n.fi-pk small,.fi-wahl small{opacity:.75;font-size:13px}\n.fi-pk:has(input:checked),.fi-wahl:has(input:checked){border-color:#e8741f;background:rgba(232,116,31,.08)}\n.fi-bank{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(127,140,180,.1)}\n.fi-bank h4{margin:0;font-size:15px}\n.fi-bank label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-bank input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-termin{display:grid;gap:4px;padding:12px;border-radius:12px;background:rgba(20,27,71,.08);border-left:4px solid #141b47}\n.fi-termin span{font-weight:600}\n.fi-termin small{opacity:.8;font-size:13px}\n.fi-termin.leise{border-left-color:rgba(127,140,180,.5)}\n.fi-wahlzeile{display:grid;gap:2px;font-size:14px}\n.fi-nav{justify-content:space-between}\n.fi-nav #fiWeiter{margin-left:auto}\n.fi-kbox{display:grid;gap:8px;padding:12px;border-radius:12px;border:1.5px solid #e8741f}\n.fi-kwege{display:flex;flex-wrap:wrap;gap:8px}\n.fi-kwege .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}\n.fi-vorlage summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}\n.fi-vorlage pre{white-space:pre-wrap;font:inherit;font-size:13px;background:rgba(127,140,180,.1);padding:10px;border-radius:8px;margin:6px 0;user-select:text}\n.fi-pkbox{display:grid;gap:6px}\n.fi-pkz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,140,180,.25)}\n.fi-pkz>span:first-child{flex:1;display:grid;min-width:120px}\n.fi-pkz small{opacity:.75}\n/* 0.99.237: Zusagen vor der Unterschrift, Erklärung zum Aufklappen */\n.fi-zus{display:grid;gap:12px}\n.fi-zu{display:grid;gap:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35)}\n.fi-zu:has(input:checked){border-color:#1f8a4c;background:rgba(31,138,76,.12)}\n.fi-zu .fi-hak input{accent-color:#1f8a4c}\n.fi-zuk{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.fi-zuk b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-zust{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(232,116,31,.16);color:#e8741f;white-space:nowrap}\n.fi-zust::before{content:'Pflicht'}\n.fi-zu:has(input:checked) .fi-zust{background:#1f8a4c;color:#fff}\n.fi-zu:has(input:checked) .fi-zust::before{content:'Bestätigt'}\n.fi-zu .fi-hak{min-height:44px}\n.fi-info summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#e8741f}\n.fi-info summary::-webkit-details-marker{display:none}\n.fi-info summary:focus-visible{outline:2px solid #e8741f;outline-offset:2px;border-radius:8px}\n.fi-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:13px;font-weight:700;font-style:normal;line-height:1}\n.fi-infot{display:grid;gap:8px;padding:2px 0 4px 30px;font-size:14px;line-height:1.45}\n.fi-infot p{margin:0}\n.fi-zusst ul{margin:8px 0 4px;padding-left:18px;display:grid;gap:8px;font-size:14px}\n.fi-zusst small{display:block;opacity:.7}\n\n[data-fi-wahl] button,.fi-blatt details.fi-termin summary,.fi-blatt [data-fi-einheit]{min-height:44px}\n\n.fi-absage textarea{box-sizing:border-box;width:100%;min-height:12rem;padding:.75rem;font:inherit;line-height:1.5;resize:vertical}\n.fi-absage button,.fi-absage summary{min-height:44px}\n.fi-absage summary{cursor:pointer;line-height:1.5;padding:.65rem 0}\n.fi-absage details{margin:1rem 0;overflow-wrap:anywhere}\n.fi-absage [role=alert]:empty{display:none}\n.fi-absage .fi-brieftext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}\n.fi-absage-inhalt{display:flex;flex-direction:column;gap:10px;min-width:0}\n@media (max-width:760px),(max-height:520px) and (pointer:coarse){\n  #overlay:has(.fi-absage),#gate.fit-direkt:has(.fi-absage-aktionen){\n    top:var(--fi-oben,0px);bottom:auto;height:var(--fi-sichtbar,100dvh);box-sizing:border-box;\n    padding: max(8px,env(safe-area-inset-top)) 10px max(52px,calc(env(safe-area-inset-bottom) + 10px))!important;\n    overflow:hidden\n  }\n  #gate.fit-direkt:has(.fi-absage-aktionen) .g-side{display:flex;padding:0;min-height:0;overflow:hidden}\n  #gcard:has(.fi-absage-aktionen){display:flex;flex-direction:column;max-height:100%;margin:0 auto}\n  #gate.fit-direkt .fi-inhalt:has(.fi-absage-aktionen){display:flex;flex-direction:column;min-height:0;margin-top:8px}\n  #overlay .modal:has(.fi-absage){box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain}\n  #overlay .modal:has(.fi-absage-aktionen){display:flex;flex-direction:column;overflow:hidden}\n  .fi-form.fi-absage,.fi-absage-inhalt{min-height:0}\n  .fi-absage-inhalt{overflow:auto;overscroll-behavior:contain;padding-right:3px;scroll-padding-block:12px}\n  .fi-absage-inhalt>*{flex-shrink:0}\n  .fi-absage-aktionen{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0}\n  .fi-absage-aktionen button{flex:1 1 9rem;min-height:46px;white-space:normal}\n  .fi-absage [role=alert]{margin:0;max-height:4.5em;overflow:auto}\n}\n/* 0.99.295: Mitteilungen als Pflicht, Stundenslots, Kurs bestätigen */\n.fi-push{border:2px solid #e8741f;border-radius:14px;padding:14px 16px;margin:12px 0;background:rgba(232,116,31,.08)}\n.fi-push b{display:block;font-size:1.05em;margin-bottom:4px}\n.fi-push p{margin:6px 0}\n.fi-slots{flex-wrap:wrap}\n.fi-slots .btn{flex:1 1 40%;min-width:0}\n.fi-termin.fi-achtung{border-color:#e8741f;box-shadow:0 0 0 2px rgba(232,116,31,.35)}\n\n.fi-plzort{display:grid;grid-template-columns:7.5em 1fr;gap:10px}\n.fi-plzort label{min-width:0}\n.fi-plzort input{min-width:0;width:100%;box-sizing:border-box}\n\n/* 0.99.328: Kurs. „Ich bin dabei“ ist immer der Hauptknopf. Die Absage bleibt leise, gewählt nur mit Rahmen und Haken. */\n.fi-termin .btn.fi-an::before{content:\"\";display:inline-block;width:.42em;height:.78em;margin:0 .55em .12em 0;border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(45deg)}\n.fi-termin .btn.fi-nein.fi-an{box-shadow:inset 0 0 0 2px currentColor;font-weight:700}\n\n/* Trainingsplan (0.99.333) */\n.fi-plan-t{display:flex;flex-direction:column;gap:2px}.fi-plan-t span{opacity:.8;font-size:14px}\n.fi-planb .fi-zahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}\n.fi-planb .fi-zahl div{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 6px;text-align:center}\n.fi-planb .fi-zahl b{display:block;font-size:26px;line-height:1.1}.fi-planb .fi-zahl span{font-size:12px;opacity:.75}\n.fi-pa{margin-top:16px}.fi-pa h3{margin:0 0 4px;font-size:16px}.fi-pa p{margin:0 0 6px;line-height:1.45}\n.fi-pa ul{margin:0;padding-left:20px;line-height:1.6}\n.fi-paare{list-style:none;margin:8px 0 0;padding:0;counter-reset:fp;display:flex;flex-direction:column;gap:8px}\n.fi-paare li{counter-increment:fp;border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px 10px 40px;position:relative;display:flex;flex-direction:column;gap:2px}\n.fi-paare li::before{content:counter(fp);position:absolute;left:12px;top:10px;font-weight:700;color:#e8741f}\n.fi-paare span{font-weight:600}.fi-paare i{font-style:normal;font-size:12px;opacity:.7}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.223 · Fit-Inn (svm151.js) */\n.fi-karte .fi-kopf{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}\n.fi-karte h3{margin:0;font-size:18px;line-height:1.2}\n.fi-karte p{margin:4px 0 8px;line-height:1.45}\n.fi-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e8741f}\n.fi-kontakt{font-weight:600;user-select:all;-webkit-user-select:all}\n.fi-weg{list-style:none;display:flex;gap:6px;margin:6px 0 10px;padding:0;counter-reset:fw}\n.fi-weg li{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 4px;border-radius:8px;background:rgba(127,140,180,.14);color:inherit;opacity:.7}\n.fi-weg li.ok{background:rgba(31,138,76,.18);opacity:1}\n.fi-weg li.ok::before{content:'✓ '}\n.fi-blatt{display:flex;flex-direction:column;gap:10px;max-width:640px}\n.fi-blatt h2{margin:0}\n.fi-auge{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#e8741f}\n.fi-so{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-doc{border:1px solid rgba(127,140,180,.3);border-radius:10px;padding:8px 12px}\n.fi-doc summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}\n.fi-text{max-height:46vh;overflow:auto;padding:4px 2px 8px;font-size:14px;line-height:1.5}\n.fi-block{margin-top:12px}\n.fi-block h4{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.03em}\n.fi-block h4 b{color:#e8741f}\n.fi-abs{display:grid;grid-template-columns:2.2em 1fr;gap:4px;margin:0 0 6px}\n.fi-abs>div{min-width:0}\n.fi-abs p{margin:0}\n.fi-abs ul{margin:2px 0 0;padding-left:1.2em}\n.fi-n{opacity:.65;font-variant-numeric:tabular-nums}\n.fi-form{display:grid;gap:10px}\n.fi-form h3{margin:6px 0 0}\n.fi-form label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-form input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.fi-hak{display:flex !important;grid-template-columns:none;gap:10px;align-items:flex-start;font-weight:500 !important;cursor:pointer}\n.fi-hak input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-feld{position:relative;background:#fff;border-radius:12px;touch-action:none;height:180px;border:1px solid rgba(127,140,180,.45)}\n.fi-feld canvas{width:100%;height:100%;display:block;border-radius:12px}\n.fi-feld i{position:absolute;left:16px;right:16px;bottom:42px;border-bottom:1.5px solid #9aa6c4;pointer-events:none}\n.fi-feld em{position:absolute;left:16px;bottom:14px;font-style:normal;font-size:13px;color:#5d6889;pointer-events:none}\n.fi-msg{margin:0;min-height:1.3em;color:#d9483b;font-weight:600}\n.fi-warn{margin:0;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.14);font-size:14px}\n.fi-dl{margin:0;display:grid;gap:6px}\n.fi-dl div{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px}\n.fi-dl dt{opacity:.7;font-size:14px}\n.fi-dl dd{margin:0;overflow-wrap:anywhere}\n.fi-sigs{display:flex;gap:10px;flex-wrap:wrap}\n.fi-sigs figure{margin:0;background:#fff;border-radius:10px;padding:6px;border:1px solid rgba(127,140,180,.3)}\n.fi-sigs img{display:block;max-width:220px;max-height:80px}\n.fi-sigs figcaption{font-size:12px;color:#5d6889;text-align:center}\n.fi-nein summary{cursor:pointer;font-size:14px;opacity:.8;min-height:32px;display:flex;align-items:center}\n.fi-nein{display:grid;gap:8px}\n.fi-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n.fi-zahlen div{border-radius:10px;padding:10px;background:rgba(127,140,180,.12);display:grid;gap:2px}\n.fi-zahlen b{font-size:22px;font-variant-numeric:tabular-nums}\n.fi-zahlen span{font-size:12px;opacity:.75}\n.fi-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fi-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(127,140,180,.3);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px}\n.fi-av{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:rgba(232,116,31,.2);font-weight:700;flex:none}\n.fi-tx{flex:1;min-width:0;display:grid}\n.fi-tx small{opacity:.7}\n.fi-st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(127,140,180,.18);white-space:nowrap}\n.fi-st.fi-spieler{background:rgba(232,116,31,.22)}\n.fi-st.fi-aktiv{background:rgba(31,138,76,.22)}\n.fi-danke h2{color:#1f8a4c}\n@media (max-width:520px){.fi-zwei{grid-template-columns:1fr}}\n/* 0.99.228 · Anmeldung in Schritten, Kontakt zum Fit-Inn, Zusatzpakete, Gruppentermin */\n.fi-hl{font-weight:600;color:#e8741f}\n.fi-pfad{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}\n.fi-pfad li{flex:1 0 auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(127,140,180,.14);opacity:.65;white-space:nowrap}\n.fi-pfad li.an{background:#e8741f;color:#fff;opacity:1}\n.fi-pfad li.ok{background:rgba(31,138,76,.2);opacity:1}\n.fi-pfad li.ok::before{content:'✓ '}\n.fi-schritt{display:flex;flex-direction:column;gap:10px}\n.fi-schritt[hidden],.fi-blatt [hidden]{display:none !important}\n.fi-schritt h3{margin:4px 0 0}\n.fi-leist{list-style:none;margin:0;padding:0;display:grid;gap:8px}\n.fi-leist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(31,138,76,.1);font-weight:600}\n.fi-leist li::before{content:'✓';color:#1f8a4c;font-weight:800}\n.fi-zahlt{margin:0;font-weight:600}\n.fi-mit{margin:0;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.12);border-left:4px solid #e8741f}\n.fi-mit b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-ablauf{display:grid;gap:4px;font-size:14px}\n.fi-ablauf ol{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-pks{display:grid;gap:8px}\n.fi-pk,.fi-wahl{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35);cursor:pointer;min-height:48px}\n.fi-pk input,.fi-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-pk span,.fi-wahl span{display:grid;gap:2px;min-width:0}\n.fi-pk em{font-style:normal;font-weight:700;color:#e8741f}\n.fi-pk small,.fi-wahl small{opacity:.75;font-size:13px}\n.fi-pk:has(input:checked),.fi-wahl:has(input:checked){border-color:#e8741f;background:rgba(232,116,31,.08)}\n.fi-bank{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(127,140,180,.1)}\n.fi-bank h4{margin:0;font-size:15px}\n.fi-bank label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-bank input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-termin{display:grid;gap:4px;padding:12px;border-radius:12px;background:rgba(20,27,71,.08);border-left:4px solid #141b47}\n.fi-termin span{font-weight:600}\n.fi-termin small{opacity:.8;font-size:13px}\n.fi-termin.leise{border-left-color:rgba(127,140,180,.5)}\n.fi-wahlzeile{display:grid;gap:2px;font-size:14px}\n.fi-nav{justify-content:space-between}\n.fi-nav #fiWeiter{margin-left:auto}\n.fi-kbox{display:grid;gap:8px;padding:12px;border-radius:12px;border:1.5px solid #e8741f}\n.fi-kwege{display:flex;flex-wrap:wrap;gap:8px}\n.fi-kwege .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}\n.fi-vorlage summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}\n.fi-vorlage pre{white-space:pre-wrap;font:inherit;font-size:13px;background:rgba(127,140,180,.1);padding:10px;border-radius:8px;margin:6px 0;user-select:text}\n.fi-pkbox{display:grid;gap:6px}\n.fi-pkz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,140,180,.25)}\n.fi-pkz>span:first-child{flex:1;display:grid;min-width:120px}\n.fi-pkz small{opacity:.75}\n/* 0.99.237: Zusagen vor der Unterschrift, Erklärung zum Aufklappen */\n.fi-zus{display:grid;gap:12px}\n.fi-zu{display:grid;gap:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35)}\n.fi-zu:has(input:checked){border-color:#1f8a4c;background:rgba(31,138,76,.12)}\n.fi-zu .fi-hak input{accent-color:#1f8a4c}\n.fi-zuk{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.fi-zuk b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-zust{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(232,116,31,.16);color:#e8741f;white-space:nowrap}\n.fi-zust::before{content:'Pflicht'}\n.fi-zu:has(input:checked) .fi-zust{background:#1f8a4c;color:#fff}\n.fi-zu:has(input:checked) .fi-zust::before{content:'Bestätigt'}\n.fi-zu .fi-hak{min-height:44px}\n.fi-info summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#e8741f}\n.fi-info summary::-webkit-details-marker{display:none}\n.fi-info summary:focus-visible{outline:2px solid #e8741f;outline-offset:2px;border-radius:8px}\n.fi-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:13px;font-weight:700;font-style:normal;line-height:1}\n.fi-infot{display:grid;gap:8px;padding:2px 0 4px 30px;font-size:14px;line-height:1.45}\n.fi-infot p{margin:0}\n.fi-zusst ul{margin:8px 0 4px;padding-left:18px;display:grid;gap:8px;font-size:14px}\n.fi-zusst small{display:block;opacity:.7}\n\n[data-fi-wahl] button,.fi-blatt details.fi-termin summary,.fi-blatt [data-fi-einheit]{min-height:44px}\n\n.fi-absage textarea{box-sizing:border-box;width:100%;min-height:12rem;padding:.75rem;font:inherit;line-height:1.5;resize:vertical}\n.fi-absage button,.fi-absage summary{min-height:44px}\n.fi-absage summary{cursor:pointer;line-height:1.5;padding:.65rem 0}\n.fi-absage details{margin:1rem 0;overflow-wrap:anywhere}\n.fi-absage [role=alert]:empty{display:none}\n.fi-absage .fi-brieftext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}\n.fi-absage-inhalt{display:flex;flex-direction:column;gap:10px;min-width:0}\n@media (max-width:760px),(max-height:520px) and (pointer:coarse){\n  #overlay:has(.fi-absage),#gate.fit-direkt:has(.fi-absage-aktionen){\n    top:var(--fi-oben,0px);bottom:auto;height:var(--fi-sichtbar,100dvh);box-sizing:border-box;\n    padding: max(8px,env(safe-area-inset-top)) 10px max(52px,calc(env(safe-area-inset-bottom) + 10px))!important;\n    overflow:hidden\n  }\n  #gate.fit-direkt:has(.fi-absage-aktionen) .g-side{display:flex;padding:0;min-height:0;overflow:hidden}\n  #gcard:has(.fi-absage-aktionen){display:flex;flex-direction:column;max-height:100%;margin:0 auto}\n  #gate.fit-direkt .fi-inhalt:has(.fi-absage-aktionen){display:flex;flex-direction:column;min-height:0;margin-top:8px}\n  #overlay .modal:has(.fi-absage){box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain}\n  #overlay .modal:has(.fi-absage-aktionen){display:flex;flex-direction:column;overflow:hidden}\n  .fi-form.fi-absage,.fi-absage-inhalt{min-height:0}\n  .fi-absage-inhalt{overflow:auto;overscroll-behavior:contain;padding-right:3px;scroll-padding-block:12px}\n  .fi-absage-inhalt>*{flex-shrink:0}\n  .fi-absage-aktionen{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0}\n  .fi-absage-aktionen button{flex:1 1 9rem;min-height:46px;white-space:normal}\n  .fi-absage [role=alert]{margin:0;max-height:4.5em;overflow:auto}\n}\n/* 0.99.295: Mitteilungen als Pflicht, Stundenslots, Kurs bestätigen */\n.fi-push{border:2px solid #e8741f;border-radius:14px;padding:14px 16px;margin:12px 0;background:rgba(232,116,31,.08)}\n.fi-push b{display:block;font-size:1.05em;margin-bottom:4px}\n.fi-push p{margin:6px 0}\n.fi-slots{flex-wrap:wrap}\n.fi-slots .btn{flex:1 1 40%;min-width:0}\n.fi-termin.fi-achtung{border-color:#e8741f;box-shadow:0 0 0 2px rgba(232,116,31,.35)}\n\n.fi-plzort{display:grid;grid-template-columns:7.5em 1fr;gap:10px}\n.fi-plzort label{min-width:0}\n.fi-plzort input{min-width:0;width:100%;box-sizing:border-box}\n\n/* 0.99.328: Kurs. „Ich bin dabei“ ist immer der Hauptknopf. Die Absage bleibt leise, gewählt nur mit Rahmen und Haken. */\n.fi-termin .btn.fi-an::before{content:\"\";display:inline-block;width:.42em;height:.78em;margin:0 .55em .12em 0;border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(45deg)}\n.fi-termin .btn.fi-nein.fi-an{box-shadow:inset 0 0 0 2px currentColor;font-weight:700}\n\n/* Trainingsplan (0.99.333) */\n.fi-plan-t{display:flex;flex-direction:column;gap:2px}.fi-plan-t span{opacity:.8;font-size:14px}\n.fi-planb .fi-zahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}\n.fi-planb .fi-zahl div{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 6px;text-align:center}\n.fi-planb .fi-zahl b{display:block;font-size:26px;line-height:1.1}.fi-planb .fi-zahl span{font-size:12px;opacity:.75}\n.fi-pa{margin-top:16px}.fi-pa h3{margin:0 0 4px;font-size:16px}.fi-pa p{margin:0 0 6px;line-height:1.45}\n.fi-pa ul{margin:0;padding-left:20px;line-height:1.6}\n.fi-paare{list-style:none;margin:8px 0 0;padding:0;counter-reset:fp;display:flex;flex-direction:column;gap:8px}\n.fi-paare li{counter-increment:fp;border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px 10px 40px;position:relative;display:flex;flex-direction:column;gap:2px}\n.fi-paare li::before{content:counter(fp);position:absolute;left:12px;top:10px;font-weight:700;color:#e8741f}\n.fi-paare span{font-weight:600}.fi-paare i{font-style:normal;font-size:12px;opacity:.7}\n\n.fi-onb{--fi-ton:#c5dfbc;--fi-tusch:#14382b;--fi-feld:rgba(132,161,146,.15);width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}\n\n.fi-onb .fi-studio{padding:42px 38% 18px 16px;border-radius:20px;background:linear-gradient(90deg,#0b1417db,transparent 90%),url('./fitness/studio.webp') 66% center/cover}\n.fi-onb .fi-studio :is(h2,.fi-auge){color:#fff;text-align:left;margin:0;text-transform:none;letter-spacing:normal}\n.fi-onb .fi-studio h2{font:650 clamp(22px,6.6vw,32px)/1.1 InterV,system-ui;letter-spacing:-.04em;margin-top:6px}\n.fi-onb .fi-pfad,.fi-onb [hidden]{display:none!important}\n.fi-onb .fi-stand{display:flex;align-items:center;gap:14px;margin:12px 0;font-variant-numeric:tabular-nums}\n.fi-onb .fi-stand progress{flex:1;min-width:0;height:6px;accent-color:var(--fi-ton)}\n.fi-onb .fi-schritt :is(input:not([type=checkbox],[type=radio]),select,textarea){background:var(--fi-feld);font-size:16px;border:0;border-radius:12px;padding:12px;width:100%;box-sizing:border-box;min-width:0;min-height:46px}\n.fi-onb :is(label,.fi-zwei>*,.fi-plzort>*){min-width:0}\n.fi-onb .btnrow .btn{min-height:48px;box-shadow:none;border:0;border-radius:15px;white-space:normal}\n.fi-onb .btnrow .btn:not(.ghost){background:var(--fi-ton)!important;color:var(--fi-tusch)!important;box-shadow:none!important}\n.fi-onb .fi-nav .btn{flex:1}\n.fi-onb .fi-ablauf{background:var(--fi-feld);border:0;border-radius:16px;padding:16px}\n@media(max-width:420px){.fi-onb .fi-zwei{display:grid;grid-template-columns:1fr}}\n\n.fi-onb .btnrow button.btn:disabled{opacity:.48!important}\n.fi-onb .fi-stand progress::-webkit-progress-value{background:var(--fi-ton)}\n.fi-onb .fi-stand progress::-webkit-progress-bar{background:var(--fi-feld);border-radius:8px;overflow:hidden}\n.fi-onb .fi-schritt .note{color:inherit;opacity:.8}\n\nhtml #modal:has(.fi-onb,[data-fi-wahl]){background:#1b2221!important;color:#f1f5ef!important;color-scheme:dark}\nhtml #modal :is(.fi-onb,[data-fi-wahl]) :is(h2,h3,label,input,select,textarea,.note,.btn.ghost){color:#f1f5ef!important}\nhtml #modal :is(.fi-onb,[data-fi-wahl]) .btn.ghost{color:#f1f5ef!important;background:#34453e!important}\n\n#modal [data-fi-wahl] .fi-termin{background:#26312e;color:#f1f5ef;border:0;border-radius:18px;padding:16px;box-shadow:none;min-width:0}\n#modal [data-fi-wahl] .fi-termin :is(legend,small,span){color:inherit}\n#modal [data-fi-wahl] .fi-termin .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0;box-shadow:none}\n#modal [data-fi-wahl] .fi-vergangen summary{padding:14px 0;color:#bed0c4;cursor:pointer}\n#modal [data-fi-wahl] .fi-vergangen p{color:#bed0c4}\n\n#modal [data-fi-wahl] .fi-auge,#modal [data-fi-wahl] .fi-termin small{color:#c7dfbb!important}\n#modal [data-fi-wahl] .fi-mit{background:#26312e;border:0;color:#f1f5ef}\n#modal [data-fi-wahl] .btn{box-shadow:none!important;border:0!important;filter:none!important}\n\n.fi-blatt .fi-kursliste{background:#1b2221;color:#f5f7f3;border-radius:16px;padding:14px;min-width:0;text-align:left}\n.fi-blatt .fi-kursliste h4{color:#c5e0bb;font:600 14px/1.4 InterV,system-ui;margin:18px 0 6px}\n.fi-blatt .fi-kursliste h4:first-child{margin-top:0}\n.fi-blatt .fi-kursliste :is(button,div){display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;gap:3px 8px;padding:9px 0;background:none;color:inherit;border:0;min-height:48px;overflow-wrap:anywhere;font:500 15px/1.35 InterV,system-ui}\n.fi-blatt .fi-kursliste small{grid-column:1;color:#d0d9d4}\n.fi-blatt .fi-kursliste button span{grid-area:1/2/3/3;align-self:center;max-width:76px;color:#c5e0bb;font-size:13px}\n.fi-blatt .fi-kursliste summary{display:flex;align-items:center;min-height:44px;cursor:pointer}\n\n.fi-kalender{margin-top:16px;display:grid;gap:8px}.fi-kalender .btnrow{flex-wrap:wrap}.fi-kalender .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}\n";document.head.appendChild(s);})();
 /* =====================================================================
    SVBSC 0.99.232 · Geburtstag nachtragen (303_geburtstag.sql)
    Albert, 09.12.2026: „Die Anmeldung bitte mit Geburtsdatum ab jetzt machen, dass wir auch wissen, wie alt die Spieler sind.“
@@ -47708,7 +50018,7 @@ if(typeof renderHome === 'function'){ const _rh152 = renderHome; renderHome = fu
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm128css'; s.textContent="/* Beta 0.99.93 · Spieltagsstudio: Kommunikationsassistent. Gehört in die dunkle Fläche des Spieltags (svm127.css), Farben wieder als var(--name, #farbe). */\n.ka-ein{margin:22px 0 0;padding:16px;border-radius:14px;background:var(--sgn2,#0B1A31);border:1px solid var(--sgl,#22345A)}\n.ka-ein h3{margin:0 0 4px;font-family:'Anton',sans-serif;font-weight:400;font-size:26px;text-transform:uppercase;letter-spacing:.01em;color:var(--sgp,#F6F6F2)}\n.ka-ein textarea,.ka-t textarea{display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:11px 12px;border-radius:10px;border:1px solid var(--sgl,#22345A);background:var(--sgn,#041127);color:var(--sgp,#F6F6F2);font:inherit;font-size:16px;line-height:1.4;resize:vertical;min-height:84px}\n.ka-ein .btn,.ka-box .btn{display:inline-flex;align-items:center;gap:8px}\n.ka-ein .btn svg,.ka-t .btn svg{width:16px;height:16px}\n.ka-ein [aria-pressed=\"true\"]{border-color:var(--sgo,#FF8731);color:var(--sgo,#FF8731)}\n.ka-dat{cursor:pointer}\n#kaLos{margin-left:auto;min-width:88px;justify-content:center}\n.ka-liste{display:flex;flex-wrap:wrap;gap:8px}\n.ka-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:7px 12px;border-radius:10px;border:1px solid var(--sgl,#22345A);background:var(--sgn,#041127);color:var(--sgp,#F6F6F2);font:inherit;cursor:pointer;text-align:left;max-width:100%}\n.ka-chip b{font-size:14px;font-weight:600}\n.ka-chip span{font-size:11.5px;color:var(--sgg,#AAB5C8)}\n.ka-weg{list-style:none;display:flex;gap:6px;margin:0 0 14px;padding:0;overflow-x:auto;scrollbar-width:none}\n.ka-weg li button{min-height:44px;padding:0 13px;border-radius:999px;border:1px solid var(--sgl,#22345A);background:transparent;color:var(--sgg,#AAB5C8);font-family:'Barlow Condensed','BarlowC',sans-serif;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;cursor:pointer}\n.ka-weg li.an button{background:var(--sgb,#2F8BEF);border-color:var(--sgb,#2F8BEF);color:var(--sgw,#fff)}\n.ka-weg li button[disabled]{opacity:.4;cursor:default}\n.ka-box{max-width:720px}\n.ka-box select,#kaNeuFeld{width:100%;min-height:44px;padding:0 11px;border-radius:9px;border:1px solid var(--sgl,#22345A);background:var(--sgn2,#0B1A31);color:var(--sgp,#F6F6F2);font:inherit;font-size:15px;box-sizing:border-box}\n.ka-ang{display:grid;gap:8px;margin:4px 0 0}\n.ka-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:6px 8px;align-items:end;padding:8px 10px;border-radius:10px;background:var(--sgn2,#0B1A31);border-left:4px solid var(--sgq,#3E5480)}\n.ka-zeile.pruef{border-left-color:var(--sgo,#FF8731);grid-template-columns:minmax(0,1fr) 44px}\n.ka-zeile label>span{display:block;margin:0 0 4px;font-family:'Barlow Condensed','BarlowC',sans-serif;font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--sgg,#AAB5C8)}\n.ka-q{align-self:center;font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--sgq3,#16294A);color:var(--sgh,#C7D0DF);white-space:nowrap}\n.ka-q.vor{background:var(--sgq4,#1B3A66);color:var(--sgb2,#9CC8FF)}\n.ka-q.warn{background:var(--sgo2,#4A2A12);color:var(--sgo3,#FFB98A)}\n.ka-zeile.pruef .ka-ok{grid-column:1/2;grid-row:2}\n.ka-zeile.pruef .ka-q{grid-column:2/3;grid-row:2;justify-self:end}\n.ka-zeile.pruef .sg-weg{grid-column:2/3;grid-row:1}\n.ka-fragen{padding:12px 12px 2px;border-radius:12px;background:var(--sgn2,#0B1A31);border-left:4px solid var(--sgo,#FF8731)}\n.ka-rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0 0}\n.ka-r{display:flex;flex-direction:column;text-align:left;padding:10px;border-radius:14px;border:1px solid var(--sgl,#22345A);background:var(--sgn2,#0B1A31);color:inherit;font:inherit;cursor:pointer;min-width:0}\n.ka-r.on,.ka-r:hover{border-color:var(--sgb,#2F8BEF)}\n.ka-r b{margin:10px 2px 3px;font-family:'Anton',sans-serif;font-weight:400;font-size:17px;text-transform:uppercase;letter-spacing:.02em;line-height:1.15}\n.ka-warum{margin:0 2px;font-size:12.5px;line-height:1.35;color:var(--sgg,#AAB5C8)}\n.ka-bild[data-fmt=\"story\"]{aspect-ratio:9/16;max-width:320px}\n.ka-bild[data-fmt=\"aushang\"]{aspect-ratio:1080/1527}\n.ka-fmt{margin:0 0 10px}\n.ka-t{position:relative}\n.ka-t textarea{margin:0;font-size:14.5px}\n.ka-t .btn{margin:6px 0 0}\n@media(max-width:480px){.ka-zeile{grid-template-columns:minmax(0,1fr) 44px}.ka-zeile .ka-q{grid-column:1/2;grid-row:2;justify-self:start}.ka-zeile.pruef .ka-q{grid-column:2/3}}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm120css'; s.textContent="/* Beta 0.99.70 · Partner: Reiter in vier Gruppen, darunter die Seiten der Gruppe */\n#panel-sponsoring .s120-grp{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;}\n#panel-sponsoring .s120-tabs{display:flex;gap:6px;flex:1 1 0;min-width:0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding-right:26px!important;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);overflow-x:auto;scrollbar-width:none;padding:2px 0;}\n#panel-sponsoring .s120-tabs::-webkit-scrollbar{display:none;}\n#panel-sponsoring .s120-tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:rgba(148,163,196,.07);color:var(--ink2);font:inherit;font-weight:800;font-size:15px;white-space:nowrap;cursor:pointer;}\n#panel-sponsoring .s120-tabs button.on{background:var(--s120a,#8fc9ec);border-color:var(--s120a,#8fc9ec);color:var(--s120t,#141b47);}\nhtml[data-theme=\"hell\"] #panel-sponsoring .s120-tabs button.on{background:var(--s120ah,#1d2760);border-color:var(--s120ah,#1d2760);color:var(--s120th,#fff);}\n#panel-sponsoring .s120-tabs button:focus-visible,#panel-sponsoring .s120-start:focus-visible{outline:3px solid var(--pa-or,#e8741f);outline-offset:2px;}\n#panel-sponsoring .s120-tabs button[hidden],#panel-sponsoring .spo-seg button[hidden],#panel-sponsoring .spo-seg[hidden]{display:none!important;}\n#panel-sponsoring .s120-start{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--pa-knopf,#b8540c);color:var(--s120w,#fff);font-weight:800;font-size:14.5px;text-decoration:none;white-space:nowrap;}\n#panel-sponsoring .s120-start svg{width:17px;height:17px;}\n/* zweite Reihe: ruhige Textreiter mit Strich, damit die Ebenen klar sind */\n#panel-sponsoring .spo-top.s120 .svt-seg.spo-seg{gap:2px;padding:0;border-bottom:1px solid var(--line);}\n#panel-sponsoring .spo-top.s120 .spo-seg button{min-height:42px;padding:0 13px!important;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--ink3);font-size:14.5px!important;margin-bottom:-1px;}\n#panel-sponsoring .spo-top.s120 .spo-seg button.on{background:none!important;border-color:transparent!important;border-bottom-color:var(--pa-or,#e8741f)!important;color:var(--ink)!important;}\n@media (max-width:560px){ #panel-sponsoring .s120-start span{display:none;} #panel-sponsoring .s120-start{padding:0 13px;} #panel-sponsoring .s120-tabs button{padding:0 13px;font-size:14px;} #panel-sponsoring .s120-grp{gap:8px;} #panel-sponsoring .s120-tabs button[data-kurz]{font-size:0;} #panel-sponsoring .s120-tabs button[data-kurz]::after{content:attr(data-kurz);font-size:14px;} }\n"; document.head.appendChild(s); }catch(e){} })();
-(function(){ try{ const s=document.createElement('style'); s.id='svm107css'; s.textContent="/* 0.99.33: Startseite nach dringend und wichtig (svm107.js) */\n#panel-home > [data-hz-weg]{display:none!important;}\n.hz-k{margin:20px 2px 8px;font-size:12.5px;line-height:1.3;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);}\n.hz-k.ruhig{text-transform:none;letter-spacing:0;font-weight:500;font-size:14.5px;margin:8px 2px 14px;}\n#svHello + .hz-k{margin-top:10px;}\n.hz-anp{display:block;width:100%;min-height:46px;margin:14px 0 18px;padding:10px 14px;border-radius:var(--r-lg,14px);border:1px dashed var(--line);background:none;color:var(--ink2);font:inherit;font-size:14px;text-align:center;cursor:pointer;}\n.hz-anp:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}\n/* Der Wisch-Tipp schiebt die Karte „Neue Meldungen“ kurz zur Seite: Das darf die Seite nicht breiter machen */\n#panel-home > #sc2Home{overflow-x:clip;overflow-clip-margin:14px;}\n/* Die Leitung braucht das Lagebild aus Kader, Training und Radar nicht auf der Startseite */\n#panel-home[data-hz=\"leitung\"] #svBriefBtn{display:none!important;}\n\n/* Beta 0.99.38: Startseite kürzer. Ablage in der To-do-Karte als eine Zeile zum Wischen, erledigte erste Schritte eingeklappt. */\n#panel-home #prioHeute .abl{flex-direction:row;align-items:center;gap:10px;min-width:0;}\n#panel-home #prioHeute .abl-k{margin:0;flex:none;}\n#panel-home #prioHeute .abl-l{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none;padding:2px;}\n#panel-home #prioHeute .abl-l::-webkit-scrollbar{display:none;}\n#panel-home #prioHeute .abl-o{flex:none;min-height:44px;max-width:230px;padding:6px 14px;border-radius:999px;}\n#panel-home #prioHeute .abl-o small,#panel-home #prioHeute .abl-o .abl-ic{display:none;}\n#panel-home #prioHeute .abl-o b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;}\n.o1-liste.o1-kurz li.ok{display:none;}\n.o1-sum{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:10px 0 0;padding:0 12px;border-radius:12px;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;text-align:left;}\n.o1-sum span{font-weight:700;color:var(--ink);}.o1-sum small{margin-left:auto;text-decoration:underline;text-underline-offset:3px;}\n.o1-sum svg{width:18px;height:18px;color:var(--green,#1a8f55);flex:none;}\n\n#hzTrainer{margin:8px 0 16px;border:1px solid var(--line);border-radius:18px;overflow:hidden;color:var(--ink);background:var(--card);}\n#hzTrainer .hz-trkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#102346;color:#fff;padding:18px 20px;border-left:5px solid #68b4ef;}\n#hzTrainer .hz-trkopf p,#hzTrainer h3{margin:0 0 4px;font-size:13px;font-weight:650;line-height:1.4;}\n#hzTrainer .hz-trkopf p{color:#bbd6f4;}\n#hzTrainer h2{margin:0;color:#fff;font-size:clamp(23px,4vw,30px);line-height:1.12;letter-spacing:-.025em;}\n#hzTrainer .hz-termine{display:grid;grid-template-columns:1fr 1fr;}\n#hzTrainer .hz-termine section{display:flex;min-width:0;align-items:flex-start;flex-direction:column;padding:14px 18px 8px;overflow-wrap:anywhere;}\n#hzTrainer .hz-termine section+section{border-left:1px solid var(--line);}\n#hzTrainer h3,#hzTrainer section span{color:var(--ink2);}\n#hzTrainer section strong{font-size:18px;line-height:1.25;}\n#hzTrainer section span{display:block;margin:3px 0;font-size:14px;line-height:1.4;}\n#hzTrainer button{border:0;background:transparent;color:var(--ink);min-height:44px;min-width:44px;text-align:left;font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px;}\n#hzTrainer button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}\n#hzTrainer section button{margin-top:auto;}\n#hzTrainer footer{display:flex;align-items:center;gap:20px;padding:1px 18px;border-top:1px solid var(--line);}\n#hzTrainer .hz-teamwahl{display:flex;gap:7px;} #hzTrainer .hz-teamwahl button{color:#fff;} #hzTrainer .hz-teamwahl [aria-pressed=\"false\"]{color:#c5d2e8;text-decoration:none;}\n#hzTrainer>p,#hzTrainer>button{margin-left:18px;}\n@media(max-width:480px){#hzTrainer .hz-termine{grid-template-columns:1fr;} #hzTrainer .hz-termine section{padding:12px 16px 3px;} #hzTrainer .hz-termine section+section{border-left:0;border-top:1px solid var(--line);} #hzTrainer .hz-trkopf{padding:14px 16px;}}\n\n#hzTrainer .hz-trkopf img{width:54px;height:42px;object-fit:contain;flex:none;}\n#hzTrainer button[data-trziel=\"antwort\"],#hzTrainer button[data-trziel=\"abst\"]{display:inline-flex;align-items:center;margin:8px 0 6px;padding:0 14px;border-radius:10px;background:#244fc8;color:#fff;text-decoration:none;}\n#hzTrainer footer button{text-decoration:none;display:inline-flex;gap:7px;align-items:center;}\n#hzTrainer footer button::after{content:'›';color:var(--ink2);font-size:19px;}\n\n/* Ruhiger Tageskopf, der auch lange Vornamen und größere Systemschrift verträgt. */\n#panel-home #svHello{align-items:center;gap:12px;padding:8px 0 16px;margin:0 0 14px;border-bottom:1px solid var(--line)}\n#panel-home #svHello>div:first-child{min-width:0}\n#panel-home #svHello h2{font:770 clamp(25px,4vw,36px)/1.14 InterV,system-ui,sans-serif;letter-spacing:-.04em;overflow-wrap:anywhere}\n#panel-home #svHello p{margin:8px 0 0;gap:6px 12px;font-size:13px;line-height:1.45}\n#panel-home #svHello .hello-d{font-variant-numeric:tabular-nums}\n#panel-home .hz-k:not(.ruhig){display:flex;align-items:center;gap:9px;letter-spacing:.085em;font-size:12px;margin:22px 0 12px}\n#panel-home .hz-k:not(.ruhig)::before{content:\"\";width:16px;height:3px;border-radius:4px;background:var(--brand2);flex:none}\n\n#svHello .hz-bereiche{flex:1 0 100%;min-width:0;margin-top:3px}\n#svHello .hz-switch{display:flex;gap:4px;padding:4px;background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid var(--line);border-radius:17px}\n#svHello .hz-switch button{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;min-height:46px;min-width:0;border:0;border-radius:13px;background:transparent;color:var(--ink2);font:680 15px/1.3 InterV,system-ui,sans-serif;cursor:pointer}\n#svHello .hz-switch button[aria-pressed=true]{color:white;background:#2254bf}\n#svHello .hz-switch button[data-bereich=gesundheit][aria-pressed=true]{background:#086859}\n#svHello .hz-switch svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n#svHello .hz-bereiche button:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}\n#panel-home[data-bereich=orga]>:is(#p696entry,#fiHome),#panel-home[data-bereich=orga] .hz-fit,\n#panel-home[data-bereich=gesundheit]>:not(#svHello,#p696entry,#fiHome),\n#panel-home .hz-fit [hidden]{display:none!important}\n#panel-home .hz-fit button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;width:100%;margin-top:14px;font:700 16px InterV,system-ui,sans-serif;cursor:pointer}\n#panel-home .hz-fit span{display:block;color:var(--ink2);margin-top:16px}\n@media(max-width:370px){#svHello .hz-switch button{font-size:13px;padding:0;gap:4px}}\n@media(prefers-reduced-motion:no-preference){#svHello .hz-switch button{transition:background .18s,color .18s}}\n\n#panel-home #fiHome.fi-karte{border-radius:20px;padding:clamp(17px,3vw,26px);background:linear-gradient(115deg,#07382f,#0a2329);color:#f4fffb}\n#panel-home #fiHome .fi-tag{color:#86e7c2;font:750 11px/1.6 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase}\n#panel-home #fiHome h3{color:white;font-size:clamp(21px,4vw,27px);letter-spacing:-.03em}\n#panel-home #fiHome p{color:#cee5de;font-size:15px;line-height:1.55}\n#panel-home #fiHome .btn{min-height:46px;background:#a5f2d5;color:#082921;border-color:transparent;border-radius:26px}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm107css'; s.textContent="/* 0.99.33: Startseite nach dringend und wichtig (svm107.js) */\n#panel-home > [data-hz-weg]{display:none!important;}\n.hz-k{margin:20px 2px 8px;font-size:12.5px;line-height:1.3;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2);}\n.hz-k.ruhig{text-transform:none;letter-spacing:0;font-weight:500;font-size:14.5px;margin:8px 2px 14px;}\n#svHello + .hz-k{margin-top:10px;}\n.hz-anp{display:block;width:100%;min-height:46px;margin:14px 0 18px;padding:10px 14px;border-radius:var(--r-lg,14px);border:1px dashed var(--line);background:none;color:var(--ink2);font:inherit;font-size:14px;text-align:center;cursor:pointer;}\n.hz-anp:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}\n/* Der Wisch-Tipp schiebt die Karte „Neue Meldungen“ kurz zur Seite: Das darf die Seite nicht breiter machen */\n#panel-home > #sc2Home{overflow-x:clip;overflow-clip-margin:14px;}\n/* Die Leitung braucht das Lagebild aus Kader, Training und Radar nicht auf der Startseite */\n#panel-home[data-hz=\"leitung\"] #svBriefBtn{display:none!important;}\n\n/* Beta 0.99.38: Startseite kürzer. Ablage in der To-do-Karte als eine Zeile zum Wischen, erledigte erste Schritte eingeklappt. */\n#panel-home #prioHeute .abl{flex-direction:row;align-items:center;gap:10px;min-width:0;}\n#panel-home #prioHeute .abl-k{margin:0;flex:none;}\n#panel-home #prioHeute .abl-l{display:flex;gap:8px;overflow-x:auto;min-width:0;flex:1;scrollbar-width:none;padding:2px;}\n#panel-home #prioHeute .abl-l::-webkit-scrollbar{display:none;}\n#panel-home #prioHeute .abl-o{flex:none;min-height:44px;max-width:230px;padding:6px 14px;border-radius:999px;}\n#panel-home #prioHeute .abl-o small,#panel-home #prioHeute .abl-o .abl-ic{display:none;}\n#panel-home #prioHeute .abl-o b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;}\n.o1-liste.o1-kurz li.ok{display:none;}\n.o1-sum{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:10px 0 0;padding:0 12px;border-radius:12px;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer;text-align:left;}\n.o1-sum span{font-weight:700;color:var(--ink);}.o1-sum small{margin-left:auto;text-decoration:underline;text-underline-offset:3px;}\n.o1-sum svg{width:18px;height:18px;color:var(--green,#1a8f55);flex:none;}\n\n#hzTrainer{margin:8px 0 16px;border:1px solid var(--line);border-radius:18px;overflow:hidden;color:var(--ink);background:var(--card);}\n#hzTrainer .hz-trkopf{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#102346;color:#fff;padding:18px 20px;border-left:5px solid #68b4ef;}\n#hzTrainer .hz-trkopf p,#hzTrainer h3{margin:0 0 4px;font-size:13px;font-weight:650;line-height:1.4;}\n#hzTrainer .hz-trkopf p{color:#bbd6f4;}\n#hzTrainer h2{margin:0;color:#fff;font-size:clamp(23px,4vw,30px);line-height:1.12;letter-spacing:-.025em;}\n#hzTrainer .hz-termine{display:grid;grid-template-columns:1fr 1fr;}\n#hzTrainer .hz-termine section{display:flex;min-width:0;align-items:flex-start;flex-direction:column;padding:14px 18px 8px;overflow-wrap:anywhere;}\n#hzTrainer .hz-termine section+section{border-left:1px solid var(--line);}\n#hzTrainer h3,#hzTrainer section span{color:var(--ink2);}\n#hzTrainer section strong{font-size:18px;line-height:1.25;}\n#hzTrainer section span{display:block;margin:3px 0;font-size:14px;line-height:1.4;}\n#hzTrainer button{border:0;background:transparent;color:var(--ink);min-height:44px;min-width:44px;text-align:left;font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:6px 0;text-decoration:underline;text-underline-offset:3px;}\n#hzTrainer button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}\n#hzTrainer section button{margin-top:auto;}\n#hzTrainer footer{display:flex;align-items:center;gap:20px;padding:1px 18px;border-top:1px solid var(--line);}\n#hzTrainer .hz-teamwahl{display:flex;gap:7px;} #hzTrainer .hz-teamwahl button{color:#fff;} #hzTrainer .hz-teamwahl [aria-pressed=\"false\"]{color:#c5d2e8;text-decoration:none;}\n#hzTrainer>p,#hzTrainer>button{margin-left:18px;}\n@media(max-width:480px){#hzTrainer .hz-termine{grid-template-columns:1fr;} #hzTrainer .hz-termine section{padding:12px 16px 3px;} #hzTrainer .hz-termine section+section{border-left:0;border-top:1px solid var(--line);} #hzTrainer .hz-trkopf{padding:14px 16px;}}\n\n#hzTrainer .hz-trkopf img{width:54px;height:42px;object-fit:contain;flex:none;}\n#hzTrainer button[data-trziel=\"antwort\"],#hzTrainer button[data-trziel=\"abst\"]{display:inline-flex;align-items:center;margin:8px 0 6px;padding:0 14px;border-radius:10px;background:#244fc8;color:#fff;text-decoration:none;}\n#hzTrainer footer button{text-decoration:none;display:inline-flex;gap:7px;align-items:center;}\n#hzTrainer footer button::after{content:'›';color:var(--ink2);font-size:19px;}\n\n/* Die echte Tribüne bleibt im oberen Bilddrittel. Bei langen Namen wächst nur der Satzspiegel. */\n@font-face{font-family:Heim;src:url('./fonts/barlowc-800.woff2') format('woff2');font-weight:800;font-display:swap}\n#panel-home #svHello{display:flex;flex-wrap:wrap;align-items:center;gap:0;padding:0;margin:0 0 16px}\n#panel-home #svHello>div:first-child{\n  flex:1 0 100%;min-width:0;box-sizing:border-box;isolation:isolate;position:relative;\n  background:#081628;color:white;border-radius:16px;overflow:hidden;padding:clamp(92px,24vw,180px) 20px 17px\n}\n#svHello>div:first-child::before{content:'';position:absolute;inset:0;z-index:-1;\n  background:linear-gradient(0deg,rgba(4,10,16,.91),rgba(4,10,16,.15) 48%,transparent 73%),linear-gradient(90deg,rgba(4,10,16,.48),transparent 63%),\n  var(--heim-bild,url('./partner/heim-wolken.webp')) 58% 40%/cover no-repeat}\n#svHello .sv-wetter{position:absolute;top:0;left:0;display:grid;align-items:center;padding:0 20px;min-height:44px;color:white;font:500 11px InterV,system-ui;text-decoration:none;text-shadow:0 1px 5px #000,0 0 3px #000}\n#svHello[data-heim=herbst]>div:first-child::before{background-position:center,center,60% 70%}\n#panel-home #svHello h2{margin:0;color:white;font:600 16px/1.3 InterV,system-ui,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}\n#panel-home #svHello h2 span{display:block;color:white!important;-webkit-text-fill-color:white;background:none;font:800 clamp(44px,12vw,68px)/1.04 Heim,system-ui,sans-serif;letter-spacing:-.018em}\n#panel-home #svHello p{display:flex;align-items:center;flex-wrap:wrap;margin:11px 0 0;gap:6px 12px;color:#e3edf8;font-size:13px;line-height:1.45}\n#panel-home #svHello .hello-d{font-variant-numeric:tabular-nums}\n#panel-home #svHello .rolechip{background:none;color:#fff;border:0;padding:0}\n#panel-home #svHello .online:not(:empty){margin:6px 0 0}\n#panel-home #svHello .online:empty{display:none}\n#panel-home .hz-k:not(.ruhig){display:flex;align-items:center;letter-spacing:-.035em;font:740 20px/1.25 InterV,system-ui,sans-serif;color:var(--ink);text-transform:none;margin:23px 0 11px}\n#svHello .hz-bereiche{flex:1 0 100%;min-width:0;margin-top:3px}\n#svHello .hz-switch{display:flex;position:relative;gap:0;border-bottom:1px solid var(--line)}\n#svHello .hz-switch::after{content:'';position:absolute;bottom:-1px;width:50%;height:3px;background:#fc873b;border-radius:2px;pointer-events:none}\n#panel-home[data-bereich=gesundheit] .hz-switch::after{transform:translateX(100%);background:#28b891}\n#svHello .hz-switch button{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;min-height:51px;min-width:0;border:0;border-radius:0;background:transparent;color:var(--ink2);font:600 15px/1.3 InterV,system-ui,sans-serif;cursor:pointer}\n#svHello .hz-switch button[aria-pressed=true]{color:var(--ink);font-weight:780}\n@media(prefers-reduced-motion:no-preference){#svHello .hz-switch::after{transition:transform .26s cubic-bezier(.2,.8,.2,1),background .2s}}\n#svHello .hz-switch svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n#svHello .hz-bereiche button:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}\n#panel-home[data-bereich=orga]>:is(#p696entry,#fiHome),#panel-home[data-bereich=orga] .hz-fit,\n#panel-home[data-bereich=gesundheit]>:not(#svHello,#p696entry,#fiHome,.hz-sync,.hz-gear),\n#panel-home .hz-fit [hidden]{display:none!important}\n#panel-home .hz-fit button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;width:100%;margin-top:14px;font:700 16px InterV,system-ui,sans-serif;cursor:pointer}\n#panel-home .hz-fit span{display:block;color:var(--ink2);margin-top:16px}\n@media(max-width:370px){#svHello .hz-switch button{font-size:13px;padding:0;gap:4px}}\n@media(prefers-reduced-motion:no-preference){#svHello .hz-switch button{transition:background .18s,color .18s}}\n\n#panel-home #fiHome.fi-karte{border-radius:20px;padding:clamp(17px,3vw,26px);background:linear-gradient(115deg,#07382f,#0a2329);color:#f4fffb}\n#panel-home #fiHome .fi-tag{color:#86e7c2;font:750 11px/1.6 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase}\n#panel-home #fiHome h3{color:white;font-size:clamp(21px,4vw,27px);letter-spacing:-.03em}\n#panel-home #fiHome p{color:#cee5de;font-size:15px;line-height:1.55}\n#panel-home #fiHome .btn{min-height:46px;background:#a5f2d5;color:#082921;border-color:transparent;border-radius:26px}\n#panel-home #fiHome.fi-karte .btn[data-fi-an]{background:#99f2cd!important;color:#052b22!important;box-shadow:none!important;border:none!important;border-radius:12px!important;padding:0 20px}\n#panel-home #fiHome.fi-karte h3{font:800 clamp(25px,5vw,32px)/1.12 Heim,system-ui,sans-serif!important;letter-spacing:0!important;margin:6px 0 10px}\n#panel-home.hz-player .hz-switch::after{transform:translateX(100%)}\n#panel-home.hz-player[data-bereich=gesundheit] .hz-switch::after{transform:none}\n#panel-home[data-bereich=orga] .hz-week,.hz-photo:empty,.hz-week [role=status]:empty{display:none}\n.hz-week{margin:18px 0;padding:0 4px 18px;border-bottom:1px solid var(--line)}\n.hz-week h3{font:740 21px/1.2 InterV,system-ui;letter-spacing:-.035em;margin:0}\n#panel-home .hz-week p,#panel-home #svHello .hz-photo-dialog p{color:var(--ink);font:450 15px/1.5 InterV,system-ui;display:block;margin:10px 0}\n.hz-week small{display:block;color:var(--ink2);line-height:1.55}\n.hz-actions,.hz-bars{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}\n.hz-actions button,.hz-photo>button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 13px;font:650 14px InterV,system-ui}\n.hz-actions button:first-child{background:#96efcf;color:#092c29}\n.hz-actions button:disabled{opacity:.55}\n.hz-photo>button{border:0;color:var(--ink2);padding-left:4px}\n.hz-week strong{display:block;font:800 48px/1.2 Heim,system-ui}\n.hz-bars{flex-wrap:nowrap;gap:3px}\n.hz-bars button{display:flex;align-items:center;justify-content:end;flex-direction:column;flex:1;min-width:0;padding:0 0 5px;height:120px;gap:8px;background:transparent;color:var(--ink2);border:0;cursor:pointer}\n.hz-bars i{width:60%;max-width:42px;border-radius:6px;background:var(--ink3);min-height:1px}\n.hz-bars button[aria-pressed=true] i{background:#26bd95}\n.hz-week input,.hz-week select,.hz-photo-dialog input{display:block;box-sizing:border-box;width:100%;margin:7px 0;min-height:44px;font-size:16px}\n.hz-photo-dialog{background:var(--bg,#111826);color:var(--ink);width:min(90vw,400px);padding:22px;border:1px solid var(--line);border-radius:20px;box-sizing:border-box}\n.hz-photo-dialog::backdrop{background:#030918aa}\n.hz-photo-dialog img,.hz-portrait{width:96px;height:96px;border-radius:50%;object-fit:cover}\n#panel-home #svHello .hz-photo-dialog h2{color:var(--ink);font-size:23px}\n#svHello .hz-portrait{position:absolute;top:14px;right:14px;width:58px;height:58px;border:2px solid white}\n.hz-score{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}\n.hz-score [data-goal]{cursor:pointer;padding:0 6px 0 0;min-height:44px;background:none;border:0;color:var(--ink);font:650 14px InterV,system-ui;text-decoration:underline;text-underline-offset:4px}\n.hz-progress{width:clamp(84px,24vw,110px);aspect-ratio:1;display:grid;place-items:center}\n.hz-progress>*{grid-area:1/1}\n.hz-progress svg{width:100%;transform:rotate(-90deg);fill:none;stroke:var(--line);stroke-width:9}\n.hz-progress circle+circle{stroke:#27bc96}\n.hz-progress b{font:800 21px InterV,system-ui;color:var(--ink);letter-spacing:-.04em}\n.hz-bars i.gap{height:12px!important;background:none!important;border:1px dashed var(--ink3)}\n.hz-bars button[aria-pressed=true]{color:var(--ink);font-weight:800;text-decoration:underline;text-underline-offset:4px}\n#panel-home[data-bereich=orga] .hz-day{display:none}\n.hz-day{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n.hz-day button{flex:1 1 132px;display:grid;grid-template-columns:1fr auto;min-width:0;gap:4px 8px;align-items:center;text-align:left;padding:12px 14px;border:none;border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);cursor:pointer}\n.hz-day button::after{content:'›';grid-column:2;grid-row:1/3;font-size:23px}\n.hz-day small{font:550 12px/1.35 InterV,system-ui;color:var(--ink2)}\n.hz-day b{font:720 15px/1.3 InterV,system-ui;overflow-wrap:anywhere}\n.hz-week .hz-remember{display:flex;gap:10px;align-items:center;min-height:48px}\n.hz-week .hz-remember input{width:20px;min-height:20px;flex-shrink:0}\n.hz-week>[data-goal]{background:none;color:var(--ink);border:0;padding:0;min-height:44px;text-decoration:underline;cursor:pointer}\n\n#panel-home:not([data-bereich=gesundheit]) .hz-studio{display:none}\n#panel-home .hz-studio{position:relative;isolation:isolate;width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#16191a;color:#fff;border:0;border-radius:22px;box-shadow:none;padding:18px 42% 18px 18px;margin:16px 0 0;gap:4px;font:500 14px/1.35 InterV,system-ui;cursor:pointer;white-space:normal;overflow-wrap:anywhere;overflow:hidden;container-type:inline-size}\n#panel-home .hz-studio small{font:600 14px/1.3 InterV,system-ui;color:inherit}\n#panel-home .hz-studio strong{font:660 clamp(19px,14cqi,32px)/1.15 InterV,system-ui;letter-spacing:-.045em;color:inherit}\n#panel-home .hz-studio span{color:inherit;font-weight:450}\n#panel-home .hz-studio span[hidden]{display:none}\n#panel-home .hz-studio b{font:600 15px/1.2 InterV,system-ui;margin-top:10px;background:#d6e8cd;color:#10271f;padding:11px 16px;border-radius:24px}\n#panel-home .hz-studio i{position:absolute;inset:0;pointer-events:none;z-index:-1}\n#panel-home .hz-studio i img{width:100%!important;height:100%!important;max-width:none!important;object-fit:cover;object-position:72% 54%;border-radius:0}\n#panel-home .hz-studio i:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,9,10,.74),rgba(5,9,10,.5) 45%,transparent 73%)}\n@media(min-width:650px){#panel-home .hz-studio{min-height:clamp(200px,28vw,330px);justify-content:center;padding-left:34px}#panel-home .hz-studio i img{object-fit:contain;object-position:right center}}\n\n#panel-home.hz-hat-studio>#fiHome,#panel-home:not([data-bereich=gesundheit])>.hz-sync{display:none!important}\n#panel-home .hz-sync{margin:12px 0;color:var(--ink)}\n#panel-home .hz-sync summary{min-height:44px;line-height:44px;font:600 16px/44px InterV,system-ui;cursor:pointer}\n#panel-home .hz-studio[hidden]{display:none}\n\n.hz-sync .hz-auto:not([hidden]){display:flex;align-items:center;gap:12px;min-height:48px;font-size:14px;line-height:1.4;padding:8px 0}\n.hz-sync .hz-auto input{width:22px;height:22px;flex-shrink:0;accent-color:#779f83}\n\n#panel-home:not([data-bereich=gesundheit])>.hz-gear{display:none!important}\n#panel-home .hz-gear{background:#16191a;color:#f6f7f4;border-radius:22px;margin:14px 0;overflow:hidden;font:450 15px/1.45 InterV,system-ui}\n.hz-gear summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:22px 40% 22px 18px;background:#16191a;cursor:pointer;list-style:none}\n.hz-gear summary::-webkit-details-marker{display:none}\n.hz-gear summary strong{font:670 clamp(22px,6vw,36px)/1.12 InterV,system-ui;letter-spacing:-.045em}\n.hz-gear summary small{font-size:14px}\n.hz-gear summary b,.hz-shop .hz-kaufen{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#c5dfbc;color:#142d23;border-radius:14px;padding:0 12px;font-size:14px;margin-top:8px;text-decoration:none}\n.hz-gear[open] summary b{display:none}\n.hz-shop{padding:0 20px 20px;max-width:620px;margin:auto}\n.hz-shop h3{margin:22px 0 4px;font:620 19px/1.25 InterV,system-ui;letter-spacing:-.025em;color:inherit}\n.hz-shop p{color:#d2d8d5;margin:6px 0 12px;text-wrap:pretty}\n.hz-shop ol{padding-left:22px}\n.hz-shop li::marker{color:#c5dfbc;font-weight:650}\n.hz-shop a,.hz-shop button{display:inline-flex;align-items:center;min-height:44px;font:600 15px/1.35 InterV,system-ui;color:#c5dfbc;overflow-wrap:anywhere;text-underline-offset:4px}\n.hz-shop button{background:#28322d;border:0;border-radius:12px;padding:10px;cursor:pointer;user-select:text}\n.hz-shop li{margin-bottom:16px}\n@media(min-width:650px){.hz-gear summary{padding:48px 45% 48px 34px}}\n\n.hz-shop [data-beitritt] button{width:100%;justify-content:center;letter-spacing:.025em;min-height:52px;margin:6px 0;font-variant-numeric:tabular-nums}\n.hz-shop .hz-kaufen{display:flex;margin:14px 0 10px}\n.hz-gear summary{box-sizing:border-box;position:relative;isolation:isolate;justify-content:center;aspect-ratio:3/1;background:#101115;color:#fff}\n.hz-gear summary::before{content:'';position:absolute;inset:0;z-index:-1;background:url('partner/equipment.webp') center 40%/cover no-repeat}\n@media(max-width:460px){\n .hz-gear summary{padding:16px 0 14px 14px;aspect-ratio:auto}\n .hz-gear summary::before{background-position:right top;background-size:96% auto;mask-image:linear-gradient(to top,transparent,#000 24%),linear-gradient(to right,transparent 4%,#000 38%);mask-composite:intersect}\n .hz-gear summary strong{font-size:clamp(20px,5.6vw,25px)}\n .hz-gear summary b{margin-top:16px}\n}\n@media(max-width:355px){.hz-gear summary::before{background-size:87% auto}.hz-gear summary span{font-size:14px}}\n@media(max-width:460px){.hz-gear[open] summary{min-height:39vw}}\n\n.hz-intro{position:fixed;inset:0;z-index:2147483646;background:#617d69;color:#fff;display:grid;place-content:center;justify-items:center;gap:clamp(20px,4vh,36px);text-align:center;font:450 15px/1.45 InterV,system-ui;--diameter:min(59vw,45vh,252px)}\n.hz-orbit{background:#617d69;position:absolute;top:50%;left:50%;transform:translate(-50.92%,-46.15%);width:var(--diameter);aspect-ratio:1}\n.hz-intro>span{position:absolute;top:calc(50% + var(--diameter)*.40 + min(3vh,28px));left:0;right:0}\n.hz-iris{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid white;box-sizing:border-box;pointer-events:none}\n.hz-orbit img{clip-path:inset(2%);position:absolute;width:100%;height:auto;inset:0;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%,91% 34%,22% 26%;mask-size:100% 100%,91% 34%,22% 26%;-webkit-mask-position:0 0,100% 81%,51% 47%;mask-position:0 0,100% 81%,51% 47%;filter:grayscale(1) brightness(.66) contrast(3.2);mix-blend-mode:screen}\n.hz-intro b{font-weight:620;font-size:19px;letter-spacing:-.03em}\n\n@media(prefers-reduced-motion:no-preference){.hz-bars i{animation:hzReveal .35s ease-out;transform-origin:bottom}}\n@keyframes hzReveal{from{transform:translateY(5px) scale(.96);opacity:.4}}\n@media(prefers-reduced-motion:reduce){.hz-intro{animation:none}}\n#panel-home .hz-form{padding:16px;background:#1c2623;color:#f2f6ef;border-radius:20px;margin-block:12px;min-width:0;font:400 15px/1.4 system-ui;text-align:left}\n#panel-home .hz-form h3{font:600 18px/1.25 system-ui;margin:0 0 12px;color:inherit}\n#panel-home .hz-form [role=group],.hz-bars{display:flex;gap:6px}\n#panel-home .hz-form button{font:500 15px system-ui;color:inherit;background:#303e39;border:none;border-radius:14px;min-height:44px;padding:4px;flex:1}\n#panel-home .hz-form button[aria-pressed=true]{color:#10271f;background:#d6e8cd}\n#panel-home .hz-form>small{display:block;color:#cad8ce;margin:18px 0 8px}\n#panel-home .hz-form .hz-metrics button{font-variant-numeric:tabular-nums}\n#panel-home .hz-form .hz-night:not(:empty){margin-top:12px}\n#panel-home .hz-form p{margin:12px 0 0;color:inherit;font:inherit}\n.hz-form p:empty,.hz-night:empty{display:none}\n.hz-night strong{display:block;font:550 36px/1.3 system-ui;font-variant-numeric:tabular-nums}\n#panel-home .hz-form .hz-bars{gap:0;overflow-x:auto}\n#panel-home .hz-form .hz-bars button{min-width:44px;background:transparent;color:#dae6df;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;flex:1;height:94px;gap:6px;font-size:12px}\n.hz-bars i{flex:none;width:56%;background:#789188;border-radius:6px;max-height:72px}\n.hz-bars button[aria-pressed=true] i{background:#d6e8cd}\n#panel-home .hz-form .hz-bars button[aria-pressed=true]{color:white;font-weight:700;text-decoration:underline;text-underline-offset:3px}\n.hz-insight{margin-top:12px}\n.hz-night small{display:block;color:#cad8ce;margin-top:8px}\n\n#panel-home .hz-morning:not([hidden]){display:flex;align-items:center;gap:12px;min-height:44px;font:400 14px/1.35 system-ui;color:#d6e8cd;margin-top:12px}\n#panel-home .hz-morning input{width:21px;height:21px;flex:none;accent-color:#c7dfbb}\n\n#panel-home:not([data-bereich=gesundheit]) .hz-kurs{display:none}\n#panel-home .hz-kurs{display:block;width:100%;min-height:48px;margin:4px 0 8px;padding:12px 14px;background:#26312e;color:#c7dfbb;border:0;border-radius:15px;box-shadow:none;font:600 14px/1.4 InterV,system-ui;white-space:normal;cursor:pointer}\n\n/* Kurzer Einstieg, danach nur die Angebote. */\n#panel-home:has(.hz-form:is([data-view=start],[data-view=grund],[data-view=werte])) :is(.hz-studio,.hz-kurs,.hz-fit,#p696entry,#fiHome,.hz-gear),\n#panel-home:has(.hz-form:not([data-view=werte])) .hz-sync,\n#panel-home .hz-form:not([data-view=werte])>:not(header,article),\n#panel-home .hz-form:is([data-view=menü],[data-view=werte]) article,\n#panel-home .hz-form:is([data-view=start],[data-view=grund]) header,\n#panel-home .hz-form article [hidden]{display:none!important}\n#panel-home .hz-form article{text-align:center;padding:clamp(18px,5vh,48px) 0 8px}\n#panel-home .hz-form article h3{font-size:clamp(22px,6vw,29px);letter-spacing:-.04em;margin-bottom:26px;outline:none}\n#panel-home .hz-form article [role=group]{max-width:370px;margin:auto}\n#panel-home .hz-form article button span{display:grid;width:min(26vw,112px);margin:0 auto 13px}\n#panel-home .hz-form article canvas{grid-area:1/1;display:block;width:100%;height:auto}\n#panel-home .hz-form article canvas+canvas{opacity:0}\n#panel-home .hz-form article button:is(:active,.hz-picked,:focus-visible) canvas+canvas{opacity:1}\n@media(hover:hover) and (pointer:fine){\n #panel-home .hz-form article button:hover canvas+canvas{opacity:1}\n}\n#panel-home .hz-form article [role=group] button,#panel-home .hz-form .hz-pass,#panel-home .hz-form header button{background:none}\n#panel-home .hz-form .hz-pass{margin-top:24px;color:#bed0c6;font-size:14px}\n#panel-home .hz-form article section{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:430px;margin:auto}\n#panel-home .hz-form article section button{flex:none;padding:10px 16px;border-radius:22px}\n#panel-home .hz-form header{display:flex;justify-content:space-between}\n#panel-home .hz-form header button{font-size:14px;color:#c3d9ca}\n#panel-home .hz-form[data-view=menü]{margin:0;padding:0;background:none;color:var(--ink)}\n#panel-home .hz-form[data-view=menü] header button{color:inherit}\n#panel-home .hz-form[data-view=menü] header button:first-child{text-align:left}\n#panel-home .hz-form[data-view=menü] header button:last-child{text-align:right}\n@media(prefers-reduced-motion:no-preference){\n .hz-form article:not([hidden]),.hz-form article section:not([hidden]){animation:hzWelcome .25s ease-out}\n .hz-form article canvas+canvas{transition:opacity .13s ease-out}\n .hz-form article .hz-picked span{animation:hzFace .28s ease-out}\n}\n@keyframes hzFace{50%{transform:scale(1.07) rotate(4deg)}}\n@keyframes hzWelcome{from{opacity:0;transform:translateY(7px)}}\n\n#panel-home #svHello{position:relative}\n#panel-home .hz-form[data-view=menü] header{position:absolute;top:8px;right:82px;z-index:2}\n#panel-home .hz-form[data-view=menü] header button:first-child{display:none}\n#panel-home .hz-form[data-view=menü] header button:last-child{padding:0 13px;background:#101917d9;color:white;border-radius:22px;font-size:13px}\n#panel-home #svHello:not(:has(.hz-portrait)) .hz-form[data-view=menü] header{right:10px}\n\n/* Gesundheit: gemeinsamer Bildrand und identische Aktionsflächen. */\n#panel-home .hz-studio{--hz-ink:#c5e0bb}\n#panel-home .hz-gear summary{--hz-ink:#ffabc9}\n#panel-home #p696entry.p696-entry{\n --hz-ink:#d6ff41;--laufakzent:var(--hz-ink);\n background:linear-gradient(95deg,#071019df,#09101b77 46%,transparent 80%),url('project696/media/winterstart.webp') center 28%/cover!important;\n box-shadow:none!important;align-content:center;gap:4px\n}\n#panel-home #p696entry.p696-entry::before{display:none}\n#panel-home #p696entry.p696-entry .p696-entry-content{width:100%}\n#panel-home #p696entry.p696-entry:has(.p696-entry-social:not(:empty)){\n background:linear-gradient(95deg,#06111cec,transparent),linear-gradient(transparent 100px,#10191f 250px),url('project696/media/winterstart.webp') center top/100% auto no-repeat #10191f!important\n}\n#panel-home :is(.hz-studio,.hz-gear summary,#p696entry.p696-entry){\n box-sizing:border-box;min-height:clamp(168px,24vw,280px);border:0!important;border-left:4px solid var(--hz-ink)!important;\n border-radius:20px;aspect-ratio:auto;padding:16px clamp(14px,3vw,32px);overflow:hidden;justify-content:center\n}\n#panel-home :is(.hz-studio,.hz-gear summary,#p696entry.p696-entry)::after{\n content:'';display:block;position:absolute;bottom:0;left:0;width:38%;height:3px;background:var(--hz-ink);pointer-events:none;transform-origin:left\n}\n#panel-home :is(.hz-studio,.hz-gear summary,#p696entry .p696-entry-content)>small{\n color:var(--hz-ink)!important;font:750 12px/1.35 InterV,system-ui!important;text-transform:uppercase;letter-spacing:.13em!important\n}\n#panel-home :is(.hz-studio,.hz-gear summary,#p696entry .p696-entry-content)>:is(strong,h3){\n font:400 clamp(23px,6.4vw,36px)/1.14 Anton,Impact,system-ui!important;letter-spacing:.005em!important;\n color:white!important;text-transform:uppercase;margin:0!important;max-width:76%;text-wrap:balance\n}\n#panel-home :is(.hz-studio,.hz-gear summary)>span{font:500 14px/1.3 InterV,system-ui;max-width:65%}\n#panel-home :is(.hz-studio,.hz-gear:not([open]) summary,#p696entry.p696-entry)>:is(b,.primary){\n display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;width:min(192px,100%);min-height:46px;\n padding:6px 14px;border:0;border-radius:11px;color:#12181b;background:var(--hz-ink);\n font:700 14px/1.2 InterV,system-ui;margin:10px 0 0;text-transform:none;letter-spacing:normal\n}\n#panel-home :is(.hz-studio,.hz-gear summary,#p696entry.p696-entry)>:is(b,.primary)::after{content:'→';padding-left:6px;font:600 19px/1 system-ui}\n#panel-home #p696entry.p696-entry{justify-content:flex-start;margin:14px 0;padding-inline:clamp(14px,3vw,32px)!important}\n#panel-home #p696entry.p696-entry .p696-entry-content>small{display:block;margin-bottom:4px}\n#panel-home .hz-gear summary:before{background-size:cover}\n#panel-home .hz-gear summary>span{max-width:100%;font-size:clamp(12px,3.55vw,14px);text-shadow:0 1px 5px #000,0 0 3px #000}\n@media(prefers-reduced-motion:no-preference){\n #panel-home :is(.hz-studio,.hz-gear summary,#p696entry.p696-entry)::after{animation:hzEdge .55s ease-out both}\n @keyframes hzEdge{from{transform:scaleX(0)}}\n}\n\n@media(max-width:370px){\n #panel-home .hz-gear summary:before{\n  background-image:linear-gradient(90deg,#090e17d1,#09101b99 43%,transparent 67%),url('partner/equipment.webp');\n  background-position:center,30% 40%\n }\n}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm92css'; s.textContent="/* Beta 0.99.4 · Fragen mit Ja und Nein */\n.fr-karte{border:1px solid rgba(91,155,255,.45)!important;margin-bottom:14px}\n.fr-h{margin:0 0 10px;font-size:17px}\n.fr-liste{display:flex;flex-direction:column;gap:10px}\n.fr-z{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.08));transition:box-shadow .3s,background .3s}\n.fr-z.fr-hin{box-shadow:0 0 0 2px var(--brand,#2f6bff)}\n.fr-tx{display:flex;flex-direction:column;gap:2px;min-width:0}\n.fr-tx span,.fr-tx small{color:var(--ink3);font-size:13.5px;overflow-wrap:anywhere}\n.fr-akt{display:flex;gap:8px;flex:none}\n.fr-akt .btn{min-height:44px;white-space:nowrap}\n.fr-akt .btn[disabled]{opacity:.5}\n@media (max-width:640px){.fr-z{grid-template-columns:1fr}.fr-akt .btn{flex:1}}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm80css'; s.textContent="/* ===== Beta 0.82 · Rollen und Bereiche ===== */\n.r80-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));}\n.rolecard.r80{display:flex;flex-direction:column;gap:2px;}\n.r80-dl{margin:4px 0 10px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px;line-height:1.4;}\n.r80-dl dt{color:var(--ink3);font-weight:700;font-size:11px;letter-spacing:.03em;text-transform:uppercase;padding-top:1px;white-space:nowrap;}\n.r80-dl dd{margin:0;color:var(--ink2);}\n.r80-alles{margin:4px 0 10px;font-size:13px;color:var(--ink2);font-weight:650;}\n.r80-note{margin:-4px 0 10px;}\n.svr-gh{margin:10px 0 0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);}\n.svr-gh:first-child{margin-top:0;}\n.svr-auf{margin-top:12px;}\n.svr-auf h3{margin:0;font-size:15px;}\n.svr-auf .note{margin:4px 0 10px;}\n.svr-auf-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;}\n.svr-auf-b{font:inherit;text-align:left;display:flex;flex-direction:column;gap:3px;padding:10px 12px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);color:inherit;cursor:pointer;}\n.svr-auf-b b{font-size:13.5px;}\n.svr-auf-b span{font-size:13px;color:var(--ink3);}\n.svr-auf-b.on{border-color:var(--brand2);background:rgba(91,155,255,.10);}\n.svr-auf-b.on b::after{content:' ✓';color:var(--ok);}\n.svr-auf-b:disabled{opacity:.55;}\n.svr-vt tr.svr-vg th{padding-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);text-align:left;}\n/* Schalter „an“ auch im hellen Design grün (die helle Fassung färbte an und aus gleich grau) */\nhtml[data-theme=\"hell\"] .svr-sw.on,.svr-sw.on{background:#16a34a;}\n/* 0.83 · Funktionen je Bereich */\n.svr-fs{margin-top:12px;}\n.svr-fs h3{margin:0 0 6px;font-size:15px;}\n.svr-fl{display:flex;flex-wrap:wrap;gap:6px;}\n.svr-fchip{display:inline-flex;gap:6px;align-items:baseline;padding:5px 10px;border-radius:999px;background:rgba(91,155,255,.12);font-size:13px;}\n.svr-kopf{align-items:flex-start;}\n.svr-stand{font-size:13px!important;color:var(--ink3)!important;}\n.svr-stand.an{color:var(--ink2)!important;font-weight:600;}\n.svr-fk{flex:none;min-height:44px;max-width:46%;font:inherit;font-size:14px;font-weight:650;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;}\n.svr-row.abw .svr-fk{border-color:var(--brand2);}\n.svr-kopf .svr-rt b::after{content:none!important;}\n.svr-ab{font-style:normal;font-size:11px;font-weight:700;color:var(--ink3);margin-left:4px;}\ndetails.svr-auf{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;}\ndetails.svr-auf summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;}\ndetails.svr-auf summary::-webkit-details-marker{display:none;}\ndetails.svr-auf summary h3::before{content:'▸ ';color:var(--ink3);}\ndetails.svr-auf[open] summary h3::before{content:'▾ ';}\n.r80-edit{margin-top:auto;align-self:flex-start;min-height:44px;}\n.r80-rl{display:flex;flex-direction:column;gap:8px;margin-top:12px;}\n/* 0.83 · Mannschaft */\n.s81-sort{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;}\n.s81-sort span{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin-right:4px;}\n.s81-sort button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.s81-sort button.on{background:var(--brand);border-color:var(--brand);color:#fff;}   /* 0.99.38: --brand2 ist im dunklen Modus hell, weiße Schrift darauf hatte nur 2,8 : 1 */\n.s81-inj{white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle;}\n.k1-leiste{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px;}\n.s81-feste .adm-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;}\n.s81-l{display:flex;flex-direction:column;gap:6px;margin-top:12px;}\n.s81-l.vorbei{opacity:.7;}\n.s81-ev{font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.04);cursor:pointer;}\n.s81-d{display:flex;flex-direction:column;min-width:78px;font-size:13px;}\n.s81-d small,.s81-t small{color:var(--ink3);font-size:12.5px;}\n.s81-t{display:flex;flex-direction:column;flex:1;min-width:0;}\n.s81-h{margin:16px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}\n.q50-del{margin-left:auto;}\n.q50-del.sure{color:#b42318;border-color:#b42318;}\n/* 0.83 · Mini-Apps */\n.ma-karte{margin-top:12px;}\n.ma-kopf{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}\n.ma-kopf h3{margin:0;font-size:16px;}\n.ma-tage{display:flex;flex-direction:column;gap:10px;margin-top:10px;}\n.ma-tag{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}\n.ma-tk{display:flex;flex-direction:column;gap:2px;font-size:13.5px;}\n.ma-tk span{color:var(--ink2);}\n.ma-zahlen{display:flex;flex-wrap:wrap;gap:6px;}\n.ma-zahlen span{font-size:13px;font-weight:650;padding:3px 9px;border-radius:999px;}\n.ma-zahlen .offen{background:rgba(234,88,12,.12);color:#c2410c;}\n.ma-zahlen .ok{background:rgba(22,163,74,.12);color:#15803d;}\n.ma-auf{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:14px;}\n.ma-auf span{color:var(--ink2);font-size:13px;}\n.ma-auf.offen span{color:#c2410c;font-weight:650;}\n.ma-filter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;}\n.ma-filter button{font:inherit;font-size:13px;font-weight:650;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}\n.ma-filter button.on{background:var(--brand2);border-color:var(--brand2);color:#fff;}\n\n.ma-kl{display:flex;flex-direction:column;}\n.ma-mehr{margin-top:10px;}\n.ma-such{margin-bottom:8px;}\n.ma-k{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2);}\n.ma-k small{display:block;color:var(--ink3);font-size:12.5px;}\n.ma-kt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;}\n/* 0.99.74: am Handy stehen die Marken unter dem Namen, damit Name und Verein nicht in zwei Zeilen brechen */\n.ma-k>div:first-child{min-width:0;} .ma-k b{overflow-wrap:anywhere;}\n@media (max-width:560px){ .ma-k{flex-direction:column;align-items:flex-start;gap:5px;} .ma-kt{justify-content:flex-start;} }\n.ma-p,.ma-g{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;}\n.ma-p{background:rgba(91,155,255,.14);}\n.ma-g{background:rgba(148,163,196,.18);}\n.svr-sw.sure{outline:3px solid #f59e0b;outline-offset:2px;}\n@media (max-width:560px){ .svr-kopf{flex-wrap:wrap;} .svr-kopf .svr-fk{max-width:none;width:100%;order:3;} }\n/* 0.84 · Einladen mit Funktionen */\n.r80-invf{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;}\n.r80-invf .r80-spielertermine{display:flex;align-items:center;gap:8px;min-height:44px}\n.invauf[hidden],.svr-inv[hidden]{display:none!important}\n.r80-invh{margin:-4px 0 0;font-size:13px;color:var(--ink2);}\n.r80-invl{display:flex;flex-direction:column;gap:10px;}\n.r80-invz{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center;}\n.r80-invs{display:grid;grid-template-columns:1fr minmax(140px,200px);gap:8px;}\n.r80-invz select{min-height:44px;width:100%;}\n.r80-invz .iconbtn{width:44px;height:44px;}\n.r80-invadd{align-self:flex-start;min-height:44px;}\n@media (max-width:560px){ .r80-invs{grid-template-columns:1fr;gap:6px;} .r80-invz{padding:8px;border:1px solid var(--line);border-radius:12px;} }\n/* 0.84 · Funktionen in der Team-Liste: eigene Zeile über die ganze Breite */\n.urow .r80-hid{display:none!important;}\n.urow > .r80-uf{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;}\n.urow > .r80-uf span{font-size:12px;font-weight:650;line-height:1.35;padding:3px 9px;border-radius:999px;background:rgba(91,155,255,.14);color:var(--ink);word-break:normal;overflow-wrap:break-word;max-width:100%;}\n.r80-fb{min-height:44px;gap:6px;font-size:13px;}\n.r80-fb svg{width:16px;height:16px;}\n/* 0.85 · Funktionsrollen */\n.r80-invfr{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:12px;background:rgba(91,155,255,.12);color:var(--ink);font-size:13px;}\n\n.r80-teilwahl {margin:.7rem 0;padding:.2rem .75rem;border:1px solid var(--line,#b6bbc5);border-radius:8px}\n.r80-teilwahl summary {display:list-item;box-sizing:border-box;min-height:44px;cursor:pointer;font-weight:650;padding:.65rem 0}\n.r80-teilwahl details {margin:.1rem 0 .1rem .5rem}\n.r80-teilwahl label {display:flex;align-items:center;gap:.6rem;min-height:44px;margin:0}\n.r80-teilwahl input[type=checkbox] {width:1.2rem;height:1.2rem;flex:0 0 auto}\n\n.spo-einzel .btn[aria-pressed=true] {background:var(--blau,#174782);color:#fff}\n.spo-einzel ~ #spoB #bcBestand {display:none}\n"; document.head.appendChild(s); }catch(e){} })();
 (function(){ try{ const s=document.createElement('style'); s.id='svm71css'; s.textContent="/* Beta 0.76 · Termine für Abteilungen, Mithelfen, Werbebild, Rückmeldungen. Ruhig: flache Flächen, eine Akzentfarbe, Tipp-Ziele 44 */\n.kal-hg{display:inline-block;align-self:flex-start;width:fit-content;margin-top:6px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--brand2);background:var(--brandSoft);border-radius:99px;padding:3px 9px}\n.kal-hg.ich{color:var(--ink2);background:var(--surface2)}\n.kal-f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}\n.kal-f2>.field,.kal-f2>label{min-width:0}\n.kal-f2 .kal-sicht>div{flex-wrap:wrap}\n.kal-f2 .kal-w{grid-column:1/-1}\n@media (max-width:520px){.kal-f2{grid-template-columns:minmax(0,1fr)}}\n.kal-gast{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}\n.kal-gast:empty{display:none}\n.kal-gp{display:inline-flex;align-items:center;gap:2px;padding:0 2px 0 12px;min-height:36px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font-size:14px}\n.kal-gp button{all:unset;position:relative;cursor:pointer;width:44px;height:44px;margin:-4px -4px -4px 0;display:grid;place-items:center;color:var(--ink3)}\n.kal-gp button svg{width:14px;height:14px}\n.kal-gl{display:flex;flex-direction:column;gap:4px;margin-top:6px}\n.kal-gz{all:unset;position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--surface2);font-size:15px}\n.kal-gz svg{width:16px;height:16px;color:var(--brand2)}\n.kal-ag{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface2)}\n.kal-ag summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px;padding:12px 14px;min-height:44px;justify-content:center}\n.kal-ag summary::-webkit-details-marker{display:none}\n.kal-ag summary small{color:var(--ink2);font-size:13px}\n.kal-am{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px}\n.kal-zeile{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}\n.kal-zeile select,.kal-zeile input{flex:1 1 200px;min-height:44px}\n.kal-zeile .btn{min-height:44px}\n.kal-helf{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:12px}\n.kal-hs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}\n.kal-hs:last-child{border-bottom:0}\n.kal-hs>div{display:flex;flex-direction:column;gap:2px;min-width:0}\n.kal-hs span{font-size:14.5px}\n.kal-hs small{font-size:13px;color:var(--ink2)}\n.kal-hs .btn{min-height:44px;flex:0 0 auto}\n\n/* Werbebild */\n.wb{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}\n@media (max-width:700px){.wb{grid-template-columns:1fr}}\n.wb-vor{background:var(--surface2);border-radius:14px;padding:10px;display:grid;place-items:center}\n.wb-vor canvas{width:100%;height:auto;max-height:38vh;object-fit:contain;border-radius:6px;display:block}\n.wb-ein{display:flex;flex-direction:column;gap:12px;min-width:0}\n.wb-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n.wb-seg button{all:unset;position:relative;cursor:pointer;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:10px;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--surface2)}\n.wb-seg button b{font-size:14.5px}\n.wb-seg button small{font-size:12px;color:var(--ink2)}\n.wb-seg button[aria-pressed=\"true\"]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}\n.wb-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}\n.wb-f{all:unset;position:relative;cursor:pointer;box-sizing:border-box;aspect-ratio:9/16;max-height:110px;border-radius:8px;overflow:hidden;border:2px solid transparent;background:var(--surface2);display:grid;place-items:center;font-size:12.5px;color:var(--ink2);text-align:center}\n.wb-f img{width:100%;height:100%;object-fit:cover;display:block}\n.wb-f.on{border-color:var(--brand)}\n.wb-eig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}\n.wb-eig svg{width:20px;height:20px}\n.wb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}\n\n/* Rückmeldungen */\n.rm-seg{margin:12px 0}\n.rm-zahl{font-style:normal;font-size:12px;font-weight:700;background:var(--brand);color:#fff;border-radius:99px;padding:1px 7px;margin-left:4px}\n.rm-art{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}\n.rm-z{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--surface2)}\n.rm-z p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}\n.rm-k{display:flex;align-items:center;gap:8px;flex-wrap:wrap}\n.rm-k small{color:var(--ink2);font-size:13px;margin-left:auto}\n.rm-st{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--ink2)}\n.rm-st.s-neu{background:var(--brandSoft);color:var(--brand2)}\n.rm-st.s-umgesetzt{background:rgba(34,197,94,.16);color:#16a34a}\n.rm-ant{background:var(--brandSoft);border-radius:8px;padding:8px 10px}\n.rm-meta{display:block;margin-top:6px;color:var(--ink3);font-size:12.5px}\n.rm-bear{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}\n.rm-bear select{min-height:44px;flex:0 0 auto}\n.rm-bear input{min-height:44px;flex:1 1 180px}\n.rm-bear .btn{min-height:44px}\n.rm-badge[hidden]{display:none!important}\n\n/* 0.76 Prüfstraße Bedienung */\nhtml body:not(#_).kal-an main{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}\n.kal-sicht .kal-chip,.wb-chips .kal-chip,.rm-art .kal-chip{min-height:44px}\n.rm-seg button{min-height:44px}\n.kal-sieht{margin:10px 0 0;font-size:14px;color:var(--ink2)}\n.kal-shin{margin:0 0 8px}\n.kal-zeile input,.kal-zeile select,.rm-bear input,.rm-bear select{box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;padding:0 12px;font:inherit;font-size:16px}\n.kal-ag summary{position:relative;padding-right:40px}\n.kal-ag summary::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;border:solid var(--ink3);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}\n.kal-ag[open] summary::after{transform:translateY(-30%) rotate(-135deg)}\n#moreSheet .rm-sheet{background:var(--surface2)!important;border:1px solid var(--line)!important;box-shadow:none!important;background-image:none!important}\n"; document.head.appendChild(s); }catch(e){} })();
@@ -53522,7 +55832,7 @@ function snLeitungT(m){ let jugend = true; try{ jugend = (svtM(m).art || 'jugend
 function snSichtT(k, m){ return k === 'bereich' ? 'Trainerteam und ' + snLeitungT(m) : SN_SICHT[k][0]; }
 function snZeile(n, m){
   return `<div class="sn-n sn-${snE(n.sicht)}" data-sn="${snE(n.id)}"><p>${snE(n.text).replace(/\n/g, '<br>')}</p>
-    <div class="sn-fuss"><span class="sn-tag">${snE(snSichtT(n.sicht, n.mannschaft || m))}</span><span class="sn-tag ${n.bleibt ? 'sn-bl' : ''}">${n.bleibt ? 'Bleibt beim Spieler' : 'Nur dieses Team'}</span>
+    <div class="sn-fuss"><span class="sn-tag">${snE(snSichtT(n.sicht, n.mannschaft || m))}</span><span class="sn-tag ${n.bleibt ? 'sn-bl' : ''}">${n.sicht==='ich'?'Privat':n.bleibt ? (n.spieler?'Bleibt beim Spieler':'Bleibt beim Team') : 'Nur dieses Team'}</span>
       <span class="sn-von">${snE(n.meine ? 'Du' : n.von)} · ${snDat(n.am)}${n.mannschaft && n.mannschaft !== m ? ' · ' + snE((() => { try{ return svtM(n.mannschaft).kurz; }catch(e){ return n.mannschaft; } })()) : ''}</span>
       ${n.meine ? `<button type="button" class="btn sm ghost" data-sn-ed="${snE(n.id)}">Ändern</button><button type="button" class="btn sm ghost" data-sn-weg="${snE(n.id)}">Löschen</button>` : ''}</div></div>`;
 }
@@ -53532,7 +55842,7 @@ function snFormHtml(m, team, n){
     <textarea id="snText" rows="3" maxlength="2000" placeholder="${team ? 'Notiz zur Mannschaft' : 'Stärken, woran er arbeitet, was das Trainerteam wissen sollte'}">${n ? snE(n.text) : ''}</textarea>
     <div class="sn-wahl" role="radiogroup" aria-label="Wer sieht die Notiz">${Object.keys(SN_SICHT).map(k => `<button type="button" role="radio" aria-checked="${s === k}" class="${s === k ? 'on' : ''}" data-sn-s="${k}">${snE(snSichtT(k, m))}</button>`).join('')}</div>
     <p class="note" id="snHin">${snE(s === 'bereich' ? 'Sieht das Trainerteam und die ' + snLeitungT(m) + '.' : SN_SICHT[s][1])}</p>
-    <label class="svt-cb sn-cb"><input type="checkbox" id="snBleibt" ${b ? 'checked' : ''}> <span>${team ? 'Auch künftige Trainer dieser Mannschaft sehen die Notiz' : 'Bleibt beim Spieler, auch für künftige Trainer'}</span></label>
+    <label class="svt-cb sn-cb" ${s==='ich'?'hidden':''}><input type="checkbox" id="snBleibt" ${b ? 'checked' : ''}> <span>${team ? 'Auch künftige Trainer dieser Mannschaft sehen die Notiz' : 'Bleibt beim Spieler, auch für künftige Trainer'}</span></label>
     <div class="btnrow"><button type="button" class="btn sm" id="snOk">${n ? 'Änderung speichern' : 'Notiz speichern'}</button>${n ? '<button type="button" class="btn sm ghost" id="snAb">Abbrechen</button>' : ''}</div></div>`;
 }
 async function snZeichnen(B, m, sid, ed){
@@ -53543,15 +55853,16 @@ async function snZeichnen(B, m, sid, ed){
   B.innerHTML = `<h4 class="svt-h4">Notizen${sid ? '' : ' zur Mannschaft'}</h4>
     ${d.schreiben || edN ? snFormHtml(m, !sid, edN) : ''}
     <div class="sn-liste">${L.map(n => snZeile(n, m)).join('') || `<p class="note">${d.schreiben ? 'Noch keine Notizen.' : 'Für dich sind hier keine Notizen freigegeben.'}</p>`}</div>
-    <p class="note sn-recht">Spieler und Eltern sehen Notizen nie. Notizen ans Trainerteam lesen auch die Admins der Abteilung, „Nur ich“ bleibt bei dir. Bitte sachlich bleiben und nichts zur Gesundheit notieren.</p>`;
+    <p class="note sn-recht">Spieler und Eltern sehen Notizen nie. „Nur ich“ bleibt bei dir. Bitte sachlich bleiben und nichts zur Gesundheit notieren.</p>`;
+  if(sid&&!ed)jqStart(B,m,sid);
   const F = B.querySelector('.sn-form');
   if(F){ let s = edN ? edN.sicht : SN.sicht;
     F.querySelectorAll('[data-sn-s]').forEach(k => k.onclick = () => { s = k.dataset.snS; F.querySelectorAll('[data-sn-s]').forEach(x => { x.classList.toggle('on', x === k); x.setAttribute('aria-checked', x === k); });
-      F.querySelector('#snHin').textContent = s === 'bereich' ? 'Sieht das Trainerteam und die ' + snLeitungT(m) + '.' : SN_SICHT[s][1]; });
+      F.querySelector('.sn-cb').hidden=s==='ich'; F.querySelector('#snHin').textContent = s === 'bereich' ? 'Sieht das Trainerteam und die ' + snLeitungT(m) + '.' : SN_SICHT[s][1]; });
     const ab = F.querySelector('#snAb'); if(ab) ab.onclick = () => snZeichnen(B, m, sid);
     F.querySelector('#snOk').onclick = async () => { const t = F.querySelector('#snText').value.trim(), bl = F.querySelector('#snBleibt').checked;
       if(!t){ kToast('Die Notiz ist leer.'); return; }
-      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:bl, text:t } });
+      try{ await svtRpc('notiz_setzen', { p:{ id:edN ? edN.id : null, mannschaft:m, spieler:sid || null, sicht:s, bleibt:s!=="ich"&&bl, text:t } });
         if(!edN){ SN.sicht = s; SN.bleibt = bl; } kToast('Notiz gespeichert'); snZeichnen(B, m, sid); }catch(e){ kToast(String(e.message || e)); } }; }
   B.querySelectorAll('[data-sn-ed]').forEach(k => k.onclick = () => snZeichnen(B, m, sid, k.dataset.snEd));
   B.querySelectorAll('[data-sn-weg]').forEach(k => k.onclick = async () => { if(k.dataset.sicher !== '1'){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; return; }
@@ -53570,17 +55881,380 @@ if(typeof svtSpielerModal === 'function'){ const _sm157 = svtSpielerModal; svtSp
 if(typeof svtBody === 'function'){ const _sb157 = svtBody; svtBody = function(){ const r = _sb157.apply(this, arguments);
     Promise.resolve(r).then(() => { try{ const P = document.getElementById('panel-teams'); if(!P || P.querySelector('#snTeamB') || !SVT.team || (SVT.view && SVT.view !== 'kader')) return;
       const z = P.querySelector('#svtB') || P; z.insertAdjacentHTML('afterbegin', `<div class="sn-kopf"><button type="button" class="btn sm ghost" id="snTeamB">Notizen zur Mannschaft</button></div>`);
-      P.querySelector('#snTeamB').onclick = snTeamBlatt; }catch(e){} });
+      P.querySelector('#snTeamB').onclick = snTeamBlatt; jqStart(z,SVT.team,null); }catch(e){} });
     return r; }; }
 
-(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n";document.head.appendChild(s);})();
+const JQ_FRAGEN={
+ ball:'Wie nimmt das Kind den Ball für die nächste Aktion mit?',
+ blick:'Erkennt es vor der Ballannahme freie Räume und Mitspieler?',
+ duell:'Wie löst es ein Eins gegen eins mit oder ohne Ball?',
+ frei:'Bietet es sich nach dem Abspiel wieder an?',
+ team:'Wie unterstützt es andere nach einem Ballverlust?',
+ lernen:'Probiert es eine besprochene Lösung im Spiel aus?'
+};
+const JQ_TEXT={staerke:'Stärke mit konkreter Spielszene',rolle:'Welche Aufgabe und Position hatte das Kind?',stimme:'Was möchtest du als Nächstes lernen? Falls offen, Gespräch einplanen.',ziel:'Ein nächster Schritt im Training',versuch:'Welche Rolle probiert ihr wann aus? Woran erkennt ihr, ob sie passt?'};
+const JQ_TEMPO=Object.freeze({offen:'Nicht beobachtet',passend:'Wie vereinbart',dosiert:'Bewusst reduziert',wechselnd:'Wechselnd'});
+const JQ_STUFEN={offen:'Noch nicht beobachtet',begleitet:'Mit Hinweis',selbst:'Selbstständig',druck:'Auch unter Gegnerdruck'};
+async function jqStart(host,m,sid,previousView){
+ if(svtM(m)?.art!=='jugend')return;
+ const root=document.createElement('section');root.className='jq-profil';host.prepend(root);
+ const uid=SVU.id;
+ const valid=()=>root.isConnected&&SVU?.id===uid&&SVT.team===m;
+ async function render(bogen){
+ const d=await svtRpc('jq_profil',{p_m:m,p_s:sid,p_bogen:bogen||null});
+ if(!valid())return;
+ const q=x=>'Q'+Math.ceil(Number(x.slice(5,7))/3)+' '+x.slice(0,4);
+ const title=q(d.quartal)+' · bis '+snDat(d.bis);
+ if(!sid){
+ if(!d.trainer)return;
+ const left=Math.max(1,Math.ceil(((Date.parse(d.bis)-Date.parse(d.heute))/86400000+1)/7)||1);
+ const completed=Number.isInteger(d.wochenstand)&&d.wochenstand>=0?d.wochenstand:null;
+ const monday=Date.parse(d.heute)-((new Date(d.heute).getUTCDay()+6)%7)*86400000;
+ const weeks=1+Math.floor((Date.parse(d.bis)-monday)/604800000);
+ const target=completed===null?Math.ceil(d.offen/left):Math.ceil((d.offen+completed)/weeks);
+ const week=Math.max(0,target-(completed||0));
+ const rows=d.liste||[];
+ const resume=previousView?.uid===uid&&previousView.m===m&&previousView.q===d.quartal;
+ const deferred=new Set(resume?rows.filter(x=>previousView.deferred.has(x.id)).map(x=>x.id):[]);
+ let focus=resume?previousView.focus:'ball';
+ const topics={ball:'Erster Kontakt',blick:'Orientierung',duell:'Eins gegen eins',frei:'Anbieten',team:'Zusammenspiel',lernen:'Hinweise umsetzen'};
+ const days=Math.max(1,Math.floor((Date.parse(d.bis)-Date.parse(d.heute))/86400000)+1);
+ root.innerHTML='<details class="jq-plan"><summary>Entwicklung · '+d.offen+' offen · '+title+'</summary><div></div></details>';
+ const plan=root.querySelector('.jq-plan'),list=root.querySelector('.jq-plan>div');
+ plan.open=!!(resume&&previousView.open);
+ root.jqRefresh=()=>{
+  if(!valid())return;
+  const state={uid,m,q:d.quartal,deferred,focus,open:plan.open,cue:!!plan.querySelector(".jq-fokus")?.open};
+  root.remove();return jqStart(host,m,null,state);
+ };
+ if(d.offen){
+  const cue=document.createElement('details');cue.className='jq-fokus';
+  cue.innerHTML='<summary>Worauf achte ich heute?</summary><label>Schwerpunkt<select>'+
+    Object.entries(topics).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+
+    '</select></label><p></p><p></p><small>Beobachte eine konkrete Szene. Ein einzelner Versuch reicht für die Quartalsbewertung nicht aus.</small>';
+  const select=cue.querySelector('select');
+  const update=()=>{
+   if(!valid())return;
+   focus=select.value;
+   const [field,goal]=cue.querySelectorAll('p');
+   field.textContent='Feld · '+jqFragen(m,'feld')[focus];
+   goal.textContent='Tor · '+jqFragen(m,'tor')[focus];
+  };
+  select.value=focus;select.onchange=update;
+  cue.open=!!(resume&&previousView.cue);
+  list.before(cue);update();
+ }
+ function show(){
+  const todo=rows.filter(x=>!deferred.has(x.id));
+  const later=rows.filter(x=>deferred.has(x.id));
+  const row=(x,wait=false)=>'<div class="jq-person"><button type="button" data-id="'+snE(x.id)+'">'+snE(x.name)+'</button>'+
+   '<button type="button" data-move="'+snE(x.id)+'" aria-label="'+snE(x.name)+(wait?' wieder einplanen':' später beobachten')+'">'+(wait?'Zurück':'Später')+'</button></div>';
+  const n=Math.min(week,todo.length);
+  list.innerHTML=!d.offen?'<p>Du hast alle Bögen für dieses Quartal ausgefüllt.</p>':
+   (completed===null?'':'<p class="jq-wochenstand">Diese Woche · '+completed+' von '+target+' geplanten Bögen ausgefüllt</p>')+
+   '<p role="status">'+(!week?'Wochenziel erreicht. Die übrigen Bögen bleiben zugänglich.':n?(completed===null?(days<=7?'Bis Quartalsende beobachten · ':'In den nächsten sieben Tagen beobachten · '):'Diese Woche noch beobachten · ')+n:'Heute ist niemand mehr eingeplant.')+'</p>'+
+   '<p>Jede Trainerperson bewertet selbst. Zu wenig gesehen? „Später“ lässt den Bogen offen und gilt nur in dieser Ansicht.</p>'+
+   todo.slice(0,n).map(x=>row(x)).join('')+
+   (todo.length>n?'<details><summary>Danach · '+(todo.length-n)+'</summary>'+todo.slice(n).map(x=>row(x)).join('')+'</details>':'')+
+   (later.length?'<h4>Noch beobachten · '+later.length+'</h4>'+later.map(x=>row(x,true)).join(''):'');
+ }
+ show();
+ list.onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn||!valid())return;
+  if(btn.dataset.id){svtSpielerModal(btn.dataset.id);return}
+  const x=rows.find(x=>String(x.id)===btn.dataset.move);
+  if(!x)return;
+  if(deferred.has(x.id))deferred.delete(x.id);else deferred.add(x.id);
+  show();
+  const next=list.querySelector(':scope > .jq-person [data-id]');
+  next?.focus({preventScroll:true});
+ };
+ return;
+ }
+ const attendance=()=>{
+  const t=d.training;
+  if(!t||![t.erfasst,t.dabei].every(n=>Number.isSafeInteger(n)&&n>=0)||t.dabei>t.erfasst)return '';
+  const total=Number.isSafeInteger(t.termine)&&t.termine>=t.erfasst?t.termine:null;
+  const breakdown=[t.spaet,t.abwesend].every(n=>Number.isSafeInteger(n)&&n>=0)&&t.spaet<=t.dabei&&t.abwesend+t.dabei===t.erfasst;
+  const missing=total===null?null:total-t.erfasst;
+  const graph=total&&breakdown?'<div class="jq-anteile" aria-hidden="true">'+[t.dabei,t.abwesend,missing].map((n,i)=>n?'<i data-art="'+i+'" style="flex:'+n+'"></i>':'').join('')+'</div>':'';
+  return '<section class="jq-teilnahme"><strong>Training im Quartal</strong>'+graph+'<p>'+
+   (t.erfasst?t.dabei+' von '+t.erfasst+' erfassten Terminen dabei':total===0?'Keine Teamtrainings bis heute':'Noch keine Teilnahme erfasst')+'</p>'+
+   (breakdown&&t.erfasst?'<small>Davon '+t.spaet+' verspätet dabei · '+t.abwesend+' abwesend</small>':'')+
+   (missing?'<p>'+missing+(missing===1?' Teamtermin ohne Eintrag':' Teamtermine ohne Eintrag')+' für diesen Spieler. Das zählt nicht als Abwesenheit.</p>':'')+'</section>';
+ };
+ const current=d.verlauf.find(x=>x.meins&&x.team===m&&x.bogen.quartal===d.quartal)?.bogen;
+ const ab=['a','b'].includes(m);
+ const select=(k,t,opts)=>'<label>'+t+'<select required name="'+k+'"><option value="">Bitte auswählen</option>'+Object.entries(opts).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select></label>';
+ const extra=ab?select('typ','Rolle',{feld:'Feld',tor:'Tor'})+select('kontext','Wo beobachtet?',{training:'Training',spiel:'Spiel',beides:'Training und Spiel'})+select('szenen','Grundlage',{eins:'Eine Szene',mehrere:'Mehrere Szenen'})+select('intensitaet','Wie hat der Spieler das vereinbarte Tempo umgesetzt?',JQ_TEMPO):'';
+ const field=(k,label)=>'<label>'+label+(JQ_FRAGEN[k]?'<select required name="'+k+'"><option value="">Bitte auswählen</option>'+Object.entries(JQ_STUFEN).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>':'<textarea required maxlength="300" rows="2" name="'+k+'"></textarea>')+'</label>';
+ root.innerHTML='<h3>'+(m==='a'?'U19 · Verantwortung im Spiel':m==='b'?'U17 · Eigene Lösungen finden':'Entwicklung')+'</h3>'+
+ attendance()+jqVergleich(d,m)+(d.trainer?'<details><summary>'+title+' · '+(current?'Bearbeiten':'Ausfüllen')+'</summary><p>Aktuelle Einschätzungen anderer Trainer siehst du erst nach deiner eigenen. Für Trainerteam und Jugendleitung, auch nach einem Teamwechsel. Keine Gesundheitsdaten. Private Notizen bleiben getrennt.</p><form autocomplete="off">'+extra+Object.entries({...jqFragen(m,current?.typ),...JQ_TEXT}).map(x=>field(...x)).join('')+'<button>Quartalsbogen speichern</button><p role="status"></p></form></details>':'')+
+ d.verlauf.map(({bogen:b,von,am,team:bTeam})=>'<details><summary>'+q(b.quartal)+' · '+snE(von)+' · '+snDat(am)+'</summary>'+(b.typ?'<p>'+snE(bTeam.toUpperCase())+' · '+(b.typ==='tor'?'Tor':'Feld')+' · '+snE(({spiel:'Spiel',training:'Training',beides:'Training und Spiel'})[b.kontext]||'')+' · Tempo '+snE(JQ_TEMPO[b.intensitaet]||JQ_TEMPO.offen)+'</p>':'')+Object.entries({...JQ_TEXT,...jqFragen(bTeam,b.typ)}).map(([k,t])=>'<p><small>'+t+'</small><br>'+snE(JQ_FRAGEN[k]?JQ_STUFEN[b[k]]:b[k])+'</p>').join('')+'</details>').join('');
+ jqZettel(root,m,sid,d,valid);
+ const form=root.querySelector('form');if(!form)return;
+ const advice=document.createElement('aside');
+ advice.setAttribute('aria-live','polite');
+ form.elements.namedItem('versuch').parentElement.before(advice);
+ const suggest=()=>{
+   const value=k=>form.elements.namedItem(k).value;
+   const safe=k=>['selbst','druck'].includes(value(k));
+   if(ab)for(const [k,t] of Object.entries(jqFragen(m,value('typ'))))form.elements.namedItem(k).parentElement.firstChild.textContent=t;
+   if(ab&&(!value('typ')||value('szenen')!=='mehrere')){
+     advice.textContent='Beobachte die bisherige Rolle in mehreren Szenen. Frag den Spieler, welche Aufgabe er ausprobieren möchte.';
+     return;
+   }
+   const hint=value('typ')==='tor'?'Ändert die Höhe der Abwehrlinie. Von wo kann der Torwart einen Rückpass sicher annehmen und weiterspielen?':safe('blick')&&safe('frei')?'Im Zentrum ausprobieren. Findet der Spieler vor dem Zuspiel eine offene Seite und danach eine Anschlussaktion?':
+     safe('duell')&&safe('ball')?'Auf dem Flügel ausprobieren. Wann entscheidet sich der Spieler für ein Dribbling, wann für den Pass?':
+     safe('team')&&safe('blick')?'Im Spielaufbau ausprobieren. Erkennt das Kind nach Ballgewinn eine freie Anspielstation?':
+     'Zwei Rollen im kleinen Spiel tauschen. Wo bietet sich der Spieler öfter an und welche Aufgabe macht ihm Spaß?';
+   advice.textContent='Idee für zwei kurze Spielrunden. '+hint+' Frag danach, was sich leichter angefühlt hat.';
+ };
+ form.addEventListener('change',suggest);
+ if(current)for(const e of form.elements)if(e.name)e.value=current[e.name]||'';
+ suggest();
+ form.onsubmit=async e=>{
+ e.preventDefault();if(!valid())return;
+ const btn=form.querySelector('button');btn.disabled=true;
+ try{
+ await render({...Object.fromEntries(new FormData(form)),quartal:d.quartal});
+ if(!valid())return;
+ kToast('Quartalsbogen gespeichert');
+ const old=document.querySelector('#panel-teams .jq-profil:has(.jq-plan)');
+ old?.jqRefresh?.();
+ }catch{btn.disabled=false;form.querySelector('[role=status]').textContent='Nicht gespeichert. Prüfe alle Felder, das Quartal und deine Verbindung.'}
+ };
+ }
+ try{await render()}catch{if(valid())root.textContent='Entwicklungsbogen derzeit nicht verfügbar.'}
+}
+
+function jqFragen(m,typ){
+ if(typ==='tor')return {
+  ball:'Wird der Rückpass in freien Raum mitgenommen?',
+  blick:'Wird vor dem Rückpass geprüft, wo Druck entsteht?',
+  duell:'Wird im Eins gegen eins der Winkel rechtzeitig verkürzt?',
+  frei:'Bietet sich der Torwart in einem offenen Passwinkel an?',
+  team:m==='a'?'Wie wird die letzte Linie bei Ballverlust organisiert?':'Wie wird ein freier Mitspieler angesprochen?',
+  lernen:'Wird die Ausgangsposition nach einem Hinweis angepasst?'};
+ if(m==='a')return {
+  ball:'Bereitet der erste Kontakt die nächste Aktion unter Druck vor?',
+  blick:'Wird vor der Annahme eine zweite Passoption erkannt?',
+  duell:'Passt die Wahl zwischen Stellen, Verzögern und Zugriff zur Absicherung?',
+  frei:'Entsteht nach dem Pass ein neuer Winkel für den dritten Spieler?',
+  team:'Wird nach Ballverlust abgesichert oder gemeinsam nachgesetzt?',
+  lernen:'Gelingt der vereinbarte Rollenwechsel bei verändertem Gegnerdruck?'};
+ if(m==='b')return {
+  ball:'Führt der erste Kontakt aus dem Druck?',
+  blick:'Schaut der Spieler vor dem Zuspiel in den freien Raum?',
+  duell:'Erkennt er, wann er ins Dribbling gehen oder abspielen kann?',
+  frei:'Zeigt er sich nach dem Abspiel wieder?',
+  team:'Hilft er nach Ballverlust dem nächsten Mitspieler?',
+  lernen:'Probiert er den besprochenen Lösungsweg in der nächsten Szene?'};
+ return JQ_FRAGEN;
+}
+function jqVergleich(d,m){
+ const own=d.verlauf.filter(x=>x.meins&&x.team===m&&x.bogen?.quartal<=d.quartal)
+  .sort((x,y)=>y.bogen.quartal.localeCompare(x.bogen.quartal));
+ const a=own[0]?.bogen;
+ if(!['a','b'].includes(m)||!['tor','feld'].includes(a?.typ)||!['spiel','training','beides'].includes(a.kontext))return '';
+ const same=x=>x.team===m&&x.bogen?.typ===a.typ&&x.bogen.kontext===a.kontext&&x.bogen.szenen==='mehrere';
+ const b=own.find(x=>same(x)&&x.bogen.quartal<a.quartal)?.bogen;
+ const names={ball:'Erster Kontakt',blick:'Orientierung',duell:'Duell',frei:'Anbieten',team:'Zusammenspiel',lernen:'Umsetzung'};
+ const keys=Object.keys(names),seen=v=>['begleitet','selbst','druck'].includes(v);
+ const several=a.szenen==='mehrere';
+ const compared=keys.filter(k=>several&&b&&seen(a[k])&&seen(b[k]));
+ const other=d.verlauf.filter(x=>!x.meins&&same(x)&&x.bogen.quartal===a.quartal);
+ const different=keys.filter(k=>several&&seen(a[k])&&other.some(x=>seen(x.bogen[k])&&x.bogen[k]!==a[k]));
+ const questions=jqFragen(m,a.typ);
+ const context={spiel:'Spiel',training:'Training',beides:'Training und Spiel'}[a.kontext];
+ const period=q=>'Q'+Math.ceil(Number(q.slice(5,7))/3)+' '+snE(q.slice(0,4));
+ // The last coaching goal may be newer than the last comparable rating.
+ const pending=a.quartal<d.quartal;
+ const previous=own.find(x=>x.bogen.quartal<d.quartal)?.bogen;
+ const question=m==='a'?'Welche Entscheidung hast du in der Szene getroffen? Was würdest du heute anders machen?':'Wann hat es zuletzt geklappt? Was hat dir dabei geholfen?';
+ const roleTrial=previous?.versuch&&d.trainer===true?'<details class="jq-rolle"><summary>Positionsversuch nachbesprechen</summary>'+
+  '<dl>'+[['Ausgangsrolle',previous.rolle],['Geplant in '+period(previous.quartal),previous.versuch],
+   ['Lernwunsch damals',previous.stimme],['Beobachtet in '+period(d.quartal),pending?null:a.rolle],
+   ['Lernwunsch heute',pending?null:a.stimme]].filter(([,v])=>v).map(([label,v])=>'<dt>'+label+'</dt><dd>'+snE(v)+'</dd>').join('')+'</dl>'+
+  '<p>'+(m==='a'?'Welche Aufgabe hat dir mehr Möglichkeiten eröffnet? Beschreib eine Situation, in der du dich anders entschieden hast.':'Wo bist du leichter ins Spiel gekommen? Zeig mir eine Szene, die dir Spaß gemacht hat.')+'</p>'+
+  (pending?'<small>Halte bei der Rolle fest, was ihr tatsächlich ausprobiert habt. Falls der Versuch noch offen ist, vermerke das dort.</small>':'')+'</details>':'';
+ const check=previous?.ziel&&d.trainer===true?'<section class="jq-zielblick"><small>Dein Ziel aus '+period(previous.quartal)+'</small>'+
+  '<strong>'+snE(previous.ziel)+'</strong>'+
+  (pending?'<p>Dein Bogen für '+period(d.quartal)+' ist noch offen. Beobachte das Ziel in mehreren Szenen.</p>':
+   '<p>Dein Bogen für '+period(d.quartal)+' liegt vor. Besprecht gemeinsam, was sich verändert hat.</p>')+
+  '<details><summary>Frage für das Gespräch</summary><p>'+question+'</p></details>'+roleTrial+'</section>':'';
+ // Only the signed-in coach's own observations in comparable settings.
+ const history=own.filter(same).filter((x,i,all)=>all.findIndex(y=>y.bogen.quartal===x.bogen.quartal)===i).reverse();
+ const tempoRows=history.filter(({bogen})=>['passend','dosiert','wechselnd'].includes(bogen.intensitaet));
+ const tempo=d.trainer===true&&tempoRows.length>=2?'<details class="jq-tempo"><summary>Vereinbartes Tempo im Verlauf</summary>'+
+  '<p>Deine Beobachtungen · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+
+  '<ol>'+tempoRows.map(({bogen:v})=>'<li><time>'+period(v.quartal)+'</time><span>'+JQ_TEMPO[v.intensitaet]+'</span></li>').join('')+'</ol>'+
+  '<small>Bewusst reduziertes Tempo ist keine Abwertung. Nur Quartale mit mehreren beobachteten Szenen sind aufgeführt.</small>'+
+  '<p>'+(m==='a'?'Frag nach einer Szene, in der der Spieler sein Tempo selbst gesteuert hat. Woran hat er die Entscheidung festgemacht?':'Frag den Spieler, wann er das abgesprochene Tempo gut halten konnte. Was hat ihm dabei geholfen?')+'</p></details>':'';
+ const tracks=keys.map(k=>{
+  const entries=history.filter(x=>seen(x.bogen[k]));
+  if(entries.length<2)return '';
+  const lines=entries.map(({bogen:v})=>'<li><time>'+period(v.quartal)+'</time><span>'+JQ_STUFEN[v[k]]+'</span></li>').join('');
+  return '<details><summary>'+names[k]+'</summary><p>'+snE(questions[k])+'</p><ol>'+lines+'</ol></details>';
+ }).join('');
+ const timeline=tracks&&history.length>2?'<details class="jq-lang"><summary>Verlauf nach Bereich</summary><p>Deine Beobachtungen aus mehreren Szenen · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'. Quartale ohne vergleichbare Beobachtung fehlen.</p>'+tracks+'</details>':'';
+ const rows=compared.map(k=>'<div><dt>'+names[k]+'</dt><dd><span>'+JQ_STUFEN[b[k]]+'</span><span>'+(a[k]===b[k]?'Unverändert':JQ_STUFEN[a[k]])+'</span></dd></div>').join('');
+ const compare=rows?(b.ziel&&(!check||previous!==b)?'<p>Damals als Ziel festgehalten<br><strong>'+snE(b.ziel)+'</strong></p>':'')+
+  '<div class="jq-perioden"><span>'+period(b.quartal)+'</span><span>'+period(a.quartal)+'</span></div><dl>'+rows+'</dl><small>'+compared.length+' von 6 Bereichen in beiden Quartalen beobachtet.</small>':
+  '<p>'+(several&&b?'Noch kein Bereich wurde in beiden Quartalen beobachtet.':'Für einen Vergleich fehlen mehrere Szenen aus zwei passenden Quartalen.')+'</p>';
+ const tandem=d.trainer===true&&!pending&&several?keys.flatMap(k=>{
+  if(!seen(a[k]))return [];
+  const levels=other.filter(x=>x.meins===false&&seen(x.bogen[k])).map(x=>x.bogen[k]);
+  if(!levels.length)return [];
+  const unique=[...new Set(levels)].sort();
+  const agrees=unique.every(v=>v===a[k]);
+  return [{agrees,html:'<li><strong>'+names[k]+'</strong><span>'+(agrees?'Gleiche Einschätzung':'Unterschiedlich')+'</span>'+
+   '<p>Du · '+snE(JQ_STUFEN[a[k]])+'</p><p>Weitere Beobachtungen · '+unique.map(v=>snE(JQ_STUFEN[v])).join(' / ')+'</p></li>'}];
+ }):[];
+ const pairView=tandem.length?'<details class="jq-abgleich"><summary>Im Trainerteam vergleichen</summary>'+
+  '<p>'+period(a.quartal)+' · '+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+
+  '<ul>'+tandem.sort((x,y)=>Number(x.agrees)-Number(y.agrees)).map(x=>x.html).join('')+'</ul>'+
+  '<small>Nur Bereiche mit mehreren Szenen und mindestens zwei Einschätzungen. Gleiche Stufen werden einmal genannt.</small></details>':'';
+ const follow=different.length?'<h4>Gemeinsam beobachten</h4><p>Ihr habt unterschiedliche Eindrücke. Schaut euch dieselbe Szene an und fragt den Spieler, was er wahrgenommen hat.</p>'+
+  different.map(k=>'<p><strong>'+names[k]+'</strong><br>'+snE(questions[k])+'</p>').join(''):'';
+ return '<aside class="jq-vergleich">'+check+'<strong>Dein Vergleich · '+period(a.quartal)+'</strong><p>'+context+' · '+(a.typ==='tor'?'Tor':'Feld')+'</p>'+compare+pairView+tempo+timeline+follow+'</aside>';
+}
+function jqZettel(root,m,sid,d,valid){
+ if(!d.trainer||!['a','b'].includes(m))return;
+ for(const x of d.verlauf.filter(x=>x.meins&&x.team===m)){
+ const el=document.createElement('details'),q=x.bogen.quartal;
+ el.innerHTML='<summary>Lernzettel ab '+snDat(q)+'</summary>'+
+ (q===d.quartal?'<p>Der Spieler sieht beide Sätze und die optional ausgewählte Übung. Eine neue Freigabe ersetzt deinen bisherigen Zettel im Quartal.</p><label>Das ist dir gelungen<textarea maxlength="240"></textarea></label><label>Das probierst du als Nächstes<textarea maxlength="240"></textarea></label><button type="button" data-an>Für Spieler freigeben</button>':'')+
+ '<button type="button" data-aus>Freigabe zurücknehmen</button><p role="status"></p>';
+ root.append(el);
+ el.className='jq-zettel';
+ const status=el.querySelector('p[role=status]');
+ el.querySelector('summary').after(status);
+ const remove=el.querySelector('[data-aus]'),publish=el.querySelector('[data-an]');
+ if(publish){
+  const past=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('div');
+  past.className='jq-rueckblick';head.textContent='Mein letztes freigegebenes Ziel';
+  body.setAttribute('role','status');past.append(head,body);status.after(past);
+  let request=0;
+  const clear=()=>{request++;body.replaceChildren()};
+  el.addEventListener('toggle',()=>{if(!el.open){past.open=false;clear()}});
+  past.ontoggle=async()=>{
+   clear();
+   if(!past.open||!el.open||!valid())return;
+   const id=request,active=()=>valid()&&id===request&&past.isConnected&&past.open&&el.open;
+   body.textContent='Ziel wird geladen …';
+   try{
+    const row=await svtRpc('jq_letztes_ziel',{p_m:m,p_s:sid});
+    if(!active())return;
+    if(!row){body.textContent='Kein früheres Ziel für diese Mannschaft freigegeben.';return}
+    if(typeof row.ziel!=='string'||!/^\d{4}-(01|04|07|10)-01$/.test(row.quartal)||row.quartal>=q)throw Error();
+    const date=document.createElement('small'),goal=document.createElement('p'),question=document.createElement('p');
+    date.textContent='Q'+Math.ceil(Number(row.quartal.slice(5,7))/3)+' '+row.quartal.slice(0,4);
+    if(Number.isInteger(row.kw)&&row.kw>=1&&row.kw<=52&&typeof svVereinsAufgabe==='function')date.textContent+=' · '+svVereinsAufgabe(row.kw);
+    goal.textContent=row.ziel;
+    question.textContent=m==='a'?'Frag nach einer Spielszene. Welche Entscheidung würde der Spieler heute anders treffen?':'Lass dir einen Versuch zeigen. Was gelingt dem Spieler heute leichter?';
+    body.replaceChildren(date,goal,question);
+   }catch{if(active())body.textContent='Ziel gerade nicht erreichbar. Zum erneuten Laden zu- und aufklappen.'}
+  };
+ }
+ const lock=on=>el.querySelectorAll('button,textarea,select,input').forEach(t=>t.disabled=on);
+ remove.hidden=true;lock(true);
+ let pick=null;
+ if(q===d.quartal&&typeof svVereinsAufgabe==='function'){
+  const wrap=document.createElement('label');
+  wrap.textContent='Übung aus dem Technikjahr · freiwillig';
+  pick=document.createElement('select');pick.append(new Option('Ohne Übung',''));
+  const preview=document.createElement('aside');preview.hidden=true;
+  for(let w=1;w<=52;w++)pick.append(new Option('KW '+w+' · '+svVereinsAufgabe(w),String(w)));
+  pick.onchange=()=>{
+   const w=Number(pick.value);preview.hidden=!w;
+   preview.replaceChildren();
+   if(!w)return;
+   SV_WOCHEN[w-1].slice(3,6).forEach((text,i)=>{
+    const line=document.createElement('div'),level=document.createElement('strong');
+    level.textContent=['Einstieg','Stufe 2','Stufe 3'][i];
+    line.append(level,document.createTextNode(text));preview.append(line);
+   });
+  };
+  const search=document.createElement('input'),hits=document.createElement('div'),count=document.createElement('small');
+  search.type='search';search.placeholder='Übung suchen, z. B. Querpass';
+  search.setAttribute('aria-label','Übung im Technikjahr suchen');search.autocomplete='off';search.maxLength=60;
+  hits.className='jq-treffer';count.setAttribute('role','status');
+  const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
+  function filter(){
+   const query=clean(search.value.trim());
+   hits.replaceChildren();count.textContent='';
+   if(!query)return;
+   const words=query.split(/\s+/);
+   SV_WOCHEN.forEach(([,,,...steps],i)=>{
+    const name=svVereinsAufgabe(i+1);
+    const hay=clean(['KW '+(i+1),name,...steps].join(' '));
+    if(!words.every(word=>hay.includes(word)))return;
+    const b=document.createElement('button');b.type='button';
+    b.textContent='KW '+(i+1)+' · '+name;
+    b.onclick=()=>{pick.value=String(i+1);pick.onchange();search.value='';filter();pick.focus()};
+    hits.append(b);
+   });
+   count.textContent=hits.childElementCount?hits.childElementCount+' Treffer':'Keine Treffer. Die Auswahl bleibt erhalten.';
+  }
+  search.oninput=filter;
+  wrap.append(pick);el.querySelector('[data-an]').before(search,count,hits,wrap,preview);
+  lock(true);
+ }
+ let loaded=false,busy=false;
+ const old=document.createElement('p');old.hidden=true;remove.before(old);
+ el.ontoggle=async()=>{
+  if(!el.open||loaded||busy||!valid())return;
+  busy=true;status.textContent='Freigabe wird geprüft …';
+  try{
+   const row=await svtRpc('jq_eigene_freigabe',{p_m:m,p_s:sid,p_q:q});
+   if(!valid()||!el.isConnected)return;
+   if(row&&(typeof row.gut!=='string'||typeof row.ziel!=='string'))throw Error();
+   remove.hidden=!row;
+   if(row&&publish){
+    const fields=el.querySelectorAll('textarea');fields[0].value=row.gut;fields[1].value=row.ziel;
+    if(pick){pick.value=row.kw?String(row.kw):'';pick.onchange()}
+    publish.textContent='Freigabe aktualisieren';
+   }else if(row){
+    old.textContent=[row.gut,row.ziel,row.kw?svVereinsAufgabe(row.kw):''].filter(Boolean).join(' · ');old.hidden=false;
+   }
+   status.textContent=row?'Für den Spieler sichtbar.':'Noch kein Lernzettel freigegeben.';
+   loaded=true;lock(false);
+  }catch{status.textContent='Freigabe nicht abrufbar. Zum erneuten Prüfen schließen und öffnen.'}
+  finally{busy=false}
+ };
+ for(const b of el.querySelectorAll('[data-an],[data-aus]'))b.onclick=async()=>{
+  if(!valid()||!loaded||busy)return;
+  const an=b.hasAttribute('data-an'),[gut,ziel]=Array.from(el.querySelectorAll('textarea'),t=>t.value.trim());
+  if(an&&(!gut||!ziel)){status.textContent='Bitte beide Felder ausfüllen.';return}
+  const kw=an&&pick?.value?Number(pick.value):null;
+  const lines=an?[['Das ist dir gelungen',gut],['Dein nächster Schritt',ziel],['Technikjahr',kw?svVereinsAufgabe(kw):'Ohne Übung']]:[['Ab '+snDat(q),'Der Spieler kann diesen Lernzettel danach nicht mehr abrufen.']];
+  if(!await svTrainingFrage(an?'So sieht es der Spieler':'Freigabe zurücknehmen?',lines,an?'Für Spieler freigeben':'Zurücknehmen')||!valid()||!el.isConnected)return;
+  busy=true;lock(true);
+  try{
+   const args={p_m:m,p_s:sid,p_q:q,p_gut:an?gut:'',p_ziel:an?ziel:'',p_an:an};
+   if(kw)args.p_kw=kw;
+   await svtRpc(kw?'jq_zettel_mit_technik':'jq_zettel_setzen',args);
+   if(!valid()||!el.isConnected)return;
+   remove.hidden=!an;old.hidden=true;
+   if(publish)publish.textContent=an?'Freigabe aktualisieren':'Für Spieler freigeben';
+   status.textContent=an?'Für den Spieler sichtbar.':'Zurückgezogen.';
+  }
+  catch{status.textContent='Änderung fehlgeschlagen.'}
+  finally{busy=false;lock(false)}
+ };
+ }
+}
+
+(function(){var s=document.createElement('style');s.textContent="/* svm157: Notizen zu Spielern und Mannschaft */\n.sn-box{margin-top:18px}\n.sn-kopf{display:flex;justify-content:flex-end;margin:0 0 10px}\n.sn-form textarea{width:100%;box-sizing:border-box;min-height:84px}\n.sn-wahl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}\n.sn-wahl button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line,rgba(255,255,255,.18));background:transparent;color:inherit;font:inherit;cursor:pointer}\n.sn-wahl button.on{border-color:var(--acc,#ff8731);box-shadow:inset 0 0 0 1px var(--acc,#ff8731);font-weight:600}\n.sn-cb{display:flex;align-items:flex-start;gap:8px;margin:6px 0 10px}\n.sn-cb input{width:20px;height:20px;flex:0 0 20px;margin-top:2px}\n.sn-liste{display:grid;gap:8px;margin-top:12px}\n.sn-n{border:1px solid var(--line,rgba(255,255,255,.14));border-left-width:4px;border-radius:10px;padding:10px 12px}\n.sn-n.sn-ich{border-left-color:#8b93a7}\n.sn-n.sn-trainer{border-left-color:#2f8bef}\n.sn-n.sn-bereich{border-left-color:var(--acc,#ff8731)}\n.sn-n p{margin:0 0 8px;white-space:normal;overflow-wrap:anywhere}\n.sn-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}\n.sn-tag{padding:2px 8px;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2))}\n.sn-tag.sn-bl{border-color:#2f8bef}\n.sn-von{opacity:.75;margin-right:auto}\n.sn-recht{margin-top:10px}\n\n.sn-form .sn-cb[hidden]{display:none!important}\n.jq-profil{margin:12px 0;line-height:1.45;overflow-wrap:anywhere;text-wrap:pretty}\n.jq-profil summary,.jq-profil button{cursor:pointer;min-height:46px;padding:12px 6px;font-weight:600}\n.jq-profil label{display:block;margin:18px 0}\n.jq-profil :is(select,textarea,button){box-sizing:border-box;display:block;width:100%;min-height:48px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:12px;margin:6px 0}\n.jq-profil option{background:Canvas;color:CanvasText}\n.jq-profil form button{background:#a7e6cb;color:#092b20;font-weight:650}\n.jq-profil aside{padding:14px;border-radius:14px;background:color-mix(in srgb,#68bb9b 17%,transparent);font-size:15px}\n.jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px}\n.jq-profil .jq-rueckblick{margin:12px 0;padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent);overflow-wrap:anywhere}\n.jq-profil .jq-rueckblick summary{min-height:48px;align-content:center;font-size:15px}\n.jq-profil .jq-rueckblick [role=status]{padding-bottom:12px;line-height:1.45}\n.jq-profil .jq-rueckblick p{margin:6px 0 0;text-wrap:pretty}\n.jq-profil .jq-rueckblick p:first-of-type{font-size:17px;font-weight:600}\n.jq-profil .jq-zettel input[type=search]{box-sizing:border-box;width:100%;min-height:46px;font:inherit;font-size:16px;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:0;border-radius:12px;padding:8px 12px;margin:12px 0 6px}\n.jq-profil .jq-zettel input[type=search]::placeholder{color:inherit;opacity:.78}\n.jq-profil .jq-treffer{max-height:180px;overflow:auto;overscroll-behavior:contain}\n.jq-profil .jq-treffer button{display:block;width:100%;min-height:44px;text-align:left;background:transparent;color:inherit}\n.jq-profil .jq-zettel aside div+div{margin-top:10px}\n.jq-profil .jq-zettel aside strong{display:block;font-size:13px;font-weight:650}\n.jq-profil .jq-zettel [hidden]{display:none}\n.jq-profil .jq-zettel [data-an]{background:#a7e6cb;color:#092b20;font-weight:650;margin-top:18px}\n.jq-profil .jq-zettel [data-aus]{background:transparent}\n.jq-profil .jq-zettel p{line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}\n.jq-profil .jq-zettel [role=status]{font-size:14px;font-weight:600}\n.jq-profil .jq-vergleich{overflow-wrap:anywhere;line-height:1.45}\n.jq-profil .jq-vergleich dl{margin:12px 0}\n.jq-profil .jq-vergleich dl>div{padding:9px 0}\n.jq-profil .jq-vergleich dt{font-weight:650}\n.jq-profil .jq-vergleich dd{margin:4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px}\n.jq-profil .jq-vergleich dd span{min-width:0;text-wrap:pretty}\n.jq-profil .jq-vergleich dd span+span{font-weight:600}\n.jq-profil .jq-vergleich h4{margin:18px 0 4px}\n.jq-profil .jq-perioden{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;padding-top:6px}\n.jq-profil .jq-vergleich .jq-perioden+dl{margin-top:0}\n\n.jq-plan .jq-fokus{padding:0 14px 0;background:color-mix(in srgb,#8fcaa9 14%,transparent);border-radius:16px;margin:12px 0}\n.jq-plan .jq-fokus[open]{padding-bottom:16px}\n.jq-plan .jq-fokus summary{cursor:pointer;min-height:46px;box-sizing:border-box;padding:13px 0}\n.jq-plan .jq-fokus select{display:block;width:100%;min-height:48px;font:inherit;font-size:16px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);border:none;border-radius:12px;margin:5px 0;padding:8px}\n.jq-plan .jq-fokus option{background:Canvas;color:CanvasText}\n.jq-plan .jq-fokus p,.jq-plan .jq-fokus small{line-height:1.45;text-wrap:pretty}\n.jq-plan .jq-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}\n.jq-plan .jq-person button{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:46px}\n.jq-plan .jq-person [data-move]{font-weight:500;min-width:76px;text-align:center;background:transparent;text-decoration:underline;text-underline-offset:4px}\n.jq-plan [role=status]{font-size:18px;font-weight:650;text-wrap:balance}\n.jq-plan h4{margin:18px 0 4px}\n.jq-profil :is(.jq-lang,.jq-tempo){margin-block:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil :is(.jq-lang,.jq-tempo) ol{list-style:none;margin:12px 0;padding:0}\n.jq-profil :is(.jq-lang,.jq-tempo) li{display:grid;grid-template-columns:5em 1fr;gap:12px;align-items:baseline;padding:8px 0;font-size:15px}\n.jq-profil :is(.jq-lang,.jq-tempo) time{font-variant-numeric:tabular-nums;font-size:14px}\n.jq-profil :is(.jq-lang,.jq-tempo) li:last-child{font-weight:650}\n.jq-profil .jq-zielblick{margin:0 0 20px;display:grid;gap:8px;text-align:left}\n.jq-profil .jq-zielblick small{font-size:14px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-zielblick strong{font-size:20px;line-height:1.25;text-wrap:pretty}\n.jq-profil .jq-zielblick p{margin:0;font-size:16px;text-wrap:pretty}\n.jq-profil .jq-zielblick summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-rolle dl{display:grid;gap:4px;margin:6px 0 16px}\n.jq-profil .jq-rolle dt{margin-top:8px;font-size:13px;font-weight:600}\n.jq-profil .jq-rolle dd{display:block;margin:0;font-size:16px;white-space:pre-line}\n.jq-profil .jq-rolle small{display:block;margin-top:12px}\n.jq-profil .jq-abgleich{margin-block:14px}\n.jq-profil .jq-abgleich summary{min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.jq-profil .jq-abgleich ul{list-style:none;padding:0;margin:12px 0}\n.jq-profil .jq-abgleich li{padding:14px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent);line-height:1.45}\n.jq-profil .jq-abgleich li span{display:block;font-size:14px;margin-bottom:8px}\n.jq-profil .jq-abgleich li p{margin:4px 0;font-size:15px;text-wrap:pretty}\n.jq-profil .jq-teilnahme{margin-block:20px 24px;font-variant-numeric:tabular-nums}\n.jq-profil .jq-teilnahme p{margin:8px 0;line-height:1.45;text-wrap:pretty}\n.jq-profil .jq-teilnahme small,.jq-profil .jq-teilnahme small+p{font-size:14px}\n.jq-profil .jq-anteile{display:flex;gap:3px;height:10px;margin:14px 0}\n.jq-profil .jq-anteile i{border-radius:3px;background:color-mix(in srgb,currentColor 14%,transparent)}\n.jq-profil .jq-anteile [data-art=\"0\"]{background:color-mix(in srgb,#42b68c 76%,currentColor)}\n.jq-profil .jq-anteile [data-art=\"1\"]{background:color-mix(in srgb,currentColor 54%,transparent)}\n";document.head.appendChild(s);})();
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,
    Bestwerte, Punkte, Spitzen der Woche, Abwärmen bei hoher Belastung, Puls live.
    - Vollbild #fwHub (z-index 55, Dialoge der App liegen darüber). Einstieg: fwStart() aus dem Trainingsplan (svm151).
    - Empfehlungen sind feste Regeln (fwEmpfehlung), keine KI. Der Server speichert Sätze, Aufwärmen und Anstrengung.
-   - Puls: nur mit Pulsgurt über Bluetooth im Browser (Android, Rechner). Er wird angezeigt und NICHT gespeichert oder verschickt.
+   - Puls: per Pulsgurt mit BluetoothLe in der App oder Web Bluetooth im Browser. Er wird angezeigt und NICHT gespeichert oder verschickt.
    - Grafiken je Übung kommen als Dateien (fitness/<schlüssel>.webp und .mp4), Auftrag in docs/UEBERGABE_WORKOUT_CODEX.md. Ohne Datei steht nur der Tipp.
    ===================================================================== */
 const FW = { d:null, i:0, phase:'start', wdh:{}, kg:{}, t:null, puls:null, pulsMax:0, raf:0 };
@@ -53605,196 +56279,2446 @@ const FW_TIPP = {
   kabel_rotation: 'Arme gestreckt, die Drehung kommt aus dem Oberkörper. Hüfte bleibt ruhig, langsam zurück.',
   trx_klappmesser: 'Füße in den Schlaufen, Hände unter den Schultern. Hüfte hochziehen, Beine gestreckt, langsam zurück.'
 };
-function fwFigurStart(box, k){
-  if(!box) return; box.hidden = true; const basis = 'fitness/' + k, bild = new Image();
-  bild.onload = () => { if(!box.isConnected) return; box.hidden = false;
-    if(fwRuhig()){ box.innerHTML = `<img src="${basis}.webp" alt="">`; return; }
-    box.innerHTML = `<video muted loop playsinline autoplay poster="${basis}.webp" src="${basis}.mp4"></video>`;
-    const v = box.querySelector('video'); v.onerror = () => { box.innerHTML = `<img src="${basis}.webp" alt="">`; }; };
-  bild.src = basis + '.webp';
+function fwFigurStart(box, k, preview=false){
+  if(!box || !/^[a-z_]+$/.test(k)) return;
+  const bild = new Image();
+  bild.alt = '';
+  bild.onload = () => {
+    if(!box.isConnected) return;
+    box.replaceChildren(bild);
+    if(preview&&box.nextElementSibling?.tagName==='B')box.append(box.nextElementSibling);
+    box.hidden = false;
+    box.onclick = () => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'fw-detail';
+      dialog.setAttribute('aria-label', box.getAttribute('aria-label'));
+      const zu = document.createElement('button');
+      zu.type = 'button';
+      zu.textContent = 'Schließen';
+      const stage=document.createElement('div'),detail=bild.cloneNode();
+      stage.className='fw-stage';
+      stage.append(detail);
+      const label=document.createElement('p');
+      label.textContent=box.getAttribute('aria-label').replace('Bild vergrößern für ','');
+      dialog.append(label,stage);
+      if(bild.naturalWidth>=1.9*bild.naturalHeight){
+        const group=document.createElement('div');
+        group.className='fw-views';
+        function display(i){
+          [...group.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+          stage.dataset.pos=String(i);
+          stage.scrollLeft=i===2?stage.scrollWidth:0;
+        }
+        ['Beide','Position 1','Position 2'].forEach((text,i)=>{
+          const b=document.createElement('button');
+          b.type='button';b.textContent=text;
+          b.setAttribute('aria-pressed',String(i===0));
+          b.onclick=()=>display(i);
+          group.append(b);
+        });
+        dialog.append(group);
+        if(k==='burpee_boden'||k==='burpee_box'){
+          stage.classList.add('fw-burpee');
+          detail.className=k;
+          const other=new Image();
+          other.alt='';other.hidden=true;
+          other.className=k==='burpee_box'?'burpee_boden':'burpee_box';
+          const names=['Stütz','Hocke','Absprung','Auf der Box'];
+          const offset=k==='burpee_box'?2:0;
+          const notice=document.createElement('small'),retry=document.createElement('button');
+          notice.setAttribute('role','status');
+          retry.type='button';retry.className='fw-retry';retry.textContent='Erneut laden';
+          group.after(notice,retry);
+          for(let j=1;j<=2;j++)group.children[j].textContent=names[offset+j-1];
+          function loadPair(){
+            retry.hidden=true;
+            notice.textContent=offset?'Bodenphase wird geladen.':'Boxphase wird geladen.';
+            other.src='fitness/'+other.className+'.webp';
+          }
+          retry.onclick=()=>{
+            group.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+            loadPair();
+          };
+          other.onerror=()=>{
+            if(!dialog.open)return;
+            notice.textContent=offset?'Die Bodenphase fehlt. Du siehst nur den Sprung.':'Die Boxphase fehlt. Du siehst nur die Bodenphase.';
+            retry.hidden=false;
+          };
+          other.onload=()=>{
+            if(!dialog.open)return;
+            if(other.naturalWidth<1.9*other.naturalHeight)return other.onerror();
+            const previous=Number(stage.dataset.pos)||0;
+            const refocus=group.contains(document.activeElement);
+            notice.remove();retry.remove();
+            if(k==='burpee_box')stage.prepend(other);
+            else stage.append(other);
+            const buttons=[group.firstChild];
+            buttons[0].textContent='Übersicht';
+            function select(i){
+              const key=i===0?k:i<=2?'burpee_boden':'burpee_box';
+              for(const img of [detail,other]){
+                img.hidden=i!==0&&img.className!==key;
+                img.alt=i?names[i-1]:img.className==='burpee_box'?'Absprung und Landung':'Stütz und Hocke';
+              }
+              stage.dataset.pos=String(i?1+(i-1)%2:0);
+              stage.dataset.phase=String(i);
+              stage.scrollTop=0;
+              buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+            }
+            buttons[0].onclick=()=>select(0);
+            names.forEach((name,j)=>{
+              const b=document.createElement('button');b.type='button';
+              b.textContent=(j+1)+' · '+name;b.onclick=()=>select(j+1);buttons.push(b);
+            });
+            group.replaceChildren(...buttons);group.classList.add('fw-vier');
+            select(previous?previous+offset:0);
+            if(refocus)group.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+            svBildfolge(dialog,i=>select(i+1),group,4);
+            dialog.append(zu);
+          };
+          loadPair();
+        }else{
+          const stop=svBildfolge(dialog,i=>display(i+1),group);
+          if(k==='ausfallschritt'){
+            const front=new Image();
+            front.onload=()=>{
+              if(!dialog.isConnected||front.naturalWidth<1.9*front.naturalHeight)return;
+              front.hidden=true;front.alt='Ausfallschritte von vorn, rechts und links aus Sicht des Athleten';
+              detail.alt='Stand und Ausfallschritt von der Seite';
+              stage.append(front);
+              const angle=document.createElement('div'),controls=dialog.querySelector('.sv-bildfolge');
+              angle.className='fw-views fw-winkel';angle.setAttribute('role','group');angle.setAttribute('aria-label','Blickwinkel');
+              const hint=document.createElement('small');hint.hidden=true;
+              hint.textContent='Aus Sicht des Athleten. Zwei Endpositionen zum Vergleich.';
+              ['Seitlich','Von vorn'].forEach((name,j)=>{
+                const b=document.createElement('button');b.type='button';b.textContent=name;
+                b.setAttribute('aria-pressed',String(!j));angle.append(b);
+                b.onclick=()=>{
+                  stop();front.hidden=!j;detail.hidden=!!j;hint.hidden=!j;
+                  if(controls)controls.hidden=!!j;
+                  [...angle.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+                  group.children[1].textContent=j?'Rechts vorn':'Position 1';
+                  group.children[2].textContent=j?'Links vorn':'Position 2';
+                  display(0);
+                };
+              });
+              stage.before(angle);group.after(hint);
+            };
+            front.src='fitness/ausfallschritt_front.webp';
+          }
+        }
+      }
+      zu.className='fw-close';
+      dialog.append(zu);
+      zu.onclick=()=>dialog.close();
+      dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+      dialog.onclose = () => { dialog.remove(); if(box.isConnected) box.focus({preventScroll:true}); };
+      box.closest('#fwHub').append(dialog);
+      dialog.showModal();
+    };
+  };
+  bild.src = 'fitness/' + k + '.webp';
 }
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
 function fwFolge(d){ const F = []; ((d.plan && d.plan.paare) || []).forEach((paar, pi) => { for(let s = 1; s <= d.plan.saetze; s++) paar.forEach(u => F.push({ u, satz:s, paar:pi })); }); return F; }
 function fwOffen(d){ const F = fwFolge(d), n = {}; (d.saetze || []).forEach(s => { n[s.uebung] = (n[s.uebung] || 0) + 1; }); return F.findIndex(x => (n[x.u.k] || 0) < x.satz); }
-// Feste Regel: Wer beim letzten Mal in jedem Satz die obere Zahl geschafft hat, nimmt mehr Gewicht (oder mehr Wiederholungen ohne Gewicht).
-function fwEmpfehlung(d, u){
-  const L = (d.letzte || {})[u.k] || [], von = d.plan.wdh_von, bis = d.plan.wdh_bis;
-  if(!L.length) return { wdh:von, kg:null, text:u.kg ? `Erstes Mal: Nimm ein Gewicht, mit dem du ${von} saubere Wiederholungen schaffst.` : `Ziel: ${von} bis ${bis} saubere Wiederholungen.` };
-  const kg = Math.max(...L.map(s => Number(s.kg) || 0)), minW = Math.min(...L.map(s => s.wdh)), maxW = Math.max(...L.map(s => s.wdh));
-  if(!u.kg || !kg) return minW >= bis ? { wdh:minW + 2, kg:null, text:`Letztes Mal ${maxW}. Heute ${minW + 2}, du bist so weit.` } : { wdh:Math.min(bis, Math.max(von, minW + 1)), kg:null, text:`Letztes Mal ${minW === maxW ? minW : minW + ' bis ' + maxW}. Heute eine mehr.` };
-  if(minW >= bis){ const plus = kg >= 40 ? 5 : 2.5; return { wdh:von, kg:kg + plus, text:`Letztes Mal ${fwKg(kg)} mit ${minW} Wiederholungen in jedem Satz. Heute ${fwKg(kg + plus)}.` }; }
-  if(minW < von - 5) return { wdh:von, kg:Math.max(0, kg - (kg >= 40 ? 5 : 2.5)), text:`Letztes Mal nur ${minW} mit ${fwKg(kg)}. Geh etwas runter und mach ${von} saubere.` };
-  return { wdh:Math.min(bis, minW + 1), kg, text:`Letztes Mal ${fwKg(kg)} mit ${minW === maxW ? minW : minW + ' bis ' + maxW}. Gleiches Gewicht, heute mehr Wiederholungen.` };
+// Innerhalb des Plans bleiben. Keine automatische Laststeigerung.
+function fwEmpfehlung(d,u,satz=1){
+ const last=d.letzte?.[u.k]||[],min=Number(d.plan.wdh_von),max=Number(d.plan.wdh_bis);
+ const today=(d.saetze||[]).filter(s=>s.uebung===u.k);
+ const source=today.length?today:last;
+ const candidate=fwSatzNr(source,today.length?Math.max(1,satz-1):satz);
+ const valid=candidate&&Number.isInteger(candidate.wdh)&&candidate.wdh>0&&candidate.wdh<=200&&
+   (!u.kg||(Number.isFinite(candidate.kg)&&candidate.kg>=0&&candidate.kg<=400));
+ const ref=valid?candidate:null;
+ const basis={ref,wdh:Number(ref?.wdh)||min,kg:u.kg?Number(ref?.kg)||0:null};
+ const heavy=FW.schwer?.[u.k];
+ if(heavy&&FW.owner===SVU?.id&&heavy.owner===FW.owner&&heavy.unit===d.einheit?.id&&
+    heavy.plan===d.plan.id&&heavy.id===ref?.id&&today.length){
+  return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
+   text:u.kg?'Der letzte Satz war dir zu schwer. Wähle das Gewicht neu.':'Der letzte Satz war dir zu schwer. Passe die Wiederholungen an.'};
+ }
+ const note=FW.wahl?.locker?.[u.k]===true;
+ if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
+ if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
+ if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
+ const feedback=FW.reserve?.[u.k];
+ const passend=FW.wahl?.art==='coach'&&FW.modus==='plan'&&today.length>0&&
+  feedback?.nr===today.length&&feedback.satzId===ref.id&&feedback.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+  feedback.wdh===basis.wdh&&feedback.kg===basis.kg&&feedback.plan===d.plan.id&&
+  feedback.owner===FW.owner&&FW.owner===SVU?.id;
+ if(passend&&basis.wdh>=min&&basis.wdh<max)return {...basis,wdh:basis.wdh+1,text:'Du hattest bei dieser Übung noch Reserve. Wenn die Bewegung sauber bleibt, kannst du eine Wiederholung mehr probieren.'+(u.kg?' Das Gewicht bleibt gleich.':'')};
+ return {...basis,text:passend&&basis.wdh>=max?'Du hast das obere Planziel erreicht. Bleib bei der bisherigen Belastung.':'Die letzten Werte sind eine Orientierung. Beende den Satz, sobald die Bewegung unsauber wird.'};
 }
+function fwSatzNr(rows,nr){
+ if(!Array.isArray(rows)||!Number.isSafeInteger(nr)||nr<1)return null;
+ // Only legacy responses without any numbering have a positional order.
+ if(rows.every(s=>s&&s.nr===undefined))return rows[nr-1]||null;
+ const matches=rows.filter(s=>s?.nr===nr);
+ return matches.length===1?matches[0]:null;
+}
+function fwLockerWahl(host,d){
+ if(!host||FW.wahl?.art!=='coach')return;
+ const owner=FW.owner;
+ const units=new Map(d.plan.paare.flat().map(u=>[u.k,u.titel]));
+ const area=document.createElement('details');area.className='fw-locker';
+ area.innerHTML='<summary>Locker starten</summary><p>Bei welchen Übungen möchtest du nächstes Mal an einen lockeren Einstieg erinnert werden? Deine Wahl bleibt auf diesem Gerät. Tippe erneut zum Entfernen.</p><div class="fw-metriken"></div><p role="status"></p>';
+ const list=area.querySelector('div'),msg=area.querySelector('[role=status]');
+ const refresh=()=>{
+  let count=0;
+  for(const b of list.children){
+   const on=FW.wahl.locker?.[b.dataset.unit]===true;
+   b.setAttribute('aria-pressed',String(on));if(on)count++;
+  }
+  area.querySelector('summary').textContent='Locker starten'+(count?' · '+count:'');
+ };
+ for(const [k,title] of units){
+  const b=document.createElement('button');b.type='button';b.dataset.unit=k;b.textContent=title;
+  b.onclick=()=>{
+   if(owner!==SVU?.id||owner!==FW.owner||!b.isConnected)return;
+   const locker={...FW.wahl.locker};
+   if(locker[k])delete locker[k];else locker[k]=true;
+   const choice={...FW.wahl,locker};
+   if(!fwMerken(owner,choice)){msg.textContent='Auf diesem Gerät konnte nichts gespeichert werden.';return}
+   FW.wahl=choice;if(FW.reserve)delete FW.reserve[k];
+   msg.textContent=title+(locker[k]?' · Erinnerung gespeichert.':' · Erinnerung entfernt.');refresh();
+  };
+  list.append(b);
+ }
+ refresh();host.append(area);
+}
+function fwSatzFeedback(h,d){
+ const k=FW.letzter?.k,button=h.querySelector('#fwReserve'),msg=h.querySelector('#fwFeedback');
+ const rows=(d.saetze||[]).filter(s=>s.uebung===k),row=rows.at(-1);
+ const u=d.plan.paare.flat().find(x=>x.k===k);
+ const can=FW.wahl?.art==='coach'&&row&&u;
+ const later=can&&rows.length<d.plan.saetze;
+ const pinned=()=>FW.wahl?.locker?.[k]===true;
+ button.hidden=!later||FW.modus!=='plan'||pinned()||row.wdh<d.plan.wdh_von||row.wdh>=d.plan.wdh_bis;
+ const remember=h.querySelector('#fwMerkeLocker');
+ remember.hidden=!can||!pinned();
+ remember.setAttribute('aria-pressed',String(pinned()));
+ remember.textContent=pinned()?'Erinnerung entfernen':'Für diese Übung locker starten · auf Gerät merken';
+ remember.onclick=()=>{
+  if(!can||FW.owner!==SVU?.id)return;
+  const locker={...FW.wahl.locker};
+  if(pinned())delete locker[k];else locker[k]=true;
+  const choice={...FW.wahl,locker};
+  if(!fwMerken(FW.owner,choice)){msg.textContent='Auf diesem Gerät konnte nichts gespeichert werden.';return}
+  FW.wahl=choice;if(FW.reserve)delete FW.reserve[k];
+  remember.setAttribute('aria-pressed',String(pinned()));
+  remember.textContent=pinned()?'Erinnerung entfernen':'Für diese Übung locker starten · auf Gerät merken';
+  msg.textContent=pinned()?'Bei '+u.titel+' erinnert dich dieses Gerät an einen lockeren Einstieg.':'Erinnerung für diese Übung gelöscht.';
+ };
+ button.onclick=()=>{
+  if(button.hidden||FW.owner!==SVU?.id||FW.modus!=='plan')return;
+  FW.reserve??={};
+  if(FW.reserve[k])delete FW.reserve[k];
+  else FW.reserve[k]={owner:FW.owner,plan:d.plan.id,satzId:row.id,nr:rows.length,wdh:Number(row.wdh),kg:u.kg?Number(row.kg)||0:null,tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})};
+  button.setAttribute('aria-pressed',String(!!FW.reserve[k]));
+  msg.textContent=FW.reserve[k]?'Beim nächsten Satz von '+u.titel+' kannst du über eine weitere Wiederholung entscheiden.':'Vormerkung zurückgenommen.';
+ };
+}
+const fwMessarten = {
+  steps:['Schritte','Schritte'], sleep:['Schlaf','Stunden'], distance:['Strecke','km'], energy:['Aktivenergie','kcal'],
+  rest:['Ruhepuls','bpm'], pulse:['Tagespuls','bpm'], weight:['Gewicht','kg'],
+  oxygen:['SpO₂','%'],pressure:['Blutdruck','mmHg'],glucose:['Blutzucker','mmol/l'],
+  breath:['Atemfrequenz','pro Min.'],hrv:['HRV','ms']
+};
+function fwRueckblick(v){
+  const blocks=v?.bloecke;
+  if(!Array.isArray(blocks)||blocks.length!==4)return '';
+  const kurz=iso=>String(iso).slice(5,10).split("-").reverse().join(".")+".";
+  const days=blocks.reduce((sum,b)=>sum+b.tage,0);
+  const minutes=blocks.reduce((sum,b)=>sum+b.minuten,0);
+  const active=blocks.filter(b=>b.tage>0).length;
+  const erreicht=(i)=>{
+    const iso=v.orden?.[['anpfiff','rhythmus','ausdauer'][i]];
+    return typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)
+      ?'<time aria-label="Erreicht am '+iso.split('-').reverse().join('.')+'" datetime="'+iso+'">'+iso.split('-').reverse().join('.')+'</time>':'Erreicht';
+  };
+  const auszeichnungen=[
+    ['Anpfiff',v.einheiten,1,'Abschluss'],
+    ['Rhythmus',v.wochen_best,4,'Wochen in Folge'],
+    ['Ausdauer',v.cardio_tage,10,'Tage mit Cardio']
+  ];
+  return `<details class="fw-recap"><summary>Deine 28 Tage und Auszeichnungen</summary>
+    <p>${days===1?'1 abgeschlossener Trainingstag':days+' abgeschlossene Trainingstage'} · ${minutes} Min. Cardio</p>
+    <div class="fw-trendwahl" role="group" aria-label="Wochenvergleich">
+      <button type="button" aria-pressed="true" data-trend="tage">Tage</button>
+      ${blocks.every(b=>Number.isInteger(b.saetze))?'<button type="button" aria-pressed="false" data-trend="saetze">Sätze</button>':''}
+      <button type="button" aria-pressed="false" data-trend="minuten">Cardio</button>
+      <button type="button" aria-pressed="false" data-trend="rpe">Anstrengung</button>
+    </div>
+    <p class="fw-delta" role="status"></p>
+    <div class="fw-blocks">${blocks.map((b,i)=>`<div><span>${b.von&&b.bis?fwE(kurz(b.von)+' bis '+kurz(b.bis)):'Woche '+(i+1)}</span><b></b>
+      <meter min="0" max="7"></meter></div>`).join('')}</div>
+    <p>In ${active} von 4 Wochen aktiv. Ruhetage kosten keine Punkte.</p>
+    <section class="fw-reflex">
+      <h3>Wie war deine Woche?</h3>
+      <p>In den letzten sieben Tagen hast du ${blocks[3].tage===1?'eine Einheit':blocks[3].tage+' Einheiten'} abgeschlossen. Deine Antwort gilt zunächst nur hier.</p>
+      <div><button type="button" aria-pressed="false">Passt</button><button type="button" aria-pressed="false">Zu viel</button><button type="button" aria-pressed="false">Zu wenig Zeit</button></div>
+      <p role="status"></p>
+      ${FW.wahl?.art==='coach'?'<div class="fw-wochenwahl" hidden><small>Nur auf diesem Gerät. Eine Auswahl für sieben Tage. Eine neue ersetzt die bisherige.</small><button type="button" data-woche-save>Für 7 Tage merken</button><button type="button" data-woche-del hidden>Löschen</button><small role="status"></small></div>':''}
+    </section>
+    <h3>Deine Meilensteine</h3>
+    <div class="fw-emblems">${auszeichnungen.map(([name,value,cap,unit],i)=>`<div class="${value>=cap?'earned':''}">
+      <i aria-hidden="true" class="fw-medaille" style="background-position:${50*i}% center"></i>
+      <b>${name}</b><span>${value>=cap?erreicht(i):value+' / '+cap}</span><small>${cap} ${unit}</small></div>`).join('')}</div>
+    <p>Nur für dich. Die Auszeichnungen beruhen auf abgeschlossenen Einheiten seit deinem Start.</p>
+  </details>`;
+}
+function fwWoche(d){
+  const v=d.verlauf, tage=v?.tage;
+  if(!Array.isArray(tage)||tage.length!==7)return '';
+  const count=tage.filter(Boolean).length;
+  return `<section class="fw-week" aria-label="Dein Training der letzten sieben Tage">
+    <p>Letzte 7 Tage · bis heute</p>
+    <div class="fw-stats"><span><b>${count}</b>${count===1?"Trainingstag":"Trainingstage"}</span><span><b>${Number(v.cardio)}</b>Min. Cardio</span><span><b>${Number(v.serie)}</b>${Number(v.serie)===1?"Woche":"Wochen"} in Folge</span></div>
+    <div class="fw-days" aria-hidden="true">${tage.map(t=>'<i class="'+(t?'done':'')+'"></i>').join('')}</div>
+    ${v.serie>=2?'<strong>'+ (v.serie>=8?'Dauerläufer':v.serie>=4?'Im Rhythmus':'Drangeblieben')+' · '+Number(v.serie)+' Wochen</strong>':''}
+    ${v.letzte_rpe>=8?'<p>Zuletzt hast du die Belastung mit '+Number(v.letzte_rpe)+' von 10 bewertet.</p>':''}
+  </section>`;
+}
+function fwAktuelleWoche(data,now=new Date()){
+ if(!Array.isArray(data?.days)||data.days.length!==7||!Number.isSafeInteger(data.start))return false;
+ const first=new Date(now);first.setDate(first.getDate()-6);first.setHours(0,0,0,0);
+ return data.start>=first.getTime()&&data.start<=now.getTime()&&new Date(data.start).toDateString()===first.toDateString();
+}
+function fwSchlafTage(data,now=new Date()){
+ if(!fwAktuelleWoche(data,now))return null;
+ return data.days.map((n,i)=>{
+  const end=new Date(now);end.setDate(end.getDate()+i-6);end.setHours(12,0,0,0);
+  const start=new Date(end);start.setDate(start.getDate()-1);
+  const hours=(Math.min(end.getTime(),now.getTime())-start.getTime())/3600000;
+  return Number.isFinite(n)&&n>0&&n<=hours?n:null;
+ });
+}
+async function fwGeraeteLesen(uid,valid,read){
+ const check=async()=>{
+  if(!valid())throw Error('Beendet');
+  const result=await fwSb()?.rpc('sv_geraetezugriff',{p_konto:uid,p_bereich:'fitness'});
+  if(!valid()||result?.error||result?.data!==true)throw Error('Keine Freigabe');
+ };
+ await check();
+ if(!valid())throw Error('Beendet');
+ const data=await read();
+ await check();
+ return data;
+}
+// Gerätewerte sind Momentaufnahmen. Nur während der geöffneten Ansicht halten.
+function fwMessfenster(out,key,reset,valid,until=Infinity){
+ const now=new Date(),cut=new Date(now);
+ cut.setHours(key==='sleep'&&now.getHours()<12?12:24,0,0,0);
+ const end=Math.min(+cut,+now+900000,until);
+ const stamp=document.createElement('small');
+ stamp.textContent='Abgerufen um '+now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+ out.append(stamp);
+ const timer=setTimeout(()=>{
+   if(!valid())return;
+   reset();
+   out.textContent='Ansicht abgelaufen. Bitte erneut abrufen.';
+ },Math.max(0,end-Date.now()));
+ return ()=>clearTimeout(timer);
+}
+function fwNacht(panel,body){
+ const cap=window.Capacitor,os=cap?.getPlatform?.(),api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+ const uid=FW.owner;
+ if(!uid||FW.wahl?.art!=='coach'||!['ios','android'].includes(os)||!api?.fitnessWeek)return;
+ const box=document.createElement('div');box.className='fw-nacht';
+ const btn=document.createElement('button'),out=document.createElement('div');
+ const label='Schlaf aus '+(os==='ios'?'Apple Health':'Health Connect')+' ansehen';
+ btn.type='button';btn.textContent=label;out.setAttribute('role','status');
+ box.append(btn,out);body.querySelector('[data-key=nacht]').closest('fieldset').after(box);
+ let seq=0;
+ let cancel;
+ const reset=()=>{seq++;cancel?.();out.replaceChildren();btn.disabled=false;btn.textContent=label};
+ const valid=id=>id===seq&&panel.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!window.__svbcOut&&!document.hidden;
+ btn.onclick=async()=>{
+  if(!valid(seq))return;
+  if(out.childElementCount){reset();return}
+  const id=++seq;btn.disabled=true;out.textContent='Schlafdaten werden abgerufen …';
+  try{
+   const data=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'sleep'}));
+   if(!valid(id))return;
+   const days=fwSchlafTage(data);
+   if(!days?.[6]){out.textContent='Kein aktueller Schlafwert verfügbar. Wähle selbst, wie deine Nacht war.';return}
+   const min=Math.round(days[6]*60);
+   out.innerHTML='<strong>'+Math.floor(min/60)+' Std. '+min%60+' Min.</strong><p>'+(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' seit gestern Mittag bis spätestens heute Mittag. Die Aufzeichnung kann unvollständig sein.</p>'+fwVergleich(days,'sleep')+'<p>Was passt zu deinem Gefühl? Wähle oben selbst.</p>';
+   cancel=fwMessfenster(out,'sleep',reset,()=>valid(id));
+   btn.textContent='Schlafwerte ausblenden';
+  }catch(err){if(valid(id))out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Schlafdaten nicht verfügbar. Du kannst den Check ohne sie nutzen.'}
+  finally{if(id===seq)btn.disabled=false}
+ };
+ box.fwAusblenden=reset;
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
+ if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
+});
+function fwVergleich(days,key,now=new Date()){
+ const sleep=key==='sleep',prior=days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b);
+ const value=days[6];
+ if(prior.length<4||!Number.isFinite(value)||value<=0)return '<p>Noch kein Vergleich. Heute und mindestens vier frühere Tage mit Daten werden benötigt.</p>';
+ const median=(prior[Math.floor(prior.length/2)]+prior[Math.floor((prior.length-1)/2)])/2;
+ const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+ if(!sleep){
+  const delta=value-median;
+  return '<p>Ruhepuls · Median aus '+prior.length+' früheren Tagen: '+fmt(median)+' bpm. Heute bisher '+(Math.abs(delta)<0.05?'ähnlich':fmt(Math.abs(delta))+' bpm '+(delta>0?'darüber':'darunter'))+'.</p><p>Ein einzelner Wert erklärt die Ursache nicht.</p>';
+ }
+ const minutes=Math.round(median*60),delta=Math.round(value*60)-minutes;
+ const duration=n=>[n>=60?Math.floor(n/60)+' Std.':'',n%60?n%60+' Min.':''].filter(Boolean).join(' ')||'unter einer Minute';
+ const baseline='Median aus '+prior.length+' früheren Schlafzeiträumen: '+duration(minutes).replace(/[.]$/,'')+'.';
+ if(now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
+ return '<p>'+baseline+' Zuletzt '+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
+}
+function fwDaten(h){
+  const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
+  const api=cap?.isPluginAvailable?.('SVSteps') && cap.Plugins?.SVSteps;
+  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!api||!['ios','android'].includes(os))return;
+  const panel=h.querySelector('.fw-geraet');
+  if(!panel)return;
+  panel.hidden=false;
+  panel.innerHTML=`<summary>${os==='ios'?'Apple Health':'Health Connect'} · Wochenverlauf</summary>
+    <p>Wähle, welche Daten du für die letzten sieben Tage ansehen möchtest. ${os==='ios'?'Deine Apple Watch synchronisiert mit Apple Health.':'Dein Tracker muss mit Health Connect synchronisieren.'} Die Werte bleiben auf diesem Gerät und können zeitversetzt eintreffen.</p>
+    <div class="fw-metriken">${Object.entries(fwMessarten).map(([k,[name]])=>'<button type="button" data-mess="'+k+'" aria-pressed="false">'+name+'</button>').join('')}</div>
+    <div role="status"></div>`;
+  const status=panel.querySelector('[role=status]'), buttons=[...panel.querySelectorAll('button')];
+  let seq=0;
+  let cancel;
+  function reset(){seq++;cancel?.();status.replaceChildren();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))}
+  panel.fwAusblenden=reset;
+  panel.ontoggle=()=>{if(!panel.open)reset()};
+  buttons.forEach(b=>b.onclick=async()=>{
+    reset();const id=seq,k=b.dataset.mess,[name,unit]=fwMessarten[k];
+    const current=()=>id===seq&&panel.isConnected&&panel.open&&!window.__svbcOut&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach'&&!document.hidden;
+    if(!current())return;
+    b.setAttribute('aria-pressed','true');status.textContent='Werte werden geladen';
+    try{
+      const data=await fwGeraeteLesen(uid,current,()=>k==='steps'?api.week({account:uid}):k==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:k}));
+      if(!current())return;
+      if(['oxygen','pressure','glucose','breath','hrv'].includes(k)){
+        const values=data?.values,age=Date.now()-data?.time;
+        if(!Array.isArray(values)||values.length!==(k==='pressure'?2:1)||!values.every(n=>Number.isFinite(n)&&n>0)||
+           !Number.isSafeInteger(data.time)||!Number.isFinite(age)||age<0||age>604800000||(k==='oxygen'&&values[0]>100)){
+          status.textContent='Kein freigegebener Wert in den letzten sieben Tagen.';return;
+        }
+        const label=k==='hrv'?(os==='ios'?'HRV (SDNN)':'HRV (RMSSD)'):name;
+        const stamp=new Date(data.time).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+        status.replaceChildren();
+        const value=document.createElement('strong');
+        value.textContent=label+' · '+values.map(n=>n.toLocaleString('de-DE',{maximumFractionDigits:1})).join('/')+' '+unit;
+        const hint=document.createElement('p');
+        hint.textContent='Letzter Eintrag vom '+stamp+' Uhr. Kein Livewert. Keine medizinische Bewertung.';
+        status.append(value,hint);
+        cancel=fwMessfenster(status,k,reset,current,data.time+604800000);return;
+      }
+      if(!fwAktuelleWoche(data)){status.textContent='Keine aktuellen Wochenwerte. Prüfe den Zeitraum auf deinem Gerät.';return}
+      const avg=['pulse','rest','weight'].includes(k);
+      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>Number.isFinite(n)&&(avg?n>0:n>=0)?n:null);
+      const valid=days.filter(n=>n!==null);
+      if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
+      const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
+      const list=days.map((n,i)=>{
+        const date=new Date(data.start);date.setDate(date.getDate()+i);
+        const day=date.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+        const mins=Math.round(n*60);
+        const duration=[mins>=60?Math.floor(mins/60)+' h':'',mins%60?mins%60+' min':''].filter(Boolean).join(' ')||'< 1 min';
+        const number=n===null?'Kein Wert':k==='sleep'?duration:n.toLocaleString('de-DE',{maximumFractionDigits:k==='distance'?3:1})+' '+unit;
+        return '<li><span>'+day+'</span><b>'+number+'</b></li>';
+      }).reverse().join('');
+      status.innerHTML=`<p>${name} · ${k==='sleep'?(os==='ios'?'Schlafphasen':'Schlafsitzungen')+' von Mittag bis Mittag':avg?'Tagesmittel':'Tagessumme'} in ${unit}</p><div class="fw-bars" aria-hidden="true">${days.map((n,i)=>{
+        const date=new Date(data.start);date.setDate(date.getDate()+i);
+        const ok=Number.isFinite(n)&&n>=0;
+        return '<span><b>'+(ok?fmt(n):'·')+'</b><i style="height:'+(ok?Math.round(n/max*70):0)+'px"></i>'+date.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+'</span>';
+      }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
+      <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
+      ${['sleep','rest'].includes(k)?fwVergleich(days,k):''}
+      ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
+      ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
+      cancel=fwMessfenster(status,k,reset,current);
+    }catch(err){if(current())status.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Prüfe deine Freigabe und die App-Version.'}
+  });
+}
+function fwPausenplan(d){
+ const plan=Number(d?.plan?.pause_s)||45;
+ const locker=FW.modus==='easy'?Math.max(0,60-plan):0;
+ const temp=FW.pausenwahl;
+ const heute=temp&&temp.owner===FW.owner&&temp.plan===d?.plan?.id&&temp.tag===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const extra=(heute||(FW.wahl?.art==='coach'&&['pause','beides'].includes(FW.wahl.wunsch)))?20:0;
+ return {plan,locker,extra,sek:plan+locker+extra};
+}
+function fwPaarzeit(d,sek){
+ if(!d?.plan?.paare?.length||!Number.isInteger(sek)||sek<1)return '';
+ const counts=new Map();
+ for(const s of d.saetze||[])counts.set(s.uebung,(counts.get(s.uebung)||0)+1);
+ const open=fwFolge(d).filter(x=>x.satz>(counts.get(x.u.k)||0));
+ if(!open.length)return '';
+ const pair=open.filter(x=>x.paar===open[0].paar);
+ const times=pair.map(x=>fwSatzNr(d.letzte?.[x.u.k],x.satz)?.dauer_s);
+ const measured=times.filter(n=>Number.isSafeInteger(n)&&n>0&&n<=3600);
+ const pauses=(pair.length-1)*sek;
+ const fmt=n=>[n>=60?Math.floor(n/60)+' Min.':'',n%60?n%60+' Sek.':''].filter(Boolean).join(' ');
+ const title='Paar '+(open[0].paar+1)+' · '+pair.length+(pair.length===1?' Satz offen':' Sätze offen');
+ if(measured.length!==pair.length)return title+'. '+(pauses?'Allein für Pausen dazwischen '+fmt(pauses)+' ':'')+'Für eine Zeitschätzung fehlen Satzzeiten.';
+ return title+' · ca. '+fmt(pauses+measured.reduce((a,b)=>a+b,0))+' Auf Basis deiner letzten Satzzeiten'+(pauses?' mit '+fmt(pauses)+' Pause dazwischen.':'.')+' Ohne Aufwärmen und Gerätewechsel.';
+}
+function fwZeitfenster(h,d,sek,hide){
+ const box=h.querySelector('.fw-zeitfenster');
+ if(!box)return;
+ box.hidden=true;
+ const list=box.querySelector('ol');
+ list.replaceChildren();
+ if(hide||FW.wahl?.art!=='coach'||!d?.plan?.paare?.length||!Number.isInteger(sek)||sek<1)return;
+ const counts=new Map();
+ for(const s of d.saetze||[])counts.set(s.uebung,(counts.get(s.uebung)||0)+1);
+ let total=0,n=0,missing=0;
+ const rows=new Map();
+ for(const x of fwFolge(d)){
+  if(x.satz<=(counts.get(x.u.k)||0))continue;
+  const t=fwSatzNr(d.letzte?.[x.u.k],x.satz)?.dauer_s;
+  if(Number.isSafeInteger(t)&&t>0&&t<=3600)total+=t;else missing++;
+  if(n++)total+=sek;
+  rows.set(x.paar,{total,n,missing});
+ }
+ if(rows.size<2)return;
+ for(const [index,row] of rows){
+  const li=document.createElement('li'),label=document.createElement('span'),time=document.createElement('strong');
+  label.textContent='Bis Paar '+(index+1)+' · '+row.n+(row.n===1?' Satz':' Sätze');
+  time.textContent=row.missing?'Zeit offen':'ca. '+Math.ceil(row.total/60)+' Min.';
+  li.style.cssText='display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 0';
+  li.append(label,time);list.append(li);
+ }
+ box.querySelector('small:last-child').textContent='Ab dem nächsten Satz, mit '+sek+' Sek. Pause zwischen den Sätzen. Ohne Aufwärmen und Gerätewechsel.'+(missing?' Für '+missing+(missing===1?' Satz fehlt die letzte Zeit.':' Sätze fehlen die letzten Zeiten.'):' Grundlage sind deine letzten Satzzeiten.')+' Nimm dir bei Bedarf mehr Pause.';
+ box.hidden=false;
+}
+function fwPausenblick(h){
+ const el=h.querySelector('.fw-pausenblick');
+ if(!el)return;
+ el.hidden=['rest','stop'].includes(FW.modus);
+ fwZeitfenster(h,FW.d,fwPausenplan(FW.d).sek,el.hidden);
+ const span=h.querySelector('.fw-paarzeit');
+ if(span){
+  span.textContent=el.hidden||FW.wahl?.art!=='coach'?'':fwPaarzeit(FW.d,fwPausenplan(FW.d).sek);
+  span.hidden=!span.textContent;
+  const detail=h.querySelector('.fw-zeitfenster');
+  if(detail&&!detail.hidden)detail.querySelector('summary').after(span);
+  else if(detail&&detail.contains(span))detail.before(span);
+ }
+ if(el.hidden){el.textContent='';return}
+ const {plan,locker,extra,sek}=fwPausenplan(FW.d);
+ const why=[plan+' Sek. laut Plan'];
+ if(locker)why.push('+'+locker+' Sek. für „Locker“');
+ if(extra)why.push('+20 Sek. auf deinen Wunsch');
+ el.textContent=locker||extra?'Pause · '+sek+' Sek. ('+why.join(', ')+')':'Pause · '+sek+' Sek. laut Plan';
+}
+function fwCheck(h){
+  const box=h.querySelector('.fw-check');
+  if(!box)return;
+  const los=h.querySelector('#fwLos');
+  const msg=box.querySelector('p');
+  const calendar=FW.wahl?.art==='coach'&&typeof svTageslage==='function'?
+    svTageslage(FW.d,'senior','fit','offen','frei'):null;
+  const previous=FW.teamHinweis;
+  const current=calendar?.pause?calendar.text:null;
+  const fresh=current&&current!==previous;
+  const cleared=previous&&!current&&FW.teamAuto&&FW.modus==='rest';
+  FW.teamHinweis=current;
+  const info=h.querySelector('.fw-teaminfo');
+  if(info&&calendar){
+   info.textContent=calendar.info;
+   info.hidden=!calendar.info||!Array.isArray(FW.d?.termine);
+  }
+  const change=mode=>{
+    FW.teamAuto=false;
+    if(mode!=='plan')FW.reserve={};
+    FW.modus=mode;
+    const sensor=h.querySelector('.fw-gurt'),pause=mode==='stop'||mode==='rest';
+    if(sensor)sensor.hidden=pause;
+    if(pause){
+     FW.letzter=null;
+     if(FW.gurt||FW.koppelt||FW.puls)fwTrennen();
+    }
+    fwPausenblick(h);
+    box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+    box.closest('#fwHub')?.querySelector('.sv-jahr')?.dispatchEvent(new Event('sv-mode'));
+    if(los)los.disabled=mode==='stop'||mode==='rest';
+    const next=h.querySelector('[data-fw-next]');
+    if(next)next.hidden=mode==='stop'||mode==='rest';
+    msg.textContent=mode==='rest'?(calendar?.pause?calendar.text:'Heute keine Extraeinheit. Dein Trainingsstand bleibt erhalten.'):mode==='stop'?'Pausiere bei Schmerzen oder ungeklärten Beschwerden. Lass die Ursache fachlich abklären.':mode==='easy'?'Heute ohne Steigerung. Verlängere die Pause bei Bedarf.':'Du kannst jederzeit länger pausieren oder aufhören.';
+  };
+  // A deliberate day choice wins over later edits to weekly preferences.
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{box.fwManuell=true;change(b.dataset.mode)});
+  box.fwNeuBewerten=()=>{
+    if(!box.isConnected||FW.owner!==SVU?.id||FW.wahl?.art!=='coach'||!los||!los.isConnected)return '';
+    if(box.fwManuell||FW.d?.saetze?.length||['stop','rest'].includes(FW.modus))return 'Deine heutige Auswahl bleibt bestehen.';
+    const vorher=FW.modus;
+    FW.modus=null;
+    fwCheck(h);
+    if(vorher===FW.modus)return '';
+    return FW.modus==='easy'?'Heute ist jetzt „Locker“ vorausgewählt.':FW.modus==='plan'?'Heute ist wieder „Nach Plan“ vorausgewählt.':'Heute ist Erholung vorgesehen.';
+  };
+  const last=FW.wahl?.art==='coach'?FW.d?.verlauf?.letzte_rpe:null;
+  const week=fwWochenwert(FW.wahl);
+  const auto=!!current&&FW.modus!=='stop'&&(!FW.modus||FW.teamAuto||(fresh&&FW.modus!=='rest'));
+  const reasons=[];
+  if(Number.isInteger(last)&&last>=8&&last<=10)reasons.push('Letzte Anstrengung '+last+' von 10');
+  if(week===1)reasons.push('Die Woche war dir zu viel');
+  if(FW.wahl?.art==='coach'&&['leicht','beides'].includes(FW.wahl.wunsch))reasons.push('Du möchtest weniger Belastung');
+  const base=reasons.length?'easy':'plan';
+  if(auto&&!FW.teamAuto)FW.vorTermin=FW.modus;
+  change(auto?'rest':cleared?(FW.vorTermin==='easy'?'easy':base):FW.modus||base);
+  FW.teamAuto=auto;
+  if(reasons.length&&FW.modus==='easy'){
+    msg.textContent=reasons.join('. ')+'. Heute locker, ohne Steigerung. Du kannst auch pausieren.';
+  }
+  if(week===2&&FW.modus==='plan')msg.textContent='Letzte Woche war wenig Zeit. Such dir heute ein passendes Zeitfenster. Du musst nichts nachholen.';
+  if(week===0&&FW.modus==='plan')msg.textContent='Dein letzter Wochenrhythmus hat gepasst. Behalte ihn bei, wenn du dich heute gut fühlst.';
 
-/* ---------- Puls über Bluetooth (nur Anzeige, nichts wird gespeichert) ---------- */
-const fwPulsGeht = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
-async function fwPulsVerbinden(){
-  try{ const g = await navigator.bluetooth.requestDevice({ filters:[{ services:['heart_rate'] }] }); const s = await g.gatt.connect();
-    const c = await (await s.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
-    c.addEventListener('characteristicvaluechanged', e => { const v = e.target.value, w = (v.getUint8(0) & 1) ? v.getUint16(1, true) : v.getUint8(1); fwPulsSetzen(w); });
-    g.addEventListener('gattserverdisconnected', () => fwPulsSetzen(null)); await c.startNotifications();
-  }catch(e){ const m = document.querySelector('#fwHub .fw-pulsb'); if(m) m.textContent = 'Pulsgurt nicht gefunden'; }
 }
-function fwPulsSetzen(w){ FW.puls = w && w > 30 && w < 240 ? w : null; if(FW.puls) FW.pulsMax = Math.max(FW.pulsMax, FW.puls);
-  document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x => { x.hidden = !FW.puls; x.querySelector('b').textContent = FW.puls || ''; }); fwPauseHinweis(); }
+const fwPulsGeht = () => !!(fwGurtPlugin()||navigator.bluetooth?.requestDevice);
+function fwGurtPlugin(){
+ const cap=window.Capacitor;
+ return ['ios','android'].includes(cap?.getPlatform?.())&&cap.isPluginAvailable?.('BluetoothLe')?cap.Plugins?.BluetoothLe:null;
+}
+function fwGurtDaten(v){
+ if(!v||v.byteLength<2||((v.getUint8(0)&1)&&v.byteLength<3))return fwPulsSetzen(null,'Messwert fehlt');
+ if((v.getUint8(0)&6)===4)return fwPulsSetzen(null,'Sitz des Gurts prüfen');
+ fwPulsSetzen((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
+}
+async function fwGurtNativ(plugin,valid,lost){
+ // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
+ const prior=FW.bleEnde;
+ let release;
+ FW.bleEnde=new Promise(resolve=>{release=resolve});
+ let opt,dis,notify,connecting=false,started=false,closed=false;
+ const wake=()=>{if(valid())fwPulsVeraltet();else lost()};
+ const close=async()=>{
+  if(closed)return;
+  closed=true;
+  document.removeEventListener('visibilitychange',wake);
+  try{await notify?.remove()}catch{}
+  try{await dis?.remove()}catch{}
+  if(started)try{await plugin.stopNotifications(opt)}catch{}
+  if(connecting)try{await plugin.disconnect({deviceId:opt.deviceId})}catch{}
+  release();
+ };
+ const check=()=>{if(!valid()||closed)throw Error('Cancelled')};
+ try{
+  await prior;check();
+  const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
+  await plugin.initialize({androidNeverForLocation:true});check();
+  const {deviceId}=await plugin.requestDevice({services:[service]});check();
+  if(!deviceId)throw Error('Cancelled');
+  opt={deviceId,service,characteristic};
+  dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
+  connecting=true;
+  await plugin.connect({deviceId});check();
+  notify=await plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
+   if(closed)return;
+   if(!valid()){lost();return}
+   const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
+   if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null);
+   fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer));
+  });check();
+  started=true;
+  await plugin.startNotifications(opt);check();
+  document.addEventListener('visibilitychange',wake);
+  FW.abmelden=close;FW.gurt={native:true};
+ }catch(error){await close();throw error}
+}
+// Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.
+function fwUhrMerken(before,after,t){
+ if(FW.wahl?.art!=='coach'||!t?.sekunden||!after.einheit?.id||FW.owner!==SVU?.id)return;
+ const added=after.saetze.filter(x=>x.id&&!before.saetze.some(y=>y.id===x.id));
+ if(added.length!==1||added[0].dauer_s!==t.sekunden||added[0].uebung!==FW.letzter.k)return;
+ const unit=after.einheit.id;
+ if(FW.uhr?.unit!==unit||FW.uhr.uid!==FW.owner)FW.uhr={unit,uid:FW.owner,zeiten:new Map()};
+ FW.uhr.zeiten.set(added[0].id,{startMs:t.startMs,ende:t.ende,sekunden:t.sekunden});
+}
+function fwSatzUhrwert(h,ergebnis=false){
+ const uid=FW.owner,last=FW.letzter,cap=window.Capacitor,os=cap?.getPlatform?.();
+ const api=cap?.Plugins?.SVSteps,slot=ergebnis?h.querySelector('.fw-heute'):h.querySelector('.fw-check')||h.querySelector('.fw-messwert');
+ const unit=FW.d?.einheit?.id;
+ const validTime=t=>Number.isInteger(t?.sekunden)&&t.sekunden>=1&&t.sekunden<=3600&&
+   Number.isSafeInteger(t.startMs)&&Number.isSafeInteger(t.ende)&&t.ende>t.startMs&&t.ende<=Date.now()&&
+   Math.abs(t.ende-t.startMs-t.sekunden*1000)<=510;
+ const rows=ergebnis&&unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit?
+   FW.d.saetze.map(s=>({s,t:FW.uhr.zeiten.get(s.id)})).filter(({s,t})=>validTime(t)&&s.dauer_s===t.sekunden):[];
+ let chosen=ergebnis?rows.at(-1)?.t:last;
+ if(!slot||!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!['ios','android'].includes(os)||
+   !api?.fitnessWeek||!validTime(chosen))return;
+ const area=document.createElement('details');
+ area.className='fw-watch';
+ area.innerHTML='<summary>Puls im letzten Satz abrufen</summary><p></p><button type="button" class="fw-link"></button><p role="status"></p>';
+ const btn=area.querySelector('button'),out=area.querySelector('[role=status]');
+ const source=os==='ios'?'Apple Health':'Health Connect';
+ area.querySelector('p').textContent='Durchschnitt der verfügbaren Messwerte. Die Uhr kann später synchronisieren. Nur hier sichtbar.';
+ btn.textContent='Aus '+source+' lesen';slot.after(area);
+ let seq=0,expiry;
+ const reset=()=>{seq++;clearTimeout(expiry);out.textContent='';btn.disabled=false};
+ const valid=id=>id===seq&&area.isConnected&&area.open&&!document.hidden&&FW.owner===uid&&SVU?.id===uid&&
+    FW.letzter===last&&FW.wahl?.art==='coach'&&!window.__svbcOut&&
+    (!ergebnis||(FW.d?.einheit?.id===unit&&FW.uhr?.uid===uid&&FW.uhr.unit===unit&&
+      FW.d.saetze.some(s=>FW.uhr.zeiten.get(s.id)===chosen&&s.dauer_s===chosen.sekunden)));
+ if(ergebnis){
+   area.querySelector('summary').textContent='Puls nach Satz ansehen';
+   const select=document.createElement('select');
+   select.setAttribute('aria-label','Gemessener Satz');
+   const exercises=FW.d.plan.paare.flat();
+   const label=document.createElement('p');
+   label.id='fwUhrTitel';select.setAttribute('aria-describedby',label.id);
+   rows.forEach(({s,t},i)=>{
+     const title=exercises.find(x=>x.k===s.uebung)?.titel||s.uebung;
+     const clock=new Date(t.startMs).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+     const option=new Option(clock+' Uhr · Satz '+s.nr,String(i));
+     option.dataset.title=title+' · '+t.sekunden+' s';
+     select.add(option);
+   });
+   select.selectedIndex=rows.length-1;
+   select.onchange=()=>{
+     reset();chosen=rows[select.selectedIndex]?.t;
+     label.textContent=select.selectedOptions[0]?.dataset.title||'';
+   };
+   select.onchange();btn.before(select,label);
+ }
+ area.ontoggle=()=>{if(!area.open)reset()};
+ const hide=()=>{if(document.hidden){reset();area.open=false}};
+ document.addEventListener('visibilitychange',hide);
+ const watcher=new MutationObserver(()=>{
+   if(area.isConnected)return;
+   watcher.disconnect();document.removeEventListener('visibilitychange',hide);reset();
+ });
+ watcher.observe(h,{childList:true,subtree:true});
+ if(h.parentNode)watcher.observe(h.parentNode,{childList:true});
+ btn.onclick=async()=>{
+   if(!valid(seq)||btn.disabled||!validTime(chosen))return;
+   const fromMs=String(chosen.startMs),toMs=String(chosen.ende);
+   reset();const id=seq;btn.disabled=true;out.textContent='Wird abgerufen …';
+   const timeout=setTimeout(()=>{
+     if(seq!==id)return;
+     const show=valid(id);reset();
+     if(show)out.textContent='Keine Antwort. Versuch es später noch einmal.';
+   },15000);
+   try{
+     const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'pulse',fromMs,toMs}));
+     if(!valid(id))return;
+     const ok=r?.fromMs===fromMs&&r?.toMs===toMs&&Number.isFinite(r?.meanBpm)&&r.meanBpm>0;
+     out.textContent=ok?'Ø '+Math.round(r.meanBpm)+' bpm · '+chosen.sekunden+' s Satzzeit. Die Messung kann Lücken haben.':'Für diesen Satz ist noch kein Puls verfügbar.';
+     expiry=setTimeout(reset,60000);
+   }catch{if(valid(id))out.textContent='Kein Abruf möglich. Prüfe Verbindung und Freigabe.'}
+   finally{
+     clearTimeout(timeout);
+     if(seq===id){
+       if(!valid(id))reset();
+       else btn.disabled=false;
+     }
+   }
+ };
+}
+function fwGurtPanel(){
+ if(FW.wahl?.art!=='coach'||!fwPulsGeht())return '';
+ return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
+}
+function fwGurtZeigen(){
+ const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
+ const b=h.querySelector('button'),status=h.querySelector('[role=status]');
+ h.querySelector('p').hidden=!!FW.gurt;
+ const labelPuls=FW.gurt?'Live-Puls · verbunden':'Live-Puls per Bluetooth';
+ if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
+ b.disabled=!!FW.koppelt;
+ b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
+ const info=FW.gurtInfo||'Optional · Puls bleibt auf diesem Gerät';
+ if(status.textContent!==info)status.textContent=info;
+ const current=h.querySelector('[data-now-bpm]');current.hidden=!FW.puls;
+ current.textContent=FW.puls?FW.puls+' bpm':'';
+ const label=h.querySelector('[data-kurve]'),series=FW.kurve||[];
+ label.hidden=series.length<2;
+ if(label.hidden){label.textContent='';return}
+ const values=series.map(x=>x.bpm),lo=Math.min(...values),hi=Math.max(...values);
+ label.textContent='Letzte 30 s · '+lo+' bis '+hi+' bpm';
+}
+function fwTrennen(info=''){
+ const g=FW.gurt;
+ FW.kopplung=(FW.kopplung||0)+1;FW.koppelt=false;
+ FW.abmelden?.();FW.abmelden=null;FW.gurt=null;FW.pulsMax=0;
+ fwPulsSetzen(null,info);
+ if(g?.gatt?.connected)g.gatt.disconnect();
+}
+async function fwPulsVerbinden(){
+ const owner=document.getElementById('fwHub'),uid=FW.owner;
+ if(!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+    ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
+ if(FW.gurt){fwTrennen();return}
+ fwTrennen();const token=FW.kopplung;
+ const valid=()=>token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
+ try{
+  const plugin=fwGurtPlugin();
+  const lost=()=>{if(token===FW.kopplung)fwTrennen('Verbindung verloren')};
+  if(plugin){
+   await fwGurtNativ(plugin,valid,lost);
+   if(!valid()){lost();return}
+  }else{
+  const g=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+  if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+  FW.gurt=g;
+  g.addEventListener('gattserverdisconnected',lost);
+  let c;
+  const read=e=>{
+   if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+   fwGurtDaten(e.target.value);
+  };
+  const wake=()=>{
+   if(!valid()){if(token===FW.kopplung)fwTrennen();return}
+   fwPulsVeraltet();
+  };
+  document.addEventListener('visibilitychange',wake);
+  FW.abmelden=()=>{document.removeEventListener('visibilitychange',wake);g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
+  const check=()=>{
+   if(valid())return true;
+   if(token===FW.kopplung)fwTrennen();
+   if(g!==FW.gurt&&g.gatt.connected)g.gatt.disconnect();
+   return false;
+  };
+  const server=await g.gatt.connect();if(!check())return;
+  const service=await server.getPrimaryService('heart_rate');if(!check())return;
+  c=await service.getCharacteristic('heart_rate_measurement');if(!check())return;
+  c.addEventListener('characteristicvaluechanged',read);
+  FW.gurtInfo='Warte auf Pulssignal';
+  await c.startNotifications();if(!check())return;
+  }
+  if(!FW.puls)FW.gurtInfo='Warte auf Pulssignal';
+  FW.koppelt=false;fwGurtZeigen();
+  if(!FW.puls&&!FW.signal)FW.signal=setTimeout(()=>fwPulsSetzen(null,'Kein Signal · Sitz prüfen'),10000);
+ }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/permission|unauthorized/i.test(e?.message)?'Bluetooth-Zugriff prüfen':'Verbindung fehlgeschlagen')}
+}
+// Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
+function fwPulsVeraltet(){
+ if(!FW.puls)return;
+ const age=Date.now()-FW.kurve.at(-1).time;
+ if(age<0||age>=10000)return fwPulsSetzen(null);
+ if(age<=3000)return;
+ fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
+ FW.signal=setTimeout(()=>fwPulsSetzen(null),10000-age);
+}
+function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
+ clearTimeout(FW.signal);FW.signal=null;
+ FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
+ FW.gurtInfo=FW.puls?'Puls live':info;
+ if(FW.puls){
+  const time=Date.now();
+  const previous=FW.kurve?.at(-1);
+  if(!previous||time<previous.time||time-previous.time>3000)FW.signalfolge=Symbol();
+  FW.kurve=(FW.kurve||[]).filter(x=>time>=x.time&&time-x.time<=30000).slice(-119);
+  FW.kurve.push({time,bpm:FW.puls});
+  FW.signal=setTimeout(()=>fwPulsVeraltet(),3001);
+  if(FW.zeit?.aktiv&&FW.owner===SVU?.id){
+   const t=FW.zeit;
+   const samples=t.messung??=[];
+   const gap=t.letztesSignal!=null&&(time-t.letztesSignal>3000||time<t.letztesSignal);
+   if(gap)t.luecke=true;
+   const cut=gap||!!t.unterbrochen;
+   t.unterbrochen=false;t.letztesSignal=time;
+   // Erst nach der Lückenprüfung für die Anzeige verdichten.
+   if(samples.length<28801)samples.push({time,bpm:FW.puls,cut});
+   else t.luecke=t.gekuerzt=true;
+   t.tief=Math.min(t.tief??FW.puls,FW.puls);t.anzahl++;t.summe+=FW.puls;t.spitze=Math.max(t.spitze,FW.puls);
+  }
+  FW.pulsMax=Math.max(FW.pulsMax,FW.puls);
+ }else{
+  FW.kurve=[];FW.signalfolge=null;
+  if(FW.zeit?.aktiv&&FW.zeit.anzahl){FW.zeit.luecke=true;FW.zeit.unterbrochen=true}
+ }
+ document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.querySelector('b').textContent=FW.puls||''});
+ fwGurtZeigen();fwPauseHinweis();
+}
 const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
 
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
-function fwZu(){ clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); try{ if(typeof fiKarten === 'function'){ const k = document.getElementById('fiHome'); if(k) k.dataset.h = ''; fiKarten(true); } }catch(e){} }
-async function fwLaden(){ const sb = fwSb(); if(!sb) return null; try{ const { data, error } = await sb.rpc('fitinn_workout'); if(error) throw error; FW.d = data; }catch(e){ FW.d = null; } return FW.d; }
+function fwSitzungEnde(){
+  FW.kurzprofil=null;FW.pauseZurueck=null;
+  FW.ton?.close().catch(()=>{});FW.ton=null;
+  FW.restzeit=null;FW.anfrage=null;FW.owner=null;FW.schwer=null;FW.uhr=null;FW.wahl=null;FW.wdh={};FW.kg={};FW.i=0;FW.phase='start';
+  FW.pausenwahl=null;FW.vorTermin=null;FW.teamAuto=false;FW.teamHinweis=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;fwZeitEnde();FW.reserve={};FW.letzter=null;fwTrennen(); FW.modus=null; FW.d=null; clearInterval(FW.t); const h = document.getElementById('fwHub'); if(h) h.remove(); }
+function fwZu(){ fwSitzungEnde(); try{ if(typeof fiKarten === 'function'){ const k = document.getElementById('fiHome'); if(k) k.dataset.h = ''; fiKarten(true); } }catch(e){} }
+function fwSitzungAktuell(job){
+  return job===FW.anfrage && !!FW.owner && FW.owner===SVU?.id;
+}
+async function fwLaden(job){
+  const sb=fwSb();
+  if(!sb||!fwSitzungAktuell(job))return null;
+  let result=null;
+  try{const {data,error}=await sb.rpc('fitinn_workout');if(!error)result=data}catch{}
+  if(!fwSitzungAktuell(job))return null;
+  FW.d=result;return result;
+}
+fwSb()?.auth?.onAuthStateChange?.((event,session)=>{
+  const id=session?.user?.id;
+  if(event==='SIGNED_OUT'||(id&&fwEnergieFenster&&id!==fwEnergieFenster.uid))fwEnergieVergessen();
+  if(event==='SIGNED_OUT'||(id&&(FW.owner||FW.pauseZurueck?.owner)&&id!==(FW.owner||FW.pauseZurueck?.owner)))fwSitzungEnde();
+});
 const fwKopf = (titel, mitte) => `<header class="fw-kopf2"><button type="button" class="fw-x" data-fw-zu aria-label="Schließen">Schließen</button><span>${mitte || ''}</span>${fwPulsHtml()}</header>${titel ? `<p class="fw-auge">${fwE(titel)}</p>` : ''}`;
-function fwBinden(h){ h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = fwZu); }
+function fwWochenwert(w,now=Date.now()){
+ const item=w?.woche;
+ return w?.art==='coach'&&Number.isInteger(item?.wahl)&&item.wahl>=0&&item.wahl<=2&&
+  Number.isSafeInteger(item.am)&&item.am<=now&&now-item.am<604800000?item.wahl:null;
+}
+function fwWochenwahl(panel,choices,tips){
+ const box=panel.querySelector('.fw-wochenwahl'),owner=FW.owner;
+ const valid=()=>panel.isConnected&&owner&&owner===FW.owner&&owner===SVU?.id;
+ const current=()=>fwWochenwert(FW.wahl);
+ const info=panel.querySelector('p[role=status]');
+ const save=box?.querySelector('[data-woche-save]'),del=box?.querySelector('[data-woche-del]');
+ const status=box?.querySelector('small[role=status]');
+ let picked=null;
+ const show=i=>{
+  picked=i;
+  choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  info.textContent=tips[i]||'';
+  if(!box)return;
+  box.hidden=false;
+  const stored=current();
+  del.hidden=stored===null;
+  save.hidden=i===null||stored===i;
+  status.textContent=stored===null?'':stored===i?'Gemerkt bis '+new Date(FW.wahl.woche.am+604800000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'})+' Uhr.':'Noch gemerkt: '+choices[stored].textContent+'.';
+ };
+ choices.forEach((b,i)=>b.onclick=()=>{if(valid())show(i)});
+ if(!box)return;
+ const write=i=>{
+  if(!valid()||FW.wahl?.art!=='coach')return;
+  const next={...FW.wahl};
+  if(i===null)delete next.woche;else next.woche={wahl:i,am:Date.now()};
+  if(!fwMerken(owner,next)){status.textContent='Änderung konnte nicht gespeichert werden.';return}
+  FW.wahl=next;
+  show(i);
+  if(i===null)status.textContent='Auswahl gelöscht.';
+  const hint=panel.closest('#fwHub')?.querySelector('.fw-check')?.fwNeuBewerten?.();
+  if(hint)status.textContent+=' '+hint;
+ };
+ save.onclick=()=>{if(picked!==null)write(picked)};
+ del.onclick=()=>write(null);
+ if(current()!==null)show(current());
+}
+function fwBinden(h){
+ const pb=h.querySelector('.fw-pulsb');if(pb){pb.onclick=fwPulsVerbinden;fwGurtZeigen()}
+ const recap=h.querySelector('.fw-recap');
+ if(recap){
+   const blocks=FW.d?.verlauf?.bloecke;
+   const buttons=recap.querySelectorAll('[data-trend]');
+   const rows=recap.querySelectorAll('.fw-blocks>div');
+   const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+   const show=key=>{
+     if(!recap.isConnected||blocks?.length!==4||FW.owner!==SVU?.id)return;
+     buttons.forEach(b=>b.setAttribute('aria-pressed',String(key===b.dataset.trend)));
+     const values=blocks.map(b=>Number.isFinite(b[key])?b[key]:null);
+     const max=key==='tage'?7:key==='rpe'?10:Math.max(1,...values);
+     rows.forEach((row,i)=>{
+       const meter=row.querySelector('meter'),value=values[i];
+       const label=value===null?'Keine Angabe':key==='tage'?value+' von 7':key==='saetze'?value+(value===1?' Satz':' Sätze'):key==='rpe'?'Ø '+fmt(value)+' / 10':fmt(value)+' Min.';
+       const {tage,rpe_anzahl:n}=blocks[i];
+       const known=Number.isInteger(n)&&n>=0&&n<=tage;
+       const sample=row.querySelector('small')||row.appendChild(document.createElement('small'));
+       sample.hidden=key!=='rpe';
+       sample.textContent=sample.hidden?'':!tage?'Keine abgeschlossene Einheit':known?n+' von '+tage+(tage===1?' Einheit bewertet':' Einheiten bewertet'):'Anzahl der Einschätzungen unbekannt';
+       if(key==='saetze'&&value>0){
+         const {gemessen:m,satzzeit:sec}=blocks[i];
+         sample.hidden=false;
+         sample.textContent=Number.isInteger(m)&&m>0&&m<=value&&Number.isInteger(sec)&&sec>0
+           ?(sec<60?sec+' s':Math.floor(sec/60)+' min '+String(sec%60).padStart(2,'0')+' s')+' · '+m+' von '+value+(value===1?' Satz':' Sätzen')+' gemessen'
+           :'Keine Satzzeit erfasst';
+       }
+       row.querySelector('b').textContent=key==='rpe'&&n===1?label.replace('Ø ',''):label;
+       meter.hidden=value===null;meter.max=max;meter.value=value??0;
+       meter.setAttribute('aria-label',row.querySelector('span').textContent+' · '+({tage:'Trainingstage',saetze:'Sätze',minuten:'Cardio',rpe:'Anstrengung'})[key]);
+       meter.setAttribute('aria-valuetext',row.querySelector('b').textContent);
+     });
+     const [a,b]=values.slice(-2),diff=Math.round((b-a)*10)/10;
+     const unit=key==='tage'?(Math.abs(diff)===1?'Tag':'Tage'):key==='saetze'?(Math.abs(diff)===1?'Satz':'Sätze'):key==='minuten'?'Min.':(Math.abs(diff)===1?'Punkt':'Punkte');
+     const partial=key==='rpe'&&blocks.slice(-2).some(x=>!Number.isInteger(x.rpe_anzahl)||x.rpe_anzahl!==x.tage);
+     const delta=a===null||b===null?'Angaben für den Vergleich fehlen.':partial?'Kein direkter Vergleich bei unvollständigen Angaben.':diff===0?'Gleich geblieben.':fmt(Math.abs(diff))+' '+unit+(diff>0?' mehr.':' weniger.');
+     recap.querySelector('.fw-delta').textContent='Letzte 7 Tage im Vergleich zu den 7 davor · '+delta+(key==='rpe'?' Nur eigene Einschätzungen zählen.':key==='saetze'?' Nur abgeschlossene Einheiten, Zeiten ohne Pausen.':'');
+   };
+   buttons.forEach(b=>b.onclick=()=>show(b.dataset.trend));
+   show('tage');
+ }
+ const reflection=h.querySelector('.fw-reflex');
+ if(reflection){
+   const choices=reflection.querySelectorAll('[aria-pressed]');
+   const tips=['Was hat gut funktioniert? Plane den gleichen freien Zeitraum für nächste Woche ein.','Plane bewusst Erholung ein. Besprich mit deinem Trainer, welche Einheit du kürzen oder weglassen kannst.','Wähle einen einzigen realistischen Termin. Du musst keine ausgefallenen Einheiten nachholen.'];
+   fwWochenwahl(reflection,choices,tips);
+ }
+ h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = ()=>{
+  if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id)return fwZu();
+  const saved=h.querySelector('#fwSek')?.fwPauseStand?.()||FW.restzeit;
+  fwZu();
+  if(saved&&saved.owner===SVU?.id&&saved.end>Date.now())FW.pauseZurueck=saved;
+ }); }
 
-async function fwStart(){
+async function fwStart(dayChoice){
+  if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
+  const who=typeof SVU!=='undefined'?SVU?.id:null;
+  if(fwEnergieFenster&&who!==fwEnergieFenster.uid)fwEnergieVergessen();
+  if(FW.owner!==who){
+   const saved=FW.pauseZurueck;
+   fwSitzungEnde();FW.owner=who;
+   if(who&&saved?.owner===who&&saved.end>Date.now())FW.restzeit=saved;
+  }else fwZeitEnde();
+  const job=FW.anfrage={};
   const h = fwHub(); h.scrollTop=0; h.innerHTML = '<div class="fw-b"><p class="note">Lädt</p></div>';
-  const d = await fwLaden();
-  if(!d || !d.darf || !d.plan){ h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  if(!who){fwZu();return}
+  // Only reduce intensity. Never carry the health answer into storage or the workout RPC.
+  if(dayChoice?.uid===who&&['rest','easy'].includes(dayChoice.mode)&&!['stop','rest'].includes(FW.modus)){
+    FW.modus=dayChoice.mode;FW.teamAuto=false;FW.reserve={};
+  }
+  FW.wahl=FW.wahl||fwWahl(who);
+  if(FW.wahl?.woche&&fwWochenwert(FW.wahl)===null){delete FW.wahl.woche;fwMerken(who,FW.wahl)}
+  if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who);
+  const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
+  if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  const pending=FW.restzeit;
+  if(pending?.owner===who&&pending.unit===d.einheit?.id&&!d.einheit.fertig&&pending.end>Date.now()&&
+     pending.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+     pending.last===d.saetze?.at(-1)?.id&&pending.count===d.saetze.length&&pending.neuWaehlen?.length){
+    for(const row of d.saetze){
+      if(!pending.neuWaehlen.includes(row.id))continue;
+      FW.schwer??={};
+      FW.schwer[row.uebung]={owner:who,unit:pending.unit,plan:d.plan.id,id:row.id};
+      if(!['rest','stop'].includes(FW.modus))FW.modus='easy';
+    }
+  }
   const F = fwFolge(d), i = fwOffen(d), getan = (d.saetze || []).length, n = {}; (d.saetze || []).forEach(s => { n[s.uebung] = (n[s.uebung] || 0) + 1; });
-  h.innerHTML = `<div class="fw-b">${fwKopf('Fit-Inn · ' + d.plan.titel)}
-    <h2>${getan ? (i < 0 ? 'Alle Sätze geschafft' : 'Weiter geht es') : 'Bereit?'}</h2>
+  h.innerHTML = `<div class="fw-b fw-startb">${fwKopf('Fit-Inn · ' + d.plan.titel)}
+    <h2>${d.einheit?.fertig?'Heute abgeschlossen':getan ? (i < 0 ? 'Alle Sätze geschafft' : 'Weiter geht es') : 'Bereit?'}</h2>
+    ${getan&&i>=0&&!d.einheit?.fertig?`<section class="fw-wieder" data-fw-next ${['rest','stop'].includes(FW.modus)?'hidden':''}>
+      <small>${getan} von ${F.length} Sätzen gespeichert</small>
+      <strong>${fwE(F[i].u.titel)}</strong>
+      <span>Paar ${F[i].paar+1} von ${d.plan.paare.length} · Satz ${F[i].satz} von ${d.plan.saetze}</span>
+    </section>`:''}
+    ${fwWoche(d)}
+    ${fwRueckblick(d.verlauf)}
+    <details class="fw-optionen"></details><details class="fw-geraet" hidden></details>
+    ${i>=0?`<section class="fw-check"><h3>Wie geht es dir heute?</h3><small class="fw-teaminfo" hidden></small>
+    <div><button type="button" data-mode="plan">Nach Plan</button><button type="button" data-mode="easy">Locker</button><button type="button" data-mode="rest">Erholung</button><button type="button" data-mode="stop">Beschwerden</button></div><p role="status"></p><small class="fw-pausenblick" role="status"></small><small class="fw-paarzeit" hidden></small>
+    <details class="fw-zeitfenster" hidden><summary style="line-height:1.4;padding:14px 0">Wie viel Zeit brauche ich?</summary><ol style="padding:0;list-style:none;font-variant-numeric:tabular-nums"></ol><small></small></details></section>`:''}
     <p>${fwE(`${d.plan.saetze} Sätze je Übung, ${d.plan.wdh_von} bis ${d.plan.wdh_bis} Wiederholungen. Die beiden Übungen eines Paars im Wechsel, dazwischen kurz Pause.`)}</p>
     <ol class="fw-liste">${d.plan.paare.map(paar => `<li>${paar.map(u => `<span class="${(n[u.k] || 0) >= d.plan.saetze ? 'ok' : ''}"><b>${fwE(u.titel)}</b><em>${(n[u.k] || 0)} von ${d.plan.saetze}</em></span>`).join('')}</li>`).join('')}</ol>
-    <div class="fw-unten">${i >= 0 ? `<button type="button" class="btn fw-haupt" id="fwLos">${getan ? 'Weiter trainieren' : 'Training starten'}</button>` : ''}
-      ${getan ? `<button type="button" class="btn ${i < 0 ? 'fw-haupt' : 'ghost'}" id="fwEnde">Training abschließen</button>` : ''}</div>
-    ${fwPulsGeht() && !FW.puls ? '<button type="button" class="btn ghost fw-pulsb">Pulsgurt verbinden</button><p class="note small">Der Puls wird nur angezeigt, nicht gespeichert.</p>' : ''}
+    <div class="fw-unten">${d.einheit?.fertig?'<button type="button" class="btn fw-haupt" id="fwBilanzHeute">Ergebnis ansehen</button>':i >= 0 ? `<button type="button" class="btn fw-haupt" id="fwLos">${getan ? 'Weiter trainieren' : 'Training starten'}</button>` : ''}
+      ${getan&&!d.einheit?.fertig ? `<button type="button" class="btn ${i < 0 ? 'fw-haupt' : 'ghost'}" id="fwEnde">Training abschließen</button>` : ''}</div>
+    ${fwGurtPanel()}
     ${fwSpitzenHtml(d)}</div>`;
   fwBinden(h);
+  fwVerlaufEinrichten(h,d);
+  fwVorlieben(h);
+  if(FW.wahl.art==='coach')fwDaten(h);
+  fwCheck(h);
+  const treff=document.createElement('div');h.querySelector('.fw-liste').after(treff);fwTreff(treff);
+  if(FW.wahl.art==='coach'&&typeof svTageskarte==='function'){
+   const slot=document.createElement('div');h.querySelector('.fw-geraet').before(slot);svTageskarte(slot,d,'senior');
+  }
+  const planList=h.querySelector('.fw-liste');
+  const footer=h.querySelector('.fw-unten');
+  const check=h.querySelector('.fw-check');
+  if(check){
+    const overview=document.createElement('details');overview.className='fw-optionen';
+    const title=document.createElement('summary');title.textContent='Trainingsplan · '+d.plan.paare.length+(d.plan.paare.length===1?' Paar · ':' Paare · ')+F.length+' Sätze';
+    const desc=planList.previousElementSibling;
+    const heading=h.querySelector('h2');
+    const resume=h.querySelector('.fw-wieder');
+    if(!getan&&!d.einheit?.fertig&&d.plan.aktiv!==false){
+     heading.textContent=d.plan.titel;
+     h.querySelector('.fw-auge').textContent='Fit-Inn · Heute';
+    }
+    overview.append(title,desc,planList);
+    const units=d.plan.paare.flat();
+    overview.addEventListener('toggle',()=>{
+     if(!overview.open||overview.dataset.loaded)return;
+     overview.dataset.loaded='1';
+     planList.querySelectorAll('li>span').forEach((row,index)=>{
+      const u=units[index],name=row.querySelector('b');
+      if(!u||!name)return;
+      const button=document.createElement('button');
+      button.type='button';button.className='fw-planbild';button.hidden=true;
+      button.setAttribute('aria-label','Bild vergrößern für '+u.titel);
+      button.setAttribute('aria-haspopup','dialog');
+      name.before(button);
+      fwFigurStart(button,u.k,true);
+     });
+    });
+    const times=check.querySelector('.fw-paarzeit'),details=check.querySelector('.fw-zeitfenster');
+    if(d.einheit?.fertig){
+     check.remove();heading.after(footer,overview);
+    }else if(d.plan.aktiv===false){
+     heading.after(footer,overview);
+    }else{
+     heading.after(check,...(resume?[resume]:[]),footer,overview,details);
+     const health=h.querySelector('.fw-geraet');
+     if(health&&!health.hidden)footer.after(health);
+     if(!details.contains(times))details.before(times);
+    }
+    const first=F[i];
+    if(first&&!d.einheit?.fertig&&!h.querySelector('.fw-wieder')){
+      const next=document.createElement('p');next.className='fw-origin';next.dataset.fwNext='';next.hidden=['rest','stop'].includes(FW.modus);
+      const name=document.createElement('strong');
+      name.textContent=first.u.titel;
+      next.append('Zum Einstieg · Satz '+first.satz+' von '+d.plan.saetze,name);
+      footer.prepend(next);
+    }
+  }
+  if(check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
+  if(!check)h.querySelector('h2').after(footer);
+  const wieder=h.querySelector('.fw-wieder');
+  if(d.plan.aktiv===false&&!d.einheit?.fertig){
+    h.querySelector('#fwLos')?.remove();
+    wieder?.remove();
+    h.querySelector('[data-fw-next]')?.remove();
+    h.querySelector('h2').textContent='Dieser Plan ist nicht mehr aktiv';
+    const note=document.createElement('p');
+    h.querySelector('.fw-check')?.remove();
+    const ende=h.querySelector('#fwEnde');
+    ende?.classList.replace('ghost','fw-haupt');
+    note.textContent=getan ? (getan===1?'Ein Satz ist gespeichert.':getan+' Sätze sind gespeichert.')+' Du kannst die Einheit jetzt abschließen.' : 'Frag dein Trainerteam nach dem neuen Plan.';
+    h.querySelector('h2').after(note);
+  }
+  const localPause=fwPauseLokal('load',d);
+  if(!FW.restzeit&&wieder?.isConnected)FW.restzeit=localPause;
+  fwRestzeit(wieder,d);
+  if(wieder?.isConnected&&FW.restzeit&&FW.restzeit.end>Date.now()){
+   const saved=FW.restzeit,btn=document.createElement('button');
+   btn.type='button';btn.className='btn ghost';btn.textContent='Countdown öffnen';btn.id='fwResumePause';
+   btn.onclick=()=>{
+    if(!btn.isConnected||FW.d!==d||FW.owner!==SVU?.id||FW.restzeit!==saved||
+       saved.end<=Date.now()||['rest','stop'].includes(FW.modus))return;
+    const row=d.saetze?.at(-1);
+    if(!row?.id||row.id!==saved.last||d.einheit?.id!==saved.unit||d.einheit.fertig||
+       d.saetze.length!==saved.count||d.plan?.aktiv===false||
+       saved.day!==new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})||
+       !d.plan.paare.flat().some(u=>u.k===row.uebung))return;
+    // Bei einem Neustart kennen wir nur die gespeicherte Satzdauer, keine Puls-Zeitgrenzen.
+    if(FW.letzter?.satzId!==row.id)FW.letzter={satzId:row.id,k:row.uebung,sekunden:row.dauer_s};
+    FW.restzeit=null;fwPause(null,saved.end);
+   };
+   wieder.append(btn);
+  }
+  if(wieder?.isConnected)wieder.append(h.querySelector('#fwLos'));
   const los = h.querySelector('#fwLos'); if(los) los.onclick = () => { if(d.liste == null && !getan) return fwListeFragen(); fwSatz(); };
+  const report=h.querySelector('#fwBilanzHeute');if(report)report.onclick=fwErgebnis;
   const en = h.querySelector('#fwEnde'); if(en) en.onclick = fwAbschluss;
-  const pb = h.querySelector('.fw-pulsb'); if(pb) pb.onclick = fwPulsVerbinden;
+
+}
+function fwKurzprofil(h,check){
+ const owner=FW.owner;
+ const valid=()=>owner&&owner===SVU?.id&&owner===FW.owner&&box.isConnected&&FW.wahl?.art==='coach';
+ const box=document.createElement('details');
+ box.className='fw-optionen fw-kurzprofil';
+ box.innerHTML='<summary>Persönlicher Check</summary><p>Freiwillig. Nur für diese Sitzung auf deinem Gerät. Beim Schließen von Fit-Inn werden die Angaben gelöscht. Kein Zugriff für das Team.</p>'+
+  '<button type="button" class="btn ghost" data-erlauben>Angaben für diese Sitzung erlauben</button>';
+ check.after(box);
+ const render=()=>{
+  const values=FW.kurzprofil||{};
+  box.querySelector('[data-erlauben]')?.remove();
+  const form=document.createElement('form');form.autocomplete='off';
+  form.innerHTML='<div data-eintraege></div><button type="button" class="btn ghost" data-add>Weiteren Eintrag hinzufügen</button>'+
+   '<label>Gewicht in kg<input name="gewicht" type="number" step="0.1" min="1" max="500" inputmode="decimal"></label>'+
+   '<label>Größe in cm<input name="groesse" type="number" step="1" min="1" max="300" inputmode="numeric"></label>'+
+   '<small>Deine Maße dienen nur deiner Übersicht. Sie bestimmen weder Gewichtsvorschläge noch die Note.</small>'+
+   '<button class="btn fw-haupt">Übernehmen</button><button type="button" class="btn ghost" data-clear>Angaben löschen</button><p role="status"></p>';
+  box.append(form);
+  const fields=form.elements,msg=form.querySelector('p');
+  for(const key of ['gewicht','groesse'])fields.namedItem(key).value=values[key]||'';
+  const list=form.querySelector('[data-eintraege]');
+  const topics=[
+   ['Sprunggelenk','umgeknickt knoechel aussenband baenderriss fuss verdreht','Fühlt sich das Gelenk noch instabil an?'],
+   ['Kreuzband','knie acl vkb kreuzbandriss kreuzbandplastik','Gibt es noch Einschränkungen bei Richtungswechseln?'],
+   ['Meniskus','knie innenmeniskus aussenmeniskus','Blockiert das Knie oder schwillt es noch an?'],
+   ['Oberschenkel hinten','hamstring beuger muskelfaserriss zerrung sprint','Spürst du beim Beschleunigen noch ein Ziehen?'],
+   ['Oberschenkel vorn','quadrizeps strecker zerrung muskelfaserriss','Gibt es noch Beschwerden beim Schießen?'],
+   ['Leiste und Adduktoren','adduktor innen oberschenkel leistenprobleme','Hast du Beschwerden bei seitlichen Bewegungen?'],
+   ['Achillessehne','ferse achilles sehnenreizung','Hast du noch Beschwerden beim Abrollen?'],
+   ['Wade','wadenmuskel zerrung muskelfaserriss','Spürst du beim Abdrücken noch Schmerzen?'],
+   ['Rücken','lws bandscheibe kreuzschmerz','Gibt es noch Einschränkungen beim Heben?'],
+   ['Kopfverletzung','zusammenprall gehirnerschuetterung concussion kopfstoss','Fehlt noch die ärztliche Freigabe zur Rückkehr in den Sport?'],
+   ['Asthma','atemwege bronchien belastungsasthma luftnot','Gibt es noch ungeklärte Beschwerden bei Belastung?'],
+   ['Herz und Kreislauf','blutdruck herzmuskel herzrhythmus myokarditis','Ist die sportliche Belastbarkeit noch ungeklärt?']
+  ];
+  const norm=t=>t.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim();
+  const collect=()=>Array.from(list.children,row=>row.readEntry());
+  const checkRisk=()=>{
+   if(!valid())return;
+   const risk=collect().some(v=>v.status==='offen'||['ja','unsicher'].includes(v.antwort));
+   if(risk){
+    h.querySelector('[data-mode=stop]')?.click();
+    msg.textContent='Training pausiert. Kläre offene Beschwerden vor dem Wiedereinstieg ab.';
+   }else msg.textContent='';
+   return risk;
+  };
+  const add=(entry={})=>{
+   const row=document.createElement('details');
+   row.open=true;
+   row.innerHTML='<summary>Verletzung oder Vorerkrankung</summary><fieldset><label>Suchbegriff oder eigene Angabe<input type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="z. B. umgeknickt"></label><div data-treffer></div><label>Wann ungefähr?<input maxlength="32" placeholder="Monat und Jahr"></label><label>Aktueller Stand<select><option value="">Keine Angabe</option><option value="alt">Beschwerdefrei</option><option value="offen">Beschwerden oder unsicher</option></select></label><label><span></span><select><option value="">Keine Angabe</option><option value="ja">Ja</option><option value="nein">Nein</option><option value="unsicher">Unsicher</option></select></label><button type="button" class="btn ghost" data-remove>Eintrag entfernen</button></fieldset>';
+   list.append(row);
+   const [term,when]=row.querySelectorAll('input'),[state,answer]=row.querySelectorAll('select');
+   const results=row.querySelector('[data-treffer]'),question=row.querySelector('span');
+   term.value=entry.thema||'';when.value=entry.wann||'';state.value=entry.status||'';answer.value=entry.antwort||'';
+   row.readEntry=()=>({thema:term.value.trim(),wann:when.value.trim(),status:state.value,antwort:answer.value});
+   const refresh=()=>{
+    results.replaceChildren();
+    const q=norm(term.value),exact=topics.find(([name])=>norm(name)===q);
+    row.querySelector('summary').textContent=term.value.trim()||'Verletzung oder Vorerkrankung';
+    question.textContent=exact?.[2]||'Gibt es noch Einschränkungen beim Training?';
+    if(exact||q.length<2)return;
+    for(const [name,aliases] of topics.filter(([name,aliases])=>q.split(' ').filter(x=>x.length>1).some(x=>norm(name+' '+aliases).split(' ').some(y=>y.length>2&&(y.includes(x)||x.includes(y))))).slice(0,5)){
+     const pick=document.createElement('button');pick.type='button';pick.textContent=name;
+     pick.onclick=()=>{term.value=name;answer.value='';refresh();when.focus();checkRisk()};
+     results.append(pick);
+    }
+   };
+   term.oninput=()=>{answer.value='';refresh();checkRisk()};
+   state.onchange=answer.onchange=checkRisk;
+   row.querySelector('[data-remove]').onclick=()=>{
+    if(!valid())return;
+    row.remove();if(FW.kurzprofil)FW.kurzprofil.eintraege=collect();
+    checkRisk();form.querySelector('[data-add]').focus();
+   };
+   refresh();if(entry.thema)row.open=false;return term;
+  };
+  (values.eintraege||[{}]).forEach(add);
+  form.querySelector('[data-add]').onclick=()=>{
+   if(!valid())return;
+   for(const r of list.children)r.open=false;
+   add().focus();
+  };
+  form.onsubmit=e=>{
+   e.preventDefault();if(!valid())return;
+   FW.kurzprofil={...Object.fromEntries(new FormData(form)),eintraege:collect().filter(v=>Object.values(v).some(Boolean))};
+   if(!checkRisk()){
+    msg.textContent='Für diese Sitzung übernommen.';
+    for(const r of list.children)r.open=false;
+   }
+  };
+  form.querySelector('[data-clear]').onclick=()=>{
+   if(!valid())return;
+   FW.kurzprofil=null;form.remove();box.remove();fwKurzprofil(h,check);
+   h.querySelector('.fw-kurzprofil summary')?.focus();
+  };
+ };
+ box.querySelector('[data-erlauben]').onclick=()=>{if(valid())render()};
+ if(FW.kurzprofil)render();
 }
 function fwListeFragen(){
   const h = fwHub(); h.scrollTop=0; h.innerHTML = `<div class="fw-b">${fwKopf('Bevor es losgeht')}<h2>Spitzen der Woche</h2>
-    <p>Jede Woche zeigt die App die beste Leistung je Übung und die meisten Punkte, mit Vornamen. Willst du dort auftauchen? Du kannst das jederzeit ändern.</p>
+    <p>Dein Team sieht in der Wochenliste deine Trainingstage als Punkte und deinen gekürzten Namen und deine Spitzenwerte mit Trainingsgewicht und Wiederholungen. Gerätedaten bleiben privat. Die Freigabe gilt nur für dein aktuelles Team. Du kannst sie jederzeit zurücknehmen.</p>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-l="1">Ja, ich bin dabei</button><button type="button" class="btn ghost" data-fw-l="0">Nein, nur für mich</button></div></div>`;
-  fwBinden(h); h.querySelectorAll('[data-fw-l]').forEach(b => b.onclick = async () => { try{ const { data } = await fwSb().rpc('fitinn_liste_setzen', { p_an: b.dataset.fwL === '1' }); if(data) FW.d = data; }catch(e){} fwSatz(); });
+  fwBinden(h);
+  h.querySelectorAll('[data-fw-l]').forEach(b=>b.onclick=()=>fwListenwahl(b,b.dataset.fwL==='1',true));
+}
+async function fwListenwahl(b,an,start){
+ const owner=FW.owner,root=b.closest(start?'.fw-unten':'.fw-spitzen');
+ if(!root||root.hasAttribute('aria-busy')||!owner||owner!==SVU?.id)return;
+ const valid=()=>b.isConnected&&owner===FW.owner&&owner===SVU?.id;
+ const buttons=root.querySelectorAll('[data-fw-l],#fwListe');
+ root.setAttribute('aria-busy','true');
+ buttons.forEach(el=>el.disabled=true);
+ root.querySelector('.fw-list-error')?.remove();
+ try{
+  const {data,error}=await fwSb().rpc('fitinn_liste_setzen',{p_an:an});
+  if(!valid())return;
+  if(error||!data?.darf||data.liste!==an)throw Error();
+  FW.d=data;
+  if(start)fwSatz();else root.outerHTML=fwSpitzenHtml(data);
+ }catch{
+  if(!valid())return;
+  const msg=document.createElement('p');
+  msg.className='fw-list-error';msg.setAttribute('role','alert');
+  msg.textContent='Änderung der Wochenliste nicht bestätigt. Bitte versuch es erneut.';
+  root.prepend(msg);
+ }finally{
+  root.removeAttribute('aria-busy');
+  buttons.forEach(el=>el.disabled=false);
+ }
 }
 // Nur fachlich bestätigte Einträge kommen in dieses Verzeichnis.
 // Das lokale Prüfwerkzeug setzt die Entwürfe ausschließlich im Testfenster ein.
-const FW_HILFEN = Object.freeze({});
+const FW_HILFEN = Object.freeze({"hexbar": ["Hex Bar Squats oder Kreuzheben", "Hex Bar mit gesicherten Scheiben", "Gesäß, Oberschenkel, Rückenstrecker", "Hier ist die Hebevariante beschrieben. Die Kniebeuge bitte gesondert zeigen lassen.", "Stell dich mittig in den Rahmen und greife beide Griffe gleich hoch. / Beuge Hüfte und Knie und spanne den Rumpf an. / Drück die Füße in den Boden und strecke Hüfte und Knie gemeinsam. / Schieb die Hüfte zurück und setz ruhig ab.", "Die ganze Fußsohle bleibt belastet. / Halte die Stange waagerecht.", "Hüfte schießt vor den Schultern hoch. / Oberkörper lehnt am Ende nach hinten.", "Hohe Griffe mit geringer Last.", "Langsamer absetzen."], "burpee_box": ["Burpee mit Boxsprung", "Rutschfeste, stabile Box", "Beine, Gesäß, Brust, Rumpf", "Verbinde den Stütz mit einer kontrollierten Landung.", "Geh vor der Box in die Hocke und setz die Hände auf. / Bring die Füße zurück in den Stütz und wieder nach vorn. / Richte dich aus und spring beidbeinig auf die Box. / Lande weich mit beiden Füßen vollständig auf der Box und steig einzeln ab.", "Erst sicher stehen, dann springen. / Knie folgen den Fußspitzen.", "Landung auf der Kante. / Von der Box herunterspringen.", "Zurücksteigen und auf die Box steigen.", "Nach Einweisung einen Liegestütz ergänzen."], "ausfallschritt": ["Laufende Ausfallschritte", "Freie Bahn, optional Kurzhanteln", "Oberschenkel, Gesäß", "Geh mit kontrollierter Kniebeuge von Schritt zu Schritt.", "Stell dich hüftbreit hin. / Mach einen Schritt und senke das hintere Knie kontrolliert Richtung Boden. / Drück dich über den vorderen Fuß hoch. / Setz das andere Bein nach vorn.", "Becken gerade halten. / Vorderes Knie in Fußrichtung führen.", "Füße wie auf einem Seil setzen. / Vorderes Knie kippt ein.", "Am Platz mit Halt üben.", "Mit leichten Kurzhanteln gehen."], "pogo": ["Pogo Jumps", "Ebene, griffige Fläche", "Waden, Fußmuskulatur", "Spring klein und federnd aus den Sprunggelenken.", "Stell dich hüftbreit hin. / Lass die Knie locker und spann den Rumpf an. / Feder beidbeinig kurz hoch. / Lande leise und feder am selben Ort weiter.", "Kleine Sprünge. / Gleichmäßig auf beiden Füßen landen.", "Knie durchdrücken. / In eine tiefe Kniebeuge fallen.", "Beidbeinig auf die Zehen heben und senken.", "Kleine Sprünge über eine Linie."], "landmine_press": ["Landmine Squat und Press", "Fest verankerte Landmine mit gesicherter Last", "Beine, Gesäß, Schultern, Trizeps", "Verbinde Kniebeuge und schräges Drücken.", "Halte das freie Ende beidhändig vor der Brust. / Geh mit stabilem Rumpf in die Kniebeuge. / Steh auf und drück das Ende schräg nach vorn oben. / Führ es zurück zur Brust.", "Fersen bleiben am Boden. / Rippen über dem Becken halten.", "Ins Hohlkreuz ausweichen. / Stange zur Brust fallen lassen.", "Kniebeuge ohne Drücken.", "Unten kurz stabil halten."], "landmine_rotation": ["Landmine Core Rotation", "Fest verankerte Landmine mit gesicherter Last", "Schräge Bauchmuskeln, Gesäß, Schultern", "Führe das Stangenende im Bogen von Seite zu Seite.", "Greif das Ende beidhändig vor dem Körper. / Senke es mit leicht gebeugten Armen zu einer Seite. / Dreh Füße und Hüfte mit. / Führ die Stange über die Mitte zur Gegenseite.", "Rumpf stabil halten. / Knie und Füße drehen gemeinsam.", "Füße festkleben lassen. / Last aus dem unteren Rücken schleudern.", "Kleiner Bogen ohne Zusatzscheiben.", "An den Umkehrpunkten kurz halten."], "kb_rudern": ["Kettlebell Rudern", "Kettlebell und stabile Bank", "Breiter Rückenmuskel, oberer Rücken, Bizeps", "Zieh die Kugel einarmig zum Becken.", "Stütz die freie Hand auf der Bank ab. / Schieb die Hüfte zurück und lass den Arm hängen. / Zieh den Ellbogen dicht am Körper nach hinten. / Senk die Kugel kontrolliert und wechsle nach dem Satz die Seite.", "Hals in Verlängerung des Rückens. / Schultern auf gleicher Höhe.", "Oberkörper aufdrehen. / Schulter zum Ohr ziehen.", "Leichtere Kugel verwenden.", "Oben kurz halten und langsam absenken."], "kb_swing": ["Kettlebell Swing", "Kettlebell, freie Fläche", "Gesäß, hintere Oberschenkel, Rumpf", "Der Schwung kommt aus der Hüftstreckung.", "Stell die Kugel knapp vor dich und greif sie aus der Hüftbeuge. / Zieh sie zwischen die Oberschenkel zurück. / Streck die Hüfte zügig und lass die Kugel bis höchstens auf Brusthöhe schwingen. / Beug die Hüfte beim Rückschwung und stell die Kugel nach dem letzten Schwung kontrolliert ab.", "Arme bleiben locker. / Oben aufrecht stehen.", "Kugel mit den Armen heben. / Oberkörper nach hinten werfen.", "Kettlebell zuerst ohne Schwung heben.", "Nach Technikprüfung eine etwas schwerere Kugel verwenden."], "kabel_brust": ["Brustpresse am Kabelzug", "Zwei Kabelgriffe auf Brusthöhe", "Brust, Trizeps, vordere Schulter", "Drück die Griffe aus stabilem Stand nach vorn.", "Greif beide Griffe und geh in Schrittstellung. / Halte die Ellbogen etwas unter Schulterhöhe. / Drück beide Griffe nach vorn. / Lass sie langsam zurückkommen.", "Handgelenke gerade halten. / Rumpf ruhig halten.", "Schultern hochziehen. / Ellbogen zu weit hinter den Körper führen.", "Weniger Widerstand einstellen.", "Rückweg bewusst verlängern."], "kabel_rotation": ["Oberkörperrotation am Kabelzug", "Ein Kabelgriff auf Brusthöhe", "Schräge Bauchmuskeln, Rumpf", "Dreh den Brustkorb in einem kleinen kontrollierten Bogen.", "Stell dich seitlich zum Zug. / Greif beidhändig und halte die Hände vor der Brust. / Dreh den Brustkorb im angenehmen Bereich vom Zug weg. / Kehre langsam zurück und wechsle die Seite.", "Becken ruhig halten. / Nur so weit drehen, wie der Rücken stabil bleibt.", "Mit Schwung reißen. / Nur die Arme bewegen.", "Hände näher zur Brust nehmen.", "Hebel mit weiter vorgestreckten Armen verlängern."], "trx_klappmesser": ["TRX Klappmesser", "Geprüfter Schlingentrainer, Matte", "Bauchmuskeln, Hüftbeuger, Schultergürtel", "Hebe die Hüfte aus dem hohen Stütz an.", "Bring die Füße nach Einweisung in die Schlaufen. / Stell die Hände unter die Schultern und komm in den Stütz. / Zieh die Hüfte mit langen Beinen nach oben. / Senk sie langsam bis zur geraden Körperlinie.", "Drück den Boden aktiv weg. / Halte gleichmäßige Spannung in beiden Schlaufen.", "Im Rücken durchhängen. / Mit den Füßen Schwung holen.", "Stütz am Boden ohne Schlaufen.", "Oben kurz halten und langsam zurückkehren."]});
+const FW_PRUEFTEXTE = null;
 function fwHilfe(k){
-  const entry=FW_HILFEN[k];
+  const entry=FW_PRUEFTEXTE?.[k]||FW_HILFEN[k];
   if(!entry)return '';
   const [titel,geraet,muskeln,kurz,ablauf,achte,fehler,leicht,schwer]=entry;
   const list=(text,tag)=>'<'+tag+'>'+text.split(' / ').map(t=>'<li>'+fwE(t)+'</li>').join('')+'</'+tag+'>';
-  return '<details class="fw-guide"><summary>So geht die Übung</summary><p>'+fwE(kurz)+'</p><p>'+fwE(geraet)+' · '+fwE(muskeln)+'</p>'+
+  return '<details class="fw-guide"><summary>'+(FW_PRUEFTEXTE?'Entwurf prüfen · nicht freigegeben':'So geht die Übung')+'</summary><p>Orientierung nach deiner Einweisung. Bei Schmerzen abbrechen.</p><p>'+fwE(kurz)+'</p><p>'+fwE(geraet)+' · '+fwE(muskeln)+'</p>'+
     list(ablauf,'ol')+'<h3>Achte darauf</h3>'+list(achte,'ul')+'<h3>Häufige Fehler</h3>'+list(fehler,'ul')+
     '<p><b>Leichter</b> '+fwE(leicht)+'</p><p><b>Schwerer</b> '+fwE(schwer)+'</p></details>';
 }
 function fwSatz(){
+  fwPauseLokal('end',FW.d);
+  FW.restzeit=null;
+  FW.beginn??=Date.now();
   const d = FW.d, F = fwFolge(d), i = fwOffen(d); if(i < 0) return fwAbschluss();
-  const x = F[i], u = x.u, E = fwEmpfehlung(d, u), heute = (d.saetze || []).filter(s => s.uebung === u.k);
-  const alt=(d.letzte || {})[u.k] || [];
-  const vor = heute[heute.length - 1] || alt[x.satz-1] || alt[alt.length-1];
+  const x=F[i],u=x.u,E=fwEmpfehlung(d,u,x.satz),vor=E.ref,heute=(d.saetze||[]).filter(s=>s.uebung===u.k);
   let wdh = vor ? vor.wdh : E.wdh, kg = vor ? Number(vor.kg) || 0 : (E.kg || 0);
+  if(FW.modus==='easy'&&!vor){wdh=d.plan.wdh_von;kg=0}
   const h = fwHub();
   h.scrollTop=0;
   const wZiel=Math.max(1,Math.min(200,E.wdh)), kZiel=Math.max(0,Math.min(400,E.kg||0));
-  const anders=vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
+  if(E.locker){wdh=E.wdh;kg=0}
+  const anders=!E.locker&&FW.wahl?.art==='coach'&&FW.modus!=='easy'&&vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
   h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${i + 1} von ${F.length}`)}
     <div class="fw-bahn"><i style="width:${Math.round(i / F.length * 100)}%"></i></div>
     <p class="fw-paar">Paar ${x.paar+1} von ${d.plan.paare.length}</p>
-    <div class="fw-fig" aria-hidden="true" hidden></div>
+    <button type="button" class="fw-fig" aria-label="Bild vergrößern für ${fwE(u.titel)}" hidden></button>
     <h2>${fwE(u.titel)}</h2><p class="fw-tipp">${fwE(FW_TIPP[u.k] || '')}</p>
     ${fwHilfe(u.k)}
-    <div class="fw-empf"><p>${fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
-    <p class="fw-origin" id="fwOrigin">${vor?(heute.length?'Vorbelegt wie im vorigen Satz':'Vorbelegt wie beim letzten Training'):'Deine Werte'}</p>
+    <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'Trag deine tatsächlichen Wiederholungen ein.':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
+    <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
+      <small id="fwMessinfo">Optional. Die Dauer wird mit dem Satz gespeichert. Der Puls bleibt auf diesem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
+    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${E.locker&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
     <div class="fw-ein">
-      <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><b id="fwW">${wdh}</b><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
-      ${u.kg ? `<div class="fw-zahl"><span>Gewicht in kg</span><div><button type="button" data-fw-k="-2.5" aria-label="Weniger Gewicht">−</button><b id="fwK">${String(kg).replace('.', ',')}</b><button type="button" data-fw-k="2.5" aria-label="Mehr Gewicht">+</button></div></div>` : ''}
+      <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><input id="fwW" aria-label="Wiederholungen" autocomplete="off" inputmode="numeric" enterkeyhint="done" value="${wdh}"><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
+      ${u.kg ? `<div class="fw-zahl"><span>Gewicht in kg</span><div><button type="button" data-fw-k="-2.5" aria-label="Weniger Gewicht">−</button><input id="fwK" aria-label="Gewicht in kg" autocomplete="off" inputmode="decimal" enterkeyhint="done" value="${String(kg).replace('.', ',')}"><button type="button" data-fw-k="2.5" aria-label="Mehr Gewicht">+</button></div></div>` : ''}
     </div>
     <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwOk">Satz geschafft</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
   fwBinden(h); fwFigurStart(h.querySelector('.fw-fig'), u.k);
+  fwVerlaufEinrichten(h,d,u);
+  if(u.k==='burpee_box'){
+    const floor=document.createElement('button');floor.type='button';floor.className='fw-fig';floor.hidden=true;
+    floor.setAttribute('aria-label','Bild vergrößern für Burpee am Boden');
+    h.querySelector('.fw-fig').before(floor);fwFigurStart(floor,'burpee_boden');
+  }
   const source=h.querySelector('#fwOrigin');
+  const reps=h.querySelector('#fwW'),weight=h.querySelector('#fwK'),msg=h.querySelector('#fwMsg');
+  function validate(){
+   const w=reps.value.trim(),k=weight?.value.trim().replace(',','.')||'';
+   const badW=!/^\d{1,3}$/.test(w)||Number(w)<1||Number(w)>200;
+   const badK=weight&&(!/^\d{1,3}(?:\.\d)?$/.test(k)||Number(k)>400);
+   reps.setAttribute('aria-invalid',String(badW));
+   weight?.setAttribute('aria-invalid',String(!!badK));
+   weight?.classList.toggle('fw-wide',k.length>3);
+   msg.textContent=badW?'Bitte 1 bis 200 ganze Wiederholungen eingeben.':badK?'Bitte 0 bis 400 kg mit höchstens einer Nachkommastelle eingeben.':'';
+   if(!badW)wdh=Number(w);
+   if(weight&&!badK)kg=Number(k);
+   return badW?reps:badK?weight:null;
+  }
+  function showValues(){
+   reps.value=String(wdh);
+   if(weight)weight.value=String(kg).replace('.',',');
+   validate();
+  }
+  if(E.locker&&weight){weight.value='';weight.placeholder='kg'}
+  weight?.classList.toggle('fw-wide',weight.value.length>3);
+  for(const field of [reps,weight].filter(Boolean)){
+   field.setAttribute('aria-describedby','fwMsg');
+   field.onfocus=()=>field.select();
+   field.oninput=()=>{source.textContent='Deine Eingabe';validate()};
+   field.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();const bad=validate();if(bad)bad.focus();else field.blur()}
+   };
+  }
   const apply=h.querySelector('#fwVorschlag');
   if(apply)apply.onclick=()=>{
-    wdh=wZiel;kg=kZiel;
-    h.querySelector('#fwW').textContent=wdh;
-    if(u.kg)h.querySelector('#fwK').textContent=String(kg).replace('.',',');
-    source.textContent='Vorschlag übernommen';
+   wdh=wZiel;kg=kZiel;showValues();source.textContent='Vorschlag übernommen';
   };
-  h.querySelector('.fw-ein').addEventListener('click',ev=>{if(ev.target.closest('button'))source.textContent='Deine Eingabe';});
-  h.querySelectorAll('[data-fw-w]').forEach(b => b.onclick = () => { wdh = Math.max(1, Math.min(200, wdh + Number(b.dataset.fwW))); h.querySelector('#fwW').textContent = wdh; });
-  h.querySelectorAll('[data-fw-k]').forEach(b => b.onclick = () => { kg = Math.max(0, Math.min(400, kg + Number(b.dataset.fwK))); h.querySelector('#fwK').textContent = String(kg).replace('.', ','); });
+  h.querySelectorAll('[data-fw-w],[data-fw-k]').forEach(b=>b.onclick=()=>{
+   if(E.locker&&weight&&!weight.value.trim()){
+    if(b.dataset.fwW){
+     if(!/^\d{1,3}$/.test(reps.value)){reps.focus();return}
+     reps.value=String(Math.max(1,Math.min(200,Number(reps.value)+Number(b.dataset.fwW))));
+     return;
+    }
+    weight.value='0';
+   }
+   const bad=validate();if(bad){bad.focus();return}
+   if(b.dataset.fwW)wdh=Math.max(1,Math.min(200,wdh+Number(b.dataset.fwW)));
+   else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
+   showValues();source.textContent='Deine Eingabe';
+  });
   h.querySelector('#fwUeb').onclick = fwStart;
+  h.querySelector('#fwAbbruch').onclick=()=>fwUnterbrechen(h);
+  const mehr=F.some((item,index)=>index>i&&item.satz>(d.saetze||[]).filter(s=>s.uebung===item.u.k).length);
+  fwUhr(h,mehr,validate);
+  const tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  let versuch;
   h.querySelector('#fwOk').onclick = async () => { const ok = h.querySelector('#fwOk'); ok.disabled = true;
-    try{ const { data, error } = await fwSb().rpc('fitinn_satz_setzen', { p_uebung: u.k, p_wdh: wdh, p_kg: u.kg ? kg : null }); if(error) throw error; FW.d = data;
+    if(FW.owner!==SVU?.id||FW.zeit?.aktiv)return;
+    if(!versuch){const bad=validate();if(bad){ok.disabled=false;bad.focus();return}}
+    h.querySelector('#fwUeb').disabled=true;
+    const t=FW.zeit;
+    versuch??={ende:t?.ende??Date.now(),args:{p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
+      p_dauer:t?.sekunden??null,p_vorgang:t?.id??crypto.randomUUID(),p_tag:t?.tag??tag}};
+    const {ende,args}=versuch;
+    h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
+    h.querySelector('#fwMessen').disabled=true;
+    try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
+      if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(error?.code==='P0411'){
+        h.querySelector('#fwUeb').disabled=false;
+        h.querySelector('#fwMsg').textContent='Der Plan hat sich geändert. Dieser Satz wurde nicht gespeichert. Prüfe den Plan in der Übersicht.';
+        return;
+      }
+      if(error?.code==='P0409'){
+        h.querySelector('#fwUeb').disabled=false;
+        h.querySelector('#fwMsg').textContent='Heute schon abgeschlossen. Dieser Satz wurde nicht ergänzt. Öffne die Übersicht für dein Ergebnis.';
+        return;
+      }
+      if(error||!data?.darf)throw error||Error('Keine Freigabe.');
+      if(data.einheit?.fertig){fwZeitEnde();FW.d=data;return fwErgebnis()}
+      if(FW.reserve)delete FW.reserve[u.k];
+      // Freeze the interval before the request, commit it only on successful save.
+      if(FW.energieEnde==null){
+        FW.vorMessung=d.saetze?.length||0;
+        if(t?.startMs)FW.beginn=t.startMs;
+      }
+      FW.energieEnde=ende;
+      FW.letzter={satzId:data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
+      fwUhrMerken(d,data,t);fwZeitEnde();FW.d=data;
       const best = Number((d.best || {})[u.k] || 0), wert = (u.kg && kg > 0 ? kg : 1) * wdh; fwPause(best > 0 && wert > best ? u : null);
-    }catch(e){ ok.disabled = false; h.querySelector('#fwMsg').textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+    }catch(e){ if(!ok.isConnected)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
+      h.querySelector('#fwMsg').textContent='Bestätigung fehlt. Du kannst dieselben Werte erneut speichern oder in der Übersicht nachsehen.'; } };
 }
-function fwPauseHinweis(){ const m = document.querySelector('#fwHub #fwPh'); if(!m || !FW.puls) return; const rest = Number(m.dataset.rest || 0);
-  m.textContent = rest <= 0 ? 'Wenn du mehr Zeit brauchst, verlängere die Pause.' : 'Atme ruhig weiter.'; }
-function fwPause(rekord){
+function fwUnterbrechen(h){
+  if(!h.isConnected||FW.owner!==SVU?.id)return;
+  const saving=h.querySelector('#fwMessen')?.disabled;
+  const notice=saving?'Speichern wurde bereits gestartet. Prüfe den Satz später in der Übersicht.':
+    h.querySelector('#fwMessen')?'Der offene Satz wurde nicht gespeichert.':'Bereits gespeicherte Sätze bleiben erhalten.';
+  clearInterval(FW.t);fwZeitEnde();FW.reserve={};FW.letzter=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;FW.pausenwahl=null;FW.modus='stop';
+  fwTrennen();
+  h.innerHTML='<div class="fw-b">'+fwKopf('Pause')+'<h2 tabindex="-1">Training unterbrechen</h2><p>Bei Beschwerden nicht weitertrainieren. Lass sie abklären. Bei starken Brustschmerzen, schwerer Atemnot oder Ohnmacht sofort 112 rufen.</p><p>'+notice+'</p><div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Schließen</button></div></div>';
+  fwBinden(h);h.scrollTop=0;h.querySelector('h2').focus({preventScroll:true});
+}
+function fwEndpuls(t){
+ const last=FW.kurve?.at(-1);
+ if(!last||!FW.signalfolge||FW.wahl?.art!=='coach'||!FW.owner||FW.owner!==SVU?.id||
+    last.time!==t.letztesSignal||last.time>t.ende||t.ende-last.time>3000||t.unterbrochen)return null;
+ return {bpm:last.bpm,folge:FW.signalfolge,owner:FW.owner};
+}
+function fwPausenpuls(){
+ const el=document.querySelector('#fwHub [data-pausenpuls]');if(!el)return;
+ const s=FW.letzter,a=s?.abschluss,b=FW.kurve?.at(-1),now=Date.now();
+ let text='';
+ if(a&&a.owner===FW.owner&&FW.owner===SVU?.id&&FW.wahl?.art==='coach'&&now>=s.ende&&now-s.ende<=120000){
+  if(!b||a.folge!==FW.signalfolge||b.time>now||now-b.time>3000)text='Messlücke seit Satzende. Kein Vergleich möglich.';
+  else if(b.time-s.ende>=1000){
+   const delta=b.bpm-a.bpm;
+   text='Bei Satzende '+a.bpm+' bpm · Nach '+Math.floor((b.time-s.ende)/1000)+' Sek. '+(delta===0?'unverändert':Math.abs(delta)+' bpm '+(delta>0?'höher':'niedriger'))+'.';
+  }
+ }
+ if(el.textContent!==text)el.textContent=text;
+ el.hidden=!text;
+}
+function fwPauseHinweis(){ const m = document.querySelector('#fwHub #fwPh'); if(!m) return; fwPausenpuls(); const rest = Number(m.dataset.rest || 0);
+  m.textContent = rest <= 0 ? 'Wenn du mehr Zeit brauchst, verlängere die Pause.' : FW.modus==='easy'?'Lass dir Zeit. Der Timer ist ein Vorschlag.':FW.wahl?.ton==='direkt'?'Pause. Erst bereit, dann weiter.':'Atme ruhig weiter.'; }
+// Nur nach lokaler Wahl. Die Satz-ID wird mit der frisch geladenen Einheit abgeglichen.
+function fwPauseLokal(action,d,stand){
+ const owner=FW.owner;
+ if(!owner||owner!==SVU?.id)return null;
+ const key='fitinn-pause-v1:'+owner;
+ try{
+  const last=d?.saetze?.at(-1)?.id;
+  if(action==='delete'){localStorage.removeItem(key);return localStorage.getItem(key)===null}
+  if(!fwWahl(owner)?.pauseMerken){localStorage.removeItem(key);return null}
+  if(action==='save'&&stand&&stand.last===last&&stand.owner===owner){
+   const {end,day}=stand;
+   localStorage.setItem(key,JSON.stringify({last,end,day}));return null;
+  }
+  const row=JSON.parse(localStorage.getItem(key)||'null');
+  if(!row)return null;
+  if(action==='end'&&row.last!==last)return null;
+  if(action==='load'&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
+     row.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+     Number.isSafeInteger(row.end)&&row.end>Date.now()&&row.end-Date.now()<=3600000){
+   return {owner,unit:d.einheit.id,count:d.saetze.length,last,day:row.day,end:row.end};
+  }
+  localStorage.removeItem(key);
+ }catch{}
+ return null;
+}
+function fwRestzeit(slot,d){
+ const saved=FW.restzeit;
+ if(!saved)return;
+ const valid=()=>saved.owner===FW.owner&&saved.owner===SVU?.id&&saved.unit===d.einheit?.id&&
+  !d.einheit?.fertig&&saved.count===d.saetze?.length&&saved.last===d.saetze.at(-1)?.id&&
+  !['stop','rest'].includes(FW.modus)&&saved.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ if(!slot||!valid()){FW.restzeit=null;return}
+ const line=document.createElement('span');
+ line.className='fw-restzeit';line.setAttribute('role','timer');slot.append(line);
+ const tick=()=>{
+  if(!line.isConnected||FW.restzeit!==saved||FW.d!==d||!valid()){
+   slot.querySelector?.('#fwResumePause')?.remove();line.remove();clearInterval(timer);return;
+  }
+  const left=Math.ceil((saved.end-Date.now())/1000);
+  if(left<=0){
+   line.textContent='Pausenzeit vorbei. Nimm dir bei Bedarf mehr Zeit.';
+   slot.querySelector?.('#fwResumePause')?.remove();FW.restzeit=null;clearInterval(timer);return;
+  }
+  line.textContent='Noch '+fwDauer(left)+' Min. Pause';
+ };
+ const timer=setInterval(tick,1000);tick();
+}
+function fwPausenton(sek){
+ const ctx=FW.ton;
+ if(!ctx||ctx.state!=='running'||document.hidden)return;
+ try{
+  const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
+  osc.frequency.value=sek===0?880:sek===10?659:494;
+  gain.gain.setValueAtTime(0,now);
+  gain.gain.linearRampToValueAtTime(.055,now+.012);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+(sek===0 ? .34 : .16));
+  osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.36);
+ }catch{}
+}
+function fwPause(rekord,deadline){
   const d = FW.d, i = fwOffen(d); if(i < 0) return fwAbschluss(rekord);
-  const F = fwFolge(d), naechste = F[i], sek = d.plan.pause_s || 45; let rest = sek;
+  const previous=d.saetze?.at(-1);
+  const title=d.plan.paare.flat().find(u=>u.k===previous?.uebung)?.titel;
+  const F = fwFolge(d), naechste = F[i], sek = fwPausenplan(d).sek; let rest = sek,umfang=sek;
+  const dauerhaft=FW.wahl?.art==='coach'&&['pause','beides'].includes(FW.wahl.wunsch);
+  const aktiv=!dauerhaft&&fwPausenplan(d).extra===20;
   const h = fwHub();
-  h.innerHTML = `<div class="fw-b fw-pauseb">${fwKopf('Pause')}
+  h.innerHTML = `<div class="fw-b fw-pauseb">${fwKopf('','<button class="fw-x" type="button" id="fwTon" aria-pressed="'+!!FW.ton+'">Ton '+(FW.ton?'an':'aus')+'</button>')}
     ${rekord ? `<p class="fw-rekord">Neuer Bestwert: ${fwE(rekord.titel)}</p>` : ''}
-    <div class="fw-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="fw-r0"/><circle cx="60" cy="60" r="52" class="fw-r1" id="fwR" stroke-dasharray="327" stroke-dashoffset="0"/></svg><b id="fwSek">${rest}</b></div>
-    <p class="fw-empf" id="fwPh" data-rest="${rest}">So lang wie nötig, so kurz wie möglich.</p>
-    <p class="fw-naechst">Gleich: <b>${fwE(naechste.u.titel)}</b>, Satz ${naechste.satz}</p>
-    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwMehr">Noch 20 Sekunden</button></div></div>`;
-  fwBinden(h); h.scrollTop=0; clearInterval(FW.t);
-  const zeig = () => { const s = h.querySelector('#fwSek'), r = h.querySelector('#fwR'), p = h.querySelector('#fwPh'); if(!s) return clearInterval(FW.t); s.textContent = Math.max(0, rest); r.setAttribute('stroke-dashoffset', String(327 * (1 - Math.min(sek, Math.max(0, rest)) / sek))); p.dataset.rest = rest; fwPauseHinweis(); };
-  let end=Date.now()+sek*1000;
-  const startTimer=()=>{clearInterval(FW.t);FW.t = setInterval(() => { rest=Math.max(0,Math.ceil((end-Date.now())/1000)); zeig(); if(rest <= 0){ clearInterval(FW.t); const w = h.querySelector('#fwWeiter'); if(w) w.classList.add('fw-jetzt'); try{ navigator.vibrate && navigator.vibrate(120); }catch(e){} } }, 1000); };startTimer();
+    <div class="fw-ring"><small id="fwPhase" role="status">Pause</small><b id="fwSek" role="timer">${rest}</b></div>
+    <div class="fw-naechst"><small>Als Nächstes · Satz ${naechste.satz} von ${d.plan.saetze}</small><b>${fwE(naechste.u.titel)}</b></div>
+    <p class="fw-empf" id="fwPh" data-rest="${rest}">Nimm dir die Zeit, die du brauchst.</p>
+    ${fwGurtPanel()}<p class="fw-pausenpuls" data-pausenpuls hidden></p><p class="fw-messwert" ${FW.letzter?.anzahl?'':'hidden'}>${fwMesswert()}</p>${FW.letzter?.diagramm||''}
+
+    <div class="fw-check">${title?'<small class="fw-vorher">Gerade erledigt · '+fwE(title)+' · Satz '+Number(previous.nr)+'</small>':''}<div><button type="button" id="fwReserve"  aria-pressed="false">Sauber mit Reserve</button><button type="button" id="fwLocker" aria-pressed="false">Satz war zu schwer</button><button type="button" id="fwStopp">Beschwerden</button></div><p role="status" id="fwFeedback"></p><button type="button" id="fwMerkeLocker" hidden></button></div>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${i>0&&F[i-1].paar!==naechste.paar?"Paar "+(F[i-1].paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
+    <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div></div>`;
+  fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h); h.scrollTop=0; clearInterval(FW.t);
+  const sound=h.querySelector('#fwTon');
+  sound.onclick=async()=>{
+   if(!sound.isConnected||account!==FW.owner||account!==SVU?.id)return;
+   if(FW.ton){
+    FW.ton.close().catch(()=>{});FW.ton=null;
+    sound.textContent='Ton aus';sound.setAttribute('aria-pressed','false');return;
+   }
+   try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    const ctx=FW.ton=new Ctx();
+    await ctx.resume();
+    if(FW.ton!==ctx||!sound.isConnected)return;
+    sound.textContent='Ton an';sound.setAttribute('aria-pressed','true');fwPausenton(10);
+   }catch{FW.ton=null;sound.textContent='Kein Ton';sound.disabled=true}
+  };
+  const zeig = () => {
+   const s=h.querySelector('#fwSek'),p=h.querySelector('#fwPh'),phase=h.querySelector('#fwPhase');
+   if(!s)return clearInterval(FW.t);
+   const count=rest>0&&rest<=5;
+   if(s.textContent!==String(rest)){
+    s.textContent=rest;
+    if(count&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     s.animate?.([{transform:'translateY(5px) scale(.93)'},{transform:'none'}],{duration:280,easing:'ease-out'});
+   }
+   const title=rest===0?'Bereit?':count?'Gleich geht’s weiter':rest<=10?'Noch kurz durchatmen':'Pause in Sekunden';
+   if(phase.textContent!==title)phase.textContent=title;
+   s.parentElement.classList.toggle('fw-final',rest<=10);
+   s.parentElement.classList.toggle('fw-single',rest<10);
+   s.parentElement.classList.toggle('fw-long',rest>=100);
+   s.parentElement.classList.toggle('fw-wide',rest>=1000);
+   s.setAttribute('aria-label',rest+(rest===1?' Sekunde Pause':' Sekunden Pause'));
+   h.querySelector('#fwWeiter').textContent=rest===0?'Nächster Satz':'Weiter';
+   p.dataset.rest=rest;fwPauseHinweis();p.hidden=rest>0;
+  };
+  let end=deadline??((FW.letzter?.ende||Date.now())+sek*1000);
+  rest=Math.max(0,Math.ceil((end-Date.now())/1000));zeig();
+  fwSatzFeedback(h,d);
+  if(previous?.id&&FW.schwer?.[previous.uebung]?.id===previous.id){
+    const heavy=h.querySelector('#fwLocker');
+    heavy.disabled=true;heavy.textContent='Zu schwer · gemerkt';heavy.setAttribute('aria-pressed','true');
+    h.querySelector('#fwReserve').hidden=true;
+    h.querySelector('#fwFeedback').textContent='Die Rückmeldung gilt für diese Einheit.';
+    if(FW.wahl?.art==='coach')h.querySelector('#fwMerkeLocker').hidden=false;
+  }
+  const clock=h.querySelector('#fwSek'),account=FW.owner;
+  let timer;
+  const tick=()=>{
+    if(!clock.isConnected||account!==FW.owner||account!==SVU?.id){clearInterval(timer);if(FW.t===timer)fwDisplayAus();return}
+    const before=rest;
+    rest=Math.max(0,Math.ceil((end-Date.now())/1000));
+    if(before!==rest)zeig();
+    h.querySelector('#fwWeiter')?.classList.toggle('fw-jetzt',rest===0);
+    fwPausensignal(before,rest,end);
+    if(rest>0)return;
+    clearInterval(FW.t);fwDisplayAus();fwPauseLokal('end',d);
+  };
+  h.querySelector('#fwKurzEnde').onclick=e=>{
+    if(!account||account!==FW.owner||account!==SVU?.id||!e.currentTarget.isConnected||FW.d!==d||e.currentTarget.disabled)return;
+    FW.restzeit=clock.fwPauseStand();
+    fwAbschluss();
+  };
+  const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  clock.fwPauseStand=()=>{
+    const last=d.saetze?.at(-1)?.id;
+    return FW.d===d&&end>Date.now()&&last&&d.einheit?.id?
+      {owner:account,unit:d.einheit.id,count:d.saetze.length,last,end,day,
+       // Nur bei Rückkehr innerhalb der laufenden App. fwPauseLokal speichert weiterhin ausschließlich last/end/day.
+       neuWaehlen:Object.values(FW.schwer||{}).filter(x=>x.owner===account&&x.unit===d.einheit.id&&x.plan===d.plan.id).map(x=>x.id)}:null;
+  };
+  clock.fwAktualisieren=tick;
+  const startTimer=()=>{
+    clearInterval(FW.t);tick();
+    if(rest>0){
+     fwPauseLokal('save',d,clock.fwPauseStand());
+     FW.t=timer=setInterval(tick,200);
+     fwDisplayAn(null,clock,()=>FW.t===timer&&FW.d===d&&end>Date.now());
+    }
+  };startTimer();
+  h.querySelector('#fwLocker').onclick=()=>{
+    if(!h.isConnected||FW.owner!==SVU?.id||FW.d?.saetze?.at(-1)?.id!==previous?.id||h.querySelector('#fwLocker').getAttribute('aria-pressed')==='true')return;
+    h.querySelector('#fwLocker').setAttribute('aria-pressed','true');
+    h.querySelector('#fwReserve').hidden=true;
+    h.querySelector('#fwReserve').setAttribute('aria-pressed','false');
+    h.querySelector('#fwFeedback').textContent='Nimm dir mehr Zeit. Für den Rest der Einheit sind Steigerungsvorschläge aus.';
+    if(FW.wahl?.art==='coach'&&FW.letzter?.k)h.querySelector('#fwMerkeLocker').hidden=false;
+    h.querySelector('#fwWeiter').classList.remove('fw-jetzt');
+    const row=d.saetze?.at(-1);
+    if(row?.id&&d.einheit?.id&&row.uebung===FW.letzter?.k){
+      FW.schwer??={};
+      FW.schwer[row.uebung]={owner:FW.owner,unit:d.einheit.id,plan:d.plan.id,id:row.id};
+    }
+    FW.reserve={};FW.modus='easy';end=Math.max(end,Date.now()+60000);rest=Math.ceil((end-Date.now())/1000);umfang=Math.max(umfang,rest);
+    zeig();startTimer();h.querySelector('#fwLocker').textContent='Zu schwer · gemerkt';h.querySelector('#fwLocker').disabled=true;
+  };
+  h.querySelector('#fwStopp').onclick=()=>fwUnterbrechen(h);
   h.querySelector('#fwWeiter').onclick = () => { clearInterval(FW.t); fwSatz(); };
-  h.querySelector('#fwMehr').onclick = () => { end=Math.max(Date.now(),end)+20000;rest=Math.ceil((end-Date.now())/1000);
+  const wahl=h.querySelector('.fw-pausenwahl'),owner=FW.owner;
+  wahl.querySelector('input').onchange=e=>{
+    if(!wahl.isConnected||wahl.hidden||dauerhaft||!owner||owner!==SVU?.id||owner!==FW.owner)return;
+    FW.pausenwahl=e.target.checked?{owner,plan:d.plan.id,tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})}:null;
+  };
+  h.querySelector('#fwMehr').onclick = () => {
+    if(!wahl.isConnected||owner!==SVU?.id||owner!==FW.owner)return;
+    const now=Date.now();
+    umfang=end<=now?20:umfang+20;
+    end=Math.max(now,end)+20000;rest=Math.ceil((end-now)/1000);
+    if(!dauerhaft&&wahl.hidden){
+      wahl.hidden=false;
+      wahl.scrollIntoView({block:'nearest'});
+    }
     h.querySelector('#fwWeiter').classList.remove('fw-jetzt');zeig();startTimer(); };
 }
+function fwKorrektur(h,d){
+ const s=d.saetze?.at(-1),owner=FW.owner;
+ if(!s?.id||d.einheit?.fertig)return;
+ const u=d.plan?.paare?.flat().find(x=>x.k===s.uebung);
+ if(!u)return;
+ const box=document.createElement('details'),footer=h.querySelector('.fw-unten');
+ box.className='fw-korr';
+ box.innerHTML='<summary>Letzten Satz korrigieren</summary><form><p></p><label>Wiederholungen<input required name="wdh" type="number" inputmode="numeric" min="1" max="200"></label>'+
+  (u.kg?'<label>Gewicht in kg<input required name="kg" type="number" inputmode="decimal" min="0" max="400" step="0.1"></label>':'')+
+  '<button class="btn fw-haupt">Änderung speichern</button><button type="button" class="btn ghost" data-cancel>Abbrechen</button></form><p role="status"></p>';
+ footer.before(box);
+ const form=box.querySelector('form'),msg=box.querySelector('[role=status]');
+ let pending=false;
+ const reset=()=>{
+  form.querySelector('p').textContent=u.titel+' · Satz '+s.nr;
+  form.elements.wdh.value=s.wdh;if(u.kg)form.elements.kg.value=s.kg??0;
+ };
+ reset();
+ const lock=()=>footer.querySelectorAll('#fwWeiter,#fwKurzEnde,#fwFertig,#fwUeb').forEach(b=>b.disabled=pending||box.open);
+ box.querySelector('[data-cancel]').onclick=()=>{if(!pending){box.open=false;msg.textContent='';box.querySelector('summary').focus({preventScroll:true})}};
+ box.ontoggle=()=>{lock();if(!box.open&&!pending)reset()};
+ form.onsubmit=async ev=>{
+  ev.preventDefault();
+  if(pending||owner!==SVU?.id||owner!==FW.owner||!box.isConnected)return;
+  const args={p_id:s.id,p_alt_wdh:s.wdh,p_alt_kg:s.kg??null,p_wdh:form.elements.wdh.valueAsNumber,p_kg:u.kg?form.elements.kg.valueAsNumber:null};
+  pending=true;lock();form.querySelectorAll('input,button').forEach(el=>el.disabled=true);msg.textContent='Wird gespeichert …';
+  try{
+   const {data,error}=await fwSb().rpc('fitinn_satz_korrigieren',args);
+   if(!box.isConnected||owner!==SVU?.id||owner!==FW.owner)return;
+   const updated=data?.saetze?.find(x=>x.id===s.id);
+   if(error||!data?.darf||!updated)throw Error();
+   Object.assign(s,updated);Object.assign(d,data);FW.d=d;
+   if(FW.reserve)delete FW.reserve[s.uebung];
+   h.querySelector('.fw-rekord')?.remove();
+   if(h.querySelector('#fwReserve')&&h.querySelector('#fwLocker')?.getAttribute('aria-pressed')!=='true')fwSatzFeedback(h,d);
+   h.querySelector('#fwReserve')?.setAttribute('aria-pressed','false');
+   if(h.querySelector('#fwLocker')?.getAttribute('aria-pressed')!=='true'&&h.querySelector('#fwFeedback'))h.querySelector('#fwFeedback').textContent='';
+   box.querySelector('summary').textContent='Korrigiert · '+s.wdh+' Wdh.'+(u.kg?' · '+fwKg(s.kg??0):'')+' · Ändern';
+   msg.textContent='';reset();box.open=false;box.querySelector('summary').focus({preventScroll:true});
+  }catch{msg.textContent='Änderung nicht bestätigt. Bitte prüfe den Satz in der Übersicht.'}
+  finally{pending=false;form.querySelectorAll('input,button').forEach(el=>el.disabled=false);lock()}
+ };
+}
 function fwAbschluss(){
-  const d = FW.d, h = fwHub(); clearInterval(FW.t); let rpe = (d.einheit && d.einheit.rpe) || 6, cardio = (d.einheit && d.einheit.cardio_min) != null ? d.einheit.cardio_min : 10;
+  fwDisplayAus();
+  const d = FW.d, h = fwHub(); h.scrollTop=0; clearInterval(FW.t); let rpe = d.einheit?.rpe ?? null, cardio = d.einheit?.cardio_min ?? 0;
   const wort = r => r <= 3 ? 'locker' : r <= 5 ? 'gut machbar' : r <= 7 ? 'anstrengend' : r <= 9 ? 'sehr hart' : 'alles gegeben';
   h.innerHTML = `<div class="fw-b">${fwKopf('Geschafft')}<h2>Wie war es?</h2>
+    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' geplanten Sätzen erfasst. Über die Übersicht kannst du weitertrainieren.</p>':''}
+    ${fwGurtPanel()}<p class="fw-messwert">${fwMesswert()}</p>${FW.letzter?.diagramm||''}
     <div class="fw-zahl breit"><span>Aufwärmen und Cardio in Minuten</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
-    <label class="fw-rpe"><span>Wie hart war das Training? <b id="fwRt">${rpe} · ${wort(rpe)}</b></span><input type="range" id="fwRpe" min="1" max="10" step="1" value="${rpe}"></label>
+    <label class="fw-rpe"><span>Wie hart war das Training? <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
     <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
+    <p>Nach dem Abschluss kannst du heute keine Sätze mehr ergänzen oder ändern.</p>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
-  fwBinden(h);
+  fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h);
+  fwRestzeit(h.querySelector('#fwTeilstand'),d);
   h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
-  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value); h.querySelector('#fwRt').textContent = rpe + ' · ' + wort(rpe); };
+  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
   h.querySelector('#fwUeb').onclick = fwStart;
-  h.querySelector('#fwFertig').onclick = async () => { const b = h.querySelector('#fwFertig'); b.disabled = true;
-    try{ const { data, error } = await fwSb().rpc('fitinn_einheit_fertig', { p_cardio: cardio, p_rpe: rpe }); if(error) throw error; FW.d = data; fwErgebnis(); }
-    catch(e){ b.disabled = false; h.querySelector('#fwMsg').textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+  const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
+  h.querySelector('#fwFertig').onclick = async () => { const b = h.querySelector('#fwFertig');
+    if(!b?.isConnected||b.disabled||!FW.owner||FW.owner!==SVU?.id)return;
+    b.disabled=true;
+    fwTrennen();
+    const sensor=h.querySelector('.fw-gurt');
+    if(sensor)sensor.hidden=true;
+    try{ const { data, error } = await fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe });
+      if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(['P0409','P0410'].includes(error?.code)){
+        const finished=error.code==='P0409';
+        h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
+          '<h2 tabindex="-1">'+(finished?'Schon abgeschlossen':'Stand hat sich geändert')+'</h2>'+
+          '<p role="status">'+(finished?'Dein Ergebnis liegt schon vor. Deine Angaben aus dieser Ansicht wurden nicht übernommen.':'Die Sätze haben sich geändert oder ein neuer Trainingstag hat begonnen. Du hast mit diesem Versuch nichts abgeschlossen.')+'</p>'+
+          '<div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwUeb">Aktuellen Stand laden</button></div></div>';
+        fwBinden(h);
+        h.querySelector('#fwUeb').onclick=fwStart;
+        h.scrollTop=0;
+        h.querySelector('h2').focus();
+        return;
+      }
+      if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
+         data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
+      FW.d = data; fwErgebnis(); }
+    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id)return;b.disabled = false;
+      if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
+      h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
 }
-// Abwärmen: bei hoher eigener Anstrengung, vielen Sätzen oder hohem Puls gibt es fünf ruhige Minuten und die Mobilisation.
-function fwAbwaermen(d){ const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20 || (FW.pulsMax || 0) >= 175; }
+// Abwärmen: bei hoher eigener Anstrengung, vielen Sätzen gibt es fünf ruhige Minuten und die Mobilisation.
+function fwAbwaermen(d){ const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20; }
+async function fwAbendWahl(box,e){
+  if(!box||!e.id||!e.fertig||!FW.owner)return;
+  const owner=FW.owner;
+  const aktuell=()=>box.isConnected&&owner===FW.owner&&SVU?.id===owner&&FW.d?.einheit?.id===e.id;
+  const wahl=async an=>{
+    if(!aktuell())return;
+    const btn=box.querySelector('[data-abend]');
+    if(btn)btn.disabled=true;
+    try{
+      const {data,error}=await fwSb().rpc('fw_abend_wahl',{p_einheit:e.id,p_an:an});
+      if(!aktuell())return;
+      if(error)throw error;
+      if(!data){btn?.closest('section')?.remove();return}
+      const section=btn?.closest('section')||document.createElement('section');
+      section.innerHTML='<p>Albert kann bis Mitternacht deinen Namen und den heutigen Trainingstag sehen, wenn du beides teilst. Deine Messwerte bleiben privat.</p><button class="btn ghost" type="button" data-abend></button><p role="status"></p>';
+      const b=section.querySelector('button');
+      b.textContent=data.geteilt?'Freigabe zurücknehmen':'Nur heute mit Albert teilen';
+      b.onclick=()=>wahl(!data.geteilt);
+      if(!btn)box.append(section);
+    }catch{
+      if(btn&&aktuell()){btn.disabled=false;btn.nextElementSibling.textContent='Status unklar. Bitte erneut versuchen.'}
+    }
+  };
+  await wahl(null);
+}
 function fwErgebnis(){
+  fwPauseLokal('end',FW.d);
+  FW.restzeit=null;
+  FW.letzter=null;FW.schwer=null;FW.pausenwahl=null;
+  fwTrennen();
+  fwHub().scrollTop=0;
   const d = FW.d, e = d.einheit || {}, h = fwHub(), n = (d.saetze || []).length, vol = (d.saetze || []).reduce((a, s) => a + (Number(s.kg) || 0) * s.wdh, 0);
   h.innerHTML = `<div class="fw-b fw-ergb">${fwKopf('Fit-Inn · Ergebnis')}
-    <div class="fw-pkt"><b id="fwPkt">0</b><span>Punkte</span></div>
-    <div class="fw-drei"><div><b>${n}</b><span>Sätze</span></div><div><b>${Math.round(vol).toLocaleString('de-DE')}</b><span>Kilo bewegt</span></div><div><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
-    <p class="note small">5 Punkte je Satz, 1 je Minute Aufwärmen, 15 je neuem Bestwert, 10 für ein hartes Training. Diese Woche: ${d.woche_punkte} Punkte.</p>
-    ${fwAbwaermen(d) ? `<div class="fw-cool"><b>Das war hart. Jetzt runterkommen.</b><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Trinken, und morgen eher locker.</p></div>` : ''}
+    <section class="fw-heute" aria-label="Dein Training">
+    <h2>Training abgeschlossen</h2>
+    ${fwOffen(d)>=0?'<p class="fw-teilbilanz">Heute kürzer · '+n+' Sätze erfasst. Du musst nichts nachholen.</p>':''}
+    <div class="fw-pkt"><b id="fwPkt">0</b><span>Trainingspunkte</span></div>
+    <div class="fw-drei"><div><b>${n}</b><span>Sätze</span></div><div><b>${vol.toLocaleString('de-DE')}</b><span>kg bewegt</span></div><div class="${e.bestwerte ? 'fw-best' : ''}"><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
+    ${fwBilanz(d)}
+    </section>
+    ${e.rpe?`<p>Deine Einschätzung · ${Number(e.rpe)} von 10</p>`:''}
+    ${FW.wahl?.art==='coach'?'<details class="fw-optionen"></details>':''}
+    ${fwSatzvergleich(d)}
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Fertig</button></div>
+    ${fwAbwaermen(d) ? `<div class="fw-cool"><b>${e.rpe >= 8 ? 'Du hast die Einheit als anstrengend bewertet.' : 'Zum Ausklang'}</b><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Wie fühlst du dich danach?</p></div>` : ''}
+    ${fwWoche(d)}
+    <p class="note small">${Number.isFinite(d.woche_punkte)?'Diese Woche hast du '+d.woche_punkte+' Punkte gesammelt.':''}</p>
+    <details class="fw-punktinfo"><summary>So zählen deine Punkte</summary><p>Jeder Satz bringt 5 Punkte, bis zu 24 Sätze. Dazu kommen je ein Punkt pro Cardio-Minute bis 30 Minuten und 15 Punkte für jeden neuen Bestwert.</p></details>
+    ${fwRueckblick(d.verlauf)}
     ${fwSpitzenHtml(d)}
-    <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Fertig</button></div></div>`;
-  fwBinden(h);
+    </div>`;
+  fwBinden(h);fwSatzUhrwert(h,true);
+  fwVerlaufEinrichten(h,d);
+  fwVorlieben(h);
+  void fwAbendWahl(h.querySelector('.fw-ergb'),e);
+  const awards=h.querySelector('.fw-recap .fw-emblems');
+  if(awards){
+   awards.setAttribute('aria-label','Deine Auszeichnungen');
+   awards.setAttribute('role','group');
+   h.querySelector('.fw-heute').after(awards);
+   h.querySelector('.fw-recap summary').textContent='Deine letzten 28 Tage';
+  }
+  const review=h.querySelector('.fw-optionen');
+  if(review){
+    review.querySelector('summary').textContent='Begleitung anpassen';
+    fwKurzfeedback(review,fwOffen(d)<0);
+  }
+  fwAktivenergie(h);
   const z = h.querySelector('#fwPkt'), ziel = e.punkte || 0; if(fwRuhig()){ z.textContent = ziel; return; }
   const t0 = performance.now(); const lauf = t => { if(!z.isConnected) return; const u = Math.min(1, (t - t0) / 900); z.textContent = Math.round(ziel * (1 - Math.pow(1 - u, 3))); if(u < 1) requestAnimationFrame(lauf); }; requestAnimationFrame(lauf);
 }
+// Nur in dieser laufenden Ansicht, ohne Speicherzugriff und ohne Messwerte.
+let fwEnergieFenster=null,fwEnergieTimer;
+function fwEnergieVergessen(){
+ clearTimeout(fwEnergieTimer);fwEnergieFenster=null;
+}
+function fwAktivenergie(h){
+  const uid=FW.owner;
+  if(!uid||uid!==SVU?.id)return;
+  const energy=h.querySelector('#fwEnergie'),api=window.Capacitor?.Plugins?.SVSteps;
+  const unit=FW.d?.einheit?.fertig?FW.d.einheit.id:null;
+  const today=ms=>new Date(ms).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  const day=today(Date.now());
+  if(fwEnergieFenster&&(fwEnergieFenster.uid!==uid||fwEnergieFenster.unit!==unit||fwEnergieFenster.day!==day||FW.wahl?.art!=='coach'))fwEnergieVergessen();
+  const saved=fwEnergieFenster;
+  const start=saved?.start??FW.beginn,end=saved?.end??FW.energieEnde;
+  if(FW.wahl?.art==='coach'&&energy&&api?.fitnessWeek&&Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>0&&end<=Date.now()&&end>start&&end-start<=14400000){
+    const from=new Date(start).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),to=new Date(end).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    const prior=saved?.prior??(FW.vorMessung||0);
+    const note=prior===1?'Der erste Satz fehlt in dieser Schätzung.':prior?'Die ersten '+prior+' Sätze fehlen in dieser Schätzung.':'';
+    if(note)energy.textContent='Nur ab Wiedereinstieg. '+note;
+    const button=document.createElement('button');button.type='button';button.className='btn ghost';
+    button.textContent=(prior?'Aktivenergie ab Wiedereinstieg':'Aktivenergie')+' von '+from+' bis '+to+' lokal abrufen';
+    energy.before(button);
+    let remember=null;
+    if(unit&&today(start)===day&&today(end)===day){
+     const label=document.createElement('label');
+     remember=document.createElement('input');remember.type='checkbox';remember.checked=!!saved;
+     label.className='fw-energy-choice';
+     label.append(remember,'Zeitraum für später merken. Nur heute in dieser Sitzung.');
+     energy.after(label);
+     remember.onchange=()=>{
+      if(!energy.isConnected||uid!==FW.owner||uid!==SVU?.id||FW.d?.einheit?.id!==unit||FW.wahl?.art!=='coach'||today(Date.now())!==day)return;
+      fwEnergieVergessen();
+      if(remember.checked){
+       fwEnergieFenster={uid,unit,day,start,end,prior};
+       let lo=Date.now(),hi=lo+26*3600000;
+       while(hi-lo>1){
+        const mid=Math.floor((lo+hi)/2);
+        if(today(mid)===day)lo=mid;else hi=mid;
+       }
+       fwEnergieTimer=setTimeout(()=>{
+        fwEnergieVergessen();
+        if(energy.isConnected){energy.fwAusblenden();label.remove();button.remove();energy.textContent='Zeitraum abgelaufen.'}
+       },Math.max(0,hi-Date.now()));
+      }else if(saved){
+       energy.fwAusblenden();label.remove();button.remove();energy.textContent='Zeitraum vergessen.';
+      }
+     };
+    }
+    const label=button.textContent,empty=energy.textContent;
+    let seq=0,shown=false;
+    const valid=id=>id===seq&&day===today(Date.now())&&(!unit||FW.d?.einheit?.id===unit)&&(!saved||fwEnergieFenster===saved)&&energy.isConnected&&button.isConnected&&uid===FW.owner&&uid===SVU?.id&&FW.wahl?.art==='coach'&&!window.__svbcOut&&!document.hidden;
+    energy.setAttribute('role','status');
+    energy.fwAusblenden=()=>{
+      seq++;shown=false;button.disabled=false;button.textContent=label;energy.textContent=empty;
+    };
+    button.onclick=async()=>{
+      if(!valid(seq)||button.disabled)return;
+      if(shown){energy.fwAusblenden();return}
+      const id=++seq;
+      button.disabled=true;energy.textContent='Aktivenergie wird abgerufen …';
+      try{
+        const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'energy',fromMs:String(start),toMs:String(end)}));
+        if(!valid(id))return;
+        shown=Number.isFinite(r?.kcal)&&r.kcal>0;
+        if(shown)button.textContent='Aktivenergie ausblenden';
+        energy.textContent=shown?(prior?'Ab Wiedereinstieg etwa ':'Etwa ')+Math.round(r.kcal)+' kcal bis zum letzten erfassten Satz, inklusive Pausen. Schätzung des Geräts für diesen Zeitraum.'+(note?' '+note:''):'Keine Daten für diesen Zeitraum. Eventuell synchronisiert deine Uhr später.';
+      }catch(err){if(valid(id))energy.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff auf die Aktivenergie.'}
+      finally{if(seq===id){if(valid(id))button.disabled=false;else energy.fwAusblenden()}}
+    };
+  }
+}
 function fwSpitzenHtml(d){
-  const S = d.spitzen || [], R = d.rang || []; if(!S.length && !R.length) return '';
-  return `<section class="fw-spitzen"><h3>Spitzen der Woche</h3>
+  const S = d.spitzen || [], R = d.rang || []; if(!S.length && !R.length && !d.liste) return '';
+  return `<section class="fw-spitzen"><h3>Spitzen der Woche</h3><p>Teamwertung ab Montag. 10 Punkte je abgeschlossenem Trainingstag, höchstens 30. Mit deiner Freigabe sieht dein Team deinen gekürzten Namen und deine Spitzenwerte mit Wiederholungen und Trainingsgewicht. Puls und Anstrengung bleiben privat.</p>
     ${R.length ? `<ol class="fw-rang">${R.map(r => `<li class="${r.ich ? 'ich' : ''}"><span>${fwE(r.ich ? 'Du' : r.name)}</span><b>${r.punkte}</b></li>`).join('')}</ol>` : ''}
     ${S.length ? `<ul class="fw-top">${S.map(s => `<li class="${s.ich ? 'ich' : ''}"><span>${fwE(s.titel)}</span><b>${s.kg ? fwKg(s.kg) + ' × ' : ''}${s.wdh}</b><em>${fwE(s.ich ? 'Du' : s.name)}</em></li>`).join('')}</ul>` : ''}
     <button type="button" class="fw-link" id="fwListe">${d.liste ? 'Mich nicht mehr in der Wochenliste zeigen' : 'Mich in der Wochenliste zeigen'}</button></section>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('#fwHub #fwListe'); if(!b) return;
-  try{ const { data } = await fwSb().rpc('fitinn_liste_setzen', { p_an: !FW.d.liste }); if(data){ FW.d = data; const alt = b.closest('.fw-spitzen'); if(alt){ alt.outerHTML = fwSpitzenHtml(data); } } }catch(err){} });
+  await fwListenwahl(b,!FW.d.liste,false); });
 window.fwStart = fwStart;
-// Einstieg im Trainingsplan (svm151): „Training starten“ wird der Hauptknopf, „Heute trainiert“ bleibt als zweiter Weg.
-if(typeof fiPlanBlatt === 'function'){ const _fp158 = fiPlanBlatt; fiPlanBlatt = async function(){ const r = await _fp158.apply(this, arguments);
-  try{ const z = document.querySelector('.fi-planb #fiPlanZ'); if(z && !document.getElementById('fwEin')){ const b = document.createElement('div'); b.className = 'btnrow'; b.innerHTML = '<button type="button" class="btn" id="fwEin">Training starten</button>'; z.after(b);
-      const ht = document.querySelector('.fi-planb #fiHeute'); if(ht) ht.classList.add('ghost'); b.firstChild.onclick = () => { try{ closeOverlay(); }catch(e){} fwStart(); }; } }catch(e){}
-  return r; }; window.fiPlanBlatt = fiPlanBlatt; }
+function fwDisplayAus(){
+ FW.displayStop?.();FW.displayStop=null;
+}
+function fwDisplayAn(t,clock,running=()=>FW.zeit===t&&t.aktiv){
+ fwDisplayAus();
+ if(!navigator.wakeLock?.request)return;
+ const owner=FW.owner;
+ let generation=0,lock=null;
+ const release=()=>{generation++;lock?.release().catch(()=>{});lock=null};
+ const refresh=async()=>{
+  release();
+  const id=generation;
+  const valid=()=>id===generation&&running()&&clock.isConnected&&owner===FW.owner&&owner===SVU?.id&&!document.hidden;
+  if(!valid())return;
+  try{
+   const next=await navigator.wakeLock.request('screen');
+   if(valid())lock=next;else await next.release();
+  }catch{} // The device may decline while saving power.
+ };
+ document.addEventListener('visibilitychange',refresh);
+ FW.displayStop=()=>{document.removeEventListener('visibilitychange',refresh);release()};
+ refresh();
+}
+function fwZeitEnde(){fwDisplayAus();clearInterval(FW.takt);FW.zeit=null}
+function fwDauer(n){return Math.floor(n/60).toString().padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function fwSatzKurve(t){
+ const end=t.ende,start=t.startMs??end-t.sekunden*1000;
+ const points=(t.messung||[]).filter(p=>p.time>=start&&p.time<=end);
+ // Bei verstellter Geräteuhr keine zeitliche Zuordnung oder Pausenauswertung.
+ function invalidTime(){
+  t.luecke=true;t.abschluss=null;
+  return '<details class="fw-satzkurve"><summary>Puls im letzten Satz</summary><p>Zeitverlauf unvollständig. '+(t.gekuerzt?'Zu viele Messwerte. ':'Die Zeitstempel passen nicht zum Satz. ')+'Kein verlässlicher Verlauf.</p></details>';
+ }
+ if(t.anzahl&&(Math.abs(end-start-t.sekunden*1000)>510||points.length!==t.anzahl))return invalidTime();
+ if(!points.length){if(t.anzahl)t.luecke=true;return ''}
+ if(points[0].time-start>3000||end-points.at(-1).time>3000)t.luecke=true;
+ if(points.length<2||points.every(p=>p.time===points[0].time)){t.luecke=true;return ''}
+ const gaps=[];
+ let longest=null;
+ function gapBand(a,b){
+  const x=Math.max(0,a-start),w=b-start-x;
+  if(w>0&&(!longest||w>longest.width))longest={x,width:w};
+  if(w>0)gaps.push({x,w});
+ }
+ if(points[0].time-start>3000)gapBand(start,points[0].time);
+ if(end-points.at(-1).time>3000)gapBand(points.at(-1).time,end);
+ const values=points.map(p=>p.bpm),lo=t.tief??Math.min(...values),hi=t.spitze??Math.max(...values);
+ let spanMs=0,zeitfehler=false;
+ const blocks=[];
+ points.forEach((p,i)=>{
+  const prev=points[i-1],cut=!prev||p.cut||p.time-prev.time>3000||p.time<prev.time;
+  if(i&&cut){t.luecke=true;gapBand(prev.time,p.time)}
+  if(prev&&p.time<prev.time)zeitfehler=true;
+  if(!cut)spanMs+=p.time-Math.max(start,prev.time);
+  if(cut)blocks.push({first:p,peak:p,last:p});
+  const block=blocks.at(-1);
+  block.last=p;
+  if(p.bpm>block.peak.bpm)block.peak=p;
+ });
+ if(zeitfehler)return invalidTime();
+ const stamp=ms=>(ms/1000).toLocaleString('de-DE',{maximumFractionDigits:1});
+ const gapInfo=longest&&longest.width>=1000?'<p>'+(gaps.length>1?'Längste Lücke':'Lücke')+' von Sekunde '+stamp(longest.x)+' bis '+stamp(longest.x+longest.width)+'.</p>':'';
+ const reading=(title,p)=>'<div><span>'+title+' · '+stamp(Math.max(0,p.time-start))+' s</span><b>'+p.bpm+' bpm</b></div>';
+ const segments=blocks.slice(0,6).map(({first,peak,last},i)=>
+  '<section data-pulsblock>'+(blocks.length>1?'<small>Messabschnitt '+(i+1)+'</small>':'')+
+  reading(first===last?'Einzelwert':'Erster Wert',first)+
+  (peak!==first&&peak!==last?reading('Höchster Wert',peak):'')+
+  (last!==first?reading('Letzter Wert',last):'')+'</section>').join('');
+ return `<details class="fw-satzkurve"><summary>Puls im letzten Satz</summary>
+ <p>${lo} bis ${hi} bpm · ${t.anzahl} Messwerte</p>
+ ${segments}${blocks.length>6?'<p>Die ersten 6 von '+blocks.length+' Messabschnitten.</p>':''}
+  ${t.luecke?'<p>Messlücke. Zusammenhängende Messabschnitte umfassen '+stamp(Math.max(0,spanMs))+' von '+stamp(end-start)+' Sekunden.</p>'+gapInfo:''}</details>`;
+}
+function fwMesswert(){
+ const l=FW.letzter;
+ return l?.sekunden?'Satzzeit '+fwDauer(l.sekunden)+(l.anzahl===1?' · Einzelwert '+l.puls+' bpm · Kein Verlauf':l.puls?l.luecke?' · Messlücke · '+l.anzahl+' Einzelmessungen':' · Puls Ø '+l.puls+' · Spitze '+l.max+' bpm':' · Kein Pulssignal'):'';
+}
+function fwPausensignal(before,rest,end){
+ if(before<=rest||document.hidden||Date.now()-end>=900||!(rest===10||rest<=5))return;
+ fwPausenton(rest);
+ if(rest===10||rest===0)try{navigator.vibrate?.(rest?55:120)}catch{}
+}
+function fwVorPause(t,ok){
+ const owner=FW.owner,end=t.ende+fwPausenplan(FW.d).sek*1000;
+ const line=document.createElement('div'),label=document.createElement('span'),time=document.createElement('b');
+ line.id='fwVorPause';time.setAttribute('role','timer');line.append(label,time);ok.before(line);
+ let last=null;
+ const tick=()=>{
+  if(FW.zeit!==t||!line.isConnected||owner!==SVU?.id||owner!==FW.owner){
+   if(FW.zeit===t){clearInterval(FW.takt);fwDisplayAus()}
+   return;
+  }
+  const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+  if(left===last)return;
+  if(last!==null)fwPausensignal(last,left,end);
+  last=left;
+  label.textContent=left?'Pause läuft':'Pausenzeit vorbei';
+  time.textContent=left?left+' Sek.':'';
+  if(!left){clearInterval(FW.takt);fwDisplayAus()}
+ };
+ line.fwAktualisieren=tick;
+ fwDisplayAn(t,line,()=>FW.zeit===t&&end>Date.now());
+ FW.takt=setInterval(tick,200);tick();
+}
+function fwUhr(h,mehr,validate){
+ fwZeitEnde();
+ const b=h.querySelector('#fwMessen'),ok=h.querySelector('#fwOk'),out=h.querySelector('#fwZeit'),msg=h.querySelector('#fwMessinfo');
+ const tick=()=>{
+  const t=FW.zeit;
+  if(!t?.aktiv||!b.isConnected||SVU?.id!==FW.owner){fwZeitEnde();return}
+  out.textContent=fwDauer(Math.floor((performance.now()-t.start)/1000));
+ };
+ b.onclick=()=>{
+  if(FW.owner!==SVU?.id||!b.isConnected)return;
+  const screen=b.closest('.fw-satzb');
+  if(FW.zeit?.aktiv){
+   fwDisplayAus();screen.classList.remove('fw-live');
+   screen.querySelector('.fw-ansatz')?.remove();
+   const t=FW.zeit;
+   clearInterval(FW.takt);t.aktiv=false;t.ende=Date.now();
+   t.sekunden=Math.round((performance.now()-t.start)/1000);
+   if(t.sekunden<1||t.sekunden>3600){fwZeitEnde();msg.textContent='Zeit außerhalb des Messbereichs. Starte neu oder erfasse ohne Zeit.'}
+   else{
+    t.abschluss=fwEndpuls(t);
+    t.diagramm=fwSatzKurve(t);
+    t.messung=[];
+    out.textContent=fwDauer(t.sekunden);
+    screen.classList.add('fw-bestaetigen');
+    const history=screen.querySelector('.fw-historie');if(history)history.open=false;
+    if(mehr)fwVorPause(t,ok);
+    msg.textContent=(t.anzahl===1?'Nur ein Messwert ('+t.summe+' bpm). Kein Verlauf. ':t.anzahl?t.luecke?'Messlücke. '+t.anzahl+' Einzelmessungen. ':'Puls Ø '+Math.round(t.summe/t.anzahl)+' bpm. ':(FW.gurt?'Kein Pulssignal. ':''))+'Prüfe deine Werte vor dem Speichern.';
+   }
+   ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Satz speichern';b.textContent='Neu starten';
+   requestAnimationFrame(()=>{if(ok.isConnected&&!FW.zeit?.aktiv)ok.scrollIntoView({block:'nearest'})});return;
+  }
+  const bad=validate?.()||screen.querySelector('.fw-ein input[aria-invalid=true]');
+  if(bad){bad.focus();return}
+  clearInterval(FW.takt);screen.querySelector('#fwVorPause')?.remove();
+  const target=document.createElement('p'),kg=screen.querySelector('#fwK');
+  target.className='fw-ansatz';
+  target.textContent='Geplant · '+screen.querySelector('#fwW').value+' Wdh.'+(kg?.value?' · '+kg.value+' kg':'');
+  screen.querySelector('h2').after(target);
+  screen.classList.remove('fw-bestaetigen');screen.classList.add('fw-live');h.scrollTop=0;
+  FW.zeit={aktiv:true,startMs:Date.now(),start:performance.now(),tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}),id:crypto.randomUUID(),summe:0,anzahl:0,spitze:0};
+  b.textContent='Zeit stoppen';ok.disabled=true;h.querySelector('#fwUeb').disabled=true;msg.textContent=mehr?'Mit dem Zeitstopp beginnt die Pause.':'Letzter Satz. Danach kannst du abschließen.';
+  fwDisplayAn(FW.zeit,out);tick();FW.takt=setInterval(tick,250);
+ };
+}
+function fwGleicheLast(days,weighted){
+ const last=days[0]?.saetze;
+ if(!last?.length||days.length<2)return '';
+ const known=s=>Number.isInteger(s.wdh)&&s.wdh>0&&(!weighted||(typeof s.kg==='number'&&Number.isFinite(s.kg)&&s.kg>=0));
+ if(!last.every(known))return '';
+ const other=days.slice(1).find(day=>day.saetze?.length===last.length&&day.saetze.every((s,i)=>
+  known(s)&&(!weighted||s.kg===last[i].kg)));
+ if(!other)return 'Kein früherer Tag mit gleicher Satzzahl'+(weighted?' und gleichen Gewichten':'')+' in diesem Verlauf.';
+ const total=sets=>sets.reduce((n,s)=>n+s.wdh,0);
+ const a=total(last),b=total(other.saetze),diff=a-b;
+ const when=other.tag.split('-').reverse().join('.');
+ return 'Zuletzt '+a+' Wdh. · Am '+when+' waren es '+b+'. '+(diff?Math.abs(diff)+(Math.abs(diff)===1?' Wiederholung ':' Wiederholungen ')+(diff>0?'mehr':'weniger'):'Gleiche Wiederholungszahl')+' bei gleicher Satzzahl'+(weighted?' und gleichen Gewichten':'')+'.';
+}
+function fwVerlaufEinrichten(h,d,current){
+ const anchor=current?h.querySelector('.fw-empf'):h.querySelector('.fw-optionen')||h.querySelector('.fw-vergleich');
+ const list=current?[current]:(d.plan?.paare||[]).flat(),uid=FW.owner;
+ if(!anchor||!list.length||!uid)return;
+ const box=document.createElement('details');
+ box.className='fw-historie';
+ box.innerHTML='<summary>Meine Übungen im Verlauf</summary><label>Übung auswählen<select></select></label><p role="status"></p><div></div>';
+ const select=box.querySelector('select'),status=box.querySelector('p'),out=box.querySelector('div');
+ if(current){
+  box.querySelector('summary').textContent='Bisherige Sätze dieser Übung';
+  box.querySelector('label').remove();
+ }
+ const comparison=document.createElement('p');comparison.className='fw-lastvergleich';comparison.hidden=true;
+ out.before(comparison);
+ for(const u of list)select.add(new Option(u.titel,u.k));
+ anchor.after(box);
+ let seq=0;
+ const read=async()=>{
+  const id=++seq,u=list[select.selectedIndex];
+  const valid=()=>id===seq&&box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut;
+  out.replaceChildren();status.textContent='';comparison.hidden=true;comparison.textContent='';
+  if(!valid()||!u)return;
+  status.textContent='Deine Einheiten werden geladen …';
+  try{
+   const {data,error}=await fwSb().rpc('fitinn_uebungsverlauf',{p_uebung:u.k});
+   if(!valid())return;
+   if(error||!Array.isArray(data))throw Error();
+   status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
+   comparison.textContent=fwGleicheLast(data,u.kg);comparison.hidden=!comparison.textContent;
+   const max=Math.max(1,...data.map(day=>day.saetze.reduce((n,s)=>n+s.wdh,0)));
+   for(const day of data){
+    const row=document.createElement('details'),head=document.createElement('summary');
+    const count=day.saetze.reduce((n,s)=>n+s.wdh,0);
+    head.innerHTML='<span>'+fwE(day.tag.split('-').reverse().join('.'))+'</span><b>'+Number(count)+' Wdh.</b><i aria-hidden="true"></i>';
+    const weights=day.saetze.map(s=>s.kg);
+    const unit=day.saetze.length===1?' Satz':' Sätze';
+    const meta=document.createElement('small');
+    let load='';
+    if(u.kg){
+     if(weights.some(w=>w==null))load=' · Gewicht offen';
+     else{
+      const low=Math.min(...weights),high=Math.max(...weights);
+      load=' · '+(low===high?fwKg(low):low.toLocaleString('de-DE')+' bis '+fwKg(high));
+     }
+    }
+    meta.textContent=day.saetze.length+unit+load;
+    head.querySelector('span').append(meta);
+    head.querySelector('i').style.width=100*count/max+'%';
+    row.append(head);
+    for(const s of day.saetze){
+     const line=document.createElement('p');
+     line.textContent='Satz '+s.nr+' · '+s.wdh+' Wdh.'+(u.kg?' · '+(s.kg==null?'Gewicht offen':fwKg(s.kg)):'')+(s.dauer_s?' · '+fwDauer(s.dauer_s)+' Min.':'');
+     row.append(line);
+    }
+    row.open=!out.childElementCount;out.append(row);
+   }
+  }catch{if(valid())status.textContent='Verlauf nicht erreichbar. Zum erneuten Laden schließen und öffnen.'}
+ };
+ box.ontoggle=read;select.onchange=read;
+}
+function fwSatzvergleich(d){
+ const sets=d.saetze||[];
+ if(!sets.length)return '';
+ const exercises=new Map((d.plan?.paare||[]).flat().map(u=>[u.k,u]));
+ for(const s of sets)if(!exercises.has(s.uebung))exercises.set(s.uebung,{k:s.uebung,titel:'Weitere Übung',kg:s.kg!=null});
+ const format=(s,u)=>{
+  if(!s)return '<span>Kein Eintrag</span>';
+  const weight=u.kg?(s.kg==null?' · Gewicht offen':' × '+Number(s.kg).toLocaleString('de-DE')+' kg'):' Wdh.';
+  const time=Number.isInteger(s.dauer_s)&&s.dauer_s>0?fwDauer(s.dauer_s)+' Min.':'Ohne Zeit';
+  return Number(s.wdh)+weight+'<small>'+time+'</small>';
+ };
+ const delta=(prev,now,u)=>{
+  if(!prev||!now||![prev,now].every(s=>Number.isInteger(s.wdh)&&s.wdh>0))return '';
+  if(u.kg&&![prev,now].every(s=>Number.isFinite(s.kg)&&s.kg>=0))return '';
+  const count=now.wdh-prev.wdh,kg=u.kg?now.kg-prev.kg:0;
+  if(count&&kg)return '';
+  const diff=count||kg;
+  if(!diff)return '';
+  return '<small class="fw-satzdelta">'+Math.abs(diff).toLocaleString('de-DE')+(count?' Wdh.':' kg')+(diff>0?' mehr':' weniger')+'</small>';
+ };
+ let matched=0,change=0;
+ function numbered(rows){
+  const map=new Map();
+  const legacy=rows.every(s=>s.nr===undefined);
+  rows.forEach((s,i)=>{
+   const nr=legacy?i+1:s.nr;
+   if(Number.isSafeInteger(nr)&&nr>0)map.set(nr,map.has(nr)?null:s);
+  });
+  return map;
+ }
+ const tables=[...exercises.values()].map(u=>{
+  const today=sets.filter(s=>s.uebung===u.k).sort((a,b)=>a.nr-b.nr);
+  const last=d.letzte?.[u.k]||[];
+  const name=fwE(u.titel);
+  if(!today.length)return '<p>'+name+' · Heute kein Eintrag</p>';
+  const now=numbered(today),before=numbered(last);
+  const rows=[...new Set([...now.keys(),...before.keys()])].sort((a,b)=>a-b).map(nr=>{
+   const s=now.get(nr),prior=before.get(nr);
+   if([s,prior].every(x=>Number.isSafeInteger(x?.wdh)&&x.wdh>0)&&
+      (!u.kg||(Number.isFinite(s.kg)&&s.kg>=0&&s.kg===prior.kg))){
+    matched++;change+=s.wdh-prior.wdh;
+   }
+   return '<tr><th scope="row">'+nr+'</th><td>'+format(prior,u)+'</td><td>'+format(s,u)+delta(prior,s,u)+'</td></tr>';
+  });
+  return '<table><caption>'+name+'</caption><thead><tr><th scope="col">Satz</th><th scope="col">Zuletzt</th><th scope="col">Heute</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+ });
+ const result=change===0?'Gleich viele Wiederholungen':Math.abs(change)+(Math.abs(change)===1?' Wiederholung':' Wiederholungen')+(change>0?' mehr':' weniger');
+ const brief=matched?'<p class="fw-direktvergleich"><b>'+result+'</b><small>'+matched+' von '+sets.length+' Sätzen vergleichbar · zuletzt je Übung</small></p>':'';
+ return brief+'<details class="fw-vergleich"><summary>Deine Sätze im Vergleich</summary><p>Wir vergleichen dieselbe Übung und Satznummer. Bei Gewichten zählen für die Bilanz nur Sätze mit gleicher Last. Der letzte Trainingstag kann je Übung unterschiedlich sein.</p>'+tables.join('')+'</details>';
+}
+function fwBilanz(d){
+ const seq=fwFolge(d),sets=d.saetze||[],timed=sets.filter(s=>s.dauer_s>0);
+ const total=timed.reduce((n,s)=>n+Number(s.dauer_s),0);
+ const duration=n=>[Math.floor(n/3600)?Math.floor(n/3600)+' Std.':'',Math.floor(n/60)%60?Math.floor(n/60)%60+' Min.':'',n%60?n%60+' Sek.':''].filter(Boolean).join(' ');
+ const cardio=Number(d.einheit?.cardio_min);
+ const timeInfo=sets.length||cardio>0?'<section class="fw-zeiten" aria-label="Zeit im Training">'+
+  '<div><span>Satzzeit</span><strong>'+(timed.length?duration(total):'Nicht gemessen')+'</strong></div>'+
+  (sets.length?'<p>'+(sets.length===1?(timed.length?'Satz gestoppt':'Satz ohne Zeit'):timed.length+' von '+sets.length+' Sätzen gestoppt')+(timed.length?' · ohne Pausen':'')+'</p>':'')+
+  (cardio>0?'<div><span>Cardio</span><strong>'+duration(cardio*60)+'</strong></div>':'')+'</section>':'';
+ const done=seq.filter(x=>sets.filter(s=>s.uebung===x.u.k).length>=x.satz).length;
+ const rate=seq.length?done/seq.length:0;
+ const grade=rate===1?'A+':rate>=.9?'A':rate>=.8?'B':rate>=.7?'C':rate>=.6?'D':rate>=.5?'E':'F';
+ const score=['easy','rest','stop'].includes(FW.modus)||!seq.length?'<p>Heute angepasst · ohne Note</p>':
+   '<details class="fw-note"><summary>Planabdeckung'+(rate===1?' · A+':' ansehen')+'</summary><p>Deine Planabdeckung liegt bei '+Math.round(rate*100)+' % ('+grade+'). Nur der Anteil protokollierter Plansätze zählt. A+ für alle, A ab 90 %, B ab 80 %, C ab 70 %, D ab 60 %, E ab 50 %, sonst F. Das ist keine Bewertung deiner Fitness oder deines Einsatzes. Lass nötige Pausen zu.</p></details>';
+ const marks=seq.map(x=>'<i'+(sets.filter(s=>s.uebung===x.u.k).length>=x.satz?' class="voll"':'')+'></i>').join('');
+ return (seq.length?'<div class="fw-planstrich" aria-hidden="true">'+marks+'</div>':'')+'<p>'+done+' von '+seq.length+' Plansätzen · '+sets.reduce((n,s)=>n+s.wdh,0)+' Wiederholungen</p>'+score+
+ timeInfo+
+ '<p id="fwEnergie">Kalorien für diese Einheit sind ohne passende Trainingsaufzeichnung unbekannt.</p>';
+}
 
-(function(){var s=document.createElement('style');s.textContent="#fwHub{position:fixed;inset:0;z-index:55;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--fw-bg,#041127);color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-b{max-width:520px;margin:0 auto;min-height:100%;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px calc(env(safe-area-inset-bottom,0px) + 28px);display:flex;flex-direction:column;gap:12px}\n#fwHub h2{margin:0;font-size:28px;line-height:1.1;color:var(--fw-fg,#f6f6f2)}#fwHub h3{margin:0 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--fw-or,#ff8731)}\n#fwHub p{margin:0;line-height:1.45;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-kopf2{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--fw-fg2,#c8d2e4);min-height:36px}\n#fwHub .fw-x{background:none;border:0;color:var(--fw-fg2,#c8d2e4);font:inherit;padding:8px 0;cursor:pointer}\n#fwHub .fw-auge{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--fw-or,#ff8731)}\n#fwHub .fw-bahn{height:4px;border-radius:2px;background:var(--fw-li,rgba(255,255,255,.14));overflow:hidden}#fwHub .fw-bahn i{display:block;height:100%;background:var(--fw-or,#ff8731)}\n#fwHub .fw-fig{width:100%;aspect-ratio:4/3;max-height:34vh;border-radius:18px;overflow:hidden;background:var(--fw-fl,#0b1d3d)}#fwHub .fw-fig[hidden]{display:none}\n#fwHub .fw-fig img,#fwHub .fw-fig video{width:100%;height:100%;object-fit:cover;display:block}\n#fwHub .fw-tipp{font-size:15px}#fwHub .fw-empf{font-weight:600;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-ein{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}\n#fwHub .fw-zahl{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:16px;padding:10px;min-width:0}\n#fwHub .fw-zahl span{display:block;font-size:12px;color:var(--fw-fg2,#c8d2e4);margin-bottom:6px}\n#fwHub .fw-zahl div{display:flex;align-items:center;justify-content:space-between;gap:6px}\n#fwHub .fw-zahl b{font-size:30px;font-variant-numeric:tabular-nums;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-zahl button{width:44px;height:44px;border-radius:50%;border:1px solid var(--fw-li2,rgba(255,255,255,.22));background:none;color:var(--fw-fg,#f6f6f2);font-size:24px;line-height:1;cursor:pointer}\n#fwHub .fw-zahl button:active{transform:scale(.94)}\n#fwHub .fw-unten{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:8px}\n#fwHub#fwHub .btn{width:100%;min-height:52px;font-size:17px;border-radius:14px;box-shadow:none!important}\n#fwHub#fwHub .btn.fw-haupt{background:var(--fw-or,#ff8731)!important;color:var(--fw-auf,#041127)!important;border-color:transparent!important}\n#fwHub#fwHub .btn.ghost{background:transparent!important;color:var(--fw-fg,#f6f6f2)!important;border:1px solid var(--fw-li2,rgba(255,255,255,.22))!important}\n#fwHub .fw-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}\n#fwHub .fw-liste li{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}\n#fwHub .fw-liste span{display:flex;justify-content:space-between;gap:10px;align-items:baseline}#fwHub .fw-liste b{font-weight:600;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-liste em{font-style:normal;font-size:13px;color:var(--fw-fg2,#c8d2e4);white-space:nowrap}#fwHub .fw-liste span.ok em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-ring{position:relative;width:min(62vw,240px);aspect-ratio:1;margin:8px auto}\n#fwHub .fw-ring svg{width:100%;height:100%;transform:rotate(-90deg)}#fwHub .fw-ring circle{fill:none;stroke-width:8}\n#fwHub .fw-r0{stroke:var(--fw-li,rgba(255,255,255,.14))}#fwHub .fw-r1{stroke:var(--fw-or,#ff8731);stroke-linecap:round;transition:stroke-dashoffset 1s linear}\n#fwHub .fw-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-variant-numeric:tabular-nums;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-pauseb{text-align:center}#fwHub .fw-pauseb .fw-kopf2{text-align:left}\n#fwHub .fw-rekord{font-weight:700;color:var(--fw-or,#ff8731);font-size:18px}\n#fwHub .fw-puls{display:inline-flex;align-items:center;gap:6px;font-size:13px}#fwHub .fw-puls b{font-size:18px;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-puls i{width:8px;height:8px;border-radius:50%;background:#e5484d;animation:fwPuls 1s ease-in-out infinite}\n@keyframes fwPuls{50%{transform:scale(1.5);opacity:.6}}\n#fwHub .fw-rpe{display:flex;flex-direction:column;gap:10px}#fwHub .fw-rpe span{display:flex;justify-content:space-between;gap:10px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-rpe b{color:var(--fw-fg,#f6f6f2)}#fwHub .fw-rpe input{width:100%;accent-color:#ff8731;height:36px}\n#fwHub .fw-pkt{text-align:center;padding:10px 0}#fwHub .fw-pkt b{display:block;font-size:88px;line-height:1;color:var(--fw-or,#ff8731);font-variant-numeric:tabular-nums}\n#fwHub .fw-pkt span{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}\n#fwHub .fw-drei div{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:14px;padding:10px 4px;text-align:center}\n#fwHub .fw-drei b{display:block;font-size:24px;color:var(--fw-fg,#f6f6f2)}#fwHub .fw-drei span{font-size:12px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-cool{border-left:3px solid var(--fw-bl,#2f8bef);padding:4px 0 4px 12px}#fwHub .fw-cool b{color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-spitzen{margin-top:8px}#fwHub .fw-rang,#fwHub .fw-top{list-style:none;margin:0 0 10px;padding:0}\n#fwHub .fw-rang li,#fwHub .fw-top li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--fw-li,rgba(255,255,255,.14));color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-rang li span,#fwHub .fw-top li span{flex:1;min-width:0}#fwHub .fw-rang b,#fwHub .fw-top b{color:var(--fw-fg,#f6f6f2);white-space:nowrap}\n#fwHub .fw-top em{font-style:normal;font-size:13px;min-width:64px;text-align:right}#fwHub li.ich span,#fwHub li.ich em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-link{background:none;border:0;padding:6px 0;color:var(--fw-fg2,#c8d2e4);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}\n#fwHub .fw-jetzt{animation:fwJetzt 1.2s ease-in-out infinite}@keyframes fwJetzt{50%{transform:scale(1.03)}}\n@media (prefers-reduced-motion:reduce){#fwHub .fw-jetzt,#fwHub .fw-puls i{animation:none}#fwHub .fw-r1{transition:none}}\n#fwHub .fw-puls[hidden]{display:none}\n#fwHub{--fw-floor:#071323;--fw-mint:#93efca;background:var(--fw-floor);font-variant-numeric:tabular-nums}\n#fwHub .fw-b{padding-inline:clamp(16px,5vw,28px)}\n#fwHub h2{font:800 clamp(33px,8.5vw,46px)/1.02 Heim,system-ui;letter-spacing:-.012em;overflow-wrap:anywhere;text-wrap:balance}\n#fwHub .fw-kopf2{min-height:46px}\n#fwHub .fw-x,#fwHub .fw-link{min-height:44px}\n#fwHub .fw-bahn i{background:var(--fw-mint)}\n#fwHub .fw-ring b,#fwHub .fw-pkt b{font-family:Heim,system-ui;font-weight:800;letter-spacing:-.015em}\n#fwHub .fw-r1{stroke:var(--fw-mint)}\n#fwHub .fw-rang li.ich,#fwHub .fw-top li.ich,#fwHub li.ich b,#fwHub li.ich em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-top li,#fwHub .fw-rang li{padding-block:12px;overflow-wrap:anywhere}\n#fwHub .fw-unten .btn{min-height:50px;border-radius:14px!important}\n#fwHub .fw-liste li{padding-block:13px}\n#fwHub .fw-empf{padding:0}\n@media(prefers-reduced-motion:no-preference){#fwHub .fw-rekord{animation:fwBest .4s ease-out both}@keyframes fwBest{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}}\n\n#fwHub h2{font:650 clamp(25px,6.8vw,32px)/1.13 InterV,system-ui;letter-spacing:-.035em;text-wrap:balance}\n#fwHub .fw-paar,#fwHub .fw-origin{font-size:14px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-empf p{font-weight:500;color:var(--fw-fg,#f6f6f2);text-wrap:pretty}\n#fwHub #fwVorschlag,#fwHub .fw-guide summary{display:flex;align-items:center;min-height:44px;border:0;background:none;color:var(--fw-mint);cursor:pointer;padding:0;text-align:left;font:600 15px/1.35 InterV,system-ui}\n#fwHub .fw-guide summary::before{content:'+';font-size:20px;margin-right:10px}\n#fwHub .fw-guide[open] summary::before{content:'−'}\n#fwHub .fw-guide li{line-height:1.55;margin-bottom:6px}\n#fwHub .fw-guide p{margin:8px 0}\n#fwHub .fw-ein{grid-template-columns:1fr;gap:8px}\n#fwHub .fw-zahl{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}\n#fwHub .fw-zahl span{margin:0;font-size:14px}\n#fwHub .fw-zahl b{min-width:66px;font-weight:550;font-size:26px;text-align:center}\n#fwHub .fw-zahl button{width:48px;height:48px;background:var(--fw-btn,#223653);border:none;flex:none}\n#fwHub .fw-zahl,#fwHub .fw-liste li,#fwHub .fw-drei div{background:var(--fw-sheet,#12243b);border:0;border-radius:14px}\n#fwHub#fwHub .btn{box-shadow:none!important;border:none!important;min-height:46px}\n#fwHub#fwHub .btn.ghost{background:var(--fw-sheet,#12243b)!important}\n#fwHub .fw-b button,#fwHub .fw-b input{min-height:44px}\n#fwHub .fw-b input{font-size:16px}\n#fwHub .fw-b p,#fwHub .fw-b li{text-wrap:pretty}\n#fwHub .fw-b .fw-kopf2{font-size:14px}\n#fwHub .fw-b .fw-liste b{font-weight:550}\n#fwHub .fw-top li.ich em,#fwHub .fw-rang li.ich b{color:var(--fw-or,#ff8731)}\n#fwHub .fi-msg:empty{display:none}\n@media(max-width:365px){#fwHub .fw-zahl div{width:100%}}\n@media(prefers-reduced-motion:reduce){#fwHub *{animation:none!important;transition:none!important}}\n\n#fwHub#fwHub .fw-b .fw-unten button.btn{border:0!important;box-shadow:none!important;font-weight:600!important;font-size:16px!important;min-height:50px!important}\n#fwHub .fw-satzb .fw-empf p{font-weight:450!important}\n#fwHub .fw-b .fw-zahl button{box-shadow:none!important}\n#fwHub .fw-b .fw-tipp{font-size:16px}\n";document.head.appendChild(s);})();
+function fwTreffDatei(tag,zeit,now=Date.now()){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(tag)||!/^([01]\d|2[0-3]):(00|30)$/.test(zeit)||!Number.isFinite(now))return null;
+ const berlin=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/Berlin',hourCycle:'h23'});
+ if(berlin(now).slice(0,10)!==tag)return null;
+ // At the autumn overlap PostgreSQL uses standard time.
+ const stamp=tag+'T'+zeit+':00';
+ const start=['+01:00','+02:00'].map(offset=>Date.parse(stamp+offset))
+  .find(ms=>Number.isFinite(ms)&&berlin(ms).replace(' ','T')===stamp);
+ if(!start||start<=now)return null;
+ const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const alarm=start-now>900000;
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Training//DE','BEGIN:VEVENT',
+  'UID:treff-'+utc(start)+'@sv-moerlenbach.de','DTSTAMP:'+utc(now),'DTSTART:'+utc(start),
+  'CLASS:PRIVATE','SUMMARY:Training im Fit-Inn'];
+ if(alarm)lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Training im Fit-Inn','TRIGGER:-PT15M','END:VALARM');
+ lines.push('END:VEVENT','END:VCALENDAR','');
+ return {alarm,text:lines.join('\r\n')};
+}
+function fwTreff(slot){
+ const box=document.createElement('details');box.className='fw-treff';
+ box.innerHTML='<summary>Heute zusammen ins Studio</summary><div></div>';slot.append(box);
+ const out=box.querySelector('div'),id=FW.owner;
+ let seq=0;
+ const valid=n=>n===seq&&box.isConnected&&box.open&&id===SVU?.id;
+ const show=async choice=>{
+  const n=++seq;out.textContent='Wird geladen …';
+  try{
+   const r=await fwSb().rpc('fw_treff',{p_wahl:choice});
+   if(!valid(n))return;
+   if(r.error||!Array.isArray(r.data?.zeiten))throw Error();
+   const {meine,zeiten,tag}=r.data;
+   const time=t=>typeof t==='string'&&/^([01]\d|2[0-3]):(00|30)$/.test(t);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(tag)||(meine!=null&&!time(meine)))throw Error();
+   const slots=zeiten.filter(x=>time(x?.zeit)&&Number.isSafeInteger(x.anzahl)&&x.anzahl>=3);
+   const change=t=>{if(valid(n)&&FW.owner===id&&(time(t)||t==='weg'))show(tag+'T'+t)};
+   out.innerHTML='<p>Heute in Mörlenbach · '+tag.split('-').reverse().join('.')+'</p>'+
+    '<p>Deine Zeit wird auf dem Server gespeichert. Das Team sieht ab drei Zusagen die Anzahl ohne Namen. Bis zum Termin kannst du deine Zusage zurücknehmen.</p>'+
+    (meine?'<div class="fw-zusage"><strong>Du bist um '+meine+' Uhr dabei.</strong><button type="button" data-weg>Zurücknehmen</button></div>':'')+
+    (slots.length?slots.map(x=>'<div class="fw-slot"><p>'+x.anzahl+' Personen planen heute '+x.zeit+' Uhr.</p>'+
+     (x.zeit===meine?'':'<button type="button" data-treff="'+x.zeit+'">'+(meine?'Wechseln auf ':'Dabei um ')+x.zeit+' Uhr</button>')+'</div>').join(''):'<p>Noch keine gemeinsame Uhrzeit sichtbar.</p>')+
+    '<form><label>Volle oder halbe Stunde<input required type="time" step="1800" /></label><button type="submit">'+(meine?'Meine Zeit ändern':'Meine Zeit eintragen')+'</button></form>';
+   if(meine){
+    out.querySelector('[data-weg]').onclick=()=>change('weg');
+    const card=out.querySelector('.fw-zusage');
+    const calendar=document.createElement('button'),note=document.createElement('small');
+    calendar.type='button';calendar.textContent='Kalenderdatei speichern';calendar.dataset.termin='';
+    note.setAttribute('role','status');
+    note.textContent='Beim Import kann dein Kalender den Termin synchronisieren. Änderungen und Absagen musst du dort selbst übernehmen.';
+    card.append(calendar,note);
+    calendar.onclick=()=>{
+     if(!valid(n)||FW.owner!==id||!calendar.isConnected)return;
+     const event=fwTreffDatei(tag,meine);
+     if(!event){note.textContent='Zeit abgelaufen oder Datum abweichend. Lade die Treffzeiten neu.';return}
+     const url=URL.createObjectURL(new Blob([event.text],{type:'text/calendar;charset=utf-8'}));
+     const link=document.createElement('a');link.download='Training-'+tag+'.ics';link.href=url;
+     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+     note.textContent='Öffne die Datei und bestätige den Termin im Kalender. '+(event.alarm?'Erinnerung 15 Minuten vorher, sofern dein Kalender sie übernimmt.':'Höchstens 15 Minuten bis zum Start. Kein Alarm enthalten.')+' Änderungen dort selbst übernehmen.';
+    };
+   }
+   out.querySelectorAll('[data-treff]').forEach(b=>b.onclick=()=>change(b.dataset.treff));
+   out.querySelector('form').onsubmit=e=>{e.preventDefault();change(out.querySelector('input').value)};
+  }catch{if(valid(n)){
+   out.innerHTML='<p role="status">Die Zeit konnte nicht bestätigt werden. Prüfe Datum, Uhrzeit und Verbindung.</p><button type="button">Treffzeiten neu laden</button>';
+   out.querySelector('button').onclick=()=>{if(valid(n))show(null)};
+  }}
+ };
+ box.ontoggle=()=>{seq++;out.replaceChildren();if(box.open)show(null)};
+}
+
+function fwWahl(id){
+ const key='fitinn-option-v1:'+id;
+ try{
+  const w=JSON.parse(localStorage.getItem(key)||'null');
+  if(w?.woche&&fwWochenwert(w)===null){delete w.woche;fwMerken(id,w)}
+  return w;
+ }catch{return null}
+}
+function fwMerken(id,data){
+ if(!id||SVU?.id!==id)return false;
+ try{
+  const k='fitinn-option-v1:'+id;
+  if(data)localStorage.setItem(k,JSON.stringify(data));
+  else {localStorage.removeItem(k);return localStorage.getItem(k)===null}
+  return true;
+ }catch{return false}
+}
+function fwEinrichten(h,who){
+ h.innerHTML='<div class="fw-b">'+fwKopf('Dein Training')+'<h2>Was darf die App nutzen?</h2>'+
+ '<p>Beim Speichern gehen Sätze, Gewicht, Wiederholungen, optionale Satzzeit, Cardio und deine freiwillige Anstrengung an die Vereinsdatenbank. Die Rangliste ist eine eigene Entscheidung.</p>'+
+ '<p>Mit Begleitung nutzt dieses Gerät deinen Verlauf und Kalender für Vorschläge. Sensoren brauchen einen eigenen Klick. Messwerte und Tagescheck werden nicht an den Verein gesendet.</p>'+
+ '<p>Nur deine Wahl und selbst gewählte Vorlieben bleiben für dieses Konto auf dem Gerät. Du kannst sie jederzeit löschen.</p>'+
+ '<div class="fw-unten"><button class="btn fw-haupt" data-wahl="coach">Mit Begleitung</button><button class="btn ghost" data-wahl="buch">Nur Trainingstagebuch</button><button class="btn ghost" data-fw-zu>Schließen</button></div></div>';
+ fwBinden(h);
+ h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
+  if(who!==SVU?.id)return;
+  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart();
+ });
+}
+function fwKurzfeedback(review,voll){
+ const owner=FW.owner;
+ const valid=()=>owner&&owner===SVU?.id&&owner===FW.owner&&review.isConnected&&FW.wahl?.art==='coach';
+ const box=document.createElement('details');
+ box.className='fw-kurz fw-punktinfo';
+ const choices=voll?[['passt','Passte gut'],['pause','Mehr Pause'],['leicht','Wenig Energie'],['plan','Zurück zum Plan']]:[['zeit','Wenig Zeit'],['pause','Mehr Pause'],['leicht','Wenig Energie'],['bewusst','Bewusst kürzer']];
+ choices.push(['beides','Locker mit mehr Pause']);
+ box.innerHTML='<summary>'+(voll?'Wie hat der Plan heute gepasst?':'Wie lief es heute?')+'</summary>'+
+  '<p>Freiwillig. Nur übernommene Einstellungen bleiben auf diesem Gerät.</p>'+
+  '<div class="fw-metriken">'+choices.map(([k,label])=>'<button type="button" data-kurz="'+k+'">'+label+'</button>').join('')+'</div>'+
+  '<p role="status"></p><button class="btn fw-haupt" type="button">Vorschlag übernehmen</button>';
+ review.before(box);
+ const msg=box.querySelector('[role=status]'),apply=box.querySelector('.btn'),buttons=box.querySelectorAll('[data-kurz]');
+ let choice='';
+ function reset(){
+  choice='';apply.remove();box.querySelector('[data-kurz-undo]')?.remove();msg.textContent='';
+  buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
+ }
+ reset();
+ box.ontoggle=()=>{if(!box.open)reset()};
+ buttons.forEach(b=>b.onclick=()=>{
+  if(!valid())return;
+  const next=b.dataset.kurz;
+  if(choice===next)return reset();
+  reset();choice=next;b.setAttribute('aria-pressed','true');
+  msg.textContent={
+   passt:'Du hast alle geplanten Sätze erfasst. Deine Einstellungen bleiben so, wie sie sind.',
+   plan:(FW.wahl.wunsch==='beides'?'Der lockere Einstieg und die Zusatzpause entfallen.':FW.wahl.wunsch==='pause'?'Die 20 Sekunden Zusatzpause entfallen.':FW.wahl.wunsch==='leicht'?'Der lockere Einstieg entfällt.':'')+' Deine Einstellungen je Übung bleiben erhalten.',
+   zeit:'Lass dir für die Pausen genug Zeit. Du kannst nach jedem Satz „Zum Abschluss“ wählen. Nur deine erfassten Sätze zählen.',
+   pause:'Ab dem nächsten Training bekommst du nach jedem Satz 20 Sekunden mehr Pause.',
+   leicht:'Beim nächsten Start schlägt dir die App den lockeren Modus vor. Ruhetage haben Vorrang.',
+   beides:'Beim nächsten Start ist Locker vorausgewählt. Nach jedem Satz hast du 20 Sekunden mehr Pause. Ruhetage haben Vorrang.',
+   bewusst:'Deine Sätze sind erfasst. Du musst nichts nachholen.'
+  }[choice];
+  if(['pause','leicht','plan','beides'].includes(choice)){
+   if((FW.wahl.wunsch||'plan')===choice)msg.textContent='Das ist bereits eingestellt. Du kannst es im nächsten Abschnitt ändern.';
+   else {
+    if(choice==='leicht'&&['pause','beides'].includes(FW.wahl.wunsch))msg.textContent+=' Das ersetzt die 20 Sekunden Zusatzpause.';
+    if(choice==='pause'&&['leicht','beides'].includes(FW.wahl.wunsch))msg.textContent+=' Das ersetzt den Wunsch nach einem lockeren Einstieg.';
+    box.append(apply);
+   }
+  }
+ });
+ apply.onclick=()=>{
+  if(!valid()||!['pause','leicht','plan','beides'].includes(choice))return;
+  const previous=FW.wahl.wunsch,selected=choice;
+  review.querySelector('[data-wunsch="'+choice+'"]').click();
+  msg.textContent=review.querySelector('[data-wunsch-info]').textContent;apply.remove();
+  if(FW.wahl.wunsch!==selected)return;
+  const undo=document.createElement('button');
+  undo.type='button';undo.className='btn ghost';undo.dataset.kurzUndo='';
+  undo.textContent='Änderung zurücknehmen';
+  undo.onclick=()=>{
+   if(!valid()||!undo.isConnected||FW.wahl.wunsch!==selected)return;
+   const restored={...FW.wahl};
+   if(previous===undefined)delete restored.wunsch;else restored.wunsch=previous;
+   if(!fwMerken(owner,restored)){
+    msg.textContent='Die Änderung konnte nicht zurückgenommen werden. Bitte versuche es erneut.';return;
+   }
+   FW.wahl=restored;
+   review.querySelectorAll('[data-wunsch]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.wunsch===(previous||'plan'))));
+   review.querySelector('[data-wunsch-info]').textContent='';
+   fwPausenblick(review.closest('#fwHub'));
+   reset();undo.remove();
+   msg.textContent=previous==='beides'?'Zurückgenommen. Locker und 20 Sekunden Zusatzpause bleiben.':previous==='pause'?'Zurückgenommen. Deine 20 Sekunden Zusatzpause bleiben.':previous==='leicht'?'Zurückgenommen. Der lockere Einstieg bleibt.':'Zurückgenommen. Es gilt wieder dein Plan.';
+   box.querySelector('summary').focus({preventScroll:true});
+  };
+  box.append(undo);undo.focus({preventScroll:true});
+ };
+}
+function fwMonatscheck(h,slot,owner){
+ const recap=h.querySelector('.fw-recap'),blocks=FW.d?.verlauf?.bloecke;
+ if(!recap||recap.querySelector('.fw-monat')||!Array.isArray(blocks)||blocks.length!==4||
+    !blocks.every(b=>Number.isInteger(b?.tage)&&b.tage>=0&&b.tage<=7&&Number.isInteger(b.minuten)&&b.minuten>=0))return;
+ const [a,b,c,d]=blocks;
+ if(!((a.tage+b.tage)&&(c.tage+d.tage)))return;
+ const box=document.createElement('section');box.className='fw-monat';
+ box.innerHTML='<h3>Wie passt dein Training in den Alltag?</h3><dl></dl>'+
+  '<p>Was möchtest du für die nächste Einheit?</p><div class="fw-metriken"></div>'+
+  '<p role="status"></p><button type="button" class="btn fw-haupt" hidden>Auf diesem Gerät übernehmen</button>';
+ const list=box.querySelector('dl'),options=box.querySelector('div'),status=box.querySelector('[role=status]'),apply=box.querySelector('button');
+ for(const [label,x,y] of [['Letzte 14 Tage',c,d],['14 Tage davor',a,b]]){
+  const n=x.tage+y.tage,dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=label;dd.textContent=n+(n===1?' Trainingstag':' Trainingstage');
+  if(blocks.some(b=>b.minuten>0))dd.textContent+=' · '+(x.minuten+y.minuten)+' Min. Cardio';
+  list.append(dt,dd);
+ }
+ const valid=()=>owner===SVU?.id&&owner===FW.owner&&FW.wahl?.art==='coach'&&box.isConnected&&slot.isConnected;
+ let next,prior;
+ const reset=()=>{
+  next=null;apply.hidden=true;status.textContent='';
+  for(const btn of options.children)btn.setAttribute('aria-pressed','false');
+ };
+ for(const [key,label] of [['bleibt','So lassen'],['pause','Mehr Pause'],['leicht','Locker starten'],['plan','Nach Plan']]){
+  const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.dataset.monat=key;options.append(btn);
+  btn.onclick=()=>{
+   if(!valid())return;
+   reset();btn.setAttribute('aria-pressed','true');prior=FW.wahl.wunsch||'plan';
+   const combine=(key==='pause'&&['leicht','beides'].includes(prior))||
+     (key==='leicht'&&['pause','beides'].includes(prior));
+   next=key==='bleibt'?prior:combine?'beides':key;
+   status.textContent={plan:'Nach Plan, ohne Zusatzpause.',leicht:'Beim nächsten Start ist „Locker“ vorausgewählt.',pause:'Nach jedem Satz 20 Sekunden mehr Pause.',beides:'Locker starten und nach jedem Satz 20 Sekunden mehr Pause.'}[next];
+   if(prior===next)status.textContent+=' Das ist bereits eingestellt.';
+   else apply.hidden=false;
+  };
+ }
+ apply.onclick=()=>{
+  if(!valid()||!next||apply.hidden)return;
+  if((FW.wahl.wunsch||'plan')!==prior){reset();status.textContent='Deine Einstellung hat sich geändert. Wähle bitte neu.';return}
+  slot.querySelector('[data-wunsch="'+next+'"]').click();
+  reset();status.textContent=slot.querySelector('[data-wunsch-info]').textContent;
+ };
+ recap.addEventListener('toggle',()=>{if(!recap.open)reset()});
+ reset();recap.append(box);
+}
+function fwVorlieben(h){
+ const slot=h.querySelector('.fw-optionen');if(!slot)return;
+ const owner=FW.owner;
+ slot.innerHTML='<summary>Meine Begleitung</summary>'+
+ (FW.wahl?.art==='coach'?'<label>Ansprache<select><option value="ruhig">Ruhig</option><option value="direkt">Kurz und direkt</option></select></label><p>Was hat dir geholfen? Die letzte Auswahl bleibt nur auf diesem Gerät.</p><div class="fw-metriken"><button data-wunsch="pause">Mehr Pause</button><button data-wunsch="plan">Plan beibehalten</button><button data-wunsch="leicht">Weniger Belastung</button><button data-wunsch="beides">Locker mit mehr Pause</button></div><p data-wunsch-info role="status"></p>':'<p>Nur Trainingstagebuch aktiv.</p>')+
+ '<button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
+ const remember=document.createElement('label');
+ remember.className='fw-pause-speichern';
+ remember.innerHTML='<input type="checkbox" data-pause-speichern> Countdown nach Neustart fortsetzen';
+ const info=document.createElement('small');
+ const status=document.createElement('p');
+ status.setAttribute('role','status');status.dataset.wahlStatus='';
+ slot.querySelector('[data-aus]').after(status);
+ info.textContent='Auf diesem Gerät bleiben Satz-ID, Tag und Pausenende. Beim nächsten Öffnen wird eine abgelaufene Pause gelöscht.';
+ slot.querySelector('[data-aus]').before(remember,info);
+ const opt=remember.querySelector('input');
+ opt.checked=FW.wahl?.pauseMerken===true;
+ opt.onchange=()=>{
+  if(!owner||owner!==SVU?.id||owner!==FW.owner||!opt.isConnected)return;
+  const choice={...FW.wahl,pauseMerken:opt.checked};
+  if(!fwMerken(owner,choice)){opt.checked=!opt.checked;info.textContent='Gerätespeicher nicht verfügbar.';return}
+  FW.wahl=choice;
+  status.textContent='';
+  if(!opt.checked){
+   if(!fwPauseLokal('delete'))status.textContent='Fortsetzen ist aus. Die gespeicherte Pause konnte nicht gelöscht werden. Versuche es erneut.';
+  }
+  else if(FW.restzeit)fwPauseLokal('save',FW.d,FW.restzeit);
+ };
+ const tone=slot.querySelector('select');
+ if(tone){const wrap=document.createElement('div');slot.querySelector('[data-aus]').before(wrap);fwLockerWahl(wrap,FW.d)}
+ if(tone){
+  fwMonatscheck(h,slot,owner);
+  tone.value=FW.wahl.ton||'ruhig';
+  tone.onchange=()=>{
+   if(!tone.isConnected||owner!==SVU?.id||owner!==FW.owner||FW.wahl?.art!=='coach')return;
+   const next={...FW.wahl,ton:tone.value};
+   if(!fwMerken(owner,next)){
+    tone.value=FW.wahl.ton||'ruhig';
+    status.textContent='Die Ansprache konnte nicht gespeichert werden. Versuche es erneut.';return;
+   }
+   status.textContent='';FW.wahl=next;
+  };
+  slot.querySelectorAll('[data-wunsch]').forEach(b=>{
+   b.setAttribute('aria-pressed',String((FW.wahl.wunsch||'plan')===b.dataset.wunsch));
+   b.onclick=()=>{
+    if(owner!==SVU?.id)return;
+    if(!slot.isConnected||FW.owner!==owner||FW.wahl?.art!=='coach')return;
+    h.querySelector('[data-kurz-undo]')?.remove();
+    FW.wahl.wunsch=b.dataset.wunsch;
+    const saved=fwMerken(owner,FW.wahl);
+    const info=slot.querySelector('[data-wunsch-info]');
+    const hint={beides:'Locker ist beim nächsten Start vorausgewählt. Dazu kommen 20 Sekunden mehr Pause je Satz.',pause:'20 Sekunden mehr Pause nach jedem Satz.',leicht:'Locker wird beim nächsten Training vorgeschlagen.',plan:'Dein Plan gilt wieder ohne zusätzliche Pausenzeit.'};
+    info.textContent=saved?hint[b.dataset.wunsch]:'Nur für diese Sitzung. Speichern auf diesem Gerät war nicht möglich.';
+    fwPausenblick(h);
+    slot.querySelectorAll('[data-wunsch]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    const note=h.querySelector('.fw-check')?.fwNeuBewerten?.();
+    if(note)info.textContent+=' '+note;
+   };
+  });
+ }
+ slot.querySelector('[data-aus]').onclick=()=>{
+  if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
+  if(!fwPauseLokal('delete')||!fwMerken(owner,null)){
+   status.textContent='Nicht alles konnte auf diesem Gerät gelöscht werden. Bitte erneut auf „Wahl löschen“ tippen.';
+   return;
+  }
+  FW.wahl=null;fwZu();fwStart();
+ };
+}
+
+(function(){var s=document.createElement('style');s.textContent="#fwHub{position:fixed;inset:0;z-index:55;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--fw-bg,#041127);color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-b{max-width:520px;margin:0 auto;min-height:100%;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px calc(env(safe-area-inset-bottom,0px) + 28px);display:flex;flex-direction:column;gap:12px}\n#fwHub h2{margin:0;font-size:28px;line-height:1.1;color:var(--fw-fg,#f6f6f2)}#fwHub h3{margin:0 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--fw-or,#ff8731)}\n#fwHub p{margin:0;line-height:1.45;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-kopf2{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--fw-fg2,#c8d2e4);min-height:36px}\n#fwHub .fw-x{background:none;border:0;color:var(--fw-fg2,#c8d2e4);font:inherit;padding:8px 0;cursor:pointer}\n#fwHub .fw-auge{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--fw-or,#ff8731)}\n#fwHub .fw-bahn{height:4px;border-radius:2px;background:var(--fw-li,rgba(255,255,255,.14));overflow:hidden}#fwHub .fw-bahn i{display:block;height:100%;background:var(--fw-or,#ff8731)}\n#fwHub .fw-fig{width:100%;aspect-ratio:4/3;max-height:34vh;border-radius:18px;overflow:hidden;background:transparent;border:0;padding:0;cursor:zoom-in}#fwHub .fw-fig[hidden]{display:none}\n#fwHub .fw-fig img,#fwHub .fw-fig video{width:100%;height:100%;object-fit:contain;display:block}\n#fwHub .fw-tipp{font-size:15px}#fwHub .fw-empf{font-weight:600;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-ein{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}\n#fwHub .fw-zahl{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:16px;padding:10px;min-width:0}\n#fwHub .fw-zahl span{display:block;font-size:12px;color:var(--fw-fg2,#c8d2e4);margin-bottom:6px}\n#fwHub .fw-zahl div{display:flex;align-items:center;justify-content:space-between;gap:6px}\n#fwHub .fw-zahl b{font-size:30px;font-variant-numeric:tabular-nums;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-zahl button{width:44px;height:44px;border-radius:50%;border:1px solid var(--fw-li2,rgba(255,255,255,.22));background:none;color:var(--fw-fg,#f6f6f2);font-size:24px;line-height:1;cursor:pointer}\n#fwHub .fw-zahl button:active{transform:scale(.94)}\n#fwHub .fw-unten{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:8px}\n#fwHub#fwHub .btn{width:100%;min-height:52px;font-size:17px;border-radius:14px;box-shadow:none!important}\n#fwHub#fwHub .btn.fw-haupt{background:var(--fw-or,#ff8731)!important;color:var(--fw-auf,#041127)!important;border-color:transparent!important}\n#fwHub#fwHub .btn.ghost{background:transparent!important;color:var(--fw-fg,#f6f6f2)!important;border:1px solid var(--fw-li2,rgba(255,255,255,.22))!important}\n#fwHub .fw-liste span:has(.fw-planbild:not([hidden])){align-items:center}\n#fwHub .fw-liste button.fw-planbild:not([hidden]){display:flex;align-items:center;gap:8px;min-height:54px;min-width:0;flex:1;background:none;border:0;text-align:left;color:inherit;font:inherit;padding:0}\n#fwHub .fw-planbild img{width:clamp(48px,16vw,84px);height:54px;object-fit:contain;flex:none}\n#fwHub .fw-planbild b{overflow-wrap:anywhere;line-height:1.26}\n#fwHub .fw-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}\n#fwHub .fw-liste li{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}\n#fwHub .fw-liste span{display:flex;justify-content:space-between;gap:10px;align-items:baseline}#fwHub .fw-liste b{font-weight:600;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-liste em{font-style:normal;font-size:13px;color:var(--fw-fg2,#c8d2e4);white-space:nowrap}#fwHub .fw-liste span.ok em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-ring{position:relative;width:min(62vw,240px);aspect-ratio:1;margin:8px auto}\n#fwHub .fw-ring svg{width:100%;height:100%;transform:rotate(-90deg)}#fwHub .fw-ring circle{fill:none;stroke-width:8}\n#fwHub .fw-r0{stroke:var(--fw-li,rgba(255,255,255,.14))}#fwHub .fw-r1{stroke:var(--fw-or,#ff8731);stroke-linecap:round;transition:stroke-dashoffset 1s linear}\n#fwHub .fw-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-variant-numeric:tabular-nums;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-pausenwahl:not([hidden]){display:flex;align-items:center;text-align:left;gap:12px;min-height:48px;font-size:15px;line-height:1.4;padding:6px 0;cursor:pointer;text-wrap:pretty}\n#fwHub .fw-pausenwahl[hidden]{display:none}\n#fwHub .fw-pausenwahl input{flex:none;width:23px;height:23px;accent-color:var(--fw-mint);margin:0}\n#fwHub .fw-pauseb{text-align:center}#fwHub .fw-pauseb .fw-kopf2{text-align:left}\n#fwHub .fw-rekord{font-weight:700;color:var(--fw-or,#ff8731);font-size:18px}\n#fwHub .fw-puls{display:inline-flex;align-items:center;gap:6px;font-size:13px}#fwHub .fw-puls b{font-size:18px;color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-puls i{width:8px;height:8px;border-radius:50%;background:#e5484d;animation:fwPuls 1s ease-in-out infinite}\n@keyframes fwPuls{50%{transform:scale(1.5);opacity:.6}}\n#fwHub .fw-rpe{display:flex;flex-direction:column;gap:10px}#fwHub .fw-rpe span{display:flex;justify-content:space-between;gap:10px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-rpe b{color:var(--fw-fg,#f6f6f2)}#fwHub .fw-rpe input{width:100%;accent-color:#ff8731;height:36px}\n#fwHub .fw-pkt{text-align:center;padding:10px 0}#fwHub .fw-pkt b{display:block;font-size:88px;line-height:1;color:var(--fw-or,#ff8731);font-variant-numeric:tabular-nums}\n#fwHub .fw-pkt span{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-drei{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}\n#fwHub .fw-drei div{border:1px solid var(--fw-li,rgba(255,255,255,.14));border-radius:14px;padding:10px 4px;text-align:center}\n#fwHub .fw-drei b{display:block;font-size:24px;color:var(--fw-fg,#f6f6f2)}#fwHub .fw-drei span{font-size:12px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-cool{border-left:3px solid var(--fw-bl,#2f8bef);padding:4px 0 4px 12px}#fwHub .fw-cool b{color:var(--fw-fg,#f6f6f2)}\n#fwHub .fw-spitzen{margin-top:8px}#fwHub .fw-rang,#fwHub .fw-top{list-style:none;margin:0 0 10px;padding:0}\n#fwHub .fw-rang li,#fwHub .fw-top li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--fw-li,rgba(255,255,255,.14));color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-rang li span,#fwHub .fw-top li span{flex:1;min-width:0}#fwHub .fw-rang b,#fwHub .fw-top b{color:var(--fw-fg,#f6f6f2);white-space:nowrap}\n#fwHub .fw-top em{font-style:normal;font-size:13px;min-width:64px;text-align:right}#fwHub li.ich span,#fwHub li.ich em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-link{background:none;border:0;padding:6px 0;color:var(--fw-fg2,#c8d2e4);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}\n#fwHub .fw-jetzt{animation:fwJetzt 1.2s ease-in-out infinite}@keyframes fwJetzt{50%{transform:scale(1.03)}}\n@media (prefers-reduced-motion:reduce){#fwHub .fw-jetzt,#fwHub .fw-puls i{animation:none}#fwHub .fw-r1{transition:none}}\n#fwHub .fw-puls[hidden]{display:none}\n#fwHub{--fw-floor:#071323;--fw-mint:#93efca;background:var(--fw-floor);font-variant-numeric:tabular-nums}\n#fwHub .fw-b{padding-inline:clamp(16px,5vw,28px)}\n#fwHub h2{font:800 clamp(33px,8.5vw,46px)/1.02 Heim,system-ui;letter-spacing:-.012em;overflow-wrap:anywhere;text-wrap:balance}\n#fwHub .fw-kopf2{min-height:46px}\n#fwHub .fw-x,#fwHub .fw-link{min-height:44px}\n#fwHub .fw-bahn i{background:var(--fw-mint)}\n#fwHub .fw-ring b,#fwHub .fw-pkt b{font-family:Heim,system-ui;font-weight:800;letter-spacing:-.015em}\n#fwHub .fw-r1{stroke:var(--fw-mint)}\n#fwHub .fw-rang li.ich,#fwHub .fw-top li.ich,#fwHub li.ich b,#fwHub li.ich em{color:var(--fw-or,#ff8731)}\n#fwHub .fw-top li,#fwHub .fw-rang li{padding-block:12px;overflow-wrap:anywhere}\n#fwHub .fw-unten .btn{min-height:50px;border-radius:14px!important}\n#fwHub .fw-liste li{padding-block:13px}\n#fwHub .fw-empf{padding:0}\n@media(prefers-reduced-motion:no-preference){#fwHub .fw-rekord{animation:fwBest .4s ease-out both}@keyframes fwBest{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}}\n\n#fwHub h2{font:650 clamp(25px,6.8vw,32px)/1.13 InterV,system-ui;letter-spacing:-.035em;text-wrap:balance}\n#fwHub .fw-paar,#fwHub .fw-origin{font-size:14px;color:var(--fw-fg2,#c8d2e4)}\n#fwHub .fw-empf p{font-weight:500;color:var(--fw-fg,#f6f6f2);text-wrap:pretty}\n#fwHub #fwVorschlag,#fwHub .fw-guide summary{display:flex;align-items:center;min-height:44px;border:0;background:none;color:var(--fw-mint);cursor:pointer;padding:0;text-align:left;font:600 15px/1.35 InterV,system-ui}\n#fwHub .fw-guide summary::before{content:'+';font-size:20px;margin-right:10px}\n#fwHub .fw-guide[open] summary::before{content:'−'}\n#fwHub .fw-guide li{line-height:1.55;margin-bottom:6px}\n#fwHub .fw-guide p{margin:8px 0}\n#fwHub .fw-ein{grid-template-columns:1fr;gap:8px}\n#fwHub .fw-zahl{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}\n#fwHub .fw-zahl span{margin:0;font-size:14px}\n#fwHub .fw-zahl b{min-width:66px;font-weight:550;font-size:26px;text-align:center}\n#fwHub .fw-zahl button{width:48px;height:48px;background:var(--fw-btn,#223653);border:none;flex:none}\n#fwHub .fw-zahl,#fwHub .fw-liste li,#fwHub .fw-drei div{background:var(--fw-sheet,#12243b);border:0;border-radius:14px}\n#fwHub#fwHub .btn{box-shadow:none!important;border:none!important;min-height:46px}\n#fwHub#fwHub .btn.ghost{background:var(--fw-sheet,#12243b)!important}\n#fwHub .fw-b button,#fwHub .fw-b input{min-height:44px}\n#fwHub .fw-b input{font-size:16px}\n#fwHub .fw-b p,#fwHub .fw-b li{text-wrap:pretty}\n#fwHub .fw-b .fw-kopf2{font-size:14px}\n#fwHub .fw-b .fw-liste b{font-weight:550}\n#fwHub .fw-top li.ich em,#fwHub .fw-rang li.ich b{color:var(--fw-or,#ff8731)}\n#fwHub .fi-msg:empty{display:none}\n@media(max-width:365px){#fwHub .fw-zahl div{width:100%}}\n@media(prefers-reduced-motion:reduce){#fwHub *{animation:none!important;transition:none!important}}\n\n#fwHub#fwHub .fw-b .fw-unten button.btn{border:0!important;box-shadow:none!important;font-weight:600!important;font-size:16px!important;min-height:50px!important}\n#fwHub .fw-satzb .fw-empf p{font-weight:450!important}\n#fwHub .fw-b .fw-zahl button{box-shadow:none!important}\n#fwHub .fw-b .fw-tipp{font-size:16px}\n\n#fwHub .fw-b{font-variant-numeric:tabular-nums}\n#fwHub .fw-b h2{font-size:clamp(23px,6.6vw,32px);font-weight:600;letter-spacing:-.03em;text-wrap:balance}\n#fwHub .fw-satzb{gap:9px}\n#fwHub .fw-satzb .fw-fig{height:clamp(145px,24svh,260px);aspect-ratio:auto;flex:none}\n#fwHub .fw-detail{margin:auto;padding-block-start:12px;width:min(96vw,840px);max-width:100%;border:none;padding:12px 0 0;background:var(--fw-bg,#041127);color:var(--fw-fg,#f6f6f2);border-radius:18px;text-align:center}\n#fwHub .fw-detail::backdrop{background:#030a18}\n#fwHub .fw-detail img{width:100%;height:auto;max-height:76svh;object-fit:contain}\n#fwHub .fw-detail button{background:none;color:inherit;font:inherit;border:0;padding:14px;min-height:48px}\n#fwHub .fw-liste{gap:16px;counter-reset:paar}\n#fwHub .fw-liste li{position:relative;background:none;padding:0 0 0 38px;counter-increment:paar}\n#fwHub .fw-liste li::before{content:counter(paar,decimal-leading-zero);position:absolute;left:0;top:0;color:var(--fw-fg2,#c8d2e4);font-weight:450}\n#fwHub .fw-zahl b{font-size:29px;letter-spacing:-.03em}\n#fwHub .fw-ring{width:min(66vw,29svh,270px);margin:clamp(10px,4svh,36px) auto}\n#fwHub .fw-ring circle{stroke-width:5}\n#fwHub .fw-ring b,#fwHub .fw-pkt b{font-weight:500;letter-spacing:-.055em;font-size:clamp(64px,19vw,90px)}\n#fwHub .fw-ergb .fw-drei div{background:none;padding:8px 0}\n#fwHub .fw-ergb .fw-best b,#fwHub .fw-b li.ich :is(span,b,em){color:var(--fw-or,#ff8731)}\n@media(prefers-reduced-motion:no-preference){\n  #fwHub .fw-ergb .fw-best{animation:fwBest .42s .91s both}\n  @keyframes fwBest{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}\n}\n\n/* Gesundheitsansicht. Die Akzentfarbe markiert die nächste Aktion. */\n/* Die Trainingsfläche behält in beiden App-Themes denselben Kontrast. */\n#fwHub{\n color-scheme:dark;\n --fw-bg:#1b2221;--fw-floor:var(--fw-bg);--fw-fg:#f1f5ef;--fw-fg2:#bed0c4;\n --fw-btn:#34453e;--fw-sheet:#26312e;--fw-mint:#bbd9b4;--fw-auf:#17241e;\n --fw-action:#c7dfbb;--fw-or:var(--fw-mint);--fw-li:rgba(193,225,209,.14);\n font-family:InterV,system-ui,sans-serif\n}\n#fwHub#fwHub .btn.fw-haupt{background:var(--fw-action)!important;color:var(--fw-auf)!important}\n#fwHub#fwHub .btn.ghost{color:var(--fw-fg)!important;border:0!important;box-shadow:none!important}\n#fwHub .fw-b h2{font:800 clamp(30px,8.4vw,40px)/1.04 Heim,InterV,system-ui;letter-spacing:-.02em}\n#fwHub .fw-b .fw-paar,#fwHub .fw-b .fw-auge{font:750 11px/1.35 InterV,system-ui;color:var(--fw-mint);letter-spacing:.11em;text-transform:uppercase}\n#fwHub .fw-b .fw-tipp{color:var(--fw-fg2);font-size:15px}\n#fwHub .fw-b .fw-ein{background:var(--fw-sheet);border-radius:19px;gap:0;padding:2px 6px}\n#fwHub .fw-b .fw-ein .fw-zahl{padding:7px 8px}\n#fwHub .fw-b .fw-zahl button{color:var(--fw-fg)}\n#fwHub .fw-b .fw-liste li::before{color:var(--fw-mint);font-variant-numeric:tabular-nums}\n#fwHub .fw-b .fw-bahn{height:3px}\n#fwHub .fw-b .fw-jetzt{animation:none}\n#fwHub .fw-b .fw-ring b{color:var(--fw-fg)}\n#fwHub .fw-b .fw-ergb,#fwHub .fw-b .fw-origin{color:var(--fw-fg2)}\n\n#fwHub .fw-week,#fwHub .fw-check,#fwHub .fw-geraet{display:grid;gap:12px;padding:12px 0}\n#fwHub .fw-geraet[hidden]{display:none}\n#fwHub .fw-geraet summary{cursor:pointer;line-height:1.35;padding:12px 0;min-height:44px;box-sizing:border-box;color:var(--fw-mint)}\n#fwHub .fw-stats,#fwHub .fw-days,#fwHub .fw-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}\n#fwHub .fw-stats{grid-template-columns:repeat(3,minmax(0,1fr))}\n#fwHub .fw-stats span,#fwHub .fw-bars span{font-size:12px;color:var(--fw-fg2)}\n#fwHub .fw-stats b{display:block;font:800 40px/1.1 Heim,system-ui;color:var(--fw-fg)}\n#fwHub .fw-days i{height:6px;border-radius:4px;background:var(--fw-btn)}\n#fwHub .fw-days i.done,#fwHub .fw-tagesliste summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer}\n#fwHub .fw-tagesliste summary::after{content:'+'}\n#fwHub .fw-tagesliste[open] summary::after{content:'−'}\n#fwHub .fw-tagesliste ul{list-style:none;padding:0;margin:0;font-variant-numeric:tabular-nums}\n#fwHub .fw-tagesliste li{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding-block:6px;font-size:15px}\n#fwHub .fw-tagesliste b{font-weight:550;overflow-wrap:anywhere}\n#fwHub .fw-bars i{background:var(--fw-mint)}\n#fwHub .fw-bars{align-items:end;gap:2px;margin:12px 0}\n#fwHub .fw-bars span{display:grid;text-align:center;gap:5px;font-size:clamp(10px,2.7vw,12px);overflow-wrap:anywhere}\n#fwHub .fw-bars i{margin:auto;width:55%;border-radius:4px}\n#fwHub .fw-check div,#fwHub .fw-metriken{display:flex;flex-wrap:wrap;gap:5px}\n#fwHub .fw-check button,#fwHub .fw-metriken button{border:0;flex:1;padding:8px 10px;background:var(--fw-sheet);color:var(--fw-fg);font:550 14px InterV,system-ui;border-radius:12px;min-height:48px;cursor:pointer}\n#fwHub :is(.fw-check,.fw-metriken) button[aria-pressed=true]{color:var(--fw-auf);background:var(--fw-action)}\n#fwHub .fw-check p,#fwHub .fw-geraet p,#fwHub .fw-week p{font-size:14px}\n#fwHub .fw-check h3{text-transform:none;color:var(--fw-fg);letter-spacing:0;font-size:18px;margin:0}\n#fwHub #fwLos:disabled{opacity:.42}\n\n#fwHub .fw-recap summary{min-height:44px;display:list-item;cursor:pointer;padding:12px 0;color:var(--fw-mint);font-weight:550}\n#fwHub .fw-recap p{font-size:14px;margin:9px 0}\n#fwHub .fw-blocks{display:grid;gap:14px;margin:20px 0}\n#fwHub .fw-blocks div{display:grid;grid-template-columns:1fr auto;gap:4px}\n#fwHub .fw-blocks :is(small,meter){grid-column:1/-1;width:100%;color:var(--fw-fg2)}\n#fwHub .fw-blocks meter::-webkit-meter-bar{border:0;background:var(--fw-btn)}\n#fwHub .fw-blocks meter::-webkit-meter-optimum-value{background:var(--fw-mint)}\n#fwHub .fw-emblems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center}\n#fwHub .fw-emblems div{display:grid;gap:5px;align-content:start;color:var(--fw-fg2);font-size:13px}\n#fwHub .fw-emblems .earned{color:var(--fw-mint)}\n#fwHub .fw-emblems svg{width:min(88px,100%);margin:0 auto 4px}\n#fwHub .fw-emblems small{font-size:12px;text-wrap:balance}\n\n#fwHub .fw-stage{overflow:auto;max-height:62svh;overscroll-behavior:contain}\n#fwHub .fw-stage img{display:block;max-width:none;max-height:none}\n#fwHub .fw-stage:is([data-pos=\"1\"],[data-pos=\"2\"]) img{width:200%}\n#fwHub .fw-views{display:flex;justify-content:center;flex-wrap:wrap}\n#fwHub .fw-views button{font-size:14px;padding:8px 11px;border-radius:12px}\n#fwHub .fw-views [aria-pressed=true]{background:#abe3c9;color:#09241c}\n#fwHub .fw-reflex div{display:flex;flex-wrap:wrap;gap:6px}\n#fwHub .fw-reflex button{flex:auto;min-height:48px;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);border:0;border-radius:12px;font:inherit;padding:8px}\n#fwHub .fw-reflex button[aria-pressed=true]{background:#abe3c9;color:#09241c}\n\n#fwHub .fw-uhr{display:grid;align-items:center;grid-template-columns:1fr auto;gap:8px 18px;margin:12px 0}\n#fwHub .fw-uhr button{min-height:50px;border:0;border-radius:14px;background:#a7e6cb;color:#072e23;font:650 16px InterV,system-ui}\n#fwHub .fw-uhr output{font:650 30px InterV,system-ui;font-variant-numeric:tabular-nums}\n#fwHub .fw-uhr small{grid-column:1/-1;text-wrap:pretty;line-height:1.45}\n#fwHub .fw-check div{flex-wrap:wrap}\n\n#fwHub :is(.fw-optionen,.fw-treff) summary{cursor:pointer;min-height:48px;padding:13px 0;font:600 16px InterV,system-ui}\n#fwHub :is(.fw-optionen,.fw-treff) :is(select,input){display:block;min-height:48px;font-size:16px;margin:6px 0;max-width:100%}\n#fwHub :is(.fw-optionen,.fw-treff) button{min-height:44px}\n#fwHub .fw-optionen [aria-pressed=true]{background:#abe3c9;color:#09241c}\n#fwHub .sv-jahr .sj-title h3{margin:7px 0;color:inherit;font-size:clamp(25px,7vw,34px);line-height:1.08;letter-spacing:-.02em;text-transform:none}\n#fwHub .sv-jahr p{margin:12px 0;font-size:15px}\n#fwHub .sv-jahr article p:first-of-type{color:inherit;font-size:16px}\n#fwHub .sv-jahr button,#fwHub .sv-jahr select{min-height:46px}\n#fwHub .fw-pausenpuls{font-size:15px;line-height:1.45;text-wrap:pretty;font-variant-numeric:tabular-nums;margin:6px 0 12px;text-align:left}\n#fwHub .fw-pausenpuls[hidden]{display:none}\n#fwHub .fw-gurt[hidden]{display:none}\n#fwHub .fw-gurt{margin:12px 0;font-variant-numeric:tabular-nums;text-align:left}\n#fwHub details.fw-gurt>summary{min-height:44px;line-height:1.4;padding:12px 0;cursor:pointer;font-size:15px;font-weight:500}\n#fwHub details.fw-gurt>p{font-size:14px;line-height:1.45;color:var(--fw-fg2);margin:0 0 12px}\n#fwHub .fw-gurt>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}\n#fwHub .fw-gurt small{font-size:13px;color:var(--fw-fg2);line-height:1.35}\n#fwHub .fw-pulsb{border:0;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:14px;min-height:44px;padding:8px 14px;color:inherit;font:inherit;font-size:15px;cursor:pointer}\n#fwHub .fw-gurt svg{width:100%;height:auto;max-height:70px;display:block;margin:6px 0}\n#fwHub .fw-gurt path{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}\n#fwHub .fw-gurt [hidden],#fwHub [data-fw-puls][hidden]{display:none!important}\n#fwHub .fw-puls i{animation:none}\n#fwHub .fw-gurt [data-now-bpm]{display:block;font-size:23px;line-height:1.2;color:var(--fw-fg);letter-spacing:-.03em}\n#fwHub .fw-gurt svg{color:var(--fw-akzent,currentColor)}\n#fwHub .fw-check button[hidden],#fwHub #fwFeedback:empty{display:none}\n#fwHub #fwFeedback{line-height:1.45;text-wrap:pretty;text-align:left}\n#fwHub #fwMerkeLocker{min-height:48px;flex:auto;width:100%}\n#fwHub .fw-locker{margin:12px 0}\n#fwHub .fw-locker summary{padding:12px 0;min-height:48px;cursor:pointer}\n#fwHub .fw-locker p{margin:8px 0;font-size:15px}\n#fwHub .fw-locker .fw-metriken button{flex:1 1 144px;min-height:48px;overflow-wrap:anywhere}\n#fwHub .fw-reflex .fw-wochenwahl[hidden],#fwHub .fw-wochenwahl button[hidden]{display:none}\n#fwHub .fw-wochenwahl small{width:100%;line-height:1.45;text-wrap:pretty}\n#fwHub .fw-wochenwahl small:empty{display:none}\n#fwHub .fw-satzkurve{margin:0 0 14px;text-align:left;font-variant-numeric:tabular-nums}\n#fwHub .fw-satzkurve summary{cursor:pointer;min-height:46px;line-height:1.4;padding:12px 0;font-weight:600}\n#fwHub .fw-satzkurve svg{display:block;width:100%;height:auto;color:var(--fw-mint)}\n#fwHub .fw-satzkurve div{display:flex;justify-content:space-between}\n#fwHub .fw-satzkurve :is(p,div){font-size:13px;color:var(--fw-fg2);margin:4px 0}\n#fwHub .fw-check div:has([data-mode]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}\n#fwHub :is(.fw-vergleich,.fw-note) summary{cursor:pointer;min-height:48px;padding:13px 0;font:600 16px InterV,system-ui}\n#fwHub .fw-vergleich table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;color:inherit}\n#fwHub .fw-vergleich caption{text-align:left;font-size:17px;font-weight:650;padding:18px 0 8px;overflow-wrap:anywhere}\n#fwHub .fw-vergleich :is(th,td){text-align:left;vertical-align:top;padding:8px 3px;overflow-wrap:anywhere}\n#fwHub .fw-vergleich :is(th,td):first-child{width:18%}\n#fwHub .fw-vergleich :is(th,small,span,p){color:var(--fw-fg2);font-weight:450;font-size:14px}\n#fwHub .fw-vergleich small{display:block;margin-top:3px}\n#fwHub .fw-vergleich tbody td:last-child{font-weight:650}\n#fwHub .fw-vergleich tbody tr:nth-child(odd){background:color-mix(in srgb,currentColor 6%,transparent)}\n#fwHub .fw-nacht{margin:0 0 16px}\n#fwHub .fw-nacht button{font:600 15px InterV,system-ui;background:var(--fw-sheet);color:inherit;min-height:48px;width:100%;padding:10px;border:0;border-radius:12px}\n#fwHub .fw-nacht strong{display:block;font-size:26px;font-variant-numeric:tabular-nums;margin:12px 0 4px}\n#fwHub .fw-nacht p{font-size:14px;color:var(--fw-fg2);margin:8px 0}\n#fwHub .fw-treff :is(.fw-slot,.fw-zusage,form){display:grid;gap:8px;margin:18px 0}\n#fwHub .fw-treff input{width:100%;min-height:48px;box-sizing:border-box}\n#fwHub .fw-treff button{min-height:48px;font:600 15px InterV,system-ui;background:var(--fw-sheet);color:inherit;border:0;border-radius:12px;padding:10px}\n#fwHub .fw-treff [data-treff]{background:var(--fw-action);color:var(--fw-auf)}\n#fwHub .fw-treff .fw-slot p{margin:0}\n#fwHub .fw-treff input[type=time]{border:0;border-radius:12px;padding:8px 12px;color:inherit;background:var(--fw-sheet);font-variant-numeric:tabular-nums}\n\n#fwHub .fw-pausenblick{font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--fw-fg);text-wrap:pretty}\n#fwHub [data-wunsch-info]:empty{display:none}\n\n#fwHub .fw-burpee[data-phase=\"0\"]{padding-bottom:12px}\n#fwHub .fw-burpee[data-phase=\"0\"] img{width:min(100%,44svh);margin-inline:auto}\n#fwHub .fw-burpee img[hidden]{display:none}\n#fwHub .fw-burpee:is([data-pos=\"1\"],[data-pos=\"2\"]){overflow:clip;position:relative;width:min(100%,72svh);margin:auto;aspect-ratio:1.2}\n#fwHub .fw-burpee:is([data-pos=\"1\"],[data-pos=\"2\"]) img{position:absolute;width:166.6667%;top:0;left:0}\n#fwHub .fw-burpee[data-pos=\"2\"] img.burpee_boden{left:-66.6667%;clip-path:inset(0 0 0 60%)}\n#fwHub .fw-burpee[data-pos=\"1\"] img.burpee_box{left:8.3333%;clip-path:inset(0 50% 0 0)}\n#fwHub .fw-burpee[data-pos=\"2\"] img.burpee_box{left:-75%;clip-path:inset(0 0 0 50%)}\n#fwHub .fw-vier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:0 10px}\n#fwHub .fw-vier button:first-child{grid-column:1/-1}\n\n#fwHub .fw-uhr #fwAbbruch{grid-column:1/-1;background:var(--fw-sheet);color:var(--fw-fg);font-weight:550;min-height:46px;padding:8px 12px;text-wrap:balance}\n\n#fwHub .fw-heute{text-align:center;display:grid;gap:8px;min-width:0}\n#fwHub .fw-heute h2{font-size:clamp(21px,6vw,28px);line-height:1.13;font-weight:550;letter-spacing:-.035em;margin:0;text-wrap:balance}\n#fwHub .fw-heute .fw-pkt{padding:8px 0}\n#fwHub .fw-heute .fw-pkt span{letter-spacing:.08em;font-size:12px}\n#fwHub .fw-heute .fw-drei b{font-size:clamp(17px,5vw,23px);overflow-wrap:anywhere}\n#fwHub .fw-planstrich{display:flex;gap:clamp(2px,.85vw,4px);margin:4px 0 0}\n#fwHub .fw-planstrich i{flex:1;height:8px;border-radius:2px;background:var(--fw-li)}\n#fwHub .fw-planstrich .voll{background:var(--fw-or)}\n#fwHub .fw-heute p{margin:0;text-wrap:balance}\n#fwHub .fw-heute #fwEnergie{font-size:13px;color:var(--fw-fg2)}\n#fwHub .fw-ergb :is(.fw-note,.fw-punktinfo) summary{min-height:44px;cursor:pointer;display:list-item;line-height:1.4;padding-block:12px;box-sizing:border-box}\n#fwHub .fw-kurz .fw-metriken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}\n#fwHub .fw-kurz [data-kurz=\"beides\"]{grid-column:1/-1}\n#fwHub .fw-kurz [role=\"status\"]{text-wrap:pretty}\n#fwHub .fw-kurz .btn{width:100%;margin-top:8px}\n#fwHub .fw-korr summary{padding:14px 0;min-height:44px;box-sizing:border-box;cursor:pointer}\n#fwHub .fw-korr form{display:grid;gap:12px}\n#fwHub .fw-korr label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}\n#fwHub .fw-korr input{font-size:18px;font-variant-numeric:tabular-nums;color:var(--fw-fg);background:var(--fw-sheet);border:0;border-radius:12px;width:92px;min-height:48px;text-align:center}\n#fwHub .fw-korr~.fw-unten button:disabled{opacity:.42;cursor:default}\n#fwHub .fw-lastvergleich{font-size:15px;line-height:1.45;text-align:left;background:var(--fw-sheet);padding:14px;border-radius:14px;text-wrap:pretty;font-variant-numeric:tabular-nums}\n#fwHub .fw-historie summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer}\n#fwHub .fw-historie select{display:block;width:100%;min-height:48px;font-size:16px;background:var(--fw-sheet);color:var(--fw-fg);border:0;border-radius:12px;padding:8px;margin:6px 0 10px}\n#fwHub .fw-historie details summary{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px}\n#fwHub .fw-historie i{grid-column:1/-1;background:var(--fw-or);height:5px;border-radius:3px}\n#fwHub .fw-historie details p{font-size:14px;line-height:1.55;margin:0 0 6px}\n#fwHub .fw-historie summary small{display:block;font-size:13px;font-weight:400;margin-top:3px}\n#fwHub .fw-historie summary b::after{content:'＋';padding-left:6px}\n#fwHub .fw-historie details[open] summary b::after{content:'−'}\n#fwHub .fw-wieder:not([hidden]){display:grid;gap:6px;padding:12px 0;font-variant-numeric:tabular-nums}\n#fwHub .fw-wieder small,#fwHub .fw-wieder span{color:var(--fw-fg2);font-size:14px}\n#fwHub .fw-wieder strong{font-size:22px;line-height:1.16;overflow-wrap:anywhere}\n#fwHub .fw-restzeit,#fwHub .fw-wieder .fw-restzeit{display:block;font-variant-numeric:tabular-nums;color:inherit;font-weight:600;margin-top:6px;font-size:16px}\n#fwHub .fw-wieder button{margin-top:8px;min-height:48px;width:100%}\n#fwHub .fw-zeiten{display:grid;gap:4px;text-align:left;font-variant-numeric:tabular-nums}\n#fwHub .fw-zeiten div{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:16px}\n#fwHub .fw-zeiten strong{font-weight:600;color:var(--fw-or)}\n#fwHub .fw-zeiten p{font-size:14px;text-align:left}\n#fwHub .fw-zeiten p+div{margin-top:8px}\n#fwHub .fw-trendwahl{display:flex;flex-wrap:wrap;gap:4px}\n#fwHub .fw-trendwahl:has([data-trend=saetze]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}\n#fwHub .fw-trendwahl button{flex:auto;min-height:46px;padding:7px;border:0;border-radius:12px;background:var(--fw-btn);color:inherit;font:inherit;font-size:15px}\n#fwHub .fw-trendwahl button[aria-pressed=true]{background:#abe3c9;color:#09241c}\n#fwHub .fw-delta{font-size:15px;line-height:1.45;text-wrap:pretty}\n#fwHub .fw-blocks{font-variant-numeric:tabular-nums}\n#fwHub .fw-blocks meter[hidden]{display:none}\n#fwHub .fw-stage img[hidden],#fwHub .fw-detail .sv-bildfolge[hidden]{display:none}\n#fwHub .fw-detail .fw-winkel{margin-bottom:8px}\n#fwHub .fw-detail .fw-retry{min-height:44px;color:#abe3c9;background:#09241c;border-radius:12px;padding:8px 16px}\n#fwHub .fw-detail .fw-retry[hidden]{display:none}\n#fwHub .fw-detail .fw-views button{min-height:44px}\n#fwHub .fw-detail .fw-views+small:not([hidden]){display:block;margin:8px auto 4px;max-width:32ch;font-size:14px;line-height:1.4;text-wrap:balance}\n#fwHub .fw-guide :is(ol,ul){padding-inline-start:1.55em;margin:10px 0 18px}\n#fwHub .fw-guide li{padding-inline-start:4px;text-wrap:pretty}\n#fwHub .fw-guide li::marker{font-weight:700;color:var(--fw-fg2)}\n#fwHub .fw-guide h3{margin:18px 0 6px}\n#fwHub .fw-paarzeit:not([hidden]){display:block;margin-top:8px;font-size:15px;line-height:1.45;text-wrap:pretty;font-variant-numeric:tabular-nums}\n\n#fwHub .fw-b .fw-ring{width:100%;aspect-ratio:auto;margin:22px auto;text-align:center}\n#fwHub .fw-b .fw-ring b{position:static;display:block;font-size:clamp(82px,14svh,124px);line-height:1;font-variant-numeric:tabular-nums}\n#fwHub .fw-b .fw-ring::after{content:\"Sekunden\";font-size:15px;color:var(--fw-fg2)}\n#fwHub .fw-emblems .fw-zahl{display:block;font:600 32px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums}\n#fwHub .fw-satzkurve [data-pulsblock]{margin:12px 0;font-variant-numeric:tabular-nums}\n#fwHub .fw-satzkurve [data-pulsblock] div{font-size:15px;flex-wrap:wrap;gap:4px}\n#fwHub .fw-satzkurve [data-pulsblock] b{color:var(--fw-fg)}\n\n#fwHub .fw-pauseb .fw-ring small,#fwHub .fw-pauseb .fw-naechst small{display:block;color:var(--fw-fg2);font-size:15px;line-height:1.55}\n#fwHub .fw-pauseb .fw-ring.fw-final b{color:var(--fw-mint)}\n#fwHub .fw-pauseb .fw-naechst b{display:block;font-size:clamp(20px,5.6vw,26px);font-weight:600;line-height:1.2;letter-spacing:-.03em;text-wrap:balance}\n#fwHub .fw-pauseb .fw-naechst{margin:0 auto 12px}\n#fwHub .fw-pauseb #fwTon{min-height:44px;padding:0 10px}\n#fwHub .fw-pauseb #fwMehr{grid-column:2;grid-row:1}\n#fwHub .fw-pauseb #fwKurzEnde,#fwHub .fw-pauseb .fw-pausenwahl{grid-column:1/-1}\n#fwHub .fw-pauseb .fw-unten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:end}\n#fwHub .fw-pauseb #fwKurzEnde{background:transparent!important;color:var(--fw-fg2)!important}\n\n/* Studio: display type stays readable at arm's length. */\n#fwHub .fw-b.fw-pauseb{gap:6px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}\n#fwHub .fw-pauseb .fw-ring{margin:clamp(4px,2svh,24px) auto}\n#fwHub .fw-pauseb .fw-ring #fwSek{\n display:grid;place-items:center;block-size:min(39svh,380px);\n font:620 min(70vw,37svh,330px)/.86 InterV,system-ui;\n font-variant-numeric:tabular-nums;letter-spacing:-.012em;text-indent:-.012em;\n color:var(--fw-fg);\n}\n#fwHub .fw-pauseb .fw-ring.fw-single #fwSek{font-size:min(98vw,43svh,410px)}\n#fwHub .fw-pauseb .fw-ring.fw-final #fwSek{color:var(--fw-mint)}\n#fwHub .fw-pauseb .fw-ring.fw-long #fwSek{font-size:min(41vw,25svh,205px)}\n#fwHub .fw-pauseb .fw-ring.fw-wide #fwSek{font-size:min(30vw,22svh,162px)}\n#fwHub .fw-pauseb .fw-ring::after{content:none}\n#fwHub .fw-pauseb .fw-ring #fwPhase{font-size:16px;font-weight:550;letter-spacing:-.02em}\n#fwHub .fw-pauseb .fw-naechst{margin:0 auto 8px;display:flex;flex-direction:column-reverse;gap:4px}\n#fwHub .fw-pauseb .fw-naechst b{font-size:clamp(23px,6.8vw,32px);font-weight:620;letter-spacing:-.04em}\n#fwHub .fw-pauseb .fw-check button:not([aria-pressed=true]){background:transparent;color:var(--fw-fg2);font-weight:500;padding:5px}\n#fwHub .fw-pauseb .fw-korr summary{font-size:14px;color:var(--fw-fg2);list-style:none}\n#fwHub .fw-pauseb .fw-korr summary::-webkit-details-marker{display:none}\n#fwHub .fw-pauseb .fw-unten{grid-template-columns:1.55fr 1fr;gap:6px}\n#fwHub#fwHub .fw-b.fw-pauseb .fw-unten #fwKurzEnde{background:transparent!important;color:var(--fw-fg2)!important;font-size:15px!important}\n#fwHub .fw-satzb .fw-ein .fw-zahl input{font-size:clamp(42px,13vw,60px);font-weight:550;letter-spacing:-.055em;line-height:1.12}\n#fwHub .fw-satzb .fw-ein .fw-zahl>div{margin-inline-start:auto}\n#fwHub .fw-satzb #fwMessen{background:var(--fw-action);color:var(--fw-auf)}\n#fwHub .fw-satzb #fwMessen:disabled{opacity:.55}\n#fwHub .fw-satzb #fwZeit{font-size:clamp(40px,12vw,56px);letter-spacing:-.045em;font-variant-numeric:tabular-nums}\n@media(max-height:720px){\n #fwHub .fw-pauseb .fw-ring #fwSek{block-size:27svh;font-size:min(66vw,26svh)}\n #fwHub .fw-pauseb .fw-ring.fw-single #fwSek{font-size:30svh}\n #fwHub .fw-pauseb .fw-ring{margin:0 auto}\n #fwHub .fw-b.fw-pauseb{gap:3px}\n}\n\n#fwHub .fw-satzb .fw-ein input:is(#fwW,#fwK){appearance:none;border:0!important;background:transparent!important;color:var(--fw-fg)!important;text-align:center;padding:0!important;min-height:52px;width:96px;font:550 clamp(36px,10.5vw,43px)/1.15 InterV,system-ui!important;font-variant-numeric:tabular-nums!important;border-radius:10px;box-shadow:none!important}\n#fwHub .fw-satzb .fw-ein input:is(#fwW,#fwK):focus{outline:2px solid var(--fw-mint);outline-offset:1px}\n#fwHub .fw-satzb .fw-ein #fwK:is([aria-invalid=true],.fw-wide){font-size:29px!important}\n\n/* Messung im Studio */\n#fwHub .fw-b.fw-live{gap:8px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}\n#fwHub .fw-live>:not(.fw-kopf2,.fw-bahn,.fw-paar,h2,.fw-ansatz,.fw-uhr,.fw-gurt){display:none!important}\n#fwHub .fw-live .fw-uhr{display:contents}\n#fwHub .fw-live #fwZeit{order:1;display:block;text-align:center;margin:auto 0;font:550 min(29vw,18svh,148px)/1.12 InterV,system-ui;letter-spacing:-.055em;font-variant-numeric:tabular-nums}\n#fwHub .fw-live .fw-gurt{order:2}\n#fwHub .fw-live #fwMessinfo{order:3;text-align:center;color:var(--fw-fg2)}\n#fwHub .fw-live #fwMessen{order:4;min-height:68px;font-size:21px;font-weight:600;border-radius:20px}\n#fwHub .fw-live #fwAbbruch{order:5;background:transparent;color:var(--fw-fg2)}\n#fwHub .fw-live .fw-ansatz{font-size:18px;font-weight:550;font-variant-numeric:tabular-nums}\n@media(prefers-reduced-motion:no-preference){\n #fwHub .fw-live #fwZeit{animation:fwFokus .24s ease-out}\n @keyframes fwFokus{from{transform:translateY(6px);opacity:.7}to{transform:none;opacity:1}}\n}\n\n#fwHub #fwVorPause{display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--fw-fg2);padding:0 2px}\n#fwHub #fwVorPause b{font-size:23px;letter-spacing:-.03em;color:var(--fw-fg);font-variant-numeric:tabular-nums}\n\n#fwHub .fw-bestaetigen>:is(.fw-tipp,.fw-empf,.fw-fig,.fw-guide,.fw-historie){display:none}\n#fwHub .fw-bestaetigen #fwMessen{background:transparent;color:var(--fw-fg2);text-align:left;padding:0}\n#fwHub .fw-bestaetigen .fw-uhr{margin:0}\n#fwHub .fw-bestaetigen #fwZeit{font-size:30px}\n#fwHub .fw-bestaetigen #fwMessinfo{font-size:15px}\n\n#fwHub .fw-ergb .fw-unten{margin-top:0;padding:0}\n#fwHub .fw-ergb .fw-direktvergleich{display:grid;gap:3px;text-align:left}\n#fwHub .fw-direktvergleich b{font-size:20px;letter-spacing:-.03em;color:var(--fw-fg)}\n#fwHub .fw-direktvergleich small{font-size:14px}\n#fwHub .fw-ergb .fw-cool{border:0;padding:8px 0}\n#fwHub .fw-ergb .fw-heute #fwPkt{font-size:clamp(76px,24vw,110px);line-height:1;font-variant-numeric:tabular-nums}\n\n#fwHub .fw-startb>.fw-unten{margin-top:0;padding:0}\n#fwHub .fw-startb .fw-origin strong{display:block;color:var(--fw-fg);font-size:21px;letter-spacing:-.03em;line-height:1.2;margin:4px 0 6px}\n#fwHub .fw-startb>.fw-check{margin:0;padding:0}\n#fwHub .fw-startb .fw-paarzeit{font-size:14px;line-height:1.4;color:var(--fw-fg2)}\n#fwHub .fw-startb .fw-check button[data-mode][aria-pressed=true]{background:var(--fw-action)!important;color:var(--fw-auf)!important}\n#fwHub .fw-startb .fw-check h3{margin:6px 0}\n#fwHub .fw-startb>.fw-unten:empty{display:none}\n\n#fwHub .fw-optionen label.fw-pause-speichern{display:flex;align-items:center;gap:12px;min-height:48px;color:var(--fw-fg);font-size:16px}\n#fwHub .fw-optionen .fw-pause-speichern input{width:22px;height:22px;flex:none;accent-color:var(--fw-action)}\n\n#fwHub .fw-kurzprofil form,#fwHub .fw-kurzprofil [data-historie]:not([hidden]){display:grid;gap:12px;min-width:0}\n#fwHub .fw-kurzprofil label{display:grid;gap:5px;font-size:15px;min-width:0}\n#fwHub .fw-kurzprofil :is(input,select){min-width:0;box-sizing:border-box;width:100%;border:0;border-radius:12px;padding:12px;font:inherit;font-size:16px;min-height:48px;color:var(--fw-fg);background:var(--fw-sheet)}\n#fwHub .fw-kurzprofil summary{min-height:44px;line-height:1.35}\n\n#fwHub .fw-kurzprofil fieldset{margin:0 0 16px;min-width:0;padding:0;border:0;display:grid;gap:10px}\n#fwHub .fw-kurzprofil legend{font-weight:620;padding:0 0 10px}\n#fwHub .fw-kurzprofil [data-treffer]{display:flex;flex-wrap:wrap;gap:5px}\n#fwHub .fw-kurzprofil [data-treffer]:empty{display:none}\n#fwHub .fw-kurzprofil [data-treffer] button{min-height:44px;background:var(--fw-action);color:var(--fw-auf);border:none;border-radius:14px;padding:8px 12px;font:inherit}\n\n#fwHub .fw-emblems .fw-medaille{display:block;width:min(84px,92%);aspect-ratio:1;margin:0 auto 4px;background:url('./fitness/medaillen.webp') no-repeat;background-size:300% 100%}\n#fwHub .fw-emblems div:not(.earned) .fw-medaille{filter:grayscale(1);opacity:.43}\n#fwHub .fw-emblems{margin:16px 0;font-variant-numeric:tabular-nums}\n#fwHub .fw-emblems b{color:var(--fw-fg);font-size:15px}\n@media(prefers-reduced-motion:no-preference){#fwHub .fw-ergb .earned .fw-medaille{animation:fwPraegung .4s ease-out backwards}\n@keyframes fwPraegung{from{transform:translateY(6px) scale(.93);opacity:.25}to{transform:none;opacity:1}}}\n\n#fwHub .fw-startb>.fw-unten:not(:empty){\n --fw-fg:#f1f5ef;--fw-fg2:#bed0c4;--fw-action:#c7dfbb;--fw-auf:#17241e;\n background:#1b2221;color:var(--fw-fg);padding:16px;border-radius:22px;gap:10px\n}\n#fwHub .fw-startb>.fw-unten .fw-origin{color:#c3d6c9;margin:0}\n#fwHub .fw-startb>.fw-unten #fwLos{background:#c7dfbb!important;color:#17241e!important}\n\n#fwHub .fw-energy-choice{display:flex;align-items:center;gap:12px;min-height:44px;font-size:14px;line-height:1.4;color:var(--fw-fg2)}\n#fwHub .fw-energy-choice input{width:21px;height:21px;flex:none;accent-color:var(--fw-action)}\n\n#fwHub .fw-watch{color:var(--fw-fg2);font:450 14px/1.45 InterV,system-ui;text-align:center}\n#fwHub .fw-watch summary{min-height:44px;display:grid;place-items:center;cursor:pointer;color:var(--fw-mint)}\n#fwHub .fw-watch button{min-height:44px}\n#fwHub .fw-watch [role=status]{font-variant-numeric:tabular-nums;color:var(--fw-fg)}\n\n#fwHub .fw-watch select{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:8px 12px;border:0;border-radius:12px;appearance:auto!important;-webkit-appearance:auto!important;color-scheme:dark;background:#293b35!important;color:#eef6eb!important;border:0!important;font:500 16px/1.3 InterV,system-ui!important;text-overflow:ellipsis}\n\n#fwHub .fw-watch p{margin:6px 0 12px;text-wrap:pretty}\n#fwHub .fw-watch #fwUhrTitel{margin-bottom:0;font-size:13px}\n\n#fwHub .fw-monat{margin-top:24px;text-align:left;line-height:1.45}\n#fwHub .fw-monat h3{font:600 19px/1.2 InterV,system-ui;text-wrap:balance}\n#fwHub .fw-monat dt{margin-top:12px;color:var(--fw-fg2);font-size:13px}\n#fwHub .fw-monat dd{margin:0;font:550 16px/1.5 InterV,system-ui;font-variant-numeric:tabular-nums}\n#fwHub .fw-monat .fw-metriken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n#fwHub .fw-monat button{min-height:46px}\n#fwHub .fw-monat [role=status]{text-wrap:pretty}\n#fwHub .fw-monat [hidden],#fwHub .fw-monat [role=status]:empty{display:none!important}\n\n#fwHub .fw-uhr #fwMessinfo{color:var(--fw-fg2,#c4d2cb)!important;opacity:1}\n\n#fwHub .fw-check .fw-vorher{display:block;color:var(--fw-fg2);font:500 13px/1.35 InterV,system-ui;text-align:center;text-wrap:balance;margin:0 0 8px}\n";document.head.appendChild(s);})();
 
 (function(){const s=document.createElement('style');s.textContent=".p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--mute:#b5bdbe;--orange:#d6ff41;--line:#353b40;color-scheme:dark;background:var(--ink);color:var(--paper);font:16px/1.45 InterV,system-ui,sans-serif;border:1px solid var(--line);border-radius:16px;padding:0 24px 32px;width:min(760px,94vw);max-width:100%;max-height:90dvh;overflow:auto;box-sizing:border-box}\n.p696 *, .p696-sheet *{box-sizing:border-box}\n.p696::backdrop,.p696-sheet::backdrop{background:rgb(2 8 20 / 78%)}\n.p696 header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}\n.p696 header span,.p696-kicker,.p696-entry small,.p696-item small,.p696-medal small{font:700 13px/1.4 Barlow,system-ui,sans-serif;letter-spacing:.13em;color:#c6cfc6}\n.p696 nav{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}\n.p696 nav button,.p696 header button,.p696-btn{min-height:44px;min-width:44px;padding:9px 14px;border:1px solid #4c545b;border-radius:8px;background:#191d22;color:#fff;font:650 15px/1.3 system-ui;cursor:pointer}\n.p696 nav button{border-color:transparent;background:transparent;white-space:nowrap;color:#b2babc}\n.p696 nav button[aria-current=page]{color:#fff;border-bottom:3px solid var(--orange);border-radius:0}\n.p696-btn.primary,.p696-entry .primary{background:#d6ff41;border-color:#d6ff41;color:#141a0c}\n.p696 :focus-visible,.p696-sheet :focus-visible{outline:3px solid #c4a4ff;outline-offset:3px}\n.p696-btn:disabled{opacity:.68}\n.p696 h2,.p696 h3,.p696-item h3,.p696-sheet h3,.p696-entry h3{margin:.25em 0 .45em;line-height:1.04;font-family:Anton,Impact,'Arial Narrow',sans-serif;font-weight:400;letter-spacing:.01em;color:inherit}\n.p696 h2{font-size:clamp(34px,8vw,66px)}.p696 h3,.p696-sheet h3{font-size:clamp(24px,5vw,36px)}.p696 p,.p696-sheet p{color:var(--mute);margin:.55em 0 .9em}\n.p696-hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,5vw,44px);background:#0b1c34;border-radius:12px;border-left:5px solid var(--orange)}\n.p696-hero::before,.p696-entry::before{content:\"\";position:absolute;inset:0;z-index:-1;background:center 64%/cover url('project696/media/winterstart.webp');opacity:.24}\n.p696-hero.gold{border-color:#ddf787}.p696-total,.p696-instrument strong{font:400 clamp(70px,16vw,126px)/1 Anton,Impact,sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.p696-total small{font:700 .23em/1 system-ui;color:var(--orange)}\n.p696 progress{appearance:none;display:block;width:100%;height:8px;border:0;background:#414b41;border-radius:4px;overflow:hidden;margin:12px 0}.p696 progress::-webkit-progress-bar{background:#414b41}.p696 progress::-webkit-progress-value{background:var(--orange);transition:width .5s ease}.p696 progress::-moz-progress-bar{background:var(--orange)}\n.p696-between,.p696-row,.p696-actions,.p696-entry{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.p696-between,.p696-entry{justify-content:space-between}.p696-actions{margin:12px 0}.p696-between span,.p696-stat span{font-size:14px;color:var(--mute)}\n.p696-stats,.p696-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}.p696-stat{padding:10px 0;border-top:1px solid var(--line);display:grid}.p696-stat b{font:400 32px/1.3 Anton,Impact,sans-serif}\n.p696-block{border-top:1px solid var(--line);padding:18px 0;margin-top:8px}.p696-marks,.p696-heat{display:flex;flex-wrap:wrap;gap:5px}.p696-marks span,.p696-chip{display:inline-block;padding:6px 9px;border:1px solid var(--line);border-radius:4px;font-size:13px}.p696-marks .on{background:#395538;color:#fff}\n.p696-heat span{width:15px;height:15px;border:1px solid #4d5b70;border-radius:3px}.heat1{background:#3363a0}.heat2{background:#5e9be6}.heat3{background:#d6ff41}\n.p696 label,.p696-sheet label{display:grid;gap:5px;margin:10px 0;color:#e7eae3;font-size:15px}.p696 input:not([type=checkbox]),.p696 select,.p696-sheet select,.p696-sheet input{width:100%;min-height:44px;color:#fff;background:#171b20;border:1px solid #4c545b;padding:9px 12px;border-radius:6px;font:inherit}\n.p696 .p696-check{display:flex;align-items:center;gap:12px;min-height:44px}.p696-check input{width:21px;height:21px;accent-color:#d6ff41}\n.p696 .p696-btn,.p696-sheet .p696-btn{margin:2px}.p696 details{border-bottom:1px solid var(--line);padding:6px 0}.p696 summary{min-height:44px;padding:10px 0;cursor:pointer}.p696 #p696note:empty{display:none}.p696 #p696note:not(:empty){padding:12px;background:#273020;border-radius:6px}\n.p696-ranks{list-style:decimal inside;padding:0}.p696-ranks li{border-bottom:1px solid var(--line);padding:8px 0}.p696-avatar{width:38px;height:38px;display:inline-grid;place-items:center;vertical-align:middle;object-fit:cover;border-radius:50%;background:#373141;color:#fff;margin-right:8px;font-style:normal}.p696-ranks b{float:right}\n.p696-instrument{padding:22px;background:#191d22;border-left:4px solid var(--orange)}.p696 svg,.p696-sheet svg{max-width:100%}.p696-instrument svg,.p696-sheet svg{display:block;width:100%;max-height:150px}.p696-instrument path,.p696-sheet svg path{fill:none;stroke:#d6ff41;stroke-width:2}\n.p696-item,.p696-medal{position:relative;background:#192124;border:1px solid #3b4346;border-radius:10px;padding:14px;min-width:0}.p696-item h3,.p696-medal h4{font-size:19px;margin:7px 0}.p696-item p,.p696-medal p{font-size:14px}.p696-medal:not(.earned){background:#15191d}.p696-item.Gold,.p696-medal.earned{border-color:#b89a56}.p696-token{width:60px;height:54px;clip-path:polygon(50% 0,95% 22%,95% 75%,50% 100%,5% 75%,5% 22%);display:grid;place-items:center;color:#142031;background:#d39767;font:700 22px/1 system-ui}.Silber .p696-token{background:#c2d1df}.Gold .p696-token{background:#ecd38f}\n.p696-sheet{width:min(440px,94vw);padding:22px}.p696-reveal{display:grid;place-items:center;min-height:100px;border:1px solid #887199;color:#d9b8ed;font:bold 24px/1.2 system-ui}\n.p696-entry{position:relative;isolation:isolate;overflow:hidden;border-left:4px solid #d6ff41!important;background:#161c1d;color:white!important}.p696-entry h3{color:white;font-size:30px}\n@media(max-width:500px){.p696{width:100%;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:env(safe-area-inset-top) 16px max(26px,env(safe-area-inset-bottom));border:0;border-radius:0}.p696-sheet{max-height:82dvh}.p696-stats{grid-template-columns:1fr 1fr}.p696 nav{margin-right:-12px}.p696-total{font-size:72px}}\n@media(prefers-reduced-motion:no-preference){.p696-hero,.p696-item,.p696-medal.earned{animation:p696in .24s ease-out both}.p696-reveal{animation:p696reveal .42s ease-out}.p696 button:active{transform:translateY(1px)}@keyframes p696in{from{opacity:.55;transform:translateY(4px)}}@keyframes p696reveal{from{transform:scale(.94);opacity:.2}}}\n@media(prefers-reduced-motion:reduce){.p696 *,.p696-sheet *{animation:none!important;transition:none!important}}\n.p696,.p696-sheet{--ink:#0c0e12;--field:#191d22;--paper:#f3f5ef;--orange:#d6ff41;--line:#353b40;box-shadow:0 24px 100px rgb(1 5 15 / .5);overscroll-behavior:contain}\n.p696 header{background:var(--ink)}.p696 header button{font-size:23px}\n.p696 nav{position:sticky;top:0;z-index:2;background:var(--ink);border-bottom:1px solid var(--line);margin:0 0 16px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,rgba(8,21,39,.91),rgba(8,21,39,.34)),url('project696/media/winterstart.webp');opacity:1}\n.p696 h2{overflow-wrap:anywhere}.p696 .p696-hero h2,.p696 .p696-player h2{margin-bottom:10px}\n.p696-hero .p696-kicker,.p696-player .p696-kicker{color:#d8e5ce}\n.p696 .p696-stats,.p696-sheet .p696-stats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--field)}\n.p696-stat{padding:12px;border:0}.p696-stat span{font-size:13px}\n.p696-state{display:block;color:#d6ff93;font-weight:700}.p696-instrument{background:linear-gradient(118deg,#252d26,#191e20);border-radius:8px}\n.p696-instrument.ready{padding:clamp(16px,5vw,36px)}.p696-instrument.ready p{max-width:48ch}\n.p696 .p696-offline{padding:10px 12px;border:1px solid #977749;border-radius:6px;color:#ffe5bd;background:#2c241d}\n.p696-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.p696-filters label{min-width:0}\n.p696-ranks{list-style:none}.p696-ranks li{display:grid;grid-template-columns:1.75em 38px minmax(0,1fr) auto;gap:8px;align-items:center}.p696-ranks li>span{overflow-wrap:anywhere}.p696-position{color:#c4cbd7;font-variant-numeric:tabular-nums}.p696-ranks .p696-avatar{margin:0}\n.p696-player{background:linear-gradient(115deg,#112941,#172139 72%,#362c2c);border-left:5px solid var(--orange);border-radius:10px;padding:clamp(18px,4vw,36px)}.p696-player>b{color:#ddcaef}\n.p696-showcase,.p696-boxrun,.p696-archive li{display:flex;align-items:center;gap:12px}.p696-showcase{flex-wrap:wrap}.p696-show{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}.p696-show .p696-emblem{width:38px;height:40px}\n.p696-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:10px 0}.p696-calendar>small{text-align:center;color:#bec5c2}\n.p696-day{min-height:44px;background:#191d22;border:1px solid #33393b;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;border-radius:4px}.p696-day b{font-size:13px;font-weight:500}.p696-day small{font-size:11px;overflow-wrap:anywhere}.p696-day.trained{background:#30432d;border-color:#7b9b66;color:white}\n.p696-splits{margin:10px 0 16px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.p696-splits caption{text-align:left;font-weight:bold}.p696-splits td,.p696-splits th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}.p696-splits th:first-child{text-align:left}\n.p696-items{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}\n.p696-item,.p696-medal{background:linear-gradient(140deg,#252b2d,#1b1e23 75%);display:flex;align-items:flex-start;flex-direction:column;gap:4px}\n.p696-item .p696-item-actions{margin-top:auto}.p696-items p{margin:3px 0 7px}.p696-item h3,.p696-medal h4{margin:2px 0;font:700 19px/1.1 Barlow,system-ui,sans-serif;overflow-wrap:anywhere}\n.p696-emblem,.p696-sheet .p696-emblem{--metal:#dfa47c;--metal-light:#ffe2c9;--metal-dark:#72503b;display:block;width:68px;height:68px;flex-shrink:0;max-height:none;filter:drop-shadow(0 3px 2px rgb(0 0 0 / .2))}\n.p696-emblem.tone-Silber{--metal:#a7bbcc;--metal-light:#e4f6ff;--metal-dark:#4e6278}.p696-emblem.tone-Gold{--metal:#e4bb65;--metal-light:#fff2bf;--metal-dark:#816535}.p696-emblem.tone-Elite{--metal:#9baedc;--metal-light:#edeeff;--metal-dark:#4e5381}.p696-emblem.tone-Secret{--metal:#a4a7b3;--metal-light:#e6e9f2;--metal-dark:#555b69}\n.p696-emblem .rim,.p696-sheet .p696-emblem .rim{fill:var(--metal-dark);stroke:var(--metal-light);stroke-width:1.4}.p696-emblem .face,.p696-sheet .p696-emblem .face{fill:#292530;stroke:var(--metal);stroke-width:2}\n.p696-emblem .shine,.p696-sheet .p696-emblem .shine{fill:none;stroke:var(--metal-dark);stroke-width:1.3}.p696-emblem .symbol,.p696-sheet .p696-emblem .symbol{fill:none;stroke:var(--metal-light);stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6}\n.p696-boxrun{padding:16px;border:1px solid #63536b;border-radius:10px;background:linear-gradient(100deg,#302a36,#202026)}.p696-boxrun>div{flex:1}\n.p696-reveal{padding:18px;border-radius:8px;gap:6px}.p696-sheet .p696-reveal .p696-emblem{width:92px;height:92px}\n.p696-archive{list-style:none;padding:0}.p696-archive li{padding:5px 0}.p696-archive .p696-emblem{width:38px;height:38px}.p696-mission h4{margin:10px 0 2px}\n.p696 fieldset{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:6px}.p696-actions{align-items:stretch}\n.p696-sheet label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}.p696-sheet input[type=checkbox]{width:21px;height:21px;min-height:0;flex-shrink:0}\n@media(max-width:500px){.p696 nav{margin-right:0}.p696 .p696-stats{grid-template-columns:1fr 1fr}.p696 .p696-total{font-size:clamp(54px,17vw,80px)}.p696-day{min-height:38px}.p696-calendar small{font-size:11px}.p696-sheet{padding:16px}.p696-hero{padding:18px}.p696-hero h2{font-size:clamp(32px,9vw,44px)}}\n@media(max-width:360px){.p696{padding-right:10px;padding-left:10px}.p696-filters{gap:0 6px}.p696-filters select{padding:6px}.p696-ranks li{gap:4px}}\n.p696 nav button{flex:0 0 auto}.p696 nav{scroll-padding-inline:6px}\n.p696-result{padding:16px;border:1px solid #6d8767;border-left:4px solid #9cc9bb;border-radius:8px;margin:12px 0;background:#142b36}\n.p696-events{list-style:none;padding:0}.p696-events li{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}.p696-events li span{color:#b6bfc0;font-size:13px}\n.p696-equipped{display:grid;gap:8px}.p696-equipped article{display:flex;align-items:center;gap:12px;padding:12px;background:#252e29;border:1px solid #688578;border-left:4px solid #a2cfac;border-radius:8px}.p696-equipped .p696-emblem{width:50px;height:50px}\n.p696-ledger{display:grid;grid-template-columns:1fr auto;gap:4px 12px}.p696-ledger dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}\n.p696-reward{margin:14px 0;padding:16px;border:1px solid #4c545b;border-left:4px solid #8ba16f;border-radius:10px;background:linear-gradient(112deg,#252c29,#1c2021);overflow:hidden}.p696-reward small{font-weight:700;color:#c8d1c7;letter-spacing:.06em}.p696-reward h3{margin:.16em 0}.p696-reward.near{border-left-color:#dfa168}.p696-reward.unlocked{border-color:#bfa16b;background:linear-gradient(112deg,#353722,#202526 65%)}.p696-reward .p696-emblem{width:53px;height:53px}\n.p696-reward-picture{width:100%;height:auto;max-height:230px;object-fit:contain;background:#101b28;border-radius:6px;margin-bottom:12px}.p696-hall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin:12px 0}.p696-hall dt{color:#c2cac5}.p696-hall dd{margin:0;font-weight:650;overflow-wrap:anywhere}\n.p696-sheet textarea{width:100%;padding:10px;resize:vertical;min-height:78px;border:1px solid #4c545b;border-radius:6px;background:#171b20;color:white;font:inherit}\n@media(prefers-reduced-motion:no-preference){.p696-reward.unlocked .p696-emblem{animation:p696unlock .44s ease-out}@keyframes p696unlock{from{transform:scale(.82) rotate(-8deg);opacity:.5}to{transform:none;opacity:1}}}\n\n/* Die Leiste bleibt beim Blättern erreichbar, auch im Browserdialog der Vereins-App. */\ndialog.p696[open]{display:flex;flex-direction:column;width:min(790px,96vw);height:min(900px,92dvh);max-height:92dvh;padding:0;overflow:hidden}\n.p696>header{flex:none;padding:7px clamp(14px,4vw,30px);gap:8px;background:#0e1014}\n.p696 header .p696-brand{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;color:#f3f5ef;font:800 16px/1 InterV,system-ui,sans-serif;letter-spacing:-.055em}\n.p696-brand i{display:block;width:23px;height:17px;transform:skewX(-18deg);background:repeating-linear-gradient(90deg,#d6ff41 0 5px,transparent 5px 8px)}\n.p696-tools{display:flex;align-items:center;gap:4px}.p696 .p696-tools button{border:0;background:transparent;color:#bdc5c6;font:650 13px/1.1 InterV,system-ui,sans-serif;padding:7px;min-width:0}\n.p696 .p696-tools button[aria-current=page]{color:#d6ff41}.p696 .p696-tools .p696-close{min-width:44px;font:400 27px/1 system-ui}\n.p696-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:18px clamp(16px,4vw,32px) 25px}\n.p696-body form{margin:0}.p696 #p696note:not(:empty){flex:none;margin:0;padding:9px 18px;border-radius:0;color:#e5efdc;border-left:3px solid #d6ff41}\n.p696>nav{display:flex;flex:none;position:static;overflow:visible;margin:0;padding:4px 8px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:#13161a}\n.p696>nav button{flex:1;min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;color:#aeb8bb;border:0;border-radius:4px;padding:4px 2px;min-height:51px;font:650 13px/1.2 InterV,system-ui,sans-serif}\n.p696>nav button[aria-current=page]{color:#d6ff41;border:0;background:#20261c;border-radius:6px}\n.p696 .p696-icon{display:inline-block;width:21px;height:21px;max-height:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n.p696>nav button[aria-current=page] svg{stroke-width:2.1}\n.p696 h2,.p696 h3,.p696-sheet h3{font-family:InterV,system-ui,sans-serif;font-weight:720;letter-spacing:-.05em}\n.p696 h2{font-size:clamp(34px,6.5vw,54px)}.p696 h3,.p696-sheet h3{font-size:clamp(21px,4vw,27px)}\n.p696 h4{font-family:InterV,system-ui,sans-serif}.p696-kicker,.p696-level small,.p696-gear small{text-transform:uppercase;letter-spacing:.1em;font-size:12px}\n.p696 .p696-btn,.p696-sheet .p696-btn{font-family:InterV,system-ui,sans-serif;font-weight:670}\n.p696-hero{display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(275px,37vh,390px);background:#181d21;border:1px solid #424b40;border-radius:12px}\n.p696-hero::before,.p696-entry::before{background-image:linear-gradient(90deg,#090e17c9,#0c101b14 82%),linear-gradient(0deg,#080d12ce,transparent 65%),url('project696/media/winterstart.webp');background-position:center,center,60% 19%}\n.p696 .p696-hero h2{margin:4px 0 14px;font-size:clamp(28px,5vw,44px);color:#fff}.p696-hero .p696-kicker{color:#ebf3e8}\n.p696 .p696-total{font-size:clamp(62px,13vw,106px);line-height:1;letter-spacing:-.045em;transform:skew(-4deg);transform-origin:left center;color:#f5f8ee}\n.p696 .p696-hero p,.p696 .p696-hero span{color:#e1e9e3}.p696-hero .p696-between{font-size:13px}.p696-entry h3{position:relative}\n.p696-entry::before{background-position:center,center,60% 25%}.p696 .p696-result{position:relative;isolation:isolate;border:1px solid #414a3e;border-radius:12px;margin:12px 0;padding:clamp(20px,4vw,32px);background:linear-gradient(90deg,#0d1218d9,#151d2033),url('project696/media/ziel.webp') 62% 40%/cover}\n.p696-result h3{font:400 clamp(44px,9vw,66px)/1 Anton,Impact,sans-serif!important;color:#fff}.p696 .p696-result p{color:#e2e8de}.p696-result .p696-kicker{color:#d6ff93}\n.p696-level{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:14px;border:1px solid #4d4358;border-radius:12px;background:linear-gradient(115deg,#302739,#191b21 80%);padding:17px;margin:16px 0}\n.p696-level>div>small{font-weight:700;color:#d9c3f1}.p696-level h3{margin:2px 0;font-size:23px}.p696-level span{font-size:14px;color:#cec4d7}\n.p696-level-number{clip-path:polygon(50% 0,95% 22%,95% 76%,50% 100%,5% 76%,5% 22%);display:grid;place-items:center;min-height:63px;background:linear-gradient(135deg,#edd7ff,#6d537f 53%,#bc9ccf);color:#19141e;font:400 31px/1 Anton,Impact,sans-serif}\n.p696 .p696-level progress,.p696 .p696-week-goal progress{height:5px;margin:8px 0;background:#423b4b}\n.p696 .p696-level progress::-webkit-progress-value,.p696 .p696-week-goal progress::-webkit-progress-value{background:#c4a4ff}.p696 .p696-level progress::-moz-progress-bar,.p696 .p696-week-goal progress::-moz-progress-bar{background:#c4a4ff}\n.p696-club-mission>div{margin:19px 0 9px}.p696-club-mission h3{margin:0}.p696-week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}\n.p696-week-goal,.p696-week-item,.p696-start-card{background:var(--field);border:1px solid #3c4248;border-radius:11px;padding:16px}.p696-week-goal.achieved{border-color:#687e50}\n.p696-week-goal .p696-between{gap:4px;align-items:baseline}.p696-week-goal .p696-between b{font-size:17px}.p696-week-goal small{color:#d1b3f2}.p696-week-goal p{font-size:14px;margin:7px 0}\n.p696-gear,.p696-week-item{display:flex;align-items:center;gap:12px}.p696-gear{margin:13px 0 8px}.p696-gear small,.p696-gear b{display:block}\n.p696-gear-art{display:grid;place-items:center;flex:none;width:42px;height:44px;color:var(--metal);border:1px solid var(--metal);background:#19191f;border-radius:10px}\n.p696-week-item{margin:8px 0;align-items:flex-start}.p696-week-item small{font-size:13px;color:var(--mute)}.p696-week-item h4{margin:3px 0;font-size:18px}.p696-week-item p{margin:4px 0 8px}\n.p696-week-goal .p696-btn,.p696-week-item .p696-btn{margin:2px 0;color:#eff4e7;background:transparent}.p696-week-item .p696-btn[aria-pressed=true]{border-color:#a1bb70;color:#deefa9}\n.p696-text-action{display:block;width:100%;margin:8px 0 -7px;padding:8px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:#dcc3f4;text-align:left;min-height:44px;font:650 14px/1.3 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-text-action[aria-pressed=true]{color:#d6ff41}\n.p696-week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.p696-week-chart>div{height:81px;display:grid;grid-template-rows:20px 43px 18px;justify-items:center;align-items:end;line-height:1}\n.p696-week-chart b,.p696-week-chart span{font-size:12px}.p696-week-chart small{font-size:11px}.p696-week-chart i{display:block;width:min(25px,80%);background:var(--orange);border-radius:3px 3px 0 0}.p696-week-chart span{color:var(--mute)}\n.p696-source{display:flex;gap:4px;background:#1a1e23;border-radius:9px;padding:4px;margin:14px 0}\n.p696-source button{flex:1;min-width:0;min-height:44px;border:0;border-radius:7px;background:transparent;color:#c6cace;font:650 15px/1.2 InterV,system-ui,sans-serif;cursor:pointer}\n.p696-source button[aria-pressed=true]{background:#394536;color:#f4ffde}.p696-start-card small{display:block;color:var(--mute);font-size:14px}\n.p696 #p696fix:not(:empty){margin:10px 0;color:#deefc2;font-weight:600}.p696-map-frame:not(:empty){overflow:hidden;margin:12px 0;border:1px solid #37453e;border-radius:8px}\n.p696 .p696-player{background:linear-gradient(110deg,#292631,#1b1e23);border-color:#ac8ac2}\n@media(max-width:600px){\n  dialog.p696[open]{width:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;margin:0}\n  .p696>header{padding-top:max(5px,env(safe-area-inset-top))}.p696-body{scrollbar-gutter:auto}\n}\n@media(max-width:370px){.p696>header{padding-inline:10px}.p696 header .p696-brand{font-size:14px;gap:6px}.p696-brand i{width:17px}.p696 .p696-tools button{padding-inline:4px}.p696-week-chart small{display:none}}\n\n.p696-map-credit{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:0 6px;padding:0 8px;font:12px/1.35 system-ui}\n.p696-map-credit a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 4px;color:inherit;text-decoration:underline}\n\n/* Die Winterrunde auf der Spielerstartseite. */\n#p696entry{overflow:hidden;isolation:isolate;min-height:145px;box-sizing:border-box;padding:clamp(20px,4vw,36px);gap:16px 24px;color:#f8faf5;background:#101914 url('project696/media/winterstart.webp') center 55%/cover!important}\n#p696entry::before{background:#07110d;opacity:.72}\n#p696entry::after{content:\"\";position:absolute;left:0;bottom:0;width:38%;height:3px;background:#d6ff41;transform-origin:left}\n#p696entry small{color:#d6ff41;text-transform:uppercase}\n#p696entry h3{font-size:clamp(2rem,7vw,3rem);margin:.14em 0;overflow-wrap:anywhere}\n#p696entry p{margin:0;color:#e5e9e3}\n#p696entry button{min-height:48px;min-width:48px}\n#p696entry button:focus-visible{outline:3px solid white;outline-offset:4px}\n@media(prefers-reduced-motion:no-preference){#p696entry::after{animation:p696-einlauf .75s ease-out both}@keyframes p696-einlauf{from{transform:scaleX(0)}to{transform:scaleX(1)}}}\n/* Nachtblau am Start. Die freigeschaltete Etappe setzt den Farbakzent. */\n.p696[data-laufstufe],#p696entry[data-laufstufe]{--laufakzent:#79d9ff;--lauffeld:#0b253b;--orange:var(--laufakzent)}\n.p696[data-laufstufe=\"2\"],#p696entry[data-laufstufe=\"2\"]{--laufakzent:#ffae8b;--lauffeld:#342036}\n.p696[data-laufstufe=\"3\"],#p696entry[data-laufstufe=\"3\"]{--laufakzent:#ffdc81;--lauffeld:#193333}\n#p696entry[data-laufstufe]{border-left-color:var(--laufakzent)!important;box-shadow:inset 0 0 0 200vmax rgb(4 17 34 / .69)!important;cursor:pointer}\n#p696entry[data-laufstufe] h3{margin:.25rem 0 .45rem!important;font:750 clamp(22px,6.6vw,36px)/1.07 InterV,system-ui,sans-serif!important;letter-spacing:-.04em;color:#ffffff!important}\n#p696entry[data-laufstufe] .p696-teamzahl p{color:#f1f6fc!important;font:500 14px/1.35 InterV,system-ui,sans-serif!important}\n#p696entry[data-laufstufe] .p696-total{color:#fff!important;font:750 clamp(42px,11vw,70px)/1 InterV,system-ui,sans-serif!important;letter-spacing:-.05em}\n#p696entry[data-laufstufe] .p696-total small{font:650 .36em/1 InterV,system-ui,sans-serif;letter-spacing:normal}\n#p696entry .p696-entry-social:not(:empty){border-top:1px solid #6c8499;padding-top:12px;cursor:default}\n#p696entry[data-laufstufe]::before{display:none}\n#p696entry[data-laufstufe]::after,.p696[data-laufstufe] .p696-brand i{background:var(--laufakzent)}\n.p696[data-laufstufe] .p696-brand i{clip-path:polygon(15% 0,38% 0,23% 100%,0 100%,15% 0,50% 0,73% 0,58% 100%,35% 100%,50% 0,84% 0,100% 0,85% 100%,69% 100%,84% 0)}\n.p696[data-laufstufe] .p696-hero{background:var(--lauffeld);border-color:var(--laufakzent)}\n.p696[data-laufstufe] .p696-hero::before{background:center 45%/cover url('project696/media/winterstart.webp');opacity:.29}\n#p696entry[data-laufstufe] small,.p696[data-laufstufe] .p696-total small,.p696[data-laufstufe] .p696-etappe{color:var(--laufakzent)}\n.p696[data-laufstufe] .p696-btn.primary,#p696entry[data-laufstufe] .primary{color:#111922;background:var(--laufakzent);border-color:var(--laufakzent)}\n.p696-teamzahl{font-variant-numeric:tabular-nums}\n.p696-teamzahl .p696-etappe{display:block;font:700 13px/1.5 system-ui;letter-spacing:.08em;text-transform:uppercase}\n#p696entry .p696-entry-content{flex:1 1 16rem;min-width:0}\n#p696entry .p696-total{font-size:clamp(2.4rem,10vw,4.2rem);line-height:1.04}\n#p696entry .p696-total small{font-size:.35em;letter-spacing:normal;text-transform:none}\n#p696entry .p696-teamzahl>small:last-child,#p696entry .p696-teamzahl>small.p696-proz,.p696-frist{font-size:13px}\n.p696-teamzahl progress{display:block;appearance:none;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;margin:9px 0 4px;background:#42536a;accent-color:var(--laufakzent)}\n.p696-teamzahl progress::-webkit-progress-bar{background:#42536a}\n.p696-teamzahl progress::-webkit-progress-value{background:var(--laufakzent)}\n.p696-teamzahl progress::-moz-progress-bar{background:var(--laufakzent)}\n\n.p696-entry-social{flex-basis:100%;min-width:0}.p696-entry-social:empty{display:none}\n.p696[data-laufstufe]>nav button[aria-current=page]{background:var(--lauffeld);color:var(--laufakzent)}\n\n.p696 .p696-runshot{position:relative;display:grid;place-items:center;isolation:isolate;margin:.8rem 0 1rem;overflow:hidden;border-radius:.9rem;background:#111720}\n.p696 .p696-runshot img{display:block;width:100%;height:auto;max-height:34rem;object-fit:contain}\n.p696 .p696-runshot figcaption{position:absolute;inset:auto auto .65rem .65rem;max-width:calc(100% - 1.3rem);padding:.5rem .75rem;display:flex;align-items:baseline;gap:.65rem;flex-wrap:wrap;color:white;border-radius:.45rem;background:rgba(9,17,26,.88)}\n.p696 .p696-runshot figcaption b{font-size:clamp(1.65rem,6vw,2.4rem);line-height:1;letter-spacing:-.04em}\n.p696 .p696-runshot figcaption span{font-size:.875rem}\n.p696 .p696-fotofelder{margin:.8rem 0;border:0;padding:0;min-width:0}\n.p696 .p696-fotowahl{padding:.45rem 0}\n.p696 .p696-fotowahl input{max-width:100%;min-width:0}\n.p696 .p696-fotoaktionen{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}\n\n.p696-gem{color:inherit}.p696-gem h3{margin:0 0 8px}.p696-gem ul{list-style:none;padding:0;margin:0}\n.p696-gem li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}\n.p696-gem li small,.p696-best small,.p696-best span{display:block}.p696-gem small{font-size:.82rem}\n.p696-besten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr));gap:12px;margin:12px 0}\n.p696-best b{display:block;overflow-wrap:anywhere;font-weight:700}.p696-jubel{font-size:.85rem}\n.p696-gem [data-gem-info]:empty,.p696-gemadmin [data-gem-info]:empty{display:none}\n\n#p696entry .p696-entry-social{font-family:InterV,system-ui,sans-serif}\n#p696entry .p696-entry-social p,#p696entry .p696-entry-social li{color:#eef6fa!important}\n#p696entry .p696-entry-social h3{margin:0 0 .4rem!important;font-size:clamp(18px,4vw,24px)!important}\n#p696entry .p696-entry-social .p696-block{margin:0;padding:4px 0}\n\n#p696entry .p696-besten{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font:500 14px/1.35 InterV,system-ui,sans-serif}\n#p696entry .p696-best small{font:600 12px/1.35 InterV,system-ui,sans-serif;text-transform:none;letter-spacing:0}\n#p696entry .p696-best b{margin:.25rem 0 .1rem}\n#p696entry .p696-best span{font-variant-numeric:tabular-nums;color:#e3edf6}\n@media(max-width:350px){#p696entry .p696-besten{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.3rem),1fr))}}\n\n.p696-setup{margin:0 0 14px}\n.p696-setup-list{list-style:none;padding:0;margin:6px 0 12px;counter-reset:schritt}\n.p696-setup-list li{display:flex;align-items:flex-start;gap:12px;padding:10px 0;counter-increment:schritt}\n.p696-setup-list li+li{border-top:1px solid var(--line)}\n.p696-setup-list li::before{content:counter(schritt);flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--orange);color:var(--orange);font-weight:750}\n.p696-setup-list li>div{min-width:0}\n.p696-setup-list b small{display:inline;margin-left:4px;font-weight:400}\n.p696 .p696-setup-list p,.p696 .p696-displayhinweis{font-size:14px;line-height:1.4;margin:3px 0 7px}\n.p696-setup [role=status]:empty{display:none}\n.p696-setup .p696-setup-toggle{display:block;min-height:44px;padding:7px 0;background:none;color:var(--mute);border:0;text-decoration:underline;font:inherit;cursor:pointer}\n\n/* 0.99.293 Mannschaftsduell und Wochenserie */\n.p696-duell{margin:12px 0 2px}\n.p696-duell-kopf,.p696-duell-zahlen{display:flex;justify-content:space-between;gap:8px;font:600 13px/1.4 system-ui}\n.p696-duell-kopf b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}\n.p696-duell-balken{height:8px;border-radius:4px;background:#e8741f;overflow:hidden;margin:5px 0}\n.p696-duell-balken i{display:block;height:100%;background:var(--laufakzent,#2f8bef)}\n.p696-duell-zahlen{font-weight:500;opacity:.85}\n.p696-duell-vorn{display:block;margin-top:2px;font-size:13px}\n.p696-serie{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.07)}\n.p696-serie b{font:700 15px/1.3 system-ui}\n.p696-serie .p696-schutz{margin-left:8px;font:600 12px/1 system-ui;padding:3px 7px;border-radius:999px;background:var(--laufakzent,#2f8bef);color:#fff}\n.p696-serie small{display:block;margin-top:4px;font-size:13px;opacity:.85}\n.p696-beleg{display:block;max-width:100%;height:auto;border-radius:10px;margin:10px 0;border:1px solid var(--line)}\n\n/* Spielerstart: Strecke und Ziel zuerst, Rangliste im eigenen Bereich. */\n#p696entry[data-laufstufe]{\n  padding:clamp(16px,3vw,26px);gap:14px 20px;border:0!important;border-radius:20px;\n  background:linear-gradient(100deg,#08172afc 0%,#091727ce 43%,#0b172b36 100%),linear-gradient(0deg,#071525 8%,transparent 80%),url('project696/media/winterstart.webp') center 28%/cover!important;\n  box-shadow:none!important;font-family:InterV,system-ui,sans-serif\n}\n#p696entry[data-laufstufe]::before,#p696entry[data-laufstufe]::after{display:none}\n#p696entry .p696-entry-content{position:relative;max-width:100%}\n#p696entry[data-laufstufe] .p696-entry-content>small{font:750 11px/1.5 InterV,system-ui,sans-serif;letter-spacing:.14em}\n#p696entry[data-laufstufe] .p696-entry-content h3{margin:4px 0 14px!important;font:400 clamp(26px,5vw,39px)/1.12 Anton,Impact,sans-serif!important;letter-spacing:.005em}\n#p696entry .p696-teamzahl .p696-etappe{float:right;margin-top:8px;padding:4px 9px;border-radius:20px;background:#071527db;font-size:11px}\n#p696entry[data-laufstufe] .p696-teamzahl .p696-total{letter-spacing:-.05em;font-size:clamp(36px,8vw,56px)!important;overflow-wrap:anywhere}\n#p696entry .p696-teamzahl progress{height:6px;max-width:100%;margin:12px 0 5px}\n#p696entry .p696-teamzahl .p696-proz{letter-spacing:0;font-size:13px}\n#p696entry[data-laufstufe]>.primary{border-radius:100px;font:750 15px InterV,system-ui,sans-serif;padding-inline:20px}\n#p696entry>.primary:after{content:\"→\";padding-left:12px}\n#p696entry .p696-entry-social{padding:0}\n#p696entry .p696-entry-social[aria-busy=true]:empty{display:block;min-height:110px;border-top:1px solid #ffffff36}\n#p696entry .p696-entry-social[aria-busy=true]:empty:before{content:\"Rangliste wird geladen …\";display:block;padding-top:16px;color:#d4dfeb;font-size:14px}\n#p696entry .p696-entry-social .p696-gem h3{font:650 15px/1.3 InterV,system-ui,sans-serif!important;letter-spacing:0}\n#p696entry .p696-entry-social .p696-gem>small{color:#bacbdc;font:500 12px/1.4 InterV,system-ui,sans-serif;text-transform:none;letter-spacing:0}\n#p696entry .p696-best{min-width:0}\n#p696entry .p696-best small{overflow-wrap:anywhere}\n@media(max-width:540px){#p696entry[data-laufstufe]>.primary{width:100%;display:flex;align-items:center;justify-content:space-between}}\n\n/* Auf schmalen Geräten bleiben die Navigationsziele lesbar. */\ndialog.p696 nav button{font-size:13px!important}\n";document.head.appendChild(s);})();
 /* Eigene Messungen bleiben bis zur bestätigten Annahme im Gerätespeicher des Spielerkontos. */
@@ -53885,7 +58809,7 @@ const P696Tracker = (() => {
     const r=run;if(!r||autoBusy||r.phase==='queued')return;autoBusy=true;
     try{
       await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.');
-      if(run!==r)return;
+      if(run!==r||r.owner!==owner())return;
       const cut=(r.bewegt||0)+5;
       r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
       const m=E.metrics(r.data.punkte);r.preview=m.m;r.moving=m.sec;
@@ -53903,6 +58827,7 @@ const P696Tracker = (() => {
   }
   let fixTimeout, watchStarted=0, signal='', lastFeedback=0, releaseLock, generation=0, hear=false, vibrate=false;
   const owner=()=>window.__svbcOut ? null : (window.__SVBC_USER?.id||window.SVBC?.user?.id);
+  let session=0;
   const memberships=new Map();
   const membershipKey=(uid,c)=>uid+'/'+c;
   const bridge=(name)=>window.Capacitor?.isPluginAvailable?.(name) ? window.Capacitor.Plugins[name] : null;
@@ -53926,8 +58851,11 @@ const P696Tracker = (() => {
   }
   async function position(){
     if(!navigator.geolocation?.getCurrentPosition)throw new Error('Dieses Gerät stellt kein GPS bereit.');
+    const uid=owner(),epoch=session;
+    if(!uid)throw new Error('Anmeldung erforderlich.');
     const fix=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,err=>no(new Error(gpsProblem(err))),
       {enableHighAccuracy:true,maximumAge:0,timeout:14000}));
+    if(uid!==owner()||epoch!==session)throw new Error('Das Konto hat gewechselt.');
     const {latitude,longitude,accuracy}=fix.coords;
     const age=Date.now()-fix.timestamp;
     if(!E.point(latitude,longitude,accuracy,fix.timestamp,0)||accuracy>45||age>15000||age< -5000)
@@ -53972,12 +58900,32 @@ const P696Tracker = (() => {
     })().finally(()=>{pausing=null;});
     return pausing;
   }
+  async function logout(uid){
+    if(!uid)return;
+    session++;
+    for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
+    const previous=run;
+    if(previous?.owner!==uid)return;
+    try{await pause('Abgemeldet. Dein Lauf ist pausiert.');}
+    finally{if(run===previous){run=null;signal='';unlock();notify();}}
+  }
   async function recover(c){
-    if(run?.owner===owner())return run;
-    if(run){await cleanup();run=null;unlock();}
-    const local=(await E.list(owner())).find(x=>['recording','paused'].includes(x.phase));
-    if(!local)return null;
-    await lock(local.owner);run=local;run.part++;run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';await save();return run;
+    const uid=owner(),epoch=session;
+    const valid=()=>uid&&owner()===uid&&epoch===session;
+    if(!uid)return null;
+    if(run?.owner===uid)return run;
+    if(run){
+      const previous=run;
+      await cleanup();
+      if(!valid()||run!==previous)return null;
+      run=null;signal='';unlock();
+    }
+    const local=(await E.list(uid)).find(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    if(!local||!valid()||run)return null;
+    await lock(uid);
+    if(!valid()||run){if(!run)unlock();return null;}
+    run=local;run.part++;run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';
+    await save();return valid()&&run===local?local:null;
   }
   function belongs(row,membership){
     if(!membership)return false;
@@ -54021,18 +58969,21 @@ const P696Tracker = (() => {
   async function start(d,settings={}) {
     if(checking||active)return;checking=true;
     try{
+      const uid=owner(),epoch=session;
       await pausing;
-      const uid=owner(),now=Date.now();
-      if(!uid||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))
+      const now=Date.now();
+      if(!uid||uid!==owner()||epoch!==session||d.darf!==true||d.jugendschutz||!d.mitglied_seit||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))
         throw new Error('Die Challenge ist noch nicht oder nicht mehr geöffnet.');
-      const allowed=()=>uid===owner()&&(!memberships.has(membershipKey(uid,d.id))||
+      const allowed=()=>epoch===session&&uid===owner()&&d.darf===true&&!d.jugendschutz&&(!memberships.has(membershipKey(uid,d.id))||
         !!d.mitglied_seit&&memberships.get(membershipKey(uid,d.id))===d.mitglied_seit);
-      await lock(uid); await recover(d.id);
+      await recover(d.id);
+      if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
         run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;await save();
       }
+      if(!allowed()||run?.owner!==uid||!belongs(run,d.mitglied_seit))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
       run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
@@ -54040,6 +58991,7 @@ const P696Tracker = (() => {
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
       if(gen!==generation)return;
+      if(!allowed()){await pause('Teilnahme geändert.');return;}
       const native=useSystemGps?platform:community;
       function watchSignal(){
         clearTimeout(fixTimeout);fixTimeout=setTimeout(()=>{
@@ -54055,21 +59007,41 @@ const P696Tracker = (() => {
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
         let id;
-        const registration=Promise.resolve().then(()=>native.addWatcher({backgroundTitle:'PROJECT 696',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3},
+        const binding=useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
+        let cancelStart;
+        const cancelled=new Promise(resolve=>{cancelStart=resolve;});
+        const registration=Promise.resolve().then(()=>gen===generation&&allowed()?native.addWatcher({...binding,backgroundTitle:'PROJECT 696',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3},
          (loc,err)=>{
            if(gen!==generation)return;
+           if(!allowed()){void pause('Teilnahme geändert.');return;}
            if(err){fail(err);return;}
            if(!loc)return;
            watchSignal();
            if(loc.simulated){signal='Simulierte GPS-Messung erkannt. Diese Strecke wird nicht gezählt.';notify();}
            else record(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
-           if(useSystemGps&&id)void writing.then(()=>native.ack({id,time:loc.time})).catch(()=>{});
-         }));
+           if(useSystemGps&&id)void writing.then(()=>native.ack({...binding,id,time:loc.time})).catch(()=>{});
+         }):null);
         stopWatch=async()=>{
-          const watchId=await registration.catch(()=>null);
-          if(watchId!=null)return native.removeWatcher({id:watchId});
+          cancelStart(null);
+          const stop=async watchId=>{
+            if(watchId==null)return;
+            const options={...binding,id:watchId,...(useSystemGps?{discard:!allowed()}: {})};
+            try{return await native.removeWatcher(options);}
+            catch{
+              // Ein vorübergehender Bridge-Fehler darf die Aufzeichnung nicht offen lassen.
+              return native.removeWatcher(options);
+            }
+          };
+          const stopped=registration.then(stop,()=>undefined);
+          if(!allowed()){
+            // Abmeldung auch bei noch offenem Systemdialog abschließen.
+            void stopped.catch(()=>{});
+            return;
+          }
+          return stopped;
         };
-        id=await registration;
+        id=await Promise.race([registration,cancelled]);
+        if(gen===generation&&(!allowed()||id==null))await pause('GPS konnte nicht gestartet werden.');
       }else{
         if(!navigator.geolocation)throw new Error('Dieses Gerät stellt kein GPS bereit.');
         let wid;
@@ -54082,12 +59054,18 @@ const P696Tracker = (() => {
     }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
   }
   async function finish(){
-    const r=run;if(!r)return;await pause();if(run!==r)return;
+    const r=run;if(!r||r.owner!==owner())return;await pause();if(run!==r||r.owner!==owner())return;
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
-    r.phase='queued';await save();run=null;unlock();return sync();
+    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();return sync();
   }
-  async function discard(){await pausing;if(!run)return;await cleanup();await writing.catch(()=>{});await E.remove(run.key);run=null;unlock();notify();}
+  async function discard(){
+    const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;
+    await pausing;if(!valid())return;
+    await cleanup();await writing.catch(()=>{});if(!valid())return;
+    await E.remove(r.key);if(!valid())return;
+    run=null;unlock();notify();
+  }
   function uploadData(row,challengeEnd){
     const data=row.data;
     if(data.quelle!=='gps')return data;
@@ -54141,7 +59119,7 @@ const P696Tracker = (() => {
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,wach:!!wake}:{run:null,active:false,signal:'',wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -54895,6 +59873,10 @@ const P696 = (() => {
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
+    if(d.jugendschutz){
+      dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
+      return;
+    }
     const member=d.teilnahme&&d.darf;
     const browsing=!offline&&clubBesuch();
     const tabs=offline?[['lauf','Laufen']]:views.filter(([id])=>id==='team'||member||browsing);
@@ -55156,7 +60138,7 @@ const P696 = (() => {
     return h+(d.jugendschutz?'':podium());
   }
   function beitritt(){
-      if(d.jugendschutz&&!d.elternfreigabe)return section('Teilnahme für Jugendliche','<p>Für deine Teilnahme benötigt die Vereinsleitung die Freigabe deiner Erziehungsberechtigten.</p>');
+      if(d.jugendschutz)return '';
       else if(d.darf&&d.start&&Date.now()<Date.parse(d.ende))return section('Mitlaufen', '<p>Die Teilnahme ist freiwillig. Nach dem Beitritt kannst du hier GPS freigeben oder deine Sportuhr verbinden. Deine bestätigten Kilometer zählen zum Teamziel.</p><p>'+(d.jugendschutz?'Die Standortdaten dienen zur Distanzmessung. Der Verein speichert keine GPS-Spur von dir.':'Die Vereinsleitung kann deine GPS-Spur bei einer offenen Laufprüfung einsehen. Für deine GPS-Spuren und die einzelnen Messwerte beim gemeinsamen Laufbandtraining gilt ab Laufende eine Frist von '+(d.tage===1?'einem Tag':esc(d.tage)+' Tagen')+'. Danach endet der Zugriff. Der nächste stündliche Löschlauf entfernt die Messdaten.')+'</p><p>Du kannst deine Daten exportieren und deine Teilnahme jederzeit löschen.</p>'+
         check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
       else return section('Teilnahme', '<p>'+(!d.start?'Die Vereinsleitung legt zuerst den Start fest.':d.darf?'Die Teilnahme ist abgeschlossen.':'Diese Challenge ist für freigeschaltete Spieler der ausgewählten Mannschaften.')+'</p>');
@@ -55528,7 +60510,8 @@ const P696 = (() => {
   }
   function approvals(){
     const list=(rows,actionName)=>rows.map(x=>'<div class="p696-between"><span>'+esc(x.name)+' · '+(x.freigegeben?'Freigegeben':'Offen')+'</span>'+action(actionName+'/'+x.person+'/'+(x.freigegeben?'nein':'ja'),x.freigegeben?'Freigabe widerrufen':'Freigabe eintragen')+'</div>').join('');
-    return (admin.jugend?.length?section('Freigaben für Jugendliche',list(admin.jugend,'jugendfreigabe')):'')+
+    const old=(admin.jugend||[]).filter(x=>x.freigegeben);
+    return (old.length?section('Frühere Jugendfreigaben','<p>Diese Freigaben erlauben keine Teilnahme mehr.</p>'+list(old,'jugendfreigabe')):'')+
       (admin.alterspruefung?.length?section('Alter prüfen',list(admin.alterspruefung,'altersfreigabe'),'p696altersfreigabe'):'');
   }
   function sheet(title,body,save,accept='Speichern'){
@@ -55618,7 +60601,18 @@ const P696 = (() => {
   async function accountWorkouts(plugin,options){
     const upgrade='Aktualisiere die Vereins-App, um Trainings sicher mit deinem Konto zu verbinden.';
     if(typeof plugin.accountWorkouts!=='function')throw new Error(upgrade);
-    try{return await plugin.accountWorkouts(options);}
+    const check=async()=>{
+      const {account,challenge,from,to}=options;
+      if(!account||account!==me()||!challenge||!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
+         await rpc('p696_uhrenzugriff',{p_konto:account,p_challenge:challenge,p_von:from,p_bis:to},account)!==true||account!==me())
+        throw new Error('Der Uhrenimport braucht eine aktive Teilnahme als Erwachsener.');
+    };
+    try{
+      await check();
+      const result=await plugin.accountWorkouts(options);
+      await check();
+      return result;
+    }
     catch(e){
       if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);
       if(/Uhrenimport braucht Android 14/.test(e?.message||''))throw new Error('Für den Uhrenabgleich brauchst du Android 14 oder neuer. Du kannst deinen Lauf mit Handy-GPS aufzeichnen.');
@@ -55628,13 +60622,13 @@ const P696 = (() => {
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
     const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
-    if(autoWork||!plugin||!navigator.onLine||!uid||!c||!snapshot.teilnahme||!snapshot.darf||!cfg?.since)return;
+    if(snapshot?.jugendschutz||autoWork||!plugin||!navigator.onLine||!uid||!c||!snapshot.teilnahme||!snapshot.darf||!cfg?.since)return;
     const from=Math.floor(Math.max(cfg.since,Date.parse(snapshot.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(snapshot.ende))/1000);
     if(from>=to||Date.now()-(cfg.checked||0)<60000)return;
     const permitted=()=>uid===me()&&autoOption(uid,c,membership)?.since===cfg.since;
     autoWork=(async()=>{
-      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid});
+      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       const seen=new Set(cfg.seen||[]);
       const queued=new Set((await E.list(uid)).filter(x=>x.c===c&&x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
@@ -55656,7 +60650,7 @@ const P696 = (() => {
     const from=Math.floor(Math.max(Date.parse(d.start),Date.parse(membership||d.start),Date.parse(locker?.option?.seit||d.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(d.ende))/1000);
     if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)throw new Error('Im Teilnahmezeitraum liegen noch keine Trainings.');
-    const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid});
+    const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid,challenge});
     if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
@@ -55885,8 +60879,8 @@ const P696 = (() => {
       }
       if(cmd==='laufwechsel'){await open(T.state().run?.c);return;}
       if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
-      if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
-        try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
+      if(cmd==='beitritt'){if(d.jugendschutz)return;if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
+        try{await rpc('p696_beitreten',{c:d.id,fassung:'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
       if(cmd==='anleitung'){
         anleitungSetzen(!anleitungOffen());render();dlg.querySelector('[data-go="anleitung"]')?.focus({preventScroll:true});return;
@@ -55949,7 +60943,7 @@ const P696 = (() => {
         const plugin=T.bridge('Project696Health');
         if(!plugin||!d.teilnahme||!d.darf||!mitglied)throw new Error('Öffne die Vereins-App mit deiner aktiven Teilnahme.');
         const ende=Math.floor(jetzt/1000);
-        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid});
+        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid,challenge:c});
         if(seq!==openGeneration||!dlg.open||uid!==me()||d?.id!==c||d.mitglied_seit!==mitglied)return;
         localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:mitglied,since:jetzt,seen:[]}));
         msg('Uhrenabgleich eingeschaltet. Freigegebene Läufe kommen beim Öffnen des Laufclubs an.');render();return;
@@ -56013,6 +61007,7 @@ const P696 = (() => {
       }
       if(cmd==='jugendfreigabe'||cmd==='altersfreigabe'){
         const grant=extra==='ja',minor=cmd==='jugendfreigabe';
+        if(minor&&grant)return;
         sheet(grant?'Freigabe eintragen':'Freigabe widerrufen',grant?field('Referenz für den geprüften Nachweis','beleg','','text','required minlength="2" maxlength="80"'):minor?'<p>Die Teilnahme und die Challenge-Daten dieses Jugendlichen werden gelöscht.</p>':'<p>Die Altersfreigabe für diese Person wird widerrufen.</p>',
           f=>manage(cmd,{person:id,erlaubt:grant,beleg:f.beleg||'',...(minor?{fassung:'696-J1'}:{})}),grant?'Freigeben':'Widerrufen');return;
       }
@@ -56107,6 +61102,7 @@ const P696 = (() => {
     const valid=()=>generation===homeRequest&&uid===me()&&role()===requestedRole&&navigator.onLine;
     const show=x=>{
       if(uid!==me())return;
+      if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
       const banner=(manage||role()==='spieler'&&x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
@@ -56200,7 +61196,7 @@ const P696 = (() => {
       for(const sub of dlg?.querySelectorAll('dialog[open]')||[])sub.close();
       dlg?.close();dlg?.replaceChildren();d=null;week=null;locker=null;scores={};admin=null;photos={};season={};queue=[];
     }
-    if(T.state().run?.owner===uid)await T.pause('Abgemeldet. Dein Lauf ist pausiert.').catch(()=>{});
+    await T.logout(uid).catch(()=>{});
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
@@ -56651,7 +61647,7 @@ function svThInlineZurueck(){ document.querySelectorAll('[data-th-alt]').forEach
   document.addEventListener('svthema',e=>{ if(e.detail==='hell')svThInline(document.body); else svThInlineZurueck(); });
 })();
 
-(function(){ try{ const s=document.createElement('style'); s.id='svhellcss'; s.textContent="html[data-theme=\"hell\"]{--bg:var(--surface);--bg2:var(--surface);--card:var(--surface);--card2:var(--surface);--cardhi:var(--surface);--ink:var(--ink);--ink2:var(--ink2);--line:rgba(40,48,72,0.077);--line2:rgba(40,48,72,0.055);--grid:var(--surface);--axis:var(--surface2)}\nhtml[data-theme=\"hell\"] .hero{background:radial-gradient(1200px 420px at 20% -160px, rgba(37,99,235,.55), transparent 60%),\n      radial-gradient(900px 380px at 95% -120px, rgba(40,48,72,0.099), transparent 60%),\n      linear-gradient(180deg,var(--surface) 0%, var(--bg) 100%)}\nhtml[data-theme=\"hell\"] .logo{border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] .hero h1 span{background:linear-gradient(90deg,#1d4ed8,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .navwrap{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tabbar{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ring{background:conic-gradient(var(--c) calc(var(--v)*1%), rgba(40,48,72,0.099) 0)}\nhtml[data-theme=\"hell\"] .ava{text-shadow:0 1px 2px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .gemtag{color:#a21caf}\nhtml[data-theme=\"hell\"] .b-KOL{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-A{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-B{color:#15803d}\nhtml[data-theme=\"hell\"] .b-C{color:#a21caf}\nhtml[data-theme=\"hell\"] .b-D{color:#b4500e}\nhtml[data-theme=\"hell\"] .b-JUG{color:#0e7490}\nhtml[data-theme=\"hell\"] .b-own{color:#15803d}\nhtml[data-theme=\"hell\"] .b-ex{color:#15803d}\nhtml[data-theme=\"hell\"] .b-kan{color:#8a5a00}\nhtml[data-theme=\"hell\"] .b-risk{color:#b42318}\nhtml[data-theme=\"hell\"] .b-zweit{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .b-man{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-gem{color:#a21caf}\nhtml[data-theme=\"hell\"] .search{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .chip{background:rgba(40,48,72,0.044)}\nhtml[data-theme=\"hell\"] .preset{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tr-up{color:#15803d}\nhtml[data-theme=\"hell\"] .tr-dn{color:#b42318}\nhtml[data-theme=\"hell\"] .starbtn{color:rgba(27,34,53,0.33)}\nhtml[data-theme=\"hell\"] .gemreason{color:#a21caf}\nhtml[data-theme=\"hell\"] .overlay{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .modal{box-shadow:0 24px 80px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .close{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .riskbox{color:#b42318}\nhtml[data-theme=\"hell\"] .infobox{color:#15803d}\nhtml[data-theme=\"hell\"] .gembox{color:#a21caf}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .crmb{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .crmb.on-c{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .crmb.on-att{color:#15803d}\nhtml[data-theme=\"hell\"] .crmb.on-no{color:#b42318}\nhtml[data-theme=\"hell\"] .crmb.on-lat{color:#b4500e}\nhtml[data-theme=\"hell\"] .crmb.on-x{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .latopts input[type=date]{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .badge.b-crmc{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .badge.b-crma{color:#15803d}\nhtml[data-theme=\"hell\"] .badge.b-crmn{color:#b42318}\nhtml[data-theme=\"hell\"] .badge.b-crml{color:#b4500e}\nhtml[data-theme=\"hell\"] .badge.b-crmx{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .crmnote{color:var(--ink);background:rgba(40,48,72,0.044)}\nhtml[data-theme=\"hell\"] .b-status{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .b-status.s2{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-status.s3{color:#8a5a00}\nhtml[data-theme=\"hell\"] .b-status.s4{color:#b4500e}\nhtml[data-theme=\"hell\"] .b-status.s5{color:#15803d}\nhtml[data-theme=\"hell\"] .b-status.s6{color:#b42318}\nhtml[data-theme=\"hell\"] table.db tr:hover td{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .srow .sbar{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .photobtn{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .rankrow:hover{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .pitch{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .pitch .pl{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .fcardm{background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 55%,var(--surface)),var(--surface));box-shadow:0 4px 12px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .fcardm .ov{color:var(--ink);text-shadow:0 1px 2px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .fcardm .ps{color:rgba(27,34,53,1.00)}\nhtml[data-theme=\"hell\"] .fcardm .pic{background:rgba(40,48,72,0.165);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fcardm .nm{color:var(--ink)}\nhtml[data-theme=\"hell\"] .slot.vac .vcard{color:#8a5a00}\nhtml[data-theme=\"hell\"] .slot.vac .vcard span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gapchip{color:#8a5a00}\nhtml[data-theme=\"hell\"] .swapbtn{background:var(--surface);color:#1d4ed8;box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .fcardm .xg{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sxinext{background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .btag{background:var(--surface);color:#1d4ed8}\nhtml[data-theme=\"hell\"] .srow.clk:hover{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .appact{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .appupd{box-shadow:0 10px 28px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .appicon{box-shadow:0 6px 18px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"]{--bg:var(--surface);--bg2:var(--surface);--surface:var(--surface);--surface2:var(--surface);--surface3:var(--surface);--surfacehi:var(--surface);--ink:var(--ink);--ink2:var(--ink2);--ink3:#1d4ed8;--line:rgba(52,62,92,0.149);--line2:rgba(52,62,92,0.092);--grid:var(--surface);--axis:var(--surface2);--sh-1:0 1px 0 rgba(255,255,255,0.11) inset,0 1px 2px rgba(60,45,20,0.122);--sh-2:0 1px 0 rgba(255,255,255,0.15) inset,0 12px 32px -12px rgba(60,45,20,0.21);--sh-3:0 30px 80px -20px rgba(60,45,20,0.262)}\nhtml[data-theme=\"hell\"] ::selection{color:var(--ink)}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb:hover{background-color:rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .brand img{box-shadow:0 8px 24px -6px var(--glow),0 0 0 1px rgba(255,255,255,0.24)}\nhtml[data-theme=\"hell\"] .snav button:hover{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .snav button.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .snav .cnt{color:#b42318}\nhtml[data-theme=\"hell\"] .online .avs i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .mebtn{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .mebtn:hover{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .uav{box-shadow:inset 0 1px 0 rgba(255,255,255,0.75)}\nhtml[data-theme=\"hell\"] .uav.r-viewer{background:linear-gradient(145deg,var(--surface2),#94a3b8)}\nhtml[data-theme=\"hell\"] .topbar{background:linear-gradient(180deg,var(--surface),rgba(255,253,249,0.70))}\nhtml[data-theme=\"hell\"] .gsearch input{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .gsearch input:focus{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .gsearch kbd{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .gres{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tb-sync.ksync{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] .tb-icon{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .tb-icon:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,0.82);border:1px solid rgba(52,62,92,0.161);box-shadow:0 18px 40px -10px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .tabbar .ti.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .tabbar .ti.active svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tabbar .tmore.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sheet-bg{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .sheet{background:linear-gradient(180deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .sheet .grab{background:rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .sgrid button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sgrid button.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sheet .meline{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .card, html[data-theme=\"hell\"] .fbar, html[data-theme=\"hell\"] .chartcard, html[data-theme=\"hell\"] .dbwrap, html[data-theme=\"hell\"] .pbcard, html[data-theme=\"hell\"] .row, html[data-theme=\"hell\"] .tile, html[data-theme=\"hell\"] .fcard{background:linear-gradient(180deg,rgba(40,48,72,0.02),rgba(40,48,72,0)),var(--surface) !important}\nhtml[data-theme=\"hell\"] .ring{background:conic-gradient(var(--c) calc(var(--v)*1%),rgba(52,62,92,0.138) 0) !important}\nhtml[data-theme=\"hell\"] .ava{box-shadow:inset 0 1px 0 rgba(255,255,255,0.60)}\nhtml[data-theme=\"hell\"] .search, html[data-theme=\"hell\"] select, html[data-theme=\"hell\"] .numin, html[data-theme=\"hell\"] .field input, html[data-theme=\"hell\"] .field select, html[data-theme=\"hell\"] .field textarea, html[data-theme=\"hell\"] #panel-kandidaten .kand-in, html[data-theme=\"hell\"] .kand-in{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .search:focus, html[data-theme=\"hell\"] select:focus, html[data-theme=\"hell\"] .field input:focus, html[data-theme=\"hell\"] .field textarea:focus, html[data-theme=\"hell\"] .kand-in:focus{background:rgba(52,62,92,0.103) !important}\nhtml[data-theme=\"hell\"] select option{background:var(--surface)}\nhtml[data-theme=\"hell\"] .chip{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .chip:hover{border-color:rgba(52,62,92,0.345) !important}\nhtml[data-theme=\"hell\"] .preset{color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] .btn{border:1px solid rgba(40,48,72,0.088) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.54),0 8px 22px -8px var(--glow) !important}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] .kbtn{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] table.db th{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .overlay{background:rgba(255,253,249,0.66) !important}\nhtml[data-theme=\"hell\"] .modal{background:linear-gradient(180deg,var(--surface),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .close{background:rgba(52,62,92,0.115) !important}\nhtml[data-theme=\"hell\"] .radarbox{background:rgba(52,62,92,0.046) !important}\nhtml[data-theme=\"hell\"] .pitch{border:1px solid rgba(40,48,72,0.176) !important;background:repeating-linear-gradient(180deg,rgba(40,48,72,0.039) 0 8.33%,transparent 8.33% 16.66%),linear-gradient(180deg,#17663a,#0f4d2b) !important;box-shadow:inset 0 0 60px rgba(60,45,20,0.122),var(--sh-2)}\nhtml[data-theme=\"hell\"] .fcardm{box-shadow:0 8px 20px -6px rgba(60,45,20,0.21) !important}\nhtml[data-theme=\"hell\"] #panel-kandidaten table.kand-table th{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .hello h2 span{background:linear-gradient(90deg,#1d4ed8,#1d4ed8 55%,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .rolechip{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .rolechip.r-admin{color:#8a5a00}\nhtml[data-theme=\"hell\"] .rolechip.r-vorstand{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .rolechip.r-planer{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .rolechip.r-trainer{color:#15803d}\nhtml[data-theme=\"hell\"] .rolechip.r-viewer{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ktile .ti-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ktile.c-g .ti-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .ktile.c-v .ti-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ktile.c-y .ti-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ktile .s b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .ktile .s b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .adm-stat{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .urow{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .urow:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pill.wait{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pill.off{color:#b42318}\nhtml[data-theme=\"hell\"] .pill.on{color:#15803d}\nhtml[data-theme=\"hell\"] .iconbtn{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .iconbtn:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .iconbtn.danger:hover{color:#b42318}\nhtml[data-theme=\"hell\"] .rolecard{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .linkbox code{color:#1d4ed8;background:rgba(40,48,72,0.037)}\nhtml[data-theme=\"hell\"] .ro-note{background:rgba(52,62,92,0.069)}\n@media (max-width:1180px) and (min-width:761px){html[data-theme=\"hell\"] .snav button[data-tip]:hover:after{background:var(--surface)}}\n@media (max-width:760px){html[data-theme=\"hell\"] .gsearch.mopen input{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .rm-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .remind.hot .rm-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .rm-n em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pushchip{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pushchip.on{color:#15803d}\nhtml[data-theme=\"hell\"] .svpos .pp{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svpos .pa{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .pchip{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pchip:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .pchip.on{border-color:rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .pchip.alt.on{color:#15803d}\nhtml[data-theme=\"hell\"] .svpos-box .hint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbcard{background:linear-gradient(160deg,#2a3346,var(--surface) 62%);border:1px solid rgba(40,48,72,0.132);box-shadow:0 18px 40px -18px rgba(60,45,20,0.28),inset 0 1px 0 rgba(255,255,255,0.36)}\nhtml[data-theme=\"hell\"] .sbcard::before{background:radial-gradient(120% 70% at 0% 0%,var(--sbg,rgba(148,163,184,.45)),transparent 60%),repeating-linear-gradient(135deg,rgba(40,48,72,0.044) 0 2px,transparent 2px 9px)}\nhtml[data-theme=\"hell\"] .sbc-foot b{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .sbstars i{color:rgba(27,34,53,0.37)}\nhtml[data-theme=\"hell\"] .sbstars i.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbc-role{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbc-attrs{border-top:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .sbhex{background:linear-gradient(160deg,#3a4a6b,var(--surface))}\nhtml[data-theme=\"hell\"] .sbsk b em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbbar i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .sbbar u{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .sbtag{color:#15803d}\nhtml[data-theme=\"hell\"] .sbtag.warn{color:#b42318}\nhtml[data-theme=\"hell\"] .sbnotes b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sbnotes b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sbfoot{background:rgba(40,48,72,0.068);color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbfit{box-shadow:0 0 0 2px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .sbfitbox{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sbfitbox.good .sbfit-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .sbfitbox.warn .sbfit-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbseg button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbwf button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbwf button.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pchip.tag.on{color:#15803d}\nhtml[data-theme=\"hell\"] .pchip.tag.warn.on{color:#b42318}\nhtml[data-theme=\"hell\"] .sbskchip{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbskchip.v1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbskchip.v2{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbrate button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbhint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbgap{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sbpg{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sbpg-f i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-L{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-R{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-B{color:#0e7490}\nhtml[data-theme=\"hell\"] .sbri{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trtabs{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .trtiles .v.ok, html[data-theme=\"hell\"] .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .trtiles .v.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trtiles .v.bad, html[data-theme=\"hell\"] b.bad, html[data-theme=\"hell\"] .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trhero em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tra-av.team{color:#b42318}\nhtml[data-theme=\"hell\"] .tra.l-hoch .tra-b b{color:#b42318}\nhtml[data-theme=\"hell\"] .tra.l-mittel .tra-b b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trspark rect.ok{fill:#15803d}\nhtml[data-theme=\"hell\"] .trspark rect.mid{fill:#8a5a00}\nhtml[data-theme=\"hell\"] .trspark rect.bad{fill:#b42318}\nhtml[data-theme=\"hell\"] .trspark rect.na{fill:#1d4ed8}\nhtml[data-theme=\"hell\"] .trtoday{color:#15803d}\nhtml[data-theme=\"hell\"] .trinj{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .trinj.over .trinj-b small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trprog{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .trmd-slot{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trmd.l-hoch .trmd-slot{color:#b42318}\nhtml[data-theme=\"hell\"] .trmd.l-mittel .trmd-slot{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trrate button, html[data-theme=\"hell\"] .trscale button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trrate button:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trs-f i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trs-f i.int{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trs-f i.typ{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs-f i.st.s4, html[data-theme=\"hell\"] .trs-f i.st.s5{color:#15803d}\nhtml[data-theme=\"hell\"] .trs-f i.st.s1, html[data-theme=\"hell\"] .trs-f i.st.s2{color:#b42318}\nhtml[data-theme=\"hell\"] .trs-n b{color:#15803d}\nhtml[data-theme=\"hell\"] .trpill{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .trpill.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .trpill.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trpill.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trdots i{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .trart span{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .trr{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trseg button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .trg button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .trg button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trg button.on.warn{color:#b42318}\nhtml[data-theme=\"hell\"] .trquick button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trkpi div{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trabs i{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .trnote{color:var(--ink)}\nhtml[data-theme=\"hell\"] .rm-ic.co{color:#15803d}\nhtml[data-theme=\"hell\"] .trm.co .trm-t{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .trc-act em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trc-sug button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trfab{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .trrg button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trrg button:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs-f i.res.w{color:#15803d}\nhtml[data-theme=\"hell\"] .trs-f i.res.d{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trs-f i.res.l{color:#b42318}\nhtml[data-theme=\"hell\"] .trres b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trstep button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrpod-i{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .vrpod-i.p2{border-color:rgba(40,48,72,0.385)}\nhtml[data-theme=\"hell\"] .vrpod-i.p1 i{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vrbar{background:rgba(52,62,92,0.149)}\nhtml[data-theme=\"hell\"] .vrbar i{background:var(--surface2)}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.ok){color:#15803d}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.mid){color:#8a5a00}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.bad){color:#b42318}\nhtml[data-theme=\"hell\"] .vrwhy{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vrchips span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrat small{color:#15803d}\nhtml[data-theme=\"hell\"] .vrbadge{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .vrbadge.b-legende{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vrbadge.b-top{color:var(--ink)}\nhtml[data-theme=\"hell\"] .vrbadge.b-sieger{color:#15803d}\nhtml[data-theme=\"hell\"] .vrsc3 button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrmb{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .rdnew{color:#15803d}\nhtml[data-theme=\"hell\"] .rdstar.on{color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] .vrdrop{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vrim-sum{color:#15803d}\nhtml[data-theme=\"hell\"] .svc-a svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svc-i{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svc-brief b{color:#15803d}\nhtml[data-theme=\"hell\"] .svc-top button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svq b{color:#b42318}\nhtml[data-theme=\"hell\"] .trc-att span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .fut-b{background:linear-gradient(170deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .fut-sh{background:linear-gradient(115deg,transparent 30%,rgba(40,48,72,0.308) 45%,transparent 60%)}\nhtml[data-theme=\"hell\"] .crest.cx{background:rgba(40,48,72,0.037)}\nhtml[data-theme=\"hell\"] .fut-badge{background:rgba(255,253,249,0.55);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov b, html[data-theme=\"hell\"] .fut.club .fut-nm b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fut.empty .fut-f{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .aibox{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .aitag{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .aitag.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .aitag.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .aitag.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sph-next button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .spcmp span i{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .spcmp.a b:first-child{color:#15803d}\nhtml[data-theme=\"hell\"] .spcmp.b b:last-child{color:#b42318}\nhtml[data-theme=\"hell\"] .spl.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .spl.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .twpitch{box-shadow:inset 0 0 0 2px rgba(255,255,255,0.54)}\nhtml[data-theme=\"hell\"] .twlines{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .twlines:before{border-top:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .twlines:after{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .costbar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .fbstats span{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kbnum b{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .kbnum b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kbnum b.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbnum b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbbar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .kblegend .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kblegend .mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kblegend .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbmiss{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbmiss.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbo .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kbo .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbst b.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbst b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbb em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbpl i.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbpl i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kburl{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kburl code{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kbsw span{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .fgtab .c1{color:#15803d}\nhtml[data-theme=\"hell\"] .fgtab .c2{color:#0e7490}\nhtml[data-theme=\"hell\"] .fgtab .c3{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fgtab .c4{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fgtab .c5{color:#b42318}\nhtml[data-theme=\"hell\"] .fgbar{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .fgprof div{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbpop-ic svg{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kbpop-when{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kbpop-set{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbfl-f b.bad, html[data-theme=\"hell\"] .kbfl-b b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] #kcW .pchip.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .onb{background:radial-gradient(1200px 700px at 50% -10%,rgba(91,155,255,.28),transparent 60%),radial-gradient(900px 600px at 110% 110%,rgba(34,197,94,.18),transparent 60%),var(--surface)}\nhtml[data-theme=\"hell\"] .onb-dots i{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .onb-chip{color:var(--ink)}\nhtml[data-theme=\"hell\"] .onb-card{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(255,253,249,0.70))}\nhtml[data-theme=\"hell\"] .onb-tg{background:rgba(255,253,249,0.75)}\nhtml[data-theme=\"hell\"] .onb-sw{background:rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .onb-sw::after{box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .onb-tg.on{background:linear-gradient(135deg,rgba(34,197,94,.12),rgba(255,253,249,0.75))}\nhtml[data-theme=\"hell\"] .onb-list div{background:rgba(255,253,249,0.70)}\nhtml[data-theme=\"hell\"] #onbSpot{box-shadow:0 0 0 200vmax rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] #onbArrow{filter:drop-shadow(0 4px 10px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] #onbTip{background:linear-gradient(180deg,var(--surface),var(--surface));box-shadow:0 24px 60px -16px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] #onbTip small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .onb-ask{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .onb-askc{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pchip.auf.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .uauf i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .uauf em{color:#15803d}\nhtml[data-theme=\"hell\"] .sc2b button{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .sc2b button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sc2m{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sc2j{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sc2pick button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sc2plus{color:#15803d}\nhtml[data-theme=\"hell\"] .sc2minus{color:#b42318}\nhtml[data-theme=\"hell\"] .sc2k{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sc2k-h em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sc2br{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sc2br.p-kein{border-left:4px solid rgba(52,62,92,0.46)}\nhtml[data-theme=\"hell\"] .sc2seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .sc2seg button.sug{border-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .sc2seg button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sc2pos{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sc2pos-h em{color:#b42318}\nhtml[data-theme=\"hell\"] .sc2c{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sc2c.ki{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sx-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sx-t.on::after{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sx-l{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sx-l.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sx-l.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sx-l a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trc-next button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kx-b.del{color:#b42318}\nhtml[data-theme=\"hell\"] .kx-add{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kx-seg{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kx-nm em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sp-tl::before{background:linear-gradient(180deg,rgba(91,155,255,.6),rgba(52,62,92,0.115))}\nhtml[data-theme=\"hell\"] .sp-ver{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sp-v.now .sp-ver{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sp-new{color:#15803d}\nhtml[data-theme=\"hell\"] .sp-go{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trai-steps code{color:#8a5a00}\nhtml[data-theme=\"hell\"] .snav{scrollbar-color:rgba(52,62,92,0.287) transparent}\nhtml[data-theme=\"hell\"] .snav::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .i4{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .i4pop{background:var(--surface);border:1px solid rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .c4{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .c4.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .c4.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .c4.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .c4.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .seg4{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .chips4 button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .chips4 button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .lk4{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-pos b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .zk4 button.on.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .zk4 button.on.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .zk4 button.on.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .zk4 button.on.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-hints{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .pf4-hints .h.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pf4-hmore{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-sec{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .pf4-sec>summary em{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sc4r>i{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pf4-kp>div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pf4-kp i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .pf4-kp i.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pf4-kp i.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pf4-kp i.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ey4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .kd4-sum .warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kd4-sum .bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .kd4-sum .ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .kd4-sum .info b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kr4.ziel .kr4-n b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kr4-pos{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kr4-g.old{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kr4-z{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .kr4-z.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kr4-z.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kr4-z.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kr4-z.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .zm4{background:var(--surface);border:1px solid rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .zm4 button:hover, html[data-theme=\"hell\"] .zm4 button.on{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .zm4 button.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .zm4 button.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .zm4 button.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .zm4 button.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pitch4{background:repeating-linear-gradient(180deg,rgba(40,48,72,0.039) 0 9%,transparent 9% 18%),linear-gradient(180deg,#14532d,#0f3d22)}\nhtml[data-theme=\"hell\"] .pl4{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl4::before{border-top:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl4::after{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .ps4{box-shadow:0 8px 20px -8px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .ps4 i{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .ps4.empty{background:rgba(40,48,72,0.088);border:1px dashed rgba(40,48,72,0.44)}\nhtml[data-theme=\"hell\"] .ps4.empty b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ps4.empty span{color:rgba(27,34,53,0.90)}\nhtml[data-theme=\"hell\"] .bk4c{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .rs4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .nd4{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .nd4-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .nd4-h em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .nd4-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .nd4-d .warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .nd4-d .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pk4 button{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .pk4 button i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pk4 button.rm b{color:#b42318}\nhtml[data-theme=\"hell\"] .gr4-t em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .flow4 span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .flow4 span.on{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd4c{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .bd4c.p-niedrig{border-left-color:rgba(52,62,92,0.46)}\nhtml[data-theme=\"hell\"] .bd4c em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .st4{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sg4c{border:1px dashed rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .sg4c i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .nx4{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .nx4 i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ar4 em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ar4 .w i{color:#15803d}\nhtml[data-theme=\"hell\"] .ar4 .l i{color:#b42318}\nhtml[data-theme=\"hell\"] .ju4r.on{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .ju4p{color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] .ju4pp button{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ju4f input, html[data-theme=\"hell\"] .ju4f textarea, html[data-theme=\"hell\"] .r4sp textarea, html[data-theme=\"hell\"] .r4r input, html[data-theme=\"hell\"] .ey4-m input, html[data-theme=\"hell\"] .two4 input, html[data-theme=\"hell\"] #kd4Q{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .kr4-t.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kr4-t.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .f41 img{background:rgba(40,48,72,0.03)}\nhtml[data-theme=\"hell\"] .a41i{background:rgba(40,48,72,0.03)}\nhtml[data-theme=\"hell\"] .a41i span{color:var(--ink);background:linear-gradient(transparent,rgba(255,253,249,0.75))}\nhtml[data-theme=\"hell\"] .a41v img{background:var(--surface)}\nhtml[data-theme=\"hell\"] .r41z .note code{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"]{--glass:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,rgba(255,253,249,0.78),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .topbar{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(40,48,72,0.068) !important}\nhtml[data-theme=\"hell\"] .card{background:linear-gradient(180deg,rgba(255,253,249,0.82),var(--surface))}\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,0.72) !important}\nhtml[data-theme=\"hell\"] .g-side{background:radial-gradient(600px 420px at 80% 0%,rgba(47,107,255,.10),transparent 65%),radial-gradient(500px 380px at 0% 100%,rgba(139,124,246,.08),transparent 65%),linear-gradient(180deg,var(--surface),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .g-card{background:rgba(255,253,249,0.55);border:1px solid rgba(52,62,92,0.138);box-shadow:0 30px 80px -30px rgba(60,45,20,0.28),inset 0 1px 0 rgba(255,255,255,0.12)}\nhtml[data-theme=\"hell\"] .g-btn:not(.alt)::after{background:linear-gradient(105deg,transparent 35%,rgba(40,48,72,0.308) 50%,transparent 65%)}\n@media (max-width:980px){html[data-theme=\"hell\"] #gate{background:radial-gradient(420px 320px at 85% 70%,rgba(139,124,246,.14),transparent 70%),radial-gradient(380px 300px at 10% 95%,rgba(47,107,255,.12),transparent 70%),var(--surface)}}\nhtml[data-theme=\"hell\"] .empty::after{background:linear-gradient(100deg,transparent 30%,rgba(40,48,72,0.039) 50%,transparent 70%)}\nhtml[data-theme=\"hell\"] .hap43l{background:rgba(40,48,72,0.022)}\nhtml[data-theme=\"hell\"] .g-copy h1 .l2{background:linear-gradient(90deg,#1d4ed8,#1d4ed8 50%,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .g-copy h1 .l1{color:var(--ink) !important}\nhtml[data-theme=\"hell\"] .overlay.open.sw44o{background:rgba(40,48,72,0) !important}\nhtml[data-theme=\"hell\"] .svc-brief.load44::after{background:linear-gradient(100deg,transparent 30%,rgba(40,48,72,0.077) 50%,transparent 70%)}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-no){color:#b42318}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-ok){color:#15803d}\nhtml[data-theme=\"hell\"] .sw45bg.go-l.pass{color:#15803d}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-back){color:#15803d}\nhtml[data-theme=\"hell\"] .sw45no{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .info50-h{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gap50{color:#8a5a00}\nhtml[data-theme=\"hell\"] .miss50{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ok50{color:#15803d}\nhtml[data-theme=\"hell\"] .note50.n1, html[data-theme=\"hell\"] .note50.n2{color:#15803d}\nhtml[data-theme=\"hell\"] .note50.n4{color:#8a5a00}\nhtml[data-theme=\"hell\"] .note50.n5, html[data-theme=\"hell\"] .note50.n6{color:#b42318}\nhtml[data-theme=\"hell\"] .z50.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .z50.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .z50.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .z50.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .seg50 button.on{box-shadow:0 1px 3px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .src50.m{color:#15803d}\nhtml[data-theme=\"hell\"] .src50.k{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .src50.a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .src50.d{color:#8a5a00}\nhtml[data-theme=\"hell\"] .src50.i{color:#0e7490}\nhtml[data-theme=\"hell\"] .q50-info svg{color:#15803d}\nhtml[data-theme=\"hell\"] .fu50-mr.miss span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fu50-w li.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .fu50-t tr.miss td{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gm50-s .res.w{color:#15803d}\nhtml[data-theme=\"hell\"] .gm50-s .res.l{color:#b42318}\nhtml[data-theme=\"hell\"] .src50.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .si60{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .si60.f{color:#15803d}\nhtml[data-theme=\"hell\"] .si60.z{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .si60.p{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .si60.a{color:#8a5a00}\nhtml[data-theme=\"hell\"] .si60.in{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .si60.t2{color:#0e7490}\nhtml[data-theme=\"hell\"] .si60.fx{color:#b42318}\nhtml[data-theme=\"hell\"] .kr4.ina60 .kr4-n b{text-decoration-color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tf60{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .fr60{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .fr60-n.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .fr60-n.warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fr60-n.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .q60{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .q60.na{border-left-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .q60 small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .bu60-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .bu60-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .bk60{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl60-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pl60-h em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pl60-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ws60 a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bs70{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .bs70.b-gut{color:#15803d}\nhtml[data-theme=\"hell\"] .bs70.b-mittel{color:#8a5a00}\nhtml[data-theme=\"hell\"] .bs70.b-dünn{color:#b42318}\nhtml[data-theme=\"hell\"] .ey70-sum em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ey70-m i.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .ey70-m i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ey70-m i.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ey70-rt em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ey70-rt em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vl90-box{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vl90-t s{text-decoration-color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sek90{color:#0e7490}\nhtml[data-theme=\"hell\"] .io90.in{color:#15803d}\nhtml[data-theme=\"hell\"] .io90.ex{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ek90-st>div{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .ek90-bar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .si60.vf90.eingeschraenkt{color:#8a5a00}\nhtml[data-theme=\"hell\"] .si60.vf90.nein{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .st90 em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .fr90-t b{color:#b42318}\nhtml[data-theme=\"hell\"] .op90 button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sx90-cmp>div{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .hz90 i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .hz90 i.on{color:#b42318}\nhtml[data-theme=\"hell\"] .tb90{color:#b42318}\nhtml[data-theme=\"hell\"] .md91-jetzt span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .md91-r.jetzt b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ab91-r.jetzt b{color:#0e7490}\nhtml[data-theme=\"hell\"] .md91-p button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .m94-top>div{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .m94-s{border:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .m94-s p.m94-note{color:#8a5a00}\nhtml[data-theme=\"hell\"] .m94-line b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .m94-line b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .m94-line.tot{border-top:1px solid rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .m94-g>div{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .bl93-k i{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .bl93-k i.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .bl93-own{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bl93-e{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trfab{background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(140deg,rgba(91,155,255,.85),rgba(139,124,246,.7) 55%,rgba(91,155,255,.18)) border-box;box-shadow:0 16px 32px -14px rgba(60,45,20,0.28),0 6px 22px -10px rgba(91,155,255,.5),0 0 0 4px rgba(91,155,255,.06)}\nhtml[data-theme=\"hell\"] .trfab:hover{box-shadow:0 16px 32px -14px rgba(60,45,20,0.28),0 8px 26px -8px rgba(91,155,255,.7),0 0 0 5px rgba(91,155,255,.1)}\nhtml[data-theme=\"hell\"] .badge.imp-off{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .imp-art{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .imp-art:hover, html[data-theme=\"hell\"] .imp-art.auf{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .imp-rec:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .imp-qs{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .imp-waechter div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .kla-form i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .abg-k{box-shadow:0 10px 30px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .abg-tag.kein_treffer{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .abg-bd em{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .abg-toast{box-shadow:0 8px 24px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .mn-fbox{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .mn-st{color:#8a5a00}\nhtml[data-theme=\"hell\"] .mn-form .res, html[data-theme=\"hell\"] .mn-gt .res{color:var(--ink)}\nhtml[data-theme=\"hell\"] .mn-form .res.d{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .mp-n em{color:#b4500e}\nhtml[data-theme=\"hell\"] .mp-c input, html[data-theme=\"hell\"] .mp-c select{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .mp-bar{background:var(--surface);box-shadow:0 12px 30px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .gres .su-own{color:#15803d}\nhtml[data-theme=\"hell\"] .gres .su-star{color:#8a5a00}\n@media (max-width:760px){html[data-theme=\"hell\"] .gsearch.mopen::before{background:rgba(255,253,249,0.55)}}\nhtml[data-theme=\"hell\"] .su-fp{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gres .su-eye:hover{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .gres .su-eye.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gres .gi.su-fupa .ava{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bf-srch input{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .bf-w.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .bf-w.nix{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .bf-w.neu{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tra.vrfav .tra-b b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-bar{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .svq-chip.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-chip.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-chip.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .svq-chip.na{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] tr.svq-bad td{color:#b42318}\nhtml[data-theme=\"hell\"] .svq-akt.na b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-mb .sum b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-chk li.svq-bad b{color:#b42318}\nhtml[data-theme=\"hell\"] th.kpi-th{text-decoration:underline dotted rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] th.kpi-th>button{text-decoration:underline dotted rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] input.svm-such{border:1px solid rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] input.svm-such:focus{background-color:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-k{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-k summary code{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svm-ei{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .svm-ei.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svm-ei.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svm-eib button{border:1px solid rgba(52,62,92,0.23);background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-eib button.on.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svm-eib button.on.o{background:rgba(52,62,92,0.253);border-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .svm-eib button.on.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svm-i{border:1px solid rgba(52,62,92,0.402);background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svm-wr{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-pfr{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sb22-ein button{border:1px solid rgba(52,62,92,0.23);background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-next td .warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svm-ar{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-tt{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-tt u{border-left:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svm-tb3{box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 1px 2px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .svm-tb3.none{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .svm-pstg{border-top:1px solid rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svr-neu{background:var(--surface);box-shadow:0 18px 40px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .svr-inv.pflicht label::after{color:#b42318}\nhtml[data-theme=\"hell\"] .svr-sw{background:rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .svr-sw i{box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .svr-grp{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svr-row.abw .svr-rt b::after{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svr-tag{color:#15803d !important}\nhtml[data-theme=\"hell\"] .svr-team{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svr-p i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svr-p button{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .svr-m{background:linear-gradient(135deg,rgba(47,107,255,.16),rgba(255,253,249,0.60))}\nhtml[data-theme=\"hell\"] .svr-m em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-chips button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .svt-f{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .svt-t tbody tr:hover{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .svt-warn{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-tag{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svt-tag.r{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-star{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-wf{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-e.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-e.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-e.o{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .svt-pick label:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svt-trow{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svt-cnt{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svt-cnt.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-rm.ja{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-rm.nein{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-rm.vielleicht{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-seg3, html[data-theme=\"hell\"] .svt-ei{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e3{background:rgba(52,62,92,0.345);color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e5{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-bank button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svt-bank button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-links a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-5 button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-heute{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-abst i.ja{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-abst i.nein{color:#b42318}\nhtml[data-theme=\"hell\"] .spo-pipe button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .spo-z{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-st{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .spo-st.s-angeschrieben{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-st.s-gespraech{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-st.s-angebot{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-st.s-partner{color:#15803d}\nhtml[data-theme=\"hell\"] .spo-st.s-abgesagt{color:#b42318}\nhtml[data-theme=\"hell\"] .spo-r em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-info a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-next{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-link a b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-x{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .spo-a{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-a em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-steps span{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .spo-steps span.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .spo-card{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-card em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-card small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-cb{color:var(--ink)}\nhtml[data-theme=\"hell\"] .spo-sum{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spo-par summary{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-sigx{background:rgba(40,48,72,0.012)}\nhtml[data-theme=\"hell\"] .svki-pre{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .org-search{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .org-h{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .org-zbar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .org-z:not(:disabled):hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .org-pr svg{color:#15803d}\nhtml[data-theme=\"hell\"] .org-vmx.sure{color:#b42318}\nhtml[data-theme=\"hell\"] #orgRmDel.sure{color:#b42318}\nhtml[data-theme=\"hell\"] .crestw img.crest{filter:drop-shadow(0 1px 2px rgba(60,45,20,0.122))}\nhtml[data-theme=\"hell\"] .kal-tag{color:color-mix(in srgb,var(--c) 58%,var(--ink))}\nhtml[data-theme=\"hell\"] .kal-vs{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kal-erg{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .kal-erg.s{color:#15803d}\nhtml[data-theme=\"hell\"] .kal-erg.n{color:#b42318}\nhtml[data-theme=\"hell\"] .kal-fin{background:var(--surface);border:1px solid rgba(52,62,92,0.184);box-shadow:0 14px 34px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .kal-info{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .kal-del.sure{color:#b42318}\nhtml[data-theme=\"hell\"] .gc-pt .crestw{box-shadow:0 0 0 3px var(--gc-u),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-pt.fS .crestw{box-shadow:0 0 0 3px var(--gc-f),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-pt.fN .crestw{box-shadow:0 0 0 3px var(--gc-a),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-k{box-shadow:0 1px 2px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] #gate{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-art{background:var(--surface);border-right:1px solid rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .g-top span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-copy h1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-fuss a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-copy p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-side{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-card .sub{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-field label{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-field label a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in input{background:rgba(52,62,92,0.081);border:1px solid rgba(52,62,92,0.207);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-in input::placeholder{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in input:focus{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .g-in .eye{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in .eye:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-code input{background:rgba(52,62,92,0.081);border:1px solid rgba(52,62,92,0.207);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-btn.alt{background:rgba(52,62,92,0.092);border-color:rgba(52,62,92,0.23);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-btn .spin{border:2px solid rgba(40,48,72,0.385)}\nhtml[data-theme=\"hell\"] .g-pkt small{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-or{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-or:before, html[data-theme=\"hell\"] .g-or:after{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .g-msg.err{color:#b42318}\nhtml[data-theme=\"hell\"] .g-msg.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .g-msg.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-foot{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-foot svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-link{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-link:hover{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-strength{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-hint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-welcome{background:rgba(52,62,92,0.069);border:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-welcome span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-load{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-load .bar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-load p{color:#1d4ed8}\n@media (max-width:980px){html[data-theme=\"hell\"] .g-art{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .g-neu b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-neu span{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-lab{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-chip span{border:1px solid rgba(52,62,92,0.322);background:rgba(52,62,92,0.069);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-klein{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-klein a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #gw{background:var(--surface)}\nhtml[data-theme=\"hell\"] .gw-t{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .gw-sub{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .gw-dots i{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .gw-haken{stroke:#15803d}\nhtml[data-theme=\"hell\"] .g-load{background:radial-gradient(70% 45% at 50% 40%,rgba(47,107,255,.26),transparent 70%),var(--surface)}\nhtml[data-theme=\"hell\"] #svUpdateHinweis{background:var(--surface);box-shadow:0 2px 12px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] #gload{background:var(--surface)}\nhtml[data-theme=\"hell\"] #gload .gl-name{color:var(--ink)}\nhtml[data-theme=\"hell\"] .gl-name b span{color:#b4500e}\nhtml[data-theme=\"hell\"] #gload .bar{background:rgba(40,48,72,0.142)}\nhtml[data-theme=\"hell\"] #gload p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kand-in{border:1px solid rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .kbtn{border:1px solid rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .kbtn-warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .kbtn-go{color:#15803d}\nhtml[data-theme=\"hell\"] .kx:hover{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kaddres{border:1px solid rgba(40,48,72,0.154);box-shadow:0 14px 34px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kmsg{color:#b4500e}\nhtml[data-theme=\"hell\"] .ktoast{background:var(--surface);border:1px solid rgba(40,48,72,0.154);box-shadow:0 12px 32px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .ktoast button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .homekand{background:linear-gradient(135deg,rgba(37,99,235,.14),var(--surface) 60%) !important}\nhtml[data-theme=\"hell\"] #mvpCard input.mvin{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] #mvpCard select, html[data-theme=\"hell\"] #mvpCard input[type=date]{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] #mvpCard .up{color:#15803d}\nhtml[data-theme=\"hell\"] #mvpCard .dn{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.ok{color:#15803d}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.thin{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.off{color:#b42318}\nhtml[data-theme=\"hell\"] .sf-scene::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 35%,rgba(40,48,72,0.041) 64%,transparent 90%)}\nhtml[data-theme=\"hell\"] .sf-auftakt .sf-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sf-auftakt::before{background:linear-gradient(90deg,var(--surface) 0%,rgba(255,253,249,0.72) 34%,rgba(40,48,72,0.019) 62%,transparent 82%),linear-gradient(0deg,rgba(40,48,72,0.063),transparent 45%)}\nhtml[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(90deg,var(--surface) 12%,var(--surface) 30%,var(--surface) 40%,rgba(40,48,72,0.029) 62%,transparent 84%)}\nhtml[data-theme=\"hell\"] .sf-studio .sf-media{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sf-studio::before{background:linear-gradient(106deg,var(--surface) 0 39.5%,#0e4678 39.55% 39.85%,transparent 39.9%),radial-gradient(ellipse at 77% 85%,#286f8b54,transparent 53%)}\nhtml[data-theme=\"hell\"] .sf-spieltag::before{background:linear-gradient(90deg,var(--surface) 8%,var(--surface) 37%,rgba(255,253,249,0.81) 46%,rgba(40,48,72,0.012) 68%),linear-gradient(0deg,rgba(255,253,249,0.70),transparent 45%)}\nhtml[data-theme=\"hell\"] .sf-serie::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 43%,rgba(40,48,72,0.062) 77%,rgba(255,253,249,0.65))}\nhtml[data-theme=\"hell\"] .sf-post{box-shadow:0 16px 44px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .sf-postschrift{background:linear-gradient(transparent,var(--surface) 77%)}\nhtml[data-theme=\"hell\"] .sf-brief::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 43%,rgba(40,48,72,0.03) 80%),linear-gradient(0deg,rgba(255,253,249,0.67),transparent 65%)}\nhtml[data-theme=\"hell\"] .sf-signatur{color:#b4500e}\nhtml[data-theme=\"hell\"] .sf-nav.ed-nav{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sf-nav .ed-controls button{color:var(--ink)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-serie::before{background:linear-gradient(0deg,var(--surface) 8%,var(--surface) 47%,rgba(40,48,72,0.05))}}\nhtml[data-theme=\"hell\"] .sf-taktik{color:#b4500e;filter:drop-shadow(0 2px 4px rgba(60,45,20,0.28))}\nhtml[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(108deg,var(--surface) 0%,var(--surface) 32%,#0e58af 32.15%,#0e58af 33.1%,#12498394 33.2%,rgba(40,48,72,0.048) 45%,transparent 64%)}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik{filter:drop-shadow(0 2px 3px rgba(60,45,20,0.28)) drop-shadow(0 0 1px rgba(60,45,20,0.28))}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik path[stroke-dasharray]{stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik path:last-child{fill:#b4500e;stroke:#b4500e}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-auftakt::before{background:linear-gradient(0deg,var(--surface) 3%,var(--surface) 21%,rgba(255,253,249,0.72) 41%,rgba(40,48,72,0.019) 67%,transparent 84%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(165deg,transparent 0 36%,#2c87d8 36.15% 37%,#123b71 37.15%,var(--surface) 81%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-spieltag::before{background:linear-gradient(0deg,var(--surface) 34%,var(--surface) 44%,rgba(40,48,72,0.005) 67%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-brief::before{background:linear-gradient(0deg,var(--surface) 2%,var(--surface) 30%,rgba(255,253,249,0.71) 58%,rgba(40,48,72,0.009) 85%)}}\nhtml[data-theme=\"hell\"] .a-text{color:var(--ink)}\nhtml[data-theme=\"hell\"] .a-satz{color:var(--ink)}\nhtml[data-theme=\"hell\"] .anlass .ja-was{color:var(--ink)}\nhtml[data-theme=\"hell\"] .a-frage textarea{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .a-fehler{color:#b4500e}\nhtml[data-theme=\"hell\"] .sz-ehrung .m-bsp, html[data-theme=\"hell\"] .sz-app .m-bsp{color:rgba(27,34,53,0.70)}\nhtml[data-theme=\"hell\"] .sz-app{background:linear-gradient(160deg,var(--surface),var(--surface) 75%)}\nhtml[data-theme=\"hell\"] .m-ziel i{background:rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .m-rang u{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .post{background:linear-gradient(150deg,var(--surface) 0 58%,var(--surface) 58%);box-shadow:0 2cqw 4cqw -2cqw rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .p-text u, html[data-theme=\"hell\"] .seite u{background:rgba(40,48,72,0.024)}\nhtml[data-theme=\"hell\"] .seite{box-shadow:0 2cqw 4cqw -2cqw rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .seite small{color:var(--ink3)}\nhtml[data-theme=\"hell\"] .e-in .lg{filter:drop-shadow(0 .6cqw 2cqw rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .ed-abbildung figcaption{background:rgba(255,253,249,0.73);color:var(--ink)}\nhtml[data-theme=\"hell\"] .ed-mitbild .ed-folio{color:var(--ink);text-shadow:0 1px 4px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .ed-titel.ed-mitbild .ed-abbildung::after{background:linear-gradient(90deg,var(--surface),rgba(40,48,72,0.072) 54%,transparent),linear-gradient(0deg,rgba(255,253,249,0.50),transparent 65%)}\nhtml[data-theme=\"hell\"] .ed-bande .ed-abbildung{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ed-nav{background:var(--surface);border-top:1px solid rgba(40,48,72,0.207)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .ed-titel.ed-mitbild .ed-abbildung::after{background:linear-gradient(0deg,var(--surface) 1%,var(--surface) 40%,rgba(40,48,72,0.05) 85%)}}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-slide{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-inhalt h2 em{color:#b4500e}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-titel .ed-abbildung::after{background:linear-gradient(90deg,var(--surface),rgba(255,253,249,0.62) 52%,rgba(40,48,72,0.008))}\nhtml[data-theme=\"hell\"] .ed-wege button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ed-wege button span{color:#b4500e}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .ed-vereinsreise .ed-titel .ed-abbildung::after{background:linear-gradient(0deg,var(--surface) 3%,var(--surface) 33%,rgba(40,48,72,0.015) 85%)}}\nhtml[data-theme=\"hell\"] .ed-vereinsheft :focus-visible{outline-color:#b4500e}\nhtml[data-theme=\"hell\"] .ed-vereinsheft .heft-studio.ed-mitbild{background:var(--surface)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .heft-studio .ed-bild{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .bz-rahmen{box-shadow:0 0 0 100vmax rgba(60,45,20,0.154)}\nhtml[data-theme=\"hell\"] .bd-bearbeiten{box-shadow:0 3px 14px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] .bd-kundenfreigabe input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bd-partner-dialog{background:rgba(255,253,249,0.70)}\nhtml[data-theme=\"hell\"] .bd-partner-dialog>section{box-shadow:0 24px 90px rgba(60,45,20,0.132)}\nhtml[data-theme=\"hell\"] .bd-motive button{border:1px solid rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .bd-motive button[aria-pressed=\"true\"]{border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bd-bb-farben button::before{box-shadow:inset 0 0 0 1px rgba(60,45,20,0.047)}\nhtml[data-theme=\"hell\"] .bw{box-shadow:0 24px 90px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .bw::backdrop{background:rgba(255,253,249,0.79)}\nhtml[data-theme=\"hell\"] .bw button:focus-visible, html[data-theme=\"hell\"] .bw input:focus-visible, html[data-theme=\"hell\"] .bw select:focus-visible{outline:3px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-mini i.top{border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-mini i.mitte{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bw-bildhinweis{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .bw input[type=range]{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bw-liste button[aria-pressed=true]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-merken input[type=checkbox]{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bw-haupt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .av-wahl button[aria-pressed=true]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bw-schatten{background:rgba(255,253,249,0.79)}\nhtml[data-theme=\"hell\"] .bw-ansicht button[aria-pressed=true]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-bildgross{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .pa-felder select{background:var(--surface)}\nhtml[data-theme=\"hell\"]{--navy:var(--surface);--weich:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] a{color:#b4500e}\nhtml[data-theme=\"hell\"] .kb-bg-holz::after{background:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .kb-bg-bank::after{background:rgba(40,48,72,0.057)}\nhtml[data-theme=\"hell\"] .kb-vignette{background:radial-gradient(120% 90% at 50% 40%,transparent 45%,rgba(255,253,249,0.78))}\nhtml[data-theme=\"hell\"] .kb-fluegel{background:linear-gradient(180deg,rgba(40,48,72,0.055),transparent 22%,rgba(40,48,72,0.037)),repeating-linear-gradient(90deg,rgba(40,48,72,0.02) 0 2px,transparent 2px 7px),linear-gradient(90deg,#1b3a34,#244a42 50%,var(--surface));box-shadow:inset 0 0 0 10px rgba(60,45,20,0.077),inset 0 0 90px rgba(60,45,20,0.193)}\nhtml[data-theme=\"hell\"] .kb-fluegel::after{box-shadow:inset 0 0 0 2px rgba(60,45,20,0.122),inset 0 0 0 4px rgba(255,255,255,0.12)}\nhtml[data-theme=\"hell\"] .kb-niet{background:radial-gradient(circle at 35% 30%,#9fb3ad,var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .kb-griff{background:linear-gradient(90deg,#8d9a97,#d8dfdc 45%,var(--surface2));box-shadow:3px 6px 14px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .kb-tuer-inhalt{background:radial-gradient(closest-side,rgba(255,253,249,0.72),rgba(40,48,72,0.06) 70%,transparent)}\nhtml[data-theme=\"hell\"] .kb-schild{box-shadow:0 14px 30px rgba(60,45,20,0.193),inset 0 -3px 0 rgba(60,45,20,0.042)}\nhtml[data-theme=\"hell\"] .kb-tuer-titel{text-shadow:0 6px 30px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .kb-kopf{background:linear-gradient(180deg,var(--surface),transparent)}\nhtml[data-theme=\"hell\"] .kb-fort{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .kb-spind-innen{box-shadow:0 30px 60px rgba(60,45,20,0.245),inset 0 0 0 9px #6a4521,inset 0 0 0 11px rgba(60,45,20,0.122),inset 0 40px 60px rgba(60,45,20,0.158),inset 0 -50px 70px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .kb-tape{box-shadow:0 4px 10px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .kb-haken{background:linear-gradient(90deg,var(--surface2),#ddd,var(--surface2))}\nhtml[data-theme=\"hell\"] .kb-trikot{filter:drop-shadow(0 16px 18px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .kb-rname{color:var(--ink);text-shadow:0 1px 0 rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .kb-groesse{box-shadow:0 5px 10px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .kb-h{text-shadow:0 6px 26px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .kb-leise{color:rgba(27,34,53,0.73)}\nhtml[data-theme=\"hell\"] .kb-feld input{border:1.5px solid rgba(40,48,72,0.275);background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .kb-feld input::placeholder{color:rgba(27,34,53,0.45)}\nhtml[data-theme=\"hell\"] .kb-chip{border:1.5px solid rgba(40,48,72,0.286);background:rgba(255,253,249,0.65)}\nhtml[data-theme=\"hell\"] .kb-zurueck, html[data-theme=\"hell\"] .kb-zweit{border:1.5px solid rgba(40,48,72,0.308);background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .kb-rechner, html[data-theme=\"hell\"] .kb-mehr{border:1px solid rgba(40,48,72,0.22);background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .kb-rechner summary, html[data-theme=\"hell\"] .kb-mehr summary, html[data-theme=\"hell\"] #transfer summary{color:#b4500e}\nhtml[data-theme=\"hell\"] .kb-rechner-erg{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kb-liste{background:rgba(255,253,249,0.70);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] #fehler{color:#b42318}\nhtml[data-theme=\"hell\"] #warten, html[data-theme=\"hell\"] #installation, html[data-theme=\"hell\"] #vergessen, html[data-theme=\"hell\"] #zugang, html[data-theme=\"hell\"] #leitung{background:rgba(255,253,249,0.82);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] .karte, html[data-theme=\"hell\"] .kb-karte{background:rgba(40,48,72,0.066);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] #aktualisieren{background:rgba(40,48,72,0.11);border:1px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] small{color:rgba(27,34,53,0.75)}\nhtml[data-theme=\"hell\"] .da-dialog{background:var(--surface);box-shadow:0 18px 65px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .da-dialog::backdrop{background:rgba(255,253,249,0.78)}\nhtml[data-theme=\"hell\"] .da-kopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .da-close, html[data-theme=\"hell\"] .da-link, html[data-theme=\"hell\"] .da-haupt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-inhalt h1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-meta, html[data-theme=\"hell\"] .da-hinweis, html[data-theme=\"hell\"] .da-summe{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-summe{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-leistung summary{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-preis{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-details{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-motiv{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-motiv figcaption{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-motiv figcaption span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-form label{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-buehne{background:linear-gradient(165deg,var(--surface) 0%,var(--surface) 55%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] .da-pk-rubrik{color:#b4500e}\nhtml[data-theme=\"hell\"] .da-pk-name{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-zahl{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-einheit{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-drin h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-punkte li{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-wofuer h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-wofuer p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-vergleich{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-vergleich b{color:#b4500e}\nhtml[data-theme=\"hell\"] .da-vergleich span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-mit-rasen{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-rasen::after{background:linear-gradient(180deg,rgba(255,253,249,0.58) 0%,rgba(255,253,249,0.66) 40%,rgba(40,48,72,0.018) 78%,rgba(40,48,72,0.045) 100%)}\nhtml[data-theme=\"hell\"] .da-mit-rasen .da-zahl, html[data-theme=\"hell\"] .da-mit-rasen .da-pk-name{text-shadow:0 2px 18px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .da-mit-rasen .da-einheit{color:var(--ink);text-shadow:0 1px 10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .da-marke{box-shadow:0 6px 22px rgba(60,45,20,0.098)}\nhtml[data-theme=\"hell\"] .da-marke.da-dunkel{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-szene{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-szene::after{background:linear-gradient(180deg,transparent 62%,rgba(255,253,249,0.50) 100%)}\nhtml[data-theme=\"hell\"] .da-szene figcaption{color:rgba(27,34,53,0.93)}\nhtml[data-theme=\"hell\"] .da-gruss{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-buehne::after{background:linear-gradient(105deg,transparent 38%,rgba(40,48,72,0.176) 50%,transparent 62%)}\nhtml[data-theme=\"hell\"] .pd-share-backdrop{background:rgba(255,253,249,0.68)}\nhtml[data-theme=\"hell\"] .pd-share-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pd-share-follow .pd-share-primary{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .pd-share-consent{box-shadow:0 4px 24px rgba(60,45,20,0.052)}\nhtml[data-theme=\"hell\"] .pd-share-consent [data-consent=\"ja\"]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .pvm-wahl input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt{background:var(--surface)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt::backdrop{background:rgba(255,253,249,0.73)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt [data-info]{color:var(--ink)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt button{background:var(--surface)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt label, html[data-theme=\"hell\"] #vereinswerkstatt summary{color:var(--ink)}\nhtml[data-theme=\"hell\"]{--nacht:var(--surface);--tief:var(--surface);--navy:var(--surface)}\nhtml[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(90deg,var(--surface) 0%,rgba(255,253,249,0.74) 46%,rgba(40,48,72,0.011) 100%),linear-gradient(0deg,var(--surface) 0%,transparent 72%)}\nhtml[data-theme=\"hell\"] .foto-karte{box-shadow:0 28px 64px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .start-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .film-knopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"worum\"]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 28%,rgba(40,48,72,0.014) 78%),linear-gradient(0deg,rgba(255,253,249,0.80),transparent 50%)}\nhtml[data-theme=\"hell\"] .sa{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sa[aria-pressed=\"true\"] em{color:#b4500e}\nhtml[data-theme=\"hell\"] .bk{border:1px solid rgba(40,48,72,0.276);box-shadow:0 12px 30px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .bk::before{background:linear-gradient(180deg,rgba(40,48,72,0.009) 0,rgba(255,253,249,0.72) 28%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] .bk[aria-pressed=\"true\"]{box-shadow:inset 0 0 0 2px #ffad6d,0 12px 30px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .bk b small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz.sz-bande{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spieltag-karte{box-shadow:inset 0 0 0 1px rgba(60,45,20,0.043)}\nhtml[data-theme=\"hell\"] .spieltag-kopf{border-bottom:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .spieltag-fuss{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-wand{box-shadow:inset 0 1px 12px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .kacheln>i{background:rgba(40,48,72,0.005);box-shadow:inset 0 1px rgba(255,255,255,1.00)}\nhtml[data-theme=\"hell\"] .kacheln .ich{border:1px solid rgba(40,48,72,0.12);box-shadow:0 4px 12px rgba(60,45,20,0.036)}\nhtml[data-theme=\"hell\"] .stf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"ja\"] .anstoss button{box-shadow:0 8px 24px rgba(60,45,20,0.093)}\nhtml[data-theme=\"hell\"] #film[data-s=\"ja\"] .schleier{background:rgba(255,253,249,0.80)}\n@media(min-width:860px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"] .sz-bild{background:var(--surface)}}\n@media(min-width:860px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 34%,rgba(255,253,249,0.50) 48%,transparent 65%),linear-gradient(0deg,rgba(255,253,249,0.70),transparent 30%)}}\n@media(max-width:859px){html[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.50) 0%,rgba(255,253,249,0.56) 27%,var(--surface) 62%,var(--surface) 100%)}}\n@media(max-width:859px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(180deg,rgba(40,48,72,0.019) 0%,rgba(40,48,72,0.024) 27%,var(--surface) 50%,var(--surface) 92%)}}\n@media(max-height:500px) and (min-aspect-ratio:1/1){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0 40%,rgba(255,253,249,0.50) 55%,transparent)}}\nhtml[data-theme=\"hell\"] .sz-bild .motiv-credit{background:rgba(255,253,249,0.80)}\nhtml[data-theme=\"hell\"] .sz.sz-trikot{background-color:var(--surface);background-image:linear-gradient(90deg, var(--surface) 0, #27334e 3%, transparent 7% 93%, #26314b 97%, var(--surface) 100%),\n    linear-gradient(180deg, rgb(246 230 204 / .13), transparent 27%, transparent 84%, rgb(0 0 0 / .38)),\n    var(--schrank-rueckwand),\n    repeating-linear-gradient(91deg, rgb(31 23 17 / .18) 0 1px, transparent 1px 11px, rgb(177 138 96 / .05) 11px 13px, transparent 13px 23px),\n    linear-gradient(90deg, var(--surface), var(--surface2) 20%, var(--surface) 56%, var(--surface) 82%, var(--surface))}\nhtml[data-theme=\"hell\"] .sz.sz-trikot::before{border:10px solid rgba(40,48,72,0.30);border-bottom-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-name.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-name.trikot-nah .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-platzhalter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-gesamt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-ansichten button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .wimpel::after{background:linear-gradient(140deg, #e3dbc4, var(--surface2) 60%, var(--surface))}\nhtml[data-theme=\"hell\"] .wimpel .stange{background:linear-gradient(180deg, #d9ded7, #939e9f 37%, #c0c6bd 53%, var(--surface2))}\nhtml[data-theme=\"hell\"] .wimpel .tuch{background-image:linear-gradient(100deg, rgb(0 0 0 / .22), transparent 24%, rgb(255 255 255 / .045) 42%, rgb(0 0 0 / .09) 62%, transparent 82%, rgb(0 0 0 / .22)),\n    repeating-linear-gradient(0deg, rgb(255 255 255 / .045) 0 .6px, transparent .6px 2px),\n    repeating-linear-gradient(90deg, rgb(0 0 0 / .1) 0 .7px, transparent .7px 2.5px),\n    linear-gradient(90deg, var(--surface), #29396e 38%, #21305d 72%, var(--surface))}\nhtml[data-theme=\"hell\"] .wimpel small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz.sz-durch{box-shadow:inset 0 0 0 8px rgba(60,45,20,0.28), inset 0 0 0 9px #9a9c97}\nhtml[data-theme=\"hell\"] .tk, html[data-theme=\"hell\"] .bon{box-shadow:0 1px 0 rgba(255,255,255,1.00), 0 3px 0 #a9a499, 0 18px 28px -12px rgb(0 0 0 / .6)}\nhtml[data-theme=\"hell\"] .brett{border-block:1px solid rgba(40,48,72,0.30);background-color:var(--surface);background-image:repeating-linear-gradient(0deg, rgb(255 255 255 / .02) 0 1px, transparent 1px 4px),\n    repeating-linear-gradient(90deg, rgb(0 0 0 / .14) 0 1px, transparent 1px 5px),\n    linear-gradient(100deg, var(--surface), var(--surface) 48%, var(--surface))}\nhtml[data-theme=\"hell\"] .brett .zt{box-shadow:0 1px 0 rgba(255,255,255,1.00), 0 3px 0 #bbb3a3, 2px 13px 14px -6px rgb(0 0 0 / .6)}\nhtml[data-theme=\"hell\"] .brett .zt .bild.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .brett .zt .bild.trikot-nah .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"]{--nacht:var(--surface);--tief:var(--surface);--navy:var(--surface);--tinte:var(--surface);--linie:rgba(40,48,72,0.286)}\nhtml[data-theme=\"hell\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.70) 0,rgba(40,48,72,0.045) 28%,rgba(255,253,249,0.66) 62%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.55) 0,rgba(40,48,72,0.007) 26%,rgba(255,253,249,0.50) 56%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] #film[data-dicht=\"1\"] .schleier{background:linear-gradient(180deg,var(--surface),rgba(255,253,249,0.84) 40%,var(--surface))}\nhtml[data-theme=\"hell\"] .balken{background:var(--surface)}\nhtml[data-theme=\"hell\"] #film.abpfiff::after{background:var(--surface)}\nhtml[data-theme=\"hell\"] #intro{background:var(--surface)}\nhtml[data-theme=\"hell\"] #intro .lampe{background:var(--surface);box-shadow:inset 0 0 0 2px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .route .weg{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .route .weg u{background:radial-gradient(circle at 35% 35%,#fff,#cfd6ea 60%,var(--surface2));box-shadow:0 0 12px rgba(255,255,255,1.00)}\nhtml[data-theme=\"hell\"] .unter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zeile.leise{color:var(--ink)}\nhtml[data-theme=\"hell\"] .lob p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .start-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .feld input::placeholder{color:rgba(27,34,53,0.77)}\nhtml[data-theme=\"hell\"] .start-m{color:var(--ink)}\nhtml[data-theme=\"hell\"] .foto-karte{box-shadow:0 30px 60px -18px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .foto-karte::before{box-shadow:0 2px 6px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .sa{-webkit-text-stroke:1.5px rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .bk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bk::before{background:linear-gradient(180deg,rgba(40,48,72,0.007) 15%,var(--surface) 90%)}\nhtml[data-theme=\"hell\"] .bk b small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .rahmen{background:var(--surface);box-shadow:0 40px 80px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .reise-bande-bearbeiten{box-shadow:0 3px 14px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] .trikot-name.mk img{filter:drop-shadow(0 1px 1px rgba(60,45,20,0.175))}\nhtml[data-theme=\"hell\"] .trikot-name.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-platzhalter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-name .passt{color:var(--ink);text-shadow:0 1px 1px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .sz-durch{background:radial-gradient(120% 90% at 50% 0,var(--surface),var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .led{background:var(--surface)}\nhtml[data-theme=\"hell\"] .kacheln i{border:1px dashed rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .kacheln .ich{box-shadow:0 10px 24px -10px rgba(60,45,20,0.21),0 0 0 3px var(--or)}\nhtml[data-theme=\"hell\"] .kacheln.heft i{background:rgba(40,48,72,0.019)}\nhtml[data-theme=\"hell\"] .zf p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wofuer{color:var(--ink)}\nhtml[data-theme=\"hell\"] .und input::placeholder{color:rgba(27,34,53,0.55)}\nhtml[data-theme=\"hell\"] .stf{border-top:1.5px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .fz .hand{color:var(--ink)}\nhtml[data-theme=\"hell\"] .takte i{background:rgba(40,48,72,0.275)}\nhtml[data-theme=\"hell\"] .stf.s3[aria-pressed=\"true\"]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .gehoert q{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wimpel .tuch{background:repeating-linear-gradient(90deg,var(--surface) 0 25%,#27358a 25% 50%);filter:drop-shadow(0 18px 20px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .wimpel .stange{box-shadow:0 4px 8px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .wimpel b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wimpel-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .tk{box-shadow:0 30px 60px -24px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .tk::before, html[data-theme=\"hell\"] .tk::after{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tk-p1896 .tk-kopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .platz-k{background:linear-gradient(transparent,var(--surface) 34%)}\nhtml[data-theme=\"hell\"] .zt{box-shadow:0 24px 40px -20px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .zt .bild .bn .passt{color:var(--ink);text-shadow:0 2px 10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .zt.drin::after{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sw i{background:rgba(40,48,72,0.275)}\nhtml[data-theme=\"hell\"] .wissen{color:var(--ink)}\nhtml[data-theme=\"hell\"] .bon{box-shadow:0 40px 60px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .bon .stempel{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .br-a p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ja-in h2{text-shadow:0 10px 60px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .ja-in .unter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .final .hand{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zettel{box-shadow:0 40px 60px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .duell{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fragen{box-shadow:0 -30px 60px -10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .regie{box-shadow:0 30px 50px -18px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .regie-konditionen{border:1px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #reiseTeilen{background:var(--surface);border:1px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .knopf::after{background:linear-gradient(100deg,transparent,rgba(40,48,72,0.5),transparent)}\n@media(hover:hover){html[data-theme=\"hell\"] .bk:hover{box-shadow:0 24px 34px -18px rgba(60,45,20,0.28),0 0 0 2px var(--hb)}}\n@media(hover:hover){html[data-theme=\"hell\"] .bk[aria-pressed=\"true\"]:hover{box-shadow:0 24px 34px -18px rgba(60,45,20,0.28),0 0 0 3px var(--or)}}\n@media(hover:hover){html[data-theme=\"hell\"] .stf:hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .stf.s3[aria-pressed=\"true\"]:hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .knopf.dunkel:not([disabled]):hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .zeile.leise:hover{color:var(--ink)}}\n@media(hover:hover){html[data-theme=\"hell\"] .lz button:not([aria-pressed=\"true\"]):hover{background:rgba(40,48,72,0.132)}}\n@media(hover:hover){html[data-theme=\"hell\"] .sw:hover i{background:rgba(40,48,72,0.44)}}\nhtml[data-theme=\"hell\"] .zt .ib{color:var(--ink);background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .info-in{color:var(--ink)}\nhtml[data-theme=\"hell\"] .info-in .i-l{color:var(--ink)}\nhtml[data-theme=\"hell\"] .reise-bande-motive button{border:1px solid rgba(52,62,92,0.5);background:var(--surface)}\nhtml[data-theme=\"hell\"] .kleidung-wahl button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .anzug-buehne .trikot-seite{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zt.anzug-angebot .anzug-dazu{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot.keine-aermel:after{background:var(--surface)}\nhtml[data-theme=\"hell\"] .reise-bb-farben button{border:1px solid rgba(52,62,92,0.5);background:var(--surface)}\nhtml[data-theme=\"hell\"] .reise-bb-farben p{color:var(--ink)}\nhtml[data-theme=\"hell\"] #uebersichtB{background:var(--surface);border:1px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe{scrollbar-color:#7896bf rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe::-webkit-scrollbar-track{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe::-webkit-scrollbar-thumb{background:var(--surface2);border:2px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sh-pill.gr{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .sh-zahlen div{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sh-logo{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .shp-dop{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .shp-s i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .shp-s u{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .shp-s.ti{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .shp-s.ti b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .shp-s.ti i{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .shp-h.leer{color:var(--ink3)}\nhtml[data-theme=\"hell\"] .shp-geist{box-shadow:0 22px 40px -12px rgba(60,45,20,0.193)}\nhtml[data-theme=\"hell\"] .hv-nav{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .hv-buch{filter:drop-shadow(0 18px 30px rgba(60,45,20,0.158))}\nhtml[data-theme=\"hell\"] .hv-seite.li::after{background:linear-gradient(to right,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hv-buch:not(.einzel) .hv-seite.re::after{background:linear-gradient(to left,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hv-ch.ti{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] button.hv-hz:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .hv-ki{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-trkopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-trkopf p{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #hzTrainer h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-teamwahl button{color:var(--ink)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-teamwahl [aria-pressed=\"false\"]{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #fiHome.fi-karte{background:linear-gradient(115deg,#07382f,var(--surface))}\nhtml[data-theme=\"hell\"] #panel-home #fiHome .fi-tag{color:#15803d}\nhtml[data-theme=\"hell\"] #panel-home #fiHome h3{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #fiHome p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zh-z{background:rgba(52,62,92,0.092);border:1px solid rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .zh-haken{stroke:#15803d}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov .fut-form.f-hoch{color:#15803d}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov .fut-form.f-runter{color:#b42318}\nhtml[data-theme=\"hell\"] .s118-t em.leer{color:var(--ink3)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .s120-tabs button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .r122-m.r122-termin{color:#b4500e}\nhtml[data-theme=\"hell\"] .vt-pdf svg{color:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei rect{fill:var(--ink)}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.vorgemerkt rect{fill:var(--ink);stroke:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.mitte rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.an rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .b27-ml{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .b27-bande{border:1.5px solid rgba(40,48,72,0.30);box-shadow:0 6px 14px -8px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .b27-band i{border:1.5px dashed rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .b27-band i.fest{background:var(--surface);border:1.5px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #sgWrap .sg-speicher [data-art=\"fehler\"], html[data-theme=\"hell\"] #sgWrap .sg-speicher [data-art=\"konflikt\"]{color:#b4500e}\nhtml[data-theme=\"hell\"] .bn-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pd130-wahl button.an{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pd130-marine>div{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pd130 input[type=file]::file-selector-button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pk132-hintergrund{background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .pk132{box-shadow:0 16px 60px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .pk132-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk132 #pk132Speichern{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .zu-hk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .drp-lauf.drp-vorbei{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drp-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .drp-z{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .drp-z:hover{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drp-z.drp-neu .drp-st{color:#8a5a00}\nhtml[data-theme=\"hell\"] .drp-zeit{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .ba-sichten{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-k{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-b{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ba-det-bild{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ba-lk{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-a5{box-shadow:0 1px 2px rgba(60,45,20,0.063),0 8px 22px rgba(60,45,20,0.056)}\nhtml[data-theme=\"hell\"] .hn-a-x{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .hn-a-nav{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hn-a-seite.li .hn-a-blatt::after{background:linear-gradient(to right,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hn-a-buch:not(.einzel) .hn-a-seite.re .hn-a-blatt::after{background:linear-gradient(to left,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hn-a-was, html[data-theme=\"hell\"] .hn-a-hin{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .hn-a-hin{color:#b4500e}\nhtml[data-theme=\"hell\"] .hn-a-ch{border:1px solid rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .hn-a-hinw{background:rgba(52,62,92,0.115)}\n@media (hover:hover) and (pointer:fine){html[data-theme=\"hell\"] .hn-a-nav:not(:disabled):hover{background:rgba(52,62,92,0.276)}}\nhtml[data-theme=\"hell\"] .drz-modus.drz-zu{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drz-n{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .drz-z{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .drz-marken i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"]{--jwn:var(--surface);--jwn2:var(--surface)}\nhtml[data-theme=\"hell\"] .svt-erg{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .r-s{color:#15803d}\nhtml[data-theme=\"hell\"] .r-u{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .r-n{color:#b42318}\nhtml[data-theme=\"hell\"] .fi-tag{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-auge{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-block h4 b{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-hl{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-pk em{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-termin{background:rgba(40,48,72,0.012);border-left:4px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .fi-zust{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-info summary{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-paare li::before{color:#b4500e}\nhtml[data-theme=\"hell\"] .ds156-f{color:#b42318}\nhtml[data-theme=\"hell\"] .hub-in .mn31-sw{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .mn31-r{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .mn31-gr.bad .gm50-t small{color:#b42318}\nhtml[data-theme=\"hell\"] .mn31-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sb31-ev{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .mn31-eye{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .gres .su31 .su31-nr{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gres .su31 .su31-nr.t{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .sv32.fertig .sv32-go{color:#15803d !important}\nhtml[data-theme=\"hell\"] .sv32-st.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sv32-st.warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .og-mein{color:#15803d}\nhtml[data-theme=\"hell\"] .og-haken svg{stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .og-p.done .og-pt b{text-decoration-color:var(--ink2)}\nhtml[data-theme=\"hell\"] .og-uhr.ueber{color:#8a5a00}\nhtml[data-theme=\"hell\"] .og-wer.ich{color:#15803d}\nhtml[data-theme=\"hell\"] .og-ev{color:#15803d !important}\nhtml[data-theme=\"hell\"] .og-m.ich b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .og-wahl{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .og-shn.ich{color:#15803d}\nhtml[data-theme=\"hell\"] .og-fz b{color:#b4500e}\nhtml[data-theme=\"hell\"] .ps-bild{box-shadow:0 6px 18px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .ptr{box-shadow:0 8px 24px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] #appUpd[role=\"status\"]{background:var(--surface) !important;box-shadow:0 2px 9px rgba(60,45,20,0.052) !important}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-erneuern b{color:#b4500e}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-gut b{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-unklar b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd-bild{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bd-z.z-gut{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-z.z-erneuern{color:#b4500e}\nhtml[data-theme=\"hell\"] .bd-p.p-ja{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-p.p-unklar{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd-p.p-nein{color:#b42318}\nhtml[data-theme=\"hell\"] .bd-gross{background:var(--surface)}\nhtml[data-theme=\"hell\"] .hp-link{color:#15803d}\nhtml[data-theme=\"hell\"] .hp-br small.hp-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .side .snav::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.322)}\n@media (max-width:760px){html[data-theme=\"hell\"] .hubbar.sv40-r:after{background:linear-gradient(90deg,transparent,var(--surface))}}\nhtml[data-theme=\"hell\"] .sv40-tnav button{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .sv40-next tbody tr:hover td{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sv40-hr{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sv40-skala div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] #sv68off{background:var(--surface);color:#8a5a00}\nhtml[data-theme=\"hell\"] .hf-filter button.on i{color:var(--ink) !important}\nhtml[data-theme=\"hell\"] .spt-kopf h2 span{background:linear-gradient(90deg,#1d4ed8 0%,#1d4ed8 45%,#1d4ed8 100%);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-wer{background:rgba(40,48,72,0.066);border:1px solid rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-mic{border:1px solid rgba(40,48,72,0.242);box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 18px 40px -12px rgba(59,123,255,.7),0 2px 6px -2px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .spt-puls{border:3px solid rgba(40,48,72,0)}\nhtml[data-theme=\"hell\"] .spt-mic-karte.an .spt-mic{box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 18px 44px -10px rgba(224,36,94,.75)}\nhtml[data-theme=\"hell\"] .spt-live{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-tipp textarea{border:1px solid rgba(40,48,72,0.154);background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .spt-av{box-shadow:inset 0 1px 0 rgba(255,255,255,0.90)}\nhtml[data-theme=\"hell\"] .spt-z{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.099)}\nhtml[data-theme=\"hell\"] .spt-zi{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-liste h4 em, html[data-theme=\"hell\"] .spt-wt h4 em{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-p{border:1px solid rgba(40,48,72,0.099);background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-kreis{border:2.5px solid rgba(40,48,72,0.385);color:var(--ink)}\nhtml[data-theme=\"hell\"] .spt-k{border-bottom:1px solid rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .spt-ueb textarea{border:1px solid rgba(40,48,72,0.154);background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .spt-zahlen div{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.099)}\nhtml[data-theme=\"hell\"] .spt-zahlen b{background:linear-gradient(90deg,var(--ink),#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-home-mic{border:1px solid rgba(40,48,72,0.22);box-shadow:inset 0 1px 0 rgba(255,255,255,0.90),0 12px 26px -10px rgba(59,123,255,.7)}\nhtml[data-theme=\"hell\"] .spt-stand b{background:linear-gradient(90deg,var(--ink),#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-bar{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .spt-iv{background:radial-gradient(400px 120px at 0% 0%,rgba(59,123,255,.25),transparent 70%),linear-gradient(160deg,rgba(40,48,72,0.088),rgba(40,48,72,0.022));box-shadow:inset 0 1px 0 rgba(255,255,255,0.30)}\nhtml[data-theme=\"hell\"] .spt-a{border:1px solid rgba(40,48,72,0.099);background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-a-ic{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .spt-a-dot{border:2px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] .spt-fr{background:linear-gradient(160deg,rgba(59,123,255,.12),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-fr svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spt-home-st{color:#15803d}\nhtml[data-theme=\"hell\"] .spt-mehr{border:1px dashed rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl-nav button i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .pl-h3 i, html[data-theme=\"hell\"] .pl-tk h3 i, html[data-theme=\"hell\"] .pl-gr h3 i, html[data-theme=\"hell\"] .pl-det summary i, html[data-theme=\"hell\"] .pl-komm h3 i, html[data-theme=\"hell\"] .pl-pa h3 i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .pl-chk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .pl-tag{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pl-tag.pj{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pl-tag.rd{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pl-tag.hp{color:#b4500e}\nhtml[data-theme=\"hell\"] .pl-det{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .pl-sp{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .s-idee .pl-sph b{color:#b4500e}\nhtml[data-theme=\"hell\"] .s-arbeit .pl-sph b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .s-wartet .pl-sph b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .s-erledigt .pl-sph b{color:#15803d}\nhtml[data-theme=\"hell\"] .pl-pst{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pl-bar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .pl-mini{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-ziel{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl-ziel-t em{color:#15803d}\nhtml[data-theme=\"hell\"] .pl-st button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-km1{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-vl button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl-vprev{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"]{--v1-niedrig:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .k1-pitch{border:2px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .k1-l{border:2px solid rgba(40,48,72,0.495)}\nhtml[data-theme=\"hell\"] .k1-slot{background:rgba(255,253,249,0.62);color:var(--ink)}\nhtml[data-theme=\"hell\"] .k1-slot.leer{background:rgba(40,48,72,0.132);border:2px dashed rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .k1-slot.kand{background:rgba(40,48,72,0.06)}\nhtml[data-theme=\"hell\"] .k1-slot.fix{box-shadow:0 0 0 2px rgba(255,255,255,1.00) inset}\nhtml[data-theme=\"hell\"] .i1-blatt{box-shadow:0 -12px 40px -16px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n2-heat-x{background:var(--surface);box-shadow:0 6px 20px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .o1-hk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .w5kreis{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .e5-bar{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .e5-r{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .e5-passt{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pd-kk{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pd-kk.eng b{color:#b4500e}\nhtml[data-theme=\"hell\"] .pd-a.antrag b{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-as.s-fehler{color:#b42318}\nhtml[data-theme=\"hell\"] .pd-as.s-versendet, html[data-theme=\"hell\"] .pd-as.s-uebernommen{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-emp{color:#b4500e}\nhtml[data-theme=\"hell\"] .pd-mehr[open]>div{box-shadow:0 14px 34px -14px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .sf-d input{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sf-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sf-t.gut b{color:#15803d}\nhtml[data-theme=\"hell\"] .sf-t.p b{color:#b4500e}\nhtml[data-theme=\"hell\"] .sf-bar{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .pk-buehne canvas{box-shadow:0 14px 40px rgba(60,45,20,0.098)}\nhtml[data-theme=\"hell\"] .pk-seg{background:rgba(40,48,72,0.009)}\nhtml[data-theme=\"hell\"] .pk-seg button.on{box-shadow:0 1px 3px rgba(60,45,20,0.049)}\nhtml[data-theme=\"hell\"] .pk-f input, html[data-theme=\"hell\"] .pk-f select, html[data-theme=\"hell\"] .pk-f textarea{border:1.5px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-ebenen{border:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-eb input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-box textarea{border:1.5px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-karte{border:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] #svnSperre{background:var(--surface)}\nhtml[data-theme=\"hell\"] .svn-sp{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svn-sp p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .btn.svn-rot{color:#b42318 !important}\nhtml[data-theme=\"hell\"] .pe-kpi.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-kpi.rot b{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-w{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-vs{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .pe-vst.v-verlaengert{color:#15803d}\nhtml[data-theme=\"hell\"] .pe-vst.v-ueberlegt{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-vst.v-beendet{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-sw3 span::after{box-shadow:0 1px 3px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .pe-auf.art-verlaengerung .pe-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-auf.art-zahlung .pe-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .pe-auf.art-laufzeit .pe-ic{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-auf.art-nachfassen .pe-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-steuer svg{color:#b4500e}\nhtml[data-theme=\"hell\"] .pt-steps li svg{color:#15803d}\nhtml[data-theme=\"hell\"] .pt-lg.dk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pt-lg.dk small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-seg button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pd-kk i{background:linear-gradient(90deg,var(--surface),#e8741f)}\nhtml[data-theme=\"hell\"] .pa-bk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pa-bx{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pa-blatt .sbact{background:linear-gradient(180deg,transparent,var(--surface) 26%)}\nhtml[data-theme=\"hell\"] .spo-akk{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .spo-gesucht{color:#b4500e}\nhtml[data-theme=\"hell\"] .spo-f2 button.on{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pd-such .spo-f2 button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pd-empf{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .spo-fk .spo-neu{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .spo-akte .spo-stbar button.on{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .spo-akte .spo-kont button.on{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spo-gz{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-auf.art-gegen .pe-ic{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .trh:not(.sf .trh) svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-link{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pd-ohne{background:rgba(52,62,92,0.184) !important}\nhtml[data-theme=\"hell\"] .pe-auf.art-gegen .pe-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-spaet>summary u{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-vst.v-wartet{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-ab{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-kpi.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-kpi.rot b{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-auf .pe-ic{color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-w{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-b{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-vst.v-ueberlegt{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-rot{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-bald{color:#b4500e}\nhtml[data-theme=\"hell\"] .tk-modus{background:var(--surface);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18)}\nhtml[data-theme=\"hell\"] .tk-modus button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-buehne{background:radial-gradient(120% 90% at 20% 0%,var(--surface) 0%,var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .tk-buehne canvas{box-shadow:0 18px 50px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .tk-art.on{background:var(--surface);box-shadow:0 8px 20px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .tk-hinweis{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-sp b em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-bild{background:radial-gradient(circle at 50% 30%,#1d3b86,var(--surface))}\nhtml[data-theme=\"hell\"] .tk-bild i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-foto{border:1.5px dashed rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .er-bg{background:var(--surface)}\nhtml[data-theme=\"hell\"] .er-bg span{background:linear-gradient(transparent,rgba(255,253,249,0.75));color:var(--ink)}\nhtml[data-theme=\"hell\"] .simp-v .simp-vh{box-shadow:0 1px 0 rgba(60,45,20,0.087),0 6px 18px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .hf-z.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] .hf-ok{color:#15803d !important}\nhtml[data-theme=\"hell\"] .hf-st.st-dabei{color:#15803d}\nhtml[data-theme=\"hell\"] .hf-st.st-unsicher, html[data-theme=\"hell\"] .hf-st.st-ohne{color:#b4500e}\nhtml[data-theme=\"hell\"] .hf-filter button.on i{color:rgba(27,34,53,0.95)}\nhtml[data-theme=\"hell\"] .vst-st.s-laeuft{color:#15803d}\nhtml[data-theme=\"hell\"] .vst-st.s-abgesagt{color:#b42318}\nhtml[data-theme=\"hell\"] .vst-hz.drin small{color:#15803d}\nhtml[data-theme=\"hell\"] .rm-st.s-umgesetzt{color:#15803d}\nhtml[data-theme=\"hell\"] .psk-b:hover{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"]{--prio-ir:var(--surface2)}\nhtml[data-theme=\"hell\"] .prio-seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .prio-seg button.on{box-shadow:0 1px 3px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .prio-qz input{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .prio-chip{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .prio-gr>h3 i, html[data-theme=\"hell\"] .prio-gr>summary i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .prio-chk i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .prio-stufen button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .prio-hz{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .prio-fab{box-shadow:0 8px 20px -6px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n77-menu{box-shadow:0 12px 32px -8px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n77-menu button:hover, html[data-theme=\"hell\"] .n77-menu button:focus-visible{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei rect{fill:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-s.reserviert rect{fill:var(--ink);stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-s.b-unklar rect{stroke:#8a5a00}\nhtml[data-theme=\"hell\"] .bp-s.an rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-zeig line{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-zeig circle{fill:#b4500e;stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-zeig text{fill:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-k{border-top:5px solid rgba(40,48,72,0.30) !important}\nhtml[data-theme=\"hell\"] .bp-foto img{box-shadow:0 0 0 1px rgba(60,45,20,0.042)}\nhtml[data-theme=\"hell\"] .bp-kz{background:rgba(40,48,72,0.007)}\nhtml[data-theme=\"hell\"] .bp-nl li{background:rgba(40,48,72,0.007)}\nhtml[data-theme=\"hell\"] .bp-vz i.fest{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bp-vz i.fest.ang{box-shadow:inset 0 0 0 1.5px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .svr-auf-b{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .s81-ev{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .ma-g{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .s83-z i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .kbmv .lnk:not(:disabled):hover{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hpl-frei{color:#b4500e}\nhtml[data-theme=\"hell\"] .hpl-mailst.warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .card p.hpl-sync.warn{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .hpl-tage button.on small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .brd-m .rot{color:#b42318}\nhtml[data-theme=\"hell\"] .brd-nie{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .brd-geist{box-shadow:0 12px 28px rgba(60,45,20,0.077)}\nhtml[data-theme=\"hell\"] .n88-fly{box-shadow:0 22px 50px -18px rgba(60,45,20,0.193),0 2px 8px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .n88-fx:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .n88-fl button:hover{background:rgba(52,62,92,0.115)}\n@media (min-width:1181px){html[data-theme=\"hell\"] .side .snav > .n88-pf:hover{background:rgba(52,62,92,0.138)}}\n@media (min-width:1181px){html[data-theme=\"hell\"] .side .snav > .n88-sub button:hover{background:rgba(52,62,92,0.092)}}\nhtml[data-theme=\"hell\"] .n88-dl button:active{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ev-ohne{background:radial-gradient(circle at 80% 10%,rgba(7,87,203,.6),var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .hu-chip{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hu-wer i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svd-w{background:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .svd-b{box-shadow:0 24px 60px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .svd-bar{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .st-pk-bild{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-av{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-ft{background:var(--surface);box-shadow:0 1px 3px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .st-fa button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-buehne{box-shadow:0 10px 40px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .st-rm span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-rz span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-kp{box-shadow:0 2px 6px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .st-at{color:#b4500e}\nhtml[data-theme=\"hell\"] .st-kivf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-diff del{color:#b42318}\nhtml[data-theme=\"hell\"] .st-diff ins{color:#15803d}\nhtml[data-theme=\"hell\"] .st-praes{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-pz{color:rgba(27,34,53,0.70)}\nhtml[data-theme=\"hell\"] .st-px, html[data-theme=\"hell\"] .st-pr{background:rgba(40,48,72,0.132);color:var(--ink)}\n@media(max-width:1100px){html[data-theme=\"hell\"] .st-rechts{box-shadow:0 10px 40px rgba(60,45,20,0.14)}}\nhtml[data-theme=\"hell\"] .st-ctx{background:var(--surface);border:1px solid rgba(40,48,72,0.132);box-shadow:0 18px 50px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .st-ci:hover, html[data-theme=\"hell\"] .st-ci.offen{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .st-ci.rot .st-cit{color:#b42318}\nhtml[data-theme=\"hell\"] .st-ci kbd{color:rgba(27,34,53,0.65)}\nhtml[data-theme=\"hell\"] .st-cs{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .st-ck{color:rgba(27,34,53,0.65)}\nhtml[data-theme=\"hell\"] .st-cg button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-cg small{color:rgba(27,34,53,0.75)}\nhtml[data-theme=\"hell\"] .st-cdot{border:1px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] .st-mhin b{color:#b4500e}\nhtml[data-theme=\"hell\"] #stMaster.on{color:#b4500e}\nhtml[data-theme=\"hell\"] .st-mtag{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .st-mi{background:rgba(255,253,249,0.75)}\nhtml[data-theme=\"hell\"] .st-md img{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-bb{color:color-mix(in srgb,var(--bc) 55%,var(--ink))}\nhtml[data-theme=\"hell\"] .st-pk-lock{color:#b4500e}\nhtml[data-theme=\"hell\"] .fost-btn, html[data-theme=\"hell\"] .fost-tab{border:1px solid rgba(40,48,72,0.30);background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-tab.on{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-intro{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-intro .fost-meta{color:var(--ink)}\nhtml[data-theme=\"hell\"] .fost-eingang{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-eingang span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fost-eingang small{color:var(--ink)}\nhtml[data-theme=\"hell\"] [style*=\"color:#4da3ff\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #4da3ff\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#5fe09b\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #5fe09b\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#86efac\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #86efac\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#8fc9ec\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #8fc9ec\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#b39df7\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #b39df7\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#e6ecf5\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #e6ecf5\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#e8741f\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #e8741f\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#fca5a5\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #fca5a5\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ff8a8a\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ff8a8a\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffb347\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffb347\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffe064\"]:not([style*=\"background\"]){color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffe064\"]:not([style*=\"background\"]){color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#fff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #fff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffffff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffffff\"]:not([style*=\"background\"]){color:var(--ink) !important}\n/* =====================================================================\n   Sportzentrale Beta 0.49 · Heller Modus („Notizbrett“)\n   Warmes Papier mit feinem Punktraster, Vereinsblau als Hauptfarbe, Orange als zweite Vereinsfarbe.\n   Die vielen fest eingetragenen Farben aus dem dunklen Design übersetzt hellcss.py beim Bauen,\n   hier stehen die Grundfarben und alles, was von Hand schöner wird.\n   ===================================================================== */\nhtml[data-theme=\"hell\"]{\n  color-scheme:light;\n  --bg:#f3eee4; --bg2:#ece5d8;\n  --surface:#fffdf9; --surface2:#faf6ef; --surface3:#f2ece2; --surfaceHi:#ffffff;\n  --card:var(--surface); --card2:var(--surface2); --cardHi:var(--surfaceHi);\n  --ink:#1b2235; --ink2:#434c61; --ink3:#666f84;\n  --line:rgba(40,48,72,.14); --line2:rgba(40,48,72,.08);\n  --brand:#2552d0; --brand2:#2f5fe0; --brandSoft:rgba(37,82,208,.10); --glow:rgba(37,82,208,.25);\n  --accent:#cc6014; --orange:#cc6014; --orangeSoft:rgba(232,116,31,.12);\n  --green:#16a34a; --gold:#c98a04; --red:#d93636; --violet:#6d4fd8;\n  --ok:#16a34a; --warn:#d97706; --bad:#d93636;\n  --grid:#e7e0d3; --axis:#858b98;\n  --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(60,45,20,.07);\n  --sh-2:0 1px 0 rgba(255,255,255,.9) inset,0 12px 30px -16px rgba(60,45,20,.22);\n  --sh-3:0 30px 70px -24px rgba(40,30,10,.30);\n  --grad-surface:linear-gradient(160deg,#fffefb 0%,#fcf9f3 55%,#f8f3ea 100%);\n  --grad-surface-2:linear-gradient(160deg,#fffefb 0%,#faf6ee 50%,#f5efe4 100%);\n  --glass:rgba(255,253,249,.78);\n  --pl-or:#cc6014; --pl-gr:#16a34a; --pl-ge:#d99a06; --pl-ro:#d93636;\n}\n/* Druckvorschauen und ausgewählte Schalter behalten bewusst ihren Marinegrund. */\nhtml[data-theme=\"hell\"] .pd130-wahl button.an,\nhtml[data-theme=\"hell\"] .pd130 input[type=file]::file-selector-button{background:#182345!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .pd130-marine>div{background:#182345!important;}\nhtml[data-theme=\"hell\"] .pk132 #pk132Speichern{background:#17274f!important;border-color:#17274f!important;color:#fff!important;}\nhtml[data-theme=\"hell\"]{background:var(--bg);}\n/* Papier mit Punktraster wie im Notizbuch, dazu ein Hauch Blau oben links und Orange oben rechts */\nhtml[data-theme=\"hell\"] body{\n  background:\n    radial-gradient(circle at 1px 1px,rgba(40,48,72,.13) 1.1px,transparent 1.5px) 0 0/22px 22px,\n    radial-gradient(1000px 520px at 8% -14%,rgba(37,82,208,.08),transparent 62%),\n    radial-gradient(900px 480px at 104% -6%,rgba(232,116,31,.08),transparent 60%),\n    var(--bg)!important;\n  background-attachment:fixed!important;color:var(--ink)!important;\n}\nhtml[data-theme=\"hell\"] ::selection{background:rgba(37,82,208,.22);color:var(--ink);}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb{background-color:rgba(40,48,72,.2);}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb:hover{background-color:rgba(40,48,72,.32);}\nhtml[data-theme=\"hell\"] :focus-visible{outline-color:var(--accent);}\n\n/* Seitenleiste: helles Papier, feine Kante, aktiver Eintrag mit orangem Strich */\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,rgba(255,253,249,.94),rgba(250,246,239,.97))!important;border-right:1px solid var(--line)!important;box-shadow:1px 0 0 rgba(255,255,255,.6);}\nhtml[data-theme=\"hell\"] .side .snav button.active,html[data-theme=\"hell\"] .snav button.active{background:linear-gradient(90deg,rgba(37,82,208,.12),rgba(37,82,208,.04))!important;color:var(--brand)!important;box-shadow:inset 3px 0 0 var(--accent)!important;}\nhtml[data-theme=\"hell\"] .snav button:hover{background:rgba(40,48,72,.05)!important;}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(255,253,249,.78)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}\nhtml[data-theme=\"hell\"] .hub-in button.on{color:var(--brand)!important;}\n/* Kopfzeile und untere Leiste am Handy */\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,.9)!important;border-color:var(--line)!important;box-shadow:0 -10px 30px -18px rgba(60,45,20,.35)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);}\nhtml[data-theme=\"hell\"] .tabbar .ti{color:var(--ink3)!important;}\nhtml[data-theme=\"hell\"] .tabbar .ti.active{color:var(--brand)!important;background:linear-gradient(180deg,rgba(37,82,208,.14),rgba(37,82,208,.05))!important;box-shadow:inset 0 0 0 1px rgba(37,82,208,.18)!important;}\n\n/* Karten: Papierkarte mit weichem Schatten */\nhtml[data-theme=\"hell\"] .card{background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:var(--sh-2)!important;}\nhtml[data-theme=\"hell\"] .card .card{box-shadow:none!important;}\n\n/* Knöpfe */\nhtml[data-theme=\"hell\"] .btn{background:linear-gradient(180deg,#3463e6,#2348c2)!important;color:#fff!important;border-color:rgba(20,30,80,.15)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 20px -10px rgba(37,82,208,.55)!important;}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(255,255,255,.7)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(60,45,20,.06)!important;}\nhtml[data-theme=\"hell\"] .btn.ghost:hover{background:#fff!important;border-color:rgba(37,82,208,.35)!important;}\nhtml[data-theme=\"hell\"] .btn.danger,html[data-theme=\"hell\"] .btn.red{background:linear-gradient(180deg,#e04848,#c32f2f)!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .chips4 button,html[data-theme=\"hell\"] .seg4 button{background:rgba(255,255,255,.65);color:var(--ink2);border-color:var(--line);}\nhtml[data-theme=\"hell\"] .chips4 button.on,html[data-theme=\"hell\"] .seg4 button.on{background:var(--brand)!important;color:#fff!important;border-color:transparent!important;}\nhtml[data-theme=\"hell\"] .lk4{color:var(--brand);background:rgba(37,82,208,.06);border-color:rgba(37,82,208,.2);}\n\n/* Eingabefelder */\nhtml[data-theme=\"hell\"] .search,html[data-theme=\"hell\"] select,html[data-theme=\"hell\"] .numin,html[data-theme=\"hell\"] .field input,html[data-theme=\"hell\"] .field select,html[data-theme=\"hell\"] .field textarea,\nhtml[data-theme=\"hell\"] input[type=\"text\"],html[data-theme=\"hell\"] input[type=\"search\"],html[data-theme=\"hell\"] input[type=\"email\"],html[data-theme=\"hell\"] input[type=\"password\"],\nhtml[data-theme=\"hell\"] input[type=\"date\"],html[data-theme=\"hell\"] input[type=\"number\"],html[data-theme=\"hell\"] input[type=\"tel\"],html[data-theme=\"hell\"] input:not([type]),html[data-theme=\"hell\"] textarea{\n  background:#fff!important;color:var(--ink)!important;border-color:rgba(40,48,72,.18)!important;}\nhtml[data-theme=\"hell\"] input::placeholder,html[data-theme=\"hell\"] textarea::placeholder{color:#9aa0ad!important;}\nhtml[data-theme=\"hell\"] .search:focus,html[data-theme=\"hell\"] select:focus,html[data-theme=\"hell\"] .field input:focus,html[data-theme=\"hell\"] .field textarea:focus,html[data-theme=\"hell\"] input:focus,html[data-theme=\"hell\"] textarea:focus{border-color:rgba(37,82,208,.55)!important;box-shadow:0 0 0 4px rgba(37,82,208,.12)!important;background:#fff!important;}\n\n/* Fenster */\nhtml[data-theme=\"hell\"] .overlay{background:rgba(40,34,22,.38)!important;}\nhtml[data-theme=\"hell\"] #modal,html[data-theme=\"hell\"] .modal{background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:var(--sh-3)!important;}\nhtml[data-theme=\"hell\"] #modal .close,html[data-theme=\"hell\"] .modal .close{background:rgba(40,48,72,.06)!important;color:var(--ink2)!important;border-color:var(--line)!important;}\n\n/* Tabellen */\nhtml[data-theme=\"hell\"] table th{color:var(--ink3);}\nhtml[data-theme=\"hell\"] table tr:hover td{background:rgba(37,82,208,.04);}\n\n/* Planung: Karten wie Notizzettel */\nhtml[data-theme=\"hell\"] .pl-k{background:#fff;box-shadow:0 1px 2px rgba(60,45,20,.06);}\nhtml[data-theme=\"hell\"] .pl-sp{background:rgba(255,253,249,.6);}\nhtml[data-theme=\"hell\"] .pl-nav button{background:rgba(255,253,249,.85);}\nhtml[data-theme=\"hell\"] .pl-nav button.on{background:var(--brand);color:#fff;border-color:transparent;box-shadow:0 6px 16px -8px rgba(37,82,208,.6);}\nhtml[data-theme=\"hell\"] .pl-nav button.on i{background:rgba(255,255,255,.22);color:#fff;}\nhtml[data-theme=\"hell\"] .pl-quick{background:rgba(255,253,249,.85);}\nhtml[data-theme=\"hell\"] .pl-tag.pj{background:rgba(37,82,208,.09);color:#1d47b8;}\nhtml[data-theme=\"hell\"] .pl-tag.rd{background:rgba(109,79,216,.1);color:#5b3fd0;}\nhtml[data-theme=\"hell\"] .pl-tag.hp{background:rgba(232,116,31,.12);color:#b4500e;}\nhtml[data-theme=\"hell\"] .pl-undo{background:#1b2235;color:#fff;}\n\n/* Anmeldeseite */\nhtml[data-theme=\"hell\"] #gate{background:var(--bg)!important;color:var(--ink)!important;}\n\n/* Einstellung „Erscheinungsbild“ im Konto */\n.th-wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}\n.th-wahl button{font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 8px 9px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink2);font-size:12.5px;font-weight:700;}\n.th-wahl button.on{border-color:var(--brand2);color:var(--ink);box-shadow:0 0 0 3px var(--brandSoft);}\n.th-wahl i{display:block;width:100%;max-width:92px;height:52px;border-radius:9px;border:1px solid rgba(128,128,128,.25);position:relative;overflow:hidden;}\n.th-wahl i::after{content:'';position:absolute;left:10%;top:22%;width:46%;height:10%;border-radius:4px;background:#2f5fe0;box-shadow:0 13px 0 -1px rgba(128,128,128,.45),0 23px 0 -1px rgba(128,128,128,.3);}\n.th-wahl .th-h{background:radial-gradient(circle at 1px 1px,rgba(40,48,72,.18) 1px,transparent 1.4px) 0 0/8px 8px,#f3eee4;}\n.th-wahl .th-d{background:radial-gradient(600px 200px at 0 0,rgba(47,107,255,.3),transparent 60%),#05070c;}\n.th-wahl .th-s{background:linear-gradient(135deg,#f3eee4 0 50%,#05070c 50% 100%);}\nhtml[data-theme=\"hell\"] .sheet-bg{background:rgba(40,34,22,.32)!important;}\nhtml[data-theme=\"hell\"] .side .who span,html[data-theme=\"hell\"] .who span{color:var(--ink2)!important;}\nhtml[data-theme=\"hell\"] .trfab{background:linear-gradient(180deg,#3463e6,#2348c2)!important;color:#fff!important;border-color:rgba(20,30,80,.15)!important;box-shadow:0 12px 28px -12px rgba(37,82,208,.6)!important;}\nhtml[data-theme=\"hell\"] .trfab span,html[data-theme=\"hell\"] .trfab svg{color:#fff!important;}\nhtml[data-theme=\"hell\"] .pchip.on,html[data-theme=\"hell\"] .chips .on{background:var(--brand)!important;color:#fff!important;border-color:transparent!important;}\nhtml[data-theme=\"hell\"] kbd{color:var(--ink2)!important;background:#fff!important;border-color:var(--line)!important;}\nhtml[data-theme=\"hell\"] .hub-in .mn31-sw button.act,html[data-theme=\"hell\"] .hub-in .mn31-sw button.act span{color:#fff!important;}\nhtml[data-theme=\"hell\"] .kal-tag{color:color-mix(in srgb,var(--c) 55%,#1b2235)!important;background:color-mix(in srgb,var(--c) 16%,#fff)!important;}\nhtml[data-theme=\"hell\"] .av-v.alt{color:#8a5a00!important;}\nhtml[data-theme=\"hell\"] .chip.on[data-liga]{color:#1b2235!important;}\n/* Kurzmeldungen unten: dunkle Pille wie ein Notizzettel-Hinweis, gut lesbar auf Papier */\nhtml[data-theme=\"hell\"] .ktoast,html[data-theme=\"hell\"] #kToast{background:#1b2235!important;color:#fff!important;border:1px solid rgba(255,255,255,.08)!important;}\nhtml[data-theme=\"hell\"] .ktoast span,html[data-theme=\"hell\"] #kToast span{color:#fff!important;}\nhtml[data-theme=\"hell\"] .ktoast button{color:#ffb37a!important;}\n/* Umbau V1: Ampelfarben der Stärke auf hellem Papier dunkler, damit Texte lesbar bleiben */\nhtml[data-theme=\"hell\"]{--v1-hoch:#15803d;--v1-mittel:#b45309;--v1-niedrig:#64748b;--v1-auf:#15803d;--v1-ab:#c62828;}\n/* 0.99.25: freie Bandenplätze im Plan bleiben weiß mit gestricheltem Rand (der Umrechner macht aus weißer Füllung sonst Tinte) */\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei rect{fill:#ffffff!important;stroke:#1d2760!important;stroke-width:.4!important;stroke-dasharray:1 .7;}\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei.an rect{stroke:#e8741f!important;stroke-width:1.5!important;stroke-dasharray:none;}\n/* 0.99.90: dasselbe für den Plan ab Saison 2027/28 (svm125.js) */\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei rect{fill:#ffffff!important;stroke:#1d2760!important;stroke-width:.35!important;stroke-dasharray:.9 .6;}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei.an rect{stroke:#e8741f!important;stroke-width:1.5!important;stroke-dasharray:none;}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei.mitte rect{stroke:#e8741f!important;stroke-width:.9!important;stroke-dasharray:none;}\nhtml[data-theme=\"hell\"] .b27-band i.frei{background:#ffffff!important;}\n/* 0.99.27: Vorschau der Banden. Der Umrechner macht aus dunkelblauem Grund sonst eine helle Fläche mit weißer Schrift */\nhtml[data-theme=\"hell\"] .bp-vz i.fest{background:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.fest.ang{background:#ffffff!important;color:#1d2760!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.verl{background:#dfe6fb!important;color:#1d2760!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.offen{background:#fdf0c8!important;color:#7a5600!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.aus{background:#fde4e1!important;color:#a11b12!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.vor{background:#fbe3cf!important;color:#8a3c05!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.frei,html[data-theme=\"hell\"] .bp-vz i.res{background:#ffffff!important;color:#4a4a55!important;}\n/* 0.99.28: Zusage und Absage am Training, im hellen Modus dunkler, damit die Schrift gut lesbar bleibt */\nhtml[data-theme=\"hell\"] .s102-st.ja{color:#15803d!important;}\nhtml[data-theme=\"hell\"] .s102-st.nein{color:#b42318!important;}\n/* 0.99.29: Stadionheft, im hellen Modus dunklere Töne für kleine Schrift auf hellem Grund */\nhtml[data-theme=\"hell\"] .sh-pill.ok,html[data-theme=\"hell\"] .sh-zahlen .ok b{color:#15803d!important;}\nhtml[data-theme=\"hell\"] .sh-pill.warn,html[data-theme=\"hell\"] .sh-zahlen .warn b,html[data-theme=\"hell\"] .sh-azr .sh-kl{color:#a15c00!important;}\nhtml[data-theme=\"hell\"] .sh-pill.bad,html[data-theme=\"hell\"] .sh-zahlen .bad b{color:#b42318!important;}\nhtml[data-theme=\"hell\"] .sh-pk.ok{background:#15803d!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .sh-pk.jetzt,html[data-theme=\"hell\"] .sh-chip.on{background:#2552d0!important;color:#fff!important;}\n/* 0.99.30: Heftplaner. Die Seiten sind Papier und sehen in beiden Modi gleich aus; der Umrechner würde den dunklen Titel sonst hell machen. */\nhtml[data-theme=\"hell\"] .shp-s.ti{background:#1b2235!important;border-color:#1b2235!important;color:#cfd6e6!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti b{color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti i{color:#aab3c8!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti u{background:#2c3550!important;color:#cfd6e6!important;}\nhtml[data-theme=\"hell\"] .shp-s i{color:#6b7284!important;}\nhtml[data-theme=\"hell\"] .shp-s u{background:#eceef3!important;color:#566078!important;}\n/* 0.99.31: Heftvorschau. Die Seitenmarken behalten ihre Farben, die Titelmarke bleibt dunkel */\nhtml[data-theme=\"hell\"] .hv-ch{background:#ffffff!important;border-color:#cfd3dc!important;color:#2a3146!important;}\nhtml[data-theme=\"hell\"] .hv-ch.ti{background:#1b2235!important;border-color:#1b2235!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .hv-ch.be{background:#eaf0fd!important;border-color:#a9bdf0!important;}\nhtml[data-theme=\"hell\"] .hv-ch.ju{background:#e4f5ea!important;border-color:#9fd3b0!important;}\nhtml[data-theme=\"hell\"] .hv-ch.az{background:#fdeede!important;border-color:#e3a36c!important;color:#8f3d0a!important;}\nhtml[data-theme=\"hell\"] .hv-ch.hin::after{border-color:#f3efe6!important;}\nhtml[data-theme=\"hell\"] .hv-wz{background:#fdf0d5!important;color:#8a4b00!important;}\nhtml[data-theme=\"hell\"] .sh-voll{background:#f3efe6!important;}\n/* 0.99.32: Vorschlag der KI im Stadionheft bleibt Schwarz auf Weiß wie im Druck */\nhtml[data-theme=\"hell\"] .hv-kiv{background:#ffffff!important;color:#15171c!important;border-color:#d3d8e3!important;}\nhtml[data-theme=\"hell\"] .hv-kiv h3,html[data-theme=\"hell\"] .hv-kiv p{color:#15171c!important;}\nhtml[data-theme=\"hell\"] .hv-kiv h4{color:#263d8f!important;}\n/* 0.99.38: Schalter (Automatik fürs Training) im hellen Modus: eingeschaltet grün, ausgeschaltet grau. Vorher blieb er auch eingeschaltet grau. */\nhtml[data-theme=\"hell\"] body .kbsw span{background:#c3c9d6!important;}\nhtml[data-theme=\"hell\"] body .kbsw input:checked+span{background:#16a34a!important;}\n/* Partner, Firmenliste: aktive Auswahl und „Firma“ bleiben im hellen Modus dunkelblau mit weißer Schrift (der Umrechner machte den Grund hell, die Schrift blieb weiß) */\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-f2 button.on{background:#1d2760!important;border-color:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-fk .spo-neu{background:#1d2760!important;border-color:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .hpl-tage button.on[aria-selected=\"true\"]{background:#123d87!important;color:#fff!important}\nhtml[data-theme=\"hell\"] .hpl-tage button.on[aria-selected=\"true\"] small{color:#e4eeff!important}\nhtml[data-theme=\"hell\"] .jk-t .jk-k .jk-st.ja{color:#066246!important}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svhellcss'; s.textContent="html[data-theme=\"hell\"]{--bg:var(--surface);--bg2:var(--surface);--card:var(--surface);--card2:var(--surface);--cardhi:var(--surface);--ink:var(--ink);--ink2:var(--ink2);--line:rgba(40,48,72,0.077);--line2:rgba(40,48,72,0.055);--grid:var(--surface);--axis:var(--surface2)}\nhtml[data-theme=\"hell\"] .hero{background:radial-gradient(1200px 420px at 20% -160px, rgba(37,99,235,.55), transparent 60%),\n      radial-gradient(900px 380px at 95% -120px, rgba(40,48,72,0.099), transparent 60%),\n      linear-gradient(180deg,var(--surface) 0%, var(--bg) 100%)}\nhtml[data-theme=\"hell\"] .logo{border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] .hero h1 span{background:linear-gradient(90deg,#1d4ed8,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .navwrap{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tabbar{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ring{background:conic-gradient(var(--c) calc(var(--v)*1%), rgba(40,48,72,0.099) 0)}\nhtml[data-theme=\"hell\"] .ava{text-shadow:0 1px 2px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .gemtag{color:#a21caf}\nhtml[data-theme=\"hell\"] .b-KOL{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-A{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-B{color:#15803d}\nhtml[data-theme=\"hell\"] .b-C{color:#a21caf}\nhtml[data-theme=\"hell\"] .b-D{color:#b4500e}\nhtml[data-theme=\"hell\"] .b-JUG{color:#0e7490}\nhtml[data-theme=\"hell\"] .b-own{color:#15803d}\nhtml[data-theme=\"hell\"] .b-ex{color:#15803d}\nhtml[data-theme=\"hell\"] .b-kan{color:#8a5a00}\nhtml[data-theme=\"hell\"] .b-risk{color:#b42318}\nhtml[data-theme=\"hell\"] .b-zweit{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .b-man{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-gem{color:#a21caf}\nhtml[data-theme=\"hell\"] .search{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .chip{background:rgba(40,48,72,0.044)}\nhtml[data-theme=\"hell\"] .preset{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tr-up{color:#15803d}\nhtml[data-theme=\"hell\"] .tr-dn{color:#b42318}\nhtml[data-theme=\"hell\"] .starbtn{color:rgba(27,34,53,0.33)}\nhtml[data-theme=\"hell\"] .gemreason{color:#a21caf}\nhtml[data-theme=\"hell\"] .overlay{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .modal{box-shadow:0 24px 80px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .close{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .riskbox{color:#b42318}\nhtml[data-theme=\"hell\"] .infobox{color:#15803d}\nhtml[data-theme=\"hell\"] .gembox{color:#a21caf}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .crmb{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .crmb.on-c{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .crmb.on-att{color:#15803d}\nhtml[data-theme=\"hell\"] .crmb.on-no{color:#b42318}\nhtml[data-theme=\"hell\"] .crmb.on-lat{color:#b4500e}\nhtml[data-theme=\"hell\"] .crmb.on-x{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .latopts input[type=date]{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .badge.b-crmc{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .badge.b-crma{color:#15803d}\nhtml[data-theme=\"hell\"] .badge.b-crmn{color:#b42318}\nhtml[data-theme=\"hell\"] .badge.b-crml{color:#b4500e}\nhtml[data-theme=\"hell\"] .badge.b-crmx{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .crmnote{color:var(--ink);background:rgba(40,48,72,0.044)}\nhtml[data-theme=\"hell\"] .b-status{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .b-status.s2{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .b-status.s3{color:#8a5a00}\nhtml[data-theme=\"hell\"] .b-status.s4{color:#b4500e}\nhtml[data-theme=\"hell\"] .b-status.s5{color:#15803d}\nhtml[data-theme=\"hell\"] .b-status.s6{color:#b42318}\nhtml[data-theme=\"hell\"] table.db tr:hover td{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .srow .sbar{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .photobtn{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .rankrow:hover{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .pitch{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .pitch .pl{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .fcardm{background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 55%,var(--surface)),var(--surface));box-shadow:0 4px 12px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .fcardm .ov{color:var(--ink);text-shadow:0 1px 2px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .fcardm .ps{color:rgba(27,34,53,1.00)}\nhtml[data-theme=\"hell\"] .fcardm .pic{background:rgba(40,48,72,0.165);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fcardm .nm{color:var(--ink)}\nhtml[data-theme=\"hell\"] .slot.vac .vcard{color:#8a5a00}\nhtml[data-theme=\"hell\"] .slot.vac .vcard span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gapchip{color:#8a5a00}\nhtml[data-theme=\"hell\"] .swapbtn{background:var(--surface);color:#1d4ed8;box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .fcardm .xg{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sxinext{background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .btag{background:var(--surface);color:#1d4ed8}\nhtml[data-theme=\"hell\"] .srow.clk:hover{background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .appact{background:rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .appupd{box-shadow:0 10px 28px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .appicon{box-shadow:0 6px 18px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"]{--bg:var(--surface);--bg2:var(--surface);--surface:var(--surface);--surface2:var(--surface);--surface3:var(--surface);--surfacehi:var(--surface);--ink:var(--ink);--ink2:var(--ink2);--ink3:#1d4ed8;--line:rgba(52,62,92,0.149);--line2:rgba(52,62,92,0.092);--grid:var(--surface);--axis:var(--surface2);--sh-1:0 1px 0 rgba(255,255,255,0.11) inset,0 1px 2px rgba(60,45,20,0.122);--sh-2:0 1px 0 rgba(255,255,255,0.15) inset,0 12px 32px -12px rgba(60,45,20,0.21);--sh-3:0 30px 80px -20px rgba(60,45,20,0.262)}\nhtml[data-theme=\"hell\"] ::selection{color:var(--ink)}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb:hover{background-color:rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .brand img{box-shadow:0 8px 24px -6px var(--glow),0 0 0 1px rgba(255,255,255,0.24)}\nhtml[data-theme=\"hell\"] .snav button:hover{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .snav button.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .snav .cnt{color:#b42318}\nhtml[data-theme=\"hell\"] .online .avs i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .mebtn{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .mebtn:hover{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .uav{box-shadow:inset 0 1px 0 rgba(255,255,255,0.75)}\nhtml[data-theme=\"hell\"] .uav.r-viewer{background:linear-gradient(145deg,var(--surface2),#94a3b8)}\nhtml[data-theme=\"hell\"] .topbar{background:linear-gradient(180deg,var(--surface),rgba(255,253,249,0.70))}\nhtml[data-theme=\"hell\"] .gsearch input{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .gsearch input:focus{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .gsearch kbd{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .gres{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tb-sync.ksync{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] .tb-icon{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .tb-icon:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,0.82);border:1px solid rgba(52,62,92,0.161);box-shadow:0 18px 40px -10px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .tabbar .ti.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .tabbar .ti.active svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tabbar .tmore.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sheet-bg{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .sheet{background:linear-gradient(180deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .sheet .grab{background:rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .sgrid button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sgrid button.active{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sheet .meline{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .card, html[data-theme=\"hell\"] .fbar, html[data-theme=\"hell\"] .chartcard, html[data-theme=\"hell\"] .dbwrap, html[data-theme=\"hell\"] .pbcard, html[data-theme=\"hell\"] .row, html[data-theme=\"hell\"] .tile, html[data-theme=\"hell\"] .fcard{background:linear-gradient(180deg,rgba(40,48,72,0.02),rgba(40,48,72,0)),var(--surface) !important}\nhtml[data-theme=\"hell\"] .ring{background:conic-gradient(var(--c) calc(var(--v)*1%),rgba(52,62,92,0.138) 0) !important}\nhtml[data-theme=\"hell\"] .ava{box-shadow:inset 0 1px 0 rgba(255,255,255,0.60)}\nhtml[data-theme=\"hell\"] .search, html[data-theme=\"hell\"] select, html[data-theme=\"hell\"] .numin, html[data-theme=\"hell\"] .field input, html[data-theme=\"hell\"] .field select, html[data-theme=\"hell\"] .field textarea, html[data-theme=\"hell\"] #panel-kandidaten .kand-in, html[data-theme=\"hell\"] .kand-in{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .search:focus, html[data-theme=\"hell\"] select:focus, html[data-theme=\"hell\"] .field input:focus, html[data-theme=\"hell\"] .field textarea:focus, html[data-theme=\"hell\"] .kand-in:focus{background:rgba(52,62,92,0.103) !important}\nhtml[data-theme=\"hell\"] select option{background:var(--surface)}\nhtml[data-theme=\"hell\"] .chip{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .chip:hover{border-color:rgba(52,62,92,0.345) !important}\nhtml[data-theme=\"hell\"] .preset{color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] .btn{border:1px solid rgba(40,48,72,0.088) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.54),0 8px 22px -8px var(--glow) !important}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] .kbtn{background:rgba(52,62,92,0.081) !important}\nhtml[data-theme=\"hell\"] table.db th{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .overlay{background:rgba(255,253,249,0.66) !important}\nhtml[data-theme=\"hell\"] .modal{background:linear-gradient(180deg,var(--surface),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .close{background:rgba(52,62,92,0.115) !important}\nhtml[data-theme=\"hell\"] .radarbox{background:rgba(52,62,92,0.046) !important}\nhtml[data-theme=\"hell\"] .pitch{border:1px solid rgba(40,48,72,0.176) !important;background:repeating-linear-gradient(180deg,rgba(40,48,72,0.039) 0 8.33%,transparent 8.33% 16.66%),linear-gradient(180deg,#17663a,#0f4d2b) !important;box-shadow:inset 0 0 60px rgba(60,45,20,0.122),var(--sh-2)}\nhtml[data-theme=\"hell\"] .fcardm{box-shadow:0 8px 20px -6px rgba(60,45,20,0.21) !important}\nhtml[data-theme=\"hell\"] #panel-kandidaten table.kand-table th{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .hello h2 span{background:linear-gradient(90deg,#1d4ed8,#1d4ed8 55%,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .rolechip{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .rolechip.r-admin{color:#8a5a00}\nhtml[data-theme=\"hell\"] .rolechip.r-vorstand{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .rolechip.r-planer{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .rolechip.r-trainer{color:#15803d}\nhtml[data-theme=\"hell\"] .rolechip.r-viewer{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ktile .ti-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ktile.c-g .ti-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .ktile.c-v .ti-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ktile.c-y .ti-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ktile .s b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .ktile .s b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .adm-stat{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .urow{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .urow:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pill.wait{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pill.off{color:#b42318}\nhtml[data-theme=\"hell\"] .pill.on{color:#15803d}\nhtml[data-theme=\"hell\"] .iconbtn{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .iconbtn:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .iconbtn.danger:hover{color:#b42318}\nhtml[data-theme=\"hell\"] .rolecard{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .linkbox code{color:#1d4ed8;background:rgba(40,48,72,0.037)}\nhtml[data-theme=\"hell\"] .ro-note{background:rgba(52,62,92,0.069)}\n@media (max-width:1180px) and (min-width:761px){html[data-theme=\"hell\"] .snav button[data-tip]:hover:after{background:var(--surface)}}\n@media (max-width:760px){html[data-theme=\"hell\"] .gsearch.mopen input{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .rm-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .remind.hot .rm-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .rm-n em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pushchip{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pushchip.on{color:#15803d}\nhtml[data-theme=\"hell\"] .svpos .pp{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svpos .pa{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .pchip{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pchip:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .pchip.on{border-color:rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .pchip.alt.on{color:#15803d}\nhtml[data-theme=\"hell\"] .svpos-box .hint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbcard{background:linear-gradient(160deg,#2a3346,var(--surface) 62%);border:1px solid rgba(40,48,72,0.132);box-shadow:0 18px 40px -18px rgba(60,45,20,0.28),inset 0 1px 0 rgba(255,255,255,0.36)}\nhtml[data-theme=\"hell\"] .sbcard::before{background:radial-gradient(120% 70% at 0% 0%,var(--sbg,rgba(148,163,184,.45)),transparent 60%),repeating-linear-gradient(135deg,rgba(40,48,72,0.044) 0 2px,transparent 2px 9px)}\nhtml[data-theme=\"hell\"] .sbc-foot b{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .sbstars i{color:rgba(27,34,53,0.37)}\nhtml[data-theme=\"hell\"] .sbstars i.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbc-role{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbc-attrs{border-top:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .sbhex{background:linear-gradient(160deg,#3a4a6b,var(--surface))}\nhtml[data-theme=\"hell\"] .sbsk b em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbbar i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .sbbar u{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .sbtag{color:#15803d}\nhtml[data-theme=\"hell\"] .sbtag.warn{color:#b42318}\nhtml[data-theme=\"hell\"] .sbnotes b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sbnotes b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sbfoot{background:rgba(40,48,72,0.068);color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbfit{box-shadow:0 0 0 2px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .sbfitbox{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sbfitbox.good .sbfit-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .sbfitbox.warn .sbfit-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbseg button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbwf button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbwf button.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pchip.tag.on{color:#15803d}\nhtml[data-theme=\"hell\"] .pchip.tag.warn.on{color:#b42318}\nhtml[data-theme=\"hell\"] .sbskchip{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbskchip.v1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbskchip.v2{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sbrate button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sbhint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbgap{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sbpg{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sbpg-f i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-L{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-R{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sbpg-f i.f-B{color:#0e7490}\nhtml[data-theme=\"hell\"] .sbri{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trtabs{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .trtiles .v.ok, html[data-theme=\"hell\"] .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .trtiles .v.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trtiles .v.bad, html[data-theme=\"hell\"] b.bad, html[data-theme=\"hell\"] .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trhero em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tra-av.team{color:#b42318}\nhtml[data-theme=\"hell\"] .tra.l-hoch .tra-b b{color:#b42318}\nhtml[data-theme=\"hell\"] .tra.l-mittel .tra-b b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trspark rect.ok{fill:#15803d}\nhtml[data-theme=\"hell\"] .trspark rect.mid{fill:#8a5a00}\nhtml[data-theme=\"hell\"] .trspark rect.bad{fill:#b42318}\nhtml[data-theme=\"hell\"] .trspark rect.na{fill:#1d4ed8}\nhtml[data-theme=\"hell\"] .trtoday{color:#15803d}\nhtml[data-theme=\"hell\"] .trinj{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .trinj.over .trinj-b small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trprog{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .trmd-slot{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trmd.l-hoch .trmd-slot{color:#b42318}\nhtml[data-theme=\"hell\"] .trmd.l-mittel .trmd-slot{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trrate button, html[data-theme=\"hell\"] .trscale button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trrate button:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trs-f i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trs-f i.int{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trs-f i.typ{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs-f i.st.s4, html[data-theme=\"hell\"] .trs-f i.st.s5{color:#15803d}\nhtml[data-theme=\"hell\"] .trs-f i.st.s1, html[data-theme=\"hell\"] .trs-f i.st.s2{color:#b42318}\nhtml[data-theme=\"hell\"] .trs-n b{color:#15803d}\nhtml[data-theme=\"hell\"] .trpill{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .trpill.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .trpill.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trpill.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trdots i{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .trart span{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .trr{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .trseg button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .trg button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .trg button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trg button.on.warn{color:#b42318}\nhtml[data-theme=\"hell\"] .trquick button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trkpi div{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trabs i{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .trnote{color:var(--ink)}\nhtml[data-theme=\"hell\"] .rm-ic.co{color:#15803d}\nhtml[data-theme=\"hell\"] .trm.co .trm-t{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .trc-act em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trc-sug button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trfab{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .trrg button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .trrg button:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trs-f i.res.w{color:#15803d}\nhtml[data-theme=\"hell\"] .trs-f i.res.d{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trs-f i.res.l{color:#b42318}\nhtml[data-theme=\"hell\"] .trres b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .trstep button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrpod-i{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .vrpod-i.p2{border-color:rgba(40,48,72,0.385)}\nhtml[data-theme=\"hell\"] .vrpod-i.p1 i{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vrbar{background:rgba(52,62,92,0.149)}\nhtml[data-theme=\"hell\"] .vrbar i{background:var(--surface2)}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.ok){color:#15803d}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.mid){color:#8a5a00}\nhtml[data-theme=\"hell\"] :is(.vrpod-i,.vrrow,.vrwhy,.vrsc3,.tile) :is(.bad){color:#b42318}\nhtml[data-theme=\"hell\"] .vrwhy{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vrchips span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrat small{color:#15803d}\nhtml[data-theme=\"hell\"] .vrbadge{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .vrbadge.b-legende{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vrbadge.b-top{color:var(--ink)}\nhtml[data-theme=\"hell\"] .vrbadge.b-sieger{color:#15803d}\nhtml[data-theme=\"hell\"] .vrsc3 button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .vrmb{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .rdnew{color:#15803d}\nhtml[data-theme=\"hell\"] .rdstar.on{color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] .vrdrop{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vrim-sum{color:#15803d}\nhtml[data-theme=\"hell\"] .svc-a svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svc-i{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svc-brief b{color:#15803d}\nhtml[data-theme=\"hell\"] .svc-top button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svq b{color:#b42318}\nhtml[data-theme=\"hell\"] .trc-att span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .fut-b{background:linear-gradient(170deg,var(--surface),var(--surface))}\nhtml[data-theme=\"hell\"] .fut-sh{background:linear-gradient(115deg,transparent 30%,rgba(40,48,72,0.308) 45%,transparent 60%)}\nhtml[data-theme=\"hell\"] .crest.cx{background:rgba(40,48,72,0.037)}\nhtml[data-theme=\"hell\"] .fut-badge{background:rgba(255,253,249,0.55);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov b, html[data-theme=\"hell\"] .fut.club .fut-nm b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fut.empty .fut-f{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .aibox{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .aitag{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .aitag.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .aitag.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .aitag.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sph-next button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .spcmp span i{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .spcmp.a b:first-child{color:#15803d}\nhtml[data-theme=\"hell\"] .spcmp.b b:last-child{color:#b42318}\nhtml[data-theme=\"hell\"] .spl.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .spl.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .twpitch{box-shadow:inset 0 0 0 2px rgba(255,255,255,0.54)}\nhtml[data-theme=\"hell\"] .twlines{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .twlines:before{border-top:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .twlines:after{border:2px solid rgba(40,48,72,0.242)}\nhtml[data-theme=\"hell\"] .costbar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .fbstats span{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kbnum b{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .kbnum b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kbnum b.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbnum b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbbar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .kblegend .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kblegend .mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kblegend .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbmiss{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbmiss.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbo .ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kbo .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbst b.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbst b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbb em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kbpl i.mid{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kbpl i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kburl{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kburl code{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kbsw span{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .fgtab .c1{color:#15803d}\nhtml[data-theme=\"hell\"] .fgtab .c2{color:#0e7490}\nhtml[data-theme=\"hell\"] .fgtab .c3{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fgtab .c4{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fgtab .c5{color:#b42318}\nhtml[data-theme=\"hell\"] .fgbar{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .fgprof div{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbpop-ic svg{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kbpop-when{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kbpop-set{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .kbfl-f b.bad, html[data-theme=\"hell\"] .kbfl-b b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] #kcW .pchip.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .onb{background:radial-gradient(1200px 700px at 50% -10%,rgba(91,155,255,.28),transparent 60%),radial-gradient(900px 600px at 110% 110%,rgba(34,197,94,.18),transparent 60%),var(--surface)}\nhtml[data-theme=\"hell\"] .onb-dots i{background:rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .onb-chip{color:var(--ink)}\nhtml[data-theme=\"hell\"] .onb-card{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(255,253,249,0.70))}\nhtml[data-theme=\"hell\"] .onb-tg{background:rgba(255,253,249,0.75)}\nhtml[data-theme=\"hell\"] .onb-sw{background:rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .onb-sw::after{box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .onb-tg.on{background:linear-gradient(135deg,rgba(34,197,94,.12),rgba(255,253,249,0.75))}\nhtml[data-theme=\"hell\"] .onb-list div{background:rgba(255,253,249,0.70)}\nhtml[data-theme=\"hell\"] #onbSpot{box-shadow:0 0 0 200vmax rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] #onbArrow{filter:drop-shadow(0 4px 10px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] #onbTip{background:linear-gradient(180deg,var(--surface),var(--surface));box-shadow:0 24px 60px -16px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] #onbTip small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .onb-ask{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .onb-askc{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pchip.auf.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .uauf i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .uauf em{color:#15803d}\nhtml[data-theme=\"hell\"] .sc2b button{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .sc2b button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sc2m{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sc2j{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sc2pick button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sc2plus{color:#15803d}\nhtml[data-theme=\"hell\"] .sc2minus{color:#b42318}\nhtml[data-theme=\"hell\"] .sc2k{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sc2k-h em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sc2br{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sc2br.p-kein{border-left:4px solid rgba(52,62,92,0.46)}\nhtml[data-theme=\"hell\"] .sc2seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .sc2seg button.sug{border-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .sc2seg button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sc2pos{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sc2pos-h em{color:#b42318}\nhtml[data-theme=\"hell\"] .sc2c{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sc2c.ki{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sx-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sx-t.on::after{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sx-l{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sx-l.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sx-l.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .sx-l a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trc-next button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kx-b.del{color:#b42318}\nhtml[data-theme=\"hell\"] .kx-add{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kx-seg{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kx-nm em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sp-tl::before{background:linear-gradient(180deg,rgba(91,155,255,.6),rgba(52,62,92,0.115))}\nhtml[data-theme=\"hell\"] .sp-ver{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sp-v.now .sp-ver{color:#8a5a00}\nhtml[data-theme=\"hell\"] .sp-new{color:#15803d}\nhtml[data-theme=\"hell\"] .sp-go{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .trai-steps code{color:#8a5a00}\nhtml[data-theme=\"hell\"] .snav{scrollbar-color:rgba(52,62,92,0.287) transparent}\nhtml[data-theme=\"hell\"] .snav::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .i4{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .i4pop{background:var(--surface);border:1px solid rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .c4{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .c4.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .c4.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .c4.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .c4.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .seg4{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .chips4 button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .chips4 button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .lk4{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-pos b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .zk4 button.on.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .zk4 button.on.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .zk4 button.on.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .zk4 button.on.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-hints{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .pf4-hints .h.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pf4-hmore{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pf4-sec{background:rgba(52,62,92,0.04)}\nhtml[data-theme=\"hell\"] .pf4-sec>summary em{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sc4r>i{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pf4-kp>div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pf4-kp i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .pf4-kp i.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pf4-kp i.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pf4-kp i.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ey4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .kd4-sum .warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kd4-sum .bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .kd4-sum .ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .kd4-sum .info b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kr4.ziel .kr4-n b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .kr4-pos{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kr4-g.old{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kr4-z{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .kr4-z.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kr4-z.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .kr4-z.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .kr4-z.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .zm4{background:var(--surface);border:1px solid rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .zm4 button:hover, html[data-theme=\"hell\"] .zm4 button.on{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .zm4 button.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .zm4 button.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .zm4 button.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .zm4 button.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pitch4{background:repeating-linear-gradient(180deg,rgba(40,48,72,0.039) 0 9%,transparent 9% 18%),linear-gradient(180deg,#14532d,#0f3d22)}\nhtml[data-theme=\"hell\"] .pl4{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl4::before{border-top:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl4::after{border:2px solid rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .ps4{box-shadow:0 8px 20px -8px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .ps4 i{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .ps4.empty{background:rgba(40,48,72,0.088);border:1px dashed rgba(40,48,72,0.44)}\nhtml[data-theme=\"hell\"] .ps4.empty b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ps4.empty span{color:rgba(27,34,53,0.90)}\nhtml[data-theme=\"hell\"] .bk4c{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .rs4{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .nd4{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .nd4-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .nd4-h em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .nd4-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .nd4-d .warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .nd4-d .bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pk4 button{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .pk4 button i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pk4 button.rm b{color:#b42318}\nhtml[data-theme=\"hell\"] .gr4-t em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .flow4 span{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .flow4 span.on{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd4c{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .bd4c.p-niedrig{border-left-color:rgba(52,62,92,0.46)}\nhtml[data-theme=\"hell\"] .bd4c em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .st4{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sg4c{border:1px dashed rgba(52,62,92,0.345)}\nhtml[data-theme=\"hell\"] .sg4c i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .nx4{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .nx4 i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ar4 em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ar4 .w i{color:#15803d}\nhtml[data-theme=\"hell\"] .ar4 .l i{color:#b42318}\nhtml[data-theme=\"hell\"] .ju4r.on{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .ju4p{color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] .ju4pp button{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ju4f input, html[data-theme=\"hell\"] .ju4f textarea, html[data-theme=\"hell\"] .r4sp textarea, html[data-theme=\"hell\"] .r4r input, html[data-theme=\"hell\"] .ey4-m input, html[data-theme=\"hell\"] .two4 input, html[data-theme=\"hell\"] #kd4Q{background:rgba(52,62,92,0.069) !important}\nhtml[data-theme=\"hell\"] .kr4-t.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .kr4-t.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .f41 img{background:rgba(40,48,72,0.03)}\nhtml[data-theme=\"hell\"] .a41i{background:rgba(40,48,72,0.03)}\nhtml[data-theme=\"hell\"] .a41i span{color:var(--ink);background:linear-gradient(transparent,rgba(255,253,249,0.75))}\nhtml[data-theme=\"hell\"] .a41v img{background:var(--surface)}\nhtml[data-theme=\"hell\"] .r41z .note code{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"]{--glass:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,rgba(255,253,249,0.78),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .topbar{background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(40,48,72,0.068) !important}\nhtml[data-theme=\"hell\"] .card{background:linear-gradient(180deg,rgba(255,253,249,0.82),var(--surface))}\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,0.72) !important}\nhtml[data-theme=\"hell\"] .g-side{background:radial-gradient(600px 420px at 80% 0%,rgba(47,107,255,.10),transparent 65%),radial-gradient(500px 380px at 0% 100%,rgba(139,124,246,.08),transparent 65%),linear-gradient(180deg,var(--surface),var(--surface)) !important}\nhtml[data-theme=\"hell\"] .g-card{background:rgba(255,253,249,0.55);border:1px solid rgba(52,62,92,0.138);box-shadow:0 30px 80px -30px rgba(60,45,20,0.28),inset 0 1px 0 rgba(255,255,255,0.12)}\nhtml[data-theme=\"hell\"] .g-btn:not(.alt)::after{background:linear-gradient(105deg,transparent 35%,rgba(40,48,72,0.308) 50%,transparent 65%)}\n@media (max-width:980px){html[data-theme=\"hell\"] #gate{background:radial-gradient(420px 320px at 85% 70%,rgba(139,124,246,.14),transparent 70%),radial-gradient(380px 300px at 10% 95%,rgba(47,107,255,.12),transparent 70%),var(--surface)}}\nhtml[data-theme=\"hell\"] .empty::after{background:linear-gradient(100deg,transparent 30%,rgba(40,48,72,0.039) 50%,transparent 70%)}\nhtml[data-theme=\"hell\"] .hap43l{background:rgba(40,48,72,0.022)}\nhtml[data-theme=\"hell\"] .g-copy h1 .l2{background:linear-gradient(90deg,#1d4ed8,#1d4ed8 50%,#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .g-copy h1 .l1{color:var(--ink) !important}\nhtml[data-theme=\"hell\"] .overlay.open.sw44o{background:rgba(40,48,72,0) !important}\nhtml[data-theme=\"hell\"] .svc-brief.load44::after{background:linear-gradient(100deg,transparent 30%,rgba(40,48,72,0.077) 50%,transparent 70%)}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-no){color:#b42318}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-ok){color:#15803d}\nhtml[data-theme=\"hell\"] .sw45bg.go-l.pass{color:#15803d}\nhtml[data-theme=\"hell\"] .sw45bg.go-r.pass:has(.t-back){color:#15803d}\nhtml[data-theme=\"hell\"] .sw45no{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .info50-h{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gap50{color:#8a5a00}\nhtml[data-theme=\"hell\"] .miss50{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ok50{color:#15803d}\nhtml[data-theme=\"hell\"] .note50.n1, html[data-theme=\"hell\"] .note50.n2{color:#15803d}\nhtml[data-theme=\"hell\"] .note50.n4{color:#8a5a00}\nhtml[data-theme=\"hell\"] .note50.n5, html[data-theme=\"hell\"] .note50.n6{color:#b42318}\nhtml[data-theme=\"hell\"] .z50.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .z50.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .z50.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .z50.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .seg50 button.on{box-shadow:0 1px 3px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .src50.m{color:#15803d}\nhtml[data-theme=\"hell\"] .src50.k{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .src50.a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .src50.d{color:#8a5a00}\nhtml[data-theme=\"hell\"] .src50.i{color:#0e7490}\nhtml[data-theme=\"hell\"] .q50-info svg{color:#15803d}\nhtml[data-theme=\"hell\"] .fu50-mr.miss span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fu50-w li.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .fu50-t tr.miss td{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gm50-s .res.w{color:#15803d}\nhtml[data-theme=\"hell\"] .gm50-s .res.l{color:#b42318}\nhtml[data-theme=\"hell\"] .src50.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .si60{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .si60.f{color:#15803d}\nhtml[data-theme=\"hell\"] .si60.z{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .si60.p{color:#5b3fd0}\nhtml[data-theme=\"hell\"] .si60.a{color:#8a5a00}\nhtml[data-theme=\"hell\"] .si60.in{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .si60.t2{color:#0e7490}\nhtml[data-theme=\"hell\"] .si60.fx{color:#b42318}\nhtml[data-theme=\"hell\"] .kr4.ina60 .kr4-n b{text-decoration-color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tf60{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .fr60{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .fr60-n.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .fr60-n.warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .fr60-n.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] .q60{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .q60.na{border-left-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .q60 small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .bu60-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .bu60-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .bk60{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl60-h em.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .pl60-h em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pl60-h em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ws60 a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bs70{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .bs70.b-gut{color:#15803d}\nhtml[data-theme=\"hell\"] .bs70.b-mittel{color:#8a5a00}\nhtml[data-theme=\"hell\"] .bs70.b-dünn{color:#b42318}\nhtml[data-theme=\"hell\"] .ey70-sum em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ey70-m i.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .ey70-m i.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ey70-m i.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ey70-rt em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .ey70-rt em.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .vl90-box{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .vl90-t s{text-decoration-color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sek90{color:#0e7490}\nhtml[data-theme=\"hell\"] .io90.in{color:#15803d}\nhtml[data-theme=\"hell\"] .io90.ex{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ek90-st>div{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .ek90-bar{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .si60.vf90.eingeschraenkt{color:#8a5a00}\nhtml[data-theme=\"hell\"] .si60.vf90.nein{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .st90 em.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .fr90-t b{color:#b42318}\nhtml[data-theme=\"hell\"] .op90 button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .sx90-cmp>div{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .hz90 i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .hz90 i.on{color:#b42318}\nhtml[data-theme=\"hell\"] .tb90{color:#b42318}\nhtml[data-theme=\"hell\"] .md91-jetzt span{color:#8a5a00}\nhtml[data-theme=\"hell\"] .md91-r.jetzt b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .ab91-r.jetzt b{color:#0e7490}\nhtml[data-theme=\"hell\"] .md91-p button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .m94-top>div{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .m94-s{border:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .m94-s p.m94-note{color:#8a5a00}\nhtml[data-theme=\"hell\"] .m94-line b.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .m94-line b.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .m94-line.tot{border-top:1px solid rgba(52,62,92,0.287)}\nhtml[data-theme=\"hell\"] .m94-g>div{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .bl93-k i{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .bl93-k i.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .bl93-own{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bl93-e{color:#8a5a00}\nhtml[data-theme=\"hell\"] .trfab{background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(140deg,rgba(91,155,255,.85),rgba(139,124,246,.7) 55%,rgba(91,155,255,.18)) border-box;box-shadow:0 16px 32px -14px rgba(60,45,20,0.28),0 6px 22px -10px rgba(91,155,255,.5),0 0 0 4px rgba(91,155,255,.06)}\nhtml[data-theme=\"hell\"] .trfab:hover{box-shadow:0 16px 32px -14px rgba(60,45,20,0.28),0 8px 26px -8px rgba(91,155,255,.7),0 0 0 5px rgba(91,155,255,.1)}\nhtml[data-theme=\"hell\"] .badge.imp-off{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .imp-art{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .imp-art:hover, html[data-theme=\"hell\"] .imp-art.auf{background:rgba(52,62,92,0.103)}\nhtml[data-theme=\"hell\"] .imp-rec:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .imp-qs{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .imp-waechter div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .kla-form i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .abg-k{box-shadow:0 10px 30px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .abg-tag.kein_treffer{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .abg-bd em{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .abg-toast{box-shadow:0 8px 24px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .mn-fbox{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .mn-st{color:#8a5a00}\nhtml[data-theme=\"hell\"] .mn-form .res, html[data-theme=\"hell\"] .mn-gt .res{color:var(--ink)}\nhtml[data-theme=\"hell\"] .mn-form .res.d{background:var(--surface2)}\nhtml[data-theme=\"hell\"] .mp-n em{color:#b4500e}\nhtml[data-theme=\"hell\"] .mp-c input, html[data-theme=\"hell\"] .mp-c select{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .mp-bar{background:var(--surface);box-shadow:0 12px 30px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .gres .su-own{color:#15803d}\nhtml[data-theme=\"hell\"] .gres .su-star{color:#8a5a00}\n@media (max-width:760px){html[data-theme=\"hell\"] .gsearch.mopen::before{background:rgba(255,253,249,0.55)}}\nhtml[data-theme=\"hell\"] .su-fp{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gres .su-eye:hover{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .gres .su-eye.on{color:#8a5a00}\nhtml[data-theme=\"hell\"] .gres .gi.su-fupa .ava{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bf-srch input{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .bf-w.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .bf-w.nix{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .bf-w.neu{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tra.vrfav .tra-b b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-bar{background:rgba(40,48,72,0.033)}\nhtml[data-theme=\"hell\"] .svq-chip.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-chip.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-chip.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .svq-chip.na{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.ok b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.warn b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-det .svq-row.bad b{color:#b42318}\nhtml[data-theme=\"hell\"] tr.svq-bad td{color:#b42318}\nhtml[data-theme=\"hell\"] .svq-akt.na b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svq-mb .sum b{color:#15803d}\nhtml[data-theme=\"hell\"] .svq-chk li.svq-bad b{color:#b42318}\nhtml[data-theme=\"hell\"] th.kpi-th{text-decoration:underline dotted rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] th.kpi-th>button{text-decoration:underline dotted rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] input.svm-such{border:1px solid rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] input.svm-such:focus{background-color:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-k{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-k summary code{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svm-ei{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .svm-ei.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svm-ei.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svm-eib button{border:1px solid rgba(52,62,92,0.23);background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-eib button.on.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svm-eib button.on.o{background:rgba(52,62,92,0.253);border-color:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .svm-eib button.on.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svm-i{border:1px solid rgba(52,62,92,0.402);background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svm-wr{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-pfr{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .sb22-ein button{border:1px solid rgba(52,62,92,0.23);background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-next td .warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svm-ar{border-top:1px solid rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svm-tt{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svm-tt u{border-left:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svm-tb3{box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 1px 2px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .svm-tb3.none{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .svm-pstg{border-top:1px solid rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.bad{color:#b42318}\nhtml[data-theme=\"hell\"] .g4 b.svm-pl.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svr-neu{background:var(--surface);box-shadow:0 18px 40px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .svr-inv.pflicht label::after{color:#b42318}\nhtml[data-theme=\"hell\"] .svr-sw{background:rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .svr-sw i{box-shadow:0 2px 6px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .svr-grp{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svr-row.abw .svr-rt b::after{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svr-tag{color:#15803d !important}\nhtml[data-theme=\"hell\"] .svr-team{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svr-p i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svr-p button{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .svr-m{background:linear-gradient(135deg,rgba(47,107,255,.16),rgba(255,253,249,0.60))}\nhtml[data-theme=\"hell\"] .svr-m em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-chips button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .svt-f{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .svt-t tbody tr:hover{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .svt-warn{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-tag{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svt-tag.r{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-star{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-wf{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-e.p{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-e.m{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-e.o{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .svt-pick label:hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svt-trow{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .svt-cnt{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .svt-cnt.warn{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-rm.ja{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-rm.nein{color:#b42318}\nhtml[data-theme=\"hell\"] .svt-rm.vielleicht{color:#8a5a00}\nhtml[data-theme=\"hell\"] .svt-seg3, html[data-theme=\"hell\"] .svt-ei{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e3{background:rgba(52,62,92,0.345);color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-ei button.on.e5{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-bank button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .svt-bank button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-links a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-5 button.on{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svt-heute{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-abst i.ja{color:#15803d}\nhtml[data-theme=\"hell\"] .svt-abst i.nein{color:#b42318}\nhtml[data-theme=\"hell\"] .spo-pipe button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .spo-z{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-st{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .spo-st.s-angeschrieben{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-st.s-gespraech{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-st.s-angebot{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-st.s-partner{color:#15803d}\nhtml[data-theme=\"hell\"] .spo-st.s-abgesagt{color:#b42318}\nhtml[data-theme=\"hell\"] .spo-r em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-info a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-next{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-link a b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .svt-x{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .spo-a{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-a em{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-steps span{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .spo-steps span.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .spo-card{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .spo-card em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-card small{color:#8a5a00}\nhtml[data-theme=\"hell\"] .spo-cb{color:var(--ink)}\nhtml[data-theme=\"hell\"] .spo-sum{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spo-par summary{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-sigx{background:rgba(40,48,72,0.012)}\nhtml[data-theme=\"hell\"] .svki-pre{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .org-search{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .org-h{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .org-zbar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .org-z:not(:disabled):hover{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .org-pr svg{color:#15803d}\nhtml[data-theme=\"hell\"] .org-vmx.sure{color:#b42318}\nhtml[data-theme=\"hell\"] #orgRmDel.sure{color:#b42318}\nhtml[data-theme=\"hell\"] .crestw img.crest{filter:drop-shadow(0 1px 2px rgba(60,45,20,0.122))}\nhtml[data-theme=\"hell\"] .kal-tag{color:color-mix(in srgb,var(--c) 58%,var(--ink))}\nhtml[data-theme=\"hell\"] .kal-vs{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .kal-erg{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .kal-erg.s{color:#15803d}\nhtml[data-theme=\"hell\"] .kal-erg.n{color:#b42318}\nhtml[data-theme=\"hell\"] .kal-fin{background:var(--surface);border:1px solid rgba(52,62,92,0.184);box-shadow:0 14px 34px -12px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .kal-info{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .kal-del.sure{color:#b42318}\nhtml[data-theme=\"hell\"] .gc-pt .crestw{box-shadow:0 0 0 3px var(--gc-u),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-pt.fS .crestw{box-shadow:0 0 0 3px var(--gc-f),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-pt.fN .crestw{box-shadow:0 0 0 3px var(--gc-a),0 4px 12px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .gc-k{box-shadow:0 1px 2px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] #gate{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-art{background:var(--surface);border-right:1px solid rgba(40,48,72,0.066)}\nhtml[data-theme=\"hell\"] .g-top span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-copy h1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-fuss a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-copy p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-side{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-card .sub{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-field label{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-field label a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in input{background:rgba(52,62,92,0.081);border:1px solid rgba(52,62,92,0.207);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-in input::placeholder{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in input:focus{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .g-in .eye{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-in .eye:hover{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-code input{background:rgba(52,62,92,0.081);border:1px solid rgba(52,62,92,0.207);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-btn.alt{background:rgba(52,62,92,0.092);border-color:rgba(52,62,92,0.23);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-btn .spin{border:2px solid rgba(40,48,72,0.385)}\nhtml[data-theme=\"hell\"] .g-pkt small{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-or{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-or:before, html[data-theme=\"hell\"] .g-or:after{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .g-msg.err{color:#b42318}\nhtml[data-theme=\"hell\"] .g-msg.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .g-msg.info{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-foot{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-foot svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-link{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-link:hover{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-strength{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-hint{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-welcome{background:rgba(52,62,92,0.069);border:1px solid rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-welcome span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-load{background:var(--surface)}\nhtml[data-theme=\"hell\"] .g-load .bar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .g-load p{color:#1d4ed8}\n@media (max-width:980px){html[data-theme=\"hell\"] .g-art{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .g-neu b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-neu span{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-lab{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .g-chip span{border:1px solid rgba(52,62,92,0.322);background:rgba(52,62,92,0.069);color:var(--ink)}\nhtml[data-theme=\"hell\"] .g-klein{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .g-klein a{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #gw{background:var(--surface)}\nhtml[data-theme=\"hell\"] .gw-t{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .gw-sub{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .gw-dots i{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .gw-haken{stroke:#15803d}\nhtml[data-theme=\"hell\"] .g-load{background:radial-gradient(70% 45% at 50% 40%,rgba(47,107,255,.26),transparent 70%),var(--surface)}\nhtml[data-theme=\"hell\"] #gload .gl-logo img{filter:drop-shadow(0 8px 18px rgba(60,45,20,0.14))}\nhtml[data-theme=\"hell\"] #gload .gl-name{color:var(--ink)}\nhtml[data-theme=\"hell\"] #gload{background:var(--surface)}\nhtml[data-theme=\"hell\"] #gload .bar{background:rgba(40,48,72,0.142)}\nhtml[data-theme=\"hell\"] #gload p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] #svUpdateHinweis{background:var(--surface);box-shadow:0 2px 12px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kand-in{border:1px solid rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .kbtn{border:1px solid rgba(40,48,72,0.132)}\nhtml[data-theme=\"hell\"] .kbtn-warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .kbtn-go{color:#15803d}\nhtml[data-theme=\"hell\"] .kx:hover{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kaddres{border:1px solid rgba(40,48,72,0.154);box-shadow:0 14px 34px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] #panel-kandidaten .kmsg{color:#b4500e}\nhtml[data-theme=\"hell\"] .ktoast{background:var(--surface);border:1px solid rgba(40,48,72,0.154);box-shadow:0 12px 32px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .ktoast button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .homekand{background:linear-gradient(135deg,rgba(37,99,235,.14),var(--surface) 60%) !important}\nhtml[data-theme=\"hell\"] #mvpCard input.mvin{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] #mvpCard select, html[data-theme=\"hell\"] #mvpCard input[type=date]{border:1px solid rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] #mvpCard .up{color:#15803d}\nhtml[data-theme=\"hell\"] #mvpCard .dn{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.ok{color:#15803d}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.thin{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-kaderplan .kp-st.off{color:#b42318}\nhtml[data-theme=\"hell\"] .sf-scene::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 35%,rgba(40,48,72,0.041) 64%,transparent 90%)}\nhtml[data-theme=\"hell\"] .sf-auftakt .sf-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sf-auftakt::before{background:linear-gradient(90deg,var(--surface) 0%,rgba(255,253,249,0.72) 34%,rgba(40,48,72,0.019) 62%,transparent 82%),linear-gradient(0deg,rgba(40,48,72,0.063),transparent 45%)}\nhtml[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(90deg,var(--surface) 12%,var(--surface) 30%,var(--surface) 40%,rgba(40,48,72,0.029) 62%,transparent 84%)}\nhtml[data-theme=\"hell\"] .sf-studio .sf-media{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sf-studio::before{background:linear-gradient(106deg,var(--surface) 0 39.5%,#0e4678 39.55% 39.85%,transparent 39.9%),radial-gradient(ellipse at 77% 85%,#286f8b54,transparent 53%)}\nhtml[data-theme=\"hell\"] .sf-spieltag::before{background:linear-gradient(90deg,var(--surface) 8%,var(--surface) 37%,rgba(255,253,249,0.81) 46%,rgba(40,48,72,0.012) 68%),linear-gradient(0deg,rgba(255,253,249,0.70),transparent 45%)}\nhtml[data-theme=\"hell\"] .sf-serie::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 43%,rgba(40,48,72,0.062) 77%,rgba(255,253,249,0.65))}\nhtml[data-theme=\"hell\"] .sf-post{box-shadow:0 16px 44px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .sf-postschrift{background:linear-gradient(transparent,var(--surface) 77%)}\nhtml[data-theme=\"hell\"] .sf-brief::before{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 43%,rgba(40,48,72,0.03) 80%),linear-gradient(0deg,rgba(255,253,249,0.67),transparent 65%)}\nhtml[data-theme=\"hell\"] .sf-signatur{color:#b4500e}\nhtml[data-theme=\"hell\"] .sf-nav.ed-nav{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sf-nav .ed-controls button{color:var(--ink)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-serie::before{background:linear-gradient(0deg,var(--surface) 8%,var(--surface) 47%,rgba(40,48,72,0.05))}}\nhtml[data-theme=\"hell\"] .sf-taktik{color:#b4500e;filter:drop-shadow(0 2px 4px rgba(60,45,20,0.28))}\nhtml[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(108deg,var(--surface) 0%,var(--surface) 32%,#0e58af 32.15%,#0e58af 33.1%,#12498394 33.2%,rgba(40,48,72,0.048) 45%,transparent 64%)}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik{filter:drop-shadow(0 2px 3px rgba(60,45,20,0.28)) drop-shadow(0 0 1px rgba(60,45,20,0.28))}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik path[stroke-dasharray]{stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .sf-spieltag .sf-taktik path:last-child{fill:#b4500e;stroke:#b4500e}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-auftakt::before{background:linear-gradient(0deg,var(--surface) 3%,var(--surface) 21%,rgba(255,253,249,0.72) 41%,rgba(40,48,72,0.019) 67%,transparent 84%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-verein::before{background:linear-gradient(165deg,transparent 0 36%,#2c87d8 36.15% 37%,#123b71 37.15%,var(--surface) 81%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-spieltag::before{background:linear-gradient(0deg,var(--surface) 34%,var(--surface) 44%,rgba(40,48,72,0.005) 67%)}}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .sf-brief::before{background:linear-gradient(0deg,var(--surface) 2%,var(--surface) 30%,rgba(255,253,249,0.71) 58%,rgba(40,48,72,0.009) 85%)}}\nhtml[data-theme=\"hell\"] .a-text{color:var(--ink)}\nhtml[data-theme=\"hell\"] .a-satz{color:var(--ink)}\nhtml[data-theme=\"hell\"] .anlass .ja-was{color:var(--ink)}\nhtml[data-theme=\"hell\"] .a-frage textarea{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .a-fehler{color:#b4500e}\nhtml[data-theme=\"hell\"] .sz-ehrung .m-bsp, html[data-theme=\"hell\"] .sz-app .m-bsp{color:rgba(27,34,53,0.70)}\nhtml[data-theme=\"hell\"] .sz-app{background:linear-gradient(160deg,var(--surface),var(--surface) 75%)}\nhtml[data-theme=\"hell\"] .m-ziel i{background:rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .m-rang u{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .post{background:linear-gradient(150deg,var(--surface) 0 58%,var(--surface) 58%);box-shadow:0 2cqw 4cqw -2cqw rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .p-text u, html[data-theme=\"hell\"] .seite u{background:rgba(40,48,72,0.024)}\nhtml[data-theme=\"hell\"] .seite{box-shadow:0 2cqw 4cqw -2cqw rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .seite small{color:var(--ink3)}\nhtml[data-theme=\"hell\"] .e-in .lg{filter:drop-shadow(0 .6cqw 2cqw rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .ed-abbildung figcaption{background:rgba(255,253,249,0.73);color:var(--ink)}\nhtml[data-theme=\"hell\"] .ed-mitbild .ed-folio{color:var(--ink);text-shadow:0 1px 4px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .ed-titel.ed-mitbild .ed-abbildung::after{background:linear-gradient(90deg,var(--surface),rgba(40,48,72,0.072) 54%,transparent),linear-gradient(0deg,rgba(255,253,249,0.50),transparent 65%)}\nhtml[data-theme=\"hell\"] .ed-bande .ed-abbildung{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ed-nav{background:var(--surface);border-top:1px solid rgba(40,48,72,0.207)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .ed-titel.ed-mitbild .ed-abbildung::after{background:linear-gradient(0deg,var(--surface) 1%,var(--surface) 40%,rgba(40,48,72,0.05) 85%)}}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-slide{background:var(--surface)}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-inhalt h2 em{color:#b4500e}\nhtml[data-theme=\"hell\"] .ed-vereinsreise .ed-titel .ed-abbildung::after{background:linear-gradient(90deg,var(--surface),rgba(255,253,249,0.62) 52%,rgba(40,48,72,0.008))}\nhtml[data-theme=\"hell\"] .ed-wege button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ed-wege button span{color:#b4500e}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .ed-vereinsreise .ed-titel .ed-abbildung::after{background:linear-gradient(0deg,var(--surface) 3%,var(--surface) 33%,rgba(40,48,72,0.015) 85%)}}\nhtml[data-theme=\"hell\"] .ed-vereinsheft :focus-visible{outline-color:#b4500e}\nhtml[data-theme=\"hell\"] .ed-vereinsheft .heft-studio.ed-mitbild{background:var(--surface)}\n@media screen and (max-width:760px){html[data-theme=\"hell\"] .heft-studio .ed-bild{background:var(--surface)}}\nhtml[data-theme=\"hell\"] .bz-rahmen{box-shadow:0 0 0 100vmax rgba(60,45,20,0.154)}\nhtml[data-theme=\"hell\"] .bd-bearbeiten{box-shadow:0 3px 14px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] .bd-kundenfreigabe input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bd-partner-dialog{background:rgba(255,253,249,0.70)}\nhtml[data-theme=\"hell\"] .bd-partner-dialog>section{box-shadow:0 24px 90px rgba(60,45,20,0.132)}\nhtml[data-theme=\"hell\"] .bd-motive button{border:1px solid rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .bd-motive button[aria-pressed=\"true\"]{border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bd-bb-farben button::before{box-shadow:inset 0 0 0 1px rgba(60,45,20,0.047)}\nhtml[data-theme=\"hell\"] .bw{box-shadow:0 24px 90px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .bw::backdrop{background:rgba(255,253,249,0.79)}\nhtml[data-theme=\"hell\"] .bw button:focus-visible, html[data-theme=\"hell\"] .bw input:focus-visible, html[data-theme=\"hell\"] .bw select:focus-visible{outline:3px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-mini i.top{border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-mini i.mitte{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bw-bildhinweis{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .bw input[type=range]{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bw-liste button[aria-pressed=true]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-merken input[type=checkbox]{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .bw-haupt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .av-wahl button[aria-pressed=true]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bw-schatten{background:rgba(255,253,249,0.79)}\nhtml[data-theme=\"hell\"] .bw-ansicht button[aria-pressed=true]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .bw-bildgross{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .pa-felder select{background:var(--surface)}\nhtml[data-theme=\"hell\"]{--navy:var(--surface);--weich:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] a{color:#b4500e}\nhtml[data-theme=\"hell\"] .kb-bg-holz::after{background:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .kb-bg-bank::after{background:rgba(40,48,72,0.057)}\nhtml[data-theme=\"hell\"] .kb-vignette{background:radial-gradient(120% 90% at 50% 40%,transparent 45%,rgba(255,253,249,0.78))}\nhtml[data-theme=\"hell\"] .kb-fluegel{background:linear-gradient(180deg,rgba(40,48,72,0.055),transparent 22%,rgba(40,48,72,0.037)),repeating-linear-gradient(90deg,rgba(40,48,72,0.02) 0 2px,transparent 2px 7px),linear-gradient(90deg,#1b3a34,#244a42 50%,var(--surface));box-shadow:inset 0 0 0 10px rgba(60,45,20,0.077),inset 0 0 90px rgba(60,45,20,0.193)}\nhtml[data-theme=\"hell\"] .kb-fluegel::after{box-shadow:inset 0 0 0 2px rgba(60,45,20,0.122),inset 0 0 0 4px rgba(255,255,255,0.12)}\nhtml[data-theme=\"hell\"] .kb-niet{background:radial-gradient(circle at 35% 30%,#9fb3ad,var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .kb-griff{background:linear-gradient(90deg,#8d9a97,#d8dfdc 45%,var(--surface2));box-shadow:3px 6px 14px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .kb-tuer-inhalt{background:radial-gradient(closest-side,rgba(255,253,249,0.72),rgba(40,48,72,0.06) 70%,transparent)}\nhtml[data-theme=\"hell\"] .kb-schild{box-shadow:0 14px 30px rgba(60,45,20,0.193),inset 0 -3px 0 rgba(60,45,20,0.042)}\nhtml[data-theme=\"hell\"] .kb-tuer-titel{text-shadow:0 6px 30px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .kb-kopf{background:linear-gradient(180deg,var(--surface),transparent)}\nhtml[data-theme=\"hell\"] .kb-fort{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .kb-spind-innen{box-shadow:0 30px 60px rgba(60,45,20,0.245),inset 0 0 0 9px #6a4521,inset 0 0 0 11px rgba(60,45,20,0.122),inset 0 40px 60px rgba(60,45,20,0.158),inset 0 -50px 70px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .kb-tape{box-shadow:0 4px 10px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .kb-haken{background:linear-gradient(90deg,var(--surface2),#ddd,var(--surface2))}\nhtml[data-theme=\"hell\"] .kb-trikot{filter:drop-shadow(0 16px 18px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .kb-rname{color:var(--ink);text-shadow:0 1px 0 rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .kb-groesse{box-shadow:0 5px 10px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .kb-h{text-shadow:0 6px 26px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .kb-leise{color:rgba(27,34,53,0.73)}\nhtml[data-theme=\"hell\"] .kb-feld input{border:1.5px solid rgba(40,48,72,0.275);background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .kb-feld input::placeholder{color:rgba(27,34,53,0.45)}\nhtml[data-theme=\"hell\"] .kb-chip{border:1.5px solid rgba(40,48,72,0.286);background:rgba(255,253,249,0.65)}\nhtml[data-theme=\"hell\"] .kb-zurueck, html[data-theme=\"hell\"] .kb-zweit{border:1.5px solid rgba(40,48,72,0.308);background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .kb-rechner, html[data-theme=\"hell\"] .kb-mehr{border:1px solid rgba(40,48,72,0.22);background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .kb-rechner summary, html[data-theme=\"hell\"] .kb-mehr summary, html[data-theme=\"hell\"] #transfer summary{color:#b4500e}\nhtml[data-theme=\"hell\"] .kb-rechner-erg{color:var(--ink)}\nhtml[data-theme=\"hell\"] .kb-liste{background:rgba(255,253,249,0.70);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] #fehler{color:#b42318}\nhtml[data-theme=\"hell\"] #warten, html[data-theme=\"hell\"] #installation, html[data-theme=\"hell\"] #vergessen, html[data-theme=\"hell\"] #zugang, html[data-theme=\"hell\"] #leitung{background:rgba(255,253,249,0.82);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] .karte, html[data-theme=\"hell\"] .kb-karte{background:rgba(40,48,72,0.066);border:1px solid rgba(40,48,72,0.176)}\nhtml[data-theme=\"hell\"] #aktualisieren{background:rgba(40,48,72,0.11);border:1px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] small{color:rgba(27,34,53,0.75)}\nhtml[data-theme=\"hell\"] .da-dialog{background:var(--surface);box-shadow:0 18px 65px rgba(60,45,20,0.163)}\nhtml[data-theme=\"hell\"] .da-dialog::backdrop{background:rgba(255,253,249,0.78)}\nhtml[data-theme=\"hell\"] .da-kopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-rubrik{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .da-close, html[data-theme=\"hell\"] .da-link, html[data-theme=\"hell\"] .da-haupt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-inhalt h1{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-meta, html[data-theme=\"hell\"] .da-hinweis, html[data-theme=\"hell\"] .da-summe{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-summe{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-leistung summary{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-preis{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-details{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-motiv{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-motiv figcaption{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-motiv figcaption span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-form label{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-buehne{background:linear-gradient(165deg,var(--surface) 0%,var(--surface) 55%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] .da-pk-rubrik{color:#b4500e}\nhtml[data-theme=\"hell\"] .da-pk-name{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-zahl{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-einheit{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-drin h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-punkte li{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-wofuer h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-wofuer p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-vergleich{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-vergleich b{color:#b4500e}\nhtml[data-theme=\"hell\"] .da-vergleich span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-mit-rasen{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-rasen::after{background:linear-gradient(180deg,rgba(255,253,249,0.58) 0%,rgba(255,253,249,0.66) 40%,rgba(40,48,72,0.018) 78%,rgba(40,48,72,0.045) 100%)}\nhtml[data-theme=\"hell\"] .da-mit-rasen .da-zahl, html[data-theme=\"hell\"] .da-mit-rasen .da-pk-name{text-shadow:0 2px 18px rgba(60,45,20,0.245)}\nhtml[data-theme=\"hell\"] .da-mit-rasen .da-einheit{color:var(--ink);text-shadow:0 1px 10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .da-marke{box-shadow:0 6px 22px rgba(60,45,20,0.098)}\nhtml[data-theme=\"hell\"] .da-marke.da-dunkel{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-szene{background:var(--surface)}\nhtml[data-theme=\"hell\"] .da-szene::after{background:linear-gradient(180deg,transparent 62%,rgba(255,253,249,0.50) 100%)}\nhtml[data-theme=\"hell\"] .da-szene figcaption{color:rgba(27,34,53,0.93)}\nhtml[data-theme=\"hell\"] .da-gruss{color:var(--ink)}\nhtml[data-theme=\"hell\"] .da-buehne::after{background:linear-gradient(105deg,transparent 38%,rgba(40,48,72,0.176) 50%,transparent 62%)}\nhtml[data-theme=\"hell\"] .pd-share-backdrop{background:rgba(255,253,249,0.68)}\nhtml[data-theme=\"hell\"] .pd-share-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pd-share-follow .pd-share-primary{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .pd-share-consent{box-shadow:0 4px 24px rgba(60,45,20,0.052)}\nhtml[data-theme=\"hell\"] .pd-share-consent [data-consent=\"ja\"]{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .pvm-wahl input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt{background:var(--surface)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt::backdrop{background:rgba(255,253,249,0.73)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt [data-info]{color:var(--ink)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt button{background:var(--surface)}\nhtml[data-theme=\"hell\"] #vereinswerkstatt label, html[data-theme=\"hell\"] #vereinswerkstatt summary{color:var(--ink)}\nhtml[data-theme=\"hell\"]{--nacht:var(--surface);--tief:var(--surface);--navy:var(--surface)}\nhtml[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(90deg,var(--surface) 0%,rgba(255,253,249,0.74) 46%,rgba(40,48,72,0.011) 100%),linear-gradient(0deg,var(--surface) 0%,transparent 72%)}\nhtml[data-theme=\"hell\"] .foto-karte{box-shadow:0 28px 64px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .start-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .film-knopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"worum\"]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 28%,rgba(40,48,72,0.014) 78%),linear-gradient(0deg,rgba(255,253,249,0.80),transparent 50%)}\nhtml[data-theme=\"hell\"] .sa{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sa[aria-pressed=\"true\"] em{color:#b4500e}\nhtml[data-theme=\"hell\"] .bk{border:1px solid rgba(40,48,72,0.276);box-shadow:0 12px 30px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .bk::before{background:linear-gradient(180deg,rgba(40,48,72,0.009) 0,rgba(255,253,249,0.72) 28%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] .bk[aria-pressed=\"true\"]{box-shadow:inset 0 0 0 2px #ffad6d,0 12px 30px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .bk b small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz.sz-bande{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spieltag-karte{box-shadow:inset 0 0 0 1px rgba(60,45,20,0.043)}\nhtml[data-theme=\"hell\"] .spieltag-kopf{border-bottom:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .spieltag-fuss{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-wand{box-shadow:inset 0 1px 12px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .kacheln>i{background:rgba(40,48,72,0.005);box-shadow:inset 0 1px rgba(255,255,255,1.00)}\nhtml[data-theme=\"hell\"] .kacheln .ich{border:1px solid rgba(40,48,72,0.12);box-shadow:0 4px 12px rgba(60,45,20,0.036)}\nhtml[data-theme=\"hell\"] .stf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .szene[data-s=\"ja\"] .anstoss button{box-shadow:0 8px 24px rgba(60,45,20,0.093)}\nhtml[data-theme=\"hell\"] #film[data-s=\"ja\"] .schleier{background:rgba(255,253,249,0.80)}\n@media(min-width:860px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"] .sz-bild{background:var(--surface)}}\n@media(min-width:860px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0%,var(--surface) 34%,rgba(255,253,249,0.50) 48%,transparent 65%),linear-gradient(0deg,rgba(255,253,249,0.70),transparent 30%)}}\n@media(max-width:859px){html[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.50) 0%,rgba(255,253,249,0.56) 27%,var(--surface) 62%,var(--surface) 100%)}}\n@media(max-width:859px){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(180deg,rgba(40,48,72,0.019) 0%,rgba(40,48,72,0.024) 27%,var(--surface) 50%,var(--surface) 92%)}}\n@media(max-height:500px) and (min-aspect-ratio:1/1){html[data-theme=\"hell\"] .szene[data-s=\"worum\"]::after{background:linear-gradient(90deg,var(--surface) 0 40%,rgba(255,253,249,0.50) 55%,transparent)}}\nhtml[data-theme=\"hell\"] .sz-bild .motiv-credit{background:rgba(255,253,249,0.80)}\nhtml[data-theme=\"hell\"] .sz.sz-trikot{background-color:var(--surface);background-image:linear-gradient(90deg, var(--surface) 0, #27334e 3%, transparent 7% 93%, #26314b 97%, var(--surface) 100%),\n    linear-gradient(180deg, rgb(246 230 204 / .13), transparent 27%, transparent 84%, rgb(0 0 0 / .38)),\n    var(--schrank-rueckwand),\n    repeating-linear-gradient(91deg, rgb(31 23 17 / .18) 0 1px, transparent 1px 11px, rgb(177 138 96 / .05) 11px 13px, transparent 13px 23px),\n    linear-gradient(90deg, var(--surface), var(--surface2) 20%, var(--surface) 56%, var(--surface) 82%, var(--surface))}\nhtml[data-theme=\"hell\"] .sz.sz-trikot::before{border:10px solid rgba(40,48,72,0.30);border-bottom-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-name.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-name.trikot-nah .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-platzhalter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz-trikot .trikot-gesamt{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-ansichten button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .wimpel::after{background:linear-gradient(140deg, #e3dbc4, var(--surface2) 60%, var(--surface))}\nhtml[data-theme=\"hell\"] .wimpel .stange{background:linear-gradient(180deg, #d9ded7, #939e9f 37%, #c0c6bd 53%, var(--surface2))}\nhtml[data-theme=\"hell\"] .wimpel .tuch{background-image:linear-gradient(100deg, rgb(0 0 0 / .22), transparent 24%, rgb(255 255 255 / .045) 42%, rgb(0 0 0 / .09) 62%, transparent 82%, rgb(0 0 0 / .22)),\n    repeating-linear-gradient(0deg, rgb(255 255 255 / .045) 0 .6px, transparent .6px 2px),\n    repeating-linear-gradient(90deg, rgb(0 0 0 / .1) 0 .7px, transparent .7px 2.5px),\n    linear-gradient(90deg, var(--surface), #29396e 38%, #21305d 72%, var(--surface))}\nhtml[data-theme=\"hell\"] .wimpel small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .sz.sz-durch{box-shadow:inset 0 0 0 8px rgba(60,45,20,0.28), inset 0 0 0 9px #9a9c97}\nhtml[data-theme=\"hell\"] .tk, html[data-theme=\"hell\"] .bon{box-shadow:0 1px 0 rgba(255,255,255,1.00), 0 3px 0 #a9a499, 0 18px 28px -12px rgb(0 0 0 / .6)}\nhtml[data-theme=\"hell\"] .brett{border-block:1px solid rgba(40,48,72,0.30);background-color:var(--surface);background-image:repeating-linear-gradient(0deg, rgb(255 255 255 / .02) 0 1px, transparent 1px 4px),\n    repeating-linear-gradient(90deg, rgb(0 0 0 / .14) 0 1px, transparent 1px 5px),\n    linear-gradient(100deg, var(--surface), var(--surface) 48%, var(--surface))}\nhtml[data-theme=\"hell\"] .brett .zt{box-shadow:0 1px 0 rgba(255,255,255,1.00), 0 3px 0 #bbb3a3, 2px 13px 14px -6px rgb(0 0 0 / .6)}\nhtml[data-theme=\"hell\"] .brett .zt .bild.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .brett .zt .bild.trikot-nah .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"]{--nacht:var(--surface);--tief:var(--surface);--navy:var(--surface);--tinte:var(--surface);--linie:rgba(40,48,72,0.286)}\nhtml[data-theme=\"hell\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.70) 0,rgba(40,48,72,0.045) 28%,rgba(255,253,249,0.66) 62%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] #film[data-s=\"start\"] .schleier{background:linear-gradient(180deg,rgba(255,253,249,0.55) 0,rgba(40,48,72,0.007) 26%,rgba(255,253,249,0.50) 56%,var(--surface) 100%)}\nhtml[data-theme=\"hell\"] #film[data-dicht=\"1\"] .schleier{background:linear-gradient(180deg,var(--surface),rgba(255,253,249,0.84) 40%,var(--surface))}\nhtml[data-theme=\"hell\"] .balken{background:var(--surface)}\nhtml[data-theme=\"hell\"] #film.abpfiff::after{background:var(--surface)}\nhtml[data-theme=\"hell\"] #intro{background:var(--surface)}\nhtml[data-theme=\"hell\"] #intro .lampe{background:var(--surface);box-shadow:inset 0 0 0 2px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .route .weg{background:rgba(40,48,72,0.154)}\nhtml[data-theme=\"hell\"] .route .weg u{background:radial-gradient(circle at 35% 35%,#fff,#cfd6ea 60%,var(--surface2));box-shadow:0 0 12px rgba(255,255,255,1.00)}\nhtml[data-theme=\"hell\"] .unter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zeile.leise{color:var(--ink)}\nhtml[data-theme=\"hell\"] .lob p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .start-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .feld input::placeholder{color:rgba(27,34,53,0.77)}\nhtml[data-theme=\"hell\"] .start-m{color:var(--ink)}\nhtml[data-theme=\"hell\"] .foto-karte{box-shadow:0 30px 60px -18px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .foto-karte::before{box-shadow:0 2px 6px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .sa{-webkit-text-stroke:1.5px rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .bk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bk::before{background:linear-gradient(180deg,rgba(40,48,72,0.007) 15%,var(--surface) 90%)}\nhtml[data-theme=\"hell\"] .bk b small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .rahmen{background:var(--surface);box-shadow:0 40px 80px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .reise-bande-bearbeiten{box-shadow:0 3px 14px rgba(60,45,20,0.066)}\nhtml[data-theme=\"hell\"] .trikot-name.mk img{filter:drop-shadow(0 1px 1px rgba(60,45,20,0.175))}\nhtml[data-theme=\"hell\"] .trikot-name.trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-nah{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-platzhalter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .trikot-seite{background:var(--surface)}\nhtml[data-theme=\"hell\"] .trikot-name .passt{color:var(--ink);text-shadow:0 1px 1px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .sz-durch{background:radial-gradient(120% 90% at 50% 0,var(--surface),var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .led{background:var(--surface)}\nhtml[data-theme=\"hell\"] .kacheln i{border:1px dashed rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .kacheln .ich{box-shadow:0 10px 24px -10px rgba(60,45,20,0.21),0 0 0 3px var(--or)}\nhtml[data-theme=\"hell\"] .kacheln.heft i{background:rgba(40,48,72,0.019)}\nhtml[data-theme=\"hell\"] .zf p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wofuer{color:var(--ink)}\nhtml[data-theme=\"hell\"] .und input::placeholder{color:rgba(27,34,53,0.55)}\nhtml[data-theme=\"hell\"] .stf{border-top:1.5px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .fz .hand{color:var(--ink)}\nhtml[data-theme=\"hell\"] .takte i{background:rgba(40,48,72,0.275)}\nhtml[data-theme=\"hell\"] .stf.s3[aria-pressed=\"true\"]{background:var(--surface)}\nhtml[data-theme=\"hell\"] .gehoert q{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wimpel .tuch{background:repeating-linear-gradient(90deg,var(--surface) 0 25%,#27358a 25% 50%);filter:drop-shadow(0 18px 20px rgba(60,45,20,0.21))}\nhtml[data-theme=\"hell\"] .wimpel .stange{box-shadow:0 4px 8px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .wimpel b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .wimpel-t{color:var(--ink)}\nhtml[data-theme=\"hell\"] .tk{box-shadow:0 30px 60px -24px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .tk::before, html[data-theme=\"hell\"] .tk::after{background:var(--surface)}\nhtml[data-theme=\"hell\"] .tk-p1896 .tk-kopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .platz-k{background:linear-gradient(transparent,var(--surface) 34%)}\nhtml[data-theme=\"hell\"] .zt{box-shadow:0 24px 40px -20px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .zt .bild .bn .passt{color:var(--ink);text-shadow:0 2px 10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .zt.drin::after{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sw i{background:rgba(40,48,72,0.275)}\nhtml[data-theme=\"hell\"] .wissen{color:var(--ink)}\nhtml[data-theme=\"hell\"] .bon{box-shadow:0 40px 60px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .bon .stempel{background:rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .br-a p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ja-in h2{text-shadow:0 10px 60px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .ja-in .unter{color:var(--ink)}\nhtml[data-theme=\"hell\"] .final .hand{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zettel{box-shadow:0 40px 60px -30px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .duell{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fragen{box-shadow:0 -30px 60px -10px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .regie{box-shadow:0 30px 50px -18px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .regie-konditionen{border:1px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #reiseTeilen{background:var(--surface);border:1px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .knopf::after{background:linear-gradient(100deg,transparent,rgba(40,48,72,0.5),transparent)}\n@media(hover:hover){html[data-theme=\"hell\"] .bk:hover{box-shadow:0 24px 34px -18px rgba(60,45,20,0.28),0 0 0 2px var(--hb)}}\n@media(hover:hover){html[data-theme=\"hell\"] .bk[aria-pressed=\"true\"]:hover{box-shadow:0 24px 34px -18px rgba(60,45,20,0.28),0 0 0 3px var(--or)}}\n@media(hover:hover){html[data-theme=\"hell\"] .stf:hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .stf.s3[aria-pressed=\"true\"]:hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .knopf.dunkel:not([disabled]):hover{background:var(--surface)}}\n@media(hover:hover){html[data-theme=\"hell\"] .zeile.leise:hover{color:var(--ink)}}\n@media(hover:hover){html[data-theme=\"hell\"] .lz button:not([aria-pressed=\"true\"]):hover{background:rgba(40,48,72,0.132)}}\n@media(hover:hover){html[data-theme=\"hell\"] .sw:hover i{background:rgba(40,48,72,0.44)}}\nhtml[data-theme=\"hell\"] .zt .ib{color:var(--ink);background:rgba(255,253,249,0.55)}\nhtml[data-theme=\"hell\"] .info-in{color:var(--ink)}\nhtml[data-theme=\"hell\"] .info-in .i-l{color:var(--ink)}\nhtml[data-theme=\"hell\"] .reise-bande-motive button{border:1px solid rgba(52,62,92,0.5);background:var(--surface)}\nhtml[data-theme=\"hell\"] .kleidung-wahl button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .anzug-buehne .trikot-seite{color:var(--ink)}\nhtml[data-theme=\"hell\"] .zt.anzug-angebot .anzug-dazu{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sz-trikot.keine-aermel:after{background:var(--surface)}\nhtml[data-theme=\"hell\"] .reise-bb-farben button{border:1px solid rgba(52,62,92,0.5);background:var(--surface)}\nhtml[data-theme=\"hell\"] .reise-bb-farben p{color:var(--ink)}\nhtml[data-theme=\"hell\"] #uebersichtB{background:var(--surface);border:1px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe{scrollbar-color:#7896bf rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe::-webkit-scrollbar-track{background:var(--surface)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe::-webkit-scrollbar-thumb{background:var(--surface2);border:2px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .sg-fotoreihe small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .sh-pill.gr{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .sh-zahlen div{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sh-logo{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .shp-dop{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .shp-s i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .shp-s u{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .shp-s.ti{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .shp-s.ti b{color:var(--ink)}\nhtml[data-theme=\"hell\"] .shp-s.ti i{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .shp-h.leer{color:var(--ink3)}\nhtml[data-theme=\"hell\"] .shp-geist{box-shadow:0 22px 40px -12px rgba(60,45,20,0.193)}\nhtml[data-theme=\"hell\"] .hv-nav{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .hv-buch{filter:drop-shadow(0 18px 30px rgba(60,45,20,0.158))}\nhtml[data-theme=\"hell\"] .hv-seite.li::after{background:linear-gradient(to right,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hv-buch:not(.einzel) .hv-seite.re::after{background:linear-gradient(to left,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hv-ch.ti{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] button.hv-hz:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .hv-ki{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-trkopf{background:var(--surface)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-trkopf p{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #hzTrainer h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-teamwahl button{color:var(--ink)}\nhtml[data-theme=\"hell\"] #hzTrainer .hz-teamwahl [aria-pressed=\"false\"]{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #svHello>div:first-child{background:var(--surface)}\nhtml[data-theme=\"hell\"] #svHello .sv-wetter{color:var(--ink);text-shadow:0 1px 5px rgba(60,45,20,0.28),0 0 3px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] #panel-home #svHello h2{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #svHello h2 span{color:var(--ink) !important;-webkit-text-fill-color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #svHello p{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #svHello .rolechip{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #fiHome.fi-karte{background:linear-gradient(115deg,#07382f,var(--surface))}\nhtml[data-theme=\"hell\"] #panel-home #fiHome .fi-tag{color:#15803d}\nhtml[data-theme=\"hell\"] #panel-home #fiHome h3{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home #fiHome p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-photo-dialog::backdrop{background:rgba(255,253,249,0.67)}\nhtml[data-theme=\"hell\"] .hz-progress circle+circle{stroke:#15803d}\nhtml[data-theme=\"hell\"] #panel-home .hz-studio{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-studio i:after{background:linear-gradient(90deg,rgba(255,253,249,0.74),rgba(255,253,249,0.50) 45%,transparent 73%)}\nhtml[data-theme=\"hell\"] #panel-home .hz-gear{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-gear summary{background:var(--surface)}\nhtml[data-theme=\"hell\"] .hz-shop p{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-shop li::marker{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-shop a, html[data-theme=\"hell\"] .hz-shop button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-shop button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .hz-gear summary{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-intro{background:var(--surface2);color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-orbit{background:var(--surface2)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form button{background:var(--surface)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form>small{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form .hz-bars button{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-bars i{background:var(--surface2)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form .hz-bars button[aria-pressed=true]{color:var(--ink)}\nhtml[data-theme=\"hell\"] .hz-night small{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-morning:not([hidden]){color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-kurs{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form .hz-pass{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form header button{color:var(--ink)}\nhtml[data-theme=\"hell\"] #panel-home .hz-form[data-view=menü] header button:last-child{background:var(--surface)}\nhtml[data-theme=\"hell\"] #panel-home :is(.hz-studio,.hz-gear summary,#p696entry .p696-entry-content)>:is(strong,h3){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] #panel-home .hz-gear summary>span{text-shadow:0 1px 5px rgba(60,45,20,0.28),0 0 3px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .zh-z{background:rgba(52,62,92,0.092);border:1px solid rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .zh-haken{stroke:#15803d}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov .fut-form.f-hoch{color:#15803d}\nhtml[data-theme=\"hell\"] .fut.club .fut-ov .fut-form.f-runter{color:#b42318}\nhtml[data-theme=\"hell\"] .s118-t em.leer{color:var(--ink3)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .s120-tabs button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .r122-m.r122-termin{color:#b4500e}\nhtml[data-theme=\"hell\"] .vt-pdf svg{color:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei rect{fill:var(--ink)}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.vorgemerkt rect{fill:var(--ink);stroke:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.mitte rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.an rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .b27-ml{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .b27-bande{border:1.5px solid rgba(40,48,72,0.30);box-shadow:0 6px 14px -8px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .b27-band i{border:1.5px dashed rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .b27-band i.fest{background:var(--surface);border:1.5px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #sgWrap .sg-speicher [data-art=\"fehler\"], html[data-theme=\"hell\"] #sgWrap .sg-speicher [data-art=\"konflikt\"]{color:#b4500e}\nhtml[data-theme=\"hell\"] .bn-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pd130-wahl button.an{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pd130-marine>div{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pd130 input[type=file]::file-selector-button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pk132-hintergrund{background:rgba(255,253,249,0.72)}\nhtml[data-theme=\"hell\"] .pk132{box-shadow:0 16px 60px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .pk132-check input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk132 #pk132Speichern{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .zu-hk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .drp-lauf.drp-vorbei{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drp-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .drp-z{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .drp-z:hover{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drp-z.drp-neu .drp-st{color:#8a5a00}\nhtml[data-theme=\"hell\"] .drp-zeit{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .ba-sichten{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-k{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-b{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ba-det-bild{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ba-lk{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .ba-a5{box-shadow:0 1px 2px rgba(60,45,20,0.063),0 8px 22px rgba(60,45,20,0.056)}\nhtml[data-theme=\"hell\"] .hn-a-x{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .hn-a-nav{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hn-a-seite.li .hn-a-blatt::after{background:linear-gradient(to right,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hn-a-buch:not(.einzel) .hn-a-seite.re .hn-a-blatt::after{background:linear-gradient(to left,rgba(40,48,72,0),rgba(40,48,72,0.024))}\nhtml[data-theme=\"hell\"] .hn-a-was, html[data-theme=\"hell\"] .hn-a-hin{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .hn-a-hin{color:#b4500e}\nhtml[data-theme=\"hell\"] .hn-a-ch{border:1px solid rgba(52,62,92,0.322)}\nhtml[data-theme=\"hell\"] .hn-a-hinw{background:rgba(52,62,92,0.115)}\n@media (hover:hover) and (pointer:fine){html[data-theme=\"hell\"] .hn-a-nav:not(:disabled):hover{background:rgba(52,62,92,0.276)}}\nhtml[data-theme=\"hell\"] .drz-modus.drz-zu{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .drz-n{background:rgba(52,62,92,0.253)}\nhtml[data-theme=\"hell\"] .drz-z{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .drz-marken i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .jk-zettel p:last-of-type>strong{color:#15803d}\nhtml[data-theme=\"hell\"] .sv-trainfrage::backdrop{background:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .sv-trainfrage{background:var(--surface)}\nhtml[data-theme=\"hell\"] #jkHome .jk-ball{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #jkHome .jk-ball summary{color:var(--ink)}\nhtml[data-theme=\"hell\"] #jkHome .jk-ball output{color:var(--ink)}\nhtml[data-theme=\"hell\"] #jkHome .jk-ball input{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #jkHome .jk-team-ball .jk-eigen{color:var(--ink)}\nhtml[data-theme=\"hell\"] #jkHome .jk-team-ball li.jk-eigen{background:var(--surface)}\nhtml[data-theme=\"hell\"]{--jwn:var(--surface);--jwn2:var(--surface)}\nhtml[data-theme=\"hell\"] .svt-erg{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .r-s{color:#15803d}\nhtml[data-theme=\"hell\"] .r-u{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .r-n{color:#b42318}\nhtml[data-theme=\"hell\"] .fi-tag{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-auge{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-block h4 b{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-hl{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-pk em{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-termin{background:rgba(40,48,72,0.012);border-left:4px solid rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .fi-zust{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-info summary{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-paare li::before{color:#b4500e}\nhtml[data-theme=\"hell\"] .fi-onb .fi-studio :is(h2,.fi-auge){color:var(--ink)}\nhtml[data-theme=\"hell\"] #modal:has(.fi-onb,[data-fi-wahl]){background:var(--surface) !important;color:var(--ink) !important}\nhtml[data-theme=\"hell\"] #modal :is(.fi-onb,[data-fi-wahl]) :is(h2,h3,label,input,select,textarea,.note,.btn.ghost){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] #modal :is(.fi-onb,[data-fi-wahl]) .btn.ghost{color:var(--ink) !important;background:var(--surface) !important}\nhtml[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-termin{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-vergangen summary{color:var(--ink)}\nhtml[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-vergangen p{color:var(--ink)}\nhtml[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-auge, html[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-termin small{color:var(--ink) !important}\nhtml[data-theme=\"hell\"] #modal [data-fi-wahl] .fi-mit{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fi-blatt .fi-kursliste{background:var(--surface);color:var(--ink)}\nhtml[data-theme=\"hell\"] .fi-blatt .fi-kursliste h4{color:var(--ink)}\nhtml[data-theme=\"hell\"] .fi-blatt .fi-kursliste small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .fi-blatt .fi-kursliste button span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .ds156-f{color:#b42318}\nhtml[data-theme=\"hell\"] .hub-in .mn31-sw{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .mn31-r{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .mn31-gr.bad .gm50-t small{color:#b42318}\nhtml[data-theme=\"hell\"] .mn31-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sb31-ev{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .mn31-eye{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .gres .su31 .su31-nr{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .gres .su31 .su31-nr.t{background:rgba(52,62,92,0.172)}\nhtml[data-theme=\"hell\"] .sv32.fertig .sv32-go{color:#15803d !important}\nhtml[data-theme=\"hell\"] .sv32-st.ok{color:#15803d}\nhtml[data-theme=\"hell\"] .sv32-st.warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .og-mein{color:#15803d}\nhtml[data-theme=\"hell\"] .og-haken svg{stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .og-p.done .og-pt b{text-decoration-color:var(--ink2)}\nhtml[data-theme=\"hell\"] .og-uhr.ueber{color:#8a5a00}\nhtml[data-theme=\"hell\"] .og-wer.ich{color:#15803d}\nhtml[data-theme=\"hell\"] .og-ev{color:#15803d !important}\nhtml[data-theme=\"hell\"] .og-m.ich b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .og-wahl{background:rgba(255,253,249,0.60)}\nhtml[data-theme=\"hell\"] .og-shn.ich{color:#15803d}\nhtml[data-theme=\"hell\"] .og-fz b{color:#b4500e}\nhtml[data-theme=\"hell\"] .ps-bild{box-shadow:0 6px 18px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .ptr{box-shadow:0 8px 24px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] #appUpd[role=\"status\"]{background:var(--surface) !important;box-shadow:0 2px 9px rgba(60,45,20,0.052) !important}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-erneuern b{color:#b4500e}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-gut b{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-zahlen .z-unklar b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd-bild{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bd-z.z-gut{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-z.z-erneuern{color:#b4500e}\nhtml[data-theme=\"hell\"] .bd-p.p-ja{color:#15803d}\nhtml[data-theme=\"hell\"] .bd-p.p-unklar{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .bd-p.p-nein{color:#b42318}\nhtml[data-theme=\"hell\"] .bd-gross{background:var(--surface)}\nhtml[data-theme=\"hell\"] .hp-link{color:#15803d}\nhtml[data-theme=\"hell\"] .hp-br small.hp-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .side .snav::-webkit-scrollbar-thumb{background:rgba(52,62,92,0.322)}\n@media (max-width:760px){html[data-theme=\"hell\"] .hubbar.sv40-r:after{background:linear-gradient(90deg,transparent,var(--surface))}}\nhtml[data-theme=\"hell\"] .sv40-tnav button{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .sv40-next tbody tr:hover td{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sv40-hr{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .sv40-skala div{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] #sv68off{background:var(--surface);color:#8a5a00}\nhtml[data-theme=\"hell\"] .hf-filter button.on i{color:var(--ink) !important}\nhtml[data-theme=\"hell\"] .spt-kopf h2 span{background:linear-gradient(90deg,#1d4ed8 0%,#1d4ed8 45%,#1d4ed8 100%);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-wer{background:rgba(40,48,72,0.066);border:1px solid rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-mic{border:1px solid rgba(40,48,72,0.242);box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 18px 40px -12px rgba(59,123,255,.7),0 2px 6px -2px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .spt-puls{border:3px solid rgba(40,48,72,0)}\nhtml[data-theme=\"hell\"] .spt-mic-karte.an .spt-mic{box-shadow:inset 0 1px 0 rgba(255,255,255,1.00),0 18px 44px -10px rgba(224,36,94,.75)}\nhtml[data-theme=\"hell\"] .spt-live{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-tipp textarea{border:1px solid rgba(40,48,72,0.154);background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .spt-av{box-shadow:inset 0 1px 0 rgba(255,255,255,0.90)}\nhtml[data-theme=\"hell\"] .spt-z{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.099)}\nhtml[data-theme=\"hell\"] .spt-zi{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-liste h4 em, html[data-theme=\"hell\"] .spt-wt h4 em{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .spt-p{border:1px solid rgba(40,48,72,0.099);background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-kreis{border:2.5px solid rgba(40,48,72,0.385);color:var(--ink)}\nhtml[data-theme=\"hell\"] .spt-k{border-bottom:1px solid rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .spt-ueb textarea{border:1px solid rgba(40,48,72,0.154);background:rgba(40,48,72,0.055)}\nhtml[data-theme=\"hell\"] .spt-zahlen div{background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022));border:1px solid rgba(40,48,72,0.099)}\nhtml[data-theme=\"hell\"] .spt-zahlen b{background:linear-gradient(90deg,var(--ink),#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-home-mic{border:1px solid rgba(40,48,72,0.22);box-shadow:inset 0 1px 0 rgba(255,255,255,0.90),0 12px 26px -10px rgba(59,123,255,.7)}\nhtml[data-theme=\"hell\"] .spt-stand b{background:linear-gradient(90deg,var(--ink),#1d4ed8);-webkit-background-clip:text !important;background-clip:text !important;color:transparent !important}\nhtml[data-theme=\"hell\"] .spt-bar{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .spt-iv{background:radial-gradient(400px 120px at 0% 0%,rgba(59,123,255,.25),transparent 70%),linear-gradient(160deg,rgba(40,48,72,0.088),rgba(40,48,72,0.022));box-shadow:inset 0 1px 0 rgba(255,255,255,0.30)}\nhtml[data-theme=\"hell\"] .spt-a{border:1px solid rgba(40,48,72,0.099);background:linear-gradient(160deg,rgba(40,48,72,0.077),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-a-ic{background:rgba(40,48,72,0.077)}\nhtml[data-theme=\"hell\"] .spt-a-dot{border:2px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] .spt-fr{background:linear-gradient(160deg,rgba(59,123,255,.12),rgba(40,48,72,0.022))}\nhtml[data-theme=\"hell\"] .spt-fr svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spt-home-st{color:#15803d}\nhtml[data-theme=\"hell\"] .spt-mehr{border:1px dashed rgba(40,48,72,0.198)}\nhtml[data-theme=\"hell\"] .pl-nav button i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .pl-h3 i, html[data-theme=\"hell\"] .pl-tk h3 i, html[data-theme=\"hell\"] .pl-gr h3 i, html[data-theme=\"hell\"] .pl-det summary i, html[data-theme=\"hell\"] .pl-komm h3 i, html[data-theme=\"hell\"] .pl-pa h3 i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .pl-chk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .pl-tag{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pl-tag.pj{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pl-tag.rd{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pl-tag.hp{color:#b4500e}\nhtml[data-theme=\"hell\"] .pl-det{background:rgba(52,62,92,0.034)}\nhtml[data-theme=\"hell\"] .pl-sp{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .s-idee .pl-sph b{color:#b4500e}\nhtml[data-theme=\"hell\"] .s-arbeit .pl-sph b{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .s-wartet .pl-sph b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .s-erledigt .pl-sph b{color:#15803d}\nhtml[data-theme=\"hell\"] .pl-pst{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .pl-bar{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .pl-mini{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-ziel{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl-ziel-t em{color:#15803d}\nhtml[data-theme=\"hell\"] .pl-st button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-km1{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pl-vl button{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .pl-vprev{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"]{--v1-niedrig:rgba(52,62,92,0.5)}\nhtml[data-theme=\"hell\"] .k1-pitch{border:2px solid rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .k1-l{border:2px solid rgba(40,48,72,0.495)}\nhtml[data-theme=\"hell\"] .k1-slot{background:rgba(255,253,249,0.62);color:var(--ink)}\nhtml[data-theme=\"hell\"] .k1-slot.leer{background:rgba(40,48,72,0.132);border:2px dashed rgba(40,48,72,0.5)}\nhtml[data-theme=\"hell\"] .k1-slot.kand{background:rgba(40,48,72,0.06)}\nhtml[data-theme=\"hell\"] .k1-slot.fix{box-shadow:0 0 0 2px rgba(255,255,255,1.00) inset}\nhtml[data-theme=\"hell\"] .i1-blatt{box-shadow:0 -12px 40px -16px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n2-heat-x{background:var(--surface);box-shadow:0 6px 20px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .o1-hk{color:var(--ink)}\nhtml[data-theme=\"hell\"] .w5kreis{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .e5-bar{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .e5-r{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .e5-passt{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pd-kk{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .pd-kk.eng b{color:#b4500e}\nhtml[data-theme=\"hell\"] .pd-a.antrag b{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-as.s-fehler{color:#b42318}\nhtml[data-theme=\"hell\"] .pd-as.s-versendet, html[data-theme=\"hell\"] .pd-as.s-uebernommen{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-ok{color:#15803d}\nhtml[data-theme=\"hell\"] .pd-emp{color:#b4500e}\nhtml[data-theme=\"hell\"] .pd-mehr[open]>div{box-shadow:0 14px 34px -14px rgba(60,45,20,0.21)}\nhtml[data-theme=\"hell\"] .sf-d input{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sf-t{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .sf-t.gut b{color:#15803d}\nhtml[data-theme=\"hell\"] .sf-t.p b{color:#b4500e}\nhtml[data-theme=\"hell\"] .sf-bar{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"] .pk-buehne canvas{box-shadow:0 14px 40px rgba(60,45,20,0.098)}\nhtml[data-theme=\"hell\"] .pk-seg{background:rgba(40,48,72,0.009)}\nhtml[data-theme=\"hell\"] .pk-seg button.on{box-shadow:0 1px 3px rgba(60,45,20,0.049)}\nhtml[data-theme=\"hell\"] .pk-f input, html[data-theme=\"hell\"] .pk-f select, html[data-theme=\"hell\"] .pk-f textarea{border:1.5px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-ebenen{border:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-eb input{accent-color:rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-box textarea{border:1.5px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .pk-karte{border:1px solid rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] #svnSperre{background:var(--surface)}\nhtml[data-theme=\"hell\"] .svn-sp{color:var(--ink)}\nhtml[data-theme=\"hell\"] .svn-sp p{color:var(--ink2)}\nhtml[data-theme=\"hell\"] .btn.svn-rot{color:#b42318 !important}\nhtml[data-theme=\"hell\"] .pe-kpi.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-kpi.rot b{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-w{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-b{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-vs{background:rgba(52,62,92,0.184)}\nhtml[data-theme=\"hell\"] .pe-vst.v-verlaengert{color:#15803d}\nhtml[data-theme=\"hell\"] .pe-vst.v-ueberlegt{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-vst.v-beendet{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-sw3 span::after{box-shadow:0 1px 3px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .pe-auf.art-verlaengerung .pe-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-auf.art-zahlung .pe-ic{color:#15803d}\nhtml[data-theme=\"hell\"] .pe-auf.art-laufzeit .pe-ic{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-auf.art-nachfassen .pe-ic{color:#8a5a00}\nhtml[data-theme=\"hell\"] .pe-steuer svg{color:#b4500e}\nhtml[data-theme=\"hell\"] .pt-steps li svg{color:#15803d}\nhtml[data-theme=\"hell\"] .pt-lg.dk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pt-lg.dk small{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-seg button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pd-kk i{background:linear-gradient(90deg,var(--surface),#e8741f)}\nhtml[data-theme=\"hell\"] .pa-bk{background:var(--surface)}\nhtml[data-theme=\"hell\"] .pa-bx{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pa-blatt .sbact{background:linear-gradient(180deg,transparent,var(--surface) 26%)}\nhtml[data-theme=\"hell\"] .spo-akk{background:rgba(52,62,92,0.057)}\nhtml[data-theme=\"hell\"] .spo-gesucht{color:#b4500e}\nhtml[data-theme=\"hell\"] .spo-f2 button.on{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pd-such .spo-f2 button{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .pd-empf{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .spo-fk .spo-neu{background:var(--surface);border-color:rgba(40,48,72,0.30)}\nhtml[data-theme=\"hell\"] .spo-akte .spo-stbar button.on{background:var(--surface) !important}\nhtml[data-theme=\"hell\"] .spo-akte .spo-kont button.on{background:var(--surface)}\nhtml[data-theme=\"hell\"] .spo-gz{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-auf.art-gegen .pe-ic{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .trh:not(.sf .trh) svg{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .spo-link{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pd-ohne{background:rgba(52,62,92,0.184) !important}\nhtml[data-theme=\"hell\"] .pe-auf.art-gegen .pe-ic{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-spaet>summary u{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-vst.v-wartet{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .pe-ab{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-kpi.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-kpi.rot b{color:#b42318}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-auf .pe-ic{color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-w{color:#1d4ed8}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-b{color:#b4500e}\nhtml[data-theme=\"hell\"] #panel-sponsoring .pe-vst.v-ueberlegt{color:#b4500e}\nhtml[data-theme=\"hell\"] .pe-rot{color:#b42318}\nhtml[data-theme=\"hell\"] .pe-bald{color:#b4500e}\nhtml[data-theme=\"hell\"] .tk-modus{background:var(--surface);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18)}\nhtml[data-theme=\"hell\"] .tk-modus button{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-buehne{background:radial-gradient(120% 90% at 20% 0%,var(--surface) 0%,var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .tk-buehne canvas{box-shadow:0 18px 50px rgba(60,45,20,0.175)}\nhtml[data-theme=\"hell\"] .tk-art.on{background:var(--surface);box-shadow:0 8px 20px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .tk-hinweis{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-sp b em{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-bild{background:radial-gradient(circle at 50% 30%,#1d3b86,var(--surface))}\nhtml[data-theme=\"hell\"] .tk-bild i{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .tk-foto{border:1.5px dashed rgba(40,48,72,0.12)}\nhtml[data-theme=\"hell\"] .er-bg{background:var(--surface)}\nhtml[data-theme=\"hell\"] .er-bg span{background:linear-gradient(transparent,rgba(255,253,249,0.75));color:var(--ink)}\nhtml[data-theme=\"hell\"] .simp-v .simp-vh{box-shadow:0 1px 0 rgba(60,45,20,0.087),0 6px 18px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .hf-z.warn b{color:#b4500e}\nhtml[data-theme=\"hell\"] .hf-ok{color:#15803d !important}\nhtml[data-theme=\"hell\"] .hf-st.st-dabei{color:#15803d}\nhtml[data-theme=\"hell\"] .hf-st.st-unsicher, html[data-theme=\"hell\"] .hf-st.st-ohne{color:#b4500e}\nhtml[data-theme=\"hell\"] .hf-filter button.on i{color:rgba(27,34,53,0.95)}\nhtml[data-theme=\"hell\"] .vst-st.s-laeuft{color:#15803d}\nhtml[data-theme=\"hell\"] .vst-st.s-abgesagt{color:#b42318}\nhtml[data-theme=\"hell\"] .vst-hz.drin small{color:#15803d}\nhtml[data-theme=\"hell\"] .rm-st.s-umgesetzt{color:#15803d}\nhtml[data-theme=\"hell\"] .psk-b:hover{background:rgba(52,62,92,0.092)}\nhtml[data-theme=\"hell\"]{--prio-ir:var(--surface2)}\nhtml[data-theme=\"hell\"] .prio-seg{background:rgba(52,62,92,0.081)}\nhtml[data-theme=\"hell\"] .prio-seg button.on{box-shadow:0 1px 3px rgba(60,45,20,0.063)}\nhtml[data-theme=\"hell\"] .prio-qz input{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .prio-chip{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .prio-gr>h3 i, html[data-theme=\"hell\"] .prio-gr>summary i{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .prio-chk i{color:var(--ink)}\nhtml[data-theme=\"hell\"] .prio-stufen button{background:rgba(52,62,92,0.069)}\nhtml[data-theme=\"hell\"] .prio-hz{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .prio-fab{box-shadow:0 8px 20px -6px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n77-menu{box-shadow:0 12px 32px -8px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .n77-menu button:hover, html[data-theme=\"hell\"] .n77-menu button:focus-visible{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei rect{fill:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-s.reserviert rect{fill:var(--ink);stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-s.b-unklar rect{stroke:#8a5a00}\nhtml[data-theme=\"hell\"] .bp-s.an rect{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-zeig line{stroke:#b4500e}\nhtml[data-theme=\"hell\"] .bp-zeig circle{fill:#b4500e;stroke:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-zeig text{fill:var(--ink)}\nhtml[data-theme=\"hell\"] .bp-k{border-top:5px solid rgba(40,48,72,0.30) !important}\nhtml[data-theme=\"hell\"] .bp-foto img{box-shadow:0 0 0 1px rgba(60,45,20,0.042)}\nhtml[data-theme=\"hell\"] .bp-kz{background:rgba(40,48,72,0.007)}\nhtml[data-theme=\"hell\"] .bp-nl li{background:rgba(40,48,72,0.007)}\nhtml[data-theme=\"hell\"] .bp-vz i.fest{background:var(--surface)}\nhtml[data-theme=\"hell\"] .bp-vz i.fest.ang{box-shadow:inset 0 0 0 1.5px rgba(60,45,20,0.28)}\nhtml[data-theme=\"hell\"] .svr-auf-b{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .s81-ev{background:rgba(52,62,92,0.046)}\nhtml[data-theme=\"hell\"] .ma-g{background:rgba(52,62,92,0.207)}\nhtml[data-theme=\"hell\"] .s83-z i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .kbmv .lnk:not(:disabled):hover{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hpl-frei{color:#b4500e}\nhtml[data-theme=\"hell\"] .hpl-mailst.warn{color:#b4500e}\nhtml[data-theme=\"hell\"] .card p.hpl-sync.warn{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .hpl-tage button.on small{color:var(--ink)}\nhtml[data-theme=\"hell\"] .brd-m .rot{color:#b42318}\nhtml[data-theme=\"hell\"] .brd-nie{color:#b4500e !important}\nhtml[data-theme=\"hell\"] .brd-geist{box-shadow:0 12px 28px rgba(60,45,20,0.077)}\nhtml[data-theme=\"hell\"] .n88-fly{box-shadow:0 22px 50px -18px rgba(60,45,20,0.193),0 2px 8px rgba(60,45,20,0.07)}\nhtml[data-theme=\"hell\"] .n88-fx:hover{background:rgba(52,62,92,0.115)}\nhtml[data-theme=\"hell\"] .n88-fl button:hover{background:rgba(52,62,92,0.115)}\n@media (min-width:1181px){html[data-theme=\"hell\"] .side .snav > .n88-pf:hover{background:rgba(52,62,92,0.138)}}\n@media (min-width:1181px){html[data-theme=\"hell\"] .side .snav > .n88-sub button:hover{background:rgba(52,62,92,0.092)}}\nhtml[data-theme=\"hell\"] .n88-dl button:active{background:rgba(52,62,92,0.138)}\nhtml[data-theme=\"hell\"] .ev-ohne{background:radial-gradient(circle at 80% 10%,rgba(7,87,203,.6),var(--surface) 70%)}\nhtml[data-theme=\"hell\"] .hu-chip{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .hu-wer i{background:rgba(52,62,92,0.161)}\nhtml[data-theme=\"hell\"] .svd-w{background:rgba(255,253,249,0.62)}\nhtml[data-theme=\"hell\"] .svd-b{box-shadow:0 24px 60px rgba(60,45,20,0.14)}\nhtml[data-theme=\"hell\"] .svd-bar{background:rgba(52,62,92,0.23)}\nhtml[data-theme=\"hell\"] .st-pk-bild{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-av{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-ft{background:var(--surface);box-shadow:0 1px 3px rgba(60,45,20,0.087)}\nhtml[data-theme=\"hell\"] .st-fa button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-buehne{box-shadow:0 10px 40px rgba(60,45,20,0.122)}\nhtml[data-theme=\"hell\"] .st-rm span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-rz span{color:var(--ink)}\nhtml[data-theme=\"hell\"] .st-kp{box-shadow:0 2px 6px rgba(60,45,20,0.105)}\nhtml[data-theme=\"hell\"] .st-at{color:#b4500e}\nhtml[data-theme=\"hell\"] .st-kivf{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-diff del{color:#b42318}\nhtml[data-theme=\"hell\"] .st-diff ins{color:#15803d}\nhtml[data-theme=\"hell\"] .st-praes{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-pz{color:rgba(27,34,53,0.70)}\nhtml[data-theme=\"hell\"] .st-px, html[data-theme=\"hell\"] .st-pr{background:rgba(40,48,72,0.132);color:var(--ink)}\n@media(max-width:1100px){html[data-theme=\"hell\"] .st-rechts{box-shadow:0 10px 40px rgba(60,45,20,0.14)}}\nhtml[data-theme=\"hell\"] .st-ctx{background:var(--surface);border:1px solid rgba(40,48,72,0.132);box-shadow:0 18px 50px rgba(60,45,20,0.158)}\nhtml[data-theme=\"hell\"] .st-ci:hover, html[data-theme=\"hell\"] .st-ci.offen{background:rgba(40,48,72,0.088)}\nhtml[data-theme=\"hell\"] .st-ci.rot .st-cit{color:#b42318}\nhtml[data-theme=\"hell\"] .st-ci kbd{color:rgba(27,34,53,0.65)}\nhtml[data-theme=\"hell\"] .st-cs{background:rgba(40,48,72,0.11)}\nhtml[data-theme=\"hell\"] .st-ck{color:rgba(27,34,53,0.65)}\nhtml[data-theme=\"hell\"] .st-cg button{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-cg small{color:rgba(27,34,53,0.75)}\nhtml[data-theme=\"hell\"] .st-cdot{border:1px solid rgba(40,48,72,0.33)}\nhtml[data-theme=\"hell\"] .st-mhin b{color:#b4500e}\nhtml[data-theme=\"hell\"] #stMaster.on{color:#b4500e}\nhtml[data-theme=\"hell\"] .st-mtag{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .st-mi{background:rgba(255,253,249,0.75)}\nhtml[data-theme=\"hell\"] .st-md img{background:var(--surface)}\nhtml[data-theme=\"hell\"] .st-bb{color:color-mix(in srgb,var(--bc) 55%,var(--ink))}\nhtml[data-theme=\"hell\"] .st-pk-lock{color:#b4500e}\nhtml[data-theme=\"hell\"] .fost-btn, html[data-theme=\"hell\"] .fost-tab{border:1px solid rgba(40,48,72,0.30);background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-tab.on{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-intro{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-intro .fost-meta{color:var(--ink)}\nhtml[data-theme=\"hell\"] .fost-eingang{background:var(--surface)}\nhtml[data-theme=\"hell\"] .fost-eingang span{color:#1d4ed8}\nhtml[data-theme=\"hell\"] .fost-eingang small{color:var(--ink)}\nhtml[data-theme=\"hell\"] [style*=\"color:#4da3ff\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #4da3ff\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#5fe09b\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #5fe09b\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#86efac\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #86efac\"]:not([style*=\"background\"]){color:#15803d !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#8fc9ec\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #8fc9ec\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#b39df7\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #b39df7\"]:not([style*=\"background\"]){color:#1d4ed8 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#e6ecf5\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #e6ecf5\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#e8741f\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #e8741f\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#fca5a5\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #fca5a5\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ff8a8a\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ff8a8a\"]:not([style*=\"background\"]){color:#b42318 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffb347\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffb347\"]:not([style*=\"background\"]){color:#b4500e !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffe064\"]:not([style*=\"background\"]){color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffe064\"]:not([style*=\"background\"]){color:#8a5a00 !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#fff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #fff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color:#ffffff\"]:not([style*=\"background\"]){color:var(--ink) !important}\nhtml[data-theme=\"hell\"] [style*=\"color: #ffffff\"]:not([style*=\"background\"]){color:var(--ink) !important}\n/* =====================================================================\n   Sportzentrale Beta 0.49 · Heller Modus („Notizbrett“)\n   Warmes Papier mit feinem Punktraster, Vereinsblau als Hauptfarbe, Orange als zweite Vereinsfarbe.\n   Die vielen fest eingetragenen Farben aus dem dunklen Design übersetzt hellcss.py beim Bauen,\n   hier stehen die Grundfarben und alles, was von Hand schöner wird.\n   ===================================================================== */\nhtml[data-theme=\"hell\"]{\n  color-scheme:light;\n  --bg:#f3eee4; --bg2:#ece5d8;\n  --surface:#fffdf9; --surface2:#faf6ef; --surface3:#f2ece2; --surfaceHi:#ffffff;\n  --card:var(--surface); --card2:var(--surface2); --cardHi:var(--surfaceHi);\n  --ink:#1b2235; --ink2:#434c61; --ink3:#666f84;\n  --line:rgba(40,48,72,.14); --line2:rgba(40,48,72,.08);\n  --brand:#2552d0; --brand2:#2f5fe0; --brandSoft:rgba(37,82,208,.10); --glow:rgba(37,82,208,.25);\n  --accent:#cc6014; --orange:#cc6014; --orangeSoft:rgba(232,116,31,.12);\n  --green:#16a34a; --gold:#c98a04; --red:#d93636; --violet:#6d4fd8;\n  --ok:#16a34a; --warn:#d97706; --bad:#d93636;\n  --grid:#e7e0d3; --axis:#858b98;\n  --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(60,45,20,.07);\n  --sh-2:0 1px 0 rgba(255,255,255,.9) inset,0 12px 30px -16px rgba(60,45,20,.22);\n  --sh-3:0 30px 70px -24px rgba(40,30,10,.30);\n  --grad-surface:linear-gradient(160deg,#fffefb 0%,#fcf9f3 55%,#f8f3ea 100%);\n  --grad-surface-2:linear-gradient(160deg,#fffefb 0%,#faf6ee 50%,#f5efe4 100%);\n  --glass:rgba(255,253,249,.78);\n  --pl-or:#cc6014; --pl-gr:#16a34a; --pl-ge:#d99a06; --pl-ro:#d93636;\n}\n/* Druckvorschauen und ausgewählte Schalter behalten bewusst ihren Marinegrund. */\nhtml[data-theme=\"hell\"] .pd130-wahl button.an,\nhtml[data-theme=\"hell\"] .pd130 input[type=file]::file-selector-button{background:#182345!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .pd130-marine>div{background:#182345!important;}\nhtml[data-theme=\"hell\"] .pk132 #pk132Speichern{background:#17274f!important;border-color:#17274f!important;color:#fff!important;}\nhtml[data-theme=\"hell\"]{background:var(--bg);}\n/* Papier mit Punktraster wie im Notizbuch, dazu ein Hauch Blau oben links und Orange oben rechts */\nhtml[data-theme=\"hell\"] body{\n  background:\n    radial-gradient(circle at 1px 1px,rgba(40,48,72,.13) 1.1px,transparent 1.5px) 0 0/22px 22px,\n    radial-gradient(1000px 520px at 8% -14%,rgba(37,82,208,.08),transparent 62%),\n    radial-gradient(900px 480px at 104% -6%,rgba(232,116,31,.08),transparent 60%),\n    var(--bg)!important;\n  background-attachment:fixed!important;color:var(--ink)!important;\n}\nhtml[data-theme=\"hell\"] ::selection{background:rgba(37,82,208,.22);color:var(--ink);}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb{background-color:rgba(40,48,72,.2);}\nhtml[data-theme=\"hell\"] *::-webkit-scrollbar-thumb:hover{background-color:rgba(40,48,72,.32);}\nhtml[data-theme=\"hell\"] :focus-visible{outline-color:var(--accent);}\n\n/* Seitenleiste: helles Papier, feine Kante, aktiver Eintrag mit orangem Strich */\nhtml[data-theme=\"hell\"] .side{background:linear-gradient(180deg,rgba(255,253,249,.94),rgba(250,246,239,.97))!important;border-right:1px solid var(--line)!important;box-shadow:1px 0 0 rgba(255,255,255,.6);}\nhtml[data-theme=\"hell\"] .side .snav button.active,html[data-theme=\"hell\"] .snav button.active{background:linear-gradient(90deg,rgba(37,82,208,.12),rgba(37,82,208,.04))!important;color:var(--brand)!important;box-shadow:inset 3px 0 0 var(--accent)!important;}\nhtml[data-theme=\"hell\"] .snav button:hover{background:rgba(40,48,72,.05)!important;}\nhtml[data-theme=\"hell\"] .hubbar{background:rgba(255,253,249,.78)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}\nhtml[data-theme=\"hell\"] .hub-in button.on{color:var(--brand)!important;}\n/* Kopfzeile und untere Leiste am Handy */\nhtml[data-theme=\"hell\"] .tabbar{background:rgba(255,253,249,.9)!important;border-color:var(--line)!important;box-shadow:0 -10px 30px -18px rgba(60,45,20,.35)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);}\nhtml[data-theme=\"hell\"] .tabbar .ti{color:var(--ink3)!important;}\nhtml[data-theme=\"hell\"] .tabbar .ti.active{color:var(--brand)!important;background:linear-gradient(180deg,rgba(37,82,208,.14),rgba(37,82,208,.05))!important;box-shadow:inset 0 0 0 1px rgba(37,82,208,.18)!important;}\n\n/* Karten: Papierkarte mit weichem Schatten */\nhtml[data-theme=\"hell\"] .card{background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:var(--sh-2)!important;}\nhtml[data-theme=\"hell\"] .card .card{box-shadow:none!important;}\n\n/* Knöpfe */\nhtml[data-theme=\"hell\"] .btn{background:linear-gradient(180deg,#3463e6,#2348c2)!important;color:#fff!important;border-color:rgba(20,30,80,.15)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 20px -10px rgba(37,82,208,.55)!important;}\nhtml[data-theme=\"hell\"] .btn.ghost{background:rgba(255,255,255,.7)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:0 1px 2px rgba(60,45,20,.06)!important;}\nhtml[data-theme=\"hell\"] .btn.ghost:hover{background:#fff!important;border-color:rgba(37,82,208,.35)!important;}\nhtml[data-theme=\"hell\"] .btn.danger,html[data-theme=\"hell\"] .btn.red{background:linear-gradient(180deg,#e04848,#c32f2f)!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .chips4 button,html[data-theme=\"hell\"] .seg4 button{background:rgba(255,255,255,.65);color:var(--ink2);border-color:var(--line);}\nhtml[data-theme=\"hell\"] .chips4 button.on,html[data-theme=\"hell\"] .seg4 button.on{background:var(--brand)!important;color:#fff!important;border-color:transparent!important;}\nhtml[data-theme=\"hell\"] .lk4{color:var(--brand);background:rgba(37,82,208,.06);border-color:rgba(37,82,208,.2);}\n\n/* Eingabefelder */\nhtml[data-theme=\"hell\"] .search,html[data-theme=\"hell\"] select,html[data-theme=\"hell\"] .numin,html[data-theme=\"hell\"] .field input,html[data-theme=\"hell\"] .field select,html[data-theme=\"hell\"] .field textarea,\nhtml[data-theme=\"hell\"] input[type=\"text\"],html[data-theme=\"hell\"] input[type=\"search\"],html[data-theme=\"hell\"] input[type=\"email\"],html[data-theme=\"hell\"] input[type=\"password\"],\nhtml[data-theme=\"hell\"] input[type=\"date\"],html[data-theme=\"hell\"] input[type=\"number\"],html[data-theme=\"hell\"] input[type=\"tel\"],html[data-theme=\"hell\"] input:not([type]),html[data-theme=\"hell\"] textarea{\n  background:#fff!important;color:var(--ink)!important;border-color:rgba(40,48,72,.18)!important;}\nhtml[data-theme=\"hell\"] input::placeholder,html[data-theme=\"hell\"] textarea::placeholder{color:#9aa0ad!important;}\nhtml[data-theme=\"hell\"] .search:focus,html[data-theme=\"hell\"] select:focus,html[data-theme=\"hell\"] .field input:focus,html[data-theme=\"hell\"] .field textarea:focus,html[data-theme=\"hell\"] input:focus,html[data-theme=\"hell\"] textarea:focus{border-color:rgba(37,82,208,.55)!important;box-shadow:0 0 0 4px rgba(37,82,208,.12)!important;background:#fff!important;}\n\n/* Fenster */\nhtml[data-theme=\"hell\"] .overlay{background:rgba(40,34,22,.38)!important;}\nhtml[data-theme=\"hell\"] #modal,html[data-theme=\"hell\"] .modal{background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important;box-shadow:var(--sh-3)!important;}\nhtml[data-theme=\"hell\"] #modal .close,html[data-theme=\"hell\"] .modal .close{background:rgba(40,48,72,.06)!important;color:var(--ink2)!important;border-color:var(--line)!important;}\n\n/* Tabellen */\nhtml[data-theme=\"hell\"] table th{color:var(--ink3);}\nhtml[data-theme=\"hell\"] table tr:hover td{background:rgba(37,82,208,.04);}\n\n/* Planung: Karten wie Notizzettel */\nhtml[data-theme=\"hell\"] .pl-k{background:#fff;box-shadow:0 1px 2px rgba(60,45,20,.06);}\nhtml[data-theme=\"hell\"] .pl-sp{background:rgba(255,253,249,.6);}\nhtml[data-theme=\"hell\"] .pl-nav button{background:rgba(255,253,249,.85);}\nhtml[data-theme=\"hell\"] .pl-nav button.on{background:var(--brand);color:#fff;border-color:transparent;box-shadow:0 6px 16px -8px rgba(37,82,208,.6);}\nhtml[data-theme=\"hell\"] .pl-nav button.on i{background:rgba(255,255,255,.22);color:#fff;}\nhtml[data-theme=\"hell\"] .pl-quick{background:rgba(255,253,249,.85);}\nhtml[data-theme=\"hell\"] .pl-tag.pj{background:rgba(37,82,208,.09);color:#1d47b8;}\nhtml[data-theme=\"hell\"] .pl-tag.rd{background:rgba(109,79,216,.1);color:#5b3fd0;}\nhtml[data-theme=\"hell\"] .pl-tag.hp{background:rgba(232,116,31,.12);color:#b4500e;}\nhtml[data-theme=\"hell\"] .pl-undo{background:#1b2235;color:#fff;}\n\n/* Anmeldeseite */\nhtml[data-theme=\"hell\"] #gate{background:var(--bg)!important;color:var(--ink)!important;}\n\n/* Einstellung „Erscheinungsbild“ im Konto */\n.th-wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}\n.th-wahl button{font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 8px 9px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink2);font-size:12.5px;font-weight:700;}\n.th-wahl button.on{border-color:var(--brand2);color:var(--ink);box-shadow:0 0 0 3px var(--brandSoft);}\n.th-wahl i{display:block;width:100%;max-width:92px;height:52px;border-radius:9px;border:1px solid rgba(128,128,128,.25);position:relative;overflow:hidden;}\n.th-wahl i::after{content:'';position:absolute;left:10%;top:22%;width:46%;height:10%;border-radius:4px;background:#2f5fe0;box-shadow:0 13px 0 -1px rgba(128,128,128,.45),0 23px 0 -1px rgba(128,128,128,.3);}\n.th-wahl .th-h{background:radial-gradient(circle at 1px 1px,rgba(40,48,72,.18) 1px,transparent 1.4px) 0 0/8px 8px,#f3eee4;}\n.th-wahl .th-d{background:radial-gradient(600px 200px at 0 0,rgba(47,107,255,.3),transparent 60%),#05070c;}\n.th-wahl .th-s{background:linear-gradient(135deg,#f3eee4 0 50%,#05070c 50% 100%);}\nhtml[data-theme=\"hell\"] .sheet-bg{background:rgba(40,34,22,.32)!important;}\nhtml[data-theme=\"hell\"] .side .who span,html[data-theme=\"hell\"] .who span{color:var(--ink2)!important;}\nhtml[data-theme=\"hell\"] .trfab{background:linear-gradient(180deg,#3463e6,#2348c2)!important;color:#fff!important;border-color:rgba(20,30,80,.15)!important;box-shadow:0 12px 28px -12px rgba(37,82,208,.6)!important;}\nhtml[data-theme=\"hell\"] .trfab span,html[data-theme=\"hell\"] .trfab svg{color:#fff!important;}\nhtml[data-theme=\"hell\"] .pchip.on,html[data-theme=\"hell\"] .chips .on{background:var(--brand)!important;color:#fff!important;border-color:transparent!important;}\nhtml[data-theme=\"hell\"] kbd{color:var(--ink2)!important;background:#fff!important;border-color:var(--line)!important;}\nhtml[data-theme=\"hell\"] .hub-in .mn31-sw button.act,html[data-theme=\"hell\"] .hub-in .mn31-sw button.act span{color:#fff!important;}\nhtml[data-theme=\"hell\"] .kal-tag{color:color-mix(in srgb,var(--c) 55%,#1b2235)!important;background:color-mix(in srgb,var(--c) 16%,#fff)!important;}\nhtml[data-theme=\"hell\"] .av-v.alt{color:#8a5a00!important;}\nhtml[data-theme=\"hell\"] .chip.on[data-liga]{color:#1b2235!important;}\n/* Kurzmeldungen unten: dunkle Pille wie ein Notizzettel-Hinweis, gut lesbar auf Papier */\nhtml[data-theme=\"hell\"] .ktoast,html[data-theme=\"hell\"] #kToast{background:#1b2235!important;color:#fff!important;border:1px solid rgba(255,255,255,.08)!important;}\nhtml[data-theme=\"hell\"] .ktoast span,html[data-theme=\"hell\"] #kToast span{color:#fff!important;}\nhtml[data-theme=\"hell\"] .ktoast button{color:#ffb37a!important;}\n/* Umbau V1: Ampelfarben der Stärke auf hellem Papier dunkler, damit Texte lesbar bleiben */\nhtml[data-theme=\"hell\"]{--v1-hoch:#15803d;--v1-mittel:#b45309;--v1-niedrig:#64748b;--v1-auf:#15803d;--v1-ab:#c62828;}\n/* 0.99.25: freie Bandenplätze im Plan bleiben weiß mit gestricheltem Rand (der Umrechner macht aus weißer Füllung sonst Tinte) */\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei rect{fill:#ffffff!important;stroke:#1d2760!important;stroke-width:.4!important;stroke-dasharray:1 .7;}\nhtml[data-theme=\"hell\"] #bpPlan .bp-s.frei.an rect{stroke:#e8741f!important;stroke-width:1.5!important;stroke-dasharray:none;}\n/* 0.99.90: dasselbe für den Plan ab Saison 2027/28 (svm125.js) */\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei rect{fill:#ffffff!important;stroke:#1d2760!important;stroke-width:.35!important;stroke-dasharray:.9 .6;}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei.an rect{stroke:#e8741f!important;stroke-width:1.5!important;stroke-dasharray:none;}\nhtml[data-theme=\"hell\"] #b27Plan .b27-s.frei.mitte rect{stroke:#e8741f!important;stroke-width:.9!important;stroke-dasharray:none;}\nhtml[data-theme=\"hell\"] .b27-band i.frei{background:#ffffff!important;}\n/* 0.99.27: Vorschau der Banden. Der Umrechner macht aus dunkelblauem Grund sonst eine helle Fläche mit weißer Schrift */\nhtml[data-theme=\"hell\"] .bp-vz i.fest{background:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.fest.ang{background:#ffffff!important;color:#1d2760!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.verl{background:#dfe6fb!important;color:#1d2760!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.offen{background:#fdf0c8!important;color:#7a5600!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.aus{background:#fde4e1!important;color:#a11b12!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.vor{background:#fbe3cf!important;color:#8a3c05!important;}\nhtml[data-theme=\"hell\"] .bp-vz i.frei,html[data-theme=\"hell\"] .bp-vz i.res{background:#ffffff!important;color:#4a4a55!important;}\n/* 0.99.28: Zusage und Absage am Training, im hellen Modus dunkler, damit die Schrift gut lesbar bleibt */\nhtml[data-theme=\"hell\"] .s102-st.ja{color:#15803d!important;}\nhtml[data-theme=\"hell\"] .s102-st.nein{color:#b42318!important;}\n/* 0.99.29: Stadionheft, im hellen Modus dunklere Töne für kleine Schrift auf hellem Grund */\nhtml[data-theme=\"hell\"] .sh-pill.ok,html[data-theme=\"hell\"] .sh-zahlen .ok b{color:#15803d!important;}\nhtml[data-theme=\"hell\"] .sh-pill.warn,html[data-theme=\"hell\"] .sh-zahlen .warn b,html[data-theme=\"hell\"] .sh-azr .sh-kl{color:#a15c00!important;}\nhtml[data-theme=\"hell\"] .sh-pill.bad,html[data-theme=\"hell\"] .sh-zahlen .bad b{color:#b42318!important;}\nhtml[data-theme=\"hell\"] .sh-pk.ok{background:#15803d!important;color:#fff!important;}\nhtml[data-theme=\"hell\"] .sh-pk.jetzt,html[data-theme=\"hell\"] .sh-chip.on{background:#2552d0!important;color:#fff!important;}\n/* 0.99.30: Heftplaner. Die Seiten sind Papier und sehen in beiden Modi gleich aus; der Umrechner würde den dunklen Titel sonst hell machen. */\nhtml[data-theme=\"hell\"] .shp-s.ti{background:#1b2235!important;border-color:#1b2235!important;color:#cfd6e6!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti b{color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti i{color:#aab3c8!important;}\nhtml[data-theme=\"hell\"] .shp-s.ti u{background:#2c3550!important;color:#cfd6e6!important;}\nhtml[data-theme=\"hell\"] .shp-s i{color:#6b7284!important;}\nhtml[data-theme=\"hell\"] .shp-s u{background:#eceef3!important;color:#566078!important;}\n/* 0.99.31: Heftvorschau. Die Seitenmarken behalten ihre Farben, die Titelmarke bleibt dunkel */\nhtml[data-theme=\"hell\"] .hv-ch{background:#ffffff!important;border-color:#cfd3dc!important;color:#2a3146!important;}\nhtml[data-theme=\"hell\"] .hv-ch.ti{background:#1b2235!important;border-color:#1b2235!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .hv-ch.be{background:#eaf0fd!important;border-color:#a9bdf0!important;}\nhtml[data-theme=\"hell\"] .hv-ch.ju{background:#e4f5ea!important;border-color:#9fd3b0!important;}\nhtml[data-theme=\"hell\"] .hv-ch.az{background:#fdeede!important;border-color:#e3a36c!important;color:#8f3d0a!important;}\nhtml[data-theme=\"hell\"] .hv-ch.hin::after{border-color:#f3efe6!important;}\nhtml[data-theme=\"hell\"] .hv-wz{background:#fdf0d5!important;color:#8a4b00!important;}\nhtml[data-theme=\"hell\"] .sh-voll{background:#f3efe6!important;}\n/* 0.99.32: Vorschlag der KI im Stadionheft bleibt Schwarz auf Weiß wie im Druck */\nhtml[data-theme=\"hell\"] .hv-kiv{background:#ffffff!important;color:#15171c!important;border-color:#d3d8e3!important;}\nhtml[data-theme=\"hell\"] .hv-kiv h3,html[data-theme=\"hell\"] .hv-kiv p{color:#15171c!important;}\nhtml[data-theme=\"hell\"] .hv-kiv h4{color:#263d8f!important;}\n/* 0.99.38: Schalter (Automatik fürs Training) im hellen Modus: eingeschaltet grün, ausgeschaltet grau. Vorher blieb er auch eingeschaltet grau. */\nhtml[data-theme=\"hell\"] body .kbsw span{background:#c3c9d6!important;}\nhtml[data-theme=\"hell\"] body .kbsw input:checked+span{background:#16a34a!important;}\n/* Partner, Firmenliste: aktive Auswahl und „Firma“ bleiben im hellen Modus dunkelblau mit weißer Schrift (der Umrechner machte den Grund hell, die Schrift blieb weiß) */\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-f2 button.on{background:#1d2760!important;border-color:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] #panel-sponsoring .spo-fk .spo-neu{background:#1d2760!important;border-color:#1d2760!important;color:#ffffff!important;}\nhtml[data-theme=\"hell\"] .hpl-tage button.on[aria-selected=\"true\"]{background:#123d87!important;color:#fff!important}\nhtml[data-theme=\"hell\"] .hpl-tage button.on[aria-selected=\"true\"] small{color:#e4eeff!important}\nhtml[data-theme=\"hell\"] .jk-t .jk-k .jk-st.ja{color:#066246!important}\n"; document.head.appendChild(s); }catch(e){} })();
 
 /* =====================================================================
    Sportzentrale Beta 0.74 · Ruhige Texte

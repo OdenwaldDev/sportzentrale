@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.338">
+<meta name="app-build" content="beta-0.99.339">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -3916,11 +3916,28 @@ body.gated{overflow:hidden;}
 
 /* Startbildschirm: Wappen mit Ring und weichem Schein statt eines Logos mit Balken allein */
 .g-load{background:radial-gradient(70% 45% at 50% 40%,rgba(47,107,255,.26),transparent 70%),#04060b;}
+.g-load .gl-logo{position:relative;display:grid;place-items:center;width:150px;height:150px;}
+.g-load .gl-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(91,155,255,.12);border-top-color:#7fb0ff;border-right-color:rgba(127,176,255,.4);animation:gspin 1.6s cubic-bezier(.5,.2,.5,.8) infinite;}
+.g-load .gl-ring.b{inset:12px;border-top-color:transparent;border-bottom-color:rgba(169,156,255,.55);border-left-color:rgba(169,156,255,.2);animation-duration:2.4s;animation-direction:reverse;}
+.g-load .gl-name{font:700 12px 'InterV',sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#6f7b94;margin-top:-6px;}
+@media (prefers-reduced-motion:reduce){ .g-load .gl-ring{animation:none;} }
 
-
-
-
-
+#gload .gl-logo img{width:124px!important;height:auto!important;animation:none!important;filter:drop-shadow(0 8px 18px #04112866)}
+#gload .gl-logo{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(208px,61vmin);height:min(208px,61vmin)}
+#gload .gl-ring.b{border-bottom-color:#ff8731;border-left-color:#ff87314d}
+#gload .gl-name{position:absolute;bottom:calc(50% + min(154px,41vmin));color:#bdcfe5;letter-spacing:.22em;font-weight:600}
+#gload .gl-logo img{max-width:62%}
+#gload{background:#05070c;isolation:isolate;overflow:hidden;gap:0}
+#gload .gl-pitch{position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 14% 30%,#10336790,transparent 58%),radial-gradient(ellipse at 98% 73%,#003d713d,transparent 53%)}
+.gl-pitch i{position:absolute;inset:-55%;transform:rotate(-25deg);background:linear-gradient(90deg,transparent 49.94%,#729ed526 50%,transparent 50.06%)}
+.gl-pitch i:before{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(264px,72vmin);aspect-ratio:1;border:1px solid #769fd429;border-radius:50%}
+#gload .bar{position:absolute;top:calc(50% + min(160px,42vmin,33svh));width:min(42vw,220px);height:3px;background:#ffffff21}
+#gload .bar i{background:#65acf9}
+#gload p{position:absolute;top:calc(50% + min(160px,42vmin,33svh) + 13px);padding:0 20px;text-align:center;color:#b1bfce;margin:0}
+@media(prefers-reduced-motion:no-preference){
+ .gl-pitch{animation:svPlatz .75s cubic-bezier(.15,.76,.22,1) backwards}
+ @keyframes svPlatz{from{opacity:.15;transform:scale(1.27)}to{opacity:1;transform:none}}
+}
 
 #gate.fit-direkt .g-art{display:none}
 #gate.fit-direkt .g-card{max-width:640px}
@@ -3952,26 +3969,6 @@ body.gated{overflow:hidden;}
 
 .g-msg .g-kontakthilfe{display:flex;align-items:center;min-height:44px;width:fit-content}
 
-/* Ein einziger Übergang von der nativen Startfläche in die App. */
-#gload{background:#05070c;isolation:isolate;overflow:hidden;gap:0}
-#gload .gl-pitch{position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 14% 30%,#10336790,transparent 58%),radial-gradient(ellipse at 98% 73%,#003d713d,transparent 53%)}
-.gl-pitch i{position:absolute;inset:-55%;transform:rotate(-25deg);background:linear-gradient(90deg,transparent 49.94%,#729ed526 50%,transparent 50.06%)}
-.gl-pitch i:before,.gl-pitch i:after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:clamp(290px,81vmin,620px);aspect-ratio:1;border:1px solid #769fd429;border-radius:50%}
-.gl-pitch i:after{width:3px;height:7vmin;top:calc(50% - clamp(145px,40.5vmin,310px));border:0;border-radius:2px;background:#ff823b}
-#gload .gl-name{display:grid;justify-items:center;gap:12px;color:#f8fafc;font-family:InterV,system-ui,sans-serif}
-.gl-name b{font:italic 900 clamp(54px,16vw,115px)/1 InterV,system-ui,sans-serif;letter-spacing:-.08em;padding-right:.08em}
-.gl-name b span{color:#ff8731;margin-inline:.045em}
-.gl-name strong{text-transform:uppercase;font-size:clamp(11px,3vw,19px);font-weight:750;letter-spacing:.38em;padding-left:.38em}
-#gload .bar{position:absolute;top:74%;width:min(42vw,220px);height:3px;background:#ffffff21}
-#gload .bar i{background:#65acf9}
-#gload p{position:absolute;top:calc(74% + 13px);padding:0 20px;text-align:center;color:#b1bfce;margin:0}
-@media(prefers-reduced-motion:no-preference){
- .gl-name b{animation:svAntritt .46s cubic-bezier(.15,.76,.22,1) backwards}
- .gl-name strong{animation:svAntritt .4s .09s cubic-bezier(.15,.76,.22,1) backwards}
- .gl-pitch{animation:svPlatz .75s cubic-bezier(.15,.76,.22,1) backwards}
- @keyframes svAntritt{from{opacity:0;transform:translateY(12px);clip-path:inset(0 0 90%)}to{opacity:1;transform:none;clip-path:inset(0)}}
- @keyframes svPlatz{from{opacity:.15;transform:scale(1.27)}to{opacity:1;transform:none}}
-}
 @media(prefers-reduced-motion:reduce){#gload .bar.ind i{animation:none;width:100%}#gate,#gload{transition:none}}
 
 </style>
@@ -4013,7 +4010,7 @@ body.gated{overflow:hidden;}
     <div class="g-fuss"><a href="hilfe.html">Hilfe</a><a href="datenschutz.html">Datenschutz</a></div>
   </div>
   <div class="g-side"><div class="g-card" id="gcard" style="display:none"></div></div>
-  <div class="g-load" id="gload"><div class="gl-pitch" aria-hidden="true"><i></i></div><div class="gl-name"><b>SV<span>/</span>BSC</b><strong>Mörlenbach</strong></div><div class="bar ind"><i></i></div><p>Einen Moment …</p></div>
+  <div class="g-load" id="gload"><div class="gl-pitch" aria-hidden="true"><i></i></div><div class="gl-logo"><i class="gl-ring"></i><i class="gl-ring b"></i><img src="logo.png" fetchpriority="high" alt=""></div><div class="gl-name">SV/BSC Mörlenbach</div><div class="bar ind"><i></i></div><p>Einen Moment …</p></div>
 </div>
 
 <div class="shell" id="shell">
@@ -4500,7 +4497,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.338", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.339", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=4e8b7d861289"></script>
 <script src="boot.js?v=fde85abc6af7"></script>

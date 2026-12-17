@@ -1,0 +1,865 @@
+if(typeof mt100Oeffnen === 'function'){ const _mo149 = mt100Oeffnen; mt100Oeffnen = async function(){ if(!jkIstKind()) return _mo149.apply(this, arguments); jkSeite(); await jkLaden(true); jkSeite(); }; }
+if(typeof svCockpit === 'function'){ const _ck149 = svCockpit; svCockpit = function(){ const r = _ck149.apply(this, arguments); try{ if(jkIstKind()){ jkKarte(); jkLaden().then(jkKarte); } }catch(e){} return r; }; }
+
+async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) return; const vorher = jkIstKind();
+    const d = await jkLaden(true); const kind = !!(d && (d.ok || d.grund === 'kein_team'));
+    if(d && d.grund === 'fehler') return;
+    try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
+    if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
+    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
+try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
+
+/* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */
+const jkJugend = m => !!m && !['h1', 'h2'].includes(m);
+async function jkStand(m, neu){ const uid=SVU?.id;
+  if(!uid||!jkJugend(m)) return {};
+  if(JK.standUid!==uid){JK.stand={};JK.standAm={};JK.standUid=uid}
+  const cache=JK.stand;
+  if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
+  try{ const { data, error } = await SVB.sb.rpc('jugend_einladungen_stand', { p_m:m }); if(error) throw error;
+    if(cache!==JK.stand||uid!==SVU?.id)return {};
+    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ if(cache!==JK.stand||uid!==SVU?.id)return {};JK.stand[m] = JK.stand[m] || {}; }
+  return JK.stand[m]; }
+function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
+  if(x.konto) return x.konto.angemeldet ? ['ok', 'In der App'] : ['halb', 'Einwilligung da, noch nicht angemeldet'];
+  const e = x.einladung; if(!e) return ['', 'Nicht eingeladen'];
+  if(e.abgelaufen) return ['alt', 'Link abgelaufen'];
+  return ['offen', e.geoeffnet ? 'Eltern haben den Link geöffnet' : 'Eingeladen, wartet auf die Eltern']; }
+function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
+function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
+
+if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
+        // Tabelle am Rechner, Karten am Handy (svm25)
+        B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
+          const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}
+    return r; }; }
+
+if(typeof svtSpielerModal === 'function'){ const _sm149 = svtSpielerModal; svtSpielerModal = async function(sid){ const p = _sm149.apply(this, arguments);
+    try{ const m = SVT.team; if(jkJugend(m)){ const M = document.getElementById('modal'), br = M && M.querySelector('.btnrow');
+        if(br && !M.querySelector('#jkBox')){ br.insertAdjacentHTML('afterend', '<div class="jk-box" id="jkBox"><p class="note">Lade App-Stand …</p></div>'); jkBox(sid, m); } } }catch(e){}
+    return p; }; }
+async function jkBox(sid, m, neu){ const B = document.getElementById('jkBox'); if(!B) return; const k = (SVT.K || []).find(x => x.spieler === sid), v = (k && k.vereinsspieler) || {};
+  const S = await jkStand(m, neu), x = S[sid], st = jkStufe(x); if(!document.getElementById('jkBox')) return;
+  const e = x && x.einladung;
+  B.innerHTML = `<h4 class="svt-h4">${SVI('phone')} Eigene App</h4><p class="note"><span class="jk-dot jk-${st[0] || 'nein'}"></span> ${jkE(st[1])}${e && !x.konto ? ` · eingeladen am ${new Date(e.am).toLocaleDateString('de-DE')}` : ''}${x && x.konto && e && e.eltern ? ` · Einwilligung von ${jkE(e.eltern)}` : ''}</p>
+    <div class="btnrow">${x && x.konto ? `<button class="btn sm ghost" id="jkEw" type="button">${SVI('shield')} Einwilligung ansehen</button>`
+      : `<button class="btn sm" id="jkNeu" type="button">${SVI('send')} ${e && !e.abgelaufen ? 'Neuen Link' : 'In die App einladen'}</button>${e && !e.abgelaufen ? '<button class="btn sm ghost" id="jkWeg" type="button">Einladung zurückziehen</button>' : ''}`}</div>
+    <div id="jkForm"></div>`;
+  const ew = B.querySelector('#jkEw'); if(ew) ew.onclick = () => jkEinwilligung(sid, v);
+  const wg = B.querySelector('#jkWeg'); if(wg) wg.onclick = async () => { try{ const { error } = await SVB.sb.rpc('jugend_einladung_zurueck', { p_spieler:sid, p_m:m }); if(error) throw error; kToast('Der Link gilt nicht mehr.'); jkBox(sid, m, true); }catch(err){ kToast(String(err.message || err)); } };
+  const nu = B.querySelector('#jkNeu'); if(nu) nu.onclick = () => { const F = B.querySelector('#jkForm');
+    F.innerHTML = `<p class="note">${jkE(v.vorname || 'Das Kind')} bekommt ein eigenes Konto und sieht nur die Termine der Mannschaft. Vorher unterschreiben die Eltern über einen Link die Einwilligung, die wir für jedes Kind ablegen.</p>
+      <label class="jk-f">E-Mail der Eltern (freiwillig, wird im Formular vorausgefüllt)<input type="email" id="jkMail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de"></label>
+      <div class="btnrow"><button class="btn sm" id="jkLos" type="button">Link für die Eltern erstellen</button></div>`;
+    F.querySelector('#jkLos').onclick = async () => { const b = F.querySelector('#jkLos'); b.disabled = true;
+      try{ const { data, error } = await SVB.sb.rpc('jugend_einladen', { p_spieler:sid, p_m:m, p_eltern_mail:F.querySelector('#jkMail').value || null }); if(error) throw error;
+        const link = jkLink(data.token), txt = jkText(v.vorname || 'Euer Kind', link, data.gueltig_bis);
+        F.innerHTML = `<div class="linkbox"><code>${jkE(link)}</code><div class="btnrow"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp an die Eltern</a><button class="btn ghost" id="jkKo" type="button">${SVI('copy')} Text kopieren</button></div>
+          <p class="note small">Der Link gilt 30 Tage und nur für ${jkE(v.vorname || 'dieses Kind')}. Ein neuer Link macht den alten ungültig.</p></div>`;
+        F.querySelector('#jkKo').onclick = () => kCopy(txt); JK.standAm[m] = 0; jkStand(m, true); }
+      catch(err){ b.disabled = false; kToast(String(err.message || err)); } }; }; }
+
+async function jkEinwilligung(sid, v){
+  let d = null; try{ const r = await SVB.sb.rpc('jugend_einwilligung_zeigen', { p_spieler:sid }); if(r.error) throw r.error; d = r.data; }catch(e){ kToast(String(e.message || e)); return; }
+  if(!d){ kToast('Für dieses Kind ist keine Einwilligung abgelegt.'); return; }
+  const T = d.text || {}, am = new Date(d.am).toLocaleString('de-DE', { dateStyle:'long', timeStyle:'short' });
+  const html = `<h2 style="margin:0 0 6px">${jkE(T.titel)}</h2><p class="note">Fassung ${jkE(d.fassung)} · abgelegt am ${jkE(am)}</p>
+    ${(T.absaetze || []).map(a => `<p>${jkE(a)}</p>`).join('')}<ul>${(T.haken || []).map(h => `<li>${jkE(h)} <b>bestätigt</b></li>`).join('')}</ul>
+    <p><b>Kind:</b> ${jkE(d.kind)} (${jkE(d.mannschaft)})<br><b>Elternteil:</b> ${jkE(d.eltern_name)}, ${jkE(d.eltern_mail)}<br><b>Anmeldung mit:</b> ${jkE(d.kind_mail)}</p>
+    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p>
+    <p class="note small">Prüfsumme des Textes: ${jkE(d.text_sha256)}</p>`;
+  const M = svModal(`<div class="jk-doc">${html}</div><div class="btnrow"><button class="btn" id="jkDl" type="button">${SVI('download')} Als Datei sichern</button></div>`);
+  M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], { type:'text/html' })); a.download = 'Einwilligung ' + String(d.kind || 'Kind').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }
+
+// Freiwillige Orientierung. Keine Speicherung von Antworten, kein Teamvergleich.
+function jkBewegung(k,d){
+  if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
+  const uid=SVU.id,box=document.createElement('details');
+  box.className='jk-bewegung';
+  box.innerHTML=`<summary>Mein Training und Erholung</summary>
+    <h3>Was steht heute an?</h3>
+    <div class="jk-wahl"><button type="button" data-tag="training">Training</button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
+    <p role="status"></p>
+    <p>Deine Auswahl verschwindet beim Schließen. Dein Team sieht sie nicht.</p>
+    <button type="button" class="jk-freigabe">Schrittfreigabe prüfen</button>
+    <div class="jk-werte" aria-live="polite"></div>
+    <button type="button" class="jk-widerruf" hidden>Schrittfreigabe widerrufen</button>`;
+  k.append(box);
+  const run=document.createElement('details');run.className='jk-lauf';
+  run.innerHTML=`<summary>Mein Lauf</summary><small class="jk-phase">Bereit</small>
+    <strong>00:00</strong>
+    <div class="jk-wahl"><button type="button" data-start>Start</button><button type="button" data-end disabled>Beenden</button></div>
+    <button type="button" data-lap hidden>Zwischenzeit</button>
+    <div class="jk-abschnitte" hidden></div>
+    <div class="jk-vergleich" hidden></div>
+    <label>Strecke laut Uhr in km (optional)<input type="text" inputmode="decimal" autocomplete="off" style="font-size:16px;min-height:48px;width:100%;box-sizing:border-box"></label>
+    <p aria-live="polite"></p>
+    <small>Ohne GPS und Rangliste. Schließen löscht beide Läufe.</small>
+    <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Die Uhr läuft bei gesperrtem Bildschirm weiter, solange die App im Speicher bleibt. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Beim nächsten Lauf kannst du deine Zeiten vergleichen.</p></details>`;
+  svTageskarte(box,d,d.mannschaft.id);
+  run.hidden=true;box.append(run);
+  const ball=jkBallversuch(box,run,uid);
+  const learn=document.createElement('details');
+  learn.innerHTML='<summary>Meine Lernzettel</summary><div></div>';box.append(learn);
+  const sheet=learn.querySelector('div');
+  let loadId=0,rueckweg=null;
+  learn.ontoggle=async()=>{
+    const now=++loadId;sheet.replaceChildren();
+    if(!learn.open)return;
+    const ziel=rueckweg;rueckweg=null;
+    let treffer=null;
+    sheet.textContent='Wird geladen …';
+    try{
+      const {data,error}=await SVB.sb.rpc('jq_meine_zettel');
+      if(!learn.isConnected||!learn.open||now!==loadId||SVU?.id!==uid||!jkIstKind())return;
+      if(error||!Array.isArray(data))throw Error();
+      sheet.textContent=data.length?'':'Noch kein Lernzettel für dich.';
+      const periods=new Map();
+      for(const row of data){
+        if(!row||typeof row.gut!=='string'||typeof row.ziel!=='string')continue;
+        const key=/^[0-9]{4}-(01|04|07|10)-01$/.test(row.quartal)?row.quartal:'';
+        if(!periods.has(key))periods.set(key,[]);
+        periods.get(key).push(row);
+      }
+      const quarters=[...periods.keys()].sort().reverse();
+      const title=q=>q?'Q'+Math.ceil(Number(q.slice(5,7))/3)+' '+q.slice(0,4):'Ohne Quartalsangabe';
+      for(const [index,q] of quarters.entries()){
+        const group=document.createElement('details'),head=document.createElement('summary');
+        group.className='jk-zeitraum';group.open=index===0;
+        const rows=periods.get(q);
+        head.textContent=title(q)+' · '+rows.length+(rows.length===1?' Lernzettel':' Lernzettel');
+        group.append(head);sheet.append(group);
+        const previous=quarters[index+1];
+        if(previous){
+          const goals=document.createElement('details'),summary=document.createElement('summary');
+          goals.className='jk-vorher';summary.textContent='Meine Ziele aus '+title(previous);
+          goals.append(summary);
+          const prompt=document.createElement('small');
+          prompt.textContent=d.mannschaft.id==='a'?'In welcher Spielsituation hast du das Ziel selbst umgesetzt?':'Was klappt jetzt leichter? Denk an eine Szene aus dem Training.';
+          const older=d.mannschaft.id==='a';
+          const options=older?[
+            ['Im Spiel gelungen','Welche Entscheidung hat dir geholfen? Erzähl deinem Trainer von der Szene und frag, in welcher anderen Rolle du das ausprobieren kannst.'],
+            ['Bisher im Training','Wann fehlt dir im Spiel die Zeit dafür? Bitte dein Trainerteam, genau diese Situation im nächsten Trainingsspiel zu beobachten.'],
+            ['Noch unsicher','Nimm eine konkrete Szene mit ins Gespräch. Frag, woran du beim nächsten Mal früher erkennen kannst, was zu tun ist.']
+          ]:[
+            ['Klappt schon','Denk an deinen besten Versuch. Was hast du direkt davor gemacht? Probier genau das beim nächsten Mal wieder.'],
+            ['Klappt manchmal','Vergleiche zwei Versuche. Was war anders, als es geklappt hat? Zeig deinem Trainer beide Varianten.'],
+            ['Brauche Hilfe','Frag beim nächsten Training: „Kannst du mir das einmal langsam zeigen und dann bei meinem Versuch zuschauen?“']
+          ];
+          prompt.textContent+=' Deine Auswahl bleibt nur bis zum Zuklappen sichtbar und wird nicht gespeichert.';
+          goals.append(prompt);
+          for(const text of new Set(periods.get(previous).map(r=>r.ziel))){
+            const goal=document.createElement('p'),choices=document.createElement('div'),tip=document.createElement('div');
+            goal.textContent=text;choices.className='jk-rueckblick';choices.setAttribute('role','group');choices.setAttribute('aria-label',text);
+            tip.className='jk-gespraech';tip.setAttribute('role','status');
+            const clear=()=>{
+              choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+              tip.textContent='';
+            };
+            for(const [label,hint] of options){
+              const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed','false');
+              b.onclick=()=>{
+                const active=b.getAttribute('aria-pressed')==='true';clear();
+                if(active||!learn.isConnected||!learn.open||uid!==SVU?.id||loadId!==now||!jkIstKind())return;
+                b.setAttribute('aria-pressed','true');tip.textContent=hint;
+              };
+              choices.append(b);
+            }
+            for(const el of [goals,group])el.addEventListener('toggle',()=>{if(!el.open)clear()});
+            goals.append(goal,choices,tip);
+          }
+          group.append(goals);
+        }
+        for(const row of rows){
+        const date=document.createElement('small'),stamp=new Date(row.am);
+        const team=row.team==='a'?'U19':row.team==='b'?'U17':'';
+        date.textContent=[team,Number.isFinite(stamp.getTime())?stamp.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'}):''].filter(Boolean).join(' · ');
+        const item=document.createElement('article');item.className='jk-zettel';group.append(item);item.append(date);
+        for(const [title,txt] of [['Das klappt schon',row.gut],['Dein nächster Schritt',row.ziel]]){
+          const line=document.createElement('p'),label=document.createElement('strong');
+          label.textContent=title;line.append(label,document.createTextNode(txt));item.append(line);
+        }
+        if(Number.isInteger(row.kw)&&row.kw>=1&&row.kw<=52){
+          const go=document.createElement('button');go.type='button';
+          go.textContent=svVereinsAufgabe(row.kw)+' ansehen ›';
+          go.onclick=()=>{
+            if(!learn.isConnected||loadId!==now||uid!==SVU?.id||!jkIstKind())return;
+            const year=box.querySelector('.sv-jahr');if(!year)return;
+            learn.open=false;
+            year.dispatchEvent(new CustomEvent('sv-aufgabe',{detail:row.kw}));
+            if(row.team===d.mannschaft.id){
+              year.dispatchEvent(new CustomEvent('sv-ziel',{detail:{kw:row.kw,text:row.ziel,back:()=>{
+                if(!learn.isConnected||uid!==SVU?.id||!jkIstKind())return;
+                rueckweg={q,team:row.team,kw:row.kw,am:row.am};
+                year.open=false;learn.open=true;
+                learn.querySelector('summary').focus();
+                learn.scrollIntoView({block:'start'});
+              }}}));
+            }
+          };
+          if(row.team===d.mannschaft.id){
+            const stage=document.createElement('div');
+            if(ziel&&ziel.q===q&&ziel.team===row.team&&ziel.kw===row.kw&&ziel.am===row.am){
+              treffer=treffer===null?{go,group,item}:false;
+            }
+            stage.className='jk-uebstand';stage.dataset.kw=String(row.kw);
+            item.append(stage);
+          }
+          item.append(go);
+        }
+        }
+      }
+      box.querySelector('.sv-jahr')?.dispatchEvent(new Event('sv-lernstand'));
+      // Nach dem Neuladen nur den weiterhin freigegebenen Zettel ansteuern.
+      if(treffer&&document.activeElement===learn.querySelector('summary')){
+        for(const g of sheet.querySelectorAll('.jk-zeitraum'))g.open=g===treffer.group;
+        treffer.go.focus({preventScroll:true});
+        treffer.item.scrollIntoView({block:'center'});
+      }
+    }catch{if(loadId===now)sheet.textContent='Lernzettel gerade nicht erreichbar.'}
+  };
+  const badge=document.createElement('div');
+  badge.className='jk-laufbadge';badge.hidden=true;
+  badge.innerHTML='<strong>Dein Lauf · Drangeblieben</strong>';
+  run.append(badge);
+  const [start,end]=run.querySelectorAll('button'),km=run.querySelector('input'),resultText=run.querySelector('[aria-live]');
+  const phase=run.querySelector('.jk-phase');
+  let since=null,total=0,timer,done=false;
+  const lap=run.querySelector('[data-lap]'),list=run.querySelector('.jk-abschnitte');
+  const marks=[];
+  const compare=run.querySelector('.jk-vergleich');
+  let previous=null;
+  function distance(){
+    const text=km.value.trim().replace(',','.');
+    return /^\d{1,3}(\.\d{1,3})?$/.test(text)&&Number(text)>0?Number(text):null;
+  }
+  function sections(seconds){
+    if(!marks.length)return [];
+    const points=marks.slice();
+    if(seconds>points.at(-1))points.push(seconds);
+    return points.map((t,i)=>t-(points[i-1]||0));
+  }
+  function comparison(seconds){
+    compare.hidden=!previous;
+    if(!previous)return;
+    const dist=distance();
+    const label=v=>v?' · '+v.toLocaleString('de-DE')+' km':'';
+    const old='Voriger Lauf · '+clock(previous.seconds)+label(previous.dist);
+    if(!done){compare.textContent=old;return}
+    const delta=seconds-previous.seconds;
+    const same=dist&&dist===previous.dist;
+    const info=same?(delta===0?'Gleiche aktive Zeit':clock(Math.abs(delta))+(delta<0?' kürzer':' länger'))+' auf '+dist.toLocaleString('de-DE')+' km.':'Für einen Zeitvergleich müssen beide Strecken gleich lang sein.';
+    compare.replaceChildren();
+    for(const [text,value] of [[old,previous.seconds],['Dieser Lauf · '+clock(seconds)+label(dist),seconds]]){
+      const line=document.createElement('div'),bar=document.createElement('i');
+      line.textContent=text;bar.setAttribute('aria-hidden','true');
+      bar.style.width=100*value/Math.max(previous.seconds,seconds)+'%';
+      line.append(bar);compare.append(line);
+    }
+    const note=document.createElement('small');note.textContent=info;compare.append(note);
+    const now=sections(seconds),before=previous.sections;
+    if(!same||now.length<2||now.length!==before.length)return;
+    const show=document.createElement('button'),table=document.createElement('table');
+    show.type='button';show.textContent='Gleiche Messpunkte? Abschnitte vergleichen';
+    show.setAttribute('aria-expanded','false');table.hidden=true;
+    show.onclick=()=>{
+      if(!show.isConnected||!run.open||!done||SVU?.id!==uid||!jkIstKind()){clearRun();return}
+      table.hidden=!table.hidden;
+      show.setAttribute('aria-expanded',String(!table.hidden));
+      show.textContent=table.hidden?'Gleiche Messpunkte? Abschnitte vergleichen':'Vergleich schließen';
+      table.innerHTML=table.hidden?'':'<caption>Aktive Zeit je Abschnitt</caption><thead><tr><th scope="col">Nr.</th><th scope="col">Vorher</th><th scope="col">Jetzt</th><th scope="col">Differenz</th></tr></thead><tbody>'+
+        now.map((value,i)=>{
+          const diff=value-before[i];
+          return '<tr><th scope="row">'+(i+1)+'</th><td>'+clock(before[i])+'</td><td>'+clock(value)+'</td><td>'+(diff===0?'gleich':(diff>0?'+':'−')+clock(Math.abs(diff)))+'</td></tr>';
+        }).join('')+'</tbody>';
+    };
+    compare.append(show,table);
+  }
+  function splits(){
+    const times=marks.slice(),secs=Math.floor(total/1000);
+    if(done&&times.length&&secs>times.at(-1))times.push(secs);
+    list.hidden=!times.length;
+    list.replaceChildren();
+    if(!times.length)return;
+    const rows=times.map((s,i)=>[i+1,s-(times[i-1]||0),s]).reverse();
+    const longest=Math.max(...rows.map(r=>r[1]));
+    list.innerHTML='<table><caption>Deine Abschnitte</caption><thead><tr><th>Nr.</th><th>Dauer</th><th>Gesamt</th></tr></thead><tbody>'+
+      rows.map(([n,dur,end])=>'<tr><th scope="row">'+n+'</th><td>'+clock(dur)+'<i aria-hidden="true" style="width:'+100*dur/longest+'%"></i></td><td>'+clock(end)+'</td></tr>').join('')+
+      '</tbody></table><small>Nur aktive Zeit. Deine Pausen zählen nicht mit.</small>';
+  }
+  lap.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||since===null||done||uid!==SVU?.id||!jkIstKind())return;
+    const seconds=Math.floor(elapsed()/1000);
+    if(seconds<=(marks.at(-1)||0)||marks.length>=99)return;
+    marks.push(seconds);splits();paint();
+    resultText.textContent='Zwischenzeit '+marks.length+' bei '+clock(seconds)+'.';
+  };
+  const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
+  const clock=sec=>String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+  const paint=()=>{
+    if(!run.isConnected||SVU?.id!==uid||!jkIstKind()){clearRun();return}
+    const seconds=Math.floor(elapsed()/1000);
+    const label=done?'Geschafft':since!==null?'Laufzeit':end.disabled?'Bereit':'Pausiert';
+    if(phase.textContent!==label)phase.textContent=label;
+    run.querySelector('strong').textContent=clock(seconds);
+    if(done||previous&&compare.hidden)comparison(seconds);
+    end.hidden=done;lap.hidden=since===null||done||marks.length>=99;
+    lap.disabled=seconds<=(marks.at(-1)||0);
+    if(done){
+      const value=km.value.trim().replace(',','.'),dist=Number(value);
+      resultText.textContent='Lauf abgeschlossen.'+(!value?'':/^\d{1,3}(\.\d{1,3})?$/.test(value)&&dist>0?' Dein Tempo war '+clock(Math.round(total/1000/dist))+' min/km.':' Bitte prüfe die Strecke.');
+    }
+  };
+  function clearRun(){
+    phase.textContent='Bereit';previous=null;compare.hidden=true;compare.replaceChildren();
+    end.hidden=false;marks.length=0;list.replaceChildren();list.hidden=lap.hidden=true;badge.hidden=true;clearInterval(timer);since=null;total=0;done=false;end.disabled=true;km.value='';start.textContent='Start';resultText.textContent='';run.querySelector('strong').textContent='00:00';
+  }
+  box.jkVerbergen=()=>{
+    ball.clear();
+    learn.open=false;sheet.replaceChildren();loadId++;
+    reset();
+    if(done||!run.open||run.hidden||end.disabled||SVU?.id!==uid||!jkIstKind()){
+      box.open=false;clearRun();return;
+    }
+    km.value='';
+    if(document.hidden){
+      clearInterval(timer);
+      box.style.visibility='hidden';
+    }
+  };
+  box.jkZurueck=()=>{
+    if(box.style.visibility!=='hidden')return;
+    if(!box.isConnected||!box.open||!run.open||run.hidden||SVU?.id!==uid||!jkIstKind()){
+      clearRun();box.open=false;
+      if(SVU?.id!==uid||!jkIstKind()){box.remove();return}
+    }else{
+      clearInterval(timer);
+      if(since!==null)timer=setInterval(paint,500);
+      paint();
+      resultText.textContent=since===null?'Lauf pausiert. Mit „Weiter“ läuft die Zeit wieder.':'Die Zeit lief weiter.';
+    }
+    box.style.removeProperty('visibility');
+  };
+  run.ontoggle=()=>{if(!run.open)clearRun();else if(ball.open)run.open=false};
+  start.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
+    if(done){
+      const last={seconds:Math.floor(total/1000),dist:distance(),sections:sections(Math.floor(total/1000))};
+      clearRun();previous=last;
+    }
+    if(since===null){resultText.textContent='';since=Date.now();start.textContent='Pause';timer=setInterval(paint,500);end.disabled=false}
+    else{total=elapsed();since=null;clearInterval(timer);start.textContent='Weiter';resultText.textContent='Lauf pausiert.'}
+    paint();
+  };
+  end.onclick=()=>{
+    if(!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind()){clearRun();return}
+    if(done||elapsed()<1000)return;
+    total=elapsed();since=null;clearInterval(timer);done=true;badge.hidden=total<60000;end.disabled=true;start.textContent='Neuer Lauf';paint();splits();
+  };
+  km.oninput=paint;
+  const out=box.querySelector('.jk-werte'),btn=box.querySelector('.jk-freigabe');
+  const tip=box.querySelector('[role=status]');
+  const choices=box.querySelectorAll('[data-tag]');
+  const info={
+    training:'Pack deine Trinkflasche ein. Besprich mit deinem Trainer, wie du dich heute fühlst. Vor dem Start wärmt ihr euch gemeinsam auf.',
+    frei:'Ein freier Tag gehört dazu. Du musst heute keine Schritte nachholen. Nimm dir Zeit für Schlaf und Erholung.',
+    hilfe:'Pausiere und sprich mit einer erwachsenen Vertrauensperson und deinem Trainer. Lass Beschwerden abklären, bevor du weitertrainierst.'
+  };
+  const revoke=box.querySelector('.jk-widerruf');
+  let seq=0,armed=false,revoking=false;
+  const reset=()=>{
+    seq++;armed=false;revoke.hidden=true;out.replaceChildren();tip.textContent='';
+    choices.forEach(b=>b.setAttribute('aria-pressed','false'));
+    btn.disabled=false;btn.textContent='Schrittfreigabe prüfen';
+  };
+  box.ontoggle=()=>{if(!box.open){reset();ball.clear();box.querySelector('.sv-tageskarte').open=false;learn.open=false;run.open=false;const year=box.querySelector('.sv-jahr');if(year)year.open=false;clearRun()}};
+  choices.forEach(b=>b.onclick=()=>{
+    reset();b.setAttribute('aria-pressed','true');tip.textContent=info[b.dataset.tag];
+    const card=box.querySelector('.sv-tageskarte');card.hidden=b.dataset.tag!=='training';if(card.hidden)card.open=false;
+    ball.clear();run.hidden=true;run.open=false;clearRun();
+  });
+  const granted=async()=>{
+    const r=await SVB.sb.rpc('jk_bewegung_erlaubt');
+    return !r.error&&r.data===true;
+  };
+  const active=()=>box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind()&&!document.hidden;
+  revoke.onclick=async()=>{
+    if(!active()||revoking||revoke.hidden)return;
+    const id=++seq;
+    revoking=true;armed=false;out.replaceChildren();btn.disabled=true;revoke.disabled=true;
+    btn.textContent='Schrittfreigabe prüfen';delete btn.dataset.show;
+    try{
+      const yes=await svTrainingFrage('Schrittfreigabe widerrufen?',[
+        ['Dein Konto','Die App zeigt keine Schritte mehr an. Für eine erneute Nutzung brauchst du eine neue Freigabe.'],
+        ['Dein Handy','Die Berechtigung in Apple Health oder Health Connect kannst du zusätzlich in den Geräteeinstellungen entziehen.']
+      ],'Freigabe widerrufen');
+      if(!yes||id!==seq||!active())return;
+      const r=await SVB.sb.rpc('jk_bewegung_widerrufen',{p_konto:uid});
+      if(r.error||r.data!==true)throw Error();
+      if(id===seq&&active()){revoke.hidden=true;out.textContent='Schrittfreigabe widerrufen. Du kannst die App ohne Schritte weiter nutzen.'}
+    }catch{if(id===seq&&active())out.textContent='Widerruf nicht bestätigt. Bitte versuche es erneut.'}
+    finally{revoking=false;revoke.disabled=false;if(id===seq&&active())btn.disabled=false}
+  };
+  btn.onclick=async()=>{
+    if(revoking||!active())return;
+    const id=++seq;
+    const valid=()=>id===seq&&box.isConnected&&box.open&&!window.__svbcOut&&SVU?.id===uid&&jkIstKind();
+    if(!valid())return;
+    if(btn.dataset.show==='1'&&out.querySelector('ol')){reset();return}
+    const read=armed;armed=false;btn.disabled=true;out.replaceChildren();
+    btn.textContent='Schrittfreigabe prüfen';
+    try{
+      const ok=await granted();if(!valid())return;
+      revoke.hidden=!ok;
+      if(!ok){out.textContent='Für Schritte fehlt eine eigene Freigabe. Deine Mannschaftstermine kannst du wie gewohnt nutzen.';return}
+      const cap=window.Capacitor,api=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
+      if(!api||!['ios','android'].includes(cap.getPlatform?.())){out.textContent='Schritte sind nur in der unterstützten Handy-App verfügbar.';return}
+      if(!read){
+        out.textContent='Nur du siehst hier sieben Tagessummen. Keine Übertragung an den Verein. Nur auf deinem eigenen Handy öffnen. Du kannst den Zugriff in den Geräteeinstellungen entziehen.';
+        armed=true;btn.textContent='Eigene Schritte anzeigen';return;
+      }
+      const result=await api.week({account:uid});if(!valid())return;
+      if(!await granted()||!valid()){if(valid()){revoke.hidden=true;out.textContent='Keine aktuelle Freigabe.'}return}
+      if(!Number.isFinite(result.start)||result.days?.length!==7)throw Error();
+      const list=document.createElement('ol');
+      const peak=Math.max(1,...result.days.filter(Number.isSafeInteger));
+      result.days.forEach((v,i)=>{
+        const date=new Date(result.start);date.setDate(date.getDate()+i);
+        const item=document.createElement('li');
+        item.textContent=date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})+' · '+(Number.isSafeInteger(v)&&v>=0?v.toLocaleString('de-DE')+' Schritte':'Keine Daten');
+        if(Number.isSafeInteger(v)&&v>=0){
+          const bar=document.createElement('span');
+          bar.setAttribute('aria-hidden','true');
+          bar.style.width=(100*v/peak)+'%';
+          item.append(bar);
+        }
+        list.append(item);
+      });
+      out.append(list);btn.dataset.show='1';btn.textContent='Werte ausblenden';
+    }catch(err){if(valid())out.textContent=err?.code==='HEALTH_ACCOUNT'?'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt.':'Kein Zugriff. Du kannst die App ohne Schritte weiter nutzen.'}
+    finally{if(valid())btn.disabled=false}
+  };
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)document.querySelectorAll('.sv-tageskarte[open] [data-week-refresh]').forEach(b=>b.svRefresh?.());
+  document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>document.hidden?box.jkVerbergen?.():box.jkZurueck?.());
+});
+
+/* Gemeinsamer persönlicher Tagescheck. Antworten bleiben lokal, keine medizinische Freigabe. */
+function svTageslage(d,art,antwort,schlaf,termin,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
+ const days=svTeamtage(d,heute);
+ const match=days.filter(t=>t.art!=='training'&&t.abstand>=0).sort((a,b)=>a.abstand-b.abstand)[0];
+ const info=match?'Im Kalender · '+(match.abstand===0?'heute':match.abstand===1?'morgen':'in '+match.abstand+' Tagen')+' '+(match.art==='spiel'?'Spiel':'Turnier'):'Kein kommendes Spiel im geladenen Zeitraum.';
+ const pick=(titel,text,bild='')=>({titel,text,bild,info});
+ const rest=(titel,text)=>({...pick(titel,text),pause:true});
+ if(antwort==='stopp')return pick('Training aussetzen','Bei Schmerzen, Krankheit oder ungeklärten Beschwerden pausieren und fachlich abklären lassen.'+(art==='senior'?'':' Sprich mit einer erwachsenen Vertrauensperson.'));
+ if(!antwort)return pick('Wie fühlst du dich?','Wähle deine Tagesform. Die Antwort bleibt in dieser Ansicht.');
+ if(antwort==='matt'||schlaf==='kurz')return rest('Heute Erholung','Du hast Müdigkeit oder zu wenig Schlaf angegeben. Lass die Extraeinheit aus. Wenn du dich wohlfühlst, kannst du in Ruhe spazieren gehen. Plane heute genug Zeit zum Schlafen ein.');
+ const near=days.filter(t=>t.abstand===0||t.abstand===1).sort((a,b)=>a.abstand-b.abstand||Number(a.art==='training')-Number(b.art==='training'))[0];
+ const eventName=t=>({spiel:'ein Spiel',training:'ein Training',turnier:'ein Turnier'})[t.art];
+ if(termin==='nah'||near){
+  const reason=near?(near.abstand?'Morgen':'Heute')+' steht '+eventName(near)+' im Teamkalender.':'Du hast für heute oder morgen Training oder Spiel angegeben.';
+  return rest('Dein Teamplan hat Vorrang',reason+' Besprich die Belastung mit deinem Trainer und lass die Zusatzrunde aus.');
+ }
+ if(days.some(t=>t.art!=='training'&&t.abstand===-1)||termin==='gestern')return rest('Nach dem Spiel',(termin==='gestern'?'Du hast gestern gespielt.':'Gestern stand '+eventName(days.find(t=>t.art!=='training'&&t.abstand===-1))+' im Teamkalender.')+' Wenn du dabei warst, plane heute keine zusätzliche Belastung ein.');
+ if(termin!=='frei')return pick('Termin abgleichen','Fehlt ein Spiel oder Training im Kalender? Prüfe auch andere Mannschaften und Schulsport.');
+ if(art==='b')return pick('Erster Kontakt','Nimm dir auf einer freien, ebenen Fläche einen Ball. Rolle ihn leicht vor, nimm ihn mit dem ersten Kontakt seitlich mit und folge ihm. Wechsle den Fuß. Bleibt der Ball in Reichweite?','mitnahme');
+ if(art==='a')return pick('Vor dem Zuspiel','Markiere zwei freie Wege mit flachen Markierungen. Schau dich zuerst um. Rolle den Ball an und nimm ihn in die gewählte Richtung mit. Was hast du vor deinem ersten Kontakt gesehen?','schulter');
+ if(d.verlauf?.letzte_rpe>=8)return pick('Letzte Einheit war intensiv','Deine letzte Einschätzung lag bei mindestens 8 von 10. Prüfe, wie erholt du heute bist. Im Zweifel locker bleiben und mit dem Trainer abstimmen.');
+ return {...pick('Locker bewegen','Wenn du regelmäßiges Laufen gewohnt bist und dein Trainingsplan es vorsieht, wähle eine vertraute kurze Runde in Gesprächstempo. Ein Spaziergang ist genauso möglich. Heute keine zusätzliche Distanzvorgabe.'),extra:true};
+}
+function svTeamtage(d,heute){
+ const start=Date.parse(heute);
+ return (Array.isArray(d?.termine)?d.termine:[]).filter(t=>t&&!t.abgesagt&&['spiel','turnier','training'].includes(t.art)
+  &&typeof t.datum==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.datum)&&Number.isFinite(Date.parse(t.datum))
+  &&new Date(t.datum).toISOString().slice(0,10)===t.datum)
+  .map(t=>({art:t.art,datum:t.datum,abstand:(Date.parse(t.datum)-start)/86400000}))
+  .sort((a,b)=>a.abstand-b.abstand||Number(a.art==='training')-Number(b.art==='training'));
+}
+function svTeamwoche(d,art,heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})){
+ const days=svTeamtage(d,heute).filter(t=>t.abstand>=0&&t.abstand<7);
+ const labels={spiel:'Spiel',turnier:'Turnier',training:'Training'};
+ const rows=days.map(t=>{
+  const date=new Date(t.datum).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'Europe/Berlin'});
+  return '<li><time datetime="'+t.datum+'">'+(t.abstand===0?'Heute':t.abstand===1?'Morgen':date)+'</time><strong>'+labels[t.art]+'</strong></li>';
+ }).join('');
+ const hint=art==='senior'?'Prüfe auch Termine mit anderen Teams.':'Gestern gespielt? Gib das unten an. Denk auch an Schulsport.';
+ return '<details class="sv-teamwoche"><summary>Teamtermine · nächste 7 Tage</summary>'+
+  '<div data-week-list>'+(rows?'<ul>'+rows+'</ul>':'<p>Keine Teamtermine für diese Tage geladen.</p>')+'</div>'+
+  '<small>'+hint+'</small><button type="button" data-week-refresh>Termine aktualisieren</button><small role="status"></small></details>';
+}
+function svTerminUpdate(host,body,d,art,paint,uid){
+ const button=body.querySelector('[data-week-refresh]'),msg=button.nextElementSibling;
+ const senior=art==='senior',hub=host.closest('#fwHub');
+ const valid=()=>uid&&uid===SVU?.id&&button.isConnected&&body.closest('.sv-tageskarte')?.open&&
+   (senior?FW.owner===uid&&FW.d===d:jkIstKind()&&d.mannschaft?.id===art);
+ let version=0;
+ const running=()=>host.querySelector('.jk-lauf[open]');
+ const refresh=async()=>{
+  if(!valid()||document.hidden)return;
+  if(running()){msg.textContent='Schließe zuerst die Laufansicht. Deine Zeiten werden dabei gelöscht.';return}
+  const job=++version;
+  button.disabled=true;msg.textContent='Termine werden geladen …';
+  try{
+   const {data,error}=await (senior?fwSb():SVB.sb).rpc(senior?'fitinn_workout':'jugend_mein_team');
+   if(job!==version||!valid()||document.hidden)return;
+   if(running()){msg.textContent='Laufansicht geöffnet. Termine bleiben unverändert.';return}
+   if(error||!Array.isArray(data?.termine)||data.termine.some(t=>!t||typeof t.art!=='string'||typeof t.datum!=='string'||!Number.isFinite(Date.parse(t.datum))||new Date(t.datum).toISOString().slice(0,10)!==t.datum))throw Error();
+   if(senior?(!data.darf||!data.plan||data.plan.id!==d.plan?.id):(!data.ok||data.mannschaft?.id!==art))throw Error();
+   const fresh={termine:data.termine.map(t=>({art:t?.art,datum:t?.datum,abgesagt:t?.abgesagt}))};
+   const tpl=document.createElement('template');tpl.innerHTML=svTeamwoche(fresh,art);
+   body.querySelector('[data-week-list]').replaceWith(tpl.content.querySelector('[data-week-list]'));
+   const view=Object.assign({},d,fresh);
+   if(senior){d.termine=fresh.termine;fwCheck(hub)}
+   paint(view);
+   msg.textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  }catch{
+   if(job===version&&valid()&&!document.hidden)msg.textContent='Termine nicht aktualisiert. Prüfe den Teamkalender.';
+  }finally{if(job===version&&button.isConnected)button.disabled=false}
+ };
+ button.onclick=button.svRefresh=refresh;
+}
+function svTageskarte(host,d,art){
+ const uid=typeof SVU==='undefined'?null:SVU?.id;
+ let calendar=d;
+ const panel=document.createElement('details');panel.className='sv-tageskarte';
+ panel.innerHTML='<summary>Mein Tag · '+(art==='a'?'U19':art==='b'?'U17':'Fit-Inn')+'</summary><p>Kalender und Antworten helfen dir bei der Auswahl. Die Antworten bleiben bis zum Schließen hier auf dem Gerät. Du kannst den Check auslassen.</p><button type="button" class="sv-ein">Tagescheck erlauben</button><div class="sv-antwort"></div>';
+ host.append(panel);
+ const jahresplan=svWochenplan(host,art);
+ const ein=panel.querySelector('.sv-ein'),body=panel.querySelector('.sv-antwort');
+ panel.ontoggle=()=>{if(!panel.open){body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
+ ein.onclick=()=>{
+  ein.hidden=true;
+  const auswahl=(key,label,options)=>'<fieldset><legend>'+label+'</legend>'+Object.entries(options).map(([v,n])=>'<button type="button" data-key="'+key+'" data-v="'+v+'" aria-pressed="false">'+n+'</button>').join('')+'</fieldset>';
+  body.innerHTML=svTeamwoche(calendar,art)+auswahl('form','Wie fühlst du dich?',{fit:'Erholt',matt:'Müde',stopp:'Beschwerden'})+
+    auswahl('nacht','Wie war deine Nacht?',{gut:'Erholsam',kurz:'Zu kurz',offen:'Offen'})+
+    auswahl('plan','Was steht an?',{nah:'Heute oder morgen Training oder Spiel',gestern:'Gestern gespielt',frei:'Zeit für eine Extraeinheit'})+
+    '<article aria-live="polite"></article>';
+  if(art==='senior'&&typeof fwNacht==='function')fwNacht(panel,body);
+  const state={},article=body.querySelector('article');
+  const paint=(updated)=>{
+   if(updated)calendar=updated;
+   const r=svTageslage(calendar,art,state.form,state.nacht,state.plan);
+   jahresplan(!!r.bild||r.extra===true);
+   article.replaceChildren();
+   for(const [tag,txt] of [['small',r.info],['h3',r.titel],['p',r.text]]){const el=document.createElement(tag);el.textContent=txt;article.append(el)}
+   if(art!=='senior'){
+     const run=host.querySelector('.jk-lauf');
+     if(run){
+       run.hidden=state.form!=='fit'||state.nacht==='kurz'||state.plan!=='frei'||!r.bild;
+       if(run.hidden)run.open=false;
+       const ball=host.querySelector('.jk-ball');
+       if(ball){if(run.hidden)ball.clear();else ball.hidden=false}
+     }
+   }
+   if(art==='senior'&&state.form){
+     const hub=host.closest('#fwHub');
+     const key=state.form==='stopp'?'stop':r.pause?'rest':null;
+     if(key&&!hub?.querySelector('[data-mode=stop][aria-pressed=true]')&&!hub?.querySelector('[data-mode="'+key+'"][aria-pressed=true]'))hub?.querySelector('[data-mode="'+key+'"]')?.click();
+   }
+   if(r.bild){const target=document.createElement('div');article.append(target);svBallPhasen(target,r.bild)}
+  };
+  svTerminUpdate(host,body,d,art,paint,uid);
+  body.querySelectorAll('fieldset button').forEach(b=>b.onclick=()=>{
+   state[b.dataset.key]=b.dataset.v;
+   b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+   paint();
+  });paint();
+ };
+}
+// Zwei fotografische Positionen. Keine errechneten Zwischenhaltungen.
+function svBildfolge(host,show,manual,count=2){
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const controls=document.createElement('div'),play=document.createElement('button'),tempo=document.createElement('button');
+ controls.className='sv-bildfolge';
+ play.type=tempo.type='button';
+ let timer=null,delay=1700,phase=0,watch=null;
+ function stop(){
+  clearInterval(timer);timer=null;
+  play.textContent='Bildfolge starten';
+  watch?.disconnect();watch=null;
+  document.removeEventListener('visibilitychange',stop);
+  motion.removeEventListener('change',stop);
+  host.removeEventListener('close',stop);
+  document.removeEventListener('toggle',visibility,true);
+ }
+ function visibility(){
+  if(!host.isConnected||!host.getClientRects().length||document.hidden||motion.matches){stop();return false}
+  return true;
+ }
+ function tick(){if(visibility()){phase=(phase+1)%count;show(phase)}}
+ function start(){
+  if(!visibility())return;
+  phase=0;show(phase);play.textContent='Anhalten';
+  timer=setInterval(tick,delay);
+  document.addEventListener('visibilitychange',stop);
+  motion.addEventListener('change',stop);
+  host.addEventListener('close',stop);
+  document.addEventListener('toggle',visibility,true);
+  watch=new MutationObserver(visibility);
+  for(let n=host.parentElement;n;n=n.parentElement)watch.observe(n,{childList:true});
+ }
+ stop();
+ if(motion.matches)return stop;
+ play.onclick=()=>timer?stop():start();
+ tempo.textContent='Tempo 1×';
+ tempo.setAttribute('aria-label','Halbes Tempo');tempo.setAttribute('aria-pressed','false');
+ tempo.onclick=()=>{
+  delay=delay===1700?3400:1700;
+  tempo.textContent=delay===1700?'Tempo 1×':'Tempo ½×';
+  tempo.setAttribute('aria-pressed',String(delay===3400));
+  if(timer){clearInterval(timer);timer=setInterval(tick,delay)}
+ };
+ manual.addEventListener('click',stop);
+ controls.append(play,tempo);host.append(controls);
+ return stop;
+}
+function svBallPhasen(host,k){
+ const player=new Image(),ball=new Image();
+ player.alt=k==='schulter'?'Schulterblick und offene Annahme':'Erster Kontakt und Mitgehen';ball.alt='';
+ Promise.all([player,ball].map((img,i)=>new Promise((resolve,reject)=>{
+  img.onload=resolve;img.onerror=reject;img.src='fitness/'+(i?'spielball':k)+'.webp';
+ }))).then(()=>{
+  if(!host.isConnected||host.querySelector('.sv-phasen'))return;
+  const frame=document.createElement('div');frame.className='sv-phasen '+k;
+  frame.append(player,ball);
+  const next=document.createElement('button');next.type='button';next.textContent='Position 2 zeigen';
+  const show=i=>{
+   frame.classList.toggle('zwei',i===1);
+   next.textContent=i?'Position 1 zeigen':'Position 2 zeigen';
+   frame.setAttribute('aria-label',player.alt+', Position '+(i+1)+' von 2');
+  };
+  frame.setAttribute('role','img');show(0);
+  next.onclick=()=>show(frame.classList.contains('zwei')?0:1);
+  host.append(frame,next);
+  svBildfolge(host,show,next);
+ }).catch(()=>{});
+}
+
+// DFB Ich kann, KW nach Position der Play-Schaltflächen. Eigene Vereinsstufen.
+const SV_WOCHEN=[
+["Flugball", "6dDI6T7DVXw", 4, "Markiere eine freie Landezone auf dem Platz. Spiele den Ball im Bogen hinein.", "Triff die Zone zweimal.", "Wechsle nach jedem Ball den Fuß."],
+["Innenspann", "qpZlM9HsXiM", 4, "Passe mit dem Innenspann durch ein breites Hütchentor.", "Triff dreimal aus fünf Pässen.", "Versuche es mit dem ungewohnten Fuß."],
+["Koordination", "lp4HaCk8i08", 5, "Gehe seitlich über eine Linie und fange einen locker hochgeworfenen Ball.", "Wechsle die Richtung vor dem Fangen.", "Tippe vorher mit einer Hand ans Knie."],
+["Jonglieren", "fpaq12Bp_Pk", 5, "Lass den Ball einmal aufspringen, tippe ihn mit dem Fuß hoch und fang ihn.", "Schaffe drei Kontakte vor dem Fangen.", "Wechsle bei fünf Kontakten die Füße."],
+["Wurfkraft", "gamWpkvn5hw", 5, "Wirf den Ball beidhändig in einen freien Zielkreis.", "Lass ihn im Kreis aufkommen und zu dir zurückspringen.", "Wechsle zwischen zwei Zielen."],
+["Rumpfstabilität", "QBsGRtHWv5E", 6, "Bleibe im Vierfüßlerstand ruhig und hebe eine Hand kurz ab.", "Strecke einen Arm nach vorn und wechsle.", "Strecke dazu das gegenüberliegende Bein aus. Halte den Rücken ruhig."],
+["Dribbling", "4mb7Hx0vwmU", 6, "Dribble durch drei weit gesetzte Markierungen.", "Führe den Ball nur mit dem ungewohnten Fuß.", "Schau vor jeder Markierung kurz auf."],
+["Fintieren", "4pM6tulhpK4", 7, "Täusche am Hütchen mit der Schulter nach links an und gehe rechts vorbei.", "Wechsle die Richtung bei jedem Versuch.", "Spiele nach der Finte durch ein Zieltor."],
+["Außenrist", "vBvOdZdWA1o", 7, "Schiebe den Ball mit dem Außenrist durch ein Tor.", "Nimm ihn erst seitlich mit und passe dann.", "Spiele abwechselnd mit links und rechts."],
+["Juggling", "mu1e_fEbNBE", 8, "Tippe den Ball mit dem Fuß hoch und fange ihn nach einem Bodenkontakt.", "Klatsche vor dem Fangen einmal.", "Wechsle den Fuß nach jedem Versuch."],
+["Power Moves", "TDHl9VUv9O8", 8, "Steige seitlich über eine flache Linie und halte kurz das Gleichgewicht.", "Ziehe beim Schritt das freie Knie leicht hoch.", "Wechsle auf ein Signal die Seite."],
+["Dropkick", "VQ8G16u3CNM", 9, "Lass den Ball auf freiem Platz aufspringen und spiele ihn locker nach vorn.", "Ziele nach dem Aufspringen in eine breite Zone.", "Wechsle nach jedem Versuch den Fuß."],
+["Seilspringen", "D_0kpAvX1nY", 9, "Gehe im Seiltakt auf der Stelle, erst ohne Seil.", "Führe das Seil im Gehen langsam über den Kopf und steige hindurch.", "Finde einen gleichmäßigen Rhythmus ohne Hängenbleiben."],
+["Ball stoppen", "ftkoiozCFF8", 9, "Rolle den Ball an und stoppe ihn unter der Sohle.", "Stoppe abwechselnd mit beiden Füßen.", "Lenke den Ball beim Annehmen in ein Seitentor."],
+["Vollspann", "7tobGPWqDaE", 10, "Spiele einen ruhenden Ball mit dem Spann locker in ein freies Tor.", "Triff die vorher gewählte Torhälfte.", "Schließe aus dem langsamen Dribbling ab."],
+["Gleichgewicht", "rx2SQc7tmAM", 10, "Stehe neben einer stabilen Stütze kurz auf einem Bein.", "Tippe mit dem freien Fuß zwei Bodenmarken an.", "Rolle mit dem freien Fuß einen Ball vor und zurück."],
+["Turn & Pull", "YzHsF0molnw", 11, "Drehe dich im Gehen um eine Markierung und nimm den Ball mit.", "Drehe links und rechts herum.", "Ziehe den Ball mit der Sohle aus der Drehung."],
+["Tennisball", "oYnThqWCeM4", 11, "Lass einen Tennisball aufspringen und fange ihn.", "Fange mit der anderen Hand.", "Führe parallel den Fußball langsam mit der Sohle."],
+["Rennen", "AVSUbapMLqw", 12, "Laufe locker zwischen zwei Marken und bremse vor der Linie ab.", "Ändere auf dem Rückweg die Richtung.", "Nimm einen Ball mit und halte ihn beim Stoppen nah."],
+["Springen & Drehen", "uH-p-aOtVjw", 12, "Mache eine Vierteldrehung mit kleinen Schritten und bleibe ruhig stehen.", "Drehe in beide Richtungen.", "Nimm den Ball nach der Drehung direkt mit."],
+["Bounce & Flick", "7g30MDoO4GU", 13, "Lass den Ball aufspringen und hebe ihn mit dem Außenrist leicht an.", "Fange ihn vor dem zweiten Aufspringen.", "Wechsle die Seite nach jedem Versuch."],
+["Pfostenschießen", "w7LMCQZvHag", 13, "Passe flach auf eine schmale Zielmarkierung.", "Triff aus zwei verschiedenen Winkeln.", "Wechsle nach jedem Treffer den Fuß."],
+["Ballgefühl", "-N0s_NtR67E", 14, "Rolle den Ball so, dass er in einem markierten Feld liegen bleibt.", "Verkleinere das Feld.", "Spiele aus wechselnden Entfernungen."],
+["Burpees", "LhinwwxRzb0", 15, "Setze dich kontrolliert auf eine stabile Bank und stehe wieder auf.", "Halte beim Aufstehen kurz inne.", "Nimm nach dem Aufstehen einen ruhenden Ball mit."],
+["Fallrückzieher", "otboxCqo-xw", 15, "Spiele einen flachen Querpass nach einer Körperdrehung ins freie Tor.", "Nimm den Ball von der anderen Seite mit.", "Schließe mit dem ersten Kontakt flach ab."],
+["Zirkeln", "EEBeUAt_vUo", 15, "Spiele den Ball mit der Innenseite um eine Markierung.", "Triff dahinter ein breites Ziel.", "Spiele die Kurve von beiden Seiten."],
+["Wandvolley", "enZOh2ugJYU", 14, "Passe gegen eine erlaubte, freie Wand und stoppe den Rückpass.", "Spiele nach einem Bodenkontakt zurück.", "Wechsle bei jedem Pass den Fuß."],
+["Schwimmen", "QKHX-nJ5cQk", 16, "Gehe eine kurze Runde in lockerem Tempo.", "Finde einen gleichmäßigen Atemrhythmus.", "Wähle selbst einen Wendepunkt und kehre entspannt zurück."],
+["Radsprint", "t3Vto9G6dgA", 16, "Schiebe den Ball im Gehen an einer Linie entlang.", "Wechsle zwischen langsamem und zügigem Gehen.", "Stoppe an jeder Markierung kontrolliert."],
+["Planks", "fIuljRBfljQ", 17, "Stütze dich mit den Händen an einer stabilen Wand ab. Halte den Körper gerade.", "Verlagere das Gewicht langsam nach links und rechts.", "Löse abwechselnd eine Hand kurz von der Wand."],
+["Kopfball", "JUtmhYXxm9w", 17, "Wirf einen weichen Ball leicht hoch und verfolge seine Flugbahn.", "Fange ihn vor der Brust nach einem Seitenschritt.", "Sag vor dem Fangen an, wo er landen würde."],
+["Sitzjonglage", "FO_oVVs1W2g", 18, "Rolle im stabilen Sitzen den Ball zwischen den Füßen hin und her.", "Hebe ihn kurz mit einem Fuß an.", "Versuche zwei kontrollierte Kontakte vor dem Absetzen."],
+["Long Shot", "UzJscC6sup8", 18, "Passe auf dem Platz in ein entferntes, freies Zielfeld.", "Triff aus zwei Winkeln.", "Spiele abwechselnd kurz und lang."],
+["3 km", "GoSIoMLfHx0", 19, "Gehe eine vertraute kurze Runde ohne Zeitvorgabe.", "Wenn du regelmäßig läufst, wechsle lockeres Traben und Gehen ab.", "Bleibe im Gesprächstempo und wähle deine Pausen selbst."],
+["Head2toe", "N8ftHabldV4", 19, "Lass den Ball vom Oberschenkel auf den Boden fallen und nimm ihn mit.", "Berühre ihn vor dem Aufspringen mit dem Fuß.", "Wiederhole die Folge auf beiden Seiten."],
+["Squat Jump", "N4mStbZE4rM", 20, "Beuge die Knie leicht und richte dich ruhig auf.", "Hebe beim Aufrichten langsam die Fersen.", "Bleibe oben kurz stabil und senke die Fersen leise ab."],
+["Push Up", "Av6SC-FYNQA", 20, "Stütze beide Hände an der Wand ab und beuge die Arme leicht.", "Drücke dich langsam zurück, der Körper bleibt gerade.", "Halte auf halbem Weg kurz inne."],
+["Target Shoot", "foEq6yDw1W0", 21, "Markiere zwei freie Zielzonen und spiele in die linke.", "Wechsle nach jedem Schuss das Ziel.", "Benenne dein Ziel erst nach der Ballannahme."],
+["Ballkünstler", "dJx263wrJ5M", 21, "Balanciere den Ball auf dem Fuß und fange ihn.", "Hebe ihn kurz an und fange ihn wieder.", "Wechsle von einem Fuß zum anderen."],
+["Spann", "F_Q0OPmmAsk", 21, "Spiele mit dem Spann flach durch ein breites Tor.", "Schiebe den Ball vor dem Schuss seitlich vor.", "Wechsle zwischen linkem und rechtem Fuß."],
+["Hyrox-Ball", "SQ5ir5mCyEI", 22, "Rolle den Ball im Sitzen mit der Sohle zurück.", "Übergib den Ball an den anderen Fuß.", "Zeichne abwechselnd mit beiden Füßen kleine Kreise."],
+["Pass-Champ", "qp0jzvSfjPU", 23, "Passe gegen eine freie Wand und kontrolliere den Rückpass.", "Spiele fünf saubere Direktpässe.", "Wechsle bei jedem Direktpass den Fuß."],
+["Oberschenkel", "xTdxJS7GGgY", 23, "Lege den Ball auf den Oberschenkel, tippe ihn hoch und fang ihn.", "Verbinde zwei Kontakte mit verschiedenen Seiten.", "Lass einen kontrollierten Fußkontakt folgen."],
+["Stamina", "XE8pjfv_1vI", 22, "Dribble locker eine kleine Runde und gehe zurück.", "Halte den Ball auf beiden Wegen in Reichweite.", "Wechsle Richtung und Fuß, ohne das Tempo zu erhöhen."],
+["Einwurf", "ErD4Ir7Ndy0", 24, "Wirf mit beiden Händen über den Kopf zu einer Bodenmarke. Beide Füße bleiben am Boden.", "Triff abwechselnd zwei Ziele.", "Wirf so, dass der Ball nach dem Aufspringen das Ziel erreicht."],
+["Speed-Dribbling", "mT-_mpwaF5E", 24, "Dribble locker durch einen geraden Korridor.", "Baue einen kontrollierten Tempowechsel ein.", "Bremse den Ball am Ende in einer kleinen Zone ab."],
+["Flugball", "qvss0QlATcw", 25, "Spiele auf freiem Feld einen Bogenball in eine breite Zone.", "Verändere die Flugweite zwischen zwei Zielen.", "Wechsle den Fuß bei gleichbleibendem Ziel."],
+["Standweitsprung", "9HKSbBhxuRQ", 25, "Mache einen weiten Schritt und halte den Stand.", "Wechsle das führende Bein.", "Halte nach dem Schritt kurz auf einem Bein die Balance."],
+["Inside Juggle", "9Mvd4mFtLWo", 26, "Tippe den Ball mit der Fußinnenseite hoch und fange ihn.", "Schaffe zwei Kontakte nacheinander.", "Wechsle nach jedem Kontakt die Seite."],
+["Penalty+", "RG1GnfQTDUg", 26, "Wähle vor dem Schuss eine freie Torecke und spiele flach dorthin.", "Triff beide Ecken im Wechsel.", "Wähle die Ecke nach einem kurzen Blick nach vorn."],
+["around the world", "lFn-9CWoRXE", 27, "Rolle den Ball unter der Sohle und kreise mit dem anderen Fuß um den ruhenden Ball.", "Tippe den Ball leicht hoch und fang ihn nach einem Bodenkontakt.", "Verbinde den Übersteiger mit einer kontrollierten Mitnahme."],
+["Spezial Torabschluss", "6eBRigbNi8o", 27, "Schließe einen flachen Ball seitlich ins freie Tor ab.", "Nimm den Ball vor dem Abschluss quer mit.", "Schließe abwechselnd von links und rechts ab."]
+];
+function svTrainingFrage(title,lines,action){
+ return new Promise(resolve=>{
+  const dlg=document.createElement('dialog');
+  dlg.className='sv-trainfrage';dlg.setAttribute('aria-label',title);
+  const head=document.createElement('h2');head.textContent=title;dlg.append(head);
+  for(const [label,value] of lines){
+   const part=document.createElement('p'),txt=document.createElement('strong');
+   txt.textContent=label;part.append(txt,document.createTextNode(value));dlg.append(part);
+  }
+  const cancel=document.createElement('button'),yes=document.createElement('button');
+  cancel.type=yes.type='button';cancel.textContent='Abbrechen';cancel.autofocus=true;
+  yes.textContent=action;yes.dataset.accept='';yes.onclick=()=>dlg.close('ok');cancel.onclick=()=>dlg.close();
+  dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='ok')};
+  dlg.append(cancel,yes);document.body.append(dlg);dlg.showModal();
+ });
+}
+function svPlanWoche(now=new Date()){
+ const t=new Date(now.toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})+'T00:00:00Z');
+ t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));
+ const year=t.getUTCFullYear();
+ return [year,1+Math.floor((t-Date.UTC(year,0,1))/604800000)];
+}
+function svVereinsAufgabe(w){return ({3:'Schritte und Fangen',5:'Zielwurf',11:'Stabiler Schritt',17:'Drehung am Ball',19:'Laufkontrolle',20:'Sicher drehen',24:'Aufstehen',25:'Flacher Abschluss',28:'Lockere Runde',29:'Balltempo',30:'Wandstütz',31:'Flugbahn lesen',34:'Dein Lauftempo',35:'Vom Oberschenkel zum Fuß',36:'Kontrolliert aufrichten',37:'Stütz an der Wand',41:'Sohlenkontrolle',44:'Locker am Ball',48:'Stabil landen',51:'Um den Ball',52:'Seitlich abschließen'})[w]||SV_WOCHEN[w-1][0]}
+// Eigene Beobachtungsfragen zur Vereinsvariante, keine Bewertung durch den Trainer.
+const SV_TECHNIKBLICK=[
+ 'Wo landet dein Ball im Verhältnis zur Zielzone?',
+ 'Rollt der Pass mittig durchs Tor oder zieht er zur Seite?',
+ 'Fängst du den Ball auch während des Seitwärtsschritts sicher?',
+ 'Bleibt der Ball nach deinem Kontakt in Reichweite?',
+ 'Wo kommt dein Wurf im Zielkreis auf?',
+ 'Bleibt dein Oberkörper beim Abheben der Hand ruhig?',
+ 'Kannst du nach jeder Markierung gleich die nächste ansteuern?',
+ 'Geht deine Schulter in die andere Richtung als der Ball?',
+ 'Wie genau triffst du mit dem Außenrist die Richtung?',
+ 'Springt der Ball nah genug zum Fangen auf?',
+ 'Wie ruhig stehst du nach dem Seitwärtsschritt?',
+ 'In welche Richtung fliegt der Ball nach dem Aufspringen?',
+ 'Bei welchem Schritt verlierst du den Rhythmus?',
+ 'Bleibt der Ball dort liegen, wo du ihn stoppen willst?',
+ 'Triffst du mit dem Spann die gewählte Stelle im Tor?',
+ 'Auf welcher Seite stehst du ruhiger?',
+ 'Bleibt der Ball nach der Drehung spielbereit vor dir?',
+ 'Wo erwartest du den Tennisball nach dem Aufspringen?',
+ 'Kommst du vor der Linie kontrolliert zum Stehen?',
+ 'Brauchst du nach der Drehung noch einen Ausgleichsschritt?',
+ 'Wie nah bleibt der Ball nach dem Anheben bei dir?',
+ 'Verfehlst du das Ziel eher links oder rechts?',
+ 'Bleibt der Ball im Feld oder rollt er darüber hinaus?',
+ 'Gelingt dir das Aufstehen ohne Schwung?',
+ 'Bleibt der Abschluss nach der Drehung flach?',
+ 'Wie eng läuft der Ball um die Markierung?',
+ 'Wo liegt der Ball nach deinem ersten Kontakt mit dem Rückpass?',
+ 'Wie gleichmäßig war dein Tempo auf der Runde?',
+ 'Wie nah bleibt der Ball an der Linie?',
+ 'Bleibt dein Körper im Stütz gerade?',
+ 'Wann erkennst du, wo der Ball landen wird?',
+ 'Gelingt der Wechsel zwischen beiden Füßen gleichmäßig?',
+ 'Fehlt deinem Pass Länge oder Richtung?',
+ 'An welcher Stelle hat sich dein Tempo verändert?',
+ 'Kannst du nach dem ersten Bodenkontakt direkt weiterspielen?',
+ 'Wie ruhig gelingt der Wechsel vom Beugen zum Aufrichten?',
+ 'Beugen sich beide Arme gleichmäßig?',
+ 'Triffst du die Zone, die du dir vorher ausgesucht hast?',
+ 'Zu welcher Seite kippt der Ball vom Fuß?',
+ 'Bleibt der Ball bis zum Tor am Boden?',
+ 'Wo stoppt der Ball nach dem Zurückrollen?',
+ 'Kannst du den Rückpass für die nächste Aktion vorlegen?',
+ 'Fliegt der Ball gerade hoch oder weicht er seitlich aus?',
+ 'Bleibt der Ball über die ganze Runde in deiner Nähe?',
+ 'Wo landet dein Einwurf im Verhältnis zur Marke?',
+ 'Bleibt der Ball im Korridor, wenn du das Tempo wechselst?',
+ 'Wie weit ist der erste Bodenkontakt von deiner Zielzone entfernt?',
+ 'Stehst du nach dem Schritt stabil oder setzt du noch einmal nach?',
+ 'Wie nah am Körper steigt der Ball mit der Innenseite hoch?',
+ 'Landet der flache Schuss in deiner gewählten Ecke?',
+ 'Bleibt der Ball beim Umkreisen ruhig liegen?',
+ 'In welche Richtung geht der Ball nach dem seitlichen Abschluss?'
+];
+// Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
+
+function svRumpfBilder(host,level){
+ if(!host)return;
+ const key=level===2?'vierfuessler':'vierfuessler_'+(level+1);
+ const names=['Hand abheben','Arm nach vorn strecken','Arm und gegenüberliegendes Bein strecken'];
+ const frames=['vierfuessler',key].map((k,i)=>{
+  const el=document.createElement('div'),image=new Image();
+  el.className='sv-phasen '+k+(i?' zwei':'');
+  image.alt=i?names[level]:'Vierfüßlerstand';
+  image.src='fitness/'+(k==='vierfuessler'?'vierfuessler':'vierfuessler_arm')+'.webp';
+  el.append(image);return el;
+ });
+ host.onclick=e=>e.stopPropagation();
+ Promise.all(frames.map(el=>el.firstChild.decode())).then(()=>{
+  if(!host.isConnected)return;
+  const next=document.createElement('button'),caption=document.createElement('small');
+  next.type='button';
+  let phase=0;
+  const show=i=>{
+   phase=i;frames.forEach((f,j)=>f.hidden=i!==j);
+   caption.textContent=(i?'2 von 2 · ':'1 von 2 · ')+frames[i].firstChild.alt;
+   next.textContent=i?'Zum Startbild':'Zweite Position zeigen';
+  };
+  next.onclick=()=>show(1-phase);
+  host.append(...frames,caption,next);show(0);host.hidden=false;
+  svBildfolge(host,show,next);
+ }).catch(()=>host.remove());
+}
+function svBallweg(w,l){
+ const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><ellipse cy="3" rx="8" ry="6" fill="#102b21" opacity=".48"/><circle r="6" fill="#ff9851" stroke="#ffd199"/><circle r="2.4" fill="#904515"/></g>';
+ const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
+ let path,marks='',label,alt='';
+ switch(w){
+ case 1:case 47:case 45:{
+  const two=w===47&&l===1,throwIn=w===45;
+  marks='<path d="M15 152H285" stroke="#fff" opacity=".65"/>'+field(202,141,75,22);
+  path='M30 150 Q140 14 238 150';
+  if(two||throwIn&&l===1){
+   marks+=field(111,141,64,22);alt='M30 150 Q86 61 143 150';
+  }
+  if(throwIn&&l===2)path='M30 150 Q108 15 177 150 Q205 100 238 150';
+  label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
+ }
+ case 12:case 21:{
+  const finish=w===12,ground=148;
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/><circle cx="78" cy="'+ground+'" r="5" fill="#ffbd79"/>';
+  if(finish&&l)marks+=field(192,139,92,24);
+  path=finish?'M60 39 Q60 100 78 148 Q91 113 108 126 Q166 48 246 148':'M60 39 Q60 100 78 148 Q101 91 127 119 Q162 34 210 78';
+  label='Seitenansicht · '+(finish?(l?'Nach dem Aufspringen in die Zone spielen':'Aufspringen lassen und nach vorn spielen'):(l?'Mit dem Außenrist anheben und fangen':'Nach dem Aufspringen leicht anheben'));
+  break;
+ }
+ case 25:
+  marks='<path d="M70 45V12H230V45" fill="none" stroke="white" stroke-width="3"/>';
+  path=l===0?'M24 144 H148 L169 29':l===1?'M276 144 H156 L139 111 L119 29':'M276 144 H156 L119 29';
+  if(l===2)alt='M24 144 H144 L181 29';
+  label=l===2?'Querpass direkt flach abschließen':l?'Von rechts mitnehmen und flach abschließen':'Querpass von links flach ins Tor spielen';
+  break;
+ case 31:
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
+  path=l?'M96 105 Q150 11 204 105':'M136 105 Q150 11 164 105';
+  if(l===2)marks+='<path d="M204 105 Q215 126 222 148" stroke="#ffcd90" stroke-dasharray="2 5" fill="none"/>'+field(197,146,50,16);
+  label='Seitenansicht · '+(l===2?'Landestelle ansagen, vor der Brust fangen':l?'Nach dem Seitenschritt fangen':'Flug des weichen Balls beobachten');
+  break;
+ case 41:
+  path=l===0?'M99 35 V139':l===1?'M99 35 V139 H201':'M139 90 A43 43 0 1 1 53 90 A43 43 0 1 1 139 90';
+  if(l===2)alt='M161 90 A43 43 0 1 0 247 90 A43 43 0 1 0 161 90';
+  label=l===2?'Im Sitzen abwechselnd kleine Kreise rollen':l?'Zurückrollen und an den anderen Fuß übergeben':'Im Sitzen zur Sohle zurückrollen';
+  break;
+ case 14:
+  marks=l===2?cone(229,68)+cone(229,128):field(123,73,54,45);
+  path='M150 19 L150 95'+(l===2?' L267 98':'');
+  label=l===2?'Bei der Annahme nach rechts mitnehmen':'Unter der Sohle stoppen';break;
+ case 15:case 52:
+  marks='<path d="M48 49V9H252V49" fill="none" stroke="white" stroke-width="3"/>';
+  if(w===15){
+   if(l)marks+=field(55,14,91,32);
+   path=l===2?'M173 161 L152 119 L102 30':l?'M150 149 L102 30':'M150 149 L150 30';
+   label=l===2?'Andribbeln und abschließen':l?'Ziel links wählen':'Aus dem Stand ins Tor';
+  }else{
+   path=l?'M30 144 L103 141 L195 29':'M83 146 L195 29';
+   if(l===2)alt='M270 144 L197 141 L105 29';
+   label=l===2?'Von beiden Seiten abschließen':l?'Quer mitnehmen und abschließen':'Seitlich zum Tor';
+  }break;
+ case 17:
+  marks=cone(150,79);path='M106 158 L106 79 A44 44 0 0 1 194 79 L194 158';
+  if(l)alt='M211 158 L211 79 A61 61 0 0 0 89 79 L89 158';
+  label=l?'In beide Richtungen drehen':'Um die Markierung zurück';break;
+ case 26:
+  marks=cone(150,94)+(l?field(75,14,150,34):'');
+  path='M150 158 Q33 88 150 31';if(l===2)alt='M150 158 Q267 88 150 31';
+  label=l===2?'Links und rechts um die Marke':'Mit Effet um die Marke';break;

@@ -196,11 +196,26 @@ const FI = { d: null, am: 0, l: null };
 const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
 const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+function fiJugend(){
+ return (typeof SVU!=='undefined'&&!!SVU?.jugend_spieler)||(typeof jkIstKind==='function'&&jkIstKind());
+}
 async function fiLaden(neu){
-  const sb = fiSb(); if(!sb) return null;
-  if(!neu && FI.d && Date.now() - FI.am < 60000) return FI.d;
-  try{ const { data, error } = await sb.rpc('fitinn_stand'); if(error) throw error; FI.d = data; FI.am = Date.now(); }catch(e){ FI.d = null; }
-  try{ const { data, error } = await sb.rpc('fitinn_plan'); FI.p = error ? null : data; }catch(e){ FI.p = null; }
+  const sb=fiSb(),owner=typeof SVU!=='undefined'&&SVU?.id;
+  if(fiJugend()){
+    Object.assign(FI,{owner:null,d:null,p:null,l:null,am:0,job:null});
+    return null;
+  }
+  if(!sb||!owner)return null;
+  if(FI.owner!==owner)Object.assign(FI,{owner,d:null,p:null,l:null,am:0});
+  if(!neu&&FI.d&&Date.now()-FI.am<60000)return FI.d;
+  const job=FI.job={};
+  const valid=()=>FI.job===job&&FI.owner===owner&&SVU?.id===owner&&!fiJugend();
+  let d=null,p=null;
+  try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
+  if(!valid())return null;
+  try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
+  if(!valid())return null;
+  Object.assign(FI,{d,p,am:Date.now()});
   return FI.d;
 }
 const FI_STAND = {
@@ -230,12 +245,29 @@ const fiVersand=d=>d.versand_ok?'Deine Anmeldedaten wurden an das Fit-Inn geschi
 function fiOffeneAntworten(wahl){
   return Object.values(wahl || {}).filter(e => e && ('fehlt' in e ? e.fehlt : e.offen && e.dabei == null)).length;
 }
+function fiKalender(e,jetzt=Date.now()){
+ const start=Date.parse(e?.beginn);
+ if(!e?.offen||e.status==='abgesagt'||e.stand!=='platz'||e.dabei!==true||!e.verstanden||!(start>jetzt))return null;
+ const zeit=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const stamp=zeit(start),alarm=start-jetzt>3600000;
+ const titel='Athletiktraining im Fit-Inn';
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Fit-Inn//DE','BEGIN:VEVENT',
+ 'UID:athletik-'+stamp+'@sv-moerlenbach.de','DTSTAMP:'+zeit(jetzt),'DTSTART:'+stamp,
+ 'SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT1H','DESCRIPTION:Athletiktraining in einer Stunde','END:VALARM']:[]),
+ 'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+ const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:'Fit-Inn',dates:stamp+'/'+stamp});
+ return {ics,google,alarm};
+}
+function fiKalenderLinks(e){
+ const k=fiKalender(e);if(!k)return '';
+ return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei enthält eine Erinnerung 1 Stunde vorher. Bei Google bitte „1 Stunde vorher“ auswählen.':'Der Kurs beginnt in weniger als einer Stunde.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
+}
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
   if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
-  if(art==='athletik'&&e.dabei&&!e.verstanden)return 'Bitte bestätige die Uhrzeit.';
+  if(art==='athletik'&&e.dabei&&!e.verstanden&&e.stand!=='warteliste')return 'Bitte bestätige die Uhrzeit.';
   if(e.stand==='platz')return 'Du hast einen Platz.';
   if(e.stand==='warteliste')return 'Warteliste · Platz '+(e.rang-e.plaetze);
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
@@ -269,12 +301,16 @@ function fiUmfrage(d,kopf){
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
+  const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
+  const aktuell=()=>dialog.isConnected&&(!owner||owner===SVU?.id);
   let daten=d.terminwahl||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
+    if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
-    box.innerHTML=Object.entries(fiBenannt).map(([art,name])=>{
+    box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
-      const zu=e.offen?'':' disabled';
+      if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiTerminZeit(e.beginn))+' Uhr · '+fiE(fiAntwortText(e,art))+'</p></details>';
+      const zu='';
       if(art==='einweisung'){
         const knoepfe=Object.entries(FI_SLOT).map(([k,txt])=>{const an=e.slot===k;
           return '<button type="button" class="btn '+(an?'':'ghost')+'" data-fi-slot="'+k+'" aria-pressed="'+an+'"'+zu+'>'+fiE(txt)+'</button>';}).join('');
@@ -282,10 +318,11 @@ function fiUmfrage(d,kopf){
           '<small><b>Nur mit Einweisung wirst du im Fit-Inn freigeschaltet.</b> Wann kommst du?</small><small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow fi-slots">'+knoepfe+'</div></fieldset>';
       }
       const ja=e.dabei===true, nein=e.dabei===false, offenVerst=ja&&!e.verstanden;
+      const wartet=ja&&e.stand==='warteliste';
       return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr · nur der Kurs, keine Einweisung</span>'+
-        (offenVerst?'<small><b>Der Kurs ist am Donnerstag um 19:30 Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
-          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>Ich bin dabei</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>Ich komme nicht</button></div>')+
-        '</fieldset>';
+        (offenVerst?(wartet?'<small>'+fiE(fiAntwortText(e,art))+'</small>':'')+'<small><b>Der Kurs ist am '+fiE(new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'})+' um '+new Date(e.beginn).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}))+' Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
+          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>'+(wartet?'Auf Warteliste':'Ich bin dabei')+'</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>'+(wartet?'Austragen':'Ich komme nicht')+'</button></div>')+
+        fiKalenderLinks(e)+'</fieldset>';
     }).join('');
     const fehlt=fiOffeneAntworten(daten);
     M.querySelector('[data-fi-fehlt]').textContent=fehlt===2?'Für Einweisung und Athletikkurs fehlt deine Antwort.':fehlt===1?'Ein Punkt fehlt noch.':'';
@@ -293,20 +330,30 @@ function fiUmfrage(d,kopf){
     if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
   }
   async function senden(art,dabei,slot,fokus){
+    if(!aktuell())return;
     box.querySelectorAll('button').forEach(x=>x.disabled=true); feedback.textContent='Wird gespeichert …';
     try{const {data,error}=await fiSb().rpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null});if(error)throw error;
+      if(!aktuell())return;
+      if(data?.[art]?.dabei!==dabei||(slot&&data[art].slot!==slot))throw Error('Bitte prüfe deine Auswahl erneut.');
       daten=data;FI.am=0;feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);}
-    catch(e){feedback.textContent='Antwort konnte nicht gespeichert werden. '+(e.message||'Bitte versuche es erneut.');}
+    catch(e){if(!aktuell())return;feedback.textContent='Antwort nicht bestätigt. Bitte versuche es erneut.';}
     zeichnen(fokus);
   }
   box.onclick=ev=>{
+    if(ev.target.closest('[data-fi-ics]')){
+      const k=aktuell()&&fiKalender(daten.athletik);if(!k)return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([k.ics],{type:'text/calendar;charset=utf-8'}));
+      link.download='Fit-Inn-Athletik.ics';document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);return;
+    }
     const s=ev.target.closest('[data-fi-slot]'); if(s&&!s.disabled)return senden('einweisung',s.dataset.fiSlot!=='selbst',s.dataset.fiSlot,s.dataset.fiSlot);
     const b=ev.target.closest('[data-fi-wert]'); if(!b||b.disabled)return;
     const [art,i]=b.dataset.fiWert.split(':'); senden(art,i==='0',null,b.dataset.fiWert);
   };
   zeichnen();
   if(!pushAn){ pbox.innerHTML='<p class="note">Einen Moment …</p>';
-    fiPushOk().then(ok=>{ if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
+    fiPushOk().then(ok=>{ if(!aktuell())return; if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
       pbox.innerHTML=fiPushHtml(); fiPushBinden(pbox,()=>{ pushAn=true; pbox.innerHTML=''; zeichnen(); }); }); }
   M.querySelector('[data-fi-schluss]').onclick=()=>{closeOverlay();fiKarten(true);};
 }
@@ -343,7 +390,9 @@ function fiKarteSpieler(home, d){
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
        ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status)}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(d?.terminwahl);
-  const letzter=d?.terminwahl?.einweisung?.fehlt?'die Einweisung am Dienstag':'den Athletikkurs am Donnerstag';
+  const einweisung=d?.terminwahl?.einweisung?.fehlt;
+  const beginn=d?.terminwahl?.[einweisung?'einweisung':'athletik']?.beginn;
+  const letzter=(einweisung?'die Einweisung':'den Athletikkurs')+(beginn?' am '+new Date(beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'}):'');
   const aufforderung=fehlt===2?'Wähle deine Uhrzeit für die Einweisung und sag, ob du zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
   const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
@@ -372,9 +421,18 @@ function fiKarteLeit(home, d){
 async function fiKarten(neu){
   if(window.SVBC?.fitinnDirekt)return;
   const home = document.getElementById('panel-home'); if(!home) return;
-  const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
-  if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
+  const owner=SVU?.id;
+  const d = await fiLaden(neu); if(owner!==SVU?.id||d!==FI.d)return;
+  if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
+  if(d.unterzeichner && !FI.l){
+    let list=[];
+    try{const {data}=await fiSb().rpc('fitinn_liste');list=data?.liste||[]}catch{}
+    if(owner!==SVU?.id||d!==FI.d)return;
+    FI.l=list;
+  }
+  if(owner!==SVU?.id||d!==FI.d)return;
   fiKarteSpieler(home, d); fiKarteLeit(home, d);
+  if(typeof hzOrdnen==='function')hzOrdnen();
 }
 function fiSicht(){ try{ for(const s of Object.keys(HZ_SICHT)){ const a = HZ_SICHT[s].a; if(Array.isArray(a)){ if(!a.includes('fiLeit')) a.unshift('fiLeit'); if(!a.includes('fiHome')) a.push('fiHome'); } } }catch(e){} }
 fiSicht();
@@ -439,18 +497,22 @@ function fiAdresseFehler(str, plz, ort){
   if(String(ort||'').trim().length < 2) return 'Bitte trag deinen Wohnort ein.';
   return '';
 }
-async function fiAnmelden(neuerAntrag=false){
+async function fiAnmelden(neuerAntrag=false,kurs=false){
   const d = await fiLaden(true);
   if(!d || !d.ok) return;
   if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
   if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
   if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
-  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)) return fiStatus();
+  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
+    if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
+    return fiStatus();
+  }
   const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
   const zus = fiZusPunkte(d, []), zuOk = new Set();
   const schritte = ['leist'].concat(fiPushPflicht() ? ['push'] : [], pk.length ? ['pakete'] : [], tm ? ['termin'] : [], zus.length ? ['zusagen'] : [], ['unterschrift']);
   const NAMEN = { push: 'Mitteilungen', leist: 'Das bekommst du', pakete: 'Zusatzpakete', termin: 'Erster Termin', zusagen: 'Zusagen', unterschrift: 'Unterschreiben' };
-  const M = svModal(`<div class="fi-blatt fi-onb"><p class="fi-auge">Gesundheitspartner der Fußballabteilung</p><h2>Kostenlos im Fit‑Inn trainieren</h2>
+  const M = svModal(`<div class="fi-blatt fi-onb"><header class="fi-studio"><p class="fi-auge">Fit-Inn</p><h2>Deine Anmeldung</h2></header>
+    <div class="fi-stand"><small role="status"></small><progress max="${schritte.length}" value="1" aria-label="Anmeldefortschritt"></progress></div>
     <ol class="fi-pfad" aria-label="Schritte">${schritte.map((x, i) => `<li data-fi-pf="${i}">${fiE(NAMEN[x])}</li>`).join('')}</ol>
     <section class="fi-schritt" data-fi-s="leist"><h3>Das bekommst du</h3>${fiLeistHtml(d)}
       <div class="fi-ablauf"><b>So läuft es</b><ol><li>Du unterschreibst hier in der App.</li><li>Die Fußballabteilung zeichnet gegen.</li><li>${d.wahl_im_verein ? 'Du wählst deine Termine in der App' : 'Du machst deinen Termin zur Einweisung beim Fit-Inn aus'}${tm ? ' oder kommst zum Gruppentermin' : ''}.</li><li>Nach der Einweisung zeichnet das Fit-Inn gegen, dann geht es los.</li></ol></div></section>
@@ -493,7 +555,11 @@ async function fiAnmelden(neuerAntrag=false){
     box.innerHTML = fiZusHtml(pu, zuOk); box.querySelectorAll('[data-fi-zu]').forEach(x => x.onchange = () => { x.checked ? zuOk.add(x.dataset.fiZu) : zuOk.delete(x.dataset.fiZu); msg(''); }); };
   const fehler = s => { if(s === 'push' && !pushOk) return 'Bitte erlaube zuerst die Mitteilungen.'; if(s === 'pakete' && gewaehlt().length) return fiBankFehler(fiBankWert(M, 'fiA')); if(s === 'termin' && gruppe() === null) return 'Bitte wähle, ob du beim Gruppentermin dabei bist.';
     if(s === 'zusagen' && zusJetzt().some(z => !zuOk.has(z.key))) return 'Bitte bestätige alle Punkte. Was dahinter steckt, steht jeweils unter dem Punkt.'; return ''; };
-  const zeige = n => { i = n; M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
+  const zeige = n => { i = n;
+    M.querySelector('.fi-stand small').textContent='Schritt '+(i+1)+' von '+schritte.length;
+    M.querySelector('.fi-stand progress').value=i+1;
+    M.querySelector('.fi-studio').hidden=i!==0;
+    M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
     M.querySelectorAll('[data-fi-pf]').forEach(x => { const k = +x.dataset.fiPf; x.className = k < i ? 'ok' : k === i ? 'an' : ''; });
     M.querySelector('#fiZur').hidden = i === 0; M.querySelector('#fiWeiter').hidden = schritte[i] === 'unterschrift'; msg('');
     if(schritte[i] === 'zusagen') zusZeigen();
@@ -640,38 +706,93 @@ function fiPlanHtml(pl){
     ${(a.punkte || []).length ? `<ul>${a.punkte.map(x => `<li>${fiE(x)}</li>`).join('')}</ul>` : ''}
     ${(a.paare || []).length ? `<ol class="fi-paare">${a.paare.map(x => `<li><span>${fiE(x[0])}</span>${x[1] ? `<i>im Wechsel mit</i><span>${fiE(x[1])}</span>` : ''}</li>`).join('')}</ol>` : ''}</section>`).join('');
 }
+async function fiPlanDirekt(){
+  const owner=SVU?.id;
+  if(!owner||fiJugend()||document.getElementById('fwHub'))return;
+  const d=await fiLaden(true);
+  if(owner!==SVU?.id||owner!==FI.owner||FI.d!==d||document.getElementById('fwHub'))return;
+  if(!d?.ok||!d.darf||d.teilnahme?.status!=='aktiv'||!fiPlanDa()){
+    return svModal('<h2>Fit-Inn</h2><p>Kein Trainingsplan verfügbar. Prüfe deine Mitgliedschaft und die Verbindung.</p>');
+  }
+  if(typeof hzPartnerIntro==='function')hzPartnerIntro();
+  if(typeof fwStart==='function'){
+    const day=document.querySelector('#panel-home .hz-form');
+    const mode=day?.trainingMode?.(owner);day?.clearDay?.();
+    return fwStart(mode?{uid:owner,mode}:undefined);
+  }
+  return fiPlanBlatt();
+}
 async function fiPlanBlatt(){
-  if(!fiPlanDa()) await fiLaden(true);
+  const owner=SVU?.id;
+  if(!owner||fiJugend())return;
+  if(FI.owner!==owner||!fiPlanDa())await fiLaden(true);
+  if(SVU?.id!==owner||FI.owner!==owner)return;
   if(!fiPlanDa()) return svModal('<h2>Trainingsplan</h2><p class="note">Gerade ist kein Trainingsplan hinterlegt.</p>');
   const p = FI.p, pl = p.plan;
   const M = svModal(`<div class="fi-blatt fi-planb"><p class="fi-auge">Fit-Inn · Trainingsplan</p><h2>${fiE(pl.titel)}</h2>
     <p class="note">${pl.von ? 'Von ' + fiE(pl.von) : ''}${pl.am ? (pl.von ? ', ' : '') + 'Einheit vom ' + fiTag(pl.am) : ''}${pl.hinweis ? '. ' + fiE(pl.hinweis) : ''}</p>
     <div class="fi-zahl" id="fiPlanZ"><div><b>${p.woche}</b><span>diese Woche</span></div><div><b>${p.serie}</b><span>${p.serie === 1 ? 'Woche in Folge' : 'Wochen in Folge'}</span></div><div><b>${p.gesamt}</b><span>insgesamt</span></div></div>
+    ${typeof fwStart==='function'?'<div class="btnrow"><button type="button" class="btn" id="fwEin">Training starten</button></div>':''}
     <div class="btnrow"><button type="button" class="btn${p.heute ? ' ghost' : ''}" id="fiHeute" aria-pressed="${!!p.heute}">${p.heute ? 'Heute eingetragen' : 'Heute trainiert'}</button>${!p.heute && !p.gestern ? '<button type="button" class="btn ghost" id="fiGestern">Gestern trainiert</button>' : ''}</div>
     ${p.team_woche ? `<p class="fi-hl">${fiE(fiMal(p.team_woche, 'Spieler hat', 'Spieler haben') + ' diese Woche schon eine Einheit eingetragen.')}</p>` : ''}<p class="fi-msg" id="fiPlanMsg" role="status" aria-live="polite"></p>
     ${fiPlanHtml(pl)}
     <p class="note small">Du trägst deine Einheiten selbst ein. Andere sehen nur, wie viele trainiert haben, keine Namen.</p></div>`);
-  const setzen = async (an, gestern) => { try{ const { data, error } = await fiSb().rpc('fitinn_training_setzen', { p_an: an, p_gestern: !!gestern }); if(error) throw error; FI.p = data; fiPlanBlatt(); const k = document.getElementById('fiHome'); if(k){ k.dataset.h = ''; } fiKarten(false); }
+  const setzen = async (an, gestern) => { try{ const { data, error } = await fiSb().rpc('fitinn_training_setzen', { p_an: an, p_gestern: !!gestern }); if(error) throw error;if(!current())return; FI.p = data; fiPlanBlatt(); const k = document.getElementById('fiHome'); if(k){ k.dataset.h = ''; } fiKarten(false); }
     catch(e){ const m = M.querySelector('#fiPlanMsg'); if(m) m.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
-  const h = M.querySelector('#fiHeute'); if(h) h.onclick = () => setzen(!p.heute, false);
-  const g = M.querySelector('#fiGestern'); if(g) g.onclick = () => setzen(true, true);
+  const start=M.querySelector('#fwEin');
+  const current=()=>M.isConnected&&!fiJugend()&&SVU?.id===owner&&FI.owner===owner&&FI.p===p;
+  if(start)start.onclick=()=>{
+    if(!current()||!start.isConnected||start.disabled||document.getElementById('fwHub'))return;
+    start.disabled=true;
+    if(typeof closeOverlay==='function')closeOverlay();
+    return fiPlanDirekt();
+  };
+  const h = M.querySelector('#fiHeute');
+  if(h&&start)h.classList.add('ghost');
+  if(h)h.onclick=()=>current()&&h.isConnected&&setzen(!p.heute,false);
+  const g = M.querySelector('#fiGestern'); if(g)g.onclick=()=>current()&&g.isConnected&&setzen(true,true);
 }
 window.fiPlanBlatt = fiPlanBlatt;
 
 /* ---------- Verein: Übersicht, gegenzeichnen, ablehnen, abmelden ---------- */
 const FI_ST_L = { spieler: 'wartet auf dich', verein: 'wartet auf Einweisung', aktiv: 'trainiert', beendet: 'beendet', abgelehnt: 'abgelehnt' };
+function fiKursliste(e,L){
+ const groups=[[],[],[],[]];
+ const labels=['Unterschrift im Verein fehlt','Bestätigung des Fit-Inn fehlt','Status prüfen','Aktiv'];
+ const wait=[],no=[];
+ for(const x of e.liste){
+  const name=fiE(x.name||'Ohne Namen');
+  if(x.dabei===false){no.push(name);continue}
+  if(x.dabei!==true||!Number.isInteger(x.rang)||x.rang<1){groups[2].push('<p>'+name+' · Platz offen</p>');continue}
+  if(x.rang>e.plaetze){wait.push(name+' · Platz '+(x.rang-e.plaetze));continue}
+  const entry=x.antrag&&L.find(z=>z.id===x.antrag);
+  const index=entry&&entry.status===x.antrag_status?({spieler:0,verein:1,aktiv:3}[entry.status]??2):2;
+  const time=x.verstanden===true?'Uhrzeit bestätigt':'Uhrzeit offen';
+  const content='<b>'+name+'</b><small>'+time+'</small>';
+  groups[index].push(entry&&index!==3?'<button type="button" data-fi-id="'+fiE(entry.id)+'">'+content+'<span>Antrag öffnen</span></button>':'<div>'+content+'</div>');
+ }
+ return '<section class="fi-kursliste">'+groups.map((rows,i)=>rows.length?'<h4>'+labels[i]+' · '+rows.length+'</h4>'+rows.join(''):'').join('')+
+  (wait.length?'<h4>Warteliste</h4><p>'+wait.join('<br>')+'</p>':'')+
+  (no.length?'<details><summary>Absagen · '+no.length+'</summary><p>'+no.join('<br>')+'</p></details>':'')+
+  (!e.liste.length?'<p>Bisher hat niemand geantwortet.</p>':'')+'</section>';
+}
 async function fiListe(){
+  const owner=SVU?.id,job=FI.listenJob={};
+  if(!owner||fiJugend())return;
+  const current=()=>owner===SVU?.id&&!fiJugend()&&FI.listenJob===job;
   let r; try{ const { data, error } = await fiSb().rpc('fitinn_liste'); if(error) throw error; r = data; }catch(e){ return svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Kein Zugriff')}</p>`); }
+  if(!current())return;
   FI.l = r.liste || [];
   const L = FI.l, n = s => L.filter(x => x.status === s).length;
   let listen,listenFehler;
   try{const antwort=await fiSb().rpc('fitinn_terminlisten');listen=antwort.data;listenFehler=antwort.error;}catch(e){listenFehler=e;}
+  if(!current())return;
   const belegung=listen?Object.entries(fiBenannt).map(([art,name])=>{
     const e=listen[art];if(!e)return '';
     const platz=e.liste.filter(x=>x.dabei&&x.rang<=e.plaetze),warte=e.liste.filter(x=>x.dabei&&x.rang>e.plaetze);
     const abgesagt=e.status==='abgesagt';
     const stand=abgesagt?'Termin abgesagt':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
-    const namen=e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?FI_SLOT[x.slot]:!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
+    const namen=art==='athletik'&&e.liste.every(x=>x.antrag)?fiKursliste(e,L):e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?FI_SLOT[x.slot]:!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
     const proSlot=art==='einweisung'?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
     return '<details class="fi-termin"><summary>'+name+' · '+fiE(fiTerminZeit(e.beginn))+' Uhr<br>'+stand+(!abgesagt&&warte.length?' · Warteliste '+warte.length:'')+'</summary>'+
       (abgesagt?'<p>Für diesen Termin gibt es keine gültigen Plätze.</p>':proSlot+namen||'<p>Bisher hat niemand geantwortet.</p>')+
@@ -686,7 +807,7 @@ async function fiListe(){
     ${L.length ? `<ul class="fi-liste">${L.map(x => `<li><button type="button" data-fi-id="${fiE(x.id)}"><span class="fi-av" aria-hidden="true">${fiE((x.name || '?').trim()[0] || '?')}</span>
       <span class="fi-tx"><b>${fiE(x.name)}</b><small>${fiE((x.angaben && x.angaben.mannschaft) || '')} · ${fiE(FI_ST_L[x.status] || x.status)}${r.termin && x.gruppe ? ' · Gruppentermin' : ''}${x.pakete ? ' · ' + x.pakete + ' Zusatzpaket' + (x.pakete > 1 ? 'e' : '') : ''}${x.mail_fehler ? ' · Mail nicht raus' : ''}</small></span>
       <span class="fi-st fi-${fiE(x.status)}">${fiE(FI_ST_L[x.status] || x.status)}</span></button></li>`).join('')}</ul>` : '<p class="note">Noch keine Anmeldungen.</p>'}</div>`);
-  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => fiGegen(b.dataset.fiId));
+  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => current()&&b.isConnected&&fiGegen(b.dataset.fiId));
   M.querySelectorAll('[data-fi-einheit]').forEach(b=>b.onclick=async()=>{
     const [art,status]=b.dataset.fiEinheit.split(':');
     if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Bestätigen und die gemeldeten Spieler benachrichtigen';return;}
@@ -784,7 +905,30 @@ async function fiGegenLaden(id,meld){
 /* ---------- Adressen und Mitteilungen ---------- */
 if(!window.SVBC?.fitinnDirekt){
   let zuletzt='',offenSeit=0;
+  async function fiAbend(){
+    const owner=SVU?.id;
+    if(!owner)return;
+    const m=svModal('<h2>Fit-Inn heute</h2><p data-abend-liste role="status">Lädt …</p>');
+    const l=m.querySelector('[data-abend-liste]');
+    const tag=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+    const heute=tag();
+    let beendet=false;
+    const schliessen=()=>{
+      beendet=true;l.textContent='Bitte erneut öffnen.';
+      clearInterval(timer);document.removeEventListener('visibilitychange',schliessen);
+    };
+    const timer=setInterval(()=>{if(!l.isConnected||owner!==SVU?.id||heute!==tag())schliessen()},500);
+    document.addEventListener('visibilitychange',schliessen);
+    try{
+      const {data}=await fiSb().rpc('fw_abend_heute');
+      if(beendet||SVU?.id!==owner||!l.isConnected)return;
+      l.textContent=data?.tag===tag()?(data.namen.join(' · ')||'Heute hat noch niemand einen Abschluss geteilt.'):'Übersicht nicht verfügbar.';
+    }catch{if(!beendet)l.textContent='Übersicht nicht verfügbar.'}
+  }
   function fiAusAdresse(h){
+    if(/^#?fitinn-abend$/i.test(h)){void fiAbend();return true}
+    if(/^#?fitinn-plan$/i.test(h)){void fiPlanDirekt();return true}
+    if(/^#?fitinn-kurs$/i.test(h)){void fiAnmelden(false,true);return true}
     const m=/^#?fitinn(?:=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}))?$/i.exec(String(h||''));if(!m)return false;
     const ziel=m[1]||'eigen';if(ziel===zuletzt&&Date.now()-offenSeit<500)return true;
     zuletzt=ziel;offenSeit=Date.now();if(m[1])void fiGegen(m[1]);else void fiAnmelden();return true;
@@ -816,9 +960,9 @@ if(!window.SVBC?.fitinnDirekt){
   if(/^#fitinn/.test(location.hash))fiAusAdresse(location.hash);
 }
 if(typeof svzInhalt === 'function'){ const _zi151 = svzInhalt; svzInhalt = async function(m){ const x = await _zi151.apply(this, arguments);
-  try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
-    x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Meine Termine' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
+  try{ const d = (m && m.data) || {}; if(d.typ === 'fitinn'){ const ziel = d.schritt === 'plan' ? 'plan' : d.schritt === 'verein' || d.schritt === 'fertig' ? d.teilnahme : '';
+    x.knopf = `<button class="btn" type="button" data-fim="${fiE(ziel || '')}">${d.schritt === 'plan' ? 'Trainingsplan öffnen' : d.schritt === 'verein' ? 'Gegenzeichnen' : d.schritt === 'einladung' ? 'Jetzt anmelden' : d.schritt === 'spieler_info' ? 'Meine Termine' : 'Ansehen'}</button>`; } }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz151 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz151.apply(this, arguments);
-  try{ document.querySelectorAll('#modal [data-fim]').forEach(b => b.onclick = () => { const i = b.dataset.fim; closeOverlay(); setTimeout(() => i ? fiGegen(i) : fiAnmelden(), 80); }); }catch(e){} return r; }; }
+  try{ document.querySelectorAll('#modal [data-fim]').forEach(b => b.onclick = () => { const i = b.dataset.fim; closeOverlay(); setTimeout(() => i==='plan' ? fiPlanDirekt() : i ? fiGegen(i) : fiAnmelden(), 80); }); }catch(e){} return r; }; }
 
-SVB.fitDetail=fiGegen;const style=document.createElement('style');style.textContent="/* Beta 0.99.223 · Fit-Inn (svm151.js) */\n.fi-karte .fi-kopf{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}\n.fi-karte h3{margin:0;font-size:18px;line-height:1.2}\n.fi-karte p{margin:4px 0 8px;line-height:1.45}\n.fi-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e8741f}\n.fi-kontakt{font-weight:600;user-select:all;-webkit-user-select:all}\n.fi-weg{list-style:none;display:flex;gap:6px;margin:6px 0 10px;padding:0;counter-reset:fw}\n.fi-weg li{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 4px;border-radius:8px;background:rgba(127,140,180,.14);color:inherit;opacity:.7}\n.fi-weg li.ok{background:rgba(31,138,76,.18);opacity:1}\n.fi-weg li.ok::before{content:'✓ '}\n.fi-blatt{display:flex;flex-direction:column;gap:10px;max-width:640px}\n.fi-blatt h2{margin:0}\n.fi-auge{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#e8741f}\n.fi-so{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-doc{border:1px solid rgba(127,140,180,.3);border-radius:10px;padding:8px 12px}\n.fi-doc summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}\n.fi-text{max-height:46vh;overflow:auto;padding:4px 2px 8px;font-size:14px;line-height:1.5}\n.fi-block{margin-top:12px}\n.fi-block h4{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.03em}\n.fi-block h4 b{color:#e8741f}\n.fi-abs{display:grid;grid-template-columns:2.2em 1fr;gap:4px;margin:0 0 6px}\n.fi-abs>div{min-width:0}\n.fi-abs p{margin:0}\n.fi-abs ul{margin:2px 0 0;padding-left:1.2em}\n.fi-n{opacity:.65;font-variant-numeric:tabular-nums}\n.fi-form{display:grid;gap:10px}\n.fi-form h3{margin:6px 0 0}\n.fi-form label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-form input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.fi-hak{display:flex !important;grid-template-columns:none;gap:10px;align-items:flex-start;font-weight:500 !important;cursor:pointer}\n.fi-hak input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-feld{position:relative;background:#fff;border-radius:12px;touch-action:none;height:180px;border:1px solid rgba(127,140,180,.45)}\n.fi-feld canvas{width:100%;height:100%;display:block;border-radius:12px}\n.fi-feld i{position:absolute;left:16px;right:16px;bottom:42px;border-bottom:1.5px solid #9aa6c4;pointer-events:none}\n.fi-feld em{position:absolute;left:16px;bottom:14px;font-style:normal;font-size:13px;color:#5d6889;pointer-events:none}\n.fi-msg{margin:0;min-height:1.3em;color:#d9483b;font-weight:600}\n.fi-warn{margin:0;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.14);font-size:14px}\n.fi-dl{margin:0;display:grid;gap:6px}\n.fi-dl div{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px}\n.fi-dl dt{opacity:.7;font-size:14px}\n.fi-dl dd{margin:0;overflow-wrap:anywhere}\n.fi-sigs{display:flex;gap:10px;flex-wrap:wrap}\n.fi-sigs figure{margin:0;background:#fff;border-radius:10px;padding:6px;border:1px solid rgba(127,140,180,.3)}\n.fi-sigs img{display:block;max-width:220px;max-height:80px}\n.fi-sigs figcaption{font-size:12px;color:#5d6889;text-align:center}\n.fi-nein summary{cursor:pointer;font-size:14px;opacity:.8;min-height:32px;display:flex;align-items:center}\n.fi-nein{display:grid;gap:8px}\n.fi-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n.fi-zahlen div{border-radius:10px;padding:10px;background:rgba(127,140,180,.12);display:grid;gap:2px}\n.fi-zahlen b{font-size:22px;font-variant-numeric:tabular-nums}\n.fi-zahlen span{font-size:12px;opacity:.75}\n.fi-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fi-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(127,140,180,.3);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px}\n.fi-av{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:rgba(232,116,31,.2);font-weight:700;flex:none}\n.fi-tx{flex:1;min-width:0;display:grid}\n.fi-tx small{opacity:.7}\n.fi-st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(127,140,180,.18);white-space:nowrap}\n.fi-st.fi-spieler{background:rgba(232,116,31,.22)}\n.fi-st.fi-aktiv{background:rgba(31,138,76,.22)}\n.fi-danke h2{color:#1f8a4c}\n@media (max-width:520px){.fi-zwei{grid-template-columns:1fr}}\n/* 0.99.228 · Anmeldung in Schritten, Kontakt zum Fit-Inn, Zusatzpakete, Gruppentermin */\n.fi-hl{font-weight:600;color:#e8741f}\n.fi-pfad{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}\n.fi-pfad li{flex:1 0 auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(127,140,180,.14);opacity:.65;white-space:nowrap}\n.fi-pfad li.an{background:#e8741f;color:#fff;opacity:1}\n.fi-pfad li.ok{background:rgba(31,138,76,.2);opacity:1}\n.fi-pfad li.ok::before{content:'✓ '}\n.fi-schritt{display:flex;flex-direction:column;gap:10px}\n.fi-schritt[hidden],.fi-blatt [hidden]{display:none !important}\n.fi-schritt h3{margin:4px 0 0}\n.fi-leist{list-style:none;margin:0;padding:0;display:grid;gap:8px}\n.fi-leist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(31,138,76,.1);font-weight:600}\n.fi-leist li::before{content:'✓';color:#1f8a4c;font-weight:800}\n.fi-zahlt{margin:0;font-weight:600}\n.fi-mit{margin:0;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.12);border-left:4px solid #e8741f}\n.fi-mit b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-ablauf{display:grid;gap:4px;font-size:14px}\n.fi-ablauf ol{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-pks{display:grid;gap:8px}\n.fi-pk,.fi-wahl{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35);cursor:pointer;min-height:48px}\n.fi-pk input,.fi-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-pk span,.fi-wahl span{display:grid;gap:2px;min-width:0}\n.fi-pk em{font-style:normal;font-weight:700;color:#e8741f}\n.fi-pk small,.fi-wahl small{opacity:.75;font-size:13px}\n.fi-pk:has(input:checked),.fi-wahl:has(input:checked){border-color:#e8741f;background:rgba(232,116,31,.08)}\n.fi-bank{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(127,140,180,.1)}\n.fi-bank h4{margin:0;font-size:15px}\n.fi-bank label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-bank input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-termin{display:grid;gap:4px;padding:12px;border-radius:12px;background:rgba(20,27,71,.08);border-left:4px solid #141b47}\n.fi-termin span{font-weight:600}\n.fi-termin small{opacity:.8;font-size:13px}\n.fi-termin.leise{border-left-color:rgba(127,140,180,.5)}\n.fi-wahlzeile{display:grid;gap:2px;font-size:14px}\n.fi-nav{justify-content:space-between}\n.fi-nav #fiWeiter{margin-left:auto}\n.fi-kbox{display:grid;gap:8px;padding:12px;border-radius:12px;border:1.5px solid #e8741f}\n.fi-kwege{display:flex;flex-wrap:wrap;gap:8px}\n.fi-kwege .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}\n.fi-vorlage summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}\n.fi-vorlage pre{white-space:pre-wrap;font:inherit;font-size:13px;background:rgba(127,140,180,.1);padding:10px;border-radius:8px;margin:6px 0;user-select:text}\n.fi-pkbox{display:grid;gap:6px}\n.fi-pkz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,140,180,.25)}\n.fi-pkz>span:first-child{flex:1;display:grid;min-width:120px}\n.fi-pkz small{opacity:.75}\n/* 0.99.237: Zusagen vor der Unterschrift, Erklärung zum Aufklappen */\n.fi-zus{display:grid;gap:12px}\n.fi-zu{display:grid;gap:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35)}\n.fi-zu:has(input:checked){border-color:#1f8a4c;background:rgba(31,138,76,.12)}\n.fi-zu .fi-hak input{accent-color:#1f8a4c}\n.fi-zuk{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.fi-zuk b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-zust{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(232,116,31,.16);color:#e8741f;white-space:nowrap}\n.fi-zust::before{content:'Pflicht'}\n.fi-zu:has(input:checked) .fi-zust{background:#1f8a4c;color:#fff}\n.fi-zu:has(input:checked) .fi-zust::before{content:'Bestätigt'}\n.fi-zu .fi-hak{min-height:44px}\n.fi-info summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#e8741f}\n.fi-info summary::-webkit-details-marker{display:none}\n.fi-info summary:focus-visible{outline:2px solid #e8741f;outline-offset:2px;border-radius:8px}\n.fi-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:13px;font-weight:700;font-style:normal;line-height:1}\n.fi-infot{display:grid;gap:8px;padding:2px 0 4px 30px;font-size:14px;line-height:1.45}\n.fi-infot p{margin:0}\n.fi-zusst ul{margin:8px 0 4px;padding-left:18px;display:grid;gap:8px;font-size:14px}\n.fi-zusst small{display:block;opacity:.7}\n\n[data-fi-wahl] button,.fi-blatt details.fi-termin summary,.fi-blatt [data-fi-einheit]{min-height:44px}\n\n.fi-absage textarea{box-sizing:border-box;width:100%;min-height:12rem;padding:.75rem;font:inherit;line-height:1.5;resize:vertical}\n.fi-absage button,.fi-absage summary{min-height:44px}\n.fi-absage summary{cursor:pointer;line-height:1.5;padding:.65rem 0}\n.fi-absage details{margin:1rem 0;overflow-wrap:anywhere}\n.fi-absage [role=alert]:empty{display:none}\n.fi-absage .fi-brieftext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}\n.fi-absage-inhalt{display:flex;flex-direction:column;gap:10px;min-width:0}\n@media (max-width:760px),(max-height:520px) and (pointer:coarse){\n  #overlay:has(.fi-absage),#gate.fit-direkt:has(.fi-absage-aktionen){\n    top:var(--fi-oben,0px);bottom:auto;height:var(--fi-sichtbar,100dvh);box-sizing:border-box;\n    padding: max(8px,env(safe-area-inset-top)) 10px max(52px,calc(env(safe-area-inset-bottom) + 10px))!important;\n    overflow:hidden\n  }\n  #gate.fit-direkt:has(.fi-absage-aktionen) .g-side{display:flex;padding:0;min-height:0;overflow:hidden}\n  #gcard:has(.fi-absage-aktionen){display:flex;flex-direction:column;max-height:100%;margin:0 auto}\n  #gate.fit-direkt .fi-inhalt:has(.fi-absage-aktionen){display:flex;flex-direction:column;min-height:0;margin-top:8px}\n  #overlay .modal:has(.fi-absage){box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain}\n  #overlay .modal:has(.fi-absage-aktionen){display:flex;flex-direction:column;overflow:hidden}\n  .fi-form.fi-absage,.fi-absage-inhalt{min-height:0}\n  .fi-absage-inhalt{overflow:auto;overscroll-behavior:contain;padding-right:3px;scroll-padding-block:12px}\n  .fi-absage-inhalt>*{flex-shrink:0}\n  .fi-absage-aktionen{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0}\n  .fi-absage-aktionen button{flex:1 1 9rem;min-height:46px;white-space:normal}\n  .fi-absage [role=alert]{margin:0;max-height:4.5em;overflow:auto}\n}\n/* 0.99.295: Mitteilungen als Pflicht, Stundenslots, Kurs bestätigen */\n.fi-push{border:2px solid #e8741f;border-radius:14px;padding:14px 16px;margin:12px 0;background:rgba(232,116,31,.08)}\n.fi-push b{display:block;font-size:1.05em;margin-bottom:4px}\n.fi-push p{margin:6px 0}\n.fi-slots{flex-wrap:wrap}\n.fi-slots .btn{flex:1 1 40%;min-width:0}\n.fi-termin.fi-achtung{border-color:#e8741f;box-shadow:0 0 0 2px rgba(232,116,31,.35)}\n\n.fi-plzort{display:grid;grid-template-columns:7.5em 1fr;gap:10px}\n.fi-plzort label{min-width:0}\n.fi-plzort input{min-width:0;width:100%;box-sizing:border-box}\n\n/* 0.99.328: Kurs. „Ich bin dabei“ ist immer der Hauptknopf. Die Absage bleibt leise, gewählt nur mit Rahmen und Haken. */\n.fi-termin .btn.fi-an::before{content:\"\";display:inline-block;width:.42em;height:.78em;margin:0 .55em .12em 0;border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(45deg)}\n.fi-termin .btn.fi-nein.fi-an{box-shadow:inset 0 0 0 2px currentColor;font-weight:700}\n\n/* Trainingsplan (0.99.333) */\n.fi-plan-t{display:flex;flex-direction:column;gap:2px}.fi-plan-t span{opacity:.8;font-size:14px}\n.fi-planb .fi-zahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}\n.fi-planb .fi-zahl div{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 6px;text-align:center}\n.fi-planb .fi-zahl b{display:block;font-size:26px;line-height:1.1}.fi-planb .fi-zahl span{font-size:12px;opacity:.75}\n.fi-pa{margin-top:16px}.fi-pa h3{margin:0 0 4px;font-size:16px}.fi-pa p{margin:0 0 6px;line-height:1.45}\n.fi-pa ul{margin:0;padding-left:20px;line-height:1.6}\n.fi-paare{list-style:none;margin:8px 0 0;padding:0;counter-reset:fp;display:flex;flex-direction:column;gap:8px}\n.fi-paare li{counter-increment:fp;border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px 10px 40px;position:relative;display:flex;flex-direction:column;gap:2px}\n.fi-paare li::before{content:counter(fp);position:absolute;left:12px;top:10px;font-weight:700;color:#e8741f}\n.fi-paare span{font-weight:600}.fi-paare i{font-style:normal;font-size:12px;opacity:.7}\n";document.head.appendChild(style);})();
+SVB.fitDetail=fiGegen;const style=document.createElement('style');style.textContent="/* Beta 0.99.223 · Fit-Inn (svm151.js) */\n.fi-karte .fi-kopf{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}\n.fi-karte h3{margin:0;font-size:18px;line-height:1.2}\n.fi-karte p{margin:4px 0 8px;line-height:1.45}\n.fi-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e8741f}\n.fi-kontakt{font-weight:600;user-select:all;-webkit-user-select:all}\n.fi-weg{list-style:none;display:flex;gap:6px;margin:6px 0 10px;padding:0;counter-reset:fw}\n.fi-weg li{flex:1;text-align:center;font-size:12px;font-weight:600;padding:6px 4px;border-radius:8px;background:rgba(127,140,180,.14);color:inherit;opacity:.7}\n.fi-weg li.ok{background:rgba(31,138,76,.18);opacity:1}\n.fi-weg li.ok::before{content:'✓ '}\n.fi-blatt{display:flex;flex-direction:column;gap:10px;max-width:640px}\n.fi-blatt h2{margin:0}\n.fi-auge{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#e8741f}\n.fi-so{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-doc{border:1px solid rgba(127,140,180,.3);border-radius:10px;padding:8px 12px}\n.fi-doc summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}\n.fi-text{max-height:46vh;overflow:auto;padding:4px 2px 8px;font-size:14px;line-height:1.5}\n.fi-block{margin-top:12px}\n.fi-block h4{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.03em}\n.fi-block h4 b{color:#e8741f}\n.fi-abs{display:grid;grid-template-columns:2.2em 1fr;gap:4px;margin:0 0 6px}\n.fi-abs>div{min-width:0}\n.fi-abs p{margin:0}\n.fi-abs ul{margin:2px 0 0;padding-left:1.2em}\n.fi-n{opacity:.65;font-variant-numeric:tabular-nums}\n.fi-form{display:grid;gap:10px}\n.fi-form h3{margin:6px 0 0}\n.fi-form label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-form input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n.fi-hak{display:flex !important;grid-template-columns:none;gap:10px;align-items:flex-start;font-weight:500 !important;cursor:pointer}\n.fi-hak input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-feld{position:relative;background:#fff;border-radius:12px;touch-action:none;height:180px;border:1px solid rgba(127,140,180,.45)}\n.fi-feld canvas{width:100%;height:100%;display:block;border-radius:12px}\n.fi-feld i{position:absolute;left:16px;right:16px;bottom:42px;border-bottom:1.5px solid #9aa6c4;pointer-events:none}\n.fi-feld em{position:absolute;left:16px;bottom:14px;font-style:normal;font-size:13px;color:#5d6889;pointer-events:none}\n.fi-msg{margin:0;min-height:1.3em;color:#d9483b;font-weight:600}\n.fi-warn{margin:0;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.14);font-size:14px}\n.fi-dl{margin:0;display:grid;gap:6px}\n.fi-dl div{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:8px}\n.fi-dl dt{opacity:.7;font-size:14px}\n.fi-dl dd{margin:0;overflow-wrap:anywhere}\n.fi-sigs{display:flex;gap:10px;flex-wrap:wrap}\n.fi-sigs figure{margin:0;background:#fff;border-radius:10px;padding:6px;border:1px solid rgba(127,140,180,.3)}\n.fi-sigs img{display:block;max-width:220px;max-height:80px}\n.fi-sigs figcaption{font-size:12px;color:#5d6889;text-align:center}\n.fi-nein summary{cursor:pointer;font-size:14px;opacity:.8;min-height:32px;display:flex;align-items:center}\n.fi-nein{display:grid;gap:8px}\n.fi-zahlen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}\n.fi-zahlen div{border-radius:10px;padding:10px;background:rgba(127,140,180,.12);display:grid;gap:2px}\n.fi-zahlen b{font-size:22px;font-variant-numeric:tabular-nums}\n.fi-zahlen span{font-size:12px;opacity:.75}\n.fi-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fi-liste button{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid rgba(127,140,180,.3);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:52px}\n.fi-av{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:rgba(232,116,31,.2);font-weight:700;flex:none}\n.fi-tx{flex:1;min-width:0;display:grid}\n.fi-tx small{opacity:.7}\n.fi-st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(127,140,180,.18);white-space:nowrap}\n.fi-st.fi-spieler{background:rgba(232,116,31,.22)}\n.fi-st.fi-aktiv{background:rgba(31,138,76,.22)}\n.fi-danke h2{color:#1f8a4c}\n@media (max-width:520px){.fi-zwei{grid-template-columns:1fr}}\n/* 0.99.228 · Anmeldung in Schritten, Kontakt zum Fit-Inn, Zusatzpakete, Gruppentermin */\n.fi-hl{font-weight:600;color:#e8741f}\n.fi-pfad{list-style:none;margin:0;padding:0;display:flex;gap:6px;overflow-x:auto}\n.fi-pfad li{flex:1 0 auto;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px;background:rgba(127,140,180,.14);opacity:.65;white-space:nowrap}\n.fi-pfad li.an{background:#e8741f;color:#fff;opacity:1}\n.fi-pfad li.ok{background:rgba(31,138,76,.2);opacity:1}\n.fi-pfad li.ok::before{content:'✓ '}\n.fi-schritt{display:flex;flex-direction:column;gap:10px}\n.fi-schritt[hidden],.fi-blatt [hidden]{display:none !important}\n.fi-schritt h3{margin:4px 0 0}\n.fi-leist{list-style:none;margin:0;padding:0;display:grid;gap:8px}\n.fi-leist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:rgba(31,138,76,.1);font-weight:600}\n.fi-leist li::before{content:'✓';color:#1f8a4c;font-weight:800}\n.fi-zahlt{margin:0;font-weight:600}\n.fi-mit{margin:0;display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(232,116,31,.12);border-left:4px solid #e8741f}\n.fi-mit b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-ablauf{display:grid;gap:4px;font-size:14px}\n.fi-ablauf ol{margin:0;padding-left:1.3em;display:grid;gap:2px}\n.fi-pks{display:grid;gap:8px}\n.fi-pk,.fi-wahl{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35);cursor:pointer;min-height:48px}\n.fi-pk input,.fi-wahl input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#e8741f}\n.fi-pk span,.fi-wahl span{display:grid;gap:2px;min-width:0}\n.fi-pk em{font-style:normal;font-weight:700;color:#e8741f}\n.fi-pk small,.fi-wahl small{opacity:.75;font-size:13px}\n.fi-pk:has(input:checked),.fi-wahl:has(input:checked){border-color:#e8741f;background:rgba(232,116,31,.08)}\n.fi-bank{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(127,140,180,.1)}\n.fi-bank h4{margin:0;font-size:15px}\n.fi-bank label{display:grid;gap:4px;font-weight:600;font-size:14px}\n.fi-bank input:not([type=checkbox]){width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,140,180,.45);background:transparent;color:inherit;box-sizing:border-box}\n.fi-termin{display:grid;gap:4px;padding:12px;border-radius:12px;background:rgba(20,27,71,.08);border-left:4px solid #141b47}\n.fi-termin span{font-weight:600}\n.fi-termin small{opacity:.8;font-size:13px}\n.fi-termin.leise{border-left-color:rgba(127,140,180,.5)}\n.fi-wahlzeile{display:grid;gap:2px;font-size:14px}\n.fi-nav{justify-content:space-between}\n.fi-nav #fiWeiter{margin-left:auto}\n.fi-kbox{display:grid;gap:8px;padding:12px;border-radius:12px;border:1.5px solid #e8741f}\n.fi-kwege{display:flex;flex-wrap:wrap;gap:8px}\n.fi-kwege .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}\n.fi-vorlage summary{cursor:pointer;font-size:14px;min-height:32px;display:flex;align-items:center}\n.fi-vorlage pre{white-space:pre-wrap;font:inherit;font-size:13px;background:rgba(127,140,180,.1);padding:10px;border-radius:8px;margin:6px 0;user-select:text}\n.fi-pkbox{display:grid;gap:6px}\n.fi-pkz{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(127,140,180,.25)}\n.fi-pkz>span:first-child{flex:1;display:grid;min-width:120px}\n.fi-pkz small{opacity:.75}\n/* 0.99.237: Zusagen vor der Unterschrift, Erklärung zum Aufklappen */\n.fi-zus{display:grid;gap:12px}\n.fi-zu{display:grid;gap:4px;padding:12px;border-radius:12px;border:1.5px solid rgba(127,140,180,.35)}\n.fi-zu:has(input:checked){border-color:#1f8a4c;background:rgba(31,138,76,.12)}\n.fi-zu .fi-hak input{accent-color:#1f8a4c}\n.fi-zuk{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.fi-zuk b{font-size:13px;text-transform:uppercase;letter-spacing:.06em}\n.fi-zust{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(232,116,31,.16);color:#e8741f;white-space:nowrap}\n.fi-zust::before{content:'Pflicht'}\n.fi-zu:has(input:checked) .fi-zust{background:#1f8a4c;color:#fff}\n.fi-zu:has(input:checked) .fi-zust::before{content:'Bestätigt'}\n.fi-zu .fi-hak{min-height:44px}\n.fi-info summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;color:#e8741f}\n.fi-info summary::-webkit-details-marker{display:none}\n.fi-info summary:focus-visible{outline:2px solid #e8741f;outline-offset:2px;border-radius:8px}\n.fi-i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:13px;font-weight:700;font-style:normal;line-height:1}\n.fi-infot{display:grid;gap:8px;padding:2px 0 4px 30px;font-size:14px;line-height:1.45}\n.fi-infot p{margin:0}\n.fi-zusst ul{margin:8px 0 4px;padding-left:18px;display:grid;gap:8px;font-size:14px}\n.fi-zusst small{display:block;opacity:.7}\n\n[data-fi-wahl] button,.fi-blatt details.fi-termin summary,.fi-blatt [data-fi-einheit]{min-height:44px}\n\n.fi-absage textarea{box-sizing:border-box;width:100%;min-height:12rem;padding:.75rem;font:inherit;line-height:1.5;resize:vertical}\n.fi-absage button,.fi-absage summary{min-height:44px}\n.fi-absage summary{cursor:pointer;line-height:1.5;padding:.65rem 0}\n.fi-absage details{margin:1rem 0;overflow-wrap:anywhere}\n.fi-absage [role=alert]:empty{display:none}\n.fi-absage .fi-brieftext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}\n.fi-absage-inhalt{display:flex;flex-direction:column;gap:10px;min-width:0}\n@media (max-width:760px),(max-height:520px) and (pointer:coarse){\n  #overlay:has(.fi-absage),#gate.fit-direkt:has(.fi-absage-aktionen){\n    top:var(--fi-oben,0px);bottom:auto;height:var(--fi-sichtbar,100dvh);box-sizing:border-box;\n    padding: max(8px,env(safe-area-inset-top)) 10px max(52px,calc(env(safe-area-inset-bottom) + 10px))!important;\n    overflow:hidden\n  }\n  #gate.fit-direkt:has(.fi-absage-aktionen) .g-side{display:flex;padding:0;min-height:0;overflow:hidden}\n  #gcard:has(.fi-absage-aktionen){display:flex;flex-direction:column;max-height:100%;margin:0 auto}\n  #gate.fit-direkt .fi-inhalt:has(.fi-absage-aktionen){display:flex;flex-direction:column;min-height:0;margin-top:8px}\n  #overlay .modal:has(.fi-absage){box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain}\n  #overlay .modal:has(.fi-absage-aktionen){display:flex;flex-direction:column;overflow:hidden}\n  .fi-form.fi-absage,.fi-absage-inhalt{min-height:0}\n  .fi-absage-inhalt{overflow:auto;overscroll-behavior:contain;padding-right:3px;scroll-padding-block:12px}\n  .fi-absage-inhalt>*{flex-shrink:0}\n  .fi-absage-aktionen{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0}\n  .fi-absage-aktionen button{flex:1 1 9rem;min-height:46px;white-space:normal}\n  .fi-absage [role=alert]{margin:0;max-height:4.5em;overflow:auto}\n}\n/* 0.99.295: Mitteilungen als Pflicht, Stundenslots, Kurs bestätigen */\n.fi-push{border:2px solid #e8741f;border-radius:14px;padding:14px 16px;margin:12px 0;background:rgba(232,116,31,.08)}\n.fi-push b{display:block;font-size:1.05em;margin-bottom:4px}\n.fi-push p{margin:6px 0}\n.fi-slots{flex-wrap:wrap}\n.fi-slots .btn{flex:1 1 40%;min-width:0}\n.fi-termin.fi-achtung{border-color:#e8741f;box-shadow:0 0 0 2px rgba(232,116,31,.35)}\n\n.fi-plzort{display:grid;grid-template-columns:7.5em 1fr;gap:10px}\n.fi-plzort label{min-width:0}\n.fi-plzort input{min-width:0;width:100%;box-sizing:border-box}\n\n/* 0.99.328: Kurs. „Ich bin dabei“ ist immer der Hauptknopf. Die Absage bleibt leise, gewählt nur mit Rahmen und Haken. */\n.fi-termin .btn.fi-an::before{content:\"\";display:inline-block;width:.42em;height:.78em;margin:0 .55em .12em 0;border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(45deg)}\n.fi-termin .btn.fi-nein.fi-an{box-shadow:inset 0 0 0 2px currentColor;font-weight:700}\n\n/* Trainingsplan (0.99.333) */\n.fi-plan-t{display:flex;flex-direction:column;gap:2px}.fi-plan-t span{opacity:.8;font-size:14px}\n.fi-planb .fi-zahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}\n.fi-planb .fi-zahl div{border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 6px;text-align:center}\n.fi-planb .fi-zahl b{display:block;font-size:26px;line-height:1.1}.fi-planb .fi-zahl span{font-size:12px;opacity:.75}\n.fi-pa{margin-top:16px}.fi-pa h3{margin:0 0 4px;font-size:16px}.fi-pa p{margin:0 0 6px;line-height:1.45}\n.fi-pa ul{margin:0;padding-left:20px;line-height:1.6}\n.fi-paare{list-style:none;margin:8px 0 0;padding:0;counter-reset:fp;display:flex;flex-direction:column;gap:8px}\n.fi-paare li{counter-increment:fp;border:1px solid var(--line,rgba(127,127,127,.3));border-radius:12px;padding:10px 12px 10px 40px;position:relative;display:flex;flex-direction:column;gap:2px}\n.fi-paare li::before{content:counter(fp);position:absolute;left:12px;top:10px;font-weight:700;color:#e8741f}\n.fi-paare span{font-weight:600}.fi-paare i{font-style:normal;font-size:12px;opacity:.7}\n\n.fi-onb{--fi-ton:#c5dfbc;--fi-tusch:#14382b;--fi-feld:rgba(132,161,146,.15);width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}\n\n.fi-onb .fi-studio{padding:42px 38% 18px 16px;border-radius:20px;background:linear-gradient(90deg,#0b1417db,transparent 90%),url('./fitness/studio.webp') 66% center/cover}\n.fi-onb .fi-studio :is(h2,.fi-auge){color:#fff;text-align:left;margin:0;text-transform:none;letter-spacing:normal}\n.fi-onb .fi-studio h2{font:650 clamp(22px,6.6vw,32px)/1.1 InterV,system-ui;letter-spacing:-.04em;margin-top:6px}\n.fi-onb .fi-pfad,.fi-onb [hidden]{display:none!important}\n.fi-onb .fi-stand{display:flex;align-items:center;gap:14px;margin:12px 0;font-variant-numeric:tabular-nums}\n.fi-onb .fi-stand progress{flex:1;min-width:0;height:6px;accent-color:var(--fi-ton)}\n.fi-onb .fi-schritt :is(input:not([type=checkbox],[type=radio]),select,textarea){background:var(--fi-feld);font-size:16px;border:0;border-radius:12px;padding:12px;width:100%;box-sizing:border-box;min-width:0;min-height:46px}\n.fi-onb :is(label,.fi-zwei>*,.fi-plzort>*){min-width:0}\n.fi-onb .btnrow .btn{min-height:48px;box-shadow:none;border:0;border-radius:15px;white-space:normal}\n.fi-onb .btnrow .btn:not(.ghost){background:var(--fi-ton)!important;color:var(--fi-tusch)!important;box-shadow:none!important}\n.fi-onb .fi-nav .btn{flex:1}\n.fi-onb .fi-ablauf{background:var(--fi-feld);border:0;border-radius:16px;padding:16px}\n@media(max-width:420px){.fi-onb .fi-zwei{display:grid;grid-template-columns:1fr}}\n\n.fi-onb .btnrow button.btn:disabled{opacity:.48!important}\n.fi-onb .fi-stand progress::-webkit-progress-value{background:var(--fi-ton)}\n.fi-onb .fi-stand progress::-webkit-progress-bar{background:var(--fi-feld);border-radius:8px;overflow:hidden}\n.fi-onb .fi-schritt .note{color:inherit;opacity:.8}\n\nhtml #modal:has(.fi-onb,[data-fi-wahl]){background:#1b2221!important;color:#f1f5ef!important;color-scheme:dark}\nhtml #modal :is(.fi-onb,[data-fi-wahl]) :is(h2,h3,label,input,select,textarea,.note,.btn.ghost){color:#f1f5ef!important}\nhtml #modal :is(.fi-onb,[data-fi-wahl]) .btn.ghost{color:#f1f5ef!important;background:#34453e!important}\n\n#modal [data-fi-wahl] .fi-termin{background:#26312e;color:#f1f5ef;border:0;border-radius:18px;padding:16px;box-shadow:none;min-width:0}\n#modal [data-fi-wahl] .fi-termin :is(legend,small,span){color:inherit}\n#modal [data-fi-wahl] .fi-termin .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0;box-shadow:none}\n#modal [data-fi-wahl] .fi-vergangen summary{padding:14px 0;color:#bed0c4;cursor:pointer}\n#modal [data-fi-wahl] .fi-vergangen p{color:#bed0c4}\n\n#modal [data-fi-wahl] .fi-auge,#modal [data-fi-wahl] .fi-termin small{color:#c7dfbb!important}\n#modal [data-fi-wahl] .fi-mit{background:#26312e;border:0;color:#f1f5ef}\n#modal [data-fi-wahl] .btn{box-shadow:none!important;border:0!important;filter:none!important}\n\n.fi-blatt .fi-kursliste{background:#1b2221;color:#f5f7f3;border-radius:16px;padding:14px;min-width:0;text-align:left}\n.fi-blatt .fi-kursliste h4{color:#c5e0bb;font:600 14px/1.4 InterV,system-ui;margin:18px 0 6px}\n.fi-blatt .fi-kursliste h4:first-child{margin-top:0}\n.fi-blatt .fi-kursliste :is(button,div){display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;gap:3px 8px;padding:9px 0;background:none;color:inherit;border:0;min-height:48px;overflow-wrap:anywhere;font:500 15px/1.35 InterV,system-ui}\n.fi-blatt .fi-kursliste small{grid-column:1;color:#d0d9d4}\n.fi-blatt .fi-kursliste button span{grid-area:1/2/3/3;align-self:center;max-width:76px;color:#c5e0bb;font-size:13px}\n.fi-blatt .fi-kursliste summary{display:flex;align-items:center;min-height:44px;cursor:pointer}\n\n.fi-kalender{margin-top:16px;display:grid;gap:8px}.fi-kalender .btnrow{flex-wrap:wrap}.fi-kalender .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}\n";document.head.appendChild(style);})();

@@ -306,7 +306,7 @@ function snLeitungT(m){ let jugend = true; try{ jugend = (svtM(m).art || 'jugend
 function snSichtT(k, m){ return k === 'bereich' ? 'Trainerteam und ' + snLeitungT(m) : SN_SICHT[k][0]; }
 function snZeile(n, m){
   return `<div class="sn-n sn-${snE(n.sicht)}" data-sn="${snE(n.id)}"><p>${snE(n.text).replace(/\n/g, '<br>')}</p>
-    <div class="sn-fuss"><span class="sn-tag">${snE(snSichtT(n.sicht, n.mannschaft || m))}</span><span class="sn-tag ${n.bleibt ? 'sn-bl' : ''}">${n.bleibt ? 'Bleibt beim Spieler' : 'Nur dieses Team'}</span>
+    <div class="sn-fuss"><span class="sn-tag">${snE(snSichtT(n.sicht, n.mannschaft || m))}</span><span class="sn-tag ${n.bleibt ? 'sn-bl' : ''}">${n.sicht==='ich'?'Privat':n.bleibt ? (n.spieler?'Bleibt beim Spieler':'Bleibt beim Team') : 'Nur dieses Team'}</span>
       <span class="sn-von">${snE(n.meine ? 'Du' : n.von)} · ${snDat(n.am)}${n.mannschaft && n.mannschaft !== m ? ' · ' + snE((() => { try{ return svtM(n.mannschaft).kurz; }catch(e){ return n.mannschaft; } })()) : ''}</span>
       ${n.meine ? `<button type="button" class="btn sm ghost" data-sn-ed="${snE(n.id)}">Ändern</button><button type="button" class="btn sm ghost" data-sn-weg="${snE(n.id)}">Löschen</button>` : ''}</div></div>`;
 }

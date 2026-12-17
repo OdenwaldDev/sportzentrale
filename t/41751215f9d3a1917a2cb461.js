@@ -28,12 +28,32 @@
     })().finally(()=>{pausing=null;});
     return pausing;
   }
+  async function logout(uid){
+    if(!uid)return;
+    session++;
+    for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
+    const previous=run;
+    if(previous?.owner!==uid)return;
+    try{await pause('Abgemeldet. Dein Lauf ist pausiert.');}
+    finally{if(run===previous){run=null;signal='';unlock();notify();}}
+  }
   async function recover(c){
-    if(run?.owner===owner())return run;
-    if(run){await cleanup();run=null;unlock();}
-    const local=(await E.list(owner())).find(x=>['recording','paused'].includes(x.phase));
-    if(!local)return null;
-    await lock(local.owner);run=local;run.part++;run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';await save();return run;
+    const uid=owner(),epoch=session;
+    const valid=()=>uid&&owner()===uid&&epoch===session;
+    if(!uid)return null;
+    if(run?.owner===uid)return run;
+    if(run){
+      const previous=run;
+      await cleanup();
+      if(!valid()||run!==previous)return null;
+      run=null;signal='';unlock();
+    }
+    const local=(await E.list(uid)).find(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    if(!local||!valid()||run)return null;
+    await lock(uid);
+    if(!valid()||run){if(!run)unlock();return null;}
+    run=local;run.part++;run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';
+    await save();return valid()&&run===local?local:null;
   }
   function belongs(row,membership){
     if(!membership)return false;
@@ -77,18 +97,21 @@
   async function start(d,settings={}) {
     if(checking||active)return;checking=true;
     try{
+      const uid=owner(),epoch=session;
       await pausing;
-      const uid=owner(),now=Date.now();
-      if(!uid||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))
+      const now=Date.now();
+      if(!uid||uid!==owner()||epoch!==session||d.darf!==true||d.jugendschutz||!d.mitglied_seit||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))
         throw new Error('Die Challenge ist noch nicht oder nicht mehr geöffnet.');
-      const allowed=()=>uid===owner()&&(!memberships.has(membershipKey(uid,d.id))||
+      const allowed=()=>epoch===session&&uid===owner()&&d.darf===true&&!d.jugendschutz&&(!memberships.has(membershipKey(uid,d.id))||
         !!d.mitglied_seit&&memberships.get(membershipKey(uid,d.id))===d.mitglied_seit);
-      await lock(uid); await recover(d.id);
+      await recover(d.id);
+      if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
         run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;await save();
       }
+      if(!allowed()||run?.owner!==uid||!belongs(run,d.mitglied_seit))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
       run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
@@ -96,6 +119,7 @@
       const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
       const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
       if(gen!==generation)return;
+      if(!allowed()){await pause('Teilnahme geändert.');return;}
       const native=useSystemGps?platform:community;
       function watchSignal(){
         clearTimeout(fixTimeout);fixTimeout=setTimeout(()=>{
@@ -111,21 +135,41 @@
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
         let id;
-        const registration=Promise.resolve().then(()=>native.addWatcher({backgroundTitle:'PROJECT 696',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3},
+        const binding=useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
+        let cancelStart;
+        const cancelled=new Promise(resolve=>{cancelStart=resolve;});
+        const registration=Promise.resolve().then(()=>gen===generation&&allowed()?native.addWatcher({...binding,backgroundTitle:'PROJECT 696',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3},
          (loc,err)=>{
            if(gen!==generation)return;
+           if(!allowed()){void pause('Teilnahme geändert.');return;}
            if(err){fail(err);return;}
            if(!loc)return;
            watchSignal();
            if(loc.simulated){signal='Simulierte GPS-Messung erkannt. Diese Strecke wird nicht gezählt.';notify();}
            else record(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
-           if(useSystemGps&&id)void writing.then(()=>native.ack({id,time:loc.time})).catch(()=>{});
-         }));
+           if(useSystemGps&&id)void writing.then(()=>native.ack({...binding,id,time:loc.time})).catch(()=>{});
+         }):null);
         stopWatch=async()=>{
-          const watchId=await registration.catch(()=>null);
-          if(watchId!=null)return native.removeWatcher({id:watchId});
+          cancelStart(null);
+          const stop=async watchId=>{
+            if(watchId==null)return;
+            const options={...binding,id:watchId,...(useSystemGps?{discard:!allowed()}: {})};
+            try{return await native.removeWatcher(options);}
+            catch{
+              // Ein vorübergehender Bridge-Fehler darf die Aufzeichnung nicht offen lassen.
+              return native.removeWatcher(options);
+            }
+          };
+          const stopped=registration.then(stop,()=>undefined);
+          if(!allowed()){
+            // Abmeldung auch bei noch offenem Systemdialog abschließen.
+            void stopped.catch(()=>{});
+            return;
+          }
+          return stopped;
         };
-        id=await registration;
+        id=await Promise.race([registration,cancelled]);
+        if(gen===generation&&(!allowed()||id==null))await pause('GPS konnte nicht gestartet werden.');
       }else{
         if(!navigator.geolocation)throw new Error('Dieses Gerät stellt kein GPS bereit.');
         let wid;
@@ -138,12 +182,18 @@
     }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
   }
   async function finish(){
-    const r=run;if(!r)return;await pause();if(run!==r)return;
+    const r=run;if(!r||r.owner!==owner())return;await pause();if(run!==r||r.owner!==owner())return;
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
-    r.phase='queued';await save();run=null;unlock();return sync();
+    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();return sync();
   }
-  async function discard(){await pausing;if(!run)return;await cleanup();await writing.catch(()=>{});await E.remove(run.key);run=null;unlock();notify();}
+  async function discard(){
+    const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;
+    await pausing;if(!valid())return;
+    await cleanup();await writing.catch(()=>{});if(!valid())return;
+    await E.remove(r.key);if(!valid())return;
+    run=null;unlock();notify();
+  }
   function uploadData(row,challengeEnd){
     const data=row.data;
     if(data.quelle!=='gps')return data;
@@ -197,7 +247,7 @@
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},state:()=>({run,active,signal,wach:!!wake})};
+  return {start,position,pause,finish,discard,sync,recover,reconcile,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,wach:!!wake}:{run:null,active:false,signal:'',wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -951,6 +1001,10 @@ const P696 = (() => {
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
+    if(d.jugendschutz){
+      dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
+      return;
+    }
     const member=d.teilnahme&&d.darf;
     const browsing=!offline&&clubBesuch();
     const tabs=offline?[['lauf','Laufen']]:views.filter(([id])=>id==='team'||member||browsing);
@@ -1212,7 +1266,7 @@ const P696 = (() => {
     return h+(d.jugendschutz?'':podium());
   }
   function beitritt(){
-      if(d.jugendschutz&&!d.elternfreigabe)return section('Teilnahme für Jugendliche','<p>Für deine Teilnahme benötigt die Vereinsleitung die Freigabe deiner Erziehungsberechtigten.</p>');
+      if(d.jugendschutz)return '';
       else if(d.darf&&d.start&&Date.now()<Date.parse(d.ende))return section('Mitlaufen', '<p>Die Teilnahme ist freiwillig. Nach dem Beitritt kannst du hier GPS freigeben oder deine Sportuhr verbinden. Deine bestätigten Kilometer zählen zum Teamziel.</p><p>'+(d.jugendschutz?'Die Standortdaten dienen zur Distanzmessung. Der Verein speichert keine GPS-Spur von dir.':'Die Vereinsleitung kann deine GPS-Spur bei einer offenen Laufprüfung einsehen. Für deine GPS-Spuren und die einzelnen Messwerte beim gemeinsamen Laufbandtraining gilt ab Laufende eine Frist von '+(d.tage===1?'einem Tag':esc(d.tage)+' Tagen')+'. Danach endet der Zugriff. Der nächste stündliche Löschlauf entfernt die Messdaten.')+'</p><p>Du kannst deine Daten exportieren und deine Teilnahme jederzeit löschen.</p>'+
         check('consent',d.jugendschutz?'Ich möchte an dieser Challenge teilnehmen und stimme der Verarbeitung meiner Laufdaten zu.':'Ich stimme der Verarbeitung meiner Lauf- und Standortdaten für diese Challenge zu.',false)+(d.jugendschutz?'<p>Deine Läufe bleiben für andere Spieler verborgen. Deine Kilometer zählen zum Mannschaftsziel.</p>':check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',false)+check('pack','Meine Strecke für gemeinsame Abschnitte abgleichen',false))+action('beitritt','An der Challenge teilnehmen',true));
       else return section('Teilnahme', '<p>'+(!d.start?'Die Vereinsleitung legt zuerst den Start fest.':d.darf?'Die Teilnahme ist abgeschlossen.':'Diese Challenge ist für freigeschaltete Spieler der ausgewählten Mannschaften.')+'</p>');
@@ -1584,7 +1638,8 @@ const P696 = (() => {
   }
   function approvals(){
     const list=(rows,actionName)=>rows.map(x=>'<div class="p696-between"><span>'+esc(x.name)+' · '+(x.freigegeben?'Freigegeben':'Offen')+'</span>'+action(actionName+'/'+x.person+'/'+(x.freigegeben?'nein':'ja'),x.freigegeben?'Freigabe widerrufen':'Freigabe eintragen')+'</div>').join('');
-    return (admin.jugend?.length?section('Freigaben für Jugendliche',list(admin.jugend,'jugendfreigabe')):'')+
+    const old=(admin.jugend||[]).filter(x=>x.freigegeben);
+    return (old.length?section('Frühere Jugendfreigaben','<p>Diese Freigaben erlauben keine Teilnahme mehr.</p>'+list(old,'jugendfreigabe')):'')+
       (admin.alterspruefung?.length?section('Alter prüfen',list(admin.alterspruefung,'altersfreigabe'),'p696altersfreigabe'):'');
   }
   function sheet(title,body,save,accept='Speichern'){

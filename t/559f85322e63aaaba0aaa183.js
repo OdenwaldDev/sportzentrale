@@ -1,0 +1,700 @@
+    }
+  }
+  if(check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
+  if(!check)h.querySelector('h2').after(footer);
+  const wieder=h.querySelector('.fw-wieder');
+  if(d.plan.aktiv===false&&!d.einheit?.fertig){
+    h.querySelector('#fwLos')?.remove();
+    wieder?.remove();
+    h.querySelector('[data-fw-next]')?.remove();
+    h.querySelector('h2').textContent='Dieser Plan ist nicht mehr aktiv';
+    const note=document.createElement('p');
+    h.querySelector('.fw-check')?.remove();
+    const ende=h.querySelector('#fwEnde');
+    ende?.classList.replace('ghost','fw-haupt');
+    note.textContent=getan ? (getan===1?'Ein Satz ist gespeichert.':getan+' Sätze sind gespeichert.')+' Du kannst die Einheit jetzt abschließen.' : 'Frag dein Trainerteam nach dem neuen Plan.';
+    h.querySelector('h2').after(note);
+  }
+  const localPause=fwPauseLokal('load',d);
+  if(!FW.restzeit&&wieder?.isConnected)FW.restzeit=localPause;
+  fwRestzeit(wieder,d);
+  if(wieder?.isConnected&&FW.restzeit&&FW.restzeit.end>Date.now()){
+   const saved=FW.restzeit,btn=document.createElement('button');
+   btn.type='button';btn.className='btn ghost';btn.textContent='Countdown öffnen';btn.id='fwResumePause';
+   btn.onclick=()=>{
+    if(!btn.isConnected||FW.d!==d||FW.owner!==SVU?.id||FW.restzeit!==saved||
+       saved.end<=Date.now()||['rest','stop'].includes(FW.modus))return;
+    const row=d.saetze?.at(-1);
+    if(!row?.id||row.id!==saved.last||d.einheit?.id!==saved.unit||d.einheit.fertig||
+       d.saetze.length!==saved.count||d.plan?.aktiv===false||
+       saved.day!==new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})||
+       !d.plan.paare.flat().some(u=>u.k===row.uebung))return;
+    // Bei einem Neustart kennen wir nur die gespeicherte Satzdauer, keine Puls-Zeitgrenzen.
+    if(FW.letzter?.satzId!==row.id)FW.letzter={satzId:row.id,k:row.uebung,sekunden:row.dauer_s};
+    FW.restzeit=null;fwPause(null,saved.end);
+   };
+   wieder.append(btn);
+  }
+  if(wieder?.isConnected)wieder.append(h.querySelector('#fwLos'));
+  const los = h.querySelector('#fwLos'); if(los) los.onclick = () => { if(d.liste == null && !getan) return fwListeFragen(); fwSatz(); };
+  const report=h.querySelector('#fwBilanzHeute');if(report)report.onclick=fwErgebnis;
+  const en = h.querySelector('#fwEnde'); if(en) en.onclick = fwAbschluss;
+
+}
+function fwKurzprofil(h,check){
+ const owner=FW.owner;
+ const valid=()=>owner&&owner===SVU?.id&&owner===FW.owner&&box.isConnected&&FW.wahl?.art==='coach';
+ const box=document.createElement('details');
+ box.className='fw-optionen fw-kurzprofil';
+ box.innerHTML='<summary>Persönlicher Check</summary><p>Freiwillig. Nur für diese Sitzung auf deinem Gerät. Beim Schließen von Fit-Inn werden die Angaben gelöscht. Kein Zugriff für das Team.</p>'+
+  '<button type="button" class="btn ghost" data-erlauben>Angaben für diese Sitzung erlauben</button>';
+ check.after(box);
+ const render=()=>{
+  const values=FW.kurzprofil||{};
+  box.querySelector('[data-erlauben]')?.remove();
+  const form=document.createElement('form');form.autocomplete='off';
+  form.innerHTML='<div data-eintraege></div><button type="button" class="btn ghost" data-add>Weiteren Eintrag hinzufügen</button>'+
+   '<label>Gewicht in kg<input name="gewicht" type="number" step="0.1" min="1" max="500" inputmode="decimal"></label>'+
+   '<label>Größe in cm<input name="groesse" type="number" step="1" min="1" max="300" inputmode="numeric"></label>'+
+   '<small>Deine Maße dienen nur deiner Übersicht. Sie bestimmen weder Gewichtsvorschläge noch die Note.</small>'+
+   '<button class="btn fw-haupt">Übernehmen</button><button type="button" class="btn ghost" data-clear>Angaben löschen</button><p role="status"></p>';
+  box.append(form);
+  const fields=form.elements,msg=form.querySelector('p');
+  for(const key of ['gewicht','groesse'])fields.namedItem(key).value=values[key]||'';
+  const list=form.querySelector('[data-eintraege]');
+  const topics=[
+   ['Sprunggelenk','umgeknickt knoechel aussenband baenderriss fuss verdreht','Fühlt sich das Gelenk noch instabil an?'],
+   ['Kreuzband','knie acl vkb kreuzbandriss kreuzbandplastik','Gibt es noch Einschränkungen bei Richtungswechseln?'],
+   ['Meniskus','knie innenmeniskus aussenmeniskus','Blockiert das Knie oder schwillt es noch an?'],
+   ['Oberschenkel hinten','hamstring beuger muskelfaserriss zerrung sprint','Spürst du beim Beschleunigen noch ein Ziehen?'],
+   ['Oberschenkel vorn','quadrizeps strecker zerrung muskelfaserriss','Gibt es noch Beschwerden beim Schießen?'],
+   ['Leiste und Adduktoren','adduktor innen oberschenkel leistenprobleme','Hast du Beschwerden bei seitlichen Bewegungen?'],
+   ['Achillessehne','ferse achilles sehnenreizung','Hast du noch Beschwerden beim Abrollen?'],
+   ['Wade','wadenmuskel zerrung muskelfaserriss','Spürst du beim Abdrücken noch Schmerzen?'],
+   ['Rücken','lws bandscheibe kreuzschmerz','Gibt es noch Einschränkungen beim Heben?'],
+   ['Kopfverletzung','zusammenprall gehirnerschuetterung concussion kopfstoss','Fehlt noch die ärztliche Freigabe zur Rückkehr in den Sport?'],
+   ['Asthma','atemwege bronchien belastungsasthma luftnot','Gibt es noch ungeklärte Beschwerden bei Belastung?'],
+   ['Herz und Kreislauf','blutdruck herzmuskel herzrhythmus myokarditis','Ist die sportliche Belastbarkeit noch ungeklärt?']
+  ];
+  const norm=t=>t.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim();
+  const collect=()=>Array.from(list.children,row=>row.readEntry());
+  const checkRisk=()=>{
+   if(!valid())return;
+   const risk=collect().some(v=>v.status==='offen'||['ja','unsicher'].includes(v.antwort));
+   if(risk){
+    h.querySelector('[data-mode=stop]')?.click();
+    msg.textContent='Training pausiert. Kläre offene Beschwerden vor dem Wiedereinstieg ab.';
+   }else msg.textContent='';
+   return risk;
+  };
+  const add=(entry={})=>{
+   const row=document.createElement('details');
+   row.open=true;
+   row.innerHTML='<summary>Verletzung oder Vorerkrankung</summary><fieldset><label>Suchbegriff oder eigene Angabe<input type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="z. B. umgeknickt"></label><div data-treffer></div><label>Wann ungefähr?<input maxlength="32" placeholder="Monat und Jahr"></label><label>Aktueller Stand<select><option value="">Keine Angabe</option><option value="alt">Beschwerdefrei</option><option value="offen">Beschwerden oder unsicher</option></select></label><label><span></span><select><option value="">Keine Angabe</option><option value="ja">Ja</option><option value="nein">Nein</option><option value="unsicher">Unsicher</option></select></label><button type="button" class="btn ghost" data-remove>Eintrag entfernen</button></fieldset>';
+   list.append(row);
+   const [term,when]=row.querySelectorAll('input'),[state,answer]=row.querySelectorAll('select');
+   const results=row.querySelector('[data-treffer]'),question=row.querySelector('span');
+   term.value=entry.thema||'';when.value=entry.wann||'';state.value=entry.status||'';answer.value=entry.antwort||'';
+   row.readEntry=()=>({thema:term.value.trim(),wann:when.value.trim(),status:state.value,antwort:answer.value});
+   const refresh=()=>{
+    results.replaceChildren();
+    const q=norm(term.value),exact=topics.find(([name])=>norm(name)===q);
+    row.querySelector('summary').textContent=term.value.trim()||'Verletzung oder Vorerkrankung';
+    question.textContent=exact?.[2]||'Gibt es noch Einschränkungen beim Training?';
+    if(exact||q.length<2)return;
+    for(const [name,aliases] of topics.filter(([name,aliases])=>q.split(' ').filter(x=>x.length>1).some(x=>norm(name+' '+aliases).split(' ').some(y=>y.length>2&&(y.includes(x)||x.includes(y))))).slice(0,5)){
+     const pick=document.createElement('button');pick.type='button';pick.textContent=name;
+     pick.onclick=()=>{term.value=name;answer.value='';refresh();when.focus();checkRisk()};
+     results.append(pick);
+    }
+   };
+   term.oninput=()=>{answer.value='';refresh();checkRisk()};
+   state.onchange=answer.onchange=checkRisk;
+   row.querySelector('[data-remove]').onclick=()=>{
+    if(!valid())return;
+    row.remove();if(FW.kurzprofil)FW.kurzprofil.eintraege=collect();
+    checkRisk();form.querySelector('[data-add]').focus();
+   };
+   refresh();if(entry.thema)row.open=false;return term;
+  };
+  (values.eintraege||[{}]).forEach(add);
+  form.querySelector('[data-add]').onclick=()=>{
+   if(!valid())return;
+   for(const r of list.children)r.open=false;
+   add().focus();
+  };
+  form.onsubmit=e=>{
+   e.preventDefault();if(!valid())return;
+   FW.kurzprofil={...Object.fromEntries(new FormData(form)),eintraege:collect().filter(v=>Object.values(v).some(Boolean))};
+   if(!checkRisk()){
+    msg.textContent='Für diese Sitzung übernommen.';
+    for(const r of list.children)r.open=false;
+   }
+  };
+  form.querySelector('[data-clear]').onclick=()=>{
+   if(!valid())return;
+   FW.kurzprofil=null;form.remove();box.remove();fwKurzprofil(h,check);
+   h.querySelector('.fw-kurzprofil summary')?.focus();
+  };
+ };
+ box.querySelector('[data-erlauben]').onclick=()=>{if(valid())render()};
+ if(FW.kurzprofil)render();
+}
+function fwListeFragen(){
+  const h = fwHub(); h.scrollTop=0; h.innerHTML = `<div class="fw-b">${fwKopf('Bevor es losgeht')}<h2>Spitzen der Woche</h2>
+    <p>Dein Team sieht in der Wochenliste deine Trainingstage als Punkte und deinen gekürzten Namen und deine Spitzenwerte mit Trainingsgewicht und Wiederholungen. Gerätedaten bleiben privat. Die Freigabe gilt nur für dein aktuelles Team. Du kannst sie jederzeit zurücknehmen.</p>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-l="1">Ja, ich bin dabei</button><button type="button" class="btn ghost" data-fw-l="0">Nein, nur für mich</button></div></div>`;
+  fwBinden(h);
+  h.querySelectorAll('[data-fw-l]').forEach(b=>b.onclick=()=>fwListenwahl(b,b.dataset.fwL==='1',true));
+}
+async function fwListenwahl(b,an,start){
+ const owner=FW.owner,root=b.closest(start?'.fw-unten':'.fw-spitzen');
+ if(!root||root.hasAttribute('aria-busy')||!owner||owner!==SVU?.id)return;
+ const valid=()=>b.isConnected&&owner===FW.owner&&owner===SVU?.id;
+ const buttons=root.querySelectorAll('[data-fw-l],#fwListe');
+ root.setAttribute('aria-busy','true');
+ buttons.forEach(el=>el.disabled=true);
+ root.querySelector('.fw-list-error')?.remove();
+ try{
+  const {data,error}=await fwSb().rpc('fitinn_liste_setzen',{p_an:an});
+  if(!valid())return;
+  if(error||!data?.darf||data.liste!==an)throw Error();
+  FW.d=data;
+  if(start)fwSatz();else root.outerHTML=fwSpitzenHtml(data);
+ }catch{
+  if(!valid())return;
+  const msg=document.createElement('p');
+  msg.className='fw-list-error';msg.setAttribute('role','alert');
+  msg.textContent='Änderung der Wochenliste nicht bestätigt. Bitte versuch es erneut.';
+  root.prepend(msg);
+ }finally{
+  root.removeAttribute('aria-busy');
+  buttons.forEach(el=>el.disabled=false);
+ }
+}
+// Nur fachlich bestätigte Einträge kommen in dieses Verzeichnis.
+// Das lokale Prüfwerkzeug setzt die Entwürfe ausschließlich im Testfenster ein.
+const FW_HILFEN = Object.freeze({"hexbar": ["Hex Bar Squats oder Kreuzheben", "Hex Bar mit gesicherten Scheiben", "Gesäß, Oberschenkel, Rückenstrecker", "Hier ist die Hebevariante beschrieben. Die Kniebeuge bitte gesondert zeigen lassen.", "Stell dich mittig in den Rahmen und greife beide Griffe gleich hoch. / Beuge Hüfte und Knie und spanne den Rumpf an. / Drück die Füße in den Boden und strecke Hüfte und Knie gemeinsam. / Schieb die Hüfte zurück und setz ruhig ab.", "Die ganze Fußsohle bleibt belastet. / Halte die Stange waagerecht.", "Hüfte schießt vor den Schultern hoch. / Oberkörper lehnt am Ende nach hinten.", "Hohe Griffe mit geringer Last.", "Langsamer absetzen."], "burpee_box": ["Burpee mit Boxsprung", "Rutschfeste, stabile Box", "Beine, Gesäß, Brust, Rumpf", "Verbinde den Stütz mit einer kontrollierten Landung.", "Geh vor der Box in die Hocke und setz die Hände auf. / Bring die Füße zurück in den Stütz und wieder nach vorn. / Richte dich aus und spring beidbeinig auf die Box. / Lande weich mit beiden Füßen vollständig auf der Box und steig einzeln ab.", "Erst sicher stehen, dann springen. / Knie folgen den Fußspitzen.", "Landung auf der Kante. / Von der Box herunterspringen.", "Zurücksteigen und auf die Box steigen.", "Nach Einweisung einen Liegestütz ergänzen."], "ausfallschritt": ["Laufende Ausfallschritte", "Freie Bahn, optional Kurzhanteln", "Oberschenkel, Gesäß", "Geh mit kontrollierter Kniebeuge von Schritt zu Schritt.", "Stell dich hüftbreit hin. / Mach einen Schritt und senke das hintere Knie kontrolliert Richtung Boden. / Drück dich über den vorderen Fuß hoch. / Setz das andere Bein nach vorn.", "Becken gerade halten. / Vorderes Knie in Fußrichtung führen.", "Füße wie auf einem Seil setzen. / Vorderes Knie kippt ein.", "Am Platz mit Halt üben.", "Mit leichten Kurzhanteln gehen."], "pogo": ["Pogo Jumps", "Ebene, griffige Fläche", "Waden, Fußmuskulatur", "Spring klein und federnd aus den Sprunggelenken.", "Stell dich hüftbreit hin. / Lass die Knie locker und spann den Rumpf an. / Feder beidbeinig kurz hoch. / Lande leise und feder am selben Ort weiter.", "Kleine Sprünge. / Gleichmäßig auf beiden Füßen landen.", "Knie durchdrücken. / In eine tiefe Kniebeuge fallen.", "Beidbeinig auf die Zehen heben und senken.", "Kleine Sprünge über eine Linie."], "landmine_press": ["Landmine Squat und Press", "Fest verankerte Landmine mit gesicherter Last", "Beine, Gesäß, Schultern, Trizeps", "Verbinde Kniebeuge und schräges Drücken.", "Halte das freie Ende beidhändig vor der Brust. / Geh mit stabilem Rumpf in die Kniebeuge. / Steh auf und drück das Ende schräg nach vorn oben. / Führ es zurück zur Brust.", "Fersen bleiben am Boden. / Rippen über dem Becken halten.", "Ins Hohlkreuz ausweichen. / Stange zur Brust fallen lassen.", "Kniebeuge ohne Drücken.", "Unten kurz stabil halten."], "landmine_rotation": ["Landmine Core Rotation", "Fest verankerte Landmine mit gesicherter Last", "Schräge Bauchmuskeln, Gesäß, Schultern", "Führe das Stangenende im Bogen von Seite zu Seite.", "Greif das Ende beidhändig vor dem Körper. / Senke es mit leicht gebeugten Armen zu einer Seite. / Dreh Füße und Hüfte mit. / Führ die Stange über die Mitte zur Gegenseite.", "Rumpf stabil halten. / Knie und Füße drehen gemeinsam.", "Füße festkleben lassen. / Last aus dem unteren Rücken schleudern.", "Kleiner Bogen ohne Zusatzscheiben.", "An den Umkehrpunkten kurz halten."], "kb_rudern": ["Kettlebell Rudern", "Kettlebell und stabile Bank", "Breiter Rückenmuskel, oberer Rücken, Bizeps", "Zieh die Kugel einarmig zum Becken.", "Stütz die freie Hand auf der Bank ab. / Schieb die Hüfte zurück und lass den Arm hängen. / Zieh den Ellbogen dicht am Körper nach hinten. / Senk die Kugel kontrolliert und wechsle nach dem Satz die Seite.", "Hals in Verlängerung des Rückens. / Schultern auf gleicher Höhe.", "Oberkörper aufdrehen. / Schulter zum Ohr ziehen.", "Leichtere Kugel verwenden.", "Oben kurz halten und langsam absenken."], "kb_swing": ["Kettlebell Swing", "Kettlebell, freie Fläche", "Gesäß, hintere Oberschenkel, Rumpf", "Der Schwung kommt aus der Hüftstreckung.", "Stell die Kugel knapp vor dich und greif sie aus der Hüftbeuge. / Zieh sie zwischen die Oberschenkel zurück. / Streck die Hüfte zügig und lass die Kugel bis höchstens auf Brusthöhe schwingen. / Beug die Hüfte beim Rückschwung und stell die Kugel nach dem letzten Schwung kontrolliert ab.", "Arme bleiben locker. / Oben aufrecht stehen.", "Kugel mit den Armen heben. / Oberkörper nach hinten werfen.", "Kettlebell zuerst ohne Schwung heben.", "Nach Technikprüfung eine etwas schwerere Kugel verwenden."], "kabel_brust": ["Brustpresse am Kabelzug", "Zwei Kabelgriffe auf Brusthöhe", "Brust, Trizeps, vordere Schulter", "Drück die Griffe aus stabilem Stand nach vorn.", "Greif beide Griffe und geh in Schrittstellung. / Halte die Ellbogen etwas unter Schulterhöhe. / Drück beide Griffe nach vorn. / Lass sie langsam zurückkommen.", "Handgelenke gerade halten. / Rumpf ruhig halten.", "Schultern hochziehen. / Ellbogen zu weit hinter den Körper führen.", "Weniger Widerstand einstellen.", "Rückweg bewusst verlängern."], "kabel_rotation": ["Oberkörperrotation am Kabelzug", "Ein Kabelgriff auf Brusthöhe", "Schräge Bauchmuskeln, Rumpf", "Dreh den Brustkorb in einem kleinen kontrollierten Bogen.", "Stell dich seitlich zum Zug. / Greif beidhändig und halte die Hände vor der Brust. / Dreh den Brustkorb im angenehmen Bereich vom Zug weg. / Kehre langsam zurück und wechsle die Seite.", "Becken ruhig halten. / Nur so weit drehen, wie der Rücken stabil bleibt.", "Mit Schwung reißen. / Nur die Arme bewegen.", "Hände näher zur Brust nehmen.", "Hebel mit weiter vorgestreckten Armen verlängern."], "trx_klappmesser": ["TRX Klappmesser", "Geprüfter Schlingentrainer, Matte", "Bauchmuskeln, Hüftbeuger, Schultergürtel", "Hebe die Hüfte aus dem hohen Stütz an.", "Bring die Füße nach Einweisung in die Schlaufen. / Stell die Hände unter die Schultern und komm in den Stütz. / Zieh die Hüfte mit langen Beinen nach oben. / Senk sie langsam bis zur geraden Körperlinie.", "Drück den Boden aktiv weg. / Halte gleichmäßige Spannung in beiden Schlaufen.", "Im Rücken durchhängen. / Mit den Füßen Schwung holen.", "Stütz am Boden ohne Schlaufen.", "Oben kurz halten und langsam zurückkehren."]});
+const FW_PRUEFTEXTE = null;
+function fwHilfe(k){
+  const entry=FW_PRUEFTEXTE?.[k]||FW_HILFEN[k];
+  if(!entry)return '';
+  const [titel,geraet,muskeln,kurz,ablauf,achte,fehler,leicht,schwer]=entry;
+  const list=(text,tag)=>'<'+tag+'>'+text.split(' / ').map(t=>'<li>'+fwE(t)+'</li>').join('')+'</'+tag+'>';
+  return '<details class="fw-guide"><summary>'+(FW_PRUEFTEXTE?'Entwurf prüfen · nicht freigegeben':'So geht die Übung')+'</summary><p>Orientierung nach deiner Einweisung. Bei Schmerzen abbrechen.</p><p>'+fwE(kurz)+'</p><p>'+fwE(geraet)+' · '+fwE(muskeln)+'</p>'+
+    list(ablauf,'ol')+'<h3>Achte darauf</h3>'+list(achte,'ul')+'<h3>Häufige Fehler</h3>'+list(fehler,'ul')+
+    '<p><b>Leichter</b> '+fwE(leicht)+'</p><p><b>Schwerer</b> '+fwE(schwer)+'</p></details>';
+}
+function fwSatz(){
+  fwPauseLokal('end',FW.d);
+  FW.restzeit=null;
+  FW.beginn??=Date.now();
+  const d = FW.d, F = fwFolge(d), i = fwOffen(d); if(i < 0) return fwAbschluss();
+  const x=F[i],u=x.u,E=fwEmpfehlung(d,u,x.satz),vor=E.ref,heute=(d.saetze||[]).filter(s=>s.uebung===u.k);
+  let wdh = vor ? vor.wdh : E.wdh, kg = vor ? Number(vor.kg) || 0 : (E.kg || 0);
+  if(FW.modus==='easy'&&!vor){wdh=d.plan.wdh_von;kg=0}
+  const h = fwHub();
+  h.scrollTop=0;
+  const wZiel=Math.max(1,Math.min(200,E.wdh)), kZiel=Math.max(0,Math.min(400,E.kg||0));
+  if(E.locker){wdh=E.wdh;kg=0}
+  const anders=!E.locker&&FW.wahl?.art==='coach'&&FW.modus!=='easy'&&vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
+  h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${i + 1} von ${F.length}`)}
+    <div class="fw-bahn"><i style="width:${Math.round(i / F.length * 100)}%"></i></div>
+    <p class="fw-paar">Paar ${x.paar+1} von ${d.plan.paare.length}</p>
+    <button type="button" class="fw-fig" aria-label="Bild vergrößern für ${fwE(u.titel)}" hidden></button>
+    <h2>${fwE(u.titel)}</h2><p class="fw-tipp">${fwE(FW_TIPP[u.k] || '')}</p>
+    ${fwHilfe(u.k)}
+    <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'Trag deine tatsächlichen Wiederholungen ein.':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
+    <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
+      <small id="fwMessinfo">Optional. Die Dauer wird mit dem Satz gespeichert. Der Puls bleibt auf diesem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
+    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${E.locker&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
+    <div class="fw-ein">
+      <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><input id="fwW" aria-label="Wiederholungen" autocomplete="off" inputmode="numeric" enterkeyhint="done" value="${wdh}"><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
+      ${u.kg ? `<div class="fw-zahl"><span>Gewicht in kg</span><div><button type="button" data-fw-k="-2.5" aria-label="Weniger Gewicht">−</button><input id="fwK" aria-label="Gewicht in kg" autocomplete="off" inputmode="decimal" enterkeyhint="done" value="${String(kg).replace('.', ',')}"><button type="button" data-fw-k="2.5" aria-label="Mehr Gewicht">+</button></div></div>` : ''}
+    </div>
+    <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwOk">Satz geschafft</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
+  fwBinden(h); fwFigurStart(h.querySelector('.fw-fig'), u.k);
+  fwVerlaufEinrichten(h,d,u);
+  if(u.k==='burpee_box'){
+    const floor=document.createElement('button');floor.type='button';floor.className='fw-fig';floor.hidden=true;
+    floor.setAttribute('aria-label','Bild vergrößern für Burpee am Boden');
+    h.querySelector('.fw-fig').before(floor);fwFigurStart(floor,'burpee_boden');
+  }
+  const source=h.querySelector('#fwOrigin');
+  const reps=h.querySelector('#fwW'),weight=h.querySelector('#fwK'),msg=h.querySelector('#fwMsg');
+  function validate(){
+   const w=reps.value.trim(),k=weight?.value.trim().replace(',','.')||'';
+   const badW=!/^\d{1,3}$/.test(w)||Number(w)<1||Number(w)>200;
+   const badK=weight&&(!/^\d{1,3}(?:\.\d)?$/.test(k)||Number(k)>400);
+   reps.setAttribute('aria-invalid',String(badW));
+   weight?.setAttribute('aria-invalid',String(!!badK));
+   weight?.classList.toggle('fw-wide',k.length>3);
+   msg.textContent=badW?'Bitte 1 bis 200 ganze Wiederholungen eingeben.':badK?'Bitte 0 bis 400 kg mit höchstens einer Nachkommastelle eingeben.':'';
+   if(!badW)wdh=Number(w);
+   if(weight&&!badK)kg=Number(k);
+   return badW?reps:badK?weight:null;
+  }
+  function showValues(){
+   reps.value=String(wdh);
+   if(weight)weight.value=String(kg).replace('.',',');
+   validate();
+  }
+  if(E.locker&&weight){weight.value='';weight.placeholder='kg'}
+  weight?.classList.toggle('fw-wide',weight.value.length>3);
+  for(const field of [reps,weight].filter(Boolean)){
+   field.setAttribute('aria-describedby','fwMsg');
+   field.onfocus=()=>field.select();
+   field.oninput=()=>{source.textContent='Deine Eingabe';validate()};
+   field.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();const bad=validate();if(bad)bad.focus();else field.blur()}
+   };
+  }
+  const apply=h.querySelector('#fwVorschlag');
+  if(apply)apply.onclick=()=>{
+   wdh=wZiel;kg=kZiel;showValues();source.textContent='Vorschlag übernommen';
+  };
+  h.querySelectorAll('[data-fw-w],[data-fw-k]').forEach(b=>b.onclick=()=>{
+   if(E.locker&&weight&&!weight.value.trim()){
+    if(b.dataset.fwW){
+     if(!/^\d{1,3}$/.test(reps.value)){reps.focus();return}
+     reps.value=String(Math.max(1,Math.min(200,Number(reps.value)+Number(b.dataset.fwW))));
+     return;
+    }
+    weight.value='0';
+   }
+   const bad=validate();if(bad){bad.focus();return}
+   if(b.dataset.fwW)wdh=Math.max(1,Math.min(200,wdh+Number(b.dataset.fwW)));
+   else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
+   showValues();source.textContent='Deine Eingabe';
+  });
+  h.querySelector('#fwUeb').onclick = fwStart;
+  h.querySelector('#fwAbbruch').onclick=()=>fwUnterbrechen(h);
+  const mehr=F.some((item,index)=>index>i&&item.satz>(d.saetze||[]).filter(s=>s.uebung===item.u.k).length);
+  fwUhr(h,mehr,validate);
+  const tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  let versuch;
+  h.querySelector('#fwOk').onclick = async () => { const ok = h.querySelector('#fwOk'); ok.disabled = true;
+    if(FW.owner!==SVU?.id||FW.zeit?.aktiv)return;
+    if(!versuch){const bad=validate();if(bad){ok.disabled=false;bad.focus();return}}
+    h.querySelector('#fwUeb').disabled=true;
+    const t=FW.zeit;
+    versuch??={ende:t?.ende??Date.now(),args:{p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
+      p_dauer:t?.sekunden??null,p_vorgang:t?.id??crypto.randomUUID(),p_tag:t?.tag??tag}};
+    const {ende,args}=versuch;
+    h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
+    h.querySelector('#fwMessen').disabled=true;
+    try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
+      if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(error?.code==='P0411'){
+        h.querySelector('#fwUeb').disabled=false;
+        h.querySelector('#fwMsg').textContent='Der Plan hat sich geändert. Dieser Satz wurde nicht gespeichert. Prüfe den Plan in der Übersicht.';
+        return;
+      }
+      if(error?.code==='P0409'){
+        h.querySelector('#fwUeb').disabled=false;
+        h.querySelector('#fwMsg').textContent='Heute schon abgeschlossen. Dieser Satz wurde nicht ergänzt. Öffne die Übersicht für dein Ergebnis.';
+        return;
+      }
+      if(error||!data?.darf)throw error||Error('Keine Freigabe.');
+      if(data.einheit?.fertig){fwZeitEnde();FW.d=data;return fwErgebnis()}
+      if(FW.reserve)delete FW.reserve[u.k];
+      // Freeze the interval before the request, commit it only on successful save.
+      if(FW.energieEnde==null){
+        FW.vorMessung=d.saetze?.length||0;
+        if(t?.startMs)FW.beginn=t.startMs;
+      }
+      FW.energieEnde=ende;
+      FW.letzter={satzId:data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
+      fwUhrMerken(d,data,t);fwZeitEnde();FW.d=data;
+      const best = Number((d.best || {})[u.k] || 0), wert = (u.kg && kg > 0 ? kg : 1) * wdh; fwPause(best > 0 && wert > best ? u : null);
+    }catch(e){ if(!ok.isConnected)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
+      h.querySelector('#fwMsg').textContent='Bestätigung fehlt. Du kannst dieselben Werte erneut speichern oder in der Übersicht nachsehen.'; } };
+}
+function fwUnterbrechen(h){
+  if(!h.isConnected||FW.owner!==SVU?.id)return;
+  const saving=h.querySelector('#fwMessen')?.disabled;
+  const notice=saving?'Speichern wurde bereits gestartet. Prüfe den Satz später in der Übersicht.':
+    h.querySelector('#fwMessen')?'Der offene Satz wurde nicht gespeichert.':'Bereits gespeicherte Sätze bleiben erhalten.';
+  clearInterval(FW.t);fwZeitEnde();FW.reserve={};FW.letzter=null;FW.beginn=null;FW.energieEnde=null;FW.vorMessung=0;FW.pausenwahl=null;FW.modus='stop';
+  fwTrennen();
+  h.innerHTML='<div class="fw-b">'+fwKopf('Pause')+'<h2 tabindex="-1">Training unterbrechen</h2><p>Bei Beschwerden nicht weitertrainieren. Lass sie abklären. Bei starken Brustschmerzen, schwerer Atemnot oder Ohnmacht sofort 112 rufen.</p><p>'+notice+'</p><div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Schließen</button></div></div>';
+  fwBinden(h);h.scrollTop=0;h.querySelector('h2').focus({preventScroll:true});
+}
+function fwEndpuls(t){
+ const last=FW.kurve?.at(-1);
+ if(!last||!FW.signalfolge||FW.wahl?.art!=='coach'||!FW.owner||FW.owner!==SVU?.id||
+    last.time!==t.letztesSignal||last.time>t.ende||t.ende-last.time>3000||t.unterbrochen)return null;
+ return {bpm:last.bpm,folge:FW.signalfolge,owner:FW.owner};
+}
+function fwPausenpuls(){
+ const el=document.querySelector('#fwHub [data-pausenpuls]');if(!el)return;
+ const s=FW.letzter,a=s?.abschluss,b=FW.kurve?.at(-1),now=Date.now();
+ let text='';
+ if(a&&a.owner===FW.owner&&FW.owner===SVU?.id&&FW.wahl?.art==='coach'&&now>=s.ende&&now-s.ende<=120000){
+  if(!b||a.folge!==FW.signalfolge||b.time>now||now-b.time>3000)text='Messlücke seit Satzende. Kein Vergleich möglich.';
+  else if(b.time-s.ende>=1000){
+   const delta=b.bpm-a.bpm;
+   text='Bei Satzende '+a.bpm+' bpm · Nach '+Math.floor((b.time-s.ende)/1000)+' Sek. '+(delta===0?'unverändert':Math.abs(delta)+' bpm '+(delta>0?'höher':'niedriger'))+'.';
+  }
+ }
+ if(el.textContent!==text)el.textContent=text;
+ el.hidden=!text;
+}
+function fwPauseHinweis(){ const m = document.querySelector('#fwHub #fwPh'); if(!m) return; fwPausenpuls(); const rest = Number(m.dataset.rest || 0);
+  m.textContent = rest <= 0 ? 'Wenn du mehr Zeit brauchst, verlängere die Pause.' : FW.modus==='easy'?'Lass dir Zeit. Der Timer ist ein Vorschlag.':FW.wahl?.ton==='direkt'?'Pause. Erst bereit, dann weiter.':'Atme ruhig weiter.'; }
+// Nur nach lokaler Wahl. Die Satz-ID wird mit der frisch geladenen Einheit abgeglichen.
+function fwPauseLokal(action,d,stand){
+ const owner=FW.owner;
+ if(!owner||owner!==SVU?.id)return null;
+ const key='fitinn-pause-v1:'+owner;
+ try{
+  const last=d?.saetze?.at(-1)?.id;
+  if(action==='delete'){localStorage.removeItem(key);return localStorage.getItem(key)===null}
+  if(!fwWahl(owner)?.pauseMerken){localStorage.removeItem(key);return null}
+  if(action==='save'&&stand&&stand.last===last&&stand.owner===owner){
+   const {end,day}=stand;
+   localStorage.setItem(key,JSON.stringify({last,end,day}));return null;
+  }
+  const row=JSON.parse(localStorage.getItem(key)||'null');
+  if(!row)return null;
+  if(action==='end'&&row.last!==last)return null;
+  if(action==='load'&&last&&row.last===last&&d.einheit?.id&&!d.einheit.fertig&&d.plan?.aktiv!==false&&
+     row.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})&&
+     Number.isSafeInteger(row.end)&&row.end>Date.now()&&row.end-Date.now()<=3600000){
+   return {owner,unit:d.einheit.id,count:d.saetze.length,last,day:row.day,end:row.end};
+  }
+  localStorage.removeItem(key);
+ }catch{}
+ return null;
+}
+function fwRestzeit(slot,d){
+ const saved=FW.restzeit;
+ if(!saved)return;
+ const valid=()=>saved.owner===FW.owner&&saved.owner===SVU?.id&&saved.unit===d.einheit?.id&&
+  !d.einheit?.fertig&&saved.count===d.saetze?.length&&saved.last===d.saetze.at(-1)?.id&&
+  !['stop','rest'].includes(FW.modus)&&saved.day===new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ if(!slot||!valid()){FW.restzeit=null;return}
+ const line=document.createElement('span');
+ line.className='fw-restzeit';line.setAttribute('role','timer');slot.append(line);
+ const tick=()=>{
+  if(!line.isConnected||FW.restzeit!==saved||FW.d!==d||!valid()){
+   slot.querySelector?.('#fwResumePause')?.remove();line.remove();clearInterval(timer);return;
+  }
+  const left=Math.ceil((saved.end-Date.now())/1000);
+  if(left<=0){
+   line.textContent='Pausenzeit vorbei. Nimm dir bei Bedarf mehr Zeit.';
+   slot.querySelector?.('#fwResumePause')?.remove();FW.restzeit=null;clearInterval(timer);return;
+  }
+  line.textContent='Noch '+fwDauer(left)+' Min. Pause';
+ };
+ const timer=setInterval(tick,1000);tick();
+}
+function fwPausenton(sek){
+ const ctx=FW.ton;
+ if(!ctx||ctx.state!=='running'||document.hidden)return;
+ try{
+  const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
+  osc.frequency.value=sek===0?880:sek===10?659:494;
+  gain.gain.setValueAtTime(0,now);
+  gain.gain.linearRampToValueAtTime(.055,now+.012);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+(sek===0 ? .34 : .16));
+  osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.36);
+ }catch{}
+}
+function fwPause(rekord,deadline){
+  const d = FW.d, i = fwOffen(d); if(i < 0) return fwAbschluss(rekord);
+  const previous=d.saetze?.at(-1);
+  const title=d.plan.paare.flat().find(u=>u.k===previous?.uebung)?.titel;
+  const F = fwFolge(d), naechste = F[i], sek = fwPausenplan(d).sek; let rest = sek,umfang=sek;
+  const dauerhaft=FW.wahl?.art==='coach'&&['pause','beides'].includes(FW.wahl.wunsch);
+  const aktiv=!dauerhaft&&fwPausenplan(d).extra===20;
+  const h = fwHub();
+  h.innerHTML = `<div class="fw-b fw-pauseb">${fwKopf('','<button class="fw-x" type="button" id="fwTon" aria-pressed="'+!!FW.ton+'">Ton '+(FW.ton?'an':'aus')+'</button>')}
+    ${rekord ? `<p class="fw-rekord">Neuer Bestwert: ${fwE(rekord.titel)}</p>` : ''}
+    <div class="fw-ring"><small id="fwPhase" role="status">Pause</small><b id="fwSek" role="timer">${rest}</b></div>
+    <div class="fw-naechst"><small>Als Nächstes · Satz ${naechste.satz} von ${d.plan.saetze}</small><b>${fwE(naechste.u.titel)}</b></div>
+    <p class="fw-empf" id="fwPh" data-rest="${rest}">Nimm dir die Zeit, die du brauchst.</p>
+    ${fwGurtPanel()}<p class="fw-pausenpuls" data-pausenpuls hidden></p><p class="fw-messwert" ${FW.letzter?.anzahl?'':'hidden'}>${fwMesswert()}</p>${FW.letzter?.diagramm||''}
+
+    <div class="fw-check">${title?'<small class="fw-vorher">Gerade erledigt · '+fwE(title)+' · Satz '+Number(previous.nr)+'</small>':''}<div><button type="button" id="fwReserve"  aria-pressed="false">Sauber mit Reserve</button><button type="button" id="fwLocker" aria-pressed="false">Satz war zu schwer</button><button type="button" id="fwStopp">Beschwerden</button></div><p role="status" id="fwFeedback"></p><button type="button" id="fwMerkeLocker" hidden></button></div>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${i>0&&F[i-1].paar!==naechste.paar?"Paar "+(F[i-1].paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
+    <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div></div>`;
+  fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h); h.scrollTop=0; clearInterval(FW.t);
+  const sound=h.querySelector('#fwTon');
+  sound.onclick=async()=>{
+   if(!sound.isConnected||account!==FW.owner||account!==SVU?.id)return;
+   if(FW.ton){
+    FW.ton.close().catch(()=>{});FW.ton=null;
+    sound.textContent='Ton aus';sound.setAttribute('aria-pressed','false');return;
+   }
+   try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    const ctx=FW.ton=new Ctx();
+    await ctx.resume();
+    if(FW.ton!==ctx||!sound.isConnected)return;
+    sound.textContent='Ton an';sound.setAttribute('aria-pressed','true');fwPausenton(10);
+   }catch{FW.ton=null;sound.textContent='Kein Ton';sound.disabled=true}
+  };
+  const zeig = () => {
+   const s=h.querySelector('#fwSek'),p=h.querySelector('#fwPh'),phase=h.querySelector('#fwPhase');
+   if(!s)return clearInterval(FW.t);
+   const count=rest>0&&rest<=5;
+   if(s.textContent!==String(rest)){
+    s.textContent=rest;
+    if(count&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+     s.animate?.([{transform:'translateY(5px) scale(.93)'},{transform:'none'}],{duration:280,easing:'ease-out'});
+   }
+   const title=rest===0?'Bereit?':count?'Gleich geht’s weiter':rest<=10?'Noch kurz durchatmen':'Pause in Sekunden';
+   if(phase.textContent!==title)phase.textContent=title;
+   s.parentElement.classList.toggle('fw-final',rest<=10);
+   s.parentElement.classList.toggle('fw-single',rest<10);
+   s.parentElement.classList.toggle('fw-long',rest>=100);
+   s.parentElement.classList.toggle('fw-wide',rest>=1000);
+   s.setAttribute('aria-label',rest+(rest===1?' Sekunde Pause':' Sekunden Pause'));
+   h.querySelector('#fwWeiter').textContent=rest===0?'Nächster Satz':'Weiter';
+   p.dataset.rest=rest;fwPauseHinweis();p.hidden=rest>0;
+  };
+  let end=deadline??((FW.letzter?.ende||Date.now())+sek*1000);
+  rest=Math.max(0,Math.ceil((end-Date.now())/1000));zeig();
+  fwSatzFeedback(h,d);
+  if(previous?.id&&FW.schwer?.[previous.uebung]?.id===previous.id){
+    const heavy=h.querySelector('#fwLocker');
+    heavy.disabled=true;heavy.textContent='Zu schwer · gemerkt';heavy.setAttribute('aria-pressed','true');
+    h.querySelector('#fwReserve').hidden=true;
+    h.querySelector('#fwFeedback').textContent='Die Rückmeldung gilt für diese Einheit.';
+    if(FW.wahl?.art==='coach')h.querySelector('#fwMerkeLocker').hidden=false;
+  }
+  const clock=h.querySelector('#fwSek'),account=FW.owner;
+  let timer;
+  const tick=()=>{
+    if(!clock.isConnected||account!==FW.owner||account!==SVU?.id){clearInterval(timer);if(FW.t===timer)fwDisplayAus();return}
+    const before=rest;
+    rest=Math.max(0,Math.ceil((end-Date.now())/1000));
+    if(before!==rest)zeig();
+    h.querySelector('#fwWeiter')?.classList.toggle('fw-jetzt',rest===0);
+    fwPausensignal(before,rest,end);
+    if(rest>0)return;
+    clearInterval(FW.t);fwDisplayAus();fwPauseLokal('end',d);
+  };
+  h.querySelector('#fwKurzEnde').onclick=e=>{
+    if(!account||account!==FW.owner||account!==SVU?.id||!e.currentTarget.isConnected||FW.d!==d||e.currentTarget.disabled)return;
+    FW.restzeit=clock.fwPauseStand();
+    fwAbschluss();
+  };
+  const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  clock.fwPauseStand=()=>{
+    const last=d.saetze?.at(-1)?.id;
+    return FW.d===d&&end>Date.now()&&last&&d.einheit?.id?
+      {owner:account,unit:d.einheit.id,count:d.saetze.length,last,end,day,
+       // Nur bei Rückkehr innerhalb der laufenden App. fwPauseLokal speichert weiterhin ausschließlich last/end/day.
+       neuWaehlen:Object.values(FW.schwer||{}).filter(x=>x.owner===account&&x.unit===d.einheit.id&&x.plan===d.plan.id).map(x=>x.id)}:null;
+  };
+  clock.fwAktualisieren=tick;
+  const startTimer=()=>{
+    clearInterval(FW.t);tick();
+    if(rest>0){
+     fwPauseLokal('save',d,clock.fwPauseStand());
+     FW.t=timer=setInterval(tick,200);
+     fwDisplayAn(null,clock,()=>FW.t===timer&&FW.d===d&&end>Date.now());
+    }
+  };startTimer();
+  h.querySelector('#fwLocker').onclick=()=>{
+    if(!h.isConnected||FW.owner!==SVU?.id||FW.d?.saetze?.at(-1)?.id!==previous?.id||h.querySelector('#fwLocker').getAttribute('aria-pressed')==='true')return;
+    h.querySelector('#fwLocker').setAttribute('aria-pressed','true');
+    h.querySelector('#fwReserve').hidden=true;
+    h.querySelector('#fwReserve').setAttribute('aria-pressed','false');
+    h.querySelector('#fwFeedback').textContent='Nimm dir mehr Zeit. Für den Rest der Einheit sind Steigerungsvorschläge aus.';
+    if(FW.wahl?.art==='coach'&&FW.letzter?.k)h.querySelector('#fwMerkeLocker').hidden=false;
+    h.querySelector('#fwWeiter').classList.remove('fw-jetzt');
+    const row=d.saetze?.at(-1);
+    if(row?.id&&d.einheit?.id&&row.uebung===FW.letzter?.k){
+      FW.schwer??={};
+      FW.schwer[row.uebung]={owner:FW.owner,unit:d.einheit.id,plan:d.plan.id,id:row.id};
+    }
+    FW.reserve={};FW.modus='easy';end=Math.max(end,Date.now()+60000);rest=Math.ceil((end-Date.now())/1000);umfang=Math.max(umfang,rest);
+    zeig();startTimer();h.querySelector('#fwLocker').textContent='Zu schwer · gemerkt';h.querySelector('#fwLocker').disabled=true;
+  };
+  h.querySelector('#fwStopp').onclick=()=>fwUnterbrechen(h);
+  h.querySelector('#fwWeiter').onclick = () => { clearInterval(FW.t); fwSatz(); };
+  const wahl=h.querySelector('.fw-pausenwahl'),owner=FW.owner;
+  wahl.querySelector('input').onchange=e=>{
+    if(!wahl.isConnected||wahl.hidden||dauerhaft||!owner||owner!==SVU?.id||owner!==FW.owner)return;
+    FW.pausenwahl=e.target.checked?{owner,plan:d.plan.id,tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})}:null;
+  };
+  h.querySelector('#fwMehr').onclick = () => {
+    if(!wahl.isConnected||owner!==SVU?.id||owner!==FW.owner)return;
+    const now=Date.now();
+    umfang=end<=now?20:umfang+20;
+    end=Math.max(now,end)+20000;rest=Math.ceil((end-now)/1000);
+    if(!dauerhaft&&wahl.hidden){
+      wahl.hidden=false;
+      wahl.scrollIntoView({block:'nearest'});
+    }
+    h.querySelector('#fwWeiter').classList.remove('fw-jetzt');zeig();startTimer(); };
+}
+function fwKorrektur(h,d){
+ const s=d.saetze?.at(-1),owner=FW.owner;
+ if(!s?.id||d.einheit?.fertig)return;
+ const u=d.plan?.paare?.flat().find(x=>x.k===s.uebung);
+ if(!u)return;
+ const box=document.createElement('details'),footer=h.querySelector('.fw-unten');
+ box.className='fw-korr';
+ box.innerHTML='<summary>Letzten Satz korrigieren</summary><form><p></p><label>Wiederholungen<input required name="wdh" type="number" inputmode="numeric" min="1" max="200"></label>'+
+  (u.kg?'<label>Gewicht in kg<input required name="kg" type="number" inputmode="decimal" min="0" max="400" step="0.1"></label>':'')+
+  '<button class="btn fw-haupt">Änderung speichern</button><button type="button" class="btn ghost" data-cancel>Abbrechen</button></form><p role="status"></p>';
+ footer.before(box);
+ const form=box.querySelector('form'),msg=box.querySelector('[role=status]');
+ let pending=false;
+ const reset=()=>{
+  form.querySelector('p').textContent=u.titel+' · Satz '+s.nr;
+  form.elements.wdh.value=s.wdh;if(u.kg)form.elements.kg.value=s.kg??0;
+ };
+ reset();
+ const lock=()=>footer.querySelectorAll('#fwWeiter,#fwKurzEnde,#fwFertig,#fwUeb').forEach(b=>b.disabled=pending||box.open);
+ box.querySelector('[data-cancel]').onclick=()=>{if(!pending){box.open=false;msg.textContent='';box.querySelector('summary').focus({preventScroll:true})}};
+ box.ontoggle=()=>{lock();if(!box.open&&!pending)reset()};
+ form.onsubmit=async ev=>{
+  ev.preventDefault();
+  if(pending||owner!==SVU?.id||owner!==FW.owner||!box.isConnected)return;
+  const args={p_id:s.id,p_alt_wdh:s.wdh,p_alt_kg:s.kg??null,p_wdh:form.elements.wdh.valueAsNumber,p_kg:u.kg?form.elements.kg.valueAsNumber:null};
+  pending=true;lock();form.querySelectorAll('input,button').forEach(el=>el.disabled=true);msg.textContent='Wird gespeichert …';
+  try{
+   const {data,error}=await fwSb().rpc('fitinn_satz_korrigieren',args);
+   if(!box.isConnected||owner!==SVU?.id||owner!==FW.owner)return;
+   const updated=data?.saetze?.find(x=>x.id===s.id);
+   if(error||!data?.darf||!updated)throw Error();
+   Object.assign(s,updated);Object.assign(d,data);FW.d=d;
+   if(FW.reserve)delete FW.reserve[s.uebung];
+   h.querySelector('.fw-rekord')?.remove();
+   if(h.querySelector('#fwReserve')&&h.querySelector('#fwLocker')?.getAttribute('aria-pressed')!=='true')fwSatzFeedback(h,d);
+   h.querySelector('#fwReserve')?.setAttribute('aria-pressed','false');
+   if(h.querySelector('#fwLocker')?.getAttribute('aria-pressed')!=='true'&&h.querySelector('#fwFeedback'))h.querySelector('#fwFeedback').textContent='';
+   box.querySelector('summary').textContent='Korrigiert · '+s.wdh+' Wdh.'+(u.kg?' · '+fwKg(s.kg??0):'')+' · Ändern';
+   msg.textContent='';reset();box.open=false;box.querySelector('summary').focus({preventScroll:true});
+  }catch{msg.textContent='Änderung nicht bestätigt. Bitte prüfe den Satz in der Übersicht.'}
+  finally{pending=false;form.querySelectorAll('input,button').forEach(el=>el.disabled=false);lock()}
+ };
+}
+function fwAbschluss(){
+  fwDisplayAus();
+  const d = FW.d, h = fwHub(); h.scrollTop=0; clearInterval(FW.t); let rpe = d.einheit?.rpe ?? null, cardio = d.einheit?.cardio_min ?? 0;
+  const wort = r => r <= 3 ? 'locker' : r <= 5 ? 'gut machbar' : r <= 7 ? 'anstrengend' : r <= 9 ? 'sehr hart' : 'alles gegeben';
+  h.innerHTML = `<div class="fw-b">${fwKopf('Geschafft')}<h2>Wie war es?</h2>
+    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' geplanten Sätzen erfasst. Über die Übersicht kannst du weitertrainieren.</p>':''}
+    ${fwGurtPanel()}<p class="fw-messwert">${fwMesswert()}</p>${FW.letzter?.diagramm||''}
+    <div class="fw-zahl breit"><span>Aufwärmen und Cardio in Minuten</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
+    <label class="fw-rpe"><span>Wie hart war das Training? <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
+    <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
+    <p>Nach dem Abschluss kannst du heute keine Sätze mehr ergänzen oder ändern.</p>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
+  fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h);
+  fwRestzeit(h.querySelector('#fwTeilstand'),d);
+  h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
+  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
+  h.querySelector('#fwUeb').onclick = fwStart;
+  const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
+  h.querySelector('#fwFertig').onclick = async () => { const b = h.querySelector('#fwFertig');
+    if(!b?.isConnected||b.disabled||!FW.owner||FW.owner!==SVU?.id)return;
+    b.disabled=true;
+    fwTrennen();
+    const sensor=h.querySelector('.fw-gurt');
+    if(sensor)sensor.hidden=true;
+    try{ const { data, error } = await fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe });
+      if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+      if(['P0409','P0410'].includes(error?.code)){
+        const finished=error.code==='P0409';
+        h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
+          '<h2 tabindex="-1">'+(finished?'Schon abgeschlossen':'Stand hat sich geändert')+'</h2>'+
+          '<p role="status">'+(finished?'Dein Ergebnis liegt schon vor. Deine Angaben aus dieser Ansicht wurden nicht übernommen.':'Die Sätze haben sich geändert oder ein neuer Trainingstag hat begonnen. Du hast mit diesem Versuch nichts abgeschlossen.')+'</p>'+
+          '<div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwUeb">Aktuellen Stand laden</button></div></div>';
+        fwBinden(h);
+        h.querySelector('#fwUeb').onclick=fwStart;
+        h.scrollTop=0;
+        h.querySelector('h2').focus();
+        return;
+      }
+      if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
+         data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
+      FW.d = data; fwErgebnis(); }
+    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id)return;b.disabled = false;
+      if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
+      h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
+}
+// Abwärmen: bei hoher eigener Anstrengung, vielen Sätzen gibt es fünf ruhige Minuten und die Mobilisation.
+function fwAbwaermen(d){ const e = d.einheit || {}, n = (d.saetze || []).length; return (e.rpe || 0) >= 8 || n >= 20; }
+async function fwAbendWahl(box,e){
+  if(!box||!e.id||!e.fertig||!FW.owner)return;
+  const owner=FW.owner;
+  const aktuell=()=>box.isConnected&&owner===FW.owner&&SVU?.id===owner&&FW.d?.einheit?.id===e.id;
+  const wahl=async an=>{
+    if(!aktuell())return;
+    const btn=box.querySelector('[data-abend]');
+    if(btn)btn.disabled=true;
+    try{
+      const {data,error}=await fwSb().rpc('fw_abend_wahl',{p_einheit:e.id,p_an:an});
+      if(!aktuell())return;
+      if(error)throw error;
+      if(!data){btn?.closest('section')?.remove();return}
+      const section=btn?.closest('section')||document.createElement('section');
+      section.innerHTML='<p>Albert kann bis Mitternacht deinen Namen und den heutigen Trainingstag sehen, wenn du beides teilst. Deine Messwerte bleiben privat.</p><button class="btn ghost" type="button" data-abend></button><p role="status"></p>';
+      const b=section.querySelector('button');
+      b.textContent=data.geteilt?'Freigabe zurücknehmen':'Nur heute mit Albert teilen';
+      b.onclick=()=>wahl(!data.geteilt);
+      if(!btn)box.append(section);
+    }catch{
+      if(btn&&aktuell()){btn.disabled=false;btn.nextElementSibling.textContent='Status unklar. Bitte erneut versuchen.'}
+    }
+  };
+  await wahl(null);
+}
+function fwErgebnis(){
+  fwPauseLokal('end',FW.d);
+  FW.restzeit=null;
+  FW.letzter=null;FW.schwer=null;FW.pausenwahl=null;
+  fwTrennen();
+  fwHub().scrollTop=0;
+  const d = FW.d, e = d.einheit || {}, h = fwHub(), n = (d.saetze || []).length, vol = (d.saetze || []).reduce((a, s) => a + (Number(s.kg) || 0) * s.wdh, 0);
+  h.innerHTML = `<div class="fw-b fw-ergb">${fwKopf('Fit-Inn · Ergebnis')}
+    <section class="fw-heute" aria-label="Dein Training">
+    <h2>Training abgeschlossen</h2>
+    ${fwOffen(d)>=0?'<p class="fw-teilbilanz">Heute kürzer · '+n+' Sätze erfasst. Du musst nichts nachholen.</p>':''}
+    <div class="fw-pkt"><b id="fwPkt">0</b><span>Trainingspunkte</span></div>
+    <div class="fw-drei"><div><b>${n}</b><span>Sätze</span></div><div><b>${vol.toLocaleString('de-DE')}</b><span>kg bewegt</span></div><div class="${e.bestwerte ? 'fw-best' : ''}"><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
+    ${fwBilanz(d)}
+    </section>
+    ${e.rpe?`<p>Deine Einschätzung · ${Number(e.rpe)} von 10</p>`:''}
+    ${FW.wahl?.art==='coach'?'<details class="fw-optionen"></details>':''}
+    ${fwSatzvergleich(d)}
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Fertig</button></div>
+    ${fwAbwaermen(d) ? `<div class="fw-cool"><b>${e.rpe >= 8 ? 'Du hast die Einheit als anstrengend bewertet.' : 'Zum Ausklang'}</b><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Wie fühlst du dich danach?</p></div>` : ''}
+    ${fwWoche(d)}
+    <p class="note small">${Number.isFinite(d.woche_punkte)?'Diese Woche hast du '+d.woche_punkte+' Punkte gesammelt.':''}</p>
+    <details class="fw-punktinfo"><summary>So zählen deine Punkte</summary><p>Jeder Satz bringt 5 Punkte, bis zu 24 Sätze. Dazu kommen je ein Punkt pro Cardio-Minute bis 30 Minuten und 15 Punkte für jeden neuen Bestwert.</p></details>
+    ${fwRueckblick(d.verlauf)}
+    ${fwSpitzenHtml(d)}
+    </div>`;
+  fwBinden(h);fwSatzUhrwert(h,true);
+  fwVerlaufEinrichten(h,d);
+  fwVorlieben(h);
+  void fwAbendWahl(h.querySelector('.fw-ergb'),e);
+  const awards=h.querySelector('.fw-recap .fw-emblems');
+  if(awards){
+   awards.setAttribute('aria-label','Deine Auszeichnungen');
+   awards.setAttribute('role','group');
+   h.querySelector('.fw-heute').after(awards);
+   h.querySelector('.fw-recap summary').textContent='Deine letzten 28 Tage';
+  }
+  const review=h.querySelector('.fw-optionen');
+  if(review){
+    review.querySelector('summary').textContent='Begleitung anpassen';
+    fwKurzfeedback(review,fwOffen(d)<0);
+  }
+  fwAktivenergie(h);
+  const z = h.querySelector('#fwPkt'), ziel = e.punkte || 0; if(fwRuhig()){ z.textContent = ziel; return; }
+  const t0 = performance.now(); const lauf = t => { if(!z.isConnected) return; const u = Math.min(1, (t - t0) / 900); z.textContent = Math.round(ziel * (1 - Math.pow(1 - u, 3))); if(u < 1) requestAnimationFrame(lauf); }; requestAnimationFrame(lauf);
+}
+// Nur in dieser laufenden Ansicht, ohne Speicherzugriff und ohne Messwerte.
+let fwEnergieFenster=null,fwEnergieTimer;
+function fwEnergieVergessen(){
+ clearTimeout(fwEnergieTimer);fwEnergieFenster=null;

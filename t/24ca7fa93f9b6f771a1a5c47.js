@@ -11,7 +11,18 @@
   async function accountWorkouts(plugin,options){
     const upgrade='Aktualisiere die Vereins-App, um Trainings sicher mit deinem Konto zu verbinden.';
     if(typeof plugin.accountWorkouts!=='function')throw new Error(upgrade);
-    try{return await plugin.accountWorkouts(options);}
+    const check=async()=>{
+      const {account,challenge,from,to}=options;
+      if(!account||account!==me()||!challenge||!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||
+         await rpc('p696_uhrenzugriff',{p_konto:account,p_challenge:challenge,p_von:from,p_bis:to},account)!==true||account!==me())
+        throw new Error('Der Uhrenimport braucht eine aktive Teilnahme als Erwachsener.');
+    };
+    try{
+      await check();
+      const result=await plugin.accountWorkouts(options);
+      await check();
+      return result;
+    }
     catch(e){
       if(e?.code==='UNIMPLEMENTED'||/not implemented/i.test(e?.message||''))throw new Error(upgrade);
       if(/Uhrenimport braucht Android 14/.test(e?.message||''))throw new Error('Für den Uhrenabgleich brauchst du Android 14 oder neuer. Du kannst deinen Lauf mit Handy-GPS aufzeichnen.');
@@ -21,13 +32,13 @@
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
     const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
-    if(autoWork||!plugin||!navigator.onLine||!uid||!c||!snapshot.teilnahme||!snapshot.darf||!cfg?.since)return;
+    if(snapshot?.jugendschutz||autoWork||!plugin||!navigator.onLine||!uid||!c||!snapshot.teilnahme||!snapshot.darf||!cfg?.since)return;
     const from=Math.floor(Math.max(cfg.since,Date.parse(snapshot.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(snapshot.ende))/1000);
     if(from>=to||Date.now()-(cfg.checked||0)<60000)return;
     const permitted=()=>uid===me()&&autoOption(uid,c,membership)?.since===cfg.since;
     autoWork=(async()=>{
-      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid});
+      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       const seen=new Set(cfg.seen||[]);
       const queued=new Set((await E.list(uid)).filter(x=>x.c===c&&x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
@@ -49,7 +60,7 @@
     const from=Math.floor(Math.max(Date.parse(d.start),Date.parse(membership||d.start),Date.parse(locker?.option?.seit||d.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(d.ende))/1000);
     if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)throw new Error('Im Teilnahmezeitraum liegen noch keine Trainings.');
-    const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid});
+    const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid,challenge});
     if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
     const runs=from<to?data.runs||[]:[];
     const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
@@ -278,8 +289,8 @@
       }
       if(cmd==='laufwechsel'){await open(T.state().run?.c);return;}
       if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
-      if(cmd==='beitritt'){if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
-        try{await rpc('p696_beitreten',{c:d.id,fassung:d.jugendschutz?'696-J1':'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
+      if(cmd==='beitritt'){if(d.jugendschutz)return;if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
+        try{await rpc('p696_beitreten',{c:d.id,fassung:'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
         catch(error){if(error.code==='P0696')await refresh(d.id);throw error;}tab='lauf';}
       if(cmd==='anleitung'){
         anleitungSetzen(!anleitungOffen());render();dlg.querySelector('[data-go="anleitung"]')?.focus({preventScroll:true});return;
@@ -342,7 +353,7 @@
         const plugin=T.bridge('Project696Health');
         if(!plugin||!d.teilnahme||!d.darf||!mitglied)throw new Error('Öffne die Vereins-App mit deiner aktiven Teilnahme.');
         const ende=Math.floor(jetzt/1000);
-        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid});
+        await accountWorkouts(plugin,{from:ende-1,to:ende,interactive:true,account:uid,challenge:c});
         if(seq!==openGeneration||!dlg.open||uid!==me()||d?.id!==c||d.mitglied_seit!==mitglied)return;
         localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:mitglied,since:jetzt,seen:[]}));
         msg('Uhrenabgleich eingeschaltet. Freigegebene Läufe kommen beim Öffnen des Laufclubs an.');render();return;
@@ -406,6 +417,7 @@
       }
       if(cmd==='jugendfreigabe'||cmd==='altersfreigabe'){
         const grant=extra==='ja',minor=cmd==='jugendfreigabe';
+        if(minor&&grant)return;
         sheet(grant?'Freigabe eintragen':'Freigabe widerrufen',grant?field('Referenz für den geprüften Nachweis','beleg','','text','required minlength="2" maxlength="80"'):minor?'<p>Die Teilnahme und die Challenge-Daten dieses Jugendlichen werden gelöscht.</p>':'<p>Die Altersfreigabe für diese Person wird widerrufen.</p>',
           f=>manage(cmd,{person:id,erlaubt:grant,beleg:f.beleg||'',...(minor?{fassung:'696-J1'}:{})}),grant?'Freigeben':'Widerrufen');return;
       }
@@ -500,6 +512,7 @@
     const valid=()=>generation===homeRequest&&uid===me()&&role()===requestedRole&&navigator.onLine;
     const show=x=>{
       if(uid!==me())return;
+      if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
       const banner=(manage||role()==='spieler'&&x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
@@ -593,7 +606,7 @@
       for(const sub of dlg?.querySelectorAll('dialog[open]')||[])sub.close();
       dlg?.close();dlg?.replaceChildren();d=null;week=null;locker=null;scores={};admin=null;photos={};season={};queue=[];
     }
-    if(T.state().run?.owner===uid)await T.pause('Abgemeldet. Dein Lauf ist pausiert.').catch(()=>{});
+    await T.logout(uid).catch(()=>{});
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
   window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;

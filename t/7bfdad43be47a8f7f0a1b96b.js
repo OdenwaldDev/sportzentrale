@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.338', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.339', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -875,14 +875,83 @@ function svTiles(){
 }
 
 /* ---------- Begrüßung, Aktivität, Online ---------- */
+function svHeimMotiv(hour,month,weather){
+  const abend=hour>=17||hour<5;
+  const dunkel=weather?.is_day===0||(!weather&&abend);
+  const code=weather?.weather_code;
+  if(weather?.snowfall>0||[71,73,75,77,85,86].includes(code))return dunkel?'schneenacht':'schnee';
+  if(code>=51&&code<=99)return dunkel?'regennacht':'regen';
+  if(abend)return 'abend';
+  if(dunkel)return 'nebel';
+  if(code===45||code===48)return 'nebel';
+  if(code===3)return 'wolken';
+  if(hour<11)return 'morgen';
+  return month===12||month<=2?'winter':month<=5?'fruehling':month<=8?'sommer':'herbst';
+}
+function svHeimWetter(el){
+  const state=svHeimWetter.state??={next:0};
+  const paint=()=>{
+    if(!el.isConnected)return;
+    const now=new Date(),date=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',month:'numeric',hourCycle:'h23'}).formatToParts(now);
+    const part=t=>Number(date.find(x=>x.type===t).value);
+    const w=state.data;
+    const fresh=w&&now.getTime()-w.time*1000<1800000&&now.getTime()>=w.time*1000-60000;
+    const motif=svHeimMotiv(part('hour'),part('month'),fresh?w:null);
+    if(el.dataset.heim!==motif){
+      el.dataset.heim=motif;
+      el.style.setProperty('--heim-bild','url("./partner/heim-'+motif+'.webp")');
+    }
+    const card=el.firstElementChild;
+    if(!card)return;
+    let credit=card.querySelector('.sv-wetter');
+    if(!fresh){credit?.remove();return}
+    if(!credit){
+      credit=document.createElement('a');credit.className='sv-wetter';
+      credit.href='https://open-meteo.com/';credit.rel='noopener noreferrer';credit.target='_blank';
+      credit.textContent='Open-Meteo';card.append(credit);
+    }
+    credit.title='Mörlenbach · '+new Date(w.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
+  };
+  paint();
+  if(!state.timer){
+    const refresh=()=>{
+      if(document.hidden||!document.getElementById('svHello')||typeof SVU==='undefined'||!SVU?.id)return;
+      const node=document.getElementById('svHello');
+      const now=new Date(),date=now.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
+      const hour=Number(now.toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).slice(0,2));
+      const title=node.querySelector('h2')?.firstChild,day=node.querySelector('.hello-d');
+      const greeting=(hour<5||hour>=17?'Guten Abend':hour<11?'Guten Morgen':'Hallo')+', ';
+      if(title?.nodeType===3&&title.data!==greeting)title.data=greeting;
+      if(day&&!day.textContent.startsWith(date))day.textContent=date+day.textContent.slice(day.textContent.split(' · ')[0].length);
+      svHeimWetter(node);
+    };
+    state.timer=setInterval(refresh,60000);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pageshow',refresh);
+    window.addEventListener('online',()=>{state.next=0;refresh()});
+  }
+  if(document.hidden||state.pending||Date.now()<state.next||navigator.onLine===false)return;
+  state.next=Date.now()+300000;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+  state.pending=true;
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=49.60&longitude=8.74&current=weather_code,is_day,snowfall&timeformat=unixtime',{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal})
+    .then(r=>r.ok?r.json():null).then(result=>{
+      const w=result?.current;
+      if(!Number.isSafeInteger(w?.time)||!Number.isInteger(w.weather_code)||w.weather_code<0||w.weather_code>99||
+        ![0,1].includes(w.is_day)||!Number.isFinite(w.snowfall)||w.snowfall<0||w.time*1000<Date.now()-1800000||w.time*1000>Date.now()+60000)return;
+      state.data=w;state.next=Math.min(Date.now()+900000,w.time*1000+1800000);
+      paint();
+    }).catch(()=>{}).finally(()=>{clearTimeout(timeout);state.pending=false});
+}
 function svHello(){
   const el=document.getElementById('svHello'); if(!el)return;
-  const h=new Date().getHours(), g=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
-  const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const h=Number(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).find(p=>p.type==='hour').value), g=h<5?'Guten Abend':h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
+  const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
   const st=(typeof DATA!=='undefined'&&DATA.updated)?' · Daten vom '+new Date(DATA.updated).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
   const helloHtml=`<div><h2>${g}, <span>${svEsc(svFirst(SVU.name)||'Coach')}</span></h2><p><span class="hello-d">${svEsc(d+st)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
     <div class="online" id="svOnline2"></div>`;
   if(el.__svHello!==helloHtml||!el.querySelector("#svOnline2")){el.innerHTML=helloHtml;el.__svHello=helloHtml;}
+  if(typeof svHeimWetter==='function')svHeimWetter(el);
   svOnlineRender();
 }
 const SV_FIELD={k:'Kontaktdaten',n:'Notiz',w:'Wechselchance',s:'Status',lc:'Kontakt',pl:'Zuständigkeit',rl:'Rolle',tp:'Zielposition',f:'Merkliste',mv:'MVP von Hand',mvd:'MVP von Hand',c:'Kontakt-Status',x:'Ex-Spieler',px:'Pipeline',u:'Wiedervorlage'};

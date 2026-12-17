@@ -701,10 +701,30 @@ function jkAnwenden(){ if(!jkIstKind()) return;
 if(typeof hzSicht === 'function'){ const _hz149 = hzSicht; hzSicht = function(){ return jkIstKind() ? 'jugendkind' : _hz149.apply(this, arguments); }; }
 jkAnwenden();
 
-async function jkLaden(neu){ if(JK.laeuft) return JK.laeuft; if(JK.d && !neu && Date.now() - JK.am < 60000) return JK.d;
-  JK.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('jugend_mein_team'); if(error) throw error; JK.d = data || { ok:false }; }
-    catch(e){ JK.d = JK.d || { ok:false, grund:'fehler' }; } JK.am = Date.now(); JK.laeuft = null; return JK.d; })();
-  return JK.laeuft; }
+if(typeof SVB!=='undefined')SVB.sb?.auth?.onAuthStateChange?.((event,session)=>{
+  const id=session?.user?.id;
+  if(event==='SIGNED_OUT'||(id&&JK.standUid!==id)){JK.stand={};JK.standAm={};JK.standUid=null}
+  if(event!=='SIGNED_OUT'&&(!id||!JK.uid||JK.uid===id))return;
+  JK.uid=null;JK.d=null;JK.am=0;JK.laeuft=null;
+  const home=document.getElementById('jkHome');
+  home?.querySelector('.jk-bewegung')?.jkVerbergen?.();
+  home?.remove();
+});
+async function jkLaden(neu){
+  const uid=SVU?.id;
+  if(!uid)return {ok:false,grund:'fehler'};
+  if(JK.uid!==uid){JK.uid=uid;JK.d=null;JK.laeuft=null;document.getElementById('jkHome')?.remove()}
+  if(JK.laeuft)return JK.laeuft;
+  if(JK.d&&!neu&&Date.now()-JK.am<60000)return JK.d;
+  const job=Promise.resolve().then(async()=>{
+    let result;
+    try{const r=await SVB.sb.rpc('jugend_mein_team');if(r.error)throw r.error;result=r.data||{ok:false}}
+    catch{result={ok:false,grund:'fehler'}}
+    if(JK.laeuft!==job||SVU?.id!==uid)return {ok:false,grund:'fehler'};
+    JK.d=result;JK.am=Date.now();JK.laeuft=null;return result;
+  });
+  JK.laeuft=job;return job;
+}
 
 function jkTerminHtml(t, kurz){
   const was = (JK_ART[t.art] || 'Termin') + (t.gegner ? (t.heim === false ? ' bei ' : ' gegen ') + t.gegner : t.titel ? ': ' + t.titel : '');
@@ -735,7 +755,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   const T = (d.termine || []).filter(t => !t.abgesagt).slice(0, 3);
   k.innerHTML = `<h3>Hallo ${jkE(d.vorname)}, ${jkE(d.mannschaft && d.mannschaft.name)}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an. Dein Trainer trägt die nächsten ein.</p>'}
     ${(d.termine || []).length > 3 ? '<button type="button" class="btn sm ghost" id="jkAlle">Alle Termine</button>' : ''}`;
-  jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+  jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
   let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
   if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }

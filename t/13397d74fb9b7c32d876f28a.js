@@ -1,74 +1,647 @@
-if(typeof mt100Oeffnen === 'function'){ const _mo149 = mt100Oeffnen; mt100Oeffnen = async function(){ if(!jkIstKind()) return _mo149.apply(this, arguments); jkSeite(); await jkLaden(true); jkSeite(); }; }
-if(typeof svCockpit === 'function'){ const _ck149 = svCockpit; svCockpit = function(){ const r = _ck149.apply(this, arguments); try{ if(jkIstKind()){ jkKarte(); jkLaden().then(jkKarte); } }catch(e){} return r; }; }
+ case 33:
+  marks=field(98,11,104,39);
+  path=l===1?'M56 159 L150 30':'M150 159 L150 30';
+  if(l===1)alt='M244 159 L150 30';
+  if(l===2){marks+=field(183,76,68,34);alt='M150 159 L217 93'}
+  label=l===2?'Lang und kurz im Wechsel':l?'Zwei Winkel auf dasselbe Feld':'In das entfernte Feld passen';break;
+ case 44:
+  marks=cone(97,88)+cone(203,88);
+  path='M150 146 H97 A58 58 0 0 1 97 30 H203 A58 58 0 0 1 203 146 Z';
+  if(l===2)alt='M150 146 H203 A58 58 0 0 0 203 30 H97 A58 58 0 0 0 97 146 Z';
+  label=l===2?'Richtung und Fuß wechseln':'Locker um beide Marken';break;
+ case 7:
+  marks=[44,89,134].map(y=>cone(150,y)).join('');
+  path='M150 167 C216 136 208 117 150 111 S90 71 150 66 S210 32 150 14';
+  label='Im Slalom um drei Markierungen';break;
+ case 2:case 9:case 40:
+  marks=cone(92,43)+cone(208,43);
+  path=w!==2&&l?'M123 160 Q169 159 181 132 L143 15':'M150 160 L150 15';
+  label=w!==2&&l?'Seitlich vorlegen und durch das Tor spielen':'Durch das Hütchentor spielen';break;
+ case 8:
+  marks=cone(150,94)+(l===2?cone(169,30)+cone(251,30):'');
+  path='M150 162 Q150 126 186 112 T210 13';
+  if(l)alt='M150 162 Q150 126 114 112 T90 13';
+  if(l===2)marks+=cone(49,30)+cone(131,30);
+  label=l?'Abwechselnd rechts und links vorbei':'Links antäuschen, rechts vorbei';break;
+ case 22:
+  marks=field(139,16,22,22);path='M80 159 L150 27';
+  if(l)alt='M220 159 L150 27';
+  label=l?'Zwei Winkel, ein Ziel':'Flach zur Zielmarkierung';break;
+ case 23:
+  marks=l?field(125,20,50,42):field(91,13,118,65);
+  path='M150 162 L150 41';if(l===2)alt='M104 108 L150 41';
+  label='Der Ball bleibt im Feld liegen';break;
+ case 27:case 42:
+  marks='<path d="M56 19H244" stroke="#dadfd4" stroke-width="9"/>';
+  path='M94 158 L150 33 L206 158';label='Pass an die Wand und Rückweg';break;
+ case 38:case 50:
+  marks=field(44,14,61,36)+field(195,14,61,36);
+  if(w===50)marks+='<path d="M39 52V9H261V52" fill="none" stroke="white" stroke-width="3"/>';
+  path='M150 158 L74 33';if(l)alt='M150 158 L226 33';
+  label=l?'Im Wechsel links und rechts':'Beispiel für die linke Seite';break;
+ case 46:
+  marks=[27,90,153].map(y=>cone(100,y)+cone(200,y)).join('')+(l===2?field(107,9,86,40):'');
+  path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
+ default:return '';
+ }
+ return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+  ([1,12,21,31,45,47].includes(w)?'':'<path d="M10 0V180M290 0V180M10 90H290" stroke="#ffffff" opacity=".18"/>')+marks+
+  [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
+  '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
+  ([12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen">'+
+   ['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug'].map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
+  '<button type="button" data-playweg>Ballweg abspielen</button></details>';
+}
+function svWegStart(root){
+ const box=root.querySelector('.sj-weg');if(!box)return;
+ const play=box.querySelector('[data-playweg]'),ball=box.querySelector('[data-ball]'),paths=[...box.querySelectorAll('[data-route]')];
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ let frame=0,index=0,step=0,offset=0;
+ const contacts=[...box.querySelectorAll('[data-kontakt]')];
+ const fractions=Array.from({length:9},(_,i)=>i/8);
+ if(contacts.length){
+  // Die Teilstrecken enden exakt am Aufsprung und am Fuß.
+  const path=paths[0],parts=path.getAttribute('d').split(' Q'),probe=path.cloneNode(false);
+  const at=n=>{
+   probe.setAttribute('d',parts.slice(0,n+1).join(' Q'));
+   return probe.getTotalLength()/path.getTotalLength();
+  };
+  const a=at(1),b=at(2);
+  fractions.splice(0,9,0,a/2,a,(a+b)/2,b,b+(1-b)/4,(1+b)/2,b+3*(1-b)/4,1);
+ }
+ function select(n){contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String([2,4,8][i]===n)))}
+ contacts.forEach((b,i)=>b.onclick=e=>{
+  e.stopPropagation();offset=0;stop();step=[2,4,8][i];move(fractions[step]);select(step);
+ });
+ function move(fraction){
+  const route=paths[index],p=route.getPointAtLength(fraction*route.getTotalLength());
+  ball.setAttribute('transform','translate('+p.x+' '+p.y+')');
+ }
+ function stop(){
+  cancelAnimationFrame(frame);frame=0;
+  play.textContent=motion.matches?'Nächste Position':offset?'Fortsetzen':'Ballweg abspielen';
+ }
+ function reset(){offset=0;stop();index=step=0;select(0);if(box.open)move(0)}
+ box.ontoggle=reset;reset();
+ play.onclick=e=>{
+  e.stopPropagation();
+  if(frame){stop();return}
+  if(motion.matches){
+   if(step===8){index=(index+1)%paths.length;step=0}else step++;
+   move(fractions[step]);select(step);return;
+  }
+  select(0);step=0;play.textContent='Anhalten';
+  const start=performance.now()-offset;
+  function tick(now){
+   if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}
+   offset=Math.max(0,now-start);const elapsed=offset/2800;
+   index=Math.min(paths.length-1,Math.floor(elapsed));move(Math.min(1,(elapsed-index)*1.12));
+   if(elapsed>=paths.length){offset=0;stop()}else frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+ };
+}
+function svWochenplan(host,art){
+ const [year,week]=svPlanWoche(), box=document.createElement('details');
+ const uid=typeof SVU!=='undefined'&&SVU?.id,key=uid?'sv:technik:'+uid+':'+art+':'+year:null;
+ let saved={},persist=false,legacy=false,active=Math.min(week,52),level=0,allowed=false,error='';
+ try{if(key&&localStorage.getItem(key)){const obj=JSON.parse(localStorage.getItem(key));if(obj&&typeof obj==='object'&&!Array.isArray(obj)){saved=obj;persist=obj.version===2;legacy=!persist}}}catch{}
+ const months=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+ const ends=[5,9,14,18,22,27,31,35,40,44,48,52];
+ const month=w=>ends.findIndex(x=>w<=x);
+ const done=w=>[1,2,3].includes(saved[w])?saved[w]:0;
+ function journal(record,season){
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+  const dates=new Map();
+  for(let w=1;w<=52;w++){
+   if(![1,2,3].includes(record[w]))continue;
+   for(let i=1;i<=record[w];i++){
+    const first=record['d'+w+'_'+i],extra=record['ueb'+w+'_'+i];
+    for(const d of new Set([first,...(Array.isArray(extra)?extra:[])])){
+    if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>today)continue;
+    const time=new Date(d+'T12:00:00Z');
+    if(!Number.isFinite(+time)||time.toISOString().slice(0,10)!==d)continue;
+    // Already a Berlin calendar date. The Thursday sets its ISO year.
+    time.setUTCDate(time.getUTCDate()+4-(time.getUTCDay()||7));
+    if(time.getUTCFullYear()!==Number(season))continue;
+    if(!dates.has(d))dates.set(d,[]);
+    dates.get(d).push([w,i,d!==first]);
+    }
+   }
+  }
+  const groups=new Map();
+  for(const date of [...dates.keys()].sort().reverse()){
+   const m=date.slice(0,7);
+   if(!groups.has(m))groups.set(m,[]);
+   groups.get(m).push(date);
+  }
+  if(!groups.size)return {dates,html:''};
+  const max=Math.max(...Array.from(groups.values(),g=>g.length));
+  const html='<section class="sj-log"><h4>Deine Übungstage</h4><small>Nur datierte Einträge. Jeder Tag zählt einmal.</small>'+
+   Array.from(groups,([m,days])=>'<details><summary><span>'+months[Number(m.slice(5))-1]+' '+m.slice(0,4)+'</span><b>'+days.length+(days.length===1?' Tag':' Tage')+'</b><i aria-hidden="true" style="width:'+100*days.length/max+'%"></i></summary>'+
+    days.map(d=>'<div><b>'+d.slice(8)+'.'+d.slice(5,7)+'.</b><ul>'+dates.get(d).map(([w,i,again])=>'<li>'+svVereinsAufgabe(w)+' · Stufe '+i+(again?' · Wiederholt':'')+'</li>').join('')+'</ul></div>').join('')+'</details>').join('')+'</section>';
+  return {dates,html};
+ }
+ function historyView(){
+  if(!key||SVU?.id!==uid)return '';
+  try{
+   const prefix=key.slice(0,-4),years=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&/^[0-9]{4}$/.test(k.slice(prefix.length))&&Number(k.slice(-4))<year).sort().reverse();
+   return years.map(k=>{
+    const y=k.slice(-4);
+    let old;
+    try{old=JSON.parse(localStorage.getItem(k))}catch{}
+    const erase='<button data-erase="'+y+'">Jahr '+y+' löschen</button>';
+    if(!old||typeof old!=='object'||Array.isArray(old))return '<details><summary>'+y+' · Nicht lesbar</summary>'+erase+'</details>';
+    const weeks=SV_WOCHEN.map((_,i)=>i+1).filter(w=>[1,2,3].includes(old[w]));
+    const full=weeks.filter(w=>old[w]===3).length;
+    const again=weeks.filter(w=>merkstufe(old,w)>0);
+    const stamp=w=>Number.isSafeInteger(old['t'+w])&&old['t'+w]>0&&old['t'+w]<=Date.now()?old['t'+w]:0;
+    const list=weeks.sort((a,b)=>Number(again.includes(b))-Number(again.includes(a))||stamp(b)-stamp(a)||b-a).map(w=>{
+     const stage=merkstufe(old,w)||Math.min(3,old[w]+1);
+     return '<button data-archiv="'+w+'" data-stufe="'+stage+'"><span>'+svVereinsAufgabe(w)+'</span><small>KW '+w+' · Stufe '+old[w]+' geschafft</small><small>'+(done(w)?'Aktuellen Stand öffnen':again.includes(w)||old[w]===3?'Stufe '+stage+' wiederholen':'Weiter mit Stufe '+stage)+' ›</small></button>';
+    }).join('');
+    return '<details class="sj-archiv"><summary>'+y+' · '+weeks.length+' von 52 Wochen</summary>'+
+      '<div class="sj-stat"><div><strong>'+weeks.length+'</strong>Aufgaben</div><div><strong>'+full+'</strong>Stufe 3</div><div><strong>'+again.length+'</strong>Vorgemerkt</div></div>'+
+      journal(old,y).html+'<p>Öffne eine Aufgabe im aktuellen Jahr. Dein bisheriger Stand bleibt im Archiv. Erst wenn du eine Stufe abhakst, zählt sie für '+year+'.</p>'+list+erase+'</details>';
+   }).join('');
+  }catch{return ''}
+ }
+ function merkstufe(record,w){
+  const max=record[w],target=record['r'+w];
+  if(![1,2,3].includes(max))return 0;
+  if(target===true)return max;
+  return Number.isInteger(target)&&target>=1&&target<=max?target:0;
+ }
+ const repeat=w=>merkstufe(saved,w)>0;
+ const einstieg=w=>repeat(w)?merkstufe(saved,w)-1:Math.min(2,done(w));
+ const choose=w=>{active=w;level=einstieg(w)};
+ function aufgabenVerlauf(log){
+  if(!done(active))return '';
+  const stages=[[],[],[]],days=new Set();
+  for(const date of [...log.dates.keys()].sort()){
+   for(const [w,i] of log.dates.get(date)){
+    if(w!==active)continue;
+    stages[i-1].push(date);days.add(date);
+   }
+  }
+  const short=d=>d.split('-').reverse().join('.');
+  return '<details class="sj-etappen"><summary>Dein Weg · '+(days.size?days.size+(days.size===1?' Übungstag':' Übungstage'):'Stufe '+done(active))+'</summary>'+
+   stages.map((dates,i)=>{
+    const text=dates.length?(dates.length===1?'Geübt am '+short(dates[0]):dates.length+' Tage · zuletzt '+short(dates.at(-1))):i+1===done(active)?'Abgehakt, Datum fehlt':'Kein eigener Eintrag';
+    return '<button data-etappe="'+i+'" aria-pressed="'+(level===i)+'"><span>Stufe '+(i+1)+'</span><small>'+text+'</small></button>';
+   }).join('')+'</details>';
+ }
+ function weiter(log){
+  const weeks=SV_WOCHEN.map((_,i)=>i+1).filter(done);
+  const latest=new Map();
+  for(const date of [...log.dates.keys()].sort()){
+   for(const [w] of log.dates.get(date))latest.set(w,date);
+  }
+  const time=w=>Number.isSafeInteger(saved['t'+w])&&saved['t'+w]>0&&saved['t'+w]<=Date.now()?saved['t'+w]:0;
+  const order=weeks.slice().sort((a,b)=>(latest.get(b)||'').localeCompare(latest.get(a)||'')||time(b)-time(a));
+  const again=order.filter(repeat);
+  return {weeks,again,recent:order,next:again[0]||order.find(w=>done(w)<3)};
+ }
+ function progress(log,{weeks,again,recent,next}){
+  if(!weeks.length)return '';
+  const full=weeks.filter(w=>done(w)===3).length;
+  const days=log.dates;
+  const others=[...new Set([...again,...recent,...weeks])].filter(w=>w!==next);
+  const recentDays=[...days.keys()].sort().reverse().slice(0,7);
+  const last=new Map();
+  for(const date of [...days.keys()].sort()){
+   for(const [w,stage] of days.get(date))last.set(w,{w,stage,date});
+  }
+  // Orientierung im eigenen Journal, kein Belastungsziel.
+  const cutoff=Date.parse(todayKey())-14*86400000;
+  const revisit=again.length?null:[...last.values()].filter(x=>Date.parse(x.date)<=cutoff)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.w-b.w)[0];
+  const reminder=revisit?'<section class="sj-revisit"><h4>Mal wieder ansehen?</h4><button type="button" data-revisit="'+revisit.w+'" data-stage="'+revisit.stage+'"><strong>'+svVereinsAufgabe(revisit.w)+'</strong><small>Stufe '+revisit.stage+' · Zuletzt geübt am '+revisit.date.split('-').reverse().join('.')+'</small></button></section>':'';
+  const jump=w=>'<button data-jump="'+w+'"><span>'+svVereinsAufgabe(w)+'</span><small>'+(repeat(w)?'Wiederholen':done(w)===3?'Geschafft':'Weiter mit')+' · Stufe '+(einstieg(w)+1)+' ›</small></button>';
+  const badges=[['Erster Kontakt',weeks.length,1,'Aufgabe'],['Drangeblieben',days.size,3,'verschiedene Tage'],['Feinschliff',full,5,'Aufgaben auf Stufe 3']];
+  return `<details class="sj-progress"><summary>Meine Entwicklung</summary>
+   ${next?'<p>'+(again.length?'Zur Wiederholung vorgemerkt':'Hier kannst du anknüpfen')+'</p>'+jump(next):''}
+   <div class="sj-stat"><div><strong>${weeks.length}</strong>${weeks.length===1?'Aufgabe':'Aufgaben'}</div><div><strong>${full}</strong>Stufe 3</div><div><strong>${again.length}</strong>Vorgemerkt</div></div>
+   ${reminder}
+   <h4>Meine Abzeichen</h4>
+   ${badges.map(([name,value,target,label],i)=>`<div class="sj-medal ${value>=target?'earned':''}"><div><b>${name}</b><small>${value>=target?'Erreicht · ':''}${Math.min(value,target)} / ${target} · ${label}</small></div></div>`).join('')}
+   <p>Es zählen deine eigenen Einträge. Pausen kosten dich nichts.</p>
+   ${recentDays.length?'<h4>Zuletzt abgehakt</h4><div class="sj-dates">'+recentDays.map(d=>'<time datetime="'+d+'">'+d.slice(8)+'.'+d.slice(5,7)+'.</time>').join('')+'</div>':''}
+   ${log.html}
+   ${others.length?'<h4>Weitere Aufgaben</h4>'+others.map(jump).join(''):''}</details>`;
+ }
+ choose(active);
+ box.className='sv-jahr';
+ box.innerHTML='<summary>Mein Technikjahr <span></span></summary><div></div>';
+ host.append(box);
+ const body=box.querySelector('div');
+ let goal=null;
+ function showGoal(){
+  body.querySelector('.sj-ziel')?.remove();
+  if(!goal||goal.kw!==active||!box.open||uid!==SVU?.id){goal=null;return}
+  const title=body.querySelector('.sj-title');if(!title)return;
+  const panel=document.createElement('aside'),label=document.createElement('small'),text=document.createElement('p'),back=document.createElement('button');
+  panel.className='sj-ziel';label.textContent='Dein Ziel vom Trainerteam';
+  text.textContent=goal.text;back.type='button';back.textContent='Zurück zu meinen Lernzetteln';
+  back.onclick=ev=>{
+   ev.stopPropagation();
+   if(goal&&uid===SVU?.id&&panel.isConnected)goal.back();
+  };
+  const reflection=document.createElement('details');
+  reflection.className='sj-selbst';
+  reflection.innerHTML='<summary>Wie klappt dein Ziel?</summary><label>Meine Einschätzung<select autocomplete="off">'+
+   '<option value="">Auswählen</option><option value="hilfe">Ich brauche noch Hilfe</option>'+
+   '<option value="solo">Allein klappt es</option><option value="team">Auch im Spiel klappt es</option></select></label>'+
+   '<p role="status"></p><small>Nur für dich. Beim Verlassen der Aufgabe wird die Auswahl gelöscht.</small>';
+  const hints=art==='a'?{
+   hilfe:'Wo wird es schwierig? Bitte deinen Trainer, genau diese Szene mit dir durchzugehen.',
+   solo:'Such im nächsten Trainingsspiel eine passende Situation. Was verändert sich, wenn ein Gegner Druck macht?',
+   team:'Erinnere dich an die Szene. Welche andere Lösung hattest du und warum hast du dich so entschieden?'
+  }:{
+   hilfe:'Zeig deinem Trainer, an welcher Stelle du hängen bleibst. Lass dir diesen Schritt vormachen.',
+   solo:'Probier es im nächsten Trainingsspiel. Woran merkst du, dass der Moment dafür passt?',
+   team:'Was hat dir in der Szene geholfen? Nimm dir genau das für das nächste Spiel vor.'
+  };
+  const pick=reflection.querySelector('select'),reply=reflection.querySelector('[role=status]'),current=goal;
+  const update=()=>{reply.textContent=hints[pick.value]||'';reply.hidden=!reply.textContent};
+  reflection.open=!!goal.open;pick.value=goal.choice||'';update();
+  reflection.ontoggle=()=>{if(current===goal&&panel.isConnected)current.open=reflection.open};
+  pick.onchange=e=>{
+   e.stopPropagation();
+   if(current!==goal||!panel.isConnected||uid!==SVU?.id)return;
+   current.choice=pick.value;current.open=reflection.open;update();
+  };
+  panel.append(label,text,reflection,back);title.after(panel);
+ }
+ box.addEventListener('sv-ziel',ev=>{
+  const target=ev.detail;
+  if(!['a','b'].includes(art)||!uid||uid!==SVU?.id||!box.open||target?.kw!==active||typeof target.text!=='string'||typeof target.back!=='function')return;
+  goal={kw:target.kw,text:target.text,back:target.back};showGoal();
+ });
+ function write(){
+  try{if(!key||SVU?.id!==uid)throw Error();if(persist)localStorage.setItem(key,JSON.stringify({...saved,version:2}));else localStorage.removeItem(key);error=''}
+  catch{error='Speichern nicht möglich. Prüfe deinen Browserspeicher.';return false}return true;
+ }
+ function lernstand(){
+  if(!['a','b'].includes(art)||!uid||uid!==SVU?.id||!box.isConnected)return;
+  const slots=host.querySelectorAll('.jk-uebstand');
+  if(!slots.length)return;
+  const byWeek=new Map();
+  for(const [date,entries] of [...journal(saved,year).dates].sort(([a],[b])=>b.localeCompare(a))){
+   for(const [w,stage] of entries){
+    if(!byWeek.has(w))byWeek.set(w,new Map());
+    const days=byWeek.get(w);
+    if(!days.has(date))days.set(date,[]);
+    days.get(date).push(stage);
+   }
+  }
+  for(const slot of slots){
+   const w=Number(slot.dataset.kw),n=done(w);
+   slot.replaceChildren();
+   if(!Number.isInteger(w)||w<1||w>52)continue;
+   const title=document.createElement('strong'),track=document.createElement('div'),detail=document.createElement('small');
+   title.textContent=n?'Technikjahr '+year+' · Stufe '+n+' von 3':'Einstieg · '+svVereinsAufgabe(w);
+   track.setAttribute('aria-hidden','true');
+   for(let i=0;i<3;i++){
+    const bar=document.createElement('i');if(i<n)bar.className='geschafft';track.append(bar);
+   }
+   const next=repeat(w)?'Stufe '+merkstufe(saved,w)+' zum Wiederholen gemerkt':n<3?'Als Nächstes Stufe '+(n+1):art==='a'?'Wann hat das im Spiel geklappt?':'Was fällt dir jetzt leichter?';
+   detail.textContent=next+' · '+(persist&&!error?'Nur auf diesem Gerät':'Nur in dieser Ansicht');
+   const preview=document.createElement('details'),head=document.createElement('summary'),task=document.createElement('p'),focus=document.createElement('small');
+   const start=einstieg(w);
+   preview.className='jk-vorschau';
+   head.textContent='Vorschau · Stufe '+(start+1);
+   task.className='sj-auftrag';
+   const steps=SV_WOCHEN[w-1].slice(3);
+   if(start){
+    const label=document.createElement('span'),extra=document.createElement('strong');
+    label.textContent='Neu in Stufe '+(start+1);
+    extra.textContent=steps[start];
+    task.append(steps.slice(0,start).join(' '),label,extra);
+   }else task.textContent=steps[0];
+   focus.textContent=(art==='a'?'Dein Spielblick · ':'Achte darauf · ')+SV_TECHNIKBLICK[w-1];
+   preview.append(head,task,focus);
+   const days=byWeek.get(w);
+   if(n&&days?.size){
+    const history=document.createElement('section'),heading=document.createElement('strong');
+    history.className='jk-uebwege';
+    heading.textContent=days.size===1?'An einem Tag geübt':'An '+days.size+' Tagen geübt';
+    history.append(heading);
+    for(const [date,steps] of [...days].slice(0,3)){
+     const line=document.createElement('div'),day=document.createElement('time'),stages=document.createElement('span');
+     day.dateTime=date;day.textContent=date.split('-').reverse().join('.');
+     stages.textContent=(steps.length===1?'Stufe ':'Stufen ')+steps.join(', ');
+     line.append(day,stages);history.append(line);
+    }
+    preview.append(history);
+   }
+   slot.append(title);
+   if(n)slot.append(track,detail);
+   slot.append(preview);
+  }
+ }
+ box.addEventListener('sv-lernstand',lernstand);
+ const todayKey=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const practiceKey=()=>'ueb'+active+'_'+(level+1);
+ const practiced=()=>Array.isArray(saved[practiceKey()])?saved[practiceKey()]:[];
+ const canPractice=()=>allowed&&done(active)>=level+1&&saved['d'+active+'_'+(level+1)]!==todayKey()&&svPlanWoche()[0]===year;
+ function draw(focus){
+  lernstand();
+  const ready=allowed&&!box.closest('#fwHub')?.querySelector(':is([data-mode=stop],[data-mode=rest])[aria-pressed=true]');
+  const count=SV_WOCHEN.filter((_,i)=>done(i+1)).length;
+  box.querySelector('span').textContent=count+' / 52';
+  const [title,video,page,...steps]=SV_WOCHEN[active-1],m=month(active);
+  const alt=[3,5,11,17,19,20,24,25,28,29,30,31,34,35,36,37,41,44,48,51,52].includes(active);
+  const special=svVereinsAufgabe(active),log=journal(saved,year);
+  const stand=weiter(log),w=stand.next;
+  const resume=ready&&w&&w!==active&&active===Math.min(week,52);
+  body.innerHTML=`${resume?`<button type="button" class="sj-resume" data-resume="${w}"><small>${repeat(w)?'Wiederholen':'Weitermachen'} · KW ${w} · Stufe ${einstieg(w)+1}</small><strong>${svVereinsAufgabe(w)||SV_WOCHEN[w-1][0]}</strong></button>`:''}<div class="sj-nav"><select aria-label="Monat">${months.map((n,i)=>'<option '+(i===m?'selected':'')+' value="'+i+'">'+n+'</option>').join('')}</select><button data-now>Diese Woche</button></div>
+  ${week===53?'<p>KW 53 ist deine freie Wiederholungswoche.</p>':''}
+  <div class="sj-weeks">${SV_WOCHEN.map((_,i)=>month(i+1)===m?'<button data-w="'+(i+1)+'" aria-label="Woche '+(i+1)+(done(i+1)?', Stufe '+done(i+1)+' geschafft':'')+'" aria-pressed="'+(i+1===active)+'">'+(i+1)+(done(i+1)?' ✓':'')+'</button>':'').join('')}</div>
+  <article><div class="sj-title"><small>KW ${active} · ${art==='a'?'U19':art==='b'?'U17':'Senioren'} · ${year}</small><h3>${special||title}</h3></div>
+  <div class="sj-band" aria-hidden="true">${SV_WOCHEN.map((_,i)=>'<i class="'+(done(i+1)?'done ':'')+(i+1===active?'now':'')+'"></i>').join('')}</div>
+  <div class="sj-steps">${steps.map((_,i)=>'<button data-l="'+i+'" aria-pressed="'+(i===level)+'">Stufe '+(i+1)+'</button>').join('')}</div>
+  ${active===7?'<img class="sj-aufbau" src="fitness/slalom.webp" alt="Start mit Ball links vor drei Markierungen in einer Reihe. Lass zwischen den Markierungen viel Platz.">':''}
+  <p class="sj-auftrag" aria-live="polite" aria-atomic="true">${level?steps.slice(0,level).join(' ')+'<span>Neu in Stufe '+(level+1)+'</span><strong>'+steps[level]+'</strong>':steps[0]}</p>
+  ${active===6?'<section class="sj-rumpf" hidden></section>':''}
 
-async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) return; const vorher = jkIstKind();
-    const d = await jkLaden(true); const kind = !!(d && (d.ok || d.grund === 'kein_team'));
-    if(d && d.grund === 'fehler') return;
-    try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
-    if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
-    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
-try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
+  <div class="sj-blick"><strong>${art==='b'?'Achte darauf':art==='a'?'Dein Spielblick':'Dein Technikcheck'}</strong>
+  <p>${active===6&&level===1?'Bleibt dein Oberkörper beim Armwechsel ruhig?':active===6&&level===2?'Streckst du Arm und gegenüberliegendes Bein aus, ohne den Oberkörper zu verdrehen?':SV_TECHNIKBLICK[active-1]}</p>
+  ${ready&&done(active)===level+1&&!repeat(active)&&level<2?'<button type="button" data-preview>Stufe '+(level+2)+' ansehen</button>':''}</div>
+  ${ready&&canPractice()?'<button data-practice aria-pressed="'+practiced().includes(todayKey())+'">'+(practiced().includes(todayKey())?'Heute wiederholt · Rückgängig':'Heute wiederholt')+'</button>':''}
+  ${ready?'<button data-mark'+(done(active)>=level+1?' class="sj-undo"':'')+'>'+(done(active)===level+1?'Stufe zurücknehmen':done(active)>level+1?'Bereits geschafft':'Stufe '+(level+1)+' geschafft')+'</button>':'<p>Nur zum Anschauen. Prüfe vor dem Üben deine Tagesform und den Teamplan in „Mein Tag“.</p>'}
+  <div role="status">${done(active)?'Dein Stand · Stufe '+done(active)+' von 3':''}</div>
+  ${done(active)>=level+1?'<button data-repeat aria-pressed="'+(merkstufe(saved,active)===level+1)+'">'+(merkstufe(saved,active)===level+1?'Stufe '+(level+1)+' gemerkt · Entfernen':repeat(active)?'Stufe '+(level+1)+' statt '+merkstufe(saved,active)+' vormerken':'Stufe '+(level+1)+' zum Wiederholen vormerken')+'</button>':''}</article>
+  ${aufgabenVerlauf(log)}
+  ${progress(log,stand)}
+  <details><summary>${alt?'DFB-Original · andere Übung':'DFB-Video · '+title}</summary><p>„Ich kann …“, Seite ${page}. Unsere Stufen sind eigene Varianten. ${alt?'Das Video zeigt „'+title+'“. Es ist keine Anleitung für „'+special+'“. Anspruchsvolle Übungen nur mit Trainerteam. ':''}Erst beim Öffnen werden Daten an YouTube übertragen.</p><a target="_blank" rel="noopener noreferrer" href="https://youtu.be/${video}">Auf YouTube ansehen ↗</a></details>
+  <p>${persist?'Stufen, Zeitpunkte und Merkliste bleiben für dieses Konto auf diesem Gerät.':'Stufen, Zeitpunkte und Merkliste bleiben nur in dieser Ansicht, bis du sie auf diesem Gerät speicherst.'}</p>
+  ${key?'<button data-save>'+(persist?'Lokale Stufen löschen':'Stufen auf diesem Gerät speichern')+'</button>':''}${legacy?'<button data-clearold>Frühere lokale Stufen löschen</button>':''}${historyView()}<p role="alert">${error}</p>`;
+  body.querySelector('select').onchange=e=>{choose((ends[Number(e.target.value)-1]||0)+1);draw('select')};
+  body.querySelectorAll('button').forEach(b=>b.type='button');
+  if(done(active)>level+1&&ready)body.querySelector('[data-mark]').disabled=true;
+  if(active===6)svRumpfBilder(body.querySelector('.sj-rumpf'),level);
+  showGoal();
+  if(focus)body.querySelector(focus)?.focus({preventScroll:true});
+ }
+ body.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const x=b.dataset;
+  if(key&&uid!==SVU?.id){box.remove();return}
+  if('erase'in x&&key&&uid===SVU?.id&&/^[0-9]{4}$/.test(x.erase)&&Number(x.erase)<year){
+   if(!await svTrainingFrage('Technikjahr '+x.erase+' löschen?',[['Auf diesem Gerät','Alle Stufen und Vormerkungen dieses Jahres werden entfernt.']],'Jahr löschen')||!box.isConnected||uid!==SVU?.id)return;
+   try{localStorage.removeItem(key.slice(0,-4)+x.erase)}catch{error='Löschen nicht möglich.'}
+   draw('select');return;
+  }
+  if('archiv'in x){
+   const w=Number(x.archiv),stage=Number(x.stufe);
+   if(!Number.isInteger(w)||w<1||w>52||![1,2,3].includes(stage))return;
+   choose(w);if(!done(w))level=stage-1;
+   draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('revisit'in x){
+   const w=Number(x.revisit),stage=Number(x.stage);
+   if(!Number.isInteger(w)||w<1||w>52||![1,2,3].includes(stage)||done(w)<stage)return;
+   active=w;level=stage-1;
+   draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('jump'in x||'resume'in x){
+   if('resume'in x&&(!allowed||weiter(journal(saved,year)).next!==Number(x.resume)))return;
+   choose(Number(x.jump??x.resume));draw('[data-l="'+level+'"]');body.querySelector('article').scrollIntoView({block:'center'});return;
+  }
+  if('practice'in x&&canPractice()&&!box.closest('#fwHub')?.querySelector(':is([data-mode=stop],[data-mode=rest])[aria-pressed=true]')){
+   const date=todayKey(),k=practiceKey(),entries=new Set(practiced());
+   if(entries.has(date))entries.delete(date);else entries.add(date);
+   if(entries.size)saved[k]=[...entries];else delete saved[k];
+   if(persist)write();
+  }
+  if('repeat'in x&&done(active)>=level+1){
+   if(svPlanWoche()[0]!==year){error='Öffne das neue Technikjahr, um eine Stufe vorzumerken.';draw();return}
+   if(merkstufe(saved,active)===level+1)delete saved['r'+active];
+   else saved['r'+active]=level+1;
+   if(persist)write();
+  }
+  if('now'in x)choose(Math.min(week,52));
+  if('w'in x)choose(+x.w);
+  if('preview'in x&&level<2&&done(active)===level+1){
+   level++;draw('[data-l="'+level+'"]');body.querySelector('.sj-steps').scrollIntoView({block:'center'});return;
+  }
+  if('etappe'in x){
+   level=+x.etappe;
+   draw('[data-l="'+level+'"]');
+   body.querySelector('.sj-steps').scrollIntoView({block:'start'});
+   return;
+  }
+  if('l'in x)level=+x.l;
+  if('mark'in x&&allowed&&done(active)<=level+1){
+   const undo=done(active)===level+1;
+   if(svPlanWoche()[0]!==year){
+    error='Das neue Technikjahr hat begonnen. Öffne den Bereich erneut, bevor du eine Stufe speicherst.';
+    draw();return;
+   }
+   if(undo&&practiced().length&&(!await svTrainingFrage('Stufe zurücknehmen?',[['Wiederholungen','Auch die Übungstage für diese Stufe werden entfernt.']],'Stufe zurücknehmen')||!b.isConnected||uid!==SVU?.id))return;
+   const prior='vor'+active+'_'+(level+1),time='t'+active,reminder='r'+active;
+   const previous=saved[prior];
+   if(!undo)saved[prior]={stage:done(active),time:saved[time],repeat:saved[reminder]||false};
+   // Older versions only recorded the dates of explicitly completed stages.
+   const dated=[2,1].find(i=>i<=level&&typeof saved['d'+active+'_'+i]==='string')||0;
+   const restore=Number.isInteger(previous?.stage)&&previous.stage>=0&&previous.stage<=level?previous.stage:dated;
+   saved[active]=undo?restore:level+1;
+   const stamp='d'+active+'_'+(level+1);
+   delete saved[reminder];
+   if(undo){
+    delete saved[practiceKey()];delete saved[stamp];delete saved[prior];delete saved[time];
+    if(restore&&Number.isSafeInteger(previous?.time))saved[time]=previous.time;
+    if(restore&&(previous?.repeat===true||Number.isInteger(previous?.repeat)&&previous.repeat>0&&previous.repeat<=restore))saved[reminder]=previous.repeat;
+    if(!restore)delete saved[active];
+   }
+   else{saved['t'+active]=Date.now();saved[stamp]=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})}
+   if(persist)write()
+  }
+  if('clearold'in x&&legacy&&await svTrainingFrage('Frühere Stufen löschen?',[],'Stufen löschen')&&box.isConnected&&write()){saved={};legacy=false}
+  if('save'in x){
+   if(persist&&(!await svTrainingFrage('Technikjahr '+year+' löschen?',[['Auf diesem Gerät','Stufen, Zeitpunkte und Vormerkungen dieses Jahres werden entfernt.']],'Jahr löschen')||!box.isConnected||uid!==SVU?.id))return;
+   persist=!persist;if(!write())persist=!persist;else{legacy=false;if(!persist)saved={}}
+  }
+  draw('[data-'+Object.keys(x)[0]+'="'+Object.values(x)[0]+'"]');
+ };
+ box.addEventListener('sv-aufgabe',e=>{
+  if(!Number.isInteger(e.detail)||e.detail<1||e.detail>52||!uid||uid!==SVU?.id)return;
+  goal=null;choose(e.detail);
+  if(box.open){draw();showTask()}else{box.addEventListener('toggle',showTask,{once:true});box.open=true}
+  function showTask(){
+   if(!box.open||!box.isConnected)return;
+   body.querySelector('[data-l][aria-pressed=true]')?.focus({preventScroll:true});
+   body.querySelector('article')?.scrollIntoView({block:'center'});
+  }
+ });
+ box.addEventListener('sv-mode',()=>{if(box.open)draw()});
+ box.ontoggle=()=>{if(box.open)draw();else{goal=null;showGoal()}};
+ box.querySelector('span').textContent=SV_WOCHEN.filter((_,i)=>done(i+1)).length+' / 52';
+ return ok=>{allowed=ok;if(box.open)draw()};
+}
 
-/* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */
-const jkJugend = m => !!m && !['h1', 'h2'].includes(m);
-async function jkStand(m, neu){ if(!jkJugend(m)) return {}; if(JK.stand[m] && !neu && Date.now() - (JK.standAm[m] || 0) < 30000) return JK.stand[m];
-  try{ const { data, error } = await SVB.sb.rpc('jugend_einladungen_stand', { p_m:m }); if(error) throw error;
-    const o = {}; (data || []).forEach(x => { o[x.spieler] = x; }); JK.stand[m] = o; JK.standAm[m] = Date.now(); }catch(e){ JK.stand[m] = JK.stand[m] || {}; }
-  return JK.stand[m]; }
-function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
-  if(x.konto) return x.konto.angemeldet ? ['ok', 'In der App'] : ['halb', 'Einwilligung da, noch nicht angemeldet'];
-  const e = x.einladung; if(!e) return ['', 'Nicht eingeladen'];
-  if(e.abgelaufen) return ['alt', 'Link abgelaufen'];
-  return ['offen', e.geoeffnet ? 'Eltern haben den Link geöffnet' : 'Eingeladen, wartet auf die Eltern']; }
-function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
-function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
+// Gemeinsame Prägungen für Technikjahr und Fit-Inn. Keine externen Bildabrufe.
+function svPraegung(i,value,target){
+ const done=value>=target;
+ const [rim,light,shade,ink]=done?[
+  ['#cf855a','#ffe2b7','#84482b','#392320'],
+  ['#adbed1','#f5fbff','#637e97','#152638'],
+  ['#edb744','#fff1ad','#9f6619','#322316']
+ ][i%3]:['#78858c','#d2dade','#455158','#202c32'];
+ const sign=[
+  'M27 58V31L66 42 27 52M22 64H35M40 61L46 55 54 62 70 46',
+  'M21 49H32L39 35 48 63 55 42 60 49H75M29 36L35 28M61 68L67 60',
+  'M48 66C36 56 26 49 28 39C30 29 42 28 48 38C54 28 66 29 68 39C70 49 60 56 48 66M34 48H42L46 41 51 54 55 48H62',
+  'M43 32L58 42 52 59H34L29 42ZM43 32V24M29 42L20 39M34 59L28 66M52 59L58 66M58 42L66 39M63 27H77M69 34H74',
+  'M24 59L39 34 46 45M37 59L54 30 72 59ZM48 41L54 46 60 41',
+  'M48 22L55 41 74 48 55 55 48 74 41 55 22 48 41 41ZM30 27V35M26 31H34M65 61V69M61 65H69'
+ ][i];
+ const facets=Array.from({length:24},(_,j)=>'<path transform="rotate('+j*15+' 48 48)" fill="'+(j%2?rim:j<7||j>19?light:shade)+'" d="M48 8L58.36 9.36 48 14Z"/>').join('');
+ const pct=Math.min(100,Math.max(0,Number(value)||0)*100/target);
+ return `<svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="none">
+ <circle cx="48" cy="48" r="44" stroke="currentColor" opacity=".16" stroke-width="3"/>
+ <circle cx="48" cy="48" r="44" stroke="${done?rim:'currentColor'}" stroke-width="3" stroke-linecap="round" transform="rotate(-90 48 48)" pathLength="100" stroke-dasharray="${pct} 100"/>
+ <circle cx="48" cy="48" r="40" fill="${shade}"/><path fill="${rim}" d="M8 48A40 40 0 0 1 88 48Z"/>${facets}
+ <circle cx="48" cy="48" r="34" fill="${ink}" stroke="${light}" stroke-width="1.5"/>
+ <path d="M17 48A31 31 0 0 1 79 48" stroke="${rim}" opacity=".55"/>
+ <g stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(0 2)" stroke="${shade}" d="${sign}"/><path stroke="${light}" d="${sign}"/></g>
+ ${done?'<circle cx="76" cy="76" r="13" fill="'+light+'" stroke="'+ink+'" stroke-width="2"/><path d="M70 76l4 4 8-9" stroke="'+ink+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`;
+}
 
-if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
-    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
-        // Tabelle am Rechner, Karten am Handy (svm25)
-        B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
-          const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}
-    return r; }; }
+function jkBallversuch(box,run,uid){
+ const el=document.createElement('details');
+ el.className='jk-ball';el.hidden=true;box.append(el);
+ el.innerHTML=`<summary>Ball hochhalten</summary>
+ <p>Zähle jeden Kontakt, bis der Ball den Boden berührt. Dann stoppst du die Uhr.</p>
+ <strong aria-live="polite">Bereit</strong>
+ <output role="timer">0:00</output>
+ <label hidden>Ballkontakte<input inputmode="numeric" type="text" maxlength="5" autocomplete="off"></label>
+ <p role="status"></p><button type="button" data-versuch>Versuch starten</button><button type="button" data-neu hidden>Versuch verwerfen</button>
+ <small>Privates Üben. Beim Schließen werden deine lokalen Versuche gelöscht.</small>`;
+ const [title,time,label,input,msg,button]=['strong','output','label','input','[role=status]','button'].map(s=>el.querySelector(s));
+ let start=null,timer=null,best=null,seconds=null;
+ const valid=()=>el.isConnected&&el.open&&!el.hidden&&box.open&&SVU?.id===uid&&jkIstKind()&&!run.open;
+ const team=jkBallTeam(el,valid,()=>start===null,button);
+ function reset(){
+   team.close();clearInterval(timer);start=seconds=best=null;input.value='';label.hidden=true;discard.hidden=true;
+   time.textContent='0:00';title.textContent='Bereit';button.textContent='Versuch starten';msg.textContent='';
+ }
+ const discard=el.querySelector('[data-neu]');
+ discard.onclick=()=>{
+   const saved=best;reset();best=saved;
+   if(best!==null)title.textContent='Bestwert · '+best;
+ };
+ el.clear=()=>{el.hidden=true;el.open=false;reset()};
+ el.ontoggle=()=>{if(!el.open)reset();else if(run.open)el.open=false};
+ function tick(){
+   if(!valid()){reset();return}
+   const n=Math.floor((performance.now()-start)/1000);
+   time.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+ }
+ button.onclick=()=>{
+   if(!valid()){reset();return}
+   if(team.open)return;
+   if(start===null){
+     start=performance.now();title.textContent='Versuch läuft';msg.textContent='';
+     button.textContent='Stopp';tick();timer=setInterval(tick,250);return;
+   }
+   if(seconds===null){
+     clearInterval(timer);tick();seconds=(performance.now()-start)/1000;
+     title.textContent='Wie viele Kontakte?';label.hidden=false;button.textContent='Bestätigen';input.focus();return;
+   }
+   const n=Number(input.value);
+   if(!/^\d{1,5}$/.test(input.value)||n<1){msg.textContent='Gib eine ganze Zahl ab 1 ein.';input.focus();return}
+   // Grober Eingabeschutz im privaten Übungsmodus, kein Nachweis der Kontakte.
+   if(seconds<1||n>Math.ceil(seconds*10)){
+     msg.textContent='Die Zeit ist für diese Zahl sehr kurz. Prüfe die Eingabe oder starte neu.';
+     el.querySelector('[data-neu]').hidden=false;return;
+   }
+   el.querySelector('[data-neu]').hidden=true;
+   const record=best!==null&&n>best;
+   best=Math.max(best||0,n);
+   title.textContent=(record?'Neuer Bestwert':'Bestwert')+' · '+best;
+   msg.textContent=n+(n===1?' Kontakt':' Kontakte')+' in '+time.textContent+' min';
+   button.textContent='Neuer Versuch';start=seconds=null;label.hidden=true;input.value='';
+ };
+ return el;
+}
 
-if(typeof svtSpielerModal === 'function'){ const _sm149 = svtSpielerModal; svtSpielerModal = async function(sid){ const p = _sm149.apply(this, arguments);
-    try{ const m = SVT.team; if(jkJugend(m)){ const M = document.getElementById('modal'), br = M && M.querySelector('.btnrow');
-        if(br && !M.querySelector('#jkBox')){ br.insertAdjacentHTML('afterend', '<div class="jk-box" id="jkBox"><p class="note">Lade App-Stand …</p></div>'); jkBox(sid, m); } } }catch(e){}
-    return p; }; }
-async function jkBox(sid, m, neu){ const B = document.getElementById('jkBox'); if(!B) return; const k = (SVT.K || []).find(x => x.spieler === sid), v = (k && k.vereinsspieler) || {};
-  const S = await jkStand(m, neu), x = S[sid], st = jkStufe(x); if(!document.getElementById('jkBox')) return;
-  const e = x && x.einladung;
-  B.innerHTML = `<h4 class="svt-h4">${SVI('phone')} Eigene App</h4><p class="note"><span class="jk-dot jk-${st[0] || 'nein'}"></span> ${jkE(st[1])}${e && !x.konto ? ` · eingeladen am ${new Date(e.am).toLocaleDateString('de-DE')}` : ''}${x && x.konto && e && e.eltern ? ` · Einwilligung von ${jkE(e.eltern)}` : ''}</p>
-    <div class="btnrow">${x && x.konto ? `<button class="btn sm ghost" id="jkEw" type="button">${SVI('shield')} Einwilligung ansehen</button>`
-      : `<button class="btn sm" id="jkNeu" type="button">${SVI('send')} ${e && !e.abgelaufen ? 'Neuen Link' : 'In die App einladen'}</button>${e && !e.abgelaufen ? '<button class="btn sm ghost" id="jkWeg" type="button">Einladung zurückziehen</button>' : ''}`}</div>
-    <div id="jkForm"></div>`;
-  const ew = B.querySelector('#jkEw'); if(ew) ew.onclick = () => jkEinwilligung(sid, v);
-  const wg = B.querySelector('#jkWeg'); if(wg) wg.onclick = async () => { try{ const { error } = await SVB.sb.rpc('jugend_einladung_zurueck', { p_spieler:sid, p_m:m }); if(error) throw error; kToast('Der Link gilt nicht mehr.'); jkBox(sid, m, true); }catch(err){ kToast(String(err.message || err)); } };
-  const nu = B.querySelector('#jkNeu'); if(nu) nu.onclick = () => { const F = B.querySelector('#jkForm');
-    F.innerHTML = `<p class="note">${jkE(v.vorname || 'Das Kind')} bekommt ein eigenes Konto und sieht nur die Termine der Mannschaft. Vorher unterschreiben die Eltern über einen Link die Einwilligung, die wir für jedes Kind ablegen.</p>
-      <label class="jk-f">E-Mail der Eltern (freiwillig, wird im Formular vorausgefüllt)<input type="email" id="jkMail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de"></label>
-      <div class="btnrow"><button class="btn sm" id="jkLos" type="button">Link für die Eltern erstellen</button></div>`;
-    F.querySelector('#jkLos').onclick = async () => { const b = F.querySelector('#jkLos'); b.disabled = true;
-      try{ const { data, error } = await SVB.sb.rpc('jugend_einladen', { p_spieler:sid, p_m:m, p_eltern_mail:F.querySelector('#jkMail').value || null }); if(error) throw error;
-        const link = jkLink(data.token), txt = jkText(v.vorname || 'Euer Kind', link, data.gueltig_bis);
-        F.innerHTML = `<div class="linkbox"><code>${jkE(link)}</code><div class="btnrow"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp an die Eltern</a><button class="btn ghost" id="jkKo" type="button">${SVI('copy')} Text kopieren</button></div>
-          <p class="note small">Der Link gilt 30 Tage und nur für ${jkE(v.vorname || 'dieses Kind')}. Ein neuer Link macht den alten ungültig.</p></div>`;
-        F.querySelector('#jkKo').onclick = () => kCopy(txt); JK.standAm[m] = 0; jkStand(m, true); }
-      catch(err){ b.disabled = false; kToast(String(err.message || err)); } }; }; }
+function jkBallTeam(el,valid,idle,privateButton){
+ const panel=document.createElement('details');
+ panel.className='jk-team-ball';
+ panel.innerHTML=`<summary>Teamwertung</summary>
+ <p>Nur mit Freigabe. Dein Team sieht deinen Vornamen und deinen besten geteilten Versuch. Die App speichert dafür auch Start und Stopp. Du kannst deinen Eintrag entfernen.</p>
+ <p role="status"></p><ol></ol>
+ <label hidden>Ballkontakte<input inputmode="numeric" autocomplete="off" maxlength="5"></label>
+ <button type="button" data-action="liste">Freigabe prüfen</button>
+ <button type="button" data-remove hidden>Bestwert entfernen</button>
+ <button type="button" data-back>Zurück zum Üben</button>`;
+ el.append(panel);
+ const main=panel.querySelector('[data-action]'),del=panel.querySelector('[data-remove]'),back=panel.querySelector('[data-back]');
+ const msg=panel.querySelector('[role=status]'),list=panel.querySelector('ol'),label=panel.querySelector('label'),input=label.querySelector('input');
+ let generation=0,id=null;
+ function next(action,text){
+   main.dataset.action=action;main.textContent=text;
+   label.hidden=action!=='teilen';if(label.hidden)input.value='';
+ }
+ function close(){
+   generation++;panel.open=false;id=null;msg.textContent='';list.replaceChildren();
+   next('liste','Freigabe prüfen');main.disabled=del.disabled=false;del.hidden=true;
+   privateButton.hidden=false;
+ }
+ panel.ontoggle=()=>{
+   if(!panel.open||!idle()||!valid()){close();return}
+   privateButton.hidden=true;
+ };
+ back.onclick=close;
+ async function send(action){
+   if(!valid()||!panel.open||!idle()||main.disabled)return;
+   if(action==='teilen'&&(!/^\d{1,5}$/.test(input.value)||Number(input.value)<1)){
+     msg.textContent='Gib eine ganze Zahl ab 1 ein.';input.focus();return;
+   }
+   const seq=++generation;
+   const current=()=>seq===generation&&valid()&&panel.open;
+   main.disabled=del.disabled=true;msg.textContent='Einen Moment …';
+   try{
+     const {data,error}=await SVB.sb.rpc('jk_ball',{p_aktion:action,p_versuch:id,p_zahl:action==='teilen'?Number(input.value):null});
+     if(!current())return;
+     if(error||typeof data?.aktiv!=='boolean')throw Error();
+     if(!data.aktiv){
+       list.replaceChildren();del.hidden=true;id=null;next('liste','Erneut prüfen');
+       msg.textContent='Keine aktuelle Freigabe für die Teamwertung. Du kannst privat üben.';return;
+     }
+     if(action==='start'&&data.versuch){
+       id=data.versuch;del.hidden=true;next('stopp','Stopp');msg.textContent='Die Uhr läuft. Zähle deine Kontakte.';return;
+     }
+     if(action==='stopp'&&data.gestoppt){
+       next('teilen','Mit meinem Team teilen');msg.textContent='Gestoppt. Bestätige deine Kontakte innerhalb von zwei Minuten.';input.focus();return;
+     }
+     if(data.pruefen){msg.textContent='Die Zahl passt nicht zur Zeit. Prüfe deine Eingabe.';return}
+     if(!Array.isArray(data.liste))throw Error();
+     list.replaceChildren();
+     for(const r of data.liste){
+       const line=document.createElement('li');
+       const name=document.createElement('span'),count=document.createElement('b');
+       name.textContent=r.platz+'. '+r.name;count.textContent=String(r.zahl);
+       count.setAttribute('aria-label',r.zahl+' Kontakte');line.append(name,count);
+       if(r.ich)line.className='jk-eigen';
+       list.append(line);
+     }
+     msg.textContent=(action==='zurueck'?'Bestwert entfernt. ':data.neu?'Neuer persönlicher Bestwert. ':action==='teilen'?'Dein Bestwert bleibt bestehen. ':'')+
+       (data.liste.length?'Top 5 · Ballkontakte':'Noch kein Eintrag.');
+     id=null;del.hidden=!data.liste.some(r=>r.ich);next('start','Teamversuch starten');
+   }catch{
+     if(!current())return;
+     id=null;list.replaceChildren();del.hidden=true;next('liste','Stand prüfen');
+     msg.textContent='Keine Bestätigung. Prüfe den Stand oder übe privat.';
+   }finally{if(current())main.disabled=del.disabled=false}
+ }
+ main.onclick=()=>send(main.dataset.action);del.onclick=()=>send('zurueck');
+ return {close,get open(){return panel.open}};
+}
 
-async function jkEinwilligung(sid, v){
-  let d = null; try{ const r = await SVB.sb.rpc('jugend_einwilligung_zeigen', { p_spieler:sid }); if(r.error) throw r.error; d = r.data; }catch(e){ kToast(String(e.message || e)); return; }
-  if(!d){ kToast('Für dieses Kind ist keine Einwilligung abgelegt.'); return; }
-  const T = d.text || {}, am = new Date(d.am).toLocaleString('de-DE', { dateStyle:'long', timeStyle:'short' });
-  const html = `<h2 style="margin:0 0 6px">${jkE(T.titel)}</h2><p class="note">Fassung ${jkE(d.fassung)} · abgelegt am ${jkE(am)}</p>
-    ${(T.absaetze || []).map(a => `<p>${jkE(a)}</p>`).join('')}<ul>${(T.haken || []).map(h => `<li>${jkE(h)} <b>bestätigt</b></li>`).join('')}</ul>
-    <p><b>Kind:</b> ${jkE(d.kind)} (${jkE(d.mannschaft)})<br><b>Elternteil:</b> ${jkE(d.eltern_name)}, ${jkE(d.eltern_mail)}<br><b>Anmeldung mit:</b> ${jkE(d.kind_mail)}</p>
-    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p>
-    <p class="note small">Prüfsumme des Textes: ${jkE(d.text_sha256)}</p>`;
-  const M = svModal(`<div class="jk-doc">${html}</div><div class="btnrow"><button class="btn" id="jkDl" type="button">${SVI('download')} Als Datei sichern</button></div>`);
-  M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([doc], { type:'text/html' })); a.download = 'Einwilligung ' + String(d.kind || 'Kind').replace(/[^\p{L}\p{N} ._-]/gu, '') + '.html'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }
-
-(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n.jk-wrap h3,.jk h3{font:800 clamp(24px,4vw,31px)/1.13 Heim,system-ui;letter-spacing:-.01em}\n.jk-l .jk-t{padding:16px;grid-template-columns:minmax(0,1fr) auto;gap:14px;border:1px solid var(--line);border-radius:16px}\n.jk-t .jk-k{gap:5px;line-height:1.35;overflow-wrap:anywhere}\n.jk-t .jk-k>b{font:800 21px/1.12 Heim,system-ui;font-variant-numeric:tabular-nums}\n.jk-t .jk-k small,.jk-t .jk-st{font-size:14px}\n.jk-t .jk-b button{font:650 15px InterV,system-ui;min-height:46px}\n.jk-t .jk-b .jk-ja.an{color:#07352b;background:#94edc8}\n.jk-t .jk-b .jk-nein.an{background:#942839;color:white}\n.jk-t .jk-b button:focus-visible{outline:3px solid #4287ee;outline-offset:3px}\n.jk-wrap .jk-box{overflow-wrap:anywhere}\n@media(max-width:600px){.jk-l .jk-t{grid-template-columns:minmax(0,1fr)}.jk-t .jk-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.jk-t .jk-b button{padding:7px 4px}}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Beta 0.99.219 · Jugendspieler in der App (svm149.js) */\n.jk-wrap{display:grid;gap:14px;max-width:760px}\n.jk-wrap h3,.jk h3{margin:0 0 10px;font-size:17px;text-wrap:balance}\n.jk-l{display:grid;gap:8px}\n.jk-t{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:11px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-k{display:grid;gap:2px;min-width:0}\n.jk-k b{font-variant-numeric:tabular-nums}\n.jk-k span{overflow-wrap:anywhere}\n.jk-k small{color:var(--ink2);font-size:13px}\n.jk-st{font-size:12.5px;font-weight:700;margin-top:2px}\n.jk-st.ja{color:var(--green,#1a8f55)}.jk-st.nein{color:var(--red,#d14343)}.jk-st.offen{color:var(--ink2)}.jk-st.weg{color:var(--red,#d14343)}\n.jk-b{display:flex;gap:6px}\n.jk-b button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px/1 inherit;cursor:pointer}\n.jk-b button.jk-ja.an{background:var(--green,#1a8f55);border-color:transparent;color:#fff}\n.jk-b button.jk-nein.an{background:var(--red,#d14343);border-color:transparent;color:#fff}\n.jk-b button:active{transform:scale(.97)}\n.jk-g{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}\n.jk-g span{font-size:13px;color:var(--ink2);margin-right:4px}\n.jk-g button{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13.5px/1 inherit;cursor:pointer}\n.jk-box{margin:12px 0;padding:12px 14px;border-radius:14px;background:var(--surface2,rgba(148,163,196,.1))}\n.jk-box .svt-h4{margin-top:0}\n.jk-f{display:grid;gap:6px;font-size:14px;font-weight:600;margin:8px 0}\n.jk-f input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface,transparent);color:var(--ink);font:400 16px/1 inherit}\n.jk-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink2);vertical-align:1px;margin-right:2px}\n.jk-dot.jk-ok{background:var(--green,#1a8f55)}.jk-dot.jk-halb,.jk-dot.jk-offen{background:#eab308}.jk-dot.jk-alt{background:var(--red,#d14343)}\n.svt-tag.jk-ok{background:rgba(26,143,85,.16);color:var(--green,#1a8f55)}\n.svt-tag.jk-halb,.svt-tag.jk-offen{background:rgba(234,179,8,.16)}\n.jk-doc p{line-height:1.55}\n@media (max-width:520px){.jk-t{grid-template-columns:1fr}.jk-b button{flex:1}}\n@media (prefers-reduced-motion:reduce){.jk-b button:active{transform:none}}\n.jk-wrap h3,.jk h3{font:800 clamp(24px,4vw,31px)/1.13 Heim,system-ui;letter-spacing:-.01em}\n.jk-l .jk-t{padding:16px;grid-template-columns:minmax(0,1fr) auto;gap:14px;border:1px solid var(--line);border-radius:16px}\n.jk-t .jk-k{gap:5px;line-height:1.35;overflow-wrap:anywhere}\n.jk-t .jk-k>b{font:800 21px/1.12 Heim,system-ui;font-variant-numeric:tabular-nums}\n.jk-t .jk-k small,.jk-t .jk-st{font-size:14px}\n.jk-t .jk-b button{font:650 15px InterV,system-ui;min-height:46px}\n.jk-t .jk-b .jk-ja.an{color:#07352b;background:#94edc8}\n.jk-t .jk-b .jk-nein.an{background:#942839;color:white}\n.jk-t .jk-b button:focus-visible{outline:3px solid #4287ee;outline-offset:3px}\n.jk-wrap .jk-box{overflow-wrap:anywhere}\n@media(max-width:600px){.jk-l .jk-t{grid-template-columns:minmax(0,1fr)}.jk-t .jk-b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.jk-t .jk-b button{padding:7px 4px}}\n\n#jkHome .jk-bewegung{margin-top:18px;padding:4px 12px;color:var(--ink)}\n#jkHome .jk-bewegung summary{font:650 17px/1.3 InterV,system-ui;cursor:pointer;padding:14px 0;min-height:44px}\n#jkHome .jk-bewegung h3{margin:8px 0;font:800 29px/1.1 Heim,system-ui;color:inherit;text-transform:none;letter-spacing:0}\n#jkHome .jk-bewegung .jk-wahl{display:flex;flex-wrap:wrap;gap:6px}\n#jkHome .jk-bewegung button{min-height:48px;flex:auto;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:0;border-radius:12px;padding:10px;font:550 14px/1.3 InterV,system-ui;cursor:pointer}\n#jkHome .jk-bewegung button[aria-pressed=true]{background:var(--jk-sage,#98efd0);color:var(--jk-green,#082c25)}\n#jkHome .jk-bewegung p,#jkHome .jk-werte{font-size:15px;line-height:1.55;text-wrap:pretty;margin:12px 0}\n#jkHome .jk-bewegung .jk-freigabe{width:100%}\n#jkHome .jk-werte ol{font-variant-numeric:tabular-nums;list-style:none;padding:0;line-height:2}\n\n#jkHome .jk-werte li{padding:5px 0 9px;min-height:44px}\n#jkHome .jk-werte li span{display:block;height:6px;border-radius:4px;background:color-mix(in srgb,currentColor 45%,#34bd91)}\n\n.sv-tageskarte{color:inherit;line-height:1.45;text-wrap:pretty;margin:10px 0}\n.sv-tageskarte summary{min-height:48px;cursor:pointer;padding:12px 0;font:650 17px InterV,system-ui}\n.sv-tageskarte fieldset{border:0;min-width:0;padding:4px 0;margin:16px 0}\n.sv-tageskarte legend{font-weight:600;margin-bottom:6px}\n.sv-tageskarte button{min-height:48px;max-width:100%;font:inherit;font-size:15px;cursor:pointer;border:none;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:14px;color:inherit;padding:12px;margin:2px}\n.sv-tageskarte button[aria-pressed=true]{color:#102b21;background:#afe0ca}\n.sv-tageskarte article{padding:16px;background:color-mix(in srgb,#8fcaa9 13%,transparent);border-radius:18px}\n.sv-tageskarte h3{margin:8px 0;font-size:23px}\n.sv-phasen{position:relative;width:min(100%,380px);aspect-ratio:1;overflow:hidden;margin:auto}\n.sv-phasen img:first-child{width:200%;max-width:none;height:100%;position:absolute;left:0;top:0}\n.sv-phasen.zwei img:first-child{left:-100%}\n.sv-phasen img:last-child{width:13%;position:absolute;left:78%;bottom:4%;height:auto}\n.sv-phasen.schulter.zwei img:last-child{left:47%;bottom:3%}\n.sv-phasen.mitnahme img:last-child{left:65%}\n.sv-phasen.mitnahme.zwei img:last-child{left:76%}\n@media(prefers-reduced-motion:no-preference){.sv-phasen img:last-child{transition:left .35s ease,bottom .35s ease}}\n.sv-jahr{line-height:1.45;text-wrap:pretty;min-width:0}\n.sv-jahr summary,.sv-jahr a{display:block;cursor:pointer;color:inherit;padding:13px 0;min-height:48px;font-weight:600}\n.sv-jahr>summary{font-size:17px}\n.sv-jahr summary span{float:right;font-variant-numeric:tabular-nums;font-size:15px}\n.sv-jahr button,.sv-jahr select{min-height:46px;font:inherit;font-size:16px;border:0;border-radius:13px;color:inherit;background:color-mix(in srgb,currentColor 7%,transparent);padding:8px;cursor:pointer;min-width:0}\n.sv-jahr option{background:Canvas;color:CanvasText}\n.sj-resume[data-resume]{display:grid;width:100%;text-align:left;justify-content:start;gap:3px;padding:12px 16px;background:#c5d6be;color:#1c3027;border:0;border-radius:16px;white-space:normal}\n.sj-resume[data-resume] small{font-size:13px;color:inherit;letter-spacing:normal}\n.sj-resume strong{font-size:17px;font-weight:600}\n.sj-nav,.sj-weeks,.sj-steps{display:flex;gap:4px;margin:10px 0;flex-wrap:wrap}\n.sj-nav>*{flex:1 1 105px}.sj-weeks button{flex:1 1 44px;font-variant-numeric:tabular-nums}.sj-steps button{flex:1 1 62px;font-size:14px}\n.sv-jahr article{background:color-mix(in srgb,#8fcaa9 16%,transparent);padding:16px;border-radius:19px;margin-top:16px}\n.sv-jahr h3{font-size:clamp(23px,6vw,32px);line-height:1.1;margin:7px 0;overflow-wrap:anywhere}\n.sv-jahr button[aria-pressed=true],.sv-jahr [data-preview],.sv-jahr [data-mark]:not(.sj-undo){background:#afe0ca;color:#102b21;font-weight:600}\n.sv-jahr [data-mark].sj-undo{background:transparent;font-size:14px;text-decoration:underline;text-underline-offset:3px}\n.sv-jahr [data-mark],.sv-jahr [data-save]{width:100%}.sv-jahr [role=status]:not(:empty){margin-top:12px}\n.sv-jahr p{margin:12px 0;font-size:15px}.sv-jahr [role=alert]:empty{display:none}\n.sv-jahr article{overflow:hidden}\n.sv-jahr .sj-weg figure{margin:0 auto 10px;max-width:440px}\n.sv-jahr .sj-weg svg{display:block;width:100%;background:#12473c;border-radius:16px}\n.sv-jahr .sj-weg figcaption{font-size:14px;text-align:center;padding:8px 0 0}\n.sv-jahr .sj-weg button{width:100%;font-weight:600}\n.sv-jahr .sj-kontakte{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}\n.sv-jahr .sj-kontakte button{flex:1 1 78px;padding:8px 3px;min-height:44px;font-size:13px}\n.sv-jahr .sj-auftrag,.jk-vorschau .sj-auftrag{text-wrap:pretty;line-height:1.45}\n.sv-jahr .sj-auftrag span,.jk-vorschau .sj-auftrag span{display:block;margin:12px 0 2px;font-size:13px;font-weight:500;letter-spacing:.02em;color:inherit}\n.sv-jahr .sj-auftrag strong,.jk-vorschau .sj-auftrag strong{display:block;font-size:17px;font-weight:600;line-height:1.35}\n.sv-jahr .sj-blick{margin:18px 0;text-align:left}\n.sv-jahr .sj-blick strong{font-size:13px;font-weight:600;letter-spacing:.02em}\n.sv-jahr .sj-blick p{margin:3px 0 8px;text-wrap:pretty}\n.sv-jahr .sj-blick button{width:100%;font-weight:600}\n.sv-jahr .sj-title{padding:21px 28% 16px 16px;margin:-16px -16px 0;background:url(\"fitness/spielball.webp\") right -29px center / 32% auto no-repeat}\n.sv-jahr .sj-title h3{font-size:clamp(26px,7vw,34px);text-wrap:balance}\n.sv-jahr .sj-band{display:flex;align-items:center;gap:2px;height:16px;margin-bottom:15px}\n.sv-jahr .sj-band i{height:8px;flex:1;background:currentColor;opacity:.22;border-radius:1px}\n.sv-jahr .sj-band i.done{opacity:1;background:#419e79}.sv-jahr .sj-band i.now{height:16px;opacity:1}\n.sv-jahr summary:before{content:'›';display:inline-block;margin-right:8px}\n.sv-jahr[open]>summary:before,.sv-jahr details[open]>summary:before{transform:rotate(90deg)}\n.sv-jahr button:disabled{opacity:.7;cursor:default}\n@media(min-width:640px){.sv-jahr .sj-title{background-size:120px auto}}\n.sv-jahr .sj-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:18px 0;font:500 12px/1.35 InterV,system-ui;text-align:center;overflow-wrap:anywhere}\n.sv-jahr .sj-stat strong{display:block;font:650 30px/1.25 InterV,system-ui;font-variant-numeric:tabular-nums}\n.sv-jahr .sj-etappen [data-etappe]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:6px 0;min-height:54px;padding:10px 12px;text-align:left}\n.sv-jahr .sj-etappen span{flex:none;font-weight:650}\n.sv-jahr .sj-etappen small{font-size:14px;line-height:1.35;text-align:right;font-variant-numeric:tabular-nums;text-wrap:balance}\n.sv-jahr .sj-progress h4{margin:18px 0 8px;color:inherit;font-size:17px}\n.sv-jahr .sj-medal{display:flex;align-items:center;gap:12px;padding:8px 0}\n.sv-jahr .sj-medal svg{flex:none;width:62px;color:currentColor}\n.sv-jahr .sj-progress small{font-size:13px;display:block;margin-top:3px}\n.sv-jahr [data-jump],.sv-jahr [data-repeat]{width:100%;margin-top:7px;min-height:48px}\n.sv-jahr [data-jump]{text-align:left;padding:12px 16px}\n.sv-jahr [data-repeat]{font-size:14px}\n.sv-jahr [data-jump] span{font-weight:600;overflow-wrap:anywhere}\n.sv-jahr .sj-dates{display:flex;flex-wrap:wrap;gap:8px}\n.sv-jahr .sj-dates time{padding:7px 10px;border-radius:8px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,#8fcaa9 17%,transparent)}\n.jk-zettel{padding:16px;margin:12px 0;border-radius:16px;background:color-mix(in srgb,#8fcaa9 13%,transparent);overflow-wrap:anywhere}\n.jk-zettel p{white-space:pre-line;line-height:1.45;margin:16px 0;text-wrap:pretty}\n.jk-zettel p>strong{display:block;font-size:13px;font-weight:600;line-height:1.4;margin-bottom:3px}\n.jk-zettel p:last-of-type{font-size:18px;font-weight:550;letter-spacing:-.015em}\n.jk-zettel p:last-of-type>strong{letter-spacing:normal;color:#a7e4c9}\n:root[data-theme=hell] .jk-zettel p:last-of-type>strong{color:#226448}\n.jk-zettel button{display:block;width:100%;border:0;border-radius:12px;padding:12px;color:#102b21;background:#afe0ca;font:600 16px InterV,system-ui;min-height:48px;cursor:pointer}\n.sv-trainfrage{margin:auto;inset:0;background:Canvas;color:CanvasText;width:min(420px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;padding:22px;border:none;border-radius:22px;text-align:left;overflow-wrap:anywhere}\n.sv-trainfrage::backdrop{background:rgba(7,15,20,.62)}\n.sv-trainfrage h2{color:inherit;margin:0 0 18px;font:650 23px/1.16 InterV,system-ui}\n.sv-trainfrage p{color:inherit;margin:16px 0;white-space:pre-line;font:400 16px/1.45 InterV,system-ui}\n.sv-trainfrage strong{display:block;font-size:13px;font-weight:600;opacity:.76;margin-bottom:3px}\n.sv-trainfrage button{border:0;cursor:pointer;background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;width:100%;margin-top:8px;min-height:48px;padding:10px;border-radius:14px;font:600 16px InterV,system-ui}\n.sv-trainfrage [data-accept]{color:#102b21;background:#afe0ca}\n.sv-trainfrage button:focus-visible{outline:2px solid currentColor;outline-offset:2px}\n.sv-trainfrage{background:#102028;color:#f5faf8}\n:root[data-theme=hell] .sv-trainfrage{background:#f5f8f6;color:#102b21}\n.sv-jahr .sj-archiv [data-archiv]{display:grid;width:100%;text-align:left;gap:3px;padding:12px 0;background:none;color:inherit;white-space:normal;overflow-wrap:anywhere}\n.sv-jahr .sj-archiv [data-archiv] small{font-size:13px;font-weight:450}\n.sv-jahr .sj-archiv [data-archiv] small:last-child{font-weight:650}\n.sv-jahr .sj-archiv [data-archiv]{margin:0 0 8px}\n.sv-jahr .sj-archiv [data-erase]{margin-top:12px}\n.sv-jahr .sj-archiv [data-archiv] small:first-of-type{opacity:.82}\n.sv-bildfolge{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}\n.sv-bildfolge button{min-height:48px;flex:1 1 auto;white-space:normal}\n#fwHub .fw-detail .sv-bildfolge button{background:color-mix(in srgb,currentColor 8%,transparent);border-radius:12px;padding:10px 12px}\n#fwHub .fw-detail .sv-bildfolge button[aria-pressed=true]{color:#102b21;background:#afe0ca}\n#jkHome .jk-lauf [data-lap]{width:100%;margin-top:8px}\n#jkHome .jk-lauf [hidden]{display:none}\n#jkHome .jk-abschnitte{max-height:255px;overflow:auto;margin-block:14px;font-variant-numeric:tabular-nums}\n#jkHome .jk-abschnitte table{width:100%;font-size:15px;color:inherit;border-collapse:collapse}\n#jkHome .jk-abschnitte caption{text-align:left;font-weight:650;margin-bottom:8px}\n#jkHome .jk-abschnitte :is(th,td){text-align:right;padding:7px 4px;color:inherit}\n#jkHome .jk-abschnitte th:first-child{text-align:left}\n#jkHome .jk-abschnitte tbody tr:first-child{background:color-mix(in srgb,currentColor 8%,transparent)}\n#jkHome .jk-abschnitte small{display:block;margin:8px 0;font-size:13px}\n#jkHome .jk-laufbadge:not([hidden]){display:flex;align-items:center;gap:12px;padding:4px 0 12px}\n#jkHome .jk-laufbadge svg{flex:none;width:60px;height:60px}\n#jkHome .jk-zeitraum{margin-block:10px 16px}\n#jkHome .jk-vorher{padding:0 12px;border-radius:14px;background:color-mix(in srgb,currentColor 5%,transparent);overflow-wrap:anywhere}\n#jkHome .jk-vorher summary{font-size:15px;min-height:46px;align-content:center}\n#jkHome .jk-vorher small{display:block;font-size:14px;line-height:1.45;padding-bottom:14px}\n#jkHome .jk-rueckblick{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px}\n#jkHome .jk-rueckblick button{flex:1 1 124px;white-space:normal}\n#jkHome .jk-gespraech:not(:empty){font-size:15px;line-height:1.45;text-wrap:pretty;padding-bottom:16px}\n#jkHome .jk-vorher p{font-weight:600;white-space:pre-line}\n#jkHome .jk-zeitraum .jk-zettel button{color:#102b21;background:#afe0ca;white-space:normal}\n\n.jk-uebstand:not(:empty){display:grid;gap:8px;margin:16px 0;font-size:15px;font-variant-numeric:tabular-nums}\n.jk-uebstand>div{display:flex;gap:5px}\n.jk-uebstand i{flex:1;height:6px;border-radius:4px;background:currentColor;opacity:.14}\n.jk-uebstand i.geschafft{opacity:.9}\n.jk-uebstand small{line-height:1.45;text-wrap:pretty}\n\n#jkHome .jk-vergleich:not([hidden]){display:grid;gap:12px;margin:16px 0;font-size:15px;font-variant-numeric:tabular-nums}\n#jkHome .jk-vergleich i,#jkHome .jk-abschnitte td i{display:block;height:5px;border-radius:4px;margin-top:5px;background:currentColor}\n#jkHome .jk-vergleich div:first-child i{opacity:.42}\n#jkHome .jk-abschnitte td i{margin-left:auto;height:3px;opacity:.65}\n#jkHome .jk-vergleich small{font-size:14px;line-height:1.45;text-wrap:pretty}\n\n.sv-jahr .sj-log{margin:18px 0;font-variant-numeric:tabular-nums}\n.sv-jahr .sj-log summary{display:grid;grid-template-columns:1fr auto;gap:6px;min-height:48px;align-items:center;cursor:pointer}\n.sv-jahr .sj-log summary b{font-size:14px;font-weight:550}\n.sv-jahr .sj-log summary i{grid-column:1/-1;height:6px;border-radius:4px;background:currentColor;opacity:.72}\n.sv-jahr .sj-log details>div{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:8px 0;font-size:15px}\n.sv-jahr .sj-log ul{list-style:none;padding:0;margin:0;line-height:1.55}\n.sv-jahr .sj-log summary span::before{content:'＋ ';font-weight:500}\n.sv-jahr .sj-log details[open] summary span::before{content:'− '}\n.sv-jahr .sj-log summary::before{content:none}\n.sv-jahr .sj-log summary span{float:none;text-align:left}\n.sv-jahr .sj-log summary b{text-align:right}\n.sv-jahr .sj-ziel{margin:0 0 16px;overflow-wrap:anywhere}\n.sv-jahr .sj-ziel p{margin:4px 0;text-wrap:pretty;font-size:17px;font-weight:500;line-height:1.35}\n.sv-jahr .sj-ziel button{min-height:44px;background:transparent;color:inherit;text-decoration:underline;text-underline-offset:4px;text-align:left;padding:6px 0}\n#jkHome .jk-lauf>.jk-phase{display:block;text-align:center;margin-top:12px;letter-spacing:.11em;text-transform:uppercase;font-size:12px;font-weight:650}\n#jkHome .jk-lauf>strong{display:block;text-align:center;font:550 clamp(52px,16vw,76px)/1.2 InterV,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.05em;margin:4px 0 16px}\n#jkHome .jk-lauf .jk-wahl button{flex:1;min-height:54px;font-size:16px}\n#jkHome .jk-lauf [data-start]{background:var(--jk-sage,#98efd0);color:var(--jk-green,#082c25)}\n#jkHome .jk-lauf [data-end]:disabled{opacity:.5}\n#jkHome .jk-lauf label{display:block;margin:16px 0 8px;font-size:14px}\n#jkHome .jk-lauf input{margin-top:6px;border:0;border-radius:12px;padding:8px 14px;color:inherit;background:color-mix(in srgb,currentColor 8%,transparent);font-variant-numeric:tabular-nums}\n#jkHome .jk-laufinfo summary{padding-block:14px;font-size:14px;cursor:pointer}\n.sv-jahr .sj-ziel .sj-selbst{margin:8px 0 14px;text-align:left}\n.sv-jahr .sj-selbst summary{cursor:pointer;min-height:44px;line-height:1.35;padding:12px 0;box-sizing:border-box;font-size:16px}\n.sv-jahr .sj-selbst label{display:grid;gap:6px;min-width:0;font-size:14px}\n.sv-jahr .sj-selbst select{width:100%;min-width:0;min-height:48px;font-size:16px}\n.sv-jahr .sj-selbst [role=status]{font-size:16px;line-height:1.45;text-wrap:pretty}\n.sv-jahr .sj-selbst small{display:block;margin-top:8px;line-height:1.4;text-transform:none;letter-spacing:normal}\n.jk-vergleich table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(12px,3.8vw,16px)}\n.jk-vergleich :is(th,td){padding:8px 0;text-align:right}\n.jk-vergleich th:first-child{text-align:left}\n.jk-vergleich caption{text-align:left;padding-top:12px}\n.jk-vergleich button{white-space:normal;min-height:48px;margin-top:12px;width:100%}\n.sv-phasen.vierfuessler img:first-child{width:168%;height:auto;top:8%;left:10%;clip-path:polygon(0 0,40% 0,40% 56%,46% 56%,46% 100%,0 100%)}\n.sv-phasen.vierfuessler.zwei img:first-child{left:-68%;clip-path:polygon(40% 0,100% 0,100% 100%,46% 100%,46% 56%,40% 56%)}\n.sv-phasen.vierfuessler_1.zwei img:first-child,.sv-phasen.vierfuessler_2.zwei img:first-child{width:168%;height:auto;top:8%;left:10%;clip-path:inset(0 54% 0 0)}\n.sv-phasen.vierfuessler_2.zwei img:first-child{left:-72%;clip-path:inset(0 0 0 46%)}\n.sj-rumpf .sv-phasen[hidden]{display:none}\n.sj-rumpf .sv-phasen{aspect-ratio:1.75}\n.sv-jahr .sj-rumpf .sv-phasen img:first-child{top:-22%}\n.sj-rumpf small{display:block;text-align:center;margin:8px 0}\n.sj-rumpf>button{width:100%;min-height:46px}\n.sv-tageskarte .sv-teamwoche{margin:8px 0 16px}\n.sv-tageskarte .sv-teamwoche summary{font-size:16px;min-height:44px;padding-block:12px;box-sizing:border-box;cursor:pointer}\n.sv-teamwoche ul{list-style:none;padding:0;margin:0 0 8px}\n.sv-teamwoche li{display:flex;align-items:baseline;gap:12px;padding:8px 0;font-size:16px}\n.sv-teamwoche time{font-variant-numeric:tabular-nums;min-width:6.5em}\n.sv-teamwoche li strong{font-size:16px;font-weight:600}\n.sv-teamwoche small{display:block;font-size:14px;line-height:1.45;text-wrap:pretty}\n.jk-uebstand .jk-vorschau>summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;font-weight:600;list-style:none}\n.jk-vorschau>summary::-webkit-details-marker{display:none}\n.jk-vorschau>summary::after{content:\"\";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px}\n.jk-vorschau[open]>summary::after{transform:rotate(225deg)}\n.jk-uebstand .jk-vorschau p{line-height:1.45;margin:0 0 8px;text-wrap:pretty}\n.sv-jahr .sj-revisit button{display:grid;gap:4px;width:100%;text-align:left;padding:12px 16px;min-height:48px;line-height:1.4;overflow-wrap:anywhere}\n.sv-jahr .sj-revisit small{font-variant-numeric:tabular-nums;text-wrap:pretty}\n.jk-uebstand .jk-uebwege{margin-top:14px;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}\n.jk-uebstand .jk-uebwege>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding-block:3px}\n.jk-uebstand .jk-uebwege time{opacity:.82}\n\n.sv-jahr .sj-aufbau{display:block;width:100%;height:auto;aspect-ratio:3.3;object-fit:cover;object-position:center 55%;border-radius:14px;margin:12px 0}\n\n#jkHome .jk-ball{background:#1b2221;color:#f1f5ef;border-radius:20px;padding:0 16px;margin-top:12px}\n#jkHome .jk-ball[open]{padding-bottom:18px}\n#jkHome .jk-ball summary{padding:21px 65px 21px 0;color:#c7dfbb;background:url(\"fitness/spielball.webp\") center right / 54px auto no-repeat;cursor:pointer}\n#jkHome .jk-ball :is(p,small,label,strong){display:block;color:inherit;line-height:1.45;margin:10px 0}\n#jkHome .jk-ball output{display:block;color:#c7dfbb;font:600 52px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums}\n#jkHome .jk-ball :is(button,input){box-sizing:border-box;width:100%;min-height:50px;border:0;border-radius:15px;background:#c7dfbb;color:#17241e;font:600 16px InterV,system-ui}\n#jkHome .jk-ball input{background:#34453e;color:white;padding:8px 14px}\n#jkHome .jk-ball [hidden]{display:none}\n#jkHome .jk-lauf[open]+.jk-ball,#jkHome .jk-lauf:has(+.jk-ball[open]),#jkHome .jk-ball[hidden]{display:none!important}\n\nhtml[data-theme] #jkHome .jk-bewegung details.jk-ball{background-color:#1b2221!important;color:#f1f5ef!important;color-scheme:dark}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball :is(summary,output){color:#c7dfbb!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball :is(p,label,strong,small){color:#f1f5ef!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball button{background:#c7dfbb!important;color:#17241e!important}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball input{background:#34453e!important;color:white!important}\n\n#jkHome .jk-ball .jk-team-ball{background:transparent!important;margin:12px 0 0;padding:0}\n#jkHome .jk-ball .jk-team-ball summary{background:none;padding:14px 0}\n#jkHome .jk-team-ball ol{list-style:none;padding:0;font-variant-numeric:tabular-nums}\n#jkHome .jk-team-ball li{padding:7px 0;overflow-wrap:anywhere}\n#jkHome .jk-team-ball .jk-eigen{font-weight:700;color:#c7dfbb}\n#jkHome .jk-team-ball button{margin-top:8px}\nhtml[data-theme] #jkHome .jk-bewegung .jk-ball .jk-team-ball :is([data-back],[data-remove]){background:#34453e!important;color:#fff!important}\n#jkHome .jk-ball:has(.jk-team-ball[open])>:not(summary,.jk-team-ball){display:none!important}\n\n#jkHome .jk-team-ball li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline}\n#jkHome .jk-team-ball li b{font:650 20px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums;color:inherit}\n#jkHome .jk-team-ball li.jk-eigen{padding:10px 12px;border-radius:12px;background:#34453e}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Beta 0.99.220 · Spielwelt für die Jugend (297_jugend_spielwelt.sql, Präfix jw / JW)
    Albert, 08.12.2026: „Eine geile App für die Kids, schnell, Look wie bei EA Sports FIFA, coole Übergänge,
@@ -710,11 +1283,26 @@ const FI = { d: null, am: 0, l: null };
 const fiE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
 const fiTag = d => { const m=/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(String(d||''));return m?m[3]+'.'+m[2]+'.'+m[1]:''; };
 const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+function fiJugend(){
+ return (typeof SVU!=='undefined'&&!!SVU?.jugend_spieler)||(typeof jkIstKind==='function'&&jkIstKind());
+}
 async function fiLaden(neu){
-  const sb = fiSb(); if(!sb) return null;
-  if(!neu && FI.d && Date.now() - FI.am < 60000) return FI.d;
-  try{ const { data, error } = await sb.rpc('fitinn_stand'); if(error) throw error; FI.d = data; FI.am = Date.now(); }catch(e){ FI.d = null; }
-  try{ const { data, error } = await sb.rpc('fitinn_plan'); FI.p = error ? null : data; }catch(e){ FI.p = null; }
+  const sb=fiSb(),owner=typeof SVU!=='undefined'&&SVU?.id;
+  if(fiJugend()){
+    Object.assign(FI,{owner:null,d:null,p:null,l:null,am:0,job:null});
+    return null;
+  }
+  if(!sb||!owner)return null;
+  if(FI.owner!==owner)Object.assign(FI,{owner,d:null,p:null,l:null,am:0});
+  if(!neu&&FI.d&&Date.now()-FI.am<60000)return FI.d;
+  const job=FI.job={};
+  const valid=()=>FI.job===job&&FI.owner===owner&&SVU?.id===owner&&!fiJugend();
+  let d=null,p=null;
+  try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
+  if(!valid())return null;
+  try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
+  if(!valid())return null;
+  Object.assign(FI,{d,p,am:Date.now()});
   return FI.d;
 }
 const FI_STAND = {
@@ -744,12 +1332,29 @@ const fiVersand=d=>d.versand_ok?'Deine Anmeldedaten wurden an das Fit-Inn geschi
 function fiOffeneAntworten(wahl){
   return Object.values(wahl || {}).filter(e => e && ('fehlt' in e ? e.fehlt : e.offen && e.dabei == null)).length;
 }
+function fiKalender(e,jetzt=Date.now()){
+ const start=Date.parse(e?.beginn);
+ if(!e?.offen||e.status==='abgesagt'||e.stand!=='platz'||e.dabei!==true||!e.verstanden||!(start>jetzt))return null;
+ const zeit=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const stamp=zeit(start),alarm=start-jetzt>3600000;
+ const titel='Athletiktraining im Fit-Inn';
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Fit-Inn//DE','BEGIN:VEVENT',
+ 'UID:athletik-'+stamp+'@sv-moerlenbach.de','DTSTAMP:'+zeit(jetzt),'DTSTART:'+stamp,
+ 'SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT1H','DESCRIPTION:Athletiktraining in einer Stunde','END:VALARM']:[]),
+ 'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+ const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:'Fit-Inn',dates:stamp+'/'+stamp});
+ return {ics,google,alarm};
+}
+function fiKalenderLinks(e){
+ const k=fiKalender(e);if(!k)return '';
+ return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei enthält eine Erinnerung 1 Stunde vorher. Bei Google bitte „1 Stunde vorher“ auswählen.':'Der Kurs beginnt in weniger als einer Stunde.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
+}
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
   if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
-  if(art==='athletik'&&e.dabei&&!e.verstanden)return 'Bitte bestätige die Uhrzeit.';
+  if(art==='athletik'&&e.dabei&&!e.verstanden&&e.stand!=='warteliste')return 'Bitte bestätige die Uhrzeit.';
   if(e.stand==='platz')return 'Du hast einen Platz.';
   if(e.stand==='warteliste')return 'Warteliste · Platz '+(e.rang-e.plaetze);
   if(e.stand==='nein')return art==='einweisung'?'Einzeltermin vereinbaren':'Abgesagt';
@@ -783,12 +1388,16 @@ function fiUmfrage(d,kopf){
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
+  const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
+  const aktuell=()=>dialog.isConnected&&(!owner||owner===SVU?.id);
   let daten=d.terminwahl||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
+    if(!aktuell())return;
     if(!pushAn){ box.innerHTML=''; M.querySelector('[data-fi-fehlt]').textContent=''; return; }
-    box.innerHTML=Object.entries(fiBenannt).map(([art,name])=>{
+    box.innerHTML=Object.entries(fiBenannt).sort(([a],[b])=>Number(!!daten[b]?.offen)-Number(!!daten[a]?.offen)).map(([art,name])=>{
       const e=daten[art];if(!e)return '';
-      const zu=e.offen?'':' disabled';
+      if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiTerminZeit(e.beginn))+' Uhr · '+fiE(fiAntwortText(e,art))+'</p></details>';
+      const zu='';
       if(art==='einweisung'){
         const knoepfe=Object.entries(FI_SLOT).map(([k,txt])=>{const an=e.slot===k;
           return '<button type="button" class="btn '+(an?'':'ghost')+'" data-fi-slot="'+k+'" aria-pressed="'+an+'"'+zu+'>'+fiE(txt)+'</button>';}).join('');
@@ -796,10 +1405,11 @@ function fiUmfrage(d,kopf){
           '<small><b>Nur mit Einweisung wirst du im Fit-Inn freigeschaltet.</b> Wann kommst du?</small><small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow fi-slots">'+knoepfe+'</div></fieldset>';
       }
       const ja=e.dabei===true, nein=e.dabei===false, offenVerst=ja&&!e.verstanden;
+      const wartet=ja&&e.stand==='warteliste';
       return '<fieldset class="fi-termin'+(offenVerst?' fi-achtung':'')+'"><legend>'+name+'</legend><span>'+fiE(fiTerminZeit(e.beginn))+' Uhr · nur der Kurs, keine Einweisung</span>'+
-        (offenVerst?'<small><b>Der Kurs ist am Donnerstag um 19:30 Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
-          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>Ich bin dabei</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>Ich komme nicht</button></div>')+
-        '</fieldset>';
+        (offenVerst?(wartet?'<small>'+fiE(fiAntwortText(e,art))+'</small>':'')+'<small><b>Der Kurs ist am '+fiE(new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'})+' um '+new Date(e.beginn).toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'}))+' Uhr.</b> Bitte bestätige, dass du das so verstanden hast.</small><div class="btnrow"><button type="button" class="btn" data-fi-wert="athletik:0"'+zu+'>Verstanden</button><button type="button" class="btn ghost" data-fi-wert="athletik:1"'+zu+'>Ich komme doch nicht</button></div>'
+          :'<small>'+fiE(fiAntwortText(e,art))+'</small><div class="btnrow"><button type="button" class="btn fi-ja'+(ja?' fi-an':'')+'" data-fi-wert="athletik:0" aria-pressed="'+ja+'"'+zu+'>'+(wartet?'Auf Warteliste':'Ich bin dabei')+'</button><button type="button" class="btn ghost fi-nein'+(nein?' fi-an':'')+'" data-fi-wert="athletik:1" aria-pressed="'+nein+'"'+zu+'>'+(wartet?'Austragen':'Ich komme nicht')+'</button></div>')+
+        fiKalenderLinks(e)+'</fieldset>';
     }).join('');
     const fehlt=fiOffeneAntworten(daten);
     M.querySelector('[data-fi-fehlt]').textContent=fehlt===2?'Für Einweisung und Athletikkurs fehlt deine Antwort.':fehlt===1?'Ein Punkt fehlt noch.':'';
@@ -807,20 +1417,30 @@ function fiUmfrage(d,kopf){
     if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
   }
   async function senden(art,dabei,slot,fokus){
+    if(!aktuell())return;
     box.querySelectorAll('button').forEach(x=>x.disabled=true); feedback.textContent='Wird gespeichert …';
     try{const {data,error}=await fiSb().rpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null});if(error)throw error;
+      if(!aktuell())return;
+      if(data?.[art]?.dabei!==dabei||(slot&&data[art].slot!==slot))throw Error('Bitte prüfe deine Auswahl erneut.');
       daten=data;FI.am=0;feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);}
-    catch(e){feedback.textContent='Antwort konnte nicht gespeichert werden. '+(e.message||'Bitte versuche es erneut.');}
+    catch(e){if(!aktuell())return;feedback.textContent='Antwort nicht bestätigt. Bitte versuche es erneut.';}
     zeichnen(fokus);
   }
   box.onclick=ev=>{
+    if(ev.target.closest('[data-fi-ics]')){
+      const k=aktuell()&&fiKalender(daten.athletik);if(!k)return;
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([k.ics],{type:'text/calendar;charset=utf-8'}));
+      link.download='Fit-Inn-Athletik.ics';document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);return;
+    }
     const s=ev.target.closest('[data-fi-slot]'); if(s&&!s.disabled)return senden('einweisung',s.dataset.fiSlot!=='selbst',s.dataset.fiSlot,s.dataset.fiSlot);
     const b=ev.target.closest('[data-fi-wert]'); if(!b||b.disabled)return;
     const [art,i]=b.dataset.fiWert.split(':'); senden(art,i==='0',null,b.dataset.fiWert);
   };
   zeichnen();
   if(!pushAn){ pbox.innerHTML='<p class="note">Einen Moment …</p>';
-    fiPushOk().then(ok=>{ if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
+    fiPushOk().then(ok=>{ if(!aktuell())return; if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
       pbox.innerHTML=fiPushHtml(); fiPushBinden(pbox,()=>{ pushAn=true; pbox.innerHTML=''; zeichnen(); }); }); }
   M.querySelector('[data-fi-schluss]').onclick=()=>{closeOverlay();fiKarten(true);};
 }
@@ -857,7 +1477,9 @@ function fiKarteSpieler(home, d){
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
        ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status)}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(d?.terminwahl);
-  const letzter=d?.terminwahl?.einweisung?.fehlt?'die Einweisung am Dienstag':'den Athletikkurs am Donnerstag';
+  const einweisung=d?.terminwahl?.einweisung?.fehlt;
+  const beginn=d?.terminwahl?.[einweisung?'einweisung':'athletik']?.beginn;
+  const letzter=(einweisung?'die Einweisung':'den Athletikkurs')+(beginn?' am '+new Date(beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'}):'');
   const aufforderung=fehlt===2?'Wähle deine Uhrzeit für die Einweisung und sag, ob du zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
   const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
@@ -886,9 +1508,18 @@ function fiKarteLeit(home, d){
 async function fiKarten(neu){
   if(window.SVBC?.fitinnDirekt)return;
   const home = document.getElementById('panel-home'); if(!home) return;
-  const d = await fiLaden(neu); if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
-  if(d.unterzeichner && !FI.l){ try{ const { data } = await fiSb().rpc('fitinn_liste'); FI.l = (data && data.liste) || []; }catch(e){ FI.l = []; } }
+  const owner=SVU?.id;
+  const d = await fiLaden(neu); if(owner!==SVU?.id||d!==FI.d)return;
+  if(!d || !d.ok){ ['fiHome', 'fiLeit'].forEach(i => { const x = document.getElementById(i); if(x) x.remove(); }); return; }
+  if(d.unterzeichner && !FI.l){
+    let list=[];
+    try{const {data}=await fiSb().rpc('fitinn_liste');list=data?.liste||[]}catch{}
+    if(owner!==SVU?.id||d!==FI.d)return;
+    FI.l=list;
+  }
+  if(owner!==SVU?.id||d!==FI.d)return;
   fiKarteSpieler(home, d); fiKarteLeit(home, d);
+  if(typeof hzOrdnen==='function')hzOrdnen();
 }
 function fiSicht(){ try{ for(const s of Object.keys(HZ_SICHT)){ const a = HZ_SICHT[s].a; if(Array.isArray(a)){ if(!a.includes('fiLeit')) a.unshift('fiLeit'); if(!a.includes('fiHome')) a.push('fiHome'); } } }catch(e){} }
 fiSicht();
@@ -953,4 +1584,186 @@ function fiAdresseFehler(str, plz, ort){
   if(String(ort||'').trim().length < 2) return 'Bitte trag deinen Wohnort ein.';
   return '';
 }
-async function fiAnmelden(neuerAntrag=false){
+async function fiAnmelden(neuerAntrag=false,kurs=false){
+  const d = await fiLaden(true);
+  if(!d || !d.ok) return;
+  if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
+  if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
+  if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
+  if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
+    if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
+    return fiStatus();
+  }
+  const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
+  const zus = fiZusPunkte(d, []), zuOk = new Set();
+  const schritte = ['leist'].concat(fiPushPflicht() ? ['push'] : [], pk.length ? ['pakete'] : [], tm ? ['termin'] : [], zus.length ? ['zusagen'] : [], ['unterschrift']);
+  const NAMEN = { push: 'Mitteilungen', leist: 'Das bekommst du', pakete: 'Zusatzpakete', termin: 'Erster Termin', zusagen: 'Zusagen', unterschrift: 'Unterschreiben' };
+  const M = svModal(`<div class="fi-blatt fi-onb"><header class="fi-studio"><p class="fi-auge">Fit-Inn</p><h2>Deine Anmeldung</h2></header>
+    <div class="fi-stand"><small role="status"></small><progress max="${schritte.length}" value="1" aria-label="Anmeldefortschritt"></progress></div>
+    <ol class="fi-pfad" aria-label="Schritte">${schritte.map((x, i) => `<li data-fi-pf="${i}">${fiE(NAMEN[x])}</li>`).join('')}</ol>
+    <section class="fi-schritt" data-fi-s="leist"><h3>Das bekommst du</h3>${fiLeistHtml(d)}
+      <div class="fi-ablauf"><b>So läuft es</b><ol><li>Du unterschreibst hier in der App.</li><li>Die Fußballabteilung zeichnet gegen.</li><li>${d.wahl_im_verein ? 'Du wählst deine Termine in der App' : 'Du machst deinen Termin zur Einweisung beim Fit-Inn aus'}${tm ? ' oder kommst zum Gruppentermin' : ''}.</li><li>Nach der Einweisung zeichnet das Fit-Inn gegen, dann geht es los.</li></ol></div></section>
+    <section class="fi-schritt" data-fi-s="push" hidden><h3>Mitteilungen erlauben</h3><div id="fiPushA"></div></section>
+    ${pk.length ? `<section class="fi-schritt" data-fi-s="pakete" hidden><h3>Zusatzpakete</h3><p class="note">Freiwillig und auf deine Kosten, direkt mit dem Fit-Inn. Kannst du auch später jederzeit in der App dazubuchen.</p>
+      <div class="fi-pks">${pk.map(p => `<label class="fi-pk"><input type="checkbox" data-fi-pk="${fiE(p.key)}"><span><b>${fiE(p.titel)}</b><em>${fiE(p.preis || '')}</em><small>${fiE(p.text || '')}</small></span></label>`).join('')}</div>
+      <div id="fiBankWrap" hidden>${fiBankHtml('fiA')}</div></section>` : ''}
+    ${tm ? `<section class="fi-schritt" data-fi-s="termin" hidden><h3>Dein erster Termin</h3>
+      <div class="fi-termin"><b>${fiE(tm.titel || 'Einweisung in der Gruppe')}</b><span>${fiE(tm.kurz || '')}</span>${tm.text ? `<small>${fiE(tm.text)}</small>` : ''}</div>
+      <label class="fi-wahl"><input type="radio" name="fiGr" value="1"><span><b>Ja, ich bin dabei</b><small>Einweisung zusammen mit den anderen, danach direkt der erste Kurs.</small></span></label>
+      <label class="fi-wahl"><input type="radio" name="fiGr" value="0"><span><b>Nein, ich mache selbst einen Termin aus</b><small>Telefon, Mail und eine fertige Nachricht bekommst du nach der Unterschrift vom Verein.</small></span></label>
+      <p class="note small">${tm.status === 'fix' ? 'Der Termin steht.' : 'Der Gruppentermin findet statt, wenn genug Spieler zusammenkommen. Du bekommst Bescheid.'}</p></section>` : ''}
+    ${zus.length ? `<section class="fi-schritt" data-fi-s="zusagen" hidden><h3>Deine Zusagen</h3>
+      <p class="note">Der Verein zahlt dein Training. Dafür sind diese Punkte verbindlich. Bitte lies die Hinweise und hake jeden Punkt an, erst dann geht es zur Unterschrift.</p>
+      <div id="fiZusBox"></div></section>` : ''}
+    <section class="fi-schritt" data-fi-s="unterschrift" hidden><h3>Angaben und Unterschrift</h3>
+      <details class="fi-doc"><summary>${fiE(d.titel || 'Teilnahmevereinbarung')} lesen</summary><div id="fiText" class="fi-text"></div></details>
+      <div class="fi-form">
+      <div class="fi-zwei"><label>Vorname<input id="fiVor" maxlength="60" autocomplete="given-name" value="${fiE(v.vorname || '')}"></label><label>Nachname<input id="fiNach" maxlength="60" autocomplete="family-name" value="${fiE(v.nachname || '')}"></label></div>
+      <label>Geburtsdatum<input id="fiGeb" type="date" value="${fiE(v.geburtsdatum || '')}"></label>
+      <label>Straße und Hausnummer<input id="fiStr" maxlength="100" autocomplete="street-address"></label>
+      <div class="fi-plzort"><label>PLZ<input id="fiPlz" maxlength="5" inputmode="numeric" autocomplete="postal-code"></label><label>Wohnort<input id="fiWohnort" maxlength="70" autocomplete="address-level2" autocapitalize="words"></label></div>
+      <div class="fi-zwei"><label>Handy<input id="fiMob" type="tel" maxlength="40" autocomplete="tel"></label><label>E-Mail<input id="fiMail" type="email" maxlength="120" autocomplete="email" value="${fiE(v.email || '')}"></label></div>
+      <p class="note small">${v.mannschaft === 'f' ? 'Dabei als ' + fiE(v.funktion || 'Seniorenleitung') : 'Mannschaft: ' + (v.mannschaft === '2' ? '2. Mannschaft' : '1. Mannschaft')}. Deine Angaben gehen nur an die Fußballabteilung und an das Fit-Inn.</p>
+      <div id="fiWahl" class="fi-wahlzeile"></div>
+      <label>Ort der Unterschrift<input id="fiOrt" maxlength="80" value="Mörlenbach"></label>
+      <label class="fi-hak"><input type="checkbox" id="fiZu"><span>Ich habe die Teilnahmevereinbarung gelesen und schließe sie so ab.</span></label>
+      ${fiFeldHtml('fiC')}
+      <div class="btnrow"><button type="button" class="btn ghost" id="fiWeg">Löschen</button><button type="button" class="btn" id="fiLos" disabled>Unterschreiben und anmelden</button></div></div></section>
+    <p class="fi-msg" id="fiMsg" role="alert"></p>
+    <div class="btnrow fi-nav"><button type="button" class="btn ghost" id="fiZur" hidden>Zurück</button><button type="button" class="btn" id="fiWeiter">Weiter</button></div></div>`);
+  fiText(M.querySelector('#fiText'), d.text);
+  let F = null, i = 0, pushOk = !fiPushPflicht(); const msg = t => { M.querySelector('#fiMsg').textContent = t || ''; };
+  const gewaehlt = () => [...M.querySelectorAll('[data-fi-pk]:checked')].map(x => x.dataset.fiPk);
+  const gruppe = () => { const r = M.querySelector('input[name=fiGr]:checked'); return r ? r.value === '1' : null; };
+  const pruefen = () => { M.querySelector('#fiLos').disabled = !F || F.leer || !M.querySelector('#fiZu').checked; };
+  M.querySelectorAll('[data-fi-pk]').forEach(x => x.onchange = () => { M.querySelector('#fiBankWrap').hidden = !gewaehlt().length; });
+  const zusJetzt = () => fiZusPunkte(d, gewaehlt());
+  const zusZeigen = () => { const box = M.querySelector('#fiZusBox'); if(!box) return; const pu = zusJetzt(); for(const k of [...zuOk]) if(!pu.some(z => z.key === k)) zuOk.delete(k);
+    box.innerHTML = fiZusHtml(pu, zuOk); box.querySelectorAll('[data-fi-zu]').forEach(x => x.onchange = () => { x.checked ? zuOk.add(x.dataset.fiZu) : zuOk.delete(x.dataset.fiZu); msg(''); }); };
+  const fehler = s => { if(s === 'push' && !pushOk) return 'Bitte erlaube zuerst die Mitteilungen.'; if(s === 'pakete' && gewaehlt().length) return fiBankFehler(fiBankWert(M, 'fiA')); if(s === 'termin' && gruppe() === null) return 'Bitte wähle, ob du beim Gruppentermin dabei bist.';
+    if(s === 'zusagen' && zusJetzt().some(z => !zuOk.has(z.key))) return 'Bitte bestätige alle Punkte. Was dahinter steckt, steht jeweils unter dem Punkt.'; return ''; };
+  const zeige = n => { i = n;
+    M.querySelector('.fi-stand small').textContent='Schritt '+(i+1)+' von '+schritte.length;
+    M.querySelector('.fi-stand progress').value=i+1;
+    M.querySelector('.fi-studio').hidden=i!==0;
+    M.querySelectorAll('[data-fi-s]').forEach(x => x.hidden = x.dataset.fiS !== schritte[i]);
+    M.querySelectorAll('[data-fi-pf]').forEach(x => { const k = +x.dataset.fiPf; x.className = k < i ? 'ok' : k === i ? 'an' : ''; });
+    M.querySelector('#fiZur').hidden = i === 0; M.querySelector('#fiWeiter').hidden = schritte[i] === 'unterschrift'; msg('');
+    if(schritte[i] === 'zusagen') zusZeigen();
+    if(schritte[i] === 'push'){ const pb = M.querySelector('#fiPushA'); if(pushOk){ pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an.</p>'; }
+      else { pb.innerHTML = '<p class="note">Einen Moment …</p>'; fiPushOk().then(ok => { if(ok){ pushOk = true; pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an.</p>'; return; }
+        pb.innerHTML = fiPushHtml(); fiPushBinden(pb, () => { pushOk = true; pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an. Weiter geht es.</p>'; msg(''); }); }); } }
+    if(schritte[i] === 'unterschrift'){
+      const w = gewaehlt().map(k => (pk.find(p => p.key === k) || {}).titel).filter(Boolean), g = gruppe();
+      M.querySelector('#fiWahl').innerHTML = `<span>Zusatzpakete: <b>${fiE(w.length ? w.join(', ') + ' (zahlst du selbst)' : 'keine')}</b></span>${tm ? `<span>Gruppentermin: <b>${g ? 'dabei' : 'nein, eigener Termin'}</b></span>` : ''}${zus.length ? `<span>Zusagen: <b>${zusJetzt().length} bestätigt</b></span>` : ''}`;
+      if(!F){ F = fiFeld(M.querySelector('#fiC'), pruefen); M.querySelector('#fiWeg').onclick = () => F.weg(); }
+    }
+    try{ M.scrollTop = 0; M.querySelector('.fi-pfad').scrollIntoView({ block: 'nearest' }); const pf = M.querySelector('.fi-pfad'), an = pf.querySelector('li.an'); if(an) pf.scrollLeft = Math.max(0, an.offsetLeft - pf.offsetLeft - (pf.clientWidth - an.offsetWidth) / 2); }catch(e){} };
+  M.querySelector('#fiWeiter').onclick = () => { const f = fehler(schritte[i]); if(f) return msg(f); zeige(i + 1); };
+  M.querySelector('#fiZur').onclick = () => zeige(Math.max(0, i - 1));
+  M.querySelector('#fiZu').onchange = pruefen;
+  window.fiZuSchritt = n => zeige(n);
+  zeige(0);
+  M.querySelector('#fiLos').onclick = async () => {
+    const b = M.querySelector('#fiLos'), w = id => (M.querySelector(id).value || '').trim();
+    const af = fiAdresseFehler(w('#fiStr'), w('#fiPlz'), w('#fiWohnort')); if(af) return msg(af);
+    b.disabled = true; b.textContent = 'Wird gespeichert …'; msg('');
+    const pks = gewaehlt();
+    try{ const { error } = await fiSb().rpc('fitinn_anmelden', { p: { vorname: w('#fiVor'), nachname: w('#fiNach'), geburtsdatum: w('#fiGeb'), strasse: w('#fiStr'), plz_ort: (w('#fiPlz') + ' ' + w('#fiWohnort')).trim(),
+        mobil: w('#fiMob'), email: w('#fiMail'), ort: w('#fiOrt'), gelesen: true, fassung: d.sha, unterschrift: F.png(), pakete: pks, bank: pks.length ? fiBankWert(M, 'fiA') : null, gruppe: gruppe() === true,
+        zusagen: zusJetzt().filter(z => zuOk.has(z.key)).map(z => z.key), zusagen_fassung: (d.zusagen && d.zusagen.fassung) || null } });
+      if(error) throw error;
+      const neu = await fiLaden(true); const g = gruppe();
+      if(neu?.terminwahl && Object.values(neu.terminwahl).some(e => e.offen)){ fiUmfrage(neu, 'Danke, du bist angemeldet'); fiKarten(true); return; }
+      svModal(`<div class="fi-blatt fi-danke"><h2>Danke, du bist angemeldet</h2><p>Jetzt zeichnet die Fußballabteilung gegen. ${d.wahl_im_verein ? 'Danach wählst du in der App, ob du zur Gruppeneinweisung und zum Athletiktraining kommst.' : g && tm ? 'Du bist für den Gruppentermin eingetragen: ' + fiE(tm.kurz || '') + '.' : 'Danach findest du hier Telefon, Mail und eine fertige Nachricht, um deinen Termin zur Einweisung auszumachen.'}</p>${fiSchritte('spieler')}
+        ${(d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}.</span></p>` : ''}</div>`);
+      fiKarten(true);
+    }catch(e){ msg((e && e.message) || 'Das hat nicht geklappt. Bitte versuch es noch einmal.'); b.textContent = 'Unterschreiben und anmelden'; pruefen(); }
+  };
+}
+
+/* ---------- Kontakt zum Fit-Inn mit fertiger Nachricht ---------- */
+function fiVorlage(d, t){
+  const a = (t && t.angaben) || {}, vn = a.vorname || '', nm = [a.vorname, a.nachname].filter(Boolean).join(' ');
+  const betreff = `Terminanfrage Einweisung: ${nm} (SV/BSC Mörlenbach)`;
+  const text = `Hallo liebes Fit-Inn-Team,\n\nich bin ${nm} aus der ${a.mannschaft || 'Mannschaft'} des SV/BSC Mörlenbach. Ich habe mich über die Fußballabteilung für die Trainingsmitgliedschaft bei euch angemeldet, der Verein hat schon unterschrieben.\n\nIch würde gern einen Termin für meine Einweisung ausmachen. Am besten passt es mir:\n\n\nGeburtsdatum: ${fiTag(a.geburtsdatum)}\nHandy: ${a.mobil || ''}\n\nViele Grüße\n${vn}`;
+  return { betreff, text };
+}
+function fiKontaktHtml(d, t){
+  const mail = d.mail || '', tel = d.telefon || '', v = fiVorlage(d, t), e = encodeURIComponent;
+  return `<div class="fi-kbox"><b>Termin zur Einweisung ausmachen</b>
+    <div class="fi-kwege">${tel ? `<a class="btn" href="tel:${fiE(tel.replace(/[^\d+]/g, ''))}">Anrufen: ${fiE(tel)}</a>` : ''}
+      ${mail ? `<a class="btn ghost" href="mailto:${fiE(mail)}?subject=${e(v.betreff)}&body=${e(v.text)}">Mail schreiben</a>
+      <a class="btn ghost" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to=${e(mail)}&su=${e(v.betreff)}&body=${e(v.text)}">In Gmail öffnen</a>` : ''}</div>
+    ${mail ? `<p class="note small">Mail an <span class="fi-kontakt">${fiE(mail)}</span>. Die Nachricht ist schon vorbereitet, trag nur noch ein, wann es dir passt.</p>` : ''}
+    <details class="fi-vorlage"><summary>Nachricht ansehen und kopieren</summary><pre id="fiVorl">${fiE('Betreff: ' + v.betreff + '\n\n' + v.text)}</pre><button type="button" class="btn ghost" id="fiKopie">Text kopieren</button></details>
+    ${d.kontakt ? `<p class="note small">${fiE(d.kontakt)}</p>` : ''}</div>`;
+}
+function fiKopieBinden(M){ const k = M.querySelector('#fiKopie'); if(!k) return; k.onclick = async () => { const txt = M.querySelector('#fiVorl').textContent;
+  try{ await navigator.clipboard.writeText(txt); k.textContent = 'Kopiert'; }catch(e){ const r = document.createRange(); r.selectNodeContents(M.querySelector('#fiVorl')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); k.textContent = 'Markiert, jetzt kopieren'; } }; }
+function fiPaketeHtml(d, t){
+  const kat = Array.isArray(d.pakete) ? d.pakete : []; if(!kat.length) return '';
+  const st = k => { const x = (t.pakete || []).filter(p => p.key === k).pop(); return x && x.status === 'gebucht'; };
+  return `<div class="fi-pkbox"><b>Zusatzpakete</b><p class="note small">Zahlst du selbst direkt an das Fit-Inn. Jederzeit dazubuchen oder abbestellen, das Fit-Inn bekommt Bescheid.</p>
+    ${kat.map(p => `<div class="fi-pkz"><span><b>${fiE(p.titel)}</b><small>${fiE(p.preis || '')}</small></span>${st(p.key)
+      ? `<span class="fi-st fi-aktiv">gebucht</span><button type="button" class="btn ghost" data-fi-ab="${fiE(p.key)}">Abbestellen</button>`
+      : `<button type="button" class="btn ghost" data-fi-dazu="${fiE(p.key)}">Dazubuchen</button>`}</div>`).join('')}
+    ${t.bank ? `<p class="note small">Konto: ${fiE(t.bank_inhaber || '')} ${fiE(t.bank)}</p>` : ''}</div>`;
+}
+async function fiPaket(key, an){
+  const d = await fiLaden(true), t = d && d.teilnahme; if(!t) return;
+  const p = (d.pakete || []).find(x => x.key === key) || { titel: key };
+  if(an && !t.bank){
+    const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} dazubuchen</h2><p>${fiE(p.preis || '')}. ${fiE(p.text || '')}</p>${fiBankHtml('fiP')}
+      <p class="fi-msg" id="fiPMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiPZur">Zurück</button><button type="button" class="btn" id="fiPGo">Verbindlich dazubuchen</button></div></div>`);
+    M.querySelector('#fiPZur').onclick = () => fiStatus();
+    M.querySelector('#fiPGo').onclick = async () => { const bk = fiBankWert(M, 'fiP'), f = fiBankFehler(bk); if(f) return M.querySelector('#fiPMsg').textContent = f;
+      try{ const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: true, p_bank: bk }); if(error) throw error; FI.am = 0; fiStatus(); }catch(e){ M.querySelector('#fiPMsg').textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+    return;
+  }
+  try{ const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: !!an, p_bank: null }); if(error) throw error; FI.am = 0; fiStatus(); fiKarten(true); }
+  catch(e){ svModal(`<h2>Fit-Inn</h2><p class="note">${fiE((e && e.message) || 'Hat nicht geklappt')}</p>`); }
+}
+/* Was der Spieler zugesagt hat (zum Nachlesen) */
+function fiZusStandHtml(d, t){
+  const pu = (t.bestaetigt && t.bestaetigt.punkte) || {}, gebucht = (t.pakete || []).filter(p => p.status === 'gebucht').map(p => p.key);
+  const L = fiZusPunkte(d, gebucht).filter(z => pu[z.key]); if(!L.length) return '';
+  return `<details class="fi-doc fi-zusst"><summary>Deine Zusagen</summary><ul>${L.map(z => `<li>${fiE(z.text)}<small>bestätigt am ${fiTag(pu[z.key].am)}</small></li>`).join('')}</ul></details>`;
+}
+/* Zusatzpaket abbestellen, an dem eine Zusage hängt (Sauna): erst zusagen, den Bereich nicht mehr zu nutzen, dann abbestellen. */
+async function fiAbMitZusage(key){
+  const d = await fiLaden(true), p = ((d && d.pakete) || []).find(x => x.key === key) || { titel: key }, pu = fiZusPunkte(d, []).filter(z => z.nur_ohne === key);
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} abbestellen</h2><p>Das Fit-Inn bekommt Bescheid. Ab dann gilt für dich:</p>${fiZusHtml(pu)}
+    <p class="fi-msg" id="fiXMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiXZur">Zurück</button><button type="button" class="btn" id="fiXGo">${fiE(p.titel)} abbestellen</button></div></div>`);
+  M.querySelector('#fiXZur').onclick = () => fiStatus();
+  M.querySelector('#fiXGo').onclick = async () => { const m = M.querySelector('#fiXMsg'), b = M.querySelector('#fiXGo');
+    if(pu.some(z => !M.querySelector('[data-fi-zu="' + z.key + '"]').checked)) return m.textContent = 'Bitte bestätige den Punkt.';
+    b.disabled = true;
+    try{ const r = await fiSb().rpc('fitinn_bestaetigen', { p_punkte: pu.map(z => z.key), p_fassung: d.zusagen.fassung }); if(r.error) throw r.error;
+      const { error } = await fiSb().rpc('fitinn_paket', { p_key: key, p_an: false, p_bank: null }); if(error) throw error; FI.am = 0; fiStatus(); fiKarten(true); }
+    catch(e){ b.disabled = false; m.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
+}
+async function fiStatus(){
+  const d = await fiLaden(true); const t = d && d.teilnahme; if(!t) return fiAnmelden();
+  if(t.status==='abgelehnt')return fiAbsageLesen(d);
+  const st = FI_STAND[t.status] || ['', ''], laeuft = ['spieler', 'verein', 'aktiv'].includes(t.status), tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
+  const wahl=d.terminwahl, einweisung=wahl?.einweisung;
+  const gruppenwahl=einweisung&&einweisung.status!=='abgesagt'&&einweisung.offen;
+  const grp = t.gruppe && tm && ['spieler', 'verein'].includes(t.status);
+  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn</p><h2>${fiE(gruppenwahl && t.status==='verein' ? 'Mitgliedschaft bestätigt' : grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h2>${st[1] && !gruppenwahl && !(grp && t.status === 'verein') ? `<p>${fiE(st[1])}</p>` : ''}${fiSchritte(t.status)}
+    ${grp ? `<div class="fi-termin"><b>${fiE(tm.titel || 'Gruppentermin')}</b><span>${fiE(tm.kurz || '')}</span>${tm.text ? `<small>${fiE(tm.text)}</small>` : ''}<small>${tm.status === 'fix' ? 'Der Termin steht.' : 'Findet statt, wenn genug Spieler zusammenkommen. Du bekommst Bescheid.'}</small>
+      <button type="button" class="btn ghost" id="fiGrNein">Doch nicht, ich mache selbst einen Termin aus</button></div>`
+      : tm && ['spieler', 'verein'].includes(t.status) ? `<div class="fi-termin leise"><span>Gruppentermin: ${fiE(tm.kurz || '')}</span><button type="button" class="btn ghost" id="fiGrJa">Ich komme doch zum Gruppentermin</button></div>` : ''}
+    ${wahl ? '<p>'+fiE(fiVersand(d))+'</p><button class="btn" type="button" data-fi-termine>Einweisung und Athletiktraining</button>' : ''}
+    ${t.status === 'verein' && !grp && (!gruppenwahl||einweisung.dabei===false) ? fiKontaktHtml(d, t) : ''}
+    ${t.status === 'aktiv' ? `<p class="fi-hl">Einweisung am ${fiTag(t.einweisung_am || t.fitinn_am)}. Viel Spaß beim Training!</p>` : ''}
+    ${laeuft && fiPlanDa() ? '<div class="btnrow"><button type="button" class="btn ghost" data-fi-plan>Trainingsplan ansehen</button></div>' : ''}
+    ${laeuft && (d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}. Das gibt es im Fit-Inn nicht.</span></p>` : ''}
+    ${laeuft ? fiPaketeHtml(d, t) : ''}${laeuft ? fiZusStandHtml(d, t) : ''}
+    <dl class="fi-dl"><div><dt>Du</dt><dd>${fiTag(t.spieler_am)}</dd></div><div><dt>Verein</dt><dd>${t.verein_am ? fiE(t.verein_name || '') + ', ' + fiTag(t.verein_am) : 'offen'}</dd></div><div><dt>Fit-Inn</dt><dd>${t.fitinn_am ? fiTag(t.fitinn_am) : 'offen'}</dd></div></dl>
+    ${t.status === 'aktiv' && d.mail ? `<p class="note small">Fragen ans Fit-Inn: ${fiE(d.telefon || '')} · <span class="fi-kontakt">${fiE(d.mail)}</span></p>` : ''}
+    ${t.ende_zum ? `<p class="note">Endet zum ${fiTag(t.ende_zum)}.</p>` : ''}${t.grund && t.status !== 'beendet' ? `<p class="note">${fiE(t.grund)}</p>` : ''}
+    ${t.status === 'spieler' ? `<div class="btnrow"><button type="button" class="btn ghost" id="fiZurueck">Anmeldung zurückziehen</button></div>` : ''}
+    ${['abgelehnt', 'zurueck', 'beendet'].includes(t.status) && d.offen && d.darf ? `<div class="btnrow"><button type="button" class="btn" id="fiNeu">Neu anmelden</button></div>` : ''}</div>`);
+  fiKopieBinden(M);
+  const termine=M.querySelector('[data-fi-termine]');if(termine)termine.onclick=()=>fiUmfrage(d);
