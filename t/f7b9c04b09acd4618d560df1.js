@@ -406,6 +406,11 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  let seq=0,expiry,syncTask,automatic,lastCheck=0,planSync=()=>{};
  let parked=false;
  const mess=document.createElement('div');
+ let retryTask=null;
+ function cancelRetry(){
+  clearTimeout(retryTask);retryTask=null;
+  mess.querySelector('[data-nachpruefen]')?.remove();
+ }
  const interruptRead=()=>{
   // Nur eine tatsächlich unterbrochene Abfrage der laufenden Einheit nachholen.
   // Historie und Einzelabrufe brauchen erneut einen bewussten Tipp.
@@ -414,7 +419,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   resetMess();
  };
  const resetMess=()=>{
-  seq++;clearTimeout(expiry);
+  cancelRetry();seq++;clearTimeout(expiry);
   if(historyOutput)historyOutput.textContent='';
   if(historyButton)historyButton.disabled=false;
   historyOutput=historyButton=null;
@@ -492,7 +497,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    btn.disabled=true;out.textContent='Werte werden abgerufen …';
    expiry=setTimeout(()=>{if(valid()){resetMess();if(row)historyOutput=out;out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
    const blocks=split?[['Cardio',begin,split],['Kurs',split,until]]:[[cardio?'Cardio':'Kurs',begin,until]];
-   const lines=[];
+   const lines=[];let incomplete=false;
    for(const [name,start,stop] of blocks){
     if(!valid())return;
     if(stop-start<1000||stop-start>14400000){lines.push(name+' · Kein gültiger Zeitraum');continue}
@@ -520,13 +525,34 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
       }
      }
     }
+    if(values.length<2)incomplete=true;
     if(values.length===1)values.push(values[0].includes('bpm')?'Aktivenergie fehlt':'Puls fehlt');
     lines.push(name+' · '+(values.join(' · ')||'Keine Werte. Freigabe und Synchronisierung prüfen.'));
    }
    if(!valid())return;
    const rest=Math.max(0,Math.floor((until-begin-activeMs)/1000));
    const note=rest?' · inklusive '+fmt(rest)+' Pause':'';
-   clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nBis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
+   clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nZeitraum bis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
+   if(incomplete&&finished&&!row&&finishTime===until){
+    const retry=document.createElement('button');
+    retry.type='button';retry.dataset.nachpruefen='';
+    const label='In 30 Sekunden erneut prüfen';
+    retry.textContent=label;btn.after(retry);
+    retry.onclick=()=>{
+     if(retryTask!==null){clearTimeout(retryTask);retryTask=null;retry.textContent=label;return}
+     if(!valid()||!retry.isConnected||uid!==FW.owner||window.__svbcOut)return;
+     retry.textContent='Nachprüfung abbrechen';
+     clearTimeout(expiry);expiry=setTimeout(resetMess,60000);
+     const due=Date.now()+30000;
+     const task=setTimeout(()=>{
+      if(task!==retryTask||id!==seq)return;
+      cancelRetry();
+      if(!valid()||btn.disabled||uid!==FW.owner||window.__svbcOut||finishTime!==until||Date.now()>due+5000)return;
+      btn.click();
+     },30000);
+     retryTask=task;
+    };
+   }
    const parts=blocks.map(([name,a,b])=>[name,fwPulsDrittel(a,b)]).filter(([,ranges])=>ranges.length);
    if(parts.length&&lines.some(line=>line.includes(' bpm'))){
     const group=document.createElement('section'),detail=document.createElement('button'),report=document.createElement('div');
@@ -534,6 +560,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
     report.setAttribute('role','status');group.append(detail,report);out.after(group);
     detail.onclick=async()=>{
      if(!valid()||detail.disabled||!group.isConnected)return;
+     cancelRetry();
      const alive=()=>valid()&&group.isConnected&&uid===FW.owner;
      clearTimeout(expiry);detail.disabled=true;report.textContent='Puls wird abgerufen …';
      expiry=setTimeout(()=>{if(alive()){resetMess();out.textContent='Abruf abgelaufen. Bitte erneut versuchen.'}},30000);
@@ -656,7 +683,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    mess.querySelector('small').className='fw-kursquelle';
    mess.prepend(mess.querySelector('output'));
    get('[data-sync]').hidden=true;
-   mess.querySelector('small').textContent='Puls und Aktivenergie aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Nur hier sichtbar. Bei fehlenden Werten nach dem Synchronisieren erneut abrufen.';
+   mess.querySelector('small').textContent='Puls und Aktivenergie aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Nur hier sichtbar. Die Uhr kann Werte später liefern. Die Nachprüfung läuft einmal, solange diese Ansicht offen bleibt.';
    if(automatic.checked)mess.querySelector('button').click();
   }
   get('[data-club]').hidden=!aktiv||!!FW.demo;
