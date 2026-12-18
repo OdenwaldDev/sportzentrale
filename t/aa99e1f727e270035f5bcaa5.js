@@ -1,3 +1,5 @@
+// Spielerbogen (externe Spieler): ein zweiter Tipp entfernt den PlayStyle wieder
+document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('.sbskchip[data-sk].v1'); if(!c)return; const k=c.dataset.sk, root=c.closest('#modal')||document;
   setTimeout(()=>{ const n=root.querySelector(`.sbskchip[data-sk="${k}"].v2`); if(n)n.click(); },0); },true);
 
 /* =====================================================================

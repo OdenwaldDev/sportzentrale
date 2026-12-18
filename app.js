@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.394', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.395', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.395',v:'0.99.395',datum:'2026-12-18',titel:'Pausenzeit im Blick',kurz:'Verlängerst du eine gespeicherte Pause in einem anderen Fenster, zeigt die Trainingsübersicht die neue Restzeit an.',punkte:[
+    {t:'Die Fenster müssen im selben Browser mit demselben Konto geöffnet sein.'}
+  ]},
   {id:'0.99.394',v:'0.99.394',datum:'2026-12-18',titel:'Beim nächsten Training',kurz:'Für offene Punkte im Quartalsbogen findest du als Trainer der A- und B-Jugend passende Spielszenen.',punkte:[
     {t:'Öffne im Spielerprofil „Nächste Beobachtung“ und wähle einen Bereich für das nächste Gespräch.'}
   ]},
@@ -58468,10 +58471,10 @@ function fwNacht(panel,body){
 }
 window.addEventListener('storage',e=>{
  if(FW.owner&&e.key==='fitinn-pause-v1:'+FW.owner&&e.newValue&&!document.hidden)
-  document.querySelector('#fwHub #fwSek')?.fwAktualisieren?.();
+  document.querySelector('#fwHub #fwSek,#fwHub .fw-restzeit')?.fwAktualisieren?.();
 });
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
+ if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause,#fwHub .fw-restzeit')?.fwAktualisieren?.();
  if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
 });
 function fwVergleich(days,key,now=new Date(),index=6){
@@ -59425,6 +59428,7 @@ async function fwStart(dayChoice,kabine=false){
    const saved=FW.restzeit,btn=document.createElement('button');
    btn.type='button';btn.className='btn ghost';btn.textContent='Countdown öffnen';btn.id='fwResumePause';
    btn.onclick=()=>{
+    wieder.querySelector('.fw-restzeit')?.fwAktualisieren?.();
     if(!btn.isConnected||FW.d!==d||FW.owner!==SVU?.id||FW.restzeit!==saved||
        saved.end<=Date.now()||['rest','stop'].includes(FW.modus))return;
     const row=d.saetze?.at(-1);
@@ -60601,9 +60605,13 @@ function fwRestzeit(slot,d){
  if(!slot||!valid()){FW.restzeit=null;return}
  const line=document.createElement('span');
  line.className='fw-restzeit';line.setAttribute('role','timer');slot.append(line);
- const tick=()=>{
+ const tick=(refresh=false)=>{
   if(!line.isConnected||FW.restzeit!==saved||FW.d!==d||!valid()){
    slot.querySelector?.('#fwResumePause')?.remove();line.remove();clearInterval(timer);return;
+  }
+  if(refresh||saved.end<=Date.now()){
+   const newer=fwPauseLokal('peek',d);
+   if(newer&&newer.last===saved.last&&newer.unit===saved.unit&&newer.end>saved.end)saved.end=newer.end;
   }
   const left=Math.ceil((saved.end-Date.now())/1000);
   if(left<=0){
@@ -60612,7 +60620,8 @@ function fwRestzeit(slot,d){
   }
   line.textContent='Noch '+fwDauer(left)+' Min. Pause';
  };
- const timer=setInterval(tick,1000);tick();
+ line.fwAktualisieren=()=>tick(true);
+ const timer=setInterval(tick,1000);line.fwAktualisieren();
 }
 function fwPausenton(sek){
  const ctx=FW.ton;

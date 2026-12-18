@@ -1127,10 +1127,10 @@ function fwNacht(panel,body){
 }
 window.addEventListener('storage',e=>{
  if(FW.owner&&e.key==='fitinn-pause-v1:'+FW.owner&&e.newValue&&!document.hidden)
-  document.querySelector('#fwHub #fwSek')?.fwAktualisieren?.();
+  document.querySelector('#fwHub #fwSek,#fwHub .fw-restzeit')?.fwAktualisieren?.();
 });
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause')?.fwAktualisieren?.();
+ if(!document.hidden)document.querySelector('#fwHub #fwSek,#fwHub #fwVorPause,#fwHub .fw-restzeit')?.fwAktualisieren?.();
  if(document.hidden)document.querySelectorAll('#fwHub .fw-nacht,#fwHub .fw-geraet,#fwHub #fwEnergie').forEach(box=>box.fwAusblenden?.());
 });
 function fwVergleich(days,key,now=new Date(),index=6){

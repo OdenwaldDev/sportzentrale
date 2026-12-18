@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.395',v:'0.99.395',datum:'2026-12-18',titel:'Pausenzeit im Blick',kurz:'Verlängerst du eine gespeicherte Pause in einem anderen Fenster, zeigt die Trainingsübersicht die neue Restzeit an.',punkte:[
+    {t:'Die Fenster müssen im selben Browser mit demselben Konto geöffnet sein.'}
+  ]},
   {id:'0.99.394',v:'0.99.394',datum:'2026-12-18',titel:'Beim nächsten Training',kurz:'Für offene Punkte im Quartalsbogen findest du als Trainer der A- und B-Jugend passende Spielszenen.',punkte:[
     {t:'Öffne im Spielerprofil „Nächste Beobachtung“ und wähle einen Bereich für das nächste Gespräch.'}
   ]},
@@ -1061,5 +1064,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}
    ]},
   {id:'0.99.71',v:'0.99.71',datum:'2026-11-17',titel:'Weg zur App zum Durchklicken',kurz:'Die Seite zum Einstieg in die App fragt jetzt eine Sache je Bild, statt ein langes Formular zu zeigen.',
-   punkte:[
-    {ic:'\u{1F449}',t:'Eine Frage je Bild',d:'Handy wählen, Name, E-Mail, Handynummer, Rolle im Verein: jede Frage steht allein im Bild, mit Fortschritt oben. Die Rolle tippt man an, statt sie aus einer Liste zu wählen. Dahinter passiert dasselbe wie vorher.',r:'team'}

@@ -26,6 +26,7 @@
    const saved=FW.restzeit,btn=document.createElement('button');
    btn.type='button';btn.className='btn ghost';btn.textContent='Countdown öffnen';btn.id='fwResumePause';
    btn.onclick=()=>{
+    wieder.querySelector('.fw-restzeit')?.fwAktualisieren?.();
     if(!btn.isConnected||FW.d!==d||FW.owner!==SVU?.id||FW.restzeit!==saved||
        saved.end<=Date.now()||['rest','stop'].includes(FW.modus))return;
     const row=d.saetze?.at(-1);
@@ -1202,9 +1203,13 @@ function fwRestzeit(slot,d){
  if(!slot||!valid()){FW.restzeit=null;return}
  const line=document.createElement('span');
  line.className='fw-restzeit';line.setAttribute('role','timer');slot.append(line);
- const tick=()=>{
+ const tick=(refresh=false)=>{
   if(!line.isConnected||FW.restzeit!==saved||FW.d!==d||!valid()){
    slot.querySelector?.('#fwResumePause')?.remove();line.remove();clearInterval(timer);return;
+  }
+  if(refresh||saved.end<=Date.now()){
+   const newer=fwPauseLokal('peek',d);
+   if(newer&&newer.last===saved.last&&newer.unit===saved.unit&&newer.end>saved.end)saved.end=newer.end;
   }
   const left=Math.ceil((saved.end-Date.now())/1000);
   if(left<=0){
@@ -1213,7 +1218,8 @@ function fwRestzeit(slot,d){
   }
   line.textContent='Noch '+fwDauer(left)+' Min. Pause';
  };
- const timer=setInterval(tick,1000);tick();
+ line.fwAktualisieren=()=>tick(true);
+ const timer=setInterval(tick,1000);line.fwAktualisieren();
 }
 function fwPausenton(sek){
  const ctx=FW.ton;
