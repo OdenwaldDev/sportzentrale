@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.386',v:'0.99.386',datum:'2026-12-18',titel:'Woche 36 in Bildern',kurz:'Sieh dir das Beugen und Aufrichten in deinem Tempo an.',punkte:[
+    {t:'Ab der zweiten Stufe hebst du beim Aufrichten die Fersen. Auf Stufe drei hältst du die Position kurz.'}
+  ]},
   {id:'0.99.385',v:'0.99.385',datum:'2026-12-18',titel:'Dein Gewichtsverlauf',kurz:'Sieh auf einen Blick, wie sich dein Gewicht seit dem letzten erfassten Tag verändert hat.',punkte:[
     {t:'Unter Gesundheit und im Fit-Inn siehst nur du die Tagesmittel der letzten sieben Tage. Tage ohne Messwert bleiben frei.'}
   ]},

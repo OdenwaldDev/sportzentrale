@@ -784,7 +784,7 @@ function svBildfolge(host,show,manual,count=2){
  controls.className='sv-bildfolge';
  play.type=tempo.type='button';
  let timer=null,delay=1700,phase=0,watch=null;
- const currentPhase=()=>manual.classList.contains('fw-views')?
+ const currentPhase=()=>manual.hasAttribute('data-phase')?Number(manual.dataset.phase):manual.classList.contains('fw-views')?
   [...manual.children].findIndex(b=>b.getAttribute('aria-pressed')==='true')-1:-1;
  function stop(){
   clearInterval(timer);timer=null;
@@ -992,6 +992,31 @@ function svTechnikfrage(w,level){
 }
 // Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
 
+function svFersenBilder(host,level){
+ if(!host)return;
+ const steps=[[0,'Aufrecht stehen'],[1,'Knie leicht beugen']];
+ if(level)steps.push([2,'Aufrichten und Fersen heben']);
+ if(level===2)steps.push([2,'Oben kurz stabil bleiben']);
+ steps.push([0,level?'Fersen leise absenken':'Ruhig aufrichten']);
+ const stage=document.createElement('div'),image=new Image(),caption=document.createElement('small'),next=document.createElement('button');
+ stage.className='sj-stand';stage.append(image);
+ image.src='fitness/fersenstand.webp';
+ next.type='button';next.dataset.phase='0';
+ host.onclick=e=>e.stopPropagation();
+ image.decode().then(()=>{
+  if(!host.isConnected)return;
+  const show=i=>{
+   const [frame,text]=steps[i];
+   next.dataset.phase=String(i);
+   image.style.left=[-0.8,-93.3,-195.6][frame]+'%';
+   image.alt=text;caption.textContent=(i+1)+' von '+steps.length+' · '+text;
+   next.textContent=i===steps.length-1?'Zum Startbild':'Nächste Position';
+  };
+  next.onclick=()=>show((Number(next.dataset.phase)+1)%steps.length);
+  host.append(stage,caption,next);show(0);host.hidden=false;
+  svBildfolge(host,show,next,steps.length);
+ }).catch(()=>host.remove());
+}
 function svRumpfBilder(host,level){
  if(!host)return;
  const key=level===2?'vierfuessler':'vierfuessler_'+(level+1);
