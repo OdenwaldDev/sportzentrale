@@ -1,3 +1,5 @@
+   ]},
+  {id:'0.99.82',v:'0.99.82',datum:'2026-11-17',titel:'Widmung am Paket, Präsentation als PDF',kurz:'Eine Firma kann ihr Paket einem Zweck widmen, das steht in Präsentation und Vertrag. Jede Präsentation lässt sich als PDF laden.',
    punkte:[
     {ic:'\u{1F3AF}',t:'Widmung am Paket',d:'In der Präsentation einer Firma gibt es eine Unterüberschrift und einen Absatz zum Paket, zum Beispiel „Für sportliche Wettkämpfe in der Saisonvorbereitung“. Beides steht am empfohlenen Paket, am Ticket und im Vertrag unter dem Paket.',r:'team'},
     {ic:'\u{1F4C4}',t:'Präsentation als PDF',d:'Unter Präsentationen im Menü mit den drei Punkten: „Als PDF laden“. Drin stehen der Text zur Firma, die Widmung, alle Pakete und Bausteine mit Preisen und der Link zur Präsentation.',r:'team'}
@@ -1588,5 +1590,3 @@ async function sv40Analyse(box,g){
   try{ const card=B.querySelector('.svm-next'); if(!card)return r; card.classList.add('sv40-next');
     const t=trToday(), rows=[...card.querySelectorAll('tbody tr')];
     // Spiele aus dem gleichen Datensatz wie die Tabelle: Datum aus der ersten Zelle ist formatiert, daher neu zusammensetzen
-    const L=sv40Kommend(t); rows.forEach((tr,i)=>{ const g=L[i]; if(!g)return; tr.dataset.sv40g=i; tr.title='Gegneranalyse öffnen'; tr.onclick=()=>sv40ZurAnalyse(g); });
-    if(L.length){ const box=document.createElement('div'); box.className='sv40-ga'; card.after(box); sv40Analyse(box,L[0]); }

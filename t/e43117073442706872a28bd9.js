@@ -1267,7 +1267,7 @@ function fwZugriffHinweis(os,err,subject){
  if(err?.code==='HEALTH_ACCOUNT')return 'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt. Nutze das ursprünglich verbundene Konto.';
  if(err?.code==='HEALTH_WINDOW'||message==='Zeitraum geändert. Bitte erneut abrufen.')return 'Abfrage veraltet. Bitte erneut abrufen.';
  if(message==='Cancelled')return 'Abgebrochen. Du kannst ohne Tracker weitertrainieren.';
- if(os==='android'&&message==='Permission'&&!err?.code)return 'Für „'+subject+'“ fehlt die Lesefreigabe. Öffne in Health Connect die App-Berechtigungen für SVBSC und wähle aus, was du teilen möchtest.';
+ if(os==='android'&&message==='Permission'&&!err?.code)return subject+' nicht verfügbar. Die Lesefreigabe fehlt. In Health Connect kannst du unter App-Berechtigungen für SVBSC einzelne Werte freigeben. Du kannst auch ohne Tracker trainieren.';
  if(message==='Android 14')return 'Die Geräteanbindung dieser App braucht Android 14 oder neuer. Du kannst ohne Tracker weitertrainieren.';
  if(err?.code==='HEALTH_ACCESS')return 'Kein Zugriff. '+subject+' nicht verfügbar. Die App konnte den Zugriff für dein Konto nicht bestätigen. Du kannst ohne Tracker weitertrainieren.';
  const path=os==='ios'?'Öffne Health und tippe auf dein Profilbild. Wähle unter Datenschutz die Apps und dann SVBSC.':
@@ -1293,13 +1293,42 @@ function fwEinzelwert(status,k,data,os,reset,current){
  status.replaceChildren(value,hint);
  return fwMessfenster(status,k,reset,current,data.time+604800000);
 }
+function fwAppHinweis(panel,os,uid){
+ const android=os==='android',name=android?'Health Connect':'Apple Health';
+ panel.dataset.appUpdate='1';
+ panel.innerHTML='<summary></summary><div class="fw-app-info"><strong></strong><p></p><small></small></div>';
+ panel.querySelector('summary').textContent=name+' · Update nötig';
+ const info=panel.querySelector('.fw-app-info');
+ info.querySelector('strong').textContent='Training ohne Uhr möglich';
+ info.querySelector('p').textContent=android?'Diese SVBSC-Version kann noch keine Trainingswerte aus Health Connect lesen. Prüfe im Play Store, ob ein Update verfügbar ist. Die Anbindung benötigt Android 14 oder neuer.':'Diese SVBSC-Version kann noch keine Trainingswerte aus Apple Health lesen. Prüfe TestFlight oder den App Store auf ein Update.';
+ const build=info.querySelector('small');
+ build.textContent=android?'Android':'iPhone';
+ if(android){
+  const link=document.createElement('a');
+  link.href='https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc';
+  link.target='_blank';link.rel='noopener noreferrer';link.textContent='Im Play Store prüfen';info.append(link);
+ }
+ panel.addEventListener('toggle',async()=>{
+  if(!panel.open||build.dataset.loaded||!panel.isConnected||SVU?.id!==uid||window.__svbcOut)return;
+  try{
+   const meta=await window.Capacitor?.Plugins?.App?.getInfo?.();
+   if(!build.isConnected||SVU?.id!==uid||window.__svbcOut||!/^\d{1,10}$/.test(String(meta?.build)))return;
+   build.textContent=(android?'Android':'iPhone')+' · Installierter Build '+meta.build;
+   build.dataset.loaded='1';
+  }catch{}
+ });
+}
 function fwDaten(h){
   const cap=window.Capacitor, os=cap?.getPlatform?.(), uid=FW.owner;
   const api=cap?.isPluginAvailable?.('SVSteps') && cap.Plugins?.SVSteps;
-  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||!api||!['ios','android'].includes(os))return;
+  if(!uid||uid!==SVU?.id||FW.wahl?.art!=='coach'||FW.demo||SVU.jugend_spieler||!['ios','android'].includes(os))return;
   const panel=h.querySelector('.fw-geraet');
   if(!panel)return;
   panel.hidden=false;
+  const exposed=cap.PluginHeaders?.find?.(h=>h.name==='SVSteps')?.methods;
+  if(typeof api?.fitnessWeek!=='function'||(Array.isArray(exposed)&&!exposed.some(m=>m.name==='fitnessWeek'))){
+    fwAppHinweis(panel,os,uid);return;
+  }
   panel.innerHTML=`<summary>${os==='ios'?'Apple Health':'Health Connect'} · Wochenverlauf</summary>
     <p>Wähle, welche Daten du für die letzten sieben Tage ansehen möchtest. ${os==='ios'?'Deine Apple Watch synchronisiert mit Apple Health.':'Dein Tracker muss mit Health Connect synchronisieren.'} Die Werte bleiben auf diesem Gerät und können zeitversetzt eintreffen.</p>
     <div class="fw-metriken">${Object.entries(fwMessarten).map(([k,[name]])=>'<button type="button" data-mess="'+k+'" aria-pressed="false">'+name+'</button>').join('')}</div>
@@ -2092,7 +2121,7 @@ async function fwStart(dayChoice,kabine=false){
   if(!FW.demo&&FW.wahl.art==='coach'){
    fwDaten(h);
    const geraet=h.querySelector('.fw-geraet'),start=h.querySelector('#fwLos');
-   if(geraet&&!geraet.hidden&&start){
+   if(geraet&&!geraet.hidden&&!geraet.dataset.appUpdate&&start){
     const link=document.createElement('button');link.type='button';link.className='btn ghost';
     link.textContent=(window.Capacitor?.getPlatform?.()==='ios'?'Apple Health':'Health Connect')+' nutzen?';
     link.onclick=()=>{geraet.open=true;geraet.querySelector('summary').focus()};

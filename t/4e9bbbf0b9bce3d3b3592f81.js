@@ -450,7 +450,10 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  if(!FW.demo&&oldApp){
   const note=document.createElement('p');note.dataset.updateHint='';
   note.textContent='Die Zeitmessung funktioniert. '+updateHint;
-  back.before(note);
+  if(os==='android'&&typeof fwAppHinweis==='function'){
+   const help=document.createElement('details');help.className='fw-geraet';
+   fwAppHinweis(help,os,FW.owner);back.before(help);
+  }else back.before(note);
  }
  if(!FW.demo&&!oldApp&&((solo&&!wieder)||FW.wahl?.art==='coach')&&sensor?.fitnessWeek&&['ios','android'].includes(os)){
   mess.innerHTML='<label data-sync><input type="checkbox">Alle 5 Minuten bei geöffneter Ansicht abrufen</label><button type="button">Uhrwerte abrufen</button><output role="status"></output><small>Aus '+(os==='ios'?'Apple Health':'Health Connect')+' nach der Synchronisierung. Nur hier sichtbar.</small>';
