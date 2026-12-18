@@ -451,15 +451,41 @@ function jqZettel(root,m,sid,d,valid){
   wrap.append(pick);el.querySelector('[data-an]').before(search,count,hits,wrap,preview);
   lock(true);
  }
- let loaded=false,busy=false;
+ let loaded=false,busy=false,stand=null;
+ const reload=document.createElement('button');
+ reload.type='button';reload.hidden=true;reload.textContent='Aktuellen Stand vergleichen';
+ status.after(reload);
+ const readStand=row=>{
+  if(row===null)return null;
+  if(!row||typeof row.am!=='string'||!Number.isFinite(Date.parse(row.am))||
+   typeof row.gut!=='string'||typeof row.ziel!=='string')throw Error();
+  return row.am;
+ };
+ reload.onclick=async()=>{
+  if(!valid()||busy||reload.hidden||!el.open)return;
+  busy=true;lock(true);
+  try{
+   const row=await svtRpc('jq_eigene_freigabe',{p_m:m,p_s:sid,p_q:q});
+   if(!valid()||!el.isConnected||!el.open||document.hidden)return;
+   const stamp=readStand(row);
+   const lines=row?[['Gelungen',row.gut],['Ziel',row.ziel],['Technikjahr',row.kw?svVereinsAufgabe(row.kw):'Ohne Übung']]:[['Freigabe','Derzeit ist kein Zettel sichtbar.']];
+   if(publish)lines.push(['Dein Entwurf','Deine Eingaben bleiben stehen. Du entscheidest danach erneut über die Freigabe.']);
+   if(!await svTrainingFrage('Aktueller Stand für den Spieler',lines,'Stand geprüft')||!valid()||!el.isConnected||!el.open||document.hidden)return;
+   stand=stamp;loaded=true;reload.hidden=true;remove.hidden=!row;
+   if(publish)publish.textContent=row?'Freigabe aktualisieren':'Für Spieler freigeben';
+   else{old.hidden=!row;old.textContent=row?[row.gut,row.ziel,row.kw?svVereinsAufgabe(row.kw):''].filter(Boolean).join(' · '):''}
+   status.textContent=publish?'Entwurf erhalten. Bitte vor der Freigabe prüfen.':row?'Für den Spieler sichtbar.':'Zurückgezogen.';
+  }catch{status.textContent='Stand nicht abrufbar. Dein Entwurf bleibt erhalten.'}
+  finally{busy=false;lock(!loaded);reload.disabled=false}
+ };
  const old=document.createElement('p');old.hidden=true;remove.before(old);
  el.ontoggle=async()=>{
-  if(!el.open||loaded||busy||!valid())return;
+  if(!el.open||loaded||busy||!reload.hidden||!valid())return;
   busy=true;status.textContent='Freigabe wird geprüft …';
   try{
    const row=await svtRpc('jq_eigene_freigabe',{p_m:m,p_s:sid,p_q:q});
    if(!valid()||!el.isConnected)return;
-   if(row&&(typeof row.gut!=='string'||typeof row.ziel!=='string'))throw Error();
+   stand=readStand(row);
    remove.hidden=!row;
    if(row&&publish){
     const fields=el.querySelectorAll('textarea');fields[0].value=row.gut;fields[1].value=row.ziel;
@@ -482,16 +508,21 @@ function jqZettel(root,m,sid,d,valid){
   if(!await svTrainingFrage(an?'So sieht es der Spieler':'Freigabe zurücknehmen?',lines,an?'Für Spieler freigeben':'Zurücknehmen')||!valid()||!el.isConnected)return;
   busy=true;lock(true);
   try{
-   const args={p_m:m,p_s:sid,p_q:q,p_gut:an?gut:'',p_ziel:an?ziel:'',p_an:an};
-   if(kw)args.p_kw=kw;
-   await svtRpc(kw?'jq_zettel_mit_technik':'jq_zettel_setzen',args);
+   const result=await svtRpc('jq_zettel_abgleich',{p_m:m,p_s:sid,p_q:q,p_gut:an?gut:'',p_ziel:an?ziel:'',p_an:an,p_kw:kw,p_stand:stand});
    if(!valid()||!el.isConnected)return;
+   if(result?.konflikt){
+    loaded=false;reload.hidden=false;old.hidden=true;old.textContent='';
+    status.textContent='Die Freigabe wurde inzwischen geändert. Es wurde nichts überschrieben.';
+    return;
+   }
+   if(result?.ok!==true||(an?!Number.isFinite(Date.parse(result.am)):result.am!==null))throw Error();
+   stand=result.am;
    remove.hidden=!an;old.hidden=true;
    if(publish)publish.textContent=an?'Freigabe aktualisieren':'Für Spieler freigeben';
    status.textContent=an?'Für den Spieler sichtbar.':'Zurückgezogen.';
   }
-  catch{status.textContent='Änderung fehlgeschlagen.'}
-  finally{busy=false;lock(false)}
+  catch{status.textContent='Änderung nicht bestätigt. Bitte erneut prüfen.'}
+  finally{busy=false;lock(!loaded);reload.disabled=false}
  };
  }
 }

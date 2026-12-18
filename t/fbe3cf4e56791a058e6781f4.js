@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.382',v:'0.99.382',datum:'2026-12-18',titel:'Lernzettel vergleichen',kurz:'Bei einer geänderten Freigabe bleibt dein Entwurf offen.',punkte:[
+    {t:'Vergleiche den aktuellen Zettel mit deinem Entwurf, bevor du ihn erneut freigibst oder zurückziehst.',r:'team'}
+  ]},
   {id:'0.99.381',v:'0.99.381',datum:'2026-12-18',titel:'Noch keine Werte von der Uhr?',kurz:'Fehlen nach Kurs oder Laufband Puls oder Aktivenergie, kannst du nach 30 Sekunden noch einmal prüfen lassen.',punkte:[
     {t:'Lass den Abschluss dafür offen. Du kannst die Nachprüfung jederzeit abbrechen.',r:'team'}
   ]},
