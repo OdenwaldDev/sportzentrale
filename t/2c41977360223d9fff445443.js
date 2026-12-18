@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.430',v:'0.99.430',datum:'2026-12-18',titel:'Kontofoto',kurz:'Unter Mein Konto kannst du ein Foto ergänzen.',punkte:['Vor dem Speichern siehst du, wer das Bild sehen kann.']},
   {id:'0.99.429',v:'0.99.429',datum:'2026-12-18',titel:'Vereinsarbeit',kurz:'Helferpool und Veranstaltungen zeigen zuerst, was ansteht.',punkte:['In Kaderplanung und Kasse steht die gewählte Mannschaft oben.']},
   {id:'0.99.428',v:'0.99.428',datum:'2026-12-18',titel:'Orga',kurz:'Termine, Spieltag und Planung haben eigene Fotomotive.',punkte:['Die Navigation markiert den offenen Bereich in Salbei.']},
   {id:'0.99.427',v:'0.99.427',datum:'2026-12-18',titel:'Tagescheckliste für die Zeltkasse',kurz:'Am Verkaufszelt kannst du die Aufgaben für deinen Einsatztag abhaken.',punkte:['Die Liste führt durch Anfangsinventur, Übergabe und Feierabend. Die Leitung sieht auch den Tagesabschluss und die Endinventur.']},

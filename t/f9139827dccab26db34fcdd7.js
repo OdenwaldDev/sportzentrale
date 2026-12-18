@@ -387,6 +387,11 @@ async function hzFoto(row,uid,onboarding=false){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
       dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Dein Foto erscheint vorerst im Spielerprofil, im Team und in freigegebenen Vereinsansichten. Vor einer Veröffentlichung fragen wir dich.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden tabindex="0" alt="Ausschnitt"><div class="hz-crop" hidden>Bild verschieben und zoomen<input aria-label="Zoom" type="range" min="1" max="3" step=".05" value="1"></div><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
+      if(data.privat){
+        dlg.setAttribute('aria-label','Dein Kontofoto');
+        dlg.querySelector('h2').textContent='Dein Kontofoto';
+        dlg.querySelector('p').textContent='Das Bild wird in deinem Konto gespeichert. Nur du siehst es in der App.';
+      }
       target.append(dlg);dlg.onclose=()=>{dlg.remove();if(valid()&&add.isConnected)add.focus({preventScroll:true})};dlg.showModal();
       const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');
       const crop=dlg.querySelector('.hz-crop'),zoom=crop.querySelector('input');
@@ -432,7 +437,7 @@ async function hzFoto(row,uid,onboarding=false){
         if(!valid()||img.hidden)return;
         save.disabled=f.disabled=zoom.disabled=true;add.disabled=true;later.textContent='Schließen';msg.textContent='Foto wird gespeichert …';
         try{
-          const r=await SVB.sb.rpc('mein_vereinsfoto',{p_foto:img.src});
+          const r=await SVB.sb.rpc(data.privat?'mein_kontofoto':'mein_vereinsfoto',{p_foto:img.src});
           if(!valid())return;
           if(r.error||!r.data?.foto)throw Error();
           dlg.close();show(r.data);
@@ -449,7 +454,9 @@ async function hzFoto(row,uid,onboarding=false){
       localStorage.setItem(key,'1');open();
     }}catch{}
   };
-  try{const r=await SVB.sb.rpc('mein_vereinsfoto');if(!r.error)show(r.data);}catch{}
+  try{let r=await SVB.sb.rpc('mein_vereinsfoto');
+    if(onboarding&&valid()&&!r.error&&!r.data&&!SVU.jugend_spieler)r=await SVB.sb.rpc('mein_kontofoto');
+    if(!r.error)show(r.data);}catch{}
 }
 // Ausschließlich die bereits freigegebene Liste der vereinfachten Spieleransicht.
 function hzTag(row,home,minimal){

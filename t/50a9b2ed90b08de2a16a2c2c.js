@@ -37,7 +37,7 @@ function svAccount(){
       <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
       <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
-  if(SVU.role==='spieler'&&!SVU.jugend_spieler&&SVU.id&&typeof hzFoto==='function'){
+  if(!SVU.jugend_spieler&&SVU.id&&typeof hzFoto==='function'){
     const slot=M.querySelector('.konto-foto');
     if(slot)hzFoto(slot,SVU.id,true);
   }

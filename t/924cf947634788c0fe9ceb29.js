@@ -1464,7 +1464,7 @@ async function svMeldungZeigen(ids){
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
   const W=document.querySelector('#modal .svz'); if(W){
     const fotoplatz=W.querySelector('[data-svzfoto]');
-    if(fotoplatz&&typeof hzFoto==='function'&&SVU?.id&&SVU.role==='spieler'&&!SVU.jugend_spieler){
+    if(fotoplatz&&typeof hzFoto==='function'&&SVU?.id&&!SVU.jugend_spieler){
       hzFoto(fotoplatz,SVU.id,true).then(()=>{
         if(fotoplatz.isConnected&&!fotoplatz.querySelector('button,img'))fotoplatz.textContent='Foto gerade nicht verfügbar. Bitte öffne die Nachricht später erneut.';
       });
