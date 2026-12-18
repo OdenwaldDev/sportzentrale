@@ -342,6 +342,11 @@ details.faq summary::after{content:"+";position:absolute;right:4px;top:10px;font
 details.faq[open] summary::after{transform:rotate(45deg)}
 details.faq p{color:var(--ink2);padding:0 0 12px}
 .start{min-height:100%;display:flex;flex-direction:column;gap:18px;padding:max(26px,env(safe-area-inset-top)) 18px 28px;background:var(--bg);overflow-y:auto;text-align:left}
+.zk-check-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:16px;cursor:pointer}
+.zk-check-row input{width:22px;height:22px;flex-shrink:0;accent-color:var(--brand)}
+.zk-check-row input:checked+span{color:var(--muted)}
+.zk-check-group{border:0;min-width:0;margin:20px 0 0;padding:0}
+.zk-check-group legend{font-weight:700;font-size:18px}
 .start img.w{height:58px;width:auto;align-self:flex-start;animation:rise .6s var(--ease) both}
 .start h1{font-weight:700;font-size:clamp(34px,10vw,50px);letter-spacing:-.03em;line-height:1.04}
 .start>div:has(>.auge){display:flex;flex-direction:column-reverse;gap:6px}
@@ -13279,13 +13284,13 @@ function renderStart(){
   camStop();
   if(!CFG||!ME){renderStatus();return;}
   var html='<div class="start">'+seitenKopf()+'<div><div class="auge">'+esc(CFG.name||'')+'</div><h1>'+(ME.id?'Hallo<br>'+esc(ME.name):'Zelt&shy;kasse')+'</h1></div>';
-  html+=startFelder();
+  html+=tagescheckKnopf()+startFelder();
   if(DEMO)html+='<div class="hinweis">Demo: Alle Daten bleiben nur auf diesem Gerät.</div>';
   html+='<button class="chip" data-act="hilfe" style="align-self:center">'+IC.frage.replace('<svg','<svg width="20" height="20"')+'So geht es</button></div>';
   app.innerHTML=html;
 }
 function renderStartInline(m){
-  var h='<div class="stack"><div class="card stack"><div><h2>Selbst am Zelt verkaufen?</h2><div class="muted klein" style="margin-top:4px">Als Admin musst du keine Schicht starten. Wenn du selbst kassieren willst, wähle hier Jugend und Tag.</div></div>'+startFelder()+'</div></div>';
+  var h='<div class="stack"><div class="card stack"><div><h2>Selbst am Zelt verkaufen?</h2><div class="muted klein" style="margin-top:4px">Als Admin musst du keine Schicht starten. Wenn du selbst kassieren willst, wähle hier Jugend und Tag.</div></div>'+tagescheckKnopf()+startFelder()+'</div></div>';
   m.innerHTML=h;
 }
 function redrawStart(){if($('#main'))renderMain();else renderStart();}
@@ -13408,10 +13413,11 @@ function schichtMenue(){
   var sm=schichtSumme(s);
   var o=ov('<div class="sheet"><div class="griff"></div><div class="row"><div class="sp"><h2>'+esc(s.jugend)+' · '+esc(tagLabel(s.tag))+'</h2><div class="muted klein">Schicht läuft seit '+hhmm(s.t)+' Uhr</div></div><button class="zu" data-k="zu" aria-label="Schließen">×</button></div>'
    +'<div class="kz" style="margin:14px 0"><div class="k"><small>Verkäufe</small><b>'+sm.n+'</b></div><div class="k"><small>Teile</small><b>'+sm.stueck+'</b></div></div>'
-   +'<div class="stack"><button class="knopf" data-k="ende">Schicht beenden: zählen</button><button class="knopf hell" data-k="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
+   +'<div class="stack"><button class="knopf hell" data-k="check">Tagescheckliste</button><button class="knopf" data-k="ende">Schicht beenden: zählen</button><button class="knopf hell" data-k="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
    +'<div class="muted klein" style="margin-top:12px">Beenden heißt: Kasse und Ware zählen. Das dauert etwa 10 Minuten. Wechseln lässt die Schicht offen, jemand anderes kann sie weiterführen.</div></div>');
   o.addEventListener('click',function(e){var t=e.target.closest('button');if(!t){if(e.target===o)o.remove();return;}var k=t.dataset.k;
     if(k==='zu'){o.remove();return;}
+    if(k==='check'){o.remove();tagescheck(document.querySelector('[data-act="schichtmenue"]'));return;}
     if(k==='ende'){o.remove();abschlussAssistent();return;}
     if(k==='wechsel'){o.remove();sess=null;lsSet(SESSKEY,null);ui.cart=[];saveCart();render();}
   });
@@ -13424,7 +13430,7 @@ function renderFeierabend(m){
   m.innerHTML='<div class="stack"><div class="card stack"><div><h2>Deine Schicht</h2><div class="muted klein">'+esc(s.jugend)+' · '+esc(tagLabel(s.tag))+'</div></div>'
    +'<div class="kz"><div class="k"><small>Verkäufe</small><b>'+sm.n+'</b></div><div class="k"><small>Teile verkauft</small><b>'+sm.stueck+'</b></div></div>'
    +'<div class="muted klein">Am Ende zählst du Kasse und Ware. Das dauert etwa 10 Minuten. Die Auswertung macht die Projektleitung.'+ib('zaehlen')+'</div>'
-   +'<button class="knopf" data-act="ende">Schicht beenden: zählen</button><button class="knopf hell" data-act="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
+   +tagescheckKnopf()+'<button class="knopf" data-act="ende">Schicht beenden: zählen</button><button class="knopf hell" data-act="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
    +'<div class="hinweis blau klein">Kein Netz? Kein Problem. Die Kasse speichert alles auf deinem Handy und sendet es später. Bitte die Seite nicht schließen und den Browserverlauf nicht löschen.'+ib('offline')+'</div></div>';
 }
 
@@ -13440,6 +13446,7 @@ function renderUebersicht(m){
   h+='<div class="card hero stack"><div><div class="muted klein" style="font-weight:600">Einnahmen gesamt</div><div class="gross" data-cu="'+all.umsatz+'">'+fmt(all.umsatz)+'</div><div class="muted klein" style="margin-top:6px">'+all.n+(all.n===1?' Verkauf':' Verkäufe')+' · '+all.stueck+(all.stueck===1?' Teil':' Teile')+'</div></div>'
    +'<div class="kz"><div class="k"><small>Bar mit Trinkgeld</small><b data-cu="'+all.bar+'">'+fmt(all.bar)+'</b></div><div class="k"><small>PayPal</small><b data-cu="'+all.karte+'">'+fmt(all.karte)+'</b></div></div>'
    +'<div class="row"><span class="sp muted klein">Davon Trinkgeld</span><b data-cu="'+all.trinkgeld+'">'+fmt(all.trinkgeld)+'</b></div></div>';
+  h+=tagescheckKnopf();
   // Hinweise
   var hin=[];
   D.order.forEach(function(id){var s=D.schichten[id];if(s.ende&&typeof s.ende.kasse_ist==='number'&&!s.zwangsende){var d=s.ende.kasse_ist-schichtSumme(s).soll;if(Math.abs(d)>50)hin.push({t:'rot',x:esc(s.jugend)+' · '+esc(tagLabel(s.tag))+': In der Kasse '+(d>0?'sind '+fmt(d)+' zu viel':'fehlen '+fmt(-d))+'.'});}});
@@ -13597,6 +13604,81 @@ function ppSheet(){
 }
 
 /* ====== Hilfe ====== */
+function tagescheckKnopf(){
+  return '<button class="knopf hell" data-act="tagescheck">Tagescheckliste</button>';
+}
+
+function tagescheck(ausloeser){
+  if(!CFG||!ME)return;
+  var tage=erlaubteTage(),schicht=aktSchicht();
+  var tag=(schicht&&schicht.tag)||st.tag||heuteTag();
+  if(!tage.some(function(t){return t.k===tag;}))tag=tage.length===1?tage[0].k:'';
+  var fokus=ausloeser||document.activeElement;
+  var o=ov('<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="zk-check-titel"><div class="griff"></div><div class="row"><h2 class="sp" id="zk-check-titel">Tagescheckliste</h2><button class="zu" aria-label="Schließen">×</button></div><div class="feld"><label for="zk-check-tag">Verkaufstag</label><select class="eingabe" id="zk-check-tag"></select></div><div class="muted klein" style="margin-top:8px">Deine Häkchen bleiben auf diesem Gerät. Zählungen und Abschlüsse speicherst du in der Kasse.</div><p data-fortschritt aria-live="polite"></p><div data-gruppen></div><button class="knopf hell" data-check-zu style="margin-top:16px">Zurück zur Kasse</button></section>');
+  var auswahl=o.querySelector('select'),bericht=o.querySelector('[data-fortschritt]'),gruppen=o.querySelector('[data-gruppen]');
+  if(!tage.length||!tag)auswahl.add(new Option(tage.length?'Tag auswählen':'Kein Einsatztag eingetragen',''));
+  tage.forEach(function(t){auswahl.add(new Option(t.l,t.k));});
+  auswahl.value=tag||'';
+  function schliessen(){o.remove();if(fokus&&fokus.isConnected)fokus.focus();}
+  function speicher(id){return 'zk2:'+KID+':check:'+JSON.stringify([meId(),tag,id]);}
+  function fortschritt(){
+    var alle=gruppen.querySelectorAll('input');
+    bericht.textContent=alle.length?gruppen.querySelectorAll('input:checked').length+' von '+alle.length+' erledigt':(tage.length?'Wähle oben den Tag für deine Liste.':'Frag die Leitung nach deinem Einsatztag.');
+  }
+  function gruppe(titel,schritte){
+    var h='<fieldset class="zk-check-group"><legend>'+titel+'</legend>';
+    schritte.forEach(function(s){
+      h+='<label class="zk-check-row"><input type="checkbox" data-punkt="'+s[0]+'"'+(lsGet(speicher(s[0]),false)===true?' checked':'')+'><span>'+s[1]+'</span></label>';
+    });
+    gruppen.insertAdjacentHTML('beforeend',h+'</fieldset>');
+  }
+  function zeichnen(){
+    gruppen.innerHTML='';
+    if(tag){
+      gruppe('Vor dem ersten Verkauf',[
+        ['platz','Schilder und Scanliste auslegen. Artikelnummer und Größe am ersten Etikett prüfen.'],
+        ['wechselgeld','Wechselgeld zählen. Bei einer neuen Schicht Jugend, Tag und gezählten Betrag eintragen.'],
+        ['anfang','Anfangsinventur mit dem Team machen. Je Artikel und Größe zählen, auch im Karton. In der Artikelkarte unter „Zählen“ die ganze Inventur öffnen und einmal speichern.']
+      ]);
+      gruppe('Bei der Übergabe',[
+        ['nachtrag','Offene Verkäufe buchen. Prüfen, ob alle Buchungen übertragen sind.'],
+        ['uebergabe','Bargeld und offene Fragen mit der Ablösung durchgehen. Läuft die Schicht weiter, „Schicht wechseln, ohne zu beenden“ wählen.']
+      ]);
+      gruppe('Nach dem letzten Verkauf',[
+        ['bargeld','„Schicht beenden: zählen“ öffnen. Bargeld samt Wechselgeld und Trinkgeld zählen. PayPal getrennt prüfen.'],
+        ['rest','Restware im Zelt und in den Kartons je Größe zählen. Leere Größen mit 0 erfassen.'],
+        ['speichern','Schichtabschluss in der Kasse speichern. Bargeld und Abweichungen der Leitung übergeben.']
+      ]);
+      if(isAdmin()){
+        gruppe('Tagesabschluss durch die Leitung',[
+          ['abgleich','Auf allen Kassengeräten den Abgleich prüfen. Offene Buchungen und Abweichungen klären.'],
+          ['tagzu','Unter „Tage abschließen und Endinventur“ alle Schichten prüfen. Zählung nach dem letzten Verkauf übernehmen oder neu zählen. Dann den Tag abschließen.']
+        ]);
+        if(tag===CFG.tage[CFG.tage.length-1].k)gruppe('Nach dem letzten Turniertag',[
+          ['rueckgabe','Wenn alle Tage zu sind, Endinventur starten. Rückware je Größe zählen, Unterschiede prüfen und Endinventur speichern.']
+        ]);
+      }
+    }
+    fortschritt();
+  }
+  auswahl.onchange=function(){tag=auswahl.value;zeichnen();};
+  gruppen.onchange=function(e){
+    var feld=e.target;if(!feld.matches('input[data-punkt]'))return;
+    try{localStorage.setItem(speicher(feld.dataset.punkt),JSON.stringify(feld.checked));}
+    catch(err){feld.checked=!feld.checked;toast('Häkchen konnte nicht gespeichert werden. Nutze fürs Abhaken die Papierliste.');}
+    fortschritt();
+  };
+  o.onclick=function(e){if(e.target===o||e.target.closest('.zu,[data-check-zu]'))schliessen();};
+  o.onkeydown=function(e){
+    if(e.key==='Escape'){schliessen();return;}
+    if(e.key!=='Tab')return;
+    var elemente=o.querySelectorAll('button,select,input'),erstes=elemente[0],letztes=elemente[elemente.length-1];
+    if(e.shiftKey&&e.target===erstes){e.preventDefault();letztes.focus();}
+    if(!e.shiftKey&&e.target===letztes){e.preventDefault();erstes.focus();}
+  };
+  zeichnen();o.querySelector('.zu').focus();
+}
+
 function hilfe(){
   var adm=isAdmin();
   var faq=[
@@ -14488,6 +14570,7 @@ document.addEventListener('click',function(e){
   }
   else if(a==='join'){sess={schicht:b.dataset.id};lsSet(SESSKEY,sess);ui.screen='scan';render();}
   else if(a==='hilfe')hilfe();
+  else if(a==='tagescheck')tagescheck();
   else if(a==='tage')tageSheet();
   else if(a==='tab'){if(ui.screen===v)return;setTab(v);}
   else if(a==='hand'){ui.screen='hand';ui.anim=true;render();}

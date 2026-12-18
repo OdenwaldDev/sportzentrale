@@ -1,3 +1,7 @@
+}
+{ const _gn40=MN_VIEWS.gnext; MN_VIEWS.gnext=function(B){
+  if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function')mnLoadOnce('sp40',()=>spLoad(),mnRerender('gnext'));
+  const r=_gn40.apply(this,arguments);
   try{ const card=B.querySelector('.svm-next'); if(!card)return r; card.classList.add('sv40-next');
     const t=trToday(), rows=[...card.querySelectorAll('tbody tr')];
     // Spiele aus dem gleichen Datensatz wie die Tabelle: Datum aus der ersten Zelle ist formatiert, daher neu zusammensetzen

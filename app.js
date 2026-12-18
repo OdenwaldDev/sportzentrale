@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.425', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.427', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19437,6 +19437,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.427',v:'0.99.427',datum:'2026-12-18',titel:'Tagescheckliste für die Zeltkasse',kurz:'Am Verkaufszelt kannst du die Aufgaben für deinen Einsatztag abhaken.',punkte:['Die Liste führt durch Anfangsinventur, Übergabe und Feierabend. Die Leitung sieht auch den Tagesabschluss und die Endinventur.']},
   {id:'0.99.425',v:'0.99.425',datum:'2026-12-18',titel:'Meine Pläne',kurz:'Deine laufende Einheit steht in „Individuell“ ganz oben.',punkte:['Du siehst die nächste Übung und wie viele Sätze du schon gespeichert hast.']},
   {id:'0.99.424',v:'0.99.424',datum:'2026-12-18',titel:'Gerätezugang im Training',kurz:'Fehlt die Verbindung zur Gesundheits-App, siehst du vor dem Training, welches Update du brauchst.',punkte:['Unter Android kommst du direkt zur SVBSC-Seite im Play Store.']},
   {id:'0.99.423',v:'0.99.423',datum:'2026-12-18',titel:'Mein Konto',kurz:'Dein Konto hat eine neue Profilansicht.',punkte:['Spieler der Ersten und Zweiten können hier ihr fehlendes Profilfoto ergänzen.']},

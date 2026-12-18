@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.427',v:'0.99.427',datum:'2026-12-18',titel:'Tagescheckliste für die Zeltkasse',kurz:'Am Verkaufszelt kannst du die Aufgaben für deinen Einsatztag abhaken.',punkte:['Die Liste führt durch Anfangsinventur, Übergabe und Feierabend. Die Leitung sieht auch den Tagesabschluss und die Endinventur.']},
   {id:'0.99.425',v:'0.99.425',datum:'2026-12-18',titel:'Meine Pläne',kurz:'Deine laufende Einheit steht in „Individuell“ ganz oben.',punkte:['Du siehst die nächste Übung und wie viele Sätze du schon gespeichert hast.']},
   {id:'0.99.424',v:'0.99.424',datum:'2026-12-18',titel:'Gerätezugang im Training',kurz:'Fehlt die Verbindung zur Gesundheits-App, siehst du vor dem Training, welches Update du brauchst.',punkte:['Unter Android kommst du direkt zur SVBSC-Seite im Play Store.']},
   {id:'0.99.423',v:'0.99.423',datum:'2026-12-18',titel:'Mein Konto',kurz:'Dein Konto hat eine neue Profilansicht.',punkte:['Spieler der Ersten und Zweiten können hier ihr fehlendes Profilfoto ergänzen.']},
@@ -1081,5 +1082,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4C4}',t:'PDF wie unterschrieben',d:'Die Fassung der Firma und die Fassung mit beiden Unterschriften liegen fest in der Ablage und lassen sich laden. Ein Scan lässt sich dazu hochladen.',r:'team'},
     {ic:'\u{2705}',t:'Bezahlt mit einem Tipp',d:'Jede Rechnung und jede Saison eines alten Vertrags lässt sich als bezahlt abhaken und wieder zurücknehmen.',r:'team'},
     {ic:'\u{1F501}',t:'Verlängerung im Blick',d:'Bei jedem Vertrag steht, ob er sich von selbst verlängert und bis wann er kündbar ist. Bestehende Verträge der alten Struktur trägt man dort ein.',r:'team'}
-   ]},
-  {id:'0.99.83',v:'0.99.83',datum:'2026-11-18',titel:'Mail nach der Gegenzeichnung passt zum Vertrag',kurz:'Die Mail mit beiden Unterschriften beruft sich beim Monat der Rechnung nur noch auf den Vertrag, wenn der Monat dort steht.',
