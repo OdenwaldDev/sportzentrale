@@ -173,16 +173,23 @@ function mn31Titel(){ const cur=svCurTab(); if(cur!=='training'&&!(cur==='kabine
 { const _hb31=sv4HubBar; sv4HubBar=function(tab){ const r=_hb31.apply(this,arguments); try{ mn31Switch(tab); mn31Titel(); }catch(e){} return r; }; }
 function mn31Ind(inn){ try{ const on=inn.querySelector(':scope > button.on'), ind=inn.querySelector('.hub-ind'); if(!on||!ind)return; const x=on.offsetLeft+10, w=Math.max(12,on.offsetWidth-20);
   ind.style.transition='none'; ind.style.width=w+'px'; ind.style.transform=`translateX(${x}px)`; if(typeof SV43!=='undefined'&&SV43.hubRect)Object.assign(SV43.hubRect,{x,w}); }catch(e){} }
-addEventListener('resize',()=>{ const inn=document.querySelector('#hubbar .hub-in'); if(inn&&inn.querySelector('.mn31-sw'))mn31Ind(inn); },{passive:true});
+addEventListener('resize',()=>{ const inn=document.querySelector('#hubbar .hub-in'); if(inn&&inn.parentNode.querySelector('.mn31-sw'))mn31Ind(inn); },{passive:true});
 // Umschalter 1./2. Mannschaft vorne in der Reiterleiste (Handy, Tablet, Browser)
 function mn31Switch(tab){
   const bar=document.getElementById('hubbar'); if(!bar||bar.hidden)return;
   const on=tab==='training'||tab==='kabine'; let sw=bar.querySelector('.mn31-sw');
   if(!on){ if(sw)sw.remove(); return; }
   const inn=bar.querySelector('.hub-in'); if(!inn)return;
-  if(!sw){ sw=document.createElement('div'); sw.className='mn31-sw'; sw.setAttribute('role','tablist'); sw.setAttribute('aria-label','Mannschaft'); inn.prepend(sw); }
+  if(!sw){ sw=document.createElement('div'); sw.className='mn31-sw'; sw.setAttribute('role','tablist'); sw.setAttribute('aria-label','Mannschaft'); bar.insertBefore(sw,inn); }
   sw.innerHTML=[['1','1. Mannschaft','Erste'],['2','2. Mannschaft','Zweite']].map(([k,t,s])=>`<button type="button" role="tab" data-mctx="${k}" class="${mnCtx()===k?'act':''}" aria-selected="${mnCtx()===k}" title="${t}"><span class="l">${t}</span><span class="s">${s}</span></button>`).join('');
   mn31Ind(inn); requestAnimationFrame(()=>requestAnimationFrame(()=>mn31Ind(inn))); setTimeout(()=>mn31Ind(inn),400);
+  sw.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const target=e.key==='Home'?'1':e.key==='End'?'2':mnCtx()==='1'?'2':'1';
+    sw.querySelector('[data-mctx="'+target+'"]')?.click();
+    bar.querySelector('[data-mctx="'+target+'"]')?.focus({preventScroll:true});
+  };
   sw.querySelectorAll('[data-mctx]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); if(mnCtxSet(b.dataset.mctx,false)){ if(svCurTab()==='kabine'){ try{ kbRender(); }catch(x){} } else trRender(); mn31Titel(); } });
 }
 

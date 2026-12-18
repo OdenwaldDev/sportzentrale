@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{1F58A}\u{FE0F}',t:'Vorstand unterschreibt auf Papier',d:'Unter Partner, Verträge: die Fassung der Firma drucken, vom Vorstand unterschreiben lassen, Scan hochladen und eintragen, wer wann unterschrieben hat. Damit ist der Vertrag geschlossen.',r:'team'},
     {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt die Fassung an die Firma',d:'Nach dem Abschluss fragt die App, ob die Firma den Scan mit beiden Unterschriften per Mail bekommen soll. Von selbst geht nichts raus.',r:'team'},
     {ic:'\u{1F3DF}\u{FE0F}',t:'Die Firma sieht sich selbst',d:'Hat eine Präsentation ein Logo, steht es in der Präsentation zum Durchklicken an der Bande, auf dem Trikot und an der Partnerwand, nicht mehr nur der Name als Schrift.',r:'team'},
     {ic:'\u{1F170}\u{FE0F}',t:'Logo links, Schriftzug rechts',d:'Trägt ein Logo den Namen der Firma nicht selbst, steht der Schriftzug rechts daneben, auch in der Station mit der Bande am Spielfeldrand.',r:'team'}
@@ -1583,4 +1585,3 @@ async function sv40Analyse(box,g){
       hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
         const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); }); };
   sv40HistLoad(G.key,G.name).then(H=>{ if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,G.name); bindHist(); }); bindHist();
-  const kopf=box.querySelector('.sv40-ga-h'); if(kopf&&!box.closest('#modal')){ kopf.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost sm" data-sv40ganz>Ganze Analyse öffnen →</button>'); kopf.querySelector('[data-sv40ganz]').onclick=()=>sv40ZurAnalyse(g); }

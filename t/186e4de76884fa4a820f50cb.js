@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.436',v:'0.99.436',datum:'2026-12-18',titel:'Menü und Mein Team',kurz:'Unter Mehr bleiben alle Ordner bei heller und dunkler Geräteeinstellung lesbar.',punkte:['Beim seitlichen Wischen bleibt die Mannschaft sichtbar.']},
   {id:'0.99.435',v:'0.99.435',datum:'2026-12-18',titel:'Jetzt online',kurz:'Tippe neben den Profilbildern auf die Zahl, um alle sichtbaren Personen zu sehen.',punkte:['Die Liste zeigt Fotos und Kurznamen.']},
   {id:'0.99.434',v:'0.99.434',datum:'2026-12-18',titel:'Profilbild',kurz:'Die Fotoeinladung zeigt den Upload direkt an.',punkte:['Öffne die vorhandene Nachricht und tippe auf Profilbild hinzufügen.']},
   {id:'0.99.433',v:'0.99.433',datum:'2026-12-18',titel:'Profilbild',kurz:'Du kannst ein Foto direkt aus der Einladung auswählen.',punkte:['Das Hochladen ist freiwillig.']},
@@ -1078,5 +1079,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4C7}',t:'Eine Firma, eine Präsentation',d:'Wer für eine Firma noch einmal eine Präsentation anlegt, schreibt die vorhandene fort. Der Link bleibt gleich, doppelte Einträge entstehen nicht mehr.',r:'team'}
    ]},
   {id:'0.99.85',v:'0.99.85',datum:'2026-11-18',titel:'Vorstand unterschreibt auf Papier, Logo der Firma in der Präsentation',kurz:'Verträge zeichnet der Vorstand auf Papier gegen, der Scan schließt den Vertrag. In der Präsentation steht das Logo der Firma an Bande, Trikot und Partnerwand.',
-   punkte:[
-    {ic:'\u{1F58A}\u{FE0F}',t:'Vorstand unterschreibt auf Papier',d:'Unter Partner, Verträge: die Fassung der Firma drucken, vom Vorstand unterschreiben lassen, Scan hochladen und eintragen, wer wann unterschrieben hat. Damit ist der Vertrag geschlossen.',r:'team'},

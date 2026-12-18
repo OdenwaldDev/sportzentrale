@@ -1,3 +1,4 @@
+  const kopf=box.querySelector('.sv40-ga-h'); if(kopf&&!box.closest('#modal')){ kopf.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost sm" data-sv40ganz>Ganze Analyse öffnen →</button>'); kopf.querySelector('[data-sv40ganz]').onclick=()=>sv40ZurAnalyse(g); }
   if(typeof gcLoad!=='function'){ ana.innerHTML=''; return; }
   const [Do,Dw]=await Promise.all([gcLoad(sub,G.key),gcLoad(sub,own)]);
   if(!ana.isConnected||box.dataset.g!==g.d)return;
