@@ -1,3 +1,6 @@
+  const hist=box.querySelector('[data-sv40hist]'); const H=await sv40HistLoad(F.key,F.name,false,tm);
+  if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,F.name); sv40HistBind(hist,F.key,F.name,F.team==='D2'?'2':'1'); }
+if(typeof spRender==='function'){ const _spr40=spRender; spRender=async function(){ const r=await _spr40.apply(this,arguments); try{ await sv40GcHist(); }catch(e){ console.warn('Gegner-Historie',e); } return r; }; }
 function sv40ZurAnalyse(g){ const own=mnCtx()==='2'?'svbscmoerlenbachii':'svbscmoerlenbach', team=mnCtx()==='2'?'D2':'A';
   try{ const f=(SP.fx||[]).find(x=>x.datum===g.d&&(x.heim_key===own||x.gast_key===own)); if(f){ SP.team=team; SP.sel=f.id; goTab('gegner'); return; } }catch(e){}
   sv40AnalyseModal(g); }

@@ -1,3 +1,6 @@
+  {id:'0.99.76',v:'0.99.76',datum:'2026-11-17',titel:'Präsentation merkt sich den Stand',kurz:'Die Präsentation für Partner speichert jeden Schritt und zeigt dem Partner-Team eine Auswertung. Spielminuten bleiben offen, wenn im Spielbericht fehlt, wer ausgewechselt wurde.',
+   punkte:[
+    {ic:'\u{1F4BE}',t:'Weitermachen, wo ihr wart',d:'Jede Antwort wird gespeichert. Beim nächsten Öffnen gibt es drei Möglichkeiten: weitermachen, von vorn mit den Antworten oder ganz neu. Öffnet eine Firma ihren Link allein, sieht sie keine Notizen fürs Gespräch.',r:'team'},
     {ic:'\u{1F4CA}',t:'Auswertung je Firma',d:'Unter Partner, Präsentationen: was geantwortet wurde, wie lange jede Szene offen war und wohin getippt wurde. Unter „Wen ansprechen“ steht, was welcher Firma wichtig war und wo dazu noch nichts gebucht ist.',r:'team'},
     {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
    ]},
@@ -1590,6 +1593,3 @@ async function sv40GcHist(){
   let box=P.querySelector('#sv40GcHist'); if(!box){ box=document.createElement('div'); box.id='sv40GcHist'; box.className='card'; (P.querySelector('#gcBox')||P.lastElementChild||P).after(box); }
   const tm=F.team==='D2'?'2':'1';
   box.innerHTML=`<h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(F.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(tm+'|'+F.key),F.name)}</div>`;
-  const hist=box.querySelector('[data-sv40hist]'); const H=await sv40HistLoad(F.key,F.name,false,tm);
-  if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,F.name); sv40HistBind(hist,F.key,F.name,F.team==='D2'?'2':'1'); }
-if(typeof spRender==='function'){ const _spr40=spRender; spRender=async function(){ const r=await _spr40.apply(this,arguments); try{ await sv40GcHist(); }catch(e){ console.warn('Gegner-Historie',e); } return r; }; }

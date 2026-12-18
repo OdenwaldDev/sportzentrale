@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.407', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.408', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.408',v:'0.99.408',datum:'2026-12-18',titel:'Zurück im Training',kurz:'Beim Zurückkehren prüft Fit-Inn, ob deine Einheit noch läuft.',punkte:[
+    {r:'team',t:'Ein beschädigter Zwischenstand blockiert den nächsten Start auf dem Laufband oder im Athletikkurs nicht mehr.'}
+  ]},
   {id:'0.99.407',v:'0.99.407',datum:'2026-12-18',titel:'Vom Lernziel zur Übung',kurz:'Im Lernzettel für die A- und B-Jugend findest du Übungen zu sechs Lernzielen.',punkte:[
     {r:'team',t:'Vergleiche die Vorschläge und wähle selbst eine Übung. Mit KW 2 findest du genau die zweite Woche.'}
   ]},
@@ -59802,9 +59805,11 @@ function fwZeitStand(owner,now=Date.now()){
  if(!owner)return null;
  const key='fitinn-aktiv-v1:'+owner;
  try{
-  const x=JSON.parse(localStorage.getItem(key));
-  if(!x)return null;
-  if(['Athletik','Laufband'].includes(x.sport)&&typeof x.warm==='boolean'&&
+  const raw=localStorage.getItem(key);
+  if(raw===null)return null;
+  let x;
+  try{x=JSON.parse(raw)}catch{}
+  if(x&&['Athletik','Laufband'].includes(x.sport)&&typeof x.warm==='boolean'&&
    Number.isSafeInteger(x.phaseStart)&&x.phaseStart>0&&x.phaseStart<=now&&now-x.phaseStart<6*3600000&&
    Number.isSafeInteger(x.total)&&x.total>=0&&x.total<=now-x.phaseStart&&
    Number.isSafeInteger(x.warmMs)&&x.warmMs>=0&&x.warmMs<=x.total+(x.since===null?0:now-x.since)&&
@@ -59813,7 +59818,7 @@ function fwZeitStand(owner,now=Date.now()){
     x.warmEnd>=x.phaseStart+x.warmMs&&x.warmEnd<=(x.since===null?x.pauseTime:now))&&
    (x.since===null?Number.isSafeInteger(x.pauseTime)&&x.pauseTime>=x.phaseStart&&x.pauseTime<=now:
     Number.isSafeInteger(x.since)&&x.since>=x.phaseStart+x.total&&x.since<=now))return x;
-  localStorage.removeItem(key);
+  if(localStorage.getItem(key)===raw)localStorage.removeItem(key);
  }catch{}
  return null;
 }
@@ -60289,6 +60294,8 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(warm&&since!==null&&elapsed()>=600000)info.textContent='Aufgewärmt? Starte den Kurs, wenn Niklas loslegt.';
  };
  const track=()=>{
+  // Im Seitencache kann die Benachrichtigung eines anderen Fensters fehlen.
+  if(!parked&&!document.hidden&&!finished&&current()&&zeitKonflikt()){zeitAbgleich();return}
   planSync();clearInterval(task);
   if(current()&&since!==null&&!parked&&!document.hidden){paint();task=setInterval(paint,250)}
  };

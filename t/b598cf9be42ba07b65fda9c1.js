@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.408',v:'0.99.408',datum:'2026-12-18',titel:'Zurück im Training',kurz:'Beim Zurückkehren prüft Fit-Inn, ob deine Einheit noch läuft.',punkte:[
+    {r:'team',t:'Ein beschädigter Zwischenstand blockiert den nächsten Start auf dem Laufband oder im Athletikkurs nicht mehr.'}
+  ]},
   {id:'0.99.407',v:'0.99.407',datum:'2026-12-18',titel:'Vom Lernziel zur Übung',kurz:'Im Lernzettel für die A- und B-Jugend findest du Übungen zu sechs Lernzielen.',punkte:[
     {r:'team',t:'Vergleiche die Vorschläge und wähle selbst eine Übung. Mit KW 2 findest du genau die zweite Woche.'}
   ]},
@@ -1074,6 +1077,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F4F1}',t:'Leiste gleich hoch',d:'Die Zahl der Hinweise an „Mannschaft“ stand als eigene Zeile unter dem Namen und machte die ganze Leiste höher. Jetzt ist sie eine rote Marke am Symbol, die Leiste bleibt immer gleich hoch.',r:'team'}
    ]},
-  {id:'0.99.76',v:'0.99.76',datum:'2026-11-17',titel:'Präsentation merkt sich den Stand',kurz:'Die Präsentation für Partner speichert jeden Schritt und zeigt dem Partner-Team eine Auswertung. Spielminuten bleiben offen, wenn im Spielbericht fehlt, wer ausgewechselt wurde.',
-   punkte:[
-    {ic:'\u{1F4BE}',t:'Weitermachen, wo ihr wart',d:'Jede Antwort wird gespeichert. Beim nächsten Öffnen gibt es drei Möglichkeiten: weitermachen, von vorn mit den Antworten oder ganz neu. Öffnet eine Firma ihren Link allein, sieht sie keine Notizen fürs Gespräch.',r:'team'},
