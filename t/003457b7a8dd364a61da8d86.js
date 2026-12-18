@@ -1,3 +1,5 @@
+  sv40AnalyseModal(g); }
+if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['training:games'].h='Tore, Vorlagen und Minuten kommen von FuPa, auch wenn in der App schon etwas steht. Spiele, die FuPa nicht kennt, kommen aus dem amtlichen Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.';
 
 /* =====================================================================
    6. Massenpflege

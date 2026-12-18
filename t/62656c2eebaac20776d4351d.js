@@ -1,3 +1,4 @@
+    {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
    ]},
   {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
    punkte:[
@@ -1593,5 +1594,3 @@ async function sv40GcHist(){
 if(typeof spRender==='function'){ const _spr40=spRender; spRender=async function(){ const r=await _spr40.apply(this,arguments); try{ await sv40GcHist(); }catch(e){ console.warn('Gegner-Historie',e); } return r; }; }
 function sv40ZurAnalyse(g){ const own=mnCtx()==='2'?'svbscmoerlenbachii':'svbscmoerlenbach', team=mnCtx()==='2'?'D2':'A';
   try{ const f=(SP.fx||[]).find(x=>x.datum===g.d&&(x.heim_key===own||x.gast_key===own)); if(f){ SP.team=team; SP.sel=f.id; goTab('gegner'); return; } }catch(e){}
-  sv40AnalyseModal(g); }
-if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['training:games'].h='Tore, Vorlagen und Minuten kommen von FuPa, auch wenn in der App schon etwas steht. Spiele, die FuPa nicht kennt, kommen aus dem amtlichen Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.';
