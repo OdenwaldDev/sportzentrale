@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.396',v:'0.99.396',datum:'2026-12-18',titel:'Eine Übung für später',kurz:'Im Technikjahr kannst du eine offene Stufe mit einem Lesezeichen markieren.',punkte:[
+    {t:'Wenn du deine Stufen auf diesem Gerät speicherst, bleibt das Lesezeichen beim Neustart erhalten. Es zählt nicht als Training.'}
+  ]},
   {id:'0.99.395',v:'0.99.395',datum:'2026-12-18',titel:'Pausenzeit im Blick',kurz:'Verlängerst du eine gespeicherte Pause in einem anderen Fenster, zeigt die Trainingsübersicht die neue Restzeit an.',punkte:[
     {t:'Die Fenster müssen im selben Browser mit demselben Konto geöffnet sein.'}
   ]},
@@ -1062,5 +1065,3 @@ const SV_PATCHES=[
   {id:'0.99.72',v:'0.99.72',datum:'2026-11-17',titel:'Menü: Planung & Termine',kurz:'Im Menü „Mehr“ am Handy hat der Bereich mit Planung, Terminen, Aufgaben und Vorstand & Ziele jetzt einen eigenen Ordner.',
    punkte:[
     {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}
-   ]},
-  {id:'0.99.71',v:'0.99.71',datum:'2026-11-17',titel:'Weg zur App zum Durchklicken',kurz:'Die Seite zum Einstieg in die App fragt jetzt eine Sache je Bild, statt ein langes Formular zu zeigen.',
