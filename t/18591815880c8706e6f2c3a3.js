@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.402',v:'0.99.402',datum:'2026-12-18',titel:'Gerät belegt?',kurz:'Wenn du ein Übungspaar zurückstellst, bleibt die Reihenfolge beim Neuladen im selben Tab erhalten.',punkte:[
+    {t:'Offene Eingaben kannst du vor dem Speichern prüfen. Über „Zur Planfolge“ wechselst du zurück.'}
+  ]},
   {id:'0.99.401',v:'0.99.401',datum:'2026-12-18',titel:'Vor dem Training',kurz:'Sieh dir in sechs weiteren Wochen den Ablauf an, bevor du das Handy weglegst.',punkte:[
     {t:'Bei Balance, Tennisball, Laufkontrolle, Aufstehen und den beiden lockeren Runden kannst du vor und zurück blättern.'}
   ]},
@@ -1066,4 +1069,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},
     {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},
-    {ic:'\u{2139}\u{FE0F}',t:'Mehr dazu',d:'An jedem Paket und jedem Baustein sitzt ein kleiner Info-Knopf mit einem ausführlichen Text. Dazu mehr Bewegung beim Überfahren und Antippen und neue Übergänge zwischen den Szenen.',r:'team'}

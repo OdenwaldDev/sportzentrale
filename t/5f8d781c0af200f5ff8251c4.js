@@ -824,6 +824,24 @@ function fwFigurStart(box, k, preview=false){
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
+// Nur die Reihenfolge im aktuellen Tab behalten, keine Messwerte oder Buchungen.
+function fwPaarablage(d,save=false){
+ if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return;
+ const key='fitinn:paare:tab',tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const plan=d.plan.id,owner=FW.owner;
+ const stamp=JSON.stringify([owner,tag,plan,d.plan.saetze,d.plan.paare.map(pair=>pair.map(u=>u.k))]);
+ if(!save)FW.reihenfolge=null;
+ try{
+  const row=save?{stamp,paare:FW.reihenfolge?.paare}:JSON.parse(sessionStorage.getItem(key));
+  const order=row?.paare;
+  if(d.einheit?.fertig||row?.stamp!==stamp||!Array.isArray(order)||!order.length||
+     new Set(order).size!==order.length||!order.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length)){
+    sessionStorage.removeItem(key);return;
+  }
+  if(save)sessionStorage.setItem(key,JSON.stringify(row));
+  else FW.reihenfolge={owner,plan,tag,paare:order};
+ }catch{try{sessionStorage.removeItem(key)}catch{}}
+}
 function fwReihenfolge(d){
  const r=FW.reihenfolge;
  if(!r||r.owner!==FW.owner||r.plan!==d.plan?.id||r.tag!==new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}))return [];
@@ -1968,6 +1986,7 @@ async function fwStart(dayChoice,kabine=false){
   if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who,kabine);
   const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
   if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  fwPaarablage(d);
   if(FW.schwerZurueck){
     const heavy=fwSchwerAktuell(d,FW.schwerZurueck.rows);
     FW.schwerZurueck=null;

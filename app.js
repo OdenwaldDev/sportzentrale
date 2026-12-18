@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.401', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.402', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.402',v:'0.99.402',datum:'2026-12-18',titel:'Gerät belegt?',kurz:'Wenn du ein Übungspaar zurückstellst, bleibt die Reihenfolge beim Neuladen im selben Tab erhalten.',punkte:[
+    {t:'Offene Eingaben kannst du vor dem Speichern prüfen. Über „Zur Planfolge“ wechselst du zurück.'}
+  ]},
   {id:'0.99.401',v:'0.99.401',datum:'2026-12-18',titel:'Vor dem Training',kurz:'Sieh dir in sechs weiteren Wochen den Ablauf an, bevor du das Handy weglegst.',punkte:[
     {t:'Bei Balance, Tennisball, Laufkontrolle, Aufstehen und den beiden lockeren Runden kannst du vor und zurück blättern.'}
   ]},
@@ -58301,6 +58304,24 @@ function fwFigurStart(box, k, preview=false){
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
+// Nur die Reihenfolge im aktuellen Tab behalten, keine Messwerte oder Buchungen.
+function fwPaarablage(d,save=false){
+ if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return;
+ const key='fitinn:paare:tab',tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const plan=d.plan.id,owner=FW.owner;
+ const stamp=JSON.stringify([owner,tag,plan,d.plan.saetze,d.plan.paare.map(pair=>pair.map(u=>u.k))]);
+ if(!save)FW.reihenfolge=null;
+ try{
+  const row=save?{stamp,paare:FW.reihenfolge?.paare}:JSON.parse(sessionStorage.getItem(key));
+  const order=row?.paare;
+  if(d.einheit?.fertig||row?.stamp!==stamp||!Array.isArray(order)||!order.length||
+     new Set(order).size!==order.length||!order.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length)){
+    sessionStorage.removeItem(key);return;
+  }
+  if(save)sessionStorage.setItem(key,JSON.stringify(row));
+  else FW.reihenfolge={owner,plan,tag,paare:order};
+ }catch{try{sessionStorage.removeItem(key)}catch{}}
+}
 function fwReihenfolge(d){
  const r=FW.reihenfolge;
  if(!r||r.owner!==FW.owner||r.plan!==d.plan?.id||r.tag!==new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}))return [];
@@ -59445,6 +59466,7 @@ async function fwStart(dayChoice,kabine=false){
   if(!['coach','buch'].includes(FW.wahl?.art))return fwEinrichten(h,who,kabine);
   const d = await fwLaden(job); if(!fwSitzungAktuell(job)||!h.isConnected||FW.owner!==who||typeof SVU==='undefined'||SVU?.id!==who)return;
   if(!d || !d.darf || !d.plan){ fwTrennen(); h.innerHTML = `<div class="fw-b">${fwKopf('Training')}<h2>Kein Plan hinterlegt</h2><p>Gerade ist kein Trainingsplan mit Übungen hinterlegt.</p></div>`; return fwBinden(h); }
+  fwPaarablage(d);
   if(FW.schwerZurueck){
     const heavy=fwSchwerAktuell(d,FW.schwerZurueck.rows);
     FW.schwerZurueck=null;
@@ -60607,6 +60629,7 @@ function fwSatz(){
    menu.querySelectorAll('button').forEach((btn,index)=>btn.onclick=()=>{
     if(!btn.isConnected||FW.owner!==SVU?.id||FW.d!==d||FW.zeit||h.querySelector('#fwOk').disabled)return;
     FW.reihenfolge=index?null:{owner:FW.owner,plan:d.plan.id,tag,paare:[...spaeter.filter(p=>p!==x.paar),x.paar]};
+    fwPaarablage(d,true);
     fwSatz();
     const heading=h.querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
    });

@@ -1,3 +1,4 @@
+    {ic:'\u{2139}\u{FE0F}',t:'Mehr dazu',d:'An jedem Paket und jedem Baustein sitzt ein kleiner Info-Knopf mit einem ausführlichen Text. Dazu mehr Bewegung beim Überfahren und Antippen und neue Übergänge zwischen den Szenen.',r:'team'}
    ]},
   {id:'0.99.74',v:'0.99.74',datum:'2026-11-17',titel:'Kandidaten und System 5-1-2-2',kurz:'Die Liste aus der Kaderplanung-App steht jetzt im Scouting unter Kandidaten. Im Kaderplan gibt es das System 5-1-2-2.',
    punkte:[
@@ -1597,7 +1598,3 @@ if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['traini
   // Mannschaftsfilter weg (die Mannschaft steht oben fest), „Extern“ bleibt: dort lassen sich ausgeschiedene Spieler zurückholen
   try{ B.querySelectorAll('.mp-f [data-mpt]').forEach(b=>{ if(b.dataset.mpt==='X')return; if(b.dataset.mpt==='alle'&&MN.team==='X'){ b.textContent=mnCtxT(); b.classList.remove('on'); return; } b.remove(); });
     if(MN.area==='skills'){
-      B.querySelectorAll('.mp18 > p.note.small').forEach(x=>{ x.textContent=x.textContent.replace(/,?\s*„\+“ = herausragend/,''); }); }
-  }catch(e){ console.warn('Massenpflege 0.38',e); }
-  return r; }; }
-// PlayStyles: Erklärung unter den Chips (auch nach dem Neuzeichnen einer Zeile)

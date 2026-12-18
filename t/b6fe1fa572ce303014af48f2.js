@@ -1,3 +1,7 @@
+      B.querySelectorAll('.mp18 > p.note.small').forEach(x=>{ x.textContent=x.textContent.replace(/,?\s*„\+“ = herausragend/,''); }); }
+  }catch(e){ console.warn('Massenpflege 0.38',e); }
+  return r; }; }
+// PlayStyles: Erklärung unter den Chips (auch nach dem Neuzeichnen einer Zeile)
 if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.skills.ctl=function(p,v,ok){ let h=_ctl40.apply(this,arguments);
   if(!MN.open||!MN.open.has(p.id))return h;
   h=h.replace(/<p class="note small">Einmal antippen[^<]*<\/p>/,'<p class="note small">Antippen = hat er, nochmal antippen = entfernen.</p>');
