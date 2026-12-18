@@ -1022,7 +1022,7 @@ function svRumpfBilder(host,level){
 function svBallweg(w,l){
  const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><image href="fitness/markierung.webp" x="-6" y="-6" width="12" height="12"/></g>';
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
- let path,marks='',label,alt='';
+ let phases,path,marks='',label,alt='';
  switch(w){
  case 1:case 47:case 45:{
   const two=w===47&&l===1,throwIn=w===45;
@@ -1033,6 +1033,30 @@ function svBallweg(w,l){
   }
   if(throwIn&&l===2)path='M30 61 Q114 22 177 148 Q205 100 238 148';
   label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
+ }
+ case 10:case 32:case 35:case 39:case 43:case 49:{
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
+  const drill=(caption,start,...steps)=>{
+   label='Seitenansicht · '+caption;
+   path='M'+start+steps.map(s=>' Q'+s[1]).join('');
+   phases=steps.map(s=>s[0]);
+  };
+  if(w===10)drill(['Nach dem Aufsprung fangen','Vor dem Fangen einmal klatschen','Beim nächsten Versuch den Fuß wechseln'][l],
+   '42 140',['Aufsprung','108 8 168 148'],['Fangen','206 57 245 82']);
+  if(w===32){
+   if(!l)drill('Im Sitzen zwischen den Füßen rollen','75 148',['Hin','150 148 225 148'],['Zurück','150 148 75 148']);
+   else drill(l===1?'Im Sitzen kurz anheben':'Im Sitzen zweimal spielen','55 148',
+    ...(l===2?[['Zweiter Kontakt','95 62 148 139']]:[]),['Absetzen','185 75 232 148']);
+  }
+  if(w===35)drill(['Vom Oberschenkel fallen lassen','Vor dem Aufsprung mit dem Fuß berühren','Danach die Seite wechseln'][l],
+   '52 77',...(l?[['Fuß','55 106 74 126']]:[]),['Aufsprung',l?'99 89 127 148':'55 112 74 148'],['Mitnehmen','150 114 176 139'],['Weiterrollen','200 148 248 148']);
+  if(w===39)drill(['Auf dem Fuß halten und fangen','Kurz anheben und fangen','Vom einen Fuß zum anderen'][l],
+   '93 137',l===2?['Anderer Fuß','142 38 205 136']:['Fangen',l?'117 26 162 65':'105 88 135 66']);
+  if(w===43)drill(['Vom Oberschenkel hochspielen','Beide Oberschenkel einsetzen','Danach mit dem Fuß spielen'][l],
+   '44 89',...(l?[['Andere Seite','76 19 121 89']]:[]),...(l===2?[['Fuß','160 29 194 135']]:[]),['Fangen','213 22 251 62']);
+  if(w===49)drill(['Mit der Innenseite hochspielen','Zwei Kontakte mit der Innenseite','Nach jedem Kontakt den Fuß wechseln'][l],
+   '45 136',...(l?[ [l===2?'Anderer Fuß':'Zweiter Kontakt','90 29 147 136'] ]:[]),...(l===2?[['Erster Fuß','178 29 216 136']]:[]),['Fangen','227 20 258 66']);
+  break;
  }
  case 4:{
   marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';

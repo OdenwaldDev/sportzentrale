@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.382', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.383', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.383',v:'0.99.383',datum:'2026-12-18',titel:'Ballkontrolle',kurz:'Sechs weitere Wochen im Technikjahr zeigen dir den Ballweg.',punkte:[
+    {t:'Spiel die Bewegung ab oder tippe einen Kontakt an, um den Ball dort anzuhalten.'}
+  ]},
   {id:'0.99.382',v:'0.99.382',datum:'2026-12-18',titel:'Lernzettel vergleichen',kurz:'Bei einer geänderten Freigabe bleibt dein Entwurf offen.',punkte:[
     {t:'Vergleiche den aktuellen Zettel mit deinem Entwurf, bevor du ihn erneut freigibst oder zurückziehst.',r:'team'}
   ]},
@@ -48563,7 +48566,7 @@ function svRumpfBilder(host,level){
 function svBallweg(w,l){
  const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><image href="fitness/markierung.webp" x="-6" y="-6" width="12" height="12"/></g>';
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
- let path,marks='',label,alt='';
+ let phases,path,marks='',label,alt='';
  switch(w){
  case 1:case 47:case 45:{
   const two=w===47&&l===1,throwIn=w===45;
@@ -48574,6 +48577,30 @@ function svBallweg(w,l){
   }
   if(throwIn&&l===2)path='M30 61 Q114 22 177 148 Q205 100 238 148';
   label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
+ }
+ case 10:case 32:case 35:case 39:case 43:case 49:{
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
+  const drill=(caption,start,...steps)=>{
+   label='Seitenansicht · '+caption;
+   path='M'+start+steps.map(s=>' Q'+s[1]).join('');
+   phases=steps.map(s=>s[0]);
+  };
+  if(w===10)drill(['Nach dem Aufsprung fangen','Vor dem Fangen einmal klatschen','Beim nächsten Versuch den Fuß wechseln'][l],
+   '42 140',['Aufsprung','108 8 168 148'],['Fangen','206 57 245 82']);
+  if(w===32){
+   if(!l)drill('Im Sitzen zwischen den Füßen rollen','75 148',['Hin','150 148 225 148'],['Zurück','150 148 75 148']);
+   else drill(l===1?'Im Sitzen kurz anheben':'Im Sitzen zweimal spielen','55 148',
+    ...(l===2?[['Zweiter Kontakt','95 62 148 139']]:[]),['Absetzen','185 75 232 148']);
+  }
+  if(w===35)drill(['Vom Oberschenkel fallen lassen','Vor dem Aufsprung mit dem Fuß berühren','Danach die Seite wechseln'][l],
+   '52 77',...(l?[['Fuß','55 106 74 126']]:[]),['Aufsprung',l?'99 89 127 148':'55 112 74 148'],['Mitnehmen','150 114 176 139'],['Weiterrollen','200 148 248 148']);
+  if(w===39)drill(['Auf dem Fuß halten und fangen','Kurz anheben und fangen','Vom einen Fuß zum anderen'][l],
+   '93 137',l===2?['Anderer Fuß','142 38 205 136']:['Fangen',l?'117 26 162 65':'105 88 135 66']);
+  if(w===43)drill(['Vom Oberschenkel hochspielen','Beide Oberschenkel einsetzen','Danach mit dem Fuß spielen'][l],
+   '44 89',...(l?[['Andere Seite','76 19 121 89']]:[]),...(l===2?[['Fuß','160 29 194 135']]:[]),['Fangen','213 22 251 62']);
+  if(w===49)drill(['Mit der Innenseite hochspielen','Zwei Kontakte mit der Innenseite','Nach jedem Kontakt den Fuß wechseln'][l],
+   '45 136',...(l?[ [l===2?'Anderer Fuß':'Zweiter Kontakt','90 29 147 136'] ]:[]),...(l===2?[['Erster Fuß','178 29 216 136']]:[]),['Fangen','227 20 258 66']);
+  break;
  }
  case 4:{
   marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
@@ -48680,13 +48707,13 @@ function svBallweg(w,l){
   path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
  default:return '';
  }
- return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,12,21,31,45,47].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+ return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
   marks+
   [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
   '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
   (w===42&&l?'<output class="sj-pass" data-wechsel="'+(l===2?'ja':'nein')+'"></output>':'')+
-  ([4,12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen">'+
-   (w===4?['Aufsprung',...Array.from({length:1+2*l},(_,i)=>l===2?(i%2?'Links ':'Rechts ')+(i+1):'Kontakt '+(i+1)),'Fangen']:['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug']).map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
+  (phases||[4,12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen"><button type="button" data-anfang aria-pressed="true">Start</button>'+
+   (phases||(w===4?['Aufsprung',...Array.from({length:1+2*l},(_,i)=>l===2?(i%2?'Links ':'Rechts ')+(i+1):'Kontakt '+(i+1)),'Fangen']:['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug'])).map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
   '<button type="button" data-playweg>Ballweg abspielen</button></details>';
 }
 function svWegStart(root,foto=false){
@@ -48743,7 +48770,9 @@ function svWegStart(root,foto=false){
    stops.push(fractions.length-1);
   }
  }
- function select(n){contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String(stops[i]===n)))}
+ const initial=box.querySelector("[data-anfang]");
+ if(initial)initial.onclick=e=>{e.stopPropagation();reset()};
+ function select(n){initial?.setAttribute("aria-pressed",String(n===0));contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String(stops[i]===n)))}
  contacts.forEach((b,i)=>b.onclick=e=>{
   e.stopPropagation();offset=0;stop();step=stops[i];move(fractions[step]);select(step);
  });
@@ -48769,7 +48798,7 @@ function svWegStart(root,foto=false){
    if(step===fractions.length-1){index=(index+1)%paths.length;step=0}else step++;
    move(fractions[step]);select(step);return;
   }
-  select(0);step=0;play.textContent='Anhalten';
+  select(-1);step=0;play.textContent='Anhalten';
   const start=performance.now()-offset;
   function tick(now){
    if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}

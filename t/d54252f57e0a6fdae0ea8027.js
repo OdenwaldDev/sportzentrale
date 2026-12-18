@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.383',v:'0.99.383',datum:'2026-12-18',titel:'Ballkontrolle',kurz:'Sechs weitere Wochen im Technikjahr zeigen dir den Ballweg.',punkte:[
+    {t:'Spiel die Bewegung ab oder tippe einen Kontakt an, um den Ball dort anzuhalten.'}
+  ]},
   {id:'0.99.382',v:'0.99.382',datum:'2026-12-18',titel:'Lernzettel vergleichen',kurz:'Bei einer geänderten Freigabe bleibt dein Entwurf offen.',punkte:[
     {t:'Vergleiche den aktuellen Zettel mit deinem Entwurf, bevor du ihn erneut freigibst oder zurückziehst.',r:'team'}
   ]},

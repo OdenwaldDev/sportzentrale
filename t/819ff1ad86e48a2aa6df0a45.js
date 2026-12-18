@@ -46,13 +46,13 @@
   path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
  default:return '';
  }
- return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,12,21,31,45,47].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+ return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
   marks+
   [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
   '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
   (w===42&&l?'<output class="sj-pass" data-wechsel="'+(l===2?'ja':'nein')+'"></output>':'')+
-  ([4,12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen">'+
-   (w===4?['Aufsprung',...Array.from({length:1+2*l},(_,i)=>l===2?(i%2?'Links ':'Rechts ')+(i+1):'Kontakt '+(i+1)),'Fangen']:['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug']).map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
+  (phases||[4,12,21].includes(w)?'<div class="sj-kontakte" role="group" aria-label="Ballkontakte ansehen"><button type="button" data-anfang aria-pressed="true">Start</button>'+
+   (phases||(w===4?['Aufsprung',...Array.from({length:1+2*l},(_,i)=>l===2?(i%2?'Links ':'Rechts ')+(i+1):'Kontakt '+(i+1)),'Fangen']:['Aufsprung','Fußkontakt',w===12?'Landung':l?'Fangen':'Flug'])).map((name,i)=>'<button type="button" data-kontakt="'+i+'" aria-pressed="false">'+name+'</button>').join('')+'</div>':'')+
   '<button type="button" data-playweg>Ballweg abspielen</button></details>';
 }
 function svWegStart(root,foto=false){
@@ -109,7 +109,9 @@ function svWegStart(root,foto=false){
    stops.push(fractions.length-1);
   }
  }
- function select(n){contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String(stops[i]===n)))}
+ const initial=box.querySelector("[data-anfang]");
+ if(initial)initial.onclick=e=>{e.stopPropagation();reset()};
+ function select(n){initial?.setAttribute("aria-pressed",String(n===0));contacts.forEach((b,i)=>b.setAttribute('aria-pressed',String(stops[i]===n)))}
  contacts.forEach((b,i)=>b.onclick=e=>{
   e.stopPropagation();offset=0;stop();step=stops[i];move(fractions[step]);select(step);
  });
@@ -135,7 +137,7 @@ function svWegStart(root,foto=false){
    if(step===fractions.length-1){index=(index+1)%paths.length;step=0}else step++;
    move(fractions[step]);select(step);return;
   }
-  select(0);step=0;play.textContent='Anhalten';
+  select(-1);step=0;play.textContent='Anhalten';
   const start=performance.now()-offset;
   function tick(now){
    if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}
