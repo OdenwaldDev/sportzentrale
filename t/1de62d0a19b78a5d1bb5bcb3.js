@@ -963,14 +963,18 @@ function fwVorlieben(h){
 }
 
 // Eigene Pläne. Nur bestätigte Sätze zählen, unabhängig vom Standardplan.
-function fwEigen(h,owner,valid){
+function fwEigen(h,owner,valid,standalone=false){
  if(!valid()||h.querySelector('.fe-dialog'))return;
  const dlg=document.createElement('dialog');
  dlg.className='fe-dialog';dlg.setAttribute('aria-label','Individuell trainieren');
  h.append(dlg);dlg.showModal();
  let state,busy=false,timer,back,exited=false;
  const alive=()=>!exited&&dlg.isConnected&&valid()&&owner===SVU?.id;
- const close=()=>{exited=true;clearInterval(timer);clearInterval(guard);dlg.close();dlg.remove()};
+ const close=()=>{
+  const current=alive();exited=true;clearInterval(timer);clearInterval(guard);dlg.close();dlg.remove();
+  if(current)fwEigenEntwurf(owner,null);
+  if(current&&standalone)fwZu()
+ };
  const guard=setInterval(()=>{if(!alive())close()},500);
  dlg.oncancel=e=>{e.preventDefault();if(!busy)back()};
  const el=(tag,text,parent=dlg,cls='')=>{
@@ -1008,7 +1012,7 @@ function fwEigen(h,owner,valid){
   }catch(e){
    if(!alive())return;
    err(e?.code==='42501'?'Für dieses Konto ist das Training nicht verfügbar.':e?.code==='23505'||e?.message?.includes('neu laden')?'Dein Training wurde geändert. Lade den Stand neu.':'Stand nicht bestätigt. Bitte erneut versuchen.');
-   if(!dlg.querySelector('.fe-load'))btn('Stand neu laden',load,dlg,'fe-load')
+   if(!dlg.querySelector('.fe-load'))btn('Stand neu laden',resume,dlg,'fe-load')
   }finally{busy=false;dlg.removeAttribute('aria-busy');dlg.querySelectorAll('input,button').forEach(n=>n.disabled=false)}
  }
  const load=()=>send('lesen',{},home);

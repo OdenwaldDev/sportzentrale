@@ -1,3 +1,7 @@
+   ]},
+  {id:'0.99.80',v:'0.99.80',datum:'2026-11-17',titel:'Firmen: Pate eintragen, Formular gerade',kurz:'Bei jeder Firma lässt sich eintragen, wer von uns den besten persönlichen Kontakt hat. Die Haken im Formular stehen wieder neben ihrem Text.',
+   punkte:[
+    {ic:'\u{1F91D}',t:'Pate je Firma',d:'Im Formular der Firma gibt es das Feld Pate: wer aus unserem Team die Firma am besten kennt. Der Name steht in der Akte, in der Liste, in der Excel-Datei, und die Suche findet ihn.',r:'team'},
     {ic:'\u{2611}\u{FE0F}',t:'Haken im Formular',d:'Bestandspartner und VIP-Firma: Das Kästchen steht wieder direkt vor dem Text. Vorher stand der Text am rechten Rand.',r:'team'}
    ]},
   {id:'0.99.79',v:'0.99.79',datum:'2026-11-17',titel:'Im Vertrag stehen die Leistungen vollständig',kurz:'Die Beschreibung der Leistung im Partnervertrag brach bei langen Paketen ab. Jetzt steht sie ganz drin.',
@@ -1591,6 +1595,3 @@ function sv40HistBind(hist,key,name,team){
   const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
     const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
     const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:key,gegner:String(name||'').slice(0,80),text:v,team,von_name:me});
-    if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); };
-  hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
-    const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); }); }

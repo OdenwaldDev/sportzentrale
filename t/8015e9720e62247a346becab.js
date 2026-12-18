@@ -175,7 +175,8 @@ function fwWiederStart(owner,d){
  if(!owner||owner!==SVU?.id||!d?.ok||!d.darf||FI.d!==d||fiJugend()||FW.demo||window.__svbcOut||
     document.querySelector('#fwHub')||typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return;
  const x=fwZeitStand(owner);
- if(!x)return;
+ const own=!x&&d.teilnahme?.status==='aktiv'&&fwEigenEntwurf(owner);
+ if(!x&&!own)return;
  // Ein Hinweis beim Kaltstart darf die laufende Einheit nicht verdecken.
  const blockiert=()=>document.querySelector('dialog[open],#overlay.open');
  if(blockiert()){
@@ -184,11 +185,17 @@ function fwWiederStart(owner,d){
    const passt=owner===SVU?.id&&FI.d===d&&!window.__svbcOut&&!document.querySelector('#fwHub');
    if(passt&&blockiert())return;
    warten.disconnect();fwWiederStart.warte=null;
-   if(passt&&fwZeitStand(owner)?.phaseStart===x.phaseStart)fwWiederStart(owner,d);
+   if(passt&&(own||fwZeitStand(owner)?.phaseStart===x.phaseStart))fwWiederStart(owner,d);
   });
   fwWiederStart.warte=warten;
   warten.observe(document.body,{subtree:true,childList:true,attributeFilter:['open','class']});
   return;
+ }
+ if(own){
+  fwSitzungEnde();FW.owner=owner;FW.modus='plan';
+  const hub=fwHub();
+  fwEigen(hub,owner,()=>hub.isConnected&&FW.owner===owner&&owner===SVU?.id&&!window.__svbcOut&&!fiJugend(),true);
+  return
  }
  if(d.teilnahme?.status!=='aktiv'){
   if(x.sport==='Athletik'&&fiKursHeute(d))fwKursDirekt(owner,d);
