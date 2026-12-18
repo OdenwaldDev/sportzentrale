@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.390', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.391', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.391',v:'0.99.391',datum:'2026-12-18',titel:'Zielwurf und Ballführung',kurz:'Im Technikjahr zeigen dir Woche 5 und 29 den Ballweg für alle drei Stufen.',punkte:[
+    {t:'Sieh dir den Rücksprung beim Zielwurf an oder halte den Ball Schritt für Schritt an jeder Marke an.'}
+  ]},
   {id:'0.99.390',v:'0.99.390',datum:'2026-12-18',titel:'Eine Laufuhr in zwei Fenstern',kurz:'Wenn du deinen Lauf bei einem Neustart fortsetzen möchtest, bleibt die Uhr auch in einem zweiten Fenster auf demselben Gerät aktuell.',punkte:[
     {t:'Pausen und Zwischenzeiten werden zwischen Fenstern im selben Browser abgeglichen. Die Sicherung endet mit deinem Lauf.'}
   ]},
@@ -48679,6 +48682,23 @@ function svBallweg(w,l){
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
  let phases,path,marks='',label,alt='';
  switch(w){
+ case 5:
+  if(l===1){
+   marks='<path d="M15 159H285" stroke="white"/>'+field(120,142,60,17);
+   path='M42 62 Q90 68 150 148 Q92 46 42 100';
+   phases=['Im Ziel','Zurück'];label='Seitenansicht · Im Kreis aufsetzen und zurückspringen lassen';
+  }else{
+   marks=field(50,20,58,58)+(l===2?field(192,20,58,58):'');
+   path='M150 154 L79 49';if(l===2)alt='M150 154 L221 49';
+   label=l===2?'Draufsicht · Abwechselnd in beide Kreise werfen':'Draufsicht · In die Mitte des Kreises werfen';
+  }
+  break;
+ case 29:
+  marks='<path d="M20 92H280" stroke="white"/>';
+  path='M30 92 Q70 92 110 92 Q150 92 190 92 Q230 92 270 92';
+  if(l===2)marks+=[110,190,270].map(x=>cone(x,62)).join('');
+  if(l)phases=l===1?['Langsam','Zügig','Langsam']:['Stopp 1','Stopp 2','Stopp 3'];
+  label=['Den Ball an der Linie entlang schieben','Im Gehen das Tempo wechseln','Auf Höhe jeder Marke stoppen'][l];break;
  case 1:case 47:case 45:{
   const two=w===47&&l===1,throwIn=w===45;
   marks='<path d="M15 159H285" stroke="#fff" opacity=".65"/>'+field(202,139,75,20);
@@ -48818,7 +48838,7 @@ function svBallweg(w,l){
   path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
  default:return '';
  }
- return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+ return '<details class="sj-weg"'+(w===5&&l!==1?' data-kreise':'')+(w===29&&l===1?' data-tempo':'')+'><summary>Ballweg ansehen</summary><figure><svg class="'+(w===5&&l===1||[1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
   marks+
   [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
   '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
@@ -48853,9 +48873,11 @@ function svWegStart(root,foto=false){
    disk.alt='';disk.loading='lazy';disk.src='fitness/markierung.webp';
   }
   for(const r of source.querySelectorAll('rect'))place('span','sj-zone',...['x','y','width','height'].map(k=>Number(r.getAttribute(k))));
+  if(box.hasAttribute('data-kreise'))stage.querySelectorAll('.sj-zone').forEach(el=>el.style.borderRadius='50%');
   for(const line of source.querySelectorAll('path:not([data-route])')){
    const [x,y,t,z]=line.getAttribute('d').match(/\d+/g).map(Number);
    if(line.getAttribute('d').includes('V'))place('span','sj-tor',x,t,z-x,y-t);
+   else if(y===92)place('span','sj-linie',x,91,t-x,2);
    else if(line.getAttribute('d').includes('H'))place('span',y===19?'sj-linie':'sj-boden',x,y,t-x,y===19?5:180-y);
   }
   fotoBall=place('img','sj-kugel',0,0,22,22);
@@ -48915,9 +48937,9 @@ function svWegStart(root,foto=false){
    if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}
    offset=Math.max(0,now-start);
    if(stops.length){
-    const moment=offset/950,i=Math.floor(moment);
+    const moment=box.hasAttribute('data-tempo')?(offset<1250?offset/1250:offset<1900?1+(offset-1250)/650:2+(offset-1900)/1250):offset/950,i=Math.floor(moment);
     if(i>=stops.length){move(1);select(stops.at(-1));offset=0;stop();return}
-    const from=i?fractions[stops[i-1]]:0,to=fractions[stops[i]],mix=Math.min(1,(moment-i)/.68);
+    const from=i?fractions[stops[i-1]]:0,to=fractions[stops[i]],mix=Math.min(1,(moment-i)/(box.hasAttribute('data-tempo')?1:.68));
     move(from+(to-from)*mix);select(mix===1?stops[i]:-1);
     frame=requestAnimationFrame(tick);return;
    }

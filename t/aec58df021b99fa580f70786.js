@@ -1,3 +1,5 @@
+   ]},
+  {id:'0.99.69',v:'0.99.69',datum:'2026-11-17',titel:'Menü aufgeräumt',kurz:'Der Bereich „Spieltag“ ist aus dem Menü. Das Spieltagsstudio steht jetzt unter Kommunikation.',
    punkte:[
     {ic:'\u{1F9F9}',t:'Weniger Knöpfe',d:'Gegneranalyse und Elf der Woche haben keinen eigenen Knopf mehr. Die Gegneranalyse öffnet sich weiter aus „Mein Spieltag“ und aus dem Spiel in der Mannschaft. Das Spieltagsstudio findest du unter Kommunikation.',r:'team'}
    ]},
@@ -1602,4 +1604,3 @@ Object.assign(SV94_NIVEAU,{HL:115,VL:108,GL:100,KOL:85,A:70,B:55,C:40,D:25});
 Object.assign(SV4_LVL,{GL:100,KOL:85,A:70,B:55,C:40,D:25});
 SV94_WMAP.splice(0,SV94_WMAP.length,[0.3,15],[0.42,25],[0.6,40],[0.78,55],[1,70],[1.25,85],[1.55,100]);
 { const _ra40=sv94Rate; sv94Rate=function(){ return _ra40.apply(this,arguments)*SV40_K; }; }
-sv94Pot=function(wert,age,pos){ if(age==null)return null; let s=0; for(let a=age;a<27;a++)s+=Math.max(0,sv94Rate(a,pos)); return Math.round(Math.min(SV40_MAX,wert+s*0.8)*10)/10; };

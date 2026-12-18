@@ -1086,6 +1086,23 @@ function svBallweg(w,l){
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';
  let phases,path,marks='',label,alt='';
  switch(w){
+ case 5:
+  if(l===1){
+   marks='<path d="M15 159H285" stroke="white"/>'+field(120,142,60,17);
+   path='M42 62 Q90 68 150 148 Q92 46 42 100';
+   phases=['Im Ziel','Zurück'];label='Seitenansicht · Im Kreis aufsetzen und zurückspringen lassen';
+  }else{
+   marks=field(50,20,58,58)+(l===2?field(192,20,58,58):'');
+   path='M150 154 L79 49';if(l===2)alt='M150 154 L221 49';
+   label=l===2?'Draufsicht · Abwechselnd in beide Kreise werfen':'Draufsicht · In die Mitte des Kreises werfen';
+  }
+  break;
+ case 29:
+  marks='<path d="M20 92H280" stroke="white"/>';
+  path='M30 92 Q70 92 110 92 Q150 92 190 92 Q230 92 270 92';
+  if(l===2)marks+=[110,190,270].map(x=>cone(x,62)).join('');
+  if(l)phases=l===1?['Langsam','Zügig','Langsam']:['Stopp 1','Stopp 2','Stopp 3'];
+  label=['Den Ball an der Linie entlang schieben','Im Gehen das Tempo wechseln','Auf Höhe jeder Marke stoppen'][l];break;
  case 1:case 47:case 45:{
   const two=w===47&&l===1,throwIn=w===45;
   marks='<path d="M15 159H285" stroke="#fff" opacity=".65"/>'+field(202,139,75,20);

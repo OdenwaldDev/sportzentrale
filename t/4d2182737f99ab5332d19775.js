@@ -46,7 +46,7 @@
   path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
  default:return '';
  }
- return '<details class="sj-weg"><summary>Ballweg ansehen</summary><figure><svg class="'+([1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+ return '<details class="sj-weg"'+(w===5&&l!==1?' data-kreise':'')+(w===29&&l===1?' data-tempo':'')+'><summary>Ballweg ansehen</summary><figure><svg class="'+(w===5&&l===1||[1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
   marks+
   [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
   '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
@@ -81,9 +81,11 @@ function svWegStart(root,foto=false){
    disk.alt='';disk.loading='lazy';disk.src='fitness/markierung.webp';
   }
   for(const r of source.querySelectorAll('rect'))place('span','sj-zone',...['x','y','width','height'].map(k=>Number(r.getAttribute(k))));
+  if(box.hasAttribute('data-kreise'))stage.querySelectorAll('.sj-zone').forEach(el=>el.style.borderRadius='50%');
   for(const line of source.querySelectorAll('path:not([data-route])')){
    const [x,y,t,z]=line.getAttribute('d').match(/\d+/g).map(Number);
    if(line.getAttribute('d').includes('V'))place('span','sj-tor',x,t,z-x,y-t);
+   else if(y===92)place('span','sj-linie',x,91,t-x,2);
    else if(line.getAttribute('d').includes('H'))place('span',y===19?'sj-linie':'sj-boden',x,y,t-x,y===19?5:180-y);
   }
   fotoBall=place('img','sj-kugel',0,0,22,22);
@@ -143,9 +145,9 @@ function svWegStart(root,foto=false){
    if(!box.open||!box.isConnected||!box.getClientRects().length||document.hidden||motion.matches){stop();return}
    offset=Math.max(0,now-start);
    if(stops.length){
-    const moment=offset/950,i=Math.floor(moment);
+    const moment=box.hasAttribute('data-tempo')?(offset<1250?offset/1250:offset<1900?1+(offset-1250)/650:2+(offset-1900)/1250):offset/950,i=Math.floor(moment);
     if(i>=stops.length){move(1);select(stops.at(-1));offset=0;stop();return}
-    const from=i?fractions[stops[i-1]]:0,to=fractions[stops[i]],mix=Math.min(1,(moment-i)/.68);
+    const from=i?fractions[stops[i-1]]:0,to=fractions[stops[i]],mix=Math.min(1,(moment-i)/(box.hasAttribute('data-tempo')?1:.68));
     move(from+(to-from)*mix);select(mix===1?stops[i]:-1);
     frame=requestAnimationFrame(tick);return;
    }

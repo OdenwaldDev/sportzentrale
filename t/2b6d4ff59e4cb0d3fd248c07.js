@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.391',v:'0.99.391',datum:'2026-12-18',titel:'Zielwurf und Ballführung',kurz:'Im Technikjahr zeigen dir Woche 5 und 29 den Ballweg für alle drei Stufen.',punkte:[
+    {t:'Sieh dir den Rücksprung beim Zielwurf an oder halte den Ball Schritt für Schritt an jeder Marke an.'}
+  ]},
   {id:'0.99.390',v:'0.99.390',datum:'2026-12-18',titel:'Eine Laufuhr in zwei Fenstern',kurz:'Wenn du deinen Lauf bei einem Neustart fortsetzen möchtest, bleibt die Uhr auch in einem zweiten Fenster auf demselben Gerät aktuell.',punkte:[
     {t:'Pausen und Zwischenzeiten werden zwischen Fenstern im selben Browser abgeglichen. Die Sicherung endet mit deinem Lauf.'}
   ]},
@@ -1057,5 +1060,3 @@ const SV_PATCHES=[
     {ic:'\u{1F5C2}',t:'Vier Gruppen',d:'Übersicht, Firmen, Werbeflächen und Verwaltung. Darunter stehen nur die Seiten der gewählten Gruppe. Es fehlt nichts, alles steht nur an einem festen Platz.',r:'team'},
     {ic:'\u{1F91D}',t:'Partner-Start',d:'Der Knopf oben rechts im Partner-Bereich öffnet eine eigene Seite ohne die App drumherum. Firma eintippen oder neu anlegen, ein Tipp startet die Präsentation. Die Firma, der Termin und die Antworten aus der Präsentation stehen danach im Verlauf der Firma.',r:'team'},
     {ic:'\u{1F50A}',t:'Präsentation und App-Einstieg mit Ton',d:'Die Reise für Partner hat Klänge beim Tippen und Wischen und Musik, abschaltbar oben rechts. Die Seite zum Einstieg in die App beginnt mit einem kurzen Vorspann.',r:'team'}
-   ]},
-  {id:'0.99.69',v:'0.99.69',datum:'2026-11-17',titel:'Menü aufgeräumt',kurz:'Der Bereich „Spieltag“ ist aus dem Menü. Das Spieltagsstudio steht jetzt unter Kommunikation.',

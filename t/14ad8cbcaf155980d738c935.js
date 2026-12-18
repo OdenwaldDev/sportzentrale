@@ -1,3 +1,4 @@
+sv94Pot=function(wert,age,pos){ if(age==null)return null; let s=0; for(let a=age;a<27;a++)s+=Math.max(0,sv94Rate(a,pos)); return Math.round(Math.min(SV40_MAX,wert+s*0.8)*10)/10; };
 tierColor=function(t){ return t>=85?'#b39df7':t>=70?'#2fd27a':t>=55?'#ffd60a':'#ff6b6b'; };
 tierName=function(t){ return t>=85?'Elite':t>=70?'Gut':t>=55?'Mittel':'Schwach'; };
 sv94Eval=function(p,s,grp,mvp){
