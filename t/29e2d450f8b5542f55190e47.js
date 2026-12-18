@@ -62,6 +62,26 @@ let SV_USERS=[], _svDel=null;
 async function svAdminLoad(){ const {data,error}=await SVB.sb.rpc('admin_list'); if(error)throw error; SV_USERS=data||[]; }
 const SV_ROLES=['admin','vorstand','planer','trainer','viewer'], SV_VORSTAND_INVITE=['planer','trainer','viewer'];
 function svRoleOpts(cur,list){ return (list||SV_ROLES).map(r=>`<option value="${r}"${r===cur?' selected':''}>${svEsc(SV_ROLE_INFO[r].t)}</option>`).join(''); }
+function svKontenFilter(P,users){
+  const q=P.querySelector('#admSuche'), f=P.querySelector('#admStatus'), aus=P.querySelector('#admTreffer');
+  const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
+  const daten=new Map(users.map(u=>[String(u.id),{text:norm([u.name,u.email].join(' ')),status:!u.active?'aus':!u.pw_set&&!u.last_sign_in_at?'offen':'aktiv'}]));
+  function filtern(){
+    const teile=norm(q.value).trim().split(/\s+/);let n=0;
+    P.querySelectorAll('.ulist .urow[data-u]').forEach(row=>{
+      const u=daten.get(row.dataset.u);
+      const passt=u&&(!f.value||u.status===f.value)&&teile.every(t=>u.text.includes(t));
+      row.classList.toggle('adm-gefiltert',!passt);
+      if(passt)n++;
+    });
+    aus.textContent=!f.value&&!q.value.trim()?'':n===0?'Kein passendes Konto':n===1?'1 Konto':n+' Konten';
+  }
+  q.oninput=f.onchange=filtern;
+  P.querySelectorAll('[data-admziel]').forEach(b=>b.onclick=()=>{
+    const el=P.querySelector('#'+b.dataset.admziel);
+    if(el){el.focus({preventScroll:true});el.scrollIntoView({block:'center'});}
+  });
+}
 async function svAdminRender(reload){
   const P=document.getElementById('panel-admin'); if(!P||!canManage())return; const ADM=isAdmin();
   if(!P.dataset.init){ P.dataset.init='1'; P.innerHTML='<div class="card"><div class="empty">Lade Nutzer …</div></div>'; reload=true; }
@@ -70,10 +90,12 @@ async function svAdminRender(reload){
   const cnt=r=>act.filter(u=>u.role===r).length;
   const draft=P._draft||{name:'',email:'',role:'planer'};
   P.innerHTML=`
+  <header class="orga-blick adm-blick"><h2>Verwaltung</h2><p>Teamzugänge</p>
+    <div class="adm-wege"><button type="button" data-admziel="admSuche">Konto finden</button><button type="button" data-admziel="svInvName">Einladen</button></div></header>
   <div class="card">
-    <div class="adm-head"><div><h3 style="margin:0">Person einladen</h3><p style="margin:6px 0 0;font-size:13.5px">Du bekommst einen persönlichen Link. Den schickst du per WhatsApp oder Mail. Wer ihn öffnet, legt sein Passwort fest und ist drin.${ADM?'':' Als Vorstand kannst du Kaderplaner, Trainer, Jugendtrainer und Gäste einladen. Rollen ändern, sperren und löschen macht der Admin.'}</p></div></div>
+    <div class="adm-head"><div><h3 style="margin:0">Person einladen</h3><p style="margin:6px 0 0;font-size:13.5px">Du erhältst einen persönlichen Link zum Weitergeben.${ADM?'':' Als Vorstand kannst du Kaderplaner, Trainer, Jugendtrainer und Gäste einladen. Rollen ändern, sperren und löschen macht der Admin.'}</p></div></div>
     <form class="invite" id="svInv" autocomplete="off">
-      <div><label for="svInvName">Name</label><input id="svInvName" class="search" placeholder="z.B. Erwin Müller" value="${svEsc(draft.name)}" required></div>
+      <div><label for="svInvName">Name</label><input id="svInvName" class="search" placeholder="Vor- und Nachname" value="${svEsc(draft.name)}" required></div>
       <div><label for="svInvMail">E-Mail</label><input id="svInvMail" class="search" type="email" placeholder="name@beispiel.de" value="${svEsc(draft.email)}" required></div>
       <div><label for="svInvRole">Rolle</label><select id="svInvRole">${svRoleOpts(draft.role,ADM?SV_ROLES:SV_VORSTAND_INVITE)}</select></div>
       <button class="btn" id="svInvGo" type="submit" style="height:46px">${SVI('plus')} Einladen</button>
@@ -82,7 +104,10 @@ async function svAdminRender(reload){
   </div>
   <div class="card">
     <div class="adm-head"><h3 style="margin:0">Team</h3>
-      <div class="adm-stats"><div class="adm-stat"><b>${act.length}</b><span>aktiv</span></div><div class="adm-stat"><b>${cnt('planer')+cnt('admin')+cnt('vorstand')}</b><span>mit Schreibrechten</span></div><div class="adm-stat"><b>${wait.length}</b><span>Einladung offen</span></div>${off.length?`<div class="adm-stat"><b>${off.length}</b><span>gesperrt</span></div>`:''}</div></div>
+      <div class="adm-stats"><div class="adm-stat"><b>${act.length}</b><span>aktiv</span></div><div class="adm-stat"><b>${cnt('planer')+cnt('admin')+cnt('vorstand')}</b><span>Planer, Vorstand, Admin</span></div><div class="adm-stat"><b>${wait.length}</b><span>Einladung offen</span></div>${off.length?`<div class="adm-stat"><b>${off.length}</b><span>gesperrt</span></div>`:''}</div></div>
+    <div class="adm-filter"><input id="admSuche" type="search" autocomplete="off" placeholder="Name oder E-Mail" aria-label="Konto suchen">
+      <select id="admStatus" aria-label="Kontostatus"><option value="">Alle Konten</option><option value="aktiv">Aktiviert</option><option value="offen">Einladung offen</option><option value="aus">Gesperrt</option></select>
+      <small id="admTreffer" role="status"></small></div>
     <div class="ulist">${SV_USERS.map(u=>{
       const me=u.id===SVU.id, pend=!u.pw_set&&!u.last_sign_in_at, canLink=ADM||(pend&&u.active&&SV_VORSTAND_INVITE.includes(u.role));
       const st=!u.active?'<span class="pill off">gesperrt</span>':pend?'<span class="pill wait">Einladung offen</span>':'<span class="pill on">aktiv</span>';
@@ -101,6 +126,7 @@ async function svAdminRender(reload){
   </div>
   <div class="sechead">Was darf wer?</div>
   <div class="rolegrid">${SV_ROLES.map(r=>{ const R=SV_ROLE_INFO[r]; return `<div class="rolecard"><span class="rolechip r-${r}"><i></i>${svEsc(R.t)}</span><h4>${svEsc(R.d)}</h4><ul>${R.yes.map(x=>`<li>${svEsc(x)}</li>`).join('')}${R.no.map(x=>`<li class="no">${svEsc(x)}</li>`).join('')}</ul></div>`; }).join('')}</div>`;
+  svKontenFilter(P,SV_USERS);
   const $$=s=>P.querySelector(s);
   ['svInvName','svInvMail','svInvRole'].forEach(id=>$$('#'+id).addEventListener('input',()=>{ P._draft={name:$$('#svInvName').value,email:$$('#svInvMail').value,role:$$('#svInvRole').value}; }));
   $$('#svInv').onsubmit=async e=>{

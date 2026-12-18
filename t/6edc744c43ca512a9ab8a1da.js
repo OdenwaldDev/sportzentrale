@@ -463,7 +463,7 @@ async function avAdminVersionen(){
       b.onclick=()=>avUpdateFenster(u.id); acts.insertBefore(b,acts.firstChild);
     }
   });
-  const head=P.querySelector('.ulist'); if(!head)return;
+  const head=P.querySelector('.adm-filter')||P.querySelector('.ulist'); if(!head)return;
   P.querySelectorAll('.av-sum').forEach(x=>x.remove());
   const d=document.createElement('div'); d.className='av-sum';
   const namen=l=>l.map(u=>svEsc(svFirst(u.name)||u.email)).join(', ');
@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.422',v:'0.99.422',datum:'2026-12-18',titel:'Konten finden',kurz:'Die Verwaltung hat jetzt eine Suche nach Name und E-Mail.',punkte:['Filtere die Liste nach offenen Einladungen oder gesperrten Konten.']},
   {id:'0.99.421',v:'0.99.421',datum:'2026-12-18',titel:'Heimspiel und Planung',kurz:'Deine offenen Aufgaben stehen jetzt oben.',punkte:['Am Spieltag findest du die Checkliste direkt unter dem nächsten Heimspiel.']},
   {id:'0.99.420',v:'0.99.420',datum:'2026-12-18',titel:'Deine Termine',kurz:'Im Kalender siehst du die nächsten Termine und den Anpfiff auf einen Blick.',punkte:['Öffne das Spiel für Ort und Kalenderexport.']},
   {id:'0.99.419',v:'0.99.419',datum:'2026-12-18',titel:'Mein Team',kurz:'Spiele, Ergebnisse, Tabelle und Kader findest du direkt unter der Taktiktafel.',punkte:[
