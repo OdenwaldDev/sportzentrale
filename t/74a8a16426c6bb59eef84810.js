@@ -1,3 +1,4 @@
+    <div class="card"><h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(G.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(mnCtx()+'|'+G.key),G.name)}</div></div>`;
   const ana=box.querySelector('[data-sv40ana]'), hist=box.querySelector('[data-sv40hist]');
   const bindHist=()=>sv40HistBind(hist,G.key,G.name,mnCtx()==='2'?'2':'1');
   const _altBind=()=>{ const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
