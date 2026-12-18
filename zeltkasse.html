@@ -332,6 +332,7 @@ h3{font-size:16px;font-weight:600}
 
 /* ===== Hilfe, Start, Willkommen ===== */
 .hilfe-schritt{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line2);text-align:left}
+.zk-hilfe-wahl{margin:12px 0 6px}.zk-hilfe-wahl button{min-height:44px}
 .hilfe-schritt:last-child{border:0}
 .hilfe-schritt .nr{flex:none;width:42px;height:42px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:20px;display:grid;place-items:center}
 .hilfe-schritt p{margin:2px 0 0;color:var(--muted)}
@@ -13284,9 +13285,9 @@ function renderStart(){
   camStop();
   if(!CFG||!ME){renderStatus();return;}
   var html='<div class="start">'+seitenKopf()+'<div><div class="auge">'+esc(CFG.name||'')+'</div><h1>'+(ME.id?'Hallo<br>'+esc(ME.name):'Zelt&shy;kasse')+'</h1></div>';
-  html+=tagescheckKnopf()+startFelder();
+  html+='<button class="chip" data-act="hilfe">Anleitung für den Verkauf</button>'+tagescheckKnopf()+startFelder();
   if(DEMO)html+='<div class="hinweis">Demo: Alle Daten bleiben nur auf diesem Gerät.</div>';
-  html+='<button class="chip" data-act="hilfe" style="align-self:center">'+IC.frage.replace('<svg','<svg width="20" height="20"')+'So geht es</button></div>';
+  html+='</div>';
   app.innerHTML=html;
 }
 function renderStartInline(m){
@@ -13400,7 +13401,7 @@ function ichSheet(){
     var k=t.dataset.k;
     if(k==='zu'){o.remove();return;}
     if(k==='ton'){ton=!ton;lsSet('zk2:ton',ton);if(ton)beep();draw();return;}
-    if(k==='hilfe'){o.remove();hilfe();return;}
+    if(k==='hilfe'){o.remove();if(isAdmin())leitungsHilfe();else verkaufshilfe(document.querySelector('[data-act="ich"]'));return;}
     if(k==='schicht'){o.remove();schichtMenue();return;}
     if(k==='weg'){
       if(!t.dataset.sicher){t.dataset.sicher='1';t.textContent=pendCount()?'Sicher? '+pendCount()+' nicht gesendete Buchungen gehen verloren':'Sicher? Nochmal tippen';return;}
@@ -13413,10 +13414,11 @@ function schichtMenue(){
   var sm=schichtSumme(s);
   var o=ov('<div class="sheet"><div class="griff"></div><div class="row"><div class="sp"><h2>'+esc(s.jugend)+' · '+esc(tagLabel(s.tag))+'</h2><div class="muted klein">Schicht läuft seit '+hhmm(s.t)+' Uhr</div></div><button class="zu" data-k="zu" aria-label="Schließen">×</button></div>'
    +'<div class="kz" style="margin:14px 0"><div class="k"><small>Verkäufe</small><b>'+sm.n+'</b></div><div class="k"><small>Teile</small><b>'+sm.stueck+'</b></div></div>'
-   +'<div class="stack"><button class="knopf hell" data-k="check">Tagescheckliste</button><button class="knopf" data-k="ende">Schicht beenden: zählen</button><button class="knopf hell" data-k="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
-   +'<div class="muted klein" style="margin-top:12px">Beenden heißt: Kasse und Ware zählen. Das dauert etwa 10 Minuten. Wechseln lässt die Schicht offen, jemand anderes kann sie weiterführen.</div></div>');
+   +'<div class="stack"><button class="knopf hell" data-k="check">Tagescheckliste</button><button class="knopf hell" data-k="anleitung">Anleitung für den Verkauf</button><button class="knopf" data-k="ende">Schicht beenden: zählen</button><button class="knopf hell" data-k="wechsel">Schicht wechseln, ohne zu beenden</button></div>'
+   +'<div class="muted klein" style="margin-top:12px">Beenden heißt: Kasse und Ware zählen. Das dauert etwa 10 Minuten. Wechseln lässt deine Schicht offen. Du kannst sie mit deinem Link wieder öffnen. Übernimmt jemand mit eigenem Zugang, schließe deine Schicht ab.</div></div>');
   o.addEventListener('click',function(e){var t=e.target.closest('button');if(!t){if(e.target===o)o.remove();return;}var k=t.dataset.k;
     if(k==='zu'){o.remove();return;}
+    if(k==='anleitung'){o.remove();verkaufshilfe(document.querySelector('[data-act="schichtmenue"]'));return;}
     if(k==='check'){o.remove();tagescheck(document.querySelector('[data-act="schichtmenue"]'));return;}
     if(k==='ende'){o.remove();abschlussAssistent();return;}
     if(k==='wechsel'){o.remove();sess=null;lsSet(SESSKEY,null);ui.cart=[];saveCart();render();}
@@ -13642,7 +13644,7 @@ function tagescheck(ausloeser){
       ]);
       gruppe('Bei der Übergabe',[
         ['nachtrag','Offene Verkäufe buchen. Prüfen, ob alle Buchungen übertragen sind.'],
-        ['uebergabe','Bargeld und offene Fragen mit der Ablösung durchgehen. Läuft die Schicht weiter, „Schicht wechseln, ohne zu beenden“ wählen.']
+        ['uebergabe','Bei einem Personenwechsel die eigene Schicht abschließen. Die Ablösung zählt das übernommene Wechselgeld und startet mit ihrem eigenen Link.']
       ]);
       gruppe('Nach dem letzten Verkauf',[
         ['bargeld','„Schicht beenden: zählen“ öffnen. Bargeld samt Wechselgeld und Trinkgeld zählen. PayPal getrennt prüfen.'],
@@ -13679,30 +13681,80 @@ function tagescheck(ausloeser){
   zeichnen();o.querySelector('.zu').focus();
 }
 
-function hilfe(){
-  var adm=isAdmin();
+var ZK_VERKAUFSHILFE={
+  schritte:[
+    ["Schicht öffnen", "Öffne deinen persönlichen Kassenlink und prüfe den Namen. Tippe auf deine laufende Schicht. Startest du neu, wähle Jugend und Tag, zähle das Wechselgeld und trage den Betrag ein. Tippe auf „Los geht es, Kamera an“ und erlaube die Kamera."],
+    ["Teile in den Korb legen", "Scanne das Etikett am Teil. Steht die Größe im Code, landet das Teil direkt im Korb. Nutzt du die gedruckte Scanliste, scanne den Artikel und tippe die Größe vom eingenähten Etikett an. Wiederhole das für jedes Teil."],
+    ["Kassieren", "Prüfe Stückzahl und Summe im Korb. Tippe auf „Kassieren“ und wähle die Zahlungsart."],
+    ["Verkauf abschließen", "Tippe auf „Fertig“, sobald das Geld da ist. Bei „Kassiert“ ist der Verkauf gebucht. Mit „Nächster Kunde“ geht es weiter."],
+    ["Schicht übergeben oder beenden", "Übernimmt eine andere Person, schließe unter „Feierabend“ deine Schicht ab. Die Ablösung startet über ihren eigenen Link und trägt das übernommene Wechselgeld ein. Beim Zählen hilft euch die „Tagescheckliste“."]
+  ],
+  zahlung:[
+    ["Bar", "Tippe den erhaltenen Betrag ein. Zahlt jemand passend, wähle „Passt genau“. Sagt der Kunde „Stimmt so“, tippe darauf. Der Rest zählt als Trinkgeld für die Jugendkasse. Gib den Betrag heraus, der jetzt unter „Rückgeld“ steht."],
+    ["PayPal", "Der Kunde scannt den Zahlungs-QR mit seinem Handy. Prüfe mit der zuständigen Person, ob der Betrag im PayPal-Konto des Vereins eingegangen ist. Erst dann auf „Fertig“ tippen."]
+  ],
+  fragen:[
+    ["Ich habe keinen Link oder sehe einen fremden Namen.", "Bitte die Zeltleitung um deinen eigenen Kassenlink. Bestätige deinen Namen nur, wenn er stimmt. Zum ersten Öffnen brauchst du Internet."],
+    ["Die Kamera liest das Etikett nicht.", "Tippe auf das Kamerabild, wenn die Kamera schläft. Fehlt das Etikett, nimm die Scanliste. Ohne Kamera tippst du oben rechts auf das Kachelsymbol, wählst den Artikel und dann die Größe."],
+    ["Ich habe die falsche Größe oder ein Teil doppelt im Korb.", "Tippe unten auf die Korbsumme. Entferne die falsche Position mit × und erfasse das richtige Teil."],
+    ["Ich habe schon auf „Fertig“ getippt.", "Öffne unter „Verkäufe“ den eigenen Verkauf. „Verkauf rückgängig machen“ storniert nach dem zweiten Tippen den ganzen Verkauf. Bei einem Eingabefehler buche ihn richtig neu, ohne doppelt zu kassieren. Bei einer Rückgabe musst du das Geld separat erstatten."],
+    ["Jemand hat schon bezahlt. Wie trage ich das nach?", "Öffne „Verkäufe“ und tippe auf „Verkauf ohne App nachtragen“. Erfasse die Teile mit der ursprünglichen Zahlungsart. Bei PayPal prüfe den vorhandenen Eingang. Der Kunde zahlt nur einmal."],
+    ["Was mache ich ohne Netz?", "In einer bereits geöffneten Schicht kannst du weiter bar kassieren. Lass die Kasse offen, bis wieder „live“ angezeigt wird. Bei einer Meldung über abgelehnte Buchungen sprich mit der Leitung."],
+    ["Bei PayPal fehlt der Code oder ich sehe keinen Eingang.", "Fehlt der Zahlungs-QR, biete Barzahlung an. Hat der Kunde die Zahlung bereits ausgelöst, lass den Eingang von der Leitung prüfen, bevor du den Verkauf bestätigst oder erneut kassierst."],
+    ["Die Größe liegt vor mir, aber in der App steht 0.", "Vergleiche Artikel und Größe mit dem Etikett. Stimmen sie, tippe in der Größenwahl auf „Die App sagt 0, aber ich habe es hier“. Sag der Leitung bei der Übergabe Bescheid."],
+    ["Was mache ich bei Ablösung oder Feierabend?", "Wähle unter „Feierabend“ den Knopf „Schicht beenden: zählen“. Zähle das Bargeld samt Wechselgeld und Trinkgeld, dann die Restware je Größe. Tippe auf „Schicht abschließen und speichern“. Übergib der Ablösung das gezählte Wechselgeld und der Leitung die übrigen Einnahmen. Eine eigene offene Schicht kannst du später mit demselben Link fortsetzen."]
+  ]
+};
+
+function verkaufshilfe(ausloeser){
+  var o=ov('<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="zk-hilfe-titel"><div class="griff"></div><div class="row"><h2 class="sp" id="zk-hilfe-titel">Deine erste Schicht</h2><button class="zu" aria-label="Schließen" data-hilfe-zu>×</button></div><div class="seg zk-hilfe-wahl"><button data-seite="schritte" aria-pressed="true">Schritt für Schritt</button><button data-seite="fragen" aria-pressed="false">Häufige Fragen</button></div><div data-anleitung></div><div data-fragen hidden></div><button class="knopf hell" data-hilfe-zu style="margin-top:16px">Zurück zur Kasse</button></section>');
+  var anleitung=o.querySelector('[data-anleitung]'),fragen=o.querySelector('[data-fragen]');
+  function absatz(text){return '<p>'+esc(text)+'</p>';}
+  ZK_VERKAUFSHILFE.schritte.forEach(function(s,i){
+    var zahlung=i===2?ZK_VERKAUFSHILFE.zahlung.map(function(z){return '<p><b>'+esc(z[0])+'</b><br>'+esc(z[1])+'</p>';}).join(''):'';
+    anleitung.insertAdjacentHTML('beforeend','<div class="hilfe-schritt"><div class="nr">'+(i+1)+'</div><div><h3>'+esc(s[0])+'</h3>'+absatz(s[1])+zahlung+'</div></div>');
+  });
+  ZK_VERKAUFSHILFE.fragen.forEach(function(f){
+    fragen.insertAdjacentHTML('beforeend','<details class="faq"><summary>'+esc(f[0])+'</summary>'+absatz(f[1])+'</details>');
+  });
+  function schliessen(){o.remove();if(ausloeser&&ausloeser.isConnected)ausloeser.focus();}
+  o.onclick=function(e){
+    if(e.target===o||e.target.closest('[data-hilfe-zu]')){schliessen();return;}
+    var wahl=e.target.closest('[data-seite]');if(!wahl)return;
+    fragen.hidden=wahl.dataset.seite!=='fragen';anleitung.hidden=!fragen.hidden;
+    o.querySelectorAll('[data-seite]').forEach(function(b){b.setAttribute('aria-pressed',String(b===wahl));});
+  };
+  o.onkeydown=function(e){
+    if(e.key==='Escape'){schliessen();return;}
+    if(e.key!=='Tab')return;
+    var knoepfe=o.querySelectorAll('[data-hilfe-zu]'),erster=knoepfe[0],letzter=knoepfe[1];
+    if(e.shiftKey&&e.target===erster){e.preventDefault();letzter.focus();}
+    if(!e.shiftKey&&e.target===letzter){e.preventDefault();erster.focus();}
+  };
+  o.querySelector('.zu').focus();
+}
+
+function leitungsHilfe(){
   var faq=[
-   ['Ich habe mich verbucht','Im Reiter '+(adm?'Kasse':'Verkäufe')+' den Verkauf antippen und rückgängig machen. Die Ware ist dann wieder im Bestand. Das Geld gibst du dem Kunden selbst zurück.'],
+   ['Ich habe mich verbucht','Im Reiter Kasse den Verkauf antippen und rückgängig machen. Die Ware ist dann wieder im Bestand. Das Geld gibst du dem Kunden selbst zurück.'],
    ['Das Schild lässt sich nicht scannen','Oben auf das Kachelsymbol tippen und den Artikel von Hand wählen. Mit der Taschenlampe oben geht es im Dunkeln besser.'],
    ['Die Kamera ist aus','Beim ersten Mal fragt der Browser, ob die Kamera erlaubt ist. Bitte erlauben. Sonst geht alles auch von Hand. Die Kamera schläft nach einer Minute, einfach tippen.'],
    ['Kein Netz','Alles geht weiter. Die Buchungen bleiben auf dem Handy und werden gesendet, sobald wieder Netz da ist. Bitte die Seite nicht schließen.'],
    ['Die App sagt, ein Teil ist ausverkauft, aber ich habe es','Beim Größenwählen unten "Die App sagt 0, aber ich habe es hier" antippen. Beim Zählen am Ende gleicht sich das aus.'],
-   ['Etwas wurde ohne App verkauft','Im Reiter '+(adm?'Kasse':'Verkäufe')+' "Verkauf ohne App nachtragen" wählen.'],
+   ['Etwas wurde ohne App verkauft','Im Reiter Kasse "Verkauf ohne App nachtragen" wählen.'],
    ['Das Rückgeld ist nicht klar','Tippe ein, was der Kunde gibt. Die App zeigt das Rückgeld in Grün. "Stimmt so" macht den Rest zum Trinkgeld.']
   ];
-  if(adm)faq.push(['Jemand soll nicht mehr buchen dürfen','Im Reiter Team die Person antippen und Zugang sperren. Das wirkt sofort. Ist ein Link verloren gegangen, erzeugst du einen neuen, der alte wird ungültig.'],['Ein Tag ist abgeschlossen, aber es fehlt noch etwas','Abgeschlossene Tage sind endgültig. Spätere Buchungen stehen in der Übersicht unter Tage und Abschluss, zählen aber nicht in der Abrechnung.']);
+  faq.push(['Jemand soll nicht mehr buchen dürfen','Im Reiter Team die Person antippen und Zugang sperren. Das wirkt sofort. Ist ein Link verloren gegangen, erzeugst du einen neuen, der alte wird ungültig.'],['Ein Tag ist abgeschlossen, aber es fehlt noch etwas','Abgeschlossene Tage sind endgültig. Spätere Buchungen stehen in der Übersicht unter Tage und Abschluss, zählen aber nicht in der Abrechnung.']);
   var h='<div class="sheet"><div class="griff"></div><div class="row"><h2 class="sp">So geht es</h2><button class="zu" data-k="zu" aria-label="Schließen">×</button></div>';
-  if(!adm)h+='<div class="hilfe-schritt"><div class="nr">1</div><div><h3>Schild scannen</h3><p>Schild vor die Kamera halten, die App erkennt es von selbst. Dann die Größe antippen.</p></div></div>'
-   +'<div class="hilfe-schritt"><div class="nr">2</div><div><h3>Noch ein Teil?</h3><p>Einfach das nächste Schild scannen. Ist der Kunde fertig, tippst du auf Kassieren.</p></div></div>'
-   +'<div class="hilfe-schritt"><div class="nr">3</div><div><h3>Kassieren</h3><p>Oben steht der Preis. Du tippst ein, was der Kunde gibt. Die App zeigt das Rückgeld.</p></div></div>';
-  else h+='<div class="hilfe-schritt"><div class="nr">1</div><div><h3>Team einladen</h3><p>Im Reiter Team jede Person mit eigenem Link einladen und die Einsatztage festlegen.</p></div></div>'
+  h+='<div class="hilfe-schritt"><div class="nr">1</div><div><h3>Team einladen</h3><p>Im Reiter Team jede Person mit eigenem Link einladen und die Einsatztage festlegen.</p></div></div>'
    +'<div class="hilfe-schritt"><div class="nr">2</div><div><h3>Übersicht prüfen</h3><p>Einnahmen, Kassen und Fehlmengen siehst du in der Übersicht, Bestand und Zählungen im Reiter Bestand.</p></div></div>'
    +'<div class="hilfe-schritt"><div class="nr">3</div><div><h3>Tage abschließen</h3><p>Nach jedem Tag in der Übersicht abschließen, am Ende die Endinventur machen.</p></div></div>';
+  h+='<button class="knopf hell" data-k="verkaufshilfe">Anleitung für den Verkauf</button>';
   h+='<h3 style="margin:16px 0 4px">Häufige Fragen</h3>';
   faq.forEach(function(f){h+='<details class="faq"><summary>'+esc(f[0])+'</summary><p>'+esc(f[1])+'</p></details>';});
   h+='<button class="knopf" data-k="zu" style="margin-top:14px">Verstanden</button></div>';
   var o=ov(h);
-  o.addEventListener('click',function(e){var t=e.target.closest('button');if(e.target===o||(t&&t.dataset.k==='zu'))o.remove();});
+  o.addEventListener('click',function(e){var t=e.target.closest('button');if(t&&t.dataset.k==='verkaufshilfe'){o.remove();verkaufshilfe(document.querySelector('[data-act="ich"]'));return;}if(e.target===o||(t&&t.dataset.k==='zu'))o.remove();});
 }
 
 
@@ -14569,7 +14621,7 @@ document.addEventListener('click',function(e){
     sess={schicht:id};lsSet(SESSKEY,sess);ui.screen='scan';ui.anim=true;D=berechne();render();
   }
   else if(a==='join'){sess={schicht:b.dataset.id};lsSet(SESSKEY,sess);ui.screen='scan';render();}
-  else if(a==='hilfe')hilfe();
+  else if(a==='hilfe')verkaufshilfe(b);
   else if(a==='tagescheck')tagescheck();
   else if(a==='tage')tageSheet();
   else if(a==='tab'){if(ui.screen===v)return;setTab(v);}

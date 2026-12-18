@@ -1,3 +1,7 @@
+   ]},
+  {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
+   punkte:[
+    {ic:'\u{1F4C1}',t:'Reiter Verträge',d:'Unter Partner, Verwaltung: alle Verträge mit Datum der Firma, Datum des Vereins, Laufzeit und Betrag. Sehen dürfen ihn die Leitung im Bereich Partner, Finanzen und Admins.',r:'team'},
     {ic:'\u{1F4C4}',t:'PDF wie unterschrieben',d:'Die Fassung der Firma und die Fassung mit beiden Unterschriften liegen fest in der Ablage und lassen sich laden. Ein Scan lässt sich dazu hochladen.',r:'team'},
     {ic:'\u{2705}',t:'Bezahlt mit einem Tipp',d:'Jede Rechnung und jede Saison eines alten Vertrags lässt sich als bezahlt abhaken und wieder zurücknehmen.',r:'team'},
     {ic:'\u{1F501}',t:'Verlängerung im Blick',d:'Bei jedem Vertrag steht, ob er sich von selbst verlängert und bis wann er kündbar ist. Bestehende Verträge der alten Struktur trägt man dort ein.',r:'team'}
@@ -1583,5 +1587,3 @@ async function sv40Analyse(box,g){
   if(!Do||!Do.spiele||!Do.spiele.length){ ana.innerHTML=`<div class="card"><div class="note">Für ${sv40E(G.name)} sind noch keine Spielberichte da. Sie kommen nach dem nächsten Abruf (sonntags abends, montags, dienstags und donnerstags früh).</div></div>`; return; }
   const D=sicht==='wir'?Dw:Do, key=sicht==='wir'?own:G.key, wer=sicht==='wir'?'Wir':G.name;
   ana.innerHTML=`<div class="card gc-card"><div class="svc-h"><h3>${SVI('chart')} Saisonverlauf</h3><div class="trtabs gc-sicht"><button class="${sicht==='gegner'?'on':''}" data-gcsicht="gegner">${sv40E(G.name)}</button><button class="${sicht==='wir'?'on':''}" data-gcsicht="wir">${sv40E(W)}</button></div></div>
-      ${D?gcKurve(D,key,wer):'<div class="note">Noch keine Daten.</div>'}</div>
-    <div class="card gc-card"><h3 class="trh">${SVI('target')} Vor dem Spiel: ${sv40E(sicht==='wir'?W:G.name)}</h3>${D?gcKarteVorSpiel(D,key,sicht==='wir'?'Unser Team':G.name):''}</div>

@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.431',v:'0.99.431',datum:'2026-12-18',titel:'Hilfe für die erste Schicht',kurz:'Die Zeltkasse erklärt, wie du einen Verkauf buchst.',punkte:['Öffne „Anleitung für den Verkauf“ beim Schichtstart oder im Schichtmenü. Unter „Häufige Fragen“ findest du Hilfe zu Scanliste, Rückgeld, PayPal und Korrekturen.']},
   {id:'0.99.430',v:'0.99.430',datum:'2026-12-18',titel:'Kontofoto',kurz:'Unter Mein Konto kannst du ein Foto ergänzen.',punkte:['Vor dem Speichern siehst du, wer das Bild sehen kann.']},
   {id:'0.99.429',v:'0.99.429',datum:'2026-12-18',titel:'Vereinsarbeit',kurz:'Helferpool und Veranstaltungen zeigen zuerst, was ansteht.',punkte:['In Kaderplanung und Kasse steht die gewählte Mannschaft oben.']},
   {id:'0.99.428',v:'0.99.428',datum:'2026-12-18',titel:'Orga',kurz:'Termine, Spieltag und Planung haben eigene Fotomotive.',punkte:['Die Navigation markiert den offenen Bereich in Salbei.']},
@@ -1078,7 +1079,3 @@ const SV_PATCHES=[
     {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt die Fassung an die Firma',d:'Nach dem Abschluss fragt die App, ob die Firma den Scan mit beiden Unterschriften per Mail bekommen soll. Von selbst geht nichts raus.',r:'team'},
     {ic:'\u{1F3DF}\u{FE0F}',t:'Die Firma sieht sich selbst',d:'Hat eine Präsentation ein Logo, steht es in der Präsentation zum Durchklicken an der Bande, auf dem Trikot und an der Partnerwand, nicht mehr nur der Name als Schrift.',r:'team'},
     {ic:'\u{1F170}\u{FE0F}',t:'Logo links, Schriftzug rechts',d:'Trägt ein Logo den Namen der Firma nicht selbst, steht der Schriftzug rechts daneben, auch in der Station mit der Bande am Spielfeldrand.',r:'team'}
-   ]},
-  {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
-   punkte:[
-    {ic:'\u{1F4C1}',t:'Reiter Verträge',d:'Unter Partner, Verwaltung: alle Verträge mit Datum der Firma, Datum des Vereins, Laufzeit und Betrag. Sehen dürfen ihn die Leitung im Bereich Partner, Finanzen und Admins.',r:'team'},
