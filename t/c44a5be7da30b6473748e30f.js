@@ -378,16 +378,16 @@ async function hzFoto(row,uid,onboarding=false){
     target.replaceChildren();
     if(data.foto){
       const img=new Image();img.alt='Dein Spielerfoto';img.src=data.foto;
-      const host=onboarding?target:row.parentElement.querySelector(':scope > div:first-child');
+      const host=row.classList.contains('konto-foto')?row.parentElement.querySelector('.konto-bild'):onboarding?target:row.parentElement.querySelector(':scope > div:first-child');
       if(!host)return;
       host.querySelector('.hz-portrait')?.remove();host.append(img);img.className='hz-portrait';return;
     }
     const add=document.createElement('button');add.textContent='+ Profilbild hinzufügen';target.append(add);
     function open(){
       if(!valid())return;
-      const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';
+      const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
       dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Dein Foto erscheint vorerst im Spielerprofil, im Team und in freigegebenen Vereinsansichten. Vor einer Veröffentlichung fragen wir dich.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden tabindex="0" alt="Ausschnitt"><div class="hz-crop" hidden>Bild verschieben und zoomen<input aria-label="Zoom" type="range" min="1" max="3" step=".05" value="1"></div><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
-      target.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
+      target.append(dlg);dlg.onclose=()=>{dlg.remove();if(valid()&&add.isConnected)add.focus({preventScroll:true})};dlg.showModal();
       const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');
       const crop=dlg.querySelector('.hz-crop'),zoom=crop.querySelector('input');
       let source,x,y,drag;
@@ -430,17 +430,17 @@ async function hzFoto(row,uid,onboarding=false){
       };
       save.onclick=async()=>{
         if(!valid()||img.hidden)return;
-        save.disabled=f.disabled=zoom.disabled=true;
+        save.disabled=f.disabled=zoom.disabled=true;add.disabled=true;later.textContent='Schließen';msg.textContent='Foto wird gespeichert …';
         try{
           const r=await SVB.sb.rpc('mein_vereinsfoto',{p_foto:img.src});
           if(!valid())return;
           if(r.error||!r.data?.foto)throw Error();
           dlg.close();show(r.data);
-          if(onboarding){
+          if(onboarding&&typeof HZ!=='undefined'){
             const parent=document.querySelector('#svHello .hz-bereiche');
             if(parent&&HZ.bereichUid===uid&&SVU.role==='spieler'&&!HZ.view){parent.querySelector('.hz-photo')?.remove();hzFoto(parent,uid)}
           }
-        }catch{save.disabled=f.disabled=zoom.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
+        }catch{add.disabled=false;later.textContent='Später';save.disabled=f.disabled=zoom.disabled=false;msg.textContent='Speichern nicht möglich. Bitte erneut versuchen.';}
       };
     }
     add.onclick=open;

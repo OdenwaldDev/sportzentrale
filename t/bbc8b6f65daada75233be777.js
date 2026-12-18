@@ -1,3 +1,4 @@
+    const n=card.querySelector('p.note.small'); if(n)n.insertAdjacentHTML('beforeend',' Ein Spiel antippen öffnet die ganze Gegneranalyse mit Direktvergleich, gefährlichen Spielern und Historie. Das Wichtigste zum nächsten Spiel steht direkt darunter.');
   }catch(e){ console.warn('Gegneranalyse',e); }
   return r; }; }
 // gleiche Reihenfolge wie svmViewKommend

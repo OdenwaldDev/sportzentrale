@@ -24,19 +24,23 @@ function svSearchOpen(){ const box=document.getElementById('gSearchBox'), inp=do
 function svModal(html){ const M=document.getElementById('modal'); M.innerHTML='<button class="close" id="svClose" aria-label="Schließen">✕</button>'+html; document.getElementById('overlay').classList.add('open'); document.getElementById('svClose').onclick=()=>closeOverlay(); return M; }
 function svAccount(){
   const R=svRolleT();
-  const M=svModal(`<div class="mhead" style="gap:16px"><div class="uav r-${svEsc(svRole())}" style="width:58px;height:58px;border-radius:18px;font-size:20px">${svEsc(svIni(SVU.name||SVU.email))}</div>
-      <div><h2 style="margin:0">${svEsc(SVU.name||'Mein Konto')}</h2><div class="msub">${svEsc(SVU.email||'')}</div><div style="margin-top:8px"><span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(R)}</span></div></div></div>
-    <div class="editsec" style="margin-top:22px"><h4>Passwort ändern</h4>
+  const M=svModal(`<div class="mhead konto-kopf" style="gap:16px"><div class="konto-bild"><div class="uav r-${svEsc(svRole())}" style="width:58px;height:58px;border-radius:18px;font-size:20px">${svEsc(svIni(SVU.name||SVU.email))}</div></div>
+      <div><h2 style="margin:0">${svEsc(SVU.name||'Mein Konto')}</h2><div class="msub">${svEsc(SVU.email||'').replace('@','<wbr>@')}</div><div style="margin-top:8px"><span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(R)}</span></div></div></div>
+    <div class="konto-foto"></div><details class="editsec konto-pass"><summary>Passwort ändern</summary>
       <div class="editgrid" style="grid-template-columns:1fr 1fr auto;align-items:end">
-        <div class="field"><label>Neues Passwort</label><input id="svPw1" type="password" autocomplete="new-password" placeholder="mind. 10 Zeichen"></div>
-        <div class="field"><label>Wiederholen</label><input id="svPw2" type="password" autocomplete="new-password"></div>
+        <div class="field"><label for="svPw1">Neues Passwort</label><input id="svPw1" type="password" autocomplete="new-password" placeholder="mind. 10 Zeichen"></div>
+        <div class="field"><label for="svPw2">Wiederholen</label><input id="svPw2" type="password" autocomplete="new-password"></div>
         <button class="btn" id="svPwGo">Speichern</button></div>
-      <div class="note" id="svPwMsg"></div></div>
+      <div class="note" id="svPwMsg" role="status"></div></details>
     <div class="editsec"><h4>App</h4><div class="btnrow">
       <button class="btn ghost" id="svShare">${SVI('share')} App-Link teilen</button>
       <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
       <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
+  if(SVU.role==='spieler'&&!SVU.jugend_spieler&&SVU.id&&typeof hzFoto==='function'){
+    const slot=M.querySelector('.konto-foto');
+    if(slot)hzFoto(slot,SVU.id,true);
+  }
   M.querySelectorAll('.btn svg').forEach(s=>{ s.style.cssText='width:16px;height:16px;vertical-align:-3px;margin-right:4px'; });
   document.getElementById('svOut').onclick=()=>SVB.signOut();
   document.getElementById('svReload').onclick=()=>{ try{appReload();}catch(e){ location.reload(); } };

@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.423',v:'0.99.423',datum:'2026-12-18',titel:'Mein Konto',kurz:'Dein Konto hat eine neue Profilansicht.',punkte:['Spieler der Ersten und Zweiten können hier ihr fehlendes Profilfoto ergänzen.']},
   {id:'0.99.422',v:'0.99.422',datum:'2026-12-18',titel:'Konten finden',kurz:'Die Verwaltung hat jetzt eine Suche nach Name und E-Mail.',punkte:['Filtere die Liste nach offenen Einladungen oder gesperrten Konten.']},
   {id:'0.99.421',v:'0.99.421',datum:'2026-12-18',titel:'Heimspiel und Planung',kurz:'Deine offenen Aufgaben stehen jetzt oben.',punkte:['Am Spieltag findest du die Checkliste direkt unter dem nächsten Heimspiel.']},
   {id:'0.99.420',v:'0.99.420',datum:'2026-12-18',titel:'Deine Termine',kurz:'Im Kalender siehst du die nächsten Termine und den Anpfiff auf einen Blick.',punkte:['Öffne das Spiel für Ort und Kalenderexport.']},
@@ -1084,5 +1085,3 @@ const SV_PATCHES=[
     {ic:'\u{2709}\u{FE0F}',t:'Mail nach der Gegenzeichnung',d:'Bei Verträgen der früheren Fassung nennt die Mail den Monat der Rechnung, ohne den Zusatz „wie im Vertrag vereinbart“. Bei neuen Verträgen steht der Monat im Vertrag, dort bleibt der Zusatz.',r:'team'}
    ]},
   {id:'0.99.82',v:'0.99.82',datum:'2026-11-17',titel:'Widmung am Paket, Präsentation als PDF',kurz:'Eine Firma kann ihr Paket einem Zweck widmen, das steht in Präsentation und Vertrag. Jede Präsentation lässt sich als PDF laden.',
-   punkte:[
-    {ic:'\u{1F3AF}',t:'Widmung am Paket',d:'In der Präsentation einer Firma gibt es eine Unterüberschrift und einen Absatz zum Paket, zum Beispiel „Für sportliche Wettkämpfe in der Saisonvorbereitung“. Beides steht am empfohlenen Paket, am Ticket und im Vertrag unter dem Paket.',r:'team'},
