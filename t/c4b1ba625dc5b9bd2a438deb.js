@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},
     {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},
     {ic:'\u{2139}\u{FE0F}',t:'Mehr dazu',d:'An jedem Paket und jedem Baustein sitzt ein kleiner Info-Knopf mit einem ausführlichen Text. Dazu mehr Bewegung beim Überfahren und Antippen und neue Übergänge zwischen den Szenen.',r:'team'}
    ]},
@@ -1595,5 +1597,3 @@ if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['traini
 /* =====================================================================
    6. Massenpflege
    ===================================================================== */
-{ const _pf40=MN_VIEWS.pflege; MN_VIEWS.pflege=mnViewPflege=function(B){ if(typeof MN!=='undefined'&&MN.team!=='X')MN.team='alle'; const r=_pf40.apply(this,arguments);
-  // Mannschaftsfilter weg (die Mannschaft steht oben fest), „Extern“ bleibt: dort lassen sich ausgeschiedene Spieler zurückholen

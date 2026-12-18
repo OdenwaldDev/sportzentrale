@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.404',v:'0.99.404',datum:'2026-12-18',titel:'Cardio und Kurs',kurz:'Beim Abruf der Uhrwerte siehst du für jeden Abschnitt die genaue Startzeit und Endzeit.',punkte:[
+    {t:'Fehlende Werte sind direkt beim jeweiligen Abschnitt markiert. Du kannst sie nach der Synchronisierung erneut prüfen.'}
+  ]},
   {id:'0.99.403',v:'0.99.403',datum:'2026-12-18',titel:'Deine Gerätefolge',kurz:'Unter „Meine Begleitung“ kannst du die Reihenfolge auch nach einem Neustart behalten.',punkte:[
     {t:'Die Wahl gilt für dieses Gerät. Offene Gewichte und Wiederholungen werden dabei nicht dauerhaft gespeichert.'}
   ]},
@@ -1069,5 +1072,3 @@ const SV_PATCHES=[
     {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
    ]},
   {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
-   punkte:[
-    {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},

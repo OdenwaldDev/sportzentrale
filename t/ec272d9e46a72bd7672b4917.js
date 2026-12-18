@@ -1,3 +1,5 @@
+{ const _pf40=MN_VIEWS.pflege; MN_VIEWS.pflege=mnViewPflege=function(B){ if(typeof MN!=='undefined'&&MN.team!=='X')MN.team='alle'; const r=_pf40.apply(this,arguments);
+  // Mannschaftsfilter weg (die Mannschaft steht oben fest), „Extern“ bleibt: dort lassen sich ausgeschiedene Spieler zurückholen
   try{ B.querySelectorAll('.mp-f [data-mpt]').forEach(b=>{ if(b.dataset.mpt==='X')return; if(b.dataset.mpt==='alle'&&MN.team==='X'){ b.textContent=mnCtxT(); b.classList.remove('on'); return; } b.remove(); });
     if(MN.area==='skills'){
       B.querySelectorAll('.mp18 > p.note.small').forEach(x=>{ x.textContent=x.textContent.replace(/,?\s*„\+“ = herausragend/,''); }); }

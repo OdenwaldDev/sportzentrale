@@ -508,7 +508,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const lines=[];let incomplete=false;
    for(const [name,start,stop] of blocks){
     if(!valid())return;
-    if(stop-start<1000||stop-start>14400000){lines.push(name+' · Kein gültiger Zeitraum');continue}
+    if(stop-start<1000||stop-start>14400000){lines.push(['Kein gültiger Zeitraum']);continue}
     const fromMs=String(start),toMs=String(stop),values=[];
     for(const metric of ['pulse','energy']){
      if(!valid())return;
@@ -535,12 +535,33 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
     }
     if(values.length<2)incomplete=true;
     if(values.length===1)values.push(values[0].includes('bpm')?'Aktivenergie fehlt':'Puls fehlt');
-    lines.push(name+' · '+(values.join(' · ')||'Keine Werte. Freigabe und Synchronisierung prüfen.'));
+    lines.push(values.length?values:['Keine Werte. Freigabe und Synchronisierung prüfen.']);
    }
    if(!valid())return;
    const rest=Math.max(0,Math.floor((until-begin-activeMs)/1000));
    const note=rest?' · inklusive '+fmt(rest)+' Pause':'';
-   clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nZeitraum bis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
+   clearTimeout(expiry);
+   const report=document.createDocumentFragment();
+   const time=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Berlin'});
+   const date=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Berlin'});
+   for(const [i,[name,start,stop]] of blocks.entries()){
+    const item=document.createElement('span'),range=document.createElement('small'),title=document.createElement('strong');
+    item.className='fw-messphase';
+    range.textContent=time.format(start)+' bis '+(date.format(start)!==date.format(stop)?date.format(stop)+' · ':'')+time.format(stop)+' Uhr';
+    item.append(range);
+    title.textContent=name;item.append(title);
+    for(const text of lines[i]){
+     const part=document.createElement('span');part.textContent=text;
+     if(!/bpm|kcal/.test(text))part.className='fw-fehlt';
+     item.append(' ',part);
+    }
+    report.append(item);
+   }
+   const period=document.createElement('small');
+   period.className='fw-messtag';period.textContent=date.format(begin)+' · Ortszeit Mörlenbach'+(note?'\n'+note.slice(3):'');
+   period.style.whiteSpace='pre-line';
+   report.append(period);
+   out.replaceChildren(report);btn.disabled=false;
    if(incomplete&&(row||finished&&finishTime===until)){
     const retry=document.createElement('button');
     retry.type='button';retry.dataset.nachpruefen='';
@@ -561,8 +582,8 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
      retryTask=task;
     };
    }
-   const parts=blocks.map(([name,a,b])=>[name,fwPulsDrittel(a,b)]).filter(([,ranges])=>ranges.length);
-   if(parts.length&&lines.some(line=>line.includes(' bpm'))){
+   const parts=blocks.filter((_,i)=>lines[i].some(text=>text.endsWith(' bpm'))).map(([name,a,b])=>[name,fwPulsDrittel(a,b)]).filter(([,ranges])=>ranges.length);
+   if(parts.length){
     const group=document.createElement('section'),detail=document.createElement('button'),report=document.createElement('div');
     group.className='fw-drittel';detail.type='button';detail.textContent='Pulsverlauf abrufen';
     report.setAttribute('role','status');group.append(detail,report);out.after(group);
