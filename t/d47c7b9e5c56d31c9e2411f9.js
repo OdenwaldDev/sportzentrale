@@ -651,10 +651,33 @@ function fwFigurStart(box, k, preview=false){
           kabel_rotation:['Mitte','Drehung'],trx_klappmesser:['Stütz','Hüfte hoch'],
           burpee_boden:['Stütz','Hocke'],burpee_box:['Absprung','Landung']
         }[k]||['Position 1','Position 2'];
+        const cues={
+          hexbar:['Die Griffe liegen seitlich neben den Beinen.','Die Arme bleiben lang, die Stange ist auf Hüfthöhe.'],
+          ausfallschritt:['Beide Füße stehen nebeneinander.','Das hintere Knie ist knapp über dem Boden.'],
+          pogo:['Die Füße berühren kurz den Boden.','Beide Füße heben gleichzeitig ab.'],
+          landmine_press:['Das Stangenende liegt vor der Brust.','Die Stange zeigt schräg nach vorn oben.'],
+          landmine_rotation:['Beide Hände halten die Stange mittig.','Das Stangenende bewegt sich zur Seite.'],
+          kb_rudern:['Der Arm mit der Kugel hängt nach unten.','Der Ellbogen zieht dicht am Körper nach hinten.'],
+          kb_swing:['Die Kugel schwingt zwischen den Beinen zurück.','Die Hüfte ist gestreckt, die Kugel schwingt nach vorn.'],
+          kabel_brust:['Die Griffe sind nah am Brustkorb.','Die Arme zeigen nach vorn, die Füße bleiben versetzt.'],
+          kabel_rotation:['Beide Hände halten den Griff vor dem Körper.','Die Hände drehen sich mit dem Oberkörper.'],
+          trx_klappmesser:['Die Hände stehen unter den Schultern.','Die Hüfte ist oben, die Füße bleiben in den Schlaufen.'],
+          burpee_boden:['Die Hände stützen den Körper am Boden.','Die Füße kommen nach vorn zu den Händen.'],
+          burpee_box:['Beide Füße stehen vor der Box.','Beide Füße landen auf der Box. Steig danach herunter.']
+        };
+        const cue=document.createElement('div');
+        cue.className='fw-bildhinweis';cue.hidden=true;stage.after(cue);
+        function describe(text){
+          cue.textContent=text||'';cue.hidden=!text;
+        }
         group.setAttribute('role','group');group.setAttribute('aria-label','Bewegungsphasen');
         detail.alt=phases.join(' und ');
         function display(i){
-          detail.alt=i?phases[i-1]:phases.join(' und ');
+          const visible=stage.querySelector('img:not([hidden])')||detail;
+          const front=visible!==detail;
+          const names=front?['Rechts vorn','Links vorn']:phases;
+          visible.alt=i?names[i-1]:names.join(' und ');
+          describe(i&&!front?cues[k]?.[i-1]:null);
           [...group.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
           stage.dataset.pos=String(i);
           stage.scrollLeft=i===2?stage.scrollWidth:0;
@@ -740,6 +763,7 @@ function fwFigurStart(box, k, preview=false){
               }
               stage.dataset.pos=String(i?1+(i-1)%2:0);
               stage.dataset.phase=String(i);
+              describe(i?cues[key][(i-1)%2]:null);
               stage.scrollTop=0;
               buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
             }

@@ -1,4 +1,8 @@
    punkte:[
+    {ic:'\u{1F3B5}',t:'Leise im Hintergrund',d:'Die neue Musik läuft deutlich leiser als bisher und blendet weich ein. Am iPhone waren Musik und Pfiff vorher lauter als gedacht, das ist behoben. Der Schalter oben rechts stellt den Ton ab.',r:'team'}
+   ]},
+  {id:'0.99.72',v:'0.99.72',datum:'2026-11-17',titel:'Menü: Planung & Termine',kurz:'Im Menü „Mehr“ am Handy hat der Bereich mit Planung, Terminen, Aufgaben und Vorstand & Ziele jetzt einen eigenen Ordner.',
+   punkte:[
     {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}
    ]},
   {id:'0.99.71',v:'0.99.71',datum:'2026-11-17',titel:'Weg zur App zum Durchklicken',kurz:'Die Seite zum Einstieg in die App fragt jetzt eine Sache je Bild, statt ein langes Formular zu zeigen.',
@@ -1596,6 +1600,3 @@ if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.s
   return h.replace(/<\/div>\s*$/,`<p class="sv40-pstd" aria-live="polite">Fahr über einen PlayStyle oder tipp ihn an, dann steht hier, was er bedeutet.</p>${sv40PstListe(p)}</div>`); }; }
 ['mouseover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{ const c=e.target.closest&&e.target.closest('.mn-sb.svm-pst .sbskchip'); if(!c)return;
   const s=SB_SK[(c.dataset.set||'').split(':')[1]], out=c.closest('.mn-sb').querySelector('.sv40-pstd'); if(s&&out)setTimeout(()=>{ const o=document.querySelector('.mn-sb.svm-pst .sv40-pstd'); if(o)o.textContent=`${s.t}: ${s.d}${s.fc?' (EA FC: '+s.fc+')':''}`; },ev==='click'?50:0); },true));
-function sv40PstListe(p){ const tw=p&&p.pos==='TW';
-  const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');
-  return `<details class="sv40-pst"><summary>Alle PlayStyles erklärt</summary><dl>${G.map(g=>`<h5>${sv40E(g)}</h5>${SB_SKILLS.filter(s=>s.g===g).map(s=>`<dt>${sv40E(s.t)}</dt><dd>${sv40E(s.d)}${s.fc?` <small>(EA FC: ${sv40E(s.fc)})</small>`:''}</dd>`).join('')}`).join('')}</dl></details>`; }

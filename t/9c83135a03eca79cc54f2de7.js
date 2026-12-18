@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.398',v:'0.99.398',datum:'2026-12-18',titel:'Die Bewegung im Detail',kurz:'Öffne das Bild einer Fit-Inn-Übung. Zu jeder Bewegungsphase siehst du einen kurzen Hinweis.',punkte:[
+    {t:'Beim Ausfallschritt kannst du zusätzlich die beiden Seiten von vorn vergleichen.'}
+  ]},
   {id:'0.99.397',v:'0.99.397',datum:'2026-12-18',titel:'Locker starten',kurz:'Wenn du für eine Übung „Locker starten“ wählst, bleibt das Gewicht beim nächsten Einstieg frei.',punkte:[
     {t:'Das gilt auch, wenn du zuletzt mehr Wiederholungen gemacht hast als im Plan. Dein letzter Satz bleibt zum Vergleich sichtbar.'}
   ]},
@@ -1062,7 +1065,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4CB}',t:'System 5-1-2-2',d:'Im Kaderplan lässt sich 5-1-2-2 als System und als Alternative wählen: Fünferkette, ein Sechser, zwei Achter, zwei Spitzen.',r:'team'}
    ]},
   {id:'0.99.73',v:'0.99.73',datum:'2026-11-17',titel:'Präsentation mit ruhiger Musik',kurz:'Die Präsentation für Partner hat eine neue, leise Hintergrundmusik. Musik und Pfiff sind auf allen Handys gleich leise.',
-   punkte:[
-    {ic:'\u{1F3B5}',t:'Leise im Hintergrund',d:'Die neue Musik läuft deutlich leiser als bisher und blendet weich ein. Am iPhone waren Musik und Pfiff vorher lauter als gedacht, das ist behoben. Der Schalter oben rechts stellt den Ton ab.',r:'team'}
-   ]},
-  {id:'0.99.72',v:'0.99.72',datum:'2026-11-17',titel:'Menü: Planung & Termine',kurz:'Im Menü „Mehr“ am Handy hat der Bereich mit Planung, Terminen, Aufgaben und Vorstand & Ziele jetzt einen eigenen Ordner.',
