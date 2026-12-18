@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.431', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.432', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -953,6 +953,19 @@ function svHello(){
   if(el.__svHello!==helloHtml||!el.querySelector("#svOnline2")){el.innerHTML=helloHtml;el.__svHello=helloHtml;}
   if(typeof svHeimWetter==='function')svHeimWetter(el);
   svOnlineRender();
+  if(SVU?.id&&SVU.role!=='spieler'&&!SVU.jugend_spieler&&typeof hzFoto==='function'&&!el.querySelector('[data-foto-start]')){
+    const uid=SVU.id,key='sv-foto-start:'+uid;
+    try{if(localStorage.getItem(key))return}catch{}
+    const slot=document.createElement('div');slot.dataset.fotoStart='';el.append(slot);
+    hzFoto(slot,uid,true).then(()=>{
+      if(!slot.isConnected||SVU?.id!==uid)return;
+      if(!slot.querySelector('button')||slot.querySelector('img')){slot.remove();return}
+      const later=document.createElement('button');later.type='button';later.textContent='Später';
+      later.onclick=()=>{try{localStorage.setItem(key,'1')}catch{}slot.remove()};
+      slot.append(later);
+      slot.addEventListener('close',()=>{if(slot.querySelector('img'))later.remove()},true);
+    });
+  }
 }
 const SV_FIELD={k:'Kontaktdaten',n:'Notiz',w:'Wechselchance',s:'Status',lc:'Kontakt',pl:'Zuständigkeit',rl:'Rolle',tp:'Zielposition',f:'Merkliste',mv:'MVP von Hand',mvd:'MVP von Hand',c:'Kontakt-Status',x:'Ex-Spieler',px:'Pipeline',u:'Wiedervorlage'};
 let _svActT=null;

@@ -594,7 +594,7 @@ function obZeichnen(){
   h.querySelector('[data-ob-zu]').onclick = obZu;
   obBinden(h, s); obNachZeichnen(hub, s);
   const slot=h.querySelector('[data-ob-foto]');
-  if(slot&&typeof hzFoto==='function'&&typeof SVU!=='undefined'&&SVU?.id&&SVU.role==='spieler'&&!SVU.jugend_spieler)hzFoto(slot,SVU.id,true);
+  if(slot&&typeof hzFoto==='function'&&typeof SVU!=='undefined'&&SVU?.id&&!SVU.jugend_spieler)hzFoto(slot,SVU.id,true);
   const f = h.querySelector('h2'); if(f){ f.setAttribute('tabindex', '-1'); try{ f.focus({ preventScroll: true }); }catch(e){} }
 }
 function obNav(weiter, txt, zurueck=true){

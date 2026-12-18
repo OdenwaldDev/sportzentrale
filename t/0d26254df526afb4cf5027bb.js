@@ -380,17 +380,33 @@ async function hzFoto(row,uid,onboarding=false){
       const img=new Image();img.alt='Dein Spielerfoto';img.src=data.foto;
       const host=row.classList.contains('konto-foto')?row.parentElement.querySelector('.konto-bild'):onboarding?target:row.parentElement.querySelector(':scope > div:first-child');
       if(!host)return;
-      host.querySelector('.hz-portrait')?.remove();host.append(img);img.className='hz-portrait';return;
+      host.querySelector('.hz-portrait')?.remove();host.append(img);img.className='hz-portrait';
+      if(data.privat){
+        const toggle=document.createElement('button');toggle.type='button';
+        const sync=async an=>{
+          toggle.disabled=true;
+          try{
+            const r=await SVB.sb.rpc('kontofoto_online',{p_an:an});
+            if(!valid()||r.error||typeof r.data!=='boolean')throw Error();
+            toggle.setAttribute('aria-pressed',String(r.data));
+            toggle.textContent=r.data?'Online-Foto ausblenden':'Foto mit Kurzname für alle Vereinskonten außer Jugendspielern anzeigen';
+            toggle.onclick=()=>sync(!r.data);
+          }catch{toggle.textContent='Sichtbarkeit erneut prüfen';toggle.onclick=()=>sync(null)}
+          finally{toggle.disabled=false}
+        };
+        target.append(toggle);sync(null);
+      }
+      return;
     }
     const add=document.createElement('button');add.textContent='+ Profilbild hinzufügen';target.append(add);
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
-      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Dein Foto erscheint vorerst im Spielerprofil, im Team und in freigegebenen Vereinsansichten. Vor einer Veröffentlichung fragen wir dich.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden tabindex="0" alt="Ausschnitt"><div class="hz-crop" hidden>Bild verschieben und zoomen<input aria-label="Zoom" type="range" min="1" max="3" step=".05" value="1"></div><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
+      dlg.innerHTML='<h2>Dein Spielerfoto</h2><p>Dein Foto erscheint im Spielerprofil, im Team und in der Online-Liste deines Teams und der berechtigten Vereinsleitung. Vor einer Veröffentlichung fragen wir dich.</p><input aria-label="Foto auswählen" type="file" accept="image/jpeg,image/png,image/webp"><img hidden tabindex="0" alt="Ausschnitt"><div class="hz-crop" hidden>Bild verschieben und zoomen<input aria-label="Zoom" type="range" min="1" max="3" step=".05" value="1"></div><p role="status"></p><div class="hz-actions"><button disabled>Foto speichern</button><button>Später</button></div>';
       if(data.privat){
         dlg.setAttribute('aria-label','Dein Kontofoto');
         dlg.querySelector('h2').textContent='Dein Kontofoto';
-        dlg.querySelector('p').textContent='Das Bild wird in deinem Konto gespeichert. Nur du siehst es in der App.';
+        dlg.querySelector('p').textContent='Dein Bild bleibt zunächst privat. Nach dem Speichern kannst du es für die Online-Liste freigeben und unter „Mein Konto“ wieder ausblenden.';
       }
       target.append(dlg);dlg.onclose=()=>{dlg.remove();if(valid()&&add.isConnected)add.focus({preventScroll:true})};dlg.showModal();
       const f=dlg.querySelector('input'),img=dlg.querySelector('img'),msg=dlg.querySelector('[role=status]'),[save,later]=dlg.querySelectorAll('button');

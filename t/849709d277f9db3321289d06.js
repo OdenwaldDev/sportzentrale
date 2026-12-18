@@ -1,3 +1,5 @@
+  const D=sicht==='wir'?Dw:Do, key=sicht==='wir'?own:G.key, wer=sicht==='wir'?'Wir':G.name;
+  ana.innerHTML=`<div class="card gc-card"><div class="svc-h"><h3>${SVI('chart')} Saisonverlauf</h3><div class="trtabs gc-sicht"><button class="${sicht==='gegner'?'on':''}" data-gcsicht="gegner">${sv40E(G.name)}</button><button class="${sicht==='wir'?'on':''}" data-gcsicht="wir">${sv40E(W)}</button></div></div>
       ${D?gcKurve(D,key,wer):'<div class="note">Noch keine Daten.</div>'}</div>
     <div class="card gc-card"><h3 class="trh">${SVI('target')} Vor dem Spiel: ${sv40E(sicht==='wir'?W:G.name)}</h3>${D?gcKarteVorSpiel(D,key,sicht==='wir'?'Unser Team':G.name):''}</div>
     ${D?gcEinsaetzeKarte(D):''}${gcGemeinsam(Do,G.key,Dw,own)}

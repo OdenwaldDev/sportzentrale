@@ -1,3 +1,4 @@
+    {ic:'\u{1F170}\u{FE0F}',t:'Logo links, Schriftzug rechts',d:'Trägt ein Logo den Namen der Firma nicht selbst, steht der Schriftzug rechts daneben, auch in der Station mit der Bande am Spielfeldrand.',r:'team'}
    ]},
   {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
    punkte:[
@@ -1585,5 +1586,3 @@ async function sv40Analyse(box,g){
   const [Do,Dw]=await Promise.all([gcLoad(sub,G.key),gcLoad(sub,own)]);
   if(!ana.isConnected||box.dataset.g!==g.d)return;
   if(!Do||!Do.spiele||!Do.spiele.length){ ana.innerHTML=`<div class="card"><div class="note">Für ${sv40E(G.name)} sind noch keine Spielberichte da. Sie kommen nach dem nächsten Abruf (sonntags abends, montags, dienstags und donnerstags früh).</div></div>`; return; }
-  const D=sicht==='wir'?Dw:Do, key=sicht==='wir'?own:G.key, wer=sicht==='wir'?'Wir':G.name;
-  ana.innerHTML=`<div class="card gc-card"><div class="svc-h"><h3>${SVI('chart')} Saisonverlauf</h3><div class="trtabs gc-sicht"><button class="${sicht==='gegner'?'on':''}" data-gcsicht="gegner">${sv40E(G.name)}</button><button class="${sicht==='wir'?'on':''}" data-gcsicht="wir">${sv40E(W)}</button></div></div>
