@@ -1,3 +1,13 @@
+  let q=s.q, qEst=false; if(q==null){ q=s.qF!=null?s.qF:0.55; qEst=true; }
+  const n=s.sp!=null?s.sp:Math.round((s.teamSp||0)*q);
+  let role=(q>=0.75?(q-0.75)*8:(q-0.75)*20)*K;
+  const t=s.rank!=null&&s.tc>1?sv94C(1-(s.rank-1)/(s.tc-1),0,1):0.5;
+  let pct=null, raw=null;
+  if(grp==='def')pct=sv94Def(s.club,s.sk,s.liga);
+  else { const sp=Math.max(1,n); raw=(s.tore||0)/sp+(s.ast>0?0.5*s.ast/sp:0); pct=n>0?sv94Pct(lv+'|'+grp,raw):null; }
+  const lei=pct==null?0.5:pct;
+  let prod=(lei-0.5)*12*K*(n/(n+4));
+  if(grp==='def'){ prod*=0.5+0.5*Math.min(1,q/0.75); if(s.tore>0)prod+=Math.min(3,s.tore*0.8)*K; }
   const team=0, gpg=(s.tore||0)/Math.max(1,n);
   const dom=grp!=='def'&&gpg>1&&n>=6?Math.min(30,(gpg-1)*13)*K:0;
   let mvpOff=0; if(mvp!=null){ mvpOff=(mvp-60)/40*8*K; role*=0.5; prod*=0.5; }

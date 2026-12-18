@@ -797,6 +797,26 @@ function hzTagesform(home,uid){
   summary.prepend(nav,rings,jump,legend);show(6);
   open.children[1].textContent='Deine Woche';
  }
+ function syncHelp(missing,valid,end,when,showRefresh=true){
+  const help=document.createElement('details'),title=document.createElement('summary'),steps=document.createElement('ol'),again=document.createElement('button');
+  help.className='hz-sync-help';
+  title.textContent='Was fehlt heute?';
+  help.append(title);
+  for(const [name,index] of missing){
+   const line=document.createElement('p'),label=document.createElement('strong');
+   label.textContent=name;
+   const last=new Date(when);last.setDate(last.getDate()+index-6);
+   const text=index===-3?'Zeitraum prüfen':index===-2?'Abruf fehlgeschlagen':index===-1?'Kein Wert in 7 Tagen':
+    'Zuletzt '+(index===5?'gestern':'am '+last.toLocaleDateString('de-DE',{day:'numeric',month:'long'}));
+   line.append(label,document.createTextNode(text));help.append(line);
+  }
+  const hints=os==='ios'?['Synchronisiere deine Uhr mit dem iPhone. Prüfe in Apple Health, ob die heutigen Werte da sind.','Prüfe in Apple Health, welche Daten SVBSC lesen darf.']:
+   ['Synchronisiere deine Uhr mit der Tracker-App. Prüfe, ob sie die Werte in Health Connect schreibt.','Prüfe in Health Connect die Leserechte für SVBSC.'];
+  for(const text of hints){const li=document.createElement('li');li.textContent=text;steps.append(li)}
+  again.type='button';again.textContent='Übersicht aktualisieren';
+  again.onclick=()=>{if(!again.isConnected||!help.open||!valid()||Date.now()>=end)return;reset();open.focus({preventScroll:true});open.click()};
+  help.append(steps);if(showRefresh)help.append(again);summary.append(help);
+ }
  function addTrend(key,days){
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days.filter(Number.isFinite),0);
@@ -862,7 +882,7 @@ function hzTagesform(home,uid){
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const stamp=summary.firstElementChild;
   const comparisons=[];
-  const unavailable=[];
+  const unavailable=[],missing=[];
   let hasReadings=false;
   for(const key of keys){
    stamp.textContent=measures[key][0]+' wird abgerufen';
@@ -880,6 +900,7 @@ function hzTagesform(home,uid){
     if(!valid()||Date.now()>=end)return;
     const days=data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0)?n:null):null;
     if(days?.some(Number.isFinite))hasReadings=true;
+    if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3]);
     addTrend(key,days||Array(7).fill(null));
     if(key!=='energy')comparisons.push({key,days:days||[]});
     if(key==='sleep'&&days?.[6])option.hidden=false;
@@ -897,6 +918,7 @@ function hzTagesform(home,uid){
    again.type='button';again.textContent='Erneut abrufen';
    again.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
    summary.replaceChildren(reason,again);
+   syncHelp(missing,valid,end,when,false);
    return;
   }
   if(comparisons.length){
@@ -904,6 +926,7 @@ function hzTagesform(home,uid){
    summary.append(details);
   }
   weekNav(comparisons,when);
+  if(missing.length)syncHelp(missing,valid,end,when);
   stamp.textContent='7 Tage bis heute · Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   if(unavailable.length)stamp.textContent+=' · Abruf fehlgeschlagen für '+unavailable.join(', ')+'.';
   summary.append(stamp);

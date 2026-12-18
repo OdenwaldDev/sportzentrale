@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.389',v:'0.99.389',datum:'2026-12-18',titel:'Was fehlt heute?',kurz:'Fehlen Werte in der Gesundheitsübersicht, siehst du den letzten erfassten Tag und kannst die Übersicht erneut abrufen.',punkte:[
+    {t:'Die Hilfe zeigt dir, was du in Apple Health oder Health Connect prüfen kannst.'}
+  ]},
   {id:'0.99.388',v:'0.99.388',datum:'2026-12-18',titel:'Dein Technikgefühl',kurz:'Wie sicher warst du bei der Übung? Vergleiche deine Einschätzung mit dem letzten Versuch auf derselben Stufe.',punkte:[
     {t:'Die Antwort ist freiwillig. Sie bleibt bei deinen lokalen Stufen und geht an niemanden im Team.'}
   ]},
@@ -1056,6 +1059,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F9F9}',t:'Weniger Knöpfe',d:'Gegneranalyse und Elf der Woche haben keinen eigenen Knopf mehr. Die Gegneranalyse öffnet sich weiter aus „Mein Spieltag“ und aus dem Spiel in der Mannschaft. Das Spieltagsstudio findest du unter Kommunikation.',r:'team'}
    ]},
-  {id:'0.99.68',v:'0.99.68',datum:'2026-11-17',titel:'Partner: Termine und Kalender',kurz:'Vereinbarte Termine lassen sich bei der Firma eintragen und stehen im Kalender. Der Partner-Bereich hat einen eigenen Kalender mit Fristen und Vertragsabläufen.',
-   punkte:[
-    {ic:'\u{1F4C5}',t:'Termin schon eintragen',d:'Ein Treffen oder Anruf mit Datum in der Zukunft steht bei der Firma unter „Geplant“, in der Firmenliste unter „Mit Termin“ und im Kalender der Abteilung, sichtbar für das Partner-Team. Als Gespräch zählt er erst, wenn der Tag da ist.',r:'team'},

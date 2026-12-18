@@ -1,3 +1,6 @@
+  {id:'0.99.68',v:'0.99.68',datum:'2026-11-17',titel:'Partner: Termine und Kalender',kurz:'Vereinbarte Termine lassen sich bei der Firma eintragen und stehen im Kalender. Der Partner-Bereich hat einen eigenen Kalender mit Fristen und Vertragsabläufen.',
+   punkte:[
+    {ic:'\u{1F4C5}',t:'Termin schon eintragen',d:'Ein Treffen oder Anruf mit Datum in der Zukunft steht bei der Firma unter „Geplant“, in der Firmenliste unter „Mit Termin“ und im Kalender der Abteilung, sichtbar für das Partner-Team. Als Gespräch zählt er erst, wenn der Tag da ist.',r:'team'},
     {ic:'\u{1F5D3}',t:'Kalender im Partner-Bereich',d:'Neuer Reiter „Kalender“: Termine, Wiedervorlagen, Vertragsabläufe und offene Zahlungen in einer Liste. Im Kalender der Abteilung gibt es dazu die Auswahl „Partner“.',r:'team'},
     {ic:'\u{1F4DD}',t:'Wer war wann wo',d:'Im Verlauf steht jetzt, wer eingetragen hat, wer dabei war, mit Uhrzeit und Ort. Notizen lassen sich nachtragen. Der „Rückblick“ zeigt alle Gespräche über alle Firmen, damit neue Helfer sofort im Bild sind.',r:'team'}
    ]},
@@ -1601,13 +1604,3 @@ tierColor=function(t){ return t>=85?'#b39df7':t>=70?'#2fd27a':t>=55?'#ffd60a':'#
 tierName=function(t){ return t>=85?'Elite':t>=70?'Gut':t>=55?'Mittel':'Schwach'; };
 sv94Eval=function(p,s,grp,mvp){
   const K=SV40_K, lv=sv94Lv(s.liga); if(!lv)return null; const L=SV94_NIVEAU[lv];
-  let q=s.q, qEst=false; if(q==null){ q=s.qF!=null?s.qF:0.55; qEst=true; }
-  const n=s.sp!=null?s.sp:Math.round((s.teamSp||0)*q);
-  let role=(q>=0.75?(q-0.75)*8:(q-0.75)*20)*K;
-  const t=s.rank!=null&&s.tc>1?sv94C(1-(s.rank-1)/(s.tc-1),0,1):0.5;
-  let pct=null, raw=null;
-  if(grp==='def')pct=sv94Def(s.club,s.sk,s.liga);
-  else { const sp=Math.max(1,n); raw=(s.tore||0)/sp+(s.ast>0?0.5*s.ast/sp:0); pct=n>0?sv94Pct(lv+'|'+grp,raw):null; }
-  const lei=pct==null?0.5:pct;
-  let prod=(lei-0.5)*12*K*(n/(n+4));
-  if(grp==='def'){ prod*=0.5+0.5*Math.min(1,q/0.75); if(s.tore>0)prod+=Math.min(3,s.tore*0.8)*K; }
