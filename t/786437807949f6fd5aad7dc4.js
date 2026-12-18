@@ -1,3 +1,34 @@
+        };
+        stack.append(more);
+      }
+      el.classList.remove('allein');el.removeAttribute('aria-hidden');el.append(stack);
+    }
+  }catch{if(request===svOnlineRequest){svOnlineClear(bars);svOnlineLast=null}}
+}
+function svRealtime(){
+  try{
+    const ch=SVB.sb.channel('scout-live',{config:{presence:{key:SVU.id||'x'}}});
+    let t=null; const pull=()=>{ clearTimeout(t); t=setTimeout(()=>{ svPull(); svActivitySoon(); },400); };
+    ch.on('postgres_changes',{event:'*',schema:'public',table:'crm_fields'},pull)
+      .on('postgres_changes',{event:'*',schema:'public',table:'lineup'},pull)
+      .on('presence',{event:'sync'},()=>{ const st=ch.presenceState(), m=new Map();
+        Object.values(st).forEach(arr=>arr.forEach(u=>{ if(u&&u.id)m.set(u.id,u); })); SV_ONLINE=[...m.values()]; svOnlineRender(); })
+      .subscribe(async s=>{ if(s==='SUBSCRIBED'){ try{ await ch.track({id:SVU.id}); }catch(e){} } });
+    SVB.channel=ch;
+  }catch(e){}
+}
+
+/* ---------- Globale Spielersuche (⌘K) ---------- */
+function svNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss'); }
+function svSearchWire(){
+  const box=document.getElementById('gSearchBox'), inp=document.getElementById('gSearch'), res=document.getElementById('gRes'); if(!inp)return;
+  let sel=0, list=[];
+  const idx=players.map(p=>({p,k:svNorm(p.name+' '+(p.club||''))}));
+  const draw=()=>{
+    const q=svNorm(inp.value.trim());
+    if(!q){ res.classList.remove('open'); return; }
+    const parts=q.split(/\s+/);
+    list=idx.filter(x=>parts.every(w=>x.k.includes(w))).map(x=>({p:x.p,s:scores(x.p).total})).sort((a,b)=>{ const sa=svNorm(a.p.name).startsWith(q)?1:0, sb2=svNorm(b.p.name).startsWith(q)?1:0; return sb2-sa||b.s-a.s; }).slice(0,8);
     sel=Math.min(sel,Math.max(0,list.length-1));
     res.innerHTML=list.length?'<div class="gh">Spieler</div>'+list.map((x,i)=>`<div class="gi${i===sel?' sel':''}" data-i="${i}">${avaHtml(x.p)}<div style="min-width:0"><b>${svEsc(x.p.name)}</b><span>${svEsc(x.p.club||'')} · ${svEsc((typeof LIGA_NAME!=='undefined'&&LIGA_NAME[x.p.liga])||x.p.liga||'')}${x.p.pos?' · '+svEsc(svPosTxt(x.p)):''}</span></div><div class="sc">${Math.round(x.s)}</div></div>`).join('')
       :'<div class="ge">Kein Spieler gefunden</div>';

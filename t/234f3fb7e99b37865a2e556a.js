@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.435',v:'0.99.435',datum:'2026-12-18',titel:'Jetzt online',kurz:'Tippe neben den Profilbildern auf die Zahl, um alle sichtbaren Personen zu sehen.',punkte:['Die Liste zeigt Fotos und Kurznamen.']},
   {id:'0.99.434',v:'0.99.434',datum:'2026-12-18',titel:'Profilbild',kurz:'Die Fotoeinladung zeigt den Upload direkt an.',punkte:['Öffne die vorhandene Nachricht und tippe auf Profilbild hinzufügen.']},
   {id:'0.99.433',v:'0.99.433',datum:'2026-12-18',titel:'Profilbild',kurz:'Du kannst ein Foto direkt aus der Einladung auswählen.',punkte:['Das Hochladen ist freiwillig.']},
   {id:'0.99.432',v:'0.99.432',datum:'2026-12-18',titel:'Wer ist online?',kurz:'Du kannst dein Kontofoto für die Online-Liste freigeben.',punkte:['Öffne dafür Mein Konto. Die bisherigen Teamrechte für Spielerfotos bleiben bestehen.']},
@@ -1079,4 +1080,3 @@ const SV_PATCHES=[
   {id:'0.99.85',v:'0.99.85',datum:'2026-11-18',titel:'Vorstand unterschreibt auf Papier, Logo der Firma in der Präsentation',kurz:'Verträge zeichnet der Vorstand auf Papier gegen, der Scan schließt den Vertrag. In der Präsentation steht das Logo der Firma an Bande, Trikot und Partnerwand.',
    punkte:[
     {ic:'\u{1F58A}\u{FE0F}',t:'Vorstand unterschreibt auf Papier',d:'Unter Partner, Verträge: die Fassung der Firma drucken, vom Vorstand unterschreiben lassen, Scan hochladen und eintragen, wer wann unterschrieben hat. Damit ist der Vertrag geschlossen.',r:'team'},
-    {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt die Fassung an die Firma',d:'Nach dem Abschluss fragt die App, ob die Firma den Scan mit beiden Unterschriften per Mail bekommen soll. Von selbst geht nichts raus.',r:'team'},

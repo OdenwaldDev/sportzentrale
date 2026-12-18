@@ -1,3 +1,5 @@
+  if(typeof gcLoad!=='function'){ ana.innerHTML=''; return; }
+  const [Do,Dw]=await Promise.all([gcLoad(sub,G.key),gcLoad(sub,own)]);
   if(!ana.isConnected||box.dataset.g!==g.d)return;
   if(!Do||!Do.spiele||!Do.spiele.length){ ana.innerHTML=`<div class="card"><div class="note">Für ${sv40E(G.name)} sind noch keine Spielberichte da. Sie kommen nach dem nächsten Abruf (sonntags abends, montags, dienstags und donnerstags früh).</div></div>`; return; }
   const D=sicht==='wir'?Dw:Do, key=sicht==='wir'?own:G.key, wer=sicht==='wir'?'Wir':G.name;
