@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.396', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.397', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.397',v:'0.99.397',datum:'2026-12-18',titel:'Locker starten',kurz:'Wenn du für eine Übung „Locker starten“ wählst, bleibt das Gewicht beim nächsten Einstieg frei.',punkte:[
+    {t:'Das gilt auch, wenn du zuletzt mehr Wiederholungen gemacht hast als im Plan. Dein letzter Satz bleibt zum Vergleich sichtbar.'}
+  ]},
   {id:'0.99.396',v:'0.99.396',datum:'2026-12-18',titel:'Eine Übung für später',kurz:'Im Technikjahr kannst du eine offene Stufe mit einem Lesezeichen markieren.',punkte:[
     {t:'Wenn du deine Stufen auf diesem Gerät speicherst, bleibt das Lesezeichen beim Neustart erhalten. Es zählt nicht als Training.'}
   ]},
@@ -58211,14 +58214,15 @@ function fwEmpfehlung(d,u,satz=1){
   return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
    text:'Die letzte Einheit blieb offen. '+(u.kg?'Wähle dein Gewicht für heute.':'Wähle deine Wiederholungen für heute.')};
  }
+ // Die persönliche Wahl gilt auch nach einem Satz über der Plangrenze.
+ const note=FW.wahl?.locker?.[u.k]===true;
+ if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,neuWaehlen:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  // Der Ist-Wert bleibt im Verlauf. Das nächste Ziel richtet sich nach dem aktuellen Plan.
  if(FW.wahl?.art==='coach'&&ref&&Number.isInteger(max)&&max>=min&&ref.wdh>max){
   const ruhig=FW.modus==='easy'||fwLockerGrund(d)||FW.wahl.locker?.[u.k]===true;
   return {...basis,wdh:ruhig?min:max,planGrenze:true,
    text:'Dein Plan sieht '+min+' bis '+max+' Wiederholungen vor. Du musst die '+ref.wdh+' vom letzten Mal nicht wiederholen.'};
  }
- const note=FW.wahl?.locker?.[u.k]===true;
- if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
  if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
  const grund=fwLockerGrund(d);

@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}
    ]},
   {id:'0.99.71',v:'0.99.71',datum:'2026-11-17',titel:'Weg zur App zum Durchklicken',kurz:'Die Seite zum Einstieg in die App fragt jetzt eine Sache je Bild, statt ein langes Formular zu zeigen.',
    punkte:[
@@ -1597,5 +1599,3 @@ if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.s
 function sv40PstListe(p){ const tw=p&&p.pos==='TW';
   const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');
   return `<details class="sv40-pst"><summary>Alle PlayStyles erklärt</summary><dl>${G.map(g=>`<h5>${sv40E(g)}</h5>${SB_SKILLS.filter(s=>s.g===g).map(s=>`<dt>${sv40E(s.t)}</dt><dd>${sv40E(s.d)}${s.fc?` <small>(EA FC: ${sv40E(s.fc)})</small>`:''}</dd>`).join('')}`).join('')}</dl></details>`; }
-// PlayStyle+ gibt es nicht mehr: einmal antippen = hat er, nochmal = weg; gespeicherte „+“ zählen als normaler PlayStyle
-if(typeof sbSk==='function'){ const _sk40=sbSk; sbSk=function(v){ return _sk40.apply(this,arguments).map(x=>Object.assign({},x,{plus:false})); }; }

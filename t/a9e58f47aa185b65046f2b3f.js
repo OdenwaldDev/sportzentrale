@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.397',v:'0.99.397',datum:'2026-12-18',titel:'Locker starten',kurz:'Wenn du für eine Übung „Locker starten“ wählst, bleibt das Gewicht beim nächsten Einstieg frei.',punkte:[
+    {t:'Das gilt auch, wenn du zuletzt mehr Wiederholungen gemacht hast als im Plan. Dein letzter Satz bleibt zum Vergleich sichtbar.'}
+  ]},
   {id:'0.99.396',v:'0.99.396',datum:'2026-12-18',titel:'Eine Übung für später',kurz:'Im Technikjahr kannst du eine offene Stufe mit einem Lesezeichen markieren.',punkte:[
     {t:'Wenn du deine Stufen auf diesem Gerät speicherst, bleibt das Lesezeichen beim Neustart erhalten. Es zählt nicht als Training.'}
   ]},
@@ -1063,5 +1066,3 @@ const SV_PATCHES=[
     {ic:'\u{1F3B5}',t:'Leise im Hintergrund',d:'Die neue Musik läuft deutlich leiser als bisher und blendet weich ein. Am iPhone waren Musik und Pfiff vorher lauter als gedacht, das ist behoben. Der Schalter oben rechts stellt den Ton ab.',r:'team'}
    ]},
   {id:'0.99.72',v:'0.99.72',datum:'2026-11-17',titel:'Menü: Planung & Termine',kurz:'Im Menü „Mehr“ am Handy hat der Bereich mit Planung, Terminen, Aufgaben und Vorstand & Ziele jetzt einen eigenen Ordner.',
-   punkte:[
-    {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}

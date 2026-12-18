@@ -842,14 +842,15 @@ function fwEmpfehlung(d,u,satz=1){
   return {...basis,locker:true,neuWaehlen:true,kg:null,wdh:Math.min(min,basis.wdh),
    text:'Die letzte Einheit blieb offen. '+(u.kg?'Wähle dein Gewicht für heute.':'Wähle deine Wiederholungen für heute.')};
  }
+ // Die persönliche Wahl gilt auch nach einem Satz über der Plangrenze.
+ const note=FW.wahl?.locker?.[u.k]===true;
+ if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,neuWaehlen:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  // Der Ist-Wert bleibt im Verlauf. Das nächste Ziel richtet sich nach dem aktuellen Plan.
  if(FW.wahl?.art==='coach'&&ref&&Number.isInteger(max)&&max>=min&&ref.wdh>max){
   const ruhig=FW.modus==='easy'||fwLockerGrund(d)||FW.wahl.locker?.[u.k]===true;
   return {...basis,wdh:ruhig?min:max,planGrenze:true,
    text:'Dein Plan sieht '+min+' bis '+max+' Wiederholungen vor. Du musst die '+ref.wdh+' vom letzten Mal nicht wiederholen.'};
  }
- const note=FW.wahl?.locker?.[u.k]===true;
- if(note&&FW.wahl.art==='coach'&&!today.length)return {...basis,locker:true,wdh:Math.min(min,basis.wdh),kg:null,text:u.kg?'Locker starten. Wähle dein Gewicht heute neu.':'Locker starten. Passe die Wiederholungen an dein Gefühl an.'};
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
  if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
  const grund=fwLockerGrund(d);
