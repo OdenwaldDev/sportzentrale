@@ -127,14 +127,15 @@ function hfUebersicht(P){
   const L = H.filter(h => (HF.f === 'alle' || hfStatus(h) === HF.f) && (!q || (hfName(h) + ' ' + (h.email || '') + ' ' + (h.idee || '') + ' ' + (h.mitgeben || '')).toLowerCase().includes(q)
     || (ziff.length >= 4 && (h.handy || '').replace(/^\+49/, '0').includes(ziff))));
   P.innerHTML = `<div class="hf">
-    <div class="hf-zahlen">
+    <header class="orga-blick weg-kopf"><h2>Helferpool</h2><p>${H.length ? (wollen===1?'Eine Person möchte helfen':wollen+' möchten helfen') : 'Noch keine Einträge'}</p></header>
+    <div class="hf-zahlen"${H.length?'':' hidden'}>
       <div class="hf-z"><b>${H.length}</b><span>eingetragen</span></div>
       <div class="hf-z"><b>${wollen}</b><span>wollen mithelfen</span></div>
       <div class="hf-z${offen ? ' warn' : ''}"><b>${offen}</b><span>noch offen (unsicher oder ohne Bereich)</span></div>
       <div class="hf-z${nichtEingeladen ? ' warn' : ''}"><b>${nichtEingeladen}</b><span>noch nicht eingeladen</span></div>
       <div class="hf-z"><b>${inGruppe}</b><span>in einer Gruppe abgehakt</span></div>
     </div>
-    <h3 class="hf-h">Bereiche</h3>
+    <h3 class="hf-h"${HP_REIHE.length?'':' hidden'}>Bereiche</h3>
     <div class="hf-bereiche">${HP_REIHE.map(karte).join('')}</div>
     ${A.length ? `<h3 class="hf-h">Als Nächstes <i>${A.length}</i></h3>
     <div class="hf-liste hf-auf">${A.slice(0, 8).map(([h, was, warum]) => `<div class="hf-r">
@@ -184,7 +185,7 @@ function hfBereichZeigen(P){
   const ne = L.filter(h => !hpEingeladen(h, b)), mails = L.filter(h => h.email), nurMail = ne.filter(h => !h.handy && h.email);
   P.innerHTML = `<div class="hf">
     <button type="button" class="hf-zur" id="hfZur">${SVI('chev')} Alle Bereiche</button>
-    <div class="hf-bkopf"><h2>${hfE(HP_B[b] || b)}</h2><span>${L.length} ${L.length === 1 ? 'Person' : 'Personen'} · ${ne.length ? ne.length + ' noch nicht eingeladen' : 'alle eingeladen'}</span></div>
+    <div class="hf-bkopf orga-blick weg-kopf"><h2>${hfE(HP_B[b] || b)}</h2><span>${L.length} ${L.length === 1 ? 'Person' : 'Personen'} · ${ne.length ? ne.length + ' noch nicht eingeladen' : 'alle eingeladen'}</span></div>
     ${b === 'unsicher' ? '<p class="note">Hier hilft ein kurzer Anruf am meisten: herausfinden, was passt. „WhatsApp“ schickt eine Bitte um ein Telefonat.</p>' : `
     <div class="card hf-gruppe">
       <label for="hfGl">WhatsApp-Gruppe für „${hfE(HP_B[b])}“</label>

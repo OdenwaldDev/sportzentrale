@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.429',v:'0.99.429',datum:'2026-12-18',titel:'Vereinsarbeit',kurz:'Helferpool und Veranstaltungen zeigen zuerst, was ansteht.',punkte:['In Kaderplanung und Kasse steht die gewählte Mannschaft oben.']},
   {id:'0.99.428',v:'0.99.428',datum:'2026-12-18',titel:'Orga',kurz:'Termine, Spieltag und Planung haben eigene Fotomotive.',punkte:['Die Navigation markiert den offenen Bereich in Salbei.']},
   {id:'0.99.427',v:'0.99.427',datum:'2026-12-18',titel:'Tagescheckliste für die Zeltkasse',kurz:'Am Verkaufszelt kannst du die Aufgaben für deinen Einsatztag abhaken.',punkte:['Die Liste führt durch Anfangsinventur, Übergabe und Feierabend. Die Leitung sieht auch den Tagesabschluss und die Endinventur.']},
   {id:'0.99.425',v:'0.99.425',datum:'2026-12-18',titel:'Meine Pläne',kurz:'Deine laufende Einheit steht in „Individuell“ ganz oben.',punkte:['Du siehst die nächste Übung und wie viele Sätze du schon gespeichert hast.']},
@@ -1080,4 +1081,3 @@ const SV_PATCHES=[
   {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
    punkte:[
     {ic:'\u{1F4C1}',t:'Reiter Verträge',d:'Unter Partner, Verwaltung: alle Verträge mit Datum der Firma, Datum des Vereins, Laufzeit und Betrag. Sehen dürfen ihn die Leitung im Bereich Partner, Finanzen und Admins.',r:'team'},
-    {ic:'\u{1F4C4}',t:'PDF wie unterschrieben',d:'Die Fassung der Firma und die Fassung mit beiden Unterschriften liegen fest in der Ablage und lassen sich laden. Ein Scan lässt sich dazu hochladen.',r:'team'},

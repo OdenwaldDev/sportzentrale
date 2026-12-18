@@ -1,3 +1,5 @@
+    ${D?gcEinsaetzeKarte(D):''}${gcGemeinsam(Do,G.key,Dw,own)}
+    <div class="note">Spielberichte: FUSSBALL.DE, öffentlich. ${Do.berichte_liga||0} von ${Do.spiele_liga||0} Ligaspielen mit Bericht.${(Do.fupa||[]).length?` FuPa-Spielberichte des Gegners: ${(Do.fupa||[]).length}.`:''}</div>`;
   try{ gcBind(ana); }catch(e){}
   ana.querySelectorAll('[data-gcsicht]').forEach(b=>b.onclick=()=>{ SV40.sicht=b.dataset.gcsicht; sv40Analyse(box,g); });
   ana.querySelectorAll('[data-gcmode]').forEach(b=>b.onclick=()=>{ GC.modus[b.dataset.gckey]=b.dataset.gcmode; sv40Analyse(box,g); });

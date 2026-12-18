@@ -647,7 +647,7 @@ function kd4Render(){
   const ages=im.map(p=>p.alter).filter(a=>a!=null);
   const cnt=k=>all.filter(p=>st(p)===k).length;
   P.innerHTML=`<div class="kd4">
-    <div class="card kd4-top">
+    <header class="orga-blick weg-kopf"><h2>Kaderplanung</h2><p>${team==='A'?'A-Jugend':team+'. Mannschaft'}</p></header><div class="card kd4-top">
       <div class="seg4">${[['1','1. Mannschaft'],['2','2. Mannschaft'],['A','A-Jugend']].map(([k,t])=>`<button type="button" class="${team===k?'on':''}" data-kt="${k}">${t}</button>`).join('')}</div>
       <div class="seg4 sm">${sv4Seasons().map(x=>`<button type="button" class="${s===x?'on':''}" data-ks="${x}">${sv4SL(x)}${x===sv4S()?' <i>jetzt</i>':''}</button>`).join('')}</div>
       <div class="kd4-sum"><span><b>${im.length}</b> im Kader</span>${cnt('unsicher')?`<span class="warn"><b>${cnt('unsicher')}</b> unsicher</span>`:''}${cnt('geht')+cnt('karriereende')?`<span class="bad"><b>${cnt('geht')+cnt('karriereende')}</b> gehen</span>`:''}${cnt('neu')?`<span class="ok"><b>${cnt('neu')}</b> neu</span>`:''}${cnt('ziel')?`<span class="info"><b>${cnt('ziel')}</b> Wunsch</span>`:''}<span>Ø Alter <b>${ages.length?sv4Num(ages.reduce((a,b)=>a+b,0)/ages.length,1):'–'}</b></span></div>

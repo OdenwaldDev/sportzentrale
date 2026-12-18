@@ -563,7 +563,7 @@ function kbViewKasse(B){
   const stat=b=>({offen:['offen','mid'],gemeldet:['gemeldet','mid'],bezahlt:['bezahlt','ok'],erlassen:['erlassen','']}[b.status]);
   const list=KB.buch.filter(b=>KB.kf==='alle'||(KB.kf==='offen'?(b.status==='offen'||b.status==='gemeldet'):KB.kf==='bewegung'?(b.art==='einzahlung'||b.art==='ausgabe'):true)).slice(0,120);
   const darf=!KB.ich||KB.ich.darf!==false;
-  B.innerHTML=`<div class="kbstats"><div class="kbst kbflipw">${kbFlipHtml(S.konten,'kbFlip')}</div><div class="kbst"><span>Noch offen · ${kbTeamT()}</span><b class="mid">${kbEur(S.offen)}</b>${S.kaesten?`<small class="kbkst">+ ${kbKst(S.kaesten)}</small>`:''}</div>
+  B.innerHTML=`<header class="orga-blick weg-kopf"><h2>Mannschaftskasse</h2><p>${kbTeamT()}</p></header><div class="kbstats"><div class="kbst kbflipw">${kbFlipHtml(S.konten,'kbFlip')}</div><div class="kbst"><span>Noch offen · ${kbTeamT()}</span><b class="mid">${kbEur(S.offen)}</b>${S.kaesten?`<small class="kbkst">+ ${kbKst(S.kaesten)}</small>`:''}</div>
       <div class="kbst"><span>Zu prüfen</span><b class="${S.gemeldet.length?'mid':''}">${S.gemeldet.length}</b></div><div class="kbst"><span>Gesamt · alle Konten</span><b class="${S.stand<0?'bad':''}">${kbEur(S.stand)}</b></div></div>
     ${darf?`<div class="btnrow kbmoney"><button class="btn ghost sm" id="kbAbg">${SVI('check')} Kontostand abgleichen</button><button class="btn ghost sm" id="kbBu2">${SVI('plus')} Zuzahlung · Gebühr · Umbuchung</button></div>`:''}
     ${!cfg.paypal?`<div class="card kbhint">${SVI('info')} <div><b>PayPal.me hinterlegen</b><span>Dann können die Spieler ihre Strafen direkt über den Team-Link bezahlen, mit „Freunde &amp; Familie“ kostenlos.</span></div><button class="btn sm" id="kbCfg1">Einrichten</button></div>`:''}

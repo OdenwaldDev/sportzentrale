@@ -11,7 +11,7 @@ function vstListe(){
         ${vstBalken(x.zahlen)}
         ${(x.kinder || []).length ? `<small class="vst-kk">${x.kinder.length} ${x.kinder.length === 1 ? 'Teil' : 'Teile'}: ${vstE(x.kinder.map(k => k.titel).join(', '))}</small>` : ''}</span>
       <span class="vst-ks"><i class="vst-st s-${vstE(x.status)}">${vstE(VST_STATUS[x.status] || x.status)}</i>${x.zahlen && x.zahlen.meine ? `<small>${x.zahlen.meine}× du</small>` : ''}${SVI('chev')}</span></button>`;
-  P.innerHTML = `<div class="vst-kopf"><div><h2>Veranstaltungen</h2><p>Plane Bereiche und Schichten, frag Helfer an und behalte im Blick, was noch fehlt.</p></div>
+  P.innerHTML = `<div class="vst-kopf orga-blick weg-kopf"><div><h2>Veranstaltungen</h2><p>Schichten und Besetzung</p></div>
       ${D.darf_neu ? `<button type="button" class="btn" id="vstNeu">${SVI('plus')} Neue Veranstaltung</button>` : ''}</div>
     ${kommend.length ? `<div class="vst-liste" role="list">${kommend.map(karte).join('')}</div>` : `<div class="card vst-leer"><b>Noch nichts geplant.</b><p>${D.darf_neu ? 'Leg die erste Veranstaltung an. Aus dem Kalender kommen größere Termine automatisch dazu.' : 'Sobald dich jemand in einer Veranstaltung einträgt, steht sie hier.'}</p></div>`}
     ${vorbei.length ? `<button type="button" class="vst-vor" id="vstVor" aria-expanded="${VST.vergangen}">${VST.vergangen ? 'Vergangene ausblenden' : `Vergangene (${vorbei.length})`}</button>${VST.vergangen ? `<div class="vst-liste alt" role="list">${vorbei.map(karte).join('')}</div>` : ''}` : ''}`;
@@ -35,7 +35,7 @@ function vstZeigen(){
   const segs = [['plan','Plan'], ...(st >= 2 && d.helfer_darf ? [['helfer','Helfer']] : []), ['team','Team'], ...(st >= 2 ? [['liste','Checkliste']] : [])];
   if(!segs.some(s => s[0] === VST.seg)) VST.seg = 'plan';
   P.innerHTML = `<button type="button" class="vst-zur" id="vstZ">${SVI('chev')} ${d.ober ? vstE(d.ober.titel) : 'Alle Veranstaltungen'}</button>
-    <div class="card vst-head">
+    <div class="card vst-head orga-blick">
       <div class="vst-h1"><div><h2>${vstE(d.titel)}</h2><p>${vstE(vstWann(d))}${d.ort ? ' · ' + vstE(d.ort) : ''}</p>
         <p class="vst-lt">${d.verantwortlich_name ? 'Leitung: ' + vstE(d.verantwortlich_name) : 'Noch ohne Leitung'}</p></div>
         <i class="vst-st s-${vstE(d.status)}">${vstE(VST_STATUS[d.status] || d.status)}</i></div>

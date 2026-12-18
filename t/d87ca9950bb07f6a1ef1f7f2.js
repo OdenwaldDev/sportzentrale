@@ -1,3 +1,4 @@
+    {ic:'\u{1F4C4}',t:'PDF wie unterschrieben',d:'Die Fassung der Firma und die Fassung mit beiden Unterschriften liegen fest in der Ablage und lassen sich laden. Ein Scan lässt sich dazu hochladen.',r:'team'},
     {ic:'\u{2705}',t:'Bezahlt mit einem Tipp',d:'Jede Rechnung und jede Saison eines alten Vertrags lässt sich als bezahlt abhaken und wieder zurücknehmen.',r:'team'},
     {ic:'\u{1F501}',t:'Verlängerung im Blick',d:'Bei jedem Vertrag steht, ob er sich von selbst verlängert und bis wann er kündbar ist. Bestehende Verträge der alten Struktur trägt man dort ein.',r:'team'}
    ]},
@@ -1584,5 +1585,3 @@ async function sv40Analyse(box,g){
   ana.innerHTML=`<div class="card gc-card"><div class="svc-h"><h3>${SVI('chart')} Saisonverlauf</h3><div class="trtabs gc-sicht"><button class="${sicht==='gegner'?'on':''}" data-gcsicht="gegner">${sv40E(G.name)}</button><button class="${sicht==='wir'?'on':''}" data-gcsicht="wir">${sv40E(W)}</button></div></div>
       ${D?gcKurve(D,key,wer):'<div class="note">Noch keine Daten.</div>'}</div>
     <div class="card gc-card"><h3 class="trh">${SVI('target')} Vor dem Spiel: ${sv40E(sicht==='wir'?W:G.name)}</h3>${D?gcKarteVorSpiel(D,key,sicht==='wir'?'Unser Team':G.name):''}</div>
-    ${D?gcEinsaetzeKarte(D):''}${gcGemeinsam(Do,G.key,Dw,own)}
-    <div class="note">Spielberichte: FUSSBALL.DE, öffentlich. ${Do.berichte_liga||0} von ${Do.spiele_liga||0} Ligaspielen mit Bericht.${(Do.fupa||[]).length?` FuPa-Spielberichte des Gegners: ${(Do.fupa||[]).length}.`:''}</div>`;
