@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.404', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.405', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.405',v:'0.99.405',datum:'2026-12-18',titel:'Zeitmessung im Kurs',kurz:'Beim Pausieren und beim Wechsel vom Aufwärmen zum Kurs verwendet die App einen gemeinsamen Zeitpunkt für Timer und Uhrabfrage.',punkte:[
+    {t:'Unstimmige Abschnitte im Verlauf lösen keinen Abruf von Uhrwerten aus.'}
+  ]},
   {id:'0.99.404',v:'0.99.404',datum:'2026-12-18',titel:'Cardio und Kurs',kurz:'Beim Abruf der Uhrwerte siehst du für jeden Abschnitt die genaue Startzeit und Endzeit.',punkte:[
     {t:'Fehlende Werte sind direkt beim jeweiligen Abschnitt markiert. Du kannst sie nach der Synchronisierung erneut prüfen.'}
   ]},
@@ -59758,7 +59761,9 @@ function fwZeitStand(owner,now=Date.now()){
    Number.isSafeInteger(x.phaseStart)&&x.phaseStart>0&&x.phaseStart<=now&&now-x.phaseStart<6*3600000&&
    Number.isSafeInteger(x.total)&&x.total>=0&&x.total<=now-x.phaseStart&&
    Number.isSafeInteger(x.warmMs)&&x.warmMs>=0&&x.warmMs<=x.total+(x.since===null?0:now-x.since)&&
-   (x.warmEnd===null||Number.isSafeInteger(x.warmEnd)&&x.warmEnd>=x.phaseStart&&x.warmEnd<=now)&&
+   (x.warmEnd===null?x.warmMs===0&&(!x.warm||x.sport==='Athletik'):
+    x.sport==='Athletik'&&!x.warm&&x.warmMs>=1000&&Number.isSafeInteger(x.warmEnd)&&
+    x.warmEnd>=x.phaseStart+x.warmMs&&x.warmEnd<=(x.since===null?x.pauseTime:now))&&
    (x.since===null?Number.isSafeInteger(x.pauseTime)&&x.pauseTime>=x.phaseStart&&x.pauseTime<=now:
     Number.isSafeInteger(x.since)&&x.since>=x.phaseStart+x.total&&x.since<=now))return x;
   localStorage.removeItem(key);
@@ -59866,7 +59871,9 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   return Number.isSafeInteger(x.start)&&Number.isSafeInteger(x.stop)&&x.start>=n-86400000&&x.stop<=n&&
    x.stop-x.start>=x.s*1000&&x.stop-x.start<=14400000&&
    new Date(x.start).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})===x.day&&
-   (x.split===null||!run&&Number.isSafeInteger(x.split)&&x.split>x.start&&x.split<x.stop);
+   (x.split===null?(x.warm==null||!run&&x.warm===x.s):
+    !run&&Number.isSafeInteger(x.split)&&Number.isSafeInteger(x.warm)&&x.warm>=1&&x.warm<=x.s&&
+    x.split-x.start>=x.warm*1000&&x.stop-x.split>=Math.max(1,(x.s-x.warm)*1000-999));
  }
  const wishes=new Map([['easy','Ruhiger anfangen'],['break','Mehr Pausen einplanen'],['same','Tempo beibehalten']]);
  const wish=get('[data-wish]');
@@ -59956,7 +59963,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    hint.textContent='Verlauf gelöscht. Erneutes Speichern behält bis zu 12 Einheiten mit Datum, Zeit und ggf. Strecke lokal.';
   }catch{clear.textContent='Löschen fehlgeschlagen'}
  };
- const elapsed=()=>total+(since===null?0:Math.max(0,Date.now()-since));
+ const elapsed=(at=Date.now())=>total+(since===null?0:Math.max(0,at-since));
  let pauseTime=null,warm=false,warmMs=0,phaseStart=null,warmEnd=null,finishTime=null;
  const kurs=document.createElement('section');
  if(!run){
@@ -60263,27 +60270,28 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  document.addEventListener('visibilitychange',track);
  const pause=()=>{
   pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
-  pauseTime=Date.now();total=elapsed();since=null;track();paint();fwDisplayAus();
+  pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();
  };
  main.onclick=()=>{
   if(!current()||finished||['rest','stop'].includes(FW.modus))return;
   if(warm&&since!==null){
-   if(elapsed()<1000){info.textContent='Cardio läuft. Tippe beim Wechsel auf Kurs starten.';return}
-   warmMs=elapsed();warmEnd=Date.now();warm=false;resetMess();
+   const change=Date.now(),duration=elapsed(change);
+   if(duration<1000){info.textContent='Cardio läuft. Tippe beim Wechsel auf Kurs starten.';return}
+   warmMs=duration;warmEnd=change;warm=false;resetMess();
    get('[data-split]').textContent='Cardio · '+fmt(Math.floor(warmMs/1000));
    info.textContent='Kurs läuft';main.textContent='Pause';sichern();paint();return;
   }
   if(since!==null)return pause();
   if(automatic&&phaseStart===null){resetMess();mess.querySelector('button').textContent='Uhrwerte abrufen'}
-  phaseStart??=Date.now();
+  const resumed=Date.now();phaseStart??=resumed;
   if(!run)get('[data-warm]').hidden=true;
   if(automatic){
    mess.querySelector('button').hidden=false;
    if(automatic.checked&&!lastCheck)lastCheck=phaseStart;
   }
-  startDay??=day();since=Date.now();track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
+  startDay??=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});since=resumed;track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
   info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent=warm?'Kurs starten':'Pause';back.textContent='Beenden';end.hidden=true;
   if(warm)info.textContent='Cardio · 10 bis 15 Minuten';sichern();
  };

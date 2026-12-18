@@ -1,3 +1,5 @@
+   ]},
+  {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
    punkte:[
     {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},
     {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},
@@ -1593,7 +1595,3 @@ function sv40ZurAnalyse(g){ const own=mnCtx()==='2'?'svbscmoerlenbachii':'svbscm
   try{ const f=(SP.fx||[]).find(x=>x.datum===g.d&&(x.heim_key===own||x.gast_key===own)); if(f){ SP.team=team; SP.sel=f.id; goTab('gegner'); return; } }catch(e){}
   sv40AnalyseModal(g); }
 if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['training:games'].h='Tore, Vorlagen und Minuten kommen von FuPa, auch wenn in der App schon etwas steht. Spiele, die FuPa nicht kennt, kommen aus dem amtlichen Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.';
-
-/* =====================================================================
-   6. Massenpflege
-   ===================================================================== */

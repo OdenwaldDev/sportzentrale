@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.405',v:'0.99.405',datum:'2026-12-18',titel:'Zeitmessung im Kurs',kurz:'Beim Pausieren und beim Wechsel vom Aufwärmen zum Kurs verwendet die App einen gemeinsamen Zeitpunkt für Timer und Uhrabfrage.',punkte:[
+    {t:'Unstimmige Abschnitte im Verlauf lösen keinen Abruf von Uhrwerten aus.'}
+  ]},
   {id:'0.99.404',v:'0.99.404',datum:'2026-12-18',titel:'Cardio und Kurs',kurz:'Beim Abruf der Uhrwerte siehst du für jeden Abschnitt die genaue Startzeit und Endzeit.',punkte:[
     {t:'Fehlende Werte sind direkt beim jeweiligen Abschnitt markiert. Du kannst sie nach der Synchronisierung erneut prüfen.'}
   ]},
@@ -1070,5 +1073,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4BE}',t:'Weitermachen, wo ihr wart',d:'Jede Antwort wird gespeichert. Beim nächsten Öffnen gibt es drei Möglichkeiten: weitermachen, von vorn mit den Antworten oder ganz neu. Öffnet eine Firma ihren Link allein, sieht sie keine Notizen fürs Gespräch.',r:'team'},
     {ic:'\u{1F4CA}',t:'Auswertung je Firma',d:'Unter Partner, Präsentationen: was geantwortet wurde, wie lange jede Szene offen war und wohin getippt wurde. Unter „Wen ansprechen“ steht, was welcher Firma wichtig war und wo dazu noch nichts gebucht ist.',r:'team'},
     {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
-   ]},
-  {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
