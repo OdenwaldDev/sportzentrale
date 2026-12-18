@@ -1011,15 +1011,17 @@ function hzTagesform(home,uid){
    const peak=Math.max(...days)||1,now=new Date();
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
+   const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
     const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
     const pending=sleep&&i===6&&now.getHours()<12;
-    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
+    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':key==='weight'&&i===latest?' · Letzter Messwert':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
     out.querySelector('strong').textContent=Number.isFinite(days[i])?fmt(days[i]):'Keine Daten';
     const insight=out.querySelector('.hz-insight');
     if(!Number.isFinite(days[i]))insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    else if(key==='weight')insight.textContent=fwGewichtsvergleich(days,i,data.start)+' Nur für dich sichtbar.';
     else if(key==='nutrition'){
      const count=days.filter(Number.isFinite).length;
      insight.textContent='Einträge an '+count+' von 7 Tagen. '+measures[key][2];
@@ -1036,7 +1038,10 @@ function hzTagesform(home,uid){
     bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
     bar.onclick=()=>select(i);chart.append(bar);
    });
-   select(6);chart.scrollLeft=chart.scrollWidth;
+   const selected=key==='weight'?latest:6;
+   select(selected);
+   const item=chart.children[selected];
+   chart.scrollLeft=selected===6?chart.scrollWidth:item.getBoundingClientRect().left-chart.getBoundingClientRect().left+(item.offsetWidth-chart.clientWidth)/2;
    if(repeated&&days[6]){
      const notice=document.createElement('p');notice.className='hz-sleep-update';
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);

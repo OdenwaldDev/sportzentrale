@@ -1141,6 +1141,21 @@ function fwVergleich(days,key,now=new Date(),index=6){
  if(today&&now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
  return '<p>'+baseline+(today?' Zuletzt ':' An diesem Tag ')+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
 }
+function fwGewichtsvergleich(days,index,start){
+ const value=days[index];
+ if(!Number.isFinite(value)||value<=0)return '';
+ let prior=index-1;
+ while(prior>=0&&!(Number.isFinite(days[prior])&&days[prior]>0))prior--;
+ if(prior<0)return 'Kein früherer Messwert in diesen sieben Tagen.';
+ const date=new Date(start);date.setDate(date.getDate()+prior);
+ const when=date.toLocaleDateString('de-DE',{day:'numeric',month:'long'});
+ const format=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+ // Erst die sichtbaren Tagesmittel runden, damit die Differenz dazu passt.
+ const tenths=n=>Math.round(Number(n.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:1}))*10);
+ const diff=tenths(value)-tenths(days[prior]);
+ return 'Am '+when+' lag dein Tagesmittel bei '+format.format(days[prior])+' kg. '+
+  (diff===0?'Beide Tagesmittel sind gerundet gleich.':(index===6?'Heute sind es bisher':'An diesem Tag waren es')+' '+format.format(Math.abs(diff)/10)+' kg '+(diff>0?'mehr':'weniger')+'.');
+}
 function fwZugriffHinweis(os,err,subject){
  const message=err?.message;
  if(err?.code==='UNIMPLEMENTED')return 'Diese App-Version kann den Wert noch nicht lesen. Prüfe im '+(os==='ios'?'App Store':'Play Store')+', ob ein Update für SVBSC verfügbar ist. Du kannst ohne Tracker weitertrainieren.';
@@ -1315,7 +1330,7 @@ function fwDaten(h){
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
       ${lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
-      ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
+      ${k==='weight'?'<p>'+fwGewichtsvergleich(days,lastIndex,data.start)+'</p><p>Deine Tagesmittel bleiben privat. Einträge kannst du in deiner Gesundheits-App ergänzen.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);
     }catch(err){clearTimeout(wait);if(current())status.textContent=fwZugriffHinweis(os,err,name)}

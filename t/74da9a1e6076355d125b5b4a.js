@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.385',v:'0.99.385',datum:'2026-12-18',titel:'Dein Gewichtsverlauf',kurz:'Sieh auf einen Blick, wie sich dein Gewicht seit dem letzten erfassten Tag verändert hat.',punkte:[
+    {t:'Unter Gesundheit und im Fit-Inn siehst nur du die Tagesmittel der letzten sieben Tage. Tage ohne Messwert bleiben frei.'}
+  ]},
   {id:'0.99.384',v:'0.99.384',datum:'2026-12-18',titel:'Uhrwerte im Verlauf',kurz:'Fehlen Puls oder Aktivenergie, kannst du auch im Verlauf nachsehen, ob deine Uhr inzwischen synchronisiert hat.',punkte:[
     {t:'Bei einer Einheit, die vor weniger als 24 Stunden begonnen hat, kannst du einmal nach 30 Sekunden erneut prüfen lassen. Schließt du den Verlauf, endet die Nachprüfung.'}
   ]},

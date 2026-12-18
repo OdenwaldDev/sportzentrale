@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.384', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.385', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.385',v:'0.99.385',datum:'2026-12-18',titel:'Dein Gewichtsverlauf',kurz:'Sieh auf einen Blick, wie sich dein Gewicht seit dem letzten erfassten Tag verändert hat.',punkte:[
+    {t:'Unter Gesundheit und im Fit-Inn siehst nur du die Tagesmittel der letzten sieben Tage. Tage ohne Messwert bleiben frei.'}
+  ]},
   {id:'0.99.384',v:'0.99.384',datum:'2026-12-18',titel:'Uhrwerte im Verlauf',kurz:'Fehlen Puls oder Aktivenergie, kannst du auch im Verlauf nachsehen, ob deine Uhr inzwischen synchronisiert hat.',punkte:[
     {t:'Bei einer Einheit, die vor weniger als 24 Stunden begonnen hat, kannst du einmal nach 30 Sekunden erneut prüfen lassen. Schließt du den Verlauf, endet die Nachprüfung.'}
   ]},
@@ -38644,15 +38647,17 @@ function hzTagesform(home,uid){
    const peak=Math.max(...days)||1,now=new Date();
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
+   const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
     const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
     const pending=sleep&&i===6&&now.getHours()<12;
-    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
+    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':key==='weight'&&i===latest?' · Letzter Messwert':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
     out.querySelector('strong').textContent=Number.isFinite(days[i])?fmt(days[i]):'Keine Daten';
     const insight=out.querySelector('.hz-insight');
     if(!Number.isFinite(days[i]))insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
+    else if(key==='weight')insight.textContent=fwGewichtsvergleich(days,i,data.start)+' Nur für dich sichtbar.';
     else if(key==='nutrition'){
      const count=days.filter(Number.isFinite).length;
      insight.textContent='Einträge an '+count+' von 7 Tagen. '+measures[key][2];
@@ -38669,7 +38674,10 @@ function hzTagesform(home,uid){
     bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
     bar.onclick=()=>select(i);chart.append(bar);
    });
-   select(6);chart.scrollLeft=chart.scrollWidth;
+   const selected=key==='weight'?latest:6;
+   select(selected);
+   const item=chart.children[selected];
+   chart.scrollLeft=selected===6?chart.scrollWidth:item.getBoundingClientRect().left-chart.getBoundingClientRect().left+(item.offsetWidth-chart.clientWidth)/2;
    if(repeated&&days[6]){
      const notice=document.createElement('p');notice.className='hz-sleep-update';
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
@@ -58308,6 +58316,21 @@ function fwVergleich(days,key,now=new Date(),index=6){
  if(today&&now.getHours()<12)return '<p>'+baseline+' Der aktuelle Zeitraum läuft noch bis 12 Uhr. Für den Vergleich danach neu laden.</p>';
  return '<p>'+baseline+(today?' Zuletzt ':' An diesem Tag ')+(delta===0?'gleich lang':duration(Math.abs(delta))+(delta>0?' länger':' kürzer'))+'.</p><p>Erfasst ist auch Schlaf am Tag. Fehlende Aufzeichnungen können den Vergleich verändern.</p>';
 }
+function fwGewichtsvergleich(days,index,start){
+ const value=days[index];
+ if(!Number.isFinite(value)||value<=0)return '';
+ let prior=index-1;
+ while(prior>=0&&!(Number.isFinite(days[prior])&&days[prior]>0))prior--;
+ if(prior<0)return 'Kein früherer Messwert in diesen sieben Tagen.';
+ const date=new Date(start);date.setDate(date.getDate()+prior);
+ const when=date.toLocaleDateString('de-DE',{day:'numeric',month:'long'});
+ const format=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+ // Erst die sichtbaren Tagesmittel runden, damit die Differenz dazu passt.
+ const tenths=n=>Math.round(Number(n.toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:1}))*10);
+ const diff=tenths(value)-tenths(days[prior]);
+ return 'Am '+when+' lag dein Tagesmittel bei '+format.format(days[prior])+' kg. '+
+  (diff===0?'Beide Tagesmittel sind gerundet gleich.':(index===6?'Heute sind es bisher':'An diesem Tag waren es')+' '+format.format(Math.abs(diff)/10)+' kg '+(diff>0?'mehr':'weniger')+'.');
+}
 function fwZugriffHinweis(os,err,subject){
  const message=err?.message;
  if(err?.code==='UNIMPLEMENTED')return 'Diese App-Version kann den Wert noch nicht lesen. Prüfe im '+(os==='ios'?'App Store':'Play Store')+', ob ein Update für SVBSC verfügbar ist. Du kannst ohne Tracker weitertrainieren.';
@@ -58482,7 +58505,7 @@ function fwDaten(h){
       }).join('')}</div><p>${valid.length} von 7 Tagen mit Werten. ${lastIndex!==6?'':k==='sleep'?(new Date().getHours()<12?'Heute bis jetzt erfasst.':'Der letzte Zeitraum endete heute um 12 Uhr.'):'Heute ist noch nicht abgeschlossen.'}</p>
       <details class="fw-tagesliste"><summary>Tageswerte ansehen</summary><ul>${list}</ul></details>
       ${lastIndex===6&&['sleep','rest'].includes(k)?fwVergleich(days,k):''}
-      ${k==='weight'?'<p>Wenn du dein Gewicht verfolgen möchtest, kannst du es in deiner Gesundheits-App ergänzen. Dein Gewicht bleibt privat.</p>':''}
+      ${k==='weight'?'<p>'+fwGewichtsvergleich(days,lastIndex,data.start)+'</p><p>Deine Tagesmittel bleiben privat. Einträge kannst du in deiner Gesundheits-App ergänzen.</p>':''}
       ${k==='energy'?'<p>Geschätzte Aktivkalorien des Tages, inklusive anderer Aktivitäten.</p>':''}`;
       cancel=fwMessfenster(status,k,reset,current);
     }catch(err){clearTimeout(wait);if(current())status.textContent=fwZugriffHinweis(os,err,name)}
