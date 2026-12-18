@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{1F4C5}',t:'Monat steht im Vertrag',d:'Beim Abschluss wählt die Firma den Monat der Rechnung, August ist vorgeschlagen. Die Rechnung kommt dann jede Saison in diesem Monat, nicht mehr mit dem Vertragsschluss.',r:'team'},
     {ic:'\u{1F514}',t:'Erinnerung und Vorbereitung',d:'14 Tage vorher erinnert die App den Betreuer. Am Ersten des Monats liegt die Rechnung fertig bereit.',r:'team'},
     {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt sie',d:'„Per Mail schicken“ auf der Karte oder in der Liste der Rechnungen schickt das PDF an die Firma, eine Kopie geht an den Verein.',r:'team'},
     {ic:'\u{270F}\u{FE0F}',t:'Monat ändern',d:'In der Akte der Firma lässt sich der Rechnungsmonat eines Vertrags ändern, wenn es mit der Firma abgestimmt ist.',r:'team'}
@@ -1591,4 +1593,3 @@ function sv40Kommend(t){
   const key0=(window.VEREIN&&VEREIN.texte&&VEREIN.texte.fde_schluessel)||'', key=key0&&mnCtx()==='2'?key0+'ii':key0, G=new Map();
   svm31Plan().filter(g=>svmPlanD(g)>=t).forEach(g=>{ const d=svmPlanD(g); G.set(d+'|A',{d,zeit:String(g.anstoss).slice(11,16),heim:g.heim,gegner:g.gegner}); });
   try{ if(typeof SP!=='undefined'&&SP.loaded&&key)(SP.fx||[]).filter(f=>f.datum>=t&&(f.heim_key===key||f.gast_key===key)).forEach(f=>{ const k=f.datum+'|'+(f.sub||'A');
-      if(G.has(k))return; G.set(k,{d:f.datum,zeit:(f.zeit||'').slice(0,5),heim:f.heim_key===key,gegner:f.heim_key===key?f.gast:f.heim}); }); }catch(e){}

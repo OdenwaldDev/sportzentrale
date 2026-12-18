@@ -521,7 +521,33 @@ function mt100Css(){ if(document.getElementById('svm100css')) return; const s = 
 .mt-tab th:nth-child(2){text-align:left}.mt-tab td{padding:9px 8px;text-align:right;border-top:1px solid var(--line)}.mt-tab td:nth-child(2){text-align:left;overflow-wrap:anywhere}
 .mt-tab tr.wir td{font-weight:700;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .mt-scroll{overflow-x:auto}.sk-vorl{border-left:3px solid #eab308;padding:10px 14px;border-radius:12px;background:rgba(234,179,8,.12);font-size:13.5px;line-height:1.5}
-@media (max-width:520px){.mt-z{grid-template-columns:1fr auto}.mt-z .d{grid-column:1/-1;min-width:0}.mt-tab .mt-weg{display:none}}`;
+@media (max-width:520px){.mt-z{grid-template-columns:1fr auto}.mt-z .d{grid-column:1/-1;min-width:0}.mt-tab .mt-weg{display:none}}
+body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color:#f6faf8;color-scheme:dark}
+#panel-meinteam .mt-wrap{--ink:#f6faf8;--ink2:#b7c4c2;--accent:#ffab70;--brand2:#ffb17a;--line:#36403f;--green:#bde6b5;--red:#ffac9f;max-width:980px;margin-inline:auto;gap:14px;grid-template-columns:minmax(0,1fr);font-family:InterV,system-ui,sans-serif}
+#panel-meinteam .mt-cover{background:linear-gradient(90deg,#0b1114f5,#11191ac2 40%,#131c1b22 88%),url('partner/orga-taktik.webp') center 53%/cover #182322;min-height:clamp(150px,26vw,228px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(18px,5vw,36px);border-radius:24px;box-sizing:border-box}
+#panel-meinteam .mt-cover small{font:700 11px/1.3 InterV,system-ui;letter-spacing:.13em;color:#ffb37c;text-transform:uppercase}
+#panel-meinteam .mt-cover strong{font:750 clamp(26px,7vw,46px)/1.08 InterV,system-ui;letter-spacing:-.05em;color:white;margin-top:8px;max-width:75%;text-wrap:balance}
+#panel-meinteam .mt-switch{display:flex;padding:4px;gap:2px;background:#222a2a;border-radius:17px}
+#panel-meinteam .mt-switch button{flex:1 1 auto;padding:6px clamp(4px,1vw,12px);min-height:46px;color:#d4dfdc;background:transparent;border:0;border-radius:13px;font:600 clamp(13px,3.55vw,16px)/1.25 InterV,system-ui;letter-spacing:-.025em;box-shadow:none}
+#panel-meinteam .mt-switch button[aria-pressed=true]{color:#24190e;background:#ffb17a}
+#panel-meinteam .mt-switch button:focus-visible{outline:2px solid white;outline-offset:2px}
+#panel-meinteam .mt-wrap>.card{border:0;box-shadow:none;background:transparent;color:var(--ink);padding:4px 0;margin:0;min-width:0}
+#panel-meinteam .mt-wrap>.card[hidden]{display:none!important}
+#panel-meinteam .mt-wrap h3{color:var(--ink);font:680 21px/1.25 InterV,system-ui;letter-spacing:-.035em;margin:4px 0 16px}
+#panel-meinteam .mt-z,#panel-meinteam .mt-sp{background:#202829;color:#f5faf7;border-radius:17px;padding:15px;overflow-wrap:anywhere}
+#panel-meinteam .mt-z .t{font-size:16px;font-weight:600;line-height:1.35}
+#panel-meinteam .mt-z .t small{font-weight:450;margin-top:5px}
+#panel-meinteam .mt-z .w{font-size:22px;letter-spacing:-.04em}
+#panel-meinteam .mt-z .d{color:#ffbe8e;font-size:14px}
+#panel-meinteam .mt-z .mt-plan{border-top:1px solid #394443;margin-top:8px}
+#panel-meinteam .mt-plan summary{color:#c7dfbb}
+#panel-meinteam .mt-sp.ich{outline:none;background:#29392f}
+#panel-meinteam .mt-sp.ich .mt-nr{color:#c5e1b8}
+#panel-meinteam .mt-tab{background:#202829;border-radius:18px;overflow:hidden;color:var(--ink)}
+#panel-meinteam .mt-tab :is(td,th){padding-block:14px}
+#panel-meinteam .mt-tab tr.wir td{color:#c5e1b8;background:#2c3b32}
+@media(max-width:365px){#panel-meinteam .mt-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){#panel-meinteam .mt-wrap>.card:not([hidden]){animation:mtTeamIn .22s ease-out backwards}@keyframes mtTeamIn{from{transform:translateY(5px)}}}`;
   document.head.appendChild(s); }
 async function mt100Laden(neu){ if(MT100.laeuft) return MT100.laeuft; if(MT100.d && !neu && Date.now() - MT100.am < 60000) return MT100.d;
   MT100.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('meine_mannschaft'); if(error) throw error; MT100.d = data || { ok:false }; }
@@ -588,9 +614,12 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
   const kader = (d.kader || []).map(p => `<div class="mt-sp${p.ich ? ' ich' : ''}"><b class="mt-nr"${p.nr ? ` aria-label="Rückennummer ${p.nr}"` : ' aria-hidden="true"'}>${p.nr || ''}</b><i>${mt100E(p.pos || '')}</i><span>${mt100E(p.name)}${p.ich ? ' (du)' : ''}</span></div>`).join('');
   const tab = (d.tabelle || []).map(x => `<tr class="${x.wir ? 'wir' : ''}"><td>${x.platz}</td><td>${mt100E(x.club)}</td><td>${x.spiele ?? ''}</td><td class="mt-weg">${x.tore ?? ''}:${x.gegentore ?? ''}</td><td>${x.punkte ?? ''}</td></tr>`).join('');
+  const previous=P.querySelector('.mt-switch [aria-pressed=true]')?.dataset.view;
   P.innerHTML = `<div class="mt-wrap">
-    <div class="card"><h3>Nächste Spiele · ${mt100E(name)}</h3>${spiele ? `<div class="mt-l">${spiele}</div>` : '<p class="note">Gerade steht kein Spiel im Plan.</p>'}
-      <p class="note" style="margin-top:10px">Training und deine Zusagen findest du unter Termine und oben auf der Startseite.</p>
+    <header class="mt-cover"><small>SV/BSC Mörlenbach</small><strong>${mt100E(name)}</strong></header>
+    <div class="mt-switch" role="group" aria-label="Mein Team">${['Spiele','Ergebnisse','Tabelle','Kader'].map((t,i)=>`<button type="button" data-view="${i}" aria-controls="mt-view-${i}">${t}</button>`).join('')}</div>
+    <div class="card"><h3>Nächste Spiele</h3>${spiele ? `<div class="mt-l">${spiele}</div>` : '<p class="note">Gerade steht kein Spiel im Plan.</p>'}
+      <p class="note" style="margin-top:10px">Training und Zusagen findest du unter Termine.</p>
       ${String(d.team)==='1' ? `<details class="mt-plan" data-spielhinweise><summary>Erinnerungen für meine Spiele</summary>
         <p>Du kannst deine Auswahl schon speichern. Der Versand ist noch aus.</p>
         <label><input type="checkbox" disabled>Am Vorabend um 19 Uhr</label>
@@ -601,7 +630,15 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
     <div class="card"><h3>Tabelle</h3>${tab ? `<div class="mt-scroll"><table class="mt-tab"><thead><tr><th>#</th><th>Verein</th><th>Sp.</th><th class="mt-weg">Tore</th><th>Pkt.</th></tr></thead><tbody>${tab}</tbody></table></div>
       ${d.tabelle_stand ? `<p class="note" style="margin-top:8px">Stand ${mt100E(mt100Tag(d.tabelle_stand))}</p>` : ''}` : '<p class="note">Die Tabelle ist noch nicht da.</p>'}</div>
     <div class="card"><h3>Kader · ${(d.kader || []).length} Spieler</h3>${kader ? `<div class="mt-kader">${kader}</div>` : '<p class="note">Der Kader ist noch leer.</p>'}</div>
-    <p class="note">Du siehst hier, was die Mannschaft betrifft. Verletzungen, Kontaktdaten und Bewertungen stehen nur dem Trainerteam offen.</p></div>`; mt100Hinweise(P); }
+    </div>`; mt100Hinweise(P);
+  const buttons=Array.from(P.querySelectorAll('.mt-switch button')),views=Array.from(P.querySelectorAll('.mt-wrap > .card'));
+  function choose(i){
+    buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+    views.forEach((v,j)=>{v.id='mt-view-'+j;v.hidden=i!==j});
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>choose(i));
+  choose(buttons[Number(previous)]?Number(previous):0)
+}
 async function mt100Oeffnen(){ mt100Render(); await mt100Laden(true); if(typeof svCurTab === 'function' && svCurTab() === 'meinteam') mt100Render(); }
 
 try{ SVR_TAB.meinteam = null; }catch(e){}

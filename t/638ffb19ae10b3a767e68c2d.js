@@ -101,10 +101,10 @@ function min153StartKarte(){
   if(k.hidden)return;
   k.setAttribute('aria-label','Deine Termine und dein Team');
   const wann = i => [kalRel(i.d) || kalLang(i.d), i.z ? i.z + ' Uhr' : ''].filter(Boolean).join(' · ');
-  const was = i => i.k === 'spiel' ? (i.heim === false ? 'Bei ' : 'Gegen ') + (i.gegner || 'Gegner offen') : (i.t || 'Termin');
-  let html=n?`<button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><small>${n.k==='spiel'?'Nächstes Spiel':'Nächster Termin'}</small><b>${min153E(was(n))}</b><time>${min153E(wann(n))}</time></span></button>`:
+  const was = i => i.k === 'spiel' ? (i.gegner || 'Gegner offen') : (i.t || 'Termin');
+  let html=n?`<button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><small>${n.k==='spiel'?(n.heim===true?'Heimspiel':n.heim===false?'Auswärtsspiel':'Nächstes Spiel'):'Nächster Termin'}</small><b>${min153E(was(n))}</b><time>${min153E(wann(n))}</time></span></button>`:
     etwas?'':(KAL.loaded?'<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>':'<p class="note">Deine Termine werden geladen …</p>');
-  if(mitTeam)html+='<button type="button" class="btn ghost" data-min-team>Mein Team</button>';
+  if(mitTeam)html+='<button type="button" class="min-team-link" data-min-team>Mein Team</button>';
   if(k.dataset.h !== html){
     k.dataset.h = html; k.innerHTML = html;
     const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid);
