@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.399',v:'0.99.399',datum:'2026-12-18',titel:'Übersteiger und Mitnahme',kurz:'In Woche 51 siehst du, wann der Ball ruht und wann du ihn mitnimmst.',punkte:[
+    {t:'Wähle einen Ballkontakt aus. Beim Abspielen geht es ab dieser Position weiter.'}
+  ]},
   {id:'0.99.398',v:'0.99.398',datum:'2026-12-18',titel:'Die Bewegung im Detail',kurz:'Öffne das Bild einer Fit-Inn-Übung. Zu jeder Bewegungsphase siehst du einen kurzen Hinweis.',punkte:[
     {t:'Beim Ausfallschritt kannst du zusätzlich die beiden Seiten von vorn vergleichen.'}
   ]},
@@ -1063,5 +1066,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F50E}',t:'Kandidaten an einem Ort',d:'Die Karte „Aus der Kaderplanung-App“ steht nicht mehr im Kader, sondern im Scouting auf der Seite Kandidaten. Am Handy stehen die Marken unter dem Namen, nichts bricht mehr um.',r:'team'},
     {ic:'\u{1F4CB}',t:'System 5-1-2-2',d:'Im Kaderplan lässt sich 5-1-2-2 als System und als Alternative wählen: Fünferkette, ein Sechser, zwei Achter, zwei Spitzen.',r:'team'}
-   ]},
-  {id:'0.99.73',v:'0.99.73',datum:'2026-11-17',titel:'Präsentation mit ruhiger Musik',kurz:'Die Präsentation für Partner hat eine neue, leise Hintergrundmusik. Musik und Pfiff sind auf allen Handys gleich leise.',

@@ -41,12 +41,26 @@
   if(w===50)marks+='<path d="M39 52V9H261V52" fill="none" stroke="white" stroke-width="3"/>';
   path='M150 158 L74 33';if(l)alt='M150 158 L226 33';
   label=l?'Im Wechsel links und rechts':'Beispiel für die linke Seite';break;
+ case 51:
+  if(l===1){
+   marks='<path d="M15 159H285" stroke="white"/>';
+   path='M60 148 Q82 64 115 148 Q156 55 203 86';
+   phases=['Aufsprung','Fangen'];label='Seitenansicht · Leicht hochspielen, einmal aufspringen lassen und fangen';
+  }else if(l===2){
+   marks=cone(191,36)+cone(257,80);
+   path='M150 140 Q150 140 150 140 Q202 97 247 34';
+   phases=['Übersteiger','Mitnahme'];label='Erst über den ruhenden Ball steigen. Dann schräg durch das Hütchentor mitnehmen.';
+  }else{
+   path='M75 90 Q110 90 150 90 Q150 90 150 90';
+   phases=['Rollen','Umkreisen'];label='Mit der Sohle rollen und stoppen. Der andere Fuß kreist um den ruhenden Ball.';
+  }
+  break;
  case 46:
   marks=[27,90,153].map(y=>cone(100,y)+cone(200,y)).join('')+(l===2?field(107,9,86,40):'');
   path='M150 158 L150 27';label=l===2?'Am Ende in der Zone stoppen':'Im Korridor bleiben';break;
  default:return '';
  }
- return '<details class="sj-weg"'+(w===5&&l!==1?' data-kreise':'')+(w===29&&l===1?' data-tempo':'')+'><summary>Ballweg ansehen</summary><figure><svg class="'+(w===5&&l===1||[1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
+ return '<details class="sj-weg"'+(w===5&&l!==1?' data-kreise':'')+(w===29&&l===1?' data-tempo':'')+'><summary>Ballweg ansehen</summary><figure><svg class="'+((w===5||w===51)&&l===1||[1,4,10,12,21,31,32,35,39,43,45,47,49].includes(w)?'sj-seite':'sj-rasen')+'" role="img" aria-label="'+label+'" viewBox="0 0 300 180">'+
   marks+
   [path,alt].filter(Boolean).map((route,i)=>'<path data-route d="'+route+'" stroke="'+(i?'#ffcd90':'#f5fff7')+'" stroke-dasharray="5 5" stroke-width="2.3" stroke-linecap="round" fill="none"/>').join('')+
   '<g data-ball><circle cy="3" r="11" fill="#06241c" opacity=".48"/><image href="fitness/spielball.webp" x="-11" y="-11" width="22" height="22"/></g></svg><figcaption>'+label+'</figcaption></figure>'+
@@ -138,6 +152,10 @@ function svWegStart(root,foto=false){
   if(motion.matches){
    if(step===fractions.length-1){index=(index+1)%paths.length;step=0}else step++;
    move(fractions[step]);select(step);return;
+  }
+  if(stops.length&&step>0&&step<fractions.length-1&&!offset){
+   const i=stops.indexOf(step);
+   if(i>=0)offset=box.hasAttribute('data-tempo')?[1250,1900][i]:950*(i+1);
   }
   select(-1);step=0;play.textContent='Anhalten';
   const start=performance.now()-offset;
