@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.443',v:'0.99.443',datum:'2026-12-18',titel:'Neu im Menü: der Textwart',kurz:'Unter „Kommunikation und Marketing“ prüft der Textwart deinen Text auf Fehler und richtige Namen. Du entscheidest, was übernommen wird.',punkte:[{ic:'i',r:'textwart',t:'Text rein, spielfertig zurück',d:'Ein Knopf „Text prüfen“. Der Textwart korrigiert Fehler und Namen, der Rest bleibt dein Text, mit deinen Emojis und Zeilen.'},{ic:'i',r:'textwart',t:'Jede Änderung antippen',d:'Tippst du auf eine markierte Stelle, nimmst du genau diese Änderung zurück. Kopiert wird, was am Ende stehen bleibt.'},{ic:'i',r:'textwart',t:'Dein Text wird nicht gespeichert',d:'Die App speichert weder deinen Text noch das Ergebnis.'}]},
   {id:'0.99.442',v:'0.99.442',datum:'2026-12-18',titel:'Im Hintergrund',kurz:'Eine technische Vorbereitung. In der App ändert sich für dich nichts.',punkte:['Das Budget der KI-Scouts zählt nur noch ihre eigenen Läufe.']},
   {id:'0.99.441',v:'0.99.441',datum:'2026-12-18',titel:'Dein Technikjahr',kurz:'Wie sicher fühlst du dich bei einer Übung? Unter „Meine Entwicklung“ siehst du deine erste und letzte Einschätzung auf derselben Stufe.',punkte:['Bei fehlendem Health Connect zeigt die Geräteinfo, welcher App-Build installiert ist.','Der Vergleich bleibt auf deinem Gerät. Mit einem Tipp öffnest du die passende Stufe.']},
   {id:'0.99.440',v:'0.99.440',datum:'2026-12-18',titel:'Teamstatus beim Training',kurz:'Beim Laufband und im Athletikkurs kannst du direkt an der Uhr wählen, ob dein Team dich sieht.',punkte:['Wenn die Freigabe endet, läuft die Uhr weiter.']},
@@ -1069,9 +1070,3 @@ const SV_PATCHES=[
   {id:'0.99.89',v:'0.99.89',datum:'2026-11-18',titel:'Präsentation zu einem Anlass',kurz:'Für Firmen, die kein Paket buchen, sondern Partner einer Aktion werden, gibt es jetzt eine eigene Präsentation mit eigenem kurzem Link.',
    punkte:[
     {ic:'\u{1F3C3}',t:'Eigene Präsentation für eine Aktion',d:'Die Firma sieht die Aktion, ihren Auftritt mit eigenem Logo, den Beitrag und mögliche Zusätze, und antwortet mit einem Tipp. Die Antwort steht danach im Verlauf der Firma. Angelegt wird eine solche Präsentation vorerst über Albert.',r:'team'}
-   ]},
-  {id:'0.99.88',v:'0.99.88',datum:'2026-11-18',titel:'Linie unter „Echtem.“',kurz:'Am Anfang der Präsentation für Firmen steht die Linie jetzt unter dem Wort und nicht mehr auf den Buchstaben.',
-   punkte:[
-    {ic:'\u{3030}\u{FE0F}',t:'Linie unter dem Wort',d:'Die gezeichnete Linie unter „Echtem.“ sitzt etwas tiefer und lässt die Buchstaben frei.',r:'team'}
-   ]},
-  {id:'0.99.87',v:'0.99.87',datum:'2026-11-18',titel:'Ein Satz in der Präsentation',kurz:'Am Anfang der Präsentation für Firmen heißt es jetzt: „Das bauen wir auf. Für viele Jahre, nicht nur für eine Saison.“',

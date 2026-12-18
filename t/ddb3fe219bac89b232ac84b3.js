@@ -1,3 +1,9 @@
+}
+async function sv40Analyse(box,g){
+  const G=sv40Gegner(g.d,g.gegner); if(!G){ box.innerHTML='<div class="note">Gegner nicht erkannt.</div>'; return; }
+  box.dataset.g=g.d;
+  const sub=sv40Sub(), own=sv40Own(), sicht=SV40.sicht==='wir'?'wir':'gegner', W=mnCtx()==='2'?'SV/BSC II':'SV/BSC';
+  box.innerHTML=`<div class="sv40-ga-h"><h3 class="trh">${SVI('target')} Gegneranalyse: ${sv40E(G.name)} <small>${sv40E(TRC.fmt(g.d))} · ${g.heim?'Heimspiel':'auswärts'}</small></h3></div><div data-sv40ana><div class="card"><div class="empty">Lade Spielberichte …</div></div></div>
     <div class="card"><h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(G.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(mnCtx()+'|'+G.key),G.name)}</div></div>`;
   const ana=box.querySelector('[data-sv40ana]'), hist=box.querySelector('[data-sv40hist]');
   const bindHist=()=>sv40HistBind(hist,G.key,G.name,mnCtx()==='2'?'2':'1');

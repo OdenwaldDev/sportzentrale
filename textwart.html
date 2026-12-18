@@ -6,11 +6,14 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#041127">
 <title>Textwart · SV/BSC Mörlenbach</title>
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="textwart-icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="textwart-192.png">
+<link rel="apple-touch-icon" href="textwart-180.png">
 <style>
-/* Beta 0.99.442 · Textwart (419, Edge Function textwart). Nur über den Vereinslink erreichbar, kein Eintrag im Menü der App.
+/* Beta 0.99.443 · Textwart (419, 420, Edge Function textwart). Zugang über den Vereinslink (Schlüssel hinter dem #) oder aus der App mit Anmeldung.
    Die Seite speichert keinen Text: nichts im Gerät, nichts in der Adresse. Der Schlüssel steht hinter dem # und geht nur im Aufruf mit.
-   Die Markierung der Änderungen rechnet die Seite selbst aus Rohtext und Ergebnis; kopiert wird das saubere Ergebnis.
+   Die KI liefert nur Änderungen; eingesetzt werden sie in satz.mjs (Edge Function), dieselbe Datei steckt unten in der Seite (build_v3.py).
+   Jede markierte Stelle lässt sich antippen und zurücknehmen; kopiert wird der Text mit den Änderungen, die noch stehen.
    Farben und Schriften aus dem CI (CI in svm127.js): Navy #041127, Sportblau #2F8BEF, Orange #FF8731, Papier #F6F6F2, Anton und Barlow. */
 @font-face{font-family:Anton;src:url('fonts/anton.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:Barlow;src:url('fonts/heft-b400.ttf') format('truetype');font-weight:400;font-display:swap}
@@ -19,10 +22,13 @@
 :root{--navy:#041127;--navy2:#0B1A31;--blau:#2F8BEF;--org:#FF8731;--papier:#F6F6F2;--ink:#041127;--ink2:#56617a;--grau:#7C8799;--linie:#d9dde3;--feld:#fffffd}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
 body{background:var(--papier);color:var(--ink);font:400 17px/1.5 Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
-header{background:var(--navy);color:var(--papier);padding:max(18px,env(safe-area-inset-top)) max(18px,calc((100% - 720px)/2)) 20px;display:flex;align-items:center;gap:14px}
-header img{width:58px;height:auto;flex:none}
+header{background:var(--navy);color:var(--papier);padding:max(16px,env(safe-area-inset-top)) max(18px,calc((100% - 720px)/2)) 20px}
+header .ico{width:84px;height:84px;flex:none;margin:-10px -12px -10px -20px}
+header .zur{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 6px -6px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#c9d3e3;font:600 16px/1 Barlow,system-ui,sans-serif;cursor:pointer}
+header .zur:focus-visible{outline:3px solid var(--blau)}
+header .kopf{display:flex;align-items:center;gap:14px}
 header h1{margin:0;font:400 clamp(34px,9vw,46px)/1 Anton,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
-header p{margin:4px 0 0;font:600 16px/1.3 Barlow,system-ui,sans-serif;color:#c9d3e3}
+header p{margin:6px 0 0;font:600 16px/1.35 Barlow,system-ui,sans-serif;color:#c9d3e3;text-wrap:balance}
 main{max-width:720px;margin:0 auto;padding:16px clamp(12px,4vw,18px) max(32px,env(safe-area-inset-bottom));display:grid;gap:14px}
 .feldbox{position:relative}
 label.ue{display:block;margin:0 0 6px;font:600 15px/1.3 Barlow,system-ui,sans-serif;color:var(--ink2)}
@@ -30,15 +36,10 @@ textarea{display:block;width:100%;min-height:min(46vh,420px);resize:vertical;pad
 textarea:focus{outline:none;border-color:var(--blau);box-shadow:0 0 0 3px #2f8bef33}
 textarea[readonly]{background:#f0f1ee;color:#3a4458}
 .zahl{position:absolute;right:12px;bottom:8px;font-size:13px;color:var(--grau);pointer-events:none}.zahl.zuviel{color:#b3261e;font-weight:600}
-.knoepfe{display:grid;gap:10px}
-@media (min-width:640px){.knoepfe{grid-template-columns:1fr 1fr}}
-.knopf{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:64px;padding:10px 16px;border-radius:14px;cursor:pointer;text-align:left;border:2px solid var(--navy);background:transparent;color:var(--navy);transition:transform .08s ease}
-.knopf b{font:700 21px/1.15 BarlowC,Barlow,system-ui,sans-serif;letter-spacing:.01em}
-.knopf span{font:400 15px/1.3 Barlow,system-ui,sans-serif;opacity:.85}
-.knopf.los{background:var(--org);border-color:var(--org);color:#1b0e02}
-.knopf:active{transform:scale(.98)}
-.knopf:disabled{opacity:.45;cursor:default;transform:none}
-.knopf:focus-visible,.klein-knopf:focus-visible,.kopieren:focus-visible{outline:3px solid var(--blau);outline-offset:3px}
+.pruefen{min-height:60px;border:0;border-radius:14px;background:var(--org);color:#1b0e02;font:700 23px/1 BarlowC,Barlow,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;transition:transform .08s ease}
+.pruefen:active{transform:scale(.98)}.pruefen:disabled{opacity:.45;cursor:default;transform:none}
+@media (min-width:640px){.pruefen{justify-self:start;min-width:340px;padding:0 48px}}
+.pruefen:focus-visible,.klein-knopf:focus-visible,.kopieren:focus-visible,.st:focus-visible{outline:3px solid var(--blau);outline-offset:3px}
 .warten{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#e8eef8;color:var(--navy);font-weight:600}
 .warten i{width:18px;height:18px;border-radius:50%;border:3px solid #2f8bef55;border-top-color:var(--blau);animation:dreh .8s linear infinite;flex:none}
 @keyframes dreh{to{transform:rotate(360deg)}}
@@ -49,10 +50,17 @@ textarea[readonly]{background:#f0f1ee;color:#3a4458}
 .ergebnis{display:grid;gap:12px}
 .ergebnis h2{margin:0;font:700 20px/1.2 BarlowC,Barlow,system-ui,sans-serif;letter-spacing:.01em}
 .text{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:14px;background:#fff;border:1px solid var(--linie);font-size:17px;line-height:1.6}
-.text mark{background:#ffe2c7;color:inherit;border-radius:3px;padding:0 1px;box-shadow:0 2px 0 var(--org)}
-.text del{color:#8a93a3;text-decoration:line-through;text-decoration-thickness:1px}
-.legende{margin:-4px 0 0;font-size:14px;color:var(--ink2)}
-.legende mark{background:#ffe2c7;box-shadow:0 2px 0 var(--org);padding:0 3px;border-radius:3px}
+/* Antippbare Stellen: die Fläche zum Tippen ist mindestens 44 × 44 Pixel (::after), die Zeilenhöhe bleibt gleich */
+.st{position:relative;cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
+.st::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+.st .m{background:#ffe2c7;border-radius:3px;box-shadow:0 2px 0 var(--org)}
+.st.klein .m{background:#fff3e6;box-shadow:0 2px 0 #f4c08f}
+.st.herzen .m{white-space:nowrap}
+.st .leer{display:inline-block;min-width:.5em;border-bottom:2px solid var(--org)}
+.st.aus .m{background:transparent;box-shadow:none;border-bottom:2px dashed #9aa3b2}
+.st.aus.einschub .m{color:#8a93a3;text-decoration:line-through;border-bottom:0}
+.st.aus .leer{border-bottom:2px dashed #9aa3b2}
+.tipp{margin:-4px 0 0;font-size:14px;color:var(--ink2)}
 .pruef{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:#fff5e6;border:1px dashed #e3a05a}
 .pruef h3{margin:0;font:700 16px/1.2 BarlowC,Barlow,system-ui,sans-serif;color:#7a4a12}
 .pruef p{margin:0;font-size:15px;line-height:1.45;color:#4b3415}
@@ -62,13 +70,16 @@ textarea[readonly]{background:#f0f1ee;color:#3a4458}
 .klein-knopf{justify-self:start;min-height:44px;padding:0 16px;border:2px solid var(--navy);border-radius:12px;background:transparent;color:var(--navy);font:700 17px/1 BarlowC,Barlow,system-ui,sans-serif;cursor:pointer}
 footer{display:grid;gap:4px;font-size:13px;line-height:1.45;color:var(--grau)}
 footer p{margin:0}
-@media (prefers-reduced-motion:reduce){.warten i{animation:none}.knopf{transition:none}}
+@media (prefers-reduced-motion:reduce){.warten i{animation:none}.pruefen{transition:none}}
 </style>
 </head>
 <body>
 <header>
-  <img src="partner/wappen.png" width="320" height="182" alt="SV/BSC Mörlenbach">
-  <div><h1>Textwart</h1><p>Macht deinen Text spielfertig.</p></div>
+  <button type="button" class="zur" id="zurueck" hidden><span aria-hidden="true">‹</span> Zurück</button>
+  <div class="kopf">
+    <svg class="ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="45" y="44" width="30" height="44" rx="4" fill="#FF8731"/><path d="M45 88 H75 L60 110 Z" fill="#F6F6F2"/><path d="M55 102 H65 L60 110 Z" fill="#2F8BEF"/><path d="M38 46 Q60 14 82 46 Z" fill="#2F8BEF"/><path d="M70 42 Q92 40 96 50 H68 Z" fill="#2F8BEF"/><circle cx="60" cy="28" r="3.5" fill="#F6F6F2"/><circle cx="54" cy="60" r="3" fill="#041127"/><circle cx="66" cy="60" r="3" fill="#041127"/><path d="M46 74 Q53 64 60 72 Q67 64 74 74 Q67 81 60 75 Q53 81 46 74 Z" fill="#F6F6F2"/></svg>
+    <div><h1>Textwart</h1><p>Der Platzwart kümmert sich um den Platz. Der Textwart um deinen Text.</p></div>
+  </div>
 </header>
 <main>
   <div id="eingabe">
@@ -78,16 +89,13 @@ footer p{margin:0}
       <span class="zahl" id="zahl" aria-live="polite"></span>
     </div>
   </div>
-  <div class="knoepfe" id="knoepfe">
-    <button type="button" class="knopf los" data-stufe="1"><b>Fehler korrigieren</b><span>Rechtschreibung, Namen, Datum</span></button>
-    <button type="button" class="knopf" data-stufe="2"><b>Korrigieren und Vereinsstil</b><span>dazu Überschrift, Dank und 💙🧡</span></button>
-  </div>
-  <div class="warten" id="warten" role="status" hidden><i></i><span>Der Textwart liest deinen Text …</span></div>
+  <button type="button" class="pruefen" id="pruefen">Text prüfen</button>
+  <div class="warten" id="warten" role="status" hidden><i></i><span id="wartetext">Der Textwart zieht die Linien nach …</span></div>
   <div class="meldung" id="meldung" role="alert" hidden></div>
   <section class="ergebnis" id="ergebnis" aria-live="polite" hidden>
     <h2>Dein Text, spielfertig</h2>
-    <p class="legende" id="legende"><mark>So</mark> markiert ist, was der Textwart geändert hat.</p>
     <div class="text" id="text"></div>
+    <p class="tipp" id="tipp">Tipp auf eine markierte Stelle, um sie zurückzunehmen.</p>
     <div class="pruef" id="pruef" hidden><h3>Zum Nachsehen (wird nicht mitkopiert)</h3><div id="pruefListe"></div></div>
     <button type="button" class="kopieren" id="kopieren">Kopieren</button>
     <button type="button" class="klein-knopf" id="neu">Neuer Text</button>
@@ -98,111 +106,233 @@ footer p{margin:0}
   </div>
   <footer>
     <p>Die App speichert deinen Text nicht. Der KI-Dienst löscht ihn nach spätestens 30 Tagen.</p>
-    <p id="version">Regeln</p>
   </footer>
 </main>
 <script>
 (function () {
   'use strict';
   var C = {"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
+  // Textwart: Änderungen der KI einsetzen, Herzen setzen, Text zusammensetzen (Beta 0.99.443, Nachtrag von Lukas vom 18.12.2026, 16:00 Uhr).
+// Eine Quelle für Edge Function und Seite: index.ts importiert diese Datei, build_v3.py setzt sie (ohne „export“) in textwart.html ein.
+// Darum hier nur reines JavaScript ohne Deno, ohne Netz und ohne Abhängigkeiten.
+//
+// Grundsatz: Alles, was keine eingesetzte Änderung ist, bleibt Zeichen für Zeichen der Rohtext, Emojis und Zeilenumbrüche eingeschlossen.
+// Eine Änderung der KI wird nur eingesetzt, wenn ihr „alt“ genau einmal im Rohtext steht, sie keine Emojis verändert und sich mit keiner
+// anderen Änderung überschneidet. Sonst fällt sie weg und wird (ohne Inhalt) gezählt.
+
+// Emojis samt Zusatzzeichen (Hautton, Flaggen, Verbinder, Variante, Tastenkappe) in ihrer Reihenfolge
+function emojiFolge(s) {
+  return (String(s || '').match(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F|\u20E3/gu) || []).join('');
+}
+
+// Wörter, Leerraum und einzelne Zeichen: So wird eine Änderung auf das gekürzt, was sich wirklich ändert, ohne Wörter zu zerschneiden
+function stuecke(s) { return s.match(/\s+|[\p{L}\p{N}]+|[\s\S]/gu) || []; }
+
+// Kleine Korrektur: nur Leerzeichen, Komma oder Bindestrich ändern sich (wird dezenter markiert)
+const KLEIN = /[\s,\-\u2010\u2011]/g;
+function istKlein(alt, neu) { return alt.replace(KLEIN, '') === neu.replace(KLEIN, ''); }
+
+function ueberschneidet(a, e, B) {
+  if (a < B.e && B.a < e) return true;
+  if (a === e && B.a === B.e) return a === B.a;
+  if (a === e) return a > B.a && a < B.e;
+  if (B.a === B.e) return B.a > a && B.a < e;
+  return false;
+}
+
+const HERZ_FALSCH = '\u{1F9E1}\u{1F499}', HERZ = '\u{1F499}\u{1F9E1}';   // 🧡💙 und 💙🧡
+const ohneBild = s => String(s || '').replace(/\r\n?/g, '\n').split('\n')[0].replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
+
+// Stellen im Rohtext. Antwort: { stellen: [{id, a, e, alt, neu, art, nach?}], weg }
+// art: korrektur, klein, herzen (🧡💙 wird 💙🧡), ueberschrift (Einschub am Anfang)
+function stellenBauen(roh, aenderungen, ueberschrift) {
+  roh = String(roh || ''); const acc = []; let weg = 0;
+  for (const x of (Array.isArray(aenderungen) ? aenderungen : []).slice(0, 80)) {
+    const alt = typeof (x && x.alt) === 'string' ? x.alt.replace(/\r\n?/g, '\n') : '', neu = typeof (x && x.neu) === 'string' ? x.neu.replace(/\r\n?/g, '\n') : null;
+    if (!alt || neu === null || alt === neu) continue;
+    const i = roh.indexOf(alt);
+    if (i < 0 || roh.indexOf(alt, i + 1) >= 0) { weg++; continue; }
+    if (emojiFolge(alt) !== emojiFolge(neu)) { weg++; continue; }
+    // auf den Teil kürzen, der sich ändert (ganze Wörter)
+    const A = stuecke(alt), N = stuecke(neu); let p = 0, s = 0;
+    while (p < A.length && p < N.length && A[p] === N[p]) p++;
+    while (s < A.length - p && s < N.length - p && A[A.length - 1 - s] === N[N.length - 1 - s]) s++;
+    const pa = A.slice(0, p).join('').length, sa = A.slice(A.length - s).join('').length, sn = N.slice(N.length - s).join('').length;
+    const a = i + pa, e = i + alt.length - sa, kAlt = roh.slice(a, e), kNeu = neu.slice(pa, neu.length - sn);
+    if (kAlt === kNeu) continue;
+    if (acc.some(B => ueberschneidet(a, e, B))) { weg++; continue; }
+    acc.push({ a, e, alt: kAlt, neu: kNeu, art: istKlein(kAlt, kNeu) ? 'klein' : 'korrektur' });
+  }
+  // 🧡💙 wird 💙🧡: außerhalb der Änderungen als eigene Stelle, innerhalb einer Änderung gleich in deren neuem Text
+  for (let i = roh.indexOf(HERZ_FALSCH); i >= 0; i = roh.indexOf(HERZ_FALSCH, i + HERZ_FALSCH.length)) {
+    const e = i + HERZ_FALSCH.length, drin = acc.find(B => B.a <= i && e <= B.e);
+    if (drin) { drin.neu = drin.neu.split(HERZ_FALSCH).join(HERZ); continue; }
+    if (acc.some(B => ueberschneidet(i, e, B))) continue;
+    acc.push({ a: i, e, alt: HERZ_FALSCH, neu: HERZ, art: 'herzen' });
+  }
+  acc.sort((x, y) => x.a - y.a || (x.e - x.a) - (y.e - y.a));
+  const stellen = acc.map((x, k) => Object.assign({ id: 's' + (k + 1) }, x));
+  const ue = ohneBild(ueberschrift).slice(0, 120), erste = (roh.split('\n')[0] || '').trim();
+  if (ue && ue !== erste) stellen.unshift({ id: 'ue', a: 0, e: 0, alt: '', neu: ue, nach: '\n\n', art: 'ueberschrift' });
+  return { stellen, weg };
+}
+
+// Dank der KI: ein Satz, nur wenn im Rohtext noch kein Dank steht
+function dankPruefen(roh, dank) {
+  if (/dank/i.test(String(roh || ''))) return '';
+  return ohneBild(dank).slice(0, 240);
+}
+
+// Hashtag-Zeile oder reiner Link
+function keinSatz(z) { const t = z.trim(); return /^(https?:\/\/|www\.)\S+$/i.test(t) || t.split(/\s+/).every(w => /^#\S/.test(w)); }
+// Ende der letzten Textzeile, die keine Hashtag-Zeile und kein reiner Link ist (ohne Leerraum am Zeilenende); -1, wenn es keine gibt
+function satzEnde(s) {
+  const z = s.split('\n'); let start = s.length + 1;
+  for (let i = z.length - 1; i >= 0; i--) {
+    start -= z[i].length + 1;
+    if (!z[i].trim() || keinSatz(z[i])) continue;
+    return start + z[i].replace(/\s+$/, '').length;
+  }
+  return -1;
+}
+
+const teilText = t => t.id ? (t.an ? (t.vor || '') + t.neu + (t.nach || '') : t.alt) : t.t;
+function einfuegen(teile, ort, stueck) {
+  let pos = 0;
+  for (let k = 0; k < teile.length; k++) {
+    const len = teilText(teile[k]).length;
+    if (pos === ort) { teile.splice(k, 0, stueck); return; }
+    if (ort < pos + len) {
+      if (teile[k].id) { teile.splice(k + 1, 0, stueck); return; }   // nie mitten in eine Änderung, dahinter
+      const t = teile[k].t; teile.splice(k, 1, { t: t.slice(0, ort - pos) }, stueck, { t: t.slice(ort - pos) }); return;
+    }
+    pos += len;
+  }
+  teile.push(stueck);
+}
+
+// Text aus Rohtext, Stellen, Dank und dem Stand je Stelle (an[id] === false heißt zurückgenommen) zusammensetzen.
+// Antwort: { text, teile } mit teile = [{t} für unveränderten Rohtext oder {id, art, an, alt, neu, vor?, nach?}].
+// Dank und Herzen werden jedes Mal neu gesetzt, damit sie auch nach dem Zurücknehmen einer Stelle richtig stehen.
+function zusammensetzen(roh, stellen, dank, an) {
+  roh = String(roh || ''); an = an || {}; const istAn = id => an[id] !== false, teile = []; let pos = 0;
+  for (const st of (stellen || []).slice().sort((x, y) => x.a - y.a || (x.id === 'ue' ? -1 : y.id === 'ue' ? 1 : 0))) {
+    if (st.a > pos) teile.push({ t: roh.slice(pos, st.a) });
+    teile.push({ id: st.id, art: st.art, an: istAn(st.id), alt: st.alt, neu: st.neu, nach: st.nach });
+    pos = Math.max(pos, st.e);
+  }
+  if (pos < roh.length) teile.push({ t: roh.slice(pos) });
+  const jetzt = () => teile.map(teilText).join('');
+  if (dank) {
+    const s = jetzt(), ort = satzEnde(s);
+    einfuegen(teile, ort < 0 ? s.length : ort, { id: 'dank', art: 'dank', an: istAn('dank'), alt: '', neu: dank, vor: s.trim() ? '\n\n' : '' });
+  }
+  const s2 = jetzt();
+  if (s2.indexOf(HERZ) < 0 && s2.indexOf(HERZ_FALSCH) < 0) {
+    const ort = satzEnde(s2);
+    einfuegen(teile, ort < 0 ? s2.length : ort, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: HERZ, vor: ort < 0 ? (s2 ? '\n' : '') : ' ' });
+  }
+  return { text: jetzt(), teile };
+}
+
   var $ = function (id) { return document.getElementById(id); };
-  var roh = $('roh'), zahlEl = $('zahl'), warten = $('warten'), meldung = $('meldung'), ergebnis = $('ergebnis');
-  var knoepfe = Array.prototype.slice.call(document.querySelectorAll('[data-stufe]'));
-  var m = /(?:^|[#&])k=([a-z0-9]{16,64})(?:&|$)/.exec(location.hash || '');
-  var S = { schluessel: m ? m[1] : '', max: 6000, laeuft: false, sauber: '', lauf: 0 };
-  var MELD = { weg: 'Der Textwart ist gerade nicht erreichbar. Versuch es gleich noch einmal.', ohne: 'Öffne den Textwart bitte über den Vereinslink. Ohne den Link geht es nicht.' };
+  var roh = $('roh'), zahlEl = $('zahl'), warten = $('warten'), meldung = $('meldung'), ergebnis = $('ergebnis'), knopf = $('pruefen');
+  var h = location.hash || '', m = /(?:^|[#&])k=([a-z0-9]{16,64})(?:&|$)/.exec(h);
+  var S = { schluessel: m ? m[1] : '', zugang: '', ausApp: /(?:^|[#&])app(?:=1)?(?:&|$)/.test(h), max: 6000, laeuft: false, erg: null, an: {}, lauf: 0, sb: null };
+  var MELD = { weg: 'Der Textwart ist gerade nicht erreichbar. Versuch es gleich noch einmal.', ohne: 'Öffne den Textwart bitte über den Vereinslink oder melde dich in der App an.' };
+  var WARTEN = ['Der Textwart zieht die Linien nach …', 'Der Textwart sammelt die Hütchen ein …', 'Der Textwart macht deinen Text spielfertig …'];
+  var ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, wartenUhr = 0;
 
   function zeigeMeldung(t) { meldung.textContent = t || ''; meldung.hidden = !t; }
   function zaehlen() { var n = roh.value.trim().length; zahlEl.textContent = n ? (n.toLocaleString('de-DE') + ' / ' + S.max.toLocaleString('de-DE')) : ''; zahlEl.classList.toggle('zuviel', n > S.max); }
-  function sperren(an) { knoepfe.forEach(function (k) { k.disabled = an; }); }
+  function wartenZeigen(an) {
+    clearInterval(wartenUhr); warten.hidden = !an; var i = 0; $('wartetext').textContent = WARTEN[0];
+    if (an && !ruhig) wartenUhr = setInterval(function () { i = (i + 1) % WARTEN.length; $('wartetext').textContent = WARTEN[i]; }, 2600);
+  }
+
+  // Anmeldung aus der App: nur gebraucht, wenn kein Vereinsschlüssel im Link steht. Die Seite liest dafür die Anmeldung der App (Speicher svbc-auth).
+  function anmeldung() {
+    if (S.schluessel) return Promise.resolve('');
+    return new Promise(function (fertig) {
+      var los = function () {
+        try { S.sb = S.sb || window.supabase.createClient(C.url, C.anon, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'svbc-auth', flowType: 'implicit' } }); }
+        catch (e) { return fertig(''); }
+        S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
+      };
+      if (window.supabase) return los();
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.443'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+    });
+  }
 
   function rufen(body) {
-    body.schluessel = S.schluessel;
-    return fetch(C.url + '/functions/v1/textwart', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.anon, Authorization: 'Bearer ' + C.anon }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return { ok: false, error: MELD.weg }; }); });
+    if (S.schluessel) body.schluessel = S.schluessel;
+    return anmeldung().then(function (z) {
+      S.zugang = z;
+      return fetch(C.url + '/functions/v1/textwart', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.anon, Authorization: 'Bearer ' + (z || C.anon) }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: MELD.weg }; }); });
   }
 
-  // ---------- Markierung: Wörter vergleichen (längste gemeinsame Folge), nur Anzeige ----------
-  function teile(s) { var re = /[\p{L}\p{N}]+(?:[.'’\-][\p{L}\p{N}]+)*|[^\s\p{L}\p{N}]/gu, a = [], x; while ((x = re.exec(s))) a.push({ t: x[0], a: x.index, e: x.index + x[0].length }); return a; }
-  function vergleich(A, B) {
-    var n = A.length, mm = B.length, vorn = 0, hinten = 0;
-    while (vorn < n && vorn < mm && A[vorn].t === B[vorn].t) vorn++;
-    while (hinten < n - vorn && hinten < mm - vorn && A[n - 1 - hinten].t === B[mm - 1 - hinten].t) hinten++;
-    var a = A.slice(vorn, n - hinten), b = B.slice(vorn, mm - hinten), I = a.length, J = b.length, gleich = new Array(mm).fill(false), weg = [];
-    for (var i0 = 0; i0 < vorn; i0++) gleich[i0] = true;
-    for (var h = 0; h < hinten; h++) gleich[mm - 1 - h] = true;
-    if (I * J > 6e6) { for (var q = 0; q < I; q++) weg.push({ vor: vorn + J, t: a[q].t }); return { gleich: gleich, weg: weg }; }
-    var T = new Uint16Array((I + 1) * (J + 1)), W = J + 1, i, j;
-    for (i = I - 1; i >= 0; i--) for (j = J - 1; j >= 0; j--) T[i * W + j] = a[i].t === b[j].t ? T[(i + 1) * W + j + 1] + 1 : Math.max(T[(i + 1) * W + j], T[i * W + j + 1]);
-    i = 0; j = 0;
-    while (i < I && j < J) {
-      if (a[i].t === b[j].t) { gleich[vorn + j] = true; i++; j++; }
-      else if (T[(i + 1) * W + j] >= T[i * W + j + 1]) { weg.push({ vor: vorn + j, t: a[i].t }); i++; }
-      else j++;
-    }
-    for (; i < I; i++) weg.push({ vor: vorn + J, t: a[i].t });
-    return { gleich: gleich, weg: weg };
-  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function markiert(alt, neu) {
-    var A = teile(alt), B = teile(neu), v = vergleich(A, B), html = '', pos = 0, k, offen = false, wi = 0, geaendert = 0;
-    function weglassen(bis) { var t = []; while (wi < v.weg.length && v.weg[wi].vor <= bis) { t.push(v.weg[wi].t); wi++; } if (t.length) { geaendert++; html += (offen ? '</mark>' : '') + '<del>' + esc(t.join(' ')) + '</del>' + (offen ? '<mark>' : ''); } }
-    for (k = 0; k < B.length; k++) {
-      var zw = neu.slice(pos, B[k].a);
-      if (offen && v.gleich[k]) { html += '</mark>'; offen = false; }
-      html += esc(zw);
-      weglassen(k);
-      if (!v.gleich[k] && !offen) { html += '<mark>'; offen = true; geaendert++; }
-      html += esc(B[k].t); pos = B[k].e;
-    }
-    if (offen) html += '</mark>';
-    html += esc(neu.slice(pos)); weglassen(Infinity);
-    return { html: html, geaendert: geaendert };
+  function sichtbar(t) { return /^\s*$/.test(t) ? '<span class="leer">' + esc(t) + '</span>' : esc(t); }
+  var ART = { korrektur: 'Korrektur', klein: 'Kleine Korrektur', herzen: 'Herzen', ueberschrift: 'Überschrift', dank: 'Dank' };
+  function zeichnen() {
+    var E = S.erg, z = zusammensetzen(E.roh, E.stellen, E.dank, S.an), html = '', n = 0;
+    z.teile.forEach(function (t) {
+      if (!t.id) { html += esc(t.t); return; }
+      n++;
+      var einschub = !t.alt, inhalt;
+      if (t.an) inhalt = esc(t.vor || '') + '<span class="m">' + sichtbar(t.neu) + '</span>' + esc(t.nach || '');
+      else inhalt = einschub ? esc(t.vor || '') + '<span class="m">' + esc(t.neu) + '</span>' + esc(t.nach || '') : '<span class="m">' + sichtbar(t.alt) + '</span>';
+      var was = ART[t.art] || 'Änderung', label = t.an ? was + ': ' + (einschub ? '„' + t.neu + '“ ergänzt' : '„' + t.alt + '“ wurde „' + t.neu + '“') + '. Tippen nimmt sie zurück.' : was + ' zurückgenommen. Tippen setzt sie wieder.';
+      html += '<span class="st ' + esc(t.art) + (t.an ? '' : ' aus') + (einschub ? ' einschub' : '') + '" role="button" tabindex="0" aria-pressed="' + (t.an ? 'true' : 'false') + '" data-id="' + esc(t.id) + '" aria-label="' + esc(label) + '">' + inhalt + '</span>';
+    });
+    $('text').innerHTML = html;
+    $('tipp').textContent = n ? 'Tipp auf eine markierte Stelle, um sie zurückzunehmen.' : 'Der Textwart hat nichts geändert.';
+    S.text = z.text;
   }
+  function umschalten(id) { S.an[id] = S.an[id] === false; zeichnen(); var k = $('text').querySelector('[data-id="' + id + '"]'); if (k && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('st')) k.focus(); var kb = $('kopieren'); kb.textContent = 'Kopieren'; kb.classList.remove('fertig'); }
 
-  function pruefen(stufe) {
+  function pruefen() {
     if (S.laeuft) return;
     var text = roh.value.trim();
-    if (!S.schluessel) return zeigeMeldung(MELD.ohne);
     if (text.length < 3) { zeigeMeldung('Da steht noch nichts drin.'); roh.focus(); return; }
     if (text.length > S.max) return zeigeMeldung('Dein Text ist zu lang: ' + text.length + ' Zeichen, höchstens ' + S.max + '. Teil ihn bitte auf.');
-    S.laeuft = true; zeigeMeldung(''); sperren(true); roh.readOnly = true; warten.hidden = false;
-    rufen({ stufe: stufe, text: text }).then(function (j) {
+    S.laeuft = true; zeigeMeldung(''); knopf.disabled = true; roh.readOnly = true; wartenZeigen(true);
+    rufen({ text: text }).then(function (j) {
       if (!j || !j.ok) { zeigeMeldung((j && j.error) || MELD.weg); return; }
-      S.sauber = j.text; S.lauf = j.lauf || 0;
-      var mk = markiert(text, j.text);
-      $('text').innerHTML = mk.html;
-      $('legende').innerHTML = mk.geaendert ? '<mark>So</mark> markiert ist, was der Textwart geändert hat.' : 'Der Textwart hat nichts geändert.';
-      var h = Array.isArray(j.hinweise) ? j.hinweise : [];
-      $('pruefListe').innerHTML = h.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('');
-      $('pruef').hidden = !h.length;
-      if (j.version) $('version').textContent = 'Regeln ' + j.version;
+      S.erg = { roh: typeof j.roh === 'string' ? j.roh : text, stellen: Array.isArray(j.stellen) ? j.stellen : [], dank: j.dank || '' };
+      S.an = {}; S.lauf = j.lauf || 0; zeichnen();
+      var hw = Array.isArray(j.hinweise) ? j.hinweise : [];
+      $('pruefListe').innerHTML = hw.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('');
+      $('pruef').hidden = !hw.length;
       var kb = $('kopieren'); kb.textContent = 'Kopieren'; kb.classList.remove('fertig');
-      $('eingabe').hidden = true; $('knoepfe').hidden = true; ergebnis.hidden = false;
-      ergebnis.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      $('eingabe').hidden = true; knopf.hidden = true; ergebnis.hidden = false;
+      ergebnis.scrollIntoView({ block: 'start', behavior: ruhig ? 'auto' : 'smooth' });
     }).catch(function () { zeigeMeldung(MELD.weg); })
-      .then(function () { S.laeuft = false; sperren(false); roh.readOnly = false; warten.hidden = true; });
+      .then(function () { S.laeuft = false; knopf.disabled = false; roh.readOnly = false; wartenZeigen(false); });
   }
 
   function kopieren() {
-    var t = S.sauber, kb = $('kopieren');
+    var t = S.text || '', kb = $('kopieren');
     var fertig = function () { kb.textContent = 'Kopiert'; kb.classList.add('fertig'); if (S.lauf) { var l = S.lauf; S.lauf = 0; rufen({ kopiert: l }).catch(function () {}); } };
     var ersatz = function () { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); if (ok) fertig(); else zeigeMeldung('Kopieren ging nicht. Markier den Text bitte von Hand.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fertig, ersatz); else ersatz();
   }
 
-  function neuerText() { S.sauber = ''; S.lauf = 0; roh.value = ''; zaehlen(); zeigeMeldung(''); ergebnis.hidden = true; $('text').innerHTML = ''; $('eingabe').hidden = false; $('knoepfe').hidden = false; roh.focus(); }
+  function neuerText() { S.erg = null; S.text = ''; S.an = {}; S.lauf = 0; roh.value = ''; zaehlen(); zeigeMeldung(''); ergebnis.hidden = true; $('text').innerHTML = ''; $('eingabe').hidden = false; knopf.hidden = false; roh.focus(); }
 
-  knoepfe.forEach(function (k) { k.addEventListener('click', function () { pruefen(+k.getAttribute('data-stufe')); }); });
+  knopf.addEventListener('click', pruefen);
+  $('text').addEventListener('click', function (e) { var k = e.target.closest && e.target.closest('.st'); if (k) umschalten(k.getAttribute('data-id')); });
+  $('text').addEventListener('keydown', function (e) { var k = e.target.closest && e.target.closest('.st'); if (k && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); umschalten(k.getAttribute('data-id')); } });
   $('kopieren').addEventListener('click', kopieren);
   $('neu').addEventListener('click', neuerText);
-  roh.addEventListener('input', function () { zaehlen(); if (!meldung.hidden && S.schluessel) zeigeMeldung(''); });
+  roh.addEventListener('input', function () { zaehlen(); if (!meldung.hidden) zeigeMeldung(''); });
   window.addEventListener('hashchange', function () { location.reload(); });
+  if (S.ausApp) { var zb = $('zurueck'); zb.hidden = false; zb.addEventListener('click', function () { if (history.length > 1) history.back(); else location.href = './'; }); }
 
-  window.TEXTWART = { markiert: markiert };
-  if (!S.schluessel) { zeigeMeldung(MELD.ohne); return; }
+  window.TEXTWART = { stellenBauen: stellenBauen, zusammensetzen: zusammensetzen, stand: function () { return { text: S.text, an: S.an }; } };
   rufen({ stand: true }).then(function (j) {
-    if (j && j.ok) { if (j.max_zeichen) S.max = j.max_zeichen; if (j.version) $('version').textContent = 'Regeln ' + j.version; zaehlen(); }
+    if (j && j.ok) { if (j.max_zeichen) S.max = j.max_zeichen; zaehlen(); }
     else zeigeMeldung((j && j.error) || MELD.weg);
   }).catch(function () {});
 })();

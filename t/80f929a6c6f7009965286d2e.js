@@ -1,3 +1,9 @@
+   ]},
+  {id:'0.99.88',v:'0.99.88',datum:'2026-11-18',titel:'Linie unter „Echtem.“',kurz:'Am Anfang der Präsentation für Firmen steht die Linie jetzt unter dem Wort und nicht mehr auf den Buchstaben.',
+   punkte:[
+    {ic:'\u{3030}\u{FE0F}',t:'Linie unter dem Wort',d:'Die gezeichnete Linie unter „Echtem.“ sitzt etwas tiefer und lässt die Buchstaben frei.',r:'team'}
+   ]},
+  {id:'0.99.87',v:'0.99.87',datum:'2026-11-18',titel:'Ein Satz in der Präsentation',kurz:'Am Anfang der Präsentation für Firmen heißt es jetzt: „Das bauen wir auf. Für viele Jahre, nicht nur für eine Saison.“',
    punkte:[
     {ic:'\u{270F}\u{FE0F}',t:'Satz am Anfang der Präsentation',d:'Statt „Für lange, nicht für eine Saison“ steht dort jetzt „Für viele Jahre, nicht nur für eine Saison“.',r:'team'}
    ]},
@@ -1579,9 +1585,3 @@ function sv40HistHtml(H,name){
   const no=(H.notizen||[]).map(n=>`<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(String(n.am).slice(0,10)))}</span><div class="t"><b>${sv40E(n.von||'Notiz')}</b><p>${sv40E(n.text)}</p></div>${n.eigene||isAdmin()?`<button type="button" class="btn ghost sm" data-sv40ndel="${sv40E(n.id)}">Löschen</button>`:''}</div>`).join('');
   return `<div class="sv40-hist">${sp||'<p class="note">Noch keine früheren Spiele gegen diesen Gegner in der App, bei FuPa oder fussball.de.</p>'}${ki}${no}</div>
     ${canTraining()?`<div class="sv40-nf"><textarea data-sv40nt maxlength="1500" placeholder="Notiz zum Gegner, z. B. „spielt lange Bälle auf die 9, Standards gefährlich“"></textarea><button type="button" class="btn sm" data-sv40ns>Notiz speichern</button></div>`:''}`;
-}
-async function sv40Analyse(box,g){
-  const G=sv40Gegner(g.d,g.gegner); if(!G){ box.innerHTML='<div class="note">Gegner nicht erkannt.</div>'; return; }
-  box.dataset.g=g.d;
-  const sub=sv40Sub(), own=sv40Own(), sicht=SV40.sicht==='wir'?'wir':'gegner', W=mnCtx()==='2'?'SV/BSC II':'SV/BSC';
-  box.innerHTML=`<div class="sv40-ga-h"><h3 class="trh">${SVI('target')} Gegneranalyse: ${sv40E(G.name)} <small>${sv40E(TRC.fmt(g.d))} · ${g.heim?'Heimspiel':'auswärts'}</small></h3></div><div data-sv40ana><div class="card"><div class="empty">Lade Spielberichte …</div></div></div>
