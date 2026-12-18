@@ -1,3 +1,5 @@
+   ]},
+  {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',
    punkte:[
     {ic:'\u{270D}\u{FE0F}',t:'Auswahl ist schon da',d:'Paket, Zusätze und Laufzeit aus der Präsentation stehen im Abschluss, nichts muss noch einmal angeklickt werden. Bausteine für eine Jugendmannschaft wählt man dort mit der Mannschaft dazu.',r:'team'},
     {ic:'\u{1F9FE}',t:'Trikots getrennt',d:'Trikotpatenschaften sind Circa-Beträge. Auf dem Zettel stehen sie als eigene Rechnung, darunter die Summe der ersten Saison.',r:'team'}
@@ -1590,6 +1592,3 @@ async function sv40HistLoadT(key,name,team){ return sv40HistLoad(key,name,true,t
 function sv40AnalyseModal(g){ const M=svModal(`<div id="sv40ga" class="sv40-ga"></div><div class="btnrow sbact"><button class="btn ghost" type="button" onclick="closeOverlay()">Schließen</button></div>`); const box=M.querySelector('#sv40ga'); sv40Analyse(box,g); }
 SV_PAGES.gegner=['Gegneranalyse','Der nächste Gegner: Formkurve, Spielberichte, gefährliche Spieler, Historie'];
 // Die Gegneranalyse ist kein eigener Bereich mehr: sie hängt an Mannschaft → Spiele → Bevorstehende
-SV4_OF.gegner='mannschaft';
-{ const _sb40=sv4Sub; sv4Sub=function(tab){ return tab==='gegner'?'training:games':_sb40.apply(this,arguments); }; }
-function sv40GcFixture(){ try{ const team=SP.team, own=SP_OWN[team], next=spNext(team), f=(SP.sel&&next.find(x=>x.id===SP.sel))||next[0]; if(!f)return null;

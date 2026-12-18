@@ -45,7 +45,7 @@
   const report=h.querySelector('#fwBilanzHeute');if(report)report.onclick=fwErgebnis;
   const en = h.querySelector('#fwEnde'); if(en) en.onclick = fwAbschluss;
 
-  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d,kabine&&!getan&&!d.einheit?.fertig);
+  if(d.plan.aktiv!==false&&(!getan||d.einheit?.fertig))fwSportwahl(h,d,kabine);
 }
 
 function fwSportwahl(h,d,kabine){
@@ -80,7 +80,8 @@ function fwSportwahl(h,d,kabine){
  </style><h2 tabindex="-1">Was trainierst du heute?</h2>
  <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
  <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>
- <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs mit&nbsp;Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>`;
+ <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs mit&nbsp;Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>
+ ${d.plan.id==='probe'?'':'<button type="button"><img src="partner/fitinn-eigen.webp" alt="">Individuell<small>Deine eigenen Trainingspläne</small><span>Meine Pläne →</span></button>'}`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
@@ -90,7 +91,7 @@ function fwSportwahl(h,d,kabine){
  };
  back.onclick=()=>show(true);
  const modes=root.querySelectorAll('button');
- menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else modes[i-1].click()});
+ menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
  show(true);
 }
 

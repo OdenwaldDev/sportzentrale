@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.412',v:'0.99.412',datum:'2026-12-18',titel:'Individuell trainieren',kurz:'Im Fit-Inn kannst du eigene Pläne anlegen.',punkte:[
+    {r:'team',t:'Unter Individuell speicherst du deine Sätze mit Gewicht und Wiederholungen. Offene Einheiten kannst du dort fortsetzen.'}
+  ]},
   {id:'0.99.411',v:'0.99.411',datum:'2026-12-18',titel:'Gerätezugriff prüfen',kurz:'Fehlt die Verbindung in deiner Android-App, kommst du direkt zur Prüfung im Play Store.',punkte:[
     {r:'team',t:'Bei einer fehlenden Lesefreigabe siehst du den betroffenen Wert und kannst den Abruf wiederholen.'}
   ]},
@@ -1077,5 +1080,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F4C4}',t:'Leistungen vollständig',d:'Im Partnervertrag stehen alle Leistungen eines Pakets. Vorher endete der Text bei den großen Paketen mitten im Satz.',r:'team'},
     {ic:'\u{1F4B6}',t:'Betrag im Verlauf',d:'Der Betrag eines neuen Vertrags steht im Verlauf der Firma in deutscher Schreibweise.',r:'team'}
-   ]},
-  {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',

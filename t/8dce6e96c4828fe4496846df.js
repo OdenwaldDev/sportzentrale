@@ -1,3 +1,6 @@
+SV4_OF.gegner='mannschaft';
+{ const _sb40=sv4Sub; sv4Sub=function(tab){ return tab==='gegner'?'training:games':_sb40.apply(this,arguments); }; }
+function sv40GcFixture(){ try{ const team=SP.team, own=SP_OWN[team], next=spNext(team), f=(SP.sel&&next.find(x=>x.id===SP.sel))||next[0]; if(!f)return null;
   return {team,own,f,key:f.heim_key===own?f.gast_key:f.heim_key,name:f.heim_key===own?f.gast:f.heim}; }catch(e){ return null; } }
 async function sv40GcHist(){
   const P=document.getElementById('panel-gegner'); if(!P||!P.classList.contains('active'))return; const F=sv40GcFixture(); if(!F)return;
