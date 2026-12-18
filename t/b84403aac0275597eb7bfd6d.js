@@ -134,12 +134,15 @@ function fwTeamLeiste(menu,valid){
  const task=setInterval(refresh,20000);
  document.addEventListener('visibilitychange',refresh);refresh();
 }
-function fwTeamZeit(lauf){
+function fwTeamZeit(lauf,bericht=()=>{}){
  if(FW.demo||!FW.owner||FW.teilen!==FW.owner||SVU?.id!==FW.owner||!lauf())return;
  FW.liveAus?.();
  const sb=fwSb(),p_konto=FW.owner,p_sitzung=crypto.randomUUID();
  let aus=false;
- const send=async p_an=>{try{await sb.rpc('fitinn_live_setzen',{p_konto,p_sitzung,p_an})}catch{}};
+ const send=async p_an=>{
+  try{const r=await sb.rpc('fitinn_live_setzen',{p_konto,p_sitzung,p_an});return !r.error&&r.data===true}
+  catch{return false}
+ };
  const stop=()=>{
   if(aus)return;
   aus=true;clearInterval(task);window.removeEventListener('pagehide',stop);
@@ -148,7 +151,10 @@ function fwTeamZeit(lauf){
  };
  const pulse=async()=>{
   if(aus||SVU?.id!==p_konto||FW.owner!==p_konto||FW.teilen!==p_konto||!lauf())return stop();
-  await send(true);if(aus)send(false);
+  const ok=await send(true);
+  if(aus){send(false);return}
+  if(!lauf()||FW.teilen!==p_konto||SVU?.id!==p_konto||FW.owner!==p_konto)return stop();
+  bericht(ok);
  };
  const task=setInterval(pulse,25000);FW.liveAus=stop;window.addEventListener('pagehide',stop);pulse();
  return stop;
@@ -453,7 +459,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  }
  function zeitAbgleich(){
   if(finished||!current()||!zeitKonflikt())return;
-  finished=true;since=null;parked=true;clearInterval(task);clearTimeout(syncTask);resetMess();
+  liveStop?.();finished=true;since=null;parked=true;clearInterval(task);clearTimeout(syncTask);resetMess();
   window.removeEventListener('pageshow',resumePage);
   document.removeEventListener('visibilitychange',track);
   if(FW.displayStop===release&&release)fwDisplayAus();
@@ -716,6 +722,10 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  };
  const park=()=>{
   parked=true;
+  if(FW.owner===uid&&FW.teilen===uid){
+   teamWahl(false);
+   if(teamText)teamText.textContent='Teamfreigabe beendet. Deine Uhr läuft unabhängig davon.';
+  }
   clearInterval(task);clearTimeout(syncTask);interruptRead();
  };
  const resumePage=()=>{
@@ -724,7 +734,35 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  };
  window.addEventListener('pagehide',park);
  window.addEventListener('pageshow',resumePage);
- let liveStop;
+ let liveStop,teamButton,teamText;
+ const teamStart=()=>{
+  if(!teamButton||FW.teilen!==uid||!current()||parked||finished||since===null)return;
+  teamText.textContent='Teamstatus wird geprüft …';
+  liveStop=fwTeamZeit(()=>current()&&!parked&&since!==null&&!finished,ok=>{
+   teamText.textContent=ok?'Für dein Team sichtbar.':'Teamstatus nicht bestätigt. Deine Uhr läuft weiter.';
+  });
+ };
+ const teamWahl=an=>{
+  if(!uid||FW.owner!==uid||SVU?.id!==uid)return;
+  FW.teilen=an?uid:null;
+  const check=h.querySelector('.fw-teamlive input');
+  if(check)check.checked=an;
+  if(teamButton)teamButton.setAttribute('aria-pressed',String(an));
+  if(!an){
+   liveStop?.();
+   if(teamText)teamText.textContent='Anzeige endet spätestens nach einer Minute.';
+  }else if(since!==null)teamStart();
+  else if(teamText)teamText.textContent='Dein Team sieht dich, sobald die Uhr läuft.';
+ };
+ if(!FW.demo&&aktiv&&fwSb()?.auth){
+  teamButton=document.createElement('button');teamButton.type='button';
+  teamButton.className='fw-teamwahl';teamButton.textContent='Mich beim Training zeigen';
+  teamButton.setAttribute('aria-pressed',String(FW.teilen===uid));
+  teamText=document.createElement('small');teamText.className='fw-teaminfo';teamText.setAttribute('role','status');
+  teamText.textContent='Nur für dein Team mit Foto und Kurzname. Bis zu 1 Minute nach dem Stopp sichtbar.';
+  teamButton.onclick=()=>{if(current()&&!finished&&!parked)teamWahl(FW.teilen!==uid)};
+  back.before(teamButton,teamText);
+ }
  const clean=()=>{
   liveStop?.();
   window.removeEventListener('pagehide',park);
@@ -741,7 +779,8 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  document.addEventListener('visibilitychange',track);
  const pause=()=>{
   pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
-  liveStop?.();pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
+  liveStop?.();if(teamText&&FW.teilen===uid)teamText.textContent='Anzeige pausiert. Beim Fortsetzen bist du wieder sichtbar.';
+  pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();
  };
@@ -762,7 +801,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    mess.querySelector('button').hidden=false;
    if(automatic.checked&&!lastCheck)lastCheck=phaseStart;
   }
-  startDay??=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});since=resumed;liveStop=fwTeamZeit(()=>current()&&since!==null&&!finished);track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
+  startDay??=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});since=resumed;teamStart();track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
   info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent=warm?'Kurs starten':'Pause';back.textContent='Beenden';end.hidden=true;
   if(warm)info.textContent='Cardio · 10 bis 15 Minuten';sichern();
  };
@@ -771,7 +810,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(since!==null)pause();
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
   finishTime=since===null&&pauseTime?pauseTime:Date.now();clearTimeout(syncTask);resetMess();
-  finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
+  teamButton?.remove();teamText?.remove();finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
   if(!run){
    timer.textContent=fmt(Math.floor(total/1000));
    get('[data-split]').textContent=warmEnd?'Cardio '+fmt(Math.floor(warmMs/1000))+' · Kurs '+fmt(Math.floor((total-warmMs)/1000)):warm?'Nur Cardio':'Kurs';

@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.440',v:'0.99.440',datum:'2026-12-18',titel:'Teamstatus beim Training',kurz:'Beim Laufband und im Athletikkurs kannst du direkt an der Uhr wählen, ob dein Team dich sieht.',punkte:['Wenn die Freigabe endet, läuft die Uhr weiter.']},
   {id:'0.99.439',v:'0.99.439',datum:'2026-12-18',titel:'Jetzt im Training',kurz:'In der Fit-Inn-Kabine kannst du deinem Team zeigen, dass du gerade trainierst.',punkte:['Du entscheidest bei jedem Besuch neu. Nur Foto und Kurzname sind sichtbar.']},
   {id:'0.99.438',v:'0.99.438',datum:'2026-12-18',titel:'Kontofoto wechseln',kurz:'Tippe in deinem Konto auf dein privates Bild, um es zu ändern.',punkte:['Das neue Foto bleibt privat, bis du es für die Online-Liste freigibst.']},
   {id:'0.99.437',v:'0.99.437',datum:'2026-12-18',titel:'Dein Profil',kurz:'Dein Foto erscheint oben rechts. Grün zeigt deine aktive Verbindung an.',punkte:['Auch beim Einstieg kommst du direkt zur Vereinskollektion.']},
