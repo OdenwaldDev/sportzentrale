@@ -1,3 +1,5 @@
+    {ic:'\u{2705}',t:'Bezahlt mit einem Tipp',d:'Jede Rechnung und jede Saison eines alten Vertrags lässt sich als bezahlt abhaken und wieder zurücknehmen.',r:'team'},
+    {ic:'\u{1F501}',t:'Verlängerung im Blick',d:'Bei jedem Vertrag steht, ob er sich von selbst verlängert und bis wann er kündbar ist. Bestehende Verträge der alten Struktur trägt man dort ein.',r:'team'}
    ]},
   {id:'0.99.83',v:'0.99.83',datum:'2026-11-18',titel:'Mail nach der Gegenzeichnung passt zum Vertrag',kurz:'Die Mail mit beiden Unterschriften beruft sich beim Monat der Rechnung nur noch auf den Vertrag, wenn der Monat dort steht.',
    punkte:[
@@ -1584,6 +1586,3 @@ async function sv40Analyse(box,g){
     <div class="card gc-card"><h3 class="trh">${SVI('target')} Vor dem Spiel: ${sv40E(sicht==='wir'?W:G.name)}</h3>${D?gcKarteVorSpiel(D,key,sicht==='wir'?'Unser Team':G.name):''}</div>
     ${D?gcEinsaetzeKarte(D):''}${gcGemeinsam(Do,G.key,Dw,own)}
     <div class="note">Spielberichte: FUSSBALL.DE, öffentlich. ${Do.berichte_liga||0} von ${Do.spiele_liga||0} Ligaspielen mit Bericht.${(Do.fupa||[]).length?` FuPa-Spielberichte des Gegners: ${(Do.fupa||[]).length}.`:''}</div>`;
-  try{ gcBind(ana); }catch(e){}
-  ana.querySelectorAll('[data-gcsicht]').forEach(b=>b.onclick=()=>{ SV40.sicht=b.dataset.gcsicht; sv40Analyse(box,g); });
-  ana.querySelectorAll('[data-gcmode]').forEach(b=>b.onclick=()=>{ GC.modus[b.dataset.gckey]=b.dataset.gcmode; sv40Analyse(box,g); });

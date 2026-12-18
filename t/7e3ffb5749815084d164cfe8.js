@@ -300,7 +300,7 @@ const HT_ZIEL={
   leitung:  ['planung','check','Abteilungsleitung','#5b6cff'],
   planung:  ['planung','check','Planung','#5b6cff'],
   kalender: ['kalender','cal','Termine','#f0524f'],
-  training: ['training','activity','Mannschaft','#22a85a'],
+  training: ['training','activity','Mein Team','#22a85a'],
   sptag:    ['sptag','mic','Mein Spieltag','#f59e0b'],
   elf:      ['elf','pitch','Aufstellung','#14a3a3'],
   kabine:   ['kabine','users','Kabine','#0ea5e9'],

@@ -1,3 +1,6 @@
+  try{ gcBind(ana); }catch(e){}
+  ana.querySelectorAll('[data-gcsicht]').forEach(b=>b.onclick=()=>{ SV40.sicht=b.dataset.gcsicht; sv40Analyse(box,g); });
+  ana.querySelectorAll('[data-gcmode]').forEach(b=>b.onclick=()=>{ GC.modus[b.dataset.gckey]=b.dataset.gcmode; sv40Analyse(box,g); });
 }
 { const _gn40=MN_VIEWS.gnext; MN_VIEWS.gnext=function(B){
   if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function')mnLoadOnce('sp40',()=>spLoad(),mnRerender('gnext'));
