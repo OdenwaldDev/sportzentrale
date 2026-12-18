@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.393',v:'0.99.393',datum:'2026-12-18',titel:'Warten auf die Uhr',kurz:'Fehlen nach dem Krafttraining noch Kalorien, kannst du nach 30 Sekunden einmal nachsehen lassen.',punkte:[
+    {t:'Lass das Ergebnis geöffnet. Beim App-Wechsel endet die Nachprüfung.'}
+  ]},
   {id:'0.99.392',v:'0.99.392',datum:'2026-12-18',titel:'Aktivenergie beim Krafttraining',kurz:'Die App zeigt Kalorien nur an, wenn Start und Ende der Abfrage zum Training passen.',punkte:[
     {t:'Fehlt die Zeitangabe, kannst du nach der Synchronisierung erneut nachsehen.'}
   ]},
@@ -1061,4 +1064,3 @@ const SV_PATCHES=[
   {id:'0.99.70',v:'0.99.70',datum:'2026-11-17',titel:'Partner: aufgeräumt, mit Partner-Start',kurz:'Der Partner-Bereich hat vier Gruppen statt zwölf Reitern. Für den Termin vor Ort gibt es den Partner-Start: Firma suchen oder anlegen, dann läuft die Präsentation.',
    punkte:[
     {ic:'\u{1F5C2}',t:'Vier Gruppen',d:'Übersicht, Firmen, Werbeflächen und Verwaltung. Darunter stehen nur die Seiten der gewählten Gruppe. Es fehlt nichts, alles steht nur an einem festen Platz.',r:'team'},
-    {ic:'\u{1F91D}',t:'Partner-Start',d:'Der Knopf oben rechts im Partner-Bereich öffnet eine eigene Seite ohne die App drumherum. Firma eintippen oder neu anlegen, ein Tipp startet die Präsentation. Die Firma, der Termin und die Antworten aus der Präsentation stehen danach im Verlauf der Firma.',r:'team'},
