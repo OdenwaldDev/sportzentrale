@@ -1,3 +1,6 @@
+  try{ const card=B.querySelector('.svm-next'); if(!card)return r; card.classList.add('sv40-next');
+    const t=trToday(), rows=[...card.querySelectorAll('tbody tr')];
+    // Spiele aus dem gleichen Datensatz wie die Tabelle: Datum aus der ersten Zelle ist formatiert, daher neu zusammensetzen
     const L=sv40Kommend(t); rows.forEach((tr,i)=>{ const g=L[i]; if(!g)return; tr.dataset.sv40g=i; tr.title='Gegneranalyse öffnen'; tr.onclick=()=>sv40ZurAnalyse(g); });
     if(L.length){ const box=document.createElement('div'); box.className='sv40-ga'; card.after(box); sv40Analyse(box,L[0]); }
     const n=card.querySelector('p.note.small'); if(n)n.insertAdjacentHTML('beforeend',' Ein Spiel antippen öffnet die ganze Gegneranalyse mit Direktvergleich, gefährlichen Spielern und Historie. Das Wichtigste zum nächsten Spiel steht direkt darunter.');

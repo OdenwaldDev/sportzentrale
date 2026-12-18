@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{2709}\u{FE0F}',t:'Mail nach der Gegenzeichnung',d:'Bei Verträgen der früheren Fassung nennt die Mail den Monat der Rechnung, ohne den Zusatz „wie im Vertrag vereinbart“. Bei neuen Verträgen steht der Monat im Vertrag, dort bleibt der Zusatz.',r:'team'}
    ]},
   {id:'0.99.82',v:'0.99.82',datum:'2026-11-17',titel:'Widmung am Paket, Präsentation als PDF',kurz:'Eine Firma kann ihr Paket einem Zweck widmen, das steht in Präsentation und Vertrag. Jede Präsentation lässt sich als PDF laden.',
    punkte:[
@@ -1587,6 +1589,3 @@ async function sv40Analyse(box,g){
 { const _gn40=MN_VIEWS.gnext; MN_VIEWS.gnext=function(B){
   if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function')mnLoadOnce('sp40',()=>spLoad(),mnRerender('gnext'));
   const r=_gn40.apply(this,arguments);
-  try{ const card=B.querySelector('.svm-next'); if(!card)return r; card.classList.add('sv40-next');
-    const t=trToday(), rows=[...card.querySelectorAll('tbody tr')];
-    // Spiele aus dem gleichen Datensatz wie die Tabelle: Datum aus der ersten Zelle ist formatiert, daher neu zusammensetzen
