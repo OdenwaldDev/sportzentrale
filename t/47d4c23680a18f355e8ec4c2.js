@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.384',v:'0.99.384',datum:'2026-12-18',titel:'Uhrwerte im Verlauf',kurz:'Fehlen Puls oder Aktivenergie, kannst du auch im Verlauf nachsehen, ob deine Uhr inzwischen synchronisiert hat.',punkte:[
+    {t:'Bei einer Einheit, die vor weniger als 24 Stunden begonnen hat, kannst du einmal nach 30 Sekunden erneut prüfen lassen. Schließt du den Verlauf, endet die Nachprüfung.'}
+  ]},
   {id:'0.99.383',v:'0.99.383',datum:'2026-12-18',titel:'Ballkontrolle',kurz:'Sechs weitere Wochen im Technikjahr zeigen dir den Ballweg.',punkte:[
     {t:'Spiel die Bewegung ab oder tippe einen Kontakt an, um den Ball dort anzuhalten.'}
   ]},

@@ -409,7 +409,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  let retryTask=null;
  function cancelRetry(){
   clearTimeout(retryTask);retryTask=null;
-  mess.querySelector('[data-nachpruefen]')?.remove();
+  box.querySelector('[data-nachpruefen]')?.remove();
  }
  const interruptRead=()=>{
   // Nur eine tatsächlich unterbrochene Abfrage der laufenden Einheit nachholen.
@@ -493,9 +493,16 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const activeMs=row?row.s*1000:total+(since===null?0:Math.max(0,until-since));
    const begin=row?row.start:phaseStart,split=row?row.split:warmEnd;
    const cardio=run||(row?row.warm===row.s:warm);
-   const valid=()=>current()&&uid===SVU?.id&&(!row||log.open&&btn.isConnected&&canRead(row))&&id===seq&&!parked&&!document.hidden&&((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
+   const valid=()=>current()&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut&&(!row||log.open&&btn.isConnected&&canRead(row))&&id===seq&&!parked&&!document.hidden&&((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
    btn.disabled=true;out.textContent='Werte werden abgerufen …';
-   expiry=setTimeout(()=>{if(valid()){resetMess();if(row)historyOutput=out;out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
+   expiry=setTimeout(()=>{
+    if(seq!==id)return;
+    const show=valid();
+    resetMess();
+    if(!show)return;
+    if(row)historyOutput=out;
+    out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.';
+   },20000);
    const blocks=split?[['Cardio',begin,split],['Kurs',split,until]]:[[cardio?'Cardio':'Kurs',begin,until]];
    const lines=[];let incomplete=false;
    for(const [name,start,stop] of blocks){
@@ -533,7 +540,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const rest=Math.max(0,Math.floor((until-begin-activeMs)/1000));
    const note=rest?' · inklusive '+fmt(rest)+' Pause':'';
    clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nZeitraum bis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
-   if(incomplete&&finished&&!row&&finishTime===until){
+   if(incomplete&&(row||finished&&finishTime===until)){
     const retry=document.createElement('button');
     retry.type='button';retry.dataset.nachpruefen='';
     const label='In 30 Sekunden erneut prüfen';
@@ -547,7 +554,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
      const task=setTimeout(()=>{
       if(task!==retryTask||id!==seq)return;
       cancelRetry();
-      if(!valid()||btn.disabled||uid!==FW.owner||window.__svbcOut||finishTime!==until||Date.now()>due+5000)return;
+      if(!valid()||btn.disabled||(!row&&finishTime!==until)||Date.now()>due+5000){resetMess();return}
       btn.click();
      },30000);
      retryTask=task;

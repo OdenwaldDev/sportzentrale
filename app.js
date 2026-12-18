@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.383', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.384', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.384',v:'0.99.384',datum:'2026-12-18',titel:'Uhrwerte im Verlauf',kurz:'Fehlen Puls oder Aktivenergie, kannst du auch im Verlauf nachsehen, ob deine Uhr inzwischen synchronisiert hat.',punkte:[
+    {t:'Bei einer Einheit, die vor weniger als 24 Stunden begonnen hat, kannst du einmal nach 30 Sekunden erneut prüfen lassen. Schließt du den Verlauf, endet die Nachprüfung.'}
+  ]},
   {id:'0.99.383',v:'0.99.383',datum:'2026-12-18',titel:'Ballkontrolle',kurz:'Sechs weitere Wochen im Technikjahr zeigen dir den Ballweg.',punkte:[
     {t:'Spiel die Bewegung ab oder tippe einen Kontakt an, um den Ball dort anzuhalten.'}
   ]},
@@ -59608,7 +59611,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  let retryTask=null;
  function cancelRetry(){
   clearTimeout(retryTask);retryTask=null;
-  mess.querySelector('[data-nachpruefen]')?.remove();
+  box.querySelector('[data-nachpruefen]')?.remove();
  }
  const interruptRead=()=>{
   // Nur eine tatsächlich unterbrochene Abfrage der laufenden Einheit nachholen.
@@ -59692,9 +59695,16 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const activeMs=row?row.s*1000:total+(since===null?0:Math.max(0,until-since));
    const begin=row?row.start:phaseStart,split=row?row.split:warmEnd;
    const cardio=run||(row?row.warm===row.s:warm);
-   const valid=()=>current()&&uid===SVU?.id&&(!row||log.open&&btn.isConnected&&canRead(row))&&id===seq&&!parked&&!document.hidden&&((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
+   const valid=()=>current()&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut&&(!row||log.open&&btn.isConnected&&canRead(row))&&id===seq&&!parked&&!document.hidden&&((solo&&!wieder)||FW.wahl?.art==='coach')&&!FW.demo;
    btn.disabled=true;out.textContent='Werte werden abgerufen …';
-   expiry=setTimeout(()=>{if(valid()){resetMess();if(row)historyOutput=out;out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.'}},20000);
+   expiry=setTimeout(()=>{
+    if(seq!==id)return;
+    const show=valid();
+    resetMess();
+    if(!show)return;
+    if(row)historyOutput=out;
+    out.textContent='Keine Antwort. Versuch es nach der Synchronisierung erneut.';
+   },20000);
    const blocks=split?[['Cardio',begin,split],['Kurs',split,until]]:[[cardio?'Cardio':'Kurs',begin,until]];
    const lines=[];let incomplete=false;
    for(const [name,start,stop] of blocks){
@@ -59732,7 +59742,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    const rest=Math.max(0,Math.floor((until-begin-activeMs)/1000));
    const note=rest?' · inklusive '+fmt(rest)+' Pause':'';
    clearTimeout(expiry);out.style.whiteSpace='pre-line';out.textContent=lines.join('\n')+'\nZeitraum bis '+new Date(until).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr'+note;btn.disabled=false;
-   if(incomplete&&finished&&!row&&finishTime===until){
+   if(incomplete&&(row||finished&&finishTime===until)){
     const retry=document.createElement('button');
     retry.type='button';retry.dataset.nachpruefen='';
     const label='In 30 Sekunden erneut prüfen';
@@ -59746,7 +59756,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
      const task=setTimeout(()=>{
       if(task!==retryTask||id!==seq)return;
       cancelRetry();
-      if(!valid()||btn.disabled||uid!==FW.owner||window.__svbcOut||finishTime!==until||Date.now()>due+5000)return;
+      if(!valid()||btn.disabled||(!row&&finishTime!==until)||Date.now()>due+5000){resetMess();return}
       btn.click();
      },30000);
      retryTask=task;
