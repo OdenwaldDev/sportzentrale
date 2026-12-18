@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.379',v:'0.99.379',datum:'2026-12-18',titel:'Direktpässe an der Wand',kurz:'In Woche 42 siehst du alle fünf Pässe und den Fußwechsel.',punkte:[
+    {t:'Bei Einwürfen startet der Ball jetzt in Kopfhöhe. Der erste Bodenkontakt liegt in Stufe drei vor dem Ziel.',r:'team'}
+  ]},
   {id:'0.99.378',v:'0.99.378',datum:'2026-12-18',titel:'Ballweg ansehen',kurz:'Öffne die Bewegung direkt unter der Wochenaufgabe.',punkte:[
     {t:'Beim Jonglieren kannst du jeden Kontakt einzeln antippen. Stufe drei zeigt den Wechsel zwischen beiden Füßen.',r:'team'}
   ]},

@@ -1024,12 +1024,12 @@ function svBallweg(w,l){
  switch(w){
  case 1:case 47:case 45:{
   const two=w===47&&l===1,throwIn=w===45;
-  marks='<path d="M15 152H285" stroke="#fff" opacity=".65"/>'+field(202,141,75,22);
-  path='M30 150 Q140 14 238 150';
+  marks='<path d="M15 159H285" stroke="#fff" opacity=".65"/>'+field(202,139,75,20);
+  path=throwIn?'M30 61 Q151 13 238 148':'M30 148 Q140 14 238 148';
   if(two||throwIn&&l===1){
-   marks+=field(111,141,64,22);alt='M30 150 Q86 61 143 150';
+   marks+=field(111,139,64,20);alt=throwIn?'M30 61 Q96 30 143 148':'M30 148 Q86 61 143 148';
   }
-  if(throwIn&&l===2)path='M30 150 Q108 15 177 150 Q205 100 238 150';
+  if(throwIn&&l===2)path='M30 61 Q114 22 177 148 Q205 100 238 148';
   label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
  }
  case 4:{
