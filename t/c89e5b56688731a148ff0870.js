@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.388',v:'0.99.388',datum:'2026-12-18',titel:'Dein Technikgefühl',kurz:'Wie sicher warst du bei der Übung? Vergleiche deine Einschätzung mit dem letzten Versuch auf derselben Stufe.',punkte:[
+    {t:'Die Antwort ist freiwillig. Sie bleibt bei deinen lokalen Stufen und geht an niemanden im Team.'}
+  ]},
   {id:'0.99.387',v:'0.99.387',datum:'2026-12-18',titel:'Training an der Wand',kurz:'Woche 30 zeigt die Ausgangsposition für den Wandstütz. In Woche 37 kannst du das Beugen und Strecken der Arme Schritt für Schritt ansehen.',punkte:[
     {t:'Auf Stufe drei zeigt die Bildfolge auch, wo du kurz innehältst.'}
   ]},
@@ -1056,4 +1059,3 @@ const SV_PATCHES=[
   {id:'0.99.68',v:'0.99.68',datum:'2026-11-17',titel:'Partner: Termine und Kalender',kurz:'Vereinbarte Termine lassen sich bei der Firma eintragen und stehen im Kalender. Der Partner-Bereich hat einen eigenen Kalender mit Fristen und Vertragsabläufen.',
    punkte:[
     {ic:'\u{1F4C5}',t:'Termin schon eintragen',d:'Ein Treffen oder Anruf mit Datum in der Zukunft steht bei der Firma unter „Geplant“, in der Firmenliste unter „Mit Termin“ und im Kalender der Abteilung, sichtbar für das Partner-Team. Als Gespräch zählt er erst, wenn der Tag da ist.',r:'team'},
-    {ic:'\u{1F5D3}',t:'Kalender im Partner-Bereich',d:'Neuer Reiter „Kalender“: Termine, Wiedervorlagen, Vertragsabläufe und offene Zahlungen in einer Liste. Im Kalender der Abteilung gibt es dazu die Auswahl „Partner“.',r:'team'},

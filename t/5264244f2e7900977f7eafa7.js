@@ -1,3 +1,4 @@
+    {ic:'\u{1F5D3}',t:'Kalender im Partner-Bereich',d:'Neuer Reiter „Kalender“: Termine, Wiedervorlagen, Vertragsabläufe und offene Zahlungen in einer Liste. Im Kalender der Abteilung gibt es dazu die Auswahl „Partner“.',r:'team'},
     {ic:'\u{1F4DD}',t:'Wer war wann wo',d:'Im Verlauf steht jetzt, wer eingetragen hat, wer dabei war, mit Uhrzeit und Ort. Notizen lassen sich nachtragen. Der „Rückblick“ zeigt alle Gespräche über alle Firmen, damit neue Helfer sofort im Bild sind.',r:'team'}
    ]},
   {id:'0.99.67',v:'0.99.67',datum:'2026-11-17',titel:'Partner: die neue Reise',kurz:'Der persönliche Link für Partner beginnt jetzt mit der neuen Reise durch den Verein. Danach geht es wie bisher in die Auswahl mit Vertrag.',
@@ -1610,6 +1611,3 @@ sv94Eval=function(p,s,grp,mvp){
   const lei=pct==null?0.5:pct;
   let prod=(lei-0.5)*12*K*(n/(n+4));
   if(grp==='def'){ prod*=0.5+0.5*Math.min(1,q/0.75); if(s.tore>0)prod+=Math.min(3,s.tore*0.8)*K; }
-  const team=0, gpg=(s.tore||0)/Math.max(1,n);
-  const dom=grp!=='def'&&gpg>1&&n>=6?Math.min(30,(gpg-1)*13)*K:0;
-  let mvpOff=0; if(mvp!=null){ mvpOff=(mvp-60)/40*8*K; role*=0.5; prod*=0.5; }

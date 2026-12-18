@@ -1,3 +1,6 @@
+  const team=0, gpg=(s.tore||0)/Math.max(1,n);
+  const dom=grp!=='def'&&gpg>1&&n>=6?Math.min(30,(gpg-1)*13)*K:0;
+  let mvpOff=0; if(mvp!=null){ mvpOff=(mvp-60)/40*8*K; role*=0.5; prod*=0.5; }
   const sds=s.k==='base'&&p.sds>0?Math.min(4,p.sds*0.8)*K:0;
   const E=L+role+prod+team+dom+mvpOff+sds;
   let w=n>0?s.rec*n/(n+5):s.rec*0.1; if(qEst)w*=0.6; if(mvp!=null)w*=1.25;
