@@ -1,3 +1,4 @@
+    {ic:'\u{1F4CA}',t:'Auswertung je Firma',d:'Unter Partner, Präsentationen: was geantwortet wurde, wie lange jede Szene offen war und wohin getippt wurde. Unter „Wen ansprechen“ steht, was welcher Firma wichtig war und wo dazu noch nichts gebucht ist.',r:'team'},
     {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
    ]},
   {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
@@ -1592,5 +1593,3 @@ async function sv40GcHist(){
   const hist=box.querySelector('[data-sv40hist]'); const H=await sv40HistLoad(F.key,F.name,false,tm);
   if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,F.name); sv40HistBind(hist,F.key,F.name,F.team==='D2'?'2':'1'); }
 if(typeof spRender==='function'){ const _spr40=spRender; spRender=async function(){ const r=await _spr40.apply(this,arguments); try{ await sv40GcHist(); }catch(e){ console.warn('Gegner-Historie',e); } return r; }; }
-function sv40ZurAnalyse(g){ const own=mnCtx()==='2'?'svbscmoerlenbachii':'svbscmoerlenbach', team=mnCtx()==='2'?'D2':'A';
-  try{ const f=(SP.fx||[]).find(x=>x.datum===g.d&&(x.heim_key===own||x.gast_key===own)); if(f){ SP.team=team; SP.sel=f.id; goTab('gegner'); return; } }catch(e){}
