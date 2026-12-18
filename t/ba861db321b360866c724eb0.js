@@ -824,23 +824,36 @@ function fwFigurStart(box, k, preview=false){
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
-// Nur die Reihenfolge im aktuellen Tab behalten, keine Messwerte oder Buchungen.
+// Im Tab, zusätzlich nur nach ausdrücklicher Gerätewahl. Keine Messwerte oder Buchungen.
 function fwPaarablage(d,save=false){
- if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return;
+ if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return false;
  const key='fitinn:paare:tab',tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
- const plan=d.plan.id,owner=FW.owner;
+ const plan=d.plan.id,owner=FW.owner,device='fitinn:paare:heute:'+owner;
  const stamp=JSON.stringify([owner,tag,plan,d.plan.saetze,d.plan.paare.map(pair=>pair.map(u=>u.k))]);
  if(!save)FW.reihenfolge=null;
+ const valid=row=>!d.einheit?.fertig&&d.plan.aktiv!==false&&row?.stamp===stamp&&Array.isArray(row.paare)&&row.paare.length>0&&
+  new Set(row.paare).size===row.paare.length&&row.paare.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length);
+ let keep=false;
+ try{keep=localStorage.getItem('fitinn:paare:erlaubt:'+owner)==='1'}catch{}
+ let row=save?{stamp,paare:FW.reihenfolge?.paare}:null;
+ function read(store,k){
+  try{const item=JSON.parse(store.getItem(k));if(valid(item))return item}catch{}
+  store.removeItem(k);return null;
+ }
+ function write(store,k){
+  if(valid(row))store.setItem(k,JSON.stringify(row));else store.removeItem(k);
+ }
+ let ok=true;
  try{
-  const row=save?{stamp,paare:FW.reihenfolge?.paare}:JSON.parse(sessionStorage.getItem(key));
-  const order=row?.paare;
-  if(d.einheit?.fertig||row?.stamp!==stamp||!Array.isArray(order)||!order.length||
-     new Set(order).size!==order.length||!order.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length)){
-    sessionStorage.removeItem(key);return;
+  if(keep){
+   if(save)write(localStorage,device);else row=read(localStorage,device);
   }
-  if(save)sessionStorage.setItem(key,JSON.stringify(row));
-  else FW.reihenfolge={owner,plan,tag,paare:order};
- }catch{try{sessionStorage.removeItem(key)}catch{}}
+ }catch{ok=false}
+ try{
+  if(save||keep&&ok)write(sessionStorage,key);else row=read(sessionStorage,key);
+ }catch{if(!keep)ok=false}
+ if(!save&&valid(row))FW.reihenfolge={owner,plan,tag,paare:row.paare};
+ return ok;
 }
 function fwReihenfolge(d){
  const r=FW.reihenfolge;

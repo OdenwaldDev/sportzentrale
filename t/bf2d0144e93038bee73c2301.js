@@ -51,6 +51,7 @@ async function fwAbendWahl(box,e){
   await wahl(null);
 }
 function fwErgebnis(){
+ if(FW.d?.einheit?.fertig)fwPaarablage(FW.d);
   fwPauseLokal('end',FW.d);
   FW.restzeit=null;
   FW.letzter=null;FW.schwer=null;FW.pausenwahl=null;
@@ -873,6 +874,33 @@ function fwVorlieben(h){
  slot.querySelector('[data-aus]').after(status);
  info.textContent='Auf diesem Gerät bleiben Satz-ID, Tag und Pausenende. Bei verschobenen Übungen auch Plan-ID und Reihenfolge. Beim nächsten Öffnen wird eine abgelaufene Pause gelöscht.';
  slot.querySelector('[data-aus]').before(remember,info);
+ const pairLabel=document.createElement('label'),pairInfo=document.createElement('small');
+ pairLabel.className='fw-pause-speichern';
+ pairLabel.innerHTML='<input type="checkbox" data-geraete-speichern> Gerätefolge nach Neustart behalten';
+ pairInfo.textContent='Auf diesem Gerät bleiben Plan, Tag und verschobene Paare bis zum Abschluss oder nächsten Öffnen an einem anderen Tag. Ohne Gewichte und Wiederholungen.';
+ info.after(pairLabel,pairInfo);
+ const pairOpt=pairLabel.querySelector('input');
+ const pairKey='fitinn:paare:erlaubt:'+owner;
+ try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
+ pairOpt.onchange=()=>{
+  if(!owner||owner!==SVU?.id||owner!==FW.owner||!pairOpt.isConnected||FW.demo)return;
+  status.textContent='';
+  try{
+   if(pairOpt.checked){
+    localStorage.setItem(pairKey,'1');
+    if(FW.d&&!fwPaarablage(FW.d,true)){
+     localStorage.removeItem(pairKey);throw Error();
+    }
+   }else{
+    localStorage.removeItem(pairKey);
+    localStorage.removeItem('fitinn:paare:heute:'+owner);
+   }
+  }catch{
+   pairOpt.checked=false;
+   try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
+   status.textContent='Gerätefolge konnte nicht gesichert oder gelöscht werden. Bitte erneut versuchen.';
+  }
+ };
  const opt=remember.querySelector('input');
  opt.checked=FW.wahl?.pauseMerken===true;
  opt.onchange=()=>{
@@ -921,6 +949,9 @@ function fwVorlieben(h){
  slot.querySelector('[data-aus]').onclick=()=>{
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
   try{
+   localStorage.removeItem('fitinn:paare:heute:'+owner);
+   localStorage.removeItem(pairKey);
+   sessionStorage.removeItem('fitinn:paare:tab');
    for(const kind of ['run','ath'])localStorage.removeItem('fitinn-zeit-v1:'+owner+':'+kind);
   }catch{status.textContent='Der lokale Trainingsverlauf konnte nicht gelöscht werden.';return}
   if(!fwPauseLokal('delete')||!fwMerken(owner,null)){

@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.403',v:'0.99.403',datum:'2026-12-18',titel:'Deine Gerätefolge',kurz:'Unter „Meine Begleitung“ kannst du die Reihenfolge auch nach einem Neustart behalten.',punkte:[
+    {t:'Die Wahl gilt für dieses Gerät. Offene Gewichte und Wiederholungen werden dabei nicht dauerhaft gespeichert.'}
+  ]},
   {id:'0.99.402',v:'0.99.402',datum:'2026-12-18',titel:'Gerät belegt?',kurz:'Wenn du ein Übungspaar zurückstellst, bleibt die Reihenfolge beim Neuladen im selben Tab erhalten.',punkte:[
     {t:'Offene Eingaben kannst du vor dem Speichern prüfen. Über „Zur Planfolge“ wechselst du zurück.'}
   ]},
@@ -1068,4 +1071,3 @@ const SV_PATCHES=[
   {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
    punkte:[
     {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},
-    {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},

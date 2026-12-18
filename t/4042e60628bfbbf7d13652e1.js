@@ -1047,8 +1047,9 @@ function fwSatz(){
    menu.querySelectorAll('button').forEach((btn,index)=>btn.onclick=()=>{
     if(!btn.isConnected||FW.owner!==SVU?.id||FW.d!==d||FW.zeit||h.querySelector('#fwOk').disabled)return;
     FW.reihenfolge=index?null:{owner:FW.owner,plan:d.plan.id,tag,paare:[...spaeter.filter(p=>p!==x.paar),x.paar]};
-    fwPaarablage(d,true);
+    const kept=fwPaarablage(d,true);
     fwSatz();
+    if(!kept&&h.querySelector('#fwMsg'))h.querySelector('#fwMsg').textContent='Reihenfolge nur für das laufende Training übernommen. Gerätespeicher nicht verfügbar.';
     const heading=h.querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
    });
    h.querySelector('#fwMsg').before(menu);

@@ -1,3 +1,4 @@
+    {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},
     {ic:'\u{2139}\u{FE0F}',t:'Mehr dazu',d:'An jedem Paket und jedem Baustein sitzt ein kleiner Info-Knopf mit einem ausführlichen Text. Dazu mehr Bewegung beim Überfahren und Antippen und neue Übergänge zwischen den Szenen.',r:'team'}
    ]},
   {id:'0.99.74',v:'0.99.74',datum:'2026-11-17',titel:'Kandidaten und System 5-1-2-2',kurz:'Die Liste aus der Kaderplanung-App steht jetzt im Scouting unter Kandidaten. Im Kaderplan gibt es das System 5-1-2-2.',
@@ -1596,5 +1597,3 @@ if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['traini
    ===================================================================== */
 { const _pf40=MN_VIEWS.pflege; MN_VIEWS.pflege=mnViewPflege=function(B){ if(typeof MN!=='undefined'&&MN.team!=='X')MN.team='alle'; const r=_pf40.apply(this,arguments);
   // Mannschaftsfilter weg (die Mannschaft steht oben fest), „Extern“ bleibt: dort lassen sich ausgeschiedene Spieler zurückholen
-  try{ B.querySelectorAll('.mp-f [data-mpt]').forEach(b=>{ if(b.dataset.mpt==='X')return; if(b.dataset.mpt==='alle'&&MN.team==='X'){ b.textContent=mnCtxT(); b.classList.remove('on'); return; } b.remove(); });
-    if(MN.area==='skills'){

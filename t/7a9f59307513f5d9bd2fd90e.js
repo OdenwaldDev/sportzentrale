@@ -1,3 +1,5 @@
+  try{ B.querySelectorAll('.mp-f [data-mpt]').forEach(b=>{ if(b.dataset.mpt==='X')return; if(b.dataset.mpt==='alle'&&MN.team==='X'){ b.textContent=mnCtxT(); b.classList.remove('on'); return; } b.remove(); });
+    if(MN.area==='skills'){
       B.querySelectorAll('.mp18 > p.note.small').forEach(x=>{ x.textContent=x.textContent.replace(/,?\s*„\+“ = herausragend/,''); }); }
   }catch(e){ console.warn('Massenpflege 0.38',e); }
   return r; }; }

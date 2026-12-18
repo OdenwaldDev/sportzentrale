@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.402', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.403', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.403',v:'0.99.403',datum:'2026-12-18',titel:'Deine Gerätefolge',kurz:'Unter „Meine Begleitung“ kannst du die Reihenfolge auch nach einem Neustart behalten.',punkte:[
+    {t:'Die Wahl gilt für dieses Gerät. Offene Gewichte und Wiederholungen werden dabei nicht dauerhaft gespeichert.'}
+  ]},
   {id:'0.99.402',v:'0.99.402',datum:'2026-12-18',titel:'Gerät belegt?',kurz:'Wenn du ein Übungspaar zurückstellst, bleibt die Reihenfolge beim Neuladen im selben Tab erhalten.',punkte:[
     {t:'Offene Eingaben kannst du vor dem Speichern prüfen. Über „Zur Planfolge“ wechselst du zurück.'}
   ]},
@@ -58304,23 +58307,36 @@ function fwFigurStart(box, k, preview=false){
 
 /* ---------- Reihenfolge und Empfehlung ---------- */
 // Die beiden Übungen eines Paars im Wechsel: A1, B1, A2, B2.
-// Nur die Reihenfolge im aktuellen Tab behalten, keine Messwerte oder Buchungen.
+// Im Tab, zusätzlich nur nach ausdrücklicher Gerätewahl. Keine Messwerte oder Buchungen.
 function fwPaarablage(d,save=false){
- if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return;
+ if(FW.demo||!FW.owner||FW.owner!==SVU?.id||!d?.darf||!d.plan?.id)return false;
  const key='fitinn:paare:tab',tag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
- const plan=d.plan.id,owner=FW.owner;
+ const plan=d.plan.id,owner=FW.owner,device='fitinn:paare:heute:'+owner;
  const stamp=JSON.stringify([owner,tag,plan,d.plan.saetze,d.plan.paare.map(pair=>pair.map(u=>u.k))]);
  if(!save)FW.reihenfolge=null;
+ const valid=row=>!d.einheit?.fertig&&d.plan.aktiv!==false&&row?.stamp===stamp&&Array.isArray(row.paare)&&row.paare.length>0&&
+  new Set(row.paare).size===row.paare.length&&row.paare.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length);
+ let keep=false;
+ try{keep=localStorage.getItem('fitinn:paare:erlaubt:'+owner)==='1'}catch{}
+ let row=save?{stamp,paare:FW.reihenfolge?.paare}:null;
+ function read(store,k){
+  try{const item=JSON.parse(store.getItem(k));if(valid(item))return item}catch{}
+  store.removeItem(k);return null;
+ }
+ function write(store,k){
+  if(valid(row))store.setItem(k,JSON.stringify(row));else store.removeItem(k);
+ }
+ let ok=true;
  try{
-  const row=save?{stamp,paare:FW.reihenfolge?.paare}:JSON.parse(sessionStorage.getItem(key));
-  const order=row?.paare;
-  if(d.einheit?.fertig||row?.stamp!==stamp||!Array.isArray(order)||!order.length||
-     new Set(order).size!==order.length||!order.every(n=>Number.isInteger(n)&&n>=0&&n<d.plan.paare.length)){
-    sessionStorage.removeItem(key);return;
+  if(keep){
+   if(save)write(localStorage,device);else row=read(localStorage,device);
   }
-  if(save)sessionStorage.setItem(key,JSON.stringify(row));
-  else FW.reihenfolge={owner,plan,tag,paare:order};
- }catch{try{sessionStorage.removeItem(key)}catch{}}
+ }catch{ok=false}
+ try{
+  if(save||keep&&ok)write(sessionStorage,key);else row=read(sessionStorage,key);
+ }catch{if(!keep)ok=false}
+ if(!save&&valid(row))FW.reihenfolge={owner,plan,tag,paare:row.paare};
+ return ok;
 }
 function fwReihenfolge(d){
  const r=FW.reihenfolge;
@@ -60629,8 +60645,9 @@ function fwSatz(){
    menu.querySelectorAll('button').forEach((btn,index)=>btn.onclick=()=>{
     if(!btn.isConnected||FW.owner!==SVU?.id||FW.d!==d||FW.zeit||h.querySelector('#fwOk').disabled)return;
     FW.reihenfolge=index?null:{owner:FW.owner,plan:d.plan.id,tag,paare:[...spaeter.filter(p=>p!==x.paar),x.paar]};
-    fwPaarablage(d,true);
+    const kept=fwPaarablage(d,true);
     fwSatz();
+    if(!kept&&h.querySelector('#fwMsg'))h.querySelector('#fwMsg').textContent='Reihenfolge nur für das laufende Training übernommen. Gerätespeicher nicht verfügbar.';
     const heading=h.querySelector('h2');heading.tabIndex=-1;heading.focus({preventScroll:true});
    });
    h.querySelector('#fwMsg').before(menu);
@@ -61085,6 +61102,7 @@ async function fwAbendWahl(box,e){
   await wahl(null);
 }
 function fwErgebnis(){
+ if(FW.d?.einheit?.fertig)fwPaarablage(FW.d);
   fwPauseLokal('end',FW.d);
   FW.restzeit=null;
   FW.letzter=null;FW.schwer=null;FW.pausenwahl=null;
@@ -61907,6 +61925,33 @@ function fwVorlieben(h){
  slot.querySelector('[data-aus]').after(status);
  info.textContent='Auf diesem Gerät bleiben Satz-ID, Tag und Pausenende. Bei verschobenen Übungen auch Plan-ID und Reihenfolge. Beim nächsten Öffnen wird eine abgelaufene Pause gelöscht.';
  slot.querySelector('[data-aus]').before(remember,info);
+ const pairLabel=document.createElement('label'),pairInfo=document.createElement('small');
+ pairLabel.className='fw-pause-speichern';
+ pairLabel.innerHTML='<input type="checkbox" data-geraete-speichern> Gerätefolge nach Neustart behalten';
+ pairInfo.textContent='Auf diesem Gerät bleiben Plan, Tag und verschobene Paare bis zum Abschluss oder nächsten Öffnen an einem anderen Tag. Ohne Gewichte und Wiederholungen.';
+ info.after(pairLabel,pairInfo);
+ const pairOpt=pairLabel.querySelector('input');
+ const pairKey='fitinn:paare:erlaubt:'+owner;
+ try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
+ pairOpt.onchange=()=>{
+  if(!owner||owner!==SVU?.id||owner!==FW.owner||!pairOpt.isConnected||FW.demo)return;
+  status.textContent='';
+  try{
+   if(pairOpt.checked){
+    localStorage.setItem(pairKey,'1');
+    if(FW.d&&!fwPaarablage(FW.d,true)){
+     localStorage.removeItem(pairKey);throw Error();
+    }
+   }else{
+    localStorage.removeItem(pairKey);
+    localStorage.removeItem('fitinn:paare:heute:'+owner);
+   }
+  }catch{
+   pairOpt.checked=false;
+   try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
+   status.textContent='Gerätefolge konnte nicht gesichert oder gelöscht werden. Bitte erneut versuchen.';
+  }
+ };
  const opt=remember.querySelector('input');
  opt.checked=FW.wahl?.pauseMerken===true;
  opt.onchange=()=>{
@@ -61955,6 +62000,9 @@ function fwVorlieben(h){
  slot.querySelector('[data-aus]').onclick=()=>{
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
   try{
+   localStorage.removeItem('fitinn:paare:heute:'+owner);
+   localStorage.removeItem(pairKey);
+   sessionStorage.removeItem('fitinn:paare:tab');
    for(const kind of ['run','ath'])localStorage.removeItem('fitinn-zeit-v1:'+owner+':'+kind);
   }catch{status.textContent='Der lokale Trainingsverlauf konnte nicht gelöscht werden.';return}
   if(!fwPauseLokal('delete')||!fwMerken(owner,null)){
