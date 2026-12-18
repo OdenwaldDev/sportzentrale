@@ -26,7 +26,7 @@ function kalItemHtml(i){
   const c=kalFarbe(i), tag=i.k==='spiel'?kalTeamName(i.m):i.k==='event'?(KAL_EART[i.a]||KAL_EART.sonstiges)[1]:'Geburtstag';
   let body='';
   if(i.k==='spiel'){
-    body=kalSpielZeile(i)+`<div class="kal-meta">${[i.z?i.z+' Uhr':'',i.liga,i.heim===true?'Heimspiel':i.heim===false?'Auswärts':''].filter(Boolean).map(svEsc).join(' · ')}</div>`;
+    body=kalSpielZeile(i)+`<div class="kal-meta">${[i.z?'Anpfiff '+i.z+' Uhr':'',i.liga,i.heim===true?'Heimspiel':i.heim===false?'Auswärts':''].filter(Boolean).map(svEsc).join(' · ')}</div>`;
   }else if(i.k==='event'){
     const e=KAL_EART[i.a]||KAL_EART.sonstiges;
     body=`<div class="kal-ev"><span class="kal-emo">${e[0]}</span><b>${svEsc(i.t)}</b></div>
@@ -116,7 +116,7 @@ function kalDetail(id){
     kopf=`<div class="kal-dh" style="--c:${c}"><span class="kal-tag">Geburtstag</span></div><h2 class="kal-dt">🎂 ${svEsc(i.t)}</h2>`;
     info=`<div class="kal-info"><div>${SVI('cal')}<span>${svEsc(kalLang(i.d))} · wird ${svEsc(i.alter)}</span></div></div>`;
   }
-  const M=svModal(`<div class="kal-det">${kopf}${info}
+  const M=svModal(`<div class="kal-det" data-art="${i.k==='spiel'?'spiel':'termin'}">${kopf}${info}
     <div class="btnrow kal-akt">${i.k!=='geb'?`<button class="btn" id="kalShare" type="button">${SVI('share')} Teilen</button>`:''}<button class="btn ghost" id="kalIcs" type="button">${SVI('cal')} In den Kalender</button>
       ${i.k==='event'&&KAL.flags.helfer&&vorbei&&i.hz_offen?`<button class="btn ghost" id="kalBest" type="button">${SVI('check')} Zugesagte als geholfen</button>`:''}
       ${i.k==='event'&&i.ed?`<button class="btn ghost" id="kalEd" type="button">Bearbeiten</button>`:''}</div></div>`);

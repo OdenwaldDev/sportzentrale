@@ -180,7 +180,7 @@ if(typeof kalRender === 'function'){ const _kr153 = kalRender; kalRender = funct
       const leer = P.querySelector('#kalBody .empty'); if(leer) leer.textContent = 'In den nächsten 14 Tagen steht für dich nichts an.';
       const kn = P.querySelector('.kal-leer'); if(kn) kn.remove();
       if(!P.querySelector('.min-kalkopf')){ const p = document.createElement('p'); p.className = 'note min-kalkopf'; p.style.margin = '0 0 12px';
-        p.textContent = 'Deine Termine der nächsten 14 Tage und dein nächstes Spiel. Tippe auf einen Termin, um zu- oder abzusagen.'; P.insertBefore(p, P.firstChild); } } }catch(e){ console.warn('Termine 0.99.240', e); }
+        p.innerHTML = '<strong>Deine Termine</strong><span>Die nächsten 14 Tage und dein nächstes Spiel</span>'; P.insertBefore(p, P.firstChild); } } }catch(e){ console.warn('Termine 0.99.240', e); }
   return r; }; }
 if(typeof kalLoad === 'function'){ const _kl153 = kalLoad; kalLoad = async function(){ const fragen = svMinimal() ? min153Fragen() : null;
   const r = await _kl153.apply(this, arguments);
