@@ -1431,7 +1431,7 @@ function svzZeit(t){ try{ return new Date(t).toLocaleString('de-DE',{weekday:'sh
 function svzSpieler(id,txt){ const p=typeof trP==='function'&&trP(id); if(!p)return '';
   return `<div class="tra l-info svz-sp" data-svzp="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div class="tra-b"><b>${svEsc(p.name)}</b><span>${svEsc(txt||[p.pos,p.club].filter(Boolean).join(' · '))}</span></div><button class="btn sm ghost" type="button">Profil</button></div>`; }
 async function svzInhalt(m){ const d=m.data||{};
-  if(d.typ==='spielerfoto')return {h:'<div data-svzfoto></div>'};
+  if(d.typ==='spielerfoto')return {h:''};
   let h='', knopf='', ohneText=false;
   if(m.art==='radar'&&Array.isArray(d.radar)&&d.radar.length){
     let R=[]; try{ const {data}=await SVB.sb.from('radar').select('id,key,stand,typ,lvl,player_id,club_key,titel,detail,data,created_at').in('id',d.radar.slice(0,60)); R=data||[]; }catch(e){}
@@ -1458,17 +1458,35 @@ async function svMeldungZeigen(ids){
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>
-      ${m.text&&!x.ohneText?`<p class="svz-text">${svEsc(m.text)}</p>`:''}${x.h}${x.knopf?`<div class="btnrow">${x.knopf}</div>`:''}</section>`); }
+      ${m.text&&!x.ohneText?`<p class="svz-text">${svEsc(m.text)}</p>`:''}${m.data?.typ==='spielerfoto'?'<div data-svzfoto><div class="hz-photo"><button type="button" class="btn" data-foto-direkt>Profilbild hinzufügen</button></div><div role="status"></div></div>':x.h}${x.knopf?`<div class="btnrow">${x.knopf}</div>`:''}</section>`); }
   SVZ.offen=ids.join(',');
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
   const W=document.querySelector('#modal .svz'); if(W){
-    const fotoplatz=W.querySelector('[data-svzfoto]');
-    if(fotoplatz&&typeof hzFoto==='function'&&SVU?.id&&!SVU.jugend_spieler){
-      hzFoto(fotoplatz,SVU.id,true).then(()=>{
-        if(fotoplatz.isConnected&&!fotoplatz.querySelector('button,img'))fotoplatz.textContent='Foto gerade nicht verfügbar. Bitte öffne die Nachricht später erneut.';
-      });
-    }
+    W.querySelectorAll('[data-svzfoto]').forEach(slot=>{
+      const btn=slot.querySelector('[data-foto-direkt]'),status=slot.querySelector('[role=status]'),uid=SVU?.id;
+      btn.onclick=async()=>{
+        if(!uid||uid!==SVU?.id||SVU.jugend_spieler||!slot.isConnected)return;
+        if(typeof hzFoto!=='function'){if(typeof svAccount==='function')svAccount();return}
+        btn.disabled=true;status.textContent='Foto wird geladen …';
+        const host=document.createElement('div');slot.append(host);
+        let timer;
+        try{
+          await Promise.race([hzFoto(host,uid,true),new Promise((_,reject)=>{timer=setTimeout(reject,9000)})]);
+          if(!slot.isConnected||uid!==SVU?.id)return;
+          const add=host.querySelector('.hz-photo>button');
+          if(host.querySelector('img')){status.textContent='Dein Profilbild ist schon gespeichert.';btn.remove();return}
+          if(!add)throw Error();
+          add.classList.add('btn');add.type='button';add.textContent='Profilbild hinzufügen';
+          add.click();
+          if(!host.querySelector('dialog[open]'))throw Error();
+          btn.remove();status.textContent='';
+        }catch{
+          host.remove();btn.disabled=false;btn.textContent='Erneut versuchen';
+          status.textContent='Foto konnte nicht geladen werden. Du findest den Upload auch unter Mein Konto.';
+        }finally{clearTimeout(timer)}
+      };
+    });
     W.querySelectorAll('[data-svp],[data-svzp]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const id=x.dataset.svp||x.dataset.svzp; closeOverlay(); setTimeout(()=>openModal(id),60); });
     W.querySelectorAll('[data-svzgo]').forEach(b=>b.onclick=()=>{ closeOverlay(); const t=b.dataset.svzgo; if(t==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(t); });
     W.querySelectorAll('[data-svzspiel]').forEach(b=>b.onclick=async()=>{

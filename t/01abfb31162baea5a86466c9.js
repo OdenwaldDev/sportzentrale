@@ -1,3 +1,4 @@
+    {ic:'\u{1F3DF}\u{FE0F}',t:'Die Firma sieht sich selbst',d:'Hat eine Präsentation ein Logo, steht es in der Präsentation zum Durchklicken an der Bande, auf dem Trikot und an der Partnerwand, nicht mehr nur der Name als Schrift.',r:'team'},
     {ic:'\u{1F170}\u{FE0F}',t:'Logo links, Schriftzug rechts',d:'Trägt ein Logo den Namen der Firma nicht selbst, steht der Schriftzug rechts daneben, auch in der Station mit der Bande am Spielfeldrand.',r:'team'}
    ]},
   {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
@@ -1584,5 +1585,3 @@ async function sv40Analyse(box,g){
   const kopf=box.querySelector('.sv40-ga-h'); if(kopf&&!box.closest('#modal')){ kopf.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost sm" data-sv40ganz>Ganze Analyse öffnen →</button>'); kopf.querySelector('[data-sv40ganz]').onclick=()=>sv40ZurAnalyse(g); }
   if(typeof gcLoad!=='function'){ ana.innerHTML=''; return; }
   const [Do,Dw]=await Promise.all([gcLoad(sub,G.key),gcLoad(sub,own)]);
-  if(!ana.isConnected||box.dataset.g!==g.d)return;
-  if(!Do||!Do.spiele||!Do.spiele.length){ ana.innerHTML=`<div class="card"><div class="note">Für ${sv40E(G.name)} sind noch keine Spielberichte da. Sie kommen nach dem nächsten Abruf (sonntags abends, montags, dienstags und donnerstags früh).</div></div>`; return; }

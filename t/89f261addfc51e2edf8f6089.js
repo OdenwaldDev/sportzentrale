@@ -550,6 +550,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.434',v:'0.99.434',datum:'2026-12-18',titel:'Profilbild',kurz:'Die Fotoeinladung zeigt den Upload direkt an.',punkte:['Öffne die vorhandene Nachricht und tippe auf Profilbild hinzufügen.']},
+  {id:'0.99.433',v:'0.99.433',datum:'2026-12-18',titel:'Profilbild',kurz:'Du kannst ein Foto direkt aus der Einladung auswählen.',punkte:['Das Hochladen ist freiwillig.']},
   {id:'0.99.432',v:'0.99.432',datum:'2026-12-18',titel:'Wer ist online?',kurz:'Du kannst dein Kontofoto für die Online-Liste freigeben.',punkte:['Öffne dafür Mein Konto. Die bisherigen Teamrechte für Spielerfotos bleiben bestehen.']},
   {id:'0.99.431',v:'0.99.431',datum:'2026-12-18',titel:'Hilfe für die erste Schicht',kurz:'Die Zeltkasse erklärt, wie du einen Verkauf buchst.',punkte:['Öffne „Anleitung für den Verkauf“ beim Schichtstart oder im Schichtmenü. Unter „Häufige Fragen“ findest du Hilfe zu Scanliste, Rückgeld, PayPal und Korrekturen.']},
   {id:'0.99.430',v:'0.99.430',datum:'2026-12-18',titel:'Kontofoto',kurz:'Unter Mein Konto kannst du ein Foto ergänzen.',punkte:['Vor dem Speichern siehst du, wer das Bild sehen kann.']},
@@ -1078,4 +1080,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F58A}\u{FE0F}',t:'Vorstand unterschreibt auf Papier',d:'Unter Partner, Verträge: die Fassung der Firma drucken, vom Vorstand unterschreiben lassen, Scan hochladen und eintragen, wer wann unterschrieben hat. Damit ist der Vertrag geschlossen.',r:'team'},
     {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt die Fassung an die Firma',d:'Nach dem Abschluss fragt die App, ob die Firma den Scan mit beiden Unterschriften per Mail bekommen soll. Von selbst geht nichts raus.',r:'team'},
-    {ic:'\u{1F3DF}\u{FE0F}',t:'Die Firma sieht sich selbst',d:'Hat eine Präsentation ein Logo, steht es in der Präsentation zum Durchklicken an der Bande, auf dem Trikot und an der Partnerwand, nicht mehr nur der Name als Schrift.',r:'team'},

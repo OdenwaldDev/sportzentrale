@@ -369,7 +369,7 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 async function hzFoto(row,uid,onboarding=false){
-  if(typeof SVB==='undefined'||!SVB?.sb||typeof scSquare!=='function')return;
+  if(typeof SVB==='undefined'||!SVB?.sb)return;
   const valid=()=>!window.__svbcOut&&row.isConnected&&SVU?.id===uid&&(onboarding||HZ.bereichUid===uid);
   const key='sv-foto-spaeter:'+uid;
   const target=document.createElement('div');target.className='hz-photo';row.append(target);
