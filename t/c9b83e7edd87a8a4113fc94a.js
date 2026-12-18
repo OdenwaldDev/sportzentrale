@@ -1,3 +1,9 @@
+  setTimeout(()=>{ const n=root.querySelector(`.sbskchip[data-sk="${k}"].v2`); if(n)n.click(); },0); },true);
+
+/* =====================================================================
+   7. Eine Skala: Eye-Test mal zehn = Spielstärke = MScore
+   Kreisliga D 25 · C 40 · B 55 · A 70 · Kreisoberliga 85 · Gruppenliga 100
+   ===================================================================== */
 const SV40_K=1.6;   // alte Abstände (rund 9 Punkte je Liga) auf die neuen 15 Punkte je Liga
 const SV40_MAX=125; // 100 = Stammspieler Gruppenliga (Eye-Test 10); wer darüber liegt, bleibt unterscheidbar
 Object.assign(SV94_NIVEAU,{HL:115,VL:108,GL:100,KOL:85,A:70,B:55,C:40,D:25});
