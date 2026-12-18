@@ -627,6 +627,34 @@ function fwFigurStart(box, k, preview=false){
           b.onclick=()=>display(i);
           group.append(b);
         });
+        stage.style.setProperty('--fw-pair-width',(62*bild.naturalWidth/bild.naturalHeight)+'svh');
+        // Swipe through the same buttons as a tap. Keep vertical scrolling and pinch zoom native.
+        let swipe=null;
+        const changePhase=dir=>{
+          const options=[...group.children],from=options.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+          const to=from<=0?(dir>0?1:options.length-1):from+dir;
+          if(to>0&&to<options.length)options[to].click();
+        };
+        stage.addEventListener('pointerdown',e=>{
+          swipe=null;
+          if(e.pointerType==='mouse'||!e.isPrimary||e.button!==0)return;
+          swipe={id:e.pointerId,x:e.clientX,y:e.clientY};
+        });
+        stage.addEventListener('pointercancel',()=>{swipe=null});
+        stage.addEventListener('pointerup',e=>{
+          const start=swipe;swipe=null;
+          if(!start||start.id!==e.pointerId)return;
+          const dx=e.clientX-start.x,dy=e.clientY-start.y;
+          if(Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.6)changePhase(dx<0?1:-1);
+        });
+        dialog.addEventListener('keydown',e=>{
+          if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+          e.preventDefault();changePhase(e.key==='ArrowRight'?1:-1);
+        });
+        const alignPhase=()=>{stage.scrollLeft=stage.dataset.pos==='2'?stage.scrollWidth:0};
+        const resize=typeof ResizeObserver==='function'?new ResizeObserver(alignPhase):null;
+        resize?.observe(stage);
+        dialog.addEventListener('close',()=>resize?.disconnect(),{once:true});
         dialog.append(group);
         if(k==='burpee_boden'||k==='burpee_box'){
           stage.classList.add('fw-burpee');
@@ -695,7 +723,7 @@ function fwFigurStart(box, k, preview=false){
             front.onload=()=>{
               if(!dialog.isConnected||front.naturalWidth<1.9*front.naturalHeight)return;
               front.hidden=true;front.alt='Ausfallschritte von vorn, rechts und links aus Sicht des Athleten';
-              detail.alt='Stand und Ausfallschritt von der Seite';
+              if(!Number(stage.dataset.pos))detail.alt='Stand und Ausfallschritt von der Seite';
               stage.append(front);
               const angle=document.createElement('div'),controls=dialog.querySelector('.sv-bildfolge');
               angle.className='fw-views fw-winkel';angle.setAttribute('role','group');angle.setAttribute('aria-label','Blickwinkel');
@@ -710,7 +738,7 @@ function fwFigurStart(box, k, preview=false){
                   [...angle.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
                   group.children[1].textContent=j?'Rechts vorn':phases[0];
                   group.children[2].textContent=j?'Links vorn':phases[1];
-                  display(0);
+                  display(0);stop();
                 };
               });
               stage.before(angle);group.after(hint);

@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.380',v:'0.99.380',datum:'2026-12-18',titel:'Bewegungen in deinem Tempo',kurz:'Wische im großen Übungsbild zur nächsten oder vorherigen Position.',punkte:[
+    {t:'Die Bildfolge setzt bei deiner ausgewählten Position fort. Am Rechner funktionieren auch die Pfeiltasten.',r:'team'}
+  ]},
   {id:'0.99.379',v:'0.99.379',datum:'2026-12-18',titel:'Direktpässe an der Wand',kurz:'In Woche 42 siehst du alle fünf Pässe und den Fußwechsel.',punkte:[
     {t:'Bei Einwürfen startet der Ball jetzt in Kopfhöhe. Der erste Bodenkontakt liegt in Stufe drei vor dem Ziel.',r:'team'}
   ]},

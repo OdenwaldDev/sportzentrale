@@ -784,9 +784,11 @@ function svBildfolge(host,show,manual,count=2){
  controls.className='sv-bildfolge';
  play.type=tempo.type='button';
  let timer=null,delay=1700,phase=0,watch=null;
+ const currentPhase=()=>manual.classList.contains('fw-views')?
+  [...manual.children].findIndex(b=>b.getAttribute('aria-pressed')==='true')-1:-1;
  function stop(){
   clearInterval(timer);timer=null;
-  play.textContent='Bildfolge starten';
+  play.textContent=currentPhase()>=0?'Fortsetzen':'Bildfolge starten';
   watch?.disconnect();watch=null;
   document.removeEventListener('visibilitychange',stop);
   motion.removeEventListener('change',stop);
@@ -800,7 +802,7 @@ function svBildfolge(host,show,manual,count=2){
  function tick(){if(visibility()){phase=(phase+1)%count;show(phase)}}
  function start(){
   if(!visibility())return;
-  phase=0;show(phase);play.textContent='Anhalten';
+  phase=Math.max(0,currentPhase());show(phase);play.textContent='Anhalten';
   timer=setInterval(tick,delay);
   document.addEventListener('visibilitychange',stop);
   motion.addEventListener('change',stop);
