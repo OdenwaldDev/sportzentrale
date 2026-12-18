@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.391', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.392', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.392',v:'0.99.392',datum:'2026-12-18',titel:'Aktivenergie beim Krafttraining',kurz:'Die App zeigt Kalorien nur an, wenn Start und Ende der Abfrage zum Training passen.',punkte:[
+    {t:'Fehlt die Zeitangabe, kannst du nach der Synchronisierung erneut nachsehen.'}
+  ]},
   {id:'0.99.391',v:'0.99.391',datum:'2026-12-18',titel:'Zielwurf und Ballführung',kurz:'Im Technikjahr zeigen dir Woche 5 und 29 den Ballweg für alle drei Stufen.',punkte:[
     {t:'Sieh dir den Rücksprung beim Zielwurf an oder halte den Ball Schritt für Schritt an jeder Marke an.'}
   ]},
@@ -61006,8 +61009,8 @@ function fwAktivenergie(h){
       try{
         const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'energy',fromMs:String(start),toMs:String(end)}));
         if(!valid(id))return;
-        if((r?.fromMs!=null||r?.toMs!=null)&&(r.fromMs!==String(start)||r.toMs!==String(end))){
-          energy.textContent='Zeitraum passt nicht zum Training. Messwert verworfen.';return;
+        if((r?.kcal!=null||r?.fromMs!=null||r?.toMs!=null)&&(r.fromMs!==String(start)||r.toMs!==String(end))){
+          energy.textContent='Trainingszeit nicht bestätigt. Messwert verworfen. Synchronisiere deine Uhr und versuche es erneut.';return;
         }
         shown=Number.isFinite(r?.kcal)&&r.kcal>0;
         if(shown)expiry=setTimeout(()=>{if(seq===id)energy.fwAusblenden()},60000);

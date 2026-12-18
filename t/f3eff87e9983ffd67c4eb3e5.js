@@ -1,3 +1,4 @@
+    {ic:'\u{1F50A}',t:'Präsentation und App-Einstieg mit Ton',d:'Die Reise für Partner hat Klänge beim Tippen und Wischen und Musik, abschaltbar oben rechts. Die Seite zum Einstieg in die App beginnt mit einem kurzen Vorspann.',r:'team'}
    ]},
   {id:'0.99.69',v:'0.99.69',datum:'2026-11-17',titel:'Menü aufgeräumt',kurz:'Der Bereich „Spieltag“ ist aus dem Menü. Das Spieltagsstudio steht jetzt unter Kommunikation.',
    punkte:[
@@ -1601,6 +1602,3 @@ document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closes
 const SV40_K=1.6;   // alte Abstände (rund 9 Punkte je Liga) auf die neuen 15 Punkte je Liga
 const SV40_MAX=125; // 100 = Stammspieler Gruppenliga (Eye-Test 10); wer darüber liegt, bleibt unterscheidbar
 Object.assign(SV94_NIVEAU,{HL:115,VL:108,GL:100,KOL:85,A:70,B:55,C:40,D:25});
-Object.assign(SV4_LVL,{GL:100,KOL:85,A:70,B:55,C:40,D:25});
-SV94_WMAP.splice(0,SV94_WMAP.length,[0.3,15],[0.42,25],[0.6,40],[0.78,55],[1,70],[1.25,85],[1.55,100]);
-{ const _ra40=sv94Rate; sv94Rate=function(){ return _ra40.apply(this,arguments)*SV40_K; }; }

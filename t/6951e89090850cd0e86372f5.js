@@ -1,3 +1,6 @@
+Object.assign(SV4_LVL,{GL:100,KOL:85,A:70,B:55,C:40,D:25});
+SV94_WMAP.splice(0,SV94_WMAP.length,[0.3,15],[0.42,25],[0.6,40],[0.78,55],[1,70],[1.25,85],[1.55,100]);
+{ const _ra40=sv94Rate; sv94Rate=function(){ return _ra40.apply(this,arguments)*SV40_K; }; }
 sv94Pot=function(wert,age,pos){ if(age==null)return null; let s=0; for(let a=age;a<27;a++)s+=Math.max(0,sv94Rate(a,pos)); return Math.round(Math.min(SV40_MAX,wert+s*0.8)*10)/10; };
 tierColor=function(t){ return t>=85?'#b39df7':t>=70?'#2fd27a':t>=55?'#ffd60a':'#ff6b6b'; };
 tierName=function(t){ return t>=85?'Elite':t>=70?'Gut':t>=55?'Mittel':'Schwach'; };

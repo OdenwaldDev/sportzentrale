@@ -179,8 +179,8 @@ function fwAktivenergie(h){
       try{
         const r=await fwGeraeteLesen(uid,()=>valid(id),()=>api.fitnessWeek({account:uid,metric:'energy',fromMs:String(start),toMs:String(end)}));
         if(!valid(id))return;
-        if((r?.fromMs!=null||r?.toMs!=null)&&(r.fromMs!==String(start)||r.toMs!==String(end))){
-          energy.textContent='Zeitraum passt nicht zum Training. Messwert verworfen.';return;
+        if((r?.kcal!=null||r?.fromMs!=null||r?.toMs!=null)&&(r.fromMs!==String(start)||r.toMs!==String(end))){
+          energy.textContent='Trainingszeit nicht bestätigt. Messwert verworfen. Synchronisiere deine Uhr und versuche es erneut.';return;
         }
         shown=Number.isFinite(r?.kcal)&&r.kcal>0;
         if(shown)expiry=setTimeout(()=>{if(seq===id)energy.fwAusblenden()},60000);
