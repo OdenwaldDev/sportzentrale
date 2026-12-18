@@ -96,15 +96,15 @@ function min153StartKarte(){
   if(!k){ k = document.createElement('section'); k.id = 'minStart'; k.className = 'card'; k.setAttribute('aria-label', 'Gerade steht nichts an'); home.appendChild(k); }
   const etwas = HZ_SICHT.spielermin.a.some(id=>id!=='p696entry'&&id!=='fiHome'&&min153Sichtbar(id));
   const mitTeam = typeof mt100Darf === 'function' && mt100Darf();
-  k.setAttribute('aria-label', etwas ? 'Meine Mannschaft' : 'Gerade steht nichts an');
-  k.hidden = etwas && !mitTeam;
-  if(k.hidden) return;
   const n = min153Liste().filter(i => (i.bis || i.d) >= kalHeute())[0];
+  k.hidden = etwas && !mitTeam && !n;
+  if(k.hidden)return;
+  k.setAttribute('aria-label','Deine Termine und dein Team');
   const wann = i => [kalRel(i.d) || kalLang(i.d), i.z ? i.z + ' Uhr' : ''].filter(Boolean).join(' · ');
   const was = i => i.k === 'spiel' ? (i.heim === false ? 'Bei ' : 'Gegen ') + (i.gegner || 'Gegner offen') : (i.t || 'Termin');
-  let html = etwas ? '' : `<h3>Gerade steht nichts an.</h3>${n ? `<p class="note">Dein nächster Termin:</p><button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><b>${min153E(was(n))}</b><small>${min153E(wann(n))}</small></span>${SVI('chev')}</button>`
-    : (KAL.loaded ? '<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>' : '<p class="note">Deine Termine werden geladen …</p>')}`;
-  if(mitTeam) html += '<button type="button" class="btn ghost" data-min-team>Meine Mannschaft</button>';
+  let html=n?`<button type="button" class="min-naechst" data-min-kid="${min153E(n.id)}"><span><small>${n.k==='spiel'?'Nächstes Spiel':'Nächster Termin'}</small><b>${min153E(was(n))}</b><time>${min153E(wann(n))}</time></span></button>`:
+    etwas?'':(KAL.loaded?'<p class="note">In den nächsten 14 Tagen hast du keinen Termin.</p>':'<p class="note">Deine Termine werden geladen …</p>');
+  if(mitTeam)html+='<button type="button" class="btn ghost" data-min-team>Mein Team</button>';
   if(k.dataset.h !== html){
     k.dataset.h = html; k.innerHTML = html;
     const b = k.querySelector('[data-min-kid]'); if(b) b.onclick = () => kalDetail(b.dataset.minKid);

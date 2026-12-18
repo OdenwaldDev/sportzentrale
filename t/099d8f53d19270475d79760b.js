@@ -15,7 +15,9 @@ function hzWerteBeispiel(){
  connect.type='button';connect.textContent='Jetzt verbinden';connect.className='hz-connect';
  card.querySelector('aside').append(connect);
  const info=document.createElement('small');info.hidden=true;
- info.textContent='Öffne Gesundheit in der aktuellen SV/BSC-App auf deinem Handy. Dort kannst du Apple Health oder Health Connect freigeben. In der Superview sind nur Beispiele sichtbar.';
+ const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
+ connect.setAttribute('aria-expanded','false');
+ info.textContent=mobile?'Du nutzt die Webversion. Auch vom Startbildschirm aus kann sie keine Gesundheitsdaten lesen. Öffne die installierte SVBSC-App mit Gerätezugriff und wähle Gesundheit.':'Die Webversion hat keinen Zugriff auf Apple Health oder Health Connect. Dafür brauchst du die installierte SVBSC-App mit Gerätezugriff.';
  connect.onclick=()=>{info.hidden=!info.hidden;connect.setAttribute('aria-expanded',String(!info.hidden))};
  card.append(info);
  return card;
@@ -206,12 +208,9 @@ function hzBereiche(home,hello,plan){
     const label='Athletik · '+fiTerminZeit(kurs.beginn)+' Uhr · '+(kurs.dabei?'Bestätigen':'Antworten');
     if(invite.textContent!==label)invite.textContent=label;
   }else invite?.remove();
-  let preview=row.querySelector(':scope > .hz-muster');
-  if(view?.on&&player&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
-    if(!preview)row.querySelector('.hz-switch').after(hzWerteBeispiel());
-  }else preview?.remove();
+  // Die Superview zeigt den Plan als Vorschau. Gerätezugriff bleibt kontogebunden.
   const day=row.querySelector('.hz-form');
-  if(player&&!view&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
+  if((player||view?.ready&&view.uid===uid)&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
     if(!day)row.querySelector('.hz-switch').after(hzTagesform(home,uid));
   }else if(day){day.clearDay();day.remove()}
   if((player||view)&&!SVU.jugend_spieler){

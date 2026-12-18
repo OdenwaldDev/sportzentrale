@@ -494,7 +494,7 @@ try{ if(!E5_ROLLEN.some(x => x[0] === 'spieler')) E5_ROLLEN.push(['spieler', 'Sp
 
 /* ---------- Startseite und Tab-Leiste je Rolle ---------- */
 try{
-  HT_ZIEL.meinteam = ['meinteam', 'users', 'Meine Mannschaft', '#2563eb']; HT_TEXT.meinteam = 'Kader, Spiele, Tabelle';
+  HT_ZIEL.meinteam = ['meinteam', 'users', 'Mein Team', '#2563eb']; HT_TEXT.meinteam = 'Kader, Spiele, Tabelle';
   HT_ROLLE.spieler = { h:'Für dich', z:['spielerkonto', 'meinteam', 'kalender'] };
   HT_ROLLE.helfer = { h:'Für dich', z:['kalender'] };
   SV_TABBAR.spieler = ['home', 'kalender', 'meinteam', 'spielerkonto'];
@@ -580,9 +580,9 @@ function mt100Hinweise(panel){
 }
 function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const d = MT100.d;
   if(!d){ P.innerHTML = '<div class="mt-wrap"><div class="card">Lädt …</div></div>'; return; }
-  if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
+  if(!d.ok){ P.innerHTML = `<div class="mt-wrap"><div class="card"><h3>Mein Team</h3><p class="note">${d.grund === 'kein_spieler' ? 'Dein Konto ist noch keinem Spieler zugeordnet. Das macht die Abteilungsleitung, danach siehst du hier deine Mannschaft.'
       : d.grund === 'keine_mannschaft' ? 'Du stehst gerade in keiner Mannschaft. Sprich die Abteilungsleitung an, wenn das nicht stimmt.' : 'Die Mannschaft lässt sich gerade nicht laden. Bitte später nochmal.'}</p></div></div>`; return; }
-  const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Meine Mannschaft';
+  const name = {'1':'1. Mannschaft','2':'2. Mannschaft',soma:'SOMA'}[d.team] || 'Mein Team';
   const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
@@ -606,7 +606,7 @@ async function mt100Oeffnen(){ mt100Render(); await mt100Laden(true); if(typeof 
 
 try{ SVR_TAB.meinteam = null; }catch(e){}
 SV_TBL.meinteam = ['users', 'Mannschaft'];
-Object.assign(SV_PAGES, { meinteam:['Meine Mannschaft', 'Kader, nächste Spiele, Ergebnisse und Tabelle'] });
+Object.assign(SV_PAGES, { meinteam:['Mein Team', 'Kader, nächste Spiele, Ergebnisse und Tabelle'] });
 // Spieler und Helfer: nur was zu ihrer Rolle gehört. Ein Bereich darüber hinaus erscheint nur, wenn die Leitung ihn dieser Person ausdrücklich gegeben hat.
 const MT100_TABS = { spieler:['home', 'kalender', 'meinteam', 'spielerkonto'], helfer:['home', 'kalender'] };
 { const _ta100 = svTabAllowed; svTabAllowed = function(t){ const r = svRole(), L = MT100_TABS[r];
@@ -614,7 +614,7 @@ const MT100_TABS = { spieler:['home', 'kalender', 'meinteam', 'spielerkonto'], h
     if(L && !L.includes(t)){ let dazu = false; try{ dazu = typeof svDarf === 'function' && svDarf(t) === true; }catch(e){} if(!dazu) return false; }
     return _ta100.apply(this, arguments); }; }
 { const _gt100 = goTab; goTab = function(tab){ if(tab === 'meinteam') mt100Panel(); const war = svCurTab(); const r = _gt100.apply(this, arguments);
-    try{ if(svCurTab() === 'meinteam' && war !== 'meinteam') mt100Oeffnen(); }catch(e){ console.warn('Meine Mannschaft', e); } return r; }; }
+    try{ if(svCurTab() === 'meinteam' && war !== 'meinteam') mt100Oeffnen(); }catch(e){ console.warn('Mein Team', e); } return r; }; }
 
 /* ---------- Spielerkonto: Siege mit Einsatz und Hinweis auf vorläufige Beträge ---------- */
 async function sk100Laden(){ try{ const { data, error } = await SVB.sb.rpc('sk_zusatz'); if(error) throw error; MT100.zusatz = data || null; }catch(e){ MT100.zusatz = MT100.zusatz || null; } return MT100.zusatz; }

@@ -604,7 +604,7 @@ function hzTagesform(home,uid){
   question.textContent=faces.hidden?'Oh je, was ist los?':'Wie geht’s dir heute?';
   pass.textContent=faces.hidden?'Ohne Angabe weiter':'Überspringen';
  };
- screen(HZ.checkedToday===key?'menü':'start');
+ screen(HZ.view?.ready||HZ.checkedToday===key?'menü':'start');
  check.onclick=()=>{screen('start');question.focus()};
  metrics.onclick=()=>screen(box.dataset.view==='werte'?'menü':'werte');
  const answers=['','Lass es heute ruhig angehen.','Pausiere heute mit dem Training.'];
@@ -671,7 +671,7 @@ function hzTagesform(home,uid){
  const supportsWeek=typeof api?.fitnessWeek==='function'&&
   (!Array.isArray(plugin?.methods)||plugin.methods.some(m=>m.name==='fitnessWeek'));
  if(!native||!supportsWeek||typeof fwGeraeteLesen!=='function'){
-  if(native&&!supportsWeek){
+  if(native){
    const connect=demo.querySelector('.hz-connect'),info=demo.lastElementChild;
    connect.textContent='Update nötig';
    connect.setAttribute('aria-expanded','false');
@@ -933,7 +933,7 @@ function hzTagesform(home,uid){
  };
  const weeklyKey='sv-weight-check-v1:'+uid;
  const weekly=document.createElement('label'),weeklyOpt=document.createElement('input');
- weekly.className='hz-morning';weeklyOpt.type='checkbox';
+ weekly.className='hz-weight-reminder';weeklyOpt.type='checkbox';
  weekly.append(weeklyOpt,'Einmal pro Woche beim Öffnen an mein Gewicht erinnern. Nur auf diesem Gerät.');
  const prompt=document.createElement('div');prompt.className='hz-weekly';prompt.hidden=true;
  prompt.innerHTML='<span>Möchtest du diese Woche dein Gewicht prüfen?</span><button type="button">Werte ansehen</button><button type="button">Diese Woche nicht</button>';

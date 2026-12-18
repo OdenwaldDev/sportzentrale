@@ -1,3 +1,6 @@
+    {ic:'\u{1F9FE}',t:'Trikots getrennt',d:'Trikotpatenschaften sind Circa-Beträge. Auf dem Zettel stehen sie als eigene Rechnung, darunter die Summe der ersten Saison.',r:'team'}
+   ]},
+  {id:'0.99.77',v:'0.99.77',datum:'2026-11-17',titel:'Leiste unten bleibt, wo sie ist',kurz:'Am Handy schob sich die untere Leiste ins Bild, sobald ein Reiter etwas zu zählen hatte. Die Zahl sitzt jetzt als kleine Marke am Symbol.',
    punkte:[
     {ic:'\u{1F4F1}',t:'Leiste gleich hoch',d:'Die Zahl der Hinweise an „Mannschaft“ stand als eigene Zeile unter dem Namen und machte die ganze Leiste höher. Jetzt ist sie eine rote Marke am Symbol, die Leiste bleibt immer gleich hoch.',r:'team'}
    ]},
@@ -1591,5 +1594,3 @@ function sv40GcFixture(){ try{ const team=SP.team, own=SP_OWN[team], next=spNext
   return {team,own,f,key:f.heim_key===own?f.gast_key:f.heim_key,name:f.heim_key===own?f.gast:f.heim}; }catch(e){ return null; } }
 async function sv40GcHist(){
   const P=document.getElementById('panel-gegner'); if(!P||!P.classList.contains('active'))return; const F=sv40GcFixture(); if(!F)return;
-  if(!P.querySelector('.sv40-gczur')){ const z=document.createElement('p'); z.className='sv40-gczur note'; z.innerHTML=`<a href="#" data-sv40zur>← Bevorstehende Spiele</a>`; P.prepend(z);
-    z.querySelector('a').onclick=e=>{ e.preventDefault(); try{ mnCtxSet(F.team==='D2'?'2':'1',false); }catch(x){} sv4Go('training:gnext'); }; }

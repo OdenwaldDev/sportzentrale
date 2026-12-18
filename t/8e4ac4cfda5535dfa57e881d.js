@@ -1,3 +1,5 @@
+  if(!P.querySelector('.sv40-gczur')){ const z=document.createElement('p'); z.className='sv40-gczur note'; z.innerHTML=`<a href="#" data-sv40zur>← Bevorstehende Spiele</a>`; P.prepend(z);
+    z.querySelector('a').onclick=e=>{ e.preventDefault(); try{ mnCtxSet(F.team==='D2'?'2':'1',false); }catch(x){} sv4Go('training:gnext'); }; }
   let box=P.querySelector('#sv40GcHist'); if(!box){ box=document.createElement('div'); box.id='sv40GcHist'; box.className='card'; (P.querySelector('#gcBox')||P.lastElementChild||P).after(box); }
   const tm=F.team==='D2'?'2':'1';
   box.innerHTML=`<h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(F.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(tm+'|'+F.key),F.name)}</div>`;

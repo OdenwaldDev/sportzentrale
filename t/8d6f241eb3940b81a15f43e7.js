@@ -550,6 +550,10 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.410',v:'0.99.410',datum:'2026-12-18',titel:'Mein Team und meine Geräte',kurz:'Auch in der Superview kannst du auf unterstützten Geräten deine eigenen Werte abrufen.',punkte:[
+    {r:'team',t:'In Orga öffnen die neuen Spielerbanner deinen nächsten Termin und Mein Team.'},
+    {r:'team',t:'Die Webversion erklärt jetzt, warum sie auf dem Handy keine Gesundheitsdaten lesen kann.'}
+  ]},
   {id:'0.99.409',v:'0.99.409',datum:'2026-12-18',titel:'Training und Orga',kurz:'Die Faszienrolle zeigt dir den Weg zum Athletikkurs. Im Kraftplan erreichst du deine Eingaben schneller.',punkte:[
     {r:'team',t:'In Orga erkennst du offene Aufgaben an der Taktiktafel und kommende Termine am Flutlicht.'}
   ]},
@@ -1074,6 +1078,3 @@ const SV_PATCHES=[
   {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',
    punkte:[
     {ic:'\u{270D}\u{FE0F}',t:'Auswahl ist schon da',d:'Paket, Zusätze und Laufzeit aus der Präsentation stehen im Abschluss, nichts muss noch einmal angeklickt werden. Bausteine für eine Jugendmannschaft wählt man dort mit der Mannschaft dazu.',r:'team'},
-    {ic:'\u{1F9FE}',t:'Trikots getrennt',d:'Trikotpatenschaften sind Circa-Beträge. Auf dem Zettel stehen sie als eigene Rechnung, darunter die Summe der ersten Saison.',r:'team'}
-   ]},
-  {id:'0.99.77',v:'0.99.77',datum:'2026-11-17',titel:'Leiste unten bleibt, wo sie ist',kurz:'Am Handy schob sich die untere Leiste ins Bild, sobald ein Reiter etwas zu zählen hatte. Die Zahl sitzt jetzt als kleine Marke am Symbol.',

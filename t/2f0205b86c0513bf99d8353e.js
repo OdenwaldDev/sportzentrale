@@ -694,7 +694,7 @@ function jkCss(){ if(document.getElementById('svm149css2')) return; const s = do
 /* ---------- Kinderkonto: Navigation und Startseite ---------- */
 function jkAnwenden(){ if(!jkIstKind()) return;
   try{ HT_ROLLE.spieler = { h:'Für dich', z:['meinteam'] }; SV_TABBAR.spieler = ['home', 'meinteam']; }catch(e){}
-  try{ HT_TEXT.meinteam = 'Termine, Zu- und Absagen'; SV_PAGES.meinteam = ['Meine Mannschaft', 'Termine der Mannschaft, Zu- und Absagen']; }catch(e){}
+  try{ HT_TEXT.meinteam = 'Termine, Zu- und Absagen'; SV_PAGES.meinteam = ['Mein Team', 'Termine der Mannschaft, Zu- und Absagen']; }catch(e){}
   try{ MT100_TABS.spieler = ['home', 'meinteam']; }catch(e){}
   try{ HZ_SICHT.jugendkind = { a:['jkHome', 'frKarte', 'svRemind'], b:[], c:[], d:[], e:[],
       weg:['sk96Karte', 'kalHome', 'szHome', 'spHome', 'sptHome', 'kbHome', 'svCockpit', 'trHome', 'sc2Home', 'e95Karte', 'prioHeute', 'shHome', 'ogHome', 'svrMeine', 'ablHeute', 'svHeute', 'appStore', 'o1karte'], listen:false }; }catch(e){} }
@@ -762,7 +762,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
   let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
   if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }
-  if(!d.ok){ W.innerHTML = `<div class="card"><h3>Meine Mannschaft</h3><p class="note">${d.grund === 'kein_team' ? 'Du stehst gerade in keinem Kader. Sag deinem Trainer Bescheid.' : 'Gerade lässt sich nichts laden. Bitte später nochmal.'}</p></div>`; return; }
+  if(!d.ok){ W.innerHTML = `<div class="card"><h3>Mein Team</h3><p class="note">${d.grund === 'kein_team' ? 'Du stehst gerade in keinem Kader. Sag deinem Trainer Bescheid.' : 'Gerade lässt sich nichts laden. Bitte später nochmal.'}</p></div>`; return; }
   const tr = (d.trainer || []).map(x => jkE(x.name) + (x.funktion === 'haupttrainer' ? ' (Trainer)' : x.funktion === 'co' ? ' (Co-Trainer)' : x.funktion === 'betreuer' ? ' (Betreuer)' : '')).join(', ');
   W.innerHTML = `<div class="card"><h3>${jkE(d.mannschaft && d.mannschaft.name)}</h3>${tr ? `<p class="note">Trainerteam: ${tr}</p>` : ''}</div>
     <div class="card"><h3>Termine der nächsten sechs Wochen</h3>${(d.termine || []).length ? `<div class="jk-l">${d.termine.map(t => jkTerminHtml(t, false)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
