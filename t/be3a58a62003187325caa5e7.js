@@ -561,7 +561,7 @@ function svWochenplan(host,art,diary=false){
   <div class="sj-steps">${steps.map((_,i)=>'<button data-l="'+i+'" aria-pressed="'+(i===level)+'">Stufe '+(i+1)+'</button>').join('')}</div>
   ${active===7?'<img class="sj-aufbau" src="fitness/slalom.webp" alt="Start mit Ball links vor drei Markierungen in einer Reihe. Lass zwischen den Markierungen viel Platz.">':''}
   <p class="sj-auftrag" aria-live="polite" aria-atomic="true">${level?steps.slice(0,level).join(' ')+'<span>Neu in Stufe '+(level+1)+'</span><strong>'+steps[level]+'</strong>':steps[0]}</p>
-  ${[6,36].includes(active)?'<section class="sj-rumpf" hidden></section>':''}
+  ${[6,30,36,37].includes(active)?'<section class="sj-rumpf" hidden></section>':''}
 
   <div class="sj-blick"><strong>${art==='b'?'Achte darauf':art==='a'?'Dein Spielblick':'Dein Technikcheck'}</strong>
   <p>${svTechnikfrage(active,level)}</p>
@@ -641,7 +641,7 @@ function svWochenplan(host,art,diary=false){
    svWegStart(slot,true);
    body.querySelector('.sj-auftrag').after(slot.firstElementChild);
   }
-  if(active===36)svFersenBilder(body.querySelector('.sj-rumpf'),level);
+  if([30,36,37].includes(active))svStandBilder(body.querySelector('.sj-rumpf'),active,level);
   if(active===6)svRumpfBilder(body.querySelector('.sj-rumpf'),level);
   showGoal();
   if(focus)body.querySelector(focus)?.focus({preventScroll:true});

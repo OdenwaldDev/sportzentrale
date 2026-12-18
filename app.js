@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.386', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.387', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19407,6 +19407,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.387',v:'0.99.387',datum:'2026-12-18',titel:'Training an der Wand',kurz:'Woche 30 zeigt die Ausgangsposition für den Wandstütz. In Woche 37 kannst du das Beugen und Strecken der Arme Schritt für Schritt ansehen.',punkte:[
+    {t:'Auf Stufe drei zeigt die Bildfolge auch, wo du kurz innehältst.'}
+  ]},
   {id:'0.99.386',v:'0.99.386',datum:'2026-12-18',titel:'Woche 36 in Bildern',kurz:'Sieh dir das Beugen und Aufrichten in deinem Tempo an.',punkte:[
     {t:'Ab der zweiten Stufe hebst du beim Aufrichten die Fersen. Auf Stufe drei hältst du die Position kurz.'}
   ]},
@@ -48550,15 +48553,25 @@ function svTechnikfrage(w,level){
 }
 // Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
 
-function svFersenBilder(host,level){
+function svStandBilder(host,week,level){
  if(!host)return;
- const steps=[[0,'Aufrecht stehen'],[1,'Knie leicht beugen']];
- if(level)steps.push([2,'Aufrichten und Fersen heben']);
- if(level===2)steps.push([2,'Oben kurz stabil bleiben']);
- steps.push([0,level?'Fersen leise absenken':'Ruhig aufrichten']);
+ const wall=week!==36,steps=[];
+ if(week===30){
+  steps.push([0,'Ausgangsposition · Beide Hände an die Wand']);
+ }else if(week===37){
+  steps.push([0,'Beide Hände an die Wand'],[1,'Arme leicht beugen']);
+  if(level===2)steps.push([1,'Auf halbem Weg kurz halten']);
+  if(level)steps.push([2,'Körper gerade halten'],[1,'Langsam zurückdrücken']);
+  steps.push([0,'Zurück in den Wandstütz']);
+ }else{
+  steps.push([0,'Aufrecht stehen'],[1,'Knie leicht beugen']);
+  if(level)steps.push([2,'Aufrichten und Fersen heben']);
+  if(level===2)steps.push([2,'Oben kurz stabil bleiben']);
+  steps.push([0,level?'Fersen leise absenken':'Ruhig aufrichten']);
+ }
  const stage=document.createElement('div'),image=new Image(),caption=document.createElement('small'),next=document.createElement('button');
  stage.className='sj-stand';stage.append(image);
- image.src='fitness/fersenstand.webp';
+ image.src=wall?'fitness/wandstuetz.webp':'fitness/fersenstand.webp';
  next.type='button';next.dataset.phase='0';
  host.onclick=e=>e.stopPropagation();
  image.decode().then(()=>{
@@ -48566,12 +48579,14 @@ function svFersenBilder(host,level){
   const show=i=>{
    const [frame,text]=steps[i];
    next.dataset.phase=String(i);
-   image.style.left=[-0.8,-93.3,-195.6][frame]+'%';
-   image.alt=text;caption.textContent=(i+1)+' von '+steps.length+' · '+text;
+   image.style.left=(wall?[0,-96.4,-195.9]:[-0.8,-93.3,-195.6])[frame]+'%';
+   image.alt=text;caption.textContent=steps.length===1?text:(i+1)+' von '+steps.length+' · '+text;
    next.textContent=i===steps.length-1?'Zum Startbild':'Nächste Position';
   };
   next.onclick=()=>show((Number(next.dataset.phase)+1)%steps.length);
-  host.append(stage,caption,next);show(0);host.hidden=false;
+  host.append(stage,caption);show(0);host.hidden=false;
+  if(steps.length===1)return;
+  host.append(next);
   svBildfolge(host,show,next,steps.length);
  }).catch(()=>host.remove());
 }
@@ -49261,7 +49276,7 @@ function svWochenplan(host,art,diary=false){
   <div class="sj-steps">${steps.map((_,i)=>'<button data-l="'+i+'" aria-pressed="'+(i===level)+'">Stufe '+(i+1)+'</button>').join('')}</div>
   ${active===7?'<img class="sj-aufbau" src="fitness/slalom.webp" alt="Start mit Ball links vor drei Markierungen in einer Reihe. Lass zwischen den Markierungen viel Platz.">':''}
   <p class="sj-auftrag" aria-live="polite" aria-atomic="true">${level?steps.slice(0,level).join(' ')+'<span>Neu in Stufe '+(level+1)+'</span><strong>'+steps[level]+'</strong>':steps[0]}</p>
-  ${[6,36].includes(active)?'<section class="sj-rumpf" hidden></section>':''}
+  ${[6,30,36,37].includes(active)?'<section class="sj-rumpf" hidden></section>':''}
 
   <div class="sj-blick"><strong>${art==='b'?'Achte darauf':art==='a'?'Dein Spielblick':'Dein Technikcheck'}</strong>
   <p>${svTechnikfrage(active,level)}</p>
@@ -49341,7 +49356,7 @@ function svWochenplan(host,art,diary=false){
    svWegStart(slot,true);
    body.querySelector('.sj-auftrag').after(slot.firstElementChild);
   }
-  if(active===36)svFersenBilder(body.querySelector('.sj-rumpf'),level);
+  if([30,36,37].includes(active))svStandBilder(body.querySelector('.sj-rumpf'),active,level);
   if(active===6)svRumpfBilder(body.querySelector('.sj-rumpf'),level);
   showGoal();
   if(focus)body.querySelector(focus)?.focus({preventScroll:true});

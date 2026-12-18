@@ -992,15 +992,25 @@ function svTechnikfrage(w,level){
 }
 // Draufsicht der Vereinsvarianten. Nur Ballwege, keine Körper- oder Belastungsvorgaben.
 
-function svFersenBilder(host,level){
+function svStandBilder(host,week,level){
  if(!host)return;
- const steps=[[0,'Aufrecht stehen'],[1,'Knie leicht beugen']];
- if(level)steps.push([2,'Aufrichten und Fersen heben']);
- if(level===2)steps.push([2,'Oben kurz stabil bleiben']);
- steps.push([0,level?'Fersen leise absenken':'Ruhig aufrichten']);
+ const wall=week!==36,steps=[];
+ if(week===30){
+  steps.push([0,'Ausgangsposition · Beide Hände an die Wand']);
+ }else if(week===37){
+  steps.push([0,'Beide Hände an die Wand'],[1,'Arme leicht beugen']);
+  if(level===2)steps.push([1,'Auf halbem Weg kurz halten']);
+  if(level)steps.push([2,'Körper gerade halten'],[1,'Langsam zurückdrücken']);
+  steps.push([0,'Zurück in den Wandstütz']);
+ }else{
+  steps.push([0,'Aufrecht stehen'],[1,'Knie leicht beugen']);
+  if(level)steps.push([2,'Aufrichten und Fersen heben']);
+  if(level===2)steps.push([2,'Oben kurz stabil bleiben']);
+  steps.push([0,level?'Fersen leise absenken':'Ruhig aufrichten']);
+ }
  const stage=document.createElement('div'),image=new Image(),caption=document.createElement('small'),next=document.createElement('button');
  stage.className='sj-stand';stage.append(image);
- image.src='fitness/fersenstand.webp';
+ image.src=wall?'fitness/wandstuetz.webp':'fitness/fersenstand.webp';
  next.type='button';next.dataset.phase='0';
  host.onclick=e=>e.stopPropagation();
  image.decode().then(()=>{
@@ -1008,12 +1018,14 @@ function svFersenBilder(host,level){
   const show=i=>{
    const [frame,text]=steps[i];
    next.dataset.phase=String(i);
-   image.style.left=[-0.8,-93.3,-195.6][frame]+'%';
-   image.alt=text;caption.textContent=(i+1)+' von '+steps.length+' · '+text;
+   image.style.left=(wall?[0,-96.4,-195.9]:[-0.8,-93.3,-195.6])[frame]+'%';
+   image.alt=text;caption.textContent=steps.length===1?text:(i+1)+' von '+steps.length+' · '+text;
    next.textContent=i===steps.length-1?'Zum Startbild':'Nächste Position';
   };
   next.onclick=()=>show((Number(next.dataset.phase)+1)%steps.length);
-  host.append(stage,caption,next);show(0);host.hidden=false;
+  host.append(stage,caption);show(0);host.hidden=false;
+  if(steps.length===1)return;
+  host.append(next);
   svBildfolge(host,show,next,steps.length);
  }).catch(()=>host.remove());
 }

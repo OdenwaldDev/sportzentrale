@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.387',v:'0.99.387',datum:'2026-12-18',titel:'Training an der Wand',kurz:'Woche 30 zeigt die Ausgangsposition für den Wandstütz. In Woche 37 kannst du das Beugen und Strecken der Arme Schritt für Schritt ansehen.',punkte:[
+    {t:'Auf Stufe drei zeigt die Bildfolge auch, wo du kurz innehältst.'}
+  ]},
   {id:'0.99.386',v:'0.99.386',datum:'2026-12-18',titel:'Woche 36 in Bildern',kurz:'Sieh dir das Beugen und Aufrichten in deinem Tempo an.',punkte:[
     {t:'Ab der zweiten Stufe hebst du beim Aufrichten die Fersen. Auf Stufe drei hältst du die Position kurz.'}
   ]},
