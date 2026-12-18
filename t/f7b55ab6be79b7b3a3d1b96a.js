@@ -1,3 +1,6 @@
+   punkte:[
+    {ic:'\u{1F9F9}',t:'Weniger Knöpfe',d:'Gegneranalyse und Elf der Woche haben keinen eigenen Knopf mehr. Die Gegneranalyse öffnet sich weiter aus „Mein Spieltag“ und aus dem Spiel in der Mannschaft. Das Spieltagsstudio findest du unter Kommunikation.',r:'team'}
+   ]},
   {id:'0.99.68',v:'0.99.68',datum:'2026-11-17',titel:'Partner: Termine und Kalender',kurz:'Vereinbarte Termine lassen sich bei der Firma eintragen und stehen im Kalender. Der Partner-Bereich hat einen eigenen Kalender mit Fristen und Vertragsabläufen.',
    punkte:[
     {ic:'\u{1F4C5}',t:'Termin schon eintragen',d:'Ein Treffen oder Anruf mit Datum in der Zukunft steht bei der Firma unter „Geplant“, in der Firmenliste unter „Mit Termin“ und im Kalender der Abteilung, sichtbar für das Partner-Team. Als Gespräch zählt er erst, wenn der Tag da ist.',r:'team'},
@@ -1600,7 +1603,3 @@ Object.assign(SV4_LVL,{GL:100,KOL:85,A:70,B:55,C:40,D:25});
 SV94_WMAP.splice(0,SV94_WMAP.length,[0.3,15],[0.42,25],[0.6,40],[0.78,55],[1,70],[1.25,85],[1.55,100]);
 { const _ra40=sv94Rate; sv94Rate=function(){ return _ra40.apply(this,arguments)*SV40_K; }; }
 sv94Pot=function(wert,age,pos){ if(age==null)return null; let s=0; for(let a=age;a<27;a++)s+=Math.max(0,sv94Rate(a,pos)); return Math.round(Math.min(SV40_MAX,wert+s*0.8)*10)/10; };
-tierColor=function(t){ return t>=85?'#b39df7':t>=70?'#2fd27a':t>=55?'#ffd60a':'#ff6b6b'; };
-tierName=function(t){ return t>=85?'Elite':t>=70?'Gut':t>=55?'Mittel':'Schwach'; };
-sv94Eval=function(p,s,grp,mvp){
-  const K=SV40_K, lv=sv94Lv(s.liga); if(!lv)return null; const L=SV94_NIVEAU[lv];

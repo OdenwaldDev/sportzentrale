@@ -1,3 +1,7 @@
+tierColor=function(t){ return t>=85?'#b39df7':t>=70?'#2fd27a':t>=55?'#ffd60a':'#ff6b6b'; };
+tierName=function(t){ return t>=85?'Elite':t>=70?'Gut':t>=55?'Mittel':'Schwach'; };
+sv94Eval=function(p,s,grp,mvp){
+  const K=SV40_K, lv=sv94Lv(s.liga); if(!lv)return null; const L=SV94_NIVEAU[lv];
   let q=s.q, qEst=false; if(q==null){ q=s.qF!=null?s.qF:0.55; qEst=true; }
   const n=s.sp!=null?s.sp:Math.round((s.teamSp||0)*q);
   let role=(q>=0.75?(q-0.75)*8:(q-0.75)*20)*K;

@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.390',v:'0.99.390',datum:'2026-12-18',titel:'Eine Laufuhr in zwei Fenstern',kurz:'Wenn du deinen Lauf bei einem Neustart fortsetzen möchtest, bleibt die Uhr auch in einem zweiten Fenster auf demselben Gerät aktuell.',punkte:[
+    {t:'Pausen und Zwischenzeiten werden zwischen Fenstern im selben Browser abgeglichen. Die Sicherung endet mit deinem Lauf.'}
+  ]},
   {id:'0.99.389',v:'0.99.389',datum:'2026-12-18',titel:'Was fehlt heute?',kurz:'Fehlen Werte in der Gesundheitsübersicht, siehst du den letzten erfassten Tag und kannst die Übersicht erneut abrufen.',punkte:[
     {t:'Die Hilfe zeigt dir, was du in Apple Health oder Health Connect prüfen kannst.'}
   ]},
@@ -1056,6 +1059,3 @@ const SV_PATCHES=[
     {ic:'\u{1F50A}',t:'Präsentation und App-Einstieg mit Ton',d:'Die Reise für Partner hat Klänge beim Tippen und Wischen und Musik, abschaltbar oben rechts. Die Seite zum Einstieg in die App beginnt mit einem kurzen Vorspann.',r:'team'}
    ]},
   {id:'0.99.69',v:'0.99.69',datum:'2026-11-17',titel:'Menü aufgeräumt',kurz:'Der Bereich „Spieltag“ ist aus dem Menü. Das Spieltagsstudio steht jetzt unter Kommunikation.',
-   punkte:[
-    {ic:'\u{1F9F9}',t:'Weniger Knöpfe',d:'Gegneranalyse und Elf der Woche haben keinen eigenen Knopf mehr. Die Gegneranalyse öffnet sich weiter aus „Mein Spieltag“ und aus dem Spiel in der Mannschaft. Das Spieltagsstudio findest du unter Kommunikation.',r:'team'}
-   ]},

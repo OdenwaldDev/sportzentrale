@@ -297,11 +297,31 @@ function jkBewegung(k,d){
     try{if(revision&&localStorage.getItem(localKey)===revision)localStorage.removeItem(localKey)}catch{}
     revision=null;showBackup(false);
   }
+  // Nur die freiwillig geteilte Gerätesicherung dieses Kontos und Teams abgleichen.
+  function syncRun(){
+    if(!revision||end.disabled||done||!run.isConnected||!run.open||run.hidden||uid!==SVU?.id||!jkIstKind())return false;
+    let latest;
+    try{latest=localStorage.getItem(localKey)}catch{return false}
+    if(latest===revision)return false;
+    // Das andere Fenster besitzt den neuen Stand. Die alte Ansicht darf ihn nicht löschen.
+    revision=null;clearRun();
+    if(latest)recover();
+    resultText.textContent=end.disabled?'Die Sicherung wurde in einem anderen Fenster beendet oder entfernt.':
+      since===null?'In einem anderen Fenster pausiert.':'Lauf aus dem anderen Fenster übernommen.';
+    return true;
+  }
+  box.jkAbgleich=k=>{
+    if(!document.hidden&&(k===null||k===localKey))syncRun();
+  };
+  run.addEventListener('click',event=>{
+    if(event.target.closest('button')&&syncRun()){event.preventDefault();event.stopImmediatePropagation()}
+  },true);
   function checkpoint(){
     if(!run.isConnected||!run.open||run.hidden||end.disabled||done||!uid||uid!==SVU?.id||!jkIstKind())return;
     const value=JSON.stringify({owner,at:Date.now(),ms:elapsed(),running:since!==null,marks});
     if(backup.getAttribute('aria-checked')==='true'){
       try{
+        if(syncRun())return;
         if(localStorage.getItem(localKey)!==revision)throw Error();
         localStorage.setItem(localKey,value);revision=value;
         try{sessionStorage.removeItem(key)}catch{}
@@ -332,7 +352,7 @@ function jkBewegung(k,d){
     marks.push(...data.marks);total=data.ms;end.disabled=false;
     if(data.running){total+=age;since=now;timer=setInterval(paint,500)}
     start.textContent=data.running?'Pause':'Weiter';
-    splits();paint();checkpoint();
+    splits();paint();
     resultText.textContent=data.running?'Lauf wiederhergestellt. Die Zeit lief weiter.':'Lauf wiederhergestellt. Die Uhr ist pausiert.';
   }
   const compare=run.querySelector('.jk-vergleich');
@@ -454,6 +474,7 @@ function jkBewegung(k,d){
       if(SVU?.id!==uid||!jkIstKind()){box.remove();return}
     }else{
       clearInterval(timer);
+      if(syncRun()){box.style.removeProperty('visibility');return}
       if(since!==null)timer=setInterval(paint,500);
       paint();
       resultText.textContent=since===null?'Lauf pausiert. Mit „Weiter“ läuft die Zeit wieder.':'Die Zeit lief weiter.';
@@ -633,6 +654,10 @@ function jkBewegung(k,d){
     finally{if(id===seq)clearTimeout(deadline);if(valid())btn.disabled=false}
   };
 }
+window.addEventListener('storage',e=>{
+  if(e.key===null||e.key.startsWith('sv:jk:lauf:1:'))document.querySelector('#jkHome .jk-bewegung')?.jkAbgleich?.(e.key);
+});
+window.addEventListener('pageshow',()=>document.querySelector('#jkHome .jk-bewegung')?.jkAbgleich?.(null));
 window.addEventListener('pagehide',()=>document.querySelector('#jkHome .jk-bewegung')?.jkSichern?.());
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)document.querySelectorAll('.sv-tageskarte[open] [data-week-refresh]').forEach(b=>b.svRefresh?.());
