@@ -1,3 +1,6 @@
+   punkte:[
+    {ic:'\u{1F4C4}',t:'Leistungen vollständig',d:'Im Partnervertrag stehen alle Leistungen eines Pakets. Vorher endete der Text bei den großen Paketen mitten im Satz.',r:'team'},
+    {ic:'\u{1F4B6}',t:'Betrag im Verlauf',d:'Der Betrag eines neuen Vertrags steht im Verlauf der Firma in deutscher Schreibweise.',r:'team'}
    ]},
   {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',
    punkte:[
@@ -1590,5 +1593,3 @@ function sv40HistBind(hist,key,name,team){
     const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); }); }
 async function sv40HistLoadT(key,name,team){ return sv40HistLoad(key,name,true,team); }
 function sv40AnalyseModal(g){ const M=svModal(`<div id="sv40ga" class="sv40-ga"></div><div class="btnrow sbact"><button class="btn ghost" type="button" onclick="closeOverlay()">Schließen</button></div>`); const box=M.querySelector('#sv40ga'); sv40Analyse(box,g); }
-SV_PAGES.gegner=['Gegneranalyse','Der nächste Gegner: Formkurve, Spielberichte, gefährliche Spieler, Historie'];
-// Die Gegneranalyse ist kein eigener Bereich mehr: sie hängt an Mannschaft → Spiele → Bevorstehende

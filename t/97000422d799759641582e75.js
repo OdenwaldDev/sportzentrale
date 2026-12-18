@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.413',v:'0.99.413',datum:'2026-12-18',titel:'Deine Sätze im Vergleich',kurz:'Im eigenen Plan siehst du, wie derselbe Satz beim letzten Mal lief.',punkte:[
+    {r:'team',t:'Nach dem ersten Satz übernimmt die Eingabe deine heutigen Werte. Du kannst sie jederzeit ändern.'}
+  ]},
   {id:'0.99.412',v:'0.99.412',datum:'2026-12-18',titel:'Individuell trainieren',kurz:'Im Fit-Inn kannst du eigene Pläne anlegen.',punkte:[
     {r:'team',t:'Unter Individuell speicherst du deine Sätze mit Gewicht und Wiederholungen. Offene Einheiten kannst du dort fortsetzen.'}
   ]},
@@ -1077,6 +1080,3 @@ const SV_PATCHES=[
     {ic:'\u{2611}\u{FE0F}',t:'Haken im Formular',d:'Bestandspartner und VIP-Firma: Das Kästchen steht wieder direkt vor dem Text. Vorher stand der Text am rechten Rand.',r:'team'}
    ]},
   {id:'0.99.79',v:'0.99.79',datum:'2026-11-17',titel:'Im Vertrag stehen die Leistungen vollständig',kurz:'Die Beschreibung der Leistung im Partnervertrag brach bei langen Paketen ab. Jetzt steht sie ganz drin.',
-   punkte:[
-    {ic:'\u{1F4C4}',t:'Leistungen vollständig',d:'Im Partnervertrag stehen alle Leistungen eines Pakets. Vorher endete der Text bei den großen Paketen mitten im Satz.',r:'team'},
-    {ic:'\u{1F4B6}',t:'Betrag im Verlauf',d:'Der Betrag eines neuen Vertrags steht im Verlauf der Firma in deutscher Schreibweise.',r:'team'}

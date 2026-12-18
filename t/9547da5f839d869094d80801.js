@@ -1,3 +1,5 @@
+SV_PAGES.gegner=['Gegneranalyse','Der nächste Gegner: Formkurve, Spielberichte, gefährliche Spieler, Historie'];
+// Die Gegneranalyse ist kein eigener Bereich mehr: sie hängt an Mannschaft → Spiele → Bevorstehende
 SV4_OF.gegner='mannschaft';
 { const _sb40=sv4Sub; sv4Sub=function(tab){ return tab==='gegner'?'training:games':_sb40.apply(this,arguments); }; }
 function sv40GcFixture(){ try{ const team=SP.team, own=SP_OWN[team], next=spNext(team), f=(SP.sel&&next.find(x=>x.id===SP.sel))||next[0]; if(!f)return null;
