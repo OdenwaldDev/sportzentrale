@@ -1081,6 +1081,66 @@ function svRumpfBilder(host,level){
   svBildfolge(host,show,next);
  }).catch(()=>host.remove());
 }
+function svSchrittfolge(task,w,l){
+ const steps=({
+  3:[['Hochwerfen','Seitwärtsschritt','Fangen'],['Hochwerfen','Seitwärts','Richtung wechseln','Fangen'],['Hochwerfen','Seitwärts','Knie antippen','Fangen']],
+  11:[['Nach rechts','Stand halten','Nach links','Stand halten'],['Nach rechts','Linkes Knie hoch','Nach links','Rechtes Knie hoch'],['Nach rechts','Stand halten','Nach links','Stand halten']],
+  13:[['Links','Rechts'],['Seil nach vorn','Durchsteigen'],['Seil schwingen','Durchsteigen']],
+  20:[['Nach rechts drehen','Stand halten','Zur Mitte','Stand halten'],['Nach rechts drehen','Zur Mitte','Nach links drehen','Zur Mitte'],['Nach rechts drehen','Ball mitnehmen','Zurück zum Start','Nach links drehen','Ball mitnehmen','Zurück zum Start']],
+  48:[['Schritt vor','Stand halten','Zurück'],['Rechts vor','Stand halten','Zurück','Links vor','Stand halten','Zurück'],['Rechts vor','Auf rechts stehen','Zurück','Links vor','Auf links stehen','Zurück']]
+ })[w]?.[l];
+ if(!steps)return;
+ const box=document.createElement('details');
+ box.className='sj-takt';
+ box.innerHTML='<summary>Schrittfolge ansehen</summary><div><small></small><strong></strong><p></p><button type="button" data-next>Weiter</button><button type="button" data-play>Abspielen</button><label>Tempo<select aria-label="Tempo"><option value="3000">Ruhig</option><option value="1800">Normal</option><option value="1000">Zügig</option></select></label><label><input type="checkbox">Signalton</label></div>';
+ task.after(box);
+ const play=box.querySelector('[data-play]'),next=box.querySelector('[data-next]'),sound=box.querySelector('input'),tempo=box.querySelector('select');
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(w===3){
+  play.remove();tempo.parentElement.remove();sound.parentElement.remove();
+  next.style.gridColumn='1/-1';box.querySelector('summary').textContent='Vor dem Wurf durchgehen';
+ }else if(!Audio)sound.parentElement.remove();
+ let i=0,timer=null,audio=null;
+ function render(){
+  box.querySelector('small').textContent='Schritt '+(i+1)+' von '+steps.length;
+  box.querySelector('strong').textContent=steps[i];
+  box.querySelector('p').textContent='Danach: '+steps[(i+1)%steps.length];
+ }
+ function stop(){
+  clearTimeout(timer);timer=null;play.textContent='Abspielen';
+  observer.disconnect();document.removeEventListener('visibilitychange',stop);
+  audio?.close().catch(()=>{});audio=null;
+ }
+ function visible(){return box.open&&box.isConnected&&!document.hidden&&box.getClientRects().length}
+ const observer=new MutationObserver(()=>{if(!visible())stop()});
+ function advance(){
+  if(!visible()){stop();return}
+  i=(i+1)%steps.length;render();
+  if(sound.checked&&audio?.state==='running'&&(!(w===11&&l===2)||i%2===0)){
+   const tone=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+   tone.frequency.value=i===0?740:540;
+   gain.gain.setValueAtTime(.08,now);gain.gain.exponentialRampToValueAtTime(.001,now+.12);
+   tone.connect(gain).connect(audio.destination);tone.start();tone.stop(now+.13);
+  }
+  timer=setTimeout(advance,Number(tempo.value));
+ }
+ next.onclick=e=>{e.stopPropagation();stop();i=(i+1)%steps.length;render()};
+ sound.onchange=tempo.onchange=stop;
+ play.onclick=e=>{
+  e.stopPropagation();
+  if(timer!==null){stop();return}
+  if(sound.checked){
+   try{audio=new Audio();audio.resume().catch(()=>{if(audio?.state!=='running')sound.checked=false})}
+   catch{sound.checked=false}
+  }
+  play.textContent='Anhalten';
+  document.addEventListener('visibilitychange',stop);
+  for(let parent=box.parentElement;parent;parent=parent.parentElement)observer.observe(parent,{childList:true,attributes:true,attributeFilter:['hidden','class','style','open']});
+  timer=setTimeout(advance,Number(tempo.value));
+ };
+ box.ontoggle=()=>{if(!box.open)stop()};
+ render();
+}
 function svBallweg(w,l){
  const cone=(x,y)=>'<g transform="translate('+x+' '+y+')"><image href="fitness/markierung.webp" x="-6" y="-6" width="12" height="12"/></g>';
  const field=(x,y,width,height)=>'<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="3" fill="#99f1c2" fill-opacity=".21" stroke="#bafbd5" stroke-dasharray="4 3"/>';

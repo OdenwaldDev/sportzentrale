@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.400',v:'0.99.400',datum:'2026-12-18',titel:'Schrittfolgen im Technikjahr',kurz:'Geh die Bewegung vor dem ersten Versuch in Ruhe durch.',punkte:[
+    {t:'In den Wochen 11, 13, 20 und 48 kannst du das Tempo wählen und einen Signalton einschalten. In Woche 3 siehst du die Reihenfolge vor dem Wurf.'}
+  ]},
   {id:'0.99.399',v:'0.99.399',datum:'2026-12-18',titel:'Übersteiger und Mitnahme',kurz:'In Woche 51 siehst du, wann der Ball ruht und wann du ihn mitnimmst.',punkte:[
     {t:'Wähle einen Ballkontakt aus. Beim Abspielen geht es ab dieser Position weiter.'}
   ]},
@@ -1065,4 +1068,3 @@ const SV_PATCHES=[
   {id:'0.99.74',v:'0.99.74',datum:'2026-11-17',titel:'Kandidaten und System 5-1-2-2',kurz:'Die Liste aus der Kaderplanung-App steht jetzt im Scouting unter Kandidaten. Im Kaderplan gibt es das System 5-1-2-2.',
    punkte:[
     {ic:'\u{1F50E}',t:'Kandidaten an einem Ort',d:'Die Karte „Aus der Kaderplanung-App“ steht nicht mehr im Kader, sondern im Scouting auf der Seite Kandidaten. Am Handy stehen die Marken unter dem Namen, nichts bricht mehr um.',r:'team'},
-    {ic:'\u{1F4CB}',t:'System 5-1-2-2',d:'Im Kaderplan lässt sich 5-1-2-2 als System und als Alternative wählen: Fünferkette, ein Sechser, zwei Achter, zwei Spitzen.',r:'team'}

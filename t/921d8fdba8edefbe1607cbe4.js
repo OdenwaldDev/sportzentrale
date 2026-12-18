@@ -1,3 +1,4 @@
+['mouseover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{ const c=e.target.closest&&e.target.closest('.mn-sb.svm-pst .sbskchip'); if(!c)return;
   const s=SB_SK[(c.dataset.set||'').split(':')[1]], out=c.closest('.mn-sb').querySelector('.sv40-pstd'); if(s&&out)setTimeout(()=>{ const o=document.querySelector('.mn-sb.svm-pst .sv40-pstd'); if(o)o.textContent=`${s.t}: ${s.d}${s.fc?' (EA FC: '+s.fc+')':''}`; },ev==='click'?50:0); },true));
 function sv40PstListe(p){ const tw=p&&p.pos==='TW';
   const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');

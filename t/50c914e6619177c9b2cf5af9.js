@@ -1,3 +1,4 @@
+    {ic:'\u{1F4CB}',t:'System 5-1-2-2',d:'Im Kaderplan lässt sich 5-1-2-2 als System und als Alternative wählen: Fünferkette, ein Sechser, zwei Achter, zwei Spitzen.',r:'team'}
    ]},
   {id:'0.99.73',v:'0.99.73',datum:'2026-11-17',titel:'Präsentation mit ruhiger Musik',kurz:'Die Präsentation für Partner hat eine neue, leise Hintergrundmusik. Musik und Pfiff sind auf allen Handys gleich leise.',
    punkte:[
@@ -1600,4 +1601,3 @@ if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.s
   if(!MN.open||!MN.open.has(p.id))return h;
   h=h.replace(/<p class="note small">Einmal antippen[^<]*<\/p>/,'<p class="note small">Antippen = hat er, nochmal antippen = entfernen.</p>');
   return h.replace(/<\/div>\s*$/,`<p class="sv40-pstd" aria-live="polite">Fahr über einen PlayStyle oder tipp ihn an, dann steht hier, was er bedeutet.</p>${sv40PstListe(p)}</div>`); }; }
-['mouseover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{ const c=e.target.closest&&e.target.closest('.mn-sb.svm-pst .sbskchip'); if(!c)return;
