@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.411',v:'0.99.411',datum:'2026-12-18',titel:'Gerätezugriff prüfen',kurz:'Fehlt die Verbindung in deiner Android-App, kommst du direkt zur Prüfung im Play Store.',punkte:[
+    {r:'team',t:'Bei einer fehlenden Lesefreigabe siehst du den betroffenen Wert und kannst den Abruf wiederholen.'}
+  ]},
   {id:'0.99.410',v:'0.99.410',datum:'2026-12-18',titel:'Mein Team und meine Geräte',kurz:'Auch in der Superview kannst du auf unterstützten Geräten deine eigenen Werte abrufen.',punkte:[
     {r:'team',t:'In Orga öffnen die neuen Spielerbanner deinen nächsten Termin und Mein Team.'},
     {r:'team',t:'Die Webversion erklärt jetzt, warum sie auf dem Handy keine Gesundheitsdaten lesen kann.'}
@@ -1076,5 +1079,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4B6}',t:'Betrag im Verlauf',d:'Der Betrag eines neuen Vertrags steht im Verlauf der Firma in deutscher Schreibweise.',r:'team'}
    ]},
   {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',
-   punkte:[
-    {ic:'\u{270D}\u{FE0F}',t:'Auswahl ist schon da',d:'Paket, Zusätze und Laufzeit aus der Präsentation stehen im Abschluss, nichts muss noch einmal angeklickt werden. Bausteine für eine Jugendmannschaft wählt man dort mit der Mannschaft dazu.',r:'team'},

@@ -675,9 +675,31 @@ function hzTagesform(home,uid){
    const connect=demo.querySelector('.hz-connect'),info=demo.lastElementChild;
    connect.textContent='Update nötig';
    connect.setAttribute('aria-expanded','false');
-   info.textContent=os==='ios'?
-    'Diese App-Version kann keine Trainingswerte aus Apple Health lesen. Prüfe in TestFlight oder im App Store, ob ein Update für SVBSC bereitsteht. Die Trainingszeit kannst du schon erfassen.':
-    'Diese App-Version kann keine Trainingswerte aus Health Connect lesen. Prüfe im Play Store, ob ein Update für SVBSC bereitsteht. Die Trainingszeit kannst du schon erfassen.';
+   const title=document.createElement('strong'),body=document.createElement('span'),build=document.createElement('span');
+   info.className='hz-device-help';
+   title.textContent=os==='ios'?'Apple Health':'Health Connect';
+   body.textContent='In deiner installierten App fehlt der Zugriff auf Trainingswerte. Ein Update der Webansicht allein reicht dafür nicht.';
+   build.textContent=os==='ios'?'iPhone · TestFlight oder App Store prüfen':'Android · Play Store prüfen';
+   info.replaceChildren(title,body,build);
+   if(os==='android'){
+    const link=document.createElement('a');link.textContent='Im Play Store prüfen';
+    link.href='https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc';
+    link.target='_blank';link.rel='noopener noreferrer';info.append(link);
+   }
+   const next=document.createElement('span');
+   next.textContent=os==='ios'?'Prüfe TestFlight oder den App Store auf Updates. Öffne danach Gesundheit erneut.':'Steht dort nur „Öffnen“, ist für dich noch kein neueres Update verfügbar. Du kannst dein Training ohne Uhr eintragen.';
+   info.append(next);
+   const toggle=connect.onclick;
+   connect.onclick=async()=>{
+    toggle();
+    if(info.hidden||build.dataset.loaded||typeof cap?.Plugins?.App?.getInfo!=='function')return;
+    try{
+     const app=await cap.Plugins.App.getInfo();
+     if(!info.isConnected||uid!==SVU?.id||window.__svbcOut||!/^\d{1,10}$/.test(String(app?.build)))return;
+     build.textContent=(os==='ios'?'iPhone':'Android')+' · Installierter Build '+app.build;
+     build.dataset.loaded='1';
+    }catch{}
+   };
   }
 
   if(!home.querySelector('.hz-sync')){
@@ -907,7 +929,15 @@ function hzTagesform(home,uid){
    }catch(err){
     if(!valid())return;
     summary.replaceChildren();option.hidden=true;
-    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);return;
+    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);
+    if(os==='android'&&err?.message==='Permission'&&!err.code){
+     open.children[1].textContent='Freigabe fehlt';
+     open.lastChild.textContent=measures[key][0];
+     const retry=document.createElement('button');retry.type='button';retry.textContent='Nach Freigabe erneut prüfen';
+     retry.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
+     summary.append(retry);
+    }
+    return;
    }
   }
   if(!hasReadings){

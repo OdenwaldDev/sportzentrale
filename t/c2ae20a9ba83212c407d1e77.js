@@ -1267,6 +1267,7 @@ function fwZugriffHinweis(os,err,subject){
  if(err?.code==='HEALTH_ACCOUNT')return 'Die Gesundheitsdaten auf diesem Handy sind für dieses Konto gesperrt. Nutze das ursprünglich verbundene Konto.';
  if(err?.code==='HEALTH_WINDOW'||message==='Zeitraum geändert. Bitte erneut abrufen.')return 'Abfrage veraltet. Bitte erneut abrufen.';
  if(message==='Cancelled')return 'Abgebrochen. Du kannst ohne Tracker weitertrainieren.';
+ if(os==='android'&&message==='Permission'&&!err?.code)return 'Für „'+subject+'“ fehlt die Lesefreigabe. Öffne in Health Connect die App-Berechtigungen für SVBSC und wähle aus, was du teilen möchtest.';
  if(message==='Android 14')return 'Die Geräteanbindung dieser App braucht Android 14 oder neuer. Du kannst ohne Tracker weitertrainieren.';
  if(err?.code==='HEALTH_ACCESS')return 'Kein Zugriff. '+subject+' nicht verfügbar. Die App konnte den Zugriff für dein Konto nicht bestätigen. Du kannst ohne Tracker weitertrainieren.';
  const path=os==='ios'?'Öffne Health und tippe auf dein Profilbild. Wähle unter Datenschutz die Apps und dann SVBSC.':
