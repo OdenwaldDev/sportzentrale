@@ -397,9 +397,9 @@ async function hzFoto(row,uid,onboarding=false){
         };
         target.append(toggle);sync(null);
       }
-      return;
+      if(!data.privat||!row.classList.contains('konto-foto'))return;
     }
-    const add=document.createElement('button');add.dataset.fotoWahl='';add.textContent='+ Profilbild hinzufügen';target.append(add);
+    const add=document.createElement('button');add.dataset.fotoWahl='';add.textContent=data.foto?'Profilbild ändern':'+ Profilbild hinzufügen';target.prepend(add);
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
@@ -454,8 +454,11 @@ async function hzFoto(row,uid,onboarding=false){
         if(!valid()||img.hidden)return;
         save.disabled=f.disabled=zoom.disabled=true;add.disabled=true;later.textContent='Schließen';msg.textContent='Foto wird gespeichert …';
         try{
-          const r=await SVB.sb.rpc(data.privat?'mein_kontofoto':'mein_vereinsfoto',{p_foto:img.src});
+          const r=data.privat&&data.foto
+            ?await SVB.sb.rpc('kontofoto_wechseln',{p_foto:img.src,p_bisher:data.foto})
+            :await SVB.sb.rpc(data.privat?'mein_kontofoto':'mein_vereinsfoto',{p_foto:img.src});
           if(!valid())return;
+          if(data.foto&&!r.error&&!r.data){msg.textContent='Das Foto hat sich geändert. Öffne dein Konto erneut.';add.disabled=false;return}
           if(r.error||!r.data?.foto)throw Error();
           dlg.close();show(r.data);
           if(onboarding&&typeof HZ!=='undefined'){

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.437', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.438', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19551,6 +19551,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.438',v:'0.99.438',datum:'2026-12-18',titel:'Kontofoto wechseln',kurz:'Tippe in deinem Konto auf dein privates Bild, um es zu ändern.',punkte:['Das neue Foto bleibt privat, bis du es für die Online-Liste freigibst.']},
   {id:'0.99.437',v:'0.99.437',datum:'2026-12-18',titel:'Dein Profil',kurz:'Dein Foto erscheint oben rechts. Grün zeigt deine aktive Verbindung an.',punkte:['Auch beim Einstieg kommst du direkt zur Vereinskollektion.']},
   {id:'0.99.436',v:'0.99.436',datum:'2026-12-18',titel:'Menü und Mein Team',kurz:'Unter Mehr bleiben alle Ordner bei heller und dunkler Geräteeinstellung lesbar.',punkte:['Beim seitlichen Wischen bleibt die Mannschaft sichtbar.']},
   {id:'0.99.435',v:'0.99.435',datum:'2026-12-18',titel:'Jetzt online',kurz:'Tippe neben den Profilbildern auf die Zahl, um alle sichtbaren Personen zu sehen.',punkte:['Die Liste zeigt Fotos und Kurznamen.']},
@@ -38341,9 +38342,9 @@ async function hzFoto(row,uid,onboarding=false){
         };
         target.append(toggle);sync(null);
       }
-      return;
+      if(!data.privat||!row.classList.contains('konto-foto'))return;
     }
-    const add=document.createElement('button');add.dataset.fotoWahl='';add.textContent='+ Profilbild hinzufügen';target.append(add);
+    const add=document.createElement('button');add.dataset.fotoWahl='';add.textContent=data.foto?'Profilbild ändern':'+ Profilbild hinzufügen';target.prepend(add);
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
@@ -38398,8 +38399,11 @@ async function hzFoto(row,uid,onboarding=false){
         if(!valid()||img.hidden)return;
         save.disabled=f.disabled=zoom.disabled=true;add.disabled=true;later.textContent='Schließen';msg.textContent='Foto wird gespeichert …';
         try{
-          const r=await SVB.sb.rpc(data.privat?'mein_kontofoto':'mein_vereinsfoto',{p_foto:img.src});
+          const r=data.privat&&data.foto
+            ?await SVB.sb.rpc('kontofoto_wechseln',{p_foto:img.src,p_bisher:data.foto})
+            :await SVB.sb.rpc(data.privat?'mein_kontofoto':'mein_vereinsfoto',{p_foto:img.src});
           if(!valid())return;
+          if(data.foto&&!r.error&&!r.data){msg.textContent='Das Foto hat sich geändert. Öffne dein Konto erneut.';add.disabled=false;return}
           if(r.error||!r.data?.foto)throw Error();
           dlg.close();show(r.data);
           if(onboarding&&typeof HZ!=='undefined'){
