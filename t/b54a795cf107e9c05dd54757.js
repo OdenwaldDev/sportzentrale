@@ -1,3 +1,4 @@
+    {ic:'\u{270F}\u{FE0F}',t:'Monat ändern',d:'In der Akte der Firma lässt sich der Rechnungsmonat eines Vertrags ändern, wenn es mit der Firma abgestimmt ist.',r:'team'}
    ]},
   {id:'0.99.80',v:'0.99.80',datum:'2026-11-17',titel:'Firmen: Pate eintragen, Formular gerade',kurz:'Bei jeder Firma lässt sich eintragen, wer von uns den besten persönlichen Kontakt hat. Die Haken im Formular stehen wieder neben ihrem Text.',
    punkte:[
@@ -1594,4 +1595,3 @@ function sv40Kommend(t){
 function sv40HistBind(hist,key,name,team){
   const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
     const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
-    const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:key,gegner:String(name||'').slice(0,80),text:v,team,von_name:me});

@@ -1,3 +1,4 @@
+    const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:key,gegner:String(name||'').slice(0,80),text:v,team,von_name:me});
     if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); };
   hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
     const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); }); }

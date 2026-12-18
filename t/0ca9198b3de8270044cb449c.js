@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.417',v:'0.99.417',datum:'2026-12-18',titel:'Nach Neustart fortsetzen',kurz:'Dein aktueller Satz kann auf Wunsch auf diesem Gerät bleiben.',punkte:[
+    {r:'team',t:'Unter Individuell kannst du die Gerätesicherung einschalten und die Kopie wieder entfernen.'}
+  ]},
   {id:'0.99.416',v:'0.99.416',datum:'2026-12-18',titel:'Im eigenen Training bleiben',kurz:'Beim Neuladen im selben Tab bleibt dein aktueller Satz erhalten.',punkte:[
     {r:'team',t:'Ein noch nicht gespeicherter Satz erscheint wieder als Entwurf. Prüfe ihn und speichere ihn selbst.'}
   ]},
@@ -1081,4 +1084,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4C5}',t:'Monat steht im Vertrag',d:'Beim Abschluss wählt die Firma den Monat der Rechnung, August ist vorgeschlagen. Die Rechnung kommt dann jede Saison in diesem Monat, nicht mehr mit dem Vertragsschluss.',r:'team'},
     {ic:'\u{1F514}',t:'Erinnerung und Vorbereitung',d:'14 Tage vorher erinnert die App den Betreuer. Am Ersten des Monats liegt die Rechnung fertig bereit.',r:'team'},
     {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt sie',d:'„Per Mail schicken“ auf der Karte oder in der Liste der Rechnungen schickt das PDF an die Firma, eine Kopie geht an den Verein.',r:'team'},
-    {ic:'\u{270F}\u{FE0F}',t:'Monat ändern',d:'In der Akte der Firma lässt sich der Rechnungsmonat eines Vertrags ändern, wenn es mit der Firma abgestimmt ist.',r:'team'}
