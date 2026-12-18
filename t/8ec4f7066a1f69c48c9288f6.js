@@ -1,3 +1,7 @@
+if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.skills.ctl=function(p,v,ok){ let h=_ctl40.apply(this,arguments);
+  if(!MN.open||!MN.open.has(p.id))return h;
+  h=h.replace(/<p class="note small">Einmal antippen[^<]*<\/p>/,'<p class="note small">Antippen = hat er, nochmal antippen = entfernen.</p>');
+  return h.replace(/<\/div>\s*$/,`<p class="sv40-pstd" aria-live="polite">Fahr über einen PlayStyle oder tipp ihn an, dann steht hier, was er bedeutet.</p>${sv40PstListe(p)}</div>`); }; }
 ['mouseover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{ const c=e.target.closest&&e.target.closest('.mn-sb.svm-pst .sbskchip'); if(!c)return;
   const s=SB_SK[(c.dataset.set||'').split(':')[1]], out=c.closest('.mn-sb').querySelector('.sv40-pstd'); if(s&&out)setTimeout(()=>{ const o=document.querySelector('.mn-sb.svm-pst .sv40-pstd'); if(o)o.textContent=`${s.t}: ${s.d}${s.fc?' (EA FC: '+s.fc+')':''}`; },ev==='click'?50:0); },true));
 function sv40PstListe(p){ const tw=p&&p.pos==='TW';

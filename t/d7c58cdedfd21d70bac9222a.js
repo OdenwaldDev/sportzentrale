@@ -1086,6 +1086,12 @@ function svSchrittfolge(task,w,l){
   3:[['Hochwerfen','Seitwärtsschritt','Fangen'],['Hochwerfen','Seitwärts','Richtung wechseln','Fangen'],['Hochwerfen','Seitwärts','Knie antippen','Fangen']],
   11:[['Nach rechts','Stand halten','Nach links','Stand halten'],['Nach rechts','Linkes Knie hoch','Nach links','Rechtes Knie hoch'],['Nach rechts','Stand halten','Nach links','Stand halten']],
   13:[['Links','Rechts'],['Seil nach vorn','Durchsteigen'],['Seil schwingen','Durchsteigen']],
+  16:[['Neben die Stütze stellen','Einen Fuß leicht anheben','Ruhig stehen','Fuß absetzen und wechseln'],['Zwei Marken in Reichweite legen','Bei Bedarf festhalten','Erste Marke antippen','Zweite Marke antippen','Standbein wechseln'],['Ball neben die Stütze legen','Bei Bedarf festhalten','Mit der Sohle vorrollen','Ball zurückholen','Seite wechseln']],
+  18:[['Tennisball loslassen','Einmal aufspringen lassen','Mit einer Hand fangen'],['Mit einer Hand loslassen','Einmal aufspringen lassen','Mit der anderen Hand fangen'],['Fußball mit der Sohle rollen','Dabei den Tennisball aufprellen','Mit der anderen Hand fangen','Fußball stoppen']],
+  19:[['Zwei Marken setzen','Locker zur zweiten Marke laufen','Vor der Linie abbremsen','In Ruhe zurückgehen'],['Locker loslaufen','Vor der Linie abbremsen','Auf dem Rückweg die Richtung wechseln','Zum Start zurückkehren'],['Ball eng führen','Vor der Linie abbremsen','Ball nah am Fuß stoppen','Kontrolliert zurückdribbeln']],
+  24:[['Standfeste Bank wählen','Langsam hinsetzen','Beide Füße aufstellen','Ruhig aufstehen'],['Langsam hinsetzen','Aufstehen','Im Stand kurz innehalten','Wieder hinsetzen'],['Ball seitlich bereitlegen','Von der Bank aufstehen','Sicher stehen','Ball mitnehmen']],
+  28:[['Kurzen Weg auswählen','Locker losgehen','Entspannt zurückkommen'],['Ruhig losgehen','Auf den Atem achten','Eigenen Rhythmus finden'],['Wendepunkt wählen','Locker dorthin gehen','Umkehren','Entspannt zurückgehen']],
+  34:[['Vertraute Strecke wählen','In Ruhe losgehen','Ohne Zeitvorgabe zurückkommen'],['Gehend starten','Wenn du regelmäßig läufst, locker traben','Wieder gehen','Im eigenen Tempo wechseln'],['Locker starten','Kannst du dich noch unterhalten?','Bei Bedarf langsamer gehen','Pausen selbst wählen']],
   20:[['Nach rechts drehen','Stand halten','Zur Mitte','Stand halten'],['Nach rechts drehen','Zur Mitte','Nach links drehen','Zur Mitte'],['Nach rechts drehen','Ball mitnehmen','Zurück zum Start','Nach links drehen','Ball mitnehmen','Zurück zum Start']],
   48:[['Schritt vor','Stand halten','Zurück'],['Rechts vor','Stand halten','Zurück','Links vor','Stand halten','Zurück'],['Rechts vor','Auf rechts stehen','Zurück','Links vor','Auf links stehen','Zurück']]
  })[w]?.[l];
@@ -1096,15 +1102,23 @@ function svSchrittfolge(task,w,l){
  task.after(box);
  const play=box.querySelector('[data-play]'),next=box.querySelector('[data-next]'),sound=box.querySelector('input'),tempo=box.querySelector('select');
  const Audio=window.AudioContext||window.webkitAudioContext;
- if(w===3){
+ const manual=[3,16,18,19,24,28,34].includes(w);
+ let back;
+ if(manual){
   play.remove();tempo.parentElement.remove();sound.parentElement.remove();
-  next.style.gridColumn='1/-1';box.querySelector('summary').textContent='Vor dem Wurf durchgehen';
+  box.querySelector('summary').textContent=w===3?'Vor dem Wurf durchgehen':'Ablauf vorab ansehen';
+  back=document.createElement('button');back.type='button';back.textContent='Zurück';next.before(back);
+  back.onclick=e=>{e.stopPropagation();i=Math.max(0,i-1);render()};
+  box.querySelector('strong').setAttribute('aria-live','polite');
  }else if(!Audio)sound.parentElement.remove();
  let i=0,timer=null,audio=null;
  function render(){
   box.querySelector('small').textContent='Schritt '+(i+1)+' von '+steps.length;
   box.querySelector('strong').textContent=steps[i];
-  box.querySelector('p').textContent='Danach: '+steps[(i+1)%steps.length];
+  const last=manual&&i===steps.length-1;
+  if(back)back.disabled=i===0;
+  next.textContent=last?'Von vorn':'Weiter';
+  box.querySelector('p').textContent=last?'Ende der Vorschau':'Danach: '+steps[(i+1)%steps.length];
  }
  function stop(){
   clearTimeout(timer);timer=null;play.textContent='Abspielen';
