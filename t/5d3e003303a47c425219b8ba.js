@@ -1032,6 +1032,15 @@ function svBallweg(w,l){
   if(throwIn&&l===2)path='M30 150 Q108 15 177 150 Q205 100 238 150';
   label='Seitenansicht · '+(alt?'Zwei Entfernungen':throwIn&&l===2?'Einmal vor dem Ziel aufsetzen':'Im markierten Bereich landen');break;
  }
+ case 4:{
+  marks='<path d="M15 159H285" stroke="white" opacity=".65"/>';
+  const count=1+2*l,dx=180/count;
+  path='M30 46 Q30 106 40 148 Q51 106 60 125';
+  for(let n=1;n<count;n++)path+=' Q'+(60+(n-.5)*dx)+' 16 '+(60+n*dx)+' 125';
+  path+=' Q'+(240-dx/2)+' 32 252 61';
+  label='Seitenansicht · '+(l===2?'Fünf Kontakte, Füße abwechseln':l?'Drei Kontakte und fangen':'Einmal hochspielen und fangen');
+  break;
+ }
  case 12:case 21:{
   const finish=w===12,ground=148;
   marks='<path d="M15 159H285" stroke="white" opacity=".65"/><circle cx="78" cy="'+ground+'" r="5" fill="#ffbd79"/>';

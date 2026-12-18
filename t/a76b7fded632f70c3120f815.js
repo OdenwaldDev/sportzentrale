@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.378',v:'0.99.378',datum:'2026-12-18',titel:'Ballweg ansehen',kurz:'Öffne die Bewegung direkt unter der Wochenaufgabe.',punkte:[
+    {t:'Beim Jonglieren kannst du jeden Kontakt einzeln antippen. Stufe drei zeigt den Wechsel zwischen beiden Füßen.',r:'team'}
+  ]},
   {id:'0.99.377',v:'0.99.377',datum:'2026-12-18',titel:'Ballwege auf Rasen',kurz:'Sieh im Technikjahr, wie du den Ball um die Markierungen führst.',punkte:[
     {t:'Die Draufsicht zeigt den Weg auf dem Platz. Flugbahnen siehst du weiter von der Seite.',r:'team'}
   ]},
