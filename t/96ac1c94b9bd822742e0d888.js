@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.439',v:'0.99.439',datum:'2026-12-18',titel:'Jetzt im Training',kurz:'In der Fit-Inn-Kabine kannst du deinem Team zeigen, dass du gerade trainierst.',punkte:['Du entscheidest bei jedem Besuch neu. Nur Foto und Kurzname sind sichtbar.']},
   {id:'0.99.438',v:'0.99.438',datum:'2026-12-18',titel:'Kontofoto wechseln',kurz:'Tippe in deinem Konto auf dein privates Bild, um es zu ändern.',punkte:['Das neue Foto bleibt privat, bis du es für die Online-Liste freigibst.']},
   {id:'0.99.437',v:'0.99.437',datum:'2026-12-18',titel:'Dein Profil',kurz:'Dein Foto erscheint oben rechts. Grün zeigt deine aktive Verbindung an.',punkte:['Auch beim Einstieg kommst du direkt zur Vereinskollektion.']},
   {id:'0.99.436',v:'0.99.436',datum:'2026-12-18',titel:'Menü und Mein Team',kurz:'Unter Mehr bleiben alle Ordner bei heller und dunkler Geräteeinstellung lesbar.',punkte:['Beim seitlichen Wischen bleibt die Mannschaft sichtbar.']},
@@ -1077,4 +1078,3 @@ const SV_PATCHES=[
   {id:'0.99.86',v:'0.99.86',datum:'2026-11-18',titel:'Menü am Rechner wie am Handy, kurze Links für Firmen',kurz:'Die Seitenleiste am Rechner hat dieselben Ordner wie das Menü am Handy. Links zur Präsentation sind kurz und laufen über partner.kaderwerk.pro.',
    punkte:[
     {ic:'\u{1F4C2}',t:'Seitenleiste mit Ordnern',d:'Am Rechner stehen dieselben Bereiche wie am Handy als Ordner zum Aufklappen: Planung & Termine, Senioren, Jugend, Veranstaltungen, Partner, Verein, Kommunikation, Verwaltung. Offen ist der Bereich, in dem du gerade bist.'},
-    {ic:'\u{1F517}',t:'Kurze Links für Firmen',d:'Der Link zur Präsentation heißt jetzt partner.kaderwerk.pro, dahinter der Name der Firma und acht zufällige Zeichen. Der Name allein führt nirgends hin. Die bisherigen langen Links gelten weiter.',r:'team'},

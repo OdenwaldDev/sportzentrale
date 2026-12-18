@@ -1922,6 +1922,7 @@ const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'h
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
 function fwSitzungEnde(){
+  FW.liveAus?.();FW.teilen=null;
   FW.demo=null;
   FW.kurzprofil=null;FW.fremdeSaetze=null;FW.schwerZurueck=null;FW.pauseZurueck=null;FW.reihenfolge=null;
   FW.ton?.close().catch(()=>{});FW.ton=null;

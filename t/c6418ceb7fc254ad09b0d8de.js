@@ -93,8 +93,66 @@ function fwSportwahl(h,d,kabine){
  const modes=root.querySelectorAll('button');
  menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
  show(true);
+ fwTeamLeiste(menu,valid);
 }
 
+function fwTeamLeiste(menu,valid){
+ if(FW.demo||typeof fwSb!=='function'||!fwSb()?.auth)return;
+ const owner=FW.owner,line=document.createElement('section');
+ line.className='fw-teamlive';
+ line.innerHTML='<details hidden><summary><b></b>Jetzt im Training</summary><p></p></details><label><input type="checkbox">Mich beim Training zeigen</label><small>Nur dein Team sieht Foto und Kurzname, solange der Timer läuft und bis zu 1 Minute danach.</small>';
+ menu.querySelector('h2').after(line);
+ const check=line.querySelector('input'),list=line.querySelector('details');
+ check.checked=FW.teilen===owner;
+ check.onchange=()=>{if(valid()){FW.teilen=check.checked?owner:null;if(!check.checked)FW.liveAus?.()}};
+ let expiry,seq=0;
+ const clear=()=>{clearTimeout(expiry);list.hidden=true;list.querySelector('b').replaceChildren();list.querySelector('p').textContent=''};
+ const draw=(items,start)=>{
+  clear();
+  const live=items.filter(x=>x.sek*1000>Date.now()-start);
+  if(!live.length)return;
+  list.hidden=false;
+  list.querySelector('p').textContent=live.map(x=>x.name).join(' · ');
+  for(const x of live.slice(0,5)){
+   const a=document.createElement('i');a.title=x.name;a.textContent=x.name.slice(0,1);
+   if(x.foto?.startsWith('data:image/jpeg;base64,')){
+    const pic=new Image();pic.alt='';pic.onload=()=>a.replaceChildren(pic);pic.src=x.foto;
+   }
+   list.querySelector('b').append(a);
+  }
+  expiry=setTimeout(()=>draw(live,start),Math.max(1,start+Math.min(...live.map(x=>x.sek))*1000-Date.now()));
+ };
+ const refresh=async()=>{
+  const id=++seq,start=Date.now();
+  if(!valid()||!line.isConnected){clearInterval(task);document.removeEventListener('visibilitychange',refresh);clear();return}
+  if(document.hidden||!line.getClientRects().length){clear();return}
+  try{
+   const r=await fwSb().rpc('fitinn_live_team');
+   if(id===seq&&valid()&&!document.hidden&&!r.error&&Array.isArray(r.data))draw(r.data,start);
+  }catch{}
+ };
+ const task=setInterval(refresh,20000);
+ document.addEventListener('visibilitychange',refresh);refresh();
+}
+function fwTeamZeit(lauf){
+ if(FW.demo||!FW.owner||FW.teilen!==FW.owner||SVU?.id!==FW.owner||!lauf())return;
+ FW.liveAus?.();
+ const sb=fwSb(),p_konto=FW.owner,p_sitzung=crypto.randomUUID();
+ let aus=false;
+ const send=async p_an=>{try{await sb.rpc('fitinn_live_setzen',{p_konto,p_sitzung,p_an})}catch{}};
+ const stop=()=>{
+  if(aus)return;
+  aus=true;clearInterval(task);window.removeEventListener('pagehide',stop);
+  if(FW.liveAus===stop)FW.liveAus=null;
+  send(false);
+ };
+ const pulse=async()=>{
+  if(aus||SVU?.id!==p_konto||FW.owner!==p_konto||FW.teilen!==p_konto||!lauf())return stop();
+  await send(true);if(aus)send(false);
+ };
+ const task=setInterval(pulse,25000);FW.liveAus=stop;window.addEventListener('pagehide',stop);pulse();
+ return stop;
+}
 function fwSportCss(){return `<style>
  #fwHub .fw-sportwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#202826;border-radius:18px;padding:4px;gap:2px;margin:6px 0 16px}
  #fwHub .fw-sportwahl :is(button,span){display:grid;place-items:center;min-height:46px;color:#ebf3ee;background:transparent;border:none;box-shadow:none;padding:0;letter-spacing:-.02em;border-radius:14px;font:inherit;font-weight:600;font-size:clamp(14px,3.8vw,16px)}
@@ -666,7 +724,9 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  };
  window.addEventListener('pagehide',park);
  window.addEventListener('pageshow',resumePage);
+ let liveStop;
  const clean=()=>{
+  liveStop?.();
   window.removeEventListener('pagehide',park);
   window.removeEventListener('pageshow',resumePage);
   window.removeEventListener('storage',zeitWechsel);
@@ -681,7 +741,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  document.addEventListener('visibilitychange',track);
  const pause=()=>{
   pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
-  pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
+  liveStop?.();pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();
  };
@@ -702,7 +762,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    mess.querySelector('button').hidden=false;
    if(automatic.checked&&!lastCheck)lastCheck=phaseStart;
   }
-  startDay??=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});since=resumed;track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
+  startDay??=new Date(phaseStart).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});since=resumed;liveStop=fwTeamZeit(()=>current()&&since!==null&&!finished);track();fwDisplayAn(null,timer,()=>current()&&since!==null);release=FW.displayStop;
   info.textContent='Die Uhr läuft. Bei Beschwerden aufhören.';main.textContent=warm?'Kurs starten':'Pause';back.textContent='Beenden';end.hidden=true;
   if(warm)info.textContent='Cardio · 10 bis 15 Minuten';sichern();
  };

@@ -251,7 +251,7 @@ function fwDisplayAn(t,clock,running=()=>FW.zeit===t&&t.aktiv){
  FW.displayStop=()=>{document.removeEventListener('visibilitychange',refresh);release()};
  refresh();
 }
-function fwZeitEnde(){fwDisplayAus();clearInterval(FW.takt);FW.zeit=null}
+function fwZeitEnde(){FW.zeit?.liveStop?.();fwDisplayAus();clearInterval(FW.takt);FW.zeit=null}
 function fwDauer(n){return Math.floor(n/60).toString().padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function fwSatzKurve(t){
  const end=t.ende,start=t.startMs??end-t.sekunden*1000;
@@ -348,7 +348,7 @@ function fwUhr(h,mehr,validate){
    fwDisplayAus();screen.classList.remove('fw-live');
    screen.querySelector('.fw-ansatz')?.remove();
    const t=FW.zeit;
-   clearInterval(FW.takt);t.aktiv=false;t.ende=Date.now();
+   clearInterval(FW.takt);t.liveStop?.();t.aktiv=false;t.ende=Date.now();
    t.sekunden=Math.round((performance.now()-t.start)/1000);
    if(t.sekunden<1||t.sekunden>3600){fwZeitEnde();msg.textContent='Zeit außerhalb des Messbereichs. Starte neu oder erfasse ohne Zeit.'}
    else{
@@ -375,6 +375,7 @@ function fwUhr(h,mehr,validate){
   screen.classList.remove('fw-bestaetigen');screen.classList.add('fw-live');h.scrollTop=0;
   FW.zeit={aktiv:true,startMs:Date.now(),start:performance.now(),tag:new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}),id:crypto.randomUUID(),summe:0,anzahl:0,spitze:0};
   b.textContent='Zeit stoppen';ok.disabled=true;h.querySelector('#fwUeb').disabled=true;msg.textContent=mehr?'Mit dem Zeitstopp beginnt die Pause.':'Letzter Satz. Danach kannst du abschließen.';
+  const liveZeit=FW.zeit;if(typeof fwTeamZeit==="function")liveZeit.liveStop=fwTeamZeit(()=>FW.zeit===liveZeit&&liveZeit.aktiv&&b.isConnected);
   fwDisplayAn(FW.zeit,out);tick();FW.takt=setInterval(tick,250);
  };
 }

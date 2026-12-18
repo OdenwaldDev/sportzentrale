@@ -1,3 +1,4 @@
+        if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); };
       hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
         const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); }); };
   sv40HistLoad(G.key,G.name).then(H=>{ if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,G.name); bindHist(); }); bindHist();

@@ -1,3 +1,4 @@
+    {ic:'\u{1F517}',t:'Kurze Links für Firmen',d:'Der Link zur Präsentation heißt jetzt partner.kaderwerk.pro, dahinter der Name der Firma und acht zufällige Zeichen. Der Name allein führt nirgends hin. Die bisherigen langen Links gelten weiter.',r:'team'},
     {ic:'\u{1F4C7}',t:'Eine Firma, eine Präsentation',d:'Wer für eine Firma noch einmal eine Präsentation anlegt, schreibt die vorhandene fort. Der Link bleibt gleich, doppelte Einträge entstehen nicht mehr.',r:'team'}
    ]},
   {id:'0.99.85',v:'0.99.85',datum:'2026-11-18',titel:'Vorstand unterschreibt auf Papier, Logo der Firma in der Präsentation',kurz:'Verträge zeichnet der Vorstand auf Papier gegen, der Scan schließt den Vertrag. In der Präsentation steht das Logo der Firma an Bande, Trikot und Partnerwand.',
@@ -1584,4 +1585,3 @@ async function sv40Analyse(box,g){
   const _altBind=()=>{ const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
         const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
         const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:G.key,gegner:String(G.name||'').slice(0,80),text:v,team:mnCtx()==='2'?'2':'1',von_name:me});
-        if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); };
