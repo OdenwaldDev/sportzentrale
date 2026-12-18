@@ -1,3 +1,7 @@
+   ]},
+  {id:'0.99.86',v:'0.99.86',datum:'2026-11-18',titel:'Menü am Rechner wie am Handy, kurze Links für Firmen',kurz:'Die Seitenleiste am Rechner hat dieselben Ordner wie das Menü am Handy. Links zur Präsentation sind kurz und laufen über partner.kaderwerk.pro.',
+   punkte:[
+    {ic:'\u{1F4C2}',t:'Seitenleiste mit Ordnern',d:'Am Rechner stehen dieselben Bereiche wie am Handy als Ordner zum Aufklappen: Planung & Termine, Senioren, Jugend, Veranstaltungen, Partner, Verein, Kommunikation, Verwaltung. Offen ist der Bereich, in dem du gerade bist.'},
     {ic:'\u{1F517}',t:'Kurze Links für Firmen',d:'Der Link zur Präsentation heißt jetzt partner.kaderwerk.pro, dahinter der Name der Firma und acht zufällige Zeichen. Der Name allein führt nirgends hin. Die bisherigen langen Links gelten weiter.',r:'team'},
     {ic:'\u{1F4C7}',t:'Eine Firma, eine Präsentation',d:'Wer für eine Firma noch einmal eine Präsentation anlegt, schreibt die vorhandene fort. Der Link bleibt gleich, doppelte Einträge entstehen nicht mehr.',r:'team'}
    ]},
@@ -1580,8 +1584,3 @@ async function sv40Analyse(box,g){
   const sub=sv40Sub(), own=sv40Own(), sicht=SV40.sicht==='wir'?'wir':'gegner', W=mnCtx()==='2'?'SV/BSC II':'SV/BSC';
   box.innerHTML=`<div class="sv40-ga-h"><h3 class="trh">${SVI('target')} Gegneranalyse: ${sv40E(G.name)} <small>${sv40E(TRC.fmt(g.d))} · ${g.heim?'Heimspiel':'auswärts'}</small></h3></div><div data-sv40ana><div class="card"><div class="empty">Lade Spielberichte …</div></div></div>
     <div class="card"><h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(G.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(mnCtx()+'|'+G.key),G.name)}</div></div>`;
-  const ana=box.querySelector('[data-sv40ana]'), hist=box.querySelector('[data-sv40hist]');
-  const bindHist=()=>sv40HistBind(hist,G.key,G.name,mnCtx()==='2'?'2':'1');
-  const _altBind=()=>{ const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
-        const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
-        const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:G.key,gegner:String(G.name||'').slice(0,80),text:v,team:mnCtx()==='2'?'2':'1',von_name:me});

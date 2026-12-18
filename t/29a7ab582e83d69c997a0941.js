@@ -1297,16 +1297,16 @@ function fwAppHinweis(panel,os,uid){
  const android=os==='android',name=android?'Health Connect':'Apple Health';
  panel.dataset.appUpdate='1';
  panel.innerHTML='<summary></summary><div class="fw-app-info"><strong></strong><p></p><small></small></div>';
- panel.querySelector('summary').textContent=name+' · Update nötig';
+ panel.querySelector('summary').textContent=name+(android?' · Geräteinfo':' · Update nötig');
  const info=panel.querySelector('.fw-app-info');
  info.querySelector('strong').textContent='Training ohne Uhr möglich';
- info.querySelector('p').textContent=android?'Diese SVBSC-Version kann noch keine Trainingswerte aus Health Connect lesen. Prüfe im Play Store, ob ein Update verfügbar ist. Die Anbindung benötigt Android 14 oder neuer.':'Diese SVBSC-Version kann noch keine Trainingswerte aus Apple Health lesen. Prüfe TestFlight oder den App Store auf ein Update.';
+ info.querySelector('p').textContent=android?'Diese SVBSC-Version kann noch keine Trainingswerte aus Health Connect lesen. Steht im Play Store nur „Öffnen“, hast du die für dich angebotene Version. Die Anbindung benötigt Android 14 oder neuer.':'Diese SVBSC-Version kann noch keine Trainingswerte aus Apple Health lesen. Prüfe TestFlight oder den App Store auf ein Update.';
  const build=info.querySelector('small');
  build.textContent=android?'Android':'iPhone';
  if(android){
   const link=document.createElement('a');
   link.href='https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc';
-  link.target='_blank';link.rel='noopener noreferrer';link.textContent='Im Play Store prüfen';info.append(link);
+  link.target='_blank';link.rel='noopener noreferrer';link.textContent='Zum Play Store';info.append(link);
  }
  panel.addEventListener('toggle',async()=>{
   if(!panel.open||build.dataset.loaded||!panel.isConnected||SVU?.id!==uid||window.__svbcOut)return;

@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.441',v:'0.99.441',datum:'2026-12-18',titel:'Dein Technikjahr',kurz:'Wie sicher fühlst du dich bei einer Übung? Unter „Meine Entwicklung“ siehst du deine erste und letzte Einschätzung auf derselben Stufe.',punkte:['Bei fehlendem Health Connect zeigt die Geräteinfo, welcher App-Build installiert ist.','Der Vergleich bleibt auf deinem Gerät. Mit einem Tipp öffnest du die passende Stufe.']},
   {id:'0.99.440',v:'0.99.440',datum:'2026-12-18',titel:'Teamstatus beim Training',kurz:'Beim Laufband und im Athletikkurs kannst du direkt an der Uhr wählen, ob dein Team dich sieht.',punkte:['Wenn die Freigabe endet, läuft die Uhr weiter.']},
   {id:'0.99.439',v:'0.99.439',datum:'2026-12-18',titel:'Jetzt im Training',kurz:'In der Fit-Inn-Kabine kannst du deinem Team zeigen, dass du gerade trainierst.',punkte:['Du entscheidest bei jedem Besuch neu. Nur Foto und Kurzname sind sichtbar.']},
   {id:'0.99.438',v:'0.99.438',datum:'2026-12-18',titel:'Kontofoto wechseln',kurz:'Tippe in deinem Konto auf dein privates Bild, um es zu ändern.',punkte:['Das neue Foto bleibt privat, bis du es für die Online-Liste freigibst.']},
@@ -1075,7 +1076,3 @@ const SV_PATCHES=[
   {id:'0.99.87',v:'0.99.87',datum:'2026-11-18',titel:'Ein Satz in der Präsentation',kurz:'Am Anfang der Präsentation für Firmen heißt es jetzt: „Das bauen wir auf. Für viele Jahre, nicht nur für eine Saison.“',
    punkte:[
     {ic:'\u{270F}\u{FE0F}',t:'Satz am Anfang der Präsentation',d:'Statt „Für lange, nicht für eine Saison“ steht dort jetzt „Für viele Jahre, nicht nur für eine Saison“.',r:'team'}
-   ]},
-  {id:'0.99.86',v:'0.99.86',datum:'2026-11-18',titel:'Menü am Rechner wie am Handy, kurze Links für Firmen',kurz:'Die Seitenleiste am Rechner hat dieselben Ordner wie das Menü am Handy. Links zur Präsentation sind kurz und laufen über partner.kaderwerk.pro.',
-   punkte:[
-    {ic:'\u{1F4C2}',t:'Seitenleiste mit Ordnern',d:'Am Rechner stehen dieselben Bereiche wie am Handy als Ordner zum Aufklappen: Planung & Termine, Senioren, Jugend, Veranstaltungen, Partner, Verein, Kommunikation, Verwaltung. Offen ist der Bereich, in dem du gerade bist.'},
