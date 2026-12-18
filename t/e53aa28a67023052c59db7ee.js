@@ -1,3 +1,8 @@
+  return [...G.values()].sort((a,b)=>a.d.localeCompare(b.d)||(a.zeit||'').localeCompare(b.zeit||'')).slice(0,40);
+}
+function sv40HistBind(hist,key,name,team){
+  const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
+    const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
     const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:key,gegner:String(name||'').slice(0,80),text:v,team,von_name:me});
     if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); };
   hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }

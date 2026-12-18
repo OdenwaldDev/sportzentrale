@@ -1,3 +1,5 @@
+    {ic:'\u{1F514}',t:'Erinnerung und Vorbereitung',d:'14 Tage vorher erinnert die App den Betreuer. Am Ersten des Monats liegt die Rechnung fertig bereit.',r:'team'},
+    {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt sie',d:'„Per Mail schicken“ auf der Karte oder in der Liste der Rechnungen schickt das PDF an die Firma, eine Kopie geht an den Verein.',r:'team'},
     {ic:'\u{270F}\u{FE0F}',t:'Monat ändern',d:'In der Akte der Firma lässt sich der Rechnungsmonat eines Vertrags ändern, wenn es mit der Firma abgestimmt ist.',r:'team'}
    ]},
   {id:'0.99.80',v:'0.99.80',datum:'2026-11-17',titel:'Firmen: Pate eintragen, Formular gerade',kurz:'Bei jeder Firma lässt sich eintragen, wer von uns den besten persönlichen Kontakt hat. Die Haken im Formular stehen wieder neben ihrem Text.',
@@ -1590,8 +1592,3 @@ function sv40Kommend(t){
   svm31Plan().filter(g=>svmPlanD(g)>=t).forEach(g=>{ const d=svmPlanD(g); G.set(d+'|A',{d,zeit:String(g.anstoss).slice(11,16),heim:g.heim,gegner:g.gegner}); });
   try{ if(typeof SP!=='undefined'&&SP.loaded&&key)(SP.fx||[]).filter(f=>f.datum>=t&&(f.heim_key===key||f.gast_key===key)).forEach(f=>{ const k=f.datum+'|'+(f.sub||'A');
       if(G.has(k))return; G.set(k,{d:f.datum,zeit:(f.zeit||'').slice(0,5),heim:f.heim_key===key,gegner:f.heim_key===key?f.gast:f.heim}); }); }catch(e){}
-  return [...G.values()].sort((a,b)=>a.d.localeCompare(b.d)||(a.zeit||'').localeCompare(b.zeit||'')).slice(0,40);
-}
-function sv40HistBind(hist,key,name,team){
-  const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
-    const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;

@@ -1109,7 +1109,7 @@ function fwRueckblick(v){
     <p>In ${active} von 4 Wochen aktiv. Ruhetage kosten keine Punkte.</p>
     <section class="fw-reflex">
       <h3>Wie war deine Woche?</h3>
-      <p>In den letzten sieben Tagen hast du ${blocks[3].tage===1?'eine Einheit':blocks[3].tage+' Einheiten'} abgeschlossen. Deine Antwort gilt zunächst nur hier.</p>
+      <p>In den letzten sieben Tagen hast du an ${blocks[3].tage===1?'einem Tag':blocks[3].tage+' Tagen'} trainiert. Deine Antwort gilt zunächst nur hier.</p>
       <div><button type="button" aria-pressed="false">Passt</button><button type="button" aria-pressed="false">Zu viel</button><button type="button" aria-pressed="false">Zu wenig Zeit</button></div>
       <p role="status"></p>
       ${FW.wahl?.art==='coach'?'<div class="fw-wochenwahl" hidden><small>Nur auf diesem Gerät. Eine Auswahl für sieben Tage. Eine neue ersetzt die bisherige.</small><button type="button" data-woche-save>Für 7 Tage merken</button><button type="button" data-woche-del hidden>Löschen</button><small role="status"></small></div>':''}
@@ -1119,7 +1119,7 @@ function fwRueckblick(v){
       <i aria-hidden="true" class="fw-medaille" style="background-position:${50*i}% center"></i>
       <b>${name}</b><span>${value>=cap?erreicht(i):value+' / '+cap}</span><small>${cap} ${unit}</small></div>`).join('')}</div>
     <details class="fw-ordeninfo"><summary>Was zählt für die Abzeichen?</summary>
-      <p>Nur für dich, auch ohne Uhr. Ein Haken zählt für die Wochenserie. Für Abzeichen zählt der Trainingsabschluss.</p>
+      <p>Nur für dich, auch ohne Uhr. Ein Haken zählt für die Wochenserie. Für Abzeichen zählen abgeschlossene Vereinspläne und eigene Pläne. Jeder Tag zählt einmal.</p>
       <p><b>Anpfiff</b> · Schließe deine erste Einheit ab.</p>
       <p><b>Rhythmus</b> · Vier Wochen in Folge mit je einem Abschluss. Die Woche startet montags. Du siehst deine längste Serie.</p>
       <p><b>Ausdauer</b> · Zehn Trainingstage mit Cardio-Minuten. Pausen dazwischen sind möglich.</p>
