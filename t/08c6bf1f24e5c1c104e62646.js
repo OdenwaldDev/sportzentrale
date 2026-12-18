@@ -1,3 +1,4 @@
+    {ic:'\u{2611}\u{FE0F}',t:'Haken im Formular',d:'Bestandspartner und VIP-Firma: Das Kästchen steht wieder direkt vor dem Text. Vorher stand der Text am rechten Rand.',r:'team'}
    ]},
   {id:'0.99.79',v:'0.99.79',datum:'2026-11-17',titel:'Im Vertrag stehen die Leistungen vollständig',kurz:'Die Beschreibung der Leistung im Partnervertrag brach bei langen Paketen ab. Jetzt steht sie ganz drin.',
    punkte:[

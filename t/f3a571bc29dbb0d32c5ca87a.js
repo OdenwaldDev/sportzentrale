@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.415',v:'0.99.415',datum:'2026-12-18',titel:'Wie war der Satz?',kurz:'Im eigenen Training kannst du jeden Satz für dich einschätzen.',punkte:[
+    {r:'team',t:'War ein Satz zu schwer, wählst du die Werte neu. Im Verlauf kannst du deine Einschätzung ändern oder löschen.'}
+  ]},
   {id:'0.99.414',v:'0.99.414',datum:'2026-12-18',titel:'Fußballpläne',kurz:'Unter Individuell findest du drei Vorlagen für das Studio.',punkte:[
     {r:'team',t:'Wähle Sprint, Zweikampf oder Schussstärke. Tippe auf die Übungsbilder für die Bewegungsphasen und passe den Plan an.'}
   ]},
@@ -1080,4 +1083,3 @@ const SV_PATCHES=[
   {id:'0.99.80',v:'0.99.80',datum:'2026-11-17',titel:'Firmen: Pate eintragen, Formular gerade',kurz:'Bei jeder Firma lässt sich eintragen, wer von uns den besten persönlichen Kontakt hat. Die Haken im Formular stehen wieder neben ihrem Text.',
    punkte:[
     {ic:'\u{1F91D}',t:'Pate je Firma',d:'Im Formular der Firma gibt es das Feld Pate: wer aus unserem Team die Firma am besten kennt. Der Name steht in der Akte, in der Liste, in der Excel-Datei, und die Suche findet ihn.',r:'team'},
-    {ic:'\u{2611}\u{FE0F}',t:'Haken im Formular',d:'Bestandspartner und VIP-Firma: Das Kästchen steht wieder direkt vor dem Text. Vorher stand der Text am rechten Rand.',r:'team'}
