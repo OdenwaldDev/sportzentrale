@@ -5,15 +5,48 @@
     }
   }catch{if(request===svOnlineRequest){svOnlineClear(bars);svOnlineLast=null}}
 }
+let svBildStand=0;
+function svEigenBild(uid,src){
+  if(window.__svbcOut||SVU?.id!==uid||SVU.jugend_spieler||!src?.startsWith('data:image/jpeg;base64,'))return;
+  const stand=++svBildStand;
+  const img=new Image();img.alt='';
+  img.onload=()=>{
+    if(stand!==svBildStand||window.__svbcOut||SVU?.id!==uid||SVU.jugend_spieler)return;
+    document.querySelectorAll('[data-me-ini]').forEach(el=>el.replaceChildren(img.cloneNode()));
+  };
+  img.src=src;
+}
+async function svBildLaden(){
+  const uid=SVU?.id,stand=++svBildStand;
+  if(!uid||SVU.jugend_spieler||window.__svbcOut)return;
+  try{
+    let res=await SVB.sb.rpc('mein_vereinsfoto');
+    if(stand!==svBildStand||uid!==SVU?.id||window.__svbcOut)return;
+    if(!res.error&&!res.data)res=await SVB.sb.rpc('mein_kontofoto');
+    if(stand===svBildStand&&!res.error)svEigenBild(uid,res.data?.foto);
+  }catch{}
+}
+function svMeinStatus(){
+  const live=!!(SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut&&!document.hidden&&navigator.onLine&&SV_ONLINE.some(x=>x.id===SVU.id));
+  document.querySelectorAll('[data-me-ini]').forEach(el=>el.classList.toggle('sv-anwesend',live));
+  document.querySelectorAll('.tb-me[data-me]').forEach(el=>el.setAttribute('aria-label',live?'Mein Konto, online':'Mein Konto'));
+}
+window.addEventListener('offline',()=>{SV_ONLINE=[];svMeinStatus();svOnlineSuspend()});
+document.addEventListener('visibilitychange',svMeinStatus);
 function svRealtime(){
   try{
+    const uid=SVU.id;SV_ONLINE=[];svMeinStatus();
     const ch=SVB.sb.channel('scout-live',{config:{presence:{key:SVU.id||'x'}}});
     let t=null; const pull=()=>{ clearTimeout(t); t=setTimeout(()=>{ svPull(); svActivitySoon(); },400); };
     ch.on('postgres_changes',{event:'*',schema:'public',table:'crm_fields'},pull)
       .on('postgres_changes',{event:'*',schema:'public',table:'lineup'},pull)
-      .on('presence',{event:'sync'},()=>{ const st=ch.presenceState(), m=new Map();
-        Object.values(st).forEach(arr=>arr.forEach(u=>{ if(u&&u.id)m.set(u.id,u); })); SV_ONLINE=[...m.values()]; svOnlineRender(); })
-      .subscribe(async s=>{ if(s==='SUBSCRIBED'){ try{ await ch.track({id:SVU.id}); }catch(e){} } });
+      .on('presence',{event:'sync'},()=>{ if(SVB.channel!==ch||SVU?.id!==uid)return;const st=ch.presenceState(), m=new Map();
+        Object.values(st).forEach(arr=>arr.forEach(u=>{ if(u&&u.id)m.set(u.id,u); })); SV_ONLINE=[...m.values()]; svMeinStatus();svOnlineRender(); })
+      .subscribe(async s=>{
+        if(SVU?.id!==uid||window.__svbcOut)return;
+        if(s==='SUBSCRIBED'){try{await ch.track({id:uid})}catch{}}
+        else if(SVB.channel===ch){SV_ONLINE=[];svMeinStatus();svOnlineSuspend()}
+      });
     SVB.channel=ch;
   }catch(e){}
 }
@@ -68,9 +101,18 @@ function svAccount(){
       <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
       <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
-  if(!SVU.jugend_spieler&&SVU.id&&typeof hzFoto==='function'){
+  if(!SVU.jugend_spieler&&SVU.role!=='gast'&&SVU.id&&typeof hzFoto==='function'){
     const slot=M.querySelector('.konto-foto');
-    if(slot)hzFoto(slot,SVU.id,true);
+    if(slot){
+      const label=M.querySelector('.konto-bild');
+      label.setAttribute('role','button');label.tabIndex=0;label.setAttribute('aria-label','Profilbild einstellen');
+      const foto=hzFoto(slot,SVU.id,true);
+      label.onclick=async()=>{await foto;if(!slot.isConnected)return;
+        const b=slot.querySelector('[data-foto-wahl]');
+        if(b)b.click();else slot.scrollIntoView({block:'nearest'});
+      };
+      label.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();label.click()}};
+    }
   }
   M.querySelectorAll('.btn svg').forEach(s=>{ s.style.cssText='width:16px;height:16px;vertical-align:-3px;margin-right:4px'; });
   document.getElementById('svOut').onclick=()=>SVB.signOut();
@@ -283,7 +325,7 @@ function svInit(){
   const mb=document.getElementById('tMore'); if(mb)mb.onclick=()=>svSheet(!document.getElementById('moreSheet').classList.contains('open'));
   const bg=document.getElementById('sheetBg'); if(bg)bg.onclick=()=>svSheet(false);
   const ms=document.getElementById('tbSearch'); if(ms)ms.onclick=svSearchOpen;
-  svSearchWire(); svHello(); svRealtime(); svActivity(); svBadges();
+  svBildLaden();svSearchWire(); svHello(); svRealtime(); svActivity(); svBadges();
   const h=svEinladungsziel();
   goTab(/^[a-z]+$/.test(h)?h:(svStartBereich()||'home'));
   { const _rh=renderHome; renderHome=function(){ const r=_rh.apply(this,arguments); svHello(); svTiles(); svActivitySoon(); svBadges(); return r; }; }

@@ -711,7 +711,7 @@ function obElfSeite(i, d){
   if(i === 1) return `<div class="ob-elf-seite ob-foto" style="--bild:url('partner/k-elf-2.webp')">
       <span class="ob-kicker">Schritt 1 · Registrieren</span><h3>Kostenloses Konto</h3>
       <p>Leg dir ein kostenloses Konto bei 11teamsports an. Das geht auf 11teamsports.com oder in der App „House of Clubs“ für iPhone und Android.</p>
-      <a class="ob-btn ob-zweit" href="https://www.11teamsports.com/de-de/" target="_blank" rel="noopener noreferrer">11teamsports.com öffnen</a></div>`;
+      <a class="ob-btn ob-zweit" href="https://www.11teamsports.com/de-de/clubshop/sv-bsc-moerlenbach/" target="_blank" rel="noopener noreferrer">Clubshop öffnen</a></div>`;
   if(i === 2) return `<div class="ob-elf-seite ob-foto ob-elf-verb" style="--bild:url('partner/k-elf-3.webp')">
       <span class="ob-kicker">Schritt 2 · Mit dem SV/BSC verbinden</span><h3>${e.link ? 'Ein Tipp, fertig' : 'Damit der Rabatt greift'}</h3>
       ${e.link ? `<p>Bei 11teamsports angemeldet? Dann tipp hier, und dein Konto gehört zum SV/BSC. Das geht für neue und für bestehende Konten.</p>
@@ -724,7 +724,7 @@ function obElfSeite(i, d){
     </div>`;
   return `<div class="ob-elf-seite ob-elf-a" style="--bild:url('partner/k-auswaerts-v.webp')">
       <span class="ob-kicker">Schritt 3 · Bestellen</span><h3>So bestellst du</h3>
-      <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li>Vereinskollektion: im Clubshop den SV/BSC über den Namen suchen.</li><li>Im Laden: unseren Clubcode zeigen oder den Verein nennen.</li></ol>
+      <ol class="ob-liste"><li>Angemeldet einkaufen, dann gilt der Rabatt.</li><li><a href="https://www.11teamsports.com/de-de/clubshop/sv-bsc-moerlenbach/" target="_blank" rel="noopener noreferrer">Direkt zur Vereinskollektion</a></li><li>Im Laden: unseren Clubcode zeigen oder den Verein nennen.</li></ol>
       <p class="ob-klein">Fragen zu Clubshop und App: <a href="mailto:digital@11teamsports.com">digital@11teamsports.com</a></p></div>`;
 }
 

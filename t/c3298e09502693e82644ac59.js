@@ -377,6 +377,7 @@ async function hzFoto(row,uid,onboarding=false){
     if(!valid()||!data)return;
     target.replaceChildren();
     if(data.foto){
+      if(typeof svEigenBild==='function')svEigenBild(uid,data.foto);
       const img=new Image();img.alt='Dein Spielerfoto';img.src=data.foto;
       const host=row.classList.contains('konto-foto')?row.parentElement.querySelector('.konto-bild'):onboarding?target:row.parentElement.querySelector(':scope > div:first-child');
       if(!host)return;
@@ -398,7 +399,7 @@ async function hzFoto(row,uid,onboarding=false){
       }
       return;
     }
-    const add=document.createElement('button');add.textContent='+ Profilbild hinzufügen';target.append(add);
+    const add=document.createElement('button');add.dataset.fotoWahl='';add.textContent='+ Profilbild hinzufügen';target.append(add);
     function open(){
       if(!valid())return;
       const dlg=document.createElement('dialog');dlg.className='hz-photo-dialog';dlg.setAttribute('aria-label','Dein Spielerfoto');
@@ -511,16 +512,27 @@ function hzTag(row,home,minimal){
 function hzEquipment(home,uid){
   const card=document.createElement('details');
   card.className='hz-gear';
-  const shop='https://www.11teamsports.com/de-de/';
+  const shop='https://www.11teamsports.com/de-de/clubshop/sv-bsc-moerlenbach/';
   card.innerHTML=`<summary><small>11teamsports</small><strong>Equipment</strong><span>Mindestens 15 % auf die UVP</span><b>Zum Shop</b></summary>
-    <div class="hz-shop">
-      <h3>Dein Clubcode</h3>
-      <div data-beitritt role="status"></div>
-      <a class="hz-kaufen" target="_blank" rel="noopener noreferrer" href="${shop}">Zum 11teamsports-Shop</a>
-      <p>Schon verbunden? Bestell mit deinem Konto. Unsere Kollektion findest du im Clubshop unter „Mörlenbach“.</p>
-      <h3>Was hat das Team davon?</h3>
-      <p>Du sammelst persönliche Punkte. Dein Einkauf zählt auch für unsere Vereinskasse. Erreichen wir das gemeinsame Ziel, bekommt der SV/BSC Cashback oder Prämien. Damit können wir zum Beispiel Trainingsshirts fürs Team finanzieren.</p>
-    </div>`;
+    <dialog class="hz-club" aria-labelledby="hzClubTitle">
+      <div class="hz-shop">
+        <header><button type="button" data-zurueck autofocus>‹ Zurück</button><span>11teamsports</span></header>
+        <div class="hz-collection"><h2 id="hzClubTitle">Equipment</h2><p>SV/BSC Mörlenbach</p></div>
+        <a class="hz-kaufen" target="_blank" rel="noopener noreferrer" href="${shop}">Zum Clubshop ↗</a>
+        <p>Schon verbunden? Melde dich im Shop mit deinem Vereinskonto an.</p>
+        <h3>Zum ersten Mal hier?</h3>
+        <div data-beitritt role="status"></div>
+        <aside><h3>Mindestens 15 % auf die UVP</h3>
+        <p>Über dein verbundenes Konto zählt dein Einkauf für den SV/BSC. So können wir zum Beispiel Trainingsshirts fürs Team finanzieren.</p></aside>
+      </div>
+    </dialog>`;
+  const page=card.querySelector('dialog'),entry=card.querySelector('summary');
+  entry.setAttribute('aria-haspopup','dialog');
+  page.querySelector('[data-zurueck]').onclick=()=>page.close();
+  page.onclose=()=>{
+    card.open=false;seq++;target.replaceChildren();
+    if(card.isConnected&&SVU?.id===uid)entry.focus({preventScroll:true});
+  };
   const target=card.querySelector('[data-beitritt]');
   let seq=0;
   const valid=()=>!window.__svbcOut&&card.isConnected&&card.open&&SVU?.id===uid&&HZ.bereichUid===uid&&home.dataset.bereich==='gesundheit';
@@ -557,7 +569,10 @@ function hzEquipment(home,uid){
       target.querySelector('button').onclick=load;
     }
   }
-  card.ontoggle=load;
+  card.ontoggle=()=>{
+    if(!valid()){if(page.open)page.close();return}
+    if(!page.open){page.showModal();page.scrollTop=0;load()}
+  };
   return card;
 }
 function hzPartnerIntro(){

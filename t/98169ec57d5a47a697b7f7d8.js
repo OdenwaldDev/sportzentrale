@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.436', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.437', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -899,7 +899,8 @@ function svHeimWetter(el){
     const motif=svHeimMotiv(part('hour'),part('month'),fresh?w:null);
     if(el.dataset.heim!==motif){
       el.dataset.heim=motif;
-      el.style.setProperty('--heim-bild','url("./partner/heim-'+motif+'.webp")');
+      const foto=({morgen:'heim-nebel',wolken:'heim-winter',sommer:'heim-fruehling',herbst:'stadion-abend',regen:'heim-regennacht',schnee:'heim-schneenacht'})[motif]||'heim-'+motif;
+      el.style.setProperty('--heim-bild','url("./partner/'+foto+'.webp")');
     }
     const card=el.firstElementChild;
     if(!card)return;
@@ -948,7 +949,7 @@ function svHello(){
   const h=Number(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).find(p=>p.type==='hour').value), g=h<5?'Guten Abend':h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
   const st=(typeof DATA!=='undefined'&&DATA.updated)?' · Daten vom '+new Date(DATA.updated).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
-  const helloHtml=`<div><h2>${g}, <span>${svEsc(svFirst(SVU.name)||'Coach')}</span></h2><p><span class="hello-d">${svEsc(d+st)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
+  const helloHtml=`<div class="sv-gruss"><h2>${g}, <span>${svEsc(svFirst(SVU.name)||'Coach')}</span></h2><p><span class="hello-d">${svEsc(d)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
     <div class="online" id="svOnline2"></div>`;
   if(el.__svHello!==helloHtml||!el.querySelector("#svOnline2")){el.innerHTML=helloHtml;el.__svHello=helloHtml;}
   if(typeof svHeimWetter==='function')svHeimWetter(el);

@@ -46,7 +46,7 @@ async function sptLaden(still){
   if(SPT.laedt)return SPT.C; SPT.laedt=true;
   try{ const C=await sptRpc('spieltag_cockpit'); SPT.C=C; const war=SPT.darf; SPT.darf=true; try{ localStorage.setItem('svbc-spt-darf','1'); }catch(e){}
     if(war===false){ try{ sv4NavVis(); }catch(e){} }
-    sptEigen(C.ich&&(C.ich.spieltag||C.ich.admin)); if(C.ich&&(C.ich.spieltag||C.ich.admin))sptTabbar(); return C; }
+    sptEigen(C.ich&&(C.ich.spieltag||C.ich.admin)); if(C.ich?.spieltag)sptTabbar(); return C; }
   catch(e){ if(/Berechtigung|Could not find the function|schema cache|PGRST202/i.test(e.message)){ SPT.darf=false; SPT.eigen=false; try{ localStorage.setItem('svbc-spt-darf','0'); }catch(x){} try{ sv4NavVis(); }catch(x){} } if(!still)throw e; return null; }
   finally{ SPT.laedt=false; }
 }
