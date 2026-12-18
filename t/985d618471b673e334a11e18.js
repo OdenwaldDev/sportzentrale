@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.421',v:'0.99.421',datum:'2026-12-18',titel:'Heimspiel und Planung',kurz:'Deine offenen Aufgaben stehen jetzt oben.',punkte:['Am Spieltag findest du die Checkliste direkt unter dem nächsten Heimspiel.']},
   {id:'0.99.420',v:'0.99.420',datum:'2026-12-18',titel:'Deine Termine',kurz:'Im Kalender siehst du die nächsten Termine und den Anpfiff auf einen Blick.',punkte:['Öffne das Spiel für Ort und Kalenderexport.']},
   {id:'0.99.419',v:'0.99.419',datum:'2026-12-18',titel:'Mein Team',kurz:'Spiele, Ergebnisse, Tabelle und Kader findest du direkt unter der Taktiktafel.',punkte:[
     {r:'team',t:'Auf der Orga-Startseite erkennst du Heimspiele und Auswärtsspiele direkt am Banner.'}
@@ -1084,4 +1085,3 @@ const SV_PATCHES=[
   {id:'0.99.82',v:'0.99.82',datum:'2026-11-17',titel:'Widmung am Paket, Präsentation als PDF',kurz:'Eine Firma kann ihr Paket einem Zweck widmen, das steht in Präsentation und Vertrag. Jede Präsentation lässt sich als PDF laden.',
    punkte:[
     {ic:'\u{1F3AF}',t:'Widmung am Paket',d:'In der Präsentation einer Firma gibt es eine Unterüberschrift und einen Absatz zum Paket, zum Beispiel „Für sportliche Wettkämpfe in der Saisonvorbereitung“. Beides steht am empfohlenen Paket, am Ticket und im Vertrag unter dem Paket.',r:'team'},
-    {ic:'\u{1F4C4}',t:'Präsentation als PDF',d:'Unter Präsentationen im Menü mit den drei Punkten: „Als PDF laden“. Drin stehen der Text zur Firma, die Widmung, alle Pakete und Bausteine mit Preisen und der Link zur Präsentation.',r:'team'}

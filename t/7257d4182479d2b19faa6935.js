@@ -212,13 +212,17 @@ async function plRender(){
   const cnt=k=>plAuf().filter(a=>a.bereich===k&&plOffen(a)).length, ucnt=k=>plAuf().filter(a=>a.bereich===k&&plUeber(a)).length;
   const fokus=document.activeElement&&P.contains(document.activeElement)&&document.activeElement.id==='plQuick'?document.activeElement.value:null;
   P.innerHTML=`<div class="pl">
-    <div class="pl-nav" role="tablist">
-      <button type="button" data-plb="meine" class="${PL.b==='meine'?'on':''}">👤 Meine<i>${ich.length}</i>${ue?`<b class="pl-rot">${ue}</b>`:''}</button>
-      <button type="button" data-plb="ueber" class="${PL.b==='ueber'?'on':''}">🗂️ Überblick</button>
-      ${B.map(k=>`<button type="button" data-plb="${k}" class="${PL.b===k?'on':''}">${PL_B[k].ic} ${plE(PL_B[k].t)}<i>${cnt(k)}</i>${ucnt(k)?`<b class="pl-rot">${ucnt(k)}</b>`:''}</button>`).join('')}
+    <header class="orga-blick"><h2>Meine Aufgaben</h2>
+      <p>${ich.length===0?'Alles erledigt':ich.length===1?'1 offene Aufgabe':ich.length+' offene Aufgaben'}</p>
+      ${ue?`<strong>${ue} überfällig</strong>`:''}</header>
+    <div class="pl-nav" role="group" aria-label="Planungsbereich">
+      <button type="button" data-plb="meine" class="${PL.b==='meine'?'on':''}">Meine<i>${ich.length}</i>${ue?`<b class="pl-rot">${ue}</b>`:''}</button>
+      <button type="button" data-plb="ueber" class="${PL.b==='ueber'?'on':''}">Überblick</button>
+      ${B.map(k=>`<button type="button" data-plb="${k}" class="${PL.b===k?'on':''}">${plE(PL_B[k].t)}<i>${cnt(k)}</i>${ucnt(k)?`<b class="pl-rot">${ucnt(k)}</b>`:''}</button>`).join('')}
     </div>
     <div id="plBody"></div></div>`;
   P.querySelectorAll('[data-plb]').forEach(b=>b.onclick=()=>{ PL.b=b.dataset.plb; PL.f.wer=''; PL.f.q=''; plRender(); });
+  P.querySelectorAll('.pl-nav [data-plb]').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('on'))));
   const on=P.querySelector('.pl-nav .on'); if(on&&on.scrollIntoView)try{ on.scrollIntoView({inline:'center',block:'nearest'}); }catch(e){}
   const Bd=P.querySelector('#plBody');
   if(PL.b==='meine')plMeine(Bd); else if(PL.b==='ueber')plUeberblick(Bd); else plBereich(Bd,PL.b);
@@ -233,7 +237,7 @@ function plKarte(a,opt={}){
     <button type="button" class="pl-chk" data-plchk="${plE(a.id)}" aria-label="${a.status==='erledigt'?'Wieder öffnen':'Erledigt'}">${a.status==='erledigt'?'✓':''}</button>
     <div class="pl-kb"><div class="pl-kt">${a.meilenstein?'<span class="pl-ms" title="Meilenstein">◆</span> ':''}${a.prio===1?'<span class="pl-pr" title="Wichtig">!</span> ':''}${plE(a.titel)}</div>
       <div class="pl-km">${opt.bereich?`<span class="pl-tag">${PL_B[a.bereich]?PL_B[a.bereich].ic+' '+plE(PL_B[a.bereich].t):''}</span>`:''}${p&&!opt.ohneProjekt?`<span class="pl-tag pj">${plE(p.titel)}</span>`:''}
-        ${a.faellig?`<span class="pl-f ${fcl}">📅 ${plE(plDat(a.faellig))}</span>`:''}${a.status==='wartet'?`<span class="pl-w">⏳ ${plE(a.wartet_auf||'wartet')}</span>`:''}
+        ${a.faellig?`<span class="pl-f ${fcl}">${plE(plDat(a.faellig))}</span>`:''}${a.status==='wartet'?`<span class="pl-w">⏳ ${plE(a.wartet_auf||'wartet')}</span>`:''}
         ${a.sitzung?'<span class="pl-tag rd">Runde</span>':''}${k?`<span class="pl-c">💬 ${k}</span>`:''}${a.helfer?'<span class="pl-tag hp">Helferpool</span>':''}</div></div>
     ${plWerName(a)?`<span class="pl-av ${plIch(a)?'ich':''}" title="${plE(plWerName(a))}">${plE(plKuerzel(plWerName(a)).toUpperCase())}</span>`:''}</div>`; }
 function plKartenBinden(R){
@@ -253,11 +257,10 @@ function plMeine(R){
   const erl=plAuf().filter(a=>plIch(a)&&a.status==='erledigt'&&a.erledigt_am&&(Date.now()-new Date(a.erledigt_am))<7*864e5);
   const proj=plPro().filter(p=>p.verantwortlich===PL.d.ich&&!['fertig','verworfen'].includes(p.status));
   const vor=plBer()[0]||'leitung';
-  R.innerHTML=`<div class="pl-kopf"><div><h2>Hallo ${plE(String(PL.d.ich_name||'').split(' ')[0])}</h2><p>${A.length?`Du hast ${A.length} offene Aufgabe${A.length===1?'':'n'}${gr[0][1].length?`, ${gr[0][1].length} davon überfällig`:''}.`:'Nichts offen. Stark!'}</p></div>
-      <div class="pl-akt"><button class="btn sm" type="button" id="plNeuA">${SVI('plus')} Aufgabe</button></div></div>
-    ${plQuickHtml('Neue Aufgabe für mich, z. B. „Angebot Getränke holen bis Freitag !“')}
+  R.innerHTML=`<div class="pl-kopf"><div class="pl-akt"><button class="btn sm" type="button" id="plNeuA">${SVI('plus')} Aufgabe</button></div></div>
+    ${plQuickHtml('Aufgabe für mich')}
     <div class="pl-meine">${gr.filter(g=>g[1].length).map(([t,L])=>`<div class="pl-gr"><h3 class="${t==='Überfällig'?'rot':''}">${t}<i>${L.length}</i></h3>${L.sort((x,y)=>(x.faellig||'9')>(y.faellig||'9')?1:-1).map(a=>plKarte(a,{bereich:true})).join('')}</div>`).join('')
-      ||'<div class="card pl-leer"><div class="pl-leer-ic">🌤️</div><b>Alles erledigt.</b><p>Neue Aufgaben legst du oben an oder in einem Bereich.</p></div>'}</div>
+      ||'<div class="card pl-leer"><p>Neue Aufgaben legst du oben an oder in einem Bereich.</p></div>'}</div>
     ${proj.length?`<h3 class="pl-h3">Deine Projekte</h3><div class="pl-pgrid">${proj.map(plProjektKarte).join('')}</div>`:''}
     ${vergeben.length?`<details class="pl-det"><summary>Von dir vergeben, noch offen <i>${vergeben.length}</i></summary>${vergeben.map(a=>plKarte(a,{bereich:true})).join('')}</details>`:''}
     ${erl.length?`<details class="pl-det"><summary>Diese Woche erledigt <i>${erl.length}</i></summary>${erl.map(a=>plKarte(a,{bereich:true})).join('')}</details>`:''}`;
