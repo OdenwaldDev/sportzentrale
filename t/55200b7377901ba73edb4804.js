@@ -1,3 +1,6 @@
+   punkte:[
+    {ic:'\u{1F4F1}',t:'Leiste gleich hoch',d:'Die Zahl der Hinweise an „Mannschaft“ stand als eigene Zeile unter dem Namen und machte die ganze Leiste höher. Jetzt ist sie eine rote Marke am Symbol, die Leiste bleibt immer gleich hoch.',r:'team'}
+   ]},
   {id:'0.99.76',v:'0.99.76',datum:'2026-11-17',titel:'Präsentation merkt sich den Stand',kurz:'Die Präsentation für Partner speichert jeden Schritt und zeigt dem Partner-Team eine Auswertung. Spielminuten bleiben offen, wenn im Spielbericht fehlt, wer ausgewechselt wurde.',
    punkte:[
     {ic:'\u{1F4BE}',t:'Weitermachen, wo ihr wart',d:'Jede Antwort wird gespeichert. Beim nächsten Öffnen gibt es drei Möglichkeiten: weitermachen, von vorn mit den Antworten oder ganz neu. Öffnet eine Firma ihren Link allein, sieht sie keine Notizen fürs Gespräch.',r:'team'},
@@ -1590,6 +1593,3 @@ async function sv40GcHist(){
   const P=document.getElementById('panel-gegner'); if(!P||!P.classList.contains('active'))return; const F=sv40GcFixture(); if(!F)return;
   if(!P.querySelector('.sv40-gczur')){ const z=document.createElement('p'); z.className='sv40-gczur note'; z.innerHTML=`<a href="#" data-sv40zur>← Bevorstehende Spiele</a>`; P.prepend(z);
     z.querySelector('a').onclick=e=>{ e.preventDefault(); try{ mnCtxSet(F.team==='D2'?'2':'1',false); }catch(x){} sv4Go('training:gnext'); }; }
-  let box=P.querySelector('#sv40GcHist'); if(!box){ box=document.createElement('div'); box.id='sv40GcHist'; box.className='card'; (P.querySelector('#gcBox')||P.lastElementChild||P).after(box); }
-  const tm=F.team==='D2'?'2':'1';
-  box.innerHTML=`<h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(F.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(tm+'|'+F.key),F.name)}</div>`;

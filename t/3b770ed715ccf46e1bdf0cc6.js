@@ -80,7 +80,7 @@ function fwSportwahl(h,d,kabine){
  </style><h2 tabindex="-1">Was trainierst du heute?</h2>
  <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
  <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>
- <button type="button"><img src="fitness/studio.webp" alt="">Athletikkurs mit Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>`;
+ <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs mit&nbsp;Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
@@ -965,7 +965,7 @@ function fwSatz(){
     <button type="button" class="fw-fig" aria-label="Bild vergrößern für ${fwE(u.titel)}" hidden></button>
     <h2>${fwE(u.titel)}</h2><p class="fw-tipp">${fwE(FW_TIPP[u.k] || '')}</p>
     ${fwHilfe(u.k)}
-    <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'Trag deine tatsächlichen Wiederholungen ein.':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
+    <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
     <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
       <small id="fwMessinfo">Optional. Die Dauer wird mit dem Satz gespeichert. Der Puls bleibt auf diesem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
     ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${(E.locker||E.planGrenze)&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>

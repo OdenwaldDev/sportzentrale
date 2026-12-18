@@ -550,6 +550,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.409',v:'0.99.409',datum:'2026-12-18',titel:'Training und Orga',kurz:'Die Faszienrolle zeigt dir den Weg zum Athletikkurs. Im Kraftplan erreichst du deine Eingaben schneller.',punkte:[
+    {r:'team',t:'In Orga erkennst du offene Aufgaben an der Taktiktafel und kommende Termine am Flutlicht.'}
+  ]},
   {id:'0.99.408',v:'0.99.408',datum:'2026-12-18',titel:'Zurück im Training',kurz:'Beim Zurückkehren prüft Fit-Inn, ob deine Einheit noch läuft.',punkte:[
     {r:'team',t:'Ein beschädigter Zwischenstand blockiert den nächsten Start auf dem Laufband oder im Athletikkurs nicht mehr.'}
   ]},
@@ -1074,6 +1077,3 @@ const SV_PATCHES=[
     {ic:'\u{1F9FE}',t:'Trikots getrennt',d:'Trikotpatenschaften sind Circa-Beträge. Auf dem Zettel stehen sie als eigene Rechnung, darunter die Summe der ersten Saison.',r:'team'}
    ]},
   {id:'0.99.77',v:'0.99.77',datum:'2026-11-17',titel:'Leiste unten bleibt, wo sie ist',kurz:'Am Handy schob sich die untere Leiste ins Bild, sobald ein Reiter etwas zu zählen hatte. Die Zahl sitzt jetzt als kleine Marke am Symbol.',
-   punkte:[
-    {ic:'\u{1F4F1}',t:'Leiste gleich hoch',d:'Die Zahl der Hinweise an „Mannschaft“ stand als eigene Zeile unter dem Namen und machte die ganze Leiste höher. Jetzt ist sie eine rote Marke am Symbol, die Leiste bleibt immer gleich hoch.',r:'team'}
-   ]},
