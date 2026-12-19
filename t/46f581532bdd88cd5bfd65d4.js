@@ -1,3 +1,13 @@
+  try{ B.querySelectorAll('table.trtab').forEach(t=>{ const hs=[...t.querySelectorAll('thead th')], i=hs.findIndex(h=>/^Ohne Grund/.test(h.textContent.trim())); if(i<0)return;
+      hs[i].remove(); t.querySelectorAll('tbody tr').forEach(tr=>{ const td=tr.children[i]; if(td)td.remove(); }); });
+    B.querySelectorAll('.card > .note').forEach(n=>{ n.textContent=n.textContent.replace(/\s*„Ohne Grund“ zählt auch fehlende Rückmeldungen\./,''); });
+  }catch(e){ console.warn('Statistik 0.38',e); }
+  return r; }; }
+
+/* =====================================================================
+   5. Spiele
+   ===================================================================== */
+// Vorrang: FuPa für Ergebnis, Tore, Vorlagen und Minuten; das Trainerteam für Startelf, Eindruck und Notizen
 if(typeof SVM_QUELLEN!=='undefined'){ const s=SVM_QUELLEN.find(x=>x[0]==='Spiele'); if(s){ s[1]=['FuPa (Ergebnis, Tore, Vorlagen, Minuten)','Spielbericht von fussball.de (wenn FuPa das Spiel nicht kennt)','Eintrag in der App (Startelf, Eindruck, Notizen und Spiele ohne Quelle)','Annahme: wer nicht im Kader stand, hat zugeschaut'];
   s[2]='Tore, Vorlagen und Minuten kommen immer von FuPa, auch wenn in der App schon etwas steht, weil FuPa nachgetragen wird und Vorlagen kennt. Liefert FuPa ein Spiel nicht, gilt der amtliche Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.'; } }
 if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){

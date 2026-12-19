@@ -1,3 +1,6 @@
+   punkte:[{ic:'i',t:'Bilder wirken lassen',d:'Der frühere Auftritt der Partnerreise ist wieder da. Weiter, Zurück, Pfeiltasten und Wischen ersetzen den automatischen Wechsel. Keine zusätzlichen Zahlenblöcke oder Quellenansichten.',r:'team'}]},
+  {id:'0.99.97',v:'0.99.97',datum:'2026-11-18',titel:'Unsere Vereinsgeschichte in sechs Kapiteln',kurz:'Die Partnerreise erzählt von den Anfängen, dem sportlichen Weg und den Menschen im Verein heute.',
+   punkte:[{ic:'\u{25B6}',t:'Sechs kurze Einblicke',d:'Gründung, SV und BSC, Oberliga und Wiederaufstieg, Gesamtverein, Fußballnachwuchs und Vereinsleben. Jede Seite entfaltet sich kurz und bleibt dann stehen. Du blätterst mit Weiter und Zurück, Pfeiltasten oder Wischen.',r:'team'},
     {ic:'i',t:'Aktuelle Vereinszahlen und nachvollziehbare Geschichte',d:'Die von der Vereinsleitung bestätigten Größenordnungen für Gesamtverein und Fußball stehen getrennt in der Reise. Hinter Zahlen & Geschichte findest du den Stand der Angaben und die historischen Quellen.',r:'team'}]},
   {id:'0.99.95',v:'0.99.95',datum:'2026-11-18',titel:'Spieltagsstudio meldet sich nach dem Spiel',kurz:'Sobald Ergebnis und Spielverlauf bereitliegen, bekommst du eine Mitteilung.',
    punkte:[
@@ -1571,13 +1574,3 @@ window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeo
    4. Training: „Ohne Grund“ entfällt
    ===================================================================== */
 { const _vh40=trViewHome; trViewHome=function(B){ const r=_vh40.apply(this,arguments);
-  try{ B.querySelectorAll('table.trtab').forEach(t=>{ const hs=[...t.querySelectorAll('thead th')], i=hs.findIndex(h=>/^Ohne Grund/.test(h.textContent.trim())); if(i<0)return;
-      hs[i].remove(); t.querySelectorAll('tbody tr').forEach(tr=>{ const td=tr.children[i]; if(td)td.remove(); }); });
-    B.querySelectorAll('.card > .note').forEach(n=>{ n.textContent=n.textContent.replace(/\s*„Ohne Grund“ zählt auch fehlende Rückmeldungen\./,''); });
-  }catch(e){ console.warn('Statistik 0.38',e); }
-  return r; }; }
-
-/* =====================================================================
-   5. Spiele
-   ===================================================================== */
-// Vorrang: FuPa für Ergebnis, Tore, Vorlagen und Minuten; das Trainerteam für Startelf, Eindruck und Notizen
