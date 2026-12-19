@@ -529,7 +529,7 @@ function mt100Css(){ if(document.getElementById('svm100css')) return; const s = 
 @media (max-width:520px){.mt-z{grid-template-columns:1fr auto}.mt-z .d{grid-column:1/-1;min-width:0}.mt-tab .mt-weg{display:none}}
 body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color:#f6faf8;color-scheme:dark}
 #panel-meinteam .mt-wrap{--ink:#f6faf8;--ink2:#b7c4c2;--accent:#ffab70;--brand2:#ffb17a;--line:#36403f;--green:#bde6b5;--red:#ffac9f;max-width:980px;margin-inline:auto;gap:14px;grid-template-columns:minmax(0,1fr);font-family:InterV,system-ui,sans-serif}
-#panel-meinteam .mt-cover{background:linear-gradient(90deg,#0b1114f5,#11191ac2 40%,#131c1b22 88%),url('partner/orga-taktik.webp') center 53%/cover #182322;min-height:clamp(150px,26vw,228px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(18px,5vw,36px);border-radius:24px;box-sizing:border-box}
+#panel-meinteam .mt-cover{background:linear-gradient(90deg,#0b1114f5,#11191ac2 40%,#131c1b22 88%),url('partner/teamkabine.webp') 74% 69%/cover #182322;min-height:clamp(150px,26vw,228px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(18px,5vw,36px);border-radius:24px;box-sizing:border-box}
 #panel-meinteam .mt-cover[data-teamfoto]{
  position:relative;isolation:isolate;overflow:hidden;background:#101a1b;justify-content:flex-end;
  min-height:clamp(170px,42vw,275px);box-shadow:inset 4px 0 #ffaf73

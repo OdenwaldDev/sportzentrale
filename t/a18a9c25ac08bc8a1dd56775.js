@@ -1,3 +1,5 @@
+    {ic:'\u{270D}',t:'Texte für Instagram, WhatsApp und das Stadionheft',d:'Zu jedem Plakat gibt es die Begleittexte zum Kopieren. Das Bild trägt die Kernbotschaft, der Text die Einzelheiten aus dem Steckbrief.',r:'team'},
+    {ic:'\u{1F512}',t:'Gespeichert wird das Vorhaben, nicht die Datei',d:'Text und Datei gehen zur Auswertung an den KI-Dienst und werden dort nicht gespeichert. Veröffentlicht und verschickt wird nichts von selbst.',r:'team'}
    ]},
   {id:'0.99.92',v:'0.99.92',datum:'2026-11-18',titel:'Spieltagsstudio: der Spieltag liegt vorbelegt bereit',kurz:'Neuer erster Bereich „Spieltag“: Heimspiel, Aufstellung, Ergebnis und Spielverlauf im neuen Vereinsdesign, aus den Spieldaten vorbelegt, mit Prüfung und Freigabe.',
    punkte:[
@@ -1577,7 +1579,3 @@ if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
       <tr><td>Wer nirgends steht</td><td><b>Annahme</b> „zugeschaut“</td><td>Bis jemand etwas anderes einträgt.</td></tr></tbody></table>
     <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }
 // Torschützen: FuPa hat Vorrang, das ist kein Widerspruch mehr
-if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=function(g){ return _k40.apply(this,arguments).filter(h=>!(h.k==='tore'&&/FuPa/.test(h.t))); }; }
-// Admins: Spiele aus FuPa und fussball.de sofort übernehmen
-{ const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);
-  try{ if(isAdmin()&&!B.querySelector('[data-sv40nach]')){ const p=B.querySelector('.mn31-add')||B.querySelector('.mn31-src'); if(p)p.insertAdjacentHTML('afterend',`<p class="note small"><a href="#" data-sv40nach>Spieldaten jetzt aus FuPa und fussball.de nachtragen</a> (sonst jede Stunde automatisch)</p>`);

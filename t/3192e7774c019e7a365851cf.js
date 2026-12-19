@@ -61,7 +61,7 @@ document.addEventListener('change',updEingabe,true);
   setTimeout(()=>SVB.webUpdate?.versuchen(),400); return r; }; }
 
 appSafeToReload=function(){
-  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
+  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
   if(typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return false;
   if(crmIsTyping()||document.activeElement?.isContentEditable)return false;
   if(SYNC_ST==='pending'||SYNC_ST==='err'||(typeof mvpDirty!=='undefined'&&mvpDirty))return false;
@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.452',v:'0.99.452',datum:'2026-12-19',titel:'Dein Technikjahr',kurz:'Finde Übungen direkt über die Seite im DFB-Heft.',punkte:['Im Jahresarchiv siehst du, bei welchen Übungen du dich sicherer fühlst.','Wenn dein Handy bei der Gerätefreigabe nicht antwortet, kannst du es nach zwei Minuten erneut versuchen.']},
   {id:'0.99.451',v:'0.99.451',datum:'2026-12-19',titel:'Interne Listen als PDF aus dem Vereinspostfach',kurz:'Listen wie die Abhakliste können jetzt als PDF-Anhang an Vereinsadressen gehen.',punkte:[{r:'admin',t:'Nur intern',d:'Der Weg schickt nur an Adressen @sv-moerlenbach.de, mit höchstens drei Anhängen. Partner bekommen ihre Mails weiter über die gewohnten Wege, in Kopie an das Partnerpostfach.'}]},
   {id:'0.99.450',v:'0.99.450',datum:'2026-12-19',titel:'Health und Training auf dem Handy',kurz:'Das Handy-Update lädt weniger Bilder im Hintergrund.',punkte:['Deine Trainingsgrafiken bleiben offline verfügbar.','Tippe auf einen Ring und öffne Health für den Wochenverlauf.']},
   {id:'0.99.449',v:'0.99.449',datum:'2026-12-19',titel:'Dein Training und Health',kurz:'Tippe auf einen Ring und öffne Health für den passenden Wochenverlauf.',punkte:['In eigenen Plänen änderst du Gewicht und Wiederholungen mit Plus und Minus.','Beim Pulscheck siehst du, ob für die letzte Minute ein Messwert vorliegt.','Bei einem Speicherproblem pausiert die Laufchallenge und versucht, deine Strecke erneut zu sichern.','Beim Wechsel von der B- in die A-Jugend bleiben deine freigegebenen Lernzettel sichtbar.','Tippe oben rechts auf dein Profil, um dein Foto zu ändern.','Der Tagescheck kennzeichnet ältere Termine, wenn die Aktualisierung fehlschlägt.','Die Gesundheitsübersicht zeigt, wenn Messwerte zum falschen Zeitraum gehören.']},
@@ -1053,5 +1054,3 @@ const SV_PATCHES=[
     {ic:'\u{1F4AC}',t:'Erzählen, sprechen oder Datei dazulegen',d:'Schreib in einem Satz, was du brauchst, diktiere es oder leg eine Einladung als PDF, Word-Datei oder Foto dazu. Der Assistent zeigt dir, was er verstanden hat, und fragt höchstens dreimal nach.',r:'team'},
     {ic:'\u{1F4CB}',t:'Steckbrief mit Quelle',d:'An jeder Angabe steht, woher sie stammt: von dir, aus der Datei oder als Vorschlag. Datum, Uhrzeit, Ort und Kontakt werden nie geraten. Was sich nicht belegen lässt, trägt „bitte prüfen“ und sperrt die Freigabe, bis du es bestätigst.',r:'team'},
     {ic:'\u{1F3AF}',t:'Drei Richtungen, ein Tipp',d:'Du bekommst drei Headlines mit Vorschau. Die gewählte steht sofort als Plakat da: als Beitrag, Story oder Aushang in A4, dunkel mit Foto oder hell. Headline, Foto und Zeilen änderst du direkt.',r:'team'},
-    {ic:'\u{270D}',t:'Texte für Instagram, WhatsApp und das Stadionheft',d:'Zu jedem Plakat gibt es die Begleittexte zum Kopieren. Das Bild trägt die Kernbotschaft, der Text die Einzelheiten aus dem Steckbrief.',r:'team'},
-    {ic:'\u{1F512}',t:'Gespeichert wird das Vorhaben, nicht die Datei',d:'Text und Datei gehen zur Auswertung an den KI-Dienst und werden dort nicht gespeichert. Veröffentlicht und verschickt wird nichts von selbst.',r:'team'}

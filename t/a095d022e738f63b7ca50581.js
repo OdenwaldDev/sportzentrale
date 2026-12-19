@@ -1,3 +1,7 @@
+if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=function(g){ return _k40.apply(this,arguments).filter(h=>!(h.k==='tore'&&/FuPa/.test(h.t))); }; }
+// Admins: Spiele aus FuPa und fussball.de sofort übernehmen
+{ const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);
+  try{ if(isAdmin()&&!B.querySelector('[data-sv40nach]')){ const p=B.querySelector('.mn31-add')||B.querySelector('.mn31-src'); if(p)p.insertAdjacentHTML('afterend',`<p class="note small"><a href="#" data-sv40nach>Spieldaten jetzt aus FuPa und fussball.de nachtragen</a> (sonst jede Stunde automatisch)</p>`);
       const a=B.querySelector('[data-sv40nach]'); if(a)a.onclick=async e=>{ e.preventDefault(); a.textContent='Trage nach …';
         try{ const {data,error}=await SVB.sb.rpc('spiele_nachtragen'); if(error)throw error; const f=data&&data.fussballde||{}, k=data&&data.fupa||{};
           kToast(`✓ ${f.neu||0} Spiele aus fussball.de neu, ${(k.neu||0)+(k.aktualisiert||0)} aus FuPa`); if(typeof trLoad==='function')await trLoad(true); trRender(); }catch(x){ kToast('⚠️ '+(x.message||x)); a.textContent='Nochmal versuchen'; } }; } }catch(e){}

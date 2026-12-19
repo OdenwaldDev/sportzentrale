@@ -1,3 +1,6 @@
+        }
+        return modules;
+      }(_moduleCount);
 
       setupPositionProbePattern(0, 0);
       setupPositionProbePattern(_moduleCount - 7, 0);

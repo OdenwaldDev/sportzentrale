@@ -374,7 +374,7 @@ function svWochenplan(host,art,diary=false){
     const list=weeks.filter(w=>!advanced.includes(w)).sort((a,b)=>Number(again.includes(b))-Number(again.includes(a))||stamp(b)-stamp(a)||b-a).map(archiveRow).join('');
     return '<details class="sj-archiv"><summary>'+label+' · '+weeks.length+' von 52 Wochen</summary>'+
       '<div class="sj-stat"><div><strong>'+weeks.length+'</strong>Aufgaben</div><div><strong>'+full+'</strong>Stufe 3</div><div><strong>'+again.length+'</strong>Vorgemerkt</div></div>'+
-      savedLink+technikJahrblick(journal(old,y,true).dates,y)+journal(old,y).html+(previous?'<p>Dein Stand bleibt auf diesem Gerät. Für '+(art==='senior'?'die Senioren':'die A-Jugend')+' zählt nur, was du dort abhakst.</p>':'<p>Öffne eine Aufgabe im aktuellen Jahr. Dein bisheriger Stand bleibt im Archiv. Erst wenn du eine Stufe abhakst, zählt sie für '+year+'.</p>')+list+gains+erase+'</details>';
+      savedLink+technikJahrblick(journal(old,y,true).dates,y,old)+journal(old,y).html+(previous?'<p>Dein Stand bleibt auf diesem Gerät. Für '+(art==='senior'?'die Senioren':'die A-Jugend')+' zählt nur, was du dort abhakst.</p>':'<p>Öffne eine Aufgabe im aktuellen Jahr. Dein bisheriger Stand bleibt im Archiv. Erst wenn du eine Stufe abhakst, zählt sie für '+year+'.</p>')+list+gains+erase+'</details>';
    }).join('');
   }catch{return ''}
  }
@@ -434,11 +434,11 @@ function svWochenplan(host,art,diary=false){
   const again=order.filter(repeat);
   return {weeks,again,recent:order,next:again[0]||order.find(w=>done(w)<3),latest};
  }
- function technikEinschaetzungen(days){
+ function technikEinschaetzungen(days,record=saved){
   const paare=new Map();
   for(const date of [...days.keys()].sort()){
    for(const [w,stage] of days.get(date)){
-    const label=einschaetzung(w,stage,date);
+    const label=einschaetzung(w,stage,date,record);
     if(!label)continue;
     const k=w+':'+stage;
     const pair=paare.get(k)||{w,stage,first:{date,label},history:[]};
@@ -477,7 +477,7 @@ function svWochenplan(host,art,diary=false){
   return '<div class="sj-vergleich"><h4>So schätzt du dich ein</h4><small>Deine erste und letzte Einschätzung auf derselben Stufe.</small>'+item(rows[0])+
    (rows.length>1?'<details><summary>Weitere Vergleiche ('+(rows.length-1)+')</summary>'+rows.slice(1).map(item).join('')+'</details>':'')+'</div>';
  }
- function technikJahrblick(days,season,current=false){
+ function technikJahrblick(days,season,record=saved){
   if(!days.size)return '';
   const dates=[...days.keys()].sort(),weeks=new Set(),repeatDays=new Set(),tasks=new Set();
   for(const date of dates){
@@ -491,10 +491,10 @@ function svWochenplan(host,art,diary=false){
   }
   const stat=(n,one,many)=>'<div><strong>'+n+'</strong>'+(n===1?one:many)+'</div>';
   const fmt=d=>d.split('-').reverse().join('.');
-  const improved=current?[...technikEinschaetzungen(days).values()].filter(r=>
+  const improved=[...technikEinschaetzungen(days,record).values()].filter(r=>
    r.first.date!==r.last.date&&gefuehl.indexOf(r.last.label)>gefuehl.indexOf(r.first.label))
-   .sort((a,b)=>b.last.date.localeCompare(a.last.date)||a.w-b.w||b.stage-a.stage):[];
-  const row=r=>'<li><strong>'+svVereinsAufgabe(r.w)+' · Stufe '+r.stage+'</strong><small>'+r.first.label+' → '+r.last.label+'</small></li>';
+   .sort((a,b)=>b.last.date.localeCompare(a.last.date)||a.w-b.w||b.stage-a.stage);
+  const row=r=>'<li><strong>'+svVereinsAufgabe(r.w)+' · Stufe '+r.stage+'</strong><br><small>'+r.first.label+' → '+r.last.label+'</small></li>';
   return '<details class="sj-jahrblick"><summary>Mein Technikjahr '+season+'</summary><small>'+
    fmt(dates[0])+(dates.length>1?' bis '+fmt(dates.at(-1)):'')+' · Nur datierte Einträge</small>'+
    '<div class="sj-stat">'+stat(days.size,'Übungstag','Übungstage')+stat(weeks.size,'Woche','Wochen')+stat(tasks.size,'Aufgabe','Aufgaben')+'</div>'+
@@ -522,7 +522,7 @@ function svWochenplan(host,art,diary=false){
   return `<details class="sj-progress"><summary>Meine Entwicklung</summary>
    ${next?'<p>'+(again.length?'Zur Wiederholung vorgemerkt':'Hier kannst du anknüpfen')+'</p>'+jump(next):''}
    <div class="sj-stat"><div><strong>${weeks.length}</strong>${weeks.length===1?'Aufgabe':'Aufgaben'}</div><div><strong>${full}</strong>Stufe 3</div><div><strong>${again.length}</strong>Vorgemerkt</div></div>
-   ${technikJahrblick(days,year,true)}
+   ${technikJahrblick(days,year)}
    ${technikVergleich(days)}
    ${reminder}
    <h4>Meine Abzeichen</h4>
@@ -844,6 +844,7 @@ function svWochenplan(host,art,diary=false){
     (stages.length===1?'Stufe ':'Stufen ')+stages.join(', ')+'</small>';
   }
   const lastChoice=ready&&!repeat(active)&&!here&&done(active)<3&&level===einstieg(active)?letzteStufenwahl(active):null;
+  const stay=lastChoice&&lastChoice.rating<2;
   const reason=lastChoice?'<small class="sj-grund">Deine Einschätzung für Stufe '+lastChoice.stage+' am '+lastChoice.date.slice(5).split('-').reverse().join('.')+'. · „'+gefuehl[lastChoice.rating]+'“'+
    (lastChoice.rating===2?' · Du kannst Stufe '+(level+1)+' ausprobieren.':' · Deshalb bleibt Stufe '+(level+1)+' ausgewählt.')+'</small>':'';
   const shortcut=ready&&pin&&!here?'<button type="button" class="sj-resume" data-bookmark><small>Lesezeichen · KW '+pin.w+' · Stufe '+pin.stage+'</small><strong>'+svVereinsAufgabe(pin.w)+'</strong>'+letzterTag(pin.w)+'</button>':'';
@@ -853,7 +854,7 @@ function svWochenplan(host,art,diary=false){
   const reviewLink=revisit?'<button type="button" class="sj-resume" data-review-start data-revisit="'+revisit.w+'" data-stage="'+revisit.stage+'"><small>Noch üben · KW '+revisit.w+' · Stufe '+revisit.stage+'</small><strong>'+svVereinsAufgabe(revisit.w)+'</strong><small>'+revisit.last.label+' am '+revisit.last.date.slice(5).split('-').reverse().join('.')+'.</small></button>':'';
   const ratedToday=w&&todaySteps.some(([nr,i])=>nr===w&&i===done(w)&&[0,1].includes(saved[checkKey(w,i,day)]));
   const resume=onWeek&&!revisit&&w&&w!==active&&(repeat(w)||!ratedToday);
-  body.innerHTML=`${diary?'<p>Hier hältst du fest, was du schon geübt hast. Für heute gilt dein Teamplan.</p>':''}${shortcut}${reviewLink}${resume?`<button type="button" class="sj-resume" data-resume="${w}"><small>${repeat(w)?'Wiederholen':'Weitermachen'} · KW ${w} · Stufe ${einstieg(w)+1}</small><strong>${svVereinsAufgabe(w)||SV_WOCHEN[w-1][0]}</strong>${letzterTag(w)}</button>`:''}<details class="sj-finden"><summary>Übung finden</summary><input type="search" aria-label="Übung suchen" autocomplete="off" maxlength="64" placeholder="z. B. Abschluss oder KW 25"><p role="status"></p><div></div></details><div class="sj-nav"><select aria-label="Monat">${months.map((n,i)=>'<option '+(i===m?'selected':'')+' value="'+i+'">'+n+'</option>').join('')}</select><button data-now>Diese Woche</button></div>
+  body.innerHTML=`${diary?'<p>Hier hältst du fest, was du schon geübt hast. Für heute gilt dein Teamplan.</p>':''}${shortcut}${reviewLink}${resume?`<button type="button" class="sj-resume" data-resume="${w}"><small>${repeat(w)?'Wiederholen':'Weitermachen'} · KW ${w} · Stufe ${einstieg(w)+1}</small><strong>${svVereinsAufgabe(w)||SV_WOCHEN[w-1][0]}</strong>${letzterTag(w)}</button>`:''}<details class="sj-finden"><summary>Übung finden</summary><input type="search" aria-label="Übung suchen" autocomplete="off" maxlength="64" placeholder="Übung, KW 25 oder Seite 15"><p role="status"></p><div></div></details><div class="sj-nav"><select aria-label="Monat">${months.map((n,i)=>'<option '+(i===m?'selected':'')+' value="'+i+'">'+n+'</option>').join('')}</select><button data-now>Diese Woche</button></div>
   ${week===53?'<p>KW 53 ist deine freie Wiederholungswoche.</p>':''}
   <div class="sj-weeks">${SV_WOCHEN.map((_,i)=>month(i+1)===m?'<button data-w="'+(i+1)+'" aria-label="Woche '+(i+1)+(done(i+1)?', Stufe '+done(i+1)+' geschafft':'')+'" aria-pressed="'+(i+1===active)+'">'+(i+1)+(done(i+1)?' ✓':'')+'</button>':'').join('')}</div>
   <article><div class="sj-title"><small>KW ${active} · ${art==='a'?'U19':art==='b'?'U17':'Senioren'} · ${year}</small><h3>${special||title}</h3></div>
@@ -868,12 +869,12 @@ function svWochenplan(host,art,diary=false){
 
   <div class="sj-blick"><strong>${art==='b'?'Achte darauf':art==='a'?'Dein Spielblick':'Dein Technikcheck'}</strong>
   <p>${svTechnikfrage(active,level)}</p>
-  ${ready&&done(active)===level+1&&!repeat(active)&&level<2?'<button type="button" data-preview>Stufe '+(level+2)+' ansehen</button>':''}</div>
+  ${ready&&!stay&&done(active)===level+1&&!repeat(active)&&level<2?'<button type="button" data-preview>Stufe '+(level+2)+' ansehen</button>':''}</div>
   ${ready&&canPractice()?'<button data-practice data-practice-day="'+todayKey()+'" aria-pressed="'+practiced().includes(todayKey())+'">'+(practiced().includes(todayKey())?'Heute wiederholt · Rückgängig':'Heute wiederholt')+'</button>':''}
   ${ready?'<button data-mark'+(done(active)>=level+1?' class="sj-undo"':'')+'>'+(done(active)===level+1?'Stufe zurücknehmen':done(active)>level+1?'Bereits geschafft':'Stufe '+(level+1)+(diary?' als geübt eintragen':' geschafft'))+'</button>':'<p>Nur zum Anschauen. Prüfe vor dem Üben deine Tagesform und den Teamplan in „Mein Tag“.</p>'}
   <div role="status" data-stage-status>${done(active)?'Dein Stand · Stufe '+done(active)+' von 3':''}</div>
   ${ready&&done(active)<level+1?'<button type="button" data-pin aria-pressed="'+!!here+'">'+(here?'Lesezeichen entfernen':pin?'Lesezeichen hierher verschieben':'Stufe '+(level+1)+' für später merken')+'</button>':''}
-  ${done(active)>=level+1?'<button data-repeat aria-pressed="'+(merkstufe(saved,active)===level+1)+'">'+(merkstufe(saved,active)===level+1?'Stufe '+(level+1)+' gemerkt · Entfernen':repeat(active)?'Stufe '+(level+1)+' statt '+merkstufe(saved,active)+' vormerken':'Stufe '+(level+1)+' zum Wiederholen vormerken')+'</button>':''}</article>
+  ${done(active)>=level+1?'<button data-repeat'+(stay?' data-recommend-repeat':'')+' aria-pressed="'+(merkstufe(saved,active)===level+1)+'">'+(merkstufe(saved,active)===level+1?'Stufe '+(level+1)+' gemerkt · Entfernen':repeat(active)?'Stufe '+(level+1)+' statt '+merkstufe(saved,active)+' vormerken':'Stufe '+(level+1)+' zum Wiederholen vormerken')+'</button>':''}</article>
   ${selbstcheck(log,ready)}
   ${secureToday&&nextReview?'<button type="button" class="sj-resume" data-next-review data-revisit="'+nextReview.w+'" data-stage="'+nextReview.stage+'"><small>Noch üben · KW '+nextReview.w+' · Stufe '+nextReview.stage+'</small><strong>'+svVereinsAufgabe(nextReview.w)+'</strong></button>':''}
   ${aufgabenVerlauf(log)}
@@ -907,13 +908,16 @@ function svWochenplan(host,art,diary=false){
    list.replaceChildren();
    if(!finder.open)return;
    const term=normal(query.value),number=term.match(/^(?:kw|woche)\s*0?(\d{1,2})$/);
+   const pageSearch=term.match(/^(?:dfb\s*)?(?:seite|s\.?)\s*0?(\d{1,2})(?:\s+(.+))?$/);
+   const words=(pageSearch?pageSearch[2]||'':term).split(/\s+/);
    const order=filter==='review'?review:filter==='open'?stand.recent:SV_WOCHEN.map((_,i)=>i+1);
    order.forEach(entry=>{
     const w=filter==='review'?entry.w:entry;
-    const [original,,, ...steps]=SV_WOCHEN[w-1],name=svVereinsAufgabe(w);
+    const [original,,page, ...steps]=SV_WOCHEN[w-1],name=svVereinsAufgabe(w);
+    if(pageSearch&&Number(pageSearch[1])!==page)return;
     if(filter==='open'&&!(done(w)>0&&done(w)<3)||filter==='saved'&&!repeat(w)&&pin?.w!==w)return;
     const text=normal([name,original,...steps].join(' '));
-    if(number?Number(number[1])!==w:!term.split(/\s+/).every(t=>text.includes(t)))return;
+    if(number?Number(number[1])!==w:!words.every(t=>text.includes(t)))return;
     const btn=document.createElement('button'),title=document.createElement('strong'),meta=document.createElement('small');
     btn.type='button';btn.dataset.jump=String(w);title.textContent=name;
     if(filter==='review'){
@@ -922,6 +926,11 @@ function svWochenplan(host,art,diary=false){
     }else if(ready&&pin?.w===w){btn.dataset.pinned='';meta.textContent='KW '+w+' · Lesezeichen · Stufe '+pin.stage}
     else meta.textContent='KW '+w+(ready?' · '+(repeat(w)?'Wiederholen · Stufe '+(einstieg(w)+1):done(w)===3?'Alle Stufen geübt':done(w)?'Weiter mit Stufe '+(einstieg(w)+1):'Einstieg'):'');
     btn.append(title,meta);
+    if(pageSearch||original!==name&&term&&!number&&words.some(t=>normal(original).includes(t)&&!normal(name).includes(t))){
+     const ref=document.createElement('small');
+     ref.textContent='DFB S. '+page+(original===name?'':' · Andere Übung im Heft: '+original);
+     btn.append(ref);
+    }
     const date=filter==='open'&&stand.latest.get(w);
     if(date){
      const day=document.createElement('small');

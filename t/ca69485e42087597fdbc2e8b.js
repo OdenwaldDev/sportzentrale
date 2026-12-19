@@ -85,7 +85,11 @@
   view.type='button';view.hidden=true;view.textContent='Meine Ringe anzeigen';
   group.append(view);
   const clearAccess=()=>{view.hidden=true;note.textContent=''};
-  group.ontoggle=()=>{if(!group.open)clearAccess()};
+  let accessRevision=0;
+  // Ein Schließen beendet die Anzeige auch bei sofortigem Wiederöffnen.
+  new MutationObserver(changes=>{
+   if(changes.some(change=>change.oldValue!==null)){accessRevision++;clearAccess()}
+  }).observe(group,{attributes:true,attributeFilter:['open'],attributeOldValue:true});
   view.onclick=()=>{
    if(pending||view.hidden||!active()||!group.open||box.dataset.view!=='werte')return;
    group.open=false;clearAccess();screen('menü');
@@ -95,11 +99,18 @@
   };
   allow.onclick=async()=>{
    if(pending||!active())return;
-   reset();pending=true;allow.disabled=true;clearAccess();
-   const id=seq,valid=()=>id===seq&&active()&&group.open&&box.dataset.view==='werte';
+   reset();pending=true;allow.disabled=true;allow.textContent='Warte auf dein Gerät …';clearAccess();
+   let waiting,expired=false;
+   const id=seq,revision=accessRevision,valid=()=>!expired&&revision===accessRevision&&id===seq&&active()&&group.open&&box.dataset.view==='werte';
    try{
     if(!valid())return;
-    const result=await fwGeraeteLesen(uid,valid,()=>api.requestFitnessAccess({account:uid}));
+    const timeout=new Promise(resolve=>{
+     waiting=setTimeout(()=>{
+      if(valid())note.textContent='Keine Antwort vom Gerät. Bitte versuche es erneut.';
+      expired=true;resolve();
+     },120000);
+    });
+    const result=await Promise.race([timeout,fwGeraeteLesen(uid,valid,()=>api.requestFitnessAccess({account:uid}))]);
     if(!valid())return;
     if(os==='ios'){note.textContent='Apple zeigt der App nur freigegebene Daten.';view.hidden=false}
     else{
@@ -109,7 +120,7 @@
      note.textContent=count?count+' von '+known.size+' freigegeben.'+(view.hidden?' Für die Ringe brauchst du Schlaf, Ruhepuls oder Aktivenergie.':''):'Keine Freigabe. Du kannst deine Auswahl in Health Connect ändern.';
     }
    }catch(e){if(valid())note.textContent=fwZugriffHinweis(os,e,'Gesundheitsdaten')}
-   finally{pending=false;allow.disabled=false}
+   finally{clearTimeout(waiting);pending=false;allow.disabled=false;allow.textContent='Freigaben auswählen'}
   };
   menu.append(group);
  }
@@ -494,9 +505,8 @@
    const outside=!mixed&&hzAusserhalb(key,n,prior,i===6&&now.getHours()<12);
    if(key==='rest'&&ok&&!mixed){
     if(prior.length<4)return ring('Ruhepuls',v,'bpm',null,'#a1edb4',{source,calc:'Für den Vergleich brauchen wir vier frühere Tage mit Ruhepuls.',meaning:'Der gestrichelte Ring zeigt deinen Messwert ohne Vergleich.'});
-    const sorted=prior.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
-    const median=(sorted[mid]+sorted[Math.floor((sorted.length-1)/2)])/2;
-    const delta=Math.round((n-median)*10)/10;
+    const median=hzReferenz(key,prior);
+    const delta=(Math.round(n*10)-Math.round(median*10))/10;
     const change=delta===0?'Wie dein Median':format(Math.abs(delta))+(delta>0?' höher':' niedriger');
     return ring('Ruhepuls',v,'bpm',0,outside?'#ff9787':'#9edbce',{
      source,delta,change,calc:change+' · Median aus '+prior.length+' früheren Tagen: '+format(median)+'.',
