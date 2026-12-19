@@ -1,3 +1,8 @@
+    {ic:'\u{1F4CC}',t:'Plätze nach und nach besetzen',d:'Antippen zeigt den Platz mit einer Vorschau: weiße Bande, Marine, nur Logo und Name. Die Leitung im Bereich Partner merkt eine Firma vor, vergibt den Platz fest oder macht ihn wieder frei.',r:'team'}
+   ]},
+  {id:'0.99.89',v:'0.99.89',datum:'2026-11-18',titel:'Präsentation zu einem Anlass',kurz:'Für Firmen, die kein Paket buchen, sondern Partner einer Aktion werden, gibt es jetzt eine eigene Präsentation mit eigenem kurzem Link.',
+   punkte:[
+    {ic:'\u{1F3C3}',t:'Eigene Präsentation für eine Aktion',d:'Die Firma sieht die Aktion, ihren Auftritt mit eigenem Logo, den Beitrag und mögliche Zusätze, und antwortet mit einem Tipp. Die Antwort steht danach im Verlauf der Firma. Angelegt wird eine solche Präsentation vorerst über Albert.',r:'team'}
    ]},
   {id:'0.99.88',v:'0.99.88',datum:'2026-11-18',titel:'Linie unter „Echtem.“',kurz:'Am Anfang der Präsentation für Firmen steht die Linie jetzt unter dem Wort und nicht mehr auf den Buchstaben.',
    punkte:[
@@ -1582,6 +1587,3 @@ function sv40HistHtml(H,name){
       return `<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(s.datum))}${String(s.datum).slice(2,4)}</span><div class="t"><b>${s.heim?'vs':'@'} ${sv40E(name)}</b> ${res(tw,tg)}${s.code==='PO'?' <small>Pokal</small>':''}
         ${tore?`<p>${tore}</p>`:''}${a&&a.notiz?`<p>„${sv40E(a.notiz)}“</p>`:''}${a&&a.hinweise?`<p><small>${sv40E(a.hinweise)}</small></p>`:''}</div><span class="q">${a?sv40E({fupa:'FuPa',fussballde:'fussball.de',ki:'Co-Trainer',manuell:'App'}[a.quelle]||'App'):'fussball.de'}</span></div>`; }).join('');
   const ki=(H.ki||[]).map(k=>`<div class="sv40-hr sv40-ki"><span class="d">${sv40E(TRC.fmt(String(k.datum||k.am).slice(0,10)))}</span><div class="t"><b>Einschätzung des KI-Co-Trainers</b><p>${sv40E(k.text)}</p></div></div>`).join('');
-  const no=(H.notizen||[]).map(n=>`<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(String(n.am).slice(0,10)))}</span><div class="t"><b>${sv40E(n.von||'Notiz')}</b><p>${sv40E(n.text)}</p></div>${n.eigene||isAdmin()?`<button type="button" class="btn ghost sm" data-sv40ndel="${sv40E(n.id)}">Löschen</button>`:''}</div>`).join('');
-  return `<div class="sv40-hist">${sp||'<p class="note">Noch keine früheren Spiele gegen diesen Gegner in der App, bei FuPa oder fussball.de.</p>'}${ki}${no}</div>
-    ${canTraining()?`<div class="sv40-nf"><textarea data-sv40nt maxlength="1500" placeholder="Notiz zum Gegner, z. B. „spielt lange Bälle auf die 9, Standards gefährlich“"></textarea><button type="button" class="btn sm" data-sv40ns>Notiz speichern</button></div>`:''}`;

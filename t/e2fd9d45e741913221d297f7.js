@@ -1,3 +1,6 @@
+  const no=(H.notizen||[]).map(n=>`<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(String(n.am).slice(0,10)))}</span><div class="t"><b>${sv40E(n.von||'Notiz')}</b><p>${sv40E(n.text)}</p></div>${n.eigene||isAdmin()?`<button type="button" class="btn ghost sm" data-sv40ndel="${sv40E(n.id)}">Löschen</button>`:''}</div>`).join('');
+  return `<div class="sv40-hist">${sp||'<p class="note">Noch keine früheren Spiele gegen diesen Gegner in der App, bei FuPa oder fussball.de.</p>'}${ki}${no}</div>
+    ${canTraining()?`<div class="sv40-nf"><textarea data-sv40nt maxlength="1500" placeholder="Notiz zum Gegner, z. B. „spielt lange Bälle auf die 9, Standards gefährlich“"></textarea><button type="button" class="btn sm" data-sv40ns>Notiz speichern</button></div>`:''}`;
 }
 async function sv40Analyse(box,g){
   const G=sv40Gegner(g.d,g.gegner); if(!G){ box.innerHTML='<div class="note">Gegner nicht erkannt.</div>'; return; }
