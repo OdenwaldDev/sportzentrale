@@ -1,3 +1,7 @@
+   ]},
+  {id:'0.99.94',v:'0.99.94',datum:'2026-11-18',titel:'Spieltag auch als Story',kurz:'Heimspiel, Aufstellung, Ergebnis und Spielverlauf gibt es jetzt auch im Format 9:16 für Storys. Der Assistent schlägt keine geschätzten Zahlen mehr vor.',
+   punkte:[
+    {ic:'\u{1F4F1}',t:'Story 9:16 für alle vier Motive',d:'In der Einzelansicht wählst du zwischen „Beitrag 4:5“ und „Story 9:16“. Die Story ist dasselbe Motiv, so gesetzt, dass oben und unten frei bleibt, was Instagram überdeckt. Freigabe und Angaben gelten für beide Formate.',r:'team'},
     {ic:'\u{1F6AB}',t:'Assistent: keine geschätzten Zahlen',d:'Eine Headline wie „Zwei Stunden für den Verein“ erscheint nur noch, wenn die Dauer im Steckbrief steht. Vorschläge mit einer Zahl ohne Beleg sortiert die App aus.',r:'team'}
    ]},
   {id:'0.99.93',v:'0.99.93',datum:'2026-11-18',titel:'Spieltagsstudio: der Kommunikationsassistent',kurz:'Unter dem Spieltag steht „Was brauchst du?“: Aus einem Satz, einer Sprachnachricht oder einer Datei werden Steckbrief, drei Vorschläge, ein Plakat im Vereinsdesign und Texte für jeden Kanal.',
@@ -1577,4 +1581,3 @@ if(typeof SVM_QUELLEN!=='undefined'){ const s=SVM_QUELLEN.find(x=>x[0]==='Spiele
   s[2]='Tore, Vorlagen und Minuten kommen immer von FuPa, auch wenn in der App schon etwas steht, weil FuPa nachgetragen wird und Vorlagen kennt. Liefert FuPa ein Spiel nicht, gilt der amtliche Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.'; } }
 if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
   return `<div class="mn31-qt"><p class="note small"><b>Automatisch:</b> ${mnCtx()==='1'?'FuPa (Spielplan, Ergebnis, Aufstellung, Tore, Vorlagen, Minuten, Karten) und fussball.de (amtlicher Spielbericht mit Startelf, Wechseln, Toren, Minuten, auch Pokal und Freundschaftsspiele)':'fussball.de (Spielplan und amtlicher Spielbericht mit Startelf, Wechseln, Toren und Minuten, auch Pokal und Freundschaftsspiele). FuPa liefert für die 2. Mannschaft keine Spieldaten'}. Beide werden mehrmals pro Woche neu abgefragt, jede Stunde in die Spiele übernommen.</p>
-    <table class="trtab mn31-qtab"><thead><tr><th>Angabe</th><th>Es gilt</th><th>Warum</th></tr></thead><tbody>

@@ -1177,13 +1177,23 @@ function fwEigen(h,owner,valid,standalone=false){
   'Burpees mit Boxjumps':'burpee_box','Burpees am Boden':'burpee_boden','Landmine Core Rotation':'landmine_rotation',
   'Kettlebell Swing':'kb_swing','Kabelzug Brustpresse':'kabel_brust','TRX Klappmesser':'trx_klappmesser'
  };
+ // Vorlagen nach Faktencheck vom 19.12.2026 (Quellen geprüft, Belegtes und Praxiswerte getrennt). [Titel, Kurz, Text, Platz, Übungen, Hauptquelle, Info]
  const football=[
   ['Sprint','Die ersten Meter','Kurze Bodenkontakte und Kraft aus der Hüfte.','Auf dem Platz: Aus dem Stand zu einer nahen Markierung beschleunigen. Zwischen den Starts vollständig erholen.',
-   [['Pogo Jumps',2,6],['Hex-Bar-Kreuzheben',3,4],['Laufende Ausfallschritte',2,8]],'https://doi.org/10.1007/s40279-020-01372-y'],
-  ['Zweikampf','Stabil am Ball','Einbeiniger Stand, Zugkraft und Kontrolle bei Drehungen.','Auf dem Platz: Den Ball mit einem Partner abschirmen. Erst mit leichtem Druck üben, dann die Seite wechseln.',
-   [['Laufende Ausfallschritte',2,10],['Kettlebell-Rudern',2,12],['Kabelzug-Rotation',2,10]],'https://pubmed.ncbi.nlm.nih.gov/41316604/'],
+   [['Pogo Jumps',2,6],['Hex-Bar-Kreuzheben',3,4],['Laufende Ausfallschritte',2,8]],'https://pmc.ncbi.nlm.nih.gov/articles/PMC8124057/',
+   {last:'Hex Bar schwer, aber sauber: am Ende noch 2 bis 3 Wiederholungen im Tank.',pause:'Hex Bar 2 bis 3 Minuten, Sprünge 60 bis 90 Sekunden.',woche:'1 bis 2 Einheiten pro Woche, 6 bis 10 Wochen.',
+    beleg:'Belegt: Kraft- und Sprungtraining verbessern den Antritt bis 20 m bei Sportlern aus Fußballsportarten, auch Rugby (Nicholson 2021, Übersicht vieler Studien). Eine Krafteinheit pro Woche hält in der Saison das Niveau (Rønnestad 2011). Praxiswerte: Auswahl der Übungen, Pausen, Reserve.',
+    quellen:[['Nicholson 2021, Sports Medicine','https://pmc.ncbi.nlm.nih.gov/articles/PMC8124057/'],['Rønnestad 2011, J Strength Cond Res','https://pubmed.ncbi.nlm.nih.gov/21873897/']]}],
+  ['Zweikampf','Stabil am Ball','Kraft auf einem Bein, Zug und Rumpf. Das macht stabil, wenn es eng wird.','Auf dem Platz: Den Ball mit einem Partner abschirmen. Erst mit leichtem Druck üben, dann die Seite wechseln.',
+   [['Laufende Ausfallschritte',2,10],['Kettlebell-Rudern',2,12],['Kabelzug-Rotation',2,10]],'https://doi.org/10.1186/s40798-015-0006-z',
+   {last:'So wählen, dass die letzte Wiederholung noch sauber ist und etwa 2 in Reserve bleiben.',pause:'60 bis 90 Sekunden.',woche:'1 bis 2 Einheiten pro Woche, 6 bis 10 Wochen.',
+    beleg:'Belegt ist nur allgemein: Krafttraining hilft Fußballern bei Antritt und Richtungswechsel (Silva 2015). Eine Studie, die genau diese Übungen mit Zweikämpfen verbindet, gibt es nicht. Satzzahlen und Pausen sind Praxiswerte.',
+    quellen:[['Silva 2015, Sports Medicine Open','https://doi.org/10.1186/s40798-015-0006-z'],['Rønnestad 2011, J Strength Cond Res','https://pubmed.ncbi.nlm.nih.gov/21873897/']]}],
   ['Schussstärke','Standbein und Hüfte','Sprungkraft, Beinstreckung und kontrollierte Rumpfdrehung.','Auf dem Platz: Nach kurzem Anlauf mit beiden Füßen abwechselnd auf ein Ziel schießen. Erst die Richtung sichern, dann das Tempo erhöhen.',
-   [['Pogo Jumps',2,5],['Landmine Squat und Press',2,6],['Kabelzug-Rotation',2,8]],'https://doi.org/10.3389/fphys.2023.1072798']
+   [['Pogo Jumps',2,5],['Landmine Squat und Press',2,6],['Kabelzug-Rotation',2,8]],'https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1072798/full',
+   {last:'Landmine mit etwa 2 Wiederholungen in Reserve. Sprünge schnell und frisch, nie müde.',pause:'Landmine 2 Minuten, sonst 60 bis 90 Sekunden.',woche:'2 Einheiten pro Woche, 6 bis 12 Wochen.',
+    beleg:'Belegt: Sprungtraining verbessert die Schussleistung deutlich, gemessen bei Spielern von 10 bis 23 Jahren (Zhang 2023, 16 Studien). Rumpftraining half Jugendlichen bei der Schussgeschwindigkeit (PLoS One 2024). Für Landmine und Kabelzug bei Erwachsenen gibt es keine direkte Studie, das sind Praxiswerte.',
+    quellen:[['Zhang 2023, Frontiers in Physiology','https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1072798/full'],['PLoS One 2024, Rumpftraining','https://doi.org/10.1371/journal.pone.0305245']]}]
  ];
  function picture(name,parent){
   if(!Object.hasOwn(motions,name)||typeof fwFigurStart!=='function')return;

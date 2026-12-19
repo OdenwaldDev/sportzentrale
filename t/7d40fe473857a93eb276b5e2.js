@@ -1,3 +1,4 @@
+    <table class="trtab mn31-qtab"><thead><tr><th>Angabe</th><th>Es gilt</th><th>Warum</th></tr></thead><tbody>
       <tr><td>Ergebnis, Tore, Vorlagen, Minuten</td><td><b>FuPa</b>, sonst fussball.de</td><td>FuPa wird oft nachgetragen und kennt Vorlagen und Minuten. Das gilt auch, wenn in der App schon etwas steht.</td></tr>
       <tr><td>Startelf, Einwechslung, Bank</td><td><b>App</b>, sonst FuPa, sonst fussball.de</td><td>Was das Trainerteam einträgt, bleibt. Ohne Eintrag kommt die Aufstellung automatisch.</td></tr>
       <tr><td>Eindruck, Notizen, Gegner-Notizen</td><td><b>App</b></td><td>Auch was über den Co-Trainer eingesprochen wird. Wird nie überschrieben.</td></tr>
