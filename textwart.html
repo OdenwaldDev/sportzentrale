@@ -169,6 +169,16 @@ function stellenBauen(roh, aenderungen, ueberschrift) {
       if (p > 0 && !/\s/.test(A[p - 1])) { const z = A[p - 1]; a -= z.length; kAlt = roh.slice(a, e); kNeu = z + kNeu; }
       else if (s > 0 && !/\s/.test(A[A.length - s])) { const z = A[A.length - s]; e += z.length; kAlt = roh.slice(a, e); kNeu = kNeu + z; }
     }
+    // Streichung: ein Leerzeichen daneben mitnehmen, damit nach dem Streichen keine zwei stehen bleiben (0.99.454).
+    // Steht davor ein Leerzeichen oder der Anfang, gehen die Leerzeichen danach mit, sonst die davor (Satz am Ende, vor Satzzeichen)
+    if (!kNeu.trim() && /[\p{L}\p{N}]/u.test(kAlt)) {
+      const vorLeer = a === 0 || /\s/.test(roh[a - 1]);
+      if (vorLeer && /[ \t]/.test(roh[e] || '')) { while (/[ \t]/.test(roh[e] || '')) e++; }
+      else if (a > 0 && /[ \t]/.test(roh[a - 1]) && (e >= roh.length || /[\s.,;:!?)]/.test(roh[e]))) { while (a > 0 && /[ \t]/.test(roh[a - 1])) a--; }
+      // Eine ganze Zeile: ihren Zeilenumbruch mitnehmen, sonst bleibt eine leere Zeile
+      if ((a === 0 || roh[a - 1] === '\n') && roh[e] === '\n') e++;
+      kAlt = roh.slice(a, e);
+    }
     if (acc.some(B => ueberschneidet(a, e, B))) { weg++; continue; }
     // Ohne neuen Text ist es eine Streichung (Textregeln 1.3, 4.7): Die Seite zeigt den gestrichenen Text durchgestrichen
     acc.push({ a, e, alt: kAlt, neu: kNeu, art: !kNeu.trim() && /[\p{L}\p{N}]/u.test(kAlt) ? 'streichung' : istKlein(kAlt, kNeu) ? 'klein' : 'korrektur' });
@@ -294,7 +304,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.453'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.454'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 

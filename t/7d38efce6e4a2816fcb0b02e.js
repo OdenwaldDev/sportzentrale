@@ -1,3 +1,5 @@
+      <tr><td>Freundschaftsspiele</td><td><b>fussball.de</b></td><td>Stehen in der Liste, zählen aber nicht in die Statistik der Pflichtspiele.</td></tr>
+      <tr><td>Wer nirgends steht</td><td><b>Annahme</b> „zugeschaut“</td><td>Bis jemand etwas anderes einträgt.</td></tr></tbody></table>
     <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }
 // Torschützen: FuPa hat Vorrang, das ist kein Widerspruch mehr
 if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=function(g){ return _k40.apply(this,arguments).filter(h=>!(h.k==='tore'&&/FuPa/.test(h.t))); }; }

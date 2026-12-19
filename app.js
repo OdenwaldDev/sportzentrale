@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.453', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.454', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.454',v:'0.99.454',datum:'2026-12-19',titel:'Textwart: Streichen ohne Lücke',kurz:'Streicht der Textwart einen Satz, bleiben keine doppelten Leerzeichen oder leeren Zeilen stehen.',punkte:[{r:'team',t:'Ein gestrichener Satz nimmt das Leerzeichen daneben mit, der Text liest sich danach sauber weiter.'},{r:'team',t:'Wird eine ganze Zeile gestrichen, bleibt keine leere Zeile zurück.'},{r:'team',t:'Tippst du die Streichung an, steht dein Text wieder genau wie vorher da.'}]},
   {id:'0.99.453',v:'0.99.453',datum:'2026-12-19',titel:'Die App bleibt in Anthrazit',kurz:'Der Hintergrund bleibt dunkel, auch wenn dein Handy tagsüber auf hell wechselt.',punkte:['Den aktuellen Stand findest du direkt auf dem Bild im Technikjahr.']},
   {id:'0.99.452',v:'0.99.452',datum:'2026-12-19',titel:'Dein Technikjahr',kurz:'Finde Übungen direkt über die Seite im DFB-Heft.',punkte:['Im Jahresarchiv siehst du, bei welchen Übungen du dich sicherer fühlst.','Wenn dein Handy bei der Gerätefreigabe nicht antwortet, kannst du es nach zwei Minuten erneut versuchen.']},
   {id:'0.99.451',v:'0.99.451',datum:'2026-12-19',titel:'Interne Listen als PDF aus dem Vereinspostfach',kurz:'Listen wie die Abhakliste können jetzt als PDF-Anhang an Vereinsadressen gehen.',punkte:[{r:'admin',t:'Nur intern',d:'Der Weg schickt nur an Adressen @sv-moerlenbach.de, mit höchstens drei Anhängen. Partner bekommen ihre Mails weiter über die gewohnten Wege, in Kopie an das Partnerpostfach.'}]},
