@@ -1,3 +1,7 @@
+    {ic:'i',t:'Aktuelle Vereinszahlen und nachvollziehbare Geschichte',d:'Die von der Vereinsleitung bestätigten Größenordnungen für Gesamtverein und Fußball stehen getrennt in der Reise. Hinter Zahlen & Geschichte findest du den Stand der Angaben und die historischen Quellen.',r:'team'}]},
+  {id:'0.99.95',v:'0.99.95',datum:'2026-11-18',titel:'Spieltagsstudio meldet sich nach dem Spiel',kurz:'Sobald Ergebnis und Spielverlauf bereitliegen, bekommst du eine Mitteilung.',
+   punkte:[
+    {ic:'\u{1F514}',t:'„Ergebnis liegt bereit“',d:'Wer das Spieltagsstudio hat, bekommt nach jedem Spiel eine Mitteilung, sobald Ergebnis und Spielverlauf vorbelegt sind. Ein Tipp führt ins Studio. Nachts bleibt es still, die Mitteilung kommt dann um 7 Uhr.',r:'team'}
    ]},
   {id:'0.99.94',v:'0.99.94',datum:'2026-11-18',titel:'Spieltag auch als Story',kurz:'Heimspiel, Aufstellung, Ergebnis und Spielverlauf gibt es jetzt auch im Format 9:16 für Storys. Der Assistent schlägt keine geschätzten Zahlen mehr vor.',
    punkte:[
@@ -1577,7 +1581,3 @@ window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeo
    5. Spiele
    ===================================================================== */
 // Vorrang: FuPa für Ergebnis, Tore, Vorlagen und Minuten; das Trainerteam für Startelf, Eindruck und Notizen
-if(typeof SVM_QUELLEN!=='undefined'){ const s=SVM_QUELLEN.find(x=>x[0]==='Spiele'); if(s){ s[1]=['FuPa (Ergebnis, Tore, Vorlagen, Minuten)','Spielbericht von fussball.de (wenn FuPa das Spiel nicht kennt)','Eintrag in der App (Startelf, Eindruck, Notizen und Spiele ohne Quelle)','Annahme: wer nicht im Kader stand, hat zugeschaut'];
-  s[2]='Tore, Vorlagen und Minuten kommen immer von FuPa, auch wenn in der App schon etwas steht, weil FuPa nachgetragen wird und Vorlagen kennt. Liefert FuPa ein Spiel nicht, gilt der amtliche Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.'; } }
-if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
-  return `<div class="mn31-qt"><p class="note small"><b>Automatisch:</b> ${mnCtx()==='1'?'FuPa (Spielplan, Ergebnis, Aufstellung, Tore, Vorlagen, Minuten, Karten) und fussball.de (amtlicher Spielbericht mit Startelf, Wechseln, Toren, Minuten, auch Pokal und Freundschaftsspiele)':'fussball.de (Spielplan und amtlicher Spielbericht mit Startelf, Wechseln, Toren und Minuten, auch Pokal und Freundschaftsspiele). FuPa liefert für die 2. Mannschaft keine Spieldaten'}. Beide werden mehrmals pro Woche neu abgefragt, jede Stunde in die Spiele übernommen.</p>
