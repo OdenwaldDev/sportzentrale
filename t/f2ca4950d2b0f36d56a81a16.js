@@ -1,3 +1,5 @@
+    {ic:'i',t:'Logos zuverlässig ersetzen',d:'Lädst du ein neues Logo hoch, wird die alte Druckfassung entfernt. Änderungen an den übrigen Präsentationsangaben erhalten das vorhandene Logo.',r:'team'}]},
+  {id:'0.99.98',v:'0.99.98',datum:'2026-11-18',titel:'Der ursprüngliche Einstieg ist zurück',kurz:'Sechs große Bilder und kurze Sätze. Jede Folie wartet auf Weiter.',
    punkte:[{ic:'i',t:'Bilder wirken lassen',d:'Der frühere Auftritt der Partnerreise ist wieder da. Weiter, Zurück, Pfeiltasten und Wischen ersetzen den automatischen Wechsel. Keine zusätzlichen Zahlenblöcke oder Quellenansichten.',r:'team'}]},
   {id:'0.99.97',v:'0.99.97',datum:'2026-11-18',titel:'Unsere Vereinsgeschichte in sechs Kapiteln',kurz:'Die Partnerreise erzählt von den Anfängen, dem sportlichen Weg und den Menschen im Verein heute.',
    punkte:[{ic:'\u{25B6}',t:'Sechs kurze Einblicke',d:'Gründung, SV und BSC, Oberliga und Wiederaufstieg, Gesamtverein, Fußballnachwuchs und Vereinsleben. Jede Seite entfaltet sich kurz und bleibt dann stehen. Du blätterst mit Weiter und Zurück, Pfeiltasten oder Wischen.',r:'team'},
@@ -1569,8 +1571,3 @@ function sv40Breit(root){
 }
 function sv40BreitBtn(w,n){ const l=n.querySelector('[data-l]'), r=n.querySelector('[data-r]'); if(l)l.disabled=w.scrollLeft<4; if(r)r.disabled=w.scrollLeft+w.clientWidth>=w.scrollWidth-4; }
 window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeout(()=>{ try{ sv40Breit(document); }catch(e){} },200); });
-
-/* =====================================================================
-   4. Training: „Ohne Grund“ entfällt
-   ===================================================================== */
-{ const _vh40=trViewHome; trViewHome=function(B){ const r=_vh40.apply(this,arguments);

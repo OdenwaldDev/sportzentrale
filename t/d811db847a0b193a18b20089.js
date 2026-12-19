@@ -836,6 +836,178 @@ async function fbKarte(box,o={}){
 })();
 
 (function(){var s=document.createElement('style');s.textContent="/* Trainingsbegleiter, Anthrazit */\n.fb-karte{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.fb-karte .fb-auge{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#bbd9b4}\n.fb-karte h3{margin:0;font-size:18px}\n.fb-karte .fb-text{margin:0;font-size:16px}\n.fb-karte details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#bbd9b4}\n.fb-karte details p{margin:4px 0;font-size:14px;line-height:1.45}\n.fb-karte .fb-leise{color:#bed0c4;font-size:13px;margin:0}\n.fb-karte .fb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.fb-karte .fb-knoepfe .btn{min-height:44px;flex:1 1 140px}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn:not(.ghost){background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important;box-shadow:none!important}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn.ghost{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.fb-karte .fb-ziele{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fb-karte .fb-ziele li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}\n.fb-karte .fb-weg{min-height:44px;min-width:44px;background:#2e3b37;color:#f1f5ef;border:0;border-radius:10px;padding:0 10px}\n.fb-karte .fb-msg{margin:0;font-size:13px;color:#bbd9b4}\n.fb-karte .fb-msg:empty{display:none}\n/* Fit-Inn-Blätter im Anthrazit-Design (CI_ANTHRAZIT.md): Planblatt, Anmeldung, Status */\nhtml body:not(#_) #modal:has(.fi-blatt){--bg:#1b2221;--surface:#26312e;--surface2:#2e3b37;--surface3:#34453e;--ink:#f1f5ef;--ink2:#bed0c4;--line:rgba(193,225,209,.14);\n background:#1b2221!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.14)!important;color-scheme:dark}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-auge{color:#bbd9b4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .note{color:#bed0c4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-zahl div{background:#26312e!important;border-color:rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0!important} /* design-ausnahme: Hauptknopf in der Aktionsfarbe laut CI */\nhtml body:not(#_) #modal:has(.fi-blatt) .btn.ghost{background:#34453e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) #svClose{background:#2e3b37!important;color:#f1f5ef!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-hl{color:#FF8731!important}\nhtml body:not(#_) #modal:has(.fi-blatt) :is(input:not([type=checkbox],[type=radio]),textarea,select):not(.fi-feld *):not(.fi-sigs *){background:#2e3b37!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.24)!important}\n";document.head.appendChild(s);})();
+/* svm161: Tagebuch dauerhaft (433, Präfix tb, TB). Albert, 19.12.2026: Entwicklung über Jahre, „wenn es geht, für immer“.
+   Das Tagebuch in svm107 hält nur sieben Tage im Gerät. Mit Einwilligung beobachtet dieses Modul jeden Schreibvorgang auf
+   `sv-journal-v1:<Konto>`: Geänderte Tage gehen auf den Server, Tage, die das Gerät nach sieben Tagen fallen lässt, bleiben dort als
+   Archiv (nur anlegen, nie über einen neueren Stand schreiben). Ein Tag, den der Spieler in den letzten sieben Tagen selbst leert, wird
+   auch auf dem Server entfernt. Ohne Einwilligung passiert nichts: keine Warteschlange, nichts über sieben Tage hinaus.
+   Wer svm107 (Tagebuch, Datumsschlüssel, Aufräumen) ändert, prüft dieses Modul mit (Test check_round590). */
+const TB={stand:null,owner:null,lauf:null};
+const TB_RE=/^sv-journal-v1:(.+)$/;
+let TB_LS=null;try{TB_LS=window.localStorage}catch{}
+const tbGet=k=>{try{return Storage.prototype.getItem.call(TB_LS,k)}catch{return null}};
+const tbSetRoh=(k,v)=>Storage.prototype.setItem.call(TB_LS,k,v);
+const tbRmRoh=k=>{try{Storage.prototype.removeItem.call(TB_LS,k)}catch{}};
+// Gleiche Tagesgrenze wie svm107: Gerätezeit, die letzten sieben Kalendertage einschließlich heute.
+function tbGrenze(){const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate()-6,12).toLocaleDateString('sv-SE')}
+function tbLesen(k){try{const v=JSON.parse(tbGet(k)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
+function tbDauer(uid){return !!uid&&!!tbGet('tb-ja:'+uid)}
+function tbQueue(uid){return tbLesen('sv-journal-sync:'+uid)}
+function tbQueueSetzen(uid,q){const s=JSON.stringify(q);if(s==='{}')tbRmRoh('sv-journal-sync:'+uid);else tbSetRoh('sv-journal-sync:'+uid,s)}
+function tbJaSetzen(uid,fassung){try{if(fassung)tbSetRoh('tb-ja:'+uid,fassung);else{tbRmRoh('tb-ja:'+uid);tbRmRoh('sv-journal-sync:'+uid)}}catch{}}
+// Liefert die neue Warteschlange oder null, wenn nichts dazukommt.
+function tbVormerken(uid,alt,neu){
+  if(!tbDauer(uid))return null;
+  const q=tbQueue(uid),grenze=tbGrenze();let mehr=false;
+  for(const k of new Set([...Object.keys(alt),...Object.keys(neu)])){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;
+    if(Object.hasOwn(neu,k)){if(JSON.stringify(neu[k])!==JSON.stringify(alt[k])){q[k]={d:neu[k],a:0};mehr=true}}
+    else if(k>=grenze){q[k]={d:null,a:0};mehr=true}                 // in den letzten sieben Tagen selbst geleert
+    else if(!q[k]&&alt[k]&&typeof alt[k]==='object'){q[k]={d:alt[k],a:1};mehr=true} // vom Gerät nach sieben Tagen entfernt: Archiv
+  }
+  return mehr?q:null;
+}
+(function(){
+  const set=Storage.prototype.setItem,rm=Storage.prototype.removeItem;
+  const treffer=(self,k)=>TB_LS&&self===TB_LS&&typeof k==='string'&&k.match(TB_RE);
+  Storage.prototype.setItem=function(k,v){
+    const m=treffer(this,k);let q=null;
+    if(m){try{const neu=JSON.parse(v||'{}');if(neu&&typeof neu==='object')q=tbVormerken(m[1],tbLesen(k),neu)}catch{}}
+    // Erst die Warteschlange, dann das Tagebuch: Ist der Speicher voll, scheitert beides und kein Tag geht verloren.
+    if(q)tbQueueSetzen(m[1],q);
+    const r=set.apply(this,arguments);
+    if(q)tbSenden(m[1]);
+    return r;
+  };
+  Storage.prototype.removeItem=function(k){
+    const m=treffer(this,k);let q=null;
+    if(m){try{q=tbVormerken(m[1],tbLesen(k),{})}catch{}}
+    if(q)tbQueueSetzen(m[1],q);
+    const r=rm.apply(this,arguments);
+    if(q)tbSenden(m[1]);
+    return r;
+  };
+})();
+const tbSb=()=>typeof fiSb==='function'&&fiSb()||(typeof SVB!=='undefined'?SVB?.sb:null);
+async function tbStand(neu){
+  const uid=typeof SVU!=='undefined'?SVU?.id:null;if(!uid)return null;
+  if(!neu&&TB.owner===uid&&TB.stand)return TB.stand;
+  try{const sb=tbSb();if(!sb)return null;
+    const {data,error}=await sb.rpc('tagebuch_stand');if(error)throw error;
+    if(SVU?.id!==uid)return null;TB.owner=uid;TB.stand=data;
+    tbJaSetzen(uid,data?.darf&&data.einwilligung===data.fassung?data.fassung:null);
+    return data}catch{return null}
+}
+async function tbSenden(uid){
+  if(typeof SVU==='undefined'||SVU?.id!==uid||!tbDauer(uid))return;
+  if(TB.lauf)return TB.lauf;
+  const q=tbQueue(uid),ks=Object.keys(q).sort().slice(0,60);if(!ks.length)return;
+  const tage={},archiv={};for(const k of ks)(q[k]?.a?archiv:tage)[k]=q[k]?.d??null;
+  TB.lauf=(async()=>{
+    let weiter=false;
+    try{const sb=tbSb();const {data,error}=await sb.rpc('tagebuch_setzen',{p_tage:tage,p_archiv:archiv});
+      if(error){if(error.code==='42501')await tbStand(true);throw error}
+      if(SVU?.id!==uid)return;
+      const weg=new Set(data?.abgelehnt||[]),jetzt=tbQueue(uid);
+      for(const k of ks)if(weg.has(k)||JSON.stringify(jetzt[k])===JSON.stringify(q[k]))delete jetzt[k];
+      tbQueueSetzen(uid,jetzt);weiter=Object.keys(jetzt).length>0;
+    }catch{}finally{TB.lauf=null}
+    if(weiter)await tbSenden(uid);
+  })();
+  return TB.lauf;
+}
+// Neues Gerät: fehlt das Tagebuch hier ganz und wartet nichts mehr, die letzten sieben Tage vom Server zurückholen.
+async function tbWiederherstellen(uid){
+  const k='sv-journal-v1:'+uid;
+  if(!tbDauer(uid)||Object.keys(tbLesen(k)).length||Object.keys(tbQueue(uid)).length)return;
+  try{const grenze=tbGrenze(),{data,error}=await tbSb().rpc('tagebuch_alle',{p_ab:grenze});if(error||SVU?.id!==uid||!data)return;
+    const letzte=Object.fromEntries(Object.entries(data).filter(([t])=>t>=grenze));
+    if(Object.keys(letzte).length&&!Object.keys(tbLesen(k)).length&&!Object.keys(tbQueue(uid)).length)tbSetRoh(k,JSON.stringify(letzte));
+  }catch{}
+}
+function tbDatum(t){return t?new Date(t+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}):''}
+// Verlauf über Monate: nur Zahlen aus den eigenen Tagen, nichts Geschätztes.
+function tbVerlaufHtml(alle){
+  const m=new Map();
+  for(const [t,d] of Object.entries(alle||{}).sort()){
+    if(!d||typeof d!=='object')continue;
+    const k=t.slice(0,7),z=m.get(k)||{tage:0,kg:null,kcal:0,kt:0,tr:0};z.tage++;
+    if(Number.isFinite(d.kg))z.kg=d.kg;
+    const kc=(Array.isArray(d.items)?d.items:[]).reduce((s,i)=>s+(Number.isFinite(i?.kcal)?i.kcal:0),0);if(kc>0){z.kcal+=kc;z.kt++}
+    z.tr+=Array.isArray(d.sessions)?d.sessions.length:0;m.set(k,z);
+  }
+  if(!m.size)return '<p>Noch keine Tage im Verein gespeichert.</p>';
+  const zahl=x=>String(x).replace('.',',');
+  return '<table class="tb-verlauf"><thead><tr><th>Monat</th><th>Tage</th><th>Gewicht</th><th>kcal im Schnitt</th><th>Trainings</th></tr></thead><tbody>'+
+    [...m].reverse().map(([k,z])=>'<tr><td>'+new Date(k+'-15T12:00:00').toLocaleDateString('de-DE',{month:'short',year:'numeric'})+'</td><td>'+z.tage+'</td><td>'+(z.kg!=null?zahl(z.kg)+' kg':'')+'</td><td>'+(z.kt?Math.round(z.kcal/z.kt):'')+'</td><td>'+z.tr+'</td></tr>').join('')+
+    '</tbody></table><small>Gewicht: letzter Wert im Monat. kcal: nur Tage mit eingetragenen Mahlzeiten.</small>';
+}
+function tbHtml(st){
+  if(!st?.darf)return '';
+  if(st.einwilligung===st.fassung)return `<p class="tb-ok">Dauerhaft im Verein gespeichert${st.tage?' · '+st.tage+(st.tage===1?' Tag':' Tage')+' seit '+tbDatum(st.seit):''}.</p>
+    <div class="tb-knoepfe"><button type="button" data-tb-verlauf>Verlauf ansehen</button><button type="button" class="tb-weg" data-tb-weg>Alles löschen</button></div>
+    <div class="tb-verlauf-box" hidden></div><p class="tb-msg" role="status" aria-live="polite"></p>`;
+  return `<strong>Dein Tagebuch über Jahre behalten?</strong>
+    <p>Damit du deine Entwicklung über Jahre siehst, speichern wir dein Tagebuch dauerhaft im Verein, nicht nur sieben Tage auf diesem Handy: Größe, Gewicht, Mahlzeiten mit Kalorien, Trainingseinträge und dein Wochengefühl. Das sind Gesundheitsdaten. In der App siehst nur du sie, auch Trainer und Admins nicht. Freiwillig, du kannst alles jederzeit löschen. <a href="datenschutz.html" target="_blank" rel="noopener">Mehr in der Datenschutzerklärung</a></p>
+    <div class="tb-knoepfe"><button type="button" data-tb-ja>Ja, dauerhaft speichern</button><button type="button" data-tb-nein>Nur auf diesem Handy</button></div><p class="tb-msg" role="status" aria-live="polite"></p>`;
+}
+// Texte im offenen Tagebuch nachziehen, sobald sich die Einwilligung ändert.
+function tbBlattTexte(sheet,uid){
+  if(typeof hzJournalOrt!=='function')return;const o=hzJournalOrt(uid);
+  const p=sheet.querySelector('.hz-journal-ort');if(p)p.textContent=o.text;
+  const b=sheet.querySelector('.hz-help-content>details:last-child button');if(b)b.textContent=o.loeschen;
+}
+async function tbKarte(sheet){
+  const uid=SVU?.id;if(!uid||sheet.querySelector('.tb-box')||sheet.dataset.tb===uid)return;
+  sheet.dataset.tb=uid;
+  const st=await tbStand(true);if(!st?.darf||SVU?.id!==uid||!sheet.isConnected)return;
+  tbBlattTexte(sheet,uid);
+  if(st.einwilligung!==st.fassung&&tbGet('tb-nein:'+uid)>String(Date.now()))return;
+  const box=document.createElement('section');box.className='tb-box';
+  const head=sheet.querySelector('.hz-help-head');(head||sheet.firstElementChild)?.after(box);
+  const zeichnen=s=>{box.innerHTML=tbHtml(s);binden();tbBlattTexte(sheet,uid)};
+  const msg=t=>{const m=box.querySelector('.tb-msg');if(m)m.textContent=t};
+  const rufen=async(fn,args)=>{const {data,error}=await tbSb().rpc(fn,args);if(error)throw error;TB.owner=uid;TB.stand=data;return data};
+  function binden(){
+    box.querySelector('[data-tb-ja]')?.addEventListener('click',async()=>{
+      if(SVU?.id!==uid)return;
+      try{const s=await rufen('tagebuch_einwilligen',{p_fassung:st.fassung});tbJaSetzen(uid,s.fassung);
+        const q=tbQueue(uid);for(const [k,d] of Object.entries(tbLesen('sv-journal-v1:'+uid)))if(/^\d{4}-\d{2}-\d{2}$/.test(k))q[k]={d,a:0};
+        tbQueueSetzen(uid,q);await tbSenden(uid);
+        zeichnen(await tbStand(true)||s);msg('Gespeichert. Ab jetzt bleibt dein Tagebuch erhalten.')}
+      catch{msg('Hat nicht geklappt. Versuch es gleich noch einmal.')}
+    });
+    box.querySelector('[data-tb-nein]')?.addEventListener('click',()=>{
+      try{tbSetRoh('tb-nein:'+uid,String(Date.now()+30*864e5))}catch{}tbJaSetzen(uid,null);box.remove()});
+    box.querySelector('[data-tb-verlauf]')?.addEventListener('click',async e=>{
+      const v=box.querySelector('.tb-verlauf-box'),knopf=e.currentTarget;
+      if(!v.hidden){v.hidden=true;knopf.textContent='Verlauf ansehen';return}
+      msg('Lädt …');
+      try{await tbSenden(uid);const {data,error}=await tbSb().rpc('tagebuch_alle',{});if(error)throw error;if(SVU?.id!==uid)return;
+        v.innerHTML=tbVerlaufHtml(data);v.hidden=false;knopf.textContent='Verlauf zuklappen';msg('')}
+      catch{msg('Verlauf lässt sich gerade nicht laden.')}
+    });
+    const weg=box.querySelector('[data-tb-weg]');
+    if(weg)weg.addEventListener('click',async()=>{
+      if(weg.dataset.sicher!=='1'){weg.dataset.sicher='1';weg.textContent='Wirklich alles löschen?';msg('Alle Tage im Verein werden gelöscht und nichts mehr gespeichert. Auf diesem Handy bleiben die letzten sieben Tage.');return}
+      try{await rufen('tagebuch_loeschen',{});tbJaSetzen(uid,null);zeichnen(TB.stand);msg('Gelöscht. Ab jetzt bleibt dein Tagebuch nur auf diesem Handy.')}catch{msg('Hat nicht geklappt.')}
+    });
+  }
+  zeichnen(st);
+}
+// Tagebuch-Blatt beobachten, Warteschlange nachziehen
+(function(){
+  const pruefen=()=>{const s=document.querySelector('dialog.hz-journal');if(s&&!s.querySelector('.tb-box')&&s.dataset.tb!==SVU?.id)tbKarte(s)};
+  let geplant=false;
+  new MutationObserver(()=>{if(geplant)return;geplant=true;requestAnimationFrame(()=>{geplant=false;pruefen()})}).observe(document.body,{childList:true,subtree:true});
+  const nachziehen=async()=>{const uid=typeof SVU!=='undefined'?SVU?.id:null;if(!uid||navigator.onLine===false)return;
+    await tbStand(true);if(SVU?.id!==uid||!tbDauer(uid))return;await tbSenden(uid);await tbWiederherstellen(uid)};
+  window.addEventListener('online',nachziehen);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)nachziehen()});
+  let n=0;const t=setInterval(()=>{if(++n>120)return clearInterval(t);if(typeof SVU!=='undefined'&&SVU?.id){clearInterval(t);nachziehen()}},1000);
+})();
+
+(function(){var s=document.createElement('style');s.textContent="/* Tagebuch dauerhaft, Anthrazit */\n.tb-box{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.tb-box strong{font-size:16px}\n.tb-box p{margin:0;font-size:14px;line-height:1.45;color:#bed0c4}\n.tb-box .tb-ok{color:#bbd9b4}\n.tb-box .tb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.tb-box button{min-height:44px;flex:1 1 150px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}\nhtml body:not(#_) .tb-box [data-tb-ja]{background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important}\nhtml body:not(#_) .tb-box [data-tb-nein],html body:not(#_) .tb-box [data-tb-weg]{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.tb-box .tb-msg:empty{display:none}\nhtml body:not(#_) .tb-box [data-tb-verlauf]{background:transparent!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important}\n.tb-box a{color:#bbd9b4;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}\n.tb-verlauf-box{overflow-x:auto}\n.tb-verlauf{width:100%;border-collapse:collapse;font-size:13px;color:#f1f5ef}\n.tb-verlauf th,.tb-verlauf td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(193,225,209,.14);white-space:nowrap}\n.tb-verlauf th:first-child,.tb-verlauf td:first-child{text-align:left}\n.tb-verlauf th{color:#bed0c4;font-weight:600}\n.tb-verlauf-box small{display:block;margin-top:6px;color:#bed0c4;font-size:12px}\n";document.head.appendChild(s);})();
 /* svm162: Ausgabe der Drop-Ware abhaken (432, Präfix dga, DGA). Albert, 19.12.2026, Sweater-Ausgabe im Bürgerhaus:
    alphabetisch, Suche, ein Haken je Person, bezahlt oder offen daneben, gespeichert in der Datenbank. Mehrere Geräte gleichzeitig:
    die Liste lädt alle 15 Sekunden nach. Öffnen über den Knopf im Reiter Drops oder direkt mit #ausgabe=<drop>.

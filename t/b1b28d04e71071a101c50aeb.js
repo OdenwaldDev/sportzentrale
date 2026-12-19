@@ -719,6 +719,16 @@ function hzPartnerIntro(){
  paint(begun);
  setTimeout(()=>box.remove(),reduce?500:570);
 }
+// Wo das Tagebuch liegt: nur im Gerät oder mit Einwilligung zusätzlich dauerhaft im Verein (svm161, 432). Texte hängen daran.
+function hzJournalOrt(uid){
+ const dauer=typeof tbDauer==='function'&&tbDauer(uid);
+ return dauer?{dauer,kurz:'Mit deinem Tagebuch dauerhaft im Verein gespeichert.',
+  text:'Mit dem Speichern bleiben deine Einträge auf diesem Gerät und dauerhaft im Verein. Hier siehst du die letzten sieben Tage, ältere Tage bleiben im Verein erhalten. In der App siehst nur du sie.',
+  loeschen:'Letzte sieben Tage löschen, hier und im Verein'}
+ :{dauer,kurz:'Nur auf diesem Gerät.',
+  text:'Mit dem Speichern bleiben deine Einträge für dieses Konto auf diesem Gerät. Beim Öffnen werden Tage vor den letzten sieben Kalendertagen entfernt. Kein Versand an den Verein.',
+  loeschen:'Alle sieben Tage und Körperwerte löschen'};
+}
 function hzTagesform(home,uid){
  const box=document.createElement('section');
  box.className='hz-form';
@@ -853,8 +863,8 @@ function hzTagesform(home,uid){
     '<h2></h2><p>Nur eigene Einträge. Werte aus deiner Gesundheits-App werden separat angezeigt.</p>'+
     '<details class="hz-food-week"><summary>Die letzten 7 Tage</summary><p></p><div></div><small>Nur eingetragene Mahlzeiten. Tage ohne Eintrag zählen nicht zum Schnitt. Auch an erfassten Tagen können Mahlzeiten fehlen.</small></details>'+
     '<div class="hz-meals"></div><form><label>Mahlzeit<input name="meal" maxlength="60" required placeholder="z. B. Haferflocken"></label><label>kcal<input name="kcal" type="number" inputmode="numeric" min="1" max="99999" required></label><button>Eintragen</button></form>'+
-    '<p role="status"></p><p>Mit dem Speichern bleiben deine Einträge für dieses Konto auf diesem Gerät. Beim Öffnen werden Tage vor den letzten sieben Kalendertagen entfernt. Kein Versand an den Verein.</p>'+
-    '<details><summary>Tagebuch löschen</summary><button type="button">Alle sieben Tage und Körperwerte löschen</button></details></div>';
+    '<p role="status"></p><p class="hz-journal-ort">'+hzJournalOrt(uid).text+'</p>'+
+    '<details><summary>Tagebuch löschen</summary><button type="button">'+hzJournalOrt(uid).loeschen+'</button></details></div>';
    box.append(sheet);
    const get=q=>sheet.querySelector(q),[profile,meal]=sheet.querySelectorAll('form'),status=get('[role=status]');
    const nav=get('.hz-journal-date'),list=get('.hz-journal>.hz-help-content>.hz-meals'),today=new Date();
@@ -1072,11 +1082,11 @@ function hzTagesform(home,uid){
  function linkLoad(local,week,diary,current){
   const progress=document.createElement('details');
   progress.className='hz-routine';
-  progress.innerHTML='<summary><span>Deine Trainingswoche</span><b></b><span aria-hidden="true"><i></i><i></i><i></i></span><small></small></summary><p>Pro Tag mit Trainingseintrag bekommst du 10 XP, höchstens 30 in den letzten sieben Tagen. Dauer und Intensität ändern die Punkte nicht. Die Wochenpunkte bleiben auf diesem Gerät und zählen nur hier.</p>';
+  progress.innerHTML='<summary><span>Deine Trainingswoche</span><b></b><span aria-hidden="true"><i></i><i></i><i></i></span><small></small></summary><p>Pro Tag mit Trainingseintrag bekommst du 10 XP, höchstens 30 in den letzten sieben Tagen. Dauer und Intensität ändern die Punkte nicht. Die Wochenpunkte zählen nur auf diesem Gerät.</p>';
   week.after(progress);
   const reflection=document.createElement('section');
   reflection.className='hz-week-feedback';
-  reflection.innerHTML='<strong>Wie war deine Trainingswoche?</strong><small>Nur auf diesem Gerät. Bei „Zu viel“ schlägt der Fit-Inn-Coach bis zu sieben Tage keine Steigerung vor. Erneut tippen löscht die Antwort.</small><div></div><p role="status"></p>';
+  reflection.innerHTML='<strong>Wie war deine Trainingswoche?</strong><small>'+hzJournalOrt(uid).kurz+' Bei „Zu viel“ schlägt der Fit-Inn-Coach bis zu sieben Tage keine Steigerung vor. Erneut tippen löscht die Antwort.</small><div></div><p role="status"></p>';
   progress.append(reflection);
   const choices=['Zu viel','Passt für mich','Luft für mehr'];
   const feedback=reflection.querySelector('p');

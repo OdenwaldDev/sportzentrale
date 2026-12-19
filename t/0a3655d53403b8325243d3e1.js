@@ -1,3 +1,8 @@
+
+/* =====================================================================
+   4. Training: „Ohne Grund“ entfällt
+   ===================================================================== */
+{ const _vh40=trViewHome; trViewHome=function(B){ const r=_vh40.apply(this,arguments);
   try{ B.querySelectorAll('table.trtab').forEach(t=>{ const hs=[...t.querySelectorAll('thead th')], i=hs.findIndex(h=>/^Ohne Grund/.test(h.textContent.trim())); if(i<0)return;
       hs[i].remove(); t.querySelectorAll('tbody tr').forEach(tr=>{ const td=tr.children[i]; if(td)td.remove(); }); });
     B.querySelectorAll('.card > .note').forEach(n=>{ n.textContent=n.textContent.replace(/\s*„Ohne Grund“ zählt auch fehlende Rückmeldungen\./,''); });
