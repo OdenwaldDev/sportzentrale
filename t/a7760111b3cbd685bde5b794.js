@@ -1,3 +1,4 @@
+  const L=[...by.values()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
   const sp=L.map(s=>{ const a=s.app, tore=a&&(a.tore||[]).length?a.tore.map(([id,t,v])=>`${sv40E(nm(id))}${t?' ⚽'.repeat(Math.min(t,5)):''}${v?` <small>${v} Vorl.</small>`:''}`).join(', '):'';
       const tw=s.tw!=null?s.tw:a&&a.tw, tg=s.tg!=null?s.tg:a&&a.tg;
       return `<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(s.datum))}${String(s.datum).slice(2,4)}</span><div class="t"><b>${s.heim?'vs':'@'} ${sv40E(name)}</b> ${res(tw,tg)}${s.code==='PO'?' <small>Pokal</small>':''}

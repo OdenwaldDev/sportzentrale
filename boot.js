@@ -568,7 +568,7 @@ function installWegPruefen(root){
 }
 function viewLogin(note,kind){
   card.innerHTML=`<h2>Willkommen</h2>
-    <p class="sub">Melde dich mit deinem Vereinszugang an. Über „Zugang anfragen“ erreichst du die Vereinsleitung.</p>
+    <p class="sub">Melde dich mit deinem Vereinszugang an.</p>
     ${installHilfe()}<div class="g-oauth" id="gOauth"></div>
     <form class="g-form" id="gLogin" autocomplete="on">
       <div class="g-msg" id="gMsg"></div>
@@ -577,11 +577,11 @@ function viewLogin(note,kind){
       <button class="g-btn" id="gGo" type="submit">Anmelden ${I('chev')}</button>
       <div class="g-or">oder</div>
       ${pkGeht()?`<button class="g-btn alt g-pk" id="gPk" type="button">${I('key')}<span class="g-pkt"><b>Mit Passkey anmelden</b><small>${esc(pkGeraet())}, ohne Passwort</small></span></button>`:''}
-      <button class="g-btn alt" id="gCodeBtn" type="button">${I('mail')} Code per E-Mail, ohne Passwort</button>
+      <button class="g-btn alt" id="gCodeBtn" type="button">${I('mail')} Code per E-Mail</button>
     </form>
     <div class="g-neu"><b>Neu hier?</b><span>Die Vereinsleitung prüft deine Anfrage und schaltet den Zugang frei.</span>
       <a class="g-btn" href="kabine.html">Als Spieler anmelden</a><button class="g-btn alt" id="gNeu" type="button">Anderen Vereinszugang anfragen ${I('chev')}</button></div>
-    <div class="g-foot">${I('lock')}<span>Nur für Mitglieder des Vereins. Neue Zugänge schaltet die Leitung frei. Alle Daten sind verschlüsselt übertragen.</span></div>`;
+    <div class="g-foot">${I('lock')}<span>Nur für Vereinsmitglieder. Deine Daten werden verschlüsselt übertragen.</span></div>`;
   showCard(); eyeWire(card); installWegPruefen(card);
   const m=document.getElementById('gMsg'); if(note)msg(m,kind||'info',note);
   const em=document.getElementById('gEmail'), pw=document.getElementById('gPw');

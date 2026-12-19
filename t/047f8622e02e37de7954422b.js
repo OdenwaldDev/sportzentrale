@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.446', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.447', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -904,12 +904,18 @@ function svHeimWetter(el){
     }
     const card=el.firstElementChild;
     if(!card)return;
-    let credit=card.querySelector('.sv-wetter');
+    let credit=el.querySelector('.sv-wetter');
     if(!fresh){credit?.remove();return}
     if(!credit){
-      credit=document.createElement('a');credit.className='sv-wetter';
-      credit.href='https://open-meteo.com/';credit.rel='noopener noreferrer';credit.target='_blank';
-      credit.textContent='Open-Meteo';card.append(credit);
+      credit=document.createElement('span');credit.className='sv-wetter';
+      const link=(text,href,label)=>{
+        const a=document.createElement('a');a.textContent=text;a.href=href;
+        a.rel='noopener noreferrer';a.target='_blank';a.setAttribute('aria-label',label);
+        return a;
+      };
+      credit.append(link('Open-Meteo','https://open-meteo.com/','Wetterdaten zur Bildauswahl von Open-Meteo'),
+        link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/','Lizenz der Wetterdaten, CC BY 4.0'));
+      (el.querySelector('#svOnline2')||card).after(credit);
     }
     credit.title='Mörlenbach · '+new Date(w.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
   };
@@ -949,7 +955,8 @@ function svHello(){
   const h=Number(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).find(p=>p.type==='hour').value), g=h<5?'Guten Abend':h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'});
   const st=(typeof DATA!=='undefined'&&DATA.updated)?' · Daten vom '+new Date(DATA.updated).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):'';
-  const helloHtml=`<div class="sv-gruss"><h2>${g}, <span>${svEsc(svFirst(SVU.name)||'Coach')}</span></h2><p><span class="hello-d">${svEsc(d)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
+  const vorname=svFirst(SVU.name)||'Coach';
+  const helloHtml=`<div class="sv-gruss"><h2>${g}, <span data-name-width="${vorname.length>14?'wide':vorname.length>9?'medium':'short'}">${svEsc(vorname)}</span></h2><p><span class="hello-d">${svEsc(d)}</span> <span class="rolechip r-${svEsc(svRole())}"><i></i>${svEsc(svRolleT())}</span></p></div>
     <div class="online" id="svOnline2"></div>`;
   if(el.__svHello!==helloHtml||!el.querySelector("#svOnline2")){el.innerHTML=helloHtml;el.__svHello=helloHtml;}
   if(typeof svHeimWetter==='function')svHeimWetter(el);

@@ -1,3 +1,4 @@
+    {ic:'\u{1F522}',t:'Kennung je Platz und Belegungsplan',d:'D1 bis D9 sind die Doppelbanden, E1 bis E24 die Einzelbanden, von links nach rechts. Die Liste darunter nennt je Platz Lage, Firma und Stand.',r:'team'},
     {ic:'\u{1F501}',t:'Datenprüfung: Vereinswechsel als eigene Ansicht',d:'Neben Doppelte Spieler, Namensvarianten und Spieldaten steht jetzt „Vereinswechsel“: eigene Spieler, die laut FuPa woanders spielen, mit ihrem Stand bei uns, dazu die Spieler anderer Vereine. Die Seite füllt sich von selbst, auch wenn sie gleich nach dem Start geöffnet wird.',r:'admin'}
    ]},
   {id:'0.99.90',v:'0.99.90',datum:'2026-11-18',titel:'Bandenplan ab Saison 2027/28',kurz:'Im Bandencreator zeigt der Plan jetzt auch die Reihe für die neue Saison: Doppelbande an der Mittellinie, je vier Doppelbanden links und rechts, daneben Einzelbanden.',
@@ -1586,4 +1587,3 @@ function sv40HistHtml(H,name){
   if(!H)return '<div class="empty">Lade Historie …</div>'; if(H.fehler)return '<div class="note">Historie gerade nicht abrufbar.</div>';
   const nm=id=>{ const p=trP(id); return p?p.name:'?'; }, res=(tw,tg)=>tw==null?'':`<i class="res ${tw>tg?'w':tw===tg?'d':'l'}">${tw}:${tg}</i>`;
   const by=new Map(); (H.spiele||[]).forEach(s=>by.set(s.datum,Object.assign({},s))); (H.app||[]).forEach(a=>by.set(a.datum,Object.assign(by.get(a.datum)||{datum:a.datum},{app:a},a.tw!=null&&!by.has(a.datum)?{tw:a.tw,tg:a.tg,heim:a.heim}:{})));
-  const L=[...by.values()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));

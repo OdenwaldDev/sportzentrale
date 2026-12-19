@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.446">
+<meta name="app-build" content="beta-0.99.447">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -3936,8 +3936,8 @@ body.gated{overflow:hidden;}
 #gload .gl-ring.b{border-bottom-color:#ff8731;border-left-color:#ff87314d}
 #gload .gl-name{position:absolute;bottom:calc(50% + min(154px,41vmin));color:#bdcfe5;letter-spacing:.22em;font-weight:600}
 #gload .gl-logo img{max-width:62%}
-#gload{background:#05070c;isolation:isolate;overflow:hidden;gap:0}
-#gload .gl-pitch{position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 14% 30%,#10336790,transparent 58%),radial-gradient(ellipse at 98% 73%,#003d713d,transparent 53%)}
+#gload{background:#141819;isolation:isolate;overflow:hidden;gap:0}
+#gload .gl-pitch{position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 14% 30%,#23436072,transparent 58%),radial-gradient(ellipse at 98% 73%,#41645445,transparent 53%)}
 .gl-pitch i{position:absolute;inset:-55%;transform:rotate(-25deg);background:linear-gradient(90deg,transparent 49.94%,#729ed526 50%,transparent 50.06%)}
 .gl-pitch i:before{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(264px,72vmin);aspect-ratio:1;border:1px solid #769fd429;border-radius:50%}
 #gload .bar{position:absolute;top:calc(50% + min(160px,42vmin,33svh));width:min(42vw,220px);height:3px;background:#ffffff21}
@@ -3983,6 +3983,40 @@ body.gated{overflow:hidden;}
 #gload .gl-logo img{padding:0;background:transparent;border-radius:0;object-fit:contain}
 #gload .gl-logo .gl-ring{border-width:3px;border-top-color:#77adff;border-right-color:#4777ba80}
 #gload .gl-logo .gl-ring.b{border-top-color:transparent;border-right-color:transparent;border-bottom-color:#ff8834;border-left-color:#ff883455}
+
+@media(prefers-reduced-motion:no-preference){
+ #gate:has(#gload:not(.hide)){transition:opacity .28s ease-out,visibility .28s}
+ #gload .gl-logo{transition:opacity .19s ease-out}
+ #gate.done #gload .gl-logo{opacity:0}
+}
+
+/* Eintritt ins Vereinsheim. Der direkte Weg zu Fit-Inn bleibt eigenständig. */
+#gate:not(.fit-direkt){
+  --entry-bg:#141819;--entry-field:#222b2b;--entry-ink:#f4f7f5;--entry-mute:#b5c3c0;--entry-action:#c6e2ba;
+  background:var(--entry-bg);color:var(--entry-ink);color-scheme:dark
+}
+#gate:not(.fit-direkt) .g-art{
+  background:linear-gradient(0deg,#141819 0%,#10191873 45%,#0a1114bd),url('./partner/heim-nebel.webp') center 55%/cover
+}
+#gate:not(.fit-direkt) .g-side{background:var(--entry-bg)!important}
+#gate:not(.fit-direkt) .g-card{background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#gate:not(.fit-direkt) .g-card h2{font-size:clamp(30px,5vw,40px);line-height:1.08;letter-spacing:-.045em}
+#gate:not(.fit-direkt) :is(.g-card .sub,.g-foot,.g-field label,.g-or,.g-neu span,.g-in .eye,.g-pkt small){color:var(--entry-mute)}
+#gate:not(.fit-direkt) :is(.g-top span,.g-copy p,.g-fuss a){color:#eef5f1}
+#gate:not(.fit-direkt) :is(.g-link,.g-field label a){color:var(--entry-action)}
+#gate:not(.fit-direkt) .g-in input{background:var(--entry-field);border-color:transparent;color:var(--entry-ink);font-size:16px;min-height:52px}
+#gate:not(.fit-direkt) .g-in input::placeholder{color:#a7b3b0}
+#gate:not(.fit-direkt) .g-in input:focus{border-color:var(--entry-action);box-shadow:0 0 0 3px #c6e2ba1a}
+#gate:not(.fit-direkt) .g-form .g-btn:not(.alt){background:var(--entry-action);color:#152218;box-shadow:none;text-decoration:none}
+#gate:not(.fit-direkt) .g-form .g-btn.alt{background:var(--entry-field);color:var(--entry-ink);border-color:transparent}
+#gate:not(.fit-direkt) .g-neu{background:none;border:0;border-top:1px solid #35403e;border-radius:0;padding:20px 0 0}
+#gate:not(.fit-direkt) .g-neu .g-btn{background:transparent!important;color:var(--entry-action)!important;border:1px solid #45544e;text-decoration:none}
+@media(max-width:980px){
+  #gate:not(.fit-direkt) .g-art{padding:calc(22px + env(safe-area-inset-top)) 22px 38px;min-height:calc(132px + env(safe-area-inset-top));box-sizing:border-box;background-position:center,center 60%;background-size:100% 100%,cover}
+  #gate:not(.fit-direkt) .g-top{width:100%;max-width:410px;margin:auto;text-shadow:0 1px 5px #06120f}
+  #gate:not(.fit-direkt) .g-side{padding-top:0;margin-top:-18px;background:transparent!important}
+}
+@media(prefers-reduced-motion:reduce){#gate .g-card,#gate .g-msg.show{animation:none}}
 
 </style>
 <script>(function(){try{var w=localStorage.getItem('svbc_theme'),t=w==='hell'?'hell':w==='dunkel'?'dunkel':(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'hell':'dunkel');document.documentElement.setAttribute('data-theme',t);if(t==='hell'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f3eee4');}}catch(e){}})();</script>
@@ -4510,9 +4544,9 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.446", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.447", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=4e8b7d861289"></script>
-<script src="boot.js?v=40871e56b1a2"></script>
+<script src="boot.js?v=26cc1b91ffc8"></script>
 </body>
 </html>
