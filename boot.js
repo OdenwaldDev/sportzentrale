@@ -174,6 +174,10 @@ function svPushGeraetErstellen(app){
 function svNativUpdateStart(sv) {
   const cap = window.Capacitor;
   if (!cap?.isNativePlatform?.()) return;
+  if (!sv.storePruefung) {
+    sv.storePruefung = true;
+    void svStoreStart(sv, cap).catch(()=>{});
+  }
   const updater = cap.Plugins?.CapacitorUpdater;
   if (!updater?.notifyAppReady || sv.nativUpdatePruefen) return;
 
@@ -259,6 +263,38 @@ function svNativUpdateStart(sv) {
     cap.Plugins.App?.addListener?.('appStateChange', state => { if (state.isActive) beiRueckkehr(); })?.catch?.(() => {});
   } catch (_) {}
   void starten();
+}
+
+// Nur im Store bestätigte Buildnummern. Ein Archiv oder TestFlight ist kein App-Store-Release.
+async function svStoreStart(sv, cap, targets={android:12,ios:null}) {
+  const os=cap.getPlatform?.(), target=targets[os];
+  if(!['android','ios'].includes(os)||!Number.isSafeInteger(target))return;
+  const installed=Number((await cap.Plugins.App.getInfo()).build);
+  if(!Number.isSafeInteger(installed)||installed<1||installed>=target)return;
+  const android=os==='android';
+  const url=android?'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc':'https://apps.apple.com/de/app/id6833882593';
+  function check(){
+    if(window.__svbcOut)return;
+    if(document.visibilityState!=='visible'||navigator.onLine===false||!sv.updateSicher()){
+      setTimeout(check,5000);return;
+    }
+    const box=document.createElement('dialog');
+    box.setAttribute('aria-labelledby','svStoreTitle');
+    box.style.cssText='width:min(90vw,390px);box-sizing:border-box;margin:auto;padding:24px;border:0;border-radius:24px;background:#18201f;color:#fafbf8;box-shadow:0 0 0 100vmax #060b0aa6;font:inherit';
+    box.innerHTML='<small style="color:#bbd9b3">SVBSC · Build '+installed+'</small>'+
+      '<h2 id="svStoreTitle" style="color:inherit;margin:10px 0">Bitte aktualisiere deine App</h2>'+
+      '<p style="color:inherit;line-height:1.45">Du nutzt eine ältere Version. '+(android?'Prüfe im Play Store, ob Build '+target+' für dein Konto verfügbar ist. Steht dort nur „Öffnen“, kannst du vorerst hier weitermachen.':'Build '+target+' ist im App Store verfügbar.')+'</p>'+
+      '<a target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:15px;background:#c4e3ba;color:#14201d;border-radius:16px;font-weight:650;text-decoration:none">'+(android?'Im Play Store prüfen':'Im App Store aktualisieren')+'</a>'+
+      '<button type="button" style="width:100%;min-height:48px;color:inherit;background:transparent;border:0;font:inherit">Später</button>';
+    const link=box.querySelector('a');
+    link.href=url;
+    link.onclick=()=>box.close();
+    box.querySelector('button').onclick=()=>box.close();
+    box.onclose=()=>box.remove();
+    document.body.append(box);
+    box.showModal();
+  }
+  setTimeout(check,1800);
 }
 
 // Wird schon am Anmeldebildschirm gestartet. Der Worker lädt die neue Fassung
@@ -1051,7 +1087,11 @@ if(native){
     }
   });
   native.App?.addListener('appUrlOpen',ev=>{const h=String(ev?.url||'').split('#')[1];if(h&&!fitEingang(h)){if(SV.nativeLinkOeffnen)SV.nativeLinkOeffnen(h);else SV.nativeLinkWartet=h;}});
+  // Bei schnellen App-Wechseln kann onPause ohne anschließendes onStop eintreten.
+  native.App?.addListener('pause',()=>window.dispatchEvent(new Event('sv-native-pause')));
+  native.App?.addListener('resume',()=>window.dispatchEvent(new Event('sv-native-resume')));
   native.App?.addListener('appStateChange',ev=>{
+    window.dispatchEvent(new CustomEvent('sv-app-active',{detail:ev.isActive}));
     if(SV.fitinnDirekt&&!ev.isActive&&ls.get('sv_bio')==='an'&&card.querySelector('.fi-inhalt')){
       card.replaceChildren();location.reload();
     }

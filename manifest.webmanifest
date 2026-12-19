@@ -8,8 +8,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#05070c",
-  "theme_color": "#05070c",
+  "background_color": "#141819",
+  "theme_color": "#141819",
   "categories": [
     "sports",
     "productivity"
