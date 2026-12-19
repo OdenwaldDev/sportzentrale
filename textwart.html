@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#041127">
+<meta name="theme-color" content="#1b2221">
 <title>Textwart · SV/BSC Mörlenbach</title>
 <link rel="icon" type="image/svg+xml" href="textwart-icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="textwart-192.png">
@@ -14,64 +14,66 @@
    Die Seite speichert keinen Text: nichts im Gerät, nichts in der Adresse. Der Schlüssel steht hinter dem # und geht nur im Aufruf mit.
    Die KI liefert nur Änderungen; eingesetzt werden sie in satz.mjs (Edge Function), dieselbe Datei steckt unten in der Seite (build_v3.py).
    Jede markierte Stelle lässt sich antippen und zurücknehmen; kopiert wird der Text mit den Änderungen, die noch stehen.
-   Farben und Schriften aus dem CI (CI in svm127.js): Navy #041127, Sportblau #2F8BEF, Orange #FF8731, Papier #F6F6F2, Anton und Barlow. */
-@font-face{font-family:Anton;src:url('fonts/anton.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:Barlow;src:url('fonts/heft-b400.ttf') format('truetype');font-weight:400;font-display:swap}
-@font-face{font-family:Barlow;src:url('fonts/heft-b600.ttf') format('truetype');font-weight:600;font-display:swap}
-@font-face{font-family:BarlowC;src:url('fonts/barlowc-700.woff2') format('woff2');font-weight:700;font-display:swap}
-:root{--navy:#041127;--navy2:#0B1A31;--blau:#2F8BEF;--org:#FF8731;--papier:#F6F6F2;--ink:#041127;--ink2:#56617a;--grau:#7C8799;--linie:#d9dde3;--feld:#fffffd}
+   Seit 19.12.2026 im App-Design Anthrazit (Albert: „alles einheitlich“), Farben wie im Fit-Inn (svm158.css) und docs/design/CI_ANTHRAZIT.md:
+   Anthrazit #1b2221, Fläche #26312e, Salbei #bbd9b4, Aktion #c7dfbb, Vereinsblau #2F8BEF, Orange nur als Markierung. */
+@font-face{font-family:InterV;src:url('fonts/inter-var.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Heim;src:url('fonts/barlowc-800.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#1b2221;--flaeche:#26312e;--flaeche2:#2e3b37;--fg:#f1f5ef;--fg2:#bed0c4;--grau:#93a59a;--linie:rgba(193,225,209,.16);
+ --salbei:#bbd9b4;--aktion:#c7dfbb;--auf:#17241e;--blau:#2F8BEF;--org:#FF8731;--rot:#ffb4a8}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
-body{background:var(--papier);color:var(--ink);font:400 17px/1.5 Barlow,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
-header{background:var(--navy);color:var(--papier);padding:max(16px,env(safe-area-inset-top)) max(18px,calc((100% - 720px)/2)) 20px}
+body{background:var(--bg);color:var(--fg);font:400 17px/1.5 InterV,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+header{background:var(--bg);color:var(--fg);padding:max(16px,env(safe-area-inset-top)) max(18px,calc((100% - 720px)/2)) 12px}
 header .ico{width:84px;height:84px;flex:none;margin:-10px -12px -10px -20px}
-header .zur{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 6px -6px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#c9d3e3;font:600 16px/1 Barlow,system-ui,sans-serif;cursor:pointer}
-header .zur:focus-visible{outline:3px solid var(--blau)}
+header .zur{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 6px -6px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--fg2);font:600 16px/1 InterV,system-ui,sans-serif;cursor:pointer}
+header .zur:focus-visible{outline:2px solid var(--salbei)}
 header .kopf{display:flex;align-items:center;gap:14px}
-header h1{margin:0;font:400 clamp(34px,9vw,46px)/1 Anton,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.02em}
-header p{margin:6px 0 0;font:600 16px/1.35 Barlow,system-ui,sans-serif;color:#c9d3e3;text-wrap:balance}
-main{max-width:720px;margin:0 auto;padding:16px clamp(12px,4vw,18px) max(32px,env(safe-area-inset-bottom));display:grid;gap:14px}
+header h1{margin:0;font:800 clamp(34px,9vw,44px)/1.02 Heim,InterV,system-ui,sans-serif;letter-spacing:-.02em}
+header p{margin:6px 0 0;font:400 15px/1.4 InterV,system-ui,sans-serif;color:var(--fg2);text-wrap:balance}
+main{max-width:720px;margin:0 auto;padding:8px clamp(14px,4vw,20px) max(32px,env(safe-area-inset-bottom));display:grid;gap:14px}
 .feldbox{position:relative}
-label.ue{display:block;margin:0 0 6px;font:600 15px/1.3 Barlow,system-ui,sans-serif;color:var(--ink2)}
-textarea{display:block;width:100%;min-height:min(46vh,420px);resize:vertical;padding:14px 14px 30px;border:2px solid #c8ced8;border-radius:14px;background:var(--feld);color:var(--ink);font:400 17px/1.55 Barlow,system-ui,sans-serif}
-textarea:focus{outline:none;border-color:var(--blau);box-shadow:0 0 0 3px #2f8bef33}
-textarea[readonly]{background:#f0f1ee;color:#3a4458}
-.zahl{position:absolute;right:12px;bottom:8px;font-size:13px;color:var(--grau);pointer-events:none}.zahl.zuviel{color:#b3261e;font-weight:600}
-.pruefen{min-height:60px;border:0;border-radius:14px;background:var(--org);color:#1b0e02;font:700 23px/1 BarlowC,Barlow,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;transition:transform .08s ease}
+label.ue{display:block;margin:0 0 6px;font:750 11px/1.35 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--salbei)}
+textarea{display:block;width:100%;min-height:min(46vh,420px);resize:vertical;padding:14px 14px 30px;border:1px solid var(--linie);border-radius:16px;background:var(--flaeche);color:var(--fg);font:400 17px/1.55 InterV,system-ui,sans-serif}
+textarea::placeholder{color:var(--grau)}
+textarea:focus{outline:none;border-color:var(--salbei);box-shadow:0 0 0 3px rgba(187,217,180,.22)}
+textarea[readonly]{background:var(--flaeche2);color:var(--fg2)}
+.zahl{position:absolute;right:12px;bottom:8px;font-size:13px;color:var(--grau);pointer-events:none}.zahl.zuviel{color:var(--rot);font-weight:600}
+.pruefen{min-height:56px;border:0;border-radius:14px;background:var(--aktion);color:var(--auf);font:650 18px/1 InterV,system-ui,sans-serif;cursor:pointer;transition:transform .08s ease}
 .pruefen:active{transform:scale(.98)}.pruefen:disabled{opacity:.45;cursor:default;transform:none}
 @media (min-width:640px){.pruefen{justify-self:start;min-width:340px;padding:0 48px}}
-.pruefen:focus-visible,.klein-knopf:focus-visible,.kopieren:focus-visible,.st:focus-visible{outline:3px solid var(--blau);outline-offset:3px}
-.warten{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#e8eef8;color:var(--navy);font-weight:600}
-.warten i{width:18px;height:18px;border-radius:50%;border:3px solid #2f8bef55;border-top-color:var(--blau);animation:dreh .8s linear infinite;flex:none}
+.pruefen:focus-visible,.klein-knopf:focus-visible,.kopieren:focus-visible,.st:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.warten{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--flaeche);color:var(--fg);font-weight:600}
+.warten i{width:18px;height:18px;border-radius:50%;border:3px solid rgba(187,217,180,.3);border-top-color:var(--salbei);animation:dreh .8s linear infinite;flex:none}
 @keyframes dreh{to{transform:rotate(360deg)}}
-.meldung{padding:12px 14px;border-radius:12px;background:#fdecea;color:#7a1a12;border:1px solid #f3c3bd;font-weight:600}
+.meldung{padding:12px 14px;border-radius:14px;background:#3a2523;color:var(--rot);border:1px solid #5a3532;font-weight:600}
 .hinweise{display:grid;gap:8px}
-.hinweis{margin:0;padding:10px 12px;border-left:4px solid var(--blau);background:#fff;border-radius:0 10px 10px 0;font-size:15px;line-height:1.45;color:#26324a}
+.hinweis{margin:0;padding:10px 12px;border-left:3px solid var(--blau);background:var(--flaeche);border-radius:0 12px 12px 0;font-size:15px;line-height:1.45;color:var(--fg)}
 .hinweis.kind{border-left-color:var(--org)}
 .ergebnis{display:grid;gap:12px}
-.ergebnis h2{margin:0;font:700 20px/1.2 BarlowC,Barlow,system-ui,sans-serif;letter-spacing:.01em}
-.text{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:14px;background:#fff;border:1px solid var(--linie);font-size:17px;line-height:1.6}
+.ergebnis h2{margin:0;font:800 24px/1.1 Heim,InterV,system-ui,sans-serif;letter-spacing:-.01em}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:16px;background:var(--flaeche);border:1px solid var(--linie);font-size:17px;line-height:1.6;color:var(--fg)}
 /* Antippbare Stellen: die Fläche zum Tippen ist mindestens 44 × 44 Pixel (::after), die Zeilenhöhe bleibt gleich */
 .st{position:relative;cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
 .st::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-.st .m{background:#ffe2c7;border-radius:3px;box-shadow:0 2px 0 var(--org)}
-.st.klein .m{background:#fff3e6;box-shadow:0 2px 0 #f4c08f}
+.st .m{background:rgba(255,135,49,.22);border-radius:3px;box-shadow:0 2px 0 var(--org);color:var(--fg)}
+.st.klein .m{background:rgba(255,135,49,.1);box-shadow:0 2px 0 rgba(255,135,49,.55)}
 .st.herzen .m{white-space:nowrap}
 .st .leer{display:inline-block;min-width:.5em;border-bottom:2px solid var(--org)}
-.st.aus .m{background:transparent;box-shadow:none;border-bottom:2px dashed #9aa3b2}
-.st.aus.einschub .m{color:#8a93a3;text-decoration:line-through;border-bottom:0}
-.st.aus .leer{border-bottom:2px dashed #9aa3b2}
-.st.streichung .m{background:#fdeceb;box-shadow:0 2px 0 #d9534f;color:#8a3b37;text-decoration:line-through;text-decoration-thickness:2px}
-.st.streichung.aus .m{background:transparent;box-shadow:none;color:inherit;text-decoration:none;border-bottom:2px dashed #9aa3b2}
-.tipp{margin:-4px 0 0;font-size:14px;color:var(--ink2)}
-.pruef{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:#fff5e6;border:1px dashed #e3a05a}
-.pruef h3{margin:0;font:700 16px/1.2 BarlowC,Barlow,system-ui,sans-serif;color:#7a4a12}
-.pruef p{margin:0;font-size:15px;line-height:1.45;color:#4b3415}
-.kopieren{min-height:58px;border:0;border-radius:14px;background:var(--org);color:#1b0e02;font:700 22px/1 BarlowC,Barlow,system-ui,sans-serif;cursor:pointer}
-.kopieren.fertig{background:#1f7a4d;color:#fff}
+.st.aus .m{background:transparent;box-shadow:none;border-bottom:2px dashed var(--grau)}
+.st.aus.einschub .m{color:var(--grau);text-decoration:line-through;border-bottom:0}
+.st.aus .leer{border-bottom:2px dashed var(--grau)}
+.st.streichung .m{background:rgba(255,120,100,.16);box-shadow:0 2px 0 #e0695f;color:var(--rot);text-decoration:line-through;text-decoration-thickness:2px}
+.st.streichung.aus .m{background:transparent;box-shadow:none;color:inherit;text-decoration:none;border-bottom:2px dashed var(--grau)}
+.tipp{margin:-4px 0 0;font-size:14px;color:var(--fg2)}
+.pruef{display:grid;gap:6px;padding:12px 14px;border-radius:14px;background:var(--flaeche);border:1px dashed rgba(255,135,49,.6)}
+.pruef h3{margin:0;font:700 16px/1.2 InterV,system-ui,sans-serif;color:var(--fg)}
+.pruef p{margin:0;font-size:15px;line-height:1.45;color:var(--fg2)}
+.kopieren{min-height:56px;border:0;border-radius:14px;background:var(--aktion);color:var(--auf);font:650 18px/1 InterV,system-ui,sans-serif;cursor:pointer}
+.kopieren.fertig{background:var(--salbei);color:var(--auf)}
 @media (min-width:640px){.kopieren{justify-self:start;min-width:340px;padding:0 48px}}
-.klein-knopf{justify-self:start;min-height:44px;padding:0 16px;border:2px solid var(--navy);border-radius:12px;background:transparent;color:var(--navy);font:700 17px/1 BarlowC,Barlow,system-ui,sans-serif;cursor:pointer}
+.klein-knopf{justify-self:start;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--flaeche2);color:var(--fg);font:600 16px/1 InterV,system-ui,sans-serif;cursor:pointer}
 footer{display:grid;gap:4px;font-size:13px;line-height:1.45;color:var(--grau)}
 footer p{margin:0}
+footer a{color:var(--fg2)}
 @media (prefers-reduced-motion:reduce){.warten i{animation:none}.pruefen{transition:none}}
 </style>
 </head>
@@ -79,7 +81,7 @@ footer p{margin:0}
 <header>
   <button type="button" class="zur" id="zurueck" hidden><span aria-hidden="true">‹</span> Zurück</button>
   <div class="kopf">
-    <svg class="ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="45" y="44" width="30" height="44" rx="4" fill="#FF8731"/><path d="M45 88 H75 L60 110 Z" fill="#F6F6F2"/><path d="M55 102 H65 L60 110 Z" fill="#2F8BEF"/><path d="M38 46 Q60 14 82 46 Z" fill="#2F8BEF"/><path d="M70 42 Q92 40 96 50 H68 Z" fill="#2F8BEF"/><circle cx="60" cy="28" r="3.5" fill="#F6F6F2"/><circle cx="54" cy="60" r="3" fill="#041127"/><circle cx="66" cy="60" r="3" fill="#041127"/><path d="M46 74 Q53 64 60 72 Q67 64 74 74 Q67 81 60 75 Q53 81 46 74 Z" fill="#F6F6F2"/></svg>
+    <svg class="ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="45" y="44" width="30" height="44" rx="4" fill="#FF8731"/><path d="M45 88 H75 L60 110 Z" fill="#f1f5ef"/><path d="M55 102 H65 L60 110 Z" fill="#2F8BEF"/><path d="M38 46 Q60 14 82 46 Z" fill="#2F8BEF"/><path d="M70 42 Q92 40 96 50 H68 Z" fill="#2F8BEF"/><circle cx="60" cy="28" r="3.5" fill="#F6F6F2"/><circle cx="54" cy="60" r="3" fill="#041127"/><circle cx="66" cy="60" r="3" fill="#041127"/><path d="M46 74 Q53 64 60 72 Q67 64 74 74 Q67 81 60 75 Q53 81 46 74 Z" fill="#F6F6F2"/></svg>
     <div><h1>Textwart</h1><p>Der Platzwart kümmert sich um den Platz. Der Textwart um deinen Text.</p></div>
   </div>
 </header>
@@ -304,7 +306,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.454'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.455'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 

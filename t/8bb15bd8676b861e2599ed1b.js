@@ -1,3 +1,7 @@
+      <tr><td>Ergebnis, Tore, Vorlagen, Minuten</td><td><b>FuPa</b>, sonst fussball.de</td><td>FuPa wird oft nachgetragen und kennt Vorlagen und Minuten. Das gilt auch, wenn in der App schon etwas steht.</td></tr>
+      <tr><td>Startelf, Einwechslung, Bank</td><td><b>App</b>, sonst FuPa, sonst fussball.de</td><td>Was das Trainerteam einträgt, bleibt. Ohne Eintrag kommt die Aufstellung automatisch.</td></tr>
+      <tr><td>Eindruck, Notizen, Gegner-Notizen</td><td><b>App</b></td><td>Auch was über den Co-Trainer eingesprochen wird. Wird nie überschrieben.</td></tr>
+      <tr><td>Spiele, die FuPa nicht hat</td><td><b>fussball.de</b></td><td>Diese Saison liefert FuPa erst ab dem 20.09. Alles davor (Liga und Pokal) kommt aus dem amtlichen Spielbericht.</td></tr>
       <tr><td>Freundschaftsspiele</td><td><b>fussball.de</b></td><td>Stehen in der Liste, zählen aber nicht in die Statistik der Pflichtspiele.</td></tr>
       <tr><td>Wer nirgends steht</td><td><b>Annahme</b> „zugeschaut“</td><td>Bis jemand etwas anderes einträgt.</td></tr></tbody></table>
     <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }

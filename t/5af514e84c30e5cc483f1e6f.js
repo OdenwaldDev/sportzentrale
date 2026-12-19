@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.455',v:'0.99.455',datum:'2026-12-19',titel:'Fit-Inn mit einer Hand, Textwart in Anthrazit',kurz:'„Satz geschafft“ steht jetzt immer unten im Bild, und der Textwart sieht aus wie die App.',punkte:['Beim Eintragen eines Satzes bleibt „Satz geschafft“ unten stehen, du musst nicht mehr scrollen.','Bei großer Schrift passen die Pausenziffern und „Weiter“ wieder auf den Bildschirm.','Der Trainingsplan öffnet zuverlässig, auch wenn die Startseite gerade lädt.','Kommst du aus dem Clubshop zurück, baut sich das Equipment-Fenster neu auf und hängt nicht mehr.','Der Textwart ist jetzt im dunklen App-Design.']},
   {id:'0.99.454',v:'0.99.454',datum:'2026-12-19',titel:'Textwart: Streichen ohne Lücke',kurz:'Streicht der Textwart einen Satz, bleiben keine doppelten Leerzeichen oder leeren Zeilen stehen.',punkte:[{r:'team',t:'Ein gestrichener Satz nimmt das Leerzeichen daneben mit, der Text liest sich danach sauber weiter.'},{r:'team',t:'Wird eine ganze Zeile gestrichen, bleibt keine leere Zeile zurück.'},{r:'team',t:'Tippst du die Streichung an, steht dein Text wieder genau wie vorher da.'}]},
   {id:'0.99.453',v:'0.99.453',datum:'2026-12-19',titel:'Die App bleibt in Anthrazit',kurz:'Der Hintergrund bleibt dunkel, auch wenn dein Handy tagsüber auf hell wechselt.',punkte:['Den aktuellen Stand findest du direkt auf dem Bild im Technikjahr.']},
   {id:'0.99.452',v:'0.99.452',datum:'2026-12-19',titel:'Dein Technikjahr',kurz:'Finde Übungen direkt über die Seite im DFB-Heft.',punkte:['Im Jahresarchiv siehst du, bei welchen Übungen du dich sicherer fühlst.','Wenn dein Handy bei der Gerätefreigabe nicht antwortet, kannst du es nach zwei Minuten erneut versuchen.']},
@@ -1049,8 +1050,3 @@ const SV_PATCHES=[
   {id:'0.99.94',v:'0.99.94',datum:'2026-11-18',titel:'Spieltag auch als Story',kurz:'Heimspiel, Aufstellung, Ergebnis und Spielverlauf gibt es jetzt auch im Format 9:16 für Storys. Der Assistent schlägt keine geschätzten Zahlen mehr vor.',
    punkte:[
     {ic:'\u{1F4F1}',t:'Story 9:16 für alle vier Motive',d:'In der Einzelansicht wählst du zwischen „Beitrag 4:5“ und „Story 9:16“. Die Story ist dasselbe Motiv, so gesetzt, dass oben und unten frei bleibt, was Instagram überdeckt. Freigabe und Angaben gelten für beide Formate.',r:'team'},
-    {ic:'\u{1F6AB}',t:'Assistent: keine geschätzten Zahlen',d:'Eine Headline wie „Zwei Stunden für den Verein“ erscheint nur noch, wenn die Dauer im Steckbrief steht. Vorschläge mit einer Zahl ohne Beleg sortiert die App aus.',r:'team'}
-   ]},
-  {id:'0.99.93',v:'0.99.93',datum:'2026-11-18',titel:'Spieltagsstudio: der Kommunikationsassistent',kurz:'Unter dem Spieltag steht „Was brauchst du?“: Aus einem Satz, einer Sprachnachricht oder einer Datei werden Steckbrief, drei Vorschläge, ein Plakat im Vereinsdesign und Texte für jeden Kanal.',
-   punkte:[
-    {ic:'\u{1F4AC}',t:'Erzählen, sprechen oder Datei dazulegen',d:'Schreib in einem Satz, was du brauchst, diktiere es oder leg eine Einladung als PDF, Word-Datei oder Foto dazu. Der Assistent zeigt dir, was er verstanden hat, und fragt höchstens dreimal nach.',r:'team'},

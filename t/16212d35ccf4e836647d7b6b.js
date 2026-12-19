@@ -1,3 +1,8 @@
+    {ic:'\u{1F6AB}',t:'Assistent: keine geschätzten Zahlen',d:'Eine Headline wie „Zwei Stunden für den Verein“ erscheint nur noch, wenn die Dauer im Steckbrief steht. Vorschläge mit einer Zahl ohne Beleg sortiert die App aus.',r:'team'}
+   ]},
+  {id:'0.99.93',v:'0.99.93',datum:'2026-11-18',titel:'Spieltagsstudio: der Kommunikationsassistent',kurz:'Unter dem Spieltag steht „Was brauchst du?“: Aus einem Satz, einer Sprachnachricht oder einer Datei werden Steckbrief, drei Vorschläge, ein Plakat im Vereinsdesign und Texte für jeden Kanal.',
+   punkte:[
+    {ic:'\u{1F4AC}',t:'Erzählen, sprechen oder Datei dazulegen',d:'Schreib in einem Satz, was du brauchst, diktiere es oder leg eine Einladung als PDF, Word-Datei oder Foto dazu. Der Assistent zeigt dir, was er verstanden hat, und fragt höchstens dreimal nach.',r:'team'},
     {ic:'\u{1F4CB}',t:'Steckbrief mit Quelle',d:'An jeder Angabe steht, woher sie stammt: von dir, aus der Datei oder als Vorschlag. Datum, Uhrzeit, Ort und Kontakt werden nie geraten. Was sich nicht belegen lässt, trägt „bitte prüfen“ und sperrt die Freigabe, bis du es bestätigst.',r:'team'},
     {ic:'\u{1F3AF}',t:'Drei Richtungen, ein Tipp',d:'Du bekommst drei Headlines mit Vorschau. Die gewählte steht sofort als Plakat da: als Beitrag, Story oder Aushang in A4, dunkel mit Foto oder hell. Headline, Foto und Zeilen änderst du direkt.',r:'team'},
     {ic:'\u{270D}',t:'Texte für Instagram, WhatsApp und das Stadionheft',d:'Zu jedem Plakat gibt es die Begleittexte zum Kopieren. Das Bild trägt die Kernbotschaft, der Text die Einzelheiten aus dem Steckbrief.',r:'team'},
@@ -1573,7 +1578,3 @@ if(typeof SVM_QUELLEN!=='undefined'){ const s=SVM_QUELLEN.find(x=>x[0]==='Spiele
 if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
   return `<div class="mn31-qt"><p class="note small"><b>Automatisch:</b> ${mnCtx()==='1'?'FuPa (Spielplan, Ergebnis, Aufstellung, Tore, Vorlagen, Minuten, Karten) und fussball.de (amtlicher Spielbericht mit Startelf, Wechseln, Toren, Minuten, auch Pokal und Freundschaftsspiele)':'fussball.de (Spielplan und amtlicher Spielbericht mit Startelf, Wechseln, Toren und Minuten, auch Pokal und Freundschaftsspiele). FuPa liefert für die 2. Mannschaft keine Spieldaten'}. Beide werden mehrmals pro Woche neu abgefragt, jede Stunde in die Spiele übernommen.</p>
     <table class="trtab mn31-qtab"><thead><tr><th>Angabe</th><th>Es gilt</th><th>Warum</th></tr></thead><tbody>
-      <tr><td>Ergebnis, Tore, Vorlagen, Minuten</td><td><b>FuPa</b>, sonst fussball.de</td><td>FuPa wird oft nachgetragen und kennt Vorlagen und Minuten. Das gilt auch, wenn in der App schon etwas steht.</td></tr>
-      <tr><td>Startelf, Einwechslung, Bank</td><td><b>App</b>, sonst FuPa, sonst fussball.de</td><td>Was das Trainerteam einträgt, bleibt. Ohne Eintrag kommt die Aufstellung automatisch.</td></tr>
-      <tr><td>Eindruck, Notizen, Gegner-Notizen</td><td><b>App</b></td><td>Auch was über den Co-Trainer eingesprochen wird. Wird nie überschrieben.</td></tr>
-      <tr><td>Spiele, die FuPa nicht hat</td><td><b>fussball.de</b></td><td>Diese Saison liefert FuPa erst ab dem 20.09. Alles davor (Liga und Pokal) kommt aus dem amtlichen Spielbericht.</td></tr>

@@ -1023,14 +1023,21 @@ async function fiLaden(neu){
   if(FI.owner!==owner)Object.assign(FI,{owner,d:null,p:null,l:null,am:0});
   if(!neu&&FI.d&&Date.now()-FI.am<60000)return FI.d;
   const job=FI.job={};
-  const valid=()=>FI.job===job&&FI.owner===owner&&SVU?.id===owner&&!fiJugend();
-  let d=null,p=null;
-  try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
-  if(!valid())return null;
-  try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
-  if(!valid())return null;
-  Object.assign(FI,{d,p,am:Date.now()});
-  return FI.d;
+  const lauf=(async()=>{
+    const valid=()=>FI.job===job&&FI.owner===owner&&SVU?.id===owner&&!fiJugend();
+    /* Überholt ein neuerer Abruf desselben Kontos, gilt dessen Ergebnis. Vorher kam hier null zurück
+       und fiPlanBlatt meldete „kein Trainingsplan“, obwohl einer da war. */
+    const neuer=()=>FI.owner===owner&&SVU?.id===owner&&!fiJugend()&&FI.job!==job&&FI.job?.lauf?FI.job.lauf:null;
+    let d=null,p=null;
+    try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
+    if(!valid())return neuer();
+    try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
+    if(!valid())return neuer();
+    Object.assign(FI,{d,p,am:Date.now()});
+    return FI.d;
+  })();
+  job.lauf=lauf;
+  return lauf;
 }
 const FI_STAND = {
   spieler: ['Unterschrieben', 'Jetzt zeichnet die Fußballabteilung gegen. Danach findest du hier Telefon und Mail fürs Fit-Inn.'],

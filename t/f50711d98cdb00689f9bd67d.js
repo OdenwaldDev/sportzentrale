@@ -646,6 +646,23 @@ function hzEquipment(home,uid){
       target.querySelector('button').onclick=load;
     }
   }
+  /* Rückkehr aus dem Clubshop (Albert, 19.12.2026): Nach „Zurück“ aus 11teamsports stand das Fenster am Handy
+     als dunkler Block über der Startseite, ohne Inhalt, und sperrte die App. Kommt die App wieder in den
+     Vordergrund oder wird die Seite aus dem Verlauf geholt, wird das Fenster neu aufgebaut und der Stand neu geladen. */
+  let weg=false;
+  const neuAufbauen=()=>{
+    if(!card.isConnected){document.removeEventListener('visibilitychange',sicht);removeEventListener('pageshow',zurueck);return}
+    if(!page.open)return;
+    page.close();
+    requestAnimationFrame(()=>{if(card.isConnected&&SVU?.id===uid&&!window.__svbcOut)card.open=true});
+  };
+  const sicht=()=>{
+    if(document.visibilityState==='hidden'){weg=!!page.open;return}
+    if(weg){weg=false;neuAufbauen()}
+  };
+  const zurueck=e=>{if(e.persisted)neuAufbauen()};
+  document.addEventListener('visibilitychange',sicht);
+  addEventListener('pageshow',zurueck);
   card.ontoggle=()=>{
     if(!valid()){if(page.open)page.close();return}
     if(!page.open){for(const k of ['sortiment','frage','hilfe','liste'])el(k).hidden=true;

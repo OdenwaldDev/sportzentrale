@@ -2299,6 +2299,55 @@ function fwPausenton(sek){
   osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.36);
  }catch{}
 }
+function fwPlancheck(h,d,previous){
+ const owner=FW.owner,id=previous?.id,plan=d.plan?.id;
+ if(FW.demo||!owner||owner!==SVU?.id||!id||!plan||FW.modus==='stop'||FW.modus==='rest')return;
+ const control=h.querySelector('[data-plancheck]');
+ if(!control)return;
+ control.hidden=false;control.style.removeProperty("display");
+ control.onclick=async()=>{
+  const valid=()=>control.isConnected&&FW.owner===owner&&SVU?.id===owner&&FW.d===d&&
+   d.saetze?.at(-1)?.id===id&&d.plan?.id===plan&&!FW.demo&&!['stop','rest'].includes(FW.modus);
+  if(!valid()||control.disabled)return;
+  control.disabled=true;
+  control.textContent='Vergleiche …';
+  const hints={
+   unter:'Unter dem Planbereich. Du kannst die Pause verlängern. Hol keine Wiederholungen nach.',
+   ueber:'Über dem Planbereich. Bleib beim nächsten Satz bei der geplanten Anzahl.',
+   bereich:'Im Planbereich. Behalte die Vorgabe bei, solange du die Bewegung sauber ausführst.'
+  };
+  let timer,result;
+  try{
+   result=await Promise.race([fwSb().rpc('fitinn_satzcheck',{p_satz:id,p_plan:plan}),
+    new Promise(resolve=>{timer=setTimeout(resolve,3500)})]);
+  }catch{}finally{clearTimeout(timer)}
+  if(!valid())return;
+  const text=!result?.error&&Object.hasOwn(hints,result?.data)?hints[result.data]:null;
+  if(!text){control.disabled=false;control.textContent='Planvergleich erneut versuchen';return}
+  const msg=document.createElement('p');
+  msg.className='fw-empf';msg.setAttribute('role','status');msg.textContent=text;
+  control.replaceWith(msg);
+ };
+}
+/* Große Schrift (Android-Schriftgröße, Zoom) machte die Pausenziffern breiter als den Bildschirm und schob „Weiter“
+   aus dem Bild. Die Ziffern werden dann kleiner, bis beides passt, nie unter 56 px. */
+function fwPauseFit(h){
+ const fit=()=>{
+  const sek=h.querySelector('#fwSek'),ring=sek?.parentElement,weiter=h.querySelector('#fwWeiter');
+  if(!sek||!ring||!weiter||!h.isConnected)return;
+  sek.style.removeProperty('font-size');sek.style.removeProperty('block-size');
+  for(let i=0;i<10;i++){
+   const zuBreit=sek.scrollWidth>ring.clientWidth+1||sek.getBoundingClientRect().right>innerWidth+1;
+   const zuTief=weiter.getBoundingClientRect().bottom>innerHeight+1;
+   if(!zuBreit&&!zuTief)return;
+   const px=parseFloat(getComputedStyle(sek).fontSize)*.86;
+   if(px<56)return;
+   sek.style.setProperty('font-size',px+'px','important');sek.style.setProperty('block-size',Math.ceil(px*1.05)+'px','important');
+  }
+ };
+ fit();
+ if(!h.fwFitResize){h.fwFitResize=()=>h.querySelector('#fwSek')&&fit();addEventListener('resize',h.fwFitResize,{passive:true})}
+}
 function fwPause(rekord,deadline){
   const d = FW.d, i = fwOffen(d); if(i < 0) return fwAbschluss(rekord);
   const previous=d.saetze?.at(-1);
@@ -2318,8 +2367,10 @@ function fwPause(rekord,deadline){
 
     <div class="fw-check">${title?'<small class="fw-vorher">Gerade erledigt · '+fwE(title)+' · Satz '+Number(previous.nr)+'</small>':''}<div><button type="button" id="fwReserve"  aria-pressed="false">Sauber mit Reserve</button><button type="button" id="fwLocker" aria-pressed="false">Satz war zu schwer</button><button type="button" id="fwStopp">Beschwerden</button></div><p role="status" id="fwFeedback"></p><button type="button" id="fwMerkeLocker" hidden></button></div>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${fertig?"Paar "+(paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
+    <button type="button" class="btn ghost" data-plancheck style="display:none" hidden>Letzten Satz mit Plan vergleichen</button>
     <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div></div>`;
   fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h); h.scrollTop=0; clearInterval(FW.t);
+  fwPlancheck(h,d,previous);
   const sound=h.querySelector('#fwTon');
   const soundState=()=>{
    if(!sound.isConnected)return;
@@ -2373,7 +2424,7 @@ function fwPause(rekord,deadline){
   // Eine Verlängerung aus einem zweiten Fenster darf beim Wiedereinstieg nicht verloren gehen.
   const gemeinsam=wert=>Math.max(wert,fwPauseLokal('peek',d)?.end||0);
   let end=gemeinsam(deadline??((FW.letzter?.ende||Date.now())+sek*1000));
-  rest=Math.max(0,Math.ceil((end-Date.now())/1000));zeig();
+  rest=Math.max(0,Math.ceil((end-Date.now())/1000));zeig();fwPauseFit(h);
   fwSatzFeedback(h,d);
   if(previous?.id&&FW.schwer?.[previous.uebung]?.id===previous.id){
     const heavy=h.querySelector('#fwLocker');

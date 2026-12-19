@@ -1170,6 +1170,8 @@ function fwEigen(h,owner,valid,standalone=false){
  }
  const comparable=(a,b)=>a.revision===b.revision||sameExercises(a.uebungen,b.uebungen);
  const motions={
+  'Hex Bar Squats oder Kreuzheben':'hexbar','Landmine Squats und Press':'landmine_press',
+  'Kettlebell Rudern':'kb_rudern','Kabelzug Oberkörper-Rotation':'kabel_rotation',
   'Pogo Jumps':'pogo','Hex-Bar-Kreuzheben':'hexbar','Laufende Ausfallschritte':'ausfallschritt',
   'Kettlebell-Rudern':'kb_rudern','Kabelzug-Rotation':'kabel_rotation','Landmine Squat und Press':'landmine_press',
   'Burpees mit Boxjumps':'burpee_box','Burpees am Boden':'burpee_boden','Landmine Core Rotation':'landmine_rotation',
