@@ -1,3 +1,9 @@
+  try{ const {data,error}=await SVB.sb.rpc('gegner_historie',{p_key:key,p_name:name||null,p_team:tm==='2'?'2':'1'}); if(error)throw error; SV40.hist.set(id,data||{}); return data||{}; }
+  catch(e){ console.warn('Gegner-Historie',e); SV40.hist.set(id,{fehler:true}); return {fehler:true}; } finally{ SV40.histBusy.delete(id); } }
+function sv40HistHtml(H,name){
+  if(!H)return '<div class="empty">Lade Historie …</div>'; if(H.fehler)return '<div class="note">Historie gerade nicht abrufbar.</div>';
+  const nm=id=>{ const p=trP(id); return p?p.name:'?'; }, res=(tw,tg)=>tw==null?'':`<i class="res ${tw>tg?'w':tw===tg?'d':'l'}">${tw}:${tg}</i>`;
+  const by=new Map(); (H.spiele||[]).forEach(s=>by.set(s.datum,Object.assign({},s))); (H.app||[]).forEach(a=>by.set(a.datum,Object.assign(by.get(a.datum)||{datum:a.datum},{app:a},a.tw!=null&&!by.has(a.datum)?{tw:a.tw,tg:a.tg,heim:a.heim}:{})));
   const L=[...by.values()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
   const sp=L.map(s=>{ const a=s.app, tore=a&&(a.tore||[]).length?a.tore.map(([id,t,v])=>`${sv40E(nm(id))}${t?' ⚽'.repeat(Math.min(t,5)):''}${v?` <small>${v} Vorl.</small>`:''}`).join(', '):'';
       const tw=s.tw!=null?s.tw:a&&a.tw, tg=s.tg!=null?s.tg:a&&a.tg;

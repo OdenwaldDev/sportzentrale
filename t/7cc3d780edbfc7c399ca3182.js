@@ -1,3 +1,8 @@
+    {ic:'\u{23F1}',t:'Ergebnis schon am Spieltag',d:'Rund zwei Stunden nach Abpfiff holt die App Ergebnis und Spielbericht von selbst, auch samstags. Vorlagen stehen nicht im Spielbericht: Die bestätigst du mit einem Tipp.',r:'team'}
+   ]},
+  {id:'0.99.91',v:'0.99.91',datum:'2026-11-18',titel:'Bandenplan 2027/28 in 3D, Vereinswechsel in der Datenprüfung',kurz:'Die neue Bandenreihe lässt sich in 3D ablaufen, jeder Platz hat eine Kennung. Die Datenprüfung zeigt Vereinswechsel als eigene Ansicht.',
+   punkte:[
+    {ic:'\u{1F6B6}',t:'Die neue Reihe in 3D',d:'Unter „Ab Saison 2027/28“ läufst du die Reihe vom Rasen aus ab: vergebene Banden weiß mit Logo und Name, freie Plätze gestrichelt. Der Name steht nie doppelt: Hat das Logo ein Zeichen über dem Schriftzug, steht das Zeichen links und der Schriftzug der Firma rechts daneben.',r:'team'},
     {ic:'\u{1F522}',t:'Kennung je Platz und Belegungsplan',d:'D1 bis D9 sind die Doppelbanden, E1 bis E24 die Einzelbanden, von links nach rechts. Die Liste darunter nennt je Platz Lage, Firma und Stand.',r:'team'},
     {ic:'\u{1F501}',t:'Datenprüfung: Vereinswechsel als eigene Ansicht',d:'Neben Doppelte Spieler, Namensvarianten und Spieldaten steht jetzt „Vereinswechsel“: eigene Spieler, die laut FuPa woanders spielen, mit ihrem Stand bei uns, dazu die Spieler anderer Vereine. Die Seite füllt sich von selbst, auch wenn sie gleich nach dem Start geöffnet wird.',r:'admin'}
    ]},
@@ -1581,9 +1586,3 @@ function sv40Gegner(d,name){ const own=sv40Own();
   try{ if(typeof SP!=='undefined'&&SP.loaded){ const f=(SP.fx||[]).find(x=>x.datum===d&&(x.heim_key===own||x.gast_key===own)); if(f)return {key:f.heim_key===own?f.gast_key:f.heim_key,name:f.heim_key===own?f.gast:f.heim,heim:f.heim_key===own}; } }catch(e){}
   let k=sv40Key(name); if(mnCtx()==='2'&&k&&!/ii+$/.test(k))k+='ii'; return k?{key:k,name}:null; }
 async function sv40HistLoad(key,name,force,team){ const tm=team||mnCtx(); const id=tm+'|'+key; if(!force&&SV40.hist.has(id))return SV40.hist.get(id); if(SV40.histBusy.has(id))return null; SV40.histBusy.add(id);
-  try{ const {data,error}=await SVB.sb.rpc('gegner_historie',{p_key:key,p_name:name||null,p_team:tm==='2'?'2':'1'}); if(error)throw error; SV40.hist.set(id,data||{}); return data||{}; }
-  catch(e){ console.warn('Gegner-Historie',e); SV40.hist.set(id,{fehler:true}); return {fehler:true}; } finally{ SV40.histBusy.delete(id); } }
-function sv40HistHtml(H,name){
-  if(!H)return '<div class="empty">Lade Historie …</div>'; if(H.fehler)return '<div class="note">Historie gerade nicht abrufbar.</div>';
-  const nm=id=>{ const p=trP(id); return p?p.name:'?'; }, res=(tw,tg)=>tw==null?'':`<i class="res ${tw>tg?'w':tw===tg?'d':'l'}">${tw}:${tg}</i>`;
-  const by=new Map(); (H.spiele||[]).forEach(s=>by.set(s.datum,Object.assign({},s))); (H.app||[]).forEach(a=>by.set(a.datum,Object.assign(by.get(a.datum)||{datum:a.datum},{app:a},a.tw!=null&&!by.has(a.datum)?{tw:a.tw,tg:a.tg,heim:a.heim}:{})));

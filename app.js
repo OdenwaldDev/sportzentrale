@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.447', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.448', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19558,6 +19558,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.448',v:'0.99.448',datum:'2026-12-19',titel:'Verträge laufen nach der letzten Unterschrift von selbst',kurz:'Haben Partner und Vorstand unterschrieben, gehen Vertrag und Rechnung ohne Rückfrage raus.',punkte:[{r:'admin',t:'Rechnung jetzt dran',d:'Wollte der Partner die Rechnung vorab oder sofort, gehen Vertrag und Rechnung zusammen in einer Mail raus, zahlbar in 14 Tagen.'},{r:'admin',t:'Rechnung später dran',d:'Der Partner bekommt den Vertrag mit beiden Unterschriften und den Hinweis, wann die Rechnung kommt. Am Rechnungstag geht sie von selbst raus.'},{r:'admin',t:'Nur noch Bescheid',d:'Die Mitteilung nennt die geprüften Unterschriften und was rausgeht. Einen Knopf zum Senden oder Planen brauchst du nicht mehr.'}]},
   {id:'0.99.447',v:'0.99.447',datum:'2026-12-19',titel:'Dein Start in die App',kurz:'Anmeldung und Startseite zeigen jetzt das Vereinsgelände im selben Look.',punkte:[{t:'Gesundheit und Orga',d:'Die farbige Linie zeigt, welchen Bereich du gerade geöffnet hast.'}]},
   {id:'0.99.446',v:'0.99.446',datum:'2026-12-19',titel:'Jede Mail im Vereinslook',kurz:'Mails der App, die bisher nur Text waren, kommen jetzt im selben Look wie Verträge und Rechnungen.',punkte:[{r:'admin',t:'Einheitlicher Rahmen',d:'Wappen, dunkler Kopf, Links als Knöpfe, Anhänge mit Namen. Gilt für Angebote, Berichte, Zugangs- und alle übrigen Mails.'}]},
   {id:'0.99.445',v:'0.99.445',datum:'2026-12-19',titel:'Textwart: Textregeln 1.3',kurz:'Der Textwart setzt Dank und Herzen vor die Hashtags, ergänzt immer eine Überschrift und zeigt Gestrichenes durchgestrichen.',punkte:[{ic:'i',r:'textwart',t:'Hashtags ganz am Schluss',d:'Erst der letzte Satz, dann der Dank, dann 💙🧡, dann die Hashtags.'},{ic:'i',r:'textwart',t:'Gestrichenes bleibt sichtbar',d:'Streicht der Textwart eine abwertende Stelle, siehst du sie durchgestrichen. Ein Tipp holt sie zurück.'},{ic:'i',r:'textwart',t:'Bis zu drei Hinweise',d:'Darunter steht, was du dir noch einmal ansehen solltest.'}]},
@@ -47329,7 +47330,8 @@ function g143Bearbeiten(fertig){
 (function(){var s=document.createElement('style');s.textContent="/* 0.99.199 · Vorstand zeichnet per Link gegen (svm143.js) */\n.g143-box{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;}\n.g143-box .note{margin:0;}\n.g143-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px;}\n.g143-l li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;border-bottom:1px dashed var(--line);padding-bottom:6px;}\n.g143-l li:last-child{border-bottom:0;padding-bottom:0;}\n.g143-l small{color:var(--ink3);}\n.g143-ok{color:#1f8a4c;}\n.g143-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.g143-wer{margin-bottom:12px;}\n.g143-wer .g143-l li span:last-child{color:var(--ink2);overflow-wrap:anywhere;}\n.g143-z{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line);}\n.g143-z .g143-m,.g143-z .g143-zf{grid-column:1/-1;}\n.g143-zf{display:flex;justify-content:space-between;align-items:center;gap:10px;}\n@media (max-width:520px){.g143-z{grid-template-columns:1fr;}}\n";document.head.appendChild(s);})();
 /* =====================================================================
    Sportzentrale 0.99.200 · Vertragsweg: Freigabe, Rechnung senden oder planen, Zahlung gemeldet und erhalten (283_vertragsweg.sql)
-   Albert, 04.12.2026: „Ich will das dann immer freigeben.“ Mitteilung „Partner hat unterschrieben“ mit „An den Vorstand“, danach
+   Albert, 04.12.2026: „Ich will das dann immer freigeben.“
+   Seit 0.99.448 (423, Albert, 19.12.2026): Nach allen Unterschriften läuft es von selbst, die Mitteilung öffnet nur noch den Ablauf. Mitteilung „Partner hat unterschrieben“ mit „An den Vorstand“, danach
    „Vertrag vollständig“ mit „Rechnung senden“ oder „Rechnung planen“. Bezahlstatus rot (offen), orange (Partner meldet überwiesen
    oder Teilzahlung), grün (Zahlung erhalten). Dazu eine Übersicht aller laufenden Verträge mit drei Ampeln.
    Das Blatt „Ablauf“ öffnet sich über #vertragsweg=<Vertrag>, aus Mitteilungen und an jedem Vertrag im Reiter Verträge.
@@ -47383,7 +47385,7 @@ function vwBlattHtml(S){
   const p2 = vwSchritt(2, 'Vorstand', fertigV, vInhalt);
   const offenR = R.filter(r => r.status === 'offen');
   let rInhalt = R.map(r => vwRechnungHtml(r, S)).join('');
-  if(!R.length) rInhalt = `<p class="note">${S.erste_rechnung_am ? 'Laut Vertrag ist die erste Rechnung am ' + vwTag(S.erste_rechnung_am) + ' dran.' : 'Noch keine Rechnung.'}</p>`;
+  if(!R.length) rInhalt = `<p class="note">${S.erste_rechnung_am ? (fertigV ? (S.erste_rechnung_am > vwHeute() ? 'Die erste Rechnung entsteht am ' + vwTag(S.erste_rechnung_am) + ' und geht dann von selbst per Mail raus. Du musst nichts tun.' : 'Die erste Rechnung entsteht im nächsten Lauf und geht von selbst per Mail raus.') : 'Laut Vertrag ist die erste Rechnung am ' + vwTag(S.erste_rechnung_am) + ' dran.') : 'Noch keine Rechnung.'}</p>`;
   if(fertigV && +S.netto_jahr > 0) rInhalt += `<label class="vw-auto"><input type="checkbox" id="vwAuto"${S.rechnung_auto ? ' checked' : ''}><span>Rechnungen dieses Vertrags am Rechnungstag von selbst schicken${S.rhythmus === 'jaehrlich' && S.saisons > 1 ? ' (auch die der Folgesaisons)' : ''}</span></label>`;
   const p3 = vwSchritt(3, 'Rechnung und Zahlung', R.length > 0 && !offenR.length, rInhalt);
   const lauf = S.ende ? `<p class="note vw-lz">Laufzeit bis ${vwTag(S.ende)}${S.verlaengerung === 'beendet' ? ', gekündigt' : S.auto_verlaengerung ? ', verlängert sich automatisch' : ''}.</p>` : '';
@@ -47457,7 +47459,7 @@ function vwListeHtml(L){
 /* ---------- Mitteilungen: „Ablauf öffnen“, und die Adresse #vertragsweg=<Vertrag> ---------- */
 if(typeof svzInhalt === 'function'){ const _zi144 = svzInhalt; svzInhalt = async function(m){ const x = await _zi144.apply(this, arguments);
   try{ const d = (m && m.data) || {}; if(['vertrag_vollstaendig', 'zahlung_gemeldet', 'zahlung_ueberfaellig', 'vertrag_frei', 'vertragsweg'].includes(d.typ) && /^[0-9a-f-]{36}$/i.test(d.vertrag || ''))
-    x.knopf = `<button class="btn" type="button" data-vwm="${vwE(d.vertrag)}">${d.typ === 'vertrag_vollstaendig' ? 'Rechnung senden oder planen' : d.typ === 'zahlung_gemeldet' ? 'Zahlung prüfen' : 'Ablauf öffnen'}</button>`; }catch(e){} return x; }; }
+    x.knopf = `<button class="btn" type="button" data-vwm="${vwE(d.vertrag)}">${d.typ === 'vertrag_vollstaendig' ? 'Ablauf ansehen' : d.typ === 'zahlung_gemeldet' ? 'Zahlung prüfen' : 'Ablauf öffnen'}</button>`; }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz144 = svMeldungZeigen; svMeldungZeigen = async function(){ const r = await _mz144.apply(this, arguments);
   try{ document.querySelectorAll('#modal [data-vwm]').forEach(b => b.onclick = () => { const i = b.dataset.vwm; closeOverlay(); setTimeout(() => vwOeffnen(i), 80); }); }catch(e){} return r; }; }
 function vwAusAdresse(h){ const m = /^#?vertragsweg=([0-9a-f-]{36})$/i.exec(String(h || '')); if(!m) return false; const t0 = Date.now();
