@@ -1,3 +1,5 @@
+   ]},
+  {id:'0.99.92',v:'0.99.92',datum:'2026-11-18',titel:'Spieltagsstudio: der Spieltag liegt vorbelegt bereit',kurz:'Neuer erster Bereich „Spieltag“: Heimspiel, Aufstellung, Ergebnis und Spielverlauf im neuen Vereinsdesign, aus den Spieldaten vorbelegt, mit Prüfung und Freigabe.',
    punkte:[
     {ic:'\u{1F4C5}',t:'Ein Spiel, vier Motive',d:'Das Spieltagsstudio öffnet mit dem Spieltag: Heimspiel oder Auswärtsspiel, Aufstellung, Ergebnis und Spielverlauf als Karten. Jede Karte sagt, ob sie fertig ist, auf Daten wartet oder genau eine Entscheidung von dir braucht.',r:'team'},
     {ic:'\u{2705}',t:'Vorbelegt aus den Spieldaten',d:'Gegner, Datum, Anstoß, Saisonspiel, Endstand, Tore mit Minute, Startelf, Bank und Einwechslungen kommen von selbst. Was du von Hand änderst, überschreibt kein späterer Abruf. Meldet der Spielbericht später etwas anderes, fragt die Karte, was gilt.',r:'team'},
@@ -1579,4 +1581,3 @@ if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=f
 // Admins: Spiele aus FuPa und fussball.de sofort übernehmen
 { const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);
   try{ if(isAdmin()&&!B.querySelector('[data-sv40nach]')){ const p=B.querySelector('.mn31-add')||B.querySelector('.mn31-src'); if(p)p.insertAdjacentHTML('afterend',`<p class="note small"><a href="#" data-sv40nach>Spieldaten jetzt aus FuPa und fussball.de nachtragen</a> (sonst jede Stunde automatisch)</p>`);
-      const a=B.querySelector('[data-sv40nach]'); if(a)a.onclick=async e=>{ e.preventDefault(); a.textContent='Trage nach …';
