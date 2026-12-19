@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.449', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.450', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.450',v:'0.99.450',datum:'2026-12-19',titel:'Health und Training auf dem Handy',kurz:'Das Handy-Update lädt weniger Bilder im Hintergrund.',punkte:['Deine Trainingsgrafiken bleiben offline verfügbar.','Tippe auf einen Ring und öffne Health für den Wochenverlauf.']},
   {id:'0.99.449',v:'0.99.449',datum:'2026-12-19',titel:'Dein Training und Health',kurz:'Tippe auf einen Ring und öffne Health für den passenden Wochenverlauf.',punkte:['In eigenen Plänen änderst du Gewicht und Wiederholungen mit Plus und Minus.','Beim Pulscheck siehst du, ob für die letzte Minute ein Messwert vorliegt.','Bei einem Speicherproblem pausiert die Laufchallenge und versucht, deine Strecke erneut zu sichern.','Beim Wechsel von der B- in die A-Jugend bleiben deine freigegebenen Lernzettel sichtbar.','Tippe oben rechts auf dein Profil, um dein Foto zu ändern.','Der Tagescheck kennzeichnet ältere Termine, wenn die Aktualisierung fehlschlägt.','Die Gesundheitsübersicht zeigt, wenn Messwerte zum falschen Zeitraum gehören.']},
   {id:'0.99.448',v:'0.99.448',datum:'2026-12-19',titel:'Verträge laufen nach der letzten Unterschrift von selbst',kurz:'Haben Partner und Vorstand unterschrieben, gehen Vertrag und Rechnung ohne Rückfrage raus.',punkte:[{r:'admin',t:'Rechnung jetzt dran',d:'Wollte der Partner die Rechnung vorab oder sofort, gehen Vertrag und Rechnung zusammen in einer Mail raus, zahlbar in 14 Tagen.'},{r:'admin',t:'Rechnung später dran',d:'Der Partner bekommt den Vertrag mit beiden Unterschriften und den Hinweis, wann die Rechnung kommt. Am Rechnungstag geht sie von selbst raus.'},{r:'admin',t:'Nur noch Bescheid',d:'Die Mitteilung nennt die geprüften Unterschriften und was rausgeht. Einen Knopf zum Senden oder Planen brauchst du nicht mehr.'}]},
   {id:'0.99.447',v:'0.99.447',datum:'2026-12-19',titel:'Dein Start in die App',kurz:'Anmeldung und Startseite zeigen jetzt das Vereinsgelände im selben Look.',punkte:[{t:'Gesundheit und Orga',d:'Die farbige Linie zeigt, welchen Bereich du gerade geöffnet hast.'}]},

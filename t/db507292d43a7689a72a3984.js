@@ -1,3 +1,5 @@
+   punkte:[
+    {ic:'\u{1F4C5}',t:'Ein Spiel, vier Motive',d:'Das Spieltagsstudio öffnet mit dem Spieltag: Heimspiel oder Auswärtsspiel, Aufstellung, Ergebnis und Spielverlauf als Karten. Jede Karte sagt, ob sie fertig ist, auf Daten wartet oder genau eine Entscheidung von dir braucht.',r:'team'},
     {ic:'\u{2705}',t:'Vorbelegt aus den Spieldaten',d:'Gegner, Datum, Anstoß, Saisonspiel, Endstand, Tore mit Minute, Startelf, Bank und Einwechslungen kommen von selbst. Was du von Hand änderst, überschreibt kein späterer Abruf. Meldet der Spielbericht später etwas anderes, fragt die Karte, was gilt.',r:'team'},
     {ic:'\u{1F3A8}',t:'Gezeichnet nach der Designbibel',d:'Format 1080 × 1350, Kopfzeile, Wappen, Farben und Schriften nach dem neuen CI-Handbuch. Namen, Nummern und Ergebnis sind immer Text aus den Daten, Wappen und Porträts die Originaldateien.',r:'team'},
     {ic:'\u{1F50D}',t:'Prüfen, freigeben, teilen',d:'Vor der Freigabe prüft die App: elf Spieler in der Startelf, die Tore ergeben den Endstand, nichts läuft über, kein Wappen fehlt. „Stimmt so“ gibt frei, danach teilst du das Bild oder lädst es als PNG.',r:'team'},
@@ -1578,5 +1580,3 @@ if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=f
 { const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);
   try{ if(isAdmin()&&!B.querySelector('[data-sv40nach]')){ const p=B.querySelector('.mn31-add')||B.querySelector('.mn31-src'); if(p)p.insertAdjacentHTML('afterend',`<p class="note small"><a href="#" data-sv40nach>Spieldaten jetzt aus FuPa und fussball.de nachtragen</a> (sonst jede Stunde automatisch)</p>`);
       const a=B.querySelector('[data-sv40nach]'); if(a)a.onclick=async e=>{ e.preventDefault(); a.textContent='Trage nach …';
-        try{ const {data,error}=await SVB.sb.rpc('spiele_nachtragen'); if(error)throw error; const f=data&&data.fussballde||{}, k=data&&data.fupa||{};
-          kToast(`✓ ${f.neu||0} Spiele aus fussball.de neu, ${(k.neu||0)+(k.aktualisiert||0)} aus FuPa`); if(typeof trLoad==='function')await trLoad(true); trRender(); }catch(x){ kToast('⚠️ '+(x.message||x)); a.textContent='Nochmal versuchen'; } }; } }catch(e){}
