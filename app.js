@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.460', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.461', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.461',v:'0.99.461',datum:'2026-12-20',titel:'Rückfrage auch bei eigenen Plänen',kurz:'Die Frage „Wie geht es deinem Körper?“ kommt jetzt auch nach eigenen Plänen und Fußballplänen.',punkte:['War es zu viel oder tut etwas weh, schlägt der Begleiter zwei Wochen lang kein Mehrgewicht vor.','Gespeichert wird nur, bis wann die Pause gilt, nicht deine Antwort.']},
   {id:'0.99.460',v:'0.99.460',datum:'2026-12-20',titel:'Fit-Inn: Wie geht es deinem Körper?',kurz:'Nach dem Training fragt die App freiwillig nach. War es zu viel oder tut etwas weh, schlägt der Trainingsbegleiter zwei Wochen lang kein Mehrgewicht vor.',punkte:['Bei Schmerzen: aufhören und mit Niklas sprechen, bei starken oder anhaltenden Schmerzen zum Arzt. Die App stellt keine Diagnose.','Gespeichert wird nur, bis wann die Pause gilt, nicht deine Antwort.','Du kannst die Pause in der Karte des Begleiters jederzeit aufheben.']},
   {id:'0.99.459',v:'0.99.459',datum:'2026-12-19',titel:'Dein Tagebuch über Jahre',kurz:'Auf Wunsch bleibt dein Tagebuch dauerhaft im Verein gespeichert, nicht nur sieben Tage auf dem Handy.',punkte:['Größe, Gewicht, Mahlzeiten und Trainingseinträge bleiben erhalten, auch wenn du das Handy wechselst.','In der App siehst nur du sie, auch Trainer und Admins nicht.','Unter „Verlauf ansehen“ siehst du Gewicht, Kalorien und Trainings Monat für Monat.','Mit „Alles löschen“ im Tagebuch entfernst du alles sofort.']},
   {id:'0.99.458',v:'0.99.458',datum:'2026-12-19',titel:'Ausgabe der Drop-Ware abhaken',kurz:'Unter Merchandise, Drops gibt es „Ausgabe abhaken“: alle Besteller alphabetisch, ein Haken je Person, gespeichert für alle Geräte.',punkte:['Neben jedem Namen stehen die Größen und ob bezahlt ist. Wer noch offen ist, kann direkt bar bezahlen, mit zweitem Tipp zur Sicherheit.','Suche nach Name oder Rechnungsnummer, Filter für noch nicht abgeholt.','Mehrere Handys gleichzeitig: die Liste aktualisiert sich alle 15 Sekunden.']},
@@ -66830,7 +66831,7 @@ function fwEigen(h,owner,valid,standalone=false){
    if(alive()&&!fwEigenEntwurf(owner,{...key,...(pauseEnd?{pauseEnd}:{}),...fields,at:Date.now()}))err('Zwischenstand nicht gesichert. Prüfe, ob das Training in einem anderen Fenster geöffnet ist.')
   }
   if(!draft)keep();
-  const finish=()=>send('ende',key,r=>{fwEigenEntwurf(owner,null);summary(r.verlauf.find(v=>v.id===l.id),load)});
+  const finish=()=>send('ende',key,r=>{fwEigenEntwurf(owner,null);summary(r.verlauf.find(v=>v.id===l.id),load,true)});
   if(!x){btn('Training beenden',finish,dlg,'fe-main');return}
   el('p',l.titel+' · Satz '+(n+1)+' von '+all.length+' insgesamt');
   progress(dlg,n,all.length);
@@ -67014,7 +67015,7 @@ function fwEigen(h,owner,valid,standalone=false){
    }
   }
  }
- function summary(l,prev){
+ function summary(l,prev,frisch=false){
   if(!l)return home();
   function leave(next){
    const form=dlg.querySelector('.fw-last');
@@ -67025,6 +67026,8 @@ function fwEigen(h,owner,valid,standalone=false){
   page(l.titel,()=>leave(prev));el('small',date(l.ende));
   const all=sets(l);
   el('div',l.saetze.length+' / '+all.length,dlg,'fe-big');el('p','Sätze erfasst');awards(l);
+  // Rückfrage nach dem Training (434) auch für eigene Pläne und Fußballpläne, nur direkt nach dem Beenden.
+  if(frisch&&typeof fbBefindenHtml==='function'&&!FW.demo){try{const w=document.createElement('div');w.innerHTML=fbBefindenHtml();const sec=w.firstElementChild;dlg.appendChild(sec);fbBefindenBinden(sec)}catch(e){console.warn('Befinden',e)}}
   l.saetze.forEach((s,i)=>{
    const row=el('div',all[i].name+' · Satz '+all[i].nr,dlg,'fe-row');
    el('small',s.wdh+' × '+kg(s.kg)+(s.sekunden?' · '+fwDauer(s.sekunden):''),row);

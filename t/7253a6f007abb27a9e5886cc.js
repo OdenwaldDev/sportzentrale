@@ -1,3 +1,7 @@
+    w.classList.add('sv40-wide');
+    let n=nav; if(!n){ n=document.createElement('div'); n.className='sv40-tnav'; n.innerHTML='<span>Tabelle ist breiter als der Bildschirm</span><button type="button" data-l aria-label="Nach links">‹</button><button type="button" data-r aria-label="Nach rechts">›</button>';
+      w.before(n); const step=()=>Math.max(160,w.clientWidth*0.7);
+      n.querySelector('[data-l]').onclick=()=>w.scrollBy({left:-step(),behavior:'smooth'}); n.querySelector('[data-r]').onclick=()=>w.scrollBy({left:step(),behavior:'smooth'});
       w.addEventListener('scroll',()=>sv40BreitBtn(w,n),{passive:true}); }
     sv40BreitBtn(w,n); });
 }

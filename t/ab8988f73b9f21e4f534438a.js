@@ -376,7 +376,7 @@
    if(alive()&&!fwEigenEntwurf(owner,{...key,...(pauseEnd?{pauseEnd}:{}),...fields,at:Date.now()}))err('Zwischenstand nicht gesichert. Prüfe, ob das Training in einem anderen Fenster geöffnet ist.')
   }
   if(!draft)keep();
-  const finish=()=>send('ende',key,r=>{fwEigenEntwurf(owner,null);summary(r.verlauf.find(v=>v.id===l.id),load)});
+  const finish=()=>send('ende',key,r=>{fwEigenEntwurf(owner,null);summary(r.verlauf.find(v=>v.id===l.id),load,true)});
   if(!x){btn('Training beenden',finish,dlg,'fe-main');return}
   el('p',l.titel+' · Satz '+(n+1)+' von '+all.length+' insgesamt');
   progress(dlg,n,all.length);
@@ -560,7 +560,7 @@
    }
   }
  }
- function summary(l,prev){
+ function summary(l,prev,frisch=false){
   if(!l)return home();
   function leave(next){
    const form=dlg.querySelector('.fw-last');
@@ -571,6 +571,8 @@
   page(l.titel,()=>leave(prev));el('small',date(l.ende));
   const all=sets(l);
   el('div',l.saetze.length+' / '+all.length,dlg,'fe-big');el('p','Sätze erfasst');awards(l);
+  // Rückfrage nach dem Training (434) auch für eigene Pläne und Fußballpläne, nur direkt nach dem Beenden.
+  if(frisch&&typeof fbBefindenHtml==='function'&&!FW.demo){try{const w=document.createElement('div');w.innerHTML=fbBefindenHtml();const sec=w.firstElementChild;dlg.appendChild(sec);fbBefindenBinden(sec)}catch(e){console.warn('Befinden',e)}}
   l.saetze.forEach((s,i)=>{
    const row=el('div',all[i].name+' · Satz '+all[i].nr,dlg,'fe-row');
    el('small',s.wdh+' × '+kg(s.kg)+(s.sekunden?' · '+fwDauer(s.sekunden):''),row);

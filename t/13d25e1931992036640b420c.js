@@ -1,3 +1,5 @@
+  {id:'0.99.100',v:'0.99.100',datum:'2026-11-18',titel:'Nachgetragene Spielminuten kommen schneller an',kurz:'Neue FuPa-Aufstellungen zählen jetzt als Änderung am Spiel.',
+   punkte:[{ic:'i',t:'FuPa-Nachträge übernehmen',d:'Wenn FuPa eine eigene Aufstellung ergänzt und der Import sie abholt, verarbeitet die App sie beim nächsten Abgleich. Die bisherige zusätzliche Wartezeit entfällt. Fehlende Minuten bleiben offen, bis belastbare Angaben vorliegen.',r:'team'}]},
   {id:'0.99.99',v:'0.99.99',datum:'2026-11-18',titel:'Die richtige Firma, das richtige Logo',kurz:'Beim Firmenwechsel öffnest du jetzt gezielt die passende Präsentation.',
    punkte:[{ic:'i',t:'Firmen bleiben getrennt',d:'Ein persönlicher Link behält seinen Firmennamen und seine Antworten. Über Andere Firma auswählen wechselst du zur Suche. Dort findest du Firmen auch über hinterlegte Marken und weitere Namen.',r:'team'},
     {ic:'i',t:'Logos zuverlässig ersetzen',d:'Lädst du ein neues Logo hoch, wird die alte Druckfassung entfernt. Änderungen an den übrigen Präsentationsangaben erhalten das vorhandene Logo.',r:'team'}]},
@@ -1564,7 +1566,3 @@ function sv40Breit(root){
   (root.querySelectorAll?root:document).querySelectorAll('.trtw').forEach(w=>{
     const breit=w.scrollWidth>w.clientWidth+12, nav=w.previousElementSibling&&w.previousElementSibling.classList.contains('sv40-tnav')?w.previousElementSibling:null;
     if(!breit){ if(nav)nav.remove(); w.classList.remove('sv40-wide'); return; }
-    w.classList.add('sv40-wide');
-    let n=nav; if(!n){ n=document.createElement('div'); n.className='sv40-tnav'; n.innerHTML='<span>Tabelle ist breiter als der Bildschirm</span><button type="button" data-l aria-label="Nach links">‹</button><button type="button" data-r aria-label="Nach rechts">›</button>';
-      w.before(n); const step=()=>Math.max(160,w.clientWidth*0.7);
-      n.querySelector('[data-l]').onclick=()=>w.scrollBy({left:-step(),behavior:'smooth'}); n.querySelector('[data-r]').onclick=()=>w.scrollBy({left:step(),behavior:'smooth'});
