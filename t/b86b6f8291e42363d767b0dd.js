@@ -1,3 +1,5 @@
+    <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }
+// Torschützen: FuPa hat Vorrang, das ist kein Widerspruch mehr
 if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=function(g){ return _k40.apply(this,arguments).filter(h=>!(h.k==='tore'&&/FuPa/.test(h.t))); }; }
 // Admins: Spiele aus FuPa und fussball.de sofort übernehmen
 { const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);

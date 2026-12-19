@@ -1,3 +1,4 @@
+    {ic:'\u{1F3AF}',t:'Drei Richtungen, ein Tipp',d:'Du bekommst drei Headlines mit Vorschau. Die gewählte steht sofort als Plakat da: als Beitrag, Story oder Aushang in A4, dunkel mit Foto oder hell. Headline, Foto und Zeilen änderst du direkt.',r:'team'},
     {ic:'\u{270D}',t:'Texte für Instagram, WhatsApp und das Stadionheft',d:'Zu jedem Plakat gibt es die Begleittexte zum Kopieren. Das Bild trägt die Kernbotschaft, der Text die Einzelheiten aus dem Steckbrief.',r:'team'},
     {ic:'\u{1F512}',t:'Gespeichert wird das Vorhaben, nicht die Datei',d:'Text und Datei gehen zur Auswertung an den KI-Dienst und werden dort nicht gespeichert. Veröffentlicht und verschickt wird nichts von selbst.',r:'team'}
    ]},
@@ -1577,5 +1578,3 @@ if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
       <tr><td>Spiele, die FuPa nicht hat</td><td><b>fussball.de</b></td><td>Diese Saison liefert FuPa erst ab dem 20.09. Alles davor (Liga und Pokal) kommt aus dem amtlichen Spielbericht.</td></tr>
       <tr><td>Freundschaftsspiele</td><td><b>fussball.de</b></td><td>Stehen in der Liste, zählen aber nicht in die Statistik der Pflichtspiele.</td></tr>
       <tr><td>Wer nirgends steht</td><td><b>Annahme</b> „zugeschaut“</td><td>Bis jemand etwas anderes einträgt.</td></tr></tbody></table>
-    <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }
-// Torschützen: FuPa hat Vorrang, das ist kein Widerspruch mehr

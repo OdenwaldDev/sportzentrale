@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.453',v:'0.99.453',datum:'2026-12-19',titel:'Die App bleibt in Anthrazit',kurz:'Der Hintergrund bleibt dunkel, auch wenn dein Handy tagsüber auf hell wechselt.',punkte:['Den aktuellen Stand findest du direkt auf dem Bild im Technikjahr.']},
   {id:'0.99.452',v:'0.99.452',datum:'2026-12-19',titel:'Dein Technikjahr',kurz:'Finde Übungen direkt über die Seite im DFB-Heft.',punkte:['Im Jahresarchiv siehst du, bei welchen Übungen du dich sicherer fühlst.','Wenn dein Handy bei der Gerätefreigabe nicht antwortet, kannst du es nach zwei Minuten erneut versuchen.']},
   {id:'0.99.451',v:'0.99.451',datum:'2026-12-19',titel:'Interne Listen als PDF aus dem Vereinspostfach',kurz:'Listen wie die Abhakliste können jetzt als PDF-Anhang an Vereinsadressen gehen.',punkte:[{r:'admin',t:'Nur intern',d:'Der Weg schickt nur an Adressen @sv-moerlenbach.de, mit höchstens drei Anhängen. Partner bekommen ihre Mails weiter über die gewohnten Wege, in Kopie an das Partnerpostfach.'}]},
   {id:'0.99.450',v:'0.99.450',datum:'2026-12-19',titel:'Health und Training auf dem Handy',kurz:'Das Handy-Update lädt weniger Bilder im Hintergrund.',punkte:['Deine Trainingsgrafiken bleiben offline verfügbar.','Tippe auf einen Ring und öffne Health für den Wochenverlauf.']},
@@ -1053,4 +1054,3 @@ const SV_PATCHES=[
    punkte:[
     {ic:'\u{1F4AC}',t:'Erzählen, sprechen oder Datei dazulegen',d:'Schreib in einem Satz, was du brauchst, diktiere es oder leg eine Einladung als PDF, Word-Datei oder Foto dazu. Der Assistent zeigt dir, was er verstanden hat, und fragt höchstens dreimal nach.',r:'team'},
     {ic:'\u{1F4CB}',t:'Steckbrief mit Quelle',d:'An jeder Angabe steht, woher sie stammt: von dir, aus der Datei oder als Vorschlag. Datum, Uhrzeit, Ort und Kontakt werden nie geraten. Was sich nicht belegen lässt, trägt „bitte prüfen“ und sperrt die Freigabe, bis du es bestätigst.',r:'team'},
-    {ic:'\u{1F3AF}',t:'Drei Richtungen, ein Tipp',d:'Du bekommst drei Headlines mit Vorschau. Die gewählte steht sofort als Plakat da: als Beitrag, Story oder Aushang in A4, dunkel mit Foto oder hell. Headline, Foto und Zeilen änderst du direkt.',r:'team'},
