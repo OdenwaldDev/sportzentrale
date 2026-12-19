@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.444', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.445', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19551,6 +19551,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.445',v:'0.99.445',datum:'2026-12-19',titel:'Textwart: Textregeln 1.3',kurz:'Der Textwart setzt Dank und Herzen vor die Hashtags, ergänzt immer eine Überschrift und zeigt Gestrichenes durchgestrichen.',punkte:[{ic:'i',r:'textwart',t:'Hashtags ganz am Schluss',d:'Erst der letzte Satz, dann der Dank, dann 💙🧡, dann die Hashtags.'},{ic:'i',r:'textwart',t:'Gestrichenes bleibt sichtbar',d:'Streicht der Textwart eine abwertende Stelle, siehst du sie durchgestrichen. Ein Tipp holt sie zurück.'},{ic:'i',r:'textwart',t:'Bis zu drei Hinweise',d:'Darunter steht, was du dir noch einmal ansehen solltest.'}]},
   {id:'0.99.444',v:'0.99.444',datum:'2026-12-19',titel:'Verträge gehen von selbst an den Vorstand',kurz:'Unterschreibt ein Partner, gehen die Links zum Gegenzeichnen ohne Rückfrage an den Vorstand. Mails der App können jetzt über die Anmeldung des Vereinspostfachs rausgehen.',punkte:[{r:'admin',t:'Vertragsweg ohne Frage',d:'Sobald eine Firma unterschreibt, bekommen die eingetragenen Unterzeichner des Vorstands ihren Link. Du bekommst eine Mitteilung.'},{r:'admin',t:'Mails über dein Postfach',d:'Der Super-Admin verbindet das Vereinspostfach einmal mit seiner Microsoft-Anmeldung. Danach gehen Vertrags-, Rechnungs- und Zugangsmails wieder von selbst raus.'}]},
   {id:'0.99.443',v:'0.99.443',datum:'2026-12-18',titel:'Neu im Menü: der Textwart',kurz:'Unter „Kommunikation und Marketing“ prüft der Textwart deinen Text auf Fehler und richtige Namen. Du entscheidest, was übernommen wird.',punkte:[{ic:'i',r:'textwart',t:'Text rein, spielfertig zurück',d:'Ein Knopf „Text prüfen“. Der Textwart korrigiert Fehler und Namen, der Rest bleibt dein Text, mit deinen Emojis und Zeilen.'},{ic:'i',r:'textwart',t:'Jede Änderung antippen',d:'Tippst du auf eine markierte Stelle, nimmst du genau diese Änderung zurück. Kopiert wird, was am Ende stehen bleibt.'},{ic:'i',r:'textwart',t:'Dein Text wird nicht gespeichert',d:'Die App speichert weder deinen Text noch das Ergebnis.'}]},
   {id:'0.99.442',v:'0.99.442',datum:'2026-12-18',titel:'Im Hintergrund',kurz:'Eine technische Vorbereitung. In der App ändert sich für dich nichts.',punkte:['Das Budget der KI-Scouts zählt nur noch ihre eigenen Läufe.']},

@@ -60,6 +60,8 @@ textarea[readonly]{background:#f0f1ee;color:#3a4458}
 .st.aus .m{background:transparent;box-shadow:none;border-bottom:2px dashed #9aa3b2}
 .st.aus.einschub .m{color:#8a93a3;text-decoration:line-through;border-bottom:0}
 .st.aus .leer{border-bottom:2px dashed #9aa3b2}
+.st.streichung .m{background:#fdeceb;box-shadow:0 2px 0 #d9534f;color:#8a3b37;text-decoration:line-through;text-decoration-thickness:2px}
+.st.streichung.aus .m{background:transparent;box-shadow:none;color:inherit;text-decoration:none;border-bottom:2px dashed #9aa3b2}
 .tipp{margin:-4px 0 0;font-size:14px;color:var(--ink2)}
 .pruef{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:#fff5e6;border:1px dashed #e3a05a}
 .pruef h3{margin:0;font:700 16px/1.2 BarlowC,Barlow,system-ui,sans-serif;color:#7a4a12}
@@ -112,7 +114,8 @@ footer p{margin:0}
 (function () {
   'use strict';
   var C = {"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
-  // Textwart: Änderungen der KI einsetzen, Herzen setzen, Text zusammensetzen (Beta 0.99.443, Nachtrag von Lukas vom 18.12.2026, 16:00 Uhr).
+  // Textwart: Änderungen der KI einsetzen, Herzen setzen, Text zusammensetzen (Beta 0.99.443, Nachtrag von Lukas vom 18.12.2026, 16:00 Uhr;
+// seit 0.99.445 nach Textregeln 1.3: Dank und Herzen vor den Hashtags, Überschrift immer, Streichungen sichtbar).
 // Eine Quelle für Edge Function und Seite: index.ts importiert diese Datei, build_v3.py setzt sie (ohne „export“) in textwart.html ein.
 // Darum hier nur reines JavaScript ohne Deno, ohne Netz und ohne Abhängigkeiten.
 //
@@ -158,10 +161,17 @@ function stellenBauen(roh, aenderungen, ueberschrift) {
     while (p < A.length && p < N.length && A[p] === N[p]) p++;
     while (s < A.length - p && s < N.length - p && A[A.length - 1 - s] === N[N.length - 1 - s]) s++;
     const pa = A.slice(0, p).join('').length, sa = A.slice(A.length - s).join('').length, sn = N.slice(N.length - s).join('').length;
-    const a = i + pa, e = i + alt.length - sa, kAlt = roh.slice(a, e), kNeu = neu.slice(pa, neu.length - sn);
+    let a = i + pa, e = i + alt.length - sa, kAlt = roh.slice(a, e), kNeu = neu.slice(pa, neu.length - sn);
     if (kAlt === kNeu) continue;
+    // Gekürzte Satzzeichen („!!!!“ wird „!“) und reine Leerzeichen („Fans!!!!#…“ bekommt ein Leerzeichen): Die Stelle umfasst das
+    // Zeichen davor (sonst danach), damit sie nie leer markiert ist
+    if (!kNeu.trim() && !/[\p{L}\p{N}]/u.test(kAlt)) {
+      if (p > 0 && !/\s/.test(A[p - 1])) { const z = A[p - 1]; a -= z.length; kAlt = roh.slice(a, e); kNeu = z + kNeu; }
+      else if (s > 0 && !/\s/.test(A[A.length - s])) { const z = A[A.length - s]; e += z.length; kAlt = roh.slice(a, e); kNeu = kNeu + z; }
+    }
     if (acc.some(B => ueberschneidet(a, e, B))) { weg++; continue; }
-    acc.push({ a, e, alt: kAlt, neu: kNeu, art: istKlein(kAlt, kNeu) ? 'klein' : 'korrektur' });
+    // Ohne neuen Text ist es eine Streichung (Textregeln 1.3, 4.7): Die Seite zeigt den gestrichenen Text durchgestrichen
+    acc.push({ a, e, alt: kAlt, neu: kNeu, art: !kNeu.trim() && /[\p{L}\p{N}]/u.test(kAlt) ? 'streichung' : istKlein(kAlt, kNeu) ? 'klein' : 'korrektur' });
   }
   // 🧡💙 wird 💙🧡: außerhalb der Änderungen als eigene Stelle, innerhalb einer Änderung gleich in deren neuem Text
   for (let i = roh.indexOf(HERZ_FALSCH); i >= 0; i = roh.indexOf(HERZ_FALSCH, i + HERZ_FALSCH.length)) {
@@ -172,26 +182,50 @@ function stellenBauen(roh, aenderungen, ueberschrift) {
   }
   acc.sort((x, y) => x.a - y.a || (x.e - x.a) - (y.e - y.a));
   const stellen = acc.map((x, k) => Object.assign({ id: 's' + (k + 1) }, x));
+  // Überschrift nur, wenn der Text keine hat (eine vorhandene wird nie ersetzt, Textregeln 1.3, 4.1)
   const ue = ohneBild(ueberschrift).slice(0, 120), erste = (roh.split('\n')[0] || '').trim();
-  if (ue && ue !== erste) stellen.unshift({ id: 'ue', a: 0, e: 0, alt: '', neu: ue, nach: '\n\n', art: 'ueberschrift' });
+  if (ue && ue !== erste && !hatUeberschrift(roh)) stellen.unshift({ id: 'ue', a: 0, e: 0, alt: '', neu: ue, nach: '\n\n', art: 'ueberschrift' });
   return { stellen, weg };
 }
 
-// Dank der KI: ein Satz, nur wenn im Rohtext noch kein Dank steht
+// Hat der Text schon eine Überschrift? Erste Zeile kurz (höchstens zehn Wörter), danach kommt noch Text, sie endet nicht auf
+// Punkt, Komma, Doppelpunkt oder Semikolon und ist keine Anrede, kein Hashtag und kein Link. Danach richtet sich der Auftrag an die KI
+// („liefere eine“ oder „lass leer“), und eine Überschrift der KI über einer vorhandenen wird verworfen.
+const ANREDE = /^(hallo|hi|hey|huhu|liebe|lieber|liebes|servus|moin|grüß|gruss|guten\s+(morgen|tag|abend)|sehr\s+geehrte)\b/i;
+function hatUeberschrift(roh) {
+  const z = String(roh || '').replace(/\r\n?/g, '\n').split('\n'), i = z.findIndex(x => x.trim());
+  if (i < 0 || !z.slice(i + 1).some(x => x.trim())) return false;
+  const t = ohneBild(z[i]), w = t.split(/\s+/).filter(Boolean);
+  if (!t || w.length > 10 || t.length > 80 || /[.,:;]$/.test(t) || ANREDE.test(t) || /^(#|https?:\/\/|www\.)/i.test(t)) return false;
+  return true;
+}
+
+// Dank der KI: genau ein kurzer Satz, nur wenn im Rohtext noch kein Dank steht
 function dankPruefen(roh, dank) {
   if (/dank/i.test(String(roh || ''))) return '';
-  return ohneBild(dank).slice(0, 240);
+  const d = ohneBild(dank), m = d.match(/^[\s\S]*?[.!?](?=\s|$)/);
+  return (m ? m[0] : d).slice(0, 240);
 }
 
 // Hashtag-Zeile oder reiner Link
 function keinSatz(z) { const t = z.trim(); return /^(https?:\/\/|www\.)\S+$/i.test(t) || t.split(/\s+/).every(w => /^#\S/.test(w)); }
-// Ende der letzten Textzeile, die keine Hashtag-Zeile und kein reiner Link ist (ohne Leerraum am Zeilenende); -1, wenn es keine gibt
+// Hashtags am Ende einer Textzeile („Toller Sieg! 💪 #SVBSCMörlenbach #merlebäscherjungs“): Wo beginnt der erste davon?
+// Gezählt werden Hashtags und Emojis am Zeilenende, solange mindestens ein Hashtag dabei ist; sonst -1.
+const nurBild = w => !!w && !w.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F|\u20E3/gu, '');
+function hashtagsHinten(zeile) {
+  const w = [...zeile.matchAll(/#[^\s#]*|[^\s#]+/g)]; let k = w.length, erster = -1;   // „Fans!#merle“ zählt als „Fans!“ und „#merle“
+  while (k > 0 && (/^#\S/.test(w[k - 1][0]) || nurBild(w[k - 1][0]))) { k--; if (/^#\S/.test(w[k][0])) erster = k; }
+  return erster > 0 ? w[erster].index : -1;   // erster > 0: vor den Hashtags steht noch Text
+}
+// Hinter den letzten Satz: Ende der letzten Textzeile, die keine Hashtag-Zeile und kein reiner Link ist, und dort vor nachgestellte
+// Hashtags (ohne Leerraum davor). Dorthin kommen Dank und Herzen, die Hashtags bleiben ganz am Schluss (Textregeln 1.3); -1, wenn es keine gibt
 function satzEnde(s) {
   const z = s.split('\n'); let start = s.length + 1;
   for (let i = z.length - 1; i >= 0; i--) {
     start -= z[i].length + 1;
     if (!z[i].trim() || keinSatz(z[i])) continue;
-    return start + z[i].replace(/\s+$/, '').length;
+    const h = hashtagsHinten(z[i]);
+    return start + (h > 0 ? z[i].slice(0, h) : z[i]).replace(/\s+$/, '').length;
   }
   return -1;
 }
@@ -225,12 +259,12 @@ function zusammensetzen(roh, stellen, dank, an) {
   const jetzt = () => teile.map(teilText).join('');
   if (dank) {
     const s = jetzt(), ort = satzEnde(s);
-    einfuegen(teile, ort < 0 ? s.length : ort, { id: 'dank', art: 'dank', an: istAn('dank'), alt: '', neu: dank, vor: s.trim() ? '\n\n' : '' });
+    einfuegen(teile, ort < 0 ? s.length : ort, { id: 'dank', art: 'dank', an: istAn('dank'), alt: '', neu: dank, vor: s.trim() ? '\n\n' : '', nach: ort >= 0 && /\S/.test(s[ort] || '') ? ' ' : '' });
   }
   const s2 = jetzt();
   if (s2.indexOf(HERZ) < 0 && s2.indexOf(HERZ_FALSCH) < 0) {
     const ort = satzEnde(s2);
-    einfuegen(teile, ort < 0 ? s2.length : ort, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: HERZ, vor: ort < 0 ? (s2 ? '\n' : '') : ' ' });
+    einfuegen(teile, ort < 0 ? s2.length : ort, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: HERZ, vor: ort < 0 ? (s2 ? '\n' : '') : ' ', nach: ort >= 0 && /\S/.test(s2[ort] || '') ? ' ' : '' });
   }
   return { text: jetzt(), teile };
 }
@@ -260,7 +294,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.444'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.445'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -274,16 +308,18 @@ function zusammensetzen(roh, stellen, dank, an) {
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sichtbar(t) { return /^\s*$/.test(t) ? '<span class="leer">' + esc(t) + '</span>' : esc(t); }
-  var ART = { korrektur: 'Korrektur', klein: 'Kleine Korrektur', herzen: 'Herzen', ueberschrift: 'Überschrift', dank: 'Dank' };
+  var ART = { korrektur: 'Korrektur', klein: 'Kleine Korrektur', herzen: 'Herzen', ueberschrift: 'Überschrift', dank: 'Dank', streichung: 'Gestrichen' };
   function zeichnen() {
     var E = S.erg, z = zusammensetzen(E.roh, E.stellen, E.dank, S.an), html = '', n = 0;
     z.teile.forEach(function (t) {
       if (!t.id) { html += esc(t.t); return; }
       n++;
       var einschub = !t.alt, inhalt;
-      if (t.an) inhalt = esc(t.vor || '') + '<span class="m">' + sichtbar(t.neu) + '</span>' + esc(t.nach || '');
+      // Streichung: der gestrichene Text bleibt durchgestrichen sichtbar (kommt nicht in die Kopie), nie eine leere Markierung
+      if (t.art === 'streichung') inhalt = '<span class="m">' + esc(t.alt) + '</span>';
+      else if (t.an) inhalt = esc(t.vor || '') + '<span class="m">' + sichtbar(t.neu) + '</span>' + esc(t.nach || '');
       else inhalt = einschub ? esc(t.vor || '') + '<span class="m">' + esc(t.neu) + '</span>' + esc(t.nach || '') : '<span class="m">' + sichtbar(t.alt) + '</span>';
-      var was = ART[t.art] || 'Änderung', label = t.an ? was + ': ' + (einschub ? '„' + t.neu + '“ ergänzt' : '„' + t.alt + '“ wurde „' + t.neu + '“') + '. Tippen nimmt sie zurück.' : was + ' zurückgenommen. Tippen setzt sie wieder.';
+      var was = ART[t.art] || 'Änderung', label = t.art === 'streichung' ? (t.an ? 'Gestrichen: „' + t.alt.trim() + '“. Tippen nimmt die Streichung zurück.' : 'Streichung zurückgenommen. Tippen streicht wieder.') : t.an ? was + ': ' + (einschub ? '„' + t.neu + '“ ergänzt' : '„' + t.alt + '“ wurde „' + t.neu + '“') + '. Tippen nimmt sie zurück.' : was + ' zurückgenommen. Tippen setzt sie wieder.';
       html += '<span class="st ' + esc(t.art) + (t.an ? '' : ' aus') + (einschub ? ' einschub' : '') + '" role="button" tabindex="0" aria-pressed="' + (t.an ? 'true' : 'false') + '" data-id="' + esc(t.id) + '" aria-label="' + esc(label) + '">' + inhalt + '</span>';
     });
     $('text').innerHTML = html;

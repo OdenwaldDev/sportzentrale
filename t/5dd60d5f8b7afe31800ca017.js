@@ -1,3 +1,7 @@
+   ]},
+  {id:'0.99.90',v:'0.99.90',datum:'2026-11-18',titel:'Bandenplan ab Saison 2027/28',kurz:'Im Bandencreator zeigt der Plan jetzt auch die Reihe für die neue Saison: Doppelbande an der Mittellinie, je vier Doppelbanden links und rechts, daneben Einzelbanden.',
+   punkte:[
+    {ic:'\u{1F3DF}\u{FE0F}',t:'Schalter über dem Plan',d:'„Aktuell“ zeigt, was heute hängt. „Ab Saison 2027/28“ zeigt die geplante Reihe gegenüber vom Clubhaus mit 9 Doppelbanden und 24 Einzelbanden als Platzhalter.',r:'team'},
     {ic:'\u{1F4CC}',t:'Plätze nach und nach besetzen',d:'Antippen zeigt den Platz mit einer Vorschau: weiße Bande, Marine, nur Logo und Name. Die Leitung im Bereich Partner merkt eine Firma vor, vergibt den Platz fest oder macht ihn wieder frei.',r:'team'}
    ]},
   {id:'0.99.89',v:'0.99.89',datum:'2026-11-18',titel:'Präsentation zu einem Anlass',kurz:'Für Firmen, die kein Paket buchen, sondern Partner einer Aktion werden, gibt es jetzt eine eigene Präsentation mit eigenem kurzem Link.',
@@ -1585,5 +1589,3 @@ function sv40HistHtml(H,name){
   const sp=L.map(s=>{ const a=s.app, tore=a&&(a.tore||[]).length?a.tore.map(([id,t,v])=>`${sv40E(nm(id))}${t?' ⚽'.repeat(Math.min(t,5)):''}${v?` <small>${v} Vorl.</small>`:''}`).join(', '):'';
       const tw=s.tw!=null?s.tw:a&&a.tw, tg=s.tg!=null?s.tg:a&&a.tg;
       return `<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(s.datum))}${String(s.datum).slice(2,4)}</span><div class="t"><b>${s.heim?'vs':'@'} ${sv40E(name)}</b> ${res(tw,tg)}${s.code==='PO'?' <small>Pokal</small>':''}
-        ${tore?`<p>${tore}</p>`:''}${a&&a.notiz?`<p>„${sv40E(a.notiz)}“</p>`:''}${a&&a.hinweise?`<p><small>${sv40E(a.hinweise)}</small></p>`:''}</div><span class="q">${a?sv40E({fupa:'FuPa',fussballde:'fussball.de',ki:'Co-Trainer',manuell:'App'}[a.quelle]||'App'):'fussball.de'}</span></div>`; }).join('');
-  const ki=(H.ki||[]).map(k=>`<div class="sv40-hr sv40-ki"><span class="d">${sv40E(TRC.fmt(String(k.datum||k.am).slice(0,10)))}</span><div class="t"><b>Einschätzung des KI-Co-Trainers</b><p>${sv40E(k.text)}</p></div></div>`).join('');
