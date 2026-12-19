@@ -1,3 +1,6 @@
+  const sp=L.map(s=>{ const a=s.app, tore=a&&(a.tore||[]).length?a.tore.map(([id,t,v])=>`${sv40E(nm(id))}${t?' ⚽'.repeat(Math.min(t,5)):''}${v?` <small>${v} Vorl.</small>`:''}`).join(', '):'';
+      const tw=s.tw!=null?s.tw:a&&a.tw, tg=s.tg!=null?s.tg:a&&a.tg;
+      return `<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(s.datum))}${String(s.datum).slice(2,4)}</span><div class="t"><b>${s.heim?'vs':'@'} ${sv40E(name)}</b> ${res(tw,tg)}${s.code==='PO'?' <small>Pokal</small>':''}
         ${tore?`<p>${tore}</p>`:''}${a&&a.notiz?`<p>„${sv40E(a.notiz)}“</p>`:''}${a&&a.hinweise?`<p><small>${sv40E(a.hinweise)}</small></p>`:''}</div><span class="q">${a?sv40E({fupa:'FuPa',fussballde:'fussball.de',ki:'Co-Trainer',manuell:'App'}[a.quelle]||'App'):'fussball.de'}</span></div>`; }).join('');
   const ki=(H.ki||[]).map(k=>`<div class="sv40-hr sv40-ki"><span class="d">${sv40E(TRC.fmt(String(k.datum||k.am).slice(0,10)))}</span><div class="t"><b>Einschätzung des KI-Co-Trainers</b><p>${sv40E(k.text)}</p></div></div>`).join('');
   const no=(H.notizen||[]).map(n=>`<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(String(n.am).slice(0,10)))}</span><div class="t"><b>${sv40E(n.von||'Notiz')}</b><p>${sv40E(n.text)}</p></div>${n.eigene||isAdmin()?`<button type="button" class="btn ghost sm" data-sv40ndel="${sv40E(n.id)}">Löschen</button>`:''}</div>`).join('');
