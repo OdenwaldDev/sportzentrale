@@ -732,25 +732,27 @@ async function fbLaden(neu){
   const lauf={owner,p:null};FBG.lauf=lauf;
   lauf.p=(async()=>{
     try{const sb=typeof fiSb==='function'?fiSb():null;if(!sb)return null;
-      const {data,error}=await sb.rpc('fitinn_begleiter');if(error)throw error;
-      if(SVU?.id!==owner)return null;FBG.owner=owner;FBG.d=data;return data;}
+      const [{data,error},ru]=await Promise.all([sb.rpc('fitinn_begleiter'),Promise.resolve(sb.rpc('fitinn_begleiter_ruhe',{})).catch(()=>({}))]);if(error)throw error;
+      if(SVU?.id!==owner)return null;FBG.owner=owner;FBG.d=data&&typeof data==='object'?{...data,ruhe:ru?.data?.bis||null}:data;return FBG.d;}
     catch{if(SVU?.id===owner){FBG.owner=owner;FBG.d=null}return null}
     finally{if(FBG.lauf===lauf)FBG.lauf=null}
   })();
   return lauf.p;
 }
-function fbZiel(k){const d=FBG.owner===SVU?.id?FBG.d:null;const z=d?.ziele?.[k];return z&&Number.isFinite(Number(z.kg))?{kg:Number(z.kg),alt:z.kg_alt==null?null:Number(z.kg_alt)}:null}
+function fbZiel(k){const d=FBG.owner===SVU?.id?FBG.d:null;if(d?.ruhe)return null;const z=d?.ziele?.[k];return z&&Number.isFinite(Number(z.kg))?{kg:Number(z.kg),alt:z.kg_alt==null?null:Number(z.kg_alt)}:null}
 function fbZielText(k){const z=fbZiel(k);return z?'Dein Ziel aus dem Begleiter: '+fbKg(z.kg)+' kg.':''}
 function fbLocker(){try{return typeof fwLockerGrund==='function'&&typeof FW!=='undefined'&&FW.d?fwLockerGrund(FW.d):''}catch{return ''}}
 const FBG_ART={steigern:'Mehr Gewicht',senken:'Etwas leichter',erholung:'Ruhiger Tag'};
 function fbHtml(d,o={}){
   // Meldet die App gerade einen Grund für lockeres Training, zeigt sie keinen Vorschlag für mehr Gewicht.
-  const grund=fbLocker();
-  const liste=(d?.vorschlaege||[]).filter(v=>!(grund&&v.art==='steigern')&&(!o.nurEigen||v.eigen));
+  const grund=fbLocker(),ruhe=d?.ruhe||null;
+  const liste=(d?.vorschlaege||[]).filter(v=>!((grund||ruhe)&&v.art==='steigern')&&(!o.nurEigen||v.eigen));
   const v=liste[0];
-  const ziele=o.nurEigen?[]:Object.entries(d?.ziele||{});
-  if(!v&&!ziele.length)return '';
+  const ziele=o.nurEigen||ruhe?[]:Object.entries(d?.ziele||{});
+  if(!v&&!ziele.length&&!ruhe)return '';
   let h='<p class="fb-auge">Trainingsbegleiter</p>';
+  // Sicherheitsregel (434): Hat der Spieler nach dem Training „zu viel“ oder „tut weh“ gesagt, schlägt der Begleiter bis zum Datum kein Mehrgewicht vor.
+  if(ruhe)h+=`<p class="fb-ruhe">Bis ${fbE(fbDatum(ruhe))} schlägt dir der Begleiter kein Mehrgewicht vor, wie du es nach dem Training gewählt hast.</p><button type="button" class="btn ghost fb-ruhe-weg" data-fb-ruhe-weg>Pause aufheben</button>`;
   if(v){
     h+=`<h3>${fbE(FBG_ART[v.art]||'Vorschlag')}${v.titel?' · '+fbE(v.titel):''}</h3><p class="fb-text">${fbE(v.text)}</p>
       <details><summary>Warum?</summary><p>${fbE(v.basis)}</p><p class="fb-leise">${fbE(v.unsicher)}</p></details>
@@ -764,6 +766,7 @@ function fbHtml(d,o={}){
   h+='<p class="fb-msg" role="status" aria-live="polite"></p>';
   return h;
 }
+function fbDatum(t){return t?new Date(t+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}):''}
 function fbUebung(k){
   const u=(typeof FW!=='undefined'&&FW.d?.uebungen)||[];
   const t=(Array.isArray(u)?u.flat():[]).find(x=>x&&x.k===k);
@@ -786,8 +789,10 @@ async function fbKarte(box,o={}){
   const rufen=async(fn,args,meldung)=>{
     if(SVU?.id!==owner||!card.isConnected)return;sperren(true);
     try{const {data,error}=await fiSb().rpc(fn,args);if(error)throw error;
-      if(SVU?.id!==owner)return;FBG.owner=owner;FBG.d=data;
-      const neu=fbHtml(data,o);card.innerHTML=neu||'<p class="fb-msg" role="status" aria-live="polite"></p>';fbBinden();
+      if(SVU?.id!==owner)return;
+      const alt=FBG.owner===owner?FBG.d:null;
+      FBG.owner=owner;FBG.d=fn==='fitinn_begleiter_ruhe'?{...(alt||{}),ruhe:data?.bis||null}:(data&&typeof data==='object'?{...data,ruhe:alt?.ruhe??null}:data);
+      const neu=fbHtml(FBG.d,o);card.innerHTML=neu||'<p class="fb-msg" role="status" aria-live="polite"></p>';fbBinden();
       const m=msg();if(m)m.textContent=data?.hinweis||meldung;if(!neu)setTimeout(()=>{if(!fbHtml(FBG.d,o))card.remove()},4000);
       if(typeof o.danach==='function')setTimeout(o.danach,1200);}
     catch{sperren(false);const m=msg();if(m)m.textContent='Hat nicht geklappt. Versuch es gleich noch einmal.'}
@@ -795,6 +800,7 @@ async function fbKarte(box,o={}){
   const fbBinden=()=>{
     card.querySelectorAll('[data-fb-ja]').forEach(b=>b.onclick=()=>{const v=(FBG.d?.vorschlaege||[]).find(x=>x.id===b.dataset.fbJa);
       rufen('fitinn_vorschlag_entscheiden',{p_id:b.dataset.fbJa,p_ja:true},v?.art==='erholung'?'Gemerkt.':v?.eigen?'Dein Plan ist angepasst.':'Ziel gespeichert. Es erscheint beim ersten Satz dieser Übung.')});
+    card.querySelector('[data-fb-ruhe-weg]')?.addEventListener('click',()=>rufen('fitinn_begleiter_ruhe',{p_tage:0},'Pause aufgehoben. Der Begleiter darf wieder Mehrgewicht vorschlagen, wenn deine Sätze es zeigen.'));
     card.querySelectorAll('[data-fb-nein]').forEach(b=>b.onclick=()=>rufen('fitinn_vorschlag_entscheiden',{p_id:b.dataset.fbNein,p_ja:false},'Alles klar, es bleibt wie es ist.'));
     card.querySelectorAll('[data-fb-weg]').forEach(b=>b.onclick=()=>rufen('fitinn_ziel_weg',{p_uebung:b.dataset.fbWeg},'Ziel entfernt.'));
   };
@@ -832,10 +838,47 @@ async function fbKarte(box,o={}){
 (function(){
   if(typeof fwStart!=='function')return;
   const alt=fwStart;
-  window.fwStart=fwStart=async function(){try{await Promise.race([fbLaden(false),new Promise(r=>setTimeout(r,1500))])}catch{}return alt.apply(this,arguments)};
+  window.fwStart=fwStart=async function(){try{await Promise.race([fbLaden(true),new Promise(r=>setTimeout(r,1500))])}catch{}return alt.apply(this,arguments)};
 })();
 
-(function(){var s=document.createElement('style');s.textContent="/* Trainingsbegleiter, Anthrazit */\n.fb-karte{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.fb-karte .fb-auge{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#bbd9b4}\n.fb-karte h3{margin:0;font-size:18px}\n.fb-karte .fb-text{margin:0;font-size:16px}\n.fb-karte details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#bbd9b4}\n.fb-karte details p{margin:4px 0;font-size:14px;line-height:1.45}\n.fb-karte .fb-leise{color:#bed0c4;font-size:13px;margin:0}\n.fb-karte .fb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.fb-karte .fb-knoepfe .btn{min-height:44px;flex:1 1 140px}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn:not(.ghost){background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important;box-shadow:none!important}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn.ghost{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.fb-karte .fb-ziele{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fb-karte .fb-ziele li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}\n.fb-karte .fb-weg{min-height:44px;min-width:44px;background:#2e3b37;color:#f1f5ef;border:0;border-radius:10px;padding:0 10px}\n.fb-karte .fb-msg{margin:0;font-size:13px;color:#bbd9b4}\n.fb-karte .fb-msg:empty{display:none}\n/* Fit-Inn-Blätter im Anthrazit-Design (CI_ANTHRAZIT.md): Planblatt, Anmeldung, Status */\nhtml body:not(#_) #modal:has(.fi-blatt){--bg:#1b2221;--surface:#26312e;--surface2:#2e3b37;--surface3:#34453e;--ink:#f1f5ef;--ink2:#bed0c4;--line:rgba(193,225,209,.14);\n background:#1b2221!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.14)!important;color-scheme:dark}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-auge{color:#bbd9b4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .note{color:#bed0c4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-zahl div{background:#26312e!important;border-color:rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0!important} /* design-ausnahme: Hauptknopf in der Aktionsfarbe laut CI */\nhtml body:not(#_) #modal:has(.fi-blatt) .btn.ghost{background:#34453e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) #svClose{background:#2e3b37!important;color:#f1f5ef!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-hl{color:#FF8731!important}\nhtml body:not(#_) #modal:has(.fi-blatt) :is(input:not([type=checkbox],[type=radio]),textarea,select):not(.fi-feld *):not(.fi-sigs *){background:#2e3b37!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.24)!important}\n";document.head.appendChild(s);})();
+// Rückfrage nach dem Training (434): freiwillig, drei Antworten. Gespeichert wird nur bei „zu viel“ oder „tut weh“ eine Pause für Mehrgewicht,
+// nie das Befinden selbst. Bei Schmerzen steht der Hinweis, aufzuhören und jemanden zu fragen; die App stellt keine Diagnose.
+function fbBefindenHtml(){
+  return `<section class="fb-befinden" aria-label="Wie geht es deinem Körper?"><strong>Wie geht es deinem Körper?</strong><span class="fb-leise">Freiwillig. Gespeichert wird nur, bis wann der Begleiter kein Mehrgewicht vorschlägt.</span>
+    <div class="fb-wahl"><button type="button" class="btn ghost" data-fb-bef="gut" aria-pressed="false">Alles gut</button><button type="button" class="btn ghost" data-fb-bef="zuviel" aria-pressed="false">War zu viel</button><button type="button" class="btn ghost" data-fb-bef="weh" aria-pressed="false">Etwas tut weh</button></div>
+    <p class="fb-bef-msg" role="status" aria-live="polite"></p></section>`;
+}
+function fbBefindenBinden(sec){
+  const owner=SVU?.id,msg=sec.querySelector('.fb-bef-msg');
+  sec.querySelectorAll('[data-fb-bef]').forEach(b=>b.onclick=async()=>{
+    if(SVU?.id!==owner||b.disabled)return;
+    const art=b.dataset.fbBef;
+    sec.querySelectorAll('[data-fb-bef]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    if(art==='gut'){msg.textContent='Danke. Weiter so.';return}
+    const tage=14;
+    sec.querySelectorAll('[data-fb-bef]').forEach(x=>x.disabled=true);
+    try{const {data,error}=await fiSb().rpc('fitinn_begleiter_ruhe',{p_tage:tage});if(error)throw error;
+      if(SVU?.id!==owner||!sec.isConnected)return;
+      const bis=fbDatum(data?.bis);
+      msg.textContent=art==='weh'
+        ?'Hör auf, wenn etwas weh tut, und sprich mit Niklas, bevor du wieder mehr Gewicht nimmst. Bei starken oder anhaltenden Schmerzen geh zum Arzt. Bis '+bis+' schlägt dir der Begleiter kein Mehrgewicht vor.'
+        :'Alles klar. Bis '+bis+' schlägt dir der Begleiter kein Mehrgewicht vor. Ruhetage gehören dazu.';
+      FBG.lauf=null;if(FBG.owner===owner&&FBG.d)FBG.d={...FBG.d,ruhe:data?.bis||null,ziele:Object.fromEntries(Object.entries(FBG.d.ziele||{}).filter(([,z])=>!(Number(z?.kg)>Number(z?.kg_alt??0)))),vorschlaege:(FBG.d.vorschlaege||[]).filter(v=>v.art!=='steigern')};
+    }catch{if(sec.isConnected){msg.textContent='Nicht gespeichert. Versuch es gleich noch einmal.';sec.querySelectorAll('[data-fb-bef]').forEach(x=>{x.disabled=false;x.setAttribute('aria-pressed','false')})}}
+  });
+}
+if(typeof fwAbschluss==='function'){
+  const _abs160=fwAbschluss;
+  fwAbschluss=function(){
+    const r=_abs160.apply(this,arguments);
+    try{if(typeof FW!=='undefined'&&!FW.demo){const h=fwHub(),rpe=h?.querySelector('.fw-rpe');
+      if(rpe&&!h.querySelector('.fb-befinden')){const w=document.createElement('div');w.innerHTML=fbBefindenHtml();const sec=w.firstElementChild;rpe.after(sec);fbBefindenBinden(sec)}}}
+    catch(e){console.warn('Befinden',e)}
+    return r;
+  };
+}
+
+(function(){var s=document.createElement('style');s.textContent="/* Trainingsbegleiter, Anthrazit */\n.fb-karte{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.fb-karte .fb-auge{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#bbd9b4}\n.fb-karte h3{margin:0;font-size:18px}\n.fb-karte .fb-text{margin:0;font-size:16px}\n.fb-karte details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#bbd9b4}\n.fb-karte details p{margin:4px 0;font-size:14px;line-height:1.45}\n.fb-karte .fb-leise{color:#bed0c4;font-size:13px;margin:0}\n.fb-karte .fb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.fb-karte .fb-knoepfe .btn{min-height:44px;flex:1 1 140px}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn:not(.ghost){background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important;box-shadow:none!important}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn.ghost{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.fb-karte .fb-ziele{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fb-karte .fb-ziele li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}\n.fb-karte .fb-weg{min-height:44px;min-width:44px;background:#2e3b37;color:#f1f5ef;border:0;border-radius:10px;padding:0 10px}\n.fb-karte .fb-msg{margin:0;font-size:13px;color:#bbd9b4}\n.fb-karte .fb-msg:empty{display:none}\n/* Fit-Inn-Blätter im Anthrazit-Design (CI_ANTHRAZIT.md): Planblatt, Anmeldung, Status */\nhtml body:not(#_) #modal:has(.fi-blatt){--bg:#1b2221;--surface:#26312e;--surface2:#2e3b37;--surface3:#34453e;--ink:#f1f5ef;--ink2:#bed0c4;--line:rgba(193,225,209,.14);\n background:#1b2221!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.14)!important;color-scheme:dark}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-auge{color:#bbd9b4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .note{color:#bed0c4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-zahl div{background:#26312e!important;border-color:rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0!important} /* design-ausnahme: Hauptknopf in der Aktionsfarbe laut CI */\nhtml body:not(#_) #modal:has(.fi-blatt) .btn.ghost{background:#34453e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) #svClose{background:#2e3b37!important;color:#f1f5ef!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-hl{color:#FF8731!important}\nhtml body:not(#_) #modal:has(.fi-blatt) :is(input:not([type=checkbox],[type=radio]),textarea,select):not(.fi-feld *):not(.fi-sigs *){background:#2e3b37!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.24)!important}\n/* Rückfrage nach dem Training und Pause für Mehrgewicht (434) */\n.fb-ruhe{margin:6px 0;color:#f1f5ef;font-size:14px}\nhtml body:not(#_) .fb-ruhe-weg{min-height:44px}\n.fb-befinden{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid rgba(193,225,209,.16);border-radius:14px;background:#26312e}\n.fb-befinden strong{color:#f1f5ef}\n.fb-befinden .fb-leise{color:#bed0c4;font-size:12px}\n.fb-wahl{display:flex;gap:8px;flex-wrap:wrap}\nhtml body:not(#_) .fb-wahl .btn{min-height:44px;flex:1 1 auto;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.3)!important}\nhtml body:not(#_) .fb-wahl .btn[aria-pressed=\"true\"]{background:#34453e!important;border-color:#c7dfbb!important}\n.fb-bef-msg{margin:0;color:#f1f5ef;font-size:14px;line-height:1.4}\n";document.head.appendChild(s);})();
 /* svm161: Tagebuch dauerhaft (433, Präfix tb, TB). Albert, 19.12.2026: Entwicklung über Jahre, „wenn es geht, für immer“.
    Das Tagebuch in svm107 hält nur sieben Tage im Gerät. Mit Einwilligung beobachtet dieses Modul jeden Schreibvorgang auf
    `sv-journal-v1:<Konto>`: Geänderte Tage gehen auf den Server, Tage, die das Gerät nach sieben Tagen fallen lässt, bleiben dort als

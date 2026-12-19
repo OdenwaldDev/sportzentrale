@@ -1,3 +1,5 @@
+  {id:'0.99.99',v:'0.99.99',datum:'2026-11-18',titel:'Die richtige Firma, das richtige Logo',kurz:'Beim Firmenwechsel öffnest du jetzt gezielt die passende Präsentation.',
+   punkte:[{ic:'i',t:'Firmen bleiben getrennt',d:'Ein persönlicher Link behält seinen Firmennamen und seine Antworten. Über Andere Firma auswählen wechselst du zur Suche. Dort findest du Firmen auch über hinterlegte Marken und weitere Namen.',r:'team'},
     {ic:'i',t:'Logos zuverlässig ersetzen',d:'Lädst du ein neues Logo hoch, wird die alte Druckfassung entfernt. Änderungen an den übrigen Präsentationsangaben erhalten das vorhandene Logo.',r:'team'}]},
   {id:'0.99.98',v:'0.99.98',datum:'2026-11-18',titel:'Der ursprüngliche Einstieg ist zurück',kurz:'Sechs große Bilder und kurze Sätze. Jede Folie wartet auf Weiter.',
    punkte:[{ic:'i',t:'Bilder wirken lassen',d:'Der frühere Auftritt der Partnerreise ist wieder da. Weiter, Zurück, Pfeiltasten und Wischen ersetzen den automatischen Wechsel. Keine zusätzlichen Zahlenblöcke oder Quellenansichten.',r:'team'}]},
@@ -1566,8 +1568,3 @@ function sv40Breit(root){
     let n=nav; if(!n){ n=document.createElement('div'); n.className='sv40-tnav'; n.innerHTML='<span>Tabelle ist breiter als der Bildschirm</span><button type="button" data-l aria-label="Nach links">‹</button><button type="button" data-r aria-label="Nach rechts">›</button>';
       w.before(n); const step=()=>Math.max(160,w.clientWidth*0.7);
       n.querySelector('[data-l]').onclick=()=>w.scrollBy({left:-step(),behavior:'smooth'}); n.querySelector('[data-r]').onclick=()=>w.scrollBy({left:step(),behavior:'smooth'});
-      w.addEventListener('scroll',()=>sv40BreitBtn(w,n),{passive:true}); }
-    sv40BreitBtn(w,n); });
-}
-function sv40BreitBtn(w,n){ const l=n.querySelector('[data-l]'), r=n.querySelector('[data-r]'); if(l)l.disabled=w.scrollLeft<4; if(r)r.disabled=w.scrollLeft+w.clientWidth>=w.scrollWidth-4; }
-window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeout(()=>{ try{ sv40Breit(document); }catch(e){} },200); });

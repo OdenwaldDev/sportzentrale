@@ -1,3 +1,8 @@
+      w.addEventListener('scroll',()=>sv40BreitBtn(w,n),{passive:true}); }
+    sv40BreitBtn(w,n); });
+}
+function sv40BreitBtn(w,n){ const l=n.querySelector('[data-l]'), r=n.querySelector('[data-r]'); if(l)l.disabled=w.scrollLeft<4; if(r)r.disabled=w.scrollLeft+w.clientWidth>=w.scrollWidth-4; }
+window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeout(()=>{ try{ sv40Breit(document); }catch(e){} },200); });
 
 /* =====================================================================
    4. Training: „Ohne Grund“ entfällt
