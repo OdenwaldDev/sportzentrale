@@ -634,7 +634,7 @@ async function pzRender(B){
   B.innerHTML=`<div class="pz">
     <section class="pzZeit" aria-label="Partnerentwicklung" hidden></section>
     <section class="pz-hero">
-      <img class="pz-bild" src="partner/stadion-abend.webp" alt="" aria-hidden="true" onerror="this.remove()">
+      <img class="pz-bild" src="partner/ressort-vertrag.webp" alt="" aria-hidden="true" onerror="this.remove()">
       <div class="pz-in">
         <span class="pz-hand">Saison ${pzE(pzSaison())}</span>
         <h2 class="pz-h1">Partnerzentrale</h2>

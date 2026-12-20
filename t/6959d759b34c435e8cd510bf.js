@@ -394,12 +394,12 @@ function hzMeineRollen(home,hello,junior){
  if(home.dataset.bereich==='gesundheit'){clear();return state.player}
  const allowed=k=>k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
  const entries=[
- ['finanzen','Finanzen','Konto und Zahlungsplan','orga-taktik'],
- ['sponsoring','Partner','Firmen und Verträge','stadion-abend'],
+ ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
+ ['sponsoring','Partner','Firmen und Verträge','ressort-verbund'],
  ['studio','Kommunikation','Beiträge und Medien','vereinsfoto-teamkreis'],
  ['plakat','Spieltag','Plakate','heim-nebel'],
  ['veranstaltungen','Veranstaltungen','Termine und Helfer','orga-taktik'],
- ['kasse','Kasse','Kassenbereich','stadion-abend'],
+ ['kasse','Kasse','Kassenbereich','ressort-reserve'],
  ['scout','Scouting','Spieler beobachten','orga-taktik'],
  ['kader','Kader','Planung','vereinsfoto-teamkreis']
  ].filter(([k])=>{

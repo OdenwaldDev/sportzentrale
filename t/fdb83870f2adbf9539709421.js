@@ -1,3 +1,5 @@
+
+/* ---------- Erklärung an jedem Tabellenkopf ---------- */
 const SV40_KPI=[
   {g:'Spielerübersicht',l:['Verfügbar'],t:'Verfügbar',k:'Heute verfügbar, verletzt oder abwesend.',d:'Aus Verletzungen und eingetragenen Abwesenheiten. „verfügbar“ heißt: nichts eingetragen.'},
   {g:'Bewertung',l:['Rolle','Spielerrolle'],t:'Spielerrolle (alt)',k:'Frühere Rolle aus dem Spielerbogen, wird seit den PlayStyles nicht mehr gepflegt.',d:'Taktische Rolle je Position (zum Beispiel Box-to-Box). Seit Beta 0.22 durch die PlayStyles ersetzt.'},
