@@ -958,7 +958,7 @@ function jqZettel(root,m,sid,d,valid){
       && typeof r.am==='string' && Number.isFinite(Date.parse(r.am)));
     const dates=new Set(runs.map(r=>day.format(new Date(r.am))));
     return [
-      [0,'Fünferpack','An fünf verschiedenen Tagen laufen.',dates.size>=5],
+      [0,'Fünferpack','An fünf verschiedenen Tagen laufen.',dates.size>=5,false,[dates.size,5,'Lauftagen']],
       [6,'Doppelpass','Einen bestätigten Abschnitt zusammen laufen.',runs.some(r=>positive(r.packmeter))],
       [1,'Tempowechsel','Vier Kilometer im Wechsel schneller und langsamer, jeweils um mindestens 15 Sekunden.',runs.some(changes),true],
       [2,'Punktlandung','Ein Lauf über 6,96 km, auf zehn Meter gerundet.',runs.some(r=>Math.round(r.meter/10)===696),true]
@@ -967,8 +967,8 @@ function jqZettel(root,m,sid,d,valid){
   function fitness(v) {
     if (!Number.isSafeInteger(v.einheiten) || v.einheiten<0) return [];
     return [
-      [4,'Stammgast','An fünf Tagen eine Einheit abschließen.',v.einheiten>=5],
-      [3,'Konstant','Sechs Wochen in Folge mindestens einmal trainieren.',count(v.wochen_best)>=6],
+      [4,'Stammgast','An fünf Tagen eine Einheit abschließen.',v.einheiten>=5,false,[v.einheiten,5,'Trainingstagen']],
+      [3,'Konstant','Sechs Wochen in Folge mindestens einmal trainieren.',count(v.wochen_best)>=6,false,Number.isSafeInteger(v.wochen_best)&&v.wochen_best>=0?[v.wochen_best,6,'Wochen in Folge · Bestserie']:null],
       [5,'Dreierpack','Drei Trainingstage mit Cardio.',count(v.cardio_tage)>=3,true],
       [7,'Startelf','Elf Trainingstage abgeschlossen.',v.einheiten>=11,true]
     ];
@@ -997,8 +997,13 @@ function jqZettel(root,m,sid,d,valid){
     const title=kind==='pump'?'Runden-Patches':'Deine Patches';
     // Unrevealed entries never include title, condition or motif in the DOM.
     const picture=i=>`<i aria-hidden="true" style="background-position:${i%4*100/3}% ${i<4?0:100}%"></i>`;
+    const next=items.filter(a=>!a[3]&&!a[4]&&a[5]).sort((a,b)=>b[5][0]/b[5][1]-a[5][0]/a[5][1])[0];
+    const progress=next?(()=>{
+      const [n,max,label]=next[5];
+      return `<small class="svNextPatch">${next[1]} · ${n} von ${max} ${label}<progress aria-label="${next[1]}" value="${n}" max="${max}"></progress></small>`;
+    })():'';
     return `<details class="svPatches">
-      <summary>${picture((earned.at(-1)||items[0])[0])}<b>${title}</b><span>${earned.length} / ${items.length}</span></summary>
+      <summary>${picture((earned.at(-1)||items[0])[0])}<b>${title}${progress}</b><span>${earned.length} / ${items.length}</span></summary>
       <ul>${items.map(([i,name,hint,won,secret])=>secret&&!won
         ? '<li class="svMystery"><i class="svSecretKey" aria-hidden="true"></i><span>Geheim</span></li>'
         : `<li class="${won?'svWon':'svLocked'}">${picture(i)}<span><b>${name}</b><em>${won?'Erreicht':'Offen'}</em><small>${hint}</small></span></li>`).join('')}</ul>

@@ -22,13 +22,15 @@
  --salbei:#bbd9b4;--aktion:#c7dfbb;--auf:#17241e;--blau:#2F8BEF;--org:#FF8731;--rot:#ffb4a8}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font:400 17px/1.5 InterV,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
-header{background:var(--bg);color:var(--fg);padding:max(16px,env(safe-area-inset-top)) max(18px,calc((100% - 720px)/2)) 12px}
-header .ico{width:84px;height:84px;flex:none;margin:-10px -12px -10px -20px}
+header{background:var(--bg);color:var(--fg);max-width:720px;margin:auto;padding:max(14px,env(safe-area-inset-top)) clamp(14px,4vw,20px) 10px}
+
 header .zur{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 6px -6px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--fg2);font:600 16px/1 InterV,system-ui,sans-serif;cursor:pointer}
 header .zur:focus-visible{outline:2px solid var(--salbei)}
-header .kopf{display:flex;align-items:center;gap:14px}
+header .kopf{display:flex;align-items:center;min-height:clamp(124px,31vw,176px);border-radius:18px;padding:16px;background:linear-gradient(90deg,rgba(8,14,16,.91),rgba(8,14,16,.72) 39%,transparent 77%),url('./partner/textwart-presse.webp') 66% 52%/cover no-repeat,#131a1c}
+header .kopf div{max-width:min(61%,290px)}
+@media(max-width:370px){header .kopf{padding:12px}header .kopf div{max-width:68%}}
 header h1{margin:0;font:800 clamp(34px,9vw,44px)/1.02 Heim,InterV,system-ui,sans-serif;letter-spacing:-.02em}
-header p{margin:6px 0 0;font:400 15px/1.4 InterV,system-ui,sans-serif;color:var(--fg2);text-wrap:balance}
+header p{margin:6px 0 0;font:400 15px/1.4 InterV,system-ui,sans-serif;color:#edf2ed;text-wrap:pretty}
 main{max-width:720px;margin:0 auto;padding:8px clamp(14px,4vw,20px) max(32px,env(safe-area-inset-bottom));display:grid;gap:14px}
 .feldbox{position:relative}
 label.ue{display:block;margin:0 0 6px;font:750 11px/1.35 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--salbei)}
@@ -81,8 +83,7 @@ footer a{color:var(--fg2)}
 <header>
   <button type="button" class="zur" id="zurueck" hidden><span aria-hidden="true">‹</span> Zurück</button>
   <div class="kopf">
-    <svg class="ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="45" y="44" width="30" height="44" rx="4" fill="#FF8731"/><path d="M45 88 H75 L60 110 Z" fill="#f1f5ef"/><path d="M55 102 H65 L60 110 Z" fill="#2F8BEF"/><path d="M38 46 Q60 14 82 46 Z" fill="#2F8BEF"/><path d="M70 42 Q92 40 96 50 H68 Z" fill="#2F8BEF"/><circle cx="60" cy="28" r="3.5" fill="#F6F6F2"/><circle cx="54" cy="60" r="3" fill="#041127"/><circle cx="66" cy="60" r="3" fill="#041127"/><path d="M46 74 Q53 64 60 72 Q67 64 74 74 Q67 81 60 75 Q53 81 46 74 Z" fill="#F6F6F2"/></svg>
-    <div><h1>Textwart</h1><p>Der Platzwart kümmert sich um den Platz. Der Textwart um deinen Text.</p></div>
+    <div><h1>Textwart</h1><p>Namen und Schreibweise prüfen.</p></div>
   </div>
 </header>
 <main>
@@ -97,7 +98,7 @@ footer a{color:var(--fg2)}
   <div class="warten" id="warten" role="status" hidden><i></i><span id="wartetext">Der Textwart zieht die Linien nach …</span></div>
   <div class="meldung" id="meldung" role="alert" hidden></div>
   <section class="ergebnis" id="ergebnis" aria-live="polite" hidden>
-    <h2>Dein Text, spielfertig</h2>
+    <h2>Dein geprüfter Text</h2>
     <div class="text" id="text"></div>
     <p class="tipp" id="tipp">Tipp auf eine markierte Stelle, um sie zurückzunehmen.</p>
     <div class="pruef" id="pruef" hidden><h3>Zum Nachsehen (wird nicht mitkopiert)</h3><div id="pruefListe"></div></div>
@@ -317,7 +318,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.473'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.474'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
