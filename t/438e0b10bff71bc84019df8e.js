@@ -1132,8 +1132,8 @@ const P696 = (() => {
       ['Persönliche Verbesserung',leaders(rank(ext,'comeback'),r=>r.wert,n=>fmt(n,2)+' %')]];
     const weekly=(recap.wochen||[]).map(w=>'<li>Woche ab '+niceDay(w.woche)+' · '+esc(w.name)+' · '+fmt(w.xp,2)+' XP</li>').join('');
     const milestones=(recap.marken||[]).map(m=>'<li>'+km(m.meter)+' km · '+niceDay(m.tag)+'</li>').join('');
-    const trophies=(recap.abzeichen||[]).map(b=>'<li>'+esc(b.titel)+' · '+esc(trophyTier(b)||'Sammlung')+' · '+fmt(b.anzahl)+'×</li>').join('');
-    const won=(season.belohnungen||[]).filter(r=>r.freitag).map(r=>'<li>'+esc(r.titel)+' · '+km(r.meter)+' km</li>').join('');
+    const trophies=(recap.abzeichen||[]).map(b=>'<li class="p696-threadRow">'+emblem(b.titel,trophyTier(b))+esc(b.titel)+' · '+esc(trophyTier(b)||'Sammlung')+' · '+fmt(b.anzahl)+'×</li>').join('');
+    const won=(season.belohnungen||[]).filter(r=>r.freitag).map(r=>'<li class="p696-threadRow">'+emblem('gift')+esc(r.titel)+' · '+km(r.meter)+' km</li>').join('');
     const list=(name,rows,empty)=>'<details><summary>'+name+'</summary>'+(rows?'<ul>'+rows+'</ul>':'<p>'+empty+'</p>')+'</details>';
     return section('Season Recap','<div class="p696-stats">'+stat(km(team.meter),'Mannschaftskilometer')+stat(fmt(team.anzahl),'bestätigte Läufe')+stat(fmt((team.zeit||0)/60,0),'Trainingsminuten')+stat(fmt(team.teamlaeufe),'Läufe mit Wolfpack-Abschnitt')+stat(fmt(team.aktive),'aktive Teilnehmer')+'</div>'+
       (d.jugendschutz?'':'<h4>Hall of Fame</h4><p>Diese Wertungen umfassen freigegebene Läufe von Erwachsenen. Gleichstände teilen den Platz.</p><dl class="p696-hall">'+awards.map(([name,v])=>'<dt>'+name+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+list('Weekly MVPs',weekly,'Keine freigegebene Wochenwertung.')+list('Erreichte Abzeichen',trophies,'Keine freigegebenen Abzeichen.'))+
@@ -1146,7 +1146,7 @@ const P696 = (() => {
       (longest?'<p>Längster Lauf · '+km(longest.meter)+' km am '+niceDay(day(longest.am))+'.</p>':'<p>Für dich wurde in dieser Challenge kein Lauf bestätigt.</p>')+
       (s.bestPace?'<p>Beste Pace ab 3 km · '+clock(s.bestPace)+' min/km.</p>':'')+
       (s.pack?'<p>'+km(s.pack)+' km bist du im Wolfpack gelaufen.</p>':'')+
-      (badges.length?'<p>'+badges.length+' erreichte Abzeichen · zuletzt '+esc(badges[0].titel)+'.</p>':''));
+      (badges.length?'<p class="p696-threadRow">'+emblem(badges[0].titel,trophyTier(badges[0]))+badges.length+' erreichte Abzeichen · zuletzt '+esc(badges[0].titel)+'.</p>':''));
   }
   function levelPanel(){
     const xp=(locker?.konto||[]).reduce((sum,entry)=>sum+Number(entry.xp||0),0);
@@ -1158,7 +1158,7 @@ const P696 = (() => {
   const safeColor=(value,fallback='#c4a4ff')=>/^#[\da-f]{6}$/i.test(value||'')?value:fallback;
   const equipped=slot=>(week?.items||[]).find(i=>i.slot===slot&&i.aktiv&&!i.eingesetzt);
   const trailColor=()=>safeColor(equipped('trail')?.color||(offline&&d?.spurfarbe),'#d6ff41');
-  const gearArt=i=>'<span class="p696-gear-art" style="--metal:'+safeColor(i.color)+'">'+icon(i.slot)+'</span>';
+  const gearArt=i=>'<span class="p696-threadGear" style="--thread:'+safeColor(i.color)+'">'+emblem(({trail:'shoe',boost:'bolt',patch:'hero'})[i.slot]||'shield')+'</span>';
   function weekMission(goal,full){
     const id=goal.id,item=goal.item,count=Math.min(Number(week.fortschritt?.[id])||0,goal.ziel),done=count>=goal.ziel;
     const amount=id==='meters'?km(count)+' / '+km(goal.ziel)+' km':fmt(count)+' / '+fmt(goal.ziel)+(id==='days'?' Lauftage':' Läufe');
@@ -1466,7 +1466,7 @@ const P696 = (() => {
       rekord:km(r.wert)+' km · '+r.detail,abzeichen:(metals[r.wert]?metals[r.wert]+' · ':'')+r.detail,teamrun:'Bestätigter Wolfpack-Abschnitt',
       wochenmvp:fmt(r.wert,2)+' XP in der abgeschlossenen Woche',meilenstein:km(r.wert)+' km erreicht',belohnung:r.detail
     })[r.art];
-    const rows=events.map(r=>'<li><span>'+esc(day(r.am).split('-').reverse().join('.'))+' · '+esc(title[r.art])+'</span><b>'+esc(r.name?r.name+' · '+detail(r):detail(r))+'</b></li>').join('');
+    const rows=events.map(r=>'<li class="p696-threadEvent">'+emblem(({rekord:'trophy',abzeichen:r.detail,teamrun:'buddy',wochenmvp:'hero',meilenstein:'flag',belohnung:'gift'})[r.art]||'shield')+'<span>'+esc(day(r.am).split('-').reverse().join('.'))+' · '+esc(title[r.art])+'</span><b>'+esc(r.name?r.name+' · '+detail(r):detail(r))+'</b></li>').join('');
     let body=rows?'<ul class="p696-events">'+rows+'</ul>':'<p>Noch keine Mannschaftsmeilensteine oder freigegebenen persönlichen Erfolge.</p>';
     if(d.teilen)body+='<details><summary>Meine Erfolge im Team Pulse</summary>'+check('pulseaktiv','Neue Rekorde, Abzeichen, Wochengewinne und gemeinsame Läufe mit meinem Namen veröffentlichen',scores.aktiv)+action('pulsewahl','Freigabe speichern')+'</details>';
     else body+='<p>Die Freigabe persönlicher Ereignisse steht dir nach der Namensfreigabe in deinem Profil zur Verfügung.</p>';

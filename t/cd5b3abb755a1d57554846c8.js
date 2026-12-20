@@ -1,3 +1,5 @@
+  {id:'0.99.106',v:'0.99.106',datum:'2026-11-19',titel:'Privater App-Test',kurz:'Der Einstieg erklärt den geschlossenen Vereinstest.',
+    punkte:[{ic:'i',t:'Zugang für den Verein',d:'Die Testseite führt zu Google Play und TestFlight. Die Hinweise auf einen öffentlichen Store-Start sind entfernt. Der Vereinszugang bleibt freigabepflichtig.',r:'admin'}]},
   {id:'0.99.105',v:'0.99.105',datum:'2026-11-19',titel:'Platzwahl und Ärmel im Detail',kurz:'Partner wählen ihren Platzwunsch direkt in der 3D-Vorschau.',
     punkte:[{ic:'i',t:'Bandenplätze und Nachrücken',d:'Die neue Saisonreihe zeigt eure Bande neben den Nachbarn. Platzwünsche bleiben unverbindlich. Die Partnerleitung erfasst Zusagen und Laufzeiten und bestätigt begründete Nachrückvorschläge einzeln.',r:'admin'},{ic:'i',t:'Linker oder rechter Ärmel',d:'Die Nahansicht zeigt das Logo am gewählten Ärmel. Ärmelbausteine setzen das eigene Logo nicht auf die Brust.',r:'admin'}]},
   {id:'0.99.104',v:'0.99.104',datum:'2026-11-19',titel:'Sicherheitsbericht vorbereiten',kurz:'Die Website kann in der Google Search Console bestätigt werden.',
@@ -1558,4 +1560,3 @@ const SV40_KPI=[
 ];
 (function(){ if(typeof SVM_KPI==='undefined')return; SV40_KPI.forEach(x=>{ if(!SVM_KPI.some(y=>y.t===x.t)){ SVM_KPI.push(x); x.l.forEach(l=>{ if(!SVM_KPI_BY.has(l))SVM_KPI_BY.set(l,x); }); } });
   const ps=SVM_KPI.find(x=>x.t==='PlayStyles'); if(ps){ ps.k='Besondere Stärken des Spielers nach Kategorien wie in EA SPORTS FC.'; ps.d='Einheitliche Beschreibung der Fähigkeiten: Torwart, Körperlich, Ballkontrolle, Defensive, Pass, Abschluss. Jeder PlayStyle ist in der Massenpflege erklärt. Es gibt keine Abstufung mit „+“ mehr.'; }
-  const ey=SVM_KPI.find(x=>x.t==='Eye-Test'); if(ey){ ey.k='Wie ihn die Beobachter sehen: 1 bis 10 in halben Schritten, mal zehn = Spielstärke.'; ey.d='Feldspieler: Tempo, Schuss, Pass, Dribbling, Defensive, Physis. Torhüter: Hechten, Ballsicherheit, Abschlag, Stellungsspiel, Reflexe. 4 = Kreisliga C, 5,5 = B, 7 = A, 8,5 = Kreisoberliga, 10 = Gruppenliga. Der Schnitt aller Bewerter zählt.'; }

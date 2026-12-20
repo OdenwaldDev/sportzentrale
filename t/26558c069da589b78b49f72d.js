@@ -1000,7 +1000,7 @@ function jqZettel(root,m,sid,d,valid){
     return `<details class="svPatches">
       <summary>${picture((earned.at(-1)||items[0])[0])}<b>${title}</b><span>${earned.length} / ${items.length}</span></summary>
       <ul>${items.map(([i,name,hint,won,secret])=>secret&&!won
-        ? '<li class="svMystery"><i aria-hidden="true">?</i><span>Geheim</span></li>'
+        ? '<li class="svMystery"><i class="svSecretKey" aria-hidden="true"></i><span>Geheim</span></li>'
         : `<li class="${won?'svWon':'svLocked'}">${picture(i)}<span><b>${name}</b><em>${won?'Erreicht':'Offen'}</em><small>${hint}</small></span></li>`).join('')}</ul>
     </details>`;
   };

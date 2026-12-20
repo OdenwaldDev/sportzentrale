@@ -542,7 +542,10 @@ function fwEinsatz(d,planned,done){
  const e=d.einheit,v=d.verlauf,items=[];
  if(FW.demo||!e?.fertig||!planned||done<1)return '';
  const rate=done/planned;
- const add=(name,why)=>items.push('<div><strong>'+name+'</strong><span>'+why+'</span></div>');
+ const add=(name,why)=>{
+  const patch=name==='Persönlicher Rekord'?7:name==='Durchgezogen'?1:name.includes(' · A')?6:3;
+  items.push('<div><i class="fw-rewardPatch" aria-hidden="true" style="background-position:'+((patch%4)*100/3)+'% '+(patch>=4?100:0)+'%"></i><strong>'+name+'</strong><span>'+why+'</span></div>');
+ };
  if(Number.isInteger(v?.wochen_best)&&v.wochen_best>=2)
   add(v.wochen_best>=8?'Dauerbrenner':'Konstant',v.wochen_best+' Wochen in Folge mit abgeschlossener Einheit · persönliche Bestserie');
  if(Number.isInteger(e.bestwerte)&&e.bestwerte>0)add('Persönlicher Rekord',e.bestwerte===1?'Ein neuer Übungsbestwert':e.bestwerte+' neue Übungsbestwerte');
