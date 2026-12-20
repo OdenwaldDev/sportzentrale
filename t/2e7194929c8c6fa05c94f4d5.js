@@ -1,3 +1,4 @@
+  {id:'0.99.104',v:'0.99.104',datum:'2026-11-19',titel:'Sicherheitsbericht vorbereiten',kurz:'Die Website kann in der Google Search Console bestätigt werden.',
     punkte:[{ic:'i',t:'Nachweis für die Vereinswebsite',d:'Der Eigentumsnachweis ermöglicht der Leitung, Googles Sicherheitsbericht zur Website einzusehen und eine erneute Prüfung zu beantragen.',r:'admin'}]},
   {id:'0.99.103',v:'0.99.103',datum:'2026-11-19',titel:'Aktueller Stand beim App-Test',kurz:'Die Testseite zeigt den verfügbaren Installationsweg je Handy.',
     punkte:[{ic:'i',t:'Android-Test noch nicht gestartet',d:'Solange der Android-Test noch nicht offen ist, führt die Testseite zur Browser-App. Bis dahin kannst du die Vereinsapp im Browser nutzen.'}]},
@@ -1557,5 +1558,3 @@ const SV40_KPI=[
   const ps=SVM_KPI.find(x=>x.t==='PlayStyles'); if(ps){ ps.k='Besondere Stärken des Spielers nach Kategorien wie in EA SPORTS FC.'; ps.d='Einheitliche Beschreibung der Fähigkeiten: Torwart, Körperlich, Ballkontrolle, Defensive, Pass, Abschluss. Jeder PlayStyle ist in der Massenpflege erklärt. Es gibt keine Abstufung mit „+“ mehr.'; }
   const ey=SVM_KPI.find(x=>x.t==='Eye-Test'); if(ey){ ey.k='Wie ihn die Beobachter sehen: 1 bis 10 in halben Schritten, mal zehn = Spielstärke.'; ey.d='Feldspieler: Tempo, Schuss, Pass, Dribbling, Defensive, Physis. Torhüter: Hechten, Ballsicherheit, Abschlag, Stellungsspiel, Reflexe. 4 = Kreisliga C, 5,5 = B, 7 = A, 8,5 = Kreisoberliga, 10 = Gruppenliga. Der Schnitt aller Bewerter zählt.'; }
   const ms=SVM_KPI.find(x=>x.t==='MScore'); if(ms){ ms.k='Spielstärke, gleiche Skala wie der Eye-Test mal zehn: 70 = Stammspieler Kreisliga A, 100 = Gruppenliga.'; ms.d='40 = Stammspieler Kreisliga C, 55 = B, 70 = A, 85 = Kreisoberliga, 100 = Gruppenliga. Setzt sich zusammen aus Einsatz, Leistung, Eye-Test und bei eigenen Spielern Trainings- und Spielleistung. Unter Wissen → Modell ist alles erklärt.'; }
-  const og=SVM_KPI.find(x=>x.t==='Ohne Grund gefehlt'); if(og){ const i=SVM_KPI.indexOf(og); SVM_KPI.splice(i,1); }
-})();

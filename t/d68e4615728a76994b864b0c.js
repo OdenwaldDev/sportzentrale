@@ -547,8 +547,14 @@ function fwSportwahl(h,d,kabine){
  back.onclick=()=>show(true);
  const modes=root.querySelectorAll('button');
  menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
+ if(!FW.demo)menu.querySelector('h2').insertAdjacentHTML('beforebegin',fwTrainingLevel(d.verlauf?.einheiten));
  show(true);
  fwTeamLeiste(menu,valid);
+ if(!FW.demo&&d.plan.id!=='probe'){
+  const b=document.createElement('button');b.type='button';
+  b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
+  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);
+ }
 }
 
 function fwTeamLeiste(menu,valid){
@@ -1661,6 +1667,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
   finishTime=since===null&&pauseTime?pauseTime:Date.now();clearTimeout(syncTask);resetMess();
   teamButton?.remove();teamText?.remove();finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
+  fwFotoImpuls(get('[data-result]'),uid);
   if(!run){
    timer.textContent=fmt(Math.floor(total/1000));
    get('[data-split]').textContent=warmEnd?'Cardio '+fmt(Math.floor(warmMs/1000))+' · Kurs '+fmt(Math.floor((total-warmMs)/1000)):warm?'Nur Cardio':'Kurs';

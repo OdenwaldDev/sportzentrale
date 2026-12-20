@@ -988,7 +988,7 @@ const fitMeld = value => /^#?meldung=(\d{1,20})$/.exec(String(value || '').repla
 let fitStartZiel = location.hash, bestandLaedt = false, fitModul = null, fitSkriptVersuch = 0, fitFolge = 0;
 function pushHash(ziel){
   const wert=String(ziel||'').replace(/^\.\//,'').replace(/^#/,'');
-  if(fitId(wert)||/^meldung=\d{1,20}(?:,\d{1,20}){0,19}$/.test(wert)||
+  if(fitId(wert)||/^fitinn-treff(?:=[a-f0-9-]{36})?$/i.test(wert)||/^meldung=\d{1,20}(?:,\d{1,20}){0,19}$/.test(wert)||
      /^frage=[\da-f-]{36}(?::(?:ja|nein))?$/i.test(wert)||/^[a-z]+$/.test(wert))return '#'+wert;
   return '';
 }
@@ -1003,12 +1003,13 @@ async function fitMerkziel(){
     return '#'+j.ziel;
   }catch(e){return '';}
 }
-SV.fitMeldungsziel=async meld=>{
+SV.fitMeldungsziel=async (meld,mitTreff=false)=>{
   const ac=new AbortController(), uhr=setTimeout(()=>ac.abort(),8000);
   try{
     const {data,error}=await sb.from('meldungen').select('url').eq('id',meld).eq('user_id',SV.profile.id).abortSignal(ac.signal).maybeSingle();
     if(error)throw error;
     if(!data)throw new Error('meldung-fehlt');
+    if(mitTreff&&/^\.\/#fitinn-treff(?:=[a-f0-9-]{36})?$/i.test(data.url))return data.url.slice(2);
     return fitId(data.url);
   }finally{clearTimeout(uhr);}
 };
