@@ -397,8 +397,8 @@ function hzMeineRollen(home,hello,junior){
  ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
  ['sponsoring','Partner','Firmen und Verträge','ressort-verbund'],
  ['studio','Kommunikation','Beiträge und Medien','vereinsfoto-teamkreis'],
- ['plakat','Spieltag','Plakate','heim-nebel'],
- ['veranstaltungen','Veranstaltungen','Termine und Helfer','orga-taktik'],
+ ['plakat','Spieltag','Plakate','ressort-studio'],
+ ['veranstaltungen','Veranstaltungen','Termine und Helfer','ressort-events'],
  ['kasse','Kasse','Kassenbereich','ressort-reserve'],
  ['scout','Scouting','Spieler beobachten','orga-taktik'],
  ['kader','Kader','Planung','vereinsfoto-teamkreis']

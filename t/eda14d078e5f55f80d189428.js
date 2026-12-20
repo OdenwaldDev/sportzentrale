@@ -1,3 +1,28 @@
+    pruefen();
+  }
+  const APP=SVN.plug.App;
+  try{ if(APP){ let weg=0; APP.addListener('appStateChange',s=>{ if(!s.isActive)weg=Date.now(); else if(weg&&Date.now()-weg>60000)svnEntsperren(); }); } }catch(e){}
+  // Android öffnet die App über eine Adresse: Knopf Ja oder Nein in der Mitteilung (#frage=<id>:ja), später auch Links von der Webseite
+  SVB.nativeLinkOeffnen=h=>svZiel(h,'push');
+  if(SVB.nativeLinkWartet){ const h=SVB.nativeLinkWartet; delete SVB.nativeLinkWartet; setTimeout(()=>SVB.nativeLinkOeffnen(h),0); }
+  // Eine Frage kommt an, während die App offen ist: gleich oben auf der Startseite zeigen
+  try{ const P=PN(); if(P)P.addListener('pushNotificationReceived',n=>{ try{ if(n&&n.data&&n.data.frage&&typeof frLaden==='function')frLaden(true).then(()=>{ try{ frKarte(); }catch(e){} }); }catch(e){} }); }catch(e){}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>svnEntsperren()); else svnEntsperren();
+  SVN.bioVerfuegbar=svnBioVerfuegbar; SVN.entsperren=svnEntsperren;
+}
+
+// ---------- Mein Konto: Face ID (nur App) und Konto löschen (überall) ----------
+{ const _acc=svAccount; svAccount=function(){ const r=_acc.apply(this,arguments); setTimeout(svnKonto,0); return r; }; }
+async function svnKonto(){
+  const M=document.getElementById('modal'); if(!M||M.querySelector('#svnLoeschSek'))return;
+  const app=[...M.querySelectorAll('.editsec')].find(s=>/^App/.test((s.querySelector('h4')||{}).textContent||''));
+  if(SVN.nativ&&SVN.bioVerfuegbar&&await SVN.bioVerfuegbar()&&!M.querySelector('#svnBio')){
+    const d=document.createElement('label'); d.className='ap-sw'; d.innerHTML=`<input type="checkbox" id="svnBio"${svnLs('sv_bio')==='an'?' checked':''}><span><b>Mit Face ID oder Fingerabdruck sperren</b><small>Nach einer Minute im Hintergrund fragt die App beim Öffnen danach.</small></span>`;
+    (app||M).appendChild(d); d.querySelector('input').onchange=e=>svnLs('sv_bio',e.target.checked?'an':'aus'); }
+  const s=document.createElement('div'); s.className='editsec'; s.id='svnLoeschSek';
+  s.innerHTML=`<h4>Konto löschen</h4><p class="note">Löscht dein Konto und deine Anmeldung dauerhaft. Was du für den Verein eingetragen hast (zum Beispiel Trainings oder Aufgaben), bleibt ohne deinen Namen erhalten.</p>
+    <button type="button" class="btn ghost svn-rot" id="svnLoesch">${SVI('trash')} Konto löschen …</button>`;
+  M.appendChild(s); s.querySelector('#svnLoesch').onclick=svnLoeschenDialog;
 }
 function svnLoeschenDialog(){
   const M=svModal(`<div class="og-form"><h2>Konto wirklich löschen?</h2>
