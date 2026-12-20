@@ -646,6 +646,7 @@ async function pzRender(B){
     </section>
 
     <section class="pz-papier">
+      <div class="pzStand"></div>
       ${nW?`<button type="button" class="pz-waechter" id="pzWa"><span class="pz-wi">${SVI('bell')}</span><span><b>${pzE(waTitel)}</b><small>${pzE(waUnter||'In der Steuerung ansehen')}</small></span>${SVI('chev')}</button>`:''}
       <div class="pz-kopf"><h3 class="pz-h2">${startIdeen?'Mit diesen dreien anfangen':'Heute dran'}</h3>${startIdeen&&ideen.length?'<span class="pz-hand dk">die besten aus der Liste</span>':''}</div>
       ${heute.length?`<div class="pz-heute">${heute.map(x=>pzZeile(x,true)).join('')}</div>`:naechste.length?'<p class="pz-leer pz-nichts">Heute ist nichts fällig. Als Nächstes:</p>':'<p class="pz-leer">Noch keine Firma auf der Liste. Leg die erste mit „Neue Firma“ an.</p>'}
@@ -662,9 +663,10 @@ async function pzRender(B){
   const te=B.querySelector('#pzTer'); if(te)te.onclick=()=>ptStart();
   const wa=B.querySelector('#pzWa'); if(wa)wa.onclick=()=>{ if(typeof PE!=='undefined')PE.v='heute'; pzWechsel('steuerung'); };
   pzVerdrahten(B.querySelector('.pz-heute'));
+  pzStandStart(B.querySelector('.pzStand'),K,S,h);
 }
 // Tippt gerade jemand in die Suche? Dann nicht alles neu zeichnen.
-function pzTippt(B){ const a=document.activeElement; return !!(a&&a.id==='pzQ'&&B.contains(a)); }
+function pzTippt(B){ const a=document.activeElement; return !!(a&&(a.id==='pzQ'||a.closest?.('.pzStand'))&&B.contains(a)); }
 function pzVerdrahten(R){ if(!R)return;
   R.querySelectorAll('[data-pzgo]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); pzLos(b.dataset.pzgo,b.dataset.pzk); });
   R.querySelectorAll('[data-pzweiter]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); paEinmal(b,()=>pzWeiter(b.dataset.pzweiter)); });

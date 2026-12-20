@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.477',v:'0.99.477',datum:'2026-12-20',titel:'Partner im Blick',kurz:'Die Partnerzentrale zeigt Plätze, Kontakte und Vertragsstände.',punkte:[{t:'Beim Kontakt kannst du Paket und Gesprächsstand festhalten. Die Datenschutzhinweise erklären die interne Partnerablage.',r:'admin'}]},
   {id:'0.99.476',v:'0.99.476',datum:'2026-12-20',titel:'Nächstes Treffen planen',kurz:'Plane nach dem Training direkt die nächste Runde.',punkte:['Im Run Club kannst du Streckendaten aus eigenen Treffs übernehmen.','In Social Pump kannst du die Trainingsart eines gestarteten Treffs erneut auswählen. Wer dabei sein soll, entscheidest du jedes Mal neu.']},
   {id:'0.99.475',v:'0.99.475',datum:'2026-12-20',titel:'Partnerverträge',kurz:'Für Partner ändert sich nichts. Die Leitung kann einen Vertrag vorbereiten und den Link selbst weitergeben.',punkte:[{t:'Ein Vertragsstand lässt sich speichern, ohne dass die Firma eine Mail bekommt. Der Link geht dann zum Beispiel per WhatsApp raus.',r:'admin'}]},
   {id:'0.99.474',v:'0.99.474',datum:'2026-12-20',titel:'Dein nächster Patch',kurz:'Im Run Club und im Fit-Inn siehst du, wie weit du schon bist.',punkte:['Lauftage, Trainingstage und deine beste Wochenserie zählen für deine Patches.','Der Textwart hat ein neues Titelbild.']},

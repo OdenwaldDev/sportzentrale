@@ -170,7 +170,7 @@ function vwBlattHtml(S){
          : '<p class="note">Noch nicht unterschrieben.</p>');
   const fertigV = S.status === 'aktiv';
   const links = (V.links || []);
-  const zahl = links.filter(l => l.erledigt_am).length, noetig = V.noetig || 2;
+  const zahl = Math.max(Number(!!V.erste?.am)+Number(!!V.zweite?.am),links.filter(l => l.erledigt_am).length), noetig = V.noetig || 2;
   let vInhalt = '';
   if(fertigV) vInhalt = `<p class="note">${V.gegen_art === 'papier' ? 'Auf Papier gegengezeichnet (Scan liegt bei den Verträgen).' : 'Über den Link unterschrieben'}${V.zweite ? ': ' + vwE([V.erste && V.erste.name, V.zweite.name].filter(Boolean).join(' und ')) + ', ' + vwUhr(V.zweite.am) : ''}.</p>`;
   else if(S.status === 'unterschrieben'){
@@ -178,6 +178,10 @@ function vwBlattHtml(S){
       : `<p class="note">${V.freigabe_offen ? 'Wartet auf deine Freigabe.' : 'Noch nicht an den Vorstand geschickt.'}${V.personen ? '' : ' Unter „Wer unterschreibt für den Verein“ ist noch niemand eingetragen.'}</p>`;
     if(S.pflegen && P.am) vInhalt += `<div class="vw-kn"><button type="button" class="btn sm" data-vwvorstand="${vwE(S.id)}">${links.length ? 'Erneut an den Vorstand' : 'An den Vorstand'}</button></div>`; }
   else vInhalt = '<p class="note">Kommt nach der Unterschrift des Partners.</p>';
+  const nachweise=[V.erste,V.zweite].map((g,i)=>g?.am?{...g,platz:i+1}:null).filter(Boolean);
+  if(V.gegen_art!=='papier'&&nachweise.length){
+    vInhalt+='<ol class="vw-f">'+nachweise.map((g,i)=>`<li title="${vwE(vwUhr(g.am))}">${g.platz===2&&!V.erste?.am?'Gegenzeichnung':'Vorstand '+g.platz} · ${vwE(g.name||'Name fehlt')} · ${vwE(vwUhr(g.am))}</li>`).join('')+'</ol>';
+  }
   const p2 = vwSchritt(2, 'Vorstand', fertigV, vInhalt);
   const offenR = R.filter(r => r.status === 'offen');
   let rInhalt = R.map(r => vwRechnungHtml(r, S)).join('');

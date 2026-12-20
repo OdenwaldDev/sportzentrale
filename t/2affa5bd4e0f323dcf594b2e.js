@@ -420,8 +420,17 @@ function s118Eintrag(k, geplant){
   const unten = [k.dabei ? 'Dabei: ' + k.dabei : '', wer ? 'eingetragen von ' + wer : ''].filter(Boolean).join(' · ');
   return `<div class="s118-e${geplant ? ' gepl' : ''}" data-s118k="${s118E(k.id)}"><span>${geplant ? s118E(s118Tag(k.am)) : spoDat(k.am)}</span>
     <b><i class="spo-ai">${spoArtIc(k.art)}</i> ${s118E(a[1])}${k.zeit ? ', ' + s118E(k.zeit) + ' Uhr' : ''}${k.ort ? ' · ' + s118E(k.ort) : ''}</b>
-    ${k.notiz ? `<em>${s118E(k.notiz)}</em>` : ''}${unten ? `<small>${s118E(unten)}</small>` : ''}
+    ${k.kontakt_paket ? `<small>${s118E(k.kontakt_paket)} · ${s118E(k.kontakt_stand)}</small>` : ''}${k.notiz ? `<em>${s118E(k.notiz)}</em>` : ''}${unten ? `<small>${s118E(unten)}</small>` : ''}
     ${darf ? `<div class="s118-akt">${offen ? `<button type="button" class="s118-wie" data-s118ed>Wie war es? Notiz nachtragen</button>` : `<button type="button" data-s118ed>${geplant ? 'Ändern' : k.notiz ? 'Bearbeiten' : 'Notiz nachtragen'}</button>`}${geplant ? `<button type="button" data-s118ab>Absagen</button>` : ''}</div>` : ''}</div>`;
+}
+function s118Paket(k={}){
+    const stage=document.createElement('div');stage.className='pzStufe';stage.hidden=true;
+    stage.innerHTML='<label>Paket<select><option value="">Kein Paket</option><option>1896</option><option>Premium</option><option>Club 496</option><option>Supporter</option></select></label><label>Gesprächsstand<select disabled><option>Angesprochen</option><option>Mündliche Zusage</option><option>Kein Interesse</option></select></label>';
+    const [tier,result]=stage.querySelectorAll('select');
+    tier.onchange=()=>{result.disabled=!tier.value;result.selectedIndex=0};
+    tier.value=k.kontakt_paket||'';tier.onchange();
+    if(tier.value&&k.kontakt_stand)result.value=k.kontakt_stand;
+    return {stage,tier,result};
 }
 function s118Akte(id){
   const M = document.querySelector('#modal .spo-akte'); if(!M || M.dataset.s118) return; M.dataset.s118 = '1';
@@ -432,15 +441,23 @@ function s118Akte(id){
   const kn = M.querySelector('#spoKN'), kns = M.querySelector('#spoKNs'), kd = M.querySelector('#spoKNd');
   if(kn && kns && kd){
     const z = document.createElement('div'); z.className = 's118-form'; z.innerHTML = s118Felder({ art:'treffen' }, false) + '<p class="s118-hin" id="s118Hin"></p>'; kn.appendChild(z);
+    const {stage,tier,result}=s118Paket();
+    kn.insertBefore(stage,kns);
     const art = () => { const b = M.querySelector('[data-spoka].on'); return b ? b.dataset.spoka : null; };
     const stand = () => { const a = art(), g = s118Gespraech(a), zuk = g && kd.value > svtHeute();
+      stage.hidden=kd.value>svtHeute()||!['anruf','treffen','mail','brief','whatsapp','angebot'].includes(a);
+      if(stage.hidden){tier.value='';tier.onchange()}
       z.querySelectorAll('.s118-nurg').forEach(e => { e.hidden = !g; });
       z.querySelector('#s118Hin').textContent = !g ? '' : zuk ? 'Der Termin steht dann im Kalender. Als Gespräch zählt er, sobald der Tag da ist.' : 'Für einen vereinbarten Termin einfach ein Datum in der Zukunft wählen.';
       kns.textContent = zuk ? 'Termin eintragen' : 'Eintragen'; };
     M.querySelectorAll('[data-spoka]').forEach(b => b.addEventListener('click', () => setTimeout(stand, 0))); kd.addEventListener('change', stand); kd.addEventListener('input', stand);
     kns.onclick = () => paEinmal(kns, async () => { const a = art(); if(!a){ kToast('Bitte zuerst wählen, wie ihr Kontakt hattet: Mail, Anruf, Treffen, WhatsApp, Brief oder Angebot.'); return; }
       try{ const am = kd.value || svtHeute(), zuk = s118Gespraech(a) && am > svtHeute();
-        const zeile = Object.assign({ sponsor:id, art:a, am, notiz:M.querySelector('#spoKNt').value.trim() || null }, s118Lesen(z, a));
+        const text=M.querySelector('#spoKNt').value.trim();
+        const zeile = Object.assign({ sponsor:id, art:a, am, notiz:text||null }, s118Lesen(z, a));
+        if(!stage.hidden&&tier.value&&am<=svtHeute()&&['anruf','treffen','mail','brief','whatsapp','angebot'].includes(a)){
+          zeile.kontakt_paket=tier.value;zeile.kontakt_stand=result.value;
+        }
         const { error } = await SVB.sb.from('sponsor_kontakte').insert(zeile); if(error) throw error;
         if(x.status === 'idee' && (['mail', 'brief', 'whatsapp', 'anruf'].includes(a) || zuk)) await spoStatus(x, 'angeschrieben', false);
         if(a === 'angebot' && ['idee', 'angeschrieben', 'gespraech'].includes(x.status)) await spoStatus(x, 'angebot', false);
@@ -460,9 +477,15 @@ function s118Akte(id){
     if(ed) ed.onclick = () => { if(el.querySelector('.s118-ed')) return; const f = document.createElement('div'); f.className = 's118-ed s118-form';
       f.innerHTML = s118Felder(k, true) + `<label class="s118-breit">Was wurde besprochen<textarea data-s118f="notiz" maxlength="1000" rows="3" placeholder="Kurz für das Team: Stand, Zusagen, nächster Schritt">${s118E(k.notiz || '')}</textarea></label>
         <div class="btnrow"><button type="button" class="btn sm" data-s118sp>Speichern</button><button type="button" class="btn sm ghost" data-s118zu>Abbrechen</button></div>`;
+      const edit=s118Paket(k),date=f.querySelector('[data-s118f="am"]');
+      edit.stage.classList.add('s118-breit');f.insertBefore(edit.stage,f.querySelector('.btnrow'));
+      const sync=()=>{edit.stage.hidden=(date?.value||svtHeute())>svtHeute()};
+      date?.addEventListener('input',sync);sync();
       el.appendChild(f); const t = f.querySelector('textarea'); if(t && !spoGeplant(k)) t.focus();
       f.querySelector('[data-s118zu]').onclick = () => f.remove();
       const sp = f.querySelector('[data-s118sp]'); sp.onclick = () => paEinmal(sp, async () => { try{ const neuW = s118Lesen(f, k.art);
+          const selected=(neuW.am||svtHeute())<=svtHeute()&&edit.tier.value;
+          neuW.kontakt_paket=selected||null;neuW.kontakt_stand=selected?edit.result.value:null;
           const { error } = await SVB.sb.from('sponsor_kontakte').update(neuW).eq('id', k.id); if(error) throw error;
           // Das Treffen hat stattgefunden: Stand der Firma zieht nach
           if(k.art === 'treffen' && neuW.am <= svtHeute() && ['idee', 'angeschrieben'].includes(x.status)) await spoStatus(x, 'gespraech', false);
