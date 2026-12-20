@@ -1,3 +1,5 @@
+  {g:'Training',l:['Fehlt','Abwesend'],t:'Fehlt',k:'War nicht dabei oder ist an dem Tag als abwesend gemeldet.',d:'Bei bevorstehenden Spielen: eingetragene Abwesenheiten und Verletzungen, Namen beim Überfahren.'},
+  {g:'Spiele',l:['Anstoß'],t:'Anstoß',k:'Uhrzeit des Anpfiffs.',d:'Aus FuPa oder fussball.de.'},
   {g:'Spiele',l:['Art'],t:'Art',k:'Liga, Pokal oder Freundschaftsspiel.',d:'Freundschaftsspiele zählen nicht in die Statistik der Pflichtspiele.'},
   {g:'Spiele',l:['Spiel'],t:'Spiel',k:'„vs“ = Heimspiel, „@“ = auswärts.',d:'Antippen öffnet die Gegneranalyse mit Formkurve, Spielberichten und der Historie gegen diesen Gegner.'},
   {g:'Spiele',l:['Wettbewerb'],t:'Wettbewerb',k:'Liga oder Pokal, mit Spieltag.',d:'Wie bei FuPa und fussball.de angegeben.'},

@@ -2502,15 +2502,16 @@ async function peRpc(fn,args,ok){ try{ const r=await svtRpc(fn,args); if(ok)kToa
 async function peRender(B){
   if(!PE.d){ B.innerHTML='<div class="card"><div class="empty">Lade die Partner-Steuerung …</div></div>'; await peLaden(); if(SPO.view!=='steuerung'||!B.isConnected)return; }
   if(!PE.d){ B.innerHTML=`<div class="card"><div class="empty">Konnte nicht laden: ${peE(PE.err||'unbekannt')}</div></div>`; return; }
-  const D=PE.d, h=svtHeute(), aktiv=D.vertraege.filter(v=>v.status==='aktiv'&&(!v.ende||v.ende>=h)&&v.art!=='spende');   // geschlossen erst mit der Gegenzeichnung
-  const summe=aktiv.reduce((a,v)=>a+(+v.netto_jahr||0),0), bald=aktiv.filter(v=>v.ende&&peTage(v.ende)<=365).length;
+  const D=PE.d, h=svtHeute(), aktiv=D.vertraege.filter(v=>v.status==='aktiv'&&(!v.beginn||v.beginn<=h)&&(!v.ende||v.ende>=h)&&v.art!=='spende');   // geschlossen erst mit der Gegenzeichnung
+  const zeit=typeof pzZeitDaten==='function'?pzZeitDaten(D,h):null;
+  const summe=zeit?(zeit.rows[0].at(-1)?.sum||0)/100:null, bald=aktiv.filter(v=>v.ende&&peTage(v.ende)<=365).length;
   const offenR=D.rechnungen.filter(r=>r.status==='offen'), nK=peKarten(D).jetzt, ueberf=offenR.some(r=>r.art!=='spende'&&r.faellig&&r.faellig<h);   // Spenden sind freiwillig: nie rot
   const nSp=offenR.filter(r=>r.art==='spende').length, nRe=offenR.length-nSp, nP=new Set(aktiv.map(v=>v.sponsor)).size;
   const reO=offenR.filter(r=>r.art!=='spende'), spO=offenR.filter(r=>r.art==='spende');
   const offenTxt=`offen · ${nRe} Rechnung${nRe===1?'':'en'}`+(nSp?`<small class="pe-spz">Dazu ${nSp} Spendenzusage${nSp===1?'':'n'} über ${peEur(spO.reduce((a,r)=>a+(+r.brutto||0),0))}, freiwillig</small>`:'');
   B.innerHTML=`${peSteuerFehlt()?`<div class="pe-steuer" role="note"><span>${SVI('info')} Steuernummer fehlt, Rechnungen warten.</span><button type="button" class="btn ghost sm" data-pev="verein">Vereinsdaten öffnen</button></div>`:''}<div class="pe-kpis">
       <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${aktiv.length}</b><span>${aktiv.length===1?'Vertrag':'Verträge'} bei ${nP} ${nP===1?'Partner':'Partnern'}</span></button>
-      <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${peEur(summe)}</b><span>netto je Saison</span></button>
+      <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${summe==null?'Offen':peEur(Math.round(summe))}</b><span>brutto pro Jahr${zeit?.missing[0]?' · unvollständig':''}</span></button>
       <button type="button" class="pe-kpi${bald?' warn':''}" data-pev="laufzeiten"><b>${bald}</b><span>laufen in 12 Monaten aus</span></button>
       <button type="button" class="pe-kpi" data-pev="heute"><b>${nK}</b><span>${nK===1?'Sache':'Sachen'} zu tun</span></button>
       <button type="button" class="pe-kpi voll${ueberf?' rot':offenR.length?' warn':''}" data-pev="rechnungen"><b>${peEur(reO.reduce((a,r)=>a+(+r.brutto||0),0))}</b><span>${offenTxt}</span></button>

@@ -632,6 +632,7 @@ async function pzRender(B){
   const waUnter=nG?[dgz?'':'Gib dem Vorstand kurz Bescheid',teile.length>1?'Dazu: '+teile.slice(1).join(', '):dgz?'In der Steuerung ansehen':''].filter(Boolean).join('. '):teile.join(', ');
 
   B.innerHTML=`<div class="pz">
+    <section class="pzZeit" aria-label="Partnerentwicklung" hidden></section>
     <section class="pz-hero">
       <img class="pz-bild" src="partner/stadion-abend.webp" alt="" aria-hidden="true" onerror="this.remove()">
       <div class="pz-in">
@@ -673,6 +674,7 @@ async function pzRender(B){
   const jump=B.querySelector('[data-pz-places]');
   if(jump)jump.onclick=()=>{const el=B.querySelector('.pzStand');el.focus({preventScroll:true});el.scrollIntoView({block:'start'})};
   pzFinderStart(B.querySelector('.pzFinder'),S);
+  if(typeof PE!=='undefined'&&PE.d?.ich&&PE.d.ich===SVU?.id)pzZeitStart(B.querySelector('.pzZeit'),PE.d,S,h);
   pzStandStart(B.querySelector('.pzStand'),K,S,h);
 }
 // Tippt gerade jemand in die Suche? Dann nicht alles neu zeichnen.
