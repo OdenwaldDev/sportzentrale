@@ -1,3 +1,5 @@
+      if(!tip){ const tb=th.closest('table'), h=tb&&tb.querySelector('thead th'); if(th.closest('tbody')&&h&&svmNorm(h.textContent)==='Bereich')tip='Bereich der App: Haken = diese Rolle darf ihn nutzen.'; }
+      if(tip){ th.title=tip; th.classList.add('kpi-th'); const b=th.querySelector('button'); if(b)b.title=tip; } }); }catch(e){}
   try{ sv40Breit(root||document); }catch(e){} }; }
 
 /* ---------- Breite Tabellen: Pfeile zum seitlichen Blättern ---------- */
