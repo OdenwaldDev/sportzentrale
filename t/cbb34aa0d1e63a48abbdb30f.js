@@ -598,7 +598,7 @@ function pzSchritt(x){
 function pzStill(x){ const l=typeof spoLetzter==='function'?spoLetzter(x.id):null; const am=l?l.am:String(x.geaendert_am||'').slice(0,10); return am?{am,tage:spoTage(am)}:null; }
 
 async function pzRender(B){
-  if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partner gewinnen</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); }
+  if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partnerzentrale</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); }
   if(!SPO.loaded){ B.innerHTML=`<div class="card"><div class="empty">Konnte nicht laden: ${pzE(SPO.err||'unbekannt')}</div></div>`; return; }
   // Präsentationen und Steuerung im Hintergrund nachladen (gemeinsame Ladeversprechen), dann neu zeichnen
   if(typeof PD!=='undefined'&&!PD.d&&typeof pdLaden==='function'&&!PZ.pdl){ PZ.pdl=1; pdLaden().then(()=>{ if(SPO.view==='zentrale'&&B.isConnected&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pdl=0; }); }
@@ -622,7 +622,7 @@ async function pzRender(B){
   const aufDemWeg=unterwegs+zahl.idee;
   // Freie Plätze aus der Partner-Engine (Belegungen): partner_kontingente rechnet seit 106 damit
   const K=(typeof PD!=='undefined'&&PD.d&&PD.d.kontingente)||null;
-  const frei=K?Object.values(K).reduce((a,k)=>a+Math.max(0,(+k.max||0)-(+k.belegt||0)),0):null;
+  const frei=K&&Object.keys(pzPakete).every(key=>Number.isInteger(K[key]?.max)&&Number.isInteger(K[key]?.belegt))?Object.keys(pzPakete).reduce((a,key)=>a+Math.max(0,K[key].max-K[key].belegt),0):null;
   const satz3=frei!=null?` In den Partnerstufen sind noch <b>${frei}</b> Plätze frei.`:'';
   const nW=typeof peKarten==='function'&&PE.d?peKarten(PE.d).jetzt:waechter.length;   // Karten zählen, nicht Einträge
   // Titel ist die wichtigste Aufgabe (Gegenzeichnen), darunter der Rest: „8 Verträge warten auf deine Unterschrift · Dazu: 1 Rechnung, 1 Warteliste“
@@ -633,27 +633,33 @@ async function pzRender(B){
 
   B.innerHTML=`<div class="pz">
     <section class="pz-hero">
-      <img class="pz-bild" src="partner/hero.jpg" alt="" aria-hidden="true" onerror="this.remove()">
+      <img class="pz-bild" src="partner/stadion-abend.webp" alt="" aria-hidden="true" onerror="this.remove()">
       <div class="pz-in">
         <span class="pz-hand">Saison ${pzE(pzSaison())}</span>
-        <h2 class="pz-h1">Partner gewinnen</h2>
-        <p class="pz-satz">${satz}<span class="pz-mehrsatz">${satz2}${satz3}</span></p>
+        <h2 class="pz-h1">Partnerzentrale</h2>
+        <div class="pzFinder"></div>
+        <button type="button" data-pz-places>Partnerplätze${frei!=null?' · '+frei+' frei':''} <span aria-hidden="true">↓</span></button>
         <nav class="pz-weg" aria-label="Der Weg zum Partner">${PZ_WEG.map(([k,l])=>`<button type="button" class="pz-st${PZ.st===k?' on':''}${zahl[k]?' voll':''}" data-pzst="${k}" aria-pressed="${PZ.st===k}">
             <i class="pz-dot" aria-hidden="true"></i><b>${zahl[k]}</b><span>${k==='angeschrieben'?'Ange\u00ADschrieben':l}</span></button>`).join('')}</nav>
         <div class="pz-akt"><button type="button" class="pz-b or" id="pzNeu">${SVI('plus')} Neue Firma</button>
-          ${typeof ptStart==='function'?`<button type="button" class="pz-b pz-ter" id="pzTer" aria-label="Termin vorbereiten">${SVI('cal')} <span>Termin vorbereiten</span></button>`:''}</div>
+          ${typeof ptStart==='function'?`<button type="button" class="pz-b pz-ter" id="pzTer" aria-label="Termin vorbereiten">${SVI('cal')} <span>Termin vorbereiten</span><i class="pzMiniTermin" aria-hidden="true">Termin</i></button>`:''}</div>
       </div>
     </section>
 
     <section class="pz-papier">
-      <div class="pzStand"></div>
       ${nW?`<button type="button" class="pz-waechter" id="pzWa"><span class="pz-wi">${SVI('bell')}</span><span><b>${pzE(waTitel)}</b><small>${pzE(waUnter||'In der Steuerung ansehen')}</small></span>${SVI('chev')}</button>`:''}
-      <div class="pz-kopf"><h3 class="pz-h2">${startIdeen?'Mit diesen dreien anfangen':'Heute dran'}</h3>${startIdeen&&ideen.length?'<span class="pz-hand dk">die besten aus der Liste</span>':''}</div>
+      <div class="pz-kopf"><h3 class="pz-h2">${startIdeen?(ideen.length?'Vorschläge':'Firmen'):'Heute dran'}</h3>${startIdeen&&ideen.length?'<span class="pz-hand dk">die besten aus der Liste</span>':''}</div>
       ${heute.length?`<div class="pz-heute">${heute.map(x=>pzZeile(x,true)).join('')}</div>`:naechste.length?'<p class="pz-leer pz-nichts">Heute ist nichts fällig. Als Nächstes:</p>':'<p class="pz-leer">Noch keine Firma auf der Liste. Leg die erste mit „Neue Firma“ an.</p>'}
       ${naechste.length?`${heute.length?'<h3 class="pz-h2 pz-h3">Als Nächstes</h3>':''}<div class="pz-naechst">${naechste.map(x=>pzZeile(x,false)).join('')}</div>`:''}
 
       ${aufDemWeg?`<button type="button" class="pz-alle pz-zuf" id="pzFirmen">Alle ${aufDemWeg} Firmen unterwegs ${SVI('chev')}</button>`:''}
     </section>
+    <details class="pzBilanz"><summary>Stand der Ansprache</summary><p class="pz-satz">${satz}<span class="pz-mehrsatz">${satz2}${satz3}</span></p></details>
+    <div class="pzStand" tabindex="-1"></div>
+    <nav class="pzShortcuts" aria-label="Weitere Partnerbereiche">
+      <button type="button" data-pz-link="banden"><small>Am Platz</small>Banden <span aria-hidden="true">›</span></button>
+      <button type="button" data-pz-link="decks"><small>Für den Termin</small>Präsentationen <span aria-hidden="true">›</span></button>
+    </nav>
   </div>`;
 
   // Eine Firmenliste: Stationen und „Alle … Firmen auf dem Weg“ öffnen den Reiter Firmen mit passendem Filter
@@ -663,13 +669,18 @@ async function pzRender(B){
   const te=B.querySelector('#pzTer'); if(te)te.onclick=()=>ptStart();
   const wa=B.querySelector('#pzWa'); if(wa)wa.onclick=()=>{ if(typeof PE!=='undefined')PE.v='heute'; pzWechsel('steuerung'); };
   pzVerdrahten(B.querySelector('.pz-heute'));
+  B.querySelectorAll('[data-pz-link]').forEach(b=>b.onclick=()=>pzWechsel(b.dataset.pzLink));
+  const jump=B.querySelector('[data-pz-places]');
+  if(jump)jump.onclick=()=>{const el=B.querySelector('.pzStand');el.focus({preventScroll:true});el.scrollIntoView({block:'start'})};
+  pzFinderStart(B.querySelector('.pzFinder'),S);
   pzStandStart(B.querySelector('.pzStand'),K,S,h);
 }
 // Tippt gerade jemand in die Suche? Dann nicht alles neu zeichnen.
-function pzTippt(B){ const a=document.activeElement; return !!(a&&(a.id==='pzQ'||a.closest?.('.pzStand'))&&B.contains(a)); }
+function pzTippt(B){ const a=document.activeElement; return !!(a&&(a.id==='pzQ'||a.closest?.('.pzStand,.pzFinder'))&&B.contains(a)); }
 function pzVerdrahten(R){ if(!R)return;
   R.querySelectorAll('[data-pzgo]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); pzLos(b.dataset.pzgo,b.dataset.pzk); });
   R.querySelectorAll('[data-pzweiter]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); paEinmal(b,()=>pzWeiter(b.dataset.pzweiter)); });
+  R.querySelectorAll('[data-kontaktedit]').forEach(b=>b.onclick=e=>{e.stopPropagation();pzKontaktEdit(b.dataset.kontaktedit)});
   R.querySelectorAll('[data-pzakte]').forEach(r=>{ r.onclick=()=>{ if(typeof SWX!=='undefined'&&Date.now()-SWX.just<400)return; spoSponsor(r.dataset.pzakte); }; r.onkeydown=e=>{ if(e.key==='Enter'&&e.target===r)spoSponsor(r.dataset.pzakte); }; }); }
 function pzSaison(){ const d=new Date(), y=d.getFullYear()%100, a=d.getMonth()>=6?y:y-1; return String(a).padStart(2,'0')+'/'+String(a+1).padStart(2,'0'); }
 function pzWechsel(v){ spoWechsel(v); try{ document.getElementById('panel-sponsoring').scrollIntoView({block:'start'}); }catch(e){} }
@@ -687,7 +698,7 @@ function pzZeile(x,gross){
     <div class="pz-zt"><b>${pzE(x.firma)}${x.vip?' <span class="pz-vip" title="VIP-Firma" aria-label="VIP-Firma">★</span>':''}${typeof spoNeuK==='function'&&spoNeuK(x)?' <span class="pz-best pz-neuk">Neues Konzept</span>':x.bestand?' <span class="pz-best">Bestand</span>':''}</b><small>${pzE(unter)}${w.prio?` <em class="pz-prio p${w.prio}"${w.score?` title="Bewertung ${w.score} von 100"`:''}>${PZ_PRIO[w.prio]}</em>`:''}</small>
       ${tipp?`<span class="pz-tipp">${pzE(tipp)}</span>`:!x.faellig&&s.h&&x.status!=='partner'?`<span class="pz-tipp pz-grund">${pzE(s.h)}</span>`:''}${x.faellig&&x.status!=='partner'&&!gz?`<span class="pz-tipp${x.faellig<=svtHeute()?' rot':''}">${SVI('clock')} ${pzE(spoDat(x.faellig))}</span>`:''}
       ${still?`<span class="pz-ruhe">Seit dem ${pzE(spoDat(ruhe.am))} nichts mehr vermerkt</span>`:''}
-      <span class="pz-spur" aria-label="Station ${i+1} von 5">${spur}</span></div>
+      ${pzStift(x,true)}<span class="pz-spur" aria-label="Station ${i+1} von 5">${spur}</span></div>
     <div class="pz-zb"><button type="button" class="pz-go" data-pzgo="${pzE(x.id)}" data-pzk="${s.k}">${SVI(s.ic)}<span>${s.t}</span></button>
       ${pzZweiter(x,s,naechst)}</div>
   </article>`;

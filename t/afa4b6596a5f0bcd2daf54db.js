@@ -316,6 +316,7 @@ function spoSponsor(id){
   const kz=typeof pzKurz==='function'?pzKurz(x.firma):x.firma.slice(0,2).toUpperCase(), kf=typeof pzFarbe==='function'?pzFarbe(x.firma):'#1d2760';
   const M=svModal(`<div class="spo-akte"><div class="mhead"><div class="spo-av pz-lg" style="--lc:${kf}">${svEsc(kz)}</div><div><h2 style="margin:0">${svEsc(x.firma)}${x.vip?' <span class="pz-vip" title="VIP-Firma">★</span>':''}</h2>
       <div class="msub">${[x.ansprechpartner&&(x.ansprechpartner+(x.funktion?' ('+x.funktion+')':'')),x.branche,x.bestand?'Bestandspartner':''].filter(Boolean).map(svEsc).join(' · ')}</div>${x.pate?`<div class="msub spo-pate">Pate bei uns: <b>${svEsc(x.pate)}</b></div>`:''}</div></div>
+    <div class="pzEditRow"><button type="button" class="pzEdit" data-pz-person><span aria-hidden="true">✎</span> Kontakt ändern</button><button type="button" class="pzEdit" data-pz-full>Firmendaten</button></div>
     <p class="spo-vipz"><button type="button" class="spo-link" id="spoVip" aria-pressed="${x.vip?'true':'false'}">${x.vip?'★ VIP-Firma, Kennzeichen entfernen':'☆ Als VIP-Firma kennzeichnen'}</button></p>
     ${spoAkteSchritt(x)}
     <a class="btn sm" id="spoDirektangebot" target="_blank" rel="noopener" hidden>Zum Angebot</a>
@@ -367,6 +368,8 @@ function spoSponsor(id){
       if(art==='treffen'&&['idee','angeschrieben'].includes(x.status))await spoStatus(x,'gespraech',false);
       kToast('✓ '+SPO_ART[art][1]+' eingetragen'); await spoLoad(true); spoSponsor(id); spoBody(); }catch(e){ kToast('⚠️ '+e.message); } },'Speichert …');
   M.querySelector('#spoEd').onclick=()=>spoForm(x);
+  M.querySelector('[data-pz-full]').onclick=()=>spoForm(x);
+  M.querySelector('[data-pz-person]').onclick=()=>pzKontaktEdit(id,true);
   const vt=M.querySelector('#spoVt'); if(vt)vt.onclick=()=>paEinmal(vt,()=>spoVertragLos(x));
   // Verträge kommen aus der Partner-Engine; ist sie noch nicht geladen, wird der Abschnitt nachgezeichnet
   const avDraht=()=>{ M.querySelectorAll('[data-spogz]').forEach(b=>b.onclick=()=>peGegenzeichnen((PE.d.vertraege||[]).find(v=>v.id===b.dataset.spogz)));
@@ -434,7 +437,14 @@ async function spoVertragPdf(id){
   catch(e){ kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
 function spoForm(x){
   // „Partner“ im Stand gibt es nur mit Vertrag: erst die Verträge laden, sonst fehlt die Option bei echten Partnern
-  if(x&&x.id&&typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'){ peLaden().catch(()=>{}).then(()=>spoForm(x)); return; }
+  if(x&&x.id&&typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'){
+    const uid=SVU?.id;
+    peLaden().catch(()=>null).then(()=>{
+      if(!uid||uid!==SVU?.id||window.__svbcOut)return;
+      if(!PE.d){kToast('Firmendaten konnten nicht geladen werden. Bitte erneut versuchen.');return}
+      spoForm(x);
+    });return;
+  }
   x=x||{status:'idee'};
   const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${x.id?svEsc(x.firma)+' bearbeiten':'Neue Firma'}</h2></div></div>
     <form id="spoF" class="editgrid svt-form" autocomplete="off">

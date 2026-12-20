@@ -1,3 +1,6 @@
+  {g:'Spiele',l:['Wettbewerb'],t:'Wettbewerb',k:'Liga oder Pokal, mit Spieltag.',d:'Wie bei FuPa und fussball.de angegeben.'},
+  {g:'Spiele',l:['Quelle'],t:'Quelle',k:'Woher der Eintrag kommt.',d:'FuPa, fussball.de oder App. Bei mehreren Quellen gilt die Reihenfolge unter Wissen → Datenquellen.'},
+  {g:'Spiele',l:['Angabe'],t:'Angabe',k:'Welche Information gemeint ist.',d:'Zum Beispiel Ergebnis, Aufstellung oder Torschützen.'},
   {g:'Spiele',l:['Es gilt'],t:'Es gilt',k:'Welche Quelle Vorrang hat.',d:'Die erste genannte Quelle zählt, die zweite springt ein, wenn die erste nichts liefert.'},
   {g:'Spiele',l:['Warum'],t:'Warum',k:'Begründung für den Vorrang.',d:'Zum Beispiel: FuPa hat Minuten und Vorlagen, fussball.de ist der amtliche Bericht.'},
   {g:'Verwaltung',l:['Bereich'],t:'Bereich',k:'Teil der App, für den ein Recht gilt.',d:'Haken bedeutet: Diese Rolle darf den Bereich sehen oder bearbeiten.'},
