@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.463', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.464', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.464',v:'0.99.464',datum:'2026-12-20',titel:'Textwart: Herzen immer als Paar',kurz:'Am Schluss stehen Blau und Orange jetzt immer zusammen, auch wenn dein Text schon mit einem Herz endet.',punkte:[{r:'team',t:'Endet dein Text mit 💙 oder 🧡, ergänzt der Textwart nur das fehlende Herz statt ein zweites Paar dazuzusetzen.'},{r:'team',t:'Andere Herzen wie 💙🤍 bleiben stehen, das Paar kommt dahinter und immer vor die Hashtags.'},{r:'team',t:'Fehlt eine Überschrift, liefert der Textwart zuverlässiger eine, und es gibt höchstens drei Hinweise.'}]},
   {id:'0.99.463',v:'0.99.463',datum:'2026-12-20',titel:'Partnerbereich wärmer',kurz:'Die Logos der Firmen stehen in der Partner-Zentrale in Farbe, das Foto im Kopf leuchtet stärker, gewählte Filter sind in Salbei.',punkte:['Wer eine Präsentation aus der App öffnet, sieht den Übergang: Der Vorhang hebt sich aus der App in die helle Welt für die Partner.']},
   {id:'0.99.462',v:'0.99.462',datum:'2026-12-20',titel:'Partnerbereich in Anthrazit',kurz:'Zentrale, Firmenliste, Kalender und Trikot-Creator im Partnerbereich und das Studio für Veranstaltungen sind jetzt dunkel wie der Rest der App.',punkte:['Logos der Partner, Unterschriftsfelder und QR-Codes bleiben auf Weiß, damit man sie gut erkennt.','Die Überschriften auf der Startseite der Leitung sind wieder ruhiger Text.']},
   {id:'0.99.461',v:'0.99.461',datum:'2026-12-20',titel:'Rückfrage auch bei eigenen Plänen',kurz:'Die Frage „Wie geht es deinem Körper?“ kommt jetzt auch nach eigenen Plänen und Fußballplänen.',punkte:['War es zu viel oder tut etwas weh, schlägt der Begleiter zwei Wochen lang kein Mehrgewicht vor.','Gespeichert wird nur, bis wann die Pause gilt, nicht deine Antwort.']},

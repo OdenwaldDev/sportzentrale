@@ -1,3 +1,8 @@
+const SV40_KPI_RE=[[/^Monate/,'Beteiligung in den Monaten des gewählten Zeitraums, je Monat eine Spalte.'],[/^(Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\b/,'Beteiligung in diesem Monat.'],
+  [/^\d{1,2}\.\d{1,2}\.?$/,'Termin an diesem Tag.'],[/^(KW|Woche)/,'Kalenderwoche.']];
+{ const _st40=svmTipps; svmTipps=function(root){ _st40.apply(this,arguments);
+  try{ (root||document).querySelectorAll('th').forEach(th=>{ if(th.title||th.classList.contains('kpi-th'))return; const n=svmNorm(th.textContent); if(!n)return;
+      let tip=null; for(const [re,t] of SV40_KPI_RE){ if(re.test(n)){ tip=t; break; } }
       if(!tip){ const tb=th.closest('table'), h=tb&&tb.querySelector('thead th'); if(th.closest('tbody')&&h&&svmNorm(h.textContent)==='Bereich')tip='Bereich der App: Haken = diese Rolle darf ihn nutzen.'; }
       if(tip){ th.title=tip; th.classList.add('kpi-th'); const b=th.querySelector('button'); if(b)b.title=tip; } }); }catch(e){}
   try{ sv40Breit(root||document); }catch(e){} }; }

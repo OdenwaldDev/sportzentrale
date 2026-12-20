@@ -1,3 +1,6 @@
+    punkte:[{ic:'i',t:'Nachweis für die Vereinswebsite',d:'Der Eigentumsnachweis ermöglicht der Leitung, Googles Sicherheitsbericht zur Website einzusehen und eine erneute Prüfung zu beantragen.',r:'admin'}]},
+  {id:'0.99.103',v:'0.99.103',datum:'2026-11-19',titel:'Aktueller Stand beim App-Test',kurz:'Die Testseite zeigt den verfügbaren Installationsweg je Handy.',
+    punkte:[{ic:'i',t:'Android-Test noch nicht gestartet',d:'Solange der Android-Test noch nicht offen ist, führt die Testseite zur Browser-App. Bis dahin kannst du die Vereinsapp im Browser nutzen.'}]},
   {id:'0.99.102',v:'0.99.102',datum:'2026-11-19',titel:'Partnerflow vergrößern',kurz:'Auch beim Zoomen bleiben die Folien und die Navigation erreichbar.',
     punkte:[{ic:'↔',t:'Zoomen ohne Unterbrechung',d:'Die Hochkant-Sperre ist entfernt. Beim Vergrößern und Verschieben bleibt die aktuelle Folie stehen; mit Weiter gehst du wie gewohnt weiter.',r:'admin'}]},
   {id:'0.99.101',v:'0.99.101',datum:'2026-11-18',titel:'Schritt für Schritt aufs iPhone',kurz:'Der Einrichtungsablauf führt dich durch TestFlight bis zur Anmeldung.',
@@ -1556,8 +1559,3 @@ const SV40_KPI=[
   const ms=SVM_KPI.find(x=>x.t==='MScore'); if(ms){ ms.k='Spielstärke, gleiche Skala wie der Eye-Test mal zehn: 70 = Stammspieler Kreisliga A, 100 = Gruppenliga.'; ms.d='40 = Stammspieler Kreisliga C, 55 = B, 70 = A, 85 = Kreisoberliga, 100 = Gruppenliga. Setzt sich zusammen aus Einsatz, Leistung, Eye-Test und bei eigenen Spielern Trainings- und Spielleistung. Unter Wissen → Modell ist alles erklärt.'; }
   const og=SVM_KPI.find(x=>x.t==='Ohne Grund gefehlt'); if(og){ const i=SVM_KPI.indexOf(og); SVM_KPI.splice(i,1); }
 })();
-const SV40_KPI_RE=[[/^Monate/,'Beteiligung in den Monaten des gewählten Zeitraums, je Monat eine Spalte.'],[/^(Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\b/,'Beteiligung in diesem Monat.'],
-  [/^\d{1,2}\.\d{1,2}\.?$/,'Termin an diesem Tag.'],[/^(KW|Woche)/,'Kalenderwoche.']];
-{ const _st40=svmTipps; svmTipps=function(root){ _st40.apply(this,arguments);
-  try{ (root||document).querySelectorAll('th').forEach(th=>{ if(th.title||th.classList.contains('kpi-th'))return; const n=svmNorm(th.textContent); if(!n)return;
-      let tip=null; for(const [re,t] of SV40_KPI_RE){ if(re.test(n)){ tip=t; break; } }

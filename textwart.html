@@ -146,6 +146,9 @@ function ueberschneidet(a, e, B) {
 }
 
 const HERZ_FALSCH = '\u{1F9E1}\u{1F499}', HERZ = '\u{1F499}\u{1F9E1}';   // 🧡💙 und 💙🧡
+const BLAU = '\u{1F499}', ORANGE = '\u{1F9E1}';
+// Herzen direkt am Ende (ohne Leerzeichen dazwischen): ❤️ ❣️ 💓 bis 💟 🖤 🤍 🤎 🧡 🩵 🩶 🩷, je mit Variantenzeichen
+const HERZEN_ENDE = /(?:(?:\u2764|\u2763|[\u{1F493}-\u{1F49F}]|\u{1F5A4}|\u{1F90D}|\u{1F90E}|\u{1F9E1}|[\u{1FA75}-\u{1FA77}])\uFE0F?)+$/u;
 const ohneBild = s => String(s || '').replace(/\r\n?/g, '\n').split('\n')[0].replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
 
 // Stellen im Rohtext. Antwort: { stellen: [{id, a, e, alt, neu, art, nach?}], weg }
@@ -273,11 +276,19 @@ function zusammensetzen(roh, stellen, dank, an) {
     const s = jetzt(), ort = satzEnde(s);
     einfuegen(teile, ort < 0 ? s.length : ort, { id: 'dank', art: 'dank', an: istAn('dank'), alt: '', neu: dank, vor: s.trim() ? '\n\n' : '', nach: ort >= 0 && /\S/.test(s[ort] || '') ? ' ' : '' });
   }
-  const s2 = jetzt();
-  if (s2.indexOf(HERZ) < 0 && s2.indexOf(HERZ_FALSCH) < 0) {
-    const ort = satzEnde(s2);
-    einfuegen(teile, ort < 0 ? s2.length : ort, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: HERZ, vor: ort < 0 ? (s2 ? '\n' : '') : ' ', nach: ort >= 0 && /\S/.test(s2[ort] || '') ? ' ' : '' });
-  }
+  // Herzen (Textregeln 1.4, 4.2): Am Schluss stehen Blau und Orange immer als Paar 💙🧡, hinter dem letzten Satz und vor den Hashtags.
+  // Endet der letzte Satz mit einem einzelnen 💙 oder 🧡, kommt nur das fehlende Herz dazu. Andere Herzen (💙🤍) bleiben, das Paar
+  // kommt mit Leerzeichen dahinter. Einzelne Herzen mitten im Text bleiben und zählen nicht; steht das Paar schon irgendwo, kommt kein
+  // zweites dazu (wie seit 0.99.443), ein einzelnes Herz am Schluss wird aber immer ergänzt.
+  const s2 = jetzt(), ort = satzEnde(s2), o = ort < 0 ? s2.length : ort;
+  let gruppe = (s2.slice(0, o).match(HERZEN_ENDE) || [''])[0];
+  if (HERZEN_ENDE.test(s2.slice(0, o - gruppe.length).trimEnd())) gruppe = '';   // „💙 🧡“ oder „💙🧡 💙“: kein einzelnes Herz
+  const nach = ort >= 0 && /\S/.test(s2[ort] || '') ? ' ' : '';
+  if (/\u{1F499}\s+\u{1F9E1}$/u.test(s2.slice(0, o))) { /* „💙 🧡“ mit Leerzeichen: steht schon als Paar da */ }
+  else if (gruppe === BLAU) einfuegen(teile, o, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: ORANGE, vor: '', nach });
+  else if (gruppe === ORANGE) einfuegen(teile, o - ORANGE.length, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: BLAU, vor: '', nach: '' });
+  else if (s2.indexOf(HERZ) < 0 && s2.indexOf(HERZ_FALSCH) < 0)
+    einfuegen(teile, o, { id: 'herzen', art: 'herzen', an: istAn('herzen'), alt: '', neu: HERZ, vor: ort < 0 ? (s2 ? '\n' : '') : ' ', nach });
   return { text: jetzt(), teile };
 }
 
@@ -306,7 +317,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.463'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.464'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
