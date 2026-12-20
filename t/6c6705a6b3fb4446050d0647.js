@@ -674,7 +674,7 @@ async function pzRender(B){
   const jump=B.querySelector('[data-pz-places]');
   if(jump)jump.onclick=()=>{const el=B.querySelector('.pzStand');el.focus({preventScroll:true});el.scrollIntoView({block:'start'})};
   pzFinderStart(B.querySelector('.pzFinder'),S);
-  if(typeof PE!=='undefined'&&PE.d?.ich&&PE.d.ich===SVU?.id)pzZeitStart(B.querySelector('.pzZeit'),PE.d,S,h);
+  if(typeof PE!=='undefined'&&PE.d?.ich&&PE.d.ich===SVU?.id)pzKampagne(B.querySelector('.pzZeit'),PE.d,S,h);
   pzStandStart(B.querySelector('.pzStand'),K,S,h);
 }
 // Tippt gerade jemand in die Suche? Dann nicht alles neu zeichnen.

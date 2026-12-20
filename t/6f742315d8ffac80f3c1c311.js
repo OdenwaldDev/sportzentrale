@@ -369,6 +369,7 @@ function spoSponsor(id){
       kToast('✓ '+SPO_ART[art][1]+' eingetragen'); await spoLoad(true); spoSponsor(id); spoBody(); }catch(e){ kToast('⚠️ '+e.message); } },'Speichert …');
   M.querySelector('#spoEd').onclick=()=>spoForm(x);
   M.querySelector('[data-pz-full]').onclick=()=>spoForm(x);
+  if(typeof pzAkteStand==='function')pzAkteStand(M,x);
   M.querySelector('[data-pz-person]').onclick=()=>pzKontaktEdit(id,true);
   const vt=M.querySelector('#spoVt'); if(vt)vt.onclick=()=>paEinmal(vt,()=>spoVertragLos(x));
   // Verträge kommen aus der Partner-Engine; ist sie noch nicht geladen, wird der Abschnitt nachgezeichnet

@@ -370,6 +370,56 @@ function hzPlanVorschau(row,v){
   }
   row.append(d);d.onclose=()=>d.remove();d.showModal();
 }
+
+function hzMeineRollen(home,hello,junior){
+ const uid=SVU?.id;
+ let nav=hello.querySelector('.hzRessorts');
+ const clear=()=>{nav?.remove()};
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();return false}
+ if(HZ.rollen?.uid!==uid){
+  clear();nav=null;
+  const state=HZ.rollen={uid,player:false,keys:[]};
+  const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
+  Promise.allSettled([
+   Promise.resolve().then(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
+   Promise.resolve().then(()=>SVB.sb.rpc('meine_mannschaft'))
+  ]).then(([f,m])=>{
+   if(!valid())return;
+   state.keys=f.value?.error?[]:(f.value?.data||[]).map(r=>r.bereich);
+   state.player=!!(!m.value?.error&&m.value?.data?.ok&&m.value.data.ich);
+   hzOrdnen();
+  });
+ }
+ const state=HZ.rollen;
+ if(home.dataset.bereich==='gesundheit'){clear();return state.player}
+ const allowed=k=>typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
+ const entries=[
+ ['sponsoring','Partner','Firmen und Verträge','stadion-abend'],
+ ['studio','Kommunikation','Beiträge und Medien','vereinsfoto-teamkreis'],
+ ['plakat','Spieltag','Plakate','heim-nebel'],
+ ['veranstaltungen','Veranstaltungen','Termine und Helfer','orga-taktik'],
+ ['kasse','Kasse','Kassenbereich','stadion-abend'],
+ ['scout','Scouting','Spieler beobachten','orga-taktik'],
+ ['kader','Kader','Planung','vereinsfoto-teamkreis']
+ ].filter(([k])=>{
+   const access=typeof svDarf==='function'&&svDarf(k==='studio'?'studio:social':k)===true;
+   const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
+   return (assigned||(['studio','sponsoring'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
+ });
+ if(!entries.length){clear();return state.player}
+ const key=JSON.stringify([uid,entries.map(e=>e[0])]);
+ if(nav?.dataset.key!==key){
+  clear();nav=document.createElement('nav');nav.className='hzRessorts';nav.dataset.key=key;nav.setAttribute('aria-label','Meine Bereiche');
+  for(const [k,title,sub,img] of entries){
+   const b=document.createElement('button');b.type='button';b.style.setProperty('--motiv','url("partner/'+img+'.webp")');
+   b.innerHTML='<b>'+title+'</b><small>'+sub+'</small>';
+   b.onclick=()=>{if(nav.isConnected&&SVU?.id===uid&&!window.__svbcOut&&allowed(k))goTab(k)};
+   nav.append(b);
+  }
+  hello.append(nav);
+ }
+ return state.player;
+}
 function hzBereiche(home,hello,plan){
   const junior=plan.k==='jugendkind'||!!SVU?.jugend_spieler||
     (typeof jkIstKind==='function'&&jkIstKind())||(typeof min153Kind==='function'&&min153Kind());
@@ -386,10 +436,11 @@ function hzBereiche(home,hello,plan){
    });
    HZ.dayObserver.observe(home,{attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
   }
+  const linked=typeof hzMeineRollen==='function'&&hzMeineRollen(home,hello,junior);
   const view=hzVorschau(home,hello,junior);
-  if(!view&&!['spieler','spielermin'].includes(plan.k))home.classList.remove('hz-hat-studio');
+  if(!view&&!linked&&!['spieler','spielermin'].includes(plan.k))home.classList.remove('hz-hat-studio');
   const diary=home.querySelector(':scope > .hz-technik');
-  const seniorDiary=SVU?.id&&['spieler','spielermin'].includes(plan.k)&&!view&&!SVU.jugend_spieler&&
+  const seniorDiary=SVU?.id&&(linked||['spieler','spielermin'].includes(plan.k))&&!view&&!SVU.jugend_spieler&&
     !(typeof jkIstKind==='function'&&jkIstKind())&&!(typeof min153Kind==='function'&&min153Kind());
   if(diary&&(!seniorDiary||diary.owner!==SVU.id))diary.remove();
   else if(diary){
@@ -397,9 +448,9 @@ function hzBereiche(home,hello,plan){
     if(diary.hidden)diary.querySelector('details').open=false;
   }
   const oldGear=home.querySelector(':scope > .hz-gear');
-  if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||(!view&&!['spieler','spielermin'].includes(plan.k))||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
+  if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||(!view&&!linked&&!['spieler','spielermin'].includes(plan.k))||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
   const oldSync=home.querySelector(':scope > .hz-sync');
-  if(oldSync&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!['spieler','spielermin'].includes(plan.k)||typeof jkIstKind==='function'&&jkIstKind()))oldSync.remove();
+  if(oldSync&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!linked&&!['spieler','spielermin'].includes(plan.k)||typeof jkIstKind==='function'&&jkIstKind()))oldSync.remove();
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
   if(plan.k==='jugendkind'||(typeof jkIstKind==='function'&&jkIstKind())){
     hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
@@ -408,10 +459,10 @@ function hzBereiche(home,hello,plan){
   const minimal=plan.k==='spielermin';
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
-  if(!uid||(!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
+  if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
     row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
   }
-  const player=(minimal||plan.k==='spieler'||!!view?.on)&&!(typeof min153Kind==='function'&&min153Kind());
+  const player=(linked||minimal||plan.k==='spieler'||!!view?.on)&&!(typeof min153Kind==='function'&&min153Kind());
   if(HZ.bereichUid!==uid||HZ.player!==player){
     row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
     HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
@@ -433,6 +484,7 @@ function hzBereiche(home,hello,plan){
       if(home.dataset.bereich==='gesundheit')window.dispatchEvent(new Event('sv-health-open'));
     });
     hello.append(row);
+    const rn=hello.querySelector('.hzRessorts');if(rn)hello.append(rn);
     if(player){
       const nav=row.querySelector('.hz-switch');nav.prepend(nav.lastElementChild);
       if(!view)hzBewegung(row,uid);

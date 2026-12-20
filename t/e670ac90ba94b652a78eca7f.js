@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.483',v:'0.99.483',datum:'2026-12-20',titel:'Deine Bereiche und der Partnerstand',kurz:'Spieler starten mit Gesundheit. Orga bündelt deine Zuständigkeiten.',punkte:['Die Partnerzentrale zeigt Zusagen über die Laufzeit und die nächste Stufe. Die Akte zeigt Unterschriften und Rechnungen.']},
   {id:'0.99.482',v:'0.99.482',datum:'2026-12-20',titel:'Textwart: sauberer Satz nach dem Streichen',kurz:'Streicht der Textwart eine abwertende Aussage, bleibt kein Komma vor einem neuen Satz mehr stehen.',punkte:[{r:'team',t:'Aus „platt gemacht, sie waren … Danke an alle“ wird „platt gemacht. Danke an alle“: das Komma wird zum Punkt.'},{r:'team',t:'Der Punkt gehört zur Streichung. Tippst du sie an, kommen Komma und Satz wörtlich zurück.'}]},
   {id:'0.99.481',v:'0.99.481',datum:'2026-12-20',titel:'Verträge und Potenzial',kurz:'Beide Linien auf einer Zeitachse.',punkte:['Tippe auf ein Firmenkürzel oder streiche über den Verlauf.']},
   {id:'0.99.480',v:'0.99.480',datum:'2026-12-20',titel:'Die Partnersaison im Zeitstrahl',kurz:'Verträge, bezahlte Rechnungen und Potenzial getrennt ansehen.',punkte:['Tippe auf eine Firma unter der Kurve, um den Beitrag und die Akte zu sehen.']},
