@@ -1,3 +1,5 @@
+  {g:'Spiele',l:['Art'],t:'Art',k:'Liga, Pokal oder Freundschaftsspiel.',d:'Freundschaftsspiele zählen nicht in die Statistik der Pflichtspiele.'},
+  {g:'Spiele',l:['Spiel'],t:'Spiel',k:'„vs“ = Heimspiel, „@“ = auswärts.',d:'Antippen öffnet die Gegneranalyse mit Formkurve, Spielberichten und der Historie gegen diesen Gegner.'},
   {g:'Spiele',l:['Wettbewerb'],t:'Wettbewerb',k:'Liga oder Pokal, mit Spieltag.',d:'Wie bei FuPa und fussball.de angegeben.'},
   {g:'Spiele',l:['Quelle'],t:'Quelle',k:'Woher der Eintrag kommt.',d:'FuPa, fussball.de oder App. Bei mehreren Quellen gilt die Reihenfolge unter Wissen → Datenquellen.'},
   {g:'Spiele',l:['Angabe'],t:'Angabe',k:'Welche Information gemeint ist.',d:'Zum Beispiel Ergebnis, Aufstellung oder Torschützen.'},
