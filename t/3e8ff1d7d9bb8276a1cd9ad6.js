@@ -1,3 +1,7 @@
+  {g:'Spielerübersicht',l:['Schw. Fuß','Schwacher Fuß'],t:'Schwacher Fuß (alt)',k:'Früher gepflegt, 1 bis 5 Sterne.',d:'Wird nicht mehr erfasst. Was beidfüßig spielt, steht unter „Fuß“.'},
+  {g:'Training',l:['Training'],t:'Training',k:'Beteiligung im Training.',d:'Da geteilt durch alle Trainings im Zeitraum. Verletzt und krank zählen nicht dagegen.'},
+  {g:'Training',l:['Spiele'],t:'Spiele',k:'Beteiligung an Spielen: im Kader oder eingesetzt.',d:'Startelf, Einwechslung oder Bank geteilt durch alle Spiele im Zeitraum.'},
+  {g:'Training',l:['Gesamt'],t:'Gesamt',k:'Training und Spiele zusammen.',d:'Alle Termine im Zeitraum, bei denen er dabei war.'},
   {g:'Training',l:['Einheit','Datum'],t:'Datum',k:'Tag des Trainings oder Spiels.',d:'Antippen öffnet den Eintrag.'},
   {g:'Training',l:['Da','Anwesend'],t:'Anwesend',k:'War dabei.',d:'Pünktlich oder später gekommen.'},
   {g:'Training',l:['Fehlt','Abwesend'],t:'Fehlt',k:'War nicht dabei oder ist an dem Tag als abwesend gemeldet.',d:'Bei bevorstehenden Spielen: eingetragene Abwesenheiten und Verletzungen, Namen beim Überfahren.'},
