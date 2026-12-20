@@ -1,3 +1,32 @@
+      try{ await SVB.sb.auth.signOut(); }catch(x){}
+      try{ localStorage.clear(); sessionStorage.clear(); }catch(x){}
+      svModal('<div class="og-form"><h2>Dein Konto ist gelöscht</h2><p>Danke für deine Zeit im Team.</p></div>');
+      setTimeout(()=>location.reload(),2500);
+    }catch(e){ f.textContent=e.message||String(e); f.hidden=false; ja.disabled=false; ja.textContent='Konto löschen'; } };
+  setTimeout(()=>i.focus(),60);
+}
+
+(function(){ try{ const s=document.createElement('style'); s.id='svm60css'; s.textContent="/* Store-Apps: Sperrbildschirm, Konto löschen */\n#svnSperre{position:fixed;inset:0;z-index:2147483000;background:#05070c;display:grid;place-items:center;padding:24px;padding-top:max(24px,env(safe-area-inset-top))}\n#svnSperre[hidden]{display:none!important}\n.svn-sp{display:grid;justify-items:center;gap:12px;text-align:center;color:#eef2f8}\n.svn-sp img{border-radius:22.37%}\n.svn-sp h2{margin:6px 0 0;font-size:22px;font-weight:750;letter-spacing:-.02em}\n.svn-sp p{margin:0;color:#a2acbf;font-size:15px}\n.svn-sp .btn{min-width:200px;min-height:48px;margin-top:10px}\n.btn.svn-rot{color:#f87171!important;border-color:color-mix(in srgb,#f87171 40%,transparent)!important}\nhtml[data-theme=\"hell\"] .btn.svn-rot{color:#b91c1c!important}\n.btn.svn-rotvoll{background:#dc2626!important;color:#fff!important;border-color:transparent!important}\n.btn.svn-rotvoll:disabled{opacity:.45}\n.svn-best{display:grid;gap:6px;margin:14px 0 4px;font-size:14px}\n.svn-best input{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:16px;letter-spacing:.06em}\n/* In der App: kein Hinweis „zum Homescreen hinzufügen“ */\nhtml.nativ .installcard,html.nativ #appInstall{display:none!important}\n"; document.head.appendChild(s); }catch(e){} })();
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
   // qrcode
   //---------------------------------------------------------------------
 

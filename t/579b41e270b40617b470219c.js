@@ -1,3 +1,4 @@
+  {g:'Bewertung',l:['Charakter'],t:'Charakter (alt)',k:'Früherer Schnitt aus Fleiß, Laufstärke, Teamgeist und mehr, wird nicht mehr gepflegt.',d:'Steht nur noch bei älteren Einträgen. Trainingsleistung und Spielleistung im MScore ersetzen ihn.'},
   {g:'Spielerübersicht',l:['Schw. Fuß','Schwacher Fuß'],t:'Schwacher Fuß (alt)',k:'Früher gepflegt, 1 bis 5 Sterne.',d:'Wird nicht mehr erfasst. Was beidfüßig spielt, steht unter „Fuß“.'},
   {g:'Training',l:['Training'],t:'Training',k:'Beteiligung im Training.',d:'Da geteilt durch alle Trainings im Zeitraum. Verletzt und krank zählen nicht dagegen.'},
   {g:'Training',l:['Spiele'],t:'Spiele',k:'Beteiligung an Spielen: im Kader oder eingesetzt.',d:'Startelf, Einwechslung oder Bank geteilt durch alle Spiele im Zeitraum.'},

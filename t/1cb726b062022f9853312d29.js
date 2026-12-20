@@ -1462,6 +1462,7 @@ function svzZeit(t){ try{ return new Date(t).toLocaleString('de-DE',{weekday:'sh
 function svzSpieler(id,txt){ const p=typeof trP==='function'&&trP(id); if(!p)return '';
   return `<div class="tra l-info svz-sp" data-svzp="${svEsc(p.id)}"><span class="tra-av">${avaHtml(p)}</span><div class="tra-b"><b>${svEsc(p.name)}</b><span>${svEsc(txt||[p.pos,p.club].filter(Boolean).join(' · '))}</span></div><button class="btn sm ghost" type="button">Profil</button></div>`; }
 async function svzInhalt(m){ const d=m.data||{};
+  if(d.typ==='finanzblick')return {h:'',knopf:'<button type="button" class="btn" data-fb-direkt>Zahlungseingänge prüfen</button>'};
   if(d.typ==='spielerfoto')return {h:''};
   let h='', knopf='', ohneText=false;
   if(m.art==='radar'&&Array.isArray(d.radar)&&d.radar.length){
@@ -1494,6 +1495,10 @@ async function svMeldungZeigen(ids){
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
   const W=document.querySelector('#modal .svz'); if(W){
+    W.querySelectorAll('[data-fb-direkt]').forEach(b=>b.onclick=()=>{
+      if(svDarf('finanzen')!==true){b.textContent='Finanzzugriff prüfen';return}
+      closeOverlay();fbOeffnen(true);
+    });
     W.querySelectorAll('[data-svzfoto]').forEach(slot=>{
       const btn=slot.querySelector('[data-foto-direkt]'),status=slot.querySelector('[role=status]'),uid=SVU?.id;
       btn.onclick=async()=>{

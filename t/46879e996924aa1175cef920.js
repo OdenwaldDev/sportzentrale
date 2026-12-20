@@ -392,8 +392,9 @@ function hzMeineRollen(home,hello,junior){
  }
  const state=HZ.rollen;
  if(home.dataset.bereich==='gesundheit'){clear();return state.player}
- const allowed=k=>typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
+ const allowed=k=>k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
  const entries=[
+ ['finanzen','Finanzen','Konto und Zahlungsplan','orga-taktik'],
  ['sponsoring','Partner','Firmen und Verträge','stadion-abend'],
  ['studio','Kommunikation','Beiträge und Medien','vereinsfoto-teamkreis'],
  ['plakat','Spieltag','Plakate','heim-nebel'],
@@ -404,7 +405,7 @@ function hzMeineRollen(home,hello,junior){
  ].filter(([k])=>{
    const access=typeof svDarf==='function'&&svDarf(k==='studio'?'studio:social':k)===true;
    const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
-   return (assigned||(['studio','sponsoring'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
+   return (assigned||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
  });
  if(!entries.length){clear();return state.player}
  const key=JSON.stringify([uid,entries.map(e=>e[0])]);
@@ -413,7 +414,7 @@ function hzMeineRollen(home,hello,junior){
   for(const [k,title,sub,img] of entries){
    const b=document.createElement('button');b.type='button';b.style.setProperty('--motiv','url("partner/'+img+'.webp")');
    b.innerHTML='<b>'+title+'</b><small>'+sub+'</small>';
-   b.onclick=()=>{if(nav.isConnected&&SVU?.id===uid&&!window.__svbcOut&&allowed(k))goTab(k)};
+   b.onclick=()=>{if(nav.isConnected&&SVU?.id===uid&&!window.__svbcOut&&allowed(k)){if(k==='finanzen')fbOeffnen();else goTab(k)}};
    nav.append(b);
   }
   hello.append(nav);
@@ -462,8 +463,9 @@ function hzBereiche(home,hello,plan){
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
     row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
   }
-  const player=(linked||minimal||plan.k==='spieler'||!!view?.on)&&!(typeof min153Kind==='function'&&min153Kind());
-  if(HZ.bereichUid!==uid||HZ.player!==player){
+  const player=(linked||minimal||plan.k==='spieler'||!!view?.on||!!(view&&svDarf('finanzen')===true))&&!(typeof min153Kind==='function'&&min153Kind());
+  if(HZ.bereichUid!==uid||HZ.player!==player||HZ.fbPreview!==!!view?.on){
+    HZ.fbPreview=!!view?.on;
     row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
     HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
   }
@@ -487,7 +489,7 @@ function hzBereiche(home,hello,plan){
     const rn=hello.querySelector('.hzRessorts');if(rn)hello.append(rn);
     if(player){
       const nav=row.querySelector('.hz-switch');nav.prepend(nav.lastElementChild);
-      if(!view)hzBewegung(row,uid);
+      if(!view||view.uid===uid&&!view.on)hzBewegung(row,uid);
     }
   }
   if(player&&!view)hzTag(row,home,minimal);

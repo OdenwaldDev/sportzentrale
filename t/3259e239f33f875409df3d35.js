@@ -508,8 +508,9 @@ function pzZeitStart(root,d,S,h){
  <svg viewBox="0 0 100 100" preserveAspectRatio="none">${rows.map(curve).join('')}${pool.length?[alt,club].map((c,i)=>`<g class="pzSerie${i+2}"><path d="M${x('2026-11-13')} ${y(c)} H100" vector-effect="non-scaling-stroke" stroke="currentColor" stroke-width="2" stroke-dasharray="${i?'8 3':'2 4'}"/></g>`).join(''):''}</svg>
  <u></u><output></output></div><div class="pzMarken"></div>
  <div class="pzAchse"><span>${date(start)}</span><span>${date(h)}</span></div></div>
- <div class="pzLinien">${['Zugesagt','Angebote','Banden (alte Partner)','Club-Potenzial'].map((name,i)=>[...totals,alt,club][i]?`<button type="button" class="pzSerie${i}" aria-pressed="true" data-linie="${i}">${name}<b>${eur([...totals,alt,club][i])}</b></button>`:'').join('')}</div>
+ <details class="pzFilter"><summary>Filter</summary><div class="pzLinien">${['Zugesagt','Angebote','Banden (alte Partner)','Club-Potenzial'].map((name,i)=>[...totals,alt,club][i]?`<button type="button" class="pzSerie${i}" aria-pressed="true" data-linie="${i}">${name}<b>${eur([...totals,alt,club][i])}</b></button>`:'').join('')}</div>
  ${pool.length?`<details><summary>${pool.length} alte Partner · mit Club ${eur(totals[0]+club)}</summary><p>Vergleich ab 13.11.2026 für drei Jahre brutto. Entweder bisherige Bandenbeiträge oder je Firma ein Club-Paket zu 496 € netto pro Saison mit 10 % Nachlass und 19 % USt. Differenz ${eur(club-alt)}. Zweite Flächen offen. Keine Zusagen. Angebote können dieselben Firmen betreffen.</p>${pool.map(f=>'<p>'+pzE(f.name)+' · '+eur(f.alt)+' → '+eur(f.club)+'</p>').join('')}</details>`:''}
+ <button type="button" data-standard>Standardansicht</button></details>
  <div class="pzLevel"><b>Stufe ${level}</b><progress aria-label="Fortschritt in dieser Stufe" max="${step}" value="${totals[0]%step}"></progress><span>${eur(goal)}</span></div>
  <div class="pzFokus" aria-live="polite"></div><div class="pzTagListe"></div>
  <div class="pzSplit"><span>Vor Saisonstart <b>${eur(base[0])}</b></span><span>Seit Saisonstart <b>${eur(totals[0]-base[0])}</b></span></div>`:'<p>Keine passenden Belege im geladenen Zeitraum.</p>'}
@@ -526,6 +527,10 @@ function pzZeitStart(root,d,S,h){
   b.setAttribute('aria-pressed',String(!off.has(i)));
   plot.querySelector('g.pzSerie'+i)?.classList.toggle('pzAus',off.has(i));
   selected=null;items.group=null;items.replaceChildren();focus.replaceChildren();layout();
+ };
+ root.querySelector('[data-standard]').onclick=()=>{
+  for(const b of root.querySelectorAll('[data-linie][aria-pressed=false]'))b.click();
+  root.querySelector('.pzFilter').open=false;
  };
  let selected,groups=[];
  function pick(e,g){
