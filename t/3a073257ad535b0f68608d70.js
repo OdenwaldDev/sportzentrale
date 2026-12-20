@@ -499,6 +499,8 @@ const P696Club = (() => {
   const select=(name,label,opts)=>'<label>'+label+'<select name="'+name+'">'+opts.map(([key,text])=>'<option value="'+esc(key)+'">'+esc(text)+'</option>').join('')+'</select></label>';
   const group=(body)=>'<div data-club-fields>'+body+'</div>';
   const runclub=(d,aktion,p={})=>P696Tracker.rpc('p696_runclub',{c:d.id,aktion,p});
+  const routes=d=>(d.treffen||[]).filter(t=>t.dabei&&typeof t.ort==='string'&&Number(t.km)>=.5&&Number(t.km)<=100);
+  const canPlan=d=>!!(d?.darf&&d.teilnahme&&!d.jugendschutz&&states.get(d)?.club);
   const round=(d,id)=>states.get(d)?.club?.runden?.find(t=>t.id===id);
   function patch(d){
     const wins=Number(states.get(d)?.club?.siege)||0;
@@ -536,8 +538,10 @@ const P696Club = (() => {
       '<label>Tempo<select name="tempo"><option>locker</option><option>zügig</option><option>nach Absprache</option></select></label>';
     const list=(s.buddy||[]).map(b=>'<li><b>'+esc(b.meins?'Dein Zeitfenster':b.name)+'</b> · '+esc(b.ort)+' · '+when(b.ab)+' bis '+when(b.bis)+' · '+esc(b.km)+' km, '+esc(b.tempo)+(b.passt&&!b.meins?' · passt zu dir':'')+'</li>').join('');
     const available=(s.treffen||[]).filter(t=>t.dabei&&t.innen&&Math.abs(Date.parse(t.am)-Date.now())<=30*60000);
+    const templates=routes(d);
+    const reuse=templates.length?select('vorlage','Strecke übernehmen',[['','Neue Strecke'],...templates.map((t,i)=>[String(i),t.ort+' · '+t.km+' km · '+t.tempo])]):'';
     const planner=s.club?'<details class="p696-block rc-plan" '+(d.treffen?.length?'':'open')+'><summary>Lauf planen</summary>'+group(
-      field('am','Wann? · Ortszeit Mörlenbach','datetime-local','','required')+data+
+      field('am','Wann? · Ortszeit Mörlenbach','datetime-local','','required')+reuse+data+
       select('modus','Deine Runde',[['frei','Zusammen laufen'],['ziel','Challenge · Teamziel']])+
       '<p data-rc-goal hidden>Mindestens zwei von euch schaffen die Strecke und bekommen einen Patch. Es zählen Zusagen mit bestätigtem Lauf, Start bis zu 30 Minuten vor oder nach dem Termin.</p>'+
       checkbox('innen','Auf dem Laufband',false)+
@@ -563,6 +567,18 @@ const P696Club = (() => {
         const send=plan.querySelector('[data-club=teamrun]');
         send.textContent=count?'Einladen ('+count+')':'Laufpartner auswählen';send.disabled=!count||!!plan.dataset.sending;
       };
+      const template=plan.querySelector('[name=vorlage]');
+      if(template)template.onchange=()=>{
+        const t=template.value===''?null:routes(d)[Number(template.value)];
+        const input=name=>plan.querySelector('[name='+name+']');
+        input('ort').value=t?.ort||'';
+        input('km').value=t?.km??5;
+        input('tempo').value=['locker','zügig','nach Absprache'].includes(t?.tempo)?t.tempo:'locker';
+        input('innen').checked=!!t?.innen;
+        input('kreis').value='auswahl';
+        for(const c of plan.querySelectorAll('.rc-list input'))c.checked=false;
+        update();
+      };
       plan.onchange=update;update();
     }
     for(const btn of dlg.querySelectorAll('[data-club]'))btn.onclick=async()=>{
@@ -571,6 +587,7 @@ const P696Club = (() => {
       if(fields.some(el=>!el.reportValidity()))return;
       const p={personen:[]};if(btn.dataset.id)p.id=btn.dataset.id;
       for(const el of fields){
+        if(el.name==='vorlage')continue;
         if(el.name.startsWith('person/')){if(el.checked)p.personen.push(el.name.slice(7));continue;}
         p[el.name]=el.type==='checkbox'?el.checked:el.type==='datetime-local'&&btn.dataset.club!=='teamrun'?new Date(el.value).toISOString():el.value;
       }
@@ -597,7 +614,7 @@ const P696Club = (() => {
       catch(e){msg(e.message);btn.disabled=false;if(plan)delete plan.dataset.sending;}
     };
   }
-  return {html,bind,refresh,patch,round};
+  return {html,bind,refresh,patch,round,canPlan};
 })();
 
 // Map sheet and sample routes derived from © OpenStreetMap contributors (ODbL 1.0).
@@ -1157,6 +1174,8 @@ const P696 = (() => {
         const result=dlg.querySelector('.p696-result');
         const target=tab==='puls'?dlg.querySelector('.p696-body'):tab==='lauf'?result:null;
         if(target){
+          if(tab==='lauf'&&activePeriod(d)&&typeof P696Club!=='undefined'&&P696Club.canPlan?.(d))
+            target.insertAdjacentHTML('beforeend',action('tab/pack/plan','Nächsten Lauf planen'));
           const button=document.createElement('button'),account=me(),challenge=d.id;
           button.type='button';button.className='spFotoImpuls';
           button.textContent=tab==='lauf'?'Selfie im Teamfeed teilen →':'Teamfeed · Beitrag schreiben →';

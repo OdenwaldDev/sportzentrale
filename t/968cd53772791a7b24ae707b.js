@@ -261,6 +261,10 @@
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
         monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
         if(tab==='admin'||(!offline&&week?.woche&&week.woche!==monday.toISOString().slice(0,10)))await refresh();
+        if(cmd==='tab'&&id==='pack'&&extra==='plan'){
+          const plan=dlg.querySelector('.rc-plan');
+          if(plan){plan.open=true;plan.scrollIntoView({block:'start'});plan.querySelector('summary').focus({preventScroll:true});return}
+        }
         const destination=cmd==='wochenfund'?Array.from(dlg.querySelectorAll('[data-owned]')).find(el=>el.dataset.owned===id)||dlg.querySelector('#p696collection h3'):cmd==='wochenziele'?dlg.querySelector('#p696weeks h3'):null;
         if(destination){destination.scrollIntoView({block:'start'});destination.focus({preventScroll:true});}
         else dlg.querySelector('[aria-current=page]')?.focus({preventScroll:true});return;
