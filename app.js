@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.472', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.473', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.473',v:'0.99.473',datum:'2026-12-20',titel:'Geräte im Training',kurz:'Die App prüft den Gerätestatus auch nach einer Pause.',punkte:['Beim Laufstart siehst du, wenn der genaue Standort wieder freigegeben werden muss.','Wenn Bluetooth beim Training ausfällt, kannst du dein Gerät erneut verbinden.']},
   {id:'0.99.472',v:'0.99.472',datum:'2026-12-20',titel:'Partnerverträge',kurz:'Für Partner ändert sich nichts. Die Leitung kann Preise im Termin genauer festlegen.',punkte:[{t:'Konditionen aus dem Termin können einen festen Preis ohne Laufzeitvorteil tragen, zum Beispiel bei jährlicher Zahlung.',r:'admin'}]},
   {id:'0.99.471',v:'0.99.471',datum:'2026-12-20',titel:'Deine Freigaben',kurz:'Unter Mein Konto findest du die aktualisierten Datenschutzhinweise.',punkte:['Beim direkten Verbinden eines Bluetooth-Geräts prüft die App, ob Bluetooth eingeschaltet ist.','Die Hinweise erklären, wer Fitnessprofile und Beiträge sieht und wie du dein Tagebuch löschst.']},
   {id:'0.99.470',v:'0.99.470',datum:'2026-12-20',titel:'Fitnessprofile',kurz:'In der Fit-Inn-Kabine kannst du die geteilten Level deiner Mannschaft ansehen.',punkte:['Du entscheidest, ob dein Kurzname, dein Level, dein Rangpatch und dein freigegebenes Onlinefoto erscheinen.','Alle fünf abgeschlossenen Trainingstage steigst du ein Level auf.']},
@@ -40524,7 +40525,7 @@ function hzNativeState(active){
  const box=document.querySelector('.hz-form');
  if(active===false){
   HZ.nativePaused=true;
-  if(box?.querySelector('.hz-date')||box?.overviewPending?.()||box?.sleepAuto){
+  if(box?.querySelector('.hz-date,[data-await-readings],.hz-extra-retry')||box?.overviewPending?.()||box?.sleepAuto){
    hzNativePause=box;
    box.clearDay?.();
   }
@@ -62647,11 +62648,11 @@ async function fwGurtNativ(plugin,valid,lost){
  const prior=FW.bleEnde;
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
- let opt,dis,notify,connecting=false,started=false,closed=false;
+ let stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
  const wake=()=>{if(valid())fwPulsVeraltet();else lost()};
  const close=async()=>{
   if(closed)return;
-  closed=true;
+  closed=true;stopWatch?.();
   document.removeEventListener('visibilitychange',wake);
   try{await notify?.remove()}catch{}
   try{await dis?.remove()}catch{}
@@ -62683,6 +62684,7 @@ async function fwGurtNativ(plugin,valid,lost){
   await plugin.startNotifications(opt);check();
   document.addEventListener('visibilitychange',wake);
   FW.abmelden=close;FW.gurt={native:true};
+  if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
  }catch(error){await close();throw error}
 }
 // Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.
@@ -62836,7 +62838,7 @@ async function fwPulsVerbinden(){
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
-  const lost=()=>{if(token===FW.kopplung)fwTrennen('Verbindung verloren')};
+  const lost=reason=>{if(token===FW.kopplung)fwTrennen(typeof reason==='string'?reason:'Verbindung verloren')};
   if(plugin){
    await fwGurtNativ(plugin,valid,lost);
    if(!valid()){lost();return}
@@ -68760,6 +68762,46 @@ const P696Tracker = (() => {
 const P696Devices = (() => {
   const service='00001826-0000-1000-8000-00805f9b34fb', characteristic='00002acd-0000-1000-8000-00805f9b34fb';
   const native=()=>P696Tracker.bridge('BluetoothLe');
+  // Status beobachten, ohne die Systemabfrage oder eine Messung auszulösen.
+  function observe(read,apply){
+    let done=false,paused=false,epoch=0,busy=false;
+    const poll=async()=>{
+      if(done||paused||document.hidden||busy)return;
+      busy=true;const id=++epoch;
+      try{
+        const result=await read();
+        if(id===epoch&&!done&&!paused&&!document.hidden)apply(result);
+      }catch{}finally{if(id===epoch)busy=false}
+    };
+    const resume=()=>{paused=false;poll()};
+    const change=e=>{
+      if(e.detail===false||document.hidden){paused=e.detail===false||paused;epoch++;busy=false}
+      else resume();
+    };
+    const events=[[window,'sv-native-resume',resume],[window,'sv-app-active',change],[document,'visibilitychange',change]];
+    for(const [target,key,fn] of events)target.addEventListener(key,fn);
+    const timer=setInterval(poll,60000);
+    Promise.resolve().then(poll);
+    return ()=>{done=true;epoch++;clearInterval(timer);for(const [target,key,fn] of events)target.removeEventListener(key,fn)};
+  }
+  function watchBluetooth(plugin,lost){
+    if(typeof plugin.isEnabled!=='function')return ()=>{};
+    const stop=observe(async()=>{
+      try{
+        const state=await plugin.isEnabled();
+        if((state?.value??state)===false)return 'Bluetooth ist aus. Schalte es ein und verbinde das Gerät erneut.';
+      }catch(e){
+        if(/permission|not authorized|unauthorized|securityexception/i.test(e?.message||''))
+          return 'Erlaube Bluetooth in den App-Einstellungen und verbinde das Gerät erneut.';
+      }
+    },reason=>{if(reason){stop();lost(reason)}});
+    return stop;
+  }
+  function watchGps(apply){
+    const plugin=P696Tracker.bridge('Project696Gps');
+    if(!plugin?.checkPermissions)return ()=>{};
+    return observe(async()=>(await plugin.checkPermissions()).position,apply);
+  }
   function deviceProblem(error){
     const detail=String(error?.message||'');
     if(/permission|not authorized|unauthorized/i.test(detail)||['NotAllowedError','SecurityError'].includes(error?.name))
@@ -68794,10 +68836,10 @@ const P696Devices = (() => {
     if(plugin){
       await ready(plugin);
       const {deviceId}=await plugin.requestDevice({services:[service]});
-      let listener,closed;const opt={deviceId,service,characteristic};
-      const dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)onDisconnect();});
+      let listener,closed,stopWatch,disconnected=false;const opt={deviceId,service,characteristic};
+      const dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed&&!disconnected){disconnected=true;stopWatch?.();onDisconnect();if(stopWatch)close().catch(()=>{});}});
       async function close(){
-        if(closed)return;closed=true;await listener?.remove();await dis.remove();
+        if(closed)return;closed=true;stopWatch?.();await listener?.remove();await dis.remove();
         try{await plugin.stopNotifications(opt);}catch(e){}
         try{await plugin.disconnect({deviceId});}catch(e){}
       }
@@ -68808,7 +68850,10 @@ const P696Devices = (() => {
           const hex=v.value.replace(/\s/g,'');if(!/^(?:[0-9a-f]{2})+$/i.test(hex))return;
           const bytes=Uint8Array.from(hex.match(/../g),p=>parseInt(p,16));const data=P696Engine.ftms(new DataView(bytes.buffer));if(data)onValue(data);
         });
-        await plugin.startNotifications(opt);return close;
+        await plugin.startNotifications(opt);
+        if(disconnected){await close();return close;}
+        if(!closed)stopWatch=watchBluetooth(plugin,reason=>{if(!closed){onDisconnect(reason);close().catch(()=>{})}});
+        return close;
       }catch(e){await close();throw e;}
     }
     const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]}]});
@@ -68821,7 +68866,7 @@ const P696Devices = (() => {
       await ch.startNotifications();return close;
     }catch(e){close();throw e;}
   }
-  return {ready,available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
+  return {watchGps,watchBluetooth,ready,available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
     connect:(onValue,onDisconnect)=>connect(onValue,onDisconnect).catch(error=>{throw new Error(deviceProblem(error));})};
 })();
 
@@ -69541,8 +69586,23 @@ const P696 = (() => {
       '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
-    clearTimeout(setupTimer);
+    clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;
     if(dlg.querySelector('.p696-setup')){
+      const hint=dlg.querySelector('[data-gps-access]');
+      if(hint&&typeof P696Devices!=='undefined'&&P696Devices.watchGps){
+        const owner=me(),key=setupKey(owner,d.id);
+        stopGpsWatch=P696Devices.watchGps(state=>{
+          if(!hint.isConnected||!dlg.open||owner!==me()||viewOwner!==owner||!d||key!==setupKey(owner,d.id)||T.state().run)return;
+          if(state==='granted'){hint.hidden=true;return}
+          if(state!=='denied'&&!(gpsGeprueft===key&&['prompt','prompt-with-rationale'].includes(state)))return;
+          if(gpsGeprueft===key){
+            gpsGeprueft='';fixMessage='';
+            const fix=dlg.querySelector('#p696fix');if(fix)fix.textContent='';
+            const start=dlg.querySelector('[data-go="start"]');if(start)start.textContent='GPS aktivieren und loslaufen';
+          }
+          hint.hidden=false;
+        });
+      }
       const jetzt=Date.now(),grenze=Date.parse(d.start)>jetzt?Date.parse(d.start):Date.parse(d.ende);
       setupTimer=setTimeout(()=>{
         if(!dlg.open||viewOwner!==me())return;
@@ -69832,7 +69892,7 @@ const P696 = (() => {
     return 'Unterstützt werden die Apple Watch auf dem iPhone sowie Samsung Health, Fitbit und Google Fit über Health Connect ab Android 14.';
   }
   const setupKey=(uid,c)=>'sv696/einrichtung/'+uid+'/'+c;
-  let gpsGeprueft='',anleitungStatus=null,setupTimer=0;
+  let gpsGeprueft='',anleitungStatus=null,setupTimer=0,stopGpsWatch;
   function setupMoeglich(){
     return !!(d?.teilnahme&&d.darf&&d.start&&Date.now()<Date.parse(d.ende)&&!T.state().run);
   }
@@ -69855,7 +69915,7 @@ const P696 = (() => {
     const start=activePeriod(d)&&gps?(gpsPending===openGeneration?'<button type="button" class="p696-btn primary" disabled>Standort wird gesucht …</button>':action('start',geprueft?'Loslaufen':'GPS aktivieren und loslaufen',true)):'';
     const uhr=aktiv?'<details data-uhr-menue="'+esc(setupKey(me(),d.id)+'/'+tab)+'"><summary>Uhrenabgleich eingeschaltet</summary>'+uhrEinstellung()+'</details>':
       action(watch?'uhrverbinden':'uhrhilfe',watch?'Sportuhr verbinden':'Sportuhr einrichten');
-    const status='<p id="p696fix" role="status">'+esc(fixMessage)+'</p>';
+    const status='<p data-gps-access hidden role="status">Für die Laufstrecke in den App-Einstellungen unter Standort „Genau“ und „Bei Nutzung der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>';
     let body;
     if(offen){
       const standort=einmal?action('gpsfreigabe',geprueft?'Standort erneut prüfen':'GPS freigeben'):'';
@@ -70399,7 +70459,7 @@ const P696 = (() => {
         if(trace.length>=20000){stopped=true;status='Speichergrenze erreicht. Bitte speichere das Training.';}
       }
       display();
-    },()=>{stopped=true;status='Verbindung beendet. Die bisherige Strecke kann gespeichert werden.';display();});
+    },reason=>{stopped=true;status=(typeof reason==='string'?reason:'Verbindung beendet.')+' Die bisherige Strecke kann gespeichert werden.';display();});
     if(uid!==me()||c!==d?.id||membership!==d.mitglied_seit||!dlg.open||!activePeriod(d)){await close();return;}
     sub=sheet('Laufband verbunden','<p>Starte das Training am Laufband. Gemessen wird ab dem ersten Distanzwert.</p><strong class="p696-band">Warte auf Distanz …</strong>',async()=>{
       if(me()!==uid||!last||last.m<=first.m)throw new Error('Es liegt noch keine Trainingsdistanz vor.');
@@ -70728,7 +70788,7 @@ const P696 = (() => {
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}

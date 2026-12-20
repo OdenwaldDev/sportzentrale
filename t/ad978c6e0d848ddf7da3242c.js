@@ -2231,11 +2231,11 @@ async function fwGurtNativ(plugin,valid,lost){
  const prior=FW.bleEnde;
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
- let opt,dis,notify,connecting=false,started=false,closed=false;
+ let stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
  const wake=()=>{if(valid())fwPulsVeraltet();else lost()};
  const close=async()=>{
   if(closed)return;
-  closed=true;
+  closed=true;stopWatch?.();
   document.removeEventListener('visibilitychange',wake);
   try{await notify?.remove()}catch{}
   try{await dis?.remove()}catch{}
@@ -2267,6 +2267,7 @@ async function fwGurtNativ(plugin,valid,lost){
   await plugin.startNotifications(opt);check();
   document.addEventListener('visibilitychange',wake);
   FW.abmelden=close;FW.gurt={native:true};
+  if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
  }catch(error){await close();throw error}
 }
 // Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.

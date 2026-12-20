@@ -67,7 +67,7 @@ async function fwPulsVerbinden(){
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
-  const lost=()=>{if(token===FW.kopplung)fwTrennen('Verbindung verloren')};
+  const lost=reason=>{if(token===FW.kopplung)fwTrennen(typeof reason==='string'?reason:'Verbindung verloren')};
   if(plugin){
    await fwGurtNativ(plugin,valid,lost);
    if(!valid()){lost();return}

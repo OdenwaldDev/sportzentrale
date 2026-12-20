@@ -127,7 +127,7 @@
         if(trace.length>=20000){stopped=true;status='Speichergrenze erreicht. Bitte speichere das Training.';}
       }
       display();
-    },()=>{stopped=true;status='Verbindung beendet. Die bisherige Strecke kann gespeichert werden.';display();});
+    },reason=>{stopped=true;status=(typeof reason==='string'?reason:'Verbindung beendet.')+' Die bisherige Strecke kann gespeichert werden.';display();});
     if(uid!==me()||c!==d?.id||membership!==d.mitglied_seit||!dlg.open||!activePeriod(d)){await close();return;}
     sub=sheet('Laufband verbunden','<p>Starte das Training am Laufband. Gemessen wird ab dem ersten Distanzwert.</p><strong class="p696-band">Warte auf Distanz …</strong>',async()=>{
       if(me()!==uid||!last||last.m<=first.m)throw new Error('Es liegt noch keine Trainingsdistanz vor.');
@@ -456,7 +456,7 @@
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
-      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}

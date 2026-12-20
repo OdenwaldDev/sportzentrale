@@ -904,7 +904,7 @@ function hzNativeState(active){
  const box=document.querySelector('.hz-form');
  if(active===false){
   HZ.nativePaused=true;
-  if(box?.querySelector('.hz-date')||box?.overviewPending?.()||box?.sleepAuto){
+  if(box?.querySelector('.hz-date,[data-await-readings],.hz-extra-retry')||box?.overviewPending?.()||box?.sleepAuto){
    hzNativePause=box;
    box.clearDay?.();
   }
