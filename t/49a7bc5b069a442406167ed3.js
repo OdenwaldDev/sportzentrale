@@ -1,3 +1,5 @@
+  {id:'0.99.101',v:'0.99.101',datum:'2026-11-18',titel:'Schritt für Schritt aufs iPhone',kurz:'Der Einrichtungsablauf führt dich durch TestFlight bis zur Anmeldung.',
+   punkte:[{ic:'i',t:'iPhone-Test starten',d:'Sobald der iPhone-Test geöffnet ist, führt dich die Einrichtungsseite direkt durch TestFlight, Installation und Anmeldung. Wer schon einen Vereinszugang hat, kann das Formular überspringen. Persönliche Links funktionieren weiter.',r:'team'}]},
   {id:'0.99.100',v:'0.99.100',datum:'2026-11-18',titel:'Nachgetragene Spielminuten kommen schneller an',kurz:'Neue FuPa-Aufstellungen zählen jetzt als Änderung am Spiel.',
    punkte:[{ic:'i',t:'FuPa-Nachträge übernehmen',d:'Wenn FuPa eine eigene Aufstellung ergänzt und der Import sie abholt, verarbeitet die App sie beim nächsten Abgleich. Die bisherige zusätzliche Wartezeit entfällt. Fehlende Minuten bleiben offen, bis belastbare Angaben vorliegen.',r:'team'}]},
   {id:'0.99.99',v:'0.99.99',datum:'2026-11-18',titel:'Die richtige Firma, das richtige Logo',kurz:'Beim Firmenwechsel öffnest du jetzt gezielt die passende Präsentation.',
@@ -1559,10 +1561,3 @@ const SV40_KPI_RE=[[/^Monate/,'Beteiligung in den Monaten des gewählten Zeitrau
       let tip=null; for(const [re,t] of SV40_KPI_RE){ if(re.test(n)){ tip=t; break; } }
       if(!tip){ const tb=th.closest('table'), h=tb&&tb.querySelector('thead th'); if(th.closest('tbody')&&h&&svmNorm(h.textContent)==='Bereich')tip='Bereich der App: Haken = diese Rolle darf ihn nutzen.'; }
       if(tip){ th.title=tip; th.classList.add('kpi-th'); const b=th.querySelector('button'); if(b)b.title=tip; } }); }catch(e){}
-  try{ sv40Breit(root||document); }catch(e){} }; }
-
-/* ---------- Breite Tabellen: Pfeile zum seitlichen Blättern ---------- */
-function sv40Breit(root){
-  (root.querySelectorAll?root:document).querySelectorAll('.trtw').forEach(w=>{
-    const breit=w.scrollWidth>w.clientWidth+12, nav=w.previousElementSibling&&w.previousElementSibling.classList.contains('sv40-tnav')?w.previousElementSibling:null;
-    if(!breit){ if(nav)nav.remove(); w.classList.remove('sv40-wide'); return; }

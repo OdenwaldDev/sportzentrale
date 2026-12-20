@@ -67,7 +67,7 @@ async function jkEinwilligung(sid, v){
   const html = `<h2 style="margin:0 0 6px">${jkE(T.titel)}</h2><p class="note">Fassung ${jkE(d.fassung)} · abgelegt am ${jkE(am)}</p>
     ${(T.absaetze || []).map(a => `<p>${jkE(a)}</p>`).join('')}<ul>${(T.haken || []).map(h => `<li>${jkE(h)} <b>bestätigt</b></li>`).join('')}</ul>
     <p><b>Kind:</b> ${jkE(d.kind)} (${jkE(d.mannschaft)})<br><b>Elternteil:</b> ${jkE(d.eltern_name)}, ${jkE(d.eltern_mail)}<br><b>Anmeldung mit:</b> ${jkE(d.kind_mail)}</p>
-    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p>
+    <p><b>Unterschrift:</b><br><img src="${jkE(d.unterschrift)}" alt="Unterschrift" style="max-width:100%;width:360px;background:#fff;border:1px solid #ccc;border-radius:8px"></p><!-- design-ausnahme: Unterschrift der Eltern auf Weiß, wie abgelegt -->
     <p class="note small">Prüfsumme des Textes: ${jkE(d.text_sha256)}</p>`;
   const M = svModal(`<div class="jk-doc">${html}</div><div class="btnrow"><button class="btn" id="jkDl" type="button">${SVI('download')} Als Datei sichern</button></div>`);
   M.querySelector('#jkDl').onclick = () => { const doc = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Einwilligung ${jkE(d.kind)}</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px">${html}</body></html>`;

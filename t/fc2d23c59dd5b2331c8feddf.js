@@ -528,6 +528,11 @@ function hzBereiche(home,hello,plan){
 }
 function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
     for(const x of kinder)if(x.hasAttribute('data-orga-zu'))x.removeAttribute('data-orga-zu');
+    // Die Banner gibt es nur im Bereich Orga; sonst bleibt die Überschrift Text (vorher stand dort ein grauer Systemknopf).
+    if(document.getElementById('panel-home')?.dataset.bereich!=='orga'){
+      for(const t of folge)if(t?.classList?.contains('hz-k')){const b=t.querySelector(':scope>button');if(b)t.textContent=b.textContent}
+      return;
+    }
     for(const [z,items] of [['a',A],['b',B],['d',D.concat(fremd)]]){
       const title=folge.find(el=>el?.dataset?.hz===z&&el.classList.contains('hz-k'));
       if(!title||title.classList.contains('ruhig'))continue;

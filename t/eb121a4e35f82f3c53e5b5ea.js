@@ -1,3 +1,7 @@
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
         }
         return modules;
       }(_moduleCount);

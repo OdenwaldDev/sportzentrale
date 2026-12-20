@@ -15,7 +15,7 @@
 .sk-z textarea{min-height:76px;flex-basis:100%;resize:vertical}
 .sk-seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--surface2,rgba(148,163,196,.14));gap:2px;flex-wrap:wrap}
 .sk-seg button{border:0;background:none;color:var(--ink2);font:inherit;font-size:13.5px;font-weight:600;padding:9px 13px;border-radius:9px;cursor:pointer;min-height:40px}
-.sk-seg button[aria-pressed=true]{background:var(--card,#fff);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.14)}
+.sk-seg button[aria-pressed=true]{background:var(--card,#26312e);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.14)}
 .sk-kopf{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px}.sk-kopf h3{margin:0}
 .sk-pod{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;margin:6px 0 14px;min-height:150px}
 .sk-p{display:grid;gap:6px;text-align:center;justify-items:center;min-width:0}.sk-p .n{font-weight:650;font-size:14px;overflow-wrap:anywhere;line-height:1.2}

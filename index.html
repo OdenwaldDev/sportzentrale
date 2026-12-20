@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.461">
+<meta name="app-build" content="beta-0.99.462">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -425,10 +425,10 @@
 .vl-stufe[aria-pressed="true"]{border-color:var(--ink,#fff);outline:2px solid var(--ink,#fff);outline-offset:2px}
 .vl-stufe:focus-visible{outline:3px solid #6db8ff;outline-offset:4px}
 .vl-stufen-text{min-height:48px}.vl-badges .vl-medaille{width:140px;margin-bottom:10px}
-.vl-skills-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.vl-skills article{border:1px solid var(--line,#65708b);border-radius:12px;padding:22px}.vl-skills h4{font-family:Georgia,serif;font-size:27px;line-height:1.2;margin:8px 0}.vl-skill-emblem{display:grid;place-items:center;width:168px;max-width:100%;aspect-ratio:1;background:#eee8d8;border:3px double #8f897c;border-radius:50%;margin-bottom:20px;overflow:hidden}.vl-skill-emblem img{display:block;width:100%;height:auto}.vl-skill-status{margin-top:14px;font-weight:600}.vl-skills summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;cursor:pointer}.vl-skills details p{margin:8px 0}
+.vl-skills-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.vl-skills article{border:1px solid var(--line,#65708b);border-radius:12px;padding:22px}.vl-skills h4{font-family:Georgia,serif;font-size:27px;line-height:1.2;margin:8px 0}.vl-skill-emblem{display:grid;place-items:center;width:168px;max-width:100%;aspect-ratio:1;background:#eee8d8;border:3px double #8f897c;border-radius:50%;margin-bottom:20px;overflow:hidden}.vl-skill-emblem img{display:block;width:100%;height:auto}.vl-skill-status{margin-top:14px;font-weight:600}.vl-skills summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;cursor:pointer}.vl-skills details p{margin:8px 0} /* design-ausnahme: Abzeichen */
 @media(max-width:550px){.vl-stufen{grid-template-columns:repeat(2,minmax(0,1fr))}.vl-badges{gap:18px 8px}.vl-badges .vl-medaille{width:126px}.vl-skills-grid{grid-template-columns:1fr}}
 
-.vl-head>img{background:#eee8d8;border-radius:50%;padding:5px}
+.vl-head>img{background:#eee8d8;border-radius:50%;padding:5px} /* design-ausnahme: Abzeichen */
 
 .ss225 .ss225-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.ss225-locked .vl-medaille{filter:grayscale(1)}.ss225-locked{position:relative}.ss225-locked::after{content:'Noch gesperrt';display:block;font-size:13px;margin:6px 0}.ss225-proposal{border-left:3px solid #b68b45;padding:10px}.ss225 article{scroll-margin-top:24px;min-width:0}.ss225 li{margin:10px 0}.ss225 .btn{white-space:normal;overflow-wrap:anywhere}.ss225 select{min-width:0}.ss225 [data-ss-error]{min-height:24px}.ss225{padding-bottom:100px}
 
@@ -529,7 +529,7 @@ button{font-family:inherit;}
   padding:max(18px,env(safe-area-inset-top)) 14px 14px;
 }
 .brand{display:flex;align-items:center;gap:12px;padding:4px 8px 18px;}
-.brand img{width:42px;height:42px;border-radius:13px;background:#fff;padding:4px;box-shadow:0 8px 24px -6px var(--glow),0 0 0 1px rgba(255,255,255,.08);}
+.brand img{width:42px;height:42px;border-radius:13px;background:#fff;padding:4px;box-shadow:0 8px 24px -6px var(--glow),0 0 0 1px rgba(255,255,255,.08);} /* design-ausnahme: Wappen auf weißem Grund oder Schalterknopf */
 .brand b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.02em;}
 .brand span{display:block;font-size:11.5px;color:var(--ink3);font-weight:600;margin-top:1px;}
 .snav{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:2px;padding:0 2px 8px;margin:0 -2px;scrollbar-width:none;}
@@ -580,7 +580,7 @@ button{font-family:inherit;}
 .tb-title{min-width:0;flex:1;}
 .tb-title h1{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tb-title p{font-size:12.5px;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.tb-crest{display:none;width:32px;height:32px;border-radius:10px;background:#fff;padding:3px;}
+.tb-crest{display:none;width:32px;height:32px;border-radius:10px;background:#fff;padding:3px;} /* design-ausnahme: Wappen auf weißem Grund oder Schalterknopf */
 .gsearch{position:relative;width:min(380px,34vw);}
 .gsearch input{width:100%;background:rgba(148,163,196,.07);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:14px;padding:10px 64px 10px 38px;transition:border-color .15s,background .15s,box-shadow .15s;}
 .gsearch input::placeholder{color:var(--ink3);}
@@ -893,7 +893,7 @@ body.ro .crmbar,body.ro .latopts{display:none!important;}
 @media print{
   .side,.topbar,.tabbar,.sheet,.sheet-bg{display:none!important;}
   .mainwrap{margin:0!important;}
-  body{background:#fff!important;}
+  body{background:#fff!important;} /* design-ausnahme: nur beim Drucken */
 }
 
 /* ===================== Runde 5: Erinnerungen, Positionen, Push ===================== */
@@ -985,7 +985,7 @@ body.ro .crmbar,body.ro .latopts{display:none!important;}
 .sbhex{position:relative;display:inline-grid;place-items:center;width:34px;height:38px;flex:0 0 auto;color:#dbe7ff;
   clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#3a4a6b,#1c2537);}
 .sbhex svg{width:17px;height:17px;}
-.sbhex.plus{color:#2a1a02;background:linear-gradient(160deg,#fde68a,#f59e0b);}
+.sbhex.plus{color:#2a1a02;background:linear-gradient(160deg,#fde68a,#f59e0b);} /* design-ausnahme: Abzeichen und Spielerkarten in Gold und Silber */
 .sbhex b{position:absolute;right:5px;top:5px;font-size:11px;font-weight:900;line-height:1;}
 .sbhex.sm{width:28px;height:32px;} .sbhex.sm svg{width:14px;height:14px;}
 .sbhex.xs{width:22px;height:25px;} .sbhex.xs svg{width:11px;height:11px;} .sbhex.xs b{right:3px;top:3px;font-size:11px;}
@@ -1351,10 +1351,10 @@ body:has(#overlay.open) .trfab{display:none;}
 .fut-st span{display:flex;gap:4px;align-items:baseline;justify-content:center;font-size:calc(var(--w)*.062);font-weight:700;opacity:.9;} .fut-st b{font-size:calc(var(--w)*.085);font-weight:800;}
 .fut.xs .fut-st,.fut.xs .fut-nm small{display:none;} .fut.xs .fut-ov b{font-size:17px;} .fut.xs .fut-ov span{font-size:11px;} .fut.xs .fut-badge{font-size:11px;padding:2px 4px;}
 .fut.xs .fut-nm b{font-size:11px;} .fut.xs .fut-nm i{font-size:11px;}
-.fut.gold{--tbg:radial-gradient(120% 80% at 30% 10%,#fff3b0,#e9c45a 40%,#b58a22 80%,#7a5a12);--tink:#2d2106;--tedge:rgba(255,236,150,.8);--tsil:rgba(80,55,5,.38);--tline:rgba(60,40,5,.25);}
-.fut.silver{--tbg:radial-gradient(120% 80% at 30% 10%,#ffffff,#d5dde6 40%,#9aa7b4 80%,#6d7885);--tink:#1b222b;--tedge:rgba(255,255,255,.8);--tsil:rgba(30,40,55,.3);--tline:rgba(20,30,45,.2);}
+.fut.gold{--tbg:radial-gradient(120% 80% at 30% 10%,#fff3b0,#e9c45a 40%,#b58a22 80%,#7a5a12);--tink:#2d2106;--tedge:rgba(255,236,150,.8);--tsil:rgba(80,55,5,.38);--tline:rgba(60,40,5,.25);} /* design-ausnahme: Abzeichen und Spielerkarten in Gold und Silber */
+.fut.silver{--tbg:radial-gradient(120% 80% at 30% 10%,#ffffff,#d5dde6 40%,#9aa7b4 80%,#6d7885);--tink:#1b222b;--tedge:rgba(255,255,255,.8);--tsil:rgba(30,40,55,.3);--tline:rgba(20,30,45,.2);} /* design-ausnahme: Abzeichen und Spielerkarten in Gold und Silber */
 .fut.bronze{--tbg:radial-gradient(120% 80% at 30% 10%,#ffd9b8,#d69a66 40%,#9c6337 80%,#6a3f1f);--tink:#2a1507;--tedge:rgba(255,210,170,.75);--tsil:rgba(70,35,10,.35);--tline:rgba(60,30,10,.22);}
-.fut.icon{--tbg:radial-gradient(120% 90% at 30% 0%,#fffdf3,#f3e6c2 35%,#cdb77c 70%,#8e7640);--tink:#2c2412;--tedge:rgba(255,255,255,.95);--tsil:rgba(90,70,25,.3);--tline:rgba(70,55,20,.22);}
+.fut.icon{--tbg:radial-gradient(120% 90% at 30% 0%,#fffdf3,#f3e6c2 35%,#cdb77c 70%,#8e7640);--tink:#2c2412;--tedge:rgba(255,255,255,.95);--tsil:rgba(90,70,25,.3);--tline:rgba(70,55,20,.22);} /* design-ausnahme: Abzeichen und Spielerkarten in Gold und Silber */
 .fut.icon .fut-sh{background:linear-gradient(115deg,transparent 25%,rgba(130,200,255,.35) 38%,rgba(255,160,230,.35) 48%,rgba(255,240,150,.35) 58%,transparent 70%);background-size:250% 100%;}
 .fut.club{--tbg:radial-gradient(120% 90% at 30% 0%,#3d7bff,#1d49c4 45%,#0b1f5c 85%);--tink:#fff;--tedge:rgba(251,191,36,.85);--tsil:rgba(255,255,255,.28);--tline:rgba(251,191,36,.45);}
 .fut.club .fut-ov b,.fut.club .fut-nm b{color:#fde68a;}
@@ -1483,7 +1483,7 @@ body:has(#overlay.open) .trfab{display:none;}
 .kbhome{display:flex!important;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;padding:14px 18px!important;} .kbhome b{display:block;margin-top:6px;font-size:15px;}
 .kbbot{background:linear-gradient(160deg,rgba(34,197,94,.10),var(--surface) 55%)!important;}
 .kbsw{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:13px;cursor:pointer;} .kbsw input{display:none;}
-.kbsw span{width:42px;height:24px;border-radius:99px;background:rgba(148,163,196,.25);position:relative;transition:.2s;} .kbsw span:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;}
+.kbsw span{width:42px;height:24px;border-radius:99px;background:rgba(148,163,196,.25);position:relative;transition:.2s;} .kbsw span:after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;} /* design-ausnahme: Wappen auf weißem Grund oder Schalterknopf */
 .kbsw input:checked+span{background:var(--ok);} .kbsw input:checked+span:after{left:21px;}
 .kbemp{display:grid;grid-template-columns:1fr 1.3fr;gap:8px;margin-bottom:8px;} .kbemp input{padding:10px 12px;border-radius:10px;background:var(--surface3);border:1px solid var(--line);color:var(--ink);font:inherit;min-width:0;}
 .kbpls{max-height:55vh;overflow:auto;margin:6px 0;}
@@ -1567,7 +1567,7 @@ body.onb-open{overflow:hidden;}
 .onb-tg{display:flex;align-items:center;gap:12px;width:100%;padding:13px;border-radius:18px;background:rgba(20,26,40,.75);border:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .2s,background .2s;}
 .onb-tg b{display:block;font-size:15px;} .onb-tg span{display:block;font-size:13px;color:var(--ink2);line-height:1.4;margin-top:2px;} .onb-tg>div:nth-child(2){flex:1;}
 .onb-sw{flex:none;width:46px;height:28px;border-radius:99px;background:rgba(148,163,196,.28);position:relative;transition:background .25s;}
-.onb-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.3,1.4,.5,1);box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.onb-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.3,1.4,.5,1);box-shadow:0 2px 6px rgba(0,0,0,.4);} /* design-ausnahme: Wappen auf weißem Grund oder Schalterknopf */
 .onb-tg.on{border-color:rgba(34,197,94,.55);background:linear-gradient(135deg,rgba(34,197,94,.12),rgba(20,26,40,.75));} .onb-tg.on .onb-sw{background:#22c55e;} .onb-tg.on .onb-sw::after{transform:translateX(18px);}
 .onb-toggles.sm .onb-tg{padding:10px;}
 .onb-list{display:flex;flex-direction:column;gap:10px;text-align:left;margin:14px 0;} .onb-list div{display:flex;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(20,26,40,.7);border:1px solid var(--line);font-size:14px;line-height:1.45;} .onb-list span{color:var(--ink2);}
@@ -3254,8 +3254,8 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 .svm-leg .svm-tb{position:static;display:inline-block;width:16px;height:10px}
 /* ---------- Teil D: Treue-Abzeichen ---------- */
 .svm-tb3{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#1a1204;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 2px rgba(0,0,0,.35)}
-.svm-tb3.gold{background:linear-gradient(135deg,#fde68a,#d4a017 55%,#fbbf24)}
-.svm-tb3.silber{background:linear-gradient(135deg,#f1f5f9,#a8b3c2 55%,#e2e8f0)}
+.svm-tb3.gold{background:linear-gradient(135deg,#fde68a,#d4a017 55%,#fbbf24)} /* design-ausnahme: Medaillen Gold und Silber */
+.svm-tb3.silber{background:linear-gradient(135deg,#f1f5f9,#a8b3c2 55%,#e2e8f0)} /* design-ausnahme: Medaillen Gold und Silber */
 .svm-tb3.bronze{background:linear-gradient(135deg,#f5c9a0,#b0703c 55%,#d99a66);color:#2a1606}
 .svm-tb3.none{background:rgba(148,163,196,.15);color:var(--ink3,#8792a8);box-shadow:none;min-width:24px}
 .fut-badge .svm-tb3{height:18px;min-width:0;font-size:11px}
@@ -3276,7 +3276,7 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 .svr-inv select{width:100%;}
 /* Schalter */
 .svr-sw{flex:none;width:46px;height:28px;border-radius:99px;background:rgba(148,163,196,.28);position:relative;border:0;cursor:pointer;transition:background .2s;}
-.svr-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .22s cubic-bezier(.3,1.4,.5,1);box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.svr-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .22s cubic-bezier(.3,1.4,.5,1);box-shadow:0 2px 6px rgba(0,0,0,.4);} /* design-ausnahme: Schalterknopf */
 .svr-sw.on{background:#22c55e;} .svr-sw.on i{transform:translateX(18px);}
 .svr-sw:disabled{opacity:.5;}
 .svr-sw::after{content:"";position:absolute;inset:-8px 0;}
@@ -3476,7 +3476,7 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 .spo-par{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;} .spo-par summary{cursor:pointer;font-weight:700;color:#9cc3ff;} .spo-par p{font-size:13px;color:var(--ink2);line-height:1.5;margin:8px 0 0;}
 .spo-check{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;border:1px solid var(--line);margin-bottom:8px;font-size:14px;cursor:pointer;} .spo-check input{width:22px;height:22px;flex:none;accent-color:#3b78ff;}
 .spo-sigs{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-.spo-sig{position:relative;border-radius:14px;background:#f8fafc;border:2px dashed rgba(59,120,255,.5);overflow:hidden;touch-action:none;margin-bottom:8px;}
+.spo-sig{position:relative;border-radius:14px;background:#f8fafc;border:2px dashed rgba(59,120,255,.5);overflow:hidden;touch-action:none;margin-bottom:8px;} /* design-ausnahme: Unterschriftsfeld */
 .spo-sig canvas{display:block;width:100%;height:160px;touch-action:none;cursor:crosshair;}
 .spo-sigh{position:absolute;left:14px;bottom:12px;font-size:12px;color:#64748b;pointer-events:none;} .spo-sig.voll .spo-sigh{display:none;}
 .spo-sigx{position:absolute;right:8px;top:8px;font:inherit;font-size:12px;font-weight:700;padding:5px 10px;border-radius:9px;border:0;background:rgba(15,23,42,.08);color:#0f172a;cursor:pointer;}
@@ -3545,7 +3545,7 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 /* ===== Wappen: transparent, scharf, eigenes Logo im Querformat ===== */
 .crestw.ok .crest.cx{display:none;}
 .crestw img.crest{filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
-.crestw img.crest.raw{background:#fff;border-radius:22%;padding:9%;box-sizing:border-box;filter:none;}
+.crestw img.crest.raw{background:#fff;border-radius:22%;padding:9%;box-sizing:border-box;filter:none;} /* design-ausnahme: Wappen auf weißem Grund */
 .crestw.own{width:calc(22px * 1.75);}
 .crestw.xl.own{width:calc(64px * 1.75);}
 .sphm-t .crestw.own{width:calc(42px * 1.75);}
@@ -3776,7 +3776,7 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 body.gated{overflow:hidden;}
 .g-art{position:relative;flex:1;min-height:100%;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:48px 56px;background:#0b1a3a;border-right:1px solid rgba(255,255,255,.06);}
 .g-top{position:relative;z-index:2;display:flex;align-items:center;gap:14px;}
-.g-top img{width:52px;height:52px;border-radius:14px;background:#fff;padding:5px;}
+.g-top img{width:52px;height:52px;border-radius:14px;background:#fff;padding:5px;} /* design-ausnahme: Wappen auf weißem Grund */
 .g-top b{font-size:17px;font-weight:800;letter-spacing:-.02em;display:block;}
 .g-top span{font-size:12.5px;color:#8b95aa;font-weight:600;}
 .g-copy{position:relative;z-index:2;max-width:560px;}
@@ -3839,7 +3839,7 @@ body.gated{overflow:hidden;}
 /* Ladebildschirm */
 .g-load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#04060b;z-index:3;transition:opacity .35s;}
 .g-load.hide{opacity:0;pointer-events:none;}
-.g-load img{width:78px;height:78px;border-radius:22px;background:#fff;padding:7px;}
+.g-load img{width:78px;height:78px;border-radius:22px;background:#fff;padding:7px;} /* design-ausnahme: Wappen auf weißem Grund */
 .g-load .bar{width:220px;height:4px;border-radius:9px;background:rgba(148,163,196,.14);overflow:hidden;}
 .g-load .bar i{display:block;height:100%;width:8%;background:#5b9bff;border-radius:9px;transition:width .25s;}
 .g-load .bar.ind i{width:35%;animation:gind 1.1s ease-in-out infinite;}
@@ -4541,7 +4541,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.461", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.462", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=4e8b7d861289"></script>
 <script src="boot.js?v=976976147173"></script>

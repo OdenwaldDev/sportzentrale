@@ -1,3 +1,10 @@
+  try{ sv40Breit(root||document); }catch(e){} }; }
+
+/* ---------- Breite Tabellen: Pfeile zum seitlichen Blättern ---------- */
+function sv40Breit(root){
+  (root.querySelectorAll?root:document).querySelectorAll('.trtw').forEach(w=>{
+    const breit=w.scrollWidth>w.clientWidth+12, nav=w.previousElementSibling&&w.previousElementSibling.classList.contains('sv40-tnav')?w.previousElementSibling:null;
+    if(!breit){ if(nav)nav.remove(); w.classList.remove('sv40-wide'); return; }
     w.classList.add('sv40-wide');
     let n=nav; if(!n){ n=document.createElement('div'); n.className='sv40-tnav'; n.innerHTML='<span>Tabelle ist breiter als der Bildschirm</span><button type="button" data-l aria-label="Nach links">‹</button><button type="button" data-r aria-label="Nach rechts">›</button>';
       w.before(n); const step=()=>Math.max(160,w.clientWidth*0.7);
