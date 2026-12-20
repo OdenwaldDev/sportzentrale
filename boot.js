@@ -690,7 +690,7 @@ function viewAnfrage(email){
       <div class="g-field"><label for="gTeam">Mannschaft (wenn passend)</label><div class="g-in"><input id="gTeam" placeholder="z. B. Zweite, D1, Helferpool" maxlength="40"></div></div>
       <input id="gWeb" name="website" tabindex="-1" autocomplete="off" class="g-falle" aria-hidden="true">
       <button class="g-btn" id="gGo" type="submit">Mail schicken ${I('chev')}</button>
-      <p class="g-klein">Wir nutzen deine Angaben nur für den Zugang zur App des Vereins. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+      <p class="g-klein">Deine Angaben richten dein Vereinskonto ein. Gerätezugriffe und freiwillige Freigaben wählst du separat. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
       <button class="g-link" type="button" id="gBack">← Ich habe schon einen Zugang</button>
     </form>`;
   showCard();
@@ -758,7 +758,7 @@ function viewKontakt(){
       <div class="g-field"><label for="gwGeb">Geburtsdatum</label><div class="g-in"><input id="gwGeb" type="date" autocomplete="bday" required min="1920-01-01" max="${gwGebMax()}" value="${esc(GWD.geb||'')}"></div></div>
       <input id="gWeb" name="website" tabindex="-1" autocomplete="off" class="g-falle" aria-hidden="true">
       <button class="g-btn" id="gGo" type="submit">Weiter ${I('chev')}</button>
-      <p class="g-klein">Wir nutzen deine Angaben nur für den Zugang zur App des Vereins. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+      <p class="g-klein">Deine Angaben richten dein Vereinskonto ein. Gerätezugriffe und freiwillige Freigaben wählst du separat. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
       <div class="g-oauth" id="gOauth"></div>
       <button class="g-link" type="button" id="gwZu">← Zurück</button></form>`;
   const m=document.getElementById('gMsg'); (document.getElementById('gwMail').value?document.getElementById('gwTel'):document.getElementById('gwMail')).focus({preventScroll:true});

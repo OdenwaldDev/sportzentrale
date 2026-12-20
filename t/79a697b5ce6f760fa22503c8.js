@@ -309,10 +309,27 @@ const P696Devices = (() => {
       return 'Bluetooth steht auf diesem Gerät nicht zur Verfügung. Du kannst deinen Lauf mit dem Handy-GPS aufzeichnen.';
     return 'Kein FTMS-Laufband verbunden. Schalte das Laufband ein, bleib in seiner Nähe und versuche es erneut.';
   }
+  // Erst nach dem bewussten Verbinden. Das Betriebssystem verwaltet die Freigabe.
+  async function ready(plugin,check=()=>{}){
+    await plugin.initialize({androidNeverForLocation:true});check();
+    if(typeof plugin.isEnabled!=='function')return;
+    const enabled=async()=>{
+      try{const state=await plugin.isEnabled();return (state?.value??state)!==false}
+      catch(e){if(e?.code==='UNIMPLEMENTED')return true;throw e}
+    };
+    if(await enabled())return;
+    check();
+    if(window.Capacitor?.getPlatform?.()==='android'&&typeof plugin.requestEnable==='function'){
+      try{await plugin.requestEnable()}catch{throw Error('Bluetooth disabled')}
+      check();
+      if(await enabled())return;
+    }
+    throw Error('Bluetooth disabled');
+  }
   async function connect(onValue,onDisconnect){
     const plugin=native();
     if(plugin){
-      await plugin.initialize({androidNeverForLocation:true});
+      await ready(plugin);
       const {deviceId}=await plugin.requestDevice({services:[service]});
       let listener,closed;const opt={deviceId,service,characteristic};
       const dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)onDisconnect();});
@@ -341,7 +358,7 @@ const P696Devices = (() => {
       await ch.startNotifications();return close;
     }catch(e){close();throw e;}
   }
-  return {available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
+  return {ready,available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
     connect:(onValue,onDisconnect)=>connect(onValue,onDisconnect).catch(error=>{throw new Error(deviceProblem(error));})};
 })();
 
@@ -1381,6 +1398,7 @@ const P696 = (() => {
       const standort=einmal?action('gpsfreigabe',geprueft?'Standort erneut prüfen':'GPS freigeben'):'';
       body='<ol class="p696-setup-list"><li><div><b>Standort freigeben</b><p>'+
         (einmal?'Erlaube den genauen Standort. Dabei startet noch kein Lauf.':gps?'Dein Handy fragt beim Laufstart nach dem genauen Standort.':'Öffne den Club auf einem Handy mit GPS.')+
+        (window.Capacitor?.getPlatform?.()==='android'?' Wähle „Genau“ und „Bei Nutzung der App“.':window.Capacitor?.getPlatform?.()==='ios'?' Wähle „Beim Verwenden der App“ und aktiviere „Genauer Standort“.':'')+
         '</p>'+standort+status+'</div></li><li><div><b>Mit Sportuhr laufen <small>Optional</small></b><p>'+
         (watch?'Erlaube den Zugriff auf deine Lauftrainings.':'Für Uhrenläufe brauchst du eine Vereins-App mit Uhrenanbindung.')+'</p>'+uhr+'</div></li></ol>'+start;
     }else{

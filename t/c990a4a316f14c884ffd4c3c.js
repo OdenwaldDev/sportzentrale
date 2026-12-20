@@ -1,3 +1,7 @@
+  {g:'Verwaltung',l:['Aktive Tage'],t:'Aktive Tage',k:'An wie vielen Tagen die App genutzt wurde (30 Tage).',d:'Ein Tag zählt, sobald die App kurz geöffnet war.'},
+  {g:'Verwaltung',l:['Meistgenutzt'],t:'Meistgenutzt',k:'Die Bereiche, in denen die Person am meisten Zeit verbringt.',d:'Hilft zu sehen, was wirklich gebraucht wird.'},
+  {g:'Verwaltung',l:['Co-Trainer'],t:'Co-Trainer',k:'Fragen an den KI-Co-Trainer.',d:'Anzahl der Fragen im Zeitraum.'},
+  {g:'Bewertung',l:['Baustein'],t:'Baustein',k:'Teil des MScore.',d:'Unter Wissen → Modell ist jeder Baustein erklärt.'},
   {g:'Bewertung',l:['Liga','Niveau'],t:'Liga-Niveau',k:'Spielstärke eines typischen Stammspielers dieser Liga.',d:'Kreisliga C 40, B 55, A 70, Kreisoberliga 85, Gruppenliga 100. Entspricht dem Eye-Test mal zehn.'},
   {g:'Kasse',l:['Betrag'],t:'Betrag',k:'Betrag in Euro.',d:'Plus = Einnahme, minus = Ausgabe.'},
   {g:'Kasse',l:['Grund'],t:'Grund',k:'Wofür gebucht wurde.',d:'Zum Beispiel Strafe, Beitrag oder Ausgabe.'}

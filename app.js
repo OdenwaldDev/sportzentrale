@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.470', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.471', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.471',v:'0.99.471',datum:'2026-12-20',titel:'Deine Freigaben',kurz:'Unter Mein Konto findest du die aktualisierten Datenschutzhinweise.',punkte:['Beim direkten Verbinden eines Bluetooth-Geräts prüft die App, ob Bluetooth eingeschaltet ist.','Die Hinweise erklären, wer Fitnessprofile und Beiträge sieht und wie du dein Tagebuch löschst.']},
   {id:'0.99.470',v:'0.99.470',datum:'2026-12-20',titel:'Fitnessprofile',kurz:'In der Fit-Inn-Kabine kannst du die geteilten Level deiner Mannschaft ansehen.',punkte:['Du entscheidest, ob dein Kurzname, dein Level, dein Rangpatch und dein freigegebenes Onlinefoto erscheinen.','Alle fünf abgeschlossenen Trainingstage steigst du ein Level auf.']},
   {id:'0.99.469',v:'0.99.469',datum:'2026-12-20',titel:'Deine aktive Zeit',kurz:'Nach zehn Minuten Bewegung zählen fünf Minuten doppelt.',punkte:['Beim Lauf, auf dem Laufband und beim Aufwärmen zeigt der Ring deine persönlichen Aktiv-XP. Pausen zählen nicht.','Tippe auf einen Kopf in der Laufrangliste oder bei Social Pump, um den geteilten Stand zu sehen.']},
   {id:'0.99.468',v:'0.99.468',datum:'2026-12-20',titel:'Health beim Öffnen',kurz:'Deine freigegebenen Werte laden direkt, wenn die automatische Aktualisierung aktiv ist.',punkte:['Auch wenn deine Uhr noch keine Werte geliefert hat, bleibt der Abruf gespeichert.','Run Club und Social Pump zeigen frei gestickte Patches und Zielringe.']},
@@ -25194,6 +25195,7 @@ function n2Datenschutz(){
   const v=(window.VEREIN&&(window.VEREIN.name||window.VEREIN.kurz))||'der Verein';
   const M=svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('shield')}</div><div><h2 style="margin:0">Datenschutzhinweise</h2><div class="msub">Sportzentrale · ${n2E(v)}</div></div></div>
     <div class="n2-dsx">
+      <p><a href="datenschutz.html" target="_blank" rel="noopener">Alle Datenschutzhinweise zu Konto, Training und Geräten</a></p>
       <h4>Wer verarbeitet die Daten?</h4><p>${n2E(v)}, Fußballabteilung. Die Sportzentrale ist ein internes Werkzeug für Vorstand, Trainer, Planer und Jugend. Zugriff haben nur angemeldete Mitglieder mit ihrer Rolle.</p>
       <h4>Konto und Inhalte</h4><p>Name, E-Mail und Rolle für die Anmeldung. Alles, was du in der App einträgst (z. B. Trainings, Abstimmungen, Einschätzungen), dient der Arbeit im Verein und ist nur für Berechtigte sichtbar.</p>
       <h4>Nutzungsauswertung</h4><p>Damit wir die App verbessern und gezielt erklären können, werten wir aus, welche Bereiche und Funktionen wie oft und wie lange genutzt werden, wie Hinweise ankommen und welche Geräte die App nutzen. Inhalte und Eingaben werden dabei nicht erfasst. Tipp-Positionen werden nur zusammengezählt und ohne Bezug zur Person gespeichert. Einsehen kann die Auswertung nur der Admin. Die Nutzungsstatistik ist freiwillig. Admins sehen Zeiten, Seiten und Aktionen mit deinem Namen. Nach 30 Sekunden ohne Bedienung pausiert die Zeitmessung. Die Daten bleiben gespeichert, solange dein Zugang zur Sportzentrale besteht, weil wir sie dauerhaft für die Vereinsarbeit brauchen. Wird dein Zugang gelöscht, werden sie mit gelöscht.</p>
@@ -62660,7 +62662,9 @@ async function fwGurtNativ(plugin,valid,lost){
  try{
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
-  await plugin.initialize({androidNeverForLocation:true});check();
+  if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
+  else await plugin.initialize({androidNeverForLocation:true});
+  check();
   const {deviceId}=await plugin.requestDevice({services:[service]});check();
   if(!deviceId)throw Error('Cancelled');
   opt={deviceId,service,characteristic};
@@ -62867,7 +62871,7 @@ async function fwPulsVerbinden(){
   if(!FW.puls)FW.gurtInfo='Warte auf Pulssignal';
   FW.koppelt=false;fwGurtZeigen();
   if(!FW.puls&&!FW.signal)FW.signal=setTimeout(()=>fwPulsSetzen(null,'Kein Signal · Sitz prüfen'),10000);
- }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/permission|unauthorized/i.test(e?.message)?'Bluetooth-Zugriff prüfen':'Verbindung fehlgeschlagen')}
+ }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/Bluetooth disabled|powered off/i.test(e?.message)?'Bluetooth in den Einstellungen einschalten und erneut verbinden':/permission|unauthorized/i.test(e?.message)?'Bluetooth in den App-Einstellungen erlauben':'Verbindung fehlgeschlagen')}
 }
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 function fwPulsVeraltet(){
@@ -68767,10 +68771,27 @@ const P696Devices = (() => {
       return 'Bluetooth steht auf diesem Gerät nicht zur Verfügung. Du kannst deinen Lauf mit dem Handy-GPS aufzeichnen.';
     return 'Kein FTMS-Laufband verbunden. Schalte das Laufband ein, bleib in seiner Nähe und versuche es erneut.';
   }
+  // Erst nach dem bewussten Verbinden. Das Betriebssystem verwaltet die Freigabe.
+  async function ready(plugin,check=()=>{}){
+    await plugin.initialize({androidNeverForLocation:true});check();
+    if(typeof plugin.isEnabled!=='function')return;
+    const enabled=async()=>{
+      try{const state=await plugin.isEnabled();return (state?.value??state)!==false}
+      catch(e){if(e?.code==='UNIMPLEMENTED')return true;throw e}
+    };
+    if(await enabled())return;
+    check();
+    if(window.Capacitor?.getPlatform?.()==='android'&&typeof plugin.requestEnable==='function'){
+      try{await plugin.requestEnable()}catch{throw Error('Bluetooth disabled')}
+      check();
+      if(await enabled())return;
+    }
+    throw Error('Bluetooth disabled');
+  }
   async function connect(onValue,onDisconnect){
     const plugin=native();
     if(plugin){
-      await plugin.initialize({androidNeverForLocation:true});
+      await ready(plugin);
       const {deviceId}=await plugin.requestDevice({services:[service]});
       let listener,closed;const opt={deviceId,service,characteristic};
       const dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)onDisconnect();});
@@ -68799,7 +68820,7 @@ const P696Devices = (() => {
       await ch.startNotifications();return close;
     }catch(e){close();throw e;}
   }
-  return {available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
+  return {ready,available:()=>!!native()||typeof navigator.bluetooth?.requestDevice==='function',
     connect:(onValue,onDisconnect)=>connect(onValue,onDisconnect).catch(error=>{throw new Error(deviceProblem(error));})};
 })();
 
@@ -69839,6 +69860,7 @@ const P696 = (() => {
       const standort=einmal?action('gpsfreigabe',geprueft?'Standort erneut prüfen':'GPS freigeben'):'';
       body='<ol class="p696-setup-list"><li><div><b>Standort freigeben</b><p>'+
         (einmal?'Erlaube den genauen Standort. Dabei startet noch kein Lauf.':gps?'Dein Handy fragt beim Laufstart nach dem genauen Standort.':'Öffne den Club auf einem Handy mit GPS.')+
+        (window.Capacitor?.getPlatform?.()==='android'?' Wähle „Genau“ und „Bei Nutzung der App“.':window.Capacitor?.getPlatform?.()==='ios'?' Wähle „Beim Verwenden der App“ und aktiviere „Genauer Standort“.':'')+
         '</p>'+standort+status+'</div></li><li><div><b>Mit Sportuhr laufen <small>Optional</small></b><p>'+
         (watch?'Erlaube den Zugriff auf deine Lauftrainings.':'Für Uhrenläufe brauchst du eine Vereins-App mit Uhrenanbindung.')+'</p>'+uhr+'</div></li></ol>'+start;
     }else{

@@ -103,7 +103,7 @@ async function fwPulsVerbinden(){
   if(!FW.puls)FW.gurtInfo='Warte auf Pulssignal';
   FW.koppelt=false;fwGurtZeigen();
   if(!FW.puls&&!FW.signal)FW.signal=setTimeout(()=>fwPulsSetzen(null,'Kein Signal · Sitz prüfen'),10000);
- }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/permission|unauthorized/i.test(e?.message)?'Bluetooth-Zugriff prüfen':'Verbindung fehlgeschlagen')}
+ }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/Bluetooth disabled|powered off/i.test(e?.message)?'Bluetooth in den Einstellungen einschalten und erneut verbinden':/permission|unauthorized/i.test(e?.message)?'Bluetooth in den App-Einstellungen erlauben':'Verbindung fehlgeschlagen')}
 }
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 function fwPulsVeraltet(){

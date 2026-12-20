@@ -2247,7 +2247,9 @@ async function fwGurtNativ(plugin,valid,lost){
  try{
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
-  await plugin.initialize({androidNeverForLocation:true});check();
+  if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
+  else await plugin.initialize({androidNeverForLocation:true});
+  check();
   const {deviceId}=await plugin.requestDevice({services:[service]});check();
   if(!deviceId)throw Error('Cancelled');
   opt={deviceId,service,characteristic};
