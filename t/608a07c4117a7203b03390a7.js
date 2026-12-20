@@ -526,11 +526,11 @@ function fwSportwahl(h,d,kabine){
  #fwHub .fw-startb.in-kabine>:not(.fw-kopf2,.fw-kabine),#fwHub .fw-startb:not(.in-kabine)>.fw-kabine,#fwHub .in-kabine .fw-back,#fwHub .fw-kabine~.fw-sportwahl{display:none!important}
  #fwHub .fw-kabine h2:focus{outline:none}
  #fwHub .fw-kabine h2{font:600 clamp(24px,6vw,34px)/1.15 system-ui;letter-spacing:-.04em;margin:12px 0 20px;color:#fafbf8}
- #fwHub .fw-kabine button,#fwHub .fw-back{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;position:relative;isolation:isolate;overflow:hidden;padding:22px;min-height:clamp(165px,24svh,228px);border:0;border-radius:22px;background:#17221e;color:#fff;font:400 clamp(26px,7vw,34px)/1.1 Anton,system-ui;text-transform:uppercase;margin:0 0 14px}
- #fwHub .fw-kabine img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
- #fwHub .fw-kabine button:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1415ed,transparent 95%)}
- #fwHub .fw-kabine small{display:block;color:#e0eae4;font:500 14px/1.5 system-ui;text-transform:none;margin-top:6px}
- #fwHub .fw-kabine span{font:600 14px system-ui;background:#bee1c9;color:#14251c;text-transform:none;border-radius:13px;padding:12px 16px;margin-top:22px}
+ #fwHub .fw-kabine > button,#fwHub .fw-back{width:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;position:relative;isolation:isolate;overflow:hidden;padding:22px;min-height:clamp(165px,24svh,228px);border:0;border-radius:22px;background:#17221e;color:#fff;font:400 clamp(26px,7vw,34px)/1.1 Anton,system-ui;text-transform:uppercase;margin:0 0 14px}
+ #fwHub .fw-kabine > button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+ #fwHub .fw-kabine > button:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1415ed,transparent 95%)}
+ #fwHub .fw-kabine > button small{display:block;color:#e0eae4;font:500 14px/1.5 system-ui;text-transform:none;margin-top:6px}
+ #fwHub .fw-kabine > button span{font:600 14px system-ui;background:#bee1c9;color:#14251c;text-transform:none;border-radius:13px;padding:12px 16px;margin-top:22px}
  #fwHub .fw-back{font:500 16px system-ui;text-transform:none;padding:8px 0;min-height:44px;background:transparent;color:#bddac7}
  </style><h2 tabindex="-1">Was trainierst du heute?</h2>
  <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
@@ -541,6 +541,7 @@ function fwSportwahl(h,d,kabine){
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
   if(!valid())return;
+  if(!on||blocked())menu.querySelector('.fwTeamLevel')?.removeAttribute('open');
   pane.classList.toggle('in-kabine',on&&!blocked());h.scrollTop=0;
   (pane.classList.contains('in-kabine')?menu.querySelector('h2'):back).focus({preventScroll:true});
  };
@@ -554,7 +555,70 @@ function fwSportwahl(h,d,kabine){
   const b=document.createElement('button');b.type='button';
   b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
   b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);
+  if(typeof fwSb==='function'&&fwSb()?.auth)fwTeamLevel(menu,owner,valid);
  }
+}
+
+function fwTeamLevel(menu,owner,valid){
+ const box=document.createElement('details');
+ box.className='fwTeamLevel';
+ box.innerHTML='<summary>Fitnessprofile<span>Teamlevel ansehen</span></summary><section></section>';
+ menu.append(box);
+ const body=box.lastChild;
+ let seq=0,expiry;
+ const clear=()=>{seq++;clearTimeout(expiry);body.replaceChildren()};
+ const hide=()=>{clear();box.open=false;clearInterval(guard);document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',hide)};
+ const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+ async function load(team=null,on=null){
+  clear();
+  if(!valid()||!box.open||document.hidden||FW.demo)return;
+  const id=seq;
+  const current=()=>id===seq&&box.open&&valid()&&!document.hidden&&!FW.demo;
+  const msg=add(body,'p',on===null?'Team wird geladen …':'Auswahl wird gespeichert …');
+  expiry=setTimeout(hide,60000);
+  try{
+   const {data,error}=await fwSb().rpc('fi_teamlevel',{p_konto:owner,p_team:team,p_an:on});
+   if(!current())return;
+   if(error||!data||!Array.isArray(data.personen))throw Error();
+   msg.textContent=(data.team==='1'?'Erste':'Zweite')+' · Wenn du mitmachst, sieht dein Team deinen Kurznamen, dein Level, deinen Patch und dein freigegebenes Onlinefoto.';
+   const toggle=add(body,'button',data.aktiv?'Profil ausblenden':'Mein Level teilen');
+   if(data.andere)add(body,'small','Deine Freigabe für die frühere Mannschaft ruht. Bei Rückkehr gilt sie wieder.');
+   if(data.andere){
+    const forget=add(body,'button','Frühere Freigabe löschen');forget.type='button';
+    forget.onclick=()=>{if(current())load(null,false)};
+   }
+   toggle.type='button';toggle.onclick=()=>{if(current())load(data.team,!data.aktiv)};
+   add(body,'small','Alle fünf abgeschlossenen Trainingstage steigt dein Level. Pro Tag zählt ein Abschluss.');
+   if(!data.personen.length)add(body,'p','Noch niemand hat ein Level geteilt.');
+   const titles=['Rookie','Challenger','Fighter','Powerhouse','Machine','Elite','Local Hero','Club Legend'];
+   for(const person of data.personen){
+    const rank=Math.min(7,person.level-1);
+    const card=add(body,'details',''),head=add(card,'summary','');
+    const avatar=add(head,'b',person.name?.slice(0,1)||'?');
+    if(/^data:image\/jpeg;base64,/.test(person.foto||'')){
+     const img=new Image();img.alt='';img.onload=()=>{if(current())avatar.replaceChildren(img)};img.src=person.foto;
+    }
+    add(head,'strong',person.ich?'Du':person.name);
+    add(head,'span','Level '+person.level);
+    const patch=add(head,'i','');patch.setAttribute('aria-hidden','true');
+    patch.style.backgroundPosition=(rank%4*100/3)+'% '+(rank>=4?100:0)+'%';
+    add(card,'p',titles[rank]+' · '+(rank===7?'Höchster Patch':'Nächster Patch ab Level '+(person.level+1)));
+   }
+  }catch{
+   if(!current())return;
+   msg.textContent='Teamprofil gerade nicht verfügbar.';
+   const retry=add(body,'button','Erneut laden');retry.type='button';retry.onclick=()=>load();
+  }
+ }
+ let guard;
+ box.ontoggle=()=>{
+  clearInterval(guard);clear();
+  document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',hide);
+  if(!box.open)return;
+  document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',hide);
+  guard=setInterval(()=>{if(!valid()||FW.demo||!box.isConnected){clearInterval(guard);hide()}},500);
+  load();
+ };
 }
 
 function fwTeamLeiste(menu,valid){

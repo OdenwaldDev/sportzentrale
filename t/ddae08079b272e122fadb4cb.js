@@ -1,3 +1,4 @@
+  {g:'Bewertung',l:['Liga','Niveau'],t:'Liga-Niveau',k:'Spielstärke eines typischen Stammspielers dieser Liga.',d:'Kreisliga C 40, B 55, A 70, Kreisoberliga 85, Gruppenliga 100. Entspricht dem Eye-Test mal zehn.'},
   {g:'Kasse',l:['Betrag'],t:'Betrag',k:'Betrag in Euro.',d:'Plus = Einnahme, minus = Ausgabe.'},
   {g:'Kasse',l:['Grund'],t:'Grund',k:'Wofür gebucht wurde.',d:'Zum Beispiel Strafe, Beitrag oder Ausgabe.'}
 ];
