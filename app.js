@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.474', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.475', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.475',v:'0.99.475',datum:'2026-12-20',titel:'Partnerverträge',kurz:'Für Partner ändert sich nichts. Die Leitung kann einen Vertrag vorbereiten und den Link selbst weitergeben.',punkte:[{t:'Ein Vertragsstand lässt sich speichern, ohne dass die Firma eine Mail bekommt. Der Link geht dann zum Beispiel per WhatsApp raus.',r:'admin'}]},
   {id:'0.99.474',v:'0.99.474',datum:'2026-12-20',titel:'Dein nächster Patch',kurz:'Im Run Club und im Fit-Inn siehst du, wie weit du schon bist.',punkte:['Lauftage, Trainingstage und deine beste Wochenserie zählen für deine Patches.','Der Textwart hat ein neues Titelbild.']},
   {id:'0.99.473',v:'0.99.473',datum:'2026-12-20',titel:'Geräte im Training',kurz:'Die App prüft den Gerätestatus auch nach einer Pause.',punkte:['Beim Laufstart siehst du, wenn der genaue Standort wieder freigegeben werden muss.','Wenn Bluetooth beim Training ausfällt, kannst du dein Gerät erneut verbinden.']},
   {id:'0.99.472',v:'0.99.472',datum:'2026-12-20',titel:'Partnerverträge',kurz:'Für Partner ändert sich nichts. Die Leitung kann Preise im Termin genauer festlegen.',punkte:[{t:'Konditionen aus dem Termin können einen festen Preis ohne Laufzeitvorteil tragen, zum Beispiel bei jährlicher Zahlung.',r:'admin'}]},
