@@ -1,3 +1,5 @@
+  {id:'0.99.107',v:'0.99.107',datum:'2026-11-20',titel:'Partnerreise für die nächste Saison',kurz:'Die Auswahl aus der Präsentation startet auch im Abschluss zur Saison 2027/28.',
+    punkte:[{ic:'i',t:'Auswahl und Start zusammen übernehmen',d:'Paket, Laufzeit und Verlängerungswahl kommen mit dem Start am 1. Juli 2027 im Abschluss an. Bestehende Auswahlen bleiben erhalten. Einstieg und Laufzeithilfe sind überarbeitet; ein Platzwunsch bleibt unverbindlich.',r:'admin'}]},
   {id:'0.99.106',v:'0.99.106',datum:'2026-11-19',titel:'Privater App-Test',kurz:'Der Einstieg erklärt den geschlossenen Vereinstest.',
     punkte:[{ic:'i',t:'Zugang für den Verein',d:'Die Testseite führt zu Google Play und TestFlight. Die Hinweise auf einen öffentlichen Store-Start sind entfernt. Der Vereinszugang bleibt freigabepflichtig.',r:'admin'}]},
   {id:'0.99.105',v:'0.99.105',datum:'2026-11-19',titel:'Platzwahl und Ärmel im Detail',kurz:'Partner wählen ihren Platzwunsch direkt in der 3D-Vorschau.',
@@ -1556,7 +1558,3 @@ const SV40_KPI=[
   {g:'Bewertung',l:['Baustein'],t:'Baustein',k:'Teil des MScore.',d:'Unter Wissen → Modell ist jeder Baustein erklärt.'},
   {g:'Bewertung',l:['Liga','Niveau'],t:'Liga-Niveau',k:'Spielstärke eines typischen Stammspielers dieser Liga.',d:'Kreisliga C 40, B 55, A 70, Kreisoberliga 85, Gruppenliga 100. Entspricht dem Eye-Test mal zehn.'},
   {g:'Kasse',l:['Betrag'],t:'Betrag',k:'Betrag in Euro.',d:'Plus = Einnahme, minus = Ausgabe.'},
-  {g:'Kasse',l:['Grund'],t:'Grund',k:'Wofür gebucht wurde.',d:'Zum Beispiel Strafe, Beitrag oder Ausgabe.'}
-];
-(function(){ if(typeof SVM_KPI==='undefined')return; SV40_KPI.forEach(x=>{ if(!SVM_KPI.some(y=>y.t===x.t)){ SVM_KPI.push(x); x.l.forEach(l=>{ if(!SVM_KPI_BY.has(l))SVM_KPI_BY.set(l,x); }); } });
-  const ps=SVM_KPI.find(x=>x.t==='PlayStyles'); if(ps){ ps.k='Besondere Stärken des Spielers nach Kategorien wie in EA SPORTS FC.'; ps.d='Einheitliche Beschreibung der Fähigkeiten: Torwart, Körperlich, Ballkontrolle, Defensive, Pass, Abschluss. Jeder PlayStyle ist in der Massenpflege erklärt. Es gibt keine Abstufung mit „+“ mehr.'; }

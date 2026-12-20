@@ -1,3 +1,7 @@
+  {g:'Kasse',l:['Grund'],t:'Grund',k:'Wofür gebucht wurde.',d:'Zum Beispiel Strafe, Beitrag oder Ausgabe.'}
+];
+(function(){ if(typeof SVM_KPI==='undefined')return; SV40_KPI.forEach(x=>{ if(!SVM_KPI.some(y=>y.t===x.t)){ SVM_KPI.push(x); x.l.forEach(l=>{ if(!SVM_KPI_BY.has(l))SVM_KPI_BY.set(l,x); }); } });
+  const ps=SVM_KPI.find(x=>x.t==='PlayStyles'); if(ps){ ps.k='Besondere Stärken des Spielers nach Kategorien wie in EA SPORTS FC.'; ps.d='Einheitliche Beschreibung der Fähigkeiten: Torwart, Körperlich, Ballkontrolle, Defensive, Pass, Abschluss. Jeder PlayStyle ist in der Massenpflege erklärt. Es gibt keine Abstufung mit „+“ mehr.'; }
   const ey=SVM_KPI.find(x=>x.t==='Eye-Test'); if(ey){ ey.k='Wie ihn die Beobachter sehen: 1 bis 10 in halben Schritten, mal zehn = Spielstärke.'; ey.d='Feldspieler: Tempo, Schuss, Pass, Dribbling, Defensive, Physis. Torhüter: Hechten, Ballsicherheit, Abschlag, Stellungsspiel, Reflexe. 4 = Kreisliga C, 5,5 = B, 7 = A, 8,5 = Kreisoberliga, 10 = Gruppenliga. Der Schnitt aller Bewerter zählt.'; }
   const ms=SVM_KPI.find(x=>x.t==='MScore'); if(ms){ ms.k='Spielstärke, gleiche Skala wie der Eye-Test mal zehn: 70 = Stammspieler Kreisliga A, 100 = Gruppenliga.'; ms.d='40 = Stammspieler Kreisliga C, 55 = B, 70 = A, 85 = Kreisoberliga, 100 = Gruppenliga. Setzt sich zusammen aus Einsatz, Leistung, Eye-Test und bei eigenen Spielern Trainings- und Spielleistung. Unter Wissen → Modell ist alles erklärt.'; }
   const og=SVM_KPI.find(x=>x.t==='Ohne Grund gefehlt'); if(og){ const i=SVM_KPI.indexOf(og); SVM_KPI.splice(i,1); }

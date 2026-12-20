@@ -658,12 +658,24 @@
    }
   }
   const invalidWeek=missing.filter(([,index])=>index===-3).map(([name])=>name);
+function hzLeereWocheBestaetigt(missing){
+ return missing.some(([,i])=>i===-1)&&missing.every(([,i])=>i===-1||i===-4);
+}
+  // Auch eine leere, gültige Woche bestätigt den Abruf. Keine Messwerte speichern.
+  if(hasReadings||hzLeereWocheBestaetigt(missing)){
+   known=true;
+   if(canResume)try{
+    if(localStorage.getItem('sv-overview:'+uid)===null){
+     localStorage.setItem('sv-overview:'+uid,'1');resumeCheck.checked=true;
+    }
+   }catch{}
+  }
   if(!hasReadings){
    connection('Erneut abrufen');
    const reason=document.createElement('p'),again=document.createElement('button');
    open.children[1].textContent=invalidWeek.length?'Zeitraum prüfen':unavailable.length?'Abruf fehlgeschlagen':'Keine Messwerte';
    open.lastChild.textContent='Letzte sieben Tage';
-   reason.textContent=unavailable.length?'Gerade nicht erreichbar: '+unavailable.join(', ')+'. Versuche es gleich noch einmal.':'Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
+   reason.textContent=unavailable.length?'Gerade nicht erreichbar: '+unavailable.join(', ')+'. Versuche es gleich noch einmal.':'Wenn deine Uhr per Bluetooth synchronisiert, schalte Bluetooth in den Einstellungen ein und öffne die App der Uhr. Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
    if(invalidWeek.length)reason.textContent='Die Daten für '+invalidWeek.join(', ')+' lassen sich den letzten sieben Tagen nicht zuordnen. Synchronisiere deinen Tracker und rufe die Werte erneut ab.';
    again.type='button';again.className='hz-extra-retry';again.textContent='Erneut abrufen';
    again.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
@@ -682,11 +694,6 @@
   }
   known=true;idleConnection();
   const viewDay=weekNav(comparisons,when);
-  if(canResume)try{
-   if(localStorage.getItem('sv-overview:'+uid)===null){
-    localStorage.setItem('sv-overview:'+uid,'1');resumeCheck.checked=true;
-   }
-  }catch{}
   if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
   stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   stamp.toggleAttribute('data-read-error',!!(invalidWeek.length||unavailable.length));
@@ -726,6 +733,7 @@
   const pref=document.createElement('label');
   pref.className='hz-morning hz-refresh-overview';resumeCheck.type='checkbox';
   try{resumeCheck.checked=localStorage.getItem('sv-overview:'+uid)==='1'}catch{}
+  if(resumeCheck.checked&&box.dataset.view==='start')screen('menü');
   pref.append(resumeCheck,'Freigegebene Werte beim Öffnen von Gesundheit aktualisieren');
   menu.after(pref);
   const intervalLabel=document.createElement('label');
@@ -782,7 +790,7 @@
   if(canResume&&active()&&['menü','werte'].includes(box.dataset.view)&&open.getAttribute('aria-expanded')==='false'){
    let resume=false;
    try{resume=localStorage.getItem('sv-overview:'+uid)==='1'}catch{}
-   if(resume){loadOverview(true);return true}
+   if(resume){resumeCheck.checked=true;loadOverview(true);return true}
   }
   return false;
  };
