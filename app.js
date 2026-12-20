@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.488', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.489', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5492,7 +5492,7 @@ function svBuildTabbar(){
   bar.querySelectorAll('.ti').forEach(b=>b.remove());
   (SV_TABBAR[svRole()]||SV_TABBAR.viewer).filter(t=>svTabAllowed(t)).forEach(t=>{
     const [ic,l]=SV_TBL[t], b=document.createElement('button'); b.className='ti'; b.dataset.tab=t;
-    b.innerHTML=SVI(ic)+svEsc(l)+(['training','kandidaten','radar'].includes(t)?`<span class="cnt" data-cnt="${t}" style="display:none"></span>`:'');
+    b.innerHTML=SVI(ic)+svEsc(t==='training'&&l==='Mannschaft'?'Team':l)+(['training','kandidaten','radar'].includes(t)?`<span class="cnt" data-cnt="${t}" style="display:none"></span>`:'');
     b.onclick=()=>goTab(t); bar.insertBefore(b,more); });
   const cur=svCurTab(); bar.querySelectorAll('.ti').forEach(b=>b.classList.toggle('active',b.dataset.tab===cur));
   more.classList.toggle('on',!bar.querySelector('.ti.active'));
@@ -19695,6 +19695,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.489',v:'0.99.489',datum:'2026-12-20',titel:'Team auf einen Blick',kurz:'Die untere Leiste zeigt jetzt kurz „Team“.',punkte:['Vor jedem Update wird die Paketgröße geprüft.']},
   {id:'0.99.488',v:'0.99.488',datum:'2026-12-20',titel:'Deine Orga',kurz:'Eigene Motive für die Schnellzugriffe.',punkte:['Das Handy-Update ist kleiner. Die Wappen behalten ihre Auflösung.']},
   {id:'0.99.487',v:'0.99.487',datum:'2026-12-20',titel:'Finanzen und Partner',kurz:'Eigene Bildmotive für die beiden Bereiche.',punkte:['Konto, Zahlungsplan und Rücklagen sind jetzt leichter zu unterscheiden.']},
   {id:'0.99.486',v:'0.99.486',datum:'2026-12-20',titel:'Finanzplan und Excel',kurz:'Einmalige und regelmäßige Posten planen.',punkte:['Die Finanzübersicht zeigt geplante Ausgaben, Einnahmen und den Puffer.']},

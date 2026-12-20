@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.489',v:'0.99.489',datum:'2026-12-20',titel:'Team auf einen Blick',kurz:'Die untere Leiste zeigt jetzt kurz „Team“.',punkte:['Vor jedem Update wird die Paketgröße geprüft.']},
   {id:'0.99.488',v:'0.99.488',datum:'2026-12-20',titel:'Deine Orga',kurz:'Eigene Motive für die Schnellzugriffe.',punkte:['Das Handy-Update ist kleiner. Die Wappen behalten ihre Auflösung.']},
   {id:'0.99.487',v:'0.99.487',datum:'2026-12-20',titel:'Finanzen und Partner',kurz:'Eigene Bildmotive für die beiden Bereiche.',punkte:['Konto, Zahlungsplan und Rücklagen sind jetzt leichter zu unterscheiden.']},
   {id:'0.99.486',v:'0.99.486',datum:'2026-12-20',titel:'Finanzplan und Excel',kurz:'Einmalige und regelmäßige Posten planen.',punkte:['Die Finanzübersicht zeigt geplante Ausgaben, Einnahmen und den Puffer.']},

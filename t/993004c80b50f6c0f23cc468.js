@@ -511,7 +511,7 @@ function svBuildTabbar(){
   bar.querySelectorAll('.ti').forEach(b=>b.remove());
   (SV_TABBAR[svRole()]||SV_TABBAR.viewer).filter(t=>svTabAllowed(t)).forEach(t=>{
     const [ic,l]=SV_TBL[t], b=document.createElement('button'); b.className='ti'; b.dataset.tab=t;
-    b.innerHTML=SVI(ic)+svEsc(l)+(['training','kandidaten','radar'].includes(t)?`<span class="cnt" data-cnt="${t}" style="display:none"></span>`:'');
+    b.innerHTML=SVI(ic)+svEsc(t==='training'&&l==='Mannschaft'?'Team':l)+(['training','kandidaten','radar'].includes(t)?`<span class="cnt" data-cnt="${t}" style="display:none"></span>`:'');
     b.onclick=()=>goTab(t); bar.insertBefore(b,more); });
   const cur=svCurTab(); bar.querySelectorAll('.ti').forEach(b=>b.classList.toggle('active',b.dataset.tab===cur));
   more.classList.toggle('on',!bar.querySelector('.ti.active'));
