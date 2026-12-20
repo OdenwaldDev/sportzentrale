@@ -153,6 +153,70 @@ function hvDruckDialog(){ const L = hvHinweisListe(), h = HV.d.heft, n = HV.d.se
     catch(e){ st.textContent = 'Das hat nicht geklappt: ' + (e.message || e); b.disabled = false; } }; }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm106css'; s.textContent="/* 0.99.31: Stadionheft, Vorschau zum Blättern und Seiten bearbeiten (svm105.js, svm106.js) */\n.hs-svg{display:block;width:100%;height:auto;}\n.hs-svg text{font-kerning:none;font-variant-ligatures:none;white-space:pre;}\n.hv-kopf h2{margin:0 0 2px;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--ink);}\n.hv-haupt{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin:14px 0;}\n.hv-buehne{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;}\n.hv-nav{width:44px;height:64px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.1);color:var(--ink);font-size:30px;line-height:1;font-family:inherit;cursor:pointer;display:grid;place-items:center;padding:0 0 4px;}\n.hv-nav:disabled{opacity:.3;cursor:default;}\n.hv-nav:focus-visible,.hv-seite:focus-visible,.hv-ch:focus-visible,.hv-hz:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}\n.hv-buch{position:relative;display:grid;grid-template-columns:1fr 1fr;max-width:min(1040px,calc((100vh - 250px) * 1.414));min-width:280px;width:100%;margin:0 auto;perspective:2400px;touch-action:pan-y;-webkit-user-select:none;user-select:none;\n  filter:drop-shadow(0 18px 30px rgba(6,10,26,.45));}\n.hv-buch.einzel{grid-template-columns:1fr;max-width:min(560px,max(300px,calc((100vh - 190px) * .707)));}\n.hv-seite{position:relative;aspect-ratio:210/297;background:#fff;overflow:hidden;min-width:0;}\n.hv-seite[data-i]{cursor:pointer;}\n.hv-seite.leer{background:transparent;}\n.hv-seite.li::after,.hv-seite.re::after{content:\"\";position:absolute;top:0;bottom:0;width:5%;pointer-events:none;}\n.hv-seite.li::after{right:0;background:linear-gradient(to right,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hv-buch:not(.einzel) .hv-seite.re::after{left:0;background:linear-gradient(to left,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hv-seite.leer::after{display:none;}\n.hv-seite.wahl{outline:3px solid var(--brand);outline-offset:3px;}\n.hv-blatt{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;z-index:3;}\n.hv-blatt.vor{left:50%;transform-origin:left center;}\n.hv-blatt.rueck{left:0;transform-origin:right center;}\n.hv-bv,.hv-bh{position:absolute;inset:0;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;}\n.hv-bh{transform:rotateY(180deg);}\n.hv-bh:empty{background:transparent;}\n.hv-wo{text-align:center;font-size:13.5px;font-weight:650;color:var(--ink2);margin:12px 0 8px;font-variant-numeric:tabular-nums;}\n.hv-leiste{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;}\n.hv-ch{position:relative;min-width:34px;height:40px;border-radius:7px;border:1.5px solid #cfd3dc;background:#fff;color:#2a3146;font:inherit;font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums;cursor:pointer;padding:0 4px;}\n.hv-ch.ti{background:#1b2235;border-color:#1b2235;color:#fff;}\n.hv-ch.be{background:#eaf0fd;border-color:#a9bdf0;}\n.hv-ch.ju{background:#e4f5ea;border-color:#9fd3b0;}\n.hv-ch.az{background:#fdeede;border-color:#e3a36c;color:#8f3d0a;}\n.hv-ch.on{outline:3px solid var(--brand);outline-offset:1px;}\n.hv-ch.hin::after{content:\"\";position:absolute;right:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:#e8930c;border:2px solid var(--bg,#05070c);}\n.hv-hin .sh-sub{margin-bottom:10px!important;}\n.hv-hl{display:flex;flex-direction:column;gap:2px;}\n.hv-hz{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;min-height:44px;padding:6px 8px;border-radius:10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left;}\nbutton.hv-hz{cursor:pointer;}\nbutton.hv-hz:hover{background:rgba(148,163,196,.1);}\n.hv-hz .sh-pill{justify-self:start;}\n.hv-ul{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--ink2);}\n.hv-edk{margin:0;}\n.hv-edh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;}\n.hv-edh h3{margin:0 0 4px;font-size:19px;font-weight:800;color:var(--ink);}\n.hv-form{grid-template-columns:minmax(0,1fr)!important;}\n.hv-form textarea{resize:vertical;line-height:1.45;padding-top:10px;padding-bottom:10px;}\n.hv-form .note{margin:0;}\n.hv-foto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);}\n.hv-fl{flex:1 1 130px;font-size:14px;font-weight:700;color:var(--ink);}\n.hv-fl small{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);}\n.hv-liste{border-top:1px solid var(--line);}\n.hv-wz{margin:0 0 8px;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,.14);color:var(--warn);font-size:13.5px;line-height:1.4;}\n.hv-ki{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px dashed var(--line);background:rgba(148,163,196,.07);}\n.hv-ki > b{font-size:14.5px;color:var(--ink);}\n.hv-ki > small{font-size:12.5px;line-height:1.45;color:var(--ink2);}\n.hv-ki .btn{min-height:46px;}\n.hv-kip{border-top:1px solid var(--line);}\n.hv-kiv{max-height:46vh;overflow:auto;padding:14px 16px;margin:0 0 12px;border-radius:12px;background:#fff;color:#15171c;border:1px solid #d3d8e3;}\n.hv-kiv h3{margin:0 0 8px;font-size:19px;line-height:1.2;font-weight:800;color:#15171c;}\n.hv-kiv h4{margin:12px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#263d8f;}\n.hv-kiv p{margin:0 0 8px;font-size:14.5px;line-height:1.5;color:#15171c;}\n.hv-kiv p.hv-kivs{font-weight:700;}\n@media (min-width:900px){\n  .hv-haupt.mit{grid-template-columns:minmax(0,1fr) minmax(340px,400px);}\n  .hv-haupt.mit .hv-ed{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-radius:16px;}\n}\n@media (max-width:560px){\n  .hv-buehne{grid-template-columns:minmax(0,1fr);}\n  .hv-buehne .hv-nav{display:none;}\n  .hv-hz{grid-template-columns:minmax(0,1fr);gap:4px;}\n}\n@media (prefers-reduced-motion:reduce){ .hv-blatt{display:none;} }\n/* Das Stadionheft auf einem eigenen Blatt über der App (für die Redaktion ohne den Bereich Partner).\n   Liegt über Leiste und Seitenmenü (45, 50), aber unter den Dialogen (.overlay hat 60), sonst wären die nicht zu sehen. */\n.sh-voll{position:fixed;inset:0;z-index:55;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg,#05070c);padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));}\n.sh-vollk{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1180px;margin:0 auto 12px;}\n.sh-vollk b{font-size:17px;font-weight:800;color:var(--ink);}\n.sh-vollk .btn{min-height:44px;}\n.sh-vollb{max-width:1180px;margin:0 auto;}\nhtml.sh-vollan{overflow:hidden;}\n"; document.head.appendChild(s); }catch(e){} })();
+const FB_TAKT={monatlich:1,quartal:3,halbjahr:6,jahr:12};
+const FB_LABEL={einmalig:'Einmalig',monatlich:'Monatlich',quartal:'Vierteljährlich',halbjahr:'Halbjährlich',jahr:'Jährlich',plan:'Ratenplan'};
+function fbRaten(p,heute){
+ if(p.rhythmus==='plan')return p.raten;
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.start||''))return null;
+ if(p.rhythmus==='einmalig')return [{monat:p.start,betrag:p.betrag}];
+ const step=FB_TAKT[p.rhythmus];if(!Number.isInteger(step))return null;
+ const ix=t=>Number(t.slice(0,4))*12+Number(t.slice(5,7))-1;
+ const start=ix(p.start),stop=p.ende?ix(p.ende):ix(heute)+35;
+ if(!Number.isFinite(stop)||stop-ix(heute)>599)return null;
+ const list=[];
+ for(let m=start+Math.max(0,Math.ceil((ix(heute)-start)/step))*step;m<=stop;m+=step)
+  list.push({monat:Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0'),betrag:p.betrag});
+ return list;
+}
+function fbMappe(d,visible,year,active){
+ const mon=new Map();
+ for(const r of visible){
+  const k=r.tag.slice(0,7),t=mon.get(k)||[0,0];t[r.wert<0?1:0]+=r.wert;mon.set(k,t);
+ }
+ const euro=x=>x==null?'':Number(x);
+ return {titel:'SV/BSC Mörlenbach · Finanzen',sub:'Stand '+d.heute+' · Brutto in EUR',sections:[
+  {t:'Monate',cols:['Zeitraum','Zufluss','Abfluss negativ','Saldo'],rows:[...mon].map(([m,[a,b]])=>[m,a/100,b/100,(a+b)/100])},
+  {t:'Zahlungsplan',cols:['Tag oder Monat','Posten','Status','Quelle','EUR'],rows:visible.map(r=>[r.tag,r.name,r.art,r.quelle,r.wert/100])},
+  {t:'Rechnungen gesamt',cols:['Nummer','Firma','Bank','Fällig','Versand belegt','Bezahlt am','Brutto EUR'],rows:d.rechnungen.map(r=>[r.nr,r.firma,r.bank||'Prüfen',r.tag,r.versand?'Ja':'Prüfen',r.bezahlt||'',euro(r.betrag)])},
+  {t:'Verträge gesamt',cols:['Vertrag','Firma','Beginn','Saisons','Brutto gesamt EUR'],rows:d.vertraege.map(v=>[v.nr,v.firma,v.beginn,v.jahre,euro(v.betrag)])},
+  {t:'Planposten gesamt',cols:['Posten','Richtung','Turnus','Von','Bis','Betrag EUR','Sicherheit'],rows:d.posten.flatMap(p=>p.rhythmus==='plan'?(p.raten||[]).map(r=>[p.name,p.typ,'Rate',r.monat,r.monat,euro(r.betrag),p.sicherheit]):[[p.name,p.typ,FB_LABEL[p.rhythmus],p.start,p.ende||'',euro(p.betrag),p.sicherheit]])},
+  {t:'Grundlagen',cols:['Angabe','Wert'],rows:[['Planjahr',year||'Alle'],['Planfilter',[...active].join(', ')],['Offene Serien','36 Monate ab aktuellem Monat'],['Volksbank Stand',d.konto?.data?.bestaetigt?d.konto.data.stichtag:'Unbestätigt'],['Saldo EUR',d.konto?.data?.bestaetigt?euro(d.konto.data.saldo):''],['Puffer EUR',euro(d.konto?.data?.reserve)],['Hinweis','Gesamtblätter unabhängig vom Filter. Verträge und Rechnungen nicht addieren.']]}
+ ]};
+}
+async function fbExcel(report,valid){
+ const data=await sxXlsx(report);
+ if(!valid())return;
+ const file=new File([sxBlob(data,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],'SVBSC-Finanzen-'+new Date().toISOString().slice(0,10)+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+ if(window.Capacitor?.isNativePlatform?.()&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},30000);
+}
+function fbPostenForm(main,d,valid,finish){
+ const month=d.heute.slice(0,7),id='plan-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ main.innerHTML=`<form><h2>Posten planen</h2><p>Volksbank Kurpfalz · Abteilung Fußball</p>
+ <label>Bezeichnung<input name="titel" required maxlength="100" placeholder="z. B. Platzpflege"></label>
+ <label>Richtung<select name="typ"><option value="ausgabe">Ausgabe</option><option value="einnahme">Einnahme</option></select></label>
+ <label>Betrag je Termin in Euro<input name="betrag" required inputmode="decimal"></label>
+ <label>Wiederholung<select name="rhythmus">${Object.keys(FB_LABEL).filter(k=>k!=='plan').map(k=>'<option value="'+k+'">'+FB_LABEL[k]+'</option>').join('')}</select></label>
+ <label>Erster Monat<input type="month" name="start" required min="${month}" value="${month}"></label>
+ <label hidden>Letzter Monat, optional<input type="month" name="ende"></label>
+ <label>Planung<select name="sicherheit"><option value="geplant">Geplant</option><option value="fest">Fest</option><option value="unsicher">Unsicher</option></select></label>
+ <p>Nur offene Beträge erfassen. Bereits verknüpfte Partnerrechnungen sind enthalten. Hier wird kein Geld bewegt.</p><p role="status"></p><button>Posten speichern</button> <button type="button">Abbrechen</button></form>`;
+ const form=main.querySelector('form'),el=form.elements,msg=form.querySelector('[role=status]');
+ el.rhythmus.onchange=()=>{el.ende.parentElement.hidden=el.rhythmus.value==='einmalig';el.ende.value=''};
+ form.querySelector('[type=button]').onclick=()=>finish(false);
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(!valid()||form.dataset.saving)return;
+  const obj=Object.fromEntries(new FormData(form)),betrag=Number(obj.betrag.replace(',','.'));
+  if(!obj.titel.trim()||!/^\d{1,8}([,.]\d{1,2})?$/.test(obj.betrag)||!(betrag>0)||obj.ende&&(obj.ende<obj.start||!fbRaten(obj,d.heute))){msg.textContent='Betrag und Zeitraum prüfen.';return}
+  form.dataset.saving='1';form.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+   const {error}=await SVB.sb.from('finanz_docs').insert({col:'posten',id,data:{name:obj.titel.trim(),aktiv:true,kasse:'abteilung',typ:obj.typ,betrag,start:obj.start,ende:obj.ende||null,rhythmus:obj.rhythmus,sicherheit:obj.sicherheit,kategorie:'Sonstiges'}});
+   if(error)throw error;
+   if(valid())finish(true);
+  }catch{msg.textContent='Speicherung unbestätigt. Bitte Übersicht prüfen.';delete form.dataset.saving;form.querySelectorAll('button').forEach(b=>b.disabled=false)}
+ };
+}
+
 // Beträge intern in Cent. Eine Rechnung verdrängt den entsprechenden Vertragsanteil.
 function fbPlan(d){
  const cents=n=>Math.round(Number(n)*100),rows=[],warn=[];
@@ -180,9 +244,9 @@ function fbPlan(d){
   }
  }
  for(const p of d.posten){
-  const raten=p.rhythmus==='plan'?p.raten:p.rhythmus==='einmalig'?[{monat:p.start,betrag:p.betrag}]:null;
+  const raten=fbRaten(p,d.heute);
   if(!Array.isArray(raten)||!['einnahme','ausgabe'].includes(p.typ)){warn.push(p.name+' · Rhythmus prüfen');continue}
-  for(const r of raten)add(r.monat,cents(r.betrag)*(p.typ==='ausgabe'?-1:1),p.sicherheit==='unsicher'?'Unsicher':'Plan',p.name,p.kategorie);
+  for(const r of raten)add(r.monat,cents(r.betrag)*(p.typ==='ausgabe'?-1:1),p.sicherheit==='unsicher'?'Unsicher':'Plan',p.name,[p.kategorie,FB_LABEL[p.rhythmus]].filter(Boolean).join(' · '));
  }
  return {rows:rows.sort((a,b)=>a.tag.localeCompare(b.tag)),warn};
 }
@@ -225,6 +289,9 @@ function fbOeffnen(check=false){
   const series=months.map(m=>({m,a:visible.filter(r=>r.tag.startsWith(m))}));
   const peak=Math.max(1,...series.flatMap(({a})=>[1,-1].map(s=>Math.abs(sum(a.filter(r=>s*r.wert>0))))));
   const low=ok?Math.min(saldo,...events.map(r=>saldo+sum(events.filter(x=>x.tag.slice(0,7)<=r.tag.slice(0,7))))):null;
+  const sicher=rows.filter(r=>r.art==='Plan'&&r.wert<0&&future(r));
+  const frei=ok?Math.max(0,saldo+sum(sicher)-reserve):null;
+  const horizon=rows.filter(r=>active.has(r.art)&&future(r)&&r.tag.startsWith(year));
   const overdue=rows.filter(r=>r.art==='Offen'&&!future(r));
   const pending=d.rechnungen.filter(r=>!r.bezahlt&&r.status==='offen').sort((a,b)=>String(a.tag).localeCompare(String(b.tag)));
   const list=[...new Set(pending.map(r=>r.bank||'Bank prüfen'))].map(bank=>{
@@ -241,16 +308,19 @@ function fbOeffnen(check=false){
   const filterOpen=main.querySelector('.fbFilter')?.open;
   const scroll=dlg.scrollTop;
   main.innerHTML=`<section class="fbHead"><small>VOLKSBANK KURPFALZ · ABTEILUNG</small><h2>${ok?money(saldo):'Kontostand fehlt'}</h2><p>${ok?'Stand '+date(k.stichtag):k?.bestaetigt?'Zuletzt '+date(k.stichtag)+' · '+money(Math.round(k.saldo*100)):'Manueller Stand'} · Puffer ${money(reserve)}</p>${k?'<button data-edit>Stand eintragen</button>':''}</section>
-  <details class="fbCheck" ${show?'open':''}><summary>Zahlungseingänge · ${pending.length} prüfen</summary>${list||'Alles erledigt'}</details>
+  <div class="fbActions"><button data-new>Posten planen</button><button data-export>Excel exportieren</button></div><div role="status" data-info></div>
+  <details class="fbCheck"  ${show?'open':''}><summary>Zahlungseingänge · ${pending.length} prüfen</summary>${list||'Alles erledigt'}</details>
   <div class="fbPair"><div>Versandt und offen<b>${money(sum(rows.filter(r=>r.art==='Offen')))}</b></div><div>Davon überfällig<b>${money(sum(overdue))}</b></div></div>
   ${ok?`<p>${k.stichtag!==d.heute?'Bitte Kontostand aktualisieren. ':''}Tiefster Stand inklusive heutiger Basis und geplanter Monatsenden über alle Jahre <b>${money(low)}</b>. ${low<reserve?'Puffer unterschritten um ':'Abstand zum Puffer '}${money(Math.abs(low-reserve))}.</p>`:''}
   <details class="fbFilter" ${filterOpen?'open':''}><summary>Filter · ${year||'Alle Jahre'}</summary><div>${years.map(y=>`<button data-year="${y}" aria-pressed="${year===y}">${y}</button>`).join('')}</div>
   <div>${['Offen','Vertrag','Plan','Unsicher','Bezahlt'].map(a=>`<button data-kind="${a}" aria-pressed="${active.has(a)}">${a}</button>`).join('')}</div><button data-reset>Standardansicht</button></details>
-  <h3>Zahlungsplan · ${year||'Alle Jahre'}</h3>
+  <section class="fbPlanHead"><small>ZAHLUNGSPLAN · ${year||'ALLE JAHRE'}</small><div class="fbPair"><div>Erwartet<b>${money(sum(horizon.filter(r=>r.wert>0)))}</b></div><div>Ausgaben<b>${money(-sum(horizon.filter(r=>r.wert<0)))}</b></div></div></section>
+  <details class="fbSparen"><summary>Rücklagen prüfen</summary><p>${ok?'Rechnerisch übrig nach erfassten Planausgaben und Puffer <b>'+money(frei)+'</b>.':'Trage zuerst den heutigen Kontostand ein.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
+  <h3>Monate im Detail</h3>
   ${series.map(({m,a})=>`<details><summary>${date(m)} <b>${money(sum(a))}</b><span class="fbBars">${[1,-1].map(s=>`<i style="width:${100*Math.abs(sum(a.filter(r=>s*r.wert>0)))/peak}%"></i>`).join('')}</span></summary>
   ${a.map(r=>`<p><b>${esc(r.name)}</b><br>${date(r.tag)} · ${esc(r.art)} · ${esc(r.quelle)}<br>${money(r.wert)}</p>`).join('')}
   ${ok&&m>=now?'<strong>Volksbank ca. '+money(saldo+sum(events.filter(r=>r.tag.slice(0,7)<=m)))+'</strong>':''}</details>`).join('')||'<p>Keine Posten in dieser Auswahl.</p>'}
-  <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary><p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button>`;
+  <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary><p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Serien ohne Enddatum werden für 36 Monate ab diesem Monat angezeigt. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button> <a href="https://finanzen.kaderwerk.pro/" target="_blank" rel="noopener noreferrer" style="color:#bdecc9;display:inline-block;padding:14px 0">Planposten bearbeiten ↗</a>`;
   dlg.scrollTop=scroll;
   main.querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{
    const r=d.rechnungen[+b.dataset.bill];if(!valid()||busy)return;
@@ -268,125 +338,3 @@ function fbOeffnen(check=false){
      if(valid()){edit=false;check=true;main.textContent='Eingang erfasst';await load()}
     }catch{form.querySelector('[role=status]').textContent='Eingang nicht bestätigt. Bitte neu laden und prüfen.'}
     finally{busy=false;form.querySelectorAll('button').forEach(x=>x.disabled=false)}
-   };
-  });
-  main.querySelector('[data-reload]').onclick=()=>load();
-  main.querySelector('[data-reset]').onclick=()=>{year='';active.clear();for(const a of ['Offen','Vertrag','Plan'])active.add(a);draw()};
-  for(const b of main.querySelectorAll('[data-year],[data-kind]'))b.onclick=()=>{
-   const {year:y,kind:a}=b.dataset;
-   if(y)year=year===y?'':y;else if(active.has(a))active.delete(a);else active.add(a);
-   draw();main.querySelector(y?'[data-year="'+y+'"]':'[data-kind="'+a+'"]').focus({preventScroll:true});
-  };
-  if(k)main.querySelector('[data-edit]').onclick=()=>{
-   edit=true;seq++;
-   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(k.reserve??0)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
-   const form=main.querySelector('form');form.querySelector('[type=button]').onclick=()=>{edit=false;draw()};
-   form.onsubmit=async ev=>{
-    ev.preventDefault();if(!valid()||busy)return;
-    const parse=v=>/^-?\d{1,9}([,.]\d{1,2})?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;
-    const saldo=parse(form.elements.saldo.value),reserve=parse(form.elements.reserve.value),msg=form.querySelector('p[role]');
-    if(!Number.isFinite(saldo)||!(reserve>=0)){msg.textContent='Beträge ohne Tausenderpunkte eingeben.';return}
-    busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);
-    try{
-     const r=await SVB.sb.rpc('finanzblick_stand',{p_stand:d.konto.stand,p_tag:d.heute,p_saldo:saldo,p_reserve:reserve});
-     if(r.error||r.data!==true)throw Error();
-     if(valid()){edit=false;main.textContent='Gespeichert. Aktualisiere …';await load()}
-    }catch{msg.textContent='Speichern nicht bestätigt. Bitte abbrechen und neu laden.'}
-    finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}
-   };
-  };
- }
- load();
-}
-
-/* =====================================================================
-   Beta 0.99.33 · Startseite nach dringend und wichtig
-   Albert, 14.11.2026: „Die erste Seite ist vor allem für die Abteilungsleitung zu voll. Für jede Rolle prüfen, was dort dringend
-   und wichtig ist, der Rest weg oder nach unten. Die Abteilungsleitung braucht keine neuen Scouting-Berichte und Scores, das gehört
-   zur Seniorenabteilung und zur Kaderentwicklung.“
-   Ordnung für alle Rollen, von oben nach unten:
-     1. Wartet auf dich   dringend und wichtig: offene Fragen, Freigaben, überfällige To-dos, eigene Einsätze
-     2. Als Nächstes      wichtig mit Termin: nächste Termine, das nächste Spiel, der eigene Spieltag
-     3. Deine Bereiche    die häufigsten Wege (die Liste aus svm58.js)
-     4. Im Blick          wichtig, aber nicht dringend: eigene Aufgaben, Hinweise, Stand der Mannschaft
-     5. darunter          erste Schritte, App aufs Handy, lange Listen zum Aufklappen
-   Was eine Rolle nicht braucht, steht nicht auf ihrer Startseite (HZ_SICHT, „weg“). Es bleibt über die Bereiche erreichbar.
-   Die Karten bauen weiter die Module, die sie schon immer gebaut haben. Diese Datei ordnet sie nur und blendet aus: Sie fasst keine
-   Karte an und verschiebt nichts in andere Behälter, damit die Module ihre Karten weiter finden. Neue Karten, die hier noch niemand
-   kennt, bleiben sichtbar (unter „Im Blick“), bis sie einen Platz bekommen.
-   ===================================================================== */
-const HZ = { beob:null, t:null, laeuft:false };
-const HZ_TITEL = { a:'Aufgaben', b:'Termine', d:'Im Verein' };
-const HZ_LISTEN = ['htFeedBtn', 'vrHome', 'homeTiles', 'homeKand', 'svAct', 'homeCrm', 'homeFocus', 'homeWechsel', 'homeGems', 'homePress'];   // Scouting, Radar, Kader
-// Je Sicht: welche Karte in welche Gruppe gehört (in dieser Reihenfolge) und was gar nicht auf die Startseite gehört.
-// Ausgeblendet wird nur, was für die Sicht klar nicht auf die Startseite gehört. Karten, die es nur gibt, wenn sie die Person selbst betreffen
-// (eigene To-dos, eigene Einsätze, das eigene Spielerkonto, eigene Mannschaften), blendet keine Sicht aus.
-const HZ_SICHT = {
-  leitung: { a:['zgHome', 'ssHome', 'frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'svCockpit', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:['trHome', 'kbHome'], listen:false },   // To-dos gleich unter der Begrüßung (Vorstand, 04.11.2026)
-  bereich: { a:['frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:['svCockpit', 'trHome', 'kbHome'], listen:false },
-  planer:  { a:['frKarte', 'svRemind', 'prioHeute', 'e95Karte', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'trHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:[], listen:true },
-  trainer: { a:['frKarte', 'svRemind', 'e95Karte', 'sc2Home', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['trHome', 'svCockpit', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:[], listen:true },
-  jugend:  { a:['frKarte', 'svRemind', 'e95Karte', 'prioHeute', 'sc2Home', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svrMeine', 'ogHome', 'sk96Karte'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:['svCockpit', 'trHome', 'kbHome', 'spHome'], listen:false },
-  spieler: { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['sk96Karte', 'ogHome', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:['svCockpit', 'trHome', 'sc2Home'], listen:false },
-  helfer:  { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:['svCockpit', 'trHome', 'sc2Home', 'kbHome', 'spHome'], listen:false },
-  gast:    { a:['frKarte', 'shHome', 'e95Karte', 'svRemind', 'prioHeute'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
-             weg:[], listen:true } };
-
-// Wer Scouting oder Kader leitet, vertritt oder dort mithilft (Funktion im Bereich), sieht die Startseite der Kaderplanung
-function hzKaderFunktion(){ try{ return ((typeof FR100 !== 'undefined' && FR100.ich) || []).some(x => x && x.stufe && x.stufe !== 'aus' && /^(scouting|kader)(:|$)/.test(x.bereich || '')); }catch(e){ return false; } }
-function hzSicht(){ const r = svRole(); if(r === 'admin' || r === 'vorstand') return 'leitung'; if(HZ_SICHT[r]) return r;
-  try{ if(r === 'viewer' && hzKaderFunktion()) return 'planer'; if(r === 'viewer' && window.__SV_ROLLE_T) return 'bereich'; }catch(e){} return 'gast'; }
-// Wer in der Abteilungsleitung auch mit Scouting und Kader arbeitet, holt sich beides selbst auf die Startseite zurück
-function hzScoutDarf(){ try{ return hzSicht() === 'leitung' && svTabAllowed('scout'); }catch(e){ return false; } }
-function hzScoutAn(){ try{ return hzScoutDarf() && localStorage.getItem('sv_hz_scout') === '1'; }catch(e){ return false; } }
-function hzPlan(){ const k = hzSicht(), S = HZ_SICHT[k]; if(!hzScoutAn()) return Object.assign({ k }, S);
-  return { k, a:S.a, b:S.b, c:S.c, d:[...new Set(S.d.concat(['svCockpit', 'trHome']))], e:S.e, weg:S.weg.filter(i => !['svCockpit', 'trHome'].includes(i)), listen:true, scout:true }; }
-
-// Hinweise im Cockpit: Die Leitung bekommt nur die aus dieser Liste. Raus sind damit Radar, Kandidaten, Bindungsrisiko, Verletzte,
-// Spielergespräche, Bedarf und offene Abstimmungen: Das gehört zur Kaderplanung und zum Trainerteam.
-// Ein neuer Hinweis, den die Leitung sehen soll, muss hier eingetragen werden, sonst sieht sie ihn nicht.
-const HZ_HINWEIS_LEITUNG = [/^⚠️ Co-Trainer: auffällige Nutzung/, /seit 14\+ Tagen nicht in der App/,          // Nutzung der App
-  /^Form:/, /^🎉/, /^(Sieg|Remis|Niederlage):/, /^[^:]{2,12}: (gegen|bei) /,                                     // Ergebnis, nächstes Spiel, Jubiläen
-  /noch nie geholfen/];                                                                                           // Helfer
-function hzHinweisFuerLeitung(x){ const t = (x && x.t) || ''; if(HZ_HINWEIS_LEITUNG.some(re => re.test(t))) return true;
-  try{ if(/^Kasse:/.test(t)) return !!(typeof KB !== 'undefined' && KB.ich && KB.ich.kassenwart); }catch(e){} return false; }
-if(typeof svInsights === 'function'){ const _i = svInsights; svInsights = function(){ const L = _i.apply(this, arguments);
-  try{ if(hzSicht() === 'leitung' && !hzScoutAn()) return L.filter(hzHinweisFuerLeitung); }catch(e){} return L; }; }
-
-// „Deine Bereiche“: Das Spielerkonto steht nur bei denen vorn, die selbst spielen oder trainieren. Alle anderen finden es am Ende der Liste.
-if(typeof htZiele === 'function'){ const _z = htZiele; htZiele = function(){ const Z = _z.apply(this, arguments);
-  try{ const k = hzSicht(), i = Z.indexOf('spielerkonto'); if(i >= 0 && k !== 'spieler' && !(typeof MT100 !== 'undefined' && MT100.d && MT100.d.ok)){ Z.splice(i, 1); Z.push('spielerkonto'); }   /* seit 0.99.39 auch beim Trainer hinten: Für ihn steht die Mannschaft vorn (Rollenkatalog 3.2), außer er spielt selbst */ }catch(e){} return Z; }; }
-
-// Karte „Neue Meldungen“: Sie zählte bisher alles Ungelesene, auch Radar, Scouting und Trainings-Scores. Die Leitung bekommt dort nur noch,
-// was sie betrifft (Organisation, Zugänge, Partner, System), das Trainerteam alles außer Scouting. Die Meldungen selbst bleiben, wo sie sind (Glocke).
-const HZ_MELD_AUS = { leitung:/^(scout_|radar|training|kontakte|brief)/, trainer:/^(scout_|radar|kontakte)/ };
-if(typeof sc2HomeCard === 'function' && typeof SC2 !== 'undefined'){ const _m = sc2HomeCard; sc2HomeCard = function(){ let re = null; try{ re = hzScoutAn() ? null : HZ_MELD_AUS[hzSicht()]; }catch(e){}
-  if(!re) return _m.apply(this, arguments); const alle = SC2.meld; SC2.meld = alle.filter(m => !re.test(m.art || ''));
-  try{ return _m.apply(this, arguments); } finally { SC2.meld = alle; } }; }
-
-function hzDa(el){ if(!el || el.hasAttribute('data-hz-weg')) return false; if(el.hidden || el.style.display === 'none') return false; if(!el.childElementCount && !(el.textContent || '').trim()) return false;
-  return true; }
-function hzStill(el){ if(!el) return false; if(el.id === 'sptHome') return /Gerade kein Heimspiel/.test(el.textContent || '');
-  if(el.id === 'prioHeute') return !!el.querySelector('.prio-hl > .prio-hin');   // To-dos: nichts fällig
-  return false; }
-// Umgekehrt: Eine Karte aus „Im Blick“, auf der gerade etwas offen ist, gehört nach oben. Spielerkonto: offene Strafen oder ein Einspruch, den man entscheiden muss.
-function hzDringt(el){ if(!el) return false;
-  try{ if(el.id === 'sk96Karte' && typeof SK96 !== 'undefined' && SK96.d){ const d = SK96.d; return !!((d.ich && d.offen && +d.offen.eur > 0) || (d.pruefer && +d.einsprueche_offen)); } }catch(e){}
-  return false; }
-function hzTitel(home, z, text, ruhig){ let t = home.querySelector(':scope > .hz-k[data-hz="' + z + '"]');
-  if(!t){ t = document.createElement('h2'); t.className = 'hz-k'; t.dataset.hz = z; }
-  if(t.textContent !== text) t.textContent = text; t.classList.toggle('ruhig', !!ruhig); return t; }
-
-// Filtert nur bereits freigegebene Karten. Die Leitung behält ihre Verwaltungsaufgaben in Orga.
-// Nur Tageswerte im Speicher der geöffneten Ansicht, niemals in Profil oder Teamdaten.
-function hzBewegung(row,uid){
-  const box=document.createElement('section');
-  box.className='hz-week';box.setAttribute('aria-label','Deine Bewegung');
-  const cap=window.Capacitor,os=cap?.getPlatform?.();

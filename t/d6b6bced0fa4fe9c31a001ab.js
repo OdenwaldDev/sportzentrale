@@ -1,3 +1,140 @@
+   };
+  });
+  main.querySelector('[data-new]').onclick=()=>{
+   if(!valid()||busy)return;
+   edit=true;seq++;
+   fbPostenForm(main,d,valid,async saved=>{
+    edit=false;
+    if(saved){main.textContent='Posten gespeichert';await load()}else draw();
+   });
+  };
+  main.querySelector('[data-export]').onclick=async ev=>{
+   if(!valid())return;
+   const b=ev.currentTarget;b.disabled=true;
+   try{await fbExcel(fbMappe(d,visible,year,active),valid)}
+   catch(e){if(valid()&&e.name!=='AbortError'&&b.isConnected)main.querySelector('[data-info]').textContent='Export nicht verfügbar. Bitte im Browser versuchen.'}
+   finally{b.disabled=false}
+  };
+  main.querySelector('[data-reload]').onclick=()=>load();
+  main.querySelector('[data-reset]').onclick=()=>{year='';active.clear();for(const a of ['Offen','Vertrag','Plan'])active.add(a);draw()};
+  for(const b of main.querySelectorAll('[data-year],[data-kind]'))b.onclick=()=>{
+   const {year:y,kind:a}=b.dataset;
+   if(y)year=year===y?'':y;else if(active.has(a))active.delete(a);else active.add(a);
+   draw();main.querySelector(y?'[data-year="'+y+'"]':'[data-kind="'+a+'"]').focus({preventScroll:true});
+  };
+  if(k)main.querySelector('[data-edit]').onclick=()=>{
+   edit=true;seq++;
+   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(k.reserve??0)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
+   const form=main.querySelector('form');form.querySelector('[type=button]').onclick=()=>{edit=false;draw()};
+   form.onsubmit=async ev=>{
+    ev.preventDefault();if(!valid()||busy)return;
+    const parse=v=>/^-?\d{1,9}([,.]\d{1,2})?$/.test(v.trim())?Number(v.trim().replace(',','.')):NaN;
+    const saldo=parse(form.elements.saldo.value),reserve=parse(form.elements.reserve.value),msg=form.querySelector('p[role]');
+    if(!Number.isFinite(saldo)||!(reserve>=0)){msg.textContent='Beträge ohne Tausenderpunkte eingeben.';return}
+    busy=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{
+     const r=await SVB.sb.rpc('finanzblick_stand',{p_stand:d.konto.stand,p_tag:d.heute,p_saldo:saldo,p_reserve:reserve});
+     if(r.error||r.data!==true)throw Error();
+     if(valid()){edit=false;main.textContent='Gespeichert. Aktualisiere …';await load()}
+    }catch{msg.textContent='Speichern nicht bestätigt. Bitte abbrechen und neu laden.'}
+    finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}
+   };
+  };
+ }
+ load();
+}
+
+/* =====================================================================
+   Beta 0.99.33 · Startseite nach dringend und wichtig
+   Albert, 14.11.2026: „Die erste Seite ist vor allem für die Abteilungsleitung zu voll. Für jede Rolle prüfen, was dort dringend
+   und wichtig ist, der Rest weg oder nach unten. Die Abteilungsleitung braucht keine neuen Scouting-Berichte und Scores, das gehört
+   zur Seniorenabteilung und zur Kaderentwicklung.“
+   Ordnung für alle Rollen, von oben nach unten:
+     1. Wartet auf dich   dringend und wichtig: offene Fragen, Freigaben, überfällige To-dos, eigene Einsätze
+     2. Als Nächstes      wichtig mit Termin: nächste Termine, das nächste Spiel, der eigene Spieltag
+     3. Deine Bereiche    die häufigsten Wege (die Liste aus svm58.js)
+     4. Im Blick          wichtig, aber nicht dringend: eigene Aufgaben, Hinweise, Stand der Mannschaft
+     5. darunter          erste Schritte, App aufs Handy, lange Listen zum Aufklappen
+   Was eine Rolle nicht braucht, steht nicht auf ihrer Startseite (HZ_SICHT, „weg“). Es bleibt über die Bereiche erreichbar.
+   Die Karten bauen weiter die Module, die sie schon immer gebaut haben. Diese Datei ordnet sie nur und blendet aus: Sie fasst keine
+   Karte an und verschiebt nichts in andere Behälter, damit die Module ihre Karten weiter finden. Neue Karten, die hier noch niemand
+   kennt, bleiben sichtbar (unter „Im Blick“), bis sie einen Platz bekommen.
+   ===================================================================== */
+const HZ = { beob:null, t:null, laeuft:false };
+const HZ_TITEL = { a:'Aufgaben', b:'Termine', d:'Im Verein' };
+const HZ_LISTEN = ['htFeedBtn', 'vrHome', 'homeTiles', 'homeKand', 'svAct', 'homeCrm', 'homeFocus', 'homeWechsel', 'homeGems', 'homePress'];   // Scouting, Radar, Kader
+// Je Sicht: welche Karte in welche Gruppe gehört (in dieser Reihenfolge) und was gar nicht auf die Startseite gehört.
+// Ausgeblendet wird nur, was für die Sicht klar nicht auf die Startseite gehört. Karten, die es nur gibt, wenn sie die Person selbst betreffen
+// (eigene To-dos, eigene Einsätze, das eigene Spielerkonto, eigene Mannschaften), blendet keine Sicht aus.
+const HZ_SICHT = {
+  leitung: { a:['zgHome', 'ssHome', 'frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'svCockpit', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['trHome', 'kbHome'], listen:false },   // To-dos gleich unter der Begrüßung (Vorstand, 04.11.2026)
+  bereich: { a:['frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'kbHome'], listen:false },
+  planer:  { a:['frKarte', 'svRemind', 'prioHeute', 'e95Karte', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'trHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true },
+  trainer: { a:['frKarte', 'svRemind', 'e95Karte', 'sc2Home', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['trHome', 'svCockpit', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true },
+  jugend:  { a:['frKarte', 'svRemind', 'e95Karte', 'prioHeute', 'sc2Home', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svrMeine', 'ogHome', 'sk96Karte'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'kbHome', 'spHome'], listen:false },
+  spieler: { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['sk96Karte', 'ogHome', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'sc2Home'], listen:false },
+  helfer:  { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'sc2Home', 'kbHome', 'spHome'], listen:false },
+  gast:    { a:['frKarte', 'shHome', 'e95Karte', 'svRemind', 'prioHeute'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true } };
+
+// Wer Scouting oder Kader leitet, vertritt oder dort mithilft (Funktion im Bereich), sieht die Startseite der Kaderplanung
+function hzKaderFunktion(){ try{ return ((typeof FR100 !== 'undefined' && FR100.ich) || []).some(x => x && x.stufe && x.stufe !== 'aus' && /^(scouting|kader)(:|$)/.test(x.bereich || '')); }catch(e){ return false; } }
+function hzSicht(){ const r = svRole(); if(r === 'admin' || r === 'vorstand') return 'leitung'; if(HZ_SICHT[r]) return r;
+  try{ if(r === 'viewer' && hzKaderFunktion()) return 'planer'; if(r === 'viewer' && window.__SV_ROLLE_T) return 'bereich'; }catch(e){} return 'gast'; }
+// Wer in der Abteilungsleitung auch mit Scouting und Kader arbeitet, holt sich beides selbst auf die Startseite zurück
+function hzScoutDarf(){ try{ return hzSicht() === 'leitung' && svTabAllowed('scout'); }catch(e){ return false; } }
+function hzScoutAn(){ try{ return hzScoutDarf() && localStorage.getItem('sv_hz_scout') === '1'; }catch(e){ return false; } }
+function hzPlan(){ const k = hzSicht(), S = HZ_SICHT[k]; if(!hzScoutAn()) return Object.assign({ k }, S);
+  return { k, a:S.a, b:S.b, c:S.c, d:[...new Set(S.d.concat(['svCockpit', 'trHome']))], e:S.e, weg:S.weg.filter(i => !['svCockpit', 'trHome'].includes(i)), listen:true, scout:true }; }
+
+// Hinweise im Cockpit: Die Leitung bekommt nur die aus dieser Liste. Raus sind damit Radar, Kandidaten, Bindungsrisiko, Verletzte,
+// Spielergespräche, Bedarf und offene Abstimmungen: Das gehört zur Kaderplanung und zum Trainerteam.
+// Ein neuer Hinweis, den die Leitung sehen soll, muss hier eingetragen werden, sonst sieht sie ihn nicht.
+const HZ_HINWEIS_LEITUNG = [/^⚠️ Co-Trainer: auffällige Nutzung/, /seit 14\+ Tagen nicht in der App/,          // Nutzung der App
+  /^Form:/, /^🎉/, /^(Sieg|Remis|Niederlage):/, /^[^:]{2,12}: (gegen|bei) /,                                     // Ergebnis, nächstes Spiel, Jubiläen
+  /noch nie geholfen/];                                                                                           // Helfer
+function hzHinweisFuerLeitung(x){ const t = (x && x.t) || ''; if(HZ_HINWEIS_LEITUNG.some(re => re.test(t))) return true;
+  try{ if(/^Kasse:/.test(t)) return !!(typeof KB !== 'undefined' && KB.ich && KB.ich.kassenwart); }catch(e){} return false; }
+if(typeof svInsights === 'function'){ const _i = svInsights; svInsights = function(){ const L = _i.apply(this, arguments);
+  try{ if(hzSicht() === 'leitung' && !hzScoutAn()) return L.filter(hzHinweisFuerLeitung); }catch(e){} return L; }; }
+
+// „Deine Bereiche“: Das Spielerkonto steht nur bei denen vorn, die selbst spielen oder trainieren. Alle anderen finden es am Ende der Liste.
+if(typeof htZiele === 'function'){ const _z = htZiele; htZiele = function(){ const Z = _z.apply(this, arguments);
+  try{ const k = hzSicht(), i = Z.indexOf('spielerkonto'); if(i >= 0 && k !== 'spieler' && !(typeof MT100 !== 'undefined' && MT100.d && MT100.d.ok)){ Z.splice(i, 1); Z.push('spielerkonto'); }   /* seit 0.99.39 auch beim Trainer hinten: Für ihn steht die Mannschaft vorn (Rollenkatalog 3.2), außer er spielt selbst */ }catch(e){} return Z; }; }
+
+// Karte „Neue Meldungen“: Sie zählte bisher alles Ungelesene, auch Radar, Scouting und Trainings-Scores. Die Leitung bekommt dort nur noch,
+// was sie betrifft (Organisation, Zugänge, Partner, System), das Trainerteam alles außer Scouting. Die Meldungen selbst bleiben, wo sie sind (Glocke).
+const HZ_MELD_AUS = { leitung:/^(scout_|radar|training|kontakte|brief)/, trainer:/^(scout_|radar|kontakte)/ };
+if(typeof sc2HomeCard === 'function' && typeof SC2 !== 'undefined'){ const _m = sc2HomeCard; sc2HomeCard = function(){ let re = null; try{ re = hzScoutAn() ? null : HZ_MELD_AUS[hzSicht()]; }catch(e){}
+  if(!re) return _m.apply(this, arguments); const alle = SC2.meld; SC2.meld = alle.filter(m => !re.test(m.art || ''));
+  try{ return _m.apply(this, arguments); } finally { SC2.meld = alle; } }; }
+
+function hzDa(el){ if(!el || el.hasAttribute('data-hz-weg')) return false; if(el.hidden || el.style.display === 'none') return false; if(!el.childElementCount && !(el.textContent || '').trim()) return false;
+  return true; }
+function hzStill(el){ if(!el) return false; if(el.id === 'sptHome') return /Gerade kein Heimspiel/.test(el.textContent || '');
+  if(el.id === 'prioHeute') return !!el.querySelector('.prio-hl > .prio-hin');   // To-dos: nichts fällig
+  return false; }
+// Umgekehrt: Eine Karte aus „Im Blick“, auf der gerade etwas offen ist, gehört nach oben. Spielerkonto: offene Strafen oder ein Einspruch, den man entscheiden muss.
+function hzDringt(el){ if(!el) return false;
+  try{ if(el.id === 'sk96Karte' && typeof SK96 !== 'undefined' && SK96.d){ const d = SK96.d; return !!((d.ich && d.offen && +d.offen.eur > 0) || (d.pruefer && +d.einsprueche_offen)); } }catch(e){}
+  return false; }
+function hzTitel(home, z, text, ruhig){ let t = home.querySelector(':scope > .hz-k[data-hz="' + z + '"]');
+  if(!t){ t = document.createElement('h2'); t.className = 'hz-k'; t.dataset.hz = z; }
+  if(t.textContent !== text) t.textContent = text; t.classList.toggle('ruhig', !!ruhig); return t; }
+
+// Filtert nur bereits freigegebene Karten. Die Leitung behält ihre Verwaltungsaufgaben in Orga.
+// Nur Tageswerte im Speicher der geöffneten Ansicht, niemals in Profil oder Teamdaten.
+function hzBewegung(row,uid){
+  const box=document.createElement('section');
+  box.className='hz-week';box.setAttribute('aria-label','Deine Bewegung');
+  const cap=window.Capacitor,os=cap?.getPlatform?.();
   const native=cap?.isPluginAvailable?.('SVSteps')&&cap.Plugins?.SVSteps;
   if(!native||!['ios','android'].includes(os))return;
   const source=os==='ios'?'Apple Health':'Health Connect';

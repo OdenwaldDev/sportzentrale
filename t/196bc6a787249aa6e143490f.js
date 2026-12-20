@@ -1,3 +1,6 @@
+const SV40_KPI=[
+  {g:'Spielerübersicht',l:['Verfügbar'],t:'Verfügbar',k:'Heute verfügbar, verletzt oder abwesend.',d:'Aus Verletzungen und eingetragenen Abwesenheiten. „verfügbar“ heißt: nichts eingetragen.'},
+  {g:'Bewertung',l:['Rolle','Spielerrolle'],t:'Spielerrolle (alt)',k:'Frühere Rolle aus dem Spielerbogen, wird seit den PlayStyles nicht mehr gepflegt.',d:'Taktische Rolle je Position (zum Beispiel Box-to-Box). Seit Beta 0.22 durch die PlayStyles ersetzt.'},
   {g:'Bewertung',l:['Charakter'],t:'Charakter (alt)',k:'Früherer Schnitt aus Fleiß, Laufstärke, Teamgeist und mehr, wird nicht mehr gepflegt.',d:'Steht nur noch bei älteren Einträgen. Trainingsleistung und Spielleistung im MScore ersetzen ihn.'},
   {g:'Spielerübersicht',l:['Schw. Fuß','Schwacher Fuß'],t:'Schwacher Fuß (alt)',k:'Früher gepflegt, 1 bis 5 Sterne.',d:'Wird nicht mehr erfasst. Was beidfüßig spielt, steht unter „Fuß“.'},
   {g:'Training',l:['Training'],t:'Training',k:'Beteiligung im Training.',d:'Da geteilt durch alle Trainings im Zeitraum. Verletzt und krank zählen nicht dagegen.'},

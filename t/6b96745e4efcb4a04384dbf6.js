@@ -1,3 +1,4 @@
+    punkte:[{ic:'i',t:'Passende Vereine im Blick',d:'Gruppenliga-Spieler anderer Kreise erscheinen nicht mehr in Suche, Kandidatenlisten und automatischen Scout-Vorschlägen. Eigene Spieler, Jugend und die unteren Ligen bleiben erhalten. Bisherige Notizen und Statistiken bleiben gespeichert.',r:'scout'}]},
   {id:'0.99.114',v:'0.99.114',datum:'2026-11-21',titel:'Vereinbarungen im Partnerflow',kurz:'Nachlässe bleiben bis zum Abschluss nachvollziehbar. Trikots werden nach bestätigter Stückzahl getrennt abgerechnet.',
     punkte:[{ic:'i',t:'Konditionen im Gespräch festhalten',d:'Mit Vertragsrecht kannst du je Leistung einen Nachlass und zusätzliche Partnerpakete vereinbaren. Die Firma sieht dieselben Preise in der Reise und im Abschluss. Eine geänderte Auswahl löst die Preisbindung sichtbar.',r:'admin'},{ic:'i',t:'Trikots getrennt abrechnen',d:'Neue Verträge mit Trikots oder Ärmeln zeigen Richtwerte und die getrennte Abrechnung. Nach der Mengenbestätigung legt das Partner-Team die Rechnung an. Ein anderer Endbetrag braucht eine eigene Vereinbarung mit PDF-Beleg. Unterschriebene Verträge bleiben unverändert.',r:'admin'},{ic:'i',t:'Logo je Auftritt vorbereiten',d:'In der Präsentation kannst du das Original und getrennte Druckfassungen für Bande und Ärmel pflegen. Vorschauen auf hellem und dunklem Grund helfen beim Prüfen. Der Stadionüberblick zeigt das ganze Vereinsheim.',r:'admin'}]},
   {id:'0.99.113',v:'0.99.113',datum:'2026-11-20',titel:'Näher am echten Stadion',kurz:'Der Rundgang folgt den Originalfotos genauer und zeigt Vereinsheim und Spielfeld auch zusammen.',
@@ -1537,6 +1538,3 @@ if(SV50_COLS.status)SV50_COLS.status.t='Verfügbar';
 { const _vd40=mnViewDef; mnViewDef=function(id){ const v=_vd40.apply(this,arguments); return v&&v.group!==false?Object.assign({},v,{group:false}):v; }; }
 
 /* ---------- Erklärung an jedem Tabellenkopf ---------- */
-const SV40_KPI=[
-  {g:'Spielerübersicht',l:['Verfügbar'],t:'Verfügbar',k:'Heute verfügbar, verletzt oder abwesend.',d:'Aus Verletzungen und eingetragenen Abwesenheiten. „verfügbar“ heißt: nichts eingetragen.'},
-  {g:'Bewertung',l:['Rolle','Spielerrolle'],t:'Spielerrolle (alt)',k:'Frühere Rolle aus dem Spielerbogen, wird seit den PlayStyles nicht mehr gepflegt.',d:'Taktische Rolle je Position (zum Beispiel Box-to-Box). Seit Beta 0.22 durch die PlayStyles ersetzt.'},
