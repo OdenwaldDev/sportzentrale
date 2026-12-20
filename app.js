@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.465', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.466', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.466',v:'0.99.466',datum:'2026-12-20',titel:'Run Club und Social Pump',kurz:'Verabrede dich zum Training und feuere dein Team an.',punkte:['Im Run Club und bei Social Pump kannst du einzelne Leute oder die ganze Runde einladen.','Die neuen gestickten Patches brauchen auf deinem Handy weniger Speicher.']},
   {id:'0.99.465',v:'0.99.465',datum:'2026-12-20',titel:'Wer kommt mit?',kurz:'Plane einen Lauf im Run Club oder verabrede dich bei Social Pump im Fit-Inn.',punkte:['Lade einzelne Leute oder die ganze Runde ein. Ihr könnt auch ein gemeinsames Ziel wählen.','Nach dem Training kannst du ein Foto posten und andere im Feed anfeuern. Du entscheidest, wer deinen Beitrag sieht.','Im Locker und im Fit-Inn warten neue Patches. Einige entdeckst du erst beim Training.']},
   {id:'0.99.464',v:'0.99.464',datum:'2026-12-20',titel:'Textwart: Herzen immer als Paar',kurz:'Am Schluss stehen Blau und Orange jetzt immer zusammen, auch wenn dein Text schon mit einem Herz endet.',punkte:[{r:'team',t:'Endet dein Text mit 💙 oder 🧡, ergänzt der Textwart nur das fehlende Herz statt ein zweites Paar dazuzusetzen.'},{r:'team',t:'Andere Herzen wie 💙🤍 bleiben stehen, das Paar kommt dahinter und immer vor die Hashtags.'},{r:'team',t:'Fehlt eine Überschrift, liefert der Textwart zuverlässiger eine, und es gibt höchstens drei Hinweise.'}]},
   {id:'0.99.463',v:'0.99.463',datum:'2026-12-20',titel:'Partnerbereich wärmer',kurz:'Die Logos der Firmen stehen in der Partner-Zentrale in Farbe, das Foto im Kopf leuchtet stärker, gewählte Filter sind in Salbei.',punkte:['Wer eine Präsentation aus der App öffnet, sieht den Übergang: Der Vorhang hebt sich aus der App in die helle Welt für die Partner.']},
