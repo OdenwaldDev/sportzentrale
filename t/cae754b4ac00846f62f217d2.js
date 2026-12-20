@@ -1430,6 +1430,7 @@ const P696 = (() => {
   }
   function live(){if(!dlg?.open||tab!=='lauf')return;const {run,signal}=T.state();if(!run)return;
     const set=(id,txt)=>{const el=dlg.querySelector(id);if(el)el.textContent=txt;};
+    window.svLadeRing?.(dlg.querySelector('#p696live'),run.moving,T.state().active);
     set('#p696dist',km(run.preview));set('#p696gps',signal);
     set('#p696live',clock(run.moving||0)+' in Bewegung · '+(run.instant?clock(run.instant)+' min/km aktuell':'Warte auf Tempo')+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':''));
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
@@ -1591,8 +1592,16 @@ const P696 = (() => {
     const periods=[...(filter==='mvp'?[]:[['alle','Gesamte Challenge']]),['woche','Diese Woche'],['letzte','Letzte Woche']];
     const modes=[['alle','Alle'],['innen','Indoor'],['aussen','Outdoor'],...(extended?[]:[['uhr','Sportuhr']])];
     let place=0;
+    const buddy=x=>{
+      const score=x.pid&&(scores.rang||[]).find(r=>r.pid===x.pid&&r.art==='xp'&&r.zeit==='alle');
+      const idx=score&&Number.isFinite(score.wert)?levelSteps.filter(v=>v<=score.wert).length-1:-1;
+      const text=idx<0?'Kein Gesamtstand geteilt':'Level '+(idx+1)+' · '+esc(levelNames[idx])+' · '+fmt(score.wert,2)+' XP';
+      return '<details class="svBuddy"><summary aria-label="Laufprofil von '+esc(x.name)+'">'+photo(x)+'</summary><div>'+
+        (idx<0?'':'<i aria-hidden="true" style="background-position:'+idx%4*100/3+'% '+(idx>=4?100:0)+'%"></i>')+
+        '<strong>'+esc(x.name)+'</strong><small>'+text+'</small></div></details>';
+    };
     return section('Rangliste','<div class="p696-filters">'+select('Wertung','rang',[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
-    (['five','ten'].includes(filter)?'<p>Gewertet wird der schnellste Abschnitt zwischen vollen Kilometern. Ein Lauf über exakt diese Distanz zählt auch mit seiner Gesamtzeit.</p>':'')+'<ol class="p696-ranks">'+a.map((x,i)=>'<li><span class="p696-position">'+(i&&val(a[i-1])===val(x)?place:(place=i+1))+'</span>'+photo(x)+'<span>'+esc(x.name)+(x.meins?' · du':'')+'</span><b>'+label(x)+'</b></li>').join('')+'</ol>'+(!a.length?'<p>Für diese Auswahl gibt es noch keinen freigegebenen Lauf.</p>':''));
+    (['five','ten'].includes(filter)?'<p>Gewertet wird der schnellste Abschnitt zwischen vollen Kilometern. Ein Lauf über exakt diese Distanz zählt auch mit seiner Gesamtzeit.</p>':'')+'<ol class="p696-ranks">'+a.map((x,i)=>'<li><span class="p696-position">'+(i&&val(a[i-1])===val(x)?place:(place=i+1))+'</span>'+buddy(x)+'<span>'+esc(x.name)+(x.meins?' · du':'')+'</span><b>'+label(x)+'</b></li>').join('')+'</ol>'+(!a.length?'<p>Für diese Auswahl gibt es noch keinen freigegebenen Lauf.</p>':''));
   }
   const monthLabel=stamp=>new Date(stamp+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
   const moveMonth=(value,by)=>{const t=new Date(value+'-01T12:00Z');t.setUTCMonth(t.getUTCMonth()+by);return t.toISOString().slice(0,7);};
@@ -1625,6 +1634,7 @@ const P696 = (() => {
   }
   function profile(){
     const runs=verified(),m=runs.reduce((a,r)=>a+r.meter,0),s=runs.reduce((a,r)=>a+r.zeit,0),xp=(locker?.konto||[]).reduce((a,r)=>a+Number(r.xp),0);
+    const aktiv=runs.reduce((n,r)=>n+(window.svAktivXP?.(r.zeit).xp||0),0);
     const show=showcase(),patch=equipped('patch');
     const monday=new Date(day(Date.now())+'T12:00Z');monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
     const week=runs.filter(r=>day(r.am)>=monday.toISOString().slice(0,10)).reduce((sum,r)=>sum+r.meter,0)/1000;
@@ -1632,7 +1642,8 @@ const P696 = (() => {
     const name=window.__SVBC_USER?.name||window.SVBC?.user?.name||'Mein Laufprofil';
     const card='<article class="p696-player"><div class="p696-kicker">Dein Logbuch</div><h2>'+esc(name)+'</h2>'+
       (patch?'<div class="p696-gear p696-profile-patch">'+gearArt(patch)+'<div><b>'+esc(patch.name)+'</b><small>Woche ab '+esc(niceDay(patch.woche))+'</small></div></div>':'')+
-      (show?'<div class="p696-showcase" aria-label="Meine Abzeichen">'+show+'</div>':'')+'</article>'+levelPanel();
+      (show?'<div class="p696-showcase" aria-label="Meine Abzeichen">'+show+'</div>':'')+'</article>'+levelPanel()+
+      '<details><summary>'+aktiv+' Aktiv-XP · Level '+(1+Math.floor(aktiv/100))+'</summary><p>Pro voller Bewegungsminute gibt es 1 XP. Nach zehn Minuten zählen fünf Minuten doppelt. Alle 100 Aktiv-XP steigt dein persönliches Level. Nur bestätigte Läufe zählen hier. Die Teamwertung bleibt gleich.</p></details>';
     const history=(d.meine||[]).map(r=>{
       const groups=Object.entries(r.gruppen||{}).map(([n,m])=>km(m)+' km mit '+esc(n)+' Läufern').join(' · ');
       return '<details data-run-id="'+esc(r.id)+'"><summary>'+esc(date(r.am))+' · '+km(r.meter)+' km · '+stateLabel(r.status)+'</summary><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+' · '+clock(r.zeit)+' in Bewegung</p><p>'+fmt(r.basis)+' Basis-XP · '+fmt(r.bonus)+' Wolfpack-XP'+(groups?' · '+groups:'')+'</p>'+(r.gruppenhinweis||r.gruppe_status==='abgelehnt'?'<p>'+esc(groupLabel(r.gruppe_status))+' · '+esc(r.gruppenhinweis||'')+'</p>':'')+((r.gruende||[]).length?'<p>'+esc(r.gruende.join(' · '))+'</p>':'')+splitsTable(r.splits)+action('loeschen/'+r.id,'Lauf löschen')+'</details>';

@@ -1006,6 +1006,31 @@ function jqZettel(root,m,sid,d,valid){
   };
 })();
 
+// Persönliche Aktiv-XP, aus der Einheit abgeleitet. Kein Eintrag in den Teamstand.
+window.svAktivXP=function(seconds){
+ const s=Number.isFinite(seconds)?Math.max(0,Math.floor(seconds)):0;
+ const bonus=Math.min(5,Math.max(0,Math.floor(s/60)-10));
+ const xp=Math.floor(s/60)+bonus;
+ return {xp,bonus,boost:s>=600&&s<900,fill:s<600?s/600:s<900?(s-600)/300:1,
+  label:s<600?'2× XP ab 10 Min.':s<900?'2× XP · '+Math.floor((900-s)/60)+':'+String((900-s)%60).padStart(2,'0'):'5 Bonus-XP erhalten'};
+};
+window.svLadeRing=function(anchor,seconds,active,done=false){
+ if(!anchor)return;
+ let el=anchor.nextElementSibling;
+ if(!el?.classList.contains('svCharge')){
+  el=document.createElement('div');el.className='svCharge';
+  el.innerHTML='<i aria-hidden="true"></i><div><b></b><small></small></div>';
+  anchor.after(el);
+ }
+ const state=window.svAktivXP(seconds);
+ el.classList.toggle('isMoving',!!active);
+ el.classList.toggle('isBoost',state.boost);
+ el.style.setProperty('--charge',state.fill*360+'deg');
+ const top=state.xp+' Aktiv-XP',sub=done?state.bonus+' Bonus-XP enthalten':(!active&&state.boost?'Pause · ':'')+state.label;
+ if(el.lastChild.firstChild.textContent!==top)el.lastChild.firstChild.textContent=top;
+ if(el.lastChild.lastChild.textContent!==sub)el.lastChild.lastChild.textContent=sub;
+};
+
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,

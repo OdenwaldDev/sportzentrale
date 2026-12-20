@@ -1070,7 +1070,8 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   get('[data-log] ol').replaceChildren(...rows.map(x=>{const li=document.createElement('li');const stamp=document.createElement('strong'),duration=document.createElement('small');
    stamp.textContent=logStamp(x);duration.className='fw-messtag';
    stamp.style.cssText='display:block;text-align:left';
-   duration.textContent=logDuration(x);
+   const seconds=run?x.s:x.warm;
+   duration.textContent=logDuration(x)+(seconds&&window.svAktivXP?' · '+window.svAktivXP(seconds).xp+' Aktiv-XP':'');
    li.append(stamp,duration);
    if(wishes.has(x.wish)){
     const goal=document.createElement('small');goal.className='fw-messtag';
@@ -1534,6 +1535,8 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  }
  const paint=()=>{
   timer.textContent=fmt(Math.floor((elapsed()-warmMs)/1000));
+  if(run||warm)window.svLadeRing?.(timer,elapsed()/1000,since!==null&&!finished);
+  else box.querySelector('.svCharge')?.remove();
   if(pauseAt!==null&&!warm&&since!==null&&elapsed()-warmMs>=pauseAt*1000){
    pauseAt=null;pauseErledigt=true;sichern();
    nextHint.textContent=run?'Zeit für eine Pause? Du kannst die Uhr kurz anhalten.':'Brauchst du eine Pause? Sag Niklas kurz Bescheid und tippe auf Pause.';
@@ -1667,6 +1670,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   if(total<1000){info.textContent='Noch keine volle Sekunde gemessen.';return}
   finishTime=since===null&&pauseTime?pauseTime:Date.now();clearTimeout(syncTask);resetMess();
   teamButton?.remove();teamText?.remove();finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
+  if(run||warm)window.svLadeRing?.(timer,total/1000,false,true);
   fwFotoImpuls(get('[data-result]'),uid);
   if(!run){
    timer.textContent=fmt(Math.floor(total/1000));
@@ -2412,6 +2416,7 @@ function fwPause(rekord,deadline){
   const zeig = () => {
    const s=h.querySelector('#fwSek'),p=h.querySelector('#fwPh'),phase=h.querySelector('#fwPhase');
    if(!s)return clearInterval(FW.t);
+   phase.style.setProperty('--charge',360*Math.max(0,1-rest/Math.max(1,umfang))+'deg');
    const count=rest>0&&rest<=5;
    if(s.textContent!==String(rest)){
     s.textContent=rest;
