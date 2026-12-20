@@ -1,3 +1,4 @@
+  {id:'0.99.113',v:'0.99.113',datum:'2026-11-20',titel:'Näher am echten Stadion',kurz:'Der Rundgang folgt den Originalfotos genauer und zeigt Vereinsheim und Spielfeld auch zusammen.',
     punkte:[{ic:'i',t:'Blick und Materialien abgeglichen',d:'Tor, Masten und kleine Bauwerke sind auf denselben Fotoblick ausgerichtet. Die Laufbahn verwendet Originalaufnahmen für Sonne und Schatten. Der helle Anbau zeigt die Wandmotive aus dem Panorama. Unter Blickpunkt kannst du Vereinsheim und Platz gemeinsam ansehen.',r:'admin'}]},
   {id:'0.99.112',v:'0.99.112',datum:'2026-11-20',titel:'Holz, Stoff und ein ruhiger Blick auf den Platz',kurz:'Die Partnerreise bekommt neue Materialien für Trikotfach und Wimpel sowie eine kurze Animation des Originalfotos.',
     punkte:[{ic:'i',t:'Materialien im Vereinsdesign',d:'Das Trikot hängt vor einer Holzrückwand. Die Wimpel zeigen eine dunkelblaue Stoffstruktur. Wappen, Firmenlogos und Texte bleiben die persönlichen Originale.',r:'admin'},{ic:'i',t:'Originalplatz mit wenig Bewegung',d:'Im Einstieg bewegen sich einzelne Blätter im Stadionfoto. Gebäude, Banden und Spielfeld bleiben an ihrem Platz. Der stumme Clip lässt sich pausieren. Bei Datensparen oder weniger Bewegung bleibt das Foto.',r:'admin'}]},
@@ -1542,5 +1543,3 @@ const SV40_KPI=[
   {g:'Training',l:['Training'],t:'Training',k:'Beteiligung im Training.',d:'Da geteilt durch alle Trainings im Zeitraum. Verletzt und krank zählen nicht dagegen.'},
   {g:'Training',l:['Spiele'],t:'Spiele',k:'Beteiligung an Spielen: im Kader oder eingesetzt.',d:'Startelf, Einwechslung oder Bank geteilt durch alle Spiele im Zeitraum.'},
   {g:'Training',l:['Gesamt'],t:'Gesamt',k:'Training und Spiele zusammen.',d:'Alle Termine im Zeitraum, bei denen er dabei war.'},
-  {g:'Training',l:['Einheit','Datum'],t:'Datum',k:'Tag des Trainings oder Spiels.',d:'Antippen öffnet den Eintrag.'},
-  {g:'Training',l:['Da','Anwesend'],t:'Anwesend',k:'War dabei.',d:'Pünktlich oder später gekommen.'},

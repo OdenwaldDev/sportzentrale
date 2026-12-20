@@ -1,3 +1,5 @@
+  {g:'Training',l:['Einheit','Datum'],t:'Datum',k:'Tag des Trainings oder Spiels.',d:'Antippen öffnet den Eintrag.'},
+  {g:'Training',l:['Da','Anwesend'],t:'Anwesend',k:'War dabei.',d:'Pünktlich oder später gekommen.'},
   {g:'Training',l:['Fehlt','Abwesend'],t:'Fehlt',k:'War nicht dabei oder ist an dem Tag als abwesend gemeldet.',d:'Bei bevorstehenden Spielen: eingetragene Abwesenheiten und Verletzungen, Namen beim Überfahren.'},
   {g:'Spiele',l:['Anstoß'],t:'Anstoß',k:'Uhrzeit des Anpfiffs.',d:'Aus FuPa oder fussball.de.'},
   {g:'Spiele',l:['Art'],t:'Art',k:'Liga, Pokal oder Freundschaftsspiel.',d:'Freundschaftsspiele zählen nicht in die Statistik der Pflichtspiele.'},
