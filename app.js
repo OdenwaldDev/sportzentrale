@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.471', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.472', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19679,6 +19679,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.472',v:'0.99.472',datum:'2026-12-20',titel:'Partnerverträge',kurz:'Für Partner ändert sich nichts. Die Leitung kann Preise im Termin genauer festlegen.',punkte:[{t:'Konditionen aus dem Termin können einen festen Preis ohne Laufzeitvorteil tragen, zum Beispiel bei jährlicher Zahlung.',r:'admin'}]},
   {id:'0.99.471',v:'0.99.471',datum:'2026-12-20',titel:'Deine Freigaben',kurz:'Unter Mein Konto findest du die aktualisierten Datenschutzhinweise.',punkte:['Beim direkten Verbinden eines Bluetooth-Geräts prüft die App, ob Bluetooth eingeschaltet ist.','Die Hinweise erklären, wer Fitnessprofile und Beiträge sieht und wie du dein Tagebuch löschst.']},
   {id:'0.99.470',v:'0.99.470',datum:'2026-12-20',titel:'Fitnessprofile',kurz:'In der Fit-Inn-Kabine kannst du die geteilten Level deiner Mannschaft ansehen.',punkte:['Du entscheidest, ob dein Kurzname, dein Level, dein Rangpatch und dein freigegebenes Onlinefoto erscheinen.','Alle fünf abgeschlossenen Trainingstage steigst du ein Level auf.']},
   {id:'0.99.469',v:'0.99.469',datum:'2026-12-20',titel:'Deine aktive Zeit',kurz:'Nach zehn Minuten Bewegung zählen fünf Minuten doppelt.',punkte:['Beim Lauf, auf dem Laufband und beim Aufwärmen zeigt der Ring deine persönlichen Aktiv-XP. Pausen zählen nicht.','Tippe auf einen Kopf in der Laufrangliste oder bei Social Pump, um den geteilten Stand zu sehen.']},
