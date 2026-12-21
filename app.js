@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.501', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.502', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19696,6 +19696,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.502',v:'0.99.502',datum:'2026-12-21',titel:'Eine Marke auf fünf Metern',kurz:'Neue Doppelbanden zeigen das Firmenlogo einmal über die volle Gestaltung.',punkte:[{r:'admin',t:'Auf fünf Metern steht der Branchenzusatz bei ausgewählten Motiven neben dem Namen. Bereits freigegebene Druckfassungen bleiben erhalten.'}]},
   {id:'0.99.501',v:'0.99.501',datum:'2026-12-21',titel:'Firmenfarben auf der Bande',kurz:'Neue Banden zeigen das Bildzeichen in Firmenfarbe und die Schrift in Vereinsblau.',punkte:[{r:'admin',t:'Prüfe den Vorschlag im Platzplan. Du kannst weiterhin das Bildzeichen auswählen oder auf Vereinsblau wechseln.'}]},
   {id:'0.99.500',v:'0.99.500',datum:'2026-12-21',titel:'Datenschutz: Bildwart',kurz:'Die Datenschutzerklärung erklärt jetzt auch den Bildwart.',punkte:[{r:'admin',t:'Neuer Absatz „Bildwart“ unter „Textwart“: was an den KI-Dienst geht, was die App zählt und was sie nie speichert. Der Bild-Tab bleibt aus, bis Lukas ihn freigibt.'}]},
   {id:'0.99.499',v:'0.99.499',datum:'2026-12-21',titel:'Orga und Kommunikation',kurz:'Die Orga auf der Startseite hat einheitliche Banner.',punkte:['Unter Mehr zeigen dir Bilder und kurze Hinweise die passenden Werkzeuge für Beiträge, Fotos und Vereinskleidung.']},
@@ -32833,7 +32834,7 @@ window.BANDEN_MISCHSATZ = (() => {
     return {svg:BD_RENDER.vectorSVG({width,height:hoehe,paths}),nachgezeichnet:!a.vector};
   }
   // Häufigkeit nach Fläche, nicht nach Anzahl der Vektorpfade.
-  async function automatisch(src,doppel=false,firma='') {
+  async function automatisch(src,doppel=false,firma='',archiv=false) {
     const a=await arbeitsbild(src);
     let c=a.canvas;
     if(a.vector){
@@ -32876,6 +32877,14 @@ window.BANDEN_MISCHSATZ = (() => {
       const h=ton(...rgb);
       return h>=0&&akzent&&nah(h,akzent.h)?s:blau;
     };
+    // Nur für die geprüfte Originaldatei. Das kleine Wort über dem H wird rechts neu gesetzt.
+    let elektro=false;
+    if(doppel&&!archiv&&a.canvas&&/^data:image\/png;base64,/i.test(src)&&globalThis.crypto?.subtle){
+      const bytes=Uint8Array.from(atob(src.split(',')[1]),ch=>ch.charCodeAt(0));
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      elektro=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===
+        '27d18327c0a4dde63c20741048663303f1a551638c816ecf0badf19cbe9afa08';
+    }
     let v=a.vector;
     if(!v){
       const flach=document.createElement('canvas');
@@ -32888,14 +32897,26 @@ window.BANDEN_MISCHSATZ = (() => {
         if(h<0||!akzent||!nah(h,akzent.h)){p[i]=23;p[i+1]=71;p[i+2]=130;}
       }
       ctx.putImageData(bild,0,0);
+      if(elektro){
+        // Der Abstand zwischen Blitz und Schrift beträgt im Original nur wenige Pixel.
+        const links=(c.width-900)/2,oben=(c.height-405)/2;
+        ctx.clearRect(Math.round(links+503),0,c.width,Math.round(oben+100));
+      }
       let m;
       try{m=await kontur(flach,{x:0,y:0,w:c.width,h:c.height});}
       catch(e){return {png:flach.toDataURL(),hinweis:'Nur Vorschau. '+e.message};}
       v={width:c.width,height:c.height,paths:m.paths};
     }
     const paths=v.paths.map(q=>({...q,fill:farbe(q.fill),stroke:farbe(q.stroke)}));
-    // Zwei kompakte Wortmarken bleiben auch in einem halben Kamerabild vollständig sichtbar.
-    if(doppel&&v.width/v.height<2.8){
+    if(elektro){
+      await BD_RENDER.loadFonts();
+      const text=schrift('ELEKTRO'),f=236/text.h;
+      paths.push({d:transform(text.d,f,v.width+90-text.x*f,(v.height-236)/2-text.y*f),
+        fill:blau,stroke:'none',strokeWidth:0,opacity:1,rule:'nonzero'});
+      return {svg:BD_RENDER.vectorSVG({...v,width:Math.ceil(v.width+90+text.w*f),paths}),nachgezeichnet:true};
+    }
+    // Nur zur Reproduktion einer nachweislich freigegebenen älteren Fassung.
+    if(archiv&&doppel&&v.width/v.height<2.8){
       const offset=Number((v.height*3.125).toFixed(3));
       const zweite=paths.map(q=>({...q,d:transform(q.d,1,offset,0)}));
       return {svg:BD_RENDER.vectorSVG({...v,width:v.width+offset,paths:paths.concat(zweite)}),nachgezeichnet:!a.vector};
@@ -33013,16 +33034,29 @@ const BANDEN_CI = (() => {
     return m==='ci'&&!vorbereitet&&!s.markenschluessel&&!optionen(s).zeichen?'Gesamtes Logo in Vereinsblau. Für einen neu gesetzten Namen wähle das Bildzeichen.':hinweise[m];
   }
   async function motiv(key,src,modus='ci',opt={}) {
-    const signatur=JSON.stringify([key,src,modus,opt.firma,opt.zeichen,!!opt.doppel]);
+    if(opt.hash&&opt.doppel&&modus==='mix'&&!opt.zeichen){
+      const neu=await motiv(key,src,modus,{...opt,hash:null});
+      if(neu.svg&&await hash(neu.svg)===opt.hash)return neu;
+      const alt=await motiv(key,src,modus,{...opt,hash:null,archiv:true});
+      if(alt.svg&&await hash(alt.svg)===opt.hash)return alt;
+      return neu;
+    }
+    const signatur=JSON.stringify([key,src,modus,opt.firma,opt.zeichen,!!opt.doppel,!!opt.archiv]);
     if(marken.has(signatur))return marken.get(signatur);
     const laden=(async()=>{
       if(key) {
-        const svg=BANDENMARKEN.svg(key,modus);
+        let svg=BANDENMARKEN.svg(key,modus);
+        if(key==='fierek'&&modus==='mix'&&opt.doppel&&!opt.archiv){
+          const teile=BANDENMARKEN.logo(key,modus).paths;
+          const matrix=['translate(0 -11)','translate(0 6)','translate(663 18) scale(1.7) translate(-178 -79)'];
+          svg='<svg xmlns="http://www.w3.org/2000/svg" width="996" height="81" viewBox="0 0 996 81">'+
+            teile.map((p,i)=>'<path fill="'+p.fill+'" fill-rule="evenodd" transform="'+matrix[i]+'" d="'+p.d+'"/>').join('')+'</svg>';
+        }
         if(svg)return {svg,img:await svgBild(svg),vektor:true,nachgezeichnet:true};
       }
       if(!src)throw Error('Für diesen Platz fehlt ein Firmenlogo.');
       if(modus==='mix'||modus==='ci'&&opt.zeichen){
-        const m=opt.zeichen?await BANDEN_MISCHSATZ.svg(src,opt.firma,opt.zeichen,modus):await BANDEN_MISCHSATZ.automatisch(src,opt.doppel,opt.firma);
+        const m=opt.zeichen?await BANDEN_MISCHSATZ.svg(src,opt.firma,opt.zeichen,modus):await BANDEN_MISCHSATZ.automatisch(src,opt.doppel,opt.firma,opt.archiv);
         if(m.png)return {img:await bild(m.png),vektor:false,hinweis:m.hinweis};
         return {...m,img:await svgBild(m.svg),vektor:true};
       }
@@ -33069,7 +33103,7 @@ const BANDEN_CI = (() => {
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(svg));
     return [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');
   }
-  async function freigabefeld(el,slot,quelle,liste,rpc,modus='ci',nachSpeichern) {
+  async function freigabefeld(el,slot,quelle,liste,rpc,modus='ci',nachSpeichern,explizit=false) {
     const generation=el._kennung={};
     const aktiv=()=>el.isConnected&&el._kennung===generation;
     el.replaceChildren();
@@ -33083,6 +33117,7 @@ const BANDEN_CI = (() => {
       }
       if(slot.ci_quelle_passt===false){el.textContent='Für die Freigabe öffne das aktuelle Logo im Vereinsplan.';return;}
       const opt=optionen(slot);
+      if(!explizit&&slot.druckfassung?.modus===modus)opt.hash=slot.druckfassung.hash;
       const m=await motiv(slot.markenschluessel,quelle(),modus,opt);if(!aktiv())return;
       if(!m.svg){el.textContent=m.hinweis||'Für diese Freigabe fehlt die Vektorvorlage.';return;}
       const h=await hash(m.svg);if(!aktiv())return;
@@ -33198,7 +33233,7 @@ async function b27ExportDialog() {
       for(const {slot,f} of reihen){
         if(!sichtbar())return;
         const ort=slot.kennung+' · '+slot.firma;status.textContent=ort+' wird geprüft.';
-        const marke=await BANDEN_CI.motiv(slot.markenschluessel,b27Quelle(slot),f.modus||'ci',{firma:slot.firma,doppel:slot.art==='doppel',zeichen:f.zeichen});
+        const marke=await BANDEN_CI.motiv(slot.markenschluessel,b27Quelle(slot),f.modus||'ci',{firma:slot.firma,hash:f.hash,doppel:slot.art==='doppel',zeichen:f.zeichen});
         if(!marke.vektor||!marke.svg||await BANDEN_CI.hash(marke.svg)!==f.hash)throw Error('Für '+ort+' fehlt die Freigabe der aktuellen Vektorfassung. Bitte öffne die Bande.');
         const v=BD_RENDER.readSVG(marke.svg);
         const name=(slot.kennung+'-'+slot.firma).replace(/[^\p{L}\p{N}._-]+/gu,'-').slice(0,110);
@@ -44370,8 +44405,8 @@ function b27Zeigen(I){ const W = I.querySelector('.pz-bc-plan'); if(!W) return; 
   if(e&&sl){
     const modus=b27Modus(sl),quelle=b27Quelle(sl);
     if(B27.d.darf&&modus!=='original')BANDEN_CI.freigabefeld(e,sl,()=>quelle,b27Cistand,bcRpc,modus,()=>{
-      if(modus==='alt'&&!sl.druckfassung){B27.modi.delete(sl);b27Zeigen(I);}
-    });
+      if(!sl.druckfassung&&(modus==='alt'||modus==='mix'&&sl.art==='doppel')){B27.modi.delete(sl);b27Zeigen(I);}
+    },B27.modi.has(sl));
     if(quelle&&!sl.markenschluessel&&['ci','mix'].includes(modus))
       bandenZeichenwahl(k.querySelector('[data-b27zeichen]'),quelle,BANDEN_CI.optionen(sl).zeichen,z=>{
         BANDEN_CI.ausschnitte.set(sl,z);B27.modi.set(sl,modus);b27Zeigen(I);

@@ -1,3 +1,7 @@
+// Verein: der Reiter „Vorstand & Ziele“ wohnt jetzt in der Aufgabensteuerung
+if(typeof vrRender==='function'){ const _vr40=vrRender; vrRender=function(){ if(typeof VR!=='undefined'&&VR.view==='org'){ VR.view='allzeit'; setTimeout(()=>goTab('vorstand'),0); }
+  const r=_vr40.apply(this,arguments); try{ document.querySelectorAll('#panel-verein [data-vrv="org"]').forEach(b=>b.remove()); }catch(e){} return r; }; }
+SV_PAGES.verein=['Verein','Rankings, Helfer & Veranstaltungen, Allzeit-Statistik und Legenden'];
 // Untere Leiste am Handy: „Gegnercheck“ gibt es nicht mehr, dafür die Aufgabensteuerung
 Object.keys(SV_TABBAR).forEach(r=>{ const L=SV_TABBAR[r]; if(!Array.isArray(L))return; const i=L.indexOf('gegner'); if(i>=0)L.splice(i,1,L.includes('kalender')?'kasse':'kalender'); });
 Object.keys(SV_SIDE).forEach(r=>{ const L=SV_SIDE[r]; if(!Array.isArray(L))return; const i=L.indexOf('Spieltag & Kasse'); if(i>=0)L[i]='Kasse'; });

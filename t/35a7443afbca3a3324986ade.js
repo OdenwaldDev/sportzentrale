@@ -1,3 +1,4 @@
+  const B = D.bank, bl = Math.ceil(B.length / 2), teil = B.length > 10 ? 44 : 55;
   B.slice(0, 12).forEach((p, i) => { const sp = i < bl ? 0 : 1, z = sp ? i - bl : i, x0 = sp ? 552 : SG_X, cy = 1054 + z * teil;
     sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 20, cy, 19, CI.blau, { grund:'#DCE6F4', breite:2 });
     sgT(ctx, p.nr != null ? String(p.nr) : '–', x0 + 56, cy + 10, { fam:'Anton', w:400, cap:19.5, c:CI.blau });

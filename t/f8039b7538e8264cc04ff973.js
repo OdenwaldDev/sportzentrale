@@ -1362,8 +1362,8 @@ function b27Zeigen(I){ const W = I.querySelector('.pz-bc-plan'); if(!W) return; 
   if(e&&sl){
     const modus=b27Modus(sl),quelle=b27Quelle(sl);
     if(B27.d.darf&&modus!=='original')BANDEN_CI.freigabefeld(e,sl,()=>quelle,b27Cistand,bcRpc,modus,()=>{
-      if(modus==='alt'&&!sl.druckfassung){B27.modi.delete(sl);b27Zeigen(I);}
-    });
+      if(!sl.druckfassung&&(modus==='alt'||modus==='mix'&&sl.art==='doppel')){B27.modi.delete(sl);b27Zeigen(I);}
+    },B27.modi.has(sl));
     if(quelle&&!sl.markenschluessel&&['ci','mix'].includes(modus))
       bandenZeichenwahl(k.querySelector('[data-b27zeichen]'),quelle,BANDEN_CI.optionen(sl).zeichen,z=>{
         BANDEN_CI.ausschnitte.set(sl,z);B27.modi.set(sl,modus);b27Zeigen(I);
@@ -2115,4 +2115,3 @@ function sgA(ctx, D, A){
     sgLinie(ctx, x0, cy + 40, x0 + 457, '#DCE2EC', 1.5); });
   sgLinie(ctx, SG_X, 962, SG_R, '#C5D1E4', 2);
   sgT(ctx, 'ERSATZBANK', SG_X, 1008, { fam:'SGB', w:700, s:24, c:tinte, sp:2.6 });
-  const B = D.bank, bl = Math.ceil(B.length / 2), teil = B.length > 10 ? 44 : 55;
