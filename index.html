@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.494">
+<meta name="app-build" content="beta-0.99.495">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4016,7 +4016,31 @@ body.gated{overflow:hidden;}
 @media(prefers-reduced-motion:reduce){#gate .g-card,#gate .g-msg.show{animation:none}}
 
 </style>
-<meta name="color-scheme" content="dark"><style>html{background-color:#141819;color-scheme:only dark}</style>
+<style>dialog.wechsel{width:min(440px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:26px;padding:0;background:#141c1b;color:#f5faf7;text-align:left;color-scheme:dark;margin:auto}
+.wechsel::backdrop{background:#040909cc;backdrop-filter:blur(8px)}
+.wechsel header{position:relative;display:flex;align-items:end;gap:12px;padding:20px;height:clamp(112px,22dvh,200px);box-sizing:border-box;background:linear-gradient(transparent,#141c1b),url(partner/heim-nebel.webp) center 55%/cover}
+.wechsel header img{border-radius:13px}
+.wechsel strong{font-size:16px;padding-bottom:10px}
+.wechsel section{padding:8px clamp(18px,5vw,28px) 20px}
+.wechsel small{font-size:14px;color:#c5edb5;font-weight:650}
+.wechsel progress{display:block;width:100%;height:4px;margin:12px 0 20px;accent-color:#bcefaa;border:0;background:#36443d}
+.wechsel progress::-webkit-progress-bar{background:#36443d}
+.wechsel progress::-webkit-progress-value{background:#bcefaa}
+.wechsel h2{font-size:clamp(25px,7vw,34px);line-height:1.08;letter-spacing:-.035em;margin:12px 0;color:inherit;text-wrap:balance;outline:none}
+.wechsel p,.wechsel details{font-size:16px;line-height:1.45;color:#ced8d4;margin:0 0 20px;text-wrap:pretty}
+.wechsel button,.wechsel a,.wechsel summary{box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:48px;margin-top:8px;padding:10px;border:0;border-radius:16px;font:inherit;font-weight:650;color:#102012;background:#c4efaf;text-decoration:none}
+.wechsel button.weiter,.wechsel header button{background:#293632;color:white}
+.wechsel header button{position:absolute;top:4px;right:12px;width:48px;border-radius:50%;font-size:24px;padding:0}
+.wechsel button.leise,.wechsel summary{background:transparent;color:#c7e6d3;font-size:15px}
+@media(prefers-reduced-motion:no-preference){dialog.wechsel[open],.wechsel section h2{animation:wechselEin .22s ease-out}
+@keyframes wechselEin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}}
+
+.wechselNav{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#c0cec8;font-size:14px;margin-top:8px}
+.wechselNav button{margin:0;width:46px;min-height:46px;padding:0;border-radius:50%;font-size:26px;background:#283632;color:white}
+.wechselNav button:disabled{opacity:.35}
+dialog.wechsel{overflow-x:hidden}
+.wechsel header{height:clamp(104px,17dvh,168px)}
+</style><meta name="color-scheme" content="dark"><style>html{background-color:#141819;color-scheme:only dark}</style>
 </head>
 <body>
 
@@ -4541,9 +4565,9 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.494", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.495", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=4e8b7d861289"></script>
-<script src="boot.js?v=32daac30d2ff"></script>
+<script src="boot.js?v=325eb6c79f3e"></script>
 </body>
 </html>

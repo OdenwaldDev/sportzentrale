@@ -66,134 +66,11 @@ if(typeof svzInhalt==='function'){
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.getElementById('appStore'))void s114Karte();});
 
-async function s114Guide(){
-  if(document.querySelector('.wechsel[open]'))return true;
-  if(document.querySelector('#fwHub,dialog[open],#overlay.open')||
-    (typeof P696Tracker!=='undefined'&&P696Tracker?.state?.()?.run))return false;
-  const dialog=document.createElement('dialog');
-  dialog.className='wechsel';dialog.setAttribute('aria-labelledby','wechselTitel');
-  dialog.innerHTML='<header><button type="button" aria-label="Schließen">×</button><img src="icon-192.png" width="50" height="50" alt=""><strong>SV/BSC Mörlenbach</strong></header><section aria-live="polite"></section>';
-  document.body.append(dialog);
-  dialog.onclose=()=>dialog.remove();
-  dialog.querySelector('button').onclick=()=>dialog.close();
-  const feld=dialog.querySelector('section');
-  let os=s114Geraet(),stand;
-  function taste(text,aktion,stil=''){
-    const b=document.createElement('button');b.type='button';b.textContent=text;b.className=stil;b.onclick=aktion;feld.append(b);
-  }
-  function zeige(titel,info,label='SVBSC App'){
-    dialog.onkeydown=null;dialog.wechselSeite=null;
-    feld.innerHTML='<small>'+label+'</small><h2 tabindex="-1" id="wechselTitel">'+titel+'</h2><p>'+info+'</p>';
-    if(dialog.open)feld.querySelector('h2').focus({preventScroll:true});
-    dialog.scrollTop=0;
-  }
-  function auswahl(){
-    zeige('Dein Verein auf dem Handy','Auf welchem Gerät möchtest du die App installieren?');
-    for(const [id,name] of [['ios','iPhone oder iPad'],['android','Android']])taste(name,()=>{os=id;start();});
-  }
-  async function start(){
-    if(s114Nativ()){
-      zeige('Du bist schon in der App','Auf diesem Gerät ist die SVBSC App bereits installiert.');
-      taste('Weiter',()=>dialog.close());return;
-    }
-    if(!os){auswahl();return;}
-    zeige('Deine App','Wir prüfen den Zugang zum Store.');
-    stand=await s114Stand().catch(()=>null);
-    if(!dialog.open)return;
-    const android=os==='android';
-    let gruppe;
-    try{gruppe=new URL(stand?.gruppe);}catch(e){}
-    if(android?stand?.android!=='offen'||gruppe?.origin!=='https://groups.google.com'||!gruppe.pathname.startsWith('/g/'):!stand?.iosStore){
-      zeige('Store nicht erreichbar','Der Zugang zum Store lässt sich gerade nicht bestätigen. Du kannst im Browser weitermachen.');
-      taste('Erneut prüfen',start);taste('Gerät ändern',auswahl,'leise');return;
-    }
-    const key='svbsc.wechsel.'+os;
-    const schritte=android?[
-      ['Der Gruppe beitreten','Wähle das Google-Konto aus deinem Play Store. Tippe bei Google auf „Gruppe beitreten“ und komm hierher zurück.','Google-Gruppe öffnen',gruppe.href,'Ich bin Mitglied'],
-      ['Test freischalten','Nutze dasselbe Google-Konto. Bestätige auf der Testseite, dass du teilnehmen möchtest.','Zum Google Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc','Ich bin Tester']
-    ]:[];
-    const store=android?'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc':S114_APPLE;
-    schritte.push(['App installieren',android?'Tippe im Play Store auf „Installieren“. Steht dort „Öffnen“, ist die App schon da.':'Tippe im App Store auf „Laden“. Steht dort „Öffnen“, ist die App schon da.',android?'Play Store öffnen':'App Store öffnen',store,'Die App ist installiert'],
-      ['Mit deinem Konto anmelden','Öffne SVBSC über „Öffnen“ im Store. Melde dich wie im Browser an. Deine Teams und Termine bleiben erhalten. Mitteilungen kannst du dort einschalten.','Zum Store',store,'Fertig']);
-    function schritt(i){
-      const [titel,info,link,url,weiter]=schritte[i];
-      try{localStorage.setItem(key,String(i));}catch(e){}
-      zeige(titel,info,(android?'Android':'iPhone und iPad')+' · '+(i+1)+' von '+schritte.length);
-      const balken=document.createElement('progress');balken.value=i+1;balken.max=schritte.length;balken.setAttribute('aria-label','Schritt');feld.querySelector('small').after(balken);
-      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link;feld.append(a);
-      const blatt=(richtung)=>{
-        if(!dialog.open||i+richtung<0||i+richtung>=schritte.length)return;
-        schritt(i+richtung);
-        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-          feld.animate?.([{transform:'translateX('+(richtung*22)+'px)',opacity:.5},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});
-          try{navigator.vibrate?.(8);}catch(e){}
-        }
-      };
-      dialog.wechselSeite=blatt;
-      dialog.onkeydown=e=>{
-        if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
-        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();blatt(e.key==='ArrowRight'?1:-1);}
-      };
-      const nav=document.createElement('nav');nav.className='wechselNav';nav.setAttribute('aria-label','Seiten');
-      nav.innerHTML='<button type="button" aria-label="Vorige Seite">‹</button><span>Zum Blättern wischen</span><button type="button" aria-label="Nächste Seite">›</button>';
-      nav.firstChild.disabled=i===0;nav.lastChild.disabled=i===schritte.length-1;
-      nav.firstChild.onclick=()=>blatt(-1);nav.lastChild.onclick=()=>blatt(1);
-      taste(weiter,()=>{
-        if(i+1<schritte.length)return blatt(1);
-        try{localStorage.removeItem(key);}catch(e){}
-        dialog.close();
-      },'weiter');
-      if(android&&i===0)taste('Schon Tester? Zur Installation',()=>schritt(2),'leise');
-      if(android&&i===2){
-        const hilfe=document.createElement('details');
-        hilfe.innerHTML='<summary>App nicht gefunden?</summary>Prüfe, ob im Play Store dasselbe Konto wie in der Gruppe aktiv ist. Nach der Freigabe kann es einige Minuten dauern.';
-        feld.append(hilfe);
-      }
-      feld.append(nav);if(!i)taste('Gerät ändern',auswahl,'leise');
-    }
-    let i=0;
-    try{i=Number(localStorage.getItem(key));}catch(e){}
-    schritt(Number.isInteger(i)&&i>=0&&i<schritte.length?i:0);
-  }
-  dialog.showModal();await start();return true;
+function s114Guide(){
+  return window.svAppWechsel(s114Geraet,s114Stand,s114Nativ,S114_APPLE);
 }
 
-// Nur Navigation mit zwei Richtungen. Keine Freigaben oder Formularaktionen durch Gesten.
-(()=>{
-  const paare=[
-    ['.wechsel'],['.hv-buehne','#hvVor','#hvWeiter'],['.hn-a-buehne','#hnAVor','#hnAWeiter'],
-    ['.kal-mcard','[data-km="-1"]','[data-km="1"]'],['.a41','[data-a41n="-1"]','[data-a41n="1"]'],
-    ['.hz-date','button:first-of-type','button:last-of-type'],['.hz-journal-date','button:first-of-type','button:last-of-type']
-  ];
-  let geste;
-  document.addEventListener('touchstart',e=>{
-    geste=null;
-    if(e.touches.length!==1||e.target.closest('input,textarea,select,video,canvas,[contenteditable],a,button,[role="slider"]'))return;
-    const t=e.touches[0];
-    if(t.clientX<22||t.clientX>innerWidth-22)return;
-    const zone=e.target.closest(paare.map(a=>a[0]).join(','));
-    if(!zone)return;
-    for(let n=e.target;n;n=n.parentElement){
-      if(n.scrollWidth>n.clientWidth+3&&/auto|scroll/.test(getComputedStyle(n).overflowX))return;
-      if(n===zone)break;
-    }
-    geste={zone,t,seite:zone.wechselSeite};
-  },{passive:true});
-  document.addEventListener('touchcancel',()=>{geste=null;},{passive:true});
-  document.addEventListener('touchend',e=>{
-    const g=geste;geste=null;
-    if(!g||!g.zone.isConnected||e.touches.length||e.defaultPrevented)return;
-    const t=e.changedTouches[0],x=g.t.clientX-t.clientX,y=g.t.clientY-t.clientY;
-    if(t.identifier!==g.t.identifier||Math.abs(x)<Math.max(46,Math.abs(y)*1.8))return;
-    if(g.seite&&g.seite===g.zone.wechselSeite)return g.seite(Math.sign(x));
-    const regel=paare.find(a=>g.zone.matches(a[0]));
-    if(!regel?.[1])return;
-    const b=g.zone.querySelector(regel[x>0?2:1]);
-    if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length)b.click();
-  },{passive:true});
-})();
-
-(function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n\n.s114-karte [data-s114-feedback]:empty{display:none}\n\ndialog.wechsel{width:min(440px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:26px;padding:0;background:#141c1b;color:#f5faf7;text-align:left;color-scheme:dark;margin:auto}\n.wechsel::backdrop{background:#040909cc;backdrop-filter:blur(8px)}\n.wechsel header{position:relative;display:flex;align-items:end;gap:12px;padding:20px;height:clamp(112px,22dvh,200px);box-sizing:border-box;background:linear-gradient(transparent,#141c1b),url(partner/heim-nebel.webp) center 55%/cover}\n.wechsel header img{border-radius:13px}\n.wechsel strong{font-size:16px;padding-bottom:10px}\n.wechsel section{padding:8px clamp(18px,5vw,28px) 20px}\n.wechsel small{font-size:14px;color:#c5edb5;font-weight:650}\n.wechsel progress{display:block;width:100%;height:4px;margin:12px 0 20px;accent-color:#bcefaa;border:0;background:#36443d}\n.wechsel progress::-webkit-progress-bar{background:#36443d}\n.wechsel progress::-webkit-progress-value{background:#bcefaa}\n.wechsel h2{font-size:clamp(25px,7vw,34px);line-height:1.08;letter-spacing:-.035em;margin:12px 0;color:inherit;text-wrap:balance;outline:none}\n.wechsel p,.wechsel details{font-size:16px;line-height:1.45;color:#ced8d4;margin:0 0 20px;text-wrap:pretty}\n.wechsel button,.wechsel a,.wechsel summary{box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:48px;margin-top:8px;padding:10px;border:0;border-radius:16px;font:inherit;font-weight:650;color:#102012;background:#c4efaf;text-decoration:none}\n.wechsel button.weiter,.wechsel header button{background:#293632;color:white}\n.wechsel header button{position:absolute;top:4px;right:12px;width:48px;border-radius:50%;font-size:24px;padding:0}\n.wechsel button.leise,.wechsel summary{background:transparent;color:#c7e6d3;font-size:15px}\n@media(prefers-reduced-motion:no-preference){dialog.wechsel[open],.wechsel section h2{animation:wechselEin .22s ease-out}\n@keyframes wechselEin{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}}\n\n.wechselNav{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#c0cec8;font-size:14px;margin-top:8px}\n.wechselNav button{margin:0;width:46px;min-height:46px;padding:0;border-radius:50%;font-size:26px;background:#283632;color:white}\n.wechselNav button:disabled{opacity:.35}\ndialog.wechsel{overflow-x:hidden}\n.wechsel header{height:clamp(104px,17dvh,168px)}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n\n.s114-karte [data-s114-feedback]:empty{display:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.54 · Das Menü „Mehr“ nach Bereichen, als Ordner
    Albert, 16.11.2026: „Eine schlanke App, nur was wirklich notwendig ist. Die Bereiche wie im Konzept, und wenn man mehr will, geht man in
@@ -2154,3 +2031,102 @@ function sgS(ctx, D, A, seite){
     ctx.fillStyle = t.wir ? CI.blau : CI.grau2; ctx.fillRect(SG_X, cy - 32 * k, 8, 64 * k);
     sgT(ctx, sgMin(t), 94, cy + 12 * k, { fam:'SGC', w:800, cap:23 * k, c:t.wir ? CI.blau : CI.grau2, max:86, min:.7 });
     sgT(ctx, `${h}:${gs}`, 193, cy + 25 * k, { fam:'Anton', w:400, cap:50 * k, c:t.wir ? CI.weiss : CI.hell, max:124, min:.7 });
+    sgT(ctx, t.name ? t.name + (t.art === 'et' ? ' (Eigentor)' : t.art === 'elf' ? ' (Elfmeter)' : '') : 'Torschütze fehlt', 337, cy - 6 * k, { fam:'SGB', w:600, cap:23.5 * k, c:t.name ? (t.wir ? CI.weiss : '#E4E9F1') : CI.orange, max:450, min:.72, k:'tor' + (ab + i) });
+    if(t.wir){ const v = t.vorlage && t.vorlage !== '-' ? t.vorlage : '';
+      sgT(ctx, 'Vorlage: ' + (v || '–'), 337, cy + 37 * k, { fam:'SGB', w:600, cap:16.5 * k, c:v ? CI.orange : CI.grau, max:450, min:.72 });
+      sgKreis(ctx, A.portrait.get(t.bild) || null, 860, cy, 34 * k, CI.blau, { text:t.nr != null ? String(t.nr) : '' });
+      if(v) sgKreis(ctx, A.portrait.get(t.vbild) || null, 967, cy, 34 * k, CI.orange, { text:t.vnr != null ? String(t.vnr) : '' });
+      else sgT(ctx, '–', 967, cy + 9, { fam:'SGB', w:600, s:28, c:CI.grau, a:'c' });
+    } else {
+      sgT(ctx, `GEGENTOR · ${D.gegner}`.toUpperCase(), 337, cy + 36 * k, { fam:'SGB', w:600, cap:14.5 * k, c:CI.grau, sp:.5, max:450, min:.72 });
+      if(A.wGeg){ const hh = 70 * k; sgWappenMalen(ctx, A.wGeg, 860 - sgWappenBreite(A.wGeg, hh) / 2, cy, hh); }
+    } });
+  if(eng && T.length > je) sgT(ctx, `${(seite || 0) + 1} / ${Math.ceil(T.length / je)}`, SG_R, 1310, { fam:'SGB', w:600, s:20, c:CI.grau, a:'r', sp:1 }); }
+const sgSeitenS = D => D.tore.length > 6 ? Math.ceil(D.tore.length / 8) : 1;
+
+/* ---------- Motiv A: Aufstellung, heller Grund ---------- */
+function sgA(ctx, D, A){
+  ctx.fillStyle = CI.papier; ctx.fillRect(0, 0, SG_W, SG_H);
+  sgKopf(ctx, D, false); sgWappen(ctx, A);
+  sgTeile(ctx, [['AUF', CI.navy], ['STELLUNG', CI.blau]], SG_X, 324, { fam:'Anton', w:400, cap:110 });
+  sgT(ctx, `${D.wir}  /  Startelf`.toUpperCase(), SG_X, 424, { fam:'SGB', w:700, s:24, c:CI.navy, sp:.8, max:936, k:'wir' });
+  sgLinie(ctx, SG_X, 449, SG_R, '#C5D1E4', 2);
+  const tinte = CI.navy, marke = (t, x, y, blau) => sgMarke(ctx, t, x, y, blau ? { grund:'#D8E8FB', c:'#1C5FB5', s:14.5 } : { grund:'#FFDCC4', c:'#8A4A12', s:14.5 });
+  const S = D.start, links = Math.ceil(S.length / 2);
+  S.forEach((p, i) => { const sp = i < links ? 0 : 1, z = sp ? i - links : i, x0 = sp ? 552 : SG_X, cy = 501 + z * 81;
+    sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 31, cy, 30, CI.blau, { grund:'#DCE6F4', breite:2.5 });
+    sgT(ctx, p.nr != null ? String(p.nr) : '–', x0 + 80, cy + 19, { fam:'Anton', w:400, cap:38, c:CI.blau });
+    const w = sgT(ctx, p.name, x0 + 144, cy + 10, { fam:'SGB', w:700, cap:18.5, c:tinte, max:260, min:.74, k:'start' + i }); let mx = x0 + 144 + Math.min(w, 260) + 12;
+    if(p.tw) mx += marke('TW', mx, cy + 2) + 6; if(p.c) marke('C', mx, cy + 2);
+    sgLinie(ctx, x0, cy + 40, x0 + 457, '#DCE2EC', 1.5); });
+  sgLinie(ctx, SG_X, 962, SG_R, '#C5D1E4', 2);
+  sgT(ctx, 'ERSATZBANK', SG_X, 1008, { fam:'SGB', w:700, s:24, c:tinte, sp:2.6 });
+  const B = D.bank, bl = Math.ceil(B.length / 2), teil = B.length > 10 ? 44 : 55;
+  B.slice(0, 12).forEach((p, i) => { const sp = i < bl ? 0 : 1, z = sp ? i - bl : i, x0 = sp ? 552 : SG_X, cy = 1054 + z * teil;
+    sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 20, cy, 19, CI.blau, { grund:'#DCE6F4', breite:2 });
+    sgT(ctx, p.nr != null ? String(p.nr) : '–', x0 + 56, cy + 10, { fam:'Anton', w:400, cap:19.5, c:CI.blau });
+    const w = sgT(ctx, p.name, x0 + 106, cy + 8, { fam:'SGB', w:600, cap:16.5, c:tinte, max:230, min:.74, k:'bank' + i }); let mx = x0 + 106 + Math.min(w, 230) + 10;
+    if(p.ein) mx += marke('↑ ' + p.ein + '’', mx, cy + 1, true) + 6; if(p.tw) marke('TW', mx, cy + 1); });
+  if(D.trainer){ const t = D.trainer.toUpperCase(); ctx.font = '700 22px SGB'; const w = sgBreite(ctx, t, .8); sgT(ctx, t, SG_R - 18, 1291, { fam:'SGB', w:700, s:22, c:tinte, sp:.8, a:'r', k:'trainer' });
+    ctx.font = '700 14.5px SGB'; const mw = sgBreite(ctx, 'TRAINER', .6) + 16; marke('TRAINER', SG_R - 18 - w - 10 - mw, 1283); } }
+
+function sgMalen(cv, motiv, D, A, seite, fmt){ const quer = fmt === 'quer' && motiv === 'H', story = fmt === 'story', oy = story ? SG_OY : 0; cv.width = quer ? SG_QUER_W : SG_W; cv.height = quer ? SG_QUER_H : story ? SG_STORY_H : SG_H;
+  const ctx = cv.getContext('2d'); SG.ueber = {}; SG.reg._an = []; SG.reg[motiv] = SG.reg._an; SG.oy = oy; ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if(story){ ctx.fillStyle = motiv === 'A' ? CI.papier : CI.navy; ctx.fillRect(0, 0, SG_W, SG_STORY_H); ctx.translate(0, oy); }
+  try{ if(quer) sgQuer(ctx, D, A); else if(motiv === 'H') sgH(ctx, D, A); else if(motiv === 'E') sgEMalen(ctx, D, A); else if(motiv === 'S') sgS(ctx, D, A, seite); else sgA(ctx, D, A); }
+  catch(e){ console.warn('Spieltag zeichnen', motiv, e); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); SG.reg._an.forEach(g => { g.y += oy; }); SG.reg._an = null; SG.oy = 0; return Object.assign({}, SG.ueber); }
+
+/* ---------- Daten: Quelle, Kader, von Hand Geändertes ---------- */
+function sgKaderListe(sub){ try{ return ((TKR.kader || {})[sub === 'D2' ? 'D2' : 'A'] || []).filter(p => p.aktiv !== false); }catch(e){ return []; } }
+function sgKaderId(sub, id){ if(!/^[A-Za-z0-9_-]{1,100}$/.test(String(id||'')))return null; const L = sgKaderListe(sub).filter(p => String(p.id) === String(id)); return L.length === 1 ? L[0] : null; }
+function sgPerson(sub){ return p => {
+  const id = p && (p.fupa || (SG.satz?.personen || {})[p.key]), k = id && sgKaderId(sub, id);
+  return k ? { fupa:String(k.id), nr:k.nr === '' || k.nr == null ? null : +k.nr, bild:k.bild || '', tw:k.pos === 'TW' }
+           : { fupa:'', nr:null, bild:'', tw:false }; }; }
+function sgQuelle(S){ const nm = k => sgName((S.namen || {})[k] || ''), wirS = S.wir_heim ? 'h' : 'g', V = S.verlauf || [];
+  const tore = V.filter(e => e.t === 'tor').map(e => ({ key:e.p || '', m:+e.m || 0, x:+e.x || 0, wir:e.s === wirS, art:['elf','et'].includes(e.art) ? e.art : '', name:nm(e.p), vorlage:'' }));
+  const ein = new Map(); V.filter(e => e.t === 'wechsel' && e.s === wirS).forEach(e => { if(e.p) ein.set(e.p, e.m + (e.x ? '+' + e.x : '')); });
+  const A = S.aufstellung || {}, start = (A.start || []).map(k => Object.assign({ key:k, name:nm(k), c:k === A.c }, A.tw ? { tw:k === A.tw } : {}));
+  const bank = (A.bank || []).map(k => ({ key:k, name:nm(k), ein:ein.get(k) || '' }));
+  const nummern = Object.fromEntries([...start,...bank].filter(p => {
+    const nr = A.nummern?.[p.key]; return Number.isInteger(nr) && nr >= 1 && nr <= 99;
+  }).map(p => [p.key,A.nummern[p.key]]));
+  return { tore, start, bank, nummern }; }
+/* Nur historische Prüfsummen vergleichen, niemals über Namen Personen zuordnen. */
+function sgQuelleAlt(S,Q){ const ein=new Map();
+  (S.verlauf||[]).filter(e=>e.t==='wechsel'&&e.s===(S.wir_heim?'h':'g')).forEach(e=>{const n=sgName((S.namen||{})[e.p]||'');if(n)ein.set(n,e.m+(e.x?'+'+e.x:''));});
+  const ohne=({key,...p})=>p;
+  return {tore:Q.tore.map(ohne),start:Q.start.map(ohne).filter(p=>p.name),bank:Q.bank.map(p=>({name:p.name,ein:ein.get(p.name)||''})).filter(p=>p.name)};
+}
+function sgQuelleNeu(alt,quelle,version,vorher){return !!alt&&alt!==sgHash(JSON.stringify(quelle))&&(version===3||alt!==sgHash(JSON.stringify(vorher)));}
+function sgVorschlaege(D){ const punkte = ['A','D2'].includes(D.sub) && !/pokal|freundschaft|testspiel/i.test(D.wettbewerb || ''), g = D.gegner.toUpperCase(), a = D.wirHeim ? D.toreH : D.toreG, b = D.wirHeim ? D.toreG : D.toreH, heim = D.wirHeim, L = [];
+  if(a > b){ L.push([heim ? 'Heim' : 'Auswärts', 'Sieg.']); L.push([heim ? 'Heimsieg gegen' : 'Auswärtssieg bei', g + '.']); if(punkte) L.push(['Drei Punkte', heim ? 'zuhause.' : 'mitgenommen.']); if(a - b >= 3) L.push([`${a}:${b}.`, 'Klare Sache.']); else L.push([`${a}:${b} gegen`, g + '.']); }
+  else if(a === b){ L.push(['Unentschieden.', '']); L.push([`${a}:${b} gegen`, g + '.']); if(punkte){ L.push(['Punkteteilung', heim ? 'zuhause.' : 'auswärts.']); L.push(a ? [`${a + b} Tore,`, 'ein Punkt.'] : ['Keine Tore,', 'ein Punkt.']); } }
+  else { L.push(['Niederlage.', '']); L.push(['Niederlage gegen', g + '.']); L.push([`${a}:${b} gegen`, g + '.']); }
+  return L; }
+const sgZahlMitQuelle = (v, q) => v === '' || v == null || isNaN(+v) ? q : +v;
+function sgDaten(){ const S = SG.satz, N = SG.neu, f = N.f || {}, Q = sgQuelle(S), person = sgPerson(S.sub), alt = sgQuelleAlt(S,Q);
+  const ohne = n => String(n || '').replace(/\s*\((FB|H|FB, ?H)[^)]*\)\s*$/i, '').trim();
+  const wir = f.wir || ohne(S.wir_heim ? S.heim : S.gast), gegner = f.gegner || ohne(S.wir_heim ? S.gast : S.heim);
+  /* Von Hand geführte Listen stehen in derselben Reihenfolge wie die Anzeige, damit Zeile i im Formular Eintrag i ist */
+  const spielnummer=p=>{
+    if(p.key)return Q.nummern[p.key] ?? person(p).nr;
+    const keys=p.fupa?Object.keys(Q.nummern).filter(k=>S.personen?.[k]===String(p.fupa)):[];
+    return keys.length===1?Q.nummern[keys[0]]:person(p).nr;
+  };
+  const nummer=p=>Object.prototype.hasOwnProperty.call(p,'nr')&&p.nrHand!==false?(p.nr==null||p.nr===''?null:+p.nr):spielnummer(p);
+  const tornummer=p=>{
+    const id=p.fupa || S.personen?.[p.key];
+    const zeilen=Array.isArray(N.start)?[...N.start,...(N.bank||[])].filter(z=>
+      p.key && z.key===p.key || id && (z.fupa || S.personen?.[z.key])===id):[];
+    return zeilen.length===1?nummer(zeilen[0]):spielnummer(p);
+  };
+  const nachNr=(a,b)=>(nummer(a)??999)-(nummer(b)??999);
+  if(Array.isArray(N.tore))N.tore.sort((a,b)=>(+a.m||0)-(+b.m||0)||(+a.x||0)-(+b.x||0));
+  if(Array.isArray(N.start)){if(!Array.isArray(N.bank))N.bank=[];[N.start,N.bank].forEach(L=>L.sort(nachNr));}
+  const toreH = sgZahlMitQuelle(f.toreH, S.tore_h), toreG = sgZahlMitQuelle(f.toreG, S.tore_g), gespielt = toreH != null && toreG != null;
+  const D = { spiel:S.spiel,sub:S.sub, wettbewerb:f.wettbewerb || SG_LIGA[S.sub] || 'Spiel', saison:sgSaison(S.saison), nr:f.nr === 0 ? null : sgZahlMitQuelle(f.nr, S.nr), datum:S.datum, zeit:f.zeit || S.zeit || '',
+    ort:f.ort != null ? String(f.ort) : String(S.ort || ''),
+    querY:sgQuerNorm(f.querY, .5, 0, 1), querZoom:sgQuerNorm(f.querZoom, 1, 1, 2),bildausschnitt:f.bildausschnitt||{},
+    kontext:sgKontextPassend(SG.kontext, S), rueckblick:f.rueckblick !== false, geschichte:typeof f.geschichte === 'string' ? f.geschichte.trim().slice(0,600) : '',

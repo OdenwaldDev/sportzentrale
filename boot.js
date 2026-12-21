@@ -417,6 +417,133 @@ function svWebUpdateErstellen(sv) {
   return {pruefen, registrieren, versuchen, gestartet, nochmal, get ziel() { return ziel; }};
 }
 
+window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
+  if(document.querySelector('.wechsel[open]'))return true;
+  if(document.querySelector('#fwHub,dialog[open],#overlay.open')||
+    (typeof P696Tracker!=='undefined'&&P696Tracker?.state?.()?.run))return false;
+  const dialog=document.createElement('dialog');
+  dialog.className='wechsel';dialog.setAttribute('aria-labelledby','wechselTitel');
+  dialog.innerHTML='<header><button type="button" aria-label="Schließen">×</button><img src="icon-192.png" width="50" height="50" alt=""><strong>SV/BSC Mörlenbach</strong></header><section aria-live="polite"></section>';
+  document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  const feld=dialog.querySelector('section');
+  let os=s114Geraet(),stand;
+  function taste(text,aktion,stil=''){
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.className=stil;b.onclick=aktion;feld.append(b);
+  }
+  function zeige(titel,info,label='SVBSC App'){
+    dialog.onkeydown=null;dialog.wechselSeite=null;
+    feld.innerHTML='<small>'+label+'</small><h2 tabindex="-1" id="wechselTitel">'+titel+'</h2><p>'+info+'</p>';
+    if(dialog.open)feld.querySelector('h2').focus({preventScroll:true});
+    dialog.scrollTop=0;
+  }
+  function auswahl(){
+    zeige('Dein Verein auf dem Handy','Auf welchem Gerät möchtest du die App installieren?');
+    for(const [id,name] of [['ios','iPhone oder iPad'],['android','Android']])taste(name,()=>{os=id;start();});
+  }
+  async function start(){
+    if(s114Nativ()){
+      zeige('Du bist schon in der App','Auf diesem Gerät ist die SVBSC App bereits installiert.');
+      taste('Weiter',()=>dialog.close());return;
+    }
+    if(!os){auswahl();return;}
+    zeige('Deine App','Wir prüfen den Zugang zum Store.');
+    stand=await s114Stand().catch(()=>null);
+    if(!dialog.open)return;
+    const android=os==='android';
+    let gruppe;
+    try{gruppe=new URL(stand?.gruppe);}catch(e){}
+    if(android?stand?.android!=='offen'||gruppe?.origin!=='https://groups.google.com'||!gruppe.pathname.startsWith('/g/'):!stand?.iosStore){
+      zeige('Store nicht erreichbar','Der Zugang zum Store lässt sich gerade nicht bestätigen. Du kannst im Browser weitermachen.');
+      taste('Erneut prüfen',start);taste('Gerät ändern',auswahl,'leise');return;
+    }
+    const key='svbsc.wechsel.'+os;
+    const schritte=android?[
+      ['Der Gruppe beitreten','Wähle das Google-Konto aus deinem Play Store. Tippe bei Google auf „Gruppe beitreten“ und komm hierher zurück.','Google-Gruppe öffnen',gruppe.href,'Ich bin Mitglied'],
+      ['Test freischalten','Nutze dasselbe Google-Konto. Bestätige auf der Testseite, dass du teilnehmen möchtest.','Zum Google Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc','Ich bin Tester']
+    ]:[];
+    const store=android?'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc':S114_APPLE;
+    schritte.push(['App installieren',android?'Tippe im Play Store auf „Installieren“. Steht dort „Öffnen“, ist die App schon da.':'Tippe im App Store auf „Laden“. Steht dort „Öffnen“, ist die App schon da.',android?'Play Store öffnen':'App Store öffnen',store,'Die App ist installiert'],
+      ['Mit deinem Konto anmelden','Öffne SVBSC über „Öffnen“ im Store. Melde dich wie im Browser an. Deine Teams und Termine bleiben erhalten. Mitteilungen kannst du dort einschalten.','Zum Store',store,'Fertig']);
+    function schritt(i){
+      const [titel,info,link,url,weiter]=schritte[i];
+      try{localStorage.setItem(key,String(i));}catch(e){}
+      zeige(titel,info,(android?'Android':'iPhone und iPad')+' · '+(i+1)+' von '+schritte.length);
+      const balken=document.createElement('progress');balken.value=i+1;balken.max=schritte.length;balken.setAttribute('aria-label','Schritt');feld.querySelector('small').after(balken);
+      const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link;feld.append(a);
+      const blatt=(richtung)=>{
+        if(!dialog.open||i+richtung<0||i+richtung>=schritte.length)return;
+        schritt(i+richtung);
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          feld.animate?.([{transform:'translateX('+(richtung*22)+'px)',opacity:.5},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});
+          try{navigator.vibrate?.(8);}catch(e){}
+        }
+      };
+      dialog.wechselSeite=blatt;
+      dialog.onkeydown=e=>{
+        if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();blatt(e.key==='ArrowRight'?1:-1);}
+      };
+      const nav=document.createElement('nav');nav.className='wechselNav';nav.setAttribute('aria-label','Seiten');
+      nav.innerHTML='<button type="button" aria-label="Vorige Seite">‹</button><span>Zum Blättern wischen</span><button type="button" aria-label="Nächste Seite">›</button>';
+      nav.firstChild.disabled=i===0;nav.lastChild.disabled=i===schritte.length-1;
+      nav.firstChild.onclick=()=>blatt(-1);nav.lastChild.onclick=()=>blatt(1);
+      taste(weiter,()=>{
+        if(i+1<schritte.length)return blatt(1);
+        try{localStorage.removeItem(key);}catch(e){}
+        dialog.close();
+      },'weiter');
+      if(android&&i===0)taste('Schon Tester? Zur Installation',()=>schritt(2),'leise');
+      if(android&&i===2){
+        const hilfe=document.createElement('details');
+        hilfe.innerHTML='<summary>App nicht gefunden?</summary>Prüfe, ob im Play Store dasselbe Konto wie in der Gruppe aktiv ist. Nach der Freigabe kann es einige Minuten dauern.';
+        feld.append(hilfe);
+      }
+      feld.append(nav);if(!i)taste('Gerät ändern',auswahl,'leise');
+    }
+    let i=0;
+    try{i=Number(localStorage.getItem(key));}catch(e){}
+    schritt(Number.isInteger(i)&&i>=0&&i<schritte.length?i:0);
+  }
+  dialog.showModal();await start();return true;
+};
+
+// Nur Navigation mit zwei Richtungen. Keine Freigaben oder Formularaktionen durch Gesten.
+(()=>{
+  const paare=[
+    ['.wechsel'],['.hv-buehne','#hvVor','#hvWeiter'],['.hn-a-buehne','#hnAVor','#hnAWeiter'],
+    ['.kal-mcard','[data-km="-1"]','[data-km="1"]'],['.a41','[data-a41n="-1"]','[data-a41n="1"]'],
+    ['.hz-date','button:first-of-type','button:last-of-type'],['.hz-journal-date','button:first-of-type','button:last-of-type']
+  ];
+  let geste;
+  document.addEventListener('touchstart',e=>{
+    geste=null;
+    if(e.touches.length!==1||e.target.closest('input,textarea,select,video,canvas,[contenteditable],a,button,[role="slider"]'))return;
+    const t=e.touches[0];
+    if(t.clientX<22||t.clientX>innerWidth-22)return;
+    const zone=e.target.closest(paare.map(a=>a[0]).join(','));
+    if(!zone)return;
+    for(let n=e.target;n;n=n.parentElement){
+      if(n.scrollWidth>n.clientWidth+3&&/auto|scroll/.test(getComputedStyle(n).overflowX))return;
+      if(n===zone)break;
+    }
+    geste={zone,t,seite:zone.wechselSeite};
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{geste=null;},{passive:true});
+  document.addEventListener('touchend',e=>{
+    const g=geste;geste=null;
+    if(!g||!g.zone.isConnected||e.touches.length||e.defaultPrevented)return;
+    const t=e.changedTouches[0],x=g.t.clientX-t.clientX,y=g.t.clientY-t.clientY;
+    if(t.identifier!==g.t.identifier||Math.abs(x)<Math.max(46,Math.abs(y)*1.8))return;
+    if(g.seite&&g.seite===g.zone.wechselSeite)return g.seite(Math.sign(x));
+    const regel=paare.find(a=>g.zone.matches(a[0]));
+    if(!regel?.[1])return;
+    const b=g.zone.querySelector(regel[x>0?2:1]);
+    if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length)b.click();
+  },{passive:true});
+})();
+
 /* =====================================================================
    SV/BSC Scout · Zugang: Anmeldung, Einladung, Laden der geschützten Daten
    Die öffentliche Seite enthält KEINE Spielerdaten. Erst nach erfolgreicher
@@ -571,6 +698,9 @@ function handyStatus(){
   return handyLauf;
 }
 SV.handy={system:handySystem,standalone:handyStandalone,status:handyStatus,storeWeg:handyStoreWeg,link:handyLink};
+function gastWechsel(){
+  return window.svAppWechsel(handySystem,handyStatus,()=>!!window.Capacitor?.isNativePlatform?.(),handyStoreLink);
+}
 function installHilfe(){
   if(window.Capacitor?.isNativePlatform?.())return '';
   const os=handySystem();
@@ -582,6 +712,10 @@ function installHilfe(){
 }
 function installWegPruefen(root){
   const box=root.querySelector('.g-install');if(!box)return;
+  if(window.svAppWechsel&&!box.querySelector('[data-wechsel]')){
+    const b=document.createElement('button');b.type='button';b.dataset.wechsel='';b.className='btn ghost';
+    b.textContent='Schritt für Schritt';b.onclick=gastWechsel;box.append(b);
+  }
   const os=handySystem();
   handyStatus().then(d=>{
     if(!box.isConnected||!d)return;
@@ -619,6 +753,11 @@ function viewLogin(note,kind){
       <a class="g-btn" href="kabine.html">Als Spieler anmelden</a><button class="g-btn alt" id="gNeu" type="button">Anderen Vereinszugang anfragen ${I('chev')}</button></div>
     <div class="g-foot">${I('lock')}<span>Nur für Vereinsmitglieder. Deine Daten werden verschlüsselt übertragen.</span></div>`;
   showCard(); eyeWire(card); installWegPruefen(card);
+  if(location.hash==='#appwechsel'&&window.svAppWechsel){
+    history.replaceState(history.state,'',location.pathname+location.search);
+    if(fitStartZiel==='#appwechsel'){fitStartZiel='';pushBeimStart=false;}
+    void gastWechsel();
+  }
   const m=document.getElementById('gMsg'); if(note)msg(m,kind||'info',note);
   const em=document.getElementById('gEmail'), pw=document.getElementById('gPw');
   (em.value?pw:em).focus({preventScroll:true});
@@ -1067,6 +1206,10 @@ async function fitStart(ziel){
 function fitEingang(ziel,vonPush=true){
   const hash=pushHash(ziel);if(!hash)return false;
   if(!SV.fitinnDirekt&&(gate.classList.contains('done')||typeof window.svZiel==='function'))return false;
+  if(hash==='#appwechsel'&&window.svAppWechsel&&card.querySelector('#gEmail')&&!bestandLaedt){
+    if(location.hash===hash)history.replaceState(history.state,'',location.pathname+location.search);
+    void gastWechsel();return true;
+  }
   if(!vonPush&&/^#[a-z]+$/.test(hash))return false;
   pushBeimStart=true;
   if(hash===fitStartZiel)return true;
