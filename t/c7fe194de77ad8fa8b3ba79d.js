@@ -1,3 +1,8 @@
+   - Höchstens ein Update-Fenster pro Tag und Gerät. Mehrere Updates an einem Tag: gesammelt beim nächsten Mal, bis dahin „neu“ im Menü
+   - Gesehen wird aus Datenbank UND Gerät gelesen, das Neuere gilt (fällt das Speichern im Funkloch aus, kommt es trotzdem nicht wieder)
+   - Push „Neue Version“ (Server, höchstens alle 7 Tage bei wirklich veralteter App): Tipp darauf öffnet direkt „Was ist neu“
+   ===================================================================== */
+const SP_POP_KEY='sv_patch_pop', SP_POP_PAUSE=20*36e5;
 function spIdx(x){ const k=SV_PATCHES.findIndex(p=>p.id===x); return k<0?1e9:k; }
 spSeen=function(){
   let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){}

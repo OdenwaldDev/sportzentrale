@@ -845,10 +845,17 @@ async function svPushState(){
   }catch(e){ return 'unknown'; }
 }
 async function svPushTest(){
-  const {data,error}=await SVB.sb.functions.invoke('reminders',{body:{action:'test'}});
+  const nativ=typeof SVN!=='undefined'&&SVN.nativ;
+  const konto=nativ?await svPushSitzung():null;
+  const token=nativ?svnLs('sv_push_token'):null;
+  if(nativ&&(!token||!svPushGueltig(konto)||SVB.pushGeraet.gesperrt()))throw new Error('Melde dieses Gerät zuerst für Mitteilungen an.');
+  const body=nativ?{action:'geraeteprobe',token}:{action:'test'};
+  const {data,error}=await SVB.sb.functions.invoke('reminders',{body,method:nativ?'PUT':'POST'});
+  if(nativ&&(!svPushGueltig(konto)||token!==svnLs('sv_push_token')))throw new Error('Die Anmeldung hat sich geändert.');
   if(error)throw new Error('Test-Mitteilung ging nicht raus');
   if(data&&data.ok===false)throw new Error(data.error||'Test-Mitteilung ging nicht raus');
   if(!(Number(data?.sent)>0))throw new Error('Der Mitteilungsdienst hat keinen Versand bestätigt.');
+  if(nativ&&data?.eigenesGeraet!==true)throw new Error('Für dieses Gerät fehlt die Versandbestätigung.');
   return data;
 }
 async function svPushOn(hilfe=true){
@@ -900,15 +907,15 @@ function svPushHelp(kind){
 async function svPushChip(host,big){
   if(!host)return; if(!canEdit()&&!svMyCands().length){ host.innerHTML=''; return; }
   const st=await svPushState(); if(st==='unsupported'){ host.innerHTML=''; return; }
-  if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Du bekommst Erinnerungen auf dieses Gerät">${SVI('bell')} Erinnerungen an</span>`; if(!big)return; }
+  if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Gerät für Mitteilungen registriert">${SVI('bell')} Gerät registriert</span>`; if(!big)return; }
   const lbl=st==='denied'?'Mitteilungen blockiert':st==='unknown'?'Mitteilungsstatus prüfen':'Erinnerungen aufs Handy';
   if(big){
-    host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Auf diesem Gerät an</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
+    host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Gerät registriert</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
       :`<div class="pushrow"><button class="btn sm" data-pon>${SVI('bell')} ${lbl}</button></div>`;
     host.insertAdjacentHTML('beforeend','<p class="note">Du bekommst eine Mitteilung, sobald bei einem deiner Kandidaten der letzte Kontakt zu lange her ist, und montags eine kurze Übersicht. Jedes Gerät einzeln einschalten.</p>');
   } else host.innerHTML=`<button class="pushchip" data-pon>${SVI('bell')} ${lbl}</button>`;
   const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ if(st!=='unknown')await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
-  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
+  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast(r?.eigenesGeraet?'Test vom Push-Dienst angenommen.':'📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
   const of=host.querySelector('[data-poff]'); if(of)of.onclick=async()=>{ await svPushOff(); svPushChip(host,big); svPushRefreshAll(host); };
 }
 function svPushRefreshAll(except){ ['svPushHome','svPushKand'].forEach(id=>{ const h=document.getElementById(id); if(h&&h!==except)svPushChip(h); }); }

@@ -70,7 +70,7 @@ if(SVN.nativ){
     const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
       {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
     if(!erledigt)return false;
-    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
+    kToast('Gerät für Mitteilungen registriert.');
     return true; };
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.

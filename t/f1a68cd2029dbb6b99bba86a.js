@@ -923,7 +923,7 @@ async function obPushZeigen(h){
   if(OB_SCHRITTE[OB.i] !== 'app') return;
   const ok = st === 'on';
   box.className = 'ob-status' + (ok ? ' ok' : '');
-  box.querySelector('b').textContent = ok ? 'Mitteilungen sind an' : st === 'ios-install' ? 'Erst die App auf den Startbildschirm legen' : st === 'denied' ? 'Mitteilungen sind im Handy gesperrt' : 'Mitteilungen sind noch aus';
+  box.querySelector('b').textContent = ok ? 'Gerät für Mitteilungen registriert' : st === 'ios-install' ? 'Erst die App auf den Startbildschirm legen' : st === 'denied' ? 'Mitteilungen sind im Handy gesperrt' : 'Mitteilungen sind noch aus';
   if(an) an.hidden = ok || st === 'unsupported';
   if(ok) obSetzen({ schritt: 'app' });
 }

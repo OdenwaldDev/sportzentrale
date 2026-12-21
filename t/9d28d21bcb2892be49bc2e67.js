@@ -1768,7 +1768,7 @@ function w94Zeig(){
       const an=W94.push==='on';
       if(an){
         if(W94.mobilAuto){weiter();return;}
-        s.aktion=null;b.textContent='Weiter';o.textContent='Mitteilungen sind auf diesem Gerät an.';if(skip)skip.hidden=true;
+        s.aktion=null;b.textContent='Weiter';o.textContent='Gerät für Mitteilungen registriert.';if(skip)skip.hidden=true;
       }else{
         s.aktion=W94.push==='off'?'push':W94.push==='unsupported'?null:'status';
         b.textContent=s.aktion==='push'?'Erneut einschalten':s.aktion==='status'?'Status prüfen':'Weiter';

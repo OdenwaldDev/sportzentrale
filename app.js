@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.535', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.537', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -3441,10 +3441,17 @@ async function svPushState(){
   }catch(e){ return 'unknown'; }
 }
 async function svPushTest(){
-  const {data,error}=await SVB.sb.functions.invoke('reminders',{body:{action:'test'}});
+  const nativ=typeof SVN!=='undefined'&&SVN.nativ;
+  const konto=nativ?await svPushSitzung():null;
+  const token=nativ?svnLs('sv_push_token'):null;
+  if(nativ&&(!token||!svPushGueltig(konto)||SVB.pushGeraet.gesperrt()))throw new Error('Melde dieses Gerät zuerst für Mitteilungen an.');
+  const body=nativ?{action:'geraeteprobe',token}:{action:'test'};
+  const {data,error}=await SVB.sb.functions.invoke('reminders',{body,method:nativ?'PUT':'POST'});
+  if(nativ&&(!svPushGueltig(konto)||token!==svnLs('sv_push_token')))throw new Error('Die Anmeldung hat sich geändert.');
   if(error)throw new Error('Test-Mitteilung ging nicht raus');
   if(data&&data.ok===false)throw new Error(data.error||'Test-Mitteilung ging nicht raus');
   if(!(Number(data?.sent)>0))throw new Error('Der Mitteilungsdienst hat keinen Versand bestätigt.');
+  if(nativ&&data?.eigenesGeraet!==true)throw new Error('Für dieses Gerät fehlt die Versandbestätigung.');
   return data;
 }
 async function svPushOn(hilfe=true){
@@ -3496,15 +3503,15 @@ function svPushHelp(kind){
 async function svPushChip(host,big){
   if(!host)return; if(!canEdit()&&!svMyCands().length){ host.innerHTML=''; return; }
   const st=await svPushState(); if(st==='unsupported'){ host.innerHTML=''; return; }
-  if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Du bekommst Erinnerungen auf dieses Gerät">${SVI('bell')} Erinnerungen an</span>`; if(!big)return; }
+  if(st==='on'){ host.innerHTML=big?'':`<span class="pushchip on" title="Gerät für Mitteilungen registriert">${SVI('bell')} Gerät registriert</span>`; if(!big)return; }
   const lbl=st==='denied'?'Mitteilungen blockiert':st==='unknown'?'Mitteilungsstatus prüfen':'Erinnerungen aufs Handy';
   if(big){
-    host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Auf diesem Gerät an</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
+    host.innerHTML=st==='on'?`<div class="pushrow"><span class="pushchip on">${SVI('bell')} Gerät registriert</span><button class="btn ghost sm" data-ptest>Test senden</button><button class="btn ghost sm" data-poff>Ausschalten</button></div>`
       :`<div class="pushrow"><button class="btn sm" data-pon>${SVI('bell')} ${lbl}</button></div>`;
     host.insertAdjacentHTML('beforeend','<p class="note">Du bekommst eine Mitteilung, sobald bei einem deiner Kandidaten der letzte Kontakt zu lange her ist, und montags eine kurze Übersicht. Jedes Gerät einzeln einschalten.</p>');
   } else host.innerHTML=`<button class="pushchip" data-pon>${SVI('bell')} ${lbl}</button>`;
   const on=host.querySelector('[data-pon]'); if(on)on.onclick=async()=>{ on.disabled=true; try{ if(st!=='unknown')await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } on.disabled=false; svPushChip(host,big); svPushRefreshAll(host); };
-  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast('📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
+  const te=host.querySelector('[data-ptest]'); if(te)te.onclick=async()=>{ te.disabled=true; try{ const r=await svPushTest(); kToast(r?.eigenesGeraet?'Test vom Push-Dienst angenommen.':'📨 Test verschickt'+(r&&r.sent>1?' an '+r.sent+' Geräte':'')); }catch(e){ kToast('⚠️ '+e.message); } te.disabled=false; };
   const of=host.querySelector('[data-poff]'); if(of)of.onclick=async()=>{ await svPushOff(); svPushChip(host,big); svPushRefreshAll(host); };
 }
 function svPushRefreshAll(except){ ['svPushHome','svPushKand'].forEach(id=>{ const h=document.getElementById(id); if(h&&h!==except)svPushChip(h); }); }
@@ -19821,6 +19828,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.537',v:'0.99.537',datum:'2026-12-21',titel:'Mitteilungen testen',kurz:'In der Handy-App geht der Test nur an dieses Gerät.',punkte:[{t:'Die App zeigt getrennt, ob dein Gerät registriert ist und ob der Push-Dienst den Test angenommen hat.'}]},
+  {id:'0.99.536',v:'0.99.536',datum:'2026-12-21',titel:'Mitteilungen auf dem Handy',kurz:'Deine Anmeldung bleibt bei vorübergehenden Versandproblemen erhalten.',punkte:[{t:'Beim Kontowechsel werden verspätete Versandantworten dem neuen Konto nicht zugerechnet.'}]},
   {id:'0.99.535',v:'0.99.535',datum:'2026-12-21',titel:'Winterrunde ausprobieren',kurz:'Die Vorschau zeigt die Goldtabelle und vier auswählbare Plätze.',punkte:[{r:'admin',t:'Mit Beispieldaten eine Karte einsetzen und die Platzierung vergleichen. Die laufende Runde bleibt unverändert.'}]},
   {id:'0.99.534',v:'0.99.534',datum:'2026-12-21',titel:'Gemeinsame Teamtermine',kurz:'Termin und Rückmeldungen beider Teams werden zusammen gespeichert.',punkte:[{r:'alle',t:'Scheitert eine Änderung, bleiben beide Mannschaften auf dem bisherigen Stand.'}]},
   {id:'0.99.533',v:'0.99.533',datum:'2026-12-21',titel:'Antwortfristen bei Teamterminen',kurz:'Beim Bearbeiten siehst du die bereits gesetzten Fristen.',punkte:[{r:'alle',t:'Unterschiedliche Fristen beider Mannschaften bleiben erhalten, bis du sie änderst oder entfernst.'}]},
@@ -30853,7 +30862,7 @@ async function prioEinst(){
   M.querySelector('#prioAboL').onclick=auf(u=>plKopieren(u));
   const P=M.querySelector('#prioPush');
   try{ const s=typeof svPushState==='function'?await svPushState():'unsupported';
-    P.innerHTML=s==='on'?'<p class="note">Mitteilungen sind auf diesem Gerät an.</p>':s==='unsupported'?'<p class="note">Dieser Browser kann keine Mitteilungen empfangen. Die Übersicht steht trotzdem jeden Tag auf Heute.</p>'
+    P.innerHTML=s==='on'?'<p class="note">Gerät für Mitteilungen registriert.</p>':s==='unsupported'?'<p class="note">Dieser Browser kann keine Mitteilungen empfangen. Die Übersicht steht trotzdem jeden Tag auf Heute.</p>'
       :`<p class="note">Auf diesem Gerät sind Mitteilungen noch aus.</p><div class="btnrow"><button type="button" class="btn" id="prioPushAn">${SVI('bell')} Mitteilungen einschalten</button></div>`;
     const an=P.querySelector('#prioPushAn'); if(an)an.onclick=async()=>{ an.disabled=true; try{ await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } an.disabled=false; };
   }catch(e){ P.innerHTML=''; }
@@ -36978,7 +36987,7 @@ function w94Zeig(){
       const an=W94.push==='on';
       if(an){
         if(W94.mobilAuto){weiter();return;}
-        s.aktion=null;b.textContent='Weiter';o.textContent='Mitteilungen sind auf diesem Gerät an.';if(skip)skip.hidden=true;
+        s.aktion=null;b.textContent='Weiter';o.textContent='Gerät für Mitteilungen registriert.';if(skip)skip.hidden=true;
       }else{
         s.aktion=W94.push==='off'?'push':W94.push==='unsupported'?null:'status';
         b.textContent=s.aktion==='push'?'Erneut einschalten':s.aktion==='status'?'Status prüfen':'Weiter';
@@ -56393,7 +56402,7 @@ if(SVN.nativ){
     const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
       {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
     if(!erledigt)return false;
-    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
+    kToast('Gerät für Mitteilungen registriert.');
     return true; };
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
@@ -62399,7 +62408,7 @@ async function obPushZeigen(h){
   if(OB_SCHRITTE[OB.i] !== 'app') return;
   const ok = st === 'on';
   box.className = 'ob-status' + (ok ? ' ok' : '');
-  box.querySelector('b').textContent = ok ? 'Mitteilungen sind an' : st === 'ios-install' ? 'Erst die App auf den Startbildschirm legen' : st === 'denied' ? 'Mitteilungen sind im Handy gesperrt' : 'Mitteilungen sind noch aus';
+  box.querySelector('b').textContent = ok ? 'Gerät für Mitteilungen registriert' : st === 'ios-install' ? 'Erst die App auf den Startbildschirm legen' : st === 'denied' ? 'Mitteilungen sind im Handy gesperrt' : 'Mitteilungen sind noch aus';
   if(an) an.hidden = ok || st === 'unsupported';
   if(ok) obSetzen({ schritt: 'app' });
 }

@@ -699,7 +699,7 @@ async function prioEinst(){
   M.querySelector('#prioAboL').onclick=auf(u=>plKopieren(u));
   const P=M.querySelector('#prioPush');
   try{ const s=typeof svPushState==='function'?await svPushState():'unsupported';
-    P.innerHTML=s==='on'?'<p class="note">Mitteilungen sind auf diesem Gerät an.</p>':s==='unsupported'?'<p class="note">Dieser Browser kann keine Mitteilungen empfangen. Die Übersicht steht trotzdem jeden Tag auf Heute.</p>'
+    P.innerHTML=s==='on'?'<p class="note">Gerät für Mitteilungen registriert.</p>':s==='unsupported'?'<p class="note">Dieser Browser kann keine Mitteilungen empfangen. Die Übersicht steht trotzdem jeden Tag auf Heute.</p>'
       :`<p class="note">Auf diesem Gerät sind Mitteilungen noch aus.</p><div class="btnrow"><button type="button" class="btn" id="prioPushAn">${SVI('bell')} Mitteilungen einschalten</button></div>`;
     const an=P.querySelector('#prioPushAn'); if(an)an.onclick=async()=>{ an.disabled=true; try{ await svPushOn(); }catch(e){ kToast('⚠️ '+e.message); } an.disabled=false; };
   }catch(e){ P.innerHTML=''; }
