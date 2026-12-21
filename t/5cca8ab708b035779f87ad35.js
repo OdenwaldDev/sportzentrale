@@ -1,3 +1,8 @@
+Object.assign(SV4_OF,{kalender:'steuerung',orga:'steuerung',vorstand:'steuerung'}); SV4_SIDEKEY.steuerung='kalender';
+SV_TBL.vorstand=['target','Vorstand & Ziele']; SV_TBL.kalender=['cal','Aufgaben'];
+Object.assign(SV_PAGES,{vorstand:['Aufgabensteuerung','Vorstand, Zuständigkeiten und unsere Ziele bis 2030'],
+  kalender:['Aufgabensteuerung','Termine: Spiele, Veranstaltungen und Geburtstage'],orga:['Aufgabensteuerung','Aufgaben und Checklisten für Heimspiele und Veranstaltungen']});
+{ const _ta40=svTabAllowed; svTabAllowed=function(t){ if(t==='vorstand')return typeof SVR==='undefined'||!SVR.loaded||!!SVR.role; return _ta40.apply(this,arguments); }; }
 function sv40VsPanel(){ let P=document.getElementById('panel-vorstand'); if(P)return P;
   const ref=document.getElementById('panel-home')||document.querySelector('.panel'); if(!ref)return null;
   P=document.createElement('section'); P.className='panel'; P.id='panel-vorstand'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
