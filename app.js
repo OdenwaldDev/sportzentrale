@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.499', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.500', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19696,6 +19696,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.500',v:'0.99.500',datum:'2026-12-21',titel:'Datenschutz: Bildwart',kurz:'Die Datenschutzerklärung erklärt jetzt auch den Bildwart.',punkte:[{r:'admin',t:'Neuer Absatz „Bildwart“ unter „Textwart“: was an den KI-Dienst geht, was die App zählt und was sie nie speichert. Der Bild-Tab bleibt aus, bis Lukas ihn freigibt.'}]},
   {id:'0.99.499',v:'0.99.499',datum:'2026-12-21',titel:'Orga und Kommunikation',kurz:'Die Orga auf der Startseite hat einheitliche Banner.',punkte:['Unter Mehr zeigen dir Bilder und kurze Hinweise die passenden Werkzeuge für Beiträge, Fotos und Vereinskleidung.']},
   {id:'0.99.498',v:'0.99.498',datum:'2026-12-21',titel:'Bildwart vorbereitet',kurz:'Der Textwart bekommt einen zweiten Tab für Plakate. Er ist noch nicht freigeschaltet.',punkte:[{r:'admin',t:'Bildwart: Plakat hochladen, die App setzt Wappen und Partnerlogos aus den Originaldateien ein und kann die Schrift neu setzen. Bleibt unsichtbar, bis Lukas ihn freigibt.'}]},
   {id:'0.99.497',v:'0.99.497',datum:'2026-12-21',titel:'Direkt zur Anleitung',kurz:'Die Mitteilung öffnet die Anleitung auch bei bereits geöffneter App.',punkte:['Das aktuelle Menü bleibt im Hintergrund erhalten.']},

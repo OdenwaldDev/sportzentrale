@@ -1,3 +1,9 @@
+// Untere Leiste am Handy: „Gegnercheck“ gibt es nicht mehr, dafür die Aufgabensteuerung
+Object.keys(SV_TABBAR).forEach(r=>{ const L=SV_TABBAR[r]; if(!Array.isArray(L))return; const i=L.indexOf('gegner'); if(i>=0)L.splice(i,1,L.includes('kalender')?'kasse':'kalender'); });
+Object.keys(SV_SIDE).forEach(r=>{ const L=SV_SIDE[r]; if(!Array.isArray(L))return; const i=L.indexOf('Spieltag & Kasse'); if(i>=0)L[i]='Kasse'; });
+{ const _gt40=goTab; goTab=function(tab){
+  if(tab==='steuerung')tab='kalender';
+  if(tab==='vorstand')sv40VsPanel();
   const r=_gt40.apply(this,arguments);
   try{ if(svCurTab()==='vorstand'){ sv40VsRender(); sv4HubBar('vorstand'); }
     const side=document.querySelector('.snav button[data-tab="kalender"]'); if(side&&['kalender','orga','vorstand'].includes(svCurTab())){ document.querySelectorAll('.snav button[data-tab]').forEach(b=>b.classList.toggle('active',b===side)); } }catch(e){ console.warn('Aufgabensteuerung',e); }
