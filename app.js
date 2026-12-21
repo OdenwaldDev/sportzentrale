@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.521', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.522', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19812,6 +19812,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.522',v:'0.99.522',datum:'2026-12-21',titel:'Partnerpotenzial',kurz:'Das Club-Modell rechnet mit dem hinterlegten Preis.',punkte:[{r:'team',t:'Bei mehreren Kontakten an einem Tag zählt für das Potenzial der zuletzt erfasste Stand.'}]},
   {id:'0.99.521',v:'0.99.521',datum:'2026-12-21',titel:'Laufpartner finden',kurz:'Bei längeren Listen kannst du direkt nach Namen suchen.',punkte:[{r:'team',t:'Wer schon ausgewählt ist, bleibt bei der Suche sichtbar.'}]},
   {id:'0.99.520',v:'0.99.520',datum:'2026-12-21',titel:'Wer läuft gerade?',kurz:'Im Run Club siehst du, wer gerade einen Lauf teilt.',punkte:[{r:'team',t:'Mit „Lauf zeigen“ machst du deinen aktiven Lauf im Run Club sichtbar. Ort und Tempo bleiben privat.'}]},
   {id:'0.99.519',v:'0.99.519',datum:'2026-12-21',titel:'Gerade hier',kurz:'Du entscheidest bei jedem Besuch, ob andere dich sehen.',punkte:[{r:'team',t:'Mit „Mich zeigen“ kannst du dich im Sportfeed für diesen Besuch sichtbar machen. Trainingswerte und Standort bleiben privat.'},{r:'partner',t:'Im Partnerbereich siehst du, wer dort gerade mitarbeitet und sich sichtbar gemacht hat.'}]},
@@ -60145,7 +60146,12 @@ function pzZeitDaten(d,h,jahr=false){
    if(chosen&&linked&&chosen!==linked)warnings.push((z.firma||'Partner')+' · Es zählt das einzige Angebot mit dem zugesagten Betrag. Bitte die alte Verknüpfung prüfen.');
    if(offers.length&&!chosen){
     for(const a of offers)covered.add(a.id);
-    warn(z.sponsor,z.firma,'Zusage und Angebote sind nicht eindeutig zugeordnet. Diese Zusage und die offenen Angebote werden nicht eingerechnet.');
+    const soll=Number(z.betrag_netto)*(z.planung_rabatt===10?.9:1),ist=Number(offers[0].netto_jahr);
+    const euro=n=>n.toLocaleString('de-DE',{maximumFractionDigits:0})+' €';
+    const grund=offers.length===1&&soll>0&&ist>0&&Number.isFinite(soll+ist)&&Math.round(soll*100)!==Math.round(ist*100)
+     ?'Zusage '+euro(soll)+', Angebot '+euro(ist)+' netto pro Jahr. Bitte Preis und Nachlass prüfen.'
+     :'Zusage und Angebote sind nicht eindeutig zugeordnet.';
+    warn(z.sponsor,z.firma,grund+' Diese Zusage und die offenen Angebote werden nicht eingerechnet.');
     continue;
    }
    const tax=chosen?.ust_satz??d.verein?.ust_satz;
@@ -60197,9 +60203,9 @@ function pzZeitDaten(d,h,jahr=false){
  for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
-  const price=d.leistungen?.find(l=>l.key===key)?.preis;
+  const price=d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis;
   if(!(price>0)){missing[1]++;continue}
-  add(1,{id:'kontakt'+k.id,sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,(Math.round(price*90)/100).toFixed(2));
+  add(1,{id:'kontakt'+k.id,sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,(Math.round(Math.round(price*100)*90/100)/100).toFixed(2));
  }
  for(const list of rows){
   list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.nr).localeCompare(String(b.nr)));
@@ -60211,12 +60217,18 @@ function pzLetzteKontakte(d,h){
  const result=new Map();
  for(const k of d.kontakte||[]){
   if(!k.sponsor||!k.am||k.am>h||(!k.kontakt_stand&&!k.kontakt_angebot))continue;
-  if(!result.has(k.sponsor)||result.get(k.sponsor).am<k.am)result.set(k.sponsor,k);
+  const prev=result.get(k.sponsor);
+  const stamp=x=>Date.parse(x.erstellt_am)||0;
+  if(!prev||k.am>prev.am||k.am===prev.am&&(stamp(k)>stamp(prev)||
+    stamp(k)===stamp(prev)&&k.kontakt_stand==='Kein Interesse'))result.set(k.sponsor,k);
  }
  return result;
 }
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h);
+ const preis=Number(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
+ const netto=Math.round(preis*100);
+ const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
  const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!v.ende||v.ende>=h))].map(v=>v.sponsor));
  const pool=new Map();
@@ -60225,7 +60237,7 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
   if(!f.id||open.has(f.id)||last.get(f.id)?.kontakt_stand==='Kein Interesse'||belegt.has(f.id)||['abgesagt','pausiert'].includes(f.status)||(!boards.has(f.id)&&f.status!=='partner'&&!f.bestand))continue;
   const line=String(f.notiz||'').split('Übersicht des Vorstands vom 13.11.2026 (netto):')[1]?.split('Zusammen')[0]||'';
   const n=Array.from(line.matchAll(/Bande (?:Hauptplatz|Kunstrasen) (\d+(?:,\d{1,2})?) €/g),m=>Math.round(Number(m[1].replace(',','.'))*100)).reduce((a,b)=>a+b,0);
-  if(n||boards.has(f.id))pool.set(f.id,{name:f.firma,alt:n?Math.round(n*3*1.19):null,club:Math.round(49600*3*.9*1.19)});
+  if(n||boards.has(f.id))pool.set(f.id,{name:f.firma,alt:n?Math.round(n*3*1.19):null,club,netto:club==null?null:netto});
  }
  return [...pool.values()];
 }
@@ -60238,7 +60250,7 @@ function pzZeitStart(root,d,S,h){
 
  const totals=rows.map(l=>l.at(-1)?.sum||0),base=rows.map(l=>l.filter(e=>e.base).at(-1)?.sum||0);
  const step=2500000,goal=(Math.floor(totals[0]/step)+1)*step,delta=goal-totals[0];
- const pool=pzBandenModell(S,d,h,rows[1],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.reduce((a,f)=>a+f.club,0);
+ const pool=pzBandenModell(S,d,h,rows[1],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.some(f=>f.club==null)?null:pool.reduce((a,f)=>a+f.club,0);
  const ceiling=Math.max(goal,Math.ceil(Math.max(totals[1],club,alt)/step)*step);
  const first=rows.flat().filter(e=>!e.base).map(e=>e.date).sort()[0]||start;
  const from=rows.flat().some(e=>e.base)?Date.parse(start):Math.max(Date.parse(start),Date.parse(first)-86400000),span=Math.max(86400000,Date.parse(h)-from);
@@ -60287,8 +60299,8 @@ function pzZeitStart(root,d,S,h){
  const level=goal/step;
  root.style.setProperty('--ink',['#b8f3bc','#92dfff','#d2baff','#ffd585'][(level-1)%4]);
  root.innerHTML=`<small>Partner · Gesamtwert brutto</small>
- <div class="pzSummen"><div>Verträge + Zusagen<strong>${eur(totals[0])}</strong></div><div>Potenzial<strong>${eur(totals[1]+club)}</strong></div></div>
- <div class="pzWerte"><span>Unterschrieben <b>${eur(signed)}</b></span><span>Nur zugesagt <b>${eur(totals[0]-signed)}</b></span><span>Angebote <b>${eur(totals[1])}</b></span><span>Club-Modell · ${pool.length} Firmen <b>${eur(club)}</b></span></div>
+ <div class="pzSummen"><div>Verträge + Zusagen<strong>${eur(totals[0])}</strong></div><div>Potenzial<strong>${club==null?'ab '+eur(totals[1]):eur(totals[1]+club)}</strong></div></div>
+ <div class="pzWerte"><span>Unterschrieben <b>${eur(signed)}</b></span><span>Nur zugesagt <b>${eur(totals[0]-signed)}</b></span><span>Angebote <b>${eur(totals[1])}</b></span><span>Club-Modell · ${pool.length} Firmen <b>${club==null?'Preis offen':eur(club)}</b></span></div>
  ${missing[0]+missing[1]?'<p>'+ (missing[0]+missing[1])+' wegen unklarer Angaben ausgeschlossen.</p>':''}
  <small>Plätze ab Juli ${Number(d.ziel)||"· Saison offen"}</small><div class="pzPlaetze">${seats}</div>
   <div class="pzGoal">Noch ${delta<100?'unter 1 €':eur(delta)} bis <b>Stufe ${level+1} · ${eur(goal)}</b></div>
@@ -60298,7 +60310,7 @@ function pzZeitStart(root,d,S,h){
  <u></u><output></output></div><div class="pzMarken"></div>
  <div class="pzAchse"><span>${date(new Date(from).toISOString().slice(0,10))}</span><span>${date(h)}</span></div></div>
  <details class="pzFilter"><summary>Filter</summary><div class="pzLinien">${['Zugesagt','Angebote','Banden (alte Partner)','Club-Potenzial'].map((name,i)=>[...totals,alt,club][i]?`<button type="button" class="pzSerie${i}" aria-pressed="true" data-linie="${i}">${name}<b>${eur([...totals,alt,club][i])}</b></button>`:'').join('')}</div>
- ${pool.length?`<details><summary>${pool.length} alte Partner · mit Club ${eur(totals[0]+club)}</summary><p>Vergleich ab 13.11.2026 für drei Jahre brutto. Entweder bisherige Bandenbeiträge oder je Firma ein Club-Paket zu 496 € netto pro Saison mit 10 % Nachlass und 19 % USt. ${alt==null?'Differenz offen, weil Altbeiträge fehlen.':'Differenz '+eur(club-alt)+'.'} Zweite Flächen offen. Keine Zusagen. Firmen mit Angebot sind aus dem Club-Modell herausgerechnet.</p>${pool.map(f=>'<p>'+pzE(f.name)+' · '+(f.alt==null?'Betrag offen':eur(f.alt))+' → '+eur(f.club)+'</p>').join('')}</details>`:''}
+ ${pool.length?`<details><summary>${pool.length} alte Partner · ${club==null?'Clubpreis offen':'mit Club '+eur(totals[0]+club)}</summary><p>Vergleich ab 13.11.2026 für drei Jahre brutto. Entweder bisherige Bandenbeiträge oder je Firma ein Club-Paket ${club==null?'(Preis fehlt)':'zu '+eur(pool[0].netto)+' netto'} pro Saison mit 10 % Nachlass und 19 % USt. ${club==null?'Differenz offen. Bitte den Clubpreis prüfen.':alt==null?'Differenz offen, weil Altbeiträge fehlen.':'Differenz '+eur(club-alt)+'.'} Zweite Flächen offen. Keine Zusagen. Firmen mit Angebot sind aus dem Club-Modell herausgerechnet.</p>${pool.map(f=>'<p>'+pzE(f.name)+' · '+(f.alt==null?'Betrag offen':eur(f.alt))+' → '+(f.club==null?'Preis offen':eur(f.club))+'</p>').join('')}</details>`:''}
  <button type="button" data-standard>Standardansicht</button></details>
  <div class="pzLevel"><b>Stufe ${level}</b><progress aria-label="Fortschritt in dieser Stufe" max="${step}" value="${totals[0]%step}"></progress><span>${eur(goal)}</span></div>
  <div class="pzFokus" aria-live="polite"></div><div class="pzTagListe"></div>
