@@ -680,6 +680,13 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     }
     const diary=home.querySelector(':scope > .hz-technik');
     if(diary)folge.splice(gear?folge.indexOf(gear)+1:1,0,diary);
+    // Nur die Store-Einladung nach vorn holen. Laufende Trainingsansichten bleiben unberührt.
+    const install=home.querySelector(':scope > #appStore[data-native-install]');
+    if(install&&!install.hasAttribute('data-hz-weg')&&!install.hidden){
+      const pos=folge.indexOf(install);
+      if(pos>=0)folge.splice(pos,1);
+      folge.unshift(install);
+    }
     home.querySelectorAll(':scope > .hz-k').forEach(t => { if(!folge.includes(t)) t.remove(); });
     // Nur umhängen, was nicht an seinem Platz steht: Wer gerade in einer Karte tippt, behält so fast immer seinen Platz. Geht der Fokus doch verloren, kommt er zurück.
     const fokus = document.activeElement; let ref = home.firstElementChild;
@@ -1968,7 +1975,7 @@ if(/^#zugang=/.test(ZH_START)) zhAusAdresse(ZH_START);
 const S114_APPLE='https://apps.apple.com/de/app/id6833882593';
 const ST114 = { d:null, am:0, l:null };
 function s114Geraet(){ try{ if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.system(); const ua = navigator.userAgent || ''; if(/iPhone|iPod/.test(ua)) return 'ios'; if(/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'; if(/Android/.test(ua)) return 'android'; }catch(e){} return null; }
-function s114Nativ(){ try{ return !!(typeof SVN !== 'undefined' && SVN.nativ); }catch(e){ return false; } }
+function s114Nativ(){ try{ return !!(window.Capacitor?.isNativePlatform?.()||(typeof SVN !== 'undefined' && SVN.nativ)); }catch(e){ return false; } }
 async function s114Stand(){
   if(typeof SVB!=='undefined'&&SVB.handy)return SVB.handy.status();
   if(ST114.d && Date.now() - ST114.am < 10 * 60000) return ST114.d;

@@ -11,15 +11,17 @@
   let k=document.getElementById('appStore');
   if(!weg&&!zustand){k?.remove();return;}
   if(!k){k=document.createElement('section');k.id='appStore';k.className='card s114-karte';home.appendChild(k);}
-  const titel=weg?'SVBSC auf deinem Handy':'Mitteilungen auf diesem Handy';
+  const store=weg==='ios-store'||weg==='android';
+  k.toggleAttribute('data-native-install',store);
+  const titel=store?(weg==='ios-store'?'SVBSC fürs iPhone':'SVBSC für Android'):weg?'SVBSC auf deinem Handy':'Mitteilungen auf diesem Handy';
   let inhalt,aktionen;
   if(weg){
-    const labels={'ios-store':'Im App Store öffnen',android:'Android-App über Google Play holen','ios-pwa':'Installation auf dem iPhone ansehen','android-hilfe':'Installationsweg öffnen'};
-    const texte={'ios-store':'Installiere SVBSC und nutze deinen bisherigen Vereinszugang.',android:'Öffne die Anleitung zum geschlossenen Google-Play-Test. In der App gilt dein bisheriger Zugang.','ios-pwa':'Öffne die Seite in Safari. Tippe auf Teilen und auf „Zu Home-Bildschirm hinzufügen“. Starte danach über das Vereinssymbol.','android-hilfe':'Hier findest du den aktuellen Installationsweg für dein Android-Handy.'};
+    const labels={'ios-store':'Im App Store öffnen',android:'Zum Google Play-Test','ios-pwa':'Installation auf dem iPhone ansehen','android-hilfe':'Installationsweg öffnen'};
+    const texte={'ios-store':'Dein Vereinszugang bleibt gleich.',android:'Erst dem Test beitreten, dann die App installieren.','ios-pwa':'Öffne die Seite in Safari. Tippe auf Teilen und auf „Zu Home-Bildschirm hinzufügen“. Starte danach über das Vereinssymbol.','android-hilfe':'Hier findest du den aktuellen Installationsweg für dein Android-Handy.'};
     const ziel=s114Link(weg);
     inhalt=texte[weg];
     aktionen='<a class="btn" href="'+svEsc(ziel)+'" data-s114="los" target="_blank" rel="noopener">'+labels[weg]+'</a><button type="button" class="btn ghost" data-s114="spaeter">Später</button>';
-    if(weg==='android')aktionen+='<a class="btn ghost" href="https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc" target="_blank" rel="noopener">Schon Tester? Direkt zum Play Store</a>';
+    if(weg==='android')aktionen+='<a class="btn ghost" href="https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc" target="_blank" rel="noopener">Bereits Tester? Zum Play Store</a>';
   }else{
     inhalt=zustand==='denied'?svPushHinweis():zustand==='unsupported'?(os==='ios'?'Push auf dem iPhone braucht iOS 16.4 oder neuer und das Vereinssymbol auf dem Home-Bildschirm.':'Diese App-Version unterstützt hier keine Mitteilungen. Prüfe, ob ein Update verfügbar ist.'):zustand==='unknown'?'Der Mitteilungsstatus lässt sich gerade nicht abrufen. Prüfe deine Verbindung und versuche es erneut.':'Schalte Push ein, damit Trainingsabfragen und Terminänderungen direkt auf diesem Handy ankommen.';
     const aktivieren=zustand==='off';

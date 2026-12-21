@@ -1,3 +1,36 @@
+    return true; };
+  // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
+  // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
+  // Android schickt die Antwort als Adresse (#frage=<id>:ja), weil die Knöpfe dort der Empfangsdienst der App baut.
+  try{ const P=PN(); if(P){ SVB.nativePushOeffnen=a=>{ try{
+      const d=(a&&a.notification&&a.notification.data)||{}; const act=String((a&&a.actionId)||'');
+      const w=act==='SVBC_JA'?'ja':act==='SVBC_NEIN'?'nein':null;
+      if(w&&d.frage&&typeof svZiel==='function'){ svZiel('frage='+String(d.frage)+':'+w,'push'); return; }
+      const u=d.url||''; const h=String(u).replace(/^\.\//,'');
+      if(/^#(?:frage|fitinn)=/.test(h)&&typeof svZiel==='function'){ svZiel(h.slice(1),'push'); return; }
+      if(/^#meldung=[\d,]+$/.test(h)&&typeof svZiel==='function'){ try{ if(typeof svzMerkzettel==='function')svzMerkzettel(); }catch(x){} svZiel(h.slice(1),'push'); }
+      else if(/^#[a-z]+$/.test(h))location.hash=h; }catch(e){} }; if(SVB.nativePushWartet){ const a=SVB.nativePushWartet; delete SVB.nativePushWartet; setTimeout(()=>SVB.nativePushOeffnen(a),0); } } }catch(e){}
+
+  // ---------- Teilen und Tippen ----------
+  const SH=SVN.plug.Share;
+  if(SH&&SH.share){ const alt=navigator.share&&navigator.share.bind(navigator);
+    navigator.share=async d=>{ d=d||{}; if(d.files&&d.files.length){ if(alt)return alt(d); throw Object.assign(new Error('Dateien teilen geht hier nicht'),{name:'NotAllowedError'}); }
+      try{ await SH.share({title:d.title||'',text:d.text||'',url:d.url||undefined,dialogTitle:'Teilen'}); }catch(e){ if(/cancel/i.test(String(e&&e.message)))throw Object.assign(new Error('abgebrochen'),{name:'AbortError'}); throw e; } }; }
+  const HP=SVN.plug.Haptics;
+  if(HP&&typeof svHaptic==='function'){ svHaptic=function(kind){ try{ if((typeof sv43Reduced==='function'&&sv43Reduced())||(typeof sv43HapOn==='function'&&!sv43HapOn()))return;
+      if(kind==='success'||kind==='warn')HP.notification({type:kind==='success'?'SUCCESS':'WARNING'}); else HP.impact({style:kind==='medium'?'MEDIUM':'LIGHT'}); }catch(e){} }; }
+
+  // ---------- Entsperren mit Face ID oder Fingerabdruck ----------
+  const BIO=()=>SVN.plug.NativeBiometric;
+  async function svnBioVerfuegbar(){ try{ const B=BIO(); if(!B)return false; const r=await B.isAvailable(); return !!(r&&r.isAvailable); }catch(e){ return false; } }
+  async function svnEntsperren(){
+    if(svnLs('sv_bio')!=='an'||SVN.gesperrt)return; const B=BIO(); if(!B)return;
+    SVN.gesperrt=true; let w=document.getElementById('svnSperre');
+    if(!w){ w=document.createElement('div'); w.id='svnSperre'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true'); w.setAttribute('aria-label','App gesperrt');
+      w.innerHTML=`<div class="svn-sp"><img src="icon-192.png" alt="" width="72" height="72"><h2>Sportzentrale</h2><p>Zum Öffnen entsperren.</p><button type="button" class="btn" id="svnAuf">Entsperren</button></div>`;
+      document.body.appendChild(w); w.querySelector('#svnAuf').onclick=()=>pruefen(); }
+    w.hidden=false;
+    async function pruefen(){ try{ await B.verifyIdentity({reason:'Sportzentrale entsperren',title:'Sportzentrale',subtitle:'',description:''}); w.hidden=true; SVN.gesperrt=false; }catch(e){ /* bleibt gesperrt, Knopf erneut */ } }
     pruefen();
   }
   const APP=SVN.plug.App;

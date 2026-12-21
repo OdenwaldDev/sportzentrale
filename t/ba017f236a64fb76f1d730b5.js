@@ -80,13 +80,13 @@ async function ogRender(){
         <small class="og-v">${l.verantwortlich_name?'Verantwortlich: '+ogE(l.verantwortlich_name):'Noch niemand verantwortlich'}</small>
         ${l.meine?`<em class="og-mein">${l.meine} für dich</em>`:''}</span>
       ${ogRing(l.fertig,l.n)}</button>`; };
-  P.innerHTML=`<div class="og-kopf"><div><h2>Aufgaben</h2><p>Tippe eine Checkliste an. Abhaken geht mit einem Tipp auf den Kreis.</p></div>
+  P.innerHTML=`<div class="og-kopf"><div><h2>Checklisten</h2><p>${kommend.length?kommend.length===1?'Eine aktuelle Liste':kommend.length+' aktuelle Listen':'Heimspiele und Veranstaltungen'}</p></div>
       ${U.darf?`<button class="btn og-neu" type="button" id="ogNeu">${SVI('plus')} Neue Checkliste</button>`:''}</div>
     ${!U.drive&&svRole()==='admin'?ogDriveBanner():''}
-    ${meine?`<button type="button" class="og-meine" id="ogMeine"><span>👋</span><b>Du hast ${meine} offene Aufgabe${meine>1?'n':''}</b><i>${SVI('chev')}</i></button>`:''}
-    ${kommend.length?`<div class="og-karten">${kommend.map(karte).join('')}</div>`:`<div class="card og-leer"><div class="og-leer-em">✅</div><b>Gerade steht nichts an</b><p>Heimspiele und Veranstaltungen bekommen ihre Checkliste automatisch ein bis zwei Wochen vorher.${U.darf?' Du kannst auch selbst eine anlegen.':''}</p></div>`}
+    ${meine?`<button type="button" class="og-meine" id="ogMeine"><b>Du hast ${meine} offene Aufgabe${meine>1?'n':''}</b><i>${SVI('chev')}</i></button>`:''}
+    ${kommend.length?`<div class="og-karten">${kommend.map(karte).join('')}</div>`:`<div class="card og-leer"><b>Keine aktuellen Checklisten</b><p>Die nächste Liste erscheint automatisch ein bis zwei Wochen vor dem Heimspiel oder der Veranstaltung.${U.darf?' Du kannst auch selbst eine anlegen.':''}</p></div>`}
     ${vorbei.length?`<details class="og-vorbei"><summary>Vergangene Checklisten (${vorbei.length})</summary><div class="og-karten">${vorbei.map(karte).join('')}</div></details>`:''}
-    <div class="og-fuss"><button type="button" class="btn ghost sm" id="ogForm">📄 Formulare</button>${U.darf?`<button type="button" class="btn ghost sm" id="ogRol">${SVI('users')} Zuständigkeiten</button><button type="button" class="btn ghost sm" id="ogVorl">${SVI('book')} Vorlagen ansehen und ändern</button>${!U.drive&&svRole()==='admin'?`<button type="button" class="btn ghost sm" id="ogDrive">${SVI('upload')} Vereins-Drive verbinden</button>`:''}`:''}</div>`;
+    <div class="og-fuss"><button type="button" class="btn ghost sm" id="ogForm">Formulare</button>${U.darf?`<button type="button" class="btn ghost sm" id="ogRol">${SVI('users')} Zuständigkeiten</button><button type="button" class="btn ghost sm" id="ogVorl">${SVI('book')} Vorlagen</button>`:''}</div>`;
   P.querySelectorAll('[data-ogl]').forEach(b=>b.onclick=()=>ogOeffnen(b.dataset.ogl));
   const nb=P.querySelector('#ogNeu'); if(nb)nb.onclick=()=>ogNeuForm();
   const mb=P.querySelector('#ogMeine'); if(mb)mb.onclick=()=>{ const l=kommend.find(x=>x.meine)||L.find(x=>x.meine); if(l){ OG.filter='meine'; ogOeffnen(l.id); } };
@@ -94,8 +94,8 @@ async function ogRender(){
   P.querySelector('#ogForm').onclick=()=>ogFormulare(); const rb=P.querySelector('#ogRol'); if(rb)rb.onclick=()=>ogRollen();
   P.querySelectorAll('#ogDrive,[data-ogdrive]').forEach(b=>b.onclick=()=>ogDriveSetup());
 }
-function ogDriveBanner(){ return `<div class="og-dban"><span class="og-dban-em">📁</span><div><b>Noch ein Schritt: Vereins-Drive verbinden</b>
-    <p>Dann landen Fotos, Belege und Kassenabrechnungen aus den Checklisten automatisch sortiert im Google Drive des Vereins. Einmalig, etwa fünf Minuten, am besten am Computer mit dem Vereinskonto.</p></div>
+function ogDriveBanner(){ return `<div class="og-dban"><div><b>Noch ein Schritt: Vereins-Drive verbinden</b>
+    <p>Fotos und Belege automatisch im Vereinsordner ablegen. Einmalig mit dem Vereinskonto einrichten, am besten am Computer.</p></div>
     <button type="button" class="btn" data-ogdrive="1">${SVI('upload')} Jetzt verbinden</button></div>`; }
 async function ogOeffnen(id,filter){ if(filter)OG.filter=filter; if(svCurTab()!=='orga'){ ogPanel(); goTab('orga'); }
   const P=ogPanel(); OG.L={id,laedt:true}; P.innerHTML='<div class="card"><div class="empty">Lade Checkliste …</div></div>';

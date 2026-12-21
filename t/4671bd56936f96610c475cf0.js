@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.493',v:'0.99.493',datum:'2026-12-21',titel:'SVBSC auf deinem Handy',kurz:'Auf der Startseite im Handy-Browser findest du den Weg zur App.',punkte:['Den Vereinsordner kannst du direkt oben verbinden.','Im Partnerbereich ist der ausgewählte Reiter besser lesbar.']},
   {id:'0.99.492',v:'0.99.492',datum:'2026-12-21',titel:'Dein erster Satz',kurz:'Die Hinweise richten sich nach der Übung.',punkte:['Bei Übungen ohne Zusatzgewicht siehst du direkt die geplanten Wiederholungen.']},
   {id:'0.99.491',v:'0.99.491',datum:'2026-12-21',titel:'Mehr im Blick',kurz:'Eigene Bilder für die Bereiche im Menü „Mehr“.',punkte:['Die Bilder sind auch im Handy-Paket enthalten.']},
   {id:'0.99.490',v:'0.99.490',datum:'2026-12-21',titel:'Deine Bereiche',kurz:'Orga lädt fehlende Bereiche nach, sobald das Netz zurück ist.',punkte:['Sichtbare Schnellzugriffe erscheinen nur einmal.']},
