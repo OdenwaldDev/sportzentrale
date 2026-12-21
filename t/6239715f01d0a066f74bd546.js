@@ -1,3 +1,21 @@
+const sv40E=s=>svEsc(s==null?'':String(s));
+const sv40Key=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const sv40N=(v,d=1)=>{ if(v==null||isNaN(v))return '–'; return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('de-DE'); };
+
+/* =====================================================================
+   1. Seitenleiste
+   ===================================================================== */
+function sv40NavFade(){ const n=document.querySelector('.side .snav'); if(!n)return; n.classList.toggle('sv40-mehr',n.scrollHeight-n.scrollTop-n.clientHeight>8); }
+(function(){ const go=()=>{ const n=document.querySelector('.side .snav'); if(!n)return; n.addEventListener('scroll',sv40NavFade,{passive:true}); window.addEventListener('resize',sv40NavFade); setTimeout(sv40NavFade,600); };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go(); })();
+// Die aktive Seite immer sichtbar in der Leiste
+{ const _gt40n=goTab; goTab=function(){ const r=_gt40n.apply(this,arguments);
+  setTimeout(()=>{ try{ const b=document.querySelector('.side .snav button.active'); if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest'}); sv40NavFade(); }catch(e){} },60); return r; }; }
+
+/* =====================================================================
+   2. Aufgabensteuerung: Termine · Aufgaben · Vorstand & Ziele
+   ===================================================================== */
+SV4_HUB.steuerung={t:'Aufgabensteuerung',tabs:[['kalender','Termine'],['orga','Aufgaben'],['vorstand','Vorstand & Ziele']]};
 Object.assign(SV4_OF,{kalender:'steuerung',orga:'steuerung',vorstand:'steuerung'}); SV4_SIDEKEY.steuerung='kalender';
 SV_TBL.vorstand=['target','Vorstand & Ziele']; SV_TBL.kalender=['cal','Aufgaben'];
 Object.assign(SV_PAGES,{vorstand:['Aufgabensteuerung','Vorstand, Zuständigkeiten und unsere Ziele bis 2030'],

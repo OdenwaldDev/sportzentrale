@@ -404,33 +404,75 @@ function pzZeitDaten(d,h,jahr=false){
  const berlin=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'});
  const day=t=>!t?null:tag(t)||(Number.isFinite(Date.parse(t))?berlin.format(new Date(t)):null);
  const V=d.vertraege.filter(v=>v.art!=='spende'&&(!v.ende||v.ende>=h)&&['aktiv','unterschrieben','angebot'].includes(v.status));
- const covered=new Set(),claims=new Map(),warnings=[];let vorschau=0;
+ const covered=new Set(),claims=new Map(),warnings=[],unklar=new Set();let vorschau=0;
+ const saison=v=>tag(v.beginn)?Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07'):null;
+ const pakete=v=>{
+  if(!v.positionen?.length)return null;
+  const counts=new Map();
+  for(const p of v.positionen){
+   const n=Number(p.menge??1);
+   if(!p.key||!Number.isSafeInteger(n)||n<1)return null;
+   counts.set(p.key,(counts.get(p.key)||0)+n);
+  }
+  return [...counts].sort(([a],[b])=>a.localeCompare(b));
+ };
+ const passt=(v,z)=>{
+  const p=pakete(v),netto=Number(z.betrag_netto)*(z.planung_rabatt===10?.9:1);
+  return p?.length===1&&p[0][0]===z.stufe&&Number.isFinite(netto)&&Number.isFinite(Number(v.netto_jahr))&&
+   Math.round(Number(v.netto_jahr)*100)===Math.round(netto*100)&&
+   (z.planung_anzahl==null||p[0][1]===z.planung_anzahl)&&
+   (z.planung_saisons==null||v.saisons===z.planung_saisons)&&saison(v)===Number(z.saison);
+ };
+ const ende=v=>tag(v.ende)||(tag(v.beginn)&&Number.isInteger(v.saisons)&&v.saisons>0?
+  (saison(v)+v.saisons)+'-06-30':null);
+ const parallel=(a,b)=>a.sponsor!=null&&a.sponsor===b.sponsor&&
+  !(tag(a.beginn)&&ende(b)&&a.beginn>ende(b)||tag(b.beginn)&&ende(a)&&b.beginn>ende(a));
+ const warn=(sponsor,label,text)=>{unklar.add(sponsor);warnings.push((label||'Partner')+' · '+text)};
+ const angebote=V.filter(v=>v.status==='angebot'&&(!v.angebot_bis||v.angebot_bis>=h)&&(!day(v.erstellt_am)||day(v.erstellt_am)<=h));
  for(const z of d.zusagen||[]){
   if(!tag(z.zugesagt_am)||z.zugesagt_am>h)continue;
   const linked=V.find(v=>v.id&&v.id===z.vertrag?.id&&v.sponsor===z.sponsor);
   const same=V.filter(v=>v.sponsor===z.sponsor&&v.beginn&&+v.beginn.slice(0,4)-Number(v.beginn.slice(5,7)<'07')===+z.saison&&(v.positionen||[]).some(p=>p.key===z.stufe));
   const signed=same.filter(v=>v.status!=='angebot');
-  const v=linked&&linked.status!=='angebot'?linked:signed.length===1?signed[0]:linked;
-  if(signed.length>1&&(!linked||linked.status==='angebot')){warnings.push(z.firma+' · Zuordnung prüfen');continue}
+  if(linked&&linked.status!=='angebot'&&!signed.includes(linked))signed.push(linked);
+  const offers=angebote.filter(v=>v.sponsor===z.sponsor&&(saison(v)===Number(z.saison)||saison(v)==null));
+  const v=signed.length===1?signed[0]:linked;
+  const singleLink=signed.length===1&&signed[0]===linked&&linked.netto_jahr==null&&z.planung_anzahl==null&&z.planung_saisons==null&&saison(linked)===Number(z.saison)&&pakete(linked)?.length===1&&pakete(linked)[0][0]===z.stufe&&pakete(linked)[0][1]===1;
+  if(signed.length&&!singleLink&&(signed.length!==1||!passt(signed[0],z))){
+   for(const a of offers)covered.add(a.id);
+   warn(z.sponsor,z.firma,'Teilabschluss oder abweichende Zusage: Nur belegte Verträge zählen. Der offene Rest ist ungeklärt und wird nicht berechnet.');
+   continue;
+  }
   if(v&&v.status!=='angebot'){
    claims.set(v.id,z.zugesagt_am);
+   if(offers.some(a=>!passt(a,z)))warn(z.sponsor,z.firma,'Abweichende Angebote neben dem Abschluss bleiben bis zur Klärung außerhalb der Summe.');
   }else{
-   const tax=v?.ust_satz??d.verein?.ust_satz;
-   const matches=same.filter(a=>a.status==='angebot'&&Number(a.netto_jahr)===Number(z.betrag_netto)&&(!v||a.saisons===v.saisons)&&Number(a.ust_satz)===Number(tax));
+   // Die RPC liefert auch ältere Angebotsversionen als Verknüpfung.
+   const exact=offers.filter(a=>passt(a,z));
+   const chosen=linked?.status==='angebot'&&offers.includes(linked)&&passt(linked,z)?linked:
+    exact.length===1&&(!linked||linked.saisons===exact[0].saisons&&Number(linked.ust_satz)===Number(exact[0].ust_satz))?exact[0]:null;
+   if(chosen&&linked&&chosen!==linked)warnings.push((z.firma||'Partner')+' · Es zählt das einzige Angebot mit dem zugesagten Betrag. Bitte die alte Verknüpfung prüfen.');
+   if(offers.length&&!chosen){
+    for(const a of offers)covered.add(a.id);
+    warn(z.sponsor,z.firma,'Zusage und Angebote sind nicht eindeutig zugeordnet. Diese Zusage und die offenen Angebote werden nicht eingerechnet.');
+    continue;
+   }
+   const tax=chosen?.ust_satz??v?.ust_satz??d.verein?.ust_satz;
+   const matches=chosen?[chosen]:[];
    const times=matches.length===1?matches[0].saisons:z.planung_saisons;
    const estimate=!Number.isInteger(times)||times<1;
    // Nur eine unverbindliche Modellrechnung für offene Premium-Listenpreise.
    const rabatt=estimate&&!same.length&&!v&&z.stufe==='premium'&&Number(z.betrag_netto)>0&&Number(z.betrag_netto)%896===0;
-   const basis=!estimate&&!matches.length&&z.planung_rabatt===10?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):rabatt?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):z.betrag_netto;
+   const basis=chosen?chosen.netto_jahr:!estimate&&!matches.length&&z.planung_rabatt===10?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):rabatt?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):z.betrag_netto;
    const n=rows[0].length;
-   add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:v?.beginn,dauer:estimate?3:times},z.zugesagt_am,basis);
+   add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||v?.beginn,dauer:estimate?3:times},z.zugesagt_am,basis);
    if(estimate&&rows[0].length>n){
     const e=rows[0].pop();vorschau+=e.cents;
     warnings.push(z.firma+' · '+(z.kennung||z.stufe_text||'Zusage')+' · Vorschau für drei Jahre'+(rabatt?' mit 10 % Laufzeitnachlass auf den angenommenen Listenpreis':''));
    }
    if(!matches.length&&v&&Number(v.netto_jahr)!==Number(z.betrag_netto))warnings.push(z.firma+' · Zusage und Angebot '+v.nr+' weichen ab');
   }
-  for(const a of same)if(a.status==='angebot')covered.add(a.id);
+  for(const a of offers)covered.add(a.id);
   if(linked)covered.add(linked.id);
  }
  for(const v of V){
@@ -439,12 +481,27 @@ function pzZeitDaten(d,h,jahr=false){
    const dates=[claims.get(v.id),day(v.unterschrieben_am),day(v.gegengezeichnet_am)].filter(t=>t&&t<=h).sort();
    const t=dates[0]||tag(v.beginn);
    if(!t||t<=h)add(0,{...v,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===day(v.unterschrieben_am)?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
-  }else if(!covered.has(v.id)&&!V.some(a=>a.status!=='angebot'&&a.sponsor===v.sponsor&&a.beginn===v.beginn&&v.positionen?.some(p=>Object.hasOwn({p1896:1,premium:1,club:1,supporter:1},p.key)&&a.positionen?.some(q=>q.key===p.key)))&&(!v.angebot_bis||v.angebot_bis>=h)){
+  }else if(!covered.has(v.id)&&angebote.includes(v)){
+   const signed=V.filter(a=>a.status!=='angebot'&&parallel(a,v));
+   if(signed.length){
+    const p=pakete(v);
+    const replaced=signed.length===1&&p&&JSON.stringify(p)===JSON.stringify(pakete(signed[0]))&&
+     v.beginn===signed[0].beginn&&ende(v)!=null&&ende(v)===ende(signed[0])&&
+     v.brutto_gesamt!=null&&Number(v.brutto_gesamt)===Number(signed[0].brutto_gesamt)&&
+     v.netto_jahr!=null&&Number(v.netto_jahr)===Number(signed[0].netto_jahr)&&
+     v.ust_satz!=null&&Number(v.ust_satz)===Number(signed[0].ust_satz);
+    if(!replaced)warn(v.sponsor,v.nr,'Angebot überschneidet sich mit einem Abschluss. Ein möglicher Rest wird ohne eindeutige Zuordnung nicht eingerechnet.');
+    continue;
+   }
+   if(angebote.some(a=>a!==v&&parallel(a,v))){
+    warn(v.sponsor,v.nr,'Konkurrierende Angebote: Ohne eindeutige Auswahl wird dieses Angebot nicht eingerechnet.');
+    continue;
+   }
    const t=day(v.erstellt_am);
    add(1,{...v,gesamtBrutto:true},t&&t<=h?t:null,v.brutto_gesamt);
   }
  }
- const known=new Set(rows.flat().map(e=>e.id));
+ const known=new Set([...unklar,...rows.flat().map(e=>e.id)]);
  for(const k of pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
@@ -456,7 +513,7 @@ function pzZeitDaten(d,h,jahr=false){
   list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.nr).localeCompare(String(b.nr)));
   let sum=0;for(const e of list){sum+=e.cents;e.sum=sum}
  }
- return {rows,missing,start,warnings,vorschau};
+ return {rows,missing,start,warnings,vorschau,unklar:[...unklar]};
 }
 function pzLetzteKontakte(d,h){
  const result=new Map();
@@ -466,9 +523,9 @@ function pzLetzteKontakte(d,h){
  }
  return result;
 }
-function pzBandenModell(S,d,h,offers=[]){
+function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h);
- const open=new Set(offers.map(e=>e.id)),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
+ const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
  const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!v.ende||v.ende>=h))].map(v=>v.sponsor));
  const pool=new Map();
  if(h<'2026-11-13'||!Array.isArray(d.zusagen)||Number(d.verein?.ust_satz)!==19)return [];
@@ -489,7 +546,7 @@ function pzZeitStart(root,d,S,h){
 
  const totals=rows.map(l=>l.at(-1)?.sum||0),base=rows.map(l=>l.filter(e=>e.base).at(-1)?.sum||0);
  const step=2500000,goal=(Math.floor(totals[0]/step)+1)*step,delta=goal-totals[0];
- const pool=pzBandenModell(S,d,h,rows[1]),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.reduce((a,f)=>a+f.club,0);
+ const pool=pzBandenModell(S,d,h,rows[1],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.reduce((a,f)=>a+f.club,0);
  const ceiling=Math.max(goal,Math.ceil(Math.max(totals[1],club,alt)/step)*step);
  const first=rows.flat().filter(e=>!e.base).map(e=>e.date).sort()[0]||start;
  const from=rows.flat().some(e=>e.base)?Date.parse(start):Math.max(Date.parse(start),Date.parse(first)-86400000),span=Math.max(86400000,Date.parse(h)-from);
@@ -555,7 +612,7 @@ function pzZeitStart(root,d,S,h){
  <div class="pzFokus" aria-live="polite"></div><div class="pzTagListe"></div>
  <div class="pzSplit"><span>Vor Saisonstart <b>${eur(base[0])}</b></span><span>Seit Saisonstart <b>${eur(totals[0]-base[0])}</b></span></div>`:'<p>Keine passenden Belege im geladenen Zeitraum.</p>'}
  ${data.vorschau?`<p class="pzPrognose">Vorschau für drei Jahre · Premium zum Listenpreis mit 10 % Nachlass <b>${eur(totals[0]+data.vorschau)}</b> · ${eur((Math.floor((totals[0]+data.vorschau)/step)+1)*step-totals[0]-data.vorschau)} bis zur nächsten Stufe</p>`:''}
- <details><summary>Wie wird das berechnet?</summary><p>Die durchgezogene Linie zählt dokumentierte Zusagen und unterschriebene Verträge, auch mit späterem Beginn. Je Abschluss zählt das früheste belegte Zusage- oder Unterschriftsdatum, ersatzweise der Beginn. Der Vertragswert ersetzt die Zusage. Die gestrichelte zeigt separat noch gültige Angebote nach Erstellung, auch ohne Versandnachweis. Alternativen können sich überschneiden. Frühere Vorgänge sind am Saisonstart gebündelt. Vertragsbrutto über die gesamte Laufzeit inklusive Einmalbeträgen. Bei Zusagen ohne Vertrag gilt der Jahresbetrag mit der Dauer des passenden Angebots und Umsatzsteuer. Bei hinterlegten Planwerten gelten die vereinbarte Laufzeit und der Nachlass. Offene Laufzeiten nur in der Vorschau. Ohne Spenden. Anzeige in vollen Euro. Nur Zusagen und Abschlüsse zählen für die 25.000-€-Schritte. Angebote derselben Firma für dieselbe zugesagte Stufe und Saison bleiben außen vor.</p></details>`;
+ <details><summary>Wie wird das berechnet?</summary><p>Die durchgezogene Linie zählt dokumentierte Zusagen und unterschriebene Verträge, auch mit späterem Beginn. Je Abschluss zählt das früheste belegte Zusage- oder Unterschriftsdatum, ersatzweise der Beginn. Der Vertragswert ersetzt die Zusage. Die gestrichelte zeigt separat noch gültige Angebote nach Erstellung, auch ohne Versandnachweis. Konkurrierende Angebote werden ohne eindeutige Auswahl nicht addiert. Bei Teilabschlüssen zählen nur die belegten Vertragswerte; ungeklärte Restbeträge bleiben mit Hinweis außerhalb der Summe. Frühere Vorgänge sind am Saisonstart gebündelt. Vertragsbrutto über die gesamte Laufzeit inklusive Einmalbeträgen. Bei Zusagen ohne Vertrag gilt der Jahresbetrag mit der Dauer des passenden Angebots und Umsatzsteuer. Bei hinterlegten Planwerten gelten die vereinbarte Laufzeit und der Nachlass. Offene Laufzeiten nur in der Vorschau. Ohne Spenden. Anzeige in vollen Euro. Nur Zusagen und Abschlüsse zählen für die 25.000-€-Schritte. Angebote derselben Firma für dieselbe zugesagte Stufe und Saison bleiben außen vor.</p></details>`;
  for(const hint of data.warnings){const line=document.createElement('small');line.textContent=hint;root.append(line)}
  if(!all.length&&!pool.length)return;
  const plot=root.querySelector('.pzPlot'),tip=plot.querySelector('output'),dot=plot.querySelector('u');

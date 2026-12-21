@@ -462,11 +462,31 @@ function s83Form(i,abfrage=false){
     F.dataset.speichert='1';F.inert=true;b.disabled=true;b.textContent='Wird gespeichert …';
     let eid;
     try{
-      const result=await SVB.sb.rpc('termin_speichern',{p});
+      const result=await SVB.sb.rpc(i?'termin_speichern':'mannschaft_termin_neu',{p});
       if(result.error)throw result.error;
       eid=result.data;
     }catch(error){
       F.inert=false;delete F.dataset.speichert;sicher.hidden=true;anzeigen();
+      if(!i&&error?.code==='P0450'){
+        warn('Ein Termin mit diesem Titel, Datum und dieser Art ist schon vorhanden. Es wurde nichts geändert.');
+        const edit=document.createElement('button');
+        edit.type='button';edit.className='btn ghost';edit.textContent='Vorhandenen Termin bearbeiten';
+        edit.onclick=async()=>{
+          edit.disabled=true;
+          try{
+            const ausserhalb=KAL.von&&KAL.bis&&(d<KAL.von||d>KAL.bis);
+            await Promise.all([kalLoad(ausserhalb?d:KAL.von,ausserhalb?d:KAL.bis,true),kbLoad(true)]);
+            if(!edit.isConnected||F.inert)return;
+            const alt=!KAL.err&&s83Event(error.details);
+            if(!alt||!alt.ed||!alt.sicht?.some(s=>s==='team:h1'||s==='team:h2')){
+              warn('Öffne den vorhandenen Termin im Kalender oder frage die zuständige Person.');return;
+            }
+            s83Form(alt);
+          }catch{if(edit.isConnected)warn('Der Termin konnte nicht geladen werden. Bitte öffne ihn im Kalender.');}
+        };
+        $('#s83Fehler').append(edit);
+        return;
+      }
       warn(error?.code==='42501'?'Du hast für diese Auswahl kein Terminrecht.':svFehlerText(error));
       return;
     }

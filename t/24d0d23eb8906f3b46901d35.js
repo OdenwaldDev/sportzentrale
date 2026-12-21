@@ -1162,6 +1162,7 @@ const P696 = (() => {
         if(sub)sub.addEventListener('close',render,{once:true});else render();
       },Math.min(Math.max(1,grenze-jetzt+1),2147483647));
     }
+    if(tab==='admin'&&d?.admin&&!offline)winterProbe(dlg.querySelector('.wrDemo'));
     const uhrMenue=dlg.querySelector('[data-uhr-menue]');
     if(offeneUhr&&offeneUhr===uhrMenue?.dataset.uhrMenue)uhrMenue.open=true;
     dlg.querySelector('.p696-body').scrollTop=scroll;
@@ -1788,9 +1789,56 @@ const P696 = (() => {
       (d.jugendschutz?section('Deine Kilometerboxen','<p>Deine Boxen enthalten feste Items. In der ersten Kilometerbox steckt Extra Mile.</p>'):section('Boxen nach deinem Geschmack',check('zufall','Zufällige Inhalte einschalten',locker.option?.zufall)+'<p>Standardmäßig bekommst du feste Items. In deiner ersten Kilometerbox steckt dann Extra Mile.</p>'+action('option','Auswahl speichern')+
         '<details><summary>Chancen für Bronze, Silber und Gold</summary>'+Object.entries(locker.chancen||{}).map(([k,v])=>'<p>'+esc(({neutral:'Neue und kleine Gruppen',vorn:'Führungsgruppe',mitte:'Mittelfeld',aufholen:'Unteres Viertel'})[k])+' · '+v.map(n=>n+' %').join(' / ')+'</p>').join('')+'</details>'));
   }
+  // Ausschließlich lokale Vorschau. Keine Übernahme von Mitgliedern oder Trainingsdaten.
+  function winterProbe(host){
+    if(!host||host.dataset.ready)return;
+    host.dataset.ready='1';
+    const tabs=['Start','Einheit','Pack','Squad','Karten'];
+    const marks=['rocket','magnet','captain','shield','bolt','sun','pass','newyear','key','hero','trophy'];
+    const squad=['Nord','Ost','Süd','West'];
+    const state={page:0,opened:false,used:false,other:false};
+    const button=(to,text,active=false)=>'<button type="button" data-winter="'+to+'" aria-pressed="'+active+'">'+text+'</button>';
+    function paint(focus){
+      const {page,opened,used,other}=state;
+      const pack=opened?'<div class="wrPrize">'+emblem('trophy','Gold')+'<strong>+400</strong>Gold</div><p>Eine Sonderkarte für deinen Squad.</p>'+button(4,'Karte ansehen'):
+        '<div class="wrPrize">'+emblem('box','Gold')+'<strong>Gold-Pack</strong>10,2 km · 47:10 min</div>'+button('open','Pack öffnen');
+      const pages=[
+        '<div class="wrTop">'+emblem('flag','Gold')+'<small>28.12. bis 24.01. · Woche 2 von 4</small><strong>'+(opened?'2.740':'2.340')+'</strong>Gold</div><p>Gemeinsam zum Ziel</p><progress value="357" max="696" aria-label="357 von 696 Kilometern"></progress><p>357 von 696 km</p>'+button(1,opened?'Einheit ansehen':'Einheit eintragen'),
+        '<h3>Deine Einheit</h3><div class="wrChoice">'+button('run','Lauf',!other)+button('other','Anderer Sport',other)+'</div>'+(other?'<p>Ab 30 Minuten zählt auch anderer Sport. Die Packstufe ist noch offen.</p>':'<div class="wrResult">'+emblem('shoe')+'<strong>10,2 km</strong><br>47:10 min · 4:37 min/km</div><p>In der Runde sind Aufzeichnung, Uhr, Laufband und Screenshot vorgesehen.</p>'+button(2,opened?'Ergebnis ansehen':'Zum Gold-Pack')),
+        pack,
+        '<h3>Dein Squad</h3><div class="wrGrid">'+squad.map((name,i)=>'<div>'+emblem(i===0&&used?'rocket':['shoe','bolt','shield','flag'][i])+'<b>'+name+'</b><small>'+(i===0&&used?'Karte aktiv':'Platz '+(i+1))+'</small></div>').join('')+'</div><p>Vier Plätze. Du kannst eine gewonnene Karte im Squad einsetzen.</p>'+button(4,'Zu den Karten'),
+        '<h3>Sonderkarten · '+(opened?1:0)+'/11</h3><div class="wrCards">'+marks.map((m,i)=>'<span class="'+(!i&&opened?'wrWon':'')+'">'+emblem(!i&&opened?m:'lock')+'</span>').join('')+'</div>'+(opened?used?'<p>Die Karte ist auf Platz 1 aktiv.</p>'+button(3,'Squad ansehen'):button('use','Auf Platz 1 einsetzen'):button(2,'Zum Beispielpack'))
+      ];
+      host.innerHTML='<small>Vorschau · Beispieldaten</small><nav aria-label="Winterrunde">'+tabs.map((t,i)=>button(i,t,i===page)).join('')+'</nav><div class="wrStage" tabindex="-1" aria-live="polite">'+pages[page]+'</div><footer>Nur in dieser Vorschau. Keine Wertung.'+button('reset','Zurücksetzen')+'</footer>';
+      if(focus)host.querySelector('.wrStage').focus({preventScroll:true});
+    }
+    host.onclick=e=>{
+      const b=e.target.closest('[data-winter]');if(!b||!host.contains(b))return;
+      const v=b.dataset.winter;
+      if(v==='reset')Object.assign(state,{page:0,opened:false,used:false,other:false});
+      else if(v==='open')state.opened=true;
+      else if(v==='use'&&state.opened){state.used=true;state.page=3}
+      else if(v==='other'||v==='run')state.other=v==='other';
+      else if(/^[0-4]$/.test(v))state.page=Number(v);
+      else return;
+      paint(true);
+    };
+    let start;
+    host.onpointerdown=e=>{start=e.isPrimary&&e.pointerType==='touch'&&e.target.closest('.wrStage')&&!e.target.closest('button')?[e.clientX,e.clientY]:null};
+    host.onpointercancel=()=>{start=null};
+    host.onpointerup=e=>{
+      if(!start||!e.isPrimary)return;
+      const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
+      if(Math.abs(dx)<48||Math.abs(dx)<2*Math.abs(dy))return;
+      const next=state.page-Math.sign(dx);
+      if(next>=0&&next<tabs.length){state.page=next;paint(true)}
+    };
+    paint(false);
+  }
   function management(){
     if(!admin)return '<p>Vereinsverwaltung wird geladen.</p>';
     const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+action('spieleransicht','Mannschaftsfeed ansehen')+
+      '<details class="p696-block"><summary>Winterrunde · Vorschau</summary><div class="wrDemo"></div></details>'+
       section('Zeitraum und Ziel',field('Name','name',k.name)+field('Start, lokale Zeit','start',local(k.start_am),'datetime-local')+
       field('Ende, lokale Zeit','ende',local(k.ende),'datetime-local')+field(winter?'Festes Startziel in km':'Teamziel in km','ziel',k.ziel/1000,'number',winter?'readonly':'step="0.1"')+
       select('Mannschaften','team',[['beide','Erste und Zweite'],['1','Erste'],['2','Zweite']],k.teams.length>1?'beide':k.teams[0])+

@@ -1,3 +1,6 @@
+  {id:'0.99.125',v:'0.99.125',datum:'2026-11-21',titel:'Ärmelpartner für Trainingsanzüge',kurz:'Im Partnerflow könnt ihr Trainingsanzüge ansehen und einen freien Ärmel je Mannschaft auswählen.',
+   punkte:[{ic:'i',t:'Linker und rechter Ärmel getrennt',d:'Auf dem Schwarzen Brett stehen nur freie Anzugärmel zur Auswahl. Die Vorschau zeigt das eigene Logo in Schwarz auf dem weißen Ärmeleinsatz. Mannschaft und Seite bleiben beim Teilen erhalten.',r:'team'},{ic:'i',t:'Belegung der Trainingsanzüge',d:'Im Trikot-Creator siehst du die bisherigen Partner links, offene rechte Ärmel und angefragte Plätze. Die B-Jugend steht erst ab 2029 zur Verfügung. Die Preise gelten einmalig; Bekleidung wird getrennt abgerechnet.',r:'admin'}]},
+  {id:'0.99.124',v:'0.99.124',datum:'2026-11-21',titel:'Große Logos auf den Banden',kurz:'Wortlogos stehen groß für sich. BB hat zwei getrennt bearbeitbare Bandenmotive.',punkte:[{ic:'i',t:'Eine klare Marke',d:'Steht der Firmenname schon im Logo, kommt kein zweiter Schriftzug dazu. Nur bei einem reinen Bildzeichen lässt sich der Name ergänzen. Internetadressen, Telefon und weitere Kontaktzeilen bleiben von der Bande herunter.',r:'admin'},{ic:'i',t:'Zwei Motive für BB',d:'Event links, das Original-BB mittig und Kreativ rechts. Daneben steht Mörlens mit seinem Originalschriftzug und Restobar & Patisserie. Beide Motive sind im persönlichen Flow auswählbar und getrennt gespeichert.',r:'admin'},{ic:'i',t:'Bestehende Entwürfe nachvollziehbar korrigiert',d:'Die Korrektur erhält Originaldateien, Druckeinstellungen und frühere Fassungen. Bearbeitung und Druckfreigabe bleiben getrennte Schritte.',r:'admin'}]},
   {id:'0.99.123',v:'0.99.123',datum:'2026-11-21',titel:'Passende Skills, besonderes Gold',kurz:'22 Skills mit eigenen Torwartfähigkeiten und klaren Qualitätsstufen.',punkte:[{ic:'i',t:'Skills passend zur Position',d:'Torhüter haben sieben eigene Spezialskills. Feldspieler bekommen unter anderem Freistoßspezialist, Torjäger, Kopfballungeheuer und Dribbelkünstler. Die hinterlegte Position wird bei jeder Freischaltung geprüft.'},{ic:'i',t:'Gold bleibt eine Ausnahme',d:'Eine Belegschwelle öffnet nur die Prüfung. Lukas bestätigt die Qualität für Bronze, Silber oder Gold. Gold braucht zusätzlich eine begründete außergewöhnliche Fähigkeit. Die drei Stufen behalten dasselbe Bildmotiv.'}]},
   {id:'0.99.122',v:'0.99.122',datum:'2026-11-21',titel:'Deine Skills und nächsten Ziele',kurz:'15 besondere Skills in Bronze, Silber und Gold. Lukas entscheidet über die Freischaltung.',punkte:[{ic:'i',t:'Schwelle erreicht, Lukas entscheidet',d:'Jaguar, Kopfballmonster, Kraftpaket und weitere Positionsskills zeigen klare Ziele. Geprüfte Werte oder dokumentierte Spielszenen ergeben Vorschläge. Nur Lukas bestätigt mit Ja oder Nein und kann Skills auch zum Start manuell vergeben.'},{ic:'i',t:'Medaillen mit eigenem Charakter',d:'Matte Vereinsmedaillen und gravierte Bildmotive. Dauerhafte Skills haben drei Stufen; Spiel-, Monats-, Jahres- und Meilensteinmedaillen bleiben eine getrennte Vorschau. Deine Spielerwertung wird dadurch nicht künstlich erhöht.'}]},
   {id:'0.99.121',v:'0.99.121',datum:'2026-11-21',titel:'Leistung und Vereinsheft',kurz:'Geprüfte Spielwerte für eure Mannschaft und ein Redaktionspostfach für den Doppelpass.',punkte:[{ic:'i',t:'Leistung im Spielerkonto',d:'Veo-Spielwerte mit Aufnahmequelle erfassen, prüfen und nach Mannschaft vergleichen. Ohne geprüfte Messwerte bleibt die Rangliste leer. Das bestehende Spielerrating bleibt unverändert.'},{ic:'i',t:'Doppelpass redaktionell gestalten',d:'Neues wählbares Cover mit echter Fotografie und klarer Schrift. Quellenbelegte Artikelentwürfe lassen sich im Redaktionspostfach prüfen und auf freie Heftseiten übernehmen.',r:'admin'}]},
@@ -1481,21 +1484,3 @@ SVZ_ART.update=['📲','Update'];
    8. Wissen: Datenquellen und Abgleich, MScore vollständig erklärt, doppelte Spieler zusammenführen
    ===================================================================== */
 const SV40={hist:new Map(),histBusy:new Set(),dup:null,dupBusy:false};
-const sv40E=s=>svEsc(s==null?'':String(s));
-const sv40Key=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-const sv40N=(v,d=1)=>{ if(v==null||isNaN(v))return '–'; return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('de-DE'); };
-
-/* =====================================================================
-   1. Seitenleiste
-   ===================================================================== */
-function sv40NavFade(){ const n=document.querySelector('.side .snav'); if(!n)return; n.classList.toggle('sv40-mehr',n.scrollHeight-n.scrollTop-n.clientHeight>8); }
-(function(){ const go=()=>{ const n=document.querySelector('.side .snav'); if(!n)return; n.addEventListener('scroll',sv40NavFade,{passive:true}); window.addEventListener('resize',sv40NavFade); setTimeout(sv40NavFade,600); };
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go(); })();
-// Die aktive Seite immer sichtbar in der Leiste
-{ const _gt40n=goTab; goTab=function(){ const r=_gt40n.apply(this,arguments);
-  setTimeout(()=>{ try{ const b=document.querySelector('.side .snav button.active'); if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest'}); sv40NavFade(); }catch(e){} },60); return r; }; }
-
-/* =====================================================================
-   2. Aufgabensteuerung: Termine · Aufgaben · Vorstand & Ziele
-   ===================================================================== */
-SV4_HUB.steuerung={t:'Aufgabensteuerung',tabs:[['kalender','Termine'],['orga','Aufgaben'],['vorstand','Vorstand & Ziele']]};
