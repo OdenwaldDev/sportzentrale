@@ -358,6 +358,19 @@ function hzErholung(series,index,when,mode,evidence){
  return [less&&more?'Weniger Schlaf, höherer Ruhepuls':less?'Kürzere Nacht':more?'Höherer Ruhepuls':'Dein Vergleich',
   text+(today?' Der heutige Ruhepuls ist vorläufig. '+(less||more?'Fühlst du dich müde, plane es heute ruhiger.':'Entscheide nach deinem Körpergefühl.'):'')];
 }
+function hzPulspunkt(data,now){
+ const bpm=data?.sampleBpm,time=data?.sampleTime;
+ if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
+    !Number.isInteger(bpm)||bpm<1||bpm>300)return null;
+ const box=document.createElement('p');
+ box.className='hz-pulspunkt';
+ const stamp=new Date(time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const value=document.createElement('b');
+ value.textContent=bpm+' bpm';
+ box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · Health Connect'));
+ return box;
+}
+
 function hzVorschau(home,hello,kind){
   const u=typeof SVU!=='undefined'&&SVU;
   const old=hello.querySelector('.hz-super');

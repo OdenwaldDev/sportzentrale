@@ -1,3 +1,4 @@
+  {id:'0.99.133',v:'0.99.133',datum:'2026-11-22',titel:'Spieldaten direkt abrufen',kurz:'Ergebnis, Torschützen und Aufstellung für das ausgewählte Spiel nachladen.',punkte:[{ic:'i',t:'Ein Knopf direkt am Spiel',d:'Mit „Ergebnis abrufen“ oder „Aufstellung abrufen“ fragst du FUSSBALL.DE direkt ab. Bestätigte Angaben erscheinen in den bestehenden Motiven. Ein Endstand kann schon vorliegen, während der Torverlauf noch fehlt.',r:'team'},{ic:'i',t:'Deine Änderungen bleiben erhalten',d:'Eigene Texte, Tore und Aufstellungen werden durch den Abruf nicht ersetzt. Eine abweichende Quelle wird angezeigt. Fehlende Namen und noch nicht freigegebene Daten bleiben erkennbar.',r:'team'}]},
   {id:'0.99.132',v:'0.99.132',datum:'2026-11-22',titel:'Die Geschichte zum Spiel',kurz:'Ankündigungen greifen die Form und frühere Duelle auf. Deinen Blick aufs Spiel kannst du ergänzen.',punkte:[{ic:'i',t:'Rückblick aus den Ergebnissen',d:'Das Spieltagsstudio ergänzt passende Ligaergebnisse, etwa eine Siegesserie oder das Hinspiel. Unter „Grundlage ansehen“ stehen die verwendeten Ergebnisse. Fehlen Resultate, wird daraus keine Serie gemacht.',r:'team'},{ic:'i',t:'Platz für deine Einschätzung',d:'Ergänze einen eigenen Absatz zum Spielverlauf. Für die Story entsteht eine kurze Zeile. Den automatischen Rückblick kannst du abschalten; bereits bearbeitete Texte bleiben erhalten.',r:'team'}]},
   {id:'0.99.131',v:'0.99.131',datum:'2026-11-22',titel:'Die Spieltagstexte sind zurück',kurz:'Einladungen zum Kopieren und der Spielort direkt auf jedem Ankündigungsmotiv.',punkte:[{ic:'i',t:'Texte für eure Gruppen und Storys',d:'Die früheren motivierenden Einladungen stehen wieder direkt beim Spiel. Wähle ausführlich, kurz oder anfeuernd und kopiere den passenden Text für Beitrag, WhatsApp oder Story. Eigene Änderungen bleiben bearbeitbar.',r:'team'},{ic:'i',t:'Spielort im Banner, Beitrag und in der Story',d:'Der vorhandene Spielort wird übernommen. Wenn du ihn im Formular änderst, erscheint er direkt im Bild und in den vorbelegten Texten. Ohne Spielort fragt das Studio vor der Freigabe nach.',r:'team'}]},
   {id:'0.99.130',v:'0.99.130',datum:'2026-11-22',titel:'Fotoausschnitt im Querbanner',kurz:'Das Foto füllt das ganze Banner. Du bestimmst den sichtbaren Ausschnitt.',punkte:[{ic:'i',t:'Foto direkt verschieben',d:'Im WhatsApp-Banner kannst du das Hintergrundfoto nach oben oder unten ziehen. Höhenregler, Zoom und Zurücksetzen helfen beim Ausrichten. Der gespeicherte Ausschnitt gilt auch für die heruntergeladene Datei.',r:'team'}]},
@@ -1513,14 +1514,3 @@ SVZ_ART.update=['📲','Update'];
   let M=null; try{ const {data,error}=await SVB.sb.from('meldungen').select('id,art,gelesen_at').in('id',ids); if(!error)M=data||[]; }catch(e){}
   if(SVU?.id!==owner||window.__svbcOut)return;
   if(M&&M.length&&M.every(m=>m.art==='update')){
-    const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
-    if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(!r?.error&&SVU?.id===owner){window.dispatchEvent(new Event('sv-news-read'));svBadges()} }catch(e){} }
-    if(SVU?.id!==owner||window.__svbcOut)return;
-    try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){}
-    window.__spShown=true; _spOffen=true; spHistory();
-    try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}
-    return;
-  }
-  const r=await _mz39.apply(this,arguments);
-  document.querySelectorAll('#modal [data-svzneu]').forEach(b=>b.onclick=()=>{ closeOverlay(); setTimeout(()=>spHistory(),60); });
-  return r; }; }

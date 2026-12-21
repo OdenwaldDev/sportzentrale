@@ -820,7 +820,7 @@ function hzLeereWocheBestaetigt(missing){
   },30000);
   cancel=()=>clearTimeout(waiting);
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(single?{daily:true}:{})}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&os==='android'?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
    const zero=key==='distance'||key==='energy';
@@ -851,9 +851,14 @@ function hzLeereWocheBestaetigt(missing){
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
    const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
+   const sample=key==='pulse'&&os==='android'?hzPulspunkt(data,+now):null;
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
+    if(sample){
+     if(new Date(data.sampleTime).toDateString()===end.toDateString())out.insertBefore(sample,chart);
+     else sample.remove();
+    }
     const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
     const pending=sleep&&i===6&&now.getHours()<12;
     out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':key==='weight'&&i===latest?' · Letzter Messwert':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
