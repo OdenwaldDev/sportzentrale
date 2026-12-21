@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.491',v:'0.99.491',datum:'2026-12-21',titel:'Mehr im Blick',kurz:'Eigene Bilder für die Bereiche im Menü „Mehr“.',punkte:['Die Bilder sind auch im Handy-Paket enthalten.']},
   {id:'0.99.490',v:'0.99.490',datum:'2026-12-21',titel:'Deine Bereiche',kurz:'Orga lädt fehlende Bereiche nach, sobald das Netz zurück ist.',punkte:['Sichtbare Schnellzugriffe erscheinen nur einmal.']},
   {id:'0.99.489',v:'0.99.489',datum:'2026-12-20',titel:'Team auf einen Blick',kurz:'Die untere Leiste zeigt jetzt kurz „Team“.',punkte:['Vor jedem Update wird die Paketgröße geprüft.']},
   {id:'0.99.488',v:'0.99.488',datum:'2026-12-20',titel:'Deine Orga',kurz:'Eigene Motive für die Schnellzugriffe.',punkte:['Das Handy-Update ist kleiner. Die Wappen behalten ihre Auflösung.']},
