@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.525',v:'0.99.525',datum:'2026-12-21',titel:'Reichweite im Monatsbericht',kurz:'Die Auswertung zeigt, wie viele Konten einen Bereich genutzt haben.',punkte:[{r:'admin',t:'Nur die freiwillige Teilnahme hat eine Prozentanzeige. Für einzelne Bereiche fehlen historische Zugriffsrechte.'}]},
   {id:'0.99.524',v:'0.99.524',datum:'2026-12-21',titel:'Drive erneut öffnen',kurz:'Der Zugang bleibt auch bei Verbindungsproblemen unter „Mehr“ sichtbar.',punkte:[{r:'team',t:'Wenn der Ordnerabgleich aussteht, siehst du einen Hinweis und kannst direkt erneut prüfen.'}]},
   {id:'0.99.523',v:'0.99.523',datum:'2026-12-21',titel:'Deine Ordner unter Mehr',kurz:'Unter „Mehr“ findest du deine freigegebenen Drive-Ordner.',punkte:[{r:'team',t:'Bestätige deine Google-Adresse. Dann kannst du nach Ordnern und Bereichen suchen.'},{r:'team',t:'Mit „Alle Bereiche“ oder Escape kommst du zurück zum gewählten Bereich.'}]},
   {id:'0.99.522',v:'0.99.522',datum:'2026-12-21',titel:'Partnerpotenzial',kurz:'Das Club-Modell rechnet mit dem hinterlegten Preis.',punkte:[{r:'team',t:'Bei mehreren Kontakten an einem Tag zählt für das Potenzial der zuletzt erfasste Stand.'}]},
