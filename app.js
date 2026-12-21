@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.533', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.534', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19821,6 +19821,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.534',v:'0.99.534',datum:'2026-12-21',titel:'Gemeinsame Teamtermine',kurz:'Termin und Rückmeldungen beider Teams werden zusammen gespeichert.',punkte:[{r:'alle',t:'Scheitert eine Änderung, bleiben beide Mannschaften auf dem bisherigen Stand.'}]},
   {id:'0.99.533',v:'0.99.533',datum:'2026-12-21',titel:'Antwortfristen bei Teamterminen',kurz:'Beim Bearbeiten siehst du die bereits gesetzten Fristen.',punkte:[{r:'alle',t:'Unterschiedliche Fristen beider Mannschaften bleiben erhalten, bis du sie änderst oder entfernst.'}]},
   {id:'0.99.532',v:'0.99.532',datum:'2026-12-21',titel:'Partnerplätze',kurz:'Die Platzübersicht zählt auch Verträge ohne Preis.',punkte:[{r:'admin',t:'Angebote bleiben separat. Fehlende Beträge verändern die Geldsummen nicht.'}]},
   {id:'0.99.531',v:'0.99.531',datum:'2026-12-21',titel:'Deine Nutzungsstatistik',kurz:'Unter Mein Konto siehst du direkt, wer deine Angaben sehen kann.',punkte:[{r:'alle',t:'Die Teilnahme ist freiwillig. Für Jugendkonten bleibt sie ausgeschaltet.'}]},
@@ -34827,20 +34828,6 @@ function s83Detail(id){
     closeOverlay(); kToast('Veranstaltung gelöscht'); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
-async function s83PollsAnlegen(i, teams, frist, push, kader){
-  const rows=[];
-  for(const t of teams){
-    if(!kader.has(t))continue;
-    const K=kader.get(t);
-    if(!K?.length||K.length>80)return false;
-    rows.push({titel:String(i.t||'Veranstaltung').slice(0,120),art:'event',datum:i.d,zeit:i.z?String(i.z).slice(0,5):null,
-      ort:i.ort||null,notiz:i.info?String(i.info).slice(0,500):null,frist:frist||null,teilnehmer:K,team:t,event_id:i.id,termin_push:push});
-  }
-  if(!rows.length)return true;
-  const {error}=await SVB.sb.from('polls').insert(rows);
-  if(error)throw error;
-  return true;
-}
 function s83Form(i,abfrage=false){
   if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler)){
     svModal(`<section class="kb-retry"><h2>Rückmeldungen</h2><p role="status">Bitte lade die Abstimmungen vor dem Bearbeiten vollständig.</p><button class="btn" type="button" id="s83NeuLaden">Neu laden</button></section>`);
@@ -34856,6 +34843,10 @@ function s83Form(i,abfrage=false){
   }
   const stand=t=>i?s83Poll(i.id,t)?.id:null;
   const vorher=['1','2'].map(stand);
+  const snapshot=Object.fromEntries(['1','2'].map(t=>{
+    const q=i?s83Poll(i.id,t):null;
+    return [t,q?{id:q.id,stand:q.updated_at||null,frist:q.frist||null}:null];
+  }));
   const fristen=()=>['1','2'].map(t=>i?s83Poll(i.id,t)?.frist||null:null);
   const original=fristen();
   const vorhanden=original.filter((_,idx)=>vorher[idx]);
@@ -34978,16 +34969,23 @@ function s83Form(i,abfrage=false){
       b.focus();
       return;
     }
-    const bestand=new Map(i?['1','2'].map(t=>[t,s83Poll(i.id,t)]):[]);
-    const push=$('#s83Push').checked;
+    const push=$('#s83Push').checked,rsvp=$('#s83R').checked;
+    const optionen={abfrage:rsvp,senden:push,vorher:snapshot,loeschen:weg,
+      frist,fristAendern:entfernen||fr!==startFrist,kader:Object.fromEntries(kader)};
     F.dataset.speichert='1';F.inert=true;b.disabled=true;b.textContent='Wird gespeichert …';
-    let eid;
+    let hinweise;
     try{
-      const result=await SVB.sb.rpc(i?'termin_speichern':'mannschaft_termin_neu',{p});
+      const result=await SVB.sb.rpc('teamtermin_sichern',{p,optionen});
       if(result.error)throw result.error;
-      eid=result.data;
+      if(!result.data?.id)throw Error('Keine Bestätigung erhalten');
+      hinweise=result.data.hinweise;
     }catch(error){
       F.inert=false;delete F.dataset.speichert;sicher.hidden=true;anzeigen();
+      if(error?.code==='P0460'){
+        warn('Die Rückmeldungen oder die Antwortfrist haben sich geändert. Bitte öffne den Termin erneut.');
+        await Promise.allSettled([kalLoad(null,null,true),kbLoad(true)]);
+        return;
+      }
       if(!i&&error?.code==='P0450'){
         warn('Ein Termin mit diesem Titel, Datum und dieser Art ist schon vorhanden. Es wurde nichts geändert.');
         const edit=document.createElement('button');
@@ -35011,36 +35009,8 @@ function s83Form(i,abfrage=false){
       warn(error?.code==='42501'?'Du hast für diese Auswahl kein Terminrecht.':svFehlerText(error));
       return;
     }
-    const ev2 = { id:eid || (i && i.id), t:p.titel, d, z:p.zeit, ort:p.ort, info:p.info }, rsvp = $('#s83R').checked;
-    let fehler = null; const pruef = r => { if(r && r.error && !fehler) fehler = r.error; };
-    try{
-      if(i){ // Abstimmungen am Termin mitziehen; wegfallende Mannschaft oder abgeschaltete Zusagen nur nach Rückfrage löschen
-        for(const t of ['1', '2']){ const q = bestand.get(t); if(!q) continue;
-          if(!st.teams.has(t) || !rsvp){
-            pruef(await SVB.sb.from('polls').delete().eq('id', q.id));
-            continue; }
-          const patch = { termin_push:push, titel:ev2.t.slice(0, 120), datum:d, zeit:ev2.z || null, ort:ev2.ort || null, notiz:ev2.info ? ev2.info.slice(0, 500) : null }; if(entfernen||fr!==startFrist) patch.frist = frist;
-          let query=SVB.sb.from('polls').update(patch).eq('id',q.id);
-          if('frist' in patch){
-            const alt=original[Number(t)-1];
-            query=alt?query.eq('frist',alt):query.is('frist',null);
-            const result=await query.select('id');
-            pruef(result);
-            if(!result.error&&result.data?.length!==1)fehler={message:'Antwortfrist geändert oder Zugriff fehlt. Bitte lade den Termin neu.'};
-          }else pruef(await query);
-          if(fehler)break;
-        } }
-      if(!fehler && rsvp && ev2.id && !await s83PollsAnlegen(ev2, teams, frist, push, kader)) fehler = fehler || { message:'Zu- und Absagen konnten nicht angelegt werden' };
-    }catch(e){ fehler = fehler || e; }
-    if(fehler){ if(F.isConnected)closeOverlay(); kToast('Termin gespeichert, aber die Zu- und Absagen nicht: ' + svFehlerText(fehler)); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); return; }
     let meldung=i?'Änderungen gespeichert':'Veranstaltung angelegt';
-    if(push&&!rsvp){
-      try{
-        const r=await SVB.sb.rpc('termin_hinweis',{p_id:ev2.id});
-        if(r.error)throw r.error;
-        meldung+=r.data?' · Push vorgemerkt':' · Keine neuen Empfänger';
-      }catch{meldung+=' · Push konnte nicht vorgemerkt werden';}
-    }
+    if(push&&!rsvp)meldung+=hinweise?' · Push vorgemerkt':' · Keine neuen Empfänger';
     if(F.isConnected)closeOverlay(); kToast(meldung);
     await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
 

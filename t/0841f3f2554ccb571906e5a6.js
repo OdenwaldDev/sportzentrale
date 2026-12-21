@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.534',v:'0.99.534',datum:'2026-12-21',titel:'Gemeinsame Teamtermine',kurz:'Termin und Rückmeldungen beider Teams werden zusammen gespeichert.',punkte:[{r:'alle',t:'Scheitert eine Änderung, bleiben beide Mannschaften auf dem bisherigen Stand.'}]},
   {id:'0.99.533',v:'0.99.533',datum:'2026-12-21',titel:'Antwortfristen bei Teamterminen',kurz:'Beim Bearbeiten siehst du die bereits gesetzten Fristen.',punkte:[{r:'alle',t:'Unterschiedliche Fristen beider Mannschaften bleiben erhalten, bis du sie änderst oder entfernst.'}]},
   {id:'0.99.532',v:'0.99.532',datum:'2026-12-21',titel:'Partnerplätze',kurz:'Die Platzübersicht zählt auch Verträge ohne Preis.',punkte:[{r:'admin',t:'Angebote bleiben separat. Fehlende Beträge verändern die Geldsummen nicht.'}]},
   {id:'0.99.531',v:'0.99.531',datum:'2026-12-21',titel:'Deine Nutzungsstatistik',kurz:'Unter Mein Konto siehst du direkt, wer deine Angaben sehen kann.',punkte:[{r:'alle',t:'Die Teilnahme ist freiwillig. Für Jugendkonten bleibt sie ausgeschaltet.'}]},
