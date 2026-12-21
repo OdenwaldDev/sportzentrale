@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.532', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.533', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19821,6 +19821,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.533',v:'0.99.533',datum:'2026-12-21',titel:'Antwortfristen bei Teamterminen',kurz:'Beim Bearbeiten siehst du die bereits gesetzten Fristen.',punkte:[{r:'alle',t:'Unterschiedliche Fristen beider Mannschaften bleiben erhalten, bis du sie änderst oder entfernst.'}]},
   {id:'0.99.532',v:'0.99.532',datum:'2026-12-21',titel:'Partnerplätze',kurz:'Die Platzübersicht zählt auch Verträge ohne Preis.',punkte:[{r:'admin',t:'Angebote bleiben separat. Fehlende Beträge verändern die Geldsummen nicht.'}]},
   {id:'0.99.531',v:'0.99.531',datum:'2026-12-21',titel:'Deine Nutzungsstatistik',kurz:'Unter Mein Konto siehst du direkt, wer deine Angaben sehen kann.',punkte:[{r:'alle',t:'Die Teilnahme ist freiwillig. Für Jugendkonten bleibt sie ausgeschaltet.'}]},
   {id:'0.99.530',v:'0.99.530',datum:'2026-12-21',titel:'Anfeuern im Feed',kurz:'Wenn du jemanden anfeuerst, bleibst du beim Beitrag.',punkte:[{r:'alle',t:'Auch ältere Beiträge bleiben im Fitness-Feed und in der Laufchallenge geöffnet.'}]},
@@ -34855,6 +34856,16 @@ function s83Form(i,abfrage=false){
   }
   const stand=t=>i?s83Poll(i.id,t)?.id:null;
   const vorher=['1','2'].map(stand);
+  const fristen=()=>['1','2'].map(t=>i?s83Poll(i.id,t)?.frist||null:null);
+  const original=fristen();
+  const vorhanden=original.filter((_,idx)=>vorher[idx]);
+  const lokal=wert=>{
+    if(!wert)return '';
+    const zeit=new Date(wert);
+    return Number.isFinite(+zeit)?new Date(+zeit-zeit.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+  };
+  const verschieden=new Set(vorhanden.map(lokal)).size>1;
+  const startFrist=verschieden?'':lokal(vorhanden[0]);
   const heute = kalHeute(), teams0 = i ? ['1', '2'].filter(t => (i.sicht || []).includes('team:' + s83Hx(t))) : [s83Team()];
   const st = { teams:new Set(teams0.length ? teams0 : [s83Team()]), rsvp:abfrage || (i ? !!(s83Poll(i.id, '1') || s83Poll(i.id, '2')) : true) };
   const arten = ['weihnachten', 'saisonfeier', 'mannschaft', 'turnier', 'arbeitseinsatz', 'sonstiges'].filter(k => KAL_EART[k]);
@@ -34872,13 +34883,28 @@ function s83Form(i,abfrage=false){
       <div class="field kbwide"><label for="s83O">Ort</label><input id="s83O" maxlength="120" value="${s83E(i && i.ort ? i.ort : '')}"></div>
       <div class="field kbwide"><label for="s83I">Beschreibung (optional)</label><input id="s83I" maxlength="500" value="${s83E(i && i.info ? i.info : '')}"></div>
       <label class="s83-chk kbwide"><input type="checkbox" id="s83R"${st.rsvp ? ' checked' : ''}> Zu- und Absagen abfragen</label>
-      <div class="field" id="s83Ff"${st.rsvp ? '' : ' hidden'}><label for="s83Fr">Antworten bis (optional)</label><input id="s83Fr" type="datetime-local"></div>
+      <div class="field" id="s83Ff"${st.rsvp ? '' : ' hidden'}><label for="s83Fr">Antworten bis (optional)</label><input id="s83Fr" type="datetime-local" value="${startFrist}">
+        ${verschieden?'<small id="s83JeTeam"></small><button type="button" class="btn ghost" id="s83Leeren">Beide Fristen entfernen</button>':''}</div>
       <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo" checked></label>
       <div id="s83Fehler" class="kbwide" role="alert" tabindex="-1" hidden></div>
       <div class="kbwide" id="s83Sicher" role="status" hidden>Auch bisher stille Einladungen können jetzt verschickt werden. Zum Speichern ohne Nachricht schalte Push aus.</div>
       <div class="btnrow sbact kbwide"><button class="btn" type="submit">${i ? 'Speichern' : 'Anlegen'}</button><button class="btn ghost" type="button" id="s83X">Abbrechen</button></div>
     </form>`);
   const F = document.getElementById('s83F'), $ = s => F.querySelector(s);
+  let entfernen=false;
+  if(verschieden){
+    const info=$('#s83JeTeam'),feld=$('#s83Fr'),knopf=$('#s83Leeren');
+    feld.setAttribute('aria-describedby',info.id);
+    info.setAttribute('role','status');
+    function zeigeFristen(){
+      info.textContent=entfernen?'Beim Speichern entfallen die Fristen.':feld.value?'Die neue Frist gilt für die ausgewählten Teams.':
+        original.map((v,j)=>(j+1)+'. Mannschaft · '+(v?new Date(v).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'ohne Frist')).join(' / ');
+      knopf.textContent=entfernen?'Fristen beibehalten':'Beide Fristen entfernen';
+    }
+    knopf.onclick=()=>{entfernen=!entfernen;feld.value='';zeigeFristen()};
+    feld.oninput=()=>{entfernen=false;zeigeFristen()};
+    zeigeFristen();
+  }
   let extra=false,prueft=erlaubt('1')&&!erlaubt('2'),fehlerRecht=false;
   const darf=t=>t==='12'?(erlaubt('1')&&erlaubt('2'))||extra:erlaubt(t);
   const wahl=()=>[...st.teams].sort().join('');
@@ -34929,6 +34955,10 @@ function s83Form(i,abfrage=false){
     if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler))
       return warn('Rückmeldungen sind noch nicht vollständig. Bitte lade die Abstimmungen neu.');
     if(i&&['1','2'].some((t,j)=>stand(t)!==vorher[j]))return warn('Die Abstimmungen haben sich geändert. Bitte öffne den Termin erneut.');
+    if(i&&fristen().some((f,j)=>f!==original[j]))return warn('Die Antwortfrist hat sich geändert. Bitte öffne den Termin erneut.');
+    const fr=v('#s83Fr');
+    if($('#s83R').checked&&fr&&lokal(fr)!==fr)return warn('Bitte prüfe die Uhrzeit der Antwortfrist.');
+    const frist=fr&&$('#s83R').checked?(fr===startFrist?vorhanden[0]:new Date(fr).toISOString()):null;
     const kader=new Map();
     if($('#s83R').checked)for(const t of teams){
       if(i&&s83Poll(i.id,t))continue;
@@ -34981,7 +35011,7 @@ function s83Form(i,abfrage=false){
       warn(error?.code==='42501'?'Du hast für diese Auswahl kein Terminrecht.':svFehlerText(error));
       return;
     }
-    const ev2 = { id:eid || (i && i.id), t:p.titel, d, z:p.zeit, ort:p.ort, info:p.info }, rsvp = $('#s83R').checked, fr = v('#s83Fr'), frist = fr ? new Date(fr).toISOString() : null;
+    const ev2 = { id:eid || (i && i.id), t:p.titel, d, z:p.zeit, ort:p.ort, info:p.info }, rsvp = $('#s83R').checked;
     let fehler = null; const pruef = r => { if(r && r.error && !fehler) fehler = r.error; };
     try{
       if(i){ // Abstimmungen am Termin mitziehen; wegfallende Mannschaft oder abgeschaltete Zusagen nur nach Rückfrage löschen
@@ -34989,8 +35019,17 @@ function s83Form(i,abfrage=false){
           if(!st.teams.has(t) || !rsvp){
             pruef(await SVB.sb.from('polls').delete().eq('id', q.id));
             continue; }
-          const patch = { termin_push:push, titel:ev2.t.slice(0, 120), datum:d, zeit:ev2.z || null, ort:ev2.ort || null, notiz:ev2.info ? ev2.info.slice(0, 500) : null }; if(frist) patch.frist = frist;
-          pruef(await SVB.sb.from('polls').update(patch).eq('id', q.id)); } }
+          const patch = { termin_push:push, titel:ev2.t.slice(0, 120), datum:d, zeit:ev2.z || null, ort:ev2.ort || null, notiz:ev2.info ? ev2.info.slice(0, 500) : null }; if(entfernen||fr!==startFrist) patch.frist = frist;
+          let query=SVB.sb.from('polls').update(patch).eq('id',q.id);
+          if('frist' in patch){
+            const alt=original[Number(t)-1];
+            query=alt?query.eq('frist',alt):query.is('frist',null);
+            const result=await query.select('id');
+            pruef(result);
+            if(!result.error&&result.data?.length!==1)fehler={message:'Antwortfrist geändert oder Zugriff fehlt. Bitte lade den Termin neu.'};
+          }else pruef(await query);
+          if(fehler)break;
+        } }
       if(!fehler && rsvp && ev2.id && !await s83PollsAnlegen(ev2, teams, frist, push, kader)) fehler = fehler || { message:'Zu- und Absagen konnten nicht angelegt werden' };
     }catch(e){ fehler = fehler || e; }
     if(fehler){ if(F.isConnected)closeOverlay(); kToast('Termin gespeichert, aber die Zu- und Absagen nicht: ' + svFehlerText(fehler)); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); return; }

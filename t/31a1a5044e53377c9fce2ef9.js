@@ -1,3 +1,8 @@
+let _spOffen=false;
+function spFertig(){ if(!_spOffen)return; _spOffen=false; spMark(); }
+{ const _sp=spPopup; spPopup=function(force){
+  if(!force&&spSeen()!==SV_PATCH_LATEST&&!window.__spShown&&Date.now()-spPopZeit()<SP_POP_PAUSE){ try{ spBadge(); }catch(e){} return; }   // heute schon eins gesehen: nur „neu“ im Menü
+  const r=_sp.apply(this,arguments);
   if(document.querySelector('#modal .sp-pop')){ _spOffen=true; try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){} }
   return r; }; }
 // Wie auch immer das Fenster zugeht: gesehen
