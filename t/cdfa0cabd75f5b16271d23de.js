@@ -609,6 +609,7 @@ function hzBereiche(home,hello,plan){
     const nav=row.querySelector(':scope > .hz-muster, :scope > .hz-form')||row.querySelector('.hz-switch');
     if(nav.nextElementSibling!==banner)nav.after(banner);
     const [action,title,cta,detail]=state;
+    window.svFeedBadge?.(banner,action==='plan'?uid:null);
     if(banner.dataset.aktion!==action)banner.dataset.aktion=action;
     for(const [sel,value] of [['small',action==='an'?'Mitgliedschaft':'Fit-Inn'],['strong',title],['b',cta],['span',detail]]){
      const node=banner.querySelector(sel);

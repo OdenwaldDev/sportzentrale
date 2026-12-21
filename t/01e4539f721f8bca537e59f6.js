@@ -538,6 +538,7 @@
         el.innerHTML='<img class="p696-laufbild" src="partner/laufkurve.webp" alt="" aria-hidden="true"><div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
           action('los',manage||x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
         el.querySelector('[data-go="los"]').onclick=()=>open(x.id);
+        window.svFeedBadge?.(el.querySelector('[data-go="los"]'),x.teilnahme&&!x.jugendschutz?uid:null,null,x.id);
         if(x.admin||x.teilnahme&&!x.jugendschutz)el.querySelector('[data-gemeinsam-slot]').setAttribute('aria-busy','true');
         el.onclick=event=>{
           if(!event.target.closest('button,a,input,label,textarea,select,summary')&&!window.getSelection()?.toString())void open(x.id);

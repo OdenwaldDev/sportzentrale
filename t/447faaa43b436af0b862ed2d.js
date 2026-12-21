@@ -554,7 +554,7 @@ function fwSportwahl(h,d,kabine){
  if(!FW.demo&&d.plan.id!=='probe'){
   const b=document.createElement('button');b.type='button';
   b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
-  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);
+  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);window.svFeedBadge?.(b,owner);
   if(typeof fwSb==='function'&&fwSb()?.auth)fwTeamLevel(menu,owner,valid);
  }
 }

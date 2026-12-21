@@ -1182,6 +1182,7 @@ const P696 = (() => {
           button.textContent=tab==='lauf'?'Selfie im Teamfeed teilen →':'Teamfeed · Beitrag schreiben →';
           button.onclick=()=>window.svSportFeed(account,null,challenge);
           if(tab==='lauf')target.append(button);else target.prepend(button);
+          window.svFeedBadge?.(button,account,null,challenge);
         }
       }
       if(browsing&&tab==='puls')lesefeed(dlg.querySelector('[data-lesefeed]'),d.id);
