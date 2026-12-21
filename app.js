@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.513', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.514', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19719,6 +19719,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.514',v:'0.99.514',datum:'2026-12-21',titel:'Änderungen im Profil finden',kurz:'Im Konto heißt der Einstieg jetzt „Was ist neu?“.',punkte:[{t:'Du kannst die Übersicht jederzeit unter „Mehr“ oder über dein Profil öffnen.'}]},
   {id:'0.99.513',v:'0.99.513',datum:'2026-12-21',titel:'Was ist neu?',kurz:'Die neuesten Änderungen stehen jetzt ganz oben.',punkte:[{t:'Unter „Mehr“ findest du auch ältere Updates. Mit „Ältere Updates“ holst du jeweils zehn weitere dazu.'}]},
   {id:'0.99.512',v:'0.99.512',datum:'2026-12-21',titel:'Freiwillige Nutzungsstatistik',kurz:'Unter Mein Konto bestimmst du, ob du an der Statistik teilnimmst.',punkte:[{r:'alle',t:'Tippe auf dein Profilbild und öffne Datenschutz & Nutzung. Bei Teilnahme sehen Admins deine Bereiche, aktive Zeit und Aktionen mit Namen. Du kannst jederzeit ausschalten.'},{r:'admin',t:'Der Monatsbericht zeigt die Messabdeckung. Bereiche erscheinen dort ab fünf Konten.'}]},
   {id:'0.99.511',v:'0.99.511',datum:'2026-12-21',titel:'Termine und Winterrunde',kurz:'Die App erkennt doppelte Mannschaftstermine.',punkte:[{r:'alle',t:'Bei einem vorhandenen Termin kannst du die Bearbeitung öffnen. Die bisherige Abstimmung bleibt erhalten.'},{r:'admin',t:'Im 696 Run Club findest du unter Leitung eine Vorschau mit Beispieldaten.'}]},
@@ -21632,6 +21633,12 @@ function spPopup(force){
   document.getElementById('spMore').onclick=e=>{ log('more',e); spMark(); spHistory(); };
 }
 /* ---------- Patch-Historie ---------- */
+function spOpenHistory(event){
+  const first=SV_PATCHES.find(p=>spFor(p).length);
+  const log=first&&spMessung(first.id);
+  spHistory();
+  if(event?.isTrusted&&document.querySelector('#overlay.open .sp-hist'))log?.('history',event);
+}
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
   let index=0,shown=0;
@@ -21663,14 +21670,14 @@ function spHistory(){
 function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
 function spEntries(){
   const nav=document.querySelector('.snav'); if(nav&&!nav.querySelector('.sp-nav')){ const b=document.createElement('button'); b.className='sp-nav'; b.type='button'; b.setAttribute('data-tip','Was ist neu');
-    b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=()=>spHistory(); const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
+    b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=spOpenHistory; const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
   const sh=document.getElementById('moreSheet'); if(sh&&!sh.querySelector('.sp-sheet')){ const b=document.createElement('button'); b.className='sp-sheet'; b.type='button';
-    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=()=>{ svSheet(false); spHistory(); };
+    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
     const g=sh.querySelector('.grab'); if(g)g.after(b); else sh.prepend(b); }
   spBadge();
 }
 { const _acc5=svAccount; svAccount=function(){ const r=_acc5.apply(this,arguments); try{ const M=document.getElementById('modal'); if(M&&!M.querySelector('#spAcc')){ const s=document.createElement('div'); s.className='editsec'; s.id='spAcc';
-    s.innerHTML=`<h4>Was ist neu</h4><button class="btn ghost sm" id="spAccB">✨ Patch-Historie · ${svEsc(SV_PATCH_LABEL)}</button>`; M.appendChild(s); document.getElementById('spAccB').onclick=()=>spHistory(); } }catch(e){ console.warn(e); } return r; }; }
+    s.innerHTML=`<h4>Was ist neu</h4><button class="btn ghost sm" id="spAccB">Was ist neu? · ${svEsc(SV_PATCH_LABEL)}</button>`; M.appendChild(s); document.getElementById('spAccB').onclick=spOpenHistory; } }catch(e){ console.warn(e); } return r; }; }
 // Einführung gerade gemacht → kein Update-Fenster hinterher
 { const _od=svOnbDone; svOnbDone=async function(){ if(!spSeen())spMark(); return _od.apply(this,arguments); }; }
 // nach dem Laden: zuerst das Update-Fenster, danach die übrigen Pop-ups wie gehabt
@@ -25531,7 +25538,7 @@ function n2Monatskarte(d){
    '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
   if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
   html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
-  const labels={show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
+  const labels={history:'Über Menü oder Profil geöffnet',show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
   if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
     m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';
   const rows=m.bereiche||[];

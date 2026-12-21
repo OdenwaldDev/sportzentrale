@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.514',v:'0.99.514',datum:'2026-12-21',titel:'Änderungen im Profil finden',kurz:'Im Konto heißt der Einstieg jetzt „Was ist neu?“.',punkte:[{t:'Du kannst die Übersicht jederzeit unter „Mehr“ oder über dein Profil öffnen.'}]},
   {id:'0.99.513',v:'0.99.513',datum:'2026-12-21',titel:'Was ist neu?',kurz:'Die neuesten Änderungen stehen jetzt ganz oben.',punkte:[{t:'Unter „Mehr“ findest du auch ältere Updates. Mit „Ältere Updates“ holst du jeweils zehn weitere dazu.'}]},
   {id:'0.99.512',v:'0.99.512',datum:'2026-12-21',titel:'Freiwillige Nutzungsstatistik',kurz:'Unter Mein Konto bestimmst du, ob du an der Statistik teilnimmst.',punkte:[{r:'alle',t:'Tippe auf dein Profilbild und öffne Datenschutz & Nutzung. Bei Teilnahme sehen Admins deine Bereiche, aktive Zeit und Aktionen mit Namen. Du kannst jederzeit ausschalten.'},{r:'admin',t:'Der Monatsbericht zeigt die Messabdeckung. Bereiche erscheinen dort ab fünf Konten.'}]},
   {id:'0.99.511',v:'0.99.511',datum:'2026-12-21',titel:'Termine und Winterrunde',kurz:'Die App erkennt doppelte Mannschaftstermine.',punkte:[{r:'alle',t:'Bei einem vorhandenen Termin kannst du die Bearbeitung öffnen. Die bisherige Abstimmung bleibt erhalten.'},{r:'admin',t:'Im 696 Run Club findest du unter Leitung eine Vorschau mit Beispieldaten.'}]},

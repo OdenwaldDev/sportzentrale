@@ -1414,6 +1414,12 @@ function spPopup(force){
   document.getElementById('spMore').onclick=e=>{ log('more',e); spMark(); spHistory(); };
 }
 /* ---------- Patch-Historie ---------- */
+function spOpenHistory(event){
+  const first=SV_PATCHES.find(p=>spFor(p).length);
+  const log=first&&spMessung(first.id);
+  spHistory();
+  if(event?.isTrusted&&document.querySelector('#overlay.open .sp-hist'))log?.('history',event);
+}
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
   let index=0,shown=0;
@@ -1445,14 +1451,14 @@ function spHistory(){
 function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
 function spEntries(){
   const nav=document.querySelector('.snav'); if(nav&&!nav.querySelector('.sp-nav')){ const b=document.createElement('button'); b.className='sp-nav'; b.type='button'; b.setAttribute('data-tip','Was ist neu');
-    b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=()=>spHistory(); const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
+    b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=spOpenHistory; const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
   const sh=document.getElementById('moreSheet'); if(sh&&!sh.querySelector('.sp-sheet')){ const b=document.createElement('button'); b.className='sp-sheet'; b.type='button';
-    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=()=>{ svSheet(false); spHistory(); };
+    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
     const g=sh.querySelector('.grab'); if(g)g.after(b); else sh.prepend(b); }
   spBadge();
 }
 { const _acc5=svAccount; svAccount=function(){ const r=_acc5.apply(this,arguments); try{ const M=document.getElementById('modal'); if(M&&!M.querySelector('#spAcc')){ const s=document.createElement('div'); s.className='editsec'; s.id='spAcc';
-    s.innerHTML=`<h4>Was ist neu</h4><button class="btn ghost sm" id="spAccB">✨ Patch-Historie · ${svEsc(SV_PATCH_LABEL)}</button>`; M.appendChild(s); document.getElementById('spAccB').onclick=()=>spHistory(); } }catch(e){ console.warn(e); } return r; }; }
+    s.innerHTML=`<h4>Was ist neu</h4><button class="btn ghost sm" id="spAccB">Was ist neu? · ${svEsc(SV_PATCH_LABEL)}</button>`; M.appendChild(s); document.getElementById('spAccB').onclick=spOpenHistory; } }catch(e){ console.warn(e); } return r; }; }
 // Einführung gerade gemacht → kein Update-Fenster hinterher
 { const _od=svOnbDone; svOnbDone=async function(){ if(!spSeen())spMark(); return _od.apply(this,arguments); }; }
 // nach dem Laden: zuerst das Update-Fenster, danach die übrigen Pop-ups wie gehabt
