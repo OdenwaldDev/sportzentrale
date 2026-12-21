@@ -1183,6 +1183,10 @@ const P696 = (() => {
           button.onclick=()=>window.svSportFeed(account,null,challenge);
           if(tab==='lauf')target.append(button);else target.prepend(button);
           window.svFeedBadge?.(button,account,null,challenge);
+          if(tab==='puls'){
+            const here=document.createElement('div');button.after(here);
+            window.svGeradeHier?.(here,account,'lauf',challenge);
+          }
         }
       }
       if(browsing&&tab==='puls')lesefeed(dlg.querySelector('[data-lesefeed]'),d.id);

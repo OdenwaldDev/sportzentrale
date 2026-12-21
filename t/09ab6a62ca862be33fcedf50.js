@@ -376,6 +376,7 @@ async function pzKampagne(root,d,S,h){
  root.replaceChildren();
  const data={...PE.d,zusagen:z?.zusagen?.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value?.data||[],kontakte:SPO.K||[],ziel:z?.saison};
  pzZeitStart(root,data,S,h);
+ if(root.children.length)window.svGeradeHier?.(root,uid,"partner");
  if(!root.children.length)root.hidden=true;
  if(!z)root.insertAdjacentHTML('beforeend','<small>Nur Vertragsdaten verfügbar. Saison­zusagen fehlen.</small>');
 }

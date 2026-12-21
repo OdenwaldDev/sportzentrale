@@ -372,6 +372,85 @@ async function svSpZugang(u,b){
   finally{ if(b)b.disabled=false; }
 }
 
+
+// Freiwillige Sichtbarkeit für den aktuellen Besuch, kein Trainingsnachweis.
+window.svGeradeHier=function(host,uid,bereich,gruppe=null){
+ if(!host||!uid||uid!==SVU?.id||SVU.jugend_spieler||window.__svbcOut||!globalThis.crypto?.randomUUID||typeof SVB==='undefined'||!SVB?.sb?.rpc)return;
+ host.querySelector(':scope > .sv-hier')?.stopHier?.();
+ const box=document.createElement('div'),id=crypto.randomUUID();
+ box.className='sv-hier';box.hidden=true;
+ box.innerHTML='<div class="sv-hier-leute"></div><button type="button" aria-expanded="false">Mich zeigen</button><div class="sv-hier-frage" hidden><p>Andere in diesem Bereich sehen, dass du gerade hier bist. Es gelten deine bisherigen Fotofreigaben. Beim Verlassen endet die Anzeige spätestens nach einer Minute.</p><button type="button">Für diesen Besuch zeigen</button></div>';
+ host.append(box);
+ const people=box.firstElementChild,btn=people.nextElementSibling,ask=btn.nextElementSibling,yes=ask.querySelector('button');
+ const controller=new AbortController();
+ let enabled=false,seq=0,pending=false,closed=false,last=-Infinity;
+ const valid=()=>!closed&&host.isConnected&&box.isConnected&&SVU?.id===uid&&!SVU.jugend_spieler&&!window.__svbcOut;
+ const active=()=>{
+  if(!valid()||document.hidden||!host.getClientRects().length)return false;
+  const dialog=host.closest('dialog');
+  if(!dialog)return !document.querySelector('dialog[open]');
+  if(!dialog.open)return false;
+  const rect=dialog.getBoundingClientRect();
+  const x=(Math.max(0,rect.left)+Math.min(innerWidth,rect.right))/2;
+  const y=(Math.max(0,rect.top)+Math.min(innerHeight,rect.bottom))/2;
+  return document.elementFromPoint(x,y)?.closest('dialog')===dialog;
+ };
+ const rpc=action=>SVB.sb.rpc('gerade_hier',{p_konto:uid,p_sitzung:id,p_bereich:bereich,p_gruppe:gruppe,p_aktion:action});
+ function reset(){
+  enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent='Mich zeigen';
+ }
+ function leave(){
+  const was=enabled||pending;seq++;pending=false;reset();btn.disabled=yes.disabled=false;
+  if(was)void Promise.resolve(rpc('weg')).catch(()=>{});
+ }
+ function render(data){
+  people.replaceChildren();
+  const names=(data.personen||[]).slice(0,5);
+  for(const person of names){
+   const el=document.createElement('span');el.title=person.kurzname||'';el.setAttribute('aria-label',el.title);
+   if(/^data:image\/(jpeg|png|webp);base64,/.test(person.foto||'')){
+    const img=document.createElement('img');img.src=person.foto;img.alt=el.title;el.append(img);
+   }else el.textContent=String(person.kuerzel||'').slice(0,2);
+   people.append(el);
+  }
+  const label=document.createElement('small');label.textContent=data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
+  if(data.sichtbar){enabled=true;btn.textContent='Ausblenden';ask.hidden=true;btn.setAttribute('aria-expanded','false')}
+  else if(enabled)reset();
+  box.hidden=false;
+ }
+ async function load(action){
+  if(!active()||pending)return;
+  const token=++seq;pending=true;last=performance.now();
+  if(action==='zeigen')yes.disabled=true;
+  try{
+   const task=rpc(action),timeout=new AbortController(),alarm=setTimeout(()=>timeout.abort(),10000);
+   let result;
+   try{result=await (task.abortSignal?task.abortSignal(timeout.signal):task)}finally{clearTimeout(alarm)}
+   const {data,error}=result;
+   if(token!==seq||!active()){if(action==='zeigen'&&!enabled)void Promise.resolve(rpc('weg')).catch(()=>{});return}
+   if(error||!data||!Array.isArray(data.personen))throw Error();
+   render(data);
+  }catch{if(token===seq){box.hidden=true;people.replaceChildren();if(enabled||action==='zeigen')leave();else reset()}}
+  finally{if(token===seq){pending=false;yes.disabled=false}}
+ }
+ btn.onclick=()=>{if(enabled){leave();return}ask.hidden=!ask.hidden;btn.setAttribute('aria-expanded',String(!ask.hidden))};
+ yes.onclick=()=>load('zeigen');
+ function check(){
+  if(!valid()){box.stopHier();return}
+  if(!active()){
+   if(enabled||pending||!ask.hidden)leave();
+   if(!box.hidden){box.hidden=true;people.replaceChildren()}last=-Infinity;return;
+  }
+  if(performance.now()-last>=25000)void load(enabled?'erneuern':'lesen');
+ }
+ const timer=setInterval(check,2000);
+ box.stopHier=()=>{if(closed)return;closed=true;clearInterval(timer);controller.abort();leave();box.remove()};
+ document.addEventListener('visibilitychange',check,{signal:controller.signal});
+ window.addEventListener('pagehide',leave,{signal:controller.signal});
+ host.closest('dialog')?.addEventListener('close',box.stopHier,{once:true,signal:controller.signal});
+ check();
+};
+
 /* =====================================================================
    SV/BSC Scout · Saison 26/27 live: Bewertung aus Vorsaison + laufender Saison
    - Produktion/Teamanteil: gleitend über 25/26 + 26/27 (ligagewichtet) → aktuell, aber stabil
