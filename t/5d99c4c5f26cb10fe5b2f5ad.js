@@ -1116,9 +1116,27 @@ const P696 = (() => {
   function msg(s){notice=s;const n=dlg?.querySelector('#p696note');if(n)n.textContent=s;}
   function form(){const el=dlg.querySelector('form');return el?Object.fromEntries(new FormData(el)):{};}
   function section(t,body,id){return '<section class="p696-block"'+(id?' id="'+esc(id)+'"':'')+'><h3'+(id?' tabindex="-1"':'')+'>'+esc(t)+'</h3>'+body+'</section>';}
+  function mountRunPresence(previous){
+    const instrument=dlg.querySelector('#p696live')?.parentElement;
+    if(!instrument||!window.svGeradeHier)return;
+    const account=me(),cid=d.id,r=T.state(),rid=r.run?.id;
+    const active=()=>{
+      const state=T.state();
+      return !!state.active&&state.run?.id===rid&&state.run?.c===cid&&tab==='lauf'&&me()===account;
+    };
+    if(!rid||!active()){previous?.querySelector('.sv-hier')?.stopHier?.();return}
+    if(previous?.stillRunning?.()&&previous.querySelector('.sv-hier')){
+      instrument.after(previous);return;
+    }
+    const place=document.createElement('div');
+    place.dataset.runPresence='';place.stillRunning=active;
+    instrument.after(place);
+    window.svGeradeHier(place,account,'laufaktiv',cid,active);
+  }
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
+    const previousRun=dlg.querySelector('[data-run-presence]');
     if(d.jugendschutz){
       dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
       return;
@@ -1171,6 +1189,7 @@ const P696 = (() => {
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
     if(!offline){
       gemeinsamBinden(dlg,d,refresh);
+      if(member&&!d.jugendschutz&&tab==='lauf')mountRunPresence(previousRun);
       if(member&&!d.jugendschutz&&window.svSportFeed){
         const result=dlg.querySelector('.p696-result');
         const target=tab==='puls'?dlg.querySelector('.p696-body'):tab==='lauf'?result:null;
@@ -1186,6 +1205,8 @@ const P696 = (() => {
           if(tab==='puls'){
             const here=document.createElement('div');button.after(here);
             window.svGeradeHier?.(here,account,'lauf',challenge);
+            const moving=document.createElement('div');here.after(moving);
+            window.svGeradeHier?.(moving,account,'laufaktiv',challenge);
           }
         }
       }

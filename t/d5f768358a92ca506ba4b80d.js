@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.520',v:'0.99.520',datum:'2026-12-21',titel:'Wer läuft gerade?',kurz:'Im Run Club siehst du, wer gerade einen Lauf teilt.',punkte:[{r:'team',t:'Mit „Lauf zeigen“ machst du deinen aktiven Lauf im Run Club sichtbar. Ort und Tempo bleiben privat.'}]},
   {id:'0.99.519',v:'0.99.519',datum:'2026-12-21',titel:'Gerade hier',kurz:'Du entscheidest bei jedem Besuch, ob andere dich sehen.',punkte:[{r:'team',t:'Mit „Mich zeigen“ kannst du dich im Sportfeed für diesen Besuch sichtbar machen. Trainingswerte und Standort bleiben privat.'},{r:'partner',t:'Im Partnerbereich siehst du, wer dort gerade mitarbeitet und sich sichtbar gemacht hat.'}]},
   {id:'0.99.518',v:'0.99.518',datum:'2026-12-21',titel:'Neue Beiträge im Team',kurz:'Die rote Zahl zeigt neue Beiträge im Sportfeed auf diesem Gerät.',punkte:[{r:'team',t:'Deine eigenen Beiträge zählen nicht mit. Gruppen und Teamfeed haben getrennte Zähler.'}]},
   {id:'0.99.517',v:'0.99.517',datum:'2026-12-21',titel:'Deine Neuigkeiten',kurz:'Unter Orga findest du deine ungelesenen Nachrichten ganz oben.',punkte:[{t:'Tippe auf Neuigkeiten, um die letzten sechs ungelesenen Nachrichten zu sehen. Häufig genutzte Arbeitsbereiche rücken auf diesem Gerät nach vorne.'}]},

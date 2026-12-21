@@ -374,7 +374,7 @@ async function svSpZugang(u,b){
 
 
 // Freiwillige Sichtbarkeit für den aktuellen Besuch, kein Trainingsnachweis.
-window.svGeradeHier=function(host,uid,bereich,gruppe=null){
+window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
  if(!host||!uid||uid!==SVU?.id||SVU.jugend_spieler||window.__svbcOut||!globalThis.crypto?.randomUUID||typeof SVB==='undefined'||!SVB?.sb?.rpc)return;
  host.querySelector(':scope > .sv-hier')?.stopHier?.();
  const box=document.createElement('div'),id=crypto.randomUUID();
@@ -382,11 +382,18 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
  box.innerHTML='<div class="sv-hier-leute"></div><button type="button" aria-expanded="false">Mich zeigen</button><div class="sv-hier-frage" hidden><p>Andere in diesem Bereich sehen, dass du gerade hier bist. Es gelten deine bisherigen Fotofreigaben. Beim Verlassen endet die Anzeige spätestens nach einer Minute.</p><button type="button">Für diesen Besuch zeigen</button></div>';
  host.append(box);
  const people=box.firstElementChild,btn=people.nextElementSibling,ask=btn.nextElementSibling,yes=ask.querySelector('button');
+ const running=bereich==='laufaktiv',viewer=running&&!laufAktiv;
+ if(viewer){btn.remove();ask.remove()}
+ else if(running){
+  btn.textContent='Lauf zeigen';
+  ask.querySelector('p').textContent='Andere im Run Club sehen deinen aktiven Lauf mit deinem freigegebenen Profil. Ort, Strecke und Tempo bleiben privat. Bei Pause oder Verlassen endet die Anzeige spätestens nach einer Minute.';
+  yes.textContent='Jetzt im Run Club zeigen';
+ }
  const controller=new AbortController();
  let enabled=false,seq=0,pending=false,closed=false,last=-Infinity;
  const valid=()=>!closed&&host.isConnected&&box.isConnected&&SVU?.id===uid&&!SVU.jugend_spieler&&!window.__svbcOut;
  const active=()=>{
-  if(!valid()||document.hidden||!host.getClientRects().length)return false;
+  if(!valid()||(running&&!viewer&&!laufAktiv())||document.hidden||!host.getClientRects().length)return false;
   const dialog=host.closest('dialog');
   if(!dialog)return !document.querySelector('dialog[open]');
   if(!dialog.open)return false;
@@ -397,11 +404,11 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
  };
  const rpc=action=>SVB.sb.rpc('gerade_hier',{p_konto:uid,p_sitzung:id,p_bereich:bereich,p_gruppe:gruppe,p_aktion:action});
  function reset(){
-  enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent='Mich zeigen';
+  enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent=running?'Lauf zeigen':'Mich zeigen';
  }
  function leave(){
   const was=enabled||pending;seq++;pending=false;reset();btn.disabled=yes.disabled=false;
-  if(was)void Promise.resolve(rpc('weg')).catch(()=>{});
+  if(was&&!viewer)void Promise.resolve(rpc('weg')).catch(()=>{});
  }
  function render(data){
   people.replaceChildren();
@@ -413,7 +420,8 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
    }else el.textContent=String(person.kuerzel||'').slice(0,2);
    people.append(el);
   }
-  const label=document.createElement('small');label.textContent=data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
+  const label=document.createElement('small');label.textContent=running?(viewer?data.anzahl+' unterwegs':'Mein Lauf'):data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
+  if(viewer){box.hidden=!data.anzahl;return}
   if(data.sichtbar){enabled=true;btn.textContent='Ausblenden';ask.hidden=true;btn.setAttribute('aria-expanded','false')}
   else if(enabled)reset();
   box.hidden=false;

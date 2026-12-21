@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.519', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.520', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2970,7 +2970,7 @@ async function svSpZugang(u,b){
 
 
 // Freiwillige Sichtbarkeit für den aktuellen Besuch, kein Trainingsnachweis.
-window.svGeradeHier=function(host,uid,bereich,gruppe=null){
+window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
  if(!host||!uid||uid!==SVU?.id||SVU.jugend_spieler||window.__svbcOut||!globalThis.crypto?.randomUUID||typeof SVB==='undefined'||!SVB?.sb?.rpc)return;
  host.querySelector(':scope > .sv-hier')?.stopHier?.();
  const box=document.createElement('div'),id=crypto.randomUUID();
@@ -2978,11 +2978,18 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
  box.innerHTML='<div class="sv-hier-leute"></div><button type="button" aria-expanded="false">Mich zeigen</button><div class="sv-hier-frage" hidden><p>Andere in diesem Bereich sehen, dass du gerade hier bist. Es gelten deine bisherigen Fotofreigaben. Beim Verlassen endet die Anzeige spätestens nach einer Minute.</p><button type="button">Für diesen Besuch zeigen</button></div>';
  host.append(box);
  const people=box.firstElementChild,btn=people.nextElementSibling,ask=btn.nextElementSibling,yes=ask.querySelector('button');
+ const running=bereich==='laufaktiv',viewer=running&&!laufAktiv;
+ if(viewer){btn.remove();ask.remove()}
+ else if(running){
+  btn.textContent='Lauf zeigen';
+  ask.querySelector('p').textContent='Andere im Run Club sehen deinen aktiven Lauf mit deinem freigegebenen Profil. Ort, Strecke und Tempo bleiben privat. Bei Pause oder Verlassen endet die Anzeige spätestens nach einer Minute.';
+  yes.textContent='Jetzt im Run Club zeigen';
+ }
  const controller=new AbortController();
  let enabled=false,seq=0,pending=false,closed=false,last=-Infinity;
  const valid=()=>!closed&&host.isConnected&&box.isConnected&&SVU?.id===uid&&!SVU.jugend_spieler&&!window.__svbcOut;
  const active=()=>{
-  if(!valid()||document.hidden||!host.getClientRects().length)return false;
+  if(!valid()||(running&&!viewer&&!laufAktiv())||document.hidden||!host.getClientRects().length)return false;
   const dialog=host.closest('dialog');
   if(!dialog)return !document.querySelector('dialog[open]');
   if(!dialog.open)return false;
@@ -2993,11 +3000,11 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
  };
  const rpc=action=>SVB.sb.rpc('gerade_hier',{p_konto:uid,p_sitzung:id,p_bereich:bereich,p_gruppe:gruppe,p_aktion:action});
  function reset(){
-  enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent='Mich zeigen';
+  enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent=running?'Lauf zeigen':'Mich zeigen';
  }
  function leave(){
   const was=enabled||pending;seq++;pending=false;reset();btn.disabled=yes.disabled=false;
-  if(was)void Promise.resolve(rpc('weg')).catch(()=>{});
+  if(was&&!viewer)void Promise.resolve(rpc('weg')).catch(()=>{});
  }
  function render(data){
   people.replaceChildren();
@@ -3009,7 +3016,8 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null){
    }else el.textContent=String(person.kuerzel||'').slice(0,2);
    people.append(el);
   }
-  const label=document.createElement('small');label.textContent=data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
+  const label=document.createElement('small');label.textContent=running?(viewer?data.anzahl+' unterwegs':'Mein Lauf'):data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
+  if(viewer){box.hidden=!data.anzahl;return}
   if(data.sichtbar){enabled=true;btn.textContent='Ausblenden';ask.hidden=true;btn.setAttribute('aria-expanded','false')}
   else if(enabled)reset();
   box.hidden=false;
@@ -19804,6 +19812,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.520',v:'0.99.520',datum:'2026-12-21',titel:'Wer läuft gerade?',kurz:'Im Run Club siehst du, wer gerade einen Lauf teilt.',punkte:[{r:'team',t:'Mit „Lauf zeigen“ machst du deinen aktiven Lauf im Run Club sichtbar. Ort und Tempo bleiben privat.'}]},
   {id:'0.99.519',v:'0.99.519',datum:'2026-12-21',titel:'Gerade hier',kurz:'Du entscheidest bei jedem Besuch, ob andere dich sehen.',punkte:[{r:'team',t:'Mit „Mich zeigen“ kannst du dich im Sportfeed für diesen Besuch sichtbar machen. Trainingswerte und Standort bleiben privat.'},{r:'partner',t:'Im Partnerbereich siehst du, wer dort gerade mitarbeitet und sich sichtbar gemacht hat.'}]},
   {id:'0.99.518',v:'0.99.518',datum:'2026-12-21',titel:'Neue Beiträge im Team',kurz:'Die rote Zahl zeigt neue Beiträge im Sportfeed auf diesem Gerät.',punkte:[{r:'team',t:'Deine eigenen Beiträge zählen nicht mit. Gruppen und Teamfeed haben getrennte Zähler.'}]},
   {id:'0.99.517',v:'0.99.517',datum:'2026-12-21',titel:'Deine Neuigkeiten',kurz:'Unter Orga findest du deine ungelesenen Nachrichten ganz oben.',punkte:[{t:'Tippe auf Neuigkeiten, um die letzten sechs ungelesenen Nachrichten zu sehen. Häufig genutzte Arbeitsbereiche rücken auf diesem Gerät nach vorne.'}]},
@@ -71609,9 +71618,27 @@ const P696 = (() => {
   function msg(s){notice=s;const n=dlg?.querySelector('#p696note');if(n)n.textContent=s;}
   function form(){const el=dlg.querySelector('form');return el?Object.fromEntries(new FormData(el)):{};}
   function section(t,body,id){return '<section class="p696-block"'+(id?' id="'+esc(id)+'"':'')+'><h3'+(id?' tabindex="-1"':'')+'>'+esc(t)+'</h3>'+body+'</section>';}
+  function mountRunPresence(previous){
+    const instrument=dlg.querySelector('#p696live')?.parentElement;
+    if(!instrument||!window.svGeradeHier)return;
+    const account=me(),cid=d.id,r=T.state(),rid=r.run?.id;
+    const active=()=>{
+      const state=T.state();
+      return !!state.active&&state.run?.id===rid&&state.run?.c===cid&&tab==='lauf'&&me()===account;
+    };
+    if(!rid||!active()){previous?.querySelector('.sv-hier')?.stopHier?.();return}
+    if(previous?.stillRunning?.()&&previous.querySelector('.sv-hier')){
+      instrument.after(previous);return;
+    }
+    const place=document.createElement('div');
+    place.dataset.runPresence='';place.stillRunning=active;
+    instrument.after(place);
+    window.svGeradeHier(place,account,'laufaktiv',cid,active);
+  }
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
+    const previousRun=dlg.querySelector('[data-run-presence]');
     if(d.jugendschutz){
       dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
       return;
@@ -71664,6 +71691,7 @@ const P696 = (() => {
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
     if(!offline){
       gemeinsamBinden(dlg,d,refresh);
+      if(member&&!d.jugendschutz&&tab==='lauf')mountRunPresence(previousRun);
       if(member&&!d.jugendschutz&&window.svSportFeed){
         const result=dlg.querySelector('.p696-result');
         const target=tab==='puls'?dlg.querySelector('.p696-body'):tab==='lauf'?result:null;
@@ -71679,6 +71707,8 @@ const P696 = (() => {
           if(tab==='puls'){
             const here=document.createElement('div');button.after(here);
             window.svGeradeHier?.(here,account,'lauf',challenge);
+            const moving=document.createElement('div');here.after(moving);
+            window.svGeradeHier?.(moving,account,'laufaktiv',challenge);
           }
         }
       }
