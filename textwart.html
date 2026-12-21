@@ -77,6 +77,32 @@ footer{display:grid;gap:4px;font-size:13px;line-height:1.45;color:var(--grau)}
 footer p{margin:0}
 footer a{color:var(--fg2)}
 @media (prefers-reduced-motion:reduce){.warten i{animation:none}.pruefen{transition:none}}
+/* Bildwart (0.99.498, 445, Edge Function bildwart): zweiter Tab „Bild“, unsichtbar, bis private.bildwart_cfg.tab_an an ist.
+   Das Plakat bleibt im Gerät; zur KI geht nur eine verkleinerte Kopie zum Auslesen. Masken, Füllen, Wappen, Logos und Schrift macht die Seite
+   (bildwerk.mjs, beim Build unten eingesetzt). Gespeichert wird nichts. Gleiche Farben wie oben (Anthrazit). */
+@font-face{font-family:BWAnton;src:url('fonts/anton.woff2') format('woff2');font-display:block}
+@font-face{font-family:BWBarlowC;src:url('fonts/barlowc-700.woff2') format('woff2');font-weight:700;font-display:block}
+.tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--flaeche);border:1px solid var(--linie)}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--fg2);font:650 16px/1 InterV,system-ui,sans-serif;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--flaeche2);color:var(--fg);box-shadow:inset 0 -2px 0 var(--salbei)}
+.tabs button:focus-visible{outline:2px solid var(--salbei)}
+.tab{display:grid;gap:14px}
+.hoch{display:grid;place-items:center;gap:6px;min-height:180px;padding:20px;border:2px dashed rgba(187,217,180,.4);border-radius:16px;background:var(--flaeche);text-align:center;cursor:pointer}
+.hoch:focus-within,.hoch.drueber{border-color:var(--salbei);box-shadow:0 0 0 3px rgba(187,217,180,.22)}
+.hoch b{font:650 18px/1.2 InterV,system-ui,sans-serif;color:var(--fg)}.hoch span{font-size:14px;color:var(--fg2)}
+.hoch input{position:absolute;width:1px;height:1px;opacity:0}
+.vergleich{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.vergleich{grid-template-columns:1fr}}
+.vergleich figure{margin:0;display:grid;gap:6px}
+.vergleich figcaption{font:750 11px/1.35 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--salbei)}
+.vergleich canvas,.vergleich img{display:block;width:100%;height:auto;border-radius:12px;background:var(--flaeche2)}
+.wege{display:flex;flex-wrap:wrap;gap:8px}
+.wege button{min-height:44px;padding:0 14px;border:1px solid var(--linie);border-radius:12px;background:var(--flaeche2);color:var(--fg);font:600 15px/1 InterV,system-ui,sans-serif;cursor:pointer}
+.wege button[aria-pressed="true"]{border-color:var(--salbei);box-shadow:inset 0 0 0 1px var(--salbei)}
+.laden{display:flex;flex-wrap:wrap;gap:10px}
+.laden .kopieren{flex:1;min-width:150px}
+.grund{margin:0;font-size:15px;color:var(--fg2)}
+.bw-hinweis{margin:0;padding:10px 12px;border-left:3px solid var(--org);background:var(--flaeche);border-radius:0 12px 12px 0;font-size:15px;line-height:1.45;color:var(--fg)}
 </style>
 </head>
 <body>
@@ -87,6 +113,11 @@ footer a{color:var(--fg2)}
   </div>
 </header>
 <main>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Textwart oder Bildwart" hidden>
+    <button type="button" role="tab" id="tabText" aria-selected="true" aria-controls="textTab">Text</button>
+    <button type="button" role="tab" id="tabBild" aria-selected="false" aria-controls="bildTab">Bild</button>
+  </div>
+  <div class="tab" id="textTab" role="tabpanel" aria-labelledby="tabText">
   <div id="eingabe">
     <label class="ue" for="roh">Dein Text</label>
     <div class="feldbox">
@@ -112,6 +143,30 @@ footer a{color:var(--fg2)}
   <footer>
     <p>Die App speichert deinen Text nicht. Der KI-Dienst löscht ihn nach spätestens 30 Tagen.</p>
   </footer>
+  </div>
+  <div class="tab" id="bildTab" role="tabpanel" aria-labelledby="tabBild" hidden>
+    <label class="hoch" id="hoch">
+      <input type="file" id="datei" accept="image/png,image/jpeg">
+      <b>Plakat hochladen</b>
+      <span>PNG oder JPG, höchstens <span id="maxmb">10</span> MB</span>
+    </label>
+    <p class="bw-hinweis" id="kinderhinweis">Bitte keine Plakate mit echten Fotos von Kindern hochladen.</p>
+    <div class="warten" id="bWarten" role="status" hidden><i></i><span>Der Bildwart sieht sich dein Plakat an …</span></div>
+    <div class="meldung" id="bMeldung" role="alert" hidden></div>
+    <section class="ergebnis" id="bErgebnis" aria-live="polite" hidden>
+      <h2 id="bTitel">Dein besseres Plakat</h2>
+      <p class="grund" id="bGrund" hidden></p>
+      <div class="vergleich">
+        <figure><figcaption>Vorher</figcaption><canvas id="bVorher"></canvas></figure>
+        <figure><figcaption>Nachher</figcaption><canvas id="bNachher"></canvas></figure>
+      </div>
+      <div class="wege" id="bWege"></div>
+      <div class="pruef" id="bPruef" hidden><h3>Zum Nachsehen</h3><div id="bPruefListe"></div></div>
+      <div class="laden"><button type="button" class="kopieren" id="bPng">Als Bild laden</button><button type="button" class="kopieren" id="bPdf">Als PDF laden</button></div>
+      <button type="button" class="klein-knopf" id="bNeu">Neues Plakat</button>
+    </section>
+    <footer class="bw-fuss"><p>Die App speichert dein Plakat nicht. Zum Auslesen geht eine verkleinerte Kopie an den KI-Dienst, er löscht sie nach spätestens 30 Tagen.</p></footer>
+  </div>
 </main>
 <script>
 (function () {
@@ -324,7 +379,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.497'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.498'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -401,6 +456,351 @@ function zusammensetzen(roh, stellen, dank, an) {
   rufen({ stand: true }).then(function (j) {
     if (j && j.ok) { if (j.max_zeichen) S.max = j.max_zeichen; zaehlen(); }
     else zeigeMeldung((j && j.error) || MELD.weg);
+  }).catch(function () {});
+})();
+</script>
+<script>
+// Bildwart (0.99.498): zweiter Tab, nur sichtbar, wenn der Server ihn freigibt. Das Plakat bleibt im Gerät, zur KI geht nur eine verkleinerte Kopie.
+(function () {
+  'use strict';
+  var C = {"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
+  // SV/BSC Sportzentrale · Bildwerk des Bildwarts (Beta 0.99.498). Ohne Netz und ohne KI, eine Quelle für Seite und Funktion:
+// Die Funktion nimmt daraus die Liste der Partnerlogos und das Ordnen der KI-Antwort, die Seite (textwart.html, beim Build ohne „export“
+// eingesetzt) zusätzlich Plan, Masken, Füllen, Farben und Satz. Bilder sind Felder mit RGBA-Werten (wie ImageData), damit Node sie testen kann.
+// Harte Grenzen aus den Bildregeln: Schrift und Logos malt nie eine KI; entfernt wird nur die Form eines alten Logos, nie ein Rechteck;
+// was unsicher ist, bleibt unverändert und wird gemeldet; Datum, Wochentag und Ort werden nur geprüft.
+
+// Partnerlogos in Originalfarben aus kit/logos/ (nie die weißen Fassungen). Schlüssel = Dateiname ohne .png. Varianten (Ärmel, Bande) fehlen bewusst.
+const PARTNER = {
+  'basakci': 'Basakci', 'bauzentrum-zeiss': 'Bauzentrum Zeiss', 'betonwerk-wagner': 'Betonwerk Wagner', 'cewe': 'CEWE', 'edeka-graulich': 'EDEKA Graulich',
+  'ehmann-karosseriebau': 'Ehmann Karosseriebau', 'ehmann': 'Ehmann', 'elis': 'Elis', 'filaus-v2': 'Filaus', 'heinrich-schmid': 'Heinrich Schmid',
+  'immolino': 'Immolino', 'jens-dapper': 'Jens Dapper', 'keil-moerlenbach': 'Keil Mörlenbach', 'komm-mit': 'Komm mit', 'krastel': 'Krastel',
+  'ladstetter': 'Ladstetter', 'langklingerhof': 'Langklingerhof', 'loroch': 'Loroch', 'mader': 'Mader', 'merkur-schule': 'Merkur Schule',
+  'moelter-transporte': 'Mölter Transporte', 'mueller-doersam': 'Müller Dörsam', 'odenwaelder-baumaschinen': 'Odenwälder Baumaschinen',
+  'oehlenschlaeger': 'Oehlenschläger', 'papurex': 'PAPUREX', 'pyramid-europe': 'Pyramid Europe', 'reisinger-reisen': 'Reisinger Reisen', 'rell': 'Rell',
+  'shaffi-group': 'Shaffi Group', 'sparkasse-starkenburg': 'Sparkasse Starkenburg', 'sport-ist-cool': 'Sport ist cool!', 'syntax': 'Syntax',
+  'taufertshoefer': 'Taufertshöfer', 'uhl-formteile': 'Uhl Formteile', 'volksbank-kurpfalz': 'Volksbank Kurpfalz', 'volksbank-weschnitztal': 'Volksbank Weschnitztal',
+  'weber-pv': 'Weber PV', 'wolff-kunststoffe': 'Wolff Kunststoffe'
+};
+// Schriftfarben im CI (Bildregeln 5): Weiß, Navy, Sportblau, Orange; auf Orange immer Navy
+const BW_CI = { weiss: [255, 255, 255], navy: [4, 17, 39], blau: [47, 139, 239], orange: [255, 135, 49] };
+const WEGE = ['fremd', 'korrigieren', 'aufraeumen'];
+
+const ganz = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
+const kurz = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+// Kasten in Tausendsteln des Bildes: [x, y, breite, höhe]; zu klein oder kaputt heißt weg
+function kasten(b) {
+  if (!Array.isArray(b) || b.length !== 4) return null;
+  const x = ganz(b[0], 0, 1000), y = ganz(b[1], 0, 1000), w = ganz(b[2], 0, 1000 - x), h = ganz(b[3], 0, 1000 - y);
+  return w >= 4 && h >= 4 ? [x, y, w, h] : null;
+}
+// Hinweise: höchstens drei, jeder beginnt mit „Bitte prüfen:“ oder „Fehlt vielleicht:“, ohne Gedankenstriche, „Partner“ statt „Sponsor“
+function hinweisForm(s) {
+  let t = kurz(s, 220).replace(/\s*[–—]\s*/g, ', ').replace(/Sponsor(en|in|innen)?/g, (m, e) => 'Partner' + (e === 'en' ? '' : e || ''));
+  if (!t) return '';
+  if (!/^(Bitte prüfen|Fehlt vielleicht):/.test(t)) t = 'Bitte prüfen: ' + t.charAt(0).toLowerCase() + t.slice(1);
+  return t;
+}
+function hinweiseMischen(...listen) {
+  const out = [];
+  for (const l of listen) for (const h of (Array.isArray(l) ? l : [])) { const t = hinweisForm(h); if (t && !out.includes(t) && out.length < 3) out.push(t); }
+  return out;
+}
+
+// Antwort der KI ordnen: nur bekannte Felder, Kästen geprüft, Partner nur aus der Liste, Weg aus dem Absender
+function ordnen(I) {
+  const A = I && typeof I === 'object' ? I : {};
+  const absender = A.absender === 'fremd' ? 'fremd' : 'eigen';
+  const vorschlag = A.weg === 'aufraeumen' ? 'aufraeumen' : 'korrigieren';
+  const wappen = (Array.isArray(A.wappen) ? A.wappen : []).map((w) => ({ box: kasten(w && w.box), sicher: !!(w && w.sicher), passt: !!(w && w.passt), falsch: !!(w && w.falsch) }))
+    .filter((w) => w.box).slice(0, 4);
+  const logos = (Array.isArray(A.logos) ? A.logos : []).map((l) => {
+    const art = ['partner', 'marke', 'erfunden'].includes(l && l.art) ? l.art : 'marke';
+    const p = l && typeof l.partner === 'string' && Object.prototype.hasOwnProperty.call(PARTNER, l.partner) ? l.partner : '';
+    return { art, partner: art === 'partner' ? p : '', name: kurz(l && l.name, 60), box: kasten(l && l.box), sicher: !!(l && l.sicher), original: !!(l && l.original) };
+  }).filter((l) => l.box).slice(0, 12);
+  const zeilen = (Array.isArray(A.zeilen) ? A.zeilen : []).map((z) => ({
+    text: kurz(z && z.text, 200), box: kasten(z && z.box), gross: !!(z && z.gross), effekt: !!(z && z.effekt), im_logo: !!(z && z.im_logo),
+    farbe: ['weiss', 'navy', 'blau', 'orange'].includes(z && z.farbe) ? z.farbe : 'weiss',
+    ausrichtung: ['links', 'mitte', 'rechts'].includes(z && z.ausrichtung) ? z.ausrichtung : 'links'
+  })).filter((z) => z.box && z.text).slice(0, 24);
+  return { absender, weg: absender === 'fremd' ? 'fremd' : vorschlag, grund: kurz(A.grund, 160), wappen, logos, zeilen, hinweise: hinweiseMischen(A.hinweise) };
+}
+
+// ---------- Plan: was auf welchem Weg passiert. info = { logos: {schluessel: [breite, hoehe]}, w, h } (Pixel des Plakats) ----------
+const ueber = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function planen(an, weg, info) {
+  const W = info && info.w || 1000, H = info && info.h || 1000, schritte = [], hw = [];
+  const auf = weg === 'aufraeumen', fremd = weg === 'fremd';
+  const zeilenNeu = auf ? an.zeilen.filter((z) => !z.im_logo) : [];
+  // Überdeckt ein Kasten fremden Text, der stehen bleibt, wird nichts ersetzt (Text darf nie abgeschnitten werden)
+  const stoert = (box) => an.zeilen.some((z) => !z.im_logo && !zeilenNeu.includes(z) && ueber(box, z.box) && !(z.box[0] >= box[0] && z.box[1] >= box[1] && z.box[0] + z.box[2] <= box[0] + box[2] && z.box[1] + z.box[3] <= box[1] + box[3]));
+  for (const w of an.wappen) {
+    if (!w.sicher || !w.passt) { hw.push(w.falsch ? 'Bitte prüfen: Das Wappen ist falsch und ließ sich nicht sauber ersetzen.' : 'Bitte prüfen: Das Wappen ließ sich nicht sicher erkennen oder sauber ersetzen und blieb unverändert.'); continue; }
+    if (stoert(w.box)) { hw.push('Bitte prüfen: Am Wappen steht Text, darum blieb es unverändert.'); continue; }
+    schritte.push({ art: 'wappen', box: w.box });
+    if (fremd) hw.push('Bitte prüfen: Unser Wappen wurde durch das Original ersetzt. Schick dem Absender bitte die Originaldatei.');
+  }
+  if (!fremd) for (const l of an.logos) {
+    if (l.art === 'partner') {
+      if (l.original) continue;                                   // Originallogo bleibt an seinem Platz
+      if (!l.sicher) { hw.push('Bitte prüfen: Ein Logo ließ sich nicht sicher erkennen und blieb unverändert.'); continue; }
+      const g = l.partner && info && info.logos && info.logos[l.partner];
+      const zielB = l.box[2] / 1000 * W, zielH = l.box[3] / 1000 * H, f = g ? Math.min(zielB / g[0], zielH / g[1]) : 0;
+      if (!g) { hw.push('Bitte prüfen: Für ' + (l.name || 'ein Partnerlogo') + ' liegt kein Originallogo vor, die Stelle blieb unverändert.'); continue; }
+      if (f > 1.25) { hw.push('Bitte prüfen: Das Logo von ' + PARTNER[l.partner] + ' liegt nur klein vor und wurde nicht ersetzt.'); continue; }
+      if (stoert(l.box)) { hw.push('Bitte prüfen: Am Logo von ' + PARTNER[l.partner] + ' steht Text, darum blieb es unverändert.'); continue; }
+      schritte.push({ art: 'logo', box: l.box, partner: l.partner });
+    } else if (auf && l.sicher && !stoert(l.box)) {
+      schritte.push({ art: 'weg', box: l.box });
+    } else {
+      hw.push(l.art === 'erfunden' ? 'Bitte prüfen: Im Plakat steht ein erfundenes Logo.' : 'Bitte prüfen: Im Plakat steht ein Markenlogo' + (l.name ? ' (' + l.name + ')' : '') + '.');
+    }
+  }
+  for (const z of zeilenNeu) schritte.push({ art: 'text', box: z.box, zeile: z });
+  return { schritte, hinweise: hw };
+}
+
+// ---------- Pixel ----------
+function boxPx(b, w, h, rand = 0) {
+  const x0 = Math.max(0, Math.floor(b[0] / 1000 * w) - rand), y0 = Math.max(0, Math.floor(b[1] / 1000 * h) - rand);
+  const x1 = Math.min(w, Math.ceil((b[0] + b[2]) / 1000 * w) + rand), y1 = Math.min(h, Math.ceil((b[1] + b[3]) / 1000 * h) + rand);
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+// Füllen nach Maske (Push-Pull): unbekannte Pixel aus einer Pyramide der bekannten, danach geglättet. Ändert px nur in der Maske.
+function fuellen(px, w, h, maske) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (maske[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return px;
+  const R = 24; x0 = Math.max(0, x0 - R); y0 = Math.max(0, y0 - R); x1 = Math.min(w - 1, x1 + R); y1 = Math.min(h - 1, y1 + R);
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  // Ebene 0: Farbsummen und Gewicht (1 = bekannt)
+  let lv = { w: bw, h: bh, c: new Float32Array(bw * bh * 3), g: new Float32Array(bw * bh) };
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const i = y * bw + x, j = (y + y0) * w + x + x0; if (maske[j]) continue;
+    lv.g[i] = 1; lv.c[i * 3] = px[j * 4]; lv.c[i * 3 + 1] = px[j * 4 + 1]; lv.c[i * 3 + 2] = px[j * 4 + 2];
+  }
+  const pyr = [lv];
+  while (lv.w > 1 || lv.h > 1) {
+    const nw = Math.max(1, (lv.w + 1) >> 1), nh = Math.max(1, (lv.h + 1) >> 1), n = { w: nw, h: nh, c: new Float32Array(nw * nh * 3), g: new Float32Array(nw * nh) };
+    for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) { const i = y * lv.w + x, k = (y >> 1) * nw + (x >> 1), g = lv.g[i];
+      if (!g) continue; n.g[k] += g; n.c[k * 3] += lv.c[i * 3] * g; n.c[k * 3 + 1] += lv.c[i * 3 + 1] * g; n.c[k * 3 + 2] += lv.c[i * 3 + 2] * g; }
+    for (let k = 0; k < nw * nh; k++) if (n.g[k]) { n.c[k * 3] /= n.g[k]; n.c[k * 3 + 1] /= n.g[k]; n.c[k * 3 + 2] /= n.g[k]; n.g[k] = Math.min(1, n.g[k]); }
+    pyr.push(n); lv = n;
+  }
+  // Von grob nach fein: Lücken aus der gröberen Ebene, bilinear
+  for (let e = pyr.length - 2; e >= 0; e--) {
+    const f = pyr[e], g = pyr[e + 1];
+    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = y * f.w + x; if (f.g[i] >= 1) continue;
+      const gx = Math.min(g.w - 1, Math.max(0, (x - 0.5) / 2)), gy = Math.min(g.h - 1, Math.max(0, (y - 0.5) / 2));
+      const ax = Math.floor(gx), ay = Math.floor(gy), bx = Math.min(g.w - 1, ax + 1), by = Math.min(g.h - 1, ay + 1), fx = gx - ax, fy = gy - ay, a = f.g[i];
+      for (let c = 0; c < 3; c++) { const v = (g.c[(ay * g.w + ax) * 3 + c] * (1 - fx) + g.c[(ay * g.w + bx) * 3 + c] * fx) * (1 - fy) + (g.c[(by * g.w + ax) * 3 + c] * (1 - fx) + g.c[(by * g.w + bx) * 3 + c] * fx) * fy;
+        f.c[i * 3 + c] = a ? f.c[i * 3 + c] * a + v * (1 - a) : v; }
+      f.g[i] = 1; }
+  }
+  // Glätten nur in der Maske, damit keine Kästchen bleiben
+  const c = pyr[0].c, m = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) m[y * bw + x] = maske[(y + y0) * w + x + x0] ? 1 : 0;
+  for (let it = 0; it < 24; it++) for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) { const i = y * bw + x; if (!m[i]) continue;
+    for (let k = 0; k < 3; k++) c[i * 3 + k] = (c[(i - 1) * 3 + k] + c[(i + 1) * 3 + k] + c[(i - bw) * 3 + k] + c[(i + bw) * 3 + k]) / 4; }
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = y * bw + x; if (!m[i]) continue; const j = ((y + y0) * w + x + x0) * 4;
+    px[j] = Math.round(c[i * 3]); px[j + 1] = Math.round(c[i * 3 + 1]); px[j + 2] = Math.round(c[i * 3 + 2]); px[j + 3] = 255; }
+  return px;
+}
+function dehnen(m, w, h, d) {
+  if (d <= 0) return m; let a = m;
+  for (let s = 0; s < d; s++) { const b = new Uint8Array(a);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (a[i]) continue;
+      if ((x > 0 && a[i - 1]) || (x < w - 1 && a[i + 1]) || (y > 0 && a[i - w]) || (y < h - 1 && a[i + w])) b[i] = 1; }
+    a = b; }
+  return a;
+}
+// Form-Maske: Hintergrund im Kasten aus dem Rand schätzen (Füllen), markiert wird, was deutlich davon abweicht, etwas gedehnt.
+// Kein Rechteck: Pixel, die wie der Hintergrund aussehen, bleiben unberührt. Gibt null zurück, wenn der Kasten nicht frei steht (fast alles weicht ab).
+function maskeForm(px, w, h, box, opt = {}) {
+  const [x, y, bw, bh] = boxPx(box, w, h, opt.rand == null ? 3 : opt.rand), schwelle = opt.schwelle || 46;
+  const schaetz = new Uint8ClampedArray(px), innen = new Uint8Array(w * h);
+  for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) innen[j * w + i] = 1;
+  fuellen(schaetz, w, h, innen);
+  let m = new Uint8Array(w * h), n = 0;
+  for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) { const k = (j * w + i) * 4;
+    const d = Math.abs(px[k] - schaetz[k]) + Math.abs(px[k + 1] - schaetz[k + 1]) + Math.abs(px[k + 2] - schaetz[k + 2]);
+    if (d > schwelle) { m[j * w + i] = 1; n++; } }
+  if (!n || n > 0.9 * bw * bh) return null;
+  m = dehnen(m, w, h, opt.dehnen == null ? 2 : opt.dehnen);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (m[j * w + i] && (i < x || i >= x + bw || j < y || j >= y + bh)) m[j * w + i] = 0;
+  return m;
+}
+// Mittlere Farbe unter einer Maske (für die Schriftfarbe auf Orange)
+function farbeUnter(px, w, h, box) {
+  const [x, y, bw, bh] = boxPx(box, w, h); let r = 0, g = 0, b = 0, n = 0;
+  for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) { const k = (j * w + i) * 4; r += px[k]; g += px[k + 1]; b += px[k + 2]; n++; }
+  return n ? [r / n, g / n, b / n] : [0, 0, 0];
+}
+function istOrange(c) { return c[0] > 200 && c[1] > 90 && c[1] < 190 && c[2] < 110; }
+// Schriftfarbe im CI: Weiß, Navy, Sportblau, Orange; auf orangem Grund Navy; Blau oder Navy auf dunklem Grund wird Weiß
+function schriftFarbe(farbe, grund) {
+  const hell = 0.299 * grund[0] + 0.587 * grund[1] + 0.114 * grund[2];
+  if (istOrange(grund)) return BW_CI.navy;
+  if (farbe === 'navy') return hell < 90 ? BW_CI.weiss : BW_CI.navy;
+  if (farbe === 'orange') return hell > 170 ? BW_CI.navy : BW_CI.orange;
+  if (farbe === 'blau') return hell < 60 ? BW_CI.weiss : BW_CI.blau;
+  return hell > 200 ? BW_CI.navy : BW_CI.weiss;
+}
+// Logo oder Wappen in den Kasten setzen: Seitenverhältnis bleibt, mittig, nie größer als der Kasten
+function einpassen(box, w, h, lw, lh) {
+  const [x, y, bw, bh] = boxPx(box, w, h), f = Math.min(bw / lw, bh / lh), dw = lw * f, dh = lh * f;
+  return [x + (bw - dw) / 2, y + (bh - dh) / 2, dw, dh];
+}
+
+  var $ = function (id) { return document.getElementById(id); };
+  var h = location.hash || '', m = /(?:^|[#&])k=([a-z0-9]{16,64})(?:&|$)/.exec(h);
+  var pm = /(?:^|[#&])bp=([a-z0-9]{16,64})(?:&|$)/.exec(h);
+  var B = { probe: pm ? pm[1] : '', schluessel: m ? m[1] : '', maxMb: 10, an: null, orig: null, w: 0, h: 0, px: null, weg: '', ergebnis: {}, lauf: 0, bilder: {}, laeuft: false, sb: null, dauer: 0, usd: 0 };
+  var MAXSEITE = 2400, KISEITE = 1568;
+  var WEGNAME = { korrigieren: 'Nur korrigieren', aufraeumen: 'Aufräumen', fremd: 'Nur was uns betrifft', original: 'Original behalten' };
+  function meld(t) { $('bMeldung').textContent = t || ''; $('bMeldung').hidden = !t; }
+  function zugang() {
+    if (B.schluessel || B.probe) return Promise.resolve('');
+    return new Promise(function (fertig) {
+      var los = function () {
+        try { B.sb = B.sb || window.supabase.createClient(C.url, C.anon, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'svbc-auth', flowType: 'implicit' } }); } catch (e) { return fertig(''); }
+        B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
+      };
+      if (window.supabase) return los();
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.498'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+    });
+  }
+  function rufen(body) {
+    if (B.schluessel) body.schluessel = B.schluessel;
+    if (B.probe) body.probe = B.probe;
+    return zugang().then(function (z) {
+      return fetch(C.url + '/functions/v1/bildwart', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.anon, Authorization: 'Bearer ' + (z || C.anon) }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Der Bildwart ist gerade nicht erreichbar.' }; }); });
+  }
+  function tab(welcher) {
+    var bild = welcher === 'bild';
+    $('textTab').hidden = bild; $('bildTab').hidden = !bild;
+    $('tabText').setAttribute('aria-selected', bild ? 'false' : 'true'); $('tabBild').setAttribute('aria-selected', bild ? 'true' : 'false');
+  }
+  function bildLaden(src) { return new Promise(function (ok, nein) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = nein; i.src = src; }); }
+  function leinwand(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function hochladen(f) {
+    if (B.laeuft || !f) return;
+    meld('');
+    if (!/^image\/(png|jpeg)$/.test(f.type)) return meld('Bitte ein Bild als PNG oder JPG hochladen.');
+    if (f.size > B.maxMb * 1024 * 1024) return meld('Das Bild ist zu groß. Bitte höchstens ' + B.maxMb + ' MB.');
+    B.laeuft = true; $('bWarten').hidden = false; $('bErgebnis').hidden = true;
+    var url = URL.createObjectURL(f);
+    bildLaden(url).then(function (img) {
+      URL.revokeObjectURL(url);
+      var f1 = Math.min(1, MAXSEITE / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * f1), hh = Math.round(img.naturalHeight * f1);
+      var c = leinwand(w, hh), x = c.getContext('2d'); x.drawImage(img, 0, 0, w, hh);
+      B.orig = c; B.w = w; B.h = hh; B.px = x.getImageData(0, 0, w, hh); B.quelle = [img.naturalWidth, img.naturalHeight];
+      var f2 = Math.min(1, KISEITE / Math.max(w, hh)), k = leinwand(Math.round(w * f2), Math.round(hh * f2));
+      k.getContext('2d').drawImage(c, 0, 0, k.width, k.height);
+      return rufen({ bild: k.toDataURL('image/jpeg', 0.86).split(',')[1] });
+    }).then(function (j) {
+      if (!j || !j.ok) { meld((j && j.error) || 'Der Bildwart ist gerade nicht erreichbar.'); return; }
+      B.an = j.analyse; B.lauf = j.lauf || 0; B.dauer = j.dauer_ms || 0; B.usd = j.usd || 0; B.ergebnis = {};
+      return vorbereiten().then(function () { zeigen(B.an.weg); });
+    }).catch(function () { meld('Das Bild ließ sich nicht öffnen.'); })
+      .then(function () { B.laeuft = false; $('bWarten').hidden = true; $('datei').value = ''; });
+  }
+
+  // Wappen, Partnerlogos und Schriften laden; Maße der Logos für den Plan (zu kleine Logos bleiben unverändert)
+  function vorbereiten() {
+    var lade = [document.fonts ? Promise.all([document.fonts.load('80px BWAnton'), document.fonts.load('700 40px BWBarlowC')]).catch(function () {}) : Promise.resolve()];
+    var dateien = { wappen: 'kit/wappen-original.png' };
+    (B.an.logos || []).forEach(function (l) { if (l.partner) dateien[l.partner] = 'kit/logos/' + l.partner + '.png'; });
+    Object.keys(dateien).forEach(function (k) { if (!B.bilder[k]) lade.push(bildLaden(dateien[k]).then(function (i) { B.bilder[k] = i; }, function () {})); });
+    return Promise.all(lade);
+  }
+  function info() {
+    var lg = {}; Object.keys(B.bilder).forEach(function (k) { if (k !== 'wappen') lg[k] = [B.bilder[k].naturalWidth, B.bilder[k].naturalHeight]; });
+    return { w: B.w, h: B.h, logos: lg };
+  }
+  function rgb(a) { return 'rgb(' + a[0] + ',' + a[1] + ',' + a[2] + ')'; }
+
+  // Das bessere Plakat für einen Weg: erst alle Formen füllen, dann Originale einsetzen, zuletzt die Schrift
+  function bauen(weg) {
+    var c = leinwand(B.w, B.h), x = c.getContext('2d');
+    if (weg === 'original') { x.drawImage(B.orig, 0, 0); return { c: c, hinweise: [] }; }
+    var plan = planen(B.an, weg, info()), hw = plan.hinweise.slice(), px = new Uint8ClampedArray(B.px.data), fertig = [];
+    plan.schritte.forEach(function (s) {
+      var mk = maskeForm(B.px.data, B.w, B.h, s.box, { dehnen: s.art === 'text' ? 3 : 2 });
+      if (!mk) { hw.push(s.art === 'text' ? 'Bitte prüfen: Eine Zeile ließ sich nicht sauber lösen und blieb, wie sie war.' : 'Bitte prüfen: Eine Stelle ließ sich nicht sauber lösen und blieb unverändert.'); return; }
+      fuellen(px, B.w, B.h, mk); fertig.push(s);
+    });
+    x.putImageData(new ImageData(px, B.w, B.h), 0, 0);
+    fertig.forEach(function (s) {
+      if (s.art === 'wappen' || s.art === 'logo') {
+        var i = B.bilder[s.art === 'wappen' ? 'wappen' : s.partner]; if (!i) return;
+        var r = einpassen(s.box, B.w, B.h, i.naturalWidth, i.naturalHeight); x.drawImage(i, r[0], r[1], r[2], r[3]);
+      } else if (s.art === 'text') {
+        var z = s.zeile, b = boxPx(z.box, B.w, B.h), grund = farbeUnter(px, B.w, B.h, z.box), fam = z.gross ? 'BWAnton' : 'BWBarlowC', gew = z.gross ? '' : '700 ';
+        var gr = Math.max(8, Math.round(b[3] * (z.gross ? 0.92 : 0.86)));
+        x.font = gew + gr + 'px ' + fam; var tw = x.measureText(z.text).width;
+        if (tw > b[2]) { gr = Math.max(8, Math.floor(gr * b[2] / tw)); x.font = gew + gr + 'px ' + fam; }
+        x.fillStyle = rgb(schriftFarbe(z.farbe, grund)); x.textBaseline = 'middle';
+        x.textAlign = z.ausrichtung === 'mitte' ? 'center' : z.ausrichtung === 'rechts' ? 'right' : 'left';
+        var tx = z.ausrichtung === 'mitte' ? b[0] + b[2] / 2 : z.ausrichtung === 'rechts' ? b[0] + b[2] : b[0];
+        x.fillText(z.text, tx, b[1] + b[3] / 2 + gr * 0.04);
+      }
+    });
+    if (Math.max(B.quelle[0], B.quelle[1]) < 1200) hw.push('Bitte prüfen: Das Bild ist für den Druck zu klein.');
+    return { c: c, hinweise: hw };
+  }
+
+  function zeigen(weg) {
+    B.weg = weg;
+    if (!B.ergebnis[weg]) B.ergebnis[weg] = bauen(weg);
+    var e = B.ergebnis[weg], v = $('bVorher'), n = $('bNachher');
+    v.width = B.w; v.height = B.h; v.getContext('2d').drawImage(B.orig, 0, 0);
+    n.width = B.w; n.height = B.h; n.getContext('2d').drawImage(e.c, 0, 0);
+    var hw = weg === 'original' ? [] : hinweiseMischen(e.hinweise, B.an.hinweise);
+    $('bPruefListe').innerHTML = ''; hw.forEach(function (t) { var p = document.createElement('p'); p.textContent = t; $('bPruefListe').appendChild(p); });
+    $('bPruef').hidden = !hw.length;
+    $('bGrund').textContent = weg === 'original' ? 'Du behältst dein Original.' : (WEGNAME[weg] + (B.an.grund ? ': ' + B.an.grund : ''));
+    $('bGrund').hidden = false;
+    var wege = B.an.absender === 'fremd' ? ['fremd', 'original'] : ['korrigieren', 'aufraeumen', 'original'];
+    $('bWege').innerHTML = '';
+    wege.forEach(function (w) { var k = document.createElement('button'); k.type = 'button'; k.textContent = WEGNAME[w]; k.setAttribute('aria-pressed', w === weg ? 'true' : 'false'); k.addEventListener('click', function () { zeigen(w); }); $('bWege').appendChild(k); });
+    $('bErgebnis').hidden = false;
+  }
+  function gemerkt() { if (B.lauf) { var l = B.lauf; B.lauf = 0; rufen({ geladen: l }).catch(function () {}); } }
+  function laden(name, blob) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  function alsPng() { B.ergebnis[B.weg].c.toBlob(function (b) { if (b) { laden('plakat-bildwart.png', b); gemerkt(); } }, 'image/png'); }
+  function alsPdf() {
+    var los = function () {
+      var c = B.ergebnis[B.weg].c, J = window.jspdf && window.jspdf.jsPDF; if (!J) return meld('Das PDF ließ sich nicht erstellen.');
+      var d = new J({ unit: 'px', format: [c.width, c.height], orientation: c.width > c.height ? 'l' : 'p', hotfixes: ['px_scaling'] });
+      d.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, c.width, c.height);
+      laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
+    };
+    if (window.jspdf) return los();
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.498'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+  }
+  function neu() { B.an = null; B.ergebnis = {}; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
+
+  $('tabText').addEventListener('click', function () { tab('text'); });
+  $('tabBild').addEventListener('click', function () { tab('bild'); });
+  $('datei').addEventListener('change', function () { hochladen(this.files && this.files[0]); });
+  var hoch = $('hoch');
+  ['dragenter', 'dragover'].forEach(function (ev) { hoch.addEventListener(ev, function (e) { e.preventDefault(); hoch.classList.add('drueber'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { hoch.addEventListener(ev, function (e) { e.preventDefault(); hoch.classList.remove('drueber'); }); });
+  hoch.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; hochladen(f); });
+  $('bPng').addEventListener('click', alsPng); $('bPdf').addEventListener('click', alsPdf); $('bNeu').addEventListener('click', neu);
+
+  window.BILDWART = { planen: planen, maskeForm: maskeForm, fuellen: fuellen, ordnen: ordnen, stand: function () { return { weg: B.weg, an: B.an, dauer: B.dauer, usd: B.usd, wege: Object.keys(B.ergebnis) }; } };
+  // Tab nur zeigen, wenn der Server ihn freigibt (private.bildwart_cfg.tab_an); sonst bleibt die Seite wie bisher
+  rufen({ stand: true }).then(function (j) {
+    if (!j || !j.ok) return;
+    if (j.max_mb) { B.maxMb = j.max_mb; $('maxmb').textContent = j.max_mb; }
+    // Probelink: nur der Bild-Tab (der Textwart braucht dort seinen eigenen Link)
+    if (B.probe) { tab('bild'); return; }
+    $('tabs').hidden = false; if (/(?:^|[#&])bild(?:=1)?(?:&|$)/.test(h)) tab('bild');
   }).catch(function () {});
 })();
 </script>

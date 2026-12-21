@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.497', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.498', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19696,6 +19696,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.498',v:'0.99.498',datum:'2026-12-21',titel:'Bildwart vorbereitet',kurz:'Der Textwart bekommt einen zweiten Tab für Plakate. Er ist noch nicht freigeschaltet.',punkte:[{r:'admin',t:'Bildwart: Plakat hochladen, die App setzt Wappen und Partnerlogos aus den Originaldateien ein und kann die Schrift neu setzen. Bleibt unsichtbar, bis Lukas ihn freigibt.'}]},
   {id:'0.99.497',v:'0.99.497',datum:'2026-12-21',titel:'Direkt zur Anleitung',kurz:'Die Mitteilung öffnet die Anleitung auch bei bereits geöffneter App.',punkte:['Das aktuelle Menü bleibt im Hintergrund erhalten.']},
   {id:'0.99.496',v:'0.99.496',datum:'2026-12-21',titel:'Einfacher zur App',kurz:'Auf der Startseite führt ein Tipp direkt zur passenden Anleitung.',punkte:['Im Menü Mehr rücken die Einträge beim Öffnen ins Bild.','Beim Blättern gilt deine Einstellung für Vibration.']},
   {id:'0.99.495',v:'0.99.495',datum:'2026-12-21',titel:'Direkt zur Installation',kurz:'Du kannst die Anleitung jetzt schon vor der Anmeldung öffnen.',punkte:['Öffne den Link auf deinem Handy und melde dich nach der Installation in der App an.']},

@@ -1,3 +1,15 @@
+  const r=_gt40.apply(this,arguments);
+  try{ if(svCurTab()==='vorstand'){ sv40VsRender(); sv4HubBar('vorstand'); }
+    const side=document.querySelector('.snav button[data-tab="kalender"]'); if(side&&['kalender','orga','vorstand'].includes(svCurTab())){ document.querySelectorAll('.snav button[data-tab]').forEach(b=>b.classList.toggle('active',b===side)); } }catch(e){ console.warn('Aufgabensteuerung',e); }
+  return r; }; }
+// Hubleiste auch für Termine und Aufgaben (deren eigene goTab-Hüllen zeichnen sie nicht)
+{ const _gt40h=goTab; goTab=function(){ const r=_gt40h.apply(this,arguments); try{ const c=svCurTab(); if(c==='kalender'||c==='orga'||c==='vorstand')sv4HubBar(c); sv40HubFade(); }catch(e){} return r; }; }
+function sv40HubFade(){ const bar=document.getElementById('hubbar'), inn=bar&&bar.querySelector('.hub-in'); if(!inn)return; const upd=()=>bar.classList.toggle('sv40-r',inn.scrollWidth-inn.scrollLeft-inn.clientWidth>6); upd(); if(!inn.dataset.sv40){ inn.dataset.sv40=1; inn.addEventListener('scroll',upd,{passive:true}); } }
+
+/* =====================================================================
+   3. Mannschaft → Spieler
+   ===================================================================== */
+// Spalten, die nicht mehr gepflegt werden oder doppelt sind: Schwacher Fuß, Datenbasis (steht im Profil), Zuletzt da (steckt in Beteiligung und Status),
 // Mannschaft (die Liste ist schon je Mannschaft), Rolle und Charakter (seit 0.22 durch PlayStyles ersetzt, werden nicht mehr gepflegt)
 const SV40_WEG=['wf','basis','last','team','rolle','charakter','luecken'];   // 0.42: Lücken raus aus der Spielerübersicht
 { const _co40=mnColOk; mnColOk=function(c){ return !SV40_WEG.includes(c)&&_co40.apply(this,arguments); }; }

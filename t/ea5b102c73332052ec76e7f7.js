@@ -1,3 +1,5 @@
+  {id:'0.99.119',v:'0.99.119',datum:'2026-11-21',titel:'Banden gestalten und Präsentationen teilen',kurz:'Bandenentwürfe lassen sich je Firma bearbeiten und speichern. Persönliche Präsentationen behalten eure Auswahl.',
+    punkte:[{ic:'i',t:'Bande direkt bearbeiten',d:'Der kleine Bearbeiten-Knopf an der Vorschau öffnet das Bandenstudio. Logo aufbereiten, CI-Vorlage wählen und mit dem grünen Knopf speichern. Eure eigenen Änderungen werden durch neue Vorschläge nicht überschrieben.',r:'admin'},{ic:'i',t:'Begrenzte Bearbeitung für Kunden',d:'Das Partner-Team kann die Bearbeitung für den persönlichen Kundenlink freigeben. Kunden dürfen das Logo und zwei feste Anordnungen wählen. Zusätzliche Texte, Schrift- und Farbwahl bleiben beim Team.',r:'admin'},{ic:'i',t:'Präsentation mit Auswahl teilen',d:'Über das Teilen-Symbol erhältst du QR-Code, Link, WhatsApp- und E-Mail-Auswahl. Die freiwillige Auswertung unterscheidet spätere Nutzung vom gemeinsamen Gespräch. Erinnerungen schaltest du selbst ein.',r:'admin'},{ic:'i',t:'Druckdatei mit passenden Vorgaben',d:'Das Bandenstudio exportiert PDF mit Vektorschrift, Endmaß und Beschnitt. Farbprofil und Mindestauflösung müssen zu eurer Druckerei passen. Eine Vorschau ersetzt keine Druckfreigabe.',r:'admin'}]},
   {id:'0.99.118',v:'0.99.118',datum:'2026-11-21',titel:'Scouting lädt auch bei fehlender Liga',kurz:'Leere Ligaangaben bei Vereinswechseln blockieren die Spielersuche nicht mehr.',punkte:[{ic:'i',t:'Fehlende Angaben bleiben erkennbar',d:'Alle Ligaansichten behandeln fehlende Werte als unbekannt. Auch der Vereinswechsel-Abgleich behält die aktuelle Quellliga bei.',r:'scout'}]},
   {id:'0.99.117',v:'0.99.117',datum:'2026-11-21',titel:'Aktuelle Quellliga bleibt sichtbar',kurz:'Auch Landesliga und weitere Ligen werden ohne Rückfall auf alte Ligadaten angezeigt.',punkte:[{ic:'i',t:'Keine alte Liga als Ersatz',d:'Ist eine aktuelle Liga nicht als Suchkürzel hinterlegt, zeigen Markt und Profil ihre Quellenbezeichnung. Fehlende Ligaangaben heißen ausdrücklich unbekannt. Historische Statistiken bleiben erhalten. Auch Bestenliste, Moneyball und Suchvorschläge berücksichtigen das Scoutinggebiet.',r:'scout'}]},
   {id:'0.99.116',v:'0.99.116',datum:'2026-11-21',titel:'Aktueller Verein im Scouting',kurz:'Liga, Vereinsname und Suchfilter verwenden dieselbe aktuelle Zugehörigkeit.',punkte:[{ic:'i',t:'Wechsel richtig einordnen',d:'Markt und Profil zeigen den aktuellen Kader, ersatzweise belegte Einsätze. Mehrere Mannschaften bleiben sichtbar. Frühere Saisonstatistiken bleiben erhalten. Gruppenliga-Spieler außerhalb unseres Gebiets werden auch bei anderen Gruppenliga-Staffeln ausgeblendet.',r:'scout'}]},
@@ -1514,15 +1516,3 @@ Object.keys(SV_SIDE).forEach(r=>{ const L=SV_SIDE[r]; if(!Array.isArray(L))retur
 { const _gt40=goTab; goTab=function(tab){
   if(tab==='steuerung')tab='kalender';
   if(tab==='vorstand')sv40VsPanel();
-  const r=_gt40.apply(this,arguments);
-  try{ if(svCurTab()==='vorstand'){ sv40VsRender(); sv4HubBar('vorstand'); }
-    const side=document.querySelector('.snav button[data-tab="kalender"]'); if(side&&['kalender','orga','vorstand'].includes(svCurTab())){ document.querySelectorAll('.snav button[data-tab]').forEach(b=>b.classList.toggle('active',b===side)); } }catch(e){ console.warn('Aufgabensteuerung',e); }
-  return r; }; }
-// Hubleiste auch für Termine und Aufgaben (deren eigene goTab-Hüllen zeichnen sie nicht)
-{ const _gt40h=goTab; goTab=function(){ const r=_gt40h.apply(this,arguments); try{ const c=svCurTab(); if(c==='kalender'||c==='orga'||c==='vorstand')sv4HubBar(c); sv40HubFade(); }catch(e){} return r; }; }
-function sv40HubFade(){ const bar=document.getElementById('hubbar'), inn=bar&&bar.querySelector('.hub-in'); if(!inn)return; const upd=()=>bar.classList.toggle('sv40-r',inn.scrollWidth-inn.scrollLeft-inn.clientWidth>6); upd(); if(!inn.dataset.sv40){ inn.dataset.sv40=1; inn.addEventListener('scroll',upd,{passive:true}); } }
-
-/* =====================================================================
-   3. Mannschaft → Spieler
-   ===================================================================== */
-// Spalten, die nicht mehr gepflegt werden oder doppelt sind: Schwacher Fuß, Datenbasis (steht im Profil), Zuletzt da (steckt in Beteiligung und Status),
