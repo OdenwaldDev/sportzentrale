@@ -1,5 +1,5 @@
-import { isDay, sourceUrl } from './domain.mjs?v=beta-0.99.514';
-import { bindings } from './opportunity-sources.mjs?v=beta-0.99.514';
+import { isDay, sourceUrl } from './domain.mjs?v=beta-0.99.515';
+import { bindings } from './opportunity-sources.mjs?v=beta-0.99.515';
 
 // Redaktionelle Vorschläge zu bestehenden Akten. Keine neuen Vereinsbedarfe oder Zusagen.
 export const departments = {football:'Abteilung Fußball',youth:'Jugendfußball',club:'Gesamtverein'};

@@ -689,7 +689,7 @@ async function peRender(B){
   const offenTxt=`offen · ${nRe} Rechnung${nRe===1?'':'en'}`+(nSp?`<small class="pe-spz">Dazu ${nSp} Spendenzusage${nSp===1?'':'n'} über ${peEur(spO.reduce((a,r)=>a+(+r.brutto||0),0))}, freiwillig</small>`:'');
   B.innerHTML=`${peSteuerFehlt()?`<div class="pe-steuer" role="note"><span>${SVI('info')} Steuernummer fehlt, Rechnungen warten.</span><button type="button" class="btn ghost sm" data-pev="verein">Vereinsdaten öffnen</button></div>`:''}<div class="pe-kpis">
       <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${aktiv.length}</b><span>${aktiv.length===1?'Vertrag':'Verträge'} bei ${nP} ${nP===1?'Partner':'Partnern'}</span></button>
-      <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${summe==null?'Offen':peEur(Math.round(summe))}</b><span>brutto pro Jahr${zeit?.missing[0]?' · unvollständig':''}</span></button>
+      <button type="button" class="pe-kpi" data-pev="laufzeiten"><b>${summe==null?'Offen':peEur(Math.round(summe))}</b><span>laufende Verträge · brutto pro Jahr${zeit?.missing[0]?' · unvollständig':''}</span></button>
       <button type="button" class="pe-kpi${bald?' warn':''}" data-pev="laufzeiten"><b>${bald}</b><span>laufen in 12 Monaten aus</span></button>
       <button type="button" class="pe-kpi" data-pev="heute"><b>${nK}</b><span>${nK===1?'Sache':'Sachen'} zu tun</span></button>
       <button type="button" class="pe-kpi voll${ueberf?' rot':offenR.length?' warn':''}" data-pev="rechnungen"><b>${peEur(reO.reduce((a,r)=>a+(+r.brutto||0),0))}</b><span>${offenTxt}</span></button>

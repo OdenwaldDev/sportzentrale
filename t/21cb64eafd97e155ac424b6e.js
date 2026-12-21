@@ -429,7 +429,8 @@ function pzZeitDaten(d,h,jahr=false){
   !(tag(a.beginn)&&ende(b)&&a.beginn>ende(b)||tag(b.beginn)&&ende(a)&&b.beginn>ende(a));
  const warn=(sponsor,label,text)=>{unklar.add(sponsor);warnings.push((label||'Partner')+' · '+text)};
  const angebote=V.filter(v=>v.status==='angebot'&&(!v.angebot_bis||v.angebot_bis>=h)&&(!day(v.erstellt_am)||day(v.erstellt_am)<=h));
- for(const z of d.zusagen||[]){
+ // Die Jahreskarte zeigt ausschließlich bereits laufende Verträge.
+ for(const z of jahr?[]:(d.zusagen||[])){
   if(!tag(z.zugesagt_am)||z.zugesagt_am>h)continue;
   const linked=V.find(v=>v.id&&v.id===z.vertrag?.id&&v.sponsor===z.sponsor);
   const same=V.filter(v=>v.sponsor===z.sponsor&&v.beginn&&+v.beginn.slice(0,4)-Number(v.beginn.slice(5,7)<'07')===+z.saison&&(v.positionen||[]).some(p=>p.key===z.stufe));
@@ -457,7 +458,7 @@ function pzZeitDaten(d,h,jahr=false){
     warn(z.sponsor,z.firma,'Zusage und Angebote sind nicht eindeutig zugeordnet. Diese Zusage und die offenen Angebote werden nicht eingerechnet.');
     continue;
    }
-   const tax=chosen?.ust_satz??v?.ust_satz??d.verein?.ust_satz;
+   const tax=chosen?.ust_satz??d.verein?.ust_satz;
    const matches=chosen?[chosen]:[];
    const times=matches.length===1?matches[0].saisons:z.planung_saisons;
    const estimate=!Number.isInteger(times)||times<1;
@@ -465,7 +466,8 @@ function pzZeitDaten(d,h,jahr=false){
    const rabatt=estimate&&!same.length&&!v&&z.stufe==='premium'&&Number(z.betrag_netto)>0&&Number(z.betrag_netto)%896===0;
    const basis=chosen?chosen.netto_jahr:!estimate&&!matches.length&&z.planung_rabatt===10?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):rabatt?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):z.betrag_netto;
    const n=rows[0].length;
-   add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||v?.beginn,dauer:estimate?3:times},z.zugesagt_am,basis);
+   add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||(Number.isInteger(+z.saison)&&+z.saison>1900?z.saison+'-07-01':null),
+     ende:chosen?.ende||(!estimate&&Number.isInteger(+z.saison)&&+z.saison>1900?(Number(z.saison)+times)+'-06-30':null),dauer:estimate?3:times},z.zugesagt_am,basis);
    if(estimate&&rows[0].length>n){
     const e=rows[0].pop();vorschau+=e.cents;
     warnings.push(z.firma+' · '+(z.kennung||z.stufe_text||'Zusage')+' · Vorschau für drei Jahre'+(rabatt?' mit 10 % Laufzeitnachlass auf den angenommenen Listenpreis':''));
@@ -481,7 +483,7 @@ function pzZeitDaten(d,h,jahr=false){
    const dates=[claims.get(v.id),day(v.unterschrieben_am),day(v.gegengezeichnet_am)].filter(t=>t&&t<=h).sort();
    const t=dates[0]||tag(v.beginn);
    if(!t||t<=h)add(0,{...v,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===day(v.unterschrieben_am)?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
-  }else if(!covered.has(v.id)&&angebote.includes(v)){
+  }else if(!jahr&&!covered.has(v.id)&&angebote.includes(v)){
    const signed=V.filter(a=>a.status!=='angebot'&&parallel(a,v));
    if(signed.length){
     const p=pakete(v);
@@ -502,7 +504,7 @@ function pzZeitDaten(d,h,jahr=false){
   }
  }
  const known=new Set([...unklar,...rows.flat().map(e=>e.id)]);
- for(const k of pzLetzteKontakte(d,h).values()){
+ for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
   const price=d.leistungen?.find(l=>l.key===key)?.preis;
