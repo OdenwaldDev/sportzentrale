@@ -477,16 +477,19 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
         schritt(i+richtung);
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
           feld.animate?.([{transform:'translateX('+(richtung*22)+'px)',opacity:.5},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});
-          try{navigator.vibrate?.(8);}catch(e){}
+          try{
+            if(typeof svHaptic==='function')svHaptic('light');
+            else if(localStorage.getItem('svHaptik')!=='aus')navigator.vibrate?.(8);
+          }catch(e){}
         }
       };
       dialog.wechselSeite=blatt;
       dialog.onkeydown=e=>{
-        if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+        if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.closest('input,textarea,select,[contenteditable]'))return;
         if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();blatt(e.key==='ArrowRight'?1:-1);}
       };
       const nav=document.createElement('nav');nav.className='wechselNav';nav.setAttribute('aria-label','Seiten');
-      nav.innerHTML='<button type="button" aria-label="Vorige Seite">‹</button><span>Zum Blättern wischen</span><button type="button" aria-label="Nächste Seite">›</button>';
+      nav.innerHTML='<button type="button" aria-label="Vorige Seite">‹</button><span>Wischen</span><button type="button" aria-label="Nächste Seite">›</button>';
       nav.firstChild.disabled=i===0;nav.lastChild.disabled=i===schritte.length-1;
       nav.firstChild.onclick=()=>blatt(-1);nav.lastChild.onclick=()=>blatt(1);
       taste(weiter,()=>{
@@ -540,7 +543,10 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
     const regel=paare.find(a=>g.zone.matches(a[0]));
     if(!regel?.[1])return;
     const b=g.zone.querySelector(regel[x>0?2:1]);
-    if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length)b.click();
+    if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length){
+      b.click();
+      if(typeof svHaptic==='function')svHaptic('light');
+    }
   },{passive:true});
 })();
 
@@ -712,14 +718,22 @@ function installHilfe(){
 }
 function installWegPruefen(root){
   const box=root.querySelector('.g-install');if(!box)return;
-  if(window.svAppWechsel&&!box.querySelector('[data-wechsel]')){
-    const b=document.createElement('button');b.type='button';b.dataset.wechsel='';b.className='btn ghost';
-    b.textContent='Schritt für Schritt';b.onclick=gastWechsel;box.append(b);
-  }
   const os=handySystem();
   handyStatus().then(d=>{
     if(!box.isConnected||!d)return;
     const weg=handyStoreWeg(os,d),text=box.querySelector('[data-install-text]'),link=box.querySelector('[data-install-link]');
+    if(weg&&window.svAppWechsel){
+      box.dataset.guide='1';
+      box.querySelector('[data-install-titel]').textContent=os==='ios'?'SVBSC fürs iPhone':'SVBSC für Android';
+      text.textContent='Installiere die App mit deinem bestehenden Vereinszugang.';
+      link.href='./#appwechsel';link.dataset.wechsel='';link.textContent='Anleitung öffnen';
+      link.setAttribute('aria-haspopup','dialog');
+      link.onclick=e=>{
+        if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return;
+        e.preventDefault();void gastWechsel();
+      };
+      return;
+    }
     if(weg==='ios-store'){
       text.textContent='Installiere SVBSC und melde dich mit deiner bisherigen E-Mail-Adresse an.';
       link.href=handyLink(weg);link.textContent='Im App Store öffnen';

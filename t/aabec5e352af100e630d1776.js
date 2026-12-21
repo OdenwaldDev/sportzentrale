@@ -21,7 +21,6 @@
     const ziel=s114Link(weg);
     inhalt=texte[weg];
     aktionen='<a class="btn" href="'+svEsc(ziel)+'" data-s114="los" target="_blank" rel="noopener">'+labels[weg]+'</a><button type="button" class="btn ghost" data-s114="spaeter">Später</button>';
-    if(weg==='android')aktionen+='<a class="btn ghost" href="https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc" target="_blank" rel="noopener">Bereits Tester? Zum Play Store</a>';
   }else{
     inhalt=zustand==='denied'?svPushHinweis():zustand==='unsupported'?(os==='ios'?'Push auf dem iPhone braucht iOS 16.4 oder neuer und das Vereinssymbol auf dem Home-Bildschirm.':'Diese App-Version unterstützt hier keine Mitteilungen. Prüfe, ob ein Update verfügbar ist.'):zustand==='unknown'?'Der Mitteilungsstatus lässt sich gerade nicht abrufen. Prüfe deine Verbindung und versuche es erneut.':'Schalte Push ein, damit Trainingsabfragen und Terminänderungen direkt auf diesem Handy ankommen.';
     const aktivieren=zustand==='off';
@@ -32,11 +31,17 @@
   if(k.dataset.h===html)return;
   k.dataset.h=html;k.innerHTML=html;
   const direkt=k.querySelector('[data-s114=los]');
-  if(direkt && (weg==='android'||weg==='ios-store')){
-    const hilfe=document.createElement('button');
-    hilfe.type='button';hilfe.className='btn ghost';hilfe.textContent='Schritt für Schritt';
-    hilfe.onclick=()=>s114Guide();
-    direkt.after(hilfe);
+  if(direkt&&store&&typeof window.svAppWechsel==='function'){
+    direkt.href='./#appwechsel';
+    direkt.textContent='Anleitung öffnen';
+    direkt.setAttribute('aria-haspopup','dialog');
+    direkt.addEventListener('click',e=>{
+      if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+      e.preventDefault();
+      void s114Guide().then(ok=>{
+        if(!ok)k.querySelector('[data-s114-feedback]').textContent='Beende zuerst die laufende Ansicht. Dein Training läuft weiter.';
+      });
+    });
   }
   const spaeter=k.querySelector('[data-s114=spaeter]');
   if(spaeter)spaeter.onclick=()=>{s114Merk(weg,14);void s114Karte();};
@@ -50,7 +55,7 @@
     }catch(e){meldung.textContent='Die Einrichtung ist offen. Prüfe deine Verbindung und versuche es erneut.';}
     finally{aktiv.disabled=false;await s114Karte();}
   };
-  const los=k.querySelector('[data-s114=los]');if(los)los.onclick=()=>{try{if(typeof n2Ev==='function')n2Ev('a:store:holen:'+weg);}catch(e){}};
+  const los=k.querySelector('[data-s114=los]');if(los)los.onclick=e=>{if(e.defaultPrevented)return;try{if(typeof n2Ev==='function')n2Ev('a:store:holen:'+weg);}catch(e){}};
 }
 if(typeof renderHome === 'function'){ const _rh114 = renderHome; renderHome = function(){ const r = _rh114.apply(this, arguments); try{ s114Karte(); }catch(e){} return r; }; }
 
@@ -104,11 +109,30 @@ function s115Zu(sh){ sh.querySelectorAll(':scope > h4[data-s115]').forEach(h => 
 function s115Klick(h){
   const sh = document.getElementById('moreSheet'); if(!sh) return;
   S115.offen = S115.offen === h.dataset.n77g ? null : h.dataset.n77g; s115Zu(sh);
-  if(S115.offen){ setTimeout(() => { try{ h.scrollIntoView({ block:'nearest', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth' }); }catch(e){} }, 30); }
+  if(typeof svHaptic==='function')svHaptic('light');
+  if(S115.offen)requestAnimationFrame(()=>{
+    if(!sh.isConnected||!sh.classList.contains('open')||S115.offen!==h.dataset.n77g)return;
+    const kopf=h.getBoundingClientRect(),rahmen=sh.getBoundingClientRect();
+    const unten=h.nextElementSibling?.getBoundingClientRect().bottom||kopf.bottom;
+    const platz=kopf.top-rahmen.top-14;
+    const delta=Math.min(platz,Math.max(0,unten-rahmen.bottom+16));
+    if(Math.abs(delta)>1)sh.scrollBy({top:delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  });
 }
 function s115Falten(){
   if(navigator.webdriver && !window.S115_TEST) return;   // automatische Tests der älteren Runden sehen alle Knöpfe wie bisher (window.S115_TEST schaltet die Ordner ein)
   const sh = document.getElementById('moreSheet'); if(!sh) return;
+  if(!sh.dataset.blaettern){
+    sh.dataset.blaettern='1';
+    sh.addEventListener('keydown',e=>{
+      if(!e.target.matches('h4[data-s115]')||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+      const liste=Array.from(sh.querySelectorAll(':scope > h4[data-s115]')).filter(h=>h.getClientRects().length);
+      const i=liste.indexOf(e.target);
+      if(i<0)return;
+      const ziel={ArrowDown:(i+1)%liste.length,ArrowUp:(i+liste.length-1)%liste.length,Home:0,End:liste.length-1}[e.key];
+      if(Number.isInteger(ziel)){e.preventDefault();liste[ziel].focus();}
+    });
+  }
   sh.querySelectorAll(':scope > h4[data-n77g]').forEach(h => {
     if(h.dataset.n77g === 'Übersicht' || h.dataset.s115) return;
     const g = h.nextElementSibling; if(!g || !g.classList.contains('sgrid')) return;
@@ -151,7 +175,7 @@ function s115Gross(){
     return _p.apply(this, arguments); }; }
 try{ n77Ordnen(); }catch(e){}
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm115css'; s.textContent="/* Beta 0.99.54 · Mehr-Menü: Bereiche als Ordner */\nhtml body #moreSheet > h4[data-s115]{\n display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;min-height:54px;\n margin:3px 0 0!important;padding:12px 16px;box-sizing:border-box;line-height:1.28;\n font:600 16px/1.28 InterV,system-ui!important;letter-spacing:-.018em;text-transform:none!important;\n border-radius:15px;color:#f5faf7!important;background:#222a2b!important;border:0!important;\n box-shadow:none!important;-webkit-tap-highlight-color:transparent;user-select:none;overflow-wrap:anywhere}\nhtml body #moreSheet > h4[data-s115]::before{display:none!important}\nhtml body #moreSheet > h4[data-s115]::after{content:\"\";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);color:#bfceca;flex:none;margin-right:3px}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"]{color:#15231d!important;background:#c5e1b8!important}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"]::after{transform:rotate(-135deg) translateY(-2px);color:inherit}\nhtml body #moreSheet > h4[data-s115]:focus-visible{outline:2px solid #ffb585;outline-offset:1px}\n#moreSheet > .sgrid.s115-zu{display:none!important}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"] + .sgrid{margin:8px 0 15px;gap:7px}\n@media(hover:hover){html body #moreSheet > h4[data-s115][aria-expanded=\"false\"]:hover{background:#32403d!important}}\n@media(prefers-reduced-motion:no-preference){\n #moreSheet > h4[data-s115]::after{transition:transform .18s ease}\n #moreSheet > h4[data-s115][aria-expanded=\"true\"] + .sgrid{animation:s115-auf .18s ease-out}}\n@keyframes s115-auf{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}\n\n/* Wappen beim Wechsel */\n#s115Ueb{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;}\n#s115Ueb.an{animation:s115-ueb .34s ease-out;}\n#s115Ueb .s115-l{position:relative;width:76px;height:76px;display:flex;align-items:center;justify-content:center;}\n#s115Ueb .s115-l img{width:44px;height:44px;object-fit:contain;position:relative;}\n#s115Ueb .s115-l i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(91,155,255,.14);border-top-color:#5b9bff;border-right-color:rgba(91,155,255,.45);animation:s115-spin .7s cubic-bezier(.5,.2,.5,.8) infinite;}\n#s115Ueb .s115-l i.b{inset:9px;border-top-color:transparent;border-bottom-color:rgba(169,156,255,.6);border-left-color:rgba(169,156,255,.25);animation-duration:1s;animation-direction:reverse;}\n@keyframes s115-ueb{0%{opacity:0;}20%{opacity:.97;}62%{opacity:.97;}100%{opacity:0;}}\n@media (prefers-reduced-motion:reduce){#s115Ueb{display:none;}}\n@keyframes s115-spin{to{transform:rotate(360deg);}}\n\n/* Mobile Bereichswahl */\nhtml body #moreSheet.open{border-radius:26px 26px 0 0!important;padding-inline:clamp(12px,4vw,24px);background:#101516!important}\n#moreSheet [data-n77g=\"Übersicht\"]{--szene:url('partner/orga-taktik.webp')}\n#moreSheet [data-n77g=\"Senioren\"]{--szene:url('partner/vereinsfoto-teamkreis.webp')}\n#moreSheet [data-n77g=\"Jugend\"]{--szene:url('partner/r-netz.webp')}\n#moreSheet [data-n77g=\"Spieltag\"]{--szene:url('partner/stadion-abend.webp')}\n#moreSheet [data-n77g=\"Veranstaltungen\"]{--szene:url('partner/ressort-events.webp')}\n#moreSheet [data-n77g=\"Partner\"]{--szene:url('partner/ressort-verbund.webp')}\n#moreSheet [data-n77g=\"Verein\"]{--szene:url('partner/stadion-original-clubhaus-panorama.jpg')}\n#moreSheet [data-n77g^=\"Kommunikation\"]{--szene:url('partner/ressort-studio.webp')}\n#moreSheet [data-n77g=\"Verwaltung\"]{--szene:url('partner/ressort-aufgaben.webp')}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]{\n min-height:clamp(64px,17vw,80px);margin:0 0 8px!important;padding:12px 16px 12px 18px;\n border-radius:17px;font:660 clamp(16px,4.4vw,20px)/1.16 InterV,system-ui!important;letter-spacing:-.03em;\n color:#f8faf8!important;-webkit-text-fill-color:#f8faf8!important;\n background:linear-gradient(90deg,#1d2729 3%,#1d2729fa 33%,#121b1f91 68%,#07101391),var(--szene,none) right 50%/73% auto no-repeat #1d2729!important;\n text-shadow:0 1px 5px #081011;text-wrap:balance;overflow-wrap:anywhere;padding-right:44px;position:relative\n}\nhtml body #moreSheet.open>h4[data-s115]::after{color:#f4faf6;position:absolute;right:20px;top:calc(50% - 5px)}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded=true]{box-shadow:inset 4px 0 #c6e4b7!important}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid:not(.s115-zu){display:grid;grid-template-columns:1fr;gap:0;margin:0 0 14px;padding:0 8px;background:#1a2224;border-radius:16px}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid button[data-sheet]{\n grid-column:1/-1;min-height:52px;font:560 16px/1.26 InterV,system-ui!important;justify-content:flex-start;\n border-radius:12px!important;background:transparent!important;gap:14px;padding:12px;letter-spacing:-.018em\n}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid button[data-sheet].active{background:#30423c!important}\n@media(prefers-reduced-motion:no-preference){#moreSheet.open>h4[data-s115]::after{transition:transform .2s ease}}\n\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]:is([data-n77g=\"Senioren\"],[data-n77g=\"Verein\"],[data-n77g=\"Partner\"]){\n background:linear-gradient(90deg,#182324 5%,#182324f5 31%,#0c1e22bd 56%,#06141650 83%,#091718a8 100%),var(--sv-foto-ton),var(--szene) right 42%/75% auto no-repeat #162321!important;\n background-blend-mode:normal,soft-light,normal!important\n}\n\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]::after{\n display:grid;place-items:center;flex:none;margin:0 1px 0 8px;\n filter:drop-shadow(0 1px 3px #081616)\n}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded=true]{\n background:linear-gradient(90deg,#243b31 8%,#20352ef5 35%,#10232196 73%,#081815a6),var(--sv-foto-ton),var(--szene) right 42%/75% auto no-repeat #162321!important;\n background-blend-mode:normal,soft-light,normal!important\n}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm115css'; s.textContent="/* Beta 0.99.54 · Mehr-Menü: Bereiche als Ordner */\nhtml body #moreSheet > h4[data-s115]{\n display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;min-height:54px;\n margin:3px 0 0!important;padding:12px 16px;box-sizing:border-box;line-height:1.28;\n font:600 16px/1.28 InterV,system-ui!important;letter-spacing:-.018em;text-transform:none!important;\n border-radius:15px;color:#f5faf7!important;background:#222a2b!important;border:0!important;\n box-shadow:none!important;-webkit-tap-highlight-color:transparent;user-select:none;overflow-wrap:anywhere}\nhtml body #moreSheet > h4[data-s115]::before{display:none!important}\nhtml body #moreSheet > h4[data-s115]::after{content:\"\";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);color:#bfceca;flex:none;margin-right:3px}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"]{color:#15231d!important;background:#c5e1b8!important}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"]::after{transform:rotate(-135deg) translateY(-2px);color:inherit}\nhtml body #moreSheet > h4[data-s115]:focus-visible{outline:2px solid #ffb585;outline-offset:1px}\n#moreSheet > .sgrid.s115-zu{display:none!important}\nhtml body #moreSheet > h4[data-s115][aria-expanded=\"true\"] + .sgrid{margin:8px 0 15px;gap:7px}\n@media(hover:hover){html body #moreSheet > h4[data-s115][aria-expanded=\"false\"]:hover{background:#32403d!important}}\n@media(prefers-reduced-motion:no-preference){\n #moreSheet > h4[data-s115]::after{transition:transform .18s ease}\n #moreSheet > h4[data-s115][aria-expanded=\"true\"] + .sgrid{animation:s115-auf .18s ease-out}}\n@keyframes s115-auf{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}\n\n/* Wappen beim Wechsel */\n#s115Ueb{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;}\n#s115Ueb.an{animation:s115-ueb .34s ease-out;}\n#s115Ueb .s115-l{position:relative;width:76px;height:76px;display:flex;align-items:center;justify-content:center;}\n#s115Ueb .s115-l img{width:44px;height:44px;object-fit:contain;position:relative;}\n#s115Ueb .s115-l i{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(91,155,255,.14);border-top-color:#5b9bff;border-right-color:rgba(91,155,255,.45);animation:s115-spin .7s cubic-bezier(.5,.2,.5,.8) infinite;}\n#s115Ueb .s115-l i.b{inset:9px;border-top-color:transparent;border-bottom-color:rgba(169,156,255,.6);border-left-color:rgba(169,156,255,.25);animation-duration:1s;animation-direction:reverse;}\n@keyframes s115-ueb{0%{opacity:0;}20%{opacity:.97;}62%{opacity:.97;}100%{opacity:0;}}\n@media (prefers-reduced-motion:reduce){#s115Ueb{display:none;}}\n@keyframes s115-spin{to{transform:rotate(360deg);}}\n\n/* Mobile Bereichswahl */\nhtml body #moreSheet.open{border-radius:26px 26px 0 0!important;padding-inline:clamp(12px,4vw,24px);background:#101516!important}\n#moreSheet [data-n77g=\"Übersicht\"]{--szene:url('partner/orga-taktik.webp')}\n#moreSheet [data-n77g=\"Senioren\"]{--szene:url('partner/vereinsfoto-teamkreis.webp')}\n#moreSheet [data-n77g=\"Jugend\"]{--szene:url('partner/r-netz.webp')}\n#moreSheet [data-n77g=\"Spieltag\"]{--szene:url('partner/stadion-abend.webp')}\n#moreSheet [data-n77g=\"Veranstaltungen\"]{--szene:url('partner/ressort-events.webp')}\n#moreSheet [data-n77g=\"Partner\"]{--szene:url('partner/ressort-verbund.webp')}\n#moreSheet [data-n77g=\"Verein\"]{--szene:url('partner/stadion-original-clubhaus-panorama.jpg')}\n#moreSheet [data-n77g^=\"Kommunikation\"]{--szene:url('partner/ressort-studio.webp')}\n#moreSheet [data-n77g=\"Verwaltung\"]{--szene:url('partner/ressort-aufgaben.webp')}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]{\n min-height:clamp(64px,17vw,80px);margin:0 0 8px!important;padding:12px 16px 12px 18px;\n border-radius:17px;font:660 clamp(16px,4.4vw,20px)/1.16 InterV,system-ui!important;letter-spacing:-.03em;\n color:#f8faf8!important;-webkit-text-fill-color:#f8faf8!important;\n background:linear-gradient(90deg,#1d2729 3%,#1d2729fa 33%,#121b1f91 68%,#07101391),var(--szene,none) right 50%/73% auto no-repeat #1d2729!important;\n text-shadow:0 1px 5px #081011;text-wrap:balance;overflow-wrap:anywhere;padding-right:44px;position:relative\n}\nhtml body #moreSheet.open>h4[data-s115]::after{color:#f4faf6;position:absolute;right:20px;top:calc(50% - 5px)}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded=true]{box-shadow:inset 4px 0 #c6e4b7!important}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid:not(.s115-zu){display:grid;grid-template-columns:1fr;gap:0;margin:0 0 14px;padding:0 8px;background:#1a2224;border-radius:16px}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid button[data-sheet]{\n grid-column:1/-1;min-height:52px;font:560 16px/1.26 InterV,system-ui!important;justify-content:flex-start;\n border-radius:12px!important;background:transparent!important;gap:14px;padding:12px;letter-spacing:-.018em\n}\nhtml body #moreSheet.open>h4[data-s115]+.sgrid button[data-sheet].active{background:#30423c!important}\n@media(prefers-reduced-motion:no-preference){#moreSheet.open>h4[data-s115]::after{transition:transform .2s ease}}\n\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]:is([data-n77g=\"Senioren\"],[data-n77g=\"Verein\"],[data-n77g=\"Partner\"]){\n background:linear-gradient(90deg,#182324 5%,#182324f5 31%,#0c1e22bd 56%,#06141650 83%,#091718a8 100%),var(--sv-foto-ton),var(--szene) right 42%/75% auto no-repeat #162321!important;\n background-blend-mode:normal,soft-light,normal!important\n}\n\nhtml body #moreSheet.open>h4[data-s115][aria-expanded]::after{\n display:grid;place-items:center;flex:none;margin:0 1px 0 8px;\n filter:drop-shadow(0 1px 3px #081616)\n}\nhtml body #moreSheet.open>h4[data-s115][aria-expanded=true]{\n background:linear-gradient(90deg,#243b31 8%,#20352ef5 35%,#10232196 73%,#081815a6),var(--sv-foto-ton),var(--szene) right 42%/75% auto no-repeat #162321!important;\n background-blend-mode:normal,soft-light,normal!important\n}\n\nhtml body #moreSheet.open>h4[data-s115]:focus-visible{outline:2px solid #c6e4b7!important;outline-offset:2px}\nhtml body #moreSheet.open>h4[data-s115]:active{filter:brightness(1.15)}\n@media(prefers-reduced-motion:no-preference){\n html body #moreSheet.open>h4[data-s115]::after{transition:transform .18s ease-out}\n html body #moreSheet.open>h4[data-s115]+.sgrid:not(.s115-zu){animation:ordnerAuf .18s ease-out}\n @keyframes ordnerAuf{from{opacity:.55;transform:translateY(-5px)}to{opacity:1;transform:none}}\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.63 · Nur noch die Stärke, Position nicht raten, Verein laut FuPa
    Wunsch aus der Sportlichen Leitung, 17.11.2026: „Bitte nur noch die Stärke als relevanten Wert in der App nehmen, nicht den alten MScore. Auch auf der
@@ -2110,23 +2134,3 @@ function sgDaten(){ const S = SG.satz, N = SG.neu, f = N.f || {}, Q = sgQuelle(S
   const ohne = n => String(n || '').replace(/\s*\((FB|H|FB, ?H)[^)]*\)\s*$/i, '').trim();
   const wir = f.wir || ohne(S.wir_heim ? S.heim : S.gast), gegner = f.gegner || ohne(S.wir_heim ? S.gast : S.heim);
   /* Von Hand geführte Listen stehen in derselben Reihenfolge wie die Anzeige, damit Zeile i im Formular Eintrag i ist */
-  const spielnummer=p=>{
-    if(p.key)return Q.nummern[p.key] ?? person(p).nr;
-    const keys=p.fupa?Object.keys(Q.nummern).filter(k=>S.personen?.[k]===String(p.fupa)):[];
-    return keys.length===1?Q.nummern[keys[0]]:person(p).nr;
-  };
-  const nummer=p=>Object.prototype.hasOwnProperty.call(p,'nr')&&p.nrHand!==false?(p.nr==null||p.nr===''?null:+p.nr):spielnummer(p);
-  const tornummer=p=>{
-    const id=p.fupa || S.personen?.[p.key];
-    const zeilen=Array.isArray(N.start)?[...N.start,...(N.bank||[])].filter(z=>
-      p.key && z.key===p.key || id && (z.fupa || S.personen?.[z.key])===id):[];
-    return zeilen.length===1?nummer(zeilen[0]):spielnummer(p);
-  };
-  const nachNr=(a,b)=>(nummer(a)??999)-(nummer(b)??999);
-  if(Array.isArray(N.tore))N.tore.sort((a,b)=>(+a.m||0)-(+b.m||0)||(+a.x||0)-(+b.x||0));
-  if(Array.isArray(N.start)){if(!Array.isArray(N.bank))N.bank=[];[N.start,N.bank].forEach(L=>L.sort(nachNr));}
-  const toreH = sgZahlMitQuelle(f.toreH, S.tore_h), toreG = sgZahlMitQuelle(f.toreG, S.tore_g), gespielt = toreH != null && toreG != null;
-  const D = { spiel:S.spiel,sub:S.sub, wettbewerb:f.wettbewerb || SG_LIGA[S.sub] || 'Spiel', saison:sgSaison(S.saison), nr:f.nr === 0 ? null : sgZahlMitQuelle(f.nr, S.nr), datum:S.datum, zeit:f.zeit || S.zeit || '',
-    ort:f.ort != null ? String(f.ort) : String(S.ort || ''),
-    querY:sgQuerNorm(f.querY, .5, 0, 1), querZoom:sgQuerNorm(f.querZoom, 1, 1, 2),bildausschnitt:f.bildausschnitt||{},
-    kontext:sgKontextPassend(SG.kontext, S), rueckblick:f.rueckblick !== false, geschichte:typeof f.geschichte === 'string' ? f.geschichte.trim().slice(0,600) : '',

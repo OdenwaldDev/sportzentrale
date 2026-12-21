@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.496',v:'0.99.496',datum:'2026-12-21',titel:'Einfacher zur App',kurz:'Auf der Startseite führt ein Tipp direkt zur passenden Anleitung.',punkte:['Im Menü Mehr rücken die Einträge beim Öffnen ins Bild.','Beim Blättern gilt deine Einstellung für Vibration.']},
   {id:'0.99.495',v:'0.99.495',datum:'2026-12-21',titel:'Direkt zur Installation',kurz:'Du kannst die Anleitung jetzt schon vor der Anmeldung öffnen.',punkte:['Öffne den Link auf deinem Handy und melde dich nach der Installation in der App an.']},
   {id:'0.99.494',v:'0.99.494',datum:'2026-12-21',titel:'Vom Browser in die App',kurz:'Die Anleitung führt dich zum passenden Store.',punkte:['Auf Android kannst du nach dem Gruppenbeitritt beim letzten Schritt weitermachen.']},
   {id:'0.99.493',v:'0.99.493',datum:'2026-12-21',titel:'SVBSC auf deinem Handy',kurz:'Auf der Startseite im Handy-Browser findest du den Weg zur App.',punkte:['Den Vereinsordner kannst du direkt oben verbinden.','Im Partnerbereich ist der ausgewählte Reiter besser lesbar.']},

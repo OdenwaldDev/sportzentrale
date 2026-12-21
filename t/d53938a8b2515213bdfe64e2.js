@@ -1,3 +1,23 @@
+  const spielnummer=p=>{
+    if(p.key)return Q.nummern[p.key] ?? person(p).nr;
+    const keys=p.fupa?Object.keys(Q.nummern).filter(k=>S.personen?.[k]===String(p.fupa)):[];
+    return keys.length===1?Q.nummern[keys[0]]:person(p).nr;
+  };
+  const nummer=p=>Object.prototype.hasOwnProperty.call(p,'nr')&&p.nrHand!==false?(p.nr==null||p.nr===''?null:+p.nr):spielnummer(p);
+  const tornummer=p=>{
+    const id=p.fupa || S.personen?.[p.key];
+    const zeilen=Array.isArray(N.start)?[...N.start,...(N.bank||[])].filter(z=>
+      p.key && z.key===p.key || id && (z.fupa || S.personen?.[z.key])===id):[];
+    return zeilen.length===1?nummer(zeilen[0]):spielnummer(p);
+  };
+  const nachNr=(a,b)=>(nummer(a)??999)-(nummer(b)??999);
+  if(Array.isArray(N.tore))N.tore.sort((a,b)=>(+a.m||0)-(+b.m||0)||(+a.x||0)-(+b.x||0));
+  if(Array.isArray(N.start)){if(!Array.isArray(N.bank))N.bank=[];[N.start,N.bank].forEach(L=>L.sort(nachNr));}
+  const toreH = sgZahlMitQuelle(f.toreH, S.tore_h), toreG = sgZahlMitQuelle(f.toreG, S.tore_g), gespielt = toreH != null && toreG != null;
+  const D = { spiel:S.spiel,sub:S.sub, wettbewerb:f.wettbewerb || SG_LIGA[S.sub] || 'Spiel', saison:sgSaison(S.saison), nr:f.nr === 0 ? null : sgZahlMitQuelle(f.nr, S.nr), datum:S.datum, zeit:f.zeit || S.zeit || '',
+    ort:f.ort != null ? String(f.ort) : String(S.ort || ''),
+    querY:sgQuerNorm(f.querY, .5, 0, 1), querZoom:sgQuerNorm(f.querZoom, 1, 1, 2),bildausschnitt:f.bildausschnitt||{},
+    kontext:sgKontextPassend(SG.kontext, S), rueckblick:f.rueckblick !== false, geschichte:typeof f.geschichte === 'string' ? f.geschichte.trim().slice(0,600) : '',
     wirHeim:!!S.wir_heim, wir, gegner, heim:S.wir_heim ? wir : gegner, gast:S.wir_heim ? gegner : wir, toreH, toreG, gespielt,
     teaser:f.teaser || '', trainer:f.trainer || '', zeigeTore:f.zeigeTore === true, fotoH:f.fotoH || '', fotoE:f.fotoE || '', wappen:f.wappen || '', quelle:Q,
     toreHand:Array.isArray(N.tore), elfHand:Array.isArray(N.start),

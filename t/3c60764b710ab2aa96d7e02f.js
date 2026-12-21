@@ -1,3 +1,5 @@
+    if(!erledigt)return false;
+    kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
     return true; };
   // Tipp auf eine Mitteilung: Link aus der Nachricht öffnen (./#meldung=…)
   // Knopf Ja oder Nein in der Mitteilung (Beta 0.99.4): actionId SVBC_JA / SVBC_NEIN, dazu die Frage aus den Daten.
