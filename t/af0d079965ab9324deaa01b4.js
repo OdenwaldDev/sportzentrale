@@ -498,7 +498,7 @@ function n2Modus(an,uid){
 function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
 }
-const N2_BANNER={a:'Wartet auf dich',b:'Als Nächstes',d:'Im Blick'};
+const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
 const n2Sicht=new WeakMap();
 function n2Banner(){
  if(!n2Erlaubt())return;

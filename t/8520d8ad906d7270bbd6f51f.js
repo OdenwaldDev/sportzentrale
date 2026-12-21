@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.516',v:'0.99.516',datum:'2026-12-21',titel:'Orga im Monatsbericht',kurz:'Die Statistik verwendet die gleichen Überschriften wie die Startseite.',punkte:[{r:'admin',t:'Aufgaben, Termine und Im Verein zeigen getrennt, wie viele Konten die Banner sehen, öffnen und darin weitergehen.'}]},
   {id:'0.99.515',v:'0.99.515',datum:'2026-12-21',titel:'Jahreswert und Zusagen',kurz:'Die Jahreskarte zeigt nur laufende Verträge.',punkte:[{r:'partner',t:'Im Partnergraphen siehst du weiterhin Zusagen über die gesamte Laufzeit. Reservierte Plätze richten sich nach den vereinbarten Spielzeiten.'}]},
   {id:'0.99.514',v:'0.99.514',datum:'2026-12-21',titel:'Änderungen im Profil finden',kurz:'Im Konto heißt der Einstieg jetzt „Was ist neu?“.',punkte:[{t:'Du kannst die Übersicht jederzeit unter „Mehr“ oder über dein Profil öffnen.'}]},
   {id:'0.99.513',v:'0.99.513',datum:'2026-12-21',titel:'Was ist neu?',kurz:'Die neuesten Änderungen stehen jetzt ganz oben.',punkte:[{t:'Unter „Mehr“ findest du auch ältere Updates. Mit „Ältere Updates“ holst du jeweils zehn weitere dazu.'}]},

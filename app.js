@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.515', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.516', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19719,6 +19719,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.516',v:'0.99.516',datum:'2026-12-21',titel:'Orga im Monatsbericht',kurz:'Die Statistik verwendet die gleichen Überschriften wie die Startseite.',punkte:[{r:'admin',t:'Aufgaben, Termine und Im Verein zeigen getrennt, wie viele Konten die Banner sehen, öffnen und darin weitergehen.'}]},
   {id:'0.99.515',v:'0.99.515',datum:'2026-12-21',titel:'Jahreswert und Zusagen',kurz:'Die Jahreskarte zeigt nur laufende Verträge.',punkte:[{r:'partner',t:'Im Partnergraphen siehst du weiterhin Zusagen über die gesamte Laufzeit. Reservierte Plätze richten sich nach den vereinbarten Spielzeiten.'}]},
   {id:'0.99.514',v:'0.99.514',datum:'2026-12-21',titel:'Änderungen im Profil finden',kurz:'Im Konto heißt der Einstieg jetzt „Was ist neu?“.',punkte:[{t:'Du kannst die Übersicht jederzeit unter „Mehr“ oder über dein Profil öffnen.'}]},
   {id:'0.99.513',v:'0.99.513',datum:'2026-12-21',titel:'Was ist neu?',kurz:'Die neuesten Änderungen stehen jetzt ganz oben.',punkte:[{t:'Unter „Mehr“ findest du auch ältere Updates. Mit „Ältere Updates“ holst du jeweils zehn weitere dazu.'}]},
@@ -25139,7 +25140,7 @@ function n2Modus(an,uid){
 function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
 }
-const N2_BANNER={a:'Wartet auf dich',b:'Als Nächstes',d:'Im Blick'};
+const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
 const n2Sicht=new WeakMap();
 function n2Banner(){
  if(!n2Erlaubt())return;
@@ -25539,6 +25540,21 @@ function n2Monatskarte(d){
    '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
   if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
   html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  if(m.orga?.length){
+   html+='<details class="n2-orga-monat"><summary>Wie wird Orga genutzt?</summary><p>Je Aktion ab fünf Konten. Ein Termin kann schon im Banner alle Fragen beantworten. Ein fehlender Folgeklick ist kein sicherer Abbruch.</p>';
+   for(const [id,title] of Object.entries(N2_BANNER)){
+    const steps=m.orga.filter(r=>r.banner===id);
+    if(!steps.length)continue;
+    html+='<h4>'+title+'</h4>';
+    for(const [key,text] of [['sicht','Im Blickfeld'],['tipp','Angetippt'],['offen','Geöffnet'],['weiter','Erste Aktion danach']]){
+     const row=steps.find(r=>r.aktion===key);
+     if(row)html+='<div class="n2-reichweite"><b>'+text+'</b><span>'+n(row.konten)+' Konten</span><progress aria-label="'+title+' · '+text+'" max="'+Math.max(1,n(m.dabei))+'" value="'+n(row.konten)+'"></progress><small>'+n(row.ereignisse)+' Mal</small></div>';
+    }
+    const count=k=>steps.find(r=>r.aktion===k)?.ereignisse;
+    if(count('tipp')-count('offen')>=3)html+='<p class="n2-deutung">Öffnet sich „'+title+'“ auch bei langsamer Verbindung zuverlässig? Auf dem Handy nachprüfen.</p>';
+   }
+   html+='</details>';
+  }
   const labels={history:'Über Menü oder Profil geöffnet',show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
   if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
     m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';

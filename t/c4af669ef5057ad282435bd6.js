@@ -310,6 +310,21 @@ function n2Monatskarte(d){
    '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
   if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
   html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  if(m.orga?.length){
+   html+='<details class="n2-orga-monat"><summary>Wie wird Orga genutzt?</summary><p>Je Aktion ab fünf Konten. Ein Termin kann schon im Banner alle Fragen beantworten. Ein fehlender Folgeklick ist kein sicherer Abbruch.</p>';
+   for(const [id,title] of Object.entries(N2_BANNER)){
+    const steps=m.orga.filter(r=>r.banner===id);
+    if(!steps.length)continue;
+    html+='<h4>'+title+'</h4>';
+    for(const [key,text] of [['sicht','Im Blickfeld'],['tipp','Angetippt'],['offen','Geöffnet'],['weiter','Erste Aktion danach']]){
+     const row=steps.find(r=>r.aktion===key);
+     if(row)html+='<div class="n2-reichweite"><b>'+text+'</b><span>'+n(row.konten)+' Konten</span><progress aria-label="'+title+' · '+text+'" max="'+Math.max(1,n(m.dabei))+'" value="'+n(row.konten)+'"></progress><small>'+n(row.ereignisse)+' Mal</small></div>';
+    }
+    const count=k=>steps.find(r=>r.aktion===k)?.ereignisse;
+    if(count('tipp')-count('offen')>=3)html+='<p class="n2-deutung">Öffnet sich „'+title+'“ auch bei langsamer Verbindung zuverlässig? Auf dem Handy nachprüfen.</p>';
+   }
+   html+='</details>';
+  }
   const labels={history:'Über Menü oder Profil geöffnet',show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
   if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
     m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';
