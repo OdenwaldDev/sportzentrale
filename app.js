@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.538', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.539', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19832,6 +19832,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.539',v:'0.99.539',datum:'2026-12-22',titel:'Premium-Zusagen',kurz:'Zwei Plätze, getrennte Unterschriften.',punkte:[{r:'partner',t:'Bei zwei gleich teuren Premium-Plätzen bleibt nach der ersten Unterschrift der zweite als Zusage sichtbar, wenn alle Vertragswerte passen.'}]},
   {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},
   {id:'0.99.537',v:'0.99.537',datum:'2026-12-21',titel:'Mitteilungen testen',kurz:'In der Handy-App geht der Test nur an dieses Gerät.',punkte:[{t:'Die App zeigt getrennt, ob dein Gerät registriert ist und ob der Push-Dienst den Test angenommen hat.'}]},
   {id:'0.99.536',v:'0.99.536',datum:'2026-12-21',titel:'Mitteilungen auf dem Handy',kurz:'Deine Anmeldung bleibt bei vorübergehenden Versandproblemen erhalten.',punkte:[{t:'Beim Kontowechsel werden verspätete Versandantworten dem neuen Konto nicht zugerechnet.'}]},
@@ -60512,6 +60513,37 @@ function pzZeitDaten(d,h,jahr=false){
   !(tag(a.beginn)&&ende(b)&&a.beginn>ende(b)||tag(b.beginn)&&ende(a)&&b.beginn>ende(a));
  const warn=(sponsor,label,text)=>{unklar.add(sponsor);warnings.push((label||'Partner')+' · '+text)};
  const angebote=V.filter(v=>v.status==='angebot'&&(!v.angebot_bis||v.angebot_bis>=h)&&(!day(v.erstellt_am)||day(v.erstellt_am)<=h));
+ // Nur ein belegter Doppelpreis erlaubt die Aufteilung in zwei gleichwertige Plätze.
+ function premiumTeil(z,signed,offers){
+  if(z.stufe!=='premium'||z.planung_anzahl!==2||z.planung_saisons!==3||z.planung_rabatt!==10||
+     !z.sponsor||!z.id||(!signed.length&&!offers.length)||signed.length>2||new Set(signed.map(v=>v.id)).size!==signed.length||
+     d.zusagen.filter(a=>a.sponsor===z.sponsor&&a.stufe===z.stufe&&Number(a.saison)===Number(z.saison)).length!==1)return false;
+  const prices=d.leistungen?.filter(l=>l.key==='premium'&&l.aktiv!==false)||[];
+  const preis=Number(prices[0]?.preis),tax=d.verein?.ust_satz;
+  if(prices.length!==1||!Number.isSafeInteger(preis)||preis<=0||Number(z.betrag_netto)!==2*preis||
+     !/^(0|7|19)(?:[.]0+)?$/.test(String(tax)))return false;
+  const netto=preis*90,numerator=netto*3*(100+Number(tax));
+  const brutto=Math.floor((numerator+50)/100);
+  if(!Number.isSafeInteger(numerator*2+50)||2*brutto!==Math.floor((numerator*2+50)/100))return false;
+  const beginn=z.saison+'-07-01',ende=(Number(z.saison)+3)+'-06-30';
+  if(!Number.isSafeInteger(brutto)||!tag(beginn)||!tag(ende))return false;
+  const equal=(v,n)=>{
+   const p=pakete(v);
+   return !!v.id&&p?.length===1&&p[0][0]==='premium'&&p[0][1]===n&&
+    v.saisons===3&&v.beginn===beginn&&v.ende===ende&&v.ust_satz!=null&&Number(v.ust_satz)===Number(tax)&&
+    Number(v.netto_jahr)===netto*n/100&&Number(v.brutto_gesamt)===brutto*n/100;
+  };
+  if(!signed.every(v=>equal(v,1))||offers.some(v=>!equal(v,1)&&!equal(v,2)))return false;
+  if(offers.reduce((n,a)=>n+pakete(a)[0][1],signed.length)>2)
+   warn(z.sponsor,z.firma,'Überschneidende Premium-Angebote: Nur die zwei zugesagten Plätze zählen. Angebotsstand prüfen.');
+  for(const a of offers)covered.add(a.id);
+  for(const v of signed)claims.set(v.id,z.zugesagt_am);
+  const rest=2-signed.length;
+  if(rest)add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:[{key:'premium',menge:rest}],
+   nr:z.kennung||'Zusage',anlass:(rest===1?'Zweiter Premium-Platz':'Zwei Premium-Plätze')+' zugesagt · 10 % Nachlass',beginn,ende,gesamtBrutto:true},
+   z.zugesagt_am,(rest*brutto/100).toFixed(2));
+  return true;
+ }
  // Die Jahreskarte zeigt ausschließlich bereits laufende Verträge.
  for(const z of jahr?[]:(d.zusagen||[])){
   if(!tag(z.zugesagt_am)||z.zugesagt_am>h)continue;
@@ -60521,6 +60553,7 @@ function pzZeitDaten(d,h,jahr=false){
   if(linked&&linked.status!=='angebot'&&!signed.includes(linked))signed.push(linked);
   const offers=angebote.filter(v=>v.sponsor===z.sponsor&&(saison(v)===Number(z.saison)||saison(v)==null));
   const v=signed.length===1?signed[0]:linked;
+  if(premiumTeil(z,signed,offers))continue;
   const singleLink=signed.length===1&&signed[0]===linked&&linked.netto_jahr==null&&z.planung_anzahl==null&&z.planung_saisons==null&&saison(linked)===Number(z.saison)&&pakete(linked)?.length===1&&pakete(linked)[0][0]===z.stufe&&pakete(linked)[0][1]===1;
   if(signed.length&&!singleLink&&(signed.length!==1||!passt(signed[0],z))){
    for(const a of offers)covered.add(a.id);
