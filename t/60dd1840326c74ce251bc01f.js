@@ -565,8 +565,16 @@ function stListe(){
   P.innerHTML=`<div class="st-liste">
     <header class="orgTitel" data-werk="studio"><small>Kommunikation</small><h2>Präsentationen</h2></header>
     ${ST.rechte&&ST.rechte.fehlt?`<div class="note st-warn">${SVI('info')} Das Studio braucht noch die Datenbank-Erweiterung 082. Bis dahin sieht nur der Admin diesen Bereich.</div>`:''}
-    <div class="st-lk"><div class="st-such"><input type="search" id="stSuch" placeholder="Projekt suchen" value="${stE(ST.filter)}"></div>
-      ${stKann()?`<div class="btnrow"><button type="button" class="btn sm" data-stneu="deck">${SVI('plus')} Präsentation</button><button type="button" class="btn sm ghost" data-stneu="doc">${SVI('plus')} Dokument A4</button><button type="button" class="btn sm ghost" data-stneu="docq">A4 quer</button><label class="btn sm ghost st-imp">${SVI('upload')} .dc.html importieren<input type="file" id="stImp" accept=".html,.htm,image/*" multiple hidden></label><button type="button" class="btn sm ghost" id="stMed">${SVI('layers')} Mediathek</button><button type="button" class="btn sm ghost" id="stPers">${SVI('users')} Personen</button></div>`:''}</div>
+    <div class="st-lk"><div class="st-such"><input type="search" id="stSuch" aria-label="Projekt suchen" placeholder="Projekt suchen" value="${stE(ST.filter)}"></div>
+      ${stKann()?`<div class="st-werkzeuge">
+        <button type="button" class="btn" data-stneu="deck">${SVI('plus')} Präsentation</button>
+        <button type="button" class="btn ghost" id="stMed">${SVI('layers')} Mediathek</button>
+        <details><summary>Dokument, Import und Personen</summary><div>
+          <button type="button" class="btn ghost" data-stneu="doc">A4 hoch</button>
+          <button type="button" class="btn ghost" data-stneu="docq">A4 quer</button>
+          <span class="st-imp"><button type="button" class="btn ghost" id="stDatei">Datei importieren</button><input type="file" id="stImp" accept=".html,.htm,image/*" multiple hidden></span>
+          <button type="button" class="btn ghost" id="stPers">Personen</button>
+        </div></details></div>`:''}</div>
     ${ST.fehler?`<div class="note">Laden nicht möglich: ${stE(ST.fehler)}</div>`:''}
     ${haupt.length?`<div class="st-pks">${haupt.map(karte).join('')}</div>`:`<div class="card"><div class="empty">${ST.projekte&&ST.projekte.length?'Kein Projekt passt zur Suche.':'Noch keine Projekte.'}</div></div>`}
     ${archiv.length?`<details class="pf4-sec st-arch"${ST.archivOffen?' open':''}><summary><span>Archiv und ältere Stände</span><em>${archiv.length}</em></summary><div class="pf4-b"><div class="st-pks">${archiv.map(karte).join('')}</div></div></details>`:''}
@@ -575,7 +583,7 @@ function stListe(){
   P.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>stOeffnen(b.dataset.stp));
   P.querySelectorAll('[data-stneu]').forEach(b=>b.onclick=()=>stNeuesProjekt(b.dataset.stneu));
   const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ ST.archivOffen=ar.open; if(ar.open)stVorschauen(ar); });
-  const im=P.querySelector('#stImp'); if(im)im.onchange=()=>stImportDateien([...im.files]);
+  const im=P.querySelector('#stImp'); if(im)P.querySelector('#stDatei').onclick=()=>im.click(); if(im)im.onchange=()=>stImportDateien([...im.files]);
   const md=P.querySelector('#stMed'); if(md)md.onclick=()=>stMediathek();
   const pe=P.querySelector('#stPers'); if(pe)pe.onclick=()=>stPersonen();
   stVorschauen(P.querySelector('.st-pks'));

@@ -1,6 +1,6 @@
-import { draftProblems, evaluate, today, validateCase } from "./domain.mjs?v=beta-0.99.505";
-import { projectPdf } from "./documents.mjs?v=beta-0.99.505";
-import { eml, encodeBytes } from "./eml.mjs?v=beta-0.99.505";
+import { draftProblems, evaluate, today, validateCase } from "./domain.mjs?v=beta-0.99.506";
+import { projectPdf } from "./documents.mjs?v=beta-0.99.506";
+import { eml, encodeBytes } from "./eml.mjs?v=beta-0.99.506";
 
 function download(content, type, filename) {
   const url = URL.createObjectURL(new Blob([content], { type }));

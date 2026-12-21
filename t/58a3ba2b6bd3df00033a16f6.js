@@ -164,7 +164,7 @@ function maHelferKarte(){
   return box;
 }
 async function maAufgaben(datum){
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Aufgaben am ${svEsc(maTag(datum))}</h2><div class="msub">Aus der Helfer-App, nur zum Ansehen.</div></div></div><div id="maAB"><p class="note">Lade …</p></div>`);
+  const M = svModal(`<div class="mhead" data-orga-foto="aufgaben"><div><h2 style="margin:0">Aufgaben am ${svEsc(maTag(datum))}</h2><div class="msub">Aus der Helfer-App, nur zum Ansehen.</div></div></div><div id="maAB"><p class="note">Lade …</p></div>`);
   const B = M.querySelector('#maAB');
   try{ const d = await maRufen({ quelle:'helfer', art:'aufgaben', datum }); const T = (d.data && d.data.tasks) || [];
     const pflicht = T.filter(t => !t.is_flexible_help), reserve = T.filter(t => t.is_flexible_help);
@@ -264,13 +264,31 @@ if(MN_VIEWS.gstat) MN_VIEWS.gstat = s83NurKader(MN_VIEWS.gstat);
 if(typeof svmViewGStat === 'function') svmViewGStat = s83NurKader(svmViewGStat);
 
 /* ---------- 1. Veranstaltungen ---------- */
+// Nur Darstellung. Änderungen an Titel und Ort wirken ohne zusätzliche Eingaben.
+function s83Motiv(i){
+  const t=String(i.t||i.titel||'').toLowerCase(),ort=String(i.ort||'').toLowerCase();
+  if(/weihnacht|advents|nikolausfeier/.test(t)||i.a==='weihnachten')return ['winter','star','Weihnachtsfeier'];
+  if(/arbeitseinsatz|platzpflege|aufbau|abbau/.test(t)||i.a==='arbeitseinsatz')return ['aufgaben','check','Arbeitseinsatz'];
+  if(/saisonabschluss|abschlussfeier|saisonfeier|teamabend|mannschaftsabend|weihnachtsfeier/.test(t)||i.a==='saisonfeier')return ['events','users','Teamabend'];
+  if(/geburtstag/.test(t))return ['geburtstag','star','Geburtstag'];
+  if(/hall[e]?n[ -]?(fußball|fussball|training|kick|turnier|cup|spiel)|futsal|indoor[ -]?(cup|kick|soccer)|kick in der halle/.test(t)||
+     (/halle\b/.test(ort+' '+t)&&(/kick|training|fußball|fussball|turnier|cup/.test(t)||i.a==='turnier')))
+    return ['halle','halle',/turnier|cup/.test(t)||i.a==='turnier'?'Hallenturnier':'Hallenfußball'];
+  if(/turnier|pokal|cup\b/.test(t)||i.a==='turnier')return ['spiel','trophy','Turnier'];
+  if(/athletik|fit[ -]?inn|krafttraining|fitness|hiit/.test(t))return ['kraft','activity','Fitness'];
+  if(/lauftreff|laufgruppe|laufen|dauerlauf|lauftraining/.test(t))return ['lauf','activity','Laufen'];
+  if(/training|kicken|fußball|fussball/.test(t))return ['team','ball','Fußball'];
+  if(/testspiel|freundschaftsspiel|heimspiel|auswärtsspiel/.test(t))return ['spiel','pitch','Spiel'];
+  if(/sitzung|besprechung|versammlung/.test(t))return ['plan','chat','Besprechung'];
+  return ['events','cal',({kerwe:'Kerwe',heimspiel:'Heimspiel-Dienst',jugend:'Jugend'})[i.a]||'Teamtermin'];
+}
 MN_VIEWS.feste = function(B){
   s83KalSicher('feste');
   if(typeof KB !== 'undefined' && !KB.loaded && !S83.kbLaden){ S83.kbLaden = true; Promise.resolve(kbLoad()).finally(() => { if(svCurTab() === 'training' && TR.view === 'feste') trRender(); }); }
   const heute = kalHeute(), L = s81Feste(), komm = L.filter(i => (i.bis || i.d) >= heute), vorbei = L.filter(i => (i.bis || i.d) < heute).reverse().slice(0, 6);
-  const zeile = i => { const a = KAL_EART[i.a] || ['📅', 'Termin'], p = s83Poll(i.id), z = p && s83Zahl(p), beide = (i.sicht || []).includes('team:h1') && (i.sicht || []).includes('team:h2');
-    return `<button type="button" class="s81-ev" data-s83ev="${s83E(i.id)}"><span class="s81-d"><b>${s83E(TRC.fmt(i.d))}</b>${i.z ? `<small>${s83E(String(i.z).slice(0, 5))} Uhr</small>` : ''}</span>
-      <span class="s81-t"><b>${s83E(i.t || 'Veranstaltung')}</b><small>${s83E(a[1])}${i.ort ? ' · ' + s83E(i.ort) : ''}${beide ? ' · beide Mannschaften' : ''}</small>
+  const zeile = i => { const [foto,icon,art]=s83Motiv(i), p = s83Poll(i.id), z = p && s83Zahl(p), beide = (i.sicht || []).includes('team:h1') && (i.sicht || []).includes('team:h2');
+    return `<button type="button" class="s81-ev" data-s83bild="${foto}" data-s83ev="${s83E(i.id)}"><span class="s81-d">${SVI(icon)}<b>${s83E(TRC.fmt(i.d))}</b>${i.z ? `<small>${s83E(String(i.z).slice(0, 5))} Uhr</small>` : ''}</span>
+      <span class="s81-t"><b>${s83E(i.t || 'Veranstaltung')}</b><small>${s83E(art)}${i.ort ? ' · ' + s83E(i.ort) : ''}${beide ? ' · beide Mannschaften' : ''}</small>
       ${z ? `<span class="s83-z"><i class="ok">${z.zu} zu</i><i class="bad">${z.ab} ab</i>${z.vllt ? `<i class="mid">${z.vllt} vielleicht</i>` : ''}<i>${z.offen} offen</i></span>` : ''}</span><i aria-hidden="true">›</i></button>`; };
   B.innerHTML = `<div class="card s81-feste s83-uebersicht"><div class="s83-kopf"><small>${s83E(s83TeamT())}</small><h3>Veranstaltungen</h3>
       ${s81DarfAnlegen() ? `<button type="button" class="btn" id="s81neu">${SVI('plus')} Veranstaltung anlegen</button>` : ''}</div>
@@ -295,12 +313,14 @@ function s83StatKarte(C){ if(!C) return;
 function s83Event(id){ return (KAL.items || []).find(i => i.id === id && i.k === 'event') || null; }
 function s83Detail(id){
   const i = s83Event(id); if(!i) return kToast('Die Veranstaltung gibt es nicht mehr.');
-  const a = KAL_EART[i.a] || ['📅', 'Termin'], teams = ['1', '2'].filter(t => (i.sicht || []).includes('team:' + s83Hx(t)));
+  const [foto,icon,art]=s83Motiv(i), teams = ['1', '2'].filter(t => (i.sicht || []).includes('team:' + s83Hx(t)));
   const p = s83Poll(i.id), z = p && s83Zahl(p), darf = !!i.ed || s81DarfAnlegen();
-  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${a[0]}</div><div><h2 style="margin:0">${s83E(i.t)}</h2><div class="msub">${s83E(kbWd(i.d))}${i.bis ? ' bis ' + s83E(kbWd(i.bis)) : ''}${i.z ? ' · ' + s83E(String(i.z).slice(0, 5)) + ' Uhr' : ''}${i.ort ? ' · ' + s83E(i.ort) : ''}</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="${foto}"><div><small class="s83-art">${SVI(icon)}${s83E(art)} · ${teams.length===2?'Beide Teams':s83TeamT(teams[0])}</small><h2>${s83E(i.t)}</h2></div></div>
+    <div class="s83-zeit"><strong>${s83E(kbWd(i.d))}${i.bis ? ' bis ' + s83E(kbWd(i.bis)) : ''}${i.z ? ' · ' + s83E(String(i.z).slice(0, 5)) + ' Uhr' : ''}</strong>
+    ${i.ort ? `<span>${s83E(i.ort)}</span>` : ''}</div>
     ${i.info ? `<p class="s83-info">${s83E(i.info)}</p>` : ''}
-    <p class="note">${s83E(a[1])} · für ${teams.map(t => s83TeamT(t)).join(' und ') || 'die Mannschaft'}</p>
-    ${p ? `<div class="s83-zk"><div><b class="ok">${z.zu}</b><span>zugesagt</span></div><div><b class="bad">${z.ab}</b><span>abgesagt</span></div><div><b class="mid">${z.vllt}</b><span>vielleicht</span></div><div><b>${z.offen}</b><span>offen</span></div></div>
+    ${p ? `${z ? `<section class="s83-stand"><h3>Rückmeldungen · ${s83TeamT()}</h3>
+      <div class="s83-zk"><div><b class="ok">${z.zu}</b><span>Zugesagt</span></div><div><b>${z.offen}</b><span>Offen</span></div><div><b class="mid">${z.vllt}</b><span>Vielleicht</span></div><div><b class="bad">${z.ab}</b><span>Abgesagt</span></div></div></section>` : ''}
       <div class="btnrow sbact"><button class="btn" id="s83Zu">${SVI('users')} Zu- und Absagen</button><button class="btn ghost" id="s83Sh">${SVI('share')} ${p.geteilt_at ? 'Nochmal teilen' : 'In die Gruppe teilen'}</button></div>`
       : `<div class="btnrow sbact">${darf ? `<button class="btn" id="s83Start">${SVI('users')} Zu- und Absagen abfragen</button>` : '<p class="note">Für diese Veranstaltung gibt es keine Zu- und Absagen.</p>'}</div>`}
     ${darf ? `<div class="btnrow sbact"><button class="btn ghost" id="s83Ed">Bearbeiten</button><button class="btn ghost s83-del" id="s83Del">Löschen</button></div>` : ''}`);

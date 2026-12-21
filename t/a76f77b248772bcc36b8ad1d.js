@@ -156,7 +156,7 @@ function shpSetzen(id){ const a = shpA(id); if(!a) return; const L = SHP.S.slice
 
 /* ---------- Dialoge ---------- */
 function shpAutoDialog(){ const hat = SHP.S.length > 0;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Heft von selbst ordnen?</h2><div class="msub">${shE(SHP.d.heft.titel)}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="presse"><div><h2 style="margin:0">Heft von selbst ordnen?</h2><div class="msub">${shE(SHP.d.heft.titel)}</div></div></div>
     <p class="note">${hat ? 'Deine Inhaltsseiten bleiben in ihrer Reihenfolge. Die Anzeigen werden neu verteilt: gleichmäßig durchs Heft, halbe Anzeigen gleicher Themen zusammen.' : 'Die App baut ein Heft aus allen Anzeigen und einem üblichen Aufbau: Inhalt, Berichte der Ersten und Zweiten, Jugend, Tabelle, Termine, SOMA, Rückblick.'} Der Titel steht vorn, das Impressum vor der Rückseite, und die Seitenzahl wird durch vier teilbar.</p>
     <div class="pz-tc-dlgk"><button type="button" class="btn" id="shpAOk">Ordnen</button><button type="button" class="btn ghost" id="shpAAb">Abbrechen</button></div>`);
   M.querySelector('#shpAAb').onclick = () => closeOverlay();
@@ -166,8 +166,8 @@ function shpSeiteDialog(i){ const neu = i == null, s = neu ? { typ:'frei', titel
   const belegt = new Set(SHP.S.filter(x => x !== s).flatMap(x => [x.a, x.b]).filter(Boolean));
   const wahl = (id, wert, nur) => `<select id="${id}"><option value="">keine</option>${SHP.A.filter(a => (!belegt.has(a.id) || a.id === wert) && (!nur || (nur === 'ganz' ? a.groesse === '1/1' : a.groesse !== '1/1'))).map(a => `<option value="${a.id}"${a.id === wert ? ' selected' : ''}>${shE(a.firma)}${a.thema ? ' · ' + shE(a.thema) : ''}</option>`).join('')}</select>`;
   if(!SHP.darf){ const T = SHP_TYP[s.typ] || SHP_TYP.frei, a = shpA(s.a), b = shpA(s.b);
-    svModal(`<div class="mhead"><div><h2 style="margin:0">Seite ${i + 1}</h2><div class="msub">${shE(T[0])}</div></div></div><p class="note">${[s.titel, a && a.firma, b && b.firma, s.fest ? 'fester Platz' : null].filter(Boolean).map(shE).join(' · ') || 'Noch ohne Angaben.'}</p>`); return; }
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${neu ? 'Seite dazu' : 'Seite ' + (i + 1)}</h2><div class="msub">${neu ? 'Kommt vor das Impressum' : shE((SHP_TYP[s.typ] || SHP_TYP.frei)[0])}</div></div></div>
+    svModal(`<div class="mhead" data-orga-foto="studio"><div><h2 style="margin:0">Seite ${i + 1}</h2><div class="msub">${shE(T[0])}</div></div></div><p class="note">${[s.titel, a && a.firma, b && b.firma, s.fest ? 'fester Platz' : null].filter(Boolean).map(shE).join(' · ') || 'Noch ohne Angaben.'}</p>`); return; }
+  const M = svModal(`<div class="mhead" data-orga-foto="studio"><div><h2 style="margin:0">${neu ? 'Seite dazu' : 'Seite ' + (i + 1)}</h2><div class="msub">${neu ? 'Kommt vor das Impressum' : shE((SHP_TYP[s.typ] || SHP_TYP.frei)[0])}</div></div></div>
     <div class="sh-form"><label class="field"><span>Sorte</span><select id="shpS_t">${Object.keys(SHP_TYP).map(k => `<option value="${k}"${k === s.typ ? ' selected' : ''}>${SHP_TYP[k][0]}</option>`).join('')}</select></label>
       <label class="field"><span>Titel <small>zum Beispiel 18. Spiel oder B-Junioren</small></span><input id="shpS_ti" maxlength="80" value="${shE(s.titel || '')}" autocomplete="off"></label>
       <label class="field" id="shpS_fa"><span id="shpS_la">Anzeige</span><span id="shpS_wa"></span></label>
@@ -190,7 +190,7 @@ function shpSeiteDialog(i){ const neu = i == null, s = neu ? { typ:'frei', titel
 }
 
 function shpThemenDialog(){
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Themen der Anzeigen</h2><div class="msub">Gleiche Themen stehen beim Ordnen zusammen</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="presse"><div><h2 style="margin:0">Themen der Anzeigen</h2><div class="msub">Gleiche Themen stehen beim Ordnen zusammen</div></div></div>
     <div class="shp-themen">${SHP.A.map(a => `<label class="shp-th"><span>${shE(a.firma)}<small>${a.groesse === '1/1' ? 'ganze Seite' : 'halbe Seite'}</small></span><select data-shp-th="${a.id}"><option value="">ohne Thema</option>${SHP_THEMEN.concat(a.thema && !SHP_THEMEN.includes(a.thema) ? [a.thema] : []).map(t => `<option${t === a.thema ? ' selected' : ''}>${shE(t)}</option>`).join('')}</select></label>`).join('') || '<p class="sh-leer">Noch keine Anzeigen im Heft.</p>'}</div>
     <div class="pz-tc-dlgk"><button type="button" class="btn" id="shpThOk">Fertig</button></div>`);
   M.querySelectorAll('[data-shp-th]').forEach(sel => sel.onchange = async () => { const a = shpA(sel.dataset.shpTh); sel.disabled = true;

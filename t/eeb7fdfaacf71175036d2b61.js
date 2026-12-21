@@ -182,7 +182,7 @@ function bdForm(b,B){
   const x=b||{zustand:'pruefen',partner_aktiv:'unklar',masse:BD_STANDARD,material:'3 mm Aluminiumverbund',nr:(BD.L.reduce((a,y)=>Math.max(a,y.nr||0),0)+1)};
   const vor=bdTreffer(x.firma,x.partner_nein);
   const seg=(name,werte,akt)=>`<div class="svt-seg3 bd-seg" data-bdseg="${name}">${werte.map(([k,l])=>`<button type="button" class="${akt===k?'on':''}" data-v="${k}">${l}</button>`).join('')}</div>`;
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${b?svEsc(b.firma):'Neue Bande'}</h2><div class="msub">${b&&b.lage?svEsc(b.lage):'Banden am Sportplatz'}</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">${b?svEsc(b.firma):'Neue Bande'}</h2><div class="msub">${b&&b.lage?svEsc(b.lage):'Banden am Sportplatz'}</div></div></div>
     ${b&&b.bild?`<img class="bd-gross" src="${svEsc(b.bild)}" alt="">`:''}
     <form id="bdF" class="editgrid svt-form" autocomplete="off">
       <div class="field" style="grid-column:1/-1"><label>Firma / Motiv *</label><input name="firma" required maxlength="120" value="${svEsc(x.firma||'')}"></div>
@@ -241,7 +241,7 @@ function bdOhnePartner(){ return BD.L.filter(b=>!b.sponsor).map(b=>({b,id:bdTref
 function bdZuordnen(B){
   const L=bdOhnePartner(); if(!L.length)return kToast('Alles schon verknüpft');
   const fn=id=>(SPO.S.find(s=>s.id===id)||{}).firma||'';
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">Firmen zuordnen</h2><div class="msub">Prüfe die vorgeschlagene Firma zu jeder Bande. Wähle nur die Zuordnungen, die du bestätigen kannst.</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="verbund"><div><h2 style="margin:0">Firmen zuordnen</h2><div class="msub">Prüfe die vorgeschlagene Firma zu jeder Bande. Wähle nur die Zuordnungen, die du bestätigen kannst.</div></div></div>
     <div class="bd-zl">${L.map((x,i)=>`<label class="bd-zr"><input type="checkbox" data-bdzi="${i}"><span><b>${svEsc(x.b.firma)}</b><small>Vorschlag: ${svEsc(fn(x.id))}</small></span></label>`).join('')}</div>
     <p class="note small">Ohne Haken bleibt die Bande unverändert. Die Firma wird weiter vorgeschlagen.</p>
     <div class="btnrow sbact"><button class="btn" type="button" id="bdZok">Verknüpfen</button><button class="btn ghost" type="button" onclick="closeOverlay()">Abbrechen</button></div>`);
@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.506',v:'0.99.506',datum:'2026-12-21',titel:'Orga im Detail',kurz:'Hallenfußball, Turniere und Teamabende erkennst du direkt am Symbol und am Bild.',punkte:[{r:'alle',t:'Im Studio stehen Präsentation und Mediathek direkt unter der Suche. Weitere Formate, Import und Personen findest du darunter.'}]},
   {id:'0.99.505',v:'0.99.505',datum:'2026-12-21',titel:'Gemeinsame Veranstaltungen',kurz:'Wähle die Erste, Zweite oder beide Teams direkt im Termin.',punkte:[{r:'alle',t:'Wähle vor dem Speichern, ob die Teams eine Push-Nachricht erhalten.'}]},
   {id:'0.99.504',v:'0.99.504',datum:'2026-12-21',titel:'Orga und Banden',kurz:'Leere Karten über den Terminen verschwinden.',punkte:[{r:'admin',t:'Die Banden für Falter und Kohl haben glatte Vektorkonturen in beiden Größen.'}]},
   {id:'0.99.503',v:'0.99.503',datum:'2026-12-21',titel:'Schriftzug auf der Doppelbande',kurz:'Die neue Kohl-Bande übernimmt die schräge Schrift des Originals.',punkte:[{r:'admin',t:'Elektro steht auf derselben Grundlinie wie Kohl. Bestehende Druckfreigaben bleiben erhalten.'}]},

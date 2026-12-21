@@ -201,7 +201,7 @@ function kalIcsDatei(L,name){
 }
 function kalFeedUrl(q){ const base=(window.SVBC_CFG||{}).url||''; return base+'/functions/v1/kalender?'+q; }
 async function kalAboModal(){
-  const f=[...kalFilter()], M=svModal(`<div class="mhead"><div><h2 style="margin:0">In meinen Kalender</h2><div class="msub">Einmal abonnieren, dann stehen neue und geänderte Termine automatisch in deinem Handy-Kalender.</div></div></div>
+  const f=[...kalFilter()], M=svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">In meinen Kalender</h2><div class="msub">Einmal abonnieren, dann stehen neue und geänderte Termine automatisch in deinem Handy-Kalender.</div></div></div>
     <div class="kal-abo"><div class="kal-ab"><b>${SVI('cal')} Meine Auswahl abonnieren</b><p class="note">Genau das, was du unten im Filter gewählt hast (${f.map(k=>svEsc(k==='event'?'Veranstaltungen':k==='geb'?'Geburtstage':kalTeamName(k))).join(', ')||'nichts'}). Aktualisiert sich von selbst.</p>
         <div class="btnrow"><a class="btn" id="kalWeb" href="#">iPhone und Mac: abonnieren</a><button class="btn ghost" id="kalLink" type="button">${SVI('copy')} Link für Google Kalender</button></div>
         <details class="kal-how"><summary>So geht's bei Android und Google</summary><p>Link kopieren, am Computer calendar.google.com öffnen, links bei „Weitere Kalender“ auf Plus, dann „Per URL“ und den Link einfügen. Danach erscheint alles auch auf dem Handy.</p></details></div>
@@ -227,7 +227,7 @@ function kalEventForm(i){
   const T=(SVR.mann||[]).filter(m=>teams.includes(m.id));
   const gruppen=[red?['',[['alle','Alle Mitglieder']]]:null, red?['Vorstand und Organisation',[['vorstand','Vorstand'],['sponsoring','Partner-Team'],['trainerteam','Trainerteam']]]:null,
     ['Senioren',T.filter(m=>m.art!=='jugend').map(m=>['team:'+m.id,kalTeamName(m.id)])],['Jugend',T.filter(m=>m.art==='jugend').map(m=>['team:'+m.id,kalTeamName(m.id)])]].filter(g=>g&&g[1].length);
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${i?'Termin ändern':'Neuer Termin'}</h2><div class="msub">${red?'Du bestimmst, wer den Termin sieht. Vorstand und Admin sehen immer alles.':'Du planst für deine Mannschaft. Den Termin sehen die Mannschaft, der Vorstand und die Bereichsleitung.'}</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">${i?'Termin ändern':'Neuer Termin'}</h2><div class="msub">${red?'Du bestimmst, wer den Termin sieht. Vorstand und Admin sehen immer alles.':'Du planst für deine Mannschaft. Den Termin sehen die Mannschaft, der Vorstand und die Bereichsleitung.'}</div></div></div>
     <form id="kalF" class="editgrid" style="grid-template-columns:1fr 1fr">
       <div class="field" style="grid-column:1/-1"><label for="kfT">Titel</label><input id="kfT" required maxlength="120" value="${svEsc(e.t||'')}" placeholder="${red?'z.B. Jahreshauptversammlung':'z.B. Mannschaftsabend'}"></div>
       <div class="field" style="grid-column:1/-1"><label>Wer sieht das?</label><div class="kal-sicht" id="kfS">${gruppen.map(([t,L])=>`${t?`<small>${svEsc(t)}</small>`:''}<div>${L.map(([k,l])=>`<button type="button" class="kal-chip${sel.has(k)?' on':''}" data-ks="${svEsc(k)}" style="--c:${k==='alle'?KAL_FARBE.event:k.startsWith('team:')?(KAL_FARBE[k.slice(5)]||KAL_FARBE.jugend):'#94a3b8'}"><i></i>${svEsc(l)}</button>`).join('')}</div>`).join('')}</div></div>
@@ -259,7 +259,7 @@ function kalEventForm(i){
 }
 /* Geburtstage aus einer Liste (Admin): „Name; TT.MM.JJJJ“ je Zeile */
 function kalGebImport(){
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">Geburtstage einfügen</h2><div class="msub">Eine Person pro Zeile: Name, dann Datum (z.B. „Max Muster; 03.05.1994“). Aus Excel einfach die zwei Spalten kopieren. Unter 18 wird nie angezeigt.</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="geburtstag"><div><h2 style="margin:0">Geburtstage einfügen</h2><div class="msub">Eine Person pro Zeile: Name, dann Datum (z.B. „Max Muster; 03.05.1994“). Aus Excel einfach die zwei Spalten kopieren. Unter 18 wird nie angezeigt.</div></div></div>
     <textarea id="kgT" rows="10" style="width:100%" placeholder="Max Muster; 03.05.1994"></textarea><p class="note" id="kgN"></p>
     <div class="btnrow sbact"><button class="btn" id="kgOk" type="button">Übernehmen</button><button class="btn ghost" id="kgX" type="button">Abbrechen</button></div>`);
   const T=M.querySelector('#kgT'), N=M.querySelector('#kgN');

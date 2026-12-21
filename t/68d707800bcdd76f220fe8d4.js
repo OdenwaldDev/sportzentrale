@@ -314,7 +314,7 @@ function spoSponsor(id){
   const x=SPO.S.find(s=>s.id===id); if(!x)return; const K=SPO.K.filter(k=>k.sponsor===id), L=SPO.L.filter(l=>l.sponsor===id), V=SPO.V.filter(v=>v.sponsor===id);
   // Akte in den Vereinsfarben (Navy, Orange, Creme), Avatar wie in der Zentrale
   const kz=typeof pzKurz==='function'?pzKurz(x.firma):x.firma.slice(0,2).toUpperCase(), kf=typeof pzFarbe==='function'?pzFarbe(x.firma):'#1d2760';
-  const M=svModal(`<div class="spo-akte"><div class="mhead"><div class="spo-av pz-lg" style="--lc:${kf}">${svEsc(kz)}</div><div><h2 style="margin:0">${svEsc(x.firma)}${x.vip?' <span class="pz-vip" title="VIP-Firma">★</span>':''}</h2>
+  const M=svModal(`<div class="spo-akte"><div class="mhead" data-orga-foto="verbund"><div class="spo-av pz-lg" style="--lc:${kf}">${svEsc(kz)}</div><div><h2 style="margin:0">${svEsc(x.firma)}${x.vip?' <span class="pz-vip" title="VIP-Firma">★</span>':''}</h2>
       <div class="msub">${[x.ansprechpartner&&(x.ansprechpartner+(x.funktion?' ('+x.funktion+')':'')),x.branche,x.bestand?'Bestandspartner':''].filter(Boolean).map(svEsc).join(' · ')}</div>${x.pate?`<div class="msub spo-pate">Pate bei uns: <b>${svEsc(x.pate)}</b></div>`:''}</div></div>
     <div class="pzEditRow"><button type="button" class="pzEdit" data-pz-person><span aria-hidden="true">✎</span> Kontakt ändern</button><button type="button" class="pzEdit" data-pz-full>Firmendaten</button></div>
     <p class="spo-vipz"><button type="button" class="spo-link" id="spoVip" aria-pressed="${x.vip?'true':'false'}">${x.vip?'★ VIP-Firma, Kennzeichen entfernen':'☆ Als VIP-Firma kennzeichnen'}</button></p>
@@ -421,7 +421,7 @@ function spoAkteVertraege(id){
 function spoRgZeile(v){ if(v.art==='spende'||!(+v.netto_jahr>0))return ''; const m=+v.rechnung_monat;
   return ' · Rechnung '+(m>=1&&m<=12?'jeweils im '+PLIB.MONATE[m-1]:'mit Vertragsschluss, danach zum 1. Juli'); }
 function spoRgMonat(id){ const v=(PE.d.vertraege||[]).find(x=>x.id===id); if(!v||v.status!=='angebot')return; const m0=+v.rechnung_monat||PLIB.RECHNUNG_MONAT, zu=()=>spoSponsor(v.sponsor);
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">Rechnungsmonat</h2><div class="msub">Vertrag ${svEsc(v.nr)}</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="konto"><div><h2 style="margin:0">Rechnungsmonat</h2><div class="msub">Vertrag ${svEsc(v.nr)}</div></div></div>
     <form id="spoRmF" class="editgrid svt-form" autocomplete="off">
       <div class="field" style="grid-column:1/-1"><label for="spoRmS">Der Verein stellt die Rechnung je Saison im</label><select id="spoRmS">${PLIB.MONATE.map((n,i)=>`<option value="${i+1}"${i+1===m0?' selected':''}>${n}</option>`).join('')}</select>
         <small class="note">Vorgabe ist August, kurz nach dem Saisonstart. Der Monat steht im Vertrag unter „Vergütung und Zahlung“. Ändere ihn nur, wenn es mit der Firma abgestimmt ist. ${v.rechnung_monat?'':'Bisher gilt: erste Rechnung mit Vertragsschluss, jede weitere zum 1. Juli.'}</small></div>
@@ -447,7 +447,7 @@ function spoForm(x){
     });return;
   }
   x=x||{status:'idee'};
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${x.id?svEsc(x.firma)+' bearbeiten':'Neue Firma'}</h2></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="verbund"><div><h2 style="margin:0">${x.id?svEsc(x.firma)+' bearbeiten':'Neue Firma'}</h2></div></div>
     <form id="spoF" class="editgrid svt-form" autocomplete="off">
       <div class="field" style="grid-column:1/-1"><label>Firma *</label><input name="firma" required maxlength="120" value="${svEsc(x.firma||'')}"></div>
       <div class="field"><label>Anrede</label><select name="anrede"><option value="">Bitte wählen</option><option${x.anrede==='Frau'?' selected':''}>Frau</option><option${x.anrede==='Herr'?' selected':''}>Herr</option></select></div>
@@ -488,7 +488,7 @@ function spoLinkHtml(l){ return `<div class="spo-link"><a href="${svEsc(l.url)}"
 function spoLinkWire(M,nachher){ M.querySelectorAll('[data-spolx]').forEach(b=>b.onclick=async()=>{ const l=SPO.L.find(y=>y.id===b.dataset.spolx); const {error}=await SVB.sb.from('sponsor_links').delete().eq('id',b.dataset.spolx); if(error)return kToast('⚠️ '+error.message);
   await spoLoad(true); nachher&&nachher(); kToast('Link entfernt','Rückgängig',async()=>{ if(l){ await SVB.sb.from('sponsor_links').insert({sponsor:l.sponsor,titel:l.titel,url:l.url,art:l.art}); await spoLoad(true); nachher&&nachher(); } }); }); }
 function spoLinkForm(sid,nachher){
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">Link ablegen</h2><div class="msub">Freigabe-Link aus Google Drive, iCloud, OneDrive, Dropbox oder einer Website. Die Datei bleibt, wo sie ist.</div></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="vertrag"><div><h2 style="margin:0">Link ablegen</h2><div class="msub">Freigabe-Link aus Google Drive, iCloud, OneDrive, Dropbox oder einer Website. Die Datei bleibt, wo sie ist.</div></div></div>
     <form id="spoLF" class="editgrid svt-form"><div class="field" style="grid-column:1/-1"><label>Link *</label><input name="url" type="url" required placeholder="https://…" maxlength="600"></div>
       <div class="field"><label>Titel *</label><input name="titel" required maxlength="120" placeholder="z.B. Präsentation 2026"></div>
       <div class="field"><label>Art</label><select name="art">${Object.entries(SPO_LINKART).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
@@ -530,7 +530,7 @@ function spoAusruestung(B){
 }
 function spoAusForm(m,art){
   const a=SPO.A.find(x=>x.mannschaft===m&&x.art===art)||{mannschaft:m,art}, team=m==='h1'?'1. Mannschaft':svtM(m).name;
-  const M=svModal(`<div class="mhead"><div><h2 style="margin:0">${svEsc(team)}: ${svEsc(SPO_AUS[art])}</h2></div></div>
+  const M=svModal(`<div class="mhead" data-orga-foto="verbund"><div><h2 style="margin:0">${svEsc(team)}: ${svEsc(SPO_AUS[art])}</h2></div></div>
     <form id="spoAF" class="editgrid svt-form"><div class="field"><label>Vorhanden</label><select name="vorhanden"><option value="">offen</option><option value="true"${a.vorhanden===true?' selected':''}>ja</option><option value="false"${a.vorhanden===false?' selected':''}>nein</option></select></div>
       <div class="field"><label>Partner</label><input name="sponsor" list="spoSL" maxlength="120" value="${svEsc(a.sponsor||'')}"><datalist id="spoSL">${SPO.S.map(s=>`<option value="${svEsc(s.firma)}">`).join('')}</datalist></div>
       <div class="field" style="grid-column:1/-1"><label>Bedarf</label><input name="bedarf" maxlength="200" placeholder="z.B. kompletter Trikotsatz" value="${svEsc(a.bedarf||'')}"></div>
@@ -573,7 +573,7 @@ function spoVertrag(x){
     ort_partner:'',ort_verein:'Mörlenbach',vertreter:SVU.name||vd.vertreter||'',vertreter_funktion:vd.vertreter&&SVU.name===vd.vertreter?vd.vertreter_funktion||'':'',sigP:null,sigV:null,schritt:0};
   const SCHRITTE=['Partner','Paket','Zahlung','Vereinbarung','Unterschrift'];
   const akt=spoAktiv(s0), frei=k=>SPO_STUFE[k].max?SPO_STUFE[k].max-akt.filter(v=>v.stufe===k).length:null;
-  const M=svModal(`<div class="spo-w"><div class="mhead"><div><h2 style="margin:0">Partnervertrag</h2><div class="msub">Saison ${svtSL(s0)} · Schritt für Schritt, am Ende unterschreiben beide auf dem Gerät</div></div></div>
+  const M=svModal(`<div class="spo-w"><div class="mhead" data-orga-foto="vertrag"><div><h2 style="margin:0">Partnervertrag</h2><div class="msub">Saison ${svtSL(s0)} · Schritt für Schritt, am Ende unterschreiben beide auf dem Gerät</div></div></div>
     <div class="spo-steps" id="spoSt"></div><div id="spoWB"></div><div class="spo-sum" id="spoSum"></div>
     <div class="btnrow sbact spo-nav"><button class="btn ghost" id="spoZ" type="button">Zurück</button><button class="btn" id="spoW" type="button">Weiter</button></div></div>`);
   M.classList.add('spo-modal');

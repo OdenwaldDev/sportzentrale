@@ -1,3 +1,66 @@
+  }
+  if(D.wirHeim){ const w = sgTeile(ctx, [['HEIM', CI.weiss], ['SPIEL', CI.blau]], 96, 429, { fam:'Anton', w:400, cap:142 }); if(w > 888) SG.ueber.querTitel = true;
+    if(SG.reg._an) SG.reg._an.push({ k:'querTitel', x:96, y:260, w, h:180 }); }
+  else { sgT(ctx, 'AUSWÄRTS', 96, 354, { fam:'Anton', w:400, cap:112, c:CI.weiss, max:888, k:'querTitel' });
+    sgT(ctx, 'SPIEL', 96, 494, { fam:'Anton', w:400, cap:112, c:CI.blau, max:888, k:'querTitel' }); }
+  if(D.teaser) sgT(ctx, D.teaser, 96, D.wirHeim ? 513 : 558, { fam:'SGB', w:700, cap:42, c:CI.orange, max:888, min:.8, k:'querTeaser' });
+  sgT(ctx, String(D.heim || '').toUpperCase(), 96, 654, { fam:'SGC', w:800, cap:40, c:CI.weiss, max:888, k:'querPaarung' });
+  sgT(ctx, 'VS. ' + String(D.gast || '').toUpperCase(), 96, 719, { fam:'SGC', w:800, cap:40, c:CI.weiss, max:888, k:'querPaarung' });
+  sgLinie(ctx, 96, 771, 984, CI.linie, 2); sgLinie(ctx, 96, 770, 160, CI.orange, 4);
+  if(dt) sgT(ctx, dt.tag.toUpperCase() + ', ' + dt.kurz, 96, 845, { fam:'SGB', w:700, s:34, c:CI.weiss, max:888, k:'querDatum' });
+  if(D.zeit) sgT(ctx, 'ANSTOSS ' + D.zeit + ' UHR', 96, 904, { fam:'SGB', w:700, s:34, c:CI.weiss, max:888, k:'querZeit' });
+  sgT(ctx, D.ort ? 'Spielort: ' + D.ort : 'Spielort bitte ergänzen', 96, 1000, { fam:'SGB', w:700, s:42, c:CI.weiss, max:1728, min:.85, k:'querOrt' });
+}
+
+/* ---------- Motiv E: Ergebnis mit Originalfoto und unseren Torschützen ---------- */
+function sgEMalen(ctx, D, A){ sgErgebnisMalen(ctx, D, A); }
+
+/* ---------- Motiv S: Spielverlauf, Tor für Tor ---------- */
+function sgS(ctx, D, A, seite){
+  ctx.fillStyle = CI.navy; ctx.fillRect(0, 0, SG_W, SG_H);
+  sgKopf(ctx, D, true); sgWappen(ctx, A);
+  sgTeile(ctx, [['SPIEL', CI.weiss], ['VERLAUF', CI.blau]], SG_X, 324, { fam:'Anton', w:400, cap:110 });
+  sgT(ctx, `${D.heim}  ${D.toreH}:${D.toreG}  ${D.gast}`.toUpperCase(), SG_X, 431, { fam:'SGB', w:600, s:24, c:CI.grau, sp:.6, max:936, min:.7, k:'paarung' });
+  sgLinie(ctx, SG_X, 463, SG_R, '#2A3F66', 2);
+  sgT(ctx, 'TOR', 860, 484, { fam:'SGB', w:600, s:15.5, c:CI.grau, sp:1.4, a:'c' }); sgT(ctx, 'VORLAGE', 967, 484, { fam:'SGB', w:600, s:15.5, c:CI.grau, sp:1.4, a:'c' });
+  const T = D.tore, eng = T.length > 6, je = eng ? 8 : 6, ab = (seite || 0) * je, L = T.slice(ab, ab + je), teil = eng ? 96 : 121, k = teil / 121;
+  let h = 0, gs = 0; T.slice(0, ab).forEach(t => { if(t.wir === D.wirHeim) h++; else gs++; });
+  L.forEach((t, i) => { const y0 = 493 + i * teil, cy = y0 + teil / 2; if(t.wir === D.wirHeim) h++; else gs++;
+    if(!t.wir){ ctx.fillStyle = CI.navy2; ctx.fillRect(SG_X, y0 + 2, SG_R - SG_X, teil - 2); }
+    sgLinie(ctx, SG_X, y0 + teil, SG_R, '#1C2D4D', 2);
+    ctx.fillStyle = t.wir ? CI.blau : CI.grau2; ctx.fillRect(SG_X, cy - 32 * k, 8, 64 * k);
+    sgT(ctx, sgMin(t), 94, cy + 12 * k, { fam:'SGC', w:800, cap:23 * k, c:t.wir ? CI.blau : CI.grau2, max:86, min:.7 });
+    sgT(ctx, `${h}:${gs}`, 193, cy + 25 * k, { fam:'Anton', w:400, cap:50 * k, c:t.wir ? CI.weiss : CI.hell, max:124, min:.7 });
+    sgT(ctx, t.name ? t.name + (t.art === 'et' ? ' (Eigentor)' : t.art === 'elf' ? ' (Elfmeter)' : '') : 'Torschütze fehlt', 337, cy - 6 * k, { fam:'SGB', w:600, cap:23.5 * k, c:t.name ? (t.wir ? CI.weiss : '#E4E9F1') : CI.orange, max:450, min:.72, k:'tor' + (ab + i) });
+    if(t.wir){ const v = t.vorlage && t.vorlage !== '-' ? t.vorlage : '';
+      sgT(ctx, 'Vorlage: ' + (v || '–'), 337, cy + 37 * k, { fam:'SGB', w:600, cap:16.5 * k, c:v ? CI.orange : CI.grau, max:450, min:.72 });
+      sgKreis(ctx, A.portrait.get(t.bild) || null, 860, cy, 34 * k, CI.blau, { text:t.nr != null ? String(t.nr) : '' });
+      if(v) sgKreis(ctx, A.portrait.get(t.vbild) || null, 967, cy, 34 * k, CI.orange, { text:t.vnr != null ? String(t.vnr) : '' });
+      else sgT(ctx, '–', 967, cy + 9, { fam:'SGB', w:600, s:28, c:CI.grau, a:'c' });
+    } else {
+      sgT(ctx, `GEGENTOR · ${D.gegner}`.toUpperCase(), 337, cy + 36 * k, { fam:'SGB', w:600, cap:14.5 * k, c:CI.grau, sp:.5, max:450, min:.72 });
+      if(A.wGeg){ const hh = 70 * k; sgWappenMalen(ctx, A.wGeg, 860 - sgWappenBreite(A.wGeg, hh) / 2, cy, hh); }
+    } });
+  if(eng && T.length > je) sgT(ctx, `${(seite || 0) + 1} / ${Math.ceil(T.length / je)}`, SG_R, 1310, { fam:'SGB', w:600, s:20, c:CI.grau, a:'r', sp:1 }); }
+const sgSeitenS = D => D.tore.length > 6 ? Math.ceil(D.tore.length / 8) : 1;
+
+/* ---------- Motiv A: Aufstellung, heller Grund ---------- */
+function sgA(ctx, D, A){
+  ctx.fillStyle = CI.papier; ctx.fillRect(0, 0, SG_W, SG_H);
+  sgKopf(ctx, D, false); sgWappen(ctx, A);
+  sgTeile(ctx, [['AUF', CI.navy], ['STELLUNG', CI.blau]], SG_X, 324, { fam:'Anton', w:400, cap:110 });
+  sgT(ctx, `${D.wir}  /  Startelf`.toUpperCase(), SG_X, 424, { fam:'SGB', w:700, s:24, c:CI.navy, sp:.8, max:936, k:'wir' });
+  sgLinie(ctx, SG_X, 449, SG_R, '#C5D1E4', 2);
+  const tinte = CI.navy, marke = (t, x, y, blau) => sgMarke(ctx, t, x, y, blau ? { grund:'#D8E8FB', c:'#1C5FB5', s:14.5 } : { grund:'#FFDCC4', c:'#8A4A12', s:14.5 });
+  const S = D.start, links = Math.ceil(S.length / 2);
+  S.forEach((p, i) => { const sp = i < links ? 0 : 1, z = sp ? i - links : i, x0 = sp ? 552 : SG_X, cy = 501 + z * 81;
+    sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 31, cy, 30, CI.blau, { grund:'#DCE6F4', breite:2.5 });
+    sgT(ctx, p.nr != null ? String(p.nr) : '–', x0 + 80, cy + 19, { fam:'Anton', w:400, cap:38, c:CI.blau });
+    const w = sgT(ctx, p.name, x0 + 144, cy + 10, { fam:'SGB', w:700, cap:18.5, c:tinte, max:260, min:.74, k:'start' + i }); let mx = x0 + 144 + Math.min(w, 260) + 12;
+    if(p.tw) mx += marke('TW', mx, cy + 2) + 6; if(p.c) marke('C', mx, cy + 2);
+    sgLinie(ctx, x0, cy + 40, x0 + 457, '#DCE2EC', 1.5); });
+  sgLinie(ctx, SG_X, 962, SG_R, '#C5D1E4', 2);
+  sgT(ctx, 'ERSATZBANK', SG_X, 1008, { fam:'SGB', w:700, s:24, c:tinte, sp:2.6 });
   const B = D.bank, bl = Math.ceil(B.length / 2), teil = B.length > 10 ? 44 : 55;
   B.slice(0, 12).forEach((p, i) => { const sp = i < bl ? 0 : 1, z = sp ? i - bl : i, x0 = sp ? 552 : SG_X, cy = 1054 + z * teil;
     sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 20, cy, 19, CI.blau, { grund:'#DCE6F4', breite:2 });

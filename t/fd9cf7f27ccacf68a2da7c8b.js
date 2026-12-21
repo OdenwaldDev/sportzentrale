@@ -244,8 +244,8 @@ function kbSuggest(){
 function kbViewPolls(B){
   const today=trToday(), open=KB.polls.filter(p=>p.datum>=today&&!p.geschlossen).sort((a,b)=>a.datum<b.datum?-1:1), old=KB.polls.filter(p=>!open.includes(p));
   const sug=kbSuggest();
-  const card=p=>{ const s=kbStat(p), n=(p.teilnehmer||[]).length, pc=x=>n?Math.round(x/n*100):0, fg=kbForgotten(p).length;
-    return `<div class="card kbpoll" data-poll="${p.id}"><div class="kbp-h"><div><span class="trpill">${svEsc(KB_ART[p.art]||p.art)}</span> <b>${svEsc(p.titel)}</b><small>${kbWd(p.datum)}${p.zeit?' · '+svEsc(p.zeit):''}${p.ort?' · '+svEsc(p.ort):''}${p.auto?' · 🤖 automatisch':''}${p.geteilt_at?` · ✓ in der Gruppe${p.geteilt_von?' ('+svEsc(p.geteilt_von.split(' ')[0])+')':''}`:p.gesendet_at?' · ✓ Link verschickt':''}${p.erinnert_at?' · ✓ nachgehakt':''}</small></div>
+  const card=p=>{ const motiv=p.event_id&&typeof s83Motiv==='function'?s83Motiv(p):null, s=kbStat(p), n=(p.teilnehmer||[]).length, pc=x=>n?Math.round(x/n*100):0, fg=kbForgotten(p).length;
+    return `<div class="card kbpoll" data-poll="${p.id}"><div class="kbp-h"><div><span class="trpill">${motiv?SVI(motiv[1])+svEsc(motiv[2]):svEsc(KB_ART[p.art]||p.art)}</span> <b>${svEsc(p.titel)}</b><small>${kbWd(p.datum)}${p.zeit?' · '+svEsc(p.zeit):''}${p.ort?' · '+svEsc(p.ort):''}${p.auto?' · 🤖 automatisch':''}${p.geteilt_at?` · ✓ in der Gruppe${p.geteilt_von?' ('+svEsc(p.geteilt_von.split(' ')[0])+')':''}`:p.gesendet_at?' · ✓ Link verschickt':''}${p.erinnert_at?' · ✓ nachgehakt':''}</small></div>
         <div class="kbnum"><b class="ok">${s.zu.length}</b><b class="mid">${s.vllt.length}</b><b class="bad">${s.ab.length}</b><b>${s.offen.length}</b></div></div>
       <div class="kbbar"><i class="ok" style="width:${pc(s.zu.length)}%"></i><i class="mid" style="width:${pc(s.vllt.length)}%"></i><i class="bad" style="width:${pc(s.ab.length)}%"></i></div>
       <div class="kblegend"><span class="ok">${s.zu.length} dabei</span><span class="mid">${s.vllt.length} vielleicht</span><span class="bad">${s.ab.length} können nicht</span><span>${s.offen.length} ohne Antwort</span></div>
@@ -455,7 +455,9 @@ async function kbHinweisKader(p,detail,offen){
 
 function kbPollDetail(id,direkt){
   const p=KB.polls.find(x=>x.id===id); if(!p)return;
-  const modal=svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('users')}</div><div><h2 style="margin:0">${svEsc(p.titel)}</h2><div class="msub">${kbWd(p.datum)}${p.zeit?' · '+svEsc(p.zeit):''}${p.ort?' · '+svEsc(p.ort):''}</div></div></div><div id="kbDet"></div>`);
+  const motiv=p.event_id&&typeof s83Motiv==='function'?s83Motiv(p):null;
+  const kopf=motiv?`<div class="mhead" data-orga-foto="${motiv[0]}"><div><small class="s83-art">${SVI(motiv[1])}${svEsc(motiv[2])}</small>`:`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('users')}</div><div>`;
+  const modal=svModal(`${kopf}<h2 style="margin:0">${svEsc(p.titel)}</h2><div class="msub">${kbWd(p.datum)}${p.zeit?' · '+svEsc(p.zeit):''}${p.ort?' · '+svEsc(p.ort):''}</div></div></div><div id="kbDet"></div>`);
   kbSpielhinweis(p,modal);
   const E=modal.querySelector('#kbDet');
   const offen=()=>E.isConnected && E.closest('#overlay.open') && (!direkt ||

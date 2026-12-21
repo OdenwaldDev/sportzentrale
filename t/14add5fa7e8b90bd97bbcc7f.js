@@ -133,7 +133,7 @@ async function hplSetzen(box, datum, ber, key, an, helfer, name, knopf){
 // Orga: wen eintragen? Mich, jemand aus dem Helferpool oder ein Name
 async function hplWer(box, t, ber, key, knopf){
   const a = t.aufgaben.find(x => x.bereich === ber && x.key === key); if(!a) return;
-  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('users')}</div><div><h2 style="margin:0">${hplE(a.titel)}</h2><div class="msub">${hplE(hplTag(t.datum))} · ${hplE(HPL_GRUPPE[ber])}</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="aufgaben"><div><h2 style="margin:0">${hplE(a.titel)}</h2><div class="msub">${hplE(hplTag(t.datum))} · ${hplE(HPL_GRUPPE[ber])}</div></div></div>
     <div class="hpl-wer"><button type="button" class="btn" id="hplIch">Mich eintragen</button>
       <label class="field"><span>Aus dem Helferpool</span><input id="hplQ" type="search" placeholder="Name eintippen" autocomplete="off"></label><div class="chips" id="hplL"><span class="note small">Lade …</span></div>
       <label class="field"><span>Oder nur den Namen</span><input id="hplN" maxlength="80" placeholder="Vor- und Nachname"></label><button type="button" class="btn ghost" id="hplNOk">Name eintragen</button></div>`);
@@ -308,7 +308,7 @@ function brdPhasen(R){
 function brdMenue(R, id){
   const aufg = BRD.art === 'aufgaben', x = aufg ? plAuf().find(a => a.id === id) : plProj(id); if(!x) return;
   const SP = aufg ? BRD_A : BRD_P;
-  svModal(`<div class="mhead"><div><h2 style="margin:0">${brdE(x.titel)}</h2><div class="msub">${brdE((SP.find(s => s[0] === x.status) || [])[1] || '')}</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="aufgaben"><div><h2 style="margin:0">${brdE(x.titel)}</h2><div class="msub">${brdE((SP.find(s => s[0] === x.status) || [])[1] || '')}</div></div></div>
     <div class="brd-mn"><h4>Verschieben nach</h4><div class="chips">${SP.filter(([k]) => k !== x.status).map(([k, t, c]) => `<button type="button" class="pchip brd-ch" style="--c:${c}" data-brdz="${k}">${brdE(t)}</button>`).join('')}</div>
       ${brdLeute().length ? `<h4>Zuständig</h4><div class="chips">${brdLeute().map(l => `<button type="button" class="pchip${(aufg ? x.wer : x.verantwortlich) === l.id ? ' on' : ''}" data-brdw="${brdE(l.id)}">${brdE(l.name)}</button>`).join('')}</div>` : ''}
       <div class="btnrow"><button type="button" class="btn ghost" id="brdOf">Alles bearbeiten</button></div></div>`);
@@ -547,7 +547,7 @@ async function tfEinladung(id, e, X){
   e = Object.assign({ id }, e);
   const txt = tfText(e, X), ics = tfIcs(e, X), name = String(e.t || 'Termin').replace(/[\\/:*?"<>|]/g, ' ').trim() + '.ics';
   const anz = X.serie ? (X.serie.termine || []).filter(t => t.d >= new Date().toLocaleDateString('sv-SE')).length : 1;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Einladung</h2><div class="msub">${tfE(e.t)}${X.serie ? ' · ' + tfE(X.serie.regel) : ' · ' + tfE(tfD(e.d))}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="events"><div><h2 style="margin:0">Einladung</h2><div class="msub">${tfE(e.t)}${X.serie ? ' · ' + tfE(X.serie.regel) : ' · ' + tfE(tfD(e.d))}</div></div></div>
     <div class="tf-e"><label for="tfTxt" class="tf-l">Text für WhatsApp, hier noch änderbar</label><textarea id="tfTxt" rows="14">${tfE(txt)}</textarea>
       <div class="tf-ics">${SVI('cal')}<span><b>${tfE(name)}</b><small>${anz === 1 ? '1 Termin' : anz + ' Termine'}, Erinnerung ${X.serie ? 'eine Woche und ' : ''}einen Tag vorher</small></span></div>
       <div class="btnrow sbact tf-b"><button type="button" class="btn" id="tfTeil">${SVI('chat')} Mit Kalenderdatei teilen</button>

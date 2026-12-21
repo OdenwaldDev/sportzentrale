@@ -106,7 +106,7 @@ function vstFeld(id, l, v, typ, extra){ return `<div class="vst-f"><label for="$
 function vstLeuteOpt(sel, leer){ const L = (VST.d && VST.d.leute) || []; return `<option value="">${leer || 'niemand'}</option>` + L.map(p => `<option value="${vstE(p.id)}"${p.id === sel ? ' selected' : ''}>${vstE(p.name)}</option>`).join(''); }
 function vstBearbeiten(d, ober){
   const neu = !d, D = VST.L || {};
-  svModal(`<div class="mhead"><div><h2 style="margin:0">${neu ? (ober ? 'Neuer Teil von ' + vstE(ober.titel) : 'Neue Veranstaltung') : 'Veranstaltung bearbeiten'}</h2>
+  svModal(`<div class="mhead" data-orga-foto="events"><div><h2 style="margin:0">${neu ? (ober ? 'Neuer Teil von ' + vstE(ober.titel) : 'Neue Veranstaltung') : 'Veranstaltung bearbeiten'}</h2>
       <div class="msub">${neu && !ober ? 'Kommt auch in den Kalender, erst einmal nicht öffentlich.' : ''}</div></div></div>
     <div class="vst-form">${vstFeld('vfT', 'Titel', d ? d.titel : '', 'text', 'maxlength="120" required')}
       <div class="vst-zwei">${vstFeld('vfD', 'Datum', d ? d.datum : (ober ? ober.datum : ''), 'date')}${vstFeld('vfZ', 'Beginn', d ? d.zeit : '', 'time')}</div>
@@ -135,7 +135,7 @@ function vstBearbeiten(d, ober){
 }
 function vstBereichForm(b){
   const d = VST.d;
-  svModal(`<div class="mhead"><div><h2 style="margin:0">${b ? 'Bereich bearbeiten' : 'Neuer Bereich'}</h2><div class="msub">Zum Beispiel Theke, Kasse, Küche, Aufbau</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="aufgaben"><div><h2 style="margin:0">${b ? 'Bereich bearbeiten' : 'Neuer Bereich'}</h2><div class="msub">Zum Beispiel Theke, Kasse, Küche, Aufbau</div></div></div>
     <div class="vst-form">${vstFeld('vbT', 'Name', b ? b.titel : '', 'text', 'maxlength="60"')}
       <div class="vst-f"><label for="vbL">Leitung (aus der App)</label><select id="vbL">${vstLeuteOpt(b ? b.leitung : null)}</select></div>
       ${vstFeld('vbLt', 'Oder Name, wenn nicht in der App', b && !b.leitung ? b.leitung_name : '', 'text', 'maxlength="80"')}
@@ -153,7 +153,7 @@ function vstBereichForm(b){
 function vstSchichtForm(x){
   const d = VST.d, B = (d.bereiche || []).filter(b => d.stufe >= 2 || b.darf), mehrtag = d.bis && d.bis !== d.datum;
   const tage = []; if(mehrtag){ for(let t = new Date(d.datum + 'T12:00:00'); t <= new Date(d.bis + 'T12:00:00'); t.setDate(t.getDate() + 1)) tage.push(t.toLocaleDateString('sv-SE')); }
-  svModal(`<div class="mhead"><div><h2 style="margin:0">${x.id ? 'Schicht bearbeiten' : 'Neue Schicht'}</h2><div class="msub">${vstE(d.titel)}</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">${x.id ? 'Schicht bearbeiten' : 'Neue Schicht'}</h2><div class="msub">${vstE(d.titel)}</div></div></div>
     <div class="vst-form">
       ${B.length ? `<div class="vst-f"><label for="vsB">Bereich</label><select id="vsB">${d.stufe >= 2 ? '<option value="">ohne Bereich</option>' : ''}${B.map(b => `<option value="${vstE(b.id)}"${x.b === b.id ? ' selected' : ''}>${vstE(b.titel)}</option>`).join('')}</select></div>` : ''}
       ${vstFeld('vsT', 'Station', x.st || '', 'text', 'maxlength="60" placeholder="zum Beispiel Theke 1"')}
@@ -181,7 +181,7 @@ async function vstPersonWahl(x){
   if(d.helfer_darf && !VST.helfer){ try{ VST.helfer = await vstRpc('vst_helfer', { p_liste: d.id }); }catch(e){ VST.helfer = { helfer:[] }; } }
   const drin = new Set(x.h.map(h => h.u || h.hp));
   const leute = (d.leute || []).filter(p => !drin.has(p.id)), pool = ((VST.helfer || {}).helfer || []).filter(h => !drin.has(h.id));
-  svModal(`<div class="mhead"><div><h2 style="margin:0">Wer übernimmt?</h2><div class="msub">${vstE(x.st)}${x.von ? ', ' + vstE(vstUhr(x.von)) + ' Uhr' : ''}</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="team"><div><h2 style="margin:0">Wer übernimmt?</h2><div class="msub">${vstE(x.st)}${x.von ? ', ' + vstE(vstUhr(x.von)) + ' Uhr' : ''}</div></div></div>
     <input type="search" class="search" id="vpQ" placeholder="Name suchen" autocomplete="off">
     <div class="vst-pw" id="vpL">
       ${pool.length ? `<h4>Helferpool</h4>${pool.map(h => `<button type="button" class="vst-pz" data-hp="${vstE(h.id)}" data-q="${vstE((h.vorname + ' ' + h.nachname).toLowerCase())}"><b>${vstE(h.vorname + ' ' + h.nachname)}</b><small>${h.passt ? 'passt zur Veranstaltung' : vstE((h.bereiche || []).join(', '))}</small></button>`).join('')}` : ''}
@@ -197,7 +197,7 @@ async function vstPersonWahl(x){
 async function vstKopieWahl(d){
   let F = []; try{ F = await vstRpc('vst_fruehere', { p_id: d.id }); }catch(e){ return kToast(e.message); }
   if(!F.length) return kToast('Keine frühere Veranstaltung mit Plan gefunden');
-  svModal(`<div class="mhead"><div><h2 style="margin:0">Wie beim letzten Mal</h2><div class="msub">Bereiche, Schichten und Checkliste werden übernommen, Uhrzeiten aufs neue Datum verschoben. Personen und Zuständigkeiten nicht, die verteilst du neu.</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">Wie beim letzten Mal</h2><div class="msub">Bereiche, Schichten und Checkliste werden übernommen, Uhrzeiten aufs neue Datum verschoben. Personen und Zuständigkeiten nicht, die verteilst du neu.</div></div></div>
     <div class="vst-pw">${F.map(f => `<button type="button" class="vst-pz" data-k="${vstE(f.id)}"><b>${vstE(f.titel)}</b><small>${vstE(vstTag(f.datum, true))} · ${f.zahlen.bereiche} Bereiche, ${f.zahlen.schichten} Schichten</small></button>`).join('')}</div>`);
   let laeuft = false; document.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { if(laeuft) return; laeuft = true; if(await vstAktion('vst_kopieren', { p_quelle: b.dataset.k, p_ziel: d.id }, 'Übernommen')) closeOverlay(); else laeuft = false; });
 }
@@ -261,7 +261,7 @@ function vstGruppenText(d){
   const txt = `${d.titel}\n${vstWann(d)}${d.ort ? ', ' + d.ort : ''}\n\n` + gruppen.map(([t, L]) => (t ? t + '\n' : '') + L.map(zeile).join('\n')).join('\n\n')
     + (d.helfer_offen ? '\n\nFreie Schichten: über deinen persönlichen Helfer-Link eintragen.' : '');
   const t = txt;
-  svModal(`<div class="mhead"><div><h2 style="margin:0">Text für die Gruppe</h2><div class="msub">Zum Kopieren in WhatsApp oder eine Mail</div></div></div>
+  svModal(`<div class="mhead" data-orga-foto="presse"><div><h2 style="margin:0">Text für die Gruppe</h2><div class="msub">Zum Kopieren in WhatsApp oder eine Mail</div></div></div>
     <textarea class="vst-txt" id="vtT" rows="12">${vstE(t)}</textarea>
     <div class="btnrow sbact"><button class="btn" id="vtC">${SVI('copy')} Kopieren</button><a class="btn ghost" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">WhatsApp</a></div>`);
   document.getElementById('vtC').onclick = async () => { try{ await navigator.clipboard.writeText(document.getElementById('vtT').value); kToast('Kopiert'); }catch(e){ const a = document.getElementById('vtT'); a.select(); kToast('Markiert, jetzt kopieren'); } };
@@ -548,7 +548,7 @@ kalEventForm = async function(i){
     ['Abteilungen', meineG.map(g => ['g:' + g.key, g.titel])],
     ['Senioren', T.filter(m => m.art !== 'jugend').map(m => ['team:' + m.id, kalTeamName(m.id)])], ['Jugend', T.filter(m => m.art === 'jugend').map(m => ['team:' + m.id, kalTeamName(m.id)])]].filter(g => g && g[1].length);
   const farbe = k => k === 'alle' ? KAL_FARBE.event : k.startsWith('team:') ? (KAL_FARBE[k.slice(5)] || KAL_FARBE.jugend) : k.startsWith('g:') ? KAL_FARBE.abt : '#94a3b8';
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${i ? 'Termin ändern' : 'Neuer Termin'}</h2><div class="msub">${red ? 'Du bestimmst, wer den Termin sieht. Vorstand und Admin sehen immer alles.' : 'Den Termin sehen die gewählten Gruppen, eingeladene Personen und der Vorstand.'}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">${i ? 'Termin ändern' : 'Neuer Termin'}</h2><div class="msub">${red ? 'Du bestimmst, wer den Termin sieht. Vorstand und Admin sehen immer alles.' : 'Den Termin sehen die gewählten Gruppen, eingeladene Personen und der Vorstand.'}</div></div></div>
     <form id="kalF" class="editgrid kal-f2">
       <div class="field kal-w"><label for="kfT">Titel</label><input id="kfT" required maxlength="120" value="${svEsc(e.t || '')}" placeholder="zum Beispiel Jahreshauptversammlung"></div>
       <div class="field kal-w"><label>Wer sieht das?</label><p class="note small kal-shin">„Alle Mitglieder“ heißt: alle mit Zugang zur App. Vorstand und Admin sehen immer alles.</p><div class="kal-sicht" id="kfS">${gruppen.map(([t, L]) => `${t ? `<small>${svEsc(t)}</small>` : ''}<div>${L.map(([k, l]) => `<button type="button" class="kal-chip${sel.has(k) ? ' on' : ''}" data-ks="${svEsc(k)}" aria-pressed="${sel.has(k)}" style="--c:${farbe(k)}"><i></i>${svEsc(l)}</button>`).join('')}</div>`).join('')}</div><p class="kal-sieht" id="kfSieht" role="status"></p></div>
@@ -595,7 +595,7 @@ kalEventForm = async function(i){
 /* ---------- Abteilungen verwalten (Vorstand, Admin) ---------- */
 async function kalAbteilungen(){
   const G = await kalGruppenLaden(true); if(!G.verwalten) return;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Abteilungen</h2><div class="msub">Wer zu einer Abteilung gehört, sieht und plant ihre Termine. Andere sehen sie nur, wenn sie eingeladen werden.</div></div></div><div id="kaL"></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="aufgaben"><div><h2 style="margin:0">Abteilungen</h2><div class="msub">Wer zu einer Abteilung gehört, sieht und plant ihre Termine. Andere sehen sie nur, wenn sie eingeladen werden.</div></div></div><div id="kaL"></div>
     <div class="kal-zeile"><input id="kaN" maxlength="60" placeholder="Neue Abteilung, zum Beispiel Schiedsrichter"><button type="button" class="btn" id="kaGo">${SVI('plus')} Anlegen</button></div>`);
   const zeig = () => { const D = KAL.g, L = M.querySelector('#kaL');
     L.innerHTML = (D.gruppen || []).map(g => `<details class="kal-ag"${g.key === kalAbteilungen.offen ? ' open' : ''} data-ag="${svEsc(g.key)}"><summary><b>${svEsc(g.titel)}</b><small>${(g.mitglieder || []).length} eingetragen${g.automatisch ? ' · dazu alle mit Recht „' + svEsc(g.automatisch) + '“' : ''}${g.aktiv ? '' : ' · ausgeblendet'}</small></summary>

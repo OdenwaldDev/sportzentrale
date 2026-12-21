@@ -824,7 +824,7 @@ function bpKarte(s){ const p = s.p, frei = p.status === 'frei';
 function bpBeitragZeile(p){ if(!(BC.d && BC.d.beitrag_sicht) || !p || p.status === 'frei') return ''; const b = BP_BEITRAG[p.beitrag] ? p.beitrag : '';
   return `<div class="bp-beitrag ${b || 'leer'}"><div><b>${b ? BP_BEITRAG[b] : 'Beitrag: keine Angabe'}</b>${p.beitrag_notiz ? `<span>${bpE(p.beitrag_notiz)}</span>` : ''}<small>Das sehen nur Admin, Vorstand und die Leitung im Bereich Partner.</small></div><button type="button" class="pz-tc-k leise" data-bpbeitrag="${p.id}">Ändern</button></div>`; }
 function bpBeitragDialog(id, I){ const p = bcPlatz(id); if(!p) return; const akt = BP_BEITRAG[p.beitrag] ? p.beitrag : '';
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Bandenbeitrag</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="konto"><div><h2 style="margin:0">Bandenbeitrag</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
     <div class="bp-bwahl" role="radiogroup" aria-label="Zahlt der Partner für diese Bande?">${[['ja', 'Ja, zahlt'], ['nein', 'Kein Beitrag'], ['unklar', 'Unklar'], ['', 'Keine Angabe']].map(([k, t]) => `<label><input type="radio" name="bpBw" value="${k}"${k === akt ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
     <label class="pz-tc-dlgf"><span>Notiz (nur intern)</span><textarea id="bpBwNotiz" maxlength="300" rows="3">${bpE(p.beitrag_notiz || '')}</textarea></label>
     <div class="pz-tc-dlgk"><button type="button" class="btn" id="bpBwOk">Speichern</button><button type="button" class="btn ghost" id="bpBwNein">Abbrechen</button></div>`);

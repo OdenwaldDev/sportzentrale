@@ -991,7 +991,7 @@ async function ablKopieren(text, was){
 
 /* ---------- Ganzer Drive (Leitung) bzw. alle eigenen Ordner ---------- */
 function ablAlle(){
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${ABL.d && !ABL.d.alles ? 'Deine Ordner im Drive' : 'Vereins-Drive'}</h2><div class="msub">Ein Tipp öffnet den Ordner in Google Drive, mit deinem eigenen Google-Konto. Du siehst nur die Ordner, die für dich bestimmt sind.</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">${ABL.d && !ABL.d.alles ? 'Deine Ordner im Drive' : 'Vereins-Drive'}</h2><div class="msub">Ein Tipp öffnet den Ordner in Google Drive, mit deinem eigenen Google-Konto. Du siehst nur die Ordner, die für dich bestimmt sind.</div></div></div>
     <div class="abl-such"><input type="search" class="search" id="ablQ" placeholder="Ordner suchen, zum Beispiel Protokolle" aria-label="Ordner suchen" autocomplete="off"></div>
     <div id="ablA" class="abl-a"></div>`);
   const A = M.querySelector('#ablA'), Q = M.querySelector('#ablQ'); Q.value = ABL.q;
@@ -1038,7 +1038,7 @@ function ablForm(l){
   const d = ABL.d, G = d.gruppen || [], S = new Set((l && l.sicht) || []);
   const erbt = l && l.ebene === 2 ? (d.links.find(g => g.ebene === 1 && g.titel === l.gruppe) || {}).sicht || [] : [];
   const name = k => ((d.auswahl || []).find(a => a.k === k) || {}).t || k;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${l ? 'Ordner ändern' : 'Ordner hinzufügen'}</h2><div class="msub">Ordner in Google Drive öffnen, oben auf „Teilen“ und „Link kopieren“, dann hier einfügen.</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="plan"><div><h2 style="margin:0">${l ? 'Ordner ändern' : 'Ordner hinzufügen'}</h2><div class="msub">Ordner in Google Drive öffnen, oben auf „Teilen“ und „Link kopieren“, dann hier einfügen.</div></div></div>
     <div class="field"><label for="ablT">Name</label><input id="ablT" maxlength="80" value="${svEsc(l ? l.titel : '')}" placeholder="Zum Beispiel: Protokolle Leiterrunde"></div>
     <div class="field"><label for="ablU">Link</label><input id="ablU" maxlength="500" inputmode="url" value="${svEsc(l ? l.url : '')}" placeholder="https://drive.google.com/drive/folders/…"></div>
     ${l ? '' : `<div class="field"><label for="ablG">Bereich</label><select id="ablG"><option value="">Eigener Bereich</option>${G.map(g => `<option value="${svEsc(g)}">${svEsc(g)}</option>`).join('')}</select></div>`}
@@ -1060,7 +1060,7 @@ function ablForm(l){
 
 /* ---------- Freigaben im Drive (Leitung) ---------- */
 async function ablFreigaben(){
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Freigaben im Drive</h2><div class="msub">Wer welchen Ordner braucht, rechnet die App aus Abteilungen und Mannschaften aus. Freigeben musst du im Drive selbst: Ordner öffnen, „Teilen“, Adresse einfügen, dann hier abhaken.</div></div></div><div id="ablF"><p class="note">Lade …</p></div>`);
+  const M = svModal(`<div class="mhead" data-orga-foto="vertrag"><div><h2 style="margin:0">Freigaben im Drive</h2><div class="msub">Wer welchen Ordner braucht, rechnet die App aus Abteilungen und Mannschaften aus. Freigeben musst du im Drive selbst: Ordner öffnen, „Teilen“, Adresse einfügen, dann hier abhaken.</div></div></div><div id="ablF"><p class="note">Lade …</p></div>`);
   const F = M.querySelector('#ablF');
   const zeig = d => {
     const L = d.liste || [], off = L.filter(x => x.status === 'offen'), weg = L.filter(x => x.status === 'entfernen'), ok = L.filter(x => x.status === 'erledigt');

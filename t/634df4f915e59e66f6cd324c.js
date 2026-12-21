@@ -38,7 +38,7 @@ function bpLaufzeitZeile(p){ if(!bpSicht() || !p) return ''; const frei = p.stat
     ${N.length ? `<ol class="bp-nl">${N.map(n => `<li><span>${bpE(n.text)}</span><small>${bpE(bpDatum(n.am))} · ${bpE(n.von)}${n.mein || (BC.d && BC.d.admin) ? ` <button type="button" class="bp-nw" data-bpnweg="${n.id}" aria-label="Notiz löschen">Löschen</button>` : ''}</small></li>`).join('')}</ol>` : '<p class="pz-tc-tipp">Noch keine Notiz. Schreib auf, was besprochen wurde, zum Beispiel wenn ein Partner aufhören will.</p>'}</div>`; }
 function bpLaufzeitDialog(id){ const p = bcPlatz(id); if(!p) return; const frei = p.status === 'frei', F = ((BC.d && BC.d.firmen) || []);
   const wahl = (name, L, akt) => `<div class="bp-bwahl drei" role="radiogroup">${L.map(([k, t]) => `<label><input type="radio" name="${name}" value="${k}"${k === akt ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${frei ? 'Vormerken' : 'Laufzeit'}</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">${frei ? 'Vormerken' : 'Laufzeit'}</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
     ${frei ? '' : `<div class="bp-lzf"><label class="pz-tc-dlgf"><span>Partner seit</span><input type="date" id="bpLzSeit" value="${bpE(p.vertrag_seit || '')}"></label><label class="pz-tc-dlgf"><span>Bezahlt und gebucht bis</span><input type="date" id="bpLzBis" value="${bpE(p.laufzeit_bis || '')}"></label></div>
     <p class="bp-lzt">Verlängert sich der Vertrag von selbst?</p>${wahl('bpLzAv', [['true', 'Ja'], ['false', 'Nein'], ['', 'Weiß nicht']], p.auto_verl === true ? 'true' : p.auto_verl === false ? 'false' : '')}
     <p class="bp-lzt">Will der Partner danach weitermachen?</p>${wahl('bpLzWe', [['ja', 'Ja'], ['nein', 'Nein'], ['', 'Offen']], p.weiter === 'ja' || p.weiter === 'nein' ? p.weiter : '')}
@@ -52,7 +52,7 @@ function bpLaufzeitDialog(id){ const p = bcPlatz(id); if(!p) return; const frei 
     const a = { platz:p.id, nachfolger:v('#bpLzNf') }; if(!frei) Object.assign(a, { vertrag_seit:v('#bpLzSeit'), laufzeit_bis:v('#bpLzBis'), auto_verl:r('bpLzAv'), weiter:r('bpLzWe'), betrag:v('#bpLzBe').trim(), sponsor:v('#bpLzSp'), geprueft:!!(M.querySelector('#bpLzGp') || {}).checked });
     try{ await bcRpc('bandenplatz_laufzeit', { p:a }); closeOverlay(); await bcLaden(true); bcAnsichtZeigen(); kToast(frei ? 'Vormerkung für Bande ' + bpNr(p) + ' ist gespeichert.' : 'Laufzeit für Bande ' + bpNr(p) + ' ist gespeichert.'); }catch(e){ kToast(e.message); } }, 'Speichert …'); }
 function bpNotizDialog(id){ const p = bcPlatz(id); if(!p) return;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Notiz</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">Notiz</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
     <label class="pz-tc-dlgf"><span>Was wurde besprochen?</span><textarea id="bpNoText" maxlength="500" rows="4"></textarea></label>
     <p class="note">Die Notiz bleibt mit Datum und deinem Namen beim Platz stehen. Sachlich bleiben: was gesagt wurde und was daraus folgt.</p>
     <div class="pz-tc-dlgk"><button type="button" class="btn" id="bpNoOk">Speichern</button><button type="button" class="btn ghost" id="bpNoNein">Abbrechen</button></div>`);
@@ -351,7 +351,7 @@ function shBinden(B){
 }
 
 function shHeftDialog(h){ const D = SH.d, c = D.cfg, neu = !h, HS = D.heimspiele || [];
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${neu ? 'Heft anlegen' : shE(h.titel)}</h2><div class="msub">${neu ? 'Die Abgabe rechnet die App aus' : (SH_STATUS[h.status] || [0, ''])[1]}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="presse"><div><h2 style="margin:0">${neu ? 'Heft anlegen' : shE(h.titel)}</h2><div class="msub">${neu ? 'Die Abgabe rechnet die App aus' : (SH_STATUS[h.status] || [0, ''])[1]}</div></div></div>
     <div class="sh-form"><label class="field"><span>Monat</span><input id="shH_m" type="month" value="${neu ? '' : String(h.monat).slice(0, 7)}"></label>
     <label class="field"><span>Erscheint am <small>meist das erste Heimspiel im Monat</small></span><input id="shH_e" type="date" value="${neu || !h.erscheint ? '' : h.erscheint}"></label>
     ${HS.length ? `<div class="sh-vor" aria-label="Kommende Heimspiele">${HS.slice(0, 6).map(s => `<button type="button" class="sh-chip" data-sh-hs="${s.datum}">${shE(shDatum(s.datum))}${s.gegner ? ' gegen ' + shE(s.gegner) : ''}</button>`).join('')}</div>` : ''}
@@ -377,7 +377,7 @@ function shHeftDialog(h){ const D = SH.d, c = D.cfg, neu = !h, HS = D.heimspiele
 }
 
 function shFreigabeDialog(h, ja){ if(!h) return;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${ja ? 'Heft freigeben?' : 'Noch nicht freigeben'}</h2><div class="msub">${shE(h.titel)}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="presse"><div><h2 style="margin:0">${ja ? 'Heft freigeben?' : 'Noch nicht freigeben'}</h2><div class="msub">${shE(h.titel)}</div></div></div>
     <p class="note">${ja ? 'Mit der Freigabe geht das Heft in den Druck' + (h.abgabe ? ', Abgabe ist am ' + shE(shDatum(h.abgabe)) : '') + '. Die Leitung im Bereich Partner bekommt Bescheid.' : 'Schreib kurz dazu, was noch fehlt. Die Leitung im Bereich Partner bekommt Bescheid.'}</p>
     ${h.pdf_url ? `<p><a class="btn ghost" href="${shE(h.pdf_url)}" target="_blank" rel="noopener">Heft ansehen</a></p>` : ''}
     ${typeof hvaAnschauen === 'function' ? '<p><button type="button" class="btn ghost sh-lesen" id="shF_lesen">Doppelpass anschauen</button></p>' : ''}
@@ -393,7 +393,7 @@ function shFreigabeDialog(h, ja){ if(!h) return;
 }
 
 function shAnzeigeDialog(a){ const neu = !a;
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">${neu ? 'Anzeige erfassen' : shE(a.firma)}</h2><div class="msub">Nur für die Leitung im Bereich Partner</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="studio"><div><h2 style="margin:0">${neu ? 'Anzeige erfassen' : shE(a.firma)}</h2><div class="msub">Nur für die Leitung im Bereich Partner</div></div></div>
     <div class="sh-form"><label class="field sh-breit"><span>Firma</span><input id="shA_f" maxlength="120" value="${neu ? '' : shE(a.firma)}" autocomplete="off"></label>
     <label class="field"><span>Größe</span><select id="shA_g">${Object.keys(SH_GR).map(k => `<option value="${k}"${(neu ? '1/2' : a.groesse) === k ? ' selected' : ''}>${SH_GR[k]}</option>`).join('')}</select></label>
     <label class="field"><span>Platz im Heft <small>zum Beispiel Seite 2 oder Rückseite</small></span><input id="shA_p" maxlength="60" value="${neu ? '' : shE(a.platz || '')}" autocomplete="off"></label>
