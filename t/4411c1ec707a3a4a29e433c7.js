@@ -215,12 +215,26 @@ window.BANDEN_MISCHSATZ = (() => {
     const path=font.getPath(name,0,0,140), b=path.getBoundingBox();
     return {d:path.toPathData(3),x:b.x1,y:b.y1,w:b.x2-b.x1,h:b.y2-b.y1};
   }
-  async function svg(src, firma, zeichen, modus='mix') {
+  async function svg(src, firma, zeichen, modus='mix', kurz=false) {
     if (!['ci','mix'].includes(modus)) throw Error('Diese Fassung ist für die getrennte Bildmarke nicht verfügbar.');
     const name=String(firma||'').trim().replace(/\s+/g,' ');
     if (!name || name.length>180) throw Error('Bitte einen lesbaren Firmennamen hinterlegen.');
     const a=await arbeitsbild(src), rect=rechteck(a,zeichen);
     const [marke] = await Promise.all([a.vector ? auswahl(a.vector,rect) : kontur(a.canvas,rect), BD_RENDER.loadFonts()]);
+    if(kurz&&name.includes(' ')&&schrift(name).w/schrift(name).h>6){
+      const teile=name.split(' ');
+      const zeilen=teile.slice(1).map((_,i)=>[schrift(teile.slice(0,i+1).join(' ')),schrift(teile.slice(i+1).join(' '))])
+        .sort((a,b)=>Math.max(...a.map(t=>t.w))-Math.max(...b.map(t=>t.w)))[0];
+      const f=Math.min(180/marke.w,160/marke.h),w=marke.w*f;
+      const paths=marke.paths.map(q=>({...q,d:transform(q.d,f,-marke.x*f,(200-marke.h*f)/2-marke.y*f),
+        strokeWidth:q.stroke==='none'?0:q.strokeWidth*f}));
+      const max=Math.max(...zeilen.map(t=>t.w));
+      const k=Math.min(480/max,84/Math.max(...zeilen.map(t=>t.h)));
+      if(zeilen.some(t=>t.h*k<16))throw Error('Bitte einen kürzeren Firmennamen wählen.');
+      zeilen.forEach((t,i)=>paths.push({d:transform(t.d,k,w+32-t.x*k,50+i*100-(t.y+t.h/2)*k),
+        fill:blau,stroke:'none',strokeWidth:0,opacity:1,rule:'nonzero'}));
+      return {svg:BD_RENDER.vectorSVG({width:Math.ceil(w+32+max*k),height:200,paths}),nachgezeichnet:!a.vector};
+    }
     const text=schrift(name), hoehe=200, spalt=32;
     const schriftFaktor=Math.min(146/text.h, 1200/text.w);
     const wortBreite=text.w*schriftFaktor, wortHoehe=text.h*schriftFaktor;
@@ -239,7 +253,77 @@ window.BANDEN_MISCHSATZ = (() => {
     const width=Math.ceil(markenBreite+spalt+wortBreite);
     return {svg:BD_RENDER.vectorSVG({width,height:hoehe,paths}),nachgezeichnet:!a.vector};
   }
-  return {quelle,svg};
+  // Häufigkeit nach Fläche, nicht nach Anzahl der Vektorpfade.
+  async function automatisch(src,doppel=false,firma='') {
+    const a=await arbeitsbild(src);
+    let c=a.canvas;
+    if(a.vector){
+      const im=new Image();im.src=a.src;await im.decode();
+      c=document.createElement('canvas');
+      const f=900/Math.max(a.width,a.height);
+      c.width=Math.max(1,Math.round(a.width*f));c.height=Math.max(1,Math.round(a.height*f));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    }
+    function ton(r,g,b){
+      const max=Math.max(r,g,b),d=max-Math.min(r,g,b);
+      if(d<42||max<86||d<max*.27)return -1;
+      const h=60*(max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d);
+      return (Math.round(h/15)+24)%24;
+    }
+    const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const bins=Array(24).fill(0);
+    let bunt=0;
+    let total=0;
+    for(let i=0;i<p.length;i+=4){
+      if(p[i+3]<210||Math.min(p[i],p[i+1],p[i+2])>=235)continue;
+      total++;
+      if(Math.max(p[i],p[i+1],p[i+2])-Math.min(p[i],p[i+1],p[i+2])>=18)bunt++;
+      const h=ton(p[i],p[i+1],p[i+2]);
+      if(h>=0)bins[h]++;
+    }
+    if(!total)throw Error('Auf Weiß fehlt Kontrast. Bitte eine dunklere Vorlage wählen.');
+    // Kompaktes einfarbiges Signet ohne Wortmarke, auch bei gedeckten Farben.
+    if(firma&&a.width/a.height<=1.95&&bunt>total*.96){
+      return svg(src,firma,[0,0,10000,10000],'mix',!doppel);
+    }
+    const nah=(x,y)=>Math.min(Math.abs(x-y),24-Math.abs(x-y))<=1;
+    const palette=bins.map((n,h)=>({n,h})).filter(t=>t.n>=Math.max(6,total*.003)).sort((x,y)=>y.n-x.n);
+    // Blau und neutrale Schrift werden Vereinsblau. Kleine farbige Zeichen bleiben im Originalton.
+    const akzent=palette.find(t=>(t.h<13||t.h>16)&&t.n<total*.94);
+    const farbe=s=>{
+      if(s==='none')return s;
+      const rgb=[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
+      if(Math.min(...rgb)>=235)return '#ffffff';
+      const h=ton(...rgb);
+      return h>=0&&akzent&&nah(h,akzent.h)?s:blau;
+    };
+    let v=a.vector;
+    if(!v){
+      const flach=document.createElement('canvas');
+      flach.width=c.width;flach.height=c.height;
+      const ctx=flach.getContext('2d'),bild=new ImageData(p,c.width,c.height);
+      for(let i=0;i<p.length;i+=4){
+        if(!p[i+3])continue;
+        if(Math.min(p[i],p[i+1],p[i+2])>=235){p[i]=p[i+1]=p[i+2]=255;continue;}
+        const h=ton(p[i],p[i+1],p[i+2]);
+        if(h<0||!akzent||!nah(h,akzent.h)){p[i]=23;p[i+1]=71;p[i+2]=130;}
+      }
+      ctx.putImageData(bild,0,0);
+      let m;
+      try{m=await kontur(flach,{x:0,y:0,w:c.width,h:c.height});}
+      catch(e){return {png:flach.toDataURL(),hinweis:'Nur Vorschau. '+e.message};}
+      v={width:c.width,height:c.height,paths:m.paths};
+    }
+    const paths=v.paths.map(q=>({...q,fill:farbe(q.fill),stroke:farbe(q.stroke)}));
+    // Zwei kompakte Wortmarken bleiben auch in einem halben Kamerabild vollständig sichtbar.
+    if(doppel&&v.width/v.height<2.8){
+      const offset=Number((v.height*3.125).toFixed(3));
+      const zweite=paths.map(q=>({...q,d:transform(q.d,1,offset,0)}));
+      return {svg:BD_RENDER.vectorSVG({...v,width:v.width+offset,paths:paths.concat(zweite)}),nachgezeichnet:!a.vector};
+    }
+    return {svg:BD_RENDER.vectorSVG({...v,paths}),nachgezeichnet:!a.vector};
+  }
+  return {quelle,svg,automatisch};
 })();
 
 // Ein Ausschnitt bezieht sich immer auf die aufbereitete Vorlage. Vorschau und Druck benutzen dieselben Koordinaten.
@@ -299,7 +383,10 @@ const BANDEN_CI = (() => {
     if (s.rolle === 'mitte') return 'Hauptpartner';
     return s.zone === 'premium' ? 'Premium' : 'Frei';
   }
-  function feld(w,h) { return {x:w*.045,y:h*.105,w:w*.91,h:h*.79}; }
+  function feld(w,h,automatisch=false) {
+    // Gleicher physischer Seitenabstand auf beiden Breiten. Alte Freigaben bleiben unverändert.
+    if(automatisch)return {x:h*.14,y:h*.09,w:w-h*.28,h:h*.82};
+    return {x:w*.045,y:h*.105,w:w*.91,h:h*.79}; }
   function bild(src) { const im = new Image(); return new Promise((ok,nein) => {
     im.onload=()=>ok(im);im.onerror=()=>nein(Error('Das Logo lässt sich gerade nicht anzeigen.'));im.src=src;
   }); }
@@ -337,16 +424,17 @@ const BANDEN_CI = (() => {
   }
   const ausdruecke={ci:'Vereins-CI',mix:'Firmenfarbe',original:'Originallogo',alt:'Bisherige Freigabe'};
   const hinweise={ci:'Bildzeichen und Firmenname in Vereinsblau.',mix:'Bildzeichen in Firmenfarbe, Name in blauer Vereinsschrift.',original:'Das eingereichte Logo zum Vergleich.',alt:'So wurde diese Bande bisher freigegeben.'};
-  const standard=s=>ausdruecke[s?.druckfassung?.modus]&&s.druckfassung.modus!=='original'?s.druckfassung.modus:'ci';
+  const standard=s=>ausdruecke[s?.druckfassung?.modus]&&s.druckfassung.modus!=='original'?s.druckfassung.modus:'mix';
   const ausschnitte=new WeakMap();
   function optionen(s,firma=s.firma){
-    return {firma,zeichen:ausschnitte.get(s)||s.druckfassung?.zeichen||null};
+    return {firma,doppel:s.art==='doppel',zeichen:ausschnitte.get(s)||s.druckfassung?.zeichen||null};
   }
   function beschreibung(s,m,vorbereitet=false){
+    if(m==='mix'&&!vorbereitet&&!s.markenschluessel&&!optionen(s).zeichen)return 'Automatische Farbwahl. Prüfe den Akzent oder wähle das Bildzeichen selbst.';
     return m==='ci'&&!vorbereitet&&!s.markenschluessel&&!optionen(s).zeichen?'Gesamtes Logo in Vereinsblau. Für einen neu gesetzten Namen wähle das Bildzeichen.':hinweise[m];
   }
   async function motiv(key,src,modus='ci',opt={}) {
-    const signatur=JSON.stringify([key,src,modus,opt.firma,opt.zeichen]);
+    const signatur=JSON.stringify([key,src,modus,opt.firma,opt.zeichen,!!opt.doppel]);
     if(marken.has(signatur))return marken.get(signatur);
     const laden=(async()=>{
       if(key) {
@@ -355,8 +443,8 @@ const BANDEN_CI = (() => {
       }
       if(!src)throw Error('Für diesen Platz fehlt ein Firmenlogo.');
       if(modus==='mix'||modus==='ci'&&opt.zeichen){
-        if(!opt.zeichen)throw Error('Wähle zuerst das Bildzeichen aus dem Logo.');
-        const m=await BANDEN_MISCHSATZ.svg(src,opt.firma,opt.zeichen,modus);
+        const m=opt.zeichen?await BANDEN_MISCHSATZ.svg(src,opt.firma,opt.zeichen,modus):await BANDEN_MISCHSATZ.automatisch(src,opt.doppel,opt.firma);
+        if(m.png)return {img:await bild(m.png),vektor:false,hinweis:m.hinweis};
         return {...m,img:await svgBild(m.svg),vektor:true};
       }
       if(!['ci','original'].includes(modus))throw Error('Die frühere Vorlage ist nicht verfügbar.');
@@ -375,10 +463,10 @@ const BANDEN_CI = (() => {
     })();
     marken.set(signatur,laden);try{return await laden;}catch(e){marken.delete(signatur);throw e;}
   }
-  function tafelbild(im,doppel,dunklerGrund=false) {
+  function tafelbild(im,doppel,dunklerGrund=false,automatisch=false) {
     const c=document.createElement('canvas');
     c.height=240;c.width=doppel?1500:750;
-    const x=c.getContext('2d'),f=feld(c.width,c.height);
+    const x=c.getContext('2d'),f=feld(c.width,c.height,automatisch);
     x.fillStyle=dunklerGrund?'#173e71':'#ffffff';x.fillRect(0,0,c.width,c.height);
     const mass=Math.min(f.w/im.naturalWidth,f.h/im.naturalHeight);
     const w=im.naturalWidth*mass,h=im.naturalHeight*mass;
@@ -392,9 +480,9 @@ const BANDEN_CI = (() => {
     const k=JSON.stringify([key,src,modus,doppel,opt.firma,opt.zeichen,opt.hash]);
     if(bilder.has(k))return bilder.get(k);
     const laden=(async()=>{
-      const a=await motiv(key,src,modus,opt);
+      const a=await motiv(key,src,modus,{...opt,doppel});
       if(opt.hash&&(!a.svg||await hash(a.svg)!==opt.hash))throw Error('Das Logo hat sich seit der Freigabe geändert. Bitte die Gestaltung erneut prüfen.');
-      return tafelbild(a.img,doppel,a.dunklerGrund);
+      return tafelbild(a.img,doppel,a.dunklerGrund,modus==='mix'&&!key&&!opt.zeichen);
     })();
     bilder.set(k,laden);try{return await laden;}catch(e){bilder.delete(k);throw e;}
   }
@@ -531,7 +619,7 @@ async function b27ExportDialog() {
       for(const {slot,f} of reihen){
         if(!sichtbar())return;
         const ort=slot.kennung+' · '+slot.firma;status.textContent=ort+' wird geprüft.';
-        const marke=await BANDEN_CI.motiv(slot.markenschluessel,b27Quelle(slot),f.modus||'ci',{firma:slot.firma,zeichen:f.zeichen});
+        const marke=await BANDEN_CI.motiv(slot.markenschluessel,b27Quelle(slot),f.modus||'ci',{firma:slot.firma,doppel:slot.art==='doppel',zeichen:f.zeichen});
         if(!marke.vektor||!marke.svg||await BANDEN_CI.hash(marke.svg)!==f.hash)throw Error('Für '+ort+' fehlt die Freigabe der aktuellen Vektorfassung. Bitte öffne die Bande.');
         const v=BD_RENDER.readSVG(marke.svg);
         const name=(slot.kennung+'-'+slot.firma).replace(/[^\p{L}\p{N}._-]+/gu,'-').slice(0,110);
@@ -542,7 +630,7 @@ async function b27ExportDialog() {
         const doc={schema:'svbsc.bande',version:1,id:slot.id,title:ort,width:w,height:h,bleed:beschnitt,safe:0,scale:1,
           background:'#ffffff',mode:modus,rgbAccepted:rgb,profile:profil,assets:{logo:{name:slot.firma,
             src:await renderer.vectorPreview(v),width:v.width,height:v.height,kind:'vector',vector:v}},
-          elements:[{id:'logo',type:'image',asset:'logo',...BANDEN_CI.feld(w,h)}]};
+          elements:[{id:'logo',type:'image',asset:'logo',...BANDEN_CI.feld(w,h,f.modus==='mix'&&!slot.markenschluessel&&!f.zeichen)}]};
         const pdf=await renderer.pdf(doc);
         archiv.file(pfad+'-'+w/10+'x80cm-'+modus.toUpperCase()+'.pdf',new Uint8Array(pdf.bytes));
       }

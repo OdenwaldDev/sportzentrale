@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.501',v:'0.99.501',datum:'2026-12-21',titel:'Firmenfarben auf der Bande',kurz:'Neue Banden zeigen das Bildzeichen in Firmenfarbe und die Schrift in Vereinsblau.',punkte:[{r:'admin',t:'Prüfe den Vorschlag im Platzplan. Du kannst weiterhin das Bildzeichen auswählen oder auf Vereinsblau wechseln.'}]},
   {id:'0.99.500',v:'0.99.500',datum:'2026-12-21',titel:'Datenschutz: Bildwart',kurz:'Die Datenschutzerklärung erklärt jetzt auch den Bildwart.',punkte:[{r:'admin',t:'Neuer Absatz „Bildwart“ unter „Textwart“: was an den KI-Dienst geht, was die App zählt und was sie nie speichert. Der Bild-Tab bleibt aus, bis Lukas ihn freigibt.'}]},
   {id:'0.99.499',v:'0.99.499',datum:'2026-12-21',titel:'Orga und Kommunikation',kurz:'Die Orga auf der Startseite hat einheitliche Banner.',punkte:['Unter Mehr zeigen dir Bilder und kurze Hinweise die passenden Werkzeuge für Beiträge, Fotos und Vereinskleidung.']},
   {id:'0.99.498',v:'0.99.498',datum:'2026-12-21',titel:'Bildwart vorbereitet',kurz:'Der Textwart bekommt einen zweiten Tab für Plakate. Er ist noch nicht freigeschaltet.',punkte:[{r:'admin',t:'Bildwart: Plakat hochladen, die App setzt Wappen und Partnerlogos aus den Originaldateien ein und kann die Schrift neu setzen. Bleibt unsichtbar, bis Lukas ihn freigibt.'}]},
