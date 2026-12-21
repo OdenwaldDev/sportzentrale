@@ -1,3 +1,4 @@
+  {id:'0.99.127',v:'0.99.127',datum:'2026-11-21',titel:'Spielwerte gesammelt übernehmen',kurz:'Eine Tabelle statt jeden Wert einzeln einzutippen.',punkte:[{ic:'i',t:'Erst prüfen, dann übernehmen',d:'Im Leistungsbereich kann das Trainerteam mehrere Spielerwerte aus einer Vereinsvorlage einfügen. Die Vorschau erkennt ungültige Zahlen und doppelte Rückennummern. Danach werden die Spieler einzeln zugeordnet und an der Veo-Aufnahme geprüft. Kein automatischer Veo-Abgleich.',r:'team'}]},
   {id:'0.99.126',v:'0.99.126',datum:'2026-11-21',titel:'Bisherige Anzugpartner links',kurz:'Die vorhandenen Mölter-Zuordnungen bei E1, E2 und C2 stehen nur auf dem linken Ärmel.',punkte:[{ic:'i',t:'Rechte Ärmel wieder einzeln verfügbar',d:'Die alten rechten Doppeleinträge sind nach Sicherung bereinigt. Neuere Vergaben und vertragliche Belegungen bleiben geschützt.',r:'admin'}]},
   {id:'0.99.125',v:'0.99.125',datum:'2026-11-21',titel:'Ärmelpartner für Trainingsanzüge',kurz:'Im Partnerflow könnt ihr Trainingsanzüge ansehen und einen freien Ärmel je Mannschaft auswählen.',
    punkte:[{ic:'i',t:'Linker und rechter Ärmel getrennt',d:'Auf dem Schwarzen Brett stehen nur freie Anzugärmel zur Auswahl. Die Vorschau zeigt das eigene Logo in Schwarz auf dem weißen Ärmeleinsatz. Mannschaft und Seite bleiben beim Teilen erhalten.',r:'team'},{ic:'i',t:'Belegung der Trainingsanzüge',d:'Im Trikot-Creator siehst du die bisherigen Partner links, offene rechte Ärmel und angefragte Plätze. Die B-Jugend steht erst ab 2029 zur Verfügung. Die Preise gelten einmalig; Bekleidung wird getrennt abgerechnet.',r:'admin'}]},
@@ -1367,8 +1368,22 @@ function spGo(k){
 }
 const SP_TEAM=['kontakte','kasse','abst','cotrainer','training','pflege','spieler','abwesend','gstat','games','gnext'], SP_SCOUT=['blick','scout','best','radar','kaderplan','kandidaten','db','sxi','jugend'];
 function spCanGo(g){ return !!g&&(SP_TEAM.includes(g)?canTraining():SP_SCOUT.includes(g)?canScout():(typeof svTabAllowed==='function'?svTabAllowed(g):true)); }
-function spItem(x,btn){ return `<div class="sp-it"><span class="sp-ic">${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b><p>${svEsc(x.d)}</p>${btn&&spCanGo(x.go)?`<button class="sp-go" data-spgo="${svEsc(x.go)}">Ausprobieren →</button>`:''}</div></div>`; }
-function spWire(M){ M.querySelectorAll('[data-spgo]').forEach(b=>b.onclick=()=>spGo(b.dataset.spgo)); }
+function spItem(x,btn){ return `<div class="sp-it"><span class="sp-ic">${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b><p>${svEsc(x.d||'')}</p>${btn&&spCanGo(x.go)?`<button class="sp-go" data-spgo="${svEsc(x.go)}">Ausprobieren →</button>`:''}</div></div>`; }
+function spMessung(id){
+  const aktiv=typeof n2Erlaubt==='function'&&n2Erlaubt()&&/^0[.]99[.][0-9]{1,6}$/.test(id);
+  const epoch=aktiv?N2.epoch:null;
+  return (art,e)=>{
+    if(!aktiv||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
+    n2Ev('u:patch:'+id+':'+art);
+  };
+}
+function spWire(M){
+  M.querySelectorAll('details[data-version]').forEach(row=>{
+    const log=spMessung(row.dataset.version);
+    row.querySelector('summary').onclick=e=>{if(!row.open)log('detail',e)};
+    row.querySelectorAll('[data-spgo]').forEach(b=>b.onclick=e=>{log('try',e);spGo(b.dataset.spgo)});
+  });
+}
 
 /* ---------- Pop-up nach einem Update ---------- */
 function spPopup(force){
@@ -1386,21 +1401,45 @@ function spPopup(force){
   const P=U[0], L=P?spFor(P):[], more=U.length-1;
   if(!L.length){ spMark(); return; }   // nichts für diese Rolle dabei: kein leeres Fenster
   svModal(`<div class="sp-pop"><div class="sp-burst">🚀</div><span class="trpill">Update · ${svEsc(spV(P))}</span>
-    <h2>${svEsc(P.titel)}</h2><p class="note">${svEsc(P.kurz)} Wir arbeiten laufend an der App, das ist neu:</p>
-    <div class="sp-list">${L.slice(0,4).map(x=>`<div class="sp-li"><span>${x.ic}</span><div><b>${svEsc(x.t)}</b></div></div>`).join('')}${L.length>4?`<div class="sp-li more">+ ${L.length-4} weitere Neuerung${L.length-4>1?'en':''}</div>`:''}</div>
+    <h2>${svEsc(P.titel)}</h2><p class="note">${svEsc(P.kurz)}</p>
+    <div class="sp-list">${L.slice(0,4).map(x=>`<div class="sp-li"><span>${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b></div></div>`).join('')}${L.length>4?`<div class="sp-li more">+ ${L.length-4} weitere Neuerung${L.length-4>1?'en':''}</div>`:''}</div>
     ${more>0?`<p class="note small">Dazu ${more} weitere${more>1?'':'s'} Update${more>1?'s':''} seit deinem letzten Besuch.</p>`:''}
-    <button class="btn kbpop-go" id="spMore">✨ Mehr erfahren</button><div class="btnrow"><button class="btn ghost sm" id="spOk">OK, verstanden</button></div></div>`);
-  document.getElementById('spOk').onclick=()=>{ spMark(); closeOverlay(); };
-  document.getElementById('spMore').onclick=()=>{ spMark(); spHistory(); };
+    <button class="btn kbpop-go" id="spMore">Alle Änderungen</button><div class="btnrow"><button class="btn ghost sm" id="spOk">Schließen</button></div></div>`);
+  const log=spMessung(P.id),ok=document.getElementById('spOk'),popup=ok.closest('.sp-pop');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(popup?.isConnected&&popup.getClientRects().length&&popup.closest('#overlay.open'))log('show');
+  }));
+  document.getElementById('svClose').onclick=e=>{log('close',e);spMark();closeOverlay()};
+  ok.onclick=e=>{ log('close',e); spMark(); closeOverlay(); };
+  document.getElementById('spMore').onclick=e=>{ log('more',e); spMark(); spHistory(); };
 }
 /* ---------- Patch-Historie ---------- */
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
-  const M=svModal(`<div class="sp-hist"><div class="sp-head"><span class="sp-burst sm">✨</span><div><h2>Was ist neu</h2><p class="note">Die App ist noch in der Beta und wird laufend weiterentwickelt. Hier siehst du, was nach und nach dazukam.</p></div></div>
-    <div class="sp-tl">${SV_PATCHES.map((p,i)=>{ const L=spFor(p); if(!L.length)return ''; i=SV_PATCHES.findIndex(x=>spFor(x).length)===i?0:i+1; return `<details class="sp-v${i===0?' now':''}"${i===0?' open':''}><summary><span class="sp-dot"></span><div class="sp-vh"><span class="sp-ver">${svEsc(p.v||p.id)}</span><b>${svEsc(p.titel)}</b>${U.has(p.id)&&i!==0?'<em class="sp-new">neu</em>':''}<small>${spDate(p.datum)} · ${svEsc(p.kurz)}</small></div></summary>
-      <div class="sp-items">${L.map(x=>spItem(x,true)).join('')}</div></details>`; }).join('')}</div>
-    <p class="note small" style="text-align:center;margin-top:14px">Ideen oder Wünsche? Einfach dem Admin sagen. Vieles hier kam genau so zustande. 💬</p></div>`);
-  spWire(M);
+  let index=0,shown=0;
+  const M=svModal('<div class="sp-hist"><div class="sp-head"><h2>Was ist neu?</h2></div><div class="sp-tl"></div><button type="button" class="btn ghost" id="spOlder">Ältere Updates</button></div>');
+  const list=M.querySelector('.sp-tl'),older=M.querySelector('#spOlder');
+  function item(p,L,i){
+    return `<details data-version="${svEsc(p.id)}" class="sp-v${i===0?' now':''}"${i===0?' open':''}><summary><span class="sp-dot"></span><div class="sp-vh"><span class="sp-ver">${svEsc(p.v||p.id)}</span><b>${svEsc(p.titel)}</b>${U.has(p.id)&&i!==0?'<em class="sp-new">neu</em>':''}<small>${spDate(p.datum)} · ${svEsc(p.kurz)}</small></div></summary>
+      <div class="sp-items">${L.map(x=>spItem(x,true)).join('')}</div></details>`;
+  }
+  function loadMore(){
+    const part=document.createDocumentFragment(),box=document.createElement('div');
+    let html='';
+    for(let n=0;index<SV_PATCHES.length&&n<10;){
+      const p=SV_PATCHES[index++],L=spFor(p);
+      if(!L.length)continue;
+      html+=item(p,L,shown++);n++;
+    }
+    while(index<SV_PATCHES.length&&!spFor(SV_PATCHES[index]).length)index++;
+    box.innerHTML=html;spWire(box);
+    const first=box.querySelector('summary');
+    while(box.firstChild)part.append(box.firstChild);
+    list.append(part);older.hidden=index>=SV_PATCHES.length;
+    return first;
+  }
+  loadMore();
+  older.onclick=()=>loadMore()?.focus();
 }
 /* ---------- Einstiege: Seitenleiste, „Mehr“, Mein Konto ---------- */
 function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
@@ -1472,12 +1511,3 @@ SVZ_ART.update=['📲','Update'];
   return r; }; }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm40css'; s.textContent="/* ===== Beta 0.38 · Lukas' Änderungswünsche ===== */\n/* Seitenleiste: eine Spalte, scrollt bis zum letzten Eintrag (vorher brach die Liste in eine unsichtbare zweite Spalte um) */\n.side .snav{flex-wrap:nowrap!important;justify-content:flex-start!important;align-content:flex-start!important;min-height:0;overflow-y:auto!important;overscroll-behavior:contain;}\n.side .snav > *{flex:none;}\n.side .snav::-webkit-scrollbar{display:block;width:6px;}\n.side .snav::-webkit-scrollbar-thumb{background:rgba(148,163,196,.28);border-radius:6px;}\n.side .snav.sv40-mehr{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent);}\n\n/* Reiterleiste: am Rechner umbrechen statt abschneiden („Massenpf…“), am Handy wischen mit Hinweis */\n@media (min-width:761px){ .hub-in{flex-wrap:wrap;row-gap:0;} }\n@media (max-width:760px){ .hubbar{position:relative;} .hubbar.sv40-r:after{content:'';position:absolute;right:0;top:0;bottom:1px;width:28px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(5,7,12,.95));} }\n\n/* Breite Tabellen: links/rechts blättern */\n.sv40-tnav{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:-2px 0 6px;font-size:12px;color:var(--ink3);}\n.sv40-tnav button{border:1px solid var(--line2);background:rgba(148,163,196,.08);color:var(--ink);border-radius:9px;width:34px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;font-weight:800;}\n.sv40-tnav button:disabled{opacity:.35;cursor:default;}\n.sv40-tnav span{margin-right:auto;}\n.trtw.sv40-wide{scroll-behavior:smooth;}\n\n/* Tabellenköpfe: Erklärung beim Überfahren */\nth.kpi-th{cursor:help;}\n\n/* Massenpflege: PlayStyles erklärt */\n.sv40-pst{margin-top:10px;border-top:1px solid var(--line2);padding-top:8px;}\n.sv40-pst summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--ink2);}\n.sv40-pst dl{display:grid;grid-template-columns:minmax(130px,190px) 1fr;gap:4px 12px;margin:8px 0 0;font-size:12.5px;}\n.sv40-pst dt{font-weight:750;color:var(--ink);}\n.sv40-pst dd{margin:0;color:var(--ink2);}\n.sv40-pst h5{grid-column:1/-1;margin:8px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);}\n.sv40-pstd{min-height:18px;margin:6px 0 0;font-size:12.5px;color:var(--ink2);}\n@media (max-width:560px){ .sv40-pst dl{grid-template-columns:1fr;} .sv40-pst dd{margin-bottom:6px;} }\n\n/* Bevorstehende Spiele mit Gegneranalyse */\n.sv40-next tbody tr{cursor:pointer;}\n.sv40-next tbody tr:hover td{background:rgba(148,163,196,.06);}\n.sv40-ga{margin-top:14px;}\n.sv40-ga-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;}\n.sv40-ga-h h3{margin:0;}\n.sv40-hist{display:flex;flex-direction:column;gap:8px;}\n.sv40-hr{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line2);border-radius:12px;background:rgba(148,163,196,.04);flex-wrap:wrap;}\n.sv40-hr .d{min-width:74px;font-weight:750;color:var(--ink2);font-size:13px;}\n.sv40-hr .t{flex:1;min-width:180px;font-size:13px;color:var(--ink2);}\n.sv40-hr .t b{color:var(--ink);}\n.sv40-hr .t p{margin:4px 0 0;white-space:pre-wrap;}\n.sv40-hr .q{font-size:11px;font-weight:750;color:var(--ink3);}\n.sv40-ki{border-color:rgba(139,124,246,.35);background:rgba(139,124,246,.07);}\n.sv40-nf{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}\n.sv40-nf textarea{flex:1;min-width:200px;min-height:54px;}\n\n/* Aufgabensteuerung: Vorstand & Ziele */\n#panel-vorstand .card{margin-bottom:16px;}\n\n/* Wissen: Datenquellen, MScore */\n.sv40-doc h4{margin:16px 0 6px;}\n.sv40-doc p,.sv40-doc li{font-size:13.5px;line-height:1.55;color:var(--ink2);max-width:78ch;}\n.sv40-doc ol,.sv40-doc ul{padding-left:20px;margin:6px 0;}\n.sv40-doc table{font-size:13px;}\n.sv40-skala{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:8px 0;}\n.sv40-skala div{border:1px solid var(--line2);border-radius:12px;padding:8px 10px;background:rgba(148,163,196,.05);}\n.sv40-skala b{display:block;font-size:20px;font-variant-numeric:tabular-nums;}\n.sv40-skala span{font-size:12px;color:var(--ink3);}\n.sv40-dup{display:flex;flex-direction:column;gap:10px;margin-top:8px;}\n.sv40-dupg{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;}\n.sv40-dupg label{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;}\n.sv40-dupg small{color:var(--ink3);}\n"; document.head.appendChild(s); }catch(e){} })();
-/* =====================================================================
-   Sportzentrale Beta 0.40 (Mein Spieltag) · 0.39 (Look) · 0.38 Lukas' Änderungswünsche (strukturiert und harmonisiert)
-   1. Navigation: Seitenleiste scrollt bis zum letzten Eintrag, alle Bereiche auf allen Geräten
-   2. Aufgabensteuerung: Termine, Aufgaben, Vorstand & Ziele an einem Ort
-   3. Mannschaft → Spieler: aufgeräumte Spalten, Erklärung an jedem Tabellenkopf, breite Tabellen seitlich blättern
-   4. Training: „Ohne Grund“ entfällt (es werden keine Abwesenheitsgründe mehr erfasst)
-   5. Spiele: FuPa hat Vorrang bei Toren, Vorlagen und Minuten, ältere Spiele aus dem fussball.de-Bericht,
-      Gegneranalyse direkt bei den bevorstehenden Spielen, Historie je Gegner
-   6. Massenpflege: keine Mannschaftsfilter mehr, PlayStyles erklärt, kein PlayStyle+

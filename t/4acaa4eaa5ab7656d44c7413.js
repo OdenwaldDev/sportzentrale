@@ -310,6 +310,9 @@ function n2Monatskarte(d){
    '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
   if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
   html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  const labels={show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
+  if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
+    m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';
   const rows=m.bereiche||[];
   html+=rows.map(r=>'<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><progress aria-label="'+n2E(r.titel)+'" max="'+Math.max(1,n(m.dabei))+'" value="'+n(r.reichweite)+'"></progress><small>'+n(r.aufrufe)+' Aufrufe · '+n2Min(r.sek)+' gesamt · '+n(r.wieder)+' wiedergekehrt</small></div>').join('');
   const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');

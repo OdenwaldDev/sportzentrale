@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.512', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.513', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19719,6 +19719,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.513',v:'0.99.513',datum:'2026-12-21',titel:'Was ist neu?',kurz:'Die neuesten Änderungen stehen jetzt ganz oben.',punkte:[{t:'Unter „Mehr“ findest du auch ältere Updates. Mit „Ältere Updates“ holst du jeweils zehn weitere dazu.'}]},
   {id:'0.99.512',v:'0.99.512',datum:'2026-12-21',titel:'Freiwillige Nutzungsstatistik',kurz:'Unter Mein Konto bestimmst du, ob du an der Statistik teilnimmst.',punkte:[{r:'alle',t:'Tippe auf dein Profilbild und öffne Datenschutz & Nutzung. Bei Teilnahme sehen Admins deine Bereiche, aktive Zeit und Aktionen mit Namen. Du kannst jederzeit ausschalten.'},{r:'admin',t:'Der Monatsbericht zeigt die Messabdeckung. Bereiche erscheinen dort ab fünf Konten.'}]},
   {id:'0.99.511',v:'0.99.511',datum:'2026-12-21',titel:'Termine und Winterrunde',kurz:'Die App erkennt doppelte Mannschaftstermine.',punkte:[{r:'alle',t:'Bei einem vorhandenen Termin kannst du die Bearbeitung öffnen. Die bisherige Abstimmung bleibt erhalten.'},{r:'admin',t:'Im 696 Run Club findest du unter Leitung eine Vorschau mit Beispieldaten.'}]},
   {id:'0.99.510',v:'0.99.510',datum:'2026-12-21',titel:'Zeltkasse: Bestand nach der Inventur',kurz:'Die Kasse kennt jetzt die gezählten Mengen.',punkte:[{t:'Nach der ersten Inventur stimmen die Mengen in der Zeltkasse: Kinderjacke blau in 152, Jacke blau in L, und die Short für Erwachsene steht als schwarz drin.',r:'admin'}]},
@@ -21585,8 +21586,22 @@ function spGo(k){
 }
 const SP_TEAM=['kontakte','kasse','abst','cotrainer','training','pflege','spieler','abwesend','gstat','games','gnext'], SP_SCOUT=['blick','scout','best','radar','kaderplan','kandidaten','db','sxi','jugend'];
 function spCanGo(g){ return !!g&&(SP_TEAM.includes(g)?canTraining():SP_SCOUT.includes(g)?canScout():(typeof svTabAllowed==='function'?svTabAllowed(g):true)); }
-function spItem(x,btn){ return `<div class="sp-it"><span class="sp-ic">${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b><p>${svEsc(x.d)}</p>${btn&&spCanGo(x.go)?`<button class="sp-go" data-spgo="${svEsc(x.go)}">Ausprobieren →</button>`:''}</div></div>`; }
-function spWire(M){ M.querySelectorAll('[data-spgo]').forEach(b=>b.onclick=()=>spGo(b.dataset.spgo)); }
+function spItem(x,btn){ return `<div class="sp-it"><span class="sp-ic">${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b><p>${svEsc(x.d||'')}</p>${btn&&spCanGo(x.go)?`<button class="sp-go" data-spgo="${svEsc(x.go)}">Ausprobieren →</button>`:''}</div></div>`; }
+function spMessung(id){
+  const aktiv=typeof n2Erlaubt==='function'&&n2Erlaubt()&&/^0[.]99[.][0-9]{1,6}$/.test(id);
+  const epoch=aktiv?N2.epoch:null;
+  return (art,e)=>{
+    if(!aktiv||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
+    n2Ev('u:patch:'+id+':'+art);
+  };
+}
+function spWire(M){
+  M.querySelectorAll('details[data-version]').forEach(row=>{
+    const log=spMessung(row.dataset.version);
+    row.querySelector('summary').onclick=e=>{if(!row.open)log('detail',e)};
+    row.querySelectorAll('[data-spgo]').forEach(b=>b.onclick=e=>{log('try',e);spGo(b.dataset.spgo)});
+  });
+}
 
 /* ---------- Pop-up nach einem Update ---------- */
 function spPopup(force){
@@ -21604,21 +21619,45 @@ function spPopup(force){
   const P=U[0], L=P?spFor(P):[], more=U.length-1;
   if(!L.length){ spMark(); return; }   // nichts für diese Rolle dabei: kein leeres Fenster
   svModal(`<div class="sp-pop"><div class="sp-burst">🚀</div><span class="trpill">Update · ${svEsc(spV(P))}</span>
-    <h2>${svEsc(P.titel)}</h2><p class="note">${svEsc(P.kurz)} Wir arbeiten laufend an der App, das ist neu:</p>
-    <div class="sp-list">${L.slice(0,4).map(x=>`<div class="sp-li"><span>${x.ic}</span><div><b>${svEsc(x.t)}</b></div></div>`).join('')}${L.length>4?`<div class="sp-li more">+ ${L.length-4} weitere Neuerung${L.length-4>1?'en':''}</div>`:''}</div>
+    <h2>${svEsc(P.titel)}</h2><p class="note">${svEsc(P.kurz)}</p>
+    <div class="sp-list">${L.slice(0,4).map(x=>`<div class="sp-li"><span>${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b></div></div>`).join('')}${L.length>4?`<div class="sp-li more">+ ${L.length-4} weitere Neuerung${L.length-4>1?'en':''}</div>`:''}</div>
     ${more>0?`<p class="note small">Dazu ${more} weitere${more>1?'':'s'} Update${more>1?'s':''} seit deinem letzten Besuch.</p>`:''}
-    <button class="btn kbpop-go" id="spMore">✨ Mehr erfahren</button><div class="btnrow"><button class="btn ghost sm" id="spOk">OK, verstanden</button></div></div>`);
-  document.getElementById('spOk').onclick=()=>{ spMark(); closeOverlay(); };
-  document.getElementById('spMore').onclick=()=>{ spMark(); spHistory(); };
+    <button class="btn kbpop-go" id="spMore">Alle Änderungen</button><div class="btnrow"><button class="btn ghost sm" id="spOk">Schließen</button></div></div>`);
+  const log=spMessung(P.id),ok=document.getElementById('spOk'),popup=ok.closest('.sp-pop');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(popup?.isConnected&&popup.getClientRects().length&&popup.closest('#overlay.open'))log('show');
+  }));
+  document.getElementById('svClose').onclick=e=>{log('close',e);spMark();closeOverlay()};
+  ok.onclick=e=>{ log('close',e); spMark(); closeOverlay(); };
+  document.getElementById('spMore').onclick=e=>{ log('more',e); spMark(); spHistory(); };
 }
 /* ---------- Patch-Historie ---------- */
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
-  const M=svModal(`<div class="sp-hist"><div class="sp-head"><span class="sp-burst sm">✨</span><div><h2>Was ist neu</h2><p class="note">Die App ist noch in der Beta und wird laufend weiterentwickelt. Hier siehst du, was nach und nach dazukam.</p></div></div>
-    <div class="sp-tl">${SV_PATCHES.map((p,i)=>{ const L=spFor(p); if(!L.length)return ''; i=SV_PATCHES.findIndex(x=>spFor(x).length)===i?0:i+1; return `<details class="sp-v${i===0?' now':''}"${i===0?' open':''}><summary><span class="sp-dot"></span><div class="sp-vh"><span class="sp-ver">${svEsc(p.v||p.id)}</span><b>${svEsc(p.titel)}</b>${U.has(p.id)&&i!==0?'<em class="sp-new">neu</em>':''}<small>${spDate(p.datum)} · ${svEsc(p.kurz)}</small></div></summary>
-      <div class="sp-items">${L.map(x=>spItem(x,true)).join('')}</div></details>`; }).join('')}</div>
-    <p class="note small" style="text-align:center;margin-top:14px">Ideen oder Wünsche? Einfach dem Admin sagen. Vieles hier kam genau so zustande. 💬</p></div>`);
-  spWire(M);
+  let index=0,shown=0;
+  const M=svModal('<div class="sp-hist"><div class="sp-head"><h2>Was ist neu?</h2></div><div class="sp-tl"></div><button type="button" class="btn ghost" id="spOlder">Ältere Updates</button></div>');
+  const list=M.querySelector('.sp-tl'),older=M.querySelector('#spOlder');
+  function item(p,L,i){
+    return `<details data-version="${svEsc(p.id)}" class="sp-v${i===0?' now':''}"${i===0?' open':''}><summary><span class="sp-dot"></span><div class="sp-vh"><span class="sp-ver">${svEsc(p.v||p.id)}</span><b>${svEsc(p.titel)}</b>${U.has(p.id)&&i!==0?'<em class="sp-new">neu</em>':''}<small>${spDate(p.datum)} · ${svEsc(p.kurz)}</small></div></summary>
+      <div class="sp-items">${L.map(x=>spItem(x,true)).join('')}</div></details>`;
+  }
+  function loadMore(){
+    const part=document.createDocumentFragment(),box=document.createElement('div');
+    let html='';
+    for(let n=0;index<SV_PATCHES.length&&n<10;){
+      const p=SV_PATCHES[index++],L=spFor(p);
+      if(!L.length)continue;
+      html+=item(p,L,shown++);n++;
+    }
+    while(index<SV_PATCHES.length&&!spFor(SV_PATCHES[index]).length)index++;
+    box.innerHTML=html;spWire(box);
+    const first=box.querySelector('summary');
+    while(box.firstChild)part.append(box.firstChild);
+    list.append(part);older.hidden=index>=SV_PATCHES.length;
+    return first;
+  }
+  loadMore();
+  older.onclick=()=>loadMore()?.focus();
 }
 /* ---------- Einstiege: Seitenleiste, „Mehr“, Mein Konto ---------- */
 function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
@@ -25492,6 +25531,9 @@ function n2Monatskarte(d){
    '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
   if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
   html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  const labels={show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
+  if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
+    m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';
   const rows=m.bereiche||[];
   html+=rows.map(r=>'<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><progress aria-label="'+n2E(r.titel)+'" max="'+Math.max(1,n(m.dabei))+'" value="'+n(r.reichweite)+'"></progress><small>'+n(r.aufrufe)+' Aufrufe · '+n2Min(r.sek)+' gesamt · '+n(r.wieder)+' wiedergekehrt</small></div>').join('');
   const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');

@@ -1,3 +1,12 @@
+/* =====================================================================
+   Sportzentrale Beta 0.40 (Mein Spieltag) · 0.39 (Look) · 0.38 Lukas' Änderungswünsche (strukturiert und harmonisiert)
+   1. Navigation: Seitenleiste scrollt bis zum letzten Eintrag, alle Bereiche auf allen Geräten
+   2. Aufgabensteuerung: Termine, Aufgaben, Vorstand & Ziele an einem Ort
+   3. Mannschaft → Spieler: aufgeräumte Spalten, Erklärung an jedem Tabellenkopf, breite Tabellen seitlich blättern
+   4. Training: „Ohne Grund“ entfällt (es werden keine Abwesenheitsgründe mehr erfasst)
+   5. Spiele: FuPa hat Vorrang bei Toren, Vorlagen und Minuten, ältere Spiele aus dem fussball.de-Bericht,
+      Gegneranalyse direkt bei den bevorstehenden Spielen, Historie je Gegner
+   6. Massenpflege: keine Mannschaftsfilter mehr, PlayStyles erklärt, kein PlayStyle+
    7. Eine Skala für alles: Eye-Test 1 bis 10 in halben Schritten, mal zehn = Spielstärke (MScore)
    8. Wissen: Datenquellen und Abgleich, MScore vollständig erklärt, doppelte Spieler zusammenführen
    ===================================================================== */
