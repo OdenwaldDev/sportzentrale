@@ -837,6 +837,9 @@ function hzLeereWocheBestaetigt(missing){
    const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&os==='android'?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
+   present(data);
+   function present(data,dayIndex=6){
+    cancel?.();cancel=null;
    const zero=key==='distance'||key==='energy';
    const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(zero?n>=0:n>0&&(key!=='rest'||n<=300))?n:null):null;
    if(silent&&new Date().getHours()>=12){reset();return}
@@ -898,7 +901,7 @@ function hzLeereWocheBestaetigt(missing){
     bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
     bar.onclick=()=>select(i);chart.append(bar);
    });
-   const selected=key==='weight'?latest:6;
+   const selected=key==='weight'?latest:(dayIndex>=0?dayIndex:6);
    select(selected);
    const item=chart.children[selected];
    chart.scrollLeft=selected===6?chart.scrollWidth:item.getBoundingClientRect().left-chart.getBoundingClientRect().left+(item.offsetWidth-chart.clientWidth)/2;
@@ -907,6 +910,71 @@ function hzLeereWocheBestaetigt(missing){
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
    }
    cancel=fwMessfenster(out,key,reset,valid);
+   if(key==='pulse'&&os==='android'){
+    const refresh=document.createElement('button');
+    refresh.type='button';refresh.className='hz-puls-refresh';refresh.textContent='Puls aktualisieren';
+    const pulsePref=document.createElement('input'),label=document.createElement('label');
+    pulsePref.type='checkbox';label.className='hz-puls-auto';
+    const pulseKey='sv-pulse-auto:'+uid;
+    try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
+    label.append(pulsePref,'Heute alle 5 Minuten aktualisieren');
+    out.append(refresh,label);
+    let timer,loading=false,generation=0;
+    const enabled=()=>{
+     try{return pulsePref.checked&&localStorage.getItem(pulseKey)==='1'}catch{return false}
+    };
+    const visible=()=>{
+     const r=out.getBoundingClientRect();
+     return valid()&&!HZ.nativePaused&&r.width>0&&r.bottom>0&&r.top<innerHeight&&chart.lastElementChild?.getAttribute('aria-pressed')==='true';
+    };
+    const schedule=()=>{
+     clearTimeout(timer);
+     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{if(visible())update(true);else schedule()},300000);
+    };
+    const update=async auto=>{
+     if(loading||!valid()||HZ.nativePaused||(auto&&(!enabled()||!visible())))return;
+     const ticket=++generation;
+     const allowed=()=>ticket===generation&&valid()&&!HZ.nativePaused&&(!auto||enabled()&&visible());
+     clearTimeout(timer);loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
+     let timeout;
+     try{
+      const data=await Promise.race([
+       fwGeraeteLesen(uid,allowed,()=>api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
+       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),30000)})
+      ]);
+      if(!allowed())return;
+      const selected=Array.from(chart.children).findIndex(b=>b.getAttribute('aria-pressed')==='true');
+      if(!fwAktuelleWoche(data))throw Error('week');
+      const focus=document.activeElement===refresh;
+      present(data,selected);
+      if(focus)out.querySelector('.hz-puls-refresh')?.focus({preventScroll:true});
+     }catch(err){
+      if(!allowed())return;
+      if(err?.code==='HEALTH_ACCESS'||err?.code==='HEALTH_WINDOW'||err?.message==='NotGrantedForOverview'){
+       reset();out.textContent='Zugriff unterbrochen. Tippe erneut auf Tagespuls.';return;
+      }
+      refresh.textContent='Erneut versuchen';
+     }finally{
+      clearTimeout(timeout);
+      if(ticket===generation){
+       generation++;loading=false;refresh.disabled=false;
+       if(refresh.textContent==='Aktualisiere …')refresh.textContent='Puls aktualisieren';
+       schedule();
+      }
+     }
+    };
+    refresh.onclick=()=>update(false);
+    box.pulseChanged=()=>{generation++;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
+    pulsePref.onchange=()=>{
+     if(!valid())return;
+     try{localStorage.setItem(pulseKey,pulsePref.checked?'1':'0')}catch{pulsePref.checked=false}
+     box.pulseChanged?.();
+    };
+    const expire=cancel;
+    cancel=()=>{generation++;clearTimeout(timer);box.pulseChanged=null;expire()};
+    schedule();
+   }
+   }
   }catch(err){if(valid())out.textContent=fwZugriffHinweis(os,err,name)}
   finally{clearTimeout(waiting);if(seq===id&&!out.childElementCount)read.setAttribute('aria-pressed','false')}
  };
@@ -923,7 +991,7 @@ function hzNativeState(active){
  const box=document.querySelector('.hz-form');
  if(active===false){
   HZ.nativePaused=true;
-  if(box?.querySelector('.hz-date,[data-await-readings],.hz-extra-retry')||box?.overviewPending?.()||box?.sleepAuto){
+  if(box?.querySelector('.hz-date,[data-await-readings],.hz-extra-retry,.hz-puls-refresh,.hz-archiv[open]')||box?.overviewPending?.()||box?.sleepAuto){
    hzNativePause=box;
    box.clearDay?.();
   }
@@ -948,6 +1016,11 @@ function hzJournalAktuell(){
 window.addEventListener('sv-journal-aktuell',hzJournalAktuell);
 window.addEventListener('storage',e=>{
  if(e.key===null||e.key==='sv-journal-v1:'+HZ.bereichUid)hzJournalAktuell();
+ if(e.key===null||e.key==='sv-pulse-auto:'+HZ.bereichUid){
+  const pref=document.querySelector('.hz-form .hz-puls-auto input');
+  if(pref){pref.checked=e.newValue==='1';pref.closest('.hz-form')?.pulseChanged?.()}
+  if(e.key!==null)return;
+ }
  if(e.key===null||e.key==='sv-periodic:'+HZ.bereichUid){
   const pref=document.querySelector('.hz-form .hz-periodic input');
   if(pref){pref.checked=e.newValue==='1';pref.closest('.hz-form')?.intervalChanged?.()}
