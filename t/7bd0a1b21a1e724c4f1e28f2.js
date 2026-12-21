@@ -150,6 +150,7 @@ function mn31MdFilter(){ if(typeof SV91==='undefined'||!Array.isArray(SV91.md))r
 function mnCtxSet(t,render){
   t=t==='2'?'2':'1'; if(MN.ctx===t)return false;
   MN.ctx=t; MN.team='alle'; MN.focus=null; MN.q='';
+  if(typeof ablTab==='function')ablTab('training');
   try{ TR.st={sessions:[],injuries:TR.st.injuries||[]}; TR.loaded=false; TR.loading=null; }catch(e){}
   try{ mn31KbFilter(); }catch(e){} try{ mn31MdFilter(); }catch(e){}
   try{ if(typeof SVM!=='undefined'){ SVM.g31=null; } }catch(e){}

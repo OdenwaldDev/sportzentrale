@@ -1926,6 +1926,7 @@ function trRender(){
       <div class="trtabs">${tabs.map(([k,t])=>`<button class="${V===k?'on':''}" data-trv="${k}">${t}</button>`).join('')}</div>
       <div class="tract"><button class="btn" data-tr-new>${SVI('plus')} Training erfassen</button><button class="btn ghost" data-tr-game>${SVI('plus')} Spiel</button><button class="btn ghost" data-tr-inj>${SVI('plus')} Verletzung</button><button class="btn ghost" data-tr-chat>${SVI('chat')} Co-Trainer</button></div></div>
     <div id="trBody"></div>`;
+  if(typeof ablTab==='function')ablTab('training');
   P.querySelectorAll('[data-trv]').forEach(b=>b.onclick=()=>{ TR.view=b.dataset.trv; trRender(); });
   P.querySelector('[data-tr-new]').onclick=()=>trSessionEditor(trToday());
   P.querySelector('[data-tr-inj]').onclick=()=>trInjuryEditor(null);
