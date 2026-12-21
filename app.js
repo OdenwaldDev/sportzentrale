@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.523', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.524', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19814,6 +19814,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.524',v:'0.99.524',datum:'2026-12-21',titel:'Drive erneut öffnen',kurz:'Der Zugang bleibt auch bei Verbindungsproblemen unter „Mehr“ sichtbar.',punkte:[{r:'team',t:'Wenn der Ordnerabgleich aussteht, siehst du einen Hinweis und kannst direkt erneut prüfen.'}]},
   {id:'0.99.523',v:'0.99.523',datum:'2026-12-21',titel:'Deine Ordner unter Mehr',kurz:'Unter „Mehr“ findest du deine freigegebenen Drive-Ordner.',punkte:[{r:'team',t:'Bestätige deine Google-Adresse. Dann kannst du nach Ordnern und Bereichen suchen.'},{r:'team',t:'Mit „Alle Bereiche“ oder Escape kommst du zurück zum gewählten Bereich.'}]},
   {id:'0.99.522',v:'0.99.522',datum:'2026-12-21',titel:'Partnerpotenzial',kurz:'Das Club-Modell rechnet mit dem hinterlegten Preis.',punkte:[{r:'team',t:'Bei mehreren Kontakten an einem Tag zählt für das Potenzial der zuletzt erfasste Stand.'}]},
   {id:'0.99.521',v:'0.99.521',datum:'2026-12-21',titel:'Laufpartner finden',kurz:'Bei längeren Listen kannst du direkt nach Namen suchen.',punkte:[{r:'team',t:'Wer schon ausgewählt ist, bleibt bei der Suche sichtbar.'}]},
@@ -30990,7 +30991,7 @@ function ablNutzer(){return typeof SVU==='undefined'?null:SVU?.id||null;}
 function ablAktuell(){
   const user=ablNutzer();
   if(ABL.nutzer!==user){ABL.nutzer=user;ABL.d=null;ABL.laedt=null;ABL.am=0;ABL.bearb=false;ABL.q='';ABL.offen.clear();
-    document.querySelectorAll('.abl,.abl-chip,.abl-persoenlich,.abl-drive-view,.abl-drive-menu,.abl-drive-verify').forEach(el=>el.remove());}
+    document.querySelectorAll('.abl,.abl-chip,.abl-persoenlich,.abl-drive-view,.abl-drive-menu,.abl-drive-verify,#ablF').forEach(el=>el.remove());}
   return !!ABL.d&&Date.now()-ABL.am<300000;
 }
 function ablLaden(neu){
@@ -31015,14 +31016,16 @@ function ablMeine(){
 function ablUnter(l){ return l.ebene === 2 ? String(l.gruppe || '').replace(/^\d+\s+/, '') : l.ebene === 1 ? 'Google Drive' : 'Ganzer Verein'; }
 function ablKachel(l){ return `<a class="abl-o" href="${svEsc(l.url)}" target="_blank" rel="noopener" data-ablo="${svEsc(l.id)}"><span class="abl-ic">${SVI('file')}</span><span><b>${svEsc(l.name || l.titel)}</b><small>${svEsc(ablUnter(l))}</small></span></a>`; }
 function ablEigene(gruppe){
+  if(ablAbgleichAlt(ABL.d))return [];
   return (ABL.d?.persoenlich||[]).filter(l=>!gruppe||gruppe(l.gruppe));
 }
-function ablOrdnerDialog(gruppe){
+function ablOrdnerDialog(gruppe,trigger){
   if(!ablAktuell()){
     const current=ablNutzer();
-    if(current)ablLaden(true).then(d=>{if(d&&current===ablNutzer())ablOrdnerDialog(gruppe)}).catch(()=>kToast('Drive konnte nicht geladen werden.'));
+    if(current)void ablOeffnen(()=>current===ablNutzer()&&(!trigger||trigger.isConnected&&trigger.getClientRects().length>0),gruppe);
     return;
   }
+  if(ablAbgleichAlt(ABL.d))return ablHinweis(true,check=>ablOeffnen(check,gruppe));
   const owner=ablNutzer();
   const alle=ablEigene(gruppe).filter(l=>/^https:\/\/drive\.google\.com\/drive\/folders\/[A-Za-z0-9_-]+$/.test(l.url));
   const modal=svModal('<div class="abl-drive-view"><div class="mhead" data-orga-foto="plan"><div><h2>Meine Drive-Ordner</h2></div></div><label>Ordner suchen<input class="search" type="search" autocomplete="off" placeholder="Name oder Bereich"></label><div data-driveordner></div><details class="abl-hilfe"><summary>Ordner fehlt?</summary><p>Öffne Google Drive mit der bestätigten Adresse. Fehlt die Freigabe, frag deine Bereichsleitung. Neue Freigaben erscheinen nach dem nächsten Abgleich.</p><button type="button" class="btn" data-andere>Andere Adresse bestätigen</button></details></div>');
@@ -31043,32 +31046,51 @@ function ablOrdnerDialog(gruppe){
   };
   feld.oninput=malen;malen();
 }
+function ablAbgleichAlt(d){
+  if(!d?.drive_stand)return false;
+  const stamp=Date.parse(d.drive_stand);
+  return !Number.isFinite(stamp)||Date.now()-stamp>=36*3600000;
+}
+function ablHinweis(alt,nochmal){
+  const owner=ablNutzer();
+  const m=svModal('<div class="abl-drive-view"><div class="mhead" data-orga-foto="plan"><div><h2>Meine Drive-Ordner</h2></div></div><p role="status"></p><button class="btn" type="button" data-abl-neu>Erneut versuchen</button></div>');
+  const status=m.querySelector('[role=status]'),b=m.querySelector('[data-abl-neu]');
+  const text=()=>alt?'Der letzte Drive-Abgleich ist zu lange her. Deine Ordner erscheinen nach dem nächsten Abgleich wieder. Du brauchst keine neue Freigabe anzufordern.':'Die Ordner konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+  status.textContent=text();
+  b.onclick=async()=>{
+    const valid=()=>owner===ablNutzer()&&b.isConnected&&(!document.getElementById('overlay')||document.getElementById('overlay').classList.contains('open'));
+    if(!valid()||b.disabled)return;
+    b.disabled=true;status.textContent='Ordner werden geprüft …';
+    try{await nochmal(valid)}finally{if(valid()){b.disabled=false;status.textContent=text()}}
+  };
+  b.focus({preventScroll:true});
+}
+async function ablOeffnen(aktiv,gruppe){
+  const owner=ablNutzer();
+  const valid=()=>owner&&owner===ablNutzer()&&aktiv();
+  if(!valid())return;
+  const data=await ablLaden(true).catch(()=>null);
+  if(!valid())return;
+  if(document.getElementById('moreSheet')?.classList.contains('open'))svSheet(false);
+  if(!data||ablAbgleichAlt(data))return ablHinweis(!!data,check=>ablOeffnen(check,gruppe));
+  if(!data.drive_bestaetigt&&data.drive_stand)return ablPostfach();
+  ablOrdnerDialog(gruppe);
+}
 function ablMenue(){
   const sh=document.getElementById('moreSheet'),owner=ablNutzer();
   if(!sh)return;
   sh.querySelector('.abl-drive-menu')?.remove();
   if(!owner||!sh.classList.contains('open'))return;
-  const draw=()=>{
-    if(owner!==ablNutzer()||!sh.classList.contains('open')||!ablAktuell())return;
-    sh.querySelector('.abl-drive-menu')?.remove();
-    if(!ABL.d.drive_stand&&!ablEigene().length)return;
-    const b=document.createElement('button');b.type='button';b.className='abl-drive-menu';
-    b.innerHTML=SVI('file')+'<span>Meine Drive-Ordner</span>'+SVI('chev');
-    b.onclick=async()=>{
-      if(owner!==ablNutzer()||b.disabled)return;
-      b.disabled=true;
-      try{
-        const data=await ablLaden(true);
-        if(!data||owner!==ablNutzer()||!b.isConnected||!sh.classList.contains('open')||sh.classList.contains('n88-drin'))return;
-        svSheet(false);
-        if(!data.drive_bestaetigt&&data.drive_stand)ablPostfach();
-        else ablOrdnerDialog();
-      }catch{if(owner===ablNutzer())b.querySelector('span').textContent='Drive erneut laden'}
-      finally{b.disabled=false}
-    };
-    const h=sh.querySelector(':scope > h4');if(h)h.before(b);else sh.append(b);
+  ablAktuell();
+  const b=document.createElement('button');b.type='button';b.className='abl-drive-menu';
+  b.innerHTML=SVI('file')+'<span>Meine Drive-Ordner</span>'+SVI('chev');
+  b.onclick=async()=>{
+    if(b.disabled)return;
+    b.disabled=true;b.setAttribute('aria-busy','true');
+    try{await ablOeffnen(()=>owner===ablNutzer()&&b.isConnected&&sh.classList.contains('open')&&!sh.classList.contains('n88-drin'))}
+    finally{b.disabled=false;b.removeAttribute('aria-busy')}
   };
-  if(ablAktuell())draw();else ablLaden().then(draw).catch(()=>{});
+  const h=sh.querySelector(':scope > h4');if(h)h.before(b);else sh.append(b);
 }
 if(typeof svSheet==='function'){
   const previous=svSheet;
@@ -31092,11 +31114,21 @@ function ablPostfach(ziel){
     ev.preventDefault();if(!aktiv())return;const b=code.querySelector('button');b.disabled=true;
     try{const {data,error}=await SVB.sb.rpc('drive_code_bestaetigen',{p_code:code.elements.code.value});
       if(!aktiv())return;if(error)throw error;if(!data){info.textContent='Der Code passt nicht oder ist abgelaufen.';return;}
-      await ablLaden(true);if(!aktiv())return;ablUeberall();if(ziel)await ablZielOeffnen(ziel,aktiv);else ablOrdnerDialog();
+      code.hidden=true;info.textContent='Bestätigt. Ordner werden geladen …';
+      const load=async check=>{
+        if(!check()||user!==ablNutzer())return;
+        const stand=await ablLaden(true).catch(()=>null);
+        if(!check()||user!==ablNutzer())return;
+        if(!stand||ablAbgleichAlt(stand))return ablHinweis(!!stand,load);
+        ablUeberall();
+        if(ziel)await ablZielOeffnen(ziel,check);else ablOrdnerDialog();
+      };
+      await load(aktiv);
     }catch(e){info.textContent=e.message||'Die Ordner konnten nicht geladen werden.';}finally{b.disabled=false;}
   };
 }
 function ablDriveEinstieg(gruppe){
+  if(ablAbgleichAlt(ABL.d))return gruppe?'':'<button type="button" class="abl-o" data-persdrive><span><b>Meine Drive-Ordner</b><small>Abgleich ausstehend</small></span></button>';
   if(!gruppe&&ABL.d?.drive_stand&&!ABL.d.drive_bestaetigt)return '<button type="button" class="abl-o" data-drive-postfach><span><b>Meine Drive-Ordner</b><small>Google-Adresse bestätigen</small></span></button>';
   const links=ablEigene(gruppe);if(!links.length)return '';
   if(links.length===1)return ablKachel(links[0]);
@@ -31111,7 +31143,7 @@ function ablHtml(){
   if(!zeig.length && !alle&&!perso) return '';
   return `<div class="abl" aria-label="Ablage im Drive"><div class="abl-k"><b>Ablage</b></div><div class="abl-l">${perso}${zeig.map(ablKachel).join('')}${alle}</div></div>`;
 }
-function ablBinden(root){const postfach=root.querySelector('[data-drive-postfach]');if(postfach)postfach.onclick=()=>ablPostfach(); const direkt=root.querySelector('[data-persdrive]');if(direkt)direkt.onclick=()=>ablOrdnerDialog();const b = root.querySelector('[data-ablalle]'); if(b) b.onclick = () => ablAlle(); }
+function ablBinden(root){const postfach=root.querySelector('[data-drive-postfach]');if(postfach)postfach.onclick=()=>ablPostfach(); const direkt=root.querySelector('[data-persdrive]');if(direkt)direkt.onclick=()=>ablOrdnerDialog(null,direkt);const b = root.querySelector('[data-ablalle]'); if(b) b.onclick = () => ablAlle(); }
 
 // Auf Heute: in der To-do-Kurzansicht vor „Mehr anzeigen“, ohne To-dos als eigener Block über dem Rest
 function ablHeute(){
@@ -31154,7 +31186,7 @@ function ablTab(tab){
     perso.innerHTML=html;const auswahl=perso.querySelector('[data-persdrive]');if(auswahl){
       auswahl.querySelector('b').textContent='Drive · '+String(ablEigene(filter)[0].gruppe||'').replace(/^\d+\s+/,'');
       if(new Set(ablEigene(filter).map(x=>x.gruppe)).size>1)auswahl.querySelector('b').textContent='Drive-Ordner';
-      auswahl.onclick=()=>ablOrdnerDialog(filter);
+      auswahl.onclick=()=>ablOrdnerDialog(filter,auswahl);
     }
   }else perso?.remove();
   const l = ABL.d.links.find(x => x.kurz === k&&(!html||!/^https:\/\/drive\.google\.com\//i.test(x.url))); let c = P.querySelector(':scope > .abl-chip');
@@ -31253,8 +31285,10 @@ function ablForm(l){
 /* ---------- Freigaben im Drive (Leitung) ---------- */
 async function ablFreigaben(){
   const M = svModal(`<div class="mhead" data-orga-foto="vertrag"><div><h2 style="margin:0">Freigaben im Drive</h2><div class="msub">Wer welchen Ordner braucht, rechnet die App aus Abteilungen und Mannschaften aus. Freigeben musst du im Drive selbst: Ordner öffnen, „Teilen“, Adresse einfügen, dann hier abhaken.</div></div></div><div id="ablF"><p class="note">Lade …</p></div>`);
-  const F = M.querySelector('#ablF');
+  const F = M.querySelector('#ablF'),owner=ablNutzer();
+  const valid=()=>owner&&owner===ablNutzer()&&F.isConnected;
   const zeig = d => {
+    if(!valid())return;
     const L = d.liste || [], off = L.filter(x => x.status === 'offen'), weg = L.filter(x => x.status === 'entfernen'), ok = L.filter(x => x.status === 'erledigt');
     const zeile = x => `<div class="abl-fz" data-ablf="${svEsc(x.id)}"><div class="abl-fk"><b>${svEsc(x.person || 'Gelöschte Person')}</b><small>${svEsc(x.email)}${x.eigene_angabe ? ' <em class="abl-eig">selbst eingetragen, bitte prüfen</em>' : ''}</small><span>${svEsc(x.ordner)}</span></div>
       <div class="abl-fb"><a class="btn ghost sm" href="${svEsc(x.url)}" target="_blank" rel="noopener">Ordner öffnen</a><button type="button" class="btn ghost sm" data-ablmail>Adresse kopieren</button>
@@ -31264,23 +31298,29 @@ async function ablFreigaben(){
       ${(d.ohne_google || []).length ? `<p class="note small abl-og">Ohne Google-Konto, deshalb noch keine Freigabe möglich: ${svEsc(d.ohne_google.join(', '))}. Unter Mein Konto tragen sie ihr Google-Konto ein.</p>` : ''}
       ${ok.length ? `<details class="abl-g"><summary><b>Schon freigegeben</b><small>${ok.length}</small></summary>${ok.map(zeile).join('')}</details>` : ''}`;
     F.querySelectorAll('[data-ablf]').forEach(z => { const x = L.find(y => y.id === z.dataset.ablf);
-      z.querySelector('[data-ablmail]').onclick = () => ablKopieren(x.email, 'Adresse');
-      const b = z.querySelector('[data-ablst]'); b.onclick = async () => { if(b.disabled) return; b.disabled = true;
-        const { data, error } = await SVB.sb.rpc('ablage_freigabe_setzen', { p_id: x.id, p_status: b.dataset.ablst }); b.disabled = false;
+      z.querySelector('[data-ablmail]').onclick = () => valid()&&ablKopieren(x.email, 'Adresse');
+      const b = z.querySelector('[data-ablst]'); b.onclick = async () => { if(!valid()||b.disabled) return; b.disabled = true;
+        const { data, error } = await SVB.sb.rpc('ablage_freigabe_setzen', { p_id: x.id, p_status: b.dataset.ablst }); if(!valid())return; b.disabled = false;
         if(error) return kToast(svFehlerText(error)); kToast('Gespeichert'); zeig(data); }; });
   };
-  const { data, error } = await SVB.sb.rpc('ablage_freigaben'); if(error){ F.innerHTML = `<p class="note">${svEsc(svFehlerText(error))}</p>`; return; }
+  const { data, error } = await SVB.sb.rpc('ablage_freigaben'); if(!valid())return; if(error){ F.innerHTML = `<p class="note">${svEsc(svFehlerText(error))}</p>`; return; }
   zeig(data);
 }
 
 /* ---------- Kurzlink …/#drive=<kurz> ---------- */
-async function ablZielOeffnen(k,aktiv=()=>true){
+async function ablZielOeffnen(k,weiter=()=>true){
+  const owner=ablNutzer(),aktiv=()=>owner&&owner===ablNutzer()&&weiter();
+  if(!aktiv())return;
   try{ sessionStorage.removeItem('sv_drive'); }catch(e){}
   try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(e){}
-  const { data, error } = await SVB.sb.rpc('ablage_kurz', { p_kurz: k });
+  let result;
+  try{result=await SVB.sb.rpc('ablage_kurz',{p_kurz:k})}
+  catch{if(aktiv())ablHinweis(false,check=>ablZielOeffnen(k,check));return}
+  const {data,error}=result;
   if(!aktiv())return;
   if(error){const stand=await ablLaden(true).catch(()=>null);if(!aktiv())return;
-    if(stand?.drive_stand&&!stand.drive_bestaetigt){try{sessionStorage.setItem('sv_drive',k);}catch(_){} return ablPostfach(k);}}
+    if(!stand||ablAbgleichAlt(stand))return ablHinweis(!!stand,check=>ablZielOeffnen(k,check));
+    if(stand?.drive_stand&&!stand.drive_bestaetigt)return ablPostfach(k);}
   if(error) return svModal(`<div class="mhead"><div><h2 style="margin:0">Drive</h2><div class="msub">${svEsc(svFehlerText(error))}</div></div></div><p class="note">Wenn du den Ordner brauchst, sag dem Vorstand Bescheid.</p>`);
   // Nur in den Google Drive weiterleiten, nie auf eine fremde Seite
   if(!/^https:\/\/(drive|docs)\.google\.com\//.test(String(data && data.url || ''))) return kToast('Dieser Link führt nicht in den Google Drive');
@@ -31303,9 +31343,18 @@ window.addEventListener('hashchange', () => ablAdresse());
     s.innerHTML = `<h4>Google-Konto für den Drive</h4><p class="note small">Damit der Vorstand dir die Ordner deines Bereichs im Drive freigeben kann. Eine Gmail-Adresse gilt automatisch.</p>
       <div class="abl-acc"><input id="ablAccE" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="name@gmail.com" aria-label="Google-Konto"><button class="btn ghost sm" id="ablAccB" type="button">Speichern</button></div>`;
     M.appendChild(s); const e = s.querySelector('#ablAccE'), b = s.querySelector('#ablAccB');
-    ablLaden().then(d => { if(d && d.google && !e.value) e.value = d.google; }).catch(() => {});
-    b.onclick = async () => { if(b.disabled) return; b.disabled = true; const { data, error } = await SVB.sb.rpc('drive_konto_setzen', { p_email: e.value }); b.disabled = false;
-      if(error) return kToast(svFehlerText(error)); if(ABL.d) ABL.d.google = data.google; kToast('Gespeichert'); }; } }catch(e){}
+    const owner=ablNutzer(),valid=()=>owner&&owner===ablNutzer()&&s.isConnected;
+    ablLaden().then(d => { if(valid()&&d && d.google && !e.value) e.value = d.google; }).catch(() => {});
+    b.onclick=async()=>{
+      if(!valid()||b.disabled)return;
+      b.disabled=true;
+      let result;
+      try{result=await SVB.sb.rpc('drive_konto_setzen',{p_email:e.value})}
+      catch{if(valid())kToast('Adresse konnte nicht gespeichert werden.');return}
+      finally{b.disabled=false}
+      if(!valid())return;
+      const {data,error}=result;
+      if(error) return kToast(svFehlerText(error)); if(ABL.d&&ABL.nutzer===owner) ABL.d.google = data.google; kToast('Gespeichert'); }; } }catch(e){}
   return r; }; }
 
 { const _ph = prioHeute; prioHeute = function(){ const r = _ph.apply(this, arguments); try{ ablHeute(); }catch(e){} return r; }; }
