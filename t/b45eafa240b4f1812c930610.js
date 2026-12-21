@@ -517,7 +517,7 @@
       if(uid!==me())return;
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||role()==='spieler'&&x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
+      const banner=(manage||x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
@@ -561,7 +561,7 @@
         const latest=await rpc('p696_stand',{c:null});
         if(!valid())return;
         let social;
-        if(latest?.id&&(latest.darf&&role()==='spieler'||latest.admin===true&&role()==='admin')){
+        if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
           const team=rpc('p696_teamstand',{c:latest.id}).catch(()=>null);
           if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
           latest.stand=await team;
@@ -628,7 +628,7 @@
   });
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined'){
-    for(const key of ['spieler','spielermin','leitung']){
+    for(const key of ['spieler','spielermin','leitung','planer','trainer','bereich']){
       const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');
     }
     const b=HZ_SICHT.leitung?.b;if(b&&!b.includes('p696verwaltung'))b.push('p696verwaltung');

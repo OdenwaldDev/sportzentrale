@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.508', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.510', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19718,6 +19718,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.510',v:'0.99.510',datum:'2026-12-21',titel:'Zeltkasse: Bestand nach der Inventur',kurz:'Die Kasse kennt jetzt die gezählten Mengen.',punkte:[{t:'Nach der ersten Inventur stimmen die Mengen in der Zeltkasse: Kinderjacke blau in 152, Jacke blau in L, und die Short für Erwachsene steht als schwarz drin.',r:'admin'}]},
+  {id:'0.99.509',v:'0.99.509',datum:'2026-12-21',titel:'Laufchallenge für alle Spieler',kurz:'Wer in der Ersten oder Zweiten spielt, kann bei der Laufchallenge mitmachen, auch mit zusätzlicher Aufgabe im Verein.',punkte:[{r:'alle',t:'Für den Beitritt zählt nur, ob dein Konto mit einem Spieler der Ersten oder Zweiten verbunden ist. Deine Aufgabe im Verein ist dafür egal.'}]},
   {id:'0.99.508',v:'0.99.508',datum:'2026-12-21',titel:'Partner im Überblick',kurz:'Verträge, Zusagen und Potenzial sind getrennt sichtbar.',punkte:[{r:'alle',t:'Tippe auf einen Punkt für die Details.'}]},
   {id:'0.99.507',v:'0.99.507',datum:'2026-12-21',titel:'Kabine und Einladungen',kurz:'Fehlende Rückmeldungen und Kassenstände kannst du jetzt neu laden.',punkte:[{r:'alle',t:'Beim Anlegen einer Abstimmung prüft die App zuerst die ausgewählten Kader.'}]},
   {id:'0.99.506',v:'0.99.506',datum:'2026-12-21',titel:'Orga im Detail',kurz:'Hallenfußball, Turniere und Teamabende erkennst du direkt am Symbol und am Bild.',punkte:[{r:'alle',t:'Im Studio stehen Präsentation und Mediathek direkt unter der Suche. Weitere Formate, Import und Personen findest du darunter.'}]},
@@ -72275,7 +72277,7 @@ const P696 = (() => {
       if(uid!==me())return;
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||role()==='spieler'&&x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
+      const banner=(manage||x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
@@ -72319,7 +72321,7 @@ const P696 = (() => {
         const latest=await rpc('p696_stand',{c:null});
         if(!valid())return;
         let social;
-        if(latest?.id&&(latest.darf&&role()==='spieler'||latest.admin===true&&role()==='admin')){
+        if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
           const team=rpc('p696_teamstand',{c:latest.id}).catch(()=>null);
           if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
           latest.stand=await team;
@@ -72386,7 +72388,7 @@ const P696 = (() => {
   });
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
   if(typeof HZ_SICHT!=='undefined'){
-    for(const key of ['spieler','spielermin','leitung']){
+    for(const key of ['spieler','spielermin','leitung','planer','trainer','bereich']){
       const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');
     }
     const b=HZ_SICHT.leitung?.b;if(b&&!b.includes('p696verwaltung'))b.push('p696verwaltung');
