@@ -25,7 +25,42 @@
    panel.append(graph,detail);
   }
   panel.append(calc,meaning,dismiss);
-  panel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss.click()}};
+  let start;
+  const tabs=Array.from(group.querySelectorAll('.hz-rund')),pos=tabs.indexOf(dial);
+  const hints=hzRing.hints??=new WeakMap(),account=typeof SVU!=='undefined'&&SVU||document;
+  const hint=document.createElement('small');
+  hint.textContent=pos===tabs.length-1?'Nach rechts wischen →':'← Nach links wischen';
+  hint.className='hz-wischhilfe';
+  if(tabs.length>1)try{
+   const count=hints.get(account)||0;
+   if(count<2){panel.insertBefore(hint,dismiss);hints.set(account,count+1);setTimeout(()=>hint.remove(),3200)}
+  }catch{}
+  const move=(step,touch)=>{
+   const next=tabs[pos+step];
+   if(!next||!panel.isConnected)return;
+   if(touch)hints.set(account,2)
+   next.click();
+   const target=group.querySelector('.hz-ringinfo');
+   if(target&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    target.animate?.([{opacity:.55,transform:'translateX('+step*24+'px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
+  };
+  panel.addEventListener('touchstart',e=>{
+   start=e.touches.length===1&&e.touches[0].clientX>22&&e.touches[0].clientX<innerWidth-22?e.touches[0]:null;
+  },{passive:true});
+  panel.addEventListener('touchcancel',()=>{start=null});
+  panel.addEventListener('touchend',e=>{
+   const from=start;start=null;
+   if(!from||e.touches.length||!e.changedTouches.length)return;
+   const to=e.changedTouches[0],dx=to.clientX-from.clientX,dy=to.clientY-from.clientY;
+   if(to.identifier!==from.identifier||Math.abs(dx)<48||Math.abs(dx)<1.6*Math.abs(dy))return;
+   if(e.cancelable)e.preventDefault();
+   e.stopPropagation();
+   move(dx<0?1:-1,true);
+  },{passive:false});
+  panel.onkeydown=e=>{
+   if(e.key==='Escape'){e.stopPropagation();dismiss.click()}
+   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();move(e.key==='ArrowRight'?1:-1,false)}
+  };
   dial.setAttribute('aria-expanded','true');group.append(panel);dismiss.focus({preventScroll:true});
   panel.scrollIntoView({block:'nearest'});
  };
