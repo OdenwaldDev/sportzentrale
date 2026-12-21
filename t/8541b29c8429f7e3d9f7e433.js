@@ -546,6 +546,7 @@ const P696Club = (() => {
       '<p data-rc-goal hidden>Mindestens zwei von euch schaffen die Strecke und bekommen einen Patch. Es zählen Zusagen mit bestätigtem Lauf, Start bis zu 30 Minuten vor oder nach dem Termin.</p>'+
       checkbox('innen','Auf dem Laufband',false)+
       select('kreis','Wen lädst du ein?',[['auswahl','Einzelne auswählen'],['alle','Alle einladen']])+
+      ((s.personen||[]).length>6?'<div data-rc-search><input type="search" aria-label="Laufpartner suchen" placeholder="Laufpartner suchen" autocomplete="off" maxlength="80"><small role="status"></small></div>':'')+
       '<div class="rc-list">'+((s.personen||[]).map(p=>checkbox('person/'+p.id,p.name,false)).join('')||'<p>Keine Laufpartner mit Teamfreigabe verfügbar.</p>')+'</div>'+
       '<p data-rc-reach></p><p>Push nur mit Freigabe und außerhalb der Ruhezeit. Nutze einen öffentlichen Treffpunkt.</p>'+button('teamrun','Einladen'))+'</details>':'<p>Planer gerade nicht verfügbar. Öffne den Run Club später erneut.</p>';
     return patch(d)+planner+live+section('Laufpartner finden',(list?'<ul>'+list+'</ul>':'<p>Aktuell hat niemand ein Zeitfenster eingetragen.</p>')+
@@ -558,9 +559,27 @@ const P696Club = (() => {
     if(typeof P696Live!=='undefined')P696Live.bind(dlg,d);
     const plan=dlg.querySelector('.rc-plan');
     if(plan){
+      const search=plan.querySelector('[data-rc-search]'),query=search?.querySelector('input');
+      const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').trim();
+      const filter=()=>{
+        if(!query)return;
+        const term=normalize(query.value),list=plan.querySelector('.rc-list');
+        let matches=0;
+        for(const row of list.querySelectorAll('label')){
+          const match=normalize(row.textContent).includes(term);
+          row.hidden=!match&&!row.querySelector('input').checked;
+          if(match)matches++;
+        }
+        search.querySelector('small').textContent=term&&!matches?'Kein Treffer.':'';
+      };
+      if(query){
+        query.oninput=()=>{filter();plan.querySelector('.rc-list').scrollTop=0};
+        query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+      }
       const update=()=>{
         const all=plan.querySelector('[name=kreis]').value==='alle',list=plan.querySelector('.rc-list');
         list.hidden=all;
+        if(search){search.hidden=all;if(all)query.value='';filter()}
         const count=list.querySelectorAll(all?'input':'input:checked').length;
         plan.querySelector('[data-rc-goal]').hidden=plan.querySelector('[name=modus]').value!=='ziel';
         plan.querySelector('[data-rc-reach]').textContent=all?'Alle erwachsenen Teilnehmer sehen deinen Namen, Ort und Uhrzeit. Einladungen gehen an alle mit Teamfreigabe.':'Nur die Eingeladenen sehen deinen Namen, Ort und Uhrzeit.';
@@ -575,7 +594,7 @@ const P696Club = (() => {
         input('km').value=t?.km??5;
         input('tempo').value=['locker','zügig','nach Absprache'].includes(t?.tempo)?t.tempo:'locker';
         input('innen').checked=!!t?.innen;
-        input('kreis').value='auswahl';
+        input('kreis').value='auswahl';if(query)query.value='';
         for(const c of plan.querySelectorAll('.rc-list input'))c.checked=false;
         update();
       };
@@ -587,7 +606,7 @@ const P696Club = (() => {
       if(fields.some(el=>!el.reportValidity()))return;
       const p={personen:[]};if(btn.dataset.id)p.id=btn.dataset.id;
       for(const el of fields){
-        if(el.name==='vorlage')continue;
+        if(!el.name||el.name==='vorlage')continue;
         if(el.name.startsWith('person/')){if(el.checked)p.personen.push(el.name.slice(7));continue;}
         p[el.name]=el.type==='checkbox'?el.checked:el.type==='datetime-local'&&btn.dataset.club!=='teamrun'?new Date(el.value).toISOString():el.value;
       }
