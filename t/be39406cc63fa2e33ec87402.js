@@ -374,7 +374,7 @@ async function pzKampagne(root,d,S,h){
  z=pledges.value;
  if(!valid())return;
  root.replaceChildren();
- const data={...PE.d,zusagen:z?.zusagen?.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value?.data||[],kontakte:SPO.K||[],ziel:z?.saison};
+ const data={...PE.d,zusagen:z?.zusagen?.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value?.data||[],kontakte:SPO.K||[],angebotsSaison:z?.saison,ziel:z?.saison};
  pzZeitStart(root,data,S,h);
  if(root.children.length)window.svGeradeHier?.(root,uid,"partner");
  if(!root.children.length)root.hidden=true;
@@ -382,13 +382,17 @@ async function pzKampagne(root,d,S,h){
 }
 function pzZeitDaten(d,h,jahr=false){
  const start=d.saison;
- const rows=[[],[]],missing=[0,0],seen=new Set();
+ const rows=[[],[]],plaetze=[[],[]],missing=[0,0],seen=new Set();
  const tag=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))?v:null;
  if(!tag(start)||!tag(h)||start>h||!Array.isArray(d.vertraege))return null;
  function add(i,v,date,money){
   const key=i+':'+v.id;
   if(v.id!=null&&seen.has(key))return;
   if(v.id!=null)seen.add(key);
+  // Ein dokumentierter Platz bleibt auch bei fehlendem Preis belegt.
+  if(date&&v.sponsor&&Array.isArray(v.positionen)&&!v.nurVorschau){
+   plaetze[i].push({id:v.sponsor,beginn:v.beginn,ende:v.ende,pakete:v.positionen});
+  }
   if(!date||!/^\d+(?:\.\d{1,2})?$/.test(String(money))){missing[i]++;return}
   const [whole,frac='']=String(money).split('.');
   let cents=Number(whole)*100+Number(frac.padEnd(2,'0'));
@@ -472,7 +476,7 @@ function pzZeitDaten(d,h,jahr=false){
    const rabatt=estimate&&!same.length&&!v&&z.stufe==='premium'&&Number(z.betrag_netto)>0&&Number(z.betrag_netto)%896===0;
    const basis=chosen?chosen.netto_jahr:!estimate&&!matches.length&&z.planung_rabatt===10?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):rabatt?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):z.betrag_netto;
    const n=rows[0].length;
-   add(0,{id:'z'+z.id,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||(Number.isInteger(+z.saison)&&+z.saison>1900?z.saison+'-07-01':null),
+   add(0,{id:'z'+z.id,nurVorschau:estimate,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||(Number.isInteger(+z.saison)&&+z.saison>1900?z.saison+'-07-01':null),
      ende:chosen?.ende||(!estimate&&Number.isInteger(+z.saison)&&+z.saison>1900?(Number(z.saison)+times)+'-06-30':null),dauer:estimate?3:times},z.zugesagt_am,basis);
    if(estimate&&rows[0].length>n){
     const e=rows[0].pop();vorschau+=e.cents;
@@ -509,19 +513,20 @@ function pzZeitDaten(d,h,jahr=false){
    add(1,{...v,gesamtBrutto:true},t&&t<=h?t:null,v.brutto_gesamt);
   }
  }
- const known=new Set([...unklar,...rows.flat().map(e=>e.id)]);
+ const known=new Set([...unklar,...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
  for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
   const price=d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis;
-  if(!(price>0)){missing[1]++;continue}
-  add(1,{id:'kontakt'+k.id,sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,(Math.round(Math.round(price*100)*90/100)/100).toFixed(2));
+  // Kontakte sind Modellwerte. Die Planungssaison bleibt beim Filtern fest.
+  const plan=Number(d.angebotsSaison)||Number(k.am.slice(0,4))+(k.am.slice(5,7)>='07'?1:0);
+  add(1,{id:'kontakt'+k.id,beginn:plan+'-07-01',ende:(plan+3)+'-06-30',sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,price>0?(Math.round(Math.round(price*100)*90/100)/100).toFixed(2):null);
  }
  for(const list of rows){
   list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.nr).localeCompare(String(b.nr)));
   let sum=0;for(const e of list){sum+=e.cents;e.sum=sum}
  }
- return {rows,missing,start,warnings,vorschau,unklar:[...unklar]};
+ return {rows,plaetze,missing,start,warnings,vorschau,unklar:[...unklar]};
 }
 function pzLetzteKontakte(d,h){
  const result=new Map();
@@ -560,7 +565,7 @@ function pzZeitStart(root,d,S,h){
 
  const totals=rows.map(l=>l.at(-1)?.sum||0),base=rows.map(l=>l.filter(e=>e.base).at(-1)?.sum||0);
  const step=2500000,goal=(Math.floor(totals[0]/step)+1)*step,delta=goal-totals[0];
- const pool=pzBandenModell(S,d,h,rows[1],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.some(f=>f.club==null)?null:pool.reduce((a,f)=>a+f.club,0);
+ const pool=pzBandenModell(S,d,h,[...rows[1],...data.plaetze[1]],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.some(f=>f.club==null)?null:pool.reduce((a,f)=>a+f.club,0);
  const ceiling=Math.max(goal,Math.ceil(Math.max(totals[1],club,alt)/step)*step);
  const first=rows.flat().filter(e=>!e.base).map(e=>e.date).sort()[0]||start;
  const from=rows.flat().some(e=>e.base)?Date.parse(start):Math.max(Date.parse(start),Date.parse(first)-86400000),span=Math.max(86400000,Date.parse(h)-from);
@@ -589,7 +594,7 @@ function pzZeitStart(root,d,S,h){
  const signed=rows[0].reduce((n,e)=>n+(e.signed?e.cents:0),0);
  const seats=Object.entries(pzPakete).map(([key,title])=>{
   const limit=d.leistungen?.find(l=>l.key===key)?.plaetze;
-  const [fixed,offered]=rows.map(list=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
+  const [fixed,offered]=data.plaetze.map(list=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
    const count=e.pakete.reduce((a,p)=>a+(p.key===key?Number(p.menge||1):0),0);
    if(count)map.set(e.id,(map.get(e.id)||0)+count);
    return map;
@@ -611,7 +616,7 @@ function pzZeitStart(root,d,S,h){
  root.innerHTML=`<small>Partner · Gesamtwert brutto</small>
  <div class="pzSummen"><div>Verträge + Zusagen<strong>${eur(totals[0])}</strong></div><div>Potenzial<strong>${club==null?'ab '+eur(totals[1]):eur(totals[1]+club)}</strong></div></div>
  <div class="pzWerte"><span>Unterschrieben <b>${eur(signed)}</b></span><span>Nur zugesagt <b>${eur(totals[0]-signed)}</b></span><span>Angebote <b>${eur(totals[1])}</b></span><span>Club-Modell · ${pool.length} Firmen <b>${club==null?'Preis offen':eur(club)}</b></span></div>
- ${missing[0]+missing[1]?'<p>'+ (missing[0]+missing[1])+' wegen unklarer Angaben ausgeschlossen.</p>':''}
+ ${missing[0]+missing[1]?'<p>'+ (missing[0]+missing[1])+' wegen unklarer Angaben nicht in den Geldsummen enthalten.</p>':''}
  <small>Plätze ab Juli ${Number(d.ziel)||"· Saison offen"}</small><div class="pzPlaetze">${seats}</div>
   <div class="pzGoal">Noch ${delta<100?'unter 1 €':eur(delta)} bis <b>Stufe ${level+1} · ${eur(goal)}</b></div>
  ${all.length||pool.length?`<div class="pzBahn"><div class="pzPlot" aria-hidden="true">

@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.532',v:'0.99.532',datum:'2026-12-21',titel:'Partnerplätze',kurz:'Die Platzübersicht zählt auch Verträge ohne Preis.',punkte:[{r:'admin',t:'Angebote bleiben separat. Fehlende Beträge verändern die Geldsummen nicht.'}]},
   {id:'0.99.531',v:'0.99.531',datum:'2026-12-21',titel:'Deine Nutzungsstatistik',kurz:'Unter Mein Konto siehst du direkt, wer deine Angaben sehen kann.',punkte:[{r:'alle',t:'Die Teilnahme ist freiwillig. Für Jugendkonten bleibt sie ausgeschaltet.'}]},
   {id:'0.99.530',v:'0.99.530',datum:'2026-12-21',titel:'Anfeuern im Feed',kurz:'Wenn du jemanden anfeuerst, bleibst du beim Beitrag.',punkte:[{r:'alle',t:'Auch ältere Beiträge bleiben im Fitness-Feed und in der Laufchallenge geöffnet.'}]},
   {id:'0.99.529',v:'0.99.529',datum:'2026-12-21',titel:'Tagespuls aktualisieren',kurz:'Auf Android kannst du nach dem Synchronisieren der Uhr den Puls direkt neu abrufen.',punkte:[{r:'alle',t:'Auf Wunsch aktualisiert sich der heutige Tagespuls alle fünf Minuten, solange du ihn ansiehst. Die Messzeit zeigt, wie aktuell der Wert ist.'}]},
