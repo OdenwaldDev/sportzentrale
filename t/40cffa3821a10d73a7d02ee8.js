@@ -1838,21 +1838,26 @@ const P696 = (() => {
   function winterProbe(host){
     if(!host||host.dataset.ready)return;
     host.dataset.ready='1';
-    const tabs=['Start','Einheit','Pack','Squad','Karten'];
+    const tabs=['Start','Einheit','Pack','Squad','Karten','Tabelle'];
     const marks=['rocket','magnet','captain','shield','bolt','sun','pass','newyear','key','hero','trophy'];
-    const squad=['Nord','Ost','Süd','West'];
-    const state={page:0,opened:false,used:false,other:false};
+    const squad=['Alex','Kim','Sam','Robin'];
+    const state={page:0,opened:false,used:false,other:false,slot:0};
     const button=(to,text,active=false)=>'<button type="button" data-winter="'+to+'" aria-pressed="'+active+'">'+text+'</button>';
     function paint(focus){
-      const {page,opened,used,other}=state;
+      const {page,opened,used,other,slot}=state;
+      const rang=[['Du',opened?2740:2340],['Alex',2890],['Kim',2670],['Sam',2520],['Robin',2380],['Charlie',2090]].sort((a,b)=>b[1]-a[1]);
+      const platz=rang.findIndex(r=>r[0]==='Du')+1;
+      const tabelle='<h3>Goldtabelle</h3><ol class="wrRank">'+rang.map(([name,gold],j)=>
+        '<li'+(name==='Du'?' class="wrMe"':'')+'><span>'+(j+1)+'</span><b>'+name+'</b><span>'+gold.toLocaleString('de-DE')+' Gold</span></li>').join('')+'</ol>'+button(opened?3:2,opened?'Zum Squad':'Zum Gold-Pack');
       const pack=opened?'<div class="wrPrize">'+emblem('trophy','Gold')+'<strong>+400</strong>Gold</div><p>Eine Sonderkarte für deinen Squad.</p>'+button(4,'Karte ansehen'):
         '<div class="wrPrize">'+emblem('box','Gold')+'<strong>Gold-Pack</strong>10,2 km · 47:10 min</div>'+button('open','Pack öffnen');
       const pages=[
-        '<div class="wrTop">'+emblem('flag','Gold')+'<small>28.12. bis 24.01. · Woche 2 von 4</small><strong>'+(opened?'2.740':'2.340')+'</strong>Gold</div><p>Gemeinsam zum Ziel</p><progress value="357" max="696" aria-label="357 von 696 Kilometern"></progress><p>357 von 696 km</p>'+button(1,opened?'Einheit ansehen':'Einheit eintragen'),
+        '<div class="wrTop">'+emblem('flag','Gold')+'<small>28.12. bis 24.01. · Woche 2 von 4</small><strong>'+(opened?'2.740':'2.340')+'</strong>Gold</div><p>Gemeinsam zum Ziel</p><progress value="357" max="696" aria-label="357 von 696 Kilometern"></progress><p>357 von 696 km</p>'+button(1,opened?'Einheit ansehen':'Einheit eintragen')+'<button type="button" class="wrPlace" data-winter="5">Platz '+platz+' von 6 · Tabelle ansehen</button>',
         '<h3>Deine Einheit</h3><div class="wrChoice">'+button('run','Lauf',!other)+button('other','Anderer Sport',other)+'</div>'+(other?'<p>Ab 30 Minuten zählt auch anderer Sport. Die Packstufe ist noch offen.</p>':'<div class="wrResult">'+emblem('shoe')+'<strong>10,2 km</strong><br>47:10 min · 4:37 min/km</div><p>In der Runde sind Aufzeichnung, Uhr, Laufband und Screenshot vorgesehen.</p>'+button(2,opened?'Ergebnis ansehen':'Zum Gold-Pack')),
         pack,
-        '<h3>Dein Squad</h3><div class="wrGrid">'+squad.map((name,i)=>'<div>'+emblem(i===0&&used?'rocket':['shoe','bolt','shield','flag'][i])+'<b>'+name+'</b><small>'+(i===0&&used?'Karte aktiv':'Platz '+(i+1))+'</small></div>').join('')+'</div><p>Vier Plätze. Du kannst eine gewonnene Karte im Squad einsetzen.</p>'+button(4,'Zu den Karten'),
-        '<h3>Sonderkarten · '+(opened?1:0)+'/11</h3><div class="wrCards">'+marks.map((m,i)=>'<span class="'+(!i&&opened?'wrWon':'')+'">'+emblem(!i&&opened?m:'lock')+'</span>').join('')+'</div>'+(opened?used?'<p>Die Karte ist auf Platz 1 aktiv.</p>'+button(3,'Squad ansehen'):button('use','Auf Platz 1 einsetzen'):button(2,'Zum Beispielpack'))
+        '<h3>Dein Squad</h3><p>'+(used?'Die Karte ist aktiv. Du kannst sie verschieben.':'Wähle einen Platz für deine Sonderkarte.')+'</p><div class="wrGrid">'+squad.map((name,i)=>'<button type="button" data-winter="slot'+i+'" aria-pressed="'+(slot===i)+'">'+emblem(i===slot&&used?'rocket':['shoe','bolt','shield','flag'][i])+'<b>'+name+'</b><small>'+(i===slot&&used?'Karte aktiv':'Platz '+(i+1))+'</small></button>').join('')+'</div>'+button(4,used?'Karten ansehen':'Karte für '+squad[slot]+' wählen'),
+        '<h3>Sonderkarten · '+(opened?1:0)+'/11</h3><div class="wrCards">'+marks.map((m,i)=>'<span class="'+(!i&&opened?'wrWon':'')+'">'+emblem(!i&&opened?m:'lock')+'</span>').join('')+'</div>'+(opened?used?'<p>Die Karte ist bei '+squad[slot]+' aktiv.</p>'+button(3,'Squad ansehen'):button('use','Bei '+squad[slot]+' einsetzen'):button(2,'Zum Beispielpack')),
+        tabelle
       ];
       host.innerHTML='<small>Vorschau · Beispieldaten</small><nav aria-label="Winterrunde">'+tabs.map((t,i)=>button(i,t,i===page)).join('')+'</nav><div class="wrStage" tabindex="-1" aria-live="polite">'+pages[page]+'</div><footer>Nur in dieser Vorschau. Keine Wertung.'+button('reset','Zurücksetzen')+'</footer>';
       if(focus)host.querySelector('.wrStage').focus({preventScroll:true});
@@ -1860,13 +1865,15 @@ const P696 = (() => {
     host.onclick=e=>{
       const b=e.target.closest('[data-winter]');if(!b||!host.contains(b))return;
       const v=b.dataset.winter;
-      if(v==='reset')Object.assign(state,{page:0,opened:false,used:false,other:false});
+      if(v==='reset')Object.assign(state,{page:0,opened:false,used:false,other:false,slot:0});
       else if(v==='open')state.opened=true;
       else if(v==='use'&&state.opened){state.used=true;state.page=3}
       else if(v==='other'||v==='run')state.other=v==='other';
-      else if(/^[0-4]$/.test(v))state.page=Number(v);
+      else if(/^slot[0-3]$/.test(v))state.slot=Number(v[4]);
+      else if(/^[0-5]$/.test(v))state.page=Number(v);
       else return;
       paint(true);
+      if(v.startsWith('slot'))host.querySelector('[data-winter="'+v+'"]').focus({preventScroll:true});
     };
     let start;
     host.onpointerdown=e=>{start=e.isPrimary&&e.pointerType==='touch'&&e.target.closest('.wrStage')&&!e.target.closest('button')?[e.clientX,e.clientY]:null};

@@ -1,3 +1,15 @@
+function spIdx(x){ const k=SV_PATCHES.findIndex(p=>p.id===x); return k<0?1e9:k; }
+spSeen=function(){
+  let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){}
+  const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
+  if(!d||!l)return d||l||'';
+  return spIdx(l)<spIdx(d)?l:d;
+};
+// Gerät weiß mehr als die Datenbank (Speichern ging mal nicht durch): nachtragen
+setTimeout(()=>{ try{ const l=localStorage.getItem('sv_patch')||''; const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
+  if(l&&spIdx(l)<1e9&&spIdx(l)<spIdx(d)){ if(SV_PREFS)SV_PREFS.patch_seen=l; SVB.sb.rpc('patch_gesehen',{p_id:l}).then(()=>{},()=>{}); } }catch(e){} },4000);
+
+function spPopZeit(){ let t=0; try{ t=+localStorage.getItem(SP_POP_KEY)||0; }catch(e){} return t; }
 let _spOffen=false;
 function spFertig(){ if(!_spOffen)return; _spOffen=false; spMark(); }
 { const _sp=spPopup; spPopup=function(force){

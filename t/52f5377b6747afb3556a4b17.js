@@ -1,3 +1,4 @@
+  {id:'0.99.137',v:'0.99.137',datum:'2026-11-23',titel:'Spieler im Studio eindeutig zuordnen',kurz:'Fotos und Rückennummern gehören zum ausgewählten Spieler.',punkte:[{ic:'i',t:'Spieler aus dem Kader wählen',d:'Die Vorbelegung nutzt vorhandene Kennungen. Gleiche oder ähnliche Namen reichen für ein Foto nicht aus. Im Editor kannst du einen Spieler ausdrücklich zuordnen. Eigene Nummern und bewusst leere Felder bleiben erhalten.',r:'team'},{ic:'i',t:'Bildstand vor dem Teilen prüfen',d:'Wechselt ein Porträt zu einem neutralen Kreis oder wird nachgeladen, braucht das Motiv eine neue Freigabe. Ergebnisvorlage, Texte und Bildausschnitte bleiben erhalten.',r:'team'}]},
   {id:'0.99.136',v:'0.99.136',datum:'2026-11-23',titel:'Geburtstage aus der Spielerpflege',kurz:'Das gepflegte Geburtsdatum gilt auch im Kalender und auf Heute.',punkte:[{ic:'i',t:'Dasselbe Datum an allen Stellen',d:'Ein in der Spielerpflege ergänztes oder korrigiertes Geburtsdatum wird auch für den Kalender verwendet. Nach dem Speichern lädt er die Termine neu. Das Alter zählt ab dem Geburtstag richtig.',r:'team'}]},
   {id:'0.99.135',v:'0.99.135',datum:'2026-11-23',titel:'Firmenlogos auf beiden Anzugärmeln',kurz:'Bereits vorbereitete Marken bleiben auch beim erneuten Einfärben sichtbar.',punkte:[{ic:'i',t:'Der Aufdruck bleibt erhalten',d:'Eng zugeschnittene Firmenlogos verschwinden auf der Trainingsanzug-Vorschau nicht mehr. Das gilt für den linken und rechten Ärmel sowie für vorbereitete schwarze und weiße Fassungen.',r:'team'},{ic:'i',t:'Leere Bilddateien werden erkannt',d:'Leere Logofassungen werden nicht mehr als fertige Bilder ausgegeben. Gespeicherte Originale und Platzbelegungen bleiben erhalten.',r:'team'}]},
   {id:'0.99.134',v:'0.99.134',datum:'2026-11-22',titel:'Torschützen und Flutlichtmotive zurück',kurz:'Die Ergebnisgrafik zeigt unsere Tore. Die Hintergrundgalerie ist wieder direkt beim Spiel.',punkte:[{ic:'i',t:'Ergebnis mit Wappen und Schützen',d:'Beide Wappen und die Vereinsnamen stehen größer am Spielstand. Darunter erscheinen unsere Torschützen mit Minuten. Mehrfachtore werden zusammengefasst. Fehlende Angaben kannst du ergänzen oder die Liste bewusst ausblenden.',r:'team'},{ic:'i',t:'Die Bildwahl ist wieder da',d:'Wähle aus 17 Vereinsmotiven, darunter Flutlicht und Netz bei Nacht, oder nutze ein eigenes Foto. Der Export verwendet die Originaldatei. Künstliche Leuchtränder und Weichzeichner entfallen.',r:'team'}]},
@@ -1484,15 +1485,3 @@ function spEntries(){
    - Push „Neue Version“ (Server, höchstens alle 7 Tage bei wirklich veralteter App): Tipp darauf öffnet direkt „Was ist neu“
    ===================================================================== */
 const SP_POP_KEY='sv_patch_pop', SP_POP_PAUSE=20*36e5;
-function spIdx(x){ const k=SV_PATCHES.findIndex(p=>p.id===x); return k<0?1e9:k; }
-spSeen=function(){
-  let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){}
-  const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
-  if(!d||!l)return d||l||'';
-  return spIdx(l)<spIdx(d)?l:d;
-};
-// Gerät weiß mehr als die Datenbank (Speichern ging mal nicht durch): nachtragen
-setTimeout(()=>{ try{ const l=localStorage.getItem('sv_patch')||''; const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
-  if(l&&spIdx(l)<1e9&&spIdx(l)<spIdx(d)){ if(SV_PREFS)SV_PREFS.patch_seen=l; SVB.sb.rpc('patch_gesehen',{p_id:l}).then(()=>{},()=>{}); } }catch(e){} },4000);
-
-function spPopZeit(){ let t=0; try{ t=+localStorage.getItem(SP_POP_KEY)||0; }catch(e){} return t; }
