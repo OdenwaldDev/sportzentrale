@@ -1,3 +1,9 @@
+  if(document.querySelector('#modal .sp-pop')){ _spOffen=true; try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){} }
+  return r; }; }
+// Wie auch immer das Fenster zugeht: gesehen
+{ const _co39=closeOverlay; closeOverlay=function(){ const war=!!document.querySelector('#modal .sp-pop, #modal .sp-hist'); const r=_co39.apply(this,arguments); if(war)spFertig(); return r; }; }
+{ const _sh39=spHistory; spHistory=function(){ const r=_sh39.apply(this,arguments); if(_spOffen)spFertig(); return r; }; }
+window.addEventListener('pagehide',()=>{ if(_spOffen){ try{ localStorage.setItem('sv_patch',SV_PATCH_LATEST); }catch(e){} spFertig(); } });
 
 /* ---------- Push „Neue Version“ öffnet direkt „Was ist neu“ ---------- */
 SVZ_ART.update=['📲','Update'];

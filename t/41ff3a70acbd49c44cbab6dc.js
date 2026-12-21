@@ -669,9 +669,16 @@ function svUseOpen(){ goTab('admin'); setTimeout(()=>{ const c=document.getEleme
     const r=_acc2.apply(this,arguments);
     const M=document.getElementById('modal'), app=M&&[...M.querySelectorAll('.editsec')].pop(); if(!app)return r;
     const sec=document.createElement('div'); sec.className='editsec';
-    sec.innerHTML=`<h4>Datenschutz &amp; Nutzung</h4><p class="note" style="margin:0">Du entscheidest, ob du deine aktive Zeit und die genutzten Bereiche für die Statistik freigibst. <span id="svMyUse"></span></p>`;
+    sec.innerHTML='<h4>Datenschutz &amp; Nutzung</h4>';
     app.after(sec);
-    SVB.sb.rpc('my_usage').then(({data})=>{ const s=document.getElementById('svMyUse'); if(s&&data)s.textContent=`Deine letzten 30 Tage: ${svMin(data.secs30)} in der App, ${data.ai30} Co-Trainer-Fragen.`; }).catch(()=>{});
+    if(SVU.jugend_spieler){
+      sec.insertAdjacentHTML('beforeend','<p class="note">Für Jugendkonten ist die freiwillige Nutzungsstatistik ausgeschaltet.</p><button type="button" class="btn ghost n2-ds">Datenschutzhinweise</button>');
+      sec.querySelector('.n2-ds').onclick=()=>{closeOverlay();setTimeout(n2Datenschutz,80)};
+      return r;
+    }
+    sec.insertAdjacentHTML('beforeend','<p class="note" id="svMyUse"></p>');
+    const owner=SVU.id;
+    SVB.sb.rpc('my_usage').then(({data})=>{ const s=sec.querySelector('#svMyUse'); if(sec.isConnected&&SVU.id===owner&&s&&data)s.textContent=`Deine letzten 30 Tage: ${svMin(data.secs30)} in der App, ${data.ai30} Co-Trainer-Fragen.`; }).catch(()=>{});
     return r; }; }
 
 /* ---------- Start ---------- */
