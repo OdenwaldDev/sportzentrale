@@ -177,21 +177,31 @@ async function kbLoad(force){
   KB.loadP=(async()=>{ do{ KB.nochmal=false; await kbLoadKern(); }while(KB.nochmal); KB.loading=false; KB.loadP=null; kbAfter(); })();
   return KB.loadP;
 }
+function kbGeldErlaubt(){return KB.ich?.darf===true}
 async function kbLoadKern(){
+  KB.ich=null;KB.kasseFehler=true;KB.pollFehler=true;
   try{
     const since=TRC.addDays(trToday(),-120);
     const [p,c,k,b]=await Promise.all([SVB.sb.from('polls').select('*').gte('datum',since).order('datum',{ascending:false}).limit(120),
       SVB.sb.from('kasse_cfg').select('*').eq('id',1).maybeSingle(), SVB.sb.from('kasse_katalog').select('*').order('sort').order('titel').limit(200),
       SVB.sb.from('kasse_buchungen').select('*').order('datum',{ascending:false}).order('created_at',{ascending:false}).limit(3000)]);
+    KB.pollFehler=!!p.error||!Array.isArray(p.data);
+    KB.kasseFehler=[c,k,b].some(r=>!!r.error)||!Array.isArray(k.data)||!Array.isArray(b.data);
     KB.polls=p.data||[]; KB.cfg=c.data||{}; KB.kat=k.data||[]; KB.buch=b.data||[];
-    try{ const r=await SVB.sb.rpc('kabine_bot_get'); KB.bot=r.data||null; }catch(e){ KB.bot=null; }
-    try{ const r=await SVB.sb.rpc('kabine_popup_get'); KB.popup=!r.error&&!!r.data; }catch(e){ KB.popup=false; }
-    try{ const r=await SVB.sb.rpc('kasse_ich'); KB.ich=(!r.error&&r.data)||{darf:true}; }catch(e){ KB.ich={darf:true}; }
-    try{ if(!KB.link)await kbLink(); }catch(e){}
-    const ids=KB.polls.map(x=>x.id); KB.votes=[];
-    if(ids.length){ const v=await SVB.sb.from('poll_votes').select('*').in('poll_id',ids).limit(5000); KB.votes=v.data||[]; }
+    const sicher=async fn=>{try{const r=await fn();return r&&!r.error?r.data:null}catch{return null}};
+    const ids=KB.polls.map(x=>x.id);
+    const [bot,popup,ich,votes]=await Promise.all([
+      sicher(()=>SVB.sb.rpc('kabine_bot_get')),sicher(()=>SVB.sb.rpc('kabine_popup_get')),
+      sicher(()=>SVB.sb.rpc('kasse_ich')),
+      ids.length?sicher(()=>SVB.sb.from('poll_votes').select('*').in('poll_id',ids).limit(5000)):[],
+      KB.link?null:sicher(()=>kbLink())
+    ]);
+    KB.bot=bot||null;KB.popup=!!popup;
+    KB.ich=typeof ich?.darf==='boolean'?ich:null;
+    KB.pollFehler=KB.pollFehler||!Array.isArray(votes);
+    KB.votes=Array.isArray(votes)?votes:[];
     KB.loaded=true;
-  }catch(e){ console.warn('Kabine',e); KB.loaded=true; }
+  }catch(e){ KB.ich=null;KB.kasseFehler=true;KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
 }
 function kbAfter(){ try{ if(document.querySelector('#panel-kabine.active'))kbRender(); }catch(e){ console.warn(e); } try{ kbHomeCard(); }catch(e){} try{ if(!document.querySelector('#panel-kabine.active')){ kbPopup(); kbKassePopup(); } }catch(e){ console.warn(e); } }
 async function kbLink(renew){ const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); KB.link=data; return data; }
@@ -220,7 +230,17 @@ function kbRender(){
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Die Kabine sehen Trainer, Kaderplanung und Vorstand.</div></div>'; return; }
   if(!KB.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Kabine …</div></div>'; kbLoad(); return; }
   const tabs=[['abst','Abstimmungen'],['kasse','Mannschaftskasse'],['kontakte','Kontakte'],['link','Automatik']];
-  const act=KB.view==='abst'?`<button class="btn" data-kb-new>${SVI('plus')} Abstimmung</button>`:KB.view==='kasse'?`<button class="btn" data-kb-strafe>${SVI('plus')} Strafe</button><button class="btn ghost" data-kb-buch>${SVI('plus')} Ein-/Ausgabe</button>`:'';
+  const kasse=KB.view==='kasse';
+  if((kasse&&(!KB.ich||KB.kasseFehler))||(KB.view==='abst'&&KB.pollFehler)){
+    P.innerHTML=`<div class="trtop"><div class="trtabs">${tabs.map(([k,t])=>`<button class="${KB.view===k?'on':''}" data-kbv="${k}">${t}</button>`).join('')}</div></div>
+      <section class="kb-retry"><h2>${kasse?'Mannschaftskasse':'Abstimmungen'}</h2><p role="status">${kasse?'Kassenstand oder Zugriffsrechte fehlen.':'Die Rückmeldungen sind unvollständig.'} Bitte lade die Daten neu.</p>
+      <button class="btn" type="button" id="kbRetry">Neu laden</button></section>`;
+    P.querySelectorAll('[data-kbv]').forEach(b=>b.onclick=()=>{KB.view=b.dataset.kbv;kbRender()});
+    const retry=P.querySelector('#kbRetry');
+    retry.onclick=async()=>{retry.disabled=true;retry.textContent='Wird geladen …';try{await kbLoad(true)}finally{if(retry.isConnected){retry.disabled=false;retry.textContent='Neu laden'}}};
+    return;
+  }
+  const act=KB.view==='abst'?`<button class="btn" data-kb-new>${SVI('plus')} Abstimmung</button>`:KB.view==='kasse'?`<button class="btn" data-kb-strafe>${SVI('plus')} Strafe</button>${kbGeldErlaubt()?`<button class="btn ghost" data-kb-buch>${SVI('plus')} Ein-/Ausgabe</button>`:''}`:'';
   P.innerHTML=`<div class="trtop"><div class="trtabs">${tabs.map(([k,t])=>`<button class="${KB.view===k?'on':''}" data-kbv="${k}">${t}</button>`).join('')}</div><div class="tract">${act}</div></div><div id="kbBody"></div>`;
   P.querySelectorAll('[data-kbv]').forEach(b=>b.onclick=()=>{ KB.view=b.dataset.kbv; kbRender(); });
   const nb=P.querySelector('[data-kb-new]'); if(nb)nb.onclick=()=>kbPollEditor(null);
@@ -564,7 +584,7 @@ function kbViewKasse(B){
   const S=kbSaldo(), BP=kbByPlayer(), V=kbVorschlaege(), cfg=KB.cfg||{};
   const stat=b=>({offen:['offen','mid'],gemeldet:['gemeldet','mid'],bezahlt:['bezahlt','ok'],erlassen:['erlassen','']}[b.status]);
   const list=KB.buch.filter(b=>KB.kf==='alle'||(KB.kf==='offen'?(b.status==='offen'||b.status==='gemeldet'):KB.kf==='bewegung'?(b.art==='einzahlung'||b.art==='ausgabe'):true)).slice(0,120);
-  const darf=!KB.ich||KB.ich.darf!==false;
+  const darf=kbGeldErlaubt();
   B.innerHTML=`<header class="orga-blick weg-kopf"><h2>Mannschaftskasse</h2><p>${kbTeamT()}</p></header><div class="kbstats"><div class="kbst kbflipw">${kbFlipHtml(S.konten,'kbFlip')}</div><div class="kbst"><span>Noch offen · ${kbTeamT()}</span><b class="mid">${kbEur(S.offen)}</b>${S.kaesten?`<small class="kbkst">+ ${kbKst(S.kaesten)}</small>`:''}</div>
       <div class="kbst"><span>Zu prüfen</span><b class="${S.gemeldet.length?'mid':''}">${S.gemeldet.length}</b></div><div class="kbst"><span>Gesamt · alle Konten</span><b class="${S.stand<0?'bad':''}">${kbEur(S.stand)}</b></div></div>
     ${darf?`<div class="btnrow kbmoney"><button class="btn ghost sm" id="kbAbg">${SVI('check')} Kontostand abgleichen</button><button class="btn ghost sm" id="kbBu2">${SVI('plus')} Zuzahlung · Gebühr · Umbuchung</button></div>`:''}
@@ -602,7 +622,7 @@ function kbPlayerDetail(pid){
   const draw=()=>{ const E=document.getElementById('kbPd'); if(!E)return; const L=KB.buch.filter(b=>b.player_id===pid), off=L.filter(b=>kbGeld(b)&&(b.status==='offen'||b.status==='gemeldet')), offK=L.filter(b=>kbIstKasten(b)&&(b.status==='offen'||b.status==='gemeldet'));
     E.innerHTML=`${L.map(b=>`<div class="kbb" data-bu="${b.id}"><b>${svEsc(b.titel)}</b><span>${TRC.fmt(b.datum)}${b.notiz?' · '+svEsc(b.notiz):''}</span><em>${kbWert(b)}</em><span class="trpill ${b.status==='bezahlt'?'ok':b.status==='erlassen'?'':'mid'}">${kbIstKasten(b)&&b.status==='bezahlt'?'erledigt':b.status}</span></div>`).join('')||'<div class="note">Keine Buchungen.</div>'}
       ${offK.length?`<div class="btnrow sbact"><span class="kbpaylbl">${kbKst(offK.reduce((a,b)=>a+ +b.betrag,0))} offen:</span><button class="btn sm" id="kbKOk">Kasten ist da</button></div>`:''}
-      <div class="btnrow sbact">${off.length&&(!KB.ich||KB.ich.darf!==false)?`<span class="kbpaylbl">Alles bezahlt (${kbEur(off.reduce((a,b)=>a+ +b.betrag,0))}):</span>${['bank','paypal','bar'].map(k=>`<button class="btn sm" data-pk="${k}">${KB_KONTO[k][0]} ${KB_KONTO[k][1]}</button>`).join('')}`:''}<button class="btn ghost" id="kbNew">${SVI('plus')} Strafe</button></div>`;
+      <div class="btnrow sbact">${off.length&&(kbGeldErlaubt())?`<span class="kbpaylbl">Alles bezahlt (${kbEur(off.reduce((a,b)=>a+ +b.betrag,0))}):</span>${['bank','paypal','bar'].map(k=>`<button class="btn sm" data-pk="${k}">${KB_KONTO[k][0]} ${KB_KONTO[k][1]}</button>`).join('')}`:''}<button class="btn ghost" id="kbNew">${SVI('plus')} Strafe</button></div>`;
     E.querySelectorAll('[data-bu]').forEach(b=>b.onclick=()=>kbBuchEdit(b.dataset.bu,()=>kbPlayerDetail(pid)));
     E.querySelectorAll('[data-pk]').forEach(x=>x.onclick=async()=>{ const {error}=await SVB.sb.rpc('kasse_bestaetigen',{p_ids:off.map(b=>b.id),p_ok:true,p_konto:x.dataset.pk}); if(error)return kToast('⚠️ '+error.message); await kbLoad(true); draw(); kToast('✓ Als bezahlt verbucht ('+KB_KONTO[x.dataset.pk][1]+')'); });
     document.getElementById('kbNew').onclick=()=>{ closeOverlay(); kbStrafeEditor([pid]); };

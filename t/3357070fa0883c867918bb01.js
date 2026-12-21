@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.507',v:'0.99.507',datum:'2026-12-21',titel:'Kabine und Einladungen',kurz:'Fehlende Rückmeldungen und Kassenstände kannst du jetzt neu laden.',punkte:[{r:'alle',t:'Beim Anlegen einer Abstimmung prüft die App zuerst die ausgewählten Kader.'}]},
   {id:'0.99.506',v:'0.99.506',datum:'2026-12-21',titel:'Orga im Detail',kurz:'Hallenfußball, Turniere und Teamabende erkennst du direkt am Symbol und am Bild.',punkte:[{r:'alle',t:'Im Studio stehen Präsentation und Mediathek direkt unter der Suche. Weitere Formate, Import und Personen findest du darunter.'}]},
   {id:'0.99.505',v:'0.99.505',datum:'2026-12-21',titel:'Gemeinsame Veranstaltungen',kurz:'Wähle die Erste, Zweite oder beide Teams direkt im Termin.',punkte:[{r:'alle',t:'Wähle vor dem Speichern, ob die Teams eine Push-Nachricht erhalten.'}]},
   {id:'0.99.504',v:'0.99.504',datum:'2026-12-21',titel:'Orga und Banden',kurz:'Leere Karten über den Terminen verschwinden.',punkte:[{r:'admin',t:'Die Banden für Falter und Kohl haben glatte Vektorkonturen in beiden Größen.'}]},
