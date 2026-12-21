@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.530',v:'0.99.530',datum:'2026-12-21',titel:'Anfeuern im Feed',kurz:'Wenn du jemanden anfeuerst, bleibst du beim Beitrag.',punkte:[{r:'alle',t:'Auch ältere Beiträge bleiben im Fitness-Feed und in der Laufchallenge geöffnet.'}]},
   {id:'0.99.529',v:'0.99.529',datum:'2026-12-21',titel:'Tagespuls aktualisieren',kurz:'Auf Android kannst du nach dem Synchronisieren der Uhr den Puls direkt neu abrufen.',punkte:[{r:'alle',t:'Auf Wunsch aktualisiert sich der heutige Tagespuls alle fünf Minuten, solange du ihn ansiehst. Die Messzeit zeigt, wie aktuell der Wert ist.'}]},
   {id:'0.99.528',v:'0.99.528',datum:'2026-12-21',titel:'Mein Verlauf',kurz:'Ab 18 kannst du Schlafdauer, Ruhepuls und Aktivenergie über mehrere Wochen vergleichen.',punkte:[{r:'alle',t:'Die Speicherung startet erst nach deiner Einwilligung. Unter „Mein Verlauf“ kannst du sie beenden und alle Tageswerte löschen.'}]},
   {id:'0.99.527',v:'0.99.527',datum:'2026-12-21',titel:'Puls mit Messzeit',kurz:'Unter Tagespuls kannst du den Durchschnitt und eine einzelne Messung unterscheiden.',punkte:[{r:'alle',t:'Die Messzeit erscheint mit der neuen Android-Version, wenn Health Connect einen aktuellen Wert liefert. Die Übertragung kann verzögert sein.'}]},
