@@ -1408,6 +1408,7 @@ function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
   const z=svzParse(h); if(!z)return false;
+  if(z.tab==='appwechsel')return s114Guide();
   const bereit=z.ids?svzKontoBereit:svzBereit;
   const t0=Date.now(); while(!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
   if(!bereit())return false;
@@ -1453,7 +1454,7 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
   const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); return false; }
 
 const SVZ_ART={scout_update:['⚽','Spieltag-Update'],scout_job:['🔎','KI-Auftrag'],radar:['📡','Radar'],training:['🧠','Co-Trainer'],kontakte:['📞','Kandidaten'],
@@ -1549,13 +1550,13 @@ async function svMeldungZeigen(ids){
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(); svZiel(t,'sw'); } });
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcZiel; if(typeof t==='string'&&/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(t)){ svzMerkzettel(); svZiel(t,'sw'); } });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')setTimeout(svzPruefen,150); });
 // Ziel per Adresse, während die App offen ist (z. B. Link): vor der Zurück-Logik abfangen, damit sie nicht als „Zurück“ zählt
 window.addEventListener('popstate',e=>{ if(e.state)return; const h=location.hash;   // nur fremde Adresswechsel, nicht die eigenen Verlaufseinträge
-  if(/^#(?:lifestyle$|(?:meldung|frage)=)/.test(h)){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svzPruefen(); }
+  if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svzPruefen(); }
   else if(/^#[a-z]+$/.test(h)&&document.getElementById('panel-'+h.slice(1))){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svZiel(h.slice(1),'adresse'); } });
-window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){} if(/^#(?:lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} svZiel(h,'adresse'); } });
+window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){} if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} svZiel(h,'adresse'); } });
 setTimeout(svzPruefen,50);
 
 /* =====================================================================

@@ -992,7 +992,7 @@ function pushHash(ziel){
      /^frage=[\da-f-]{36}(?::(?:ja|nein))?$/i.test(wert)||/^[a-z]+$/.test(wert))return '#'+wert;
   return '';
 }
-let pushBeimStart=!!pushHash(location.hash)&&!/^#[a-z]+$/.test(location.hash);
+let pushBeimStart=location.hash==="#appwechsel"||!!pushHash(location.hash)&&!/^#[a-z]+$/.test(location.hash);
 async function fitMerkziel(){
   try{
     if(!window.caches)return '';
