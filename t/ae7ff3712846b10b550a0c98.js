@@ -1,3 +1,9 @@
+function sv40VsPanel(){ let P=document.getElementById('panel-vorstand'); if(P)return P;
+  const ref=document.getElementById('panel-home')||document.querySelector('.panel'); if(!ref)return null;
+  P=document.createElement('section'); P.className='panel'; P.id='panel-vorstand'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
+function sv40VsRender(){ const P=sv40VsPanel(); if(!P)return; let B=P.querySelector('#vsBody'); if(!B){ P.innerHTML='<div id="vsBody"></div>'; B=P.querySelector('#vsBody'); }
+  try{ vrViewOrg(B); }catch(e){ console.warn('Vorstand & Ziele',e); B.innerHTML='<div class="card"><div class="empty">Vorstand & Ziele konnten nicht geladen werden.</div></div>'; } }
+if(typeof orgLoad==='function'){ const _ol40=orgLoad; orgLoad=async function(){ const r=await _ol40.apply(this,arguments); try{ if(svCurTab()==='vorstand')sv40VsRender(); }catch(e){} return r; }; }
 // Verein: der Reiter „Vorstand & Ziele“ wohnt jetzt in der Aufgabensteuerung
 if(typeof vrRender==='function'){ const _vr40=vrRender; vrRender=function(){ if(typeof VR!=='undefined'&&VR.view==='org'){ VR.view='allzeit'; setTimeout(()=>goTab('vorstand'),0); }
   const r=_vr40.apply(this,arguments); try{ document.querySelectorAll('#panel-verein [data-vrv="org"]').forEach(b=>b.remove()); }catch(e){} return r; }; }

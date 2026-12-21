@@ -270,11 +270,11 @@ MN_VIEWS.feste = function(B){
   const heute = kalHeute(), L = s81Feste(), komm = L.filter(i => (i.bis || i.d) >= heute), vorbei = L.filter(i => (i.bis || i.d) < heute).reverse().slice(0, 6);
   const zeile = i => { const a = KAL_EART[i.a] || ['📅', 'Termin'], p = s83Poll(i.id), z = p && s83Zahl(p), beide = (i.sicht || []).includes('team:h1') && (i.sicht || []).includes('team:h2');
     return `<button type="button" class="s81-ev" data-s83ev="${s83E(i.id)}"><span class="s81-d"><b>${s83E(TRC.fmt(i.d))}</b>${i.z ? `<small>${s83E(String(i.z).slice(0, 5))} Uhr</small>` : ''}</span>
-      <span class="s81-t"><b>${s83E(i.t || 'Veranstaltung')}</b><small>${a[0]} ${s83E(a[1])}${i.ort ? ' · ' + s83E(i.ort) : ''}${beide ? ' · beide Mannschaften' : ''}</small>
+      <span class="s81-t"><b>${s83E(i.t || 'Veranstaltung')}</b><small>${s83E(a[1])}${i.ort ? ' · ' + s83E(i.ort) : ''}${beide ? ' · beide Mannschaften' : ''}</small>
       ${z ? `<span class="s83-z"><i class="ok">${z.zu} zu</i><i class="bad">${z.ab} ab</i>${z.vllt ? `<i class="mid">${z.vllt} vielleicht</i>` : ''}<i>${z.offen} offen</i></span>` : ''}</span><i aria-hidden="true">›</i></button>`; };
-  B.innerHTML = `<div class="card s81-feste"><div class="adm-head"><div><h3 style="margin:0">Veranstaltungen der ${s83E(s83TeamT())}</h3><p class="note" style="margin:6px 0 0">Weihnachtsfeier, Abschlussfahrt, Saisonabschluss: alles außerhalb von Training und Spiel. Die Spieler sagen zu oder ab, wie beim Training.</p></div>
+  B.innerHTML = `<div class="card s81-feste s83-uebersicht"><div class="s83-kopf"><small>${s83E(s83TeamT())}</small><h3>Veranstaltungen</h3>
       ${s81DarfAnlegen() ? `<button type="button" class="btn" id="s81neu">${SVI('plus')} Veranstaltung anlegen</button>` : ''}</div>
-    ${!KAL.loaded ? (KAL.err && !S83.kalP ? '<div class="empty">Die Termine konnten nicht geladen werden. Prüf die Verbindung und öffne den Reiter noch mal.</div>' : '<div class="note">Lade …</div>') : komm.length ? `<div class="s81-l">${komm.map(zeile).join('')}</div>` : `<div class="empty">Noch nichts geplant.${s81DarfAnlegen() ? ' Leg die erste Veranstaltung an, zum Beispiel die Weihnachtsfeier.' : ''}</div>`}
+    ${!KAL.loaded ? (KAL.err && !S83.kalP ? '<div class="empty">Die Termine konnten nicht geladen werden. Prüf die Verbindung und öffne den Reiter noch mal.</div>' : '<div class="note">Lade …</div>') : komm.length ? `<div class="s81-l">${komm.map(zeile).join('')}</div>` : `<div class="empty">Noch nichts geplant.</div>`}
     ${vorbei.length ? `<h4 class="s81-h">Vorbei</h4><div class="s81-l vorbei">${vorbei.map(zeile).join('')}</div>` : ''}</div>
     <div class="card" id="s83Stat"></div>`;
   B.querySelectorAll('[data-s83ev]').forEach(b => b.onclick = () => s83Detail(b.dataset.s83ev));
@@ -307,7 +307,7 @@ function s83Detail(id){
   const $ = s => document.querySelector('#modal ' + s);
   const zu = $('#s83Zu'); if(zu) zu.onclick = () => kbPollDetail(p.id);
   const sh = $('#s83Sh'); if(sh) sh.onclick = () => kbShare(p);
-  const st = $('#s83Start'); if(st) st.onclick = async () => { st.disabled = true; const ok = await s83PollsAnlegen(i, teams.length ? teams : [s83Team()], null); if(ok){ await kbLoad(true); s83Detail(i.id); } else st.disabled = false; };
+  const st = $('#s83Start'); if(st) st.onclick = () => s83Form(i,true);
   const ed = $('#s83Ed'); if(ed) ed.onclick = () => s83Form(i);
   const del = $('#s83Del'); if(del) del.onclick = async () => {
     if(del.dataset.sure !== '1'){ del.dataset.sure = '1'; del.textContent = 'Wirklich löschen? Auch alle Zu- und Absagen'; del.classList.add('sure'); return; }
@@ -315,38 +315,75 @@ function s83Detail(id){
     closeOverlay(); kToast('Veranstaltung gelöscht'); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
-async function s83PollsAnlegen(i, teams, frist){
+async function s83PollsAnlegen(i, teams, frist, push){
   for(const t of teams){
     if(s83Poll(i.id, t)) continue;
     const K = s83Kader(t).slice(0, 80);
     const row = { titel:String(i.t || 'Veranstaltung').slice(0, 120), art:'event', datum:i.d, zeit:i.z ? String(i.z).slice(0, 5) : null, ort:i.ort || null, notiz:i.info ? String(i.info).slice(0, 500) : null,
-      frist:frist || null, teilnehmer:K.map(p => ({ id:p.id, name:p.name })), team:t, event_id:i.id };
+      frist:frist || null, teilnehmer:K.map(p => ({ id:p.id, name:p.name })), team:t, event_id:i.id, termin_push:push };
     const { error } = await SVB.sb.from('polls').insert(row); if(error && error.code !== '23505'){ kToast('⚠️ ' + svFehlerText(error)); return false; }
   }
   return true;
 }
-function s83Form(i){
+function s83Form(i,abfrage=false){
   const heute = kalHeute(), teams0 = i ? ['1', '2'].filter(t => (i.sicht || []).includes('team:' + s83Hx(t))) : [s83Team()];
-  const st = { teams:new Set(teams0.length ? teams0 : [s83Team()]), rsvp:i ? !!(s83Poll(i.id, '1') || s83Poll(i.id, '2')) : true };
+  const st = { teams:new Set(teams0.length ? teams0 : [s83Team()]), rsvp:abfrage || (i ? !!(s83Poll(i.id, '1') || s83Poll(i.id, '2')) : true) };
   const arten = ['weihnachten', 'saisonfeier', 'mannschaft', 'turnier', 'arbeitseinsatz', 'sonstiges'].filter(k => KAL_EART[k]);
-  svModal(`<div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('cal')}</div><div><h2 style="margin:0">${i ? 'Veranstaltung ändern' : 'Neue Veranstaltung'}</h2><div class="msub">Erscheint bei den gewählten Mannschaften und im Kalender</div></div></div>
+  const erlaubt=t=>!!KAL.flags?.bearbeiten||(KAL.flags?.teams||[]).includes(s83Hx(t));
+  svModal(`<div class="mhead s83-kopf"><small>Mannschaft</small><h2>${i ? 'Veranstaltung ändern' : 'Neue Veranstaltung'}</h2></div>
     <form id="s83F" class="kbform" autocomplete="off">
-      <div class="field kbwide"><label for="s83T">Titel</label><input id="s83T" maxlength="120" required placeholder="zum Beispiel Weihnachtsfeier" value="${s83E(i ? i.t : '')}"></div>
+      <div class="kbwide s83-wahl"><div class="s83-teams" role="group" aria-label="Mannschaften">
+        ${[['1','Erste'],['2','Zweite'],['12','Beide']].map(([t,name])=>`<button type="button" data-s83t="${t}" aria-pressed="false" disabled>${name}</button>`).join('')}
+      </div><small role="status" id="s83Hinweis"></small></div>
+      <div class="field kbwide"><label for="s83T">Titel</label><input id="s83T" maxlength="120" required placeholder="z. B. Hallentraining" value="${s83E(i ? i.t : '')}"></div>
       <div class="field"><label for="s83A">Art</label><select id="s83A">${arten.map(k => `<option value="${k}"${(i ? i.a : 'mannschaft') === k ? ' selected' : ''}>${s83E(KAL_EART[k][1])}</option>`).join('')}</select></div>
       <div class="field"><label for="s83D">Datum</label><input id="s83D" type="date" required value="${s83E(i ? i.d : heute)}"></div>
-      <div class="field"><label for="s83B">Bis (mehrtägig, optional)</label><input id="s83B" type="date" value="${s83E(i && i.bis ? i.bis : '')}"></div>
+      <div class="field"><label for="s83B">Enddatum (optional)</label><input id="s83B" type="date" value="${s83E(i && i.bis ? i.bis : '')}"></div>
       <div class="field"><label for="s83Z">Uhrzeit</label><input id="s83Z" type="time" value="${s83E(i && i.z ? String(i.z).slice(0, 5) : '')}"></div>
       <div class="field kbwide"><label for="s83O">Ort</label><input id="s83O" maxlength="120" value="${s83E(i && i.ort ? i.ort : '')}"></div>
       <div class="field kbwide"><label for="s83I">Beschreibung (optional)</label><input id="s83I" maxlength="500" value="${s83E(i && i.info ? i.info : '')}"></div>
-      <div class="field kbwide"><label>Für welche Mannschaft?</label><div class="s83-teams" role="group" aria-label="Mannschaften">${['1', '2'].map(t => `<button type="button" class="pchip${st.teams.has(t) ? ' on' : ''}" data-s83t="${t}" aria-pressed="${st.teams.has(t)}">${s83TeamT(t)}</button>`).join('')}</div></div>
-      <label class="s83-chk kbwide"><input type="checkbox" id="s83R"${st.rsvp ? ' checked' : ''}> Zu- und Absagen abfragen, wie beim Training</label>
+      <label class="s83-chk kbwide"><input type="checkbox" id="s83R"${st.rsvp ? ' checked' : ''}> Zu- und Absagen abfragen</label>
       <div class="field" id="s83Ff"${st.rsvp ? '' : ' hidden'}><label for="s83Fr">Antworten bis (optional)</label><input id="s83Fr" type="datetime-local"></div>
+      <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo" checked></label>
+      <div class="kbwide" id="s83Sicher" role="status" hidden>Auch bisher stille Einladungen können jetzt verschickt werden. Zum Speichern ohne Nachricht schalte Push aus.</div>
       <div class="btnrow sbact kbwide"><button class="btn" type="submit">${i ? 'Speichern' : 'Anlegen'}</button><button class="btn ghost" type="button" id="s83X">Abbrechen</button></div>
     </form>`);
   const F = document.getElementById('s83F'), $ = s => F.querySelector(s);
-  F.querySelectorAll('[data-s83t]').forEach(b => b.onclick = () => { const t = b.dataset.s83t; if(st.teams.has(t)){ if(st.teams.size === 1) return kToast('Mindestens eine Mannschaft'); st.teams.delete(t); } else st.teams.add(t);
-    b.classList.toggle('on', st.teams.has(t)); b.setAttribute('aria-pressed', st.teams.has(t)); });
-  $('#s83R').onchange = () => { $('#s83Ff').hidden = !$('#s83R').checked; };
+  let extra=false,prueft=erlaubt('1')&&!erlaubt('2'),fehlerRecht=false;
+  const darf=t=>t==='12'?(erlaubt('1')&&erlaubt('2'))||extra:erlaubt(t);
+  const wahl=()=>[...st.teams].sort().join('');
+  function anzeigen(){
+    const t=wahl();
+    for(const b of F.querySelectorAll('[data-s83t]')){
+      b.disabled=!darf(b.dataset.s83t);
+      b.setAttribute('aria-pressed',String(t===b.dataset.s83t));
+    }
+    $('#s83PushInfo').textContent=!$('#s83Push').checked?'Nur in der App anzeigen.':$('#s83R').checked?'Einmal pro Einladung mit Zu- und Absage.':'Terminhinweis ohne Rückfrage.';
+    const ok=darf(t);
+    const hinweis=$('#s83Hinweis');
+    hinweis.textContent=prueft?'Teamrechte werden geprüft …':fehlerRecht?'Zugriff für beide Teams konnte nicht geprüft werden.':
+      !ok?'Für diese Auswahl fehlt dir die Berechtigung.':t==='12'?($('#s83R').checked?'Ein Termin, getrennte Rückmeldungen pro Team.':'Der Termin erscheint bei beiden Mannschaften.'):
+      extra?'Für die Zweite wähle „Beide“.':!darf('12')?'Du kannst nur für die '+(t==='1'?'Erste':'Zweite')+' planen.':'Nur die '+(t==='1'?'Erste':'Zweite')+' sieht den Termin.';
+    const submit=F.querySelector('[type=submit]');
+    submit.disabled=!ok||F.dataset.speichert==='1';
+    submit.textContent=i?'Änderungen speichern':t==='12'?'Für beide anlegen':'Termin anlegen';
+  }
+  F.querySelectorAll('[data-s83t]').forEach(b=>b.onclick=()=>{
+    if(!darf(b.dataset.s83t))return;
+    st.teams=new Set(b.dataset.s83t);anzeigen();
+  });
+  anzeigen();
+  if(prueft)(async()=>{
+    try{
+      const r=await SVB.sb.rpc('termin_beide_teams',{p_id:i?.id||null});
+      extra=!r.error&&r.data===true;fehlerRecht=!!r.error;
+    }catch{fehlerRecht=true;}
+    prueft=false;if(F.isConnected)anzeigen();
+  })();
+  F.addEventListener('input',()=>{ $('#s83Sicher').hidden=true;anzeigen(); });
+  F.addEventListener('click',ev=>{if(ev.target.closest('[data-s83t]')){ $('#s83Sicher').hidden=true;anzeigen(); }});
+  $('#s83Push').onchange=anzeigen;
+  $('#s83R').onchange = () => { $('#s83Ff').hidden = !$('#s83R').checked; anzeigen(); };
   $('#s83X').onclick = () => closeOverlay();
   F.onsubmit = async ev => { ev.preventDefault(); const b = F.querySelector('button[type=submit]'); if(b.disabled) return;
     const v = s => $(s).value.trim(), d = v('#s83D'), bis = v('#s83B'), teams = [...st.teams].sort();
@@ -355,24 +392,54 @@ function s83Form(i){
     const andere = i ? (i.sicht || []).filter(s => s !== 'team:h1' && s !== 'team:h2') : [];
     const p = { id:i ? i.id : null, titel:v('#s83T'), art:v('#s83A'), datum:d, ende:bis && bis > d ? bis : '', zeit:v('#s83Z'), ort:v('#s83O'), info:v('#s83I'),
       sicht:[...andere, ...teams.map(t => 'team:' + s83Hx(t))], oeffentlich:i ? !!i.pub : false };
-    b.disabled = true;
-    const { data:eid, error } = await SVB.sb.rpc('termin_speichern', { p }); if(error){ b.disabled = false; return kToast(svFehlerText(error)); }
+    if(!darf(wahl()))return;
+    if(i&&$('#s83Push').checked&&$('#s83Sicher').hidden){
+      $('#s83Sicher').hidden=false;
+      b.textContent='Mit Push speichern';
+      b.focus();
+      return;
+    }
+    if(i)for(const t of ['1','2']){
+      const q=s83Poll(i.id,t);
+      if(q&&(!st.teams.has(t)||!$('#s83R').checked)&&kbVotes(q).length&&
+        !confirm('Die Rückmeldungen der '+s83TeamT(t)+' werden gelöscht. Fortfahren?'))return;
+    }
+    const push=$('#s83Push').checked;
+    F.dataset.speichert='1';F.inert=true;b.disabled=true;
+    let eid;
+    try{
+      const result=await SVB.sb.rpc('termin_speichern',{p});
+      if(result.error)throw result.error;
+      eid=result.data;
+    }catch(error){
+      F.inert=false;delete F.dataset.speichert;anzeigen();
+      $('#s83Hinweis').textContent=error?.code==='42501'?'Du hast für diese Auswahl kein Terminrecht.':svFehlerText(error);
+      return;
+    }
     const ev2 = { id:eid || (i && i.id), t:p.titel, d, z:p.zeit, ort:p.ort, info:p.info }, rsvp = $('#s83R').checked, fr = v('#s83Fr'), frist = fr ? new Date(fr).toISOString() : null;
     let fehler = null; const pruef = r => { if(r && r.error && !fehler) fehler = r.error; };
     try{
       if(i){ // Abstimmungen am Termin mitziehen; wegfallende Mannschaft oder abgeschaltete Zusagen nur nach Rückfrage löschen
         for(const t of ['1', '2']){ const q = s83Poll(i.id, t); if(!q) continue;
-          if(!st.teams.has(t) || !rsvp){ const n = kbVotes(q).length;
-            if(!n || confirm(`${s83TeamT(t)}: ${n} Zu- und Absage${n === 1 ? '' : 'n'} ${!rsvp ? 'werden gelöscht, weil keine Zusagen mehr abgefragt werden' : 'werden gelöscht, weil die Mannschaft nicht mehr dabei ist'}. Weiter?`)) pruef(await SVB.sb.from('polls').delete().eq('id', q.id));
+          if(!st.teams.has(t) || !rsvp){
+            pruef(await SVB.sb.from('polls').delete().eq('id', q.id));
             continue; }
-          const patch = { titel:ev2.t.slice(0, 120), datum:d, zeit:ev2.z || null, ort:ev2.ort || null, notiz:ev2.info ? ev2.info.slice(0, 500) : null }; if(frist) patch.frist = frist;
+          const patch = { termin_push:push, titel:ev2.t.slice(0, 120), datum:d, zeit:ev2.z || null, ort:ev2.ort || null, notiz:ev2.info ? ev2.info.slice(0, 500) : null }; if(frist) patch.frist = frist;
           pruef(await SVB.sb.from('polls').update(patch).eq('id', q.id)); } }
-      if(rsvp && ev2.id && !await s83PollsAnlegen(ev2, teams, frist)) fehler = fehler || { message:'Zu- und Absagen konnten nicht angelegt werden' };
+      if(rsvp && ev2.id && !await s83PollsAnlegen(ev2, teams, frist, push)) fehler = fehler || { message:'Zu- und Absagen konnten nicht angelegt werden' };
     }catch(e){ fehler = fehler || e; }
     if(fehler){ closeOverlay(); kToast('Termin gespeichert, aber die Zu- und Absagen nicht: ' + svFehlerText(fehler)); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); return; }
-    closeOverlay(); kToast(i ? '✓ Gespeichert' : '✓ Veranstaltung angelegt' + (rsvp ? ': jetzt in die Gruppe teilen' : ''));
+    let meldung=i?'Änderungen gespeichert':'Veranstaltung angelegt';
+    if(push&&!rsvp){
+      try{
+        const r=await SVB.sb.rpc('termin_hinweis',{p_id:ev2.id});
+        if(r.error)throw r.error;
+        meldung+=r.data?' · Push vorgemerkt':' · Keine neuen Empfänger';
+      }catch{meldung+=' · Push konnte nicht vorgemerkt werden';}
+    }
+    closeOverlay(); kToast(meldung);
     await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
-  setTimeout(() => { const t = $('#s83T'); if(t && !t.value) t.focus(); }, 60);
+
 }
 // Zu- und Absagen einer Veranstaltung: ohne „Anwesenheit vorbereiten“ (das gibt es nur für Training und Spiel)
 { const _pd83 = kbPollDetail; kbPollDetail = function(id){ const r = _pd83.apply(this, arguments);
@@ -457,7 +524,7 @@ if(typeof svmAbwSeg === 'function'){ const _as83 = svmAbwSeg; svmAbwSeg = functi
   try{ if(document.getElementById('s83Seg') || (typeof V1NAV === 'undefined' || V1NAV.an)){ const b = B.querySelector('.svm-aseg [data-aseg]'); if(b && /Abwesenheiten/.test(b.textContent)) b.textContent = 'Liste'; } }catch(e){}
   return r; }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm83css'; s.textContent="/* Beta 0.86 · Mannschaft: Veranstaltungen, Beteiligung, Verfügbarkeit, Kasse je Mannschaft */\n/* Abstand zwischen Anlege-Leiste und Karten in der Übersicht */\n#panel-training[data-v50=\"uebersicht\"] .trtop{margin-bottom:14px;}\n/* In Veranstaltungen, Verfügbarkeit, Organisation und Beteiligung gibt es nichts anzulegen */\n#panel-training[data-v50=\"feste\"] .tract,#panel-training[data-v50=\"verf\"] .tract,#panel-training[data-v50=\"orga\"] .tract,#panel-training[data-v50=\"betl\"] .tract,\n#panel-training[data-v50=\"injuries\"] .tract,#panel-training[data-v50=\"urlaub\"] .tract{display:none;}\n#s83Seg{margin:0 0 12px;}\n#s83Seg .k1-leiste{margin:0;}\n.f1-vk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}\n.f1-vk .trh{margin:0;}\n.f1-vk .btnrow{margin:0;}\n.f1-vk .btn,.f1-grid .btn.sm{min-height:44px;}\n\n/* Veranstaltungen */\n.s83-z{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;}\n.s83-z i{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,196,.14);color:var(--ink2);}\n.s83-z i.ok{background:rgba(34,197,94,.14);color:var(--ink);} .s83-z i.bad{background:rgba(240,82,82,.14);color:var(--ink);} .s83-z i.mid{background:rgba(234,179,8,.16);color:var(--ink);}\n.s83-zk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0;}\n.s83-zk>div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center;}\n.s83-zk b{display:block;font-size:22px;font-weight:800;} .s83-zk span{font-size:12px;color:var(--ink2);}\n.s83-info{margin:10px 0 0;white-space:pre-wrap;}\n.s83-teams{display:flex;flex-wrap:wrap;gap:8px;}\n.s83-teams .pchip{min-height:44px;}\n.s83-chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;}\n.s83-chk input{width:20px;height:20px;}\n.s83-del{color:#dc2626;}\n.s83-del.sure{outline:3px solid #f59e0b;outline-offset:2px;}\n\n/* Tabellen (Statistik, Beteiligung) */\n.s83-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;}\n.s83-t{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;}\n.s83-t th{text-align:left;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}\n.s83-t td{padding:9px 10px;border-bottom:1px solid var(--line2,var(--line));white-space:nowrap;}\n.s83-t td:first-child{font-weight:650;white-space:normal;min-width:140px;}\n.s83-t small{color:var(--ink2);margin-left:4px;}\n\n/* Kasse je Mannschaft */\n.kbkst{display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--ink2);}\n.kbkatg{margin:12px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);}\n.kbkat .kbkatg:first-child{margin-top:4px;}\n.kbkat>.kbkatg{display:block;border-top:0;padding:0;}\n.kbkatc{margin-bottom:8px;} .kbkatc>small{display:block;font-weight:700;color:var(--ink2);margin-bottom:4px;}\n.kbmin{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);}\n.kbmin input{width:64px;min-height:44px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface3);color:var(--ink);font:inherit;}\n.kbkrow.kbk2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 80px 92px 110px auto auto;}\n.kbkrow select{padding:9px 8px;border-radius:10px;background:var(--surface3);border:1px solid var(--line);color:var(--ink);font:inherit;min-width:0;}\n.kbpm{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ink2);white-space:nowrap;}\n.kbpm input{width:64px;}\n@media (max-width:760px){\n  .kbkrow.kbk2{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:12px;}\n  .kbkrow.kbk2>input:first-child{grid-column:1/-1;}\n  .s83-zk{grid-template-columns:repeat(2,minmax(0,1fr));}\n}\n/* Tipp-Ziele und Hinweise (0.86 Prüfer) */\n.s83-kt{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;}\n.s83-kt .k1-seg button{min-height:44px;padding:0 16px;}\n.kbkrow .lnk[data-del]{min-width:44px;min-height:44px;display:inline-grid;place-items:center;font-size:16px;}\n.kbkrow .kbchk{min-height:44px;display:inline-flex;align-items:center;gap:6px;}\n.s83-warn{color:var(--ink);background:rgba(234,179,8,.16);border-radius:10px;padding:8px 12px;}\n\n/* Beta 0.99.20 · Strafenkatalog: Reihenfolge je Kategorie mit Pfeilen */\n.kbkrow.kbk2.kbmvr{grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr) 80px 92px 110px auto auto;}\n.kbmv{display:inline-flex;gap:2px;}\n.kbmv .lnk{min-width:44px;min-height:44px;display:inline-grid;place-items:center;font-size:18px;line-height:1;border-radius:10px;text-decoration:none;}\n.kbmv .lnk:disabled{opacity:.25;cursor:default;}\n.kbmv .lnk:not(:disabled):hover{background:rgba(148,163,196,.14);}\n.kbkrow.kbmv-neu{animation:kbmvNeu .9s ease-out;}\n@keyframes kbmvNeu{from{background:rgba(47,107,255,.18);}to{background:transparent;}}\n@media (prefers-reduced-motion:reduce){.kbkrow.kbmv-neu{animation:none;}}\n@media (max-width:760px){\n  /* Handy: Bezeichnung oben, Pfeile unten zwischen „aktiv“ und Löschen, damit keine Zeile dazukommt */\n  .kbkrow.kbk2.kbmvr{grid-template-columns:repeat(4,minmax(0,1fr));}\n  .kbkrow.kbk2.kbmvr>input[data-f=titel]{grid-column:1/-1;}\n  .kbkrow.kbk2.kbmvr>select,.kbkrow.kbk2.kbmvr>input[data-f=betrag],.kbkrow.kbk2.kbmvr>.kbpm{grid-column:span 2;}\n  .kbkrow.kbk2.kbmvr>.kbmv{grid-column:span 2;order:1;justify-content:center;}\n  .kbkrow.kbk2.kbmvr>[data-del]{order:2;justify-self:end;}\n}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm83css'; s.textContent="/* Beta 0.86 · Mannschaft: Veranstaltungen, Beteiligung, Verfügbarkeit, Kasse je Mannschaft */\n/* Abstand zwischen Anlege-Leiste und Karten in der Übersicht */\n#panel-training[data-v50=\"uebersicht\"] .trtop{margin-bottom:14px;}\n/* In Veranstaltungen, Verfügbarkeit, Organisation und Beteiligung gibt es nichts anzulegen */\n#panel-training[data-v50=\"feste\"] .tract,#panel-training[data-v50=\"verf\"] .tract,#panel-training[data-v50=\"orga\"] .tract,#panel-training[data-v50=\"betl\"] .tract,\n#panel-training[data-v50=\"injuries\"] .tract,#panel-training[data-v50=\"urlaub\"] .tract{display:none;}\n#s83Seg{margin:0 0 12px;}\n#s83Seg .k1-leiste{margin:0;}\n.f1-vk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}\n.f1-vk .trh{margin:0;}\n.f1-vk .btnrow{margin:0;}\n.f1-vk .btn,.f1-grid .btn.sm{min-height:44px;}\n\n/* Veranstaltungen */\n.s83-z{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;}\n.s83-z i{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,196,.14);color:var(--ink2);}\n.s83-z i.ok{background:rgba(34,197,94,.14);color:var(--ink);} .s83-z i.bad{background:rgba(240,82,82,.14);color:var(--ink);} .s83-z i.mid{background:rgba(234,179,8,.16);color:var(--ink);}\n.s83-zk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0;}\n.s83-zk>div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center;}\n.s83-zk b{display:block;font-size:22px;font-weight:800;} .s83-zk span{font-size:12px;color:var(--ink2);}\n.s83-info{margin:10px 0 0;white-space:pre-wrap;}\n.s83-teams{display:flex;flex-wrap:wrap;gap:8px;}\n.s83-teams .pchip{min-height:44px;}\n.s83-chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;}\n.s83-chk input{width:20px;height:20px;}\n.s83-del{color:#dc2626;}\n.s83-del.sure{outline:3px solid #f59e0b;outline-offset:2px;}\n\n/* Tabellen (Statistik, Beteiligung) */\n.s83-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;}\n.s83-t{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;}\n.s83-t th{text-align:left;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}\n.s83-t td{padding:9px 10px;border-bottom:1px solid var(--line2,var(--line));white-space:nowrap;}\n.s83-t td:first-child{font-weight:650;white-space:normal;min-width:140px;}\n.s83-t small{color:var(--ink2);margin-left:4px;}\n\n/* Kasse je Mannschaft */\n.kbkst{display:block;margin-top:2px;font-size:13px;font-weight:700;color:var(--ink2);}\n.kbkatg{margin:12px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);}\n.kbkat .kbkatg:first-child{margin-top:4px;}\n.kbkat>.kbkatg{display:block;border-top:0;padding:0;}\n.kbkatc{margin-bottom:8px;} .kbkatc>small{display:block;font-weight:700;color:var(--ink2);margin-bottom:4px;}\n.kbmin{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);}\n.kbmin input{width:64px;min-height:44px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface3);color:var(--ink);font:inherit;}\n.kbkrow.kbk2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 80px 92px 110px auto auto;}\n.kbkrow select{padding:9px 8px;border-radius:10px;background:var(--surface3);border:1px solid var(--line);color:var(--ink);font:inherit;min-width:0;}\n.kbpm{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ink2);white-space:nowrap;}\n.kbpm input{width:64px;}\n@media (max-width:760px){\n  .kbkrow.kbk2{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:12px;}\n  .kbkrow.kbk2>input:first-child{grid-column:1/-1;}\n  .s83-zk{grid-template-columns:repeat(2,minmax(0,1fr));}\n}\n/* Tipp-Ziele und Hinweise (0.86 Prüfer) */\n.s83-kt{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;}\n.s83-kt .k1-seg button{min-height:44px;padding:0 16px;}\n.kbkrow .lnk[data-del]{min-width:44px;min-height:44px;display:inline-grid;place-items:center;font-size:16px;}\n.kbkrow .kbchk{min-height:44px;display:inline-flex;align-items:center;gap:6px;}\n.s83-warn{color:var(--ink);background:rgba(234,179,8,.16);border-radius:10px;padding:8px 12px;}\n\n/* Beta 0.99.20 · Strafenkatalog: Reihenfolge je Kategorie mit Pfeilen */\n.kbkrow.kbk2.kbmvr{grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr) 80px 92px 110px auto auto;}\n.kbmv{display:inline-flex;gap:2px;}\n.kbmv .lnk{min-width:44px;min-height:44px;display:inline-grid;place-items:center;font-size:18px;line-height:1;border-radius:10px;text-decoration:none;}\n.kbmv .lnk:disabled{opacity:.25;cursor:default;}\n.kbmv .lnk:not(:disabled):hover{background:rgba(148,163,196,.14);}\n.kbkrow.kbmv-neu{animation:kbmvNeu .9s ease-out;}\n@keyframes kbmvNeu{from{background:rgba(47,107,255,.18);}to{background:transparent;}}\n@media (prefers-reduced-motion:reduce){.kbkrow.kbmv-neu{animation:none;}}\n@media (max-width:760px){\n  /* Handy: Bezeichnung oben, Pfeile unten zwischen „aktiv“ und Löschen, damit keine Zeile dazukommt */\n  .kbkrow.kbk2.kbmvr{grid-template-columns:repeat(4,minmax(0,1fr));}\n  .kbkrow.kbk2.kbmvr>input[data-f=titel]{grid-column:1/-1;}\n  .kbkrow.kbk2.kbmvr>select,.kbkrow.kbk2.kbmvr>input[data-f=betrag],.kbkrow.kbk2.kbmvr>.kbpm{grid-column:span 2;}\n  .kbkrow.kbk2.kbmvr>.kbmv{grid-column:span 2;order:1;justify-content:center;}\n  .kbkrow.kbk2.kbmvr>[data-del]{order:2;justify-self:end;}\n}\n\n/* Gemeinsame Seniorentermine */\n#modal:has(#s83F),.s83-uebersicht{background:#141a1a!important;color:#f6faf8!important}\n.s83-kopf{background:linear-gradient(90deg,#0b1414f5,#0b1414ad 60%,#0b141433),url('partner/ressort-events.webp') center 46%/cover;border-radius:20px;padding:22px 18px;color:white;display:grid;justify-items:start;gap:8px;margin-bottom:15px}\n.s83-kopf small{font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#c5e1b8}\n.s83-kopf :is(h2,h3){font-size:clamp(21px,5.6vw,29px);line-height:1.12;letter-spacing:-.035em;color:white!important;margin:0;text-wrap:balance}\n#s83F{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;color:#eff5f2}\n#s83F .kbwide,#s83F #s83Ff{grid-column:1/-1}\n#s83F .field{min-width:0;margin:0}\n#s83F label{color:#c6d1cd;font-size:14px}\n#s83F :is(input:not([type=checkbox]),select),#s83F .s83-teams{background:#242d2d!important;color:#fafcfb!important;border:0!important;box-shadow:none!important;border-radius:14px;min-height:48px;min-width:0;max-width:100%;width:100%;box-sizing:border-box;font:500 16px/1.3 system-ui;color-scheme:dark;padding:10px}\n#s83F .s83-teams{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}\n#s83F .s83-teams button{min-height:46px;border:0;background:transparent;color:#edf4ef;border-radius:11px;font:600 16px system-ui;cursor:pointer;padding:0}\n#s83F .s83-teams button:disabled{color:#9ba9a5;cursor:default}\n#s83F .s83-teams button[aria-pressed=true],#s83F button[type=submit],.s83-kopf #s81neu{background:#c5e1b8!important;color:#13241b!important;box-shadow:none!important;border:none;min-height:46px}\n#s83Hinweis{display:block;color:#bbc9c3;margin:9px 3px 0;font-size:14px;line-height:1.4;text-wrap:pretty}\n#s83F .s83-chk{min-height:44px;display:flex;align-items:center;gap:10px}\n#s83F .s83-chk input{accent-color:#c5e1b8;width:21px;height:21px}\n#s83F [hidden]{display:none!important}\n#s83F .sbact{display:grid;grid-template-columns:1fr;gap:5px}\n#s83F .sbact button{min-height:48px;border-radius:14px;font-size:16px}\n#s83F button:focus-visible{outline:2px solid white;outline-offset:2px}\n.s83-uebersicht .s81-ev{background:#222b2b;border:0;border-radius:16px;color:#f6faf8;min-height:68px}\n.s83-uebersicht .s81-d b{color:#c5e1b8;font-variant-numeric:tabular-nums}\n@media(max-width:420px){#s83F .field{grid-column:1/-1}}\n\n#modal .mhead.s83-kopf{display:grid}#modal .s83-kopf h2{color:#fff!important}\n\n#s83F .s83-push{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;cursor:pointer;color:#f5f8f6;font-weight:600;font-size:16px;min-height:48px}\n#s83PushInfo{display:block;color:#bbc9c5;font-weight:400;font-size:14px;margin-top:4px}\n#s83F #s83Push{appearance:none;flex:none;width:50px;height:30px;min-height:30px;border:0;border-radius:20px;padding:3px;margin:0;background:#63716e;cursor:pointer}\n#s83Push:before{content:\"\";display:block;width:24px;height:24px;border-radius:50%;background:white}\n#s83F #s83Push:checked{background:#bce5b5}\n#s83Push:checked:before{transform:translateX(20px);background:#193329}\n#s83Push:focus-visible{outline:2px solid white;outline-offset:3px}\n@media(prefers-reduced-motion:no-preference){#s83Push:before{transition:transform .16s ease-out}}\n"; document.head.appendChild(s); }catch(e){} })();
 /* Beta 0.87 · Trainingsabfrage auch für die 2. Mannschaft, Abstimmungen und Beteiligung zusammengelegt
    1. Die Automatik (Kabinen-Bot) gibt es je Mannschaft: die Server-Aufrufe tragen die gewählte Mannschaft mit (121_zweite_abfrage.sql).
    2. Einrichtungs-Karte „Trainingsabfrage“ je Mannschaft oben in den Abstimmungen.
