@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.528',v:'0.99.528',datum:'2026-12-21',titel:'Mein Verlauf',kurz:'Ab 18 kannst du Schlafdauer, Ruhepuls und Aktivenergie über mehrere Wochen vergleichen.',punkte:[{r:'alle',t:'Die Speicherung startet erst nach deiner Einwilligung. Unter „Mein Verlauf“ kannst du sie beenden und alle Tageswerte löschen.'}]},
   {id:'0.99.527',v:'0.99.527',datum:'2026-12-21',titel:'Puls mit Messzeit',kurz:'Unter Tagespuls kannst du den Durchschnitt und eine einzelne Messung unterscheiden.',punkte:[{r:'alle',t:'Die Messzeit erscheint mit der neuen Android-Version, wenn Health Connect einen aktuellen Wert liefert. Die Übertragung kann verzögert sein.'}]},
   {id:'0.99.526',v:'0.99.526',datum:'2026-12-21',titel:'Zwischen den Ringen wechseln',kurz:'Tippe in Health auf einen Ring und wische in den Details nach links oder rechts.',punkte:[{r:'alle',t:'Am Rechner funktionieren auch die Pfeiltasten.'}]},
   {id:'0.99.525',v:'0.99.525',datum:'2026-12-21',titel:'Reichweite im Monatsbericht',kurz:'Die Auswertung zeigt, wie viele Konten einen Bereich genutzt haben.',punkte:[{r:'admin',t:'Nur die freiwillige Teilnahme hat eine Prozentanzeige. Für einzelne Bereiche fehlen historische Zugriffsrechte.'}]},

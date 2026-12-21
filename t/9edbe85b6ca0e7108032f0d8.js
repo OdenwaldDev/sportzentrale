@@ -1162,6 +1162,10 @@ function hzTagesform(home,uid){
   local.onclose=()=>{clearInterval(timer);document.removeEventListener('visibilitychange',guard);local.remove()};
  };
 
+ const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
+  !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
+  !home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0&&
+  !document.getElementById('fwHub');
  const native=['ios','android'].includes(os);
  const plugin=cap?.PluginHeaders?.find?.(h=>h.name==='SVSteps');
  const supportsWeek=typeof api?.fitnessWeek==='function'&&

@@ -29,6 +29,9 @@
    };
   }
 
+   const webArchive=hzVerlauf(uid,active,false);
+   box.append(webArchive);
+   clearOverview=()=>webArchive.forget();
    return box;
  }
  const source=document.createElement('small');
@@ -125,10 +128,6 @@
   menu.append(group);
  }
  reset();
- const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
-  !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
-  !home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0&&
-  !document.getElementById('fwHub');
  // Android resumes with grantedOnly. Interactive permission requests stay behind a tap.
  const panel=document.createElement('div');
  panel.className='hz-vitals';
@@ -188,7 +187,9 @@
    loadOverview(true,true);
   },300000);
  }
+ const archive=hzVerlauf(uid,active);menu.append(archive);
  clearOverview=()=>{
+  archive.forget();
   box.retryOnline=null;pendingAuto=null;clearTimeout(refreshTimer);
   summary.querySelector('.hz-help-page')?.stopPlot?.();
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();idleConnection();
@@ -577,6 +578,10 @@
   },30000);
   cancel=()=>{clearTimeout(waiting);expire()};
   const stamp=summary.firstElementChild;
+  const archiveDays=Array.from({length:6},(_,i)=>{
+   const d=new Date(when);d.setDate(d.getDate()+i-6);
+   return {tag:d.toLocaleDateString('sv-SE')};
+  });
   const comparisons=[];
   const unavailable=[],missing=[],skipped=Symbol();
   let hasReadings=false;
@@ -605,6 +610,12 @@
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
     const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
+    const field={sleep:'schlaf_min',rest:'ruhepuls',energy:'aktiv_kcal'}[key];
+    if(field&&days&&!mixed)archiveDays.forEach((row,i)=>{
+     if(!Number.isFinite(days[i]))return;
+     const n=Math.round(days[i]*(key==='sleep'?60:1));
+     if(n>=0&&(n>0||key==='energy'))row[field]=n;
+    });
     addTrend(key,days||Array(7).fill(null),mixed);
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue:data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null});
     if(key==='sleep'&&days?.[6])option.hidden=false;
@@ -693,6 +704,9 @@ function hzLeereWocheBestaetigt(missing){
    summary.append(details);
   }
   known=true;idleConnection();
+  if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Berlin'){
+   archive.sync(archiveDays.filter(d=>Object.keys(d).length>1),valid);
+  }
   const viewDay=weekNav(comparisons,when);
   if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
   stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';

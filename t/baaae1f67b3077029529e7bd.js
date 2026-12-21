@@ -1,3 +1,11 @@
+      th.appendChild(d); d.querySelector('input').onchange=e=>{ try{ localStorage.setItem('sv_textgroesse',e.target.checked?'an':'aus'); }catch(x){} apTextAnwenden(); }; } }catch(e){}
+}
+
+// ---------- Laufend anwenden ----------
+function apAlles(root){ try{ apNamen(root); }catch(e){} try{ apTippflaechen(root); }catch(e){} try{ apZellen(root); }catch(e){} try{ apZeilen(root); }catch(e){} try{ apMindest(); }catch(e){} try{ apDialog(); }catch(e){} }
+function apBald(){ if(AP.t)return; AP.t=setTimeout(()=>{ AP.t=null; apAlles(); },250); }
+(function(){ const go=()=>{ apTextAnwenden(); apAlles();
+    try{ AP.mo=new MutationObserver(m=>{ if(m.some(x=>x.addedNodes.length))apBald(); }); AP.mo.observe(document.body,{childList:true,subtree:true}); }catch(e){}
     addEventListener('resize',apBald); };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go(); })();
 { const _gt=goTab; goTab=function(){ const r=_gt.apply(this,arguments); apBald(); return r; }; }

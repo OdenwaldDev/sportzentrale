@@ -358,6 +358,84 @@ function hzErholung(series,index,when,mode,evidence){
  return [less&&more?'Weniger Schlaf, höherer Ruhepuls':less?'Kürzere Nacht':more?'Höherer Ruhepuls':'Dein Vergleich',
   text+(today?' Der heutige Ruhepuls ist vorläufig. '+(less||more?'Fühlst du dich müde, plane es heute ruhiger.':'Entscheide nach deinem Körpergefühl.'):'')];
 }
+function hzVerlauf(uid,active,canStart=true){
+ const root=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('section');
+ root.className='hz-extra hz-archiv';head.textContent='Mein Verlauf';root.append(head,body);
+ let revision=0,expiry;
+ const valid=id=>id===revision&&root.open&&active();
+ const call=async(action,token=null,days=null)=>{
+  if(!active())throw Error();
+  const result=await fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  if(result?.error||!result?.data)throw Error();
+  return result.data;
+ };
+ const clear=()=>{revision++;clearTimeout(expiry);body.replaceChildren()};
+ const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p)};
+ const btn=(text,handler)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text;
+  b.onclick=()=>{if(b.isConnected&&active()&&root.open)handler()};body.append(b);
+ };
+ const view=async(action='stand')=>{
+  clear();const id=revision;
+  expiry=setTimeout(()=>{if(revision===id){root.open=false;clear()}},300000);
+  line('Verlauf wird geladen …');
+  try{
+   const state=await call(action);
+   if(!valid(id))return;
+   body.replaceChildren();
+   if(action==='loeschen'){line('Verlauf gelöscht. Die Speicherung ist aus.');return}
+   if(state.darf!==true){
+    line('Für bestätigte Erwachsenenkonten ab 18 Jahren.');
+    btn('Früheren Verlauf löschen',confirmDelete);return;
+   }
+   if(!state.aktiv){
+    if(!canStart){line('Keine Speicherung aktiv. Aktivieren kannst du sie in der mobilen App.');return}
+    line('Freiwillig speichern · Nur du siehst den Verlauf in der App.');
+    line('Ich willige ein, dass der Verein Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage bei jedem Wochenabruf, auch bei aktivierter automatischer Aktualisierung auf meinen Geräten, in Supabase speichert. Für langfristige Vergleiche bleiben die Tageswerte bis zum Widerruf oder zur Kontolöschung gespeichert. Betreiber und Dienstleister haben technischen Zugriff.');
+    line('Du kannst die App ohne Speicherung nutzen und hier jederzeit widerrufen und alle Tageswerte löschen.');
+    btn('Einwilligen und Verlauf aktivieren',()=>view('einwilligen-H1'));return;
+   }
+   if(!state.token)throw Error();
+   line('Speicherung aktiv · Bei jedem Wochenabruf werden abgeschlossene Tage aktualisiert.');
+   btn('Widerrufen und löschen',confirmDelete);
+   const archive=await call('lesen',state.token);
+   if(!valid(id))return;
+   if(!Array.isArray(archive.tage))throw Error();
+   if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
+   line('Bis zu 366 gespeicherte Tage · Fehlende Werte bleiben frei.');
+   const list=document.createElement('div');body.append(list);
+   let count=0;
+   function more(){
+    const part=archive.tage.slice(count,count+14);
+    for(const d of part){
+     const day=document.createElement('p');
+     const values=[d.schlaf_min!=null?'Schlaf '+Math.floor(d.schlaf_min/60)+' h '+d.schlaf_min%60+' min':'',d.ruhepuls!=null?'Ruhepuls '+d.ruhepuls+' bpm':'',d.aktiv_kcal!=null?d.aktiv_kcal+' Aktiv-kcal':''].filter(Boolean);
+     day.textContent=d.tag.split('-').reverse().join('.')+' · '+values.join(' · ');list.append(day);
+    }
+    count+=part.length;
+    if(count<archive.tage.length)btn('Ältere Tage',()=>{body.lastElementChild.remove();more()});
+   }
+   more();
+  }catch{if(valid(id)){body.replaceChildren();line('Der aktuelle Stand konnte nicht bestätigt werden.');btn('Erneut prüfen',()=>view());btn('Widerrufen und löschen',confirmDelete)}}
+ };
+ function confirmDelete(){
+  clear();line('Alle gespeicherten Tageswerte endgültig löschen und die Speicherung beenden?');
+  btn('Ja, löschen',()=>view('loeschen'));btn('Abbrechen',()=>view());
+ }
+ root.ontoggle=()=>{if(root.open&&active())view();else clear()};
+ root.forget=()=>{clear();root.open=false};
+ root.sync=async(days,stillHere)=>{
+  if(!days.length||!stillHere()||!active())return;
+  try{
+   const state=await call('stand');
+   if(!state.aktiv||!state.token||!stillHere()||!active())return;
+   const result=await call('abgleich',state.token,days);
+   if(!result.ok)throw Error();
+  }catch{if(stillHere()&&active())head.textContent='Mein Verlauf · Abgleich ausstehend';return}
+  if(stillHere()&&active())head.textContent='Mein Verlauf';
+ };
+ return root;
+}
 function hzPulspunkt(data,now){
  const bpm=data?.sampleBpm,time=data?.sampleTime;
  if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
