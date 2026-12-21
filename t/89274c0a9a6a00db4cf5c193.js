@@ -535,9 +535,10 @@ function svOrderSide(){
 const SVUS={secs:0,last:Date.now(),views:{},started:false};
 function svUseTick(force){ const now=Date.now(); SVUS.secs+=n2Sekunden(SVUS.last,now); SVUS.last=now; }
 async function svUseFlush(){
-  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); const s=Math.round(SVUS.secs), v=SVUS.views; if(s<5&&!Object.keys(v).length)return;
-  SVUS.secs=0; SVUS.views={};
-  try{ const {error}=await SVB.sb.rpc('usage_ping',{p_secs:Math.min(300,s),p_views:v}); if(error)throw error; }
+  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); const s=Math.min(300,Math.floor(SVUS.secs)), v=Object.fromEntries(Object.entries(SVUS.views).slice(0,40).map(([k,n])=>[k,Math.min(n,200)])); if(s<5&&!Object.keys(v).length)return;
+  SVUS.secs-=s;
+  for(const [k,n] of Object.entries(v)){SVUS.views[k]-=n;if(!SVUS.views[k])delete SVUS.views[k]}
+  try{ const {error}=await SVB.sb.rpc('usage_ping',{p_secs:s,p_views:v}); if(error)throw error; }
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
 function svUseView(tab){
@@ -668,7 +669,7 @@ function svUseOpen(){ goTab('admin'); setTimeout(()=>{ const c=document.getEleme
     const r=_acc2.apply(this,arguments);
     const M=document.getElementById('modal'), app=M&&[...M.querySelectorAll('.editsec')].pop(); if(!app)return r;
     const sec=document.createElement('div'); sec.className='editsec';
-    sec.innerHTML=`<h4>Datenschutz &amp; Nutzung</h4><p class="note" style="margin:0">Damit die App fair und sicher bleibt, werden Nutzungszeit, aufgerufene Bereiche und Fragen an den Co-Trainer protokolliert. Einsehen kann das ausschließlich der Admin. <span id="svMyUse"></span></p>`;
+    sec.innerHTML=`<h4>Datenschutz &amp; Nutzung</h4><p class="note" style="margin:0">Du entscheidest, ob du deine aktive Zeit und die genutzten Bereiche für die Statistik freigibst. <span id="svMyUse"></span></p>`;
     app.after(sec);
     SVB.sb.rpc('my_usage').then(({data})=>{ const s=document.getElementById('svMyUse'); if(s&&data)s.textContent=`Deine letzten 30 Tage: ${svMin(data.secs30)} in der App, ${data.ai30} Co-Trainer-Fragen.`; }).catch(()=>{});
     return r; }; }

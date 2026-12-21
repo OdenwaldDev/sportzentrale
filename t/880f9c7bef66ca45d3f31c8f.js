@@ -1,3 +1,7 @@
+   7. Eine Skala für alles: Eye-Test 1 bis 10 in halben Schritten, mal zehn = Spielstärke (MScore)
+   8. Wissen: Datenquellen und Abgleich, MScore vollständig erklärt, doppelte Spieler zusammenführen
+   ===================================================================== */
+const SV40={hist:new Map(),histBusy:new Set(),dup:null,dupBusy:false};
 const sv40E=s=>svEsc(s==null?'':String(s));
 const sv40Key=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 const sv40N=(v,d=1)=>{ if(v==null||isNaN(v))return '–'; return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('de-DE'); };

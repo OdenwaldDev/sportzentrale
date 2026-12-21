@@ -479,7 +479,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 const N2={e:{},s:{},h:{},cur:null,t0:Date.now(),aus:true,uid:null,aktivBis:0,epoch:0,me:null,meP:null,timer:null,daten:null,tage:30,offen:null,heat:null,sort:'last'};
 const N2_AKTIONEN=/^(eye_v1_speichern|rating_pruefung_neu|kandidat_v1_set|kader_plan_v1_set|bedarf_v1_kriterien|training_save|push_sub|rating_modell_entwurf|rating_modell_aktivieren|funktion_setzen|rating_neu_berechnen|daten_entscheiden|spieler_zusammenfuehren)$|(_save|_set|_speichern|_neu|_anlegen|_teilen|_senden|_erledigen)$/;
 const N2_STILL=/^(nutzung_|lernen_|usage_|app_melden|my_usage)/;
-const N2_BEREICH={orga:'Orga',home:'Übersicht',kplan:'Kader',kueber:'Kader',topelf:'Kader',kader:'Kader',elf:'Kader',sxi:'Kader',gespr:'Kader',kaderplan:'Kader',
+const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaft',teams:'Mannschaft',veranstaltungen:'Veranstaltungen',sponsoring:'Partner',spielerkonto:'Spielerkonto',studio:'Kommunikation',bildarchiv:'Kommunikation',somainakt:'Kommunikation',sptag:'Spieltag',orga:'Orga',home:'Übersicht',kplan:'Kader',kueber:'Kader',topelf:'Kader',kader:'Kader',elf:'Kader',sxi:'Kader',gespr:'Kader',kaderplan:'Kader',
   sbedarf:'Scouting',skand:'Scouting',entdecken:'Scouting',blick:'Scouting',scout:'Scouting',bedarf:'Scouting',kandidaten:'Scouting',radar:'Scouting',best:'Scouting',cmp:'Scouting',jugend:'Scouting',
   training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
 const n2E=s=>svEsc(s==null?'':String(s));
@@ -584,5 +584,5 @@ function n2Aktiv(e){
  N2.aktivBis=now+30000;
 }
 document.addEventListener('click',e=>{
- if(e.isTrusted&&e.target.closest?.('button[data-bereich]'))setTimeout(n2Wechsel,0);
+ if(e.isTrusted&&e.target.closest?.('button[data-bereich],button[data-kbv]'))setTimeout(n2Wechsel,0);
 },true);

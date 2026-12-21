@@ -1,17 +1,32 @@
 for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(type,n2Aktiv,{capture:true,passive:true});
-function n2Wechsel(){ n2Zeit(); const s=n2Seite(); if(s!==N2.cur){ N2.cur=s; n2Ev('v:'+s); } }
+function n2Wechsel(){ n2Zeit(); if(document.hidden||!n2Erlaubt())return; const s=n2Seite(); if(s!==N2.cur){ N2.cur=s; n2Ev('v:'+s); } }
+// Grenzen von nutzung_melden. Restwerte bleiben nur im Speicher dieser Einwilligung.
+function n2Paket(quelle,anzahl,maximum){
+  const teil={};
+  for(const [k,v] of Object.entries(quelle)){
+    const n=Math.min(maximum,Math.floor(v));
+    if(n<1)continue;
+    teil[k]=n;
+    if(v===n)delete quelle[k];else quelle[k]-=n;
+    if(!--anzahl)break;
+  }
+  return teil;
+}
 async function n2Melden(){
   const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
-  const s={}; Object.entries(N2.s).forEach(([k,v])=>{ const r=Math.round(v); if(r>=1)s[k]=Math.min(r,3600); });
+  const e=n2Paket(N2.e,80,500),s=n2Paket(N2.s,40,3600);
+  // ASCII-Schlüssel. Auch Leerzeichen der jsonb-Textdarstellung berücksichtigen.
+  let bytes=JSON.stringify({e,s,h:[]}).length+2*(Object.keys(e).length+Object.keys(s).length)+16;
   const h=[];
   for(const [key,n] of Object.entries(N2.h)){
     const [seite,ger,gx,gy]=key.split('|'),count=Math.min(n,50);
+    bytes+=seite.length+ger.length+25;
+    if(bytes>19900)break;
     h.push([seite,ger,+gx,+gy,count]);
     if(n===count)delete N2.h[key];else N2.h[key]-=count;
     if(h.length===200)break;
   }
-  const e=N2.e; if(!Object.keys(e).length&&!Object.keys(s).length&&!h.length)return;
-  N2.e={}; N2.s={};
+  if(!Object.keys(e).length&&!Object.keys(s).length&&!h.length)return;
   try{ if(!SVB||!SVB.sb)throw new Error('offline'); const {error}=await SVB.sb.rpc('nutzung_melden',{p:{e,s,h}}); if(error)throw error; }
   catch(x){ if(epoch!==N2.epoch||!n2Erlaubt())return; Object.entries(e).forEach(([k,n])=>N2.e[k]=(N2.e[k]||0)+n); Object.entries(s).forEach(([k,n])=>N2.s[k]=(N2.s[k]||0)+n);
     for(const [seite,ger,x,y,count] of h){
@@ -20,13 +35,73 @@ async function n2Melden(){
     }
   }
 }
+// Nur einen ausstehenden Widerruf merken. Keine Messdaten oder Zustimmung speichern.
+const n2Offen=new Set();
+function n2Widerruf(uid,setzen){
+  if(!uid)return false;
+  const key='svbc-statistik-aus:'+uid;
+  if(setzen===true)n2Offen.add(uid);
+  if(setzen===false)n2Offen.delete(uid);
+  try{
+    if(setzen===true)localStorage.setItem(key,'1');
+    else if(setzen===false)localStorage.removeItem(key);
+    else if(localStorage.getItem(key)==='1')n2Offen.add(uid);
+  }catch{}
+  return n2Offen.has(uid);
+}
+async function n2Speichern(uid,an){
+  if(!uid||uid!==SVU?.id||window.__svbcOut||SVU.jugend_spieler||N2.schreibt||
+     (an&&(N2.me?.statistik_v1!==true||n2Widerruf(uid))))return;
+  if(!an)n2Widerruf(uid,true);
+  N2.schreibt=true;N2.sperre=uid;n2Modus(false,uid);
+  const epoch=N2.epoch;
+  N2.schalter?.();
+  try{
+    const {data,error}=await SVB.sb.rpc('statistik_erlauben',{p_an:an});
+    if(uid!==SVU?.id||epoch!==N2.epoch||SVU.jugend_spieler||window.__svbcOut)return;
+    if(error||data!==an)throw Error();
+    if(!an)n2Widerruf(uid,false);
+    N2.sperre=an?null:uid;n2Modus(an,uid);
+    if(N2.me)N2.me.nutzung_aus=!an;
+    n2Wechsel();
+    return true;
+  }catch{return false}
+  finally{N2.schreibt=false;N2.schalter?.()}
+}
 // Eigener Stand (Lernen, Schalter, schon genutzte Funktionen): einmal laden, von Onboarding und Tipps mitbenutzt
 function n2Meine(force){
   if(N2.meP&&!force&&N2.requestUid===SVU?.id)return N2.meP;
   if(N2.requestUid!==SVU?.id){N2.me=null;n2Modus(false,SVU?.id)}
   N2.requestUid=SVU?.id;
-  const uid=SVU?.id,epoch=N2.epoch;
-  N2.meP=(async()=>{ try{ const {data,error}=await SVB.sb.rpc('lernen_meine'); if(error)throw error; if(uid!==SVU?.id||epoch!==N2.epoch)return {};N2.me=data||{};const an=data?.statistik_v1===true&&data.nutzung_aus===false;if(an!==n2Erlaubt())n2Modus(an,uid);n2Wechsel(); }catch(e){ N2.me=N2.me||{}; } return N2.me; })();
+  const uid=SVU?.id,anfrage=N2.anfrage={};
+  let epoch=N2.epoch;
+  const aktuell=()=>uid===SVU?.id&&epoch===N2.epoch&&N2.anfrage===anfrage&&!window.__svbcOut;
+  N2.meP=Promise.resolve().then(async()=>{
+    if(!aktuell()||!uid)return {};
+    try{
+      if(n2Widerruf(uid)&&!N2.schreibt){
+        await n2Speichern(uid,false);
+        epoch=N2.epoch;
+        if(!aktuell())return {};
+      }
+      const {data,error}=await SVB.sb.rpc('lernen_meine');
+      if(!aktuell())return {};
+      if(error||!data)throw Error();
+      N2.me=data;
+      if(force&&!N2.schreibt&&!n2Widerruf(uid)&&N2.sperre===uid)N2.sperre=null;
+      const an=data.statistik_v1===true&&data.nutzung_aus===false&&!SVU.jugend_spieler&&N2.sperre!==uid&&!n2Widerruf(uid);
+      if(an!==(!N2.aus))n2Modus(an,uid);
+      n2Wechsel();
+      N2.schalter?.();
+      return data;
+    }catch{
+      if(!aktuell())return {};
+      N2.meP=null;
+      if(!N2.aus)n2Modus(false,uid);
+      N2.schalter?.();
+      return N2.me||{};
+    }
+  });
   return N2.meP;
 }
 function n2Genutzt(keys){ const g=(N2.me&&N2.me.genutzt)||{}; return (keys||[]).some(k=>g[k]>0||N2.e[k]>0||(k.startsWith('v:')&&N2.cur===k.slice(2))); }
@@ -55,9 +130,32 @@ function n2RpcHaken(){
 function n2Start(){
   if(N2.timer)return; n2RpcHaken(); n2Meine(); n2Wechsel();
   setInterval(()=>{if(!document.hidden)n2Banner()},500);
-  N2.timer=setInterval(()=>{ n2Wechsel(); n2Melden(); },60000);
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden){n2Banner();svUseTick();n2Melden();N2.aktivBis=0}else N2.t0=Date.now(); });
-  window.addEventListener('pagehide',()=>{ n2Melden(); });
+  const home=document.getElementById('panel-home');
+  if(home)new MutationObserver(()=>{if(n2Erlaubt()&&!document.hidden&&svCurTab()==='home')n2Wechsel()})
+    .observe(home,{attributes:true,attributeFilter:['data-bereich']});
+  const weiter=()=>{
+    if(document.hidden||!SVU?.id||window.__svbcOut)return;
+    if(!N2.meP||N2.requestUid!==SVU.id)n2Meine();
+    n2Wechsel();
+  };
+  N2.timer=setInterval(()=>{weiter();n2Melden()},60000);
+  const pause=()=>{n2Banner();svUseTick();n2Melden();N2.aktivBis=0};
+  const fortsetzen=()=>{
+    if(document.hidden)return;
+    if(N2.meP&&N2.requestUid===SVU?.id&&n2Widerruf(SVU?.id))void n2Speichern(SVU.id,false);
+    weiter();
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else fortsetzen()});
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('storage',e=>{
+    const uid=SVU?.id;
+    if(!uid||e.key!=='svbc-statistik-aus:'+uid)return;
+    if(e.newValue==='1'){
+      n2Offen.add(uid);N2.sperre=uid;n2Modus(false,uid);
+    }else if(e.newValue===null)n2Offen.delete(uid);
+    N2.schalter?.();
+  });
+  window.addEventListener('online',fortsetzen);
   setTimeout(()=>{ try{ SVB.sb.rpc('nutzung_aufraeumen_anstossen'); }catch(e){} },30000);
 }
 setTimeout(function n2Warte(){ try{ if(document.getElementById('gate').classList.contains('done')&&typeof _remoteDone!=='undefined'&&_remoteDone){ n2Start(); return; } }catch(e){} setTimeout(n2Warte,2000); },1500);
@@ -69,23 +167,47 @@ if(typeof i1Aktion==='function'){ const _a=i1Aktion; i1Aktion=function(k){ try{ 
 { const _acc51=svAccount; svAccount=function(){ const r=_acc51.apply(this,arguments);
   try{ const M=document.getElementById('modal'); const sp=M&&M.querySelector('#svMyUse'); const sec=sp&&sp.closest('.editsec'); if(sec&&!sec.querySelector('.n2-schalter')){
     const d=document.createElement('div'); d.className='n2-schalter';
-    d.innerHTML=`<div class="n2-zeile"><label class="jutog"><input type="checkbox" id="n2an"${N2.aus?'':' checked'}> Nutzungsstatistik zur Verbesserung der App</label><button type="button" class="lnk n2-ds">Datenschutzhinweise</button></div>`;
+    d.innerHTML=`<div class="n2-zeile"><label class="jutog"><input type="checkbox" id="n2an"${N2.aus?'':' checked'}> Freiwillige Nutzungsstatistik</label><button type="button" class="lnk n2-ds">Datenschutzhinweise</button></div>`;
     sec.appendChild(d); d.querySelector('.n2-ds').onclick=()=>{ closeOverlay(); setTimeout(n2Datenschutz,80); };
     const sw=d.querySelector('#n2an');
     d.insertAdjacentHTML('beforeend','<p class="note small">Freiwillig. Admins sehen deine aktiven Zeiten, Bereiche und Aktionen mit Namen. Bei Orga-Bannern zählen Sichtkontakte, Öffnungen und der erste Klick auf einen Button oder Link ohne Inhalt oder Ziel. Tippstellen werden zusammengezählt. Keine Eingabetexte. Du kannst jederzeit ausschalten.</p>');
     sw.disabled=true;
-    n2Meine().then(data=>{sw.disabled=!data?.statistik_v1||!!SVU?.jugend_spieler;sw.checked=n2Erlaubt()});
-    sw.onchange=async()=>{
-      const uid=SVU.id,an=sw.checked;sw.disabled=true;n2Modus(false,uid);
-      try{
-       const {data,error}=await SVB.sb.rpc('statistik_erlauben',{p_an:an});
-       if(uid!==SVU?.id)return;
-       if(error||data!==an)throw Error();
-       n2Modus(an,uid);N2.me.nutzung_aus=!an;n2Wechsel();
-       kToast(an?'Nutzungsstatistik ist an':'Nutzungsstatistik ist aus');
-      }catch{sw.checked=false;kToast('Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.')}
-      finally{sw.disabled=false}
-    };
+    const konto=SVU?.id;
+    const retry=document.createElement('button');
+    retry.type='button';retry.className='btn ghost';retry.hidden=true;retry.textContent='Ausschalten erneut speichern';d.appendChild(retry);
+    const status=document.createElement('p');status.setAttribute('role','status');d.appendChild(status);
+    const passt=()=>konto&&konto===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
+    function stand(){
+      retry.hidden=!passt()||!n2Widerruf(konto);
+      status.textContent=retry.hidden?'':'Hier ausgeschaltet. Der Server hat den Widerruf noch nicht bestätigt.';
+      retry.disabled=!!N2.schreibt;
+      reload.hidden=!passt()||laedt||!!N2.meP||!retry.hidden;
+      if(!reload.hidden)status.textContent='Die Einstellung konnte nicht geladen werden.';
+      sw.disabled=laedt||!reload.hidden||!passt()||N2.me?.statistik_v1!==true||!!N2.schreibt||!retry.hidden;
+      sw.checked=n2Erlaubt();
+    }
+    N2.schalter=()=>{if(d.isConnected)stand();else N2.schalter=null};
+    const reload=document.createElement('button');
+    reload.type='button';reload.className='btn ghost';reload.hidden=true;reload.textContent='Einstellung erneut laden';d.appendChild(reload);
+    let laedt=false;
+    async function laden(){
+      if(!passt()||laedt||N2.schreibt)return;
+      laedt=true;sw.disabled=true;reload.hidden=true;
+      try{await n2Meine(true)}finally{laedt=false}
+      if(!passt()||!d.isConnected)return;
+      stand();
+    }
+    reload.onclick=laden;
+    void laden();
+    sw.onchange=()=>{if(!sw.disabled)return speichern(sw.checked)};
+    retry.onclick=()=>{if(!retry.hidden)return speichern(false)};
+    async function speichern(an){
+      if(!passt()||N2.schreibt)return;
+      const ok=await n2Speichern(konto,an);
+      if(!passt()||ok===undefined)return;
+      if(ok)kToast(an?'Nutzungsstatistik ist an':'Nutzungsstatistik ist aus');
+      else kToast(an?'Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.':'Hier ausgeschaltet. Der Server hat den Widerruf noch nicht bestätigt.');
+    }
   } }catch(e){ console.warn(e); }
   return r; }; }
 
@@ -98,7 +220,7 @@ function n2Datenschutz(){
       <h4>Wer verarbeitet die Daten?</h4><p>${n2E(v)}, Fußballabteilung. Die Sportzentrale ist ein internes Werkzeug für Vorstand, Trainer, Planer und Jugend. Zugriff haben nur angemeldete Mitglieder mit ihrer Rolle.</p>
       <h4>Konto und Inhalte</h4><p>Name, E-Mail und Rolle für die Anmeldung. Alles, was du in der App einträgst (z. B. Trainings, Abstimmungen, Einschätzungen), dient der Arbeit im Verein und ist nur für Berechtigte sichtbar.</p>
       <h4>Nutzungsauswertung</h4><p>Damit wir die App verbessern und gezielt erklären können, werten wir aus, welche Bereiche und Funktionen wie oft und wie lange genutzt werden, wie Hinweise ankommen und welche Geräte die App nutzen. Inhalte und Eingaben werden dabei nicht erfasst. Tipp-Positionen werden nur zusammengezählt und ohne Bezug zur Person gespeichert. Einsehen kann die Auswertung nur der Admin. Die Nutzungsstatistik ist freiwillig. Admins sehen Zeiten, Seiten und Aktionen mit deinem Namen. Nach 30 Sekunden ohne Bedienung pausiert die Zeitmessung. Die Daten bleiben gespeichert, solange dein Zugang zur Sportzentrale besteht, weil wir sie dauerhaft für die Vereinsarbeit brauchen. Wird dein Zugang gelöscht, werden sie mit gelöscht.</p>
-      <h4>Deine Wahl</h4><p>Unter „Mein Konto“ kannst du die Nutzungsstatistik jederzeit ausschalten.</p>
+      <h4>Deine Wahl</h4><p>Unter „Mein Konto“ kannst du die Nutzungsstatistik jederzeit ein- oder ausschalten. Der Monatsvergleich zeigt Nutzungsbereiche ohne Namen und erst ab fünf Konten. Nach einem bestätigten Widerruf entfällt dein Konto aus den Berichten.</p>
       <h4>Mitteilungen</h4><p>Wenn du Mitteilungen einschaltest, speichern wir die technische Adresse deines Geräts für den Versand. Ausschalten geht jederzeit unter Mein Konto.</p>
       <h4>Deine Rechte</h4><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Beschwerde bei der zuständigen Aufsichtsbehörde. Ansprechpartner ist der Vorstand der Abteilung.</p>
     </div><div class="btnrow"><button class="btn ghost" type="button" data-x>Schließen</button></div>`);
@@ -177,6 +299,25 @@ function n2Ungenutzt(u){ const je=new Set(u.je||[]), ev=u.ev||{};
   return n2Relevant(u.role).filter(f=>{ if(f.id==='app')return !(u.geraete||[]).some(g=>g.app); if(f.id==='push')return !u.push; return !f.k.some(k=>je.has(k)||ev[k]); }); }
 function n2Hinweise(u){ const o={zeigen:0,ja:0,spaeter:0}; Object.entries(u.ev||{}).forEach(([k,v])=>{ if(!k.startsWith('t:'))return; const a=k.split(':').pop(), n=v[0]||0;
   if(a==='zeigen')o.zeigen+=n; else if(['install','push','ok','los'].includes(a))o.ja+=n; else if(['spaeter','weg','habs'].includes(a))o.spaeter+=n; }); return o; }
+function n2Monatskarte(d){
+ if(!d?.aktuell?.verfuegbar)return '<p class="note">Monatsauswertung momentan nicht verfügbar.</p>';
+ function month(m){
+  const n=x=>Math.max(0,Number(x)||0),date=s=>n2E(String(s).split('-').reverse().join('.'));
+  const pct=m.moeglich?Math.round(100*m.dabei/m.moeglich):0;
+  let html='<div class="n2-monat"><small>'+date(m.ab)+' bis '+date(m.bis)+'</small>'+
+   '<h3>Freiwillige Teilnahme</h3><div class="n2-quote"><b>'+n(m.dabei)+' von '+n(m.moeglich)+'</b><span>'+(m.moeglich?pct+' %':'')+'</span></div>'+
+   '<progress aria-label="Messabdeckung" max="'+Math.max(1,n(m.moeglich))+'" value="'+n(m.dabei)+'"></progress>'+
+   '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
+  if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
+  html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  const rows=m.bereiche||[];
+  html+=rows.map(r=>'<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><progress aria-label="'+n2E(r.titel)+'" max="'+Math.max(1,n(m.dabei))+'" value="'+n(r.reichweite)+'"></progress><small>'+n(r.aufrufe)+' Aufrufe · '+n2Min(r.sek)+' gesamt · '+n(r.wieder)+' wiedergekehrt</small></div>').join('');
+  const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');
+  const hint=pct<50?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':top?'Prüfidee für „'+n2E(top.titel)+'“: Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
+  return html+'<p class="n2-deutung">'+hint+'</p><p>Bereiche ab fünf Konten. Nicht jede Rolle hat dieselben Funktionen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
+ }
+ return '<section class="n2-monatsblick" aria-label="Monatsauswertung">'+month(d.aktuell)+(d.vorher?.verfuegbar?'<details><summary>Vormonat ansehen</summary>'+month(d.vorher)+'</details>':'')+'</section>';
+}
 async function n2Dashboard(reload=false){
   const P=n2Panel(),uid=SVU?.id,days=N2.tage;
   if(!P)return;
@@ -193,7 +334,13 @@ async function n2Dashboard(reload=false){
     try{
       const data=await n2Laden(days);
       if(!valid())return;
-      N2.daten=data;
+      let monate=null;
+      try{
+       const r=await SVB.sb.rpc('admin_nutzung_monatsblick');
+       if(!r.error&&r.data?.aktuell)monate=r.data;
+      }catch{}
+      if(!valid())return;
+      N2.daten={...data,monate};
       n2Ablauf=setTimeout(()=>{if(n2Zugriff(uid))n2Dashboard(true);else n2BerichtAus()},60000);
     }catch{
       if(!valid())return;
@@ -209,8 +356,17 @@ async function n2Dashboard(reload=false){
   const sek7=L.reduce((s,u)=>s+(+u.secs7||0),0);
   const kpi=(z,t,sub,ton)=>`<div class="n2-kpi ${ton||''}"><b>${z}</b><span>${n2E(t)}</span>${sub?`<small>${n2E(sub)}</small>`:''}</div>`;
   // Bereiche: Zeit aus s:-Schlüsseln, Personen und Aufrufe
-  const B={}; Object.entries(D.gesamt||{}).forEach(([k,[cnt,sec,leute]])=>{ if(!/^[sv]:/.test(k))return; const b=n2Bereich(k.slice(2)); B[b]=B[b]||{sec:0,auf:0,leute:0};
-    if(k[0]==='s')B[b].sec+=sec; else { B[b].auf+=cnt; B[b].leute=Math.max(B[b].leute,leute); } });
+  const B={};
+  for(const u of L){
+   const besucht=new Set();
+   for(const [k,[cnt,sec]] of Object.entries(u.ev||{})){
+    if(!/^[sv]:/.test(k))continue;
+    const b=n2Bereich(k.slice(2)),row=B[b]||(B[b]={sec:0,auf:0,leute:0});
+    if(k[0]==='s')row.sec+=Number(sec)||0;else row.auf+=Number(cnt)||0;
+    if((k[0]==='s'?sec:cnt)>0)besucht.add(b);
+   }
+   for(const b of besucht)B[b].leute++;
+  }
   const BL=Object.entries(B).sort((a,b)=>b[1].sec-a[1].sec||b[1].auf-a[1].auf), bmax=Math.max(1,...BL.map(x=>x[1].sec));
   const sortF={last:(a,b)=>String(b.last_use||'').localeCompare(String(a.last_use||'')),zeit:(a,b)=>b.secsN-a.secsN,name:(a,b)=>String(a.name).localeCompare(String(b.name),'de')}[N2.sort];
   const LL=L.slice().sort(sortF);
@@ -219,7 +375,8 @@ async function n2Dashboard(reload=false){
   const heatSeiten=Object.entries(D.heat||{}).map(([s,z])=>[s,z.filter(x=>x[0]===format)]).filter(([,z])=>z.length).map(([s,z])=>[s,z.reduce((a,x)=>a+x[3],0)]).sort((a,b)=>b[1]-a[1]);
   const HW=L.reduce((o,u)=>{ const h=n2Hinweise(u); o.zeigen+=h.zeigen; o.ja+=h.ja; o.spaeter+=h.spaeter; return o; },{zeigen:0,ja:0,spaeter:0});
   P.innerHTML=`<div class="n2">
-    <div class="n2-kopf"><p>Aktive Zeit und Bereiche · nur teilnehmende Konten</p>
+    ${n2Monatskarte(D.monate)}
+    <div class="n2-kopf"><p>Detailbericht · teilnehmende Konten inklusive Admins</p>
       <div class="k1-seg">${[7,30,90].map(t=>`<button type="button" class="${N2.tage===t?'on':''}" data-n2t="${t}">${t} Tage</button>`).join('')}</div></div>
     <div class="n2-kpis">${kpi(akt7+' / '+L.length,'aktiv in 7 Tagen',aktN+' im Zeitraum')}${kpi(n2Min(sek7),'Zeit in 7 Tagen','teilnehmende Konten')}${kpi(L.filter(u=>u.tageN>=2).length+' / '+aktN,'an mehreren Tagen aktiv',N2.tage+' Tage · nur aktive Konten')}${kpi(app+' / '+L.length,'als App installiert','',app<L.length?'warn':'')}${kpi(push+' / '+L.length,'Mitteilungen an','',push<L.length?'warn':'')}${kpi(erst+' / '+L.length,'Erste Schritte fertig')}</div>
     ${n2BannerBericht(D.gesamt||{})}
@@ -234,7 +391,7 @@ async function n2Dashboard(reload=false){
       <div class="k1-leiste"><div class="k1-seg">${[['last','Zuletzt'],['zeit','Zeit'],['name','Name']].map(([k,l])=>`<button type="button" class="${N2.sort===k?'on':''}" data-n2s="${k}">${l}</button>`).join('')}</div></div>
       <div class="n2-leute">${LL.map(u=>n2Person(u)).join('')}</div></div>
     <div class="n2-grid">
-      <div class="card"><h3 class="trh">${SVI('eye')} Heatmap <small>${format==='handy'?'Handy':'Großer Bildschirm'} · ohne Personenbezug</small></h3>
+      <div class="card"><h3 class="trh">${SVI('eye')} Heatmap <small>${format==='handy'?'Handy':'Großer Bildschirm'} · anonym ab 20.12.2026</small></h3>
         ${heatSeiten.length?`<div class="n2-heatl">${heatSeiten.slice(0,14).map(([s,z])=>`<button type="button" class="n2-hs" data-n2h="${n2E(s)}"><span>${n2E(s)}</span><b>${z}</b></button>`).join('')}</div>
           <p class="note small">Seite antippen: sie öffnet sich mit den Tipp-Punkten darüber. Antippen der Punkte schließt die Ansicht.</p>`:'<p class="note">Noch keine Klicks erfasst.</p>'}</div>
       <div class="card"><h3 class="trh">${SVI('bell')} Hinweise der App</h3>
@@ -509,7 +666,7 @@ setTimeout(function o1Warte(){
 },2500);
 { const _gt52=goTab; goTab=function(tab){ const r=_gt52.apply(this,arguments); try{ if(svCurTab()==='home')setTimeout(o1Karte,50); if(N2.me)o1Pruefen(); }catch(e){} return r; }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm51css'; s.textContent="/* Beta 0.54 · Nutzung (Admin), Erste Schritte, Übungen, Tipps */\n.n2{display:flex;flex-direction:column;gap:12px;}\n.n2-kopf{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;}\n.n2-kopf h2{margin:0;font-family:var(--disp);font-size:22px;color:var(--ink);}\n.n2-kopf p{margin:2px 0 0;color:var(--ink3);font-size:13px;}\n.n2-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}\n.n2-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);}\n.n2-kpi b{font-family:var(--disp);font-size:24px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}\n.n2-kpi span{font-size:12.5px;font-weight:700;color:var(--ink2);}\n.n2-kpi small{font-size:11.5px;color:var(--ink3);}\n.n2-kpi.warn b{color:var(--v1-mittel);}\n.n2-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start;}\n.n2-grid>.card{margin:0;}\n.n2-tr{display:grid;grid-template-columns:minmax(90px,30%) 1fr auto;gap:4px 10px;align-items:center;font-size:13px;color:var(--ink2);padding:4px 0;}\n.n2-tr>i{display:block;height:8px;border-radius:5px;background:var(--surface2);overflow:hidden;}\n.n2-tr>i>i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--brand2),#8b7cf6);}\n.n2-tr b{color:var(--ink);font-variant-numeric:tabular-nums;}\n.n2-tr small{grid-column:2/4;color:var(--ink3);font-size:11.5px;}\n.n2-leute{display:flex;flex-direction:column;gap:6px;}\n.n2-p{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;}\n.n2-p.offen{border-color:var(--brand2);}\n.n2-pz{width:100%;display:grid;grid-template-columns:minmax(0,1.6fr) auto repeat(4,minmax(64px,auto));gap:8px 12px;align-items:center;padding:10px 12px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}\n.n2-pn{min-width:0;display:flex;flex-direction:column;}\n.n2-pn b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.n2-pn small,.n2-pw small{font-size:11.5px;color:var(--ink3);}\n.n2-pw{display:flex;flex-direction:column;align-items:flex-end;}\n.n2-pw b{font-variant-numeric:tabular-nums;font-size:13.5px;}\n.n2-ic{display:flex;gap:4px;} .n2-ic i{font-style:normal;opacity:.25;filter:grayscale(1);} .n2-ic i.an{opacity:1;filter:none;}\n.n2-typ{font-size:11.5px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--surface2);color:var(--ink2);}\n.n2-typ.t-power{background:color-mix(in srgb,var(--v1-hoch) 18%,transparent);color:var(--v1-hoch);}\n.n2-typ.t-regel{background:color-mix(in srgb,var(--brand2) 16%,transparent);color:var(--brand2);}\n.n2-typ.t-inaktiv,.n2-typ.t-nie{background:color-mix(in srgb,var(--v1-ab) 14%,transparent);color:var(--v1-ab);}\n.n2-typ.t-neu{background:color-mix(in srgb,var(--v1-mittel) 16%,transparent);color:var(--v1-mittel);}\n@media (max-width:700px){.n2-pz{grid-template-columns:minmax(0,1fr) auto auto;}.n2-pz>.n2-pw:nth-of-type(n+3),.n2-pz>.n2-ic{display:none;}}\n.n2-detail{padding:4px 12px 12px;border-top:1px solid var(--line);}\n.n2-detail h5{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}\n.n2-spark{display:flex;align-items:flex-end;gap:2px;height:46px;margin:10px 0 4px;}\n.n2-spark i{flex:1 1 0;min-width:2px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#8b7cf6,var(--brand2));opacity:.85;}\n.n2-heatl{display:flex;flex-wrap:wrap;gap:6px;}\n.n2-hs{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface2);color:var(--ink2);font:inherit;font-size:12.5px;padding:5px 10px;cursor:pointer;}\n.n2-hs b{color:var(--ink);}\n.n2-heat{position:absolute;left:0;top:0;width:100%;z-index:8500;pointer-events:auto;}\n.n2-heat i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,80,40,.95) 0%,rgba(255,170,0,.55) 45%,rgba(255,170,0,0) 72%);pointer-events:none;}\n.n2-heat-x{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8600;border:0;border-radius:999px;padding:8px 14px;background:#111827;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;}\n\n/* Erste Schritte */\n.o1-karte{position:relative;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--brand2) 14%,var(--surface)) 0%,var(--surface) 55%,color-mix(in srgb,#8b7cf6 12%,var(--surface)) 100%);}\n.o1-kopf{display:flex;gap:14px;align-items:center;padding-right:28px;}\n.o1-kopf h3{margin:0;font-family:var(--disp);font-size:18px;color:var(--ink);}\n.o1-kopf p{margin:2px 0 0;font-size:13px;color:var(--ink2);line-height:1.4;}\n.o1-ring{flex:0 0 58px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;\n  background:conic-gradient(var(--brand2) calc(var(--p)*1%),var(--surface2) 0);position:relative;}\n.o1-ring::before{content:\"\";position:absolute;inset:6px;border-radius:50%;background:var(--surface);}\n.o1-ring b{position:relative;font-size:13px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}\n.o1-x{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:20px;cursor:pointer;}\n.o1-liste{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;}\n.o1-liste li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--surface2) 70%,transparent);}\n.o1-liste li.ok{opacity:.65;}\n.o1-liste li.ok b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink3) 60%,transparent);}\n.o1-hk{flex:0 0 24px;width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;color:#fff;}\n.o1-liste li.ok .o1-hk{background:var(--v1-hoch);border-color:var(--v1-hoch);}\n.o1-hk svg{width:14px;height:14px;}\n.o1-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}\n.o1-t b{font-size:13.5px;color:var(--ink);} .o1-t small{font-size:12px;color:var(--ink3);line-height:1.35;}\n/* Übungen */\n.o1-ueb{display:flex;flex-direction:column;gap:10px;}\n.o1-uk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}\n.o1-uk b{font-size:16px;color:var(--ink);} .o1-uk small{color:var(--ink3);font-size:12px;}\n.o1-badge{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:3px 9px;background:color-mix(in srgb,var(--v1-mittel) 18%,transparent);color:var(--v1-mittel);}\n.o1-auf{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand2) 10%,transparent);color:var(--ink);font-size:14px;line-height:1.45;}\n.o1-profil{display:flex;gap:14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:16px;}\n.o1-profil small{display:block;color:var(--ink3);font-size:12px;margin:2px 0 6px;}\n.o1-fehler{margin:0;color:var(--v1-ab);font-size:13px;font-weight:700;}\n.o1-tr{display:flex;flex-direction:column;gap:6px;}\n.o1-trz{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);}\n.o1-wa{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#25d366 12%,var(--surface));border:1px solid color-mix(in srgb,#25d366 35%,transparent);font-size:13.5px;color:var(--ink);}\n.o1-wa p{margin:4px 0 0;color:var(--ink2);}\n.o1-geschafft{text-align:center;position:relative;padding:14px 0 4px;}\n.o1-geschafft h2{margin:4px 0;font-family:var(--disp);}\n.o1-geschafft p{color:var(--ink2);font-size:14px;line-height:1.5;}\n.o1-konfetti{position:relative;height:36px;}\n.o1-konfetti i{position:absolute;left:50%;top:18px;width:8px;height:12px;border-radius:2px;background:var(--brand2);animation:o1k 1.1s ease-out forwards;}\n.o1-konfetti i:nth-child(3n){background:#f59e0b;} .o1-konfetti i:nth-child(3n+1){background:#8b7cf6;}\n.o1-konfetti i:nth-child(1){--x:-120px;--r:220deg}.o1-konfetti i:nth-child(2){--x:-90px;--r:-160deg}.o1-konfetti i:nth-child(3){--x:-60px;--r:300deg}.o1-konfetti i:nth-child(4){--x:-30px;--r:-90deg}\n.o1-konfetti i:nth-child(5){--x:0;--r:180deg}.o1-konfetti i:nth-child(6){--x:30px;--r:-240deg}.o1-konfetti i:nth-child(7){--x:60px;--r:120deg}.o1-konfetti i:nth-child(8){--x:90px;--r:-300deg}\n.o1-konfetti i:nth-child(9){--x:120px;--r:200deg}.o1-konfetti i:nth-child(10){--x:-140px;--r:-200deg}.o1-konfetti i:nth-child(11){--x:140px;--r:260deg}.o1-konfetti i:nth-child(12){--x:-40px;--r:-320deg}\n.o1-konfetti i:nth-child(13){--x:40px;--r:160deg}.o1-konfetti i:nth-child(14){--x:0;--r:-120deg}\n@keyframes o1k{0%{transform:translate(-50%,0) rotate(0);opacity:1}100%{transform:translate(calc(-50% + var(--x)),-30px) rotate(var(--r));opacity:0}}\n@media (prefers-reduced-motion:reduce){.o1-konfetti i{animation:none;opacity:0}}\n.o1-uebs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}\n.o1-ub{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;}\n.o1-ub svg{width:20px;height:20px;color:var(--brand2);} .o1-ub small{color:var(--ink3);font-size:12px;line-height:1.35;}\n.o1-tipp .i1-ic{font-size:22px;}\n.o1-geschafft h2{text-align:center;}\n.o1-ueb .btnrow{justify-content:flex-end;}\n.n2-kopf p{margin:0;color:var(--ink3);font-size:13px;}\n.n2-zeile{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;}\n.n2-ds{font-size:12.5px;}\n.n2-dsx h4{margin:14px 0 4px;font-size:14px;color:var(--ink);}\n.n2-dsx p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink2);}\n\n.n2-spark[hidden]{display:none}\n.n2-typ.t-nie{background:var(--surface);color:var(--ink3)}\n@media(max-width:700px){\n .n2-pz{grid-template-columns:minmax(0,1fr) auto;min-height:60px}\n .n2-pz>.n2-pw.n2-duration{display:flex;grid-column:2;grid-row:1;align-items:flex-end}\n .n2-pz .n2-typ{grid-column:1/-1;justify-self:start}\n .n2-pn{overflow-wrap:anywhere}\n .n2-grid{grid-template-columns:minmax(0,1fr)}\n .n2-spark{gap:1px}\n .n2-spark i{min-width:0}\n .n2 .k1-seg button{min-height:44px}\n}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm51css'; s.textContent="/* Beta 0.54 · Nutzung (Admin), Erste Schritte, Übungen, Tipps */\n.n2{display:flex;flex-direction:column;gap:12px;}\n.n2-kopf{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;}\n.n2-kopf h2{margin:0;font-family:var(--disp);font-size:22px;color:var(--ink);}\n.n2-kopf p{margin:2px 0 0;color:var(--ink3);font-size:13px;}\n.n2-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}\n.n2-kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--surface);}\n.n2-kpi b{font-family:var(--disp);font-size:24px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}\n.n2-kpi span{font-size:12.5px;font-weight:700;color:var(--ink2);}\n.n2-kpi small{font-size:11.5px;color:var(--ink3);}\n.n2-kpi.warn b{color:var(--v1-mittel);}\n.n2-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start;}\n.n2-grid>.card{margin:0;}\n.n2-tr{display:grid;grid-template-columns:minmax(90px,30%) 1fr auto;gap:4px 10px;align-items:center;font-size:13px;color:var(--ink2);padding:4px 0;}\n.n2-tr>i{display:block;height:8px;border-radius:5px;background:var(--surface2);overflow:hidden;}\n.n2-tr>i>i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--brand2),#8b7cf6);}\n.n2-tr b{color:var(--ink);font-variant-numeric:tabular-nums;}\n.n2-tr small{grid-column:2/4;color:var(--ink3);font-size:11.5px;}\n.n2-leute{display:flex;flex-direction:column;gap:6px;}\n.n2-p{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;}\n.n2-p.offen{border-color:var(--brand2);}\n.n2-pz{width:100%;display:grid;grid-template-columns:minmax(0,1.6fr) auto repeat(4,minmax(64px,auto));gap:8px 12px;align-items:center;padding:10px 12px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}\n.n2-pn{min-width:0;display:flex;flex-direction:column;}\n.n2-pn b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.n2-pn small,.n2-pw small{font-size:11.5px;color:var(--ink3);}\n.n2-pw{display:flex;flex-direction:column;align-items:flex-end;}\n.n2-pw b{font-variant-numeric:tabular-nums;font-size:13.5px;}\n.n2-ic{display:flex;gap:4px;} .n2-ic i{font-style:normal;opacity:.25;filter:grayscale(1);} .n2-ic i.an{opacity:1;filter:none;}\n.n2-typ{font-size:11.5px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--surface2);color:var(--ink2);}\n.n2-typ.t-power{background:color-mix(in srgb,var(--v1-hoch) 18%,transparent);color:var(--v1-hoch);}\n.n2-typ.t-regel{background:color-mix(in srgb,var(--brand2) 16%,transparent);color:var(--brand2);}\n.n2-typ.t-inaktiv,.n2-typ.t-nie{background:color-mix(in srgb,var(--v1-ab) 14%,transparent);color:var(--v1-ab);}\n.n2-typ.t-neu{background:color-mix(in srgb,var(--v1-mittel) 16%,transparent);color:var(--v1-mittel);}\n@media (max-width:700px){.n2-pz{grid-template-columns:minmax(0,1fr) auto auto;}.n2-pz>.n2-pw:nth-of-type(n+3),.n2-pz>.n2-ic{display:none;}}\n.n2-detail{padding:4px 12px 12px;border-top:1px solid var(--line);}\n.n2-detail h5{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}\n.n2-spark{display:flex;align-items:flex-end;gap:2px;height:46px;margin:10px 0 4px;}\n.n2-spark i{flex:1 1 0;min-width:2px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#8b7cf6,var(--brand2));opacity:.85;}\n.n2-heatl{display:flex;flex-wrap:wrap;gap:6px;}\n.n2-hs{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface2);color:var(--ink2);font:inherit;font-size:12.5px;padding:5px 10px;cursor:pointer;}\n.n2-hs b{color:var(--ink);}\n.n2-heat{position:absolute;left:0;top:0;width:100%;z-index:8500;pointer-events:auto;}\n.n2-heat i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,80,40,.95) 0%,rgba(255,170,0,.55) 45%,rgba(255,170,0,0) 72%);pointer-events:none;}\n.n2-heat-x{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8600;border:0;border-radius:999px;padding:8px 14px;background:#111827;color:#fff;font:inherit;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer;}\n\n/* Erste Schritte */\n.o1-karte{position:relative;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--brand2) 14%,var(--surface)) 0%,var(--surface) 55%,color-mix(in srgb,#8b7cf6 12%,var(--surface)) 100%);}\n.o1-kopf{display:flex;gap:14px;align-items:center;padding-right:28px;}\n.o1-kopf h3{margin:0;font-family:var(--disp);font-size:18px;color:var(--ink);}\n.o1-kopf p{margin:2px 0 0;font-size:13px;color:var(--ink2);line-height:1.4;}\n.o1-ring{flex:0 0 58px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;\n  background:conic-gradient(var(--brand2) calc(var(--p)*1%),var(--surface2) 0);position:relative;}\n.o1-ring::before{content:\"\";position:absolute;inset:6px;border-radius:50%;background:var(--surface);}\n.o1-ring b{position:relative;font-size:13px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}\n.o1-x{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:20px;cursor:pointer;}\n.o1-liste{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;}\n.o1-liste li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--surface2) 70%,transparent);}\n.o1-liste li.ok{opacity:.65;}\n.o1-liste li.ok b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink3) 60%,transparent);}\n.o1-hk{flex:0 0 24px;width:24px;height:24px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;color:#fff;}\n.o1-liste li.ok .o1-hk{background:var(--v1-hoch);border-color:var(--v1-hoch);}\n.o1-hk svg{width:14px;height:14px;}\n.o1-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}\n.o1-t b{font-size:13.5px;color:var(--ink);} .o1-t small{font-size:12px;color:var(--ink3);line-height:1.35;}\n/* Übungen */\n.o1-ueb{display:flex;flex-direction:column;gap:10px;}\n.o1-uk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}\n.o1-uk b{font-size:16px;color:var(--ink);} .o1-uk small{color:var(--ink3);font-size:12px;}\n.o1-badge{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;border-radius:999px;padding:3px 9px;background:color-mix(in srgb,var(--v1-mittel) 18%,transparent);color:var(--v1-mittel);}\n.o1-auf{margin:0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand2) 10%,transparent);color:var(--ink);font-size:14px;line-height:1.45;}\n.o1-profil{display:flex;gap:14px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:16px;}\n.o1-profil small{display:block;color:var(--ink3);font-size:12px;margin:2px 0 6px;}\n.o1-fehler{margin:0;color:var(--v1-ab);font-size:13px;font-weight:700;}\n.o1-tr{display:flex;flex-direction:column;gap:6px;}\n.o1-trz{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);}\n.o1-wa{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#25d366 12%,var(--surface));border:1px solid color-mix(in srgb,#25d366 35%,transparent);font-size:13.5px;color:var(--ink);}\n.o1-wa p{margin:4px 0 0;color:var(--ink2);}\n.o1-geschafft{text-align:center;position:relative;padding:14px 0 4px;}\n.o1-geschafft h2{margin:4px 0;font-family:var(--disp);}\n.o1-geschafft p{color:var(--ink2);font-size:14px;line-height:1.5;}\n.o1-konfetti{position:relative;height:36px;}\n.o1-konfetti i{position:absolute;left:50%;top:18px;width:8px;height:12px;border-radius:2px;background:var(--brand2);animation:o1k 1.1s ease-out forwards;}\n.o1-konfetti i:nth-child(3n){background:#f59e0b;} .o1-konfetti i:nth-child(3n+1){background:#8b7cf6;}\n.o1-konfetti i:nth-child(1){--x:-120px;--r:220deg}.o1-konfetti i:nth-child(2){--x:-90px;--r:-160deg}.o1-konfetti i:nth-child(3){--x:-60px;--r:300deg}.o1-konfetti i:nth-child(4){--x:-30px;--r:-90deg}\n.o1-konfetti i:nth-child(5){--x:0;--r:180deg}.o1-konfetti i:nth-child(6){--x:30px;--r:-240deg}.o1-konfetti i:nth-child(7){--x:60px;--r:120deg}.o1-konfetti i:nth-child(8){--x:90px;--r:-300deg}\n.o1-konfetti i:nth-child(9){--x:120px;--r:200deg}.o1-konfetti i:nth-child(10){--x:-140px;--r:-200deg}.o1-konfetti i:nth-child(11){--x:140px;--r:260deg}.o1-konfetti i:nth-child(12){--x:-40px;--r:-320deg}\n.o1-konfetti i:nth-child(13){--x:40px;--r:160deg}.o1-konfetti i:nth-child(14){--x:0;--r:-120deg}\n@keyframes o1k{0%{transform:translate(-50%,0) rotate(0);opacity:1}100%{transform:translate(calc(-50% + var(--x)),-30px) rotate(var(--r));opacity:0}}\n@media (prefers-reduced-motion:reduce){.o1-konfetti i{animation:none;opacity:0}}\n.o1-uebs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}\n.o1-ub{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;}\n.o1-ub svg{width:20px;height:20px;color:var(--brand2);} .o1-ub small{color:var(--ink3);font-size:12px;line-height:1.35;}\n.o1-tipp .i1-ic{font-size:22px;}\n.o1-geschafft h2{text-align:center;}\n.o1-ueb .btnrow{justify-content:flex-end;}\n.n2-kopf p{margin:0;color:var(--ink3);font-size:13px;}\n.n2-zeile{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;}\n.n2-ds{font-size:12.5px;}\n.n2-dsx h4{margin:14px 0 4px;font-size:14px;color:var(--ink);}\n.n2-dsx p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink2);}\n\n.n2-spark[hidden]{display:none}\n.n2-typ.t-nie{background:var(--surface);color:var(--ink3)}\n@media(max-width:700px){\n .n2-pz{grid-template-columns:minmax(0,1fr) auto;min-height:60px}\n .n2-pz>.n2-pw.n2-duration{display:flex;grid-column:2;grid-row:1;align-items:flex-end}\n .n2-pz .n2-typ{grid-column:1/-1;justify-self:start}\n .n2-pn{overflow-wrap:anywhere}\n .n2-grid{grid-template-columns:minmax(0,1fr)}\n .n2-spark{gap:1px}\n .n2-spark i{min-width:0}\n .n2 .k1-seg button{min-height:44px}\n}\n\n.n2-monatsblick{background:#1b2221;color:#f0f6f3;padding:clamp(16px,3vw,26px);border:1px solid #35443f;border-radius:20px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}\n.n2-monatsblick h3{margin:8px 0;color:inherit;font-size:18px}\n.n2-monatsblick small,.n2-monatsblick p{color:#c0d0ca;font-size:14px;line-height:1.55}\n.n2-monatsblick progress{width:100%;height:10px;display:block;accent-color:#b8e4ba;margin-block:8px}\n.n2-monatsblick summary{min-height:44px;padding-block:12px;cursor:pointer}\n.n2-quote,.n2-reichweite{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}\n.n2-quote b{font:800 clamp(30px,6vw,48px)/1.1 Heim,system-ui;color:#bdedc6}\n.n2-monatswerte{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:16px;margin-block:18px;font-size:14px}\n.n2-monatswerte b{display:block;font-size:20px}\n.n2-reichweite{border-top:1px solid #374741;padding:14px 0}\n.n2-monatsblick .n2-deutung{padding:12px 14px;background:#26312e;border-radius:12px;margin:12px 0 0;color:#e3f1e8}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.55 · Wohlfühl-Design
    - Lebendiger Hintergrund in den Vereinsfarben (Blau, Hellblau, Orange), weiche Formen, geschwungene Linien
