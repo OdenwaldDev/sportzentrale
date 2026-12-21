@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.517',v:'0.99.517',datum:'2026-12-21',titel:'Deine Neuigkeiten',kurz:'Unter Orga findest du deine ungelesenen Nachrichten ganz oben.',punkte:[{t:'Tippe auf Neuigkeiten, um die letzten sechs ungelesenen Nachrichten zu sehen. Häufig genutzte Arbeitsbereiche rücken auf diesem Gerät nach vorne.'}]},
   {id:'0.99.516',v:'0.99.516',datum:'2026-12-21',titel:'Orga im Monatsbericht',kurz:'Die Statistik verwendet die gleichen Überschriften wie die Startseite.',punkte:[{r:'admin',t:'Aufgaben, Termine und Im Verein zeigen getrennt, wie viele Konten die Banner sehen, öffnen und darin weitergehen.'}]},
   {id:'0.99.515',v:'0.99.515',datum:'2026-12-21',titel:'Jahreswert und Zusagen',kurz:'Die Jahreskarte zeigt nur laufende Verträge.',punkte:[{r:'partner',t:'Im Partnergraphen siehst du weiterhin Zusagen über die gesamte Laufzeit. Reservierte Plätze richten sich nach den vereinbarten Spielzeiten.'}]},
   {id:'0.99.514',v:'0.99.514',datum:'2026-12-21',titel:'Änderungen im Profil finden',kurz:'Im Konto heißt der Einstieg jetzt „Was ist neu?“.',punkte:[{t:'Du kannst die Übersicht jederzeit unter „Mehr“ oder über dein Profil öffnen.'}]},

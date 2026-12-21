@@ -384,17 +384,21 @@ setInterval(() => { if(!document.hidden && document.querySelector('#panel-home.a
 if(typeof svzInhalt === 'function'){ const _zi154 = svzInhalt; svzInhalt = async function(m){ const x = await _zi154.apply(this, arguments);
   try{ if(m && m.data && m.data.typ === 'spielerstart') x.knopf = `<a class="btn" href="${SS_ZIEL}" data-ss-pruefen>Prüfen</a>`; }catch(e){} return x; }; }
 if(typeof svMeldungZeigen === 'function'){ const _mz154 = svMeldungZeigen; svMeldungZeigen = async function(ids){
+  const owner=SVU?.id;
+  if(!owner)return;
   try{
     if(Array.isArray(ids) && ids.length && typeof SVB !== 'undefined' && SVB.sb){
       const { data, error } = await SVB.sb.from('meldungen').select('id,data,gelesen_at').in('id', ids);
+      if(SVU?.id!==owner||window.__svbcOut)return;
       // Nur wenn alle angetippten Nachrichten Spieleranfragen sind, direkt weiter. Sonst das übliche Blatt mit dem Knopf „Prüfen“.
       if(!error && Array.isArray(data) && data.length === ids.length && data.every(m => m.data && m.data.typ === 'spielerstart')){
         const neu = data.filter(m => !m.gelesen_at).map(m => m.id);
-        if(neu.length){ try{ await SVB.sb.rpc('meldungen_gelesen', { p_ids: neu }); }catch(e){} }
-        ssOeffnen(); return;
+        if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen', { p_ids: neu });if(!r?.error&&SVU?.id===owner)window.dispatchEvent(new Event('sv-news-read')); }catch(e){} }
+        if(SVU?.id===owner&&!window.__svbcOut)ssOeffnen(); return;
       }
     }
   }catch(e){}
+  if(SVU?.id!==owner||window.__svbcOut)return;
   return _mz154.apply(this, arguments);
 }; }
 

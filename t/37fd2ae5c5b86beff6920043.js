@@ -1,3 +1,5 @@
+/* =====================================================================
+   Sportzentrale Beta 0.63 · Weiche für die Store-Apps (iPhone, Android) und „Konto löschen“
    Die Web-App läuft unverändert weiter. In der Store-App (Capacitor) kommen dazu:
    - Mitteilungen über Apple (APNs) und Google (FCM) statt Web-Push, mit denselben Knöpfen in der App
    - Tipp auf eine Mitteilung öffnet genau die Meldung

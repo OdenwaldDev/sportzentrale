@@ -1504,10 +1504,14 @@ window.addEventListener('pagehide',()=>{ if(_spOffen){ try{ localStorage.setItem
 SVZ_ART.update=['📲','Update'];
 { const _zi39=svzInhalt; svzInhalt=async function(m){ if(m&&m.art==='update')return {h:'',knopf:`<button class="btn" type="button" data-svzneu>✨ Was ist neu</button>`,ohneText:false}; return _zi39.apply(this,arguments); }; }
 { const _mz39=svMeldungZeigen; svMeldungZeigen=async function(ids){
+  const owner=SVU?.id;
+  if(!owner)return;
   let M=null; try{ const {data,error}=await SVB.sb.from('meldungen').select('id,art,gelesen_at').in('id',ids); if(!error)M=data||[]; }catch(e){}
+  if(SVU?.id!==owner||window.__svbcOut)return;
   if(M&&M.length&&M.every(m=>m.art==='update')){
     const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
-    if(neu.length){ try{ await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu}); }catch(e){} try{ svBadges(); }catch(e){} }
+    if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(!r?.error&&SVU?.id===owner){window.dispatchEvent(new Event('sv-news-read'));svBadges()} }catch(e){} }
+    if(SVU?.id!==owner||window.__svbcOut)return;
     try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){}
     window.__spShown=true; _spOffen=true; spHistory();
     try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}

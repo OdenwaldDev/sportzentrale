@@ -381,8 +381,9 @@ window.addEventListener('online',hzRollenErneut);
 document.addEventListener('visibilitychange',hzRollenErneut);
 function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
- let nav=hello.querySelector('.hzRessorts');
+ let nav=hello.querySelector('.hzRessorts')||home.querySelector(':scope > .hzRessorts');
  const clear=()=>{nav?.remove()};
+ home.hzPrio=null;
  if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();return false}
  if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
   clear();nav=null;
@@ -421,12 +422,51 @@ function hzMeineRollen(home,hello,junior){
    const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
    return (assigned||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
  });
- // Sichtbare Schnellzugriffe haben Vorrang, weil sie auch offene Aufgaben zeigen.
+ // Nur lokale Tageszähler. Die Rollenprüfung oben bleibt maßgeblich.
+ const storage='sv_orga_prio_1:'+uid;
+ const scores=new Map(),validKeys=new Set(entries.map(([k])=>k));
+ const read=()=>{
+  try{
+   const day=Math.floor(Date.now()/86400000),rows=JSON.parse(localStorage.getItem(storage)||'[]');
+   return Array.isArray(rows)?rows.filter(r=>Array.isArray(r)&&r.length===3&&
+    Number.isInteger(r[0])&&r[0]<=day&&r[0]>day-7&&validKeys.has(r[1])&&Number.isInteger(r[2])&&r[2]>0&&r[2]<=100):[];
+  }catch{return []}
+ };
+ const recent=read();
+ if(!state.laden&&!state.fehler)try{
+  const saved=localStorage.getItem(storage);
+  if(saved&&saved!==JSON.stringify(recent)){
+   if(recent.length)localStorage.setItem(storage,JSON.stringify(recent));else localStorage.removeItem(storage);
+  }
+ }catch{}
+ for(const [,k,n] of recent)scores.set(k,(scores.get(k)||0)+n);
+ const rank=k=>scores.get(k)>=5?scores.get(k):0;
+ entries.sort(([a],[b])=>rank(b)-rank(a));
+ home.hzPrio={uid,validKeys,record:k=>{
+  if(state.laden||state.fehler||!validKeys.has(k)||SVU?.id!==uid||window.__svbcOut||!allowed(k))return;
+  const rows=read(),now=Math.floor(Date.now()/86400000),today=rows.find(r=>r[0]===now&&r[1]===k);
+  if(today)today[2]=Math.min(100,today[2]+1);else rows.push([now,k,1]);
+  try{localStorage.setItem(storage,JSON.stringify(rows))}catch{}
+ }};
+ if(!home.hzPrioWired){
+  home.hzPrioWired=true;
+  home.addEventListener('click',e=>{
+   const b=e.target.closest('button[data-ressort],#svHeute button[data-ht]');
+   if(!e.isTrusted||!b||b.disabled||home.dataset.bereich!=='orga'||!b.getClientRects().length)return;
+   home.hzPrio?.record(b.dataset.ressort||b.dataset.ht);
+  },true);
+ }
  const liste=home.querySelector('#svHeute .ht-liste');
  if(liste&&home.dataset.bereich==='orga'){
+  for(const old of liste.querySelectorAll('[data-hz-promoted]')){
+   if(!validKeys.has(old.dataset.ht)||!rank(old.dataset.ht)||old.querySelector('.ht-n'))old.removeAttribute('data-hz-promoted');
+  }
   for(let i=entries.length-1;i>=0;i--){
-   const ziel=liste.querySelector('button[data-ht="'+entries[i][0]+'"]');
-   if(ziel&&!ziel.disabled&&ziel.getClientRects().length&&getComputedStyle(ziel).visibility==='visible')entries.splice(i,1);
+   const k=entries[i][0],ziel=liste.querySelector('button[data-ht="'+k+'"]');
+   if(!ziel||ziel.disabled)continue;
+   if(rank(k)&&!ziel.querySelector('.ht-n')){
+    if(!ziel.hasAttribute('data-hz-promoted'))ziel.setAttribute('data-hz-promoted','');
+   }else if(ziel.getClientRects().length&&getComputedStyle(ziel).visibility==='visible')entries.splice(i,1);
   }
  }
  if(!entries.length){clear();return state.player}
@@ -645,11 +685,94 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
       render();
     }
 }
+
+// Persönliches Postfach. Es bleibt beim vorhandenen Lesestatus der Meldung.
+function hzNeuigkeiten(home,hello){
+ const uid=typeof SVU!=='undefined'&&SVU?.id;
+ const old=home.hzPost;
+ if(old&&(old.uid!==uid||!old.box.isConnected||old.box.parentElement!==hello||window.__svbcOut)){
+  old.stop();home.hzPost=null;
+ }
+ if(!uid||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from)return;
+ if(home.dataset.bereich!=='orga'){if(home.hzPost)home.hzPost.box.hidden=true;return}
+ if(home.hzPost){if(home.hzPost.box.hidden)home.hzPost.box.hidden=false;home.hzPost.check();return}
+ const box=document.createElement('details');
+ box.className='hz-post';
+ box.innerHTML='<summary>Neuigkeiten <span hidden></span></summary><div class="hz-post-list"></div><p role="status"></p><button type="button" hidden>Mehr anzeigen</button>';
+ hello.append(box);
+ const list=box.querySelector('div'),badge=box.querySelector('span'),note=box.querySelector('p'),more=box.querySelector('button');
+ let last=-Infinity,busy=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
+ const abort=new AbortController();
+ const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
+ const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
+ const state=home.hzPost={uid,box,check(){
+  if(active()&&(dirty||performance.now()-last>60000))load();
+ },stop(){abort.abort();observer?.disconnect();clearInterval(timer);box.remove()}};
+ function button(m){
+  const b=document.createElement('button');b.type='button';b.dataset.newsId=String(m.id);
+  const t=document.createElement('b'),d=document.createElement('small');
+  t.textContent=m.titel||'Mitteilung';
+  const date=new Date(m.created_at);
+  d.textContent=Number.isFinite(date.getTime())?date.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  b.append(t,d);
+  b.onclick=async()=>{
+   if(!valid()||b.disabled)return;
+   b.disabled=true;
+   try{await svMeldungZeigen([m.id])}finally{b.disabled=false}
+  };
+  return b;
+ }
+ async function load(next=false){
+  if(!active())return;
+  if(busy){if(!next)again=true;return}
+  busy=true;dirty=false;last=performance.now();
+  more.disabled=true;
+  const cursor=next&&rows.at(-1)?.id;
+  try{
+   let q=SVB.sb.from('meldungen').select('id,titel,created_at',cursor?{}:{count:'exact'}).eq('user_id',uid).is('gelesen_at',null).order('id',{ascending:false});
+   if(cursor)q=q.lt('id',cursor);
+   const size=cursor?6:Math.min(990,Math.max(6,rows.length));
+   const {data,count,error}=await q.limit(size+1);
+   if(!valid())return;
+   if(error||!Array.isArray(data))throw Error();
+   const part=data.slice(0,size);
+   const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;
+   if(!cursor){
+    rows=[];list.replaceChildren();
+    badge.hidden=!count;badge.textContent=count?String(count):'';
+    badge.setAttribute('aria-label',(count||0)+' ungelesen');
+   }
+   for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
+   if(focusId&&!cursor)([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
+   note.textContent=rows.length?'':'Alles gelesen';
+   more.hidden=data.length<=size;more.textContent='Mehr anzeigen';
+   more.onclick=()=>{moreAuto=true;load(true)};
+  }catch{
+   if(!valid())return;
+   note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
+   moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!!cursor);
+  }finally{
+   busy=false;more.disabled=false;
+   if(again&&valid()){again=false;refresh()}
+  }
+ }
+ function refresh(){dirty=true;if(active())load()}
+ if(typeof IntersectionObserver==='function'){
+  observer=new IntersectionObserver(entries=>{
+   if(moreAuto&&box.open&&!more.hidden&&!busy&&entries.some(e=>e.isIntersecting))load(true);
+  });observer.observe(more);
+ }
+ const timer=setInterval(()=>{if(!valid())state.stop();else if(!box.open)state.check()},65000);
+ for(const name of ['sv-news-read','online','focus'])window.addEventListener(name,refresh,{signal:abort.signal});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()},{signal:abort.signal});
+ box.ontoggle=()=>{if(box.open)state.check()};
+ state.check();
+}
 function hzOrdnen(){ const home = document.getElementById('panel-home'), hello = document.getElementById('svHeute') && document.getElementById('svHello'); if(!home || !hello || hello.parentNode !== home || HZ.laeuft) return;
   HZ.laeuft = true; if(HZ.beob) HZ.beob.disconnect();
   try{ const P = hzPlan(); HZ.k = P.k; HZ.scout = !!P.scout; home.dataset.hz = P.k + (P.scout ? ' scout' : '');
     const trainer = hzTrainerKarte(home, P.k);
-    const weg = new Set(P.weg.concat(P.listen ? [] : HZ_LISTEN)), kinder = [...home.children];
+    const weg = new Set(P.weg.concat(P.listen ? [] : HZ_LISTEN)), kinder = [...home.children].filter(x=>!x.classList.contains('hzRessorts'));
     // 1. ausblenden, was diese Sicht nicht braucht (die Karte bleibt im Dokument, das Modul findet sie weiter)
     kinder.forEach(x => { if(x.classList.contains('hz-k') || x.id === 'hzAnp') return; const aus = x.id ? weg.has(x.id) : (!P.listen && (x.classList.contains('sechead') || x.classList.contains('frow')));
       if(aus !== x.hasAttribute('data-hz-weg')){ if(aus) x.setAttribute('data-hz-weg', ''); else x.removeAttribute('data-hz-weg'); } });
@@ -664,10 +787,16 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     const fremd = kinder.filter(x => x.id && !bekannt.has(x) && !weg.has(x.id) && !HZ_LISTEN.includes(x.id) && x.id !== 'hzAnp' && !x.classList.contains('hz-k'));
     const listen = kinder.filter(x => !bekannt.has(x) && !fremd.includes(x) && !x.classList.contains('hz-k') && x.id !== 'hzAnp');   // Scouting-Listen und ihre Überschriften in ihrer Reihenfolge
     hzBereiche(home,hello,P);
+    if(typeof hzNeuigkeiten==="function")hzNeuigkeiten(home,hello);
     const orga=x=>hzDa(x)&&x.id!=='fiHome'&&x.id!=='p696entry';
     const hatA = A.some(orga), hatB = B.some(orga), hatD = D.concat(fremd).some(orga);
     const folge = [hello, trainer, hatA || !trainer ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
     hzOrgaBanner(kinder,folge,A,B,D,fremd,orga);
+    const shortcuts=home.querySelector('.hzRessorts');
+    if(shortcuts&&home.dataset.bereich==='orga'){
+      const after=hatA?Math.max(folge.indexOf(home.querySelector('.hz-k[data-hz=a]')),...A.map(x=>folge.indexOf(x))):0;
+      folge.splice(Math.max(1,after+1),0,shortcuts);
+    }
     const sync=hello.querySelector('.hz-bereiche')?.hzSync;
     for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear,.hz-technik'))folge.splice(i,1);
     if(sync){

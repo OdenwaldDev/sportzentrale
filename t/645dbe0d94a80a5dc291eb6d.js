@@ -1483,7 +1483,12 @@ async function svzInhalt(m){ const d=m.data||{};
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
 async function svMeldungZeigen(ids){
+  const owner=typeof SVU!=='undefined'&&SVU?.id;
+  const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
+  if(!sameUser())return;
   let M=[]; try{ const {data,error}=await SVB.sb.from('meldungen').select('*').in('id',ids); if(error)throw error; M=data||[]; }catch(e){ M=null; }
+  if(!sameUser())return;
+  if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
   M=M.filter(m=>m.data?.typ!=='zugang' || (!m.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(m.data.anfrage))));
@@ -1492,6 +1497,7 @@ async function svMeldungZeigen(ids){
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>
       ${m.text&&!x.ohneText?`<p class="svz-text">${svEsc(m.text)}</p>`:''}${m.data?.typ==='spielerfoto'?'<div data-svzfoto><div class="hz-photo"><button type="button" class="btn" data-foto-direkt>Profilbild hinzufügen</button></div><div role="status"></div></div>':x.h}${x.knopf?`<div class="btnrow">${x.knopf}</div>`:''}</section>`); }
+  if(!sameUser())return;
   SVZ.offen=ids.join(',');
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
@@ -1546,7 +1552,7 @@ async function svMeldungZeigen(ids){
     W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
   }
   const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
-  if(neu.length){ try{ await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu}); }catch(e){}
+  if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(new Event('sv-news-read')); }catch(e){return}
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen
