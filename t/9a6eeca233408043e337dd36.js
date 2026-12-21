@@ -1,3 +1,4 @@
+  {id:'0.99.116',v:'0.99.116',datum:'2026-11-21',titel:'Aktueller Verein im Scouting',kurz:'Liga, Vereinsname und Suchfilter verwenden dieselbe aktuelle Zugehörigkeit.',punkte:[{ic:'i',t:'Wechsel richtig einordnen',d:'Markt und Profil zeigen den aktuellen Kader, ersatzweise belegte Einsätze. Mehrere Mannschaften bleiben sichtbar. Frühere Saisonstatistiken bleiben erhalten. Gruppenliga-Spieler außerhalb unseres Gebiets werden auch bei anderen Gruppenliga-Staffeln ausgeblendet.',r:'scout'}]},
   {id:'0.99.115',v:'0.99.115',datum:'2026-11-21',titel:'Scouting in unserem Gebiet',kurz:'In der Gruppenliga konzentriert sich die Spielersuche auf Bergstraße und Odenwald.',
     punkte:[{ic:'i',t:'Passende Vereine im Blick',d:'Gruppenliga-Spieler anderer Kreise erscheinen nicht mehr in Suche, Kandidatenlisten und automatischen Scout-Vorschlägen. Eigene Spieler, Jugend und die unteren Ligen bleiben erhalten. Bisherige Notizen und Statistiken bleiben gespeichert.',r:'scout'}]},
   {id:'0.99.114',v:'0.99.114',datum:'2026-11-21',titel:'Vereinbarungen im Partnerflow',kurz:'Nachlässe bleiben bis zum Abschluss nachvollziehbar. Trikots werden nach bestätigter Stückzahl getrennt abgerechnet.',
@@ -1530,10 +1531,3 @@ MN_STD.cols.splice(0,MN_STD.cols.length,'pos','alter','fuss','status','bet','not
 MN_COLGRP.splice(0,MN_COLGRP.length,['Spielerdaten',['pos','pos2','alter','geb','fuss','groesse','gewicht']],['Verfügbarkeit & Training',['status','bet','r28','note']],['Spiele',['ein','min','tore']],
   ['Bewertung',['mscore','eye','skills','treue']],['Planung',['zuk']],['Kontakt',['tel','mail']]);
 if(SV50_COLS.skills)SV50_COLS.skills.t='PlayStyles';
-if(SV50_COLS.status)SV50_COLS.status.t='Verfügbar';
-{ const _vp40=trViewPlayers; trViewPlayers=function(B){ try{ if(typeof MN!=='undefined'&&MN.sp){ MN.sp.group=false; MN.sp.cols=MN.sp.cols.filter(mnColOk); } }catch(e){}
-  const r=_vp40.apply(this,arguments);
-  try{ B.querySelectorAll('[data-mngrp]').forEach(b=>b.remove()); }catch(e){}
-  return r; }; }
-// Gespeicherte Ansichten ohne Gruppierung vergleichen (sonst steht dauernd „geändert“ dran)
-{ const _vd40=mnViewDef; mnViewDef=function(id){ const v=_vd40.apply(this,arguments); return v&&v.group!==false?Object.assign({},v,{group:false}):v; }; }

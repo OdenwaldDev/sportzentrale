@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.489', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.490', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19695,6 +19695,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.490',v:'0.99.490',datum:'2026-12-21',titel:'Deine Bereiche',kurz:'Orga lädt fehlende Bereiche nach, sobald das Netz zurück ist.',punkte:['Sichtbare Schnellzugriffe erscheinen nur einmal.']},
   {id:'0.99.489',v:'0.99.489',datum:'2026-12-20',titel:'Team auf einen Blick',kurz:'Die untere Leiste zeigt jetzt kurz „Team“.',punkte:['Vor jedem Update wird die Paketgröße geprüft.']},
   {id:'0.99.488',v:'0.99.488',datum:'2026-12-20',titel:'Deine Orga',kurz:'Eigene Motive für die Schnellzugriffe.',punkte:['Das Handy-Update ist kleiner. Die Wappen behalten ihre Auflösung.']},
   {id:'0.99.487',v:'0.99.487',datum:'2026-12-20',titel:'Finanzen und Partner',kurz:'Eigene Bildmotive für die beiden Bereiche.',punkte:['Konto, Zahlungsplan und Rücklagen sind jetzt leichter zu unterscheiden.']},
@@ -41267,20 +41268,34 @@ function hzPlanVorschau(row,v){
   row.append(d);d.onclose=()=>d.remove();d.showModal();
 }
 
+function hzRollenErneut(){
+ const r=HZ.rollen;
+ if(!r?.fehler||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
+ r.neu=true;
+ hzOrdnen();
+}
+window.addEventListener('online',hzRollenErneut);
+document.addEventListener('visibilitychange',hzRollenErneut);
 function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
  let nav=hello.querySelector('.hzRessorts');
  const clear=()=>{nav?.remove()};
  if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();return false}
- if(HZ.rollen?.uid!==uid){
+ if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
   clear();nav=null;
-  const state=HZ.rollen={uid,player:false,keys:[]};
+  const alt=HZ.rollen?.uid===uid?HZ.rollen:null;
+  const state=HZ.rollen={uid,player:!!alt?.player,keys:[],laden:true,versuch:(alt?.versuch||0)+1};
   const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
   Promise.allSettled([
    Promise.resolve().then(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
    Promise.resolve().then(()=>SVB.sb.rpc('meine_mannschaft'))
   ]).then(([f,m])=>{
    if(!valid())return;
+   state.laden=false;
+   state.fehler=[f,m].some(x=>x.status==='rejected'||!x.value||!!x.value.error);
+   if(state.fehler&&state.versuch<=3){
+    setTimeout(()=>{if(valid())hzRollenErneut()},[3000,15000,60000][state.versuch-1]);
+   }
    state.keys=f.value?.error?[]:(f.value?.data||[]).map(r=>r.bereich);
    state.player=!!(!m.value?.error&&m.value?.data?.ok&&m.value.data.ich);
    hzOrdnen();
@@ -41303,6 +41318,14 @@ function hzMeineRollen(home,hello,junior){
    const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
    return (assigned||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
  });
+ // Sichtbare Schnellzugriffe haben Vorrang, weil sie auch offene Aufgaben zeigen.
+ const liste=home.querySelector('#svHeute .ht-liste');
+ if(liste&&home.dataset.bereich==='orga'){
+  for(let i=entries.length-1;i>=0;i--){
+   const ziel=liste.querySelector('button[data-ht="'+entries[i][0]+'"]');
+   if(ziel&&!ziel.disabled&&ziel.getClientRects().length&&getComputedStyle(ziel).visibility==='visible')entries.splice(i,1);
+  }
+ }
  if(!entries.length){clear();return state.player}
  const key=JSON.stringify([uid,entries.map(e=>e[0])]);
  if(nav?.dataset.key!==key){

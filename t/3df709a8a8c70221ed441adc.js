@@ -1,3 +1,10 @@
+if(SV50_COLS.status)SV50_COLS.status.t='Verfügbar';
+{ const _vp40=trViewPlayers; trViewPlayers=function(B){ try{ if(typeof MN!=='undefined'&&MN.sp){ MN.sp.group=false; MN.sp.cols=MN.sp.cols.filter(mnColOk); } }catch(e){}
+  const r=_vp40.apply(this,arguments);
+  try{ B.querySelectorAll('[data-mngrp]').forEach(b=>b.remove()); }catch(e){}
+  return r; }; }
+// Gespeicherte Ansichten ohne Gruppierung vergleichen (sonst steht dauernd „geändert“ dran)
+{ const _vd40=mnViewDef; mnViewDef=function(id){ const v=_vd40.apply(this,arguments); return v&&v.group!==false?Object.assign({},v,{group:false}):v; }; }
 
 /* ---------- Erklärung an jedem Tabellenkopf ---------- */
 const SV40_KPI=[
