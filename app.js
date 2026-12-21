@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.540', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.541', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19694,11 +19694,29 @@ function avBrowser(){ const u=navigator.userAgent||'';
   if(/SamsungBrowser/.test(u))return 'Samsung Internet'; if(/Edg[A]?\//.test(u))return 'Edge'; if(/Firefox|FxiOS/.test(u))return 'Firefox';
   if(/CriOS|Chrome/.test(u))return 'Chrome'; if(/Safari/.test(u))return 'Safari'; return 'anderer'; }
 function avApp(){ try{ return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true; }catch(e){ return false; } }
+// Beim nativen Client ist die Laufzeit die App selbst. APP_BUILD bleibt der Webstand.
+async function avLaufzeit(){
+  const cap=window.Capacitor;
+  try{
+    const os=cap?.getPlatform?.();
+    if(cap?.isNativePlatform?.()&&['android','ios'].includes(os)){
+      let timer,build='';
+      try{
+        const info=await Promise.race([cap.Plugins.App.getInfo(),new Promise(resolve=>{timer=setTimeout(resolve,1500)})]);
+        if(/^[1-9][0-9]{0,9}$/.test(String(info?.build)))build=' '+info.build;
+      }catch{}finally{clearTimeout(timer)}
+      return {app:true,browser:(os==='android'?'Android':'iOS')+build};
+    }
+  }catch{}
+  return {app:avApp(),browser:avBrowser()};
+}
 let _avGemeldet=0;
-async function appMelden(){
-  _avGemeldet=Date.now();
+async function appMelden(versuch=0){
+  if(!SVU?.id){if(versuch<5&&!window.__svbcOut)setTimeout(()=>appMelden(versuch+1),5000);return}
   try{ const host=(location.host+location.pathname).replace(/index\.html$/,'');
-    await SVB.sb.rpc('app_melden',{p:{geraet:avGeraet(),build:APP_BUILD,host,app:avApp(),plattform:avPlattform(),browser:avBrowser()}}); }catch(e){}
+    const uid=SVU?.id, laufzeit=await avLaufzeit();
+    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
+    const {error}=await SVB.sb.rpc('app_melden',{p:{geraet:avGeraet(),build:APP_BUILD,host,plattform:avPlattform(),...laufzeit}}); if(!error&&uid===SVU?.id)_avGemeldet=Date.now(); }catch(e){}
 }
 setTimeout(appMelden,2500);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&Date.now()-_avGemeldet>6*36e5)appMelden(); });
@@ -19714,7 +19732,9 @@ function avStatus(info){
   if(info&&info.patch&&avNr(info.patch)!=null&&avNr(info.patch)<100000)return {k:'alt',build:null,g:null,t:'vor Beta 0.36',patch:info.patch};
   return {k:'unb',build:null,g:null,t:'noch keine Meldung'};
 }
-function avGeraetText(g){ if(!g)return ''; return [g.app?'App':'Browser',g.plattform,AV_ADR_T[g.adresse]||''].filter(Boolean).join(' · '); }
+function avGeraetText(g){ if(!g)return ''; const m=g.app&&/^(Android|iOS)(?: ([1-9][0-9]{0,9}))?$/.exec(g.browser);
+  if(m)return m[1]+' '+(m[2]?'Build '+m[2]:'· Build unbekannt');
+  return [g.app?(g.adresse==='andere'?'App · Build unbekannt':'Web-App'):'Browser',g.plattform,AV_ADR_T[g.adresse]||''].filter(Boolean).join(' · '); }
 function avZiel(u,info){
   const g=(info&&info.geraete)||[];
   if(g.length&&(g[0].adresse==='alt'||g[0].adresse==='neu'))return g[0].adresse;
@@ -19832,6 +19852,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.541',v:'0.99.541',datum:'2026-12-22',titel:'Android-Update prüfen',kurz:'Für den geschlossenen Test gibt es Build 15.',punkte:[{t:'Bei einer älteren Android-Version kannst du direkt im Play Store nachsehen. Eine laufende Aufzeichnung hat Vorrang.'},{t:'Die Geräteübersicht zeigt die gemeldete App-Buildnummer getrennt von der Webversion.'}]},
   {id:'0.99.540',v:'0.99.540',datum:'2026-12-22',titel:'Angebote im Partnerbereich',kurz:'Fehlende Angebotsdaten sind im Partnerverlauf erkennbar.',punkte:[{r:'partner',t:'Fehlt das Angebotsdatum, bleibt ein eindeutig angebotener Platz sichtbar. Die Grafik weist auf die Lücke hin und setzt keinen geschätzten Betrag ein.'}]},
   {id:'0.99.539',v:'0.99.539',datum:'2026-12-22',titel:'Premium-Zusagen',kurz:'Zwei Plätze, getrennte Unterschriften.',punkte:[{r:'partner',t:'Bei zwei gleich teuren Premium-Plätzen bleibt nach der ersten Unterschrift der zweite als Zusage sichtbar, wenn alle Vertragswerte passen.'}]},
   {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},

@@ -412,11 +412,29 @@ function avBrowser(){ const u=navigator.userAgent||'';
   if(/SamsungBrowser/.test(u))return 'Samsung Internet'; if(/Edg[A]?\//.test(u))return 'Edge'; if(/Firefox|FxiOS/.test(u))return 'Firefox';
   if(/CriOS|Chrome/.test(u))return 'Chrome'; if(/Safari/.test(u))return 'Safari'; return 'anderer'; }
 function avApp(){ try{ return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true; }catch(e){ return false; } }
+// Beim nativen Client ist die Laufzeit die App selbst. APP_BUILD bleibt der Webstand.
+async function avLaufzeit(){
+  const cap=window.Capacitor;
+  try{
+    const os=cap?.getPlatform?.();
+    if(cap?.isNativePlatform?.()&&['android','ios'].includes(os)){
+      let timer,build='';
+      try{
+        const info=await Promise.race([cap.Plugins.App.getInfo(),new Promise(resolve=>{timer=setTimeout(resolve,1500)})]);
+        if(/^[1-9][0-9]{0,9}$/.test(String(info?.build)))build=' '+info.build;
+      }catch{}finally{clearTimeout(timer)}
+      return {app:true,browser:(os==='android'?'Android':'iOS')+build};
+    }
+  }catch{}
+  return {app:avApp(),browser:avBrowser()};
+}
 let _avGemeldet=0;
-async function appMelden(){
-  _avGemeldet=Date.now();
+async function appMelden(versuch=0){
+  if(!SVU?.id){if(versuch<5&&!window.__svbcOut)setTimeout(()=>appMelden(versuch+1),5000);return}
   try{ const host=(location.host+location.pathname).replace(/index\.html$/,'');
-    await SVB.sb.rpc('app_melden',{p:{geraet:avGeraet(),build:APP_BUILD,host,app:avApp(),plattform:avPlattform(),browser:avBrowser()}}); }catch(e){}
+    const uid=SVU?.id, laufzeit=await avLaufzeit();
+    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
+    const {error}=await SVB.sb.rpc('app_melden',{p:{geraet:avGeraet(),build:APP_BUILD,host,plattform:avPlattform(),...laufzeit}}); if(!error&&uid===SVU?.id)_avGemeldet=Date.now(); }catch(e){}
 }
 setTimeout(appMelden,2500);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&Date.now()-_avGemeldet>6*36e5)appMelden(); });
@@ -432,7 +450,9 @@ function avStatus(info){
   if(info&&info.patch&&avNr(info.patch)!=null&&avNr(info.patch)<100000)return {k:'alt',build:null,g:null,t:'vor Beta 0.36',patch:info.patch};
   return {k:'unb',build:null,g:null,t:'noch keine Meldung'};
 }
-function avGeraetText(g){ if(!g)return ''; return [g.app?'App':'Browser',g.plattform,AV_ADR_T[g.adresse]||''].filter(Boolean).join(' · '); }
+function avGeraetText(g){ if(!g)return ''; const m=g.app&&/^(Android|iOS)(?: ([1-9][0-9]{0,9}))?$/.exec(g.browser);
+  if(m)return m[1]+' '+(m[2]?'Build '+m[2]:'· Build unbekannt');
+  return [g.app?(g.adresse==='andere'?'App · Build unbekannt':'Web-App'):'Browser',g.plattform,AV_ADR_T[g.adresse]||''].filter(Boolean).join(' · '); }
 function avZiel(u,info){
   const g=(info&&info.geraete)||[];
   if(g.length&&(g[0].adresse==='alt'||g[0].adresse==='neu'))return g[0].adresse;
@@ -550,6 +570,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.541',v:'0.99.541',datum:'2026-12-22',titel:'Android-Update prüfen',kurz:'Für den geschlossenen Test gibt es Build 15.',punkte:[{t:'Bei einer älteren Android-Version kannst du direkt im Play Store nachsehen. Eine laufende Aufzeichnung hat Vorrang.'},{t:'Die Geräteübersicht zeigt die gemeldete App-Buildnummer getrennt von der Webversion.'}]},
   {id:'0.99.540',v:'0.99.540',datum:'2026-12-22',titel:'Angebote im Partnerbereich',kurz:'Fehlende Angebotsdaten sind im Partnerverlauf erkennbar.',punkte:[{r:'partner',t:'Fehlt das Angebotsdatum, bleibt ein eindeutig angebotener Platz sichtbar. Die Grafik weist auf die Lücke hin und setzt keinen geschätzten Betrag ein.'}]},
   {id:'0.99.539',v:'0.99.539',datum:'2026-12-22',titel:'Premium-Zusagen',kurz:'Zwei Plätze, getrennte Unterschriften.',punkte:[{r:'partner',t:'Bei zwei gleich teuren Premium-Plätzen bleibt nach der ersten Unterschrift der zweite als Zusage sichtbar, wenn alle Vertragswerte passen.'}]},
   {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},
@@ -1059,7 +1080,3 @@ const SV_PATCHES=[
   {id:'0.99.145',v:'0.99.145',datum:'2026-11-23',titel:'Persönliche Partnerpräsentationen',kurz:'Vorbereitete Partnergespräche lassen sich am Handy und am Bildschirm durchblättern.',punkte:[{ic:'i',t:'Partnergespräch',d:'Eine persönliche Präsentation kann Fotos, ein Paket und konkrete nächste Schritte enthalten.',r:'admin'}]},
   {id:'0.99.144',v:'0.99.144',datum:'2026-11-23',titel:'Euer Logo auf dem Trikotärmel',kurz:'Im Partnerflow seht ihr den Ärmelaufdruck jetzt auch auf dem Stoff des Jugendtrikots.',punkte:[{ic:'i',t:'Ärmel wechseln',d:'Im Trikot-Creator könnt ihr die Nahansichten auf dem blauen Heimtrikot und dem orangefarbenen Auswärtstrikot ansehen.',r:'team'},{ic:'i',t:'Neue Banden',d:'Reguläre Entwürfe starten mit der orangefarbenen Kante aus dem Vereinsdesign.',r:'team'}]},
   {id:'0.99.143',v:'0.99.143',datum:'2026-11-23',titel:'Aufdruck am Trainingsanzug',kurz:'In der Ärmelvorschau folgt das Firmenzeichen der Rundung und den Falten des Stoffs.',punkte:[{ic:'i',t:'Ärmel ansehen',d:'Der schwarze Aufdruck nimmt das Licht der fotografierten Jacke auf.',r:'team'}]},
-  {id:'0.99.142',v:'0.99.142',datum:'2026-11-23',titel:'Kurzansicht für Partnerangebote',kurz:'Ein vorbereiteter Paketlink kann direkt eure Bande und den Trainingsanzug zeigen.',punkte:[{ic:'i',t:'Paket ansehen',d:'Zwischen Bande und Ärmel wechseln und den Preis für die ausgewählten Leistungen ansehen.',r:'team'}]},
-  {id:'0.99.141',v:'0.99.141',datum:'2026-11-23',titel:'Einladungen zum Vereinszugang',kurz:'Die App prüft deinen persönlichen Link, bevor du ein Passwort festlegst.',punkte:[{ic:'i',t:'Abgelaufener Link',d:'Ist der Link verbraucht, kannst du einen neuen Code für deine E-Mail-Adresse anfordern.'}]},
-  {id:'0.99.140',v:'0.99.140',datum:'2026-11-23',titel:'Spielfotos fürs Ergebnis',kurz:'Das Studio schlägt Bilder passend zum Spielausgang vor.',punkte:[{ic:'i',t:'Motive zum Spiel',d:'Nach einem Sieg stehen Jubelbilder weiter vorn, nach einer Niederlage etwa der Mannschaftskreis. Deine eigene Auswahl bleibt gespeichert.',r:'team'},{ic:'i',t:'Farben für Feed und Story',d:'Siege bekommen wärmere Lichter. Bei einer Niederlage bleibt das Foto ruhiger. Die Vorschau zeigt den Farblook des Downloads.',r:'team'}]},
-  {id:'0.99.139',v:'0.99.139',datum:'2026-11-23',titel:'Spieltag nach Lukas’ Vorlage',kurz:'Großes Foto, klarer Endstand und deine Eingaben automatisch gesichert.',punkte:[{ic:'i',t:'Die Ergebnisvorlage ist zurück',d:'Standard ist wieder Lukas’ Vorlage mit Foto oben und großem Endstand darunter. Wenn du die Schützenliste einschaltest, erscheinen die belegten Tore beider Mannschaften samt Minuten.',r:'team'},{ic:'i',t:'Bilder auswählen und ausrichten',d:'Die Galerie lässt sich ziehen und über Regler oder Pfeile durchsehen. Vier neue Tagesmotive ergänzen den Fundus. Vorschläge richten sich nach Anstoß und Jahreszeit. Beitrag und Story haben eigene Bildausschnitte mit Position und Zoom.',r:'team'},{ic:'i',t:'Eingaben bleiben erhalten',d:'Änderungen werden sofort auf deinem Gerät gesichert und anschließend übertragen. Nach einer Unterbrechung stellt das Studio sie wieder her. Bei abweichenden Fassungen entscheidest du, womit es weitergeht.',r:'team'},{ic:'i',t:'Spielorte und Hinspiel',d:'Fehlende Orte werden aus der amtlichen Ansetzung ergänzt. Eigene Angaben bleiben erhalten. Vollständig belegte Torfolgen ergänzen den Rückblick, etwa bei einem aufgeholten Rückstand oder spätem Ausgleich.',r:'team'}]},

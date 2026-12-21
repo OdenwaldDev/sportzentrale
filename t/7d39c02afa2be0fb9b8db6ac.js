@@ -1,214 +1,3 @@
-  {id:'0.99.138',v:'0.99.138',datum:'2026-11-23',titel:'Bandenbestand gezielt zuordnen',kurz:'Du wählst, welche Firmenverknüpfungen du bestätigst.',punkte:[{ic:'i',t:'Offene Vorschläge bleiben offen',d:'Bei der Sammelzuordnung ist keine Firma vorausgewählt. Nur angehakte Vorschläge werden verknüpft. Ohne Haken bleibt der Eintrag unverändert und wird später weiter vorgeschlagen.',r:'admin'},{ic:'i',t:'Unbekannte Maße bleiben leer',d:'Beim Speichern einer Bande wird ein leeres Maß nicht mehr durch das Standardmaß ersetzt.',r:'admin'}]},
-  {id:'0.99.137',v:'0.99.137',datum:'2026-11-23',titel:'Spieler im Studio eindeutig zuordnen',kurz:'Fotos und Rückennummern gehören zum ausgewählten Spieler.',punkte:[{ic:'i',t:'Spieler aus dem Kader wählen',d:'Die Vorbelegung nutzt vorhandene Kennungen. Gleiche oder ähnliche Namen reichen für ein Foto nicht aus. Im Editor kannst du einen Spieler ausdrücklich zuordnen. Eigene Nummern und bewusst leere Felder bleiben erhalten.',r:'team'},{ic:'i',t:'Bildstand vor dem Teilen prüfen',d:'Wechselt ein Porträt zu einem neutralen Kreis oder wird nachgeladen, braucht das Motiv eine neue Freigabe. Ergebnisvorlage, Texte und Bildausschnitte bleiben erhalten.',r:'team'}]},
-  {id:'0.99.136',v:'0.99.136',datum:'2026-11-23',titel:'Geburtstage aus der Spielerpflege',kurz:'Das gepflegte Geburtsdatum gilt auch im Kalender und auf Heute.',punkte:[{ic:'i',t:'Dasselbe Datum an allen Stellen',d:'Ein in der Spielerpflege ergänztes oder korrigiertes Geburtsdatum wird auch für den Kalender verwendet. Nach dem Speichern lädt er die Termine neu. Das Alter zählt ab dem Geburtstag richtig.',r:'team'}]},
-  {id:'0.99.135',v:'0.99.135',datum:'2026-11-23',titel:'Firmenlogos auf beiden Anzugärmeln',kurz:'Bereits vorbereitete Marken bleiben auch beim erneuten Einfärben sichtbar.',punkte:[{ic:'i',t:'Der Aufdruck bleibt erhalten',d:'Eng zugeschnittene Firmenlogos verschwinden auf der Trainingsanzug-Vorschau nicht mehr. Das gilt für den linken und rechten Ärmel sowie für vorbereitete schwarze und weiße Fassungen.',r:'team'},{ic:'i',t:'Leere Bilddateien werden erkannt',d:'Leere Logofassungen werden nicht mehr als fertige Bilder ausgegeben. Gespeicherte Originale und Platzbelegungen bleiben erhalten.',r:'team'}]},
-  {id:'0.99.134',v:'0.99.134',datum:'2026-11-22',titel:'Torschützen und Flutlichtmotive zurück',kurz:'Die Ergebnisgrafik zeigt unsere Tore. Die Hintergrundgalerie ist wieder direkt beim Spiel.',punkte:[{ic:'i',t:'Ergebnis mit Wappen und Schützen',d:'Beide Wappen und die Vereinsnamen stehen größer am Spielstand. Darunter erscheinen unsere Torschützen mit Minuten. Mehrfachtore werden zusammengefasst. Fehlende Angaben kannst du ergänzen oder die Liste bewusst ausblenden.',r:'team'},{ic:'i',t:'Die Bildwahl ist wieder da',d:'Wähle aus 17 Vereinsmotiven, darunter Flutlicht und Netz bei Nacht, oder nutze ein eigenes Foto. Der Export verwendet die Originaldatei. Künstliche Leuchtränder und Weichzeichner entfallen.',r:'team'}]},
-  {id:'0.99.133',v:'0.99.133',datum:'2026-11-22',titel:'Spieldaten direkt abrufen',kurz:'Ergebnis, Torschützen und Aufstellung für das ausgewählte Spiel nachladen.',punkte:[{ic:'i',t:'Ein Knopf direkt am Spiel',d:'Mit „Ergebnis abrufen“ oder „Aufstellung abrufen“ fragst du FUSSBALL.DE direkt ab. Bestätigte Angaben erscheinen in den bestehenden Motiven. Ein Endstand kann schon vorliegen, während der Torverlauf noch fehlt.',r:'team'},{ic:'i',t:'Deine Änderungen bleiben erhalten',d:'Eigene Texte, Tore und Aufstellungen werden durch den Abruf nicht ersetzt. Eine abweichende Quelle wird angezeigt. Fehlende Namen und noch nicht freigegebene Daten bleiben erkennbar.',r:'team'}]},
-  {id:'0.99.132',v:'0.99.132',datum:'2026-11-22',titel:'Die Geschichte zum Spiel',kurz:'Ankündigungen greifen die Form und frühere Duelle auf. Deinen Blick aufs Spiel kannst du ergänzen.',punkte:[{ic:'i',t:'Rückblick aus den Ergebnissen',d:'Das Spieltagsstudio ergänzt passende Ligaergebnisse, etwa eine Siegesserie oder das Hinspiel. Unter „Grundlage ansehen“ stehen die verwendeten Ergebnisse. Fehlen Resultate, wird daraus keine Serie gemacht.',r:'team'},{ic:'i',t:'Platz für deine Einschätzung',d:'Ergänze einen eigenen Absatz zum Spielverlauf. Für die Story entsteht eine kurze Zeile. Den automatischen Rückblick kannst du abschalten; bereits bearbeitete Texte bleiben erhalten.',r:'team'}]},
-  {id:'0.99.131',v:'0.99.131',datum:'2026-11-22',titel:'Die Spieltagstexte sind zurück',kurz:'Einladungen zum Kopieren und der Spielort direkt auf jedem Ankündigungsmotiv.',punkte:[{ic:'i',t:'Texte für eure Gruppen und Storys',d:'Die früheren motivierenden Einladungen stehen wieder direkt beim Spiel. Wähle ausführlich, kurz oder anfeuernd und kopiere den passenden Text für Beitrag, WhatsApp oder Story. Eigene Änderungen bleiben bearbeitbar.',r:'team'},{ic:'i',t:'Spielort im Banner, Beitrag und in der Story',d:'Der vorhandene Spielort wird übernommen. Wenn du ihn im Formular änderst, erscheint er direkt im Bild und in den vorbelegten Texten. Ohne Spielort fragt das Studio vor der Freigabe nach.',r:'team'}]},
-  {id:'0.99.130',v:'0.99.130',datum:'2026-11-22',titel:'Fotoausschnitt im Querbanner',kurz:'Das Foto füllt das ganze Banner. Du bestimmst den sichtbaren Ausschnitt.',punkte:[{ic:'i',t:'Foto direkt verschieben',d:'Im WhatsApp-Banner kannst du das Hintergrundfoto nach oben oder unten ziehen. Höhenregler, Zoom und Zurücksetzen helfen beim Ausrichten. Der gespeicherte Ausschnitt gilt auch für die heruntergeladene Datei.',r:'team'}]},
-  {id:'0.99.129',v:'0.99.129',datum:'2026-11-22',titel:'Fotoserien und Ankündigungen im Studio',kurz:'Veranstaltungsfotos gestalten. Querbanner und Ankündigungstexte direkt beim Spiel.',punkte:[{ic:'i',t:'Querbanner und Texte wieder direkt am Spiel',d:'Heim- und Auswärtsspiele haben wieder ein Querbanner für die Ankündigungsgruppe. Vorbelegte Texte lassen sich bearbeiten und kopieren. Die Reiter oben bleiben auch auf kleinen Handys lesbar.',r:'team'},{ic:'i',t:'Fotos zusammenstellen und zuschneiden',d:'Im Studio unter Veranstaltungen kannst du bis zu 40 Fotos hochladen und daraus höchstens 20 Folien je Format gestalten. Feed und Story behalten eigene Ausschnitte. Reihenfolge, Layout und Texte bleiben bearbeitbar.',r:'team'},{ic:'i',t:'Nummerierte Bilder und Texte',d:'Nach der Prüfung erhältst du JPGs als ZIP oder einzeln, dazu Bildtexte und Alternativtexte zum Kopieren. Eine optionale KI schlägt Auswahl und Texte vor. Veröffentlicht wird erst von dir in Instagram.',r:'team'}]},
-  {id:'0.99.128',v:'0.99.128',datum:'2026-11-21',titel:'Dieselbe Marke auf beiden Kleidungsstücken',kurz:'Trikot und Trainingsanzug verwenden die eigene vorbereitete Ärmelfassung.',punkte:[{ic:'i',t:'Ärmelvorschauen stimmen überein',d:'Eine gespeicherte Ärmelfassung gilt auch für den Trainingsanzug und die große Vorschau. Auf dem Trikot erscheint sie weiß, auf dem Anzug schwarz. Die Bandenfassung bleibt davon getrennt.',r:'team'}]},
-  {id:'0.99.127',v:'0.99.127',datum:'2026-11-21',titel:'Spielwerte gesammelt übernehmen',kurz:'Eine Tabelle statt jeden Wert einzeln einzutippen.',punkte:[{ic:'i',t:'Erst prüfen, dann übernehmen',d:'Im Leistungsbereich kann das Trainerteam mehrere Spielerwerte aus einer Vereinsvorlage einfügen. Die Vorschau erkennt ungültige Zahlen und doppelte Rückennummern. Danach werden die Spieler einzeln zugeordnet und an der Veo-Aufnahme geprüft. Kein automatischer Veo-Abgleich.',r:'team'}]},
-  {id:'0.99.126',v:'0.99.126',datum:'2026-11-21',titel:'Bisherige Anzugpartner links',kurz:'Die vorhandenen Mölter-Zuordnungen bei E1, E2 und C2 stehen nur auf dem linken Ärmel.',punkte:[{ic:'i',t:'Rechte Ärmel wieder einzeln verfügbar',d:'Die alten rechten Doppeleinträge sind nach Sicherung bereinigt. Neuere Vergaben und vertragliche Belegungen bleiben geschützt.',r:'admin'}]},
-  {id:'0.99.125',v:'0.99.125',datum:'2026-11-21',titel:'Ärmelpartner für Trainingsanzüge',kurz:'Im Partnerflow könnt ihr Trainingsanzüge ansehen und einen freien Ärmel je Mannschaft auswählen.',
-   punkte:[{ic:'i',t:'Linker und rechter Ärmel getrennt',d:'Auf dem Schwarzen Brett stehen nur freie Anzugärmel zur Auswahl. Die Vorschau zeigt das eigene Logo in Schwarz auf dem weißen Ärmeleinsatz. Mannschaft und Seite bleiben beim Teilen erhalten.',r:'team'},{ic:'i',t:'Belegung der Trainingsanzüge',d:'Im Trikot-Creator siehst du die bisherigen Partner links, offene rechte Ärmel und angefragte Plätze. Die B-Jugend steht erst ab 2029 zur Verfügung. Die Preise gelten einmalig; Bekleidung wird getrennt abgerechnet.',r:'admin'}]},
-  {id:'0.99.124',v:'0.99.124',datum:'2026-11-21',titel:'Große Logos auf den Banden',kurz:'Wortlogos stehen groß für sich. BB hat zwei getrennt bearbeitbare Bandenmotive.',punkte:[{ic:'i',t:'Eine klare Marke',d:'Steht der Firmenname schon im Logo, kommt kein zweiter Schriftzug dazu. Nur bei einem reinen Bildzeichen lässt sich der Name ergänzen. Internetadressen, Telefon und weitere Kontaktzeilen bleiben von der Bande herunter.',r:'admin'},{ic:'i',t:'Zwei Motive für BB',d:'Event links, das Original-BB mittig und Kreativ rechts. Daneben steht Mörlens mit seinem Originalschriftzug und Restobar & Patisserie. Beide Motive sind im persönlichen Flow auswählbar und getrennt gespeichert.',r:'admin'},{ic:'i',t:'Bestehende Entwürfe nachvollziehbar korrigiert',d:'Die Korrektur erhält Originaldateien, Druckeinstellungen und frühere Fassungen. Bearbeitung und Druckfreigabe bleiben getrennte Schritte.',r:'admin'}]},
-  {id:'0.99.123',v:'0.99.123',datum:'2026-11-21',titel:'Passende Skills, besonderes Gold',kurz:'22 Skills mit eigenen Torwartfähigkeiten und klaren Qualitätsstufen.',punkte:[{ic:'i',t:'Skills passend zur Position',d:'Torhüter haben sieben eigene Spezialskills. Feldspieler bekommen unter anderem Freistoßspezialist, Torjäger, Kopfballungeheuer und Dribbelkünstler. Die hinterlegte Position wird bei jeder Freischaltung geprüft.'},{ic:'i',t:'Gold bleibt eine Ausnahme',d:'Eine Belegschwelle öffnet nur die Prüfung. Lukas bestätigt die Qualität für Bronze, Silber oder Gold. Gold braucht zusätzlich eine begründete außergewöhnliche Fähigkeit. Die drei Stufen behalten dasselbe Bildmotiv.'}]},
-  {id:'0.99.122',v:'0.99.122',datum:'2026-11-21',titel:'Deine Skills und nächsten Ziele',kurz:'15 besondere Skills in Bronze, Silber und Gold. Lukas entscheidet über die Freischaltung.',punkte:[{ic:'i',t:'Schwelle erreicht, Lukas entscheidet',d:'Jaguar, Kopfballmonster, Kraftpaket und weitere Positionsskills zeigen klare Ziele. Geprüfte Werte oder dokumentierte Spielszenen ergeben Vorschläge. Nur Lukas bestätigt mit Ja oder Nein und kann Skills auch zum Start manuell vergeben.'},{ic:'i',t:'Medaillen mit eigenem Charakter',d:'Matte Vereinsmedaillen und gravierte Bildmotive. Dauerhafte Skills haben drei Stufen; Spiel-, Monats-, Jahres- und Meilensteinmedaillen bleiben eine getrennte Vorschau. Deine Spielerwertung wird dadurch nicht künstlich erhöht.'}]},
-  {id:'0.99.121',v:'0.99.121',datum:'2026-11-21',titel:'Leistung und Vereinsheft',kurz:'Geprüfte Spielwerte für eure Mannschaft und ein Redaktionspostfach für den Doppelpass.',punkte:[{ic:'i',t:'Leistung im Spielerkonto',d:'Veo-Spielwerte mit Aufnahmequelle erfassen, prüfen und nach Mannschaft vergleichen. Ohne geprüfte Messwerte bleibt die Rangliste leer. Das bestehende Spielerrating bleibt unverändert.'},{ic:'i',t:'Doppelpass redaktionell gestalten',d:'Neues wählbares Cover mit echter Fotografie und klarer Schrift. Quellenbelegte Artikelentwürfe lassen sich im Redaktionspostfach prüfen und auf freie Heftseiten übernehmen.',r:'admin'}]},
-  {id:'0.99.120',v:'0.99.120',datum:'2026-11-21',titel:'Gerätesicherung im Bandenstudio',kurz:'Nach einem Logotausch bestätigt der freie Editor die erfolgreiche Sicherung auf diesem Gerät.',punkte:[{ic:'i',t:'Speicherstand stimmt mit dem Entwurf überein',d:'Der freie Editor vergleicht die gespeicherte Fassung nach denselben Regeln wie die Gestaltung. Eine unnötige Warnung beim Verlassen entfällt. Neue Eingaben während einer laufenden Sicherung bleiben bis zum nächsten erfolgreichen Speichern offen.',r:'admin'}]},
-  {id:'0.99.119',v:'0.99.119',datum:'2026-11-21',titel:'Banden gestalten und Präsentationen teilen',kurz:'Bandenentwürfe lassen sich je Firma bearbeiten und speichern. Persönliche Präsentationen behalten eure Auswahl.',
-    punkte:[{ic:'i',t:'Bande direkt bearbeiten',d:'Der kleine Bearbeiten-Knopf an der Vorschau öffnet das Bandenstudio. Logo aufbereiten, CI-Vorlage wählen und mit dem grünen Knopf speichern. Eure eigenen Änderungen werden durch neue Vorschläge nicht überschrieben.',r:'admin'},{ic:'i',t:'Begrenzte Bearbeitung für Kunden',d:'Das Partner-Team kann die Bearbeitung für den persönlichen Kundenlink freigeben. Kunden dürfen das Logo und zwei feste Anordnungen wählen. Zusätzliche Texte, Schrift- und Farbwahl bleiben beim Team.',r:'admin'},{ic:'i',t:'Präsentation mit Auswahl teilen',d:'Über das Teilen-Symbol erhältst du QR-Code, Link, WhatsApp- und E-Mail-Auswahl. Die freiwillige Auswertung unterscheidet spätere Nutzung vom gemeinsamen Gespräch. Erinnerungen schaltest du selbst ein.',r:'admin'},{ic:'i',t:'Druckdatei mit passenden Vorgaben',d:'Das Bandenstudio exportiert PDF mit Vektorschrift, Endmaß und Beschnitt. Farbprofil und Mindestauflösung müssen zu eurer Druckerei passen. Eine Vorschau ersetzt keine Druckfreigabe.',r:'admin'}]},
-  {id:'0.99.118',v:'0.99.118',datum:'2026-11-21',titel:'Scouting lädt auch bei fehlender Liga',kurz:'Leere Ligaangaben bei Vereinswechseln blockieren die Spielersuche nicht mehr.',punkte:[{ic:'i',t:'Fehlende Angaben bleiben erkennbar',d:'Alle Ligaansichten behandeln fehlende Werte als unbekannt. Auch der Vereinswechsel-Abgleich behält die aktuelle Quellliga bei.',r:'scout'}]},
-  {id:'0.99.117',v:'0.99.117',datum:'2026-11-21',titel:'Aktuelle Quellliga bleibt sichtbar',kurz:'Auch Landesliga und weitere Ligen werden ohne Rückfall auf alte Ligadaten angezeigt.',punkte:[{ic:'i',t:'Keine alte Liga als Ersatz',d:'Ist eine aktuelle Liga nicht als Suchkürzel hinterlegt, zeigen Markt und Profil ihre Quellenbezeichnung. Fehlende Ligaangaben heißen ausdrücklich unbekannt. Historische Statistiken bleiben erhalten. Auch Bestenliste, Moneyball und Suchvorschläge berücksichtigen das Scoutinggebiet.',r:'scout'}]},
-  {id:'0.99.116',v:'0.99.116',datum:'2026-11-21',titel:'Aktueller Verein im Scouting',kurz:'Liga, Vereinsname und Suchfilter verwenden dieselbe aktuelle Zugehörigkeit.',punkte:[{ic:'i',t:'Wechsel richtig einordnen',d:'Markt und Profil zeigen den aktuellen Kader, ersatzweise belegte Einsätze. Mehrere Mannschaften bleiben sichtbar. Frühere Saisonstatistiken bleiben erhalten. Gruppenliga-Spieler außerhalb unseres Gebiets werden auch bei anderen Gruppenliga-Staffeln ausgeblendet.',r:'scout'}]},
-  {id:'0.99.115',v:'0.99.115',datum:'2026-11-21',titel:'Scouting in unserem Gebiet',kurz:'In der Gruppenliga konzentriert sich die Spielersuche auf Bergstraße und Odenwald.',
-    punkte:[{ic:'i',t:'Passende Vereine im Blick',d:'Gruppenliga-Spieler anderer Kreise erscheinen nicht mehr in Suche, Kandidatenlisten und automatischen Scout-Vorschlägen. Eigene Spieler, Jugend und die unteren Ligen bleiben erhalten. Bisherige Notizen und Statistiken bleiben gespeichert.',r:'scout'}]},
-  {id:'0.99.114',v:'0.99.114',datum:'2026-11-21',titel:'Vereinbarungen im Partnerflow',kurz:'Nachlässe bleiben bis zum Abschluss nachvollziehbar. Trikots werden nach bestätigter Stückzahl getrennt abgerechnet.',
-    punkte:[{ic:'i',t:'Konditionen im Gespräch festhalten',d:'Mit Vertragsrecht kannst du je Leistung einen Nachlass und zusätzliche Partnerpakete vereinbaren. Die Firma sieht dieselben Preise in der Reise und im Abschluss. Eine geänderte Auswahl löst die Preisbindung sichtbar.',r:'admin'},{ic:'i',t:'Trikots getrennt abrechnen',d:'Neue Verträge mit Trikots oder Ärmeln zeigen Richtwerte und die getrennte Abrechnung. Nach der Mengenbestätigung legt das Partner-Team die Rechnung an. Ein anderer Endbetrag braucht eine eigene Vereinbarung mit PDF-Beleg. Unterschriebene Verträge bleiben unverändert.',r:'admin'},{ic:'i',t:'Logo je Auftritt vorbereiten',d:'In der Präsentation kannst du das Original und getrennte Druckfassungen für Bande und Ärmel pflegen. Vorschauen auf hellem und dunklem Grund helfen beim Prüfen. Der Stadionüberblick zeigt das ganze Vereinsheim.',r:'admin'}]},
-  {id:'0.99.113',v:'0.99.113',datum:'2026-11-20',titel:'Näher am echten Stadion',kurz:'Der Rundgang folgt den Originalfotos genauer und zeigt Vereinsheim und Spielfeld auch zusammen.',
-    punkte:[{ic:'i',t:'Blick und Materialien abgeglichen',d:'Tor, Masten und kleine Bauwerke sind auf denselben Fotoblick ausgerichtet. Die Laufbahn verwendet Originalaufnahmen für Sonne und Schatten. Der helle Anbau zeigt die Wandmotive aus dem Panorama. Unter Blickpunkt kannst du Vereinsheim und Platz gemeinsam ansehen.',r:'admin'}]},
-  {id:'0.99.112',v:'0.99.112',datum:'2026-11-20',titel:'Holz, Stoff und ein ruhiger Blick auf den Platz',kurz:'Die Partnerreise bekommt neue Materialien für Trikotfach und Wimpel sowie eine kurze Animation des Originalfotos.',
-    punkte:[{ic:'i',t:'Materialien im Vereinsdesign',d:'Das Trikot hängt vor einer Holzrückwand. Die Wimpel zeigen eine dunkelblaue Stoffstruktur. Wappen, Firmenlogos und Texte bleiben die persönlichen Originale.',r:'admin'},{ic:'i',t:'Originalplatz mit wenig Bewegung',d:'Im Einstieg bewegen sich einzelne Blätter im Stadionfoto. Gebäude, Banden und Spielfeld bleiben an ihrem Platz. Der stumme Clip lässt sich pausieren. Bei Datensparen oder weniger Bewegung bleibt das Foto.',r:'admin'}]},
-  {id:'0.99.111',v:'0.99.111',datum:'2026-11-20',titel:'Vom Platz bis zum eigenen Trikot',kurz:'Die Partnerreise zeigt Originalbilder und persönliche Vorschauen mit mehr Zusammenhang.',
-    punkte:[{ic:'i',t:'Trikot im Kabinenfach',d:'Du kannst das ganze Trikot ansehen, den Ärmel vergrößern und zwischen rechts und links wechseln. Der persönliche Aufdruck bleibt auf dem Ärmel. Auch der Abschluss greift den gewählten Auftritt wieder auf.',r:'admin'},{ic:'i',t:'Wimpel, Brett und Spieltagsaushang',d:'Wimpel und Papiere haben ruhigere Materialien. Partner des Tages zeigt das Firmenlogo auf einem Spieltagsaushang, auch am Schwarzen Brett. Originalfotos des Vereins und der Anlage bekommen mehr Raum.',r:'admin'},{ic:'i',t:'Bewegung unter Kontrolle',d:'Vorschauen wechseln erst nach deiner Auswahl. Der kurze Rasenfilm wird nur auf seiner Folie geladen und lässt sich pausieren. Bei Datensparen oder weniger Bewegung bleibt das Standbild.',r:'admin'}]},
-  {id:'0.99.110',v:'0.99.110',datum:'2026-11-20',titel:'Unser Stadion nach Originalfotos',kurz:'Der Rundgang nutzt die echte Anlage als Vorlage.',
-    punkte:[{ic:'i',t:'Vereinsheim und Banden am richtigen Ort',d:'Originalaufnahmen zeigen die Umgebung des Weschnitztalstadions. Vereinsheim, Laufbahn und Banden folgen dem vorhandenen Stadionplan. Du kannst über den Platz schauen, zum Vereinsheim wechseln oder einzelne Banden ansehen. Alle heutigen Plätze bleiben beim Bereichswechsel an ihrem festen Ort.',r:'admin'},{ic:'i',t:'Antworten beim Wiederkommen behalten',d:'Die automatische Speicherung wartet, solange die Auswahl zum Fortsetzen offen ist. Ein neuer Anfang wird erst gespeichert, wenn du ihn ausdrücklich wählst.',r:'admin'}]},
-  {id:'0.99.109',v:'0.99.109',datum:'2026-11-20',titel:'Am Spielfeldrand umsehen',kurz:'Begehbare Bandenansicht mit vorhandenen Aufdrucken und besser lesbaren Firmenlogos.',
-    punkte:[{ic:'i',t:'Banden im räumlichen Zusammenhang',d:'Im Partnerflow kannst du am Spielfeldrand gehen und dich umsehen. Heutiger Bestand und Platzplan für 2027/28 sind getrennt. Filaus erhält aus dem Original aufbereitete Druckfassungen für Bande und Ärmel. Die gewünschte Hauptpartner-Gestaltung bleibt als vorgemerkt gekennzeichnet.',r:'admin'}]},
-  {id:'0.99.108',v:'0.99.108',datum:'2026-11-20',titel:'Euer Logo auf dem Ärmel',kurz:'Auch die Trikotkarte am Schwarzen Brett zeigt die jeweilige Firma.',
-    punkte:[{ic:'i',t:'Die eigene Ärmelansicht',d:'Die Partnerreise zeigt das Firmenlogo in einer Ärmel-Nahaufnahme. Große Vorschau und Trikotkarte nutzen dieselben Bilder. Ohne Logo erscheint der Firmenname als Vorschau.',r:'admin'}]},
-  {id:'0.99.107',v:'0.99.107',datum:'2026-11-20',titel:'Partnerreise für die nächste Saison',kurz:'Die Auswahl aus der Präsentation startet auch im Abschluss zur Saison 2027/28.',
-    punkte:[{ic:'i',t:'Auswahl und Start zusammen übernehmen',d:'Paket, Laufzeit und Verlängerungswahl kommen mit dem Start am 1. Juli 2027 im Abschluss an. Bestehende Auswahlen bleiben erhalten. Einstieg und Laufzeithilfe sind überarbeitet; ein Platzwunsch bleibt unverbindlich.',r:'admin'}]},
-  {id:'0.99.106',v:'0.99.106',datum:'2026-11-19',titel:'Privater App-Test',kurz:'Der Einstieg erklärt den geschlossenen Vereinstest.',
-    punkte:[{ic:'i',t:'Zugang für den Verein',d:'Die Testseite führt zu Google Play und TestFlight. Die Hinweise auf einen öffentlichen Store-Start sind entfernt. Der Vereinszugang bleibt freigabepflichtig.',r:'admin'}]},
-  {id:'0.99.105',v:'0.99.105',datum:'2026-11-19',titel:'Platzwahl und Ärmel im Detail',kurz:'Partner wählen ihren Platzwunsch direkt in der 3D-Vorschau.',
-    punkte:[{ic:'i',t:'Bandenplätze und Nachrücken',d:'Die neue Saisonreihe zeigt eure Bande neben den Nachbarn. Platzwünsche bleiben unverbindlich. Die Partnerleitung erfasst Zusagen und Laufzeiten und bestätigt begründete Nachrückvorschläge einzeln.',r:'admin'},{ic:'i',t:'Linker oder rechter Ärmel',d:'Die Nahansicht zeigt das Logo am gewählten Ärmel. Ärmelbausteine setzen das eigene Logo nicht auf die Brust.',r:'admin'}]},
-  {id:'0.99.104',v:'0.99.104',datum:'2026-11-19',titel:'Sicherheitsbericht vorbereiten',kurz:'Die Website kann in der Google Search Console bestätigt werden.',
-    punkte:[{ic:'i',t:'Nachweis für die Vereinswebsite',d:'Der Eigentumsnachweis ermöglicht der Leitung, Googles Sicherheitsbericht zur Website einzusehen und eine erneute Prüfung zu beantragen.',r:'admin'}]},
-  {id:'0.99.103',v:'0.99.103',datum:'2026-11-19',titel:'Aktueller Stand beim App-Test',kurz:'Die Testseite zeigt den verfügbaren Installationsweg je Handy.',
-    punkte:[{ic:'i',t:'Android-Test noch nicht gestartet',d:'Solange der Android-Test noch nicht offen ist, führt die Testseite zur Browser-App. Bis dahin kannst du die Vereinsapp im Browser nutzen.'}]},
-  {id:'0.99.102',v:'0.99.102',datum:'2026-11-19',titel:'Partnerflow vergrößern',kurz:'Auch beim Zoomen bleiben die Folien und die Navigation erreichbar.',
-    punkte:[{ic:'↔',t:'Zoomen ohne Unterbrechung',d:'Die Hochkant-Sperre ist entfernt. Beim Vergrößern und Verschieben bleibt die aktuelle Folie stehen; mit Weiter gehst du wie gewohnt weiter.',r:'admin'}]},
-  {id:'0.99.101',v:'0.99.101',datum:'2026-11-18',titel:'Schritt für Schritt aufs iPhone',kurz:'Der Einrichtungsablauf führt dich durch TestFlight bis zur Anmeldung.',
-   punkte:[{ic:'i',t:'iPhone-Test starten',d:'Sobald der iPhone-Test geöffnet ist, führt dich die Einrichtungsseite direkt durch TestFlight, Installation und Anmeldung. Wer schon einen Vereinszugang hat, kann das Formular überspringen. Persönliche Links funktionieren weiter.',r:'team'}]},
-  {id:'0.99.100',v:'0.99.100',datum:'2026-11-18',titel:'Nachgetragene Spielminuten kommen schneller an',kurz:'Neue FuPa-Aufstellungen zählen jetzt als Änderung am Spiel.',
-   punkte:[{ic:'i',t:'FuPa-Nachträge übernehmen',d:'Wenn FuPa eine eigene Aufstellung ergänzt und der Import sie abholt, verarbeitet die App sie beim nächsten Abgleich. Die bisherige zusätzliche Wartezeit entfällt. Fehlende Minuten bleiben offen, bis belastbare Angaben vorliegen.',r:'team'}]},
-  {id:'0.99.99',v:'0.99.99',datum:'2026-11-18',titel:'Die richtige Firma, das richtige Logo',kurz:'Beim Firmenwechsel öffnest du jetzt gezielt die passende Präsentation.',
-   punkte:[{ic:'i',t:'Firmen bleiben getrennt',d:'Ein persönlicher Link behält seinen Firmennamen und seine Antworten. Über Andere Firma auswählen wechselst du zur Suche. Dort findest du Firmen auch über hinterlegte Marken und weitere Namen.',r:'team'},
-    {ic:'i',t:'Logos zuverlässig ersetzen',d:'Lädst du ein neues Logo hoch, wird die alte Druckfassung entfernt. Änderungen an den übrigen Präsentationsangaben erhalten das vorhandene Logo.',r:'team'}]},
-  {id:'0.99.98',v:'0.99.98',datum:'2026-11-18',titel:'Der ursprüngliche Einstieg ist zurück',kurz:'Sechs große Bilder und kurze Sätze. Jede Folie wartet auf Weiter.',
-   punkte:[{ic:'i',t:'Bilder wirken lassen',d:'Der frühere Auftritt der Partnerreise ist wieder da. Weiter, Zurück, Pfeiltasten und Wischen ersetzen den automatischen Wechsel. Keine zusätzlichen Zahlenblöcke oder Quellenansichten.',r:'team'}]},
-  {id:'0.99.97',v:'0.99.97',datum:'2026-11-18',titel:'Unsere Vereinsgeschichte in sechs Kapiteln',kurz:'Die Partnerreise erzählt von den Anfängen, dem sportlichen Weg und den Menschen im Verein heute.',
-   punkte:[{ic:'\u{25B6}',t:'Sechs kurze Einblicke',d:'Gründung, SV und BSC, Oberliga und Wiederaufstieg, Gesamtverein, Fußballnachwuchs und Vereinsleben. Jede Seite entfaltet sich kurz und bleibt dann stehen. Du blätterst mit Weiter und Zurück, Pfeiltasten oder Wischen.',r:'team'},
-    {ic:'i',t:'Aktuelle Vereinszahlen und nachvollziehbare Geschichte',d:'Die von der Vereinsleitung bestätigten Größenordnungen für Gesamtverein und Fußball stehen getrennt in der Reise. Hinter Zahlen & Geschichte findest du den Stand der Angaben und die historischen Quellen.',r:'team'}]},
-  {id:'0.99.95',v:'0.99.95',datum:'2026-11-18',titel:'Spieltagsstudio meldet sich nach dem Spiel',kurz:'Sobald Ergebnis und Spielverlauf bereitliegen, bekommst du eine Mitteilung.',
-   punkte:[
-    {ic:'\u{1F514}',t:'„Ergebnis liegt bereit“',d:'Wer das Spieltagsstudio hat, bekommt nach jedem Spiel eine Mitteilung, sobald Ergebnis und Spielverlauf vorbelegt sind. Ein Tipp führt ins Studio. Nachts bleibt es still, die Mitteilung kommt dann um 7 Uhr.',r:'team'}
-   ]},
-  {id:'0.99.94',v:'0.99.94',datum:'2026-11-18',titel:'Spieltag auch als Story',kurz:'Heimspiel, Aufstellung, Ergebnis und Spielverlauf gibt es jetzt auch im Format 9:16 für Storys. Der Assistent schlägt keine geschätzten Zahlen mehr vor.',
-   punkte:[
-    {ic:'\u{1F4F1}',t:'Story 9:16 für alle vier Motive',d:'In der Einzelansicht wählst du zwischen „Beitrag 4:5“ und „Story 9:16“. Die Story ist dasselbe Motiv, so gesetzt, dass oben und unten frei bleibt, was Instagram überdeckt. Freigabe und Angaben gelten für beide Formate.',r:'team'},
-    {ic:'\u{1F6AB}',t:'Assistent: keine geschätzten Zahlen',d:'Eine Headline wie „Zwei Stunden für den Verein“ erscheint nur noch, wenn die Dauer im Steckbrief steht. Vorschläge mit einer Zahl ohne Beleg sortiert die App aus.',r:'team'}
-   ]},
-  {id:'0.99.93',v:'0.99.93',datum:'2026-11-18',titel:'Spieltagsstudio: der Kommunikationsassistent',kurz:'Unter dem Spieltag steht „Was brauchst du?“: Aus einem Satz, einer Sprachnachricht oder einer Datei werden Steckbrief, drei Vorschläge, ein Plakat im Vereinsdesign und Texte für jeden Kanal.',
-   punkte:[
-    {ic:'\u{1F4AC}',t:'Erzählen, sprechen oder Datei dazulegen',d:'Schreib in einem Satz, was du brauchst, diktiere es oder leg eine Einladung als PDF, Word-Datei oder Foto dazu. Der Assistent zeigt dir, was er verstanden hat, und fragt höchstens dreimal nach.',r:'team'},
-    {ic:'\u{1F4CB}',t:'Steckbrief mit Quelle',d:'An jeder Angabe steht, woher sie stammt: von dir, aus der Datei oder als Vorschlag. Datum, Uhrzeit, Ort und Kontakt werden nie geraten. Was sich nicht belegen lässt, trägt „bitte prüfen“ und sperrt die Freigabe, bis du es bestätigst.',r:'team'},
-    {ic:'\u{1F3AF}',t:'Drei Richtungen, ein Tipp',d:'Du bekommst drei Headlines mit Vorschau. Die gewählte steht sofort als Plakat da: als Beitrag, Story oder Aushang in A4, dunkel mit Foto oder hell. Headline, Foto und Zeilen änderst du direkt.',r:'team'},
-    {ic:'\u{270D}',t:'Texte für Instagram, WhatsApp und das Stadionheft',d:'Zu jedem Plakat gibt es die Begleittexte zum Kopieren. Das Bild trägt die Kernbotschaft, der Text die Einzelheiten aus dem Steckbrief.',r:'team'},
-    {ic:'\u{1F512}',t:'Gespeichert wird das Vorhaben, nicht die Datei',d:'Text und Datei gehen zur Auswertung an den KI-Dienst und werden dort nicht gespeichert. Veröffentlicht und verschickt wird nichts von selbst.',r:'team'}
-   ]},
-  {id:'0.99.92',v:'0.99.92',datum:'2026-11-18',titel:'Spieltagsstudio: der Spieltag liegt vorbelegt bereit',kurz:'Neuer erster Bereich „Spieltag“: Heimspiel, Aufstellung, Ergebnis und Spielverlauf im neuen Vereinsdesign, aus den Spieldaten vorbelegt, mit Prüfung und Freigabe.',
-   punkte:[
-    {ic:'\u{1F4C5}',t:'Ein Spiel, vier Motive',d:'Das Spieltagsstudio öffnet mit dem Spieltag: Heimspiel oder Auswärtsspiel, Aufstellung, Ergebnis und Spielverlauf als Karten. Jede Karte sagt, ob sie fertig ist, auf Daten wartet oder genau eine Entscheidung von dir braucht.',r:'team'},
-    {ic:'\u{2705}',t:'Vorbelegt aus den Spieldaten',d:'Gegner, Datum, Anstoß, Saisonspiel, Endstand, Tore mit Minute, Startelf, Bank und Einwechslungen kommen von selbst. Was du von Hand änderst, überschreibt kein späterer Abruf. Meldet der Spielbericht später etwas anderes, fragt die Karte, was gilt.',r:'team'},
-    {ic:'\u{1F3A8}',t:'Gezeichnet nach der Designbibel',d:'Format 1080 × 1350, Kopfzeile, Wappen, Farben und Schriften nach dem neuen CI-Handbuch. Namen, Nummern und Ergebnis sind immer Text aus den Daten, Wappen und Porträts die Originaldateien.',r:'team'},
-    {ic:'\u{1F50D}',t:'Prüfen, freigeben, teilen',d:'Vor der Freigabe prüft die App: elf Spieler in der Startelf, die Tore ergeben den Endstand, nichts läuft über, kein Wappen fehlt. „Stimmt so“ gibt frei, danach teilst du das Bild oder lädst es als PNG.',r:'team'},
-    {ic:'\u{23F1}',t:'Ergebnis schon am Spieltag',d:'Rund zwei Stunden nach Abpfiff holt die App Ergebnis und Spielbericht von selbst, auch samstags. Vorlagen stehen nicht im Spielbericht: Die bestätigst du mit einem Tipp.',r:'team'}
-   ]},
-  {id:'0.99.91',v:'0.99.91',datum:'2026-11-18',titel:'Bandenplan 2027/28 in 3D, Vereinswechsel in der Datenprüfung',kurz:'Die neue Bandenreihe lässt sich in 3D ablaufen, jeder Platz hat eine Kennung. Die Datenprüfung zeigt Vereinswechsel als eigene Ansicht.',
-   punkte:[
-    {ic:'\u{1F6B6}',t:'Die neue Reihe in 3D',d:'Unter „Ab Saison 2027/28“ läufst du die Reihe vom Rasen aus ab: vergebene Banden weiß mit Logo und Name, freie Plätze gestrichelt. Der Name steht nie doppelt: Hat das Logo ein Zeichen über dem Schriftzug, steht das Zeichen links und der Schriftzug der Firma rechts daneben.',r:'team'},
-    {ic:'\u{1F522}',t:'Kennung je Platz und Belegungsplan',d:'D1 bis D9 sind die Doppelbanden, E1 bis E24 die Einzelbanden, von links nach rechts. Die Liste darunter nennt je Platz Lage, Firma und Stand.',r:'team'},
-    {ic:'\u{1F501}',t:'Datenprüfung: Vereinswechsel als eigene Ansicht',d:'Neben Doppelte Spieler, Namensvarianten und Spieldaten steht jetzt „Vereinswechsel“: eigene Spieler, die laut FuPa woanders spielen, mit ihrem Stand bei uns, dazu die Spieler anderer Vereine. Die Seite füllt sich von selbst, auch wenn sie gleich nach dem Start geöffnet wird.',r:'admin'}
-   ]},
-  {id:'0.99.90',v:'0.99.90',datum:'2026-11-18',titel:'Bandenplan ab Saison 2027/28',kurz:'Im Bandencreator zeigt der Plan jetzt auch die Reihe für die neue Saison: Doppelbande an der Mittellinie, je vier Doppelbanden links und rechts, daneben Einzelbanden.',
-   punkte:[
-    {ic:'\u{1F3DF}\u{FE0F}',t:'Schalter über dem Plan',d:'„Aktuell“ zeigt, was heute hängt. „Ab Saison 2027/28“ zeigt die geplante Reihe gegenüber vom Clubhaus mit 9 Doppelbanden und 24 Einzelbanden als Platzhalter.',r:'team'},
-    {ic:'\u{1F4CC}',t:'Plätze nach und nach besetzen',d:'Antippen zeigt den Platz mit einer Vorschau: weiße Bande, Marine, nur Logo und Name. Die Leitung im Bereich Partner merkt eine Firma vor, vergibt den Platz fest oder macht ihn wieder frei.',r:'team'}
-   ]},
-  {id:'0.99.89',v:'0.99.89',datum:'2026-11-18',titel:'Präsentation zu einem Anlass',kurz:'Für Firmen, die kein Paket buchen, sondern Partner einer Aktion werden, gibt es jetzt eine eigene Präsentation mit eigenem kurzem Link.',
-   punkte:[
-    {ic:'\u{1F3C3}',t:'Eigene Präsentation für eine Aktion',d:'Die Firma sieht die Aktion, ihren Auftritt mit eigenem Logo, den Beitrag und mögliche Zusätze, und antwortet mit einem Tipp. Die Antwort steht danach im Verlauf der Firma. Angelegt wird eine solche Präsentation vorerst über Albert.',r:'team'}
-   ]},
-  {id:'0.99.88',v:'0.99.88',datum:'2026-11-18',titel:'Linie unter „Echtem.“',kurz:'Am Anfang der Präsentation für Firmen steht die Linie jetzt unter dem Wort und nicht mehr auf den Buchstaben.',
-   punkte:[
-    {ic:'\u{3030}\u{FE0F}',t:'Linie unter dem Wort',d:'Die gezeichnete Linie unter „Echtem.“ sitzt etwas tiefer und lässt die Buchstaben frei.',r:'team'}
-   ]},
-  {id:'0.99.87',v:'0.99.87',datum:'2026-11-18',titel:'Ein Satz in der Präsentation',kurz:'Am Anfang der Präsentation für Firmen heißt es jetzt: „Das bauen wir auf. Für viele Jahre, nicht nur für eine Saison.“',
-   punkte:[
-    {ic:'\u{270F}\u{FE0F}',t:'Satz am Anfang der Präsentation',d:'Statt „Für lange, nicht für eine Saison“ steht dort jetzt „Für viele Jahre, nicht nur für eine Saison“.',r:'team'}
-   ]},
-  {id:'0.99.86',v:'0.99.86',datum:'2026-11-18',titel:'Menü am Rechner wie am Handy, kurze Links für Firmen',kurz:'Die Seitenleiste am Rechner hat dieselben Ordner wie das Menü am Handy. Links zur Präsentation sind kurz und laufen über partner.kaderwerk.pro.',
-   punkte:[
-    {ic:'\u{1F4C2}',t:'Seitenleiste mit Ordnern',d:'Am Rechner stehen dieselben Bereiche wie am Handy als Ordner zum Aufklappen: Planung & Termine, Senioren, Jugend, Veranstaltungen, Partner, Verein, Kommunikation, Verwaltung. Offen ist der Bereich, in dem du gerade bist.'},
-    {ic:'\u{1F517}',t:'Kurze Links für Firmen',d:'Der Link zur Präsentation heißt jetzt partner.kaderwerk.pro, dahinter der Name der Firma und acht zufällige Zeichen. Der Name allein führt nirgends hin. Die bisherigen langen Links gelten weiter.',r:'team'},
-    {ic:'\u{1F4C7}',t:'Eine Firma, eine Präsentation',d:'Wer für eine Firma noch einmal eine Präsentation anlegt, schreibt die vorhandene fort. Der Link bleibt gleich, doppelte Einträge entstehen nicht mehr.',r:'team'}
-   ]},
-  {id:'0.99.85',v:'0.99.85',datum:'2026-11-18',titel:'Vorstand unterschreibt auf Papier, Logo der Firma in der Präsentation',kurz:'Verträge zeichnet der Vorstand auf Papier gegen, der Scan schließt den Vertrag. In der Präsentation steht das Logo der Firma an Bande, Trikot und Partnerwand.',
-   punkte:[
-    {ic:'\u{1F58A}\u{FE0F}',t:'Vorstand unterschreibt auf Papier',d:'Unter Partner, Verträge: die Fassung der Firma drucken, vom Vorstand unterschreiben lassen, Scan hochladen und eintragen, wer wann unterschrieben hat. Damit ist der Vertrag geschlossen.',r:'team'},
-    {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt die Fassung an die Firma',d:'Nach dem Abschluss fragt die App, ob die Firma den Scan mit beiden Unterschriften per Mail bekommen soll. Von selbst geht nichts raus.',r:'team'},
-    {ic:'\u{1F3DF}\u{FE0F}',t:'Die Firma sieht sich selbst',d:'Hat eine Präsentation ein Logo, steht es in der Präsentation zum Durchklicken an der Bande, auf dem Trikot und an der Partnerwand, nicht mehr nur der Name als Schrift.',r:'team'},
-    {ic:'\u{1F170}\u{FE0F}',t:'Logo links, Schriftzug rechts',d:'Trägt ein Logo den Namen der Firma nicht selbst, steht der Schriftzug rechts daneben, auch in der Station mit der Bande am Spielfeldrand.',r:'team'}
-   ]},
-  {id:'0.99.84',v:'0.99.84',datum:'2026-11-18',titel:'Alle Verträge an einem Ort',kurz:'Im Partner-Bereich gibt es den Reiter Verträge: wer wann unterschrieben hat, die PDFs wie unterschrieben, bezahlt oder offen, und ob sich der Vertrag von selbst verlängert.',
-   punkte:[
-    {ic:'\u{1F4C1}',t:'Reiter Verträge',d:'Unter Partner, Verwaltung: alle Verträge mit Datum der Firma, Datum des Vereins, Laufzeit und Betrag. Sehen dürfen ihn die Leitung im Bereich Partner, Finanzen und Admins.',r:'team'},
-    {ic:'\u{1F4C4}',t:'PDF wie unterschrieben',d:'Die Fassung der Firma und die Fassung mit beiden Unterschriften liegen fest in der Ablage und lassen sich laden. Ein Scan lässt sich dazu hochladen.',r:'team'},
-    {ic:'\u{2705}',t:'Bezahlt mit einem Tipp',d:'Jede Rechnung und jede Saison eines alten Vertrags lässt sich als bezahlt abhaken und wieder zurücknehmen.',r:'team'},
-    {ic:'\u{1F501}',t:'Verlängerung im Blick',d:'Bei jedem Vertrag steht, ob er sich von selbst verlängert und bis wann er kündbar ist. Bestehende Verträge der alten Struktur trägt man dort ein.',r:'team'}
-   ]},
-  {id:'0.99.83',v:'0.99.83',datum:'2026-11-18',titel:'Mail nach der Gegenzeichnung passt zum Vertrag',kurz:'Die Mail mit beiden Unterschriften beruft sich beim Monat der Rechnung nur noch auf den Vertrag, wenn der Monat dort steht.',
-   punkte:[
-    {ic:'\u{2709}\u{FE0F}',t:'Mail nach der Gegenzeichnung',d:'Bei Verträgen der früheren Fassung nennt die Mail den Monat der Rechnung, ohne den Zusatz „wie im Vertrag vereinbart“. Bei neuen Verträgen steht der Monat im Vertrag, dort bleibt der Zusatz.',r:'team'}
-   ]},
-  {id:'0.99.82',v:'0.99.82',datum:'2026-11-17',titel:'Widmung am Paket, Präsentation als PDF',kurz:'Eine Firma kann ihr Paket einem Zweck widmen, das steht in Präsentation und Vertrag. Jede Präsentation lässt sich als PDF laden.',
-   punkte:[
-    {ic:'\u{1F3AF}',t:'Widmung am Paket',d:'In der Präsentation einer Firma gibt es eine Unterüberschrift und einen Absatz zum Paket, zum Beispiel „Für sportliche Wettkämpfe in der Saisonvorbereitung“. Beides steht am empfohlenen Paket, am Ticket und im Vertrag unter dem Paket.',r:'team'},
-    {ic:'\u{1F4C4}',t:'Präsentation als PDF',d:'Unter Präsentationen im Menü mit den drei Punkten: „Als PDF laden“. Drin stehen der Text zur Firma, die Widmung, alle Pakete und Bausteine mit Preisen und der Link zur Präsentation.',r:'team'}
-   ]},
-  {id:'0.99.81',v:'0.99.81',datum:'2026-11-17',titel:'Rechnungsmonat im Vertrag',kurz:'Im Vertrag steht jetzt, in welchem Monat die Rechnung kommt (Vorgabe August). Die App erinnert vorher, legt die Rechnung an und schickt sie mit einem Tipp per Mail.',
-   punkte:[
-    {ic:'\u{1F4C5}',t:'Monat steht im Vertrag',d:'Beim Abschluss wählt die Firma den Monat der Rechnung, August ist vorgeschlagen. Die Rechnung kommt dann jede Saison in diesem Monat, nicht mehr mit dem Vertragsschluss.',r:'team'},
-    {ic:'\u{1F514}',t:'Erinnerung und Vorbereitung',d:'14 Tage vorher erinnert die App den Betreuer. Am Ersten des Monats liegt die Rechnung fertig bereit.',r:'team'},
-    {ic:'\u{2709}\u{FE0F}',t:'Ein Tipp schickt sie',d:'„Per Mail schicken“ auf der Karte oder in der Liste der Rechnungen schickt das PDF an die Firma, eine Kopie geht an den Verein.',r:'team'},
-    {ic:'\u{270F}\u{FE0F}',t:'Monat ändern',d:'In der Akte der Firma lässt sich der Rechnungsmonat eines Vertrags ändern, wenn es mit der Firma abgestimmt ist.',r:'team'}
-   ]},
-  {id:'0.99.80',v:'0.99.80',datum:'2026-11-17',titel:'Firmen: Pate eintragen, Formular gerade',kurz:'Bei jeder Firma lässt sich eintragen, wer von uns den besten persönlichen Kontakt hat. Die Haken im Formular stehen wieder neben ihrem Text.',
-   punkte:[
-    {ic:'\u{1F91D}',t:'Pate je Firma',d:'Im Formular der Firma gibt es das Feld Pate: wer aus unserem Team die Firma am besten kennt. Der Name steht in der Akte, in der Liste, in der Excel-Datei, und die Suche findet ihn.',r:'team'},
-    {ic:'\u{2611}\u{FE0F}',t:'Haken im Formular',d:'Bestandspartner und VIP-Firma: Das Kästchen steht wieder direkt vor dem Text. Vorher stand der Text am rechten Rand.',r:'team'}
-   ]},
-  {id:'0.99.79',v:'0.99.79',datum:'2026-11-17',titel:'Im Vertrag stehen die Leistungen vollständig',kurz:'Die Beschreibung der Leistung im Partnervertrag brach bei langen Paketen ab. Jetzt steht sie ganz drin.',
-   punkte:[
-    {ic:'\u{1F4C4}',t:'Leistungen vollständig',d:'Im Partnervertrag stehen alle Leistungen eines Pakets. Vorher endete der Text bei den großen Paketen mitten im Satz.',r:'team'},
-    {ic:'\u{1F4B6}',t:'Betrag im Verlauf',d:'Der Betrag eines neuen Vertrags steht im Verlauf der Firma in deutscher Schreibweise.',r:'team'}
-   ]},
-  {id:'0.99.78',v:'0.99.78',datum:'2026-11-17',titel:'Von der Präsentation direkt in den Vertrag',kurz:'Sagt eine Firma in der Präsentation Ja, steht ihre Wahl bei Paketen und Vertrag schon in der Auswahl. Trikots stehen auf dem Zettel als eigene Rechnung.',
-   punkte:[
-    {ic:'\u{270D}\u{FE0F}',t:'Auswahl ist schon da',d:'Paket, Zusätze und Laufzeit aus der Präsentation stehen im Abschluss, nichts muss noch einmal angeklickt werden. Bausteine für eine Jugendmannschaft wählt man dort mit der Mannschaft dazu.',r:'team'},
-    {ic:'\u{1F9FE}',t:'Trikots getrennt',d:'Trikotpatenschaften sind Circa-Beträge. Auf dem Zettel stehen sie als eigene Rechnung, darunter die Summe der ersten Saison.',r:'team'}
-   ]},
-  {id:'0.99.77',v:'0.99.77',datum:'2026-11-17',titel:'Leiste unten bleibt, wo sie ist',kurz:'Am Handy schob sich die untere Leiste ins Bild, sobald ein Reiter etwas zu zählen hatte. Die Zahl sitzt jetzt als kleine Marke am Symbol.',
-   punkte:[
-    {ic:'\u{1F4F1}',t:'Leiste gleich hoch',d:'Die Zahl der Hinweise an „Mannschaft“ stand als eigene Zeile unter dem Namen und machte die ganze Leiste höher. Jetzt ist sie eine rote Marke am Symbol, die Leiste bleibt immer gleich hoch.',r:'team'}
-   ]},
-  {id:'0.99.76',v:'0.99.76',datum:'2026-11-17',titel:'Präsentation merkt sich den Stand',kurz:'Die Präsentation für Partner speichert jeden Schritt und zeigt dem Partner-Team eine Auswertung. Spielminuten bleiben offen, wenn im Spielbericht fehlt, wer ausgewechselt wurde.',
-   punkte:[
-    {ic:'\u{1F4BE}',t:'Weitermachen, wo ihr wart',d:'Jede Antwort wird gespeichert. Beim nächsten Öffnen gibt es drei Möglichkeiten: weitermachen, von vorn mit den Antworten oder ganz neu. Öffnet eine Firma ihren Link allein, sieht sie keine Notizen fürs Gespräch.',r:'team'},
-    {ic:'\u{1F4CA}',t:'Auswertung je Firma',d:'Unter Partner, Präsentationen: was geantwortet wurde, wie lange jede Szene offen war und wohin getippt wurde. Unter „Wen ansprechen“ steht, was welcher Firma wichtig war und wo dazu noch nichts gebucht ist.',r:'team'},
-    {ic:'\u{23F1}\u{FE0F}',t:'Minuten nur, wenn sie stimmen',d:'Fehlt im Spielbericht, wer für einen Einwechsler rausging, stehen die Startspieler nicht mehr mit 90 Minuten da. Die Minuten bleiben offen, bis FuPa vollständig ist oder das Trainerteam sie einträgt.',r:'team'}
-   ]},
-  {id:'0.99.75',v:'0.99.75',datum:'2026-11-17',titel:'Präsentation: eine Frage am Ende',kurz:'Die Präsentation für Partner endet mit einer einzigen Frage, zeigt Hinweise nur noch nach oben und erklärt jedes Paket auf Wunsch ausführlich.',
-   punkte:[
-    {ic:'\u{1F4AC}',t:'Seid ihr dabei?',d:'Am Ende steht eine Frage mit einem Knopf. Nach dem Ja kommt das Willkommen mit dem Namen an der Bande, erst danach die Frage, wie es weitergeht: gleich unterschreiben oder Angebot und Antrag per Mail.',r:'team'},
-    {ic:'\u{1F3AB}',t:'Ticket ohne Abstufen',d:'„Eine Nummer kleiner“ gibt es nicht mehr. Passt nach den Antworten mehr, steht im weißen Kasten ein Knopf zum Upgrade. Bei „Was wäre euch wichtig?“ lassen sich alle sechs Antworten wählen, die Reihenfolge zählt.',r:'team'},
-    {ic:'\u{2139}\u{FE0F}',t:'Mehr dazu',d:'An jedem Paket und jedem Baustein sitzt ein kleiner Info-Knopf mit einem ausführlichen Text. Dazu mehr Bewegung beim Überfahren und Antippen und neue Übergänge zwischen den Szenen.',r:'team'}
-   ]},
-  {id:'0.99.74',v:'0.99.74',datum:'2026-11-17',titel:'Kandidaten und System 5-1-2-2',kurz:'Die Liste aus der Kaderplanung-App steht jetzt im Scouting unter Kandidaten. Im Kaderplan gibt es das System 5-1-2-2.',
-   punkte:[
-    {ic:'\u{1F50E}',t:'Kandidaten an einem Ort',d:'Die Karte „Aus der Kaderplanung-App“ steht nicht mehr im Kader, sondern im Scouting auf der Seite Kandidaten. Am Handy stehen die Marken unter dem Namen, nichts bricht mehr um.',r:'team'},
-    {ic:'\u{1F4CB}',t:'System 5-1-2-2',d:'Im Kaderplan lässt sich 5-1-2-2 als System und als Alternative wählen: Fünferkette, ein Sechser, zwei Achter, zwei Spitzen.',r:'team'}
-   ]},
-  {id:'0.99.73',v:'0.99.73',datum:'2026-11-17',titel:'Präsentation mit ruhiger Musik',kurz:'Die Präsentation für Partner hat eine neue, leise Hintergrundmusik. Musik und Pfiff sind auf allen Handys gleich leise.',
-   punkte:[
-    {ic:'\u{1F3B5}',t:'Leise im Hintergrund',d:'Die neue Musik läuft deutlich leiser als bisher und blendet weich ein. Am iPhone waren Musik und Pfiff vorher lauter als gedacht, das ist behoben. Der Schalter oben rechts stellt den Ton ab.',r:'team'}
-   ]},
-  {id:'0.99.72',v:'0.99.72',datum:'2026-11-17',titel:'Menü: Planung & Termine',kurz:'Im Menü „Mehr“ am Handy hat der Bereich mit Planung, Terminen, Aufgaben und Vorstand & Ziele jetzt einen eigenen Ordner.',
-   punkte:[
-    {ic:'\u{1F4C2}',t:'Ein Ordner für den ganzen Bereich',d:'Bisher stand dort nur die Kachel „Termine“. Jetzt heißt der Ordner „Planung & Termine“ und zeigt alle vier Seiten. Wer nur Termine öffnen darf, sieht weiter die eine Kachel.',r:'team'}
-   ]},
-  {id:'0.99.71',v:'0.99.71',datum:'2026-11-17',titel:'Weg zur App zum Durchklicken',kurz:'Die Seite zum Einstieg in die App fragt jetzt eine Sache je Bild, statt ein langes Formular zu zeigen.',
-   punkte:[
-    {ic:'\u{1F449}',t:'Eine Frage je Bild',d:'Handy wählen, Name, E-Mail, Handynummer, Rolle im Verein: jede Frage steht allein im Bild, mit Fortschritt oben. Die Rolle tippt man an, statt sie aus einer Liste zu wählen. Dahinter passiert dasselbe wie vorher.',r:'team'}
-   ]},
-  {id:'0.99.70',v:'0.99.70',datum:'2026-11-17',titel:'Partner: aufgeräumt, mit Partner-Start',kurz:'Der Partner-Bereich hat vier Gruppen statt zwölf Reitern. Für den Termin vor Ort gibt es den Partner-Start: Firma suchen oder anlegen, dann läuft die Präsentation.',
-   punkte:[
-    {ic:'\u{1F5C2}',t:'Vier Gruppen',d:'Übersicht, Firmen, Werbeflächen und Verwaltung. Darunter stehen nur die Seiten der gewählten Gruppe. Es fehlt nichts, alles steht nur an einem festen Platz.',r:'team'},
-    {ic:'\u{1F91D}',t:'Partner-Start',d:'Der Knopf oben rechts im Partner-Bereich öffnet eine eigene Seite ohne die App drumherum. Firma eintippen oder neu anlegen, ein Tipp startet die Präsentation. Die Firma, der Termin und die Antworten aus der Präsentation stehen danach im Verlauf der Firma.',r:'team'},
-    {ic:'\u{1F50A}',t:'Präsentation und App-Einstieg mit Ton',d:'Die Reise für Partner hat Klänge beim Tippen und Wischen und Musik, abschaltbar oben rechts. Die Seite zum Einstieg in die App beginnt mit einem kurzen Vorspann.',r:'team'}
-   ]},
-  {id:'0.99.69',v:'0.99.69',datum:'2026-11-17',titel:'Menü aufgeräumt',kurz:'Der Bereich „Spieltag“ ist aus dem Menü. Das Spieltagsstudio steht jetzt unter Kommunikation.',
-   punkte:[
-    {ic:'\u{1F9F9}',t:'Weniger Knöpfe',d:'Gegneranalyse und Elf der Woche haben keinen eigenen Knopf mehr. Die Gegneranalyse öffnet sich weiter aus „Mein Spieltag“ und aus dem Spiel in der Mannschaft. Das Spieltagsstudio findest du unter Kommunikation.',r:'team'}
-   ]},
-  {id:'0.99.68',v:'0.99.68',datum:'2026-11-17',titel:'Partner: Termine und Kalender',kurz:'Vereinbarte Termine lassen sich bei der Firma eintragen und stehen im Kalender. Der Partner-Bereich hat einen eigenen Kalender mit Fristen und Vertragsabläufen.',
-   punkte:[
-    {ic:'\u{1F4C5}',t:'Termin schon eintragen',d:'Ein Treffen oder Anruf mit Datum in der Zukunft steht bei der Firma unter „Geplant“, in der Firmenliste unter „Mit Termin“ und im Kalender der Abteilung, sichtbar für das Partner-Team. Als Gespräch zählt er erst, wenn der Tag da ist.',r:'team'},
-    {ic:'\u{1F5D3}',t:'Kalender im Partner-Bereich',d:'Neuer Reiter „Kalender“: Termine, Wiedervorlagen, Vertragsabläufe und offene Zahlungen in einer Liste. Im Kalender der Abteilung gibt es dazu die Auswahl „Partner“.',r:'team'},
     {ic:'\u{1F4DD}',t:'Wer war wann wo',d:'Im Verlauf steht jetzt, wer eingetragen hat, wer dabei war, mit Uhrzeit und Ort. Notizen lassen sich nachtragen. Der „Rückblick“ zeigt alle Gespräche über alle Firmen, damit neue Helfer sofort im Bild sind.',r:'team'}
    ]},
   {id:'0.99.67',v:'0.99.67',datum:'2026-11-17',titel:'Partner: die neue Reise',kurz:'Der persönliche Link für Partner beginnt jetzt mit der neuen Reise durch den Verein. Danach geht es wie bisher in die Auswahl mit Vertrag.',
@@ -1481,3 +1270,372 @@ function spEntries(){
    Sportzentrale Beta 0.37 · Neuigkeiten nur einmal, Erinnerung bei alter Version
    Wunsch Albert (30.09.2026): „Ich will nicht jedes Mal die Patch-Notes angezeigt bekommen, wenn ich die App öffne.“
    - Das Update-Fenster zählt als gesehen, sobald es zu ist, egal wie (OK, ✕, daneben tippen, App zu)
+   - Höchstens ein Update-Fenster pro Tag und Gerät. Mehrere Updates an einem Tag: gesammelt beim nächsten Mal, bis dahin „neu“ im Menü
+   - Gesehen wird aus Datenbank UND Gerät gelesen, das Neuere gilt (fällt das Speichern im Funkloch aus, kommt es trotzdem nicht wieder)
+   - Push „Neue Version“ (Server, höchstens alle 7 Tage bei wirklich veralteter App): Tipp darauf öffnet direkt „Was ist neu“
+   ===================================================================== */
+const SP_POP_KEY='sv_patch_pop', SP_POP_PAUSE=20*36e5;
+function spIdx(x){ const k=SV_PATCHES.findIndex(p=>p.id===x); return k<0?1e9:k; }
+spSeen=function(){
+  let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){}
+  const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
+  if(!d||!l)return d||l||'';
+  return spIdx(l)<spIdx(d)?l:d;
+};
+// Gerät weiß mehr als die Datenbank (Speichern ging mal nicht durch): nachtragen
+setTimeout(()=>{ try{ const l=localStorage.getItem('sv_patch')||''; const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
+  if(l&&spIdx(l)<1e9&&spIdx(l)<spIdx(d)){ if(SV_PREFS)SV_PREFS.patch_seen=l; SVB.sb.rpc('patch_gesehen',{p_id:l}).then(()=>{},()=>{}); } }catch(e){} },4000);
+
+function spPopZeit(){ let t=0; try{ t=+localStorage.getItem(SP_POP_KEY)||0; }catch(e){} return t; }
+let _spOffen=false;
+function spFertig(){ if(!_spOffen)return; _spOffen=false; spMark(); }
+{ const _sp=spPopup; spPopup=function(force){
+  if(!force&&spSeen()!==SV_PATCH_LATEST&&!window.__spShown&&Date.now()-spPopZeit()<SP_POP_PAUSE){ try{ spBadge(); }catch(e){} return; }   // heute schon eins gesehen: nur „neu“ im Menü
+  const r=_sp.apply(this,arguments);
+  if(document.querySelector('#modal .sp-pop')){ _spOffen=true; try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){} }
+  return r; }; }
+// Wie auch immer das Fenster zugeht: gesehen
+{ const _co39=closeOverlay; closeOverlay=function(){ const war=!!document.querySelector('#modal .sp-pop, #modal .sp-hist'); const r=_co39.apply(this,arguments); if(war)spFertig(); return r; }; }
+{ const _sh39=spHistory; spHistory=function(){ const r=_sh39.apply(this,arguments); if(_spOffen)spFertig(); return r; }; }
+window.addEventListener('pagehide',()=>{ if(_spOffen){ try{ localStorage.setItem('sv_patch',SV_PATCH_LATEST); }catch(e){} spFertig(); } });
+
+/* ---------- Push „Neue Version“ öffnet direkt „Was ist neu“ ---------- */
+SVZ_ART.update=['📲','Update'];
+{ const _zi39=svzInhalt; svzInhalt=async function(m){ if(m&&m.art==='update')return {h:'',knopf:`<button class="btn" type="button" data-svzneu>✨ Was ist neu</button>`,ohneText:false}; return _zi39.apply(this,arguments); }; }
+{ const _mz39=svMeldungZeigen; svMeldungZeigen=async function(ids){
+  const owner=SVU?.id;
+  if(!owner)return;
+  let M=null; try{ const {data,error}=await SVB.sb.from('meldungen').select('id,art,gelesen_at').in('id',ids); if(!error)M=data||[]; }catch(e){}
+  if(SVU?.id!==owner||window.__svbcOut)return;
+  if(M&&M.length&&M.every(m=>m.art==='update')){
+    const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
+    if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(!r?.error&&SVU?.id===owner){window.dispatchEvent(new Event('sv-news-read'));svBadges()} }catch(e){} }
+    if(SVU?.id!==owner||window.__svbcOut)return;
+    try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){}
+    window.__spShown=true; _spOffen=true; spHistory();
+    try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}
+    return;
+  }
+  const r=await _mz39.apply(this,arguments);
+  document.querySelectorAll('#modal [data-svzneu]').forEach(b=>b.onclick=()=>{ closeOverlay(); setTimeout(()=>spHistory(),60); });
+  return r; }; }
+
+(function(){ try{ const s=document.createElement('style'); s.id='svm40css'; s.textContent="/* ===== Beta 0.38 · Lukas' Änderungswünsche ===== */\n/* Seitenleiste: eine Spalte, scrollt bis zum letzten Eintrag (vorher brach die Liste in eine unsichtbare zweite Spalte um) */\n.side .snav{flex-wrap:nowrap!important;justify-content:flex-start!important;align-content:flex-start!important;min-height:0;overflow-y:auto!important;overscroll-behavior:contain;}\n.side .snav > *{flex:none;}\n.side .snav::-webkit-scrollbar{display:block;width:6px;}\n.side .snav::-webkit-scrollbar-thumb{background:rgba(148,163,196,.28);border-radius:6px;}\n.side .snav.sv40-mehr{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent);}\n\n/* Reiterleiste: am Rechner umbrechen statt abschneiden („Massenpf…“), am Handy wischen mit Hinweis */\n@media (min-width:761px){ .hub-in{flex-wrap:wrap;row-gap:0;} }\n@media (max-width:760px){ .hubbar{position:relative;} .hubbar.sv40-r:after{content:'';position:absolute;right:0;top:0;bottom:1px;width:28px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(5,7,12,.95));} }\n\n/* Breite Tabellen: links/rechts blättern */\n.sv40-tnav{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:-2px 0 6px;font-size:12px;color:var(--ink3);}\n.sv40-tnav button{border:1px solid var(--line2);background:rgba(148,163,196,.08);color:var(--ink);border-radius:9px;width:34px;height:28px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;font-weight:800;}\n.sv40-tnav button:disabled{opacity:.35;cursor:default;}\n.sv40-tnav span{margin-right:auto;}\n.trtw.sv40-wide{scroll-behavior:smooth;}\n\n/* Tabellenköpfe: Erklärung beim Überfahren */\nth.kpi-th{cursor:help;}\n\n/* Massenpflege: PlayStyles erklärt */\n.sv40-pst{margin-top:10px;border-top:1px solid var(--line2);padding-top:8px;}\n.sv40-pst summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--ink2);}\n.sv40-pst dl{display:grid;grid-template-columns:minmax(130px,190px) 1fr;gap:4px 12px;margin:8px 0 0;font-size:12.5px;}\n.sv40-pst dt{font-weight:750;color:var(--ink);}\n.sv40-pst dd{margin:0;color:var(--ink2);}\n.sv40-pst h5{grid-column:1/-1;margin:8px 0 2px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);}\n.sv40-pstd{min-height:18px;margin:6px 0 0;font-size:12.5px;color:var(--ink2);}\n@media (max-width:560px){ .sv40-pst dl{grid-template-columns:1fr;} .sv40-pst dd{margin-bottom:6px;} }\n\n/* Bevorstehende Spiele mit Gegneranalyse */\n.sv40-next tbody tr{cursor:pointer;}\n.sv40-next tbody tr:hover td{background:rgba(148,163,196,.06);}\n.sv40-ga{margin-top:14px;}\n.sv40-ga-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;}\n.sv40-ga-h h3{margin:0;}\n.sv40-hist{display:flex;flex-direction:column;gap:8px;}\n.sv40-hr{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line2);border-radius:12px;background:rgba(148,163,196,.04);flex-wrap:wrap;}\n.sv40-hr .d{min-width:74px;font-weight:750;color:var(--ink2);font-size:13px;}\n.sv40-hr .t{flex:1;min-width:180px;font-size:13px;color:var(--ink2);}\n.sv40-hr .t b{color:var(--ink);}\n.sv40-hr .t p{margin:4px 0 0;white-space:pre-wrap;}\n.sv40-hr .q{font-size:11px;font-weight:750;color:var(--ink3);}\n.sv40-ki{border-color:rgba(139,124,246,.35);background:rgba(139,124,246,.07);}\n.sv40-nf{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}\n.sv40-nf textarea{flex:1;min-width:200px;min-height:54px;}\n\n/* Aufgabensteuerung: Vorstand & Ziele */\n#panel-vorstand .card{margin-bottom:16px;}\n\n/* Wissen: Datenquellen, MScore */\n.sv40-doc h4{margin:16px 0 6px;}\n.sv40-doc p,.sv40-doc li{font-size:13.5px;line-height:1.55;color:var(--ink2);max-width:78ch;}\n.sv40-doc ol,.sv40-doc ul{padding-left:20px;margin:6px 0;}\n.sv40-doc table{font-size:13px;}\n.sv40-skala{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:8px 0;}\n.sv40-skala div{border:1px solid var(--line2);border-radius:12px;padding:8px 10px;background:rgba(148,163,196,.05);}\n.sv40-skala b{display:block;font-size:20px;font-variant-numeric:tabular-nums;}\n.sv40-skala span{font-size:12px;color:var(--ink3);}\n.sv40-dup{display:flex;flex-direction:column;gap:10px;margin-top:8px;}\n.sv40-dupg{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;}\n.sv40-dupg label{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;}\n.sv40-dupg small{color:var(--ink3);}\n"; document.head.appendChild(s); }catch(e){} })();
+/* =====================================================================
+   Sportzentrale Beta 0.40 (Mein Spieltag) · 0.39 (Look) · 0.38 Lukas' Änderungswünsche (strukturiert und harmonisiert)
+   1. Navigation: Seitenleiste scrollt bis zum letzten Eintrag, alle Bereiche auf allen Geräten
+   2. Aufgabensteuerung: Termine, Aufgaben, Vorstand & Ziele an einem Ort
+   3. Mannschaft → Spieler: aufgeräumte Spalten, Erklärung an jedem Tabellenkopf, breite Tabellen seitlich blättern
+   4. Training: „Ohne Grund“ entfällt (es werden keine Abwesenheitsgründe mehr erfasst)
+   5. Spiele: FuPa hat Vorrang bei Toren, Vorlagen und Minuten, ältere Spiele aus dem fussball.de-Bericht,
+      Gegneranalyse direkt bei den bevorstehenden Spielen, Historie je Gegner
+   6. Massenpflege: keine Mannschaftsfilter mehr, PlayStyles erklärt, kein PlayStyle+
+   7. Eine Skala für alles: Eye-Test 1 bis 10 in halben Schritten, mal zehn = Spielstärke (MScore)
+   8. Wissen: Datenquellen und Abgleich, MScore vollständig erklärt, doppelte Spieler zusammenführen
+   ===================================================================== */
+const SV40={hist:new Map(),histBusy:new Set(),dup:null,dupBusy:false};
+const sv40E=s=>svEsc(s==null?'':String(s));
+const sv40Key=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const sv40N=(v,d=1)=>{ if(v==null||isNaN(v))return '–'; return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('de-DE'); };
+
+/* =====================================================================
+   1. Seitenleiste
+   ===================================================================== */
+function sv40NavFade(){ const n=document.querySelector('.side .snav'); if(!n)return; n.classList.toggle('sv40-mehr',n.scrollHeight-n.scrollTop-n.clientHeight>8); }
+(function(){ const go=()=>{ const n=document.querySelector('.side .snav'); if(!n)return; n.addEventListener('scroll',sv40NavFade,{passive:true}); window.addEventListener('resize',sv40NavFade); setTimeout(sv40NavFade,600); };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go(); })();
+// Die aktive Seite immer sichtbar in der Leiste
+{ const _gt40n=goTab; goTab=function(){ const r=_gt40n.apply(this,arguments);
+  setTimeout(()=>{ try{ const b=document.querySelector('.side .snav button.active'); if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest'}); sv40NavFade(); }catch(e){} },60); return r; }; }
+
+/* =====================================================================
+   2. Aufgabensteuerung: Termine · Aufgaben · Vorstand & Ziele
+   ===================================================================== */
+SV4_HUB.steuerung={t:'Aufgabensteuerung',tabs:[['kalender','Termine'],['orga','Aufgaben'],['vorstand','Vorstand & Ziele']]};
+Object.assign(SV4_OF,{kalender:'steuerung',orga:'steuerung',vorstand:'steuerung'}); SV4_SIDEKEY.steuerung='kalender';
+SV_TBL.vorstand=['target','Vorstand & Ziele']; SV_TBL.kalender=['cal','Aufgaben'];
+Object.assign(SV_PAGES,{vorstand:['Aufgabensteuerung','Vorstand, Zuständigkeiten und unsere Ziele bis 2030'],
+  kalender:['Aufgabensteuerung','Termine: Spiele, Veranstaltungen und Geburtstage'],orga:['Aufgabensteuerung','Aufgaben und Checklisten für Heimspiele und Veranstaltungen']});
+{ const _ta40=svTabAllowed; svTabAllowed=function(t){ if(t==='vorstand')return typeof SVR==='undefined'||!SVR.loaded||!!SVR.role; return _ta40.apply(this,arguments); }; }
+function sv40VsPanel(){ let P=document.getElementById('panel-vorstand'); if(P)return P;
+  const ref=document.getElementById('panel-home')||document.querySelector('.panel'); if(!ref)return null;
+  P=document.createElement('section'); P.className='panel'; P.id='panel-vorstand'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
+function sv40VsRender(){ const P=sv40VsPanel(); if(!P)return; let B=P.querySelector('#vsBody'); if(!B){ P.innerHTML='<div id="vsBody"></div>'; B=P.querySelector('#vsBody'); }
+  try{ vrViewOrg(B); }catch(e){ console.warn('Vorstand & Ziele',e); B.innerHTML='<div class="card"><div class="empty">Vorstand & Ziele konnten nicht geladen werden.</div></div>'; } }
+if(typeof orgLoad==='function'){ const _ol40=orgLoad; orgLoad=async function(){ const r=await _ol40.apply(this,arguments); try{ if(svCurTab()==='vorstand')sv40VsRender(); }catch(e){} return r; }; }
+// Verein: der Reiter „Vorstand & Ziele“ wohnt jetzt in der Aufgabensteuerung
+if(typeof vrRender==='function'){ const _vr40=vrRender; vrRender=function(){ if(typeof VR!=='undefined'&&VR.view==='org'){ VR.view='allzeit'; setTimeout(()=>goTab('vorstand'),0); }
+  const r=_vr40.apply(this,arguments); try{ document.querySelectorAll('#panel-verein [data-vrv="org"]').forEach(b=>b.remove()); }catch(e){} return r; }; }
+SV_PAGES.verein=['Verein','Rankings, Helfer & Veranstaltungen, Allzeit-Statistik und Legenden'];
+// Untere Leiste am Handy: „Gegnercheck“ gibt es nicht mehr, dafür die Aufgabensteuerung
+Object.keys(SV_TABBAR).forEach(r=>{ const L=SV_TABBAR[r]; if(!Array.isArray(L))return; const i=L.indexOf('gegner'); if(i>=0)L.splice(i,1,L.includes('kalender')?'kasse':'kalender'); });
+Object.keys(SV_SIDE).forEach(r=>{ const L=SV_SIDE[r]; if(!Array.isArray(L))return; const i=L.indexOf('Spieltag & Kasse'); if(i>=0)L[i]='Kasse'; });
+{ const _gt40=goTab; goTab=function(tab){
+  if(tab==='steuerung')tab='kalender';
+  if(tab==='vorstand')sv40VsPanel();
+  const r=_gt40.apply(this,arguments);
+  try{ if(svCurTab()==='vorstand'){ sv40VsRender(); sv4HubBar('vorstand'); }
+    const side=document.querySelector('.snav button[data-tab="kalender"]'); if(side&&['kalender','orga','vorstand'].includes(svCurTab())){ document.querySelectorAll('.snav button[data-tab]').forEach(b=>b.classList.toggle('active',b===side)); } }catch(e){ console.warn('Aufgabensteuerung',e); }
+  return r; }; }
+// Hubleiste auch für Termine und Aufgaben (deren eigene goTab-Hüllen zeichnen sie nicht)
+{ const _gt40h=goTab; goTab=function(){ const r=_gt40h.apply(this,arguments); try{ const c=svCurTab(); if(c==='kalender'||c==='orga'||c==='vorstand')sv4HubBar(c); sv40HubFade(); }catch(e){} return r; }; }
+function sv40HubFade(){ const bar=document.getElementById('hubbar'), inn=bar&&bar.querySelector('.hub-in'); if(!inn)return; const upd=()=>bar.classList.toggle('sv40-r',inn.scrollWidth-inn.scrollLeft-inn.clientWidth>6); upd(); if(!inn.dataset.sv40){ inn.dataset.sv40=1; inn.addEventListener('scroll',upd,{passive:true}); } }
+
+/* =====================================================================
+   3. Mannschaft → Spieler
+   ===================================================================== */
+// Spalten, die nicht mehr gepflegt werden oder doppelt sind: Schwacher Fuß, Datenbasis (steht im Profil), Zuletzt da (steckt in Beteiligung und Status),
+// Mannschaft (die Liste ist schon je Mannschaft), Rolle und Charakter (seit 0.22 durch PlayStyles ersetzt, werden nicht mehr gepflegt)
+const SV40_WEG=['wf','basis','last','team','rolle','charakter','luecken'];   // 0.42: Lücken raus aus der Spielerübersicht
+{ const _co40=mnColOk; mnColOk=function(c){ return !SV40_WEG.includes(c)&&_co40.apply(this,arguments); }; }
+MN_STD.cols.splice(0,MN_STD.cols.length,'pos','alter','fuss','status','bet','note','ein','min','tore'); MN_STD.group=false;
+MN_COLGRP.splice(0,MN_COLGRP.length,['Spielerdaten',['pos','pos2','alter','geb','fuss','groesse','gewicht']],['Verfügbarkeit & Training',['status','bet','r28','note']],['Spiele',['ein','min','tore']],
+  ['Bewertung',['mscore','eye','skills','treue']],['Planung',['zuk']],['Kontakt',['tel','mail']]);
+if(SV50_COLS.skills)SV50_COLS.skills.t='PlayStyles';
+if(SV50_COLS.status)SV50_COLS.status.t='Verfügbar';
+{ const _vp40=trViewPlayers; trViewPlayers=function(B){ try{ if(typeof MN!=='undefined'&&MN.sp){ MN.sp.group=false; MN.sp.cols=MN.sp.cols.filter(mnColOk); } }catch(e){}
+  const r=_vp40.apply(this,arguments);
+  try{ B.querySelectorAll('[data-mngrp]').forEach(b=>b.remove()); }catch(e){}
+  return r; }; }
+// Gespeicherte Ansichten ohne Gruppierung vergleichen (sonst steht dauernd „geändert“ dran)
+{ const _vd40=mnViewDef; mnViewDef=function(id){ const v=_vd40.apply(this,arguments); return v&&v.group!==false?Object.assign({},v,{group:false}):v; }; }
+
+/* ---------- Erklärung an jedem Tabellenkopf ---------- */
+const SV40_KPI=[
+  {g:'Spielerübersicht',l:['Verfügbar'],t:'Verfügbar',k:'Heute verfügbar, verletzt oder abwesend.',d:'Aus Verletzungen und eingetragenen Abwesenheiten. „verfügbar“ heißt: nichts eingetragen.'},
+  {g:'Bewertung',l:['Rolle','Spielerrolle'],t:'Spielerrolle (alt)',k:'Frühere Rolle aus dem Spielerbogen, wird seit den PlayStyles nicht mehr gepflegt.',d:'Taktische Rolle je Position (zum Beispiel Box-to-Box). Seit Beta 0.22 durch die PlayStyles ersetzt.'},
+  {g:'Bewertung',l:['Charakter'],t:'Charakter (alt)',k:'Früherer Schnitt aus Fleiß, Laufstärke, Teamgeist und mehr, wird nicht mehr gepflegt.',d:'Steht nur noch bei älteren Einträgen. Trainingsleistung und Spielleistung im MScore ersetzen ihn.'},
+  {g:'Spielerübersicht',l:['Schw. Fuß','Schwacher Fuß'],t:'Schwacher Fuß (alt)',k:'Früher gepflegt, 1 bis 5 Sterne.',d:'Wird nicht mehr erfasst. Was beidfüßig spielt, steht unter „Fuß“.'},
+  {g:'Training',l:['Training'],t:'Training',k:'Beteiligung im Training.',d:'Da geteilt durch alle Trainings im Zeitraum. Verletzt und krank zählen nicht dagegen.'},
+  {g:'Training',l:['Spiele'],t:'Spiele',k:'Beteiligung an Spielen: im Kader oder eingesetzt.',d:'Startelf, Einwechslung oder Bank geteilt durch alle Spiele im Zeitraum.'},
+  {g:'Training',l:['Gesamt'],t:'Gesamt',k:'Training und Spiele zusammen.',d:'Alle Termine im Zeitraum, bei denen er dabei war.'},
+  {g:'Training',l:['Einheit','Datum'],t:'Datum',k:'Tag des Trainings oder Spiels.',d:'Antippen öffnet den Eintrag.'},
+  {g:'Training',l:['Da','Anwesend'],t:'Anwesend',k:'War dabei.',d:'Pünktlich oder später gekommen.'},
+  {g:'Training',l:['Fehlt','Abwesend'],t:'Fehlt',k:'War nicht dabei oder ist an dem Tag als abwesend gemeldet.',d:'Bei bevorstehenden Spielen: eingetragene Abwesenheiten und Verletzungen, Namen beim Überfahren.'},
+  {g:'Spiele',l:['Anstoß'],t:'Anstoß',k:'Uhrzeit des Anpfiffs.',d:'Aus FuPa oder fussball.de.'},
+  {g:'Spiele',l:['Art'],t:'Art',k:'Liga, Pokal oder Freundschaftsspiel.',d:'Freundschaftsspiele zählen nicht in die Statistik der Pflichtspiele.'},
+  {g:'Spiele',l:['Spiel'],t:'Spiel',k:'„vs“ = Heimspiel, „@“ = auswärts.',d:'Antippen öffnet die Gegneranalyse mit Formkurve, Spielberichten und der Historie gegen diesen Gegner.'},
+  {g:'Spiele',l:['Wettbewerb'],t:'Wettbewerb',k:'Liga oder Pokal, mit Spieltag.',d:'Wie bei FuPa und fussball.de angegeben.'},
+  {g:'Spiele',l:['Quelle'],t:'Quelle',k:'Woher der Eintrag kommt.',d:'FuPa, fussball.de oder App. Bei mehreren Quellen gilt die Reihenfolge unter Wissen → Datenquellen.'},
+  {g:'Spiele',l:['Angabe'],t:'Angabe',k:'Welche Information gemeint ist.',d:'Zum Beispiel Ergebnis, Aufstellung oder Torschützen.'},
+  {g:'Spiele',l:['Es gilt'],t:'Es gilt',k:'Welche Quelle Vorrang hat.',d:'Die erste genannte Quelle zählt, die zweite springt ein, wenn die erste nichts liefert.'},
+  {g:'Spiele',l:['Warum'],t:'Warum',k:'Begründung für den Vorrang.',d:'Zum Beispiel: FuPa hat Minuten und Vorlagen, fussball.de ist der amtliche Bericht.'},
+  {g:'Verwaltung',l:['Bereich'],t:'Bereich',k:'Teil der App, für den ein Recht gilt.',d:'Haken bedeutet: Diese Rolle darf den Bereich sehen oder bearbeiten.'},
+  {g:'Verwaltung',l:['Vorstand'],t:'Rolle Vorstand',k:'Vorstand: sieht fast alles, pflegt Verein, Partner und Planung.',d:'Rechte je Bereich in der Tabelle.'},
+  {g:'Verwaltung',l:['Planer'],t:'Rolle Planer',k:'Kaderplaner: Kader, Scouting und Planung.',d:'Rechte je Bereich in der Tabelle.'},
+  {g:'Verwaltung',l:['Trainer'],t:'Rolle Trainer',k:'Trainerteam: Mannschaft, Training, Spiele, Kasse.',d:'Rechte je Bereich in der Tabelle.'},
+  {g:'Verwaltung',l:['Gast'],t:'Rolle Gast',k:'Nur lesen, ausgewählte Bereiche.',d:'Rechte je Bereich in der Tabelle.'},
+  {g:'Verwaltung',l:['Jugend'],t:'Rolle Jugend',k:'Jugendtrainer: eigene Jugendmannschaft.',d:'Rechte je Bereich in der Tabelle.'},
+  {g:'Verwaltung',l:['Mitglied'],t:'Mitglied',k:'Person mit Zugang zur App.',d:'Name und Rolle.'},
+  {g:'Verwaltung',l:['Zuletzt'],t:'Zuletzt',k:'Letzte Nutzung der App.',d:'Datum der letzten Anmeldung oder Aktivität.'},
+  {g:'Verwaltung',l:['Zeit 7 T'],t:'Zeit 7 Tage',k:'Nutzungszeit der letzten 7 Tage.',d:'Nur Zeit, in der die App sichtbar geöffnet war.'},
+  {g:'Verwaltung',l:['Zeit 30 T'],t:'Zeit 30 Tage',k:'Nutzungszeit der letzten 30 Tage.',d:'Nur Zeit, in der die App sichtbar geöffnet war.'},
+  {g:'Verwaltung',l:['Aktive Tage'],t:'Aktive Tage',k:'An wie vielen Tagen die App genutzt wurde (30 Tage).',d:'Ein Tag zählt, sobald die App kurz geöffnet war.'},
+  {g:'Verwaltung',l:['Meistgenutzt'],t:'Meistgenutzt',k:'Die Bereiche, in denen die Person am meisten Zeit verbringt.',d:'Hilft zu sehen, was wirklich gebraucht wird.'},
+  {g:'Verwaltung',l:['Co-Trainer'],t:'Co-Trainer',k:'Fragen an den KI-Co-Trainer.',d:'Anzahl der Fragen im Zeitraum.'},
+  {g:'Bewertung',l:['Baustein'],t:'Baustein',k:'Teil des MScore.',d:'Unter Wissen → Modell ist jeder Baustein erklärt.'},
+  {g:'Bewertung',l:['Liga','Niveau'],t:'Liga-Niveau',k:'Spielstärke eines typischen Stammspielers dieser Liga.',d:'Kreisliga C 40, B 55, A 70, Kreisoberliga 85, Gruppenliga 100. Entspricht dem Eye-Test mal zehn.'},
+  {g:'Kasse',l:['Betrag'],t:'Betrag',k:'Betrag in Euro.',d:'Plus = Einnahme, minus = Ausgabe.'},
+  {g:'Kasse',l:['Grund'],t:'Grund',k:'Wofür gebucht wurde.',d:'Zum Beispiel Strafe, Beitrag oder Ausgabe.'}
+];
+(function(){ if(typeof SVM_KPI==='undefined')return; SV40_KPI.forEach(x=>{ if(!SVM_KPI.some(y=>y.t===x.t)){ SVM_KPI.push(x); x.l.forEach(l=>{ if(!SVM_KPI_BY.has(l))SVM_KPI_BY.set(l,x); }); } });
+  const ps=SVM_KPI.find(x=>x.t==='PlayStyles'); if(ps){ ps.k='Besondere Stärken des Spielers nach Kategorien wie in EA SPORTS FC.'; ps.d='Einheitliche Beschreibung der Fähigkeiten: Torwart, Körperlich, Ballkontrolle, Defensive, Pass, Abschluss. Jeder PlayStyle ist in der Massenpflege erklärt. Es gibt keine Abstufung mit „+“ mehr.'; }
+  const ey=SVM_KPI.find(x=>x.t==='Eye-Test'); if(ey){ ey.k='Wie ihn die Beobachter sehen: 1 bis 10 in halben Schritten, mal zehn = Spielstärke.'; ey.d='Feldspieler: Tempo, Schuss, Pass, Dribbling, Defensive, Physis. Torhüter: Hechten, Ballsicherheit, Abschlag, Stellungsspiel, Reflexe. 4 = Kreisliga C, 5,5 = B, 7 = A, 8,5 = Kreisoberliga, 10 = Gruppenliga. Der Schnitt aller Bewerter zählt.'; }
+  const ms=SVM_KPI.find(x=>x.t==='MScore'); if(ms){ ms.k='Spielstärke, gleiche Skala wie der Eye-Test mal zehn: 70 = Stammspieler Kreisliga A, 100 = Gruppenliga.'; ms.d='40 = Stammspieler Kreisliga C, 55 = B, 70 = A, 85 = Kreisoberliga, 100 = Gruppenliga. Setzt sich zusammen aus Einsatz, Leistung, Eye-Test und bei eigenen Spielern Trainings- und Spielleistung. Unter Wissen → Modell ist alles erklärt.'; }
+  const og=SVM_KPI.find(x=>x.t==='Ohne Grund gefehlt'); if(og){ const i=SVM_KPI.indexOf(og); SVM_KPI.splice(i,1); }
+})();
+const SV40_KPI_RE=[[/^Monate/,'Beteiligung in den Monaten des gewählten Zeitraums, je Monat eine Spalte.'],[/^(Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\b/,'Beteiligung in diesem Monat.'],
+  [/^\d{1,2}\.\d{1,2}\.?$/,'Termin an diesem Tag.'],[/^(KW|Woche)/,'Kalenderwoche.']];
+{ const _st40=svmTipps; svmTipps=function(root){ _st40.apply(this,arguments);
+  try{ (root||document).querySelectorAll('th').forEach(th=>{ if(th.title||th.classList.contains('kpi-th'))return; const n=svmNorm(th.textContent); if(!n)return;
+      let tip=null; for(const [re,t] of SV40_KPI_RE){ if(re.test(n)){ tip=t; break; } }
+      if(!tip){ const tb=th.closest('table'), h=tb&&tb.querySelector('thead th'); if(th.closest('tbody')&&h&&svmNorm(h.textContent)==='Bereich')tip='Bereich der App: Haken = diese Rolle darf ihn nutzen.'; }
+      if(tip){ th.title=tip; th.classList.add('kpi-th'); const b=th.querySelector('button'); if(b)b.title=tip; } }); }catch(e){}
+  try{ sv40Breit(root||document); }catch(e){} }; }
+
+/* ---------- Breite Tabellen: Pfeile zum seitlichen Blättern ---------- */
+function sv40Breit(root){
+  (root.querySelectorAll?root:document).querySelectorAll('.trtw').forEach(w=>{
+    const breit=w.scrollWidth>w.clientWidth+12, nav=w.previousElementSibling&&w.previousElementSibling.classList.contains('sv40-tnav')?w.previousElementSibling:null;
+    if(!breit){ if(nav)nav.remove(); w.classList.remove('sv40-wide'); return; }
+    w.classList.add('sv40-wide');
+    let n=nav; if(!n){ n=document.createElement('div'); n.className='sv40-tnav'; n.innerHTML='<span>Tabelle ist breiter als der Bildschirm</span><button type="button" data-l aria-label="Nach links">‹</button><button type="button" data-r aria-label="Nach rechts">›</button>';
+      w.before(n); const step=()=>Math.max(160,w.clientWidth*0.7);
+      n.querySelector('[data-l]').onclick=()=>w.scrollBy({left:-step(),behavior:'smooth'}); n.querySelector('[data-r]').onclick=()=>w.scrollBy({left:step(),behavior:'smooth'});
+      w.addEventListener('scroll',()=>sv40BreitBtn(w,n),{passive:true}); }
+    sv40BreitBtn(w,n); });
+}
+function sv40BreitBtn(w,n){ const l=n.querySelector('[data-l]'), r=n.querySelector('[data-r]'); if(l)l.disabled=w.scrollLeft<4; if(r)r.disabled=w.scrollLeft+w.clientWidth>=w.scrollWidth-4; }
+window.addEventListener('resize',()=>{ clearTimeout(SV40._rt); SV40._rt=setTimeout(()=>{ try{ sv40Breit(document); }catch(e){} },200); });
+
+/* =====================================================================
+   4. Training: „Ohne Grund“ entfällt
+   ===================================================================== */
+{ const _vh40=trViewHome; trViewHome=function(B){ const r=_vh40.apply(this,arguments);
+  try{ B.querySelectorAll('table.trtab').forEach(t=>{ const hs=[...t.querySelectorAll('thead th')], i=hs.findIndex(h=>/^Ohne Grund/.test(h.textContent.trim())); if(i<0)return;
+      hs[i].remove(); t.querySelectorAll('tbody tr').forEach(tr=>{ const td=tr.children[i]; if(td)td.remove(); }); });
+    B.querySelectorAll('.card > .note').forEach(n=>{ n.textContent=n.textContent.replace(/\s*„Ohne Grund“ zählt auch fehlende Rückmeldungen\./,''); });
+  }catch(e){ console.warn('Statistik 0.38',e); }
+  return r; }; }
+
+/* =====================================================================
+   5. Spiele
+   ===================================================================== */
+// Vorrang: FuPa für Ergebnis, Tore, Vorlagen und Minuten; das Trainerteam für Startelf, Eindruck und Notizen
+if(typeof SVM_QUELLEN!=='undefined'){ const s=SVM_QUELLEN.find(x=>x[0]==='Spiele'); if(s){ s[1]=['FuPa (Ergebnis, Tore, Vorlagen, Minuten)','Spielbericht von fussball.de (wenn FuPa das Spiel nicht kennt)','Eintrag in der App (Startelf, Eindruck, Notizen und Spiele ohne Quelle)','Annahme: wer nicht im Kader stand, hat zugeschaut'];
+  s[2]='Tore, Vorlagen und Minuten kommen immer von FuPa, auch wenn in der App schon etwas steht, weil FuPa nachgetragen wird und Vorlagen kennt. Liefert FuPa ein Spiel nicht, gilt der amtliche Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.'; } }
+if(typeof mn31QuellenHtml==='function'){ mn31QuellenHtml=function(){
+  return `<div class="mn31-qt"><p class="note small"><b>Automatisch:</b> ${mnCtx()==='1'?'FuPa (Spielplan, Ergebnis, Aufstellung, Tore, Vorlagen, Minuten, Karten) und fussball.de (amtlicher Spielbericht mit Startelf, Wechseln, Toren, Minuten, auch Pokal und Freundschaftsspiele)':'fussball.de (Spielplan und amtlicher Spielbericht mit Startelf, Wechseln, Toren und Minuten, auch Pokal und Freundschaftsspiele). FuPa liefert für die 2. Mannschaft keine Spieldaten'}. Beide werden mehrmals pro Woche neu abgefragt, jede Stunde in die Spiele übernommen.</p>
+    <table class="trtab mn31-qtab"><thead><tr><th>Angabe</th><th>Es gilt</th><th>Warum</th></tr></thead><tbody>
+      <tr><td>Ergebnis, Tore, Vorlagen, Minuten</td><td><b>FuPa</b>, sonst fussball.de</td><td>FuPa wird oft nachgetragen und kennt Vorlagen und Minuten. Das gilt auch, wenn in der App schon etwas steht.</td></tr>
+      <tr><td>Startelf, Einwechslung, Bank</td><td><b>App</b>, sonst FuPa, sonst fussball.de</td><td>Was das Trainerteam einträgt, bleibt. Ohne Eintrag kommt die Aufstellung automatisch.</td></tr>
+      <tr><td>Eindruck, Notizen, Gegner-Notizen</td><td><b>App</b></td><td>Auch was über den Co-Trainer eingesprochen wird. Wird nie überschrieben.</td></tr>
+      <tr><td>Spiele, die FuPa nicht hat</td><td><b>fussball.de</b></td><td>Diese Saison liefert FuPa erst ab dem 20.09. Alles davor (Liga und Pokal) kommt aus dem amtlichen Spielbericht.</td></tr>
+      <tr><td>Freundschaftsspiele</td><td><b>fussball.de</b></td><td>Stehen in der Liste, zählen aber nicht in die Statistik der Pflichtspiele.</td></tr>
+      <tr><td>Wer nirgends steht</td><td><b>Annahme</b> „zugeschaut“</td><td>Bis jemand etwas anderes einträgt.</td></tr></tbody></table>
+    <p class="note small"><b>Widerspruch:</b> Weichen App und fussball.de voneinander ab, bekommt das Spiel einen roten Hinweis. Im Spiel steht, was wo steht.</p></div>`; }; }
+// Torschützen: FuPa hat Vorrang, das ist kein Widerspruch mehr
+if(typeof mn31Konflikte==='function'){ const _k40=mn31Konflikte; mn31Konflikte=function(g){ return _k40.apply(this,arguments).filter(h=>!(h.k==='tore'&&/FuPa/.test(h.t))); }; }
+// Admins: Spiele aus FuPa und fussball.de sofort übernehmen
+{ const _vg40=MN_VIEWS.games; MN_VIEWS.games=function(B){ const r=_vg40.apply(this,arguments);
+  try{ if(isAdmin()&&!B.querySelector('[data-sv40nach]')){ const p=B.querySelector('.mn31-add')||B.querySelector('.mn31-src'); if(p)p.insertAdjacentHTML('afterend',`<p class="note small"><a href="#" data-sv40nach>Spieldaten jetzt aus FuPa und fussball.de nachtragen</a> (sonst jede Stunde automatisch)</p>`);
+      const a=B.querySelector('[data-sv40nach]'); if(a)a.onclick=async e=>{ e.preventDefault(); a.textContent='Trage nach …';
+        try{ const {data,error}=await SVB.sb.rpc('spiele_nachtragen'); if(error)throw error; const f=data&&data.fussballde||{}, k=data&&data.fupa||{};
+          kToast(`✓ ${f.neu||0} Spiele aus fussball.de neu, ${(k.neu||0)+(k.aktualisiert||0)} aus FuPa`); if(typeof trLoad==='function')await trLoad(true); trRender(); }catch(x){ kToast('⚠️ '+(x.message||x)); a.textContent='Nochmal versuchen'; } }; } }catch(e){}
+  return r; }; }
+
+/* ---------- Bevorstehende Spiele mit Gegneranalyse und Historie ---------- */
+function sv40Own(){ return mnCtx()==='2'?'svbscmoerlenbachii':'svbscmoerlenbach'; }
+function sv40Sub(){ return mnCtx()==='2'?'D2':'A'; }
+function sv40Gegner(d,name){ const own=sv40Own();
+  try{ if(typeof SP!=='undefined'&&SP.loaded){ const f=(SP.fx||[]).find(x=>x.datum===d&&(x.heim_key===own||x.gast_key===own)); if(f)return {key:f.heim_key===own?f.gast_key:f.heim_key,name:f.heim_key===own?f.gast:f.heim,heim:f.heim_key===own}; } }catch(e){}
+  let k=sv40Key(name); if(mnCtx()==='2'&&k&&!/ii+$/.test(k))k+='ii'; return k?{key:k,name}:null; }
+async function sv40HistLoad(key,name,force,team){ const tm=team||mnCtx(); const id=tm+'|'+key; if(!force&&SV40.hist.has(id))return SV40.hist.get(id); if(SV40.histBusy.has(id))return null; SV40.histBusy.add(id);
+  try{ const {data,error}=await SVB.sb.rpc('gegner_historie',{p_key:key,p_name:name||null,p_team:tm==='2'?'2':'1'}); if(error)throw error; SV40.hist.set(id,data||{}); return data||{}; }
+  catch(e){ console.warn('Gegner-Historie',e); SV40.hist.set(id,{fehler:true}); return {fehler:true}; } finally{ SV40.histBusy.delete(id); } }
+function sv40HistHtml(H,name){
+  if(!H)return '<div class="empty">Lade Historie …</div>'; if(H.fehler)return '<div class="note">Historie gerade nicht abrufbar.</div>';
+  const nm=id=>{ const p=trP(id); return p?p.name:'?'; }, res=(tw,tg)=>tw==null?'':`<i class="res ${tw>tg?'w':tw===tg?'d':'l'}">${tw}:${tg}</i>`;
+  const by=new Map(); (H.spiele||[]).forEach(s=>by.set(s.datum,Object.assign({},s))); (H.app||[]).forEach(a=>by.set(a.datum,Object.assign(by.get(a.datum)||{datum:a.datum},{app:a},a.tw!=null&&!by.has(a.datum)?{tw:a.tw,tg:a.tg,heim:a.heim}:{})));
+  const L=[...by.values()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
+  const sp=L.map(s=>{ const a=s.app, tore=a&&(a.tore||[]).length?a.tore.map(([id,t,v])=>`${sv40E(nm(id))}${t?' ⚽'.repeat(Math.min(t,5)):''}${v?` <small>${v} Vorl.</small>`:''}`).join(', '):'';
+      const tw=s.tw!=null?s.tw:a&&a.tw, tg=s.tg!=null?s.tg:a&&a.tg;
+      return `<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(s.datum))}${String(s.datum).slice(2,4)}</span><div class="t"><b>${s.heim?'vs':'@'} ${sv40E(name)}</b> ${res(tw,tg)}${s.code==='PO'?' <small>Pokal</small>':''}
+        ${tore?`<p>${tore}</p>`:''}${a&&a.notiz?`<p>„${sv40E(a.notiz)}“</p>`:''}${a&&a.hinweise?`<p><small>${sv40E(a.hinweise)}</small></p>`:''}</div><span class="q">${a?sv40E({fupa:'FuPa',fussballde:'fussball.de',ki:'Co-Trainer',manuell:'App'}[a.quelle]||'App'):'fussball.de'}</span></div>`; }).join('');
+  const ki=(H.ki||[]).map(k=>`<div class="sv40-hr sv40-ki"><span class="d">${sv40E(TRC.fmt(String(k.datum||k.am).slice(0,10)))}</span><div class="t"><b>Einschätzung des KI-Co-Trainers</b><p>${sv40E(k.text)}</p></div></div>`).join('');
+  const no=(H.notizen||[]).map(n=>`<div class="sv40-hr"><span class="d">${sv40E(TRC.fmt(String(n.am).slice(0,10)))}</span><div class="t"><b>${sv40E(n.von||'Notiz')}</b><p>${sv40E(n.text)}</p></div>${n.eigene||isAdmin()?`<button type="button" class="btn ghost sm" data-sv40ndel="${sv40E(n.id)}">Löschen</button>`:''}</div>`).join('');
+  return `<div class="sv40-hist">${sp||'<p class="note">Noch keine früheren Spiele gegen diesen Gegner in der App, bei FuPa oder fussball.de.</p>'}${ki}${no}</div>
+    ${canTraining()?`<div class="sv40-nf"><textarea data-sv40nt maxlength="1500" placeholder="Notiz zum Gegner, z. B. „spielt lange Bälle auf die 9, Standards gefährlich“"></textarea><button type="button" class="btn sm" data-sv40ns>Notiz speichern</button></div>`:''}`;
+}
+async function sv40Analyse(box,g){
+  const G=sv40Gegner(g.d,g.gegner); if(!G){ box.innerHTML='<div class="note">Gegner nicht erkannt.</div>'; return; }
+  box.dataset.g=g.d;
+  const sub=sv40Sub(), own=sv40Own(), sicht=SV40.sicht==='wir'?'wir':'gegner', W=mnCtx()==='2'?'SV/BSC II':'SV/BSC';
+  box.innerHTML=`<div class="sv40-ga-h"><h3 class="trh">${SVI('target')} Gegneranalyse: ${sv40E(G.name)} <small>${sv40E(TRC.fmt(g.d))} · ${g.heim?'Heimspiel':'auswärts'}</small></h3></div><div data-sv40ana><div class="card"><div class="empty">Lade Spielberichte …</div></div></div>
+    <div class="card"><h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(G.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(mnCtx()+'|'+G.key),G.name)}</div></div>`;
+  const ana=box.querySelector('[data-sv40ana]'), hist=box.querySelector('[data-sv40hist]');
+  const bindHist=()=>sv40HistBind(hist,G.key,G.name,mnCtx()==='2'?'2':'1');
+  const _altBind=()=>{ const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
+        const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
+        const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:G.key,gegner:String(G.name||'').slice(0,80),text:v,team:mnCtx()==='2'?'2':'1',von_name:me});
+        if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); };
+      hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
+        const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); hist.innerHTML=sv40HistHtml(await sv40HistLoad(G.key,G.name,true),G.name); bindHist(); }); };
+  sv40HistLoad(G.key,G.name).then(H=>{ if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,G.name); bindHist(); }); bindHist();
+  const kopf=box.querySelector('.sv40-ga-h'); if(kopf&&!box.closest('#modal')){ kopf.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost sm" data-sv40ganz>Ganze Analyse öffnen →</button>'); kopf.querySelector('[data-sv40ganz]').onclick=()=>sv40ZurAnalyse(g); }
+  if(typeof gcLoad!=='function'){ ana.innerHTML=''; return; }
+  const [Do,Dw]=await Promise.all([gcLoad(sub,G.key),gcLoad(sub,own)]);
+  if(!ana.isConnected||box.dataset.g!==g.d)return;
+  if(!Do||!Do.spiele||!Do.spiele.length){ ana.innerHTML=`<div class="card"><div class="note">Für ${sv40E(G.name)} sind noch keine Spielberichte da. Sie kommen nach dem nächsten Abruf (sonntags abends, montags, dienstags und donnerstags früh).</div></div>`; return; }
+  const D=sicht==='wir'?Dw:Do, key=sicht==='wir'?own:G.key, wer=sicht==='wir'?'Wir':G.name;
+  ana.innerHTML=`<div class="card gc-card"><div class="svc-h"><h3>${SVI('chart')} Saisonverlauf</h3><div class="trtabs gc-sicht"><button class="${sicht==='gegner'?'on':''}" data-gcsicht="gegner">${sv40E(G.name)}</button><button class="${sicht==='wir'?'on':''}" data-gcsicht="wir">${sv40E(W)}</button></div></div>
+      ${D?gcKurve(D,key,wer):'<div class="note">Noch keine Daten.</div>'}</div>
+    <div class="card gc-card"><h3 class="trh">${SVI('target')} Vor dem Spiel: ${sv40E(sicht==='wir'?W:G.name)}</h3>${D?gcKarteVorSpiel(D,key,sicht==='wir'?'Unser Team':G.name):''}</div>
+    ${D?gcEinsaetzeKarte(D):''}${gcGemeinsam(Do,G.key,Dw,own)}
+    <div class="note">Spielberichte: FUSSBALL.DE, öffentlich. ${Do.berichte_liga||0} von ${Do.spiele_liga||0} Ligaspielen mit Bericht.${(Do.fupa||[]).length?` FuPa-Spielberichte des Gegners: ${(Do.fupa||[]).length}.`:''}</div>`;
+  try{ gcBind(ana); }catch(e){}
+  ana.querySelectorAll('[data-gcsicht]').forEach(b=>b.onclick=()=>{ SV40.sicht=b.dataset.gcsicht; sv40Analyse(box,g); });
+  ana.querySelectorAll('[data-gcmode]').forEach(b=>b.onclick=()=>{ GC.modus[b.dataset.gckey]=b.dataset.gcmode; sv40Analyse(box,g); });
+}
+{ const _gn40=MN_VIEWS.gnext; MN_VIEWS.gnext=function(B){
+  if(typeof SP!=='undefined'&&!SP.loaded&&typeof spLoad==='function')mnLoadOnce('sp40',()=>spLoad(),mnRerender('gnext'));
+  const r=_gn40.apply(this,arguments);
+  try{ const card=B.querySelector('.svm-next'); if(!card)return r; card.classList.add('sv40-next');
+    const t=trToday(), rows=[...card.querySelectorAll('tbody tr')];
+    // Spiele aus dem gleichen Datensatz wie die Tabelle: Datum aus der ersten Zelle ist formatiert, daher neu zusammensetzen
+    const L=sv40Kommend(t); rows.forEach((tr,i)=>{ const g=L[i]; if(!g)return; tr.dataset.sv40g=i; tr.title='Gegneranalyse öffnen'; tr.onclick=()=>sv40ZurAnalyse(g); });
+    if(L.length){ const box=document.createElement('div'); box.className='sv40-ga'; card.after(box); sv40Analyse(box,L[0]); }
+    const n=card.querySelector('p.note.small'); if(n)n.insertAdjacentHTML('beforeend',' Ein Spiel antippen öffnet die ganze Gegneranalyse mit Direktvergleich, gefährlichen Spielern und Historie. Das Wichtigste zum nächsten Spiel steht direkt darunter.');
+  }catch(e){ console.warn('Gegneranalyse',e); }
+  return r; }; }
+// gleiche Reihenfolge wie svmViewKommend
+function sv40Kommend(t){
+  const key0=(window.VEREIN&&VEREIN.texte&&VEREIN.texte.fde_schluessel)||'', key=key0&&mnCtx()==='2'?key0+'ii':key0, G=new Map();
+  svm31Plan().filter(g=>svmPlanD(g)>=t).forEach(g=>{ const d=svmPlanD(g); G.set(d+'|A',{d,zeit:String(g.anstoss).slice(11,16),heim:g.heim,gegner:g.gegner}); });
+  try{ if(typeof SP!=='undefined'&&SP.loaded&&key)(SP.fx||[]).filter(f=>f.datum>=t&&(f.heim_key===key||f.gast_key===key)).forEach(f=>{ const k=f.datum+'|'+(f.sub||'A');
+      if(G.has(k))return; G.set(k,{d:f.datum,zeit:(f.zeit||'').slice(0,5),heim:f.heim_key===key,gegner:f.heim_key===key?f.gast:f.heim}); }); }catch(e){}
+  return [...G.values()].sort((a,b)=>a.d.localeCompare(b.d)||(a.zeit||'').localeCompare(b.zeit||'')).slice(0,40);
+}
+function sv40HistBind(hist,key,name,team){
+  const s=hist.querySelector('[data-sv40ns]'); if(s)s.onclick=async()=>{ const t=hist.querySelector('[data-sv40nt]'), v=(t.value||'').trim(); if(!v)return; s.disabled=true;
+    const me=(typeof SVU!=='undefined'&&(SVU.name||SVU.email))||null;
+    const {error}=await SVB.sb.from('gegner_notizen').insert({gegner_key:key,gegner:String(name||'').slice(0,80),text:v,team,von_name:me});
+    if(error){ s.disabled=false; return kToast('⚠️ '+error.message); } kToast('✓ Notiz gespeichert'); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); };
+  hist.querySelectorAll('[data-sv40ndel]').forEach(b=>b.onclick=async()=>{ if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Wirklich?'; return; }
+    const {error}=await SVB.sb.from('gegner_notizen').delete().eq('id',b.dataset.sv40ndel); if(error)return kToast('⚠️ '+error.message); SV40.hist.delete(team+'|'+key); hist.innerHTML=sv40HistHtml(await sv40HistLoadT(key,name,team),name); sv40HistBind(hist,key,name,team); }); }
+async function sv40HistLoadT(key,name,team){ return sv40HistLoad(key,name,true,team); }
+function sv40AnalyseModal(g){ const M=svModal(`<div id="sv40ga" class="sv40-ga"></div><div class="btnrow sbact"><button class="btn ghost" type="button" onclick="closeOverlay()">Schließen</button></div>`); const box=M.querySelector('#sv40ga'); sv40Analyse(box,g); }
+SV_PAGES.gegner=['Gegneranalyse','Der nächste Gegner: Formkurve, Spielberichte, gefährliche Spieler, Historie'];
+// Die Gegneranalyse ist kein eigener Bereich mehr: sie hängt an Mannschaft → Spiele → Bevorstehende
+SV4_OF.gegner='mannschaft';
+{ const _sb40=sv4Sub; sv4Sub=function(tab){ return tab==='gegner'?'training:games':_sb40.apply(this,arguments); }; }
+function sv40GcFixture(){ try{ const team=SP.team, own=SP_OWN[team], next=spNext(team), f=(SP.sel&&next.find(x=>x.id===SP.sel))||next[0]; if(!f)return null;
+  return {team,own,f,key:f.heim_key===own?f.gast_key:f.heim_key,name:f.heim_key===own?f.gast:f.heim}; }catch(e){ return null; } }
+async function sv40GcHist(){
+  const P=document.getElementById('panel-gegner'); if(!P||!P.classList.contains('active'))return; const F=sv40GcFixture(); if(!F)return;
+  if(!P.querySelector('.sv40-gczur')){ const z=document.createElement('p'); z.className='sv40-gczur note'; z.innerHTML=`<a href="#" data-sv40zur>← Bevorstehende Spiele</a>`; P.prepend(z);
+    z.querySelector('a').onclick=e=>{ e.preventDefault(); try{ mnCtxSet(F.team==='D2'?'2':'1',false); }catch(x){} sv4Go('training:gnext'); }; }
+  let box=P.querySelector('#sv40GcHist'); if(!box){ box=document.createElement('div'); box.id='sv40GcHist'; box.className='card'; (P.querySelector('#gcBox')||P.lastElementChild||P).after(box); }
+  const tm=F.team==='D2'?'2':'1';
+  box.innerHTML=`<h3 class="trh">${SVI('clock')} Historie gegen ${sv40E(F.name)}</h3><div data-sv40hist>${sv40HistHtml(SV40.hist.get(tm+'|'+F.key),F.name)}</div>`;
+  const hist=box.querySelector('[data-sv40hist]'); const H=await sv40HistLoad(F.key,F.name,false,tm);
+  if(!hist.isConnected)return; hist.innerHTML=sv40HistHtml(H,F.name); sv40HistBind(hist,F.key,F.name,F.team==='D2'?'2':'1'); }
+if(typeof spRender==='function'){ const _spr40=spRender; spRender=async function(){ const r=await _spr40.apply(this,arguments); try{ await sv40GcHist(); }catch(e){ console.warn('Gegner-Historie',e); } return r; }; }
+function sv40ZurAnalyse(g){ const own=mnCtx()==='2'?'svbscmoerlenbachii':'svbscmoerlenbach', team=mnCtx()==='2'?'D2':'A';
+  try{ const f=(SP.fx||[]).find(x=>x.datum===g.d&&(x.heim_key===own||x.gast_key===own)); if(f){ SP.team=team; SP.sel=f.id; goTab('gegner'); return; } }catch(e){}
+  sv40AnalyseModal(g); }
+if(typeof SV50_INFO!=='undefined'&&SV50_INFO['training:games'])SV50_INFO['training:games'].h='Tore, Vorlagen und Minuten kommen von FuPa, auch wenn in der App schon etwas steht. Spiele, die FuPa nicht kennt, kommen aus dem amtlichen Spielbericht von fussball.de. Startelf, Eindruck und Notizen des Trainerteams werden nie überschrieben.';
+
+/* =====================================================================
+   6. Massenpflege
+   ===================================================================== */
+{ const _pf40=MN_VIEWS.pflege; MN_VIEWS.pflege=mnViewPflege=function(B){ if(typeof MN!=='undefined'&&MN.team!=='X')MN.team='alle'; const r=_pf40.apply(this,arguments);
+  // Mannschaftsfilter weg (die Mannschaft steht oben fest), „Extern“ bleibt: dort lassen sich ausgeschiedene Spieler zurückholen
+  try{ B.querySelectorAll('.mp-f [data-mpt]').forEach(b=>{ if(b.dataset.mpt==='X')return; if(b.dataset.mpt==='alle'&&MN.team==='X'){ b.textContent=mnCtxT(); b.classList.remove('on'); return; } b.remove(); });
+    if(MN.area==='skills'){
+      B.querySelectorAll('.mp18 > p.note.small').forEach(x=>{ x.textContent=x.textContent.replace(/,?\s*„\+“ = herausragend/,''); }); }
+  }catch(e){ console.warn('Massenpflege 0.38',e); }
+  return r; }; }
+// PlayStyles: Erklärung unter den Chips (auch nach dem Neuzeichnen einer Zeile)
+if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.skills.ctl=function(p,v,ok){ let h=_ctl40.apply(this,arguments);
+  if(!MN.open||!MN.open.has(p.id))return h;
+  h=h.replace(/<p class="note small">Einmal antippen[^<]*<\/p>/,'<p class="note small">Antippen = hat er, nochmal antippen = entfernen.</p>');
+  return h.replace(/<\/div>\s*$/,`<p class="sv40-pstd" aria-live="polite">Fahr über einen PlayStyle oder tipp ihn an, dann steht hier, was er bedeutet.</p>${sv40PstListe(p)}</div>`); }; }
+['mouseover','focusin','click'].forEach(ev=>document.addEventListener(ev,e=>{ const c=e.target.closest&&e.target.closest('.mn-sb.svm-pst .sbskchip'); if(!c)return;
+  const s=SB_SK[(c.dataset.set||'').split(':')[1]], out=c.closest('.mn-sb').querySelector('.sv40-pstd'); if(s&&out)setTimeout(()=>{ const o=document.querySelector('.mn-sb.svm-pst .sv40-pstd'); if(o)o.textContent=`${s.t}: ${s.d}${s.fc?' (EA FC: '+s.fc+')':''}`; },ev==='click'?50:0); },true));
+function sv40PstListe(p){ const tw=p&&p.pos==='TW';
+  const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');
+  return `<details class="sv40-pst"><summary>Alle PlayStyles erklärt</summary><dl>${G.map(g=>`<h5>${sv40E(g)}</h5>${SB_SKILLS.filter(s=>s.g===g).map(s=>`<dt>${sv40E(s.t)}</dt><dd>${sv40E(s.d)}${s.fc?` <small>(EA FC: ${sv40E(s.fc)})</small>`:''}</dd>`).join('')}`).join('')}</dl></details>`; }
+// PlayStyle+ gibt es nicht mehr: einmal antippen = hat er, nochmal = weg; gespeicherte „+“ zählen als normaler PlayStyle
+if(typeof sbSk==='function'){ const _sk40=sbSk; sbSk=function(v){ return _sk40.apply(this,arguments).map(x=>Object.assign({},x,{plus:false})); }; }
+if(typeof MN_A!=='undefined'&&MN_A.skills){ const _set40=MN_A.skills.set; MN_A.skills.set=function(v,k,x){ if(k==='sk'){ const o=mnSkObj(v.sk); if(o[x])delete o[x]; else o[x]=1; v.sk=mnSkStr(o); return; } return _set40.apply(this,arguments); }; }
+// Spielerbogen (externe Spieler): ein zweiter Tipp entfernt den PlayStyle wieder
+document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('.sbskchip[data-sk].v1'); if(!c)return; const k=c.dataset.sk, root=c.closest('#modal')||document;
+  setTimeout(()=>{ const n=root.querySelector(`.sbskchip[data-sk="${k}"].v2`); if(n)n.click(); },0); },true);
+
+/* =====================================================================
+   7. Eine Skala: Eye-Test mal zehn = Spielstärke = MScore
+   Kreisliga D 25 · C 40 · B 55 · A 70 · Kreisoberliga 85 · Gruppenliga 100
+   ===================================================================== */
+const SV40_K=1.6;   // alte Abstände (rund 9 Punkte je Liga) auf die neuen 15 Punkte je Liga
+const SV40_MAX=125; // 100 = Stammspieler Gruppenliga (Eye-Test 10); wer darüber liegt, bleibt unterscheidbar

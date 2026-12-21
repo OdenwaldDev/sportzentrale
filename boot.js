@@ -266,7 +266,7 @@ function svNativUpdateStart(sv) {
 }
 
 // Nur im Store bestätigte Buildnummern. Ein Archiv oder TestFlight ist kein App-Store-Release.
-async function svStoreStart(sv, cap, targets={android:12,ios:null}) {
+async function svStoreStart(sv, cap, targets={android:15,ios:null}) {
   const os=cap.getPlatform?.(), target=targets[os];
   if(!['android','ios'].includes(os)||!Number.isSafeInteger(target))return;
   const installed=Number((await cap.Plugins.App.getInfo()).build);
