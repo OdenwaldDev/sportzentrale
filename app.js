@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.491', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.492', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19695,6 +19695,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.492',v:'0.99.492',datum:'2026-12-21',titel:'Dein erster Satz',kurz:'Die Hinweise richten sich nach der Übung.',punkte:['Bei Übungen ohne Zusatzgewicht siehst du direkt die geplanten Wiederholungen.']},
   {id:'0.99.491',v:'0.99.491',datum:'2026-12-21',titel:'Mehr im Blick',kurz:'Eigene Bilder für die Bereiche im Menü „Mehr“.',punkte:['Die Bilder sind auch im Handy-Paket enthalten.']},
   {id:'0.99.490',v:'0.99.490',datum:'2026-12-21',titel:'Deine Bereiche',kurz:'Orga lädt fehlende Bereiche nach, sobald das Netz zurück ist.',punkte:['Sichtbare Schnellzugriffe erscheinen nur einmal.']},
   {id:'0.99.489',v:'0.99.489',datum:'2026-12-20',titel:'Team auf einen Blick',kurz:'Die untere Leiste zeigt jetzt kurz „Team“.',punkte:['Vor jedem Update wird die Paketgröße geprüft.']},
@@ -62767,7 +62768,7 @@ function fwEmpfehlung(d,u,satz=1){
    text:'Dein Plan sieht '+min+' bis '+max+' Wiederholungen vor. Du musst die '+ref.wdh+' vom letzten Mal nicht wiederholen.'};
  }
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
- if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
+ if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen.'+(u.kg?' Wähle ein vertrautes Gewicht.':'')};
  const grund=fwLockerGrund(d);
  if(grund)return {...basis,text:grund+' Bleib heute bei einer gut kontrollierbaren Belastung. Du musst den letzten Wert nicht erreichen.'};
  const feedback=FW.reserve?.[u.k];

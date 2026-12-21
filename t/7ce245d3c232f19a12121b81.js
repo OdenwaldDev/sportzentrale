@@ -1,3 +1,7 @@
+MN_STD.cols.splice(0,MN_STD.cols.length,'pos','alter','fuss','status','bet','note','ein','min','tore'); MN_STD.group=false;
+MN_COLGRP.splice(0,MN_COLGRP.length,['Spielerdaten',['pos','pos2','alter','geb','fuss','groesse','gewicht']],['Verfügbarkeit & Training',['status','bet','r28','note']],['Spiele',['ein','min','tore']],
+  ['Bewertung',['mscore','eye','skills','treue']],['Planung',['zuk']],['Kontakt',['tel','mail']]);
+if(SV50_COLS.skills)SV50_COLS.skills.t='PlayStyles';
 if(SV50_COLS.status)SV50_COLS.status.t='Verfügbar';
 { const _vp40=trViewPlayers; trViewPlayers=function(B){ try{ if(typeof MN!=='undefined'&&MN.sp){ MN.sp.group=false; MN.sp.cols=MN.sp.cols.filter(mnColOk); } }catch(e){}
   const r=_vp40.apply(this,arguments);

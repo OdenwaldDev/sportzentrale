@@ -1414,7 +1414,7 @@ function fwEmpfehlung(d,u,satz=1){
    text:'Dein Plan sieht '+min+' bis '+max+' Wiederholungen vor. Du musst die '+ref.wdh+' vom letzten Mal nicht wiederholen.'};
  }
  if(note)return {...basis,text:'Bleib bei einer Belastung, die sich für dich locker anfühlt.'};
- if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen. Wähle eine vertraute Last.'};
+ if(!ref)return {...basis,text:'Im Plan stehen '+min+' bis '+max+' Wiederholungen.'+(u.kg?' Wähle ein vertrautes Gewicht.':'')};
  const grund=fwLockerGrund(d);
  if(grund)return {...basis,text:grund+' Bleib heute bei einer gut kontrollierbaren Belastung. Du musst den letzten Wert nicht erreichen.'};
  const feedback=FW.reserve?.[u.k];

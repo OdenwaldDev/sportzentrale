@@ -1,3 +1,4 @@
+  {id:'0.99.117',v:'0.99.117',datum:'2026-11-21',titel:'Aktuelle Quellliga bleibt sichtbar',kurz:'Auch Landesliga und weitere Ligen werden ohne Rückfall auf alte Ligadaten angezeigt.',punkte:[{ic:'i',t:'Keine alte Liga als Ersatz',d:'Ist eine aktuelle Liga nicht als Suchkürzel hinterlegt, zeigen Markt und Profil ihre Quellenbezeichnung. Fehlende Ligaangaben heißen ausdrücklich unbekannt. Historische Statistiken bleiben erhalten. Auch Bestenliste, Moneyball und Suchvorschläge berücksichtigen das Scoutinggebiet.',r:'scout'}]},
   {id:'0.99.116',v:'0.99.116',datum:'2026-11-21',titel:'Aktueller Verein im Scouting',kurz:'Liga, Vereinsname und Suchfilter verwenden dieselbe aktuelle Zugehörigkeit.',punkte:[{ic:'i',t:'Wechsel richtig einordnen',d:'Markt und Profil zeigen den aktuellen Kader, ersatzweise belegte Einsätze. Mehrere Mannschaften bleiben sichtbar. Frühere Saisonstatistiken bleiben erhalten. Gruppenliga-Spieler außerhalb unseres Gebiets werden auch bei anderen Gruppenliga-Staffeln ausgeblendet.',r:'scout'}]},
   {id:'0.99.115',v:'0.99.115',datum:'2026-11-21',titel:'Scouting in unserem Gebiet',kurz:'In der Gruppenliga konzentriert sich die Spielersuche auf Bergstraße und Odenwald.',
     punkte:[{ic:'i',t:'Passende Vereine im Blick',d:'Gruppenliga-Spieler anderer Kreise erscheinen nicht mehr in Suche, Kandidatenlisten und automatischen Scout-Vorschlägen. Eigene Spieler, Jugend und die unteren Ligen bleiben erhalten. Bisherige Notizen und Statistiken bleiben gespeichert.',r:'scout'}]},
@@ -1527,7 +1528,3 @@ function sv40HubFade(){ const bar=document.getElementById('hubbar'), inn=bar&&ba
 // Mannschaft (die Liste ist schon je Mannschaft), Rolle und Charakter (seit 0.22 durch PlayStyles ersetzt, werden nicht mehr gepflegt)
 const SV40_WEG=['wf','basis','last','team','rolle','charakter','luecken'];   // 0.42: Lücken raus aus der Spielerübersicht
 { const _co40=mnColOk; mnColOk=function(c){ return !SV40_WEG.includes(c)&&_co40.apply(this,arguments); }; }
-MN_STD.cols.splice(0,MN_STD.cols.length,'pos','alter','fuss','status','bet','note','ein','min','tore'); MN_STD.group=false;
-MN_COLGRP.splice(0,MN_COLGRP.length,['Spielerdaten',['pos','pos2','alter','geb','fuss','groesse','gewicht']],['Verfügbarkeit & Training',['status','bet','r28','note']],['Spiele',['ein','min','tore']],
-  ['Bewertung',['mscore','eye','skills','treue']],['Planung',['zuk']],['Kontakt',['tel','mail']]);
-if(SV50_COLS.skills)SV50_COLS.skills.t='PlayStyles';
