@@ -948,7 +948,7 @@ async function svTeamLoad(){ try{ const {data}=await SVB.sb.rpc('team_names'); i
     const r=_si.apply(this,arguments);
     try{svApplyPlayerData();}catch(e){}
     if(!document.getElementById('kRoleList'))document.body.insertAdjacentHTML('beforeend','<datalist id="kRoleList"><option value="Stammspieler"><option value="Führungsspieler"><option value="Rotation"><option value="Backup"><option value="Perspektivspieler"><option value="Torjäger"><option value="Ersatz-TW"><option value="Zweite Mannschaft"></datalist>');
-    if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcGo; if(t==='lifestyle'){svzMerkzettel();svZiel(t,'sw');return} if(typeof t==='string'&&/^[a-z]+$/.test(t)){ if(t==='kandidaten'&&svMyCands().length)kandFP='__me'; goTab(t); } });
+    if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcGo; if(t==='lifestyle'||t==='appwechsel'){svzMerkzettel();svZiel(t,'sw');return} if(typeof t==='string'&&/^[a-z]+$/.test(t)){ if(t==='kandidaten'&&svMyCands().length)kandFP='__me'; goTab(t); } });
     { const _rh2=renderHome; renderHome=function(){ const x=_rh2.apply(this,arguments); try{svRemindRender();}catch(e){} return x; }; }
     svRemindRender(); svBadges();
     svTeamLoad().then(()=>{ svRemindRender(); svBadges(); if(document.querySelector('#panel-kandidaten.active'))try{renderKandidaten();}catch(e){} });

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.496', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.497', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -3544,7 +3544,7 @@ async function svTeamLoad(){ try{ const {data}=await SVB.sb.rpc('team_names'); i
     const r=_si.apply(this,arguments);
     try{svApplyPlayerData();}catch(e){}
     if(!document.getElementById('kRoleList'))document.body.insertAdjacentHTML('beforeend','<datalist id="kRoleList"><option value="Stammspieler"><option value="Führungsspieler"><option value="Rotation"><option value="Backup"><option value="Perspektivspieler"><option value="Torjäger"><option value="Ersatz-TW"><option value="Zweite Mannschaft"></datalist>');
-    if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcGo; if(t==='lifestyle'){svzMerkzettel();svZiel(t,'sw');return} if(typeof t==='string'&&/^[a-z]+$/.test(t)){ if(t==='kandidaten'&&svMyCands().length)kandFP='__me'; goTab(t); } });
+    if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{ const t=e.data&&e.data.svbcGo; if(t==='lifestyle'||t==='appwechsel'){svzMerkzettel();svZiel(t,'sw');return} if(typeof t==='string'&&/^[a-z]+$/.test(t)){ if(t==='kandidaten'&&svMyCands().length)kandFP='__me'; goTab(t); } });
     { const _rh2=renderHome; renderHome=function(){ const x=_rh2.apply(this,arguments); try{svRemindRender();}catch(e){} return x; }; }
     svRemindRender(); svBadges();
     svTeamLoad().then(()=>{ svRemindRender(); svBadges(); if(document.querySelector('#panel-kandidaten.active'))try{renderKandidaten();}catch(e){} });
@@ -19696,6 +19696,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.497',v:'0.99.497',datum:'2026-12-21',titel:'Direkt zur Anleitung',kurz:'Die Mitteilung öffnet die Anleitung auch bei bereits geöffneter App.',punkte:['Das aktuelle Menü bleibt im Hintergrund erhalten.']},
   {id:'0.99.496',v:'0.99.496',datum:'2026-12-21',titel:'Einfacher zur App',kurz:'Auf der Startseite führt ein Tipp direkt zur passenden Anleitung.',punkte:['Im Menü Mehr rücken die Einträge beim Öffnen ins Bild.','Beim Blättern gilt deine Einstellung für Vibration.']},
   {id:'0.99.495',v:'0.99.495',datum:'2026-12-21',titel:'Direkt zur Installation',kurz:'Du kannst die Anleitung jetzt schon vor der Anmeldung öffnen.',punkte:['Öffne den Link auf deinem Handy und melde dich nach der Installation in der App an.']},
   {id:'0.99.494',v:'0.99.494',datum:'2026-12-21',titel:'Vom Browser in die App',kurz:'Die Anleitung führt dich zum passenden Store.',punkte:['Auf Android kannst du nach dem Gruppenbeitritt beim letzten Schritt weitermachen.']},
