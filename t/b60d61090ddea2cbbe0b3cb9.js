@@ -410,8 +410,8 @@ function hzMeineRollen(home,hello,junior){
  const entries=[
  ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
  ['sponsoring','Partner','Firmen und Verträge','ressort-verbund'],
- ['studio','Kommunikation','Beiträge und Medien','vereinsfoto-teamkreis'],
- ['plakat','Spieltag','Plakate','ressort-studio'],
+ ['studio','Kommunikation','Medien und Werkzeuge','textwart-presse'],
+ ['plakat','Spieltagsstudio','Plakate und Beiträge','ressort-studio'],
  ['veranstaltungen','Veranstaltungen','Termine und Helfer','ressort-events'],
  ['kasse','Kasse','Kassenbereich','ressort-reserve'],
  ['scout','Scouting','Spieler beobachten','orga-taktik'],
@@ -434,9 +434,11 @@ function hzMeineRollen(home,hello,junior){
  if(nav?.dataset.key!==key){
   clear();nav=document.createElement('nav');nav.className='hzRessorts';nav.dataset.key=key;nav.setAttribute('aria-label','Meine Bereiche');
   for(const [k,title,sub,img] of entries){
-   const b=document.createElement('button');b.type='button';b.style.setProperty('--motiv','url("partner/'+img+'.webp")');
+   const b=document.createElement('button');b.type='button';b.dataset.ressort=k;b.style.setProperty('--motiv','url("partner/'+img+'.webp")');
    b.innerHTML='<b>'+title+'</b><small>'+sub+'</small>';
-   b.onclick=()=>{if(nav.isConnected&&SVU?.id===uid&&!window.__svbcOut&&allowed(k)){if(k==='finanzen')fbOeffnen();else goTab(k)}};
+   b.onclick=()=>{if(nav.isConnected&&SVU?.id===uid&&!window.__svbcOut&&allowed(k)){if(k==='finanzen')fbOeffnen();
+    else if(k==='studio'&&typeof s115Kommunikation==='function')s115Kommunikation();
+    else goTab(k)}};
    nav.append(b);
   }
   hello.append(nav);

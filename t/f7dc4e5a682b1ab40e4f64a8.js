@@ -460,7 +460,7 @@ function exPanel(){ let P = document.getElementById('panel-export'); if(P) retur
 function exZentrale(){
   const P = exPanel(); if(!P) return;
   const Q = EX_QUELLEN.filter(exDarf), G = [...new Set(Q.map(q => q.gruppe))];
-  P.innerHTML = `<div class="vst-kopf"><div><h2>Export</h2><p>Jede Liste als PDF zum Lesen, Excel zum Weiterrechnen, CSV für andere Programme, Termine für den Kalender und Kontakte fürs Adressbuch. Du bekommst nur, was du in der App auch sehen darfst.</p></div></div>
+  P.innerHTML = `<div class="vst-kopf orgTitel" data-werk="export"><div><small>Kommunikation</small><h2>Export</h2><p>Listen, Termine und Kontakte herunterladen.</p></div></div>
     ${G.map(g => `<h3 class="ex-g">${exE(g)}</h3><div class="ex-liste">${Q.filter(q => q.gruppe === g).map(q => `<button type="button" class="card ex-q" data-q="${exE(q.k)}">
       <span><b>${exE(q.titel)}</b><small>${exE(q.text)}</small><span class="ex-fs">${(q.alt ? ['pdf', 'xlsx', 'csv'] : q.formate).map(f => `<i>${EX_FMT[f].t}</i>`).join('')}</span></span>${SVI('chev')}</button>`).join('')}</div>`).join('')
     || '<div class="card vst-leer"><b>Für deine Rolle gibt es hier nichts zu exportieren.</b></div>'}`;

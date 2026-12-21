@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.499',v:'0.99.499',datum:'2026-12-21',titel:'Orga und Kommunikation',kurz:'Die Orga auf der Startseite hat einheitliche Banner.',punkte:['Unter Mehr zeigen dir Bilder und kurze Hinweise die passenden Werkzeuge für Beiträge, Fotos und Vereinskleidung.']},
   {id:'0.99.498',v:'0.99.498',datum:'2026-12-21',titel:'Bildwart vorbereitet',kurz:'Der Textwart bekommt einen zweiten Tab für Plakate. Er ist noch nicht freigeschaltet.',punkte:[{r:'admin',t:'Bildwart: Plakat hochladen, die App setzt Wappen und Partnerlogos aus den Originaldateien ein und kann die Schrift neu setzen. Bleibt unsichtbar, bis Lukas ihn freigibt.'}]},
   {id:'0.99.497',v:'0.99.497',datum:'2026-12-21',titel:'Direkt zur Anleitung',kurz:'Die Mitteilung öffnet die Anleitung auch bei bereits geöffneter App.',punkte:['Das aktuelle Menü bleibt im Hintergrund erhalten.']},
   {id:'0.99.496',v:'0.99.496',datum:'2026-12-21',titel:'Einfacher zur App',kurz:'Auf der Startseite führt ein Tipp direkt zur passenden Anleitung.',punkte:['Im Menü Mehr rücken die Einträge beim Öffnen ins Bild.','Beim Blättern gilt deine Einstellung für Vibration.']},

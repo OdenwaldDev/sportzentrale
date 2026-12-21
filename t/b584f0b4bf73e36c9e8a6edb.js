@@ -426,7 +426,7 @@ function baRender(){ const P = baPanel(); if(!P || svCurTab() !== 'bildarchiv') 
         <span class="ba-akt"><button type="button" class="btn sm" data-bazur="${baE(m.pfad)}">Zurückholen</button><button type="button" class="btn sm ghost" data-baend="${baE(m.pfad)}">Endgültig löschen</button></span></div>`; }).join('')}</div>`
       : '<div class="card"><p class="note">Der Papierkorb ist leer.</p></div>'; }
   else h = baLayHtml();
-  P.innerHTML = `<div class="ba-wrap">${kopf}${h}</div>`;
+  P.innerHTML = `<div class="ba-wrap">${tabs.length?'<header class="orgTitel" data-werk="bildarchiv"><small>Kommunikation</small><h2>Bildarchiv</h2></header>':''}${kopf}${h}</div>`;
   P.querySelectorAll('[data-basicht]').forEach(b => b.onclick = () => { BA.sicht = b.dataset.basicht; baRender(); baFrisch(); });
   const q = P.querySelector('#baQ'); if(q){ let uhr = null; q.oninput = () => { clearTimeout(uhr); uhr = setTimeout(() => { BA.f.q = q.value; BA.zeigen = 60; baSuche(); }, 350); }; }
   [['#baMotiv', 'motiv'], ['#baTrikot', 'trikot'], ['#baTeam', 'mannschaft'], ['#baStufe', 'stufe'], ['#baFormat', 'format']].forEach(([s, k]) => { const e = P.querySelector(s); if(e) e.onchange = () => { BA.f[k] = e.value; BA.zeigen = 60; baSuche(); }; });

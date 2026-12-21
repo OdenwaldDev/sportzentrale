@@ -540,7 +540,7 @@ function merRender(){ const P = merPanel(); if(!P || svCurTab() !== 'merch') ret
   const tabs = merSichten();
   if(!tabs.length){ P.innerHTML = '<div class="card"><div class="empty">Merchandise sehen Admins, der Vorstand und wer den Shop betreut.</div></div>'; return; }
   if(!tabs.some(t => t[0] === MER.sicht)) MER.sicht = tabs[0][0];
-  P.innerHTML = `<div class="mer-kopf"><div class="ba-sichten mer-sichten" role="tablist" aria-label="Merchandise">${tabs.map(t => `<button type="button" role="tab" data-mersicht="${t[0]}" aria-selected="${MER.sicht === t[0]}">${svEsc(t[1])}</button>`).join('')}</div></div><div id="merB"></div>`;
+  P.innerHTML = `<header class="orgTitel" data-werk="merch"><small>Kommunikation</small><h2>Merchandise</h2></header><div class="mer-kopf"><div class="ba-sichten mer-sichten" role="tablist" aria-label="Merchandise">${tabs.map(t => `<button type="button" role="tab" data-mersicht="${t[0]}" aria-selected="${MER.sicht === t[0]}">${svEsc(t[1])}</button>`).join('')}</div></div><div id="merB"></div>`;
   P.querySelectorAll('[data-mersicht]').forEach(b => b.onclick = () => { if(MER.sicht === b.dataset.mersicht) return; MER.sicht = b.dataset.mersicht; merRender(); });
   const B = P.querySelector('#merB');
   if(MER.sicht === 'drops') drpRender(B); else if(MER.sicht === 'shopfin') sfRender(B); }

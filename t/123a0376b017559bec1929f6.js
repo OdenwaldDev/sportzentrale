@@ -1,3 +1,51 @@
+  B.slice(0, 12).forEach((p, i) => { const sp = i < bl ? 0 : 1, z = sp ? i - bl : i, x0 = sp ? 552 : SG_X, cy = 1054 + z * teil;
+    sgKreis(ctx, A.portrait.get(p.bild) || null, x0 + 20, cy, 19, CI.blau, { grund:'#DCE6F4', breite:2 });
+    sgT(ctx, p.nr != null ? String(p.nr) : '–', x0 + 56, cy + 10, { fam:'Anton', w:400, cap:19.5, c:CI.blau });
+    const w = sgT(ctx, p.name, x0 + 106, cy + 8, { fam:'SGB', w:600, cap:16.5, c:tinte, max:230, min:.74, k:'bank' + i }); let mx = x0 + 106 + Math.min(w, 230) + 10;
+    if(p.ein) mx += marke('↑ ' + p.ein + '’', mx, cy + 1, true) + 6; if(p.tw) marke('TW', mx, cy + 1); });
+  if(D.trainer){ const t = D.trainer.toUpperCase(); ctx.font = '700 22px SGB'; const w = sgBreite(ctx, t, .8); sgT(ctx, t, SG_R - 18, 1291, { fam:'SGB', w:700, s:22, c:tinte, sp:.8, a:'r', k:'trainer' });
+    ctx.font = '700 14.5px SGB'; const mw = sgBreite(ctx, 'TRAINER', .6) + 16; marke('TRAINER', SG_R - 18 - w - 10 - mw, 1283); } }
+
+function sgMalen(cv, motiv, D, A, seite, fmt){ const quer = fmt === 'quer' && motiv === 'H', story = fmt === 'story', oy = story ? SG_OY : 0; cv.width = quer ? SG_QUER_W : SG_W; cv.height = quer ? SG_QUER_H : story ? SG_STORY_H : SG_H;
+  const ctx = cv.getContext('2d'); SG.ueber = {}; SG.reg._an = []; SG.reg[motiv] = SG.reg._an; SG.oy = oy; ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if(story){ ctx.fillStyle = motiv === 'A' ? CI.papier : CI.navy; ctx.fillRect(0, 0, SG_W, SG_STORY_H); ctx.translate(0, oy); }
+  try{ if(quer) sgQuer(ctx, D, A); else if(motiv === 'H') sgH(ctx, D, A); else if(motiv === 'E') sgEMalen(ctx, D, A); else if(motiv === 'S') sgS(ctx, D, A, seite); else sgA(ctx, D, A); }
+  catch(e){ console.warn('Spieltag zeichnen', motiv, e); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); SG.reg._an.forEach(g => { g.y += oy; }); SG.reg._an = null; SG.oy = 0; return Object.assign({}, SG.ueber); }
+
+/* ---------- Daten: Quelle, Kader, von Hand Geändertes ---------- */
+function sgKaderListe(sub){ try{ return ((TKR.kader || {})[sub === 'D2' ? 'D2' : 'A'] || []).filter(p => p.aktiv !== false); }catch(e){ return []; } }
+function sgKaderId(sub, id){ if(!/^[A-Za-z0-9_-]{1,100}$/.test(String(id||'')))return null; const L = sgKaderListe(sub).filter(p => String(p.id) === String(id)); return L.length === 1 ? L[0] : null; }
+function sgPerson(sub){ return p => {
+  const id = p && (p.fupa || (SG.satz?.personen || {})[p.key]), k = id && sgKaderId(sub, id);
+  return k ? { fupa:String(k.id), nr:k.nr === '' || k.nr == null ? null : +k.nr, bild:k.bild || '', tw:k.pos === 'TW' }
+           : { fupa:'', nr:null, bild:'', tw:false }; }; }
+function sgQuelle(S){ const nm = k => sgName((S.namen || {})[k] || ''), wirS = S.wir_heim ? 'h' : 'g', V = S.verlauf || [];
+  const tore = V.filter(e => e.t === 'tor').map(e => ({ key:e.p || '', m:+e.m || 0, x:+e.x || 0, wir:e.s === wirS, art:['elf','et'].includes(e.art) ? e.art : '', name:nm(e.p), vorlage:'' }));
+  const ein = new Map(); V.filter(e => e.t === 'wechsel' && e.s === wirS).forEach(e => { if(e.p) ein.set(e.p, e.m + (e.x ? '+' + e.x : '')); });
+  const A = S.aufstellung || {}, start = (A.start || []).map(k => Object.assign({ key:k, name:nm(k), c:k === A.c }, A.tw ? { tw:k === A.tw } : {}));
+  const bank = (A.bank || []).map(k => ({ key:k, name:nm(k), ein:ein.get(k) || '' }));
+  const nummern = Object.fromEntries([...start,...bank].filter(p => {
+    const nr = A.nummern?.[p.key]; return Number.isInteger(nr) && nr >= 1 && nr <= 99;
+  }).map(p => [p.key,A.nummern[p.key]]));
+  return { tore, start, bank, nummern }; }
+/* Nur historische Prüfsummen vergleichen, niemals über Namen Personen zuordnen. */
+function sgQuelleAlt(S,Q){ const ein=new Map();
+  (S.verlauf||[]).filter(e=>e.t==='wechsel'&&e.s===(S.wir_heim?'h':'g')).forEach(e=>{const n=sgName((S.namen||{})[e.p]||'');if(n)ein.set(n,e.m+(e.x?'+'+e.x:''));});
+  const ohne=({key,...p})=>p;
+  return {tore:Q.tore.map(ohne),start:Q.start.map(ohne).filter(p=>p.name),bank:Q.bank.map(p=>({name:p.name,ein:ein.get(p.name)||''})).filter(p=>p.name)};
+}
+function sgQuelleNeu(alt,quelle,version,vorher){return !!alt&&alt!==sgHash(JSON.stringify(quelle))&&(version===3||alt!==sgHash(JSON.stringify(vorher)));}
+function sgVorschlaege(D){ const punkte = ['A','D2'].includes(D.sub) && !/pokal|freundschaft|testspiel/i.test(D.wettbewerb || ''), g = D.gegner.toUpperCase(), a = D.wirHeim ? D.toreH : D.toreG, b = D.wirHeim ? D.toreG : D.toreH, heim = D.wirHeim, L = [];
+  if(a > b){ L.push([heim ? 'Heim' : 'Auswärts', 'Sieg.']); L.push([heim ? 'Heimsieg gegen' : 'Auswärtssieg bei', g + '.']); if(punkte) L.push(['Drei Punkte', heim ? 'zuhause.' : 'mitgenommen.']); if(a - b >= 3) L.push([`${a}:${b}.`, 'Klare Sache.']); else L.push([`${a}:${b} gegen`, g + '.']); }
+  else if(a === b){ L.push(['Unentschieden.', '']); L.push([`${a}:${b} gegen`, g + '.']); if(punkte){ L.push(['Punkteteilung', heim ? 'zuhause.' : 'auswärts.']); L.push(a ? [`${a + b} Tore,`, 'ein Punkt.'] : ['Keine Tore,', 'ein Punkt.']); } }
+  else { L.push(['Niederlage.', '']); L.push(['Niederlage gegen', g + '.']); L.push([`${a}:${b} gegen`, g + '.']); }
+  return L; }
+const sgZahlMitQuelle = (v, q) => v === '' || v == null || isNaN(+v) ? q : +v;
+function sgDaten(){ const S = SG.satz, N = SG.neu, f = N.f || {}, Q = sgQuelle(S), person = sgPerson(S.sub), alt = sgQuelleAlt(S,Q);
+  const ohne = n => String(n || '').replace(/\s*\((FB|H|FB, ?H)[^)]*\)\s*$/i, '').trim();
+  const wir = f.wir || ohne(S.wir_heim ? S.heim : S.gast), gegner = f.gegner || ohne(S.wir_heim ? S.gast : S.heim);
+  /* Von Hand geführte Listen stehen in derselben Reihenfolge wie die Anzeige, damit Zeile i im Formular Eintrag i ist */
   const spielnummer=p=>{
     if(p.key)return Q.nummern[p.key] ?? person(p).nr;
     const keys=p.fupa?Object.keys(Q.nummern).filter(k=>S.personen?.[k]===String(p.fupa)):[];

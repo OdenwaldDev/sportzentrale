@@ -1,3 +1,52 @@
+   - Entsperren mit Face ID oder Fingerabdruck (abschaltbar, nur wenn das Gerät es kann)
+   - Teilen über das Teilen-Menü des Telefons, spürbares Tippen auch am iPhone
+   - Links nach außen zeigen immer auf https://svbsc.kaderwerk.pro (svBasis in boot.js)
+   Für alle (Web und App): Konto selbst löschen unter Mein Konto (Apple Richtlinie 5.1.1).
+   ===================================================================== */
+const SVN={nativ:false,plattform:'web',plug:{},token:null,gesperrt:false};
+try{ const C=window.Capacitor; SVN.nativ=!!(C&&C.isNativePlatform&&C.isNativePlatform()); SVN.plattform=SVN.nativ&&C.getPlatform?C.getPlatform():'web'; SVN.plug=(C&&C.Plugins)||{}; }catch(e){}
+const svnLs=(k,v)=>{ try{ if(v===undefined)return localStorage.getItem(k); if(v===null)localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } };
+
+if(SVN.nativ){
+  document.documentElement.classList.add('nativ','nativ-'+SVN.plattform);
+
+  // Capgo läuft schon am Anmeldebildschirm. Die Store-App braucht keinen Web-Service-Worker.
+  appRegisterSW=function(){};
+  appCheckUpdate=async function(){ await SVB.nativUpdatePruefen?.(); return null; };
+
+  // ---------- Mitteilungen über APNs/FCM ----------
+  const PN=()=>SVN.plug.PushNotifications;
+  svPushState=async function(){ const P=PN(); if(!P)return 'unsupported';
+    try{ const p=await SVB.pushGeraet.begrenzt(P.checkPermissions(),4000); if(p.receive==='denied')return 'denied'; if(p.receive!=='granted')return 'off'; }catch(e){ return 'unknown'; }
+    const t=svnLs('sv_push_token'); if(!t||SVB.pushGeraet.gesperrt())return 'off';
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return 'unknown';
+    try{ const {data,error}=await SVB.pushGeraet.begrenzt(SVB.sb.from('push_native').select('token').eq('token',t).eq('user_id',konto.uid).maybeSingle(),6000); if(error||!svPushGueltig(konto))return 'unknown'; return data?'on':'off'; }catch(e){ return 'unknown'; } };
+  svPushOn=async function(hilfe=true){ const P=PN(); if(!P){ kToast('Mitteilungen sind in dieser App-Version nicht eingerichtet.'); return false; }
+    const konto=await svPushSitzung();if(!svPushGueltig(konto))return false;
+    let p=await P.checkPermissions();
+    if(!svPushGueltig(konto))return false;
+    if(p.receive!=='granted'&&p.receive!=='denied')p=await P.requestPermissions();
+    if(p.receive!=='granted'){ if(hilfe&&p.receive==='denied')svPushHelp('denied'); return false; }
+    if(!svPushGueltig(konto))return false;
+    if(!await SVB.pushGeraet.vorbereiten(konto))return false;
+    const listener=[];
+    let timer;
+    let token;
+    try{
+      let empfangen,fehler;
+      const antwort=new Promise((resolve,reject)=>{empfangen=resolve;fehler=reject;});
+      listener.push(await P.addListener('registration',r=>empfangen(r.value)));
+      listener.push(await P.addListener('registrationError',()=>fehler(new Error('Anmelden für Mitteilungen fehlgeschlagen'))));
+      token=await Promise.race([antwort,Promise.resolve(P.register()).then(()=>antwort),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('Das Telefon hat keine Adresse für Mitteilungen geliefert')),15000);
+      })]);
+    }finally{
+      clearTimeout(timer);
+      for(const eintrag of listener){try{await eintrag?.remove();}catch(e){}}
+    }
+    if(!svPushGueltig(konto)){await SVB.pushGeraet.verwerfen(konto,token);return false;}
+    const erledigt=await SVB.pushGeraet.anmelden(konto,token,()=>svPushRpc(konto,'push_nativ_anmelden',
+      {p_token:token,p_plattform:SVN.plattform,p_version:String(typeof APP_BUILD!=='undefined'?APP_BUILD:'')}));
     if(!erledigt)return false;
     kToast('Mitteilungen sind auf diesem Gerät eingeschaltet.');
     return true; };
