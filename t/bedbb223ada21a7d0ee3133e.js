@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},
   {id:'0.99.537',v:'0.99.537',datum:'2026-12-21',titel:'Mitteilungen testen',kurz:'In der Handy-App geht der Test nur an dieses Gerät.',punkte:[{t:'Die App zeigt getrennt, ob dein Gerät registriert ist und ob der Push-Dienst den Test angenommen hat.'}]},
   {id:'0.99.536',v:'0.99.536',datum:'2026-12-21',titel:'Mitteilungen auf dem Handy',kurz:'Deine Anmeldung bleibt bei vorübergehenden Versandproblemen erhalten.',punkte:[{t:'Beim Kontowechsel werden verspätete Versandantworten dem neuen Konto nicht zugerechnet.'}]},
   {id:'0.99.535',v:'0.99.535',datum:'2026-12-21',titel:'Winterrunde ausprobieren',kurz:'Die Vorschau zeigt die Goldtabelle und vier auswählbare Plätze.',punkte:[{r:'admin',t:'Mit Beispieldaten eine Karte einsetzen und die Platzierung vergleichen. Die laufende Runde bleibt unverändert.'}]},

@@ -543,7 +543,8 @@ async function svUseFlush(){
 }
 function svUseView(tab){
   if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return; SVUS.views[tab]=(SVUS.views[tab]||0)+1;
-  try{ const c=JSON.parse(localStorage.getItem('svbc-views')||'{}'); c[tab]=(c[tab]||0)+1; localStorage.setItem('svbc-views',JSON.stringify(c)); }catch(e){}
+  const c=SVUS.schnell||(SVUS.schnell=Object.create(null));
+  c[tab]=(c[tab]||0)+1;
 }
 function svUseStart(){
   if(SVUS.started)return; SVUS.started=true; SVUS.last=Date.now();
@@ -551,8 +552,11 @@ function svUseStart(){
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ svUseTick(true); svUseFlush(); } else SVUS.last=Date.now(); });
   window.addEventListener('pagehide',()=>{ svUseTick(true); svUseFlush(); });
 }
+// Alte geräteweite Zähler sind keinem Konto sicher zuzuordnen.
+try{ localStorage.removeItem('svbc-views'); }catch{}
 function svTopTabs(n,skip){
-  let c={}; try{ c=JSON.parse(localStorage.getItem('svbc-views')||'{}'); }catch(e){}
+  if(!n2Erlaubt())return [];
+  const c=SVUS.schnell||{};
   const tot=Object.values(c).reduce((a,b)=>a+b,0); if(tot<12)return [];
   return Object.entries(c).filter(([t])=>t!=='home'&&SV_TBL[t]&&svTabAllowed(t)&&!(skip||[]).includes(t)).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([t])=>t);
 }

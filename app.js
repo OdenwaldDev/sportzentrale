@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.537', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.538', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5619,7 +5619,8 @@ async function svUseFlush(){
 }
 function svUseView(tab){
   if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return; SVUS.views[tab]=(SVUS.views[tab]||0)+1;
-  try{ const c=JSON.parse(localStorage.getItem('svbc-views')||'{}'); c[tab]=(c[tab]||0)+1; localStorage.setItem('svbc-views',JSON.stringify(c)); }catch(e){}
+  const c=SVUS.schnell||(SVUS.schnell=Object.create(null));
+  c[tab]=(c[tab]||0)+1;
 }
 function svUseStart(){
   if(SVUS.started)return; SVUS.started=true; SVUS.last=Date.now();
@@ -5627,8 +5628,11 @@ function svUseStart(){
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ svUseTick(true); svUseFlush(); } else SVUS.last=Date.now(); });
   window.addEventListener('pagehide',()=>{ svUseTick(true); svUseFlush(); });
 }
+// Alte geräteweite Zähler sind keinem Konto sicher zuzuordnen.
+try{ localStorage.removeItem('svbc-views'); }catch{}
 function svTopTabs(n,skip){
-  let c={}; try{ c=JSON.parse(localStorage.getItem('svbc-views')||'{}'); }catch(e){}
+  if(!n2Erlaubt())return [];
+  const c=SVUS.schnell||{};
   const tot=Object.values(c).reduce((a,b)=>a+b,0); if(tot<12)return [];
   return Object.entries(c).filter(([t])=>t!=='home'&&SV_TBL[t]&&svTabAllowed(t)&&!(skip||[]).includes(t)).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([t])=>t);
 }
@@ -19828,6 +19832,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},
   {id:'0.99.537',v:'0.99.537',datum:'2026-12-21',titel:'Mitteilungen testen',kurz:'In der Handy-App geht der Test nur an dieses Gerät.',punkte:[{t:'Die App zeigt getrennt, ob dein Gerät registriert ist und ob der Push-Dienst den Test angenommen hat.'}]},
   {id:'0.99.536',v:'0.99.536',datum:'2026-12-21',titel:'Mitteilungen auf dem Handy',kurz:'Deine Anmeldung bleibt bei vorübergehenden Versandproblemen erhalten.',punkte:[{t:'Beim Kontowechsel werden verspätete Versandantworten dem neuen Konto nicht zugerechnet.'}]},
   {id:'0.99.535',v:'0.99.535',datum:'2026-12-21',titel:'Winterrunde ausprobieren',kurz:'Die Vorschau zeigt die Goldtabelle und vier auswählbare Plätze.',punkte:[{r:'admin',t:'Mit Beispieldaten eine Karte einsetzen und die Platzierung vergleichen. Die laufende Runde bleibt unverändert.'}]},
@@ -25269,7 +25274,8 @@ function n2Erlaubt(){
 function n2Modus(an,uid){
  N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
- Object.assign(SVUS,{secs:0,last:N2.t0,views:{}});
+ Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
+ globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
 }
 function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;

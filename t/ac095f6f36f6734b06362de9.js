@@ -493,7 +493,8 @@ function n2Erlaubt(){
 function n2Modus(an,uid){
  N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
- Object.assign(SVUS,{secs:0,last:N2.t0,views:{}});
+ Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
+ globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
 }
 function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
