@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.540',v:'0.99.540',datum:'2026-12-22',titel:'Angebote im Partnerbereich',kurz:'Fehlende Angebotsdaten sind im Partnerverlauf erkennbar.',punkte:[{r:'partner',t:'Fehlt das Angebotsdatum, bleibt ein eindeutig angebotener Platz sichtbar. Die Grafik weist auf die Lücke hin und setzt keinen geschätzten Betrag ein.'}]},
   {id:'0.99.539',v:'0.99.539',datum:'2026-12-22',titel:'Premium-Zusagen',kurz:'Zwei Plätze, getrennte Unterschriften.',punkte:[{r:'partner',t:'Bei zwei gleich teuren Premium-Plätzen bleibt nach der ersten Unterschrift der zweite als Zusage sichtbar, wenn alle Vertragswerte passen.'}]},
   {id:'0.99.538',v:'0.99.538',datum:'2026-12-22',titel:'Deine Schnellzugriffe',kurz:'Auf geteilten Geräten startet jedes Konto mit eigenen Schnellzugriffen.',punkte:[{t:'Das Cockpit berücksichtigt nur die aktuelle Sitzung. Deine Reihenfolge in Orga bleibt erhalten.'}]},
   {id:'0.99.537',v:'0.99.537',datum:'2026-12-21',titel:'Mitteilungen testen',kurz:'In der Handy-App geht der Test nur an dieses Gerät.',punkte:[{t:'Die App zeigt getrennt, ob dein Gerät registriert ist und ob der Push-Dienst den Test angenommen hat.'}]},

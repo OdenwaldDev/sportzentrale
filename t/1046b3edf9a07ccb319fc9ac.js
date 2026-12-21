@@ -390,8 +390,9 @@ function pzZeitDaten(d,h,jahr=false){
   if(v.id!=null&&seen.has(key))return;
   if(v.id!=null)seen.add(key);
   // Ein dokumentierter Platz bleibt auch bei fehlendem Preis belegt.
-  if(date&&v.sponsor&&Array.isArray(v.positionen)&&!v.nurVorschau){
-   plaetze[i].push({id:v.sponsor,beginn:v.beginn,ende:v.ende,pakete:v.positionen});
+  const bis=ende(v);
+  if((date||tag(v.beginn)&&bis&&v.beginn<=bis&&pakete(v))&&v.sponsor&&Array.isArray(v.positionen)&&!v.nurVorschau){
+   plaetze[i].push({id:v.sponsor,beginn:v.beginn,ende:bis,pakete:v.positionen});
   }
   if(!date||!/^\d+(?:\.\d{1,2})?$/.test(String(money))){missing[i]++;return}
   const [whole,frac='']=String(money).split('.');
@@ -408,7 +409,7 @@ function pzZeitDaten(d,h,jahr=false){
 
  const berlin=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'});
  const day=t=>!t?null:tag(t)||(Number.isFinite(Date.parse(t))?berlin.format(new Date(t)):null);
- const V=d.vertraege.filter(v=>v.art!=='spende'&&(!v.ende||v.ende>=h)&&['aktiv','unterschrieben','angebot'].includes(v.status));
+ const V=d.vertraege.filter(v=>v.art!=='spende'&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h)&&['aktiv','unterschrieben','angebot'].includes(v.status));
  const covered=new Set(),claims=new Map(),warnings=[],unklar=new Set();let vorschau=0;
  const saison=v=>tag(v.beginn)?Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07'):null;
  const pakete=v=>{
@@ -428,8 +429,7 @@ function pzZeitDaten(d,h,jahr=false){
    (z.planung_anzahl==null||p[0][1]===z.planung_anzahl)&&
    (z.planung_saisons==null||v.saisons===z.planung_saisons)&&saison(v)===Number(z.saison);
  };
- const ende=v=>tag(v.ende)||(tag(v.beginn)&&Number.isInteger(v.saisons)&&v.saisons>0?
-  (saison(v)+v.saisons)+'-06-30':null);
+ const ende=v=>tag(pzPlanEnde(v));
  const parallel=(a,b)=>a.sponsor!=null&&a.sponsor===b.sponsor&&
   !(tag(a.beginn)&&ende(b)&&a.beginn>ende(b)||tag(b.beginn)&&ende(a)&&b.beginn>ende(a));
  const warn=(sponsor,label,text)=>{unklar.add(sponsor);warnings.push((label||'Partner')+' · '+text)};
@@ -522,9 +522,14 @@ function pzZeitDaten(d,h,jahr=false){
  for(const v of V){
   if(v.status!=='angebot'){
    if(jahr&&(v.status!=='aktiv'||v.beginn>h))continue;
-   const dates=[claims.get(v.id),day(v.unterschrieben_am),day(v.gegengezeichnet_am)].filter(t=>t&&t<=h).sort();
+   const belege=[claims.get(v.id),day(v.unterschrieben_am),day(v.gegengezeichnet_am)].filter(Boolean);
+   const dates=belege.filter(t=>t<=h).sort();
+   if(belege.length&&!dates.length)continue;
    const t=dates[0]||tag(v.beginn);
-   if(!t||t<=h)add(0,{...v,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===day(v.unterschrieben_am)?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
+   if(!jahr&&!dates.length&&(!t||t>h)&&(v.status==='unterschrieben'||v.sponsor&&pakete(v))){
+    warn(v.sponsor,v.nr,'Abschlussdatum fehlt. Der Betrag bleibt bis zur Klärung außerhalb des Verlaufs.');
+    add(0,v,null,null);
+   }else if(!t||t<=h)add(0,{...v,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===day(v.unterschrieben_am)?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
   }else if(!jahr&&!covered.has(v.id)&&angebote.includes(v)){
    const signed=V.filter(a=>a.status!=='angebot'&&parallel(a,v));
    if(signed.length){
@@ -542,10 +547,15 @@ function pzZeitDaten(d,h,jahr=false){
     continue;
    }
    const t=day(v.erstellt_am);
+   if(!t){
+    warn(v.sponsor,v.nr,'Angebotsdatum fehlt. Bis zur Klärung wird kein Ersatzwert angesetzt.');
+   }
    add(1,{...v,gesamtBrutto:true},t&&t<=h?t:null,v.brutto_gesamt);
   }
  }
- const known=new Set([...unklar,...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
+ // Eine lückenhafte Akte darf kein zusätzliches Kontaktmodell auslösen.
+ const known=new Set([...unklar,...V.filter(v=>v.status!=='angebot').map(v=>v.sponsor),
+  ...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h).map(z=>z.sponsor),...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
  for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
@@ -571,13 +581,18 @@ function pzLetzteKontakte(d,h){
  }
  return result;
 }
+function pzPlanEnde(v){
+ if(v.ende)return v.ende;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v.beginn)||!Number.isInteger(v.saisons)||v.saisons<1)return null;
+ return (Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07')+v.saisons)+'-06-30';
+}
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h);
  const preis=Number(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
  const netto=Math.round(preis*100);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
- const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!v.ende||v.ende>=h))].map(v=>v.sponsor));
+ const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
  const pool=new Map();
  if(h<'2026-11-13'||!Array.isArray(d.zusagen)||Number(d.verein?.ust_satz)!==19)return [];
  for(const f of S){
