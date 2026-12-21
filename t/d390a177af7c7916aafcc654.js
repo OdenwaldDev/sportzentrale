@@ -1,3 +1,6 @@
+   Die Web-App läuft unverändert weiter. In der Store-App (Capacitor) kommen dazu:
+   - Mitteilungen über Apple (APNs) und Google (FCM) statt Web-Push, mit denselben Knöpfen in der App
+   - Tipp auf eine Mitteilung öffnet genau die Meldung
    - Entsperren mit Face ID oder Fingerabdruck (abschaltbar, nur wenn das Gerät es kann)
    - Teilen über das Teilen-Menü des Telefons, spürbares Tippen auch am iPhone
    - Links nach außen zeigen immer auf https://svbsc.kaderwerk.pro (svBasis in boot.js)

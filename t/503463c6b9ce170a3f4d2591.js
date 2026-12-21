@@ -550,6 +550,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.504',v:'0.99.504',datum:'2026-12-21',titel:'Orga und Banden',kurz:'Leere Karten über den Terminen verschwinden.',punkte:[{r:'admin',t:'Die Banden für Falter und Kohl haben glatte Vektorkonturen in beiden Größen.'}]},
   {id:'0.99.503',v:'0.99.503',datum:'2026-12-21',titel:'Schriftzug auf der Doppelbande',kurz:'Die neue Kohl-Bande übernimmt die schräge Schrift des Originals.',punkte:[{r:'admin',t:'Elektro steht auf derselben Grundlinie wie Kohl. Bestehende Druckfreigaben bleiben erhalten.'}]},
   {id:'0.99.502',v:'0.99.502',datum:'2026-12-21',titel:'Eine Marke auf fünf Metern',kurz:'Neue Doppelbanden zeigen das Firmenlogo einmal über die volle Gestaltung.',punkte:[{r:'admin',t:'Auf fünf Metern steht der Branchenzusatz bei ausgewählten Motiven neben dem Namen. Bereits freigegebene Druckfassungen bleiben erhalten.'}]},
   {id:'0.99.501',v:'0.99.501',datum:'2026-12-21',titel:'Firmenfarben auf der Bande',kurz:'Neue Banden zeigen das Bildzeichen in Firmenfarbe und die Schrift in Vereinsblau.',punkte:[{r:'admin',t:'Prüfe den Vorschlag im Platzplan. Du kannst weiterhin das Bildzeichen auswählen oder auf Vereinsblau wechseln.'}]},
