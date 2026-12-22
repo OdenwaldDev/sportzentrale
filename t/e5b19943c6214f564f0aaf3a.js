@@ -1,3 +1,11 @@
+    const z=cb.parentElement; if(!z||z.classList.contains('ap-zeile')||z===document.body)return;
+    if(z.querySelectorAll('input,select,button,a,textarea').length!==1)return;
+    z.classList.add('ap-zeile'); });
+}
+document.addEventListener('click',e=>{ const z=e.target.closest&&e.target.closest('.ap-zeile'); if(!z||e.target.closest('input,select,button,a,textarea,label'))return;
+  const cb=z.querySelector('input'); if(cb&&!cb.disabled)cb.click(); },true);
+document.addEventListener('click',e=>{ const td=e.target.closest&&e.target.closest('td.ap-zelle'); if(!td||e.target.closest('input,select,button,a,textarea,label'))return;
+  const cb=td.querySelector('input'); if(cb&&!cb.disabled)cb.click(); },true);
 
 // ---------- Text nie unter 11 Punkt (auch wenn er relativ zur Umgebung kleiner wird) ----------
 function apMindest(root){

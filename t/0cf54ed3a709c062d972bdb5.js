@@ -208,7 +208,11 @@
   let index=6;
   function show(i){
    if(i<0||i>6||!nav.isConnected||!active())return;
-   index=i;back.disabled=i===0;next.disabled=i===6;
+   samples.hidden=i!==6;
+   if(direct&&sheet.contains(direct)){direct.hidden=i!==6;if(i!==6)direct.open=false}
+   const changed=index!==i;index=i;
+   if(changed&&sheet.open)getSamples();
+   back.disabled=i===0;next.disabled=i===6;
    Array.from(strip.children).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
    const date=new Date(today);date.setDate(date.getDate()+i-6);
    nav.children[1].textContent=i===6?'Heute':i===5?'Gestern':date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
@@ -262,6 +266,57 @@
   sheet.className='hz-help-page';sheet.setAttribute('aria-label','Health · Deine Woche');
   sheet.innerHTML='<div class="hz-help-content"><div class="hz-help-head"><button type="button">‹ Zurück</button><strong>Health</strong></div><div class="hz-help-days"></div><h2>Deine Woche</h2><div class="hz-help-trends"></div></div>';
   const content=sheet.firstElementChild,days=content.children[1],trends=content.lastElementChild;
+  const samples=document.createElement('section');
+  samples.className='hz-samples';
+  samples.innerHTML='<div><small>Letzter Puls</small><strong>·</strong><time></time></div><div><small>SpO₂</small><strong>·</strong><time></time></div><button type="button" aria-label="Messwerte aktualisieren">↻</button>';
+  days.after(samples);
+  const dock=document.createElement('span');
+  dock.hidden=true;
+  const retry=samples.lastElementChild;
+  let generation=0,timer;
+  function stopSamples(){
+   ++generation;clearTimeout(timer);
+   for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
+   retry.disabled=false;
+  }
+  async function getSamples(){
+   stopSamples();
+   const token=generation;
+   const valid=()=>token===generation&&active()&&sheet.open&&sheet.isConnected&&index===6;
+   if(!valid())return;
+   samples.children[1].hidden=os==='ios';
+   retry.disabled=true;
+   let timeout;
+   try{
+    const result=await Promise.race([fwGeraeteLesen(uid,valid,async()=>{
+     const data=[];
+     for(const metric of (os==='ios'?['pulse']:['pulse','oxygen'])){
+      if(!valid())throw Error('Beendet');
+      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
+      try{data.push(await (os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts)))}
+      catch(e){if(e?.code==='HEALTH_ACCOUNT'||e?.code==='HEALTH_ACCESS')throw e;data.push(null)}
+     }
+     return data;
+    },'pulse'),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})]);
+    if(!valid())return;
+    result.forEach((data,i)=>{
+     const at=i?data?.time:data?.sampleTime,n=i?data?.values?.[0]:data?.sampleBpm;
+     const cell=samples.children[i],stamp=cell.lastElementChild,now=Date.now();
+     if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
+        (i?n>100:!Number.isInteger(n)||n>300)){stamp.textContent='Keine Messung';return}
+     cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+(i?' %':' bpm');
+     stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+    });
+   }catch{if(valid())for(const el of samples.querySelectorAll('time'))el.textContent='Abruf offen'}
+   finally{
+    clearTimeout(timeout);
+    if(valid()){
+     retry.disabled=false;
+     timer=setTimeout(()=>{if(valid()&&periodic.checked&&localStorage.getItem('sv-periodic:'+uid)==='1')getSamples()},300000);
+    }
+   }
+  }
+  retry.onclick=getSamples;
   const loadWeek=document.createElement('section'),diary=journalButton();
   loadWeek.className='hz-own-load';
   loadWeek.innerHTML='<span>Trainingslast</span><strong></strong><div></div><p></p>';
@@ -334,6 +389,13 @@
    insight.textContent=mixed&&Number.isFinite(series[index])?hzQuellenHinweis(key):compareDay(key,series[index],earlier,average,format);
    reading.textContent=format(series[index]);reference.textContent=average===null?'Offen':format(average);
    Array.from(choices.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(rows[j]===picked)));
+   plot.hidden=!nums.length;
+   reference.parentElement.hidden=average===null;
+   if(!nums.length){
+    reading.textContent='·';
+    insight.textContent=key==='rest'?'Kein Ruhepuls übertragen.':'Keine Messung in dieser Woche.';
+    return;
+   }
    const w=plot.clientWidth,h=146;
    if(!w)return;
    const g=canvas.getContext('2d');
@@ -377,14 +439,18 @@
   const all=document.createElement('details');
   all.className='hz-all-trends';all.innerHTML='<summary>Alle Werte vergleichen</summary>';
   trends.before(all);all.append(trends);
-  sheet.stopPlot=()=>resize?.disconnect();
+  sheet.stopPlot=()=>{
+   resize?.disconnect();stopSamples();
+   if(direct&&sheet.contains(direct)){direct.stop();direct.open=false;direct.hidden=false;dock.after(direct);dock.remove()}
+  };
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(sheet.open)paintWeek()}):null;
   content.append(...summary.querySelectorAll('.hz-baseline'),legend);
   summary.prepend(nav,rings,jump,launch,sheet);
   launch.onclick=()=>{
    if(!active()||!launch.isConnected||sheet.open)return;
    show(index);days.append(nav,rings,jump);
-   sheet.showModal();sheet.scrollTop=0;paintWeek();refreshLoad();resize?.observe(plot);
+   if(direct){direct.before(dock);samples.after(direct);direct.hidden=index!==6}
+   sheet.showModal();sheet.scrollTop=0;paintWeek();getSamples();refreshLoad();resize?.observe(plot);
   };
   sheet.querySelector('button').onclick=()=>sheet.close();
   let returnLink=null;
