@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.541', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.542', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19719,17 +19719,24 @@ async function appMelden(versuch=0){
     const {error}=await SVB.sb.rpc('app_melden',{p:{geraet:avGeraet(),build:APP_BUILD,host,plattform:avPlattform(),...laufzeit}}); if(!error&&uid===SVU?.id)_avGemeldet=Date.now(); }catch(e){}
 }
 setTimeout(appMelden,2500);
+window.addEventListener?.('online',()=>{
+  if(!window.__svbcOut&&SVU?.id&&Date.now()-_avGemeldet>6*36e5)void appMelden();
+});
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&Date.now()-_avGemeldet>6*36e5)appMelden(); });
 
 /* ---------- Auswertung ---------- */
-function avNr(b){ const m=String(b||'').match(/(\d+)\.(\d+)/); return m?(+m[1])*1000+(+m[2]):null; }
+function avNr(b){
+  const m=String(b||'').match(/^(?:beta-)?(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?$/);
+  return m?(+m[1]*10000 + +m[2])*10000 + Number(m[3]||0):null;
+}
 function avV(b){ const s=String(b||''); return /^beta-/.test(s)?'Beta '+s.slice(5):(/^\d+\.\d+$/.test(s)?'Beta '+s:s); }
 function avStatus(info){
   const g=(info&&info.geraete)||[], cur=avNr(APP_BUILD);
   if(g.length){ const n=g[0], nr=avNr(n.build);
-    const ok=n.build===APP_BUILD||(cur!=null&&nr!=null&&nr>=cur);
+    if(nr==null||cur==null)return {k:'unb',build:null,g:n,t:'Webversion unbekannt'};
+    const ok=nr>=cur;
     return {k:ok?'ok':'alt',build:n.build,g:n,t:avV(n.build)}; }
-  if(info&&info.patch&&avNr(info.patch)!=null&&avNr(info.patch)<100000)return {k:'alt',build:null,g:null,t:'vor Beta 0.36',patch:info.patch};
+  if(info&&info.patch&&avNr(info.patch)!=null&&avNr(info.patch)<avNr('0.36'))return {k:'alt',build:null,g:null,t:'vor Beta 0.36',patch:info.patch};
   return {k:'unb',build:null,g:null,t:'noch keine Meldung'};
 }
 function avGeraetText(g){ if(!g)return ''; const m=g.app&&/^(Android|iOS)(?: ([1-9][0-9]{0,9}))?$/.exec(g.browser);
@@ -19769,8 +19776,8 @@ async function avAdminVersionen(){
   P.querySelectorAll('.av-sum').forEach(x=>x.remove());
   const d=document.createElement('div'); d.className='av-sum';
   const namen=l=>l.map(u=>svEsc(svFirst(u.name)||u.email)).join(', ');
-  d.innerHTML=`<b>📲 App-Versionen</b><span>Aktuell ist <b>${svEsc(avV(APP_BUILD))}</b>. ${ok} ${ok===1?'Person ist':'Personen sind'} auf dem neuesten Stand.`
-    +(alt.length?` Noch alt: ${namen(alt)}.`:'')+(unb.length?` Ohne Meldung: ${namen(unb)}.`:'')
+  d.innerHTML=`<b>App-Versionen</b><span>Webstand <b>${svEsc(avV(APP_BUILD))}</b>. ${ok} ${ok===1?'Person ist':'Personen sind'} auf dem neuesten Stand.`
+    +(alt.length?` Noch alt: ${namen(alt)}.`:'')+(unb.length?` Ohne vergleichbare Version: ${namen(unb)}.`:'')
     +`</span><small>Mit ${SVI('send').replace('<svg','<svg style="width:13px;height:13px;vertical-align:-2px"')} schickst du eine Update-Nachricht per WhatsApp, auf Wunsch mit Anmelde-Link.</small>`;
   head.before(d);
 }
@@ -19787,7 +19794,7 @@ async function avUpdateFenster(id){
   const info=(AV_DATA||{})[id]||{}, S=avStatus(info), g=info.geraete||[];
   const st={ziel:avZiel(u,info),mitLink:true,links:{},neu:{},laedt:false};
   const M=svModal(`<div class="og-form av-f"><h2>📲 Update für ${svEsc(u.name||u.email)}</h2>
-    <div class="av-stand ${S.k}"><b>${S.k==='ok'?'✓ Ist auf dem neuesten Stand':S.k==='alt'?'⚠️ Hat noch eine ältere Version':'Noch keine Meldung von einem Gerät'}</b>
+    <div class="av-stand ${S.k}"><b>${S.k==='ok'?'Webversion · Ist auf dem neuesten Stand':S.k==='alt'?'Webversion · Hat noch eine ältere Version':S.g?'Webversion unbekannt':'Noch keine Meldung von einem Gerät'}</b>
       <span>${g.length?g.slice(0,4).map(x=>`${svEsc(avV(x.build))} · ${svEsc(avGeraetText(x))} · ${svEsc(svAgo(x.zuletzt))}`).join('<br>')
         :(info.patch?'Neuigkeiten zuletzt gelesen in '+svEsc(avV(info.patch))+'. Geräte melden sich erst ab Beta 0.36.':'Geräte melden sich erst ab Beta 0.36.')}</span>
       ${info.push===undefined?'':`<span class="av-push">${info.push?'🔔 Push ist an'+(S.k==='ok'?'':'. Bleibt die App alt, kommt automatisch höchstens alle 7 Tage eine Erinnerung')+(info.erinnert?' · letzte Erinnerung '+svEsc(svAgo(info.erinnert)):'')+'.':'🔕 Kein Push aktiviert, also nur per WhatsApp erreichbar.'}</span>`}</div>
@@ -19852,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.542',v:'0.99.542',datum:'2026-12-22',titel:'Webversionen vergleichen',kurz:'Die Geräteübersicht berücksichtigt auch die letzte Stelle der Webversion.',punkte:[{t:'Nach einer unterbrochenen Verbindung kann die App die Versionsmeldung nachholen.'}]},
   {id:'0.99.541',v:'0.99.541',datum:'2026-12-22',titel:'Android-Update prüfen',kurz:'Für den geschlossenen Test gibt es Build 15.',punkte:[{t:'Bei einer älteren Android-Version kannst du direkt im Play Store nachsehen. Eine laufende Aufzeichnung hat Vorrang.'},{t:'Die Geräteübersicht zeigt die gemeldete App-Buildnummer getrennt von der Webversion.'}]},
   {id:'0.99.540',v:'0.99.540',datum:'2026-12-22',titel:'Angebote im Partnerbereich',kurz:'Fehlende Angebotsdaten sind im Partnerverlauf erkennbar.',punkte:[{r:'partner',t:'Fehlt das Angebotsdatum, bleibt ein eindeutig angebotener Platz sichtbar. Die Grafik weist auf die Lücke hin und setzt keinen geschätzten Betrag ein.'}]},
   {id:'0.99.539',v:'0.99.539',datum:'2026-12-22',titel:'Premium-Zusagen',kurz:'Zwei Plätze, getrennte Unterschriften.',punkte:[{r:'partner',t:'Bei zwei gleich teuren Premium-Plätzen bleibt nach der ersten Unterschrift der zweite als Zusage sichtbar, wenn alle Vertragswerte passen.'}]},
