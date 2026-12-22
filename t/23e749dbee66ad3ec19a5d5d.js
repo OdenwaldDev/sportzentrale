@@ -393,6 +393,85 @@ function hzVerlauf(uid,active,canStart=true){
   const b=document.createElement('button');b.type='button';b.textContent=text;
   b.onclick=()=>{if(b.isConnected&&active()&&root.open)handler()};body.append(b);
  };
+ function background(id,token){
+  const cap=window.Capacitor;
+  const native=canStart&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
+  const api=native?cap.Plugins.SVSteps:null,wrap=document.createElement('details');
+  wrap.className='hz-guide';
+  wrap.innerHTML='<summary>Im Hintergrund ergänzen</summary><p>Für 30 Tage darf SVBSC auch bei geschlossener App Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage aus Health Connect in deinem persönlichen Verlauf ergänzen. Etwa alle sechs Stunden, nur mit Netz und Berliner Zeitzone. Damit ersetzt du eine frühere Hintergrundfreigabe auf anderen Geräten.</p><p>Du kannst den Abgleich hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p><p role="status"></p><button type="button" disabled>Freigabe prüfen</button>';
+  body.append(wrap);
+  const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
+  const current=()=>valid(id)&&wrap.isConnected;
+  const rpc=async action=>{
+   if(!current())throw Error();
+   const r=await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token});
+   if(!current()||r.error||!r.data)throw Error();
+   return r.data;
+  };
+  let busy=false;
+  async function check(){
+   if(busy||!current())return;
+   busy=true;toggle.disabled=true;toggle.hidden=false;
+   try{
+    const remote=await rpc('stand');
+    if(remote.aktiv){
+     toggle.dataset.active='1';toggle.textContent='Für mein Konto stoppen';
+     msg.textContent=remote.hier?'Freigabe aktiv':'Auf einem anderen Gerät freigegeben';
+     toggle.disabled=false;
+     if(api&&remote.hier){
+      try{
+       const local=await api.daySync({account:uid,action:'status'});
+       if(current())msg.textContent=local.active?'Abgleich aktiviert':'Freigabe vorhanden. Gerätezugriff prüfen.';
+      }catch{msg.textContent='Freigabe vorhanden. Gerätestatus unbekannt.'}
+     }
+     return;
+    }
+    toggle.dataset.active='0';
+    if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
+    let local;
+    try{local=await api.daySync({account:uid,action:'status'})}
+    catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
+    if(!current())return;
+    if(local.active)await api.stopDaySync();
+    msg.textContent='Aus';toggle.textContent='Einwilligen und freigeben';toggle.disabled=false;
+   }catch{
+    msg.textContent='Kontostatus nicht abrufbar.';
+    toggle.dataset.active='local';toggle.textContent='Nur auf diesem Gerät stoppen';toggle.disabled=false;toggle.hidden=!api;
+   }finally{busy=false}
+  }
+  wrap.ontoggle=()=>{if(wrap.open)check()};
+  toggle.onclick=async()=>{
+   if(!current()||busy)return;
+   busy=true;toggle.disabled=true;
+   const off=toggle.dataset.active==='1';
+   try{
+    if(toggle.dataset.active==='local'){
+     await api.stopDaySync();
+     msg.textContent='Auf diesem Gerät gestoppt. Andere Geräte bleiben unverändert.';toggle.hidden=true;return;
+    }
+    if(off){
+     const stopped=api?api.stopDaySync().catch(()=>null):null;
+     await rpc('aus');
+     await stopped;
+    }else{
+     const allowed=await api.daySync({account:uid,action:'permission'});
+     if(!current())return;
+     if(!allowed.permission){msg.textContent='Hintergrundzugriff nicht freigegeben.';return}
+     const result=await rpc('einwilligen-B1');
+     if(!current()||!result.schluessel)throw Error();
+     try{
+      const started=await api.daySync({account:uid,action:'enable',grant:result.schluessel,api:window.SVBC_CFG.anon});
+      if(!started.active)throw Error();
+     }catch(e){
+      if(result.vorgang)await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang});
+      throw e
+     }
+    }
+    busy=false;await check();
+   }catch{msg.textContent=off?'Bitte den Stopp mit Netz erneut bestätigen.':toggle.dataset.active==='local'?'Lokaler Stopp fehlgeschlagen.':'Abgleich konnte nicht gestartet werden.'}
+   finally{busy=false;if(!toggle.hidden)toggle.disabled=false}
+  };
+ }
  const view=async(action='stand')=>{
   clear();const id=revision;
   expiry=setTimeout(()=>{if(revision===id){root.open=false;clear()}},300000);
@@ -401,7 +480,11 @@ function hzVerlauf(uid,active,canStart=true){
    const state=await call(action);
    if(!valid(id))return;
    body.replaceChildren();
-   if(action==='loeschen'){line('Verlauf gelöscht. Die Speicherung ist aus.');return}
+   if(action==='loeschen'){
+    const c=window.Capacitor;
+    if(c?.getPlatform?.()==='android'&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))try{await c.Plugins.SVSteps.stopDaySync()}catch{}
+    if(valid(id))line('Verlauf gelöscht. Die Speicherung ist aus.');return
+   }
    if(state.darf!==true){
     line('Für bestätigte Erwachsenenkonten ab 18 Jahren.');
     btn('Früheren Verlauf löschen',confirmDelete);return;
@@ -416,6 +499,7 @@ function hzVerlauf(uid,active,canStart=true){
    if(!state.token)throw Error();
    line('Speicherung aktiv · Bei jedem Wochenabruf werden abgeschlossene Tage aktualisiert.');
    btn('Widerrufen und löschen',confirmDelete);
+   background(id,state.token);
    let archive=await call('lesen',state.token,{});
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();

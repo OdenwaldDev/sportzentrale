@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.620', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.621', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19932,6 +19932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.621',v:'0.99.621',datum:'2026-12-22',titel:'Health',kurz:'Tage im Hintergrund ergänzen',punkte:[{r:'alle',t:'Mit der passenden Android-Version kannst du unter Mein Verlauf für 30 Tage fehlende Tageswerte ergänzen lassen. Du kannst den Abgleich jederzeit stoppen.'}]},
   {id:'0.99.620',v:'0.99.620',datum:'2026-12-22',titel:'Laufchallenge · Dein Squad',kurz:'Bis zu vier Mitspieler in deinem Squad bringen dir Gold, wenn sie trainieren.',punkte:[{r:'admin',t:'Zum Start gibt es ein Startpack mit bis zu vier zufälligen Mitspielern. Sie stehen gleich in deinem Squad.'},{r:'admin',t:'Trägt einer von ihnen eine Einheit ein, bekommst du sofort Gold. Gebucht wird es, sobald du in der Woche selbst trainiert hast oder pausierst.'},{r:'admin',t:'Ein Wechsel am Tag. Eine doppelt gezogene Karte steigt auf und zahlt mehr. Sonntags gibt es ein Bronze-Pack für jede Karte, deren Spieler sein Wochenziel geschafft hat.'}]},
   {id:'0.99.610',v:'0.99.610',datum:'2026-12-22',titel:'Laufchallenge · Anmeldung zur Winterrunde',kurz:'Wer sich früh anmeldet, bekommt bis zum Start jeden Tag ein Vorfreude-Pack.',punkte:[{r:'admin',t:'Die Anmeldung zeigt in drei Sätzen, worum es geht, und fragt das Einverständnis ab. Pflicht ist, was die Runde braucht, Foto, Mitteilungen und Streckenabgleich sind freiwillig.'},{r:'admin',t:'Vor dem Start zählt die App die Tage herunter. An Silvester und Neujahr gibt es für alle ein Geschenk-Pack.'},{r:'admin',t:'Die Anmeldung bleibt zu, bis die Leitung sie öffnet.'}]},
   {id:'0.99.600',v:'0.99.600',datum:'2026-12-22',titel:'Laufchallenge · Packs und Gold',kurz:'In der Winterrunde bringt jede Einheit ein Pack mit Gold. Wer am meisten Gold hat, führt die Tabelle an.',punkte:[{r:'admin',t:'Die Startseite der Runde zeigt Gold, Platz, die Packs der Woche, das Wochenziel, die Stempelkarte und die Schallmauern über 5 km.'},{r:'admin',t:'Packs öffnest du in drei Schritten. Im Pack stecken Gold und manchmal eine Karte, ganz selten der Schatz mit 2.000 Gold.'},{r:'admin',t:'Im Verlauf stehen Einheiten mit Pack, Schätze, Pausen und Eingriffe der Spielleitung. Für jeden Eintrag gibt es einen Daumen.'},{r:'admin',t:'Wer krank ist, meldet sich ab und pausiert, bis er wieder fit ist. Streicht die Spielleitung einen Eintrag, geht das Gold aus seinem Pack zurück.'}]},
@@ -42589,6 +42590,85 @@ function hzVerlauf(uid,active,canStart=true){
   const b=document.createElement('button');b.type='button';b.textContent=text;
   b.onclick=()=>{if(b.isConnected&&active()&&root.open)handler()};body.append(b);
  };
+ function background(id,token){
+  const cap=window.Capacitor;
+  const native=canStart&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
+  const api=native?cap.Plugins.SVSteps:null,wrap=document.createElement('details');
+  wrap.className='hz-guide';
+  wrap.innerHTML='<summary>Im Hintergrund ergänzen</summary><p>Für 30 Tage darf SVBSC auch bei geschlossener App Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage aus Health Connect in deinem persönlichen Verlauf ergänzen. Etwa alle sechs Stunden, nur mit Netz und Berliner Zeitzone. Damit ersetzt du eine frühere Hintergrundfreigabe auf anderen Geräten.</p><p>Du kannst den Abgleich hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p><p role="status"></p><button type="button" disabled>Freigabe prüfen</button>';
+  body.append(wrap);
+  const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
+  const current=()=>valid(id)&&wrap.isConnected;
+  const rpc=async action=>{
+   if(!current())throw Error();
+   const r=await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token});
+   if(!current()||r.error||!r.data)throw Error();
+   return r.data;
+  };
+  let busy=false;
+  async function check(){
+   if(busy||!current())return;
+   busy=true;toggle.disabled=true;toggle.hidden=false;
+   try{
+    const remote=await rpc('stand');
+    if(remote.aktiv){
+     toggle.dataset.active='1';toggle.textContent='Für mein Konto stoppen';
+     msg.textContent=remote.hier?'Freigabe aktiv':'Auf einem anderen Gerät freigegeben';
+     toggle.disabled=false;
+     if(api&&remote.hier){
+      try{
+       const local=await api.daySync({account:uid,action:'status'});
+       if(current())msg.textContent=local.active?'Abgleich aktiviert':'Freigabe vorhanden. Gerätezugriff prüfen.';
+      }catch{msg.textContent='Freigabe vorhanden. Gerätestatus unbekannt.'}
+     }
+     return;
+    }
+    toggle.dataset.active='0';
+    if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
+    let local;
+    try{local=await api.daySync({account:uid,action:'status'})}
+    catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
+    if(!current())return;
+    if(local.active)await api.stopDaySync();
+    msg.textContent='Aus';toggle.textContent='Einwilligen und freigeben';toggle.disabled=false;
+   }catch{
+    msg.textContent='Kontostatus nicht abrufbar.';
+    toggle.dataset.active='local';toggle.textContent='Nur auf diesem Gerät stoppen';toggle.disabled=false;toggle.hidden=!api;
+   }finally{busy=false}
+  }
+  wrap.ontoggle=()=>{if(wrap.open)check()};
+  toggle.onclick=async()=>{
+   if(!current()||busy)return;
+   busy=true;toggle.disabled=true;
+   const off=toggle.dataset.active==='1';
+   try{
+    if(toggle.dataset.active==='local'){
+     await api.stopDaySync();
+     msg.textContent='Auf diesem Gerät gestoppt. Andere Geräte bleiben unverändert.';toggle.hidden=true;return;
+    }
+    if(off){
+     const stopped=api?api.stopDaySync().catch(()=>null):null;
+     await rpc('aus');
+     await stopped;
+    }else{
+     const allowed=await api.daySync({account:uid,action:'permission'});
+     if(!current())return;
+     if(!allowed.permission){msg.textContent='Hintergrundzugriff nicht freigegeben.';return}
+     const result=await rpc('einwilligen-B1');
+     if(!current()||!result.schluessel)throw Error();
+     try{
+      const started=await api.daySync({account:uid,action:'enable',grant:result.schluessel,api:window.SVBC_CFG.anon});
+      if(!started.active)throw Error();
+     }catch(e){
+      if(result.vorgang)await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:'abbrechen',p_konto:uid,p_token:result.vorgang});
+      throw e
+     }
+    }
+    busy=false;await check();
+   }catch{msg.textContent=off?'Bitte den Stopp mit Netz erneut bestätigen.':toggle.dataset.active==='local'?'Lokaler Stopp fehlgeschlagen.':'Abgleich konnte nicht gestartet werden.'}
+   finally{busy=false;if(!toggle.hidden)toggle.disabled=false}
+  };
+ }
  const view=async(action='stand')=>{
   clear();const id=revision;
   expiry=setTimeout(()=>{if(revision===id){root.open=false;clear()}},300000);
@@ -42597,7 +42677,11 @@ function hzVerlauf(uid,active,canStart=true){
    const state=await call(action);
    if(!valid(id))return;
    body.replaceChildren();
-   if(action==='loeschen'){line('Verlauf gelöscht. Die Speicherung ist aus.');return}
+   if(action==='loeschen'){
+    const c=window.Capacitor;
+    if(c?.getPlatform?.()==='android'&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))try{await c.Plugins.SVSteps.stopDaySync()}catch{}
+    if(valid(id))line('Verlauf gelöscht. Die Speicherung ist aus.');return
+   }
    if(state.darf!==true){
     line('Für bestätigte Erwachsenenkonten ab 18 Jahren.');
     btn('Früheren Verlauf löschen',confirmDelete);return;
@@ -42612,6 +42696,7 @@ function hzVerlauf(uid,active,canStart=true){
    if(!state.token)throw Error();
    line('Speicherung aktiv · Bei jedem Wochenabruf werden abgeschlossene Tage aktualisiert.');
    btn('Widerrufen und löschen',confirmDelete);
+   background(id,state.token);
    let archive=await call('lesen',state.token,{});
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();

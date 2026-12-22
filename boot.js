@@ -1301,10 +1301,16 @@ async function loadAndStart(){
 }
 
 /* ---------- Öffentliche Funktionen für die App ---------- */
+async function svStopDaySync(){
+ try{
+  const c=window.Capacitor;
+  if(c?.getPlatform?.()==='android'&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))await c.Plugins.SVSteps.stopDaySync();
+ }catch{}
+}
 SV.signOut=async function(){
   window.__svbcOut=true;
   const id=window.__SVBC_USER?.id||SV.profile?.id;
-  await Promise.allSettled([SV.vorPushAbmeldung?.(id),typeof P696!=='undefined'?P696.logout(id):null]);
+  await Promise.allSettled([svStopDaySync(),SV.vorPushAbmeldung?.(id),typeof P696!=='undefined'?P696.logout(id):null]);
   try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
   ['svbcOutbox','svbcProfile','svbcReloadFor','svbc-backend'].forEach(k=>ls.set(k,null));
   try{ sessionStorage.clear(); }catch(e){}
@@ -1339,7 +1345,7 @@ sb.auth.onAuthStateChange((ev,s)=>{
   // Clear the former account's home data before loading the new account from another tab.
   ls.set('svbcOutbox',null);ls.set('svbcProfile',null);
   const challenge=typeof P696!=='undefined'?P696.logout(prior):null;
-  void Promise.allSettled([IDB.clear(),challenge,SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).then(()=>location.replace(location.pathname));
+  void Promise.allSettled([svStopDaySync(),IDB.clear(),challenge,SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).then(()=>location.replace(location.pathname));
 });
 
 // Der Anmeldebildschirm fokussiert das erste Feld selbst. Erst eine Eingabe,
