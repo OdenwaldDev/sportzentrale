@@ -214,7 +214,10 @@
    samples.insertBefore(cell,retry);
   }
   let generation=0,timer;
+  const stampTimers=new Set();
   function stopSamples(){
+   for(const id of stampTimers)clearTimeout(id);
+   stampTimers.clear();
    ++generation;clearTimeout(timer);
    for(const cell of samples.querySelectorAll('[data-vital]'))cell.hidden=true;
    for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
@@ -246,7 +249,26 @@
      cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+unit;
      cell.hidden=false;
      onReading?.();
-     stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+     // Tageswechsel und Ablauf auch ohne automatischen Datenabruf beachten.
+     function updateStamp(){
+      if(token!==generation||!samples.isConnected)return;
+      const current=Date.now(),expiry=at+86400000;
+      if(current<at||current>=expiry){
+       cell.children[1].textContent='\u00b7';
+       stamp.textContent='Keine Messung';
+       if(i>=2)cell.hidden=true;
+       return;
+      }
+      const midnight=new Date(current).setHours(24,0,0,0);
+      const measured=new Date(at),yesterday=new Date(current);
+      yesterday.setDate(yesterday.getDate()-1);
+      const prefix=measured.toDateString()===new Date(current).toDateString()?'':
+       measured.toDateString()===yesterday.toDateString()?'Gestern ':measured.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' ';
+      stamp.textContent=prefix+measured.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+      const id=setTimeout(()=>{stampTimers.delete(id);updateStamp()},Math.min(midnight,expiry)-current);
+      stampTimers.add(id);
+     }
+     updateStamp();
     }catch(error){
      if(!valid())return;
      if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}

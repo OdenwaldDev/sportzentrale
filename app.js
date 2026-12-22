@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.687', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.688', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.688',v:'0.99.688',datum:'2026-12-23',titel:'Health',kurz:'Die Messzeiten bleiben auch beim Tageswechsel aktuell.',punkte:[{r:'team',t:'Nach Mitternacht erkennst du Messungen von gestern. Nach 24 Stunden verschwinden sie einzeln aus der aktuellen Ansicht.'}]},
   {id:'0.99.687',v:'0.99.687',datum:'2026-12-23',titel:'Teamtermine',kurz:'Beim Kontowechsel bleiben die Teamtermine getrennt.',punkte:[{r:'team',t:'Wenn du beim Laden oder Speichern das Konto wechselst, erscheinen im neuen Konto keine verspäteten Hinweise zum alten Termin.'}]},
   {id:'0.99.686',v:'0.99.686',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du kannst die Fotoauswahl vor dem Hochladen verwerfen.',punkte:[{r:'team',t:'Bei einer langsamen Verbindung bleibt die Eingabe während des Speicherns geschützt. War dein erster Versuch erfolgreich, weist dich die App beim erneuten Eintragen darauf hin.'}]},
   {id:'0.99.685',v:'0.99.685',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du erkennst schneller, welche 5-km-Ziele du schon geschafft hast.',punkte:[{r:'team',t:'Unter Karten siehst du deine Bestzeit und die fehlenden Sekunden zum nächsten Ziel. Bonus-Packs zählen extra, auch wenn dein Tageslimit erreicht ist.'}]},
@@ -41445,7 +41446,10 @@ function hzTagesform(home,uid){
    samples.insertBefore(cell,retry);
   }
   let generation=0,timer;
+  const stampTimers=new Set();
   function stopSamples(){
+   for(const id of stampTimers)clearTimeout(id);
+   stampTimers.clear();
    ++generation;clearTimeout(timer);
    for(const cell of samples.querySelectorAll('[data-vital]'))cell.hidden=true;
    for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
@@ -41477,7 +41481,26 @@ function hzTagesform(home,uid){
      cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+unit;
      cell.hidden=false;
      onReading?.();
-     stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+     // Tageswechsel und Ablauf auch ohne automatischen Datenabruf beachten.
+     function updateStamp(){
+      if(token!==generation||!samples.isConnected)return;
+      const current=Date.now(),expiry=at+86400000;
+      if(current<at||current>=expiry){
+       cell.children[1].textContent='\u00b7';
+       stamp.textContent='Keine Messung';
+       if(i>=2)cell.hidden=true;
+       return;
+      }
+      const midnight=new Date(current).setHours(24,0,0,0);
+      const measured=new Date(at),yesterday=new Date(current);
+      yesterday.setDate(yesterday.getDate()-1);
+      const prefix=measured.toDateString()===new Date(current).toDateString()?'':
+       measured.toDateString()===yesterday.toDateString()?'Gestern ':measured.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' ';
+      stamp.textContent=prefix+measured.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+      const id=setTimeout(()=>{stampTimers.delete(id);updateStamp()},Math.min(midnight,expiry)-current);
+      stampTimers.add(id);
+     }
+     updateStamp();
     }catch(error){
      if(!valid())return;
      if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}
