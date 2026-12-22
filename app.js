@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.554', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.555', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19860,6 +19860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.555',v:'0.99.555',datum:'2026-12-22',titel:'Tagespuls',kurz:'Beim Zurückscrollen wieder aktuell',punkte:[{t:'Ist die automatische Aktualisierung eingeschaltet, holt die App eine fällige Abfrage nach, sobald du den heutigen Puls wieder siehst. Die Uhrzeit zeigt, wann dein Gerät gemessen hat.'}]},
   {id:'0.99.554',v:'0.99.554',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Zuverlässiger bei schwacher Verbindung',punkte:[{t:'Wenn eine Empfangsbestätigung verloren geht, erkennt der Server kürzlich übertragene Pakete beim nächsten Versuch wieder.'}]},
   {id:'0.99.553',v:'0.99.553',datum:'2026-12-22',titel:'Deine Bereiche in Orga',kurz:'Wenn ein Schnellzugriff wegfällt, findest du den Bereich wieder an seinem bisherigen Platz.',punkte:[{t:'Offene Aufgaben bleiben direkt am zugehörigen Eintrag sichtbar.'}]},
   {id:'0.99.552',v:'0.99.552',datum:'2026-12-22',titel:'Aktive Zeit im Browser',kurz:'Die freiwillige Nutzungsstatistik pausiert auch beim Wechsel in ein anderes Fenster.',punkte:[{t:'Erst wenn du die App wieder bedienst, zählt die Zeit weiter.'}]},
@@ -41673,6 +41674,7 @@ function hzLeereWocheBestaetigt(missing){
    const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
    const recentPulse=key==='pulse'&&(os==='android'||(os==='ios'&&data.pulseSampleSupported===true&&typeof api.refreshOverview==='function'));
    const sample=recentPulse?hzPulspunkt(data,+now,os):null;
+   let resumePulse;
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
@@ -41703,7 +41705,7 @@ function hzLeereWocheBestaetigt(missing){
     const day=date.toLocaleDateString('de-DE',{weekday:'short'}),bar=document.createElement('button');
     bar.type='button';bar.setAttribute('aria-label',day+' '+(Number.isFinite(n)?fmt(n):'keine Daten'));
     bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
-    bar.onclick=()=>select(i);chart.append(bar);
+    bar.onclick=()=>{select(i);if(i===6)resumePulse?.()};chart.append(bar);
    });
    const selected=key==='weight'?latest:(dayIndex>=0?dayIndex:6);
    select(selected);
@@ -41723,7 +41725,7 @@ function hzLeereWocheBestaetigt(missing){
     try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
     label.append(pulsePref,'Alle 5 Minuten, solange der heutige Puls sichtbar ist');
     out.append(refresh,label);
-    let timer,loading=false,generation=0;
+    let timer,loading=false,generation=0,overdue=false,observer;
     const enabled=()=>{
      try{return pulsePref.checked&&localStorage.getItem(pulseKey)==='1'}catch{return false}
     };
@@ -41733,13 +41735,16 @@ function hzLeereWocheBestaetigt(missing){
     };
     const schedule=()=>{
      clearTimeout(timer);
-     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{if(visible())update(true);else schedule()},300000);
+     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{
+      overdue=true;
+      if(visible())update(true);else schedule();
+     },300000);
     };
     const update=async auto=>{
      if(loading||!valid()||HZ.nativePaused||(auto&&(!enabled()||!visible())))return;
      const ticket=++generation;
      const allowed=()=>ticket===generation&&valid()&&!HZ.nativePaused&&(!auto||enabled()&&visible());
-     clearTimeout(timer);loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
+     clearTimeout(timer);overdue=false;loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
      let timeout;
      try{
       const data=await Promise.race([
@@ -41768,14 +41773,21 @@ function hzLeereWocheBestaetigt(missing){
      }
     };
     refresh.onclick=()=>update(false);
-    box.pulseChanged=()=>{generation++;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
+    box.pulseChanged=()=>{generation++;overdue=false;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
     pulsePref.onchange=()=>{
      if(!valid())return;
      try{localStorage.setItem(pulseKey,pulsePref.checked?'1':'0')}catch{pulsePref.checked=false}
      box.pulseChanged?.();
     };
     const expire=cancel;
-    cancel=()=>{generation++;clearTimeout(timer);box.pulseChanged=null;expire()};
+    resumePulse=()=>{if(overdue&&visible())update(true)};
+    if(typeof IntersectionObserver==='function'){
+     observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))resumePulse?.();
+     },{threshold:[0,0.01]});
+     observer.observe(out);
+    }
+    cancel=()=>{generation++;overdue=false;observer?.disconnect();resumePulse=null;clearTimeout(timer);box.pulseChanged=null;expire()};
     schedule();
    }
    }

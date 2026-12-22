@@ -870,6 +870,7 @@ function hzLeereWocheBestaetigt(missing){
    const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
    const recentPulse=key==='pulse'&&(os==='android'||(os==='ios'&&data.pulseSampleSupported===true&&typeof api.refreshOverview==='function'));
    const sample=recentPulse?hzPulspunkt(data,+now,os):null;
+   let resumePulse;
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
@@ -900,7 +901,7 @@ function hzLeereWocheBestaetigt(missing){
     const day=date.toLocaleDateString('de-DE',{weekday:'short'}),bar=document.createElement('button');
     bar.type='button';bar.setAttribute('aria-label',day+' '+(Number.isFinite(n)?fmt(n):'keine Daten'));
     bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
-    bar.onclick=()=>select(i);chart.append(bar);
+    bar.onclick=()=>{select(i);if(i===6)resumePulse?.()};chart.append(bar);
    });
    const selected=key==='weight'?latest:(dayIndex>=0?dayIndex:6);
    select(selected);
@@ -920,7 +921,7 @@ function hzLeereWocheBestaetigt(missing){
     try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
     label.append(pulsePref,'Alle 5 Minuten, solange der heutige Puls sichtbar ist');
     out.append(refresh,label);
-    let timer,loading=false,generation=0;
+    let timer,loading=false,generation=0,overdue=false,observer;
     const enabled=()=>{
      try{return pulsePref.checked&&localStorage.getItem(pulseKey)==='1'}catch{return false}
     };
@@ -930,13 +931,16 @@ function hzLeereWocheBestaetigt(missing){
     };
     const schedule=()=>{
      clearTimeout(timer);
-     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{if(visible())update(true);else schedule()},300000);
+     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{
+      overdue=true;
+      if(visible())update(true);else schedule();
+     },300000);
     };
     const update=async auto=>{
      if(loading||!valid()||HZ.nativePaused||(auto&&(!enabled()||!visible())))return;
      const ticket=++generation;
      const allowed=()=>ticket===generation&&valid()&&!HZ.nativePaused&&(!auto||enabled()&&visible());
-     clearTimeout(timer);loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
+     clearTimeout(timer);overdue=false;loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
      let timeout;
      try{
       const data=await Promise.race([
@@ -965,14 +969,21 @@ function hzLeereWocheBestaetigt(missing){
      }
     };
     refresh.onclick=()=>update(false);
-    box.pulseChanged=()=>{generation++;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
+    box.pulseChanged=()=>{generation++;overdue=false;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
     pulsePref.onchange=()=>{
      if(!valid())return;
      try{localStorage.setItem(pulseKey,pulsePref.checked?'1':'0')}catch{pulsePref.checked=false}
      box.pulseChanged?.();
     };
     const expire=cancel;
-    cancel=()=>{generation++;clearTimeout(timer);box.pulseChanged=null;expire()};
+    resumePulse=()=>{if(overdue&&visible())update(true)};
+    if(typeof IntersectionObserver==='function'){
+     observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))resumePulse?.();
+     },{threshold:[0,0.01]});
+     observer.observe(out);
+    }
+    cancel=()=>{generation++;overdue=false;observer?.disconnect();resumePulse=null;clearTimeout(timer);box.pulseChanged=null;expire()};
     schedule();
    }
    }
