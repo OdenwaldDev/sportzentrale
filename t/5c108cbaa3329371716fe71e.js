@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.585',v:'0.99.585',datum:'2026-12-22',titel:'Teamtermine',kurz:'Teamrechte erneut prüfen.',punkte:[{r:'team',t:'Bei einer unterbrochenen Prüfung kannst du es direkt im Formular erneut versuchen. Deine Eingaben und die Push-Auswahl bleiben erhalten.'}]},
   {id:'0.99.584',v:'0.99.584',datum:'2026-12-22',titel:'Partner',kurz:'Große Listen vollständig laden.',punkte:[{r:'admin',t:'Auch bei langen Listen lädt die Partnerzentrale Firmen, Verträge, Links, Ausrüstung und Dokumentangaben über mehrere Seiten.'}]},
   {id:'0.99.583',v:'0.99.583',datum:'2026-12-22',titel:'Partner',kurz:'Auch ältere Gespräche im Blick.',punkte:[{r:'admin',t:'Die Partnerzentrale berücksichtigt jetzt auch Kontakte jenseits der ersten 2.000 Einträge.'}]},
   {id:'0.99.582',v:'0.99.582',datum:'2026-12-22',titel:'Mein Konto',kurz:'Datenschutz bei schwachem Empfang.',punkte:[{t:'Wenn die Einstellung zur freiwilligen Nutzungsstatistik nicht lädt, kannst du den Abruf nach zwölf Sekunden wiederholen.'}]},
