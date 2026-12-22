@@ -235,6 +235,7 @@
     ]);
     if(!isCurrent())return;
     if((member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined')await P696Club.refresh(next);
+    if(next.spiel&&typeof P696Spiel!=='undefined')await P696Spiel.refresh(next);
     if(!isCurrent())return;
     await gemeinsamLaden(next).catch(()=>{});
     if(!isCurrent())return;
