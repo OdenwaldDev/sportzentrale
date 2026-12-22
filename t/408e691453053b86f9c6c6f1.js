@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.570',v:'0.99.570',datum:'2026-12-22',titel:'Health und deine Uhr',kurz:'Drei kurze Seiten erklären deine Werte und Freigaben.',punkte:[{r:'alle',t:'Mit einer kompatiblen Bluetooth-Uhr kannst du deinen Puls direkt in Gesundheit sehen. Dein Trainingslevel steigt auch ohne Uhr.'}]},
   {id:'0.99.569',v:'0.99.569',datum:'2026-12-22',titel:'Winterrunde · Vorschau',kurz:'Die Leitung kann eine Korrektur mit Beispieldaten testen.',punkte:[{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
   {id:'0.99.568',v:'0.99.568',datum:'2026-12-22',titel:'Kleineres App-Paket',kurz:'Die App lädt nur noch das Anthrazit-Design.',punkte:[{t:'Auch nach einem Wechsel vom alten hellen Design bleibt der Start dunkel.'}]},
   {id:'0.99.567',v:'0.99.567',datum:'2026-12-22',titel:'Freie Partnerplätze',kurz:'Die Partnerübersicht zeigt freie Plätze je Paket und Saison.',punkte:[{t:'Offene Angebote zählen erst bei Zusage als reserviert. Bei möglichen Engpässen erscheint ein Hinweis.'}]},

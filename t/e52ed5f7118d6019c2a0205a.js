@@ -2233,18 +2233,18 @@ function fwGurtPlugin(){
  const cap=window.Capacitor;
  return ['ios','android'].includes(cap?.getPlatform?.())&&cap.isPluginAvailable?.('BluetoothLe')?cap.Plugins?.BluetoothLe:null;
 }
-function fwGurtDaten(v){
- if(!v||v.byteLength<2||((v.getUint8(0)&1)&&v.byteLength<3))return fwPulsSetzen(null,'Messwert fehlt');
- if((v.getUint8(0)&6)===4)return fwPulsSetzen(null,'Sitz des Gurts prüfen');
- fwPulsSetzen((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
+function fwGurtDaten(v,receive=fwPulsSetzen){
+ if(!v||v.byteLength<2||((v.getUint8(0)&1)&&v.byteLength<3))return receive(null,'Messwert fehlt');
+ if((v.getUint8(0)&6)===4)return receive(null,'Sitz des Gurts prüfen');
+ receive((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
 }
-async function fwGurtNativ(plugin,valid,lost){
+async function fwGurtNativ(plugin,valid,lost,session=FW){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
  let stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
- const wake=()=>{if(valid())fwPulsVeraltet();else lost()};
+ const wake=()=>{if(!valid())lost();else if(session===FW)fwPulsVeraltet()};
  const close=async()=>{
   if(closed)return;
   closed=true;stopWatch?.();
@@ -2272,13 +2272,13 @@ async function fwGurtNativ(plugin,valid,lost){
    if(closed)return;
    if(!valid()){lost();return}
    const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
-   if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null);
-   fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer));
+   if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null,session.read);
+   fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer),session.read);
   });check();
   started=true;
   await plugin.startNotifications(opt);check();
   document.addEventListener('visibilitychange',wake);
-  FW.abmelden=close;FW.gurt={native:true};
+  session.abmelden=close;session.gurt={native:true};
   if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
  }catch(error){await close();throw error}
 }

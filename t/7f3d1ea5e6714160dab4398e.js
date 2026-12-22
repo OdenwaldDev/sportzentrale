@@ -1,3 +1,41 @@
+
+// ---------- Text nie unter 11 Punkt (auch wenn er relativ zur Umgebung kleiner wird) ----------
+function apMindest(root){
+  const P=root||document.querySelector('.panel.active')||document; if(!P)return;
+  P.querySelectorAll('small,span,em,i,b,strong,label,td,th,p,div,a,button').forEach(e=>{
+    if(AP.text.has(e))return; let t=false; for(const n of e.childNodes){ if(n.nodeType===3&&n.textContent.trim()){ t=true; break; } } if(!t)return;
+    const fs=parseFloat(getComputedStyle(e).fontSize); if(!e.getClientRects().length)return; AP.text.add(e); if(fs&&fs<10.95&&fs>=6){ e.style.fontSize='11px'; e.dataset.ap11='1'; } });
+}
+
+// ---------- Dialoge: Abbrechen links, Hauptaktion rechts ----------
+function apDialog(){
+  const M=document.getElementById('modal'); if(!M)return;
+  M.querySelectorAll('.btnrow').forEach(row=>{
+    const knoepfe=[...row.children].filter(x=>x.tagName==='BUTTON'&&apSicht(x)); if(knoepfe.length<2)return;
+    const ab=knoepfe.find(x=>/^(Abbrechen|Doch nicht|Nicht jetzt)$/i.test(apText(x.textContent))); if(!ab)return;
+    const top=knoepfe[0].offsetTop, nebeneinander=knoepfe.every(x=>Math.abs(x.offsetTop-top)<4);
+    row.classList.toggle('ap-ios',nebeneinander);
+    ab.classList.toggle('ap-abbr',nebeneinander); });
+}
+
+// ---------- Textgröße wie am iPhone (Dynamic Type) ----------
+function apTextFaktor(){
+  try{ if(localStorage.getItem('sv_textgroesse')==='aus')return 1; }catch(e){}
+  try{ if(!CSS.supports('font','-apple-system-body'))return 1;
+    const p=document.createElement('span'); p.style.cssText='font:-apple-system-body;position:absolute;visibility:hidden'; p.textContent='x'; document.body.appendChild(p);
+    const px=parseFloat(getComputedStyle(p).fontSize); p.remove(); if(!px)return 1;
+    return Math.max(1,Math.min(1.35,Math.round(px/17*20)/20));   // 17pt ist Apples Standard. Nur vergrößern, höchstens 135 %
+  }catch(e){ return 1; }
+}
+function apTextAnwenden(f){
+  AP.faktor=f==null?apTextFaktor():f;
+  const h=document.documentElement; if(AP.faktor>1.001){ h.style.zoom=String(AP.faktor); h.dataset.apText=String(AP.faktor); } else { h.style.zoom=''; delete h.dataset.apText; }
+}
+
+// ---------- Mein Konto: Schalter für die Textgröße ----------
+// Erscheinungsbild (svhell.js) hängt sich erst danach ein, darum einen Takt später
+if(typeof svAccount==='function'){ const _acc=svAccount; svAccount=function(){ const r=_acc.apply(this,arguments);
+  setTimeout(apKontoSchalter,0); return r; }; }
 function apKontoSchalter(){
   try{ const M=document.getElementById('modal'), th=M&&M.querySelector('#thSek'); if(th&&!M.querySelector('#apTextSw')){
       let an=true; try{ an=localStorage.getItem('sv_textgroesse')!=='aus'; }catch(e){}

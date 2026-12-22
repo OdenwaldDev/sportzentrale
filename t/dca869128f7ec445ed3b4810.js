@@ -187,8 +187,13 @@
    loadOverview(true,true);
   },300000);
  }
+ const ble=typeof fwGurtPlugin==='function'?fwGurtPlugin():null;
+ const direct=ble&&typeof hzDirektPuls==='function'?hzDirektPuls(ble,active):null;
+ if(direct)box.insertBefore(direct,menu);
+ if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct);
  const archive=hzVerlauf(uid,active);menu.append(archive);
  clearOverview=()=>{
+  direct?.stop();
   archive.forget();
   box.retryOnline=null;pendingAuto=null;clearTimeout(refreshTimer);
   summary.querySelector('.hz-help-page')?.stopPlot?.();

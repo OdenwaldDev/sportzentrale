@@ -472,6 +472,110 @@ function hzVerlauf(uid,active,canStart=true){
  };
  return root;
 }
+function hzHealthTour(demo,connect,source,active,live){
+ const link=document.createElement('button');
+ link.type='button';link.className='hz-tour-link';link.textContent='Was bringt mir Health?';
+ demo.append(link);
+ const pages=[
+  ['heim-morgen','Dein Tag in drei Ringen','Schlaf, Erholung und Belastung auf einen Blick. Tippe auf einen Ring und wische zum nächsten. Fehlende Werte bleiben offen.'],
+  ['fitinn-kabine','Du entscheidest','Wähle in '+source+', was du teilst. Deine Messwerte sieht kein Mitspieler. Für den Langzeitverlauf fragen wir dich separat.'],
+  ['fitinn-cardio','Jeder Trainingstag zählt','Nach fünf abgeschlossenen Fit-Inn-Trainingstagen steigst du ein Level auf. Auch ohne Uhr. '+(live?'Für Live-Puls aktiviere die Pulsübertragung deiner Uhr.':'Die Werte deiner Uhr erscheinen nach dem Abgleich.')]
+ ];
+ link.onclick=()=>{
+  if(!active()||!link.isConnected)return;
+  const dlg=document.createElement('dialog');
+  dlg.className='hz-tour';dlg.setAttribute('aria-labelledby','hz-tour-title');
+  dlg.innerHTML='<div class="hz-tour-pic"><button type="button" aria-label="Schließen">×</button></div><article aria-live="polite"><small></small><h2 id="hz-tour-title"></h2><p></p></article><footer><button type="button">Zurück</button><button type="button"></button></footer>';
+  const [close,back,next]=dlg.querySelectorAll('button'),pic=dlg.firstElementChild;
+  let index=0,point;
+  const draw=i=>{
+   index=Math.max(0,Math.min(pages.length-1,i));
+   const [img,title,copy]=pages[index];
+   pic.style.backgroundImage='linear-gradient(180deg,transparent 42%,#182020),url("./partner/'+img+'.webp")';
+   dlg.querySelector('small').textContent='HEALTH   ·   '+(index+1)+' / 3';
+   dlg.querySelector('h2').textContent=title;
+   dlg.querySelector('p').textContent=copy;
+   back.hidden=!index;next.textContent=index===2?'Jetzt freischalten':'Weiter';
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)dlg.querySelector('article').animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:190});
+  };
+  function step(n){
+   if(index+n<0||index+n>=pages.length)return;
+   draw(index+n);if(typeof svHaptic==='function')svHaptic('light');
+   if(back.hidden)next.focus({preventScroll:true});
+  }
+  close.onclick=()=>dlg.close();back.onclick=()=>step(-1);
+  next.onclick=()=>{if(index<2)step(1);else{dlg.close();if(active()&&connect.hasAttribute('data-activate'))connect.click()}};
+  dlg.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}};
+  dlg.ontouchstart=e=>{point=e.touches.length===1?e.touches[0]:null};
+  dlg.ontouchcancel=()=>{point=null};
+  dlg.ontouchend=e=>{
+   const start=point;point=null;if(!start||e.touches.length)return;
+   const end=e.changedTouches[0],x=end.clientX-start.clientX,y=end.clientY-start.clientY;
+   if(Math.abs(x)>46&&Math.abs(x)>1.5*Math.abs(y)){if(e.cancelable)e.preventDefault();step(x<0?1:-1)}
+  };
+  document.body.append(dlg);draw(0);dlg.showModal();
+  const timer=setInterval(()=>{if(!dlg.isConnected||!active()||!connect.hasAttribute('data-activate')){clearInterval(timer);dlg.close()}},500);
+  dlg.onclose=()=>{clearInterval(timer);dlg.remove()};
+ };
+}
+function hzDirektPuls(plugin,active){
+ const root=document.createElement('details');
+ root.className='hz-extra hz-archiv hz-direkt';
+ root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><details class="hz-sensor-help"><summary>Wie starte ich die Übertragung?</summary><label>Gerät<select><option>Fitbit Air</option><option>Fitbit Charge 6</option><option>Pixel Watch ab 2</option><option>Andere Uhr oder Sensor</option></select></label><ol></ol></details><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';
+ const button=root.querySelector('button'),value=root.querySelector('strong'),status=root.querySelector('[role=status]');
+ const device=root.querySelector('select'),steps=root.querySelector('ol');
+ const guides=[
+  ['Öffne Google Health und tippe auf „Verbindungen“.','Wähle Fitbit Air und dann „Herzfrequenz teilen“.','Halte den Tracker nah ans Handy und tippe auf „Jetzt starten“.','Kehre hierher zurück und tippe auf „Sensor auswählen“.'],
+  ['Wische auf dem Zifferblatt nach unten und öffne „HF-Übertragung“.','Tippe hier auf „Sensor auswählen“ und wähle Charge 6.','Bestätige auf dem Tracker mit „Teilen“ und „Starten“.'],
+  ['Wische auf der Uhr nach unten und öffne „Connected Fitness“.','Tippe hier auf „Sensor auswählen“.','Bestätige die Verbindung auf der Uhr.'],
+  ['Suche im Sportmenü nach „Herzfrequenz senden“ oder „Broadcast HR“.','Aktiviere die Übertragung und wähle hier den Sensor aus.','Ohne Bluetooth-Pulsübertragung nutze die synchronisierten Werte unter „Meine Werte“.']
+ ];
+ device.onchange=()=>steps.replaceChildren(...guides[device.selectedIndex].map(text=>{
+  const li=document.createElement('li');li.textContent=text;return li;
+ }));
+ device.onchange();
+ let current;
+ function stop(message=''){
+  const old=current;current=null;
+  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);
+  old?.abmelden?.();
+  value.textContent='';value.hidden=true;status.textContent=message;
+  button.textContent='Sensor auswählen';
+ }
+ root.stop=stop;
+ root.ontoggle=()=>{if(!root.open)stop()};
+ button.onclick=async()=>{
+  if(current){stop();return}
+  if(!active()||!root.open)return;
+  if(FW.gurt||FW.koppelt){status.textContent='Der Sensor ist im Training aktiv.';return}
+  root.querySelector('.hz-sensor-help').open=false;
+  const link=current={};
+  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&root.getClientRects().length>0;
+  const lost=()=>{if(link===current)stop('Verbindung getrennt.')};
+  button.textContent='Abbrechen';status.textContent='Wähle deinen Sensor aus.';
+  link.guard=setInterval(()=>{if(!valid()&&link===current)stop()},500);
+  link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
+  link.read=(bpm,reason)=>{
+   if(!valid()){lost();return}
+   clearTimeout(link.expiry);
+   if(!Number.isInteger(bpm)||bpm<1||bpm>300){
+    value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';return
+   }
+   value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
+   link.expiry=setTimeout(()=>{
+    if(link!==current)return;
+    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   },8000);
+  };
+  try{
+   await fwGurtNativ(plugin,valid,lost,link);
+   if(!valid()){link.abmelden?.();lost();return}
+   clearTimeout(link.waiting);button.textContent='Trennen';
+   if(value.hidden)status.textContent='Verbunden · Warte auf Puls …';
+  }catch{if(current===link)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')}
+ };
+ return root;
+}
 function hzPulspunkt(data,now,os='android'){
  const bpm=data?.sampleBpm,time=data?.sampleTime;
  if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
