@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.542', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.543', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19797,7 +19797,7 @@ async function avUpdateFenster(id){
     <div class="av-stand ${S.k}"><b>${S.k==='ok'?'Webversion · Ist auf dem neuesten Stand':S.k==='alt'?'Webversion · Hat noch eine ältere Version':S.g?'Webversion unbekannt':'Noch keine Meldung von einem Gerät'}</b>
       <span>${g.length?g.slice(0,4).map(x=>`${svEsc(avV(x.build))} · ${svEsc(avGeraetText(x))} · ${svEsc(svAgo(x.zuletzt))}`).join('<br>')
         :(info.patch?'Neuigkeiten zuletzt gelesen in '+svEsc(avV(info.patch))+'. Geräte melden sich erst ab Beta 0.36.':'Geräte melden sich erst ab Beta 0.36.')}</span>
-      ${info.push===undefined?'':`<span class="av-push">${info.push?'🔔 Push ist an'+(S.k==='ok'?'':'. Bleibt die App alt, kommt automatisch höchstens alle 7 Tage eine Erinnerung')+(info.erinnert?' · letzte Erinnerung '+svEsc(svAgo(info.erinnert)):'')+'.':'🔕 Kein Push aktiviert, also nur per WhatsApp erreichbar.'}</span>`}</div>
+      ${info.push===undefined?'':`<span class="av-push">${info.push?'Web-Push registriert'+(S.k==='ok'?'':'. Bei älterem Webstand frühestens nach drei Tagen und höchstens alle 7 Tage eine Erinnerung')+(info.erinnert?' · letzte Erinnerung '+svEsc(svAgo(info.erinnert)):'')+'.':'Kein Web-Push registriert. Die native App wird separat geprüft.'}</span>`}</div>
     <label class="av-l">Wo hat ${svEsc(svFirst(u.name)||'die Person')} die App?</label>
     <div class="av-ziel">
       <label><input type="radio" name="avZ" value="alt"${st.ziel==='alt'?' checked':''}> <span><b>Alte Adresse</b><small>App vor dem 28.09. installiert</small></span></label>
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.543',v:'0.99.543',datum:'2026-12-22',titel:'Passende Update-Hinweise',kurz:'Erinnerungen richten sich nach veröffentlichten Webversionen.',punkte:[{t:'Wenn eines deiner Geräte bereits die aktuelle Webversion gemeldet hat, entfällt die Erinnerung.'}]},
   {id:'0.99.542',v:'0.99.542',datum:'2026-12-22',titel:'Webversionen vergleichen',kurz:'Die Geräteübersicht berücksichtigt auch die letzte Stelle der Webversion.',punkte:[{t:'Nach einer unterbrochenen Verbindung kann die App die Versionsmeldung nachholen.'}]},
   {id:'0.99.541',v:'0.99.541',datum:'2026-12-22',titel:'Android-Update prüfen',kurz:'Für den geschlossenen Test gibt es Build 15.',punkte:[{t:'Bei einer älteren Android-Version kannst du direkt im Play Store nachsehen. Eine laufende Aufzeichnung hat Vorrang.'},{t:'Die Geräteübersicht zeigt die gemeldete App-Buildnummer getrennt von der Webversion.'}]},
   {id:'0.99.540',v:'0.99.540',datum:'2026-12-22',titel:'Angebote im Partnerbereich',kurz:'Fehlende Angebotsdaten sind im Partnerverlauf erkennbar.',punkte:[{r:'partner',t:'Fehlt das Angebotsdatum, bleibt ein eindeutig angebotener Platz sichtbar. Die Grafik weist auf die Lücke hin und setzt keinen geschätzten Betrag ein.'}]},
