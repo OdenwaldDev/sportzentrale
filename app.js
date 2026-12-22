@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.563', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.565', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.565',v:'0.99.565',datum:'2026-12-22',titel:'Neuigkeiten in Orga',kurz:'Neue Meldungen erscheinen auch bei geöffneter Liste.',punkte:[{t:'Wenn der Abruf stockt, bleiben deine Meldungen sichtbar und du kannst es erneut versuchen.'}]},
+  {id:'0.99.564',v:'0.99.564',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Der Server wartet nur begrenzt auf eine Antwort des Push-Dienstes.',punkte:[{t:'Bei einer Zeitüberschreitung bleibt dein Gerät registriert.'}]},
   {id:'0.99.563',v:'0.99.563',datum:'2026-12-22',titel:'Orga',kurz:'Die freiwillige Statistik erkennt kurze Bereichswechsel.',punkte:[{t:'Wenn du Orga verlässt, endet die laufende Sichtzeit der Banner.'}]},
   {id:'0.99.562',v:'0.99.562',datum:'2026-12-22',titel:'Partnerangebote',kurz:'Gespräche zu anderen Paketen lassen offene 1896-Angebote sichtbar.',punkte:[{t:'Eine Absage für Club 496 bleibt auch nach einem Gespräch über Premium berücksichtigt.'}]},
   {id:'0.99.561',v:'0.99.561',datum:'2026-12-22',titel:'Dein Wochenverlauf',kurz:'Fehlerhafte Einzelwerte blockieren die übrigen Tage nicht mehr.',punkte:[{t:'Health prüft Aktivenergie und Ruhepuls vor dem Abgleich. Tage ohne Messwert bleiben offen.'}]},
@@ -42868,18 +42870,32 @@ function hzNeuigkeiten(home,hello){
    let q=SVB.sb.from('meldungen').select('id,titel,created_at',cursor?{}:{count:'exact'}).eq('user_id',uid).is('gelesen_at',null).order('id',{ascending:false});
    if(cursor)q=q.lt('id',cursor);
    const size=cursor?6:Math.min(990,Math.max(6,rows.length));
-   const {data,count,error}=await q.limit(size+1);
+   const query=q.limit(size+1);
+   const request=new AbortController();
+   const cancel=()=>request.abort();
+   const timeout=setTimeout(cancel,15000);
+   abort.signal.addEventListener('abort',cancel,{once:true});
+   const stopped=new Promise((_,reject)=>request.signal.addEventListener('abort',()=>reject(Error()),{once:true}));
+   let response;
+   try{
+    response=await Promise.race([stopped,query.abortSignal?query.abortSignal(request.signal):query]);
+   }finally{
+    clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel);
+   }
+   const {data,count,error}=response;
    if(!valid())return;
    if(error||!Array.isArray(data))throw Error();
    const part=data.slice(0,size);
+   const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
+    rows[i].id===m.id&&rows[i].titel===m.titel&&rows[i].created_at===m.created_at);
    const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;
    if(!cursor){
-    rows=[];list.replaceChildren();
+    if(!unchanged){rows=[];list.replaceChildren()}
     badge.hidden=!count;badge.textContent=count?String(count):'';
     badge.setAttribute('aria-label',(count||0)+' ungelesen');
    }
-   for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
-   if(focusId&&!cursor)([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
+   if(!unchanged)for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
+   if(!unchanged&&focusId&&!cursor)([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=rows.length?'':'Alles gelesen';
    more.hidden=data.length<=size;more.textContent='Mehr anzeigen';
    more.onclick=()=>{moreAuto=true;load(true)};
@@ -42898,7 +42914,7 @@ function hzNeuigkeiten(home,hello){
    if(moreAuto&&box.open&&!more.hidden&&!busy&&entries.some(e=>e.isIntersecting))load(true);
   });observer.observe(more);
  }
- const timer=setInterval(()=>{if(!valid())state.stop();else if(!box.open)state.check()},65000);
+ const timer=setInterval(()=>{if(!valid())state.stop();else state.check()},65000);
  for(const name of ['sv-news-read','online','focus'])window.addEventListener(name,refresh,{signal:abort.signal});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()},{signal:abort.signal});
  box.ontoggle=()=>{if(box.open)state.check()};
