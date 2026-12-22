@@ -170,16 +170,35 @@ function spoPanel(){ let P=document.getElementById('panel-sponsoring'); if(P)ret
   P=document.createElement('section'); P.className='panel'; P.id='panel-sponsoring'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
 { const _gt=goTab; goTab=function(tab){ if(tab==='sponsoring')spoPanel(); const r=_gt.apply(this,arguments); try{ if(svCurTab()==='sponsoring')spoRender(); }catch(e){ console.warn('Partner',e); } return r; }; }
 
+async function spoKontakteLaden(sb,uid){
+  const data=[], ids=new Set(), desc={ascending:false};
+  let total;
+  do{
+    const {data:rows,error,count}=await sb.from('sponsor_kontakte').select('*',{count:'exact'})
+      .order('am',desc).order('erstellt_am',desc).order('id',desc).range(data.length,data.length+499);
+    if(!uid||SVU?.id!==uid||window.__svbcOut)throw Error('Konto gewechselt.');
+    if(error)throw error;
+    if(total===undefined)total=count;
+    if(!Number.isSafeInteger(total)||count!==total||!Array.isArray(rows)||(!rows.length&&data.length<total)||data.length+rows.length>total)
+      throw Error('Kontaktliste unvollständig. Bitte neu laden.');
+    for(const row of rows){
+      if(!row.id||ids.has(row.id))throw Error('Kontaktliste hat sich geändert. Bitte neu laden.');
+      ids.add(row.id);data.push(row);
+    }
+  }while(data.length<total);
+  return {data};
+}
 async function spoLoad(force){
   if(SPO.busy||(!force&&SPO.loaded&&Date.now()-SPO.t<30000))return; SPO.busy=true;
-  try{ const sb=SVB.sb;
-    const [s,k,l,a,v,d,vd]=await Promise.all([sb.from('sponsoren').select('*').order('firma'),sb.from('sponsor_kontakte').select('*').order('am',{ascending:false}).order('erstellt_am',{ascending:false}).limit(2000),
+  try{ const sb=SVB.sb,uid=SVU?.id;
+    const [s,k,l,a,v,d,vd]=await Promise.all([sb.from('sponsoren').select('*').order('firma'),spoKontakteLaden(sb,uid),
       sb.from('sponsor_links').select('*').order('erstellt_am'),sb.from('ausruestung').select('*'),sb.from('sponsor_vertraege').select('*').order('erstellt_am',{ascending:false}),
       sb.from('sponsor_dokumente').select('id,vertrag,sponsor,art,name,erstellt_am'),sb.from('verein_daten').select('daten').maybeSingle()]);
+    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
     for(const x of [s,k,l,a,v,d]){ if(x.error)throw x.error; }
     SPO.S=s.data||[]; SPO.K=k.data||[]; SPO.L=l.data||[]; SPO.A=a.data||[]; SPO.V=v.data||[]; SPO.D=d.data||[]; SPO.verein=(vd.data&&vd.data.daten)||{};
     SPO.loaded=true; SPO.t=Date.now(); SPO.err=null;
-  }catch(e){ SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
+  }catch(e){ SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
 }
 async function spoReload(){ await spoLoad(true); spoBody(); }
 

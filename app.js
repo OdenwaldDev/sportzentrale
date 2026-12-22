@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.582', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.583', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -16666,16 +16666,35 @@ function spoPanel(){ let P=document.getElementById('panel-sponsoring'); if(P)ret
   P=document.createElement('section'); P.className='panel'; P.id='panel-sponsoring'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
 { const _gt=goTab; goTab=function(tab){ if(tab==='sponsoring')spoPanel(); const r=_gt.apply(this,arguments); try{ if(svCurTab()==='sponsoring')spoRender(); }catch(e){ console.warn('Partner',e); } return r; }; }
 
+async function spoKontakteLaden(sb,uid){
+  const data=[], ids=new Set(), desc={ascending:false};
+  let total;
+  do{
+    const {data:rows,error,count}=await sb.from('sponsor_kontakte').select('*',{count:'exact'})
+      .order('am',desc).order('erstellt_am',desc).order('id',desc).range(data.length,data.length+499);
+    if(!uid||SVU?.id!==uid||window.__svbcOut)throw Error('Konto gewechselt.');
+    if(error)throw error;
+    if(total===undefined)total=count;
+    if(!Number.isSafeInteger(total)||count!==total||!Array.isArray(rows)||(!rows.length&&data.length<total)||data.length+rows.length>total)
+      throw Error('Kontaktliste unvollständig. Bitte neu laden.');
+    for(const row of rows){
+      if(!row.id||ids.has(row.id))throw Error('Kontaktliste hat sich geändert. Bitte neu laden.');
+      ids.add(row.id);data.push(row);
+    }
+  }while(data.length<total);
+  return {data};
+}
 async function spoLoad(force){
   if(SPO.busy||(!force&&SPO.loaded&&Date.now()-SPO.t<30000))return; SPO.busy=true;
-  try{ const sb=SVB.sb;
-    const [s,k,l,a,v,d,vd]=await Promise.all([sb.from('sponsoren').select('*').order('firma'),sb.from('sponsor_kontakte').select('*').order('am',{ascending:false}).order('erstellt_am',{ascending:false}).limit(2000),
+  try{ const sb=SVB.sb,uid=SVU?.id;
+    const [s,k,l,a,v,d,vd]=await Promise.all([sb.from('sponsoren').select('*').order('firma'),spoKontakteLaden(sb,uid),
       sb.from('sponsor_links').select('*').order('erstellt_am'),sb.from('ausruestung').select('*'),sb.from('sponsor_vertraege').select('*').order('erstellt_am',{ascending:false}),
       sb.from('sponsor_dokumente').select('id,vertrag,sponsor,art,name,erstellt_am'),sb.from('verein_daten').select('daten').maybeSingle()]);
+    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
     for(const x of [s,k,l,a,v,d]){ if(x.error)throw x.error; }
     SPO.S=s.data||[]; SPO.K=k.data||[]; SPO.L=l.data||[]; SPO.A=a.data||[]; SPO.V=v.data||[]; SPO.D=d.data||[]; SPO.verein=(vd.data&&vd.data.daten)||{};
     SPO.loaded=true; SPO.t=Date.now(); SPO.err=null;
-  }catch(e){ SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
+  }catch(e){ SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
 }
 async function spoReload(){ await spoLoad(true); spoBody(); }
 
@@ -19895,6 +19914,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.583',v:'0.99.583',datum:'2026-12-22',titel:'Partner',kurz:'Auch ältere Gespräche im Blick.',punkte:[{r:'admin',t:'Die Partnerzentrale berücksichtigt jetzt auch Kontakte jenseits der ersten 2.000 Einträge.'}]},
   {id:'0.99.582',v:'0.99.582',datum:'2026-12-22',titel:'Mein Konto',kurz:'Datenschutz bei schwachem Empfang.',punkte:[{t:'Wenn die Einstellung zur freiwilligen Nutzungsstatistik nicht lädt, kannst du den Abruf nach zwölf Sekunden wiederholen.'}]},
   {id:'0.99.581',v:'0.99.581',datum:'2026-12-22',titel:'Health',kurz:'Zwischen den Ringen wechseln.',punkte:[{t:'Tippe auf einen Ring und wische durch die Details. Nach dem ersten Wechsel verschwindet der Wischhinweis auf diesem Gerät.'}]},
   {id:'0.99.580',v:'0.99.580',datum:'2026-12-22',titel:'Laufchallenge · Winterrunde vorbereitet',kurz:'Die Leitung sieht die neue Runde vom 28. Dezember bis 24. Januar vor.',punkte:[{r:'admin',t:'Die Anmeldung bleibt geschlossen, bis die Leitung sie öffnet. In der neuen Runde zählen Kilometer, 5 km und 10 km statt XP und Boxen.'},{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
@@ -60728,7 +60748,7 @@ function pzStandListe(firmen,kontakte,D,extra,h,seit){
  const sections=[...groups].sort(([a],[b])=>Number(a==='Kein Interesse')-Number(b==='Kein Interesse')).map(([name,rows])=>
   `<details ${name==='Bestand ohne Kontaktbeleg'?'data-bestand':''} class="${name==='Kein Interesse'?'pzDeclined':''}"><summary>${pzE(name)}<span>${rows.length}</span></summary>${rows.join('')}</details>`).join('');
  return `<input type="search" aria-label="Firma oder Paket suchen" placeholder="Firma oder Paket suchen">
- <p>Kontakte ab ${pzE(spoDat(seit))} · ${kontakte.length>=2000?'Nur die letzten 2.000 Einträge. ':''}Firmen können in mehreren Listen stehen.</p>
+ <p>Kontakte ab ${pzE(spoDat(seit))} · Firmen können in mehreren Listen stehen.</p>
  ${!D?'<p>Vertragsdaten noch nicht verfügbar.</p>':''}
  ${!extra?.banden||!extra?.z?`<button type="button" data-extra>${extra?'Fehlende Daten erneut laden':'Banden und Zusagen einblenden'}</button>`:''}
  ${sections}<output hidden>Keine Treffer</output>`;

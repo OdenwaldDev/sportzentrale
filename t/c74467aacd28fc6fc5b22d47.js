@@ -260,7 +260,7 @@ function pzStandListe(firmen,kontakte,D,extra,h,seit){
  const sections=[...groups].sort(([a],[b])=>Number(a==='Kein Interesse')-Number(b==='Kein Interesse')).map(([name,rows])=>
   `<details ${name==='Bestand ohne Kontaktbeleg'?'data-bestand':''} class="${name==='Kein Interesse'?'pzDeclined':''}"><summary>${pzE(name)}<span>${rows.length}</span></summary>${rows.join('')}</details>`).join('');
  return `<input type="search" aria-label="Firma oder Paket suchen" placeholder="Firma oder Paket suchen">
- <p>Kontakte ab ${pzE(spoDat(seit))} · ${kontakte.length>=2000?'Nur die letzten 2.000 Einträge. ':''}Firmen können in mehreren Listen stehen.</p>
+ <p>Kontakte ab ${pzE(spoDat(seit))} · Firmen können in mehreren Listen stehen.</p>
  ${!D?'<p>Vertragsdaten noch nicht verfügbar.</p>':''}
  ${!extra?.banden||!extra?.z?`<button type="button" data-extra>${extra?'Fehlende Daten erneut laden':'Banden und Zusagen einblenden'}</button>`:''}
  ${sections}<output hidden>Keine Treffer</output>`;
