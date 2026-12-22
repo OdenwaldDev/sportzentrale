@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.680', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.681', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.681',v:'0.99.681',datum:'2026-12-22',titel:'Health · Puls und Messwerte',kurz:'Bei einem kurzen Aussetzer versucht die offene Live-Puls-Ansicht einmal, deinen Sensor wiederzufinden.',punkte:[{r:'team',t:'Unter Health → Heute → Live-Puls kannst du den Versuch abbrechen. Schließt du die Ansicht, endet die Verbindung.'},{r:'team',t:'Fehlt ein Wert, zeigt dir das Diagramm, ob die Freigabe fehlt, der Abruf gescheitert ist oder keine Messung vorliegt.'}]},
   {id:'0.99.680',v:'0.99.680',datum:'2026-12-22',titel:'Winterrunde und Fit-Inn',kurz:'Die Winterrunde hat fünf Reiter. In der Trainingspause bleibt der Countdown auch auf kleinen Handys gut lesbar.',punkte:[{r:'team',t:'Tippe auf „Einheit eintragen“, um einen Lauf aufzuzeichnen. Über „Zurück zu deinem Lauf“ kommst du zur laufenden Aufzeichnung.'},{r:'team',t:'Fotos und Kommentare findest du im Verlauf. Unter Karten öffnest du dein Profil mit Sportuhr und Freigaben.'},{r:'team',t:'Im Fit-Inn findest du die Bluetooth-Verbindung unter den Pausenknöpfen.'},{r:'admin',t:'Die Spielleitung öffnet die Verwaltung direkt auf der Startseite der Winterrunde.'}]},
   {id:'0.99.676',v:'0.99.676',datum:'2026-12-22',titel:'Orga',kurz:'Wenn du zur App zurückkehrst, aktualisiert sich der Zähler für ungelesene Nachrichten.',punkte:[{r:'alle',t:'Bei einer unterbrochenen Verbindung lädt die App deine Bereiche automatisch nach.'}]},
   {id:'0.99.675',v:'0.99.675',datum:'2026-12-22',titel:'Partner · Zeitstrahl',kurz:'Die Standardansicht zeigt wieder alle Linien und schließt die Firmendetails.',punkte:[{r:'admin',t:'Eine Spende allein entfernt bestehende Bandenpartner nicht mehr aus dem Club-Vergleich.'}]},
@@ -41631,7 +41632,7 @@ function hzTagesform(home,uid){
    reference.parentElement.hidden=average===null;
    if(!nums.length){
     reading.textContent='·';
-    insight.textContent=key==='rest'?'Kein Ruhepuls übertragen.':'Keine Messung in dieser Woche.';
+    insight.textContent=picked.problem||(key==='rest'?'Kein Ruhepuls in dieser Woche. Dein Tracker muss ihn getrennt vom Live-Puls übertragen.':'Keine Messung in dieser Woche.');
     return;
    }
    const w=plot.clientWidth,h=146;
@@ -41763,7 +41764,11 @@ function hzTagesform(home,uid){
   if(missing.some(([,index])=>index>=-1))help.append(check,result);
   help.append(tracker,steps);if(showRefresh)help.append(again);summary.append(help);
  }
- function addTrend(key,days,mixed=false){
+ function addTrend(key,days,mixed=false,issue=null){
+  const name=measures[key][0];
+  const problem=issue==='permission'?name+' nicht freigegeben. Prüfe die Leserechte in Health Connect.':
+   issue==='offline'?name+' konnte nicht abgerufen werden. Aktualisiere die Übersicht.':
+   issue==='period'?'Der Zeitraum für '+name+' passt nicht zur angezeigten Woche.':null;
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days.filter(Number.isFinite),0);
   const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
@@ -41804,13 +41809,13 @@ function hzTagesform(home,uid){
     }
    }
    const standalone=ok&&(mixed||count<2);
-   const calc=!ok?missing:mixed?hzQuellenHinweis(key):count<2?(i===0?'Für den ersten Tag der Ansicht fehlt ein früherer Vergleichswert.':'Ein Tageswert ist da. Ab zwei vergleichbaren Tagen siehst du die Ringfüllung.'):peak===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(peak)+' (Höchstwert bis zu diesem Tag in der Ansicht) ergibt rund '+Math.round(n/peak*100)+' % Ringfüllung.';
+   const calc=!ok?(problem||missing):mixed?hzQuellenHinweis(key):count<2?(i===0?'Für den ersten Tag der Ansicht fehlt ein früherer Vergleichswert.':'Ein Tageswert ist da. Ab zwei vergleichbaren Tagen siehst du die Ringfüllung.'):peak===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(peak)+' (Höchstwert bis zu diesem Tag in der Ansicht) ergibt rund '+Math.round(n/peak*100)+' % Ringfüllung.';
    const guidance={
     sleep:'Prüfe, ob deine Uhr die Nacht aufgezeichnet hat und Schlafdaten teilt.',
     rest:'Prüfe, ob dein Tracker den Ruhepuls separat teilt. Einzelne Pulsmessungen reichen dafür nicht.',
     energy:'Prüfe, ob dein Tracker aktive Kalorien getrennt vom Gesamtverbrauch teilt.'
    };
-   const meaning=!ok&&i===6?guidance[key]+' Schau in '+open.firstChild.textContent+' nach, ob der Wert vorliegt und SVBSC ihn lesen darf.':standalone?'Der gestrichelte Ring zeigt einen Messwert ohne Wochenvergleich.':{sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ohne Messwert bleibt der Ring leer.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
+   const meaning=problem?'Der Ring bleibt leer.':!ok&&i===6?guidance[key]+' Schau in '+open.firstChild.textContent+' nach, ob der Wert vorliegt und SVBSC ihn lesen darf.':standalone?'Der gestrichelte Ring zeigt einen Messwert ohne Wochenvergleich.':{sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ohne Messwert bleibt der Ring leer.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
    const prior=days.slice(0,i).filter(Number.isFinite);
    const outside=!mixed&&hzAusserhalb(key,n,prior,i===6&&now.getHours()<12);
    if(key==='rest'&&ok&&!mixed){
@@ -41825,7 +41830,7 @@ function hzTagesform(home,uid){
    }
    return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
   };
-  row.className='hz-series';row.dataset.measure=key;row.mixed=mixed;row.series=days;row.format=format;
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.mixed=mixed;row.series=days;row.format=format;
   if(key==='sleep')row.previousSleep=i=>{
    if(Number.isFinite(days[i]))return;
    for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
@@ -41925,8 +41930,9 @@ function hzTagesform(home,uid){
      const n=Math.round(days[i]*(key==='sleep'?60:1));
      if(n>=0&&(n>0||key==='energy'))row[field]=n;
     });
-    addTrend(key,days||Array(7).fill(null),mixed);
-    if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue:data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null});
+    const issue=data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null;
+    addTrend(key,days||Array(7).fill(null),mixed,issue);
+    if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(err){
     clearTimeout(waiting);
@@ -43058,7 +43064,7 @@ function hzDirektPuls(plugin,active){
  let current;
  function stop(message=''){
   const old=current;current=null;
-  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);
+  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
   button.textContent='Sensor auswählen';
@@ -43070,10 +43076,26 @@ function hzDirektPuls(plugin,active){
   if(!active()||!root.open)return;
   if(FW.gurt||FW.koppelt){status.textContent='Der Sensor ist im Training aktiv.';return}
   root.querySelector('.hz-sensor-help').open=false;
+  await connect();
+ };
+ async function connect(reconnectId=null){
   const link=current={};
-  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&root.getClientRects().length>0;
-  const lost=()=>{if(link===current)stop('Verbindung getrennt.')};
-  button.textContent='Abbrechen';status.textContent='Wähle deinen Sensor aus.';
+  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const lost=reason=>{
+   if(link!==current)return;
+   if(!valid()){stop();return}
+   if(reason||reconnectId||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
+   const id=link.deviceId;
+   stop('Signal verloren · Verbinde erneut …');
+   const pending=current={};
+   button.textContent='Abbrechen';
+   pending.retry=setTimeout(()=>{
+    if(current!==pending)return;
+    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||FW.gurt||FW.koppelt){stop();return}
+    connect(id);
+   },1500);
+  };
+  button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
   link.guard=setInterval(()=>{if(!valid()&&link===current)stop()},500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   link.read=(bpm,reason)=>{
@@ -43089,12 +43111,17 @@ function hzDirektPuls(plugin,active){
    },8000);
   };
   try{
-   await fwGurtNativ(plugin,valid,lost,link);
+   link.deviceId=await fwGurtNativ(plugin,valid,lost,link,reconnectId);
    if(!valid()){link.abmelden?.();lost();return}
    clearTimeout(link.waiting);button.textContent='Trennen';
    if(value.hidden)status.textContent='Verbunden · Warte auf Puls …';
-  }catch{if(current===link)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')}
- };
+  }catch(error){
+   if(current!==link)return;
+   if(/permission|not authorized|unauthorized|securityexception/i.test(error?.message||'')){
+    stop('Erlaube Bluetooth in den App-Einstellungen und wähle den Sensor erneut.');
+   }else stop(error?.message==='Bluetooth disabled'?'Bluetooth ist aus. Schalte es ein und wähle den Sensor.':'Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.');
+  }
+ }
  return root;
 }
 function hzPulspunkt(data,now,os='android'){
@@ -65980,7 +66007,7 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
  if((v.getUint8(0)&6)===4)return receive(null,'Sitz des Gurts prüfen');
  receive((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
 }
-async function fwGurtNativ(plugin,valid,lost,session=FW){
+async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
  let release;
@@ -66001,10 +66028,19 @@ async function fwGurtNativ(plugin,valid,lost,session=FW){
  try{
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
-  if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
-  else await plugin.initialize({androidNeverForLocation:true});
-  check();
-  const {deviceId}=await plugin.requestDevice({services:[service]});check();
+  // Nur im selben geöffneten Health-Dialog erneut verbinden. Keine Systemabfrage beim Wiederholen.
+  let deviceId=reconnectId;
+  if(deviceId){
+   if(typeof plugin.isEnabled==='function'){
+    const state=await plugin.isEnabled();check();
+    if((state?.value??state)===false)throw Error('Bluetooth disabled');
+   }
+  }else{
+   if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
+   else await plugin.initialize({androidNeverForLocation:true});
+   check();
+   deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
+  }
   if(!deviceId)throw Error('Cancelled');
   opt={deviceId,service,characteristic};
   dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
@@ -66022,6 +66058,7 @@ async function fwGurtNativ(plugin,valid,lost,session=FW){
   document.addEventListener('visibilitychange',wake);
   session.abmelden=close;session.gurt={native:true};
   if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
+  if(session!==FW)return deviceId;
  }catch(error){await close();throw error}
 }
 // Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.

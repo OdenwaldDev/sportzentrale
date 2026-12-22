@@ -631,7 +631,7 @@ function hzDirektPuls(plugin,active){
  let current;
  function stop(message=''){
   const old=current;current=null;
-  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);
+  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
   button.textContent='Sensor auswählen';
@@ -643,10 +643,26 @@ function hzDirektPuls(plugin,active){
   if(!active()||!root.open)return;
   if(FW.gurt||FW.koppelt){status.textContent='Der Sensor ist im Training aktiv.';return}
   root.querySelector('.hz-sensor-help').open=false;
+  await connect();
+ };
+ async function connect(reconnectId=null){
   const link=current={};
-  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&root.getClientRects().length>0;
-  const lost=()=>{if(link===current)stop('Verbindung getrennt.')};
-  button.textContent='Abbrechen';status.textContent='Wähle deinen Sensor aus.';
+  const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const lost=reason=>{
+   if(link!==current)return;
+   if(!valid()){stop();return}
+   if(reason||reconnectId||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
+   const id=link.deviceId;
+   stop('Signal verloren · Verbinde erneut …');
+   const pending=current={};
+   button.textContent='Abbrechen';
+   pending.retry=setTimeout(()=>{
+    if(current!==pending)return;
+    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||FW.gurt||FW.koppelt){stop();return}
+    connect(id);
+   },1500);
+  };
+  button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
   link.guard=setInterval(()=>{if(!valid()&&link===current)stop()},500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   link.read=(bpm,reason)=>{
@@ -662,12 +678,17 @@ function hzDirektPuls(plugin,active){
    },8000);
   };
   try{
-   await fwGurtNativ(plugin,valid,lost,link);
+   link.deviceId=await fwGurtNativ(plugin,valid,lost,link,reconnectId);
    if(!valid()){link.abmelden?.();lost();return}
    clearTimeout(link.waiting);button.textContent='Trennen';
    if(value.hidden)status.textContent='Verbunden · Warte auf Puls …';
-  }catch{if(current===link)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')}
- };
+  }catch(error){
+   if(current!==link)return;
+   if(/permission|not authorized|unauthorized|securityexception/i.test(error?.message||'')){
+    stop('Erlaube Bluetooth in den App-Einstellungen und wähle den Sensor erneut.');
+   }else stop(error?.message==='Bluetooth disabled'?'Bluetooth ist aus. Schalte es ein und wähle den Sensor.':'Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.');
+  }
+ }
  return root;
 }
 function hzPulspunkt(data,now,os='android'){

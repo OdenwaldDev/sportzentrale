@@ -2238,7 +2238,7 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
  if((v.getUint8(0)&6)===4)return receive(null,'Sitz des Gurts prüfen');
  receive((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
 }
-async function fwGurtNativ(plugin,valid,lost,session=FW){
+async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
  let release;
@@ -2259,10 +2259,19 @@ async function fwGurtNativ(plugin,valid,lost,session=FW){
  try{
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
-  if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
-  else await plugin.initialize({androidNeverForLocation:true});
-  check();
-  const {deviceId}=await plugin.requestDevice({services:[service]});check();
+  // Nur im selben geöffneten Health-Dialog erneut verbinden. Keine Systemabfrage beim Wiederholen.
+  let deviceId=reconnectId;
+  if(deviceId){
+   if(typeof plugin.isEnabled==='function'){
+    const state=await plugin.isEnabled();check();
+    if((state?.value??state)===false)throw Error('Bluetooth disabled');
+   }
+  }else{
+   if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
+   else await plugin.initialize({androidNeverForLocation:true});
+   check();
+   deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
+  }
   if(!deviceId)throw Error('Cancelled');
   opt={deviceId,service,characteristic};
   dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
@@ -2280,6 +2289,7 @@ async function fwGurtNativ(plugin,valid,lost,session=FW){
   document.addEventListener('visibilitychange',wake);
   session.abmelden=close;session.gurt={native:true};
   if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
+  if(session!==FW)return deviceId;
  }catch(error){await close();throw error}
 }
 // Nachträglicher Mittelwert. Kein Eingang in Live-Puls, Pausendauer oder Bewertung.

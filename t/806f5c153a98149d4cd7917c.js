@@ -411,7 +411,7 @@
    reference.parentElement.hidden=average===null;
    if(!nums.length){
     reading.textContent='·';
-    insight.textContent=key==='rest'?'Kein Ruhepuls übertragen.':'Keine Messung in dieser Woche.';
+    insight.textContent=picked.problem||(key==='rest'?'Kein Ruhepuls in dieser Woche. Dein Tracker muss ihn getrennt vom Live-Puls übertragen.':'Keine Messung in dieser Woche.');
     return;
    }
    const w=plot.clientWidth,h=146;
@@ -543,7 +543,11 @@
   if(missing.some(([,index])=>index>=-1))help.append(check,result);
   help.append(tracker,steps);if(showRefresh)help.append(again);summary.append(help);
  }
- function addTrend(key,days,mixed=false){
+ function addTrend(key,days,mixed=false,issue=null){
+  const name=measures[key][0];
+  const problem=issue==='permission'?name+' nicht freigegeben. Prüfe die Leserechte in Health Connect.':
+   issue==='offline'?name+' konnte nicht abgerufen werden. Aktualisiere die Übersicht.':
+   issue==='period'?'Der Zeitraum für '+name+' passt nicht zur angezeigten Woche.':null;
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days.filter(Number.isFinite),0);
   const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
@@ -584,13 +588,13 @@
     }
    }
    const standalone=ok&&(mixed||count<2);
-   const calc=!ok?missing:mixed?hzQuellenHinweis(key):count<2?(i===0?'Für den ersten Tag der Ansicht fehlt ein früherer Vergleichswert.':'Ein Tageswert ist da. Ab zwei vergleichbaren Tagen siehst du die Ringfüllung.'):peak===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(peak)+' (Höchstwert bis zu diesem Tag in der Ansicht) ergibt rund '+Math.round(n/peak*100)+' % Ringfüllung.';
+   const calc=!ok?(problem||missing):mixed?hzQuellenHinweis(key):count<2?(i===0?'Für den ersten Tag der Ansicht fehlt ein früherer Vergleichswert.':'Ein Tageswert ist da. Ab zwei vergleichbaren Tagen siehst du die Ringfüllung.'):peak===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(peak)+' (Höchstwert bis zu diesem Tag in der Ansicht) ergibt rund '+Math.round(n/peak*100)+' % Ringfüllung.';
    const guidance={
     sleep:'Prüfe, ob deine Uhr die Nacht aufgezeichnet hat und Schlafdaten teilt.',
     rest:'Prüfe, ob dein Tracker den Ruhepuls separat teilt. Einzelne Pulsmessungen reichen dafür nicht.',
     energy:'Prüfe, ob dein Tracker aktive Kalorien getrennt vom Gesamtverbrauch teilt.'
    };
-   const meaning=!ok&&i===6?guidance[key]+' Schau in '+open.firstChild.textContent+' nach, ob der Wert vorliegt und SVBSC ihn lesen darf.':standalone?'Der gestrichelte Ring zeigt einen Messwert ohne Wochenvergleich.':{sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ohne Messwert bleibt der Ring leer.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
+   const meaning=problem?'Der Ring bleibt leer.':!ok&&i===6?guidance[key]+' Schau in '+open.firstChild.textContent+' nach, ob der Wert vorliegt und SVBSC ihn lesen darf.':standalone?'Der gestrichelte Ring zeigt einen Messwert ohne Wochenvergleich.':{sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ohne Messwert bleibt der Ring leer.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
    const prior=days.slice(0,i).filter(Number.isFinite);
    const outside=!mixed&&hzAusserhalb(key,n,prior,i===6&&now.getHours()<12);
    if(key==='rest'&&ok&&!mixed){
@@ -605,7 +609,7 @@
    }
    return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
   };
-  row.className='hz-series';row.dataset.measure=key;row.mixed=mixed;row.series=days;row.format=format;
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.mixed=mixed;row.series=days;row.format=format;
   if(key==='sleep')row.previousSleep=i=>{
    if(Number.isFinite(days[i]))return;
    for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
@@ -705,8 +709,9 @@
      const n=Math.round(days[i]*(key==='sleep'?60:1));
      if(n>=0&&(n>0||key==='energy'))row[field]=n;
     });
-    addTrend(key,days||Array(7).fill(null),mixed);
-    if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue:data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null});
+    const issue=data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null;
+    addTrend(key,days||Array(7).fill(null),mixed,issue);
+    if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(err){
     clearTimeout(waiting);
