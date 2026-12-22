@@ -606,7 +606,7 @@
     },key);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
-    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0&&(key!=='rest'||n<=300))?n:null):null;
+    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
     const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);

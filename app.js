@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.560', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.561', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.561',v:'0.99.561',datum:'2026-12-22',titel:'Dein Wochenverlauf',kurz:'Fehlerhafte Einzelwerte blockieren die übrigen Tage nicht mehr.',punkte:[{t:'Health prüft Aktivenergie und Ruhepuls vor dem Abgleich. Tage ohne Messwert bleiben offen.'}]},
   {id:'0.99.560',v:'0.99.560',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Dein Handy selbst testen',punkte:[{t:'Öffne in der installierten App „Mein Konto“ und dann „Mitteilungen auf diesem Gerät“. Dort kannst du die Freigabe prüfen und einen Test nur an dein Handy senden.'}]},
   {id:'0.99.559',v:'0.99.559',datum:'2026-12-22',titel:'Meine Bereiche',kurz:'Aktuelle Zuständigkeiten bei der Rückkehr',punkte:[{t:'Wenn du zur App zurückkehrst und der letzte Abruf mindestens fünf Minuten zurückliegt, prüft Orga deine Bereiche erneut.'}]},
   {id:'0.99.558',v:'0.99.558',datum:'2026-12-22',titel:'Teamtermine',kurz:'Deine Push-Auswahl bleibt erhalten',punkte:[{t:'Wenn du nach einem Hinweis auf einen doppelten Termin den vorhandenen öffnest, bleibt deine Auswahl für Push-Nachrichten erhalten.'}]},
@@ -41461,7 +41462,7 @@ function hzTagesform(home,uid){
     },key);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
-    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(key==='energy'?n>=0:n>0&&(key!=='rest'||n<=300))?n:null):null;
+    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
     const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
@@ -64647,6 +64648,13 @@ function fwAktuelleWoche(data,now=new Date()){
  const first=new Date(now);first.setDate(first.getDate()-6);first.setHours(0,0,0,0);
  return data.start>=first.getTime()&&data.start<=now.getTime()&&new Date(data.start).toDateString()===first.toDateString();
 }
+// Dieselben Obergrenzen wie private.health_tag, je Messwert vor dem Wochenabgleich.
+function fwTageszahl(k,n){
+ if(!Number.isFinite(n))return null;
+ if(k==='energy')return n>=0&&n<=100000?n:null;
+ if(k==='rest')return n>0&&n<=300?n:null;
+ return (k==='pulse'||k==='weight'?n>0:n>=0)?n:null;
+}
 function fwSchlafTage(data,now=new Date()){
  if(!fwAktuelleWoche(data,now))return null;
  return data.days.map((n,i)=>{
@@ -64970,7 +64978,7 @@ function fwDaten(h){
             if(['HEALTH_ACCESS','HEALTH_ACCOUNT','HEALTH_WINDOW'].includes(err?.code))throw err;
           }
           if(!valid())return;
-          const values=!fwAktuelleWoche(data)?null:k==='sleep'?fwSchlafTage(data):data.days.map(n=>Number.isFinite(n)&&(k==='rest'?n>0:n>=0)?n:null);
+          const values=!fwAktuelleWoche(data)?null:k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>fwTageszahl(k,n));
           const last=values?.findLastIndex(n=>n!==null)??-1;
           const row=document.createElement('div'),label=document.createElement('strong'),when=document.createElement('span');
           label.textContent=fwMessarten[k][0];
@@ -65014,7 +65022,7 @@ function fwDaten(h){
       }
       if(!fwAktuelleWoche(data)){status.textContent='Keine aktuellen Wochenwerte. Prüfe den Zeitraum auf deinem Gerät.';return}
       const avg=['pulse','rest','weight'].includes(k);
-      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>Number.isFinite(n)&&(avg?n>0:n>=0)?n:null);
+      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>fwTageszahl(k,n));
       const valid=days.filter(n=>n!==null);
       if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
       const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});

@@ -1643,6 +1643,13 @@ function fwAktuelleWoche(data,now=new Date()){
  const first=new Date(now);first.setDate(first.getDate()-6);first.setHours(0,0,0,0);
  return data.start>=first.getTime()&&data.start<=now.getTime()&&new Date(data.start).toDateString()===first.toDateString();
 }
+// Dieselben Obergrenzen wie private.health_tag, je Messwert vor dem Wochenabgleich.
+function fwTageszahl(k,n){
+ if(!Number.isFinite(n))return null;
+ if(k==='energy')return n>=0&&n<=100000?n:null;
+ if(k==='rest')return n>0&&n<=300?n:null;
+ return (k==='pulse'||k==='weight'?n>0:n>=0)?n:null;
+}
 function fwSchlafTage(data,now=new Date()){
  if(!fwAktuelleWoche(data,now))return null;
  return data.days.map((n,i)=>{
@@ -1966,7 +1973,7 @@ function fwDaten(h){
             if(['HEALTH_ACCESS','HEALTH_ACCOUNT','HEALTH_WINDOW'].includes(err?.code))throw err;
           }
           if(!valid())return;
-          const values=!fwAktuelleWoche(data)?null:k==='sleep'?fwSchlafTage(data):data.days.map(n=>Number.isFinite(n)&&(k==='rest'?n>0:n>=0)?n:null);
+          const values=!fwAktuelleWoche(data)?null:k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>fwTageszahl(k,n));
           const last=values?.findLastIndex(n=>n!==null)??-1;
           const row=document.createElement('div'),label=document.createElement('strong'),when=document.createElement('span');
           label.textContent=fwMessarten[k][0];
@@ -2010,7 +2017,7 @@ function fwDaten(h){
       }
       if(!fwAktuelleWoche(data)){status.textContent='Keine aktuellen Wochenwerte. Prüfe den Zeitraum auf deinem Gerät.';return}
       const avg=['pulse','rest','weight'].includes(k);
-      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>Number.isFinite(n)&&(avg?n>0:n>=0)?n:null);
+      const days=k==='sleep'?fwSchlafTage(data):Array.from(data.days,n=>fwTageszahl(k,n));
       const valid=days.filter(n=>n!==null);
       if(!valid.length){status.textContent='Keine freigegebenen Messwerte für diese Woche.';return}
       const max=Math.max(...valid,1),fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:['distance','weight','sleep'].includes(k)?1:0});
