@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.550', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.551', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.551',v:'0.99.551',datum:'2026-12-22',titel:'Ein Lauf, eine Einladung',kurz:'Der Run Club erkennt, wenn du für dieselbe Uhrzeit bereits einen Lauf geplant hast.',punkte:[{t:'Auch nach einer längeren Verbindungsstörung wird beim erneuten Speichern kein zweiter Lauf zur gleichen Zeit angelegt.'}]},
   {id:'0.99.550',v:'0.99.550',datum:'2026-12-22',titel:'Einladungen im Run Club',kurz:'Beim Einladen bleibt deine Auswahl fest, bis die App eine Antwort erhält.',punkte:[{t:'Wenn die Übersicht nach dem Speichern nicht lädt, siehst du trotzdem, dass dein Lauf geplant ist.'}]},
   {id:'0.99.549',v:'0.99.549',datum:'2026-12-22',titel:'Partner im Zeitverlauf',kurz:'Beim Filtern bleibt der gewählte Eintrag sichtbar.',punkte:[{r:'partner',t:'Mit den Pfeiltasten wechselst du zwischen Abschlüssen am gleichen Punkt. Nur ausgeblendete Einträge verlieren ihre Auswahl.'}]},
   {id:'0.99.548',v:'0.99.548',datum:'2026-12-22',titel:'Updates auf geteilten Geräten',kurz:'Jedes Konto merkt sich seinen eigenen Stand.',punkte:[{t:'Unter „Was ist neu?“ findest du die Änderungen auch später wieder.'}]},
