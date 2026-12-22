@@ -892,7 +892,7 @@ const P696Club = (() => {
     const attribution=[];
     if(onSheet){
       attribution.push('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>');
-      attribution.push('<a href="./project696/maps/moerlenbach-daten.geojson.gz" download aria-label="Verwendete Kartendaten unter ODbL 1.0 herunterladen">Daten</a>');
+      attribution.push('<a href="./project696/maps/moerlenbach-daten.geojson.gzip" download="moerlenbach-daten.geojson.gz" aria-label="Verwendete Kartendaten unter ODbL 1.0 herunterladen">Daten</a>');
       if(outside)attribution.push('<span>Teilweise außerhalb der Ortskarte</span>');
     }else attribution.push('<span>GPS-Spur außerhalb der Ortskarte</span>');
     if(outside||!onSheet){

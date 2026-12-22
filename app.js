@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.681', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.682', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.682',v:'0.99.682',datum:'2026-12-22',titel:'696 Run Club',kurz:'Der Link zu den Kartendaten bleibt auch im Android-Paket erhalten.',punkte:[{r:'team',t:'Unter der Ortskarte findest du über „Daten“ die Kartengrundlage von OpenStreetMap. Deine eigene Laufstrecke ist darin nicht enthalten.'}]},
   {id:'0.99.681',v:'0.99.681',datum:'2026-12-22',titel:'Health · Puls und Messwerte',kurz:'Bei einem kurzen Aussetzer versucht die offene Live-Puls-Ansicht einmal, deinen Sensor wiederzufinden.',punkte:[{r:'team',t:'Unter Health → Heute → Live-Puls kannst du den Versuch abbrechen. Schließt du die Ansicht, endet die Verbindung.'},{r:'team',t:'Fehlt ein Wert, zeigt dir das Diagramm, ob die Freigabe fehlt, der Abruf gescheitert ist oder keine Messung vorliegt.'}]},
   {id:'0.99.680',v:'0.99.680',datum:'2026-12-22',titel:'Winterrunde und Fit-Inn',kurz:'Die Winterrunde hat fünf Reiter. In der Trainingspause bleibt der Countdown auch auf kleinen Handys gut lesbar.',punkte:[{r:'team',t:'Tippe auf „Einheit eintragen“, um einen Lauf aufzuzeichnen. Über „Zurück zu deinem Lauf“ kommst du zur laufenden Aufzeichnung.'},{r:'team',t:'Fotos und Kommentare findest du im Verlauf. Unter Karten öffnest du dein Profil mit Sportuhr und Freigaben.'},{r:'team',t:'Im Fit-Inn findest du die Bluetooth-Verbindung unter den Pausenknöpfen.'},{r:'admin',t:'Die Spielleitung öffnet die Verwaltung direkt auf der Startseite der Winterrunde.'}]},
   {id:'0.99.676',v:'0.99.676',datum:'2026-12-22',titel:'Orga',kurz:'Wenn du zur App zurückkehrst, aktualisiert sich der Zähler für ungelesene Nachrichten.',punkte:[{r:'alle',t:'Bei einer unterbrochenen Verbindung lädt die App deine Bereiche automatisch nach.'}]},
@@ -72704,7 +72705,7 @@ const P696Club = (() => {
     const attribution=[];
     if(onSheet){
       attribution.push('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>');
-      attribution.push('<a href="./project696/maps/moerlenbach-daten.geojson.gz" download aria-label="Verwendete Kartendaten unter ODbL 1.0 herunterladen">Daten</a>');
+      attribution.push('<a href="./project696/maps/moerlenbach-daten.geojson.gzip" download="moerlenbach-daten.geojson.gz" aria-label="Verwendete Kartendaten unter ODbL 1.0 herunterladen">Daten</a>');
       if(outside)attribution.push('<span>Teilweise außerhalb der Ortskarte</span>');
     }else attribution.push('<span>GPS-Spur außerhalb der Ortskarte</span>');
     if(outside||!onSheet){

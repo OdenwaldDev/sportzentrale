@@ -4,4 +4,4 @@ Lizenz der Datenbank: Open Data Commons Open Database License (ODbL) v1.0.
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-moerlenbach-daten.geojson.gz enthält die für die Ortskarte ausgewählten und vereinfachten Geometrien mit den OSM-Way-IDs. SVG-Hintergründe sind lokal gezeichnet. Die drei Beispielstrecken folgen zusammenhängenden kartierten Wegen. Die lange Runde besteht aus zwei Umläufen. Die Auswahl ist für die Laufsimulation gedacht.
+moerlenbach-daten.geojson.gzip (Download als moerlenbach-daten.geojson.gz) enthält die für die Ortskarte ausgewählten und vereinfachten Geometrien mit den OSM-Way-IDs. SVG-Hintergründe sind lokal gezeichnet. Die drei Beispielstrecken folgen zusammenhängenden kartierten Wegen. Die lange Runde besteht aus zwei Umläufen. Die Auswahl ist für die Laufsimulation gedacht.
