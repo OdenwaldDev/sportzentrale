@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.688', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.689', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.689',v:'0.99.689',datum:'2026-12-23',titel:'Health',kurz:'Du kannst den Hintergrundabgleich auch bei langsamer Geräteantwort stoppen.',punkte:[{r:'team',t:'Fehlt die Bestätigung nach der Freigabe, kannst du den Status erneut prüfen.'}]},
   {id:'0.99.688',v:'0.99.688',datum:'2026-12-23',titel:'Health',kurz:'Die Messzeiten bleiben auch beim Tageswechsel aktuell.',punkte:[{r:'team',t:'Nach Mitternacht erkennst du Messungen von gestern. Nach 24 Stunden verschwinden sie einzeln aus der aktuellen Ansicht.'}]},
   {id:'0.99.687',v:'0.99.687',datum:'2026-12-23',titel:'Teamtermine',kurz:'Beim Kontowechsel bleiben die Teamtermine getrennt.',punkte:[{r:'team',t:'Wenn du beim Laden oder Speichern das Konto wechselst, erscheinen im neuen Konto keine verspäteten Hinweise zum alten Termin.'}]},
   {id:'0.99.686',v:'0.99.686',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du kannst die Fotoauswahl vor dem Hochladen verwerfen.',punkte:[{r:'team',t:'Bei einer langsamen Verbindung bleibt die Eingabe während des Speicherns geschützt. War dein erster Versuch erfolgreich, weist dich die App beim erneuten Eintragen darauf hin.'}]},
@@ -42882,9 +42883,18 @@ function hzVerlauf(uid,active,canStart=true){
   body.append(wrap);
   const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
   const current=()=>valid(id)&&wrap.isConnected;
+  let statusVersion=0;
+  async function bounded(request){
+   let timeout;
+   try{
+    return await Promise.race([request(),new Promise((_,reject)=>{
+     timeout=setTimeout(()=>reject(Error('timeout')),15000);
+    })]);
+   }finally{clearTimeout(timeout)}
+  }
   const rpc=async action=>{
    if(!current())throw Error();
-   const r=await fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token});
+   const r=await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
    if(!current()||r.error||!r.data)throw Error();
    return r.data;
   };
@@ -42893,26 +42903,29 @@ function hzVerlauf(uid,active,canStart=true){
    if(busy||!current())return;
    busy=true;toggle.disabled=true;toggle.hidden=false;
    try{
+    const version=++statusVersion;
     const remote=await rpc('stand');
+    if(typeof remote.aktiv!=='boolean')throw Error();
     if(remote.aktiv){
      toggle.dataset.active='1';toggle.textContent='Für mein Konto stoppen';
      msg.textContent=remote.hier?'Freigabe aktiv':'Auf einem anderen Gerät freigegeben';
      toggle.disabled=false;
      if(api&&remote.hier){
-      try{
-       const local=await api.daySync({account:uid,action:'status'});
-       if(current())msg.textContent=local.active?'Abgleich aktiviert':'Freigabe vorhanden. Gerätezugriff prüfen.';
-      }catch{msg.textContent='Freigabe vorhanden. Gerätestatus unbekannt.'}
+      // Die lokale Diagnose darf den kontoweiten Widerruf nicht blockieren.
+      const show=text=>{if(current()&&version===statusVersion)msg.textContent=text};
+      bounded(()=>api.daySync({account:uid,action:'status'}))
+       .then(local=>show(local.active?'Abgleich aktiviert':'Freigabe vorhanden. Ger\u00e4tezugriff pr\u00fcfen.'))
+       .catch(()=>show('Freigabe vorhanden. Ger\u00e4testatus unbekannt.'));
      }
      return;
     }
     toggle.dataset.active='0';
     if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
     let local;
-    try{local=await api.daySync({account:uid,action:'status'})}
+    try{local=await bounded(()=>api.daySync({account:uid,action:'status'}))}
     catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
     if(!current())return;
-    if(local.active)await api.stopDaySync();
+    if(local.active)await bounded(()=>api.stopDaySync());
     msg.textContent='Aus';toggle.textContent='Einwilligen und freigeben';toggle.disabled=false;
    }catch{
     msg.textContent='Kontostatus nicht abrufbar.';
@@ -42922,16 +42935,18 @@ function hzVerlauf(uid,active,canStart=true){
   wrap.ontoggle=()=>{if(wrap.open)check()};
   toggle.onclick=async()=>{
    if(!current()||busy)return;
+   if(toggle.dataset.active==='retry'){await check();return}
    busy=true;toggle.disabled=true;
+   ++statusVersion;
    const off=toggle.dataset.active==='1';
    try{
     if(toggle.dataset.active==='local'){
-     await api.stopDaySync();
+     await bounded(()=>api.stopDaySync());
      msg.textContent='Auf diesem Gerät gestoppt. Andere Geräte bleiben unverändert.';toggle.hidden=true;return;
     }
     if(off){
-     const stopped=api?api.stopDaySync().catch(()=>null):null;
-     await rpc('aus');
+     const stopped=api?bounded(()=>api.stopDaySync()).catch(()=>null):null;
+     if((await rpc('aus')).aktiv!==false)throw Error();
      await stopped;
     }else{
      const allowed=await api.daySync({account:uid,action:'permission'});
@@ -42948,7 +42963,14 @@ function hzVerlauf(uid,active,canStart=true){
      }
     }
     busy=false;await check();
-   }catch{msg.textContent=off?'Bitte den Stopp mit Netz erneut bestätigen.':toggle.dataset.active==='local'?'Lokaler Stopp fehlgeschlagen.':'Abgleich konnte nicht gestartet werden.'}
+   }catch{
+    if(!current())return;
+    if(!off&&toggle.dataset.active==='0'){
+     toggle.dataset.active='retry';toggle.textContent='Status erneut pr\u00fcfen';
+     msg.textContent='Abgleich nicht best\u00e4tigt. Pr\u00fcfe die Freigabe erneut.';
+     return;
+    }
+    msg.textContent=off?'Bitte den Stopp mit Netz erneut bestätigen.':toggle.dataset.active==='local'?'Lokaler Stopp fehlgeschlagen.':'Abgleich konnte nicht gestartet werden.'}
    finally{busy=false;if(!toggle.hidden)toggle.disabled=false}
   };
  }
