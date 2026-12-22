@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.580', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.581', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.581',v:'0.99.581',datum:'2026-12-22',titel:'Health',kurz:'Zwischen den Ringen wechseln.',punkte:[{t:'Tippe auf einen Ring und wische durch die Details. Nach dem ersten Wechsel verschwindet der Wischhinweis auf diesem Gerät.'}]},
   {id:'0.99.580',v:'0.99.580',datum:'2026-12-22',titel:'Laufchallenge · Winterrunde vorbereitet',kurz:'Die Leitung sieht die neue Runde vom 28. Dezember bis 24. Januar vor.',punkte:[{r:'admin',t:'Die Anmeldung bleibt geschlossen, bis die Leitung sie öffnet. In der neuen Runde zählen Kilometer, 5 km und 10 km statt XP und Boxen.'},{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
   {id:'0.99.576',v:'0.99.576',datum:'2026-12-22',titel:'Förderzentrale',kurz:'Ein direkter Einstieg für neue Projekte.',punkte:[{t:'Die Förderzentrale bleibt auch bei heller Geräteeinstellung dunkel. Auf dem Handy haben die fünf Arbeitsschritte mehr Platz.'}]},
   {id:'0.99.575',v:'0.99.575',datum:'2026-12-22',titel:'Kaderplanung',kurz:'Mannschaft und Zeitraum bleiben auf einen Blick sichtbar.',punkte:[{t:'Auf kleinen Bildschirmen stehen die Halbserien in zwei Spalten. Beim Wechsel bleibt der Fokus auf der Auswahl.'}]},
@@ -42074,14 +42075,24 @@ function hzRing(label,value,unit,fraction,color,details){
   const hint=document.createElement('small');
   hint.textContent=pos===tabs.length-1?'Nach rechts wischen →':'← Nach links wischen';
   hint.className='hz-wischhilfe';
-  if(tabs.length>1)try{
-   const count=hints.get(account)||0;
-   if(count<2){panel.insertBefore(hint,dismiss);hints.set(account,count+1);setTimeout(()=>hint.remove(),3200)}
-  }catch{}
+  // Nur die Bedienhilfe merken, ohne Messwerte oder Zeitstempel.
+  const key=account.id?'sv-ring-hint-v1:'+account.id:null;
+  const remember=count=>{
+   hints.set(account,count);
+   if(key)try{localStorage.setItem(key,String(count))}catch{}
+  };
+  if(tabs.length>1){
+   let count=hints.get(account)||0;
+   if(key)try{
+    const saved=localStorage.getItem(key);
+    if(saved==='1'||saved==='2')count=Math.max(count,Number(saved));
+   }catch{}
+   if(count<2){panel.append(hint);remember(count+1);setTimeout(()=>{hint.style.visibility='hidden'},3200)}
+  }
   const move=(step,touch)=>{
    const next=tabs[pos+step];
    if(!next||!panel.isConnected)return;
-   if(touch)hints.set(account,2)
+   if(touch)remember(2);
    next.click();
    const target=group.querySelector('.hz-ringinfo');
    if(target&&!matchMedia('(prefers-reduced-motion: reduce)').matches)

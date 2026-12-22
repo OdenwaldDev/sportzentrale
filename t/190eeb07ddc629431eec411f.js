@@ -31,14 +31,24 @@
   const hint=document.createElement('small');
   hint.textContent=pos===tabs.length-1?'Nach rechts wischen →':'← Nach links wischen';
   hint.className='hz-wischhilfe';
-  if(tabs.length>1)try{
-   const count=hints.get(account)||0;
-   if(count<2){panel.insertBefore(hint,dismiss);hints.set(account,count+1);setTimeout(()=>hint.remove(),3200)}
-  }catch{}
+  // Nur die Bedienhilfe merken, ohne Messwerte oder Zeitstempel.
+  const key=account.id?'sv-ring-hint-v1:'+account.id:null;
+  const remember=count=>{
+   hints.set(account,count);
+   if(key)try{localStorage.setItem(key,String(count))}catch{}
+  };
+  if(tabs.length>1){
+   let count=hints.get(account)||0;
+   if(key)try{
+    const saved=localStorage.getItem(key);
+    if(saved==='1'||saved==='2')count=Math.max(count,Number(saved));
+   }catch{}
+   if(count<2){panel.append(hint);remember(count+1);setTimeout(()=>{hint.style.visibility='hidden'},3200)}
+  }
   const move=(step,touch)=>{
    const next=tabs[pos+step];
    if(!next||!panel.isConnected)return;
-   if(touch)hints.set(account,2)
+   if(touch)remember(2);
    next.click();
    const target=group.querySelector('.hz-ringinfo');
    if(target&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
