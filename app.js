@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.557', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.558', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19860,6 +19860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.558',v:'0.99.558',datum:'2026-12-22',titel:'Teamtermine',kurz:'Deine Push-Auswahl bleibt erhalten',punkte:[{t:'Wenn du nach einem Hinweis auf einen doppelten Termin den vorhandenen öffnest, bleibt deine Auswahl für Push-Nachrichten erhalten.'}]},
   {id:'0.99.557',v:'0.99.557',datum:'2026-12-22',titel:'Partner',kurz:'Genauerer Abgleich von Zusagen und Angeboten',punkte:[{t:'Bei zehn Prozent Nachlass rundet die App den Jahrespreis auf volle Cent, bevor sie Angebot und Zusage vergleicht.'}]},
   {id:'0.99.556',v:'0.99.556',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Weiter nach einem Verbindungsabbruch',punkte:[{t:'Bleibt eine Antwort aus, kann die freiwillige Statistik beim nächsten Abgleich erneut senden. Beim Kontowechsel wird die laufende Anfrage abgebrochen.'}]},
   {id:'0.99.555',v:'0.99.555',datum:'2026-12-22',titel:'Tagespuls',kurz:'Beim Zurückscrollen wieder aktuell',punkte:[{t:'Ist die automatische Aktualisierung eingeschaltet, holt die App eine fällige Abfrage nach, sobald du den heutigen Puls wieder siehst. Die Uhrzeit zeigt, wann dein Gerät gemessen hat.'}]},
@@ -34930,7 +34931,7 @@ function s83Detail(id){
     closeOverlay(); kToast('Veranstaltung gelöscht'); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
-function s83Form(i,abfrage=false){
+function s83Form(i,abfrage=false,pushAktiv=true){
   if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler)){
     svModal(`<section class="kb-retry"><h2>Rückmeldungen</h2><p role="status">Bitte lade die Abstimmungen vor dem Bearbeiten vollständig.</p><button class="btn" type="button" id="s83NeuLaden">Neu laden</button></section>`);
     const retry=document.getElementById('s83NeuLaden');
@@ -34938,7 +34939,7 @@ function s83Form(i,abfrage=false){
       retry.disabled=true;retry.textContent='Wird geladen …';
       try{
         await kbLoad(true);
-        if(retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage);
+        if(retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage,pushAktiv);
       }finally{if(retry.isConnected){retry.disabled=false;retry.textContent='Erneut versuchen'}}
     };
     return;
@@ -34978,7 +34979,7 @@ function s83Form(i,abfrage=false){
       <label class="s83-chk kbwide"><input type="checkbox" id="s83R"${st.rsvp ? ' checked' : ''}> Zu- und Absagen abfragen</label>
       <div class="field" id="s83Ff"${st.rsvp ? '' : ' hidden'}><label for="s83Fr">Antworten bis (optional)</label><input id="s83Fr" type="datetime-local" value="${startFrist}">
         ${verschieden?'<small id="s83JeTeam"></small><button type="button" class="btn ghost" id="s83Leeren">Beide Fristen entfernen</button>':''}</div>
-      <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo" checked></label>
+      <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo"${pushAktiv?' checked':''}></label>
       <div id="s83Fehler" class="kbwide" role="alert" tabindex="-1" hidden></div>
       <div class="kbwide" id="s83Sicher" role="status" hidden>Auch bisher stille Einladungen können jetzt verschickt werden. Zum Speichern ohne Nachricht schalte Push aus.</div>
       <div class="btnrow sbact kbwide"><button class="btn" type="submit">${i ? 'Speichern' : 'Anlegen'}</button><button class="btn ghost" type="button" id="s83X">Abbrechen</button></div>
@@ -35102,7 +35103,7 @@ function s83Form(i,abfrage=false){
             if(!alt||!alt.ed||!alt.sicht?.some(s=>s==='team:h1'||s==='team:h2')){
               warn('Öffne den vorhandenen Termin im Kalender oder frage die zuständige Person.');return;
             }
-            s83Form(alt);
+            s83Form(alt,false,$('#s83Push').checked);
           }catch{if(edit.isConnected)warn('Der Termin konnte nicht geladen werden. Bitte öffne ihn im Kalender.');}
         };
         $('#s83Fehler').append(edit);

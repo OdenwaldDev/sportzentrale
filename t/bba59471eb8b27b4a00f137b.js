@@ -335,7 +335,7 @@ function s83Detail(id){
     closeOverlay(); kToast('Veranstaltung gelöscht'); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
-function s83Form(i,abfrage=false){
+function s83Form(i,abfrage=false,pushAktiv=true){
   if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler)){
     svModal(`<section class="kb-retry"><h2>Rückmeldungen</h2><p role="status">Bitte lade die Abstimmungen vor dem Bearbeiten vollständig.</p><button class="btn" type="button" id="s83NeuLaden">Neu laden</button></section>`);
     const retry=document.getElementById('s83NeuLaden');
@@ -343,7 +343,7 @@ function s83Form(i,abfrage=false){
       retry.disabled=true;retry.textContent='Wird geladen …';
       try{
         await kbLoad(true);
-        if(retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage);
+        if(retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage,pushAktiv);
       }finally{if(retry.isConnected){retry.disabled=false;retry.textContent='Erneut versuchen'}}
     };
     return;
@@ -383,7 +383,7 @@ function s83Form(i,abfrage=false){
       <label class="s83-chk kbwide"><input type="checkbox" id="s83R"${st.rsvp ? ' checked' : ''}> Zu- und Absagen abfragen</label>
       <div class="field" id="s83Ff"${st.rsvp ? '' : ' hidden'}><label for="s83Fr">Antworten bis (optional)</label><input id="s83Fr" type="datetime-local" value="${startFrist}">
         ${verschieden?'<small id="s83JeTeam"></small><button type="button" class="btn ghost" id="s83Leeren">Beide Fristen entfernen</button>':''}</div>
-      <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo" checked></label>
+      <label class="s83-push kbwide"><span>Push-Nachrichten senden<small id="s83PushInfo"></small></span><input id="s83Push" type="checkbox" role="switch" aria-label="Push-Nachrichten senden" aria-describedby="s83PushInfo"${pushAktiv?' checked':''}></label>
       <div id="s83Fehler" class="kbwide" role="alert" tabindex="-1" hidden></div>
       <div class="kbwide" id="s83Sicher" role="status" hidden>Auch bisher stille Einladungen können jetzt verschickt werden. Zum Speichern ohne Nachricht schalte Push aus.</div>
       <div class="btnrow sbact kbwide"><button class="btn" type="submit">${i ? 'Speichern' : 'Anlegen'}</button><button class="btn ghost" type="button" id="s83X">Abbrechen</button></div>
@@ -507,7 +507,7 @@ function s83Form(i,abfrage=false){
             if(!alt||!alt.ed||!alt.sicht?.some(s=>s==='team:h1'||s==='team:h2')){
               warn('Öffne den vorhandenen Termin im Kalender oder frage die zuständige Person.');return;
             }
-            s83Form(alt);
+            s83Form(alt,false,$('#s83Push').checked);
           }catch{if(edit.isConnected)warn('Der Termin konnte nicht geladen werden. Bitte öffne ihn im Kalender.');}
         };
         $('#s83Fehler').append(edit);
