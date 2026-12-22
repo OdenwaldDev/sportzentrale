@@ -1,3 +1,7 @@
+    if(getComputedStyle(l).display==='inline')l.classList.add('ap-labi');
+    l.classList.add('ap-lab'); });
+  (root||document).querySelectorAll('input[type=checkbox], input[type=radio]').forEach(cb=>{
+    if(cb.closest('label,td')||cb.id&&document.querySelector(`label[for="${CSS.escape(cb.id)}"]`))return;
     const z=cb.parentElement; if(!z||z.classList.contains('ap-zeile')||z===document.body)return;
     if(z.querySelectorAll('input,select,button,a,textarea').length!==1)return;
     z.classList.add('ap-zeile'); });

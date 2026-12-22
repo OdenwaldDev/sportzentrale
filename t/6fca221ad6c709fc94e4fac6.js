@@ -205,9 +205,18 @@
   samples.className='hz-samples';
   samples.innerHTML='<div><small>Letzter Puls</small><strong>·</strong><time></time></div><div><small>SpO₂</small><strong>·</strong><time></time></div><button type="button" aria-label="Messwerte aktualisieren">↻</button>';
   const retry=samples.lastElementChild;
+  const extraMetrics=os==='android'?[['hrv','HRV (RMSSD)','ms'],['breath','Atemfrequenz','/min']]:[];
+  for(const [key,label] of extraMetrics){
+   const cell=document.createElement('div');
+   cell.hidden=true;cell.dataset.vital=key;
+   cell.innerHTML='<small></small><strong>·</strong><time></time>';
+   cell.firstChild.textContent=label;
+   samples.insertBefore(cell,retry);
+  }
   let generation=0,timer;
   function stopSamples(){
    ++generation;clearTimeout(timer);
+   for(const cell of samples.querySelectorAll('[data-vital]'))cell.hidden=true;
    for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
    retry.disabled=false;
   }
@@ -220,7 +229,7 @@
    async function fetchOne(metric,i){
     let timeout;
     const cell=samples.children[i],stamp=cell.lastElementChild;
-    cell.hidden=false;
+    if(i<2)cell.hidden=false;
     try{
      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
      const data=await Promise.race([
@@ -228,21 +237,26 @@
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
      ]);
      if(!valid())return;
-     const at=i?data?.time:data?.sampleTime,n=i?data?.values?.[0]:data?.sampleBpm;
+     const at=i?data?.time:data?.sampleTime;
+     const n=i?(Array.isArray(data?.values)&&data.values.length===1?data.values[0]:null):data?.sampleBpm;
      const now=Date.now();
      if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
-        (i?n>100:!Number.isInteger(n)||n>300)){stamp.textContent='Keine Messung';return}
-     cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+(i?' %':' bpm');
+        (i===1&&n>100)||(i===0&&(!Number.isInteger(n)||n>300))){stamp.textContent='Keine Messung';return}
+     const unit=i<2?(i?' %':' bpm'):' '+extraMetrics[i-2][2];
+     cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+unit;
+     cell.hidden=false;
      onReading?.();
      stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
     }catch(error){
      if(!valid())return;
      if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}
+     if(i>=2)return;
      if(i&&os==='ios'&&error?.message==='Unavailable'){cell.hidden=true;return}
      stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
     }finally{clearTimeout(timeout)}
    }
-   await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1)]);
+   await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),
+    ...extraMetrics.map(([key],i)=>fetchOne(key,i+2))]);
    if(!valid())return;
    retry.disabled=false;
    if(!ownTimer)return;
