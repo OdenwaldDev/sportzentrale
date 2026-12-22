@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.675', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.676', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.676',v:'0.99.676',datum:'2026-12-22',titel:'Orga',kurz:'Wenn du zur App zurückkehrst, aktualisiert sich der Zähler für ungelesene Nachrichten.',punkte:[{r:'alle',t:'Bei einer unterbrochenen Verbindung lädt die App deine Bereiche automatisch nach.'}]},
   {id:'0.99.675',v:'0.99.675',datum:'2026-12-22',titel:'Partner · Zeitstrahl',kurz:'Die Standardansicht zeigt wieder alle Linien und schließt die Firmendetails.',punkte:[{r:'admin',t:'Eine Spende allein entfernt bestehende Bandenpartner nicht mehr aus dem Club-Vergleich.'}]},
   {id:'0.99.674',v:'0.99.674',datum:'2026-12-22',titel:'696 Run Club',kurz:'Die Goldtabelle braucht weniger Rechenschritte.',punkte:[{r:'alle',t:'Bei gleichem Goldstand entscheiden weiterhin die bestätigten Laufmeter.'}]},
   {id:'0.99.673',v:'0.99.673',datum:'2026-12-22',titel:'Partner · Banden im Vergleich',kurz:'Die Partnerübersicht berücksichtigt die Jahresbeiträge aus dem Bandenplan.',punkte:[{r:'admin',t:'Mehrere Flächen einer Firma zählen als ein mögliches Club-Paket. Offene Zuordnungen stehen separat.'}]},
@@ -43174,24 +43175,39 @@ function hzMeineRollen(home,hello,junior){
   for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
  };
  home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){HZ.rollen=null;clear();restoreEntries();return false}
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){HZ.rollen?.abbruch?.abort();HZ.rollen=null;clear();restoreEntries();return false}
  if(HZ.rollen?.uid!==uid||HZ.rollen.role!==SVU.role||HZ.rollen.neu){
   clear();restoreEntries();nav=null;
+  HZ.rollen?.abbruch?.abort();
   const alt=HZ.rollen?.uid===uid&&HZ.rollen.role===SVU.role?HZ.rollen:null;
   const state=HZ.rollen={uid,role:SVU.role,player:!!alt?.player,keys:[],laden:true,versuch:alt?.fehler?alt.versuch+1:1};
-  const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
+  const valid=()=>HZ.rollen===state&&SVU?.id===uid&&SVU.role===state.role&&!window.__svbcOut;
+  const controller=state.abbruch=new AbortController();
+  const stop=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve(null),{once:true}));
+  const timer=setTimeout(()=>controller.abort(),12000);
+  // Bei einem Teilfehler bleibt die Antwort der anderen Abfrage nutzbar.
+  const load=async build=>{
+   if(!valid()||controller.signal.aborted)return null;
+   const query=build();
+   return Promise.race([stop,query.abortSignal?query.abortSignal(controller.signal):query]);
+  };
   Promise.allSettled([
-   Promise.resolve().then(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
-   Promise.resolve().then(()=>SVB.sb.rpc('meine_mannschaft'))
+   load(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
+   load(()=>SVB.sb.rpc('meine_mannschaft'))
   ]).then(([f,m])=>{
-   if(!valid())return;
+   clearTimeout(timer);delete state.abbruch;
+   if(!valid()){if(HZ.rollen===state)HZ.rollen=null;return}
    state.laden=false;state.stand=Date.now();
-   state.fehler=[f,m].some(x=>x.status==='rejected'||!x.value||!!x.value.error);
+   const rollen=f.value?.data;
+   const rollenOk=!f.value?.error&&Array.isArray(rollen)&&rollen.every(r=>typeof r?.bereich==='string');
+   const team=m.value?.data;
+   const teamOk=!m.value?.error&&(team?.ok===false||team?.ok===true&&!!team.ich);
+   state.fehler=!rollenOk||!teamOk;
    if(state.fehler&&state.versuch<=3){
     setTimeout(()=>{if(valid())hzRollenErneut()},[3000,15000,60000][state.versuch-1]);
    }
-   state.keys=f.value?.error?[]:(f.value?.data||[]).map(r=>r.bereich);
-   state.player=!!(!m.value?.error&&m.value?.data?.ok&&m.value.data.ich);
+   state.keys=rollenOk?rollen.filter(r=>['helfer','stellv','leitung'].includes(r.stufe)).map(r=>r.bereich):[];
+   state.player=teamOk&&team.ok===true;
    hzOrdnen();
   });
  }
@@ -43568,8 +43584,19 @@ function hzNeuigkeiten(home,hello){
   });observer.observe(more);
  }
  const timer=setInterval(()=>{if(!valid())state.stop();else state.check()},65000);
- for(const name of ['sv-news-read','online','focus'])window.addEventListener(name,refresh,{signal:abort.signal});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()},{signal:abort.signal});
+ // Eine App-Rueckkehr kann mehrere Browser- und native Signale ausloesen.
+ // Lesebestaetigungen und die Netzrueckkehr bleiben davon unabhaengig.
+ let resumed=-Infinity;
+ function resume(){
+  if(!active()){dirty=true;return}
+  const now=performance.now();
+  if(now-resumed<500)return;
+  resumed=now;refresh();
+ }
+ for(const name of ['sv-news-read','online'])window.addEventListener(name,refresh,{signal:abort.signal});
+ for(const name of ['focus','sv-native-resume'])window.addEventListener(name,resume,{signal:abort.signal});
+ window.addEventListener('sv-app-active',e=>{if(e.detail===true)resume()},{signal:abort.signal});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()},{signal:abort.signal});
  box.ontoggle=()=>{if(box.open)state.check()};
  state.check();
 }
