@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.586', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.587', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19932,6 +19932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.587',v:'0.99.587',datum:'2026-12-22',titel:'Health',kurz:'Messwerte einzeln anzeigen',punkte:[{r:'alle',t:'Dein Puls erscheint auch ohne Schlafdaten oder Ruhepuls. Auf weitere Messwerte musst du dafür nicht warten.'}]},
   {id:'0.99.586',v:'0.99.586',datum:'2026-12-22',titel:'Health',kurz:'Puls mit Messzeit',punkte:[{r:'alle',t:'Unter den Ringen siehst du die letzte verfügbare Pulsmessung. Auf Android erscheint dort auch die Sauerstoffsättigung, sofern freigegeben und übertragen.'}]},
   {id:'0.99.585',v:'0.99.585',datum:'2026-12-22',titel:'Teamtermine',kurz:'Teamrechte erneut prüfen.',punkte:[{r:'team',t:'Bei einer unterbrochenen Prüfung kannst du es direkt im Formular erneut versuchen. Deine Eingaben und die Push-Auswahl bleiben erhalten.'}]},
   {id:'0.99.584',v:'0.99.584',datum:'2026-12-22',titel:'Partner',kurz:'Große Listen vollständig laden.',punkte:[{r:'admin',t:'Auch bei langen Listen lädt die Partnerzentrale Firmen, Verträge, Links, Ausrüstung und Dokumentangaben über mehrere Seiten.'}]},
@@ -41180,9 +41181,74 @@ function hzTagesform(home,uid){
   direct?.stop();
   archive.forget();
   box.retryOnline=null;pendingAuto=null;clearTimeout(refreshTimer);
+  summary.querySelector(':scope > .hz-samples')?.stopSamples?.();
   summary.querySelector('.hz-help-page')?.stopPlot?.();
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();idleConnection();
  };
+ function healthSamples(visible,onReading,ownTimer=true){
+  const samples=document.createElement('section');
+  samples.className='hz-samples';
+  samples.innerHTML='<div><small>Letzter Puls</small><strong>·</strong><time></time></div><div><small>SpO₂</small><strong>·</strong><time></time></div><button type="button" aria-label="Messwerte aktualisieren">↻</button>';
+  const retry=samples.lastElementChild;
+  let generation=0,timer;
+  function stopSamples(){
+   ++generation;clearTimeout(timer);
+   for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
+   retry.disabled=false;
+  }
+  async function getSamples(){
+   stopSamples();
+   const token=generation;
+   const valid=()=>token===generation&&active()&&samples.isConnected&&visible();
+   if(!valid())return;
+   retry.disabled=true;
+   async function fetchOne(metric,i){
+    let timeout;
+    const cell=samples.children[i],stamp=cell.lastElementChild;
+    cell.hidden=false;
+    try{
+     const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
+     const data=await Promise.race([
+      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric),
+      new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
+     ]);
+     if(!valid())return;
+     const at=i?data?.time:data?.sampleTime,n=i?data?.values?.[0]:data?.sampleBpm;
+     const now=Date.now();
+     if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
+        (i?n>100:!Number.isInteger(n)||n>300)){stamp.textContent='Keine Messung';return}
+     cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+(i?' %':' bpm');
+     onReading?.();
+     stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+    }catch(error){
+     if(!valid())return;
+     if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}
+     if(i&&os==='ios'&&error?.message==='Unavailable'){cell.hidden=true;return}
+     stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+    }finally{clearTimeout(timeout)}
+   }
+   await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1)]);
+   if(!valid())return;
+   retry.disabled=false;
+   if(!ownTimer)return;
+   timer=setTimeout(()=>{
+    if(!valid()||!periodic.checked)return;
+    try{if(localStorage.getItem('sv-periodic:'+uid)==='1')getSamples()}catch{}
+   },300000);
+  }
+  retry.onclick=getSamples;
+  return {samples,getSamples,stopSamples};
+ }
+ function samplesWithoutWeek(valid,end){
+  const {samples,getSamples,stopSamples}=healthSamples(
+   ()=>valid()&&Date.now()<end&&summary.contains(samples),
+   ()=>{open.children[1].textContent='Letzte Messung'},
+   !summary.querySelector('[data-await-readings]')
+  );
+  samples.stopSamples=stopSamples;
+  summary.prepend(samples);
+  getSamples();
+ }
  function weekNav(comparisons,when){
   const nav=document.createElement('div'),today=new Date(when);
   nav.className='hz-date';nav.setAttribute('role','group');nav.setAttribute('aria-label','7 Tage bis heute');nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
@@ -41250,57 +41316,10 @@ function hzTagesform(home,uid){
   sheet.className='hz-help-page';sheet.setAttribute('aria-label','Health · Deine Woche');
   sheet.innerHTML='<div class="hz-help-content"><div class="hz-help-head"><button type="button">‹ Zurück</button><strong>Health</strong></div><div class="hz-help-days"></div><h2>Deine Woche</h2><div class="hz-help-trends"></div></div>';
   const content=sheet.firstElementChild,days=content.children[1],trends=content.lastElementChild;
-  const samples=document.createElement('section');
-  samples.className='hz-samples';
-  samples.innerHTML='<div><small>Letzter Puls</small><strong>·</strong><time></time></div><div><small>SpO₂</small><strong>·</strong><time></time></div><button type="button" aria-label="Messwerte aktualisieren">↻</button>';
+  const {samples,getSamples,stopSamples}=healthSamples(()=>sheet.open&&index===6);
   days.after(samples);
   const dock=document.createElement('span');
   dock.hidden=true;
-  const retry=samples.lastElementChild;
-  let generation=0,timer;
-  function stopSamples(){
-   ++generation;clearTimeout(timer);
-   for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
-   retry.disabled=false;
-  }
-  async function getSamples(){
-   stopSamples();
-   const token=generation;
-   const valid=()=>token===generation&&active()&&sheet.open&&sheet.isConnected&&index===6;
-   if(!valid())return;
-   samples.children[1].hidden=os==='ios';
-   retry.disabled=true;
-   let timeout;
-   try{
-    const result=await Promise.race([fwGeraeteLesen(uid,valid,async()=>{
-     const data=[];
-     for(const metric of (os==='ios'?['pulse']:['pulse','oxygen'])){
-      if(!valid())throw Error('Beendet');
-      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
-      try{data.push(await (os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts)))}
-      catch(e){if(e?.code==='HEALTH_ACCOUNT'||e?.code==='HEALTH_ACCESS')throw e;data.push(null)}
-     }
-     return data;
-    },'pulse'),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})]);
-    if(!valid())return;
-    result.forEach((data,i)=>{
-     const at=i?data?.time:data?.sampleTime,n=i?data?.values?.[0]:data?.sampleBpm;
-     const cell=samples.children[i],stamp=cell.lastElementChild,now=Date.now();
-     if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
-        (i?n>100:!Number.isInteger(n)||n>300)){stamp.textContent='Keine Messung';return}
-     cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+(i?' %':' bpm');
-     stamp.textContent=(new Date(at).toDateString()===new Date(now).toDateString()?'':'Gestern ')+new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
-    });
-   }catch{if(valid())for(const el of samples.querySelectorAll('time'))el.textContent='Abruf offen'}
-   finally{
-    clearTimeout(timeout);
-    if(valid()){
-     retry.disabled=false;
-     timer=setTimeout(()=>{if(valid()&&periodic.checked&&localStorage.getItem('sv-periodic:'+uid)==='1')getSamples()},300000);
-    }
-   }
-  }
-  retry.onclick=getSamples;
   const loadWeek=document.createElement('section'),diary=journalButton();
   loadWeek.className='hz-own-load';
   loadWeek.innerHTML='<span>Trainingslast</span><strong></strong><div></div><p></p>';
@@ -41720,6 +41739,7 @@ function hzTagesform(home,uid){
     stamp.textContent='Nicht freigegeben · '+locked.join(', ')+'.'+
      (unavailable.length?' Derzeit nicht abrufbar · '+unavailable.join(', ')+'.':'');
     summary.replaceChildren(stamp,access,hzTrackerHilfe(os));
+    samplesWithoutWeek(valid,end);
     return;
    }
   }
@@ -41752,6 +41772,7 @@ function hzLeereWocheBestaetigt(missing){
     reason.dataset.awaitReadings='';
     scheduleOverview();
    }
+   if(!invalidWeek.length)samplesWithoutWeek(valid,end);
    return;
   }
   if(comparisons.length){
