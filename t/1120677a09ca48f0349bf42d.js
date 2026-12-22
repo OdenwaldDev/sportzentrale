@@ -329,10 +329,37 @@ function s83Detail(id){
   const sh = $('#s83Sh'); if(sh) sh.onclick = () => kbShare(p);
   const st = $('#s83Start'); if(st) st.onclick = () => s83Form(i,true);
   const ed = $('#s83Ed'); if(ed) ed.onclick = () => s83Form(i);
-  const del = $('#s83Del'); if(del) del.onclick = async () => {
-    if(del.dataset.sure !== '1'){ del.dataset.sure = '1'; del.textContent = 'Wirklich löschen? Auch alle Zu- und Absagen'; del.classList.add('sure'); return; }
-    del.disabled = true; const { error } = await SVB.sb.rpc('event_delete', { p_id:i.id }); if(error){ del.disabled = false; return kToast(svFehlerText(error)); }
-    closeOverlay(); kToast('Veranstaltung gelöscht'); await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
+  const del = $('#s83Del');
+  if(!del)return;
+  const actions=del.parentElement;
+  const confirm=document.createElement('section');
+  confirm.className='s83-confirm';confirm.hidden=true;
+  confirm.innerHTML='<strong>Veranstaltung löschen?</strong><p>Auch alle Zu- und Absagen werden gelöscht.</p><div><button type="button" class="btn" id="s83Remove">Endgültig löschen</button><button type="button" class="btn ghost" id="s83Cancel">Abbrechen</button></div><p role="alert"></p>';
+  actions.after(confirm);
+  const cancel=$('#s83Cancel'),remove=$('#s83Remove'),errorText=confirm.querySelector('[role=alert]');
+  del.onclick=()=>{
+    actions.hidden=true;confirm.hidden=false;errorText.textContent='';cancel.focus();
+  };
+  cancel.onclick=()=>{confirm.hidden=true;actions.hidden=false;del.focus()};
+  remove.onclick=async event=>{
+    if(event.detail>1||remove.disabled||!confirm.isConnected||confirm.hidden)return;
+    remove.disabled=cancel.disabled=true;
+    errorText.textContent='';
+    try{
+      const {error}=await SVB.sb.rpc('event_delete',{p_id:i.id});
+      if(error)throw error;
+    }catch(error){
+      if(confirm.isConnected){
+        cancel.disabled=false;remove.disabled=false;
+        errorText.textContent=svFehlerText(error);cancel.focus();
+      }
+      return;
+    }
+    if(confirm.isConnected)closeOverlay();
+    kToast('Veranstaltung gelöscht');
+    await Promise.all([kalLoad(null,null,true),kbLoad(true)]);
+    if(svCurTab()==='training')trRender();
+  };
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
 function s83Form(i,abfrage=false,pushAktiv=true){

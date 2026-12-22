@@ -1,3 +1,12 @@
+  g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, 'rgba(4,17,39,.55)'); g.addColorStop(1, 'rgba(4,17,39,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SG_QUER_W, 380);
+  g = ctx.createLinearGradient(0, 760, 0, SG_QUER_H); g.addColorStop(0, 'rgba(4,17,39,0)'); g.addColorStop(1, 'rgba(4,17,39,.82)'); ctx.fillStyle = g; ctx.fillRect(0, 760, SG_QUER_W, SG_QUER_H - 760);
+  sgT(ctx, `${D.wettbewerb || ''}${D.saison ? ' / Saison ' + D.saison : ''}`.toUpperCase(), 96, 108, { fam:'SGB', w:700, s:30, c:CI.weiss, max:900, k:'querKopf' });
+  const dt = sgDatumTeile(D.datum);
+  sgT(ctx, [D.nr ? D.nr + '. SAISONSPIEL' : '', dt ? dt.lang.toUpperCase() : ''].filter(Boolean).join(' / '), 96, 157, { fam:'SGB', w:600, s:28, c:CI.grau, max:900, k:'querKopf' });
+  let x = 1824;
+  for(const im of [A.wGeg, A.wWir].filter(Boolean)){
+    const b = sgBox(im), h = (b.w * b.iw) / (b.h * b.ih) >= 1.25 ? 104 : 122, w = sgWappenBreite(im, h);
+    x -= w; sgWappenMalen(ctx, im, x, 128, h); x -= 28;
   }
   if(D.wirHeim){ const w = sgTeile(ctx, [['HEIM', CI.weiss], ['SPIEL', CI.blau]], 96, 429, { fam:'Anton', w:400, cap:142 }); if(w > 888) SG.ueber.querTitel = true;
     if(SG.reg._an) SG.reg._an.push({ k:'querTitel', x:96, y:260, w, h:180 }); }
