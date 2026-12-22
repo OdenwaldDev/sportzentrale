@@ -1362,14 +1362,18 @@ const P696Spiel = (() => {
     return sub;
   }
 
-  // 02 Einheit eintragen: Lauf per Screenshot oder anderer Sport
+  // 02 Einheit eintragen: Lauf in der App aufzeichnen (Hauptweg, 0.99.631), Lauf per Screenshot oder anderer Sport
   function eintragen(dlg,d,refresh,msg){
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
     let shot=null,foto=null,shotNr=0,fotoNr=0;
     const bearbeitet=new Set();
     const arten=(w.sportarten||Object.keys(SPORT)).map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
+    // Aufzeichnen führt zum Reiter Laufen; die Aufzeichnung wird dort ohne Nachweis zur Einheit (467, p696_einheit_aus_lauf).
+    const aufzeichnen=!!dlg.querySelector('nav [data-go="tab/lauf"]');
     const sub=blatt(dlg,'Einheit eintragen',
-      '<div class="p696sp-seg" role="radiogroup" aria-label="Art der Einheit"><label><input type="radio" name="weg" value="screenshot" checked><span>Lauf</span></label><label><input type="radio" name="weg" value="sport"><span>Anderer Sport</span></label></div>'+
+      (aufzeichnen?'<div class="p696sp-aufzeichnen" data-aufzeichnen-block><div><b>Lauf in der App aufzeichnen</b><span>Zählt von selbst, ganz ohne Screenshot. Alle sehen nur Strecke und Zeit, nie deine Route.</span></div>'+
+        '<button type="button" class="p696-btn primary" data-aufzeichnen>Lauf aufzeichnen</button></div><p class="p696sp-klein p696sp-oder">ODER NACHTRAGEN</p>':'')+
+      '<div class="p696sp-seg" role="radiogroup" aria-label="Art der Einheit"><label><input type="radio" name="weg" value="screenshot" checked><span>Screenshot</span></label><label><input type="radio" name="weg" value="sport"><span>Anderer Sport</span></label></div>'+
       '<div data-teil="screenshot"><p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p><button type="button" class="p696-btn" hidden data-lesen>Mit Anthropic auslesen</button><p class="p696sp-hinweis" data-auslesen aria-live="polite"></p>'+
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
@@ -1396,6 +1400,14 @@ const P696Spiel = (() => {
         const x=r.id?await api2(d,'einheit',{id:r.id}).catch(()=>null):null;
         if(x)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
       },'Eintragen',refresh);
+    sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{
+      sub.danach=()=>{
+        // Immer zum Reiter Laufen, auch wenn das Blatt aus dem Club geöffnet wurde (dort steht „Loslaufen“)
+        dlg.querySelector('nav [data-go="tab/lauf"]')?.click();
+        let n=0;const fokus=()=>{const st=dlg.querySelector('[data-go="start"]');if(st){st.scrollIntoView({block:'center'});st.focus({preventScroll:true});}else if(++n<20)setTimeout(fokus,50);};fokus();
+      };
+      sub.close();
+    });
     const form=sub.querySelector('form'),haupt=sub.querySelector('.p696sp-haupt');
     form.insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Eintragen geht nur am selben Tag bis 23:59 Uhr.</p>');
     const zeigen=()=>{

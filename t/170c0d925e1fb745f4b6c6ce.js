@@ -412,7 +412,7 @@
       '<div class="p696sp-karte p696sp-reihe"><div><b>Regeln und Chancen</b><br><span>Packs, Gold und Karten</span></div><button type="button" class="p696-btn" data-spiel="regeln">Ansehen</button></div></section>';
     if(tab==='lauf'&&s.teilnahme){
       const heuteListe=(s.meine||[]).filter(e=>e.tag===s.heute);
-      h+='<section class="p696-block p696sp" data-spiel-eintragen><h3>Einheit eintragen</h3><p>Screenshot aus deiner Lauf-App oder anderer Sport ab '+esc(s.werte?.sport_min??30)+' Minuten, jeweils mit Nachweis.</p>'+
+      h+='<section class="p696-block p696sp" data-spiel-eintragen><h3>Einheit eintragen</h3><p>Läufe, die du hier aufzeichnest, zählen von selbst. Mit Uhr oder anderer App gelaufen? Dann trägst du den Lauf mit Screenshot ein, anderen Sport ab '+esc(s.werte?.sport_min??30)+' Minuten mit Foto.</p>'+
         (s.offen?'<button type="button" class="p696-btn" data-spiel="eintragen">Einheit eintragen</button><p class="p696sp-fuss">Eintragen geht nur am selben Tag bis 23:59 Uhr.</p>':'<p class="p696sp-hinweis">Eintragen geht, sobald die Runde läuft.</p>')+
         '<div class="p696sp-zahlen"><div><b>'+esc(s.summen?.einheiten??0)+'</b><span>Einheiten</span></div><div><b>'+km(s.summen?.meter)+'</b><span>km</span></div><div><b>'+esc(s.summen?.minuten??0)+'</b><span>Minuten</span></div></div>'+
         (heuteListe.length?'<p class="p696sp-klein">HEUTE</p><ul class="p696sp-liste">'+heuteListe.map(e=>'<li>'+zeile(e)+' '+marke(e)+'</li>').join('')+'</ul>':'')+'</section>';
