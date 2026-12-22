@@ -1,5 +1,13 @@
 for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(type,n2Aktiv,{capture:true,passive:true});
-function n2Wechsel(){ n2Zeit(); if(document.hidden||!n2Erlaubt())return; const s=n2Seite(); if(s!==N2.cur){ N2.cur=s; n2Ev('v:'+s); } }
+function n2Wechsel(){
+ n2Zeit();
+ if(document.hidden||!n2Erlaubt())return;
+ const s=n2Seite();
+ if(s===N2.cur)return;
+ // Auch Unterbrechungen zwischen zwei Sichtprüfungen trennen.
+ if(N2.cur==='orga')n2Sicht=new WeakMap();
+ N2.cur=s;n2Ev('v:'+s);
+}
 // Grenzen von nutzung_melden. Restwerte bleiben nur im Speicher dieser Einwilligung.
 function n2Paket(quelle,anzahl,maximum){
   const teil={};

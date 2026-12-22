@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.562', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.563', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.563',v:'0.99.563',datum:'2026-12-22',titel:'Orga',kurz:'Die freiwillige Statistik erkennt kurze Bereichswechsel.',punkte:[{t:'Wenn du Orga verlässt, endet die laufende Sichtzeit der Banner.'}]},
   {id:'0.99.562',v:'0.99.562',datum:'2026-12-22',titel:'Partnerangebote',kurz:'Gespräche zu anderen Paketen lassen offene 1896-Angebote sichtbar.',punkte:[{t:'Eine Absage für Club 496 bleibt auch nach einem Gespräch über Premium berücksichtigt.'}]},
   {id:'0.99.561',v:'0.99.561',datum:'2026-12-22',titel:'Dein Wochenverlauf',kurz:'Fehlerhafte Einzelwerte blockieren die übrigen Tage nicht mehr.',punkte:[{t:'Health prüft Aktivenergie und Ruhepuls vor dem Abgleich. Tage ohne Messwert bleiben offen.'}]},
   {id:'0.99.560',v:'0.99.560',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Dein Handy selbst testen',punkte:[{t:'Öffne in der installierten App „Mein Konto“ und dann „Mitteilungen auf diesem Gerät“. Dort kannst du die Freigabe prüfen und einen Test nur an dein Handy senden.'}]},
@@ -25373,7 +25374,7 @@ function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
 }
 const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
-const n2Sicht=new WeakMap();
+let n2Sicht=new WeakMap();
 function n2ImVordergrund(){
  return !document.hidden&&document.hasFocus?.()!==false;
 }
@@ -25465,7 +25466,15 @@ document.addEventListener('click',e=>{
  if(e.isTrusted&&e.target.closest?.('button[data-bereich],button[data-kbv]'))setTimeout(n2Wechsel,0);
 },true);
 for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(type,n2Aktiv,{capture:true,passive:true});
-function n2Wechsel(){ n2Zeit(); if(document.hidden||!n2Erlaubt())return; const s=n2Seite(); if(s!==N2.cur){ N2.cur=s; n2Ev('v:'+s); } }
+function n2Wechsel(){
+ n2Zeit();
+ if(document.hidden||!n2Erlaubt())return;
+ const s=n2Seite();
+ if(s===N2.cur)return;
+ // Auch Unterbrechungen zwischen zwei Sichtprüfungen trennen.
+ if(N2.cur==='orga')n2Sicht=new WeakMap();
+ N2.cur=s;n2Ev('v:'+s);
+}
 // Grenzen von nutzung_melden. Restwerte bleiben nur im Speicher dieser Einwilligung.
 function n2Paket(quelle,anzahl,maximum){
   const teil={};

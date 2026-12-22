@@ -501,7 +501,7 @@ function n2Sekunden(start,now){
  return n2Erlaubt()?Math.max(0,Math.min(N2.aktivBis,now)-start)/1000:0;
 }
 const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
-const n2Sicht=new WeakMap();
+let n2Sicht=new WeakMap();
 function n2ImVordergrund(){
  return !document.hidden&&document.hasFocus?.()!==false;
 }
