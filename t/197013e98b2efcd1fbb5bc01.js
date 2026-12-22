@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.556',v:'0.99.556',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Weiter nach einem Verbindungsabbruch',punkte:[{t:'Bleibt eine Antwort aus, kann die freiwillige Statistik beim nächsten Abgleich erneut senden. Beim Kontowechsel wird die laufende Anfrage abgebrochen.'}]},
   {id:'0.99.555',v:'0.99.555',datum:'2026-12-22',titel:'Tagespuls',kurz:'Beim Zurückscrollen wieder aktuell',punkte:[{t:'Ist die automatische Aktualisierung eingeschaltet, holt die App eine fällige Abfrage nach, sobald du den heutigen Puls wieder siehst. Die Uhrzeit zeigt, wann dein Gerät gemessen hat.'}]},
   {id:'0.99.554',v:'0.99.554',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Zuverlässiger bei schwacher Verbindung',punkte:[{t:'Wenn eine Empfangsbestätigung verloren geht, erkennt der Server kürzlich übertragene Pakete beim nächsten Versuch wieder.'}]},
   {id:'0.99.553',v:'0.99.553',datum:'2026-12-22',titel:'Deine Bereiche in Orga',kurz:'Wenn ein Schnellzugriff wegfällt, findest du den Bereich wieder an seinem bisherigen Platz.',punkte:[{t:'Offene Aufgaben bleiben direkt am zugehörigen Eintrag sichtbar.'}]},

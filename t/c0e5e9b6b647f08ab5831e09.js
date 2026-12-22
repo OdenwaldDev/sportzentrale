@@ -491,6 +491,7 @@ function n2Erlaubt(){
  return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
+ for(const packet of Object.values(N2.versand||{}))packet.stop?.();
  N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});

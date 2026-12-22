@@ -20,11 +20,21 @@ async function n2Versand(art,inhalt){
  const age=Date.now()-packet.start;
  if(age<0||age>=900000){delete queue[art];return}
  packet.busy=true;
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer;
  try{
   const {konto_id,paket_id,art,inhalt}=packet;
-  const {error}=await SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
-  if(!error)delete queue[art];
- }catch{}finally{packet.busy=false}
+  const stopped=new Promise(resolve=>{
+   packet.stop=()=>{resolve({error:true});controller?.abort()};
+   timer=setTimeout(packet.stop,30000);
+  });
+  const call=SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
+  const result=await Promise.race([stopped,controller&&call?.abortSignal?call.abortSignal(controller.signal):call]);
+  if(result&&!result.error&&queue[art]===packet)delete queue[art];
+ }catch{}finally{
+  if(timer!==undefined)clearTimeout(timer);
+  packet.stop=null;packet.busy=false;
+ }
 }
 async function n2Melden(){
   const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.555', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.556', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19860,6 +19860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.556',v:'0.99.556',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Weiter nach einem Verbindungsabbruch',punkte:[{t:'Bleibt eine Antwort aus, kann die freiwillige Statistik beim nächsten Abgleich erneut senden. Beim Kontowechsel wird die laufende Anfrage abgebrochen.'}]},
   {id:'0.99.555',v:'0.99.555',datum:'2026-12-22',titel:'Tagespuls',kurz:'Beim Zurückscrollen wieder aktuell',punkte:[{t:'Ist die automatische Aktualisierung eingeschaltet, holt die App eine fällige Abfrage nach, sobald du den heutigen Puls wieder siehst. Die Uhrzeit zeigt, wann dein Gerät gemessen hat.'}]},
   {id:'0.99.554',v:'0.99.554',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Zuverlässiger bei schwacher Verbindung',punkte:[{t:'Wenn eine Empfangsbestätigung verloren geht, erkennt der Server kürzlich übertragene Pakete beim nächsten Versuch wieder.'}]},
   {id:'0.99.553',v:'0.99.553',datum:'2026-12-22',titel:'Deine Bereiche in Orga',kurz:'Wenn ein Schnellzugriff wegfällt, findest du den Bereich wieder an seinem bisherigen Platz.',punkte:[{t:'Offene Aufgaben bleiben direkt am zugehörigen Eintrag sichtbar.'}]},
@@ -25321,6 +25322,7 @@ function n2Erlaubt(){
  return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
+ for(const packet of Object.values(N2.versand||{}))packet.stop?.();
  N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
@@ -25443,11 +25445,21 @@ async function n2Versand(art,inhalt){
  const age=Date.now()-packet.start;
  if(age<0||age>=900000){delete queue[art];return}
  packet.busy=true;
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer;
  try{
   const {konto_id,paket_id,art,inhalt}=packet;
-  const {error}=await SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
-  if(!error)delete queue[art];
- }catch{}finally{packet.busy=false}
+  const stopped=new Promise(resolve=>{
+   packet.stop=()=>{resolve({error:true});controller?.abort()};
+   timer=setTimeout(packet.stop,30000);
+  });
+  const call=SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
+  const result=await Promise.race([stopped,controller&&call?.abortSignal?call.abortSignal(controller.signal):call]);
+  if(result&&!result.error&&queue[art]===packet)delete queue[art];
+ }catch{}finally{
+  if(timer!==undefined)clearTimeout(timer);
+  packet.stop=null;packet.busy=false;
+ }
 }
 async function n2Melden(){
   const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
