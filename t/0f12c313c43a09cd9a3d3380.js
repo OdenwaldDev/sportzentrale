@@ -404,10 +404,18 @@ function hzVerlauf(uid,active,canStart=true){
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
    line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
-   let count=0;
+   let count=0,previousDay;
    function more(){
     const part=archive.tage.slice(count,count+14);
     for(const d of part){
+     const stamp=Date.parse(d.tag+'T00:00:00Z');
+     const missing=(previousDay-stamp)/86400000-1;
+     if(missing>0){
+      const gap=document.createElement('p');
+      gap.textContent=missing===1?'1 Tag ohne Eintrag':missing+' Tage ohne Eintrag';
+      list.append(gap);
+     }
+     previousDay=stamp;
      const day=document.createElement('p');
      const values=[d.schlaf_min!=null?'Schlaf '+Math.floor(d.schlaf_min/60)+' h '+d.schlaf_min%60+' min':'',d.ruhepuls!=null?'Ruhepuls '+d.ruhepuls+' bpm':'',d.aktiv_kcal!=null?d.aktiv_kcal+' Aktiv-kcal':''].filter(Boolean);
      day.textContent=d.tag.split('-').reverse().join('.')+' · '+values.join(' · ');list.append(day);

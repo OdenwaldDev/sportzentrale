@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.545', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.546', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.546',v:'0.99.546',datum:'2026-12-22',titel:'Lücken im Verlauf',kurz:'Du siehst, wie viele Tage zwischen zwei Einträgen fehlen.',punkte:[{t:'Die Datenschutzhinweise erklären den Abruf älterer Tage und die Grenzen des Wochenabgleichs.'}]},
   {id:'0.99.545',v:'0.99.545',datum:'2026-12-22',titel:'Ältere Tageswerte in Health',kurz:'Dein Verlauf reicht jetzt über ein Jahr hinaus.',punkte:[{t:'Unter „Mein Verlauf“ lädst du mit „Ältere Tage“ jeweils 14 weitere Einträge. Bei einer Unterbrechung bleibt die aktuelle Liste stehen.'}]},
   {id:'0.99.544',v:'0.99.544',datum:'2026-12-22',titel:'Partner zum Saisonwechsel',kurz:'Zusagen zählen bis zum letzten Tag der vereinbarten Laufzeit.',punkte:[{t:'Danach bleiben Folgevereinbarungen sichtbar. Für frühere Bandenpartner kann wieder neues Potenzial angezeigt werden.'}]},
   {id:'0.99.543',v:'0.99.543',datum:'2026-12-22',titel:'Passende Update-Hinweise',kurz:'Erinnerungen richten sich nach veröffentlichten Webversionen.',punkte:[{t:'Wenn eines deiner Geräte bereits die aktuelle Webversion gemeldet hat, entfällt die Erinnerung.'}]},
@@ -42273,10 +42274,18 @@ function hzVerlauf(uid,active,canStart=true){
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
    line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
-   let count=0;
+   let count=0,previousDay;
    function more(){
     const part=archive.tage.slice(count,count+14);
     for(const d of part){
+     const stamp=Date.parse(d.tag+'T00:00:00Z');
+     const missing=(previousDay-stamp)/86400000-1;
+     if(missing>0){
+      const gap=document.createElement('p');
+      gap.textContent=missing===1?'1 Tag ohne Eintrag':missing+' Tage ohne Eintrag';
+      list.append(gap);
+     }
+     previousDay=stamp;
      const day=document.createElement('p');
      const values=[d.schlaf_min!=null?'Schlaf '+Math.floor(d.schlaf_min/60)+' h '+d.schlaf_min%60+' min':'',d.ruhepuls!=null?'Ruhepuls '+d.ruhepuls+' bpm':'',d.aktiv_kcal!=null?d.aktiv_kcal+' Aktiv-kcal':''].filter(Boolean);
      day.textContent=d.tag.split('-').reverse().join('.')+' · '+values.join(' · ');list.append(day);

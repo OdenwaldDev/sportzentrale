@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.546',v:'0.99.546',datum:'2026-12-22',titel:'Lücken im Verlauf',kurz:'Du siehst, wie viele Tage zwischen zwei Einträgen fehlen.',punkte:[{t:'Die Datenschutzhinweise erklären den Abruf älterer Tage und die Grenzen des Wochenabgleichs.'}]},
   {id:'0.99.545',v:'0.99.545',datum:'2026-12-22',titel:'Ältere Tageswerte in Health',kurz:'Dein Verlauf reicht jetzt über ein Jahr hinaus.',punkte:[{t:'Unter „Mein Verlauf“ lädst du mit „Ältere Tage“ jeweils 14 weitere Einträge. Bei einer Unterbrechung bleibt die aktuelle Liste stehen.'}]},
   {id:'0.99.544',v:'0.99.544',datum:'2026-12-22',titel:'Partner zum Saisonwechsel',kurz:'Zusagen zählen bis zum letzten Tag der vereinbarten Laufzeit.',punkte:[{t:'Danach bleiben Folgevereinbarungen sichtbar. Für frühere Bandenpartner kann wieder neues Potenzial angezeigt werden.'}]},
   {id:'0.99.543',v:'0.99.543',datum:'2026-12-22',titel:'Passende Update-Hinweise',kurz:'Erinnerungen richten sich nach veröffentlichten Webversionen.',punkte:[{t:'Wenn eines deiner Geräte bereits die aktuelle Webversion gemeldet hat, entfällt die Erinnerung.'}]},
@@ -1086,4 +1087,3 @@ const SV_PATCHES=[
   {id:'0.99.150',v:'0.99.150',datum:'2026-11-24',titel:'Fotos im Partnerflow',kurz:'Beim Durchklicken bleiben die Fotos an ihrem Platz.',punkte:[{ic:'i',t:'Kapitel ansehen',d:'Das nächste Motiv erscheint beim Weiterblättern.',r:'admin'}]},
   {id:'0.99.149',v:'0.99.149',datum:'2026-11-24',titel:'Ruhigere Bildstrecken',kurz:'Die Trainingsmotive im Partnerflow laufen mit fester Bildmitte.',punkte:[{ic:'i',t:'Filmübergang',d:'Der Bildausschnitt bleibt beim Anlaufen des Films stabil.',r:'admin'}]},
   {id:'0.99.148',v:'0.99.148',datum:'2026-11-24',titel:'Bewegte Bilder im Partnerflow',kurz:'Partnergeschichten können jetzt kurze Filme vom Platz zeigen.',punkte:[{ic:'i',t:'Bilder aus dem Vereinsalltag',d:'Die neue Bildstrecke nutzt unsere Trikots und Trainingsanzüge als Vorlage.',r:'admin'}]},
-  {id:'0.99.147',v:'0.99.147',datum:'2026-11-24',titel:'Originalzeichen auf der Bande',kurz:'Partner können ihre Bande mit einem großen, mittigen Logo ansehen.',punkte:[{ic:'i',t:'Nahansicht',d:'Das Originalzeichen nutzt die Höhe der Bande.',r:'admin'}]},
