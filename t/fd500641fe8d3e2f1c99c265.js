@@ -118,7 +118,18 @@ function n2Meine(force){
         epoch=N2.epoch;
         if(!aktuell())return {};
       }
-      const {data,error}=await SVB.sb.rpc('lernen_meine');
+      // Eine hängende Abfrage darf den Schalter nicht dauerhaft sperren.
+      // Auch bei älteren Clients ohne abortSignal zählt nur die erste Antwort.
+      const controller=typeof AbortController==='function'?new AbortController():null;
+      let timer,result;
+      try{
+        const call=SVB.sb.rpc('lernen_meine');
+        const timeout=new Promise(resolve=>{
+          timer=setTimeout(()=>{resolve({error:true});controller?.abort()},12000);
+        });
+        result=await Promise.race([timeout,controller&&call?.abortSignal?call.abortSignal(controller.signal):call]);
+      }finally{if(timer!==undefined)clearTimeout(timer)}
+      const {data,error}=result;
       if(!aktuell())return {};
       if(error||!data)throw Error();
       N2.me=data;

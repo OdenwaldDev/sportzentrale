@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.581', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.582', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.582',v:'0.99.582',datum:'2026-12-22',titel:'Mein Konto',kurz:'Datenschutz bei schwachem Empfang.',punkte:[{t:'Wenn die Einstellung zur freiwilligen Nutzungsstatistik nicht lädt, kannst du den Abruf nach zwölf Sekunden wiederholen.'}]},
   {id:'0.99.581',v:'0.99.581',datum:'2026-12-22',titel:'Health',kurz:'Zwischen den Ringen wechseln.',punkte:[{t:'Tippe auf einen Ring und wische durch die Details. Nach dem ersten Wechsel verschwindet der Wischhinweis auf diesem Gerät.'}]},
   {id:'0.99.580',v:'0.99.580',datum:'2026-12-22',titel:'Laufchallenge · Winterrunde vorbereitet',kurz:'Die Leitung sieht die neue Runde vom 28. Dezember bis 24. Januar vor.',punkte:[{r:'admin',t:'Die Anmeldung bleibt geschlossen, bis die Leitung sie öffnet. In der neuen Runde zählen Kilometer, 5 km und 10 km statt XP und Boxen.'},{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
   {id:'0.99.576',v:'0.99.576',datum:'2026-12-22',titel:'Förderzentrale',kurz:'Ein direkter Einstieg für neue Projekte.',punkte:[{t:'Die Förderzentrale bleibt auch bei heller Geräteeinstellung dunkel. Auf dem Handy haben die fünf Arbeitsschritte mehr Platz.'}]},
@@ -25598,7 +25599,18 @@ function n2Meine(force){
         epoch=N2.epoch;
         if(!aktuell())return {};
       }
-      const {data,error}=await SVB.sb.rpc('lernen_meine');
+      // Eine hängende Abfrage darf den Schalter nicht dauerhaft sperren.
+      // Auch bei älteren Clients ohne abortSignal zählt nur die erste Antwort.
+      const controller=typeof AbortController==='function'?new AbortController():null;
+      let timer,result;
+      try{
+        const call=SVB.sb.rpc('lernen_meine');
+        const timeout=new Promise(resolve=>{
+          timer=setTimeout(()=>{resolve({error:true});controller?.abort()},12000);
+        });
+        result=await Promise.race([timeout,controller&&call?.abortSignal?call.abortSignal(controller.signal):call]);
+      }finally{if(timer!==undefined)clearTimeout(timer)}
+      const {data,error}=result;
       if(!aktuell())return {};
       if(error||!data)throw Error();
       N2.me=data;
