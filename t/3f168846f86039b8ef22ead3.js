@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.685',v:'0.99.685',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du erkennst schneller, welche 5-km-Ziele du schon geschafft hast.',punkte:[{r:'team',t:'Unter Karten siehst du deine Bestzeit und die fehlenden Sekunden zum nächsten Ziel. Bonus-Packs zählen extra, auch wenn dein Tageslimit erreicht ist.'}]},
   {id:'0.99.684',v:'0.99.684',datum:'2026-12-22',titel:'Partner · Vertragsverlauf',kurz:'Im Partnerzeitstrahl siehst du die einzelnen Vertragsschritte mit Datum.',punkte:[{r:'admin',t:'Tippe auf einen Punkt für Zusage, Unterschrift und Gegenzeichnung. Auch bei Teilabschlüssen bleibt der ursprüngliche Zusagetag erhalten.'}]},
   {id:'0.99.683',v:'0.99.683',datum:'2026-12-22',titel:'Health · Vitalwerte',kurz:'Unter Heute siehst du auf Android auch deine Herzfrequenzvariabilität und Atemfrequenz.',punkte:[{r:'team',t:'Die Werte erscheinen mit Messzeit, wenn du sie in Health Connect freigegeben hast und eine Messung aus den letzten 24 Stunden vorliegt.'}]},
   {id:'0.99.682',v:'0.99.682',datum:'2026-12-22',titel:'696 Run Club',kurz:'Der Link zu den Kartendaten bleibt auch im Android-Paket erhalten.',punkte:[{r:'team',t:'Unter der Ortskarte findest du über „Daten“ die Kartengrundlage von OpenStreetMap. Deine eigene Laufstrecke ist darin nicht enthalten.'}]},

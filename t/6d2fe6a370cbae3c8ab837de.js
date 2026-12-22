@@ -1253,11 +1253,11 @@ const P696Spiel = (() => {
   const RANG={bronze:1,silber:2,gold:3,legende:4};
   // Garnfarben aus dem UI-Konzept (AUFTRAG 6), bis echte Patch-Bilder kommen
   const GARN={bronze:'#d9925f',silber:'#c5d6e2',gold:'#e6c15a',legende:'#c4a4ff'};
-  const SONDER={joker:['Joker','Doppeltes Gold aus dem Pack deines Laufs.'],doppelpack:['Doppelpack','Dein nächster Lauf bringt zwei Packs.'],
+  const SONDER={joker:['Joker','Doppeltes Gold aus dem Pack deines Laufs. Der Schatz zählt einfach.'],doppelpack:['Doppelpack','Dein nächster Lauf bringt zwei Packs.'],
     elfmeter:['Elfmeter','Gold oder Legende: Pack doppelt. Sonst keins.'],doppelpass:['Doppelpass','Ein gemeinsamer Lauf zählt für beide doppelt.'],
-    videobeweis:['Videobeweis','Du ziehst ein Pack neu.'],vorlage:['Vorlage','Du verschenkst ein Bronze-Pack.'],schienbeinschoner:['Schienbeinschoner','Wehrt den nächsten Angriff ab.'],
+    videobeweis:['Videobeweis','Du ziehst ein geöffnetes Pack einmal neu. Das neue Ergebnis gilt, auch wenn es schlechter ist. Kein Neuziehen beim Schatz.'],vorlage:['Vorlage','Du verschenkst ein Bronze-Pack.'],schienbeinschoner:['Schienbeinschoner','Wehrt den nächsten Angriff ab.'],
     blutgraetsche:['Blutgrätsche','100 Gold von einem Spieler über dir.'],abwerbung:['Abwerbung','Du holst eine Karte aus einem fremden Squad.'],
-    rotekarte:['Rote Karte','Ein Squad zahlt drei Tage nichts.'],abstauber:['Abstauber','Gleiches Gold wie dein Ziel aus seinem nächsten Pack.']};
+    rotekarte:['Rote Karte','Ein Squad zahlt drei Tage nichts.'],abstauber:['Abstauber','Du bekommst so viel Gold wie dein Ziel aus seinem nächsten Pack. Es behält sein Gold. Der Schatz zählt nicht.']};
   const ANGRIFF=new Set(['blutgraetsche','abwerbung','rotekarte','abstauber']);
   const goldTxt=n=>Number(n||0).toLocaleString('de-DE');
   const prozent=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
@@ -1487,13 +1487,13 @@ const P696Spiel = (() => {
     const st=x.start||{},e=x.einheit||{},bonus=(x.bonus||[])[0];
     if(!['tageslimit','wochenlimit'].includes(x.pack_grund)){if(bonus)packOeffnen(dlg,d,bonus,refresh,msg);return;}
     const wz=st.wochenziel||{};
-    const sub=blatt(dlg,'Eingetragen','<p class="p696sp-gross">Zählt. '+(x.pack_grund==='tageslimit'?'Heute aber kein Pack mehr.':'Diese Woche aber kein Pack mehr.')+'</p>'+
-      '<p>'+(x.pack_grund==='tageslimit'?'Du hast heute schon ein Pack bekommen. Morgen gibt es wieder eins.':'Du hast diese Woche schon '+esc(st.packs_woche_max||5)+' Packs bekommen. Ab Montag gibt es wieder welche.')+'</p>'+
+    const sub=blatt(dlg,'Eingetragen','<p class="p696sp-gross">Zählt. '+(x.pack_grund==='tageslimit'?'Tageslimit erreicht.':'Wochenlimit erreicht.')+'</p>'+
+      '<p>'+(x.pack_grund==='tageslimit'?'Für diesen Tag':'Für diese Woche')+' hast du alle Einheiten-Packs erhalten.</p>'+
       '<div class="p696sp-karte"><span class="p696sp-klein">'+(e.art==='sport'?'DEIN TRAINING':'DEIN LAUF')+'</span><br><b>'+zeile(e)+'</b></div><p class="p696sp-klein">DAS ZÄHLT TROTZDEM</p><ul class="p696sp-zurueck plus">'+
       (e.art==='lauf'?'<li><b>+'+km(e.meter)+' km</b> für Kilometer und Mannschaftsziel</li>':'<li><b>+'+esc(e.minuten)+' Minuten</b> Training</li>')+
       '<li>ein Stempel auf der <b>Stempelkarte</b>: '+esc(st.stempel?.n??0)+' von 16</li>'+
       '<li>eine Einheit für dein <b>Wochenziel</b>'+(wz.erreicht?': geschafft':'')+'</li></ul>'+
-      '<p class="p696sp-hinweis">Dasselbe gilt nach fünf Packs in einer Woche. Bonus-Packs kommen immer dazu.</p>',
+      '<p class="p696sp-hinweis">'+(bonus?'Dein Bonus-Pack wartet auf dich.':'Bonus-Packs zählen extra.')+'</p>',
       bonus?async()=>{sub.danach=()=>packOeffnen(dlg,d,bonus,refresh,msg);}:null,bonus?'Bonus-Pack öffnen':'',refresh);
     if(!bonus)sub.querySelector('form').insertAdjacentHTML('beforeend','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Fertig</button>');
     sub.querySelector('[data-fertig]')?.addEventListener('click',()=>sub.close());
@@ -1583,7 +1583,7 @@ const P696Spiel = (() => {
     const sk=(w.spielerkarte||{});
     blatt(dlg,'Regeln und Chancen','<ol class="p696sp-drei"><li>Trainieren bringt Packs.</li><li>Gewinnen bringt Gold.</li><li>Karten sind zum Ausspielen.</li></ol>'+
       '<h4>Welches Pack für welche Einheit</h4><ul class="p696sp-regeln">'+zeilen.map(([k,t])=>'<li>'+packSvg(k)+'<div><b>'+STUFE[k]+'</b><br><span>'+t+'</span></div></li>').join('')+'</ul>'+
-      '<p class="p696sp-hinweis">Pro Woche zählen '+esc(w.plaetze?.tempo)+' Tempoläufe und '+esc(w.plaetze?.dauer)+' Dauerläufe. Es gibt höchstens '+esc(w.packs_tag)+' Pack pro Tag und '+esc(w.packs_woche)+' pro Woche. Der Dauerlauf braucht einen Schnitt unter '+mm(w.dauer_schnitt)+'. Auf dem Laufband zählt kein Tempo.</p>'+
+      '<p class="p696sp-hinweis">Pro Woche zählen '+esc(w.plaetze?.tempo)+' Tempoläufe und '+esc(w.plaetze?.dauer)+' Dauerläufe. Für Einheiten gibt es bis zu '+esc(w.packs_tag)+' '+(Number(w.packs_tag)===1?'Pack':'Packs')+' pro Tag und '+esc(w.packs_woche)+' pro Woche. Bonus-Packs zählen extra. Weitere Einheiten zählen für Stempel, Wochenziel, Wertungen und Duell. Der Dauerlauf braucht einen Schnitt unter '+mm(w.dauer_schnitt)+'. Auf dem Laufband zählt kein Tempo.</p>'+
       '<h4>So viel Gold steckt im Pack</h4><table class="p696sp-tab"><thead><tr><th>Chance</th>'+ch.map(c=>'<th>'+prozent(c)+'</th>').join('')+'</tr></thead><tbody>'+
       ['bronze','silber','gold','legende'].map(k=>'<tr><th>'+STUFE[k]+'</th>'+(w.pack_gold?.[k]||[]).map(g=>'<td>'+goldTxt(g)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
       '<div class="p696sp-karte"><b>Der Schatz: '+goldTxt(w.schatz_gold)+' Gold</b><br><span>'+prozent(w.schatz_chance)+' Chance in jedem Pack, auch im Bronze-Pack.</span></div>'+
@@ -1597,7 +1597,7 @@ const P696Spiel = (() => {
       '<div class="p696sp-karte"><b>Gemeinsam laufen</b><br><span>Zu zweit oder zu dritt ein '+esc(STUFE[w.gemeinsam_stufe]||'')+'-Pack, ab '+esc(w.lager_ab)+' das Trainingslager mit einem '+esc(STUFE[w.lager_stufe]||'')+'-Pack für jeden, einmal pro Woche.</span></div>'+
       '<div class="p696sp-karte"><b>Foto-Aufgabe</b><br><span>Jede Woche ein Ort oder Motiv. Wer ein Foto hochlädt, bekommt ein '+esc(STUFE[w.aufgabe_stufe]||'')+'-Pack.</span></div>'+
       '<div class="p696sp-karte"><b>Mannschaftsziel</b><br><span>Schafft ihr zusammen das Ziel der Runde, bekommt jeder ein '+esc(STUFE[w.ziel_stufe]||'')+'-Pack.</span></div>'+
-      '<h4>Alle Sonderkarten</h4><ul class="p696sp-regeln sonder">'+(w.sonderkarten||[]).map(([k,c])=>'<li><span class="p696sp-klein">'+prozent(c)+(ANGRIFF.has(k)?' · ANGRIFF':k==='schienbeinschoner'?' · SCHUTZ':'')+'</span><b>'+esc((SONDER[k]||[k])[0])+'</b><span>'+esc((SONDER[k]||[0,''])[1])+'</span></li>').join('')+'</ul>'+
+      '<h4>Alle Sonderkarten</h4><p class="p696sp-hinweis">Du sammelst die Karten schon. Ihre Effekte sind noch gesperrt.</p><ul class="p696sp-regeln sonder">'+(w.sonderkarten||[]).map(([k,c])=>'<li><span class="p696sp-klein">'+prozent(c)+(ANGRIFF.has(k)?' · ANGRIFF':k==='schienbeinschoner'?' · SCHUTZ':'')+'</span><b>'+esc((SONDER[k]||[k])[0])+'</b><span>'+esc((SONDER[k]||[0,''])[1])+'</span></li>').join('')+'</ul>'+
       '<p class="p696sp-hinweis">Die Chancen sind für alle gleich und hängen nicht vom Tabellenplatz ab. Der Inhalt eines Packs steht fest, sobald es entsteht.</p>',null,'',null);
   }
 
