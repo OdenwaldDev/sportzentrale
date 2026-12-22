@@ -831,6 +831,18 @@ function bpBeitragDialog(id, I){ const p = bcPlatz(id); if(!p) return; const akt
   M.querySelector('#bpBwNein').onclick = () => closeOverlay();
   M.querySelector('#bpBwOk').onclick = () => paEinmal(M.querySelector('#bpBwOk'), async () => { const w = M.querySelector('input[name="bpBw"]:checked');
     try{ await bcRpc('bandenplatz_beitrag', { p:{ platz:p.id, beitrag:w ? w.value : '', notiz:M.querySelector('#bpBwNotiz').value } }); closeOverlay(); await bcLaden(true); bcAnsichtZeigen(); kToast('Beitrag für Bande ' + bpNr(p) + ' ist gespeichert.'); }catch(e){ kToast(e.message); } }, 'Speichert …'); }
+// Fehlt das geschützte Feld ganz, kennt diese Ansicht den Verknüpfungsstand nicht.
+function bpZuordnungOffen(p){
+  return bpSicht() && p?.status==='belegt' && Object.hasOwn(p,'sponsor') && p.sponsor===null;
+}
+function bpZuordnungen(P){
+  const offen=P.filter(bpZuordnungOffen).sort((a,b)=>(a.nummer??Infinity)-(b.nummer??Infinity));
+  if(!offen.length)return '';
+  return `<details class="bp-abgleich"><summary>Firmenzuordnung prüfen <b>${offen.length}</b></summary>
+    <p>Diese belegten Plätze haben keine verknüpfte Firma. Vereinsbanner können ohne Zuordnung bleiben.</p>
+    ${offen.map(p=>`<button type="button" data-bpzuordnen="${bpE(p.id)}"><span>Nr. ${bpE(bpNr(p))}</span><strong>${bpE(p.firma||'Ohne Namen')}</strong><span>Prüfen</span></button>`).join('')}
+  </details>`;
+}
 function bpPlanHtml(){
   const d = BC.d, P = d.plaetze || [], z = st => P.filter(p => p.status === st).length, R = bpReihe().slice().sort((a, b) => (a.p.nummer || 999) - (b.p.nummer || 999));
   const K = (d.bereiche || []).map(b => ({ b, k:bpKap(b) })), neuSumme = K.reduce((s, x) => s + (x.k.neu || 0), 0), heute = z('belegt') + z('reserviert');
@@ -838,6 +850,7 @@ function bpPlanHtml(){
   return `<section class="pz-tc-block bp" aria-label="Plan vom Hauptplatz"><div class="pz-tc-bk"><h3>Rund um den Platz</h3><span class="pz-tc-zahl">${z('frei')} frei</span></div>
       <div class="pz-bc-schema bp-plan" id="bpPlan">${bpSvg()}</div>
       <div class="pz-bc-legende"><span><i class="frei"></i>Frei ${z('frei')}</span><span><i class="res"></i>Reserviert ${z('reserviert')}</span><span><i class="bel"></i>Belegt ${z('belegt')}</span>${d.beitrag_sicht && P.some(x => bpBeitrag(x)) ? `<span class="bp-lb"><i class="bnein"></i>Kein Beitrag ${P.filter(x => bpBeitrag(x) === 'nein').length}</span><span class="bp-lb"><i class="bunklar"></i>Unklar ${P.filter(x => bpBeitrag(x) === 'unklar').length}</span>` : ''}</div>
+      ${bpZuordnungen(P)}
       ${bpRundHtml()}
       <div class="bp-leiste" id="bpLeiste" role="listbox" aria-label="Alle Banden der Reihe nach">${R.map(bpKarte).join('')}</div>
       <div class="bp-detail" id="bpDetail" aria-live="polite">${p ? `<p class="bp-wo"><b>Bande ${bpNr(p)}</b> ${bpE(bpWo(p))}</p>${bpFotoHtml(p)}${bcPlatzZeile(p, !!d.admin)}${bpBeitragZeile(p)}${bpLaufzeitZeile(p)}` : '<p class="pz-tc-tipp">Tipp im Plan oder in der Leiste auf eine Bande. Dann siehst du, wo sie hängt, wer daneben hängt und was frei ist.</p>'}</div>

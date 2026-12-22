@@ -36,21 +36,32 @@ function bpLaufzeitZeile(p){ if(!bpSicht() || !p) return ''; const frei = p.stat
     ${T.length ? `<ul>${T.map(t => `<li>${bpE(t)}</li>`).join('')}</ul>` : '<p class="pz-tc-tipp">Niemand vorgemerkt.</p>'}
     <div class="bp-lzk"><b>Notizen</b><button type="button" class="pz-tc-k leise" data-bpnotiz="${p.id}">Notiz schreiben</button></div>
     ${N.length ? `<ol class="bp-nl">${N.map(n => `<li><span>${bpE(n.text)}</span><small>${bpE(bpDatum(n.am))} · ${bpE(n.von)}${n.mein || (BC.d && BC.d.admin) ? ` <button type="button" class="bp-nw" data-bpnweg="${n.id}" aria-label="Notiz löschen">Löschen</button>` : ''}</small></li>`).join('')}</ol>` : '<p class="pz-tc-tipp">Noch keine Notiz. Schreib auf, was besprochen wurde, zum Beispiel wenn ein Partner aufhören will.</p>'}</div>`; }
-function bpLaufzeitDialog(id){ const p = bcPlatz(id); if(!p) return; const frei = p.status === 'frei', F = ((BC.d && BC.d.firmen) || []);
+function bpLaufzeitDialog(id,zuordnen=false){ const p = bcPlatz(id); if(!p||!bpSicht()||(zuordnen&&!bpZuordnungOffen(p))) return;
+  const quelle=BC.d; const frei = p.status === 'frei', F = ((BC.d && BC.d.firmen) || []);
+  if(zuordnen&&!F.length){kToast('Keine Firmen verfügbar. Prüfe die Liste unter „Partner“ → „Firmen“.');return;}
   const wahl = (name, L, akt) => `<div class="bp-bwahl drei" role="radiogroup">${L.map(([k, t]) => `<label><input type="radio" name="${name}" value="${k}"${k === akt ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
-  const M = svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">${frei ? 'Vormerken' : 'Laufzeit'}</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
+  const M = svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">${zuordnen ? 'Firma zuordnen' : frei ? 'Vormerken' : 'Laufzeit'}</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
     ${frei ? '' : `<div class="bp-lzf"><label class="pz-tc-dlgf"><span>Partner seit</span><input type="date" id="bpLzSeit" value="${bpE(p.vertrag_seit || '')}"></label><label class="pz-tc-dlgf"><span>Bezahlt und gebucht bis</span><input type="date" id="bpLzBis" value="${bpE(p.laufzeit_bis || '')}"></label></div>
     <p class="bp-lzt">Verlängert sich der Vertrag von selbst?</p>${wahl('bpLzAv', [['true', 'Ja'], ['false', 'Nein'], ['', 'Weiß nicht']], p.auto_verl === true ? 'true' : p.auto_verl === false ? 'false' : '')}
     <p class="bp-lzt">Will der Partner danach weitermachen?</p>${wahl('bpLzWe', [['ja', 'Ja'], ['nein', 'Nein'], ['', 'Offen']], p.weiter === 'ja' || p.weiter === 'nein' ? p.weiter : '')}
     <div class="bp-lzf"><label class="pz-tc-dlgf"><span>Beitrag netto im Jahr (€)</span><input type="text" inputmode="decimal" id="bpLzBe" maxlength="10" value="${p.betrag != null ? bpE(String(p.betrag).replace('.', ',')) : ''}"></label>
-      <label class="pz-tc-dlgf"><span>Firma in der Partnerliste</span><select id="bpLzSp"><option value="">nicht verbunden</option>${F.map(f => `<option value="${f.id}"${f.id === p.sponsor ? ' selected' : ''}>${bpE(f.firma)}</option>`).join('')}</select></label></div>
+      <label class="pz-tc-dlgf"><span>Firma in der Partnerliste</span><select id="bpLzSp"><option value="">nicht verbunden</option>${F.map(f => `<option value="${bpE(f.id)}"${f.id === p.sponsor ? ' selected' : ''}>${bpE(f.firma)}</option>`).join('')}</select></label></div>
     <label class="bp-lzc"><input type="checkbox" id="bpLzGp"${p.laufzeit_geprueft ? ' checked' : ''}><span>Mit dem Vertrag verglichen, die Laufzeit stimmt</span></label>`}
     <label class="pz-tc-dlgf"><span>${frei ? 'Wer möchte diesen Platz?' : 'Wer möchte den Platz danach?'}</span><input type="text" id="bpLzNf" maxlength="120" value="${bpE(p.nachfolger || '')}" autocomplete="organization"></label>
     <div class="pz-tc-dlgk"><button type="button" class="btn" id="bpLzOk">Speichern</button><button type="button" class="btn ghost" id="bpLzNein">Abbrechen</button></div>`);
+  if(zuordnen){
+    const select=M.querySelector('#bpLzSp');
+    const label=select.closest('label');
+    M.querySelector('.mhead').after(label);
+    select.focus({preventScroll:true});
+    M.scrollTop=0;
+  }
   M.querySelector('#bpLzNein').onclick = () => closeOverlay();
   M.querySelector('#bpLzOk').onclick = () => paEinmal(M.querySelector('#bpLzOk'), async () => { const v = s => { const e = M.querySelector(s); return e ? e.value : ''; }, r = n => { const e = M.querySelector(`input[name="${n}"]:checked`); return e ? e.value : ''; };
+    if(!bpSicht()||BC.d!==quelle||bcPlatz(id)!==p){closeOverlay();kToast('Bitte den Bandenplan neu öffnen.');return;}
+    if(zuordnen&&(!bpZuordnungOffen(p)||!F.some(f=>f.id===v('#bpLzSp')))){kToast('Bitte eine Firma auswählen oder abbrechen.');return;}
     const a = { platz:p.id, nachfolger:v('#bpLzNf') }; if(!frei) Object.assign(a, { vertrag_seit:v('#bpLzSeit'), laufzeit_bis:v('#bpLzBis'), auto_verl:r('bpLzAv'), weiter:r('bpLzWe'), betrag:v('#bpLzBe').trim(), sponsor:v('#bpLzSp'), geprueft:!!(M.querySelector('#bpLzGp') || {}).checked });
-    try{ await bcRpc('bandenplatz_laufzeit', { p:a }); closeOverlay(); await bcLaden(true); bcAnsichtZeigen(); kToast(frei ? 'Vormerkung für Bande ' + bpNr(p) + ' ist gespeichert.' : 'Laufzeit für Bande ' + bpNr(p) + ' ist gespeichert.'); }catch(e){ kToast(e.message); } }, 'Speichert …'); }
+    try{ await bcRpc('bandenplatz_laufzeit', { p:a }); closeOverlay(); await bcLaden(true); bcAnsichtZeigen(); kToast(zuordnen ? 'Firma mit Bande ' + bpNr(p) + ' verknüpft.' : frei ? 'Vormerkung für Bande ' + bpNr(p) + ' ist gespeichert.' : 'Laufzeit für Bande ' + bpNr(p) + ' ist gespeichert.'); }catch(e){ kToast(e.message); } }, 'Speichert …'); }
 function bpNotizDialog(id){ const p = bcPlatz(id); if(!p) return;
   const M = svModal(`<div class="mhead" data-orga-foto="bande"><div><h2 style="margin:0">Notiz</h2><div class="msub">${bpE('Bande ' + bpNr(p) + (p.firma ? ' · ' + bpFirma(p.firma) : ''))}</div></div></div>
     <label class="pz-tc-dlgf"><span>Was wurde besprochen?</span><textarea id="bpNoText" maxlength="500" rows="4"></textarea></label>
@@ -66,6 +77,7 @@ function bpNotizWegDialog(id){
   M.querySelector('#bpNwNein').onclick = () => closeOverlay();
   M.querySelector('#bpNwOk').onclick = () => paEinmal(M.querySelector('#bpNwOk'), async () => { try{ await bcRpc('banden_notiz_weg', { p_id:id }); closeOverlay(); await bcLaden(true); bcAnsichtZeigen(); kToast('Notiz ist gelöscht.'); }catch(e){ kToast(e.message); } }, 'Löscht …'); }
 function bpLaufzeitBinden(I){
+  I.querySelectorAll('[data-bpzuordnen]').forEach(b=>b.onclick=()=>bpLaufzeitDialog(b.dataset.bpzuordnen,true));
   I.querySelectorAll('[data-bplz]').forEach(b => b.onclick = () => bpLaufzeitDialog(b.dataset.bplz));
   I.querySelectorAll('[data-bpnotiz]').forEach(b => b.onclick = () => bpNotizDialog(b.dataset.bpnotiz));
   I.querySelectorAll('[data-bpnweg]').forEach(b => b.onclick = () => bpNotizWegDialog(b.dataset.bpnweg));
