@@ -2438,12 +2438,12 @@ function fwPause(rekord,deadline){
     <div class="fw-ring"><small id="fwPhase" role="status">Pause</small><b id="fwSek" role="timer">${rest}</b></div>
     <div class="fw-naechst"><small>Als Nächstes · Satz ${naechste.satz} von ${d.plan.saetze}</small><b>${fwE(naechste.u.titel)}</b></div>
     <p class="fw-empf" id="fwPh" data-rest="${rest}">Nimm dir die Zeit, die du brauchst.</p>
-    ${fwGurtPanel()}<p class="fw-pausenpuls" data-pausenpuls hidden></p><p class="fw-messwert" ${FW.letzter?.anzahl?'':'hidden'}>${fwMesswert()}</p>${FW.letzter?.diagramm||''}
+    <p class="fw-pausenpuls" data-pausenpuls hidden></p><p class="fw-messwert" ${FW.letzter?.anzahl?'':'hidden'}>${fwMesswert()}</p>${FW.letzter?.diagramm||''}
 
     <div class="fw-check">${title?'<small class="fw-vorher">Gerade erledigt · '+fwE(title)+' · Satz '+Number(previous.nr)+'</small>':''}<div><button type="button" id="fwReserve"  aria-pressed="false">Sauber mit Reserve</button><button type="button" id="fwLocker" aria-pressed="false">Satz war zu schwer</button><button type="button" id="fwStopp">Beschwerden</button></div><p role="status" id="fwFeedback"></p><button type="button" id="fwMerkeLocker" hidden></button></div>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwWeiter">Weiter</button><button type="button" class="btn ghost" id="fwKurzEnde">${fertig?"Paar "+(paar+1)+" geschafft · Zum Abschluss":"Zum Abschluss"}</button><button type="button" class="btn ghost" id="fwMehr" aria-label="Pause um 20 Sekunden verlängern">+20 Sek.</button>
     <button type="button" class="btn ghost" data-plancheck style="display:none" hidden>Letzten Satz mit Plan vergleichen</button>
-    <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div></div>`;
+    <label class="fw-pausenwahl" ${aktiv?'':'hidden'}><input type="checkbox" ${aktiv?'checked':''}>Rest dieser Einheit · +20 Sek. je Pause</label></div>${fwGurtPanel()}</div>`;
   fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h); h.scrollTop=0; clearInterval(FW.t);
   fwPlancheck(h,d,previous);
   const sound=h.querySelector('#fwTon');
