@@ -619,7 +619,7 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const netto=Math.round(preis*100);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
- const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
+ const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>v.art!=='spende'&&['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
  const plan=pzPlanBeitraege(d.bandenplan);
  const konflikt=new Set((d.bandenplan||[]).flatMap(p=>p.konflikt||[]));
  const beendet=new Set((d.bandenplan||[]).filter(p=>p.beendet).map(p=>p.sponsor));
@@ -732,8 +732,16 @@ function pzZeitStart(root,d,S,h){
   layout();
  };
  root.querySelector('[data-standard]').onclick=()=>{
-  for(const b of root.querySelectorAll('[data-linie][aria-pressed=false]'))b.click();
-  root.querySelector('.pzFilter').open=false;
+  selectedSize.disconnect();
+  selected=null;items.group=null;items.replaceChildren();focus.replaceChildren();
+  hide();off.clear();
+  for(const b of root.querySelectorAll('[data-linie]'))b.setAttribute('aria-pressed','true');
+  for(const line of plot.querySelectorAll('g.pzAus'))line.classList.remove('pzAus');
+  const filter=root.querySelector('.pzFilter');
+  for(const panel of filter.querySelectorAll('details[open]'))panel.open=false;
+  filter.open=false;
+  layout();
+  filter.querySelector('summary').focus({preventScroll:true});
  };
  let selected,groups=[];
  const selectedSize=new ResizeObserver(([entry])=>{

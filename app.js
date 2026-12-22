@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.673', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.675', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.675',v:'0.99.675',datum:'2026-12-22',titel:'Partner · Zeitstrahl',kurz:'Die Standardansicht zeigt wieder alle Linien und schließt die Firmendetails.',punkte:[{r:'admin',t:'Eine Spende allein entfernt bestehende Bandenpartner nicht mehr aus dem Club-Vergleich.'}]},
+  {id:'0.99.674',v:'0.99.674',datum:'2026-12-22',titel:'696 Run Club',kurz:'Die Goldtabelle braucht weniger Rechenschritte.',punkte:[{r:'alle',t:'Bei gleichem Goldstand entscheiden weiterhin die bestätigten Laufmeter.'}]},
   {id:'0.99.673',v:'0.99.673',datum:'2026-12-22',titel:'Partner · Banden im Vergleich',kurz:'Die Partnerübersicht berücksichtigt die Jahresbeiträge aus dem Bandenplan.',punkte:[{r:'admin',t:'Mehrere Flächen einer Firma zählen als ein mögliches Club-Paket. Offene Zuordnungen stehen separat.'}]},
   {id:'0.99.671',v:'0.99.671',datum:'2026-12-22',titel:'Run Club · Testrunden',kurz:'Auch für direkte Links gilt die Teilnehmerliste.',punkte:[{r:'admin',t:'Vor dem Versand prüft die App nochmals, wer die Mitteilung erhalten darf.'}]},
   {id:'0.99.670',v:'0.99.670',datum:'2026-12-22',titel:'Laufchallenge · Runden ausblenden',kurz:'Die Leitung kann eine Runde ausblenden und eine Testrunde nur für einzelne Konten anlegen.',punkte:[{r:'admin',t:'Eine ausgeblendete Runde öffnet sich für niemanden mehr von selbst. Admins finden sie weiter in der Auswahl, gelöscht wird nichts.'},{r:'admin',t:'Eine Testrunde sehen nur die Konten, die dafür eingetragen sind. Mitteilungen daraus gehen nur an sie.'}]},
@@ -61538,7 +61540,7 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const netto=Math.round(preis*100);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
- const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
+ const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>v.art!=='spende'&&['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
  const plan=pzPlanBeitraege(d.bandenplan);
  const konflikt=new Set((d.bandenplan||[]).flatMap(p=>p.konflikt||[]));
  const beendet=new Set((d.bandenplan||[]).filter(p=>p.beendet).map(p=>p.sponsor));
@@ -61651,8 +61653,16 @@ function pzZeitStart(root,d,S,h){
   layout();
  };
  root.querySelector('[data-standard]').onclick=()=>{
-  for(const b of root.querySelectorAll('[data-linie][aria-pressed=false]'))b.click();
-  root.querySelector('.pzFilter').open=false;
+  selectedSize.disconnect();
+  selected=null;items.group=null;items.replaceChildren();focus.replaceChildren();
+  hide();off.clear();
+  for(const b of root.querySelectorAll('[data-linie]'))b.setAttribute('aria-pressed','true');
+  for(const line of plot.querySelectorAll('g.pzAus'))line.classList.remove('pzAus');
+  const filter=root.querySelector('.pzFilter');
+  for(const panel of filter.querySelectorAll('details[open]'))panel.open=false;
+  filter.open=false;
+  layout();
+  filter.querySelector('summary').focus({preventScroll:true});
  };
  let selected,groups=[];
  const selectedSize=new ResizeObserver(([entry])=>{
