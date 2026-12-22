@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.573',v:'0.99.573',datum:'2026-12-22',titel:'Helferplan und Mannschaftskasse',kurz:'Im Helferplan erreichst du alle verfügbaren Termine.',punkte:[{t:'Wische durch die Spieltage und tippe auf ein Datum. Am Rechner kannst du mit den Pfeiltasten wechseln.'},{t:'Die Mannschaftskasse zeigt den letzten Abruf und meldet, wenn eine Aktualisierung ausbleibt.'}]},
   {id:'0.99.571',v:'0.99.571',datum:'2026-12-22',titel:'Veranstaltungen sicher bearbeiten',kurz:'Beim Löschen kannst du noch einmal abbrechen.',punkte:[{t:'Die Bestätigung zeigt, dass auch die Rückmeldungen entfallen. Bei einem Verbindungsfehler bleibt die Ansicht geöffnet.'}]},
   {id:'0.99.570',v:'0.99.570',datum:'2026-12-22',titel:'Health und deine Uhr',kurz:'Drei kurze Seiten erklären deine Werte und Freigaben.',punkte:[{r:'alle',t:'Mit einer kompatiblen Bluetooth-Uhr kannst du deinen Puls direkt in Gesundheit sehen. Dein Trainingslevel steigt auch ohne Uhr.'}]},
   {id:'0.99.569',v:'0.99.569',datum:'2026-12-22',titel:'Winterrunde · Vorschau',kurz:'Die Leitung kann eine Korrektur mit Beispieldaten testen.',punkte:[{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
