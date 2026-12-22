@@ -422,10 +422,17 @@ function pzZeitDaten(d,h,jahr=false){
   }
   return [...counts].sort(([a],[b])=>a.localeCompare(b));
  };
+ // Jahrespreis vor der Laufzeit und der Umsatzsteuer auf volle Cent runden.
+ const jahresCent=(betrag,rabatt=false)=>{
+  if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(String(betrag)))return NaN;
+  const [euro,rest='']=String(betrag).split('.');
+  const cent=Number(euro)*100+Number(rest.padEnd(2,'0'));
+  if(!Number.isSafeInteger(cent)||!Number.isSafeInteger(cent*9+5))return NaN;
+  return rabatt?Math.floor((cent*9+5)/10):cent;
+ };
  const passt=(v,z)=>{
-  const p=pakete(v),netto=Number(z.betrag_netto)*(z.planung_rabatt===10?.9:1);
-  return p?.length===1&&p[0][0]===z.stufe&&Number.isFinite(netto)&&Number.isFinite(Number(v.netto_jahr))&&
-   Math.round(Number(v.netto_jahr)*100)===Math.round(netto*100)&&
+  const p=pakete(v),netto=jahresCent(z.betrag_netto,z.planung_rabatt===10);
+  return p?.length===1&&p[0][0]===z.stufe&&netto===jahresCent(v.netto_jahr)&&
    (z.planung_anzahl==null||p[0][1]===z.planung_anzahl)&&
    (z.planung_saisons==null||v.saisons===z.planung_saisons)&&saison(v)===Number(z.saison);
  };
@@ -492,7 +499,7 @@ function pzZeitDaten(d,h,jahr=false){
    if(chosen&&linked&&chosen!==linked)warnings.push((z.firma||'Partner')+' · Es zählt das einzige Angebot mit dem zugesagten Betrag. Bitte die alte Verknüpfung prüfen.');
    if(offers.length&&!chosen){
     for(const a of offers)covered.add(a.id);
-    const soll=Number(z.betrag_netto)*(z.planung_rabatt===10?.9:1),ist=Number(offers[0].netto_jahr);
+    const soll=jahresCent(z.betrag_netto,z.planung_rabatt===10)/100,ist=jahresCent(offers[0].netto_jahr)/100;
     const euro=n=>n.toLocaleString('de-DE',{maximumFractionDigits:0})+' €';
     const grund=offers.length===1&&soll>0&&ist>0&&Number.isFinite(soll+ist)&&Math.round(soll*100)!==Math.round(ist*100)
      ?'Zusage '+euro(soll)+', Angebot '+euro(ist)+' netto pro Jahr. Bitte Preis und Nachlass prüfen.'
@@ -506,7 +513,8 @@ function pzZeitDaten(d,h,jahr=false){
    const estimate=!Number.isInteger(times)||times<1;
    // Nur eine unverbindliche Modellrechnung für offene Premium-Listenpreise.
    const rabatt=estimate&&!same.length&&!v&&z.stufe==='premium'&&Number(z.betrag_netto)>0&&Number(z.betrag_netto)%896===0;
-   const basis=chosen?chosen.netto_jahr:!estimate&&!matches.length&&z.planung_rabatt===10?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):rabatt?(Math.round(Number(z.betrag_netto)*90)/100).toFixed(2):z.betrag_netto;
+   const nachlass=rabatt||(!estimate&&!matches.length&&z.planung_rabatt===10);
+   const basis=chosen?chosen.netto_jahr:nachlass?(jahresCent(z.betrag_netto,true)/100).toFixed(2):z.betrag_netto;
    const n=rows[0].length;
    add(0,{id:'z'+z.id,nurVorschau:estimate,sponsor:z.sponsor,positionen:chosen?.positionen||[{key:z.stufe,menge:z.planung_anzahl||1}],nr:z.kennung||'Zusage',ust_satz:tax,anlass:estimate?'Zusage · Laufzeit offen':'Zusage · '+times+' Saison(en)'+(!matches.length&&z.planung_rabatt===10?' · 10 % Nachlass':''),beginn:chosen?.beginn||(Number.isInteger(+z.saison)&&+z.saison>1900?z.saison+'-07-01':null),
      ende:chosen?.ende||(!estimate&&Number.isInteger(+z.saison)&&+z.saison>1900?(Number(z.saison)+times)+'-06-30':null),dauer:estimate?3:times},z.zugesagt_am,basis);
