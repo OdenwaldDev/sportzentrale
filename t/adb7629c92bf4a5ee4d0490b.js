@@ -398,11 +398,11 @@ function hzVerlauf(uid,active,canStart=true){
    if(!state.token)throw Error();
    line('Speicherung aktiv · Bei jedem Wochenabruf werden abgeschlossene Tage aktualisiert.');
    btn('Widerrufen und löschen',confirmDelete);
-   const archive=await call('lesen',state.token);
+   let archive=await call('lesen',state.token,{});
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
-   line('Bis zu 366 gespeicherte Tage · Fehlende Werte bleiben frei.');
+   line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
    let count=0;
    function more(){
@@ -414,6 +414,20 @@ function hzVerlauf(uid,active,canStart=true){
     }
     count+=part.length;
     if(count<archive.tage.length)btn('Ältere Tage',()=>{body.lastElementChild.remove();more()});
+    else if(archive.mehr===true&&count){
+     const vor=archive.tage[count-1].tag;
+     btn('Ältere Tage',async()=>{
+      const next=body.lastElementChild;
+      if(next.disabled||!valid(id))return;
+      next.disabled=true;next.textContent='Lädt …';
+      try{
+       const page=await call('lesen',state.token,{vor});
+       if(!valid(id))return;
+       if(!Array.isArray(page.tage)||page.tage.some(d=>!(d.tag<vor)))throw Error();
+       next.remove();archive=page;count=0;more();
+      }catch{if(valid(id)){next.disabled=false;next.textContent='Ältere Tage erneut laden'}}
+     });
+    }
    }
    more();
   }catch{if(valid(id)){body.replaceChildren();line('Der aktuelle Stand konnte nicht bestätigt werden.');btn('Erneut prüfen',()=>view());btn('Widerrufen und löschen',confirmDelete)}}

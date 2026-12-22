@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.544', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.545', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.545',v:'0.99.545',datum:'2026-12-22',titel:'Ältere Tageswerte in Health',kurz:'Dein Verlauf reicht jetzt über ein Jahr hinaus.',punkte:[{t:'Unter „Mein Verlauf“ lädst du mit „Ältere Tage“ jeweils 14 weitere Einträge. Bei einer Unterbrechung bleibt die aktuelle Liste stehen.'}]},
   {id:'0.99.544',v:'0.99.544',datum:'2026-12-22',titel:'Partner zum Saisonwechsel',kurz:'Zusagen zählen bis zum letzten Tag der vereinbarten Laufzeit.',punkte:[{t:'Danach bleiben Folgevereinbarungen sichtbar. Für frühere Bandenpartner kann wieder neues Potenzial angezeigt werden.'}]},
   {id:'0.99.543',v:'0.99.543',datum:'2026-12-22',titel:'Passende Update-Hinweise',kurz:'Erinnerungen richten sich nach veröffentlichten Webversionen.',punkte:[{t:'Wenn eines deiner Geräte bereits die aktuelle Webversion gemeldet hat, entfällt die Erinnerung.'}]},
   {id:'0.99.542',v:'0.99.542',datum:'2026-12-22',titel:'Webversionen vergleichen',kurz:'Die Geräteübersicht berücksichtigt auch die letzte Stelle der Webversion.',punkte:[{t:'Nach einer unterbrochenen Verbindung kann die App die Versionsmeldung nachholen.'}]},
@@ -42266,11 +42267,11 @@ function hzVerlauf(uid,active,canStart=true){
    if(!state.token)throw Error();
    line('Speicherung aktiv · Bei jedem Wochenabruf werden abgeschlossene Tage aktualisiert.');
    btn('Widerrufen und löschen',confirmDelete);
-   const archive=await call('lesen',state.token);
+   let archive=await call('lesen',state.token,{});
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
-   line('Bis zu 366 gespeicherte Tage · Fehlende Werte bleiben frei.');
+   line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
    let count=0;
    function more(){
@@ -42282,6 +42283,20 @@ function hzVerlauf(uid,active,canStart=true){
     }
     count+=part.length;
     if(count<archive.tage.length)btn('Ältere Tage',()=>{body.lastElementChild.remove();more()});
+    else if(archive.mehr===true&&count){
+     const vor=archive.tage[count-1].tag;
+     btn('Ältere Tage',async()=>{
+      const next=body.lastElementChild;
+      if(next.disabled||!valid(id))return;
+      next.disabled=true;next.textContent='Lädt …';
+      try{
+       const page=await call('lesen',state.token,{vor});
+       if(!valid(id))return;
+       if(!Array.isArray(page.tage)||page.tage.some(d=>!(d.tag<vor)))throw Error();
+       next.remove();archive=page;count=0;more();
+      }catch{if(valid(id)){next.disabled=false;next.textContent='Ältere Tage erneut laden'}}
+     });
+    }
    }
    more();
   }catch{if(valid(id)){body.replaceChildren();line('Der aktuelle Stand konnte nicht bestätigt werden.');btn('Erneut prüfen',()=>view());btn('Widerrufen und löschen',confirmDelete)}}
