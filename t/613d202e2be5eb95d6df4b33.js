@@ -535,9 +535,10 @@ function svOrderSide(){
 const SVUS={secs:0,last:Date.now(),views:{},started:false};
 function svUseTick(force){ const now=Date.now(); SVUS.secs+=n2Sekunden(SVUS.last,now); SVUS.last=now; }
 async function svUseFlush(){
-  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); const s=Math.min(300,Math.floor(SVUS.secs)), v=Object.fromEntries(Object.entries(SVUS.views).slice(0,40).map(([k,n])=>[k,Math.min(n,200)])); if(s<5&&!Object.keys(v).length)return;
+  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); if(N2.versand?.zeit)return n2Versand('zeit'); const s=Math.min(300,Math.floor(SVUS.secs)), v=Object.fromEntries(Object.entries(SVUS.views).slice(0,40).map(([k,n])=>[k,Math.min(n,200)])); if(s<5&&!Object.keys(v).length)return;
   SVUS.secs-=s;
   for(const [k,n] of Object.entries(v)){SVUS.views[k]-=n;if(!SVUS.views[k])delete SVUS.views[k]}
+  if(globalThis.crypto?.randomUUID&&typeof n2Versand==='function')return n2Versand('zeit',{p_secs:s,p_views:v});
   try{ const {error}=await SVB.sb.rpc('usage_ping',{p_secs:s,p_views:v}); if(error)throw error; }
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }

@@ -478,7 +478,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
    ===================================================================== */
 const N2={e:{},s:{},h:{},cur:null,t0:Date.now(),aus:true,uid:null,aktivBis:0,epoch:0,me:null,meP:null,timer:null,daten:null,tage:30,offen:null,heat:null,sort:'last'};
 const N2_AKTIONEN=/^(eye_v1_speichern|rating_pruefung_neu|kandidat_v1_set|kader_plan_v1_set|bedarf_v1_kriterien|training_save|push_sub|rating_modell_entwurf|rating_modell_aktivieren|funktion_setzen|rating_neu_berechnen|daten_entscheiden|spieler_zusammenfuehren)$|(_save|_set|_speichern|_neu|_anlegen|_teilen|_senden|_erledigen)$/;
-const N2_STILL=/^(nutzung_|lernen_|usage_|app_melden|my_usage)/;
+const N2_STILL=/^(statistik_paket$|nutzung_|lernen_|usage_|app_melden|my_usage)/;
 const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaft',teams:'Mannschaft',veranstaltungen:'Veranstaltungen',sponsoring:'Partner',spielerkonto:'Spielerkonto',studio:'Kommunikation',bildarchiv:'Kommunikation',somainakt:'Kommunikation',sptag:'Spieltag',orga:'Orga',home:'Übersicht',kplan:'Kader',kueber:'Kader',topelf:'Kader',kader:'Kader',elf:'Kader',sxi:'Kader',gespr:'Kader',kaderplan:'Kader',
   sbedarf:'Scouting',skand:'Scouting',entdecken:'Scouting',blick:'Scouting',scout:'Scouting',bedarf:'Scouting',kandidaten:'Scouting',radar:'Scouting',best:'Scouting',cmp:'Scouting',jugend:'Scouting',
   training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
@@ -491,7 +491,7 @@ function n2Erlaubt(){
  return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
- N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();

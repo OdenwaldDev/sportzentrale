@@ -12,8 +12,23 @@ function n2Paket(quelle,anzahl,maximum){
   }
   return teil;
 }
+// Ein offenes Paket je Kanal. Neue Messungen bleiben bis zur Bestätigung separat.
+async function n2Versand(art,inhalt){
+ const queue=N2.versand||(N2.versand={});
+ const packet=queue[art]||(queue[art]={konto_id:N2.uid,paket_id:crypto.randomUUID(),art,inhalt,start:Date.now()});
+ if(packet.busy)return;
+ const age=Date.now()-packet.start;
+ if(age<0||age>=900000){delete queue[art];return}
+ packet.busy=true;
+ try{
+  const {konto_id,paket_id,art,inhalt}=packet;
+  const {error}=await SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
+  if(!error)delete queue[art];
+ }catch{}finally{packet.busy=false}
+}
 async function n2Melden(){
   const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
+  if(N2.versand?.bereich)return n2Versand("bereich");
   const e=n2Paket(N2.e,80,500),s=n2Paket(N2.s,40,3600);
   // ASCII-Schlüssel. Auch Leerzeichen der jsonb-Textdarstellung berücksichtigen.
   let bytes=JSON.stringify({e,s,h:[]}).length+2*(Object.keys(e).length+Object.keys(s).length)+16;
@@ -27,6 +42,7 @@ async function n2Melden(){
     if(h.length===200)break;
   }
   if(!Object.keys(e).length&&!Object.keys(s).length&&!h.length)return;
+  if(globalThis.crypto?.randomUUID)return n2Versand('bereich',{e,s,h});
   try{ if(!SVB||!SVB.sb)throw new Error('offline'); const {error}=await SVB.sb.rpc('nutzung_melden',{p:{e,s,h}}); if(error)throw error; }
   catch(x){ if(epoch!==N2.epoch||!n2Erlaubt())return; Object.entries(e).forEach(([k,n])=>N2.e[k]=(N2.e[k]||0)+n); Object.entries(s).forEach(([k,n])=>N2.s[k]=(N2.s[k]||0)+n);
     for(const [seite,ger,x,y,count] of h){

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.553', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.554', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5611,9 +5611,10 @@ function svOrderSide(){
 const SVUS={secs:0,last:Date.now(),views:{},started:false};
 function svUseTick(force){ const now=Date.now(); SVUS.secs+=n2Sekunden(SVUS.last,now); SVUS.last=now; }
 async function svUseFlush(){
-  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); const s=Math.min(300,Math.floor(SVUS.secs)), v=Object.fromEntries(Object.entries(SVUS.views).slice(0,40).map(([k,n])=>[k,Math.min(n,200)])); if(s<5&&!Object.keys(v).length)return;
+  if(!n2Erlaubt())return;const epoch=N2.epoch;svUseTick(); if(N2.versand?.zeit)return n2Versand('zeit'); const s=Math.min(300,Math.floor(SVUS.secs)), v=Object.fromEntries(Object.entries(SVUS.views).slice(0,40).map(([k,n])=>[k,Math.min(n,200)])); if(s<5&&!Object.keys(v).length)return;
   SVUS.secs-=s;
   for(const [k,n] of Object.entries(v)){SVUS.views[k]-=n;if(!SVUS.views[k])delete SVUS.views[k]}
+  if(globalThis.crypto?.randomUUID&&typeof n2Versand==='function')return n2Versand('zeit',{p_secs:s,p_views:v});
   try{ const {error}=await SVB.sb.rpc('usage_ping',{p_secs:s,p_views:v}); if(error)throw error; }
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
@@ -19859,6 +19860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.554',v:'0.99.554',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Zuverlässiger bei schwacher Verbindung',punkte:[{t:'Wenn eine Empfangsbestätigung verloren geht, erkennt der Server kürzlich übertragene Pakete beim nächsten Versuch wieder.'}]},
   {id:'0.99.553',v:'0.99.553',datum:'2026-12-22',titel:'Deine Bereiche in Orga',kurz:'Wenn ein Schnellzugriff wegfällt, findest du den Bereich wieder an seinem bisherigen Platz.',punkte:[{t:'Offene Aufgaben bleiben direkt am zugehörigen Eintrag sichtbar.'}]},
   {id:'0.99.552',v:'0.99.552',datum:'2026-12-22',titel:'Aktive Zeit im Browser',kurz:'Die freiwillige Nutzungsstatistik pausiert auch beim Wechsel in ein anderes Fenster.',punkte:[{t:'Erst wenn du die App wieder bedienst, zählt die Zeit weiter.'}]},
   {id:'0.99.551',v:'0.99.551',datum:'2026-12-22',titel:'Ein Lauf, eine Einladung',kurz:'Der Run Club erkennt, wenn du für dieselbe Uhrzeit bereits einen Lauf geplant hast.',punkte:[{t:'Auch nach einer längeren Verbindungsstörung wird beim erneuten Speichern kein zweiter Lauf zur gleichen Zeit angelegt.'}]},
@@ -25305,7 +25307,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
    ===================================================================== */
 const N2={e:{},s:{},h:{},cur:null,t0:Date.now(),aus:true,uid:null,aktivBis:0,epoch:0,me:null,meP:null,timer:null,daten:null,tage:30,offen:null,heat:null,sort:'last'};
 const N2_AKTIONEN=/^(eye_v1_speichern|rating_pruefung_neu|kandidat_v1_set|kader_plan_v1_set|bedarf_v1_kriterien|training_save|push_sub|rating_modell_entwurf|rating_modell_aktivieren|funktion_setzen|rating_neu_berechnen|daten_entscheiden|spieler_zusammenfuehren)$|(_save|_set|_speichern|_neu|_anlegen|_teilen|_senden|_erledigen)$/;
-const N2_STILL=/^(nutzung_|lernen_|usage_|app_melden|my_usage)/;
+const N2_STILL=/^(statistik_paket$|nutzung_|lernen_|usage_|app_melden|my_usage)/;
 const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaft',teams:'Mannschaft',veranstaltungen:'Veranstaltungen',sponsoring:'Partner',spielerkonto:'Spielerkonto',studio:'Kommunikation',bildarchiv:'Kommunikation',somainakt:'Kommunikation',sptag:'Spieltag',orga:'Orga',home:'Übersicht',kplan:'Kader',kueber:'Kader',topelf:'Kader',kader:'Kader',elf:'Kader',sxi:'Kader',gespr:'Kader',kaderplan:'Kader',
   sbedarf:'Scouting',skand:'Scouting',entdecken:'Scouting',blick:'Scouting',scout:'Scouting',bedarf:'Scouting',kandidaten:'Scouting',radar:'Scouting',best:'Scouting',cmp:'Scouting',jugend:'Scouting',
   training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
@@ -25318,7 +25320,7 @@ function n2Erlaubt(){
  return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
- N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
@@ -25432,8 +25434,23 @@ function n2Paket(quelle,anzahl,maximum){
   }
   return teil;
 }
+// Ein offenes Paket je Kanal. Neue Messungen bleiben bis zur Bestätigung separat.
+async function n2Versand(art,inhalt){
+ const queue=N2.versand||(N2.versand={});
+ const packet=queue[art]||(queue[art]={konto_id:N2.uid,paket_id:crypto.randomUUID(),art,inhalt,start:Date.now()});
+ if(packet.busy)return;
+ const age=Date.now()-packet.start;
+ if(age<0||age>=900000){delete queue[art];return}
+ packet.busy=true;
+ try{
+  const {konto_id,paket_id,art,inhalt}=packet;
+  const {error}=await SVB.sb.rpc('statistik_paket',{konto_id,paket_id,art,inhalt});
+  if(!error)delete queue[art];
+ }catch{}finally{packet.busy=false}
+}
 async function n2Melden(){
   const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
+  if(N2.versand?.bereich)return n2Versand("bereich");
   const e=n2Paket(N2.e,80,500),s=n2Paket(N2.s,40,3600);
   // ASCII-Schlüssel. Auch Leerzeichen der jsonb-Textdarstellung berücksichtigen.
   let bytes=JSON.stringify({e,s,h:[]}).length+2*(Object.keys(e).length+Object.keys(s).length)+16;
@@ -25447,6 +25464,7 @@ async function n2Melden(){
     if(h.length===200)break;
   }
   if(!Object.keys(e).length&&!Object.keys(s).length&&!h.length)return;
+  if(globalThis.crypto?.randomUUID)return n2Versand('bereich',{e,s,h});
   try{ if(!SVB||!SVB.sb)throw new Error('offline'); const {error}=await SVB.sb.rpc('nutzung_melden',{p:{e,s,h}}); if(error)throw error; }
   catch(x){ if(epoch!==N2.epoch||!n2Erlaubt())return; Object.entries(e).forEach(([k,n])=>N2.e[k]=(N2.e[k]||0)+n); Object.entries(s).forEach(([k,n])=>N2.s[k]=(N2.s[k]||0)+n);
     for(const [seite,ger,x,y,count] of h){
