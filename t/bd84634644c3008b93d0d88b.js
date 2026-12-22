@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.580',v:'0.99.580',datum:'2026-12-22',titel:'Laufchallenge · Winterrunde vorbereitet',kurz:'Die Leitung sieht die neue Runde vom 28. Dezember bis 24. Januar vor.',punkte:[{r:'admin',t:'Die Anmeldung bleibt geschlossen, bis die Leitung sie öffnet. In der neuen Runde zählen Kilometer, 5 km und 10 km statt XP und Boxen.'},{r:'admin',t:'Die laufende Runde bleibt unverändert.'}]},
   {id:'0.99.576',v:'0.99.576',datum:'2026-12-22',titel:'Förderzentrale',kurz:'Ein direkter Einstieg für neue Projekte.',punkte:[{t:'Die Förderzentrale bleibt auch bei heller Geräteeinstellung dunkel. Auf dem Handy haben die fünf Arbeitsschritte mehr Platz.'}]},
   {id:'0.99.575',v:'0.99.575',datum:'2026-12-22',titel:'Kaderplanung',kurz:'Mannschaft und Zeitraum bleiben auf einen Blick sichtbar.',punkte:[{t:'Auf kleinen Bildschirmen stehen die Halbserien in zwei Spalten. Beim Wechsel bleibt der Fokus auf der Auswahl.'}]},
   {id:'0.99.573',v:'0.99.573',datum:'2026-12-22',titel:'Helferplan und Mannschaftskasse',kurz:'Im Helferplan erreichst du alle verfügbaren Termine.',punkte:[{t:'Wische durch die Spieltage und tippe auf ein Datum. Am Rechner kannst du mit den Pfeiltasten wechseln.'},{t:'Die Mannschaftskasse zeigt den letzten Abruf und meldet, wenn eine Aktualisierung ausbleibt.'}]},
