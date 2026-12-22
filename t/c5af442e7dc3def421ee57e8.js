@@ -1240,6 +1240,8 @@ const P696Laufpost = (() => {
    Bildschirme 11 Anmeldung, 30 Vor dem Start, 35 Start an Silvester.
    Stufe 4 (0.99.620): Startpack, Squad mit Sofort-Gold, Wechsel, Aufstieg, Kartenwert, Sonntags-Packs (470).
    Bildschirme 05 Squad, 10 Sonntags-Packs, 14 Spielerkarte, 26 Karte wechseln, 31 Startpack.
+   Stufe 5 (0.99.630): Wochenwertung, Endwertung, Duell, gemeinsamer Lauf, Trainingslager, Foto-Aufgabe, Mannschaftsziel (472).
+   Bildschirme 06 Tabelle mit Woche und Duell, 10 Wochenabschluss, 13 Duell fordern, 29 Foto-Aufgabe, 32 Gemeinsamer Lauf.
    Bildschirme aus docs/696-spielschicht/ui-konzept: 01 Start, 02 Einheit eintragen, 03 Pack öffnen, 04 Verlauf, 06 Tabelle, 08 Schatz,
    12 Spielleitung, 15 Regeln und Chancen, 16 Krank melden, 27 Eintrag melden, 28 Eintrag gestrichen, 33 Tageslimit, Stempel und Schallmauern aus 07. */
 const P696Spiel = (() => {
@@ -1307,7 +1309,11 @@ const P696Spiel = (() => {
     if(s.teilnahme&&s.offen&&w0.tag!==s.heute){tg=await api2(d,'tagesgold').catch(()=>null);if(tg)w0.tag=s.heute;}
     const [verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([api(d,'verlauf').catch(()=>null),s.spielleitung?api(d,'pruefliste').catch(()=>null):null,
       api2(d,'start').catch(()=>null),api2(d,'verlauf',{filter}).catch(()=>null),api2(d,'tabelle').catch(()=>null),s.teilnahme?api2(d,'squad').catch(()=>null):null]);
-    states.set(d,{...s,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,tagesgold:tg});
+    // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
+    const mit=s.teilnahme||s.spielleitung,
+      [duell,aufgabe,abschluss,woche]=await Promise.all([mit?api2(d,'duell').catch(()=>null):null,mit?api2(d,'aufgabe').catch(()=>null):null,
+        s.teilnahme?api2(d,'abschluss').catch(()=>null):null,mit?api2(d,'woche',w0.woche?{woche:w0.woche}:{}).catch(()=>null):null]);
+    states.set(d,{...s,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,tagesgold:tg,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,tabTab:w0.tab||'gold'});
   }
 
   // Bild im Gerät verkleinern (JPEG, lange Seite höchstens 1568 Pixel) und die Originaldatei prüfsummen (doppelte Nachweise)
@@ -1486,8 +1492,9 @@ const P696Spiel = (() => {
       sub.querySelector('[data-zu]').onclick=()=>sub.close();sub.querySelector('.p696sp-haupt')?.focus();};
     const verdient=pk.quelle==='einheit'?'verdient mit '+esc(pk.text||''):pk.quelle==='vorfreude'?'Bis zum Start jeden Tag eins. Ohne Spielerkarten, ohne Schatz.':esc(pk.text||'Bonus-Pack');
     const titel=pk.quelle==='vorfreude'?'Dein Vorfreude-Pack':pk.quelle==='geschenk'?esc(pk.text||'Geschenk-Pack'):pk.quelle==='start'?'Dein Startpack':
-      pk.quelle==='sonntag'?'Bronze-Pack für '+esc(pk.fuer||'dein Squad'):'Dein '+esc(STUFE[pk.stufe])+'-Pack';
-    const unter=pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Bis zu vier zufällige Mitspieler für dein erstes Squad.':
+      pk.quelle==='sonntag'?'Bronze-Pack für '+esc(pk.fuer||'dein Squad'):pk.quelle==='lager'?'Trainingslager':pk.quelle==='gemeinsam'?'Gemeinsam gelaufen':
+      pk.quelle==='aufgabe'?'Foto-Aufgabe geschafft':pk.quelle==='ziel'?'Mannschaftsziel geschafft':'Dein '+esc(STUFE[pk.stufe])+'-Pack';
+    const unter=pk.quelle==='ziel'?esc(String(pk.text||'').replace(/^Mannschaftsziel geschafft\.?\s*/,'')||'Ein Gold-Pack für jeden.'):pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Bis zu vier zufällige Mitspieler für dein erstes Squad.':
       pk.quelle==='sonntag'?'Wochenziel im Squad geschafft':verdient;
     const schritt1=()=>zeig('<p class="p696sp-mitte">'+titel+'<br><span>'+unter+'</span></p>'+packSvg(pk.stufe,true)+
       '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Pack aufreißen</button>');
@@ -1560,6 +1567,11 @@ const P696Spiel = (() => {
         ['bronze','silber','gold','legende'].map(k=>STUFE[k]+' '+goldTxt(w.squad_gold?.[k])).join(', ')+'. Gebucht wird es, sobald du in der Woche selbst trainiert hast oder pausierst. Sonst verfällt es am Sonntag.</span></div>'+
       '<div class="p696sp-karte"><b>Aufstieg</b><br><span>Ziehst du eine Karte noch einmal, steigt sie eine Stufe und zahlt '+esc(w.aufstieg_prozent)+' % mehr, bis Stufe '+(Number(w.aufstieg_max)+1)+'.</span></div>'+
       '<div class="p696sp-karte"><b>Sonntag</b><br><span>Für jede aufgestellte Karte, deren Spieler sein Wochenziel geschafft hat, ein Bronze-Pack. Es zählt dein Squad am Sonntag um 23:59 Uhr. Ein Wechsel pro Tag.</span></div>'+
+      '<h4>Jede Woche</h4><div class="p696sp-karte"><b>Wochenwertung</b><br><span>Vier Listen: Laufkilometer, Trainingsminuten, schnellste 5 km, schnellste 10 km. Die besten '+(w.wertung_gold||[]).length+' jeder Liste bekommen '+(w.wertung_gold||[]).map(goldTxt).join(', ')+' Gold. Am Ende der Runde zählen die schnellsten 5 und 10 km über alle Wochen noch einmal, mit '+esc(w.ende_faktor)+'-fachem Gold.</span></div>'+
+      '<div class="p696sp-karte"><b>Duell</b><br><span>Jeder hat pro Woche ein Duell über Laufkilometer. Ab Woche 2 forderst du am Montag selbst, sonst wird gelost. Sieg '+goldTxt(w.duell?.sieg)+' Gold, Gleichstand je '+goldTxt(w.duell?.gleich)+', Freilos '+goldTxt(w.duell?.freilos)+'. Wer pausiert, gibt sein Duell ab.</span></div>'+
+      '<div class="p696sp-karte"><b>Gemeinsam laufen</b><br><span>Zu zweit oder zu dritt ein '+esc(STUFE[w.gemeinsam_stufe]||'')+'-Pack, ab '+esc(w.lager_ab)+' das Trainingslager mit einem '+esc(STUFE[w.lager_stufe]||'')+'-Pack für jeden, einmal pro Woche.</span></div>'+
+      '<div class="p696sp-karte"><b>Foto-Aufgabe</b><br><span>Jede Woche ein Ort oder Motiv. Wer ein Foto hochlädt, bekommt ein '+esc(STUFE[w.aufgabe_stufe]||'')+'-Pack.</span></div>'+
+      '<div class="p696sp-karte"><b>Mannschaftsziel</b><br><span>Schafft ihr zusammen das Ziel der Runde, bekommt jeder ein '+esc(STUFE[w.ziel_stufe]||'')+'-Pack.</span></div>'+
       '<h4>Alle Sonderkarten</h4><ul class="p696sp-regeln sonder">'+(w.sonderkarten||[]).map(([k,c])=>'<li><span class="p696sp-klein">'+prozent(c)+(ANGRIFF.has(k)?' · ANGRIFF':k==='schienbeinschoner'?' · SCHUTZ':'')+'</span><b>'+esc((SONDER[k]||[k])[0])+'</b><span>'+esc((SONDER[k]||[0,''])[1])+'</span></li>').join('')+'</ul>'+
       '<p class="p696sp-hinweis">Die Chancen sind für alle gleich und hängen nicht vom Tabellenplatz ab. Der Inhalt eines Packs steht fest, sobald es entsteht.</p>',null,'',null);
   }

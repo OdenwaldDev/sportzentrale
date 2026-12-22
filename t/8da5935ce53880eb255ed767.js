@@ -101,37 +101,205 @@
     const erg=[];
     for(const pk of packs){try{erg.push({pk,r:await api2(d,'oeffnen',{id:pk.id})});}catch(err){msg(err.message);break;}}
     const summe=erg.reduce((a,x)=>a+(Number(x.r.gold)||0)+(Number(x.r.schatz_gold)||0),0);
-    const sub=blatt(dlg,'Wochenabschluss','<p class="p696sp-klein">SQUAD-PACKS</p><ul class="p696sp-squadliste">'+erg.map(({pk,r})=>'<li><span>Bronze-Pack für '+esc(pk.fuer||'einen Mitspieler')+
-        (r.sonderkarte?'<br><small>dazu die Sonderkarte '+esc((SONDER[r.sonderkarte]||[r.sonderkarte])[0])+'</small>':'')+(r.schatz_gold>0?'<br><small>mit dem Schatz</small>':'')+'</span><b>+'+goldTxt((Number(r.gold)||0)+(Number(r.schatz_gold)||0))+'</b></li>').join('')+'</ul>'+
-      '<p class="p696sp-plus">+'+goldTxt(summe)+'</p><p class="p696sp-goldwort">GOLD</p>',null,'',refresh);
-    sub.querySelector('form').insertAdjacentHTML('beforeend','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Weiter</button>');
-    sub.querySelector('[data-fertig]').onclick=()=>sub.close();sub.querySelector('[data-zu]').textContent='Schließen';
+    // Stufe 5: Wertung und Duell der Woche stehen im selben Blatt (10 Wochenabschluss)
+    abschlussZeigen(dlg,d,refresh,'<p class="p696sp-klein">SQUAD-PACKS</p><ul class="p696sp-squadliste">'+erg.map(({pk,r})=>'<li><span>Bronze-Pack für '+esc(pk.fuer||'einen Mitspieler')+
+        (r.sonderkarte?'<br><small>dazu die Sonderkarte '+esc((SONDER[r.sonderkarte]||[r.sonderkarte])[0])+'</small>':'')+(r.schatz_gold>0?'<br><small>mit dem Schatz</small>':'')+'</span><b>+'+goldTxt((Number(r.gold)||0)+(Number(r.schatz_gold)||0))+'</b></li>').join('')+'</ul>',summe);
   }
 
-  // 06 Tabelle (Gold). Wochenwertung und Duell kommen mit den Wochenwertungen dazu.
+  // ===== Stufe 5 (472): Wochenwertung, Duell, Wochenabschluss, Foto-Aufgabe, gemeinsamer Lauf =====
+  const LISTEN=[['km','Laufkilometer'],['minuten','Trainingsminuten'],['t5','Schnellste 5 km'],['t10','Schnellste 10 km']];
+  const wertTxt=(l,v)=>v==null?'':l==='km'?km(v)+' km':l==='minuten'?goldTxt(v):dauer(v);
+  const tageBis=(heute,bis)=>Math.max(0,Math.round((new Date(bis+'T12:00:00')-new Date(heute+'T12:00:00'))/864e5));
+  const seitTxt=x=>x==='a'?'gewonnen':x==='b'?'verloren':x==='gleich'?'Gleichstand':x==='freilos'?'Freilos':x==='entfallen'?'entfallen':'';
+  // Aus Sicht der Person: eigene und gegnerische Kilometer, Gold, Ergebnis
+  function duellSicht(x){
+    if(!x)return null;
+    const a=x.ich_a!==false,ich=a?x.a_meter:x.b_meter,er=a?x.b_meter:x.a_meter,gold=a?x.a_gold:x.b_gold,
+      erg=x.ergebnis==='a'?(a?'gewonnen':'verloren'):x.ergebnis==='b'?(a?'verloren':'gewonnen'):x.ergebnis==='gleich'?'Gleichstand':x.ergebnis==='freilos'?'Freilos':
+        x.ergebnis==='entfallen'?(gold>0?'Gegner pausiert, Freilos':'entfallen'):'noch ohne Kilometer';
+    return {gegner:a?x.b:x.a,ich,er,gold,erg,freilos:x.art==='freilos'};
+  }
+  // Duell- und Foto-Aufgaben-Karten auf dem Start (Club)
+  function rundeHtml(d,s){
+    const sp=s.spiel;if(!sp?.teilnahme||sp.vor_start)return '';
+    const du=s.duell,au=s.aufgabe,h=[];
+    if(du&&!sp.vorbei){
+      const m=duellSicht(du.mein),rest=tageBis(du.heute,du.bis);
+      let inhalt;
+      if(m&&m.freilos)inhalt='<b>Freilos</b><br><span>Diese Woche hast du keinen Gegner. Dafür gibt es '+goldTxt(du.gold?.freilos)+' Gold.</span>';
+      else if(m)inhalt='<div class="p696sp-reihe"><b class="p696sp-duellstand">'+km(m.ich)+' : '+km(m.er)+' km</b><span class="p696sp-rechts">gegen '+esc(m.gegner||'einen Ausgetretenen')+'<br>noch '+rest+(rest===1?' Tag':' Tage')+' · '+goldTxt(du.gold?.sieg)+' Gold</span></div>';
+      else if(du.fordern_offen)inhalt='<b>Wen forderst du?</b><br><span>Bis heute 23:59 Uhr kannst du dir einen Gegner aussuchen. Sonst wird dir einer zugelost.</span>'+
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-spiel="fordern">Duell fordern</button>';
+      else if(!du.gelost)inhalt='<b>Am Dienstag geht es los</b><br><span>'+(du.erste_woche?'In Woche 1 wird gelost. ':'')+'Dein Gegner wird dir in der Nacht zum Dienstag zugelost.</span>';
+      else inhalt='<b>Diese Woche kein Duell</b><br><span>Wer am Montag pausiert oder erst später einsteigt, hat in dieser Woche kein Duell.</span>';
+      h.push('<div class="p696sp-karte p696sp-duellkarte" data-duell><p class="p696sp-klein">DEIN DUELL · WOCHE '+esc(du.woche_nr)+'</p>'+inhalt+'</div>');
+    }
+    if(au?.laeuft&&au.aufgabe){
+      const ok=au.mein&&!au.mein.gestrichen;
+      h.push('<div class="p696sp-karte p696sp-reihe" data-aufgabe><div><p class="p696sp-klein">FOTO-AUFGABE · BIS SONNTAG</p><b>'+esc(au.aufgabe.titel)+'</b><br><span>'+
+        (ok?'Geschafft. Danke fürs Foto.':au.mein?.gestrichen?'Die Spielleitung hat dein Foto gestrichen. Du kannst ein neues hochladen.':'Ein Gold-Pack, auch ohne Lauf.')+'</span></div>'+
+        (ok?'<span class="p696sp-marke ok">Geschafft</span>':'<button type="button" class="p696-btn" data-spiel="aufgabe">Foto hochladen</button>')+'</div>');
+    }
+    const lauf=(s.meine||[]).some(e=>e.tag===s.heute&&e.art==='lauf'&&e.status!=='gestrichen'&&e.zaehlt!==false);
+    if(lauf&&sp.offen&&!sp.pause)h.push('<div class="p696sp-karte p696sp-reihe" data-gemeinsam><div><b>Mit anderen gelaufen?</b><br><span>Zu zweit oder zu dritt ein Bronze-Pack, ab vier das Trainingslager.</span></div>'+
+      '<button type="button" class="p696-btn" data-spiel="gemeinsam">Gemeinsamer Lauf</button></div>');
+    const ab=s.abschluss;
+    if(ab&&(ab.summe||ab.duell)&&!localStorage.getItem(abschlussKey(d,ab.woche))&&!(sp.packs_offen||[]).some(p=>p.quelle==='sonntag'))
+      h.push('<div class="p696sp-karte p696sp-geschenk" data-abschluss><p class="p696sp-klein">WOCHENABSCHLUSS · WOCHE '+esc(ab.woche_nr)+'</p><b>'+(ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b>'+
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-spiel="abschluss">Ansehen</button></div>');
+    return h.length?'<section class="p696-block p696sp p696sp-runde" data-spiel-runde>'+h.join('')+'</section>':'';
+  }
+  const abschlussKey=(d,wo)=>'p696sp-abschluss:'+(P696Tracker.owner?.()||'')+':'+d.id+':'+wo;
+  // 10 Wochenabschluss, zweiter Teil: Wertung und Duell der letzten Woche
+  function abschlussZeilen(ab){
+    if(!ab)return {html:'',summe:0};
+    const z=(ab.wertung||[]).map(w=>{const t=(LISTEN.find(x=>x[0]===w.liste)||[0,w.liste])[1],pl=ab.platz?.[w.liste];
+      return '<li><span>'+esc(t)+(pl?': Platz '+esc(pl):'')+'</span><b'+(w.gold<0?' class="minus"':'')+'>'+(w.gold>0?'+':'')+goldTxt(w.gold)+'</b></li>';});
+    const m=duellSicht(ab.duell);
+    if(m)z.push('<li><span>'+(m.freilos?'Freilos im Duell':'Duell gegen '+esc(m.gegner||'einen Ausgetretenen')+'<br><small>'+km(m.ich)+' zu '+km(m.er)+' km, '+esc(m.erg)+'</small>')+'</span><b>'+(ab.duell_gold>0?'+':'')+goldTxt(ab.duell_gold)+'</b></li>');
+    return {html:z.length?'<p class="p696sp-klein">WOCHENWERTUNG UND DUELL</p><ul class="p696sp-squadliste">'+z.join('')+'</ul>':'',summe:Number(ab.summe)||0};
+  }
+  function abschlussZeigen(dlg,d,refresh,vorher,vorherSumme){
+    const s=states.get(d),ab=s?.abschluss,z=abschlussZeilen(ab),summe=(vorherSumme||0)+z.summe;
+    if(ab)localStorage.setItem(abschlussKey(d,ab.woche),'1');
+    const sub=blatt(dlg,'Wochenabschluss',(ab?'<p class="p696sp-klein">WOCHE '+esc(ab.woche_nr)+'</p>':'')+(vorher||'')+z.html+
+      '<p class="p696sp-plus">'+(summe>=0?'+':'')+goldTxt(summe)+'</p><p class="p696sp-goldwort">GOLD</p>'+
+      (s?.duell?.fordern_offen?'<p class="p696sp-mitte"><button type="button" class="p696sp-link" data-fordern2>Duell für Woche '+esc(s.duell.woche_nr)+' fordern</button></p>':''),null,'',refresh);
+    sub.querySelector('form').insertAdjacentHTML('beforeend','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Weiter</button>');
+    sub.querySelector('[data-fertig]').onclick=()=>sub.close();sub.querySelector('[data-zu]').textContent='Schließen';
+    sub.querySelector('[data-fordern2]')?.addEventListener('click',()=>{sub.danach=()=>fordern(dlg,d,refresh,()=>{});sub.close();});
+  }
+  // 13 Duell fordern
+  function fordern(dlg,d,refresh,msg){
+    const du=states.get(d)?.duell;if(!du?.fordern_offen)return;
+    const k=du.kandidaten||[],frei=k.filter(x=>x.darf&&!x.hat_duell),erst=frei.find(x=>x.revanche)||frei[0];
+    const zeile=x=>{const unter=!x.darf?'hat diese Woche kein Duell':x.hat_duell?'hat schon ein Duell':x.revanche?'Revanche: letzte Woche '+km(x.revanche.a_meter)+' zu '+km(x.revanche.b_meter):'';
+      return '<label class="'+(!x.darf||x.hat_duell?'aus':'')+'"><input type="radio" name="gegner" value="'+esc(x.id)+'"'+(x===erst?' checked':'')+(!x.darf||x.hat_duell?' disabled':'')+'><span>'+
+        '<i class="p696sp-wahltext"><b>'+esc(x.name)+'</b>'+(unter?'<small>'+esc(unter)+'</small>':'')+'</i><b class="p696sp-km">'+km(x.meter)+' km</b></span></label>';};
+    const vs=x=>'<div class="p696sp-vs"><div><b>Du</b><span>'+km(du.meter_vorwoche)+' km letzte Woche</span></div><b class="p696sp-vswort">VS</b><div><b data-vsname>'+esc(x?.name||'?')+'</b><span data-vskm>'+(x?km(x.meter)+' km letzte Woche':'')+'</span></div></div>';
+    const sub=blatt(dlg,'Duell fordern','<p class="p696sp-klein">WOCHE '+esc(du.woche_nr)+' · BIS MONTAG, 23:59 UHR</p>'+vs(erst)+
+      '<p>Es zählen die Laufkilometer von Montag bis Sonntag. Der Sieger bekommt '+goldTxt(du.gold?.sieg)+' Gold, der Verlierer verliert nichts.</p><p class="p696sp-klein">WEN FORDERST DU?</p>'+
+      (k.length?'<div class="p696sp-wahl p696sp-duellwahl">'+k.map(zeile).join('')+'</div>':'<p>Gerade ist niemand in deiner Nähe frei.</p>')+
+      '<p class="p696sp-hinweis">Zur Wahl stehen Spieler, die letzte Woche höchstens '+esc(du.gold?.abstand??5)+' Plätze von dir entfernt waren. Ablehnen kann niemand.</p>',
+      frei.length?async f=>{const g=f.get('gegner');if(!g)throw new Error('Bitte einen Gegner wählen.');const r=await api2(d,'fordern',{gegner:g});
+        const n=(k.find(x=>x.id===g)||{}).name;msg('Gefordert. Diese Woche läufst du gegen '+n+'.');states.get(d).duell=r.stand;}:null,
+      erst?esc(erst.name)+' fordern':'',refresh);
+    const form=sub.querySelector('form');
+    form.insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Forderst du niemanden, bekommst du in der Nacht zum Dienstag einen Gegner zugeteilt.</p>');
+    form.addEventListener('change',()=>{const x=k.find(y=>y.id===form.gegner?.value);if(!x)return;form.querySelector('[data-vsname]').textContent=x.name;
+      form.querySelector('[data-vskm]').textContent=km(x.meter)+' km letzte Woche';const hb=sub.querySelector('.p696sp-haupt');if(hb)hb.textContent=x.name+' fordern';});
+  }
+  // 29 Foto-Aufgabe
+  function aufgabeBlatt(dlg,d,refresh,msg){
+    const au=states.get(d)?.aufgabe;if(!au?.aufgabe)return;
+    let foto=null;
+    const sub=blatt(dlg,'Foto-Aufgabe','<div class="p696sp-karte p696sp-aufgabe"><div><p class="p696sp-klein">WOCHE '+esc(au.woche_nr)+' · BIS SONNTAG, 23:59 UHR</p><b class="p696sp-aufgabetitel">'+esc(au.aufgabe.titel)+'</b><br><span>'+
+        esc(au.aufgabe.text||'Mach ein Foto davon.')+' Du musst nicht dafür laufen.</span></div>'+packSvg('gold')+'</div>'+
+      '<label class="p696sp-drop gross"><input type="file" name="foto" accept="image/*"><span data-fotoname>Foto aufnehmen oder hochladen</span></label>'+
+      '<p class="p696sp-hinweis">Alle Teilnehmer sehen das Foto im Verlauf.</p><div class="p696sp-karte p696sp-reihe"><span>Schon geschafft</span><b>'+esc(au.geschafft)+' von '+esc(au.teilnehmer)+'</b></div>',
+      async()=>{if(!foto)throw new Error('Bitte erst ein Foto wählen.');const r=await api2(d,'aufgabe_hochladen',{foto:foto.bild});msg('Hochgeladen.');
+        if(r.pack)sub.danach=()=>packOeffnen(dlg,d,r.pack,refresh,msg);},'Hochladen und Gold-Pack öffnen',refresh);
+    sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Die Aufgabe bringt einmal pro Woche ein Gold-Pack.</p>');
+    sub.querySelector('[data-zu]').textContent='Zurück';
+    const f=sub.querySelector('input[name=foto]');
+    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Foto aufnehmen oder hochladen';sub.querySelector('.p696sp-status').textContent='';}
+      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+  }
+  // 32 Gemeinsamer Lauf
+  async function gemeinsamBlatt(dlg,d,refresh,msg){
+    const g=await api2(d,'gemeinsam_stand');
+    let foto=null;const mein=new Set(g.mein?.mit||[]);
+    const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||(mein.has(b.id)-mein.has(a.id))||String(a.name).localeCompare(b.name,'de'));
+    const vorn=leute.filter((x,i)=>i<5||mein.has(x.id)||x.laeuft_heute);
+    const zeile=x=>'<label><input type="checkbox" name="mit" value="'+esc(x.id)+'"'+(mein.has(x.id)?' checked':'')+'><span><i class="p696sp-wahltext"><b>'+esc(x.name)+'</b>'+(x.laeuft_heute?'':'<small>heute noch kein Lauf eingetragen</small>')+'</i></span></label>';
+    const sub=blatt(dlg,'Gemeinsamer Lauf','<p>Mit wem bist du gelaufen? Jeder trägt seinen Lauf selbst ein, das Foto reicht einmal.</p>'+
+      ((g.abgedeckt||[]).length?'<p class="p696sp-hinweis p696sp-gut">'+esc(g.abgedeckt.join(', '))+' '+(g.abgedeckt.length===1?'hat':'haben')+' dich schon mit Foto eingetragen.</p>':'')+
+      '<div class="p696sp-wahl p696sp-mitliste" data-vorn>'+vorn.map(zeile).join('')+'</div>'+
+      (leute.length>vorn.length?'<div class="p696sp-wahl p696sp-mitliste" data-rest hidden>'+leute.filter(x=>!vorn.includes(x)).map(zeile).join('')+'</div><button type="button" class="p696sp-link" data-alle>Alle '+leute.length+' Mitspieler</button>':'')+
+      '<label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>'+(g.mein?.foto?'Foto ist da · ändern':'Gemeinsames Foto hochladen')+'</span></label>'+
+      '<div class="p696sp-karte p696sp-lager"><div class="p696sp-reihe">'+packSvg('gold')+'<div><b>Zu viert: Trainingslager</b><br><span>Ein Gold-Pack für jeden, einmal pro Woche'+(g.lager_woche?' (diese Woche schon geschafft)':'')+'. Zu zweit oder zu dritt gibt es ein Bronze-Pack.</span></div></div></div>'+
+      '<p class="p696sp-hinweis">Ohne Foto zählt es, wenn einer von euch das Foto hochlädt oder eure Aufzeichnungen dieselbe Strecke zeigen.</p>',
+      async f=>{const mit=f.getAll('mit');if(!mit.length)throw new Error('Bitte mindestens einen Mitläufer wählen.');
+        const r=await api2(d,'gemeinsam',{mit,...(foto?{foto:foto.bild}:{})});
+        const pk=(r.packs||[])[0];msg(pk?'Eingetragen. Dein Bonus-Pack wartet.':'Eingetragen. Das Pack kommt, sobald das Foto da ist oder die Strecke passt.');
+        if(pk)sub.danach=()=>packOeffnen(dlg,d,pk,refresh,msg);},'Übernehmen',refresh);
+    sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Das Bonus-Pack kommt zusätzlich zum Pack für den Lauf.</p>');
+    sub.querySelector('[data-zu]').textContent='Zurück';
+    sub.querySelector('[data-alle]')?.addEventListener('click',e=>{sub.querySelector('[data-rest]').hidden=false;e.target.remove();});
+    const f=sub.querySelector('input[name=foto]');
+    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Gemeinsames Foto hochladen';sub.querySelector('.p696sp-status').textContent='';}
+      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+  }
+  // Foto aus dem Verlauf (Foto-Aufgabe, gemeinsamer Lauf). Die Spielleitung kann es streichen.
+  async function fotoBlatt(dlg,d,ref,titel,refresh,msg){
+    const r=await api2(d,'foto',{ref});const leit=states.get(d)?.spielleitung;
+    const sub=blatt(dlg,'Foto',(r?.foto&&/^data:image\/jpeg;base64,/.test(r.foto)?'<p>'+esc(titel||'')+'</p><img class="p696sp-bild" alt="'+esc(titel||'Foto')+'" src="'+esc(r.foto)+'">':'<p>Das Foto ist nicht mehr gespeichert.</p>')+
+      (leit?'<label>Grund, falls du es streichst<input name="grund" maxlength="300" autocomplete="off"></label><p class="p696sp-hinweis">Streichen nimmt das Bonus-Pack zurück und steht mit Grund im Verlauf.</p>':''),
+      leit?async f=>{const gr=String(f.get('grund')||'').trim();if(gr.length<3)throw new Error('Bitte kurz begründen, warum gestrichen wird.');await api2(d,'foto_streichen',{ref,grund:gr});msg('Gestrichen.');}:null,leit?'Foto streichen':'',refresh);
+    sub.querySelector('[data-zu]').textContent='Schließen';
+    return sub;
+  }
+  // Spielleitung: Foto-Aufgabe festlegen
+  function aufgabeSetzen(dlg,d,refresh,msg){
+    const au=states.get(d)?.aufgabe||{},diese=au.woche,naechste=au.woche?new Date(new Date(au.woche+'T12:00:00').getTime()+7*864e5).toISOString().slice(0,10):null;
+    blatt(dlg,'Foto-Aufgabe festlegen','<div class="p696sp-seg" role="radiogroup" aria-label="Woche"><label><input type="radio" name="woche" value="'+esc(diese)+'"'+(au.aufgabe?'':' checked')+'><span>Diese Woche</span></label>'+
+        '<label><input type="radio" name="woche" value="'+esc(naechste)+'"'+(au.aufgabe?' checked':'')+'><span>Nächste Woche</span></label></div>'+
+      '<label>Ort oder Motiv<input name="titel" maxlength="80" required autocomplete="off" placeholder="Der Kirchturm"></label><label>Kurz erklären (freiwillig)<input name="text" maxlength="300" autocomplete="off" placeholder="Mach ein Foto davon."></label>'+
+      '<p class="p696sp-hinweis">Jeder kann einmal pro Woche ein Foto hochladen und bekommt ein Gold-Pack. Die Aufgabe steht im Verlauf.</p>',
+      async f=>{await api2(d,'aufgabe_setzen',{woche:f.get('woche'),titel:String(f.get('titel')||'').trim(),text:String(f.get('text')||'').trim()});msg('Foto-Aufgabe gespeichert.');},'Speichern',refresh);
+  }
+
+  // 06 Tabelle: Gold, Woche (vier Wochenlisten) und Duell
   function tabelleHtml(d,s){
     const z=s.tabelle?.zeilen||[];if(!z.length)return '';
-    const ich=z.find(x=>x.meins),vor=ich?z.filter(x=>x.platz<ich.platz).sort((a,b)=>b.platz-a.platz)[0]:null;
-    return '<section class="p696-block p696sp" data-spiel-tabelle><h3>Tabelle</h3><p>Gold aus Packs, Schätzen und Tagesgold. Bei Gleichstand stehen mehr Laufkilometer vorn.</p><ol class="p696sp-tabelle">'+
-      z.map(x=>'<li class="'+(x.meins?'ich':'')+(x.platz<=3?' vorn':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol></section>';
+    const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
+    const reiter='<div class="p696sp-seg p696sp-tabreiter" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
+      '<button type="button" role="tab" class="'+(tab===k?'an':'')+'" aria-selected="'+(tab===k)+'" data-spiel="tabtab" data-tab="'+k+'">'+t+'</button>').join('')+'</div>';
+    let inhalt='';
+    if(tab==='gold'){
+      const ich=z.find(x=>x.meins),vor=ich?z.filter(x=>x.platz<ich.platz).sort((a,b)=>b.platz-a.platz)[0]:null;
+      inhalt='<p>Gold aus Packs, Schätzen, Tagesgold, Squad, Wochenwertung und Duell. Bei Gleichstand stehen mehr Laufkilometer vorn.</p><ol class="p696sp-tabelle">'+
+        z.map(x=>'<li class="'+(x.meins?'ich':'')+(x.platz<=3?' vorn':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol>';
+    }else if(tab==='woche'){
+      const l=wo?.listen||{},preise=(wo?.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
+      inhalt='<p class="p696sp-klein">WOCHENWERTUNG · WOCHE '+esc(wo?.woche_nr??'')+(wo?.abgeschlossen?' · ABGESCHLOSSEN':'')+'</p><div class="p696sp-wochenkarten">'+LISTEN.map(([k,t])=>{
+        const li=l[k]||[],eins=li[0],ich=li.find(x=>x.meins);
+        return '<div class="p696sp-karte"><span>'+esc(t)+'</span><b>'+(eins?'1. '+esc(eins.name)+' · '+wertTxt(k,eins.wert):'noch niemand')+'</b><small>'+(ich?'Du: Platz '+esc(ich.platz)+' · '+wertTxt(k,ich.wert):'Du: noch kein Wert')+'</small></div>';}).join('')+'</div>'+
+        '<p class="p696sp-hinweis">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p>'+
+        LISTEN.map(([k,t])=>(l[k]||[]).length?'<details class="p696sp-karte"><summary>'+esc(t)+'</summary><ol class="p696sp-tabelle">'+(l[k]||[]).map(x=>'<li class="'+(x.meins?'ich':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>':esc(x.name))+'</span><b>'+wertTxt(k,x.wert)+(x.gold?' · '+goldTxt(x.gold)+' Gold':'')+'</b></li>').join('')+'</ol></details>':'').join('');
+    }else{
+      const m=duellSicht(du?.mein);
+      inhalt=(m&&!m.freilos?'<div class="p696sp-karte p696sp-duellkarte dunkel"><p class="p696sp-klein">DEIN DUELL</p><div class="p696sp-reihe"><b class="p696sp-duellstand">'+km(m.ich)+' : '+km(m.er)+' km</b><span class="p696sp-rechts">gegen '+esc(m.gegner||'einen Ausgetretenen')+
+          '<br>noch '+tageBis(du.heute,du.bis)+' Tage · '+goldTxt(du.gold?.sieg)+' Gold</span></div></div>':m?'<div class="p696sp-karte"><b>Freilos</b> · '+goldTxt(du.gold?.freilos)+' Gold</div>':
+          du?.fordern_offen?'<div class="p696sp-karte p696sp-reihe"><div><b>Noch kein Duell</b><br><span>Fordern geht bis heute 23:59 Uhr.</span></div><button type="button" class="p696-btn primary" data-spiel="fordern">Fordern</button></div>':'')+
+        '<p class="p696sp-klein">ALLE DUELLE · WOCHE '+esc(du?.woche_nr??'')+'</p>'+((du?.alle||[]).length?'<ul class="p696sp-liste p696sp-duelle">'+du.alle.map(x=>'<li class="'+(x.meins?'ich':'')+'">'+
+          (x.art==='freilos'?'<span>'+esc(x.a)+'</span><b>Freilos</b>':'<span>'+esc(x.a||'ausgetreten')+' <small>gegen</small> '+esc(x.b||'ausgetreten')+(x.art==='gefordert'?' <small>gefordert</small>':'')+'</span><b>'+km(x.a_meter)+' : '+km(x.b_meter)+' km</b>')+'</li>').join('')+'</ul>':
+          '<p>'+(du?.gelost?'Diese Woche gibt es keine Duelle.':'Die Paarungen stehen ab Dienstag fest.')+'</p>')+
+        '<p class="p696sp-hinweis">Jeder hat ein Duell pro Woche über Laufkilometer. Sieger '+goldTxt(du?.gold?.sieg)+' Gold, Gleichstand je '+goldTxt(du?.gold?.gleich)+', Freilos '+goldTxt(du?.gold?.freilos)+'. Wer mitten in der Woche pausiert, gibt sein Duell ab.</p>';
+    }
+    return '<section class="p696-block p696sp" data-spiel-tabelle><h3>Tabelle</h3>'+reiter+inhalt+'</section>';
   }
 
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
   function spielVerlaufHtml(d,s){
     const v=s.spielverlauf?.eintraege||[],f=s.filter||'alle';
-    const daumen=x=>s.teilnahme?'<button type="button" class="p696sp-daumen" data-spiel="daumen" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+daumenSvg+'<span>'+esc(x.daumen||'')+'</span></button>':'';
+    const daumen=x=>s.teilnahme&&x.typ!=='duell'?'<button type="button" class="p696sp-daumen" data-spiel="daumen" data-eintrag="'+esc(x.id)+'" aria-pressed="'+(x.mein_daumen?'true':'false')+'" aria-label="Daumen hoch, '+esc(x.daumen)+'">'+daumenSvg+'<span>'+esc(x.daumen||'')+'</span></button>':'';
     const zeile2=x=>{
       if(x.typ==='einheit')return '<b>'+esc(x.name)+'</b> <span>'+esc(wann(x.am))+'</span><br>'+zeile(x)+(x.art==='lauf'&&x.meter&&x.sekunden?' · Schnitt '+schnitt(x.meter,x.sekunden):'')+' '+marke(x)+
         (x.pack?' <span class="p696sp-marke stufe" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+
         (x.status==='gestrichen'&&x.grund?'<br><span class="p696sp-grund">Grund: '+esc(x.grund)+'</span>':'');
-      if(x.typ==='bonus')return '<b>'+esc(x.name)+'</b> <span>'+esc(wann(x.am))+'</span><br>'+(x.quelle==='mauer'?'Schallmauer geknackt: ':'')+esc(x.text)+' · <span class="p696sp-marke stufe" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>';
+      if(x.typ==='bonus')return '<b>'+esc(x.name)+'</b> <span>'+esc(wann(x.am))+'</span><br>'+(x.quelle==='mauer'?'Schallmauer geknackt: ':x.quelle==='lager'?'Trainingslager: ':x.quelle==='gemeinsam'?'Gemeinsam gelaufen: ':'')+esc(x.text)+' · <span class="p696sp-marke stufe" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>';
+      if(x.typ==='duell'){const m=duellSicht(x),o=x.ergebnis;
+        const zu=x.woche&&heute()>new Date(new Date(x.woche+'T12:00:00').getTime()+6*864e5).toISOString().slice(0,10);
+        return '<span class="p696sp-klein">DUELL · WOCHE AB '+esc(datumLang(x.woche).toUpperCase())+(x.art==='gefordert'?' · GEFORDERT':'')+(zu?'':' · LÄUFT')+'</span><br><b>'+esc(x.a||'ausgetreten')+'</b> '+km(x.a_meter)+' : '+km(x.b_meter)+' <b>'+esc(x.b||'ausgetreten')+'</b>'+
+          (!zu?'':o==='a'||o==='b'?' · '+esc((o==='a'?x.a:x.b)||'')+' gewinnt':o==='gleich'?' · Gleichstand':o==='entfallen'?' · entfallen':'')+(zu&&x.meins&&m?'<br><span class="p696sp-hinweis">Für dich: '+goldTxt(m.gold)+' Gold</span>':'');}
       if(x.typ==='schatz')return '<span class="p696sp-klein p696sp-goldfarbe">SCHATZ GEFUNDEN</span><br><b>'+goldTxt(x.gold)+' Gold</b><br>'+esc(x.name)+', aus einem '+esc(STUFE[x.stufe])+'-Pack · '+esc(wann(x.am));
       if(x.typ==='pause')return '<b>'+esc(x.name)+'</b> pausiert seit '+esc(tagName(x.ab))+(x.bis&&x.bis<String(d.ende).slice(0,10)?', wieder fit ab '+esc(tagName(new Date(new Date(x.bis+'T12:00:00').getTime()+864e5).toISOString().slice(0,10))):'');
       return '<b>Spielleitung</b> <span>'+esc(wann(x.am))+'</span><br>'+esc(x.text)+(x.name?' · '+esc(x.name):'')+(x.grund?'<br><span class="p696sp-grund">'+esc(x.grund)+'</span>':'');
     };
-    const knoepfe=x=>x.typ!=='einheit'?'':(x.bild?'<button type="button" class="p696-btn" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+
+    const knoepfe=x=>x.typ==='bonus'&&x.foto?'<button type="button" class="p696-btn" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':x.typ!=='einheit'?'':(x.bild?'<button type="button" class="p696-btn" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+
       (!x.meins&&x.status!=='gestrichen'&&s.teilnahme?(x.gemeldet?'<span class="p696sp-marke">Gemeldet</span>':'<button type="button" class="p696-btn" data-spiel="melden" data-id="'+esc(x.einheit)+'">Melden</button>'):'');
-    return '<section class="p696-block p696sp" data-spiel-verlauf><h3>Verlauf</h3><p>Jede Einheit mit Strecke, Zeit, Pack und Nachweis, jeder Schatz, jede Pause und jeder Eingriff der Spielleitung. Die gelaufene Route zeigt der Verlauf nie.</p>'+
+    return '<section class="p696-block p696sp" data-spiel-verlauf><h3>Verlauf</h3><p>Jede Einheit mit Strecke, Zeit, Pack und Nachweis, jeder Schatz, jedes Duell, jede Pause und jeder Eingriff der Spielleitung. Die gelaufene Route zeigt der Verlauf nie.</p>'+
       '<div class="p696sp-chips" role="group" aria-label="Filter">'+[['alle','Alle'],['laeufe','Läufe'],['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="p696sp-chip'+(f===k?' an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
       (v.length?'<ul class="p696sp-liste">'+v.map(x=>'<li class="p696sp-eintrag '+esc(x.typ)+(x.status==='gestrichen'?' weg':'')+'"><div>'+zeile2(x)+'</div><div class="p696sp-knoepfe">'+knoepfe(x)+daumen(x)+'</div></li>').join('')+'</ul>':'<p>Noch nichts in dieser Runde.</p>')+'</section>';
   }
@@ -212,7 +380,15 @@
       '<div class="p696sp-zahlen"><div><b>'+(z.angemeldet??0)+'</b><span>angemeldet</span></div><div><b>'+(z.heute_aktiv??0)+'</b><span>heute aktiv</span></div><div class="'+(z.zu_pruefen?'warm':'')+'"><b>'+(z.zu_pruefen??0)+'</b><span>zu prüfen</span></div></div>'+
       '<p class="p696sp-klein">ZU PRÜFEN</p>'+(liste.length?'<ul class="p696sp-liste">'+liste.map(karte).join('')+'</ul><p class="p696sp-hinweis">Streichen rechnet Kilometer, Minuten und die Einheit zurück.</p>':'<p>Gerade ist nichts zu prüfen.</p>')+
       '<p class="p696sp-klein">WERTE</p><div class="p696sp-karte p696sp-reihe"><div><b>Werte der Runde</b><br><span>Anderer Sport ab '+esc(l.werte?.sport_min??s.werte?.sport_min??30)+' Minuten, Tagesgold, Schatz, Pack-Limits</span></div><button type="button" class="p696-btn" data-spiel="werte">Ändern</button></div>'+
-      '<div class="p696sp-karte p696sp-reihe"><div><b>Einheit nachtragen</b><br><span>nur bei App-Ausfall</span></div><button type="button" class="p696-btn" data-spiel="nachtragen">Öffnen</button></div></section>';
+      '<div class="p696sp-karte p696sp-reihe"><div><b>Einheit nachtragen</b><br><span>nur bei App-Ausfall</span></div><button type="button" class="p696-btn" data-spiel="nachtragen">Öffnen</button></div>'+aufgabeLeitHtml(s)+'</section>';
+  }
+  function aufgabeLeitHtml(s){
+    const au=s.aufgabe;if(!au)return '';
+    const f=(au.fotos||[]);
+    return '<p class="p696sp-klein">FOTO-AUFGABE</p><div class="p696sp-karte p696sp-reihe" data-aufgabe-leit><div><b>'+(au.aufgabe?'Diese Woche: '+esc(au.aufgabe.titel):'Diese Woche noch keine Aufgabe')+'</b><br><span>'+
+      (au.naechste?'Nächste Woche: '+esc(au.naechste.titel):'Für nächste Woche noch nichts festgelegt')+'</span></div><button type="button" class="p696-btn" data-spiel="aufgabe-setzen">Festlegen</button></div>'+
+      (f.length?'<ul class="p696sp-liste">'+f.map(x=>'<li class="'+(x.gestrichen?'weg':'')+'"><span>'+esc(x.name)+' · '+esc(wann(x.am))+(x.gestrichen?' · gestrichen':'')+'</span>'+
+        (x.gestrichen?'':'<button type="button" class="p696-btn" data-spiel="foto" data-ref="'+esc(x.ref)+'" data-titel="'+esc(x.name)+'">Ansehen</button>')+'</li>').join('')+'</ul>':'');
   }
   // 28 Eintrag gestrichen: einmal zeigen, bis „Verstanden“
   const gesehenKey=(d,id)=>'p696sp-gestrichen:'+(P696Tracker.owner?.()||'')+':'+id;
@@ -230,7 +406,7 @@
     if(!s||!d?.spiel)return '';
     if(s.anmeldung)return tab==='team'?anmeldungHtml(d,s.anmeldung):'';
     let h='';
-    if(tab==='team'&&s.teilnahme)h+=gestrichenHtml(d,s)+startHtml(d,s)+squadHtml(d,s);
+    if(tab==='team'&&s.teilnahme)h+=gestrichenHtml(d,s)+startHtml(d,s)+rundeHtml(d,s)+squadHtml(d,s);
     if(tab==='tabelle')h+=tabelleHtml(d,s);
     if(tab==='profil'&&s.teilnahme&&s.spiel?.teilnahme)h+='<section class="p696-block p696sp" data-spiel-profil><h3>Spielrunde</h3><div class="p696sp-karte p696sp-reihe"><div><b>'+(s.spiel.pause?'Du pausierst':'Krank oder verletzt?')+'</b><br><span>'+(s.spiel.pause?'Melde dich fit, wenn es wieder geht.':'Dann pausierst du.')+'</span></div><button type="button" class="p696-btn" data-spiel="krank">'+(s.spiel.pause?'Wieder fit':'Krank melden')+'</button></div>'+
       '<div class="p696sp-karte p696sp-reihe"><div><b>Regeln und Chancen</b><br><span>Packs, Gold und Karten</span></div><button type="button" class="p696-btn" data-spiel="regeln">Ansehen</button></div></section>';
@@ -267,6 +443,14 @@
         else if(art==='karte'){b.disabled=true;await karteBlatt(dlg,d,b.dataset.spieler,refresh,msg);b.disabled=false;}
         else if(art==='aufstellen-frei')aufstellenFrei(dlg,d,refresh,msg);
         else if(art==='sonntag')await sonntagOeffnen(dlg,d,b,refresh,msg);
+        else if(art==='abschluss')abschlussZeigen(dlg,d,refresh);
+        else if(art==='fordern')fordern(dlg,d,refresh,msg);
+        else if(art==='aufgabe')aufgabeBlatt(dlg,d,refresh,msg);
+        else if(art==='aufgabe-setzen')aufgabeSetzen(dlg,d,refresh,msg);
+        else if(art==='gemeinsam'){b.disabled=true;await gemeinsamBlatt(dlg,d,refresh,msg);b.disabled=false;}
+        else if(art==='foto'){b.disabled=true;await fotoBlatt(dlg,d,b.dataset.ref,b.dataset.titel,refresh,msg);b.disabled=false;}
+        else if(art==='tabtab'){(wahl[d.id]||(wahl[d.id]={})).tab=b.dataset.tab;s.tabTab=b.dataset.tab;const sec=b.closest('[data-spiel-tabelle]');
+          if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
         else if(art==='regeln'){b.disabled=true;await regeln(dlg,d);b.disabled=false;}
         else if(art==='krank')krank(dlg,d,refresh,msg);
         else if(art==='filter'){(wahl[d.id]||(wahl[d.id]={})).filter=b.dataset.filter;b.disabled=true;await refresh();}
