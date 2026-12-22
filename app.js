@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.683', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.684', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.684',v:'0.99.684',datum:'2026-12-22',titel:'Partner · Vertragsverlauf',kurz:'Im Partnerzeitstrahl siehst du die einzelnen Vertragsschritte mit Datum.',punkte:[{r:'admin',t:'Tippe auf einen Punkt für Zusage, Unterschrift und Gegenzeichnung. Auch bei Teilabschlüssen bleibt der ursprüngliche Zusagetag erhalten.'}]},
   {id:'0.99.683',v:'0.99.683',datum:'2026-12-22',titel:'Health · Vitalwerte',kurz:'Unter Heute siehst du auf Android auch deine Herzfrequenzvariabilität und Atemfrequenz.',punkte:[{r:'team',t:'Die Werte erscheinen mit Messzeit, wenn du sie in Health Connect freigegeben hast und eine Messung aus den letzten 24 Stunden vorliegt.'}]},
   {id:'0.99.682',v:'0.99.682',datum:'2026-12-22',titel:'696 Run Club',kurz:'Der Link zu den Kartendaten bleibt auch im Android-Paket erhalten.',punkte:[{r:'team',t:'Unter der Ortskarte findest du über „Daten“ die Kartengrundlage von OpenStreetMap. Deine eigene Laufstrecke ist darin nicht enthalten.'}]},
   {id:'0.99.681',v:'0.99.681',datum:'2026-12-22',titel:'Health · Puls und Messwerte',kurz:'Bei einem kurzen Aussetzer versucht die offene Live-Puls-Ansicht einmal, deinen Sensor wiederzufinden.',punkte:[{r:'team',t:'Unter Health → Heute → Live-Puls kannst du den Versuch abbrechen. Schließt du die Ansicht, endet die Verbindung.'},{r:'team',t:'Fehlt ein Wert, zeigt dir das Diagramm, ob die Freigabe fehlt, der Abruf gescheitert ist oder keine Messung vorliegt.'}]},
@@ -61376,7 +61377,7 @@ async function pzKampagne(root,d,S,h){
 function pzZeitDaten(d,h,jahr=false){
  const start=d.saison;
  const rows=[[],[]],plaetze=[[],[]],missing=[0,0],seen=new Set();
- const tag=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))?v:null;
+ const tag=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
  if(!tag(start)||!tag(h)||start>h||!Array.isArray(d.vertraege))return null;
  function add(i,v,date,money){
   const key=i+':'+v.id;
@@ -61397,11 +61398,13 @@ function pzZeitDaten(d,h,jahr=false){
    cents=Math.floor(numerator/100);
   }
   if(!Number.isSafeInteger(cents)){missing[i]++;return}
-  if(cents)rows[i].push({i,date,ende:v.ende,signed:!i&&!!v.status,pakete:v.positionen||[],label:v.anlass,beginn:v.beginn,cents,id:v.sponsor,nr:v.nr||'',base:date<start});
+  if(cents)rows[i].push({i,date,ende:v.ende,signed:!i&&!!v.status&&!v.signaturePending,signature:v.signature||null,countersigned:v.counterDate||null,pakete:v.positionen||[],label:v.anlass,beginn:v.beginn,cents,id:v.sponsor,nr:v.nr||'',base:date<start});
  }
 
  const berlin=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'});
- const day=t=>!t?null:tag(t)||(Number.isFinite(Date.parse(t))?berlin.format(new Date(t)):null);
+ const day=t=>typeof t==='string'&&tag(t.slice(0,10))
+  ?tag(t)||(/^[0-9-]{10}[T ]/.test(t)&&Number.isFinite(Date.parse(t))?berlin.format(new Date(t)):null)
+  :null;
  const V=d.vertraege.filter(v=>v.art!=='spende'&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h)&&['aktiv','unterschrieben','angebot'].includes(v.status));
  const covered=new Set(),claims=new Map(),warnings=[],unklar=new Set();let vorschau=0;
  const saison=v=>tag(v.beginn)?Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07'):null;
@@ -61523,14 +61526,21 @@ function pzZeitDaten(d,h,jahr=false){
  for(const v of V){
   if(v.status!=='angebot'){
    if(jahr&&(v.status!=='aktiv'||v.beginn>h))continue;
-   const belege=[claims.get(v.id),day(v.unterschrieben_am),day(v.gegengezeichnet_am)].filter(Boolean);
+   const partner=day(v.unterschrieben_am),board=day(v.gegengezeichnet_am);
+   const signatures=[partner,board].filter(Boolean);
+   if((v.unterschrieben_am&&!partner)||(v.gegengezeichnet_am&&!board)){
+    warn(v.sponsor,v.nr,'Ungültiges Unterschriftsdatum. Bitte Beleg prüfen.');
+    if(!signatures.length&&!claims.has(v.id)){add(0,v,null,null);continue}
+   }
+   const signature=partner&&partner<=h?partner:null,counterDate=board&&board<=h?board:null;
+   const belege=[claims.get(v.id),...signatures].filter(Boolean);
    const dates=belege.filter(t=>t<=h).sort();
    if(belege.length&&!dates.length)continue;
    const t=dates[0]||tag(v.beginn);
    if(!jahr&&!dates.length&&(!t||t>h)&&(v.status==='unterschrieben'||v.sponsor&&pakete(v))){
     warn(v.sponsor,v.nr,'Abschlussdatum fehlt. Der Betrag bleibt bis zur Klärung außerhalb des Verlaufs.');
     add(0,v,null,null);
-   }else if(!t||t<=h)add(0,{...v,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===day(v.unterschrieben_am)?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
+   }else if(!t||t<=h)add(0,{...v,signature,counterDate,signaturePending:!!(v.unterschrieben_am||v.gegengezeichnet_am)&&!signature&&!counterDate,gesamtBrutto:!jahr,anlass:!dates.length?'Vertragsbeginn':t===claims.get(v.id)?'Zusage':t===signature?'Partner unterschrieben':'Gegengezeichnet'},t,jahr?v.netto_jahr:v.brutto_gesamt);
   }else if(!jahr&&!covered.has(v.id)&&angebote.includes(v)){
    const signed=V.filter(a=>a.status!=='angebot'&&parallel(a,v));
    if(signed.length){
@@ -61750,7 +61760,7 @@ function pzZeitStart(root,d,S,h){
   selected=e;
   for(const z of groups)z.b.setAttribute("aria-pressed",String(z===g));
   const reached=Math.floor(e.sum/step)*step;
-  focus.innerHTML=`<b>${pzE(who(e))} · ${eur(e.cents)}</b><small>${e.i?'Angebot erstellt':e.label||'Vertragsbeginn'} · ${date(e.date)} · ${pzE(e.nr)}${e.beginn>h?' · Start '+date(e.beginn):''}</small>`+
+  focus.innerHTML=`<b>${pzE(who(e))} · ${eur(e.cents)}</b><small>${e.i?'Angebot erstellt':e.label||'Vertragsbeginn'} · ${date(e.date)}${e.signature&&e.label!=='Partner unterschrieben'?' · Unterschrieben '+date(e.signature):''}${e.countersigned&&e.label!=='Gegengezeichnet'?' · Gegengezeichnet '+date(e.countersigned):''} · ${pzE(e.nr)}${e.beginn>h?' · Start '+date(e.beginn):''}</small>`+
    (!e.i&&!e.base&&reached>e.sum-e.cents?'<b>'+eur(reached)+' erreicht</b>':'');
   if(companies.has(e.id)){
    const a=document.createElement('button');a.type='button';a.textContent='Zur Akte ›';a.onclick=()=>{if(root.isConnected&&SVU?.id===d.ich&&!window.__svbcOut)spoSponsor(e.id)};focus.append(a);
