@@ -1339,10 +1339,14 @@ const P696Spiel = (() => {
       throw new Error('Das Bild ist zu groß. Bitte einen Ausschnitt wählen.');
     }finally{URL.revokeObjectURL(src);}
   }
-  async function auslesen(d,bild){
+  async function auslesen(d,bild,uid){
     const sb=window.SVBC?.sb;
     if(!sb?.functions)return null;
-    const {data,error}=await sb.functions.invoke('laufclub-auslesen',{body:{c:d.id,bild}});
+    const {data:{session}}=await sb.auth.getSession();
+    if(!uid||uid!==P696Tracker.owner()||uid!==session?.user?.id||!session.access_token)return null;
+    const {data,error}=await sb.functions.invoke('laufclub-auslesen',{
+      headers:{Authorization:'Bearer '+session.access_token},body:{c:d.id,bild}});
+    if(uid!==P696Tracker.owner())return null;
     if(error||!data?.ok)return null;
     return data.werte||null;
   }
@@ -1358,11 +1362,13 @@ const P696Spiel = (() => {
     sub.querySelector('[data-zu]').onclick=()=>sub.close();
     sub.onclose=()=>{blattZu=Date.now();sub.remove();Promise.resolve(refresh?.()).catch(()=>{}).finally(()=>{if(sub.danach)sub.danach();});};
     if(danach)sub.danach=danach;
+    let sendet=false;
     sub.querySelector('form').onsubmit=async e=>{
-      e.preventDefault();const btn=sub.querySelector('.p696sp-haupt');if(!btn||btn.disabled)return;btn.disabled=true;
+      e.preventDefault();const btn=sub.querySelector('.p696sp-haupt');if(sendet||!btn||btn.disabled)return;
+      sendet=true;btn.disabled=true;
       try{const fertig=await save(new FormData(e.target),sub);if(fertig!==false)sub.close();}
       catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}
-      finally{if(sub.isConnected)btn.disabled=false;}
+      finally{sendet=false;if(sub.isConnected)btn.disabled=false;}
     };
     return sub;
   }
@@ -1372,7 +1378,8 @@ const P696Spiel = (() => {
     // Nie zwei Blätter übereinander (Doppeltipp, Neuzeichnen während des Tippens)
     if(document.querySelector('dialog.p696sp[open][aria-label="Einheit eintragen"]'))return;
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
-    let shot=null,foto=null,shotNr=0,fotoNr=0;
+    const uid=P696Tracker.owner();
+    let shot=null,foto=null,shotNr=0,fotoNr=0,leseAuftrag=null;
     const bearbeitet=new Set();
     const arten=(w.sportarten||Object.keys(SPORT)).map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
     // Aufzeichnen führt zum Reiter Laufen; die Aufzeichnung wird dort ohne Nachweis zur Einheit (467, p696_einheit_aus_lauf).
@@ -1402,10 +1409,28 @@ const P696Spiel = (() => {
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
           Object.assign(p,{meter,sekunden,laufband:f.get('laufband')==='on',bild:shot.bild,datei_hash:shot.datei_hash});
         }
-        const r=await api(d,'eintragen',p);
-        msg((r.markiert||[]).length?'Eingetragen. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
-        const x=r.id?await api2(d,'einheit',{id:r.id}).catch(()=>null):null;
-        if(x)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
+        if(leseAuftrag!==null){
+          // Ein verspätetes Ergebnis darf auch nach einem Netzfehler die Eingabe nicht ersetzen.
+          leseAuftrag=null;
+          lesen.hidden=false;
+          form.querySelector('[data-auslesen]').textContent='Deine Eingaben bleiben erhalten.';
+        }
+        const controls=[...form.querySelectorAll('input:enabled,select:enabled,button[data-lesen]:enabled,button[data-aufzeichnen]:enabled')];
+        controls.forEach(el=>el.disabled=true);
+        form.setAttribute('aria-busy','true');
+        const status=sub.querySelector('.p696sp-status');
+        status.textContent='Einheit wird gespeichert …';
+        try{
+          const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
+          msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':(r.markiert||[]).length?'Eingetragen. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
+          const x=r.id?await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:r.id}},uid).catch(()=>null):null;
+          if(uid!==P696Tracker.owner())return;
+          if(x&&sub.open)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
+        }finally{
+          form.removeAttribute('aria-busy');
+          controls.forEach(el=>el.disabled=false);
+          status.textContent='';
+        }
       },'Eintragen',refresh);
     sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{
       sub.danach=()=>{
@@ -1421,7 +1446,7 @@ const P696Spiel = (() => {
       const weg=form.weg.value;
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
-      haupt.disabled=weg==='sport'&&m<min;
+      haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);
       form.querySelector('[data-min]').textContent=weg==='sport'&&m>0&&m<min?'Noch '+(min-m)+(min-m===1?' Minute':' Minuten')+' bis zur Einheit. Zählt ab '+min+' Minuten.':'Zählt ab '+min+' Minuten.';
       const meter=metersLesen(form.km.value),sek=zeitLesen(form.dauer.value);
       form.querySelector('[data-schnitt]').innerHTML=meter>0&&sek>0?'Schnitt: <b>'+schnitt(meter,sek)+' pro km</b>':'';
@@ -1432,7 +1457,7 @@ const P696Spiel = (() => {
     });
     const lesen=form.querySelector('[data-lesen]');
     form.shot.addEventListener('change',async()=>{
-      const nr=++shotNr;
+      const nr=++shotNr;leseAuftrag=null;
       lesen.hidden=true;
       if(nr>1){
         bearbeitet.clear();
@@ -1454,12 +1479,14 @@ const P696Spiel = (() => {
     });
     lesen.addEventListener('click',async()=>{
       if(!s.auslesen||!shot||lesen.hidden||!sub.open||form.weg.value!=='screenshot')return;
-      const nr=shotNr,st=form.querySelector('[data-auslesen]');
+      const nr=shotNr,auftrag=Symbol(),st=form.querySelector('[data-auslesen]');
+      leseAuftrag=auftrag;
       lesen.hidden=true;
       try{
         st.textContent='Wird ausgelesen …';
-        const w2=await auslesen(d,shot.bild).catch(()=>null);
-        if(!sub.open||nr!==shotNr)return;
+        const w2=await auslesen(d,shot.bild,uid).catch(()=>null);
+        if(!sub.open||nr!==shotNr||leseAuftrag!==auftrag)return;
+        if(!uid||uid!==P696Tracker.owner()){st.textContent='Konto gewechselt. Öffne den Run Club erneut.';return;}
         if(w2?.lesbar){
           if(!bearbeitet.has('km'))form.km.value=(w2.meter/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
           if(!bearbeitet.has('dauer'))form.dauer.value=dauer(w2.sekunden);
@@ -1467,7 +1494,8 @@ const P696Spiel = (() => {
           st.textContent='Ausgelesen. Bitte prüfen und bei Bedarf korrigieren.'+(w2.datum&&w2.datum!==heute()?' Der Screenshot scheint nicht von heute zu sein.':'');
         }else st.textContent='Trag Strecke und Zeit bitte selbst ein.';
         zeigen();
-      }catch(err){if(sub.open&&nr===shotNr)st.textContent=err.message;}
+      }catch(err){if(sub.open&&leseAuftrag===auftrag)st.textContent=err.message;}
+      finally{if(leseAuftrag===auftrag)leseAuftrag=null;}
     });
     form.foto.addEventListener('change',async()=>{
       const nr=++fotoNr;

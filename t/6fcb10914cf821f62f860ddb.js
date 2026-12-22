@@ -211,26 +211,66 @@
     form.addEventListener('change',()=>{const x=k.find(y=>y.id===form.gegner?.value);if(!x)return;form.querySelector('[data-vsname]').textContent=x.name;
       form.querySelector('[data-vskm]').textContent=km(x.meter)+' km letzte Woche';const hb=sub.querySelector('.p696sp-haupt');if(hb)hb.textContent=x.name+' fordern';});
   }
+  // Nur die letzte Auswahl dieses Kontos darf an die Gruppe gehen.
+  function gruppenFoto(sub,uid){
+    const input=sub.querySelector('input[name=foto]'),label=sub.querySelector('[data-fotoname]');
+    const status=sub.querySelector('.p696sp-status'),leer=label.textContent;
+    const entfernen=document.createElement('button');
+    entfernen.type='button';entfernen.className='p696sp-link';entfernen.hidden=true;
+    entfernen.textContent='Fotoauswahl verwerfen';
+    input.closest('label').after(entfernen);
+    let nr=0,bild=null,laedt=false;
+    entfernen.onclick=()=>{
+      ++nr;bild=null;laedt=false;input.value='';label.textContent=leer;
+      entfernen.hidden=true;status.textContent='';input.focus();
+    };
+    input.addEventListener('change',async()=>{
+      const aktuell=++nr;
+      bild=null;laedt=true;entfernen.hidden=!input.files.length;label.textContent=leer;status.textContent='Foto wird vorbereitet …';
+      try{
+        const neu=await bildVorbereiten(input.files[0]);
+        if(!sub.open||aktuell!==nr)return;
+        if(!uid||uid!==P696Tracker.owner())throw new Error('Konto gewechselt. Öffne den Run Club erneut.');
+        bild=neu?.bild||null;
+        label.textContent=bild?'Foto gewählt · ändern':leer;
+        status.textContent='';
+      }catch(err){
+        if(sub.open&&aktuell===nr)status.textContent=err.message;
+      }finally{if(aktuell===nr)laedt=false;}
+    });
+    return async(d,aktion,p)=>{
+      if(!uid||uid!==P696Tracker.owner())throw new Error('Konto gewechselt. Öffne den Run Club erneut.');
+      if(laedt)throw new Error('Foto wird vorbereitet …');
+      if(!bild&&input.files.length)throw new Error('Bitte wähle ein lesbares Foto.');
+      if(!bild&&aktion==='aufgabe_hochladen')throw new Error('Bitte erst ein Foto wählen.');
+      const controls=[input,entfernen,...sub.querySelectorAll('input[name=mit]:enabled,button[data-alle]:enabled')];
+      controls.forEach(el=>el.disabled=true);
+      status.textContent='Wird gespeichert …';
+      try{
+        return await P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p:bild?{...p,foto:bild}:p},uid);
+      }finally{controls.forEach(el=>el.disabled=false);status.textContent='';}
+    };
+  }
   // 29 Foto-Aufgabe
   function aufgabeBlatt(dlg,d,refresh,msg){
     const au=states.get(d)?.aufgabe;if(!au?.aufgabe)return;
-    let foto=null;
+    const uid=P696Tracker.owner();
     const sub=blatt(dlg,'Foto-Aufgabe','<div class="p696sp-karte p696sp-aufgabe"><div><p class="p696sp-klein">WOCHE '+esc(au.woche_nr)+' · BIS SONNTAG, 23:59 UHR</p><b class="p696sp-aufgabetitel">'+esc(au.aufgabe.titel)+'</b><br><span>'+
         esc(au.aufgabe.text||'Mach ein Foto davon.')+' Du musst nicht dafür laufen.</span></div>'+packSvg('gold')+'</div>'+
       '<label class="p696sp-drop gross"><input type="file" name="foto" accept="image/*"><span data-fotoname>Foto aufnehmen oder hochladen</span></label>'+
       '<p class="p696sp-hinweis">Alle Teilnehmer sehen das Foto im Verlauf.</p><div class="p696sp-karte p696sp-reihe"><span>Schon geschafft</span><b>'+esc(au.geschafft)+' von '+esc(au.teilnehmer)+'</b></div>',
-      async()=>{if(!foto)throw new Error('Bitte erst ein Foto wählen.');const r=await api2(d,'aufgabe_hochladen',{foto:foto.bild});msg('Hochgeladen.');
+      async()=>{const r=await speichern(d,'aufgabe_hochladen',{});if(!sub.open)return;msg('Hochgeladen.');
         if(r.pack)sub.danach=()=>packOeffnen(dlg,d,r.pack,refresh,msg);},'Hochladen und Gold-Pack öffnen',refresh);
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Die Aufgabe bringt einmal pro Woche ein Gold-Pack.</p>');
     sub.querySelector('[data-zu]').textContent='Zurück';
-    const f=sub.querySelector('input[name=foto]');
-    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Foto aufnehmen oder hochladen';sub.querySelector('.p696sp-status').textContent='';}
-      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+    const speichern=gruppenFoto(sub,uid);
   }
   // 32 Gemeinsamer Lauf
   async function gemeinsamBlatt(dlg,d,refresh,msg){
-    const g=await api2(d,'gemeinsam_stand');
-    let foto=null;const mein=new Set(g.mein?.mit||[]);
+    const uid=P696Tracker.owner();
+    const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
+    if(!dlg.open||uid!==P696Tracker.owner())return;
+    const mein=new Set(g.mein?.mit||[]);
     const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||(mein.has(b.id)-mein.has(a.id))||String(a.name).localeCompare(b.name,'de'));
     const vorn=leute.filter((x,i)=>i<5||mein.has(x.id)||x.laeuft_heute);
     const zeile=x=>'<label><input type="checkbox" name="mit" value="'+esc(x.id)+'"'+(mein.has(x.id)?' checked':'')+'><span><i class="p696sp-wahltext"><b>'+esc(x.name)+'</b>'+(x.laeuft_heute?'':'<small>heute noch kein Lauf eingetragen</small>')+'</i></span></label>';
@@ -242,15 +282,13 @@
       '<div class="p696sp-karte p696sp-lager"><div class="p696sp-reihe">'+packSvg('gold')+'<div><b>Zu viert: Trainingslager</b><br><span>Ein Gold-Pack für jeden, einmal pro Woche'+(g.lager_woche?' (diese Woche schon geschafft)':'')+'. Zu zweit oder zu dritt gibt es ein Bronze-Pack.</span></div></div></div>'+
       '<p class="p696sp-hinweis">Ohne Foto zählt es, wenn einer von euch das Foto hochlädt oder eure Aufzeichnungen dieselbe Strecke zeigen.</p>',
       async f=>{const mit=f.getAll('mit');if(!mit.length)throw new Error('Bitte mindestens einen Mitläufer wählen.');
-        const r=await api2(d,'gemeinsam',{mit,...(foto?{foto:foto.bild}:{})});
+        const r=await speichern(d,'gemeinsam',{mit});if(!sub.open)return;
         const pk=(r.packs||[])[0];msg(pk?'Eingetragen. Dein Bonus-Pack wartet.':'Eingetragen. Das Pack kommt, sobald das Foto da ist oder die Strecke passt.');
         if(pk)sub.danach=()=>packOeffnen(dlg,d,pk,refresh,msg);},'Übernehmen',refresh);
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Das Bonus-Pack kommt zusätzlich zum Pack für den Lauf.</p>');
     sub.querySelector('[data-zu]').textContent='Zurück';
     sub.querySelector('[data-alle]')?.addEventListener('click',e=>{sub.querySelector('[data-rest]').hidden=false;e.target.remove();});
-    const f=sub.querySelector('input[name=foto]');
-    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Gemeinsames Foto hochladen';sub.querySelector('.p696sp-status').textContent='';}
-      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+    const speichern=gruppenFoto(sub,uid);
   }
   // Foto aus dem Verlauf (Foto-Aufgabe, gemeinsamer Lauf). Die Spielleitung kann es streichen.
   async function fotoBlatt(dlg,d,ref,titel,refresh,msg){

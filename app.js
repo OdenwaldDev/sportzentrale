@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.685', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.686', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.686',v:'0.99.686',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du kannst die Fotoauswahl vor dem Hochladen verwerfen.',punkte:[{r:'team',t:'Bei einer langsamen Verbindung bleibt die Eingabe während des Speicherns geschützt. War dein erster Versuch erfolgreich, weist dich die App beim erneuten Eintragen darauf hin.'}]},
   {id:'0.99.685',v:'0.99.685',datum:'2026-12-22',titel:'696 Run Club',kurz:'Du erkennst schneller, welche 5-km-Ziele du schon geschafft hast.',punkte:[{r:'team',t:'Unter Karten siehst du deine Bestzeit und die fehlenden Sekunden zum nächsten Ziel. Bonus-Packs zählen extra, auch wenn dein Tageslimit erreicht ist.'}]},
   {id:'0.99.684',v:'0.99.684',datum:'2026-12-22',titel:'Partner · Vertragsverlauf',kurz:'Im Partnerzeitstrahl siehst du die einzelnen Vertragsschritte mit Datum.',punkte:[{r:'admin',t:'Tippe auf einen Punkt für Zusage, Unterschrift und Gegenzeichnung. Auch bei Teilabschlüssen bleibt der ursprüngliche Zusagetag erhalten.'}]},
   {id:'0.99.683',v:'0.99.683',datum:'2026-12-22',titel:'Health · Vitalwerte',kurz:'Unter Heute siehst du auf Android auch deine Herzfrequenzvariabilität und Atemfrequenz.',punkte:[{r:'team',t:'Die Werte erscheinen mit Messzeit, wenn du sie in Health Connect freigegeben hast und eine Messung aus den letzten 24 Stunden vorliegt.'}]},
@@ -73178,10 +73179,14 @@ const P696Spiel = (() => {
       throw new Error('Das Bild ist zu groß. Bitte einen Ausschnitt wählen.');
     }finally{URL.revokeObjectURL(src);}
   }
-  async function auslesen(d,bild){
+  async function auslesen(d,bild,uid){
     const sb=window.SVBC?.sb;
     if(!sb?.functions)return null;
-    const {data,error}=await sb.functions.invoke('laufclub-auslesen',{body:{c:d.id,bild}});
+    const {data:{session}}=await sb.auth.getSession();
+    if(!uid||uid!==P696Tracker.owner()||uid!==session?.user?.id||!session.access_token)return null;
+    const {data,error}=await sb.functions.invoke('laufclub-auslesen',{
+      headers:{Authorization:'Bearer '+session.access_token},body:{c:d.id,bild}});
+    if(uid!==P696Tracker.owner())return null;
     if(error||!data?.ok)return null;
     return data.werte||null;
   }
@@ -73197,11 +73202,13 @@ const P696Spiel = (() => {
     sub.querySelector('[data-zu]').onclick=()=>sub.close();
     sub.onclose=()=>{blattZu=Date.now();sub.remove();Promise.resolve(refresh?.()).catch(()=>{}).finally(()=>{if(sub.danach)sub.danach();});};
     if(danach)sub.danach=danach;
+    let sendet=false;
     sub.querySelector('form').onsubmit=async e=>{
-      e.preventDefault();const btn=sub.querySelector('.p696sp-haupt');if(!btn||btn.disabled)return;btn.disabled=true;
+      e.preventDefault();const btn=sub.querySelector('.p696sp-haupt');if(sendet||!btn||btn.disabled)return;
+      sendet=true;btn.disabled=true;
       try{const fertig=await save(new FormData(e.target),sub);if(fertig!==false)sub.close();}
       catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}
-      finally{if(sub.isConnected)btn.disabled=false;}
+      finally{sendet=false;if(sub.isConnected)btn.disabled=false;}
     };
     return sub;
   }
@@ -73211,7 +73218,8 @@ const P696Spiel = (() => {
     // Nie zwei Blätter übereinander (Doppeltipp, Neuzeichnen während des Tippens)
     if(document.querySelector('dialog.p696sp[open][aria-label="Einheit eintragen"]'))return;
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
-    let shot=null,foto=null,shotNr=0,fotoNr=0;
+    const uid=P696Tracker.owner();
+    let shot=null,foto=null,shotNr=0,fotoNr=0,leseAuftrag=null;
     const bearbeitet=new Set();
     const arten=(w.sportarten||Object.keys(SPORT)).map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
     // Aufzeichnen führt zum Reiter Laufen; die Aufzeichnung wird dort ohne Nachweis zur Einheit (467, p696_einheit_aus_lauf).
@@ -73241,10 +73249,28 @@ const P696Spiel = (() => {
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
           Object.assign(p,{meter,sekunden,laufband:f.get('laufband')==='on',bild:shot.bild,datei_hash:shot.datei_hash});
         }
-        const r=await api(d,'eintragen',p);
-        msg((r.markiert||[]).length?'Eingetragen. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
-        const x=r.id?await api2(d,'einheit',{id:r.id}).catch(()=>null):null;
-        if(x)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
+        if(leseAuftrag!==null){
+          // Ein verspätetes Ergebnis darf auch nach einem Netzfehler die Eingabe nicht ersetzen.
+          leseAuftrag=null;
+          lesen.hidden=false;
+          form.querySelector('[data-auslesen]').textContent='Deine Eingaben bleiben erhalten.';
+        }
+        const controls=[...form.querySelectorAll('input:enabled,select:enabled,button[data-lesen]:enabled,button[data-aufzeichnen]:enabled')];
+        controls.forEach(el=>el.disabled=true);
+        form.setAttribute('aria-busy','true');
+        const status=sub.querySelector('.p696sp-status');
+        status.textContent='Einheit wird gespeichert …';
+        try{
+          const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
+          msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':(r.markiert||[]).length?'Eingetragen. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
+          const x=r.id?await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:r.id}},uid).catch(()=>null):null;
+          if(uid!==P696Tracker.owner())return;
+          if(x&&sub.open)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
+        }finally{
+          form.removeAttribute('aria-busy');
+          controls.forEach(el=>el.disabled=false);
+          status.textContent='';
+        }
       },'Eintragen',refresh);
     sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{
       sub.danach=()=>{
@@ -73260,7 +73286,7 @@ const P696Spiel = (() => {
       const weg=form.weg.value;
       form.querySelectorAll('[data-teil]').forEach(x=>x.hidden=x.dataset.teil!==weg);
       const m=Number(form.minuten.value)||0;
-      haupt.disabled=weg==='sport'&&m<min;
+      haupt.disabled=form.hasAttribute('aria-busy')||(weg==='sport'&&m<min);
       form.querySelector('[data-min]').textContent=weg==='sport'&&m>0&&m<min?'Noch '+(min-m)+(min-m===1?' Minute':' Minuten')+' bis zur Einheit. Zählt ab '+min+' Minuten.':'Zählt ab '+min+' Minuten.';
       const meter=metersLesen(form.km.value),sek=zeitLesen(form.dauer.value);
       form.querySelector('[data-schnitt]').innerHTML=meter>0&&sek>0?'Schnitt: <b>'+schnitt(meter,sek)+' pro km</b>':'';
@@ -73271,7 +73297,7 @@ const P696Spiel = (() => {
     });
     const lesen=form.querySelector('[data-lesen]');
     form.shot.addEventListener('change',async()=>{
-      const nr=++shotNr;
+      const nr=++shotNr;leseAuftrag=null;
       lesen.hidden=true;
       if(nr>1){
         bearbeitet.clear();
@@ -73293,12 +73319,14 @@ const P696Spiel = (() => {
     });
     lesen.addEventListener('click',async()=>{
       if(!s.auslesen||!shot||lesen.hidden||!sub.open||form.weg.value!=='screenshot')return;
-      const nr=shotNr,st=form.querySelector('[data-auslesen]');
+      const nr=shotNr,auftrag=Symbol(),st=form.querySelector('[data-auslesen]');
+      leseAuftrag=auftrag;
       lesen.hidden=true;
       try{
         st.textContent='Wird ausgelesen …';
-        const w2=await auslesen(d,shot.bild).catch(()=>null);
-        if(!sub.open||nr!==shotNr)return;
+        const w2=await auslesen(d,shot.bild,uid).catch(()=>null);
+        if(!sub.open||nr!==shotNr||leseAuftrag!==auftrag)return;
+        if(!uid||uid!==P696Tracker.owner()){st.textContent='Konto gewechselt. Öffne den Run Club erneut.';return;}
         if(w2?.lesbar){
           if(!bearbeitet.has('km'))form.km.value=(w2.meter/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
           if(!bearbeitet.has('dauer'))form.dauer.value=dauer(w2.sekunden);
@@ -73306,7 +73334,8 @@ const P696Spiel = (() => {
           st.textContent='Ausgelesen. Bitte prüfen und bei Bedarf korrigieren.'+(w2.datum&&w2.datum!==heute()?' Der Screenshot scheint nicht von heute zu sein.':'');
         }else st.textContent='Trag Strecke und Zeit bitte selbst ein.';
         zeigen();
-      }catch(err){if(sub.open&&nr===shotNr)st.textContent=err.message;}
+      }catch(err){if(sub.open&&leseAuftrag===auftrag)st.textContent=err.message;}
+      finally{if(leseAuftrag===auftrag)leseAuftrag=null;}
     });
     form.foto.addEventListener('change',async()=>{
       const nr=++fotoNr;
@@ -73770,26 +73799,66 @@ const P696Spiel = (() => {
     form.addEventListener('change',()=>{const x=k.find(y=>y.id===form.gegner?.value);if(!x)return;form.querySelector('[data-vsname]').textContent=x.name;
       form.querySelector('[data-vskm]').textContent=km(x.meter)+' km letzte Woche';const hb=sub.querySelector('.p696sp-haupt');if(hb)hb.textContent=x.name+' fordern';});
   }
+  // Nur die letzte Auswahl dieses Kontos darf an die Gruppe gehen.
+  function gruppenFoto(sub,uid){
+    const input=sub.querySelector('input[name=foto]'),label=sub.querySelector('[data-fotoname]');
+    const status=sub.querySelector('.p696sp-status'),leer=label.textContent;
+    const entfernen=document.createElement('button');
+    entfernen.type='button';entfernen.className='p696sp-link';entfernen.hidden=true;
+    entfernen.textContent='Fotoauswahl verwerfen';
+    input.closest('label').after(entfernen);
+    let nr=0,bild=null,laedt=false;
+    entfernen.onclick=()=>{
+      ++nr;bild=null;laedt=false;input.value='';label.textContent=leer;
+      entfernen.hidden=true;status.textContent='';input.focus();
+    };
+    input.addEventListener('change',async()=>{
+      const aktuell=++nr;
+      bild=null;laedt=true;entfernen.hidden=!input.files.length;label.textContent=leer;status.textContent='Foto wird vorbereitet …';
+      try{
+        const neu=await bildVorbereiten(input.files[0]);
+        if(!sub.open||aktuell!==nr)return;
+        if(!uid||uid!==P696Tracker.owner())throw new Error('Konto gewechselt. Öffne den Run Club erneut.');
+        bild=neu?.bild||null;
+        label.textContent=bild?'Foto gewählt · ändern':leer;
+        status.textContent='';
+      }catch(err){
+        if(sub.open&&aktuell===nr)status.textContent=err.message;
+      }finally{if(aktuell===nr)laedt=false;}
+    });
+    return async(d,aktion,p)=>{
+      if(!uid||uid!==P696Tracker.owner())throw new Error('Konto gewechselt. Öffne den Run Club erneut.');
+      if(laedt)throw new Error('Foto wird vorbereitet …');
+      if(!bild&&input.files.length)throw new Error('Bitte wähle ein lesbares Foto.');
+      if(!bild&&aktion==='aufgabe_hochladen')throw new Error('Bitte erst ein Foto wählen.');
+      const controls=[input,entfernen,...sub.querySelectorAll('input[name=mit]:enabled,button[data-alle]:enabled')];
+      controls.forEach(el=>el.disabled=true);
+      status.textContent='Wird gespeichert …';
+      try{
+        return await P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p:bild?{...p,foto:bild}:p},uid);
+      }finally{controls.forEach(el=>el.disabled=false);status.textContent='';}
+    };
+  }
   // 29 Foto-Aufgabe
   function aufgabeBlatt(dlg,d,refresh,msg){
     const au=states.get(d)?.aufgabe;if(!au?.aufgabe)return;
-    let foto=null;
+    const uid=P696Tracker.owner();
     const sub=blatt(dlg,'Foto-Aufgabe','<div class="p696sp-karte p696sp-aufgabe"><div><p class="p696sp-klein">WOCHE '+esc(au.woche_nr)+' · BIS SONNTAG, 23:59 UHR</p><b class="p696sp-aufgabetitel">'+esc(au.aufgabe.titel)+'</b><br><span>'+
         esc(au.aufgabe.text||'Mach ein Foto davon.')+' Du musst nicht dafür laufen.</span></div>'+packSvg('gold')+'</div>'+
       '<label class="p696sp-drop gross"><input type="file" name="foto" accept="image/*"><span data-fotoname>Foto aufnehmen oder hochladen</span></label>'+
       '<p class="p696sp-hinweis">Alle Teilnehmer sehen das Foto im Verlauf.</p><div class="p696sp-karte p696sp-reihe"><span>Schon geschafft</span><b>'+esc(au.geschafft)+' von '+esc(au.teilnehmer)+'</b></div>',
-      async()=>{if(!foto)throw new Error('Bitte erst ein Foto wählen.');const r=await api2(d,'aufgabe_hochladen',{foto:foto.bild});msg('Hochgeladen.');
+      async()=>{const r=await speichern(d,'aufgabe_hochladen',{});if(!sub.open)return;msg('Hochgeladen.');
         if(r.pack)sub.danach=()=>packOeffnen(dlg,d,r.pack,refresh,msg);},'Hochladen und Gold-Pack öffnen',refresh);
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Die Aufgabe bringt einmal pro Woche ein Gold-Pack.</p>');
     sub.querySelector('[data-zu]').textContent='Zurück';
-    const f=sub.querySelector('input[name=foto]');
-    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Foto aufnehmen oder hochladen';sub.querySelector('.p696sp-status').textContent='';}
-      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+    const speichern=gruppenFoto(sub,uid);
   }
   // 32 Gemeinsamer Lauf
   async function gemeinsamBlatt(dlg,d,refresh,msg){
-    const g=await api2(d,'gemeinsam_stand');
-    let foto=null;const mein=new Set(g.mein?.mit||[]);
+    const uid=P696Tracker.owner();
+    const g=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'gemeinsam_stand',p:{}},uid);
+    if(!dlg.open||uid!==P696Tracker.owner())return;
+    const mein=new Set(g.mein?.mit||[]);
     const leute=(g.mitspieler||[]).slice().sort((a,b)=>(b.laeuft_heute-a.laeuft_heute)||(mein.has(b.id)-mein.has(a.id))||String(a.name).localeCompare(b.name,'de'));
     const vorn=leute.filter((x,i)=>i<5||mein.has(x.id)||x.laeuft_heute);
     const zeile=x=>'<label><input type="checkbox" name="mit" value="'+esc(x.id)+'"'+(mein.has(x.id)?' checked':'')+'><span><i class="p696sp-wahltext"><b>'+esc(x.name)+'</b>'+(x.laeuft_heute?'':'<small>heute noch kein Lauf eingetragen</small>')+'</i></span></label>';
@@ -73801,15 +73870,13 @@ const P696Spiel = (() => {
       '<div class="p696sp-karte p696sp-lager"><div class="p696sp-reihe">'+packSvg('gold')+'<div><b>Zu viert: Trainingslager</b><br><span>Ein Gold-Pack für jeden, einmal pro Woche'+(g.lager_woche?' (diese Woche schon geschafft)':'')+'. Zu zweit oder zu dritt gibt es ein Bronze-Pack.</span></div></div></div>'+
       '<p class="p696sp-hinweis">Ohne Foto zählt es, wenn einer von euch das Foto hochlädt oder eure Aufzeichnungen dieselbe Strecke zeigen.</p>',
       async f=>{const mit=f.getAll('mit');if(!mit.length)throw new Error('Bitte mindestens einen Mitläufer wählen.');
-        const r=await api2(d,'gemeinsam',{mit,...(foto?{foto:foto.bild}:{})});
+        const r=await speichern(d,'gemeinsam',{mit});if(!sub.open)return;
         const pk=(r.packs||[])[0];msg(pk?'Eingetragen. Dein Bonus-Pack wartet.':'Eingetragen. Das Pack kommt, sobald das Foto da ist oder die Strecke passt.');
         if(pk)sub.danach=()=>packOeffnen(dlg,d,pk,refresh,msg);},'Übernehmen',refresh);
     sub.querySelector('form').insertAdjacentHTML('beforeend','<p class="p696sp-fuss">Das Bonus-Pack kommt zusätzlich zum Pack für den Lauf.</p>');
     sub.querySelector('[data-zu]').textContent='Zurück';
     sub.querySelector('[data-alle]')?.addEventListener('click',e=>{sub.querySelector('[data-rest]').hidden=false;e.target.remove();});
-    const f=sub.querySelector('input[name=foto]');
-    f.addEventListener('change',async()=>{foto=null;try{foto=await bildVorbereiten(f.files[0]);sub.querySelector('[data-fotoname]').textContent=foto?'Foto gewählt · ändern':'Gemeinsames Foto hochladen';sub.querySelector('.p696sp-status').textContent='';}
-      catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}});
+    const speichern=gruppenFoto(sub,uid);
   }
   // Foto aus dem Verlauf (Foto-Aufgabe, gemeinsamer Lauf). Die Spielleitung kann es streichen.
   async function fotoBlatt(dlg,d,ref,titel,refresh,msg){
