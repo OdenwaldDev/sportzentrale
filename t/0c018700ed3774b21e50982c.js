@@ -389,14 +389,18 @@ function s83Detail(id){
 }
 // Zu- und Absagen: je Mannschaft eine Abstimmung am Termin, eingeladen ist der Kader der Mannschaft
 function s83Form(i,abfrage=false,pushAktiv=true){
+  const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
+  const startKonto=konto();
+  const aktuell=()=>!window.__svbcOut&&konto()===startKonto;
   if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler)){
     svModal(`<section class="kb-retry"><h2>Rückmeldungen</h2><p role="status">Bitte lade die Abstimmungen vor dem Bearbeiten vollständig.</p><button class="btn" type="button" id="s83NeuLaden">Neu laden</button></section>`);
     const retry=document.getElementById('s83NeuLaden');
     retry.onclick=async()=>{
+      if(!aktuell()||!retry.isConnected)return;
       retry.disabled=true;retry.textContent='Wird geladen …';
       try{
         await kbLoad(true);
-        if(retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage,pushAktiv);
+        if(aktuell()&&retry.isConnected&&KB.loaded&&!KB.loading&&!KB.pollFehler)s83Form(i,abfrage,pushAktiv);
       }finally{if(retry.isConnected){retry.disabled=false;retry.textContent='Erneut versuchen'}}
     };
     return;
@@ -457,9 +461,6 @@ function s83Form(i,abfrage=false,pushAktiv=true){
     zeigeFristen();
   }
   let extra=false,prueft=erlaubt('1')&&!erlaubt('2'),fehlerRecht=false;
-  const konto=()=>typeof SVU==='undefined'?null:SVU?.id;
-  const startKonto=konto();
-  const aktuell=()=>!window.__svbcOut&&konto()===startKonto;
   const darf=t=>aktuell()&&(t==='1'?erlaubt('1'):t==='2'?erlaubt('2')||(erlaubt('1')&&extra):t==='12'&&erlaubt('1')&&(erlaubt('2')||extra));
   const wahl=()=>[...st.teams].sort().join('');
   function anzeigen(){
@@ -547,6 +548,7 @@ function s83Form(i,abfrage=false,pushAktiv=true){
       if(!result.data?.id)throw Error('Keine Bestätigung erhalten');
       hinweise=result.data.hinweise;
     }catch(error){
+      if(!aktuell()||!F.isConnected)return;
       if(error?.code==='42501'&&extra){extra=false;fehlerRecht=true;}
       F.inert=false;delete F.dataset.speichert;sicher.hidden=true;anzeigen();
       if(error?.code==='P0460'){
@@ -559,17 +561,18 @@ function s83Form(i,abfrage=false,pushAktiv=true){
         const edit=document.createElement('button');
         edit.type='button';edit.className='btn ghost';edit.textContent='Vorhandenen Termin bearbeiten';
         edit.onclick=async()=>{
+          if(!aktuell()||!edit.isConnected||F.inert)return;
           edit.disabled=true;
           try{
             const ausserhalb=KAL.von&&KAL.bis&&(d<KAL.von||d>KAL.bis);
             await Promise.all([kalLoad(ausserhalb?d:KAL.von,ausserhalb?d:KAL.bis,true),kbLoad(true)]);
-            if(!edit.isConnected||F.inert)return;
+            if(!aktuell()||!edit.isConnected||F.inert)return;
             const alt=!KAL.err&&s83Event(error.details);
             if(!alt||!alt.ed||!alt.sicht?.some(s=>s==='team:h1'||s==='team:h2')){
               warn('Öffne den vorhandenen Termin im Kalender oder frage die zuständige Person.');return;
             }
             s83Form(alt,false,$('#s83Push').checked);
-          }catch{if(edit.isConnected)warn('Der Termin konnte nicht geladen werden. Bitte öffne ihn im Kalender.');}
+          }catch{if(aktuell()&&edit.isConnected)warn('Der Termin konnte nicht geladen werden. Bitte öffne ihn im Kalender.');}
         };
         $('#s83Fehler').append(edit);
         return;
@@ -577,10 +580,11 @@ function s83Form(i,abfrage=false,pushAktiv=true){
       warn(error?.code==='42501'?'Du hast für diese Auswahl kein Terminrecht.':svFehlerText(error));
       return;
     }
+    if(!aktuell())return;
     let meldung=i?'Änderungen gespeichert':'Veranstaltung angelegt';
     if(push&&!rsvp)meldung+=hinweise?' · Push vorgemerkt':' · Keine neuen Empfänger';
     if(F.isConnected)closeOverlay(); kToast(meldung);
-    await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(svCurTab() === 'training') trRender(); };
+    await Promise.all([kalLoad(null, null, true), kbLoad(true)]); if(aktuell()&&svCurTab() === 'training') trRender(); };
 
 }
 // Zu- und Absagen einer Veranstaltung: ohne „Anwesenheit vorbereiten“ (das gibt es nur für Training und Spiel)
