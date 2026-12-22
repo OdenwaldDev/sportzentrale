@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.552', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.553', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.553',v:'0.99.553',datum:'2026-12-22',titel:'Deine Bereiche in Orga',kurz:'Wenn ein Schnellzugriff wegfällt, findest du den Bereich wieder an seinem bisherigen Platz.',punkte:[{t:'Offene Aufgaben bleiben direkt am zugehörigen Eintrag sichtbar.'}]},
   {id:'0.99.552',v:'0.99.552',datum:'2026-12-22',titel:'Aktive Zeit im Browser',kurz:'Die freiwillige Nutzungsstatistik pausiert auch beim Wechsel in ein anderes Fenster.',punkte:[{t:'Erst wenn du die App wieder bedienst, zählt die Zeit weiter.'}]},
   {id:'0.99.551',v:'0.99.551',datum:'2026-12-22',titel:'Ein Lauf, eine Einladung',kurz:'Der Run Club erkennt, wenn du für dieselbe Uhrzeit bereits einen Lauf geplant hast.',punkte:[{t:'Auch nach einer längeren Verbindungsstörung wird beim erneuten Speichern kein zweiter Lauf zur gleichen Zeit angelegt.'}]},
   {id:'0.99.550',v:'0.99.550',datum:'2026-12-22',titel:'Einladungen im Run Club',kurz:'Beim Einladen bleibt deine Auswahl fest, bis die App eine Antwort erhält.',punkte:[{t:'Wenn die Übersicht nach dem Speichern nicht lädt, siehst du trotzdem, dass dein Lauf geplant ist.'}]},
@@ -42420,10 +42421,13 @@ function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
  let nav=hello.querySelector('.hzRessorts')||home.querySelector(':scope > .hzRessorts');
  const clear=()=>{nav?.remove()};
+ const restoreEntries=()=>{
+  for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
+ };
  home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();return false}
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();restoreEntries();return false}
  if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
-  clear();nav=null;
+  clear();restoreEntries();nav=null;
   const alt=HZ.rollen?.uid===uid?HZ.rollen:null;
   const state=HZ.rollen={uid,player:!!alt?.player,keys:[],laden:true,versuch:(alt?.versuch||0)+1};
   const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
@@ -42443,7 +42447,7 @@ function hzMeineRollen(home,hello,junior){
   });
  }
  const state=HZ.rollen;
- if(home.dataset.bereich==='gesundheit'){clear();return state.player}
+ if(home.dataset.bereich==='gesundheit'){clear();restoreEntries();return state.player}
  const allowed=k=>k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
  const entries=[
  ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
@@ -42506,7 +42510,7 @@ function hzMeineRollen(home,hello,junior){
    }else if(ziel.getClientRects().length&&getComputedStyle(ziel).visibility==='visible')entries.splice(i,1);
   }
  }
- if(!entries.length){clear();return state.player}
+ if(!entries.length){clear();restoreEntries();return state.player}
  const key=JSON.stringify([uid,entries.map(e=>e[0])]);
  if(nav?.dataset.key!==key){
   clear();nav=document.createElement('nav');nav.className='hzRessorts';nav.dataset.key=key;nav.setAttribute('aria-label','Meine Bereiche');

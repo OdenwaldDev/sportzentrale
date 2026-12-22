@@ -531,10 +531,13 @@ function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
  let nav=hello.querySelector('.hzRessorts')||home.querySelector(':scope > .hzRessorts');
  const clear=()=>{nav?.remove()};
+ const restoreEntries=()=>{
+  for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
+ };
  home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();return false}
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();restoreEntries();return false}
  if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
-  clear();nav=null;
+  clear();restoreEntries();nav=null;
   const alt=HZ.rollen?.uid===uid?HZ.rollen:null;
   const state=HZ.rollen={uid,player:!!alt?.player,keys:[],laden:true,versuch:(alt?.versuch||0)+1};
   const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
@@ -554,7 +557,7 @@ function hzMeineRollen(home,hello,junior){
   });
  }
  const state=HZ.rollen;
- if(home.dataset.bereich==='gesundheit'){clear();return state.player}
+ if(home.dataset.bereich==='gesundheit'){clear();restoreEntries();return state.player}
  const allowed=k=>k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
  const entries=[
  ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
@@ -617,7 +620,7 @@ function hzMeineRollen(home,hello,junior){
    }else if(ziel.getClientRects().length&&getComputedStyle(ziel).visibility==='visible')entries.splice(i,1);
   }
  }
- if(!entries.length){clear();return state.player}
+ if(!entries.length){clear();restoreEntries();return state.player}
  const key=JSON.stringify([uid,entries.map(e=>e[0])]);
  if(nav?.dataset.key!==key){
   clear();nav=document.createElement('nav');nav.className='hzRessorts';nav.dataset.key=key;nav.setAttribute('aria-label','Meine Bereiche');
