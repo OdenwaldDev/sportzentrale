@@ -365,7 +365,15 @@ function hzVerlauf(uid,active,canStart=true){
  const valid=id=>id===revision&&root.open&&active();
  const call=async(action,token=null,days=null)=>{
   if(!active())throw Error();
-  const result=await fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  const query=fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  const controller=new AbortController();
+  let timer,result;
+  try{
+   const timeout=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{reject(Error());controller.abort()},15000);
+   });
+   result=await Promise.race([timeout,query.abortSignal?query.abortSignal(controller.signal):query]);
+  }finally{clearTimeout(timer)}
   if(result?.error||!result?.data)throw Error();
   return result.data;
  };
@@ -402,6 +410,12 @@ function hzVerlauf(uid,active,canStart=true){
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
+   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+   const gapDays=(Date.parse(today)-Date.parse(archive.tage[0].tag))/86400000-1;
+   if(gapDays>0){
+    line(gapDays===1?'Gestern fehlt im Verlauf.':'Zuletzt fehlen '+gapDays+' Tage im Verlauf.');
+    line('Die Wochenübersicht gleicht die letzten sechs abgeschlossenen Tage ab.');
+   }
    line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
    let count=0,previousDay;

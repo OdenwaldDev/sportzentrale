@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.565', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.566', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.566',v:'0.99.566',datum:'2026-12-22',titel:'Dein Health-Verlauf',kurz:'Du siehst, wenn die letzten Tage im Verlauf fehlen.',punkte:[{t:'Bleibt der Abruf hängen, kannst du nach 15 Sekunden erneut prüfen.'}]},
   {id:'0.99.565',v:'0.99.565',datum:'2026-12-22',titel:'Neuigkeiten in Orga',kurz:'Neue Meldungen erscheinen auch bei geöffneter Liste.',punkte:[{t:'Wenn der Abruf stockt, bleiben deine Meldungen sichtbar und du kannst es erneut versuchen.'}]},
   {id:'0.99.564',v:'0.99.564',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Der Server wartet nur begrenzt auf eine Antwort des Push-Dienstes.',punkte:[{t:'Bei einer Zeitüberschreitung bleibt dein Gerät registriert.'}]},
   {id:'0.99.563',v:'0.99.563',datum:'2026-12-22',titel:'Orga',kurz:'Die freiwillige Statistik erkennt kurze Bereichswechsel.',punkte:[{t:'Wenn du Orga verlässt, endet die laufende Sichtzeit der Banner.'}]},
@@ -42349,7 +42350,15 @@ function hzVerlauf(uid,active,canStart=true){
  const valid=id=>id===revision&&root.open&&active();
  const call=async(action,token=null,days=null)=>{
   if(!active())throw Error();
-  const result=await fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  const query=fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  const controller=new AbortController();
+  let timer,result;
+  try{
+   const timeout=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{reject(Error());controller.abort()},15000);
+   });
+   result=await Promise.race([timeout,query.abortSignal?query.abortSignal(controller.signal):query]);
+  }finally{clearTimeout(timer)}
   if(result?.error||!result?.data)throw Error();
   return result.data;
  };
@@ -42386,6 +42395,12 @@ function hzVerlauf(uid,active,canStart=true){
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
+   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+   const gapDays=(Date.parse(today)-Date.parse(archive.tage[0].tag))/86400000-1;
+   if(gapDays>0){
+    line(gapDays===1?'Gestern fehlt im Verlauf.':'Zuletzt fehlen '+gapDays+' Tage im Verlauf.');
+    line('Die Wochenübersicht gleicht die letzten sechs abgeschlossenen Tage ab.');
+   }
    line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
    let count=0,previousDay;
