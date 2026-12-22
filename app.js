@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.543', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.544', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.544',v:'0.99.544',datum:'2026-12-22',titel:'Partner zum Saisonwechsel',kurz:'Zusagen zählen bis zum letzten Tag der vereinbarten Laufzeit.',punkte:[{t:'Danach bleiben Folgevereinbarungen sichtbar. Für frühere Bandenpartner kann wieder neues Potenzial angezeigt werden.'}]},
   {id:'0.99.543',v:'0.99.543',datum:'2026-12-22',titel:'Passende Update-Hinweise',kurz:'Erinnerungen richten sich nach veröffentlichten Webversionen.',punkte:[{t:'Wenn eines deiner Geräte bereits die aktuelle Webversion gemeldet hat, entfällt die Erinnerung.'}]},
   {id:'0.99.542',v:'0.99.542',datum:'2026-12-22',titel:'Webversionen vergleichen',kurz:'Die Geräteübersicht berücksichtigt auch die letzte Stelle der Webversion.',punkte:[{t:'Nach einer unterbrochenen Verbindung kann die App die Versionsmeldung nachholen.'}]},
   {id:'0.99.541',v:'0.99.541',datum:'2026-12-22',titel:'Android-Update prüfen',kurz:'Für den geschlossenen Test gibt es Build 15.',punkte:[{t:'Bei einer älteren Android-Version kannst du direkt im Play Store nachsehen. Eine laufende Aufzeichnung hat Vorrang.'},{t:'Die Geräteübersicht zeigt die gemeldete App-Buildnummer getrennt von der Webversion.'}]},
@@ -60577,7 +60578,7 @@ function pzZeitDaten(d,h,jahr=false){
  }
  // Die Jahreskarte zeigt ausschließlich bereits laufende Verträge.
  for(const z of jahr?[]:(d.zusagen||[])){
-  if(!tag(z.zugesagt_am)||z.zugesagt_am>h)continue;
+  if(!tag(z.zugesagt_am)||z.zugesagt_am>h||pzZusageAbgelaufen(z,h))continue;
   const linked=V.find(v=>v.id&&v.id===z.vertrag?.id&&v.sponsor===z.sponsor);
   const same=V.filter(v=>v.sponsor===z.sponsor&&v.beginn&&+v.beginn.slice(0,4)-Number(v.beginn.slice(5,7)<'07')===+z.saison&&(v.positionen||[]).some(p=>p.key===z.stufe));
   const signed=same.filter(v=>v.status!=='angebot');
@@ -60665,10 +60666,12 @@ function pzZeitDaten(d,h,jahr=false){
  }
  // Eine lückenhafte Akte darf kein zusätzliches Kontaktmodell auslösen.
  const known=new Set([...unklar,...V.filter(v=>v.status!=='angebot').map(v=>v.sponsor),
-  ...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h).map(z=>z.sponsor),...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
+  ...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)).map(z=>z.sponsor),...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
  for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
+  // Ein früherer Kontakt zur inzwischen erledigten Zusage ist kein neues Angebot.
+  if((d.zusagen||[]).some(z=>z.sponsor===k.sponsor&&pzZusageAbgelaufen(z,h)&&z.zugesagt_am>=k.am))continue;
   const price=d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis;
   // Kontakte sind Modellwerte. Die Planungssaison bleibt beim Filtern fest.
   const plan=Number(d.angebotsSaison)||Number(k.am.slice(0,4))+(k.am.slice(5,7)>='07'?1:0);
@@ -60691,6 +60694,11 @@ function pzLetzteKontakte(d,h){
  }
  return result;
 }
+function pzZusageAbgelaufen(z,h){
+ if(!/^\d{4}$/.test(String(z.saison))||Number(z.saison)<=1900)return false;
+ const ende=pzPlanEnde({beginn:z.saison+'-07-01',saisons:z.planung_saisons});
+ return !!ende&&ende<h;
+}
 function pzPlanEnde(v){
  if(v.ende)return v.ende;
  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.beginn)||!Number.isInteger(v.saisons)||v.saisons<1)return null;
@@ -60702,7 +60710,7 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const netto=Math.round(preis*100);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
- const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
+ const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
  const pool=new Map();
  if(h<'2026-11-13'||!Array.isArray(d.zusagen)||Number(d.verein?.ust_satz)!==19)return [];
  for(const f of S){
