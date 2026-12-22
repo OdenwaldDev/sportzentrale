@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.622', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.623', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19932,6 +19932,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.623',v:'0.99.623',datum:'2026-12-22',titel:'Monatsauswertung',kurz:'Die Monatsübersicht kennzeichnet fehlende Messwerte.',punkte:[{r:'admin',t:'Bei fehlenden Aufrufen oder Zeiten weist die Auswertung auf die Messlücke hin.'}]},
   {id:'0.99.622',v:'0.99.622',datum:'2026-12-22',titel:'Bandenplan',kurz:'Belegte Banden ohne verknüpfte Firma lassen sich direkt im Plan prüfen.',punkte:[{r:'admin',t:'Unter „Firmenzuordnung prüfen“ öffnet ein Tipp die Firmenauswahl. Vereinsbanner können ohne Zuordnung bleiben.'}]},
   {id:'0.99.621',v:'0.99.621',datum:'2026-12-22',titel:'Health',kurz:'Tage im Hintergrund ergänzen',punkte:[{r:'alle',t:'Mit der passenden Android-Version kannst du unter Mein Verlauf für 30 Tage fehlende Tageswerte ergänzen lassen. Du kannst den Abgleich jederzeit stoppen.'}]},
   {id:'0.99.620',v:'0.99.620',datum:'2026-12-22',titel:'Laufchallenge · Dein Squad',kurz:'Bis zu vier Mitspieler in deinem Squad bringen dir Gold, wenn sie trainieren.',punkte:[{r:'admin',t:'Zum Start gibt es ein Startpack mit bis zu vier zufälligen Mitspielern. Sie stehen gleich in deinem Squad.'},{r:'admin',t:'Trägt einer von ihnen eine Einheit ein, bekommst du sofort Gold. Gebucht wird es, sobald du in der Woche selbst trainiert hast oder pausierst.'},{r:'admin',t:'Ein Wechsel am Tag. Eine doppelt gezogene Karte steigt auf und zahlt mehr. Sonntags gibt es ein Bronze-Pack für jede Karte, deren Spieler sein Wochenziel geschafft hat.'}]},
@@ -25881,7 +25882,7 @@ function n2Monatskarte(d){
  if(!d?.aktuell?.verfuegbar)return '<p class="note">Monatsauswertung momentan nicht verfügbar.</p>';
  function month(m){
   const n=x=>Math.max(0,Number(x)||0),date=s=>n2E(String(s).split('-').reverse().join('.'));
-  const pct=m.moeglich?Math.round(100*m.dabei/m.moeglich):0;
+  const pct=m.moeglich?(100*m.dabei/m.moeglich).toLocaleString('de-DE',{maximumFractionDigits:1}):0;
   let html='<div class="n2-monat"><small>'+date(m.ab)+' bis '+date(m.bis)+'</small>'+
    '<h3>Freiwillige Teilnahme</h3><div class="n2-quote"><b>'+n(m.dabei)+' von '+n(m.moeglich)+'</b><span>'+(m.moeglich?pct+' %':'')+'</span></div>'+
    '<progress aria-label="Messabdeckung" max="'+Math.max(1,n(m.moeglich))+'" value="'+n(m.dabei)+'"></progress>'+
@@ -25909,10 +25910,19 @@ function n2Monatskarte(d){
   const rows=m.bereiche||[];
   html+='<h4>Erreichte Konten</h4><p>Die Zugriffsrechte unterscheiden sich je nach Rolle. Wie viele Konten Zugang hatten, ist für den Zeitraum unbekannt.</p>';
   if(!rows.length)html+='<p>Kein Bereich erreicht die Anzeigegrenze von fünf Konten.</p>';
-  html+=rows.map(r=>'<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><small>'+n(r.aufrufe)+' Aufrufe · '+n2Min(r.sek)+' gesamt · '+n(r.wieder)+' wiedergekehrt</small></div>').join('');
+  html+=rows.map(r=>{
+   const aufrufe=n(r.aufrufe),sek=n(r.sek);
+   const werte=[aufrufe?aufrufe+(aufrufe===1?' Aufruf':' Aufrufe'):'Keine Aufrufe erfasst',
+    sek?n2Min(sek)+' gesamt':'Keine aktive Zeit erfasst',n(r.wieder)+' wiedergekehrt'];
+   return '<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><small>'+werte.join(' · ')+'</small></div>';
+  }).join('');
   const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');
-  const hint=pct<50?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':top?'Prüfidee für „'+n2E(top.titel)+'“: Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
-  return html+'<p class="n2-deutung">'+hint+'</p><p>Bereiche unter fünf Konten bleiben verborgen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
+  const luecke=rows.some(r=>!n(r.aufrufe)||!n(r.sek));
+  const basisHinweis=luecke?'<p>Kurze Aufrufe können ohne messbare Zeit bleiben. Aufrufe und aktive Zeit getrennt betrachten.</p>':'';
+  const hint=
+   2*n(m.dabei)<n(m.moeglich)?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':
+   luecke?'Vor einem Vergleich die Abdeckung prüfen.':top?'Prüfidee für „'+n2E(top.titel)+'“ · Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
+  return html+basisHinweis+'<p class="n2-deutung">'+hint+'</p><p>Bereiche unter fünf Konten bleiben verborgen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
  }
  return '<section class="n2-monatsblick" aria-label="Monatsauswertung">'+month(d.aktuell)+(d.vorher?.verfuegbar?'<details><summary>Vormonat ansehen</summary>'+month(d.vorher)+'</details>':'')+'</section>';
 }

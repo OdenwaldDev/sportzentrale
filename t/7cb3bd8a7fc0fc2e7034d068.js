@@ -352,7 +352,7 @@ function n2Monatskarte(d){
  if(!d?.aktuell?.verfuegbar)return '<p class="note">Monatsauswertung momentan nicht verfügbar.</p>';
  function month(m){
   const n=x=>Math.max(0,Number(x)||0),date=s=>n2E(String(s).split('-').reverse().join('.'));
-  const pct=m.moeglich?Math.round(100*m.dabei/m.moeglich):0;
+  const pct=m.moeglich?(100*m.dabei/m.moeglich).toLocaleString('de-DE',{maximumFractionDigits:1}):0;
   let html='<div class="n2-monat"><small>'+date(m.ab)+' bis '+date(m.bis)+'</small>'+
    '<h3>Freiwillige Teilnahme</h3><div class="n2-quote"><b>'+n(m.dabei)+' von '+n(m.moeglich)+'</b><span>'+(m.moeglich?pct+' %':'')+'</span></div>'+
    '<progress aria-label="Messabdeckung" max="'+Math.max(1,n(m.moeglich))+'" value="'+n(m.dabei)+'"></progress>'+
@@ -380,10 +380,19 @@ function n2Monatskarte(d){
   const rows=m.bereiche||[];
   html+='<h4>Erreichte Konten</h4><p>Die Zugriffsrechte unterscheiden sich je nach Rolle. Wie viele Konten Zugang hatten, ist für den Zeitraum unbekannt.</p>';
   if(!rows.length)html+='<p>Kein Bereich erreicht die Anzeigegrenze von fünf Konten.</p>';
-  html+=rows.map(r=>'<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><small>'+n(r.aufrufe)+' Aufrufe · '+n2Min(r.sek)+' gesamt · '+n(r.wieder)+' wiedergekehrt</small></div>').join('');
+  html+=rows.map(r=>{
+   const aufrufe=n(r.aufrufe),sek=n(r.sek);
+   const werte=[aufrufe?aufrufe+(aufrufe===1?' Aufruf':' Aufrufe'):'Keine Aufrufe erfasst',
+    sek?n2Min(sek)+' gesamt':'Keine aktive Zeit erfasst',n(r.wieder)+' wiedergekehrt'];
+   return '<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><small>'+werte.join(' · ')+'</small></div>';
+  }).join('');
   const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');
-  const hint=pct<50?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':top?'Prüfidee für „'+n2E(top.titel)+'“: Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
-  return html+'<p class="n2-deutung">'+hint+'</p><p>Bereiche unter fünf Konten bleiben verborgen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
+  const luecke=rows.some(r=>!n(r.aufrufe)||!n(r.sek));
+  const basisHinweis=luecke?'<p>Kurze Aufrufe können ohne messbare Zeit bleiben. Aufrufe und aktive Zeit getrennt betrachten.</p>':'';
+  const hint=
+   2*n(m.dabei)<n(m.moeglich)?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':
+   luecke?'Vor einem Vergleich die Abdeckung prüfen.':top?'Prüfidee für „'+n2E(top.titel)+'“ · Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
+  return html+basisHinweis+'<p class="n2-deutung">'+hint+'</p><p>Bereiche unter fünf Konten bleiben verborgen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
  }
  return '<section class="n2-monatsblick" aria-label="Monatsauswertung">'+month(d.aktuell)+(d.vorher?.verfuegbar?'<details><summary>Vormonat ansehen</summary>'+month(d.vorher)+'</details>':'')+'</section>';
 }
