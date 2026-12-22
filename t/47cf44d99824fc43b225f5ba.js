@@ -1156,9 +1156,13 @@ const spV=p=>'Beta '+((p&&(p.v||p.id))||'');
 const SV_PATCH_LABEL=spV(SV_PATCHES[0]);
 function spFor(p){ return (p.punkte||[]).filter(x=>!x.r||(x.r==='team'&&canTraining())||(x.r==='scout'&&canScout())||(x.r==='admin'&&isAdmin())||(x.r==='partner'&&typeof spoDarf==='function'&&spoDarf('sponsoring'))||(x.r==='studio'&&typeof svTabAllowed==='function'&&svTabAllowed('studio'))||(!['team','scout','admin','partner','studio'].includes(x.r)&&typeof svTabAllowed==='function'&&svTabAllowed(x.r))); }
 function spDate(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}); }catch(e){ return d; } }
-function spSeen(){ let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){} return (SV_PREFS&&SV_PREFS.patch_seen)||l||''; }
+function spOwner(){return typeof SVU!=='undefined'&&!window.__svbcOut&&SVU?.id||''}
+function spLocal(key){const uid=spOwner();try{return uid&&localStorage.getItem(key+':'+uid)||''}catch{return ''}}
+function spSave(key,value){const uid=spOwner();try{if(uid)localStorage.setItem(key+':'+uid,value)}catch{}}
+function spWasShown(){return window.__spShown===true||!!spOwner()&&window.__spShown===spOwner()}
+function spSeen(){ const l=spLocal('sv_patch'); return (SV_PREFS&&SV_PREFS.patch_seen)||l||''; }
 function spUnseen(){ const s=spSeen(), i=SV_PATCHES.findIndex(p=>p.id===s); return i<0?(s?SV_PATCHES.slice(0,1):SV_PATCHES.slice(0,1)):SV_PATCHES.slice(0,i); }
-async function spMark(){ try{ localStorage.setItem('sv_patch',SV_PATCH_LATEST); }catch(e){} if(SV_PREFS)SV_PREFS.patch_seen=SV_PATCH_LATEST; spBadge();
+async function spMark(owner=spOwner()){ if(!owner||owner!==spOwner())return; spSave('sv_patch',SV_PATCH_LATEST); if(SV_PREFS?.patch_seen===SV_PATCH_LATEST)return; if(SV_PREFS)SV_PREFS.patch_seen=SV_PATCH_LATEST; spBadge();
   try{ await SVB.sb.rpc('patch_gesehen',{p_id:SV_PATCH_LATEST}); }catch(e){ console.warn(e); } }
 function spGo(k){
   closeOverlay(); try{ svSheet(false); }catch(e){}
@@ -1171,9 +1175,9 @@ function spCanGo(g){ return !!g&&(SP_TEAM.includes(g)?canTraining():SP_SCOUT.inc
 function spItem(x,btn){ return `<div class="sp-it"><span class="sp-ic">${x.ic||'•'}</span><div><b>${svEsc(x.t)}</b><p>${svEsc(x.d||'')}</p>${btn&&spCanGo(x.go)?`<button class="sp-go" data-spgo="${svEsc(x.go)}">Ausprobieren →</button>`:''}</div></div>`; }
 function spMessung(id){
   const aktiv=typeof n2Erlaubt==='function'&&n2Erlaubt()&&/^0[.]99[.][0-9]{1,6}$/.test(id);
-  const epoch=aktiv?N2.epoch:null;
+  const epoch=aktiv?N2.epoch:null,owner=spOwner();
   return (art,e)=>{
-    if(!aktiv||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
+    if(!aktiv||owner!==spOwner()||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
     n2Ev('u:patch:'+id+':'+art);
   };
 }
@@ -1190,12 +1194,12 @@ function spPopup(force){
   if(!force){
     if(!SV_PREFS||!(SV_PREFS.onboarding_at||SV_PREFS.skip))return;
     if(SV_PREFS.skip){ let t=''; try{ t=localStorage.getItem('sv_patch_test')||''; }catch(e){} if(!t)return; }   // automatisierte Browser: nur auf Wunsch
-    if(spSeen()===SV_PATCH_LATEST||window.__spShown)return;
+    if(spSeen()===SV_PATCH_LATEST||spWasShown())return;
     const g=document.getElementById('gate');
     if((g&&!g.classList.contains('done'))||document.querySelector('#overlay.open')||document.getElementById('onb')||document.getElementById('onbTourL')){   // gerade ein anderes Fenster offen → gleich nochmal versuchen
-      spPopup.n=(spPopup.n||0)+1; if(spPopup.n<30)setTimeout(()=>spPopup(),2000); return; }
+      spPopup.n=(spPopup.n||0)+1; if(spPopup.n<30)setTimeout((uid)=>{if(uid&&uid===spOwner())spPopup()},2000,spOwner()); return; }
   }
-  window.__spShown=true;
+  const owner=spOwner();window.__spShown=owner;
   const U0=spUnseen(); let U=U0.filter(p=>spFor(p).length);   // 0.30: neuestes Update, das für diese Rolle etwas enthält
   if(!U.length&&SV_PATCHES.findIndex(p=>p.id===spSeen())<0){ const f=SV_PATCHES.find(p=>spFor(p).length); if(f)U=[f]; }   // noch nie gesehen: das neueste passende
   const P=U[0], L=P?spFor(P):[], more=U.length-1;
@@ -1209,9 +1213,9 @@ function spPopup(force){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     if(popup?.isConnected&&popup.getClientRects().length&&popup.closest('#overlay.open'))log('show');
   }));
-  document.getElementById('svClose').onclick=e=>{log('close',e);spMark();closeOverlay()};
-  ok.onclick=e=>{ log('close',e); spMark(); closeOverlay(); };
-  document.getElementById('spMore').onclick=e=>{ log('more',e); spMark(); spHistory(); };
+  document.getElementById('svClose').onclick=e=>{log('close',e);spMark(owner);closeOverlay()};
+  ok.onclick=e=>{ log('close',e); spMark(owner); closeOverlay(); };
+  document.getElementById('spMore').onclick=e=>{ if(owner!==spOwner())return; log('more',e); spMark(owner); spHistory(); };
 }
 /* ---------- Patch-Historie ---------- */
 function spOpenHistory(event){
@@ -1270,34 +1274,34 @@ function spEntries(){
    Sportzentrale Beta 0.37 · Neuigkeiten nur einmal, Erinnerung bei alter Version
    Wunsch Albert (30.09.2026): „Ich will nicht jedes Mal die Patch-Notes angezeigt bekommen, wenn ich die App öffne.“
    - Das Update-Fenster zählt als gesehen, sobald es zu ist, egal wie (OK, ✕, daneben tippen, App zu)
-   - Höchstens ein Update-Fenster pro Tag und Gerät. Mehrere Updates an einem Tag: gesammelt beim nächsten Mal, bis dahin „neu“ im Menü
+   - Höchstens ein Update-Fenster pro Tag, Konto und Gerät. Mehrere Updates an einem Tag: gesammelt beim nächsten Mal, bis dahin „neu“ im Menü
    - Gesehen wird aus Datenbank UND Gerät gelesen, das Neuere gilt (fällt das Speichern im Funkloch aus, kommt es trotzdem nicht wieder)
    - Push „Neue Version“ (Server, höchstens alle 7 Tage bei wirklich veralteter App): Tipp darauf öffnet direkt „Was ist neu“
    ===================================================================== */
 const SP_POP_KEY='sv_patch_pop', SP_POP_PAUSE=20*36e5;
 function spIdx(x){ const k=SV_PATCHES.findIndex(p=>p.id===x); return k<0?1e9:k; }
 spSeen=function(){
-  let l=''; try{ l=localStorage.getItem('sv_patch')||''; }catch(e){}
+  let l=''; try{ l=spLocal('sv_patch')||''; }catch(e){}
   const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
   if(!d||!l)return d||l||'';
   return spIdx(l)<spIdx(d)?l:d;
 };
 // Gerät weiß mehr als die Datenbank (Speichern ging mal nicht durch): nachtragen
-setTimeout(()=>{ try{ const l=localStorage.getItem('sv_patch')||''; const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
+setTimeout(()=>{ try{ const l=spLocal('sv_patch')||''; const d=(SV_PREFS&&SV_PREFS.patch_seen)||'';
   if(l&&spIdx(l)<1e9&&spIdx(l)<spIdx(d)){ if(SV_PREFS)SV_PREFS.patch_seen=l; SVB.sb.rpc('patch_gesehen',{p_id:l}).then(()=>{},()=>{}); } }catch(e){} },4000);
 
-function spPopZeit(){ let t=0; try{ t=+localStorage.getItem(SP_POP_KEY)||0; }catch(e){} return t; }
+function spPopZeit(){ let t=0; try{ t=+spLocal(SP_POP_KEY)||0; }catch(e){} return t; }
 let _spOffen=false;
-function spFertig(){ if(!_spOffen)return; _spOffen=false; spMark(); }
+function spFertig(){ const owner=_spOffen; _spOffen=false; if(owner)spMark(owner); }
 { const _sp=spPopup; spPopup=function(force){
-  if(!force&&spSeen()!==SV_PATCH_LATEST&&!window.__spShown&&Date.now()-spPopZeit()<SP_POP_PAUSE){ try{ spBadge(); }catch(e){} return; }   // heute schon eins gesehen: nur „neu“ im Menü
+  if(!force&&spSeen()!==SV_PATCH_LATEST&&!spWasShown()&&Date.now()-spPopZeit()<SP_POP_PAUSE){ try{ spBadge(); }catch(e){} return; }   // heute schon eins gesehen: nur „neu“ im Menü
   const r=_sp.apply(this,arguments);
-  if(document.querySelector('#modal .sp-pop')){ _spOffen=true; try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){} }
+  if(document.querySelector('#modal .sp-pop')){ _spOffen=spOwner(); try{ spSave(SP_POP_KEY,String(Date.now())); }catch(e){} }
   return r; }; }
 // Wie auch immer das Fenster zugeht: gesehen
 { const _co39=closeOverlay; closeOverlay=function(){ const war=!!document.querySelector('#modal .sp-pop, #modal .sp-hist'); const r=_co39.apply(this,arguments); if(war)spFertig(); return r; }; }
 { const _sh39=spHistory; spHistory=function(){ const r=_sh39.apply(this,arguments); if(_spOffen)spFertig(); return r; }; }
-window.addEventListener('pagehide',()=>{ if(_spOffen){ try{ localStorage.setItem('sv_patch',SV_PATCH_LATEST); }catch(e){} spFertig(); } });
+window.addEventListener('pagehide',()=>{ spFertig(); });
 
 /* ---------- Push „Neue Version“ öffnet direkt „Was ist neu“ ---------- */
 SVZ_ART.update=['📲','Update'];
@@ -1311,8 +1315,8 @@ SVZ_ART.update=['📲','Update'];
     const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(!r?.error&&SVU?.id===owner){window.dispatchEvent(new Event('sv-news-read'));svBadges()} }catch(e){} }
     if(SVU?.id!==owner||window.__svbcOut)return;
-    try{ localStorage.setItem(SP_POP_KEY,String(Date.now())); }catch(e){}
-    window.__spShown=true; _spOffen=true; spHistory();
+    try{ spSave(SP_POP_KEY,String(Date.now())); }catch(e){}
+    window.__spShown=owner; _spOffen=spOwner(); spHistory();
     try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}
     return;
   }
@@ -1632,10 +1636,3 @@ if(typeof MN_A!=='undefined'&&MN_A.skills){ const _set40=MN_A.skills.set; MN_A.s
 // Spielerbogen (externe Spieler): ein zweiter Tipp entfernt den PlayStyle wieder
 document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('.sbskchip[data-sk].v1'); if(!c)return; const k=c.dataset.sk, root=c.closest('#modal')||document;
   setTimeout(()=>{ const n=root.querySelector(`.sbskchip[data-sk="${k}"].v2`); if(n)n.click(); },0); },true);
-
-/* =====================================================================
-   7. Eine Skala: Eye-Test mal zehn = Spielstärke = MScore
-   Kreisliga D 25 · C 40 · B 55 · A 70 · Kreisoberliga 85 · Gruppenliga 100
-   ===================================================================== */
-const SV40_K=1.6;   // alte Abstände (rund 9 Punkte je Liga) auf die neuen 15 Punkte je Liga
-const SV40_MAX=125; // 100 = Stammspieler Gruppenliga (Eye-Test 10); wer darüber liegt, bleibt unterscheidbar
