@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.558', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.559', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19860,6 +19860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.559',v:'0.99.559',datum:'2026-12-22',titel:'Meine Bereiche',kurz:'Aktuelle Zuständigkeiten bei der Rückkehr',punkte:[{t:'Wenn du zur App zurückkehrst und der letzte Abruf mindestens fünf Minuten zurückliegt, prüft Orga deine Bereiche erneut.'}]},
   {id:'0.99.558',v:'0.99.558',datum:'2026-12-22',titel:'Teamtermine',kurz:'Deine Push-Auswahl bleibt erhalten',punkte:[{t:'Wenn du nach einem Hinweis auf einen doppelten Termin den vorhandenen öffnest, bleibt deine Auswahl für Push-Nachrichten erhalten.'}]},
   {id:'0.99.557',v:'0.99.557',datum:'2026-12-22',titel:'Partner',kurz:'Genauerer Abgleich von Zusagen und Angeboten',punkte:[{t:'Bei zehn Prozent Nachlass rundet die App den Jahrespreis auf volle Cent, bevor sie Angebot und Zusage vergleicht.'}]},
   {id:'0.99.556',v:'0.99.556',datum:'2026-12-22',titel:'Nutzungsstatistik',kurz:'Weiter nach einem Verbindungsabbruch',punkte:[{t:'Bleibt eine Antwort aus, kann die freiwillige Statistik beim nächsten Abgleich erneut senden. Beim Kontowechsel wird die laufende Anfrage abgebrochen.'}]},
@@ -42455,11 +42456,13 @@ function hzPlanVorschau(row,v){
 
 function hzRollenErneut(){
  const r=HZ.rollen;
- if(!r?.fehler||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
+ if(!r||(!r.fehler&&r.role===SVU?.role&&Date.now()-r.stand<300000)||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
  r.neu=true;
  hzOrdnen();
 }
 window.addEventListener('online',hzRollenErneut);
+window.addEventListener('sv-native-resume',hzRollenErneut);
+window.addEventListener('sv-app-active',e=>{if(e.detail===true)hzRollenErneut()});
 document.addEventListener('visibilitychange',hzRollenErneut);
 function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
@@ -42469,18 +42472,18 @@ function hzMeineRollen(home,hello,junior){
   for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
  };
  home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();restoreEntries();return false}
- if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){HZ.rollen=null;clear();restoreEntries();return false}
+ if(HZ.rollen?.uid!==uid||HZ.rollen.role!==SVU.role||HZ.rollen.neu){
   clear();restoreEntries();nav=null;
-  const alt=HZ.rollen?.uid===uid?HZ.rollen:null;
-  const state=HZ.rollen={uid,player:!!alt?.player,keys:[],laden:true,versuch:(alt?.versuch||0)+1};
+  const alt=HZ.rollen?.uid===uid&&HZ.rollen.role===SVU.role?HZ.rollen:null;
+  const state=HZ.rollen={uid,role:SVU.role,player:!!alt?.player,keys:[],laden:true,versuch:alt?.fehler?alt.versuch+1:1};
   const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
   Promise.allSettled([
    Promise.resolve().then(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
    Promise.resolve().then(()=>SVB.sb.rpc('meine_mannschaft'))
   ]).then(([f,m])=>{
    if(!valid())return;
-   state.laden=false;
+   state.laden=false;state.stand=Date.now();
    state.fehler=[f,m].some(x=>x.status==='rejected'||!x.value||!!x.value.error);
    if(state.fehler&&state.versuch<=3){
     setTimeout(()=>{if(valid())hzRollenErneut()},[3000,15000,60000][state.versuch-1]);

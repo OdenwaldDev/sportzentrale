@@ -521,11 +521,13 @@ function hzPlanVorschau(row,v){
 
 function hzRollenErneut(){
  const r=HZ.rollen;
- if(!r?.fehler||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
+ if(!r||(!r.fehler&&r.role===SVU?.role&&Date.now()-r.stand<300000)||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
  r.neu=true;
  hzOrdnen();
 }
 window.addEventListener('online',hzRollenErneut);
+window.addEventListener('sv-native-resume',hzRollenErneut);
+window.addEventListener('sv-app-active',e=>{if(e.detail===true)hzRollenErneut()});
 document.addEventListener('visibilitychange',hzRollenErneut);
 function hzMeineRollen(home,hello,junior){
  const uid=SVU?.id;
@@ -535,18 +537,18 @@ function hzMeineRollen(home,hello,junior){
   for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
  };
  home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){clear();restoreEntries();return false}
- if(HZ.rollen?.uid!==uid||HZ.rollen.neu){
+ if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){HZ.rollen=null;clear();restoreEntries();return false}
+ if(HZ.rollen?.uid!==uid||HZ.rollen.role!==SVU.role||HZ.rollen.neu){
   clear();restoreEntries();nav=null;
-  const alt=HZ.rollen?.uid===uid?HZ.rollen:null;
-  const state=HZ.rollen={uid,player:!!alt?.player,keys:[],laden:true,versuch:(alt?.versuch||0)+1};
+  const alt=HZ.rollen?.uid===uid&&HZ.rollen.role===SVU.role?HZ.rollen:null;
+  const state=HZ.rollen={uid,role:SVU.role,player:!!alt?.player,keys:[],laden:true,versuch:alt?.fehler?alt.versuch+1:1};
   const valid=()=>HZ.rollen===state&&SVU?.id===uid&&!window.__svbcOut;
   Promise.allSettled([
    Promise.resolve().then(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
    Promise.resolve().then(()=>SVB.sb.rpc('meine_mannschaft'))
   ]).then(([f,m])=>{
    if(!valid())return;
-   state.laden=false;
+   state.laden=false;state.stand=Date.now();
    state.fehler=[f,m].some(x=>x.status==='rejected'||!x.value||!!x.value.error);
    if(state.fehler&&state.versuch<=3){
     setTimeout(()=>{if(valid())hzRollenErneut()},[3000,15000,60000][state.versuch-1]);
