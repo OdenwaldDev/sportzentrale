@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.549', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.550', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.550',v:'0.99.550',datum:'2026-12-22',titel:'Einladungen im Run Club',kurz:'Beim Einladen bleibt deine Auswahl fest, bis die App eine Antwort erhält.',punkte:[{t:'Wenn die Übersicht nach dem Speichern nicht lädt, siehst du trotzdem, dass dein Lauf geplant ist.'}]},
   {id:'0.99.549',v:'0.99.549',datum:'2026-12-22',titel:'Partner im Zeitverlauf',kurz:'Beim Filtern bleibt der gewählte Eintrag sichtbar.',punkte:[{r:'partner',t:'Mit den Pfeiltasten wechselst du zwischen Abschlüssen am gleichen Punkt. Nur ausgeblendete Einträge verlieren ihre Auswahl.'}]},
   {id:'0.99.548',v:'0.99.548',datum:'2026-12-22',titel:'Updates auf geteilten Geräten',kurz:'Jedes Konto merkt sich seinen eigenen Stand.',punkte:[{t:'Unter „Was ist neu?“ findest du die Änderungen auch später wieder.'}]},
   {id:'0.99.547',v:'0.99.547',datum:'2026-12-22',titel:'Puls mit Messzeit',kurz:'Auf unterstützten iPhones steht der letzte Messwert neben dem Tagesdurchschnitt.',punkte:[{t:'Die Uhr kann Messungen verzögert übertragen. Die automatische Aktualisierung läuft nur bei sichtbarem Tagespuls.'}]},
@@ -71688,10 +71689,21 @@ const P696Club = (() => {
         if(btn.dataset.club==='teamrun'){
           plan.dataset.sending='1';
           p.ziel=p.modus==='ziel';if(p.kreis==='alle')p.personen=[];
-          await runclub(d,'planen',p);
+          const editable=fields.filter(el=>!el.disabled);
+          for(const el of editable)el.disabled=true;
+          plan.setAttribute('aria-busy','true');
+          btn.textContent='Wird eingeladen …';
+          try{await runclub(d,'planen',p)}
+          finally{
+            for(const el of editable)el.disabled=false;
+            plan.removeAttribute('aria-busy');
+            delete plan.dataset.sending;
+            plan.onchange();
+          }
           plan.remove();
           msg('Lauf geplant. Die Einladung steht im Run Club.');
-          await refreshView(d.id);
+          try{await refreshView(d.id)}
+          catch{msg('Lauf geplant. Öffne den Run Club erneut, um die Einladung zu sehen.');return}
           dlg.querySelector('.p696-body')?.scrollTo(0,0);
           return;
         }
@@ -71703,7 +71715,7 @@ const P696Club = (() => {
         }
         await refreshView(d.id);msg(btn.dataset.club==='vereinsinfo'?'Nachricht für '+Number(result.anzahl)+' Empfänger gespeichert.':'Gespeichert.');
       }
-      catch(e){msg(e.message);btn.disabled=false;if(plan)delete plan.dataset.sending;}
+      catch(e){if(btn.dataset.club!=='teamrun')btn.disabled=false;msg(e?.message||'Bitte prüfe deine Verbindung.');}
     };
   }
   return {html,bind,refresh,patch,round,canPlan};

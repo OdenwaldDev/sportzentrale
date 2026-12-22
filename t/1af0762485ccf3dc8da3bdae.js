@@ -615,10 +615,21 @@ const P696Club = (() => {
         if(btn.dataset.club==='teamrun'){
           plan.dataset.sending='1';
           p.ziel=p.modus==='ziel';if(p.kreis==='alle')p.personen=[];
-          await runclub(d,'planen',p);
+          const editable=fields.filter(el=>!el.disabled);
+          for(const el of editable)el.disabled=true;
+          plan.setAttribute('aria-busy','true');
+          btn.textContent='Wird eingeladen …';
+          try{await runclub(d,'planen',p)}
+          finally{
+            for(const el of editable)el.disabled=false;
+            plan.removeAttribute('aria-busy');
+            delete plan.dataset.sending;
+            plan.onchange();
+          }
           plan.remove();
           msg('Lauf geplant. Die Einladung steht im Run Club.');
-          await refreshView(d.id);
+          try{await refreshView(d.id)}
+          catch{msg('Lauf geplant. Öffne den Run Club erneut, um die Einladung zu sehen.');return}
           dlg.querySelector('.p696-body')?.scrollTo(0,0);
           return;
         }
@@ -630,7 +641,7 @@ const P696Club = (() => {
         }
         await refreshView(d.id);msg(btn.dataset.club==='vereinsinfo'?'Nachricht für '+Number(result.anzahl)+' Empfänger gespeichert.':'Gespeichert.');
       }
-      catch(e){msg(e.message);btn.disabled=false;if(plan)delete plan.dataset.sending;}
+      catch(e){if(btn.dataset.club!=='teamrun')btn.disabled=false;msg(e?.message||'Bitte prüfe deine Verbindung.');}
     };
   }
   return {html,bind,refresh,patch,round,canPlan};
