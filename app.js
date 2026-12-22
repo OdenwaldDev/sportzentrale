@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.665', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.670', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.670',v:'0.99.670',datum:'2026-12-22',titel:'Laufchallenge · Runden ausblenden',kurz:'Die Leitung kann eine Runde ausblenden und eine Testrunde nur für einzelne Konten anlegen.',punkte:[{r:'admin',t:'Eine ausgeblendete Runde öffnet sich für niemanden mehr von selbst. Admins finden sie weiter in der Auswahl, gelöscht wird nichts.'},{r:'admin',t:'Eine Testrunde sehen nur die Konten, die dafür eingetragen sind. Mitteilungen daraus gehen nur an sie.'}]},
   {id:'0.99.665',v:'0.99.665',datum:'2026-12-22',titel:'Veranstaltungen',kurz:'Erste, Zweite oder beide Mannschaften auswählen.',punkte:[{r:'planer',t:'Mit der Freigabe für beide Teams kannst du auch nur die Zweite einladen.'}]},
   {id:'0.99.663',v:'0.99.663',datum:'2026-12-22',titel:'Hinweise für Trainer',kurz:'Der Co-Trainer berücksichtigt die aktuelle Mannschaft.',punkte:[{r:'scout',t:'Für Hinweise zur Ersten zählt auch eine feste Zweitzuordnung. Auf dem Sperrbildschirm erscheint nur die Zahl neuer Hinweise.'}]},
   {id:'0.99.662',v:'0.99.662',datum:'2026-12-22',titel:'Spielerpool',kurz:'Mehrere Spieler gemeinsam in die Erste oder Zweite übernehmen.',punkte:[{r:'scout',t:'In der Kaderplanung die Zielmannschaft wählen, den Spielerpool öffnen und die gewünschten Spieler antippen. Mit „In beiden Mannschaften“ bleiben beide Teamansichten und Termine freigeschaltet.'}]},
