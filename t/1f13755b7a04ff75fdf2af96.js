@@ -246,7 +246,7 @@ function s83TeamT(t){ return (t || s83Team()) === '2' ? '2. Mannschaft' : '1. Ma
 function s83Hx(t){ return t === '2' ? 'h2' : 'h1'; }
 // Kader einer Mannschaft (eigene Spieler, nach Nachname)
 function s83Kader(t){
-  try{ return players.filter(p => mnIsIntern(p) && mnTeam(p) === t).sort(typeof svNachCmp === 'function' ? svNachCmp : (a, b) => String(a.name).localeCompare(String(b.name), 'de')); }
+  try{ return players.filter(p => mnIsIntern(p) && (mnTeam(p) === t || (typeof mnTeam2==='function' && ['1','2'].includes(mnTeam(p)) && mnTeam2(p)===t && !sv4SS(p.id,sv4S())?.inaktiv))).sort(typeof svNachCmp === 'function' ? svNachCmp : (a, b) => String(a.name).localeCompare(String(b.name), 'de')); }
   catch(e){ return []; }
 }
 function s83Saison(){ try{ return sv50Start(); }catch(e){ return trToday().slice(0, 4) + '-07-01'; } }

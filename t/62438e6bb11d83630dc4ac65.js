@@ -565,8 +565,10 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 @media(max-width:365px){#panel-meinteam .mt-switch button{padding-inline:3px;letter-spacing:-.035em}}
 @media(prefers-reduced-motion:no-preference){#panel-meinteam .mt-wrap>.card:not([hidden]){animation:mtTeamIn .22s ease-out backwards}@keyframes mtTeamIn{from{transform:translateY(5px)}}}`;
   document.head.appendChild(s); }
-async function mt100Laden(neu){ if(MT100.laeuft) return MT100.laeuft; if(MT100.d && !neu && Date.now() - MT100.am < 60000) return MT100.d;
-  MT100.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('meine_mannschaft'); if(error) throw error; MT100.d = data || { ok:false }; }
+async function mt100Laden(neu,team=null){ if(MT100.laeuft) return MT100.laeuft; if(MT100.d && !neu && Date.now() - MT100.am < 60000) return MT100.d;
+  MT100.laeuft = (async () => { try{ let { data, error } = await SVB.sb.rpc('mein_seniorenteam',{p_team:team});
+    if(error?.code==='PGRST202'||error?.code==='42501')({data,error}=await SVB.sb.rpc('meine_mannschaft'));
+    if(error) throw error; MT100.d = data || { ok:false }; }
       catch(e){ MT100.d = MT100.d || { ok:false, grund:'fehler' }; } MT100.am = Date.now(); MT100.laeuft = null; return MT100.d; })();
   return MT100.laeuft; }
 const mt100Darf = () => !!(MT100.d && MT100.d.ok);
@@ -656,6 +658,7 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   const previous=P.querySelector('.mt-switch [aria-pressed=true]')?.dataset.view;
   P.innerHTML = `<div class="mt-wrap">
     <header class="mt-cover"${['1','2'].includes(String(d.team))?' data-teamfoto':''}><small>SV/BSC Mörlenbach</small><strong>${mt100E(name)}</strong></header>
+    ${d.teams?.includes('h1')&&d.teams?.includes('h2')?`<div class="seg4" role="group" aria-label="Mannschaft wählen">${['1','2'].map(t=>`<button type="button" data-mt-team="${t}" class="${t===d.team?'on':''}" aria-pressed="${t===d.team}">${t}. Mannschaft</button>`).join('')}</div>`:''}
     <div class="mt-switch" role="group" aria-label="Mein Team">${['Spiele','Ergebnisse','Tabelle','Kader'].map((t,i)=>`<button type="button" data-view="${i}" aria-controls="mt-view-${i}">${t}</button>`).join('')}</div>
     <div class="card"><h3>Nächste Spiele</h3>${spiele ? `<div class="mt-l">${spiele}</div>` : '<p class="note">Gerade steht kein Spiel im Plan.</p>'}
       <p class="note" style="margin-top:10px">Training und Zusagen findest du unter Termine.</p>
@@ -670,6 +673,15 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
       ${d.tabelle_stand ? `<p class="note" style="margin-top:8px">Stand ${mt100E(mt100Tag(d.tabelle_stand))}</p>` : ''}` : '<p class="note">Die Tabelle ist noch nicht da.</p>'}</div>
     <div class="card"><h3>Kader · ${(d.kader || []).length} Spieler</h3>${kader ? `<div class="mt-kader">${kader}</div>` : '<p class="note">Der Kader ist noch leer.</p>'}</div>
     </div>`; mt100Hinweise(P);
+  P.querySelectorAll('[data-mt-team]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.mtTeam===d.team||MT100.laeuft)return;
+    P.querySelectorAll('[data-mt-team]').forEach(x=>x.disabled=true);
+    await mt100Laden(true,b.dataset.mtTeam);
+    if(b.isConnected){
+      mt100Render();
+      if(MT100.d?.team!==b.dataset.mtTeam&&typeof kToast==='function')kToast('Team konnte nicht geöffnet werden. Bitte erneut prüfen.');
+    }
+  });
   const buttons=Array.from(P.querySelectorAll('.mt-switch button')),views=Array.from(P.querySelectorAll('.mt-wrap > .card'));
   function choose(i){
     buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));

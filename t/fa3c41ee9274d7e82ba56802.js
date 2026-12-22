@@ -680,7 +680,7 @@ function kd4ListHtml(all,s,team){
   const st=p=>kd4Status(p,s,team);
   const now=s===sv4S(), out=all.filter(p=>now?st(p)==='weg':['geht','karriereende','weg'].includes(st(p))), zi=all.filter(p=>st(p)==='ziel'), inn=all.filter(p=>!out.includes(p)&&!zi.includes(p));
   const byL=KD4_LINES.map(([t,ps])=>[t,inn.filter(p=>ps.includes(kd4Pos(p,s))).sort((a,b)=>ps.indexOf(kd4Pos(a,s))-ps.indexOf(kd4Pos(b,s))||kd4Ovr(b)-kd4Ovr(a))]);
-  return `<div class="kd4-lh"><h3>${SV4_TEAM[team]} · ${sv4SL(s)}</h3><button class="btn sm ghost" data-kadd>${SVI('plus')} Spieler</button></div>
+  return `<div class="kd4-lh"><h3>${SV4_TEAM[team]} · ${sv4SL(s)}</h3><button class="btn sm ghost" data-kadd>${SVI('plus')} ${s===sv4S()&&['1','2'].includes(team)?'Spielerpool':'Spieler'}</button></div>
     ${byL.map(([t,L])=>`<div class="kl4"><h5>${t}<i>${L.length}</i></h5>${L.map(p=>kd4Row(p,s,team)).join('')||'<p class="note small">niemand</p>'}</div>`).join('')}
     ${zi.length?`<div class="kl4"><h5>Wunschspieler<i>${zi.length}</i></h5>${zi.map(p=>kd4Row(p,s,team)).join('')}</div>`:''}
     ${out.length?`<details class="kl4 out"><summary>Abgänge<i>${out.length}</i></summary>${out.map(p=>kd4Row(p,s,team)).join('')}</details>`:''}`;
@@ -741,7 +741,7 @@ function kd4NeedHtml(all,s,team){
 function kd4Wire(P){
   P.querySelectorAll('[data-svp]').forEach(b=>b.onclick=()=>openModal(b.dataset.svp));
   P.querySelectorAll('[data-kz]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); kd4ZukMenu(b,b.dataset.kz); });
-  const add=P.querySelector('[data-kadd]'); if(add)add.onclick=()=>kd4AddPicker();
+  const add=P.querySelector('[data-kadd]'); if(add)add.onclick=()=>kd4S()===sv4S()&&['1','2'].includes(KD4.team)?kd4Pool():kd4AddPicker();
   P.querySelectorAll('[data-ka]').forEach(b=>b.onclick=()=>{ KD4.art=b.dataset.ka; kd4Render(); });
   const f=P.querySelector('[data-kf]'); if(f)f.onchange=async()=>{ const L=kd4Lineup(); const F=FORMATIONS[f.value]; const ids=Object.keys(L.slots).sort((a,b)=>a-b).map(k=>L.slots[k]).filter(Boolean); const sl={};
     F.forEach(([role],i)=>{ const want=ROLE2POS[role]; const j=ids.findIndex(id=>{ const p=sv4P(id); return p&&p.pos===want; }); if(j>=0){ sl[i]=ids[j]; ids.splice(j,1); } });
@@ -765,6 +765,74 @@ function kd4ZukMenu(btn,pid){
   m.querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{ const z=b.dataset.z; m.remove(); if(z==='gespr')return kd4GesprEditor(pid);
     const team=z==='geht'||z==='karriereende'||z==='ziel'?(z==='ziel'?KD4.team:null):z==='hoch'?'1':z==='runter'?'2':(sv4Team(p,target)||KD4.team);
     try{ await sv4SSSet(pid,target,{zukunft:z,team}); kToast('✓ '+p.name+': '+SV4_ZUK[z][0]+' ('+sv4SL(target)+')'); kd4Render(); }catch(e){ kToast('⚠️ '+e.message); } });
+}
+function kd4Quelle(p,s){
+  if(!p.own||p.isJugend||p.verzicht||!p.id)return null;
+  const r=sv4SS(p.id,s);
+  if(r?.inaktiv||['geht','karriereende','ziel'].includes(r?.zukunft))return null;
+  if(r?.team)return ['1','2'].includes(r.team)?r.team:null;
+  return 'frei';
+}
+function kd4Pool(){
+  if(!sv4Can()||!SV4.loaded)return;
+  const s=kd4S(),ziel=KD4.team,andere=ziel==='1'?'2':'1';
+  if(s!==sv4S()||!['1','2'].includes(ziel))return;
+  const quelleVon=p=>kd4Quelle(p,s)===ziel&&sv4SS(p.id,s)?.team2===andere?andere:kd4Quelle(p,s);
+  const auswahl=new Map(),liste=players.filter(p=>[andere,'frei'].includes(quelleVon(p)))
+    .sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  const standBeimStart=new Map(liste.map(p=>{
+    const alt=sv4SS(p.id,s);
+    return [p.id,{pid:p.id,vorhanden:!!alt,team:alt?.team??null,team2:alt?.team2??null,stand:alt?.updated_at??null}];
+  }));
+  let tab=andere,busy=false;
+  const M=svModal(`<section class="kp-sen"><h2>Spielerpool</h2><p>Für die ${ziel}. Mannschaft · ${sv4SL(s)}</p>
+    <div class="seg4"><button type="button" data-quelle="${andere}">${andere}. Mannschaft</button><button type="button" data-quelle="frei">Nicht zugeordnet</button></div>
+    <input type="search" class="kx-in" aria-label="Spieler suchen" placeholder="Name suchen" autocomplete="off">
+    <div class="kp-liste"></div><label><span>In beiden Mannschaften<small>Hauptteam wird die ${ziel}. Mannschaft.</small></span><input type="checkbox" data-beide></label><small data-info></small><div role="status"></div>
+    <button class="btn" type="button" data-uebernehmen></button>
+    <button type="button" class="btn ghost" data-weitere>Neuzugang oder Wunschspieler</button></section>`);
+  const root=M.querySelector('.kp-sen'),feld=root.querySelector('input'),L=root.querySelector('.kp-liste'),go=root.querySelector('[data-uebernehmen]'),status=root.querySelector('[role=status]');
+  root.querySelector('[data-beide]').onchange=stand;
+  function stand(){
+    go.disabled=busy||!auswahl.size;
+    go.textContent=busy?'Speichert …':auswahl.size?`${auswahl.size} ${root.querySelector('[data-beide]').checked?'für beide Teams':'nur für die '+ziel+'. Mannschaft'} übernehmen`:'Spieler auswählen';
+    root.querySelector('[data-info]').textContent=auswahl.size?Array.from(auswahl.values(),p=>p.name).join(', '):tab==='frei'?'Ohne feste Saisonzuordnung. Die angezeigte Mannschaft ergibt sich aus den bisherigen Daten.':'';
+  }
+  function draw(){
+    root.querySelectorAll('[data-quelle]').forEach(b=>{b.classList.toggle('on',tab===b.dataset.quelle);b.setAttribute('aria-pressed',String(tab===b.dataset.quelle));});
+    const q=feld.value.trim().toLocaleLowerCase('de');
+    const treffer=liste.filter(p=>{
+      const quelle=quelleVon(p);
+      return (quelle===tab||(tab===andere&&quelle==='frei'&&mnListeTeam(p)===andere))&&p.name.toLocaleLowerCase('de').includes(q);
+    });
+    L.innerHTML=treffer.map(p=>{
+      const t=mnListeTeam(p);
+      return `<label><span>${mnListeName(p,t)}<small>${sv4Esc([p.pos,sv4SS(p.id,s)?.team2&&['1','2'].includes(sv4SS(p.id,s).team2)?'Beide Teams':t&&t+'. Mannschaft',kd4Quelle(p,s)==='frei'&&'nicht fest zugeordnet'].filter(Boolean).join(' · '))}</small></span><input type="checkbox" value="${sv4Esc(p.id)}" ${auswahl.has(p.id)?'checked':''}></label>`;
+    }).join('')||'<p>Keine passenden Spieler.</p>';
+    L.scrollTop=0;stand();
+  }
+  L.onchange=e=>{const p=liste.find(p=>p.id===e.target.value);if(!p||busy)return;
+    if(e.target.checked)auswahl.set(p.id,p);else auswahl.delete(p.id);stand();};
+  root.querySelectorAll('[data-quelle]').forEach(b=>b.onclick=()=>{tab=b.dataset.quelle;feld.value='';draw();});
+  feld.oninput=draw;root.querySelector('[data-weitere]').onclick=()=>{if(!busy)kd4AddPicker();};
+  go.onclick=async()=>{
+    if(busy||!auswahl.size||!sv4Can()||s!==sv4S())return;
+    busy=true;root.querySelectorAll('button,input').forEach(b=>b.disabled=true);stand();status.textContent='';
+    try{
+      const rows=Array.from(auswahl.values(),p=>{
+        if(![andere,'frei'].includes(quelleVon(p)))throw Error();
+        return {...standBeimStart.get(p.id),beide:root.querySelector('[data-beide]').checked};
+      });
+      const {data,error}=await SVB.sb.rpc('senioren_wechsel',{p_saison:s,p_ziel:ziel,p_auswahl:rows});
+      if(error||data?.length!==rows.length)throw Error();
+      for(const row of data)SV4.ss.set(row.player_id+'|'+s,row);
+      sv4Bump();mnListe.bis=0;
+      if(typeof MT100!=='undefined')MT100.am=0;
+      if(root.isConnected){closeOverlay();kd4Render();}
+      kToast(rows.length+' in die '+ziel+'. Mannschaft übernommen');
+    }catch(e){busy=false;root.querySelectorAll('button,input').forEach(b=>b.disabled=false);stand();status.textContent='Wechsel nicht bestätigt. Bitte Kader neu laden und prüfen.';}
+  };
+  draw();
 }
 function kd4AddPicker(){
   const s=kd4S(), team=KD4.team;

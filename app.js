@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.661', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.662', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -9135,7 +9135,7 @@ function kd4ListHtml(all,s,team){
   const st=p=>kd4Status(p,s,team);
   const now=s===sv4S(), out=all.filter(p=>now?st(p)==='weg':['geht','karriereende','weg'].includes(st(p))), zi=all.filter(p=>st(p)==='ziel'), inn=all.filter(p=>!out.includes(p)&&!zi.includes(p));
   const byL=KD4_LINES.map(([t,ps])=>[t,inn.filter(p=>ps.includes(kd4Pos(p,s))).sort((a,b)=>ps.indexOf(kd4Pos(a,s))-ps.indexOf(kd4Pos(b,s))||kd4Ovr(b)-kd4Ovr(a))]);
-  return `<div class="kd4-lh"><h3>${SV4_TEAM[team]} · ${sv4SL(s)}</h3><button class="btn sm ghost" data-kadd>${SVI('plus')} Spieler</button></div>
+  return `<div class="kd4-lh"><h3>${SV4_TEAM[team]} · ${sv4SL(s)}</h3><button class="btn sm ghost" data-kadd>${SVI('plus')} ${s===sv4S()&&['1','2'].includes(team)?'Spielerpool':'Spieler'}</button></div>
     ${byL.map(([t,L])=>`<div class="kl4"><h5>${t}<i>${L.length}</i></h5>${L.map(p=>kd4Row(p,s,team)).join('')||'<p class="note small">niemand</p>'}</div>`).join('')}
     ${zi.length?`<div class="kl4"><h5>Wunschspieler<i>${zi.length}</i></h5>${zi.map(p=>kd4Row(p,s,team)).join('')}</div>`:''}
     ${out.length?`<details class="kl4 out"><summary>Abgänge<i>${out.length}</i></summary>${out.map(p=>kd4Row(p,s,team)).join('')}</details>`:''}`;
@@ -9196,7 +9196,7 @@ function kd4NeedHtml(all,s,team){
 function kd4Wire(P){
   P.querySelectorAll('[data-svp]').forEach(b=>b.onclick=()=>openModal(b.dataset.svp));
   P.querySelectorAll('[data-kz]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); kd4ZukMenu(b,b.dataset.kz); });
-  const add=P.querySelector('[data-kadd]'); if(add)add.onclick=()=>kd4AddPicker();
+  const add=P.querySelector('[data-kadd]'); if(add)add.onclick=()=>kd4S()===sv4S()&&['1','2'].includes(KD4.team)?kd4Pool():kd4AddPicker();
   P.querySelectorAll('[data-ka]').forEach(b=>b.onclick=()=>{ KD4.art=b.dataset.ka; kd4Render(); });
   const f=P.querySelector('[data-kf]'); if(f)f.onchange=async()=>{ const L=kd4Lineup(); const F=FORMATIONS[f.value]; const ids=Object.keys(L.slots).sort((a,b)=>a-b).map(k=>L.slots[k]).filter(Boolean); const sl={};
     F.forEach(([role],i)=>{ const want=ROLE2POS[role]; const j=ids.findIndex(id=>{ const p=sv4P(id); return p&&p.pos===want; }); if(j>=0){ sl[i]=ids[j]; ids.splice(j,1); } });
@@ -9220,6 +9220,74 @@ function kd4ZukMenu(btn,pid){
   m.querySelectorAll('[data-z]').forEach(b=>b.onclick=async()=>{ const z=b.dataset.z; m.remove(); if(z==='gespr')return kd4GesprEditor(pid);
     const team=z==='geht'||z==='karriereende'||z==='ziel'?(z==='ziel'?KD4.team:null):z==='hoch'?'1':z==='runter'?'2':(sv4Team(p,target)||KD4.team);
     try{ await sv4SSSet(pid,target,{zukunft:z,team}); kToast('✓ '+p.name+': '+SV4_ZUK[z][0]+' ('+sv4SL(target)+')'); kd4Render(); }catch(e){ kToast('⚠️ '+e.message); } });
+}
+function kd4Quelle(p,s){
+  if(!p.own||p.isJugend||p.verzicht||!p.id)return null;
+  const r=sv4SS(p.id,s);
+  if(r?.inaktiv||['geht','karriereende','ziel'].includes(r?.zukunft))return null;
+  if(r?.team)return ['1','2'].includes(r.team)?r.team:null;
+  return 'frei';
+}
+function kd4Pool(){
+  if(!sv4Can()||!SV4.loaded)return;
+  const s=kd4S(),ziel=KD4.team,andere=ziel==='1'?'2':'1';
+  if(s!==sv4S()||!['1','2'].includes(ziel))return;
+  const quelleVon=p=>kd4Quelle(p,s)===ziel&&sv4SS(p.id,s)?.team2===andere?andere:kd4Quelle(p,s);
+  const auswahl=new Map(),liste=players.filter(p=>[andere,'frei'].includes(quelleVon(p)))
+    .sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  const standBeimStart=new Map(liste.map(p=>{
+    const alt=sv4SS(p.id,s);
+    return [p.id,{pid:p.id,vorhanden:!!alt,team:alt?.team??null,team2:alt?.team2??null,stand:alt?.updated_at??null}];
+  }));
+  let tab=andere,busy=false;
+  const M=svModal(`<section class="kp-sen"><h2>Spielerpool</h2><p>Für die ${ziel}. Mannschaft · ${sv4SL(s)}</p>
+    <div class="seg4"><button type="button" data-quelle="${andere}">${andere}. Mannschaft</button><button type="button" data-quelle="frei">Nicht zugeordnet</button></div>
+    <input type="search" class="kx-in" aria-label="Spieler suchen" placeholder="Name suchen" autocomplete="off">
+    <div class="kp-liste"></div><label><span>In beiden Mannschaften<small>Hauptteam wird die ${ziel}. Mannschaft.</small></span><input type="checkbox" data-beide></label><small data-info></small><div role="status"></div>
+    <button class="btn" type="button" data-uebernehmen></button>
+    <button type="button" class="btn ghost" data-weitere>Neuzugang oder Wunschspieler</button></section>`);
+  const root=M.querySelector('.kp-sen'),feld=root.querySelector('input'),L=root.querySelector('.kp-liste'),go=root.querySelector('[data-uebernehmen]'),status=root.querySelector('[role=status]');
+  root.querySelector('[data-beide]').onchange=stand;
+  function stand(){
+    go.disabled=busy||!auswahl.size;
+    go.textContent=busy?'Speichert …':auswahl.size?`${auswahl.size} ${root.querySelector('[data-beide]').checked?'für beide Teams':'nur für die '+ziel+'. Mannschaft'} übernehmen`:'Spieler auswählen';
+    root.querySelector('[data-info]').textContent=auswahl.size?Array.from(auswahl.values(),p=>p.name).join(', '):tab==='frei'?'Ohne feste Saisonzuordnung. Die angezeigte Mannschaft ergibt sich aus den bisherigen Daten.':'';
+  }
+  function draw(){
+    root.querySelectorAll('[data-quelle]').forEach(b=>{b.classList.toggle('on',tab===b.dataset.quelle);b.setAttribute('aria-pressed',String(tab===b.dataset.quelle));});
+    const q=feld.value.trim().toLocaleLowerCase('de');
+    const treffer=liste.filter(p=>{
+      const quelle=quelleVon(p);
+      return (quelle===tab||(tab===andere&&quelle==='frei'&&mnListeTeam(p)===andere))&&p.name.toLocaleLowerCase('de').includes(q);
+    });
+    L.innerHTML=treffer.map(p=>{
+      const t=mnListeTeam(p);
+      return `<label><span>${mnListeName(p,t)}<small>${sv4Esc([p.pos,sv4SS(p.id,s)?.team2&&['1','2'].includes(sv4SS(p.id,s).team2)?'Beide Teams':t&&t+'. Mannschaft',kd4Quelle(p,s)==='frei'&&'nicht fest zugeordnet'].filter(Boolean).join(' · '))}</small></span><input type="checkbox" value="${sv4Esc(p.id)}" ${auswahl.has(p.id)?'checked':''}></label>`;
+    }).join('')||'<p>Keine passenden Spieler.</p>';
+    L.scrollTop=0;stand();
+  }
+  L.onchange=e=>{const p=liste.find(p=>p.id===e.target.value);if(!p||busy)return;
+    if(e.target.checked)auswahl.set(p.id,p);else auswahl.delete(p.id);stand();};
+  root.querySelectorAll('[data-quelle]').forEach(b=>b.onclick=()=>{tab=b.dataset.quelle;feld.value='';draw();});
+  feld.oninput=draw;root.querySelector('[data-weitere]').onclick=()=>{if(!busy)kd4AddPicker();};
+  go.onclick=async()=>{
+    if(busy||!auswahl.size||!sv4Can()||s!==sv4S())return;
+    busy=true;root.querySelectorAll('button,input').forEach(b=>b.disabled=true);stand();status.textContent='';
+    try{
+      const rows=Array.from(auswahl.values(),p=>{
+        if(![andere,'frei'].includes(quelleVon(p)))throw Error();
+        return {...standBeimStart.get(p.id),beide:root.querySelector('[data-beide]').checked};
+      });
+      const {data,error}=await SVB.sb.rpc('senioren_wechsel',{p_saison:s,p_ziel:ziel,p_auswahl:rows});
+      if(error||data?.length!==rows.length)throw Error();
+      for(const row of data)SV4.ss.set(row.player_id+'|'+s,row);
+      sv4Bump();mnListe.bis=0;
+      if(typeof MT100!=='undefined')MT100.am=0;
+      if(root.isConnected){closeOverlay();kd4Render();}
+      kToast(rows.length+' in die '+ziel+'. Mannschaft übernommen');
+    }catch(e){busy=false;root.querySelectorAll('button,input').forEach(b=>b.disabled=false);stand();status.textContent='Wechsel nicht bestätigt. Bitte Kader neu laden und prüfen.';}
+  };
+  draw();
 }
 function kd4AddPicker(){
   const s=kd4S(), team=KD4.team;
@@ -19961,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.662',v:'0.99.662',datum:'2026-12-22',titel:'Spielerpool',kurz:'Mehrere Spieler gemeinsam in die Erste oder Zweite übernehmen.',punkte:[{r:'scout',t:'In der Kaderplanung die Zielmannschaft wählen, den Spielerpool öffnen und die gewünschten Spieler antippen. Mit „In beiden Mannschaften“ bleiben beide Teamansichten und Termine freigeschaltet.'}]},
   {id:'0.99.661',v:'0.99.661',datum:'2026-12-22',titel:'Die Kader der Ersten und Zweiten',kurz:'Spieler mit Rückennummer und Einsätzen auf einen Blick.',punkte:[{r:'team',t:'Die Saisonzuordnung hat Vorrang. Fehlt sie, helfen die Ligaeinsätze bei der Einordnung. Trainingsgäste ändern den Kader nicht.'}]},
   {id:'0.99.660',v:'0.99.660',datum:'2026-12-22',titel:'Laufchallenge · Gesamtlisten',kurz:'Im Reiter Woche gibt es jetzt auch die Listen über die ganze Runde.',punkte:[{r:'admin',t:'Umschalter „Diese Woche“ und „Gesamt“: Laufkilometer, Trainingsminuten, schnellste 5 und 10 km vom 28.12. bis 24.01. mit deinem Platz.'},{r:'admin',t:'Läufe in Prüfung zählen erst nach der Bestätigung, jetzt auch bei Minuten und Bestzeiten.'}]},
   {id:'0.99.650',v:'0.99.650',datum:'2026-12-22',titel:'Laufchallenge · Gold im Startpack',kurz:'Das Startpack bringt jetzt auch Gold.',punkte:[{r:'admin',t:'Zum Start der Runde gibt es im Startpack Gold wie in einem Bronze-Pack, dazu wie bisher bis zu vier Mitspieler für dein Squad.'}]},
@@ -35045,7 +35114,7 @@ function s83TeamT(t){ return (t || s83Team()) === '2' ? '2. Mannschaft' : '1. Ma
 function s83Hx(t){ return t === '2' ? 'h2' : 'h1'; }
 // Kader einer Mannschaft (eigene Spieler, nach Nachname)
 function s83Kader(t){
-  try{ return players.filter(p => mnIsIntern(p) && mnTeam(p) === t).sort(typeof svNachCmp === 'function' ? svNachCmp : (a, b) => String(a.name).localeCompare(String(b.name), 'de')); }
+  try{ return players.filter(p => mnIsIntern(p) && (mnTeam(p) === t || (typeof mnTeam2==='function' && ['1','2'].includes(mnTeam(p)) && mnTeam2(p)===t && !sv4SS(p.id,sv4S())?.inaktiv))).sort(typeof svNachCmp === 'function' ? svNachCmp : (a, b) => String(a.name).localeCompare(String(b.name), 'de')); }
   catch(e){ return []; }
 }
 function s83Saison(){ try{ return sv50Start(); }catch(e){ return trToday().slice(0, 4) + '-07-01'; } }
@@ -38051,8 +38120,10 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 @media(max-width:365px){#panel-meinteam .mt-switch button{padding-inline:3px;letter-spacing:-.035em}}
 @media(prefers-reduced-motion:no-preference){#panel-meinteam .mt-wrap>.card:not([hidden]){animation:mtTeamIn .22s ease-out backwards}@keyframes mtTeamIn{from{transform:translateY(5px)}}}`;
   document.head.appendChild(s); }
-async function mt100Laden(neu){ if(MT100.laeuft) return MT100.laeuft; if(MT100.d && !neu && Date.now() - MT100.am < 60000) return MT100.d;
-  MT100.laeuft = (async () => { try{ const { data, error } = await SVB.sb.rpc('meine_mannschaft'); if(error) throw error; MT100.d = data || { ok:false }; }
+async function mt100Laden(neu,team=null){ if(MT100.laeuft) return MT100.laeuft; if(MT100.d && !neu && Date.now() - MT100.am < 60000) return MT100.d;
+  MT100.laeuft = (async () => { try{ let { data, error } = await SVB.sb.rpc('mein_seniorenteam',{p_team:team});
+    if(error?.code==='PGRST202'||error?.code==='42501')({data,error}=await SVB.sb.rpc('meine_mannschaft'));
+    if(error) throw error; MT100.d = data || { ok:false }; }
       catch(e){ MT100.d = MT100.d || { ok:false, grund:'fehler' }; } MT100.am = Date.now(); MT100.laeuft = null; return MT100.d; })();
   return MT100.laeuft; }
 const mt100Darf = () => !!(MT100.d && MT100.d.ok);
@@ -38142,6 +38213,7 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   const previous=P.querySelector('.mt-switch [aria-pressed=true]')?.dataset.view;
   P.innerHTML = `<div class="mt-wrap">
     <header class="mt-cover"${['1','2'].includes(String(d.team))?' data-teamfoto':''}><small>SV/BSC Mörlenbach</small><strong>${mt100E(name)}</strong></header>
+    ${d.teams?.includes('h1')&&d.teams?.includes('h2')?`<div class="seg4" role="group" aria-label="Mannschaft wählen">${['1','2'].map(t=>`<button type="button" data-mt-team="${t}" class="${t===d.team?'on':''}" aria-pressed="${t===d.team}">${t}. Mannschaft</button>`).join('')}</div>`:''}
     <div class="mt-switch" role="group" aria-label="Mein Team">${['Spiele','Ergebnisse','Tabelle','Kader'].map((t,i)=>`<button type="button" data-view="${i}" aria-controls="mt-view-${i}">${t}</button>`).join('')}</div>
     <div class="card"><h3>Nächste Spiele</h3>${spiele ? `<div class="mt-l">${spiele}</div>` : '<p class="note">Gerade steht kein Spiel im Plan.</p>'}
       <p class="note" style="margin-top:10px">Training und Zusagen findest du unter Termine.</p>
@@ -38156,6 +38228,15 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
       ${d.tabelle_stand ? `<p class="note" style="margin-top:8px">Stand ${mt100E(mt100Tag(d.tabelle_stand))}</p>` : ''}` : '<p class="note">Die Tabelle ist noch nicht da.</p>'}</div>
     <div class="card"><h3>Kader · ${(d.kader || []).length} Spieler</h3>${kader ? `<div class="mt-kader">${kader}</div>` : '<p class="note">Der Kader ist noch leer.</p>'}</div>
     </div>`; mt100Hinweise(P);
+  P.querySelectorAll('[data-mt-team]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.mtTeam===d.team||MT100.laeuft)return;
+    P.querySelectorAll('[data-mt-team]').forEach(x=>x.disabled=true);
+    await mt100Laden(true,b.dataset.mtTeam);
+    if(b.isConnected){
+      mt100Render();
+      if(MT100.d?.team!==b.dataset.mtTeam&&typeof kToast==='function')kToast('Team konnte nicht geöffnet werden. Bitte erneut prüfen.');
+    }
+  });
   const buttons=Array.from(P.querySelectorAll('.mt-switch button')),views=Array.from(P.querySelectorAll('.mt-wrap > .card'));
   function choose(i){
     buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
