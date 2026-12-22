@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.561', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.562', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19895,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.562',v:'0.99.562',datum:'2026-12-22',titel:'Partnerangebote',kurz:'Gespräche zu anderen Paketen lassen offene 1896-Angebote sichtbar.',punkte:[{t:'Eine Absage für Club 496 bleibt auch nach einem Gespräch über Premium berücksichtigt.'}]},
   {id:'0.99.561',v:'0.99.561',datum:'2026-12-22',titel:'Dein Wochenverlauf',kurz:'Fehlerhafte Einzelwerte blockieren die übrigen Tage nicht mehr.',punkte:[{t:'Health prüft Aktivenergie und Ruhepuls vor dem Abgleich. Tage ohne Messwert bleiben offen.'}]},
   {id:'0.99.560',v:'0.99.560',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Dein Handy selbst testen',punkte:[{t:'Öffne in der installierten App „Mein Konto“ und dann „Mitteilungen auf diesem Gerät“. Dort kannst du die Freigabe prüfen und einen Test nur an dein Handy senden.'}]},
   {id:'0.99.559',v:'0.99.559',datum:'2026-12-22',titel:'Meine Bereiche',kurz:'Aktuelle Zuständigkeiten bei der Rückkehr',punkte:[{t:'Wenn du zur App zurückkehrst und der letzte Abruf mindestens fünf Minuten zurückliegt, prüft Orga deine Bereiche erneut.'}]},
@@ -60806,7 +60807,7 @@ function pzZeitDaten(d,h,jahr=false){
  // Eine lückenhafte Akte darf kein zusätzliches Kontaktmodell auslösen.
  const known=new Set([...unklar,...V.filter(v=>v.status!=='angebot').map(v=>v.sponsor),
   ...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)).map(z=>z.sponsor),...rows.flat().map(e=>e.id),...plaetze.flat().map(e=>e.id)]);
- for(const k of jahr?[]:pzLetzteKontakte(d,h).values()){
+ for(const k of jahr?[]:pzLetzteKontakte(d,h,'1896').values()){
   const key=k.kontakt_paket==='1896'?'p1896':null;
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
   // Ein früherer Kontakt zur inzwischen erledigten Zusage ist kein neues Angebot.
@@ -60822,10 +60823,11 @@ function pzZeitDaten(d,h,jahr=false){
  }
  return {rows,plaetze,missing,start,warnings,vorschau,unklar:[...unklar]};
 }
-function pzLetzteKontakte(d,h){
+function pzLetzteKontakte(d,h,paket=null){
  const result=new Map();
  for(const k of d.kontakte||[]){
   if(!k.sponsor||!k.am||k.am>h||(!k.kontakt_stand&&!k.kontakt_angebot))continue;
+  if(paket&&k.kontakt_paket&&k.kontakt_paket!==paket)continue;
   const prev=result.get(k.sponsor);
   const stamp=x=>Date.parse(x.erstellt_am)||0;
   if(!prev||k.am>prev.am||k.am===prev.am&&(stamp(k)>stamp(prev)||
@@ -60844,7 +60846,7 @@ function pzPlanEnde(v){
  return (Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07')+v.saisons)+'-06-30';
 }
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
- const last=pzLetzteKontakte(d,h);
+ const last=pzLetzteKontakte(d,h),clubStand=pzLetzteKontakte(d,h,'Club 496');
  const preis=Number(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
  const netto=Math.round(preis*100);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
@@ -60853,7 +60855,7 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const pool=new Map();
  if(h<'2026-11-13'||!Array.isArray(d.zusagen)||Number(d.verein?.ust_satz)!==19)return [];
  for(const f of S){
-  if(!f.id||open.has(f.id)||last.get(f.id)?.kontakt_stand==='Kein Interesse'||belegt.has(f.id)||['abgesagt','pausiert'].includes(f.status)||(!boards.has(f.id)&&f.status!=='partner'&&!f.bestand))continue;
+  if(!f.id||open.has(f.id)||(clubStand.get(f.id)||last.get(f.id))?.kontakt_stand==='Kein Interesse'||belegt.has(f.id)||['abgesagt','pausiert'].includes(f.status)||(!boards.has(f.id)&&f.status!=='partner'&&!f.bestand))continue;
   const line=String(f.notiz||'').split('Übersicht des Vorstands vom 13.11.2026 (netto):')[1]?.split('Zusammen')[0]||'';
   const n=Array.from(line.matchAll(/Bande (?:Hauptplatz|Kunstrasen) (\d+(?:,\d{1,2})?) €/g),m=>Math.round(Number(m[1].replace(',','.'))*100)).reduce((a,b)=>a+b,0);
   if(n||boards.has(f.id))pool.set(f.id,{name:f.firma,alt:n?Math.round(n*3*1.19):null,club,netto:club==null?null:netto});

@@ -1,4 +1,4 @@
-import { cents, euro } from "./domain.mjs?v=beta-0.99.561";
+import { cents, euro } from "./domain.mjs?v=beta-0.99.562";
 
 const ink = "#143558";
 const text = "#263b50";
