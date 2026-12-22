@@ -834,7 +834,7 @@ function hzLeereWocheBestaetigt(missing){
   },30000);
   cancel=()=>clearTimeout(waiting);
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&os==='android'?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&(os==='android'||os==='ios')?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
    present(data);
@@ -868,7 +868,8 @@ function hzLeereWocheBestaetigt(missing){
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
    const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
-   const sample=key==='pulse'&&os==='android'?hzPulspunkt(data,+now):null;
+   const recentPulse=key==='pulse'&&(os==='android'||(os==='ios'&&data.pulseSampleSupported===true&&typeof api.refreshOverview==='function'));
+   const sample=recentPulse?hzPulspunkt(data,+now,os):null;
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
@@ -910,14 +911,14 @@ function hzLeereWocheBestaetigt(missing){
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
    }
    cancel=fwMessfenster(out,key,reset,valid);
-   if(key==='pulse'&&os==='android'){
+   if(recentPulse){
     const refresh=document.createElement('button');
     refresh.type='button';refresh.className='hz-puls-refresh';refresh.textContent='Puls aktualisieren';
     const pulsePref=document.createElement('input'),label=document.createElement('label');
     pulsePref.type='checkbox';label.className='hz-puls-auto';
     const pulseKey='sv-pulse-auto:'+uid;
     try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
-    label.append(pulsePref,'Heute alle 5 Minuten aktualisieren');
+    label.append(pulsePref,'Alle 5 Minuten, solange der heutige Puls sichtbar ist');
     out.append(refresh,label);
     let timer,loading=false,generation=0;
     const enabled=()=>{
@@ -939,7 +940,7 @@ function hzLeereWocheBestaetigt(missing){
      let timeout;
      try{
       const data=await Promise.race([
-       fwGeraeteLesen(uid,allowed,()=>api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
+       fwGeraeteLesen(uid,allowed,()=>os==='ios'?api.refreshOverview({account:uid,metric:'pulse',recentSample:true}):api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
        new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),30000)})
       ]);
       if(!allowed())return;

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.546', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.547', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.547',v:'0.99.547',datum:'2026-12-22',titel:'Puls mit Messzeit',kurz:'Auf unterstützten iPhones steht der letzte Messwert neben dem Tagesdurchschnitt.',punkte:[{t:'Die Uhr kann Messungen verzögert übertragen. Die automatische Aktualisierung läuft nur bei sichtbarem Tagespuls.'}]},
   {id:'0.99.546',v:'0.99.546',datum:'2026-12-22',titel:'Lücken im Verlauf',kurz:'Du siehst, wie viele Tage zwischen zwei Einträgen fehlen.',punkte:[{t:'Die Datenschutzhinweise erklären den Abruf älterer Tage und die Grenzen des Wochenabgleichs.'}]},
   {id:'0.99.545',v:'0.99.545',datum:'2026-12-22',titel:'Ältere Tageswerte in Health',kurz:'Dein Verlauf reicht jetzt über ein Jahr hinaus.',punkte:[{t:'Unter „Mein Verlauf“ lädst du mit „Ältere Tage“ jeweils 14 weitere Einträge. Bei einer Unterbrechung bleibt die aktuelle Liste stehen.'}]},
   {id:'0.99.544',v:'0.99.544',datum:'2026-12-22',titel:'Partner zum Saisonwechsel',kurz:'Zusagen zählen bis zum letzten Tag der vereinbarten Laufzeit.',punkte:[{t:'Danach bleiben Folgevereinbarungen sichtbar. Für frühere Bandenpartner kann wieder neues Potenzial angezeigt werden.'}]},
@@ -41600,7 +41601,7 @@ function hzLeereWocheBestaetigt(missing){
   },30000);
   cancel=()=>clearTimeout(waiting);
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&os==='android'?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&(os==='android'||os==='ios')?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
    present(data);
@@ -41634,7 +41635,8 @@ function hzLeereWocheBestaetigt(missing){
    out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
    const chart=out.querySelector('.hz-bars');
    const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
-   const sample=key==='pulse'&&os==='android'?hzPulspunkt(data,+now):null;
+   const recentPulse=key==='pulse'&&(os==='android'||(os==='ios'&&data.pulseSampleSupported===true&&typeof api.refreshOverview==='function'));
+   const sample=recentPulse?hzPulspunkt(data,+now,os):null;
    function select(i){
     const end=new Date(now),start=new Date(now);
     end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
@@ -41676,14 +41678,14 @@ function hzLeereWocheBestaetigt(missing){
      notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
    }
    cancel=fwMessfenster(out,key,reset,valid);
-   if(key==='pulse'&&os==='android'){
+   if(recentPulse){
     const refresh=document.createElement('button');
     refresh.type='button';refresh.className='hz-puls-refresh';refresh.textContent='Puls aktualisieren';
     const pulsePref=document.createElement('input'),label=document.createElement('label');
     pulsePref.type='checkbox';label.className='hz-puls-auto';
     const pulseKey='sv-pulse-auto:'+uid;
     try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
-    label.append(pulsePref,'Heute alle 5 Minuten aktualisieren');
+    label.append(pulsePref,'Alle 5 Minuten, solange der heutige Puls sichtbar ist');
     out.append(refresh,label);
     let timer,loading=false,generation=0;
     const enabled=()=>{
@@ -41705,7 +41707,7 @@ function hzLeereWocheBestaetigt(missing){
      let timeout;
      try{
       const data=await Promise.race([
-       fwGeraeteLesen(uid,allowed,()=>api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
+       fwGeraeteLesen(uid,allowed,()=>os==='ios'?api.refreshOverview({account:uid,metric:'pulse',recentSample:true}):api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
        new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),30000)})
       ]);
       if(!allowed())return;
@@ -42328,7 +42330,7 @@ function hzVerlauf(uid,active,canStart=true){
  };
  return root;
 }
-function hzPulspunkt(data,now){
+function hzPulspunkt(data,now,os='android'){
  const bpm=data?.sampleBpm,time=data?.sampleTime;
  if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
     !Number.isInteger(bpm)||bpm<1||bpm>300)return null;
@@ -42337,7 +42339,7 @@ function hzPulspunkt(data,now){
  const stamp=new Date(time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
  const value=document.createElement('b');
  value.textContent=bpm+' bpm';
- box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · Health Connect'));
+ box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · '+(os==='ios'?'Apple Health':'Health Connect')));
  return box;
 }
 

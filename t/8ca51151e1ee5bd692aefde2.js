@@ -458,7 +458,7 @@ function hzVerlauf(uid,active,canStart=true){
  };
  return root;
 }
-function hzPulspunkt(data,now){
+function hzPulspunkt(data,now,os='android'){
  const bpm=data?.sampleBpm,time=data?.sampleTime;
  if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
     !Number.isInteger(bpm)||bpm<1||bpm>300)return null;
@@ -467,7 +467,7 @@ function hzPulspunkt(data,now){
  const stamp=new Date(time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
  const value=document.createElement('b');
  value.textContent=bpm+' bpm';
- box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · Health Connect'));
+ box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · '+(os==='ios'?'Apple Health':'Health Connect')));
  return box;
 }
 
