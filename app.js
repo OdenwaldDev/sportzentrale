@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.559', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.560', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -2682,6 +2682,40 @@ function svSearchOpen(){ const box=document.getElementById('gSearchBox'), inp=do
 
 /* ---------- Mein Konto ---------- */
 function svModal(html){ const M=document.getElementById('modal'); M.innerHTML='<button class="close" id="svClose" aria-label="Schließen">✕</button>'+html; document.getElementById('overlay').classList.add('open'); document.getElementById('svClose').onclick=()=>closeOverlay(); return M; }
+function svKontoPushTest(M){
+ if(typeof SVN==='undefined'||!SVN?.nativ||!SVU?.id||SVU.jugend_spieler||SVU.role==='gast'||typeof svPushTest!=='function')return;
+ const uid=SVU.id,box=document.createElement('details');
+ box.className='editsec konto-pushtest';
+ box.innerHTML='<summary>Mitteilungen auf diesem Gerät</summary><p class="note" role="status"></p><button type="button" class="btn ghost" style="min-height:44px">Status prüfen</button>';
+ M.querySelector('.konto-pass').after(box);
+ const msg=box.querySelector('p'),btn=box.querySelector('button');
+ let busy=false,mode='check';
+ const valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&!SVU.jugend_spieler&&SVU.role!=='gast'&&SVN.nativ;
+ async function run(action){
+  if(!valid()||busy||!box.open)return;
+  busy=true;btn.disabled=true;
+  msg.textContent=action==='send'?'Test wird angefordert …':action==='enable'?'Gerät wird angemeldet …':'Status wird geprüft …';
+  try{
+   if(action==='send'){
+    const result=await SVB.pushGeraet.begrenzt(svPushTest(),20000);
+    if(valid())msg.textContent=result?.eigenesGeraet===true?'Der Push-Dienst hat den Test angenommen. Schau in deinen Mitteilungen nach.':'Versand nicht bestätigt.';
+    return;
+   }
+   if(action==='enable')await svPushOn(false);
+   if(!valid())return;
+   const state=await svPushState();
+   if(!valid())return;
+   mode=state==='on'?'send':state==='off'?'enable':'check';
+   btn.textContent=mode==='send'?'Test an dieses Gerät senden':mode==='enable'?'Mitteilungen einschalten':'Erneut prüfen';
+   msg.textContent=({on:'Gerät registriert. Der Test geht nur an dieses Handy.',off:'Für dieses Gerät sind Mitteilungen ausgeschaltet.',denied:'Erlaube Mitteilungen in den Einstellungen deines Handys für SVBSC.',unsupported:'Diese App-Version unterstützt keine Mitteilungen.'})[state]||'Status derzeit nicht verfügbar.';
+  }catch(e){
+   if(valid())msg.textContent=action==='send'&&e?.message==='Gerät registriert. Der Verein muss den Versand noch einrichten.'?e.message:'Keine Bestätigung erhalten. Prüfe deine Verbindung und versuche es später erneut.';
+  }finally{busy=false;if(valid())btn.disabled=false}
+ }
+ box.ontoggle=()=>{if(box.open)run('check')};
+ btn.onclick=()=>run(mode);
+}
+
 function svAccount(){
   const R=svRolleT();
   const M=svModal(`<div class="mhead konto-kopf" style="gap:16px"><div class="konto-bild"><div class="uav r-${svEsc(svRole())}" style="width:58px;height:58px;border-radius:18px;font-size:20px">${svEsc(svIni(SVU.name||SVU.email))}</div></div>
@@ -2697,6 +2731,7 @@ function svAccount(){
       <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
       <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
+  svKontoPushTest(M);
   if(!SVU.jugend_spieler&&SVU.id&&typeof snKontoFreigaben==='function')snKontoFreigaben(M.querySelector('.konto-foto'));
   if(!SVU.jugend_spieler&&SVU.role!=='gast'&&SVU.id&&typeof hzFoto==='function'){
     const slot=M.querySelector('.konto-foto');
@@ -19860,6 +19895,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.560',v:'0.99.560',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Dein Handy selbst testen',punkte:[{t:'Öffne in der installierten App „Mein Konto“ und dann „Mitteilungen auf diesem Gerät“. Dort kannst du die Freigabe prüfen und einen Test nur an dein Handy senden.'}]},
   {id:'0.99.559',v:'0.99.559',datum:'2026-12-22',titel:'Meine Bereiche',kurz:'Aktuelle Zuständigkeiten bei der Rückkehr',punkte:[{t:'Wenn du zur App zurückkehrst und der letzte Abruf mindestens fünf Minuten zurückliegt, prüft Orga deine Bereiche erneut.'}]},
   {id:'0.99.558',v:'0.99.558',datum:'2026-12-22',titel:'Teamtermine',kurz:'Deine Push-Auswahl bleibt erhalten',punkte:[{t:'Wenn du nach einem Hinweis auf einen doppelten Termin den vorhandenen öffnest, bleibt deine Auswahl für Push-Nachrichten erhalten.'}]},
   {id:'0.99.557',v:'0.99.557',datum:'2026-12-22',titel:'Partner',kurz:'Genauerer Abgleich von Zusagen und Angeboten',punkte:[{t:'Bei zehn Prozent Nachlass rundet die App den Jahrespreis auf volle Cent, bevor sie Angebot und Zusage vergleicht.'}]},

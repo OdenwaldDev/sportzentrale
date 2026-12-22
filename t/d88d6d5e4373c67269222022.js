@@ -86,6 +86,40 @@ function svSearchOpen(){ const box=document.getElementById('gSearchBox'), inp=do
 
 /* ---------- Mein Konto ---------- */
 function svModal(html){ const M=document.getElementById('modal'); M.innerHTML='<button class="close" id="svClose" aria-label="Schließen">✕</button>'+html; document.getElementById('overlay').classList.add('open'); document.getElementById('svClose').onclick=()=>closeOverlay(); return M; }
+function svKontoPushTest(M){
+ if(typeof SVN==='undefined'||!SVN?.nativ||!SVU?.id||SVU.jugend_spieler||SVU.role==='gast'||typeof svPushTest!=='function')return;
+ const uid=SVU.id,box=document.createElement('details');
+ box.className='editsec konto-pushtest';
+ box.innerHTML='<summary>Mitteilungen auf diesem Gerät</summary><p class="note" role="status"></p><button type="button" class="btn ghost" style="min-height:44px">Status prüfen</button>';
+ M.querySelector('.konto-pass').after(box);
+ const msg=box.querySelector('p'),btn=box.querySelector('button');
+ let busy=false,mode='check';
+ const valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&!SVU.jugend_spieler&&SVU.role!=='gast'&&SVN.nativ;
+ async function run(action){
+  if(!valid()||busy||!box.open)return;
+  busy=true;btn.disabled=true;
+  msg.textContent=action==='send'?'Test wird angefordert …':action==='enable'?'Gerät wird angemeldet …':'Status wird geprüft …';
+  try{
+   if(action==='send'){
+    const result=await SVB.pushGeraet.begrenzt(svPushTest(),20000);
+    if(valid())msg.textContent=result?.eigenesGeraet===true?'Der Push-Dienst hat den Test angenommen. Schau in deinen Mitteilungen nach.':'Versand nicht bestätigt.';
+    return;
+   }
+   if(action==='enable')await svPushOn(false);
+   if(!valid())return;
+   const state=await svPushState();
+   if(!valid())return;
+   mode=state==='on'?'send':state==='off'?'enable':'check';
+   btn.textContent=mode==='send'?'Test an dieses Gerät senden':mode==='enable'?'Mitteilungen einschalten':'Erneut prüfen';
+   msg.textContent=({on:'Gerät registriert. Der Test geht nur an dieses Handy.',off:'Für dieses Gerät sind Mitteilungen ausgeschaltet.',denied:'Erlaube Mitteilungen in den Einstellungen deines Handys für SVBSC.',unsupported:'Diese App-Version unterstützt keine Mitteilungen.'})[state]||'Status derzeit nicht verfügbar.';
+  }catch(e){
+   if(valid())msg.textContent=action==='send'&&e?.message==='Gerät registriert. Der Verein muss den Versand noch einrichten.'?e.message:'Keine Bestätigung erhalten. Prüfe deine Verbindung und versuche es später erneut.';
+  }finally{busy=false;if(valid())btn.disabled=false}
+ }
+ box.ontoggle=()=>{if(box.open)run('check')};
+ btn.onclick=()=>run(mode);
+}
+
 function svAccount(){
   const R=svRolleT();
   const M=svModal(`<div class="mhead konto-kopf" style="gap:16px"><div class="konto-bild"><div class="uav r-${svEsc(svRole())}" style="width:58px;height:58px;border-radius:18px;font-size:20px">${svEsc(svIni(SVU.name||SVU.email))}</div></div>
@@ -101,6 +135,7 @@ function svAccount(){
       <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
       <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
+  svKontoPushTest(M);
   if(!SVU.jugend_spieler&&SVU.id&&typeof snKontoFreigaben==='function')snKontoFreigaben(M.querySelector('.konto-foto'));
   if(!SVU.jugend_spieler&&SVU.role!=='gast'&&SVU.id&&typeof hzFoto==='function'){
     const slot=M.querySelector('.konto-foto');
