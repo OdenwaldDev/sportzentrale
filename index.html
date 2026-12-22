@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.573">
+<meta name="app-build" content="beta-0.99.575">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -2093,6 +2093,17 @@ body.kasse-on #panel-kabine .trtop{justify-content:flex-start;}
 #panel-kaderplan #kaderplanWrap{display:none;}
 
 .pf4-l2 .svpos{margin:0!important;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+#panel-kader .kd4-top .seg4[role=group]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,440px);box-sizing:border-box;min-width:0}
+#panel-kader .kd4-top [aria-pressed]{min-height:48px;min-width:0;padding:7px 3px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#panel-kader .kd4-top [aria-pressed=true]{background:#c5e5bb!important;color:#14251e!important}
+#panel-kader .kd4-top [aria-pressed] .pz90{font-size:11px;letter-spacing:0;opacity:1;margin-top:3px;hyphens:auto}
+#panel-kader .kd4-top [aria-pressed]:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+
+#panel-kader .kd4-top .seg4.sm[role=group]{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#panel-kader .kd4-top{container-type:inline-size}
+@container(min-width:420px){#panel-kader .kd4-top .seg4.sm[role=group]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(min-width:810px){#panel-kader .kd4-top .seg4.sm[role=group]{grid-template-columns:repeat(6,minmax(0,1fr))}}
 
 /* ===== Sportzentrale 4.1 ===== */
 .b41{display:inline-block;width:54px;height:6px;border-radius:4px;background:var(--line2,rgba(255,255,255,.08));overflow:hidden;vertical-align:middle;flex:none;}
@@ -4584,7 +4595,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.573", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.575", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=67670c144c8a"></script>

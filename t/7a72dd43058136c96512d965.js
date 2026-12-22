@@ -648,10 +648,10 @@ function kd4Render(){
   const cnt=k=>all.filter(p=>st(p)===k).length;
   P.innerHTML=`<div class="kd4">
     <header class="orga-blick weg-kopf"><h2>Kaderplanung</h2><p>${team==='A'?'A-Jugend':team+'. Mannschaft'}</p></header><div class="card kd4-top">
-      <div class="seg4">${[['1','1. Mannschaft'],['2','2. Mannschaft'],['A','A-Jugend']].map(([k,t])=>`<button type="button" class="${team===k?'on':''}" data-kt="${k}">${t}</button>`).join('')}</div>
-      <div class="seg4 sm">${sv4Seasons().map(x=>`<button type="button" class="${s===x?'on':''}" data-ks="${x}">${sv4SL(x)}${x===sv4S()?' <i>jetzt</i>':''}</button>`).join('')}</div>
+      <div class="seg4" role="group" aria-label="Mannschaft">${[['1','Erste'],['2','Zweite'],['A','A-Jugend']].map(([k,t])=>`<button type="button" class="${team===k?'on':''}" aria-pressed="${team===k}" data-kt="${k}">${t}</button>`).join('')}</div>
+      <div class="seg4 sm" role="group" aria-label="Saison">${sv4Seasons().map(x=>`<button type="button" class="${s===x?'on':''}" aria-pressed="${s===x}" data-ks="${x}">${sv4SL(x)}${x===sv4S()?' <i>jetzt</i>':''}</button>`).join('')}</div>
       <div class="kd4-sum"><span><b>${im.length}</b> im Kader</span>${cnt('unsicher')?`<span class="warn"><b>${cnt('unsicher')}</b> unsicher</span>`:''}${cnt('geht')+cnt('karriereende')?`<span class="bad"><b>${cnt('geht')+cnt('karriereende')}</b> gehen</span>`:''}${cnt('neu')?`<span class="ok"><b>${cnt('neu')}</b> neu</span>`:''}${cnt('ziel')?`<span class="info"><b>${cnt('ziel')}</b> Wunsch</span>`:''}<span>Ø Alter <b>${ages.length?sv4Num(ages.reduce((a,b)=>a+b,0)/ages.length,1):'–'}</b></span></div>
-      <p class="note small">${s===sv4S()?'Laufende Saison. Tippe beim Spieler auf die Zukunft für '+sv4SL(sv4SAdd(s,1))+' · Standard ist „bleibt“.':'Planung '+sv4SL(s)+': Grundlage ist die Zukunft aus '+sv4SL(sv4SAdd(s,-1))+'. Neuzugänge kommen über Bedarf & Scouting oder „+ Spieler“.'}</p>
+      <p class="note small">${s===sv4S()?'Tippe auf „bleibt“, um den Status für '+sv4SL(sv4SAdd(s,1))+' zu ändern.':'Grundlage ist die Planung für '+sv4SL(sv4SAdd(s,-1))+'. Neue Spieler fügst du über „+ Spieler“ hinzu.'}</p>
     </div>
     <div class="kd4-main">
       <div class="card kd4-list">${kd4ListHtml(all,s,team)}</div>
@@ -659,8 +659,8 @@ function kd4Render(){
     </div>
     <div class="card kd4-need" id="kd4Need">${kd4NeedHtml(all,s,team)}</div>
   </div>`;
-  P.querySelectorAll('[data-kt]').forEach(b=>b.onclick=()=>{ KD4.team=b.dataset.kt; KD4.art='haupt'; kd4Render(); });
-  P.querySelectorAll('[data-ks]').forEach(b=>b.onclick=()=>{ KD4.saison=b.dataset.ks; KD4.art='haupt'; kd4Render(); });
+  P.querySelectorAll('[data-kt]').forEach(b=>b.onclick=()=>{ KD4.team=b.dataset.kt; KD4.art='haupt'; kd4Render(); P.querySelector('[data-kt][aria-pressed=true]')?.focus({preventScroll:true}); });
+  P.querySelectorAll('[data-ks]').forEach(b=>b.onclick=()=>{ KD4.saison=b.dataset.ks; KD4.art='haupt'; kd4Render(); P.querySelector('[data-ks][aria-pressed=true]')?.focus({preventScroll:true}); });
   kd4Wire(P);
 }
 function kd4Row(p,s,team){
