@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.630', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.632', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19932,6 +19932,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.632',v:'0.99.632',datum:'2026-12-22',titel:'Mitteilungen',kurz:'Das M aus dem Wappen als kleines Symbol.',punkte:[{r:'team',t:'Android zeigt bei Web-Push das Vereinszeichen auf transparentem Grund. In der Android-App kommt es mit dem nächsten Store-Update.'}]},
+  {id:'0.99.631',v:'0.99.631',datum:'2026-12-22',titel:'696 Run Club',kurz:'Fotoschutz beim Abruf und Export.',punkte:[{r:'team',t:'Gestrichene Gruppen- und Aufgabenfotos sind sofort gesperrt. Die Fotofrist gilt auch vor der nächsten Bereinigung.'}]},
   {id:'0.99.630',v:'0.99.630',datum:'2026-12-22',titel:'Laufchallenge · Woche und Duell',kurz:'Jede Woche zählen vier Ranglisten und ein Duell gegen einen Mitspieler.',punkte:[{r:'admin',t:'Die Tabelle hat drei Reiter: Gold, Woche und Duell. Die besten fünf in Kilometern, Minuten, 5 km und 10 km bekommen nach Sonntag Gold.'},{r:'admin',t:'Ab Woche 2 forderst du am Montag deinen Gegner selbst. Wer niemanden fordert, bekommt einen zugelost.'},{r:'admin',t:'Gemeinsam gelaufen gibt ein Bonus-Pack, ab vier Leuten das Trainingslager. Dazu kommt jede Woche eine Foto-Aufgabe.'}]},
   {id:'0.99.626',v:'0.99.626',datum:'2026-12-22',titel:'Termine',kurz:'Nur offene Einladungen erinnern dich.',punkte:[{r:'team',t:'Vor dem Versand prüft die App noch einmal deine Antwort, den Kader und die Rückmeldefrist.'}]},
   {id:'0.99.625',v:'0.99.625',datum:'2026-12-22',titel:'696 Run Club',kurz:'Eine laufende Bildauswertung verfällt beim Austritt.',punkte:[{r:'team',t:'Auch nach einem erneuten Beitritt werden Ergebnisse aus der früheren Teilnahme verworfen.'}]},
