@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.690',v:'0.99.690',datum:'2026-12-23',titel:'Partner',kurz:'Freie Bandenplätze und Layouts sind besser lesbar.',punkte:[{r:'admin',t:'Die Farbauswahl passt sich der Bildschirmbreite an. Die ausgewählte Option ist in Salbei markiert.'}]},
   {id:'0.99.689',v:'0.99.689',datum:'2026-12-23',titel:'Health',kurz:'Du kannst den Hintergrundabgleich auch bei langsamer Geräteantwort stoppen.',punkte:[{r:'team',t:'Fehlt die Bestätigung nach der Freigabe, kannst du den Status erneut prüfen.'}]},
   {id:'0.99.688',v:'0.99.688',datum:'2026-12-23',titel:'Health',kurz:'Die Messzeiten bleiben auch beim Tageswechsel aktuell.',punkte:[{r:'team',t:'Nach Mitternacht erkennst du Messungen von gestern. Nach 24 Stunden verschwinden sie einzeln aus der aktuellen Ansicht.'}]},
   {id:'0.99.687',v:'0.99.687',datum:'2026-12-23',titel:'Teamtermine',kurz:'Beim Kontowechsel bleiben die Teamtermine getrennt.',punkte:[{r:'team',t:'Wenn du beim Laden oder Speichern das Konto wechselst, erscheinen im neuen Konto keine verspäteten Hinweise zum alten Termin.'}]},

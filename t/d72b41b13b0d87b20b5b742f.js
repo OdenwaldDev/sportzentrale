@@ -1,3 +1,7 @@
+    sgFotoFarblook(ctx,0,0,SG_QUER_W,SG_QUER_H,D,'H');
+  }
+  let g = ctx.createLinearGradient(0, 0, SG_QUER_W, 0);
+  g.addColorStop(0, 'rgba(4,17,39,.90)'); g.addColorStop(.42, 'rgba(4,17,39,.86)'); g.addColorStop(.62, 'rgba(4,17,39,.38)'); g.addColorStop(1, 'rgba(4,17,39,.06)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SG_QUER_W, SG_QUER_H);
   g = ctx.createLinearGradient(0, 0, 0, 380); g.addColorStop(0, 'rgba(4,17,39,.55)'); g.addColorStop(1, 'rgba(4,17,39,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, SG_QUER_W, 380);
   g = ctx.createLinearGradient(0, 760, 0, SG_QUER_H); g.addColorStop(0, 'rgba(4,17,39,0)'); g.addColorStop(1, 'rgba(4,17,39,.82)'); ctx.fillStyle = g; ctx.fillRect(0, 760, SG_QUER_W, SG_QUER_H - 760);
   sgT(ctx, `${D.wettbewerb || ''}${D.saison ? ' / Saison ' + D.saison : ''}`.toUpperCase(), 96, 108, { fam:'SGB', w:700, s:30, c:CI.weiss, max:900, k:'querKopf' });
