@@ -22,7 +22,7 @@
       (bank.length&&q.offen?'<button type="button" class="p696-btn" data-spiel="aufstellen-frei">Karte aufstellen</button>':'')+'</div>').join('');
     return '<section class="p696-block p696sp" data-spiel-squad><div class="p696sp-kopfzeile"><h3>Dein Squad</h3><span class="p696sp-hinweis">'+
         (q.wechsel_frei>0?q.wechsel_frei+' Wechsel heute frei':'Heute kein Wechsel mehr')+'</span></div>'+
-      (start?'<div class="p696sp-karte"><b>Dein Startpack wartet.</b><br><span class="p696sp-hinweis">Darin sind bis zu vier Mitspieler für dein Squad.</span></div>':
+      (start?'<div class="p696sp-karte"><b>Dein Startpack wartet.</b><br><span class="p696sp-hinweis">Darin sind Gold und bis zu vier Mitspieler für dein Squad.</span></div>':
       '<div class="p696sp-goldkarte p696sp-squadgold"><b class="p696sp-gold klein">+'+goldTxt(wo.gebucht)+'</b><span>diese Woche aus deinem Squad. Sonntag gibt es ein Bronze-Pack je Wochenziel.'+
         (wo.wartet>0&&!wo.frei?'<br><b>+'+goldTxt(wo.wartet)+' warten</b> auf deine erste Einheit der Woche.':'')+'</span></div>')+
       '<div class="p696sp-skgitter">'+karten.map(k=>karteHtml(k)).join('')+(start?'':leer)+'</div>'+
@@ -249,7 +249,24 @@
       async f=>{await api2(d,'aufgabe_setzen',{woche:f.get('woche'),titel:String(f.get('titel')||'').trim(),text:String(f.get('text')||'').trim()});msg('Foto-Aufgabe gespeichert.');},'Speichern',refresh);
   }
 
-  // 06 Tabelle: Gold, Woche (vier Wochenlisten) und Duell
+  // Vier Listen zum Aufklappen (Woche und Gesamt gleich)
+  const listenDetails=l=>LISTEN.map(([k,t])=>(l[k]||[]).length?'<details class="p696sp-karte"><summary>'+esc(t)+'</summary><ol class="p696sp-tabelle">'+(l[k]||[]).map(x=>'<li class="'+(x.meins?'ich':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>':esc(x.name))+'</span><b>'+wertTxt(k,x.wert)+(x.gold?'<small class="p696sp-lgold">'+goldTxt(x.gold)+' Gold</small>':'')+'</b></li>').join('')+'</ol></details>':'').join('');
+  // 0.99.660: Gesamtlisten über die ganze Runde. Gold nur bei 5 und 10 km (Endwertung, doppelt), nach dem Ende die ersten drei als Endstand.
+  function gesamtHtml(g){
+    if(!g)return '<p>Die Gesamtlisten laden gerade nicht. Versuch es gleich noch einmal.</p>';
+    const l=g.listen||{},pod=g.podest||{},preise=(g.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
+    const tag=x=>esc(datumLang(String(x).slice(0,10)));
+    const karte=([k,t])=>{const li=l[k]||[],ich=li.find(x=>x.meins),p=pod[k]||[];
+      const oben=g.fertig?(p.length?'<ol class="p696sp-podest">'+p.map(x=>'<li><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>':esc(x.name))+'</span><b>'+wertTxt(k,x.wert)+'</b></li>').join('')+'</ol>':'<b>niemand</b>')
+        :'<b>'+(li[0]?'1. '+esc(li[0].name)+' · '+wertTxt(k,li[0].wert):'noch niemand')+'</b>';
+      return '<div class="p696sp-karte"><span>'+esc(t)+'</span>'+oben+'<small>'+(ich?'Du: Platz '+esc(ich.platz)+' · '+wertTxt(k,ich.wert):'Du: noch kein Wert')+'</small></div>';};
+    return '<p class="p696sp-klein">'+(g.fertig?'ENDSTAND':'GESAMTWERTUNG')+' · '+tag(g.von).toUpperCase()+' BIS '+tag(g.bis).toUpperCase()+'</p>'+
+      '<div class="p696sp-wochenkarten" data-gesamt>'+LISTEN.map(karte).join('')+'</div>'+
+      '<p class="p696sp-hinweis">Alle Wochen zusammen. Kilometer und Minuten zählen alle Wochen, bei 5 und 10 km zählt die beste Zeit. Nach dem '+tag(g.bis)+' bekommen die besten '+preise.length+' bei 5 und 10 km '+pt+' Gold, das Doppelte der Woche. Laufkilometer und Trainingsminuten bringen hier kein Gold. In den Minuten zählen höchstens '+esc(g.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p>'+
+      listenDetails(l);
+  }
+
+  // 06 Tabelle: Gold, Woche (vier Wochenlisten und Gesamt) und Duell
   function tabelleHtml(d,s){
     const z=s.tabelle?.zeilen||[];if(!z.length)return '';
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
@@ -262,11 +279,15 @@
         z.map(x=>'<li class="'+(x.meins?'ich':'')+(x.platz<=3?' vorn':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol>';
     }else if(tab==='woche'){
       const l=wo?.listen||{},preise=(wo?.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
-      inhalt='<p class="p696sp-klein">WOCHENWERTUNG · WOCHE '+esc(wo?.woche_nr??'')+(wo?.abgeschlossen?' · ABGESCHLOSSEN':'')+'</p><div class="p696sp-wochenkarten">'+LISTEN.map(([k,t])=>{
+      const ws=s.wsicht==='gesamt'?'gesamt':'woche';
+      const umschalter='<div class="p696sp-seg p696sp-wsicht" role="tablist" aria-label="Zeitraum">'+[['woche','Diese Woche'],['gesamt','Gesamt']].map(([k,t])=>
+        '<button type="button" role="tab" class="'+(ws===k?'an':'')+'" aria-selected="'+(ws===k)+'" data-spiel="wsicht" data-wsicht="'+k+'">'+t+'</button>').join('')+'</div>';
+      if(ws==='gesamt')inhalt=umschalter+gesamtHtml(s.gesamt);
+      else inhalt=umschalter+'<p class="p696sp-klein">WOCHENWERTUNG · WOCHE '+esc(wo?.woche_nr??'')+(wo?.abgeschlossen?' · ABGESCHLOSSEN':'')+'</p><div class="p696sp-wochenkarten">'+LISTEN.map(([k,t])=>{
         const li=l[k]||[],eins=li[0],ich=li.find(x=>x.meins);
         return '<div class="p696sp-karte"><span>'+esc(t)+'</span><b>'+(eins?'1. '+esc(eins.name)+' · '+wertTxt(k,eins.wert):'noch niemand')+'</b><small>'+(ich?'Du: Platz '+esc(ich.platz)+' · '+wertTxt(k,ich.wert):'Du: noch kein Wert')+'</small></div>';}).join('')+'</div>'+
         '<p class="p696sp-hinweis">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p>'+
-        LISTEN.map(([k,t])=>(l[k]||[]).length?'<details class="p696sp-karte"><summary>'+esc(t)+'</summary><ol class="p696sp-tabelle">'+(l[k]||[]).map(x=>'<li class="'+(x.meins?'ich':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>':esc(x.name))+'</span><b>'+wertTxt(k,x.wert)+(x.gold?' · '+goldTxt(x.gold)+' Gold':'')+'</b></li>').join('')+'</ol></details>':'').join('');
+        listenDetails(l);
     }else{
       const m=duellSicht(du?.mein);
       inhalt=(m&&!m.freilos?'<div class="p696sp-karte p696sp-duellkarte dunkel"><p class="p696sp-klein">DEIN DUELL</p><div class="p696sp-reihe"><b class="p696sp-duellstand">'+km(m.ich)+' : '+km(m.er)+' km</b><span class="p696sp-rechts">gegen '+esc(m.gegner||'einen Ausgetretenen')+
@@ -453,6 +474,7 @@
           if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
         else if(art==='regeln'){b.disabled=true;await regeln(dlg,d);b.disabled=false;}
         else if(art==='krank')krank(dlg,d,refresh,msg);
+        else if(art==='wsicht'){(wahl[d.id]||(wahl[d.id]={})).wsicht=b.dataset.wsicht;b.disabled=true;await refresh();dlg.querySelector('[data-spiel-tabelle] [data-wsicht="'+b.dataset.wsicht+'"]')?.focus();}
         else if(art==='filter'){(wahl[d.id]||(wahl[d.id]={})).filter=b.dataset.filter;b.disabled=true;await refresh();}
         else if(art==='daumen'){
           b.disabled=true;const an=b.getAttribute('aria-pressed')!=='true';

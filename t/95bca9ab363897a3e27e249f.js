@@ -1311,9 +1311,11 @@ const P696Spiel = (() => {
       api2(d,'start').catch(()=>null),api2(d,'verlauf',{filter}).catch(()=>null),api2(d,'tabelle').catch(()=>null),s.teilnahme?api2(d,'squad').catch(()=>null):null]);
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
     const mit=s.teilnahme||s.spielleitung,
-      [duell,aufgabe,abschluss,woche]=await Promise.all([mit?api2(d,'duell').catch(()=>null):null,mit?api2(d,'aufgabe').catch(()=>null):null,
-        s.teilnahme?api2(d,'abschluss').catch(()=>null):null,mit?api2(d,'woche',w0.woche?{woche:w0.woche}:{}).catch(()=>null):null]);
-    states.set(d,{...s,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,tagesgold:tg,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,tabTab:w0.tab||'gold'});
+      wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
+      [duell,aufgabe,abschluss,woche,gesamt]=await Promise.all([mit?api2(d,'duell').catch(()=>null):null,mit?api2(d,'aufgabe').catch(()=>null):null,
+        s.teilnahme?api2(d,'abschluss').catch(()=>null):null,mit?api2(d,'woche',w0.woche?{woche:w0.woche}:{}).catch(()=>null):null,
+        mit&&wsicht==='gesamt'?api2(d,'woche',{gesamt:true}).catch(()=>null):null]);
+    states.set(d,{...s,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,tagesgold:tg,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,tabTab:w0.tab||'gold'});
   }
 
   // Bild im Gerät verkleinern (JPEG, lange Seite höchstens 1568 Pixel) und die Originaldatei prüfsummen (doppelte Nachweise)
@@ -1506,7 +1508,7 @@ const P696Spiel = (() => {
     const titel=pk.quelle==='vorfreude'?'Dein Vorfreude-Pack':pk.quelle==='geschenk'?esc(pk.text||'Geschenk-Pack'):pk.quelle==='start'?'Dein Startpack':
       pk.quelle==='sonntag'?'Bronze-Pack für '+esc(pk.fuer||'dein Squad'):pk.quelle==='lager'?'Trainingslager':pk.quelle==='gemeinsam'?'Gemeinsam gelaufen':
       pk.quelle==='aufgabe'?'Foto-Aufgabe geschafft':pk.quelle==='ziel'?'Mannschaftsziel geschafft':'Dein '+esc(STUFE[pk.stufe])+'-Pack';
-    const unter=pk.quelle==='ziel'?esc(String(pk.text||'').replace(/^Mannschaftsziel geschafft\.?\s*/,'')||'Ein Gold-Pack für jeden.'):pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Bis zu vier zufällige Mitspieler für dein erstes Squad.':
+    const unter=pk.quelle==='ziel'?esc(String(pk.text||'').replace(/^Mannschaftsziel geschafft\.?\s*/,'')||'Ein Gold-Pack für jeden.'):pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Gold und bis zu vier zufällige Mitspieler für dein erstes Squad.':
       pk.quelle==='sonntag'?'Wochenziel im Squad geschafft':verdient;
     const schritt1=()=>zeig('<p class="p696sp-mitte">'+titel+'<br><span>'+unter+'</span></p>'+packSvg(pk.stufe,true)+
       '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Pack aufreißen</button>');
@@ -1518,6 +1520,12 @@ const P696Spiel = (() => {
         '<p class="p696sp-hinweis p696sp-mitte">Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.</p>'+
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Zum Squad</button>','start');
       sub.querySelector('[data-zu2]').onclick=()=>sub.close();
+    };
+    // 0.99.650: Das Startpack bringt erst Gold, danach das Squad
+    const startGold=()=>{
+      zeig('<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im Startpack</p>'+
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Dein Squad ansehen</button>');
+      sub.querySelector('[data-weiter]').onclick=startSchritt;
     };
     const vorStart=pk.quelle==='vorfreude';
     const karten=()=>[r.spielerkarte?'spieler':null,r.sonderkarte?'sonder':null].filter(Boolean);
@@ -1551,7 +1559,7 @@ const P696Spiel = (() => {
     sub.addEventListener('click',async e=>{
       if(!e.target.closest('[data-weiter]')||r)return;
       const b=e.target.closest('[data-weiter]');b.disabled=true;
-      try{r=await api2(d,'oeffnen',{id:pk.id});if(pk.quelle==='start')startSchritt();else schritt2();}
+      try{r=await api2(d,'oeffnen',{id:pk.id});if(pk.quelle==='start')(r.gold>0?startGold():startSchritt());else schritt2();}
       catch(err){b.disabled=false;sub.querySelector('.p696sp-status').textContent=err.message;}
     });
     return sub;
@@ -1646,7 +1654,7 @@ const P696Spiel = (() => {
         '<div class="p696sp-karte"><b>'+(v.morgen?'Das nächste Vorfreude-Pack kommt morgen.':'Alle Vorfreude-Packs sind offen.')+'</b></div>')+
       '<div class="p696sp-zwei"><div class="p696sp-karte"><p class="p696sp-klein">SCHON GESAMMELT</p><b class="p696sp-gold klein">'+goldTxt(v.gold)+'</b><span class="p696sp-hinweis">Gold</span></div>'+
       '<div class="p696sp-karte"><p class="p696sp-klein">KARTEN</p><b class="p696sp-gold klein weiss">'+esc(v.sonderkarten||0)+'</b><span class="p696sp-hinweis">'+(Number(v.sonderkarten)===1?'Sonderkarte':'Sonderkarten')+', spielbar ab 28.12.</span></div></div>'+
-      '<div class="p696sp-karte"><b>Am 28.12. geht es los</b><br><span class="p696sp-hinweis">Dann wartet dein Startpack mit bis zu vier Spielerkarten für dein Squad. Für Packs gelten Tages- und Wochenlimits.</span></div>'+
+      '<div class="p696sp-karte"><b>Am 28.12. geht es los</b><br><span class="p696sp-hinweis">Dann wartet dein Startpack mit Gold und bis zu vier Spielerkarten für dein Squad. Für Packs gelten Tages- und Wochenlimits.</span></div>'+
       '<div class="p696sp-karte p696sp-reihe"><p class="p696sp-klein">ANGEMELDET</p><b>'+esc(sp.teilnehmer)+(sp.berechtigt?' von '+esc(sp.berechtigt):'')+'</b></div>'+
       (sp.pause?'':'<p class="p696sp-mitte"><button type="button" class="p696sp-link" data-spiel="krank">Krank melden</button></p>')+'</section>';
   }
@@ -1674,7 +1682,7 @@ const P696Spiel = (() => {
       (sp.platz?'<div class="p696sp-platz" aria-label="Platz '+esc(sp.platz)+' von '+esc(sp.teilnehmer)+'"><span>PLATZ</span><b>'+esc(sp.platz)+'</b></div>':'')+'</div>'+haupt+
       (geschenk&&!sp.pause?'<div class="p696sp-karte p696sp-geschenk" data-geschenk><div class="p696sp-reihe">'+packSvg('bronze')+'<div><b>'+esc(geschenk.text)+'</b><br><span>Ein Bronze-Pack für alle.'+(geschenk.text==='Geschenk zu Silvester'?' Morgen gibt es noch eins.':'')+'</span></div>'+
         '<button type="button" class="p696-btn primary" data-spiel="oeffnen" data-pack="'+esc(geschenk.id)+'">Öffnen</button></div></div>':'')+
-      (startpack&&!sp.pause?'<div class="p696sp-karte p696sp-geschenk" data-startpack><div class="p696sp-reihe">'+packSvg('bronze')+'<div><b>Dein Startpack</b><br><span>Bis zu vier zufällige Mitspieler für dein erstes Squad.</span></div>'+
+      (startpack&&!sp.pause?'<div class="p696sp-karte p696sp-geschenk" data-startpack><div class="p696sp-reihe">'+packSvg('bronze')+'<div><b>Dein Startpack</b><br><span>Gold und bis zu vier zufällige Mitspieler für dein erstes Squad.</span></div>'+
         '<button type="button" class="p696-btn primary" data-spiel="oeffnen" data-pack="'+esc(startpack.id)+'">Öffnen</button></div></div>':'')+
       (sonntag.length&&!sp.pause?'<div class="p696sp-karte p696sp-geschenk" data-sonntag><p class="p696sp-klein">WOCHENABSCHLUSS</p><b>Dein Squad hat geliefert</b><br><span>'+sonntag.length+(sonntag.length===1?' Spieler hat sein':' Spieler haben ihr')+
         ' Wochenziel geschafft. Für jeden gibt es ein Bronze-Pack.</span>'+
