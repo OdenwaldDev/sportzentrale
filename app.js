@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.660', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.661', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -9046,9 +9046,10 @@ const KD4_LINES=[['Tor',['TW']],['Abwehr',['IV','AV']],['Mittelfeld',['ZM','OM',
 const KD4_DEFSOLL={TW:2,IV:4,AV:3,ZM:4,OM:2,'Flügel':3,ST:3};
 
 function kd4S(){ return KD4.saison||sv4S(); }
-function kd4Members(team,s){
+function kd4Members(team,s,anzeige=false){
   const out=[]; const seen=new Set();
-  players.forEach(p=>{ const t=sv4Team(p,s); const r=sv4SS(p.id,s);
+  players.forEach(p=>{ const r=sv4SS(p.id,s);
+    const t=anzeige&&s===sv4S()&&['1','2'].includes(team)&&!p.isJugend&&p.own&&typeof mnListeTeam==='function'?mnListeTeam(p):sv4Team(p,s);
     if(t===team||(r&&r.team===team&&(r.zukunft==='geht'||r.zukunft==='karriereende'))){ if(!seen.has(p.id)){ seen.add(p.id); out.push(p); } }
     else if(r&&r.zukunft==='ziel'&&r.team===team&&!seen.has(p.id)){ seen.add(p.id); out.push(p); } });
   // wer in der Vorsaison dabei war und jetzt geht, taucht als Abgang auf
@@ -9092,10 +9093,11 @@ async function kd4LineupSave(L){
 
 /* ---------- Seite ---------- */
 function kd4Render(){
+  if(typeof mnListeLaden==='function'&&sv4Can())mnListeLaden(()=>{if(svCurTab()==='kader')kd4Render();});
   const P=document.getElementById('panel-kader'); if(!P)return;
   if(!sv4Can()){ P.innerHTML='<div class="card"><div class="empty">Den Kader planen Trainer, Kaderplanung und Vorstand.</div></div>'; return; }
   if(!SV4.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Kader …</div></div>'; sv4Load(); return; }
-  const s=kd4S(), team=KD4.team, all=kd4Members(team,s);
+  const s=kd4S(), team=KD4.team, all=kd4Members(team,s,true);
   const st=p=>kd4Status(p,s,team);
   const aktiv=all.filter(p=>!['weg','geht','karriereende','ziel'].includes(st(p))||st(p)==='geht'&&s===sv4S());
   const im=all.filter(p=>st(p)!=='weg'&&st(p)!=='ziel');
@@ -9124,7 +9126,7 @@ function kd4Row(p,s,team){
   const pos2=(p.pos2||[]).filter(x=>x!==p.pos);
   return `<div class="kr4${k==='geht'||k==='karriereende'||k==='weg'?' out':''}${k==='ziel'?' ziel':''}" data-kp="${sv4Esc(p.id)}">
     <span class="kr4-pos">${sv4Esc(kd4Pos(p,s))}</span>
-    <button type="button" class="kr4-n" data-svp="${sv4Esc(p.id)}"><b>${sv4Esc(p.name)}</b><small>${p.alter!=null?p.alter+' J.':''}${pos2.length?' · auch '+sv4Esc(pos2.join(', ')):''}${k==='neu'&&p.club&&!p.own?' · von '+sv4Esc(p.club):''}</small></button>
+    <button type="button" class="kr4-n" data-svp="${sv4Esc(p.id)}"><b>${s===sv4S()&&['1','2'].includes(team)&&typeof mnListeName==='function'?mnListeName(p,team):sv4Esc(p.name)}</b><small>${p.alter!=null?p.alter+' J.':''}${pos2.length?' · auch '+sv4Esc(pos2.join(', ')):''}${k==='neu'&&p.club&&!p.own?' · von '+sv4Esc(p.club):''}</small></button>
     <span class="kr4-o" style="color:${tierColor(ov)}" title="Stärke">${ov}</span>
     ${g?`<span class="kr4-g${gd>150?' old':''}" title="Letztes Gespräch ${sv4D(g.datum)}">💬 ${sv4Ago(g.datum)}</span>`:`<span class="kr4-g none" title="Noch kein Gespräch">💬 –</span>`}
     <button type="button" class="kr4-z ${z[1]}" data-kz="${sv4Esc(p.id)}">${sv4Esc(k==='weg'?'weg':z[0]||k)}</button></div>`;
@@ -10382,10 +10384,10 @@ function sv50Squad(){
   return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht).map(p=>({p,team:p.kader===2||/ II$/.test(p.club||'')?'2':'1'}));
 }
 // 0.74: am Handy Karten statt Querscroll-Tabelle. Name, Position und Alter vorn, dazu zwei Werte der gewählten Ansicht.
-function sv50Karten(L,cols,luecken){
+function sv50Karten(L,cols,luecken,kaderTeam){
   const kc=cols.filter(c=>SV50_COLS[c]&&!['pos','pos2','alter','fuss'].includes(c)).slice(0,2);
   return `<div class="sp50-karten" role="list">${L.map(({p,s})=>{ const lk=luecken?sv50Luecken(p):[]; return `<button type="button" class="sp50-k" role="listitem" data-svp="${svEsc(p.id)}">
-      <span class="sp50-kn"><b>${svEsc(p.name)}</b><small>${svEsc(p.pos||'')}${p.alter!=null?' · '+p.alter+' J.':''}${lk.length?` · <i class="gap50">${lk.length} fehlt</i>`:''}</small></span>
+      <span class="sp50-kn"><b>${kaderTeam?mnListeName(p,kaderTeam):svEsc(p.name)}</b><small>${svEsc(p.pos||'')}${p.alter!=null?' · '+p.alter+' J.':''}${lk.length?` · <i class="gap50">${lk.length} fehlt</i>`:''}</small></span>
       <span class="sp50-kw">${kc.map(c=>{ let h=''; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<span><small>${SV50_COLS[c].t}</small>${h}</span>`; }).join('')}</span>${SVI('chev')}</button>`; }).join('')}</div>`;
 }
 trViewPlayers=function(B){
@@ -13616,8 +13618,32 @@ const MN_F={
   alter:[['','Alle'],['u21','unter 21'],['u23','unter 23'],['23','23 bis 29'],['30','ab 30'],['?','unbekannt']],
   status:[['','Alle'],['fit','verfügbar'],['verletzt','verletzt'],['weg','heute abwesend']],
   eye:[['','Alle'],['hat','mit Eye-Test'],['fehlt','ohne Eye-Test']]};
-function mnFilterRow(p,f){
-  const t=mnTeam(p), t2=mnTeam2(p);
+// Reine Ansicht. Die Trainingsliste und das Stammteam bleiben unabhängig.
+const mnListe={daten:null,bis:0,laedt:null};
+function mnListeLaden(fertig){
+  if(Date.now()<mnListe.bis||typeof SVB==='undefined'||!SVB.sb)return;
+  if(!mnListe.laedt)mnListe.laedt=Promise.resolve().then(()=>SVB.sb.rpc('senioren_anzeige')).then(r=>{
+    mnListe.daten=r&&!r.error?r.data:null;
+  }).catch(()=>{mnListe.daten=null;}).finally(()=>{
+    mnListe.bis=Date.now()+(mnListe.daten?60000:10000);mnListe.laedt=null;
+  });
+  mnListe.laedt.then(fertig);
+}
+function mnListeTeam(p){
+  const r=sv4SS(p.id,sv4S());
+  if(r&&r.inaktiv||p.verzicht)return null;
+  if(r&&r.team)return mnTeam(p);
+  return mnListe.daten?.[p.id]?.team||mnTeam(p);
+}
+function mnListeName(p,team){
+  const d=mnListe.daten?.[p.id], nr=d?.team===team&&d.nr;
+  const src=p.photo||p.photoUrl||'';
+  const bild=/^https:\/\/(cdn|images\.media)\.fussball\.de\//i.test(src)||/^data:image\/(png|jpeg|webp);base64,/i.test(src);
+  const initialen=p.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+  return `<span class="mn-kopf" aria-hidden="true">${svEsc(initialen)}${bild?`<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${svEsc(src)}" onerror="this.remove()">`:''}</span>${nr?`<strong class="mn-trikot">#${Number(nr)}</strong> `:''}${svEsc(p.name)}`;
+}
+function mnFilterRow(p,f,team){
+  const t=team||mnTeam(p), t2=mnTeam2(p);
   if(f.team&&!(t===f.team||(f.t2&&t2===f.team)))return false;
   if(f.pos&&f.pos.length&&!f.pos.includes(p.pos)&&!(f.t2pos&&(p.pos2||[]).some(x=>f.pos.includes(x))))return false;
   if(f.fuss&&(f.fuss==='?'?!!p.fuss:p.fuss!==f.fuss))return false;
@@ -13637,12 +13663,15 @@ function mnViewPlayers(B){
   try{ mnApplyGw(); }catch(e){}
   const S=MN.sp, f=S.f, cols=S.cols.length?S.cols:MN_STD.cols, q=TRC.N(S.q||'');
   const qs=q&&typeof suFind==='function'?new Set(suFind(S.q,{limit:1e5,noScore:true,scope:mnIsIntern}).list.map(x=>x.p.id)):null;
-  let rows=mnIntern().filter(p=>(!q||(qs?qs.has(p.id):TRC.N(p.name).includes(q)))&&mnFilterRow(p,f)).map(p=>({p,t:mnTeam(p)||'-',s:sv50Stat(p)}));
+  mnListeLaden(mnRerender('players'));
+  const kaderTeam=mnCtx();
+  const kaderListe=players.filter(p=>mnIsIntern(p)&&mnListeTeam(p)===kaderTeam&&!(typeof svmExtern==='function'&&svmExtern(p)));
+  let rows=kaderListe.filter(p=>(!q||(qs?qs.has(p.id):TRC.N(p.name).includes(q)))&&mnFilterRow(p,f,kaderTeam)).map(p=>({p,t:kaderTeam,s:sv50Stat(p)}));
   const sk=S.sort&&(cols.includes(S.sort)||S.sort==='_nach')?S.sort:null;
   rows.sort((a,b)=>{ if(sk==='_nach')return svNachCmp(a.p,b.p)*S.dir; if(sk){ const va=SV50_COLS[sk].v(a.p,a.s), vb=SV50_COLS[sk].v(b.p,b.s); if(va!==vb)return (va<vb?-1:1)*S.dir; }
     const pi=p=>{ const i=TR_POS.indexOf(p.pos); return i<0?99:i; }; return (pi(a.p)-pi(b.p))||a.p.name.localeCompare(b.p.name,'de'); });
   const table=L=>`<div class="trtw"><table class="trtab t50"><thead><tr><th class="nm50"><button data-s50="_nach" class="${sk==='_nach'?'on':''}" title="Nach Nachname sortieren">Spieler${sk==='_nach'?(S.dir>0?' A bis Z':' Z bis A'):''}</button></th>${cols.map(c=>`<th><button data-s50="${c}" class="${sk===c?'on':''}">${SV50_COLS[c].t}${sk===c?(S.dir>0?' ▲':' ▼'):''}</button></th>`).join('')}</tr></thead>
-    <tbody>${L.map(({p,s})=>{ const lk=sv50Luecken(p); return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${svEsc(p.name)}</b></td>${cols.map(c=>{ let h='–'; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<td>${h}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+    <tbody>${L.map(({p,s})=>{ const lk=sv50Luecken(p); return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${mnListeName(p,kaderTeam)}</b></td>${cols.map(c=>{ let h=''; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<td>${h}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
   const groups=S.group?[...MN_TEAMS.map(t=>[t,MN_TEAM[t]]),['-','Ohne Mannschaft']]:[['*','']];
   const fc=mnFCount(f), dirty=mnSpDirty(), cur=mnViewDef(S.vid);
   const chips=(k,L)=>`<div class="mn-fg"><span>${{team:'Mannschaft',fuss:'Starker Fuß',alter:'Alter',status:'Verfügbar',eye:'Eye-Test'}[k]}</span><div class="chips4">${L.map(([v,t])=>`<button type="button" class="${(f[k]||'')===v?'on':''}" data-mnf="${k}:${v}">${t}</button>`).join('')}</div></div>`;
@@ -13657,8 +13686,8 @@ function mnViewPlayers(B){
         ${fc?'<div class="btnrow"><button type="button" class="btn ghost sm" data-mnfx>Filter zurücksetzen</button></div>':''}</div>`:''}
       ${dirty||S.vid!=='std'?`<div class="mn-vbar">${dirty?`<span>Ansicht „${svEsc(cur.name)}“ geändert</span>${S.vid!=='std'?'<button type="button" class="btn sm" data-mnvsave>Speichern</button>':''}<button type="button" class="btn ${S.vid==='std'?'':'ghost '}sm" data-mnnew>Als neue Ansicht</button><button type="button" class="btn ghost sm" data-mnvreset>Zurücksetzen</button>`
         :`<span>Eigene Ansicht „${svEsc(cur.name)}“</span><button type="button" class="btn ghost sm" data-mnvren>Umbenennen</button><button type="button" class="btn ghost sm" data-mnvdel>Löschen</button>`}</div>`:''}
-      ${groups.map(([t,l])=>{ const L=t==='*'?rows:rows.filter(x=>(MN_TEAMS.includes(x.t)?x.t:'-')===t); return L.length?`${l?`<h3 class="trh sp50-h">${l} <small>${L.length}</small></h3>`:''}${table(L)}${sv50Karten(L,cols,false)}`:''; }).join('')||'<div class="empty">Keine Spieler für diese Auswahl.</div>'}
-      <div class="note">${rows.length} von ${mnIntern().length} internen Spielern. Beteiligung und Noten zählen ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}. Fehlende Angaben pflegst du in der <a href="#" data-mngo>Massenpflege</a>.</div>
+      ${groups.map(([t,l])=>{ const L=t==='*'?rows:rows.filter(x=>(MN_TEAMS.includes(x.t)?x.t:'-')===t); return L.length?`${l?`<h3 class="trh sp50-h">${l} <small>${L.length}</small></h3>`:''}${table(L)}${sv50Karten(L,cols,false,kaderTeam)}`:''; }).join('')||'<div class="empty">Keine Spieler für diese Auswahl.</div>'}
+      <div class="note">${rows.length} von ${kaderListe.length} Spielern. Beteiligung und Noten zählen ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}. Fehlende Angaben pflegst du in der <a href="#" data-mngo>Massenpflege</a>.</div>
     </div>`;
   const re=()=>trRender(), $=s=>B.querySelector(s), all=(s,fn)=>B.querySelectorAll(s).forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); fn(b); });
   all('[data-mnv]',b=>{ mnSpUse(b.dataset.mnv); re(); });
@@ -19932,6 +19961,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.661',v:'0.99.661',datum:'2026-12-22',titel:'Die Kader der Ersten und Zweiten',kurz:'Spieler mit Rückennummer und Einsätzen auf einen Blick.',punkte:[{r:'team',t:'Die Saisonzuordnung hat Vorrang. Fehlt sie, helfen die Ligaeinsätze bei der Einordnung. Trainingsgäste ändern den Kader nicht.'}]},
   {id:'0.99.660',v:'0.99.660',datum:'2026-12-22',titel:'Laufchallenge · Gesamtlisten',kurz:'Im Reiter Woche gibt es jetzt auch die Listen über die ganze Runde.',punkte:[{r:'admin',t:'Umschalter „Diese Woche“ und „Gesamt“: Laufkilometer, Trainingsminuten, schnellste 5 und 10 km vom 28.12. bis 24.01. mit deinem Platz.'},{r:'admin',t:'Läufe in Prüfung zählen erst nach der Bestätigung, jetzt auch bei Minuten und Bestzeiten.'}]},
   {id:'0.99.650',v:'0.99.650',datum:'2026-12-22',titel:'Laufchallenge · Gold im Startpack',kurz:'Das Startpack bringt jetzt auch Gold.',punkte:[{r:'admin',t:'Zum Start der Runde gibt es im Startpack Gold wie in einem Bronze-Pack, dazu wie bisher bis zu vier Mitspieler für dein Squad.'}]},
   {id:'0.99.640',v:'0.99.640',datum:'2026-12-22',titel:'Laufchallenge · Lauf aufzeichnen',kurz:'Läufe aus der App zählen von selbst, ganz ohne Screenshot.',punkte:[{r:'admin',t:'Unter „Einheit eintragen“ steht jetzt zuerst „Lauf aufzeichnen“. Der Knopf führt direkt zu Loslaufen.'},{r:'admin',t:'Ein Screenshot ist nur noch nötig, wenn du mit einer Uhr oder einer anderen App gelaufen bist. Anderer Sport braucht weiter ein Foto.'},{r:'admin',t:'Bei aufgezeichneten Läufen sehen alle nur Strecke und Zeit, nie deine Route.'}]},
@@ -38012,6 +38042,7 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 #panel-meinteam .mt-z .d{color:#ffbe8e;font-size:14px}
 #panel-meinteam .mt-z .mt-plan{border-top:1px solid #394443;margin-top:8px}
 #panel-meinteam .mt-plan summary{color:#c7dfbb}
+#panel-meinteam .mt-sp small{display:block;color:#bbc9c6;font-size:12px;margin-top:3px}#panel-meinteam .mt-sp .mt-nr{flex:none;width:40px;height:40px;line-height:40px;text-align:center;border-radius:50%;background:#30423d;color:#dcf7dc}
 #panel-meinteam .mt-sp.ich{outline:none;background:#29392f}
 #panel-meinteam .mt-sp.ich .mt-nr{color:#c5e1b8}
 #panel-meinteam .mt-tab{background:#202829;border-radius:18px;overflow:hidden;color:var(--ink)}
@@ -38101,7 +38132,12 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
-  const kader = (d.kader || []).map(p => `<div class="mt-sp${p.ich ? ' ich' : ''}"><b class="mt-nr"${p.nr ? ` aria-label="Rückennummer ${p.nr}"` : ' aria-hidden="true"'}>${p.nr || ''}</b><i>${mt100E(p.pos || '')}</i><span>${mt100E(p.name)}${p.ich ? ' (du)' : ''}</span></div>`).join('');
+  const kader = (d.kader || []).map(p => {
+    const n=Number(p.nr), pos=mt100E(p.pos||'');
+    const info=[pos,Number.isInteger(p.spiele)?p.spiele+(p.spiele===1?' Einsatz':' Einsätze'):''].filter(Boolean).join(' · ');
+    const kuerzel=(p.name||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+    return `<div class="mt-sp${p.ich?' ich':''}"><b class="mt-nr" ${n>0&&n<=99?`aria-label="Rückennummer ${n}"`:'aria-hidden="true"'}>${n>0&&n<=99?'#'+n:mt100E(kuerzel)}</b><span>${mt100E(p.name)}${p.ich?' (du)':''}<small>${info}</small></span></div>`;
+  }).join('');
   const tab = (d.tabelle || []).map(x => `<tr class="${x.wir ? 'wir' : ''}"><td>${x.platz}</td><td>${mt100E(x.club)}</td><td>${x.spiele ?? ''}</td><td class="mt-weg">${x.tore ?? ''}:${x.gegentore ?? ''}</td><td>${x.punkte ?? ''}</td></tr>`).join('');
   const previous=P.querySelector('.mt-switch [aria-pressed=true]')?.dataset.view;
   P.innerHTML = `<div class="mt-wrap">

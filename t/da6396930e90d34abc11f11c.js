@@ -556,6 +556,7 @@ body:has(#panel-meinteam.active),#panel-meinteam.active{background:#14191a;color
 #panel-meinteam .mt-z .d{color:#ffbe8e;font-size:14px}
 #panel-meinteam .mt-z .mt-plan{border-top:1px solid #394443;margin-top:8px}
 #panel-meinteam .mt-plan summary{color:#c7dfbb}
+#panel-meinteam .mt-sp small{display:block;color:#bbc9c6;font-size:12px;margin-top:3px}#panel-meinteam .mt-sp .mt-nr{flex:none;width:40px;height:40px;line-height:40px;text-align:center;border-radius:50%;background:#30423d;color:#dcf7dc}
 #panel-meinteam .mt-sp.ich{outline:none;background:#29392f}
 #panel-meinteam .mt-sp.ich .mt-nr{color:#c5e1b8}
 #panel-meinteam .mt-tab{background:#202829;border-radius:18px;overflow:hidden;color:var(--ink)}
@@ -645,7 +646,12 @@ function mt100Render(){ const P = mt100Panel(); if(!P) return; mt100Css(); const
   const spiele = (d.spiele || []).map(s => `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}${s.zeit ? ' · ' + mt100E(s.zeit) : ''}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}${s.wettbewerb ? `<small>${mt100E(s.wettbewerb)}</small>` : ''}${mt100Treff(s.treff)}</span><span></span>${mt100Vorbereitung(d.team,s)}</div>`).join('');
   const erg = (d.ergebnisse || []).map(s => { const k = s.wir > s.die ? 's' : s.wir < s.die ? 'n' : '';
     return `<div class="mt-z"><span class="d">${mt100E(mt100Tag(s.datum))}</span><span class="t">${s.heim ? 'Heim gegen ' : 'Auswärts bei '}${mt100E(s.gegner)}</span><span class="w ${k}" aria-label="${k === 's' ? 'Sieg' : k === 'n' ? 'Niederlage' : 'Unentschieden'} ${s.wir} zu ${s.die}">${s.wir}:${s.die}</span></div>`; }).join('');
-  const kader = (d.kader || []).map(p => `<div class="mt-sp${p.ich ? ' ich' : ''}"><b class="mt-nr"${p.nr ? ` aria-label="Rückennummer ${p.nr}"` : ' aria-hidden="true"'}>${p.nr || ''}</b><i>${mt100E(p.pos || '')}</i><span>${mt100E(p.name)}${p.ich ? ' (du)' : ''}</span></div>`).join('');
+  const kader = (d.kader || []).map(p => {
+    const n=Number(p.nr), pos=mt100E(p.pos||'');
+    const info=[pos,Number.isInteger(p.spiele)?p.spiele+(p.spiele===1?' Einsatz':' Einsätze'):''].filter(Boolean).join(' · ');
+    const kuerzel=(p.name||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+    return `<div class="mt-sp${p.ich?' ich':''}"><b class="mt-nr" ${n>0&&n<=99?`aria-label="Rückennummer ${n}"`:'aria-hidden="true"'}>${n>0&&n<=99?'#'+n:mt100E(kuerzel)}</b><span>${mt100E(p.name)}${p.ich?' (du)':''}<small>${info}</small></span></div>`;
+  }).join('');
   const tab = (d.tabelle || []).map(x => `<tr class="${x.wir ? 'wir' : ''}"><td>${x.platz}</td><td>${mt100E(x.club)}</td><td>${x.spiele ?? ''}</td><td class="mt-weg">${x.tore ?? ''}:${x.gegentore ?? ''}</td><td>${x.punkte ?? ''}</td></tr>`).join('');
   const previous=P.querySelector('.mt-switch [aria-pressed=true]')?.dataset.view;
   P.innerHTML = `<div class="mt-wrap">

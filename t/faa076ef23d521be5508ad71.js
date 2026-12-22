@@ -591,9 +591,10 @@ const KD4_LINES=[['Tor',['TW']],['Abwehr',['IV','AV']],['Mittelfeld',['ZM','OM',
 const KD4_DEFSOLL={TW:2,IV:4,AV:3,ZM:4,OM:2,'Flügel':3,ST:3};
 
 function kd4S(){ return KD4.saison||sv4S(); }
-function kd4Members(team,s){
+function kd4Members(team,s,anzeige=false){
   const out=[]; const seen=new Set();
-  players.forEach(p=>{ const t=sv4Team(p,s); const r=sv4SS(p.id,s);
+  players.forEach(p=>{ const r=sv4SS(p.id,s);
+    const t=anzeige&&s===sv4S()&&['1','2'].includes(team)&&!p.isJugend&&p.own&&typeof mnListeTeam==='function'?mnListeTeam(p):sv4Team(p,s);
     if(t===team||(r&&r.team===team&&(r.zukunft==='geht'||r.zukunft==='karriereende'))){ if(!seen.has(p.id)){ seen.add(p.id); out.push(p); } }
     else if(r&&r.zukunft==='ziel'&&r.team===team&&!seen.has(p.id)){ seen.add(p.id); out.push(p); } });
   // wer in der Vorsaison dabei war und jetzt geht, taucht als Abgang auf
@@ -637,10 +638,11 @@ async function kd4LineupSave(L){
 
 /* ---------- Seite ---------- */
 function kd4Render(){
+  if(typeof mnListeLaden==='function'&&sv4Can())mnListeLaden(()=>{if(svCurTab()==='kader')kd4Render();});
   const P=document.getElementById('panel-kader'); if(!P)return;
   if(!sv4Can()){ P.innerHTML='<div class="card"><div class="empty">Den Kader planen Trainer, Kaderplanung und Vorstand.</div></div>'; return; }
   if(!SV4.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Kader …</div></div>'; sv4Load(); return; }
-  const s=kd4S(), team=KD4.team, all=kd4Members(team,s);
+  const s=kd4S(), team=KD4.team, all=kd4Members(team,s,true);
   const st=p=>kd4Status(p,s,team);
   const aktiv=all.filter(p=>!['weg','geht','karriereende','ziel'].includes(st(p))||st(p)==='geht'&&s===sv4S());
   const im=all.filter(p=>st(p)!=='weg'&&st(p)!=='ziel');
@@ -669,7 +671,7 @@ function kd4Row(p,s,team){
   const pos2=(p.pos2||[]).filter(x=>x!==p.pos);
   return `<div class="kr4${k==='geht'||k==='karriereende'||k==='weg'?' out':''}${k==='ziel'?' ziel':''}" data-kp="${sv4Esc(p.id)}">
     <span class="kr4-pos">${sv4Esc(kd4Pos(p,s))}</span>
-    <button type="button" class="kr4-n" data-svp="${sv4Esc(p.id)}"><b>${sv4Esc(p.name)}</b><small>${p.alter!=null?p.alter+' J.':''}${pos2.length?' · auch '+sv4Esc(pos2.join(', ')):''}${k==='neu'&&p.club&&!p.own?' · von '+sv4Esc(p.club):''}</small></button>
+    <button type="button" class="kr4-n" data-svp="${sv4Esc(p.id)}"><b>${s===sv4S()&&['1','2'].includes(team)&&typeof mnListeName==='function'?mnListeName(p,team):sv4Esc(p.name)}</b><small>${p.alter!=null?p.alter+' J.':''}${pos2.length?' · auch '+sv4Esc(pos2.join(', ')):''}${k==='neu'&&p.club&&!p.own?' · von '+sv4Esc(p.club):''}</small></button>
     <span class="kr4-o" style="color:${tierColor(ov)}" title="Stärke">${ov}</span>
     ${g?`<span class="kr4-g${gd>150?' old':''}" title="Letztes Gespräch ${sv4D(g.datum)}">💬 ${sv4Ago(g.datum)}</span>`:`<span class="kr4-g none" title="Noch kein Gespräch">💬 –</span>`}
     <button type="button" class="kr4-z ${z[1]}" data-kz="${sv4Esc(p.id)}">${sv4Esc(k==='weg'?'weg':z[0]||k)}</button></div>`;

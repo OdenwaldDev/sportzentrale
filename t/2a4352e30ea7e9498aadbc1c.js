@@ -192,10 +192,10 @@ function sv50Squad(){
   return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht).map(p=>({p,team:p.kader===2||/ II$/.test(p.club||'')?'2':'1'}));
 }
 // 0.74: am Handy Karten statt Querscroll-Tabelle. Name, Position und Alter vorn, dazu zwei Werte der gewählten Ansicht.
-function sv50Karten(L,cols,luecken){
+function sv50Karten(L,cols,luecken,kaderTeam){
   const kc=cols.filter(c=>SV50_COLS[c]&&!['pos','pos2','alter','fuss'].includes(c)).slice(0,2);
   return `<div class="sp50-karten" role="list">${L.map(({p,s})=>{ const lk=luecken?sv50Luecken(p):[]; return `<button type="button" class="sp50-k" role="listitem" data-svp="${svEsc(p.id)}">
-      <span class="sp50-kn"><b>${svEsc(p.name)}</b><small>${svEsc(p.pos||'')}${p.alter!=null?' · '+p.alter+' J.':''}${lk.length?` · <i class="gap50">${lk.length} fehlt</i>`:''}</small></span>
+      <span class="sp50-kn"><b>${kaderTeam?mnListeName(p,kaderTeam):svEsc(p.name)}</b><small>${svEsc(p.pos||'')}${p.alter!=null?' · '+p.alter+' J.':''}${lk.length?` · <i class="gap50">${lk.length} fehlt</i>`:''}</small></span>
       <span class="sp50-kw">${kc.map(c=>{ let h=''; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<span><small>${SV50_COLS[c].t}</small>${h}</span>`; }).join('')}</span>${SVI('chev')}</button>`; }).join('')}</div>`;
 }
 trViewPlayers=function(B){

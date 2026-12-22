@@ -534,8 +534,32 @@ const MN_F={
   alter:[['','Alle'],['u21','unter 21'],['u23','unter 23'],['23','23 bis 29'],['30','ab 30'],['?','unbekannt']],
   status:[['','Alle'],['fit','verfügbar'],['verletzt','verletzt'],['weg','heute abwesend']],
   eye:[['','Alle'],['hat','mit Eye-Test'],['fehlt','ohne Eye-Test']]};
-function mnFilterRow(p,f){
-  const t=mnTeam(p), t2=mnTeam2(p);
+// Reine Ansicht. Die Trainingsliste und das Stammteam bleiben unabhängig.
+const mnListe={daten:null,bis:0,laedt:null};
+function mnListeLaden(fertig){
+  if(Date.now()<mnListe.bis||typeof SVB==='undefined'||!SVB.sb)return;
+  if(!mnListe.laedt)mnListe.laedt=Promise.resolve().then(()=>SVB.sb.rpc('senioren_anzeige')).then(r=>{
+    mnListe.daten=r&&!r.error?r.data:null;
+  }).catch(()=>{mnListe.daten=null;}).finally(()=>{
+    mnListe.bis=Date.now()+(mnListe.daten?60000:10000);mnListe.laedt=null;
+  });
+  mnListe.laedt.then(fertig);
+}
+function mnListeTeam(p){
+  const r=sv4SS(p.id,sv4S());
+  if(r&&r.inaktiv||p.verzicht)return null;
+  if(r&&r.team)return mnTeam(p);
+  return mnListe.daten?.[p.id]?.team||mnTeam(p);
+}
+function mnListeName(p,team){
+  const d=mnListe.daten?.[p.id], nr=d?.team===team&&d.nr;
+  const src=p.photo||p.photoUrl||'';
+  const bild=/^https:\/\/(cdn|images\.media)\.fussball\.de\//i.test(src)||/^data:image\/(png|jpeg|webp);base64,/i.test(src);
+  const initialen=p.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+  return `<span class="mn-kopf" aria-hidden="true">${svEsc(initialen)}${bild?`<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${svEsc(src)}" onerror="this.remove()">`:''}</span>${nr?`<strong class="mn-trikot">#${Number(nr)}</strong> `:''}${svEsc(p.name)}`;
+}
+function mnFilterRow(p,f,team){
+  const t=team||mnTeam(p), t2=mnTeam2(p);
   if(f.team&&!(t===f.team||(f.t2&&t2===f.team)))return false;
   if(f.pos&&f.pos.length&&!f.pos.includes(p.pos)&&!(f.t2pos&&(p.pos2||[]).some(x=>f.pos.includes(x))))return false;
   if(f.fuss&&(f.fuss==='?'?!!p.fuss:p.fuss!==f.fuss))return false;
@@ -555,12 +579,15 @@ function mnViewPlayers(B){
   try{ mnApplyGw(); }catch(e){}
   const S=MN.sp, f=S.f, cols=S.cols.length?S.cols:MN_STD.cols, q=TRC.N(S.q||'');
   const qs=q&&typeof suFind==='function'?new Set(suFind(S.q,{limit:1e5,noScore:true,scope:mnIsIntern}).list.map(x=>x.p.id)):null;
-  let rows=mnIntern().filter(p=>(!q||(qs?qs.has(p.id):TRC.N(p.name).includes(q)))&&mnFilterRow(p,f)).map(p=>({p,t:mnTeam(p)||'-',s:sv50Stat(p)}));
+  mnListeLaden(mnRerender('players'));
+  const kaderTeam=mnCtx();
+  const kaderListe=players.filter(p=>mnIsIntern(p)&&mnListeTeam(p)===kaderTeam&&!(typeof svmExtern==='function'&&svmExtern(p)));
+  let rows=kaderListe.filter(p=>(!q||(qs?qs.has(p.id):TRC.N(p.name).includes(q)))&&mnFilterRow(p,f,kaderTeam)).map(p=>({p,t:kaderTeam,s:sv50Stat(p)}));
   const sk=S.sort&&(cols.includes(S.sort)||S.sort==='_nach')?S.sort:null;
   rows.sort((a,b)=>{ if(sk==='_nach')return svNachCmp(a.p,b.p)*S.dir; if(sk){ const va=SV50_COLS[sk].v(a.p,a.s), vb=SV50_COLS[sk].v(b.p,b.s); if(va!==vb)return (va<vb?-1:1)*S.dir; }
     const pi=p=>{ const i=TR_POS.indexOf(p.pos); return i<0?99:i; }; return (pi(a.p)-pi(b.p))||a.p.name.localeCompare(b.p.name,'de'); });
   const table=L=>`<div class="trtw"><table class="trtab t50"><thead><tr><th class="nm50"><button data-s50="_nach" class="${sk==='_nach'?'on':''}" title="Nach Nachname sortieren">Spieler${sk==='_nach'?(S.dir>0?' A bis Z':' Z bis A'):''}</button></th>${cols.map(c=>`<th><button data-s50="${c}" class="${sk===c?'on':''}">${SV50_COLS[c].t}${sk===c?(S.dir>0?' ▲':' ▼'):''}</button></th>`).join('')}</tr></thead>
-    <tbody>${L.map(({p,s})=>{ const lk=sv50Luecken(p); return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${svEsc(p.name)}</b></td>${cols.map(c=>{ let h='–'; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<td>${h}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+    <tbody>${L.map(({p,s})=>{ const lk=sv50Luecken(p); return `<tr data-svp="${svEsc(p.id)}"><td class="nm50"><b>${mnListeName(p,kaderTeam)}</b></td>${cols.map(c=>{ let h=''; try{ h=SV50_COLS[c].h(p,s); }catch(e){} return `<td>${h}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
   const groups=S.group?[...MN_TEAMS.map(t=>[t,MN_TEAM[t]]),['-','Ohne Mannschaft']]:[['*','']];
   const fc=mnFCount(f), dirty=mnSpDirty(), cur=mnViewDef(S.vid);
   const chips=(k,L)=>`<div class="mn-fg"><span>${{team:'Mannschaft',fuss:'Starker Fuß',alter:'Alter',status:'Verfügbar',eye:'Eye-Test'}[k]}</span><div class="chips4">${L.map(([v,t])=>`<button type="button" class="${(f[k]||'')===v?'on':''}" data-mnf="${k}:${v}">${t}</button>`).join('')}</div></div>`;
@@ -575,8 +602,8 @@ function mnViewPlayers(B){
         ${fc?'<div class="btnrow"><button type="button" class="btn ghost sm" data-mnfx>Filter zurücksetzen</button></div>':''}</div>`:''}
       ${dirty||S.vid!=='std'?`<div class="mn-vbar">${dirty?`<span>Ansicht „${svEsc(cur.name)}“ geändert</span>${S.vid!=='std'?'<button type="button" class="btn sm" data-mnvsave>Speichern</button>':''}<button type="button" class="btn ${S.vid==='std'?'':'ghost '}sm" data-mnnew>Als neue Ansicht</button><button type="button" class="btn ghost sm" data-mnvreset>Zurücksetzen</button>`
         :`<span>Eigene Ansicht „${svEsc(cur.name)}“</span><button type="button" class="btn ghost sm" data-mnvren>Umbenennen</button><button type="button" class="btn ghost sm" data-mnvdel>Löschen</button>`}</div>`:''}
-      ${groups.map(([t,l])=>{ const L=t==='*'?rows:rows.filter(x=>(MN_TEAMS.includes(x.t)?x.t:'-')===t); return L.length?`${l?`<h3 class="trh sp50-h">${l} <small>${L.length}</small></h3>`:''}${table(L)}${sv50Karten(L,cols,false)}`:''; }).join('')||'<div class="empty">Keine Spieler für diese Auswahl.</div>'}
-      <div class="note">${rows.length} von ${mnIntern().length} internen Spielern. Beteiligung und Noten zählen ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}. Fehlende Angaben pflegst du in der <a href="#" data-mngo>Massenpflege</a>.</div>
+      ${groups.map(([t,l])=>{ const L=t==='*'?rows:rows.filter(x=>(MN_TEAMS.includes(x.t)?x.t:'-')===t); return L.length?`${l?`<h3 class="trh sp50-h">${l} <small>${L.length}</small></h3>`:''}${table(L)}${sv50Karten(L,cols,false,kaderTeam)}`:''; }).join('')||'<div class="empty">Keine Spieler für diese Auswahl.</div>'}
+      <div class="note">${rows.length} von ${kaderListe.length} Spielern. Beteiligung und Noten zählen ab ${TRC.fmt(sv50Start())}${sv50Start().slice(2,4)}. Fehlende Angaben pflegst du in der <a href="#" data-mngo>Massenpflege</a>.</div>
     </div>`;
   const re=()=>trRender(), $=s=>B.querySelector(s), all=(s,fn)=>B.querySelectorAll(s).forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); fn(b); });
   all('[data-mnv]',b=>{ mnSpUse(b.dataset.mnv); re(); });
