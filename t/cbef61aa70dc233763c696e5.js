@@ -304,13 +304,50 @@ Object.assign(SV_PAGES,{nutzung:['Nutzung','Wer nutzt was, wie lange, und wo wir
 { const _gt51b=goTab; goTab=function(tab){ if(tab==='nutzung')n2Panel(); const r=_gt51b.apply(this,arguments); try{ if(svCurTab()==='nutzung')n2Dashboard(true); else {n2BerichtAus();n2HeatAus()} }catch(e){ console.warn('Nutzung',e); } return r; }; }
 try{ svUseOpen=function(){ goTab('nutzung'); }; }catch(e){}
 async function n2Laden(days){
- const {data,error}=await SVB.sb.rpc('admin_nutzung',{p_days:days});
+ const {data,error}=await n2Abfrage('admin_nutzung',{p_days:days});
  if(error||data?.tage!==days||!Array.isArray(data.leute))throw Error('Bericht nicht verfügbar');
  return data;
 }
+let n2Abbruch=null;
+async function n2Abfrage(name,args){
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer,stop;
+ const grenze=new Promise((_,reject)=>{
+  stop=()=>{reject(Error('Berichtsabruf beendet'));controller?.abort()};
+  timer=setTimeout(stop,12000);
+ });
+ n2Abbruch=stop;
+ try{
+  const call=SVB.sb.rpc(name,args);
+  return await Promise.race([grenze,controller&&call?.abortSignal?call.abortSignal(controller.signal):call]);
+ }finally{
+  clearTimeout(timer);
+  if(n2Abbruch===stop)n2Abbruch=null;
+ }
+}
+async function n2MonatLaden(slot,daten){
+ if(daten.monate){slot.innerHTML=n2Monatskarte(daten.monate);return}
+ const uid=N2.owner;
+ const valid=()=>slot.isConnected&&n2Zugriff(uid)&&N2.daten===daten;
+ if(!valid())return;
+ slot.innerHTML='<p class="note" role="status">Monatsauswertung wird geladen …</p>';
+ try{
+  // Sortieren ersetzt den Container, der laufende Abruf bleibt derselbe.
+  if(!daten.monatsAbruf)daten.monatsAbruf=n2Abfrage('admin_nutzung_monatsblick').finally(()=>{delete daten.monatsAbruf});
+  const r=await daten.monatsAbruf;
+  if(!valid())return;
+  if(r.error||!r.data?.aktuell)throw Error('Monatsauswertung fehlt');
+  slot.innerHTML=n2Monatskarte(r.data);
+  daten.monate=r.data;
+ }catch{
+  if(!valid())return;
+  slot.innerHTML='<button type="button" class="card">Monatsauswertung erneut laden</button>';
+  slot.firstChild.onclick=()=>n2MonatLaden(slot,daten);
+ }
+}
 let n2Request=0,n2Ablauf,n2Guard;
 function n2BerichtAus(){
- n2Request++;clearTimeout(n2Ablauf);clearInterval(n2Guard);
+ n2Request++;n2Abbruch?.();clearTimeout(n2Ablauf);clearInterval(n2Guard);
  N2.daten=null;N2.offen=null;N2.owner=null;
  document.getElementById('panel-nutzung')?.replaceChildren();
 }
@@ -407,18 +444,13 @@ async function n2Dashboard(reload=false){
   clearInterval(n2Guard);
   n2Guard=setInterval(()=>{if(!valid())n2BerichtAus()},500);
   if(reload||N2.daten?.tage!==days){
+    n2Abbruch?.();
     clearTimeout(n2Ablauf);N2.daten=null;
     P.innerHTML='<div class="card"><div class="empty">Nutzung wird geladen …</div></div>';
     try{
       const data=await n2Laden(days);
       if(!valid())return;
-      let monate=null;
-      try{
-       const r=await SVB.sb.rpc('admin_nutzung_monatsblick');
-       if(!r.error&&r.data?.aktuell)monate=r.data;
-      }catch{}
-      if(!valid())return;
-      N2.daten={...data,monate};
+      N2.daten={...data,monate:null,monatsAbruf:null};
       n2Ablauf=setTimeout(()=>{if(n2Zugriff(uid))n2Dashboard(true);else n2BerichtAus()},60000);
     }catch{
       if(!valid())return;
@@ -453,7 +485,7 @@ async function n2Dashboard(reload=false){
   const heatSeiten=Object.entries(D.heat||{}).map(([s,z])=>[s,z.filter(x=>x[0]===format)]).filter(([,z])=>z.length).map(([s,z])=>[s,z.reduce((a,x)=>a+x[3],0)]).sort((a,b)=>b[1]-a[1]);
   const HW=L.reduce((o,u)=>{ const h=n2Hinweise(u); o.zeigen+=h.zeigen; o.ja+=h.ja; o.spaeter+=h.spaeter; return o; },{zeigen:0,ja:0,spaeter:0});
   P.innerHTML=`<div class="n2">
-    ${n2Monatskarte(D.monate)}
+    <div data-n2-monat></div>
     <div class="n2-kopf"><p>Detailbericht · teilnehmende Konten inklusive Admins</p>
       <div class="k1-seg">${[7,30,90].map(t=>`<button type="button" class="${N2.tage===t?'on':''}" data-n2t="${t}">${t} Tage</button>`).join('')}</div></div>
     <div class="n2-kpis">${kpi(akt7+' / '+L.length,'aktiv in 7 Tagen',aktN+' im Zeitraum')}${kpi(n2Min(sek7),'Zeit in 7 Tagen','teilnehmende Konten')}${kpi(L.filter(u=>u.tageN>=2).length+' / '+aktN,'an mehreren Tagen aktiv',N2.tage+' Tage · nur aktive Konten')}${kpi(app+' / '+L.length,'als App installiert','',app<L.length?'warn':'')}${kpi(push+' / '+L.length,'Mitteilungen an','',push<L.length?'warn':'')}${kpi(erst+' / '+L.length,'Erste Schritte fertig')}</div>
@@ -481,6 +513,7 @@ async function n2Dashboard(reload=false){
   P.querySelectorAll('[data-n2s]').forEach(b=>b.onclick=()=>{ N2.sort=b.dataset.n2s; n2Dashboard(); });
   P.querySelectorAll('[data-n2p]').forEach(b=>b.onclick=()=>{ N2.offen=N2.offen===b.dataset.n2p?null:b.dataset.n2p; n2Dashboard(); });
   P.querySelectorAll('[data-n2h]').forEach(b=>b.onclick=()=>n2HeatZeigen(b.dataset.n2h));
+  await n2MonatLaden(P.querySelector('[data-n2-monat]'),D);
 }
 function n2Person(u){
   const ty=n2Typ(u), un=n2Ungenutzt(u), hw=n2Hinweise(u), es=n2Erste(u), offen=N2.offen===u.id;
