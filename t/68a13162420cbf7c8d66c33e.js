@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.576',v:'0.99.576',datum:'2026-12-22',titel:'Förderzentrale',kurz:'Ein direkter Einstieg für neue Projekte.',punkte:[{t:'Die Förderzentrale bleibt auch bei heller Geräteeinstellung dunkel. Auf dem Handy haben die fünf Arbeitsschritte mehr Platz.'}]},
   {id:'0.99.575',v:'0.99.575',datum:'2026-12-22',titel:'Kaderplanung',kurz:'Mannschaft und Zeitraum bleiben auf einen Blick sichtbar.',punkte:[{t:'Auf kleinen Bildschirmen stehen die Halbserien in zwei Spalten. Beim Wechsel bleibt der Fokus auf der Auswahl.'}]},
   {id:'0.99.573',v:'0.99.573',datum:'2026-12-22',titel:'Helferplan und Mannschaftskasse',kurz:'Im Helferplan erreichst du alle verfügbaren Termine.',punkte:[{t:'Wische durch die Spieltage und tippe auf ein Datum. Am Rechner kannst du mit den Pfeiltasten wechseln.'},{t:'Die Mannschaftskasse zeigt den letzten Abruf und meldet, wenn eine Aktualisierung ausbleibt.'}]},
   {id:'0.99.571',v:'0.99.571',datum:'2026-12-22',titel:'Veranstaltungen sicher bearbeiten',kurz:'Beim Löschen kannst du noch einmal abbrechen.',punkte:[{t:'Die Bestätigung zeigt, dass auch die Rückmeldungen entfallen. Bei einem Verbindungsfehler bleibt die Ansicht geöffnet.'}]},

@@ -1,8 +1,8 @@
 import { blankCase, caseDecisionText, categories, euro, evaluate, instruments, isOriginal, makeLetter, offerRequestStatuses, requiredChecks,
-  results, routeStatuses, sourceRegister, sourceUrl, states } from "./domain.mjs?v=beta-0.99.575";
-import { embeddedApi, outlookOutcome } from "./sportzentrale.mjs?v=beta-0.99.575";
-import { loadMeeting, mountMeeting } from "./meeting.mjs?v=beta-0.99.575";
-import { mountOpportunities, departments, departmentOf } from "./opportunities.mjs?v=beta-0.99.575";
+  results, routeStatuses, sourceRegister, sourceUrl, states } from "./domain.mjs?v=beta-0.99.576";
+import { embeddedApi, outlookOutcome } from "./sportzentrale.mjs?v=beta-0.99.576";
+import { loadMeeting, mountMeeting } from "./meeting.mjs?v=beta-0.99.576";
+import { mountOpportunities, departments, departmentOf } from "./opportunities.mjs?v=beta-0.99.576";
 
 const root = document.querySelector("#app"), notice = document.querySelector("#notice");
 const steps = ["Projekt", "Angebot und Quellen", "Förderprüfung", "Entscheidung", "Anschreiben"];
@@ -364,7 +364,7 @@ function casePage() {
   const report = evaluate(item,state.facts,state.day);
   const next = report.checks.find(row => row.status !== "pass");
   const pages = [projectPage,sourcesPage,rulesPage,decision,letterPage];
-  return lead(item.title || "Neues Projekt", item.id ? "Fördervorgang · " + categories[item.type] : "Beginne mit einem tatsächlichen Vereinsbedarf.", button("Alle Vorgänge","page-cases")) +
+  return lead(item.title || "Neues Projekt", item.id ? "Fördervorgang · " + categories[item.type] : "Was soll angeschafft oder verbessert werden?", button("Alle Vorgänge","page-cases")) +
     `<nav class="steps" aria-label="Arbeitsschritte">${steps.map((name,i)=>button(name,"step","",`data-i="${i}" ${i===step ? 'aria-current="step"' : ""}`)).join("")}</nav>
     ${detail?.documentWarning ? `<p class="record" role="status">${x(detail.documentWarning)}</p>` : ""}
     <div class="layout"><div class="stack">${pages[step]()}</div><aside class="stack sticky">
@@ -383,8 +383,11 @@ function render() {
   const meetingPage = () => lead("Leitersitzung", "Vorhaben auswählen, Aufgaben übernehmen und einen Beschlussvorschlag mit in die Sitzung nehmen.") +
     `<p class="muted">Auswahl und Sitzungstext bleiben in diesem Browser gespeichert.${embeddedApi ? " Beim Abmelden werden sie auf diesem Gerät entfernt. Lade deinen fertigen Text vorher herunter." : ""}</p>` +
     '<div id="meeting-desk" class="stack"></div>';
-  const overviewPage = () => lead("Was lohnt sich für uns?", "Meine Vorschläge, nach Nutzen und Aufwand sortiert. Du entscheidest.") +
-    `<div class="easy-invite">${state.peopleAvailable?'<button type="button" data-action="people">Person einladen</button>':''}<button type="button" data-action="new">Eigenes Projekt anlegen</button></div><p class="easy-intro">GO erstellt eine Vorbereitungsskizze. Versand erst nach gesonderter Freigabe. Beträge sind mögliche Obergrenzen.</p><div id="opportunity-desk"></div>`;
+  const overviewPage = () => `<section class="fund-hero"><h1>Was lohnt sich für uns?</h1>
+    <p>${state.cases.length?'Förderchancen nach Nutzen und Aufwand.':'Was braucht der Verein? Beschreibe dein Vorhaben und prüfe, welche Förderung dazu passt.'}</p>
+    <button type="button" class="primary" data-action="new">Projekt anlegen</button></section>
+    ${state.peopleAvailable?'<div class="easy-invite"><button type="button" data-action="people">Person einladen</button></div>':''}
+    ${state.cases.length?'<p class="easy-intro">Beträge sind Obergrenzen. Mit „GO“ erstellst du einen Entwurf. Der Versand braucht eine eigene Freigabe.</p>':''}<div id="opportunity-desk"></div>`;
   root.innerHTML = top() + '<main class="shell" id="content">' +
     ({ overview:overviewPage,cases:caseList,meeting:meetingPage,queue:workQueue,case:casePage,sources:radar,facts:factsPage,settings })[page]() + '</main>';
   if (page === "overview") mountOpportunities(root.querySelector('#opportunity-desk'),{

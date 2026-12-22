@@ -1,5 +1,5 @@
-import { isDay, sourceUrl } from './domain.mjs?v=beta-0.99.575';
-import { bindings } from './opportunity-sources.mjs?v=beta-0.99.575';
+import { isDay, sourceUrl } from './domain.mjs?v=beta-0.99.576';
+import { bindings } from './opportunity-sources.mjs?v=beta-0.99.576';
 
 // Redaktionelle Vorschläge zu bestehenden Akten. Keine neuen Vereinsbedarfe oder Zusagen.
 export const departments = {football:'Abteilung Fußball',youth:'Jugendfußball',club:'Gesamtverein'};
@@ -70,7 +70,7 @@ export function selectionUpdate(entry,status,day) {
 }
 export function mountOpportunities(host,{entries,cases,day,save,notify,download,retry,preferences={department:'all',selection:'all'}}) {
   if(entries===null || cases.length && !entries.length) {host.innerHTML='<p class="card" role="status">Empfehlungen werden geladen …</p>';return;}
-  if(!cases.length) {host.innerHTML='<div class="card"><h2>Noch keine Vorhaben vorhanden</h2><p>Lege einen echten Vereinsbedarf an, um eine passende Förderung zu prüfen.</p><button data-action="new">Projekt anlegen</button></div>';return;}
+  if(!cases.length) {host.replaceChildren();return;}
   const available=entries.filter(e=>e.item), order=Object.keys(groups);
   const sorted=available.map(e=>({entry:e,r:recommendation(e,day)})).sort((a,b)=>order.indexOf(a.r.group)-order.indexOf(b.r.group)||a.r.rank-b.r.rank||a.r.title.localeCompare(b.r.title,'de'));
   host.innerHTML=`<div class="easy-toolbar"><label>Bereich <select aria-label="Bereich filtern" id="easy-department"><option value="all">Alle Bereiche</option>${Object.entries(departments).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label><label>Zeigen <select aria-label="Auswahl filtern" id="easy-filter"><option value="all">Alle Vorschläge</option><option value="open">Noch offen</option><option value="go">GO, vorbereiten</option><option value="interested">Interessant</option><option value="no">Nein</option></select></label><span id="easy-count" role="status"></span></div>
