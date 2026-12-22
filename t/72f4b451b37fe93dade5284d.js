@@ -501,13 +501,17 @@ function n2Sekunden(start,now){
 }
 const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
 const n2Sicht=new WeakMap();
+function n2ImVordergrund(){
+ return !document.hidden&&document.hasFocus?.()!==false;
+}
 function n2Banner(){
  if(!n2Erlaubt())return;
  for(const el of document.querySelectorAll('#panel-home>.hz-k[data-hz] button')){
   const id=el.closest('.hz-k').dataset.hz;
   if(!Object.hasOwn(N2_BANNER,id))continue;
   const r=el.parentElement.getBoundingClientRect();
-  const shown=!document.hidden&&el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
+  if(!n2ImVordergrund()){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
+  const shown=el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
    Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height*.5&&
    el.parentElement.contains(document.elementFromPoint(r.left+r.width/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2));
   if(!shown){n2Sicht.delete(el);continue}
@@ -579,7 +583,7 @@ function n2Zeit(){const now=Date.now(),d=n2Sekunden(N2.t0,now);
  N2.t0=now;
 }
 function n2Aktiv(e){
- if(!e.isTrusted||document.hidden||!n2Erlaubt())return;
+ if(!e.isTrusted||!n2ImVordergrund()||!n2Erlaubt())return;
  const now=Date.now();
  if(now>=N2.aktivBis){n2Zeit();svUseTick()}
  N2.aktivBis=now+30000;

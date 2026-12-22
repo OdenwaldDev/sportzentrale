@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.551', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.552', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19859,6 +19859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.552',v:'0.99.552',datum:'2026-12-22',titel:'Aktive Zeit im Browser',kurz:'Die freiwillige Nutzungsstatistik pausiert auch beim Wechsel in ein anderes Fenster.',punkte:[{t:'Erst wenn du die App wieder bedienst, zählt die Zeit weiter.'}]},
   {id:'0.99.551',v:'0.99.551',datum:'2026-12-22',titel:'Ein Lauf, eine Einladung',kurz:'Der Run Club erkennt, wenn du für dieselbe Uhrzeit bereits einen Lauf geplant hast.',punkte:[{t:'Auch nach einer längeren Verbindungsstörung wird beim erneuten Speichern kein zweiter Lauf zur gleichen Zeit angelegt.'}]},
   {id:'0.99.550',v:'0.99.550',datum:'2026-12-22',titel:'Einladungen im Run Club',kurz:'Beim Einladen bleibt deine Auswahl fest, bis die App eine Antwort erhält.',punkte:[{t:'Wenn die Übersicht nach dem Speichern nicht lädt, siehst du trotzdem, dass dein Lauf geplant ist.'}]},
   {id:'0.99.549',v:'0.99.549',datum:'2026-12-22',titel:'Partner im Zeitverlauf',kurz:'Beim Filtern bleibt der gewählte Eintrag sichtbar.',punkte:[{r:'partner',t:'Mit den Pfeiltasten wechselst du zwischen Abschlüssen am gleichen Punkt. Nur ausgeblendete Einträge verlieren ihre Auswahl.'}]},
@@ -25326,13 +25327,17 @@ function n2Sekunden(start,now){
 }
 const N2_BANNER={a:'Aufgaben',b:'Termine',d:'Im Verein'};
 const n2Sicht=new WeakMap();
+function n2ImVordergrund(){
+ return !document.hidden&&document.hasFocus?.()!==false;
+}
 function n2Banner(){
  if(!n2Erlaubt())return;
  for(const el of document.querySelectorAll('#panel-home>.hz-k[data-hz] button')){
   const id=el.closest('.hz-k').dataset.hz;
   if(!Object.hasOwn(N2_BANNER,id))continue;
   const r=el.parentElement.getBoundingClientRect();
-  const shown=!document.hidden&&el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
+  if(!n2ImVordergrund()){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
+  const shown=el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
    Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height*.5&&
    el.parentElement.contains(document.elementFromPoint(r.left+r.width/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2));
   if(!shown){n2Sicht.delete(el);continue}
@@ -25404,7 +25409,7 @@ function n2Zeit(){const now=Date.now(),d=n2Sekunden(N2.t0,now);
  N2.t0=now;
 }
 function n2Aktiv(e){
- if(!e.isTrusted||document.hidden||!n2Erlaubt())return;
+ if(!e.isTrusted||!n2ImVordergrund()||!n2Erlaubt())return;
  const now=Date.now();
  if(now>=N2.aktivBis){n2Zeit();svUseTick()}
  N2.aktivBis=now+30000;
@@ -25560,6 +25565,10 @@ function n2Start(){
     weiter();
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else fortsetzen()});
+  window.addEventListener('blur',()=>{
+    n2Zeit();svUseTick();N2.aktivBis=0;
+    n2Banner();
+  });
   window.addEventListener('pagehide',pause);
   window.addEventListener('storage',e=>{
     const uid=SVU?.id;

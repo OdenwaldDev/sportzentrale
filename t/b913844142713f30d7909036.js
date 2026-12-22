@@ -146,6 +146,10 @@ function n2Start(){
     weiter();
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else fortsetzen()});
+  window.addEventListener('blur',()=>{
+    n2Zeit();svUseTick();N2.aktivBis=0;
+    n2Banner();
+  });
   window.addEventListener('pagehide',pause);
   window.addEventListener('storage',e=>{
     const uid=SVU?.id;

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.552',v:'0.99.552',datum:'2026-12-22',titel:'Aktive Zeit im Browser',kurz:'Die freiwillige Nutzungsstatistik pausiert auch beim Wechsel in ein anderes Fenster.',punkte:[{t:'Erst wenn du die App wieder bedienst, zählt die Zeit weiter.'}]},
   {id:'0.99.551',v:'0.99.551',datum:'2026-12-22',titel:'Ein Lauf, eine Einladung',kurz:'Der Run Club erkennt, wenn du für dieselbe Uhrzeit bereits einen Lauf geplant hast.',punkte:[{t:'Auch nach einer längeren Verbindungsstörung wird beim erneuten Speichern kein zweiter Lauf zur gleichen Zeit angelegt.'}]},
   {id:'0.99.550',v:'0.99.550',datum:'2026-12-22',titel:'Einladungen im Run Club',kurz:'Beim Einladen bleibt deine Auswahl fest, bis die App eine Antwort erhält.',punkte:[{t:'Wenn die Übersicht nach dem Speichern nicht lädt, siehst du trotzdem, dass dein Lauf geplant ist.'}]},
   {id:'0.99.549',v:'0.99.549',datum:'2026-12-22',titel:'Partner im Zeitverlauf',kurz:'Beim Filtern bleibt der gewählte Eintrag sichtbar.',punkte:[{r:'partner',t:'Mit den Pfeiltasten wechselst du zwischen Abschlüssen am gleichen Punkt. Nur ausgeblendete Einträge verlieren ihre Auswahl.'}]},
