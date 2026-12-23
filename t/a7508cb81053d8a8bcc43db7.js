@@ -524,7 +524,7 @@ function n2Banner(){
 const n2Folge=new WeakMap();
 function n2FolgeKlick(event){
  const card=event.currentTarget,step=n2Folge.get(card);
- if(!step||step.used||!event.isTrusted||document.hidden||step.epoch!==N2.epoch||!n2Erlaubt())return;
+ if(!step||step.closed||step.view!==n2Sicht||step.used||!event.isTrusted||document.hidden||step.epoch!==N2.epoch||!n2Erlaubt())return;
  const control=event.target.closest('button,a[href]');
  if(!control||!card.contains(control)||control.matches(':disabled,[aria-disabled=true]')||
     control.closest('dialog,form,[contenteditable],.hz-form,#fwHub,[data-orga-zu]')||
@@ -534,11 +534,23 @@ function n2FolgeKlick(event){
  n2Ev('u:'+step.id+(control.tagName==='A'?':link':':button'));
 }
 function n2BannerTipp(el,id,event,items=[]){
- if(!event?.isTrusted||!n2Erlaubt()||!Object.hasOwn(N2_BANNER,id)||el.getAttribute('aria-expanded')==='true')return;
+ if(!event?.isTrusted||!n2Erlaubt()||!Object.hasOwn(N2_BANNER,id))return;
+ const previous=n2Folge.get(el);
+ n2Folge.delete(el);
+ if(previous)previous.closed=true;
+ if(el.getAttribute('aria-expanded')==='true'){
+  if(previous&&previous.confirmed&&previous.view===n2Sicht&&!previous.used&&previous.epoch===N2.epoch&&previous.id===id&&
+     n2ImVordergrund()&&el.isConnected&&el.closest('#panel-home[data-bereich=orga]')===previous.home)
+   n2Ev('u:'+id+':zu');
+  return;
+ }
  n2Ev('u:'+id+':tipp');
  const epoch=N2.epoch;
+ const step={epoch,id,el,view:n2Sicht,confirmed:false,used:false};
+ n2Folge.set(el,step);
  requestAnimationFrame(()=>{
-  if(epoch!==N2.epoch||!n2Erlaubt()||document.hidden||!el.closest('#panel-home[data-bereich=orga]')||
+  if(step.closed||step.view!==n2Sicht||n2Folge.get(el)!==step||
+     epoch!==N2.epoch||!n2Erlaubt()||!n2ImVordergrund()||!el.closest('#panel-home[data-bereich=orga]')||
      !el.isConnected||el.getAttribute('aria-expanded')!=='true'||!el.getClientRects().length)return;
   const home=el.closest('#panel-home');
   if(items.some(item=>{
@@ -547,7 +559,7 @@ function n2BannerTipp(el,id,event,items=[]){
    return box.width>0&&box.height>0&&getComputedStyle(item).visibility==='visible';
   })){
    n2Ev('u:'+id+':offen');
-   const step={epoch,id,el,home,used:false};
+   step.home=home;step.confirmed=true;
    for(const card of items){
     n2Folge.set(card,step);
     card.addEventListener('click',n2FolgeKlick,true);

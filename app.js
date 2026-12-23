@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.712', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.713', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.713',v:'0.99.713',datum:'2026-12-23',titel:'Kurze Blicke in Orga',kurz:'Die freiwillige Statistik erkennt jetzt, wenn du ein Banner nach dem Lesen wieder zuklappst.',punkte:[{t:'Wir unterscheiden das Zuklappen ohne Folgeklick von einem Tipp ohne sichtbare Öffnung. Deine Einstellung findest du unter Mein Konto.'}]},
   {id:'0.99.712',v:'0.99.712',datum:'2026-12-23',titel:'Health auf dem großen Bildschirm',kurz:'Deine freigegebenen Tageswerte siehst du auch im Browser. Tippe auf einen Ring für den Wochenverlauf.',punkte:[{r:'team',t:'Wähle am Handy einmal „Health synchronisieren“. Puls und SpO₂ erscheinen mit Messzeit in deinem Konto. Du kannst die Freigabe jederzeit ausschalten.'}]},
   {id:'0.99.706',v:'0.99.706',datum:'2026-12-23',titel:'Eine App für alle Mannschaften',kurz:'Die Jugend startet mit unserem Mörlenbach-Sweater ins Vereinsleben.',punkte:[{r:'team',t:'Jugend und Senioren nutzen dieselbe App. Wer sie schon hat, kann bei der Anleitung direkt zum Elternlink springen.'}]},
   {id:'0.99.705',v:'0.99.705',datum:'2026-12-23',titel:'Der Einstieg für die Jugend',kurz:'Die neue Startseite führt Familien zur passenden App und erklärt die Anmeldung.',punkte:[{r:'team',t:'Den Installationslink könnt ihr in der Mannschaft teilen. Den persönlichen Elternlink bekommt jede Familie einzeln vom Trainer.'}]},
@@ -25606,7 +25607,7 @@ function n2Banner(){
 const n2Folge=new WeakMap();
 function n2FolgeKlick(event){
  const card=event.currentTarget,step=n2Folge.get(card);
- if(!step||step.used||!event.isTrusted||document.hidden||step.epoch!==N2.epoch||!n2Erlaubt())return;
+ if(!step||step.closed||step.view!==n2Sicht||step.used||!event.isTrusted||document.hidden||step.epoch!==N2.epoch||!n2Erlaubt())return;
  const control=event.target.closest('button,a[href]');
  if(!control||!card.contains(control)||control.matches(':disabled,[aria-disabled=true]')||
     control.closest('dialog,form,[contenteditable],.hz-form,#fwHub,[data-orga-zu]')||
@@ -25616,11 +25617,23 @@ function n2FolgeKlick(event){
  n2Ev('u:'+step.id+(control.tagName==='A'?':link':':button'));
 }
 function n2BannerTipp(el,id,event,items=[]){
- if(!event?.isTrusted||!n2Erlaubt()||!Object.hasOwn(N2_BANNER,id)||el.getAttribute('aria-expanded')==='true')return;
+ if(!event?.isTrusted||!n2Erlaubt()||!Object.hasOwn(N2_BANNER,id))return;
+ const previous=n2Folge.get(el);
+ n2Folge.delete(el);
+ if(previous)previous.closed=true;
+ if(el.getAttribute('aria-expanded')==='true'){
+  if(previous&&previous.confirmed&&previous.view===n2Sicht&&!previous.used&&previous.epoch===N2.epoch&&previous.id===id&&
+     n2ImVordergrund()&&el.isConnected&&el.closest('#panel-home[data-bereich=orga]')===previous.home)
+   n2Ev('u:'+id+':zu');
+  return;
+ }
  n2Ev('u:'+id+':tipp');
  const epoch=N2.epoch;
+ const step={epoch,id,el,view:n2Sicht,confirmed:false,used:false};
+ n2Folge.set(el,step);
  requestAnimationFrame(()=>{
-  if(epoch!==N2.epoch||!n2Erlaubt()||document.hidden||!el.closest('#panel-home[data-bereich=orga]')||
+  if(step.closed||step.view!==n2Sicht||n2Folge.get(el)!==step||
+     epoch!==N2.epoch||!n2Erlaubt()||!n2ImVordergrund()||!el.closest('#panel-home[data-bereich=orga]')||
      !el.isConnected||el.getAttribute('aria-expanded')!=='true'||!el.getClientRects().length)return;
   const home=el.closest('#panel-home');
   if(items.some(item=>{
@@ -25629,7 +25642,7 @@ function n2BannerTipp(el,id,event,items=[]){
    return box.width>0&&box.height>0&&getComputedStyle(item).visibility==='visible';
   })){
    n2Ev('u:'+id+':offen');
-   const step={epoch,id,el,home,used:false};
+   step.home=home;step.confirmed=true;
    for(const card of items){
     n2Folge.set(card,step);
     card.addEventListener('click',n2FolgeKlick,true);
