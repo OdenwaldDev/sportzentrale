@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.725',v:'0.99.725',datum:'2026-12-23',titel:'Was ist neu für dich?',kurz:'Das Menü zeigt „neu“ nur bei Änderungen für deine Rolle.',punkte:[{t:'Wenn du den Verlauf öffnest, verschwindet die Markierung im Menü.'},{r:'partner',t:'Bei zwei Premium-Plätzen zählt der offene Teil nur mit eindeutigem Preisbeleg.'}]},
   {id:'0.99.724',v:'0.99.724',datum:'2026-12-23',titel:'Ausgabe: erst die Offenen',kurz:'Die Ausgabe der Drop-Ware öffnet mit „Noch nicht abgeholt“.',punkte:[{r:'team',t:'Wer abgehakt wird, bleibt noch sechs Sekunden stehen, damit ein Fehltipp zurückgeht. Danach verschwindet er aus der Liste.'}]},
   {id:'0.99.722',v:'0.99.722',datum:'2026-12-23',titel:'Checklisten auf dem Handy',kurz:'Das Feld für neue Aufgaben ist auch auf schmalen Handys lesbar.',punkte:[{t:'Ein passendes Titelbild hilft, Heimspiele, Versammlungen und Arbeitseinsätze zu unterscheiden.'}]},
   {id:'0.99.721',v:'0.99.721',datum:'2026-12-23',titel:'Bandenbeiträge im Partnervergleich',kurz:'Fehlt für eine Bande der Preis, bleibt der bisherige Gesamtbetrag offen.',punkte:[{t:'Doppelte Einträge in der alten Übersicht bleiben zur Prüfung offen. Das Club-Potenzial wird weiterhin je Firma berechnet.'}]},

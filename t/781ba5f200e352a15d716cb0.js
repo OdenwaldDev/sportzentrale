@@ -1238,7 +1238,10 @@ function spOpenHistory(event){
   const first=SV_PATCHES.find(p=>spFor(p).length);
   const log=first&&spMessung(first.id);
   spHistory();
-  if(event?.isTrusted&&document.querySelector('#overlay.open .sp-hist'))log?.('history',event);
+  if(document.querySelector('#overlay.open .sp-hist')){
+    if(event?.isTrusted)log?.('history',event);
+    if(first&&event?.isTrusted)spMark();
+  }
 }
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
@@ -1268,12 +1271,19 @@ function spHistory(){
   older.onclick=()=>loadMore()?.focus();
 }
 /* ---------- Einstiege: Seitenleiste, „Mehr“, Mein Konto ---------- */
-function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
+function spBadge(){
+  const first=SV_PATCHES.find(p=>spFor(p).length);
+  const seen=spSeen(),index=seen?SV_PATCHES.findIndex(p=>p.id===seen):-1;
+  const fresh=!!first&&(index<0||SV_PATCHES.indexOf(first)<index);
+  document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=fresh?'':'none');
+  const label=document.querySelector('.sp-sheet small');
+  if(label)label.textContent=first?spV(first)+' · '+spDate(first.datum):'';
+}
 function spEntries(){
   const nav=document.querySelector('.snav'); if(nav&&!nav.querySelector('.sp-nav')){ const b=document.createElement('button'); b.className='sp-nav'; b.type='button'; b.setAttribute('data-tip','Was ist neu');
     b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=spOpenHistory; const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
   const sh=document.getElementById('moreSheet'); if(sh&&!sh.querySelector('.sp-sheet')){ const b=document.createElement('button'); b.className='sp-sheet'; b.type='button';
-    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
+    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small></small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
     const g=sh.querySelector('.grab'); if(g)g.after(b); else sh.prepend(b); }
   spBadge();
 }
@@ -1646,4 +1656,3 @@ if(typeof MN_A!=='undefined'&&MN_A.skills){ const _ctl40=MN_A.skills.ctl; MN_A.s
 function sv40PstListe(p){ const tw=p&&p.pos==='TW';
   const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');
   return `<details class="sv40-pst"><summary>Alle PlayStyles erklärt</summary><dl>${G.map(g=>`<h5>${sv40E(g)}</h5>${SB_SKILLS.filter(s=>s.g===g).map(s=>`<dt>${sv40E(s.t)}</dt><dd>${sv40E(s.d)}${s.fc?` <small>(EA FC: ${sv40E(s.fc)})</small>`:''}</dd>`).join('')}`).join('')}</dl></details>`; }
-// PlayStyle+ gibt es nicht mehr: einmal antippen = hat er, nochmal = weg; gespeicherte „+“ zählen als normaler PlayStyle

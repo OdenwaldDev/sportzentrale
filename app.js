@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.724', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.725', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.725',v:'0.99.725',datum:'2026-12-23',titel:'Was ist neu für dich?',kurz:'Das Menü zeigt „neu“ nur bei Änderungen für deine Rolle.',punkte:[{t:'Wenn du den Verlauf öffnest, verschwindet die Markierung im Menü.'},{r:'partner',t:'Bei zwei Premium-Plätzen zählt der offene Teil nur mit eindeutigem Preisbeleg.'}]},
   {id:'0.99.724',v:'0.99.724',datum:'2026-12-23',titel:'Ausgabe: erst die Offenen',kurz:'Die Ausgabe der Drop-Ware öffnet mit „Noch nicht abgeholt“.',punkte:[{r:'team',t:'Wer abgehakt wird, bleibt noch sechs Sekunden stehen, damit ein Fehltipp zurückgeht. Danach verschwindet er aus der Liste.'}]},
   {id:'0.99.722',v:'0.99.722',datum:'2026-12-23',titel:'Checklisten auf dem Handy',kurz:'Das Feld für neue Aufgaben ist auch auf schmalen Handys lesbar.',punkte:[{t:'Ein passendes Titelbild hilft, Heimspiele, Versammlungen und Arbeitseinsätze zu unterscheiden.'}]},
   {id:'0.99.721',v:'0.99.721',datum:'2026-12-23',titel:'Bandenbeiträge im Partnervergleich',kurz:'Fehlt für eine Bande der Preis, bleibt der bisherige Gesamtbetrag offen.',punkte:[{t:'Doppelte Einträge in der alten Übersicht bleiben zur Prüfung offen. Das Club-Potenzial wird weiterhin je Firma berechnet.'}]},
@@ -22109,7 +22110,10 @@ function spOpenHistory(event){
   const first=SV_PATCHES.find(p=>spFor(p).length);
   const log=first&&spMessung(first.id);
   spHistory();
-  if(event?.isTrusted&&document.querySelector('#overlay.open .sp-hist'))log?.('history',event);
+  if(document.querySelector('#overlay.open .sp-hist')){
+    if(event?.isTrusted)log?.('history',event);
+    if(first&&event?.isTrusted)spMark();
+  }
 }
 function spHistory(){
   const U=new Set(spUnseen().map(p=>p.id));
@@ -22139,12 +22143,19 @@ function spHistory(){
   older.onclick=()=>loadMore()?.focus();
 }
 /* ---------- Einstiege: Seitenleiste, „Mehr“, Mein Konto ---------- */
-function spBadge(){ const n=spSeen()===SV_PATCH_LATEST?0:1; document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=n?'':'none'); }
+function spBadge(){
+  const first=SV_PATCHES.find(p=>spFor(p).length);
+  const seen=spSeen(),index=seen?SV_PATCHES.findIndex(p=>p.id===seen):-1;
+  const fresh=!!first&&(index<0||SV_PATCHES.indexOf(first)<index);
+  document.querySelectorAll('.sp-badge').forEach(b=>b.style.display=fresh?'':'none');
+  const label=document.querySelector('.sp-sheet small');
+  if(label)label.textContent=first?spV(first)+' · '+spDate(first.datum):'';
+}
 function spEntries(){
   const nav=document.querySelector('.snav'); if(nav&&!nav.querySelector('.sp-nav')){ const b=document.createElement('button'); b.className='sp-nav'; b.type='button'; b.setAttribute('data-tip','Was ist neu');
     b.innerHTML=`<span class="sp-nic">✨</span><span>Was ist neu</span><span class="cnt sp-badge">neu</span>`; b.onclick=spOpenHistory; const h=nav.querySelector('[data-tab="home"]'); if(h)h.after(b); else nav.prepend(b); }
   const sh=document.getElementById('moreSheet'); if(sh&&!sh.querySelector('.sp-sheet')){ const b=document.createElement('button'); b.className='sp-sheet'; b.type='button';
-    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small>${svEsc(SV_PATCH_LABEL)} · ${spDate(SV_PATCHES[0].datum)}</small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
+    b.innerHTML=`<span>✨</span><div><b>Was ist neu</b><small></small></div><em class="sp-badge">neu</em><i>›</i>`; b.onclick=e=>{ svSheet(false); spOpenHistory(e); };
     const g=sh.querySelector('.grab'); if(g)g.after(b); else sh.prepend(b); }
   spBadge();
 }
@@ -61879,6 +61890,7 @@ function pzZeitDaten(d,h,jahr=false){
  };
  // Jahrespreis vor der Laufzeit und der Umsatzsteuer auf volle Cent runden.
  const jahresCent=(betrag,rabatt=false)=>{
+  if(typeof betrag!=='number'&&typeof betrag!=='string')return NaN;
   if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(String(betrag)))return NaN;
   const [euro,rest='']=String(betrag).split('.');
   const cent=Number(euro)*100+Number(rest.padEnd(2,'0'));
@@ -61902,10 +61914,10 @@ function pzZeitDaten(d,h,jahr=false){
      !z.sponsor||!z.id||(!signed.length&&!offers.length)||signed.length>2||new Set(signed.map(v=>v.id)).size!==signed.length||
      d.zusagen.filter(a=>a.sponsor===z.sponsor&&a.stufe===z.stufe&&Number(a.saison)===Number(z.saison)).length!==1)return false;
   const prices=d.leistungen?.filter(l=>l.key==='premium'&&l.aktiv!==false)||[];
-  const preis=Number(prices[0]?.preis),tax=d.verein?.ust_satz;
-  if(prices.length!==1||!Number.isSafeInteger(preis)||preis<=0||Number(z.betrag_netto)!==2*preis||
+  const preisCent=jahresCent(prices[0]?.preis),tax=d.verein?.ust_satz;
+  if(prices.length!==1||!Number.isSafeInteger(preisCent)||preisCent<=0||preisCent%100!==0||jahresCent(z.betrag_netto)!==2*preisCent||
      !/^(0|7|19)(?:[.]0+)?$/.test(String(tax)))return false;
-  const netto=preis*90,numerator=netto*3*(100+Number(tax));
+  const netto=jahresCent(prices[0].preis,true),numerator=netto*3*(100+Number(tax));
   const brutto=Math.floor((numerator+50)/100);
   if(!Number.isSafeInteger(numerator*2+50)||2*brutto!==Math.floor((numerator*2+50)/100))return false;
   const beginn=z.saison+'-07-01',ende=(Number(z.saison)+3)+'-06-30';
@@ -61913,8 +61925,8 @@ function pzZeitDaten(d,h,jahr=false){
   const equal=(v,n)=>{
    const p=pakete(v);
    return !!v.id&&p?.length===1&&p[0][0]==='premium'&&p[0][1]===n&&
-    v.saisons===3&&v.beginn===beginn&&v.ende===ende&&v.ust_satz!=null&&Number(v.ust_satz)===Number(tax)&&
-    Number(v.netto_jahr)===netto*n/100&&Number(v.brutto_gesamt)===brutto*n/100;
+    v.saisons===3&&v.beginn===beginn&&v.ende===ende&&/^(0|7|19)(?:[.]0+)?$/.test(String(v.ust_satz))&&Number(v.ust_satz)===Number(tax)&&
+    jahresCent(v.netto_jahr)===netto*n&&jahresCent(v.brutto_gesamt)===brutto*n;
   };
   if(!signed.every(v=>equal(v,1))||offers.some(v=>!equal(v,1)&&!equal(v,2)))return false;
   if(offers.reduce((n,a)=>n+pakete(a)[0][1],signed.length)>2)

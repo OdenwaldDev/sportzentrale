@@ -1,3 +1,4 @@
+// PlayStyle+ gibt es nicht mehr: einmal antippen = hat er, nochmal = weg; gespeicherte „+“ zählen als normaler PlayStyle
 if(typeof sbSk==='function'){ const _sk40=sbSk; sbSk=function(v){ return _sk40.apply(this,arguments).map(x=>Object.assign({},x,{plus:false})); }; }
 if(typeof MN_A!=='undefined'&&MN_A.skills){ const _set40=MN_A.skills.set; MN_A.skills.set=function(v,k,x){ if(k==='sk'){ const o=mnSkObj(v.sk); if(o[x])delete o[x]; else o[x]=1; v.sk=mnSkStr(o); return; } return _set40.apply(this,arguments); }; }
 // Spielerbogen (externe Spieler): ein zweiter Tipp entfernt den PlayStyle wieder

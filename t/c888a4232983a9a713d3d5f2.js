@@ -452,6 +452,7 @@ function pzZeitDaten(d,h,jahr=false){
  };
  // Jahrespreis vor der Laufzeit und der Umsatzsteuer auf volle Cent runden.
  const jahresCent=(betrag,rabatt=false)=>{
+  if(typeof betrag!=='number'&&typeof betrag!=='string')return NaN;
   if(!/^[0-9]+(?:[.][0-9]{1,2})?$/.test(String(betrag)))return NaN;
   const [euro,rest='']=String(betrag).split('.');
   const cent=Number(euro)*100+Number(rest.padEnd(2,'0'));
@@ -475,10 +476,10 @@ function pzZeitDaten(d,h,jahr=false){
      !z.sponsor||!z.id||(!signed.length&&!offers.length)||signed.length>2||new Set(signed.map(v=>v.id)).size!==signed.length||
      d.zusagen.filter(a=>a.sponsor===z.sponsor&&a.stufe===z.stufe&&Number(a.saison)===Number(z.saison)).length!==1)return false;
   const prices=d.leistungen?.filter(l=>l.key==='premium'&&l.aktiv!==false)||[];
-  const preis=Number(prices[0]?.preis),tax=d.verein?.ust_satz;
-  if(prices.length!==1||!Number.isSafeInteger(preis)||preis<=0||Number(z.betrag_netto)!==2*preis||
+  const preisCent=jahresCent(prices[0]?.preis),tax=d.verein?.ust_satz;
+  if(prices.length!==1||!Number.isSafeInteger(preisCent)||preisCent<=0||preisCent%100!==0||jahresCent(z.betrag_netto)!==2*preisCent||
      !/^(0|7|19)(?:[.]0+)?$/.test(String(tax)))return false;
-  const netto=preis*90,numerator=netto*3*(100+Number(tax));
+  const netto=jahresCent(prices[0].preis,true),numerator=netto*3*(100+Number(tax));
   const brutto=Math.floor((numerator+50)/100);
   if(!Number.isSafeInteger(numerator*2+50)||2*brutto!==Math.floor((numerator*2+50)/100))return false;
   const beginn=z.saison+'-07-01',ende=(Number(z.saison)+3)+'-06-30';
@@ -486,8 +487,8 @@ function pzZeitDaten(d,h,jahr=false){
   const equal=(v,n)=>{
    const p=pakete(v);
    return !!v.id&&p?.length===1&&p[0][0]==='premium'&&p[0][1]===n&&
-    v.saisons===3&&v.beginn===beginn&&v.ende===ende&&v.ust_satz!=null&&Number(v.ust_satz)===Number(tax)&&
-    Number(v.netto_jahr)===netto*n/100&&Number(v.brutto_gesamt)===brutto*n/100;
+    v.saisons===3&&v.beginn===beginn&&v.ende===ende&&/^(0|7|19)(?:[.]0+)?$/.test(String(v.ust_satz))&&Number(v.ust_satz)===Number(tax)&&
+    jahresCent(v.netto_jahr)===netto*n&&jahresCent(v.brutto_gesamt)===brutto*n;
   };
   if(!signed.every(v=>equal(v,1))||offers.some(v=>!equal(v,1)&&!equal(v,2)))return false;
   if(offers.reduce((n,a)=>n+pakete(a)[0][1],signed.length)>2)
