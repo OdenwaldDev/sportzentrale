@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.720', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.721', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.721',v:'0.99.721',datum:'2026-12-23',titel:'Bandenbeiträge im Partnervergleich',kurz:'Fehlt für eine Bande der Preis, bleibt der bisherige Gesamtbetrag offen.',punkte:[{t:'Doppelte Einträge in der alten Übersicht bleiben zur Prüfung offen. Das Club-Potenzial wird weiterhin je Firma berechnet.'}]},
   {id:'0.99.720',v:'0.99.720',datum:'2026-12-23',titel:'Doppelpass in Anthrazit',kurz:'Größere Seitentasten und eine ruhigere Textvorschau erleichtern die Heftarbeit.',punkte:[{t:'Die Farben im Heftplan passen zur Seitenauswahl. Die eigentlichen Druckseiten bleiben weiß.'}]},
   {id:'0.99.719',v:'0.99.719',datum:'2026-12-23',titel:'Nutzung im Vordergrund',kurz:'Die freiwillige Statistik zählt Seitenwechsel erst, wenn das Fenster aktiv ist.',punkte:[{t:'Nach einer kurzen Netzpause werden offene Statistikpakete mit derselben Kennung erneut versucht.'}]},
   {id:'0.99.718',v:'0.99.718',datum:'2026-12-23',titel:'Bandenbeiträge im Vergleich',kurz:'Fehlende Beiträge bleiben offen. Eine eingetragene Null zählt weiterhin.',punkte:[{t:'Bei unklaren Paketpreisen bleibt der angebotene Platz sichtbar, bis der Preis geklärt ist.'}]},
@@ -62076,6 +62077,25 @@ function pzPlanBeitraege(plan){
  }
  return werte;
 }
+// Ohne Plan: undefined = keine Bande, null = Beitrag unklar, 0 = ausdrücklich kostenlos.
+function pzAltbeitrag(notiz){
+ const teile=String(notiz||'').split('Übersicht des Vorstands vom 13.11.2026 (netto):').slice(1);
+ const plaetze=new Set();
+ let summe=0;
+ for(const teil of teile){
+  const text=teil.split('Zusammen',1)[0];
+  for(const m of text.matchAll(/\bBande\s+(Hauptplatz|Kunstrasen)\b/gi)){
+   const platz=m[1].toLowerCase();
+   if(teile.length>1||plaetze.has(platz))return null;
+   plaetze.add(platz);
+   const zahl=text.slice(m.index+m[0].length).match(/^\s+((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?)\s*€/);
+   const cent=zahl?pzModellCent(zahl[1].replace(/\./g,'').replace(',','.')):null;
+   if(cent===null||!Number.isSafeInteger((summe+cent)*357+50))return null;
+   summe+=cent;
+  }
+ }
+ return plaetze.size?summe:undefined;
+}
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h),clubStand=pzLetzteKontakte(d,h,'Club 496');
  const netto=pzModellCent(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
@@ -62090,9 +62110,8 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  if(h<'2026-11-13'||!Array.isArray(d.zusagen)||Number(d.verein?.ust_satz)!==19)return [];
  for(const f of S){
   if(!f.id||(konflikt.has(f.id)&&!plan.has(f.id))||(beendet.has(f.id)&&!boards.has(f.id))||open.has(f.id)||(clubStand.get(f.id)||last.get(f.id))?.kontakt_stand==='Kein Interesse'||belegt.has(f.id)||['abgesagt','pausiert'].includes(f.status)||(!boards.has(f.id)&&f.status!=='partner'&&!f.bestand))continue;
-  const line=String(f.notiz||'').split('Übersicht des Vorstands vom 13.11.2026 (netto):')[1]?.split('Zusammen')[0]||'';
-  const n=plan.has(f.id)?plan.get(f.id):Array.from(line.matchAll(/Bande (?:Hauptplatz|Kunstrasen) (\d+(?:,\d{1,2})?) €/g),m=>Math.round(Number(m[1].replace(',','.'))*100)).reduce((a,b)=>a+b,0);
-  if(n||boards.has(f.id))pool.set(f.id,{name:f.firma,alt:(n>0||n===0&&plan.has(f.id))?Math.round(n*3*119/100):null,club,netto:club==null?null:netto});
+  const n=plan.has(f.id)?plan.get(f.id):pzAltbeitrag(f.notiz);
+  if(n!==undefined||boards.has(f.id))pool.set(f.id,{name:f.firma,alt:n==null?null:Math.round(n*357/100),club,netto:club==null?null:netto});
  }
  return [...pool.values()];
 }
