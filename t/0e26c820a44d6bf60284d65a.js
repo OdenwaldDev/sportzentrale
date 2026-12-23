@@ -846,6 +846,7 @@ function hzMeineRollen(home,hello,junior){
  });
  // Nur lokale Tageszähler. Die Rollenprüfung oben bleibt maßgeblich.
  const storage='sv_orga_prio_1:'+uid;
+ const lokalAktiv=()=>{try{return localStorage.getItem(storage)!=='off'}catch{return false}};
  const scores=new Map(),validKeys=new Set(entries.map(([k])=>k));
  const read=()=>{
   try{
@@ -854,8 +855,8 @@ function hzMeineRollen(home,hello,junior){
     Number.isInteger(r[0])&&r[0]<=day&&r[0]>day-7&&validKeys.has(r[1])&&Number.isInteger(r[2])&&r[2]>0&&r[2]<=100):[];
   }catch{return []}
  };
- const recent=read();
- if(!state.laden&&!state.fehler)try{
+ const recent=lokalAktiv()?read():[];
+ if(!state.laden&&!state.fehler&&lokalAktiv())try{
   const saved=localStorage.getItem(storage);
   if(saved&&saved!==JSON.stringify(recent)){
    if(recent.length)localStorage.setItem(storage,JSON.stringify(recent));else localStorage.removeItem(storage);
@@ -865,13 +866,22 @@ function hzMeineRollen(home,hello,junior){
  const rank=k=>scores.get(k)>=5?scores.get(k):0;
  entries.sort(([a],[b])=>rank(b)-rank(a));
  home.hzPrio={uid,validKeys,record:k=>{
-  if(state.laden||state.fehler||!validKeys.has(k)||SVU?.id!==uid||window.__svbcOut||!allowed(k))return;
+  if(!lokalAktiv()||state.laden||state.fehler||!validKeys.has(k)||SVU?.id!==uid||window.__svbcOut||!allowed(k))return;
   const rows=read(),now=Math.floor(Date.now()/86400000),today=rows.find(r=>r[0]===now&&r[1]===k);
   if(today)today[2]=Math.min(100,today[2]+1);else rows.push([now,k,1]);
   try{localStorage.setItem(storage,JSON.stringify(rows))}catch{}
  }};
  if(!home.hzPrioWired){
   home.hzPrioWired=true;
+  window.addEventListener('storage',e=>{
+   const user=home.hzPrio?.uid;
+   if(!user||user!==SVU?.id||window.__svbcOut||!home.isConnected)return;
+   if(e.key!==null&&e.key!=='sv_orga_prio_1:'+user)return;
+   if(e.key!==null&&e.newValue!=='off'&&e.newValue!==null&&e.oldValue!=='off')return;
+   const box=document.querySelector('#modal .n2-orga input');
+   if(box&&!box.disabled)box.checked=e.newValue!=='off';
+   if(typeof hzOrdnen==='function')hzOrdnen();
+  });
   home.addEventListener('click',e=>{
    const b=e.target.closest('button[data-ressort],#svHeute button[data-ht]');
    if(!e.isTrusted||!b||b.disabled||home.dataset.bereich!=='orga'||!b.getClientRects().length)return;
