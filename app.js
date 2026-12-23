@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.704', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.705', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.705',v:'0.99.705',datum:'2026-12-23',titel:'Der Einstieg für die Jugend',kurz:'Die neue Startseite führt Familien zur passenden App und erklärt die Anmeldung.',punkte:[{r:'team',t:'Den Installationslink könnt ihr in der Mannschaft teilen. Den persönlichen Elternlink bekommt jede Familie einzeln vom Trainer.'}]},
   {id:'0.99.704',v:'0.99.704',datum:'2026-12-23',titel:'Run Club · Feinschliff aus der Testrunde',kurz:'Dein Bereich mit Regeln und Krank melden, Blätter unten am Rand, Screenshots werden wieder ausgelesen.',punkte:[{r:'team',t:'Oben rechts führt der runde Knopf in deinen Bereich: Regeln und Chancen in Abschnitten, Krank melden, Freigaben und deine Daten.'},{r:'team',t:'Blätter stehen unten am Rand, „Zurück“ ist immer unten in Daumennähe.'},{r:'team',t:'Der Filter im Verlauf reagiert sofort, „Zum Squad“ führt ins Squad, Packs wackeln und reißen beim Öffnen auf.'},{r:'team',t:'Screenshots aus deiner Lauf-App werden wieder ausgelesen. Die Laufchallenge steht auf der Startseite über dem Fit-Inn.'}]},
   {id:'0.99.703',v:'0.99.703',datum:'2026-12-23',titel:'Konditionen im Termin',kurz:'Die Partnerauswahl und der Konditionendialog sind jetzt auch auf schmalen Handys besser lesbar.',punkte:[{r:'team',t:'Im Querformat kannst du durch den ganzen Dialog bis zum Speichern scrollen.'}]},
   {id:'0.99.702',v:'0.99.702',datum:'2026-12-23',titel:'Trainer werden',kurz:'Für die geplante Trainerausbildung in Mörlenbach kannst du unverbindlich Interesse zeigen.',punkte:[{r:'team',t:'Basis-Lehrgang und Interesse an der C-Lizenz fragen wir getrennt ab.'}]},
