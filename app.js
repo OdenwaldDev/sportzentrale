@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.693', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.694', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.694',v:'0.99.694',datum:'2026-12-23',titel:'696 Run Club',kurz:'Vor dem Start siehst du, wie lange es noch dauert und was du schon gesammelt hast.',punkte:[{r:'team',t:'Sonderkarten aus Vorfreude-Packs bleiben auf deiner Hand. Ihre Effekte sind noch gesperrt.'}]},
   {id:'0.99.693',v:'0.99.693',datum:'2026-12-23',titel:'Partner',kurz:'Die Planung trennt laufende Zusagen und Anschlussangebote.',punkte:[{r:'admin',t:'Überschneidet sich dasselbe Paket bei derselben Firma mit einer Zusage, erscheint ein Prüfhinweis. Ein direkt anschließendes Angebot bleibt sichtbar.'}]},
   {id:'0.99.692',v:'0.99.692',datum:'2026-12-23',titel:'Deine Orga-Reihenfolge',kurz:'Du entscheidest, ob oft genutzte Bereiche nach vorn rücken.',punkte:[{r:'team',t:'Unter Mein Konto kannst du die lokale Sortierung ausschalten. Dabei werden die Aufrufzähler auf diesem Gerät gelöscht.'}]},
   {id:'0.99.691',v:'0.99.691',datum:'2026-12-23',titel:'696 Run Club',kurz:'Nach der Runde geht es direkt zur vorläufigen Tabelle.',punkte:[{r:'team',t:'Die Startseite zeigt nach dem letzten Lauftag keine neuen Wochenziele mehr. Korrekturen können die Platzierung noch ändern.'}]},
@@ -73508,7 +73509,7 @@ const P696Spiel = (() => {
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
       if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder"><span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'KARTE')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
       zeig('<p class="p696sp-mitte"><b>'+(k.length===2?'Zwei Karten im Pack':'Eine Karte im Pack')+'</b></p><div class="p696sp-kartenreihe">'+k.join('')+'</div>'+
-        '<p class="p696sp-hinweis p696sp-mitte">'+(vorStart?'Spielbar ab dem 28.12. Deine Karten liegen bis dahin auf der Hand.':
+        '<p class="p696sp-hinweis p696sp-mitte">'+(vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
           r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
           'Deine Karten liegen auf der Hand. Ausspielen geht, sobald die Karten freigeschaltet sind.')+'</p>'+standTxt()+(extra||'')+
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Fertig</button>');
@@ -73631,7 +73632,7 @@ const P696Spiel = (() => {
       await refresh();
       if(r.pack){
         const tage=Number(r.tage_bis_start)||0,v=r.vorfreude||{};
-        packOeffnen(dlg,d,r.pack,refresh,msg,'<div class="p696sp-zwei p696sp-danach"><div class="p696sp-karte"><span class="p696sp-klein">START DER CHALLENGE</span><br><b>'+(tage===1?'morgen':'in '+tage+' Tagen')+'</b></div>'+
+        packOeffnen(dlg,d,r.pack,refresh,msg,'<div class="p696sp-zwei p696sp-danach"><div class="p696sp-karte"><span class="p696sp-klein">START DER CHALLENGE</span><br><b>'+(tage===1?'morgen':tage>1?'in '+tage+' Tagen':esc(tagPunkt(r.start_tag||d.start)))+'</b></div>'+
           (v.morgen?'<div class="p696sp-karte"><span class="p696sp-klein">NÄCHSTES VORFREUDE-PACK</span><br><b>morgen</b></div>':'')+'</div>');
       }
     }catch(err){b.disabled=false;st.textContent=err.message;if(/geändert/.test(err.message))await refresh().catch(()=>{});}
@@ -73640,17 +73641,17 @@ const P696Spiel = (() => {
   // 30 Vor dem Start: Countdown, heutiges Vorfreude-Pack, Gesammeltes, Startpack, Angemeldete
   function vorStartHtml(d,s){
     const sp=s.spiel,v=sp.vorfreude||{},offen=(sp.packs_offen||[]).filter(p=>p.quelle==='vorfreude'),n=Number(v.gesammelt)||0,ges=Number(v.gesamt)||n;
-    const heuteLang=new Date().toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'numeric',month:'long'});
-    const t=Number(sp.tage_bis_start)||0;
-    return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start data-vorstart>'+kopf('696 Run Club · '+esc(heuteLang),t<=1?'Morgen geht es los':'Noch '+esc(t)+' Tage')+
+    const heuteLang=datumLang(sp.heute||heute());
+    const t=sp.tage_bis_start;
+    return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start data-vorstart>'+kopf('696 Run Club · '+esc(heuteLang),t===1?'Morgen geht es los':t===0?'Heute geht es los':Number.isInteger(t)&&t>1?'Noch '+esc(t)+' Tage':'Vor dem Start')+
       gestrichenHtml(d,s)+leitHinweis(s)+
       (offen.length?'<div class="p696sp-vorpack"><p class="p696sp-lbl">Vorfreude-Pack · '+Math.max(1,n-offen.length+1)+' von '+esc(ges)+'</p>'+packSvg('bronze',true)+
         '<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(offen[0].id)+'">'+(offen.length>1?offen.length+' Packs öffnen':'Heutiges Pack öffnen')+'</button>'+
         '<p class="p696sp-leise">Bis zum Start jeden Tag eins. Ohne Spielerkarten, ohne Schatz.</p></div>':
         '<div class="p696sp-k"><b>'+(v.morgen?'Das nächste Vorfreude-Pack kommt morgen.':'Alle Vorfreude-Packs sind offen.')+'</b></div>')+
       '<div class="p696sp-zwei"><div class="p696sp-k"><p class="p696sp-lbl">Schon gesammelt</p><span class="p696sp-zahlzeile">'+MUENZE+'<b class="p696sp-heim">'+goldTxt(v.gold)+'</b></span></div>'+
-      '<div class="p696sp-k"><p class="p696sp-lbl">Sonderkarten</p><b class="p696sp-heim">'+esc(v.sonderkarten||0)+'</b><span class="p696sp-leise klein">spielbar ab '+esc(tagPunkt(d.start))+'</span></div></div>'+
-      '<div class="p696sp-k p696sp-zeile"><svg class="p696sp-mp blau" aria-hidden="true" viewBox="0 0 24 34"><path fill="#2F8BEF" d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/></svg><div><b>Am '+esc(tagPunkt(d.start))+': dein Startpack</b><span class="p696sp-leise">Gold und bis zu vier Spielerkarten für dein erstes Squad.</span></div></div>'+
+      '<div class="p696sp-k"><p class="p696sp-lbl">Sonderkarten</p><b class="p696sp-heim">'+esc(v.sonderkarten||0)+'</b><span class="p696sp-leise klein">Noch nicht spielbar</span></div></div>'+
+      '<div class="p696sp-k p696sp-zeile"><svg class="p696sp-mp blau" aria-hidden="true" viewBox="0 0 24 34"><path fill="#2F8BEF" d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/></svg><div><b>Am '+esc(tagPunkt(sp.start_tag||d.start))+': dein Startpack</b><span class="p696sp-leise">Gold und bis zu vier Spielerkarten für dein erstes Squad.</span></div></div>'+
       '<div class="p696sp-k p696sp-zeile zwischen"><span>Angemeldet</span><b class="p696sp-heim">'+esc(sp.teilnehmer)+(sp.berechtigt?' von '+esc(sp.berechtigt):'')+'</b></div>'+
       '<div class="p696sp-fusslinks">'+regelnLink+(sp.pause?'':'<button type="button" class="p696sp-link" data-spiel="krank">Krank melden</button>')+'</div></div>';
   }
