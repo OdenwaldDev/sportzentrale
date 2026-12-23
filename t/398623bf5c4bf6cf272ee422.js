@@ -253,11 +253,11 @@
     const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek,teamStand]=await Promise.all([
       member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null,
       tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
-      reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz?rpc('p696_wertungen',{c:next.id}):{},
-      tab==='admin'&&next.admin?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
+      reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz&&!spielt?rpc('p696_wertungen',{c:next.id}):{},  // Wertungen und Wochenitems mit XP gibt es in Spielrunden nicht
+      tab==='admin'&&next.admin&&!spielt?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
       member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):{},
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
-      member?weekAct(next.id,'stand'):null,
+      member&&!spielt?weekAct(next.id,'stand'):null,
       next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null
     ].map(zaehl));
     if(!isCurrent())return;
@@ -273,6 +273,8 @@
   }
   async function click(e){
     const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){dlg.close();return;}if(busy)return;if(viewOwner!==me()){dlg.close();return;}
+    // Wege aus einem Blatt (Sportuhr, Laufband) schließen es zuerst
+    btn.closest('dialog.p696-sheet[data-wege]')?.close();
     const [cmd,id,extra]=btn.dataset.go.split('/');const f=form();busy=true;btn.disabled=true;
     // Sichtbar, dass der Tipp angekommen ist (Lukas, 23.12.2026: Knöpfe zweimal gedrückt, weil nichts passierte)
     btn.setAttribute('aria-busy','true');
@@ -351,8 +353,25 @@
         }catch(error){if(!aktuell())return;gpsGeprueft='';fixMessage=error.message;}
         render();dlg.querySelector('[data-go="gpsfreigabe"]')?.focus({preventScroll:true});return;
       }
+      if(cmd==='start'&&spielRunde()){startBlatt();return;}
+      if(cmd==='weiteraufnehmen'){await T.weiter();render();live();return;}
+      if(cmd==='uhrblatt'){
+        sheet('Uhrenabgleich',uhrEinstellung()).dataset.wege='1';return;
+      }
+      if(cmd==='bandblatt'){
+        sheet('Laufband',(P696Devices.available()?'<p>Laufband mit Bluetooth: verbinden, dann misst die App mit.</p>'+action('band','Laufband verbinden'):'')+
+          '<p>Ohne Bluetooth trägst du den Lauf mit einem Foto vom Display ein und hakst „Auf dem Laufband gelaufen“ an.</p>'+action('eintragen','Einheit eintragen',!P696Devices.available())).dataset.wege='1';return;
+      }
+      if(cmd==='eintragen'){zumEintragen();return;}
+      if(cmd==='falsch'){
+        const r=T.state().run;if(!r)return;
+        const weg=async()=>{await T.discard();zumEintragen();};
+        if((r.preview||0)<100){await weg();return;}
+        const sub=sheet('Falsch aufgezeichnet?','<p>Die Aufzeichnung wird verworfen und nicht gespeichert. Das geht nicht rückgängig. Danach trägst du den Lauf mit dem Screenshot deiner Uhr oder einer anderen App ein.</p>',
+          async()=>{sub.addEventListener('close',()=>zumEintragen(),{once:true});await T.discard();},'Verwerfen und Screenshot eintragen');
+        sub.ohneNeuladen=true;return;
+      }
       if(cmd==='start'){
-        zielAnsicht=false;
         if(!activePeriod(d))throw new Error('Öffne die aktive Challenge und tritt ihr zuerst bei.');
         const seq=openGeneration,uid=me(),challenge=d;
         const aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===challenge.id&&d?.mitglied_seit===challenge.mitglied_seit;
@@ -373,9 +392,13 @@
       }
       if(cmd==='beenden'){
         const r=T.state().run;if(!r)return;
-        sheet('Lauf beenden?','<p>'+km(r.preview||0)+' km in '+clock(r.moving||0)+'. Danach kannst du diesen Lauf nicht mehr fortsetzen.</p>',async()=>{if(T.state().active)await T.pause();zielAnsicht=true;render();live();},'Ja, Lauf beenden');return;
+        const sub=sheet('Lauf beenden?','<p>'+km(r.preview||0)+' km in '+clock(T.dauer(r))+'. Danach kannst du diesen Lauf nicht mehr fortsetzen.</p>',async()=>{
+          sub.querySelector('[role=status]').textContent='Letzter Standort wird geholt …';
+          await T.beenden();
+        },'Ja, Lauf beenden');
+        sub.ohneNeuladen=true;sub.addEventListener('close',()=>{render();live();},{once:true});return;
       }
-      if(cmd==='leer'){await T.discard();zielAnsicht=false;render();return;}
+      if(cmd==='leer'){await T.discard();render();return;}
       if(cmd==='karteanfragen'){
         const lat=Number(btn.dataset.lat),lon=Number(btn.dataset.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
         sheet('Karte für deine Gegend','<p>Wir legen eine Karte für rund 30 × 30 km um diesen Ort an. Dafür speichern wir den Ort auf etwa 2 km gerundet und sieben Tage lang, wer angefragt hat. Meist ist sie nach wenigen Minuten da.</p>',async()=>{
@@ -384,7 +407,6 @@
       }
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
-        zielAnsicht=false;
         const r=T.state().run;await T.finish();
         if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
       }
@@ -396,8 +418,8 @@
           entfernen:['Lauf von diesem Gerät entfernen?','Der Lauf wurde noch nicht übertragen. Er wird gelöscht und zählt nicht. Das geht nicht rückgängig.','Entfernen'],
           loeschen:['Gespeicherten Lauf löschen?','Der Lauf und seine Kilometer verschwinden aus der Runde. Das geht nicht rückgängig.','Löschen'],
           austreten:['Teilnahme und Daten löschen?','Einheiten, Nachweise, Gold und Karten dieser Runde werden gelöscht. Das geht nicht rückgängig.','Austreten und löschen']}[cmd];
-        sheet(was[0],'<p>'+was[1]+'</p>'+(cmd==='verwerfen'?'<p class="p696sp-hinweis">Willst du weiterlaufen, tipp auf „Zurück“ und dann auf „Fortsetzen“.</p>':''),async()=>{
-          if(cmd==='verwerfen'){await T.discard();zielAnsicht=false;}if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
+        sheet(was[0],'<p>'+was[1]+'</p>'+(cmd==='verwerfen'&&!spielRunde()?'<p class="p696sp-hinweis">Willst du weiterlaufen, tipp auf „Zurück“ und dann auf „Fortsetzen“.</p>':''),async()=>{
+          if(cmd==='verwerfen')await T.discard();if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
           if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
         },was[2]);return;
       }
@@ -540,9 +562,10 @@
       await T.recover(id||cached?.id);if(!current())return;
       const activeRun=T.state().run;
       if(activeRun||!navigator.onLine)await localView(activeRun);
+      if(activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
       await refresh(activeRun?.c||id||null);if(!current()||!d)return;
-      if(initialTab==='team'&&d.teilnahme&&d.darf&&activeRun){tab='lauf';render();live();}
+      if(initialTab==='team'&&d.teilnahme&&d.darf&&T.state().run&&activeRun){tab='lauf';render();live();}
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
       if(queue.some(r=>r.phase==='queued')||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
@@ -557,10 +580,20 @@
       }
     }
   }
+  // Läuft gerade eine Aufzeichnung, führt die Karte auf der Startseite dorthin zurück
+  function startKnopf(){
+    const b=document.querySelector('#p696entry [data-go="los"]'),r=T.state().run;if(!b)return;
+    const offen=r?.spiel===true&&r.c===homeModel?.id;
+    if(offen){b.dataset.vorher??=b.textContent;b.textContent='Zurück zu deinem Lauf';}
+    else if(b.dataset.vorher){b.textContent=b.dataset.vorher;delete b.dataset.vorher;}
+  }
   // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.
+  let fortgesetzt='';
   let emptyHome=null,homeRequest=0,homeRequestRole='';
   async function home(automatic=false){
     const uid=me(),host=document.getElementById('panel-home');
+    // Ein offener Lauf misst nach dem Neuladen weiter, auch ohne den Run Club zu öffnen
+    if(uid&&fortgesetzt!==uid){fortgesetzt=uid;void T.fortsetzen().catch(()=>{fortgesetzt='';});}
     let el=host?.querySelector('#p696entry, #p696verwaltung');
     const remove=()=>{el?.remove();el=null;homeModel=null;};
     if(el&&(el.dataset.owner!==uid||el.dataset.role!==role()||!navigator.onLine||
@@ -615,6 +648,7 @@
         links.querySelector('[data-go="leitung"]').onclick=()=>open(x.id,'admin');
         el.append(links);
       }
+      startKnopf();
       if(typeof hzOrdnen==='function')hzOrdnen();
     };
     homeUid=uid;homeAt=Date.now();queuedHome=uid;
@@ -674,18 +708,18 @@
     await T.logout(uid).catch(()=>{});
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
-  window.addEventListener('p696track',()=>{if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+  window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
+    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
   window.addEventListener('p696auto',e=>{
     const x=e.detail||{};if(x.owner!==me())return;
     if(!x.leer)lastReceipt={owner:x.owner,c:x.c,id:x.id,source:x.source,start:x.start};
     if(!dlg?.open){msg(x.leer?'Lauf ohne Strecke beendet.':'Lauf aufgenommen und gespeichert.');return;}
     const text=x.leer?'<p>Seit 15 Minuten hast du dich nicht bewegt. Eine Strecke war nicht dabei, darum wurde nichts gespeichert.</p>'
-      :'<p class="p696-auto"><strong>'+km(x.m)+' km</strong> · '+clock(x.sec)+' in Bewegung</p><p>Seit 15 Minuten hast du dich nicht bewegt. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.</p><p>Läufst du weiter, zum Beispiel nach einer Pause oder auf dem Rückweg? Dann starte einfach einen neuen Lauf.</p>';
+      :'<p class="p696-auto"><strong>'+km(x.m)+' km</strong> · '+clock(x.sec)+(x.spiel?'':' in Bewegung')+'</p><p>Seit 15 Minuten hast du dich nicht bewegt. Gezählt wird bis zu deiner letzten Bewegung, die Standzeit fällt weg.</p><p>Läufst du weiter, zum Beispiel '+(x.spiel?'':'nach einer Pause oder ')+'auf dem Rückweg? Dann starte einfach einen neuen Lauf.</p>';
     sheet(x.leer?'Lauf beendet':'Lauf aufgenommen und gespeichert',text,async()=>{
       tab='lauf';await refresh();setTimeout(()=>dlg?.querySelector('[data-go="start"]')?.click(),0);
-    },'Weiter aufnehmen');
+    },x.spiel?'Neuen Lauf starten':'Weiter aufnehmen');
     void refresh().catch(()=>{});
   });
   window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});

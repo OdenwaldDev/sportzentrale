@@ -20,6 +20,51 @@ const P696Engine = (() => {
     });
     return {m,sec,splits,last};
   }
+  // Spielrunden (510): Lücken ab 45 s (gesperrtes iPhone, Neuladen) zählen mit der Luftlinie, solange ihr Tempo höchstens „grenze“ (tempo_pruefen, m/s) ist.
+  // Punkte ungenauer als 45 m fallen vorher weg, der Abschnitt spielt keine Rolle. Gleiche Regel wie private.p696_strecke, der Server ist maßgeblich.
+  const genau=p=>p[3]<=45;
+  function schritt(a,b,grenze) {
+    if(!a)return null;
+    const dt=b[0]-a[0], m=distance(a,b), luecke=dt>45, v=m/dt;
+    return {dt,m,luecke,zaehlt:luecke?v<=grenze:dt>=0.2&&v>=0.55&&v<=7};
+  }
+  // beginn und ende in Sekunden. Zeit = Ende minus Beginn, Zwischenzeiten ab Beginn.
+  function strecke(points,{beginn,ende,grenze}) {
+    let m=0,gemessen=0,mess=0,bruecken=0,zuSchnell=0,last=null; const splits=[],gut=points.filter(genau),t0=beginn??points[0]?.[0]??0;
+    gut.forEach((p,i)=>{
+      const s=schritt(gut[i-1],p,grenze); if(!s)return;
+      if(!s.zaehlt){if(s.luecke)zuSchnell++;return;}
+      const before=m; m+=s.m;
+      if(s.luecke){if(s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
+      for(let k=Math.floor(before/1000)+1;k<=Math.floor(m/1000);k++) splits.push(Math.round(p[0]-(m-k*1000)/s.m*s.dt-t0));
+    });
+    return {m,sec:Math.max(0,Math.floor((ende??points.at(-1)?.[0]??t0)-t0)),splits,gemessen,flott:mess>0&&gemessen/mess>grenze,bruecken,zuSchnell,last};
+  }
+  // Pack-Stufe eines Laufs wie private.p696_pack_stufe. w: Spielwerte vom Server, frei: ob in dieser Woche noch ein Platz für Tempo oder Dauer offen ist.
+  const RANG={bronze:1,silber:2,gold:3,legende:4};
+  function packStufe(w,m,s,frei={}) {
+    if(!(m>0)||!(s>0))return 'bronze';
+    const v=s*1000/m,band=m>=w.tempo_lang_ab?w.tempo_lang:w.tempo_kurz;
+    const t=frei.tempo===false||m<w.tempo_kurz_ab?null:['legende','gold','silber'].find(x=>v<band[x]);
+    const d=frei.dauer===false||v>=w.dauer_schnitt?null:['gold','silber'].find(x=>s>=w.dauer[x]);
+    return [t,d].filter(Boolean).sort((a,b)=>RANG[b]-RANG[a])[0]||'bronze';
+  }
+  // Was bis zur nächsten Stufe fehlt: zuerst die Einheit, dann Strecke oder Zeit im bisherigen Schnitt, sonst das Tempo.
+  // {jetzt, naechste, art:'einheit'|'strecke'|'zeit'|'tempo'|'hoechste', rest (m, s oder Zielschnitt in s/km), anteil 0..1}; null, solange die Werte fehlen.
+  function packZiel(w,m,s,frei={}) {
+    if(!(w?.einheit_meter>0&&w.tempo_kurz_ab>0&&w.tempo_lang_ab>0&&w.tempo_kurz?.silber>0&&w.tempo_lang?.silber>0&&w.dauer_schnitt>0&&w.dauer?.silber>0))return null;
+    if(m<w.einheit_meter)return {jetzt:null,naechste:'bronze',art:'einheit',rest:w.einheit_meter-m,anteil:m/w.einheit_meter};
+    const v=s*1000/m,jetzt=packStufe(w,m,s,frei),wege=[];
+    for(const ab of [w.tempo_kurz_ab,w.tempo_lang_ab])if(m<ab){const x=packStufe(w,ab,v*ab/1000,{...frei,dauer:false});if(RANG[x]>RANG[jetzt])wege.push({naechste:x,art:'strecke',rest:ab-m,anteil:m/ab,dt:(ab-m)*v/1000});}
+    if(frei.dauer!==false&&v<w.dauer_schnitt)for(const x of ['silber','gold'])if(s<w.dauer[x]&&RANG[x]>RANG[jetzt])wege.push({naechste:x,art:'zeit',rest:w.dauer[x]-s,anteil:s/w.dauer[x],dt:w.dauer[x]-s});
+    const band=m>=w.tempo_lang_ab?w.tempo_lang:w.tempo_kurz,ziele=[],weg=wege.sort((a,b)=>a.dt-b.dt)[0];
+    if(frei.tempo!==false)for(const x of ['silber','gold','legende'])if(RANG[x]>RANG[jetzt]&&v>=band[x]){ziele.push([x,band[x]]);break;}
+    // Fehlen am Schnitt höchstens zehn Prozent, ist das Tempo näher als mehr als eine Viertelstunde Weiterlaufen
+    if(weg&&!(m>=w.tempo_kurz_ab&&ziele.length&&ziele[0][1]>=v*0.9&&weg.dt>900)){delete weg.dt;return {jetzt,...weg};}
+    if(frei.dauer!==false&&v>=w.dauer_schnitt&&RANG[jetzt]<RANG.silber)ziele.push(['silber',w.dauer_schnitt]);
+    const z=ziele.sort((a,b)=>b[1]-a[1])[0];
+    return z?{jetzt,naechste:z[0],art:'tempo',rest:z[1],anteil:Math.min(1,z[1]/v)}:{jetzt,naechste:null,art:'hoechste',rest:0,anteil:1};
+  }
   let db;
   function open() {
     if(!db) db=new Promise((ok,no)=>{
@@ -65,7 +110,7 @@ const P696Engine = (() => {
     if(!(flags&4)||i+3>v.byteLength)return null;
     return {m:v.getUint8(i)+256*v.getUint8(i+1)+65536*v.getUint8(i+2),speed};
   }
-  return {distance,segment,metrics,make,point,list,put,remove,mapPath,ftms};
+  return {distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
@@ -82,11 +127,44 @@ const P696Tracker = (() => {
     if(!a||E.distance(a,p)>Math.max(35,2*Math.max(a[3],p[3]))){run.anker=p;run.bewegt=p[0];}
   }
   const stillSeit=(t=Date.now()/1000)=>run?.bewegt?t-run.bewegt:0;
+  // Spielrunden (510, Lukas 23.12.2026): keine Pause mehr. phase 'recording' heißt, der Lauf ist offen, auch wenn gerade nicht gemessen wird
+  // (gesperrt, neu geladen, andere App); 'paused' heißt beendet und wartet auf Speichern. Zeit = Ende minus Beginn, Lücken wie in E.strecke.
+  const spielt=r=>r?.spiel===true;
+  let zurueckAm=0,takt=0;  // seit wann nach einer Lücke wieder gemessen wird, letzter Takt des Zeitgebers (Sekunden)
+  const grenze=r=>r?.grenze>0?r.grenze:4.8;
+  const beginnS=r=>Date.parse(r.data.beginn)/1000;
+  function dauer(r=run,jetzt=Date.now()/1000){
+    if(!r?.data.punkte.length)return 0;
+    const ende=r.phase==='recording'?Math.max(jetzt,r.data.punkte.at(-1)[0]):r.data.ende?Date.parse(r.data.ende)/1000:r.data.punkte.at(-1)[0];
+    return Math.max(0,Math.floor(Math.min(ende,(r.until||Infinity)/1000)-beginnS(r)));
+  }
+  const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r)});
+  // Nach einer Lücke erst wieder messen: Wer weiterläuft, kommt in drei Minuten über 35 m. Ohne neue Messung gelten 15 Minuten ab der Rückkehr.
+  function standZuLang(t=Date.now()/1000){
+    if(stillSeit(t)<STILL_S)return false;
+    if(!spielt(run)||!zurueckAm)return true;
+    return t-zurueckAm>=((run.data.punkte.at(-1)?.[0]||0)>=zurueckAm?180:STILL_S);
+  }
+  // Bis zur letzten Bewegung kürzen (Abschaltung nach 15 Minuten ohne Bewegung)
+  function kuerzen(r){
+    const cut=(r.bewegt||0)+5;
+    r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
+    if(r.data.punkte.length)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
+  }
   async function autoStop(){
     const r=run;if(!r||autoBusy||r.phase==='queued')return;autoBusy=true;
     try{
-      await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.');
+      await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.',true);
       if(run!==r||r.owner!==owner())return;
+      if(spielt(r)){
+        kuerzen(r);
+        const b=r.data.punkte.length>1?bilanz(r):{m:0,sec:0};r.preview=b.m;r.moving=b.sec;
+        const info={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,m:b.m,sec:b.sec,spiel:true};
+        if(b.m<100){await discard();info.leer=true;}
+        else await finish();
+        window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
+        return;
+      }
       const cut=(r.bewegt||0)+5;
       r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
       const m=E.metrics(r.data.punkte);r.preview=m.m;r.moving=m.sec;
@@ -96,7 +174,14 @@ const P696Tracker = (() => {
       window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
     }finally{autoBusy=false;}
   }
-  function stillPruefen(){if(active&&run&&stillSeit()>=STILL_S)void autoStop();}
+  function stillPruefen(){
+    if(spielt(run)){
+      // Der Zeitgeber stand still (Handy gesperrt): Die alte Standzeit sagt nichts, erst eine neue Messung abwarten.
+      const t=Date.now()/1000;if(takt&&t-takt>90)zurueckAm=t;takt=t;
+      if(document.hidden&&rewatch)return;
+    }
+    if(active&&run&&standZuLang())void autoStop();
+  }
   const limitNotice='Aufzeichnungszeit beendet. Du kannst die bisherige Strecke speichern.';
   function recordingLimit(row,challengeEnd){
     const seasonEnd=challengeEnd==null?(row.until??Infinity):new Date(challengeEnd).getTime();
@@ -167,13 +252,19 @@ const P696Tracker = (() => {
       }
     }finally{notify();}
   }
-  async function pause(reason='Lauf pausiert.'){
+  // fertig: der Lauf ist zu Ende. In Spielrunden bleibt er sonst offen und die Messung startet von selbst wieder (weiter).
+  async function pause(reason='Lauf pausiert.',fertig=false){
     const paused=run;
     if(!paused)return;
     if(pausing)return pausing;
     pausing=(async()=>{
       await cleanup();if(run!==paused)return;
-      paused.phase='paused';paused.part++;signal=reason;await save();notify();
+      paused.phase=spielt(paused)&&!fertig&&paused.phase==='recording'?'recording':'paused';paused.part++;signal=reason;
+      if(spielt(paused)&&fertig&&!paused.data.ende&&paused.data.punkte.length){
+        paused.data.ende=new Date(Math.round(paused.data.punkte.at(-1)[0]*1000)).toISOString();
+        const b=bilanz(paused);paused.preview=b.m;paused.moving=b.sec;
+      }
+      await save();notify();
     })().finally(()=>{pausing=null;});
     return pausing;
   }
@@ -183,7 +274,7 @@ const P696Tracker = (() => {
     for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
     const previous=run;
     if(previous?.owner!==uid)return;
-    try{await pause('Abgemeldet. Dein Lauf ist pausiert.');}
+    try{await pause(spielt(previous)?'Abgemeldet.':'Abgemeldet. Dein Lauf ist pausiert.');}
     finally{if(run===previous){run=null;signal='';unlock();notify();}}
   }
   async function recover(c){
@@ -201,7 +292,9 @@ const P696Tracker = (() => {
     if(!local||!valid()||run)return null;
     await lock(uid);
     if(!valid()||run){if(!run)unlock();return null;}
-    run=local;run.part++;run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';
+    run=local;run.part++;
+    if(spielt(run)&&run.phase==='recording')signal='Dein Lauf ist noch offen. Die Messung startet wieder …';
+    else{run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';}
     await save();return valid()&&run===local?local:null;
   }
   // Compare instants across offsets without losing PostgreSQL microseconds.
@@ -250,18 +343,27 @@ const P696Tracker = (() => {
     if(run.owner!==owner()){void pause('Konto gewechselt.');return;}
     const points=run.data.punkte;
     if(!p||p[0]<Math.max(Date.parse(run.data.beginn),watchStarted)/1000||p[0]>(Date.now()/1000+5)||p[0]<=(points.at(-1)?.[0]||0))return;
-    if(p[0]>run.until/1000){if(!closing)void pause(limitNotice);return;}
-    if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.');return;}
+    if(p[0]>run.until/1000){if(!closing)void pause(limitNotice,true);return;}
+    if(points.length>=20000){if(!closing)void pause('Die Aufzeichnung ist voll. Bitte speichere den Lauf.',true);return;}
     if(!points.length){
       if(p[3]>45)return;
       // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
       run.data.beginn=new Date(p[0]*1000).toISOString();
       void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
     }
+    if(spielt(run)){
+      const s=E.genau(p)?E.schritt(points.findLast(E.genau),p,grenze(run)):null;
+      points.push(p);if(E.genau(p))moved(p);
+      if(!closing&&standZuLang(p[0])){void autoStop();return;}
+      if(s?.zaehlt)run.preview=(run.preview||0)+s.m;
+      run.instant=s?.zaehlt&&!s.luecke?s.dt*1000/s.m:null;run.moving=dauer(run,p[0]);
+    }else{
     const seg=E.segment(points.at(-1),p);points.push(p);moved(p);if(!closing&&stillSeit(p[0])>=STILL_S){void autoStop();return;}run.preview=(run.preview||0)+(seg?.m||0);
     run.moving=(run.moving||0)+(seg?.dt||0);run.instant=seg?seg.dt*1000/seg.m:null;
+    }
     const km=Math.floor(run.preview/1000);
-    if(km>lastFeedback){if(vibrate)navigator.vibrate?.(80);if(hear&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(km+' Kilometer'));lastFeedback=km;}
+    if(km>lastFeedback&&spielt(run)){ansage(km);lastFeedback=km;}
+    else if(km>lastFeedback){if(vibrate)navigator.vibrate?.(80);if(hear&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(km+' Kilometer'));lastFeedback=km;}
     signal='GPS ± '+Math.round(p[3])+' m';
     // pause() saves the drained native buffer in one snapshot, including the phase.
     if(closing)return;
@@ -281,6 +383,21 @@ const P696Tracker = (() => {
       notify();
     });notify();return persisted;
   }
+  // Kilometeransage: Stimme und Vibration. Die Store-App vibriert über @capacitor/haptics (iOS kennt navigator.vibrate nicht).
+  function vibrieren(){
+    try{
+      const h=bridge('Haptics');
+      if(h?.vibrate)void Promise.resolve(h.vibrate({duration:400})).catch(()=>{});
+      else navigator.vibrate?.([200,100,200]);
+    }catch(_){}
+  }
+  function sagen(text){
+    try{
+      if(!window.speechSynthesis)return;
+      const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';window.speechSynthesis.speak(u);
+    }catch(_){}
+  }
+  function ansage(km){if(vibrate)vibrieren();if(hear)sagen(km+' Kilometer');}
   async function start(d,settings={}) {
     if(checking||active)return;checking=true;
     try{
@@ -296,8 +413,19 @@ const P696Tracker = (() => {
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
-        run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;await save();
+        run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
+        // Für das Weiterlaufen nach Neuladen ohne Netz: der Stand der Runde und die Schalter liegen beim Lauf
+        if(d.spiel===true){
+          run.spiel=true;run.phase='recording';run.grenze=Number(settings.grenze)||4.8;run.opt={hear:!!settings.hear,vibrate:!!settings.vibrate,zeigen:!!settings.zeigen};
+          run.stand={id:d.id,spiel:true,darf:true,teilnahme:true,jugendschutz:false,pack:!!d.pack,mitglied_seit:d.mitglied_seit,start:d.start,ende:d.ende};
+          zurueckAm=0;
+        }
+        await save();
+      }else if(spielt(run)){
+        if(run.phase!=='recording')throw new Error('Dieser Lauf ist beendet. Speichere oder verwirf ihn zuerst.');
+        settings=run.opt||settings;if(run.data.punkte.length)zurueckAm=now/1000;
       }
+      takt=now/1000;
       if(!allowed()||run?.owner!==uid||!belongs(run,d.mitglied_seit))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
@@ -310,13 +438,16 @@ const P696Tracker = (() => {
       const native=useSystemGps?platform:community;
       function watchSignal(){
         clearTimeout(fixTimeout);fixTimeout=setTimeout(()=>{
-          if(gen===generation&&active){signal='Noch kein aktuelles GPS-Signal. Prüfe den Standortempfang im Freien.';notify();}
+          if(gen!==generation||!active)return;
+          signal='Noch kein aktuelles GPS-Signal. Prüfe den Standortempfang im Freien.';notify();
+          // Bleibt die Messung im Browser nach dem Entsperren stumm, neu anfordern
+          if(spielt(run)&&rewatch&&!document.hidden)rewatch();
         },30000);
       }
       watchSignal();
-      limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice);},Math.max(0,run.until-Date.now()));
+      limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice,true);},Math.max(0,run.until-Date.now()));
       // Nach einer Pause zählt die Standzeit neu.
-      if(run.bewegt)run.bewegt=Math.max(run.bewegt,Date.now()/1000);
+      if(run.bewegt&&!spielt(run))run.bewegt=Math.max(run.bewegt,Date.now()/1000);
       clearInterval(stillTimer);stillTimer=setInterval(()=>{if(gen===generation)stillPruefen();},30000);
       const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
@@ -371,12 +502,53 @@ const P696Tracker = (() => {
         rewatch=()=>{if(gen!==generation)return;navigator.geolocation.clearWatch(wid);beginWatch();watchSignal();};
         stopWatch=()=>navigator.geolocation.clearWatch(wid);
       }
-    }catch(error){if(run)await pause(gpsProblem(error));else unlock();throw error;}finally{checking=false;notify();}
+    }catch(error){if(run&&(!spielt(run)||run.phase==='recording'))await pause(gpsProblem(error));else if(!run)unlock();throw error;}finally{checking=false;notify();}
+  }
+  // Lauf offen, aber gerade ohne Messung (neu geladen, zurück in der App, Standort wieder frei): von selbst weiter aufnehmen
+  async function weiter(){
+    const r=run;
+    if(!spielt(r)||r.owner!==owner()||r.phase!=='recording'||active||checking||document.hidden)return false;
+    if(Date.now()>=recordingLimit(r)){await pause(limitNotice,true);return false;}
+    await start(r.stand,r.opt||{});return active;
+  }
+  // Nach dem Laden der App, auch ohne den Run Club zu öffnen
+  async function fortsetzen(){
+    const uid=owner();if(!uid)return false;
+    if(!run){
+      const offen=(await E.list(uid)).find(x=>x.owner===uid&&x.phase==='recording'&&spielt(x)&&x.stand);
+      if(!offen||run||uid!==owner())return false;
+      await recover(offen.c);
+    }
+    return weiter();
+  }
+  // „Ja, Lauf beenden“: noch einmal den Standort holen, dann steht das Ende fest. Gespeichert wird erst mit finish().
+  async function beenden(){
+    const r=run;if(!spielt(r)||r.owner!==owner()||r.phase!=='recording')return;
+    const tipp=Date.now();
+    if(active&&rewatch&&tipp/1000-(r.data.punkte.at(-1)?.[0]||0)>5){
+      const pos=await new Promise(ok=>{
+        const zu=setTimeout(()=>ok(null),9000);
+        try{navigator.geolocation.getCurrentPosition(x=>{clearTimeout(zu);ok(x);},()=>{clearTimeout(zu);ok(null);},{enableHighAccuracy:true,maximumAge:0,timeout:8000});}
+        catch(_){clearTimeout(zu);ok(null);}
+      });
+      if(run!==r||r.phase!=='recording')return;
+      if(pos)record(E.point(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp,r.part),true);
+    }
+    await pausing;await pause('Lauf beendet.',true);
+    if(run!==r||r.owner!==owner())return;
+    const letzt=r.data.punkte.at(-1)?.[0]||0;
+    if(r.data.punkte.length){
+      r.data.ende=new Date(Math.min(Math.max(tipp,Math.ceil(letzt*1000)),r.until||Infinity)).toISOString();
+      // Vergessen zu beenden: Wer seit 15 Minuten steht, bekommt die Standzeit nicht angerechnet
+      if(stillSeit(tipp/1000)>=STILL_S)kuerzen(r);
+      const b=bilanz(r);r.preview=b.m;r.moving=b.sec;
+    }
+    await save();notify();
   }
   async function finish(){
-    const r=run;if(!r||r.owner!==owner())return;await pause();if(run!==r||r.owner!==owner())return;
+    const r=run;if(!r||r.owner!==owner())return;await pause(undefined,true);if(run!==r||r.owner!==owner())return;
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
-    r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
+    if(!spielt(r)||!r.data.ende)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
     r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();return sync();
   }
   async function discard(){
@@ -430,16 +602,30 @@ const P696Tracker = (() => {
   }
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();}
   window.addEventListener('online',()=>{void sync().catch(()=>{});});
-  window.addEventListener('pagehide',()=>{if(run)void pause('Sitzung beendet.');});
+  window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
+  const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
+  window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
+    if(spielt(run)){
+      if(document.hidden){hiddenAt=Date.now();return;}
+      const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
+      if(!active){nochmal();return;}
+      if(rewatch&&weg>3000){
+        zurueckAm=takt=Date.now()/1000;rewatch();
+        if(weg>45000)signal='Weiter geht es. Die Strecke dazwischen zählt als gerade Linie, sobald dein Standort da ist.';
+        notify();
+      }
+      return;
+    }
+    if(!run&&!document.hidden)nochmal();
     if(!active)return;
     if(document.hidden){hiddenAt=Date.now();return;}
     const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,position,pause,finish,discard,sync,recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,wach:!!wake}:{run:null,active:false,signal:'',wach:false}};
+  return {start,weiter,fortsetzen,beenden,dauer,bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -676,6 +862,8 @@ const P696Club = (() => {
         select('merkmal','Bedingung',[['laeufe','Bestätigte Läufe'],['meter','Gesamtmeter'],['laengster','Längster Lauf in Metern'],['pack','Wolfpack-Läufe'],['indoor','Indoormeter'],['outdoor','Outdoormeter'],['wochen','Trainingswochen']])+
         field('schwelle','Ab welchem Wert?','number',3,'min="1" step="1" required')+select('stufe','Stufe',[['Bronze','Bronze'],['Silver','Silber'],['Gold','Gold'],['Secret','Geheim']])+
         field('xp','XP bei Erreichen','number',1,'min="0" max="100" step="1" required')+button('abzeichen','Abzeichen speichern')));
+      // Spielrunden: Abzeichen mit XP und die Laufbandtermine des alten Planers gibt es dort nicht (0.99.732)
+      if(d.spiel)return report;
       if(!s.pruefen?.length)return report+badges;
       return report+badges+section('Gemeinsame Laufbandtermine prüfen',s.pruefen.map(t=>group('<p><b>'+esc(t.ort)+'</b> · '+when(t.am)+' · '+Number(t.anzahl)+' Check-ins</p>'+
         field('grund','Woran konntest du den gemeinsamen Trainingsort bestätigen?','text','','minlength="3" maxlength="300" required')+button('ort_pruefen','Trainingsort bestätigen',t.id))).join(''));
