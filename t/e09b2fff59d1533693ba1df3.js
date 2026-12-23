@@ -170,12 +170,12 @@ function pzStandStart(root,K,firmen,heute){
 const pzPakete={p1896:'1896',premium:'Premium',club:'Club 496',supporter:'Supporter'};
 function pzStandKopf(K,D,h){
  const cells=Object.entries(pzPakete).map(([key,title])=>{
-  const k=K?.[key],ok=Number.isInteger(k?.max)&&k.max>=0&&Number.isInteger(k?.belegt)&&k.belegt>=0;
-  const offered=D?.belegung?.filter(b=>b.leistung===key&&b.status==='angeboten'&&b.von<=h&&(!b.bis||b.bis>=h)).reduce((n,b)=>n+(Number(b.menge)||1),0);
+  const k=K?.[key],ok=Number.isSafeInteger(k?.max)&&k.max>=0&&Number.isSafeInteger(k?.belegt)&&k.belegt>=0;
+  const offered=!Array.isArray(D?.belegung)?null:D.belegung.filter(b=>b.leistung===key&&b.status==='angeboten'&&b.von<=h&&(!b.bis||b.bis>=h)).reduce((n,b)=>n+(pzPlatzMenge(b.menge)??NaN),0);
   return `<div><b>${title}</b>${ok?`<strong>${k.belegt>k.max?k.belegt-k.max+' über Limit':(k.max-k.belegt)+' frei'}</strong>
    <progress aria-label="${title} belegt" max="${k.max||1}" value="${Math.min(k.belegt,k.max)}"></progress>
    <small>${k.belegt} von ${k.max} gebunden</small>`:'<small>Kontingent fehlt</small>'}
-   ${offered==null?'':`<small>${offered} angeboten</small>`}</div>`;
+   ${offered==null?'':!Number.isSafeInteger(offered)?'<small>Angebote · Menge prüfen</small>':`<small>${offered} angeboten</small>`}</div>`;
  }).join('');
  return `<h3>Partnerplätze</h3><div class="pzPlatz">${cells}</div><p>Heute · Gebunden inklusive Reservierungen und Anträgen. Angebote separat gezählt.</p>`;
 }
@@ -391,6 +391,13 @@ async function pzKampagne(root,d,S,h){
  const retry=(!z&&pledges.reason?.code!=='42501')||(!Array.isArray(plan.value)&&plan.reason?.code!=='42501')||(!Array.isArray(boards.value)&&boards.reason?.code!=='42501');
  root.replaceChildren();
  const data={...PE.d,bandenplan:poolOk?plan.value:null,ohneZusagen:!z,ohneModell:!poolOk||!z,zusagen:z?.zusagen.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value||[],kontakte:z?(SPO.K||[]):[],angebotsSaison:z?.saison,ziel:z?.saison};
+ // Missing capacity data is not an empty reservation list.
+ const capacityOk=Array.isArray(data.belegung)&&data.belegung.every(b=>b&&typeof b==='object'&&!Array.isArray(b));
+ if(!capacityOk){
+  data.belegung=[];
+  if(data.ziel&&data.leistungen?.some(l=>l.plaetze>0))missing.push('Platzbelegung');
+  data.ziel=null;
+ }
  pzZeitStart(root,data,S,h);
  if(missing.length){
   const status=document.createElement('div');
@@ -444,9 +451,11 @@ function pzZeitDaten(d,h,jahr=false){
   if(!v.positionen?.length)return null;
   const counts=new Map();
   for(const p of v.positionen){
-   const n=Number(p.menge??1);
-   if(!p.key||!Number.isSafeInteger(n)||n<1)return null;
-   counts.set(p.key,(counts.get(p.key)||0)+n);
+   const n=pzPlatzMenge(p?.menge);
+   if(typeof p?.key!=='string'||!p.key||n===null)return null;
+   const total=(counts.get(p.key)||0)+n;
+   if(!Number.isSafeInteger(total))return null;
+   counts.set(p.key,total);
   }
   return [...counts].sort(([a],[b])=>a.localeCompare(b));
  };
@@ -707,6 +716,12 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  }
  return [...pool.values()];
 }
+function pzPlatzMenge(value){
+ if(value===undefined)return 1;
+ if(typeof value!=='number'&&!(typeof value==='string'&&/^[1-9]\d*$/.test(value)))return null;
+ const n=Number(value);
+ return Number.isSafeInteger(n)&&n>0?n:null;
+}
 function pzZeitStart(root,d,S,h){
  if(!root)return;
  const data=pzZeitDaten(d,h);if(!data)return;
@@ -745,21 +760,33 @@ function pzZeitStart(root,d,S,h){
  const signed=rows[0].reduce((n,e)=>n+(e.signed?e.cents:0),0);
  const seats=Object.entries(pzPakete).map(([key,title])=>{
   const limit=d.leistungen?.find(l=>l.key===key)?.plaetze;
-  const [fixed,offered]=data.plaetze.map(list=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
-   const count=e.pakete.reduce((a,p)=>a+(p.key===key?Number(p.menge||1):0),0);
+  const uncertain=[false,false];
+  function quantity(value,index){
+   const n=pzPlatzMenge(value);
+   if(n!==null)return n;
+   uncertain[index]=true;
+   return 0;
+  }
+  const [fixed,offered]=data.plaetze.map((list,index)=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
+   const count=e.pakete.reduce((a,p)=>a+(p.key===key?quantity(p.menge,index):0),0);
    if(count)map.set(e.id,(map.get(e.id)||0)+count);
    return map;
   },new Map()));
   const reserved=new Map();
   for(const b of d.belegung||[]){
    if(!d.ziel||b.leistung!==key||!['reserviert','belegt'].includes(b.status)||b.von>(Number(d.ziel)+1)+'-06-30'||b.bis&&b.bis<d.ziel+'-07-01')continue;
-   reserved.set(b.sponsor,(reserved.get(b.sponsor)||0)+Number(b.menge||1));
+   reserved.set(b.sponsor,(reserved.get(b.sponsor)||0)+quantity(b.menge,0));
   }
   for(const [id,n] of reserved)fixed.set(id,Math.max(fixed.get(id)||0,n));
   const booked=[...fixed.values()].reduce((a,b)=>a+b,0);
   const extra=[...offered].reduce((a,[id,n])=>a+Math.max(0,n-(fixed.get(id)||0)),0);
   const capacity=Number(limit);
   if(!Number.isSafeInteger(capacity)||capacity<=0||!d.ziel)return '';
+  if(uncertain.some(Boolean)||!Number.isSafeInteger(booked+extra)){
+   const issue=uncertain[0]?'Reservierungen':uncertain[1]?'Angebote':'Platzanzahl';
+   return '<div><div class="pzKapazitaet"><b>'+title+'</b><span class="pzFrei pzUeber">Menge prüfen</span></div><strong>'+
+    (uncertain[0]||!Number.isSafeInteger(booked)?'Belegung unklar':booked+' von '+capacity+' reserviert')+'</strong><small>'+issue+' prüfen</small></div>';
+  }
   const free=capacity-booked;
   const label=free<0?(-free)+' überbucht':free===0?'Ausgebucht':free+' frei';
   const notice=free>=0&&extra>free?'<span class="pzEngpass">Bei Annahme aller Angebote: '+(extra-free)+' über Limit</span>':'';

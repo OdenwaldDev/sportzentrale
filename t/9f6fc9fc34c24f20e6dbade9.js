@@ -484,15 +484,34 @@ const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaf
   training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
 const n2E=s=>svEsc(s==null?'':String(s));
 function n2Key(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9_:.-]/g,'').slice(0,60); }
-function n2Ev(k,n){ if(!n2Erlaubt()||/^(r|f):.*(fitinn|health|fitness|schlaf|gewicht|verletzung|krank|anamnese|ernaehrung|tagebuch)/i.test(k))return; k=n2Key(k); if(!/^[a-z]:./.test(k))return; N2.e[k]=(N2.e[k]||0)+(n||1); }
-function n2Seite(){ try{ const t=svCurTab(); if(t==='home'&&document.getElementById('panel-home')?.dataset.bereich==='orga')return 'orga';return n2Key(typeof sv4Sub==='function'?sv4Sub(t):t)||'home'; }catch(e){ return 'home'; } }
+// Keep medical subviews out of every event channel, including view time and click grids.
+function n2Privat(key){
+ return /fit[_.:-]*inn|health|gesundheit|fitness|schlaf|sleep|gewicht|weight|verletz|injur|krank|anamnese|diagnos|ernae?hrung|tagebuch|sp[_.:-]*o[_.:-]*2|sauerstoff|herz[_.:-]*frequenz|heart[_.:-]*rate|ruhe[_.:-]*puls|live[_.:-]*puls|blutdruck|blood[_.:-]*pressure|glucose|glukose|blutzucker|nutrition|kalorien|atemfrequenz|respiratory[_.:-]*rate|(?:^|[:_.-])(?:puls|hrv|oxygen|bpm)(?:$|[:_.-])/.test(n2Key(key));
+}
+function n2Ev(k,n){
+ if(!n2Erlaubt()||n2Privat(k))return;
+ k=n2Key(k); if(!/^[a-z]:./.test(k))return;
+ N2.e[k]=(N2.e[k]||0)+(n||1);
+}
+function n2AktuelleSeite(){
+ const t=svCurTab();
+ if(t==='home'&&document.getElementById('panel-home')?.dataset.bereich==='orga')return 'orga';
+ return n2Key(typeof sv4Sub==='function'?sv4Sub(t):t)||'home';
+}
+function n2Seite(){
+ try{
+  const key=n2AktuelleSeite();
+  if(n2Privat(key))return key.startsWith('training:')?'training':null;
+  return key;
+ }catch(e){return null}
+}
 function n2Bereich(seite){ return N2_BEREICH[String(seite||'').split(':')[0]]||'Sonstiges'; }
 function n2Erlaubt(){
- return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
+ return !N2.aus&&!N2.pruefung&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
  for(const packet of Object.values(N2.versand||{}))packet.stop?.();
- N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.pruefung=null;N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;N2.vorHub=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},viewPending:false,schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
@@ -505,20 +524,27 @@ let n2Sicht=new WeakMap();
 function n2ImVordergrund(){
  return !document.hidden&&document.hasFocus?.()!==false;
 }
+function n2HubOffen(){return document.getElementById?.('fwHub')?.id==='fwHub'}
 function n2Banner(){
  if(!n2Erlaubt())return;
+ const paused=!n2ImVordergrund()||n2HubOffen();
  for(const el of document.querySelectorAll('#panel-home>.hz-k[data-hz] button')){
   const id=el.closest('.hz-k').dataset.hz;
   if(!Object.hasOwn(N2_BANNER,id))continue;
+  if(paused){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
   const r=el.parentElement.getBoundingClientRect();
-  if(!n2ImVordergrund()){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
   const shown=el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
    Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height*.5&&
    el.parentElement.contains(document.elementFromPoint(r.left+r.width/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2));
   if(!shown){n2Sicht.delete(el);continue}
+  const now=performance.now();
   let state=n2Sicht.get(el);
-  if(!state||state.epoch!==N2.epoch){state={epoch:N2.epoch,start:performance.now()};n2Sicht.set(el,state)}
-  if(!state.seen&&performance.now()-state.start>=900){state.seen=true;n2Ev('u:'+id+':sicht')}
+  // Three missed 500 ms checks break an unconfirmed impression.
+  if(!state||state.epoch!==N2.epoch||(!state.seen&&now-state.last>1500)){
+   state={epoch:N2.epoch,start:now};n2Sicht.set(el,state)
+  }
+  state.last=now;
+  if(!state.seen&&now-state.start>=900){state.seen=true;n2Ev('u:'+id+':sicht')}
  }
 }
 const n2Folge=new WeakMap();

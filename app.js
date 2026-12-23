@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.734', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.736', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5654,7 +5654,7 @@ async function svUseFlush(){
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
 function svUseView(tab){
-  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return;
+  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab)||n2Privat(tab))return;
   SVUS.viewPending=!n2ImVordergrund();
   if(SVUS.viewPending)return;
   SVUS.views[tab]=(SVUS.views[tab]||0)+1;
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.736',v:'0.99.736',datum:'2026-12-23',titel:'Privatsphäre, Partner und Teamtermine',kurz:'Mehr Schutz für kleine Gruppen und klarere Angaben zu Partnerplätzen.',punkte:[{t:'Die freiwillige Nutzungsstatistik lässt medizinische Unterseiten außen vor und blendet kleine Gruppen im Monatsbericht aus.'},{t:'Bei Angeboten und Reservierungen ist jetzt erkennbar, wenn die Anzahl der Plätze noch fehlt.'},{t:'Wer in beiden Teams spielt, bekommt beim Anlegen eines gemeinsamen Termins nur einen Hinweis und kann für beide Teams antworten.'}]},
   {id:'0.99.734',v:'0.99.734',datum:'2026-12-23',titel:'696 Run Club · Winterrunde',kurz:'Neue Packs, klare Regeln und eine Laufaufzeichnung, die nach einem Neustart weiterläuft.',punkte:[{r:'team',t:'Vor dem Start wählst du Kilometeransagen und Sichtbarkeit. Die Zeit läuft bis zum Ende durch. GPS-Lücken werden als Luftlinie geschätzt.'},{r:'team',t:'Unterwegs siehst du die nächste Pack-Stufe. Fehler kannst du im Ziel melden.'},{r:'team',t:'Vorfreude-Packs im Weihnachtslook, Tagespacks und Silber zu Silvester und Neujahr. Fotos und Texte teilst du im Teamfeed.'}]},
   {id:'0.99.733',v:'0.99.733',datum:'2026-12-23',titel:'Lifestyle-Kollektion: in drei Schritten dabei',kurz:'Eine eigene Seite führt zu 11teamsports, verbindet mit dem SV/BSC und bringt dich zur Kollektion.',punkte:[{t:'Unter /lifestyle meldest du dich bei 11teamsports an und trittst mit dem Vereinslink oder dem Clubcode dem SV/BSC bei.'},{t:'Danach geht es direkt zur Lifestyle-Kollektion. Wer schon verbunden ist, springt sofort dorthin.'},{r:'leitung',t:'Link und Code kommen aus Nutzer & Rollen, Spielerstart. Wer sie dort ändert, ändert auch die Seite.'}]},
   {id:'0.99.730',v:'0.99.730',datum:'2026-12-23',titel:'Run Club · Doppelpass, Angriffe und Endstand',kurz:'Alle Sonderkarten lassen sich jetzt ausspielen. Nach der letzten Woche zeigt die App den Endstand mit Ehrungen.',punkte:[{r:'team',t:'Doppelpass: Vor dem Lauf aktivieren. Beim nächsten gemeinsamen Lauf ziehen du und ein Mitläufer ein zweites Pack.'},{r:'team',t:'Angriffe: Blutgrätsche, Abwerbung, Rote Karte und Abstauber spielst du auf der Seite „Karten“ gegen jemanden, der in der Gold-Tabelle über dir steht. Danach ist das Ziel 48 Stunden geschützt.'},{r:'team',t:'„Wieder fit“ gilt ab dem nächsten Tag. Willst du morgen laufen, melde dich heute fit.'},{r:'team',t:'Ein Schienbeinschoner wehrt den nächsten Angriff auf dich von selbst ab. Hat dich jemand angegriffen, siehst du es beim nächsten Öffnen.'},{r:'team',t:'Endstand: Sieger, Podest, deine vier Wochen und vier Ehrungen. Die Spielleitung prüft bis zum 25. Januar, 12:00 Uhr, dann steht alles fest.'}]},
@@ -25618,15 +25619,34 @@ const N2_BEREICH={kalender:'Kalender',abwesend:'Abwesenheit',meinteam:'Mannschaf
   training:'Mannschaft',kabine:'Mannschaft',kasse:'Kasse',gegner:'Spieltag',totw:'Spieltag',play:'Wissen',model:'Wissen',verein:'Verein',admin:'Verwaltung',pruefung:'Verwaltung',nutzung:'Verwaltung',lernen:'Lernen'};
 const n2E=s=>svEsc(s==null?'':String(s));
 function n2Key(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9_:.-]/g,'').slice(0,60); }
-function n2Ev(k,n){ if(!n2Erlaubt()||/^(r|f):.*(fitinn|health|fitness|schlaf|gewicht|verletzung|krank|anamnese|ernaehrung|tagebuch)/i.test(k))return; k=n2Key(k); if(!/^[a-z]:./.test(k))return; N2.e[k]=(N2.e[k]||0)+(n||1); }
-function n2Seite(){ try{ const t=svCurTab(); if(t==='home'&&document.getElementById('panel-home')?.dataset.bereich==='orga')return 'orga';return n2Key(typeof sv4Sub==='function'?sv4Sub(t):t)||'home'; }catch(e){ return 'home'; } }
+// Keep medical subviews out of every event channel, including view time and click grids.
+function n2Privat(key){
+ return /fit[_.:-]*inn|health|gesundheit|fitness|schlaf|sleep|gewicht|weight|verletz|injur|krank|anamnese|diagnos|ernae?hrung|tagebuch|sp[_.:-]*o[_.:-]*2|sauerstoff|herz[_.:-]*frequenz|heart[_.:-]*rate|ruhe[_.:-]*puls|live[_.:-]*puls|blutdruck|blood[_.:-]*pressure|glucose|glukose|blutzucker|nutrition|kalorien|atemfrequenz|respiratory[_.:-]*rate|(?:^|[:_.-])(?:puls|hrv|oxygen|bpm)(?:$|[:_.-])/.test(n2Key(key));
+}
+function n2Ev(k,n){
+ if(!n2Erlaubt()||n2Privat(k))return;
+ k=n2Key(k); if(!/^[a-z]:./.test(k))return;
+ N2.e[k]=(N2.e[k]||0)+(n||1);
+}
+function n2AktuelleSeite(){
+ const t=svCurTab();
+ if(t==='home'&&document.getElementById('panel-home')?.dataset.bereich==='orga')return 'orga';
+ return n2Key(typeof sv4Sub==='function'?sv4Sub(t):t)||'home';
+}
+function n2Seite(){
+ try{
+  const key=n2AktuelleSeite();
+  if(n2Privat(key))return key.startsWith('training:')?'training':null;
+  return key;
+ }catch(e){return null}
+}
 function n2Bereich(seite){ return N2_BEREICH[String(seite||'').split(':')[0]]||'Sonstiges'; }
 function n2Erlaubt(){
- return !N2.aus&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
+ return !N2.aus&&!N2.pruefung&&!!N2.uid&&N2.uid===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
 }
 function n2Modus(an,uid){
  for(const packet of Object.values(N2.versand||{}))packet.stop?.();
- N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.pruefung=null;N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;N2.vorHub=null;
  N2.t0=Date.now();N2.aktivBis=0;
  Object.assign(SVUS,{secs:0,last:N2.t0,views:{},viewPending:false,schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
@@ -25639,20 +25659,27 @@ let n2Sicht=new WeakMap();
 function n2ImVordergrund(){
  return !document.hidden&&document.hasFocus?.()!==false;
 }
+function n2HubOffen(){return document.getElementById?.('fwHub')?.id==='fwHub'}
 function n2Banner(){
  if(!n2Erlaubt())return;
+ const paused=!n2ImVordergrund()||n2HubOffen();
  for(const el of document.querySelectorAll('#panel-home>.hz-k[data-hz] button')){
   const id=el.closest('.hz-k').dataset.hz;
   if(!Object.hasOwn(N2_BANNER,id))continue;
+  if(paused){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
   const r=el.parentElement.getBoundingClientRect();
-  if(!n2ImVordergrund()){if(!n2Sicht.get(el)?.seen)n2Sicht.delete(el);continue}
   const shown=el.closest('[data-bereich=orga]')&&r.height>0&&r.width>0&&
    Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height*.5&&
    el.parentElement.contains(document.elementFromPoint(r.left+r.width/2,(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2));
   if(!shown){n2Sicht.delete(el);continue}
+  const now=performance.now();
   let state=n2Sicht.get(el);
-  if(!state||state.epoch!==N2.epoch){state={epoch:N2.epoch,start:performance.now()};n2Sicht.set(el,state)}
-  if(!state.seen&&performance.now()-state.start>=900){state.seen=true;n2Ev('u:'+id+':sicht')}
+  // Three missed 500 ms checks break an unconfirmed impression.
+  if(!state||state.epoch!==N2.epoch||(!state.seen&&now-state.last>1500)){
+   state={epoch:N2.epoch,start:now};n2Sicht.set(el,state)
+  }
+  state.last=now;
+  if(!state.seen&&now-state.start>=900){state.seen=true;n2Ev('u:'+id+':sicht')}
  }
 }
 const n2Folge=new WeakMap();
@@ -25742,11 +25769,14 @@ for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEven
 function n2Wechsel(){
  n2Zeit();
  if(!n2Erlaubt()||!n2ImVordergrund())return;
- const s=n2Seite();
+ const s=n2HubOffen()?null:n2Seite();
  if(s===N2.cur)return;
  // Auch Unterbrechungen zwischen zwei Sichtprüfungen trennen.
  if(N2.cur==='orga')n2Sicht=new WeakMap();
- N2.cur=s;n2Ev('v:'+s);
+ if(!s){N2.vorHub=N2.cur;N2.cur=null;return}
+ const wiederSichtbar=N2.vorHub===s;
+ N2.vorHub=null;N2.cur=s;
+ if(!wiederSichtbar)n2Ev('v:'+s);
 }
 // Grenzen von nutzung_melden. Restwerte bleiben nur im Speicher dieser Einwilligung.
 function n2Paket(quelle,anzahl,maximum){
@@ -25782,10 +25812,17 @@ async function n2Versand(art,inhalt){
  }catch{}finally{
   if(timer!==undefined)clearTimeout(timer);
   packet.stop=null;packet.busy=false;
+  if(packet.netzRetry&&queue===N2.versand&&queue[art]===packet){
+   packet.netzRetry=false;
+   if(n2Erlaubt()&&packet.konto_id===SVU.id&&n2ImVordergrund()&&!n2Widerruf(SVU.id)){
+    packet.netzWiederholt=true;
+    void n2Versand(art);
+   }
+  }
  }
 }
 async function n2Melden(){
-  const epoch=N2.epoch;n2Zeit(); if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
+  const epoch=N2.epoch;n2Zeit(); if(N2.pruefung)return; if(!n2Erlaubt()){ N2.e={}; N2.s={}; N2.h={}; return; }
   if(N2.versand?.bereich)return n2Versand("bereich");
   const e=n2Paket(N2.e,80,500),s=n2Paket(N2.s,40,3600);
   // ASCII-Schlüssel. Auch Leerzeichen der jsonb-Textdarstellung berücksichtigen.
@@ -25835,7 +25872,7 @@ async function n2Speichern(uid,an){
     if(uid!==SVU?.id||epoch!==N2.epoch||SVU.jugend_spieler||window.__svbcOut)return;
     if(error||data!==an)throw Error();
     if(!an)n2Widerruf(uid,false);
-    N2.sperre=an?null:uid;n2Modus(an,uid);
+    N2.geprueft=Date.now();N2.sperre=an?null:uid;n2Modus(an,uid);
     if(N2.me)N2.me.nutzung_aus=!an;
     n2Wechsel();
     return true;
@@ -25872,7 +25909,7 @@ function n2Meine(force){
       const {data,error}=result;
       if(!aktuell())return {};
       if(error||!data)throw Error();
-      N2.me=data;
+      N2.geprueft=Date.now();N2.me=data;
       if(force&&!N2.schreibt&&!n2Widerruf(uid)&&N2.sperre===uid)N2.sperre=null;
       const an=data.statistik_v1===true&&data.nutzung_aus===false&&!SVU.jugend_spieler&&N2.sperre!==uid&&!n2Widerruf(uid);
       if(an!==(!N2.aus))n2Modus(an,uid);
@@ -25897,9 +25934,10 @@ if(typeof trRender==='function'){ const _tr51=trRender; trRender=function(){ con
 { const _om51=openModal; openModal=function(){ n2Ev('a:profil'); return _om51.apply(this,arguments); }; }
 document.addEventListener('click',e=>{
   if(!n2Erlaubt())return; try{
-    if(!e.isTrusted||!e.detail||!e.target.closest('#panel-home[data-bereich=orga] .hz-k button,nav button,button[data-bereich=orga],button[data-bereich=gesundheit]')||e.target.closest('input,textarea,select,[contenteditable],dialog,#overlay,#fwHub,.hz-form,#n2heat')||document.querySelector('#panel-home.active[data-bereich=gesundheit]'))return;
+    if(!e.isTrusted||!e.detail||n2HubOffen()||n2Privat(n2AktuelleSeite())||!e.target.closest('#panel-home[data-bereich=orga] .hz-k button,nav button,button[data-bereich=orga],button[data-bereich=gesundheit]')||e.target.closest('input,textarea,select,[contenteditable],dialog,#overlay,#fwHub,.hz-form,#n2heat')||document.querySelector('#panel-home.active[data-bereich=gesundheit]'))return;
     const ov=document.getElementById('overlay'), fenster=ov&&ov.classList.contains('open');
     const seite=fenster?'fenster':svCurTab()==='home'?'home':n2Seite(), ger=innerWidth<=820?'handy':'gross';
+    if(!seite)return;
     const gx=Math.max(0,Math.min(19,Math.floor(e.clientX/innerWidth*20)));
     const H=fenster?innerHeight:Math.max(document.documentElement.scrollHeight,innerHeight), y=fenster?e.clientY:e.clientY+scrollY;
     const gy=Math.max(0,Math.min(59,Math.floor(y/H*60)));
@@ -25918,20 +25956,51 @@ function n2Start(){
   const home=document.getElementById('panel-home');
   if(home)new MutationObserver(()=>{if(n2Erlaubt()&&!document.hidden&&svCurTab()==='home')n2Wechsel()})
     .observe(home,{attributes:true,attributeFilter:['data-bereich']});
+  // The training dialog covers the previous page. Never attribute its time to that page.
+  if(document.body)new MutationObserver(records=>{
+    for(const record of records)for(const nodes of [record.addedNodes,record.removedNodes]){
+      for(const node of nodes)if(node.id==='fwHub'){n2Wechsel();return}
+    }
+  }).observe(document.body,{childList:true});
+  // Check consent on other devices without polling hidden tabs or starting a second request.
+  const nachsehen=()=>{
+    if(!n2Erlaubt()||!n2ImVordergrund()||N2.schreibt||N2.sperre===N2.uid||
+       N2.pruefung||N2.geprueft==null)return;
+    const alter=Date.now()-N2.geprueft;
+    if(alter>=0&&alter<300000)return;
+    n2Zeit();svUseTick();
+    const request=n2Meine(true);
+    N2.pruefung=request;
+    Promise.resolve(request).finally(()=>{
+      if(N2.pruefung!==request)return;
+      // Wartezeit in beiden Uhren auslassen, bevor die Erfassung wieder beginnt.
+      n2Zeit();svUseTick();
+      N2.pruefung=null;
+      if(n2Erlaubt()){n2Wechsel();netzNachholen()}
+    });
+  };
   const weiter=()=>{
     if(document.hidden||!SVU?.id||window.__svbcOut)return;
     if(!N2.meP||N2.requestUid!==SVU.id)n2Meine();
+    else nachsehen();
     n2Wechsel();
   };
   N2.timer=setInterval(()=>{weiter();n2Melden()},60000);
   const pause=()=>{n2Banner();svUseTick();n2Melden();N2.aktivBis=0};
   const netzNachholen=()=>{
-    if(!N2.netzOffen||!n2ImVordergrund())return;
+    if(N2.pruefung||!N2.netzOffen||!n2ImVordergrund())return;
     N2.netzOffen=false;
     if(!n2Erlaubt()||n2Widerruf(SVU.id))return;
-    for(const art of ['zeit','bereich'])if(N2.versand?.[art])void n2Versand(art);
+    for(const art of ['zeit','bereich']){
+     const packet=N2.versand?.[art];
+     if(!packet)continue;
+     if(packet.busy){
+      if(!packet.netzWiederholt)packet.netzRetry=true;
+     }else void n2Versand(art);
+    }
   };
   window.addEventListener('focus',()=>{
+    nachsehen();
     if(n2Erlaubt()&&n2ImVordergrund())n2Wechsel();
     netzNachholen();
   });
@@ -25948,6 +26017,11 @@ function n2Start(){
   window.addEventListener('pagehide',pause);
   window.addEventListener('storage',e=>{
     const uid=SVU?.id;
+    if(uid&&(e.key===null||e.key==='sv_orga_prio_1:'+uid)){
+      // A newer change may already be stored when this event reaches a background tab.
+      queueMicrotask(()=>document.querySelector?.('#modal .n2-orga')?.syncLocal?.());
+      return;
+    }
     if(!uid||e.key!=='svbc-statistik-aus:'+uid)return;
     if(e.newValue==='1'){
       n2Offen.add(uid);N2.sperre=uid;n2Modus(false,uid);
@@ -25955,7 +26029,7 @@ function n2Start(){
     N2.schalter?.();
   });
   window.addEventListener('online',()=>{
-    N2.netzOffen=n2Erlaubt()&&!!(N2.versand?.zeit||N2.versand?.bereich);
+    N2.netzOffen=(!!N2.pruefung||n2Erlaubt())&&!!(N2.versand?.zeit||N2.versand?.bereich);
     fortsetzen();
   });
   setTimeout(()=>{ try{ SVB.sb.rpc('nutzung_aufraeumen_anstossen'); }catch(e){} },30000);
@@ -25978,6 +26052,7 @@ if(typeof i1Aktion==='function'){ const _a=i1Aktion; i1Aktion=function(k){ try{ 
     const retry=document.createElement('button');
     retry.type='button';retry.className='btn ghost';retry.hidden=true;retry.textContent='Ausschalten erneut speichern';d.appendChild(retry);
     const status=document.createElement('p');status.setAttribute('role','status');d.appendChild(status);
+    sec.querySelector('.n2-orga')?.remove();
     const passt=()=>konto&&konto===SVU?.id&&!SVU.jugend_spieler&&!window.__svbcOut;
     if(passt()){
       const key='sv_orga_prio_1:'+konto;
@@ -25986,8 +26061,14 @@ if(typeof i1Aktion==='function'){ const _a=i1Aktion; i1Aktion=function(k){ try{ 
       lokal.innerHTML='<label class="jutog"><input type="checkbox" aria-describedby="n2-orga-info"> Häufig genutzte Bereiche zuerst</label><p class="note small" id="n2-orga-info">Nur auf diesem Gerät. Ab fünf Aufrufen in sieben Tagen rückt ein Orga-Bereich nach vorn. Ausschalten löscht die lokalen Zähler.</p><span class="note small" role="status"></span>';
       sec.append(lokal);
       const feld=lokal.querySelector('input'),info=lokal.querySelector('span');
-      try{feld.checked=localStorage.getItem(key)!=='off'}
-      catch{feld.disabled=true;info.textContent='Gerätespeicher nicht verfügbar.'}
+      lokal.syncLocal=()=>{
+        if(!passt()||!feld.isConnected){feld.disabled=true;return}
+        try{
+          feld.checked=localStorage.getItem(key)!=='off';
+          feld.disabled=false;info.textContent='';
+        }catch{feld.disabled=true;info.textContent='Gerätespeicher nicht verfügbar.'}
+      };
+      lokal.syncLocal();
       feld.onchange=()=>{
         if(!passt()||!feld.isConnected){feld.disabled=true;return}
         try{
@@ -26162,18 +26243,33 @@ function n2Hinweise(u){ const o={zeigen:0,ja:0,spaeter:0}; Object.entries(u.ev||
 function n2Monatskarte(d){
  if(!d?.aktuell?.verfuegbar)return '<p class="note">Monatsauswertung momentan nicht verfügbar.</p>';
  function month(m){
-  const n=x=>Math.max(0,Number(x)||0),date=s=>n2E(String(s).split('-').reverse().join('.'));
-  const pct=m.moeglich?(100*m.dabei/m.moeglich).toLocaleString('de-DE',{maximumFractionDigits:1}):0;
+  const n=x=>Math.max(0,Number(x)||0),date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?n2E(s.split('-').reverse().join('.')):'–';
+  // Berlin calendar dates arrive as ISO strings. Never convert them to the viewer's time zone.
+  const start=/^(\d{4})-(0[1-9]|1[0-2])-01$/.exec(m.ab);
+  const komplett=m.laufend===false&&start&&
+   new Date(Date.UTC(+start[1],+start[2],0)).toISOString().slice(0,10)===m.bis;
+  // Older database versions may still send exact counts for small subgroups.
+  const gruppe=x=>Number.isSafeInteger(x)&&x>=5;
+  const sichtbar=(...zahlen)=>gruppe(zahlen[0])&&zahlen.every((x,i)=>{
+   if(!Number.isSafeInteger(x)||x<0)return false;
+   const teil=x-(zahlen[i+1]??0);
+   return teil===0||gruppe(teil);
+  });
+  const quote=m.belastbar===true&&Number.isSafeInteger(m.ganz)&&gruppe(m.aktiv)&&m.aktiv<=m.dabei&&m.ganz<=m.dabei&&m.dabei<=m.moeglich&&
+   sichtbar(m.moeglich,m.dabei,Math.max(m.aktiv,m.ganz),Math.min(m.aktiv,m.ganz));
+  const pct=quote?(100*m.dabei/m.moeglich).toLocaleString('de-DE',{maximumFractionDigits:1}):0;
   let html='<div class="n2-monat"><small>'+date(m.ab)+' bis '+date(m.bis)+'</small>'+
-   '<h3>Freiwillige Teilnahme</h3><div class="n2-quote"><b>'+n(m.dabei)+' von '+n(m.moeglich)+'</b><span>'+(m.moeglich?pct+' %':'')+'</span></div>'+
+   '<h3>Freiwillige Teilnahme</h3>'+(quote?'<div class="n2-quote"><b>'+n(m.dabei)+' von '+n(m.moeglich)+'</b><span>'+(m.moeglich?pct+' %':'')+'</span></div>'+
    '<progress aria-label="Messabdeckung" max="'+Math.max(1,n(m.moeglich))+'" value="'+n(m.dabei)+'"></progress>'+
-   '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>';
-  if(!m.belastbar)return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
-  html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[n(m.wieder),'An mehreren Tagen'],[n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
-  if(m.orga?.length){
+   '<p>Aktuelle Konten ohne Admins und Jugend. Seit dem ersten Berichtstag dabei sind '+n(m.ganz)+' Konten.</p>':
+   '<p>Teilnahmequote zum Schutz kleiner Gruppen ausgeblendet.</p>');
+  if(!m.belastbar||!gruppe(m.aktiv))return html+'<p class="n2-deutung">Weniger als fünf aktive Teilnehmende. Welche Funktionen beliebt sind, lässt sich daraus noch nicht ableiten.</p></div>';
+  html+='<div class="n2-monatswerte">'+[[n(m.aktiv),'Aktive Konten'],[sichtbar(m.aktiv,m.wieder,m.dreimal)?m.wieder:'–','An mehreren Tagen'],[m.pro_tag==null?'–':n(m.pro_tag).toLocaleString('de-DE'),'Ø pro Kalendertag'],[m.median_sek==null?'–':n2Min(m.median_sek),'Median je aktivem Tag']].map(([v,t])=>'<div><b>'+v+'</b>'+t+'</div>').join('')+'</div>';
+  const orga=(m.orga||[]).filter(r=>gruppe(r.konten));
+  if(orga.length){
    html+='<details class="n2-orga-monat"><summary>Wie wird Orga genutzt?</summary><p>Absolute Zahlen ab fünf Konten je Aktion. Die sichtbaren Banner hängen von der Rolle ab. Ein Termin kann schon im Banner alle Fragen beantworten. Ein fehlender Folgeklick ist kein sicherer Abbruch.</p>';
    for(const [id,title] of Object.entries(N2_BANNER)){
-    const steps=m.orga.filter(r=>r.banner===id);
+    const steps=orga.filter(r=>r.banner===id);
     if(!steps.length)continue;
     html+='<h4>'+title+'</h4>';
     for(const [key,text] of [['sicht','Im Blickfeld'],['tipp','Angetippt'],['offen','Geöffnet'],['weiter','Erste Aktion danach']]){
@@ -26185,23 +26281,43 @@ function n2Monatskarte(d){
    }
    html+='</details>';
   }
-  const labels={history:'Über Menü oder Profil geöffnet',show:'Fenster angezeigt',close:'Geschlossen',more:'Alle Änderungen',detail:'Details aufgeklappt',try:'Ausprobieren angetippt'};
-  if(m.updates?.length)html+='<details><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Die Zahlen zeigen keine Lesequote.</p>'+
-    m.updates.map(u=>'<div class="n2-reichweite"><b>'+n2E(u.version)+' · '+n2E(labels[u.aktion]||'Aktion')+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>').join('')+'</details>';
-  const rows=m.bereiche||[];
+  const labels={show:'Hinweis angezeigt',more:'Alle Änderungen geöffnet',detail:'Details aufgeklappt',try:'Ausprobieren angetippt',close:'Hinweis geschlossen',history:'Verlauf über Menü oder Profil geöffnet'};
+  const releases=new Map();
+  for(const u of m.updates||[]){
+   if(!gruppe(u.konten)||!/^0\.99\.\d{1,6}$/.test(u.version)||!Object.hasOwn(labels,u.aktion))continue;
+   if(!releases.has(u.version))releases.set(u.version,new Map());
+   releases.get(u.version).set(u.aktion,u);
+  }
+  if(releases.size){
+   html+='<details class="n2-updates"><summary>Was ist neu? · Nutzung</summary><p>Ab fünf Konten je Aktion. Ein Konto kann mehrfach vorkommen. Ein Klick zeigt weder, ob jemand den Text gelesen hat, noch ob die Aufgabe gelungen ist.</p>';
+   for(const version of [...releases.keys()].sort((a,b)=>Number(b.slice(5))-Number(a.slice(5)))){
+    const actions=releases.get(version);
+    html+='<details><summary>Version '+n2E(version)+'</summary>';
+    for(const [key,label] of Object.entries(labels)){
+     const u=actions.get(key);
+     if(!u)continue;
+     html+='<div class="n2-reichweite"><b>'+label+'</b><span>'+n(u.konten)+' Konten</span><small>'+n(u.ereignisse)+' Mal</small></div>';
+    }
+    html+='</details>';
+   }
+   html+='</details>';
+  }
+  const rows=(m.bereiche||[]).filter(r=>gruppe(r.reichweite));
   html+='<h4>Erreichte Konten</h4><p>Die Zugriffsrechte unterscheiden sich je nach Rolle. Wie viele Konten Zugang hatten, ist für den Zeitraum unbekannt.</p>';
   if(!rows.length)html+='<p>Kein Bereich erreicht die Anzeigegrenze von fünf Konten.</p>';
   html+=rows.map(r=>{
    const aufrufe=n(r.aufrufe),sek=n(r.sek);
    const werte=[aufrufe?aufrufe+(aufrufe===1?' Aufruf':' Aufrufe'):'Keine Aufrufe erfasst',
-    sek?n2Min(sek)+' gesamt':'Keine aktive Zeit erfasst',n(r.wieder)+' wiedergekehrt'];
+    sek?n2Min(sek)+' gesamt':'Keine aktive Zeit erfasst',sichtbar(r.reichweite,r.wieder)?r.wieder+' wiedergekehrt':'Wiederkehr ausgeblendet'];
    return '<div class="n2-reichweite"><b>'+n2E(r.titel)+'</b><span>'+n(r.reichweite)+' Konten</span><small>'+werte.join(' · ')+'</small></div>';
   }).join('');
   const top=rows.find(r=>r.titel!=='Start'&&r.titel!=='Weitere Bereiche');
   const luecke=rows.some(r=>!n(r.aufrufe)||!n(r.sek));
   const basisHinweis=luecke?'<p>Kurze Aufrufe können ohne messbare Zeit bleiben. Aufrufe und aktive Zeit getrennt betrachten.</p>':'';
   const hint=
-   2*n(m.dabei)<n(m.moeglich)?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':
+   quote&&2*n(m.dabei)<n(m.moeglich)?'Weniger als die Hälfte nimmt teil. Vor einer Änderung auch die übrigen Rollen nach ihrem Bedarf fragen.':
+   !quote?'Die Zahlen gelten nur für die teilnehmenden Konten. Vor einer Änderung die betroffenen Rollen fragen.':
+   !komplett?'Zwischenstand. Für einen Vergleich zwei vollständige Monate abwarten.':
    luecke?'Vor einem Vergleich die Abdeckung prüfen.':top?'Prüfidee für „'+n2E(top.titel)+'“ · Schaffen neue und erfahrene Mitglieder die häufigste Aufgabe ohne Hilfe?':'Für einen Bereich braucht es mindestens fünf Konten. Noch keine Rangfolge ableiten.';
   return html+basisHinweis+'<p class="n2-deutung">'+hint+'</p><p>Bereiche unter fünf Konten bleiben verborgen. Kurze Besuche können eine schnell erledigte Aufgabe bedeuten.</p></div>';
  }
@@ -43986,8 +44102,6 @@ function hzMeineRollen(home,hello,junior){
    if(!user||user!==SVU?.id||window.__svbcOut||!home.isConnected)return;
    if(e.key!==null&&e.key!=='sv_orga_prio_1:'+user)return;
    if(e.key!==null&&e.newValue!=='off'&&e.newValue!==null&&e.oldValue!=='off')return;
-   const box=document.querySelector('#modal .n2-orga input');
-   if(box&&!box.disabled)box.checked=e.newValue!=='off';
    if(typeof hzOrdnen==='function')hzOrdnen();
   });
   home.addEventListener('click',e=>{
@@ -60684,6 +60798,18 @@ PLIB.rechnungPdf=function(jsPDF,R,vd,V){
    - Vereinsdaten: Bank, Steuer und Vertragsangaben (seit 0.72 die einzige Stelle dafür)
    ===================================================================== */
 const PE={d:null,v:'heute',t:0,laedt:null,err:null};
+// Auch direkte Leser im Dashboard dürfen keine Daten eines früheren Kontos sehen.
+{
+ let cache=null;
+ Object.defineProperty(PE,'d',{
+  enumerable:true,
+  get(){
+   if(cache&&(window.__svbcOut||!SVU?.id||cache.ich!==SVU.id))cache=null;
+   return cache;
+  },
+  set(data){cache=data||null}
+ });
+}
 const peE=s=>svEsc(s==null?'':String(s));
 const peEur=(n,d)=>PLIB.eur(n,d);
 const peDat=d=>{ if(!d)return ''; try{ return new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}); }catch(e){ return d; } };
@@ -60697,10 +60823,27 @@ const PE_VST={offen:'offen',verlaengert:'verlängert',ueberlegt:'überlegt noch'
 
 // Ein gemeinsames Ladeversprechen: Wer während des Ladens kommt (Zentrale im Hintergrund, dann Steuerung), wartet auf dasselbe
 function peLaden(force){
+  const uid=SVU?.id;
+  if(!uid||window.__svbcOut){
+   PE.d=null;PE.laedt=null;PE.err=null;PE.uid=null;
+   return Promise.resolve(null);
+  }
+  if(PE.uid!==uid){
+   PE.d=null;PE.laedt=null;PE.err=null;PE.uid=uid;
+  }
   if(PE.laedt)return PE.laedt;
   if(!force&&PE.d&&Date.now()-PE.t<20000)return Promise.resolve(PE.d);
-  PE.laedt=svtRpc('partner_engine_laden',{}).then(d=>{ PE.d=d; PE.t=Date.now(); PE.err=null; return d; },e=>{ PE.err=e.message||String(e); return null; }).finally(()=>{ PE.laedt=null; });
-  return PE.laedt;
+  const current=()=>PE.laedt===request&&uid===SVU?.id&&!window.__svbcOut;
+  const request=svtRpc('partner_engine_laden',{}).then(d=>{
+   if(!current())return null;
+   if(d?.ich!==uid){PE.d=null;PE.err='Bitte Partnerdaten erneut laden.';return null}
+   PE.d=d;PE.t=Date.now();PE.err=null;return d;
+  },e=>{
+   if(current()){PE.d=null;PE.err=e?.message||String(e)}
+   return null;
+  }).finally(()=>{if(PE.laedt===request)PE.laedt=null});
+  PE.laedt=request;
+  return request;
 }
 async function peNeu(){ await peLaden(true); peZeigen(); }
 async function peRpc(fn,args,ok){ try{ const r=await svtRpc(fn,args); if(ok)kToast(ok); await peNeu(); return r; }catch(e){ kToast('⚠️ '+(e.message||e)); try{ e.gezeigt=true; }catch(_){} throw e; } }
@@ -61918,12 +62061,12 @@ function pzStandStart(root,K,firmen,heute){
 const pzPakete={p1896:'1896',premium:'Premium',club:'Club 496',supporter:'Supporter'};
 function pzStandKopf(K,D,h){
  const cells=Object.entries(pzPakete).map(([key,title])=>{
-  const k=K?.[key],ok=Number.isInteger(k?.max)&&k.max>=0&&Number.isInteger(k?.belegt)&&k.belegt>=0;
-  const offered=D?.belegung?.filter(b=>b.leistung===key&&b.status==='angeboten'&&b.von<=h&&(!b.bis||b.bis>=h)).reduce((n,b)=>n+(Number(b.menge)||1),0);
+  const k=K?.[key],ok=Number.isSafeInteger(k?.max)&&k.max>=0&&Number.isSafeInteger(k?.belegt)&&k.belegt>=0;
+  const offered=!Array.isArray(D?.belegung)?null:D.belegung.filter(b=>b.leistung===key&&b.status==='angeboten'&&b.von<=h&&(!b.bis||b.bis>=h)).reduce((n,b)=>n+(pzPlatzMenge(b.menge)??NaN),0);
   return `<div><b>${title}</b>${ok?`<strong>${k.belegt>k.max?k.belegt-k.max+' über Limit':(k.max-k.belegt)+' frei'}</strong>
    <progress aria-label="${title} belegt" max="${k.max||1}" value="${Math.min(k.belegt,k.max)}"></progress>
    <small>${k.belegt} von ${k.max} gebunden</small>`:'<small>Kontingent fehlt</small>'}
-   ${offered==null?'':`<small>${offered} angeboten</small>`}</div>`;
+   ${offered==null?'':!Number.isSafeInteger(offered)?'<small>Angebote · Menge prüfen</small>':`<small>${offered} angeboten</small>`}</div>`;
  }).join('');
  return `<h3>Partnerplätze</h3><div class="pzPlatz">${cells}</div><p>Heute · Gebunden inklusive Reservierungen und Anträgen. Angebote separat gezählt.</p>`;
 }
@@ -62139,6 +62282,13 @@ async function pzKampagne(root,d,S,h){
  const retry=(!z&&pledges.reason?.code!=='42501')||(!Array.isArray(plan.value)&&plan.reason?.code!=='42501')||(!Array.isArray(boards.value)&&boards.reason?.code!=='42501');
  root.replaceChildren();
  const data={...PE.d,bandenplan:poolOk?plan.value:null,ohneZusagen:!z,ohneModell:!poolOk||!z,zusagen:z?.zusagen.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value||[],kontakte:z?(SPO.K||[]):[],angebotsSaison:z?.saison,ziel:z?.saison};
+ // Missing capacity data is not an empty reservation list.
+ const capacityOk=Array.isArray(data.belegung)&&data.belegung.every(b=>b&&typeof b==='object'&&!Array.isArray(b));
+ if(!capacityOk){
+  data.belegung=[];
+  if(data.ziel&&data.leistungen?.some(l=>l.plaetze>0))missing.push('Platzbelegung');
+  data.ziel=null;
+ }
  pzZeitStart(root,data,S,h);
  if(missing.length){
   const status=document.createElement('div');
@@ -62192,9 +62342,11 @@ function pzZeitDaten(d,h,jahr=false){
   if(!v.positionen?.length)return null;
   const counts=new Map();
   for(const p of v.positionen){
-   const n=Number(p.menge??1);
-   if(!p.key||!Number.isSafeInteger(n)||n<1)return null;
-   counts.set(p.key,(counts.get(p.key)||0)+n);
+   const n=pzPlatzMenge(p?.menge);
+   if(typeof p?.key!=='string'||!p.key||n===null)return null;
+   const total=(counts.get(p.key)||0)+n;
+   if(!Number.isSafeInteger(total))return null;
+   counts.set(p.key,total);
   }
   return [...counts].sort(([a],[b])=>a.localeCompare(b));
  };
@@ -62455,6 +62607,12 @@ function pzBandenModell(S,d,h,offers=[],unklar=[]){
  }
  return [...pool.values()];
 }
+function pzPlatzMenge(value){
+ if(value===undefined)return 1;
+ if(typeof value!=='number'&&!(typeof value==='string'&&/^[1-9]\d*$/.test(value)))return null;
+ const n=Number(value);
+ return Number.isSafeInteger(n)&&n>0?n:null;
+}
 function pzZeitStart(root,d,S,h){
  if(!root)return;
  const data=pzZeitDaten(d,h);if(!data)return;
@@ -62493,21 +62651,33 @@ function pzZeitStart(root,d,S,h){
  const signed=rows[0].reduce((n,e)=>n+(e.signed?e.cents:0),0);
  const seats=Object.entries(pzPakete).map(([key,title])=>{
   const limit=d.leistungen?.find(l=>l.key===key)?.plaetze;
-  const [fixed,offered]=data.plaetze.map(list=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
-   const count=e.pakete.reduce((a,p)=>a+(p.key===key?Number(p.menge||1):0),0);
+  const uncertain=[false,false];
+  function quantity(value,index){
+   const n=pzPlatzMenge(value);
+   if(n!==null)return n;
+   uncertain[index]=true;
+   return 0;
+  }
+  const [fixed,offered]=data.plaetze.map((list,index)=>list.filter(e=>!d.ziel||(!e.ende||e.ende>=d.ziel+'-07-01')&&(!e.beginn||e.beginn<=(Number(d.ziel)+1)+'-06-30')).reduce((map,e)=>{
+   const count=e.pakete.reduce((a,p)=>a+(p.key===key?quantity(p.menge,index):0),0);
    if(count)map.set(e.id,(map.get(e.id)||0)+count);
    return map;
   },new Map()));
   const reserved=new Map();
   for(const b of d.belegung||[]){
    if(!d.ziel||b.leistung!==key||!['reserviert','belegt'].includes(b.status)||b.von>(Number(d.ziel)+1)+'-06-30'||b.bis&&b.bis<d.ziel+'-07-01')continue;
-   reserved.set(b.sponsor,(reserved.get(b.sponsor)||0)+Number(b.menge||1));
+   reserved.set(b.sponsor,(reserved.get(b.sponsor)||0)+quantity(b.menge,0));
   }
   for(const [id,n] of reserved)fixed.set(id,Math.max(fixed.get(id)||0,n));
   const booked=[...fixed.values()].reduce((a,b)=>a+b,0);
   const extra=[...offered].reduce((a,[id,n])=>a+Math.max(0,n-(fixed.get(id)||0)),0);
   const capacity=Number(limit);
   if(!Number.isSafeInteger(capacity)||capacity<=0||!d.ziel)return '';
+  if(uncertain.some(Boolean)||!Number.isSafeInteger(booked+extra)){
+   const issue=uncertain[0]?'Reservierungen':uncertain[1]?'Angebote':'Platzanzahl';
+   return '<div><div class="pzKapazitaet"><b>'+title+'</b><span class="pzFrei pzUeber">Menge prüfen</span></div><strong>'+
+    (uncertain[0]||!Number.isSafeInteger(booked)?'Belegung unklar':booked+' von '+capacity+' reserviert')+'</strong><small>'+issue+' prüfen</small></div>';
+  }
   const free=capacity-booked;
   const label=free<0?(-free)+' überbucht':free===0?'Ausgebucht':free+' frei';
   const notice=free>=0&&extra>free?'<span class="pzEngpass">Bei Annahme aller Angebote: '+(extra-free)+' über Limit</span>':'';

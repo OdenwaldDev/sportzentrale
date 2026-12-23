@@ -543,7 +543,7 @@ async function svUseFlush(){
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
 function svUseView(tab){
-  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return;
+  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab)||n2Privat(tab))return;
   SVUS.viewPending=!n2ImVordergrund();
   if(SVUS.viewPending)return;
   SVUS.views[tab]=(SVUS.views[tab]||0)+1;

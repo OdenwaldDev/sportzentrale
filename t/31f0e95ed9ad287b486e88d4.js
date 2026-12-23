@@ -424,8 +424,6 @@ function hzMeineRollen(home,hello,junior){
    if(!user||user!==SVU?.id||window.__svbcOut||!home.isConnected)return;
    if(e.key!==null&&e.key!=='sv_orga_prio_1:'+user)return;
    if(e.key!==null&&e.newValue!=='off'&&e.newValue!==null&&e.oldValue!=='off')return;
-   const box=document.querySelector('#modal .n2-orga input');
-   if(box&&!box.disabled)box.checked=e.newValue!=='off';
    if(typeof hzOrdnen==='function')hzOrdnen();
   });
   home.addEventListener('click',e=>{

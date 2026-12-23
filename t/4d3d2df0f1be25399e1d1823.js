@@ -1243,6 +1243,18 @@ PLIB.rechnungPdf=function(jsPDF,R,vd,V){
    - Vereinsdaten: Bank, Steuer und Vertragsangaben (seit 0.72 die einzige Stelle dafür)
    ===================================================================== */
 const PE={d:null,v:'heute',t:0,laedt:null,err:null};
+// Auch direkte Leser im Dashboard dürfen keine Daten eines früheren Kontos sehen.
+{
+ let cache=null;
+ Object.defineProperty(PE,'d',{
+  enumerable:true,
+  get(){
+   if(cache&&(window.__svbcOut||!SVU?.id||cache.ich!==SVU.id))cache=null;
+   return cache;
+  },
+  set(data){cache=data||null}
+ });
+}
 const peE=s=>svEsc(s==null?'':String(s));
 const peEur=(n,d)=>PLIB.eur(n,d);
 const peDat=d=>{ if(!d)return ''; try{ return new Date(String(d).slice(0,10)+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}); }catch(e){ return d; } };
@@ -1256,10 +1268,27 @@ const PE_VST={offen:'offen',verlaengert:'verlängert',ueberlegt:'überlegt noch'
 
 // Ein gemeinsames Ladeversprechen: Wer während des Ladens kommt (Zentrale im Hintergrund, dann Steuerung), wartet auf dasselbe
 function peLaden(force){
+  const uid=SVU?.id;
+  if(!uid||window.__svbcOut){
+   PE.d=null;PE.laedt=null;PE.err=null;PE.uid=null;
+   return Promise.resolve(null);
+  }
+  if(PE.uid!==uid){
+   PE.d=null;PE.laedt=null;PE.err=null;PE.uid=uid;
+  }
   if(PE.laedt)return PE.laedt;
   if(!force&&PE.d&&Date.now()-PE.t<20000)return Promise.resolve(PE.d);
-  PE.laedt=svtRpc('partner_engine_laden',{}).then(d=>{ PE.d=d; PE.t=Date.now(); PE.err=null; return d; },e=>{ PE.err=e.message||String(e); return null; }).finally(()=>{ PE.laedt=null; });
-  return PE.laedt;
+  const current=()=>PE.laedt===request&&uid===SVU?.id&&!window.__svbcOut;
+  const request=svtRpc('partner_engine_laden',{}).then(d=>{
+   if(!current())return null;
+   if(d?.ich!==uid){PE.d=null;PE.err='Bitte Partnerdaten erneut laden.';return null}
+   PE.d=d;PE.t=Date.now();PE.err=null;return d;
+  },e=>{
+   if(current()){PE.d=null;PE.err=e?.message||String(e)}
+   return null;
+  }).finally(()=>{if(PE.laedt===request)PE.laedt=null});
+  PE.laedt=request;
+  return request;
 }
 async function peNeu(){ await peLaden(true); peZeigen(); }
 async function peRpc(fn,args,ok){ try{ const r=await svtRpc(fn,args); if(ok)kToast(ok); await peNeu(); return r; }catch(e){ kToast('⚠️ '+(e.message||e)); try{ e.gezeigt=true; }catch(_){} throw e; } }
