@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.725', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.726', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.726',v:'0.99.726',datum:'2026-12-23',titel:'Ausgabe je Person',kurz:'Die Ausgabe der Drop-Ware zeigt je Person eine Zeile mit allen ihren Sweatern.',punkte:[{r:'team',t:'Hat jemand zweimal bestellt, steht er nur einmal da, mit Anzahl und Größen. Ein Haken gibt alles auf einmal aus.'}]},
   {id:'0.99.725',v:'0.99.725',datum:'2026-12-23',titel:'Was ist neu für dich?',kurz:'Das Menü zeigt „neu“ nur bei Änderungen für deine Rolle.',punkte:[{t:'Wenn du den Verlauf öffnest, verschwindet die Markierung im Menü.'},{r:'partner',t:'Bei zwei Premium-Plätzen zählt der offene Teil nur mit eindeutigem Preisbeleg.'}]},
   {id:'0.99.724',v:'0.99.724',datum:'2026-12-23',titel:'Ausgabe: erst die Offenen',kurz:'Die Ausgabe der Drop-Ware öffnet mit „Noch nicht abgeholt“.',punkte:[{r:'team',t:'Wer abgehakt wird, bleibt noch sechs Sekunden stehen, damit ein Fehltipp zurückgeht. Danach verschwindet er aus der Liste.'}]},
   {id:'0.99.722',v:'0.99.722',datum:'2026-12-23',titel:'Checklisten auf dem Handy',kurz:'Das Feld für neue Aufgaben ist auch auf schmalen Handys lesbar.',punkte:[{t:'Ein passendes Titelbild hilft, Heimspiele, Versammlungen und Arbeitseinsätze zu unterscheiden.'}]},
@@ -72211,24 +72212,40 @@ async function tbKarte(sheet){
 
 (function(){var s=document.createElement('style');s.textContent="/* Tagebuch dauerhaft, Anthrazit */\n.tb-box{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.tb-box strong{font-size:16px}\n.tb-box p{margin:0;font-size:14px;line-height:1.45;color:#bed0c4}\n.tb-box .tb-ok{color:#bbd9b4}\n.tb-box .tb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.tb-box button{min-height:44px;flex:1 1 150px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}\nhtml body:not(#_) .tb-box [data-tb-ja]{background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important}\nhtml body:not(#_) .tb-box [data-tb-nein],html body:not(#_) .tb-box [data-tb-weg]{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.tb-box .tb-msg:empty{display:none}\nhtml body:not(#_) .tb-box [data-tb-verlauf]{background:transparent!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important}\n.tb-box a{color:#bbd9b4;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}\n.tb-verlauf-box{overflow-x:auto}\n.tb-verlauf{width:100%;border-collapse:collapse;font-size:13px;color:#f1f5ef}\n.tb-verlauf th,.tb-verlauf td{padding:6px 4px;text-align:right;border-bottom:1px solid rgba(193,225,209,.14);white-space:nowrap}\n.tb-verlauf th:first-child,.tb-verlauf td:first-child{text-align:left}\n.tb-verlauf th{color:#bed0c4;font-weight:600}\n.tb-verlauf-box small{display:block;margin-top:6px;color:#bed0c4;font-size:12px}\n";document.head.appendChild(s);})();
 /* svm162: Ausgabe der Drop-Ware abhaken (432, Präfix dga, DGA). Albert, 19.12.2026, Sweater-Ausgabe im Bürgerhaus:
-   alphabetisch, Suche, ein Haken je Person, bezahlt oder offen daneben, gespeichert in der Datenbank. Mehrere Geräte gleichzeitig:
+   alphabetisch, Suche, ein Haken je Person (alle ihre Bestellungen zusammen), bezahlt oder offen daneben, gespeichert in der Datenbank. Mehrere Geräte gleichzeitig:
    die Liste lädt alle 15 Sekunden nach. Öffnen über den Knopf im Reiter Drops oder direkt mit #ausgabe=<drop>.
    Daten: app_drop_ausgabe(slug), app_drop_ausgabe_setzen(id, ja); offen bar kassiert über app_drop_bezahlt (wie in svm148). */
 const DGA = { slug:null, liste:null, q:'', f:'alle', uhr:null, el:null, fehler:'' };
 const dgaEur = c => (Number(c || 0) / 100).toLocaleString('de-DE', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €';
 const dgaNach = n => { const w = String(n || '').trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1] + ' ' + w.slice(0, -1).join(' ') : w[0] || '').toLocaleLowerCase('de-DE'); };
 const dgaZeit = s => s ? new Date(s).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : '';
+/* Albert 23.12.2026: je Person eine Zeile mit allen ihren Bestellungen. Gleicher Name (ohne Groß und Klein) ist dieselbe Person. */
+function dgaPersonen(l){
+  const m = new Map();
+  for(const r of l || []){
+    const k = String(r.name || r.id).trim().toLocaleLowerCase('de-DE').replace(/\s+/g, ' ');
+    let p = m.get(k);
+    if(!p){ p = { id:'p:' + k, name:r.name, ids:[], offenIds:[], teile:[], nrs:[], cent:0, alleDa:true, am:null, von:null }; m.set(k, p); }
+    p.ids.push(r.id); p.nrs.push(r.nr || ''); p.teile.push(...(r.teile || []));
+    if(r.status === 'offen'){ p.offenIds.push(r.id); p.cent += Number(r.cent || 0); }
+    if(!r.am) p.alleDa = false; else if(!p.am || r.am > p.am){ p.am = r.am; p.von = r.von; }
+  }
+  return [...m.values()].map(p => ({ ...p, am:p.alleDa ? p.am : null, status:p.offenIds.length ? 'offen' : 'bezahlt' }));
+}
 async function dgaLaden(){
-  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); const alt = {}; (DGA.liste || []).forEach(y => { if(y.bleibt) alt[y.id] = y.bleibt; }); (l || []).forEach(y => { if(alt[y.id]) y.bleibt = alt[y.id]; }); DGA.liste = (l || []).sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
+  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); const alt = {}; (DGA.liste || []).forEach(y => { if(y.bleibt) alt[y.id] = y.bleibt; });
+    const P = dgaPersonen(l); P.forEach(y => { if(alt[y.id]) y.bleibt = alt[y.id]; }); DGA.liste = P.sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
   catch(e){ DGA.fehler = (e && e.message) || 'Liste lässt sich nicht laden.'; }
 }
+const dgaGroessen = t => { const n = {}; (t || []).forEach(g => { g = String(g).replace(/^2XL$/, 'XXL'); n[g] = (n[g] || 0) + 1; });
+  return Object.entries(n).map(([g, k]) => `<i>${k > 1 ? k + ' × ' : ''}${svEsc(g)}</i>`).join(''); };
 function dgaZeile(x){
   const da = !!x.am, offen = x.status === 'offen';
   return `<li class="dga-z${da ? ' da' : ''}" data-id="${svEsc(x.id)}">
     <button type="button" class="dga-haken" data-dga-haken aria-pressed="${da}" aria-label="${svEsc(x.name)} ${da ? 'hat abgeholt, Haken entfernen' : 'als abgeholt abhaken'}"><span aria-hidden="true">${da ? '✓' : ''}</span></button>
     <div class="dga-t"><b>${svEsc(x.name || 'Ohne Namen')}</b>
-      <span class="dga-gr">${(x.teile || []).map(g => `<i>${svEsc(String(g).replace(/^2XL$/, 'XXL'))}</i>`).join('')}</span>
-      <small>${svEsc(x.nr || '')}${da ? ' · abgeholt ' + dgaZeit(x.am) + (x.von ? ' von ' + svEsc(x.von) : '') : ''}</small></div>
+      <span class="dga-gr"><em>${(x.teile || []).length} Sweater:</em>${dgaGroessen(x.teile)}</span>
+      <small>${svEsc((x.nrs || []).filter(Boolean).join(', '))}${da ? ' · abgeholt ' + dgaZeit(x.am) + (x.von ? ' von ' + svEsc(x.von) : '') : ''}</small></div>
     ${offen ? `<button type="button" class="dga-offen" data-dga-bar>Offen ${dgaEur(x.cent)}<small>bar kassiert?</small></button>` : '<span class="dga-ok">bezahlt</span>'}
   </li>`;
 }
@@ -72236,7 +72253,7 @@ function dgaZeichnen(){
   const el = DGA.el; if(!el || !el.isConnected) return;
   const L = DGA.liste || [], ab = L.filter(x => x.am).length, of = L.filter(x => x.status === 'offen').length;
   const q = DGA.q.trim().toLocaleLowerCase('de-DE');
-  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? (!x.am || x.bleibt > Date.now()) : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nr || '').toLowerCase().includes(q)));
+  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? (!x.am || x.bleibt > Date.now()) : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nrs || []).join(' ').toLowerCase().includes(q)));
   let buchst = '', html = '';
   for(const x of sicht){ const b = dgaNach(x.name).charAt(0).toUpperCase(); if(b !== buchst){ buchst = b; html += `<li class="dga-b" aria-hidden="true">${svEsc(b)}</li>`; } html += dgaZeile(x); }
   el.querySelector('.dga-zahl').innerHTML = `<b>${ab}</b> von ${L.length} abgeholt${of ? ` · <span class="dga-rot">${of} noch offen bezahlt</span>` : ''}`;
@@ -72264,14 +72281,14 @@ async function dgaOeffnen(slug){
       const ja = !x.am; x.am = ja ? new Date().toISOString() : null; x.von = ja ? (SVU?.name || '') : null;
       /* Albert 23.12.2026: Die Liste öffnet mit „Noch nicht abgeholt“. Abgehakte bleiben 6 Sekunden stehen, damit ein Fehltipp zurückgeht. */
       x.bleibt = ja ? Date.now() + 6000 : 0; if(ja) setTimeout(() => { if(DGA.el) dgaZeichnen(); }, 6100); dgaZeichnen();
-      try{ const r = await svtRpc('app_drop_ausgabe_setzen', { p_id:x.id, p_ja:ja }); x.am = r?.am || null; x.von = r?.von || null; }
+      try{ let r = null; for(const id of x.ids) r = await svtRpc('app_drop_ausgabe_setzen', { p_id:id, p_ja:ja }); x.am = r?.am || null; x.von = r?.von || null; }
       catch(err){ x.am = ja ? null : new Date().toISOString(); kToast('Nicht gespeichert. Bitte noch einmal tippen.'); }
       return dgaZeichnen();
     }
     if(t.dataset.dgaBar !== undefined){
       if(t.dataset.sicher !== '1'){ t.dataset.sicher = '1'; t.innerHTML = `${dgaEur(x.cent)} bar erhalten?<small>Zum Bestätigen noch einmal tippen</small>`; setTimeout(() => { if(t.isConnected && t.dataset.sicher === '1') dgaZeichnen(); }, 5000); return; }
       t.disabled = true;
-      try{ await svtRpc('app_drop_bezahlt', { p_id:x.id, p_art:'bar' }); x.status = 'bezahlt'; kToast('✓ Bar bezahlt eingetragen'); }
+      try{ for(const id of x.offenIds) await svtRpc('app_drop_bezahlt', { p_id:id, p_art:'bar' }); x.status = 'bezahlt'; x.offenIds = []; kToast('Bar bezahlt eingetragen'); }
       catch(err){ kToast((err && err.message) || 'Nicht gespeichert.'); }
       return dgaZeichnen();
     }
@@ -72300,7 +72317,7 @@ if(typeof svZiel === 'function'){ const _zz162 = svZiel; svZiel = function(h){ i
 window.addEventListener('hashchange', e => { const h = String(e.newURL || '').replace(/^[^#]*/, ''); if(dgaAusAdresse(h)){ try{ history.replaceState(history.state, '', location.pathname + location.search); }catch(x){} } });
 if(/^#ausgabe=/.test(location.hash)) dgaAusAdresse(location.hash);
 
-(function(){var s=document.createElement('style');s.textContent="/* Ausgabe der Drop-Ware, Anthrazit */\nhtml.dga-offen{overflow:hidden}\n#dgaVoll{position:fixed;inset:0;z-index:55;background:#1d2422;color:#f1f5ef;display:flex;flex-direction:column;font-family:inherit}\n#dgaVoll header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}\n#dgaVoll h2{margin:0;font-size:20px}\n#dgaVoll header p{margin:0;color:#bed0c4;font-size:13px}\nhtml body:not(#_) #dgaVoll .dga-zu{min-height:44px;min-width:44px;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important;border-radius:12px;padding:0 12px;font:inherit;cursor:pointer}\n#dgaVoll .dga-kopf{padding:0 14px 10px;display:grid;gap:8px;border-bottom:1px solid rgba(193,225,209,.14)}\n#dgaVoll .dga-zahl{margin:0;font-size:15px}\n#dgaVoll .dga-zahl b{font-size:22px;color:#bbd9b4}\n#dgaVoll .dga-rot{color:#ffb27a}\n#dgaVoll .dga-balken{height:6px;border-radius:3px;background:#2e3a36;overflow:hidden}\n#dgaVoll .dga-balken i{display:block;height:100%;background:#bbd9b4;transition:width .3s}\nhtml body:not(#_) #dgaVoll .dga-such{min-height:46px;border-radius:12px;background:#26312e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.2)!important;padding:0 14px;font:inherit;font-size:16px}\n#dgaVoll .dga-chips{display:flex;gap:6px;flex-wrap:wrap}\nhtml body:not(#_) #dgaVoll .dga-chips button{min-height:40px;border-radius:20px;padding:0 14px;background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.2)!important;font:inherit;font-size:14px;cursor:pointer}\nhtml body:not(#_) #dgaVoll .dga-chips button.on{background:#34453e!important;color:#f1f5ef!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-liste{list-style:none;margin:0;padding:6px 10px calc(30px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}\n#dgaVoll .dga-b{padding:12px 6px 4px;color:#7f948a;font-weight:700;font-size:13px}\n#dgaVoll .dga-z{display:flex;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid rgba(193,225,209,.08)}\n#dgaVoll .dga-z.da .dga-t b{color:#9fb3a8;text-decoration:line-through;text-decoration-color:rgba(187,217,180,.5)}\nhtml body:not(#_) #dgaVoll .dga-haken{flex:0 0 52px;width:52px;height:52px;border-radius:14px;background:transparent!important;border:2px solid rgba(193,225,209,.35)!important;color:#1d2422!important;font-size:26px;font-weight:800;cursor:pointer;padding:0}\nhtml body:not(#_) #dgaVoll .dga-z.da .dga-haken{background:#bbd9b4!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-t{flex:1;min-width:0;display:grid;gap:3px}\n#dgaVoll .dga-t b{font-size:16px;overflow-wrap:anywhere}\n#dgaVoll .dga-gr{display:flex;gap:4px;flex-wrap:wrap}\n#dgaVoll .dga-gr i{font-style:normal;font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:#2e3a36;color:#f1f5ef}\n#dgaVoll .dga-t small{color:#8fa298;font-size:12px}\n#dgaVoll .dga-ok{color:#bbd9b4;font-size:13px;flex:0 0 auto}\nhtml body:not(#_) #dgaVoll .dga-offen{flex:0 0 auto;min-height:44px;max-width:130px;border-radius:12px;background:rgba(255,135,49,.12)!important;color:#ffb27a!important;border:1px solid rgba(255,135,49,.5)!important;font:inherit;font-size:13px;font-weight:700;padding:4px 10px;cursor:pointer;display:grid;text-align:center}\n#dgaVoll .dga-offen small{font-weight:400;font-size:11px}\n#dgaVoll .dga-leer{padding:30px 10px;text-align:center;color:#bed0c4}\n.dga-start{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}\n.dga-start span{color:var(--muted,#bed0c4);font-size:13px}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Ausgabe der Drop-Ware, Anthrazit */\nhtml.dga-offen{overflow:hidden}\n#dgaVoll{position:fixed;inset:0;z-index:55;background:#1d2422;color:#f1f5ef;display:flex;flex-direction:column;font-family:inherit}\n#dgaVoll header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}\n#dgaVoll h2{margin:0;font-size:20px}\n#dgaVoll header p{margin:0;color:#bed0c4;font-size:13px}\nhtml body:not(#_) #dgaVoll .dga-zu{min-height:44px;min-width:44px;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important;border-radius:12px;padding:0 12px;font:inherit;cursor:pointer}\n#dgaVoll .dga-kopf{padding:0 14px 10px;display:grid;gap:8px;border-bottom:1px solid rgba(193,225,209,.14)}\n#dgaVoll .dga-zahl{margin:0;font-size:15px}\n#dgaVoll .dga-zahl b{font-size:22px;color:#bbd9b4}\n#dgaVoll .dga-rot{color:#ffb27a}\n#dgaVoll .dga-balken{height:6px;border-radius:3px;background:#2e3a36;overflow:hidden}\n#dgaVoll .dga-balken i{display:block;height:100%;background:#bbd9b4;transition:width .3s}\nhtml body:not(#_) #dgaVoll .dga-such{min-height:46px;border-radius:12px;background:#26312e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.2)!important;padding:0 14px;font:inherit;font-size:16px}\n#dgaVoll .dga-chips{display:flex;gap:6px;flex-wrap:wrap}\nhtml body:not(#_) #dgaVoll .dga-chips button{min-height:40px;border-radius:20px;padding:0 14px;background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.2)!important;font:inherit;font-size:14px;cursor:pointer}\nhtml body:not(#_) #dgaVoll .dga-chips button.on{background:#34453e!important;color:#f1f5ef!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-liste{list-style:none;margin:0;padding:6px 10px calc(30px + env(safe-area-inset-bottom));overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}\n#dgaVoll .dga-b{padding:12px 6px 4px;color:#7f948a;font-weight:700;font-size:13px}\n#dgaVoll .dga-z{display:flex;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid rgba(193,225,209,.08)}\n#dgaVoll .dga-z.da .dga-t b{color:#9fb3a8;text-decoration:line-through;text-decoration-color:rgba(187,217,180,.5)}\nhtml body:not(#_) #dgaVoll .dga-haken{flex:0 0 52px;width:52px;height:52px;border-radius:14px;background:transparent!important;border:2px solid rgba(193,225,209,.35)!important;color:#1d2422!important;font-size:26px;font-weight:800;cursor:pointer;padding:0}\nhtml body:not(#_) #dgaVoll .dga-z.da .dga-haken{background:#bbd9b4!important;border-color:#bbd9b4!important}\n#dgaVoll .dga-t{flex:1;min-width:0;display:grid;gap:3px}\n#dgaVoll .dga-t b{font-size:16px;overflow-wrap:anywhere}\n#dgaVoll .dga-gr{display:flex;gap:4px;flex-wrap:wrap}\n#dgaVoll .dga-gr i{font-style:normal;font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:#2e3a36;color:#f1f5ef}\n#dgaVoll .dga-t small{color:#8fa298;font-size:12px}\n#dgaVoll .dga-ok{color:#bbd9b4;font-size:13px;flex:0 0 auto}\nhtml body:not(#_) #dgaVoll .dga-offen{flex:0 0 auto;min-height:44px;max-width:130px;border-radius:12px;background:rgba(255,135,49,.12)!important;color:#ffb27a!important;border:1px solid rgba(255,135,49,.5)!important;font:inherit;font-size:13px;font-weight:700;padding:4px 10px;cursor:pointer;display:grid;text-align:center}\n#dgaVoll .dga-offen small{font-weight:400;font-size:11px}\n#dgaVoll .dga-leer{padding:30px 10px;text-align:center;color:#bed0c4}\n.dga-start{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}\n.dga-start span{color:var(--muted,#bed0c4);font-size:13px}\n\n/* je Person: Anzahl vor den Größen */\n#dgaVoll .dga-gr em{font-style:normal;font-weight:600;margin-right:6px;opacity:.85}\n";document.head.appendChild(s);})();
 
 // svm163: Partnerbereich wärmer, Übergang nach außen (0.99.463, Albert 20.12.2026: „intern Anthrazit im neuen hochwertigen Look,
 // nach außen die freundliche Welt“).
