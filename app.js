@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.728', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.729', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.729',v:'0.99.729',datum:'2026-12-23',titel:'Wer ist beim Training dabei?',kurz:'Social Pump zeigt neue Zusagen im offenen Treff automatisch an.',punkte:[{t:'Wenn du zur App zurückkehrst, lädt der Treff die aktuellen Freigaben neu.'},{t:'Bei einem Funkloch lädt die App nur die Ansicht nach. Einladungen verschickt sie dabei kein zweites Mal.'}]},
   {id:'0.99.728',v:'0.99.728',datum:'2026-12-23',titel:'Health auf einen Blick',kurz:'Tippe auf einen der drei Ringe für deinen persönlichen Vergleich.',punkte:[{t:'Unter „Health öffnen“ findest du Puls, Sauerstoffsättigung und Verlauf, soweit Messwerte vorliegen.'},{t:'Im Browser erscheinen bereits synchronisierte Werte automatisch. Die Freigabe steuerst du am Handy.'}]},
   {id:'0.99.727',v:'0.99.727',datum:'2026-12-23',titel:'Run Club · Fertig für die Winterrunde',kurz:'Packs, Kartenwechsel und gemeinsame Läufe gehen schneller, und du siehst immer, warum ein Lauf noch geprüft wird.',punkte:[{r:'team',t:'Packs zeigen nach dem Aufreißen alles auf einmal: Gold, Spielerkarten und Sonderkarten liegen je als eigene Karte da. Im Startpack siehst du deine Mitspieler sofort.'},{r:'team',t:'Karte wechseln geht ohne Warten. Dass du einmal am Tag wechseln kannst, steht jetzt vor dem Wechsel.'},{r:'team',t:'Warst du mit anderen laufen, suchst du sie mit ein paar Buchstaben oder tippst sie an.'},{r:'team',t:'Steht ein Lauf auf „Wird geprüft“, sagt dir die App warum. Kilometer, Minuten und Zeiten stehen mit „zählt nach der Prüfung“ schon da.'},{r:'team',t:'Stimmt etwas nicht, meldest du einen Eintrag im Verlauf mit einem Tipp. Wer gemeldet hat, sieht nur die Spielleitung.'},{r:'team',t:'In der iPhone-App wählst du Fotos vorerst aus der Galerie, bis die neue Fassung im Store ist.'},{r:'leitung',t:'Läufe ab Gold-Pack und Zeiten unter den ersten drei stehen immer in der Liste der Spielleitung. Sie zählen sofort, „Passt“ nimmt sie heraus.'}]},
   {id:'0.99.726',v:'0.99.726',datum:'2026-12-23',titel:'Ausgabe je Person',kurz:'Die Ausgabe der Drop-Ware zeigt je Person eine Zeile mit allen ihren Sweatern.',punkte:[{r:'team',t:'Hat jemand zweimal bestellt, steht er nur einmal da, mit Anzahl und Größen. Ein Haken gibt alles auf einmal aus.'}]},
@@ -71599,7 +71600,27 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
  box.querySelector('button').onclick=()=>box.close();
  const valid=()=>box.open&&uid===SVU?.id&&!window.__svbcOut&&!FW.demo;
  const guard=setInterval(()=>{if(!valid())box.close()},500);
- box.onclose=()=>{clearInterval(guard);box.remove()};
+ let snapshot='',resume=false,epoch=0,poll=null;
+ const offlineDrafts=new Map();
+ let retryRead=false;
+ function refreshVisible(){
+  if(!pending&&!poll&&valid()&&!document.hidden&&(snapshot||retryRead))void load('lesen',{},true);
+ }
+ function online(){if(retryRead)refreshVisible()}
+ window.addEventListener('online',online);
+ const pulse=setInterval(refreshVisible,30000);
+ function visibility(){
+  if(!valid())return;
+  if(document.hidden){
+   epoch++;poll?.abort();poll=null;resume=true;body.style.visibility='hidden';body.inert=true;
+   note.textContent='';
+  }else if(resume&&!pending)void load();
+ }
+ document.addEventListener('visibilitychange',visibility);
+ box.onclose=()=>{
+  window.removeEventListener('online',online);offlineDrafts.clear();
+  document.removeEventListener('visibilitychange',visibility);clearInterval(guard);clearInterval(pulse);poll?.abort();box.remove();
+ };
  box.showModal();
  const presence=document.createElement('section');body.before(presence);window.svGeradeHier?.(presence,uid,'fit');
  function add(parent,tag,value){
@@ -71690,7 +71711,9 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
    return parts.filter(Boolean).join(' · ');
   }
   function share(row,x){
-   const form=add(row,'details','');add(form,'summary',x.geteilt?'Freigabe ändern':'Ergebnis teilen');
+   const form=add(row,'details','');
+   form.draftKey=JSON.stringify([x.id,x.modus,x.geteilt,x.dabei]);
+   add(form,'summary',x.geteilt?'Freigabe ändern':'Ergebnis teilen');
    add(form,'p','Nur diese Runde, bis 24 Stunden nach Start. Ihr seht nur gemeinsam freigegebene Kategorien. Ziele zählen bis 100 %. Puls gibt keine Punkte.');
    const fields={};
    function field(key,title,value,max,step=1){
@@ -71820,6 +71843,7 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
    return;
   }
   const create=add(body,'details','');create.open=!d.zeiten.length;
+  create.draftKey=JSON.stringify(['plan',d.tag,d.jetzt.slice(0,14),Math.floor(Number(d.jetzt.slice(14,16))/15),d.spieler,d.zeiten.filter(x=>x.dabei&&x.gestartet).map(x=>[x.id,x.modus])]);
   const planTitle=add(create,'summary','Gruppe starten');
   const previous=d.zeiten.filter(x=>x.dabei&&x.gestartet&&Object.hasOwn(modes,x.modus));
   if(previous.length){
@@ -71898,31 +71922,73 @@ async function fwTreffpunkt(ziel,meldung,planen=false){
   }
  }
  let pending=false;
- async function load(p_aktion='lesen',p_daten={}){
+ async function load(p_aktion='lesen',p_daten={},quiet=false){
   if(pending||!valid())return;
-  pending=true;body.inert=true;note.textContent='Wird geladen …';
+  const current=epoch,refresh=(resume||quiet||retryRead)&&p_aktion==='lesen';
+  resume=false;
   const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000);
+  if(quiet)poll=ac;
+  else{
+   poll?.abort();poll=null;
+   pending=true;body.inert=true;note.textContent='Wird geladen …';
+  }
+  const stale=()=>!valid()||current!==epoch||(quiet&&poll!==ac);
   try{
-   const {data,error}=await sb.rpc('fitinn_treffpunkt',{p_konto:uid,p_aktion,p_daten}).abortSignal(ac.signal);
-   if(!valid())return;
-   if(error||!data)throw error;
+   const {data,error,status}=await sb.rpc('fitinn_treffpunkt',{p_konto:uid,p_aktion,p_daten}).abortSignal(ac.signal);
+   if(stale())return;
+   if(status===401||status===403)throw {code:'42501'};
+   if(error||!data)throw error||Error('Keine Antwort');
+   // Only the next selectable quarter-hour affects the planner.
+   const slot=data.jetzt.slice(0,14)+Math.floor(Number(data.jetzt.slice(14,16))/15);
+   const next=JSON.stringify([data.zeiten,data.spieler,data.frei_ab,data.tag,slot]);
+   if(refresh&&next===snapshot){if(!quiet)note.textContent='';return}
+   snapshot=next;
    if(meldung&&/^\d{1,20}$/.test(meldung)){
     const id=meldung;meldung=null;
     Promise.resolve().then(()=>valid()&&sb.rpc('meldungen_gelesen',{p_ids:[id]})).catch(()=>{});
    }
    if(p_aktion==='weg'&&ziel===p_daten.id)ziel=null;
-   draw(data,p_aktion,p_daten.id);note.textContent=p_aktion==='lesen'?'':({weg:'Treff verlassen.',privat:'Freigabe zurückgezogen.',teilen:'Ergebnis geteilt.',einladen:'Gruppe erstellt.'})[p_aktion]||'Du bist dabei.';
+   const drafts=new Map(offlineDrafts),focused=document.activeElement,scroll=box.scrollTop;
+   offlineDrafts.clear();retryRead=false;
+   if(refresh)for(const el of body.querySelectorAll('details'))if(el.draftKey)drafts.set(el.draftKey,el);
+   draw(data,p_aktion,p_daten.id);
+   if(refresh){
+    for(const el of body.querySelectorAll('details')){
+     const old=drafts.get(el.draftKey);
+     if(old)el.replaceWith(old);
+    }
+    if(focused?.isConnected&&body.contains(focused))focused.focus({preventScroll:true});
+    box.scrollTop=scroll;note.textContent='';return;
+   }
+   note.textContent=p_aktion==='lesen'?'':({weg:'Treff verlassen.',privat:'Freigabe zurückgezogen.',teilen:'Ergebnis geteilt.',einladen:'Gruppe erstellt.'})[p_aktion]||'Du bist dabei.';
    const focusRow=[...body.querySelectorAll('[data-round]')].find(el=>el.dataset.round===p_daten.id);
    box.scrollTop=focusRow&&focusRow!==body.querySelector('section')?Math.max(0,focusRow.offsetTop-8):0;
   }catch(e){
-   if(!valid())return;
+   if(stale())return;
+   snapshot='';
+   // Only retry reads. A timed-out invitation or result may already have been saved.
+   retryRead=p_aktion==='lesen'&&(!e?.code||e.code==='AbortError'||e.code==='NETWORK_ERROR'||e.code==='PGRST003');
+   if(retryRead){
+    for(const el of body.querySelectorAll('details'))if(el.draftKey&&el.open){
+     el.remove();offlineDrafts.set(el.draftKey,el);
+    }
+   }else offlineDrafts.clear();
    body.replaceChildren();
    if(e?.code==='42501')note.textContent='Der Treffpunkt ist für angemeldete Fit-Inn-Spieler der Ersten und Zweiten.';
    else{
     note.textContent=['Eine Einladung pro 24 Stunden','Treff entfallen','Zeit nicht verfügbar','Auswahl prüfen','Werte prüfen'].includes(e?.message)?e.message:'Stand unklar. Bitte lade die Treffs neu.';
+    if(retryRead)note.textContent='Verbindung unterbrochen. Wir versuchen es automatisch erneut.';
     action(body,'Treffs neu laden',()=>load());
    }
-  }finally{clearTimeout(timer);pending=false;body.inert=false}
+  }finally{
+   clearTimeout(timer);
+   if(quiet){if(poll===ac)poll=null}
+   else{
+    pending=false;
+    if(valid()&&resume){if(!document.hidden)void load()}
+    else{body.inert=false;body.style.visibility=''}
+   }
+  }
  }
  await load();
 }
