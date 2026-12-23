@@ -228,19 +228,22 @@
     dlg.querySelector('button').onclick=()=>dlg.close();
     ladeZeigen();
   }
+  let ladeUhr=0;
   function ladeZeigen(){
     const host=dlg?.querySelector('[data-laden]');if(!host||host.classList.contains('fehler'))return;
-    const p=Math.min(100,Math.round(ladeZahl*100/(LADE_FEST+(P696Spiel.SCHRITTE||0))));
+    // Viele Abrufe werden gleichzeitig fertig: Die Zahl holt in kleinen Schritten auf, statt zu springen
+    const zahl=ladeZahl,soll=Math.min(100,Math.round(ladeZahl*100/(LADE_FEST+(P696Spiel.SCHRITTE||0)))),p=Math.min(soll,Number(host.dataset.stand||0)+12);
+    host.dataset.stand=p;clearTimeout(ladeUhr);ladeUhr=setTimeout(()=>{ladeUhr=0;if(p<soll||ladeZahl!==zahl)ladeZeigen();},50);
     host.querySelector('.p696sp-ladebalken span').style.width=p+'%';host.querySelector('[role=progressbar]').setAttribute('aria-valuenow',String(p));
     host.querySelector('[data-prozent]').textContent=p+' %';
     const text=p<25?'Die Runde wird geöffnet':p<60?'Gold, Packs und Squad kommen':'Tabelle und Verlauf kommen',st=host.querySelector('[role=status]');
     if(st.textContent!==text)st.textContent=text;
   }
-  const ladeSchritt=()=>{ladeZahl++;ladeZeigen();};
+  const ladeSchritt=()=>{ladeZahl++;if(!ladeUhr)ladeZeigen();};
   const zaehl=x=>Promise.resolve(x).finally(ladeSchritt);
   async function refresh(id=d?.id){
     const seq=++tabGeneration,uid=me(),isCurrent=()=>seq===tabGeneration&&me()===uid&&dlg?.open;
-    if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;tab='lauf';render();live();}return;}
+    if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;laedt=false;tab='lauf';render();live();}return;}
     const next=await zaehl(rpc('p696_stand',{c:id||null}));
     if(!isCurrent())return;
     const spielt=!!next?.spiel&&typeof P696Spiel!=='undefined';
@@ -263,10 +266,11 @@
     if(!isCurrent())return;
     const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
     // In Spielrunden laden die drei Teile gleichzeitig, sonst wie bisher nacheinander
-    if(spielt)await Promise.all([club(),P696Spiel.refresh(next,ladeSchritt),gemeinsamLaden(next).catch(()=>{})]);
+    if(spielt)await Promise.all([club(),P696Spiel.refresh(next,ladeSchritt)]);
     else{await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
     if(!isCurrent())return;
     if(d?.id!==next.id)fixMessage='';
+    laedt=false;
     d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
@@ -402,7 +406,7 @@
       if(cmd==='karteanfragen'){
         const lat=Number(btn.dataset.lat),lon=Number(btn.dataset.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
         sheet('Karte für deine Gegend','<p>Wir legen eine Karte für rund 30 × 30 km um diesen Ort an. Dafür speichern wir den Ort auf etwa 2 km gerundet und sieben Tage lang, wer angefragt hat. Meist ist sie nach wenigen Minuten da.</p>',async()=>{
-          const r=await P696Laufkarte.anfragen(lat,lon);msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
+          const r=await P696Laufkarte.anfragen(lat,lon);karteAngefragt=[lat,lon];dlg.querySelectorAll('[data-karte-fehlt]').forEach(x=>{x.innerHTML=karteFehlt([lat,lon]);});msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
         },'Karte anfordern');return;
       }
       if(cmd==='pausieren')await T.pause();
@@ -561,6 +565,8 @@
     try{
       await T.recover(id||cached?.id);if(!current())return;
       const activeRun=T.state().run;
+      // Mit Netz steht der laufende Lauf sofort da, während die Runde lädt. Das ist nicht „Offline“.
+      laedt=!!activeRun&&navigator.onLine;
       if(activeRun||!navigator.onLine)await localView(activeRun);
       if(activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
@@ -570,6 +576,7 @@
       if(queue.some(r=>r.phase==='queued')||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
       if(!current())return;
+      if(laedt){laedt=false;if(d&&offline){render();live();}}
       if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
       const laden=dlg.querySelector('[data-laden]');
@@ -587,6 +594,11 @@
     if(offen){b.dataset.vorher??=b.textContent;b.textContent='Zurück zu deinem Lauf';}
     else if(b.dataset.vorher){b.textContent=b.dataset.vorher;delete b.dataset.vorher;}
   }
+  // Nach dem Ende einer Spielrunde bleibt die Karte noch 14 Tage stehen: letzte Packs, Wochenabschluss, Endstand und Siegerehrung
+  // gibt es erst danach, und einen anderen Weg in die Runde hat die App nicht. Wer nicht dabei war, sieht sie nach dem Ende nicht mehr,
+  // die Leitung kommt wie bisher über „Laufchallenge öffnen“ in die Verwaltung.
+  const NACHSPIEL=14*864e5;
+  const karteBis=x=>Date.parse(x.ende)+(x.spiel===true&&x.teilnahme?NACHSPIEL:0);
   // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.
   let fortgesetzt='';
   let emptyHome=null,homeRequest=0,homeRequestRole='';
@@ -611,26 +623,27 @@
       if(uid!==me())return;
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&Date.parse(x.ende)>Date.now();
+      const banner=(manage||x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&karteBis(x)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
       el.id=banner?'p696entry':'p696verwaltung';
       el.className=banner?'card p696-entry':'card';
-      el.dataset.end=banner?x.ende:'';
+      el.dataset.end=banner?new Date(karteBis(x)).toISOString():'';
+      const los=x.spiel&&Date.parse(x.ende)<=Date.now()?'Zum Endstand':manage||x.teilnahme?'Zur Challenge':'Jetzt mitlaufen';
       const prev=homeModel;
       homeModel=banner?x:null;
       // Bei unveränderter Teilnahme den Fokus und den vorhandenen Inhalt erhalten.
-      if(banner&&prev&&prev.id===x.id&&el.dataset.challenge===x.id&&
+      if(banner&&prev&&prev.id===x.id&&el.dataset.challenge===x.id&&el.dataset.los===los&&
          ['admin','name','darf','teilnahme','mitglied_seit','jugendschutz'].every(k=>prev[k]===x[k])){
         const total=el.querySelector('.p696-teamzahl');
         if(total&&JSON.stringify(prev.stand)!==JSON.stringify(x.stand))total.innerHTML=teamZahl(x.stand);
         farbe(el,x.stand);teamTicker();return;
       }
       if(banner){
-        el.dataset.challenge=x.id;
+        el.dataset.challenge=x.id;el.dataset.los=los;
         el.innerHTML='<img class="p696-laufbild" src="partner/laufkurve.webp" alt="" aria-hidden="true"><div class="p696-entry-content"><small>Laufchallenge</small><h3>'+esc(x.name)+'</h3>'+teamAnzeige(x.stand)+'</div>'+
-          action('los',manage||x.teilnahme?'Zur Challenge':'Jetzt mitlaufen',true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
+          action('los',los,true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
         el.querySelector('[data-go="los"]').onclick=()=>open(x.id);
         window.svFeedBadge?.(el.querySelector('[data-go="los"]'),x.teilnahme&&!x.jugendschutz?uid:null,null,x.id);
         if(x.admin||x.teilnahme&&!x.jugendschutz)el.querySelector('[data-gemeinsam-slot]').setAttribute('aria-busy','true');

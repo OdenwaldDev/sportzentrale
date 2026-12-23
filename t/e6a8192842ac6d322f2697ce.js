@@ -128,6 +128,8 @@
         }
         if(!s.isConnected)return false;
         if(!['treffer','abgewehrt'].includes(r?.ergebnis))throw new Error('Der Angriff ist nicht bestätigt. Geh zurück und öffne deine Karten neu, dort siehst du, ob die Karte noch da ist.');
+        // Die Karte ist verbraucht. Bis die Runde neu geladen ist, soll niemand sie noch einmal antippen
+        dlg.querySelectorAll('.p696-body [data-id="'+karte.id+'"]').forEach(x=>{x.disabled=true;x.setAttribute('aria-busy','true');});
         treffer(s,dlg,d,karte.sonder,r,refresh,msg);return false;
       }:null,A.leer,refresh);
     const haupt=sub.querySelector('.p696sp-haupt');
@@ -238,13 +240,15 @@ const P696Spiel = (() => {
   const MELDEN=[['bergab','Die Strecke geht bergab'],['laufband','Das war ein Laufband'],['passt_nicht','Zeit oder Strecke passen nicht zum Screenshot'],['nicht_heute','Der Screenshot ist nicht von heute'],['anderes','Etwas anderes']];
   const km=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
   const dauer=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
-  const schnitt=(m,s)=>m>0&&s>0?dauer(s*1000/m):'';
+  const schnitt=(m,s)=>m>0&&s>0?dauer(Math.floor(s*1000/m)):'';  // abgerundet wie beim Aufzeichnen (clock in ui.js)
   // „Foto aufnehmen“ beendet die iPhone-App, bis ein Store-Build mit NSCameraUsageDescription draußen ist: dort nur aus der Galerie (R1, Punkt 2)
   const nurGalerie=()=>{try{const c=window.Capacitor;return !!c&&(c.isNativePlatform?.()??true)&&c.getPlatform?.()==='ios';}catch(e){return false;}};
   const galerieHinweis=()=>nurGalerie()?'<p class="p696sp-hinweis" data-nurgalerie>Wähle ein Foto aus deiner Galerie. Direkt aufnehmen geht in der iPhone-App noch nicht: Mach das Foto vorher mit der Kamera.</p>':'';
-  const heute=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
+  // Ein Datumsformat für alle: je Zeile neu angelegt kostete es im langen Verlauf eine Zehntelsekunde
+  const TAG_BERLIN=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}),WOCHENTAG=new Intl.DateTimeFormat('de-DE',{weekday:'long'});
+  const heute=()=>TAG_BERLIN.format(new Date());
   const wann=t=>new Date(t).toLocaleString('de-DE',{timeZone:'Europe/Berlin',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  const tagName=t=>new Date(t+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long'});
+  const tagName=t=>{const x=new Date(t+'T12:00:00');return isNaN(x)?'':WOCHENTAG.format(x);};
   const datumLang=t=>t?new Date(String(t).slice(0,10)+'T12:00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long'}):'';
   const kuerzel=n=>String(n||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   // Zeit aus „47:10“, „1:02:30“ oder „47“ (Minuten) in Sekunden
@@ -284,13 +288,23 @@ const P696Spiel = (() => {
     // Jeder Abruf zählt einmal, auch wenn er entfällt oder scheitert. Fehlt einer, bleibt der Rest nutzbar.
     const lade=(an,f)=>(an?Promise.resolve().then(f).catch(()=>null):Promise.resolve(null)).finally(()=>schritt?.());
     // 11 Anmeldung: Wer noch nicht dabei ist, bekommt Text und Vorschau der Einwilligung vom Server
-    if(!d.teilnahme){const an=await lade(true,()=>api2(d,'einwilligung'));if(an)states.set(d,{anmeldung:an});else states.delete(d);return;}
-    const s=await lade(true,()=>api(d,'stand'));
-    if(!s){states.delete(d);return;}
+    if(!d.teilnahme){
+      // Die Spielleitung muss nicht mitspielen: Prüfliste und Foto-Aufgabe gibt es auch ohne Anmeldung
+      const [an,st]=await Promise.all([lade(true,()=>api2(d,'einwilligung')),lade(true,()=>api(d,'stand'))]);
+      if(st?.spielleitung){
+        const [leitung,aufgabe]=await Promise.all([lade(true,()=>api(d,'pruefliste')),lade(true,()=>api2(d,'aufgabe'))]);
+        states.set(d,{...st,leitung,aufgabe,anmeldung:an||{}});
+      }else if(an)states.set(d,{anmeldung:an});else states.delete(d);
+      return;
+    }
     const w0=wahl[d.id]||(wahl[d.id]={filter:'alle'}),filter=w0.filter;
+    // Alles gleichzeitig, damit die Runde auch im langsamen Netz schnell steht. Nur die Prüfliste wartet auf den Stand.
+    // Der Verlauf der Einheiten ist ein Rückfall: geholt wird er nur, wenn der Spielverlauf nicht lädt (beide sind am Ende der Runde über 100 KB groß).
+    const standP=lade(true,()=>api(d,'stand')),pulsP=lade(true,()=>api2(d,'verlauf',{filter}));
     // Das Tagespack (511) legt der Server beim Abruf „start“ an, einmal am Tag. Gold gibt es erst beim Öffnen.
-    const [verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([lade(true,()=>api(d,'verlauf')),lade(s.spielleitung,()=>api(d,'pruefliste')),
-      lade(true,()=>api2(d,'start')),lade(true,()=>api2(d,'verlauf',{filter})),lade(true,()=>api2(d,'tabelle')),lade(s.teilnahme,()=>api2(d,'squad'))]);
+    const [s,verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([standP,lade(true,async()=>Array.isArray((await pulsP)?.eintraege)?null:api(d,'verlauf')),lade(true,async()=>(await standP)?.spielleitung?api(d,'pruefliste'):null),
+      lade(true,()=>api2(d,'start')),pulsP,lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'squad'))]);
+    if(!s){states.delete(d);return;}
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
     const mit=s.teilnahme||s.spielleitung,
       wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
@@ -521,7 +535,7 @@ const P696Spiel = (() => {
       '<li>eine Einheit für dein <b>Wochenziel</b>'+(wz.erreicht?': geschafft':'')+'</li></ul>'+
       '<p class="p696sp-hinweis">'+(bonus?'Dein Bonus-Pack wartet auf dich.':'Bonus-Packs zählen extra.')+'</p>',
       bonus?async()=>{sub.danach=()=>packOeffnen(dlg,d,bonus,refresh,msg);}:null,bonus?'Bonus-Pack öffnen':'',refresh);
-    if(!bonus)sub.querySelector('form').insertAdjacentHTML('beforeend','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Fertig</button>');
+    if(!bonus)sub.querySelector('.p696sp-blattfuss').insertAdjacentHTML('beforebegin','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Fertig</button>');
     sub.querySelector('[data-fertig]')?.addEventListener('click',()=>sub.close());
   }
 
@@ -538,7 +552,10 @@ const P696Spiel = (() => {
     if(lookVon(pk.quelle))sub.classList.add('look-'+lookVon(pk.quelle)[0]);
     dlg.append(sub);sub.showModal();
     let r=null;
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;const p=Promise.resolve(refresh?.()).catch(()=>{});if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;
+      // Bis die Runde neu geladen ist, stand das geöffnete Pack noch zum Öffnen da
+      dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=true;x.setAttribute('aria-busy','true');});
+      const p=Promise.resolve(refresh?.()).catch(()=>dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=false;x.removeAttribute('aria-busy');}));if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
     const show=st=>st==='gold'||st==='legende';
     const zeig=(html,klasse)=>{sub.innerHTML='<div class="p696sp-schritt '+(klasse||'')+(ruhig()?'':' rein')+'">'+html+'</div><p role="status" class="p696sp-status"></p>';
       sub.querySelector('[data-zu]')?.addEventListener('click',()=>sub.close());sub.querySelector('.p696sp-haupt')?.focus();};
@@ -553,7 +570,7 @@ const P696Spiel = (() => {
     const vorStart=pk.quelle==='vorfreude'&&states.get(d)?.spiel?.vor_start!==false;  // liegen geblieben: Nach dem Start sind die Karten spielbar
     const goldKarte=(n,oben,art)=>'<div class="p696sp-spielkarte sonder goldkarte'+(art?' '+art:'')+'">'+(oben?'<span class="p696sp-klein">'+oben+'</span>':'')+MUENZE+'<b class="p696sp-plus">+'+goldTxt(n)+'</b><span class="p696sp-goldwort">GOLD</span></div>';
     const standTxt=()=>'<p class="p696sp-mitte">Neuer Stand: <b>'+goldTxt(r.gold_jetzt)+' Gold</b>'+
-      (r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+' Plätze')+' hoch':''):'')+'</p>';
+      (r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+'\u00a0Plätze')+' hoch':''):'')+'</p>';
     const inhalt=()=>{
       const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
       if(r.schatz_gold>0)k.push(goldKarte(r.schatz_gold,'DER SCHATZ','schatz'));
@@ -658,7 +675,7 @@ const P696Spiel = (() => {
   }
 
   // ===== 0.99.680: eigene Hülle nach dem UI-Konzept (docs/696-spielschicht/ui-konzept). Kein Kopf und keine Reiter der alten Laufchallenge. =====
-  const berlinTag=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(t));
+  const berlinTag=t=>TAG_BERLIN.format(new Date(t));
   const tagPunkt=t=>{const x=berlinTag(t).split('-');return x[2]+'.'+x[1]+'.';};
   const patchKeys=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung','rotekarte','abstauber','gold'];
   function patchTon(key){
@@ -694,10 +711,10 @@ const P696Spiel = (() => {
   const kmKurz=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:1});
 
   // 11 Anmeldung: drei Sätze, Einverständnis (Pflicht und freiwillig vom Server), Vorfreude-Packs, ein Knopf
-  function anmeldungHtml(d,a){
+  function anmeldungHtml(d,a,s){
     if(!a)return '';
     const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
-    const sek=(t,inh)=>'<div class="p696sp p696sp-seite p696sp-anmeldung" data-spiel-anmeldung>'+kopf(esc(kick),t)+inh+'</div>';
+    const sek=(t,inh)=>'<div class="p696sp p696sp-seite p696sp-anmeldung" data-spiel-anmeldung>'+kopf(esc(kick),t)+(s?.spielleitung?leitHinweis(s):'')+inh+'</div>';
     if(a.mitglied)return '';
     // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
     if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
@@ -712,7 +729,7 @@ const P696Spiel = (() => {
     return sek('Bist du dabei?','<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
       '<p class="p696sp-leise">Wer am '+esc(tagPunkt(d.ende))+' das meiste Gold hat, gewinnt.</p><p class="p696sp-lbl">Dein Einverständnis</p><div class="p696sp-haken-liste">'+
       (a.pflicht||[]).map(x=>box(x,true)).join('')+(a.freiwillig||[]).map(x=>box(x,false)).join('')+'</div>'+
-      (a.hinweis?'<p class="p696sp-leise klein">'+esc(a.hinweis)+' Mehr dazu in der <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>':'')+
+      (a.hinweis?'<p class="p696sp-leise klein">'+esc(a.hinweis)+' Mehr dazu in der <a class="p696sp-textlink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>':'')+
       (n>0?'<div class="p696sp-frueh2 p696sp-winter">'+minipack('bronze',false,'vorfreude')+'<div><b>Früh dran: '+n+(n===1?' Vorfreude-Pack':' Vorfreude-Packs')+'</b><span>'+(n===1?'Heute gibt es eins.':'Ab heute jeden Tag eins bis zum Start. Das erste gibt es sofort.')+'</span></div></div>':'')+
       '<p role="status" class="p696sp-status" data-anmeldung-status></p>'+
       '<button type="button" class="p696sp-gross-knopf" data-spiel="anmelden">'+(n>0?'Anmelden und erstes Pack öffnen':'Anmelden')+'</button>');
@@ -721,7 +738,12 @@ const P696Spiel = (() => {
     const a=states.get(d)?.anmeldung,sec=b.closest('[data-spiel-anmeldung]'),st=sec.querySelector('[data-anmeldung-status]');
     const haken={};sec.querySelectorAll('.p696sp-haken input').forEach(i=>haken[i.name]=i.checked);
     const fehlt=(a.pflicht||[]).find(x=>!haken[x.key]);
-    if(fehlt){st.textContent='Bitte bestätige alle Punkte ohne „freiwillig“.';sec.querySelector('input[name="'+fehlt.key+'"]')?.focus();return;}
+    if(fehlt){
+      st.textContent='Bitte bestätige alle Punkte ohne „freiwillig“.';
+      // Der Hinweis steht am Handy unter dem sichtbaren Teil, darum zeigen es auch die Haken selbst
+      sec.querySelectorAll('.p696sp-haken.pflicht').forEach(l=>{const i=l.querySelector('input'),zeig=()=>{l.classList.toggle('fehlt',!i.checked);if(!sec.querySelector('.fehlt'))st.textContent='';};zeig();i.onchange=zeig;});
+      sec.querySelector('input[name="'+fehlt.key+'"]')?.focus();return;
+    }
     b.disabled=true;st.textContent='';
     try{
       const r=await api2(d,'beitreten',{fassung:a.fassung,text_sha:a.text_sha,haken});

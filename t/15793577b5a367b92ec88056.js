@@ -194,6 +194,13 @@ const P696Tracker = (() => {
   const membershipKey=(uid,c)=>uid+'/'+c;
   const bridge=(name)=>window.Capacitor?.isPluginAvailable?.(name) ? window.Capacitor.Plugins[name] : null;
   const notify=()=>window.dispatchEvent(new Event('p696track'));
+  // Meldungen aus Netz und Datenbank in Alltagssprache. Eigene Sätze des Servers (P0…, 23P01 und weitere) bleiben, wie sie sind.
+  function klartext(error){
+    const c=String(error?.code||'');
+    if(['57014','55P03','40P01','40001'].includes(c)||/^PGRST00/.test(c))return 'Der Server ist gerade ausgelastet. Versuch es gleich noch einmal.';
+    if(!c&&/fetch|network|load failed|connection|abort|timed? ?out/i.test(error?.message||''))return 'Keine Verbindung. Versuch es gleich noch einmal.';
+    return error?.message||'Das hat nicht geklappt. Versuch es gleich noch einmal.';
+  }
   async function rpc(name,args,uid=owner()){
     const sb=window.SVBC.sb;
     const {data:{session}}=await sb.auth.getSession();
@@ -201,7 +208,7 @@ const P696Tracker = (() => {
       throw new Error('Das Konto hat gewechselt. Öffne die Laufchallenge erneut.');
     // Use the very session we checked, including when another tab signs in during this request.
     const {data,error}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
-    if(error)throw Object.assign(new Error(error.message),{code:error.code});
+    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
   }

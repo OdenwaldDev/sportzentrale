@@ -23,7 +23,7 @@
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start>'+kopf('696 Run Club',sp.vorbei?'Runde vorbei':'Woche '+esc(sp.woche_nr)+' von '+esc(sp.wochen),ichKnopf)+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+gestrichenHtml(d,s)+leitHinweis(s)+
       '<div class="p696sp-goldkarte2"><div><span class="p696sp-zahlzeile">'+MUENZE+'<span class="p696sp-lbl">Dein Gold</span></span><b class="p696sp-gold2">'+goldTxt(sp.gold)+'</b>'+
-        '<span class="p696sp-orange">'+(sp.vorbei?'Gold der Runde':(sp.gold_heute?'+'+goldTxt(sp.gold_heute)+' heute':'heute noch nichts')+(sp.tagespack?.heute==='geoeffnet'?'<br>Tagespack geöffnet':sp.tagesgold?'<br>Tagesgold abgeholt':''))+'</span></div>'+
+        '<span class="p696sp-orange">'+(sp.vorbei?'Gold der Runde':(sp.gold_heute?(sp.gold_heute<0?'−':'+')+goldTxt(Math.abs(sp.gold_heute))+' heute':'heute noch nichts')+(sp.tagespack?.heute==='geoeffnet'?'<br>Tagespack geöffnet':sp.tagesgold?'<br>Tagesgold abgeholt':''))+'</span></div>'+
         (sp.platz?'<button type="button" class="p696sp-platz2" data-go="tab/tabelle" aria-label="Platz '+esc(sp.platz)+' von '+esc(sp.teilnehmer)+', zur Tabelle"><span>PLATZ</span><b>'+esc(sp.platz)+'</b></button>':'')+'</div>'+
       haupt+(EX?EX.startZeilen(sp):'')+
       (geschenk&&!sp.pause?packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
@@ -80,11 +80,12 @@
     const q=s.squad,sp=s.spiel;
     if(!q||!sp?.teilnahme||sp.vor_start)return '';
     const karten=q.squad||[],bank=q.bank||[],plaetze=q.plaetze||4,wo=q.woche||{},frei=Math.max(0,plaetze-karten.length);
-    const start=q.startpack&&!q.startpack.geoeffnet;
+    const start=q.startpack&&!q.startpack.geoeffnet,startPk=start&&(sp.packs_offen||[]).find(x=>x.quelle==='start');
     const leer=Array.from({length:frei},(_,i)=>'<div class="p696sp-sk leer"><span>'+(i<(q.leer_austritt||0)?'Platz frei. Ein Spieler aus deinem Squad ist ausgetreten.':'Freier Platz')+'</span>'+
       (bank.length&&q.offen?'<button type="button" class="p696-btn" data-spiel="aufstellen-frei">Karte aufstellen</button>':'')+'</div>').join('');
     return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Dein Squad',ichKnopf,q.wechsel_frei>0?(q.wechsel_frei===1?'1 Wechsel heute frei':q.wechsel_frei+' Wechsel heute frei'):'Heute kein Wechsel mehr')+
-      (start?'<div class="p696sp-k"><b>Dein Startpack wartet.</b><span class="p696sp-leise">Darin sind Gold und bis zu vier Mitspieler für dein Squad. Du öffnest es auf dem Start.</span></div>':
+      (start?'<div class="p696sp-k"><b>Dein Startpack wartet.</b><span class="p696sp-leise">Darin sind Gold und bis zu vier Mitspieler für dein Squad.</span></div>'+
+        (startPk?'<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(startPk.id)+'">Startpack öffnen</button>':''):
       '<div class="p696sp-squadgold2">'+MUENZE+'<b class="p696sp-heim">+'+goldTxt(wo.gebucht)+'</b><span>diese Woche von deinen '+(karten.length===1?'einer Karte':karten.length===4?'vier':karten.length+' Karten')+'. Sonntag gibt es ein Bronze-Pack je Wochenziel.'+
         (wo.wartet>0&&!wo.frei?'<br><b>+'+goldTxt(wo.wartet)+' warten</b> auf deine erste Einheit der Woche.':'')+'</span></div>')+
       (EX?EX.squadHinweis(q):'')+'<div class="p696sp-skgitter">'+karten.map(k=>karteHtml(k)).join('')+(start?'':leer)+'</div>'+
@@ -205,7 +206,7 @@
     const sub=blatt(dlg,'Wochenabschluss',(ab?'<p class="p696sp-klein">WOCHE '+esc(ab.woche_nr)+'</p>':'')+(vorher||'')+z.html+
       '<p class="p696sp-plus">'+(summe>=0?'+':'')+goldTxt(summe)+'</p><p class="p696sp-goldwort">GOLD</p>'+
       (s?.duell?.fordern_offen?'<p class="p696sp-mitte"><button type="button" class="p696sp-link" data-fordern2>Duell für Woche '+esc(s.duell.woche_nr)+' fordern</button></p>':''),null,'',refresh);
-    sub.querySelector('form').insertAdjacentHTML('beforeend','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Weiter</button>');
+    sub.querySelector('.p696sp-blattfuss').insertAdjacentHTML('beforebegin','<button type="button" class="p696-btn primary p696sp-haupt" data-fertig>Weiter</button>');
     sub.querySelector('[data-fertig]').onclick=()=>sub.close();sub.querySelector('[data-zu]').textContent='Zurück';
     sub.querySelector('[data-fordern2]')?.addEventListener('click',()=>{sub.danach=()=>fordern(dlg,d,refresh,()=>{});sub.close();});
   }
@@ -796,7 +797,8 @@
   function seite(tab,d,extra){
     const s=states.get(d);extraJetzt=extra||null;
     if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht. Versuch es gleich noch einmal.</p></div></div>';
-    if(s.anmeldung)return anmeldungHtml(d,s.anmeldung)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
+    if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
+    if(s.anmeldung)return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
     if(tab==='puls')return Array.isArray(s.spielverlauf?.eintraege)?spielVerlaufHtml(d,s):verlaufHtml(d,s);
     if(tab==='squad')return squadHtml(d,s)||'<div class="p696sp p696sp-seite">'+kopf('','Dein Squad')+'<div class="p696sp-k"><p>Dein Squad gibt es ab dem Start der Runde.</p></div></div>';
@@ -873,7 +875,7 @@
         else if(art==='melden'&&e)melden(dlg,d,e,zeichnen||refresh,msg);
         else if(art==='nachweis'&&e){b.disabled=true;await nachweis(dlg,d,e,zeichnen||refresh,msg);b.disabled=false;}
         else if(art==='streichen'&&e)streichen(dlg,d,e,refresh,msg);
-        else if(art==='passt'&&e){b.disabled=true;await api(d,'passt',{id:e.id});msg('Bestätigt.');await refresh();}
+        else if(art==='passt'&&e){b.disabled=true;await api(d,'passt',{id:e.id});b.closest('li')?.remove();msg('Bestätigt.');await refresh();}
         else if(art==='nachtragen')nachtragen(dlg,d,refresh,msg);
         else if(art==='werte'){b.disabled=true;await werte(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='verstanden'){localStorage.setItem(gesehenKey(d,b.dataset.id),'1');b.closest('[data-spiel-gestrichen]')?.remove();}
@@ -959,7 +961,7 @@ const P696 = (() => {
     return '<i class="p696-emblem sportThread '+(i>=16?'lockerThread ':i>=8?'clubThread ':'')+'tone-'+esc(tone)+'" aria-hidden="true" style="background-position:'+((i%4)*100/3)+'% '+(i>=16?Math.floor((i-16)/4)*100/3:i%8>=4?100:0)+'%"></i>';
   }
   let d=null,locker=null,admin=null,dlg=null,tab='team',profilVon='team',notice='',busy=false,tabGeneration=0,queue=[],filter='meter',period='alle',mode='alle',teamFilter='alle';
-  let season={},scores={},photos=Object.create(null),inputCache=new Map(),homeAt=0,homeUid='',month='',offline=false,openGeneration=0,viewOwner=null;
+  let season={},scores={},photos=Object.create(null),inputCache=new Map(),homeAt=0,homeUid='',month='',offline=false,laedt=false,openGeneration=0,viewOwner=null;
   const views=[['team','Club'],['lauf','Laufen'],['puls','Teamtreff'],['locker','Locker'],['profil','Profil']];
   const icons={
     team:'M3 19V9l9-6 9 6v10h-6v-6H9v6z',lauf:'m4 17 4-2 2-7 3 2 2 4 5 1 1 3H4z M14 6l2-3',
@@ -1273,7 +1275,14 @@ const P696 = (() => {
   function gemeinsamHtml(view,stand){
     return typeof P696Gemeinsam==='undefined'?'':P696Gemeinsam.html(view,stand);
   }
+  // In Spielrunden zeigt der Club diese alten Bestenlisten nicht, und auf der Startseite im Bereich Gesundheit ist ihr Platz ausgeblendet.
+  // Der Abruf ist der teuerste der App (am Ende einer vollen Runde über eine Sekunde, alle 15 Sekunden): nur holen, wenn ihn jemand sieht.
+  function gemeinsamGesehen(stand){
+    if(!stand?.spiel)return true;
+    return !(dlg?.open&&d?.id===stand.id)&&document.getElementById('panel-home')?.dataset.bereich!=='gesundheit';
+  }
   async function gemeinsamLaden(stand){
+    if(!gemeinsamGesehen(stand))return;
     if(typeof P696Gemeinsam!=='undefined'&&(stand?.teilnahme&&stand.darf||stand?.admin))await P696Gemeinsam.refresh(stand);
   }
   function gemeinsamBinden(host,stand,callback){
@@ -1511,7 +1520,7 @@ const P696 = (() => {
   const schalter=(name,titel,text,an)=>'<label class="p696sp-schalter"><span><b>'+esc(titel)+'</b><small>'+esc(text)+'</small></span><input type="checkbox" role="switch" name="'+name+'" '+(an?'checked':'')+'></label>';
   function spTracker(){
     const {run,active,signal,startet}=T.state(),same=run?.c===d.id;
-    let h=offline?'<p class="p696-offline">Offline. Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>':'';
+    let h=offline&&laedt?'<p class="p696sp-leise klein" role="status">Deine Runde wird geladen.</p>':offline?'<p class="p696-offline">Offline. Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>':'';
     if(!run)h+=spErgebnis();
     if(same)h+=spLauf(run,active,signal,startet);
     else if(run)h+='<p>Für eine andere Runde ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
@@ -1619,6 +1628,13 @@ const P696 = (() => {
     const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=active&&run.instant&&alt<20?clock(run.instant):'0:00';
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
+  // Nach der Anfrage steht hier kein Knopf mehr, sonst fragt man dieselbe Gegend noch einmal an
+  let karteAngefragt=null;
+  function karteFehlt(p){
+    const da=karteAngefragt&&Math.abs(karteAngefragt[0]-p[0])<.1&&Math.abs(karteAngefragt[1]-p[1])<.15;
+    return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Hier gibt es noch keine Straßenkarte.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+  }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
     if(!host)return;
@@ -1633,7 +1649,7 @@ const P696 = (() => {
       const spur=host.dataset.hier===undefined&&(!o.ganz||(o.segmente||[]).some(x=>x.length>1));
       host.innerHTML=spur?runMap([],{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
-      if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML='<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Hier gibt es noch keine Straßenkarte.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';}
+      if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
     }
     host.classList.toggle('wartet',!host.firstChild);
   }
@@ -1651,7 +1667,8 @@ const P696 = (() => {
   }
   function live(){if(!dlg?.open||tab!=='lauf')return;const {run,signal}=T.state();if(!run)return;
     const set=(id,txt)=>{const el=dlg.querySelector(id);if(el)el.textContent=txt;};
-    window.svLadeRing?.(dlg.querySelector('#p696live'),run.moving,T.state().active);
+    // Aktiv-XP gibt es nur außerhalb der Spielrunden
+    if(!run.spiel)window.svLadeRing?.(dlg.querySelector('#p696live'),run.moving,T.state().active);
     set('#p696dist',km(run.preview));set('#p696gps',signal);
     if(run.spiel&&run.phase==='recording'){zeitZeigen();if(!sekTakt)sekTakt=setInterval(zeitZeigen,1000);}
     set('#p696live',clock(run.moving||0)+' in Bewegung · '+(run.instant?clock(run.instant)+' min/km aktuell':'Warte auf Tempo')+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':''));
