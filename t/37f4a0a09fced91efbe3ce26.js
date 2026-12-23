@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.720',v:'0.99.720',datum:'2026-12-23',titel:'Doppelpass in Anthrazit',kurz:'Größere Seitentasten und eine ruhigere Textvorschau erleichtern die Heftarbeit.',punkte:[{t:'Die Farben im Heftplan passen zur Seitenauswahl. Die eigentlichen Druckseiten bleiben weiß.'}]},
   {id:'0.99.719',v:'0.99.719',datum:'2026-12-23',titel:'Nutzung im Vordergrund',kurz:'Die freiwillige Statistik zählt Seitenwechsel erst, wenn das Fenster aktiv ist.',punkte:[{t:'Nach einer kurzen Netzpause werden offene Statistikpakete mit derselben Kennung erneut versucht.'}]},
   {id:'0.99.718',v:'0.99.718',datum:'2026-12-23',titel:'Bandenbeiträge im Vergleich',kurz:'Fehlende Beiträge bleiben offen. Eine eingetragene Null zählt weiterhin.',punkte:[{t:'Bei unklaren Paketpreisen bleibt der angebotene Platz sichtbar, bis der Preis geklärt ist.'}]},
   {id:'0.99.717',v:'0.99.717',datum:'2026-12-23',titel:'Trainer werden in Mörlenbach',kurz:'Für unsere Trainerinnen und Trainer übernimmt der Verein die Kursgebühr für den DFB-Basis-Coach.',punkte:[{t:'Bei der unverbindlichen Abfrage kannst du deinen Verein suchen oder selbst eintragen.'}]},
