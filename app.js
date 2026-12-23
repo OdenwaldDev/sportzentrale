@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.717', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.718', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.718',v:'0.99.718',datum:'2026-12-23',titel:'Bandenbeiträge im Vergleich',kurz:'Fehlende Beiträge bleiben offen. Eine eingetragene Null zählt weiterhin.',punkte:[{t:'Bei unklaren Paketpreisen bleibt der angebotene Platz sichtbar, bis der Preis geklärt ist.'}]},
   {id:'0.99.717',v:'0.99.717',datum:'2026-12-23',titel:'Trainer werden in Mörlenbach',kurz:'Für unsere Trainerinnen und Trainer übernimmt der Verein die Kursgebühr für den DFB-Basis-Coach.',punkte:[{t:'Bei der unverbindlichen Abfrage kannst du deinen Verein suchen oder selbst eintragen.'}]},
   {id:'0.99.716',v:'0.99.716',datum:'2026-12-23',titel:'Run Club · Lauf aufzeichnen neu',kurz:'Beim Aufzeichnen siehst du eine echte Straßenkarte. Unterwegs gibt es nur Pause, beenden fragt vorher nach, und dein Lauf zählt sofort.',punkte:[{r:'team',t:'Die Karte kommt vom Verein selbst, dein Standort geht an keinen Kartendienst. Für das Weschnitztal und Offenburg ist sie schon da. Bist du woanders, etwa im Urlaub, tippst du auf „Karte für deine Gegend anfordern“, meist ist sie nach wenigen Minuten da.'},{r:'team',t:'Unterwegs gibt es nur „Pause“. Aus der Pause geht es weiter oder zum Ziel. „Beenden“ fragt noch einmal nach.'},{r:'team',t:'Im Ziel siehst du Strecke, Zeit und Schnitt und ob alles plausibel ist. Ohne Strecke wird nichts gespeichert und nichts landet in der Prüfung.'},{r:'team',t:'Läufe und Screenshots zählen jetzt sofort. Nur bei groben Auffälligkeiten schaut die Spielleitung drauf.'}]},
   {id:'0.99.715',v:'0.99.715',datum:'2026-12-23',titel:'Fit-Inn: Erinnerung an die Einweisung',kurz:'Wer noch nicht zur Einweisung im Fit-Inn war, bekommt zweimal eine Erinnerung und danach eine Frist von 30 Tagen.',punkte:[{r:'team',t:'14 Tage nach der Zustimmung des Vereins fragt die App, ob die Einweisung geplant ist. Eine Woche später kommt die zweite Frage, wieder eine Woche später ein Hinweis mit Frist. Die Frist steht auch auf deiner Fit-Inn Karte.'},{r:'leitung',t:'Läuft die Frist ohne Einweisung ab, bekommen die Unterzeichner des Vereins eine Mitteilung. Beendet wird die Teilnahme nicht von selbst.'}]},
@@ -61997,10 +61998,10 @@ function pzZeitDaten(d,h,jahr=false){
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
   // Ein früherer Kontakt zur inzwischen erledigten Zusage ist kein neues Angebot.
   if((d.zusagen||[]).some(z=>z.sponsor===k.sponsor&&pzZusageAbgelaufen(z,h)&&z.zugesagt_am>=k.am))continue;
-  const price=d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis;
+  const price=pzModellCent(d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis);
   // Kontakte sind Modellwerte. Die Planungssaison bleibt beim Filtern fest.
   const plan=Number(d.angebotsSaison)||Number(k.am.slice(0,4))+(k.am.slice(5,7)>='07'?1:0);
-  add(1,{id:'kontakt'+k.id,beginn:plan+'-07-01',ende:(plan+3)+'-06-30',sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,price>0?(Math.round(Math.round(price*100)*90/100)/100).toFixed(2):null);
+  add(1,{id:'kontakt'+k.id,beginn:plan+'-07-01',ende:(plan+3)+'-06-30',sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,price>0?(Math.round(price*90/100)/100).toFixed(2):null);
  }
  for(const list of rows){
   list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.nr).localeCompare(String(b.nr)));
@@ -62030,20 +62031,27 @@ function pzPlanEnde(v){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.beginn)||!Number.isInteger(v.saisons)||v.saisons<1)return null;
  return (Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07')+v.saisons)+'-06-30';
 }
+// Beträge aus dem Bandenplan und der Preisliste. Leer ist kein kostenloser Platz.
+// Auch die Bruttorechnung für drei Jahre muss in sicheren Ganzzahlen bleiben.
+function pzModellCent(wert){
+ if(!['number','string'].includes(typeof wert)||!/^\d+(?:\.\d{1,2})?$/.test(String(wert)))return null;
+ const [euro,rest='']=String(wert).split('.');
+ const cent=Number(euro)*100+Number(rest.padEnd(2,'0'));
+ return Number.isSafeInteger(cent*357+50)?cent:null;
+}
 function pzPlanBeitraege(plan){
  const werte=new Map();
  for(const p of plan||[]){
   if(!p.sponsor||p.beendet)continue;
-  const cent=Math.round(Number(p.betrag)*100);
+  const cent=pzModellCent(p.betrag);
   const vor=werte.get(p.sponsor);
-  werte.set(p.sponsor,vor===null||p.betrag==null||!Number.isSafeInteger(cent)||cent<0?null:(vor||0)+cent);
+  werte.set(p.sponsor,vor===null||cent===null||!Number.isSafeInteger(((vor||0)+cent)*357+50)?null:(vor||0)+cent);
  }
  return werte;
 }
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h),clubStand=pzLetzteKontakte(d,h,'Club 496');
- const preis=Number(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
- const netto=Math.round(preis*100);
+ const netto=pzModellCent(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
  const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>v.art!=='spende'&&['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));

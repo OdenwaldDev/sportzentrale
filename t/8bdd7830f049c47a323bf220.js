@@ -617,10 +617,10 @@ function pzZeitDaten(d,h,jahr=false){
   if(!key||!k.kontakt_angebot||known.has(k.sponsor)||k.kontakt_stand==='Kein Interesse')continue;
   // Ein früherer Kontakt zur inzwischen erledigten Zusage ist kein neues Angebot.
   if((d.zusagen||[]).some(z=>z.sponsor===k.sponsor&&pzZusageAbgelaufen(z,h)&&z.zugesagt_am>=k.am))continue;
-  const price=d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis;
+  const price=pzModellCent(d.leistungen?.find(l=>l.key===key&&l.aktiv!==false)?.preis);
   // Kontakte sind Modellwerte. Die Planungssaison bleibt beim Filtern fest.
   const plan=Number(d.angebotsSaison)||Number(k.am.slice(0,4))+(k.am.slice(5,7)>='07'?1:0);
-  add(1,{id:'kontakt'+k.id,beginn:plan+'-07-01',ende:(plan+3)+'-06-30',sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,price>0?(Math.round(Math.round(price*100)*90/100)/100).toFixed(2):null);
+  add(1,{id:'kontakt'+k.id,beginn:plan+'-07-01',ende:(plan+3)+'-06-30',sponsor:k.sponsor,nr:'1896 · Modell für drei Jahre mit 10 % Nachlass',positionen:[{key}],ust_satz:d.verein?.ust_satz,dauer:3},k.am,price>0?(Math.round(price*90/100)/100).toFixed(2):null);
  }
  for(const list of rows){
   list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.nr).localeCompare(String(b.nr)));
@@ -650,20 +650,27 @@ function pzPlanEnde(v){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.beginn)||!Number.isInteger(v.saisons)||v.saisons<1)return null;
  return (Number(v.beginn.slice(0,4))-Number(v.beginn.slice(5,7)<'07')+v.saisons)+'-06-30';
 }
+// Beträge aus dem Bandenplan und der Preisliste. Leer ist kein kostenloser Platz.
+// Auch die Bruttorechnung für drei Jahre muss in sicheren Ganzzahlen bleiben.
+function pzModellCent(wert){
+ if(!['number','string'].includes(typeof wert)||!/^\d+(?:\.\d{1,2})?$/.test(String(wert)))return null;
+ const [euro,rest='']=String(wert).split('.');
+ const cent=Number(euro)*100+Number(rest.padEnd(2,'0'));
+ return Number.isSafeInteger(cent*357+50)?cent:null;
+}
 function pzPlanBeitraege(plan){
  const werte=new Map();
  for(const p of plan||[]){
   if(!p.sponsor||p.beendet)continue;
-  const cent=Math.round(Number(p.betrag)*100);
+  const cent=pzModellCent(p.betrag);
   const vor=werte.get(p.sponsor);
-  werte.set(p.sponsor,vor===null||p.betrag==null||!Number.isSafeInteger(cent)||cent<0?null:(vor||0)+cent);
+  werte.set(p.sponsor,vor===null||cent===null||!Number.isSafeInteger(((vor||0)+cent)*357+50)?null:(vor||0)+cent);
  }
  return werte;
 }
 function pzBandenModell(S,d,h,offers=[],unklar=[]){
  const last=pzLetzteKontakte(d,h),clubStand=pzLetzteKontakte(d,h,'Club 496');
- const preis=Number(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
- const netto=Math.round(preis*100);
+ const netto=pzModellCent(d.leistungen?.find(l=>l.key==='club'&&l.aktiv!==false)?.preis);
  const club=Number.isSafeInteger(netto)&&netto>0?Math.round(Math.round(netto*90/100)*3*119/100):null;
  const open=new Set([...unklar,...offers.map(e=>e.id)]),boards=new Set((d.banden||[]).filter(b=>b.partner_aktiv==='ja').map(b=>b.sponsor));
  const belegt=new Set([...(d.zusagen||[]).filter(z=>z.zugesagt_am&&z.zugesagt_am<=h&&!pzZusageAbgelaufen(z,h)),...d.vertraege.filter(v=>v.art!=='spende'&&['aktiv','unterschrieben'].includes(v.status)&&(!pzPlanEnde(v)||pzPlanEnde(v)>=h))].map(v=>v.sponsor));
