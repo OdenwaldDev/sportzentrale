@@ -63,6 +63,8 @@ textarea[readonly]{background:var(--flaeche2);color:var(--fg2)}
 .st.aus .m{background:transparent;box-shadow:none;border-bottom:2px dashed var(--grau)}
 .st.aus.einschub .m{color:var(--grau);text-decoration:line-through;border-bottom:0}
 .st.aus .leer{border-bottom:2px dashed var(--grau)}
+.st.absatz .m{display:inline-block;min-width:1.2em;margin-left:2px;text-align:center;color:var(--org);font-weight:700}
+.st.absatz.aus .m{color:var(--grau)}
 .st.streichung .m{background:rgba(255,120,100,.16);box-shadow:0 2px 0 #e0695f;color:var(--rot);text-decoration:line-through;text-decoration-thickness:2px}
 .st.streichung.aus .m{background:transparent;box-shadow:none;color:inherit;text-decoration:none;border-bottom:2px dashed var(--grau)}
 .tipp{margin:-4px 0 0;font-size:14px;color:var(--fg2)}
@@ -288,13 +290,34 @@ function schreibweiseIn(s, namen) {
   return out + s.slice(pos);
 }
 
+// Absätze nur gegen Textwüsten (0.99.711, Lukas 23.12.2026): Steht ein Block mit mehr als etwa fünf Sätzen ohne Absatz, darf die KI an
+// einem Themenwechsel eine Leerzeile setzen. Vorhandene Absätze und Zeilenumbrüche bleiben immer, nie mehr als nötig. Die App sichert das
+// ab: Eine Änderung, die einen Zeilenumbruch entfernt, fällt weg; ein neuer Umbruch zählt nur als Leerzeile anstelle des Leerzeichens
+// nach einem Satzende, in einer Zeile mit mindestens sechs Sätzen, mit mindestens zwei Sätzen davor und danach, und höchstens einer je
+// fünf Sätze. Alles andere, was Umbrüche hinzufügt, fällt weg.
+const nl = x => (String(x).match(/\n/g) || []).length;
+const ABK = new Set(['bzw', 'ca', 'nr', 'usw', 'ggf', 'vgl', 'evtl', 'inkl', 'zb', 'dr', 'str', 'hr', 'fr', 'st', 'jh', 'mio', 'tel', 'abt', 'bsp', 'etc', 'sog', 'ff', 'geb']);
+// Satzenden einer Zeile: Stelle direkt hinter dem Satzzeichen (samt schließenden Anführungszeichen, Klammern und Emojis)
+function satzEnden(z) {
+  const out = [], re = /[.!?…]+["“”»')\]]*(?:\s*(?:\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F)+)?(?=\s|$)/gu;
+  for (let m; (m = re.exec(z));) {
+    const w = (z.slice(0, m.index).match(/[\p{L}\p{N}]+$/u) || [''])[0];
+    if (/^\.+$/.test(m[0].trim()) && (w.length < 2 || /^\p{N}+$/u.test(w) || ABK.has(w.toLowerCase()))) continue;   // 13. · z. B. · A. Klee
+    out.push(m.index + m[0].length);
+  }
+  if (/[\p{L}\p{N}]/u.test(z.slice(out.length ? out[out.length - 1] : 0))) out.push(z.length);   // letzter Satz ohne Satzzeichen
+  return out;
+}
+
 // Stellen im Rohtext. Antwort: { stellen: [{id, a, e, alt, neu, art, nach?}], weg }
-// art: korrektur, klein, herzen (🧡💙 wird 💙🧡), ueberschrift (Einschub am Anfang)
+// art: korrektur, klein, streichung, absatz (Leerzeile gegen Textwüsten), herzen (🧡💙 wird 💙🧡), ueberschrift (Einschub am Anfang)
 function stellenBauen(roh, aenderungen, ueberschrift, namen) {
   roh = String(roh || ''); const acc = []; let weg = 0;
   for (const x of (Array.isArray(aenderungen) ? aenderungen : []).slice(0, 80)) {
     const alt = typeof (x && x.alt) === 'string' ? x.alt.replace(/\r\n?/g, '\n') : '', neu = typeof (x && x.neu) === 'string' ? x.neu.replace(/\r\n?/g, '\n') : null;
     if (!alt || neu === null || alt === neu) continue;
+    // Vorhandene Zeilenumbrüche bleiben immer (Streichung einer ganzen Zeile ausgenommen, deren Umbruch nimmt die App selbst mit)
+    if (neu.trim() ? nl(neu) < nl(alt) : /\n/.test(alt.trim())) { weg++; continue; }
     const i = roh.indexOf(alt);
     if (i < 0 || roh.indexOf(alt, i + 1) >= 0) { weg++; continue; }
     if (emojiFolge(alt) !== emojiFolge(neu)) { weg++; continue; }
@@ -305,6 +328,13 @@ function stellenBauen(roh, aenderungen, ueberschrift, namen) {
     const pa = A.slice(0, p).join('').length, sa = A.slice(A.length - s).join('').length, sn = N.slice(N.length - s).join('').length;
     let a = i + pa, e = i + alt.length - sa, kAlt = roh.slice(a, e), kNeu = neu.slice(pa, neu.length - sn);
     if (kAlt === kNeu) continue;
+    // Neuer Absatz: aus dem Leerzeichen hinter einem Satzende wird eine Leerzeile (eigene Stelle, art absatz); sonst keine neuen Umbrüche
+    if (nl(kNeu) > nl(kAlt)) {
+      let b = a, f = e; while (b > 0 && /[ \t]/.test(roh[b - 1])) b--; while (f < roh.length && /[ \t]/.test(roh[f])) f++;
+      if (/^[ \t]*$/.test(roh.slice(b, f)) && !kNeu.trim() && b < f && !acc.some(B => ueberschneidet(b, f, B))) acc.push({ a: b, e: f, alt: roh.slice(b, f), neu: '\n\n', art: 'absatz' });
+      else weg++;
+      continue;
+    }
     let streich = false;
     // Gekürzte Satzzeichen („!!!!“ wird „!“) und reine Leerzeichen („Fans!!!!#…“ bekommt ein Leerzeichen): Die Stelle umfasst das
     // Zeichen davor (sonst danach), damit sie nie leer markiert ist
@@ -338,9 +368,19 @@ function stellenBauen(roh, aenderungen, ueberschrift, namen) {
     if (acc.some(B => ueberschneidet(i, e, B))) continue;
     acc.push({ a: i, e, alt: HERZ_FALSCH, neu: HERZ, art: 'herzen' });
   }
+  // Absätze prüfen: je Zeile höchstens einer je fünf Sätze, nur hinter einem Satzende, mindestens zwei Sätze davor und danach
+  for (const st of acc.filter(x => x.art === 'absatz').sort((x, y) => x.a - y.a)) {
+    const z0 = roh.lastIndexOf('\n', st.a - 1) + 1, z1 = roh.indexOf('\n', st.e) < 0 ? roh.length : roh.indexOf('\n', st.e);
+    const ends = satzEnden(roh.slice(z0, z1)), n = ends.length, k = ends.indexOf(st.a - z0);
+    const schon = acc.filter(x => x.art === 'absatz' && x.ok && x.a >= z0 && x.e <= z1);
+    const letzte = schon.length ? ends.indexOf(schon[schon.length - 1].a - z0) : -1;
+    if (n >= 6 && k >= 1 && n - 1 - k >= 2 && k - letzte >= 2 && schon.length < Math.floor(n / 5)) st.ok = true;
+    else { acc.splice(acc.indexOf(st), 1); weg++; }
+  }
+  for (const x of acc) delete x.ok;
   // Schreibweisen (0.99.710): im neuen Text der KI gleich mit, im übrigen Rohtext als eigene Stelle (art korrektur, per Tipp zurücknehmbar)
   if (namen && namen.length) {
-    for (const B of acc) if (B.art !== 'streichung') B.neu = schreibweiseIn(B.neu, namen);
+    for (const B of acc) if (B.art !== 'streichung' && B.art !== 'absatz') B.neu = schreibweiseIn(B.neu, namen);
     for (const t of schreibweiseStellen(roh, namen)) if (!acc.some(B => ueberschneidet(t.a, t.e, B))) acc.push({ a: t.a, e: t.e, alt: t.alt, neu: t.neu, art: 'korrektur' });
   }
   acc.sort((x, y) => x.a - y.a || (x.e - x.a) - (y.e - y.a));
@@ -465,7 +505,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.711'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -479,7 +519,7 @@ function zusammensetzen(roh, stellen, dank, an) {
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sichtbar(t) { return /^\s*$/.test(t) ? '<span class="leer">' + esc(t) + '</span>' : esc(t); }
-  var ART = { korrektur: 'Korrektur', klein: 'Kleine Korrektur', herzen: 'Herzen', ueberschrift: 'Überschrift', dank: 'Dank', streichung: 'Gestrichen' };
+  var ART = { korrektur: 'Korrektur', klein: 'Kleine Korrektur', herzen: 'Herzen', ueberschrift: 'Überschrift', dank: 'Dank', streichung: 'Gestrichen', absatz: 'Neuer Absatz' };
   function zeichnen() {
     var E = S.erg, z = zusammensetzen(E.roh, E.stellen, E.dank, S.an), html = '', n = 0;
     z.teile.forEach(function (t) {
@@ -488,10 +528,12 @@ function zusammensetzen(roh, stellen, dank, an) {
       var einschub = !t.alt, inhalt;
       // Streichung: der gestrichene Text bleibt durchgestrichen sichtbar (kommt nicht in die Kopie), nie eine leere Markierung
       // Wird dabei ein Komma zum Punkt (0.99.482), steht der Punkt hinter dem Gestrichenen
-      if (t.art === 'streichung') inhalt = '<span class="m">' + esc(t.alt) + '</span>' + (t.an ? esc(t.neu || '') : '');
+      // Neuer Absatz (0.99.711): Zeichen ¶ am Satzende als Tippfläche, kommt nicht in die Kopie (die nimmt S.text)
+      if (t.art === 'absatz') inhalt = '<span class="m">¶</span>' + esc(t.an ? t.neu : t.alt);
+      else if (t.art === 'streichung') inhalt = '<span class="m">' + esc(t.alt) + '</span>' + (t.an ? esc(t.neu || '') : '');
       else if (t.an) inhalt = esc(t.vor || '') + '<span class="m">' + sichtbar(t.neu) + '</span>' + esc(t.nach || '');
       else inhalt = einschub ? esc(t.vor || '') + '<span class="m">' + esc(t.neu) + '</span>' + esc(t.nach || '') : '<span class="m">' + sichtbar(t.alt) + '</span>';
-      var was = ART[t.art] || 'Änderung', label = t.art === 'streichung' ? (t.an ? 'Gestrichen: „' + t.alt.trim() + '“. Tippen nimmt die Streichung zurück.' : 'Streichung zurückgenommen. Tippen streicht wieder.') : t.an ? was + ': ' + (einschub ? '„' + t.neu + '“ ergänzt' : '„' + t.alt + '“ wurde „' + t.neu + '“') + '. Tippen nimmt sie zurück.' : was + ' zurückgenommen. Tippen setzt sie wieder.';
+      var was = ART[t.art] || 'Änderung', label = t.art === 'absatz' ? (t.an ? 'Neuer Absatz. Tippen nimmt ihn zurück.' : 'Absatz zurückgenommen. Tippen setzt ihn wieder.') : t.art === 'streichung' ? (t.an ? 'Gestrichen: „' + t.alt.trim() + '“. Tippen nimmt die Streichung zurück.' : 'Streichung zurückgenommen. Tippen streicht wieder.') : t.an ? was + ': ' + (einschub ? '„' + t.neu + '“ ergänzt' : '„' + t.alt + '“ wurde „' + t.neu + '“') + '. Tippen nimmt sie zurück.' : was + ' zurückgenommen. Tippen setzt sie wieder.';
       html += '<span class="st ' + esc(t.art) + (t.an ? '' : ' aus') + (einschub ? ' einschub' : '') + '" role="button" tabindex="0" aria-pressed="' + (t.an ? 'true' : 'false') + '" data-id="' + esc(t.id) + '" aria-label="' + esc(label) + '">' + inhalt + '</span>';
     });
     $('text').innerHTML = html;
@@ -990,7 +1032,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
         B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.711'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
   function rufen(body) {
@@ -1107,7 +1149,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
       laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
     };
     if (window.jspdf) return los();
-    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.711'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
   }
   function neu() { B.an = null; B.e = null; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
 
