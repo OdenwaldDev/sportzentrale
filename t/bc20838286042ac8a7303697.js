@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.698',v:'0.99.698',datum:'2026-12-23',titel:'Partner',kurz:'Zwei getrennte Premium-Zusagen zählen mit ihrer vereinbarten Laufzeit.',punkte:[{r:'team',t:'Jeder Platz zählt einmal, auch wenn die Verträge nacheinander unterschrieben werden.'}]},
+  {id:'0.99.699',v:'0.99.699',datum:'2026-12-23',titel:'696 Run Club',kurz:'Unter Karten kannst du vor deinem Lauf einen Joker, Doppelpack oder Elfmeter aktivieren.',punkte:[{r:'team',t:'Mit der Vorlage verschenkst du ein Bronze-Pack. Mit dem Videobeweis ziehst du ein geöffnetes Pack einmal neu. Auch ein schlechteres Ergebnis zählt.'}]},
   {id:'0.99.697',v:'0.99.697',datum:'2026-12-23',titel:'Partner',kurz:'Du siehst sofort, wenn in der Übersicht Zusagen oder der Bandenvergleich fehlen.',punkte:[{r:'team',t:'Bei einer unterbrochenen Verbindung kannst du die Zahlen direkt neu laden.'}]},
   {id:'0.99.696',v:'0.99.696',datum:'2026-12-23',titel:'696 Run Club',kurz:'Im Verlauf siehst du den Foto-Button nur so lange, wie du das Bild abrufen kannst.',punkte:[{r:'team',t:'Erledigte Foto-Aufgaben zählen auch nach dem Löschen der Bilder weiter.'}]},
   {id:'0.99.695',v:'0.99.695',datum:'2026-12-23',titel:'696 Run Club',kurz:'Deine Gruppen-Packs bleiben erhalten, wenn die Fotos nach der Runde gelöscht werden.',punkte:[{r:'team',t:'14 Tage nach Rundenende kann die Spielleitung Fotos auch aus einer alten Ansicht nicht mehr streichen.'}]},

@@ -1262,11 +1262,10 @@ const P696Spiel = (() => {
   const goldTxt=n=>Number(n||0).toLocaleString('de-DE');
   const prozent=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
   const ruhig=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  // Pack als gezeichnete Form mit gezackten Kanten (kein Metall, kein Glanz, SPORT_PATCHES.md)
+  // 696-Folienpacks mit Originalwappen
   function packSvg(stufe,gross){
-    const z=[];for(let i=0;i<=12;i++)z.push((i*10)+','+(i%2?0:6));const u=[];for(let i=12;i>=0;i--)u.push((i*10)+','+(i%2?160:154));
-    return '<svg class="p696sp-pack'+(gross?' gross':'')+'" viewBox="0 0 120 160" role="img" aria-label="'+esc(STUFE[stufe]||stufe)+'-Pack"><polygon points="'+z.join(' ')+' '+u.join(' ')+'" fill="'+(GARN[stufe]||GARN.bronze)+'"/>'+
-      (gross?'<text x="60" y="62" text-anchor="middle" class="t1">696 RUN CLUB</text><text x="60" y="98" text-anchor="middle" class="t2">'+esc((STUFE[stufe]||'').toUpperCase())+'</text><text x="60" y="120" text-anchor="middle" class="t1">PACK</text>':'')+'</svg>';
+    const tier=Object.hasOwn(GARN,stufe)?stufe:'bronze';
+    return '<span role="img" aria-label="'+esc(STUFE[tier])+'-Pack" class="p696sp-pack p696sp-foil '+tier+(gross?' gross':'')+'"></span>';
   }
   const daumenSvg='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 21H4V10h3zm2 0h8.2a2 2 0 0 0 2-1.6l1.3-6.5A2 2 0 0 0 18.5 10H14l.8-4.2A2 2 0 0 0 12.9 3L9 10z"/></svg>';
   const SPORT={kraft:'Kraft',rad:'Rad',schwimmen:'Schwimmen',hallenfussball:'Hallenfußball',kurs:'Kurs',ski:'Ski',mannschaftstraining:'Mannschaftstraining',hallenturnier:'Hallenturnier'};
@@ -1391,6 +1390,8 @@ const P696Spiel = (() => {
       '<div data-teil="screenshot"><p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p><button type="button" class="p696-btn" hidden data-lesen>Mit Anthropic auslesen</button><p class="p696sp-hinweis" data-auslesen aria-live="polite"></p>'+
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
+      '<label>Startzeit (optional)<input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
+      '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv.</p>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
       '<div data-teil="sport" hidden><p class="p696sp-klein">SPORTART</p><div class="p696sp-chips">'+arten+'</div>'+
       '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>Aufzeichnung oder Foto hochladen</span></label>'+
@@ -1407,6 +1408,7 @@ const P696Spiel = (() => {
           const meter=metersLesen(f.get('km')),sekunden=zeitLesen(f.get('dauer'));
           if(!Number.isFinite(meter)||meter<100)throw new Error('Bitte die Strecke in km eintragen.');
           if(!Number.isFinite(sekunden)||sekunden<60)throw new Error('Bitte die Zeit eintragen, zum Beispiel 47:10.');
+          p.uhrzeit=f.get('uhrzeit')||null;
           Object.assign(p,{meter,sekunden,laufband:f.get('laufband')==='on',bild:shot.bild,datei_hash:shot.datei_hash});
         }
         if(leseAuftrag!==null){
@@ -1453,7 +1455,7 @@ const P696Spiel = (() => {
     };
     form.addEventListener('input',zeigen);form.addEventListener('change',zeigen);zeigen();
     form.addEventListener('input',e=>{
-      if(['km','dauer','laufband'].includes(e.target.name))bearbeitet.add(e.target.name);
+      if(['km','dauer','laufband','uhrzeit'].includes(e.target.name))bearbeitet.add(e.target.name);
     });
     const lesen=form.querySelector('[data-lesen]');
     form.shot.addEventListener('change',async()=>{
@@ -1461,7 +1463,7 @@ const P696Spiel = (() => {
       lesen.hidden=true;
       if(nr>1){
         bearbeitet.clear();
-        form.km.value='';form.dauer.value='';form.laufband.checked=false;
+        form.km.value='';form.dauer.value='';form.uhrzeit.value='';form.laufband.checked=false;
       }
       form.querySelector('[data-shotname]').textContent='Screenshot auswählen';
       zeigen();
@@ -1490,6 +1492,7 @@ const P696Spiel = (() => {
         if(w2?.lesbar){
           if(!bearbeitet.has('km'))form.km.value=(w2.meter/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
           if(!bearbeitet.has('dauer'))form.dauer.value=dauer(w2.sekunden);
+          if(!bearbeitet.has('uhrzeit')&&/^([01]\d|2[0-3]):[0-5]\d$/.test(w2.uhrzeit))form.uhrzeit.value=w2.uhrzeit;
           if(!bearbeitet.has('laufband'))form.laufband.checked=!!w2.laufband;
           st.textContent='Ausgelesen. Bitte prüfen und bei Bedarf korrigieren.'+(w2.datum&&w2.datum!==heute()?' Der Screenshot scheint nicht von heute zu sein.':'');
         }else st.textContent='Trag Strecke und Zeit bitte selbst ein.';
@@ -1513,6 +1516,11 @@ const P696Spiel = (() => {
   function nachEintrag(dlg,d,x,refresh,msg){
     if(x.pack&&!x.pack.geoeffnet)return packOeffnen(dlg,d,x.pack,refresh,msg);
     const st=x.start||{},e=x.einheit||{},bonus=(x.bonus||[])[0];
+    if(x.pack_grund==='elfmeter'){
+      msg('Elfmeter verschossen. Dein Lauf zählt für Stempel und Wochenziel.');
+      if(bonus)packOeffnen(dlg,d,bonus,refresh,msg);
+      return;
+    }
     if(!['tageslimit','wochenlimit'].includes(x.pack_grund)){if(bonus)packOeffnen(dlg,d,bonus,refresh,msg);return;}
     const wz=st.wochenziel||{};
     const sub=blatt(dlg,'Eingetragen','<p class="p696sp-gross">Zählt. '+(x.pack_grund==='tageslimit'?'Tageslimit erreicht.':'Wochenlimit erreicht.')+'</p>'+
@@ -1529,7 +1537,7 @@ const P696Spiel = (() => {
 
   // 03 Pack öffnen und 08 Schatz: drei Schritte, kurz und überspringbar. Große Show nur bei Gold, Legende und Schatz.
   function packOeffnen(dlg,d,pk,refresh,msg,extra){
-    const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');
+    const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',GARN[pk.stufe]||GARN.bronze);
     dlg.append(sub);sub.showModal();
     let r=null;
     sub.onclose=()=>{sub.remove();Promise.resolve(refresh?.()).catch(()=>{});};
@@ -1538,10 +1546,10 @@ const P696Spiel = (() => {
     const zeig=(html,klasse)=>{sub.innerHTML=kopf+'<div class="p696sp-schritt '+(klasse||'')+(ruhig()?'':' rein')+'">'+html+'</div><p role="status" class="p696sp-status"></p>';
       sub.querySelector('[data-zu]').onclick=()=>sub.close();sub.querySelector('.p696sp-haupt')?.focus();};
     const verdient=pk.quelle==='einheit'?'verdient mit '+esc(pk.text||''):pk.quelle==='vorfreude'?'Bis zum Start jeden Tag eins. Ohne Spielerkarten, ohne Schatz.':esc(pk.text||'Bonus-Pack');
-    const titel=pk.quelle==='vorfreude'?'Dein Vorfreude-Pack':pk.quelle==='geschenk'?esc(pk.text||'Geschenk-Pack'):pk.quelle==='start'?'Dein Startpack':
+    const titel=pk.quelle==='vorlage'?'Vorlage aus deinem Team':pk.quelle==='vorfreude'?'Dein Vorfreude-Pack':pk.quelle==='geschenk'?esc(pk.text||'Geschenk-Pack'):pk.quelle==='start'?'Dein Startpack':
       pk.quelle==='sonntag'?'Bronze-Pack für '+esc(pk.fuer||'dein Squad'):pk.quelle==='lager'?'Trainingslager':pk.quelle==='gemeinsam'?'Gemeinsam gelaufen':
       pk.quelle==='aufgabe'?'Foto-Aufgabe geschafft':pk.quelle==='ziel'?'Mannschaftsziel geschafft':'Dein '+esc(STUFE[pk.stufe])+'-Pack';
-    const unter=pk.quelle==='ziel'?esc(String(pk.text||'').replace(/^Mannschaftsziel geschafft\.?\s*/,'')||'Ein Gold-Pack für jeden.'):pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Gold und bis zu vier zufällige Mitspieler für dein erstes Squad.':
+    const unter=pk.quelle==='vorlage'?'Jemand hat dir ein Bronze-Pack geschenkt.':pk.quelle==='ziel'?esc(String(pk.text||'').replace(/^Mannschaftsziel geschafft\.?\s*/,'')||'Ein Gold-Pack für jeden.'):pk.quelle==='geschenk'?'Ein Bronze-Pack für alle.':pk.quelle==='start'?esc(datumLang(pk.tag))+' · es geht los<br>Gold und bis zu vier zufällige Mitspieler für dein erstes Squad.':
       pk.quelle==='sonntag'?'Wochenziel im Squad geschafft':verdient;
     const schritt1=()=>zeig('<p class="p696sp-mitte">'+titel+'<br><span>'+unter+'</span></p>'+packSvg(pk.stufe,true)+
       '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Pack aufreißen</button>');
@@ -1556,7 +1564,7 @@ const P696Spiel = (() => {
     };
     // 0.99.650: Das Startpack bringt erst Gold, danach das Squad
     const startGold=()=>{
-      zeig('<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im Startpack</p>'+
+      zeig(MUENZE+'<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im Startpack</p>'+
         '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Dein Squad ansehen</button>');
       sub.querySelector('[data-weiter]').onclick=startSchritt;
     };
@@ -1566,9 +1574,9 @@ const P696Spiel = (() => {
     const standTxt=()=>stand.replace('{{G}}',goldTxt(r.gold_jetzt)).replace('{{P}}',r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+' Plätze')+' hoch':''):'');
     const schritt3=()=>{
       const k=[];
-      if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true"></div><b>'+esc(c.name)+'</b>'+
+      if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+trikot(c.name)+'</div><b>'+esc(c.name)+'</b>'+
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
-      if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder"><span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'KARTE')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
+      if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+itemPatch(r.sonderkarte)+'<span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'BONUS')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
       zeig('<p class="p696sp-mitte"><b>'+(k.length===2?'Zwei Karten im Pack':'Eine Karte im Pack')+'</b></p><div class="p696sp-kartenreihe">'+k.join('')+'</div>'+
         '<p class="p696sp-hinweis p696sp-mitte">'+(vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
           r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
@@ -1579,11 +1587,11 @@ const P696Spiel = (() => {
     const schritt2=()=>{
       const weiter=karten().length?'<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Karten aufdecken</button>':standTxt()+(extra||'')+'<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Fertig</button>';
       if(r.schatz_gold>0){
-        zeig('<p class="p696sp-klein p696sp-mitte">DU HAST IHN GEFUNDEN</p><p class="p696sp-schatz">DER SCHATZ</p><p class="p696sp-plus">+'+goldTxt(r.schatz_gold)+'</p><p class="p696sp-goldwort">GOLD</p>'+
+        zeig(MUENZE+'<p class="p696sp-klein p696sp-mitte">DU HAST IHN GEFUNDEN</p><p class="p696sp-schatz">DER SCHATZ</p><p class="p696sp-plus">+'+goldTxt(r.schatz_gold)+'</p><p class="p696sp-goldwort">GOLD</p>'+
           (r.platz_vorher&&r.platz_jetzt?'<p class="p696sp-mitte p696sp-klein">VON PLATZ '+esc(r.platz_vorher)+' AUF PLATZ '+esc(r.platz_jetzt)+'</p>':'')+
           '<p class="p696sp-mitte">Dazu '+goldTxt(r.gold)+' Gold aus dem Pack. Alle sehen den Schatz im Verlauf.</p>'+weiter,'show schatz');
       }else{
-        zeig('<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im '+esc(STUFE[pk.stufe])+'-Pack</p>'+weiter,show(pk.stufe)?'show':'');
+        zeig(MUENZE+'<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im '+esc(STUFE[pk.stufe])+'-Pack</p>'+weiter,show(pk.stufe)?'show':'');
       }
       sub.querySelector('[data-weiter]')?.addEventListener('click',schritt3);
       sub.querySelector('[data-zu2]')?.addEventListener('click',()=>sub.close());
@@ -1644,9 +1652,19 @@ const P696Spiel = (() => {
   // ===== 0.99.680: eigene Hülle nach dem UI-Konzept (docs/696-spielschicht/ui-konzept). Kein Kopf und keine Reiter der alten Laufchallenge. =====
   const berlinTag=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(t));
   const tagPunkt=t=>{const x=berlinTag(t).split('-');return x[2]+'.'+x[1]+'.';};
-  const MUENZE='<svg class="p696sp-muenze" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="#e6c15a"/><circle cx="12" cy="12" r="8" fill="none" stroke="#7a5d12" stroke-width="1" stroke-dasharray="1.7 1.4"/><path d="M12 7.4l1.35 2.9 3.15.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.15-.4z" fill="#7a5d12"/></svg>';
-  const minipack=(stufe,leer,rand)=>'<svg class="p696sp-mp" aria-hidden="true" viewBox="0 0 24 34">'+(leer?'<path fill="none" stroke="#9db0a5" stroke-width="1.5" stroke-dasharray="3 2" d="M1 4l2-2 3 3 3-3 3 3 3-3 3 3 3-3 2 2v26l-2 2-3-3-3 3-3-3-3 3-3-3-3 3-2-2z"/>':
-    '<path fill="'+(GARN[stufe]||GARN.bronze)+'"'+(rand?' stroke="#7a5d12"':'')+' d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/>')+'</svg>';
+  const patchKeys=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung','rotekarte','abstauber','gold'];
+  function patchTon(key){
+    if(key==='joker'||key==='videobeweis')return 'violett';
+    if(key==='vorlage'||key==='elfmeter')return 'mint';
+    if(key==='abstauber'||key==='abwerbung')return 'bernstein';
+    return ANGRIFF.has(key)?'koralle':'eis';
+  }
+  function itemPatch(key){
+    const i=patchKeys.indexOf(key);
+    return i<0?'':'<span aria-hidden="true" class="p696sp-item p696sp-col'+(i%4)+' p696sp-row'+Math.floor(i/4)+(key==='gold'?' p696sp-muenze':'')+'"></span>';
+  }
+  const MUENZE=itemPatch('gold');
+  const minipack=(stufe,leer)=>leer?'<svg class="p696sp-mp" aria-hidden="true" viewBox="0 0 24 34"><path fill="none" stroke="#9db0a5" stroke-width="1.5" stroke-dasharray="3 2" d="M1 4l2-2 3 3 3-3 3 3 3-3 3 3 3-3 2 2v26l-2 2-3-3-3 3-3-3-3 3-3-3-3 3-2-2z"/></svg>':packSvg(stufe,false).replace('p696sp-pack ','p696sp-mp ');
   const ICON={team:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',puls:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     squad:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
     tabelle:'<path d="M6 20V10M12 20V4M18 20v-6"/>',karten:'<rect x="3" y="5" width="13" height="16" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
