@@ -1,7 +1,7 @@
 for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(type,n2Aktiv,{capture:true,passive:true});
 function n2Wechsel(){
  n2Zeit();
- if(document.hidden||!n2Erlaubt())return;
+ if(!n2Erlaubt()||!n2ImVordergrund())return;
  const s=n2Seite();
  if(s===N2.cur)return;
  // Auch Unterbrechungen zwischen zwei Sichtprüfungen trennen.
@@ -185,10 +185,20 @@ function n2Start(){
   };
   N2.timer=setInterval(()=>{weiter();n2Melden()},60000);
   const pause=()=>{n2Banner();svUseTick();n2Melden();N2.aktivBis=0};
+  const netzNachholen=()=>{
+    if(!N2.netzOffen||!n2ImVordergrund())return;
+    N2.netzOffen=false;
+    if(!n2Erlaubt()||n2Widerruf(SVU.id))return;
+    for(const art of ['zeit','bereich'])if(N2.versand?.[art])void n2Versand(art);
+  };
+  window.addEventListener('focus',()=>{
+    if(n2Erlaubt()&&n2ImVordergrund())n2Wechsel();
+    netzNachholen();
+  });
   const fortsetzen=()=>{
     if(document.hidden)return;
     if(N2.meP&&N2.requestUid===SVU?.id&&n2Widerruf(SVU?.id))void n2Speichern(SVU.id,false);
-    weiter();
+    weiter();netzNachholen();
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else fortsetzen()});
   window.addEventListener('blur',()=>{
@@ -204,7 +214,10 @@ function n2Start(){
     }else if(e.newValue===null)n2Offen.delete(uid);
     N2.schalter?.();
   });
-  window.addEventListener('online',fortsetzen);
+  window.addEventListener('online',()=>{
+    N2.netzOffen=n2Erlaubt()&&!!(N2.versand?.zeit||N2.versand?.bereich);
+    fortsetzen();
+  });
   setTimeout(()=>{ try{ SVB.sb.rpc('nutzung_aufraeumen_anstossen'); }catch(e){} },30000);
 }
 setTimeout(function n2Warte(){ try{ if(document.getElementById('gate').classList.contains('done')&&typeof _remoteDone!=='undefined'&&_remoteDone){ n2Start(); return; } }catch(e){} setTimeout(n2Warte,2000); },1500);

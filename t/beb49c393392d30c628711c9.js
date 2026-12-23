@@ -492,9 +492,9 @@ function n2Erlaubt(){
 }
 function n2Modus(an,uid){
  for(const packet of Object.values(N2.versand||{}))packet.stop?.();
- N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
- Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
+ Object.assign(SVUS,{secs:0,last:N2.t0,views:{},viewPending:false,schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
 }
 function n2Sekunden(start,now){

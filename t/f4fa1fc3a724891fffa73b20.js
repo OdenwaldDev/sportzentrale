@@ -543,12 +543,20 @@ async function svUseFlush(){
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
 function svUseView(tab){
-  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return; SVUS.views[tab]=(SVUS.views[tab]||0)+1;
+  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return;
+  SVUS.viewPending=!n2ImVordergrund();
+  if(SVUS.viewPending)return;
+  SVUS.views[tab]=(SVUS.views[tab]||0)+1;
   const c=SVUS.schnell||(SVUS.schnell=Object.create(null));
   c[tab]=(c[tab]||0)+1;
 }
 function svUseStart(){
   if(SVUS.started)return; SVUS.started=true; SVUS.last=Date.now();
+  const sichtbar=()=>{
+    if(SVUS.viewPending&&n2Erlaubt()&&n2ImVordergrund())svUseView(svCurTab());
+  };
+  window.addEventListener('focus',sichtbar);
+  document.addEventListener('visibilitychange',sichtbar);
   setInterval(()=>svUseTick(),30000); setInterval(svUseFlush,120000);
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ svUseTick(true); svUseFlush(); } else SVUS.last=Date.now(); });
   window.addEventListener('pagehide',()=>{ svUseTick(true); svUseFlush(); });

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.718', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.719', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5654,12 +5654,20 @@ async function svUseFlush(){
   catch(e){ if(epoch!==N2.epoch||!n2Erlaubt())return;SVUS.secs+=s; Object.entries(v).forEach(([k,n])=>SVUS.views[k]=(SVUS.views[k]||0)+n); }
 }
 function svUseView(tab){
-  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return; SVUS.views[tab]=(SVUS.views[tab]||0)+1;
+  if(!n2Erlaubt()||!/^[a-z]{2,20}$/.test(tab))return;
+  SVUS.viewPending=!n2ImVordergrund();
+  if(SVUS.viewPending)return;
+  SVUS.views[tab]=(SVUS.views[tab]||0)+1;
   const c=SVUS.schnell||(SVUS.schnell=Object.create(null));
   c[tab]=(c[tab]||0)+1;
 }
 function svUseStart(){
   if(SVUS.started)return; SVUS.started=true; SVUS.last=Date.now();
+  const sichtbar=()=>{
+    if(SVUS.viewPending&&n2Erlaubt()&&n2ImVordergrund())svUseView(svCurTab());
+  };
+  window.addEventListener('focus',sichtbar);
+  document.addEventListener('visibilitychange',sichtbar);
   setInterval(()=>svUseTick(),30000); setInterval(svUseFlush,120000);
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ svUseTick(true); svUseFlush(); } else SVUS.last=Date.now(); });
   window.addEventListener('pagehide',()=>{ svUseTick(true); svUseFlush(); });
@@ -20029,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.719',v:'0.99.719',datum:'2026-12-23',titel:'Nutzung im Vordergrund',kurz:'Die freiwillige Statistik zählt Seitenwechsel erst, wenn das Fenster aktiv ist.',punkte:[{t:'Nach einer kurzen Netzpause werden offene Statistikpakete mit derselben Kennung erneut versucht.'}]},
   {id:'0.99.718',v:'0.99.718',datum:'2026-12-23',titel:'Bandenbeiträge im Vergleich',kurz:'Fehlende Beiträge bleiben offen. Eine eingetragene Null zählt weiterhin.',punkte:[{t:'Bei unklaren Paketpreisen bleibt der angebotene Platz sichtbar, bis der Preis geklärt ist.'}]},
   {id:'0.99.717',v:'0.99.717',datum:'2026-12-23',titel:'Trainer werden in Mörlenbach',kurz:'Für unsere Trainerinnen und Trainer übernimmt der Verein die Kursgebühr für den DFB-Basis-Coach.',punkte:[{t:'Bei der unverbindlichen Abfrage kannst du deinen Verein suchen oder selbst eintragen.'}]},
   {id:'0.99.716',v:'0.99.716',datum:'2026-12-23',titel:'Run Club · Lauf aufzeichnen neu',kurz:'Beim Aufzeichnen siehst du eine echte Straßenkarte. Unterwegs gibt es nur Pause, beenden fragt vorher nach, und dein Lauf zählt sofort.',punkte:[{r:'team',t:'Die Karte kommt vom Verein selbst, dein Standort geht an keinen Kartendienst. Für das Weschnitztal und Offenburg ist sie schon da. Bist du woanders, etwa im Urlaub, tippst du auf „Karte für deine Gegend anfordern“, meist ist sie nach wenigen Minuten da.'},{r:'team',t:'Unterwegs gibt es nur „Pause“. Aus der Pause geht es weiter oder zum Ziel. „Beenden“ fragt noch einmal nach.'},{r:'team',t:'Im Ziel siehst du Strecke, Zeit und Schnitt und ob alles plausibel ist. Ohne Strecke wird nichts gespeichert und nichts landet in der Prüfung.'},{r:'team',t:'Läufe und Screenshots zählen jetzt sofort. Nur bei groben Auffälligkeiten schaut die Spielleitung drauf.'}]},
@@ -25579,9 +25588,9 @@ function n2Erlaubt(){
 }
 function n2Modus(an,uid){
  for(const packet of Object.values(N2.versand||{}))packet.stop?.();
- N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
+ N2.netzOffen=false;N2.versand={};N2.epoch++;N2.uid=uid;N2.aus=!an;N2.e={};N2.h={};N2.s={};N2.cur=null;
  N2.t0=Date.now();N2.aktivBis=0;
- Object.assign(SVUS,{secs:0,last:N2.t0,views:{},schnell:Object.create(null)});
+ Object.assign(SVUS,{secs:0,last:N2.t0,views:{},viewPending:false,schnell:Object.create(null)});
  globalThis.document?.querySelector?.('#svCockpit .svc-top')?.remove();
 }
 function n2Sekunden(start,now){
@@ -25694,7 +25703,7 @@ document.addEventListener('click',e=>{
 for(const type of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(type,n2Aktiv,{capture:true,passive:true});
 function n2Wechsel(){
  n2Zeit();
- if(document.hidden||!n2Erlaubt())return;
+ if(!n2Erlaubt()||!n2ImVordergrund())return;
  const s=n2Seite();
  if(s===N2.cur)return;
  // Auch Unterbrechungen zwischen zwei Sichtprüfungen trennen.
@@ -25878,10 +25887,20 @@ function n2Start(){
   };
   N2.timer=setInterval(()=>{weiter();n2Melden()},60000);
   const pause=()=>{n2Banner();svUseTick();n2Melden();N2.aktivBis=0};
+  const netzNachholen=()=>{
+    if(!N2.netzOffen||!n2ImVordergrund())return;
+    N2.netzOffen=false;
+    if(!n2Erlaubt()||n2Widerruf(SVU.id))return;
+    for(const art of ['zeit','bereich'])if(N2.versand?.[art])void n2Versand(art);
+  };
+  window.addEventListener('focus',()=>{
+    if(n2Erlaubt()&&n2ImVordergrund())n2Wechsel();
+    netzNachholen();
+  });
   const fortsetzen=()=>{
     if(document.hidden)return;
     if(N2.meP&&N2.requestUid===SVU?.id&&n2Widerruf(SVU?.id))void n2Speichern(SVU.id,false);
-    weiter();
+    weiter();netzNachholen();
   };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else fortsetzen()});
   window.addEventListener('blur',()=>{
@@ -25897,7 +25916,10 @@ function n2Start(){
     }else if(e.newValue===null)n2Offen.delete(uid);
     N2.schalter?.();
   });
-  window.addEventListener('online',fortsetzen);
+  window.addEventListener('online',()=>{
+    N2.netzOffen=n2Erlaubt()&&!!(N2.versand?.zeit||N2.versand?.bereich);
+    fortsetzen();
+  });
   setTimeout(()=>{ try{ SVB.sb.rpc('nutzung_aufraeumen_anstossen'); }catch(e){} },30000);
 }
 setTimeout(function n2Warte(){ try{ if(document.getElementById('gate').classList.contains('done')&&typeof _remoteDone!=='undefined'&&_remoteDone){ n2Start(); return; } }catch(e){} setTimeout(n2Warte,2000); },1500);
