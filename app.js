@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.730', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.733', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.733',v:'0.99.733',datum:'2026-12-23',titel:'Lifestyle-Kollektion: in drei Schritten dabei',kurz:'Eine eigene Seite führt zu 11teamsports, verbindet mit dem SV/BSC und bringt dich zur Kollektion.',punkte:[{t:'Unter /lifestyle meldest du dich bei 11teamsports an und trittst mit dem Vereinslink oder dem Clubcode dem SV/BSC bei.'},{t:'Danach geht es direkt zur Lifestyle-Kollektion. Wer schon verbunden ist, springt sofort dorthin.'},{r:'leitung',t:'Link und Code kommen aus Nutzer & Rollen, Spielerstart. Wer sie dort ändert, ändert auch die Seite.'}]},
   {id:'0.99.730',v:'0.99.730',datum:'2026-12-23',titel:'Run Club · Doppelpass, Angriffe und Endstand',kurz:'Alle Sonderkarten lassen sich jetzt ausspielen. Nach der letzten Woche zeigt die App den Endstand mit Ehrungen.',punkte:[{r:'team',t:'Doppelpass: Vor dem Lauf aktivieren. Beim nächsten gemeinsamen Lauf ziehen du und ein Mitläufer ein zweites Pack.'},{r:'team',t:'Angriffe: Blutgrätsche, Abwerbung, Rote Karte und Abstauber spielst du auf der Seite „Karten“ gegen jemanden, der in der Gold-Tabelle über dir steht. Danach ist das Ziel 48 Stunden geschützt.'},{r:'team',t:'„Wieder fit“ gilt ab dem nächsten Tag. Willst du morgen laufen, melde dich heute fit.'},{r:'team',t:'Ein Schienbeinschoner wehrt den nächsten Angriff auf dich von selbst ab. Hat dich jemand angegriffen, siehst du es beim nächsten Öffnen.'},{r:'team',t:'Endstand: Sieger, Podest, deine vier Wochen und vier Ehrungen. Die Spielleitung prüft bis zum 25. Januar, 12:00 Uhr, dann steht alles fest.'}]},
   {id:'0.99.729',v:'0.99.729',datum:'2026-12-23',titel:'Wer ist beim Training dabei?',kurz:'Social Pump zeigt neue Zusagen im offenen Treff automatisch an.',punkte:[{t:'Wenn du zur App zurückkehrst, lädt der Treff die aktuellen Freigaben neu.'},{t:'Bei einem Funkloch lädt die App nur die Ansicht nach. Einladungen verschickt sie dabei kein zweites Mal.'}]},
   {id:'0.99.728',v:'0.99.728',datum:'2026-12-23',titel:'Health auf einen Blick',kurz:'Tippe auf einen der drei Ringe für deinen persönlichen Vergleich.',punkte:[{t:'Unter „Health öffnen“ findest du Puls, Sauerstoffsättigung und Verlauf, soweit Messwerte vorliegen.'},{t:'Im Browser erscheinen bereits synchronisierte Werte automatisch. Die Freigabe steuerst du am Handy.'}]},
