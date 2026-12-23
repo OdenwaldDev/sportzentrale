@@ -1,3 +1,23 @@
+    if(e.id){ try{ if(document.querySelector(`label[for="${CSS.escape(e.id)}"]`))return; }catch(x){} }
+    const n=apNameFuer(e); if(n)e.setAttribute('aria-label',n); });
+  // Knöpfe nur mit Symbol: Name aus dem Tooltip (data-tip) übernehmen
+  (root||document).querySelectorAll('button:not([aria-label])').forEach(b=>{ if(apText(b.textContent))return; const t=b.dataset.tip||b.title; if(t)b.setAttribute('aria-label',apText(t)); });
+}
+
+// ---------- Kästchen in Tabellen: die ganze Zelle ist Tippfläche ----------
+function apZellen(root){
+  if(!apGrob())return;
+  (root||document).querySelectorAll('td input[type=checkbox], td input[type=radio]').forEach(cb=>{
+    if(cb.closest('label'))return; const td=cb.closest('td'); if(!td||td.classList.contains('ap-zelle'))return;
+    if(td.querySelectorAll('input,select,button,a,textarea').length!==1)return;
+    td.classList.add('ap-zelle'); });
+}
+function apZeilen(root){
+  if(!apGrob())return;
+  // Beschriftete Kästchen: die Beschriftung ist die Tippfläche, mindestens 44 hoch
+  (root||document).querySelectorAll('label').forEach(l=>{
+    if(l.classList.contains('ap-lab')||!l.querySelector('input[type=checkbox],input[type=radio]')||!apSicht(l))return;
+    if(l.getBoundingClientRect().height>=44)return;
     if(getComputedStyle(l).display==='inline')l.classList.add('ap-labi');
     l.classList.add('ap-lab'); });
   (root||document).querySelectorAll('input[type=checkbox], input[type=radio]').forEach(cb=>{
