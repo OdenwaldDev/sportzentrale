@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.692', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.693', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20029,6 +20029,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.693',v:'0.99.693',datum:'2026-12-23',titel:'Partner',kurz:'Die Planung trennt laufende Zusagen und Anschlussangebote.',punkte:[{r:'admin',t:'Überschneidet sich dasselbe Paket bei derselben Firma mit einer Zusage, erscheint ein Prüfhinweis. Ein direkt anschließendes Angebot bleibt sichtbar.'}]},
   {id:'0.99.692',v:'0.99.692',datum:'2026-12-23',titel:'Deine Orga-Reihenfolge',kurz:'Du entscheidest, ob oft genutzte Bereiche nach vorn rücken.',punkte:[{r:'team',t:'Unter Mein Konto kannst du die lokale Sortierung ausschalten. Dabei werden die Aufrufzähler auf diesem Gerät gelöscht.'}]},
   {id:'0.99.691',v:'0.99.691',datum:'2026-12-23',titel:'696 Run Club',kurz:'Nach der Runde geht es direkt zur vorläufigen Tabelle.',punkte:[{r:'team',t:'Die Startseite zeigt nach dem letzten Lauftag keine neuen Wochenziele mehr. Korrekturen können die Platzierung noch ändern.'}]},
   {id:'0.99.690',v:'0.99.690',datum:'2026-12-23',titel:'Partner',kurz:'Freie Bandenplätze und Layouts sind besser lesbar.',punkte:[{r:'admin',t:'Die Farbauswahl passt sich der Bildschirmbreite an. Die ausgewählte Option ist in Salbei markiert.'}]},
@@ -61609,6 +61610,19 @@ function pzZeitDaten(d,h,jahr=false){
   for(const a of offers)covered.add(a.id);
   if(linked)covered.add(linked.id);
  }
+ // Auch bei anderem Saisonstart kann das gleiche Paket bereits zugesagt sein.
+ const ueberschneidungen=new Set();
+ const reserviert=jahr?[]:plaetze[0].filter(p=>tag(p.beginn)&&tag(p.ende)&&p.beginn<=p.ende);
+ for(const a of angebote){
+  const bis=ende(a);
+  if(covered.has(a.id)||!tag(a.beginn)||!bis||!Array.isArray(a.positionen))continue;
+  if(reserviert.some(p=>p.id===a.sponsor&&p.beginn<=bis&&a.beginn<=p.ende&&
+     p.pakete.some(item=>item.key&&a.positionen?.some(x=>x.key===item.key)))){
+   ueberschneidungen.add(a.id);
+   covered.add(a.id);
+   warn(a.sponsor,a.nr,'Das Paket ist im Angebotszeitraum bereits zugesagt. Zusätzliches Potenzial bitte prüfen.');
+  }
+ }
  for(const v of V){
   if(v.status!=='angebot'){
    if(jahr&&(v.status!=='aktiv'||v.beginn>h))continue;
@@ -61639,7 +61653,7 @@ function pzZeitDaten(d,h,jahr=false){
     if(!replaced)warn(v.sponsor,v.nr,'Angebot überschneidet sich mit einem Abschluss. Ein möglicher Rest wird ohne eindeutige Zuordnung nicht eingerechnet.');
     continue;
    }
-   if(angebote.some(a=>a!==v&&parallel(a,v))){
+   if(angebote.some(a=>a!==v&&!ueberschneidungen.has(a.id)&&parallel(a,v))){
     warn(v.sponsor,v.nr,'Konkurrierende Angebote: Ohne eindeutige Auswahl wird dieses Angebot nicht eingerechnet.');
     continue;
    }

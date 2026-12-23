@@ -530,6 +530,19 @@ function pzZeitDaten(d,h,jahr=false){
   for(const a of offers)covered.add(a.id);
   if(linked)covered.add(linked.id);
  }
+ // Auch bei anderem Saisonstart kann das gleiche Paket bereits zugesagt sein.
+ const ueberschneidungen=new Set();
+ const reserviert=jahr?[]:plaetze[0].filter(p=>tag(p.beginn)&&tag(p.ende)&&p.beginn<=p.ende);
+ for(const a of angebote){
+  const bis=ende(a);
+  if(covered.has(a.id)||!tag(a.beginn)||!bis||!Array.isArray(a.positionen))continue;
+  if(reserviert.some(p=>p.id===a.sponsor&&p.beginn<=bis&&a.beginn<=p.ende&&
+     p.pakete.some(item=>item.key&&a.positionen?.some(x=>x.key===item.key)))){
+   ueberschneidungen.add(a.id);
+   covered.add(a.id);
+   warn(a.sponsor,a.nr,'Das Paket ist im Angebotszeitraum bereits zugesagt. Zusätzliches Potenzial bitte prüfen.');
+  }
+ }
  for(const v of V){
   if(v.status!=='angebot'){
    if(jahr&&(v.status!=='aktiv'||v.beginn>h))continue;
@@ -560,7 +573,7 @@ function pzZeitDaten(d,h,jahr=false){
     if(!replaced)warn(v.sponsor,v.nr,'Angebot überschneidet sich mit einem Abschluss. Ein möglicher Rest wird ohne eindeutige Zuordnung nicht eingerechnet.');
     continue;
    }
-   if(angebote.some(a=>a!==v&&parallel(a,v))){
+   if(angebote.some(a=>a!==v&&!ueberschneidungen.has(a.id)&&parallel(a,v))){
     warn(v.sponsor,v.nr,'Konkurrierende Angebote: Ohne eindeutige Auswahl wird dieses Angebot nicht eingerechnet.');
     continue;
    }
