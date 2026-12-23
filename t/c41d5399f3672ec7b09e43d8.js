@@ -185,7 +185,7 @@ function hzLeereWocheBestaetigt(missing){
   },30000);
   cancel=()=>clearTimeout(waiting);
   try{
-   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&(os==='android'||os==='ios')?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
+   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid,includeStages:true}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&(os==='android'||os==='ios')?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
    if(!valid())return;
    if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
    present(data);
@@ -212,7 +212,7 @@ function hzLeereWocheBestaetigt(missing){
    if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
    if(sleep&&days[6]){
     option.hidden=false;
-    if(silent){expand();addTrend('sleep',days,data.consistentOrigin===false)}
+    if(silent){expand();addTrend('sleep',days,data.consistentOrigin===false,null,data.stages)}
    }
    const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
    const peak=Math.max(...days)||1,now=new Date();
@@ -406,6 +406,59 @@ window.addEventListener('storage',e=>{
    if(again)again.parentElement.hidden=true;
  }
 });
+function hzSleepPhases(stages,date,hours){
+ if(!Array.isArray(stages)||!stages.length||stages.length>4096||!(hours>0))return null;
+ const noon=new Date(date);noon.setHours(12,0,0,0);
+ const end=Math.min(+noon,Date.now());noon.setDate(noon.getDate()-1);
+ const parts=[];
+ for(const raw of stages){
+  if(!Array.isArray(raw))continue;
+  const [kind,a,b]=raw;
+  if(!['rem','deep','light','awake'].includes(kind)||!Number.isSafeInteger(a)||!Number.isSafeInteger(b))continue;
+  const start=Math.max(+noon,a),stop=Math.min(end,b);
+  if(stop>start)parts.push({kind,start,stop});
+ }
+ const merged=[];
+ for(const part of parts.sort((a,b)=>a.start-b.start)){
+  const prev=merged.at(-1);
+  if(prev&&part.start<=prev.stop&&prev.kind===part.kind)prev.stop=Math.max(prev.stop,part.stop);
+  else if(prev&&part.start<prev.stop)return null;
+  else merged.push(part);
+ }
+ const totals={};let sleep=0,wakes=0;
+ for(const [i,p] of merged.entries()){
+  const duration=p.stop-p.start;
+  totals[p.kind]=(totals[p.kind]||0)+duration;
+  if(p.kind!=='awake')sleep+=duration;
+  else if(merged[i-1]?.stop===p.start&&merged[i+1]?.start===p.stop)wakes++;
+ }
+ if(!sleep||sleep>hours*3600000+60000)return null;
+ return {merged,totals,wakes};
+}
+function hzSleepChart({merged,totals,wakes}){
+ const section=document.createElement('section');
+ section.className='hz-sleep-chart';
+ const first=merged[0].start,last=merged.at(-1).stop;
+ const time=at=>new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ const head=document.createElement('h3');
+ head.textContent='Schlafphasen · '+time(first)+' – '+time(last);section.append(head);
+ for(const [kind,name,color] of [['awake','Wach','#ffad68'],['rem','REM','#8cdbe8'],['light','Leicht / Kern','#9aafff'],['deep','Tief','#b69afa']]){
+  if(!totals[kind])continue;
+  const row=document.createElement('div'),label=document.createElement('span'),track=document.createElement('div'),value=document.createElement('b');
+  label.textContent=name;
+  const minutes=Math.round(totals[kind]/60000);
+  value.textContent=minutes>=60?Math.floor(minutes/60)+' h '+minutes%60+' min':(minutes||'<1')+' min';
+  for(const p of merged)if(p.kind===kind){
+   const bar=document.createElement('i');bar.style.background=color;
+   bar.style.left=(p.start-first)*100/(last-first)+'%';bar.style.width=(p.stop-p.start)*100/(last-first)+'%';
+   bar.title=name+' · '+time(p.start)+' – '+time(p.stop);track.append(bar);
+  }
+  row.append(label,track,value);section.append(row);
+ }
+ const note=document.createElement('small');
+ note.textContent=(wakes?wakes+(wakes===1?' Wachphase':' Wachphasen')+' zwischen Schlafphasen · ':'')+'Tracker-Schätzung · Lücken ohne Zuordnung';
+ section.append(note);return section;
+}
 function hzRing(label,value,unit,fraction,color,details){
  const dial=document.createElement('button'),c=document.createElement('canvas');
  const missing=value==='·'&&unit==='fehlt';
@@ -467,6 +520,9 @@ function hzRing(label,value,unit,fraction,color,details){
   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
   dismiss.onclick=()=>{dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
+  if(details?.phases)panel.append(hzSleepChart(details.phases));
+  const context=details?.context?.();
+  if(context)panel.append(context);
   const history=details?.history;
   if(history?.some(day=>Number.isFinite(day.value))){
    const graph=document.createElement('ol');
@@ -490,6 +546,16 @@ function hzRing(label,value,unit,fraction,color,details){
     choose.append(bar,dayLabel);column.append(choose);graph.append(column);
    }
    panel.append(graph,detail);
+   const observed=history.map(day=>day.value).filter(Number.isFinite);
+   if(observed.length>=2&&details.formatStat){
+    const stats=document.createElement('dl');
+    stats.className='hz-ring-stats';
+    for(const [name,n] of [['Schnitt',observed.reduce((a,b)=>a+b,0)/observed.length],['Min.',Math.min(...observed)],['Max.',Math.max(...observed)]]){
+     const item=document.createElement('div'),term=document.createElement('dt'),result=document.createElement('dd');
+     term.textContent=name;result.textContent=details.formatStat(n);item.append(term,result);stats.append(item);
+    }
+    panel.append(stats);
+   }
   }
   panel.append(calc,meaning,dismiss);
   let start;

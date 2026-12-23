@@ -726,6 +726,49 @@ function hzTagesform(home,uid){
   }
   return {byDay,duplicates};
  }
+ function ringContext(metric,series,tags){
+  if(!['rest','energy'].includes(metric)||!active()||!tags.length)return null;
+  const section=document.createElement('section'),heading=document.createElement('h3');
+  section.className='hz-context';section.append(heading);
+  const number=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+  function line(label,reading,note){
+   const row=document.createElement('div'),name=document.createElement('span'),value=document.createElement('b'),sub=document.createElement('small');
+   name.textContent=label;value.textContent=reading;sub.textContent=note;row.append(name,value,sub);section.append(row);
+  }
+  if(metric==='rest'){
+   heading.textContent='Erholung im Vergleich';
+   for(const [key,name] of [['sleep','Schlaf'],['rest','Ruhepuls']]){
+    const values=series[key]||[],n=values.at(-1);
+    if(!Number.isFinite(n)||n<=0)continue;
+    const past=values.slice(0,-1).filter(x=>Number.isFinite(x)&&x>0).sort((a,b)=>a-b);
+    const fmt=v=>key==='sleep'?Math.floor(Math.round(v)/60)+' h '+Math.round(v)%60+' min':number(v)+' bpm';
+    if(past.length<4){line(name,fmt(n),'Noch kein Vergleich · '+past.length+' von 4 Vortagen');continue}
+    const mid=(past[(past.length-1)>>1]+past[past.length>>1])/2;
+    const diff=key==='sleep'?Math.round(n)-Math.round(mid):(Math.round(n*10)-Math.round(mid*10))/10;
+    line(name,fmt(n),'Median '+fmt(mid)+' · '+past.length+' Tage · '+(diff===0?'gleich':(diff>0?'+':'−')+number(Math.abs(diff))+(key==='sleep'?' min':' bpm')));
+   }
+  }else{
+   heading.textContent='Belastung im Training';
+   try{
+    const book=JSON.parse(localStorage.getItem('sv-journal-v1:'+uid)||'{}');
+    const {byDay}=journalSessions(book,tags);
+    const items=byDay.get(tags.at(-1))||[];
+    if(items.length){
+     const minutes=items.reduce((sum,x)=>sum+x.min,0);
+     const load=items.reduce((sum,x)=>sum+x.min*x.rpe,0);
+     line('Trainingszeit',minutes+' min',items.length===1?'1 Einheit':items.length+' Einheiten');
+     line('Trainingslast',number(load),items.map(x=>x.min+' min \u00d7 '+x.rpe+'/10').join(' + '));
+    }
+    const recorded=[...byDay.values()].filter(rows=>rows.length);
+    if(recorded.length>1)line('Im Zeitraum',number(recorded.flat().reduce((sum,x)=>sum+x.min,0))+' min',recorded.length+' Trainingstage mit Eintrag');
+   }catch{}
+   if(section.childElementCount===1)line('Tagebuch','Kein Eintrag','Für die Trainingslast fehlen Dauer und Anstrengung.');
+  }
+  if(section.childElementCount<=1)return null;
+  const stamp=document.createElement('time');
+  stamp.dateTime=tags.at(-1);stamp.textContent=stamp.dateTime.split('-').reverse().join('.');
+  heading.after(stamp);return section;
+ }
  function sessionLabel(item){
   if(typeof item.id==='string'&&item.id.startsWith('plan-eigen-'))return 'Fit-Inn · Individuell';
   if(typeof item.id==='string'&&item.id.startsWith('plan-'))return 'Fit-Inn · Krafttraining';
@@ -1138,6 +1181,14 @@ function hzTagesform(home,uid){
  offlineHelp.className='hz-local-launch';offlineHelp.type='button';
  offlineHelp.textContent='Health öffnen';offlineHelp.setAttribute('aria-haspopup','dialog');
  demo.after(offlineHelp);
+ function moveHealthDetails(anchor){
+  const moved=[];
+  for(const item of box.querySelectorAll(':scope > .hz-phone,:scope > .hz-archiv:not(.hz-direkt),.hz-metrics > .hz-archiv')){
+   const mark=document.createComment('health');
+   item.before(mark);anchor.before(item);moved.push([mark,item]);
+  }
+  return ()=>{for(const [mark,item] of moved){item.open=false;mark.replaceWith(item)}};
+ }
  offlineHelp.onclick=()=>{
   if(['start','grund'].includes(box.dataset.view))screen('menü');
   const current=()=>uid&&box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
@@ -1150,6 +1201,11 @@ function hzTagesform(home,uid){
   const content=local.firstChild,week=content.querySelector('.hz-own-load'),back=local.querySelector('button');
   const diary=journalButton(),planner=hzSchlafplan();
   content.append(diary,planner,hzTrackerHilfe(os));
+  const restore=moveHealthDetails(content.querySelector('h2'));
+  const position=document.createComment('health-rings');
+  if(demo.hasAttribute('data-browser')){
+   demo.before(position);content.firstChild.after(demo);
+  }
   const refresh=linkLoad(local,week,diary,current);
   back.onclick=()=>local.close();
   box.append(local);local.showModal();refresh();
@@ -1159,7 +1215,13 @@ function hzTagesform(home,uid){
   };
   const timer=setInterval(guard,1000);
   document.addEventListener('visibilitychange',guard);
-  local.onclose=()=>{clearInterval(timer);document.removeEventListener('visibilitychange',guard);local.remove()};
+  local.onclose=()=>{
+   if(position.isConnected){
+    demo.querySelector('.hz-ringinfo')?.remove();
+    demo.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
+    position.replaceWith(demo);
+   }
+   restore();clearInterval(timer);document.removeEventListener('visibilitychange',guard);local.remove()};
  };
 
  const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
@@ -1174,9 +1236,10 @@ function hzTagesform(home,uid){
   const node=document.createElement('section'),button=document.createElement('button');
   node.className='hz-phone';node.hidden=!sender;
   if(sender)host.append(node);else demo.before(node);
-  let room,tick,ready=false,latest={},disabled=false;
+  let room,tick,ready=false,latest={},savedPoints={},disabled=false;
   const preference='sv-health-sync-v2:'+uid;
-  const notice='Puls und SpO₂ automatisch in deinem Konto anzeigen. Pro Stunde speichern wir den letzten Wert je Messart für den Wochenverlauf. Jederzeit ausschaltbar.';
+  const background=sender&&os==='android'&&plugin?.methods?.some(m=>m.name==='hourSync');
+  const notice='Puls und SpO₂ automatisch in deinem Konto anzeigen. Pro Stunde speichern wir den letzten Wert je Messart für den Wochenverlauf. Jederzeit ausschaltbar.'+(background?' Mit Android-Freigabe auch im Hintergrund.':'');
   const history=document.createElement('details');
   history.className='hz-extra hz-archiv hz-hourly';history.hidden=true;
   const heading=document.createElement('summary'),rows=document.createElement('section'),erase=document.createElement('button');
@@ -1191,22 +1254,29 @@ function hzTagesform(home,uid){
    if(r?.error||!r?.data)throw r?.error||Error();
    return r.data;
   }
+  function forgetRemote(){
+   history.hidden=true;history.open=false;rows.replaceChildren();heading.textContent='';
+   if(!sender){latest={};savedPoints={};draw()}
+  }
   async function loadHistory(){
    const id=++generation;
    try{
     const data=await sync('read');
     if(id!==generation||!active()||!history.isConnected)return;
     const points=Array.isArray(data.samples)?data.samples:[];
-    if(!data.active){history.hidden=true;rows.replaceChildren();heading.textContent='';return}
-    const groups=new Map();
+    if(!data.active){forgetRemote();return}
+    const groups=new Map(),stored={};
     for(const point of points){
      if(!['pulse','oxygen'].includes(point.key)||!Number.isFinite(point.n)||!Number.isSafeInteger(point.at))continue;
+     if(point.at>Date.now()||point.at<=Date.now()-604800000||point.n<=0||point.n>(point.key==='pulse'?300:100))continue;
+     if(!stored[point.key]||point.at>stored[point.key].at)stored[point.key]=point;
      const time=new Date(point.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
      const text=(point.key==='pulse'?'Puls ':'SpO₂ ')+point.n.toLocaleString('de-DE')+(point.key==='pulse'?' bpm':' %');
      const key=Math.floor(point.at/3600000);
      if(!groups.has(key))groups.set(key,[]);
      groups.get(key).push(text+' · '+time);
     }
+    if(!sender){savedPoints=stored;draw()}
     const list=Array.from(groups.values());
     heading.textContent=list.length?'Zuletzt gespeichert · '+list[0].join(' / '):'Stundenverlauf · Noch keine Messung';
     rows.replaceChildren();
@@ -1214,15 +1284,20 @@ function hzTagesform(home,uid){
      const line=document.createElement('p');line.textContent=group.join(' / ');rows.append(line);
     }
     history.hidden=false;
-   }catch{if(id===generation){history.hidden=true;rows.replaceChildren();heading.textContent=''}}
+   }catch(e){
+    if(id!==generation)return;
+    if(e?.code==='42501')forgetRemote();
+    else{history.hidden=true;rows.replaceChildren();heading.textContent=''}
+   }
   }
   async function eraseHistory(){
    if(!active()||!history.isConnected||!window.confirm('Sync für dein Konto ausschalten und alle gespeicherten Puls- und SpO₂-Stundenwerte löschen?'))return;
    erase.disabled=true;
    try{
+    if(background&&enabled())await api.stopHourSync().catch(()=>{});
     const result=await sync('delete');
     if(result.active!==false)throw Error();
-    disabled=true;stop();localStorage.removeItem(preference);
+    disabled=true;stop();localStorage.removeItem(preference);localStorage.removeItem(pendingHours);retryHours.remove();
     if(sender)node.querySelector('p').textContent=notice;
    }catch{erase.textContent='Löschen nicht bestätigt · Erneut versuchen'}
    finally{erase.disabled=false}
@@ -1232,122 +1307,50 @@ function hzTagesform(home,uid){
   const valid=()=>active()&&node.isConnected&&!HZ.nativePaused&&enabled();
   function label(){
    if(!sender)return;
-   node.querySelector('summary').textContent=enabled()?'Health-Sync · '+(ready?'aktiv':'bereit'):'Health synchronisieren';
-   button.textContent=enabled()?'Synchronisierung ausschalten':'Einmalig erlauben';
+   node.querySelector('summary').textContent=enabled()?'Health-Sync · '+(hourState||(ready?'App geöffnet':'bereit')):'Health synchronisieren';
+   button.textContent=enabled()?'Synchronisierung ausschalten':'Mit meinem Konto synchronisieren';
    button.setAttribute('aria-pressed',String(enabled()));
   }
   function stop(){
-   generation++;history.hidden=true;history.open=false;heading.textContent='';rows.replaceChildren();
+   statusVersion++;hourState='';generation++;history.hidden=true;history.open=false;heading.textContent='';rows.replaceChildren();
    const old=room;
    // Send before leaving. Expiry still clears the display if the phone goes offline.
    if(sender&&ready&&old){
     try{void old.send({type:'broadcast',event:'sample',payload:{key:'stop'}}).catch(()=>{})}catch{}
    }
-   room=null;ready=false;latest={};clearInterval(tick);
+   room=null;ready=false;latest={};savedPoints={};clearInterval(tick);
    if(old)void fwSb()?.removeChannel(old);
    if(sender)label();
    else{node.replaceChildren();node.hidden=true;demo.removeAttribute('data-phone')}
   }
-  if(sender){
-   node.innerHTML='<details><summary>Health synchronisieren</summary><p></p></details>';
-   node.querySelector('p').textContent=notice;
-   button.type='button';
-   button.onclick=async()=>{
-    if(!active()||!node.isConnected||button.disabled)return;
-    if(enabled()){await eraseHistory();return}
-    button.disabled=true;
-    try{
-     const grant=await sync('enable-v1');
-     if(!grant.token||!active()||!node.isConnected)throw Error();
-     localStorage.setItem(preference,grant.token);
-     disabled=false;
-     if(!enabled())throw Error();
-     node.querySelector('p').textContent=notice;
-     start();
-    }catch{
-     disabled=true;stop();
-     node.querySelector('p').textContent='Freigabe nicht bestätigt. Bitte Verbindung und Konto prüfen.';
-    }finally{button.disabled=false;label()}
-   };
-   node.firstChild.append(button);label();
-  }
-  function draw(){
-   node.replaceChildren();
-   for(const key of ['pulse','oxygen']){
-    const point=latest[key];
-    if(!point||Date.now()-point.at>=86400000||Date.now()-point.received>=30000)continue;
-    const cell=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong'),time=document.createElement('time');
-    label.textContent=key==='pulse'?'Puls':'SpO₂';
-    value.textContent=point.n.toLocaleString('de-DE')+(key==='pulse'?' bpm':' %');
-    time.textContent=new Date(point.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    cell.append(label,value,time);node.append(cell);
-   }
-   node.hidden=!node.childElementCount;demo.toggleAttribute('data-phone',!node.hidden);
-  }
-  function send(payload){
-   if(ready&&valid())void room.send({type:'broadcast',event:'sample',payload}).catch(()=>{});
-  }
-  function start(){
-   if(!active()||!node.isConnected)return;
-   if(!room)void loadHistory();
-   if(room||!valid()||!fwSb()?.channel)return;
-   const ch=room=fwSb().channel('sv-health:'+uid,{config:{private:true}});
-   label();
-   let busy=false;
-   async function read(){
-    if(!sender||busy||room!==ch||!valid())return;
-    busy=true;
-    const here=()=>room===ch&&valid();
-    try{
-     await Promise.all(['pulse','oxygen'].map(async(metric,i)=>{
-      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
-      try{
-       const d=await fwGeraeteLesen(uid,here,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric);
-       if(!here())return;
-       const at=i?d?.time:d?.sampleTime,n=i?(d?.values?.length===1?d.values[0]:null):d?.sampleBpm;
-       if(Number.isSafeInteger(at)&&at<=Date.now()&&at>Date.now()-86400000&&Number.isFinite(n)&&n>0&&
-          (i?n<=100:Number.isInteger(n)&&n<=300)){
-        const key=i?'oxygen':'pulse',grant=token();
-        const saved=await sync('sample',{p_token:grant,p_metric:key,p_at:at,p_val:n});
-        if(here()&&saved.ok===true&&grant===token())send({key,at,n});
-       }
-      }catch(e){
-       if(here()&&e?.code==='42501'){disabled=true;stop();localStorage.removeItem(preference)}
-       else if(here()&&['HEALTH_ACCOUNT','HEALTH_ACCESS'].includes(e?.code))stop()
-      }
-     }));
-    }finally{busy=false}
-   }
-   if(!sender)ch.on('broadcast',{event:'sample'},({payload})=>{
-    if(room!==ch||!ready||!valid())return;
-    const {key,n,at}=payload||{};
-    if(key==='stop'){latest={};draw();void loadHistory();return}
-    if(!['pulse','oxygen'].includes(key)||!Number.isSafeInteger(at)||at>Date.now()||Date.now()-at>=86400000||
-       !Number.isFinite(n)||n<=0||(key==='pulse'?(!Number.isInteger(n)||n>300):n>100)||at<latest[key]?.at)return;
-    latest[key]={at,n,received:Date.now()};draw();
-   });
-   ch.subscribe(status=>{
-    if(room!==ch)return;
-    ready=status==='SUBSCRIBED';
-    if(!sender&&!ready){latest={};draw()}
+  const pendingHours=preference+':background-pending';
+  let settingUp=false,nextAttempt=0,hourState='',statusVersion=0;
+  async function checkHours(ch){
+   nextAttempt=Date.now()+300000;
+   const version=++statusVersion,grant=token();
+   const current=()=>version===statusVersion&&room===ch&&valid()&&grant===token()&&uid===SVU?.id;
+   try{
+    const info=await api.daySync({account:uid,action:'hour-status'});
+    if(!current())return;
+    hourState='';
+    if(info.permission&&info.hourScheduled===true){
+     hourState='Hintergrund eingerichtet';retryHours.remove();
+    }else if(!info.permission||info.hourScheduled===false){
+     hourState='nur in der App';node.firstChild.append(retryHours);
+    }
     label();
-    if(ready&&sender)void read();
-   });
-   let cycles=0;
-   tick=setInterval(()=>{
-    if(!valid()){stop();return}
-    if(++cycles%6===0)void loadHistory();
-    if(sender)void read();else draw();
-   },10000);
+   }catch{if(current()){hourState='';label()}}
   }
-  return {start,stop};
- }
- if(!native||!supportsWeek||typeof fwGeraeteLesen!=='function'){
-  if(native){
-   const connect=demo.querySelector('.hz-connect'),info=demo.lastElementChild;
-   delete connect.dataset.activate;connect.textContent=os==='android'?'Geräteinfo':'Update nötig';
-   connect.setAttribute('aria-expanded','false');
-   const title=document.createElement('strong'),body=document.createElement('span'),build=document.createElement('span');
-   info.className='hz-device-help';
-   title.textContent=os==='ios'?'Apple Health':'Health Connect';
-   body.textContent=os==='android'?'Diese App-Version kann keine Trainingswerte aus Health Connect lesen. Dafür brauchst du eine kompatible SVBSC-Version und Android 14 oder neuer.':'In deiner installierten App fehlt der Zugriff auf Trainingswerte. Ein Update der Webansicht allein reicht dafür nicht.';
+  const retryHours=document.createElement('button');
+  retryHours.type='button';retryHours.textContent='Hintergrundzugriff einrichten';
+  function waiting(){
+   try{return background&&enabled()&&localStorage.getItem(pendingHours)==='1'}catch{return false}
+  }
+  async function setupHours(request){
+   if(!background||settingUp||!enabled()||!active()||!node.isConnected)return;
+   const grant=token(),current=()=>enabled()&&uid===SVU?.id&&token()===grant&&!window.__svbcOut;
+   if(!request&&(!waiting()||Date.now()<nextAttempt))return;
+   statusVersion++;settingUp=true;retryHours.disabled=true;
+   nextAttempt=Date.now()+300000;
+   try{
+    localStorage.setItem(pendingHours,'1');

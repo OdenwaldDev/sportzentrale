@@ -110,7 +110,9 @@
   const archive=await call('lesen',state.token,{});
   if(!valid()||!Array.isArray(archive.tage))throw Error();
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
-  const days=archive.tage.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.tag)&&d.tag<today);
+  const days=archive.tage.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)&&d.tag<today&&
+   Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))&&new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)===d.tag)
+   .sort((a,b)=>b.tag.localeCompare(a.tag));
   if(!days.length)return {empty:true};
   const end=Date.parse(days[0].tag+'T00:00:00Z');
   const week=Array.from({length:7},(_,i)=>{
@@ -776,6 +778,51 @@ function hzNeuigkeiten(home,hello){
  box.ontoggle=()=>{if(box.open)state.check()};
  state.check();
 }
+// One entrance per visible slot and app launch, even if a data refresh replaces the node.
+function hzBannerStart(home){
+ if(!home.matches('.active[data-bereich="gesundheit"]')||document.hidden)return;
+ const state=HZ.bannerStart??={slots:new Map(),next:0,frame:0};
+ if(state.slots.size===4&&[...state.slots.values()].every(s=>s.done))return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const order=[];
+ for(const el of home.querySelectorAll('.hz-form:has(.hz-local-launch,.hz-help-open),.hz-studio,#p696entry.p696-entry,.hz-gear summary')){
+  const key=el.matches('.hz-form')?'health':el.matches('.hz-studio')?'studio':el.id==='p696entry'?'club':'gear';
+  let slot=state.slots.get(key);
+  if(slot?.done||!el.getClientRects().length)continue;
+  if(!slot){
+   slot={el,value:'0',done:reduced};state.slots.set(key,slot);
+   if(reduced){slot.el=null;continue}
+   el.style.setProperty('--hz-edge','0');
+  }else if(slot.el!==el){
+   slot.el.style.removeProperty('--hz-edge');slot.el=el;el.style.setProperty('--hz-edge',slot.value);
+  }
+  if(slot.start==null)order.push(slot);
+ }
+ // Reorder only bars which have not started yet when a late card arrives.
+ state.queue=order;
+ if(!order.length||state.frame)return;
+ state.next=Math.max(state.next,performance.now()+40);
+ function frame(now){
+  state.frame=0;
+  const skip=document.hidden||!home.isConnected||!home.matches('.active[data-bereich="gesundheit"]');
+  if(!skip&&now>=state.next&&state.queue.length){
+   state.queue.shift().start=state.next;
+   state.next+=270;
+  }
+  let pending=false;
+  for(const slot of state.slots.values()){
+   if(slot.done)continue;
+   const t=slot.start==null?0:Math.min(1,Math.max(0,(now-slot.start)/370));
+   if(skip||t===1||!slot.el.isConnected||(!state.queue.includes(slot)&&slot.start==null)){
+    slot.el.style.removeProperty('--hz-edge');slot.done=true;slot.el=null;continue;
+   }
+   pending=true;
+   if(t>0){slot.value=String(1-(1-t)**3);slot.el.style.setProperty('--hz-edge',slot.value)}
+  }
+  if(pending)state.frame=requestAnimationFrame(frame);
+ }
+ state.frame=requestAnimationFrame(frame);
+}
 function hzOrdnen(){ const home = document.getElementById('panel-home'), hello = document.getElementById('svHeute') && document.getElementById('svHello'); if(!home || !hello || hello.parentNode !== home || HZ.laeuft) return;
   HZ.laeuft = true; if(HZ.beob) HZ.beob.disconnect();
   try{ const P = hzPlan(); HZ.k = P.k; HZ.scout = !!P.scout; home.dataset.hz = P.k + (P.scout ? ' scout' : '');
@@ -838,6 +885,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     // Nur umhängen, was nicht an seinem Platz steht: Wer gerade in einer Karte tippt, behält so fast immer seinen Platz. Geht der Fokus doch verloren, kommt er zurück.
     const fokus = document.activeElement; let ref = home.firstElementChild;
     folge.forEach(x => { if(x === ref) ref = ref.nextElementSibling; else home.insertBefore(x, ref); });
+    hzBannerStart(home);
     if(fokus && fokus !== document.body && fokus !== document.activeElement && home.contains(fokus)){ try{ fokus.focus({ preventScroll:true }); }catch(e){} }
   }catch(e){ console.warn('Startseite', e); }
   finally{ HZ.laeuft = false; hzBeobachten(); } }
