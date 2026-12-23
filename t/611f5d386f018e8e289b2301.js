@@ -1177,7 +1177,7 @@ function spMessung(id){
   const aktiv=typeof n2Erlaubt==='function'&&n2Erlaubt()&&/^0[.]99[.][0-9]{1,6}$/.test(id);
   const epoch=aktiv?N2.epoch:null,owner=spOwner();
   return (art,e)=>{
-    if(!aktiv||owner!==spOwner()||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
+    if(!aktiv||owner!==spOwner()||epoch!==N2.epoch||document.hidden||document.hasFocus?.()===false||!n2Erlaubt()||(e&&!e.isTrusted))return;
     n2Ev('u:patch:'+id+':'+art);
   };
 }
@@ -1190,6 +1190,24 @@ function spWire(M){
 }
 
 /* ---------- Pop-up nach einem Update ---------- */
+// Nur das noch sichtbare Fenster darf eine Anzeige nachholen. Keine Referenz
+// auf geschlossene Dialoge über die Lebensdauer des Dialogs hinaus halten.
+const spOffeneAnzeige=new WeakMap();
+function spSichtkontakt(popup){
+  if(document.hidden||document.hasFocus?.()===false||!popup.isConnected||!popup.closest('#overlay.open'))return;
+  const log=spOffeneAnzeige.get(popup);
+  if(!log||!popup.getClientRects().length)return;
+  spOffeneAnzeige.delete(popup);
+  log('show');
+}
+function spNachAnzeige(){
+  if(document.hidden||document.hasFocus?.()===false)return;
+  const popup=document.querySelector('#overlay.open .sp-pop');
+  if(popup&&spOffeneAnzeige.has(popup))
+    requestAnimationFrame(()=>requestAnimationFrame(()=>spSichtkontakt(popup)));
+}
+window.addEventListener('focus',spNachAnzeige);
+document.addEventListener('visibilitychange',spNachAnzeige);
 function spPopup(force){
   if(!force){
     if(!SV_PREFS||!(SV_PREFS.onboarding_at||SV_PREFS.skip))return;
@@ -1210,9 +1228,7 @@ function spPopup(force){
     ${more>0?`<p class="note small">Dazu ${more} weitere${more>1?'':'s'} Update${more>1?'s':''} seit deinem letzten Besuch.</p>`:''}
     <button class="btn kbpop-go" id="spMore">Alle Änderungen</button><div class="btnrow"><button class="btn ghost sm" id="spOk">Schließen</button></div></div>`);
   const log=spMessung(P.id),ok=document.getElementById('spOk'),popup=ok.closest('.sp-pop');
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(popup?.isConnected&&popup.getClientRects().length&&popup.closest('#overlay.open'))log('show');
-  }));
+  if(popup){spOffeneAnzeige.set(popup,log);spNachAnzeige()}
   document.getElementById('svClose').onclick=e=>{log('close',e);spMark(owner);closeOverlay()};
   ok.onclick=e=>{ log('close',e); spMark(owner); closeOverlay(); };
   document.getElementById('spMore').onclick=e=>{ if(owner!==spOwner())return; log('more',e); spMark(owner); spHistory(); };
@@ -1631,8 +1647,3 @@ function sv40PstListe(p){ const tw=p&&p.pos==='TW';
   const G=tw?['Torwart','Pass','Körperlich']:SB_GROUPS.filter(g=>g!=='Torwart');
   return `<details class="sv40-pst"><summary>Alle PlayStyles erklärt</summary><dl>${G.map(g=>`<h5>${sv40E(g)}</h5>${SB_SKILLS.filter(s=>s.g===g).map(s=>`<dt>${sv40E(s.t)}</dt><dd>${sv40E(s.d)}${s.fc?` <small>(EA FC: ${sv40E(s.fc)})</small>`:''}</dd>`).join('')}`).join('')}</dl></details>`; }
 // PlayStyle+ gibt es nicht mehr: einmal antippen = hat er, nochmal = weg; gespeicherte „+“ zählen als normaler PlayStyle
-if(typeof sbSk==='function'){ const _sk40=sbSk; sbSk=function(v){ return _sk40.apply(this,arguments).map(x=>Object.assign({},x,{plus:false})); }; }
-if(typeof MN_A!=='undefined'&&MN_A.skills){ const _set40=MN_A.skills.set; MN_A.skills.set=function(v,k,x){ if(k==='sk'){ const o=mnSkObj(v.sk); if(o[x])delete o[x]; else o[x]=1; v.sk=mnSkStr(o); return; } return _set40.apply(this,arguments); }; }
-// Spielerbogen (externe Spieler): ein zweiter Tipp entfernt den PlayStyle wieder
-document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('.sbskchip[data-sk].v1'); if(!c)return; const k=c.dataset.sk, root=c.closest('#modal')||document;
-  setTimeout(()=>{ const n=root.querySelector(`.sbskchip[data-sk="${k}"].v2`); if(n)n.click(); },0); },true);

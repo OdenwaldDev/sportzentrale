@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.722', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.724', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.724',v:'0.99.724',datum:'2026-12-23',titel:'Ausgabe: erst die Offenen',kurz:'Die Ausgabe der Drop-Ware öffnet mit „Noch nicht abgeholt“.',punkte:[{r:'team',t:'Wer abgehakt wird, bleibt noch sechs Sekunden stehen, damit ein Fehltipp zurückgeht. Danach verschwindet er aus der Liste.'}]},
   {id:'0.99.722',v:'0.99.722',datum:'2026-12-23',titel:'Checklisten auf dem Handy',kurz:'Das Feld für neue Aufgaben ist auch auf schmalen Handys lesbar.',punkte:[{t:'Ein passendes Titelbild hilft, Heimspiele, Versammlungen und Arbeitseinsätze zu unterscheiden.'}]},
   {id:'0.99.721',v:'0.99.721',datum:'2026-12-23',titel:'Bandenbeiträge im Partnervergleich',kurz:'Fehlt für eine Bande der Preis, bleibt der bisherige Gesamtbetrag offen.',punkte:[{t:'Doppelte Einträge in der alten Übersicht bleiben zur Prüfung offen. Das Club-Potenzial wird weiterhin je Firma berechnet.'}]},
   {id:'0.99.720',v:'0.99.720',datum:'2026-12-23',titel:'Doppelpass in Anthrazit',kurz:'Größere Seitentasten und eine ruhigere Textvorschau erleichtern die Heftarbeit.',punkte:[{t:'Die Farben im Heftplan passen zur Seitenauswahl. Die eigentlichen Druckseiten bleiben weiß.'}]},
@@ -22047,7 +22048,7 @@ function spMessung(id){
   const aktiv=typeof n2Erlaubt==='function'&&n2Erlaubt()&&/^0[.]99[.][0-9]{1,6}$/.test(id);
   const epoch=aktiv?N2.epoch:null,owner=spOwner();
   return (art,e)=>{
-    if(!aktiv||owner!==spOwner()||epoch!==N2.epoch||document.hidden||!n2Erlaubt()||(e&&!e.isTrusted))return;
+    if(!aktiv||owner!==spOwner()||epoch!==N2.epoch||document.hidden||document.hasFocus?.()===false||!n2Erlaubt()||(e&&!e.isTrusted))return;
     n2Ev('u:patch:'+id+':'+art);
   };
 }
@@ -22060,6 +22061,24 @@ function spWire(M){
 }
 
 /* ---------- Pop-up nach einem Update ---------- */
+// Nur das noch sichtbare Fenster darf eine Anzeige nachholen. Keine Referenz
+// auf geschlossene Dialoge über die Lebensdauer des Dialogs hinaus halten.
+const spOffeneAnzeige=new WeakMap();
+function spSichtkontakt(popup){
+  if(document.hidden||document.hasFocus?.()===false||!popup.isConnected||!popup.closest('#overlay.open'))return;
+  const log=spOffeneAnzeige.get(popup);
+  if(!log||!popup.getClientRects().length)return;
+  spOffeneAnzeige.delete(popup);
+  log('show');
+}
+function spNachAnzeige(){
+  if(document.hidden||document.hasFocus?.()===false)return;
+  const popup=document.querySelector('#overlay.open .sp-pop');
+  if(popup&&spOffeneAnzeige.has(popup))
+    requestAnimationFrame(()=>requestAnimationFrame(()=>spSichtkontakt(popup)));
+}
+window.addEventListener('focus',spNachAnzeige);
+document.addEventListener('visibilitychange',spNachAnzeige);
 function spPopup(force){
   if(!force){
     if(!SV_PREFS||!(SV_PREFS.onboarding_at||SV_PREFS.skip))return;
@@ -22080,9 +22099,7 @@ function spPopup(force){
     ${more>0?`<p class="note small">Dazu ${more} weitere${more>1?'':'s'} Update${more>1?'s':''} seit deinem letzten Besuch.</p>`:''}
     <button class="btn kbpop-go" id="spMore">Alle Änderungen</button><div class="btnrow"><button class="btn ghost sm" id="spOk">Schließen</button></div></div>`);
   const log=spMessung(P.id),ok=document.getElementById('spOk'),popup=ok.closest('.sp-pop');
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(popup?.isConnected&&popup.getClientRects().length&&popup.closest('#overlay.open'))log('show');
-  }));
+  if(popup){spOffeneAnzeige.set(popup,log);spNachAnzeige()}
   document.getElementById('svClose').onclick=e=>{log('close',e);spMark(owner);closeOverlay()};
   ok.onclick=e=>{ log('close',e); spMark(owner); closeOverlay(); };
   document.getElementById('spMore').onclick=e=>{ if(owner!==spOwner())return; log('more',e); spMark(owner); spHistory(); };
@@ -72190,7 +72207,7 @@ const dgaEur = c => (Number(c || 0) / 100).toLocaleString('de-DE', { minimumFrac
 const dgaNach = n => { const w = String(n || '').trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1] + ' ' + w.slice(0, -1).join(' ') : w[0] || '').toLocaleLowerCase('de-DE'); };
 const dgaZeit = s => s ? new Date(s).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : '';
 async function dgaLaden(){
-  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); DGA.liste = (l || []).sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
+  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); const alt = {}; (DGA.liste || []).forEach(y => { if(y.bleibt) alt[y.id] = y.bleibt; }); (l || []).forEach(y => { if(alt[y.id]) y.bleibt = alt[y.id]; }); DGA.liste = (l || []).sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
   catch(e){ DGA.fehler = (e && e.message) || 'Liste lässt sich nicht laden.'; }
 }
 function dgaZeile(x){
@@ -72207,7 +72224,7 @@ function dgaZeichnen(){
   const el = DGA.el; if(!el || !el.isConnected) return;
   const L = DGA.liste || [], ab = L.filter(x => x.am).length, of = L.filter(x => x.status === 'offen').length;
   const q = DGA.q.trim().toLocaleLowerCase('de-DE');
-  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? !x.am : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nr || '').toLowerCase().includes(q)));
+  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? (!x.am || x.bleibt > Date.now()) : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nr || '').toLowerCase().includes(q)));
   let buchst = '', html = '';
   for(const x of sicht){ const b = dgaNach(x.name).charAt(0).toUpperCase(); if(b !== buchst){ buchst = b; html += `<li class="dga-b" aria-hidden="true">${svEsc(b)}</li>`; } html += dgaZeile(x); }
   el.querySelector('.dga-zahl').innerHTML = `<b>${ab}</b> von ${L.length} abgeholt${of ? ` · <span class="dga-rot">${of} noch offen bezahlt</span>` : ''}`;
@@ -72216,7 +72233,7 @@ function dgaZeichnen(){
   el.querySelector('.dga-liste').innerHTML = DGA.fehler ? `<li class="dga-leer">${svEsc(DGA.fehler)}</li>` : !DGA.liste ? '<li class="dga-leer">Lädt …</li>' : html || '<li class="dga-leer">Niemand gefunden.</li>';
 }
 async function dgaOeffnen(slug){
-  if(!slug) return; dgaZu(); DGA.slug = slug; DGA.liste = null; DGA.q = ''; DGA.f = 'alle';
+  if(!slug) return; dgaZu(); DGA.slug = slug; DGA.liste = null; DGA.q = ''; DGA.f = 'fehlt';
   const titel = (typeof DRP !== 'undefined' && (DRP.drops || []).find(d => d.slug === slug)?.titel) || slug;
   const el = document.createElement('div'); el.id = 'dgaVoll'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Ausgabe ' + titel);
   el.innerHTML = `<header><button type="button" class="dga-zu" data-dga-zu aria-label="Schließen">‹ Zurück</button><div><h2>Ausgabe</h2><p>${svEsc(titel)}</p></div></header>
@@ -72229,10 +72246,12 @@ async function dgaOeffnen(slug){
   el.addEventListener('click', async e => {
     const t = e.target.closest('button'); if(!t) return;
     if(t.dataset.dgaZu !== undefined) return dgaZu();
-    if(t.dataset.dgaF){ DGA.f = t.dataset.dgaF; return dgaZeichnen(); }
+    if(t.dataset.dgaF){ DGA.f = t.dataset.dgaF; (DGA.liste || []).forEach(y => { y.bleibt = 0; }); return dgaZeichnen(); }
     const z = t.closest('.dga-z'), x = z && (DGA.liste || []).find(y => y.id === z.dataset.id); if(!x) return;
     if(t.dataset.dgaHaken !== undefined){
-      const ja = !x.am; x.am = ja ? new Date().toISOString() : null; x.von = ja ? (SVU?.name || '') : null; dgaZeichnen();
+      const ja = !x.am; x.am = ja ? new Date().toISOString() : null; x.von = ja ? (SVU?.name || '') : null;
+      /* Albert 23.12.2026: Die Liste öffnet mit „Noch nicht abgeholt“. Abgehakte bleiben 6 Sekunden stehen, damit ein Fehltipp zurückgeht. */
+      x.bleibt = ja ? Date.now() + 6000 : 0; if(ja) setTimeout(() => { if(DGA.el) dgaZeichnen(); }, 6100); dgaZeichnen();
       try{ const r = await svtRpc('app_drop_ausgabe_setzen', { p_id:x.id, p_ja:ja }); x.am = r?.am || null; x.von = r?.von || null; }
       catch(err){ x.am = ja ? null : new Date().toISOString(); kToast('Nicht gespeichert. Bitte noch einmal tippen.'); }
       return dgaZeichnen();

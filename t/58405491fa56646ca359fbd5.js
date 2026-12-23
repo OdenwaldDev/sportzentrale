@@ -1638,7 +1638,7 @@ const dgaEur = c => (Number(c || 0) / 100).toLocaleString('de-DE', { minimumFrac
 const dgaNach = n => { const w = String(n || '').trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1] + ' ' + w.slice(0, -1).join(' ') : w[0] || '').toLocaleLowerCase('de-DE'); };
 const dgaZeit = s => s ? new Date(s).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : '';
 async function dgaLaden(){
-  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); DGA.liste = (l || []).sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
+  try{ const l = await svtRpc('app_drop_ausgabe', { p_slug:DGA.slug }); const alt = {}; (DGA.liste || []).forEach(y => { if(y.bleibt) alt[y.id] = y.bleibt; }); (l || []).forEach(y => { if(alt[y.id]) y.bleibt = alt[y.id]; }); DGA.liste = (l || []).sort((a, b) => dgaNach(a.name).localeCompare(dgaNach(b.name), 'de')); DGA.fehler = ''; }
   catch(e){ DGA.fehler = (e && e.message) || 'Liste lässt sich nicht laden.'; }
 }
 function dgaZeile(x){
@@ -1655,7 +1655,7 @@ function dgaZeichnen(){
   const el = DGA.el; if(!el || !el.isConnected) return;
   const L = DGA.liste || [], ab = L.filter(x => x.am).length, of = L.filter(x => x.status === 'offen').length;
   const q = DGA.q.trim().toLocaleLowerCase('de-DE');
-  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? !x.am : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nr || '').toLowerCase().includes(q)));
+  const sicht = L.filter(x => (DGA.f === 'alle' || (DGA.f === 'fehlt' ? (!x.am || x.bleibt > Date.now()) : !!x.am)) && (!q || (x.name || '').toLocaleLowerCase('de-DE').includes(q) || (x.nr || '').toLowerCase().includes(q)));
   let buchst = '', html = '';
   for(const x of sicht){ const b = dgaNach(x.name).charAt(0).toUpperCase(); if(b !== buchst){ buchst = b; html += `<li class="dga-b" aria-hidden="true">${svEsc(b)}</li>`; } html += dgaZeile(x); }
   el.querySelector('.dga-zahl').innerHTML = `<b>${ab}</b> von ${L.length} abgeholt${of ? ` · <span class="dga-rot">${of} noch offen bezahlt</span>` : ''}`;
@@ -1664,7 +1664,7 @@ function dgaZeichnen(){
   el.querySelector('.dga-liste').innerHTML = DGA.fehler ? `<li class="dga-leer">${svEsc(DGA.fehler)}</li>` : !DGA.liste ? '<li class="dga-leer">Lädt …</li>' : html || '<li class="dga-leer">Niemand gefunden.</li>';
 }
 async function dgaOeffnen(slug){
-  if(!slug) return; dgaZu(); DGA.slug = slug; DGA.liste = null; DGA.q = ''; DGA.f = 'alle';
+  if(!slug) return; dgaZu(); DGA.slug = slug; DGA.liste = null; DGA.q = ''; DGA.f = 'fehlt';
   const titel = (typeof DRP !== 'undefined' && (DRP.drops || []).find(d => d.slug === slug)?.titel) || slug;
   const el = document.createElement('div'); el.id = 'dgaVoll'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Ausgabe ' + titel);
   el.innerHTML = `<header><button type="button" class="dga-zu" data-dga-zu aria-label="Schließen">‹ Zurück</button><div><h2>Ausgabe</h2><p>${svEsc(titel)}</p></div></header>
@@ -1677,10 +1677,12 @@ async function dgaOeffnen(slug){
   el.addEventListener('click', async e => {
     const t = e.target.closest('button'); if(!t) return;
     if(t.dataset.dgaZu !== undefined) return dgaZu();
-    if(t.dataset.dgaF){ DGA.f = t.dataset.dgaF; return dgaZeichnen(); }
+    if(t.dataset.dgaF){ DGA.f = t.dataset.dgaF; (DGA.liste || []).forEach(y => { y.bleibt = 0; }); return dgaZeichnen(); }
     const z = t.closest('.dga-z'), x = z && (DGA.liste || []).find(y => y.id === z.dataset.id); if(!x) return;
     if(t.dataset.dgaHaken !== undefined){
-      const ja = !x.am; x.am = ja ? new Date().toISOString() : null; x.von = ja ? (SVU?.name || '') : null; dgaZeichnen();
+      const ja = !x.am; x.am = ja ? new Date().toISOString() : null; x.von = ja ? (SVU?.name || '') : null;
+      /* Albert 23.12.2026: Die Liste öffnet mit „Noch nicht abgeholt“. Abgehakte bleiben 6 Sekunden stehen, damit ein Fehltipp zurückgeht. */
+      x.bleibt = ja ? Date.now() + 6000 : 0; if(ja) setTimeout(() => { if(DGA.el) dgaZeichnen(); }, 6100); dgaZeichnen();
       try{ const r = await svtRpc('app_drop_ausgabe_setzen', { p_id:x.id, p_ja:ja }); x.am = r?.am || null; x.von = r?.von || null; }
       catch(err){ x.am = ja ? null : new Date().toISOString(); kToast('Nicht gespeichert. Bitte noch einmal tippen.'); }
       return dgaZeichnen();
