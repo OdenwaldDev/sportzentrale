@@ -227,9 +227,70 @@ const BLAU = '\u{1F499}', ORANGE = '\u{1F9E1}';
 const HERZEN_ENDE = /(?:(?:\u2764|\u2763|[\u{1F493}-\u{1F49F}]|\u{1F5A4}|\u{1F90D}|\u{1F90E}|\u{1F9E1}|[\u{1FA75}-\u{1FA77}])\uFE0F?)+$/u;
 const ohneBild = s => String(s || '').replace(/\r\n?/g, '\n').split('\n')[0].replace(/\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\u200D|\uFE0F/gu, '').replace(/\s+/g, ' ').trim();
 
+// Schreibweisen sicher durchsetzen (0.99.710, Nachtrag von Lukas vom 23.12.2026): Die KI wendet die Liste in zusammengesetzten Wörtern
+// nicht zuverlässig an („D2-Papurex-Junior-Hallencup“ blieb so). Darum setzt die App nach dem Ergebnis der KI die Hauptschreibweisen der
+// Partner und des Vereins selbst durch, aber nur, wenn sich ein Wort allein in Groß- und Kleinschreibung unterscheidet.
+// Die Namen kommen aus der Schreibweisenliste der Datenbank (namenAus), nie fest aus dem Code. Es zählen nur Namen ganz in
+// Großbuchstaben (mindestens zwei Buchstaben, etwa PAPUREX, BASAKCI, SV/BSC): Bei normal geschriebenen Namen gibt es nichts
+// durchzusetzen, und so bleiben gewöhnliche Wörter wie „Keil“ oder „Sport“ unberührt. Namen mit Großbuchstaben mitten im Wort
+// (WelChem) bleiben bewusst bei der KI, weil ihre Kleinschreibung oft ein gewöhnliches Wort ist („Welchem Partner?“).
+// Namen ganz in Großbuchstaben, die zugleich ein gewöhnliches deutsches Wort oder Kürzel sind („Starts“, „Kfz“), stehen in
+// GEWOEHNLICH und werden nie angefasst. Neuer Name dieser Art: dort ergänzen.
+const GEWOEHNLICH = new Set(['start', 'starts', 'kfz', 'pkw', 'lkw', 'tv', 'dj', 'ok', 'abc', 'ufo', 'kita', 'aids', 'laser', 'radar', 'ski', 'gmbh', 'ag', 'eg', 'kg', 'ohg', 'ug', 'gbr', 'ev', 'cup', 'team', 'sport',
+  'bau', 'haus', 'auto', 'service', 'online', 'top', 'neu', 'mit', 'und', 'die', 'der', 'das', 'tor', 'ball', 'spiel', 'sieg', 'club', 'fan', 'fans']);
+const TOKEN = /[\p{L}\p{N}]+(?:\/[\p{L}\p{N}]+)*/gu;
+const grossZahl = w => (w.match(/\p{Lu}/gu) || []).length;
+// Aus der Schreibweisenliste: Hauptschreibweisen im Abschnitt „Partner (Hauptschreibweise …)“ (Text vor „(zulässig auch …)“)
+// und der Vereinsname („Vereinsname: …“). Ergebnis: Liste der Schreibweisen, längste zuerst.
+function namenAus(schreibweisen) {
+  const z = String(schreibweisen || '').replace(/\r\n?/g, '\n').split('\n'), koepfe = [];
+  let imPartner = false;
+  for (const zeile of z) {
+    const t = zeile.trim();
+    if (/^\d+[a-z]?\.\s/i.test(t)) { imPartner = /partner/i.test(t) && /hauptschreibweise/i.test(t); continue; }
+    const v = t.match(/^[-•*]?\s*Vereinsname\s*:\s*([^(]+)/i);
+    if (v) { koepfe.push(v[1]); continue; }
+    if (imPartner && /^[-•*]\s*\S/.test(t)) koepfe.push(t.replace(/^[-•*]\s*/, '').split(/\s\(/)[0]);
+  }
+  const namen = new Set();
+  for (const k of koepfe) for (const w of (k.match(TOKEN) || []))
+    if (grossZahl(w) >= 2 && !/\p{Ll}/u.test(w) && !GEWOEHNLICH.has(w.toLowerCase())) namen.add(w);
+  return [...namen].sort((a, b) => b.length - a.length).slice(0, 200);
+}
+const RX_ESC = s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+// Wörter, die Adresse, Mail oder Handle sind, bleiben, wie sie sind (papurex.de, @papurex)
+const istAdresse = w => /:\/\/|www\.|@|\.[a-z]{2,}(?:\/|$)/i.test(w.replace(/[.,;:!?)\]»“"']+$/, ''));
+// Fundstellen eines Namens in s, die sich nur in Groß- und Kleinschreibung unterscheiden: als ganzes Wort (auch zwischen Bindestrichen,
+// „D2-Papurex-Junior“) und in Hashtags auch am Anfang eines zusammengezogenen Worts („#papurexcup“, nur ab fünf Buchstaben,
+// damit kurze Namen nicht in fremde Wörter greifen). Ein Wort, das nur zufällig mit dem Namen beginnt, bleibt außerhalb von Hashtags.
+function schreibweiseStellen(s, namen) {
+  s = String(s || ''); const treffer = [];
+  for (const n of (namen || [])) {
+    const re = new RegExp(RX_ESC(n), 'giu');
+    for (let m; (m = re.exec(s));) {
+      const a = m.index, e = a + m[0].length, vor = s[a - 1] || '', nach = s[e] || '';
+      if (m[0] === n || m[0].length !== n.length) continue;
+      const ganz = !/[\p{L}\p{N}]/u.test(vor) && !/[\p{L}\p{N}]/u.test(nach);
+      let w0 = a; while (w0 > 0 && !/\s/.test(s[w0 - 1])) w0--;
+      let w1 = e; while (w1 < s.length && !/\s/.test(s[w1])) w1++;
+      const wort = s.slice(w0, w1), hashtag = wort[0] === '#';
+      if (istAdresse(wort)) continue;
+      if (!(ganz || (hashtag && n.length >= 5 && /[#_\d]/.test(vor) && !/\p{N}/u.test(nach)))) continue;
+      if (treffer.some(t => a < t.e && t.a < e)) continue;
+      treffer.push({ a, e, alt: m[0], neu: n });
+    }
+  }
+  return treffer.sort((x, y) => x.a - y.a);
+}
+function schreibweiseIn(s, namen) {
+  s = String(s || ''); const t = schreibweiseStellen(s, namen); let out = '', pos = 0;
+  for (const x of t) { out += s.slice(pos, x.a) + x.neu; pos = x.e; }
+  return out + s.slice(pos);
+}
+
 // Stellen im Rohtext. Antwort: { stellen: [{id, a, e, alt, neu, art, nach?}], weg }
 // art: korrektur, klein, herzen (🧡💙 wird 💙🧡), ueberschrift (Einschub am Anfang)
-function stellenBauen(roh, aenderungen, ueberschrift) {
+function stellenBauen(roh, aenderungen, ueberschrift, namen) {
   roh = String(roh || ''); const acc = []; let weg = 0;
   for (const x of (Array.isArray(aenderungen) ? aenderungen : []).slice(0, 80)) {
     const alt = typeof (x && x.alt) === 'string' ? x.alt.replace(/\r\n?/g, '\n') : '', neu = typeof (x && x.neu) === 'string' ? x.neu.replace(/\r\n?/g, '\n') : null;
@@ -277,10 +338,15 @@ function stellenBauen(roh, aenderungen, ueberschrift) {
     if (acc.some(B => ueberschneidet(i, e, B))) continue;
     acc.push({ a: i, e, alt: HERZ_FALSCH, neu: HERZ, art: 'herzen' });
   }
+  // Schreibweisen (0.99.710): im neuen Text der KI gleich mit, im übrigen Rohtext als eigene Stelle (art korrektur, per Tipp zurücknehmbar)
+  if (namen && namen.length) {
+    for (const B of acc) if (B.art !== 'streichung') B.neu = schreibweiseIn(B.neu, namen);
+    for (const t of schreibweiseStellen(roh, namen)) if (!acc.some(B => ueberschneidet(t.a, t.e, B))) acc.push({ a: t.a, e: t.e, alt: t.alt, neu: t.neu, art: 'korrektur' });
+  }
   acc.sort((x, y) => x.a - y.a || (x.e - x.a) - (y.e - y.a));
   const stellen = acc.map((x, k) => Object.assign({ id: 's' + (k + 1) }, x));
   // Überschrift nur, wenn der Text keine hat (eine vorhandene wird nie ersetzt, Textregeln 1.3, 4.1)
-  const ue = ohneBild(ueberschrift).slice(0, 120), erste = (roh.split('\n')[0] || '').trim();
+  const ue = schreibweiseIn(ohneBild(ueberschrift), namen).slice(0, 120), erste = (roh.split('\n')[0] || '').trim();
   if (ue && ue !== erste && !hatUeberschrift(roh)) stellen.unshift({ id: 'ue', a: 0, e: 0, alt: '', neu: ue, nach: '\n\n', art: 'ueberschrift' });
   return { stellen, weg };
 }
@@ -399,7 +465,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.706'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -924,7 +990,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
         B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.706'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
   function rufen(body) {
@@ -1041,7 +1107,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
       laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
     };
     if (window.jspdf) return los();
-    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.706'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.710'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
   }
   function neu() { B.an = null; B.e = null; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
 
