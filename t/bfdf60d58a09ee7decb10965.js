@@ -906,6 +906,86 @@ const P696Club = (() => {
   window.P696RunMap={routes,media,render};
 })();
 
+// P696Laufkarte (0.99.716, Lukas 23.12.2026): Karte wie man sie kennt, aber ohne fremden Kartendienst.
+// Regionen (PMTiles aus OpenStreetMap) liegen im öffentlichen Speicher „laufkarten“, Stil und Schriften unter project696/karte/.
+// MapLibre und pmtiles werden erst geladen, wenn eine Karte gebraucht wird. Liegt der Standort in keiner Region, gibt zeigen() false zurück
+// und die bisherige Ortskarte (P696RunMap) bleibt. Für die eigene Gegend fragt anfragen() eine Region an.
+const P696Laufkarte = (() => {
+  'use strict';
+  let laden = null, regionen = null, regionenAm = 0, stil = null, protokoll = false;
+  const basis = () => { const b = document.baseURI || location.href; return b.slice(0, b.lastIndexOf('/') + 1); };
+  const skript = (src, test) => test() ? Promise.resolve() : new Promise((ok, nein) => {
+    const s = document.createElement('script'); s.src = src + '?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || '');
+    s.onload = () => ok(); s.onerror = () => nein(new Error('Karte konnte nicht geladen werden')); document.head.appendChild(s);
+  });
+  function bibliothek() {
+    if (laden) return laden;
+    laden = (async () => {
+      if (!document.querySelector('link[data-maplibre]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.maplibre = '1';
+        l.href = 'vendor/maplibre-gl.css?v=' + encodeURIComponent((window.SVBC_CFG && SVBC_CFG.build) || ''); document.head.appendChild(l);
+      }
+      await skript('vendor/maplibre-gl.js', () => !!window.maplibregl);
+      await skript('vendor/pmtiles.js', () => !!window.pmtiles);
+      if (!protokoll) { const p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', p.tile); protokoll = true; }
+      if (!stil) stil = await (await fetch(basis() + 'project696/karte/stil.json')).text();
+    })();
+    laden.catch(() => { laden = null; });
+    return laden;
+  }
+  async function liste(neu) {
+    if (!neu && regionen && Date.now() - regionenAm < 600000) return regionen;
+    try { regionen = await P696Tracker.rpc('p696_karten', {}) || []; regionenAm = Date.now(); }
+    catch (_) { regionen = regionen || []; }
+    return regionen;
+  }
+  const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
+  async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
+  const url = (pfad) => { const c = window.SVBC?.sb; return c?.storage ? c.storage.from('laufkarten').getPublicUrl(pfad).data.publicUrl : ''; };
+  const geo = (segmente) => ({ type: 'FeatureCollection', features: (segmente || []).filter((s) => s.length > 1).map((s) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.map((p) => [p[1], p[0]]) } })) });
+  const punktGeo = (p) => ({ type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] });
+
+  // host: Element; o: {punkt:[lat,lon], segmente:[[[lat,lon],…]], folgen:true, ganz:true}
+  async function zeigen(host, o = {}) {
+    if (!host) return false;
+    const alle = (o.segmente || []).flat(), ref = o.punkt || alle[alle.length - 1] || alle[0];
+    if (!ref) return false;
+    const r = await region(ref[0], ref[1]);
+    if (!r) return false;
+    if (!window.WebGLRenderingContext) return false;
+    await bibliothek();
+    if (!host.isConnected) return false;
+    let k = host.__laufkarte;
+    if (!k || k.region !== r.id || !host.contains(k.map.getContainer())) {
+      host.innerHTML = '<div class="p696sp-karte-flaeche" role="img" aria-label="Karte mit deinem Standort und deiner Strecke"></div>' +
+        '<a class="p696sp-karte-osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
+      const s = JSON.parse(stil.replace('{GLYPHS}', basis() + 'project696/karte/schrift/{fontstack}/{range}.pbf').replace('{QUELLE}', 'pmtiles://' + url(r.pfad)));
+      s.layers.push(
+        { id: 'lauf-spur-rand', type: 'line', source: 'lauf-spur', paint: { 'line-color': '#1b2221', 'line-width': 9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+        { id: 'lauf-spur', type: 'line', source: 'lauf-spur', paint: { 'line-color': '#FF8731', 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+        { id: 'lauf-genau', type: 'circle', source: 'lauf-punkt', paint: { 'circle-radius': 22, 'circle-color': '#2F8BEF', 'circle-opacity': .16, 'circle-stroke-width': 1, 'circle-stroke-color': '#2F8BEF', 'circle-stroke-opacity': .45 } },
+        { id: 'lauf-punkt', type: 'circle', source: 'lauf-punkt', paint: { 'circle-radius': 8, 'circle-color': '#2F8BEF', 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } });
+      s.sources['lauf-spur'] = { type: 'geojson', data: geo(o.segmente) };
+      s.sources['lauf-punkt'] = { type: 'geojson', data: punktGeo(o.punkt) };
+      const map = new maplibregl.Map({ container: host.firstChild, style: s, center: [ref[1], ref[0]], zoom: 15.2, minZoom: Math.max(9, r.minz || 9), maxZoom: 18,
+        attributionControl: false, pitchWithRotate: false, dragRotate: false, cooperativeGestures: false });
+      k = host.__laufkarte = { map, region: r.id, bereit: new Promise((ok) => map.once('load', ok)), folgen: true };
+      map.on('dragstart', () => { k.folgen = false; });
+    }
+    await k.bereit;
+    k.map.getSource('lauf-spur')?.setData(geo(o.segmente));
+    k.map.getSource('lauf-punkt')?.setData(punktGeo(o.punkt));
+    if (o.ganz && alle.length > 1) {
+      const b = new maplibregl.LngLatBounds(); for (const p of alle) b.extend([p[1], p[0]]);
+      k.map.fitBounds(b, { padding: 36, duration: 0, maxZoom: 16.5 });
+    } else if (o.folgen !== false && k.folgen && ref) k.map.easeTo({ center: [ref[1], ref[0]], duration: 600 });
+    return true;
+  }
+  async function anfragen(lat, lon) { const r = await P696Tracker.rpc('p696_karte_anfragen', { lat, lon }); regionenAm = 0; return r; }
+  return { zeigen, region, liste, anfragen, bibliothek };
+})();
+window.P696Laufkarte = P696Laufkarte;
+
 const P696Gemeinsam=(()=>{
   const daten=new WeakMap(), T=P696Tracker;
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

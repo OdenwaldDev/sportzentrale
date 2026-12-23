@@ -325,6 +325,7 @@
         render();dlg.querySelector('[data-go="gpsfreigabe"]')?.focus({preventScroll:true});return;
       }
       if(cmd==='start'){
+        zielAnsicht=false;
         if(!activePeriod(d))throw new Error('Öffne die aktive Challenge und tritt ihr zuerst bei.');
         const seq=openGeneration,uid=me(),challenge=d;
         const aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===challenge.id&&d?.mitglied_seit===challenge.mitglied_seit;
@@ -343,8 +344,20 @@
           if(aktuell()){render();live();}
         }
       }
+      if(cmd==='beenden'){
+        const r=T.state().run;if(!r)return;
+        sheet('Lauf beenden?','<p>'+km(r.preview||0)+' km in '+clock(r.moving||0)+'. Danach kannst du diesen Lauf nicht mehr fortsetzen.</p>',async()=>{if(T.state().active)await T.pause();zielAnsicht=true;render();live();},'Ja, Lauf beenden');return;
+      }
+      if(cmd==='leer'){await T.discard();zielAnsicht=false;render();return;}
+      if(cmd==='karteanfragen'){
+        const lat=Number(btn.dataset.lat),lon=Number(btn.dataset.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+        sheet('Karte für deine Gegend','<p>Wir legen eine Karte für rund 30 × 30 km um diesen Ort an. Dafür speichern wir den Ort auf etwa 2 km gerundet und sieben Tage lang, wer angefragt hat. Meist ist sie nach wenigen Minuten da.</p>',async()=>{
+          const r=await P696Laufkarte.anfragen(lat,lon);msg(r?.schon?(r.stand==='fertig'?'Für diese Gegend gibt es schon eine Karte.':'Die Karte für diese Gegend ist schon unterwegs.'):'Danke. Die Karte ist angefragt und kommt meist in wenigen Minuten.');
+        },'Karte anfordern');return;
+      }
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
+        zielAnsicht=false;
         const r=T.state().run;await T.finish();
         if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
       }
@@ -357,7 +370,7 @@
           loeschen:['Gespeicherten Lauf löschen?','Der Lauf und seine Kilometer verschwinden aus der Runde. Das geht nicht rückgängig.','Löschen'],
           austreten:['Teilnahme und Daten löschen?','Einheiten, Nachweise, Gold und Karten dieser Runde werden gelöscht. Das geht nicht rückgängig.','Austreten und löschen']}[cmd];
         sheet(was[0],'<p>'+was[1]+'</p>'+(cmd==='verwerfen'?'<p class="p696sp-hinweis">Willst du weiterlaufen, tipp auf „Zurück“ und dann auf „Fortsetzen“.</p>':''),async()=>{
-          if(cmd==='verwerfen')await T.discard();if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
+          if(cmd==='verwerfen'){await T.discard();zielAnsicht=false;}if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
           if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
         },was[2]);return;
       }

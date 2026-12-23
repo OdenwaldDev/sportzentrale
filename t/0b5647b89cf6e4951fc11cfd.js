@@ -1289,7 +1289,7 @@ const P696 = (() => {
     const same=run?.c===d.id;
     const ended=same&&!active&&Date.now()>=T.recordingLimit(run,d.ende);
     const sp=spielRunde();
-    let h=sp?(same?'<p class="p696sp-lbl">'+(active?'Unterwegs':'Lauf pausiert')+'</p>':''):'<div class="p696-kicker">696 RUN CLUB</div><h2>'+(same?(active?'Unterwegs':'Lauf pausiert'):'Dein Lauf')+'</h2>';
+    let h=sp?'':'<div class="p696-kicker">696 RUN CLUB</div><h2>'+(same?(active?'Unterwegs':'Lauf pausiert'):'Dein Lauf')+'</h2>';
     if(!run&&lastReceipt?.owner===me()&&lastReceipt.c===d.id){
       const match=(d.meine||[]).find(x=>x.quelle===lastReceipt.source&&Math.abs(Date.parse(x.am)-Date.parse(lastReceipt.start))<1000);
       if(match){
@@ -1303,12 +1303,13 @@ const P696 = (() => {
       }
     }
     if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
-    if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
+    if(same&&sp)h+=spLauf(run,active,ended,signal);
+    else if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
       (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an.':'Lass das Display an.')+' Wechselst du die App oder sperrst das Handy, misst der Browser nicht und diese Zeit zählt nicht. Nach 15 Minuten ohne Bewegung endet dein Lauf von selbst.</p>':'')+
       '<p id="p696gps">'+esc(signal)+'</p><div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';
     }else if(run)h+='<p>Für eine andere Challenge ist noch ein Lauf geöffnet.</p>'+action('laufwechsel','Zum offenen Lauf',true);
     // Vor dem Loslaufen zeigt die Karte, wo du stehst (Lukas, 23.12.2026), nur wenn der Standort schon freigegeben ist
-    else if(sp&&activePeriod(d))h+='<div id="p696hier" class="p696-map-frame" data-hier><p class="p696sp-leise klein">Hier siehst du, wo du bist, sobald dein Standort freigegeben ist. Die Ortskarte reicht über Mörlenbach, anderswo zeigt die App nur deine Spur.</p></div>';
+    else if(sp&&activePeriod(d))h+='<div id="p696hier" class="p696-map-frame p696sp-laufkarte" data-hier><p class="p696sp-leise klein">Hier siehst du, wo du bist, sobald dein Standort freigegeben ist.</p></div><div data-karte-fehlt hidden></div>';
     else if(!d.start||Date.now()<Date.parse(d.start)||Date.now()>Date.parse(d.ende))h+='<p>'+(!d.start?'Der Start steht noch nicht fest.':Date.now()<Date.parse(d.start)?'Start am '+date(d.start):'Der Aufzeichnungszeitraum ist beendet.')+'</p>';
     if(setupMoeglich()){
       h+=laufSetup();
@@ -1319,22 +1320,63 @@ const P696 = (() => {
     if(queue.length)h+=section('Auf diesem Gerät',queue.map(r=>'<p>'+esc(date(r.data.beginn))+' · '+(r.phase==='conflict'?'Prüfung nötig · ':'')+esc(r.error||'Wartet auf Übertragung')+'</p>'+action('entfernen/'+r.id,'Lokalen Eintrag verwerfen')).join('')+(queue.some(r=>r.phase==='queued')?action('sync','Erneut übertragen'):''));
     return h;
   }
+  // 0.99.716 (Lukas, 23.12.2026): Lauf aufzeichnen als Herzstück. Unterwegs nur Pause, beenden erst aus der Pause und mit Nachfrage,
+  // danach die Zusammenfassung mit Plausibilitätscheck und Speichern. Unter 100 m wird nichts gespeichert.
+  let zielAnsicht=false;
+  const rund=(go,txt,art)=>'<button type="button" class="p696sp-rund '+art+'" data-go="'+esc(go)+'">'+esc(txt)+'</button>';
+  function spLauf(run,active,ended,signal){
+    const m=run.preview||0,s=run.moving||0,schnitt=m>50&&s>0?s*1000/m:0,ziel=zielAnsicht||ended;
+    const drei='<div class="p696sp-laufdrei"><div><b id="p696zeit">'+clock(s)+'</b><span>Zeit</span></div><div><b id="p696schnitt">'+(schnitt?clock(schnitt):'0:00')+'</b><span>Ø min/km</span></div>'+
+      (ziel?'<div><b>'+(m>=3000?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(active&&run.instant?clock(run.instant):'0:00')+'</b><span>aktuell</span></div>')+'</div>';
+    const zahl='<div class="p696sp-laufzahl"><strong id="p696dist">'+km(m)+'</strong><span>Kilometer</span></div>';
+    const karte='<div id="p696route" class="p696-map-frame p696sp-laufkarte'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
+    if(ziel){
+      const leer=m<100,schnell=s>0&&m/s>4.8,kurz=m<3000;
+      const pruef=(art,txt)=>'<div class="p696sp-plausi '+art+'"><b aria-hidden="true">'+(art==='ok'?'✓':'!')+'</b><span>'+esc(txt)+'</span></div>';
+      let unten;
+      if(leer)unten=pruef('warn','Nichts aufgezeichnet. Es wird nichts gespeichert und nichts geht in die Prüfung.')+'<button type="button" class="p696-btn primary p696sp-haupt" data-go="leer">Schließen</button>';
+      else unten=(schnell?pruef('warn','Auffällig schnell. Der Lauf zählt, sobald die Spielleitung ihn bestätigt hat.'):kurz?pruef('warn','Unter 3 km zählt nicht als Einheit. Die Kilometer zählen trotzdem in der Tabelle.'):pruef('ok','Plausibel: Tempo und Strecke passen. Der Lauf zählt sofort.'))+
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-go="fertig">'+(kurz?'Trotzdem speichern':'Speichern')+'</button>'+
+        (ended?'':'<button type="button" class="p696sp-textknopf" data-go="start">Weiterlaufen</button>')+'<button type="button" class="p696sp-textknopf" data-go="verwerfen">Verwerfen</button>';
+      return karte+'<div class="p696sp-laufpanel ziel"><p class="p696sp-laufstatus">Im Ziel</p>'+zahl+drei+unten+'</div>';
+    }
+    const status='<p class="p696sp-laufstatus'+(active?'':' pause')+'" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):'Pausiert')+'</p>';
+    const knoepfe=active?'<div class="p696sp-laufknoepfe eins">'+rund('pausieren','Pause','zwei')+'</div>':'<div class="p696sp-laufknoepfe">'+rund('start','Weiter','eins')+rund('beenden','Beenden','zwei')+'</div>';
+    const hinweis=active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p class="p696sp-leise klein">'+(T.state().wach?'Das Display bleibt an.':'Lass das Display an.')+' Sperrst du das Handy, misst der Browser nicht. Mit der Store-App läuft die Messung weiter.</p>':'';
+    return karte+'<div class="p696sp-laufpanel">'+status+zahl+drei+knoepfe+'<p id="p696gps" class="p696sp-leise klein">'+esc(signal)+'</p>'+hinweis+'<div id="p696live" hidden></div></div>';
+  }
+  // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
+  async function karteZeigen(host,o){
+    if(!host)return;
+    const p=o.punkt||o.segmente?.flat().at(-1);
+    if(!p){if(!host.firstChild)host.innerHTML='<p class="p696sp-leise klein">Warte auf den ersten Standort …</p>';return;}
+    let ok=false;
+    if(typeof P696Laufkarte!=='undefined'&&!host.__keineKarte){try{ok=await P696Laufkarte.zeigen(host,o);}catch(_){ok=false;}}
+    if(!host.isConnected)return;
+    if(!ok){
+      host.__keineKarte=true;
+      host.innerHTML=runMap([],{segments:o.segmente?.length?o.segmente:o.punkt?[[o.punkt]]:[],live:!o.ganz})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
+      const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
+      if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML='<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Hier gibt es noch keine Straßenkarte.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';}
+    }
+  }
   let hierLetzt=null;
   async function standortZeigen(){
     const host=dlg?.querySelector('[data-hier]');if(!host)return;
-    if(hierLetzt&&Date.now()-hierLetzt.t<120000){host.innerHTML=runMap([],{segments:[[hierLetzt.p]],live:true});return;}
+    if(hierLetzt&&Date.now()-hierLetzt.t<120000){void karteZeigen(host,{punkt:hierLetzt.p});return;}
     try{
       const st=await navigator.permissions?.query({name:'geolocation'});
       if(st?.state!=='granted'||!navigator.geolocation)return;
       const pos=await new Promise((ok,nein)=>navigator.geolocation.getCurrentPosition(ok,nein,{maximumAge:60000,timeout:8000,enableHighAccuracy:false}));
       hierLetzt={t:Date.now(),p:[pos.coords.latitude,pos.coords.longitude]};
-      const h=dlg?.querySelector('[data-hier]');if(h)h.innerHTML=runMap([],{segments:[[hierLetzt.p]],live:true});
+      const h=dlg?.querySelector('[data-hier]');if(h)void karteZeigen(h,{punkt:hierLetzt.p});
     }catch(_){}
   }
   function live(){if(!dlg?.open||tab!=='lauf')return;const {run,signal}=T.state();if(!run)return;
     const set=(id,txt)=>{const el=dlg.querySelector(id);if(el)el.textContent=txt;};
     window.svLadeRing?.(dlg.querySelector('#p696live'),run.moving,T.state().active);
     set('#p696dist',km(run.preview));set('#p696gps',signal);
+    set('#p696zeit',clock(run.moving||0));if(run.preview>50&&run.moving)set('#p696schnitt',clock(run.moving*1000/run.preview));set('#p696jetzt',T.state().active&&run.instant?clock(run.instant):'0:00');
     set('#p696live',clock(run.moving||0)+' in Bewegung · '+(run.instant?clock(run.instant)+' min/km aktuell':'Warte auf Tempo')+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':''));
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
     if(host&&host.dataset.count!==String(points.length)){
@@ -1346,7 +1388,8 @@ const P696 = (() => {
         line.push([p[1],p[2]]);prev=p;
       }
       host.dataset.count=String(points.length);
-      host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
+      if(spielRunde()){const letzt=points.length?[points.at(-1)[1],points.at(-1)[2]]:hierLetzt?.p||null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
+      else host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
     }
   }
   function planner(){
