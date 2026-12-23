@@ -1,3 +1,32 @@
+    if(e.classList.contains('ap-hit')||e.dataset.apHit==='0'||!apSicht(e))return;
+    if(AP.gross.has(e))return; const r=e.getBoundingClientRect(); if(r.width>=44&&r.height>=44){ AP.gross.add(e); return; }
+    let after='none'; try{ after=getComputedStyle(e,'::after').content; }catch(x){}
+    if(after&&after!=='none'&&after!=='normal'){   // ::after ist schon belegt: dann ::before nehmen, sonst Gestaltung nicht anfassen
+      let vor='none'; try{ vor=getComputedStyle(e,'::before').content; }catch(x){}
+      if(vor&&vor!=='none'&&vor!=='normal'){ e.dataset.apHit='0'; return; }
+      if(getComputedStyle(e).position==='static')e.classList.add('ap-rel'); e.classList.add('ap-hit2'); e.dataset.apHit='0'; return; }
+    if(getComputedStyle(e).position==='static')e.classList.add('ap-rel');
+    e.classList.add('ap-hit'); });
+}
+
+// ---------- Namen für VoiceOver ----------
+function apText(s){ return String(s||'').replace(/\s+/g,' ').trim().slice(0,60); }
+function apNameFuer(e){
+  if(e.placeholder)return apText(e.placeholder);
+  const td=e.closest('td,th');
+  if(td){ const tab=td.closest('table'), i=td.cellIndex, kopf=tab&&tab.tHead&&tab.tHead.rows[0]&&tab.tHead.rows[0].cells[i];
+    const zeile=td.parentElement&&td.parentElement.cells[0]&&td.parentElement.cells[0]!==td?apText(td.parentElement.cells[0].textContent):'';
+    if(kopf&&apText(kopf.textContent))return apText(kopf.textContent)+(zeile?', '+zeile:''); }
+  let v=e.previousElementSibling; for(let k=0;v&&k<2;k++,v=v.previousElementSibling){ if(/^(LABEL|SPAN|B|SMALL|STRONG|EM|H4|H5|P|DIV)$/.test(v.tagName)&&!v.querySelector('input,select,textarea,button')){ const t=apText(v.textContent); if(t&&t.length<=60)return t; } }
+  const eltern=e.parentElement; if(eltern&&/^(SPAN|DIV|P)$/.test(eltern.tagName)){ const t=apText([...eltern.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ')); if(t)return t; }
+  if(e.tagName==='SELECT'){ const o=e.options[e.selectedIndex]; if(o&&o.value==='')return apText(o.textContent); }
+  if(e.type==='search')return 'Suchen';
+  if(e.name)return apText(e.name.replace(/[_-]+/g,' '));
+  return '';
+}
+function apNamen(root){
+  (root||document).querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), select, textarea').forEach(e=>{
+    if(e.getAttribute('aria-label')||e.getAttribute('aria-labelledby')||e.closest('label')||e.title)return;
     if(e.id){ try{ if(document.querySelector(`label[for="${CSS.escape(e.id)}"]`))return; }catch(x){} }
     const n=apNameFuer(e); if(n)e.setAttribute('aria-label',n); });
   // Knöpfe nur mit Symbol: Name aus dem Tooltip (data-tip) übernehmen

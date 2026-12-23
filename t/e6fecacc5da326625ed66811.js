@@ -1170,6 +1170,178 @@ function hzTagesform(home,uid){
  const plugin=cap?.PluginHeaders?.find?.(h=>h.name==='SVSteps');
  const supportsWeek=typeof api?.fitnessWeek==='function'&&
   (!Array.isArray(plugin?.methods)||plugin.methods.some(m=>m.name==='fitnessWeek'));
+ function phoneRelay(host,sender){
+  const node=document.createElement('section'),button=document.createElement('button');
+  node.className='hz-phone';node.hidden=!sender;
+  if(sender)host.append(node);else demo.before(node);
+  let room,tick,ready=false,latest={},disabled=false;
+  const preference='sv-health-sync-v2:'+uid;
+  const notice='Puls und SpO₂ automatisch in deinem Konto anzeigen. Pro Stunde speichern wir den letzten Wert je Messart für den Wochenverlauf. Jederzeit ausschaltbar.';
+  const history=document.createElement('details');
+  history.className='hz-extra hz-archiv hz-hourly';history.hidden=true;
+  const heading=document.createElement('summary'),rows=document.createElement('section'),erase=document.createElement('button');
+  erase.type='button';erase.textContent='Sync ausschalten und Stundenwerte löschen';
+  history.append(heading,rows,erase);host.append(history);
+  let generation=0;
+  function token(){try{return localStorage.getItem(preference)}catch{return null}}
+  function enabled(){return !sender||(!disabled&&!!token())}
+  async function sync(action,params={}){
+   if(!active()||!node.isConnected)throw Error();
+   const r=await fwSb().rpc('health_sync_v1',{p_konto:uid,p_action:action,...params});
+   if(r?.error||!r?.data)throw r?.error||Error();
+   return r.data;
+  }
+  async function loadHistory(){
+   const id=++generation;
+   try{
+    const data=await sync('read');
+    if(id!==generation||!active()||!history.isConnected)return;
+    const points=Array.isArray(data.samples)?data.samples:[];
+    if(!data.active){history.hidden=true;rows.replaceChildren();heading.textContent='';return}
+    const groups=new Map();
+    for(const point of points){
+     if(!['pulse','oxygen'].includes(point.key)||!Number.isFinite(point.n)||!Number.isSafeInteger(point.at))continue;
+     const time=new Date(point.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+     const text=(point.key==='pulse'?'Puls ':'SpO₂ ')+point.n.toLocaleString('de-DE')+(point.key==='pulse'?' bpm':' %');
+     const key=Math.floor(point.at/3600000);
+     if(!groups.has(key))groups.set(key,[]);
+     groups.get(key).push(text+' · '+time);
+    }
+    const list=Array.from(groups.values());
+    heading.textContent=list.length?'Zuletzt gespeichert · '+list[0].join(' / '):'Stundenverlauf · Noch keine Messung';
+    rows.replaceChildren();
+    for(const group of list){
+     const line=document.createElement('p');line.textContent=group.join(' / ');rows.append(line);
+    }
+    history.hidden=false;
+   }catch{if(id===generation){history.hidden=true;rows.replaceChildren();heading.textContent=''}}
+  }
+  async function eraseHistory(){
+   if(!active()||!history.isConnected||!window.confirm('Sync für dein Konto ausschalten und alle gespeicherten Puls- und SpO₂-Stundenwerte löschen?'))return;
+   erase.disabled=true;
+   try{
+    const result=await sync('delete');
+    if(result.active!==false)throw Error();
+    disabled=true;stop();localStorage.removeItem(preference);
+    if(sender)node.querySelector('p').textContent=notice;
+   }catch{erase.textContent='Löschen nicht bestätigt · Erneut versuchen'}
+   finally{erase.disabled=false}
+  }
+  erase.onclick=eraseHistory;
+  history.ontoggle=()=>{if(history.open)void loadHistory()};
+  const valid=()=>active()&&node.isConnected&&!HZ.nativePaused&&enabled();
+  function label(){
+   if(!sender)return;
+   node.querySelector('summary').textContent=enabled()?'Health-Sync · '+(ready?'aktiv':'bereit'):'Health synchronisieren';
+   button.textContent=enabled()?'Synchronisierung ausschalten':'Einmalig erlauben';
+   button.setAttribute('aria-pressed',String(enabled()));
+  }
+  function stop(){
+   generation++;history.hidden=true;history.open=false;heading.textContent='';rows.replaceChildren();
+   const old=room;
+   // Send before leaving. Expiry still clears the display if the phone goes offline.
+   if(sender&&ready&&old){
+    try{void old.send({type:'broadcast',event:'sample',payload:{key:'stop'}}).catch(()=>{})}catch{}
+   }
+   room=null;ready=false;latest={};clearInterval(tick);
+   if(old)void fwSb()?.removeChannel(old);
+   if(sender)label();
+   else{node.replaceChildren();node.hidden=true;demo.removeAttribute('data-phone')}
+  }
+  if(sender){
+   node.innerHTML='<details><summary>Health synchronisieren</summary><p></p></details>';
+   node.querySelector('p').textContent=notice;
+   button.type='button';
+   button.onclick=async()=>{
+    if(!active()||!node.isConnected||button.disabled)return;
+    if(enabled()){await eraseHistory();return}
+    button.disabled=true;
+    try{
+     const grant=await sync('enable-v1');
+     if(!grant.token||!active()||!node.isConnected)throw Error();
+     localStorage.setItem(preference,grant.token);
+     disabled=false;
+     if(!enabled())throw Error();
+     node.querySelector('p').textContent=notice;
+     start();
+    }catch{
+     disabled=true;stop();
+     node.querySelector('p').textContent='Freigabe nicht bestätigt. Bitte Verbindung und Konto prüfen.';
+    }finally{button.disabled=false;label()}
+   };
+   node.firstChild.append(button);label();
+  }
+  function draw(){
+   node.replaceChildren();
+   for(const key of ['pulse','oxygen']){
+    const point=latest[key];
+    if(!point||Date.now()-point.at>=86400000||Date.now()-point.received>=30000)continue;
+    const cell=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong'),time=document.createElement('time');
+    label.textContent=key==='pulse'?'Puls':'SpO₂';
+    value.textContent=point.n.toLocaleString('de-DE')+(key==='pulse'?' bpm':' %');
+    time.textContent=new Date(point.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    cell.append(label,value,time);node.append(cell);
+   }
+   node.hidden=!node.childElementCount;demo.toggleAttribute('data-phone',!node.hidden);
+  }
+  function send(payload){
+   if(ready&&valid())void room.send({type:'broadcast',event:'sample',payload}).catch(()=>{});
+  }
+  function start(){
+   if(!active()||!node.isConnected)return;
+   if(!room)void loadHistory();
+   if(room||!valid()||!fwSb()?.channel)return;
+   const ch=room=fwSb().channel('sv-health:'+uid,{config:{private:true}});
+   label();
+   let busy=false;
+   async function read(){
+    if(!sender||busy||room!==ch||!valid())return;
+    busy=true;
+    const here=()=>room===ch&&valid();
+    try{
+     await Promise.all(['pulse','oxygen'].map(async(metric,i)=>{
+      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
+      try{
+       const d=await fwGeraeteLesen(uid,here,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric);
+       if(!here())return;
+       const at=i?d?.time:d?.sampleTime,n=i?(d?.values?.length===1?d.values[0]:null):d?.sampleBpm;
+       if(Number.isSafeInteger(at)&&at<=Date.now()&&at>Date.now()-86400000&&Number.isFinite(n)&&n>0&&
+          (i?n<=100:Number.isInteger(n)&&n<=300)){
+        const key=i?'oxygen':'pulse',grant=token();
+        const saved=await sync('sample',{p_token:grant,p_metric:key,p_at:at,p_val:n});
+        if(here()&&saved.ok===true&&grant===token())send({key,at,n});
+       }
+      }catch(e){
+       if(here()&&e?.code==='42501'){disabled=true;stop();localStorage.removeItem(preference)}
+       else if(here()&&['HEALTH_ACCOUNT','HEALTH_ACCESS'].includes(e?.code))stop()
+      }
+     }));
+    }finally{busy=false}
+   }
+   if(!sender)ch.on('broadcast',{event:'sample'},({payload})=>{
+    if(room!==ch||!ready||!valid())return;
+    const {key,n,at}=payload||{};
+    if(key==='stop'){latest={};draw();void loadHistory();return}
+    if(!['pulse','oxygen'].includes(key)||!Number.isSafeInteger(at)||at>Date.now()||Date.now()-at>=86400000||
+       !Number.isFinite(n)||n<=0||(key==='pulse'?(!Number.isInteger(n)||n>300):n>100)||at<latest[key]?.at)return;
+    latest[key]={at,n,received:Date.now()};draw();
+   });
+   ch.subscribe(status=>{
+    if(room!==ch)return;
+    ready=status==='SUBSCRIBED';
+    if(!sender&&!ready){latest={};draw()}
+    label();
+    if(ready&&sender)void read();
+   });
+   let cycles=0;
+   tick=setInterval(()=>{
+    if(!valid()){stop();return}
+    if(++cycles%6===0)void loadHistory();
+    if(sender)void read();else draw();
+   },10000);
+  }
+  return {start,stop};
+ }
  if(!native||!supportsWeek||typeof fwGeraeteLesen!=='function'){
   if(native){
    const connect=demo.querySelector('.hz-connect'),info=demo.lastElementChild;

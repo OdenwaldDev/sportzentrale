@@ -32,6 +32,75 @@
    const webArchive=hzVerlauf(uid,active,false);
    box.append(webArchive);
    clearOverview=()=>webArchive.forget();
+   if(!native){
+    const original=demo.querySelector('.hz-ringe'),title=demo.querySelector('aside'),hint=demo.lastElementChild;
+    let revision=0,timer;
+    const rings=document.createElement('div');rings.className='hz-ringe';demo.append(rings);
+    const action=demo.querySelector('.hz-connect');
+    delete action.dataset.activate;
+    hint.textContent='Am Handy „Health synchronisieren“ einmalig erlauben. Tageswerte kannst du separat unter „Mein Verlauf“ speichern.';
+    function clearBrowser(){
+     revision++;clearTimeout(timer);rings.cache=null;rings.replaceChildren();rings.hidden=true;original.hidden=false;
+     demo.removeAttribute('data-retry');demo.removeAttribute('data-synced');title.querySelector('strong')?.remove();
+     action.textContent='Vom Handy anzeigen';action.setAttribute('aria-expanded','false');hint.hidden=true;
+    }
+    clearBrowser();
+    const receiver=phoneRelay(box,false);
+    clearOverview=()=>{receiver.stop();clearBrowser();webArchive.forget()};
+    webArchive.onRevoke=clearBrowser;
+    async function refresh(){
+     if(!active()||box.dataset.view!=='menü')return;
+     receiver.start();
+     const id=++revision,valid=()=>id===revision&&active()&&box.dataset.view==='menü';
+     clearTimeout(timer);
+     try{
+      const data=await webArchive.latest(valid);
+      if(!valid())return;
+      if(!data?.tag){
+       clearBrowser();
+       timer=setTimeout(refresh,60000);
+       action.textContent=data?.empty?'Noch keine Tageswerte':'Vom Handy anzeigen';
+       hint.textContent=data?.empty?'Öffne Health auf dem Handy, um abgeschlossene Tage zu übertragen.':'Am Handy „Health synchronisieren“ einmalig erlauben. Tageswerte kannst du separat unter „Mein Verlauf“ speichern.';
+       return;
+      }
+      const date=data.tag.split('-').reverse().join('.');
+      const label=title.querySelector('strong')||document.createElement('strong');
+      label.textContent='Tageswerte · '+date;title.prepend(label);
+      action.textContent='Verlauf';hint.hidden=true;original.hidden=true;rings.hidden=false;demo.removeAttribute('data-retry');demo.dataset.synced='';
+      const card=(name,key,unit,color)=>{
+       const format=n=>!Number.isFinite(n)?'·':unit==='h'?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):n.toLocaleString('de-DE',{maximumFractionDigits:1});
+       const history=data.week.map(day=>{
+        const date=new Date(day.tag+'T12:00:00Z'),value=day[key];
+        return {value,reading:Number.isFinite(value)?format(value)+' '+unit:'Keine Messung',
+         weekday:date.toLocaleDateString('de-DE',{weekday:'short',timeZone:'Europe/Berlin'}),
+         date:date.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})};
+       });
+       const values=history.map(day=>day.value).filter(Number.isFinite),peak=Math.max(0,...values);
+       const n=data[key],has=Number.isFinite(n),compare=has&&values.length>=2&&peak>0;
+       return hzRing(name,format(n),has?unit:'fehlt',compare?n/peak:0,color,{history,
+        source:'Vom Handy · '+date+' · '+values.length+' von 7 Tagen',
+        calc:compare?'Ring im Verhältnis zum höchsten eigenen Wert dieser Woche.':has?'Noch kein Wochenvergleich.':'Keine Messung für diesen Tag.',
+        meaning:'Die Ringfüllung ist keine Leistungsnote.'});
+      };
+      if(!rings.childElementCount||rings.cache!==JSON.stringify(data)){
+       rings.cache=JSON.stringify(data);
+       rings.dataset.day=data.tag;
+       rings.replaceChildren(card('Schlaf','schlaf_min','h','#a4baff'),card('Ruhepuls','ruhepuls','bpm','#a1edb4'),card('Aktivenergie','aktiv_kcal','kcal','#54caff'));
+      }
+      timer=setTimeout(refresh,60000);
+     }catch{if(valid()){clearBrowser();demo.dataset.retry='';action.textContent='Erneut laden';hint.textContent='Verlauf nicht erreichbar.';timer=setTimeout(refresh,60000)}}
+    }
+    const explain=action.onclick;
+    action.onclick=()=>{
+     if(!active())return;
+     if(demo.hasAttribute('data-synced')){webArchive.open=true;webArchive.scrollIntoView({block:'nearest'});return}
+     if(action.textContent==='Erneut laden'){void refresh();return}
+     explain();
+    };
+    box.morning=box.resumeOverview=refresh;
+    metrics.onclick=()=>{if(box.dataset.view==='werte'){screen('menü');void refresh()}else action.click()};
+    queueMicrotask(refresh);
+   }
    return box;
  }
  const source=document.createElement('small');
@@ -192,8 +261,9 @@
  if(direct)box.insertBefore(direct,menu);
  if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct);
  const archive=hzVerlauf(uid,active);menu.append(archive);
+ const relay=phoneRelay(menu,true);
  clearOverview=()=>{
-  direct?.stop();
+  relay.stop();direct?.stop();
   archive.forget();
   box.retryOnline=null;pendingAuto=null;clearTimeout(refreshTimer);
   summary.querySelector(':scope > .hz-samples')?.stopSamples?.();
@@ -781,468 +851,3 @@
   }
   pendingAuto=null;clearTimeout(waiting);
   if(missing.some(([,i])=>i===-4)){
-   const access=document.createElement('button');
-   access.type='button';access.textContent='Freigaben prüfen';
-   access.onclick=()=>{
-    if(!valid())return;
-    showAccess();
-   };
-   summary.append(access);
-   if(missing.length===keys.length&&missing.every(([,i])=>i===-4||i===-2)){
-    open.children[1].textContent='Freigabe fehlt';
-    access.className='hz-extra-retry';connection('Freigaben prüfen',true);
-    const locked=missing.filter(([,i])=>i===-4).map(([name])=>name);
-    stamp.textContent='Nicht freigegeben · '+locked.join(', ')+'.'+
-     (unavailable.length?' Derzeit nicht abrufbar · '+unavailable.join(', ')+'.':'');
-    summary.replaceChildren(stamp,access,hzTrackerHilfe(os));
-    samplesWithoutWeek(valid,end);
-    return;
-   }
-  }
-  const invalidWeek=missing.filter(([,index])=>index===-3).map(([name])=>name);
-function hzLeereWocheBestaetigt(missing){
- return missing.some(([,i])=>i===-1)&&missing.every(([,i])=>i===-1||i===-4);
-}
-  // Auch eine leere, gültige Woche bestätigt den Abruf. Keine Messwerte speichern.
-  if(hasReadings||hzLeereWocheBestaetigt(missing)){
-   known=true;
-   if(canResume)try{
-    if(localStorage.getItem('sv-overview:'+uid)===null){
-     localStorage.setItem('sv-overview:'+uid,'1');resumeCheck.checked=true;
-    }
-   }catch{}
-  }
-  if(!hasReadings){
-   connection('Erneut abrufen');
-   const reason=document.createElement('p'),again=document.createElement('button');
-   open.children[1].textContent=invalidWeek.length?'Zeitraum prüfen':unavailable.length?'Abruf fehlgeschlagen':'Keine Messwerte';
-   open.lastChild.textContent='Letzte sieben Tage';
-   reason.textContent=unavailable.length?'Gerade nicht erreichbar: '+unavailable.join(', ')+'. Versuche es gleich noch einmal.':'Wenn deine Uhr per Bluetooth synchronisiert, schalte Bluetooth in den Einstellungen ein und öffne die App der Uhr. Prüfe, ob dein Tracker mit '+(os==='ios'?'Apple Health':'Health Connect')+' synchronisiert ist und SVBSC die Werte lesen darf.';
-   if(invalidWeek.length)reason.textContent='Die Daten für '+invalidWeek.join(', ')+' lassen sich den letzten sieben Tagen nicht zuordnen. Synchronisiere deinen Tracker und rufe die Werte erneut ab.';
-   again.type='button';again.className='hz-extra-retry';again.textContent='Erneut abrufen';
-   again.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
-   summary.replaceChildren(reason,again,...summary.querySelectorAll(':scope > button'));
-   syncHelp(missing,valid,end,when,false);
-   // Ein gültiges, noch leeres Zeitfenster kann nach der Uhrensynchronisation Werte liefern.
-   if(missing.some(([,index])=>index===-1)){
-    reason.dataset.awaitReadings='';
-    scheduleOverview();
-   }
-   if(!invalidWeek.length)samplesWithoutWeek(valid,end);
-   return;
-  }
-  if(comparisons.length){
-   const details=document.createElement('details');details.className='hz-baseline';
-   summary.append(details);
-  }
-  known=true;idleConnection();
-  if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Berlin'){
-   archive.sync(archiveDays.filter(d=>Object.keys(d).length>1),valid);
-  }
-  const viewDay=weekNav(comparisons,when);
-  if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
-  stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
-  stamp.toggleAttribute('data-read-error',!!(invalidWeek.length||unavailable.length));
-  if(invalidWeek.length)stamp.textContent+=' · Zeitraum prüfen für '+invalidWeek.join(', ')+'.';
-  if(unavailable.length)stamp.textContent+=' · Abruf fehlgeschlagen für '+unavailable.join(', ')+'.';
-  summary.append(stamp);scheduleOverview();
- };
- const weeklyKey='sv-weight-check-v1:'+uid;
- const weekly=document.createElement('label'),weeklyOpt=document.createElement('input');
- weekly.className='hz-weight-reminder';weeklyOpt.type='checkbox';
- weekly.append(weeklyOpt,'Einmal pro Woche beim Öffnen an mein Gewicht erinnern. Nur auf diesem Gerät.');
- const prompt=document.createElement('div');prompt.className='hz-weekly';prompt.hidden=true;
- prompt.innerHTML='<span>Möchtest du diese Woche dein Gewicht prüfen?</span><button type="button">Werte ansehen</button><button type="button">Diese Woche nicht</button>';
- const weekDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
- const nextCheck=()=>Date.parse(weekDay())+7*86400000;
- function postpone(){
-  prompt.hidden=true;
-  try{localStorage.setItem(weeklyKey,String(nextCheck()))}catch{weeklyOpt.checked=false}
- }
- weeklyOpt.onchange=()=>{
-  if(weeklyOpt.checked&&active())postpone();
-  else{weeklyOpt.checked=false;prompt.hidden=true;try{localStorage.removeItem(weeklyKey)}catch{}}
- };
- prompt.querySelector("button").onclick=()=>{
-  if(!active())return;
-  postpone();screen('werte');load('weight',menu.querySelector('.hz-weight'));
- };
- prompt.lastElementChild.onclick=()=>{if(active())postpone()};
- extra.append(weekly);panel.after(prompt);
- try{
-  const due=Number(localStorage.getItem(weeklyKey));
-  weeklyOpt.checked=Number.isSafeInteger(due)&&due>0;
-  if(weeklyOpt.checked&&Date.parse(weekDay())>=due)prompt.hidden=false;
- }catch{}
- const resumeCheck=document.createElement('input'),periodic=document.createElement('input');
- if(canResume){
-  const pref=document.createElement('label');
-  pref.className='hz-morning hz-refresh-overview';resumeCheck.type='checkbox';
-  try{resumeCheck.checked=localStorage.getItem('sv-overview:'+uid)==='1'}catch{}
-  if(resumeCheck.checked&&box.dataset.view==='start')screen('menü');
-  pref.append(resumeCheck,'Freigegebene Werte beim Öffnen von Gesundheit aktualisieren');
-  menu.after(pref);
-  const intervalLabel=document.createElement('label');
-  intervalLabel.className='hz-morning hz-periodic';periodic.type='checkbox';
-  try{periodic.checked=localStorage.getItem('sv-periodic:'+uid)==='1'}catch{}
-  intervalLabel.append(periodic,'Tageswerte alle 5 Minuten aktualisieren, solange die Übersicht sichtbar ist');
-  pref.after(intervalLabel);
-  box.intervalChanged=()=>{
-   if(!periodic.checked&&pendingAuto==='periodic')reset();
-   scheduleOverview();
-  };
-  periodic.onchange=()=>{
-   if(!active())return;
-   try{localStorage.setItem('sv-periodic:'+uid,periodic.checked?'1':'0')}catch{periodic.checked=false}
-   box.intervalChanged();
-  };
-  resumeCheck.onchange=()=>{
-   if(!active())return;
-   try{localStorage.setItem('sv-overview:'+uid,resumeCheck.checked?'1':'0')}catch{resumeCheck.checked=false}
-   if(!resumeCheck.checked&&pendingAuto==='resume')reset();
-  };
- }
- const autoKey='sv-sleep-morning:'+uid;
- const option=document.createElement('label'),opt=document.createElement('input');
- option.className='hz-morning';opt.type='checkbox';
- try{opt.checked=localStorage.getItem(autoKey)==='1'}catch{}
- option.hidden=!opt.checked;
- option.append(opt,'Schlaf beim Öffnen von Gesundheit vor 12 Uhr abrufen. Nur auf diesem Gerät.');
- const retry=document.createElement('label'),again=document.createElement('input');
- retry.className='hz-morning';again.type='checkbox';retry.hidden=!opt.checked;
- retry.append(again,'Wenn der aktuelle Wert fehlt, nach 5 Minuten einmal erneut prüfen. Nur bei offener Ansicht.');
- const repeatKey=autoKey+':retry';
- try{again.checked=opt.checked&&localStorage.getItem(repeatKey)==='1'}catch{}
- if(typeof api.refreshSleep==='function')box.append(option,retry);
- again.onchange=()=>{
-   clearTimeout(retryTimer);reset();
-   try{
-    if(again.checked&&active()&&opt.checked)localStorage.setItem(repeatKey,'1');
-    else{again.checked=false;localStorage.removeItem(repeatKey)}
-   }catch{again.checked=false;out.textContent='Einstellung konnte nicht gespeichert werden.';return}
-   if(again.checked)box.morning();
- };
- opt.onchange=()=>{
-  if(!active()){opt.checked=false;reset();return}
-  try{
-   if(opt.checked)localStorage.setItem(autoKey,'1');
-   else{localStorage.removeItem(autoKey);localStorage.removeItem(repeatKey);again.checked=false}
-   retry.hidden=!opt.checked;
-  }catch{opt.checked=false;reset();out.textContent='Einstellung konnte nicht gespeichert werden.';return}
-  if(!opt.checked)reset();
- };
- box.resumeOverview=()=>{
-  if(HZ.nativePaused){if(active())hzNativePause=box;return false}
-  if(canResume&&active()&&['menü','werte'].includes(box.dataset.view)&&open.getAttribute('aria-expanded')==='false'){
-   let resume=false;
-   try{resume=localStorage.getItem('sv-overview:'+uid)==='1'}catch{}
-   if(resume){resumeCheck.checked=true;loadOverview(true);return true}
-  }
-  return false;
- };
- box.morning=()=>{
-  if(HZ.nativePaused){if(active())hzNativePause=box;return}
-  if(open.getAttribute('aria-expanded')==='true'||box.resumeOverview())return;
-  let enabled=false;
-  try{enabled=localStorage.getItem(autoKey)==='1'}catch{}
-  if(!enabled||!opt.checked||!option.isConnected||!active()||new Date().getHours()>=12||out.textContent)return;
-  load('sleep',menu.firstElementChild,true);
- };
- queueMicrotask(()=>box.morning());
- async function load(key,read,silent=false,repeated=false){
-  if(silent&&HZ.nativePaused)return;
-  const close=!repeated&&read.getAttribute('aria-pressed')==='true';
-  reset();if(close)return;
-  box.sleepAuto=silent;
-  const sleep=key==='sleep',name=read.textContent,single=!!fwEinzelwerte[key];
-  if(!single)extra.open=false;
-  const id=++seq,valid=()=>seq===id&&active()&&(!single||extra.open);
-  if(!valid())return;
-  personal();
-  read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
-  const waiting=setTimeout(()=>{
-   if(!valid())return;
-   reset();out.textContent='Keine Antwort vom Gerät. Tippe erneut auf '+name+'.';
-  },30000);
-  cancel=()=>clearTimeout(waiting);
-  try{
-   const data=await fwGeraeteLesen(uid,valid,()=>key==='nutrition'&&os==='ios'?api.nutritionWeek({account:uid}):silent?api.refreshSleep({account:uid}):key==='rest'?api.restingWeek({account:uid}):api.fitnessWeek({account:uid,metric:key,...(key==='pulse'&&(os==='android'||os==='ios')?{recentSample:true}:{}),...(single?{daily:true}:{})}),key);
-   if(!valid())return;
-   if(single){cancel=fwEinzelwert(out,key,data,os,reset,valid);return}
-   present(data);
-   function present(data,dayIndex=6){
-    cancel?.();cancel=null;
-   const zero=key==='distance'||key==='energy';
-   const days=sleep?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>Number.isFinite(n)&&(zero?n>=0:n>0&&(key!=='rest'||n<=300))?n:null):null;
-   if(silent&&new Date().getHours()>=12){reset();return}
-   if(silent&&days&&!days[6]&&again.checked&&!repeated){
-     const now=new Date(),due=new Date(+now+300000);
-     if(due.getHours()<12&&due.toDateString()===now.toDateString()){
-       out.textContent='Noch keine aktuellen Schlafdaten. Nächste Prüfung in 5 Minuten.';
-       retryTimer=setTimeout(()=>{
-         if(!valid())return;
-         let enabled=false;
-         try{enabled=localStorage.getItem(autoKey)==='1'&&localStorage.getItem(repeatKey)==='1'}catch{}
-         const current=new Date();
-         if(!enabled||!opt.checked||!again.checked||current.getHours()>=12||current.toDateString()!==now.toDateString()||Math.abs(+current-Number(due))>60000){reset();return}
-         load('sleep',read,true,true);
-       },300000);
-       return;
-     }
-   }
-   if(!days?.some(Number.isFinite)){out.textContent='Keine Aufzeichnung in den letzten sieben Tagen verfügbar.';return}
-   if(sleep&&days[6]){
-    option.hidden=false;
-    if(silent){expand();addTrend('sleep',days,data.consistentOrigin===false)}
-   }
-   const fmt=n=>!sleep?n.toLocaleString('de-DE',{maximumFractionDigits:key==='distance'?3:1})+' '+measures[key][1]:Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min';
-   const peak=Math.max(...days)||1,now=new Date();
-   out.innerHTML='<small></small><strong></strong><div class="hz-bars" role="group" aria-label="'+name+' der letzten sieben Tage" ></div><div class="hz-insight"></div>';
-   const chart=out.querySelector('.hz-bars');
-   const latest=days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1);
-   const recentPulse=key==='pulse'&&(os==='android'||(os==='ios'&&data.pulseSampleSupported===true&&typeof api.refreshOverview==='function'));
-   const sample=recentPulse?hzPulspunkt(data,+now,os):null;
-   let resumePulse;
-   function select(i){
-    const end=new Date(now),start=new Date(now);
-    end.setDate(end.getDate()+i-6);start.setDate(start.getDate()+i-7);
-    if(sample){
-     if(new Date(data.sampleTime).toDateString()===end.toDateString())out.insertBefore(sample,chart);
-     else sample.remove();
-    }
-    const date=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
-    const pending=sleep&&i===6&&now.getHours()<12;
-    out.querySelector('small').textContent=!sleep?name+' · '+date(end)+(i===6?' · bisher':key==='weight'&&i===latest?' · Letzter Messwert':''):date(start)+' 12 Uhr bis '+(pending?'jetzt':date(end)+' 12 Uhr');
-    out.querySelector('strong').textContent=Number.isFinite(days[i])?fmt(days[i]):'Keine Daten';
-    const insight=out.querySelector('.hz-insight');
-    if(!Number.isFinite(days[i]))insight.textContent='Für diesen Zeitraum liegt keine Aufzeichnung vor.';
-    else if(key==='weight')insight.textContent=fwGewichtsvergleich(days,i,data.start,data.consistentOrigin)+' Nur für dich sichtbar.';
-    else if(key==='nutrition'){
-     const count=days.filter(Number.isFinite).length;
-     insight.textContent='Einträge an '+count+' von 7 Tagen. '+measures[key][2];
-    }
-    else if(key==='energy'&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
-    else if(measures[key][2])insight.textContent=measures[key][2];
-    else if((sleep||key==='rest')&&data.consistentOrigin===false)insight.textContent=hzQuellenHinweis(key);
-    else if(i===6)insight.innerHTML=(pending?'<p>Vorläufiger Stand. Der Zeitraum endet heute um 12 Uhr.</p>':'')+fwVergleich(days,key,now);
-    else insight.textContent=!sleep?'Tageswert aus '+(os==='ios'?'Apple Health':'Health Connect')+'. Kein Live-Puls.':'Aufgezeichneter Schlaf einschließlich möglicher Ruhephasen am Tag.';
-    [...chart.children].forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
-   }
-   days.forEach((n,i)=>{
-    const date=new Date(now);date.setDate(date.getDate()+i-6);
-    const day=date.toLocaleDateString('de-DE',{weekday:'short'}),bar=document.createElement('button');
-    bar.type='button';bar.setAttribute('aria-label',day+' '+(Number.isFinite(n)?fmt(n):'keine Daten'));
-    bar.innerHTML=(Number.isFinite(n)?'<i style="height:'+68*n/peak+'px"></i>':'<b aria-hidden="true">·</b>')+day;
-    bar.onclick=()=>{select(i);if(i===6)resumePulse?.()};chart.append(bar);
-   });
-   const selected=key==='weight'?latest:(dayIndex>=0?dayIndex:6);
-   select(selected);
-   const item=chart.children[selected];
-   chart.scrollLeft=selected===6?chart.scrollWidth:item.getBoundingClientRect().left-chart.getBoundingClientRect().left+(item.offsetWidth-chart.clientWidth)/2;
-   if(repeated&&days[6]){
-     const notice=document.createElement('p');notice.className='hz-sleep-update';
-     notice.textContent='Neue Schlafdaten verfügbar.';out.prepend(notice);
-   }
-   cancel=fwMessfenster(out,key,reset,valid);
-   if(recentPulse){
-    const refresh=document.createElement('button');
-    refresh.type='button';refresh.className='hz-puls-refresh';refresh.textContent='Puls aktualisieren';
-    const pulsePref=document.createElement('input'),label=document.createElement('label');
-    pulsePref.type='checkbox';label.className='hz-puls-auto';
-    const pulseKey='sv-pulse-auto:'+uid;
-    try{pulsePref.checked=localStorage.getItem(pulseKey)==='1'}catch{}
-    label.append(pulsePref,'Alle 5 Minuten, solange der heutige Puls sichtbar ist');
-    out.append(refresh,label);
-    let timer,loading=false,generation=0,overdue=false,observer;
-    const enabled=()=>{
-     try{return pulsePref.checked&&localStorage.getItem(pulseKey)==='1'}catch{return false}
-    };
-    const visible=()=>{
-     const r=out.getBoundingClientRect();
-     return valid()&&!HZ.nativePaused&&r.width>0&&r.bottom>0&&r.top<innerHeight&&chart.lastElementChild?.getAttribute('aria-pressed')==='true';
-    };
-    const schedule=()=>{
-     clearTimeout(timer);
-     if(enabled()&&valid()&&!loading)timer=setTimeout(()=>{
-      overdue=true;
-      if(visible())update(true);else schedule();
-     },300000);
-    };
-    const update=async auto=>{
-     if(loading||!valid()||HZ.nativePaused||(auto&&(!enabled()||!visible())))return;
-     const ticket=++generation;
-     const allowed=()=>ticket===generation&&valid()&&!HZ.nativePaused&&(!auto||enabled()&&visible());
-     clearTimeout(timer);overdue=false;loading=true;refresh.disabled=true;refresh.textContent='Aktualisiere …';
-     let timeout;
-     try{
-      const data=await Promise.race([
-       fwGeraeteLesen(uid,allowed,()=>os==='ios'?api.refreshOverview({account:uid,metric:'pulse',recentSample:true}):api.fitnessWeek({account:uid,metric:'pulse',grantedOnly:true,passive:true,recentSample:true}),'pulse'),
-       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),30000)})
-      ]);
-      if(!allowed())return;
-      const selected=Array.from(chart.children).findIndex(b=>b.getAttribute('aria-pressed')==='true');
-      if(!fwAktuelleWoche(data))throw Error('week');
-      const focus=document.activeElement===refresh;
-      present(data,selected);
-      if(focus)out.querySelector('.hz-puls-refresh')?.focus({preventScroll:true});
-     }catch(err){
-      if(!allowed())return;
-      if(err?.code==='HEALTH_ACCESS'||err?.code==='HEALTH_WINDOW'||err?.message==='NotGrantedForOverview'){
-       reset();out.textContent='Zugriff unterbrochen. Tippe erneut auf Tagespuls.';return;
-      }
-      refresh.textContent='Erneut versuchen';
-     }finally{
-      clearTimeout(timeout);
-      if(ticket===generation){
-       generation++;loading=false;refresh.disabled=false;
-       if(refresh.textContent==='Aktualisiere …')refresh.textContent='Puls aktualisieren';
-       schedule();
-      }
-     }
-    };
-    refresh.onclick=()=>update(false);
-    box.pulseChanged=()=>{generation++;overdue=false;loading=false;refresh.disabled=false;refresh.textContent='Puls aktualisieren';schedule()};
-    pulsePref.onchange=()=>{
-     if(!valid())return;
-     try{localStorage.setItem(pulseKey,pulsePref.checked?'1':'0')}catch{pulsePref.checked=false}
-     box.pulseChanged?.();
-    };
-    const expire=cancel;
-    resumePulse=()=>{if(overdue&&visible())update(true)};
-    if(typeof IntersectionObserver==='function'){
-     observer=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting))resumePulse?.();
-     },{threshold:[0,0.01]});
-     observer.observe(out);
-    }
-    cancel=()=>{generation++;overdue=false;observer?.disconnect();resumePulse=null;clearTimeout(timer);box.pulseChanged=null;expire()};
-    schedule();
-   }
-   }
-  }catch(err){if(valid())out.textContent=fwZugriffHinweis(os,err,name)}
-  finally{clearTimeout(waiting);if(seq===id&&!out.childElementCount)read.setAttribute('aria-pressed','false')}
- };
- return box;
-}
-document.addEventListener('visibilitychange',()=>{
- const box=document.querySelector('.hz-form');
- if(document.hidden)box?.clearDay?.();else box?.morning?.();
-});
-window.addEventListener('pagehide',()=>document.querySelector('.hz-form')?.clearDay?.());
-// Manche WebViews bleiben beim App-Wechsel sichtbar. Laufende Freigabedialoge in Ruhe lassen.
-let hzNativePause=null;
-function hzNativeState(active){
- const box=document.querySelector('.hz-form');
- if(active===false){
-  HZ.nativePaused=true;
-  if(box?.querySelector('.hz-date,[data-await-readings],.hz-extra-retry,.hz-puls-refresh,.hz-archiv[open]')||box?.overviewPending?.()||box?.sleepAuto){
-   hzNativePause=box;
-   box.clearDay?.();
-  }
- }else if(active===true){
-  HZ.nativePaused=false;
-  const previous=hzNativePause;
-  hzNativePause=null;
-  if(box&&box===previous&&!document.hidden)box.morning?.();
- }
-}
-window.addEventListener('sv-native-pause',()=>hzNativeState(false));
-window.addEventListener('sv-native-resume',()=>hzNativeState(true));
-window.addEventListener('sv-app-active',event=>hzNativeState(event.detail));
-// Bei einer Rückkehr aus dem Seiten-Cache fehlt gelegentlich der Sichtbarkeitswechsel.
-window.addEventListener('online',()=>document.querySelector('.hz-form')?.retryOnline?.());
-window.addEventListener('pageshow',event=>{
- if(event.persisted&&!document.hidden)document.querySelector('.hz-form')?.morning?.();
-});
-function hzJournalAktuell(){
- document.querySelectorAll('.hz-form .hz-help-page[open] .hz-own-load').forEach(week=>week.refreshJournal?.());
-}
-window.addEventListener('sv-journal-aktuell',hzJournalAktuell);
-window.addEventListener('storage',e=>{
- if(e.key===null||e.key==='sv-journal-v1:'+HZ.bereichUid)hzJournalAktuell();
- if(e.key===null||e.key==='sv-pulse-auto:'+HZ.bereichUid){
-  const pref=document.querySelector('.hz-form .hz-puls-auto input');
-  if(pref){pref.checked=e.newValue==='1';pref.closest('.hz-form')?.pulseChanged?.()}
-  if(e.key!==null)return;
- }
- if(e.key===null||e.key==='sv-periodic:'+HZ.bereichUid){
-  const pref=document.querySelector('.hz-form .hz-periodic input');
-  if(pref){pref.checked=e.newValue==='1';pref.closest('.hz-form')?.intervalChanged?.()}
-  if(e.key!==null)return;
- }
- if(e.key===null||e.key==='sv-overview:'+HZ.bereichUid){
-  const day=document.querySelector('.hz-form'),pref=day?.querySelector('.hz-refresh-overview input');
-  if(pref){pref.checked=e.newValue==='1';if(!pref.checked)day.clearDay?.()}
-  if(e.key!==null)return;
- }
- const key='sv-sleep-morning:'+HZ.bereichUid;
- if(e.key!==null&&e.key!==key&&e.key!==key+':retry')return;
- if(e.newValue==='1')return;
- const day=document.querySelector('.hz-form');
- day?.clearDay?.();
- const [opt,again]=day?.querySelectorAll('.hz-morning:not(.hz-refresh-overview):not(.hz-periodic) input')||[];
- if(again)again.checked=false;
- if(e.key!==key+':retry'){
-   if(opt)opt.checked=false;
-   if(again)again.parentElement.hidden=true;
- }
-});
-function hzRing(label,value,unit,fraction,color,details){
- const dial=document.createElement('button'),c=document.createElement('canvas');
- const missing=value==='·'&&unit==='fehlt';
- if(missing){dial.dataset.missing='';color='#a8b7b6'}
- dial.className='hz-rund';c.width=c.height=420;c.setAttribute('aria-hidden','true');
- const g=c.getContext('2d'),tau=2*Math.PI,start=-Math.PI/2;
- const draw=k=>{
-  g.clearRect(0,0,420,420);g.save();g.translate(210,210);
-  const arc=(r,a,b,w,col)=>{
-   g.beginPath();g.strokeStyle=col;g.lineWidth=w;g.arc(0,0,r,a,b);g.stroke();
-  };
-  if(fraction===null){
-   g.setLineDash([17,12]);arc(184,0,tau,18,color+'87');g.setLineDash([]);
-  }else arc(184,0,tau,32,value==='·'?color+'55':'#253038');
-  for(let i=0;i<60;i++)arc(151,start+i*tau/60,start+i*tau/60+.013,i%5?7:15,i%5?'#435055':'#859294');
-  if(Number.isFinite(details?.delta)){
-   const end=start+tau*Math.max(-30,Math.min(30,details.delta))*k/60;
-   arc(184,0,tau,22,color+'48');
-   arc(184,start-.014,start+.014,42,'#fff');
-   if(end!==start)arc(184,Math.min(start,end),Math.max(start,end),30,color);
-   g.beginPath();g.fillStyle=color;g.arc(184*Math.cos(end),184*Math.sin(end),17,0,tau);g.fill();
-   g.beginPath();g.fillStyle='#fff';g.arc(184*Math.cos(end),184*Math.sin(end),8,0,tau);g.fill();
-  }
-  if(fraction>0){
-   const end=start+tau*Math.min(1,fraction)*k;
-   g.lineCap='round';
-   const tint=g.createLinearGradient(-165,165,170,-165);
-   tint.addColorStop(0,color+'9a');tint.addColorStop(.8,color);tint.addColorStop(1,color);
-   arc(184,start,end,32,tint);
-   g.beginPath();g.fillStyle='#f9ffff';g.arc(184*Math.cos(end),184*Math.sin(end),7,0,tau);g.fill();
-  }
-  g.restore();
- };
- const startTime=performance.now();
- const frame=t=>{if(!dial.isConnected){draw(1);return}const x=Math.min(1,Math.max(0,(t-startTime)/520));draw(1-(1-x)**3);if(x<1)requestAnimationFrame(frame)};
- const animate=(fraction>0||details?.delta)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- draw(animate?0:1);if(animate)requestAnimationFrame(frame);
- const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
- number.textContent=missing?'Kein':value;suffix.textContent=missing?'Wert':unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
- dial.type='button';dial.append(c,number,caption);
- const reading=value==='·'?'Keine Daten':value+' '+unit.trim();
- dial.setAttribute('aria-label',label+' '+reading+(details?.change?' · '+details.change:'')+(fraction===null?' · ohne Vergleich':'')+' · Details');
- dial.setAttribute('aria-expanded','false');
- dial.style.setProperty('--ringfarbe',color);
- dial.onclick=()=>{
-  const group=dial.parentElement;
-  if(!dial.isConnected||!group)return;
-  const close=dial.getAttribute('aria-expanded')==='true';
-  group.querySelector('.hz-ringinfo')?.remove();
-  for(const other of group.querySelectorAll('.hz-rund'))other.setAttribute('aria-expanded','false');
-  if(close)return;
-  const panel=document.createElement('section');
-  panel.className='hz-ringinfo';panel.style.setProperty('--ringfarbe',color);
-  const title=document.createElement('strong'),source=document.createElement('small'),calc=document.createElement('p'),meaning=document.createElement('p');
-  title.textContent=label+' · '+reading;
-  source.textContent=details?.source||'Noch keine Messung';
-  calc.textContent=details?.calc||'Verbinde deinen Tracker, um deine Werte zu sehen.';
-  meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];
-  const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
