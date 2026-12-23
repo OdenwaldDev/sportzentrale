@@ -77,6 +77,7 @@
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
     },'Auswahl übernehmen');
   }
+  const nurGalerie=()=>typeof P696Spiel!=='undefined'&&!!P696Spiel.nurGalerie?.();
   // Laufband ohne Bluetooth: Handeintrag mit Foto vom Display, zählt erst nach Bestätigung durch die Leitung.
   function handlauf(){
     const c=d.id,uid=me(),membership=d.mitglied_seit;
@@ -86,7 +87,8 @@
     sheet('Laufband ohne Bluetooth','<p>Trag ein, was das Laufband am Ende anzeigt, und fotografiere das Display mit Strecke und Zeit. Die Vereinsleitung schaut sich das Foto an, danach zählen die Kilometer.</p>'+
       field('Start','beginn',vor,'datetime-local','required')+field('Strecke in Kilometern','km','','number','min="0.2" max="42.2" step="0.01" inputmode="decimal" required')+
       field('Zeit in Minuten','min','','number','min="3" max="300" step="1" inputmode="numeric" required')+
-      '<label>Foto vom Display<input name="foto" type="file" accept="image/*" capture="environment" required></label>',async f=>{
+      (nurGalerie()?'<label>Foto vom Display aus deiner Galerie<input name="foto" type="file" accept="image/*" required></label><p>Direkt aufnehmen geht in der iPhone-App noch nicht. Mach das Foto vorher mit der Kamera.</p>':
+        '<label>Foto vom Display<input name="foto" type="file" accept="image/*" capture="environment" required></label>'),async f=>{
       if(me()!==uid||d?.id!==c||d.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert.');
       const meter=Math.round(parseFloat(String(f.km).replace(',','.'))*1000),sekunden=Math.round(parseFloat(f.min)*60),start=Date.parse(f.beginn);
       if(!Number.isFinite(meter)||meter<200||meter>42200)throw new Error('Bitte eine Strecke zwischen 0,2 und 42,2 km eintragen.');
@@ -166,7 +168,7 @@
   }
   function rememberStand(uid){
     try{
-      const snapshot=JSON.stringify({id:d.id,name:d.name,start:d.start,ende:d.ende,ziel:d.ziel,pack:d.pack,jugendschutz:d.jugendschutz,teilnahme:true,darf:true,mitglied_seit:d.mitglied_seit,spurfarbe:trailColor()});
+      const snapshot=JSON.stringify({id:d.id,name:d.name,start:d.start,ende:d.ende,ziel:d.ziel,pack:d.pack,jugendschutz:d.jugendschutz,teilnahme:true,darf:true,mitglied_seit:d.mitglied_seit,spurfarbe:trailColor(),spielrunde:d.spiel===true});
       localStorage.setItem(localStand(uid),snapshot);localStorage.setItem(localStand(uid)+'/'+d.id,snapshot);
     }catch(e){}
   }
@@ -214,12 +216,37 @@
     const rows=await E.list(uid);
     return rows.filter(x=>x.c===c&&['queued','conflict'].includes(x.phase));
   }
+  // Ladebildschirm der Spielrunde (R1, Punkt 5): groß, mit Fortschritt aus den fertigen Abrufen. Der Balken läuft nie zurück.
+  let ladeZahl=0;
+  const LADE_FEST=12;  // Runde, Abgleich und die zehn Abrufe der Laufannahme, dazu kommen P696Spiel.SCHRITTE
+  function ladeBild(fertig){
+    ladeZahl=fertig||0;
+    dlg.classList.add('p696spiel');
+    dlg.innerHTML='<div class="p696sp-laden" data-laden><button type="button" class="p696sp-zu" aria-label="Schließen">×</button><div class="p696sp-ladeinhalt"><p class="p696sp-ladezahl" aria-hidden="true">696</p><h1>Run Club</h1>'+
+      '<div class="p696sp-ladebalken" role="progressbar" aria-label="Die Runde lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>'+
+      '<p class="p696sp-ladetext"><span role="status">Die Runde wird geöffnet</span><b data-prozent>0 %</b></p></div></div>';
+    dlg.querySelector('button').onclick=()=>dlg.close();
+    ladeZeigen();
+  }
+  function ladeZeigen(){
+    const host=dlg?.querySelector('[data-laden]');if(!host||host.classList.contains('fehler'))return;
+    const p=Math.min(100,Math.round(ladeZahl*100/(LADE_FEST+(P696Spiel.SCHRITTE||0))));
+    host.querySelector('.p696sp-ladebalken span').style.width=p+'%';host.querySelector('[role=progressbar]').setAttribute('aria-valuenow',String(p));
+    host.querySelector('[data-prozent]').textContent=p+' %';
+    const text=p<25?'Die Runde wird geöffnet':p<60?'Gold, Packs und Squad kommen':'Tabelle und Verlauf kommen',st=host.querySelector('[role=status]');
+    if(st.textContent!==text)st.textContent=text;
+  }
+  const ladeSchritt=()=>{ladeZahl++;ladeZeigen();};
+  const zaehl=x=>Promise.resolve(x).finally(ladeSchritt);
   async function refresh(id=d?.id){
     const seq=++tabGeneration,uid=me(),isCurrent=()=>seq===tabGeneration&&me()===uid&&dlg?.open;
     if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;tab='lauf';render();live();}return;}
-    const next=await rpc('p696_stand',{c:id||null});
+    const next=await zaehl(rpc('p696_stand',{c:id||null}));
     if(!isCurrent())return;
-    await reconcileLookup(uid,id,next,isCurrent,(c,s)=>reconcileStand(uid,c,s));
+    const spielt=!!next?.spiel&&typeof P696Spiel!=='undefined';
+    // Beim ersten Öffnen auf diesem Gerät steht erst jetzt fest, dass es eine Spielrunde ist
+    if(spielt&&!d&&dlg.querySelector('[data-laden-alt]'))ladeBild(1);
+    await zaehl(reconcileLookup(uid,id,next,isCurrent,(c,s)=>reconcileStand(uid,c,s)));
     if(!isCurrent())return;
     if(!next?.id){d=null;dlg.close();return;}
     const member=next.teilnahme&&next.darf;
@@ -232,12 +259,12 @@
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
       member?weekAct(next.id,'stand'):null,
       next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null
-    ]);
+    ].map(zaehl));
     if(!isCurrent())return;
-    if((member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined')await P696Club.refresh(next);
-    if(next.spiel&&typeof P696Spiel!=='undefined')await P696Spiel.refresh(next);
-    if(!isCurrent())return;
-    await gemeinsamLaden(next).catch(()=>{});
+    const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
+    // In Spielrunden laden die drei Teile gleichzeitig, sonst wie bisher nacheinander
+    if(spielt)await Promise.all([club(),P696Spiel.refresh(next,ladeSchritt),gemeinsamLaden(next).catch(()=>{})]);
+    else{await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
     if(!isCurrent())return;
     if(d?.id!==next.id)fixMessage='';
     d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
@@ -493,8 +520,13 @@
     const seq=++openGeneration,uid=me();viewOwner=uid;
     if(!dlg.open)dlg.showModal();
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
-    dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><div style="background:#15202c url(partner/laufkurve.webp) right center/cover;border-radius:18px;padding:90px 20px 20px;color:white"><strong style="font:32px Anton,system-ui;text-shadow:0 2px 6px black">LAUFCHALLENGE</strong><p role="status">Laufchallenge wird geladen</p></div>';
-    dlg.querySelector('button').onclick=()=>dlg.close();
+    const spielrunde=typeof P696Spiel!=='undefined'&&(homeModel&&(!id||homeModel.id===id)?homeModel.spiel===true:cachedStand(uid,id)?.spielrunde===true);
+    if(spielrunde)ladeBild(0);
+    else{
+      dlg.classList.remove('p696spiel');
+      dlg.innerHTML='<header><b>PROJECT 696</b><button type="button" aria-label="Schließen">×</button></header><div data-laden-alt style="background:#15202c url(partner/laufkurve.webp) right center/cover;border-radius:18px;padding:90px 20px 20px;color:white"><strong style="font:32px Anton,system-ui;text-shadow:0 2px 6px black">LAUFCHALLENGE</strong><p role="status">Laufchallenge wird geladen</p></div>';
+      dlg.querySelector('button').onclick=()=>dlg.close();
+    }
     gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
@@ -517,6 +549,12 @@
       if(!current())return;
       if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
+      const laden=dlg.querySelector('[data-laden]');
+      if(laden){
+        laden.classList.add('fehler');
+        const nochmal=document.createElement('button');nochmal.type='button';nochmal.className='p696sp-gross-knopf';nochmal.textContent='Noch einmal versuchen';
+        nochmal.onclick=()=>void open(id,initialTab);laden.querySelector('.p696sp-ladeinhalt').append(nochmal);
+      }
     }
   }
   // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.

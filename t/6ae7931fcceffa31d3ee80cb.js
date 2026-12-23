@@ -492,26 +492,30 @@ function hzBereiche(home,hello,plan){
   if(oldGear&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||(!view&&!linked&&!['spieler','spielermin'].includes(plan.k))||SVU?.jugend_spieler||typeof jkIstKind==='function'&&jkIstKind()||typeof min153Kind==='function'&&min153Kind()))oldGear.remove();
   const oldSync=home.querySelector(':scope > .hz-sync');
   if(oldSync&&(!hello.querySelector('.hz-bereiche')||HZ.bereichUid!==SVU?.id||!linked&&!['spieler','spielermin'].includes(plan.k)||typeof jkIstKind==='function'&&jkIstKind()))oldSync.remove();
+  // Fit-Inn-Banner und Kursantwort stehen hinter der Laufkarte, sobald es sie gibt, also außerhalb des Begrüßungsblocks (R1, Punkt 4, Lukas 23.12.2026).
+  // Verschwindet der Block, gehen sie mit.
+  const fitinnWeg=()=>home.querySelectorAll(':scope > :is(.hz-studio,.hz-kurs)').forEach(x=>x.remove());
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
   if(plan.k==='jugendkind'||(typeof jkIstKind==='function'&&jkIstKind())){
-    hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
+    fitinnWeg();hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
     HZ.bereichUid=null;delete home.dataset.bereich;home.classList.remove('hz-player');return;
   }
   const minimal=plan.k==='spielermin';
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
-    row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
+    fitinnWeg();row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
   }
   const player=(linked||minimal||plan.k==='spieler'||!!view?.on||!!(view&&svDarf('finanzen')===true))&&!(typeof min153Kind==='function'&&min153Kind());
   if(HZ.bereichUid!==uid||HZ.player!==player||HZ.fbPreview!==!!view?.on){
     HZ.fbPreview=!!view?.on;
-    row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
+    fitinnWeg();row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
     HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
   }
   home.classList.toggle('hz-player',player);
   if(!home.dataset.bereich)home.dataset.bereich='orga';
   if(!row){
+    fitinnWeg();
     row=document.createElement('div');row.className='hz-bereiche';
     row.innerHTML='<div class="hz-switch" role="group" aria-label="Meine Startseite">'+
       '<button type="button" data-bereich="orga">Orga</button>'+
@@ -557,7 +561,8 @@ function hzBereiche(home,hello,plan){
     return label?['status',label,'Details','']:null;
   };
   const state=studioState();
-  let banner=row.querySelector('.hz-studio');
+  const fitinn=sel=>row.querySelector(sel)||home.querySelector(':scope > '+sel);
+  let banner=fitinn('.hz-studio');
   home.classList.toggle('hz-hat-studio',!!state);
   if(!state)banner?.remove();
   else{
@@ -583,7 +588,8 @@ function hzBereiche(home,hello,plan){
       };
     }
     const nav=row.querySelector(':scope > .hz-muster, :scope > .hz-form')||row.querySelector('.hz-switch');
-    if(nav.nextElementSibling!==banner)nav.after(banner);
+    if(fitness.includes('p696entry')){if(banner.parentNode!==home)home.append(banner);}
+    else if(nav.nextElementSibling!==banner)nav.after(banner);
     const [action,title,cta,detail]=state;
     window.svFeedBadge?.(banner,action==='plan'?uid:null);
     if(banner.dataset.aktion!==action)banner.dataset.aktion=action;
@@ -594,7 +600,7 @@ function hzBereiche(home,hello,plan){
     if(banner.querySelector('span').hidden!==!detail)banner.querySelector('span').hidden=!detail;
   }
   // Offene Kursantwort direkt am Plan, ohne den Trainingsstart zu ersetzen.
-  let invite=row.querySelector('.hz-kurs');
+  let invite=fitinn('.hz-kurs');
   const kurs=state?.[0]==='plan'&&FI.d.terminwahl?.athletik;
   if(kurs?.offen&&kurs.fehlt&&kurs.status!=='abgesagt'&&new Date(kurs.beginn).getTime()>Date.now()){
     if(!invite){
@@ -602,8 +608,8 @@ function hzBereiche(home,hello,plan){
       invite.onclick=()=>{
         if(invite.isConnected&&studioState()?.[0]==='plan'&&FI.d.terminwahl?.athletik?.fehlt)fiAnmelden(false,true);
       };
-      banner.after(invite);
     }
+    if(banner.nextElementSibling!==invite)banner.after(invite);
     const label='Athletik · '+fiTerminZeit(kurs.beginn)+' Uhr · '+(kurs.dabei?'Bestätigen':'Antworten');
     if(invite.textContent!==label)invite.textContent=label;
   }else invite?.remove();
@@ -800,7 +806,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
       folge.splice(Math.max(1,after+1),0,shortcuts);
     }
     const sync=hello.querySelector('.hz-bereiche')?.hzSync;
-    for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear,.hz-technik'))folge.splice(i,1);
+    for(let i=folge.length-1;i>=0;i--)if(folge[i].matches('.hz-sync,.hz-gear,.hz-technik,.hz-studio,.hz-kurs'))folge.splice(i,1);
     if(sync){
       sync.removeAttribute('data-hz-weg');
       const run=folge.findIndex(x=>x.id==='p696entry');
@@ -816,6 +822,11 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     // Laufchallenge steht immer über dem Fit-Inn (Lukas, 23.12.2026: ab der Winterrunde zuerst die Challenge)
     {const lauf=el('p696entry'),fit=el('fiHome'),li=folge.indexOf(lauf),fi=folge.indexOf(fit);
       if(lauf&&fit&&li>fi&&fi>=0){folge.splice(li,1);folge.splice(fi,0,lauf);}}
+    // Auch der Fit-Inn-Banner samt Kursantwort steht hinter der Laufkarte (hzBereiche hängt beide dafür an die Startseite)
+    const fitinn=['.hz-studio','.hz-kurs'].map(k=>home.querySelector(':scope > '+k)).filter(Boolean);
+    if(fitinn.length){
+      const run=folge.findIndex(x=>x.id==='p696entry');folge.splice(run<0?1:run+1,0,...fitinn);
+    }
     // Nur die Store-Einladung nach vorn holen. Laufende Trainingsansichten bleiben unberührt.
     const install=home.querySelector(':scope > #appStore[data-native-install]');
     if(install&&!install.hasAttribute('data-hz-weg')&&!install.hidden){

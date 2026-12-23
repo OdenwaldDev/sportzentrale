@@ -1217,7 +1217,9 @@ const P696Laufpost = (() => {
       } catch(e){if(here()){fields.disabled=false;save.disabled=false;status.textContent=e.message;}}
     }, true);
     save.disabled=true;
-    fields.append(picker(true),picker(false),shared.el);
+    // In der iPhone-App beendet die Kamera die App, bis ein Store-Build mit Kamera-Zwecktext draußen ist: nur Galerie (R1, Punkt 2)
+    const galerie=typeof P696Spiel!=='undefined'&&P696Spiel.nurGalerie?.();
+    fields.append(...(galerie?[picker(false)]:[picker(true),picker(false)]),shared.el);
     if(check)fields.append(check.el);
     controls.append(save,close);
     if(old){
@@ -1323,6 +1325,8 @@ const P696Laufpost = (() => {
    Stufe 5 (0.99.630): Wochenwertung, Endwertung, Duell, gemeinsamer Lauf, Trainingslager, Foto-Aufgabe, Mannschaftsziel (472).
    Bildschirme 06 Tabelle mit Woche und Duell, 10 Wochenabschluss, 13 Duell fordern, 29 Foto-Aufgabe, 32 Gemeinsamer Lauf.
    Bildschirme aus docs/696-spielschicht/ui-konzept: 01 Start, 02 Einheit eintragen, 03 Pack öffnen, 04 Verlauf, 06 Tabelle, 08 Schatz,
+   R1 aus FAHRPLAN.md (23.12.2026, 504): Pack mit allem auf einmal, Wechsel ohne Neuladen, Suche beim gemeinsamen Lauf, Melden als Knopf,
+   Grund bei „Wird geprüft“, Pflichtprüfung in der Liste der Spielleitung.
    12 Spielleitung, 15 Regeln und Chancen, 16 Krank melden, 27 Eintrag melden, 28 Eintrag gestrichen, 33 Tageslimit, Stempel und Schallmauern aus 07. */
 const P696Spiel = (() => {
   const states=new WeakMap(),wahl=Object.create(null);  // wahl: Filter und Tagesgold-Merker je Runde, überlebt neue d-Objekte
@@ -1353,6 +1357,9 @@ const P696Spiel = (() => {
   const km=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
   const dauer=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
   const schnitt=(m,s)=>m>0&&s>0?dauer(s*1000/m):'';
+  // „Foto aufnehmen“ beendet die iPhone-App, bis ein Store-Build mit NSCameraUsageDescription draußen ist: dort nur aus der Galerie (R1, Punkt 2)
+  const nurGalerie=()=>{try{const c=window.Capacitor;return !!c&&(c.isNativePlatform?.()??true)&&c.getPlatform?.()==='ios';}catch(e){return false;}};
+  const galerieHinweis=()=>nurGalerie()?'<p class="p696sp-hinweis" data-nurgalerie>Wähle ein Foto aus deiner Galerie. Direkt aufnehmen geht in der iPhone-App noch nicht: Mach das Foto vorher mit der Kamera.</p>':'';
   const heute=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date());
   const wann=t=>new Date(t).toLocaleString('de-DE',{timeZone:'Europe/Berlin',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const tagName=t=>new Date(t+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long'});
@@ -1376,24 +1383,39 @@ const P696Spiel = (() => {
     if(e.lauf_status==='review')return '<span class="p696sp-marke offen">Wird geprüft</span>';
     return '';
   }
-  async function refresh(d){
+  // „Wird geprüft“ erklären: der Grund kommt nur beim eigenen Eintrag vom Server (504)
+  const PRUEFGRUND={'Längere schnelle Abschnitte':'Ein Teil des Laufs war ungewöhnlich schnell.','Ungewöhnlich hohe Durchschnittsgeschwindigkeit':'Der Schnitt ist ungewöhnlich schnell.',
+    'Zu wenig zusammenhängende Bewegung':'Die App hat zu wenig zusammenhängende Bewegung erkannt.','Ungewöhnlich langer Lauf':'Der Lauf ist ungewöhnlich lang.',
+    'Laufband per Hand, Foto prüfen':'Das Laufband ist von Hand eingetragen.','Gerätetraining zur Bestätigung':'Der Lauf kommt vom Laufband.','Importierte Trainingsdatei':'Der Lauf kommt aus einer Trainingsdatei.',
+    'Gleicher Nachweis wie bei einem anderen Eintrag':'Derselbe Nachweis steckt schon in einem anderen Eintrag.','Werte gegenüber dem Screenshot geändert':'Strecke oder Zeit weichen vom Screenshot ab.',
+    'Screenshot nicht von heute':'Auf dem Screenshot steht ein anderes Datum.','Sehr schnell, bitte prüfen':'Das Tempo ist sehr schnell.','Überschneidet sich mit einem anderen Lauf':'Zur selben Zeit gibt es schon einen anderen Lauf.'};
+  const WEICH=['Laufstart offline oder unbestätigt','Mehrere GPS-Lücken oder Sprünge','Von Hand eingetragen','Datum auf dem Screenshot nicht erkennbar'];
+  function pruefText(gruende){
+    const g=(Array.isArray(gruende)?gruende:[]).filter(x=>!WEICH.includes(x)).map(x=>PRUEFGRUND[x]||(String(x).replace(/[.\s]+$/,'')+'.'));
+    return (g.join(' ')||'An diesem Lauf ist etwas aufgefallen.')+' Die Spielleitung schaut drauf, danach zählen Kilometer, Minuten und Bestzeiten.';
+  }
+  const inPruefung=e=>e.meins!==false&&e.status==='offen'&&e.lauf_status==='review';
+  // schritt() meldet jeden fertigen Abruf an den Ladebildschirm (ui.js); SCHRITTE ist die Zahl der Abrufe
+  const SCHRITTE=13;
+  async function refresh(d,schritt){
     if(!d?.spiel){states.delete(d);return;}
+    // Jeder Abruf zählt einmal, auch wenn er entfällt oder scheitert. Fehlt einer, bleibt der Rest nutzbar.
+    const lade=(an,f)=>(an?Promise.resolve().then(f).catch(()=>null):Promise.resolve(null)).finally(()=>schritt?.());
     // 11 Anmeldung: Wer noch nicht dabei ist, bekommt Text und Vorschau der Einwilligung vom Server
-    if(!d.teilnahme){const an=await api2(d,'einwilligung').catch(()=>null);if(an)states.set(d,{anmeldung:an});else states.delete(d);return;}
-    const s=await api(d,'stand').catch(()=>null);
+    if(!d.teilnahme){const an=await lade(true,()=>api2(d,'einwilligung'));if(an)states.set(d,{anmeldung:an});else states.delete(d);return;}
+    const s=await lade(true,()=>api(d,'stand'));
     if(!s){states.delete(d);return;}
     const w0=wahl[d.id]||(wahl[d.id]={filter:'alle'}),filter=w0.filter;
     // Tagesgold: einmal am Tag fürs Öffnen der App (5.6). Der Server bucht nie doppelt.
-    let tg=null;
-    if(s.teilnahme&&s.offen&&w0.tag!==s.heute){tg=await api2(d,'tagesgold').catch(()=>null);if(tg)w0.tag=s.heute;}
-    const [verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([api(d,'verlauf').catch(()=>null),s.spielleitung?api(d,'pruefliste').catch(()=>null):null,
-      api2(d,'start').catch(()=>null),api2(d,'verlauf',{filter}).catch(()=>null),api2(d,'tabelle').catch(()=>null),s.teilnahme?api2(d,'squad').catch(()=>null):null]);
+    const tg=await lade(s.teilnahme&&s.offen&&w0.tag!==s.heute,()=>api2(d,'tagesgold'));if(tg)w0.tag=s.heute;
+    const [verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([lade(true,()=>api(d,'verlauf')),lade(s.spielleitung,()=>api(d,'pruefliste')),
+      lade(true,()=>api2(d,'start')),lade(true,()=>api2(d,'verlauf',{filter})),lade(true,()=>api2(d,'tabelle')),lade(s.teilnahme,()=>api2(d,'squad'))]);
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
     const mit=s.teilnahme||s.spielleitung,
       wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
-      [duell,aufgabe,abschluss,woche,gesamt]=await Promise.all([mit?api2(d,'duell').catch(()=>null):null,mit?api2(d,'aufgabe').catch(()=>null):null,
-        s.teilnahme?api2(d,'abschluss').catch(()=>null):null,mit?api2(d,'woche',w0.woche?{woche:w0.woche}:{}).catch(()=>null):null,
-        mit&&wsicht==='gesamt'?api2(d,'woche',{gesamt:true}).catch(()=>null):null]);
+      [duell,aufgabe,abschluss,woche,gesamt]=await Promise.all([lade(mit,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
+        lade(s.teilnahme,()=>api2(d,'abschluss')),lade(mit,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
+        lade(mit&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true}))]);
     states.set(d,{...s,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,tagesgold:tg,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,tabTab:w0.tab||'gold'});
   }
 
@@ -1444,19 +1466,20 @@ const P696Spiel = (() => {
     {const zu=sub.close.bind(sub);sub.close=(...a)=>{blattZu=Date.now();return zu(...a);};}
     sub.querySelector('[data-zu]').onclick=()=>sub.close();
     // Nur wenn sich etwas geändert hat, lädt die Runde neu; Wege wie „Lauf aufzeichnen“ gehen sofort weiter (Lukas, 23.12.2026: dauerte zu lange)
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(sub.ohneNeuladen){sub.danach?.();return;}Promise.resolve(refresh?.()).catch(()=>{}).finally(()=>{if(sub.danach)sub.danach();});};
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(sub.ohneNeuladen||(sub.nurBeiAenderung&&!sub.geaendert)){sub.danach?.();return;}Promise.resolve(refresh?.()).catch(()=>{}).finally(()=>{if(sub.danach)sub.danach();});};
     if(danach)sub.danach=danach;
     let sendet=false;
     sub.querySelector('form').onsubmit=async e=>{
       e.preventDefault();const btn=sub.querySelector('.p696sp-haupt');if(sendet||!btn||btn.disabled)return;
       sendet=true;btn.disabled=true;btn.setAttribute('aria-busy','true');
-      try{const fertig=await save(new FormData(e.target),sub);if(fertig!==false)sub.close();}
+      try{const fertig=await save(new FormData(e.target),sub);sub.geaendert=true;if(fertig!==false)sub.close();}
       catch(err){sub.querySelector('.p696sp-status').textContent=err.message;}
       finally{sendet=false;if(sub.isConnected){btn.disabled=false;btn.removeAttribute('aria-busy');}}
     };
     return sub;
   }
 
+  const nachweisText=()=>nurGalerie()?'Aufzeichnung oder Foto aus Galerie':'Aufzeichnung oder Foto hochladen';
   // 02 Einheit eintragen: Lauf in der App aufzeichnen (Hauptweg, 0.99.631), Lauf per Screenshot oder anderer Sport
   function eintragen(dlg,d,refresh,msg){
     // Nie zwei Blätter übereinander (Doppeltipp, Neuzeichnen während des Tippens)
@@ -1479,7 +1502,7 @@ const P696Spiel = (() => {
       '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv.</p>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
       '<div data-teil="sport" hidden><p class="p696sp-klein">SPORTART</p><div class="p696sp-chips">'+arten+'</div>'+
-      '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>Aufzeichnung oder Foto hochladen</span></label>'+
+      '<p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="foto" accept="image/*"><span data-fotoname>'+nachweisText()+'</span></label>'+galerieHinweis()+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p>'+
       '<label>Minuten<input name="minuten" type="number" min="1" max="'+esc(w.sport_max||600)+'" inputmode="numeric" autocomplete="off"></label><p class="p696sp-hinweis" data-min>Zählt ab '+min+' Minuten.</p></div>',
       async f=>{
@@ -1509,7 +1532,7 @@ const P696Spiel = (() => {
         status.textContent='Einheit wird gespeichert …';
         try{
           const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
-          msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':(r.markiert||[]).length?'Eingetragen. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
+          msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':r.lauf_status==='review'?'Eingetragen. '+pruefText(r.markiert):(r.markiert||[]).length?'Eingetragen und gezählt. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
           const x=r.id?await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:r.id}},uid).catch(()=>null):null;
           if(uid!==P696Tracker.owner())return;
           if(x&&sub.open)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
@@ -1588,11 +1611,11 @@ const P696Spiel = (() => {
     form.foto.addEventListener('change',async()=>{
       const nr=++fotoNr;
       foto=null;
-      form.querySelector('[data-fotoname]').textContent='Aufzeichnung oder Foto hochladen';
+      form.querySelector('[data-fotoname]').textContent=nachweisText();
       try{
         const bild=await bildVorbereiten(form.foto.files[0]);
         if(!sub.open||nr!==fotoNr)return;
-        foto=bild;sub.querySelector('.p696sp-status').textContent='';form.querySelector('[data-fotoname]').textContent=foto?'Nachweis gewählt · ändern':'Aufzeichnung oder Foto hochladen';}
+        foto=bild;sub.querySelector('.p696sp-status').textContent='';form.querySelector('[data-fotoname]').textContent=foto?'Nachweis gewählt · ändern':nachweisText();}
       catch(err){if(sub.open&&nr===fotoNr)sub.querySelector('.p696sp-status').textContent=err.message;}
     });
   }
@@ -1620,15 +1643,14 @@ const P696Spiel = (() => {
     sub.querySelector('[data-fertig]')?.addEventListener('click',()=>sub.close());
   }
 
-  // 03 Pack öffnen und 08 Schatz: drei Schritte, kurz und überspringbar. Große Show nur bei Gold, Legende und Schatz.
+  // 03 Pack öffnen, 08 Schatz, 31 Startpack: aufreißen, dann liegt alles auf einmal da (R1, Punkt 6). Gold, Schatz, Spieler- und Sonderkarten sind je eine Karte.
   function packOeffnen(dlg,d,pk,refresh,msg,extra){
     const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',GARN[pk.stufe]||GARN.bronze);
     dlg.append(sub);sub.showModal();
     let r=null;
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();const p=Promise.resolve(refresh?.()).catch(()=>{});if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
-    const kopf='';
-    const show=st=>(st==='gold'||st==='legende')&&!ruhig();
-    const zeig=(html,klasse)=>{sub.innerHTML=kopf+'<div class="p696sp-schritt '+(klasse||'')+(ruhig()?'':' rein')+'">'+html+'</div><p role="status" class="p696sp-status"></p>';
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;const p=Promise.resolve(refresh?.()).catch(()=>{});if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
+    const show=st=>st==='gold'||st==='legende';
+    const zeig=(html,klasse)=>{sub.innerHTML='<div class="p696sp-schritt '+(klasse||'')+(ruhig()?'':' rein')+'">'+html+'</div><p role="status" class="p696sp-status"></p>';
       sub.querySelector('[data-zu]')?.addEventListener('click',()=>sub.close());sub.querySelector('.p696sp-haupt')?.focus();};
     const verdient=pk.quelle==='einheit'?'verdient mit '+esc(pk.text||''):pk.quelle==='vorfreude'?'Bis zum Start jeden Tag eins. Ohne Spielerkarten, ohne Schatz.':esc(pk.text||'Bonus-Pack');
     const titel=pk.quelle==='vorlage'?'Vorlage aus deinem Team':pk.quelle==='vorfreude'?'Dein Vorfreude-Pack':pk.quelle==='geschenk'?esc(pk.text||'Geschenk-Pack'):pk.quelle==='start'?'Dein Startpack':
@@ -1638,49 +1660,32 @@ const P696Spiel = (() => {
       pk.quelle==='sonntag'?'Wochenziel im Squad geschafft':verdient;
     const schritt1=()=>zeig('<p class="p696sp-mitte">'+titel+'<br><span>'+unter+'</span></p><div class="p696sp-packbuehne '+esc(pk.stufe)+'">'+packSvg(pk.stufe,true)+'</div>'+
       '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Pack aufreißen</button><button type="button" class="p696sp-neben" data-zu>Später öffnen</button>');
-    // 31 Startpack: die vier Karten stehen gleich im Squad
-    const startSchritt=()=>{
-      zeig('<p class="p696sp-mitte"><b>Dein erstes Squad</b><br><span>Trägt einer von ihnen eine Einheit ein, bekommst du Gold.</span></p>'+
-        '<div class="p696sp-skgitter">'+(r.karten||[]).map(k=>karteHtml(k,{nurAnsicht:true,status:'Neu'})).join('')+'</div>'+
-        ((r.karten||[]).length?'':'<p class="p696sp-hinweis p696sp-mitte">Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.</p>')+
-        '<p class="p696sp-hinweis p696sp-mitte">Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.</p>'+
-        '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Zum Squad</button>','start');
-      // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
-      sub.querySelector('[data-zu2]').onclick=()=>{sub.zumSquad=true;sub.close();};
-    };
-    // 0.99.650: Das Startpack bringt erst Gold, danach das Squad
-    const startGold=()=>{
-      zeig(MUENZE+'<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im Startpack</p>'+
-        '<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Dein Squad ansehen</button>');
-      sub.querySelector('[data-weiter]').onclick=startSchritt;
-    };
     const vorStart=pk.quelle==='vorfreude';
-    const karten=()=>[r.spielerkarte?'spieler':null,r.sonderkarte?'sonder':null].filter(Boolean);
-    const stand='<p class="p696sp-mitte">Neuer Stand: <b>'+'{{G}}'+' Gold</b>{{P}}</p>';
-    const standTxt=()=>stand.replace('{{G}}',goldTxt(r.gold_jetzt)).replace('{{P}}',r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+' Plätze')+' hoch':''):'');
-    const schritt3=()=>{
-      const k=[];
+    const goldKarte=(n,oben,art)=>'<div class="p696sp-spielkarte sonder goldkarte'+(art?' '+art:'')+'">'+(oben?'<span class="p696sp-klein">'+oben+'</span>':'')+MUENZE+'<b class="p696sp-plus">+'+goldTxt(n)+'</b><span class="p696sp-goldwort">GOLD</span></div>';
+    const standTxt=()=>'<p class="p696sp-mitte">Neuer Stand: <b>'+goldTxt(r.gold_jetzt)+' Gold</b>'+
+      (r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+' Plätze')+' hoch':''):'')+'</p>';
+    const inhalt=()=>{
+      const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
+      if(r.schatz_gold>0)k.push(goldKarte(r.schatz_gold,'DER SCHATZ','schatz'));
+      if(r.gold>0||!leute.length)k.push(goldKarte(r.gold,r.schatz_gold>0?'AUS DEM PACK':''));
       if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+trikot(c.name)+'</div><b>'+esc(c.name)+'</b>'+
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
       if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+itemPatch(r.sonderkarte)+'<span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'BONUS')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
-      zeig('<p class="p696sp-mitte"><b>'+(k.length===2?'Zwei Karten im Pack':'Eine Karte im Pack')+'</b></p><div class="p696sp-kartenreihe">'+k.join('')+'</div>'+
-        '<p class="p696sp-hinweis p696sp-mitte">'+(vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
-          r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
-          'Deine Karten liegen auf der Hand. Ausspielen geht, sobald die Karten freigeschaltet sind.')+'</p>'+standTxt()+(extra||'')+
-        '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Fertig</button>');
-      sub.querySelector('[data-zu2]').onclick=()=>sub.close();
-    };
-    const schritt2=()=>{
-      const weiter=karten().length?'<button type="button" class="p696-btn primary p696sp-haupt" data-weiter>Karten aufdecken</button>':standTxt()+(extra||'')+'<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>Fertig</button>';
-      if(r.schatz_gold>0){
-        zeig(MUENZE+'<p class="p696sp-klein p696sp-mitte">DU HAST IHN GEFUNDEN</p><p class="p696sp-schatz">DER SCHATZ</p><p class="p696sp-plus">+'+goldTxt(r.schatz_gold)+'</p><p class="p696sp-goldwort">GOLD</p>'+
-          (r.platz_vorher&&r.platz_jetzt?'<p class="p696sp-mitte p696sp-klein">VON PLATZ '+esc(r.platz_vorher)+' AUF PLATZ '+esc(r.platz_jetzt)+'</p>':'')+
-          '<p class="p696sp-mitte">Dazu '+goldTxt(r.gold)+' Gold aus dem Pack. Alle sehen den Schatz im Verlauf.</p>'+weiter,'show schatz');
-      }else{
-        zeig(MUENZE+'<p class="p696sp-plus">+'+goldTxt(r.gold)+'</p><p class="p696sp-goldwort">GOLD</p><p class="p696sp-mitte">'+goldTxt(r.gold)+' Gold im '+esc(STUFE[pk.stufe])+'-Pack</p>'+weiter,show(pk.stufe)?'show':'');
-      }
-      sub.querySelector('[data-weiter]')?.addEventListener('click',schritt3);
-      sub.querySelector('[data-zu2]')?.addEventListener('click',()=>sub.close());
+      leute.forEach(x=>k.push(karteHtml(x,{nurAnsicht:true,status:'Neu'})));
+      const kopfText=start?['Dein erstes Squad',leute.length?'Trägt einer von ihnen eine Einheit ein, bekommst du Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
+        r.schatz_gold>0?['Du hast ihn gefunden',(r.platz_vorher&&r.platz_jetzt&&r.platz_jetzt<r.platz_vorher?'Von Platz '+esc(r.platz_vorher)+' auf Platz '+esc(r.platz_jetzt)+'. ':'')+'Alle sehen den Schatz im Verlauf.']:
+        ['Das ist drin','aus dem '+esc(STUFE[pk.stufe])+'-Pack'];
+      const hinweis=start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
+        !r.spielerkarte&&!r.sonderkarte?'':vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
+        r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
+        'Sonderkarten findest du unter „Karten“.';
+      zeig('<div class="p696sp-packkopf"><h2>'+kopfText[0]+'</h2><p>'+kopfText[1]+'</p></div>'+
+        '<div class="p696sp-inhalt'+(k.length===1?' eine':k.length%2?' oben':'')+'" data-inhalt="'+k.length+'">'+k.map((x,i)=>x.replace('class="','style="--i:'+i+'" class="')).join('')+'</div>'+
+        (hinweis?'<p class="p696sp-hinweis p696sp-mitte">'+hinweis+'</p>':'')+(start&&!(r.gold_jetzt>0)?'':standTxt())+(extra||'')+
+        '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>'+(start?'Zum Squad':'Fertig')+'</button>',(r.schatz_gold>0||show(pk.stufe)?'show':'')+(start?' start':''));
+      // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
+      sub.querySelector('[data-zu2]').onclick=()=>{if(start)sub.zumSquad=true;sub.close();};
+      sub.scrollTop=0;
     };
     schritt1();
     sub.addEventListener('click',async e=>{
@@ -1688,7 +1693,7 @@ const P696Spiel = (() => {
       const b=e.target.closest('[data-weiter]');b.disabled=true;b.setAttribute('aria-busy','true');
       // Das Pack wackelt und reißt auf, während der Server öffnet (Lukas, 23.12.2026: beim Gold-Pack fehlte jeder Effekt)
       sub.querySelector('.p696sp-pack.gross')?.classList.add('reisst');sub.querySelector('[data-zu]')?.setAttribute('hidden','');
-      try{[r]=await Promise.all([api2(d,'oeffnen',{id:pk.id}),new Promise(ok=>setTimeout(ok,ruhig()?0:pk.stufe==='gold'||pk.stufe==='legende'?900:600))]);if(pk.quelle==='start')(r.gold>0?startGold():startSchritt());else schritt2();}
+      try{[r]=await Promise.all([api2(d,'oeffnen',{id:pk.id}),new Promise(ok=>setTimeout(ok,ruhig()?0:pk.stufe==='gold'||pk.stufe==='legende'?900:600))]);inhalt();}
       catch(err){b.disabled=false;b.removeAttribute('aria-busy');sub.querySelector('.p696sp-pack.gross')?.classList.remove('reisst');sub.querySelector('[data-zu]')?.removeAttribute('hidden');sub.querySelector('.p696sp-status').textContent=err.message;}
     });
     return sub;
@@ -1853,6 +1858,12 @@ const P696Spiel = (() => {
   function laufZurueck(d){
     return d?.darf&&d.teilnahme&&d.id&&P696Tracker.state?.()?.run?.c===d.id
       ?'<button type="button" class="p696sp-gross-knopf" data-go="tab/lauf">Zurück zu deinem Lauf</button>':'';
+  }
+  // Wartet ein eigener Lauf auf die Spielleitung, sagt der Start warum (R1, Punkt 10)
+  function pruefKarte(s){
+    const l=(s.meine||[]).filter(inPruefung);if(!l.length)return '';
+    return '<div class="p696sp-k p696sp-inpruefung" data-inpruefung><p class="p696sp-lbl orange">Wird geprüft</p>'+l.slice(0,3).map(e=>'<div><b>'+zeile(e)+'</b> <span class="p696sp-leise klein">'+esc(tagTxt(e.tag))+'</span><p>'+esc(pruefText(e.pruefgrund))+'</p></div>').join('')+
+      (l.length>3?'<p class="p696sp-leise klein">Und '+(l.length-3)+' weitere im Verlauf.</p>':'')+'</div>';
   }
   // 01 Start
   function startHtml(d,s){

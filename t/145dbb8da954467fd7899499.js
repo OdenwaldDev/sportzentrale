@@ -496,7 +496,16 @@ function s83Form(i,abfrage=false,pushAktiv=true){
   }
   $('#s83RechtNeu').onclick=()=>{if(!prueft&&aktuell())rechtPruefen()};
   if(prueft)rechtPruefen();
-  F.addEventListener('input',()=>{ $('#s83Sicher').hidden=true;anzeigen(); });
+  const datumFalsch=()=>$('#s83B').value&&$('#s83D').value&&$('#s83B').value<$('#s83D').value;
+  F.addEventListener('input',ev=>{
+    $('#s83Sicher').hidden=true;
+    if((ev.target.id==='s83B'||ev.target.id==='s83D')&&$('#s83B').hasAttribute('aria-invalid')&&!datumFalsch()){
+      $('#s83B').removeAttribute('aria-invalid');
+      $('#s83B').removeAttribute('aria-describedby');
+      $('#s83Fehler').hidden=true;
+    }
+    anzeigen();
+  });
   F.addEventListener('click',ev=>{if(ev.target.closest('[data-s83t]')){ $('#s83Sicher').hidden=true;anzeigen(); }});
   $('#s83Push').onchange=()=>{if(typeof svHaptic==='function')svHaptic('light');anzeigen()};
   $('#s83R').onchange = () => { $('#s83Ff').hidden = !$('#s83R').checked; anzeigen(); };
@@ -511,6 +520,11 @@ function s83Form(i,abfrage=false,pushAktiv=true){
     if(!darf(wahl())){anzeigen();return;}
     const warn=text=>{const el=$('#s83Fehler');el.textContent=text;el.hidden=false;el.focus();};
     $('#s83Fehler').hidden=true;
+    if(datumFalsch()){
+      $('#s83B').setAttribute('aria-invalid','true');
+      $('#s83B').setAttribute('aria-describedby','s83Fehler');
+      return warn('Das Enddatum liegt vor dem Beginn. Bitte prüfe beide Daten.');
+    }
     if(i&&typeof KB!=='undefined'&&(!KB.loaded||KB.loading||KB.pollFehler))
       return warn('Rückmeldungen sind noch nicht vollständig. Bitte lade die Abstimmungen neu.');
     if(i&&['1','2'].some((t,j)=>stand(t)!==vorher[j]))return warn('Die Abstimmungen haben sich geändert. Bitte öffne den Termin erneut.');
