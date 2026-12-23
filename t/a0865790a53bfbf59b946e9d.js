@@ -365,21 +365,46 @@ function pzKontaktEdit(id,akte=false){
 async function pzKampagne(root,d,S,h){
  if(!root)return;
  const uid=d.ich,valid=()=>root.isConnected&&SVU?.id===uid&&!window.__svbcOut&&PE.d?.ich===uid;
- root.hidden=false;root.textContent='Partnerstand wird geladen …';
- let z=null;
- const [pledges,boards,plan]=await Promise.allSettled([
-  Promise.resolve().then(()=>svtRpc('partner_zusagen_laden',{p_saison:null})),
-  Promise.resolve().then(()=>SVB.sb.from('banden').select('sponsor,partner_aktiv').eq('partner_aktiv','ja')),
-  Promise.resolve().then(()=>svtRpc('partner_bandenmodell',{}))
- ]);
- z=pledges.value;
  if(!valid())return;
+ root._pzLaden?.abort();
+ const request=new AbortController(),signal=request.signal;
+ root._pzLaden=request;
+ root.hidden=false;root.textContent='Partnerstand wird geladen …';
+ const stop=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('Abbruch')),{once:true}));
+ const timer=setTimeout(()=>request.abort(),12000);
+ const load=async build=>{
+  const query=build();
+  const result=await (query.abortSignal?query.abortSignal(signal):query);
+  if(result?.error)throw result.error;
+  return result?.data;
+ };
+ const [pledges,boards,plan]=await Promise.allSettled([
+  ()=>SVB.sb.rpc('partner_zusagen_laden',{p_saison:null}),
+  ()=>SVB.sb.from('banden').select('sponsor,partner_aktiv').eq('partner_aktiv','ja'),
+  ()=>SVB.sb.rpc('partner_bandenmodell',{})
+ ].map(build=>Promise.race([load(build),stop])));
+ clearTimeout(timer);
+ if(!valid()||root._pzLaden!==request)return;
+ const z=Array.isArray(pledges.value?.zusagen)&&pledges.value.zusagen.every(q=>q&&typeof q==='object')&&Number.isInteger(pledges.value.saison)?pledges.value:null;
+ const poolOk=Array.isArray(plan.value)&&Array.isArray(boards.value);
+ const missing=[...(!z?['Zusagen']:[]),...(!poolOk?['Bandenvergleich']:[])];
+ const retry=(!z&&pledges.reason?.code!=='42501')||(!Array.isArray(plan.value)&&plan.reason?.code!=='42501')||(!Array.isArray(boards.value)&&boards.reason?.code!=='42501');
  root.replaceChildren();
- const data={...PE.d,bandenplan:Array.isArray(plan.value)?plan.value:null,planFehler:plan.status==='rejected',zusagen:z?.zusagen?.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value?.data||[],kontakte:SPO.K||[],angebotsSaison:z?.saison,ziel:z?.saison};
+ const data={...PE.d,bandenplan:poolOk?plan.value:null,ohneZusagen:!z,ohneModell:!poolOk||!z,zusagen:z?.zusagen.map(q=>({...q,saison:q.saison??z.saison})),banden:boards.value||[],kontakte:z?(SPO.K||[]):[],angebotsSaison:z?.saison,ziel:z?.saison};
  pzZeitStart(root,data,S,h);
+ if(missing.length){
+  const status=document.createElement('div');
+  status.className='pzTeildaten';status.setAttribute('role','status');
+  status.textContent='Nicht verfügbar · '+missing.join(' und ');
+  if(retry){
+   const b=document.createElement('button');b.type='button';b.textContent='Erneut laden';
+   b.onclick=()=>{if(valid()&&root._pzLaden===request)pzKampagne(root,PE.d,S,h)};
+   status.append(b);
+  }
+  root.prepend(status);
+ }
  if(root.children.length)window.svGeradeHier?.(root,uid,"partner");
- if(!root.children.length)root.hidden=true;
- if(!z)root.insertAdjacentHTML('beforeend','<small>Nur Vertragsdaten verfügbar. Saison­zusagen fehlen.</small>');
+ else root.hidden=true;
 }
 function pzZeitDaten(d,h,jahr=false){
  const start=d.saison;
@@ -665,7 +690,7 @@ function pzZeitStart(root,d,S,h){
 
  const totals=rows.map(l=>l.at(-1)?.sum||0),base=rows.map(l=>l.filter(e=>e.base).at(-1)?.sum||0);
  const step=2500000,goal=(Math.floor(totals[0]/step)+1)*step,delta=goal-totals[0];
- const pool=pzBandenModell(S,d,h,[...rows[1],...data.plaetze[1]],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.some(f=>f.club==null)?null:pool.reduce((a,f)=>a+f.club,0);
+ const pool=d.ohneModell?[]:pzBandenModell(S,d,h,[...rows[1],...data.plaetze[1]],data.unklar),alt=pool.some(f=>f.alt==null)?null:pool.reduce((a,f)=>a+f.alt,0),club=pool.some(f=>f.club==null)?null:pool.reduce((a,f)=>a+f.club,0);
  const ceiling=Math.max(goal,Math.ceil(Math.max(totals[1],club,alt)/step)*step);
  const first=rows.flat().filter(e=>!e.base).map(e=>e.date).sort()[0]||start;
  const from=rows.flat().some(e=>e.base)?Date.parse(start):Math.max(Date.parse(start),Date.parse(first)-86400000),span=Math.max(86400000,Date.parse(h)-from);
@@ -718,26 +743,26 @@ function pzZeitStart(root,d,S,h){
  const offen=d.bandenplan?.filter(p=>!p.sponsor&&!p.beendet).length||0;
  const level=goal/step;
  root.style.setProperty('--ink',['#b8f3bc','#92dfff','#d2baff','#ffd585'][(level-1)%4]);
- root.innerHTML=`<small>Partner · Gesamtwert brutto</small>
- <div class="pzSummen"><div>Verträge + Zusagen<strong>${eur(totals[0])}</strong></div><div>Potenzial<strong>${club==null?'ab '+eur(totals[1]):eur(totals[1]+club)}</strong></div></div>
- <div class="pzWerte"><span>Unterschrieben <b>${eur(signed)}</b></span><span>Nur zugesagt <b>${eur(totals[0]-signed)}</b></span><span>Angebote <b>${eur(totals[1])}</b></span><span>Club-Modell · ${pool.length} ${pool.length===1?"Firma":"Firmen"} <b>${club==null?'Preis offen':eur(club)}</b></span></div>
+ root.innerHTML=`<small>Partner · ${d.ohneZusagen?'Vertragswert':'Gesamtwert'} brutto</small>
+ <div class="pzSummen"><div>${d.ohneZusagen?'Nur Verträge':'Verträge + Zusagen'}<strong>${eur(totals[0])}</strong></div><div>${d.ohneModell?'Angebote':'Potenzial'}<strong>${club==null?'ab '+eur(totals[1]):eur(totals[1]+club)}</strong></div></div>
+ ${d.ohneZusagen?'':`<div class="pzWerte"><span>Unterschrieben <b>${eur(signed)}</b></span><span>Nur zugesagt <b>${eur(totals[0]-signed)}</b></span>${d.ohneModell?'':`<span>Angebote <b>${eur(totals[1])}</b></span><span>Club-Modell · ${pool.length} ${pool.length===1?"Firma":"Firmen"} <b>${club==null?'Preis offen':eur(club)}</b></span>`}</div>`}
  ${missing[0]+missing[1]?'<p>'+ (missing[0]+missing[1])+' wegen unklarer Angaben nicht in den Geldsummen enthalten.</p>':''}
  ${offen?`<details class="pzPlanOffen"><summary>Bandenplan · ${offen} ohne Zuordnung</summary><p>Diese Flächen erhöhen das Potenzial nicht. Prüfe im Bandenplan die Firmenzuordnung. Vereinsbanner brauchen keine Zuordnung.</p></details>`:d.planFehler?'<p>Bandenplan nicht geladen. Vergleich nur aus dem bisherigen Bestand.</p>':''}
  ${seats?`<small>Plätze ab Juli ${Number(d.ziel)}</small><div class="pzPlaetze">${seats}</div>`:''}
-  <div class="pzGoal">Noch ${delta<100?'unter 1 €':eur(delta)} bis <b>Stufe ${level+1} · ${eur(goal)}</b></div>
+ ${d.ohneZusagen?'':`<div class="pzGoal">Noch ${delta<100?'unter 1 €':eur(delta)} bis <b>Stufe ${level+1} · ${eur(goal)}</b></div>`}
  ${all.length||pool.length?`<div class="pzBahn"><div class="pzPlot" aria-hidden="true">
  ${ticks.map((n,j)=>`<i style="top:${y(n)}%">${j?eur(n):''}</i>`).join('')}
  <svg viewBox="0 0 100 100" preserveAspectRatio="none">${rows.map(curve).join('')}${pool.length?[alt,club].map((c,i)=>c==null?'':`<g class="pzSerie${i+2}"><path d="M${x('2026-11-13')} ${y(c)} H100" vector-effect="non-scaling-stroke" stroke="currentColor" stroke-width="2" stroke-dasharray="${i?'8 3':'2 4'}"/></g>`).join(''):''}</svg>
  <u></u><output></output></div><div class="pzMarken"></div>
  <div class="pzAchse"><span>${date(new Date(from).toISOString().slice(0,10))}</span><span>${date(h)}</span></div></div>
- <details class="pzFilter"><summary>Filter</summary><div class="pzLinien">${['Zugesagt','Angebote','Banden (alte Partner)','Club-Potenzial'].map((name,i)=>[...totals,alt,club][i]?`<button type="button" class="pzSerie${i}" aria-pressed="true" data-linie="${i}">${name}<b>${eur([...totals,alt,club][i])}</b></button>`:'').join('')}</div>
+ <details class="pzFilter"><summary>Filter</summary><div class="pzLinien">${[d.ohneZusagen?'Verträge':'Zugesagt','Angebote','Banden (alte Partner)','Club-Potenzial'].map((name,i)=>[...totals,alt,club][i]?`<button type="button" class="pzSerie${i}" aria-pressed="true" data-linie="${i}">${name}<b>${eur([...totals,alt,club][i])}</b></button>`:'').join('')}</div>
  ${pool.length?`<details><summary>${pool.length} ${pool.length===1?"alter Partner":"alte Partner"} · ${club==null?'Clubpreis offen':'mit Club '+eur(totals[0]+club)}</summary><p>Vergleich ab 13.11.2026 für drei Jahre brutto. Entweder bisherige Bandenbeiträge oder je Firma ein Club-Paket ${club==null?'(Preis fehlt)':'zu '+eur(pool[0].netto)+' netto'} pro Saison mit 10 % Nachlass und 19 % USt. ${club==null?'Differenz offen. Bitte den Clubpreis prüfen.':alt==null?'Differenz offen, weil Altbeiträge fehlen.':'Differenz '+eur(club-alt)+'.'} Im Bandenplan zählen alle belegten Flächen derselben Firma zusammen. Ohne verknüpften Platz dient die frühere Beitragsliste als Vergleich. Keine Zusagen. Firmen mit Angebot sind aus dem Club-Modell herausgerechnet.</p>${pool.map(f=>'<p>'+pzE(f.name)+' · '+(f.alt==null?'Betrag offen':eur(f.alt))+' → '+(f.club==null?'Preis offen':eur(f.club))+'</p>').join('')}</details>`:''}
  <button type="button" data-standard>Standardansicht</button></details>
- <div class="pzLevel"><b>Stufe ${level}</b><progress aria-label="Fortschritt in dieser Stufe" max="${step}" value="${totals[0]%step}"></progress><span>${eur(goal)}</span></div>
+ ${d.ohneZusagen?'':`<div class="pzLevel"><b>Stufe ${level}</b><progress aria-label="Fortschritt in dieser Stufe" max="${step}" value="${totals[0]%step}"></progress><span>${eur(goal)}</span></div>`}
  <div class="pzFokus" aria-live="polite"></div><div class="pzTagListe"></div>
  <div class="pzSplit"><span>Vor Saisonstart <b>${eur(base[0])}</b></span><span>Seit Saisonstart <b>${eur(totals[0]-base[0])}</b></span></div>`:'<p>Keine passenden Belege im geladenen Zeitraum.</p>'}
  ${data.vorschau?`<p class="pzPrognose">Vorschau für drei Jahre · Premium zum Listenpreis mit 10 % Nachlass <b>${eur(totals[0]+data.vorschau)}</b> · ${eur((Math.floor((totals[0]+data.vorschau)/step)+1)*step-totals[0]-data.vorschau)} bis zur nächsten Stufe</p>`:''}
- <details><summary>Wie wird das berechnet?</summary><p>Die durchgezogene Linie zählt dokumentierte Zusagen und unterschriebene Verträge, auch mit späterem Beginn. Je Abschluss zählt das früheste belegte Zusage- oder Unterschriftsdatum, ersatzweise der Beginn. Der Vertragswert ersetzt die Zusage. Die gestrichelte zeigt separat noch gültige Angebote nach Erstellung, auch ohne Versandnachweis. Konkurrierende Angebote werden ohne eindeutige Auswahl nicht addiert. Bei Teilabschlüssen zählen nur die belegten Vertragswerte; ungeklärte Restbeträge bleiben mit Hinweis außerhalb der Summe. Frühere Vorgänge sind am Saisonstart gebündelt. Vertragsbrutto über die gesamte Laufzeit inklusive Einmalbeträgen. Bei Zusagen ohne Vertrag gilt der Jahresbetrag mit der Dauer des passenden Angebots und Umsatzsteuer. Bei hinterlegten Planwerten gelten die vereinbarte Laufzeit und der Nachlass. Offene Laufzeiten nur in der Vorschau. Ohne Spenden. Anzeige in vollen Euro. Nur Zusagen und Abschlüsse zählen für die 25.000-€-Schritte. Angebote derselben Firma für dieselbe zugesagte Stufe und Saison bleiben außen vor.</p></details>`;
+ <details><summary>Wie wird das berechnet?</summary><p>${d.ohneZusagen?'Hier zählen nur Verträge. Zusagen und Bandenvergleich fehlen.':'Die durchgezogene Linie zählt dokumentierte Zusagen und unterschriebene Verträge, auch mit späterem Beginn.'} Je Abschluss zählt das früheste belegte Zusage- oder Unterschriftsdatum, ersatzweise der Beginn. Der Vertragswert ersetzt die Zusage. Die gestrichelte zeigt separat noch gültige Angebote nach Erstellung, auch ohne Versandnachweis. Konkurrierende Angebote werden ohne eindeutige Auswahl nicht addiert. Bei Teilabschlüssen zählen nur die belegten Vertragswerte; ungeklärte Restbeträge bleiben mit Hinweis außerhalb der Summe. Frühere Vorgänge sind am Saisonstart gebündelt. Vertragsbrutto über die gesamte Laufzeit inklusive Einmalbeträgen. Bei Zusagen ohne Vertrag gilt der Jahresbetrag mit der Dauer des passenden Angebots und Umsatzsteuer. Bei hinterlegten Planwerten gelten die vereinbarte Laufzeit und der Nachlass. Offene Laufzeiten nur in der Vorschau. Ohne Spenden. Anzeige in vollen Euro. Nur Zusagen und Abschlüsse zählen für die 25.000-€-Schritte. Angebote derselben Firma für dieselbe zugesagte Stufe und Saison bleiben außen vor.</p></details>`;
  for(const hint of data.warnings){const line=document.createElement('small');line.textContent=hint;root.append(line)}
  if(!all.length&&!pool.length)return;
  const plot=root.querySelector('.pzPlot'),tip=plot.querySelector('output'),dot=plot.querySelector('u');
