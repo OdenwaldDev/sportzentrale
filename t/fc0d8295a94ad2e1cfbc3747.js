@@ -122,12 +122,12 @@ function ogListeZeigen(){
   const scroll=window.scrollY, chatAuf=document.getElementById('ogChatIn')===document.activeElement;
   const neuChat=(L.chat||[]).length;
   P.innerHTML=`<button type="button" class="og-zurueck" id="ogZur">${SVI('chev')} Alle Checklisten</button>
-    <div class="card og-hero"><div class="og-ht"><span class="og-em gross">${a[0]}</span><div><small>${ogE(L.art_titel||a[1])}</small><h2>${ogE(L.titel)}</h2>
+    <div class="og-hero" data-art="${ogE(L.art)}"><div class="og-ht"><span class="og-em gross">${a[0]}</span><div><small>${ogE(L.art_titel||a[1])}</small><h2>${ogE(L.titel)}</h2>
       <p>${ogE(ogTag(L.datum))}${L.zeit?' · '+ogE(L.zeit)+' Uhr':''}${L.ort?' · '+ogE(L.ort):''}</p></div>${ogRing(fertig,alle.length,true)}</div>
       <div class="og-hstat"><b>${fertig} von ${alle.length} erledigt</b>${fertig===alle.length&&alle.length?' 🎉':''}</div>
       <button type="button" class="og-verant" id="ogVer">${SVI('shield')} ${L.verantwortlich_name?'Verantwortlich: <b>'+ogE(L.verantwortlich_name)+'</b>':'<b>Verantwortlich festlegen</b>'}</button>
       ${/^heim[12]$/.test(L.art)&&OG.ue&&OG.ue.darf?`<button type="button" class="og-verant og-sotd" id="ogSotd">⭐ ${L.sotd?'Partner des Tages: <b>'+ogE(L.sotd)+'</b>':'Partner des Tages festlegen'}</button>`:''}</div>
-    <form class="og-add" id="ogAdd" autocomplete="off"><input id="ogAddIn" maxlength="160" placeholder="Was muss noch erledigt werden?" aria-label="Neue Aufgabe" enterkeyhint="done">
+    <form class="og-add" id="ogAdd" autocomplete="off"><input id="ogAddIn" maxlength="160" placeholder="Neue Aufgabe" aria-label="Neue Aufgabe" enterkeyhint="done">
       <button class="btn" type="submit" aria-label="Hinzufügen">${SVI('plus')}</button></form>
     <label class="og-merk"><input type="checkbox" id="ogMerk"${OG.merken?' checked':''}> Beim nächsten Mal automatisch wieder auf die Liste</label>
     <div class="og-filter" role="tablist"><button type="button" data-ogf="alle" class="${OG.filter!=='meine'?'on':''}">Alle Aufgaben</button><button type="button" data-ogf="meine" class="${OG.filter==='meine'?'on':''}">Nur meine</button></div>
@@ -282,7 +282,7 @@ async function ogVorlageEdit(art){
   const zeig=()=>{ const M=svModal(`<div class="og-form"><h2>${(OG_ART[art]||OG_ART.sonstiges)[0]} ${ogE(V.titel)}</h2><p class="note">Reihenfolge mit den Pfeilen, Text antippen zum Ändern. Zeiten gelten relativ zum Beginn.</p>
       ${OG_GRP.map(([g,t])=>`<h3 class="og-vh">${t}</h3>${P.map((p,i)=>p.g===g?`<div class="og-vp"><input data-ogvt="${i}" value="${ogE(p.t)}" maxlength="160"><small>${ogE(mt(p.m))}</small>
         <button type="button" data-ogvu="${i}" aria-label="nach oben">▲</button><button type="button" data-ogvx="${i}" aria-label="entfernen">✕</button></div>`:'').join('')}`).join('')}
-      <form class="og-add" id="ogVa"><input id="ogVai" maxlength="160" placeholder="Neuer Punkt"><button class="btn" type="submit">${SVI('plus')}</button></form>
+      <form class="og-add" id="ogVa"><input id="ogVai" maxlength="160" placeholder="Neuer Punkt" aria-label="Neuer Punkt"><button class="btn" type="submit" aria-label="Punkt hinzufügen">${SVI('plus')}</button></form>
       <div class="btnrow sbact"><button class="btn" type="button" id="ogVs">${SVI('check')} Vorlage speichern</button><button class="btn ghost" type="button" id="ogVz">Zurück</button></div></div>`);
     const lesen=()=>M.querySelectorAll('[data-ogvt]').forEach(i=>{ P[+i.dataset.ogvt].t=i.value; });
     M.querySelectorAll('[data-ogvu]').forEach(b=>b.onclick=()=>{ lesen(); const i=+b.dataset.ogvu; let j=i-1; while(j>=0&&P[j].g!==P[i].g)j--; if(j>=0){ const x=P[i]; P[i]=P[j]; P[j]=x; } zeig(); });
