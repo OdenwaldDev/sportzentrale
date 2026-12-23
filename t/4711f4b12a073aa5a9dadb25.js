@@ -1216,7 +1216,10 @@ function fiKarteSpieler(home, d){
   const beginn=d?.terminwahl?.[einweisung?'einweisung':'athletik']?.beginn;
   const letzter=(einweisung?'die Einweisung':'den Athletikkurs')+(beginn?' am '+new Date(beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'}):'');
   const aufforderung=fehlt===2?'Wähle deine Uhrzeit für die Einweisung und sag, ob du zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
-  const anzeige=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
+  const anzeige0=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
+  /* 502: Ohne Einweisung läuft der Zugang nach drei Erinnerungen aus. Die Frist kommt vom Server (fitinn_einweisung_frist). */
+  const frist=t&&t.status==='verein'&&FI.frist?new Date(FI.frist+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+  const anzeige=frist?anzeige0.replace('</div>','</div><p class="fi-achtung" role="alert"><b>Achtung:</b> Ohne Einweisung bis zum '+fiE(frist)+' wird deine Fit-Inn Mitgliedschaft widerrufen. Mach jetzt deinen Termin aus.</p>'):anzeige0;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
     const w=k.querySelector('[data-fi-termine]');if(w)w.onclick=async()=>{const aktuell=await fiLaden(true);if(aktuell?.terminwahl)fiUmfrage(aktuell);else fiStatus();};
     const a = k.querySelector('[data-fi-an]'); if(a) a.onclick = () => fiAnmelden();
@@ -1253,6 +1256,9 @@ async function fiKarten(neu){
     if(owner!==SVU?.id||d!==FI.d)return;
     FI.l=list;
   }
+  if(d.teilnahme&&d.teilnahme.status==='verein'){
+    if(FI.fristVon!==d){ FI.fristVon=d; try{const {data}=await fiSb().rpc('fitinn_einweisung_frist');FI.frist=data||null;}catch{FI.frist=null;} }
+  }else FI.frist=null;
   if(owner!==SVU?.id||d!==FI.d)return;
   fiKarteSpieler(home, d); fiKarteLeit(home, d);
   if(typeof hzOrdnen==='function')hzOrdnen();
