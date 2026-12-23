@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.699', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.702', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20030,6 +20030,8 @@ async function avUpdateFenster(id){
    ===================================================================== */
 const SV_PATCHES=[
   {id:'0.99.698',v:'0.99.698',datum:'2026-12-23',titel:'Partner',kurz:'Zwei getrennte Premium-Zusagen zählen mit ihrer vereinbarten Laufzeit.',punkte:[{r:'team',t:'Jeder Platz zählt einmal, auch wenn die Verträge nacheinander unterschrieben werden.'}]},
+  {id:'0.99.702',v:'0.99.702',datum:'2026-12-23',titel:'Trainer werden',kurz:'Für die geplante Trainerausbildung in Mörlenbach kannst du unverbindlich Interesse zeigen.',punkte:[{r:'team',t:'Basis-Lehrgang und Interesse an der C-Lizenz fragen wir getrennt ab.'}]},
+  {id:'0.99.701',v:'0.99.701',datum:'2026-12-23',titel:'696 Run Club',kurz:'Du siehst jetzt, ob die Anmeldung noch geschlossen ist oder dir die Freigabe für die Runde fehlt.',punkte:[{r:'team',t:'Die Winterrunde ist für Erwachsene im Kader der Ersten oder Zweiten. Nach Rundenende siehst du einen eigenen Hinweis.'}]},
   {id:'0.99.699',v:'0.99.699',datum:'2026-12-23',titel:'696 Run Club',kurz:'Unter Karten kannst du vor deinem Lauf einen Joker, Doppelpack oder Elfmeter aktivieren.',punkte:[{r:'team',t:'Mit der Vorlage verschenkst du ein Bronze-Pack. Mit dem Videobeweis ziehst du ein geöffnetes Pack einmal neu. Auch ein schlechteres Ergebnis zählt.'}]},
   {id:'0.99.697',v:'0.99.697',datum:'2026-12-23',titel:'Partner',kurz:'Du siehst sofort, wenn in der Übersicht Zusagen oder der Bandenvergleich fehlen.',punkte:[{r:'team',t:'Bei einer unterbrochenen Verbindung kannst du die Zahlen direkt neu laden.'}]},
   {id:'0.99.696',v:'0.99.696',datum:'2026-12-23',titel:'696 Run Club',kurz:'Im Verlauf siehst du den Foto-Button nur so lange, wie du das Bild abrufen kannst.',punkte:[{r:'team',t:'Erledigte Foto-Aufgaben zählen auch nach dem Löschen der Bilder weiter.'}]},
@@ -73655,9 +73657,14 @@ const P696Spiel = (() => {
     const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
     const sek=(t,inh)=>'<div class="p696sp p696sp-seite p696sp-anmeldung" data-spiel-anmeldung>'+kopf(esc(kick),t)+inh+'</div>';
     if(a.mitglied)return '';
-    if(!a.offen)return sek('Bald geht es los','<div class="p696sp-k"><p>Die Anmeldung öffnet bald. Dann siehst du sie hier.</p></div>');
-    if(!a.erwachsen)return sek('Die Spielrunde ist für Erwachsene','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
-    if(!a.darf)return sek('Diese Runde ist für die Erste und Zweite','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
+    // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
+    if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
+    if(a.darf===false && a.offen!==false)return sek('Kader fehlt','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
+    if(a.offen===false){
+      if(Date.parse(d.ende)<Date.now())return sek('Runde beendet','<div class="p696sp-k"><p>Die Anmeldung ist abgeschlossen.</p></div>');
+      return sek('Noch zu','<div class="p696sp-k"><p>Wenn die Anmeldung öffnet, kannst du hier mitmachen.</p></div>');
+    }
+    if(a.offen!==true||a.erwachsen!==true||a.darf!==true)return sek('Bitte neu laden','<div class="p696sp-k"><p>Bitte öffne die Runde später erneut.</p></div>');
     const box=(x,pflicht)=>'<label class="p696sp-haken'+(pflicht?' pflicht':'')+'"><input type="checkbox" name="'+esc(x.key)+'"'+(pflicht?' required':'')+'><span>'+esc(x.text)+(pflicht?'':' <em>freiwillig</em>')+'</span></label>';
     const n=Number(a.vorfreude_packs)||0;
     return sek('Bist du dabei?','<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
