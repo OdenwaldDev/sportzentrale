@@ -77,11 +77,10 @@ footer{display:grid;gap:4px;font-size:13px;line-height:1.45;color:var(--grau)}
 footer p{margin:0}
 footer a{color:var(--fg2)}
 @media (prefers-reduced-motion:reduce){.warten i{animation:none}.pruefen{transition:none}}
-/* Bildwart (0.99.498, 445, Edge Function bildwart): zweiter Tab „Bild“, unsichtbar, bis private.bildwart_cfg.tab_an an ist.
-   Das Plakat bleibt im Gerät; zur KI geht nur eine verkleinerte Kopie zum Auslesen. Masken, Füllen, Wappen, Logos und Schrift macht die Seite
-   (bildwerk.mjs, beim Build unten eingesetzt). Gespeichert wird nichts. Gleiche Farben wie oben (Anthrazit). */
-@font-face{font-family:BWAnton;src:url('fonts/anton.woff2') format('woff2');font-display:block}
-@font-face{font-family:BWBarlowC;src:url('fonts/barlowc-700.woff2') format('woff2');font-weight:700;font-display:block}
+/* Bildwart (0.99.498, 445, Edge Function bildwart; seit 0.99.700 Bildregeln 1.3, 496): zweiter Tab „Bild“, unsichtbar, bis private.bildwart_cfg.tab_an an ist.
+   Das Plakat bleibt im Gerät; zur KI gehen eine verkleinerte Kopie zum Auslesen und Ausschnitte der geänderten Stellen zum Prüfen.
+   Geändert werden nur grobe Fehler (Wappen, nachgezeichnete Partnerlogos, Logos auf ruhiger Fläche), sonst Hinweise, Prompt und Originaldateien.
+   Masken, Prüfungen, Füllen und Einsetzen macht die Seite (bildwerk.mjs, beim Build unten eingesetzt). Gespeichert wird nichts. Farben wie oben (Anthrazit). */
 .tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--flaeche);border:1px solid var(--linie)}
 .tabs button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--fg2);font:650 16px/1 InterV,system-ui,sans-serif;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--flaeche2);color:var(--fg);box-shadow:inset 0 -2px 0 var(--salbei)}
@@ -92,17 +91,26 @@ footer a{color:var(--fg2)}
 .hoch b{font:650 18px/1.2 InterV,system-ui,sans-serif;color:var(--fg)}.hoch span{font-size:14px;color:var(--fg2)}
 .hoch input{position:absolute;width:1px;height:1px;opacity:0}
 .vergleich{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vergleich.eins{grid-template-columns:1fr}
 @media(max-width:520px){.vergleich{grid-template-columns:1fr}}
-.vergleich figure{margin:0;display:grid;gap:6px}
+.vergleich figure{margin:0;display:grid;gap:6px;min-width:0}
 .vergleich figcaption{font:750 11px/1.35 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--salbei)}
-.vergleich canvas,.vergleich img{display:block;width:100%;height:auto;border-radius:12px;background:var(--flaeche2)}
-.wege{display:flex;flex-wrap:wrap;gap:8px}
-.wege button{min-height:44px;padding:0 14px;border:1px solid var(--linie);border-radius:12px;background:var(--flaeche2);color:var(--fg);font:600 15px/1 InterV,system-ui,sans-serif;cursor:pointer}
-.wege button[aria-pressed="true"]{border-color:var(--salbei);box-shadow:inset 0 0 0 1px var(--salbei)}
+.vergleich canvas{display:block;width:100%;height:auto;border-radius:12px;background:var(--flaeche2)}
 .laden{display:flex;flex-wrap:wrap;gap:10px}
 .laden .kopieren{flex:1;min-width:150px}
 .grund{margin:0;font-size:15px;color:var(--fg2)}
 .bw-hinweis{margin:0;padding:10px 12px;border-left:3px solid var(--org);background:var(--flaeche);border-radius:0 12px 12px 0;font-size:15px;line-height:1.45;color:var(--fg)}
+.bw-block{display:grid;gap:8px;padding:14px;border:1px solid var(--linie);border-radius:16px;background:var(--flaeche)}
+.bw-block h3{margin:0;font:750 11px/1.35 InterV,system-ui,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--salbei)}
+.bw-block p{margin:0;font-size:15px;color:var(--fg2)}
+.bw-block textarea{min-height:180px;font-size:14px;line-height:1.5;background:var(--flaeche2)}
+.bw-dateien{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.bw-dateien a{display:flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--linie);border-radius:12px;background:var(--flaeche2);color:var(--fg);font:600 15px/1.25 InterV,system-ui,sans-serif;text-decoration:none}
+.bw-dateien a:focus-visible,.bw-block .schriften a:focus-visible{outline:2px solid var(--salbei)}
+.bw-block .schriften a{color:var(--salbei)}
+.nochmal{margin:0;font-size:15px;color:var(--fg)}
+/* Ein Hauptknopf je Ansicht (Designgehirn): „Als Bild laden“ in Salbei, PDF und Prompt zweitrangig */
+.kopieren.zweit{background:var(--flaeche2);color:var(--fg);border:1px solid var(--linie);box-shadow:none}
 </style>
 </head>
 <body>
@@ -151,21 +159,33 @@ footer a{color:var(--fg2)}
       <span>PNG oder JPG, höchstens <span id="maxmb">10</span> MB</span>
     </label>
     <p class="bw-hinweis" id="kinderhinweis">Bitte keine Plakate mit echten Fotos von Kindern hochladen.</p>
-    <div class="warten" id="bWarten" role="status" hidden><i></i><span>Der Bildwart sieht sich dein Plakat an …</span></div>
+    <div class="warten" id="bWarten" role="status" hidden><i></i><span id="bWartenText">Der Bildwart sieht sich dein Plakat an …</span></div>
     <div class="meldung" id="bMeldung" role="alert" hidden></div>
     <section class="ergebnis" id="bErgebnis" aria-live="polite" hidden>
       <h2 id="bTitel">Dein besseres Plakat</h2>
-      <p class="grund" id="bGrund" hidden></p>
-      <div class="vergleich">
+      <p class="grund" id="bZeile" hidden></p>
+      <div class="vergleich" id="bVergleich">
         <figure><figcaption>Vorher</figcaption><canvas id="bVorher"></canvas></figure>
-        <figure><figcaption>Nachher</figcaption><canvas id="bNachher"></canvas></figure>
+        <figure id="bNachherFig"><figcaption>Nachher</figcaption><canvas id="bNachher"></canvas></figure>
       </div>
-      <div class="wege" id="bWege"></div>
+      <div class="laden" id="bLaden"><button type="button" class="kopieren" id="bPng">Als Bild laden</button><button type="button" class="kopieren zweit" id="bPdf">Als PDF laden</button></div>
+      <button type="button" class="klein-knopf" id="bBehalten" aria-pressed="false">Original behalten</button>
       <div class="pruef" id="bPruef" hidden><h3>Zum Nachsehen</h3><div id="bPruefListe"></div></div>
-      <div class="laden"><button type="button" class="kopieren" id="bPng">Als Bild laden</button><button type="button" class="kopieren" id="bPdf">Als PDF laden</button></div>
+      <div class="bw-block" id="bPrompt" hidden>
+        <h3>Für dein KI-Werkzeug</h3>
+        <p>Kopier den Text und häng dein Plakat an.</p>
+        <textarea id="bPromptText" readonly aria-label="Prompt für dein KI-Werkzeug"></textarea>
+        <button type="button" class="kopieren zweit" id="bPromptKopie">Prompt kopieren</button>
+      </div>
+      <div class="bw-block" id="bDateien">
+        <h3>Originaldateien</h3>
+        <ul class="bw-dateien" id="bDateiListe"></ul>
+        <p class="schriften" id="bSchriften">Vereinsschriften: <a href="https://fonts.google.com/specimen/Anton" target="_blank" rel="noopener">Anton</a>, <a href="https://fonts.google.com/specimen/Barlow" target="_blank" rel="noopener">Barlow</a> und <a href="https://fonts.google.com/specimen/Barlow+Condensed" target="_blank" rel="noopener">Barlow Condensed</a>, frei über Google Fonts.</p>
+      </div>
+      <p class="nochmal" id="bNochmal">Danach gern noch mal hier hochladen, wir prüfen es.</p>
       <button type="button" class="klein-knopf" id="bNeu">Neues Plakat</button>
     </section>
-    <footer class="bw-fuss"><p>Die App speichert dein Plakat nicht. Zum Auslesen geht eine verkleinerte Kopie an den KI-Dienst, er löscht sie nach spätestens 30 Tagen.</p></footer>
+    <footer class="bw-fuss"><p>Die App speichert dein Plakat nicht. Zum Auslesen geht eine verkleinerte Kopie an den KI-Dienst, zum Prüfen kleine Ausschnitte der geänderten Stellen. Er löscht sie nach spätestens 30 Tagen.</p></footer>
   </div>
 </main>
 <script>
@@ -379,7 +399,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.703'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.704'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -460,15 +480,18 @@ function zusammensetzen(roh, stellen, dank, an) {
 })();
 </script>
 <script>
-// Bildwart (0.99.498): zweiter Tab, nur sichtbar, wenn der Server ihn freigibt. Das Plakat bleibt im Gerät, zur KI geht nur eine verkleinerte Kopie.
+// Bildwart (0.99.498, seit 0.99.700 Bildregeln 1.3): zweiter Tab, nur sichtbar, wenn der Server ihn freigibt. Das Plakat bleibt im Gerät; zur KI gehen
+// eine verkleinerte Kopie zum Auslesen und kleine Ausschnitte der geänderten Stellen zum Prüfen.
 (function () {
   'use strict';
   var C = {"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo"};
-  // SV/BSC Sportzentrale · Bildwerk des Bildwarts (Beta 0.99.498). Ohne Netz und ohne KI, eine Quelle für Seite und Funktion:
-// Die Funktion nimmt daraus die Liste der Partnerlogos und das Ordnen der KI-Antwort, die Seite (textwart.html, beim Build ohne „export“
-// eingesetzt) zusätzlich Plan, Masken, Füllen, Farben und Satz. Bilder sind Felder mit RGBA-Werten (wie ImageData), damit Node sie testen kann.
-// Harte Grenzen aus den Bildregeln: Schrift und Logos malt nie eine KI; entfernt wird nur die Form eines alten Logos, nie ein Rechteck;
-// was unsicher ist, bleibt unverändert und wird gemeldet; Datum, Wochentag und Ort werden nur geprüft.
+  // SV/BSC Sportzentrale · Bildwerk des Bildwarts (Beta 0.99.700, Bildregeln 1.3). Ohne Netz und ohne KI, eine Quelle für Seite und Funktion:
+// Die Funktion nimmt daraus die Partnerliste und das Ordnen der KI-Antwort, die Seite (textwart.html, beim Build ohne „export“ eingesetzt)
+// zusätzlich Plan, Masken, Prüfungen, Füllen, Einsetzen, Hinweise und Prompt. Bilder sind Felder mit RGBA-Werten (wie ImageData), damit Node sie testet.
+// Lukas, 22.12.2026: „Der Bildwart wird darum kleiner und sicher: Er ändert nur grobe Fehler, und nur wenn es sauber geht. Für alles andere gibt er
+// Hinweise und einen Prompt.“ Geändert werden nur: unser Wappen (Original, gleiche Stelle, Breite wie das alte), nachgezeichnete Partnerlogos (Original
+// in Originalfarben, gleiche Stelle und Größe), Marken- und erfundene Logos auf ruhiger einfarbiger Fläche (entfernt). Nie Schrift neu setzen, nie
+// Text ändern, nie ein Rechteck entfernen, nie Bild- oder Verlaufsflächen füllen. Jede Stelle wird geprüft; was nicht besteht, bleibt unverändert.
 
 // Partnerlogos in Originalfarben aus kit/logos/ (nie die weißen Fassungen). Schlüssel = Dateiname ohne .png. Varianten (Ärmel, Bande) fehlen bewusst.
 const PARTNER = {
@@ -482,12 +505,18 @@ const PARTNER = {
   'taufertshoefer': 'Taufertshöfer', 'uhl-formteile': 'Uhl Formteile', 'volksbank-kurpfalz': 'Volksbank Kurpfalz', 'volksbank-weschnitztal': 'Volksbank Weschnitztal',
   'weber-pv': 'Weber PV', 'wolff-kunststoffe': 'Wolff Kunststoffe'
 };
-// Schriftfarben im CI (Bildregeln 5): Weiß, Navy, Sportblau, Orange; auf Orange immer Navy
-const BW_CI = { weiss: [255, 255, 255], navy: [4, 17, 39], blau: [47, 139, 239], orange: [255, 135, 49] };
-const WEGE = ['fremd', 'korrigieren', 'aufraeumen'];
+// Downloads (Bildregeln 7): Doppelwappen als PNG mit transparentem Grund und als PDF (Vektor), Partnerlogos aus kit/logos/ in Originalfarben
+const WAPPEN = { png: 'kit/wappen-original.png', pdf: 'kit/wappen-original.pdf' };
+const SCHRIFTEN = [['Anton', 'https://fonts.google.com/specimen/Anton'], ['Barlow', 'https://fonts.google.com/specimen/Barlow'],
+  ['Barlow Condensed', 'https://fonts.google.com/specimen/Barlow+Condensed']];
+const NOCHMAL = 'Danach gern noch mal hier hochladen, wir prüfen es.';
+// Grenzen der Prüfungen: Größe des neuen Wappens zum alten, ruhige Fläche (Anteil gleicher Pixel am Rand, Abstand zur Randfarbe),
+// einfarbig (Streuung am Rand, darunter Füllen mit der mittleren Farbe, darüber aus der Umgebung), Vergrößerung eines Partnerlogos
+const GRENZE = { groesse: 0.1, ruhigAnteil: 0.9, ruhigAbstand: 36, einfarbig: 4, logoVergroessern: 1.25 };
 
 const ganz = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v) || 0)));
 const kurz = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const ohneStrich = (s) => String(s).replace(/\s*[–—]\s*/g, ', ');
 // Kasten in Tausendsteln des Bildes: [x, y, breite, höhe]; zu klein oder kaputt heißt weg
 function kasten(b) {
   if (!Array.isArray(b) || b.length !== 4) return null;
@@ -496,69 +525,88 @@ function kasten(b) {
 }
 // Hinweise: höchstens drei, jeder beginnt mit „Bitte prüfen:“ oder „Fehlt vielleicht:“, ohne Gedankenstriche, „Partner“ statt „Sponsor“
 function hinweisForm(s) {
-  let t = kurz(s, 220).replace(/\s*[–—]\s*/g, ', ').replace(/Sponsor(en|in|innen)?/g, (m, e) => 'Partner' + (e === 'en' ? '' : e || ''));
+  let t = ohneStrich(kurz(s, 220)).replace(/Sponsor(en|in|innen)?/g, (m, e) => 'Partner' + (e === 'en' ? '' : e || ''));
   if (!t) return '';
   if (!/^(Bitte prüfen|Fehlt vielleicht):/.test(t)) t = 'Bitte prüfen: ' + t.charAt(0).toLowerCase() + t.slice(1);
   return t;
 }
+// Reihenfolge nach Gewicht (Bildregeln 5): zuerst Angaben, dann Wappen und Logos, dann Gestaltung; die Listen kommen schon so sortiert
 function hinweiseMischen(...listen) {
   const out = [];
   for (const l of listen) for (const h of (Array.isArray(l) ? l : [])) { const t = hinweisForm(h); if (t && !out.includes(t) && out.length < 3) out.push(t); }
   return out;
 }
 
-// Antwort der KI ordnen: nur bekannte Felder, Kästen geprüft, Partner nur aus der Liste, Weg aus dem Absender
+// Antwort der KI ordnen: nur bekannte Felder, Kästen geprüft, Partner nur aus der Liste. Die KI liest nur aus, sie entscheidet nichts.
 function ordnen(I) {
   const A = I && typeof I === 'object' ? I : {};
   const absender = A.absender === 'fremd' ? 'fremd' : 'eigen';
-  const vorschlag = A.weg === 'aufraeumen' ? 'aufraeumen' : 'korrigieren';
-  const wappen = (Array.isArray(A.wappen) ? A.wappen : []).map((w) => ({ box: kasten(w && w.box), sicher: !!(w && w.sicher), passt: !!(w && w.passt), falsch: !!(w && w.falsch) }))
-    .filter((w) => w.box).slice(0, 4);
+  const wappen = (Array.isArray(A.wappen) ? A.wappen : []).map((w) => ({ box: kasten(w && w.box), sicher: !!(w && w.sicher), passt: !!(w && w.passt),
+    falsch: !!(w && w.falsch), original: !!(w && w.original) })).filter((w) => w.box).slice(0, 4);
   const logos = (Array.isArray(A.logos) ? A.logos : []).map((l) => {
     const art = ['partner', 'marke', 'erfunden'].includes(l && l.art) ? l.art : 'marke';
     const p = l && typeof l.partner === 'string' && Object.prototype.hasOwnProperty.call(PARTNER, l.partner) ? l.partner : '';
-    return { art, partner: art === 'partner' ? p : '', name: kurz(l && l.name, 60), box: kasten(l && l.box), sicher: !!(l && l.sicher), original: !!(l && l.original) };
+    return { art, partner: art === 'partner' ? p : '', name: kurz(l && l.name, 60), box: kasten(l && l.box), sicher: !!(l && l.sicher),
+      original: !!(l && l.original), flaeche: l && l.flaeche === 'ruhig' ? 'ruhig' : 'bild', text_drin: !!(l && l.text_drin) };
   }).filter((l) => l.box).slice(0, 12);
-  const zeilen = (Array.isArray(A.zeilen) ? A.zeilen : []).map((z) => ({
-    text: kurz(z && z.text, 200), box: kasten(z && z.box), gross: !!(z && z.gross), effekt: !!(z && z.effekt), im_logo: !!(z && z.im_logo),
-    farbe: ['weiss', 'navy', 'blau', 'orange'].includes(z && z.farbe) ? z.farbe : 'weiss',
-    ausrichtung: ['links', 'mitte', 'rechts'].includes(z && z.ausrichtung) ? z.ausrichtung : 'links'
-  })).filter((z) => z.box && z.text).slice(0, 24);
-  return { absender, weg: absender === 'fremd' ? 'fremd' : vorschlag, grund: kurz(A.grund, 160), wappen, logos, zeilen, hinweise: hinweiseMischen(A.hinweise) };
+  const zeilen = (Array.isArray(A.zeilen) ? A.zeilen : []).map((z) => ({ text: kurz(z && z.text, 200), box: kasten(z && z.box),
+    gross: !!(z && z.gross), effekt: !!(z && z.effekt), im_logo: !!(z && z.im_logo) })).filter((z) => z.box && z.text).slice(0, 30);
+  return { absender, wappen, logos, zeilen, schrift_abseits: !!A.schrift_abseits, hinweise: hinweiseMischen(A.hinweise) };
 }
 
-// ---------- Plan: was auf welchem Weg passiert. info = { logos: {schluessel: [breite, hoehe]}, w, h } (Pixel des Plakats) ----------
-const ueber = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
-function planen(an, weg, info) {
-  const W = info && info.w || 1000, H = info && info.h || 1000, schritte = [], hw = [];
-  const auf = weg === 'aufraeumen', fremd = weg === 'fremd';
-  const zeilenNeu = auf ? an.zeilen.filter((z) => !z.im_logo) : [];
-  // Überdeckt ein Kasten fremden Text, der stehen bleibt, wird nichts ersetzt (Text darf nie abgeschnitten werden)
-  const stoert = (box) => an.zeilen.some((z) => !z.im_logo && !zeilenNeu.includes(z) && ueber(box, z.box) && !(z.box[0] >= box[0] && z.box[1] >= box[1] && z.box[0] + z.box[2] <= box[0] + box[2] && z.box[1] + z.box[3] <= box[1] + box[3]));
+// ---------- Plan: welche Stellen geändert werden dürfen, und was nur als Hinweis kommt ----------
+// info = { w, h, quelle: [breite, hoehe] der Datei, logos: { schluessel: [breite, hoehe] } }
+const markenName = (l) => l.name ? ' (' + l.name + ')' : '';
+const FEHLT = {
+  wappen: 'Bitte prüfen: Unser Wappen ist nicht das Original und ließ sich nicht sauber ersetzen.',
+  wappenFalsch: 'Bitte prüfen: Unser Wappen ist falsch gezeichnet und ließ sich nicht sauber ersetzen.',
+  partner: (n) => 'Bitte prüfen: Das Logo von ' + n + ' ist nachgezeichnet und ließ sich nicht sauber ersetzen.',
+  marke: (l) => 'Bitte prüfen: Das Markenlogo' + markenName(l) + ' gehört nicht aufs Plakat. Der Name als Text ist erlaubt.',
+  erfunden: 'Bitte prüfen: Das Logo ist erfunden. Ein Cup-Logo bitte nur offiziell gestaltet nehmen.',
+  erfundenText: 'Bitte prüfen: Das erfundene Logo enthält Text des Plakats und blieb darum stehen. Ein Cup-Logo bitte nur offiziell gestaltet nehmen.',
+  fremd: 'Bitte prüfen: Unser Wappen ist jetzt das Original. Schick dem Absender bitte die Originaldatei.',
+  effekt: 'Bitte prüfen: Die Schrift hat Effekte wie Glanz, 3D oder Schatten. Ohne passt sie besser zu uns.',
+  abseits: 'Bitte prüfen: Die Schrift weicht stark von unseren Vereinsschriften ab.',
+  klein: 'Bitte prüfen: Das Bild ist für den Druck zu klein.'
+};
+// Liegt Kasten a zu mindestens 80 % in Kasten b?
+const drin = (a, b) => { const x = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])), y = Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return x * y >= 0.8 * a[2] * a[3]; };
+function planen(an, info) {
+  const W = info && info.w || 1000, H = info && info.h || 1000, schritte = [], logo = [], gest = [], offen = [];
   for (const w of an.wappen) {
-    if (!w.sicher || !w.passt) { hw.push(w.falsch ? 'Bitte prüfen: Das Wappen ist falsch und ließ sich nicht sauber ersetzen.' : 'Bitte prüfen: Das Wappen ließ sich nicht sicher erkennen oder sauber ersetzen und blieb unverändert.'); continue; }
-    if (stoert(w.box)) { hw.push('Bitte prüfen: Am Wappen steht Text, darum blieb es unverändert.'); continue; }
-    schritte.push({ art: 'wappen', box: w.box });
-    if (fremd) hw.push('Bitte prüfen: Unser Wappen wurde durch das Original ersetzt. Schick dem Absender bitte die Originaldatei.');
+    if (w.original) continue;
+    if (!w.sicher || !w.passt) { logo.push(w.falsch ? FEHLT.wappenFalsch : FEHLT.wappen); offen.push({ art: 'wappen' }); continue; }
+    schritte.push({ art: 'wappen', box: w.box, falsch: w.falsch });
   }
-  if (!fremd) for (const l of an.logos) {
-    if (l.art === 'partner') {
-      if (l.original) continue;                                   // Originallogo bleibt an seinem Platz
-      if (!l.sicher) { hw.push('Bitte prüfen: Ein Logo ließ sich nicht sicher erkennen und blieb unverändert.'); continue; }
-      const g = l.partner && info && info.logos && info.logos[l.partner];
-      const zielB = l.box[2] / 1000 * W, zielH = l.box[3] / 1000 * H, f = g ? Math.min(zielB / g[0], zielH / g[1]) : 0;
-      if (!g) { hw.push('Bitte prüfen: Für ' + (l.name || 'ein Partnerlogo') + ' liegt kein Originallogo vor, die Stelle blieb unverändert.'); continue; }
-      if (f > 1.25) { hw.push('Bitte prüfen: Das Logo von ' + PARTNER[l.partner] + ' liegt nur klein vor und wurde nicht ersetzt.'); continue; }
-      if (stoert(l.box)) { hw.push('Bitte prüfen: Am Logo von ' + PARTNER[l.partner] + ' steht Text, darum blieb es unverändert.'); continue; }
-      schritte.push({ art: 'logo', box: l.box, partner: l.partner });
-    } else if (auf && l.sicher && !stoert(l.box)) {
-      schritte.push({ art: 'weg', box: l.box });
-    } else {
-      hw.push(l.art === 'erfunden' ? 'Bitte prüfen: Im Plakat steht ein erfundenes Logo.' : 'Bitte prüfen: Im Plakat steht ein Markenlogo' + (l.name ? ' (' + l.name + ')' : '') + '.');
+  if (an.absender !== 'fremd') {
+    const bleibt = an.logos.filter((l) => l.art === 'erfunden' && (l.text_drin || !l.sicher || l.flaeche !== 'ruhig'));
+    for (const l of an.logos) {
+      if (l.art === 'partner' && bleibt.some((e) => drin(l.box, e.box))) continue;
+      if (l.art === 'partner') {
+        if (l.original || !l.partner) continue;   // Original bleibt; ohne Schlüssel ist es keiner unserer Partner (keine Datei, kein Hinweis)
+        const g = info && info.logos && info.logos[l.partner], f = g ? Math.min(l.box[2] / 1000 * W / g[0], l.box[3] / 1000 * H / g[1]) : 0;
+        if (!l.sicher || !g || f > GRENZE.logoVergroessern) { logo.push(FEHLT.partner(PARTNER[l.partner])); offen.push({ art: 'partner', name: PARTNER[l.partner] }); continue; }
+        schritte.push({ art: 'logo', box: l.box, partner: l.partner });
+      } else if (l.art === 'erfunden' && l.text_drin) { logo.push(FEHLT.erfundenText); offen.push({ art: 'erfunden', text: true });
+      } else if (!l.sicher || l.flaeche !== 'ruhig') { logo.push(l.art === 'erfunden' ? FEHLT.erfunden : FEHLT.marke(l)); offen.push({ art: l.art, name: l.name });
+      } else schritte.push({ art: 'weg', box: l.box, logo: l });
     }
+    if (an.zeilen.some((z) => z.effekt && !z.im_logo)) { gest.push(FEHLT.effekt); offen.push({ art: 'effekt' }); }
+    if (an.schrift_abseits) { gest.push(FEHLT.abseits); offen.push({ art: 'abseits' }); }
   }
-  for (const z of zeilenNeu) schritte.push({ art: 'text', box: z.box, zeile: z });
-  return { schritte, hinweise: hw };
+  if (info && info.quelle && Math.max(info.quelle[0], info.quelle[1]) < 1200) gest.push(FEHLT.klein);
+  return { schritte, logo, gestaltung: gest, offen };
+}
+// Hinweis, wenn eine geplante Stelle eine Prüfung nicht besteht (sie bleibt dann unverändert)
+function fehlHinweis(s) {
+  if (s.art === 'wappen') return s.falsch ? FEHLT.wappenFalsch : FEHLT.wappen;
+  if (s.art === 'logo') return FEHLT.partner(PARTNER[s.partner] || 'einem Partner');
+  return s.logo && s.logo.art === 'erfunden' ? FEHLT.erfunden : FEHLT.marke(s.logo || {});
+}
+function offenVon(s) {
+  if (s.art === 'wappen') return { art: 'wappen' };
+  if (s.art === 'logo') return { art: 'partner', name: PARTNER[s.partner] };
+  return { art: s.logo && s.logo.art === 'erfunden' ? 'erfunden' : 'marke', name: s.logo && s.logo.name };
 }
 
 // ---------- Pixel ----------
@@ -567,14 +615,14 @@ function boxPx(b, w, h, rand = 0) {
   const x1 = Math.min(w, Math.ceil((b[0] + b[2]) / 1000 * w) + rand), y1 = Math.min(h, Math.ceil((b[1] + b[3]) / 1000 * h) + rand);
   return [x0, y0, x1 - x0, y1 - y0];
 }
-// Füllen nach Maske (Push-Pull): unbekannte Pixel aus einer Pyramide der bekannten, danach geglättet. Ändert px nur in der Maske.
+const ueber = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+// Füllen aus der Umgebung (Push-Pull): unbekannte Pixel aus einer Pyramide der bekannten, danach geglättet. Ändert px nur in der Maske.
 function fuellen(px, w, h, maske) {
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (maske[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return px;
   const R = 24; x0 = Math.max(0, x0 - R); y0 = Math.max(0, y0 - R); x1 = Math.min(w - 1, x1 + R); y1 = Math.min(h - 1, y1 + R);
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-  // Ebene 0: Farbsummen und Gewicht (1 = bekannt)
   let lv = { w: bw, h: bh, c: new Float32Array(bw * bh * 3), g: new Float32Array(bw * bh) };
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
     const i = y * bw + x, j = (y + y0) * w + x + x0; if (maske[j]) continue;
@@ -588,7 +636,6 @@ function fuellen(px, w, h, maske) {
     for (let k = 0; k < nw * nh; k++) if (n.g[k]) { n.c[k * 3] /= n.g[k]; n.c[k * 3 + 1] /= n.g[k]; n.c[k * 3 + 2] /= n.g[k]; n.g[k] = Math.min(1, n.g[k]); }
     pyr.push(n); lv = n;
   }
-  // Von grob nach fein: Lücken aus der gröberen Ebene, bilinear
   for (let e = pyr.length - 2; e >= 0; e--) {
     const f = pyr[e], g = pyr[e + 1];
     for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = y * f.w + x; if (f.g[i] >= 1) continue;
@@ -598,13 +645,17 @@ function fuellen(px, w, h, maske) {
         f.c[i * 3 + c] = a ? f.c[i * 3 + c] * a + v * (1 - a) : v; }
       f.g[i] = 1; }
   }
-  // Glätten nur in der Maske, damit keine Kästchen bleiben
   const c = pyr[0].c, m = new Uint8Array(bw * bh);
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) m[y * bw + x] = maske[(y + y0) * w + x + x0] ? 1 : 0;
   for (let it = 0; it < 24; it++) for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) { const i = y * bw + x; if (!m[i]) continue;
     for (let k = 0; k < 3; k++) c[i * 3 + k] = (c[(i - 1) * 3 + k] + c[(i + 1) * 3 + k] + c[(i - bw) * 3 + k] + c[(i + bw) * 3 + k]) / 4; }
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = y * bw + x; if (!m[i]) continue; const j = ((y + y0) * w + x + x0) * 4;
     px[j] = Math.round(c[i * 3]); px[j + 1] = Math.round(c[i * 3 + 1]); px[j + 2] = Math.round(c[i * 3 + 2]); px[j + 3] = 255; }
+  return px;
+}
+// Einfarbige Fläche: mit der mittleren Farbe des Randes füllen
+function fuellenFarbe(px, w, h, maske, farbe) {
+  for (let i = 0; i < w * h; i++) if (maske[i]) { px[i * 4] = farbe[0]; px[i * 4 + 1] = farbe[1]; px[i * 4 + 2] = farbe[2]; px[i * 4 + 3] = 255; }
   return px;
 }
 function dehnen(m, w, h, d) {
@@ -615,50 +666,255 @@ function dehnen(m, w, h, d) {
     a = b; }
   return a;
 }
-// Form-Maske: Hintergrund im Kasten aus dem Rand schätzen (Füllen), markiert wird, was deutlich davon abweicht, etwas gedehnt.
-// Kein Rechteck: Pixel, die wie der Hintergrund aussehen, bleiben unberührt. Gibt null zurück, wenn der Kasten nicht frei steht (fast alles weicht ab).
+// Form-Maske: Hintergrund im Kasten aus dem Rand schätzen, markiert wird, was deutlich davon abweicht, etwas gedehnt. Nie ein Rechteck:
+// Pixel, die wie der Hintergrund aussehen, bleiben unberührt. null heißt: der Kasten steht nicht frei (fast alles weicht ab) oder ist leer.
 function maskeForm(px, w, h, box, opt = {}) {
-  const [x, y, bw, bh] = boxPx(box, w, h, opt.rand == null ? 3 : opt.rand), schwelle = opt.schwelle || 46;
+  const [x, y, bw, bh] = opt.pixel ? box : boxPx(box, w, h, opt.rand == null ? 3 : opt.rand), schwelle = opt.schwelle || 46;
+  // Grund schätzen: ist der Rand des Kastens fast einfarbig, gilt seine mittlere Farbe (Text am Rand stört dann nicht), sonst aus dem Rand gefüllt
   const schaetz = new Uint8ClampedArray(px), innen = new Uint8Array(w * h);
   for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) innen[j * w + i] = 1;
-  fuellen(schaetz, w, h, innen);
+  const rf = randFarbe(px, w, h, innen, [x, y, bw, bh], 0.75);
+  if (rf.ruhig) fuellenFarbe(schaetz, w, h, innen, rf.farbe); else fuellen(schaetz, w, h, innen);
   let m = new Uint8Array(w * h), n = 0;
   for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) { const k = (j * w + i) * 4;
     const d = Math.abs(px[k] - schaetz[k]) + Math.abs(px[k + 1] - schaetz[k + 1]) + Math.abs(px[k + 2] - schaetz[k + 2]);
     if (d > schwelle) { m[j * w + i] = 1; n++; } }
-  if (!n || n > 0.9 * bw * bh) return null;
+  if (!n || n > (opt.voll || 0.9) * bw * bh) return null;
   m = dehnen(m, w, h, opt.dehnen == null ? 2 : opt.dehnen);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (m[j * w + i] && (i < x || i >= x + bw || j < y || j >= y + bh)) m[j * w + i] = 0;
   return m;
 }
-// Mittlere Farbe unter einer Maske (für die Schriftfarbe auf Orange)
-function farbeUnter(px, w, h, box) {
-  const [x, y, bw, bh] = boxPx(box, w, h); let r = 0, g = 0, b = 0, n = 0;
-  for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) { const k = (j * w + i) * 4; r += px[k]; g += px[k + 1]; b += px[k + 2]; n++; }
-  return n ? [r / n, g / n, b / n] : [0, 0, 0];
+// Kreis-Maske für das Wappen (Rückfall, wenn die Form nicht frei steht): breiter Kasten heißt zwei Scheiben nebeneinander, sonst eine Ellipse
+function maskeKreis(w, h, box, d = 2) {
+  const [x, y, bw, bh] = boxPx(box, w, h), m = new Uint8Array(w * h), r = bh / 2, zwei = bw >= 1.5 * bh;
+  const mitten = zwei ? [[x + r, y + r], [x + bw - r, y + r]] : [[x + bw / 2, y + bh / 2]];
+  for (let j = y; j < y + bh; j++) for (let i = x; i < x + bw; i++) {
+    const px0 = i + 0.5, py0 = j + 0.5;
+    if (zwei ? mitten.some(([cx, cy]) => (px0 - cx) ** 2 + (py0 - cy) ** 2 <= r * r) : ((px0 - mitten[0][0]) / (bw / 2)) ** 2 + ((py0 - mitten[0][1]) / r) ** 2 <= 1) m[j * w + i] = 1;
+  }
+  return dehnen(m, w, h, d);
 }
-function istOrange(c) { return c[0] > 200 && c[1] > 90 && c[1] < 190 && c[2] < 110; }
-// Schriftfarbe im CI: Weiß, Navy, Sportblau, Orange; auf orangem Grund Navy; Blau oder Navy auf dunklem Grund wird Weiß
-function schriftFarbe(farbe, grund) {
-  const hell = 0.299 * grund[0] + 0.587 * grund[1] + 0.114 * grund[2];
-  if (istOrange(grund)) return BW_CI.navy;
-  if (farbe === 'navy') return hell < 90 ? BW_CI.weiss : BW_CI.navy;
-  if (farbe === 'orange') return hell > 170 ? BW_CI.navy : BW_CI.orange;
-  if (farbe === 'blau') return hell < 60 ? BW_CI.weiss : BW_CI.blau;
-  return hell > 200 ? BW_CI.navy : BW_CI.weiss;
+function maskeBox(m, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+function maskeIn(m, w, r) {
+  const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(w, Math.ceil(r[0] + r[2])), y1 = Math.min(m.length / w, Math.ceil(r[1] + r[3]));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (m[y * w + x]) return true;
+  return false;
+}
+// Randfarbe einer Stelle: Pixel um die Maske herum (bis 8 Pixel), Median und Anteil der Pixel nahe daran. ruhig = einfarbige Fläche.
+function randFarbe(px, w, h, m, mb, mindest) {
+  const d = 8, x0 = Math.max(0, mb[0] - d), y0 = Math.max(0, mb[1] - d), x1 = Math.min(w, mb[0] + mb[2] + d), y1 = Math.min(h, mb[1] + mb[3] + d);
+  const ring = dehnen(m, w, h, 4), r = [], g = [], b = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * w + x; if (m[i]) continue;
+    if (!ring[i] && x >= mb[0] && x < mb[0] + mb[2] && y >= mb[1] && y < mb[1] + mb[3]) continue;
+    r.push(px[i * 4]); g.push(px[i * 4 + 1]); b.push(px[i * 4 + 2]); }
+  if (!r.length) return { farbe: [0, 0, 0], anteil: 0, ruhig: false };
+  const med = (a) => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; }, mm = [med(r), med(g), med(b)];
+  let n = 0, sr = 0, sg = 0, sb = 0;
+  for (let i = 0; i < r.length; i++) if (Math.abs(r[i] - mm[0]) + Math.abs(g[i] - mm[1]) + Math.abs(b[i] - mm[2]) <= GRENZE.ruhigAbstand) { n++; sr += r[i]; sg += g[i]; sb += b[i]; }
+  const anteil = n / r.length;
+  const farbe = n ? [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)] : mm;
+  let q = 0; for (let i = 0; i < r.length; i++) { const e = (r[i] - farbe[0]) ** 2 + (g[i] - farbe[1]) ** 2 + (b[i] - farbe[2]) ** 2; if (e <= GRENZE.ruhigAbstand ** 2) q += e; }
+  return { farbe, anteil, streu: n ? Math.sqrt(q / n / 3) : 99, ruhig: anteil >= (mindest || GRENZE.ruhigAnteil) };
 }
 // Logo oder Wappen in den Kasten setzen: Seitenverhältnis bleibt, mittig, nie größer als der Kasten
-function einpassen(box, w, h, lw, lh) {
-  const [x, y, bw, bh] = boxPx(box, w, h), f = Math.min(bw / lw, bh / lh), dw = lw * f, dh = lh * f;
-  return [x + (bw - dw) / 2, y + (bh - dh) / 2, dw, dh];
+function einpassen(r, lw, lh) {
+  const f = Math.min(r[2] / lw, r[3] / lh), dw = lw * f, dh = lh * f;
+  return [r[0] + (r[2] - dw) / 2, r[1] + (r[3] - dh) / 2, dw, dh];
+}
+// Original einsetzen (Pixel des Logos mit Alpha), verkleinert mit Mehrfachabtastung, Seitenverhältnis bleibt durch das Ziel
+function einsetzen(px, w, h, bild, r) {
+  const S = Math.max(2, Math.min(6, Math.ceil(bild.w / Math.max(1, r[2])) + 1));
+  const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(w, Math.ceil(r[0] + r[2])), y1 = Math.min(h, Math.ceil(r[1] + r[3]));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    let a = 0, cr = 0, cg = 0, cb = 0;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const u = (x + (i + 0.5) / S - r[0]) / r[2] * bild.w, v = (y + (j + 0.5) / S - r[1]) / r[3] * bild.h;
+      if (u < 0 || v < 0 || u >= bild.w || v >= bild.h) continue;
+      const k = ((v | 0) * bild.w + (u | 0)) * 4, al = bild.px[k + 3] / 255;
+      a += al; cr += bild.px[k] * al; cg += bild.px[k + 1] * al; cb += bild.px[k + 2] * al;
+    }
+    if (!a) continue;
+    const al = a / (S * S), o = (y * w + x) * 4;
+    px[o] = Math.round(cr / a * al + px[o] * (1 - al)); px[o + 1] = Math.round(cg / a * al + px[o + 1] * (1 - al)); px[o + 2] = Math.round(cb / a * al + px[o + 2] * (1 - al)); px[o + 3] = 255;
+  }
+  return px;
+}
+
+// Zusammenhängende Flächen einer Maske (4er-Nachbarschaft): Nummer je Pixel, Größe und Rahmen je Fläche
+function flaechen(m, w, h) {
+  const nr = new Int32Array(w * h), info = [], st = [];
+  for (let i = 0; i < w * h; i++) if (m[i] && !nr[i]) {
+    const k = info.length + 1, f = { n: 0, x0: w, y0: h, x1: -1, y1: -1 }; nr[i] = k; st.push(i);
+    while (st.length) { const j = st.pop(), x = j % w, y = (j - x) / w; f.n++; if (x < f.x0) f.x0 = x; if (x > f.x1) f.x1 = x; if (y < f.y0) f.y0 = y; if (y > f.y1) f.y1 = y;
+      for (const q of [j - 1, j + 1, j - w, j + w]) if (q >= 0 && q < w * h && m[q] && !nr[q] && (q === j - 1 ? x > 0 : q === j + 1 ? x < w - 1 : true)) { nr[q] = k; st.push(q); } }
+    info.push(f);
+  }
+  return { nr, info };
+}
+// Schrift in den Textkästen der KI, die an einen Bereich grenzen: nur Pixel, die vom Grund abweichen, ohne die Pixel des Logos (logo = Maske),
+// um 2 Pixel gedehnt. So zählt die Schrift selbst, nicht das grobe Rechteck der KI (Buchstaben in der Nähe bleiben geschützt).
+function textTinte(px, w, h, texte, logo, bereich) {
+  const tinte = new Uint8Array(w * h); let n = 0;
+  for (const t of texte) {
+    if (!ueber(t, bereich)) continue;
+    const tm = maskeForm(px, w, h, t, { pixel: true, dehnen: 0, voll: 0.98 });
+    for (let y = t[1]; y < t[1] + t[3]; y++) for (let x = t[0]; x < t[0] + t[2]; x++) { const i = y * w + x;
+      if ((tm ? tm[i] : 1) && !(logo && logo[i])) { tinte[i] = 1; n++; } }
+  }
+  return n ? dehnen(tinte, w, h, 2) : tinte;
+}
+function trifft(m, tinte) { for (let i = 0; i < m.length; i++) if (m[i] && tinte[i]) return true; return false; }
+// Deckt das eingesetzte Original (nur seine sichtbaren Pixel, nicht sein Rechteck) Schrift?
+function deckt(bild, r, tinte, w, h) {
+  const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(w, Math.ceil(r[0] + r[2])), y1 = Math.min(h, Math.ceil(r[1] + r[3]));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    if (!tinte[y * w + x]) continue;
+    const u = Math.floor((x + 0.5 - r[0]) / r[2] * bild.w), v = Math.floor((y + 0.5 - r[1]) / r[3] * bild.h);
+    if (u >= 0 && v >= 0 && u < bild.w && v < bild.h && bild.px[(v * bild.w + u) * 4 + 3] > 24) return true;
+  }
+  return false;
+}
+
+// ---------- Eine Stelle vorbereiten und prüfen (ohne KI) ----------
+// bild = { px, w, h } des Originals (Wappen oder Partnerlogo), bei „weg“ leer. Ergebnis: ok mit Maske, Ziel und Ausschnitt oder ok: false mit Grund.
+// Prüfungen: Maske berührt keinen erkannten Text; eingesetztes Logo überdeckt keinen Text; neues Wappen höchstens 10 % größer oder kleiner;
+// entfernt wird nur auf ruhiger Fläche. Den Blick auf den Ausschnitt vorher und nachher macht danach die KI (Funktion, Schritt „pruefen“).
+function stelle(px, w, h, s, an, bild) {
+  const bpx = boxPx(s.box, w, h), texte = an.zeilen.filter((z) => !z.im_logo).map((z) => boxPx(z.box, w, h));
+  // Suchrand um den Kasten (ungenaue Kästen der KI); steht Text in der Nähe, nur ein schmaler Rand, damit keine Buchstaben in die Suche geraten
+  let rand = Math.max(3, Math.round(Math.max(bpx[2], bpx[3]) * 0.06));
+  const mit = (r) => [bpx[0] - r, bpx[1] - r, bpx[2] + 2 * r, bpx[3] + 2 * r];
+  if (texte.some((t) => ueber(mit(rand), t))) rand = 2;
+  // Zuerst großzügig (Schatten, Leuchten und Kanten des alten Logos verschwinden mit), berührt das Schrift, noch einmal knapp
+  let m = null, mb = null, tinte = null, saum = 0;
+  for (const o of [{ dehnen: 4, schwelle: 40 }, { dehnen: 2, schwelle: 46 }]) {
+    m = maskeForm(px, w, h, s.box, { rand, ...o }); saum = o.dehnen;
+    // Beim Wappen nur die Kreisform: was im Kasten außerhalb der Scheiben liegt (Text, Linien), gehört nie zur Maske
+    if (m && s.art === 'wappen') { const k = maskeKreis(w, h, s.box, o.dehnen + 1 + Math.round(rand / 2)); for (let i = 0; i < m.length; i++) if (!k[i]) m[i] = 0; if (!maskeBox(m, w, h)) m = null; }
+    if (!m && s.art === 'wappen') m = maskeKreis(w, h, s.box, o.dehnen);
+    if (!m) return { ok: false, grund: 'maske' };
+    // Kleine Flächen, die fast ganz in einem Textkasten liegen, sind Buchstaben und gehören nicht zur Maske
+    const fl = flaechen(m, w, h), summe = fl.info.reduce((a, f) => a + f.n, 0), weg = new Set();
+    fl.info.forEach((f, i) => { const r = [f.x0, f.y0, f.x1 - f.x0 + 1, f.y1 - f.y0 + 1];
+      if (f.n < 0.06 * summe && texte.some((t) => { const ix = Math.max(0, Math.min(r[0] + r[2], t[0] + t[2]) - Math.max(r[0], t[0])), iy = Math.max(0, Math.min(r[1] + r[3], t[1] + t[3]) - Math.max(r[1], t[1])); return ix * iy >= 0.7 * r[2] * r[3]; })) weg.add(i + 1); });
+    if (weg.size) for (let i = 0; i < m.length; i++) if (m[i] && weg.has(fl.nr[i])) m[i] = 0;
+    mb = maskeBox(m, w, h);
+    if (!mb) return { ok: false, grund: 'maske' };
+    // Prüfung 1: Die Maske berührt keine Schrift (Buchstaben in den nahen Textkästen, nicht deren Rechteck)
+    const rd = Math.round(0.25 * Math.max(mb[2], mb[3])) + 8;
+    tinte = textTinte(px, w, h, texte, m, [mb[0] - rd, mb[1] - rd, mb[2] + 2 * rd, mb[3] + 2 * rd]);
+    if (!trifft(m, tinte)) break;
+    if (o.dehnen === 2) return { ok: false, grund: 'text' };
+  }
+  // Ziel des Originals. Wappen: Breite wie das alte (ohne den Saum der Maske), Seitenverhältnis bleibt, mittig. Überdeckt es so Schrift,
+  // geht es in zwei Schritten bis 8 % schmaler (innerhalb der 10 % Größe); sonst bleibt die Stelle unverändert. Logo: gleiche Stelle und Größe.
+  let ziel = null;
+  const kern = [mb[0] + saum, mb[1] + saum, Math.max(1, mb[2] - 2 * saum), Math.max(1, mb[3] - 2 * saum)];
+  if (s.art === 'wappen') {
+    if (!bild) return { ok: false, grund: 'datei' };
+    let grund = 'text', g = 0;
+    for (const f of [1, 0.96, 0.92]) {
+      const nw = kern[2] * f, nh = nw * bild.h / bild.w; g = Math.sqrt(nw * nh / (kern[2] * kern[3]));
+      if (Math.abs(g - 1) > GRENZE.groesse) { grund = 'groesse'; continue; }
+      const z = [kern[0] + (kern[2] - nw) / 2, kern[1] + (kern[3] - nh) / 2, nw, nh];
+      // Prüfung 2: Das eingesetzte Original überdeckt keine Schrift (nur seine sichtbaren Pixel)
+      if (deckt(bild, z, tinte, w, h)) { grund = 'text'; continue; }
+      ziel = z; break;
+    }
+    if (!ziel) return { ok: false, grund, g };
+  } else if (s.art === 'logo') {
+    if (!bild) return { ok: false, grund: 'datei' };
+    ziel = einpassen(kern, bild.w, bild.h);
+    if (ziel[2] / bild.w > GRENZE.logoVergroessern) return { ok: false, grund: 'klein' };
+    if (deckt(bild, ziel, tinte, w, h)) return { ok: false, grund: 'text' };
+  }
+  const rf = randFarbe(px, w, h, m, mb);
+  if (s.art === 'weg' && !rf.ruhig) return { ok: false, grund: 'unruhig' };
+  const u = ziel ? [Math.min(mb[0], ziel[0]), Math.min(mb[1], ziel[1]), 0, 0] : [mb[0], mb[1], 0, 0];
+  u[2] = Math.max(mb[0] + mb[2], ziel ? ziel[0] + ziel[2] : 0) - u[0]; u[3] = Math.max(mb[1] + mb[3], ziel ? ziel[1] + ziel[3] : 0) - u[1];
+  const pad = Math.round(Math.max(16, 0.25 * Math.max(u[2], u[3])));
+  const aus = [Math.max(0, Math.floor(u[0] - pad)), Math.max(0, Math.floor(u[1] - pad))];
+  aus.push(Math.min(w, Math.ceil(u[0] + u[2] + pad)) - aus[0], Math.min(h, Math.ceil(u[1] + u[3] + pad)) - aus[1]);
+  return { ok: true, maske: m, mb, ziel, rand: rf, ausschnitt: aus };
+}
+// Stellen in ein neues Bild schreiben: erst füllen (einfarbig mit der Randfarbe, sonst aus der Umgebung), dann die Originale einsetzen
+function anwenden(px, w, h, stellen, bilder) {
+  const out = new Uint8ClampedArray(px);
+  for (const st of stellen) if (st.ok) { if (st.rand.ruhig && st.rand.streu < GRENZE.einfarbig) fuellenFarbe(out, w, h, st.maske, st.rand.farbe); else fuellen(out, w, h, st.maske); }
+  for (const st of stellen) if (st.ok && st.ziel) { const b = bilder[st.s.art === 'wappen' ? 'wappen' : st.s.partner]; if (b) einsetzen(out, w, h, b, st.ziel); }
+  return out;
+}
+
+// ---------- Prompt für das eigene KI-Werkzeug (Bildregeln 6): nur eigene Plakate, nur wenn Gestaltung offen bleibt ----------
+// Unsere Sätze ohne Gedankenstriche; der Text des Plakats steht wörtlich in Anführungszeichen (auch Bis-Striche wie „14–18 Uhr“ bleiben).
+function prompt(an, offen) {
+  if (an.absender === 'fremd') return '';
+  const zeilen = [], seen = new Set();
+  for (const o of offen) {
+    let t = '';
+    if (o.art === 'marke') t = 'Entferne das Markenlogo' + (o.name ? ' von ' + ohneStrich(o.name) : '') + '. Der Name als normaler Text darf bleiben.';
+    else if (o.art === 'erfunden') t = o.text ? 'Entferne den Kreis, das Badge und die Verzierung um die Logos. Wappen und Partnerlogos bleiben frei stehen, der Text daraus wird eine normale Zeile, Wort für Wort gleich.' : 'Entferne das erfundene Logo samt Kreis oder Rahmen.';
+    else if (o.art === 'effekt') t = 'Schrift ohne Glanz, 3D, Leuchten, Kontur und Schatten.';
+    else if (o.art === 'abseits') t = 'Große Zeilen in einer schmalen, fetten Groteskschrift wie Anton, übriger Text in Barlow.';
+    if (t && !seen.has(t)) { seen.add(t); zeilen.push(t); }
+  }
+  if (!zeilen.length) return '';
+  if (offen.some((o) => o.art === 'abseits')) zeilen.push('Schriftfarben nur Weiß, Navy #041127, Sportblau #2F8BEF oder Orange #FF8731. Text auf Orange in Navy.');
+  const erf = an.logos.filter((l) => l.art === 'erfunden'), echt = an.wappen.map((x) => x.box).concat(an.logos.filter((l) => l.art === 'partner').map((l) => l.box));
+  const text = an.zeilen.filter((z) => !z.im_logo || (erf.some((l) => drin(z.box, l.box)) && !echt.some((b) => drin(z.box, b)))).map((z) => '„' + z.text + '“');
+  return ['Überarbeite bitte das angehängte Plakat.',
+    'Bleiben soll: Motiv, Aufbau, Flächen und ihre Farben, alle Inhalte, Wappen und Logos an ihrer Stelle.',
+    'Ändere nur das:', ...zeilen.map((z, i) => (i + 1) + '. ' + z),
+    ...(text.length ? ['Der Text bleibt Wort für Wort so:', ...text, 'Ändere keinen Text und ergänze keinen.'] : ['Ändere keinen Text und ergänze keinen.']),
+    'Zeichne keine Logos, ergänze keine und verändere keine. Setz keine Kreise, Badges oder Rahmen um Logos.'].join('\n');
+}
+// Downloads (Bildregeln 7): Wappen immer; Partnerlogos, die im Plakat vorkommen, nur bei eigenen Plakaten; nie die weißen Fassungen
+function downloads(an) {
+  const d = [{ name: 'Doppelwappen (PNG, transparent)', datei: WAPPEN.png }, { name: 'Doppelwappen (PDF, für den Druck)', datei: WAPPEN.pdf }];
+  if (an.absender !== 'fremd') for (const l of an.logos) if (l.art === 'partner' && l.partner && !d.some((x) => x.datei === 'kit/logos/' + l.partner + '.png'))
+    d.push({ name: 'Logo ' + PARTNER[l.partner] + ' (PNG, Originalfarben)', datei: 'kit/logos/' + l.partner + '.png' });
+  return d;
+}
+// Eine Zeile in Alltagssprache über das, was geändert wurde (oder leer)
+function geaendertZeile(stellen) {
+  const ok = stellen.filter((s) => s.ok), teile = [];
+  const wa = ok.filter((s) => s.s.art === 'wappen').length, lo = ok.filter((s) => s.s.art === 'logo'), weg = ok.filter((s) => s.s.art === 'weg').length;
+  if (wa) teile.push('Wappen durch das Original ersetzt');
+  if (lo.length) teile.push((lo.length === 1 ? 'Logo von ' + PARTNER[lo[0].s.partner] : 'Partnerlogos') + ' durch das Original ersetzt');
+  if (weg) teile.push(weg === 1 ? 'ein Logo entfernt' : weg + ' Logos entfernt');
+  if (!teile.length) return '';
+  const s = teile.length > 1 ? teile.slice(0, -1).join(', ') + ' und ' + teile[teile.length - 1] : teile[0];
+  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+}
+
+// ---------- Ablauf ohne KI: planen, jede Stelle prüfen, Bild bauen. Die Seite schickt danach die Ausschnitte an die KI (Schritt „pruefen“) ----------
+function vorbereiten(px, w, h, an, info, bilder) {
+  const plan = planen(an, info), logo = plan.logo.slice(), offen = plan.offen.slice(), stellen = [];
+  for (const s of plan.schritte) {
+    const st = stelle(px, w, h, s, an, s.art === 'wappen' ? bilder.wappen : s.art === 'logo' ? bilder[s.partner] : null); st.s = s;
+    if (st.ok) stellen.push(st); else { logo.push(fehlHinweis(s)); offen.push(offenVon(s)); }
+  }
+  return { plan, stellen, logo, offen };
+}
+// Ergebnis nach dem Blick der KI: bestanden = Nummern der Stellen, die bestanden haben (null heißt: alle). Nicht bestanden heißt unverändert plus Hinweis.
+function ergebnis(px, w, h, an, vb, bilder, bestanden) {
+  const ok = [], logo = vb.logo.slice(), offen = vb.offen.slice();
+  vb.stellen.forEach((st, i) => { if (!bestanden || bestanden.includes(i)) ok.push(st); else { logo.push(fehlHinweis(st.s)); offen.push(offenVon(st.s)); } });
+  const fremd = an.absender === 'fremd' && ok.some((st) => st.s.art === 'wappen') ? [FEHLT.fremd] : [];
+  return { px: ok.length ? anwenden(px, w, h, ok, bilder) : null, geaendert: ok.length > 0, zeile: geaendertZeile(ok), stellen: ok,
+    hinweise: hinweiseMischen(an.hinweise, fremd, logo, vb.plan.gestaltung), prompt: prompt(an, offen), downloads: downloads(an) };
 }
 
   var $ = function (id) { return document.getElementById(id); };
   var h = location.hash || '', m = /(?:^|[#&])k=([a-z0-9]{16,64})(?:&|$)/.exec(h);
   var pm = /(?:^|[#&])bp=([a-z0-9]{16,64})(?:&|$)/.exec(h);
-  var B = { probe: pm ? pm[1] : '', schluessel: m ? m[1] : '', maxMb: 10, an: null, orig: null, w: 0, h: 0, px: null, weg: '', ergebnis: {}, lauf: 0, bilder: {}, laeuft: false, sb: null, dauer: 0, usd: 0 };
-  var MAXSEITE = 2400, KISEITE = 1568;
-  var WEGNAME = { korrigieren: 'Nur korrigieren', aufraeumen: 'Aufräumen', fremd: 'Nur was uns betrifft', original: 'Original behalten' };
+  var B = { probe: pm ? pm[1] : '', schluessel: m ? m[1] : '', maxMb: 10, an: null, orig: null, w: 0, h: 0, px: null, quelle: [0, 0], e: null, neuC: null,
+    behalten: false, lauf: 0, bilder: {}, laeuft: false, sb: null, dauer: 0, usd: 0, pruefDauer: 0, pruefUsd: 0, gepr: null };
+  var MAXSEITE = 2400, KISEITE = 1568, AUSSEITE = 384;
   function meld(t) { $('bMeldung').textContent = t || ''; $('bMeldung').hidden = !t; }
   function zugang() {
     if (B.schluessel || B.probe) return Promise.resolve('');
@@ -668,7 +924,7 @@ function einpassen(box, w, h, lw, lh) {
         B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.703'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.704'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
   function rufen(body) {
@@ -685,13 +941,15 @@ function einpassen(box, w, h, lw, lh) {
   }
   function bildLaden(src) { return new Promise(function (ok, nein) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = nein; i.src = src; }); }
   function leinwand(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function pixelVon(img) { var c = leinwand(img.naturalWidth, img.naturalHeight), x = c.getContext('2d'); x.drawImage(img, 0, 0); return { w: c.width, h: c.height, px: x.getImageData(0, 0, c.width, c.height).data }; }
+  function warten(t) { $('bWartenText').textContent = t; }
 
   function hochladen(f) {
     if (B.laeuft || !f) return;
     meld('');
     if (!/^image\/(png|jpeg)$/.test(f.type)) return meld('Bitte ein Bild als PNG oder JPG hochladen.');
     if (f.size > B.maxMb * 1024 * 1024) return meld('Das Bild ist zu groß. Bitte höchstens ' + B.maxMb + ' MB.');
-    B.laeuft = true; $('bWarten').hidden = false; $('bErgebnis').hidden = true;
+    B.laeuft = true; warten('Der Bildwart sieht sich dein Plakat an …'); $('bWarten').hidden = false; $('bErgebnis').hidden = true;
     var url = URL.createObjectURL(f);
     bildLaden(url).then(function (img) {
       URL.revokeObjectURL(url);
@@ -703,86 +961,89 @@ function einpassen(box, w, h, lw, lh) {
       return rufen({ bild: k.toDataURL('image/jpeg', 0.86).split(',')[1] });
     }).then(function (j) {
       if (!j || !j.ok) { meld((j && j.error) || 'Der Bildwart ist gerade nicht erreichbar.'); return; }
-      B.an = j.analyse; B.lauf = j.lauf || 0; B.dauer = j.dauer_ms || 0; B.usd = j.usd || 0; B.ergebnis = {};
-      return vorbereiten().then(function () { zeigen(B.an.weg); });
+      B.an = j.analyse; B.lauf = j.lauf || 0; B.dauer = j.dauer_ms || 0; B.usd = j.usd || 0; B.pruefDauer = 0; B.pruefUsd = 0; B.gepr = null;
+      return vorbereitenSeite().then(pruefenUndZeigen);
     }).catch(function () { meld('Das Bild ließ sich nicht öffnen.'); })
       .then(function () { B.laeuft = false; $('bWarten').hidden = true; $('datei').value = ''; });
   }
 
-  // Wappen, Partnerlogos und Schriften laden; Maße der Logos für den Plan (zu kleine Logos bleiben unverändert)
-  function vorbereiten() {
-    var lade = [document.fonts ? Promise.all([document.fonts.load('80px BWAnton'), document.fonts.load('700 40px BWBarlowC')]).catch(function () {}) : Promise.resolve()];
-    var dateien = { wappen: 'kit/wappen-original.png' };
+  // Wappen und Partnerlogos als Pixel laden (Originaldateien aus kit/, nie die weißen Fassungen)
+  function vorbereitenSeite() {
+    var dateien = { wappen: WAPPEN.png }, lade = [];
     (B.an.logos || []).forEach(function (l) { if (l.partner) dateien[l.partner] = 'kit/logos/' + l.partner + '.png'; });
-    Object.keys(dateien).forEach(function (k) { if (!B.bilder[k]) lade.push(bildLaden(dateien[k]).then(function (i) { B.bilder[k] = i; }, function () {})); });
+    Object.keys(dateien).forEach(function (k) { if (!B.bilder[k]) lade.push(bildLaden(dateien[k]).then(function (i) { B.bilder[k] = pixelVon(i); }, function () {})); });
     return Promise.all(lade);
   }
   function info() {
-    var lg = {}; Object.keys(B.bilder).forEach(function (k) { if (k !== 'wappen') lg[k] = [B.bilder[k].naturalWidth, B.bilder[k].naturalHeight]; });
-    return { w: B.w, h: B.h, logos: lg };
+    var lg = {}; Object.keys(B.bilder).forEach(function (k) { if (k !== 'wappen') lg[k] = [B.bilder[k].w, B.bilder[k].h]; });
+    return { w: B.w, h: B.h, quelle: B.quelle, logos: lg };
   }
-  function rgb(a) { return 'rgb(' + a[0] + ',' + a[1] + ',' + a[2] + ')'; }
-
-  // Das bessere Plakat für einen Weg: erst alle Formen füllen, dann Originale einsetzen, zuletzt die Schrift
-  function bauen(weg) {
-    var c = leinwand(B.w, B.h), x = c.getContext('2d');
-    if (weg === 'original') { x.drawImage(B.orig, 0, 0); return { c: c, hinweise: [] }; }
-    var plan = planen(B.an, weg, info()), hw = plan.hinweise.slice(), px = new Uint8ClampedArray(B.px.data), fertig = [];
-    plan.schritte.forEach(function (s) {
-      var mk = maskeForm(B.px.data, B.w, B.h, s.box, { dehnen: s.art === 'text' ? 3 : 2 });
-      if (!mk) { hw.push(s.art === 'text' ? 'Bitte prüfen: Eine Zeile ließ sich nicht sauber lösen und blieb, wie sie war.' : 'Bitte prüfen: Eine Stelle ließ sich nicht sauber lösen und blieb unverändert.'); return; }
-      fuellen(px, B.w, B.h, mk); fertig.push(s);
-    });
-    x.putImageData(new ImageData(px, B.w, B.h), 0, 0);
-    fertig.forEach(function (s) {
-      if (s.art === 'wappen' || s.art === 'logo') {
-        var i = B.bilder[s.art === 'wappen' ? 'wappen' : s.partner]; if (!i) return;
-        var r = einpassen(s.box, B.w, B.h, i.naturalWidth, i.naturalHeight); x.drawImage(i, r[0], r[1], r[2], r[3]);
-      } else if (s.art === 'text') {
-        var z = s.zeile, b = boxPx(z.box, B.w, B.h), grund = farbeUnter(px, B.w, B.h, z.box), fam = z.gross ? 'BWAnton' : 'BWBarlowC', gew = z.gross ? '' : '700 ';
-        var gr = Math.max(8, Math.round(b[3] * (z.gross ? 0.92 : 0.86)));
-        x.font = gew + gr + 'px ' + fam; var tw = x.measureText(z.text).width;
-        if (tw > b[2]) { gr = Math.max(8, Math.floor(gr * b[2] / tw)); x.font = gew + gr + 'px ' + fam; }
-        x.fillStyle = rgb(schriftFarbe(z.farbe, grund)); x.textBaseline = 'middle';
-        x.textAlign = z.ausrichtung === 'mitte' ? 'center' : z.ausrichtung === 'rechts' ? 'right' : 'left';
-        var tx = z.ausrichtung === 'mitte' ? b[0] + b[2] / 2 : z.ausrichtung === 'rechts' ? b[0] + b[2] : b[0];
-        x.fillText(z.text, tx, b[1] + b[3] / 2 + gr * 0.04);
-      }
-    });
-    if (Math.max(B.quelle[0], B.quelle[1]) < 1200) hw.push('Bitte prüfen: Das Bild ist für den Druck zu klein.');
-    return { c: c, hinweise: hw };
+  // Ausschnitt als kleines JPEG für den zweiten Blick der KI
+  function ausschnitt(px, a) {
+    var c = leinwand(B.w, B.h); c.getContext('2d').putImageData(new ImageData(px, B.w, B.h), 0, 0);
+    var f = Math.min(1, AUSSEITE / Math.max(a[2], a[3])), k = leinwand(Math.max(1, Math.round(a[2] * f)), Math.max(1, Math.round(a[3] * f)));
+    k.getContext('2d').drawImage(c, a[0], a[1], a[2], a[3], 0, 0, k.width, k.height);
+    return k.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+  // Jede Stelle ohne KI prüfen, dann die Ausschnitte von der KI ansehen lassen; was nicht besteht, bleibt unverändert
+  function pruefenUndZeigen() {
+    var vb = vorbereiten(B.px.data, B.w, B.h, B.an, info(), B.bilder);
+    if (!vb.stellen.length) { zeigen(ergebnis(B.px.data, B.w, B.h, B.an, vb, B.bilder, [])); return; }
+    warten('Der Bildwart prüft seine Änderungen …');
+    var alle = anwenden(B.px.data, B.w, B.h, vb.stellen, B.bilder), liste = vb.stellen.map(function (st, i) {
+      return { nr: i, vorher: ausschnitt(B.px.data, st.ausschnitt), nachher: ausschnitt(alle, st.ausschnitt) }; });
+    return rufen({ pruefen: liste, lauf: B.lauf }).then(function (j) {
+      var ok = j && j.ok && Array.isArray(j.bestanden) ? j.bestanden : [];
+      B.gepr = j && j.ok ? ok : null; B.pruefDauer = j && j.dauer_ms || 0; B.pruefUsd = j && j.usd || 0;
+      var e = ergebnis(B.px.data, B.w, B.h, B.an, vb, B.bilder, ok);
+      if (!(j && j.ok)) e.hinweise = hinweiseMischen(['Bitte prüfen: Die Änderungen ließen sich gerade nicht prüfen, darum bleibt dein Plakat unverändert.'], e.hinweise);
+      zeigen(e);
+    }, function () { var e = ergebnis(B.px.data, B.w, B.h, B.an, vb, B.bilder, []); zeigen(e); });
   }
 
-  function zeigen(weg) {
-    B.weg = weg;
-    if (!B.ergebnis[weg]) B.ergebnis[weg] = bauen(weg);
-    var e = B.ergebnis[weg], v = $('bVorher'), n = $('bNachher');
-    v.width = B.w; v.height = B.h; v.getContext('2d').drawImage(B.orig, 0, 0);
-    n.width = B.w; n.height = B.h; n.getContext('2d').drawImage(e.c, 0, 0);
-    var hw = weg === 'original' ? [] : hinweiseMischen(e.hinweise, B.an.hinweise);
-    $('bPruefListe').innerHTML = ''; hw.forEach(function (t) { var p = document.createElement('p'); p.textContent = t; $('bPruefListe').appendChild(p); });
-    $('bPruef').hidden = !hw.length;
-    $('bGrund').textContent = weg === 'original' ? 'Du behältst dein Original.' : (WEGNAME[weg] + (B.an.grund ? ': ' + B.an.grund : ''));
-    $('bGrund').hidden = false;
-    var wege = B.an.absender === 'fremd' ? ['fremd', 'original'] : ['korrigieren', 'aufraeumen', 'original'];
-    $('bWege').innerHTML = '';
-    wege.forEach(function (w) { var k = document.createElement('button'); k.type = 'button'; k.textContent = WEGNAME[w]; k.setAttribute('aria-pressed', w === weg ? 'true' : 'false'); k.addEventListener('click', function () { zeigen(w); }); $('bWege').appendChild(k); });
+  function liste(el, eintraege, bau) { el.innerHTML = ''; eintraege.forEach(function (x) { el.appendChild(bau(x)); }); }
+  function zeigen(e) {
+    B.e = e; B.behalten = false;
+    var v = $('bVorher'); v.width = B.w; v.height = B.h; v.getContext('2d').drawImage(B.orig, 0, 0);
+    if (e.geaendert) { var n = $('bNachher'); n.width = B.w; n.height = B.h; n.getContext('2d').putImageData(new ImageData(e.px, B.w, B.h), 0, 0); B.neuC = n; } else B.neuC = null;
+    $('bTitel').textContent = e.geaendert ? 'Dein besseres Plakat' : 'Nichts geändert';
+    $('bZeile').textContent = e.geaendert ? e.zeile : 'Am Plakat selbst haben wir nichts geändert.'; $('bZeile').hidden = false;
+    // Nichts geändert: keine Nachher-Kopie und nichts zum Herunterladen, nur Hinweise, Prompt und Originaldateien
+    $('bVergleich').hidden = !e.geaendert; $('bLaden').hidden = !e.geaendert; $('bBehalten').hidden = !e.geaendert;
+    $('bBehalten').textContent = 'Original behalten'; $('bBehalten').setAttribute('aria-pressed', 'false'); $('bNachherFig').hidden = false;
+    liste($('bPruefListe'), e.hinweise, function (t) { var p = document.createElement('p'); p.textContent = t; return p; });
+    $('bPruef').hidden = !e.hinweise.length;
+    $('bPromptText').value = e.prompt || ''; $('bPrompt').hidden = !e.prompt; $('bPromptKopie').textContent = 'Prompt kopieren';
+    liste($('bDateiListe'), e.downloads, function (d) { var li = document.createElement('li'), a = document.createElement('a'); a.href = d.datei; a.download = d.datei.split('/').pop(); a.textContent = d.name; li.appendChild(a); return li; });
+    $('bSchriften').hidden = B.an.absender === 'fremd';
+    $('bNochmal').hidden = !(e.prompt || e.hinweise.length);
     $('bErgebnis').hidden = false;
+  }
+  function behalten() {
+    B.behalten = !B.behalten;
+    $('bNachherFig').hidden = B.behalten; $('bLaden').hidden = B.behalten; $('bVergleich').classList.toggle('eins', B.behalten);
+    $('bZeile').textContent = B.behalten ? 'Gut, du behältst dein Original.' : B.e.zeile;
+    $('bBehalten').textContent = B.behalten ? 'Doch das bessere Plakat nehmen' : 'Original behalten'; $('bBehalten').setAttribute('aria-pressed', B.behalten ? 'true' : 'false');
+  }
+  function kopieren() {
+    var t = $('bPromptText').value, ok = function () { $('bPromptKopie').textContent = 'Kopiert'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () {});
+    try { $('bPromptText').select(); if (document.execCommand('copy')) ok(); } catch (e) {}
   }
   function gemerkt() { if (B.lauf) { var l = B.lauf; B.lauf = 0; rufen({ geladen: l }).catch(function () {}); } }
   function laden(name, blob) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
-  function alsPng() { B.ergebnis[B.weg].c.toBlob(function (b) { if (b) { laden('plakat-bildwart.png', b); gemerkt(); } }, 'image/png'); }
+  function alsPng() { if (B.neuC) B.neuC.toBlob(function (b) { if (b) { laden('plakat-bildwart.png', b); gemerkt(); } }, 'image/png'); }
   function alsPdf() {
     var los = function () {
-      var c = B.ergebnis[B.weg].c, J = window.jspdf && window.jspdf.jsPDF; if (!J) return meld('Das PDF ließ sich nicht erstellen.');
+      var c = B.neuC, J = window.jspdf && window.jspdf.jsPDF; if (!c || !J) return meld('Das PDF ließ sich nicht erstellen.');
       var d = new J({ unit: 'px', format: [c.width, c.height], orientation: c.width > c.height ? 'l' : 'p', hotfixes: ['px_scaling'] });
       d.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, c.width, c.height);
       laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
     };
     if (window.jspdf) return los();
-    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.703'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.704'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
   }
-  function neu() { B.an = null; B.ergebnis = {}; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
+  function neu() { B.an = null; B.e = null; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
 
   $('tabText').addEventListener('click', function () { tab('text'); });
   $('tabBild').addEventListener('click', function () { tab('bild'); });
@@ -792,8 +1053,10 @@ function einpassen(box, w, h, lw, lh) {
   ['dragleave', 'drop'].forEach(function (ev) { hoch.addEventListener(ev, function (e) { e.preventDefault(); hoch.classList.remove('drueber'); }); });
   hoch.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; hochladen(f); });
   $('bPng').addEventListener('click', alsPng); $('bPdf').addEventListener('click', alsPdf); $('bNeu').addEventListener('click', neu);
+  $('bBehalten').addEventListener('click', behalten); $('bPromptKopie').addEventListener('click', kopieren);
 
-  window.BILDWART = { planen: planen, maskeForm: maskeForm, fuellen: fuellen, ordnen: ordnen, stand: function () { return { weg: B.weg, an: B.an, dauer: B.dauer, usd: B.usd, wege: Object.keys(B.ergebnis) }; } };
+  window.BILDWART = { planen: planen, stelle: stelle, ordnen: ordnen, stand: function () { return { an: B.an, dauer: B.dauer, usd: B.usd, pruefDauer: B.pruefDauer, pruefUsd: B.pruefUsd, geprueft: B.gepr,
+    geaendert: !!(B.e && B.e.geaendert), zeile: B.e && B.e.zeile, hinweise: B.e && B.e.hinweise, prompt: B.e && B.e.prompt, downloads: B.e && B.e.downloads }; } };
   // Tab nur zeigen, wenn der Server ihn freigibt (private.bildwart_cfg.tab_an); sonst bleibt die Seite wie bisher
   rufen({ stand: true }).then(function (j) {
     if (!j || !j.ok) return;

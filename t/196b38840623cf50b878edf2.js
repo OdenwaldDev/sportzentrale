@@ -1269,6 +1269,9 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     }
     const diary=home.querySelector(':scope > .hz-technik');
     if(diary)folge.splice(gear?folge.indexOf(gear)+1:1,0,diary);
+    // Laufchallenge steht immer über dem Fit-Inn (Lukas, 23.12.2026: ab der Winterrunde zuerst die Challenge)
+    {const lauf=el('p696entry'),fit=el('fiHome'),li=folge.indexOf(lauf),fi=folge.indexOf(fit);
+      if(lauf&&fit&&li>fi&&fi>=0){folge.splice(li,1);folge.splice(fi,0,lauf);}}
     // Nur die Store-Einladung nach vorn holen. Laufende Trainingsansichten bleiben unberührt.
     const install=home.querySelector(':scope > #appStore[data-native-install]');
     if(install&&!install.hasAttribute('data-hz-weg')&&!install.hidden){

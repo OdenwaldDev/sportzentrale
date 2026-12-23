@@ -143,9 +143,9 @@
       if(sub.querySelector('[data-band-discard]'))return;
       const btn=document.createElement('button');btn.type='button';btn.className='p696-btn';btn.dataset.bandDiscard='1';btn.textContent='Trainingsdistanz verwerfen';
       sub.querySelector('[role=status]').textContent='Beim Schließen geht die noch nicht gespeicherte Strecke verloren.';
-      sub.querySelector('.p696-actions').append(btn);btn.onclick=()=>sub.close();
+      (sub.querySelector('.p696-actions')||sub.querySelector('.p696sp-blattfuss')).append(btn);btn.onclick=()=>sub.close();
     };
-    sub.querySelector('button').onclick=confirmLoss;
+    sub.querySelector('[data-zu]').onclick=confirmLoss;
     sub.addEventListener('cancel',e=>{e.preventDefault();confirmLoss();});
     sub.addEventListener('close',()=>{void Promise.resolve(close()).catch(()=>{});},{once:true});
   }
@@ -247,6 +247,9 @@
   async function click(e){
     const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){dlg.close();return;}if(busy)return;if(viewOwner!==me()){dlg.close();return;}
     const [cmd,id,extra]=btn.dataset.go.split('/');const f=form();busy=true;btn.disabled=true;
+    // Sichtbar, dass der Tipp angekommen ist (Lukas, 23.12.2026: Knöpfe zweimal gedrückt, weil nichts passierte)
+    btn.setAttribute('aria-busy','true');
+    if(cmd==='start'){const g=dlg.querySelector('#p696gps');if(g)g.textContent='Standort wird gesucht …';}
     try{
       if(cmd==='zu'){dlg.close();return;}
       if(cmd==='alterspruefung'&&d?.admin){
@@ -258,6 +261,7 @@
       }
       if(cmd==='spieleransicht'&&d?.admin){showFeed(d.id);return;}
       if(cmd==='tab'||cmd==='wochenziele'||cmd==='wochenfund'){
+        if(cmd==='tab'&&id==='profil'&&tab!=='profil')profilVon=tab;
         tab=cmd==='tab'?id:'locker';notice='';render();live();dlg.querySelector('.p696-body').scrollTop=0;
         const thisDay=day(Date.now()),monday=new Date(thisDay+'T12:00Z');
         monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
@@ -303,7 +307,7 @@
         const sub=sheet('Sportuhr einrichten','<p>'+uhrQuellen()+'</p><p>Öffne den Laufclub in einer Vereins-App mit Uhrenanbindung und tippe auf „Sportuhr verbinden“.</p>');
         const weg=typeof s114Offen==='function'?await s114Offen().catch(()=>''):'';
         if(sub.open&&['ios-store','android'].includes(weg)){
-          const link=document.createElement('a');link.className='p696-btn';link.href=s114Link(weg);link.textContent=weg==='ios-store'?'Zum App Store':'Zur Android-Installation';link.target='_blank';link.rel='noopener';sub.querySelector('.p696-actions').prepend(link);
+          const link=document.createElement('a');link.className='p696-btn';link.href=s114Link(weg);link.textContent=weg==='ios-store'?'Zum App Store':'Zur Android-Installation';link.target='_blank';link.rel='noopener';(sub.querySelector('.p696-actions')||sub.querySelector('.p696sp-blattfuss')).prepend(link);
         }
         return;
       }
@@ -347,10 +351,15 @@
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){queue=(await E.list(me())).filter(r=>['queued','conflict'].includes(r.phase)&&r.c===d.id);render();live();if(cmd!=='fertig'||!navigator.onLine)return;}
       if(['verwerfen','entfernen','loeschen','austreten'].includes(cmd)){
-        sheet(cmd==='austreten'?'Teilnahme und Daten löschen?':'Diesen Lauf löschen?', '<p>Dieser Schritt kann nicht rückgängig gemacht werden.</p>',async()=>{
+        // Klar sagen, was passiert (Lukas, 23.12.2026: Verwerfen, Schließen und Löschen waren missverständlich)
+        const was={verwerfen:['Aufzeichnung verwerfen?','Die Aufzeichnung wird nicht gespeichert und zählt nicht. Das geht nicht rückgängig.','Verwerfen'],
+          entfernen:['Lauf von diesem Gerät entfernen?','Der Lauf wurde noch nicht übertragen. Er wird gelöscht und zählt nicht. Das geht nicht rückgängig.','Entfernen'],
+          loeschen:['Gespeicherten Lauf löschen?','Der Lauf und seine Kilometer verschwinden aus der Runde. Das geht nicht rückgängig.','Löschen'],
+          austreten:['Teilnahme und Daten löschen?','Einheiten, Nachweise, Gold und Karten dieser Runde werden gelöscht. Das geht nicht rückgängig.','Austreten und löschen']}[cmd];
+        sheet(was[0],'<p>'+was[1]+'</p>'+(cmd==='verwerfen'?'<p class="p696sp-hinweis">Willst du weiterlaufen, tipp auf „Zurück“ und dann auf „Fortsetzen“.</p>':''),async()=>{
           if(cmd==='verwerfen')await T.discard();if(cmd==='entfernen')await E.remove(me()+'/'+id);if(cmd==='loeschen')await act('loeschen',{id});
           if(cmd==='austreten'){await act('austreten');forgetStand(me(),d.id);localStorage.removeItem(healthKey(me(),d.id));if(T.state().run?.c===d.id)await T.discard();for(const x of await E.list(me()))if(x.c===d.id)await E.remove(x.key);tab='team';}
-        },'Löschen');return;
+        },was[2]);return;
       }
       if(cmd==='uhrverbinden'){
         const uid=me(),c=d.id,mitglied=d.mitglied_seit,seq=openGeneration,jetzt=Date.now();
@@ -455,7 +464,7 @@
       }
       await refresh();
     }catch(error){msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
-    finally{busy=false;btn.disabled=false;}
+    finally{busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');}
   }
   function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
   async function open(id,initialTab='team'){
