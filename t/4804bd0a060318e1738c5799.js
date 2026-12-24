@@ -1735,7 +1735,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
   finishTime=since===null&&pauseTime?pauseTime:Date.now();clearTimeout(syncTask);resetMess();
   teamButton?.remove();teamText?.remove();finished=true;sichern(true);main.hidden=end.hidden=true;back.textContent='Schließen';
   if(run||warm)window.svLadeRing?.(timer,total/1000,false,true);
-  fwFotoImpuls(get('[data-result]'),uid);
+  fwFotoImpuls(get('[data-result]'),uid,{art:run?'laufband':warm?'':'kurs',tag:startDay,minuten:Math.floor((total-(warmEnd?warmMs:0))/60000)});
   if(!run){
    timer.textContent=fmt(Math.floor(total/1000));
    get('[data-split]').textContent=warmEnd?'Cardio '+fmt(Math.floor(warmMs/1000))+' · Kurs '+fmt(Math.floor((total-warmMs)/1000)):warm?'Nur Cardio':'Kurs';

@@ -442,6 +442,8 @@
    ++generation;clearTimeout(timer);
    for(const cell of samples.querySelectorAll('[data-vital]'))cell.hidden=true;
    for(const el of samples.querySelectorAll('strong,time'))el.textContent=el.tagName==='TIME'?'':'·';
+   for(const time of samples.querySelectorAll('time')){delete time.dataset.age;time.removeAttribute('datetime');time.removeAttribute('aria-label')}
+   samples.removeAttribute('aria-busy');
    retry.disabled=false;
   }
   async function getSamples(){
@@ -449,11 +451,11 @@
    const token=generation;
    const valid=()=>token===generation&&active()&&samples.isConnected&&visible();
    if(!valid())return;
-   retry.disabled=true;
+   retry.disabled=true;samples.setAttribute("aria-busy","true");
    async function fetchOne(metric,i){
     let timeout;
     const cell=samples.children[i],stamp=cell.lastElementChild;
-    if(i<2)cell.hidden=false;
+    if(i<2){cell.hidden=false;stamp.textContent='Wird geladen …'}
     try{
      const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
      const data=await Promise.race([
@@ -476,6 +478,7 @@
       const current=Date.now(),expiry=at+86400000;
       if(current<at||current>=expiry){
        cell.children[1].textContent='\u00b7';
+       delete stamp.dataset.age;stamp.removeAttribute('datetime');stamp.removeAttribute('aria-label');
        stamp.textContent='Keine Messung';
        if(i>=2)cell.hidden=true;
        return;
@@ -486,7 +489,12 @@
       const prefix=measured.toDateString()===new Date(current).toDateString()?'':
        measured.toDateString()===yesterday.toDateString()?'Gestern ':measured.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' ';
       stamp.textContent=prefix+measured.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
-      const id=setTimeout(()=>{stampTimers.delete(id);updateStamp()},Math.min(midnight,expiry)-current);
+      const minutes=Math.floor((current-at)/60000);
+      stamp.dateTime=measured.toISOString();
+      stamp.dataset.age=minutes===0?'Gerade eben':minutes<60?'Vor '+minutes+' Min.':'Vor '+Math.floor(minutes/60)+' Std.';
+      stamp.setAttribute('aria-label',stamp.dataset.age+', '+stamp.textContent);
+      const nextAge=at+(minutes<60?minutes+1:(Math.floor(minutes/60)+1)*60)*60000;
+      const id=setTimeout(()=>{stampTimers.delete(id);updateStamp()},Math.min(midnight,expiry,nextAge)-current);
       stampTimers.add(id);
      }
      updateStamp();
@@ -501,7 +509,7 @@
    await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),
     ...extraMetrics.map(([key],i)=>fetchOne(key,i+2))]);
    if(!valid())return;
-   retry.disabled=false;
+   samples.removeAttribute('aria-busy');retry.disabled=false;
    if(!ownTimer)return;
    timer=setTimeout(()=>{
     if(!valid()||!periodic.checked)return;
@@ -727,7 +735,7 @@
    show(index);days.append(nav,rings,jump);
    if(direct){direct.before(dock);samples.after(direct);direct.hidden=index!==6}
    restoreDetails=moveHealthDetails(loadWeek);
-   sheet.showModal();sheet.scrollTop=0;paintWeek();getSamples();refreshLoad();resize?.observe(plot);
+   trainingLink(sheet);sheet.showModal();sheet.scrollTop=0;paintWeek();getSamples();refreshLoad();resize?.observe(plot);
   };
   sheet.querySelector('button').onclick=()=>sheet.close();
   let returnLink=null;

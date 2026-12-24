@@ -77,7 +77,7 @@ function fwErgebnis(){
     ${fwRueckblick(d.verlauf,e.fertig===true)}
     ${fwSpitzenHtml(d)}
     </div>`;
-  if(e.fertig)fwFotoImpuls(h.querySelector('.fw-ergb'),FW.owner);
+  if(e.fertig)fwFotoImpuls(h.querySelector('.fw-ergb'),FW.owner,{art:'kraft',tag:typeof e.tag==='string'?e.tag.slice(0,10):null});
   fwBinden(h);fwSatzUhrwert(h,true);
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);

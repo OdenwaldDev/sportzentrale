@@ -1181,6 +1181,29 @@ function hzTagesform(home,uid){
  offlineHelp.className='hz-local-launch';offlineHelp.type='button';
  offlineHelp.textContent='Health öffnen';offlineHelp.setAttribute('aria-haspopup','dialog');
  demo.after(offlineHelp);
+ function trainingLink(page){
+  const head=page.querySelector('.hz-help-head');
+  head.querySelector('.hz-to-fit')?.remove();
+  const target=()=>uid===SVU?.id&&uid===HZ.bereichUid&&!window.__svbcOut&&!document.hidden&&
+    home.dataset.bereich==='gesundheit'&&typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.ok&&FI.d.darf&&
+    FI.d.teilnahme?.status==='aktiv'&&FI.p?.darf===true&&FI.p.plan?.aktiv!==false&&FI.p.plan?.titel&&
+    home.querySelector('button.hz-studio[data-aktion="plan"]:not([disabled])');
+  const studio=target();
+  if(!studio)return;
+  const go=document.createElement('button');
+  go.type='button';go.className='hz-to-fit';go.textContent='Fit-Inn →';
+  go.setAttribute('aria-label','Fit-Inn · Trainingsplan öffnen');
+  go.onclick=()=>{
+   if(!page.open||go.disabled)return;
+   if(target()!==studio){trainingLink(page);return}
+   go.disabled=true;
+   page.addEventListener('close',()=>{
+    if(!page.open&&studio.isConnected&&target()===studio&&!document.querySelector('dialog[open]'))studio.click();
+   },{once:true});
+   page.close();
+  };
+  head.append(go);
+ }
  function moveHealthDetails(anchor){
   const moved=[];
   for(const item of box.querySelectorAll(':scope > .hz-phone,:scope > .hz-archiv:not(.hz-direkt),.hz-metrics > .hz-archiv')){
@@ -1208,7 +1231,7 @@ function hzTagesform(home,uid){
   }
   const refresh=linkLoad(local,week,diary,current);
   back.onclick=()=>local.close();
-  box.append(local);local.showModal();refresh();
+  box.append(local);trainingLink(local);local.showModal();refresh();
   const guard=()=>{
    if(!current())local.close();
    else if(week.journalDay!==new Date().toDateString())week.refreshJournal();
