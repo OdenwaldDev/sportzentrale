@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.767', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.768', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.768',v:'0.99.768',datum:'2026-12-25',titel:'Run Club',kurz:'Privater GPS-Test für die Spielleitung.',punkte:[{r:'admin',t:'In der Verwaltung der Winterrunde kannst du die Ortung ohne Teilnahme testen. Schließen beendet den Test.'}]},
   {id:'0.99.767',v:'0.99.767',datum:'2026-12-24',titel:'Run Club',kurz:'Direkt zur Packvorschau.',punkte:[{r:'admin',t:'Der Pack-Link öffnet den privaten Test auch ohne Teamstand.'}]},
   {id:'0.99.766',v:'0.99.766',datum:'2026-12-24',titel:'Run Club',kurz:'Privater Packtest ohne Kaderplatz.',punkte:[{r:'admin',t:'Ohne Teilnahme kannst du ein Testpack öffnen und die Karten auf deinem Gerät ansehen.'}]},
   {id:'0.99.764',v:'0.99.764',datum:'2026-12-24',titel:'Health: Messwerte genauer',kurz:'Jeder Messwert öffnet sich mit Verlauf, Quelle und Messzeit. Schlafphasen siehst du, wenn dein Tracker sie liefert.',punkte:[{t:'Schlafphasen zeigt die App nur auf deinem Handy. An den Verein gehen sie nicht.'},{t:'Fehlt ein Wert, steht „Kein Wert“ da. Ein Tageswert ist nie ein Live-Puls.'},{r:'team',t:'Mit der nächsten Android-App kann Health Connect Puls und SpO₂ auch im Hintergrund nachliefern. Das schaltest du selbst frei und jederzeit wieder ab.'}]},
@@ -77259,6 +77260,8 @@ const P696 = (() => {
         if(sub)sub.addEventListener('close',render,{once:true});else render();
       },Math.min(Math.max(1,grenze-jetzt+1),2147483647));
     }
+    stopPrivate?.();stopPrivate=null;
+    if(tab==='admin'&&privateWinter())privateRun(dlg.querySelector('[data-private-run]'));
     if(tab==='admin'&&d?.admin&&!offline)winterProbe(dlg.querySelector('.wrDemo'));
     const uhrMenue=dlg.querySelector('[data-uhr-menue]');
     if(offeneUhr&&offeneUhr===uhrMenue?.dataset.uhrMenue)uhrMenue.open=true;
@@ -78252,9 +78255,66 @@ const P696 = (() => {
     };
     paint(false);
   }
+  const privateWinter=()=>clubBesuch()&&spielRunde()&&!offline&&d.jugendschutz===false&&
+    d.id==='00000000-0696-4000-8000-000000000002'&&me()&&me()===viewOwner;
+  let stopPrivate=null;
+  function privateRun(host){
+    if(!host||!privateWinter())return;
+    const button=host.querySelector('button'),status=host.querySelector('output');
+    let geo;
+    let generation=0,watch=null,timer=null,last=null,meters=0,seconds=0,running=false;
+    const valid=()=>host.isConnected&&!host.closest("details:not([open])")&&dlg?.open&&tab==='admin'&&privateWinter()&&!T.state().run&&!document.hidden;
+    function stop(message=''){
+      generation++;running=false;
+      if(watch!==null)geo.clearWatch(watch);
+      watch=null;last=null;clearInterval(timer);
+      document.removeEventListener('visibilitychange',hide);
+      window.removeEventListener('pagehide',hide);
+      button.textContent='GPS-Test starten';
+      status.textContent=message;
+      meters=seconds=0;
+    }
+    function hide(){stop()}
+    const totals=()=>Math.round(meters)+' m · '+clock(Math.floor(seconds))+' in Bewegung';
+    function position({coords:c,timestamp}){
+      if(!running)return;
+      if(!valid()){stop();return}
+      const next=E.point(c.latitude,c.longitude,c.accuracy,timestamp,0);
+      if(!next||c.accuracy>45||timestamp<Date.now()-15000||timestamp>Date.now()+1000){
+        status.textContent='Genaues GPS gesucht …';return;
+      }
+      if(last&&next[0]<=last[0])return;
+      const part=E.segment(last,next);last=next;
+      if(part){meters+=part.m;seconds+=part.dt}
+      status.textContent=totals();
+    }
+    stopPrivate=stop;
+    for(let section=host;section;section=section.parentElement?.closest('details')){
+      section.addEventListener('toggle',()=>{if(!section.open)stop()});
+    }
+    button.onclick=()=>{
+      if(running){stop('Test beendet · '+totals());return}
+      if(!valid()){stop(T.state().run?'Zuerst den offenen Lauf abschließen.':'');return}
+      try{geo=navigator.geolocation}catch{stop('Standortzugriff fehlt.');return}
+      if(!geo?.watchPosition){stop('GPS ist hier nicht verfügbar.');return}
+      running=true;button.textContent='Test beenden';status.textContent='GPS wird gesucht …';
+      document.addEventListener('visibilitychange',hide);
+      window.addEventListener('pagehide',hide);
+      timer=setInterval(()=>{if(!valid())stop()},1000);
+      try{
+        const session=++generation;
+        watch=geo.watchPosition(fix=>{if(session===generation)position(fix)},error=>{
+          if(!running||session!==generation)return;
+          if(error.code===1)stop('Standortzugriff fehlt.');
+          else status.textContent='GPS-Signal schwach …';
+        },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+      }catch{stop('GPS konnte nicht starten.')}
+    };
+  }
   function management(){
     if(!admin)return '<p>Vereinsverwaltung wird geladen.</p>';
     const k=admin.challenge, winter=k.id==='00000000-0696-4000-8000-000000000001';return '<div class="p696-kicker">VEREINSLEITUNG</div><h2>Challenge verwalten</h2>'+
+      (privateWinter()?'<details class="p696-block" data-private-run><summary>Privater Test · 1. Mannschaft</summary><p>GPS nur bei geöffnetem Test. Keine Speicherung, Teamkilometer, Posts oder Belohnungen.</p><div class="p696-actions"><button type="button" class="p696-btn">GPS-Test starten</button></div><output></output></details>':'')+
       // Alter Mannschaftsfeed und alte Vorschau nur außerhalb von Spielrunden (0.99.732)
       (k.spiel?'':action('spieleransicht','Mannschaftsfeed ansehen')+'<details class="p696-block"><summary>Winterrunde · Vorschau</summary><div class="wrDemo"></div></details>')+
       section('Zeitraum und Ziel',field('Name','name',k.name)+field('Start, lokale Zeit','start',local(k.start_am),'datetime-local')+
@@ -78903,7 +78963,7 @@ const P696 = (() => {
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);eingabe(tastatur);
-      dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}

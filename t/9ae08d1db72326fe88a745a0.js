@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.768',v:'0.99.768',datum:'2026-12-25',titel:'Run Club',kurz:'Privater GPS-Test für die Spielleitung.',punkte:[{r:'admin',t:'In der Verwaltung der Winterrunde kannst du die Ortung ohne Teilnahme testen. Schließen beendet den Test.'}]},
   {id:'0.99.767',v:'0.99.767',datum:'2026-12-24',titel:'Run Club',kurz:'Direkt zur Packvorschau.',punkte:[{r:'admin',t:'Der Pack-Link öffnet den privaten Test auch ohne Teamstand.'}]},
   {id:'0.99.766',v:'0.99.766',datum:'2026-12-24',titel:'Run Club',kurz:'Privater Packtest ohne Kaderplatz.',punkte:[{r:'admin',t:'Ohne Teilnahme kannst du ein Testpack öffnen und die Karten auf deinem Gerät ansehen.'}]},
   {id:'0.99.764',v:'0.99.764',datum:'2026-12-24',titel:'Health: Messwerte genauer',kurz:'Jeder Messwert öffnet sich mit Verlauf, Quelle und Messzeit. Schlafphasen siehst du, wenn dein Tracker sie liefert.',punkte:[{t:'Schlafphasen zeigt die App nur auf deinem Handy. An den Verein gehen sie nicht.'},{t:'Fehlt ein Wert, steht „Kein Wert“ da. Ein Tageswert ist nie ein Live-Puls.'},{r:'team',t:'Mit der nächsten Android-App kann Health Connect Puls und SpO₂ auch im Hintergrund nachliefern. Das schaltest du selbst frei und jederzeit wieder ab.'}]},
