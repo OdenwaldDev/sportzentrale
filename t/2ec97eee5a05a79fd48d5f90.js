@@ -575,6 +575,9 @@ const P696Tracker = (() => {
     if(points.length<2)throw new Error('Im Aufzeichnungszeitraum liegen weniger als zwei GPS-Messungen.');
     return {...data,punkte:points,ende:new Date(Math.round(points.at(-1)[0]*1000)).toISOString()};
   }
+  // Kopien, die der Server nicht braucht (Spielrunden). Früher blieben sie als „conflict“ liegen, sie gehen noch einmal zum Server und fallen dann weg.
+  const entfernt=new Map();
+  const doppelt=row=>row.phase==='conflict'&&/bereits ein abweichender Lauf/.test(row.error||'');
   async function sync() {
     if(syncWork){syncAgain=true;return syncWork;}
     const uid=owner();if(!uid)return;
@@ -583,15 +586,16 @@ const P696Tracker = (() => {
         syncAgain=false;
         const confirmed=new Map();
         for(const row of await E.list(uid)){
-          if(row.phase!=='queued'||owner()!==uid)continue;
+          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid)continue;
           try{
             if(!confirmed.has(row.c)){
               const stand=await rpc('p696_stand',{c:row.c},uid);
               const membership=participation(row.c,stand);
-              confirmed.set(row.c,{membership,end:stand?.ende});
+              confirmed.set(row.c,{membership,end:stand?.ende,spiel:stand?.spiel===true});
               await reconcile(uid,row.c,membership);
             }
-            const {membership,end}=confirmed.get(row.c);
+            const {membership,end,spiel}=confirmed.get(row.c);
+            if(row.phase!=='queued'&&!spiel)continue;
             if(!belongs(row,membership))continue;
             const receipt=await rpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid);
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
@@ -600,7 +604,12 @@ const P696Tracker = (() => {
           }catch(e){
             const key=membershipKey(uid,row.c);
             if(uid!==owner()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
-            row.error=e.message;if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
+            // Spielrunde: Für diese Zeit ist schon ein Lauf gespeichert (23P01) oder er ist kürzer als 100 m (P0699). Die Kopie auf dem Gerät hat keinen Zweck mehr.
+            if(confirmed.get(row.c)?.spiel&&['23P01','P0699'].includes(e.code)){
+              await E.remove(row.key);entfernt.set(row.id,e.code);
+              window.dispatchEvent(new CustomEvent('p696entfernt',{detail:{owner:uid,c:row.c,id:row.id,grund:e.code}}));continue;
+            }
+            row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
           }
         }
       }while(syncAgain&&owner()===uid);
@@ -632,7 +641,7 @@ const P696Tracker = (() => {
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,weiter,fortsetzen,beenden,dauer,bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  return {start,weiter,fortsetzen,beenden,dauer,bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */

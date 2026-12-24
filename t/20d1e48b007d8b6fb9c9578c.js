@@ -266,7 +266,8 @@ const P696Spiel = (() => {
   function marke(e){
     if(e.status==='gestrichen')return '<span class="p696sp-marke weg">Gestrichen</span>';
     if(e.status==='geprueft')return '<span class="p696sp-marke ok">Geprüft</span>';
-    if(e.lauf_status==='review')return '<span class="p696sp-marke offen">Wird geprüft</span>';
+    // Nur beim eigenen Eintrag: ein kleines Schild, der Grund erst auf Antippen. Für andere schickt der Server den Stand nicht mit (518).
+    if(e.meins&&inPruefung(e))return '<details class="p696sp-pruefschild"><summary><span class="p696sp-marke offen">Wird geprüft</span></summary><p class="p696sp-prueftext">'+esc(pruefText(e.pruefgrund))+'</p></details>';
     return '';
   }
   // „Wird geprüft“ erklären: der Grund kommt nur beim eigenen Eintrag vom Server (504)
@@ -786,11 +787,11 @@ const P696Spiel = (() => {
     return d?.darf&&d.teilnahme&&d.id&&P696Tracker.state?.()?.run?.c===d.id
       ?'<button type="button" class="p696sp-gross-knopf" data-go="tab/lauf">Zurück zu deinem Lauf</button>':'';
   }
-  // Wartet ein eigener Lauf auf die Spielleitung, sagt der Start warum (R1, Punkt 10)
+  // Eigene Einträge, die auf die Spielleitung warten: eine Zeile auf dem Start, sie führt in den eigenen Verlauf (Lukas, 23.12.2026). Kurze Läufe stehen dort nicht (512).
+  const meineOffenen=s=>(s.meine||[]).filter(e=>inPruefung(e)&&(e.art!=='lauf'||Number(e.meter)>=(Number(s.werte?.einheit_meter)||3000)));
   function pruefKarte(s){
-    const l=(s.meine||[]).filter(inPruefung);if(!l.length)return '';
-    return '<div class="p696sp-k p696sp-inpruefung" data-inpruefung><p class="p696sp-lbl orange">Wird geprüft</p>'+l.slice(0,3).map(e=>'<div><b>'+zeile(e)+'</b> <span class="p696sp-leise klein">'+esc(tagTxt(e.tag))+'</span><p>'+esc(pruefText(e.pruefgrund))+'</p></div>').join('')+
-      (l.length>3?'<p class="p696sp-leise klein">Und '+(l.length-3)+' weitere im Verlauf.</p>':'')+'</div>';
+    const n=meineOffenen(s).length;
+    return n?zeilenKnopf('meine',n===1?'1 Eintrag wird geprüft':n+' Einträge werden geprüft','',' data-inpruefung'):'';
   }
   const gemSatz=g=>{const x=gemStufen(g);return 'Zu zweit ein '+x.stufe+'-Pack, ab '+x.ab+' '+x.gross+', ab '+x.lagerAb+' einmal pro Woche das Trainingslager.';};
   // 01 Start

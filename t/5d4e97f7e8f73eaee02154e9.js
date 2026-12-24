@@ -412,7 +412,8 @@
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
         const r=T.state().run;await T.finish();
-        if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
+        if(r&&T.entfernt(r.id)){lastReceipt=null;msg(ENTFERNT[T.entfernt(r.id)]);}
+        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
       }
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){queue=(await E.list(me())).filter(r=>['queued','conflict'].includes(r.phase)&&r.c===d.id);render();live();if(cmd!=='fertig'||!navigator.onLine)return;}
@@ -533,9 +534,14 @@
     finally{busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');}
   }
   function iso(t){const time=new Date(t);if(!Number.isFinite(+time))throw new Error('Bitte Datum und Uhrzeit angeben.');return time.toISOString();}
+  // Fokusrahmen nur bei Bedienung mit der Tastatur: Das iPhone zeigt sie sonst auch nach einem Tipp, wenn die App den Fokus selbst setzt (design.css)
+  let tastatur=false;
+  const eingabe=t=>{tastatur=t;if(dlg)t?dlg.dataset.eingabe='tastatur':delete dlg.dataset.eingabe;};
+  document.addEventListener('keydown',e=>{if(['Tab','Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!(e.key!=='Tab'&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)))eingabe(true);},true);
+  document.addEventListener('pointerdown',()=>eingabe(false),true);
   async function open(id,initialTab='team'){
     if(!me())return;
-    if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);
+    if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);eingabe(tastatur);
       dlg.addEventListener('close',()=>{clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
@@ -573,7 +579,7 @@
       await refresh(activeRun?.c||id||null);if(!current()||!d)return;
       if(initialTab==='team'&&d.teilnahme&&d.darf&&T.state().run&&activeRun){tab='lauf';render();live();}
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
-      if(queue.some(r=>r.phase==='queued')||imported){await T.sync();if(current())await refresh(d.id);}
+      if(queue.some(r=>r.phase==='queued'||T.doppelt(r))||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
       if(!current())return;
       if(laedt){laedt=false;if(d&&offline){render();live();}}
@@ -724,8 +730,11 @@
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
+  const ENTFERNT={'23P01':'Für diese Zeit ist schon ein Lauf gespeichert. Der zweite wurde nicht übernommen.',P0699:'Unter 100 m wird kein Lauf gespeichert.'};
+  window.addEventListener('p696entfernt',e=>{const x=e.detail||{};if(x.owner===me()&&dlg?.open&&d?.id===x.c)msg(ENTFERNT[x.grund]||'');});
   window.addEventListener('p696auto',e=>{
     const x=e.detail||{};if(x.owner!==me())return;
+    if(T.entfernt(x.id)){if(dlg?.open)void refresh().catch(()=>{});msg(ENTFERNT[T.entfernt(x.id)]);return;}
     if(!x.leer)lastReceipt={owner:x.owner,c:x.c,id:x.id,source:x.source,start:x.start};
     if(!dlg?.open){msg(x.leer?'Lauf ohne Strecke beendet.':'Lauf aufgenommen und gespeichert.');return;}
     const text=x.leer?'<p>Seit 15 Minuten hast du dich nicht bewegt. Eine Strecke war nicht dabei, darum wurde nichts gespeichert.</p>'
