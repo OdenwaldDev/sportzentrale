@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.749', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.751', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.751',v:'0.99.751',datum:'2026-12-24',titel:'Run Club · App installieren',kurz:'Wähle iPhone oder Android.',punkte:[{r:'team',t:'Der Startlink zeigt beide Installationswege. Im selben Browser kommst du mit gültiger Anmeldung direkt zur Runde.'}]},
   {id:'0.99.749',v:'0.99.749',datum:'2026-12-24',titel:'Vom Training zum Pack',kurz:'Deine Trainingszeit kommt mit.',punkte:[{r:'team',t:'Nach dem Fit-Inn kannst du die Einheit im Run Club einreichen. Prüfe Sportart und Dauer und füge deinen Nachweis hinzu.'},{r:'team',t:'Health zeigt dir, wann dein letzter Messwert aufgezeichnet wurde.'}]},
   {id:'0.99.747',v:'0.99.747',datum:'2026-12-24',titel:'696 Run Club · Schneller zum Pack',kurz:'Dein Ziel bleibt beim Browserwechsel erhalten.',punkte:[{r:'team',t:'Der Mannschaftslink wartet auf dein Pack, wenn die Verbindung langsam ist. Du entscheidest selbst, wann du es aufreißt.'}]},
   {id:'0.99.746',v:'0.99.746',datum:'2026-12-26',titel:'696 Run Club · Dein Foto vor dem Start',kurz:'Schon vor dem Start gibt es eine Foto-Aufgabe. Dein Foto bringt dir ein Silber-Pack.',punkte:[{r:'team',t:'Die Aufgabe steht im Run Club auf der ersten Seite, bis Sonntag um 23:59 Uhr. Nur du auf dem Foto. Darunter siehst du die Fotos der anderen.'},{r:'admin',t:'Als Spielleitung siehst du beim Festlegen, was für die gewählte Woche schon steht und welches Pack es gibt.'}]},

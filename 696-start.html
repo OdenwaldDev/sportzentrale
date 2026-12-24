@@ -38,6 +38,12 @@ h2{font-size:23px}
 p{font-size:16px}
 :focus-visible{outline:2px solid #d4fc69;outline-offset:3px}
 @media(max-height:650px){header{height:155px;padding-top:14px}}
+#stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#stores a{margin:0;padding:14px;min-height:84px;align-items:flex-start;border:1px solid #495752;background:linear-gradient(125deg,#2c3936,#1f2829)}
+#stores a:after{content:'↗';color:var(--lime);font-size:18px}
+#stores small{margin-top:5px;font-weight:450;font-size:14px}
+#stores a:focus-visible,#stores a:hover{border-color:var(--lime)}
+@media(max-width:370px){#stores{grid-template-columns:1fr}#stores a{min-height:58px;padding:10px 14px;align-items:center}}
 </style>
 </head>
 <body>
@@ -50,10 +56,14 @@ p{font-size:16px}
 <p role="status" id="note"></p>
 <nav aria-label="Schritte"><button data-i="0" aria-current="step">01 · App</button><button data-i="1">02 · Konto</button><button data-i="2">03 · Pack</button></nav>
 <div id="steps" role="region" aria-label="Anleitung zum Mitlaufen" aria-roledescription="Karussell">
-<section aria-label="Schritt 1 von 3"><h2>SV/BSC auf dein Handy</h2><p>Du kannst auch direkt im Browser mitmachen. Die Winterrunde ist für Erwachsene der Ersten und Zweiten.</p>
-<div id="stores"><a id="android" href="https://svbsc.kaderwerk.pro/test.html?geraet=android&amp;direkt=1">Android · Google-Play-Anleitung</a>
-<a id="ios" href="https://apps.apple.com/de/app/id6833882593">iPhone · App Store</a></div>
-<button data-i="1">App schon installiert</button>
+<section aria-label="Schritt 1 von 3"><h2>iPhone oder Android?</h2>
+<p>Zum ersten Mal hier? Wähle dein Handy und installiere die SV/BSC-App.</p>
+<div id="stores">
+<a id="ios" target="_blank" rel="noopener noreferrer" href="https://apps.apple.com/de/app/id6833882593"><span>Apple · iPhone<small>App Store</small></span></a>
+<a id="android" target="_blank" rel="noopener noreferrer" href="https://svbsc.kaderwerk.pro/test.html?geraet=android&amp;direkt=1"><span>Android<small>Google Play</small></span></a>
+</div>
+<button data-i="1" id="installed">App schon installiert</button>
+<small>Die Winterrunde ist für Erwachsene der Ersten und Zweiten. Du kannst auch im Browser mitmachen.</small>
 </section>
 <section aria-label="Schritt 2 von 3"><h2>Dein Vereinskonto</h2><p>Öffne SV/BSC und melde dich mit deiner bisherigen E-Mail und deinem Passwort an.</p>
 <button class="go" data-i="2">Ich bin angemeldet</button><a href="https://svbsc.kaderwerk.pro/?pack=696#project696">Im Browser anmelden</a>
@@ -76,10 +86,12 @@ document.addEventListener('click',e=>{
  if(e.target.closest('a[href]:not([href^="#"])')&&!navigator.onLine){e.preventDefault();connection();note.scrollIntoView({block:'nearest'})}
 });
 const track=document.querySelector('#steps'),tabs=[...document.querySelectorAll('nav button')],slides=[...track.children],stores=document.querySelector('#stores');
-const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-if(ios)stores.prepend(document.querySelector('#ios'));
-if(ios||/Android/i.test(navigator.userAgent))stores.lastElementChild.hidden=true;
-stores.firstElementChild.classList.add('go');
+stores.addEventListener('click',event=>{
+ if(!navigator.onLine||!event.target.closest('a'))return;
+ const next=document.querySelector('#installed');
+ next.textContent='Weiter zum Konto';
+ next.classList.add('go');
+});
 function sync(){
  const i=Math.max(0,Math.min(slides.length-1,Math.round(track.scrollLeft/(track.clientWidth||1))));
  tabs.forEach((t,n)=>{if(n===i)t.setAttribute('aria-current','step');else t.removeAttribute('aria-current')});
