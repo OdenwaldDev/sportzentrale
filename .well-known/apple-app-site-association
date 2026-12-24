@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "3U8DNW8TKF.pro.kaderwerk.svbsc"
+        ],
+        "components": [
+          {
+            "/": "/696-start.html"
+          },
+          {
+            "/": "/696-start"
+          },
+          {
+            "/": "/696"
+          }
+        ]
+      }
+    ]
+  }
+}

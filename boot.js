@@ -1244,7 +1244,10 @@ if(native){
       if(SV.nativePushOeffnen)SV.nativePushOeffnen(a);else SV.nativePushWartet=a;
     }
   });
-  native.App?.addListener('appUrlOpen',ev=>{const h=String(ev?.url||'').split('#')[1];if(h&&!fitEingang(h)){if(SV.nativeLinkOeffnen)SV.nativeLinkOeffnen(h);else SV.nativeLinkWartet=h;}});
+  native.App?.addListener('appUrlOpen',ev=>{
+    // Der HTTPS-Einstieg verarbeitet keine Kommandos aus URL-Fragmenten.
+    try{if(['/696-start.html','/696-start','/696'].includes(new URL(ev.url).pathname))return}catch{return}
+    const h=String(ev?.url||'').split('#')[1];if(h&&!fitEingang(h)){if(SV.nativeLinkOeffnen)SV.nativeLinkOeffnen(h);else SV.nativeLinkWartet=h;}});
   // Bei schnellen App-Wechseln kann onPause ohne anschließendes onStop eintreten.
   native.App?.addListener('pause',()=>window.dispatchEvent(new Event('sv-native-pause')));
   native.App?.addListener('resume',()=>window.dispatchEvent(new Event('sv-native-resume')));

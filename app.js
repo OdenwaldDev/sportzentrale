@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.758', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.761', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.761',v:'0.99.761',datum:'2026-12-24',titel:'696 Run Club',kurz:'Kurzer Weg zum ersten Pack.',punkte:[{r:'team',t:'Mit svbsc.kaderwerk.pro/696 kommst du zum Run Club. Der bisherige Link funktioniert weiter.'}]},
   {id:'0.99.758',v:'0.99.758',datum:'2026-12-24',titel:'696 Run Club · Winter Edition',kurz:'Die Einladung zeigt jetzt die Winter-Packs.',punkte:[{r:'team',t:'Beim Teilen des Startlinks können Messenger die drei Packs als Vorschau anzeigen.'}]},
   {id:'0.99.754',v:'0.99.754',datum:'2026-12-24',titel:'696 Run Club · Winterrunde',kurz:'Die Packs auf einen Blick.',punkte:[{r:'team',t:'Auf der Startseite siehst du die Packs der Winterrunde. Bei der Anmeldung machen sie Platz für die Geräteauswahl.'}]},
   {id:'0.99.752',v:'0.99.752',datum:'2026-12-24',titel:'Run Club · Einfach einsteigen',kurz:'Zwei Wege zum Start.',punkte:[{r:'team',t:'Nur wer „Neu hier?“ wählt, sieht die Auswahl für iPhone und Android. Mit deinem Konto geht es direkt zum Run Club.'}]},

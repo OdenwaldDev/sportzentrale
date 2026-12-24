@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.758">
+<meta name="app-build" content="beta-0.99.761">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4610,18 +4610,43 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.758", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.761", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
-<script src="boot.js?v=0d309b4d741b"></script>
+<script src="boot.js?v=9bef43b8e6fb"></script>
 <script>
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{
-  if(new URLSearchParams(location.search).get('pack')!=='696'||location.hash!=='#project696')return;
+  let pending=false;
+  const app=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.App;
+  if(app){
+    let eventSeen=false,first=0;
+    function openLink(ev){
+      let link;
+      try{link=new URL(ev?.url)}catch{return}
+      if(link.origin!=='https://svbsc.kaderwerk.pro'||!['/696-start.html','/696-start','/696'].includes(link.pathname)||
+        link.username||link.password||link.hash||
+        [...link.searchParams.keys()].some(k=>!/^(utm_[a-z0-9_]+|fbclid|igsh|gclid)$/i.test(k)))return;
+      if(pending||Date.now()-first<2000||document.querySelector('dialog[open]')||
+         (typeof P696Tracker!=='undefined'&&P696Tracker.state?.()?.run))return;
+      first=Date.now();
+      start();
+    }
+    app.addListener?.('appUrlOpen',ev=>{eventSeen=true;openLink(ev)});
+    app.getLaunchUrl?.().then(ev=>{if(!eventSeen)openLink(ev)}).catch(()=>{});
+  }
+  if(new URLSearchParams(location.search).get('pack')==='696'&&location.hash==='#project696')start();
+  function start(){
+  if(pending)return;
+  pending=true;
+  const account=()=>window.__SVBC_USER?.id||window.SVBC?.user?.id;
+  let owner=account(),invite=null,originalHref;
+  const initialHash=location.hash;
   let entered=false,seen=false,timer,late,frame=0,stopped=false;
   const observer=new MutationObserver(check);
   function stop(){
-    stopped=true;observer.disconnect();clearTimeout(timer);clearTimeout(late);document.removeEventListener("pointerdown",manual,true);document.removeEventListener("keydown",manual,true);cancelAnimationFrame(frame);
+    if(invite?.getAttribute('href')==='./kabine.html?pack=696')invite.setAttribute('href',originalHref);
+    pending=false;stopped=true;observer.disconnect();clearTimeout(timer);clearTimeout(late);document.removeEventListener("pointerdown",manual,true);document.removeEventListener("keydown",manual,true);cancelAnimationFrame(frame);
     window.removeEventListener('online',check);
     document.removeEventListener('visibilitychange',check);
     window.removeEventListener('pagehide',stop);
@@ -4638,21 +4663,29 @@ a.kbtn{text-decoration:none;display:inline-block}
   function leave(){if(location.hash&&location.hash!=='#project696')stop()}
   function check(){
     if(stopped)return;
+    if(location.hash&&location.hash!==initialHash&&location.hash!=='#project696')return stop();
+    const current=account();
+    if(window.__svbcOut||(owner&&current!==owner))return stop();
+    if(current&&!owner)owner=current;
+    if(typeof P696Tracker!=='undefined'&&P696Tracker.state?.()?.run)return stop();
     const club=document.querySelector('dialog.p696[open]');
     if(!club){
       if(seen)return stop();
       const request=document.querySelector('a[href="kabine.html"],a[href="./kabine.html"]');
-      if(request)request.href='./kabine.html?pack=696';
+      if(request){
+        invite=request;originalHref=request.getAttribute('href');
+        request.href='./kabine.html?pack=696';
+      }
       // Beim Login ist die App bereits geladen, der ursprüngliche Hash kann verbraucht sein.
       const entry=document.querySelector('#p696entry[data-owner] [data-go="los"]');
       if(!entered&&entry&&!entry.disabled&&!document.querySelector('dialog[open]')&&
-        entry.closest('#p696entry').dataset.owner===(window.__SVBC_USER?.id||window.SVBC?.user?.id)&&!window.__svbcOut){
+        owner&&entry.closest('#p696entry').dataset.owner===owner){
         entered=true;entry.click();
       }
       return;
     }
     seen=true;
-    if((typeof P696Tracker!=='undefined'&&P696Tracker.state?.()?.run)||club.querySelector('dialog[open],[data-spiel="anmelden"]'))return stop();
+    if(club.querySelector('dialog[open],[data-spiel="anmelden"]'))return stop();
     const start=club.querySelector('[data-spiel-start]');
     if(!start)return;
     const pk=start.querySelector('[data-startpack] button[data-spiel="oeffnen"][data-pack]')||
@@ -4676,6 +4709,7 @@ a.kbtn{text-decoration:none;display:inline-block}
   window.addEventListener('pagehide',stop);
   window.addEventListener('hashchange',leave);
   timer=setTimeout(stop,300000);check();
+  }
 })();
 
 </script>
