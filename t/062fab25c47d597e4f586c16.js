@@ -222,7 +222,7 @@
 
   // 11 Anmeldung: drei Sätze, Einverständnis (Pflicht und freiwillig vom Server), Vorfreude-Packs, ein Knopf
   function darfProben(d,a,s){
-    return d.admin===true&&s?.spielleitung&&a?.erwachsen===true&&!a.mitglied&&a.darf===false&&a.offen!==false&&
+    return d.admin===true&&d.jugendschutz===false&&!d.teilnahme&&s?.spielleitung===true&&!!a&&!a.mitglied&&
       (typeof svRole==='function'?svRole():window.__SVBC_USER?.role)==='admin'&&!!P696Tracker.owner();
   }
   function probeBinden(dlg,d,s){
@@ -257,9 +257,11 @@
     const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
     const sek=(t,inh)=>'<div class="p696sp p696sp-seite p696sp-anmeldung" data-spiel-anmeldung>'+kopf(esc(kick),t)+(s?.spielleitung?leitHinweis(s):'')+inh+'</div>';
     if(a.mitglied)return '';
+    // Stand trennt Jugend von ungeprüft. Die lokale Demo braucht keinen Kadernachweis.
+    const demo=darfProben(d,a,s)?'<div class="p696sp-k" data-privat696></div>':'';
+    if(demo&&!(a.darf===true&&a.erwachsen===true&&a.offen===true))return sek('Privater Test',demo);
     // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
     if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
-    if(darfProben(d,a,s))return sek('Privater Test','<div class="p696sp-k" data-privat696></div>');
     if(a.darf===false && a.offen!==false)return sek('Kader fehlt','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
     if(a.offen===false){
       if(Date.parse(d.ende)<Date.now())return sek('Runde beendet','<div class="p696sp-k"><p>Die Anmeldung ist abgeschlossen.</p></div>');
@@ -269,7 +271,7 @@
     const box=(x,pflicht)=>'<label class="p696sp-haken'+(pflicht?' pflicht':'')+'"><input type="checkbox" name="'+esc(x.key)+'"'+(pflicht?' required':'')+'><span>'+esc(x.text)+(pflicht?'':' <em>freiwillig</em>')+
       (x.key==='foto'?'<small class="p696sp-hakeninfo">Das Foto kommt aus dem Bestand des Vereins. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.</small>':'')+'</span></label>';
     const n=Number(a.vorfreude_packs)||0;
-    return sek('Bist du dabei?','<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
+    return sek('Bist du dabei?',demo+'<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
       '<p class="p696sp-leise">Wer am '+esc(tagPunkt(d.ende))+' das meiste Gold hat, gewinnt.</p><p class="p696sp-lbl">Dein Einverständnis</p><div class="p696sp-haken-liste">'+
       (a.pflicht||[]).map(x=>box(x,true)).join('')+(a.freiwillig||[]).map(x=>box(x,false)).join('')+'</div>'+
       (a.hinweis?'<p class="p696sp-leise klein">'+esc(a.hinweis)+' Mehr dazu in der <a class="p696sp-textlink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>':'')+
