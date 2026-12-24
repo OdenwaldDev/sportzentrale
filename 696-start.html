@@ -44,6 +44,34 @@ p{font-size:16px}
 #stores small{margin-top:5px;font-weight:450;font-size:14px}
 #stores a:focus-visible,#stores a:hover{border-color:var(--lime)}
 @media(max-width:370px){#stores{grid-template-columns:1fr}#stores a{min-height:58px;padding:10px 14px;align-items:center}}
+
+body{background:#090e10}
+main{position:relative;display:flex;flex-direction:column;isolation:isolate;background:#0b1113;padding-bottom:0;overflow:hidden}
+header{height:clamp(210px,36svh,360px);padding-top:max(22px,env(safe-area-inset-top));background-position:center,center,50% 4%;position:relative;isolation:isolate}
+header:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#0b1113 100%);z-index:-1}
+h1{font-size:clamp(44px,14vw,72px);letter-spacing:-.02em}
+.actions{position:relative;z-index:1;margin-top:12px;gap:10px}
+.actions .go{box-shadow:0 6px 26px #bef93114;background:var(--lime)}
+.actions button{border:1px solid #495452;background:linear-gradient(115deg,#273131,#192322);color:#f5f8f6}
+.actions a,.actions button{transition:transform .16s ease,filter .16s ease;min-height:56px}
+.actions a:active,.actions button:active{transform:scale(.982)}
+.actions button:after{color:var(--lime)}
+.showcase{position:relative;flex:1;min-height:220px;display:grid;place-items:center;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 62%,#7d973639,transparent 65%)}
+#setup:not([hidden])+.showcase{display:none}
+.lanes{position:absolute;width:135%;height:100%;inset:0 auto auto -18%;opacity:.48;z-index:-1}
+.foils{position:relative;width:min(34%,16svh,148px);aspect-ratio:1041/1511;transform:translateY(-3%);animation:deal .54s cubic-bezier(.2,.8,.2,1) both}
+.foils i{position:absolute;inset:0;background:url("partner/run-foil-patches.webp") 0 0/200% 200% no-repeat;filter:drop-shadow(0 13px 10px #000b);transform-origin:50% 93%;overflow:hidden}
+.foils i:first-child{transform:translate(-47%,4%) rotate(-17deg) scale(.91)}
+.foils i:nth-child(2){background-position:100% 100%;transform:translate(47%,4%) rotate(17deg) scale(.91)}
+.foils i:last-child{background-position:0 100%}
+.foils i:last-child:after{content:"";position:absolute;inset:6% 3%;background:linear-gradient(110deg,transparent 36%,#c69b4866 49%,transparent 62%);transform:translateX(-160%);mix-blend-mode:screen;animation:foilLight 1.6s .6s ease-out 1}
+@keyframes deal{from{opacity:0;transform:translateY(7%) scale(.94)}}
+@keyframes foilLight{to{transform:translateX(160%)}}
+footer{justify-content:space-between;margin:0 24px;padding-bottom:max(8px,env(safe-area-inset-bottom));align-items:center;font-size:12px}
+footer span{font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:750;color:#c1ccc8}
+footer a{color:#afbbbc;text-decoration:none}
+@media(max-height:700px){header{height:clamp(164px,31svh,216px)}.showcase{min-height:178px}.foils{width:min(28%,15svh)}}
+@media(prefers-reduced-motion:reduce){.foils,.foils i:last-child:after{animation:none}.actions a,.actions button{transition:none}}
 </style>
 </head>
 <body>
@@ -78,7 +106,14 @@ p{font-size:16px}
 <a class="go" href="https://svbsc.kaderwerk.pro/?pack=696#project696">Zum 696 Run Club</a><small>Schon dabei? Ein verfügbares Pack erscheint als Vorschau. Erst „Pack aufreißen“ zählt. Öffnet sich der Browser? Nutze dort dein Vereinskonto oder folge dem Weg in der App.</small></section>
 </div>
 </div>
-<footer><a href="https://svbsc.kaderwerk.pro/datenschutz.html">Datenschutz</a></footer>
+<div class="showcase" aria-hidden="true">
+<svg class="lanes" viewBox="0 0 520 280" preserveAspectRatio="none" fill="none">
+<defs><linearGradient id="track" x1="0" x2="1"><stop stop-color="#6da4b1" stop-opacity="0"/><stop offset=".32" stop-color="#b9dd79"/><stop offset=".74" stop-color="#9fc776"/><stop offset="1" stop-color="#90afbf" stop-opacity="0"/></linearGradient></defs>
+<g stroke="url(#track)" stroke-width="1">
+<path d="M-20 177Q95 48 261 117T565 21"/><path opacity=".6" d="M-20 200Q95 60 261 130T565 32"/><path opacity=".4" d="M-20 224Q95 72 261 143T565 43"/><path opacity=".25" d="M-20 248Q95 84 261 156T565 54"/></g>
+</svg>
+<div class="foils"><i></i><i></i><i></i></div></div>
+<footer><span>Winterrunde · 28.12. – 24.01.</span><a href="https://svbsc.kaderwerk.pro/datenschutz.html">Datenschutz</a></footer>
 </main>
 <script>
 const note=document.getElementById('note');
