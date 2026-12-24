@@ -673,7 +673,9 @@
       }
       if(manage&&!banner){
         const links=document.createElement('div');links.className='p696-actions';
-        links.innerHTML=action('leitung','Laufchallenge öffnen');
+        links.innerHTML=(x.spiel&&!x.teilnahme&&karteBis(x)>Date.now()?action('privat696','Privates Testpack',true):'')+action('leitung','Laufchallenge öffnen');
+        const probe=links.querySelector('[data-go="privat696"]');
+        if(probe)probe.onclick=()=>{if(uid===me()&&role()==='admin')void open(x.id,'team')};
 
         links.querySelector('[data-go="leitung"]').onclick=()=>open(x.id,'admin');
         el.append(links);

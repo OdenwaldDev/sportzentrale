@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.766">
+<meta name="app-build" content="beta-0.99.767">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4610,7 +4610,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.766", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.767", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=a32dda7db7f4"></script>
@@ -4677,9 +4677,9 @@ a.kbtn{text-decoration:none;display:inline-block}
         request.href='./kabine.html?pack=696';
       }
       // Beim Login ist die App bereits geladen, der ursprüngliche Hash kann verbraucht sein.
-      const entry=document.querySelector('#p696entry[data-owner] [data-go="los"]');
+      const entry=document.querySelector('#p696entry[data-owner] [data-go="los"],#p696verwaltung[data-owner] [data-go="privat696"]');
       if(!entered&&entry&&!entry.disabled&&!document.querySelector('dialog[open]')&&
-        owner&&entry.closest('#p696entry').dataset.owner===owner){
+        owner&&entry.closest('#p696entry,#p696verwaltung').dataset.owner===owner){
         entered=true;entry.click();
       }
       return;
@@ -4687,8 +4687,9 @@ a.kbtn{text-decoration:none;display:inline-block}
     seen=true;
     if(club.querySelector('dialog[open],[data-spiel="anmelden"]'))return stop();
     const start=club.querySelector('[data-spiel-start]');
-    if(!start)return;
-    const pk=start.querySelector('[data-startpack] button[data-spiel="oeffnen"][data-pack]')||
+    const demo=club.querySelector('[data-privat696] button.p696sp-haupt');
+    if(!start&&!demo)return;
+    const pk=demo||start.querySelector('[data-startpack] button[data-spiel="oeffnen"][data-pack]')||
       start.querySelector('button[data-spiel="oeffnen"][data-pack]');
     if(!pk){
       // A late render may append the pack after the page shell.
@@ -4701,6 +4702,7 @@ a.kbtn{text-decoration:none;display:inline-block}
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(pk.isConnected&&pk.getClientRects().length)check()});
       return;
     }
+    if(demo&&(!owner||owner!==account()))return stop();
     stop();pk.click();
   }
   observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','disabled','data-owner','data-pack']});
