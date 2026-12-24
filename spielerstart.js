@@ -52,7 +52,7 @@ const {error}=await sb.auth.signInWithPassword({email:z.mail,password:z.pass});
 if(error)throw error;
 sessionStorage.removeItem(zugangsschluessel);localStorage.removeItem(schluessel);
 if('caches' in window)await caches.delete('svbc-spielerstart').catch(()=>{});
-location.replace('./');
+location.replace(new URLSearchParams(location.search).get('pack')==='696'?'./?pack=696#project696':'./');
 }catch{anmeldeLauf=false;$('stand').textContent=FREI_TEXT+' Falls es nicht klappt, tippe auf „Nochmal anmelden“.';$('aktualisieren').hidden=false;$('aktualisieren').textContent='Nochmal anmelden';$('aktualisieren').onclick=()=>selbstAnmelden();}
 }
 async function wartestand(){
@@ -106,11 +106,17 @@ if(e instanceof TypeError||e.name==='TimeoutError')t='Die Verbindung hat nicht g
 else if(t==='Prüfe deine Angaben, das Passwort und die Mitteilungen.')t='Die Anfrage wurde nicht angenommen. Prüfe, ob die Mitteilungen erlaubt sind und ob dein Geburtsdatum stimmt. '+(android?'Öffne diese Seite am besten in Chrome. ':'')+'Dann tippe noch einmal auf den Knopf.';
 fehler(t);}finally{knopf.disabled=false;}
 };
-const klein=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+// Gleiche Schreibweise wie private.hp_nm. Nur Vorschlag, niemals automatische Freigabe.
+const klein=t=>String(t||'').normalize('NFC').toLowerCase()
+.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss')
+.normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
 function kaderVorschlag(a,kader){
 if(a.spieler)return a.spieler;
 const w=klein(a.name);if(w.length<2)return '';
-const treffer=kader.filter(k=>{const n=klein(k.name);return w.every(x=>n.includes(x));});
+const treffer=kader.filter(k=>{
+  const n=klein(k.name);
+  return w.every(x=>{const i=n.indexOf(x);if(i<0)return false;n.splice(i,1);return true;});
+});
 return treffer.length===1?treffer[0].id:'';
 }
 // Persönlicher Zugangslink: Die Leitung erstellt ihn für freigegebene Spieler ohne Passwort. Der Link steht nur hier im Browser, gespeichert wird nur sein Prüfwert.
@@ -159,7 +165,7 @@ const {error}=await sb.auth.signInWithPassword({email:mail,password:pw});
 if(error)throw gespeichert?Error('Dein Passwort ist gespeichert. Melde dich jetzt in der Vereins-App mit deiner E-Mail-Adresse und diesem Passwort an.'):grund;
 try{localStorage.removeItem(schluessel);sessionStorage.removeItem(zugangsschluessel);}catch{}
 if(android&&!nativ){$('zform').hidden=true;$('zkopf').hidden=true;$('zfertig').hidden=false;$('zfertig').scrollIntoView();}
-else location.replace('./');
+else location.replace(new URLSearchParams(location.search).get('pack')==='696'?'./?pack=696#project696':'./');
 }catch(e){sagen(e instanceof TypeError||e?.name==='TimeoutError'?'Die Verbindung hat nicht geklappt. Prüfe dein Internet und tippe noch einmal auf den Knopf.':(e.message||'Bitte versuche es erneut.'));}
 finally{knopf.disabled=false;knopf.textContent='Passwort speichern und anmelden';}
 };
@@ -222,6 +228,8 @@ catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{nzKnopf.disa
 };
 mannschaft.onchange=()=>{delete nzKnopf.dataset.sicher;nzKnopf.textContent='Als Neuzugang aufnehmen';};
 nz.append(mannschaft,nzKnopf);karte.append(nz);
+nz.hidden=!!auswahl.value;
+auswahl.addEventListener('change',()=>{nz.hidden=!!auswahl.value;mannschaft.onchange();});
 }
 liste.append(karte);
 }

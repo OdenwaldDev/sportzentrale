@@ -4614,5 +4614,52 @@ a.kbtn{text-decoration:none;display:inline-block}
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=0d309b4d741b"></script>
+<script>
+/* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
+(()=>{
+  if(new URLSearchParams(location.search).get('pack')!=='696'||location.hash!=='#project696')return;
+  let entered=false,seen=false,timer;
+  const observer=new MutationObserver(check);
+  function stop(){
+    observer.disconnect();clearTimeout(timer);
+    window.removeEventListener('pagehide',stop);
+    window.removeEventListener('hashchange',leave);
+    const url=new URL(location.href);
+    if(url.searchParams.get('pack')==='696'){
+      url.searchParams.delete('pack');
+      try{history.replaceState(history.state,'',url.href)}catch{}
+    }
+  }
+  function leave(){if(location.hash&&location.hash!=='#project696')stop()}
+  function check(){
+    const club=document.querySelector('dialog.p696[open]');
+    if(!club){
+      if(seen)return stop();
+      const request=document.querySelector('a[href="kabine.html"],a[href="./kabine.html"]');
+      if(request)request.href='./kabine.html?pack=696';
+      // Beim Login ist die App bereits geladen, der ursprüngliche Hash kann verbraucht sein.
+      const entry=document.querySelector('#p696entry[data-owner] [data-go="los"]');
+      if(!entered&&entry&&!entry.disabled&&!document.querySelector('dialog[open]')&&
+        entry.closest('#p696entry').dataset.owner===(window.__SVBC_USER?.id||window.SVBC?.user?.id)&&!window.__svbcOut){
+        entered=true;entry.click();
+      }
+      return;
+    }
+    seen=true;
+    if((typeof P696Tracker!=='undefined'&&P696Tracker.state?.()?.run)||club.querySelector('dialog[open],[data-spiel="anmelden"]'))return stop();
+    const start=club.querySelector('[data-spiel-start]');
+    if(!start)return;
+    const pk=start.querySelector('[data-startpack] button[data-spiel="oeffnen"][data-pack]')||
+      start.querySelector('button[data-spiel="oeffnen"][data-pack]');
+    stop();
+    if(pk&&!pk.disabled&&pk.getClientRects().length&&navigator.onLine)pk.click();
+  }
+  observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+  window.addEventListener('pagehide',stop);
+  window.addEventListener('hashchange',leave);
+  timer=setTimeout(stop,300000);check();
+})();
+
+</script>
 </body>
 </html>
