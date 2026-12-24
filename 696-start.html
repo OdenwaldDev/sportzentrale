@@ -9,7 +9,7 @@
 /* Nur ein Wegweiser. Die App prüft die Sitzung und sämtliche Rechte selbst. */
 try {
  if(location.protocol==='https:' && location.hostname==='svbsc.kaderwerk.pro' && navigator.onLine &&
-    !location.search && !location.hash && window.top===window.self &&
+    [...new URLSearchParams(location.search).keys()].every(k=>/^(utm_[a-z0-9_]+|fbclid|igsh|gclid)$/i.test(k)) && !location.hash && window.top===window.self &&
     performance.getEntriesByType('navigation')[0]?.type!=='back_forward'){
    const session=JSON.parse(localStorage.getItem('svbc-auth'));
    if(session?.user?.id && Number(session.expires_at)>Date.now()/1000+15)

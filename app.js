@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.746', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.747', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.747',v:'0.99.747',datum:'2026-12-24',titel:'696 Run Club · Schneller zum Pack',kurz:'Dein Ziel bleibt beim Browserwechsel erhalten.',punkte:[{r:'team',t:'Der Mannschaftslink wartet auf dein Pack, wenn die Verbindung langsam ist. Du entscheidest selbst, wann du es aufreißt.'}]},
   {id:'0.99.746',v:'0.99.746',datum:'2026-12-26',titel:'696 Run Club · Dein Foto vor dem Start',kurz:'Schon vor dem Start gibt es eine Foto-Aufgabe. Dein Foto bringt dir ein Silber-Pack.',punkte:[{r:'team',t:'Die Aufgabe steht im Run Club auf der ersten Seite, bis Sonntag um 23:59 Uhr. Nur du auf dem Foto. Darunter siehst du die Fotos der anderen.'},{r:'admin',t:'Als Spielleitung siehst du beim Festlegen, was für die gewählte Woche schon steht und welches Pack es gibt.'}]},
   {id:'0.99.745',v:'0.99.745',datum:'2026-12-24',titel:'696 Run Club · Deine Karten',kurz:'Wische durch dein Pack und tippe eine Karte an, um sie genauer anzusehen.',punkte:[{r:'team',t:'Mit Sammeln schließt du das Pack. Unter Karten findest du deine Sonderkarten. Spielbare Laufkarten kannst du auch unterwegs aufrufen und nach Bestätigung aktivieren.'}]},
   {id:'0.99.744',v:'0.99.744',datum:'2026-12-27',titel:'696 Run Club · Kurz erinnert',kurz:'Mit deinem Haken sagt dir die App, wenn Packs ablaufen, ein Duell wartet oder dich jemand angreift.',punkte:[{r:'team',t:'Erinnert wirst du an den Start, montags an dein Duell, abends an ablaufende Packs oder ans Eintragen, sonntags an den Wochenabschluss und an Feiertagen an dein Geschenk-Pack.'},{r:'team',t:'Greift dich jemand an oder wird ein Eintrag von dir gestrichen, erfährst du es sofort. Nachts bleibt es still, dann kommt es um 7 Uhr.'},{r:'team',t:'Höchstens zwei am Tag, ein gestrichener Eintrag kommt dazu. An oder aus: im Run Club unter „Dein Bereich“.'}]},

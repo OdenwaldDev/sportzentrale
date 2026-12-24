@@ -2,6 +2,8 @@
 'use strict';
 const $=id=>document.getElementById(id), cfg=window.SPIELERSTART_CFG, schluessel='svbc_spielerstart_1', zugangsschluessel='svbc_spielerstart_zugang';
 const sb=window.supabase.createClient(cfg.url,cfg.anon,{auth:{storageKey:'svbc-auth',detectSessionInUrl:false}});
+const zumPack=new URLSearchParams(location.search).get('pack')==='696';
+if(zumPack&&$('zweiter')){$('zweiter').href='./?pack=696#project696';$('zweiter').textContent='Im Browser zum Run Club';}
 const fehler=t=>{$('fehler').textContent=t||'';};
 const ua=navigator.userAgent,android=/Android/i.test(ua),samsung=/SamsungBrowser/i.test(ua),nativ=!!window.Capacitor?.isNativePlatform?.(),eigenstaendig=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const element=(tag,inhalt)=>{const el=document.createElement(tag);el.textContent=inhalt;return el;};
@@ -260,7 +262,7 @@ $('kopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location
 if(location.hash==='#passwort'){$('erneuern').checked=true;$('erneuern').closest('details').open=true;}
 $('zeigen').onchange=()=>{$('pass').type=$('zeigen').checked?'text':'password';};
 if(samsung&&!nativ)$('samsung').hidden=false;
-$('linkkopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);fehler('Link kopiert. Öffne jetzt Chrome und füge ihn in die Adresszeile ein.');}catch{fehler('Kopieren hat nicht geklappt. Öffne Chrome und gib dort die Adresse dieser Seite ein.');}};
+$('linkkopieren').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+(zumPack?'?pack=696':''));fehler('Link kopiert. Öffne jetzt Chrome und füge ihn in die Adresszeile ein.');}catch{fehler('Kopieren hat nicht geklappt. Öffne Chrome und gib dort die Adresse dieser Seite ein.');}};
 if(android&&!nativ&&!eigenstaendig)$('androidhilfe').hidden=false;
 $('geb').max=new Date().toISOString().slice(0,10);
 const vor=lesen('svbc_start_vor',sessionStorage);if(vor){if(vor.einladung)sessionStorage.setItem('svbc_start_einladung',vor.einladung);for(const f of ['name','mail','tel','geb','team'])$(f).value=vor[f]||'';sessionStorage.removeItem('svbc_start_vor');}
