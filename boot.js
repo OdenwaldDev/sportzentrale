@@ -1305,10 +1305,13 @@ async function loadAndStart(){
 
 /* ---------- Öffentliche Funktionen für die App ---------- */
 async function svStopDaySync(){
- try{
-  const c=window.Capacitor;
-  if(c?.getPlatform?.()==='android'&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))await c.Plugins.SVSteps.stopDaySync();
- }catch{}
+ const c=window.Capacitor;
+ if(c?.getPlatform?.()!=='android')return;
+ const methods=c.PluginHeaders?.find(h=>h.name==='SVSteps')?.methods||[];
+ // Each service must stop independently, even on older builds or a plugin error.
+ await Promise.allSettled(['stopHourSync','stopDaySync'].map(async name=>{
+  if(methods.some(m=>m.name===name))await c.Plugins.SVSteps[name]();
+ }));
 }
 SV.signOut=async function(){
   window.__svbcOut=true;
@@ -1338,7 +1341,9 @@ sb.auth.onAuthStateChange((ev,s)=>{
   const prior=window.__SVBC_USER?.id||SV.profile?.id;
   if(SV.fitinnDirekt && (ev==='SIGNED_OUT' || (s && s.user.id!==SV.profile?.id))){
     card.replaceChildren();
-    void Promise.resolve(window.__svbcOut?null:SV.vorPushAbmeldung?.(prior,{nurLokal:true})).finally(()=>location.reload());
+    if(window.__svbcOut)return;
+    window.__svbcOut=true;
+    void Promise.allSettled([svStopDaySync(),SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).finally(()=>location.reload());
     return;
   }
   if(!prior||window.__svbcOut||!(ev==='SIGNED_OUT'||(s?.user?.id&&s.user.id!==prior)))return;

@@ -1,3 +1,192 @@
+      phases:key==='sleep'&&Number.isFinite(value)&&Array.isArray(stages)?()=>hzSleepPhases(stages,day,value):null,
+      weekday:day.toLocaleDateString('de-DE',{weekday:'short'}).replace('.',''),
+      date:day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
+    });
+    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,
+     context:()=>{
+      const values={};
+      for(const row of summary.querySelectorAll('.hz-series')){
+       if(!row.mixed&&row.series)values[row.dataset.measure]=row.series.slice(0,i+1).map(n=>Number.isFinite(n)&&row.dataset.measure==='sleep'?n*60:n);
+      }
+      const tags=Array.from({length:i+1},(_,j)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+j-i,12).toLocaleDateString('sv-SE'));
+      return ringContext(key,values,tags);
+     },phases:key==='sleep'&&ok&&!mixed?hzSleepPhases(stages,date,n):null});
+   };
+   const measured=days.slice(0,i+1).filter(Number.isFinite);
+   const count=measured.length,peak=Math.max(0,...measured);
+   const coverage=i===0?'Erster Tag der Ansicht':count+' von '+(i+1)+' Tagen mit Daten';
+   const source=open.firstChild.textContent+' · '+date.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+' · '+coverage;
+   let missing='Für diesen Tag fehlt ein Messwert. Der leere Ring bedeutet nicht null.';
+   if(!ok){
+    let j=i-1;
+    while(j>=0&&!Number.isFinite(days[j]))j--;
+    if(j>=0){
+     const prior=new Date(now);prior.setDate(prior.getDate()+j-6);
+     missing+=' Letzter Wert davor am '+prior.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+': '+format(days[j])+'.';
+    }else missing+=' In dieser Ansicht gibt es keinen früheren Wert.';
+   }
+   if(key==='sleep'&&i===6&&ok&&!mixed&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&!window.__svbcOut){
+    let plan;
+    try{plan=JSON.parse(localStorage.getItem('sv-sleep-plan-v1:'+uid))}catch{}
+    if(hzPlanPruefen(plan)){
+     const diff=plan.goal-minutes,pending=now.getHours()<12;
+     const change=(pending?'Vorläufig · ':'')+(diff>0?diff+' Min. bis zum Ziel':'Ziel erreicht');
+     return ring('Schlaf',v,' h',Math.min(1,minutes/plan.goal),'#a4baff',{source,change,
+      calc:'Dein Ziel liegt bei '+format(plan.goal/60).replace(/ 0 min$/,'')+'. '+change+'.',
+      meaning:(pending?'Das Messfenster endet um 12 Uhr. ':'')+'Dein Ziel kannst du unter „Schlaf planen“ ändern.'});
+    }
+   }
+   const standalone=ok&&(mixed||count<2);
+   const calc=!ok?(problem||missing):mixed?hzQuellenHinweis(key):count<2?(i===0?'Für den ersten Tag der Ansicht fehlt ein früherer Vergleichswert.':'Ein Tageswert ist da. Ab zwei vergleichbaren Tagen siehst du die Ringfüllung.'):peak===0?'Alle erfassten Werte liegen bei null. Der Ring bleibt leer.':format(n)+' geteilt durch '+format(peak)+' (Höchstwert bis zu diesem Tag in der Ansicht) ergibt rund '+Math.round(n/peak*100)+' % Ringfüllung.';
+   const guidance={
+    sleep:'Prüfe, ob deine Uhr die Nacht aufgezeichnet hat und Schlafdaten teilt.',
+    rest:'Prüfe, ob dein Tracker den Ruhepuls separat teilt. Einzelne Pulsmessungen reichen dafür nicht.',
+    energy:'Prüfe, ob dein Tracker aktive Kalorien getrennt vom Gesamtverbrauch teilt.'
+   };
+   const meaning=problem?'Der Ring bleibt leer.':!ok&&i===6?guidance[key]+' Schau in '+open.firstChild.textContent+' nach, ob der Wert vorliegt und SVBSC ihn lesen darf.':standalone?'Der gestrichelte Ring zeigt einen Messwert ohne Wochenvergleich.':{sleep:'Die Schlafdauer umfasst das Zeitfenster von 12 Uhr am Vortag bis 12 Uhr. Der Ring zeigt kein persönliches Schlafziel.',rest:'Der Ruhepuls wird in Schlägen pro Minute angegeben. Ohne Messwert bleibt der Ring leer.',energy:'Geschätzte Aktivkalorien des Tages, auch außerhalb des Trainings. Das ist kein Belastungsscore.'}[key];
+   const prior=days.slice(0,i).filter(Number.isFinite);
+   const outside=!mixed&&hzAusserhalb(key,n,prior,i===6&&now.getHours()<12);
+   if(key==='rest'&&ok&&!mixed){
+    return restRing(ring,n,v,prior,source,format);
+   }
+   return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
+  };
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.mixed=mixed;row.series=days;row.format=format;
+  if(key==='sleep')row.previousSleep=i=>{
+   if(Number.isFinite(days[i]))return;
+   for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
+  };
+  label.textContent=measures[key][0]+(key==='sleep'&&now.getHours()<12?' · vorläufig':'');
+  value.textContent=format(latest);
+  const description=[];
+  days.forEach((v,i)=>{
+   const date=new Date(now);date.setDate(date.getDate()+i-6);
+   const dot=document.createElement('i');
+   if(Number.isFinite(v))dot.style.height=Math.max(2,Math.round(v/(max||1)*44))+'px';
+   else dot.className='hz-gap';
+   dot.style.animationDelay=i*35+'ms';
+   graph.append(dot);
+   description.push(date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' '+format(v));
+  });
+  graph.setAttribute('role','img');graph.setAttribute('aria-label',description.join(', '));
+  row.showDay=i=>{
+   const recorded=days.slice(0,i).filter(Number.isFinite);
+   const baseline=hzReferenz(key,recorded);
+   mean.textContent=mixed?'Datenquelle unklar oder gewechselt':baseline!==null?(key==='energy'?'Ø ':'Median ')+format(baseline)+' · '+recorded.length+' Tage davor':'Noch kein Vergleich';
+   value.textContent=format(days[i]);
+   label.textContent=measures[key][0]+(i===6?(key==='sleep'?(now.getHours()<12?' · vorläufig':''):' · bisher'):'');
+   Array.from(graph.children).forEach((bar,j)=>bar.classList.toggle('hz-current',i===j));
+  };
+  const mean=document.createElement('small');
+  mean.className='hz-mean';
+  row.append(label,value,mean,graph);summary.append(row);row.showDay(6);
+ }
+ const expand=()=>{
+  open.setAttribute('aria-expanded','true');open.children[1].textContent='Heute';
+  open.lastChild.textContent='Werte ausblenden';
+ };
+ const passiveIOS=os==='ios'&&typeof api.refreshOverview==='function'&&
+  cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='refreshOverview'));
+ const canResume=os==='android'||passiveIOS;
+ open.onclick=()=>loadOverview(false);
+ async function loadOverview(passive,renew=false,reconnecting=false){
+  if(passive&&HZ.nativePaused)return;
+  const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
+  reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
+  pendingAuto=renew?'periodic':passive?'resume':null;
+  expand();connection('Werte werden geladen');
+  const id=++seq,valid=()=>seq===id&&active()&&['menü','werte'].includes(box.dataset.view);
+  if(!valid()){clearOverview();return}
+  personal();
+  const when=new Date(),cut=new Date(when);
+  cut.setHours(when.getHours()<12?12:24,0,0,0);
+  const end=Math.min(+cut,+when+900000);
+  cancel=fwMessfenster(summary,'sleep',reset,valid,end);
+  const expire=cancel;
+  const waiting=setTimeout(()=>{
+   if(!valid())return;
+   reset();expand();connection('Erneut abrufen');
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='hz-extra-retry';retry.textContent='Erneut abrufen';
+   retry.onclick=()=>{if(active()&&retry.isConnected){reset();open.click()}};
+   summary.append('Keine Antwort vom Gerät. ',retry);
+  },30000);
+  cancel=()=>{clearTimeout(waiting);expire()};
+  const stamp=summary.firstElementChild;
+  const archiveDays=Array.from({length:6},(_,i)=>{
+   const d=new Date(when);d.setDate(d.getDate()+i-6);
+   return {tag:d.toLocaleDateString('sv-SE')};
+  });
+  const comparisons=[];
+  const unavailable=[],missing=[],skipped=Symbol();
+  let hasReadings=false;
+  for(const key of keys){
+   stamp.textContent=measures[key][0]+' wird abgerufen';
+   try{
+    // Nur explizit übersprungene Werte und technische Einzelausfälle überstehen die erneute Kontoprüfung.
+    const unavailableValue=Symbol();
+    const data=await fwGeraeteLesen(uid,valid,async()=>{
+     const opts=os==='android'?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
+     try{
+      if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
+      return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
+     }
+     catch(err){
+      if(os==='android'&&!err?.code&&err?.message==='NotGrantedForOverview')return skipped;
+      const sleepError=os==='ios'&&key==='sleep'&&err?.message==='Schlafdaten nicht verfügbar';
+      if(key==='rest'&&err?.code==='UNIMPLEMENTED')return unavailableValue;
+      if(!err?.code&&(err?.message==='Unavailable'||sleepError))return unavailableValue;
+      throw err;
+     }
+    },key);
+    if(data===unavailableValue)unavailable.push(measures[key][0]);
+    if(!valid()||Date.now()>=end)return;
+    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
+    if(days?.some(Number.isFinite))hasReadings=true;
+    if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
+    const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
+    const field={sleep:'schlaf_min',rest:'ruhepuls',energy:'aktiv_kcal'}[key];
+    if(field&&days&&!mixed)archiveDays.forEach((row,i)=>{
+     if(!Number.isFinite(days[i]))return;
+     const n=Math.round(days[i]*(key==='sleep'?60:1));
+     if(n>=0&&(n>0||key==='energy'))row[field]=n;
+    });
+    const issue=data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null;
+    addTrend(key,days||Array(7).fill(null),mixed,issue,key==='sleep'?data?.stages:null);
+    if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
+    if(key==='sleep'&&days?.[6])option.hidden=false;
+   }catch(err){
+    clearTimeout(waiting);
+    if(!valid())return;
+    summary.replaceChildren();option.hidden=true;connection('Erneut abrufen');
+    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);
+    if(err?.code==='HEALTH_ACCESS'&&err.verbindung){
+     stamp.textContent='Verbindung unterbrochen. Dein Konto konnte nicht geprüft werden.';
+     const retry=document.createElement('button');
+     retry.type='button';retry.className='hz-extra-retry';retry.textContent='Erneut abrufen';
+     retry.onclick=()=>{if(valid()&&retry.isConnected){reset();open.click()}};
+     summary.append(retry);
+     if(passive)box.retryOnline=()=>{
+      if(!valid()||Date.now()>=end||!retry.isConnected||document.hidden)return;
+      const pref=renew?periodic:resumeCheck;
+      try{if(!pref.checked||localStorage.getItem((renew?'sv-periodic:':'sv-overview:')+uid)!=='1')return}catch{return}
+      box.retryOnline=null;
+      loadOverview(true,renew,true);
+     };
+     return;
+    }
+    if(fwLeserechtFehlt(os,err)){
+     open.children[1].textContent='Freigabe fehlt';
+     open.lastChild.textContent=measures[key][0];
+     const retry=document.createElement('button');retry.type='button';retry.textContent='Nach Freigabe erneut prüfen';
+     retry.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
+     summary.append(retry);
+    }
+    return;
+   }
+  }
+  pendingAuto=null;clearTimeout(waiting);
+  if(missing.some(([,i])=>i===-4)){
    const access=document.createElement('button');
    access.type='button';access.textContent='Freigaben prüfen';
    access.onclick=()=>{
@@ -178,6 +367,7 @@ function hzLeereWocheBestaetigt(missing){
   const id=++seq,valid=()=>seq===id&&active()&&(!single||extra.open);
   if(!valid())return;
   personal();
+  if(!silent)(single?extra:read).after(out);
   read.setAttribute('aria-pressed','true');out.textContent=name+' wird geladen';
   const waiting=setTimeout(()=>{
    if(!valid())return;
@@ -407,7 +597,7 @@ window.addEventListener('storage',e=>{
  }
 });
 function hzSleepPhases(stages,date,hours){
- if(!Array.isArray(stages)||!stages.length||stages.length>4096||!(hours>0))return null;
+ if(!Array.isArray(stages)||!stages.length||stages.length>4096||!Number.isFinite(hours)||!(hours>0))return null;
  const noon=new Date(date);noon.setHours(12,0,0,0);
  const end=Math.min(+noon,Date.now());noon.setDate(noon.getDate()-1);
  const parts=[];
@@ -433,21 +623,42 @@ function hzSleepPhases(stages,date,hours){
   else if(merged[i-1]?.stop===p.start&&merged[i+1]?.start===p.stop)wakes++;
  }
  if(!sleep||sleep>hours*3600000+60000)return null;
- return {merged,totals,wakes};
+ return {merged,totals,wakes,sleep,reported:hours*3600000};
 }
-function hzSleepChart({merged,totals,wakes}){
+function hzSleepChart({merged,totals,wakes,sleep,reported}){
  const section=document.createElement('section');
  section.className='hz-sleep-chart';
  const first=merged[0].start,last=merged.at(-1).stop;
+ const gap=last-first-Object.values(totals).reduce((sum,ms)=>sum+ms,0);
+ const duration=ms=>{
+  if(ms<60000)return '<1 min';
+  const minutes=Math.round(ms/60000);
+  if(minutes<60)return minutes+' min';
+  return Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'');
+ };
  const time=at=>new Date(at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
  const head=document.createElement('h3');
  head.textContent='Schlafphasen · '+time(first)+' – '+time(last);section.append(head);
+ // Gesamtschlaf und Zeitspanne sind verschieden. Lücken können auch Wachzeit sein.
+ const complete=Number.isFinite(reported)&&Math.abs(reported-sleep)<60000;
+ if(Number.isFinite(reported)&&reported-sleep>=60000){
+  const coverage=document.createElement('p');
+  coverage.className='hz-stage-coverage';
+  coverage.textContent='Phasen für '+duration(sleep)+' von '+duration(reported)+' Schlaf';
+  section.append(coverage);
+ }
  for(const [kind,name,color] of [['awake','Wach','#ffad68'],['rem','REM','#8cdbe8'],['light','Leicht / Kern','#9aafff'],['deep','Tief','#b69afa']]){
   if(!totals[kind])continue;
   const row=document.createElement('div'),label=document.createElement('span'),track=document.createElement('div'),value=document.createElement('b');
   label.textContent=name;
-  const minutes=Math.round(totals[kind]/60000);
-  value.textContent=minutes>=60?Math.floor(minutes/60)+' h '+minutes%60+' min':(minutes||'<1')+' min';
+  value.textContent=duration(totals[kind]);
+  if(complete&&kind!=='awake'){
+   const share=document.createElement('span'),percent=Math.round(100*totals[kind]/sleep);
+   share.className='hz-stage-share';
+   share.textContent=(percent===0?'<1':percent===100&&totals[kind]<sleep?'>99':percent)+' %';
+   share.setAttribute('aria-label',share.textContent+' der Schlafzeit');
+   value.append(share);
+  }
   for(const p of merged)if(p.kind===kind){
    const bar=document.createElement('i');bar.style.background=color;
    bar.style.left=(p.start-first)*100/(last-first)+'%';bar.style.width=(p.stop-p.start)*100/(last-first)+'%';
@@ -456,7 +667,7 @@ function hzSleepChart({merged,totals,wakes}){
   row.append(label,track,value);section.append(row);
  }
  const note=document.createElement('small');
- note.textContent=(wakes?wakes+(wakes===1?' Wachphase':' Wachphasen')+' zwischen Schlafphasen · ':'')+'Tracker-Schätzung · Lücken ohne Zuordnung';
+ note.textContent=(wakes?wakes+(wakes===1?' Wachphase':' Wachphasen')+' zwischen Schlafphasen · ':'')+'Tracker-Schätzung'+(gap>0?' · '+duration(gap)+' ohne Zuordnung':'');
  section.append(note);return section;
 }
 function hzRing(label,value,unit,fraction,color,details){
@@ -542,6 +753,15 @@ function hzRing(label,value,unit,fraction,color,details){
     choose.onclick=()=>{
      graph.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choose)));
      detail.textContent='Vergleich · '+day.date+' · '+day.reading;
+     if(details?.phases||day.phases||panel.querySelector('.hz-sleep-chart')){
+      panel.querySelector('.hz-sleep-chart')?.remove();
+      const phases=day===history.at(-1)?details.phases:day.phases?.();
+      if(phases){
+       const chart=hzSleepChart(phases),head=chart.querySelector('h3');
+       head.textContent=day.date+' · '+head.textContent;
+       if(day===history.at(-1))title.after(chart);else detail.after(chart);
+      }else if(Number.isFinite(day.value))detail.textContent+=' · Keine Phasendaten';
+     }
     };
     choose.append(bar,dayLabel);column.append(choose);graph.append(column);
    }
@@ -643,7 +863,7 @@ function hzPlanPruefen(p){
  return p&&typeof p.wake==='string'&&Number.isInteger(p.goal)&&p.goal>=300&&p.goal<=720&&p.goal%15===0&&
   hzSchlafzeit(new Date(),p.wake,p.goal,p.buffer);
 }
-function hzSchlafplan(sleep,changed){
+function hzSchlafplan(sleep,changed,archiveMinutes){
  const section=document.createElement('details');
  section.className='hz-sleep-plan';
  section.innerHTML='<summary>Schlaf planen</summary><div>'+
@@ -653,16 +873,23 @@ function hzSchlafplan(sleep,changed){
   '<output aria-live="polite"></output><small>Der Plan stellt keinen Wecker.</small></div>';
  const [wake,goal,buffer]=section.querySelectorAll('input,select'),out=section.querySelector('output');
  for(let n=300;n<=720;n+=15)goal.add(new Option(Math.floor(n/60)+' h '+(n%60? n%60+' min':''),String(n),n===480,n===480));
- const days=sleep&&!sleep.mixed&&!sleep.issue?sleep.days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).map(n=>Math.round(n*60)):[];
+ const nativeDays=sleep&&!sleep.mixed&&!sleep.issue?sleep.days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).map(n=>Math.round(n*60)):[];
  const comparison=document.createElement('small');
  comparison.className='hz-sleep-target';
- if(days.length)section.querySelector('output').after(comparison);
+
  const time=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+ function refreshComparison(){
+  const days=archiveMinutes?archiveMinutes().filter(n=>Number.isFinite(n)&&n>0):nativeDays;
+  if(!days.length){comparison.textContent='';comparison.remove();return}
+  const count=days.filter(minutes=>minutes>=Number(goal.value)).length;
+  const text='Letzte 6 Nächte · Ziel an '+count+' von '+days.length+' Tagen mit Messung erreicht.';
+  if(comparison.textContent!==text)comparison.textContent=text;
+  if(!comparison.parentElement)out.after(comparison);
+ }
+ section.refreshComparison=refreshComparison;
+ refreshComparison();
  function update(){
-  if(days.length){
-   const count=days.filter(minutes=>minutes>=Number(goal.value)).length;
-   comparison.textContent='Letzte 6 Nächte · Ziel an '+count+' von '+days.length+' Tagen mit Messung erreicht.';
-  }
+  refreshComparison();
   const now=new Date(),plan=hzSchlafzeit(now,wake.value,Number(goal.value),buffer.valueAsNumber);
   if(!plan){out.textContent='Wähle eine Uhrzeit und 0 bis 120 Minuten zum Einschlafen.';return}
   if(plan.gap||plan.ambiguous){out.textContent=plan.gap?'Diese Uhrzeit entfällt bei der Zeitumstellung. Wähle eine andere Zeit.':'Diese Uhrzeit gibt es bei der Zeitumstellung zweimal. Wähle eine eindeutige Zeit.';return}
@@ -739,266 +966,3 @@ function hzEnergiebedarf(cm,kg,age,formula,activity){
  const equations={
   m:[[753.07,10.83,6.50,14.10],[581.47,10.83,8.30,14.94],[1004.82,10.83,6.52,15.91],[-517.88,10.83,15.61,19.11]],
   w:[[584.90,7.01,5.72,11.71],[575.77,7.01,6.60,12.14],[710.25,7.01,6.54,12.34],[511.83,7.01,9.07,12.56]]
- };
- const [base,y,h,w]=equations[formula][activity];
- return Math.round((base-y*age+h*cm+w*kg)/50)*50;
-}
-function hzRoutine(days){
- const recorded=days.filter(day=>day.n>0);
- const xp=Math.min(3,recorded.length)*10;
- const label=recorded.length===1?'Ein Trainingstag erfasst':recorded.length+' Trainingstage erfasst';
- return {xp,label:label+(xp===30?' · Wochenziel erreicht':'')};
-}
-function hzTrackerHilfe(os,inline=false){
- const guide=document.createElement(inline?'div':'details');
- guide.className='hz-guide';
- guide.innerHTML='<summary>Tracker verbinden</summary><label>Welches Gerät hast du?<select><option value="">Gerät auswählen</option></select></label><ol aria-live="polite"></ol>';
- if(inline)guide.querySelector('summary').remove();
- const select=guide.querySelector('select'),list=guide.querySelector('ol');
- const platform=os==='ios'||os==='android'?os:/android/i.test(navigator.userAgent)?'android':/iPhone|iPad/i.test(navigator.userAgent)?'ios':'';
- function fill(key){
-  const ios=key==='ios',name=ios?'Apple Health':'Health Connect';
-  const options={
-   ...(ios?{'Apple Watch':'Öffne Health auf dem gekoppelten iPhone. Prüfe unter deinem Profil bei „Geräte“, ob die Watch erscheint.'}:{'Samsung Health':'Öffne Samsung Health, dann Einstellungen, Health Connect und App-Berechtigungen. Erlaube Samsung Health das Schreiben.'}),
-   'Fitbit / Google Health':ios?'Öffne in Google Health „Verbindungen“, dann „Apps und Dienste“. Wähle unter „Verbindungen hinzufügen“ Apple Health.':'Öffne in Google Health „Verbindungen“, dann „Partner-Apps“. Tippe auf „Gesundheits-Apps synchronisieren“ und „Einrichten“.',
-   WHOOP:ios?'Öffne in WHOOP Mehr, App-Einstellungen, Integrationen und Apple Health. Tippe auf Verbinden.':'Öffne in WHOOP Mehr, Konto und Einstellungen, Integrationen und Health Connect. Tippe auf Einrichten.',
-   Garmin:ios?'Synchronisiere Garmin Connect. Öffne in Health dein Profil, dann Apps und Dienste und Connect. Erlaube das Schreiben.':'Ab Android 14 öffnest du Health Connect und wählst unter App-Berechtigungen Garmin Connect aus. Erlaube das Schreiben.',
-   Polar:'Öffne Polar Flow, '+(ios?'Mehr, ':'')+'Allgemeine Einstellungen und '+name+'. Aktiviere die Verbindung.'+(ios?'':' Der Ruhepuls kann aus deinem Profil stammen.'),
-   'Xiaomi / Mi Fitness':'Öffne Mi Fitness, Profil und Drittanbieterdaten. Wähle '+name+', falls dein Modell diese Verbindung anbietet.',
-   'Anderes Gerät':'Öffne die App deiner Uhr. Suche unter Verbindungen oder Datenfreigabe nach '+name+'. Fehlt der Eintrag, frag Albert mit Modell und App-Namen. Messwerte brauchst du dafür nicht zu schicken.'
-  };
-  select.replaceChildren(new Option('Gerät auswählen',''));
-  for(const item of Object.keys(options))select.add(new Option(item,item));
-  select.onchange=()=>{
-   list.replaceChildren();
-   if(!Object.hasOwn(options,select.value))return;
-   for(const text of [options[select.value],'Synchronisiere deine Uhr. Prüfe in '+name+', welche Werte dort tatsächlich ankommen.',inline?'Prüfe die Leserechte für SVBSC in '+name+'. Rufe danach die Übersicht erneut ab.':'Öffne SVBSC auf dem Handy und gib die gewünschten Werte zum Lesen frei.']){
-    const li=document.createElement('li');li.textContent=text;list.append(li);
-   }
-   if(select.value==='Fitbit / Google Health'){
-    list.children[1].textContent='Erlaube Google Health, die gewünschten Werte in '+name+' zu schreiben. Synchronisiere deine Fitbit und prüfe dort, welche Werte angekommen sind.';
-    const help=document.createElement('a');
-    help.href='https://support.google.com/googlehealth/answer/'+(ios?'17037331':'14506680')+'?hl=de';
-    help.target='_blank';help.rel='noopener noreferrer';
-    help.textContent='Zur Google-Anleitung';
-    list.children[2].append(help);
-   }
-   if(select.value==='Garmin'){
-    list.children[1].append(' Garmin nennt Puls, aber keinen eigenen Ruhepulswert für '+name+'. Dieses Feld kann deshalb leer bleiben.');
-   }
-  };
- }
- if(platform)fill(platform);
- else{
-  const phone=document.createElement('select');phone.setAttribute('aria-label','Handy');
-  phone.add(new Option('Handy auswählen',''));phone.add(new Option('iPhone','ios'));phone.add(new Option('Android','android'));
-  guide.querySelector('label').before(phone);select.disabled=true;
-  phone.onchange=()=>{list.replaceChildren();select.disabled=!phone.value;fill(phone.value)};
- }
- return guide;
-}
-// Ring und Tagesvergleich verwenden dieselbe Auflösung wie die Messwertansicht.
-function hzAusserhalb(key,value,prior,vorMittag=false){
- if(!Number.isFinite(value)||value<=0||!['sleep','rest'].includes(key))return false;
- const sleep=key==='sleep';
- if(sleep&&vorMittag)return false;
- const valid=prior.filter(n=>Number.isFinite(n)&&n>0);
- if(valid.length<4)return false;
- return sleep?Math.round(value*60)<Math.round(Math.min(...valid)*60):
-  Math.round(value*10)>Math.round(Math.max(...valid)*10);
-}
-function hzReferenz(key,values){
- const numbers=values.filter(Number.isFinite);
- if(key==='energy')return numbers.length>=2?numbers.reduce((a,b)=>a+b,0)/numbers.length:null;
- if(numbers.length<4)return null;
- numbers.sort((a,b)=>a-b);
- return (numbers[Math.floor(numbers.length/2)]+numbers[Math.floor((numbers.length-1)/2)])/2;
-}
-function hzQuellenHinweis(key){
- return (key==='sleep'?'Schlaf':key==='energy'?'Aktivenergie':'Ruhepuls')+' nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.';
-}
-function hzErholung(series,index,when,mode,evidence){
- if(index===6&&(mode==='rest'||mode==='easy'))evidence?.('Heute gibt dein Tagescheck den Ausschlag. Die Messwerte ändern diesen Hinweis nicht.');
- const today=index===6;
- if(today&&mode==='rest')return ['Heute pausieren','Du hast im Tagescheck angegeben, dass du krank bist. Dein Training kann warten.'];
- if(today&&mode==='easy')return ['Heute ruhiger angehen','Du fühlst dich nicht ganz fit. Bleib bei deiner Einschätzung, auch wenn die Messwerte unauffällig sind.'];
- const get=k=>series.find(s=>s.key===k&&!s.mixed)?.days||[];
- const median=values=>hzReferenz('median',values);
- const clean=(key,max)=>get(key).map(n=>Number.isFinite(n)&&n>0&&n<=max?n:null);
- const sleep=clean('sleep',24),pulse=clean('rest',300);
- const early=today&&when.getHours()<12&&!!sleep[index];
- const pairs=[];
- for(let i=0;i<index;i++)if(sleep[i]&&pulse[i])pairs.push(i);
- if(evidence){
-  const usable=[];
-  if(!early&&sleep[index]&&sleep.slice(0,index).filter(Boolean).length>=4)usable.push('Schlaf');
-  if(pulse[index]&&pulse.slice(0,index).filter(Boolean).length>=4)usable.push('Ruhepuls');
-  const scope=usable.length===2&&pairs.length>=4?'Gemeinsamer Vergleich':usable.length?'Einzeln verglichen · '+usable.join(' und '):'Noch kein Vergleich für die Erholung';
-  const facts=[scope+'. Frühere Tage mit beiden Werten · '+pairs.length+'.'];
-  function grenze(values,scale,extremum,label,format){
-   const prior=values.slice(0,index).map(v=>v===null?null:Math.round(v*scale));
-   const measured=values.slice(0,index).filter(Number.isFinite);
-   const name=scale===60?'Schlaf':'Ruhepuls';
-   facts.push(name+' · Median aus '+measured.length+' Tagen · '+format(Math.round(median(measured)*scale))+'.');
-   const limit=extremum(...prior.filter(Number.isFinite));
-   const day=new Date(when);
-   day.setDate(day.getDate()+prior.lastIndexOf(limit)-index);
-   facts.push(label+' davor am '+day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+' · '+format(limit)+'.');
-  }
-  if(usable.includes('Schlaf'))grenze(sleep,60,Math.min,'Kürzeste Nacht',m=>Math.floor(m/60)+' h '+m%60+' min');
-  if(usable.includes('Ruhepuls'))grenze(pulse,10,Math.max,'Höchster Ruhepuls',n=>(n/10).toLocaleString('de-DE')+' bpm');
-  if(usable.length===2&&pairs.length>=4&&[sleep,pulse].some(days=>days.slice(0,index).filter(Boolean).length!==pairs.length)){
-   facts.push('Für jeden Median zählen auch Tage, an denen nur dieser Wert vorliegt.');
-  }
-  evidence(facts.join('\n'));
- }
- if(early||!sleep[index]||!pulse[index]||pairs.length<4){
-  const lines=[];let ready=false;
-  function compare(values,label,scale,unit){
-   if(!values[index])return;
-   const prior=values.slice(0,index).filter(Boolean);
-   if(prior.length<4){lines.push(label+' · '+prior.length+' von 4 früheren Tagen.');return}
-   ready=true;
-   const diff=(Math.round(values[index]*scale)-Math.round(median(prior)*scale))/(unit==='bpm'?10:1);
-   lines.push(label+' · '+(diff?Math.abs(diff).toLocaleString('de-DE')+' '+unit+(diff>0?' über':' unter')+' deinem Median':'wie dein Median')+' ('+prior.length+' Tage).');
-  }
-  if(!early)compare(sleep,'Schlaf',60,'min');
-  compare(pulse,'Ruhepuls',10,'bpm');
-  function reason(key){
-   const row=series.find(s=>s.key===key),label=key==='rest'?'Ruhepuls':'Schlaf';
-   if(!row)return label+' ist in dieser Ansicht nicht verfügbar.';
-   if(row.issue==='permission')return label+' ist nicht freigegeben. Prüfe die Freigaben.';
-   if(row.issue==='offline')return label+' konnte nicht abgerufen werden. Versuche es später erneut.';
-   if(row.issue==='period')return label+' lässt sich dieser Woche nicht zuordnen.';
-   if(row.mixed&&Number.isFinite(row.days?.[index])&&row.days[index]>0)return hzQuellenHinweis(key);
-   return label+' fehlt für diesen Tag.';
-  }
-  if(early){
-   if(!pulse[index])lines.push(reason('rest'));
-   return ['Schlaf noch vorläufig',['Um 12 Uhr endet das Zeitfenster für die Nacht.',...lines].join(' ')];
-  }
-  if(!lines.length){
-   const reasons=['sleep','rest'].map(reason);
-   if(reasons.every(text=>text.endsWith(' fehlt für diesen Tag.')))return ['Erholung offen','Schlaf und Ruhepuls fehlen. Kalorien allein zeigen keine Erholung.'];
-   return ['Erholung offen',reasons.join(' ')];
-  }
-  if(sleep[index]&&pulse[index]){
-   lines.push('Für den gemeinsamen Vergleich liegen an '+pairs.length+' von 4 benötigten früheren Tagen beide Werte vor.');
-  }else{
-   lines.push(reason(sleep[index]?'rest':'sleep'));
-  }
-  return [ready?(sleep[index]&&pulse[index]?'Einzelvergleiche':sleep[index]?'Dein Schlaf':'Dein Ruhepuls'):'Vergleich im Aufbau',
-   lines.join(' ')+(today&&pulse[index]?' Der heutige Ruhepuls ist vorläufig.':'')];
- }
- const nights=sleep.slice(0,index).filter(Boolean),beats=pulse.slice(0,index).filter(Boolean);
- const sleepDelta=Math.round(sleep[index]*60)-Math.round(median(nights)*60);
- const pulseDelta=(Math.round(pulse[index]*10)-Math.round(median(beats)*10))/10;
- const less=hzAusserhalb('sleep',sleep[index],nights);
- const more=hzAusserhalb('rest',pulse[index],beats);
- const night=sleepDelta?Math.abs(sleepDelta)+' Min. '+(sleepDelta<0?'weniger':'mehr')+' Schlaf':'gleich viel Schlaf';
- const heart=pulseDelta?'Ruhepuls '+Math.abs(pulseDelta).toLocaleString('de-DE')+' bpm '+(pulseDelta<0?'niedriger':'höher'):'Ruhepuls unverändert';
- const text='Im Vergleich zu deinem Median hast du '+night+'. '+heart+'. Grundlage sind '+nights.length+' Nächte und '+beats.length+' Ruhepulswerte aus früheren Tagen.';
- return [less&&more?'Weniger Schlaf, höherer Ruhepuls':less?'Kürzere Nacht':more?'Höherer Ruhepuls':'Dein Vergleich',
-  text+(today?' Der heutige Ruhepuls ist vorläufig. '+(less||more?'Fühlst du dich müde, plane es heute ruhiger.':'Entscheide nach deinem Körpergefühl.'):'')];
-}
-function hzVerlauf(uid,active,canStart=true){
- const root=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('section');
- root.className='hz-extra hz-archiv';head.textContent='Mein Verlauf';root.append(head,body);
- let revision=0,expiry;
- const valid=id=>id===revision&&root.open&&active();
- const call=async(action,token=null,days=null)=>{
-  if(!active())throw Error();
-  const query=fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
-  const controller=new AbortController();
-  let timer,result;
-  try{
-   const timeout=new Promise((_,reject)=>{
-    timer=setTimeout(()=>{reject(Error());controller.abort()},15000);
-   });
-   result=await Promise.race([timeout,query.abortSignal?query.abortSignal(controller.signal):query]);
-  }finally{clearTimeout(timer)}
-  if(result?.error||!result?.data)throw Error();
-  return result.data;
- };
- const clear=()=>{revision++;clearTimeout(expiry);body.replaceChildren()};
- const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p)};
- const btn=(text,handler)=>{
-  const b=document.createElement('button');b.type='button';b.textContent=text;
-  b.onclick=()=>{if(b.isConnected&&active()&&root.open)handler()};body.append(b);
- };
- function background(id,token){
-  const cap=window.Capacitor;
-  const native=canStart&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
-  const api=native?cap.Plugins.SVSteps:null,wrap=document.createElement('details');
-  wrap.className='hz-guide';
-  wrap.innerHTML='<summary>Im Hintergrund ergänzen</summary><p>Für 30 Tage darf SVBSC auch bei geschlossener App Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage aus Health Connect in deinem persönlichen Verlauf ergänzen. Etwa alle sechs Stunden, nur mit Netz und Berliner Zeitzone. Damit ersetzt du eine frühere Hintergrundfreigabe auf anderen Geräten.</p><p>Du kannst den Abgleich hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p><p role="status"></p><button type="button" disabled>Freigabe prüfen</button>';
-  body.append(wrap);
-  const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
-  const current=()=>valid(id)&&wrap.isConnected;
-  let statusVersion=0;
-  async function bounded(request){
-   let timeout;
-   try{
-    return await Promise.race([request(),new Promise((_,reject)=>{
-     timeout=setTimeout(()=>reject(Error('timeout')),15000);
-    })]);
-   }finally{clearTimeout(timeout)}
-  }
-  const rpc=async action=>{
-   if(!current())throw Error();
-   const r=await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
-   if(!current()||r.error||!r.data)throw Error();
-   return r.data;
-  };
-  let busy=false;
-  async function check(){
-   if(busy||!current())return;
-   busy=true;toggle.disabled=true;toggle.hidden=false;
-   try{
-    const version=++statusVersion;
-    const remote=await rpc('stand');
-    if(typeof remote.aktiv!=='boolean')throw Error();
-    if(remote.aktiv){
-     toggle.dataset.active='1';toggle.textContent='Für mein Konto stoppen';
-     msg.textContent=remote.hier?'Freigabe aktiv':'Auf einem anderen Gerät freigegeben';
-     toggle.disabled=false;
-     if(api&&remote.hier){
-      // Die lokale Diagnose darf den kontoweiten Widerruf nicht blockieren.
-      const show=text=>{if(current()&&version===statusVersion)msg.textContent=text};
-      bounded(()=>api.daySync({account:uid,action:'status'}))
-       .then(local=>show(local.active?'Abgleich aktiviert':'Freigabe vorhanden. Ger\u00e4tezugriff pr\u00fcfen.'))
-       .catch(()=>show('Freigabe vorhanden. Ger\u00e4testatus unbekannt.'));
-     }
-     return;
-    }
-    toggle.dataset.active='0';
-    if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
-    let local;
-    try{local=await bounded(()=>api.daySync({account:uid,action:'status'}))}
-    catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
-    if(!current())return;
-    if(local.active)await bounded(()=>api.stopDaySync());
-    msg.textContent='Aus';toggle.textContent='Einwilligen und freigeben';toggle.disabled=false;
-   }catch{
-    msg.textContent='Kontostatus nicht abrufbar.';
-    toggle.dataset.active='local';toggle.textContent='Nur auf diesem Gerät stoppen';toggle.disabled=false;toggle.hidden=!api;
-   }finally{busy=false}
-  }
-  wrap.ontoggle=()=>{if(wrap.open)check()};
-  toggle.onclick=async()=>{
-   if(!current()||busy)return;
-   if(toggle.dataset.active==='retry'){await check();return}
-   busy=true;toggle.disabled=true;
-   ++statusVersion;
-   const off=toggle.dataset.active==='1';
-   try{
-    if(toggle.dataset.active==='local'){
-     await bounded(()=>api.stopDaySync());
-     msg.textContent='Auf diesem Gerät gestoppt. Andere Geräte bleiben unverändert.';toggle.hidden=true;return;
-    }
-    if(off){
-     const stopped=api?bounded(()=>api.stopDaySync()).catch(()=>null):null;
-     if((await rpc('aus')).aktiv!==false)throw Error();
-     await stopped;
-    }else{
-     const allowed=await api.daySync({account:uid,action:'permission'});

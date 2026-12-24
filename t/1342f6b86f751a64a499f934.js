@@ -742,6 +742,10 @@ function hzTagesform(home,uid){
     if(!Number.isFinite(n)||n<=0)continue;
     const past=values.slice(0,-1).filter(x=>Number.isFinite(x)&&x>0).sort((a,b)=>a-b);
     const fmt=v=>key==='sleep'?Math.floor(Math.round(v)/60)+' h '+Math.round(v)%60+' min':number(v)+' bpm';
+    const now=new Date();
+    if(key==='sleep'&&now.getHours()<12&&tags.at(-1)===now.toLocaleDateString('sv-SE')){
+     line(name,fmt(n),'Vorläufig · Vergleich ab 12 Uhr');continue;
+    }
     if(past.length<4){line(name,fmt(n),'Noch kein Vergleich · '+past.length+' von 4 Vortagen');continue}
     const mid=(past[(past.length-1)>>1]+past[past.length>>1])/2;
     const diff=key==='sleep'?Math.round(n)-Math.round(mid):(Math.round(n*10)-Math.round(mid*10))/10;
@@ -760,7 +764,12 @@ function hzTagesform(home,uid){
      line('Trainingslast',number(load),items.map(x=>x.min+' min \u00d7 '+x.rpe+'/10').join(' + '));
     }
     const recorded=[...byDay.values()].filter(rows=>rows.length);
-    if(recorded.length>1)line('Im Zeitraum',number(recorded.flat().reduce((sum,x)=>sum+x.min,0))+' min',recorded.length+' Trainingstage mit Eintrag');
+    if(!items.length)line('Tagebuch','Kein Eintrag','Für diesen Tag fehlen Dauer und Anstrengung.');
+    if(recorded.length>(items.length?1:0)){
+     const sessions=recorded.flat(),days=recorded.length;
+     line('Im Zeitraum',number(sessions.reduce((sum,x)=>sum+x.min,0))+' min',
+      (days===1?'1 Trainingstag':days+' Trainingstage')+' mit Eintrag · Trainingslast '+number(sessions.reduce((sum,x)=>sum+x.min*x.rpe,0)));
+    }
    }catch{}
    if(section.childElementCount===1)line('Tagebuch','Kein Eintrag','Für die Trainingslast fehlen Dauer und Anstrengung.');
   }
@@ -1222,7 +1231,13 @@ function hzTagesform(home,uid){
   local.innerHTML='<div class="hz-help-content"><div class="hz-help-head"><button type="button">‹ Zurück</button><strong>Health</strong></div>'+
    '<h2>Deine letzten 7 Tage</h2><section class="hz-own-load"><span>Trainingslast</span><strong></strong><div></div><p></p></section></div>';
   const content=local.firstChild,week=content.querySelector('.hz-own-load'),back=local.querySelector('button');
-  const diary=journalButton(),planner=hzSchlafplan();
+  const diary=journalButton(),planner=hzSchlafplan(undefined,()=>demo.updateSleepGoal?.(),()=>{
+   if(!current()||!demo.hasAttribute('data-synced'))return [];
+   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+   const cutoff=new Date(Date.parse(today+'T00:00:00Z')-6*86400000).toISOString().slice(0,10);
+   return (demo.sleepDays||[]).filter(d=>d.tag>=cutoff&&d.tag<today).map(d=>d.schlaf_min);
+  });
+  demo.refreshSleepPlan=planner.refreshComparison;
   content.append(diary,planner,hzTrackerHilfe(os));
   const restore=moveHealthDetails(content.querySelector('h2'));
   const position=document.createComment('health-rings');
@@ -1239,6 +1254,7 @@ function hzTagesform(home,uid){
   const timer=setInterval(guard,1000);
   document.addEventListener('visibilitychange',guard);
   local.onclose=()=>{
+   demo.refreshSleepPlan=null;
    if(position.isConnected){
     demo.querySelector('.hz-ringinfo')?.remove();
     demo.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
@@ -1268,7 +1284,7 @@ function hzTagesform(home,uid){
   const heading=document.createElement('summary'),rows=document.createElement('section'),erase=document.createElement('button');
   erase.type='button';erase.textContent='Sync ausschalten und Stundenwerte löschen';
   history.append(heading,rows,erase);host.append(history);
-  let generation=0;
+  let generation=0,remoteActive=false,resuming=null;
   function token(){try{return localStorage.getItem(preference)}catch{return null}}
   function enabled(){return !sender||(!disabled&&!!token())}
   async function sync(action,params={}){
@@ -1278,22 +1294,42 @@ function hzTagesform(home,uid){
    return r.data;
   }
   function forgetRemote(){
+   remoteActive=false;resuming=null;
    history.hidden=true;history.open=false;rows.replaceChildren();heading.textContent='';
    if(!sender){latest={};savedPoints={};draw()}
   }
+  function dropGrant(grant){
+   if(!sender||!grant||grant!==token()||uid!==SVU?.id||!active()||!enabled())return;
+   disabled=true;stop();localStorage.removeItem(preference);localStorage.removeItem(pendingHours);retryHours.remove();
+   if(background)void api.stopHourSync().catch(()=>{});
+  }
   async function loadHistory(){
-   const id=++generation;
+   const id=++generation,grant=sender?token():null;
    try{
     const data=await sync('read');
     if(id!==generation||!active()||!history.isConnected)return;
-    const points=Array.isArray(data.samples)?data.samples:[];
-    if(!data.active){forgetRemote();return}
+    const points=Array.isArray(data.samples)?data.samples.filter(Boolean).sort((a,b)=>b.at-a.at):[];
+    const stamp={day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'};
+    const normal=new Intl.DateTimeFormat('de-DE',stamp);
+    const zoned=new Intl.DateTimeFormat('de-DE',{...stamp,timeZoneName:'shortOffset'});
+    if(data.active!==true){forgetRemote();if(data.active===false)dropGrant(grant);return}
+    remoteActive=true;
+    if(!sender&&resuming){
+     for(const [key,point] of Object.entries(resuming)){
+      if(Date.now()-point.received<30000&&Date.now()-point.at<86400000)latest[key]=point;
+     }
+     resuming=null;
+    }
     const groups=new Map(),stored={};
     for(const point of points){
      if(!['pulse','oxygen'].includes(point.key)||!Number.isFinite(point.n)||!Number.isSafeInteger(point.at))continue;
      if(point.at>Date.now()||point.at<=Date.now()-604800000||point.n<=0||point.n>(point.key==='pulse'?300:100))continue;
      if(!stored[point.key]||point.at>stored[point.key].at)stored[point.key]=point;
-     const time=new Date(point.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+     // Only label repeated wall times during a daylight-saving rollback.
+     const date=new Date(point.at);
+     const repeated=[-3600000,3600000].some(delta=>
+      new Date(point.at+delta).getTimezoneOffset()===date.getTimezoneOffset()+delta/60000);
+     const time=(repeated?zoned:normal).format(date);
      const text=(point.key==='pulse'?'Puls ':'SpO₂ ')+point.n.toLocaleString('de-DE')+(point.key==='pulse'?' bpm':' %');
      const key=Math.floor(point.at/3600000);
      if(!groups.has(key))groups.set(key,[]);
@@ -1309,7 +1345,8 @@ function hzTagesform(home,uid){
     history.hidden=false;
    }catch(e){
     if(id!==generation)return;
-    if(e?.code==='42501')forgetRemote();
+    resuming=null;
+    if(e?.code==='42501'){forgetRemote();dropGrant(grant)}
     else{history.hidden=true;rows.replaceChildren();heading.textContent=''}
    }
   }
@@ -1335,7 +1372,7 @@ function hzTagesform(home,uid){
    button.setAttribute('aria-pressed',String(enabled()));
   }
   function stop(){
-   statusVersion++;hourState='';generation++;history.hidden=true;history.open=false;heading.textContent='';rows.replaceChildren();
+   remoteActive=false;resuming=null;statusVersion++;hourState='';generation++;history.hidden=true;history.open=false;heading.textContent='';rows.replaceChildren();
    const old=room;
    // Send before leaving. Expiry still clears the display if the phone goes offline.
    if(sender&&ready&&old){

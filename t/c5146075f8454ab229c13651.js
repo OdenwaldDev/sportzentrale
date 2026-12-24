@@ -1,3 +1,266 @@
+ };
+ const [base,y,h,w]=equations[formula][activity];
+ return Math.round((base-y*age+h*cm+w*kg)/50)*50;
+}
+function hzRoutine(days){
+ const recorded=days.filter(day=>day.n>0);
+ const xp=Math.min(3,recorded.length)*10;
+ const label=recorded.length===1?'Ein Trainingstag erfasst':recorded.length+' Trainingstage erfasst';
+ return {xp,label:label+(xp===30?' · Wochenziel erreicht':'')};
+}
+function hzTrackerHilfe(os,inline=false){
+ const guide=document.createElement(inline?'div':'details');
+ guide.className='hz-guide';
+ guide.innerHTML='<summary>Tracker verbinden</summary><label>Welches Gerät hast du?<select><option value="">Gerät auswählen</option></select></label><ol aria-live="polite"></ol>';
+ if(inline)guide.querySelector('summary').remove();
+ const select=guide.querySelector('select'),list=guide.querySelector('ol');
+ const platform=os==='ios'||os==='android'?os:/android/i.test(navigator.userAgent)?'android':/iPhone|iPad/i.test(navigator.userAgent)?'ios':'';
+ function fill(key){
+  const ios=key==='ios',name=ios?'Apple Health':'Health Connect';
+  const options={
+   ...(ios?{'Apple Watch':'Öffne Health auf dem gekoppelten iPhone. Prüfe unter deinem Profil bei „Geräte“, ob die Watch erscheint.'}:{'Samsung Health':'Öffne Samsung Health, dann Einstellungen, Health Connect und App-Berechtigungen. Erlaube Samsung Health das Schreiben.'}),
+   'Fitbit / Google Health':ios?'Öffne in Google Health „Verbindungen“, dann „Apps und Dienste“. Wähle unter „Verbindungen hinzufügen“ Apple Health.':'Öffne in Google Health „Verbindungen“, dann „Partner-Apps“. Tippe auf „Gesundheits-Apps synchronisieren“ und „Einrichten“.',
+   WHOOP:ios?'Öffne in WHOOP Mehr, App-Einstellungen, Integrationen und Apple Health. Tippe auf Verbinden.':'Öffne in WHOOP Mehr, Konto und Einstellungen, Integrationen und Health Connect. Tippe auf Einrichten.',
+   Garmin:ios?'Synchronisiere Garmin Connect. Öffne in Health dein Profil, dann Apps und Dienste und Connect. Erlaube das Schreiben.':'Ab Android 14 öffnest du Health Connect und wählst unter App-Berechtigungen Garmin Connect aus. Erlaube das Schreiben.',
+   Polar:'Öffne Polar Flow, '+(ios?'Mehr, ':'')+'Allgemeine Einstellungen und '+name+'. Aktiviere die Verbindung.'+(ios?'':' Der Ruhepuls kann aus deinem Profil stammen.'),
+   'Xiaomi / Mi Fitness':'Öffne Mi Fitness, Profil und Drittanbieterdaten. Wähle '+name+', falls dein Modell diese Verbindung anbietet.',
+   'Anderes Gerät':'Öffne die App deiner Uhr. Suche unter Verbindungen oder Datenfreigabe nach '+name+'. Fehlt der Eintrag, frag Albert mit Modell und App-Namen. Messwerte brauchst du dafür nicht zu schicken.'
+  };
+  select.replaceChildren(new Option('Gerät auswählen',''));
+  for(const item of Object.keys(options))select.add(new Option(item,item));
+  select.onchange=()=>{
+   list.replaceChildren();
+   if(!Object.hasOwn(options,select.value))return;
+   for(const text of [options[select.value],'Synchronisiere deine Uhr. Prüfe in '+name+', welche Werte dort tatsächlich ankommen.',inline?'Prüfe die Leserechte für SVBSC in '+name+'. Rufe danach die Übersicht erneut ab.':'Öffne SVBSC auf dem Handy und gib die gewünschten Werte zum Lesen frei.']){
+    const li=document.createElement('li');li.textContent=text;list.append(li);
+   }
+   if(select.value==='Fitbit / Google Health'){
+    list.children[1].textContent='Erlaube Google Health, die gewünschten Werte in '+name+' zu schreiben. Synchronisiere deine Fitbit und prüfe dort, welche Werte angekommen sind.';
+    const help=document.createElement('a');
+    help.href='https://support.google.com/googlehealth/answer/'+(ios?'17037331':'14506680')+'?hl=de';
+    help.target='_blank';help.rel='noopener noreferrer';
+    help.textContent='Zur Google-Anleitung';
+    list.children[2].append(help);
+   }
+   if(select.value==='Garmin'){
+    list.children[1].append(' Garmin nennt Puls, aber keinen eigenen Ruhepulswert für '+name+'. Dieses Feld kann deshalb leer bleiben.');
+   }
+  };
+ }
+ if(platform)fill(platform);
+ else{
+  const phone=document.createElement('select');phone.setAttribute('aria-label','Handy');
+  phone.add(new Option('Handy auswählen',''));phone.add(new Option('iPhone','ios'));phone.add(new Option('Android','android'));
+  guide.querySelector('label').before(phone);select.disabled=true;
+  phone.onchange=()=>{list.replaceChildren();select.disabled=!phone.value;fill(phone.value)};
+ }
+ return guide;
+}
+// Ring und Tagesvergleich verwenden dieselbe Auflösung wie die Messwertansicht.
+function hzAusserhalb(key,value,prior,vorMittag=false){
+ if(!Number.isFinite(value)||value<=0||!['sleep','rest'].includes(key))return false;
+ const sleep=key==='sleep';
+ if(sleep&&vorMittag)return false;
+ const valid=prior.filter(n=>Number.isFinite(n)&&n>0);
+ if(valid.length<4)return false;
+ return sleep?Math.round(value*60)<Math.round(Math.min(...valid)*60):
+  Math.round(value*10)>Math.round(Math.max(...valid)*10);
+}
+function hzReferenz(key,values){
+ const numbers=values.filter(Number.isFinite);
+ if(key==='energy')return numbers.length>=2?numbers.reduce((a,b)=>a+b,0)/numbers.length:null;
+ if(numbers.length<4)return null;
+ numbers.sort((a,b)=>a-b);
+ return (numbers[Math.floor(numbers.length/2)]+numbers[Math.floor((numbers.length-1)/2)])/2;
+}
+function hzQuellenHinweis(key){
+ return (key==='sleep'?'Schlaf':key==='energy'?'Aktivenergie':'Ruhepuls')+' nur als Tageswert. Die Datenquelle ist unklar oder hat gewechselt.';
+}
+function hzErholung(series,index,when,mode,evidence){
+ if(index===6&&(mode==='rest'||mode==='easy'))evidence?.('Heute gibt dein Tagescheck den Ausschlag. Die Messwerte ändern diesen Hinweis nicht.');
+ const today=index===6;
+ if(today&&mode==='rest')return ['Heute pausieren','Du hast im Tagescheck angegeben, dass du krank bist. Dein Training kann warten.'];
+ if(today&&mode==='easy')return ['Heute ruhiger angehen','Du fühlst dich nicht ganz fit. Bleib bei deiner Einschätzung, auch wenn die Messwerte unauffällig sind.'];
+ const get=k=>series.find(s=>s.key===k&&!s.mixed)?.days||[];
+ const median=values=>hzReferenz('median',values);
+ const clean=(key,max)=>get(key).map(n=>Number.isFinite(n)&&n>0&&n<=max?n:null);
+ const sleep=clean('sleep',24),pulse=clean('rest',300);
+ const early=today&&when.getHours()<12&&!!sleep[index];
+ const pairs=[];
+ for(let i=0;i<index;i++)if(sleep[i]&&pulse[i])pairs.push(i);
+ if(evidence){
+  const usable=[];
+  if(!early&&sleep[index]&&sleep.slice(0,index).filter(Boolean).length>=4)usable.push('Schlaf');
+  if(pulse[index]&&pulse.slice(0,index).filter(Boolean).length>=4)usable.push('Ruhepuls');
+  const scope=usable.length===2&&pairs.length>=4?'Gemeinsamer Vergleich':usable.length?'Einzeln verglichen · '+usable.join(' und '):'Noch kein Vergleich für die Erholung';
+  const facts=[scope+'. Frühere Tage mit beiden Werten · '+pairs.length+'.'];
+  function grenze(values,scale,extremum,label,format){
+   const prior=values.slice(0,index).map(v=>v===null?null:Math.round(v*scale));
+   const measured=values.slice(0,index).filter(Number.isFinite);
+   const name=scale===60?'Schlaf':'Ruhepuls';
+   facts.push(name+' · Median aus '+measured.length+' Tagen · '+format(Math.round(median(measured)*scale))+'.');
+   const limit=extremum(...prior.filter(Number.isFinite));
+   const day=new Date(when);
+   day.setDate(day.getDate()+prior.lastIndexOf(limit)-index);
+   facts.push(label+' davor am '+day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})+' · '+format(limit)+'.');
+  }
+  if(usable.includes('Schlaf'))grenze(sleep,60,Math.min,'Kürzeste Nacht',m=>Math.floor(m/60)+' h '+m%60+' min');
+  if(usable.includes('Ruhepuls'))grenze(pulse,10,Math.max,'Höchster Ruhepuls',n=>(n/10).toLocaleString('de-DE')+' bpm');
+  if(usable.length===2&&pairs.length>=4&&[sleep,pulse].some(days=>days.slice(0,index).filter(Boolean).length!==pairs.length)){
+   facts.push('Für jeden Median zählen auch Tage, an denen nur dieser Wert vorliegt.');
+  }
+  evidence(facts.join('\n'));
+ }
+ if(early||!sleep[index]||!pulse[index]||pairs.length<4){
+  const lines=[];let ready=false;
+  function compare(values,label,scale,unit){
+   if(!values[index])return;
+   const prior=values.slice(0,index).filter(Boolean);
+   if(prior.length<4){lines.push(label+' · '+prior.length+' von 4 früheren Tagen.');return}
+   ready=true;
+   const diff=(Math.round(values[index]*scale)-Math.round(median(prior)*scale))/(unit==='bpm'?10:1);
+   lines.push(label+' · '+(diff?Math.abs(diff).toLocaleString('de-DE')+' '+unit+(diff>0?' über':' unter')+' deinem Median':'wie dein Median')+' ('+prior.length+' Tage).');
+  }
+  if(!early)compare(sleep,'Schlaf',60,'min');
+  compare(pulse,'Ruhepuls',10,'bpm');
+  function reason(key){
+   const row=series.find(s=>s.key===key),label=key==='rest'?'Ruhepuls':'Schlaf';
+   if(!row)return label+' ist in dieser Ansicht nicht verfügbar.';
+   if(row.issue==='permission')return label+' ist nicht freigegeben. Prüfe die Freigaben.';
+   if(row.issue==='offline')return label+' konnte nicht abgerufen werden. Versuche es später erneut.';
+   if(row.issue==='period')return label+' lässt sich dieser Woche nicht zuordnen.';
+   if(row.mixed&&Number.isFinite(row.days?.[index])&&row.days[index]>0)return hzQuellenHinweis(key);
+   return label+' fehlt für diesen Tag.';
+  }
+  if(early){
+   if(!pulse[index])lines.push(reason('rest'));
+   return ['Schlaf noch vorläufig',['Um 12 Uhr endet das Zeitfenster für die Nacht.',...lines].join(' ')];
+  }
+  if(!lines.length){
+   const reasons=['sleep','rest'].map(reason);
+   if(reasons.every(text=>text.endsWith(' fehlt für diesen Tag.')))return ['Erholung offen','Schlaf und Ruhepuls fehlen. Kalorien allein zeigen keine Erholung.'];
+   return ['Erholung offen',reasons.join(' ')];
+  }
+  if(sleep[index]&&pulse[index]){
+   lines.push('Für den gemeinsamen Vergleich liegen an '+pairs.length+' von 4 benötigten früheren Tagen beide Werte vor.');
+  }else{
+   lines.push(reason(sleep[index]?'rest':'sleep'));
+  }
+  return [ready?(sleep[index]&&pulse[index]?'Einzelvergleiche':sleep[index]?'Dein Schlaf':'Dein Ruhepuls'):'Vergleich im Aufbau',
+   lines.join(' ')+(today&&pulse[index]?' Der heutige Ruhepuls ist vorläufig.':'')];
+ }
+ const nights=sleep.slice(0,index).filter(Boolean),beats=pulse.slice(0,index).filter(Boolean);
+ const sleepDelta=Math.round(sleep[index]*60)-Math.round(median(nights)*60);
+ const pulseDelta=(Math.round(pulse[index]*10)-Math.round(median(beats)*10))/10;
+ const less=hzAusserhalb('sleep',sleep[index],nights);
+ const more=hzAusserhalb('rest',pulse[index],beats);
+ const night=sleepDelta?Math.abs(sleepDelta)+' Min. '+(sleepDelta<0?'weniger':'mehr')+' Schlaf':'gleich viel Schlaf';
+ const heart=pulseDelta?'Ruhepuls '+Math.abs(pulseDelta).toLocaleString('de-DE')+' bpm '+(pulseDelta<0?'niedriger':'höher'):'Ruhepuls unverändert';
+ const text='Im Vergleich zu deinem Median hast du '+night+'. '+heart+'. Grundlage sind '+nights.length+' Nächte und '+beats.length+' Ruhepulswerte aus früheren Tagen.';
+ return [less&&more?'Weniger Schlaf, höherer Ruhepuls':less?'Kürzere Nacht':more?'Höherer Ruhepuls':'Dein Vergleich',
+  text+(today?' Der heutige Ruhepuls ist vorläufig. '+(less||more?'Fühlst du dich müde, plane es heute ruhiger.':'Entscheide nach deinem Körpergefühl.'):'')];
+}
+function hzVerlauf(uid,active,canStart=true){
+ const root=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('section');
+ root.className='hz-extra hz-archiv';head.textContent='Mein Verlauf';root.append(head,body);
+ let revision=0,expiry;
+ const valid=id=>id===revision&&root.open&&active();
+ const call=async(action,token=null,days=null)=>{
+  if(!active())throw Error();
+  const query=fwSb().rpc('health_verlauf',{p_konto:uid,p_aktion:action,p_token:token,p_tage:days});
+  const controller=new AbortController();
+  let timer,result;
+  try{
+   const timeout=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{reject(Error());controller.abort()},15000);
+   });
+   result=await Promise.race([timeout,query.abortSignal?query.abortSignal(controller.signal):query]);
+  }finally{clearTimeout(timer)}
+  if(result?.error||!result?.data)throw Error();
+  return result.data;
+ };
+ const clear=()=>{revision++;clearTimeout(expiry);body.replaceChildren()};
+ const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p)};
+ const btn=(text,handler)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text;
+  b.onclick=()=>{if(b.isConnected&&active()&&root.open)handler()};body.append(b);
+ };
+ function background(id,token){
+  const cap=window.Capacitor;
+  const native=canStart&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
+  const api=native?cap.Plugins.SVSteps:null,wrap=document.createElement('details');
+  wrap.className='hz-guide';
+  wrap.innerHTML='<summary>Im Hintergrund ergänzen</summary><p>Für 30 Tage darf SVBSC auch bei geschlossener App Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage aus Health Connect in deinem persönlichen Verlauf ergänzen. Etwa alle sechs Stunden, nur mit Netz und Berliner Zeitzone. Damit ersetzt du eine frühere Hintergrundfreigabe auf anderen Geräten.</p><p>Du kannst den Abgleich hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p><p role="status"></p><button type="button" disabled>Freigabe prüfen</button>';
+  body.append(wrap);
+  const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
+  const current=()=>valid(id)&&wrap.isConnected;
+  let statusVersion=0;
+  async function bounded(request){
+   let timeout;
+   try{
+    return await Promise.race([request(),new Promise((_,reject)=>{
+     timeout=setTimeout(()=>reject(Error('timeout')),15000);
+    })]);
+   }finally{clearTimeout(timeout)}
+  }
+  const rpc=async action=>{
+   if(!current())throw Error();
+   const r=await bounded(()=>fwSb().rpc('health_hintergrund_freigabe',{p_aktion:action,p_konto:uid,p_token:token}));
+   if(!current()||r.error||!r.data)throw Error();
+   return r.data;
+  };
+  let busy=false;
+  async function check(){
+   if(busy||!current())return;
+   busy=true;toggle.disabled=true;toggle.hidden=false;
+   try{
+    const version=++statusVersion;
+    const remote=await rpc('stand');
+    if(typeof remote.aktiv!=='boolean')throw Error();
+    if(remote.aktiv){
+     toggle.dataset.active='1';toggle.textContent='Für mein Konto stoppen';
+     msg.textContent=remote.hier?'Freigabe aktiv':'Auf einem anderen Gerät freigegeben';
+     toggle.disabled=false;
+     if(api&&remote.hier){
+      // Die lokale Diagnose darf den kontoweiten Widerruf nicht blockieren.
+      const show=text=>{if(current()&&version===statusVersion)msg.textContent=text};
+      bounded(()=>api.daySync({account:uid,action:'status'}))
+       .then(local=>show(local.active?'Abgleich aktiviert':'Freigabe vorhanden. Ger\u00e4tezugriff pr\u00fcfen.'))
+       .catch(()=>show('Freigabe vorhanden. Ger\u00e4testatus unbekannt.'));
+     }
+     return;
+    }
+    toggle.dataset.active='0';
+    if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
+    let local;
+    try{local=await bounded(()=>api.daySync({account:uid,action:'status'}))}
+    catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
+    if(!current())return;
+    if(local.active)await bounded(()=>api.stopDaySync());
+    msg.textContent='Aus';toggle.textContent='Einwilligen und freigeben';toggle.disabled=false;
+   }catch{
+    msg.textContent='Kontostatus nicht abrufbar.';
+    toggle.dataset.active='local';toggle.textContent='Nur auf diesem Gerät stoppen';toggle.disabled=false;toggle.hidden=!api;
+   }finally{busy=false}
+  }
+  wrap.ontoggle=()=>{if(wrap.open)check()};
+  toggle.onclick=async()=>{
+   if(!current()||busy)return;
+   if(toggle.dataset.active==='retry'){await check();return}
+   busy=true;toggle.disabled=true;
+   ++statusVersion;
+   const off=toggle.dataset.active==='1';
+   try{
+    if(toggle.dataset.active==='local'){
+     await bounded(()=>api.stopDaySync());
+     msg.textContent='Auf diesem Gerät gestoppt. Andere Geräte bleiben unverändert.';toggle.hidden=true;return;
+    }
+    if(off){
+     const stopped=api?bounded(()=>api.stopDaySync()).catch(()=>null):null;
+     if((await rpc('aus')).aktiv!==false)throw Error();
+     await stopped;
+    }else{
+     const allowed=await api.daySync({account:uid,action:'permission'});
      if(!current())return;
      if(!allowed.permission){msg.textContent='Hintergrundzugriff nicht freigegeben.';return}
      const result=await rpc('einwilligen-B1');
@@ -53,8 +316,9 @@
    let archive=await call('lesen',state.token,{});
    if(!valid(id))return;
    if(!Array.isArray(archive.tage))throw Error();
-   if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+   archive={...archive,tage:archiveDays(archive.tage,today)};
+   if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
    const gapDays=(Date.parse(today)-Date.parse(archive.tage[0].tag))/86400000-1;
    if(gapDays>0){
     line(gapDays===1?'Gestern fehlt im Verlauf.':'Zuletzt fehlen '+gapDays+' Tage im Verlauf.');
@@ -89,8 +353,10 @@
       try{
        const page=await call('lesen',state.token,{vor});
        if(!valid(id))return;
-       if(!Array.isArray(page.tage)||page.tage.some(d=>!(d.tag<vor)))throw Error();
-       next.remove();archive=page;count=0;more();
+       if(!Array.isArray(page.tage))throw Error();
+       const tage=archiveDays(page.tage,today);
+       if(tage.some(d=>d.tag>=vor)||(!tage.length&&page.mehr))throw Error();
+       next.remove();archive={...page,tage};count=0;more();
       }catch{if(valid(id)){next.disabled=false;next.textContent='Ältere Tage erneut laden'}}
      });
     }
@@ -104,15 +370,27 @@
  }
  root.ontoggle=()=>{if(root.open&&active())view();else clear()};
  root.forget=()=>{clear();root.open=false};
+ function archiveDays(rows,today){
+  return rows.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)&&d.tag<today&&
+   Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))&&new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)===d.tag)
+   // Dieselben Grenzen wie im Tagesarchiv. Defekte Teilwerte einzeln verwerfen.
+   .map(d=>{
+    const row={tag:d.tag};
+    for(const [key,min,max] of [['schlaf_min',1,1500],['ruhepuls',1,300],['aktiv_kcal',0,100000]]){
+     const n=d[key];
+     if(Number.isInteger(n)&&n>=min&&n<=max)row[key]=n;
+    }
+    return row;
+   }).filter(row=>Object.keys(row).length>1)
+   .sort((a,b)=>b.tag.localeCompare(a.tag));
+ }
  root.latest=async valid=>{
   const state=await call('stand');
   if(!valid()||state.darf!==true||!state.aktiv||!state.token)return null;
   const archive=await call('lesen',state.token,{});
   if(!valid()||!Array.isArray(archive.tage))throw Error();
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
-  const days=archive.tage.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)&&d.tag<today&&
-   Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))&&new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)===d.tag)
-   .sort((a,b)=>b.tag.localeCompare(a.tag));
+  const days=archiveDays(archive.tage,today);
   if(!days.length)return {empty:true};
   const end=Date.parse(days[0].tag+'T00:00:00Z');
   const week=Array.from({length:7},(_,i)=>{
