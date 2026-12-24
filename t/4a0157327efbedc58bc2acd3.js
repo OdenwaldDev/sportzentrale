@@ -206,12 +206,14 @@
    R1 aus FAHRPLAN.md (23.12.2026, 504): Pack mit allem auf einmal, Wechsel ohne Neuladen, Suche beim gemeinsamen Lauf, Melden als Knopf,
    Grund bei „Wird geprüft“, Pflichtprüfung in der Liste der Spielleitung.
    0.99.732 (511, 512): Tagespack statt Tagesgold, Geschenk in Silber, Schallmauern 10 km, gemeinsam ab drei Silber, Weihnachts- und Silvesterlook, Teamfeed als Blatt.
+   Spielerfotos (520): Block „Spielerfotos“ weiter unten. Ohne Haken oder ohne Foto bleiben die Anfangsbuchstaben.
    12 Spielleitung, 15 Regeln und Chancen, 16 Krank melden, 27 Eintrag melden, 28 Eintrag gestrichen, 33 Tageslimit, Stempel und Schallmauern aus 07. */
 const P696Spiel = (() => {
   const states=new WeakMap(),wahl=Object.create(null);  // wahl: Filter und offene Reiter je Runde, überlebt neue d-Objekte
   const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
   const api=(d,aktion,p={})=>P696Tracker.rpc('p696_einheit',{c:d.id,aktion,p});
   const api2=(d,aktion,p={})=>P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p});
+  const api3=(d,aktion,p={})=>P696Tracker.rpc('p696_spielerfotos',{c:d.id,aktion,p});
   const STUFE={bronze:'Bronze',silber:'Silber',gold:'Gold',legende:'Legende'};
   const RANG={bronze:1,silber:2,gold:3,legende:4};
   // Garnfarben aus dem UI-Konzept (AUFTRAG 6), bis echte Patch-Bilder kommen
@@ -283,7 +285,7 @@ const P696Spiel = (() => {
   }
   const inPruefung=e=>e.meins!==false&&e.status==='offen'&&e.lauf_status==='review';
   // schritt() meldet jeden fertigen Abruf an den Ladebildschirm (ui.js); SCHRITTE ist die Zahl der Abrufe
-  const SCHRITTE=12;
+  const SCHRITTE=13;
   async function refresh(d,schritt){
     if(!d?.spiel){states.delete(d);return;}
     // Jeder Abruf zählt einmal, auch wenn er entfällt oder scheitert. Fehlt einer, bleibt der Rest nutzbar.
@@ -309,11 +311,11 @@ const P696Spiel = (() => {
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
     const mit=s.teilnahme||s.spielleitung,
       wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
-      [duell,aufgabe,abschluss,woche,gesamt]=await Promise.all([lade(mit,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
+      [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(mit,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
         lade(s.teilnahme,()=>api2(d,'abschluss')),lade(mit,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
-        lade(mit&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true}))]);
+        lade(mit&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
     const endstand=EX&&mit&&(spiel?.vorbei||Date.now()>Date.parse(d.ende))?await api2(d,'endstand').catch(()=>null):null;
-    states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,tabTab:w0.tab||'gold'});
+    states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
   }
 
   // Bild im Gerät verkleinern (JPEG, lange Seite höchstens 1568 Pixel) und die Originaldatei prüfsummen (doppelte Nachweise)
@@ -576,7 +578,7 @@ const P696Spiel = (() => {
       const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
       if(r.schatz_gold>0)k.push(goldKarte(r.schatz_gold,'DER SCHATZ','schatz'));
       if(r.gold>0||!leute.length)k.push(goldKarte(r.gold,r.schatz_gold>0?'AUS DEM PACK':''));
-      if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+trikot(c.name)+'</div><b>'+esc(c.name)+'</b>'+
+      if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+kartenBild(c)+'</div><b>'+esc(c.name)+'</b>'+
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
       if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+itemPatch(r.sonderkarte)+'<span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'BONUS')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
       leute.forEach(x=>k.push(karteHtml(x,{nurAnsicht:true,status:'Neu'})));
@@ -725,7 +727,8 @@ const P696Spiel = (() => {
       return sek('Noch zu','<div class="p696sp-k"><p>Wenn die Anmeldung öffnet, kannst du hier mitmachen.</p></div>');
     }
     if(a.offen!==true||a.erwachsen!==true||a.darf!==true)return sek('Bitte neu laden','<div class="p696sp-k"><p>Bitte öffne die Runde später erneut.</p></div>');
-    const box=(x,pflicht)=>'<label class="p696sp-haken'+(pflicht?' pflicht':'')+'"><input type="checkbox" name="'+esc(x.key)+'"'+(pflicht?' required':'')+'><span>'+esc(x.text)+(pflicht?'':' <em>freiwillig</em>')+'</span></label>';
+    const box=(x,pflicht)=>'<label class="p696sp-haken'+(pflicht?' pflicht':'')+'"><input type="checkbox" name="'+esc(x.key)+'"'+(pflicht?' required':'')+'><span>'+esc(x.text)+(pflicht?'':' <em>freiwillig</em>')+
+      (x.key==='foto'?'<small class="p696sp-hakeninfo">Das Foto kommt aus dem Bestand des Vereins. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.</small>':'')+'</span></label>';
     const n=Number(a.vorfreude_packs)||0;
     return sek('Bist du dabei?','<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
       '<p class="p696sp-leise">Wer am '+esc(tagPunkt(d.ende))+' das meiste Gold hat, gewinnt.</p><p class="p696sp-lbl">Dein Einverständnis</p><div class="p696sp-haken-liste">'+

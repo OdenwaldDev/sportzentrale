@@ -159,6 +159,7 @@
     }catch(e){return null;}
   }
   function forgetStand(uid,id){
+    if(typeof P696Spiel!=='undefined')void P696Spiel.fotosVergessen?.(uid,id);  // Spielerfotos (520) liegen in einem eigenen Gerätespeicher
     try{
       const base=localStand(uid);
       if(id){localStorage.removeItem(base+'/'+id);localStorage.removeItem(setupKey(uid,id));}

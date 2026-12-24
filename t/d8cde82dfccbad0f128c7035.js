@@ -69,7 +69,7 @@
     const f=STUFE[k.farbe]?k.farbe:'bronze',wert=Number(k.kartenwert)||0;
     const inhalt='<span class="p696sp-sk-kopf"><b class="p696sp-sk-wert">'+goldTxt(wert)+'</b><span class="p696sp-sk-farbe">'+STUFE[f].toUpperCase()+'</span></span>'+
       '<span class="p696sp-sk-einheit">GOLD/WOCHE'+(k.stufe>1?' <span class="p696sp-sk-level">· STUFE '+esc(k.stufe)+'</span>':'')+'</span>'+
-      '<span class="p696sp-sk-bild" aria-hidden="true">'+trikot(k.name)+'</span><span class="p696sp-sk-name">'+esc(k.name)+'</span>'+
+      '<span class="p696sp-sk-bild" aria-hidden="true">'+kartenBild(k)+'</span><span class="p696sp-sk-name">'+esc(k.name)+'</span>'+
       '<span class="p696sp-sk-zahlen"><span>'+km(k.meter)+' KM</span><span>'+esc(k.einheiten||0)+' EINH.</span>'+(k.fuenf?'<span>'+dauer(k.fuenf)+'</span>':'')+'</span>'+
       (o.ohneStatus?'':'<span class="p696sp-sk-status">'+(o.status?esc(o.status):karteStatus(k))+'</span>');
     const label=k.name+', Kartenwert '+wert+' Gold, '+STUFE[f]+(k.stufe>1?', Stufe '+k.stufe:'');
@@ -134,7 +134,7 @@
       return '<div class="p696sp-paar"><div><p class="p696sp-klein p696sp-mitte">RAUS</p>'+karteHtml(raus,{nurAnsicht:true,ohneStatus:true})+'</div><span class="p696sp-pfeil" aria-hidden="true">⇄</span>'+
         '<div><p class="p696sp-klein p696sp-mitte">REIN</p>'+karteHtml(rein,{nurAnsicht:true,ohneStatus:true})+'</div></div>';};
     const sub=blatt(dlg,'Karte wechseln',wechselRegel(q.wechsel_frei??1)+'<div data-paar>'+paar()+'</div><p class="p696sp-klein">'+(fest.raus?'DEINE BANK · GOLD IN 7 TAGEN':'WER GEHT RAUS? · GOLD IN 7 TAGEN')+'</p>'+
-      '<div class="p696sp-wahl" role="radiogroup">'+auswahl.map((k,i)=>'<label><input type="radio" name="wahl" value="'+esc(k.id)+'"'+(i?'':' checked')+'><span><i class="p696sp-mini '+esc(STUFE[k.farbe]?k.farbe:'bronze')+'" aria-hidden="true"></i>'+
+      '<div class="p696sp-wahl" role="radiogroup">'+auswahl.map((k,i)=>'<label><input type="radio" name="wahl" value="'+esc(k.id)+'"'+(i?'':' checked')+'><span>'+portrait(k,STUFE[k.farbe]?k.farbe:'bronze')+''+
         '<i class="p696sp-wahltext"><b>'+esc(k.name)+'</b><br><small>'+esc(STUFE[k.farbe]||'Bronze')+(k.stufe>1?' · Stufe '+esc(k.stufe):'')+(k.neu?' · neu':'')+'</small></i><b>'+goldTxt(k.kartenwert)+'</b></span></label>').join('')+'</div>'+
       '<p class="p696sp-hinweis p696sp-mitte">Die neue Karte zahlt ab dem Aufstellen.</p>',
       async(fd,sub2)=>{
@@ -158,7 +158,7 @@
     const bank=states.get(d)?.squad?.bank||[];if(!bank.length)return;
     let wahl=bank[0];
     const sub=blatt(dlg,'Karte aufstellen','<p>Ein freier Platz kostet keinen Wechsel. Die Karte zahlt ab dem Aufstellen.</p><div class="p696sp-wahl" role="radiogroup">'+
-      bank.map((k,i)=>'<label><input type="radio" name="wahl" value="'+esc(k.id)+'"'+(i?'':' checked')+'><span><i class="p696sp-mini '+esc(STUFE[k.farbe]?k.farbe:'bronze')+'" aria-hidden="true"></i>'+
+      bank.map((k,i)=>'<label><input type="radio" name="wahl" value="'+esc(k.id)+'"'+(i?'':' checked')+'><span>'+portrait(k,STUFE[k.farbe]?k.farbe:'bronze')+''+
         '<i class="p696sp-wahltext"><b>'+esc(k.name)+'</b><br><small>'+esc(STUFE[k.farbe]||'Bronze')+(k.stufe>1?' · Stufe '+esc(k.stufe):'')+'</small></i><b>'+goldTxt(k.kartenwert)+'</b></span></label>').join('')+'</div>',
       async()=>{const da=squadNeu(d,await api2(d,'aufstellen',{spieler:wahl.id}));msg(wahl.name+' steht in deinem Squad.');sub.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};},wahl.name+' aufstellen',null);
     sub.ohneNeuladen=true;
@@ -412,8 +412,8 @@
         const name=x=>x.meins?'<b>Du</b>':esc(x.name);
         const drei=z.slice(0,3),podest=[drei[1],drei[0],drei[2]].filter(Boolean);
         inhalt='<div class="p696sp-podest2">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
-          return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'"><span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+goldTxt(x.gold)+'</span></div></div>';}).join('')+'</div>'+
-          (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b><span>'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol>':'')+
+          return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+goldTxt(x.gold)+'</span></div></div>';}).join('')+'</div>'+
+          (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol>':'')+
           (wo?wochenKarten(wo):'')+duellKarte(du)+
           '<p class="p696sp-leise klein">Gold aus Packs, Schätzen, Squad, Wochenwertung und Duell. Bei Gleichstand stehen mehr Laufkilometer vorn.</p>';
       }
@@ -661,6 +661,7 @@
         (Number(z.zu_pruefen)>liste.length?'<p class="p696sp-leise klein">Gezeigt werden '+liste.length+' von '+esc(z.zu_pruefen)+'. Der Rest rückt nach.</p>':''):'<div class="p696sp-k"><p>Gerade ist nichts zu prüfen.</p></div>')+
       '<p class="p696sp-lbl">Werte</p><div class="p696sp-k p696sp-zeile zwischen"><div><b>Werte der Runde</b><span class="p696sp-leise klein">Anderer Sport ab '+esc(l.werte?.sport_min??s.werte?.sport_min??30)+' Minuten, Tagespack, Schatz, Pack-Limits</span></div><button type="button" class="p696sp-knopf" data-spiel="werte">Ändern</button></div>'+
       '<p class="p696sp-lbl">Diese Woche</p>'+aufgabeLeitHtml(s)+
+      '<p class="p696sp-lbl">Runde pflegen</p><div class="p696sp-k p696sp-zeile zwischen"><div><b>Spielerfotos hochladen</b><span class="p696sp-leise klein">Fotos des Vereins für die Spielerkarten</span></div><button type="button" class="p696sp-knopf" data-spiel="spielerfotos">Öffnen</button></div>'+
       '<div class="p696sp-k p696sp-zeile zwischen"><div><b>Einheit nachtragen</b><span class="p696sp-leise klein">nur bei App-Ausfall</span></div><button type="button" class="p696sp-knopf" data-spiel="nachtragen">Öffnen</button></div></div>';
   }
   function aufgabeLeitHtml(s){
@@ -874,6 +875,8 @@
         else if(art==='streichen'&&e)streichen(dlg,d,e,refresh,msg);
         else if(art==='passt'&&e){b.disabled=true;await api(d,'passt',{id:e.id});b.closest('li')?.remove();msg('Bestätigt.');await refresh();}
         else if(art==='nachtragen')nachtragen(dlg,d,refresh,msg);
+        else if(art==='spielerfotos'){b.disabled=true;await fotosBlatt(dlg,d,msg,zeichnen);b.disabled=false;}
+        else if(art==='fotofreigabe')await fotoFreigabe(d,b,s,zeichnen||refresh,msg);
         else if(art==='werte'){b.disabled=true;await werte(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='verstanden'){localStorage.setItem(gesehenKey(d,b.dataset.id),'1');b.closest('[data-spiel-gestrichen]')?.remove();}
         else if(art==='zu-duell'){(wahl[d.id]||(wahl[d.id]={})).tab='duell';s.tabTab='duell';dlg.querySelector('[data-go="tab/tabelle"]')?.click();}
@@ -922,8 +925,206 @@
     });
     EX?.meldungen(dlg,d,s,refresh);
   }
+  // ===== Spielerfotos (520) =====
+  // Die Liste vom Server sagt, wessen Foto die Runde sehen darf. Geladen wird jedes Foto nur einmal, danach liegt es im Gerät (eigener Speicher,
+  // je Konto und Runde). Was nicht mehr auf der Liste steht (Haken zurückgenommen, Austritt), fliegt beim nächsten Laden aus dem Gerät.
+  const FOTO={bilder:new Map(),wem:'',lauf:0},FOTO_DB='svbsc-p696-fotos',FOTO_BIS='p696sp-fotos';
+  const fotoOk=x=>typeof x==='string'&&/^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(x);
+  const fotoVon=id=>FOTO.bilder.get(String(id||''))||'';
+  const fotoImg=src=>'<img alt="" draggable="false" src="'+esc(src)+'">';
+  const kartenBild=k=>{const f=fotoVon(k.id);return '<span class="p696sp-sf'+(f?' da':'')+'" data-sf="'+esc(k.id||'')+'">'+(f?fotoImg(f):trikot(k.name))+'</span>';};
+  const portrait=(k,klasse='')=>{const f=fotoVon(k.id);return '<i class="p696sp-sf p696sp-portrait '+klasse+(f?' da':'')+'" data-sf="'+esc(k.id||'')+'" aria-hidden="true">'+(f?fotoImg(f):esc(kuerzel(k.name)||'·'))+'</i>';};
+  let fotoDb=null;
+  // Hängt der Gerätespeicher (kommt am iPhone vor), wartet die Runde höchstens zwei Sekunden darauf
+  const fotoSpeicher=(art,tun)=>Promise.race([new Promise((_,no)=>setTimeout(()=>no(new Error('Gerätespeicher antwortet nicht.')),2000)),(fotoDb||(fotoDb=new Promise((ok,no)=>{
+      const r=indexedDB.open(FOTO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('foto',{keyPath:'key'});
+      r.onsuccess=()=>ok(r.result);r.onerror=()=>{fotoDb=null;no(r.error);};}))).then(db=>new Promise((ok,no)=>{
+        const tr=db.transaction('foto',art),q=tun(tr.objectStore('foto'));tr.oncomplete=()=>ok(q?.result);tr.onabort=tr.onerror=()=>no(tr.error);}))]);
+  async function fotosLaden(d){
+    const uid=P696Tracker.owner(),lauf=++FOTO.lauf,wem=uid+'/'+d.id,gilt=()=>lauf===FOTO.lauf&&uid===P696Tracker.owner();
+    if(FOTO.wem!==wem){FOTO.bilder.clear();FOTO.wem=wem;}
+    const r=await api3(d,'liste');
+    if(!Array.isArray(r?.fotos)||!gilt())return r;
+    const soll=new Map(r.fotos.map(x=>[String(x.id),x.v])),da=new Map();
+    try{
+      const alt=await fotoSpeicher('readonly',st=>st.getAll())||[],weg=[];
+      for(const x of alt){
+        if(x.uid===uid&&x.c===d.id&&soll.get(x.id)===x.v&&fotoOk(x.bild))da.set(x.id,x.bild);
+        else if(x.uid!==uid||x.c===d.id||!(x.bis>Date.now()))weg.push(x.key);
+      }
+      if(weg.length)await fotoSpeicher('readwrite',st=>{weg.forEach(k=>st.delete(k));});
+    }catch(e){}  // ohne Gerätespeicher bleiben die Fotos bis zum Schließen der App
+    if(!gilt())return r;
+    // Schon in dieser Sitzung geladene Fotos gelten nur weiter, wenn die Fassung noch stimmt
+    for(const [id,b] of FOTO.bilder)if(!da.has(id)&&soll.has(id)&&FOTO.fassung?.get(id)===soll.get(id))da.set(id,b);
+    FOTO.bilder=da;FOTO.fassung=soll;
+    const fehlt=[...soll.keys()].filter(id=>!da.has(id));
+    if(fehlt.length)void fotosHolen(d,uid,fehlt,soll,Date.parse(r.bis)||Date.now()+864e5,gilt).catch(()=>{});
+    return r;
+  }
+  async function fotosHolen(d,uid,ids,soll,bis,gilt){
+    for(let i=0;i<ids.length;i+=10){
+      const r=await api3(d,'laden',{ids:ids.slice(i,i+10)});if(!gilt())return;
+      const neu=(r?.fotos||[]).filter(x=>fotoOk(x.bild)&&soll.get(String(x.id))===x.v);
+      neu.forEach(x=>{const id=String(x.id);FOTO.bilder.set(id,x.bild);
+        document.querySelectorAll('.p696sp-sf[data-sf="'+CSS.escape(id)+'"]:not(.da)').forEach(el=>{el.classList.add('da');el.innerHTML=fotoImg(x.bild);});});
+      if(neu.length)try{
+        localStorage.setItem(FOTO_BIS,String(bis));
+        await fotoSpeicher('readwrite',st=>{neu.forEach(x=>st.put({key:uid+'/'+d.id+'/'+x.id,uid,c:d.id,id:String(x.id),v:x.v,bild:x.bild,bis}));});
+        if(!gilt()&&uid!==P696Tracker.owner())await fotosVergessen(uid);
+      }catch(e){}
+    }
+  }
+  // Abmelden, Austritt, Runde nicht mehr sichtbar: die Fotos verlassen auch dieses Gerät
+  async function fotosVergessen(uid,c){
+    if(!c||FOTO.wem===uid+'/'+c){FOTO.lauf++;FOTO.bilder.clear();FOTO.wem='';}
+    try{
+      if(!localStorage.getItem(FOTO_BIS))return;
+      const alt=await fotoSpeicher('readonly',st=>st.getAll())||[],weg=alt.filter(x=>x.uid===uid&&(!c||x.c===c));
+      await fotoSpeicher('readwrite',st=>{weg.forEach(x=>st.delete(x.key));});
+      if(weg.length===alt.length)localStorage.removeItem(FOTO_BIS);
+    }catch(e){}
+  }
+  // Nach der Frist räumt schon der Start der App auf, auch wenn niemand mehr den Run Club öffnet
+  try{const bis=Number(localStorage.getItem(FOTO_BIS));if(bis&&bis<Date.now()){indexedDB.deleteDatabase(FOTO_DB);localStorage.removeItem(FOTO_BIS);}}catch(e){}
+
+  // Eigener Haken in „Dein Bereich“, jederzeit zurücknehmbar
+  function fotoZeile(d){
+    const m=states.get(d)?.meinFoto;if(!m)return '';
+    return '<button type="button" class="p696sp-zeilenknopf p696sp-fotozeile" role="switch" aria-checked="'+!!m.an+'" data-spiel="fotofreigabe"><span><b>Mein Foto auf meiner Spielerkarte</b><small>'+
+      (!m.an?'Aus. Die anderen sehen deine Anfangsbuchstaben.':m.da?'An. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.':'An. Der Verein hat noch kein Foto von dir hinterlegt.')+
+      '</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button>';
+  }
+  async function fotoFreigabe(d,b,s,danach,msg){
+    const an=b.getAttribute('aria-checked')!=='true',r=await api3(d,'freigabe',{an});
+    s.meinFoto=r?.mein||s.meinFoto;
+    await fotosLaden(d).catch(()=>{});
+    msg(an?'Dein Foto ist freigegeben.':'Dein Foto wird nicht mehr gezeigt.');await danach();
+    document.querySelector('[data-spiel="fotofreigabe"]')?.focus({preventScroll:true});
+  }
+
+  // Spielleitung: Dateien oder ZIP lesen, im Gerät verkleinern, Vorschau, erst dann speichern
+  const FOTO_ART=/\.(jpe?g|png|webp)$/i,FOTO_MAX=400;
+  const jszip=()=>window.JSZip?Promise.resolve(window.JSZip):new Promise((ok,no)=>{
+    const x=document.createElement('script');x.src='vendor/jszip.min.js?v='+encodeURIComponent(window.SVBC_CFG?.build||'');
+    x.onload=()=>window.JSZip?ok(window.JSZip):no(new Error('Das ZIP lässt sich gerade nicht lesen.'));x.onerror=()=>no(new Error('Das ZIP lässt sich gerade nicht lesen. Prüf deine Verbindung.'));document.head.append(x);});
+  // Dateinamen aus ZIPs: Mac schreibt UTF-8 ohne Kennzeichen, Windows die alte DOS-Tabelle
+  const DOS={0x81:'ü',0x82:'é',0x83:'â',0x84:'ä',0x85:'à',0x87:'ç',0x88:'ê',0x89:'ë',0x8a:'è',0x8b:'ï',0x8c:'î',0x8e:'Ä',0x90:'É',0x93:'ô',0x94:'ö',0x96:'û',0x99:'Ö',0x9a:'Ü',0xa0:'á',0xa1:'í',0xa2:'ó',0xa3:'ú',0xa4:'ñ',0xe1:'ß'};
+  const zipName=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){return Array.from(b,x=>x<128?String.fromCharCode(x):DOS[x]||'_').join('');}};
+  const kurzName=n=>String(n).replace(/^.*[\\/]/,'');
+  async function fotoDateien(files){
+    const out=[];let andere=0;
+    const dazu=(name,blob)=>{if(/^\._|^\.DS_Store$/.test(kurzName(name)))return;if(FOTO_ART.test(name))out.push({name:kurzName(name).normalize('NFC'),blob});else andere++;};
+    for(const f of files){
+      if(!/\.zip$/i.test(f.name)){dazu(f.name,f);continue;}
+      if(f.size>80*1024*1024)throw new Error('Das ZIP ist zu groß. Höchstens 80 MB.');
+      const Z=await jszip();let zip;
+      try{zip=await Z.loadAsync(f,{decodeFileName:zipName});}catch(e){throw new Error('Das ZIP lässt sich nicht lesen. Bitte neu packen, ohne Passwort.');}
+      for(const x of Object.values(zip.files)){
+        if(x.dir||/(^|\/)__MACOSX\//.test(x.name))continue;
+        if(out.length>=FOTO_MAX||Number(x._data?.uncompressedSize)>15*1024*1024){andere++;continue;}
+        dazu(x.name,FOTO_ART.test(x.name)?()=>x.async('blob'):null);
+      }
+    }
+    if(out.length>FOTO_MAX)throw new Error('Höchstens '+FOTO_MAX+' Fotos auf einmal.');
+    return {out,andere};
+  }
+  // Höchstens 400 Pixel an der langen Seite. Neu gezeichnet heißt auch: Ort, Datum und Kamera aus der Datei sind weg.
+  async function fotoKlein(blob){
+    if(typeof blob==='function')blob=await blob();
+    if(!blob?.size||blob.size>15*1024*1024)return null;
+    const src=URL.createObjectURL(blob),img=new Image();
+    try{
+      img.src=src;await img.decode();
+      const m=Math.min(1,400/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round(img.naturalWidth*m));cv.height=Math.max(1,Math.round(img.naturalHeight*m));
+      const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.imageSmoothingQuality='high';x.drawImage(img,0,0,cv.width,cv.height);
+      for(let q=.86;q>.3;q-=.1){const b=cv.toDataURL('image/jpeg',q);if(b.length<=95000)return fotoOk(b)?b:null;}
+      return null;
+    }catch(e){return null;}finally{URL.revokeObjectURL(src);}
+  }
+  const fotoZahl=(n,einzahl='Foto',mehrzahl='Fotos')=>n+' '+(n===1?einzahl:mehrzahl);
+  async function fotosBlatt(dlg,d,msg,zeichnen){
+    let st=await api3(d,'stand'),zeilen=[],lauf=0,geaendert=false;
+    const nurZip=nurGalerie();  // Die Bildauswahl der iPhone-App bietet die Kamera an, die dort die App beendet
+    const sub=blatt(dlg,'Spielerfotos','<p>Wähle die Fotos des Vereins oder ein ZIP. Der Dateiname sagt, wer es ist: Vorname_Nachname.jpg.</p>'+
+      '<p class="p696sp-hinweis" data-fotostand></p>'+
+      (st.offen?'<label class="p696sp-drop gross"><input type="file" name="fotos" multiple accept="'+(nurZip?'':'image/jpeg,image/png,image/webp,')+'.zip,application/zip"><span data-fotoname>'+(nurZip?'ZIP auswählen':'Fotos oder ZIP auswählen')+'</span></label>':'<p class="p696sp-hinweis">Die Runde ist vorbei. Hochladen geht nicht mehr.</p>')+
+      '<div data-vorschau></div><details class="p696sp-regelteil p696sp-fotoliste" data-fotoliste><summary>Gespeicherte Fotos</summary><div></div></details>',
+      async(_,sub)=>{
+        const offen=zeilen.filter(z=>z.wer&&!z.fertig);if(!offen.length)throw new Error('Noch ist kein Foto zugeordnet.');
+        const ein=sub.querySelector('[name=fotos]'),status=sub.querySelector('.p696sp-status'),alle=offen.length;let n=0;ein.disabled=true;
+        sub.querySelectorAll('[data-vorschau] select').forEach(x=>{x.disabled=true;});
+        try{
+          for(let i=0;i<offen.length;i+=10){
+            const teil=offen.slice(i,i+10);status.textContent='Speichere '+Math.min(alle,i+teil.length)+' von '+alle+' …';
+            await api3(d,'speichern',{fotos:teil.map(z=>({spieler:z.wer,bild:z.bild}))});teil.forEach(z=>{z.fertig=true;});n+=teil.length;geaendert=true;
+          }
+        }finally{ein.disabled=false;ein.value='';if(n<alle&&sub.isConnected)vorschau();}
+        zeilen=[];sub.querySelector('[data-vorschau]').innerHTML='';sub.querySelector('[data-fotoname]').textContent='Weitere Fotos oder ein ZIP auswählen';
+        st=await api3(d,'stand').catch(()=>st);stand();knopf();
+        status.textContent=fotoZahl(n)+' gespeichert.';return false;
+      },'Fotos speichern',null);
+    sub.classList.add('p696sp-fotoblatt');sub.nurBeiAenderung=true;
+    sub.danach=()=>{if(geaendert)fotosLaden(d).catch(()=>{}).finally(()=>zeichnen?.());};
+    const haupt=sub.querySelector('.p696sp-haupt'),status=sub.querySelector('.p696sp-status');
+    const knopf=()=>{const n=zeilen.filter(z=>z.wer&&!z.fertig).length;haupt.hidden=!zeilen.length;haupt.disabled=!n;haupt.textContent=n?fotoZahl(n)+' speichern':'Noch nichts zugeordnet';};
+    const stand=()=>{
+      sub.querySelector('[data-fotostand]').textContent=(st.gespeichert?fotoZahl(Number(st.gespeichert))+' gespeichert, '+st.sichtbar+' davon sichtbar. ':'Noch kein Foto gespeichert. ')+'Zu sehen ist ein Foto nur für Teilnehmer der Runde und nur, wenn der Spieler den Haken dafür gesetzt hat.';
+      const da=(st.kader||[]).filter(k=>k.foto),li=sub.querySelector('[data-fotoliste]');li.hidden=!da.length;
+      li.querySelector('div').innerHTML='<ul class="p696sp-liste">'+da.map(k=>'<li><span>'+esc(k.name)+' <small>'+esc(k.team)+'</small></span><button type="button" class="p696sp-knopf" data-weg="'+esc(k.id)+'" aria-label="Foto von '+esc(k.name)+' entfernen">Entfernen</button></li>').join('')+'</ul>'+
+        (da.length>1?'<button type="button" class="p696sp-neben" data-weg="">Alle Fotos entfernen</button>':'');
+      li.querySelectorAll('[data-weg]').forEach(b=>b.onclick=async()=>{
+        if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent=b.dataset.weg?'Sicher?':'Wirklich alle entfernen?';return;}
+        b.disabled=true;
+        try{await api3(d,'entfernen',b.dataset.weg?{spieler:b.dataset.weg}:{alle:true});geaendert=true;st=await api3(d,'stand');stand();status.textContent=b.dataset.weg?'Foto entfernt.':'Alle Fotos entfernt.';}
+        catch(err){b.disabled=false;status.textContent=err.message;}
+      });
+    };
+    const GRUND={mehrdeutig:'Mehrdeutig',nicht_gefunden:'Nicht gefunden',nicht_dabei:'Nicht in dieser Runde',unlesbar:'Bild nicht lesbar'};
+    function vorschau(){
+      const zu=zeilen.filter(z=>z.status==='zugeordnet'),off=['mehrdeutig','nicht_gefunden','nicht_dabei','unlesbar'],vergeben=new Set(zeilen.map(z=>z.wer).filter(Boolean));
+      const zahl=(t,n,k)=>n?'<span class="p696sp-fotozahl '+k+'"><b>'+n+'</b> '+t+'</span>':'';
+      const wahl=z=>{const l=z.status==='mehrdeutig'?z.spieler:(st.kader||[]);
+        return '<select data-i="'+z.i+'" aria-label="Spieler zu '+esc(z.name)+'"><option value="">Nicht speichern</option>'+l.map(k=>'<option value="'+esc(k.id)+'"'+(z.wer===k.id?' selected':!z.doppelt&&vergeben.has(k.id)?' disabled':'')+'>'+esc(k.name)+' · '+esc(k.team)+'</option>').join('')+'</select>';};
+      const bild=z=>z.bild?'<img alt="" src="'+esc(z.bild)+'">':'<i aria-hidden="true">?</i>';
+      sub.querySelector('[data-vorschau]').innerHTML='<div class="p696sp-fotozahlen" role="status">'+zahl('zugeordnet',zu.length,'gut')+zahl('mehrdeutig',zeilen.filter(z=>z.status==='mehrdeutig').length,'warm')+
+          zahl('nicht gefunden',zeilen.filter(z=>z.status==='nicht_gefunden').length,'warm')+zahl('nicht in dieser Runde',zeilen.filter(z=>z.status==='nicht_dabei').length,'')+zahl('nicht lesbar',zeilen.filter(z=>z.status==='unlesbar').length,'')+'</div>'+
+        off.map(art=>{const l=zeilen.filter(z=>z.status===art);return l.length?'<p class="p696sp-lbl">'+GRUND[art]+'</p>'+
+          (art==='nicht_dabei'?'<p class="p696sp-hinweis">Diese Spieler stehen nicht in der Ersten oder Zweiten. Ihre Fotos werden nicht gespeichert.</p>':'')+
+          '<ul class="p696sp-fotoreihe">'+l.map(z=>'<li>'+bild(z)+'<div><b>'+esc(z.name)+'</b>'+(z.hinweis?'<small>'+esc(z.hinweis)+'</small>':'')+(art==='mehrdeutig'||art==='nicht_gefunden'?wahl(z):'')+'</div></li>').join('')+'</ul>':'';}).join('')+
+        (zu.length?'<p class="p696sp-lbl">Zugeordnet</p><ul class="p696sp-fotoreihe">'+zu.map(z=>'<li>'+bild(z)+'<div><b>'+esc(z.spieler[0].name)+'</b><small>'+esc(z.spieler[0].team)+(!z.wer?' · wird nicht gespeichert':z.spieler[0].foto&&!z.fertig?' · ersetzt das bisherige Foto':'')+(z.fertig?' · gespeichert':'')+'</small><small>'+esc(z.name)+'</small></div></li>').join('')+'</ul>':'');
+      sub.querySelectorAll('[data-vorschau] select').forEach(x=>x.onchange=()=>{const i=x.dataset.i;zeilen[i].wer=x.value;
+        // Wer für ein doppeltes Foto gewählt ist, verdrängt das erste, sonst gilt der Dateiname
+        zeilen.filter(z=>z.status==='zugeordnet').forEach(z=>{const id=z.spieler[0].id;z.wer=zeilen.some(y=>y!==z&&y.status!=='zugeordnet'&&y.wer===id)?'':id;});vorschau();knopf();sub.querySelector('[data-vorschau] select[data-i="'+i+'"]')?.focus();});
+    }
+    sub.querySelector('[name=fotos]')?.addEventListener('change',async e=>{
+      const files=[...e.target.files],nr=++lauf;if(!files.length)return;
+      const gilt=()=>nr===lauf&&sub.isConnected;
+      zeilen=[];sub.querySelector('[data-vorschau]').innerHTML='';knopf();status.textContent='Dateien werden gelesen …';
+      try{
+        const {out,andere}=await fotoDateien(files);if(!gilt())return;
+        if(!out.length)throw new Error('Darin sind keine Fotos als JPG, PNG oder WebP.');
+        const neu=[];
+        for(const x of out){status.textContent='Verkleinere '+(neu.length+1)+' von '+out.length+' …';neu.push({name:x.name,bild:await fotoKlein(x.blob)});if(!gilt())return;}
+        status.textContent='Namen werden zugeordnet …';
+        const r=await api3(d,'zuordnen',{dateien:neu.map(x=>x.name)});if(!gilt())return;
+        const belegt=new Set();
+        zeilen=neu.map((x,i)=>{
+          const a=r.dateien[i]||{status:'nicht_gefunden',spieler:[]},z={...x,i,status:x.bild?a.status:'unlesbar',spieler:a.spieler||[],wer:''};
+          // Zwei Dateien für denselben Spieler: Die Spielleitung entscheidet, welche gilt
+          if(z.status==='zugeordnet'){const id=z.spieler[0].id;if(belegt.has(id)){z.status='mehrdeutig';z.doppelt=true;z.hinweis='Zweites Foto für '+z.spieler[0].name+'. Ohne Auswahl gilt das erste.';}else{belegt.add(id);z.wer=id;}}
+          else if(z.status==='mehrdeutig')z.hinweis='Den Namen gibt es mehrfach.';
+          return z;});
+        sub.querySelector('[data-fotoname]').textContent='Andere Dateien auswählen';
+        vorschau();status.textContent=andere?fotoZahl(andere,'andere Datei','andere Dateien')+' übersprungen.':'';
+      }catch(err){if(gilt()){zeilen=[];status.textContent=err.message;}}
+      finally{if(nr===lauf){e.target.value='';knopf();}}
+    });
+    stand();knopf();
+  }
   EX?.werkzeug({esc,goldTxt,ruhig,blatt,kopf,ichKnopf,gehe,api2,packSvg,packName,itemPatch,ikon,karteHtml,gestrichenHtml,leitHinweis,wertTxt,kmKurz,LISTEN,STUFE,SONDER,ANGRIFF,MUENZE});
-  return {refresh,SCHRITTE,pruefText,nurGalerie,html,seite,reiter,kopfSeite,bind,blattZu:()=>{blattZu=Date.now();},zeitLesen,state:d=>states.get(d),tabelle:d=>!!d?.spiel,anmeldung:d=>!!states.get(d)?.anmeldung};
+  return {fotoZeile,fotosVergessen,refresh,SCHRITTE,pruefText,nurGalerie,html,seite,reiter,kopfSeite,bind,blattZu:()=>{blattZu=Date.now();},zeitLesen,state:d=>states.get(d),tabelle:d=>!!d?.spiel,anmeldung:d=>!!states.get(d)?.anmeldung};
 })();
 
 /* PROJECT 696 öffnet innerhalb der angemeldeten Vereins-App. */
@@ -1130,7 +1331,7 @@ const P696 = (() => {
     const name=window.__SVBC_USER?.name||window.SVBC?.user?.name||'';
     const k=(titel,inhalt)=>'<div class="p696sp-k"><p class="p696sp-lbl">'+titel+'</p>'+inhalt+'</div>';
     const freigaben=d.jugendschutz?'<p>Deine Laufdaten und dein Foto bleiben für andere Teilnehmer verborgen.</p>':
-      check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',d.teilen)+check('foto','Mein Spielerfoto anzeigen und eigene Fotos im Teamfeed ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack)+
+      check('teilen','Meine bestätigten Läufe mit Namen für das Team und die Vereinsleitung anzeigen',d.teilen)+check('foto','Mein Profilfoto im Teamfeed zeigen und dort eigene Fotos ermöglichen',d.foto)+check('pack','Gemeinsame Strecken abgleichen',d.pack)+
       '<input type="hidden" name="wochenziel" value="'+esc(d.wochenziel||0)+'">'+action('einstellungen','Speichern');
     // Dein Bereich (Lukas, 23.12.2026): alles zur Person an einem Ort, als Zeilen statt unterstrichener Links
     const st=P696Spiel.state?.(d)||{},sp=st.spiel||{};
@@ -1140,7 +1341,7 @@ const P696 = (() => {
       (st.spielleitung?zeile('data-go="tab/admin"','Spielleitung','Einträge prüfen und die Runde leiten'):'');
     return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+(name?'<div class="p696sp-k"><p class="p696sp-lbl">Angemeldet als</p><b>'+esc(name)+'</b></div>':'')+
       (zeilen?'<div class="p696sp-zeilen">'+zeilen+'</div>':'')+
-      k('Freigaben',freigaben)+k('Meine Sportuhr',uhrEinstellung())+
+      k('Freigaben',(P696Spiel.fotoZeile?.(d)||'')+freigaben)+k('Meine Sportuhr',uhrEinstellung())+
       k('Deine Daten','<p class="p696sp-leise">Du kannst alle Daten dieser Runde herunterladen. Wer austritt, verliert Einheiten, Nachweise, Gold und Karten dieser Runde.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'))+'</div>';
   }
   const niceDay=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
