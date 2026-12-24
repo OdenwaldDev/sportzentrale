@@ -4618,10 +4618,12 @@ a.kbtn{text-decoration:none;display:inline-block}
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{
   if(new URLSearchParams(location.search).get('pack')!=='696'||location.hash!=='#project696')return;
-  let entered=false,seen=false,timer;
+  let entered=false,seen=false,timer,frame=0,stopped=false;
   const observer=new MutationObserver(check);
   function stop(){
-    observer.disconnect();clearTimeout(timer);
+    stopped=true;observer.disconnect();clearTimeout(timer);cancelAnimationFrame(frame);
+    window.removeEventListener('online',check);
+    document.removeEventListener('visibilitychange',check);
     window.removeEventListener('pagehide',stop);
     window.removeEventListener('hashchange',leave);
     const url=new URL(location.href);
@@ -4632,6 +4634,7 @@ a.kbtn{text-decoration:none;display:inline-block}
   }
   function leave(){if(location.hash&&location.hash!=='#project696')stop()}
   function check(){
+    if(stopped)return;
     const club=document.querySelector('dialog.p696[open]');
     if(!club){
       if(seen)return stop();
@@ -4651,10 +4654,17 @@ a.kbtn{text-decoration:none;display:inline-block}
     if(!start)return;
     const pk=start.querySelector('[data-startpack] button[data-spiel="oeffnen"][data-pack]')||
       start.querySelector('button[data-spiel="oeffnen"][data-pack]');
-    stop();
-    if(pk&&!pk.disabled&&pk.getClientRects().length&&navigator.onLine)pk.click();
+    if(!pk)return stop();
+    if(document.hidden||!navigator.onLine||pk.disabled)return;
+    if(!pk.getClientRects().length){
+      if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(pk.isConnected&&pk.getClientRects().length)check()});
+      return;
+    }
+    stop();pk.click();
   }
-  observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+  observer.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','disabled']});
+  window.addEventListener('online',check);
+  document.addEventListener('visibilitychange',check);
   window.addEventListener('pagehide',stop);
   window.addEventListener('hashchange',leave);
   timer=setTimeout(stop,300000);check();
