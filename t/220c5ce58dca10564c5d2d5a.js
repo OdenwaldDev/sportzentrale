@@ -38,7 +38,7 @@ const P696Engine = (() => {
       if(s.luecke){if(s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
       for(let k=Math.floor(before/1000)+1;k<=Math.floor(m/1000);k++) splits.push(Math.round(p[0]-(m-k*1000)/s.m*s.dt-t0));
     });
-    return {m,sec:Math.max(0,Math.floor((ende??points.at(-1)?.[0]??t0)-t0)),splits,gemessen,flott:mess>0&&gemessen/mess>grenze,bruecken,zuSchnell,last};
+    return {m,sec:Math.max(0,Math.floor((ende??points.at(-1)?.[0]??t0)-t0)),splits,gemessen,mess,flott:mess>0&&gemessen/mess>grenze,bruecken,zuSchnell,last};
   }
   // Pack-Stufe eines Laufs wie private.p696_pack_stufe. w: Spielwerte vom Server, frei: ob in dieser Woche noch ein Platz für Tempo oder Dauer offen ist.
   const RANG={bronze:1,silber:2,gold:3,legende:4};
@@ -145,10 +145,21 @@ const P696Tracker = (() => {
     if(!spielt(run)||!zurueckAm)return true;
     return t-zurueckAm>=((run.data.punkte.at(-1)?.[0]||0)>=zurueckAm?180:STILL_S);
   }
+  // Fast leer (Lukas, 24.12.2026): Das iPhone war gesperrt und hat nicht gemessen. blind = Sekunden im Hintergrund ohne Messung, gesamt = Sekunden bis zum Ende
+  // vor dem Kürzen. Fehlt mindestens ein Viertel der Zeit und liegt die Strecke unter 60 % dessen, was im gemessenen Tempo (sonst 10:00 min/km) zu erwarten
+  // war, bietet das Ziel den Screenshot an. Wer nach mindestens 3 km nur das Beenden vergessen hat (gekürzt), bekommt das nicht.
+  const blindDazu=(r,seit)=>{const letzt=r.data.punkte.at(-1)?.[0]||beginnS(r),weg=Date.now()/1000-Math.max(letzt,seit||0);if(weg>45)r.blind=(r.blind||0)+Math.round(weg);};
+  function fastLeer(r=run){
+    const zeit=Math.max(r?.gesamt||0,r?.blind||0);
+    if(!spielt(r)||!(r.blind>=180)||r.blind<zeit/4)return false;
+    const b=r.data.punkte.length>1?bilanz(r):null,m=b?.m||0;
+    if(r.gekuerzt&&m>=3000)return false;
+    return m<.6*zeit*(b?.mess>=60?Math.min(grenze(r),b.gemessen/b.mess):1000/600);
+  }
   // Bis zur letzten Bewegung kürzen (Abschaltung nach 15 Minuten ohne Bewegung)
   function kuerzen(r){
     const cut=(r.bewegt||0)+5;
-    r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);
+    r.data.punkte=r.data.punkte.filter(p=>p[0]<=cut);r.gekuerzt=true;
     if(r.data.punkte.length)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
   }
   async function autoStop(){
@@ -157,9 +168,11 @@ const P696Tracker = (() => {
       await pause('Seit 15 Minuten keine Bewegung. Dein Lauf wurde automatisch beendet.',true);
       if(run!==r||r.owner!==owner())return;
       if(spielt(r)){
-        kuerzen(r);
+        r.gesamt=Math.round(Date.now()/1000-beginnS(r));kuerzen(r);
         const b=r.data.punkte.length>1?bilanz(r):{m:0,sec:0};r.preview=b.m;r.moving=b.sec;
         const info={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,m:b.m,sec:b.sec,spiel:true};
+        // Von selbst gespeichert, stünde sie dem Screenshot im Weg (für die Zeit gibt es dann schon einen Lauf). Sie wartet darum im Ziel auf die Entscheidung.
+        if(fastLeer(r)){await save();notify();info.offen=true;window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));return;}
         if(b.m<100){await discard();info.leer=true;}
         else await finish();
         window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));
@@ -247,8 +260,17 @@ const P696Tracker = (() => {
   }
   function unlock(){releaseLock?.();releaseLock=null;}
   // 0.99.290: Im Browser stoppt GPS, sobald das Handy sperrt. Während eines Laufs bleibt das Display darum an (Screen Wake Lock).
-  let wake=null;
-  async function wakeOn(){try{if(!active||wake||document.hidden||!navigator.wakeLock?.request)return;wake=await navigator.wakeLock.request('screen');wake.addEventListener?.('release',()=>{wake=null;});if(!active)wakeOff();}catch(_){wake=null;}}
+  // Das System gibt die Sperre bei jedem Wechsel der App frei. Neu angefordert wird bei der Rückkehr und solange gemessen wird alle 30 Sekunden,
+  // falls es nicht geklappt hat (Stromsparmodus, Seite noch nicht ganz im Vordergrund). state().wach sagt der Laufseite, ob es gerade gilt.
+  let wake=null,wakeFragt=false;
+  async function wakeOn(){
+    if(!active||wakeFragt||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    wakeFragt=true;let w=null;
+    try{w=await navigator.wakeLock.request('screen');}catch(_){}finally{wakeFragt=false;}
+    if(!w)return;
+    if(!active){try{w.release?.();}catch(_){}return;}
+    wake=w;w.addEventListener?.('release',()=>{if(wake!==w)return;wake=null;notify();});notify();
+  }
   function wakeOff(){const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
     generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;const stop=stopWatch,ending=run;stopWatch=null;
@@ -430,7 +452,7 @@ const P696Tracker = (() => {
         await save();
       }else if(spielt(run)){
         if(run.phase!=='recording')throw new Error('Dieser Lauf ist beendet. Speichere oder verwirf ihn zuerst.');
-        settings=run.opt||settings;if(run.data.punkte.length)zurueckAm=now/1000;
+        settings=run.opt||settings;blindDazu(run);if(run.data.punkte.length)zurueckAm=now/1000;
       }
       takt=now/1000;
       if(!allowed()||run?.owner!==uid||!belongs(run,d.mitglied_seit))throw new Error('Die Teilnahme hat sich geändert.');
@@ -455,7 +477,7 @@ const P696Tracker = (() => {
       limitTimer=setTimeout(()=>{if(gen===generation)void pause(limitNotice,true);},Math.max(0,run.until-Date.now()));
       // Nach einer Pause zählt die Standzeit neu.
       if(run.bewegt&&!spielt(run))run.bewegt=Math.max(run.bewegt,Date.now()/1000);
-      clearInterval(stillTimer);stillTimer=setInterval(()=>{if(gen===generation)stillPruefen();},30000);
+      clearInterval(stillTimer);stillTimer=setInterval(()=>{if(gen!==generation)return;void wakeOn();stillPruefen();},30000);
       const fail=err=>{if(gen!==generation)return;signal=gpsProblem(err);
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
@@ -544,6 +566,7 @@ const P696Tracker = (() => {
     await pausing;await pause('Lauf beendet.',true);
     if(run!==r||r.owner!==owner())return;
     const letzt=r.data.punkte.at(-1)?.[0]||0;
+    r.gesamt=Math.round(tipp/1000-beginnS(r));
     if(r.data.punkte.length){
       r.data.ende=new Date(Math.min(Math.max(tipp,Math.ceil(letzt*1000)),r.until||Infinity)).toISOString();
       // Vergessen zu beenden: Wer seit 15 Minuten steht, bekommt die Standzeit nicht angerechnet
@@ -622,12 +645,14 @@ const P696Tracker = (() => {
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
+  for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
     if(spielt(run)){
       if(document.hidden){hiddenAt=Date.now();return;}
-      const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
+      const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
       if(rewatch&&weg>3000){
+        blindDazu(run,seit/1000);
         zurueckAm=takt=Date.now()/1000;rewatch();
         if(weg>45000)signal='Weiter geht es. Die Strecke dazwischen zählt als gerade Linie, sobald dein Standort da ist.';
         notify();
@@ -641,7 +666,7 @@ const P696Tracker = (() => {
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,weiter,fortsetzen,beenden,dauer,bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */

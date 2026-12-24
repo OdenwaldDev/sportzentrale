@@ -368,11 +368,13 @@
           '<p>Ohne Bluetooth trägst du den Lauf mit einem Foto vom Display ein und hakst „Auf dem Laufband gelaufen“ an.</p>'+action('eintragen','Einheit eintragen',!P696Devices.available())).dataset.wege='1';return;
       }
       if(cmd==='eintragen'){zumEintragen();return;}
-      if(cmd==='falsch'){
-        const r=T.state().run;if(!r)return;
+      if(cmd==='falsch'||cmd==='screenshot'){
+        const r=T.state().run,leer=cmd==='screenshot';if(!r)return;
+        // Ohne Netz geht das Eintragen nicht: Dann bleibt die Aufzeichnung liegen, bis sich jemand entscheidet
+        if(leer&&(offline||!navigator.onLine)){msg('Ohne Netz geht das Eintragen nicht. Deine Aufzeichnung bleibt hier liegen. Trag den Screenshot heute noch ein, bis 23:59 Uhr.');return;}
         const weg=async()=>{await T.discard();zumEintragen();};
         if((r.preview||0)<100){await weg();return;}
-        const sub=sheet('Falsch aufgezeichnet?','<p>Die Aufzeichnung wird verworfen und nicht gespeichert. Das geht nicht rückgängig. Danach trägst du den Lauf mit dem Screenshot deiner Uhr oder einer anderen App ein.</p>',
+        const sub=sheet(leer?'Screenshot statt Aufzeichnung?':'Falsch aufgezeichnet?','<p>Die Aufzeichnung wird verworfen und nicht gespeichert. Das geht nicht rückgängig. Danach trägst du den Lauf mit dem Screenshot deiner Uhr oder einer anderen App ein.</p>',
           async()=>{sub.addEventListener('close',()=>zumEintragen(),{once:true});await T.discard();},'Verwerfen und Screenshot eintragen');
         sub.ohneNeuladen=true;return;
       }
@@ -609,7 +611,15 @@
   // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.
   let fortgesetzt='';
   let emptyHome=null,homeRequest=0,homeRequestRole='';
+  // Ein Direktlink kann schon vor dem Laden des Vereinskontos eintreffen.
+  let clubLinkPending=location.hash==='#project696';
+  function followClubLink(){
+    if(!clubLinkPending||!me())return;
+    clubLinkPending=false;
+    if(!dlg?.open)void open();
+  }
   async function home(automatic=false){
+    followClubLink();
     const uid=me(),host=document.getElementById('panel-home');
     // Ein offener Lauf misst nach dem Neuladen weiter, auch ohne den Run Club zu öffnen
     if(uid&&fortgesetzt!==uid){fortgesetzt=uid;void T.fortsetzen().catch(()=>{fortgesetzt='';});}
@@ -711,6 +721,7 @@
     catch(e){if(valid()){homeAt=0;remove();}}finally{if(generation===homeRequest)queuedHome=null;}
   }
   async function logout(uid){
+    clubLinkPending=false;
     if(!uid)return;
     stopLesefeed();preview?.close();
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));localStorage.removeItem(setupKey(uid,id));}catch(e){}}
@@ -736,6 +747,12 @@
   window.addEventListener('p696auto',e=>{
     const x=e.detail||{};if(x.owner!==me())return;
     if(T.entfernt(x.id)){if(dlg?.open)void refresh().catch(()=>{});msg(ENTFERNT[T.entfernt(x.id)]);return;}
+    // Fast leer: nichts gespeichert, das Ziel fragt nach dem Screenshot
+    if(x.offen){
+      if(dlg?.open&&d?.id===x.c&&!dlg.querySelector('.p696-sheet[open]')){tab='lauf';render();live();}
+      else msg('Dein Lauf ist beendet, aber es fehlt viel. Öffne den Run Club und trag den Screenshot deiner Uhr ein.');
+      return;
+    }
     if(!x.leer)lastReceipt={owner:x.owner,c:x.c,id:x.id,source:x.source,start:x.start};
     if(!dlg?.open){msg(x.leer?'Lauf ohne Strecke beendet.':'Lauf aufgenommen und gespeichert.');return;}
     const text=x.leer?'<p>Seit 15 Minuten hast du dich nicht bewegt. Eine Strecke war nicht dabei, darum wurde nichts gespeichert.</p>'
@@ -745,7 +762,32 @@
     },x.spiel?'Neuen Lauf starten':'Weiter aufnehmen');
     void refresh().catch(()=>{});
   });
-  window.addEventListener('hashchange',()=>{if(location.hash==='#project696')void open();});
+  window.addEventListener('hashchange',()=>{clubLinkPending=location.hash==='#project696';followClubLink();});
+  // Mitteilung zur Spielrunde angetippt (523): direkt in den Run Club statt erst in das Blatt „Deine Nachricht“.
+  // Nur wenn alle angetippten Nachrichten solche sind, alles andere läuft unverändert weiter.
+  if(typeof svMeldungZeigen==='function'){
+    const vorher=svMeldungZeigen;
+    svMeldungZeigen=async function(ids){
+      const uid=me();
+      try{
+        if(uid&&Array.isArray(ids)&&ids.length){
+          const {data,error}=await SVB.sb.from('meldungen').select('id,data,gelesen_at').in('id',ids);
+          if(uid!==me())return;
+          if(!error&&data?.length===ids.length&&data.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')){
+            const neu=data.filter(m=>!m.gelesen_at).map(m=>m.id);
+            if(neu.length)void Promise.resolve(SVB.sb.rpc('meldungen_gelesen',{p_ids:neu})).then(r=>{if(!r?.error)window.dispatchEvent(new Event('sv-news-read'));}).catch(()=>{});
+            const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
+            // Gestrichen: Verlauf mit „Meine“, dort steht der Grund. Duell: Tabelle. Alles andere (Packs, Angriff, Eintragen) wartet auf dem Start.
+            const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
+            if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
+            return void await open(c,ziel);
+          }
+        }
+      }catch(e){}
+      if(uid!==me())return;
+      return vorher.apply(this,arguments);
+    };
+  }
   if(typeof HZ_SICHT!=='undefined'){
     for(const key of ['spieler','spielermin','leitung','planer','trainer','bereich']){
       const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');
@@ -761,7 +803,7 @@
   window.addEventListener('online',recheckHome);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){void recheckHome();if(dlg?.open)void liveKilometer(true);}});
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
-  if(location.hash==='#project696')setTimeout(()=>open(),0);
+  if(clubLinkPending)setTimeout(followClubLink,0);
   return {open,home,logout};
 })();
 
