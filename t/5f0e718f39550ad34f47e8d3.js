@@ -657,7 +657,7 @@ const P696Spiel = (() => {
       packAudio.resume().catch(()=>{});
     }catch{/* Stumm weiterspielen */}
   }
-  function packTon(host,rank){
+  function packTon(host,rank,karte=false){
     const ctx=packAudio;
     if(!ctx||!packTonAn())return;
     const start=performance.now(),abort=new AbortController();
@@ -669,21 +669,33 @@ const P696Spiel = (() => {
       if(host.stopTon===stop)delete host.stopTon;
     };
     host.stopTon=stop;host.addEventListener('close',stop);document.addEventListener('visibilitychange',stop);
-    fetch('./partner/696-open-'+rank+'.mp3',{signal:abort.signal}).then(response=>{
+    fetch(karte?'./partner/696-karte.wav':'./partner/696-open-'+rank+'.mp3',{signal:abort.signal}).then(response=>{
       if(!response.ok)throw Error('audio');return response.arrayBuffer();
     }).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
-      const offset=(performance.now()-start)/1000;
-      if(abort.signal.aborted||document.hidden||!host.open||ctx.state!=='running'||offset>=buffer.duration||offset>1.1){stop();return}
+      const offset=karte?0:(performance.now()-start)/1000;
+      if(abort.signal.aborted||(karte&&(!packTonAn()||performance.now()-start>650))||document.hidden||!host.open||ctx.state!=='running'||offset>=buffer.duration||offset>1.1){stop();return}
       source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
       source.onended=stop;source.start(0,offset);
     }).catch(stop);
   }
-  function packOeffnen(dlg,d,pk,refresh,msg,extra){
+  function kartenErfolg(dlg,name){
+    if(!dlg.open||document.hidden||ruhig())return;
+    const chip=document.createElement('span');
+    chip.setAttribute('aria-hidden','true');
+    chip.style.cssText='position:fixed;left:50%;top:33%;translate:-50% -50%;pointer-events:none;z-index:9999;background:linear-gradient(125deg,#203536,#10191f 58%,#253b39);border:1px solid #aff6cf;border-radius:12px;padding:18px 12px;color:#ceffe5;text-align:center;box-shadow:0 12px 40px #0008,0 0 24px #87efb532;font:bold 16px system-ui;max-width:70vw';
+    chip.textContent='✓ '+name;
+    if(chip.showPopover){chip.popover='manual';chip.style.inset='33% auto auto 50%';chip.style.margin='0';document.body.append(chip);try{chip.showPopover()}catch{chip.removeAttribute('popover');dlg.append(chip)}}else dlg.append(chip);
+    const clear=()=>{chip.remove();dlg.removeEventListener('close',clear)};
+    dlg.addEventListener('close',clear);setTimeout(clear,1150);
+    chip.animate?.([{opacity:0,transform:'perspective(500px) rotateY(-60deg) translateY(36px) scale(.8)'},{opacity:1,transform:'none',offset:.27},{opacity:1,transform:'none',offset:.72},{opacity:0,transform:'translateY(-28px) scale(.94)'}],{duration:1080,easing:'ease-out',fill:'both'});
+    packTon(dlg,0,true);
+  }
+  function packOeffnen(dlg,d,pk,refresh,msg,extra,probe){
     const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',lookVon(lookArt(pk))?.[2]||GARN[pk.stufe]||GARN.bronze);
     if(lookVon(lookArt(pk)))sub.classList.add('look-'+lookVon(lookArt(pk))[0]);
     dlg.append(sub);sub.showModal();
     let r=null;
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;if(probe){refresh();return;}
       // Bis die Runde neu geladen ist, stand das geöffnete Pack noch zum Öffnen da
       dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=true;x.setAttribute('aria-busy','true');});
       const p=Promise.resolve(refresh?.()).catch(()=>dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=false;x.removeAttribute('aria-busy');}));if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};

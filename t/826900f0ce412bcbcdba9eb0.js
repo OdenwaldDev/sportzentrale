@@ -12,7 +12,7 @@
       const kopfText=start?['Dein erstes Squad',leute.length?'Trägt einer von ihnen eine Einheit ein, bekommst du Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
         r.schatz_gold>0?['Du hast ihn gefunden',(r.platz_vorher&&r.platz_jetzt&&r.platz_jetzt<r.platz_vorher?'Von Platz '+esc(r.platz_vorher)+' auf Platz '+esc(r.platz_jetzt)+'. ':'')+'Alle sehen den Schatz im Verlauf.']:
         ['Das ist drin','aus dem '+esc(pk.quelle==='geschenk'&&!istWeihnacht(pk)?STUFE[pk.stufe]+'-Pack zum Jahreswechsel':packName(pk))];
-      const hinweis=start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
+      const hinweis=probe?'Privater Test · ohne Wertung':start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
         !r.spielerkarte&&!r.sonderkarte?'':vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
         r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
         states.get(d)?.spiel?.vorbei?'Die Runde ist vorbei. Sonderkarten lassen sich nicht mehr spielen.':'Sonderkarten spielst du unter „Karten“ aus.';
@@ -22,7 +22,7 @@
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>'+(start?'Zum Squad':'Fertig')+'</button>',(r.schatz_gold>0||show(pk.stufe)?'show':'')+(start?' start':''));
       // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
       const grid=sub.querySelector('[data-inhalt]'),list=[...grid.children],collect=sub.querySelector('[data-zu2]');
-      collect.textContent=start?'Sammeln · Zum Squad':'Sammeln';
+      collect.textContent=start&&!probe?'Sammeln · Zum Squad':'Sammeln';
       const nav=document.createElement('div');
       nav.className='rc-nav';
       nav.innerHTML='<button type="button" aria-label="Zurück">‹</button><span aria-live="polite"></span><button type="button" aria-label="Weiter">›</button>';
@@ -98,7 +98,7 @@
       const pack=sub.querySelector('.p696sp-pack.gross'),later=sub.querySelector('[data-zu]');
       if(later)later.hidden=true;
       sub.querySelector('.p696sp-status').textContent='Pack wird geöffnet …';
-      try{r=await api2(d,'oeffnen',{id:pk.id})}
+      try{r=probe?probe():await api2(d,'oeffnen',{id:pk.id})}
       catch(err){
         if(!sub.open)return;
         b.disabled=false;b.removeAttribute('aria-busy');if(later)later.hidden=false;
@@ -221,6 +221,37 @@
   const kmKurz=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:1});
 
   // 11 Anmeldung: drei Sätze, Einverständnis (Pflicht und freiwillig vom Server), Vorfreude-Packs, ein Knopf
+  function darfProben(d,a,s){
+    return d.admin===true&&s?.spielleitung&&a?.erwachsen===true&&!a.mitglied&&a.darf===false&&a.offen!==false&&
+      (typeof svRole==='function'?svRole():window.__SVBC_USER?.role)==='admin'&&!!P696Tracker.owner();
+  }
+  function probeBinden(dlg,d,s){
+    const box=dlg.querySelector('[data-privat696]'),uid=P696Tracker.owner();
+    if(!box||!darfProben(d,s.anmeldung,s))return;
+    const key='rc696-probe:'+uid+':'+d.id;
+    const ok=()=>box.isConnected&&uid===P696Tracker.owner()&&darfProben(d,s.anmeldung,s);
+    const lesen=()=>{const n=Number(localStorage.getItem(key));if(!Number.isSafeInteger(n)||n<0)throw Error();return n};
+    const karte=n=>({id:'probe-'+n,name:'Testspieler '+n,farbe:['bronze','silber','gold'][n-1],kartenwert:n*10,stufe:1,meter:0,einheiten:0,team:1});
+    const render=()=>{
+      if(!ok())return;
+      let n;try{n=lesen()}catch{box.textContent='Gerätespeicher nicht verfügbar.';return}
+      box.innerHTML='<p>1. Mannschaft · Nur auf diesem Gerät. Ohne Wertung und ohne Eintrag im Kader.</p><button type="button" class="p696-btn primary p696sp-haupt">'+(n?'Weiteres Testpack':'Testpack öffnen')+'</button>'+
+        (n?'<button type="button" class="p696sp-neben" data-effekt>Aktivierung testen</button><h3>Deine Testsammlung · '+n+' Packs</h3><div style="display:flex;gap:8px;overflow:auto">'+[1,2,3].map(i=>'<div>'+karteHtml(karte(i),{nurAnsicht:true,status:n+' ×'})+'</div>').join('')+'</div>':'');
+      if(n)box.querySelector('[data-effekt]').onclick=()=>{
+        if(!ok())return;
+        packTonStart();kartenErfolg(dlg,'Doppelpass · Test');
+      };
+      box.querySelector('button').onclick=()=>{
+        if(!ok())return;
+        packOeffnen(dlg,d,{id:'probe',quelle:'start',stufe:'bronze'},render,()=>{},null,()=>{
+          if(!ok())throw Error('Konto gewechselt.');
+          localStorage.setItem(key,String(lesen()+1));
+          return {karten:[1,2,3].map(karte),gold:0,gold_jetzt:0};
+        });
+      };
+    };
+    render();
+  }
   function anmeldungHtml(d,a,s){
     if(!a)return '';
     const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
@@ -228,6 +259,7 @@
     if(a.mitglied)return '';
     // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
     if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
+    if(darfProben(d,a,s))return sek('Privater Test','<div class="p696sp-k" data-privat696></div>');
     if(a.darf===false && a.offen!==false)return sek('Kader fehlt','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
     if(a.offen===false){
       if(Date.parse(d.ende)<Date.now())return sek('Runde beendet','<div class="p696sp-k"><p>Die Anmeldung ist abgeschlossen.</p></div>');

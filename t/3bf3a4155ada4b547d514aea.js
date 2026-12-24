@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.758',v:'0.99.758',datum:'2026-12-24',titel:'696 Run Club · Winter Edition',kurz:'Die Einladung zeigt jetzt die Winter-Packs.',punkte:[{r:'team',t:'Beim Teilen des Startlinks können Messenger die drei Packs als Vorschau anzeigen.'}]},
   {id:'0.99.754',v:'0.99.754',datum:'2026-12-24',titel:'696 Run Club · Winterrunde',kurz:'Die Packs auf einen Blick.',punkte:[{r:'team',t:'Auf der Startseite siehst du die Packs der Winterrunde. Bei der Anmeldung machen sie Platz für die Geräteauswahl.'}]},
   {id:'0.99.752',v:'0.99.752',datum:'2026-12-24',titel:'Run Club · Einfach einsteigen',kurz:'Zwei Wege zum Start.',punkte:[{r:'team',t:'Nur wer „Neu hier?“ wählt, sieht die Auswahl für iPhone und Android. Mit deinem Konto geht es direkt zum Run Club.'}]},
   {id:'0.99.751',v:'0.99.751',datum:'2026-12-24',titel:'Run Club · App installieren',kurz:'Wähle iPhone oder Android.',punkte:[{r:'team',t:'Der Startlink zeigt beide Installationswege. Im selben Browser kommst du mit gültiger Anmeldung direkt zur Runde.'}]},

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.754', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.758', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.758',v:'0.99.758',datum:'2026-12-24',titel:'696 Run Club · Winter Edition',kurz:'Die Einladung zeigt jetzt die Winter-Packs.',punkte:[{r:'team',t:'Beim Teilen des Startlinks können Messenger die drei Packs als Vorschau anzeigen.'}]},
   {id:'0.99.754',v:'0.99.754',datum:'2026-12-24',titel:'696 Run Club · Winterrunde',kurz:'Die Packs auf einen Blick.',punkte:[{r:'team',t:'Auf der Startseite siehst du die Packs der Winterrunde. Bei der Anmeldung machen sie Platz für die Geräteauswahl.'}]},
   {id:'0.99.752',v:'0.99.752',datum:'2026-12-24',titel:'Run Club · Einfach einsteigen',kurz:'Zwei Wege zum Start.',punkte:[{r:'team',t:'Nur wer „Neu hier?“ wählt, sieht die Auswahl für iPhone und Android. Mit deinem Konto geht es direkt zum Run Club.'}]},
   {id:'0.99.751',v:'0.99.751',datum:'2026-12-24',titel:'Run Club · App installieren',kurz:'Wähle iPhone oder Android.',punkte:[{r:'team',t:'Der Startlink zeigt beide Installationswege. Im selben Browser kommst du mit gültiger Anmeldung direkt zur Runde.'}]},
@@ -75215,7 +75216,7 @@ const P696Spiel = (() => {
       packAudio.resume().catch(()=>{});
     }catch{/* Stumm weiterspielen */}
   }
-  function packTon(host,rank){
+  function packTon(host,rank,karte=false){
     const ctx=packAudio;
     if(!ctx||!packTonAn())return;
     const start=performance.now(),abort=new AbortController();
@@ -75227,21 +75228,33 @@ const P696Spiel = (() => {
       if(host.stopTon===stop)delete host.stopTon;
     };
     host.stopTon=stop;host.addEventListener('close',stop);document.addEventListener('visibilitychange',stop);
-    fetch('./partner/696-open-'+rank+'.mp3',{signal:abort.signal}).then(response=>{
+    fetch(karte?'./partner/696-karte.wav':'./partner/696-open-'+rank+'.mp3',{signal:abort.signal}).then(response=>{
       if(!response.ok)throw Error('audio');return response.arrayBuffer();
     }).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
-      const offset=(performance.now()-start)/1000;
-      if(abort.signal.aborted||document.hidden||!host.open||ctx.state!=='running'||offset>=buffer.duration||offset>1.1){stop();return}
+      const offset=karte?0:(performance.now()-start)/1000;
+      if(abort.signal.aborted||(karte&&(!packTonAn()||performance.now()-start>650))||document.hidden||!host.open||ctx.state!=='running'||offset>=buffer.duration||offset>1.1){stop();return}
       source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);
       source.onended=stop;source.start(0,offset);
     }).catch(stop);
   }
-  function packOeffnen(dlg,d,pk,refresh,msg,extra){
+  function kartenErfolg(dlg,name){
+    if(!dlg.open||document.hidden||ruhig())return;
+    const chip=document.createElement('span');
+    chip.setAttribute('aria-hidden','true');
+    chip.style.cssText='position:fixed;left:50%;top:33%;translate:-50% -50%;pointer-events:none;z-index:9999;background:linear-gradient(125deg,#203536,#10191f 58%,#253b39);border:1px solid #aff6cf;border-radius:12px;padding:18px 12px;color:#ceffe5;text-align:center;box-shadow:0 12px 40px #0008,0 0 24px #87efb532;font:bold 16px system-ui;max-width:70vw';
+    chip.textContent='✓ '+name;
+    if(chip.showPopover){chip.popover='manual';chip.style.inset='33% auto auto 50%';chip.style.margin='0';document.body.append(chip);try{chip.showPopover()}catch{chip.removeAttribute('popover');dlg.append(chip)}}else dlg.append(chip);
+    const clear=()=>{chip.remove();dlg.removeEventListener('close',clear)};
+    dlg.addEventListener('close',clear);setTimeout(clear,1150);
+    chip.animate?.([{opacity:0,transform:'perspective(500px) rotateY(-60deg) translateY(36px) scale(.8)'},{opacity:1,transform:'none',offset:.27},{opacity:1,transform:'none',offset:.72},{opacity:0,transform:'translateY(-28px) scale(.94)'}],{duration:1080,easing:'ease-out',fill:'both'});
+    packTon(dlg,0,true);
+  }
+  function packOeffnen(dlg,d,pk,refresh,msg,extra,probe){
     const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',lookVon(lookArt(pk))?.[2]||GARN[pk.stufe]||GARN.bronze);
     if(lookVon(lookArt(pk)))sub.classList.add('look-'+lookVon(lookArt(pk))[0]);
     dlg.append(sub);sub.showModal();
     let r=null;
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;if(probe){refresh();return;}
       // Bis die Runde neu geladen ist, stand das geöffnete Pack noch zum Öffnen da
       dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=true;x.setAttribute('aria-busy','true');});
       const p=Promise.resolve(refresh?.()).catch(()=>dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=false;x.removeAttribute('aria-busy');}));if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
@@ -75271,7 +75284,7 @@ const P696Spiel = (() => {
       const kopfText=start?['Dein erstes Squad',leute.length?'Trägt einer von ihnen eine Einheit ein, bekommst du Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
         r.schatz_gold>0?['Du hast ihn gefunden',(r.platz_vorher&&r.platz_jetzt&&r.platz_jetzt<r.platz_vorher?'Von Platz '+esc(r.platz_vorher)+' auf Platz '+esc(r.platz_jetzt)+'. ':'')+'Alle sehen den Schatz im Verlauf.']:
         ['Das ist drin','aus dem '+esc(pk.quelle==='geschenk'&&!istWeihnacht(pk)?STUFE[pk.stufe]+'-Pack zum Jahreswechsel':packName(pk))];
-      const hinweis=start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
+      const hinweis=probe?'Privater Test · ohne Wertung':start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
         !r.spielerkarte&&!r.sonderkarte?'':vorStart?'Noch nicht spielbar. Deine Karten bleiben auf der Hand.':
         r.spielerkarte?(r.spielerkarte.stufe>1?'Die Karte hattest du schon: Sie steigt auf Stufe '+esc(r.spielerkarte.stufe)+' und zahlt mehr.':'Die Spielerkarte liegt auf deiner Bank. Im Squad bringt sie dir Gold.'):
         states.get(d)?.spiel?.vorbei?'Die Runde ist vorbei. Sonderkarten lassen sich nicht mehr spielen.':'Sonderkarten spielst du unter „Karten“ aus.';
@@ -75281,7 +75294,7 @@ const P696Spiel = (() => {
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>'+(start?'Zum Squad':'Fertig')+'</button>',(r.schatz_gold>0||show(pk.stufe)?'show':'')+(start?' start':''));
       // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
       const grid=sub.querySelector('[data-inhalt]'),list=[...grid.children],collect=sub.querySelector('[data-zu2]');
-      collect.textContent=start?'Sammeln · Zum Squad':'Sammeln';
+      collect.textContent=start&&!probe?'Sammeln · Zum Squad':'Sammeln';
       const nav=document.createElement('div');
       nav.className='rc-nav';
       nav.innerHTML='<button type="button" aria-label="Zurück">‹</button><span aria-live="polite"></span><button type="button" aria-label="Weiter">›</button>';
@@ -75357,7 +75370,7 @@ const P696Spiel = (() => {
       const pack=sub.querySelector('.p696sp-pack.gross'),later=sub.querySelector('[data-zu]');
       if(later)later.hidden=true;
       sub.querySelector('.p696sp-status').textContent='Pack wird geöffnet …';
-      try{r=await api2(d,'oeffnen',{id:pk.id})}
+      try{r=probe?probe():await api2(d,'oeffnen',{id:pk.id})}
       catch(err){
         if(!sub.open)return;
         b.disabled=false;b.removeAttribute('aria-busy');if(later)later.hidden=false;
@@ -75480,6 +75493,37 @@ const P696Spiel = (() => {
   const kmKurz=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:1});
 
   // 11 Anmeldung: drei Sätze, Einverständnis (Pflicht und freiwillig vom Server), Vorfreude-Packs, ein Knopf
+  function darfProben(d,a,s){
+    return d.admin===true&&s?.spielleitung&&a?.erwachsen===true&&!a.mitglied&&a.darf===false&&a.offen!==false&&
+      (typeof svRole==='function'?svRole():window.__SVBC_USER?.role)==='admin'&&!!P696Tracker.owner();
+  }
+  function probeBinden(dlg,d,s){
+    const box=dlg.querySelector('[data-privat696]'),uid=P696Tracker.owner();
+    if(!box||!darfProben(d,s.anmeldung,s))return;
+    const key='rc696-probe:'+uid+':'+d.id;
+    const ok=()=>box.isConnected&&uid===P696Tracker.owner()&&darfProben(d,s.anmeldung,s);
+    const lesen=()=>{const n=Number(localStorage.getItem(key));if(!Number.isSafeInteger(n)||n<0)throw Error();return n};
+    const karte=n=>({id:'probe-'+n,name:'Testspieler '+n,farbe:['bronze','silber','gold'][n-1],kartenwert:n*10,stufe:1,meter:0,einheiten:0,team:1});
+    const render=()=>{
+      if(!ok())return;
+      let n;try{n=lesen()}catch{box.textContent='Gerätespeicher nicht verfügbar.';return}
+      box.innerHTML='<p>1. Mannschaft · Nur auf diesem Gerät. Ohne Wertung und ohne Eintrag im Kader.</p><button type="button" class="p696-btn primary p696sp-haupt">'+(n?'Weiteres Testpack':'Testpack öffnen')+'</button>'+
+        (n?'<button type="button" class="p696sp-neben" data-effekt>Aktivierung testen</button><h3>Deine Testsammlung · '+n+' Packs</h3><div style="display:flex;gap:8px;overflow:auto">'+[1,2,3].map(i=>'<div>'+karteHtml(karte(i),{nurAnsicht:true,status:n+' ×'})+'</div>').join('')+'</div>':'');
+      if(n)box.querySelector('[data-effekt]').onclick=()=>{
+        if(!ok())return;
+        packTonStart();kartenErfolg(dlg,'Doppelpass · Test');
+      };
+      box.querySelector('button').onclick=()=>{
+        if(!ok())return;
+        packOeffnen(dlg,d,{id:'probe',quelle:'start',stufe:'bronze'},render,()=>{},null,()=>{
+          if(!ok())throw Error('Konto gewechselt.');
+          localStorage.setItem(key,String(lesen()+1));
+          return {karten:[1,2,3].map(karte),gold:0,gold_jetzt:0};
+        });
+      };
+    };
+    render();
+  }
   function anmeldungHtml(d,a,s){
     if(!a)return '';
     const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
@@ -75487,6 +75531,7 @@ const P696Spiel = (() => {
     if(a.mitglied)return '';
     // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
     if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
+    if(darfProben(d,a,s))return sek('Privater Test','<div class="p696sp-k" data-privat696></div>');
     if(a.darf===false && a.offen!==false)return sek('Kader fehlt','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
     if(a.offen===false){
       if(Date.parse(d.ende)<Date.now())return sek('Runde beendet','<div class="p696sp-k"><p>Die Anmeldung ist abgeschlossen.</p></div>');
@@ -76511,6 +76556,7 @@ const P696Spiel = (() => {
         if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
       },true);}
     const s=states.get(d);if(!s)return;
+    probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
     if(panel&&!panel.querySelector('.rc-run-hand')&&s.spiel?.laufkarten_an&&Array.isArray(s.spiel.hand)){
       const cards=s.spiel.hand.filter(x=>x.aktiviert||(['joker','doppelpack','elfmeter'].includes(x.sonder)&&x.spielbar===true&&x.id));
@@ -76579,10 +76625,11 @@ const P696Spiel = (() => {
           blatt(dlg,name+' aktivieren?', '<p>'+esc(info)+'</p><p class="p696sp-leise">'+(karte.sonder==='doppelpass'?'Aktiviere ihn vor dem Start. Läufst du allein, bleibt er aktiv. Den Mitläufer wählst du nach dem Lauf unter „Mit anderen gelaufen?“.':'Für deinen nächsten Lauf mit Pack. Am Tages- oder Wochenlimit bleibt die Karte aktiv.')+(karte.sonder==='doppelpass'?' Zurücknehmen geht nicht.':' Du kannst sie nicht zurücknehmen.')+'</p>',
             async(_,sub)=>{
               if(uid!==P696Tracker.owner()||!sub.isConnected)throw Error('Bitte öffne deine Karten neu.');
+              packTonStart();
               const r=await api2(d,'laufkarte_aktivieren',{id:karte.id});
               if(uid!==P696Tracker.owner()||!sub.isConnected)return false;
               if(!r?.aktiviert)throw Error('Aktivierung unbestätigt. Schließe die Ansicht zum Aktualisieren.');
-              msg(name+' ist aktiv.');
+              msg(name+' ist aktiv.');kartenErfolg(dlg,name);
             },'Jetzt aktivieren',()=>uid===P696Tracker.owner()&&refresh());
         }
         else if(EX&&art.startsWith('ex-')){b.disabled=true;await EX.tun(art,b,dlg,d,s,refresh,msg);b.disabled=false;}

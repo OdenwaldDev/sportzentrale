@@ -808,6 +808,7 @@
         if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
       },true);}
     const s=states.get(d);if(!s)return;
+    probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
     if(panel&&!panel.querySelector('.rc-run-hand')&&s.spiel?.laufkarten_an&&Array.isArray(s.spiel.hand)){
       const cards=s.spiel.hand.filter(x=>x.aktiviert||(['joker','doppelpack','elfmeter'].includes(x.sonder)&&x.spielbar===true&&x.id));
@@ -876,10 +877,11 @@
           blatt(dlg,name+' aktivieren?', '<p>'+esc(info)+'</p><p class="p696sp-leise">'+(karte.sonder==='doppelpass'?'Aktiviere ihn vor dem Start. Läufst du allein, bleibt er aktiv. Den Mitläufer wählst du nach dem Lauf unter „Mit anderen gelaufen?“.':'Für deinen nächsten Lauf mit Pack. Am Tages- oder Wochenlimit bleibt die Karte aktiv.')+(karte.sonder==='doppelpass'?' Zurücknehmen geht nicht.':' Du kannst sie nicht zurücknehmen.')+'</p>',
             async(_,sub)=>{
               if(uid!==P696Tracker.owner()||!sub.isConnected)throw Error('Bitte öffne deine Karten neu.');
+              packTonStart();
               const r=await api2(d,'laufkarte_aktivieren',{id:karte.id});
               if(uid!==P696Tracker.owner()||!sub.isConnected)return false;
               if(!r?.aktiviert)throw Error('Aktivierung unbestätigt. Schließe die Ansicht zum Aktualisieren.');
-              msg(name+' ist aktiv.');
+              msg(name+' ist aktiv.');kartenErfolg(dlg,name);
             },'Jetzt aktivieren',()=>uid===P696Tracker.owner()&&refresh());
         }
         else if(EX&&art.startsWith('ex-')){b.disabled=true;await EX.tun(art,b,dlg,d,s,refresh,msg);b.disabled=false;}
