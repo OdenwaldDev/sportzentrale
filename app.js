@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.740', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.741', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.741',v:'0.99.741',datum:'2026-12-23',titel:'696 Run Club · Schneller speichern',kurz:'Dein Lauf ist schneller gespeichert, auch wenn viele zugleich fertig werden.',punkte:[{r:'team',t:'Läufe speichern und den Run Club öffnen geht schneller. An Regeln, Packs und Gold ändert sich nichts.'}]},
   {id:'0.99.740',v:'0.99.740',datum:'2026-12-23',titel:'696 Run Club · Dein Gesicht auf der Karte',kurz:'Spielerkarten zeigen jetzt Fotos, wenn der Spieler es erlaubt.',punkte:[{r:'team',t:'Fotos aus dem Bestand des Vereins stehen auf den Spielerkarten, im Squad und in der Tabelle. Sehen können sie nur Teilnehmer der Runde.'},{r:'team',t:'Du entscheidest selbst: Den Schalter findest du im Run Club unter „Dein Bereich“. Ohne deine Freigabe stehen dort deine Anfangsbuchstaben.'}]},
   {id:'0.99.739',v:'0.99.739',datum:'2026-12-23',titel:'696 Run Club · Nach dem Handytest',kurz:'Der Pack-Balken läuft unterwegs immer mit, und doppelte Aufzeichnungen räumt die App selbst weg.',punkte:[{r:'team',t:'Unterwegs siehst du, welches Pack dein Lauf gerade bringt und was bis zur nächsten Stufe fehlt.'},{r:'team',t:'Vor dem Start bestätigst du, dass du parallel mit Uhr oder App aufnimmst. Die Aufzeichnung ist noch im Test.'},{r:'team',t:'Wird ein Eintrag geprüft, steht das kurz auf dem Start. Den Grund siehst nur du, im Verlauf unter „Meine“.'},{r:'team',t:'Läufe unter 3 km warten nicht mehr auf eine Prüfung, unter 100 m wird nichts gespeichert.'}]},
   {id:'0.99.738',v:'0.99.738',datum:'2026-12-23',titel:'696 Run Club · Feinschliff vor dem Start',kurz:'Die Runde öffnet schneller, und nach dem 24. Januar kommst du weiter zum Endstand.',punkte:[{r:'team',t:'Run Club und Verlauf öffnen schneller.'},{r:'team',t:'Nach dem Rundenende führt der Run Club auf der Startseite der App noch 14 Tage zu deinen letzten Packs und zum Endstand.'},{r:'team',t:'Ohne Verbindung sagt die App in klaren Worten, was los ist. Krank melden, Squad und Anmeldung sind übersichtlicher.'},{r:'admin',t:'Die Spielleitung kommt auch ohne eigene Teilnahme zur Prüfliste.'}]},
