@@ -57,9 +57,9 @@ function jkAnfragen696(B){
    box.innerHTML='<div class="btnrow"><b>App-Anfragen · '+data.anfragen.length+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
    for(const a of data.anfragen){
-    const cards=jkTreffer696(a.name,data.kader),exact=cards[0]?.d===0&&cards[1]?.d!==0;
+    const cards=jkTreffer696(a.name,data.kader),exact=cards[0]?.d===0&&cards[1]?.d!==0&&(!a.jahr||Number(cards[0].jahr)===a.jahr);
     const row=document.createElement('div');row.className='card';row.style.padding='14px';
-    row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b><p>Nummer '+jkE(a.id.slice(0,8).toUpperCase())+' mit dem Spieler abgleichen.</p><label class="jk-f">'+(exact?'Kadername stimmt überein':'Bitte zuordnen. Fehlt der Spieler, nimm ihn zuerst in den Kader auf.')+'<select style="width:100%;min-height:44px"><option value="">Spieler auswählen</option>'+cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+' · '+(v.jahr||'')+(!exact&&v.d<=2?' · Vorschlag':''))+'</option>').join('')+'</select></label><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
+    row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b><p>'+(a.datum?'Eltern haben unterschrieben · '+jkE(a.datum)+' · Handy endet auf '+jkE(a.telefon)+' · ':'')+'Bitte persönlich mit dem Spieler abgleichen.</p><label class="jk-f">'+(exact?'Kadername stimmt überein':'Bitte zuordnen. Fehlt der Spieler, nimm ihn zuerst in den Kader auf.')+'<select style="width:100%;min-height:44px"><option value="">Spieler auswählen</option>'+cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+' · '+(v.jahr||'')+(!exact&&v.d<=2?' · Vorschlag':''))+'</option>').join('')+'</select></label><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
     const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
     sel.onchange=()=>yes.disabled=!sel.value;sel.onchange();
     const check=document.createElement('div');row.append(check);
@@ -68,7 +68,7 @@ function jkAnfragen696(B){
      if(positiv&&!ziel)return;
      sel.disabled=yes.disabled=no.disabled=true;
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
-     check.firstChild.textContent=positiv?'Nummer geprüft? Elternformular für '+sel.selectedOptions[0].textContent+' freigeben?':'Anfrage ablehnen?';
+     check.firstChild.textContent=positiv?'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?':'Anfrage ablehnen?';
      check.children[1].onclick=()=>refresh(a.id,ziel);
      check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();};
      check.children[1].focus();

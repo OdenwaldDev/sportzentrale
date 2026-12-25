@@ -375,7 +375,7 @@
     const heuteLang=datumLang(sp.heute||heute());
     const t=sp.tage_bis_start;
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start data-vorstart data-frisch="team">'+kopf('696 Run Club · '+esc(heuteLang),t===1?'Morgen geht es los':t===0?'Heute geht es los':Number.isInteger(t)&&t>1?'Noch '+esc(t)+' Tage':'Vor dem Start',ichKnopf)+
-      ablaufBand(sp)+gestrichenHtml(d,s)+leitHinweis(s)+weihnachtHtml(sp)+
+      ablaufBand(sp)+gestrichenHtml(d,s)+rangEinstieg(sp)+leitHinweis(s)+weihnachtHtml(sp)+
       (offen.length?'<div class="p696sp-vorpack p696sp-winter"><p class="p696sp-lbl">Vorfreude-Pack · '+Math.max(1,n-offen.length+1)+' von '+esc(ges)+'</p>'+packSvg('bronze',true,'vorfreude')+
         '<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(offen[0].id)+'">'+(offen.length>1?offen.length+' Packs öffnen':offen[0].tag&&offen[0].tag<sp.heute?'Pack von gestern öffnen':'Heutiges Pack öffnen')+'</button>'+
         ablaufHtml(offen[0],sp)+'<p class="p696sp-leise">Jeden Tag eins, wenn du reinschaust. Ohne Spielerkarten, ohne Schatz.</p></div>':
@@ -481,11 +481,15 @@
   window.addEventListener('online',()=>void frischNeu().catch(()=>{}));
   window.addEventListener('pageshow',e=>{if(e.persisted)void frischNeu().catch(()=>{});});
   // Hinweis für die Spielleitung auf dem Start: mit offenen Prüfungen oben und warm, sonst unten als Link
+  function rangEinstieg(sp){
+    const info=sp.vor_start?'Gold & Teilnehmer':sp.platz?'Dein Platz · '+esc(sp.platz):'Woche & Gesamtwertung';
+    return '<button type="button" class="p696sp-k p696-rang" data-go="tab/tabelle"><span><b>Bestenlisten</b><small>'+info+'</small></span>'+ikon('tabelle')+'</button>';
+  }
   function leitHinweis(s){
     if(!s.spielleitung)return '';
     const n=Number(s.leitung?.zahlen?.zu_pruefen)||0;
     // Die Spielleitung erreicht ihre Seite immer über den Start; warm nur, wenn etwas zu prüfen ist
-    return '<button type="button" class="p696sp-k p696sp-leitkarte'+(n?'':' ruhig')+'" data-go="tab/admin"><span><span class="p696sp-lbl">Spielleitung</span><b>'+(n?n+(n===1?' Eintrag zu prüfen':' Einträge zu prüfen'):'Nichts zu prüfen')+'</b></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+    return '<button type="button" class="p696sp-k p696sp-leitkarte'+(n?'':' ruhig')+'" data-go="tab/admin"><span><span class="p696sp-lbl">Spielleitung</span><b>'+(n?n+(n===1?' Eintrag zu prüfen':' Einträge zu prüfen'):'Verwalten')+'</b></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
 
   // Tracker.state() filtert bereits nach dem angemeldeten Konto.

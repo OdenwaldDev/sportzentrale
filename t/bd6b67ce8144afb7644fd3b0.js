@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.784',v:'0.99.784',datum:'2026-12-25',titel:'B-Jugend',kurz:'Zugang direkt in der App.',punkte:[{r:'team',t:'Deine Daten eintragen, Eltern direkt am Gerät unterschreiben lassen und nach der Trainerfreigabe mit deiner E-Mail anmelden.'}]},
   {id:'0.99.783',v:'0.99.783',datum:'2026-12-25',titel:'696 Run Club',kurz:'Jugendzugang und Laufvergleich.',punkte:[{r:'team',t:'Die B-Jugend kann über den Gruppenlink beim Trainer anfragen. Nach Unterschrift und Freigabe durch die Eltern wartet ein eigenes Startpack.'},{r:'team',t:'Beim Import siehst du passende gewertete GPS-Läufe und Abweichungen. Deine HFmax bleibt für diesen Lauf im Speicher.'}]},
   {id:'0.99.782',v:'0.99.782',datum:'2026-12-25',titel:'696 Run Club',kurz:'Weniger Wartezeit vor dem Start.',punkte:[{r:'team',t:'Die Wochenwertung lädt erst ab dem Start. Falls die Runde nicht erscheint, kannst du sie direkt erneut laden.'}]},
   {id:'0.99.781',v:'0.99.781',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spielstand erneut laden.',punkte:[{r:'team',t:'Bei einer kurzen Unterbrechung lädt der Run Club den Spielstand automatisch nach. Du kannst es auch direkt selbst erneut versuchen.'}]},

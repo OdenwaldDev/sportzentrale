@@ -72,16 +72,22 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
 <main>
   <form class="karte felder" id="gruppe" hidden>
     <p>Deine Mannschaft · B-Jugend</p>
-    <label>Vor- und Nachname<input id="gName" autocomplete="name" maxlength="90" required></label>
-    <p class="klein">Das Trainerteam prüft deinen Namen im Kader. Deine Anfrage wird nach 72 Stunden innerhalb der nächsten Stunde gelöscht. Sobald Benni dich bestätigt hat, unterschreibt ein Elternteil.</p>
-    <button class="los" id="gLos">Bei Benni anfragen</button><p role="status" id="gFehler"></p>
+    <label>Vorname<input id="gVor" autocomplete="given-name" maxlength="60" required></label>
+    <label>Nachname<input id="gNach" autocomplete="family-name" maxlength="60" required></label>
+    <label>Geburtsdatum<input type="date" id="gDatum" autocomplete="bday" min="2000-01-01" max="2020-12-31" required></label>
+    <label>Deine E-Mail<input type="email" id="gKontakt" autocomplete="email" maxlength="120" required></label>
+    <label>Deine Handynummer<input type="tel" id="gMobil" autocomplete="tel" pattern="[+0-9 ()\-]{7,24}" required></label>
+    <p class="klein">Für den Kontakt im Verein. Im nächsten Schritt unterschreibt ein Elternteil direkt hier. Erst dann prüft Benni deine Zuordnung. <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+    <button class="los" id="gLos">Weiter zur Elternfreigabe</button><p role="status" id="gFehler"></p>
   </form>
   <section class="karte" id="warten" hidden><h2 id="gCode"></h2><p id="gInfo" role="status"></p><button class="los" id="gNeu">Status prüfen</button><button type="button" class="tk" id="gReset">Andere Person anmelden</button></section>
   <div class="karte mitte" id="eS"><p id="eT">Wir öffnen die Einwilligung.</p><button type="button" class="tk" id="eN" hidden>Noch einmal versuchen</button></div>
+
   <form id="eF" hidden novalidate>
     <div class="karte"><b>SV/BSC Mörlenbach · Vereinskonto</b><p>Dein Kind sieht seine Mannschaftstermine und kann zu- oder absagen. Die Nutzung ist freiwillig und widerrufbar.</p><details><summary>Was bestätige ich? · Datenschutz</summary><div id="eText"></div><a href="datenschutz.html" target="_blank" rel="noopener">Alle Datenschutzhinweise</a></details></div>
     <div class="karte felder">
-      <h2>Eure Angaben</h2><p class="klein">Gebt zuerst euren Namen und eure E-Mail-Adresse an.</p>
+      <h2>Eure Angaben</h2>
+      <p class="klein" id="gAlt">Gebt zuerst euren Namen und eure E-Mail-Adresse an.</p>
       <label>Dein Vor- und Nachname<input type="text" id="eName" autocomplete="name" maxlength="80" required></label>
       <label>Deine E-Mail-Adresse<input type="email" id="eMail" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" required></label>
       <label><span id="eKL">E-Mail-Adresse für die Anmeldung</span><input type="email" id="eKind" autocomplete="off" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" required>
@@ -121,7 +127,13 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
         D=j; zeigen(); })
       .catch(function(){ status('Gerade keine Verbindung','Der Link gilt weiter. Bitte prüft die Verbindung und versucht es noch einmal.',true); });
   }
+  let direkt=new URLSearchParams(location.search).get('team')==='b'&&!t;
   function zeigen(){ var T=D.text||{};
+    if(direkt){
+      $('gAlt').textContent=[D.vorname,spieler.nach,spieler.datum,spieler.mail,spieler.mobil].join(' · ');$('eLos').textContent='Unterschreiben und an Benni senden';
+      for(const field of ['eMail','eKind']){$(field).closest('label').hidden=true;$(field).disabled=true;}
+      $('eH').scrollIntoView();
+    }
     $('eH').textContent='Einwilligung für '+(D.vorname||'euer Kind');
     $('eText').innerHTML='<h2>'+esc(T.titel)+'</h2>'+(T.absaetze||[]).map(function(a){ return '<p>'+esc(a)+'</p>'; }).join('')+'<p class="klein">Fassung '+esc(T.fassung)+'</p>';
     $('eKurz').textContent='Ich bin erziehungsberechtigt und erlaube '+(D.vorname||'meinem Kind')+' die Nutzung der SVBSC-App. Weitere Sorgeberechtigte sind einverstanden. Ich habe die Hinweise gelesen und bestätige mit meiner Unterschrift auch die von mir gewählten Extras.';
@@ -156,18 +168,23 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
   $('eF').onsubmit=function(ev){ ev.preventDefault(); fehler('');
     var name=$('eName').value.trim(), mail=$('eMail').value.trim(), kind=$('eKind').value.trim(), ok=/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
     if(name.split(/\s+/).length<2)return fehler('Bitte deinen Vor- und Nachnamen eintragen.');
-    if(!ok.test(mail))return fehler('Bitte deine E-Mail-Adresse prüfen.');
-    if(!ok.test(kind))return fehler('Bitte die E-Mail-Adresse für die Anmeldung prüfen.');
+    if(!direkt&&!ok.test(mail))return fehler('Bitte deine E-Mail-Adresse prüfen.');
+    if(!direkt&&!ok.test(kind))return fehler('Bitte die E-Mail-Adresse für die Anmeldung prüfen.');
     if($('eH1')&&(!$('eH1').checked||!$('eH2').checked))return fehler('Bitte beide Punkte bestätigen.');
     if(D.text?.fassung!=='J2-2026-12'||D.text?.haken?.length!==2)return fehler('Die Erklärung wurde aktualisiert. Bitte neu laden.');
     if(striche<60)return fehler('Bitte im Feld unterschreiben.');
     var b=$('eLos'); if(b.getAttribute('aria-busy')==='true')return; b.setAttribute('aria-busy','true'); b.textContent='Wird abgelegt …';
     fetch(C.url+'/functions/v1/admin-users',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anon,Authorization:'Bearer '+C.anon},
-      body:JSON.stringify({action:'jugend_einwilligung',token:t,eltern_name:name,eltern_mail:mail,kind_mail:kind,bestaetigung:$('eH1')?'einzeln':'gemeinsam-J2',haken1:$('eH1')?.checked,haken2:$('eH2')?.checked,
+      body:JSON.stringify({...(direkt?{action:'jugend_gruppe',...spieler}:{action:'jugend_einwilligung',token:t,eltern_mail:mail,kind_mail:kind}),eltern_name:name,bestaetigung:$('eH1')?'einzeln':'gemeinsam-J2',haken1:$('eH1')?.checked,haken2:$('eH2')?.checked,
         karte696:$('eKarte696')?.checked?'B-K1':null,lauf696:$('e696')?.checked?'B-2627-1':null,unterschrift:cv.toDataURL('image/png'),fassung:(D.text||{}).fassung,website:$('eWeb').value,app_url:location.origin+location.pathname.replace(/eltern\.html$/,'')})})
       .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
       .then(function(x){ if(!x.ok)throw new Error((x.j&&x.j.error)||'Das hat gerade nicht geklappt.');
-        if(new URLSearchParams(location.search).get('team')==='b'){try{localStorage.removeItem('svbsc:b:anfrage')}catch{}}
+        if(direkt){
+          if(!x.j.token)throw Error('Anfrage nicht bestätigt.');
+          saved={signed:true,token:x.j.token,bis:Date.now()+72*3600000};
+          try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
+          $('eF').hidden=true;$('eH').textContent='Anfrage eingereicht';$('eCL').click();window.scrollTo(0,0);check();return;
+        }
         status('Vielen Dank','Die Einwilligung ist abgelegt. '+(D.vorname||'Euer Kind')+' bekommt jetzt eine Mail an '+kind+' mit dem Link zum Anmelden. Darin legt '+(D.vorname||'es')+' ein eigenes Passwort fest.');
         window.scrollTo(0,0); })
       .catch(function(e){ fehler(e.message||'Das hat gerade nicht geklappt.'); b.removeAttribute('aria-busy'); b.textContent='Unterschrieben absenden'; });
@@ -175,7 +192,7 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
   $('eN').onclick=laden;
   if(t||new URLSearchParams(location.search).get('team')!=='b'){laden();return;}
   const key='svbsc:b:anfrage',headers={'Content-Type':'application/json',apikey:C.anon,Authorization:'Bearer '+C.anon};
-  let saved=null,checking=false,timer;
+  let saved=null,checking=false,timer,spieler;
   try{saved=JSON.parse(localStorage.getItem(key));}catch{}
   $('eS').hidden=true;$('eH').textContent='Dein Zugang';
   function reset(){
@@ -186,14 +203,23 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
   async function check(){
     if(!saved||checking)return;
     const current=saved;checking=true;clearTimeout(timer);
-    $('gruppe').hidden=true;$('warten').hidden=false;$('gCode').textContent='Deine Nummer · '+current.code;
-    $('gInfo').textContent='Zeig Benni die Nummer oder schick sie ihm privat. Öffne diese Seite später im selben Browser wieder. Die Anfrage gilt 72 Stunden.';
+    $('gruppe').hidden=true;$('warten').hidden=false;$('gCode').textContent='Anfrage bei Benni';
+    $('gInfo').textContent='Sobald Benni dich bestätigt, kannst du hier deinen Zugang einrichten. Du kannst den Gruppenlink im selben Browser wieder öffnen.';
     try{
       const r=await fetch(C.url+'/rest/v1/rpc/jugend_gruppenstatus',{method:'POST',headers,body:JSON.stringify({p_token:current.token})});
       if(!r.ok)throw Error();
       const state=await r.json();if(saved!==current)return;
-      if(state==='offen'){t=current.token;$('warten').hidden=true;laden();return;}
-      if(state==='fertig'){reset();$('gruppe').hidden=true;status('Schon bestätigt','Öffne die Anmeldemail und danach den Run Club.');return;}
+      if(state==='offen'){
+        if(!current.signed){direkt=false;t=current.token;$('warten').hidden=true;laden();return;}
+        $('gInfo').textContent='Freigegeben. Dein Zugang wird eingerichtet …';
+        const res=await fetch(C.url+'/functions/v1/admin-users',{method:'POST',headers,body:JSON.stringify({action:'jugend_einwilligung',token:current.token,appzugang:true,app_url:location.origin+'/'})});
+        const data=await res.json();
+        if(!res.ok||!data.ok){$('gInfo').textContent=data.error||'Bitte erneut prüfen.';return;}
+        reset();$('gruppe').hidden=true;$('warten').hidden=true;
+        status('Benni hat dich freigeschaltet',data.mail==='gesendet'?'Öffne die E-Mail an deine Spieleradresse und lege dein Passwort fest.':'Bitte prüfe dein Postfach. Falls keine Mail kommt, nutze „Passwort vergessen?“ mit deiner Spieler-E-Mail.');
+        return;
+      }
+      if(state==='fertig'){reset();$('gruppe').hidden=true;status('Schon bestätigt','Melde dich in der App mit deiner Spieler-E-Mail an.');return;}
       if(state==='zu'){$('gInfo').textContent='Anfrage beendet. Sprich kurz mit Benni.';return;}
       timer=setTimeout(()=>{if(!document.hidden)check()},30000);
     }catch{if(saved===current)$('gInfo').textContent='Keine Verbindung. Deine Anfrage bleibt erhalten. Bitte erneut prüfen.'}
@@ -205,11 +231,11 @@ main :focus-visible{outline:3px solid #2367cc;outline-offset:3px}
     ev.preventDefault();if($('gLos').disabled)return;
     $('gLos').disabled=true;$('gFehler').textContent='';
     try{
-      const r=await fetch(C.url+'/functions/v1/admin-users',{method:'POST',headers,body:JSON.stringify({action:'jugend_gruppe',name:$('gName').value})});
-      const data=await r.json();
-      if(!r.ok||!data.token){$('gFehler').textContent=data.error||'Bitte später erneut versuchen.';return;}
-      saved={...data,bis:Date.now()+72*3600000};try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
-      await check();
+      spieler={vor:$('gVor').value.trim(),nach:$('gNach').value.trim(),datum:$('gDatum').value,mail:$('gKontakt').value.trim(),mobil:$('gMobil').value.trim()};
+      if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(spieler.mail)||!/^\+?[0-9]{7,16}$/.test(spieler.mobil.replace(/[ ()-]/g,''))){$('gFehler').textContent='Bitte E-Mail und Handynummer prüfen.';return;}
+      const r=await fetch(C.url+'/functions/v1/admin-users',{method:'POST',headers,body:JSON.stringify({action:'jugend_vorschau',vor:spieler.vor,nach:spieler.nach})});
+      D=await r.json();if(!r.ok||!D.text){$('gFehler').textContent=D.error||'Bitte später erneut versuchen.';return;}
+      $('gruppe').hidden=true;zeigen();
     }catch{$('gFehler').textContent='Anfrage nicht bestätigt. Bitte Verbindung prüfen.'}
     finally{$('gLos').disabled=false;}
   };
