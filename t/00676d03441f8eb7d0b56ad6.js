@@ -87,8 +87,7 @@
     sheet('Laufband ohne Bluetooth','<p>Trag ein, was das Laufband am Ende anzeigt, und fotografiere das Display mit Strecke und Zeit. Die Vereinsleitung schaut sich das Foto an, danach zählen die Kilometer.</p>'+
       field('Start','beginn',vor,'datetime-local','required')+field('Strecke in Kilometern','km','','number','min="0.2" max="42.2" step="0.01" inputmode="decimal" required')+
       field('Zeit in Minuten','min','','number','min="3" max="300" step="1" inputmode="numeric" required')+
-      (nurGalerie()?'<label>Foto vom Display aus deiner Galerie<input name="foto" type="file" accept="image/*" required></label><p>Direkt aufnehmen geht in der iPhone-App noch nicht. Mach das Foto vorher mit der Kamera.</p>':
-        '<label>Foto vom Display<input name="foto" type="file" accept="image/*" capture="environment" required></label>'),async f=>{
+      '<label>Foto vom Display aus deiner Galerie<input name="foto" type="file" accept="image/*" required></label><p>Mach das Foto vorher mit der Kamera.</p>'+(nurGalerie()?'<p>'+P696Spiel.GALERIE_IPHONE+'</p>':''),async f=>{
       if(me()!==uid||d?.id!==c||d.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert.');
       const meter=Math.round(parseFloat(String(f.km).replace(',','.'))*1000),sekunden=Math.round(parseFloat(f.min)*60),start=Date.parse(f.beginn);
       if(!Number.isFinite(meter)||meter<200||meter>42200)throw new Error('Bitte eine Strecke zwischen 0,2 und 42,2 km eintragen.');
@@ -242,6 +241,7 @@
   }
   const ladeSchritt=()=>{ladeZahl++;if(!ladeUhr)ladeZeigen();};
   const zaehl=x=>Promise.resolve(x).finally(ladeSchritt);
+  const NEBEN_WARTEN=6000;
   async function refresh(id=d?.id){
     const seq=++tabGeneration,uid=me(),isCurrent=()=>seq===tabGeneration&&me()===uid&&dlg?.open;
     if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;laedt=false;tab='lauf';render();live();}return;}
@@ -254,25 +254,28 @@
     if(!isCurrent())return;
     if(!next?.id){d=null;dlg.close();return;}
     const member=next.teilnahme&&next.darf;
+    // In Spielrunden sind das Nebensachen: Scheitert eine oder hängt sie, öffnet die Runde trotzdem (24.12.2026)
+    const neben=p=>spielt&&p?Promise.race([Promise.resolve(p).catch(()=>null),new Promise(fertig=>setTimeout(()=>fertig(null),NEBEN_WARTEN))]):p;
     const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek,teamStand]=await Promise.all([
-      member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null,
+      neben(member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null),
       tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
-      reloadQueue(uid,next.id),member?rpc('p696_fotos',{c:next.id}):{},member&&!next.jugendschutz&&!spielt?rpc('p696_wertungen',{c:next.id}):{},  // Wertungen und Wochenitems mit XP gibt es in Spielrunden nicht
+      reloadQueue(uid,next.id),neben(member?rpc('p696_fotos',{c:next.id}):null),member&&!next.jugendschutz&&!spielt?rpc('p696_wertungen',{c:next.id}):{},  // Wertungen und Wochenitems mit XP gibt es in Spielrunden nicht
       tab==='admin'&&next.admin&&!spielt?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
-      member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):{},
+      neben(member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):null),
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
       member&&!spielt?weekAct(next.id,'stand'):null,
-      next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null
+      neben(next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null)
     ].map(zaehl));
     if(!isCurrent())return;
     const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
     // In Spielrunden laden die drei Teile gleichzeitig, sonst wie bisher nacheinander
-    if(spielt)await Promise.all([club(),P696Spiel.refresh(next,ladeSchritt)]);
+    if(spielt)await Promise.all([neben(club()),P696Spiel.refresh(next,ladeSchritt)]);
     else{await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
     if(!isCurrent())return;
+    const gleich=d?.id===next.id,alteSeason=gleich?season||{}:{},alterStand=spielt&&gleich?d.stand:null;
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
-    d=next;d.stand=teamStand;farbe(dlg,teamStand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||{};if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    d=next;d.stand=teamStand||alterStand;farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(member)rememberStand(uid);else forgetStand(uid,d.id);
     render();live();
   }
@@ -611,6 +614,15 @@
   // Nur automatische Wiederholungen ohne Treffer bündeln. Explizite Prüfungen bleiben sofort möglich.
   let fortgesetzt='';
   let emptyHome=null,homeRequest=0,homeRequestRole='';
+  // Ist der Server gerade überlastet (24.12.2026: Kilometerstand nach 10 Sekunden abgebrochen), verschwand die Karte und mit ihr der einzige Weg in die Runde.
+  // Jetzt bleibt sie ohne Kilometerstand stehen, kommt notfalls aus dem gemerkten Stand, und die Startseite versucht es nach 5, 15 und 45 Sekunden von selbst noch einmal.
+  const HOME_WARTEN=2500,HOME_NOCHMAL=[5000,15000,45000];
+  let homeFehler=0,homeNochmal=0;
+  const voruebergehend=e=>!e?.code&&!/Konto hat gewechselt/.test(e?.message||'')||/^(57|53|55|08|PGRST00|PGRST504)/.test(String(e.code));  // ohne Kennung: Netz oder Zeitüberschreitung
+  function homeSpaeter(uid){
+    clearTimeout(homeNochmal);const warten=HOME_NOCHMAL[homeFehler++];
+    if(warten)homeNochmal=setTimeout(()=>{if(uid===me()&&!document.hidden)void recheckHome();},warten);
+  }
   // Ein Direktlink kann schon vor dem Laden des Vereinskontos eintreffen.
   let clubLinkPending=location.hash==='#project696';
   function followClubLink(){
@@ -640,7 +652,7 @@
       if(uid!==me())return;
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||x?.darf===true)&&Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0&&x.start&&karteBis(x)>Date.now();
+      const banner=(manage||x?.darf===true)&&(x?.standFehlt===true||Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0)&&x.start&&karteBis(x)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
@@ -688,11 +700,15 @@
       if(navigator.onLine){
         const latest=await rpc('p696_stand',{c:null});
         if(!valid())return;
-        let social;
+        let social,spaet=null,ohneStand=false;
         if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
-          const team=rpc('p696_teamstand',{c:latest.id}).catch(()=>null);
+          const alt=homeModel?.id===latest.id?homeModel.stand||null:null;
+          const team=rpc('p696_teamstand',{c:latest.id}).catch(e=>{ohneStand=voruebergehend(e);return ohneStand?alt:null;});
           if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
-          latest.stand=await team;
+          // Auf den Kilometerstand wartet die Karte höchstens kurz, er kommt sonst nach
+          let offen=true;void team.finally(()=>{offen=false;});
+          await Promise.race([team,new Promise(fertig=>setTimeout(fertig,HOME_WARTEN))]);
+          spaet=offen?team:null;latest.stand=spaet?alt:await team;latest.standFehlt=!!spaet||ohneStand;
           if(!valid())return;
         }
         show(latest);
@@ -701,6 +717,14 @@
           if(!social&&host.dataset.bereich==='gesundheit')social=gemeinsamLaden(latest).catch(()=>{});
           if(!social)el.dataset.ranks='pending';
         }
+        if(spaet)void spaet.then(stand=>{
+          if(!valid()||homeModel!==latest||!el?.isConnected)return;
+          latest.stand=stand;latest.standFehlt=ohneStand;
+          if(!stand&&!ohneStand){remove();return;}
+          const n=el.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(el,stand);
+          if(ohneStand)homeSpaeter(uid);else homeFehler=0;
+        });
+        else if(ohneStand)homeSpaeter(uid);else homeFehler=0;
         if(!latest?.id)emptyHome={uid,role:requestedRole,until:Date.now()+15000};
         // Die Platzierung im Team darf das erste Bild nicht blockieren.
         const finishSocial=social?.then(()=>{
@@ -720,14 +744,24 @@
         if(current())void syncWatch(latest).catch(()=>{});
       }
     }
-    catch(e){if(valid()){homeAt=0;remove();}}finally{if(generation===homeRequest)queuedHome=null;}
+    catch(e){
+      if(valid()){
+        homeAt=0;
+        if(!voruebergehend(e))remove();
+        else{
+          const c=el?null:cachedStand(uid);
+          if(c?.spielrunde===true&&c.teilnahme&&c.darf){show({...c,spiel:true,admin:false,standFehlt:true});el?.querySelector('[data-gemeinsam-slot]')?.removeAttribute('aria-busy');}
+          homeSpaeter(uid);
+        }
+      }
+    }finally{if(generation===homeRequest)queuedHome=null;}
   }
   async function logout(uid){
     clubLinkPending=false;
     if(!uid)return;
     stopLesefeed();preview?.close();
     for(const id of localChallenges(uid)){try{localStorage.removeItem(healthKey(uid,id));localStorage.removeItem(setupKey(uid,id));}catch(e){}}
-    forgetStand(uid);if(queuedHome===uid){homeRequest++;queuedHome=null;}emptyHome=null;
+    clearTimeout(homeNochmal);homeFehler=0;forgetStand(uid);if(queuedHome===uid){homeRequest++;queuedHome=null;}emptyHome=null;
     if(homeUid===uid){homeAt=0;homeUid='';homeModel=null;}
     if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop(true);
     const entry=document.querySelector('#p696entry, #p696verwaltung');if(entry?.dataset.owner===uid)entry.remove();

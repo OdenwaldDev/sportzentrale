@@ -1418,10 +1418,10 @@ const P696Laufpost = (() => {
     let jpeg = null, version = 0, pending = !!old;
     const here = () => ctx.current() && sub.open && sub.isConnected;
     const fields = node('fieldset'); fields.className='p696-fotofelder';
-    function picker(camera) {
-      const label = node('label', camera ? 'Selfie aufnehmen' : 'Foto auswählen', 'p696-fotowahl');
+    // Nur die Galerie, nie die Kamera: Die Store-App hat dafür noch keine Erlaubnis und stürzt sonst ab (Lukas, 24.12.2026)
+    function picker() {
+      const label = node('label', 'Foto aus der Galerie wählen', 'p696-fotowahl');
       const input = node('input'); input.type='file'; input.accept='image/jpeg,image/png,image/webp';
-      if (camera) input.setAttribute('capture','user');
       input.onchange = async () => {
         if (!here() || !input.files?.length) return;
         const token=++version; pending=true; save.disabled=true; status.textContent='Vorschau wird erstellt …';
@@ -1446,9 +1446,7 @@ const P696Laufpost = (() => {
       } catch(e){if(here()){fields.disabled=false;save.disabled=false;status.textContent=e.message;}}
     }, true);
     save.disabled=true;
-    // In der iPhone-App beendet die Kamera die App, bis ein Store-Build mit Kamera-Zwecktext draußen ist: nur Galerie (R1, Punkt 2)
-    const galerie=typeof P696Spiel!=='undefined'&&P696Spiel.nurGalerie?.();
-    fields.append(...(galerie?[picker(false)]:[picker(true),picker(false)]),shared.el);
+    fields.append(picker(),shared.el);
     if(check)fields.append(check.el);
     controls.append(save,close);
     if(old){

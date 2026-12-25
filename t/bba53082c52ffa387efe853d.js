@@ -179,7 +179,24 @@ function hzVerlauf(uid,active,canStart=true){
   if(result?.error||!result?.data)throw Error();
   return result.data;
  };
- const clear=()=>{revision++;clearTimeout(expiry);body.replaceChildren()};
+ let reviewTimer;
+ const clear=()=>{revision++;clearTimeout(expiry);clearTimeout(reviewTimer);body.replaceChildren()};
+ function reviewConsent(id,token){
+  const check=async()=>{
+   if(id!==revision)return;
+   if(!valid(id)){root.forget();return}
+   let state;
+   try{state=await call('stand')}catch{}
+   if(id!==revision)return;
+   if(!valid(id)||state?.darf!==true||state.aktiv!==true||state.token!==token){
+    root.forget();
+    if(active())root.onRevoke?.();
+    return;
+   }
+   reviewTimer=setTimeout(check,60000);
+  };
+  reviewTimer=setTimeout(check,60000);
+ }
  const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p)};
  const btn=(text,handler)=>{
   const b=document.createElement('button');b.type='button';b.textContent=text;
@@ -318,12 +335,15 @@ function hzVerlauf(uid,active,canStart=true){
    if(!Array.isArray(archive.tage))throw Error();
    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
    archive={...archive,tage:archiveDays(archive.tage,today)};
+   reviewConsent(id,state.token);
    if(!archive.tage.length){line('Noch keine Tageswerte. Öffne deine Wochenübersicht erneut.');return}
    const gapDays=(Date.parse(today)-Date.parse(archive.tage[0].tag))/86400000-1;
    if(gapDays>0){
     line(gapDays===1?'Gestern fehlt im Verlauf.':'Zuletzt fehlen '+gapDays+' Tage im Verlauf.');
     line('Die Wochenübersicht gleicht die letzten sechs abgeschlossenen Tage ab.');
    }
+   const energie=wochenblick(archive.tage,today);
+   energie(archive.tage,archive.mehr);
    line('Neueste zuerst · Nur Tage mit Messwerten');
    const list=document.createElement('div');body.append(list);
    let count=0,previousDay;
@@ -356,7 +376,7 @@ function hzVerlauf(uid,active,canStart=true){
        if(!Array.isArray(page.tage))throw Error();
        const tage=archiveDays(page.tage,today);
        if(tage.some(d=>d.tag>=vor)||(!tage.length&&page.mehr))throw Error();
-       next.remove();archive={...page,tage};count=0;more();
+       energie(tage,page.mehr);next.remove();archive={...page,tage};count=0;more();
       }catch{if(valid(id)){next.disabled=false;next.textContent='Ältere Tage erneut laden'}}
      });
     }
@@ -370,6 +390,85 @@ function hzVerlauf(uid,active,canStart=true){
  }
  root.ontoggle=()=>{if(root.open&&active())view();else clear()};
  root.forget=()=>{clear();root.open=false};
+ function wochenblick(rows,today){
+  // Feste Berliner Kalendertage. Kein Versatz durch Sommerzeit oder ausgelassene Tage.
+  const byDay=new Map(rows.map(d=>[d.tag,d]));
+  const days=Array.from({length:14},(_,i)=>new Date(Date.parse(today)-(14-i)*86400000).toISOString().slice(0,10));
+  const box=document.createElement('article');box.className='hz-vergleich';
+  const date=d=>d.slice(8)+'.'+d.slice(5,7)+'.';
+  const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+  add(box,'h3','Deine letzten 7 Tage');
+  add(box,'small',date(days[7])+' bis '+date(days[13])+' · Tagesmittel');
+  for(const [key,label,unit] of [['schlaf_min','Schlaf',''],['ruhepuls','Ruhepuls',' bpm'],['aktiv_kcal','Aktivenergie',' kcal']]){
+   const values=days.map(day=>byDay.get(day)?.[key]);
+   const prev=values.slice(0,7).filter(Number.isFinite),now=values.slice(7).filter(Number.isFinite);
+   if(now.length<2)continue;
+   const format=a=>{
+    if(!a.length)return '–';
+    const mean=Math.round(a.reduce((sum,n)=>sum+n,0)/a.length);
+    return key==='schlaf_min'?Math.floor(mean/60)+' h '+String(mean%60).padStart(2,'0')+' min':mean.toLocaleString('de-DE')+unit;
+   };
+   const row=add(box,'div','');row.dataset.messreihe=key;
+   add(row,'b',label);add(row,'strong',format(now));
+   const bars=add(row,'span','');bars.setAttribute('aria-hidden','true');
+   const max=Math.max(1,...prev,...now);
+   values.forEach((v,i)=>{
+    const bar=add(bars,'i','');
+    if(Number.isFinite(v))bar.style.height=Math.max(2,Math.round(v/max*28))+'px';
+    else bar.className='hz-luecke';
+   });
+   add(row,'small','Vorwoche '+format(prev)+' · '+prev.length+'/7');
+   add(row,'small',now.length+'/7 Tage');
+   if(key==='schlaf_min'&&window.HZK?.schlaf){
+    let ziel;
+    try{
+     if(uid===SVU.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&!window.__svbcOut){
+      const plan=JSON.parse(localStorage.getItem('sv-sleep-plan-v1:'+uid));
+      if(hzPlanPruefen(plan))ziel=plan.goal;
+     }
+    }catch{}
+    const v=window.HZK.schlaf({dauer:values,ziel}).vergleich;
+    if(v&&v.art!=='Vergleichswert'){
+     const detail=add(row,'details','');detail.className='hz-nacht';
+     const diff=Math.abs(v.differenz).toLocaleString('de-DE');
+     const delta=v.differenz===0?(v.art==='Ziel'?'Ziel erreicht':'wie üblich'):diff+' min '+(v.differenz>0?'mehr':'weniger');
+     add(detail,'summary',date(days[13])+' · '+format([values[13]])+' · '+delta);
+     const basis=v.art==='Ziel'?'Dein Schlafziel auf diesem Gerät':'Dein Median der vorigen 13 Tage';
+     add(detail,'small',basis+' · '+v.min.toLocaleString('de-DE')+' min. Verglichen wird nur die Schlafdauer.');
+    }
+   }
+  }
+  if(box.querySelector('[data-messreihe]'))body.append(box);
+  // Nur bereits geladene Tage verwenden. Erst vergleichen, wenn das Kalenderfenster vollständig abgefragt ist.
+  const row=box.querySelector('[data-messreihe="aktiv_kcal"]');
+  const start=Date.parse(today)-28*86400000;
+  const last=Array(28).fill(null);
+  let detail;
+  return (page,mehr)=>{
+   if(!row||!window.HZK?.belastung)return;
+   for(const d of page){
+    const i=(Date.parse(d.tag)-start)/86400000;
+    if(Number.isInteger(i)&&i>=0&&i<28)last[i]=d.aktiv_kcal??null;
+   }
+   const result=window.HZK.belastung({last,quelle:'kcal'});
+   if(result.wochenTage!==7)return;
+   if(!detail)detail=add(row,'details','');
+   detail.className='hz-nacht hz-energie';
+   const complete=!mehr||page.some(d=>Date.parse(d.tag)<=start);
+   const sum=result.woche.toLocaleString('de-DE')+' kcal';
+   const summary=detail.querySelector('summary')||add(detail,'summary','');
+   const note=detail.querySelector('small')||add(detail,'small','');
+   summary.textContent='7 Tage · '+sum;
+   note.textContent='Summe der Aktivenergie. Kein Maß für deine Fitness.';
+   if(!complete){
+    note.textContent+=' Für den Vergleich unten „Ältere Tage“ laden.';
+   }else if(Number.isFinite(result.verhaeltnis)){
+    const delta=Math.round((result.verhaeltnis-1)*100);
+    summary.textContent+=' · '+(delta>0?'+':'')+delta+' %';
+    note.textContent='Vergleich mit dem Tagesmittel aus '+result.basisTage+' von 28 Tagen, auf 7 Tage hochgerechnet. Aktivenergie ist nur ein grober Hinweis auf Belastung.';
+   }
+  };
+ }
  function archiveDays(rows,today){
   return rows.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d?.tag)&&d.tag<today&&
    Number.isFinite(Date.parse(d.tag+'T00:00:00Z'))&&new Date(d.tag+'T00:00:00Z').toISOString().slice(0,10)===d.tag)

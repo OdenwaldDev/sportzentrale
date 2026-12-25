@@ -256,9 +256,11 @@ const P696Spiel = (() => {
   const km=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:2});
   const dauer=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
   const schnitt=(m,s)=>m>0&&s>0?dauer(Math.floor(s*1000/m)):'';  // abgerundet wie beim Aufzeichnen (clock in ui.js)
-  // „Foto aufnehmen“ beendet die iPhone-App, bis ein Store-Build mit NSCameraUsageDescription draußen ist: dort nur aus der Galerie (R1, Punkt 2)
+  // Überall nur die Galerie, nie die Kamera (Lukas, 24.12.2026): Die Store-App hat dafür noch keine Erlaubnis und stürzt ab, bis ein Store-Build mit NSCameraUsageDescription
+  // draußen ist. Kein capture, kein „Foto aufnehmen“ in unseren Texten. Das Auswahlmenü des iPhones selbst bietet die Kamera trotzdem an, darum dort der Hinweis.
   const nurGalerie=()=>{try{const c=window.Capacitor;return !!c&&(c.isNativePlatform?.()??true)&&c.getPlatform?.()==='ios';}catch(e){return false;}};
-  const galerieHinweis=()=>nurGalerie()?'<p class="p696sp-hinweis" data-nurgalerie>Wähle ein Foto aus deiner Galerie. Direkt aufnehmen geht in der iPhone-App noch nicht: Mach das Foto vorher mit der Kamera.</p>':'';
+  const GALERIE_IPHONE='Tippe auf „Fotomediathek“. „Foto aufnehmen“ geht in der iPhone-App noch nicht und beendet sie.';
+  const galerieHinweis=()=>nurGalerie()?'<p class="p696sp-hinweis" data-nurgalerie>'+GALERIE_IPHONE+'</p>':'';
   // Ein Datumsformat für alle: je Zeile neu angelegt kostete es im langen Verlauf eine Zehntelsekunde
   const TAG_BERLIN=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}),WOCHENTAG=new Intl.DateTimeFormat('de-DE',{weekday:'long'});
   const heute=()=>TAG_BERLIN.format(new Date());
@@ -391,13 +393,30 @@ const P696Spiel = (() => {
     return sub;
   }
 
-  const nachweisText=()=>nurGalerie()?'Aufzeichnung oder Foto aus Galerie':'Aufzeichnung oder Foto hochladen';
+  const nachweisText=()=>'Aufzeichnung oder Foto aus der Galerie';
   // 02 Einheit eintragen: Lauf in der App aufzeichnen (Hauptweg, 0.99.631), Lauf per Screenshot oder anderer Sport
   function eintragen(dlg,d,refresh,msg){
     // Nie zwei Blätter übereinander (Doppeltipp, Neuzeichnen während des Tippens)
     if(document.querySelector('dialog.p696sp[open][aria-label="Einheit eintragen"]'))return;
     const s=states.get(d),w=s.werte||{},min=Number(w.sport_min)||30,client=crypto.randomUUID();
     const uid=P696Tracker.owner();
+    let gespeichert=null;
+    async function packPruefen(){
+      if(!sub.open||uid!==P696Tracker.owner())return;
+      const x=await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:gespeichert}},uid).catch(()=>null);
+      if(!sub.open||uid!==P696Tracker.owner())return;
+      if(x){
+        sub.danach=()=>{if(uid===P696Tracker.owner()&&dlg.open)nachEintrag(dlg,d,x,refresh,msg);};
+        return;
+      }
+      const kopf=form.querySelector('.p696sp-kopf'),status=form.querySelector('.p696sp-status'),btn=form.querySelector('.p696sp-haupt');
+      kopf.querySelector('h3').textContent='Einheit gespeichert';
+      sub.setAttribute('aria-label','Einheit gespeichert');
+      form.replaceChildren(kopf,status,btn,form.querySelector('.p696sp-blattfuss'));
+      status.textContent='Pack-Status gerade nicht verfügbar. Deine Einheit ist gespeichert.';
+      btn.textContent='Pack erneut prüfen';
+      return false;
+    }
     let shot=null,foto=null,shotNr=0,fotoNr=0,leseAuftrag=null;
     const bearbeitet=new Set();
     const arten=(w.sportarten||Object.keys(SPORT)).map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
@@ -418,6 +437,7 @@ const P696Spiel = (() => {
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p>'+
       '<label>Minuten<input name="minuten" type="number" min="1" max="'+esc(w.sport_max||600)+'" inputmode="numeric" autocomplete="off"></label><p class="p696sp-hinweis" data-min>Zählt ab '+min+' Minuten.</p></div>',
       async f=>{
+        if(gespeichert)return packPruefen();
         const weg=f.get('weg'),p={client,weg,tag:heute()};
         if(weg==='sport'){
           if(!f.get('sport'))throw new Error('Bitte eine Sportart wählen.');
@@ -444,15 +464,15 @@ const P696Spiel = (() => {
         status.textContent='Einheit wird gespeichert …';
         try{
           const r=await P696Tracker.rpc('p696_einheit',{c:d.id,aktion:'eintragen',p},uid);
+          if(uid!==P696Tracker.owner()||!sub.open)return;
+          gespeichert=r.id;
           msg(r.wiederholt?'Schon gespeichert. Es gilt dein erster Eintrag. Bitte prüfe ihn im Verlauf.':r.lauf_status==='review'?'Eingetragen. '+pruefText(r.markiert):(r.markiert||[]).length?'Eingetragen und gezählt. Die Spielleitung schaut sich den Eintrag noch an.':'Eingetragen.');
-          const x=r.id?await P696Tracker.rpc('p696_spiel',{c:d.id,aktion:'einheit',p:{id:r.id}},uid).catch(()=>null):null;
-          if(uid!==P696Tracker.owner())return;
-          if(x&&sub.open)sub.danach=()=>nachEintrag(dlg,d,x,refresh,msg);
         }finally{
           form.removeAttribute('aria-busy');
           controls.forEach(el=>el.disabled=false);
           status.textContent='';
         }
+        if(gespeichert)return packPruefen();
       },'Eintragen',refresh);
     sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{
       sub.danach=()=>{
@@ -694,11 +714,19 @@ const P696Spiel = (() => {
     const sub=document.createElement('dialog');sub.className='p696-sheet p696sp p696sp-packblatt';sub.setAttribute('aria-label','Pack öffnen');sub.style.setProperty('--licht',lookVon(lookArt(pk))?.[2]||GARN[pk.stufe]||GARN.bronze);
     if(lookVon(lookArt(pk)))sub.classList.add('look-'+lookVon(lookArt(pk))[0]);
     dlg.append(sub);sub.showModal();
+    const konto=P696Tracker.owner();
+    const gleich=()=>konto===P696Tracker.owner();
+    const aktuell=()=>{
+      if(gleich())return true;
+      sub.stopTon?.();
+      if(sub.open)sub.close();
+      return false;
+    };
     let r=null;
-    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r)return;if(probe){refresh();return;}
+    sub.onclose=()=>{blattZu=Date.now();sub.remove();if(!r||!gleich())return;if(probe){refresh();return;}
       // Bis die Runde neu geladen ist, stand das geöffnete Pack noch zum Öffnen da
       dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=true;x.setAttribute('aria-busy','true');});
-      const p=Promise.resolve(refresh?.()).catch(()=>dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=false;x.removeAttribute('aria-busy');}));if(sub.zumSquad)p.finally(()=>gehe(dlg,'squad'));};
+      const p=Promise.resolve(refresh?.()).catch(()=>dlg.querySelectorAll('[data-pack="'+pk.id+'"]').forEach(x=>{x.disabled=false;x.removeAttribute('aria-busy');}));if(sub.zumSquad)p.finally(()=>{if(gleich()&&dlg.open)gehe(dlg,'squad')});};
     const show=st=>st==='gold'||st==='legende';
     const zeig=(html,klasse)=>{sub.innerHTML='<div class="p696sp-schritt '+(klasse||'')+(ruhig()?'':' rein')+'">'+html+'</div><p role="status" class="p696sp-status"></p>';
       sub.querySelector('[data-zu]')?.addEventListener('click',()=>sub.close());sub.querySelector('.p696sp-haupt')?.focus();};

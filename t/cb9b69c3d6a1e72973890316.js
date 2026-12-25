@@ -43,15 +43,17 @@
   }
   function draw(){
    node.replaceChildren();
+   const now=Date.now();
    for(const key of ['pulse','oxygen']){
-    const live=latest[key],saved=savedPoints[key];
-    const recent=live&&Date.now()-live.received<30000&&Date.now()-live.at<86400000;
+    if(latest[key]?.at>now||latest[key]?.received>now)delete latest[key];
+    const live=latest[key],saved=savedPoints[key]?.at>now?null:savedPoints[key];
+    const recent=live&&now-live.received<30000&&now-live.at<86400000;
     const point=recent&&(!saved||live.at>=saved.at)?live:saved;
-    if(!point||Date.now()-point.at>=604800000)continue;
+    if(!point||now-point.at>=604800000)continue;
     const cell=document.createElement('div'),label=document.createElement('small'),value=document.createElement('strong'),time=document.createElement('time');
     label.textContent=(key==='pulse'?'Puls':'SpO₂')+(point===saved?' · gespeichert':'');
     value.textContent=point.n.toLocaleString('de-DE')+(key==='pulse'?' bpm':' %');
-    const measured=new Date(point.at),minutes=Math.floor((Date.now()-point.at)/60000);
+    const measured=new Date(point.at),minutes=Math.floor((now-point.at)/60000);
     time.dateTime=measured.toISOString();
     time.title=measured.toLocaleString('de-DE');
     time.textContent=minutes>=1440?measured.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):minutes<1?'Gerade eben':minutes<60?'Vor '+minutes+' Min.':
@@ -102,7 +104,11 @@
     if(room!==ch||!ready||!valid())return;
     const {key,n,at}=payload||{};
     if(key==='stop'){forgetRemote();void loadHistory();return}
-    if(!['pulse','oxygen'].includes(key)||!Number.isSafeInteger(at)||at>Date.now()||Date.now()-at>=86400000||
+    if(!['pulse','oxygen'].includes(key))return;
+    const now=Date.now();
+    if(latest[key]?.at>now||latest[key]?.received>now)delete latest[key];
+    if(resuming?.[key]?.at>now||resuming?.[key]?.received>now)delete resuming[key];
+    if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||
        !Number.isFinite(n)||n<=0||(key==='pulse'?(!Number.isInteger(n)||n>300):n>100)||at<latest[key]?.at)return;
     // Nach einem Stopp nur serverseitig bestätigte Werte übernehmen.
     if(resuming){
@@ -221,7 +227,10 @@
     clearBrowser();
     const receiver=phoneRelay(box,false);
     clearOverview=()=>{receiver.stop();clearBrowser();webArchive.forget()};
-    webArchive.onRevoke=clearBrowser;
+    webArchive.onRevoke=()=>{
+     clearBrowser();
+     if(active())timer=setTimeout(refresh,60000);
+    };
     async function refresh(){
      if(!active()||box.dataset.view!=='menü')return;
      box.retryOnline=null;receiver.start();

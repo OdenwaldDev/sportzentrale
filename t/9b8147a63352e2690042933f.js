@@ -45,6 +45,256 @@
 }
 
 /* =====================================================================
+   SV/BSC · Health-Kern: Erholung, Schlaf und Belastung aus Tageswerten
+   Reine Rechnung ohne Oberfläche, ohne Netz, ohne Speicher. Läuft im
+   Browser (window.HZK) und in Node (module.exports) für die Tests.
+
+   Grundsätze (docs/health/SCORES.md):
+   - Nur gemessene Werte. Fehlend ist nie null, nichts wird geschätzt.
+   - Jeder Wert wird mit der eigenen Vergangenheit verglichen, nie mit
+     anderen Spielern. Gleiche Messart, gleiche Quelle (HRV SDNN und
+     RMSSD werden nie gemischt).
+   - Ein Score entsteht erst mit genug eigener Vergangenheit, sonst
+     „im Aufbau“ mit dem, was noch fehlt.
+   - Jeder Score nennt seine Grundlage, seine Sicherheit und die
+     Faktoren, die ihn bewegt haben. Keine Diagnose.
+   - Der Tagescheck geht vor: Wer krank ist, bekommt keinen Score.
+   ===================================================================== */
+(function(root){
+'use strict';
+
+const GRENZEN={
+ sleep:[60,1440],        // Minuten
+ rhr:[25,140],           // bpm
+ hrv:[3,300],            // ms
+ resp:[5,40],            // Atemzüge je Minute
+ spo2:[70,100],          // %
+ temp:[-5,5],            // Abweichung Hauttemperatur in °C
+ kcal:[0,10000],
+ steps:[0,100000],
+ load:[0,5000]           // Minuten × Anstrengung
+};
+const zahl=(k,v)=>{
+ if(typeof v!=='number'||!Number.isFinite(v))return null;
+ const g=GRENZEN[k];
+ if(g&&(v<g[0]||v>g[1]))return null;
+ return v;
+};
+const werte=a=>a.filter(v=>typeof v==='number'&&Number.isFinite(v));
+const mittel=a=>{a=werte(a);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+function median(a){
+ a=werte(a).sort((x,y)=>x-y);
+ if(!a.length)return null;
+ const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;
+}
+function streuung(a){
+ // Robuste Streuung: 1,4826 × MAD, nie unter einem kleinen Boden.
+ a=werte(a);if(a.length<2)return null;
+ const m=median(a);
+ return 1.4826*median(a.map(v=>Math.abs(v-m)));
+}
+function sd(a){
+ a=werte(a);if(a.length<2)return null;
+ const m=mittel(a);
+ return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));
+}
+const klemm=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rund=v=>v===null?null:Math.round(v);
+
+/* Vergleich eines Werts mit der eigenen Vergangenheit.
+   tage: ältester zuerst, letzter Eintrag ist der Bewertungstag.
+   Gibt null, wenn zu wenig Vergangenheit da ist. */
+function abweichung(tage,{min=10,fenster=28,boden=0,log=false}={}){
+ const heute=tage[tage.length-1];
+ if(!Number.isFinite(heute)||(log&&heute<=0))return null;
+ const prior=werte(tage.slice(Math.max(0,tage.length-1-fenster),-1)).filter(v=>!log||v>0);
+ if(prior.length<min)return null;
+ const f=log?Math.log:v=>v;
+ const p=prior.map(f),x=f(heute);
+ const m=median(p);
+ const s=Math.max(streuung(p)||0,sd(p)?sd(p)*0.5:0,boden);
+ if(!s)return {z:0,mitte:log?Math.exp(m):m,tage:prior.length};
+ return {z:(x-m)/s,mitte:log?Math.exp(m):m,tage:prior.length};
+}
+
+/* HRV nach Plews und Buchheit: ln-Wert, 7-Tage-Mittel gegen die
+   eigene Spanne (Mittel ± 0,5 SD der letzten 28 Tage). */
+function hrvLage(tage){
+ const ln=Array.from(tage).map(v=>zahl('hrv',v)===null?null:Math.log(v));
+ const n=ln.length;
+ if(ln[n-1]===null)return null;
+ const roll=[];
+ for(let i=0;i<n;i++){
+  const w=werte(ln.slice(Math.max(0,i-6),i+1));
+  roll.push(w.length>=3?mittel(w):null);
+ }
+ const basis=werte(ln.slice(Math.max(0,n-29),-1));
+ if(basis.length<14||roll[n-1]===null)return null;
+ const m=mittel(basis),s=sd(basis)||0.05,swc=0.5*s;
+ const heute=ln[n-1],woche=roll[n-1];
+ const lage=woche<m-swc?'unter':woche>m+swc?'ueber':'normal';
+ return {z:(heute-m)/s,zWoche:(woche-m)/s,lage,swc,mitte:Math.exp(m),tage:basis.length,
+  spanne:[Math.exp(m-swc),Math.exp(m+swc)]};
+}
+
+// Gleiche Zielauswahl wie hzPlanPruefen in svm107.js. Kein erfundenes persönliches Ziel.
+function schlafziel(ziel,vorher){
+ if(Number.isInteger(ziel)&&ziel>=300&&ziel<=720&&ziel%15===0)return {min:ziel,art:'Ziel'};
+ const basis=werte(vorher.slice(-28));
+ if(basis.length>=3)return {min:median(basis),art:'Median'};
+ return {min:480,art:'Vergleichswert'};
+}
+const gewicht={hrv:.4,rhr:.3,sleep:.3,resp:.1,temp:.1};
+const teil=z=>klemm(50+18*z,0,100);
+
+/* Erholung
+   eingabe: {sleep:[min], rhr:[bpm], hrv:[ms], hrvArt:'rmssd'|'sdnn', resp:[], temp:[],
+             ziel: Schlafziel in Minuten, check:'krank'|'muede'|null}
+   Alle Reihen gleich lang, letzter Eintrag = Bewertungstag. */
+function erholung(e){
+ const aus={name:'Erholung',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ if(e.check==='krank'){aus.hinweis='Heute pausieren. Der Tagescheck geht vor.';return aus}
+ const teile=[];
+ const artBekannt=['sdnn','rmssd'].includes(e.hrvArt);
+ const hrv=e.hrv&&artBekannt?hrvLage(e.hrv):null;
+ if(hrv){
+  teile.push({k:'hrv',w:gewicht.hrv,s:teil(0.6*hrv.z+0.4*hrv.zWoche),tage:hrv.tage});
+  aus.grundlage.push('HRV ('+(e.hrvArt==='sdnn'?'SDNN':'RMSSD')+') · '+hrv.tage+' Tage Vergleich · deine Spanne '+
+   rund(hrv.spanne[0])+' bis '+rund(hrv.spanne[1])+' ms');
+  if(hrv.lage==='unter')aus.faktoren.push({k:'hrv',t:'HRV im Wochenmittel unter deiner Spanne',r:-1});
+  else if(hrv.lage==='ueber')aus.faktoren.push({k:'hrv',t:'HRV im Wochenmittel über deiner Spanne',r:1});
+ }else if(e.hrv&&!artBekannt)aus.fehlt.push('HRV: Messart fehlt oder wechselt');
+ else aus.fehlt.push(e.hrv?'HRV: mindestens 14 frühere Tage nötig':'HRV wird nicht geliefert');
+ const rhr=e.rhr?abweichung(e.rhr.map(v=>zahl('rhr',v)),{boden:1}):null;
+ if(rhr){
+  teile.push({k:'rhr',w:gewicht.rhr,s:teil(-rhr.z),tage:rhr.tage});
+  aus.grundlage.push('Ruhepuls · Median '+rund(rhr.mitte)+' bpm aus '+rhr.tage+' Tagen');
+  if(rhr.z>=1.5)aus.faktoren.push({k:'rhr',t:'Ruhepuls deutlich über deinem Normalwert',r:-1});
+  else if(rhr.z<=-1)aus.faktoren.push({k:'rhr',t:'Ruhepuls unter deinem Normalwert',r:1});
+ }else aus.fehlt.push('Ruhepuls: mindestens 10 frühere Tage nötig');
+ const sl=e.sleep?e.sleep.map(v=>zahl('sleep',v)):[];
+ const heute=sl[sl.length-1];
+ const {min:ziel,art}=schlafziel(e.ziel,sl.slice(0,-1));
+ if(heute!==null&&heute!==undefined&&werte(sl.slice(-29,-1)).length>=3){
+  const r=heute/ziel;
+  const s=klemm(r>=1?100:100*Math.pow(r,2),0,100);
+  teile.push({k:'sleep',w:gewicht.sleep,s,tage:werte(sl).length});
+  aus.grundlage.push('Schlaf · '+Math.floor(heute/60)+' h '+Math.round(heute%60)+' min von '+ziel+' min · '+art);
+  if(r<0.8)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Deutlich weniger geschlafen als dein Ziel':'Deutlich unter dem Vergleichswert',r:-1});
+  else if(r>=1)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Schlafziel erreicht':'Vergleichswert erreicht',r:1});
+ }else aus.fehlt.push('Schlaf der letzten Nacht fehlt');
+ const resp=e.resp?abweichung(e.resp.map(v=>zahl('resp',v)),{boden:0.5}):null;
+ if(resp){
+  teile.push({k:'resp',w:gewicht.resp,s:teil(-Math.max(0,resp.z)),tage:resp.tage});
+  if(resp.z>=2)aus.faktoren.push({k:'resp',t:'Atemfrequenz im Schlaf ungewöhnlich hoch',r:-1});
+ }
+ const temp=e.temp?werte(e.temp.slice(-1)).map(v=>zahl('temp',v))[0]:null;
+ if(temp!==null&&temp!==undefined){
+  teile.push({k:'temp',w:gewicht.temp,s:klemm(100-Math.max(0,temp-0.3)*100,0,100),tage:1});
+  if(temp>=0.8)aus.faktoren.push({k:'temp',t:'Hauttemperatur in der Nacht erhöht',r:-1});
+ }
+ const phys=teile.filter(t=>t.k==='hrv'||t.k==='rhr');
+ if(!phys.length||teile.length<2){aus.hinweis='Vergleich im Aufbau';return aus}
+ const w=teile.reduce((s,t)=>s+t.w,0);
+ aus.score=rund(teile.reduce((s,t)=>s+t.s*t.w,0)/w);
+ const lang=teile.filter(t=>t.tage>=21).length;
+ aus.sicherheit=hrv&&rhr&&teile.some(t=>t.k==='sleep')&&lang>=2?'hoch':phys.length&&teile.length>=2?'mittel':'niedrig';
+ if(e.check==='muede'){aus.score=Math.min(aus.score,55);aus.faktoren.unshift({k:'check',t:'Du fühlst dich nicht ganz fit',r:-1})}
+ aus.teile=teile.map(t=>({k:t.k,score:rund(t.s),gewicht:t.w}));
+ aus.stufe=aus.score>=67?'gut':aus.score>=40?'mittel':'niedrig';
+ return aus;
+}
+
+/* Schlaf
+   eingabe: {dauer:[min], mitte:[Minuten nach 18 Uhr], imBett:[min], ziel} */
+function schlaf(e){
+ const aus={name:'Schlaf',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ const d=(e.dauer||[]).map(v=>zahl('sleep',v));
+ const heute=d[d.length-1];
+ if(heute===null||heute===undefined){aus.fehlt.push('Keine Nacht erfasst');return aus}
+ const {min:ziel,art}=schlafziel(e.ziel,d.slice(0,-1));
+ const teile=[];
+ aus.vergleich={art,min:ziel,differenz:heute-ziel};
+ const r=heute/ziel;
+ teile.push({k:'dauer',w:.6,s:klemm(r>=1?100:100*Math.pow(r,1.6),0,100)});
+ aus.grundlage.push('Dauer · '+Math.round(r*100)+ ' % · '+art+' '+ziel+' min');
+ if(r<0.85)aus.faktoren.push({k:'dauer',t:'Kürzer als dein Ziel',r:-1});
+ const mitte=werte((e.mitte||[]).slice(-7));
+ if(mitte.length>=4){
+  const s=sd(mitte);
+  teile.push({k:'regel',w:.25,s:klemm(100-(s-30)*100/90,0,100)});
+  aus.grundlage.push('Regelmäßigkeit · Schlafmitte schwankt um '+rund(s)+' min ('+mitte.length+' Nächte)');
+  if(s>75)aus.faktoren.push({k:'regel',t:'Unregelmäßige Schlafzeiten',r:-1});
+ }else aus.fehlt.push('Regelmäßigkeit: mindestens 4 Nächte mit Uhrzeit');
+ const bett=zahl('sleep',(e.imBett||[])[(e.imBett||[]).length-1]);
+ if(bett&&bett>=heute){
+  const eff=heute/bett;
+  teile.push({k:'effizienz',w:.15,s:klemm((eff-0.7)/0.25*100,0,100)});
+  aus.grundlage.push('Effizienz · '+Math.round(eff*100)+' % der Zeit im Bett geschlafen');
+ }
+ const w=teile.reduce((s,t)=>s+t.w,0);
+ aus.score=rund(teile.reduce((s,t)=>s+t.s*t.w,0)/w);
+ aus.sicherheit=teile.length>=2?'hoch':'mittel';
+ aus.teile=teile.map(t=>({k:t.k,score:rund(t.s),gewicht:t.w}));
+ return aus;
+}
+
+/* Edwards-TRIMP aus Minuten je Pulszone (50 bis 100 % HFmax). */
+function trimp(zonen){
+ if(!Array.isArray(zonen)||zonen.length!==5)return null;
+ const z=Array.from(zonen,v=>typeof v==='number'&&v>=0&&v<=600?v:null);
+ if(z.some(v=>v===null))return null;
+ return z.reduce((s,m,i)=>s+m*(i+1),0);
+}
+
+/* Belastung: eigener Verlauf, kein Verletzungsrisiko.
+   eingabe: {last:[Tageslast], quelle:'srpe'|'trimp'|'kcal'}  (28 Tage oder mehr) */
+function belastung(e){
+ const aus={name:'Belastung',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ if(!['kcal','srpe','trimp'].includes(e.quelle)){aus.fehlt.push('Messart fehlt');return aus}
+ const l=Array.from(e.last||[]).map(v=>zahl(e.quelle==='kcal'?'kcal':'load',v));
+ const n=l.length;
+ if(n===0||l[n-1]===null){aus.fehlt.push('Für heute keine Belastung erfasst');return aus}
+ const woche=l.slice(-7),basis=l.slice(Math.max(0,n-28));
+ const wochenTage=woche.filter(v=>v!==null).length,basisTage=basis.filter(v=>v!==null).length;
+ const akut=werte(woche).reduce((s,v)=>s+v,0);
+ const chronisch=basisTage>=14?werte(basis).reduce((s,v)=>s+v,0)/basisTage*7:null;
+ aus.heute=l[n-1];aus.wochenTage=wochenTage;aus.basisTage=basisTage;
+ if(wochenTage!==7){aus.fehlt.push('Woche unvollständig · '+wochenTage+' von 7 Tagen');aus.hinweis='Vergleich im Aufbau';return aus}
+ aus.woche=akut;
+ if(chronisch===null||!chronisch){aus.fehlt.push('Für den Vergleich mindestens 14 Tage aus 4 Wochen');aus.hinweis='Vergleich im Aufbau';return aus}
+ const verh=akut/chronisch;
+ aus.verhaeltnis=Math.round(verh*100)/100;
+ // Ringfüllung: Woche gegen deine gewohnte Woche, 100 % = gewohnt, voll bei 150 %.
+ aus.score=rund(klemm(verh/1.5*100,0,100));
+ aus.lage=verh<0.8?'unter':verh>1.3?'ueber':'gewohnt';
+ aus.grundlage.push('Diese Woche '+rund(akut)+' gegen deine gewohnte Woche '+rund(chronisch)+' ('+basisTage+' Tage Grundlage)');
+ if(aus.lage==='ueber')aus.faktoren.push({k:'woche',t:'Deutlich mehr als in deinen letzten vier Wochen',r:-1});
+ if(aus.lage==='unter')aus.faktoren.push({k:'woche',t:'Weniger als gewohnt',r:0});
+ if(wochenTage===7){
+  const s=sd(woche),m=mittel(woche);
+  if(s){aus.monotonie=Math.round(m/s*100)/100;aus.strain=rund(akut*aus.monotonie)}
+  if(aus.monotonie>2)aus.faktoren.push({k:'monotonie',t:'Sehr gleichförmige Woche, plane leichte und schwere Tage',r:-1});
+ }
+ aus.sicherheit=e.quelle==='kcal'?'niedrig':basisTage>=21?'hoch':'mittel';
+ aus.grundlage.push(e.quelle==='trimp'?'Puls in Zonen (TRIMP)':e.quelle==='srpe'?'Minuten × deine Anstrengung':'Aktivkalorien, nur grob');
+ return aus;
+}
+
+/* Schlafmitte in Minuten nach 18 Uhr aus Beginn und Ende (ms). */
+function schlafmitte(beginn,ende){
+ if(!Number.isFinite(beginn)||!Number.isFinite(ende)||ende<=beginn)return null;
+ const m=new Date((beginn+ende)/2);
+ if(!Number.isFinite(m.getTime()))return null;
+ const min=m.getHours()*60+m.getMinutes();
+ return (min-18*60+1440)%1440;
+}
+
+const HZK={version:'1',erholung,schlaf,belastung,trimp,hrvLage,abweichung,schlafmitte,median,streuung};
+if(typeof module==='object'&&module.exports)module.exports=HZK;else root.HZK=HZK;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* =====================================================================
    Beta 0.99.33 · Startseite nach dringend und wichtig
    Albert, 14.11.2026: „Die erste Seite ist vor allem für die Abteilungsleitung zu voll. Für jede Rolle prüfen, was dort dringend
    und wichtig ist, der Rest weg oder nach unten. Die Abteilungsleitung braucht keine neuen Scouting-Berichte und Scores, das gehört
