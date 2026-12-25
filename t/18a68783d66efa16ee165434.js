@@ -77,6 +77,54 @@
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
     },'Auswahl übernehmen');
   }
+  // Alte iOS-Hüllen öffnen selbst bei reiner Bildauswahl das Kameramenü.
+  // Nur im nativen Run Club abfangen. Kein automatischer Zugriff auf die Zwischenablage.
+  let kameraSicher=false;
+  try {
+    const cap=window.Capacitor;
+    if(cap?.getPlatform?.()==='ios' && cap.isNativePlatform?.()!==false){
+      Promise.resolve(cap.Plugins?.App?.getInfo?.()).then(info=>{
+        kameraSicher=Number(info?.build)>=357;
+      }).catch(()=>{});
+    }
+  } catch {}
+  function schutzFoto(e){
+    const feld=e.target;
+    if(kameraSicher||!nurGalerie()||feld?.type!=='file'||!feld.closest('.p696,.p696-sheet,.p696-laufpost')||
+        !/image\/|\.(jpg|jpeg|png|webp|heic)/i.test(feld.accept))return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(document.querySelector('dialog.p696-einfuegen[open]'))return;
+    const ursprung=feld.closest('dialog'),konto=me();
+    const box=document.createElement('dialog');
+    box.className='p696-einfuegen';
+    box.setAttribute('aria-label','Foto einfügen');
+    box.innerHTML='<h2>Foto einfügen</h2><p>Öffne dein Bild in Fotos. Tippe auf Teilen und dann auf „Foto kopieren“.</p><p>Komm zurück und halte das Feld gedrückt. Wähle „Einfügen“.</p><div role="textbox" aria-label="Foto hier einfügen" contenteditable="true" spellcheck="false"></div><p role="status"></p><button type="button">Abbrechen</button>';
+    const ziel=box.querySelector('[contenteditable]'),status=box.querySelector('[role=status]');
+    box.querySelector('button').onclick=()=>box.close();
+    box.onclose=()=>box.remove();
+    ziel.onbeforeinput=ev=>ev.preventDefault();
+    ziel.ondrop=ev=>ev.preventDefault();
+    ziel.onpaste=ev=>{
+      ev.preventDefault();
+      if(!feld.isConnected||konto!==me()||(ursprung&&!ursprung.open)){box.close();return;}
+      const bild=Array.from(ev.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));
+      if(!bild){status.textContent='Kein Bild gefunden. Kopiere das Foto erneut.';return;}
+      try{
+        const transfer=new DataTransfer();
+        transfer.items.add(bild);
+        feld.files=transfer.files;
+        if(!feld.files.length)throw Error();
+      }catch{status.textContent='Bitte öffne den Run Club in Safari und wähle dort das Bild.';return;}
+      box.close();
+      feld.dispatchEvent(new Event('input',{bubbles:true}));
+      feld.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    document.body.append(box);
+    box.showModal();
+  }
+  if(typeof document!=='undefined') document.addEventListener?.('click',schutzFoto,true);
+
   const nurGalerie=()=>typeof P696Spiel!=='undefined'&&!!P696Spiel.nurGalerie?.();
   // Laufband ohne Bluetooth: Handeintrag mit Foto vom Display, zählt erst nach Bestätigung durch die Leitung.
   function handlauf(){

@@ -346,7 +346,7 @@
     const {au,pk,da}=f,n=Number(au.geschafft)||0;
     return '<div class="p696sp-k p696sp-fotohinweis" data-foto-hinweis>'+ikon('kamera')+'<div><p class="p696sp-lbl">Foto-Aufgabe</p><b>'+esc(au.aufgabe?.titel||'Dein Pack wartet')+'</b><span class="p696sp-leise">'+
       (pk?'Dein Foto ist drin, dein Pack wartet.':n?(n===1?'Ein Foto ist':n+' Fotos sind')+' schon im Verlauf.':'Bis Sonntag, 23:59 Uhr.')+'</span>'+(pk?ablaufHtml(pk,s.spiel):'')+'</div>'+
-      (pk?fotoPackKnopf(pk):'<button type="button" class="p696sp-knopf'+(da?'':' an')+'" data-go="tab/puls">'+(da?'Fotos ansehen':'Mitmachen')+'</button>')+'</div>';
+      (pk?fotoPackKnopf(pk):'<button type="button" class="p696sp-knopf'+(da?'':' an')+'" '+(da?'data-go="tab/puls"':'data-spiel="aufgabe"')+'>'+(da?'Fotos ansehen':'Mitmachen')+'</button>')+'</div>';
   }
   // 30 Vor dem Start: Countdown, heutiges Vorfreude-Pack, Hinweis zur Foto-Aufgabe, Gesammeltes, Startpack. Goldliste und Angemeldete stehen in der Tabelle.
   function vorStartHtml(d,s){
@@ -423,8 +423,12 @@
     const ort=document.createElement('div');ort.innerHTML=seite(tab,d,extraJetzt);const neu=ort.firstElementChild;if(!neu)return;
     const auf=neu.querySelectorAll('details');alt.querySelectorAll('details').forEach((x,i)=>{if(auf[i])auf[i].open=x.open;});
     // Verglichen wird ohne die Bilder (fotosHolen trägt sie selbst nach) und ohne „Gerade unterwegs“ (hält sich selbst aktuell)
-    const kern=el=>{const c=el.cloneNode(true);c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith(x.dataset.sf||''));c.querySelectorAll('[data-unterwegs]').forEach(x=>x.remove());return c.outerHTML;};
-    if(kern(alt)===kern(neu))return;
+    const kern=el=>{const c=el.cloneNode(true);c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith(x.dataset.sf||''));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
+      c.querySelectorAll('.p696sp-ich').forEach(x=>x.replaceChildren());
+      c.querySelectorAll('.bonus [data-spiel="foto"]').forEach(x=>{
+        x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-label');x.textContent='Foto';
+      });return c.outerHTML;};
+    if(kern(alt)===kern(neu)){if(tab==='puls'&&s.spiel?.vor_start&&alt.querySelector('.p696sp-vorfoto:not(:has(img))'))vorFotos(dlg,d,s,o.msg);return;}
     alt.querySelectorAll('input[name]').forEach(x=>{const y=x.value&&neu.querySelector('input[name="'+CSS.escape(x.name)+'"]');if(y)y.value=x.value;});
     const laeufer=alt.querySelector('[data-unterwegs]');if(laeufer)neu.querySelector('[data-unterwegs]')?.replaceWith(laeufer);
     const f=alt.contains(document.activeElement)?document.activeElement:null,merk=f&&(f.name?'[name="'+CSS.escape(f.name)+'"]':Object.entries(f.dataset).filter(([k])=>['spiel','go','eintrag','ref','id','pack'].includes(k)).map(([k,v])=>'[data-'+k+'="'+CSS.escape(v)+'"]').join(''));

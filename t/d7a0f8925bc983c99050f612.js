@@ -259,7 +259,7 @@ const P696Spiel = (() => {
   // Überall nur die Galerie, nie die Kamera (Lukas, 24.12.2026): Die Store-App hat dafür noch keine Erlaubnis und stürzt ab, bis ein Store-Build mit NSCameraUsageDescription
   // draußen ist. Kein capture, kein „Foto aufnehmen“ in unseren Texten. Das Auswahlmenü des iPhones selbst bietet die Kamera trotzdem an, darum dort der Hinweis.
   const nurGalerie=()=>{try{const c=window.Capacitor;return !!c&&(c.isNativePlatform?.()??true)&&c.getPlatform?.()==='ios';}catch(e){return false;}};
-  const GALERIE_IPHONE='Tippe auf „Fotomediathek“. „Foto aufnehmen“ geht in der iPhone-App noch nicht und beendet sie.';
+  const GALERIE_IPHONE='Auf älteren iPhones das Bild aus der Fotomediathek kopieren und hier einfügen.';
   const galerieHinweis=()=>nurGalerie()?'<p class="p696sp-hinweis" data-nurgalerie>'+GALERIE_IPHONE+'</p>':'';
   // Ein Datumsformat für alle: je Zeile neu angelegt kostete es im langen Verlauf eine Zehntelsekunde
   const TAG_BERLIN=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}),WOCHENTAG=new Intl.DateTimeFormat('de-DE',{weekday:'long'});

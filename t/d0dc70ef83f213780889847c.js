@@ -504,7 +504,8 @@
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
   function spielVerlaufHtml(d,s){
-    const f=s.filter||'alle',alle=s.spielverlauf?.eintraege||[];
+    const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=s.spielverlauf?.eintraege||[];
+    const alle=vor?liste.filter(x=>x.typ==='bonus'&&x.quelle==='aufgabe'&&x.foto&&!x.gestrichen):liste;
     // „Meine“ filtert auf dem Gerät. Eigene Einträge in Prüfung sind immer dabei, auch wenn der Verlauf so weit nicht zurückreicht.
     const v=f!=='meine'?alle:[...alle.filter(x=>x.meins),...meineOffenen(s).filter(e=>!alle.some(x=>x.einheit===e.id)).map(e=>({...e,typ:'einheit',einheit:e.id,id:'e:'+e.id}))].sort((a,b)=>new Date(b.am)-new Date(a.am));
     const daumen=x=>evDaumen(s,x);
@@ -540,7 +541,7 @@
       if(x.typ==='pause')return '<li class="p696sp-k p696sp-ev klein"><b>'+esc(x.name)+'</b> pausiert seit '+esc(tagName(x.ab))+(x.bis&&x.bis<String(d.ende).slice(0,10)?', wieder fit ab '+esc(tagName(new Date(new Date(x.bis+'T12:00:00').getTime()+864e5).toISOString().slice(0,10))):'')+'</li>';
       return '<li class="p696sp-k p696sp-ev klein">'+kopfz('Spielleitung',x)+'<p class="p696sp-evtext">'+esc(x.text)+(x.name?' · '+esc(x.name):'')+'</p>'+(x.grund?'<p class="p696sp-grund">'+esc(x.grund)+'</p>':'')+'</li>';
     };
-    // Vor dem Start: die Foto-Aufgabe, darunter alles, was schon da ist. Filter und Beiträge kommen mit den ersten Läufen.
+    // Vor dem Start nur aktuelle Aufgabenfotos, keine internen Eingriffe. Filter und Beiträge kommen mit den ersten Läufen.
     if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Verlauf',ichKnopf)+fotoAufgabeVor(s)+
       (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':'<div class="p696sp-k"><p>'+(fotoVor(s)?.au.aufgabe?'Noch ist kein Foto da. Mach den Anfang.':'Hier steht noch nichts. Mit dem Start der Runde geht es los.')+'</p></div>')+'</div>';
     return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Verlauf',ichKnopf)+
@@ -888,6 +889,40 @@
   }
   // Alte Einbindung in die Hülle der Laufchallenge: in Spielrunden nicht mehr benutzt (ui.js nimmt seite und reiter).
   function html(){return '';}
+  function vorFotos(dlg,d,s,msg){
+    dlg.__vorBilder?.disconnect();
+    if(!s.spiel?.vor_start||typeof IntersectionObserver==='undefined')return;
+    const uid=P696Tracker.owner(),wartend=[];
+    let aktiv=0;
+    const aktuell=b=>dlg.open&&dlg.contains(b)&&uid===P696Tracker.owner()&&dlg.__vorBilder===io;
+    async function laden(b){
+      if(!aktuell(b)||navigator.onLine===false||document.hidden)return;
+      const ref=b.dataset.ref;
+      const r=await api2(d,'foto',{ref});
+      if(!aktuell(b)||b.dataset.ref!==ref||!/^data:image\/jpeg;base64,/.test(r?.foto))return;
+      const img=new Image();img.alt='Foto von '+b.dataset.titel;img.src=r.foto;
+      b.replaceChildren(img);
+      if(!s.spielleitung&&!ref.endsWith(uid)&&('hochladen' in (s.meinFoto||{}))){
+        const melden=document.createElement('button');melden.type='button';melden.dataset.vormelden='';melden.className='p696sp-textknopf';melden.textContent='Foto melden';
+        melden.onclick=()=>{if(aktuell(b))fotoMelden(dlg,d,{ref,name:b.dataset.titel,bild:r.foto},msg);};
+        b.parentElement.append(melden);
+      }
+    }
+    function weiter(){
+      while(aktiv<2&&wartend.length){
+        aktiv++;laden(wartend.shift()).catch(()=>{}).finally(()=>{aktiv--;weiter();});
+      }
+    }
+    const io=dlg.__vorBilder=new IntersectionObserver(entries=>{
+      for(const e of entries)if(e.isIntersecting&&aktuell(e.target)){io.unobserve(e.target);wartend.push(e.target);}
+      weiter();
+    },{rootMargin:'120px'});
+    dlg.querySelectorAll('[data-spiel-verlauf] .bonus [data-spiel="foto"]').forEach(b=>{
+      if(b.querySelector('img'))return;
+      b.classList.add('p696sp-vorfoto');b.setAttribute('aria-label','Foto öffnen');
+      const li=b.closest('li');li.querySelector('.p696sp-evtext').after(b);io.observe(b);
+    });
+  }
   function bind(dlg,d,refresh,msg,zeichnen){
     // Doppeltipp: Der zweite Tipp nach dem Schließen eines Blatts trifft sonst die Leiste darunter (Blätter stehen unten am Rand)
     if(!dlg.__zuSchutz){dlg.__zuSchutz=true;
@@ -897,6 +932,16 @@
         if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
       },true);}
     const s=states.get(d);if(!s)return;
+    const profil=dlg.querySelector('.p696sp-ich');
+    if(profil&&typeof SVU!=='undefined'&&SVU?.id===P696Tracker.owner()&&!SVU.jugend_spieler&&!window.__svbcOut){
+      const bild=document.querySelector('[data-me-ini] img');
+      const platz=document.createElement('span');
+      platz.dataset.meIni='';
+      if(bild?.src.startsWith('data:image/jpeg;base64,'))platz.append(bild.cloneNode());
+      else platz.append(...profil.childNodes);
+      profil.replaceChildren(platz);
+    }
+    vorFotos(dlg,d,s,msg);
     probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
     if(panel&&!panel.querySelector('.rc-run-hand')&&s.spiel?.laufkarten_an&&Array.isArray(s.spiel.hand)){
