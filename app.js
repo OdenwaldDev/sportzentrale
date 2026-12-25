@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.781', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.782', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.782',v:'0.99.782',datum:'2026-12-25',titel:'696 Run Club',kurz:'Weniger Wartezeit vor dem Start.',punkte:[{r:'team',t:'Die Wochenwertung lädt erst ab dem Start. Falls die Runde nicht erscheint, kannst du sie direkt erneut laden.'}]},
   {id:'0.99.781',v:'0.99.781',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spielstand erneut laden.',punkte:[{r:'team',t:'Bei einer kurzen Unterbrechung lädt der Run Club den Spielstand automatisch nach. Du kannst es auch direkt selbst erneut versuchen.'}]},
   {id:'0.99.780',v:'0.99.780',datum:'2026-12-25',titel:'696 Run Club',kurz:'Kader im privaten Testpack.',punkte:[{r:'team',t:'Die private Packvorschau der Spielleitung nutzt Namen und Rückennummern aus dem Kader der Ersten.'}]},
   {id:'0.99.779',v:'0.99.779',datum:'2026-12-25',titel:'696 Run Club',kurz:'Dein Bild im Run Club.',punkte:[{r:'team',t:'Dein Rundenfoto bleibt oben rechts im Profilkreis. Beim Öffnen der Packs bleibt die Sicht frei.'}]},
@@ -75421,11 +75422,13 @@ const P696Spiel = (() => {
       lade(true,()=>api2(d,'start')),pulsP,lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'squad'))]);
     if(!s){states.delete(d);return;}
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
-    const mit=s.teilnahme||s.spielleitung,
+    // Nur ein bestätigter Vorstart darf die noch unsichtbaren Wochenansichten auslassen.
+    // Bei einem fehlgeschlagenen Startabruf bleiben alle Daten für die Wiederherstellung verfügbar.
+    const mit=s.teilnahme||s.spielleitung,wertung=mit&&spiel?.vor_start!==true,
       wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
-      [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(mit,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
-        lade(s.teilnahme,()=>api2(d,'abschluss')),lade(mit,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
-        lade(mit&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
+      [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(wertung,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
+        lade(wertung&&s.teilnahme,()=>api2(d,'abschluss')),lade(wertung,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
+        lade(wertung&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
     const endstand=EX&&mit&&(spiel?.vorbei||Date.now()>Date.parse(d.ende))?await api2(d,'endstand').catch(()=>null):null;
     states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
   }
@@ -77230,7 +77233,7 @@ const P696Spiel = (() => {
   let extraJetzt=null;
   function seite(tab,d,extra){
     const s=states.get(d);extraJetzt=extra||null;
-    if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht. Versuch es gleich noch einmal.</p></div></div>';
+    if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht.</p><button type="button" class="p696-btn primary" data-runde-neu>Erneut laden</button></div></div>';
     if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
     if(s.anmeldung)return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
@@ -77289,7 +77292,17 @@ const P696Spiel = (() => {
         const r=letzterTipp;
         if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
       },true);}
-    const s=states.get(d);if(!s)return;
+    const s=states.get(d);
+    if(!s){
+      const neu=dlg.querySelector('[data-runde-neu]'),konto=P696Tracker.owner();
+      if(neu)neu.onclick=async()=>{
+        if(neu.disabled||!neu.isConnected||!dlg.open||!konto||konto!==P696Tracker.owner())return;
+        neu.disabled=true;neu.textContent='Wird geladen …';
+        try{await refresh(d.id);}catch{if(neu.isConnected&&konto===P696Tracker.owner())msg('Verbindung prüfen und erneut versuchen.');}
+        finally{neu.disabled=false;neu.textContent='Erneut laden';}
+      };
+      return;
+    }
     const profil=dlg.querySelector('.p696sp-ich');
     const konto=P696Tracker.owner();
     if(profil&&konto&&FOTO.wem===konto+'/'+d.id){

@@ -324,11 +324,13 @@ const P696Spiel = (() => {
       lade(true,()=>api2(d,'start')),pulsP,lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'squad'))]);
     if(!s){states.delete(d);return;}
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
-    const mit=s.teilnahme||s.spielleitung,
+    // Nur ein bestätigter Vorstart darf die noch unsichtbaren Wochenansichten auslassen.
+    // Bei einem fehlgeschlagenen Startabruf bleiben alle Daten für die Wiederherstellung verfügbar.
+    const mit=s.teilnahme||s.spielleitung,wertung=mit&&spiel?.vor_start!==true,
       wsicht=w0.wsicht==='gesamt'?'gesamt':'woche',
-      [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(mit,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
-        lade(s.teilnahme,()=>api2(d,'abschluss')),lade(mit,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
-        lade(mit&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
+      [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(wertung,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
+        lade(wertung&&s.teilnahme,()=>api2(d,'abschluss')),lade(wertung,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
+        lade(wertung&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
     const endstand=EX&&mit&&(spiel?.vorbei||Date.now()>Date.parse(d.ende))?await api2(d,'endstand').catch(()=>null):null;
     states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
   }

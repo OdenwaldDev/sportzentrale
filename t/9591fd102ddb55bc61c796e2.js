@@ -872,7 +872,7 @@
   let extraJetzt=null;
   function seite(tab,d,extra){
     const s=states.get(d);extraJetzt=extra||null;
-    if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht. Versuch es gleich noch einmal.</p></div></div>';
+    if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht.</p><button type="button" class="p696-btn primary" data-runde-neu>Erneut laden</button></div></div>';
     if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
     if(s.anmeldung)return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
@@ -931,7 +931,17 @@
         const r=letzterTipp;
         if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
       },true);}
-    const s=states.get(d);if(!s)return;
+    const s=states.get(d);
+    if(!s){
+      const neu=dlg.querySelector('[data-runde-neu]'),konto=P696Tracker.owner();
+      if(neu)neu.onclick=async()=>{
+        if(neu.disabled||!neu.isConnected||!dlg.open||!konto||konto!==P696Tracker.owner())return;
+        neu.disabled=true;neu.textContent='Wird geladen …';
+        try{await refresh(d.id);}catch{if(neu.isConnected&&konto===P696Tracker.owner())msg('Verbindung prüfen und erneut versuchen.');}
+        finally{neu.disabled=false;neu.textContent='Erneut laden';}
+      };
+      return;
+    }
     const profil=dlg.querySelector('.p696sp-ich');
     const konto=P696Tracker.owner();
     if(profil&&konto&&FOTO.wem===konto+'/'+d.id){
