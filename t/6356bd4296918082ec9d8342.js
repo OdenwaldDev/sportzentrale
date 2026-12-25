@@ -29,6 +29,13 @@
       throw e;
     }
   }
+  // Wait for the phone receipt before comparing the same session from Health.
+  // Never mark the backup as seen while a GPS upload is still pending.
+  function pendingGps(row,local){
+    const from=Date.parse(row.beginn),to=Date.parse(row.ende);
+    return !row.indoor&&to>from&&local.some(x=>x.phase==='queued'&&!x.abgelehnt&&x.data.quelle==='gps'&&
+      Date.parse(x.data.beginn)<to&&Date.parse(x.data.ende)>from);
+  }
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
     const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
@@ -41,12 +48,13 @@
       const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       const seen=new Set(cfg.seen||[]);
-      const queued=new Set((await E.list(uid)).filter(x=>x.c===c&&x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
+      const local=(await E.list(uid)).filter(x=>x.c===c);
+      const queued=new Set(local.filter(x=>x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
       let count=0;
       for(const row of data.runs||[]){
         if(!permitted())return count;
         const id=row.quelle+'/'+row.extern;
-        if(!row.extern||seen.has(id))continue;
+        if(!row.extern||seen.has(id)||pendingGps(row,local))continue;
         if(laufAbgleich(row,snapshot.meine)){seen.add(id);continue;}
         if(!queued.has(id)){await T.enqueue(c,row,uid);count++;}
         seen.add(id);

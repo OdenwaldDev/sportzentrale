@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.784', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.785', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.785',v:'0.99.785',datum:'2026-12-25',titel:'696 Run Club',kurz:'Mehr Sicherheit bei Funklöchern.',punkte:[{r:'team',t:'Bei einer vorübergehenden Störung versucht die App den Upload erneut. Der automatische Health-Import wartet bei einer zeitgleichen GPS-Aufzeichnung auf den Abgleich.'}]},
   {id:'0.99.784',v:'0.99.784',datum:'2026-12-25',titel:'B-Jugend',kurz:'Zugang direkt in der App.',punkte:[{r:'team',t:'Deine Daten eintragen, Eltern direkt am Gerät unterschreiben lassen und nach der Trainerfreigabe mit deiner E-Mail anmelden.'}]},
   {id:'0.99.783',v:'0.99.783',datum:'2026-12-25',titel:'696 Run Club',kurz:'Jugendzugang und Laufvergleich.',punkte:[{r:'team',t:'Die B-Jugend kann über den Gruppenlink beim Trainer anfragen. Nach Unterschrift und Freigabe durch die Eltern wartet ein eigenes Startpack.'},{r:'team',t:'Beim Import siehst du passende gewertete GPS-Läufe und Abweichungen. Deine HFmax bleibt für diesen Lauf im Speicher.'}]},
   {id:'0.99.782',v:'0.99.782',datum:'2026-12-25',titel:'696 Run Club',kurz:'Weniger Wartezeit vor dem Start.',punkte:[{r:'team',t:'Die Wochenwertung lädt erst ab dem Start. Falls die Runde nicht erscheint, kannst du sie direkt erneut laden.'}]},
@@ -73880,8 +73881,8 @@ const P696Tracker = (() => {
     if(!uid||uid!==owner()||uid!==session?.user?.id||!session.access_token)
       throw new Error('Das Konto hat gewechselt. Öffne die Laufchallenge erneut.');
     // Use the very session we checked, including when another tab signs in during this request.
-    const {data,error}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
-    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code});
+    const {data,error,status}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
+    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code,retry:status===0||status===408||status===429||status>=500});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
   }
@@ -73959,7 +73960,7 @@ const P696Tracker = (() => {
   }
   async function logout(uid){
     if(!uid)return;
-    session++;
+    session++;clearTimeout(retryTimer);
     for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
     const previous=run;
     if(previous?.owner!==uid)return;
@@ -74261,15 +74262,28 @@ const P696Tracker = (() => {
   // Kopien, die der Server nicht braucht (Spielrunden). Früher blieben sie als „conflict“ liegen, sie gehen noch einmal zum Server und fallen dann weg.
   const entfernt=new Map();
   const doppelt=row=>row.phase==='conflict'&&/bereits ein abweichender Lauf/.test(row.error||'');
-  async function sync() {
+  // The device can reconnect before the server. Keep one bounded, staggered retry per account.
+  let retryTimer;
+  function retryUpload(uid,epoch,attempt){
+    clearTimeout(retryTimer);
+    const delay=[8000,30000,120000][attempt];
+    if(!delay||navigator.onLine===false)return;
+    retryTimer=setTimeout(()=>{
+      if(uid===owner()&&epoch===session&&navigator.onLine!==false)
+        void sync(attempt+1).catch(()=>{});
+    },delay+Math.floor(Math.random()*2500));
+  }
+  async function sync(attempt=0) {
     if(syncWork){syncAgain=true;return syncWork;}
     const uid=owner();if(!uid)return;
+    const epoch=session;clearTimeout(retryTimer);
     syncWork=(async()=>{
       do{
+        let retry=false;
         syncAgain=false;
         const confirmed=new Map();
         for(const row of await E.list(uid)){
-          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid)continue;
+          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid||epoch!==session||attempt&&row.abgelehnt)continue;
           try{
             if(!confirmed.has(row.c)){
               const stand=await rpc('p696_stand',{c:row.c},uid);
@@ -74282,7 +74296,7 @@ const P696Tracker = (() => {
             if(!belongs(row,membership))continue;
             const receipt=await rpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid);
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
-              throw new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.');
+              throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
             await E.remove(row.key);
           }catch(e){
             const key=membershipKey(uid,row.c);
@@ -74292,10 +74306,13 @@ const P696Tracker = (() => {
               await E.remove(row.key);entfernt.set(row.id,e.code);
               window.dispatchEvent(new CustomEvent('p696entfernt',{detail:{owner:uid,c:row.c,id:row.id,grund:e.code}}));continue;
             }
+            if(epoch!==session)continue;
+            if(e.retry||e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message))retry=true;
             row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
           }
         }
-      }while(syncAgain&&owner()===uid);
+        if(retry&&!syncAgain&&epoch===session&&uid===owner())retryUpload(uid,epoch,attempt);
+      }while(syncAgain&&owner()===uid&&epoch===session);
     })().finally(()=>{syncWork=null;notify();});
     return syncWork;
   }
@@ -79408,6 +79425,13 @@ const P696 = (() => {
       throw e;
     }
   }
+  // Wait for the phone receipt before comparing the same session from Health.
+  // Never mark the backup as seen while a GPS upload is still pending.
+  function pendingGps(row,local){
+    const from=Date.parse(row.beginn),to=Date.parse(row.ende);
+    return !row.indoor&&to>from&&local.some(x=>x.phase==='queued'&&!x.abgelehnt&&x.data.quelle==='gps'&&
+      Date.parse(x.data.beginn)<to&&Date.parse(x.data.ende)>from);
+  }
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
     const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
@@ -79420,12 +79444,13 @@ const P696 = (() => {
       const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       const seen=new Set(cfg.seen||[]);
-      const queued=new Set((await E.list(uid)).filter(x=>x.c===c&&x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
+      const local=(await E.list(uid)).filter(x=>x.c===c);
+      const queued=new Set(local.filter(x=>x.data.extern).map(x=>x.data.quelle+'/'+x.data.extern));
       let count=0;
       for(const row of data.runs||[]){
         if(!permitted())return count;
         const id=row.quelle+'/'+row.extern;
-        if(!row.extern||seen.has(id))continue;
+        if(!row.extern||seen.has(id)||pendingGps(row,local))continue;
         if(laufAbgleich(row,snapshot.meine)){seen.add(id);continue;}
         if(!queued.has(id)){await T.enqueue(c,row,uid);count++;}
         seen.add(id);

@@ -220,8 +220,8 @@ const P696Tracker = (() => {
     if(!uid||uid!==owner()||uid!==session?.user?.id||!session.access_token)
       throw new Error('Das Konto hat gewechselt. Öffne die Laufchallenge erneut.');
     // Use the very session we checked, including when another tab signs in during this request.
-    const {data,error}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
-    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code});
+    const {data,error,status}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
+    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code,retry:status===0||status===408||status===429||status>=500});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
   }
@@ -299,7 +299,7 @@ const P696Tracker = (() => {
   }
   async function logout(uid){
     if(!uid)return;
-    session++;
+    session++;clearTimeout(retryTimer);
     for(const key of memberships.keys())if(key.startsWith(uid+'/'))memberships.delete(key);
     const previous=run;
     if(previous?.owner!==uid)return;
@@ -601,15 +601,28 @@ const P696Tracker = (() => {
   // Kopien, die der Server nicht braucht (Spielrunden). Früher blieben sie als „conflict“ liegen, sie gehen noch einmal zum Server und fallen dann weg.
   const entfernt=new Map();
   const doppelt=row=>row.phase==='conflict'&&/bereits ein abweichender Lauf/.test(row.error||'');
-  async function sync() {
+  // The device can reconnect before the server. Keep one bounded, staggered retry per account.
+  let retryTimer;
+  function retryUpload(uid,epoch,attempt){
+    clearTimeout(retryTimer);
+    const delay=[8000,30000,120000][attempt];
+    if(!delay||navigator.onLine===false)return;
+    retryTimer=setTimeout(()=>{
+      if(uid===owner()&&epoch===session&&navigator.onLine!==false)
+        void sync(attempt+1).catch(()=>{});
+    },delay+Math.floor(Math.random()*2500));
+  }
+  async function sync(attempt=0) {
     if(syncWork){syncAgain=true;return syncWork;}
     const uid=owner();if(!uid)return;
+    const epoch=session;clearTimeout(retryTimer);
     syncWork=(async()=>{
       do{
+        let retry=false;
         syncAgain=false;
         const confirmed=new Map();
         for(const row of await E.list(uid)){
-          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid)continue;
+          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid||epoch!==session||attempt&&row.abgelehnt)continue;
           try{
             if(!confirmed.has(row.c)){
               const stand=await rpc('p696_stand',{c:row.c},uid);
@@ -622,7 +635,7 @@ const P696Tracker = (() => {
             if(!belongs(row,membership))continue;
             const receipt=await rpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid);
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
-              throw new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.');
+              throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
             await E.remove(row.key);
           }catch(e){
             const key=membershipKey(uid,row.c);
@@ -632,10 +645,13 @@ const P696Tracker = (() => {
               await E.remove(row.key);entfernt.set(row.id,e.code);
               window.dispatchEvent(new CustomEvent('p696entfernt',{detail:{owner:uid,c:row.c,id:row.id,grund:e.code}}));continue;
             }
+            if(epoch!==session)continue;
+            if(e.retry||e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message))retry=true;
             row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
           }
         }
-      }while(syncAgain&&owner()===uid);
+        if(retry&&!syncAgain&&epoch===session&&uid===owner())retryUpload(uid,epoch,attempt);
+      }while(syncAgain&&owner()===uid&&epoch===session);
     })().finally(()=>{syncWork=null;notify();});
     return syncWork;
   }
