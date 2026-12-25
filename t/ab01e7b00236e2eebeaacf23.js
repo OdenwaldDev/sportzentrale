@@ -370,8 +370,39 @@
       (pk?fotoPackKnopf(pk):'<button type="button" class="p696sp-knopf'+(da?'':' an')+'" '+(da?'data-go="tab/puls"':'data-spiel="aufgabe"')+'>'+(da?'Fotos ansehen':'Mitmachen')+'</button>')+'</div>';
   }
   // 30 Vor dem Start: Countdown, heutiges Vorfreude-Pack, Hinweis zur Foto-Aufgabe, Gesammeltes, Startpack. Goldliste und Angemeldete stehen in der Tabelle.
-  function probePack(){
-    return '<div class="p696sp-vorpack p696sp-winter"><p class="p696sp-lbl">Testpack · ohne Wertung</p>'+packSvg('bronze',true,'vorfreude')+'<div data-privat696></div></div>';
+  // Der Teststand bleibt pro Konto und Runde lokal. Keine Mitgliedschaft simulieren.
+  const ghostKey=d=>'rc696-ghost-v1:'+P696Tracker.owner()+':'+d.id;
+  function ghostStand(d,s){
+    if(!spielerBlick(d,s))return;
+    const sp=s.spiel,tag=heute(),start=berlinTag(d.start),vor=Date.now()<Date.parse(d.start);
+    let buch={};
+    try{const x=JSON.parse(localStorage.getItem(ghostKey(d)));if(x&&typeof x==='object'&&!Array.isArray(x))buch=x}catch{}
+    const packs=[];
+    const anbieten=(quelle,stufe)=>{
+      const id='ghost-'+quelle+'-'+tag;
+      if(!buch[id])packs.push({id,tag,quelle,stufe});
+    };
+    if(!sp.vorbei){
+      if(vor&&/-12-2[56]$/.test(tag))anbieten('geschenk','silber');
+      anbieten(vor?'vorfreude':'tag','bronze');
+    }
+    const ids=Object.keys(buch).filter(k=>/^ghost-(vorfreude|geschenk|tag)-[0-9-]+$/.test(k));
+    const sum=keys=>keys.reduce((n,k)=>n+(buch[k]===20?20:5),0);
+    const n=ids.filter(k=>k.startsWith('ghost-vorfreude-')).length;
+    Object.assign(sp,{offen:!vor&&!sp.vorbei,heute:tag,start_tag:start,packs_offen:packs,gold:sum(ids),gold_heute:sum(ids.filter(k=>k.endsWith(tag))),
+      vorfreude:{gesammelt:n+(packs.some(k=>k.quelle==='vorfreude')?1:0),gesamt:n+tageBis(tag,start),morgen:tageBis(tag,start)>1,gold:sum(ids),sonderkarten:0}});
+  }
+  function ghostOeffnen(dlg,d,s,pk,refresh,msg,zeichnen){
+    const uid=P696Tracker.owner();
+    if(!spielerBlick(d,s)||!pk?.id.startsWith('ghost-'))return;
+    packOeffnen(dlg,d,pk,()=>{if(uid===P696Tracker.owner()&&dlg.open){ghostStand(d,s);if(zeichnen)zeichnen();else refresh()}},msg,null,()=>{
+      if(uid!==P696Tracker.owner()||!spielerBlick(d,s)||pk.tag!==heute()||states.get(d)!==s)throw Error('Bitte neu öffnen.');
+      const key=ghostKey(d),buch=JSON.parse(localStorage.getItem(key)||'{}');
+      if(buch[pk.id])throw Error('Pack bereits geöffnet.');
+      const gold=pk.stufe==='silber'?20:5;
+      buch[pk.id]=gold;localStorage.setItem(key,JSON.stringify(buch));ghostStand(d,s);
+      return {gold,gold_jetzt:s.spiel.gold,karten:[]};
+    });
   }
   function vorStartHtml(d,s){
     const sp=s.spiel,v=sp.vorfreude||{},offen=zuerst((sp.packs_offen||[]).filter(p=>p.quelle==='vorfreude')),n=Number(v.gesammelt)||0,ges=Number(v.gesamt)||n;
@@ -379,14 +410,13 @@
     const t=sp.tage_bis_start;
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start data-vorstart data-frisch="team">'+kopf('696 Run Club · '+esc(heuteLang),t===1?'Morgen geht es los':t===0?'Heute geht es los':Number.isInteger(t)&&t>1?'Noch '+esc(t)+' Tage':'Vor dem Start',ichKnopf)+
       ablaufBand(sp)+gestrichenHtml(d,s)+rangEinstieg(sp)+leitHinweis(s)+weihnachtHtml(sp)+
-      (spielerBlick(d,s)?probePack():offen.length?'<div class="p696sp-vorpack p696sp-winter"><p class="p696sp-lbl">Vorfreude-Pack · '+Math.max(1,n-offen.length+1)+' von '+esc(ges)+'</p>'+packSvg('bronze',true,'vorfreude')+
+      (offen.length?'<div class="p696sp-vorpack p696sp-winter"><p class="p696sp-lbl">Vorfreude-Pack · '+Math.max(1,n-offen.length+1)+' von '+esc(ges)+'</p>'+packSvg('bronze',true,'vorfreude')+
         '<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(offen[0].id)+'">'+(offen.length>1?offen.length+' Packs öffnen':offen[0].tag&&offen[0].tag<sp.heute?'Pack von gestern öffnen':'Heutiges Pack öffnen')+'</button>'+
         ablaufHtml(offen[0],sp)+'<p class="p696sp-leise">Jeden Tag eins, wenn du reinschaust. Ohne Spielerkarten, ohne Schatz.</p></div>':
         '<div class="p696sp-k p696sp-zeile p696sp-winter">'+minipack('bronze',false,'vorfreude')+'<b>'+(v.morgen?'Das nächste Vorfreude-Pack kommt morgen.':'Alle Vorfreude-Packs sind offen.')+'</b></div>')+fotoFehlt(s)+fotoHinweisVor(s)+
-      (spielerBlick(d,s)?'</div>':
       '<div class="p696sp-zwei"><div class="p696sp-k"><p class="p696sp-lbl">Schon gesammelt</p><span class="p696sp-zahlzeile">'+MUENZE+'<b class="p696sp-heim">'+goldTxt(v.gold)+'</b></span></div>'+
       '<div class="p696sp-k"><p class="p696sp-lbl">Sonderkarten</p><b class="p696sp-heim">'+esc(v.sonderkarten||0)+'</b><span class="p696sp-leise klein">Noch nicht spielbar</span></div></div>'+
-      '<div class="p696sp-k p696sp-zeile"><svg class="p696sp-mp blau" aria-hidden="true" viewBox="0 0 24 34"><path fill="#2F8BEF" d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/></svg><div><b>Am '+esc(tagPunkt(sp.start_tag||d.start))+': dein Startpack</b><span class="p696sp-leise">Gold und vier Spielerkarten für dein erstes Squad. Weitere ziehst du später aus Packs.</span></div></div></div>');
+      '<div class="p696sp-k p696sp-zeile"><svg class="p696sp-mp blau" aria-hidden="true" viewBox="0 0 24 34"><path fill="#2F8BEF" d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/></svg><div><b>Am '+esc(tagPunkt(sp.start_tag||d.start))+': dein Startpack</b><span class="p696sp-leise">Gold und vier Spielerkarten für dein erstes Squad. Weitere ziehst du später aus Packs.</span></div></div></div>';
   }
   // Goldliste und Angemeldete vor dem Start (Lukas, 24.12.2026). Namen, Gold und Platz sind durch den Pflicht-Haken der Anmeldung gedeckt.
   function vorstartListen(s){
@@ -526,7 +556,7 @@
     const slots=Array.from({length:max},(_,i)=>pw[i]?minipack(pw[i].stufe):minipack('',true)).join('');
     const liegt=zuerst(sp.packs_offen||[]),geschenk=liegt.find(p=>p.quelle==='geschenk'),tages=liegt.filter(p=>p.quelle==='tag'),startpack=liegt.find(p=>p.quelle==='start'),
       sonntag=liegt.filter(p=>p.quelle==='sonntag'),offen=liegt.filter(p=>p!==geschenk&&p!==startpack&&p.quelle!=='sonntag'&&p.quelle!=='tag');
-    const haupt=spielerBlick(d,s)?probePack():laufZurueck(d)||(sp.vorbei?'<button type="button" class="p696sp-gross-knopf" data-go="tab/tabelle">Vorläufige Tabelle ansehen</button>':fitAbMorgen(sp,d)?'<div class="p696sp-k p696sp-pause" data-fit-morgen><b>Ab morgen bist du wieder dabei.</b><span class="p696sp-leise">Heute pausierst du noch.</span></div>':sp.pause?'<div class="p696sp-k p696sp-pause"><b>Du pausierst.</b><span class="p696sp-leise">Eintragen und Packs öffnen gehen wieder am Tag nach deiner Fitmeldung.</span></div><button type="button" class="p696sp-gross-knopf" data-spiel="krank">Ich bin wieder fit</button>':
+    const haupt=laufZurueck(d)||(sp.vorbei?'<button type="button" class="p696sp-gross-knopf" data-go="tab/tabelle">Vorläufige Tabelle ansehen</button>':fitAbMorgen(sp,d)?'<div class="p696sp-k p696sp-pause" data-fit-morgen><b>Ab morgen bist du wieder dabei.</b><span class="p696sp-leise">Heute pausierst du noch.</span></div>':sp.pause?'<div class="p696sp-k p696sp-pause"><b>Du pausierst.</b><span class="p696sp-leise">Eintragen und Packs öffnen gehen wieder am Tag nach deiner Fitmeldung.</span></div><button type="button" class="p696sp-gross-knopf" data-spiel="krank">Ich bin wieder fit</button>':
       sp.offen?'<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>':
       '<div class="p696sp-k"><b>Eintragen ist gerade geschlossen.</b><span class="p696sp-leise">Den aktuellen Stand findest du in der Tabelle.</span></div>');
     const packKarte=(pk,titel,text,extra)=>'<div class="p696sp-k p696sp-zeile p696sp-packkarte'+(lookVon(lookArt(pk))?' '+lookVon(lookArt(pk))[0]:'')+'" '+extra+'>'+minipack(pk.stufe||'bronze',false,lookArt(pk))+'<div><b>'+titel+'</b><span class="p696sp-leise">'+text+'</span>'+ablaufHtml(pk,sp)+'</div>'+

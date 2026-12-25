@@ -880,7 +880,7 @@
     if(spielerBlick(d,s)&&tab!=='admin'){
       if(tab==='tabelle'&&!Array.isArray(s.tabelle?.zeilen)||tab==='puls'&&!Array.isArray(s.spielverlauf?.eintraege))
         return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club',tab==='puls'?'Verlauf':'Tabelle')+'<button type="button" class="p696-btn" data-runde-neu>Erneut laden</button></div>';
-      if(tab==='karten')return '<div class="p696sp p696sp-seite">'+kopf('','Karten',ichKnopf)+probePack()+'</div>';
+      if(tab==='karten')return kartenHtml(d,s);
     }else if(s.anmeldung&&tab!=='admin')return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
     if(tab==='puls')return Array.isArray(s.spielverlauf?.eintraege)?spielVerlaufHtml(d,s):verlaufHtml(d,s);
@@ -966,8 +966,10 @@
       profil.replaceChildren(rahmen);
     }
     if(spielerBlick(d,s)){
+      const heading=dlg.querySelector('[data-spiel-start] .p696sp-seitenkopf');
+      if(heading)heading.insertAdjacentHTML('afterend','<small class="p696sp-leise" data-ghost>Ghost · nur auf diesem Gerät · ohne Wertung</small>');
       for(const b of dlg.querySelectorAll('[data-spiel]')){
-        if(!['tabtab','filter','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
+        if(!['eintragen','oeffnen','tabtab','filter','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
       }
     }
     vorFotos(dlg,d,s,msg);
@@ -1001,12 +1003,17 @@
     }
     // Gerade unterwegs (Live-Läufer und Anfeuern) aus der Vereins-App, nur sichtbar, wenn jemand läuft
     const unterwegs=dlg.querySelector('[data-unterwegs]');
-    if(unterwegs&&!unterwegs.dataset.an&&window.svGeradeHier){unterwegs.dataset.an='1';window.svGeradeHier(unterwegs,P696Tracker.owner?.(),'laufaktiv',d.id);}
+    if(!s.vorschau&&unterwegs&&!unterwegs.dataset.an&&window.svGeradeHier){unterwegs.dataset.an='1';window.svGeradeHier(unterwegs,P696Tracker.owner?.(),'laufaktiv',d.id);}
     const mitt=dlg.querySelector('[data-spiel="mitteilungen"]');
     if(mitt&&!(Date.now()-MITT.get(mittKey(d))?.am<15000))void mittLaden(dlg,d);
     const finde=id=>[...(s.spielverlauf?.eintraege||[]).filter(x=>x.typ==='einheit').map(x=>({...x,id:x.einheit})),...(s.verlauf?.eintraege||[]),...(s.leitung?.pruefen||[]),...(s.meine||[])].find(e=>e.id===id);
     dlg.querySelectorAll('[data-spiel]').forEach(b=>b.onclick=async()=>{
       const art=b.dataset.spiel,e=finde(b.dataset.id);
+      if(s.vorschau&&art==='oeffnen'&&!b.closest('[data-spiel-leitung]')){
+        const pk=s.spiel.packs_offen.find(x=>x.id===b.dataset.pack);
+        if(pk&&!dlg.querySelector('.p696sp-packblatt[open]'))ghostOeffnen(dlg,d,s,pk,refresh,msg,zeichnen);
+        return;
+      }
       if(b.getAttribute('aria-busy')==='true')return;
       const warte=setTimeout(()=>b.setAttribute('aria-busy','true'),120);
       try{

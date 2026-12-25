@@ -322,6 +322,7 @@ const P696Spiel = (() => {
             spiel:{teilnahme:false,vor_start:vor,vorbei,tage_bis_start:tage,heute:heute(),teilnehmer:tabelle?.zeilen?.length,
               woche_nr:Math.floor(-tage/7)+1,wochen:Math.ceil((Date.parse(d.ende)-Date.parse(d.start))/604800000)}});
         }
+        if(view.vorschau)ghostStand(d,view);
         states.set(d,view);
       }else if(an)states.set(d,{anmeldung:an});else states.delete(d);
       return;
@@ -450,6 +451,7 @@ const P696Spiel = (() => {
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p>'+
       '<label>Minuten<input name="minuten" type="number" min="1" max="'+esc(w.sport_max||600)+'" inputmode="numeric" autocomplete="off"></label><p class="p696sp-hinweis" data-min>Zählt ab '+min+' Minuten.</p></div>',
       async f=>{
+        if(s.vorschau)throw Error('Ghost: keine Übertragung.');
         if(gespeichert)return packPruefen();
         const weg=f.get('weg'),p={client,weg,tag:heute()};
         if(weg==='sport'){
@@ -485,8 +487,14 @@ const P696Spiel = (() => {
           controls.forEach(el=>el.disabled=false);
           status.textContent='';
         }
+        if(s.vorschau)throw Error('Ghost: keine Übertragung.');
         if(gespeichert)return packPruefen();
       },'Eintragen',refresh);
+    if(s.vorschau){
+      sub.querySelectorAll('input,select,textarea,[data-aufzeichnen],.p696sp-haupt').forEach(el=>el.disabled=true);
+      sub.querySelector('.p696sp-status').textContent='Ghost · keine Übertragung';
+      return;
+    }
     sub.querySelector('[data-aufzeichnen]')?.addEventListener('click',()=>{
       sub.danach=()=>{
         // Immer zum Reiter Laufen, auch wenn das Blatt aus dem Club geöffnet wurde (dort steht „Loslaufen“)
