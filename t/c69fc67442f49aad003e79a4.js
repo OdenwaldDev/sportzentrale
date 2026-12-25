@@ -28,8 +28,65 @@ function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
 function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
 function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
 
+function jkTreffer696(name,kader){
+ const norm=s=>s.toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
+ const dist=(a,b)=>{
+  let d=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){
+   const next=[i+1];
+   for(let j=0;j<b.length;j++)next.push(Math.min(next[j]+1,d[j+1]+1,d[j]+Number(a[i]!==b[j])));
+   d=next;
+  }
+  return d[b.length];
+ };
+ const n=norm(name);
+ return kader.map(v=>({...v,d:n?Math.min(dist(n,norm(v.vor+v.nach)),dist(n,norm(v.nach+v.vor))):999})).sort((a,b)=>a.d-b.d);
+}
+function jkAnfragen696(B){
+ const owner=SVU?.id,box=document.createElement('section');
+ if(!owner)return;
+ B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';B.prepend(box);
+ let busy=false;
+ async function refresh(id=null,spieler=null){
+  if(busy||SVU?.id!==owner||SVT.team!=='b')return;
+  busy=true;box.inert=true;
+  try{
+   const {data,error}=await SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
+   if(!box.isConnected||SVU?.id!==owner||SVT.team!=='b')return;
+   if(error)throw error;
+   box.innerHTML='<div class="btnrow"><b>App-Anfragen · '+data.anfragen.length+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
+   box.querySelector('button').onclick=()=>refresh();
+   for(const a of data.anfragen){
+    const cards=jkTreffer696(a.name,data.kader),exact=cards[0]?.d===0&&cards[1]?.d!==0;
+    const row=document.createElement('div');row.className='card';row.style.padding='14px';
+    row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b><p>Nummer '+jkE(a.id.slice(0,8).toUpperCase())+' mit dem Spieler abgleichen.</p><label class="jk-f">'+(exact?'Kadername stimmt überein':'Bitte zuordnen. Fehlt der Spieler, nimm ihn zuerst in den Kader auf.')+'<select style="width:100%;min-height:44px"><option value="">Spieler auswählen</option>'+cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+' · '+(v.jahr||'')+(!exact&&v.d<=2?' · Vorschlag':''))+'</option>').join('')+'</select></label><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
+    const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
+    sel.onchange=()=>yes.disabled=!sel.value;sel.onchange();
+    const check=document.createElement('div');row.append(check);
+    function fragen(positiv){
+     const ziel=positiv?sel.value:null;
+     if(positiv&&!ziel)return;
+     sel.disabled=yes.disabled=no.disabled=true;
+     check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
+     check.firstChild.textContent=positiv?'Nummer geprüft? Elternformular für '+sel.selectedOptions[0].textContent+' freigeben?':'Anfrage ablehnen?';
+     check.children[1].onclick=()=>refresh(a.id,ziel);
+     check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();};
+     check.children[1].focus();
+    }
+    yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);
+    box.append(row);
+   }
+  }catch(e){if(box.isConnected&&owner===SVU?.id&&SVT.team==='b'){
+   box.innerHTML='<p role="status"></p><button class="btn sm">Erneut laden</button>';
+   box.querySelector('p').textContent=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message)?e.message:'Anfragen gerade nicht verfügbar.';
+   box.querySelector('button').onclick=()=>refresh();
+  }}finally{busy=false;box.inert=false}
+ }
+ refresh();
+}
+
 if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
-    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
+    try{ const m = SVT.team; if(m==='b')jkAnfragen696(B); if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
         // Tabelle am Rechner, Karten am Handy (svm25)
         B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
           const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}

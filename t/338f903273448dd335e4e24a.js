@@ -899,10 +899,21 @@ const P696 = (() => {
       select('Strecke ansehen','strecke',routes.map((r,i)=>[i,r.title+' · '+km(r.meters)+' km']),course)+
       '<div class="p696-map-frame" id="p696course">'+runMap(route.points)+'</div></details>';
   }
+  // Compare only confirmed runs in this account and challenge. Keep ambiguous
+  // or interrupted workouts available for manual review and the server check.
+  function laufAbgleich(row,history){
+    const start=Date.parse(row.beginn),end=Date.parse(row.ende);
+    if(row.indoor||!(end>start)||!(row.meter>0))return null;
+    const matches=(history||[]).filter(r=>r.quelle==='gps'&&r.status==='verified'&&!r.indoor&&r.meter>0&&r.zeit>0&&
+      Math.abs(Date.parse(r.am)-start)<=60000&&Math.abs(r.zeit*1000-(end-start))<=Math.min(120000,(end-start)*0.1));
+    if(matches.length!==1)return null;
+    const gps=matches[0].meter;
+    return {gps,gleich:Math.abs(gps-row.meter)<=row.meter*0.05};
+  }
   function uhrQuellen(){
     const os=window.Capacitor?.getPlatform?.();
-    if(os==='ios')return 'Apple Health liefert Läufe, die mit der Apple Watch aufgezeichnet wurden.';
-    if(os==='android')return 'Health Connect unterstützt hier Lauftrainings aus Samsung Health, Fitbit und Google Fit.';
+    if(os==='ios')return 'Über Apple Health lesen wir von Apple aufgezeichnete Lauftrainings mit Distanz, etwa von der Apple Watch. Schritte allein reichen nicht.';
+    if(os==='android')return 'Auch ohne Uhr kannst du mit einer unterstützten Handy-App aufnehmen. Über Health Connect lesen wir aktiv aufgezeichnete Läufe aus Samsung Health, Fitbit und Google Fit mit Distanz.';
     return 'Unterstützt werden die Apple Watch auf dem iPhone sowie Samsung Health, Fitbit und Google Fit über Health Connect ab Android 14.';
   }
   const setupKey=(uid,c)=>'sv696/einrichtung/'+uid+'/'+c;
@@ -1039,7 +1050,7 @@ const P696 = (() => {
         (gps?action('start','Loslaufen',true):'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>')+
         '<p data-gps-access hidden role="status">Für die Laufstrecke in den Einstellungen unter Standort „Genau“ und „Beim Verwenden der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>'+
       '</section><div data-karte-fehlt hidden></div>'+
-      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Eingeschaltet':T.bridge('Project696Health')?'Sportuhr verbinden':'Sportuhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
+      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Aktiv · Läufe vergleichen':T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
   const PARALLEL='sv696/parallel';
@@ -1047,7 +1058,7 @@ const P696 = (() => {
     const uid=me(),key='sv696/ansage/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
     const iphone=istIphone()&&!messApp(),display=iphone?'':displayHinweis();  // Am iPhone steht der Satz im Warnkasten
     let parallel=false;try{parallel=localStorage.getItem(PARALLEL)==='1';}catch(e){}
-    const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Speichere am Ende nur eines von beiden.</small></span></label>'+
+    const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
       (display?'<div class="p696sp-plausi warn"><b aria-hidden="true">!</b><span>'+esc(display)+'</span></div>':'')+
       schalter('ansage','Kilometer ansagen','Mit Stimme und Vibration',ansage)+
       schalter('zeigen','Für andere sichtbar, solange ich laufe','Unter „Gerade unterwegs“, nie mit Ort oder Tempo',false),async f=>{
@@ -1137,6 +1148,7 @@ const P696 = (() => {
     if(bpm*2<max)return 'Unter Zone 1';
     return 'Zone '+Math.min(5,Math.floor(bpm*10/max)-4)+' · '+Math.round(bpm*100/max)+' %';
   }
+  const laufSkala=new WeakMap();
   function laufSensor(alt){
     const slot=dlg.querySelector('[data-laufpuls]'),run=T.state().run;
     if(!slot||!run||!T.state().active||!run.spiel||d.jugendschutz||!d.darf||!d.teilnahme||viewOwner!==me()){
@@ -1162,7 +1174,12 @@ const P696 = (() => {
     };
     wert.after(zone);zone.className='p696-hfzone';
     root.querySelector('section').append(feld);
-    max.oninput=update;
+    // Only keep the chosen scale in memory for the current run.
+    if(laufSkala.get(run)?.owner===owner)max.value=laufSkala.get(run).value;
+    max.oninput=()=>{
+      if(max.validity.valid&&max.value)laufSkala.set(run,{owner,value:max.value});else laufSkala.delete(run);
+      update();
+    };
     const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
     const stop=root.stop;
     root.stop=()=>{watch.disconnect();stop();zone.textContent='';max.value='';};

@@ -47,6 +47,7 @@
         if(!permitted())return count;
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
+        if(laufAbgleich(row,snapshot.meine)){seen.add(id);continue;}
         if(!queued.has(id)){await T.enqueue(c,row,uid);count++;}
         seen.add(id);
       }
@@ -63,11 +64,18 @@
     const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid,challenge});
     if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
     const runs=from<to?data.runs||[]:[];
-    const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
+    const matches=runs.map(r=>laufAbgleich(r,d.meine));
+    const entries=runs.map((r,i)=>{
+      const m=matches[i],label=date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
+      if(!m)return check('training'+i,label,false);
+      const vergleich='Handy-GPS · '+km(m.gps)+' km';
+      return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
+    }).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
+    sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
-      const chosen=runs.filter((r,i)=>selected['training'+i]);
+      const chosen=runs.filter((r,i)=>!matches[i]&&selected['training'+i]);
+      if(!chosen.length&&!selected.automatisch&&!enabled&&matches.length&&matches.every(Boolean)){msg('Keine weiteren Läufe importiert.');return;}
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
       if(me()!==uid||d?.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert. Bitte öffne den Uhrenimport erneut.');
       if(selected.automatisch&&!enabled)localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since:Date.now(),seen:[]}));

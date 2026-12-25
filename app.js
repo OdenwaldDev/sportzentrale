@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.782', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.783', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.783',v:'0.99.783',datum:'2026-12-25',titel:'696 Run Club',kurz:'Jugendzugang und Laufvergleich.',punkte:[{r:'team',t:'Die B-Jugend kann über den Gruppenlink beim Trainer anfragen. Nach Unterschrift und Freigabe durch die Eltern wartet ein eigenes Startpack.'},{r:'team',t:'Beim Import siehst du passende gewertete GPS-Läufe und Abweichungen. Deine HFmax bleibt für diesen Lauf im Speicher.'}]},
   {id:'0.99.782',v:'0.99.782',datum:'2026-12-25',titel:'696 Run Club',kurz:'Weniger Wartezeit vor dem Start.',punkte:[{r:'team',t:'Die Wochenwertung lädt erst ab dem Start. Falls die Runde nicht erscheint, kannst du sie direkt erneut laden.'}]},
   {id:'0.99.781',v:'0.99.781',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spielstand erneut laden.',punkte:[{r:'team',t:'Bei einer kurzen Unterbrechung lädt der Run Club den Spielstand automatisch nach. Du kannst es auch direkt selbst erneut versuchen.'}]},
   {id:'0.99.780',v:'0.99.780',datum:'2026-12-25',titel:'696 Run Club',kurz:'Kader im privaten Testpack.',punkte:[{r:'team',t:'Die private Packvorschau der Spielleitung nutzt Namen und Rückennummern aus dem Kader der Ersten.'}]},
@@ -53759,6 +53760,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   if(!k){ k = document.createElement('section'); k.id = 'jkHome'; k.className = 'card jk'; k.setAttribute('aria-label', 'Deine Termine'); }
   const hello = document.getElementById('svHello'), soll = (hello && hello.parentNode === home) ? hello.nextSibling : home.firstChild; if(soll !== k && k.parentNode !== home) home.insertBefore(k, soll);
   // Ein Terminabruf darf eine laufende oder pausierte Stoppuhr nicht ersetzen.
+  if(k.querySelector('[data-j696][open]')&&d?.ok&&d.mannschaft?.id==='b'&&k.querySelector('[data-j696]').dataset.owner===SVU?.id)return;
   const bewegung=k.querySelector('.jk-bewegung[open]');
   if(bewegung?.jkLaufBehalten?.(d))return;
   if(!d){ k.innerHTML = '<h3>Deine Termine</h3><p class="note">Lädt …</p>'; return; }
@@ -53774,7 +53776,57 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   const titel=teamTraining?(T.length?'Nächster Termin':'Deine Termine'):'Hallo '+jkE(d.vorname)+', '+jkE(d.mannschaft && d.mannschaft.name);
   k.innerHTML=`${hinweis}<h3>${titel}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
     ${rest.length||plan.length>T.length ? `<button type="button" class="btn ${teamTraining?'':'sm'} ghost" id="jkAlle">Alle Termine${teamTraining&&offen?(offen===1?' · 1 Antwort offen':' · '+offen+' weitere offen'):''}</button>` : ''}`;
-  jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+  jkWinter696(k,d);jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+function jkWinter696(k,d){
+ if(d.mannschaft?.id!=='b'||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
+ const uid=SVU.id,box=document.createElement('details');
+ box.dataset.j696='';box.dataset.owner=uid;
+ box.style.cssText='margin:14px 0;border-radius:20px;overflow:hidden;background:#162021;color:#f6faf8';
+ box.innerHTML='<summary style="cursor:pointer;padding:18px;background:linear-gradient(90deg,#0b1518 10%,#0b151848),url(project696/media/winterstart.webp) center/cover"><small style="color:#d9ff87">B-JUGEND · WINTERRUNDE</small><strong style="display:block;font-size:24px">696 Run Club</strong>28.12. bis 24.01.</summary><div style="padding:16px" aria-live="polite"></div>';
+ k.prepend(box);
+ const out=box.lastElementChild,valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&jkIstKind();
+ let busy=false;
+ const btn=(a,t)=>'<button type="button" class="btn" style="margin:5px 4px 5px 0;min-height:44px" data-jaktion="'+a+'">'+t+'</button>';
+ const km=m=>(m/1000).toLocaleString('de-DE',{maximumFractionDigits:3});
+ async function load(a='stand',tag=null,meter=null){
+  if(!valid()||busy)return;
+  busy=true;out.setAttribute('aria-busy','true');out.textContent='Wird geladen …';
+  try{
+   const {data:r,error}=await SVB.sb.rpc('j696_winter',{p_aktion:a,p_tag:tag,p_meter:meter});
+   if(!valid())return;
+   if(error||!r)throw Error();
+   if(r.status==='gesperrt'){out.innerHTML='Für die Winterrunde fehlt die Freigabe deiner Eltern. Melde dich bei Benni.'+btn('stand','Erneut prüfen');return;}
+   if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Trag ab dem 28.12. deine Tagesstrecke ein. Das Team sieht nur die Summe. Du bekommst ein Startpack und pro Lauftag ein Sammelmotiv. Ohne GPS und Geldpreise.</p>'+(r.darf_karte?'<label><input type="checkbox" data-karte> Ich möchte als Sammelkarte im B-Team erscheinen (Vorname und Nachnamensinitiale).</label>':'')+btn('beitreten','Akzeptieren & mitlaufen');return;}
+   if(r.status!=='dabei'){out.textContent='Die Teilnahme ist beendet.';return;}
+   out.dataset.heute=r.heute;
+   const heute=r.tage.find(t=>t.tag===r.heute),summe=r.tage.reduce((n,t)=>n+t.meter,0);
+   const motive=['Antritt','Teamgeist','Ausdauer','Endspurt'];
+   const karten=[{tag:null,pack:r.startpack},...r.tage].map(t=>{
+    const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
+    const name=r.karten?.[t.tag||'2026-12-25'];
+    if(t.pack&&name)return '<div style="flex:none;border:1px solid #96bdff;border-radius:12px;width:126px;aspect-ratio:5/7;padding:10px;display:grid;align-content:space-between;background:linear-gradient(145deg,#244478,#0b1425 67%,#215089);color:white"><b>696 · U17</b><svg viewBox="0 0 120 118" aria-hidden="true"><path fill="#165bc4" stroke="#a8d7ff" d="M37 9L46 5Q60 16 74 5L83 9 114 28 103 51 90 44 91 109 29 109 30 44 17 51 6 28Z"/><path stroke="white" fill="none" stroke-width="3" d="M15 27L39 12M105 27L81 12M18 31L40 16M102 31L80 16"/><text x="60" y="71" text-anchor="middle" fill="white" font-size="26" font-weight="900">'+jkE(name[0].toUpperCase()+name.slice(-2,-1))+'</text></svg><strong style="overflow-wrap:anywhere">'+jkE(name)+'</strong></div>';
+    const titel=t.tag?motive[Math.floor(Date.parse(t.tag)/86400000)%4]:'Winterrunde';
+    return t.pack?'<div style="flex:none;border:1px solid #90abbb;border-radius:12px;width:114px;aspect-ratio:5/7;padding:10px;display:grid;align-content:space-between;background:linear-gradient(#0b161d77,#0b161d 95%),url(project696/media/ziel.webp) center/cover"><b style="color:#daff88">696 / '+datum+'</b><strong>'+titel+'</strong></div>':'<button type="button" class="btn" data-jaktion="pack" data-tag="'+(t.tag||'')+'" style="flex:none;display:grid;background:#273535;color:white;justify-items:center"><img width="74" height="106" style="object-fit:contain" src="project696/media/run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
+   }).join('');
+   out.innerHTML='<strong style="font-size:22px">'+km(r.team)+' / 696 km</strong><progress style="width:100%;accent-color:#cafa7b" max="696000" value="'+r.team+'"></progress><p>Deine Strecke · '+km(summe)+' km</p>'+
+    (r.gestartet?'<label>Heute insgesamt in km <input type="text" inputmode="decimal" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px" value="'+(heute?km(heute.meter):'')+'" placeholder="z. B. 3,5"></label>'+btn('lauf',heute?'Tagesstrecke ändern':'Lauf speichern')+'<small role="status"></small>':'<p>Am 28.12. geht’s los.</p>')+
+    '<h4>Deine Sammlung</h4><div style="display:flex;gap:10px;overflow:auto;padding-bottom:12px">'+karten+'</div>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details>';
+  }catch{if(valid())out.innerHTML='Stand nicht verfügbar. Bitte prüfe ihn vor einer weiteren Eingabe.'+btn('stand','Stand laden');}
+  finally{busy=false;out.removeAttribute('aria-busy');}
+ }
+ box.ontoggle=()=>{if(box.open)void load();};
+ out.onclick=e=>{
+  const b=e.target.closest('[data-jaktion]');if(!b||busy)return;
+  const a=b.dataset.jaktion;
+  if(a==='lauf'){
+   const v=out.querySelector('input').value.trim().replace(',','.');
+   if(!/^\d{1,2}(\.\d{1,3})?$/.test(v)||Number(v)<=0){out.querySelector('[role=status]').textContent='Bitte Kilometer eingeben, z. B. 3,5.';return;}
+   return void load(a,out.dataset.heute,Math.round(Number(v)*1000));
+  }
+  void load(a==='beitreten'&&out.querySelector('[data-karte]')?.checked?'mit_karte':a,b.dataset.tag||null);
+ };
+}
+
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
   let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
   if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }
@@ -53814,8 +53866,65 @@ function jkStufe(x){ if(!x) return ['', 'Nicht eingeladen'];
 function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
 function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
 
+function jkTreffer696(name,kader){
+ const norm=s=>s.toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
+ const dist=(a,b)=>{
+  let d=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){
+   const next=[i+1];
+   for(let j=0;j<b.length;j++)next.push(Math.min(next[j]+1,d[j+1]+1,d[j]+Number(a[i]!==b[j])));
+   d=next;
+  }
+  return d[b.length];
+ };
+ const n=norm(name);
+ return kader.map(v=>({...v,d:n?Math.min(dist(n,norm(v.vor+v.nach)),dist(n,norm(v.nach+v.vor))):999})).sort((a,b)=>a.d-b.d);
+}
+function jkAnfragen696(B){
+ const owner=SVU?.id,box=document.createElement('section');
+ if(!owner)return;
+ B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';B.prepend(box);
+ let busy=false;
+ async function refresh(id=null,spieler=null){
+  if(busy||SVU?.id!==owner||SVT.team!=='b')return;
+  busy=true;box.inert=true;
+  try{
+   const {data,error}=await SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
+   if(!box.isConnected||SVU?.id!==owner||SVT.team!=='b')return;
+   if(error)throw error;
+   box.innerHTML='<div class="btnrow"><b>App-Anfragen · '+data.anfragen.length+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
+   box.querySelector('button').onclick=()=>refresh();
+   for(const a of data.anfragen){
+    const cards=jkTreffer696(a.name,data.kader),exact=cards[0]?.d===0&&cards[1]?.d!==0;
+    const row=document.createElement('div');row.className='card';row.style.padding='14px';
+    row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b><p>Nummer '+jkE(a.id.slice(0,8).toUpperCase())+' mit dem Spieler abgleichen.</p><label class="jk-f">'+(exact?'Kadername stimmt überein':'Bitte zuordnen. Fehlt der Spieler, nimm ihn zuerst in den Kader auf.')+'<select style="width:100%;min-height:44px"><option value="">Spieler auswählen</option>'+cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+' · '+(v.jahr||'')+(!exact&&v.d<=2?' · Vorschlag':''))+'</option>').join('')+'</select></label><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
+    const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
+    sel.onchange=()=>yes.disabled=!sel.value;sel.onchange();
+    const check=document.createElement('div');row.append(check);
+    function fragen(positiv){
+     const ziel=positiv?sel.value:null;
+     if(positiv&&!ziel)return;
+     sel.disabled=yes.disabled=no.disabled=true;
+     check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
+     check.firstChild.textContent=positiv?'Nummer geprüft? Elternformular für '+sel.selectedOptions[0].textContent+' freigeben?':'Anfrage ablehnen?';
+     check.children[1].onclick=()=>refresh(a.id,ziel);
+     check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();};
+     check.children[1].focus();
+    }
+    yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);
+    box.append(row);
+   }
+  }catch(e){if(box.isConnected&&owner===SVU?.id&&SVT.team==='b'){
+   box.innerHTML='<p role="status"></p><button class="btn sm">Erneut laden</button>';
+   box.querySelector('p').textContent=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message)?e.message:'Anfragen gerade nicht verfügbar.';
+   box.querySelector('button').onclick=()=>refresh();
+  }}finally{busy=false;box.inert=false}
+ }
+ refresh();
+}
+
 if(typeof svtKader === 'function'){ const _k149 = svtKader; svtKader = function(B){ const r = _k149.apply(this, arguments);
-    try{ const m = SVT.team; if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
+    try{ const m = SVT.team; if(m==='b')jkAnfragen696(B); if(jkJugend(m)) jkStand(m).then(S => { if(SVT.team !== m) return;
         // Tabelle am Rechner, Karten am Handy (svm25)
         B.querySelectorAll('[data-svtp]').forEach(tr => { const x = S[tr.dataset.svtp], st = jkStufe(x); if(!st[0] || tr.querySelector('.jk-tag')) return;
           const td = tr.matches('tr') ? tr.children[1] : tr.querySelector('.svt-kb b'); if(td) td.insertAdjacentHTML('beforeend', ` <span class="svt-tag jk-tag jk-${st[0]}" title="${jkE(st[1])}">${st[0] === 'ok' ? 'App' : st[0] === 'halb' ? 'App bald' : 'Eingeladen'}</span>`); }); }); }catch(e){}
@@ -78374,10 +78483,21 @@ const P696 = (() => {
       select('Strecke ansehen','strecke',routes.map((r,i)=>[i,r.title+' · '+km(r.meters)+' km']),course)+
       '<div class="p696-map-frame" id="p696course">'+runMap(route.points)+'</div></details>';
   }
+  // Compare only confirmed runs in this account and challenge. Keep ambiguous
+  // or interrupted workouts available for manual review and the server check.
+  function laufAbgleich(row,history){
+    const start=Date.parse(row.beginn),end=Date.parse(row.ende);
+    if(row.indoor||!(end>start)||!(row.meter>0))return null;
+    const matches=(history||[]).filter(r=>r.quelle==='gps'&&r.status==='verified'&&!r.indoor&&r.meter>0&&r.zeit>0&&
+      Math.abs(Date.parse(r.am)-start)<=60000&&Math.abs(r.zeit*1000-(end-start))<=Math.min(120000,(end-start)*0.1));
+    if(matches.length!==1)return null;
+    const gps=matches[0].meter;
+    return {gps,gleich:Math.abs(gps-row.meter)<=row.meter*0.05};
+  }
   function uhrQuellen(){
     const os=window.Capacitor?.getPlatform?.();
-    if(os==='ios')return 'Apple Health liefert Läufe, die mit der Apple Watch aufgezeichnet wurden.';
-    if(os==='android')return 'Health Connect unterstützt hier Lauftrainings aus Samsung Health, Fitbit und Google Fit.';
+    if(os==='ios')return 'Über Apple Health lesen wir von Apple aufgezeichnete Lauftrainings mit Distanz, etwa von der Apple Watch. Schritte allein reichen nicht.';
+    if(os==='android')return 'Auch ohne Uhr kannst du mit einer unterstützten Handy-App aufnehmen. Über Health Connect lesen wir aktiv aufgezeichnete Läufe aus Samsung Health, Fitbit und Google Fit mit Distanz.';
     return 'Unterstützt werden die Apple Watch auf dem iPhone sowie Samsung Health, Fitbit und Google Fit über Health Connect ab Android 14.';
   }
   const setupKey=(uid,c)=>'sv696/einrichtung/'+uid+'/'+c;
@@ -78514,7 +78634,7 @@ const P696 = (() => {
         (gps?action('start','Loslaufen',true):'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>')+
         '<p data-gps-access hidden role="status">Für die Laufstrecke in den Einstellungen unter Standort „Genau“ und „Beim Verwenden der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>'+
       '</section><div data-karte-fehlt hidden></div>'+
-      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Eingeschaltet':T.bridge('Project696Health')?'Sportuhr verbinden':'Sportuhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
+      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Aktiv · Läufe vergleichen':T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
   const PARALLEL='sv696/parallel';
@@ -78522,7 +78642,7 @@ const P696 = (() => {
     const uid=me(),key='sv696/ansage/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
     const iphone=istIphone()&&!messApp(),display=iphone?'':displayHinweis();  // Am iPhone steht der Satz im Warnkasten
     let parallel=false;try{parallel=localStorage.getItem(PARALLEL)==='1';}catch(e){}
-    const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Speichere am Ende nur eines von beiden.</small></span></label>'+
+    const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
       (display?'<div class="p696sp-plausi warn"><b aria-hidden="true">!</b><span>'+esc(display)+'</span></div>':'')+
       schalter('ansage','Kilometer ansagen','Mit Stimme und Vibration',ansage)+
       schalter('zeigen','Für andere sichtbar, solange ich laufe','Unter „Gerade unterwegs“, nie mit Ort oder Tempo',false),async f=>{
@@ -78612,6 +78732,7 @@ const P696 = (() => {
     if(bpm*2<max)return 'Unter Zone 1';
     return 'Zone '+Math.min(5,Math.floor(bpm*10/max)-4)+' · '+Math.round(bpm*100/max)+' %';
   }
+  const laufSkala=new WeakMap();
   function laufSensor(alt){
     const slot=dlg.querySelector('[data-laufpuls]'),run=T.state().run;
     if(!slot||!run||!T.state().active||!run.spiel||d.jugendschutz||!d.darf||!d.teilnahme||viewOwner!==me()){
@@ -78637,7 +78758,12 @@ const P696 = (() => {
     };
     wert.after(zone);zone.className='p696-hfzone';
     root.querySelector('section').append(feld);
-    max.oninput=update;
+    // Only keep the chosen scale in memory for the current run.
+    if(laufSkala.get(run)?.owner===owner)max.value=laufSkala.get(run).value;
+    max.oninput=()=>{
+      if(max.validity.valid&&max.value)laufSkala.set(run,{owner,value:max.value});else laufSkala.delete(run);
+      update();
+    };
     const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
     const stop=root.stop;
     root.stop=()=>{watch.disconnect();stop();zone.textContent='';max.value='';};
@@ -79290,6 +79416,7 @@ const P696 = (() => {
         if(!permitted())return count;
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
+        if(laufAbgleich(row,snapshot.meine)){seen.add(id);continue;}
         if(!queued.has(id)){await T.enqueue(c,row,uid);count++;}
         seen.add(id);
       }
@@ -79306,11 +79433,18 @@ const P696 = (() => {
     const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid,challenge});
     if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
     const runs=from<to?data.runs||[]:[];
-    const entries=runs.map((r,i)=>check('training'+i,date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor'),false)).join('');
+    const matches=runs.map(r=>laufAbgleich(r,d.meine));
+    const entries=runs.map((r,i)=>{
+      const m=matches[i],label=date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
+      if(!m)return check('training'+i,label,false);
+      const vergleich='Handy-GPS · '+km(m.gps)+' km';
+      return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
+    }).join('');
     const enabled=!!autoOption(uid,challenge);
-    sheet('Uhrentrainings auswählen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
+    sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
-      const chosen=runs.filter((r,i)=>selected['training'+i]);
+      const chosen=runs.filter((r,i)=>!matches[i]&&selected['training'+i]);
+      if(!chosen.length&&!selected.automatisch&&!enabled&&matches.length&&matches.every(Boolean)){msg('Keine weiteren Läufe importiert.');return;}
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
       if(me()!==uid||d?.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert. Bitte öffne den Uhrenimport erneut.');
       if(selected.automatisch&&!enabled)localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since:Date.now(),seen:[]}));
