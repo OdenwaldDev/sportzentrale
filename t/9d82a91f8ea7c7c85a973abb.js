@@ -327,6 +327,7 @@ async function fwStart(dayChoice,kabine=false){
    if(who&&memory?.owner===who)FW.schwerZurueck=memory;
    if(who&&saved?.owner===who&&saved.end>Date.now())FW.restzeit=saved;
   }else fwZeitEnde();
+  if(kabine&&!document.getElementById('fwHub')&&!document.querySelector('.hz-intro')&&typeof hzPartnerIntro==='function')hzPartnerIntro();
   const job=FW.anfrage={};
   const h = fwHub(); h.scrollTop=0; h.innerHTML = '<div class="fw-b"><p class="note">Lädt</p></div>';
   if(!who){fwZu();return}

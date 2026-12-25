@@ -821,7 +821,7 @@ function hzPartnerIntro(){
  img.onerror=()=>box.remove();
  document.body.append(box);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const begun=performance.now();
+ let begun;
  // Mittelpunkt des weißen Punkts im Original mit 273 × 273 Pixeln.
  function reveal(now){
   if(!box.isConnected||reduce)return;
@@ -845,7 +845,7 @@ function hzPartnerIntro(){
  }
  function paint(now){
   if(!box.isConnected)return;
-  const t=reduce?1:Math.min(1,Math.max(0,(now-begun)/220));
+  const t=reduce?1:Math.min(1,Math.max(0,(now-begun)/405));
   // Zwei feste Ausschnitte halten Wortmarke und Punkt sichtbar.
   // Nur der Originalbogen wird vom linken Ende aus freigelegt.
   const angle=144*t*t*(3-2*t)+'deg';
@@ -854,11 +854,25 @@ function hzPartnerIntro(){
   if(t<1)requestAnimationFrame(paint);
   else{
    box.dataset.complete='1';
-   if(!reduce)setTimeout(()=>requestAnimationFrame(reveal),75);
+   if(!reduce)setTimeout(()=>requestAnimationFrame(reveal),120);
   }
  }
- paint(begun);
- setTimeout(()=>box.remove(),reduce?500:570);
+ // Start the arc only after the logo can be painted. Never block training.
+ const timeout=setTimeout(()=>box.remove(),2000);
+ function ready(){
+  if(!box.isConnected||!img.naturalWidth)return;
+  clearTimeout(timeout);box.dataset.ready='1';
+  if(typeof box.showPopover==='function'){
+   box.setAttribute('popover','manual');
+   try{box.showPopover()}catch{box.removeAttribute('popover')}
+  }
+  requestAnimationFrame(now=>{
+   begun=now;paint(now);
+   setTimeout(()=>box.remove(),reduce?400:900);
+  });
+ }
+ if(img.decode)img.decode().then(ready,()=>box.remove());
+ else if(img.complete)ready();else img.onload=ready;
 }
 // Wo das Tagebuch liegt: nur im Gerät oder mit Einwilligung zusätzlich dauerhaft im Verein (svm161, 432). Texte hängen daran.
 function hzJournalOrt(uid){
