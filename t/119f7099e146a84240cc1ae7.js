@@ -1,6 +1,6 @@
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
-        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen · letzte 100 Läufe</p>':'')+
+        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+' · '+pace(x.m,x.s)+' min/km'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':Object.keys(x.best||{}).map(k=>'<p>Schnellste '+Number(k)/1000+' km · '+clock(x.best[k])+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join('')+action('clear','Verlauf löschen'):'');
@@ -50,6 +50,9 @@
       waiting=true;btn.disabled=true;say('');
       try{
         if(cmd==='close'){if(junior&&started&&!await ask('Stoppuhr und Lauf verwerfen?'))return;modal.close();return}
+        if(cmd==='syncOn'&&await ask('Ich willige ein, dass meine jeweils schnellste Zeit über 1, 5 und 10 km sowie der Zeitpunkt meiner Zustimmung im Konto gespeichert werden. Nur für mich, jederzeit hier löschbar.'))await reconcileBest('aktivieren');
+        if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
+        if(cmd==='syncRetry')await reconcileBest();
         if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];show()}
         if(cmd==='go'){
           if(junior)started=Date.now();
@@ -70,7 +73,7 @@
             item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
           const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
-          localStorage.setItem(key,JSON.stringify(next));history=next;
+          localStorage.setItem(key,JSON.stringify(next));history=next;void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
           say('Gespeichert. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beats.length>=5?'Ø Puls aus '+beats.length+' Messungen: '+Math.round(beats.reduce((a,b)=>a+b)/beats.length)+' bpm. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
@@ -81,7 +84,7 @@
     };
     if(!junior)await T.recover('free-run').catch(e=>say(e.message));
     if(!valid()){modal.close();return;}
-    window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();
+    window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();void reconcileBest();
   }
   return {open,home,logout,freeBanner};
 })();

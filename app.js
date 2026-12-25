@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.789', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.790', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20069,6 +20069,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.790',v:'0.99.790',datum:'2026-12-25',titel:'Free Run',kurz:'Deine Bestzeiten im Konto.',punkte:[{r:'team',t:'Erwachsene können ihre schnellsten Zeiten über 1, 5 und 10 km freiwillig zwischen Geräten abgleichen.'}]},
   {id:'0.99.789',v:'0.99.789',datum:'2026-12-25',titel:'Free Run',kurz:'Laufen ohne Wertung.',punkte:[{r:'team',t:'Freier Lauf mit persönlichem Verlauf auf diesem Gerät. In der B-Jugend mit Stoppuhr und eigener Streckenangabe.'}]},
   {id:'0.99.788',v:'0.99.788',datum:'2026-12-25',titel:'Team und Sport',kurz:'Anfragen und Abgleich im Blick.',punkte:[{r:'team',t:'In der B-Jugend führt App-Anfragen prüfen direkt zur Freigabe. Health zeigt den Stand der Übertragung. Nachgesendete Läufe aktualisieren die Übersicht.'}]},
   {id:'0.99.787',v:'0.99.787',datum:'2026-12-25',titel:'Gesundheit',kurz:'Die Startseite ist bündig.',punkte:[{r:'team',t:'Health öffnen steht jetzt auch unter der Begrüßung auf einer Linie mit Challenge, Training und Shop.'}]},
@@ -80252,7 +80253,7 @@ const P696 = (() => {
           board.className='fr696-board';
           board.innerHTML='<div>'+['Coins','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
           hub.querySelector('header').after(board);
-          let rows=null,mode=0;
+          let rows=null,mode=0,personal=null;
           const draw=()=>{
             const list=board.querySelector('section');
             board.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
@@ -80260,8 +80261,8 @@ const P696 = (() => {
               let runs=[];
               try{runs=JSON.parse(localStorage.getItem('sv696/free/v1/'+uid)||'[]').filter(r=>r&&!r.manual)}catch{}
               list.innerHTML=[1000,5000,10000].map(m=>{
-                const times=runs.map(r=>r.best?.[m]).filter(t=>Number.isFinite(t)&&t>0);
-                return '<div><span>'+m/1000+' km</span><b>'+(times.length?clock(Math.min(...times)):'Offen')+'</b></div>';
+                const time=best696(runs,m,personal);
+                return '<div><span>'+m/1000+' km</span><b>'+(time?clock(time):'Offen')+'</b></div>';
               }).join('');
               return;
             }
@@ -80272,6 +80273,7 @@ const P696 = (() => {
           };
           board.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{mode=i;draw()});
           draw();
+          rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{if(hub.open&&uid===me()){personal=data;if(mode===2)draw()}}).catch(()=>{});
           rpc('p696_spiel',{c:x.id,aktion:'tabelle',p:{}},uid).then(data=>{
             if(hub.open&&uid===me()){rows=Array.isArray(data?.zeilen)?data.zeilen:false;draw()}
           }).catch(()=>{if(hub.open&&uid===me()){rows=false;draw()}});
@@ -80465,6 +80467,19 @@ const P696 = (() => {
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
   if(clubLinkPending)setTimeout(followClubLink,0);
   let freeDialog=null;
+  function best696(runs,m,account){
+    const times=[...runs.filter(r=>r&&!r.manual).map(r=>r.best?.[m]),account?.[m]].filter(t=>Number.isFinite(t)&&t>0);
+    return times.length?Math.min(...times):null;
+  }
+  async function sync696(uid,runs,aktion='lesen'){
+    const call=(aktion,args={})=>rpc('free_best_sync',{aktion,...args},uid);
+    if(aktion==='loeschen')return call(aktion);
+    const saved=aktion==='lesen'?await call('lesen'):null;
+    const values=[1000,5000,10000].map(m=>best696(runs,m));
+    if(aktion==='lesen'&&(!saved?.aktiv||!values.some((t,i)=>t&&t<(saved[[1000,5000,10000][i]]||Infinity))))return saved;
+    const [eins,fuenf,zehn]=values;
+    return call(aktion==='aktivieren'?aktion:'verbessern',{eins,fuenf,zehn});
+  }
   function resttage696(end,now=Date.now()){
     const last=Date.parse(end);
     if(!Number.isFinite(last)||now>last)return '';
@@ -80512,18 +80527,29 @@ const P696 = (() => {
     modal.addEventListener('close',()=>{clearInterval(timer);stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
+    let personal=null,revision=0;
+    async function reconcileBest(cmd='lesen'){
+      if(junior||!valid())return;
+      const seq=++revision;
+      try{
+        const data=await sync696(uid,history,cmd);
+        if(!valid()||seq!==revision)return;
+        personal=data||{offline:true};
+      }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
+      if(phase==='ready')show();
+    }
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';
     function show(){
       phase='ready';
       const records=[1000,5000,10000].map(m=>{
-        const times=history.map(x=>x.best?.[m]).filter(t=>t>0&&Number.isFinite(t));
-        return '<div><b>'+(times.length?clock(Math.min(...times)):'–')+'</b>'+m/1000+' km</div>';
+        const time=best696(history,m,personal);
+        return '<div><b>'+(time?clock(time):'–')+'</b>'+m/1000+' km</div>';
       }).join('');
       const recent=history.slice(0,100),max=Math.max(1,...recent.map(x=>x.m));
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
-        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen · letzte 100 Läufe</p>':'')+
+        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+' · '+pace(x.m,x.s)+' min/km'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':Object.keys(x.best||{}).map(k=>'<p>Schnellste '+Number(k)/1000+' km · '+clock(x.best[k])+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join('')+action('clear','Verlauf löschen'):'');
@@ -80573,6 +80599,9 @@ const P696 = (() => {
       waiting=true;btn.disabled=true;say('');
       try{
         if(cmd==='close'){if(junior&&started&&!await ask('Stoppuhr und Lauf verwerfen?'))return;modal.close();return}
+        if(cmd==='syncOn'&&await ask('Ich willige ein, dass meine jeweils schnellste Zeit über 1, 5 und 10 km sowie der Zeitpunkt meiner Zustimmung im Konto gespeichert werden. Nur für mich, jederzeit hier löschbar.'))await reconcileBest('aktivieren');
+        if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
+        if(cmd==='syncRetry')await reconcileBest();
         if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];show()}
         if(cmd==='go'){
           if(junior)started=Date.now();
@@ -80593,7 +80622,7 @@ const P696 = (() => {
             item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
           const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
-          localStorage.setItem(key,JSON.stringify(next));history=next;
+          localStorage.setItem(key,JSON.stringify(next));history=next;void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
           say('Gespeichert. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beats.length>=5?'Ø Puls aus '+beats.length+' Messungen: '+Math.round(beats.reduce((a,b)=>a+b)/beats.length)+' bpm. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
@@ -80604,7 +80633,7 @@ const P696 = (() => {
     };
     if(!junior)await T.recover('free-run').catch(e=>say(e.message));
     if(!valid()){modal.close();return;}
-    window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();
+    window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();void reconcileBest();
   }
   return {open,home,logout,freeBanner};
 })();

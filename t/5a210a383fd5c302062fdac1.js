@@ -755,7 +755,7 @@
           board.className='fr696-board';
           board.innerHTML='<div>'+['Coins','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
           hub.querySelector('header').after(board);
-          let rows=null,mode=0;
+          let rows=null,mode=0,personal=null;
           const draw=()=>{
             const list=board.querySelector('section');
             board.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
@@ -763,8 +763,8 @@
               let runs=[];
               try{runs=JSON.parse(localStorage.getItem('sv696/free/v1/'+uid)||'[]').filter(r=>r&&!r.manual)}catch{}
               list.innerHTML=[1000,5000,10000].map(m=>{
-                const times=runs.map(r=>r.best?.[m]).filter(t=>Number.isFinite(t)&&t>0);
-                return '<div><span>'+m/1000+' km</span><b>'+(times.length?clock(Math.min(...times)):'Offen')+'</b></div>';
+                const time=best696(runs,m,personal);
+                return '<div><span>'+m/1000+' km</span><b>'+(time?clock(time):'Offen')+'</b></div>';
               }).join('');
               return;
             }
@@ -775,6 +775,7 @@
           };
           board.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{mode=i;draw()});
           draw();
+          rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{if(hub.open&&uid===me()){personal=data;if(mode===2)draw()}}).catch(()=>{});
           rpc('p696_spiel',{c:x.id,aktion:'tabelle',p:{}},uid).then(data=>{
             if(hub.open&&uid===me()){rows=Array.isArray(data?.zeilen)?data.zeilen:false;draw()}
           }).catch(()=>{if(hub.open&&uid===me()){rows=false;draw()}});
@@ -968,6 +969,19 @@
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
   if(clubLinkPending)setTimeout(followClubLink,0);
   let freeDialog=null;
+  function best696(runs,m,account){
+    const times=[...runs.filter(r=>r&&!r.manual).map(r=>r.best?.[m]),account?.[m]].filter(t=>Number.isFinite(t)&&t>0);
+    return times.length?Math.min(...times):null;
+  }
+  async function sync696(uid,runs,aktion='lesen'){
+    const call=(aktion,args={})=>rpc('free_best_sync',{aktion,...args},uid);
+    if(aktion==='loeschen')return call(aktion);
+    const saved=aktion==='lesen'?await call('lesen'):null;
+    const values=[1000,5000,10000].map(m=>best696(runs,m));
+    if(aktion==='lesen'&&(!saved?.aktiv||!values.some((t,i)=>t&&t<(saved[[1000,5000,10000][i]]||Infinity))))return saved;
+    const [eins,fuenf,zehn]=values;
+    return call(aktion==='aktivieren'?aktion:'verbessern',{eins,fuenf,zehn});
+  }
   function resttage696(end,now=Date.now()){
     const last=Date.parse(end);
     if(!Number.isFinite(last)||now>last)return '';
@@ -1015,12 +1029,23 @@
     modal.addEventListener('close',()=>{clearInterval(timer);stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
+    let personal=null,revision=0;
+    async function reconcileBest(cmd='lesen'){
+      if(junior||!valid())return;
+      const seq=++revision;
+      try{
+        const data=await sync696(uid,history,cmd);
+        if(!valid()||seq!==revision)return;
+        personal=data||{offline:true};
+      }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
+      if(phase==='ready')show();
+    }
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';
     function show(){
       phase='ready';
       const records=[1000,5000,10000].map(m=>{
-        const times=history.map(x=>x.best?.[m]).filter(t=>t>0&&Number.isFinite(t));
-        return '<div><b>'+(times.length?clock(Math.min(...times)):'–')+'</b>'+m/1000+' km</div>';
+        const time=best696(history,m,personal);
+        return '<div><b>'+(time?clock(time):'–')+'</b>'+m/1000+' km</div>';
       }).join('');
       const recent=history.slice(0,100),max=Math.max(1,...recent.map(x=>x.m));

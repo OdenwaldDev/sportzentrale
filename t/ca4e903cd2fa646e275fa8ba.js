@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.790',v:'0.99.790',datum:'2026-12-25',titel:'Free Run',kurz:'Deine Bestzeiten im Konto.',punkte:[{r:'team',t:'Erwachsene können ihre schnellsten Zeiten über 1, 5 und 10 km freiwillig zwischen Geräten abgleichen.'}]},
   {id:'0.99.789',v:'0.99.789',datum:'2026-12-25',titel:'Free Run',kurz:'Laufen ohne Wertung.',punkte:[{r:'team',t:'Freier Lauf mit persönlichem Verlauf auf diesem Gerät. In der B-Jugend mit Stoppuhr und eigener Streckenangabe.'}]},
   {id:'0.99.788',v:'0.99.788',datum:'2026-12-25',titel:'Team und Sport',kurz:'Anfragen und Abgleich im Blick.',punkte:[{r:'team',t:'In der B-Jugend führt App-Anfragen prüfen direkt zur Freigabe. Health zeigt den Stand der Übertragung. Nachgesendete Läufe aktualisieren die Übersicht.'}]},
   {id:'0.99.787',v:'0.99.787',datum:'2026-12-25',titel:'Gesundheit',kurz:'Die Startseite ist bündig.',punkte:[{r:'team',t:'Health öffnen steht jetzt auch unter der Begrüßung auf einer Linie mit Challenge, Training und Shop.'}]},
