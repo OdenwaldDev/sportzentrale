@@ -884,7 +884,7 @@
     return startHtml(d,s)||'<div class="p696sp p696sp-seite" data-spiel-start'+(s.teilnahme?' data-frisch="team"':'')+'>'+kopf('696 Run Club','Dein Start',ichKnopf)+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+gestrichenHtml(d,s)+leitHinweis(s)+
       (s.teilnahme&&laufZurueck(d)||(s.teilnahme&&s.offen?'<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>':''))+
-      '<div class="p696sp-k"><p>Gold, Packs und Tabelle laden gerade nicht. Versuch es gleich noch einmal.</p></div>'+
+      '<div class="p696sp-k"><p>Spielstand gerade nicht verfügbar.</p><button type="button" class="p696-btn primary" data-stand-neu>Erneut laden</button></div>'+
       zeilenKnopf('tab/puls','Verlauf ansehen','')+'</div>';
   }
   // Alte Einbindung in die Hülle der Laufchallenge: in Spielrunden nicht mehr benutzt (ui.js nimmt seite und reiter).

@@ -402,6 +402,24 @@
     const tab=dlg.querySelector('[data-frisch]')?.dataset.frisch,s=states.get(d);
     clearInterval(frischUhr);frischUhr=0;frischOrt=tab&&s?{dlg,d,tab,refresh,msg,zeichnen}:null;
     if(!frischOrt)return;
+    const neu=dlg.querySelector('[data-stand-neu]');
+    if(neu){
+      const ort=frischOrt,konto=P696Tracker.owner();
+      const aktuell=()=>frischDa(ort)&&neu.isConnected&&konto&&konto===P696Tracker.owner()&&states.get(d)===s;
+      const versuch=async()=>{
+        if(!aktuell()||neu.disabled||frischLaeuft)return;
+        neu.disabled=true;neu.textContent='Wird geladen …';
+        try{await frischNeu();}catch{}finally{
+          if(aktuell()){neu.disabled=false;neu.textContent='Erneut laden';}
+        }
+      };
+      let vonHand=false;
+      neu.onclick=()=>{vonHand=true;void versuch();};
+      if(!s.startNachgeholt){
+        s.startNachgeholt=true;
+        setTimeout(()=>{if(!vonHand&&!neu.disabled)void versuch();},1800+Math.random()*800);
+      }
+    }
     if(!s.frisch){const jetzt=Date.now();s.frisch={team:jetzt,puls:jetzt,tabelle:jetzt};}
     frischUhr=setInterval(()=>void frischNeu().catch(()=>{}),FRISCH_TAKT);
     if(Date.now()-s.frisch[tab]>FRISCH_ALT)void frischNeu().catch(()=>{});
@@ -409,6 +427,7 @@
   async function frischLaden(d,s,tab){
     const n={},hol=(k,aktion,p)=>api2(d,aktion,p).then(x=>{n[k]=x;},()=>{}),vor=!s.spiel||s.spiel.vor_start;
     const fotos=()=>fotosLaden(d).then(x=>{n.fotos=x;},()=>{});
+    if(tab==='team'&&!s.spiel){await hol('spiel','start');return n;}
     if(tab==='puls')await Promise.all([hol('verlauf','verlauf',{filter:s.filter||'alle'}),...(vor?[hol('spiel','start'),hol('aufgabe','aufgabe')]:[])]);
     else if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[hol('spiel','start')]:s.wsicht==='gesamt'?[]:[hol('woche','woche',(wahl[d.id]||{}).woche?{woche:wahl[d.id].woche}:{}),hol('duell','duell')])]);
     else await Promise.all([hol('spiel','start'),hol('aufgabe','aufgabe'),fotos(),...(vor?[]:[api(d,'stand').then(x=>{n.stand=x;},()=>{})])]);
@@ -425,6 +444,7 @@
       if(o.dlg!==frischOrt?.dlg||frischOrt.d!==d||frischOrt.tab!==tab||!frischDa(frischOrt)||states.get(d)!==s||uid!==P696Tracker.owner()||!frei())return;
       const neu=n.spiel;
       // Die Runde hat begonnen oder ist zu Ende, oder die Teilnahme ist weg: einmal alles laden, dann stimmen Leiste und Seite
+      if(neu&&!s.spiel&&!neu.teilnahme){await o.refresh?.();return;}
       if(neu&&s.spiel&&(!neu.teilnahme||!!neu.vor_start!==!!s.spiel.vor_start||!!neu.vorbei!==!!s.spiel.vorbei)){await o.refresh?.();return;}
       const ersterStand=!s.spiel&&neu?.teilnahme;
       if(neu)s.spiel=neu;

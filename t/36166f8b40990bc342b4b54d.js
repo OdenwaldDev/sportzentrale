@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.781',v:'0.99.781',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spielstand erneut laden.',punkte:[{r:'team',t:'Bei einer kurzen Unterbrechung lädt der Run Club den Spielstand automatisch nach. Du kannst es auch direkt selbst erneut versuchen.'}]},
   {id:'0.99.780',v:'0.99.780',datum:'2026-12-25',titel:'696 Run Club',kurz:'Kader im privaten Testpack.',punkte:[{r:'team',t:'Die private Packvorschau der Spielleitung nutzt Namen und Rückennummern aus dem Kader der Ersten.'}]},
   {id:'0.99.779',v:'0.99.779',datum:'2026-12-25',titel:'696 Run Club',kurz:'Dein Bild im Run Club.',punkte:[{r:'team',t:'Dein Rundenfoto bleibt oben rechts im Profilkreis. Beim Öffnen der Packs bleibt die Sicht frei.'}]},
   {id:'0.99.776',v:'0.99.776',datum:'2026-12-25',titel:'696 Run Club',kurz:'Direkt zur Foto-Aufgabe.',punkte:[{r:'team',t:'Mitmachen öffnet den Upload. Im Verlauf siehst du vor dem Start die Aufgabenfotos. In älteren iPhone-Versionen kannst du ein Bild in Fotos kopieren und im Run Club einfügen.'}]},

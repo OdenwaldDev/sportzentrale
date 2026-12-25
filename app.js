@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.780', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.781', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.781',v:'0.99.781',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spielstand erneut laden.',punkte:[{r:'team',t:'Bei einer kurzen Unterbrechung lädt der Run Club den Spielstand automatisch nach. Du kannst es auch direkt selbst erneut versuchen.'}]},
   {id:'0.99.780',v:'0.99.780',datum:'2026-12-25',titel:'696 Run Club',kurz:'Kader im privaten Testpack.',punkte:[{r:'team',t:'Die private Packvorschau der Spielleitung nutzt Namen und Rückennummern aus dem Kader der Ersten.'}]},
   {id:'0.99.779',v:'0.99.779',datum:'2026-12-25',titel:'696 Run Club',kurz:'Dein Bild im Run Club.',punkte:[{r:'team',t:'Dein Rundenfoto bleibt oben rechts im Profilkreis. Beim Öffnen der Packs bleibt die Sicht frei.'}]},
   {id:'0.99.776',v:'0.99.776',datum:'2026-12-25',titel:'696 Run Club',kurz:'Direkt zur Foto-Aufgabe.',punkte:[{r:'team',t:'Mitmachen öffnet den Upload. Im Verlauf siehst du vor dem Start die Aufgabenfotos. In älteren iPhone-Versionen kannst du ein Bild in Fotos kopieren und im Run Club einfügen.'}]},
@@ -76239,6 +76240,24 @@ const P696Spiel = (() => {
     const tab=dlg.querySelector('[data-frisch]')?.dataset.frisch,s=states.get(d);
     clearInterval(frischUhr);frischUhr=0;frischOrt=tab&&s?{dlg,d,tab,refresh,msg,zeichnen}:null;
     if(!frischOrt)return;
+    const neu=dlg.querySelector('[data-stand-neu]');
+    if(neu){
+      const ort=frischOrt,konto=P696Tracker.owner();
+      const aktuell=()=>frischDa(ort)&&neu.isConnected&&konto&&konto===P696Tracker.owner()&&states.get(d)===s;
+      const versuch=async()=>{
+        if(!aktuell()||neu.disabled||frischLaeuft)return;
+        neu.disabled=true;neu.textContent='Wird geladen …';
+        try{await frischNeu();}catch{}finally{
+          if(aktuell()){neu.disabled=false;neu.textContent='Erneut laden';}
+        }
+      };
+      let vonHand=false;
+      neu.onclick=()=>{vonHand=true;void versuch();};
+      if(!s.startNachgeholt){
+        s.startNachgeholt=true;
+        setTimeout(()=>{if(!vonHand&&!neu.disabled)void versuch();},1800+Math.random()*800);
+      }
+    }
     if(!s.frisch){const jetzt=Date.now();s.frisch={team:jetzt,puls:jetzt,tabelle:jetzt};}
     frischUhr=setInterval(()=>void frischNeu().catch(()=>{}),FRISCH_TAKT);
     if(Date.now()-s.frisch[tab]>FRISCH_ALT)void frischNeu().catch(()=>{});
@@ -76246,6 +76265,7 @@ const P696Spiel = (() => {
   async function frischLaden(d,s,tab){
     const n={},hol=(k,aktion,p)=>api2(d,aktion,p).then(x=>{n[k]=x;},()=>{}),vor=!s.spiel||s.spiel.vor_start;
     const fotos=()=>fotosLaden(d).then(x=>{n.fotos=x;},()=>{});
+    if(tab==='team'&&!s.spiel){await hol('spiel','start');return n;}
     if(tab==='puls')await Promise.all([hol('verlauf','verlauf',{filter:s.filter||'alle'}),...(vor?[hol('spiel','start'),hol('aufgabe','aufgabe')]:[])]);
     else if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[hol('spiel','start')]:s.wsicht==='gesamt'?[]:[hol('woche','woche',(wahl[d.id]||{}).woche?{woche:wahl[d.id].woche}:{}),hol('duell','duell')])]);
     else await Promise.all([hol('spiel','start'),hol('aufgabe','aufgabe'),fotos(),...(vor?[]:[api(d,'stand').then(x=>{n.stand=x;},()=>{})])]);
@@ -76262,6 +76282,7 @@ const P696Spiel = (() => {
       if(o.dlg!==frischOrt?.dlg||frischOrt.d!==d||frischOrt.tab!==tab||!frischDa(frischOrt)||states.get(d)!==s||uid!==P696Tracker.owner()||!frei())return;
       const neu=n.spiel;
       // Die Runde hat begonnen oder ist zu Ende, oder die Teilnahme ist weg: einmal alles laden, dann stimmen Leiste und Seite
+      if(neu&&!s.spiel&&!neu.teilnahme){await o.refresh?.();return;}
       if(neu&&s.spiel&&(!neu.teilnahme||!!neu.vor_start!==!!s.spiel.vor_start||!!neu.vorbei!==!!s.spiel.vorbei)){await o.refresh?.();return;}
       const ersterStand=!s.spiel&&neu?.teilnahme;
       if(neu)s.spiel=neu;
@@ -77221,7 +77242,7 @@ const P696Spiel = (() => {
     return startHtml(d,s)||'<div class="p696sp p696sp-seite" data-spiel-start'+(s.teilnahme?' data-frisch="team"':'')+'>'+kopf('696 Run Club','Dein Start',ichKnopf)+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+gestrichenHtml(d,s)+leitHinweis(s)+
       (s.teilnahme&&laufZurueck(d)||(s.teilnahme&&s.offen?'<button type="button" class="p696sp-gross-knopf" data-spiel="eintragen">'+ikon('plus',3)+'Einheit eintragen</button>':''))+
-      '<div class="p696sp-k"><p>Gold, Packs und Tabelle laden gerade nicht. Versuch es gleich noch einmal.</p></div>'+
+      '<div class="p696sp-k"><p>Spielstand gerade nicht verfügbar.</p><button type="button" class="p696-btn primary" data-stand-neu>Erneut laden</button></div>'+
       zeilenKnopf('tab/puls','Verlauf ansehen','')+'</div>';
   }
   // Alte Einbindung in die Hülle der Laufchallenge: in Spielrunden nicht mehr benutzt (ui.js nimmt seite und reiter).
