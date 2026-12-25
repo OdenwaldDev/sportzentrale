@@ -828,6 +828,8 @@
   launch.onclick=()=>{
    if(!active()||!launch.isConnected||sheet.open)return;
    show(index);days.append(nav,rings,jump);
+   const tips=summary.querySelector(':scope > .hz-sync-help');
+   if(tips)content.append(tips);
    if(direct){direct.before(dock);samples.after(direct);direct.hidden=index!==6}
    restoreDetails=moveHealthDetails(loadWeek);
    trainingLink(sheet);sheet.showModal();sheet.scrollTop=0;paintWeek();getSamples();refreshLoad();resize?.observe(plot);
@@ -838,6 +840,8 @@
    restoreDetails?.();sheet.stopPlot();
    if(!sheet.isConnected)return;
    launch.before(nav,rings,jump);
+   const tips=content.querySelector(':scope > .hz-sync-help');
+   if(tips){tips.open=false;summary.append(tips)}
    if(active())(returnLink?.isConnected?returnLink:launch).focus({preventScroll:true});
    returnLink=null;
   };
@@ -845,7 +849,8 @@
   open.children[1].textContent='Deine Werte';
   return (key,day,link)=>{
    const row=rows.find(item=>item.dataset.measure===key);
-   if(!active()||!nav.isConnected||sheet.open||!Number.isFinite(row?.series[day]))return;
+   if(!active()||!nav.isConnected||!Number.isFinite(row?.series[day]))return;
+   if(sheet.open){picked=row;show(day);paintWeek();sheet.scrollTop=0;next.focus({preventScroll:true});return}
    returnLink=link;picked=row;show(day);launch.click();
   };
  }

@@ -262,7 +262,14 @@ function svNativUpdateStart(sv) {
     updater.addListener?.('updateAvailable', () => wechselVormerken(400))?.catch?.(() => {});
     cap.Plugins.App?.addListener?.('appStateChange', state => { if (state.isActive) beiRueckkehr(); })?.catch?.(() => {});
   } catch (_) {}
-  void starten();
+  const initial=starten();
+  sv.startPaket=async()=>{
+    await initial;
+    if(!bereit)return false;
+    await uebernehmen();
+    return wechselt;
+  };
+  sv.wechseltNativ=()=>wechselt;
 }
 
 // Nur im Store bestätigte Buildnummern. Ein Archiv oder TestFlight ist kein App-Store-Release.
@@ -414,7 +421,7 @@ function svWebUpdateErstellen(sv) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefen(); });
   setInterval(() => { if (!document.hidden) pruefen(); }, 5 * 60 * 1000);
   setTimeout(pruefen, 0);
-  return {pruefen, registrieren, versuchen, gestartet, nochmal, get ziel() { return ziel; }};
+  return {pruefen, registrieren, versuchen, gestartet, nochmal, get ziel() { return ziel; }, get wechselt() { return wechselt; }};
 }
 
 window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
@@ -1298,7 +1305,29 @@ async function loadAndStart(){
   document.body.classList.add('role-'+SV.profile.role);
   if(!(SV.profile.role==='admin'||SV.profile.role==='vorstand'||SV.profile.role==='planer'||SV.profile.role==='trainer'))document.body.classList.add('ro');
   const s=document.createElement('script'); s.src=appUrl;
-  s.onload=()=>{ document.body.classList.remove('gated'); gate.classList.add('done'); SV.webUpdate?.gestartet(); setTimeout(()=>{ gate.style.display='none'; },600); };
+  s.onload=async()=>{
+    // Die App kennt jetzt offene Vorgänge. Erst nach dieser Prüfung das Menü einblenden.
+    SV.startBereit=true;
+    const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    try{
+      if(!pushBeimStart&&!SV.fitinnDirekt&&navigator.onLine!==false){
+        await Promise.race([pause(1400),(async()=>{
+          if(SV.startPaket)await SV.startPaket();
+          else if(SV.webUpdate){
+            await SV.webUpdate.pruefen();
+            SV.webUpdate.versuchen();
+            if(SV.webUpdate.ziel&&!SV.webUpdate.wechselt)await pause(850);
+          }
+        })()]);
+      }
+      if(SV.wechseltNativ?.()||SV.webUpdate?.wechselt){
+        loading('Update wird geöffnet …',100);
+        await pause(3500);
+      }
+    }catch(_){}finally{SV.startBereit=false}
+    document.body.classList.remove('gated');gate.classList.add('done');SV.webUpdate?.gestartet();
+    setTimeout(()=>{gate.style.display='none'},600);
+  };
   s.onerror=()=>{ viewLogin('Die App konnte nicht geladen werden. Bitte neu laden.','err'); };
   document.body.appendChild(s);
 }
@@ -1360,7 +1389,7 @@ sb.auth.onAuthStateChange((ev,s)=>{
 // ein laufender Dialog oder eine echte Anmeldung hält die Übernahme auf.
 SV.updateSicher=()=>{
   if(document.visibilityState!=='visible'||window.__svbcOut||SV.fitinnDirekt)return false;
-  if(gate.classList.contains('done'))return typeof appSafeToReload==='function'&&appSafeToReload();
+  if(gate.classList.contains('done')||SV.startBereit&&!pushBeimStart)return typeof appSafeToReload==='function'&&appSafeToReload();
   const login=card.querySelector('#gLogin');
   if(pushBeimStart||!login||!login.getClientRects().length||card.querySelector('button:disabled'))return false;
   return Array.from(login.querySelectorAll('input')).every(el=>el.value===el.defaultValue);

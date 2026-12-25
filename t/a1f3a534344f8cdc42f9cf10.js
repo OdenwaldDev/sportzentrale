@@ -86,7 +86,7 @@
   }
   function squadHtml(d,s){
     const q=s.squad,sp=s.spiel;
-    if(!q||!sp?.teilnahme||sp.vor_start)return '';
+    if(!q||(!sp?.teilnahme&&!spielerBlick(d,s))||sp.vor_start)return '';
     const karten=q.squad||[],bank=q.bank||[],plaetze=q.plaetze||4,wo=q.woche||{},frei=Math.max(0,plaetze-karten.length);
     const start=q.startpack&&!q.startpack.geoeffnet,startPk=start&&(sp.packs_offen||[]).find(x=>x.quelle==='start');
     const leer=Array.from({length:frei},(_,i)=>'<div class="p696sp-sk leer"><span>'+(i<(q.leer_austritt||0)?'Platz frei. Ein Spieler aus deinem Squad ist ausgetreten.':'Freier Platz')+'</span>'+
@@ -850,16 +850,19 @@
   }
 
   // Reiter der Hülle: vor der Anmeldung ohne Leiste (11), vor dem Start Start, Verlauf und Tabelle (Lukas, 24.12.2026), danach dazu Squad und Karten (01).
+  function spielerBlick(d,s){
+    return !!s?.vorschau&&darfProben(d,s.anmeldung,s);
+  }
   function reiter(d){
     const s=states.get(d),sp=s?.spiel,erlaubt=['team'];
     if(s?.spielleitung||d?.admin)erlaubt.push('admin');
     // Ohne Spielstand (Netz) bleibt Aufzeichnen für Mitglieder erreichbar
     if(s&&!s.anmeldung&&!sp?.teilnahme&&s.teilnahme){if(s.offen||laufZurueck(d))erlaubt.push('lauf');erlaubt.push('profil','puls');return {nav:[],erlaubt};}
     if(!s&&laufZurueck(d))erlaubt.push('lauf');
-    if(!s||s.anmeldung||!sp?.teilnahme)return {nav:[],erlaubt};
+    if(!spielerBlick(d,s)&&(!s||s.anmeldung||!sp?.teilnahme))return {nav:[],erlaubt};
     erlaubt.push('profil','karten','puls','tabelle');
     const leiste=[['team','Start'],['puls','Verlauf'],['squad','Squad'],['tabelle','Tabelle'],['karten','Karten']];
-    if(!sp.vor_start)erlaubt.push('squad','lauf');
+    if(!sp.vor_start){erlaubt.push('squad');if(!s.vorschau)erlaubt.push('lauf')}
     return {nav:leiste.filter(([k])=>!sp.vor_start||['team','puls','tabelle'].includes(k)).map(([k,t])=>[k,t,ikon(k)]),erlaubt};
   }
   // Kopf für Seiten, deren Inhalt ui.js baut (Aufzeichnen, Profil, Verwaltung der Runde)
@@ -874,7 +877,11 @@
     const s=states.get(d);extraJetzt=extra||null;
     if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht.</p><button type="button" class="p696-btn primary" data-runde-neu>Erneut laden</button></div></div>';
     if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
-    if(s.anmeldung)return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
+    if(spielerBlick(d,s)&&tab!=='admin'){
+      if(tab==='tabelle'&&!Array.isArray(s.tabelle?.zeilen)||tab==='puls'&&!Array.isArray(s.spielverlauf?.eintraege))
+        return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club',tab==='puls'?'Verlauf':'Tabelle')+'<button type="button" class="p696-btn" data-runde-neu>Erneut laden</button></div>';
+      if(tab==='karten')return '<div class="p696sp p696sp-seite">'+kopf('','Karten',ichKnopf)+probePack()+'</div>';
+    }else if(s.anmeldung&&tab!=='admin')return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
     if(tab==='puls')return Array.isArray(s.spielverlauf?.eintraege)?spielVerlaufHtml(d,s):verlaufHtml(d,s);
     if(tab==='squad')return squadHtml(d,s)||'<div class="p696sp p696sp-seite">'+kopf('','Dein Squad')+'<div class="p696sp-k"><p>Dein Squad gibt es ab dem Start der Runde.</p></div></div>';
@@ -957,6 +964,11 @@
       if(foto){rahmen.classList.add('da');rahmen.innerHTML=fotoImg(foto);}
       else rahmen.append(...profil.querySelectorAll('svg'));
       profil.replaceChildren(rahmen);
+    }
+    if(spielerBlick(d,s)){
+      for(const b of dlg.querySelectorAll('[data-spiel]')){
+        if(!['tabtab','filter','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
+      }
     }
     vorFotos(dlg,d,s,msg);
     probeBinden(dlg,d,s);

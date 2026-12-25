@@ -311,7 +311,18 @@ const P696Spiel = (() => {
       const [an,st]=await Promise.all([lade(true,()=>api2(d,'einwilligung')),lade(true,()=>api(d,'stand'))]);
       if(st?.spielleitung){
         const [leitung,aufgabe]=await Promise.all([lade(true,()=>api(d,'pruefliste')),lade(true,()=>api2(d,'aufgabe'))]);
-        states.set(d,{...st,leitung,aufgabe,anmeldung:an||{}});
+        const view={...st,leitung,aufgabe,anmeldung:an||{}};
+        if(darfProben(d,an,view)&&!(an.darf&&an.erwachsen&&an.offen)){
+          const vor=Date.now()<Date.parse(d.start),vorbei=Date.now()>Date.parse(d.ende);
+          const [tabelle,spielverlauf,woche,endstand]=await Promise.all([
+            lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'verlauf',{filter:'alle'})),
+            lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand'))]);
+          const tage=Math.round((Date.parse(berlinTag(d.start))-Date.parse(heute()))/86400000);
+          Object.assign(view,{vorschau:true,tabelle,spielverlauf,woche,endstand,filter:'alle',squad:{squad:[],bank:[],offen:false},
+            spiel:{teilnahme:false,vor_start:vor,vorbei,tage_bis_start:tage,heute:heute(),teilnehmer:tabelle?.zeilen?.length,
+              woche_nr:Math.floor(-tage/7)+1,wochen:Math.ceil((Date.parse(d.ende)-Date.parse(d.start))/604800000)}});
+        }
+        states.set(d,view);
       }else if(an)states.set(d,{anmeldung:an});else states.delete(d);
       return;
     }

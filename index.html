@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.791">
+<meta name="app-build" content="beta-0.99.792">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4041,6 +4041,11 @@ body.gated{overflow:hidden;}
 }
 @media(prefers-reduced-motion:reduce){#gate .g-card,#gate .g-msg.show{animation:none}}
 
+#gate:not(.fit-direkt) #gload .bar{height:4px;overflow:hidden;border-radius:4px;background:#ffffff1a}
+#gate:not(.fit-direkt) #gload .bar i{background:linear-gradient(90deg,#80baff,#c7e9bc);border-radius:inherit}
+#gate:not(.fit-direkt) #gload p{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+@media(prefers-reduced-motion:no-preference){#gate:not(.fit-direkt) #gload .bar:not(.ind) i{transition:width .32s cubic-bezier(.2,.8,.2,1)}}
+
 </style>
 <style>dialog.wechsel{width:min(440px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:26px;padding:0;background:#141c1b;color:#f5faf7;text-align:left;color-scheme:dark;margin:auto}
 .wechsel::backdrop{background:#040909cc;backdrop-filter:blur(8px)}
@@ -4610,10 +4615,10 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.791", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.792", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
-<script src="boot.js?v=a32dda7db7f4"></script>
+<script src="boot.js?v=9bf645eac81f"></script>
 <script>
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.792',v:'0.99.792',datum:'2026-12-25',titel:'Direkt zum Überblick',kurz:'Mehr Platz für deine Werte.',punkte:[{r:'team',t:'Schlafdetails und Verbindungsfragen findest du in Health. Bereitstehende Updates werden beim Start geprüft.'}]},
   {id:'0.99.791',v:'0.99.791',datum:'2026-12-25',titel:'Free Run',kurz:'Nach dem Funkloch.',punkte:[{r:'team',t:'Mit aktiviertem Abgleich aktualisiert Free Run deine Bestzeiten, sobald du wieder online und im Laufmenü bist.'}]},
   {id:'0.99.790',v:'0.99.790',datum:'2026-12-25',titel:'Free Run',kurz:'Deine Bestzeiten im Konto.',punkte:[{r:'team',t:'Erwachsene können ihre schnellsten Zeiten über 1, 5 und 10 km freiwillig zwischen Geräten abgleichen.'}]},
   {id:'0.99.789',v:'0.99.789',datum:'2026-12-25',titel:'Free Run',kurz:'Laufen ohne Wertung.',punkte:[{r:'team',t:'Freier Lauf mit persönlichem Verlauf auf diesem Gerät. In der B-Jugend mit Stoppuhr und eigener Streckenangabe.'}]},
