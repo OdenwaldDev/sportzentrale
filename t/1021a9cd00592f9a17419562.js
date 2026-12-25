@@ -513,6 +513,7 @@ const P696 = (() => {
       '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+(!offline&&typeof P696Spiel!=='undefined'?P696Spiel.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
+
     clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;
     if(dlg.querySelector('.p696-setup')){
       const hint=dlg.querySelector('[data-gps-access]');
@@ -588,6 +589,7 @@ const P696 = (() => {
     else if(tab==='admin')inhalt='<form novalidate>'+P696Spiel.seite('admin',d,extra)+(d.admin?'<details class="p696sp-verwaltung p696sp-altseite"><summary>Runde verwalten</summary>'+management()+'</details>':'')+'</form>'+
       (d.admin&&typeof P696Club!=='undefined'?'<div class="p696sp-altseite">'+P696Club.html('admin',d)+'</div>':'');
     else inhalt='<form novalidate>'+P696Spiel.seite(tab,d,extra)+'</form>';
+
     const leiste=rr.nav.length&&!['lauf','admin'].includes(tab);
     return '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body">'+inhalt+'</div>'+
       (leiste?'<nav aria-label="696 Run Club">'+rr.nav.map(([id,t,ic])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+ic+'<span>'+esc(t)+'</span></button>').join('')+'</nav>':'');

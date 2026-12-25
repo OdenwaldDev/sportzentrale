@@ -772,13 +772,14 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   const titel=teamTraining?(T.length?'Nächster Termin':'Deine Termine'):'Hallo '+jkE(d.vorname)+', '+jkE(d.mannschaft && d.mannschaft.name);
   k.innerHTML=`${hinweis}<h3>${titel}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
     ${rest.length||plan.length>T.length ? `<button type="button" class="btn ${teamTraining?'':'sm'} ghost" id="jkAlle">Alle Termine${teamTraining&&offen?(offen===1?' · 1 Antwort offen':' · '+offen+' weitere offen'):''}</button>` : ''}`;
+  if(d.mannschaft?.id==='b'&&jkIstKind()&&typeof P696!=='undefined'&&P696.freeBanner)k.prepend(P696.freeBanner(true));
   jkWinter696(k,d);jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkWinter696(k,d){
  if(d.mannschaft?.id!=='b'||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
  const uid=SVU.id,box=document.createElement('details');
  box.dataset.j696='';box.dataset.owner=uid;
  box.style.cssText='margin:14px 0;border-radius:20px;overflow:hidden;background:#162021;color:#f6faf8';
- box.innerHTML='<summary style="cursor:pointer;padding:18px;background:linear-gradient(90deg,#0b1518 10%,#0b151848),url(project696/media/winterstart.webp) center/cover"><small style="color:#d9ff87">B-JUGEND · WINTERRUNDE</small><strong style="display:block;font-size:24px">696 Run Club</strong>28.12. bis 24.01.</summary><div style="padding:16px" aria-live="polite"></div>';
+ box.innerHTML='<summary style="cursor:pointer;padding:18px;background:linear-gradient(90deg,#0b1518 10%,#0b151848),url(project696/media/winterstart.webp) center/cover"><small style="color:#d9ff87">B-JUGEND · WINTERRUNDE</small><strong style="display:block;font-size:24px">696 Run Club</strong><run-endspurt ende="2027-01-24T22:59:59.999Z"></run-endspurt></summary><div style="padding:16px" aria-live="polite"></div>';
  k.prepend(box);
  const out=box.lastElementChild,valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&jkIstKind();
  let busy=false;

@@ -1,3 +1,288 @@
+      area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
+        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
+        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen · letzte 100 Läufe</p>':'')+
+        (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+' · '+pace(x.m,x.s)+' min/km'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+          (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
+          (x.manual?'':Object.keys(x.best||{}).map(k=>'<p>Schnellste '+Number(k)/1000+' km · '+clock(x.best[k])+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join('')+action('clear','Verlauf löschen'):'');
+    }
+    function tick(){
+      if(!valid()){modal.close();return}
+      if(waiting)return;
+      const {run:r,signal,active}=T.state();
+      if(!junior&&r&&!r.free){area.innerHTML='<p>Schließe zuerst deinen Challenge-Lauf ab.</p>';return}
+      if(junior?!started:!r){if(phase!=='ready')show();return}
+      const done=junior?!!ended:r.phase==='paused',s=junior?Math.floor(((ended||Date.now())-started)/1000):T.dauer(r),m=junior?0:r.preview||0;
+      const next=done?'done':'running';
+      if(phase!==next){
+        phase=next;stopPulse();
+        area.innerHTML='<div data-metrics></div>'+(done?
+          (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
+          choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'<p>Beide Angaben sind freiwillig.</p>'+action('save','Lauf speichern',true)+action('drop','Verwerfen'):
+          '<p data-gps></p>'+action('end','Lauf beenden',true)+'<div data-heart></div>');
+        if(!done&&!junior&&typeof fwGurtPlugin==='function'&&typeof hzDirektPuls==='function'){
+          const ble=fwGurtPlugin();
+          if(ble){
+            pulse=hzDirektPuls(ble,()=>valid()&&T.state().run===r&&T.state().active);
+            area.querySelector('[data-heart]').append(pulse);
+            const value=pulse.querySelector('strong');
+            if(value){observer=new MutationObserver(()=>{const n=parseInt(value.textContent);if(!value.hidden&&n>0&&n<260)beats.push(n)});observer.observe(value,{childList:true,subtree:true,characterData:true})}
+          }
+        }
+      }
+      const metrics=area.querySelector('[data-metrics]');
+      if(metrics)metrics.innerHTML=junior?'<h2>'+clock(s)+'</h2>':result(m,s);
+      if(!done){
+        const gps=area.querySelector('[data-gps]');
+        gps.textContent=junior?'Stoppuhr läuft':signal||(!active?'GPS pausiert':'GPS aktiv');
+        if(!junior&&!active)gps.insertAdjacentHTML('beforeend',action('resume','GPS fortsetzen'));
+      }
+    }
+    const ask=text=>new Promise(resolve=>{
+      const q=document.createElement('dialog');q.className='p696-sheet';
+      q.innerHTML='<h3>'+esc(text)+'</h3><form method="dialog">'+
+        '<button class="p696-btn" value="no" autofocus>Abbrechen</button><button class="p696-btn" value="yes">Bestätigen</button></form>';
+      modal.append(q);q.addEventListener('close',()=>{q.remove();resolve(valid()&&q.returnValue==='yes')},{once:true});q.showModal();
+    });
+    modal.oncancel=e=>{if(e.target===modal&&(waiting||junior&&started))e.preventDefault()};
+    modal.onclick=async ev=>{
+      const btn=ev.target.closest('[data-go]');if(!btn||waiting||!valid())return;
+      const cmd=btn.dataset.go,r=T.state().run;
+      waiting=true;btn.disabled=true;say('');
+      try{
+        if(cmd==='close'){if(junior&&started&&!await ask('Stoppuhr und Lauf verwerfen?'))return;modal.close();return}
+        if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];show()}
+        if(cmd==='go'){
+          if(junior)started=Date.now();
+          else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});say('')}
+        }
+        if(cmd==='resume'&&r?.free)await T.weiter();
+        if(cmd==='end'){if(junior)ended=Date.now();else if(r?.free)await T.beenden()}
+        if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;
+        if(cmd==='save'){
+          const m=junior?Math.round(Number(area.querySelector('[name=km]').value.replace(',','.'))*1000):r?.preview;
+          const s=junior?Math.floor((ended-started)/1000):T.dauer(r);
+          if(!(m>0&&m<=300000&&s>0)||!junior&&(!r?.free||r.phase!=='paused'||r.data.punkte.length<2))throw Error('Für ein Ergebnis fehlen noch Strecke oder Laufzeit.');
+          const e=area.querySelector('[name=e]:checked')?.value,f=area.querySelector('[name=f]:checked')?.value;
+          const item={id:junior?started:r.id,at:junior?started:Date.parse(r.data.beginn),m,s,e,f};
+          item.manual=junior;
+          if(!junior){
+            item.best=E.freeBest(r.data.punkte);
+            item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
+          }
+          const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
+          localStorage.setItem(key,JSON.stringify(next));history=next;
+          const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
+          const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
+          say('Gespeichert. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beats.length>=5?'Ø Puls aus '+beats.length+' Messungen: '+Math.round(beats.reduce((a,b)=>a+b)/beats.length)+' bpm. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
+        }
+        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=0;beats=[];if(valid())show()}
+      }catch(err){say(err.message||'Bitte erneut versuchen.')}
+      finally{waiting=false;btn.disabled=false;if(valid())tick()}
+    };
+    if(!junior)await T.recover('free-run').catch(e=>say(e.message));
+    if(!valid()){modal.close();return;}
+    window.addEventListener('p696track',tick);timer=setInterval(tick,1000);tick();
+  }
+  return {open,home,logout,freeBanner};
+})();
+
+/* Veranstaltungsstudio: private Fotoserien, unabhängig vom Spielplan. */
+const FOST = { epoche:0, operationNr:0, ansichtNr:0, uid:'', host:null, weg:'studio', d:null, id:null, version:0, frei:null, dirty:false, revision:0,
+  format:'feed', index:0, phase:'fotos', busy:false, speichern:null, timer:null, module:null,
+  thumbs:new Map(), blobs:new Map(), bilder:new Map(), ladeBlobs:new Map(), ladeThumbs:new Map(), ladeBilder:new Map(), urls:new Map(), renderNr:0, meldung:'', konflikt:null, paket:null };
+const fostE = v => svEsc(String(v == null ? '' : v));
+const fostKlon = d => JSON.parse(JSON.stringify(d));
+const fostQ = s => FOST.host && FOST.host.querySelector(s);
+const fostRecht = () => typeof pkDarf === 'function' && pkDarf();
+const fostSchluessel = () => 'sv_fotoserie_entwurf_' + FOST.uid;
+// Jeder asynchrone Auftrag gehört einem Konto und einer geöffneten Datenfassung.
+// Der tatsächliche Anmeldestand wird ebenfalls geprüft, auch vor dem nächsten Studio-Aufruf.
+const fostKonto = () => SVB.user && SVB.user.id || '';
+function fostKontext(){ return {uid:FOST.uid,epoche:FOST.epoche}; }
+function fostGueltig(k){ return !!k && !!k.uid && k.uid===FOST.uid && k.uid===fostKonto() && k.epoche===FOST.epoche && (k.operation===undefined || k.operation===FOST.operationNr); }
+function fostPruefKontext(k){ if(!fostGueltig(k)){ const e=Error('Der frühere Vorgang wurde beendet.');e.name='VstVeraltet';throw e; } }
+async function fostWarten(p,k){ try{const r=await p;fostPruefKontext(k);return r;}catch(e){fostPruefKontext(k);throw e;} }
+function fostEigenerStand(k){ k.epoche=FOST.epoche; }
+function fostMeldung(t){ FOST.meldung = String(t || ''); const e=fostQ('[data-fost-status]'); if(e)e.textContent=FOST.meldung; }
+function fostFehlerSichtbar(){const e=fostQ('[data-fost-status]');if(e){e.tabIndex=-1;e.scrollIntoView({block:'center',behavior:'auto'});e.focus({preventScroll:true});}}
+function fostFehler(e){ return String(e && e.message || e || 'Bitte erneut versuchen.').slice(0,700); }
+async function fostModule(){
+  if(!FOST.module) FOST.module=Promise.all(['core','bilder','render','export'].map(n=>import('./studio-serien/veranstaltung_'+n+'.mjs?v='+encodeURIComponent(APP_BUILD)))).then(([core,bilder,render,ex])=>({core,bilder,render,ex})).catch(e=>{ FOST.module=null; throw e; });
+  return FOST.module;
+}
+async function fostRpc(name,args={}){
+  if(!SVB.sb || !SVB.user)throw Error('Bitte zuerst anmelden.');
+  const {data,error}=await SVB.sb.rpc(name,args); if(error)throw Error(error.message || 'Speichern ist gerade nicht möglich.');
+  if(data && data.ok===false && !data.konflikt)throw Error(data.error || 'Die Änderung konnte nicht gespeichert werden.');
+  return data;
+}
+function fostEntwurfMerken(){
+  if(!FOST.d || !FOST.dirty || !FOST.uid)return;
+  try{ sessionStorage.setItem(fostSchluessel(),JSON.stringify({id:FOST.id,version:FOST.version,daten:FOST.d})); }catch(e){}
+}
+function fostAendern(zeichnen=true){
+  if(FOST.busy)return; FOST.dirty=true; FOST.revision++; FOST.frei=null; FOST.paket=null;
+  fostEntwurfMerken(); clearTimeout(FOST.timer); FOST.timer=setTimeout(()=>fostSpeichern().catch(()=>{}),1000);
+  fostMeldung('Änderungen werden gespeichert …');
+  const cb=fostQ('#fostGeprueft'); if(cb)cb.checked=false;
+  const teilen=fostQ('#fostBilderTeilen'); if(teilen)teilen.hidden=true;
+  if(zeichnen)fostZeichnen();
+}
+function fostUebernehmen(r){ FOST.epoche++;FOST.id=r.id; FOST.version=r.version; FOST.d=fostKlon(r.daten); FOST.frei=r.frei; FOST.dirty=false; FOST.konflikt=null; FOST.revision++; }
+async function fostSpeichern(){
+  clearTimeout(FOST.timer);const eintritt=fostKontext();
+  if(!fostGueltig(eintritt))return false;
+  if(FOST.speichern){ await FOST.speichern;if(!fostGueltig(eintritt))return false;if(FOST.dirty && !FOST.konflikt)return fostSpeichern();return !FOST.dirty; }
+  if(!FOST.dirty || !FOST.d)return true;if(FOST.konflikt)return false;
+  const rev=FOST.revision,uid=FOST.uid,epoche=FOST.epoche,id=FOST.id,daten=fostKlon(FOST.d),version=FOST.version;
+  const lauf=(async()=>{
+    try{
+      const r=await fostRpc('fotoserie_merken',{p_id:id,p_version:version,p_daten:daten});
+      if(FOST.uid!==uid || fostKonto()!==uid || FOST.epoche!==epoche || (FOST.id!==id && id!==null))return false;
+      if(r.konflikt){FOST.konflikt=r;fostEntwurfMerken();fostKonfliktZeigen();return false;}
+      FOST.id=r.id;FOST.version=r.version;FOST.frei=r.frei;
+      if(FOST.revision===rev){FOST.dirty=false;try{sessionStorage.removeItem(fostSchluessel());}catch(e){}fostMeldung('Gespeichert');}
+      else{fostEntwurfMerken();clearTimeout(FOST.timer);FOST.timer=setTimeout(()=>fostSpeichern().catch(()=>{}),500);}
+      return !FOST.dirty;
+    }catch(e){if(FOST.uid!==uid || fostKonto()!==uid || FOST.epoche!==epoche)return false;fostEntwurfMerken();fostMeldung('Noch nicht gespeichert. '+fostFehler(e));return false;}
+  })();
+  FOST.speichern=lauf;try{return await lauf;}finally{if(FOST.speichern===lauf)FOST.speichern=null;}
+}
+function fostKonfliktZeigen(){
+  const box=fostQ('#fostKonflikt'); if(!box)return;
+  box.hidden=false; box.innerHTML='<b>Jemand hat diese Serie inzwischen geändert.</b><p>Deine Änderungen bleiben hier erhalten. Lade den aktuellen Stand oder sichere deine Fassung als eigene Serie.</p><div class="fost-row"><button type="button" class="fost-btn" id="fostServer">Aktuellen Stand laden</button><button type="button" class="fost-btn fost-secondary" id="fostKopie">Meine Fassung als Kopie sichern</button></div>';
+  fostQ('#fostServer').onclick=()=>{const r=FOST.konflikt; if(!r)return; fostUebernehmen(r); try{sessionStorage.removeItem(fostSchluessel());}catch(e){} fostEditor();};
+  fostQ('#fostKopie').onclick=()=>fostArbeit(async k=>{
+    const {core}=await fostWarten(fostModule(),k),alt=fostKlon(FOST.d),leer=core.neu();leer.titel=(alt.titel+' Kopie').slice(0,160);leer.fakten=alt.fakten;
+    const neu=await fostWarten(fostRpc('fotoserie_merken',{p_id:null,p_version:0,p_daten:leer}),k);
+    for(const p of alt.fotos){const pfad=neu.id+'/'+p.id+'.'+p.pfad.split('.').pop();const r=await fostWarten(SVB.sb.storage.from('studio-fotoserien').copy(p.pfad,pfad),k);if(r.error)throw Error('Die Kopie eines Fotos ist fehlgeschlagen. Deine bisherige Fassung bleibt erhalten.');p.pfad=pfad;}
+    alt.titel=leer.titel;const r=await fostWarten(fostRpc('fotoserie_merken',{p_id:neu.id,p_version:neu.version,p_daten:alt}),k);
+    if(r.konflikt)throw Error('Die neue Kopie wurde gleichzeitig geändert. Bitte erneut versuchen.');fostRessourcenFrei();fostUebernehmen(r);fostEigenerStand(k);try{sessionStorage.removeItem(fostSchluessel());}catch(e){}fostEditor();fostMeldung('Als eigene Serie gespeichert.');
+  });
+  fostMeldung('Speicherkonflikt. Bitte eine der beiden Möglichkeiten wählen.');
+}
+function fostRessourcenFrei(){
+  FOST.renderNr++;for(const b of FOST.bilder.values())b.close?.();FOST.bilder.clear();FOST.blobs.clear();
+  FOST.ladeBlobs.clear();FOST.ladeThumbs.clear();FOST.ladeBilder.clear();
+  for(const u of FOST.thumbs.values())URL.revokeObjectURL(u);FOST.thumbs.clear();FOST.urls.clear();FOST.paket=null;
+}
+function fostSitzungWechseln(uid=''){
+  fostEntwurfMerken();clearTimeout(FOST.timer);FOST.epoche++;FOST.operationNr++;FOST.ansichtNr++;
+  fostRessourcenFrei();FOST.d=null;FOST.id=null;FOST.version=0;FOST.dirty=false;FOST.frei=null;FOST.konflikt=null;FOST.entfernt=null;FOST.meldung='';FOST.busy=false;FOST.speichern=null;FOST.uid=uid;
+  if(FOST.host?.querySelector('.fost'))FOST.host.replaceChildren();
+  if(FOST.nativeBlatt){try{FOST.nativeBlatt.remove();}catch(e){}FOST.nativeBlatt=null;}
+}
+async function fostStart(P,weg='studio'){
+  const uid=fostKonto();if(FOST.uid!==uid)fostSitzungWechseln(uid);
+  if(!P || !fostRecht() || !uid)return;
+  FOST.host=P;FOST.weg=weg;const k=fostKontext(),ansicht=++FOST.ansichtNr;document.body.classList.remove('st-voll');
+  try{await fostWarten(fostModule(),k);if(ansicht!==FOST.ansichtNr || P!==FOST.host)return;if(FOST.d)fosteOderListe();else await fostListe();}
+  catch(e){if(!fostGueltig(k) || ansicht!==FOST.ansichtNr || P!==FOST.host || e.name==='VstVeraltet')return;P.innerHTML='<div class="card"><h2>Veranstaltungen</h2><p>'+fostE(fostFehler(e))+'</p><button type="button" class="btn" id="fostNochmal">Erneut versuchen</button></div>';P.querySelector('#fostNochmal').onclick=()=>fostStart(P,weg);}
+}
+function fosteOderListe(){fostEditor();}
+function fostKopf(untertitel){return '<header class="fost-head"><div><span class="fost-eyebrow">SV/BSC STUDIO</span><h2>Veranstaltungen</h2><p>'+fostE(untertitel)+'</p></div><button type="button" class="fost-btn fost-secondary" id="fostZurueck">'+(FOST.d?'Alle Fotoserien':'Zurück zum Studio')+'</button></header>';}
+function fostZurueckBinden(){ const b=fostQ('#fostZurueck'); if(b)b.onclick=async()=>{
+  if(FOST.busy)return;const k=fostKontext();if(FOST.d){if(!await fostSpeichern() || !fostGueltig(k))return;FOST.epoche++;FOST.d=null; FOST.id=null; fostRessourcenFrei(); return fostListe();}
+  FOST.host=null; if(FOST.weg==='studio'){ST.ansicht='liste';stListe();}else tkModus('spieltag');
+};}
+async function fostListe(){
+  const P=FOST.host,k=fostKontext(),ansicht=++FOST.ansichtNr;if(!P || !fostGueltig(k))return;
+  P.innerHTML='<div class="fost">'+fostKopf('Aus euren Fotos wird eine zusammenhängende Serie für Instagram.')+'<div class="fost-intro"><div><h3>Fotos von eurer Veranstaltung</h3><p>Fotos auswählen, Reihenfolge und Ausschnitte prüfen. Feed und Story bekommen jeweils einen eigenen Satz im Vereinsdesign.</p><p class="fost-meta">Bis zu 40 Ausgangsfotos. Höchstens 20 Folien je Serie.</p></div><button type="button" class="fost-btn" id="fostNeu">Neue Fotoserie</button></div><p data-fost-status role="status" aria-live="polite">Lade Fotoserien …</p><div id="fostProjekte" class="fost-projekte"></div></div>';
+  fostZurueckBinden(); fostQ('#fostNeu').onclick=()=>fostArbeit(fostNeu);
+  let entwurf;try{entwurf=JSON.parse(sessionStorage.getItem(fostSchluessel())||'null');}catch(e){}
+  if(entwurf?.id && entwurf.daten){const b=document.createElement('button');b.type='button';b.className='fost-btn fost-secondary';b.textContent='Ungespeicherte Änderungen wiederherstellen';b.onclick=()=>fostOeffnen(entwurf.id,entwurf);fostQ('.fost-intro').appendChild(b);}
+  try{const liste=await fostWarten(fostRpc('fotoserie_liste'),k);if(ansicht!==FOST.ansichtNr || P!==FOST.host || FOST.d || !P.contains(fostQ('#fostProjekte')))return;
+    const aktiv=liste.filter(p=>!p.archiviert),archiv=liste.filter(p=>p.archiviert);
+    const karte=p=>'<button type="button" class="fost-projekt" data-fost-id="'+fostE(p.id)+'"><b>'+fostE(p.titel)+'</b><span>'+p.anzahl_fotos+' Fotos · '+p.anzahl_feed+' Feed · '+p.anzahl_story+' Story</span><small>'+(p.archiviert?'Archiv':p.frei?'Geprüft':'Entwurf')+'</small></button>';
+    fostQ('#fostProjekte').innerHTML=(aktiv.length?aktiv.map(karte).join(''):'<p>Noch keine Fotoserie. Lege eine Serie an und wähle eure Fotos aus.</p>')+(archiv.length?'<details><summary>Archiv ('+archiv.length+')</summary>'+archiv.map(karte).join('')+'</details>':'');
+    fostQ('#fostProjekte').querySelectorAll('[data-fost-id]').forEach(b=>b.onclick=()=>fostOeffnen(b.dataset.fostId));fostMeldung('');
+  }catch(e){if(fostGueltig(k) && ansicht===FOST.ansichtNr && P===FOST.host && e.name!=='VstVeraltet')fostMeldung('Die Fotoserien konnten nicht geladen werden. '+fostFehler(e));}
+}
+async function fostNeu(k=fostKontext()){
+  const {core}=await fostWarten(fostModule(),k);FOST.epoche++;fostEigenerStand(k);FOST.entfernt=null;FOST.d=core.neu();FOST.d.titel='Neue Fotoserie';FOST.id=null;FOST.version=0;FOST.frei=null;FOST.konflikt=null;FOST.phase='fotos';FOST.index=0;FOST.dirty=true;FOST.revision++;
+  const ok=await fostWarten(fostSpeichern(),k);if(!ok){FOST.d=null;return;}fostEditor();fostQ('#fostTitel')?.focus();
+}
+async function fostOeffnen(id,entwurf){await fostArbeit(async k=>{
+  if(FOST.dirty && !await fostWarten(fostSpeichern(),k))return;
+  const r=await fostWarten(fostRpc('fotoserie_laden',{p_id:id}),k);
+  if(r.archiviert){fostMeldung('Diese Serie liegt im Archiv.');const box=fostQ('#fostProjekte');if(box){const b=document.createElement('button');b.type='button';b.className='fost-btn';b.textContent='Serie aus dem Archiv holen';b.onclick=()=>fostArbeit(async neuK=>{const n=await fostWarten(fostRpc('fotoserie_archivieren',{p_id:id,p_version:r.version,p_an:false}),neuK);if(n.konflikt)throw Error('Der Archifostand wurde inzwischen geändert. Bitte die Liste neu laden.');fostRessourcenFrei();fostUebernehmen(n);fostEigenerStand(neuK);fostEditor();});box.prepend(b);}return;}
+  fostRessourcenFrei();fostUebernehmen(r);fostEigenerStand(k);FOST.phase='fotos';FOST.index=0;
+  if(entwurf){const {core}=await fostWarten(fostModule(),k);FOST.d=core.normalisieren(entwurf.daten);FOST.dirty=true;FOST.revision++;if(entwurf.version!==r.version)FOST.konflikt=r;}
+  fostEditor();if(entwurf){fostEntwurfMerken();if(FOST.konflikt)fostKonfliktZeigen();else fostMeldung('Ungespeicherte Änderungen wiederhergestellt. Bitte speichern.');}
+});}
+async function fostArbeit(tun){
+  if(FOST.busy || !FOST.uid || FOST.uid!==fostKonto())return;const k=fostKontext();k.operation=++FOST.operationNr;FOST.busy=true;fostBusy();
+  try{return await tun(k);}catch(e){if(fostGueltig(k) && e.name!=='VstVeraltet'){fostMeldung(fostFehler(e));fostFehlerSichtbar();}}
+  finally{if(k.uid===FOST.uid && k.uid===fostKonto() && k.operation===FOST.operationNr){FOST.busy=false;fostBusy();}}
+}
+function fostBusy(){if(!FOST.host)return;FOST.host.querySelectorAll('.fost input,.fost textarea,.fost select,.fost button').forEach(e=>{if(FOST.busy){e.dataset.fostWarDisabled=e.disabled?'1':'0';e.disabled=true;}else if(e.dataset.fostWarDisabled!==undefined){e.disabled=e.dataset.fostWarDisabled==='1';delete e.dataset.fostWarDisabled;}});FOST.host.querySelector('.fost')?.setAttribute('aria-busy',FOST.busy?'true':'false');}
+function fostFeld(label,id,wert,max=240){return '<label class="fost-feld" for="'+id+'"><span>'+label+'</span><input id="'+id+'" value="'+fostE(wert)+'" maxlength="'+max+'"></label>';}
+function fostEditor(){
+  const d=FOST.d,P=FOST.host;if(!P||!d)return;
+  P.innerHTML='<div class="fost">'+fostKopf(d.titel)+'<div class="fost-toolbar"><nav aria-label="Fotoserie bearbeiten">'+[['fotos','1. Fotos'],['serie','2. Serie'],['download','3. Download']].map(([k,t])=>'<button type="button" class="fost-tab '+(FOST.phase===k?'on':'')+'" data-fost-phase="'+k+'" aria-current="'+(FOST.phase===k?'step':'false')+'">'+t+'</button>').join('')+'</nav><button type="button" class="fost-btn fost-secondary" id="fostSpeichern">Speichern</button></div><p class="fost-status" data-fost-status role="status" aria-live="polite">'+fostE(FOST.meldung||'Gespeichert')+'</p><div class="fost-warn" id="fostKonflikt" role="alert" hidden></div><div id="fostInhalt"></div></div>';
+  fostZurueckBinden();fostQ('#fostSpeichern').onclick=()=>fostSpeichern();
+  P.querySelectorAll('[data-fost-phase]').forEach(b=>b.onclick=()=>{FOST.phase=b.dataset.fostPhase;fostEditor();fostQ('#fostInhalt h3')?.focus();});
+  if(FOST.phase==='fotos')fostFotos();else if(FOST.phase==='serie')fostSerie();else fostDownload();
+  if(FOST.konflikt)fostKonfliktZeigen();if(FOST.busy)fostBusy();
+}
+function fostFotos(){
+  const d=FOST.d,f=d.fakten,h=fostQ('#fostInhalt');
+  h.innerHTML='<div class="fost-fakten"><h3 tabindex="-1">Was war los?</h3><div class="fost-grid">'+fostFeld('Name der Fotoserie','fostTitel',d.titel,160)+fostFeld('Veranstaltung','fostAnlass',f.anlass)+fostFeld('Datum','fostDatum',f.datum,80)+fostFeld('Ort','fostOrt',f.ort)+'</div>'+fostFeld('Unsere Aufgabe, zum Beispiel Bewirtung','fostRolle',f.rolle)+'<label class="fost-feld"><span>Was soll der Beitrag erzählen?</span><textarea id="fostFakten" rows="3" maxlength="6000" placeholder="Nur Angaben, die ihr sicher wisst.">'+fostE(f.text)+'</textarea></label></div><section class="fost-fotobereich"><div class="fost-row"><div><h3>Fotos auswählen <span id="fostFotoAnzahl">'+d.fotos.length+'/40</span></h3><p>JPEG, PNG oder WebP. HEIC, wenn dein Browser es lesen kann. Je Eingabefoto höchstens 25 MiB.</p></div><label class="fost-btn fost-upload">Fotos hochladen<input type="file" id="fostDateien" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif" multiple></label></div><p class="fost-meta">Die Kameradateien auf deinem Gerät bleiben unverändert. Im privaten Studio speichern wir neu berechnete Bilder mit bis zu 3200 Pixeln an der langen Seite, ohne Kamerametadaten.</p><div id="fostGalerie" class="fost-galerie"></div></section><div class="fost-vorschlag"><h3>Eine Serie zusammenstellen</h3><p>Ein gemeinsames Raster verbindet die Folien. Du kannst danach jedes Foto, jeden Ausschnitt und jeden Text ändern.</p><div class="fost-row"><label class="fost-feld"><span>Feed, bis zu</span><input id="fostFeedAnzahl" type="number" min="1" max="20" value="'+(d.feed.length||8)+'"></label><label class="fost-feld"><span>Story, bis zu</span><input id="fostStoryAnzahl" type="number" min="1" max="20" value="'+(d.story.length||3)+'"></label><button type="button" class="fost-btn" id="fostVorschlag">Serie zusammenstellen</button><button type="button" class="fost-btn fost-secondary" id="fostKi">Mit KI kuratieren</button></div><p class="fost-meta">Die KI erhält kleine Bildkopien und deine Veranstaltungsangaben für einen Vorschlag zu Auswahl, Reihenfolge und Texten. Sie veröffentlicht nichts. Ohne KI kannst du die Serie vollständig selbst bearbeiten.</p><div id="fostNeuHinweis" class="fost-warn" hidden></div></div>';
+  for(const [id,key] of [['fostAnlass','anlass'],['fostDatum','datum'],['fostOrt','ort'],['fostRolle','rolle']])fostQ('#'+id).oninput=e=>{f[key]=e.target.value;fostAendern(false);};
+  fostQ('#fostTitel').oninput=e=>{d.titel=e.target.value;fostAendern(false);};fostQ('#fostFakten').oninput=e=>{f.text=e.target.value;fostAendern(false);};
+  fostQ('#fostDateien').onchange=e=>{const files=[...e.target.files];e.target.value='';fostHochladen(files);};
+  fostQ('#fostVorschlag').onclick=()=>fostVorschlagFragen(false);fostQ('#fostKi').onclick=()=>fostVorschlagFragen(true);fostGalerie();
+}
+function fostGalerie(){const h=fostQ('#fostGalerie');if(!h)return;const d=FOST.d;
+  h.innerHTML=d.fotos.map((p,i)=>'<article class="fost-foto '+(p.ausgeschlossen?'aus':'')+'"><div class="fost-thumb" data-fost-thumb="'+fostE(p.id)+'"></div><b>'+String(i+1).padStart(2,'0')+' '+fostE(p.name)+'</b><label><input type="checkbox" data-fost-nehmen="'+fostE(p.id)+'" '+(!p.ausgeschlossen?'checked':'')+'> Im Vorschlag verwenden</label><label class="fost-feld"><span>Bildinhalt</span><select data-fost-rolle="'+fostE(p.id)+'">'+[['','Automatisch / offen'],['auftakt','Überblick'],['aktion','Aktion'],['detail','Detail'],['gruppe','Gruppe / Team'],['helfer','Helfer'],['abschluss','Abschluss']].map(([v,t])=>'<option value="'+v+'"'+(p.rolle===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+(p.analyse?.grund?'<small>'+fostE(p.analyse.grund)+'</small>':'')+'</article>').join('')||'<div class="fost-leer">Wähle eure Fotos aus. Danach kannst du die Serie zusammenstellen.</div>';
+  h.querySelectorAll('[data-fost-nehmen]').forEach(e=>e.onchange=()=>{d.fotos.find(p=>p.id===e.dataset.fostNehmen).ausgeschlossen=!e.checked;fostAendern(false);});
+  h.querySelectorAll('[data-fost-rolle]').forEach(e=>e.onchange=()=>{d.fotos.find(p=>p.id===e.dataset.fostRolle).rolle=e.value;fostAendern(false);});
+  fostMiniaturen(h);
+}
+async function fostBlob(p){
+  const k=fostKontext();fostPruefKontext(k);
+  if(!FOST.d?.fotos.some(f=>f.id===p.id && f.pfad===p.pfad)){const e=Error('Die frühere Fotoauswahl wurde beendet.');e.name='VstVeraltet';throw e;}
+  if(FOST.blobs.has(p.id)){const b=FOST.blobs.get(p.id);FOST.blobs.delete(p.id);FOST.blobs.set(p.id,b);return b;}
+  if(FOST.ladeBlobs.has(p.id))return fostWarten(FOST.ladeBlobs.get(p.id),k);
+  const lauf=(async()=>{const r=await fostWarten(SVB.sb.storage.from('studio-fotoserien').download(p.pfad),k);if(r.error || !r.data)throw Error('„'+p.name+'“ konnte nicht geladen werden. Bitte erneut versuchen.');
+    FOST.blobs.set(p.id,r.data);while(FOST.blobs.size>4)FOST.blobs.delete(FOST.blobs.keys().next().value);return r.data;})();
+  FOST.ladeBlobs.set(p.id,lauf);try{return await lauf;}finally{if(FOST.ladeBlobs.get(p.id)===lauf)FOST.ladeBlobs.delete(p.id);}
+}
+async function fostThumb(p){
+  const k=fostKontext();fostPruefKontext(k);if(FOST.thumbs.has(p.id))return FOST.thumbs.get(p.id);if(FOST.ladeThumbs.has(p.id))return fostWarten(FOST.ladeThumbs.get(p.id),k);
+  const lauf=(async()=>{const {bilder}=await fostWarten(fostModule(),k),blob=await fostWarten(fostBlob(p),k),mini=await fostWarten(bilder.miniatur(blob),k);
+    const url=URL.createObjectURL(mini.blob);FOST.thumbs.set(p.id,url);return url;})();
+  FOST.ladeThumbs.set(p.id,lauf);try{return await lauf;}finally{if(FOST.ladeThumbs.get(p.id)===lauf)FOST.ladeThumbs.delete(p.id);}
+}
+async function fostMiniaturen(h){
+  if(!h)return;const k=fostKontext(),id=FOST.id;
+  for(const el of h.querySelectorAll('[data-fost-thumb]')){
+    if(!fostGueltig(k) || !h.isConnected || id!==FOST.id)return;
+    try{const p=FOST.d.fotos.find(p=>p.id===el.dataset.fostThumb);if(!p)continue;const url=await fostWarten(fostThumb(p),k);if(!h.isConnected || id!==FOST.id)return;
+      const im=document.createElement('img');im.src=url;im.alt=p.name;im.loading='lazy';el.replaceChildren(im);
+    }catch(e){if(!fostGueltig(k) || !h.isConnected || e.name==='VstVeraltet')return;el.textContent='Vorschau nicht geladen';}
+  }
+}
+async function fostBild(id){
+  const k=fostKontext();fostPruefKontext(k);const p=FOST.d?.fotos.find(p=>p.id===id);if(!p)throw Error('Ein Foto fehlt. Bitte die Bildauswahl prüfen.');
+  if(FOST.bilder.has(id)){const b=FOST.bilder.get(id);FOST.bilder.delete(id);FOST.bilder.set(id,b);return b;}
+  if(FOST.ladeBilder.has(id))return fostWarten(FOST.ladeBilder.get(id),k);
+  const lauf=(async()=>{
+    const blob=await fostWarten(fostBlob(p),k);let bild;
+    try{
+      if(typeof createImageBitmap==='function'){try{bild=await createImageBitmap(blob);fostPruefKontext(k);}catch(e){if(e.name==='VstVeraltet')throw e;}}
+      if(!bild){fostPruefKontext(k);const u=URL.createObjectURL(blob);try{bild=await new Promise((ok,nein)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>nein(Error('Das Foto lässt sich nicht anzeigen.'));im.src=u;});}finally{URL.revokeObjectURL(u);}fostPruefKontext(k);}
+      FOST.bilder.set(id,bild);while(FOST.bilder.size>3){const key=FOST.bilder.keys().next().value;FOST.bilder.get(key).close?.();FOST.bilder.delete(key);}return bild;
+    }catch(e){bild?.close?.();throw e;}
+  })();
+  FOST.ladeBilder.set(id,lauf);try{return await lauf;}finally{if(FOST.ladeBilder.get(id)===lauf)FOST.ladeBilder.delete(id);}
+}
+async function fostHochladen(files){await fostArbeit(async k=>{
+  const {bilder}=await fostWarten(fostModule(),k),fehler=[];
+  if(!files.length)return;if(FOST.d.fotos.length+files.length>40)throw Error('Es passen noch '+(40-FOST.d.fotos.length)+' Fotos in diese Serie. Bitte entsprechend weniger auswählen.');
+  if(!await fostWarten(fostSpeichern(),k))return;const serieId=FOST.id;
+  for(let i=0;i<files.length;i++){
+    fostPruefKontext(k);fostMeldung('Foto '+(i+1)+'/'+files.length+' wird vorbereitet …');
     try{const p=await fostWarten(bilder.vorbereiten(files[i]),k);
       if(FOST.d.fotos.some(f=>f.hash===p.hash)){fehler.push(p.name+': bereits vorhanden, nicht doppelt hochgeladen.');continue;}
       const id=crypto.randomUUID(),pfad=serieId+'/'+id+'.jpg',r=await fostWarten(SVB.sb.storage.from('studio-fotoserien').upload(pfad,p.blob,{contentType:'image/jpeg',upsert:false}),k);

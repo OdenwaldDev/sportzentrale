@@ -110,7 +110,33 @@ const P696Engine = (() => {
     if(!(flags&4)||i+3>v.byteLength)return null;
     return {m:v.getUint8(i)+256*v.getUint8(i+1)+65536*v.getUint8(i+2),speed};
   }
-  return {distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,mapPath,ftms};
+  // Zeit am exakten Distanzpunkt linear interpolieren. Beide Fensterkanten prüfen.
+  function freeBest(points){
+    const path=[[0,0]],best={};let meters=0;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dt=b[0]-a[0],step=distance(a,b);
+      if(!Number.isFinite(step)||Math.max(a[3],b[3])>30||a[4]!==b[4]||!(dt>=.2&&dt<=30)||step>7*dt)return {};
+      if(step>=.55*dt)meters+=step;
+      path.push([meters,b[0]-points[0][0]]);
+    }
+    for(const target of [1000,5000,10000]){
+      if(meters<target)continue;
+      let min=Infinity;
+      for(const reverse of [false,true]){
+        const track=reverse?path.slice().reverse().map(([m,t])=>[meters-m,path.at(-1)[1]-t]):path;
+        let j=1;
+        for(const [m,t] of track){
+          while(j<track.length&&track[j][0]<m+target)j++;
+          if(j===track.length)break;
+          const [x,y]=track[j-1],[u,v]=track[j];
+          if(u>x)min=Math.min(min,y+(v-y)*(m+target-x)/(u-x)-t);
+        }
+      }
+      if(Number.isFinite(min)&&min>=target/7)best[target]=Math.ceil(min);
+    }
+    return best;
+  }
+  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
@@ -172,6 +198,7 @@ const P696Tracker = (() => {
         const b=r.data.punkte.length>1?bilanz(r):{m:0,sec:0};r.preview=b.m;r.moving=b.sec;
         const info={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,m:b.m,sec:b.sec,spiel:true};
         // Von selbst gespeichert, stünde sie dem Screenshot im Weg (für die Zeit gibt es dann schon einen Lauf). Sie wartet darum im Ziel auf die Entscheidung.
+        if(r.free){await save();notify();return;}
         if(fastLeer(r)){await save();notify();info.offen=true;window.dispatchEvent(new CustomEvent('p696auto',{detail:info}));return;}
         if(b.m<100){await discard();info.leer=true;}
         else await finish();
@@ -358,13 +385,13 @@ const P696Tracker = (() => {
     if(uid!==owner()||!c)return;
     const key=membershipKey(uid,c);
     memberships.set(key,membership);
-    if(run?.owner===uid&&run.c===c&&!belongs(run,membership)){
+    if(run?.owner===uid&&!run.free&&run.c===c&&!belongs(run,membership)){
       const abandoned=run;run=null;
       await cleanup();await writing.catch(()=>{});await E.remove(abandoned.key);unlock();notify();
     }
     for(const row of await E.list(uid)){
       if(memberships.get(key)!==membership||uid!==owner())return;
-      if(row.c===c&&!belongs(row,membership))await E.remove(row.key);
+      if(!row.free&&row.c===c&&!belongs(row,membership))await E.remove(row.key);
     }
   }
   function record(p,closing=false){
@@ -378,7 +405,7 @@ const P696Tracker = (() => {
       if(p[3]>45)return;
       // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
       run.data.beginn=new Date(p[0]*1000).toISOString();
-      void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
+      if(!run.free)void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
     }
     if(spielt(run)){
       const s=E.genau(p)?E.schritt(points.findLast(E.genau),p,grenze(run)):null;
@@ -433,20 +460,21 @@ const P696Tracker = (() => {
       const uid=owner(),epoch=session;
       await pausing;
       const now=Date.now();
-      if(!uid||uid!==owner()||epoch!==session||d.darf!==true||d.jugendschutz||!d.mitglied_seit||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))
+      const free=d.free===true&&d.id==='free-run'&&d.spiel===true;
+      if(!uid||uid!==owner()||epoch!==session||d.darf!==true||d.jugendschutz||(!free&&(!d.mitglied_seit||!d.teilnahme||!d.start||!(now>=new Date(d.start).getTime()&&now<new Date(d.ende).getTime()))))
         throw new Error('Die Challenge ist noch nicht oder nicht mehr geöffnet.');
-      const allowed=()=>epoch===session&&uid===owner()&&d.darf===true&&!d.jugendschutz&&(!memberships.has(membershipKey(uid,d.id))||
+      const allowed=()=>epoch===session&&uid===owner()&&d.darf===true&&!d.jugendschutz&&(free||!memberships.has(membershipKey(uid,d.id))||
         !!d.mitglied_seit&&sameJoin(memberships.get(membershipKey(uid,d.id)),d.mitglied_seit));
       await recover(d.id);
       if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
       if(!run){
-        run=E.make(uid,d.id);run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
+        run=E.make(uid,d.id);if(free)run.free=true;run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
         // Für das Weiterlaufen nach Neuladen ohne Netz: der Stand der Runde und die Schalter liegen beim Lauf
         if(d.spiel===true){
           run.spiel=true;run.phase='recording';run.grenze=Number(settings.grenze)||4.8;run.opt={hear:!!settings.hear,vibrate:!!settings.vibrate,zeigen:!!settings.zeigen};
-          run.stand={id:d.id,spiel:true,darf:true,teilnahme:true,jugendschutz:false,pack:!!d.pack,mitglied_seit:d.mitglied_seit,start:d.start,ende:d.ende};
+          run.stand=free?{id:d.id,free:true,spiel:true,darf:true,ende:d.ende}:{id:d.id,spiel:true,darf:true,teilnahme:true,jugendschutz:false,pack:!!d.pack,mitglied_seit:d.mitglied_seit,start:d.start,ende:d.ende};
           zurueckAm=0;
         }
         await save();
@@ -455,7 +483,7 @@ const P696Tracker = (() => {
         settings=run.opt||settings;blindDazu(run);if(run.data.punkte.length)zurueckAm=now/1000;
       }
       takt=now/1000;
-      if(!allowed()||run?.owner!==uid||!belongs(run,d.mitglied_seit))throw new Error('Die Teilnahme hat sich geändert.');
+      if(!allowed()||run?.owner!==uid||(!free&&!belongs(run,d.mitglied_seit)))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
       run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
@@ -577,6 +605,7 @@ const P696Tracker = (() => {
   }
   async function finish(){
     const r=run;if(!r||r.owner!==owner())return;await pause(undefined,true);if(run!==r||r.owner!==owner())return;
+    if(r.free)throw new Error('Freie Läufe bleiben außerhalb der Challenge.');
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     if(!spielt(r)||!r.data.ende)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
     r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();return sync();
@@ -622,6 +651,7 @@ const P696Tracker = (() => {
         syncAgain=false;
         const confirmed=new Map();
         for(const row of await E.list(uid)){
+          if(row.free)continue;
           if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid||epoch!==session||attempt&&row.abgelehnt)continue;
           try{
             if(!confirmed.has(row.c)){

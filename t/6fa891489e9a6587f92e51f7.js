@@ -875,6 +875,8 @@ function hzBereiche(home,hello,plan){
   // Fit-Inn-Banner und Kursantwort stehen hinter der Laufkarte, sobald es sie gibt, also außerhalb des Begrüßungsblocks (R1, Punkt 4, Lukas 23.12.2026).
   // Verschwindet der Block, gehen sie mit.
   const fitinnWeg=()=>home.querySelectorAll(':scope > :is(.hz-studio,.hz-kurs)').forEach(x=>x.remove());
+  const fr=home.querySelector(':scope > .fr696');
+  if(fr&&(fr.dataset.uid!==SVU?.id||junior||plan.k==='jugendkind'||SVU?.jugend_spieler||view?.on||home.dataset.bereich!=='gesundheit'))fr.remove();
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
   if(plan.k==='jugendkind'||(typeof jkIstKind==='function'&&jkIstKind())){
     fitinnWeg();hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
@@ -997,6 +999,9 @@ function hzBereiche(home,hello,plan){
   const day=row.querySelector('.hz-form');
   if((player||view?.ready&&view.uid===uid)&&!SVU.jugend_spieler&&home.dataset.bereich==='gesundheit'){
     if(!day)row.querySelector('.hz-switch').after(hzTagesform(home,uid));
+    if(player&&!junior&&!view?.on&&!fr?.isConnected&&typeof P696!=='undefined'&&P696.freeBanner){
+      const free=P696.freeBanner();free.dataset.uid=uid;home.append(free);
+    }
   }else if(day){day.clearDay();day.remove()}
   if((player||view)&&!SVU.jugend_spieler){
     let gear=home.querySelector(':scope > .hz-gear');
@@ -1252,6 +1257,8 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     if(fitinn.length){
       const run=folge.findIndex(x=>x.id==='p696entry');folge.splice(run<0?1:run+1,0,...fitinn);
     }
+    const freeRun=home.querySelector(':scope > .fr696');
+    if(freeRun){const at=folge.indexOf(freeRun);if(at>=0)folge.splice(at,1);const idx=folge.findIndex(x=>x.id==='p696entry');folge.splice(idx<0?1:idx+1,0,freeRun);}
     // Nur die Store-Einladung nach vorn holen. Laufende Trainingsansichten bleiben unberührt.
     const install=home.querySelector(':scope > #appStore[data-native-install]');
     if(install&&!install.hasAttribute('data-hz-weg')&&!install.hidden){

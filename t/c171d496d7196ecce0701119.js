@@ -283,12 +283,12 @@
   }
   function anmeldungHtml(d,a,s){
     if(!a)return '';
-    const kick='696 Run Club · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende);
+    const kick='696 Run Club'+(a.darf&&a.erwachsen&&a.offen?' · '+tagPunkt(d.start)+' bis '+tagPunkt(d.ende):'');
     const sek=(t,inh)=>'<div class="p696sp p696sp-seite p696sp-anmeldung" data-spiel-anmeldung>'+kopf(esc(kick),t)+(s?.spielleitung?leitHinweis(s):'')+inh+'</div>';
     if(a.mitglied)return '';
     // Stand trennt Jugend von ungeprüft. Die lokale Demo braucht keinen Kadernachweis.
     const demo=darfProben(d,a,s)?'<div class="p696sp-k" data-privat696></div>':'';
-    if(demo&&!(a.darf===true&&a.erwachsen===true&&a.offen===true))return sek('Privater Test',demo);
+    if(demo&&!(a.darf===true&&a.erwachsen===true&&a.offen===true))return sek('Laufchallenge','<div class="fr696-winter"><small>696 RUN CLUB</small><strong>'+esc(d.name||'Winterrunde')+'</strong><run-endspurt ende="'+esc(d.ende)+'"></run-endspurt></div><details class="p696sp-k"><summary>Testpack &amp; Sammlung</summary>'+demo+'</details>');
     // Bei fehlender Berechtigung liefert der Server nur darf und erwachsen.
     if(a.erwachsen===false)return sek('Ab 18 Jahren','<div class="p696sp-k"><p>Deine Kilometer kannst du weiter im Jugendbereich festhalten.</p></div>');
     if(a.darf===false && a.offen!==false)return sek('Kader fehlt','<div class="p696sp-k"><p>Für die Anmeldung braucht es einen Platz im Kader der Ersten oder Zweiten.</p></div>');
