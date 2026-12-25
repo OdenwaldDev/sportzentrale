@@ -715,7 +715,7 @@ const P696 = (() => {
     if(!stand?.etappe696||!Number.isFinite(stand.meter))return '';
     const m=stand.meter,ziele=[696000,996000,1896000],namen=['Bronze','Silber','Gold'];
     const fertig=ziele.filter(z=>m>=z).length;
-    return '<div class="p696-siegel" data-erreicht="'+fertig+'">'+ziele.map((z,i)=>
+    return '<div class="p696-siegel" data-erreicht="'+fertig+'">'+ziele.slice(0,fertig+1).map((z,i)=>
       '<span class="'+(i<fertig?'erreicht':i===fertig?'naechste':'')+'"><b>'+['696','996','1.896'][i]+'</b>'+namen[i]+(i<fertig?' ✓':'')+'</span>').join('')+'</div>';
   }
   function siegelStart(el){

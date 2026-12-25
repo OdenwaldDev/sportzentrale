@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.774', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.775', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,7 +20037,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
-  {id:'0.99.774',v:'0.99.774',datum:'2026-12-25',titel:'696 Run Club',kurz:'Drei Ziele für die Winterrunde.',punkte:[{r:'team',t:'Bei 696, 996 und 1.896 km schaltet ihr gemeinsam Bronze, Silber und Gold frei. Mit einem kompatiblen Bluetooth-Pulssensor kannst du in der App beim Lauf deinen Puls sehen. Gib deine maximale Herzfrequenz für die Zonen ein.'}]},
+  {id:'0.99.775',v:'0.99.775',datum:'2026-12-25',titel:'696 Run Club',kurz:'Gemeinsam zum Kabinenfest.',punkte:[{r:'team',t:'Im Run Club seht ihr, wie viele Kilometer euch noch bis zum gemeinsamen Ziel fehlen.'}]},
+  {id:'0.99.774',v:'0.99.774',datum:'2026-12-25',titel:'696 Run Club',kurz:'Drei Ziele für die Winterrunde.',punkte:[{r:'team',t:'Bei 696 km holt ihr gemeinsam das Kabinenfest. Mit einem kompatiblen Bluetooth-Pulssensor kannst du in der App beim Lauf deinen Puls sehen. Gib deine maximale Herzfrequenz für die Zonen ein.'}]},
   {id:'0.99.773',v:'0.99.773',datum:'2026-12-25',titel:'696 Run Club · Winterrunde',kurz:'Die Preise im Überblick.',punkte:[{r:'team',t:'In der Anmeldung, den Regeln und der Tabelle findest du die Preise für Gold und Laufkilometer. Beim Zurückkehren erkennt der Teamfeed sichtbare Beiträge wieder.'}]},
   {id:'0.99.772',v:'0.99.772',datum:'2026-12-25',titel:'Deine Woche und deine Packs',kurz:'In Health kannst du die letzten sieben abgeschlossenen Tage mit der Vorwoche vergleichen.',punkte:[{t:'Schlaf, Ruhepuls und Aktivenergie zeigen den Durchschnitt und die Zahl der Messtage. Tippe auf die letzte Nacht für den Vergleich mit deinem Schlafziel.'},{t:'Ohne Schlafziel vergleichen wir die letzte Nacht mit deinem Median aus mindestens drei früheren Nächten.'},{t:'Einheit gespeichert, Pack lädt nicht? Mit „Pack erneut prüfen“ fragst du den Status ab, ohne noch einmal einzutragen.'},{t:'Beim Wechsel zwischen Konten und Runden bleiben die Spielerfotos getrennt.'}]},
   {id:'0.99.770',v:'0.99.770',datum:'2026-12-25',titel:'696 Run Club · Start, Verlauf und Tabelle',kurz:'Vor dem Start gibt es drei Seiten. Sie halten sich selbst aktuell.',punkte:[{r:'team',t:'Auf „Start“ öffnest du deine Packs. Im „Verlauf“ stehen die Fotos der Runde, in der „Tabelle“ Gold und alle Angemeldeten.'},{r:'team',t:'Unter jedem Foto kannst du einen Daumen geben und einen Kommentar schreiben.'},{r:'team',t:'Neue Fotos, Daumen, Kommentare und Gold kommen von selbst, ohne dass du den Run Club neu öffnest.'},{r:'team',t:'Fotos wählst du immer aus deiner Galerie.'}]},
@@ -78080,7 +78081,7 @@ const P696 = (() => {
     if(!stand?.etappe696||!Number.isFinite(stand.meter))return '';
     const m=stand.meter,ziele=[696000,996000,1896000],namen=['Bronze','Silber','Gold'];
     const fertig=ziele.filter(z=>m>=z).length;
-    return '<div class="p696-siegel" data-erreicht="'+fertig+'">'+ziele.map((z,i)=>
+    return '<div class="p696-siegel" data-erreicht="'+fertig+'">'+ziele.slice(0,fertig+1).map((z,i)=>
       '<span class="'+(i<fertig?'erreicht':i===fertig?'naechste':'')+'"><b>'+['696','996','1.896'][i]+'</b>'+namen[i]+(i<fertig?' ✓':'')+'</span>').join('')+'</div>';
   }
   function siegelStart(el){
