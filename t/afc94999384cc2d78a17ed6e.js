@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.796',v:'0.99.796',datum:'2026-12-25',titel:'696 Run Club',kurz:'Challenge und Free Run auf einen Blick.',punkte:[{r:'team',t:'Wische zwischen den Wertungen. Unter der Bestenliste startest du deinen freien Lauf.'}]},
   {id:'0.99.795',v:'0.99.795',datum:'2026-12-25',titel:'696 Run Club und Fit-Inn',kurz:'Neuer Einstieg ins Training.',punkte:[{r:'team',t:'Der Run Club öffnet mit Ranking und zwei direkten Einstiegen. Der Fit-Inn-Bogen wartet auf das Logo.'}]},
   {id:'0.99.794',v:'0.99.794',datum:'2026-12-25',titel:'Free Run',kurz:'Dein Lauf, dein Tempo.',punkte:[{r:'team',t:'Alte Challenge-Aufnahmen bleiben erhalten. Erwachsene können zum Lauf einladen und sich freiwillig anfeuern lassen.'}]},
   {id:'0.99.793',v:'0.99.793',datum:'2026-12-25',titel:'696 Run Club',kurz:'Spieleransicht für die Leitung.',punkte:[{r:'admin',t:'Ohne Teilnahme kannst du Packs im Ghost-Modus ausprobieren. Dein Teststand bleibt auf diesem Gerät und zählt nicht zur Wertung.'}]},

@@ -763,7 +763,7 @@
           const board=document.createElement('section');
           board.className='fr696-board';
           board.innerHTML='<div>'+['Coins','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
-          hub.querySelector('header').after(board);
+          hub.querySelector('.fr696-winter').after(board);
           let rows=null,mode=0,personal=null;
           const draw=()=>{
             const list=board.querySelector('section');
