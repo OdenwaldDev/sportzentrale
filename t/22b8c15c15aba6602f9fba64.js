@@ -485,7 +485,7 @@ const P696 = (() => {
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
-    const previousRun=dlg.querySelector('[data-run-presence]');
+    const previousRun=dlg.querySelector('[data-run-presence]'),oldPulse=dlg.querySelector('.p696-herz');
     if(d.jugendschutz){
       dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
       return;
@@ -547,6 +547,7 @@ const P696 = (() => {
     if(!offline&&((d.teilnahme&&d.darf)||(tab==='admin'&&d.admin))&&typeof P696Club!=='undefined')P696Club.bind(dlg,d,refresh,msg);
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
     // 0.99.590 Spielschicht Stufe 1: Eintragen, Verlauf, Melden, Spielleitung (spielschicht.js)
+    laufSensor(oldPulse);siegelStart(dlg);
     if(!offline&&typeof P696Spiel!=='undefined')P696Spiel.bind(dlg,d,refresh,msg,()=>{render();live();});
     if(!offline){
       gemeinsamBinden(dlg,d,refresh);
@@ -580,7 +581,7 @@ const P696 = (() => {
   // 0.99.680 Hülle der Spielrunde: Seiten aus spielschicht.js, Aufzeichnen und Profil von hier, Leiste Start, Verlauf, Squad, Tabelle, Karten
   function spielHuelle(){
     const rr=P696Spiel.reiter(d),haupt=(season.belohnungen||[]).find(r=>r.haupt)||(season.belohnungen||[])[0];
-    const extra={ziel:{meter:d.stand?.meter,ziel:d.stand?.ziel||d.ziel,titel:haupt?.titel||''}};
+    const extra={ziel:{siegel:etappen696(d.stand),fest:d.stand?.fest696,meter:d.stand?.meter,ziel:d.stand?.ziel||d.ziel,titel:haupt?.titel||''}};
     let inhalt;
     if(tab==='lauf')inhalt=P696Spiel.kopfSeite('lauf')+'<form novalidate class="p696sp-altseite">'+tracker()+'</form>';
     else if(tab==='profil')inhalt='<form novalidate>'+spielProfil()+'</form>';
@@ -710,13 +711,30 @@ const P696 = (() => {
     return section('Deine letzten sieben Tage','<div class="p696-week-chart">'+days.map(x=>'<div title="'+niceDay(x.key)+'"><b>'+km(x.meters)+'<small> km</small></b><i aria-hidden="true" style="height:'+Math.max(2,Math.round(42*x.meters/largest))+'px"></i><span>'+esc(x.date)+'</span></div>').join('')+'</div>');
   }
   // Der Server liefert nur das aktuell sichtbare Ziel. Beide Anzeigen nutzen denselben Stand.
+  function etappen696(stand){
+    if(!stand?.etappe696||!Number.isFinite(stand.meter))return '';
+    const m=stand.meter,ziele=[696000,996000,1896000],namen=['Bronze','Silber','Gold'];
+    const fertig=ziele.filter(z=>m>=z).length;
+    return '<div class="p696-siegel" data-erreicht="'+fertig+'">'+ziele.map((z,i)=>
+      '<span class="'+(i<fertig?'erreicht':i===fertig?'naechste':'')+'"><b>'+['696','996','1.896'][i]+'</b>'+namen[i]+(i<fertig?' ✓':'')+'</span>').join('')+'</div>';
+  }
+  function siegelStart(el){
+    const row=el?.querySelector('.p696-siegel'),n=Number(row?.dataset.erreicht);
+    if(!n||!me()||document.hidden||!row.getClientRects().length)return;
+    try{
+      const k='sv696/etappen26/'+me();
+      if(Number(localStorage.getItem(k))>=n)return;
+      localStorage.setItem(k,String(n));
+      row.children[n-1].classList.add('neu');
+    }catch{}
+  }
   function teamZahl(stand){
     if(!stand||!Number.isFinite(stand.meter)||!(stand.ziel>0))return '<p>Der Kilometerstand ist gerade nicht verfügbar.</p>';
     const meter=stand.meter,ziel=stand.ziel,prozent=Math.min(100,Math.floor(meter*1000/ziel)/10);
     return (stand.stufe?'<small class="p696-etappe">Stufe '+esc(stand.stufe)+'</small>':'')+
       '<div class="p696-total">'+fmt(Math.floor(meter/10)/100,2)+' <small>km</small></div>'+
       '<p>von '+km(ziel)+' Mannschaftskilometern</p><progress max="100" value="'+prozent+'" aria-label="Gemeinsames Laufziel"></progress>'+
-      '<small class="p696-proz" style="--run-pct:'+prozent+'%">'+fmt(prozent,1)+' %'+(meter>=ziel?' · Ziel erreicht':'')+'</small>'+duellHtml(stand)+serieHtml(stand);
+      '<small class="p696-proz" style="--run-pct:'+prozent+'%">'+fmt(prozent,1)+' %'+(meter>=ziel?' · Ziel erreicht':'')+'</small>'+etappen696(stand)+duellHtml(stand)+serieHtml(stand);
   }
   /* 0.99.293: Mannschaftsduell (ohne Namen) und eigene Wochenserie aus p696_teamstand */
   function duellHtml(stand){
@@ -737,7 +755,7 @@ const P696 = (() => {
       (schutz>0?'<span class="p696-schutz">'+schutz+'× Serienschutz</span>':'')+'<small>'+text+' Alle 3 Wochen gibt es einen Serienschutz für eine verpasste Woche.</small></div>';
   }
   function teamAnzeige(stand){return '<div class="p696-teamzahl">'+teamZahl(stand)+'</div>';}
-  function farbe(el,stand){if(el)el.dataset.laufstufe=String(stand?.stufe||1);}
+  function farbe(el,stand){if(el)el.dataset.laufstufe=String(stand?.etappe696||stand?.stufe||1);}
   let homeModel=null;
   const socialAnsichten=new WeakMap();
   function gemeinsamHtml(view,stand){
@@ -788,7 +806,15 @@ const P696 = (() => {
           if(model)gemeinsamAnsicht(banner,'home',model,recheckHome);
         }
         if(club?.id===id&&dlg?.open&&d===club&&viewOwner===uid){
-          d.stand=stand;farbe(dlg,stand);gemeinsamAnsicht(dlg,tab,d,refresh);
+          const alt=d.stand;d.stand=stand;
+          if(stand.etappe696&&dlg.querySelector('[data-mannschaftsziel]')&&tab==='team'&&
+            (stand.meter!==alt?.meter||stand.ziel!==alt?.ziel)&&!dlg.querySelector('dialog[open]')){
+            const neu=document.createElement('template');neu.innerHTML=spielHuelle();
+            const ziel=neu.content.querySelector('[data-mannschaftsziel]');
+            if(ziel)dlg.querySelector('[data-mannschaftsziel]').replaceWith(ziel);
+            siegelStart(dlg);
+          }
+          farbe(dlg,stand);gemeinsamAnsicht(dlg,tab,d,refresh);
           const hero=dlg.querySelector('.p696-hero .p696-teamzahl');if(hero)hero.innerHTML=teamZahl(stand);
           const rest=dlg.querySelector('[data-laufrest]');if(rest)rest.textContent=km(Math.max(0,stand.ziel-stand.meter));
           const weg=dlg.querySelector('[data-laufweg]');if(weg)weg.innerHTML=teamWeg(stand);
@@ -1105,10 +1131,47 @@ const P696 = (() => {
     return '<p class="'+(wach?'p696sp-leise klein':'p696sp-hinweis')+'" data-wach="'+(wach?'an':'aus')+'">'+esc(wach?'Dein Bildschirm bleibt an. Sperr ihn nicht, sonst fehlen Kilometer.':
       istIphone()?'Dein Bildschirm kann von selbst ausgehen, dann fehlen Kilometer. Stell am iPhone unter Einstellungen, Anzeige & Helligkeit die automatische Sperre auf „Nie“.':sonst)+'</p>';
   }
+  function laufZone(bpm,max){
+    if(!Number.isInteger(max)||max<100||max>240||!Number.isInteger(bpm)||bpm<1)return '';
+    if(bpm>max)return 'Über HFmax · Einstellung prüfen';
+    if(bpm*2<max)return 'Unter Zone 1';
+    return 'Zone '+Math.min(5,Math.floor(bpm*10/max)-4)+' · '+Math.round(bpm*100/max)+' %';
+  }
+  function laufSensor(alt){
+    const slot=dlg.querySelector('[data-laufpuls]'),run=T.state().run;
+    if(!slot||!run||!T.state().active||!run.spiel||d.jugendschutz||!d.darf||!d.teilnahme||viewOwner!==me()){
+      alt?.stop?.();return;
+    }
+    if(alt?.passt?.()){slot.append(alt);return;}
+    alt?.stop?.();
+    const ble=typeof fwGurtPlugin==='function'&&fwGurtPlugin();
+    if(!ble||typeof hzDirektPuls!=='function')return;
+    const owner=me(),parent=dlg;
+    const passt=()=>parent===dlg&&parent.open&&tab==='lauf'&&owner===me()&&owner===viewOwner&&
+      T.state().run===run&&T.state().active&&run.phase==='recording'&&!d.jugendschutz&&d.darf&&d.teilnahme;
+    const root=hzDirektPuls(ble,passt);
+    root.passt=passt;root.classList.add('p696-herz');
+    const wert=root.querySelector('strong'),zone=document.createElement('span'),feld=document.createElement('label');
+    feld.innerHTML='Eigene HFmax für Zonen <input type="number" inputmode="numeric" min="100" max="240" step="1" placeholder="bpm">';
+    const max=feld.querySelector('input');
+    const update=()=>{
+      const bpm=wert.hidden?null:parseInt(wert.textContent,10);
+      zone.textContent=laufZone(bpm,max.valueAsNumber);
+      zone.hidden=!zone.textContent;
+      root.dataset.zone=zone.textContent.match(/^Zone ([1-5])/)?.[1]||'';
+    };
+    wert.after(zone);zone.className='p696-hfzone';
+    root.querySelector('section').append(feld);
+    max.oninput=update;
+    const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
+    const stop=root.stop;
+    root.stop=()=>{watch.disconnect();stop();zone.textContent='';max.value='';};
+    slot.append(root);update();
+  }
   function spLauf(run,active,signal,startet){
     const ziel=imZiel(run),b=ziel&&T.bilanz()||null,m=b?b.m:run.preview||0,s=b?b.sec:T.dauer(run),schnitt=m>50&&s>0?s*1000/m:0,ab=einheitMeter();
     const drei='<div class="p696sp-laufdrei"><div><b id="p696zeit">'+clock(s)+'</b><span>Zeit</span></div><div><b id="p696schnitt">'+(schnitt?clock(schnitt):'0:00')+'</b><span>Ø min/km</span></div>'+
-      (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(active&&run.instant?clock(run.instant):'0:00')+'</b><span>aktuell</span></div>')+'</div>';
+      (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(active&&run.instant&&Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0)<20?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
     const zahl='<div class="p696sp-laufzahl"><strong id="p696dist">'+km(m)+'</strong><span>Kilometer</span></div>';
     const karte='<div id="p696route" class="p696-map-frame p696sp-laufkarte wartet'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
     if(ziel){
@@ -1135,7 +1198,7 @@ const P696 = (() => {
     }
     const status='<p class="p696sp-laufstatus'+(active||startet?'':' pause')+'" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):startet?'Messung startet wieder':'Gerade keine Messung')+'</p>';
     const knoepfe='<div class="p696sp-laufknoepfe">'+(active||startet?'':rund('weiteraufnehmen','Weiter messen','eins'))+rund('beenden','Beenden','zwei')+'</div>';
-    return karte+'<div class="p696sp-laufpanel">'+status+zahl+drei+'<div id="p696pack" class="p696sp-packziel">'+packZeile(m,s)+'</div>'+knoepfe+'<p id="p696gps" class="p696sp-leise klein">'+esc(signal)+'</p>'+wachZeile()+'<div id="p696live" hidden></div></div>';
+    return karte+'<div class="p696sp-laufpanel">'+status+zahl+drei+'<div data-laufdaten hidden></div><div data-laufpuls></div><div id="p696pack" class="p696sp-packziel">'+packZeile(m,s)+'</div>'+knoepfe+'<p id="p696gps" class="p696sp-leise klein">'+esc(signal)+'</p>'+wachZeile()+'<div id="p696live" hidden></div></div>';
   }
   // „Falsch aufgezeichnet“ und Laufband ohne Bluetooth: weiter zu „Einheit eintragen“, dort ist der Screenshot vorausgewählt
   function zumEintragen(){
@@ -1154,7 +1217,17 @@ const P696 = (() => {
     if(!z||!run?.spiel||run.phase!=='recording'){clearInterval(sekTakt);sekTakt=0;return;}
     const s=T.dauer(run),m=run.preview||0;z.textContent=clock(s);
     dlg.querySelector('#p696schnitt').textContent=m>50&&s?clock(s*1000/m):'0:00';
-    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=active&&run.instant&&alt<20?clock(run.instant):'0:00';
+    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=active&&run.instant&&alt>=0&&alt<20?clock(run.instant):'--:--';
+    const liveDaten=dlg.querySelector('[data-laufdaten]');
+    if(liveDaten){
+      const gut=active&&alt>=0&&alt<20,genau=run.data.punkte.at(-1)?.[3];
+      const info=[];
+      if(gut&&Number.isFinite(run.instant)&&run.instant>0)info.push(fmt(3600/run.instant,1)+' km/h');
+      if(gut&&Number.isFinite(genau)&&genau>0)info.push('GPS ± '+Math.ceil(genau)+' m');
+      const text=info.join(' · ');
+      if(liveDaten.textContent!==text)liveDaten.textContent=text;
+      liveDaten.hidden=!text;
+    }
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
   // Nach der Anfrage steht hier kein Knopf mehr, sonst fragt man dieselbe Gegend noch einmal an
