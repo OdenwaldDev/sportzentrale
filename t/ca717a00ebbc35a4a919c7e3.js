@@ -446,7 +446,7 @@
   }
   function tabelleHtml(d,s){
     // Vor dem Start gibt es noch keine Woche und kein Duell, nur Goldliste und Angemeldete
-    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+vorstartListen(s)+'</div>';
+    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+vorstartListen(s)+'</div>';
     const z=s.tabelle?.zeilen||[];
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
     const reiter='<div class="p696sp-seg3" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
@@ -477,7 +477,7 @@
     }
     // Das Ende des Laufzeitraums ist keine Bestätigung der Wertung.
     const hinweis=s.spiel?.vorbei?s.endstand?.fest?'<p class="p696sp-hinweis" data-endstand>Endstand. Daran ändert sich nichts mehr.</p>':'<p class="p696sp-hinweis" data-wertung-offen>Vorläufige Wertung. Korrekturen können die Platzierung noch ändern.</p>':'';
-    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+kopf('','Tabelle',ichKnopf)+reiter+hinweis+inhalt+'</div>';
+    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+reiter+hinweis+inhalt+'</div>';
   }
 
   // Mit Vertrauen vorab (498) ist Melden die Kontrolle der Runde: bei jedem Eintrag anderer als richtiger Knopf (R1, Punkt 1). Wer gemeldet hat, sieht nur die Spielleitung.
@@ -598,13 +598,20 @@
     // Was schon im Feed steht. Gesehenes gilt auch in der Vereins-App als gelesen, sonst bliebe dort die Zahl stehen.
     const liste=document.createElement('section');liste.className='p696sp-feed';liste.setAttribute('aria-label','Beiträge der Runde');
     sub.querySelector('.p696sp-blattfuss').before(liste);
+    const wiederSichtbar=()=>{
+      if(document.hidden||!beobachter)return;
+      beobachter.disconnect();
+      liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
+    };
+    document.addEventListener('visibilitychange',wiederSichtbar);
+    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',wiederSichtbar),{once:true});
     const zeichne=posts=>{
       beobachter?.disconnect();
       liste.innerHTML=!posts.length?'':'<p class="p696sp-klein">ZULETZT GETEILT</p>'+posts.map(x=>'<article data-post="'+esc(x.id)+'"'+(x.meins?'':' data-neu')+'><div class="p696sp-reihe"><b>'+(x.meins?'Du':esc(x.name))+'</b><small>'+esc(wann(x.am))+'</small></div>'+
         (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+(typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild)?'<img class="p696sp-bild" loading="lazy" alt="Foto von '+(x.meins?'dir':esc(x.name))+'" src="'+x.bild+'">':'')+
         (x.meins?'<button type="button" class="p696sp-neben" data-loeschen="'+esc(x.id)+'">Löschen</button>':'')+'</article>').join('');
       if(typeof IntersectionObserver!=='undefined'&&window.svFeedSeen){
-        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&!document.hidden){beobachter.unobserve(x.target);window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
+        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&!document.hidden&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
         liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
       }
     };

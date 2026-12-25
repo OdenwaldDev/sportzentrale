@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.772', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.773', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20037,6 +20037,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.773',v:'0.99.773',datum:'2026-12-25',titel:'696 Run Club · Winterrunde',kurz:'Die Preise im Überblick.',punkte:[{r:'team',t:'In der Anmeldung, den Regeln und der Tabelle findest du die Preise für Gold und Laufkilometer. Beim Zurückkehren erkennt der Teamfeed sichtbare Beiträge wieder.'}]},
   {id:'0.99.772',v:'0.99.772',datum:'2026-12-25',titel:'Deine Woche und deine Packs',kurz:'In Health kannst du die letzten sieben abgeschlossenen Tage mit der Vorwoche vergleichen.',punkte:[{t:'Schlaf, Ruhepuls und Aktivenergie zeigen den Durchschnitt und die Zahl der Messtage. Tippe auf die letzte Nacht für den Vergleich mit deinem Schlafziel.'},{t:'Ohne Schlafziel vergleichen wir die letzte Nacht mit deinem Median aus mindestens drei früheren Nächten.'},{t:'Einheit gespeichert, Pack lädt nicht? Mit „Pack erneut prüfen“ fragst du den Status ab, ohne noch einmal einzutragen.'},{t:'Beim Wechsel zwischen Konten und Runden bleiben die Spielerfotos getrennt.'}]},
   {id:'0.99.770',v:'0.99.770',datum:'2026-12-25',titel:'696 Run Club · Start, Verlauf und Tabelle',kurz:'Vor dem Start gibt es drei Seiten. Sie halten sich selbst aktuell.',punkte:[{r:'team',t:'Auf „Start“ öffnest du deine Packs. Im „Verlauf“ stehen die Fotos der Runde, in der „Tabelle“ Gold und alle Angemeldeten.'},{r:'team',t:'Unter jedem Foto kannst du einen Daumen geben und einen Kommentar schreiben.'},{r:'team',t:'Neue Fotos, Daumen, Kommentare und Gold kommen von selbst, ohne dass du den Run Club neu öffnest.'},{r:'team',t:'Fotos wählst du immer aus deiner Galerie.'}]},
   {id:'0.99.769',v:'0.99.769',datum:'2026-12-25',titel:'696 Run Club · Dein Foto, von dir',kurz:'Lade dein Spielerfoto selbst hoch. So erkennen dich die anderen auf deiner Karte und in der Tabelle.',punkte:[{r:'team',t:'Im Run Club unter „Dein Bereich“ wählst du ein Foto aus deiner Galerie und schiebst dein Gesicht in den Kreis. Nur Teilnehmer der Runde sehen es, ausschalten kannst du es jederzeit.'},{r:'team',t:'Passt ein Foto nicht, tippst du es an und meldest es. Nur die Spielleitung sieht, wer gemeldet hat.'},{r:'admin',t:'Als Spielleitung findest du gemeldete Fotos oben in der Prüfliste. Mit „Passt“ bleibt das Foto, mit „Entfernen“ ist es weg.'}]},
@@ -75951,6 +75952,13 @@ const P696Spiel = (() => {
   // 3600 heißt hier 60:00, nicht 1:00:00
   const mauerTxt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   const aufzaehlung=l=>l.length>1?l.slice(0,-1).join(', ')+' und '+l[l.length-1]:l.join('');
+  function winterPreise(d){
+    if(d?.id!=='00000000-0696-4000-8000-000000000002')return '';
+    return '<details class="p696sp-karte" data-winterpreise><summary>Preise der Winterrunde</summary><p><b>250 € insgesamt</b></p>'+
+      '<p><b>Goldwertung · 150 €</b><br>Für Platz 1 nach Gold. Bei Gleichstand entscheiden die Laufkilometer.</p>'+
+      '<p><b>Laufkilometer</b><br>1. Platz · 50 €<br>2. Platz · 30 €<br>3. Platz · 20 €</p>'+
+      '<p class="p696sp-leise">Das Geld kommt aus unseren Mannschaftskassen.</p></details>';
+  }
   async function regeln(dlg,d,offen){
     const w=(await api2(d,'regeln').catch(()=>null))?.werte;
     if(!w)return;
@@ -75967,7 +75975,7 @@ const P696Spiel = (() => {
     blatt(dlg,'Regeln und Chancen',
       teil('kurz','Kurz erklärt','<ol class="p696sp-drei"><li>Trainieren bringt Packs.</li><li>Gewinnen bringt Gold.</li><li>Karten sind zum Ausspielen.</li></ol>'+
         '<p>Jede Einheit, die du einträgst oder aufzeichnest, bringt ein Pack. Im Pack steckt Gold und manchmal eine Karte. Wer am Ende der Runde das meiste Gold hat, gewinnt. Gleichstand entscheiden die Laufkilometer.</p>'+
-        '<p>Eintragen geht nur am selben Tag bis 23:59 Uhr.'+(w.einheit_meter&&w.sport_min?' Ein Lauf zählt ab '+km(w.einheit_meter)+' km als Einheit, anderer Sport ab '+esc(w.sport_min)+' Minuten.':'')+'</p>'+
+        winterPreise(d)+'<p>Eintragen geht nur am selben Tag bis 23:59 Uhr.'+(w.einheit_meter&&w.sport_min?' Ein Lauf zählt ab '+km(w.einheit_meter)+' km als Einheit, anderer Sport ab '+esc(w.sport_min)+' Minuten.':'')+'</p>'+
         (w.einheit_meter?'<p>Ein kürzerer Lauf zählt trotzdem für deine Kilometer in der Tabelle, im Duell und beim Mannschaftsziel. Er bringt nur kein Pack und keinen Stempel und steht nicht im Verlauf.</p>':''))+
       teil('packs','Welches Pack für welche Einheit','<ul class="p696sp-regeln">'+zeilen.map(([k,t])=>'<li>'+packSvg(k)+'<div><b>'+STUFE[k]+'</b><br><span>'+t+'</span></div></li>').join('')+'</ul>'+
         '<p data-regel-ablauf><b>Öffne jedes Pack bis zum nächsten Tag um 23:59 Uhr, sonst verfällt es.</b> Nur das Startpack bleibt liegen, Packs vom Sonntag laufen am Montag ab, und solange du pausierst, steht die Frist still.</p>'+
@@ -76104,7 +76112,7 @@ const P696Spiel = (() => {
       (x.key==='foto'?'<small class="p696sp-hakeninfo">Es kommt aus dem Bestand des Vereins, oder du lädst nach der Anmeldung ein eigenes hoch. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.</small>':'')+'</span></label>';
     const n=Number(a.vorfreude_packs)||0;
     return sek('Bist du dabei?',demo+'<ol class="p696sp-drei2"><li><b>1</b><span>Trainieren bringt Packs.</span></li><li><b>2</b><span>Gewinnen bringt Gold.</span></li><li><b>3</b><span>Karten sind zum Ausspielen.</span></li></ol>'+
-      '<p class="p696sp-leise">Wer am '+esc(tagPunkt(d.ende))+' das meiste Gold hat, gewinnt.</p><p class="p696sp-lbl">Dein Einverständnis</p><div class="p696sp-haken-liste">'+
+      '<p class="p696sp-leise">Wer am '+esc(tagPunkt(d.ende))+' das meiste Gold hat, gewinnt.</p>'+winterPreise(d)+'<p class="p696sp-lbl">Dein Einverständnis</p><div class="p696sp-haken-liste">'+
       (a.pflicht||[]).map(x=>box(x,true)).join('')+(a.freiwillig||[]).map(x=>box(x,false)).join('')+'</div>'+
       (a.hinweis?'<p class="p696sp-leise klein">'+esc(a.hinweis)+' Mehr dazu in der <a class="p696sp-textlink" href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>':'')+
       (n>0?'<div class="p696sp-frueh2 p696sp-winter">'+minipack('bronze',false,'vorfreude')+'<div><b>Früh dran: '+n+(n===1?' Vorfreude-Pack':' Vorfreude-Packs')+'</b><span>'+(n===1?'Heute gibt es eins.':'Jeden Tag eins, wenn du den Run Club öffnest. Das erste gibt es sofort.')+'</span></div></div>':'')+
@@ -76745,7 +76753,7 @@ const P696Spiel = (() => {
   }
   function tabelleHtml(d,s){
     // Vor dem Start gibt es noch keine Woche und kein Duell, nur Goldliste und Angemeldete
-    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+vorstartListen(s)+'</div>';
+    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+vorstartListen(s)+'</div>';
     const z=s.tabelle?.zeilen||[];
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
     const reiter='<div class="p696sp-seg3" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
@@ -76776,7 +76784,7 @@ const P696Spiel = (() => {
     }
     // Das Ende des Laufzeitraums ist keine Bestätigung der Wertung.
     const hinweis=s.spiel?.vorbei?s.endstand?.fest?'<p class="p696sp-hinweis" data-endstand>Endstand. Daran ändert sich nichts mehr.</p>':'<p class="p696sp-hinweis" data-wertung-offen>Vorläufige Wertung. Korrekturen können die Platzierung noch ändern.</p>':'';
-    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+kopf('','Tabelle',ichKnopf)+reiter+hinweis+inhalt+'</div>';
+    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+reiter+hinweis+inhalt+'</div>';
   }
 
   // Mit Vertrauen vorab (498) ist Melden die Kontrolle der Runde: bei jedem Eintrag anderer als richtiger Knopf (R1, Punkt 1). Wer gemeldet hat, sieht nur die Spielleitung.
@@ -76897,13 +76905,20 @@ const P696Spiel = (() => {
     // Was schon im Feed steht. Gesehenes gilt auch in der Vereins-App als gelesen, sonst bliebe dort die Zahl stehen.
     const liste=document.createElement('section');liste.className='p696sp-feed';liste.setAttribute('aria-label','Beiträge der Runde');
     sub.querySelector('.p696sp-blattfuss').before(liste);
+    const wiederSichtbar=()=>{
+      if(document.hidden||!beobachter)return;
+      beobachter.disconnect();
+      liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
+    };
+    document.addEventListener('visibilitychange',wiederSichtbar);
+    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',wiederSichtbar),{once:true});
     const zeichne=posts=>{
       beobachter?.disconnect();
       liste.innerHTML=!posts.length?'':'<p class="p696sp-klein">ZULETZT GETEILT</p>'+posts.map(x=>'<article data-post="'+esc(x.id)+'"'+(x.meins?'':' data-neu')+'><div class="p696sp-reihe"><b>'+(x.meins?'Du':esc(x.name))+'</b><small>'+esc(wann(x.am))+'</small></div>'+
         (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+(typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild)?'<img class="p696sp-bild" loading="lazy" alt="Foto von '+(x.meins?'dir':esc(x.name))+'" src="'+x.bild+'">':'')+
         (x.meins?'<button type="button" class="p696sp-neben" data-loeschen="'+esc(x.id)+'">Löschen</button>':'')+'</article>').join('');
       if(typeof IntersectionObserver!=='undefined'&&window.svFeedSeen){
-        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&!document.hidden){beobachter.unobserve(x.target);window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
+        beobachter=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting&&x.intersectionRatio>=.5&&!document.hidden&&liste.contains(x.target)&&x.target.hasAttribute('data-neu')){beobachter.unobserve(x.target);x.target.removeAttribute('data-neu');window.svFeedSeen(uid,null,d.id,x.target.dataset.post);}}),{root:sub,threshold:.5});
         liste.querySelectorAll('[data-neu]').forEach(x=>beobachter.observe(x));
       }
     };
