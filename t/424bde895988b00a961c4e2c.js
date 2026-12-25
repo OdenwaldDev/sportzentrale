@@ -1,5 +1,6 @@
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
-        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
+        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+
+        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+(document.querySelector('.hz-help-open')?action('health','Health öffnen'):'')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
         (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+' · '+pace(x.m,x.s)+' min/km'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
@@ -9,7 +10,13 @@
       if(!valid()){modal.close();return}
       if(waiting)return;
       const {run:r,signal,active}=T.state();
-      if(!junior&&r&&!r.free){area.innerHTML='<p>Schließe zuerst deinen Challenge-Lauf ab.</p>';return}
+      if(!junior&&r&&!r.free){
+        if(active){
+          if(phase!=='other')area.innerHTML='<p>Deine Challenge zeichnet gerade auf.</p>'+action('backRun','Zur laufenden Challenge',true)+action('switchRun','Aufnahme beenden und Free Run starten');
+          phase='other';
+        }else if(phase!=='ready')show();
+        return;
+      }
       if(junior?!started:!r){if(phase!=='ready')show();return}
       const done=junior?!!ended:r.phase==='paused',s=junior?Math.floor(((ended||Date.now())-started)/1000):T.dauer(r),m=junior?0:r.preview||0;
       const next=done?'done':'running';
@@ -18,7 +25,7 @@
         area.innerHTML='<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
           choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'<p>Beide Angaben sind freiwillig.</p>'+action('save','Lauf speichern',true)+action('drop','Verwerfen'):
-          '<p data-gps></p>'+action('end','Lauf beenden',true)+'<div data-heart></div>');
+          '<p data-gps></p>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-share></div>':''));
         if(!done&&!junior&&typeof fwGurtPlugin==='function'&&typeof hzDirektPuls==='function'){
           const ble=fwGurtPlugin();
           if(ble){
@@ -34,6 +41,11 @@
       if(!done){
         const gps=area.querySelector('[data-gps]');
         gps.textContent=junior?'Stoppuhr läuft':signal||(!active?'GPS pausiert':'GPS aktiv');
+        const share=area.querySelector('[data-share]');
+        if(share){
+          const mode=!active||!social.isConnected?'':sharing?'stopShare':'share';
+          if(share.dataset.mode!==mode){share.dataset.mode=mode;share.innerHTML=mode?action(mode,sharing?'Sichtbarkeit beenden':'Dem Team zeigen, dass ich laufe')+'<p>Nur für diesen Lauf. Ohne Standort und Puls.</p>':''}
+        }
         if(!junior&&!active)gps.insertAdjacentHTML('beforeend',action('resume','GPS fortsetzen'));
       }
     }
@@ -54,7 +66,33 @@
         if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
         if(cmd==='syncRetry')await reconcileBest();
         if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];show()}
-        if(cmd==='go'){
+        if(!junior&&cmd==='invite'){
+          const person=social.querySelector('select').value,t=new Date(social.querySelector('input').value);
+          if(!person||!(t>Date.now())||t-Date.now()>14*86400000)throw Error('Wähle jemanden und einen Termin in den nächsten 14 Tagen.');
+          await team('invite',{person,termin:t.toISOString()});
+        }
+        if(!junior&&cmd==='cheer')await team('cheer',{person:btn.dataset.person});
+        if(!junior&&cmd==='stopShare')endShare();
+        if(!junior&&cmd==='share'&&r?.free&&T.state().active&&!sharing){
+          const job=sharing={uid,run:r,pending:Promise.resolve()};
+          const beat=()=>{
+            checkShare();if(sharing!==job||job.busy)return;
+            job.busy=true;
+            job.pending=T.rpc('free_team',{cmd:'live'},uid).then(data=>{
+              if(!data?.team)throw Error();
+            }).catch(()=>{if(sharing===job){endShare();if(valid())say('Teamstatus nicht verfügbar. Dein Lauf geht weiter.')}}).finally(()=>{job.busy=false});
+          };
+          job.timer=setInterval(beat,30000);beat();await job.pending;
+        }
+        if(cmd==='health'){modal.close();document.querySelector('.hz-help-open')?.click();return}
+        if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
+        if(cmd==='switchRun'){
+          if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;
+          if(!r||T.state().run!==r||r.free)return;
+          await T.beenden();
+          if(!valid()||T.state().run!==r)return;
+        }
+        if(cmd==='go'||cmd==='switchRun'){
           if(junior)started=Date.now();
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});say('')}
         }

@@ -667,6 +667,7 @@
   // Läuft gerade eine Aufzeichnung, führt die Karte auf der Startseite dorthin zurück
   function startKnopf(){
     const b=document.querySelector('#p696entry [data-go="los"]'),r=T.state().run;if(!b)return;
+    if(r?.free){b.dataset.vorher??=b.textContent;b.textContent=r.phase==='paused'?'Free Run auswerten':T.state().active?'Free Run läuft':'Free Run fortsetzen';return}
     const offen=r?.spiel===true&&r.c===homeModel?.id;
     if(offen){b.dataset.vorher??=b.textContent;b.textContent='Zurück zu deinem Lauf';}
     else if(b.dataset.vorher){b.textContent=b.dataset.vorher;delete b.dataset.vorher;}
@@ -744,7 +745,7 @@
         const enter=()=>{
           if(uid!==me())return;
           if(T.state().run?.c==='free-run')return freeOpen(false,el);
-          if(!x.spiel||ended||x.jugendschutz||T.state().run)return open(x.id);
+          if(!x.spiel||ended||x.jugendschutz)return open(x.id);
           const hub=document.createElement('dialog');
           hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
           hub.innerHTML='<header><strong>696 Run Club</strong><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>Zur Challenge →</span></button>';
@@ -1024,6 +1025,16 @@
     button.onclick=()=>{if(uid&&uid===me())void freeOpen(junior,button)};
     return button;
   }
+  let sharing=null;
+  function endShare(){
+    const prev=sharing;if(!prev)return;
+    sharing=null;clearInterval(prev.timer);
+    void prev.pending.finally(()=>T.rpc('free_team',{cmd:'stop'},prev.uid).catch(()=>{}));
+  }
+  function checkShare(){
+    if(sharing&&(sharing.uid!==me()||sharing.run!==T.state().run||!T.state().active))endShare();
+  }
+  window.addEventListener('p696track',checkShare);
   async function freeOpen(junior=false,source){
     const uid=me(),isKid=()=>typeof jkIstKind==='function'&&jkIstKind()||!!window.__SVBC_USER?.jugend_spieler;
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
@@ -1032,9 +1043,38 @@
     let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,observer,beats=[],phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
-    modal.innerHTML='<header><b>696 RUN CLUB</b>'+action('close','Schließen')+'</header><div class="p696-body"><h2>Free Run</h2><p>Zählt nicht zur Laufchallenge.</p><div data-free></div><p role="status"></p></div>';
+    modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><div data-free></div><p role="status"></p></div>';
     document.body.append(modal);modal.showModal();
     const area=modal.querySelector('[data-free]'),say=t=>modal.querySelector('[role=status]').textContent=t;
+    const social=document.createElement('section');
+    let teamTimer,seq=0;
+    async function team(cmd='read',args={}){
+      if(junior||!valid())return;
+      const n=++seq;
+      try{
+        const data=await T.rpc('free_team',{cmd,...args},uid);
+        if(!valid()||n!==seq||!Array.isArray(data?.team))return;
+        if(!social.isConnected){
+          social.className='fr-team';
+          social.innerHTML='<h3>Zusammen laufen</h3><div data-live></div><details><summary>Zum Lauf einladen</summary><select aria-label="Laufpartner"></select><input aria-label="Laufzeitpunkt" type="datetime-local">'+action('invite','Einladung senden')+'</details><p aria-live="polite"></p>';
+          area.after(social);
+        }
+        const sel=social.querySelector('select'),old=sel.value;
+        if(!social.querySelector('details').open){
+          sel.replaceChildren(new Option('Laufpartner wählen',''),...data.team.map(p=>new Option(p.name,p.id)));
+          sel.value=old;
+        }
+        social.querySelector('[data-live]').innerHTML=data.team.map(p=>
+          (p.live?'<div><b>'+esc(p.name)+'</b> läuft gerade <button class="p696-btn" data-go="cheer" data-person="'+esc(p.id)+'">Anfeuern</button></div>':'')+
+          (p.invite?'<p>'+esc(p.name)+' lädt dich ein · '+new Date(p.invite).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+'</p>':'')+
+          (p.cheer?'<p>'+esc(p.name)+' feuert dich an!</p>':'')).join('');
+        if(cmd==='invite'||cmd==='cheer')social.querySelector('p[aria-live]').textContent=cmd==='invite'?'Einladung gesendet':'Angefeuert!';
+      }catch{if(valid()&&cmd!=='read')say('Aktion fehlgeschlagen. Prüfe Verbindung, Zeitpunkt und mögliche Dopplungen.')}
+    }
+    if(!junior){
+      void team();teamTimer=setInterval(()=>{if(!document.hidden&&!waiting)void team()},30000);
+      modal.addEventListener('close',()=>clearInterval(teamTimer),{once:true});
+    }
     const stopPulse=()=>{observer?.disconnect();pulse?.stop?.();pulse=null};
     modal.addEventListener('close',()=>{clearInterval(timer);stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';

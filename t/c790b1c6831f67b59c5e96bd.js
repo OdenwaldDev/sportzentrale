@@ -344,7 +344,9 @@ const P696Tracker = (() => {
       if(!valid()||run!==previous)return null;
       run=null;signal='';unlock();
     }
-    const local=(await E.list(uid)).find(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    const rows=(await E.list(uid)).filter(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    const local=rows.find(x=>x.phase==='recording')||rows.find(x=>x.c===c)||rows.find(x=>!x.parked);
+    if(local?.c==='free-run')local.free=true;
     if(!local||!valid()||run)return null;
     await lock(uid);
     if(!valid()||run){if(!run)unlock();return null;}
@@ -466,6 +468,16 @@ const P696Tracker = (() => {
       const allowed=()=>epoch===session&&uid===owner()&&d.darf===true&&!d.jugendschutz&&(free||!memberships.has(membershipKey(uid,d.id))||
         !!d.mitglied_seit&&sameJoin(memberships.get(membershipKey(uid,d.id)),d.mitglied_seit));
       await recover(d.id);
+      if(free&&allowed()&&run&&run.owner===uid&&run.c!==d.id&&!active){
+        const previous=run;
+        if(previous.phase==='recording')await beenden();
+        if(!allowed()||run!==previous||active||previous.phase!=='paused')throw Error('Aufnahme hat sich geändert.');
+        previous.parked=true;
+        await save();
+        if(!allowed()||run!==previous||active)throw Error('Aufnahme hat sich geändert.');
+        run=null;signal='';
+        await recover(d.id);
+      }
       if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
