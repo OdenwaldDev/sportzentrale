@@ -233,13 +233,34 @@
     return d.admin===true&&d.jugendschutz===false&&!d.teilnahme&&s?.spielleitung===true&&!!a&&!a.mitglied&&
       (typeof svRole==='function'?svRole():window.__SVBC_USER?.role)==='admin'&&!!P696Tracker.owner();
   }
-  function probeBinden(dlg,d,s){
+  async function probeBinden(dlg,d,s){
     const box=dlg.querySelector('[data-privat696]'),uid=P696Tracker.owner();
     if(!box||!darfProben(d,s.anmeldung,s))return;
     const key='rc696-probe:'+uid+':'+d.id;
     const ok=()=>box.isConnected&&uid===P696Tracker.owner()&&darfProben(d,s.anmeldung,s);
     const lesen=()=>{const n=Number(localStorage.getItem(key));if(!Number.isSafeInteger(n)||n<0)throw Error();return n};
-    const karte=n=>({id:'probe-'+n,name:'Testspieler '+n,farbe:['bronze','silber','gold'][n-1],kartenwert:n*10,stufe:1,meter:0,einheiten:0,team:1});
+    const ticket=box.__kader=Symbol();
+    box.textContent='Kader wird geladen …';
+    let spieler=[];
+    try{
+      const {data,error}=await SVB.sb.from('plakat_spiel').select('einstell->spieler').eq('spiel','ticker-kader-A').maybeSingle();
+      if(error)throw error;
+      const namen=new Set(),kader=(data?.spieler||[]).filter(p=>p&&p.aktiv!==false);
+      for(const p of kader){
+        const name=[p.vorname,p.nachname].filter(Boolean).join(' ').trim(),nr=String(p.nr??'').trim();
+        if(p.aktiv===false||!name||/testspieler/i.test(name)||!/^[1-9][0-9]?$/.test(nr)||namen.has(name)||kader.some(q=>q!==p&&String(q.nr).trim()===nr))continue;
+        namen.add(name);
+        spieler.push({name,rueckennummer:nr});
+        if(spieler.length===3)break;
+      }
+    }catch{spieler=[];}
+    if(!ok()||box.__kader!==ticket)return;
+    if(spieler.length<3){
+      box.innerHTML='Kader nicht verfügbar. <button type="button" class="p696-btn">Erneut laden</button>';
+      box.querySelector('button').onclick=()=>{if(ok())probeBinden(dlg,d,s);};
+      return;
+    }
+    const karte=n=>({id:'probe-'+n,...spieler[n-1],trikot_team:'h1',farbe:['bronze','silber','gold'][n-1],kartenwert:n*10,stufe:1,meter:0,einheiten:0,team:1});
     const render=()=>{
       if(!ok())return;
       let n;try{n=lesen()}catch{box.textContent='Gerätespeicher nicht verfügbar.';return}
