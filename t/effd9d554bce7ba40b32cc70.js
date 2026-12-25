@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.779',v:'0.99.779',datum:'2026-12-25',titel:'696 Run Club',kurz:'Dein Bild im Run Club.',punkte:[{r:'team',t:'Dein Rundenfoto bleibt oben rechts im Profilkreis. Beim Öffnen der Packs bleibt die Sicht frei.'}]},
   {id:'0.99.776',v:'0.99.776',datum:'2026-12-25',titel:'696 Run Club',kurz:'Direkt zur Foto-Aufgabe.',punkte:[{r:'team',t:'Mitmachen öffnet den Upload. Im Verlauf siehst du vor dem Start die Aufgabenfotos. In älteren iPhone-Versionen kannst du ein Bild in Fotos kopieren und im Run Club einfügen.'}]},
   {id:'0.99.775',v:'0.99.775',datum:'2026-12-25',titel:'696 Run Club',kurz:'Gemeinsam zum Kabinenfest.',punkte:[{r:'team',t:'Im Run Club seht ihr, wie viele Kilometer euch noch bis zum gemeinsamen Ziel fehlen.'}]},
   {id:'0.99.774',v:'0.99.774',datum:'2026-12-25',titel:'696 Run Club',kurz:'Drei Ziele für die Winterrunde.',punkte:[{r:'team',t:'Bei 696 km holt ihr gemeinsam das Kabinenfest. Mit einem kompatiblen Bluetooth-Pulssensor kannst du in der App beim Lauf deinen Puls sehen. Gib deine maximale Herzfrequenz für die Zonen ein.'}]},

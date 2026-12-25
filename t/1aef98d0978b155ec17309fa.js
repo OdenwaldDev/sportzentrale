@@ -933,13 +933,15 @@
       },true);}
     const s=states.get(d);if(!s)return;
     const profil=dlg.querySelector('.p696sp-ich');
-    if(profil&&typeof SVU!=='undefined'&&SVU?.id===P696Tracker.owner()&&!SVU.jugend_spieler&&!window.__svbcOut){
-      const bild=document.querySelector('[data-me-ini] img');
-      const platz=document.createElement('span');
-      platz.dataset.meIni='';
-      if(bild?.src.startsWith('data:image/jpeg;base64,'))platz.append(bild.cloneNode());
-      else platz.append(...profil.childNodes);
-      profil.replaceChildren(platz);
+    const konto=P696Tracker.owner();
+    if(profil&&konto&&FOTO.wem===konto+'/'+d.id){
+      const rahmen=document.createElement('span');
+      rahmen.className='p696sp-sf';
+      rahmen.dataset.sf=String(konto);
+      const foto=fotoVon(konto);
+      if(foto){rahmen.classList.add('da');rahmen.innerHTML=fotoImg(foto);}
+      else rahmen.append(...profil.querySelectorAll('svg'));
+      profil.replaceChildren(rahmen);
     }
     vorFotos(dlg,d,s,msg);
     probeBinden(dlg,d,s);
