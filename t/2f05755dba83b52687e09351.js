@@ -673,7 +673,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
 function hzRing(label,value,unit,fraction,color,details){
  const dial=document.createElement('button'),c=document.createElement('canvas');
  const missing=value==='·'&&unit==='fehlt';
- if(missing){dial.dataset.missing='';color='#a8b7b6'}
+ if(missing){dial.dataset.missing='';if(!color)color='#a8b7b6'}
  dial.className='hz-rund';c.width=c.height=420;c.setAttribute('aria-hidden','true');
  const g=c.getContext('2d'),tau=2*Math.PI,start=-Math.PI/2;
  const draw=k=>{
@@ -703,9 +703,18 @@ function hzRing(label,value,unit,fraction,color,details){
   }
   g.restore();
  };
- const startTime=performance.now();
- const frame=t=>{if(!dial.isConnected){draw(1);return}const x=Math.min(1,Math.max(0,(t-startTime)/520));draw(1-(1-x)**3);if(x<1)requestAnimationFrame(frame)};
  const animate=(fraction>0||details?.delta)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let startTime;
+ const frame=t=>{
+  if(!dial.isConnected){draw(1);return;}
+  if(startTime===undefined){
+   const slot=Math.max(0,Array.from(dial.parentElement.children).indexOf(dial));
+   startTime=t+Math.min(slot,2)*160;
+  }
+  const x=Math.min(1,Math.max(0,(t-startTime)/820));
+  if(x>0)draw(1-(1-x)**3);
+  if(x<1)requestAnimationFrame(frame);
+ };
  draw(animate?0:1);if(animate)requestAnimationFrame(frame);
  const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
  number.textContent=missing?'Kein':value;suffix.textContent=missing?'Wert':unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
@@ -834,7 +843,7 @@ function hzWerteBeispiel(){
  card.className='hz-muster';
  card.innerHTML='<aside></aside><div class="hz-ringe"></div>';
  for(const [label,color] of [['Schlaf','#a4baff'],['Erholung','#a1edb4'],['Belastung','#54caff']]){
-  card.lastElementChild.append(hzRing(label,'·','',0,color));
+  card.lastElementChild.append(hzRing(label,'·','fehlt',null,color));
  }
  const connect=document.createElement('button');
  connect.type='button';connect.textContent='Jetzt freischalten';connect.dataset.activate='';connect.className='hz-connect';
