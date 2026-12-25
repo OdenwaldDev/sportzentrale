@@ -839,6 +839,17 @@
     await T.logout(uid).catch(()=>{});
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
+  let retryRefresh;
+  window.addEventListener('p696nachgesendet',({detail:x})=>{
+    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c)return;
+    queue=queue.filter(row=>row.id!==x.id);
+    clearTimeout(retryRefresh);
+    retryRefresh=setTimeout(()=>{
+      if(!dlg?.open||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c||busy||T.state().run||
+         !['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]')||document.hidden)return;
+      void refresh(x.c).catch(()=>msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.'));
+    },350);
+  });
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.

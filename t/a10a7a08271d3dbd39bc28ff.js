@@ -637,6 +637,8 @@ const P696Tracker = (() => {
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
               throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
             await E.remove(row.key);
+            if(attempt&&session===epoch&&owner()===uid)
+              window.dispatchEvent(new CustomEvent('p696nachgesendet',{detail:{owner:uid,c:row.c,id:row.id}}));
           }catch(e){
             const key=membershipKey(uid,row.c);
             if(uid!==owner()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;

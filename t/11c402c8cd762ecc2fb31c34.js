@@ -54,6 +54,8 @@ function jkAnfragen696(B){
    const {data,error}=await SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
    if(!box.isConnected||SVU?.id!==owner||SVT.team!=='b')return;
    if(error)throw error;
+   const shortcut=box.closest('#panel-teams')?.querySelector('[data-b-freigaben]');
+   if(shortcut)shortcut.textContent=data.anfragen.length?'App-Anfragen prüfen · '+data.anfragen.length:'App-Anfragen prüfen';
    box.innerHTML='<div class="btnrow"><b>App-Anfragen · '+data.anfragen.length+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
    for(const a of data.anfragen){

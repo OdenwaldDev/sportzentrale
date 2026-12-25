@@ -240,10 +240,28 @@ async function svtRender(){
         <select id="svtS" aria-label="Saison">${saisons.map(s=>`<option value="${s}"${s===SVT.saison?' selected':''}>Saison ${svtSL(s)}</option>`).join('')}</select></div>
       <div class="svt-seg" role="tablist">${V.map(([k,l])=>`<button type="button" role="tab" class="${k===SVT.view?'on':''}" data-svtv="${k}">${svEsc(l)}</button>`).join('')}</div></div>
     <div id="svtB"><div class="card"><div class="empty">Lade …</div></div></div>`;
+  if(SVT.team==='b'&&typeof jkAnfragen696==='function'&&svDarf('team:b')){
+    const access=document.createElement('button');
+    access.type='button';access.className='btn';access.dataset.bFreigaben='';
+    access.textContent='App-Anfragen prüfen';
+    access.onclick=()=>{
+      if(SVT.team!=='b'||!svDarf('team:b'))return;
+      SVT.view='kader';
+      P.querySelectorAll('[data-svtv]').forEach(el=>{
+        const on=el.dataset.svtv==='kader';el.classList.toggle('on',on);el.setAttribute('aria-selected',String(on));
+      });
+      svtBody();
+      const list=P.querySelector('[data-jugendanfragen]');
+      if(list){list.tabIndex=-1;list.scrollIntoView({block:'center'});}
+    };
+    P.querySelector('.svt-head').after(access);
+  }
   P.querySelectorAll('[data-svtm]').forEach(b=>b.onclick=()=>{ SVT.team=b.dataset.svtm; SVT.view=null; SVT.t=0; svtRender(); });
   P.querySelectorAll('[data-svtv]').forEach(b=>b.onclick=()=>{ SVT.view=b.dataset.svtv; svtRender(); });
   P.querySelector('#svtS').onchange=e=>{ SVT.saison=e.target.value; SVT.t=0; svtRender(); };
   await svtLoad(); svtBody();
+  if(SVT.team==='b'&&SVT.view==='kader'&&svCurTab()==='teams')
+    P.querySelector('[data-jugendanfragen]')?.scrollIntoView({block:'nearest'});
 }
 function svtBody(){
   const B=document.getElementById('svtB'); if(!B)return;

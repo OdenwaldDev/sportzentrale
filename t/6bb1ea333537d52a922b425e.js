@@ -1520,6 +1520,20 @@ async function svMeldungZeigen(ids){
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
   M=M.filter(m=>m.data?.typ!=='zugang' || (!m.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(m.data.anfrage))));
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
+  if(M.every(m=>m.data?.typ==='jugendfreigabe')){
+    if(!SVR.loaded)await svrLoad(true);
+    if(!sameUser())return;
+    if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
+    SVT.team='b';SVT.view='kader';SVT.t=0;
+    goTab('teams');
+    if(svCurTab()!=='teams'||SVT.team!=='b')return;
+    const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
+    if(unread.length)try{
+      const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
+      if(!res?.error&&sameUser())window.dispatchEvent(new Event('sv-news-read'));
+    }catch{}
+    return;
+  }
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>

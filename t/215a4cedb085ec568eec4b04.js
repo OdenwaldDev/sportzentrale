@@ -485,7 +485,10 @@ function hzVerlauf(uid,active,canStart=true){
  }
  root.latest=async valid=>{
   const state=await call('stand');
-  if(!valid()||state.darf!==true||!state.aktiv||!state.token)return null;
+  if(!valid())return null;
+  if(state.darf!==true)return {unavailable:true};
+  if(!state.aktiv)return null;
+  if(!state.token)throw Error();
   const archive=await call('lesen',state.token,{});
   if(!valid()||!Array.isArray(archive.tage))throw Error();
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});

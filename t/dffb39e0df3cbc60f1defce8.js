@@ -219,7 +219,9 @@
      offlineHelp.click();
      demo.querySelector('.hz-ringinfo')?.scrollIntoView({block:'nearest'});
     });
+    function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
     function clearBrowser(){
+     statusInfo('Tageswerte werden geprüft …');
      box.retryOnline=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
      demo.removeAttribute('data-retry');demo.removeAttribute('data-synced');title.querySelector('strong')?.remove();
      action.textContent='';action.hidden=true;action.setAttribute('aria-expanded','false');hint.hidden=true;
@@ -241,11 +243,13 @@
       if(!valid())return;
       if(!data?.tag){
        clearBrowser();
+       statusInfo(data?.empty?'Verlauf aktiv · Noch keine abgeschlossenen Tage übertragen. Öffne die Wochenansicht in der Handy-App.':data?.unavailable?'Der Tagesverlauf ist für dieses Konto nicht verfügbar.':'Tagesverlauf aus · Auf dem Handy unter Health → Mein Verlauf aktivieren. Puls und SpO₂ werden separat synchronisiert.');
        timer=setTimeout(refresh,60000);
        return;
       }
       const date=data.tag.split('-').reverse().join('.');
       const label=title.querySelector('strong')||document.createElement('strong');
+      statusInfo('Letzter übertragener Tag · '+date);
       label.textContent='Tageswerte · '+date;title.prepend(label);
       action.hidden=false;action.textContent='Verlauf';hint.hidden=true;original.hidden=true;rings.hidden=false;demo.removeAttribute('data-retry');demo.dataset.synced='';
       function sleepTarget(){
@@ -302,7 +306,7 @@
       demo.updateSleepGoal=renderRings;
       renderRings();
       timer=setTimeout(refresh,60000);
-     }catch{if(valid()){clearBrowser();box.retryOnline=refresh;demo.dataset.retry='';action.hidden=false;action.textContent='Erneut laden';hint.textContent='Verlauf nicht erreichbar.';timer=setTimeout(refresh,60000)}}
+     }catch{if(valid()){clearBrowser();statusInfo('Abruf fehlgeschlagen. Wir versuchen es in einer Minute erneut.');box.retryOnline=refresh;demo.dataset.retry='';action.hidden=false;action.textContent='Erneut laden';hint.textContent='Verlauf nicht erreichbar.';timer=setTimeout(refresh,60000)}}
     }
     action.onclick=()=>{
      if(!active())return;

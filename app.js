@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.787', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.788', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14680,6 +14680,20 @@ async function svMeldungZeigen(ids){
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
   M=M.filter(m=>m.data?.typ!=='zugang' || (!m.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(m.data.anfrage))));
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
+  if(M.every(m=>m.data?.typ==='jugendfreigabe')){
+    if(!SVR.loaded)await svrLoad(true);
+    if(!sameUser())return;
+    if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
+    SVT.team='b';SVT.view='kader';SVT.t=0;
+    goTab('teams');
+    if(svCurTab()!=='teams'||SVT.team!=='b')return;
+    const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
+    if(unread.length)try{
+      const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
+      if(!res?.error&&sameUser())window.dispatchEvent(new Event('sv-news-read'));
+    }catch{}
+    return;
+  }
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>
@@ -16205,10 +16219,28 @@ async function svtRender(){
         <select id="svtS" aria-label="Saison">${saisons.map(s=>`<option value="${s}"${s===SVT.saison?' selected':''}>Saison ${svtSL(s)}</option>`).join('')}</select></div>
       <div class="svt-seg" role="tablist">${V.map(([k,l])=>`<button type="button" role="tab" class="${k===SVT.view?'on':''}" data-svtv="${k}">${svEsc(l)}</button>`).join('')}</div></div>
     <div id="svtB"><div class="card"><div class="empty">Lade …</div></div></div>`;
+  if(SVT.team==='b'&&typeof jkAnfragen696==='function'&&svDarf('team:b')){
+    const access=document.createElement('button');
+    access.type='button';access.className='btn';access.dataset.bFreigaben='';
+    access.textContent='App-Anfragen prüfen';
+    access.onclick=()=>{
+      if(SVT.team!=='b'||!svDarf('team:b'))return;
+      SVT.view='kader';
+      P.querySelectorAll('[data-svtv]').forEach(el=>{
+        const on=el.dataset.svtv==='kader';el.classList.toggle('on',on);el.setAttribute('aria-selected',String(on));
+      });
+      svtBody();
+      const list=P.querySelector('[data-jugendanfragen]');
+      if(list){list.tabIndex=-1;list.scrollIntoView({block:'center'});}
+    };
+    P.querySelector('.svt-head').after(access);
+  }
   P.querySelectorAll('[data-svtm]').forEach(b=>b.onclick=()=>{ SVT.team=b.dataset.svtm; SVT.view=null; SVT.t=0; svtRender(); });
   P.querySelectorAll('[data-svtv]').forEach(b=>b.onclick=()=>{ SVT.view=b.dataset.svtv; svtRender(); });
   P.querySelector('#svtS').onchange=e=>{ SVT.saison=e.target.value; SVT.t=0; svtRender(); };
   await svtLoad(); svtBody();
+  if(SVT.team==='b'&&SVT.view==='kader'&&svCurTab()==='teams')
+    P.querySelector('[data-jugendanfragen]')?.scrollIntoView({block:'nearest'});
 }
 function svtBody(){
   const B=document.getElementById('svtB'); if(!B)return;
@@ -20037,6 +20069,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.788',v:'0.99.788',datum:'2026-12-25',titel:'Team und Sport',kurz:'Anfragen und Abgleich im Blick.',punkte:[{r:'team',t:'In der B-Jugend führt App-Anfragen prüfen direkt zur Freigabe. Health zeigt den Stand der Übertragung. Nachgesendete Läufe aktualisieren die Übersicht.'}]},
   {id:'0.99.787',v:'0.99.787',datum:'2026-12-25',titel:'Gesundheit',kurz:'Die Startseite ist bündig.',punkte:[{r:'team',t:'Health öffnen steht jetzt auch unter der Begrüßung auf einer Linie mit Challenge, Training und Shop.'}]},
   {id:'0.99.786',v:'0.99.786',datum:'2026-12-25',titel:'Health',kurz:'Deine Werte auf einen Blick.',punkte:[{r:'team',t:'Die drei Ringe füllen sich nacheinander. Fehlende Messwerte sind gekennzeichnet. Health öffnen sitzt auf einer Linie mit den weiteren Aktionen.'}]},
   {id:'0.99.785',v:'0.99.785',datum:'2026-12-25',titel:'696 Run Club',kurz:'Mehr Sicherheit bei Funklöchern.',punkte:[{r:'team',t:'Bei einer vorübergehenden Störung versucht die App den Upload erneut. Der automatische Health-Import wartet bei einer zeitgleichen GPS-Aufzeichnung auf den Abgleich.'}]},
@@ -41835,6 +41868,11 @@ function hzTagesform(home,uid){
   if(demo.hasAttribute('data-browser')){
    demo.before(position);content.firstChild.after(demo);
   }
+  if(demo.hasAttribute('data-browser')){
+   const state=document.createElement('p');state.className='note';state.setAttribute('role','status');
+   state.dataset.healthStatus='';demo.after(state);demo.updateStatus=()=>{state.textContent=demo.syncInfo||'Tageswerte werden geprüft …'};
+   demo.updateStatus();
+  }
   const refresh=linkLoad(local,week,diary,current);
   back.onclick=()=>local.close();
   box.append(local);trainingLink(local);local.showModal();refresh();
@@ -41845,7 +41883,7 @@ function hzTagesform(home,uid){
   const timer=setInterval(guard,1000);
   document.addEventListener('visibilitychange',guard);
   local.onclose=()=>{
-   demo.refreshSleepPlan=null;
+   demo.updateStatus=null;demo.refreshSleepPlan=null;
    if(position.isConnected){
     demo.querySelector('.hz-ringinfo')?.remove();
     demo.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
@@ -42226,7 +42264,9 @@ function hzTagesform(home,uid){
      offlineHelp.click();
      demo.querySelector('.hz-ringinfo')?.scrollIntoView({block:'nearest'});
     });
+    function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
     function clearBrowser(){
+     statusInfo('Tageswerte werden geprüft …');
      box.retryOnline=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
      demo.removeAttribute('data-retry');demo.removeAttribute('data-synced');title.querySelector('strong')?.remove();
      action.textContent='';action.hidden=true;action.setAttribute('aria-expanded','false');hint.hidden=true;
@@ -42248,11 +42288,13 @@ function hzTagesform(home,uid){
       if(!valid())return;
       if(!data?.tag){
        clearBrowser();
+       statusInfo(data?.empty?'Verlauf aktiv · Noch keine abgeschlossenen Tage übertragen. Öffne die Wochenansicht in der Handy-App.':data?.unavailable?'Der Tagesverlauf ist für dieses Konto nicht verfügbar.':'Tagesverlauf aus · Auf dem Handy unter Health → Mein Verlauf aktivieren. Puls und SpO₂ werden separat synchronisiert.');
        timer=setTimeout(refresh,60000);
        return;
       }
       const date=data.tag.split('-').reverse().join('.');
       const label=title.querySelector('strong')||document.createElement('strong');
+      statusInfo('Letzter übertragener Tag · '+date);
       label.textContent='Tageswerte · '+date;title.prepend(label);
       action.hidden=false;action.textContent='Verlauf';hint.hidden=true;original.hidden=true;rings.hidden=false;demo.removeAttribute('data-retry');demo.dataset.synced='';
       function sleepTarget(){
@@ -42309,7 +42351,7 @@ function hzTagesform(home,uid){
       demo.updateSleepGoal=renderRings;
       renderRings();
       timer=setTimeout(refresh,60000);
-     }catch{if(valid()){clearBrowser();box.retryOnline=refresh;demo.dataset.retry='';action.hidden=false;action.textContent='Erneut laden';hint.textContent='Verlauf nicht erreichbar.';timer=setTimeout(refresh,60000)}}
+     }catch{if(valid()){clearBrowser();statusInfo('Abruf fehlgeschlagen. Wir versuchen es in einer Minute erneut.');box.retryOnline=refresh;demo.dataset.retry='';action.hidden=false;action.textContent='Erneut laden';hint.textContent='Verlauf nicht erreichbar.';timer=setTimeout(refresh,60000)}}
     }
     action.onclick=()=>{
      if(!active())return;
@@ -44388,7 +44430,10 @@ function hzVerlauf(uid,active,canStart=true){
  }
  root.latest=async valid=>{
   const state=await call('stand');
-  if(!valid()||state.darf!==true||!state.aktiv||!state.token)return null;
+  if(!valid())return null;
+  if(state.darf!==true)return {unavailable:true};
+  if(!state.aktiv)return null;
+  if(!state.token)throw Error();
   const archive=await call('lesen',state.token,{});
   if(!valid()||!Array.isArray(archive.tage))throw Error();
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
@@ -53905,6 +53950,8 @@ function jkAnfragen696(B){
    const {data,error}=await SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
    if(!box.isConnected||SVU?.id!==owner||SVT.team!=='b')return;
    if(error)throw error;
+   const shortcut=box.closest('#panel-teams')?.querySelector('[data-b-freigaben]');
+   if(shortcut)shortcut.textContent=data.anfragen.length?'App-Anfragen prüfen · '+data.anfragen.length:'App-Anfragen prüfen';
    box.innerHTML='<div class="btnrow"><b>App-Anfragen · '+data.anfragen.length+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
    for(const a of data.anfragen){
@@ -74309,6 +74356,8 @@ const P696Tracker = (() => {
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
               throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
             await E.remove(row.key);
+            if(attempt&&session===epoch&&owner()===uid)
+              window.dispatchEvent(new CustomEvent('p696nachgesendet',{detail:{owner:uid,c:row.c,id:row.id}}));
           }catch(e){
             const key=membershipKey(uid,row.c);
             if(uid!==owner()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
@@ -80246,6 +80295,17 @@ const P696 = (() => {
     await T.logout(uid).catch(()=>{});
   }
   window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
+  let retryRefresh;
+  window.addEventListener('p696nachgesendet',({detail:x})=>{
+    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c)return;
+    queue=queue.filter(row=>row.id!==x.id);
+    clearTimeout(retryRefresh);
+    retryRefresh=setTimeout(()=>{
+      if(!dlg?.open||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c||busy||T.state().run||
+         !['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]')||document.hidden)return;
+      void refresh(x.c).catch(()=>msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.'));
+    },350);
+  });
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.

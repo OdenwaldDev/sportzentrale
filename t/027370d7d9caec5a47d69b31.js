@@ -1494,6 +1494,11 @@ function hzTagesform(home,uid){
   if(demo.hasAttribute('data-browser')){
    demo.before(position);content.firstChild.after(demo);
   }
+  if(demo.hasAttribute('data-browser')){
+   const state=document.createElement('p');state.className='note';state.setAttribute('role','status');
+   state.dataset.healthStatus='';demo.after(state);demo.updateStatus=()=>{state.textContent=demo.syncInfo||'Tageswerte werden geprüft …'};
+   demo.updateStatus();
+  }
   const refresh=linkLoad(local,week,diary,current);
   back.onclick=()=>local.close();
   box.append(local);trainingLink(local);local.showModal();refresh();
@@ -1504,7 +1509,7 @@ function hzTagesform(home,uid){
   const timer=setInterval(guard,1000);
   document.addEventListener('visibilitychange',guard);
   local.onclose=()=>{
-   demo.refreshSleepPlan=null;
+   demo.updateStatus=null;demo.refreshSleepPlan=null;
    if(position.isConnected){
     demo.querySelector('.hz-ringinfo')?.remove();
     demo.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
