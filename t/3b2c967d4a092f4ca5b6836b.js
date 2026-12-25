@@ -775,7 +775,17 @@
           };
           board.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{mode=i;draw()});
           draw();
-          rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{if(hub.open&&uid===me()){personal=data;if(mode===2)draw()}}).catch(()=>{});
+          let lastRead=0,request=0;
+          const refreshBoard=()=>{
+            if(!hub.open||uid!==me()||document.hidden||!navigator.onLine||Date.now()-lastRead<200)return;
+            lastRead=Date.now();
+            const seq=++request;
+            rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{
+              if(seq===request&&hub.open&&uid===me()){personal=data;if(mode===2)draw()}
+            }).catch(()=>{lastRead=0});
+          };
+          const events=[[window,'online'],[window,'focus'],[document,'visibilitychange']];
+          for(const [target,key] of events)target.addEventListener(key,refreshBoard);
           rpc('p696_spiel',{c:x.id,aktion:'tabelle',p:{}},uid).then(data=>{
             if(hub.open&&uid===me()){rows=Array.isArray(data?.zeilen)?data.zeilen:false;draw()}
           }).catch(()=>{if(hub.open&&uid===me()){rows=false;draw()}});
@@ -786,8 +796,8 @@
           };
           countdown();
           const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
-          hub.onclose=()=>{clearInterval(timer);hub.remove()};
-          document.body.append(hub);hub.showModal();
+          hub.onclose=()=>{clearInterval(timer);for(const [target,key] of events)target.removeEventListener(key,refreshBoard);hub.remove()};
+          document.body.append(hub);hub.showModal();refreshBoard();
         };
         el.querySelector('[data-go="los"]').onclick=enter;
         window.svFeedBadge?.(el.querySelector('[data-go="los"]'),x.teilnahme&&!x.jugendschutz?uid:null,null,x.id);
@@ -1030,6 +1040,21 @@
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let personal=null,revision=0;
+    if(!junior){
+      let resume;
+      const refresh=()=>{
+        clearTimeout(resume);
+        resume=setTimeout(()=>{
+          if(valid()&&!waiting&&phase==='ready'&&navigator.onLine&&!document.hidden)void reconcileBest();
+        },220);
+      };
+      const hooks=[[window,'online'],[window,'focus'],[window,'pageshow'],[document,'visibilitychange']];
+      for(const [target,key] of hooks)target.addEventListener(key,refresh);
+      modal.addEventListener('close',()=>{
+        clearTimeout(resume);
+        for(const [target,key] of hooks)target.removeEventListener(key,refresh);
+      },{once:true});
+    }
     async function reconcileBest(cmd='lesen'){
       if(junior||!valid())return;
       const seq=++revision;
@@ -1038,7 +1063,13 @@
         if(!valid()||seq!==revision)return;
         personal=data||{offline:true};
       }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
-      if(phase==='ready')show();
+      if(phase==='ready'){
+        const expanded=area.querySelector('details[open] [data-go=syncOff]');
+        const openRows=[...area.querySelectorAll('.fr696-row')].map(row=>row.open);
+        show();
+        if(expanded)area.querySelector('[data-go=syncOff]')?.closest('details')?.setAttribute('open','');
+        area.querySelectorAll('.fr696-row').forEach((row,i)=>{if(openRows[i])row.open=true});
+      }
     }
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';

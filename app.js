@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.790', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.791', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20069,6 +20069,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.791',v:'0.99.791',datum:'2026-12-25',titel:'Free Run',kurz:'Nach dem Funkloch.',punkte:[{r:'team',t:'Mit aktiviertem Abgleich aktualisiert Free Run deine Bestzeiten, sobald du wieder online und im Laufmenü bist.'}]},
   {id:'0.99.790',v:'0.99.790',datum:'2026-12-25',titel:'Free Run',kurz:'Deine Bestzeiten im Konto.',punkte:[{r:'team',t:'Erwachsene können ihre schnellsten Zeiten über 1, 5 und 10 km freiwillig zwischen Geräten abgleichen.'}]},
   {id:'0.99.789',v:'0.99.789',datum:'2026-12-25',titel:'Free Run',kurz:'Laufen ohne Wertung.',punkte:[{r:'team',t:'Freier Lauf mit persönlichem Verlauf auf diesem Gerät. In der B-Jugend mit Stoppuhr und eigener Streckenangabe.'}]},
   {id:'0.99.788',v:'0.99.788',datum:'2026-12-25',titel:'Team und Sport',kurz:'Anfragen und Abgleich im Blick.',punkte:[{r:'team',t:'In der B-Jugend führt App-Anfragen prüfen direkt zur Freigabe. Health zeigt den Stand der Übertragung. Nachgesendete Läufe aktualisieren die Übersicht.'}]},
@@ -80273,7 +80274,17 @@ const P696 = (() => {
           };
           board.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{mode=i;draw()});
           draw();
-          rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{if(hub.open&&uid===me()){personal=data;if(mode===2)draw()}}).catch(()=>{});
+          let lastRead=0,request=0;
+          const refreshBoard=()=>{
+            if(!hub.open||uid!==me()||document.hidden||!navigator.onLine||Date.now()-lastRead<200)return;
+            lastRead=Date.now();
+            const seq=++request;
+            rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{
+              if(seq===request&&hub.open&&uid===me()){personal=data;if(mode===2)draw()}
+            }).catch(()=>{lastRead=0});
+          };
+          const events=[[window,'online'],[window,'focus'],[document,'visibilitychange']];
+          for(const [target,key] of events)target.addEventListener(key,refreshBoard);
           rpc('p696_spiel',{c:x.id,aktion:'tabelle',p:{}},uid).then(data=>{
             if(hub.open&&uid===me()){rows=Array.isArray(data?.zeilen)?data.zeilen:false;draw()}
           }).catch(()=>{if(hub.open&&uid===me()){rows=false;draw()}});
@@ -80284,8 +80295,8 @@ const P696 = (() => {
           };
           countdown();
           const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
-          hub.onclose=()=>{clearInterval(timer);hub.remove()};
-          document.body.append(hub);hub.showModal();
+          hub.onclose=()=>{clearInterval(timer);for(const [target,key] of events)target.removeEventListener(key,refreshBoard);hub.remove()};
+          document.body.append(hub);hub.showModal();refreshBoard();
         };
         el.querySelector('[data-go="los"]').onclick=enter;
         window.svFeedBadge?.(el.querySelector('[data-go="los"]'),x.teilnahme&&!x.jugendschutz?uid:null,null,x.id);
@@ -80528,6 +80539,21 @@ const P696 = (() => {
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let personal=null,revision=0;
+    if(!junior){
+      let resume;
+      const refresh=()=>{
+        clearTimeout(resume);
+        resume=setTimeout(()=>{
+          if(valid()&&!waiting&&phase==='ready'&&navigator.onLine&&!document.hidden)void reconcileBest();
+        },220);
+      };
+      const hooks=[[window,'online'],[window,'focus'],[window,'pageshow'],[document,'visibilitychange']];
+      for(const [target,key] of hooks)target.addEventListener(key,refresh);
+      modal.addEventListener('close',()=>{
+        clearTimeout(resume);
+        for(const [target,key] of hooks)target.removeEventListener(key,refresh);
+      },{once:true});
+    }
     async function reconcileBest(cmd='lesen'){
       if(junior||!valid())return;
       const seq=++revision;
@@ -80536,7 +80562,13 @@ const P696 = (() => {
         if(!valid()||seq!==revision)return;
         personal=data||{offline:true};
       }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
-      if(phase==='ready')show();
+      if(phase==='ready'){
+        const expanded=area.querySelector('details[open] [data-go=syncOff]');
+        const openRows=[...area.querySelectorAll('.fr696-row')].map(row=>row.open);
+        show();
+        if(expanded)area.querySelector('[data-go=syncOff]')?.closest('details')?.setAttribute('open','');
+        area.querySelectorAll('.fr696-row').forEach((row,i)=>{if(openRows[i])row.open=true});
+      }
     }
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';
