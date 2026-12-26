@@ -1556,7 +1556,12 @@ async function svMeldungZeigen(ids,auftrag={}){
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
-    await gelesen();
+    // Der Seitenwechsel kann die Lesebestätigung abbrechen. Kurz abwarten,
+    // aber die bereits geladene Anfrage bei einem Netzstillstand erreichbar halten.
+    let timer;
+    try{
+      await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
+    }finally{if(timer!=null)clearTimeout(timer)}
     if(aktuell()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
     return;
   }
@@ -1573,6 +1578,7 @@ async function svMeldungZeigen(ids,auftrag={}){
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
+      gelesen.meldungen=JSON.stringify(M.map(m=>m.id).sort());
       await jkDirekt696(gelesen,ziel);return;}
     SVT.team='b';SVT.view='kader';SVT.t=0;
     goTab('teams');

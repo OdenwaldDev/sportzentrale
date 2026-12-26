@@ -125,23 +125,62 @@ const treffer=kader.filter(k=>{
 return treffer.length===1?treffer[0].id:'';
 }
 // Persönlicher Zugangslink: Die Leitung erstellt ihn für freigegebene Spieler ohne Passwort. Der Link steht nur hier im Browser, gespeichert wird nur sein Prüfwert.
+let linkStand=0;
+const laufendeLinks=new Set();
+async function leitungsAbruf(rpc,parameter){
+ let timer;
+ try{
+  return await Promise.race([
+   sb.rpc(rpc,parameter),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})
+  ]);
+ }finally{clearTimeout(timer)}
+}
 async function zugangslinks(){
-const box=$('linkliste');box.replaceChildren();
-const {data,error}=await sb.rpc('spielerstart_link_liste2');
-if(error){box.append(element('p','Die Liste konnte nicht geladen werden.'));return;}
+const stand=++linkStand,box=$('linkliste');box.replaceChildren();
+const {data,error}=await leitungsAbruf('spielerstart_link_liste2').catch(()=>({error:true}));
+if(stand!==linkStand)return;
+if(error){const retry=element('button','Linkstatus prüfen');retry.onclick=()=>void zugangslinks();box.append(element('p','Die Liste konnte nicht geladen werden.'),retry);return;}
 if(!(data||[]).length){box.append(element('p','Gerade gibt es niemanden, für den du einen Link erstellen kannst.'));return;}
 for(const k of data){
 const karte=element('article','');const pw=k.art==='neu';karte.append(element('h2',k.name),element('p',k.email+(pw?' · hat schon ein Passwort':'')+(k.offen?' · Link erstellt, noch nicht genutzt':'')));
 const neu=element('button',k.offen?'Neuen Link erstellen':pw?'Link für neues Passwort':'Zugangslink erstellen'),feld=element('input',''),teilen=element('button','Link teilen');
 feld.readOnly=true;feld.hidden=true;feld.setAttribute('aria-label','Zugangslink für '+k.name);feld.onfocus=()=>feld.select();
 teilen.className='leise';teilen.hidden=true;
-neu.onclick=async()=>{neu.disabled=true;try{
-const r=await sb.rpc('spielerstart_link_anlegen2',{p_konto:k.id});if(r.error)throw Error(r.error.message);
-feld.value=location.origin+location.pathname+'#z='+r.data;feld.hidden=false;teilen.hidden=false;neu.textContent='Neuen Link erstellen';
-try{await navigator.clipboard.writeText(feld.value);fehler('Link für '+k.name+' kopiert. Er gilt '+(pw?'3':'7')+' Tage und nur einmal.');}catch{fehler('Link erstellt. Tippe auf „Link teilen“ oder kopiere ihn aus dem Feld.');}
-}catch(e){fehler(e.message);}finally{neu.disabled=false;}};
+let offen=!!k.offen;
+const warAktiv=laufendeLinks.has(k.id);
+if(warAktiv)neu.textContent='Linkstatus prüfen';
+const erstellen=async(ersatz=false)=>{
+if(stand!==linkStand||laufendeLinks.has(k.id))return;
+if(warAktiv){void zugangslinks();return;}
+if(offen&&!ersatz){
+ const frage=element('div',''),bleibt=element('button','Abbrechen'),wechsel=element('button','Link ersetzen');
+ bleibt.className='leise';neu.hidden=true;
+ frage.append(element('p','Der bisherige Link für '+k.name+' wird ungültig.'),bleibt,wechsel);
+ neu.after(frage);bleibt.focus();
+ bleibt.onclick=()=>{frage.remove();neu.hidden=false;neu.focus()};
+ wechsel.onclick=()=>{if(!frage.isConnected)return;frage.remove();neu.hidden=false;void erstellen(true)};
+ return;
+}
+laufendeLinks.add(k.id);neu.disabled=true;feld.hidden=teilen.hidden=true;feld.value='';fehler('');
+try{
+const r=await leitungsAbruf('spielerstart_link_anlegen2',{p_konto:k.id});
+if(stand!==linkStand)return;
+if(r.error||typeof r.data!=='string'||!/^[a-f0-9]{64}$/.test(r.data))throw Error();
+offen=true;feld.value=location.origin+location.pathname+'#z='+r.data;feld.hidden=false;teilen.hidden=false;neu.textContent='Neuen Link erstellen';
+try{await navigator.clipboard.writeText(feld.value);if(stand===linkStand)fehler('Link für '+k.name+' kopiert. Er gilt '+(pw?'3':'7')+' Tage und nur einmal.');}catch{if(stand===linkStand)fehler('Link erstellt. Tippe auf „Link teilen“ oder kopiere ihn aus dem Feld.');}
+}catch{
+if(stand!==linkStand)return;
+fehler('Keine Bestätigung erhalten. Prüfe zuerst, ob der Link erstellt wurde.');
+neu.textContent='Linkstatus prüfen';neu.onclick=()=>void zugangslinks();
+}finally{
+laufendeLinks.delete(k.id);neu.disabled=false;
+
+}
+};
 teilen.onclick=async()=>{const text=(pw?'Hier ist dein Link für ein neues Passwort in der SV/BSC App. Öffne ihn, gib deine E-Mail ein und tipp dir ein neues Passwort selbst ein. Schreib es dir auf. ':'Hier ist dein persönlicher Zugang zur SV/BSC App. Öffne den Link, wähle dein Passwort und du bist drin: ')+feld.value;
 try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(feld.value);fehler('Link kopiert.');}}catch{}};
+neu.onclick=()=>erstellen();
 karte.append(neu,feld,teilen);box.append(karte);
 }
 }
@@ -213,7 +252,8 @@ async function listePruefen(ziel=null){
 async function verwaltung(ziel=null){
 ansicht('leitung');
 $('liste').before($('fehler'));
-const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Object.assign(Error(),{zugriff:['42501','PGRST301'].includes(error.code)});
+++linkStand;$('linkliste').replaceChildren();
+const {data,error}=await leitungsAbruf('spielerstart_liste');if(error)throw Object.assign(Error(),{zugriff:['42501','PGRST301'].includes(error.code)});
 if(!Array.isArray(data?.anfragen))throw Error('Liste konnte nicht geladen werden.');
 $('leitung').querySelectorAll('[data-liste-neu]').forEach(b=>b.remove());
 const liste=$('liste');liste.replaceChildren();liste.inert=false;
@@ -265,7 +305,7 @@ async function speichern(rpc,parameter,bestaetigung){
  if(entscheidungAktiv||liste.inert||!karte.isConnected||ok.disabled)return;
  entscheidungAktiv=true;liste.inert=true;sperren(true);
  try{
-  const r=await sb.rpc(rpc,parameter);
+  const r=await leitungsAbruf(rpc,parameter);
   if(r.error)throw r.error;
   karte.remove();
   fehler(bestaetigung);
@@ -309,7 +349,7 @@ if(a.id===ziel){
  else karte.scrollIntoView({block:'start'});
 }
 }
-await zugangslinks();
+void zugangslinks();
 }
 try{
 const leitung=/^#leitung(?:\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}))?$/i.exec(location.hash);

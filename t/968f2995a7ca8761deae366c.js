@@ -653,17 +653,17 @@
       launch.click();
       return;
      }
-     if(returnMeasure&&picked!==row){
-      rings.querySelector('.hz-ringinfo')?.remove();
-      rings.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
+     if(!returnMeasure){
+      details();
       picked=row;
       paintWeek();
-      choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      sheet.scrollTop=0;
       return;
      }
-     details();
-     if(dial.getAttribute('aria-expanded')==='true')picked=row;
+     picked=row;
      paintWeek();
+     sheet.scrollTop=0;
+     choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
     };
     rings.append(dial);
    });
@@ -763,6 +763,7 @@
   function compareDay(key,value,prior,average,format){
    if(!Number.isFinite(value))return 'Für diesen Tag fehlt ein Messwert. Die Lücke bleibt im Verlauf sichtbar.';
    if(index===6){
+    if(key==='energy'&&average===null&&returnMeasure)return 'Der Tag läuft noch. Ab zwei vergleichbaren Tagen siehst du deinen Durchschnitt.';
     if(key==='energy')return 'Der Tag läuft noch. Die Aktivenergie zählt bisher erfasste Bewegung, auch außerhalb des Trainings.';
     if(key==='sleep'&&when.getHours()<12)return 'Der Schlafvergleich ist ab 12 Uhr verfügbar. Rufe die Werte dann erneut ab.';
     if(key==='rest')return 'Dein Ruhepuls für heute ist vorläufig. Er allein zeigt nicht, wie erholt du bist.';
@@ -781,6 +782,11 @@
   let returnMeasure=null,phaseDay=null;
   function paintWeek(){
    const {series,format,dataset:{measure:key}}=picked;
+   if(returnMeasure){
+    sheet.dataset.metric=key;
+    sheet.setAttribute('aria-label','Health · '+measures[key][0]);
+    sheet.querySelector('.hz-help-head strong').textContent=measures[key][0];
+   }
    // Beim Direkteinstieg gehören die Phasen zur ausgewählten Nacht. Beim
    // Zeichnen nach einer Größenänderung bleibt der gewählte Zeitpunkt erhalten.
    const phaseIndex=sheet.open&&key==='sleep'&&!rings.querySelector('.hz-ringinfo')?index:null;
@@ -879,7 +885,7 @@
   }
   for(const row of rows){
    const b=document.createElement('button');b.type='button';b.textContent=measures[row.dataset.measure][0];
-   b.onclick=()=>{picked=row;paintWeek()};choices.append(b);
+   b.onclick=()=>{picked=rows.find(current=>current.dataset.measure===row.dataset.measure);paintWeek()};choices.append(b);
   }
   for(let i=0;i<7;i++){
    const b=document.createElement('button');b.type='button';b.onclick=()=>show(i);plot.append(b);
@@ -988,6 +994,9 @@
     if(returnMeasure===dial.dataset.measure)returnLink=dial;
    });
    if(returnMeasure)recovery.before(focus);
+   delete sheet.dataset.metric;
+   sheet.setAttribute('aria-label','Health · Deine Woche');
+   sheet.querySelector('.hz-help-head strong').textContent='Health';
    returnMeasure=null;phaseDay=null;
    focus.querySelector('.hz-sleep-chart')?.remove();
    const tips=content.querySelector(':scope > .hz-sync-help');

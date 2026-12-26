@@ -372,12 +372,32 @@ function svInit(){
 
 // 0.99.305: Zugangslink für einen freigegebenen Spieler ohne Passwort, mit Handynummer und WhatsApp
 async function svSpZugang(u,b){
-  if(b){ if(b.disabled)return; b.disabled=true; }
+  const owner=SVU?.id, aktuell=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&canManage()&&(!b||b.isConnected);
+  const links=svSpZugang.links??=new Map();
+  if(!aktuell()||b?.disabled||links.get(u.id)==='wartet')return;
+  if(links.has(u.id)){
+    const dialog=svModal('<div class="og-form"><h2>Link ersetzen?</h2><p>Der bisherige Link für '+svEsc(u.name)+' wird ungültig.</p><div class="btnrow"><button type="button" class="btn ghost" data-keep>Abbrechen</button><button type="button" class="btn" data-replace>Link ersetzen</button></div></div>');
+    const keep=dialog.querySelector('[data-keep]'),replace=dialog.querySelector('[data-replace]');
+    keep.onclick=()=>{replace.disabled=true;closeOverlay();b?.focus()};
+    replace.onclick=()=>{
+      if(!aktuell()||replace.disabled||!replace.isConnected||links.get(u.id)!=='angefragt')return;
+      replace.disabled=true;closeOverlay();links.delete(u.id);
+      return svSpZugang(u,b);
+    };
+    keep.focus();return;
+  }
+  links.set(u.id,'wartet');
+  if(b)b.disabled=true;
+  let timer;
   try{
-    const {data:t,error}=await SVB.sb.rpc('spielerstart_link_anlegen2',{p_konto:u.id});
-    if(error||!t)throw new Error(error&&error.message||'Der Link konnte nicht erstellt werden.');
+    const {data:t,error}=await Promise.race([
+      SVB.sb.rpc('spielerstart_link_anlegen2',{p_konto:u.id}),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),15000)})
+    ]);
+    if(!aktuell())return;
+    if(error||typeof t!=='string'||!/^[a-f0-9]{64}$/.test(t))throw Error();
     const basis=/^https?:/.test(location.protocol)?location.href:'https://svbsc.kaderwerk.pro/', link=new URL('spielerstart.html#z='+t,basis).href;
-    let tel=''; try{ const r=await SVB.sb.rpc('konto_tel',{p_konto:u.id}); tel=r.data||''; }catch(e){}
+    let tel='';
     const text='Hallo '+(svFirst(u.name)||'')+', hier ist dein Zugang zur Vereins-App. Tipp auf den Link, gib deine E-Mail ein und zweimal ein Passwort. Dann bist du drin:\n\n'+link+'\n\nDer Link gilt 7 Tage.';
     const m=svModal(`<div class="og-form"><h2>Zugangslink für ${svEsc(u.name||'')}</h2>
       <p>Damit legt ${svEsc(svFirst(u.name)||'er')} sein Passwort selbst fest. Der Link gilt 7 Tage und nur einmal.</p>
@@ -385,8 +405,18 @@ async function svSpZugang(u,b){
       <textarea readonly aria-label="Nachricht"></textarea><p role="status"></p>
       <div class="btnrow"><button type="button" class="btn" data-spwa>In WhatsApp öffnen</button><button type="button" class="btn ghost" data-spcopy>Text kopieren</button></div></div>`);
     const feld=m.querySelector('textarea'), tf=m.querySelector('[data-sptel]'), st=m.querySelector('[role=status]');
-    feld.value=text; tf.value=tel;
+    feld.value=text;
+    let bearbeitet=false;
+    tf.addEventListener('input',()=>{bearbeitet=true});
+    void (async()=>{
+      try{
+        const r=await SVB.sb.rpc('konto_tel',{p_konto:u.id});
+        if(aktuell()&&tf.isConnected&&!bearbeitet&&!tf.value&&!r.error)tf.value=tel=r.data||'';
+      }catch{}
+    })();
+    const nutzbar=()=>aktuell()&&m.isConnected;
     const telSichern=async()=>{
+      if(!nutzbar())return '';
       const v=tf.value.trim(); if(!v||v===tel)return v;
       const {data,error}=await SVB.sb.rpc('konto_tel_setzen',{p_konto:u.id,p_tel:v});
       if(error)throw new Error(error.message); tel=data||v; st.textContent='Handynummer gespeichert.'; return tel;
@@ -395,16 +425,18 @@ async function svSpZugang(u,b){
     m.querySelector('[data-spwa]').onclick=async()=>{
       try{
         const v=await telSichern();
+        if(!nutzbar())return;
         let d=String(v||'').replace(/[^0-9]/g,''); if(d.startsWith('00'))d=d.slice(2); else if(d.startsWith('0'))d='49'+d.slice(1);
         window.open('https://wa.me/'+(d||'')+'?text='+encodeURIComponent(text),'_blank','noopener');
       }catch(e){ st.textContent=String(e.message||e); }
     };
     m.querySelector('[data-spcopy]').onclick=async()=>{
+      if(!nutzbar())return;
       try{ await navigator.clipboard.writeText(text); st.textContent='Text kopiert.'; }
       catch(e){ feld.focus(); feld.select(); st.textContent='Der Text ist markiert. Kopiere ihn über das Menü deines Geräts.'; }
     };
-  }catch(e){ kToast('Zugangslink: '+String(e.message||e)); }
-  finally{ if(b)b.disabled=false; }
+  }catch{ if(aktuell())kToast('Keine Bestätigung erhalten. Prüfe den Linkstatus in der Spielerfreigabe.'); }
+  finally{ clearTimeout(timer);links.set(u.id,'angefragt');if(b)b.disabled=false; }
 }
 
 

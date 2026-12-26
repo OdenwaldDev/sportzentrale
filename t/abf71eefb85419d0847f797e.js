@@ -19,7 +19,15 @@
  dial.onclick=()=>{
   const group=dial.parentElement;
   if(!dial.isConnected||!group)return;
+  const local=dial.closest('.hz-help-local');
   const close=dial.getAttribute('aria-expanded')==='true';
+  if(local&&close)return;
+  if(local){
+   local.dataset.metric=['sleep','rest','energy'][Array.from(group.querySelectorAll('.hz-rund')).indexOf(dial)];
+   local.setAttribute('aria-label','Health · '+label);
+   local.querySelector('.hz-help-head strong').textContent=label;
+   local.scrollTop=0;
+  }
   group.querySelector('.hz-ringinfo')?.remove();
   for(const other of group.querySelectorAll('.hz-rund'))other.setAttribute('aria-expanded','false');
   if(close)return;
@@ -31,7 +39,7 @@
   calc.textContent=details?.calc||'Verbinde deinen Tracker, um deine Werte zu sehen.';
   meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];
   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
-  dismiss.onclick=()=>{dial.click();dial.focus({preventScroll:true})};
+  dismiss.onclick=()=>{if(local){panel.remove();local.close();return}dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
   if(details?.phases)panel.append(hzSleepChart(details.phases));
   const context=details?.context?.();
@@ -128,7 +136,8 @@
   };
   panel.tabIndex=-1;panel.setAttribute('aria-label',label+' · '+reading);
   dial.setAttribute('aria-expanded','true');group.append(panel);panel.focus({preventScroll:true});
-  panel.scrollIntoView({block:'nearest'});
+  const page=dial.closest('.hz-help-page');
+  if(page)page.scrollTop=0;else panel.scrollIntoView({block:'nearest'});
  };
  return dial;
 }

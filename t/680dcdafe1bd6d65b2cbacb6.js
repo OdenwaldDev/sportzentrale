@@ -54,7 +54,9 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
   box.onchange=()=>{edited=true};
   B.jkMore=(ready,target=null)=>{
    if(!valid()||!box.isConnected)return;
-   if(ready)notices.push({ready,target});
+   const duplicate=ready?.meldungen&&notices.some(n=>n.target===target&&n.ready.meldungen===ready.meldungen);
+   if(duplicate&&busy&&target===anfrageId)return;
+   if(ready&&!duplicate)notices.push({ready,target});
    anfrageId=target;
    if(busy){again=true;return}
    if(edited||box.querySelector('select:disabled')){
@@ -79,15 +81,27 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
   busy=true;box.inert=true;
   const received=notices.length,target=anfrageId;
   try{
-   const {data,error}=await SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
+   let timer,result;
+   const head=box.querySelector('.jk-requests-head b');
+   if(head&&id!==null)head.textContent='Entscheidung wird gespeichert …';
+   try{
+    result=await Promise.race([
+     SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler}),
+     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})
+    ]);
+   }finally{clearTimeout(timer)}
+   const {data,error}=result;
    if(!box.isConnected||!valid())return;
    if(error)throw error;
+   if(id!==null)receipt={id,name,message:spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'};
+   // Nur das zuletzt angeforderte Ziel anzeigen. Eine gerade gespeicherte
+   // Entscheidung wird im Folgeabruf als Rückmeldung mitgegeben.
+   if(again&&target!==anfrageId)return;
    const shortcut=box.closest('#panel-teams')?.querySelector('[data-b-freigaben]');
    if(shortcut)shortcut.textContent=data.anfragen.length?'App-Anfragen prüfen · '+data.anfragen.length:'App-Anfragen prüfen';
    const rows=target==null?data.anfragen:data.anfragen.filter(a=>a.id===target);
    box.innerHTML='<div class="jk-requests-head"><b>'+(target==null?(rows.length?'App-Anfragen · '+rows.length:'Anfragen'):'App-Anfrage')+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
-   if(id!==null)receipt={id,name,message:spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'};
    showReceipt(receipt);
    if(!rows.length&&(target==null||target!==receipt?.id)){
     const status=document.createElement('p');status.setAttribute('role','status');
@@ -141,9 +155,16 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    }
   }catch(e){if(box.isConnected&&valid()){
    box.innerHTML='<p role="status"></p><button class="btn sm">Erneut laden</button>';
-   box.querySelector('p').textContent=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message)?e.message:'Anfragen gerade nicht verfügbar.';
+   const known=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message);
+   const uncertain=id!==null&&!known&&!receipt;
+   box.querySelector('p').textContent=known?e.message:uncertain?
+    'Speicherung unklar. Prüfe zuerst, ob die Anfrage noch offen ist.':'Anfragen gerade nicht verfügbar.';
    showReceipt(receipt);
-   box.querySelector('button').onclick=()=>refresh();
+   const retry=box.querySelector('button');
+   if(uncertain)retry.textContent='Status prüfen';
+   // Nach einem Verbindungsabbruch ausschließlich lesen. Keine automatische zweite Entscheidung.
+   retry.onclick=()=>refresh();
+   edited=false;
   }}finally{busy=false;box.inert=false;if(again){again=false;void refresh(null,null,false,null,receipt)}}
  }
  return refresh();
