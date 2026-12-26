@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.823', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.824', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20196,6 +20196,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.824',v:'0.99.824',datum:'2026-12-26',titel:'Health',kurz:'Letzter Puls',punkte:[{t:'Mit dem nächsten Geräteupdate siehst du, wenn der Abruf deines letzten Pulses fehlschlägt. Andere verfügbare Werte bleiben sichtbar.'}]},
   {id:'0.99.823',v:'0.99.823',datum:'2026-12-26',titel:'B-Jugend',kurz:'Anfragen bestätigen',punkte:[{t:'Bei mehreren Anfragen siehst du, wen du gerade bestätigt hast und ob die Eltern noch unterschreiben müssen.'}]},
   {id:'0.99.822',v:'0.99.822',datum:'2026-12-26',titel:'Health',kurz:'Zur letzten Messung',punkte:[{t:'Fehlt ein Tageswert, kannst du im Wochenverlauf zum letzten gemessenen Tag springen. Beim Wischen im Schlafdiagramm bleibst du in deiner Nacht.'}]},
   {id:'0.99.821',v:'0.99.821',datum:'2026-12-26',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Fahre mit dem Finger über deinen Schlafverlauf. Oben siehst du die Phase, ihre Dauer und den Zeitraum. Der Freischaltknopf auf den Ringen bleibt beim Einblenden an seinem Platz.'}]},
@@ -43233,6 +43234,7 @@ function hzTagesform(home,uid){
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
      ]);
      if(!valid())return;
+     if(i===0&&data?.pulseSampleFailed===true){stamp.textContent='Abruf fehlgeschlagen';return}
      const at=i?data?.time:data?.sampleTime;
      const n=i?(Array.isArray(data?.values)&&data.values.length===1?data.values[0]:null):data?.sampleBpm;
      const now=Date.now();

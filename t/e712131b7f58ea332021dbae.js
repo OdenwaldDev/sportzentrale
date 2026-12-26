@@ -545,6 +545,7 @@
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
      ]);
      if(!valid())return;
+     if(i===0&&data?.pulseSampleFailed===true){stamp.textContent='Abruf fehlgeschlagen';return}
      const at=i?data?.time:data?.sampleTime;
      const n=i?(Array.isArray(data?.values)&&data.values.length===1?data.values[0]:null):data?.sampleBpm;
      const now=Date.now();
