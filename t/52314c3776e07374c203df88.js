@@ -1505,7 +1505,8 @@ function hzTagesform(home,uid){
   }
   return ()=>{for(const [mark,item] of moved){item.open=false;mark.replaceWith(item)}};
  }
- offlineHelp.onclick=()=>{
+ offlineHelp.onclick=()=>openLocal();
+ function openLocal(dial=null){
   if(['start','grund'].includes(box.dataset.view))screen('menü');
   const current=()=>uid&&box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
    !document.hidden&&!window.__svbcOut&&home.dataset.bereich==='gesundheit'&&['menü','werte'].includes(box.dataset.view);
@@ -1525,7 +1526,10 @@ function hzTagesform(home,uid){
   content.append(diary,planner,hzTrackerHilfe(os));
   const restore=moveHealthDetails(content.querySelector('h2'));
   const position=document.createComment('health-rings');
-  if(demo.hasAttribute('data-browser')){
+  if(dial)local.addEventListener('click',e=>{
+   if(e.target.closest('.hz-connect,.hz-ringinfo button')&&local.open)local.close();
+  });
+  if(dial||demo.hasAttribute('data-browser')){
    demo.before(position);content.firstChild.after(demo);
   }
   if(demo.hasAttribute('data-browser')){
@@ -1549,7 +1553,9 @@ function hzTagesform(home,uid){
     demo.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
     position.replaceWith(demo);
    }
-   restore();clearInterval(timer);document.removeEventListener('visibilitychange',guard);local.remove()};
+   restore();clearInterval(timer);document.removeEventListener('visibilitychange',guard);local.remove();
+   if(dial?.isConnected&&current())dial.focus({preventScroll:true});
+  };
  };
 
  const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&

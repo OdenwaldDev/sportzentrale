@@ -51,7 +51,7 @@
    }
    return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
   };
-  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.mixed=mixed;row.series=days;row.format=format;
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.needsAccess=issue==='permission';row.mixed=mixed;row.series=days;row.format=format;
   if(key==='sleep')row.previousSleep=i=>{
    if(Number.isFinite(days[i]))return;
    for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
@@ -89,7 +89,7 @@
   cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='refreshOverview'));
  const canResume=os==='android'||passiveIOS;
  open.onclick=()=>loadOverview(false);
- async function loadOverview(passive,renew=false,reconnecting=false){
+ async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
   const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
   reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
@@ -126,7 +126,7 @@
     // Nur explizit übersprungene Werte und technische Einzelausfälle überstehen die erneute Kontoprüfung.
     const unavailableValue=Symbol();
     const data=await fwGeraeteLesen(uid,valid,async()=>{
-     const opts=os==='android'?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
+     const opts=os==='android'&&requestMetric!==key?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
      try{
       if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
       return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
@@ -152,6 +152,7 @@
      if(n>=0&&(n>0||key==='energy'))row[field]=n;
     });
     const issue=data===skipped?'permission':data===unavailableValue?'offline':!days?'period':null;
+    if(key==='energy'&&!keys.includes('rest'))addTrend('rest',Array(7).fill(null),false,'unsupported');
     addTrend(key,days||Array(7).fill(null),mixed,issue,key==='sleep'?data?.stages:null);
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
@@ -246,6 +247,7 @@ function hzLeereWocheBestaetigt(missing){
    archive.sync(archiveDays.filter(d=>Object.keys(d).length>1),valid);
   }
   const viewDay=weekNav(comparisons,when);
+  if(requestMetric&&valid())summary.querySelector('.hz-rund[data-measure="'+requestMetric+'"]')?.click();
   if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
   stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
   stamp.toggleAttribute('data-read-error',!!(invalidWeek.length||unavailable.length));

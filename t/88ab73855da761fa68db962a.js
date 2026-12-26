@@ -213,12 +213,14 @@
     const action=demo.querySelector('.hz-connect');
     delete action.dataset.activate;
     demo.dataset.browser='';hint.textContent='';
+    // Erst in Health wechseln. Die Detailansicht darf nie kurz auf der Startseite aufklappen.
     demo.addEventListener('click',e=>{
      const dial=e.target.closest('.hz-rund');
-     if(!dial||demo.closest('dialog')||dial.getAttribute('aria-expanded')!=='true')return;
+     if(!dial||demo.closest('dialog'))return;
+     if(!active()||dial.closest('[hidden]')){e.stopPropagation();return}
      offlineHelp.click();
-     demo.querySelector('.hz-ringinfo')?.scrollIntoView({block:'nearest'});
-    });
+     if(!demo.closest('dialog[open]'))e.stopPropagation();
+    },true);
     function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
     function clearBrowser(){
      statusInfo('Tageswerte werden geprüft …');
@@ -425,6 +427,12 @@
  const caption=()=>{open.children[1].textContent='Meine Daten abrufen';open.lastChild.textContent=(api.restingWeek?'Schlaf, Ruhepuls und Aktivenergie':'Schlaf und Aktivenergie')+' abrufen'};
  caption();demo.after(panel);
  const connect=demo.querySelector('.hz-connect');
+ demo.addEventListener('click',e=>{
+  const dial=e.target.closest('.hz-rund');
+  if(!dial||demo.closest('dialog'))return;
+  if(active()&&!dial.closest('[hidden]'))openLocal(dial);
+  if(!demo.closest('dialog[open]'))e.stopPropagation();
+ },true);
  connect.setAttribute('aria-label','Jetzt freischalten mit '+open.firstChild.textContent);
  // Remember only the display choice for this tab, never samples or permission state.
  const demoKey='sv-hide-health-example:'+uid;
@@ -513,7 +521,7 @@
    samples.removeAttribute('aria-busy');
    retry.disabled=false;
   }
-  async function getSamples(){
+  async function getSamples(requestMetric=null){
    stopSamples();
    const token=generation;
    const valid=()=>token===generation&&active()&&samples.isConnected&&visible();
@@ -524,7 +532,8 @@
     const cell=samples.children[i],stamp=cell.lastElementChild;
     if(i<2){cell.hidden=false;stamp.textContent='Wird geladen …'}
     try{
-     const opts={account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
+     const request=os==='android'&&i<2&&requestMetric===metric;
+     const opts=request?{account:uid,metric,recentSample:true}:{account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
      const data=await Promise.race([
       fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric),
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
@@ -570,7 +579,14 @@
      if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}
      if(i>=2)return;
      if(i&&os==='ios'&&error?.message==='Unavailable'){cell.hidden=true;return}
-     stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+     if(os==='android'&&['NotGrantedForOverview','Permission'].includes(error?.message)){
+      const grant=document.createElement('button');
+      grant.type='button';grant.textContent='Freigeben';
+      grant.setAttribute('aria-label',(i?'SpO₂':'Puls')+' in Health Connect freigeben');
+      grant.onclick=()=>{if(valid()&&!retry.disabled)getSamples(metric)};
+      stamp.replaceChildren(grant);
+      if(requestMetric===metric)stamp.append('In Health Connect prüfen');
+     }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
     }finally{clearTimeout(timeout)}
    }
    await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),
@@ -583,7 +599,7 @@
     try{if(localStorage.getItem('sv-periodic:'+uid)==='1')getSamples()}catch{}
    },300000);
   }
-  retry.onclick=getSamples;
+  retry.onclick=()=>getSamples();
   return {samples,getSamples,stopSamples};
  }
  function samplesWithoutWeek(valid,end){
@@ -614,16 +630,23 @@
    const date=new Date(today);date.setDate(date.getDate()+i-6);
    nav.children[1].textContent=i===6?'Heute':i===5?'Gestern':date.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
    rings.replaceChildren();
-   summary.querySelectorAll('.hz-series').forEach(row=>{row.showDay(i);if(row.dataset.measure==="energy"&&rings.childElementCount===1)rings.append(hzRing('Ruhepuls','·','fehlt',0,'#a1edb4',{
-    source:'Gerät verbunden',calc:'Diese App-Version kann den Ruhepuls nicht abrufen.',
-    meaning:'Schlaf und Aktivenergie bleiben sichtbar. Prüfe im Store, ob ein Update verfügbar ist.'
-   }));
-    const dial=row.dial(i);
-    dial.addEventListener('click',()=>{
-     if(dial.getAttribute('aria-expanded')!=='true')return;
-     picked=row;
-     if(sheet.open)paintWeek();
-    });
+   summary.querySelectorAll('.hz-series').forEach(row=>{
+    row.showDay(i);
+    const dial=row.dial(i),details=dial.onclick;
+    dial.dataset.measure=row.dataset.measure;
+    if(!sheet.open)dial.setAttribute('aria-haspopup','dialog');
+    dial.onclick=()=>{
+     if(!active()||!dial.isConnected||dial.parentElement!==rings)return;
+     if(!sheet.open){
+      returnMeasure=row.dataset.measure;
+      picked=row;
+      launch.click();
+      return;
+     }
+     details();
+     if(dial.getAttribute('aria-expanded')==='true')picked=row;
+     paintWeek();
+    };
     rings.append(dial);
    });
    const [heading,body]=hzErholung(comparisons,i,date,box.trainingMode(),note=>{
@@ -631,7 +654,7 @@
    });
    recovery.firstChild.textContent=heading;recovery.lastChild.textContent=body;
    if(sheet.open)paintWeek();
-   const sleep=summary.querySelector('[data-measure="sleep"]');
+   const sleep=summary.querySelector('.hz-series[data-measure="sleep"]');
    const prior=sleep?.previousSleep?.(i);
    jump.hidden=!Number.isInteger(prior);
    jump.onclick=null;jump.textContent='';
@@ -735,8 +758,18 @@
   const plot=focus.querySelector('.hz-plot'),canvas=plot.firstElementChild;
   const rows=Array.from(trends.children);
   let picked=rows.find(row=>Number.isFinite(row.series[6]))||rows[0];
+  let returnMeasure=null,phaseDay=null;
   function paintWeek(){
    const {series,format,dataset:{measure:key}}=picked;
+   // Beim Direkteinstieg gehören die Phasen zur ausgewählten Nacht. Beim
+   // Zeichnen nach einer Größenänderung bleibt der gewählte Zeitpunkt erhalten.
+   const phaseIndex=returnMeasure&&key==='sleep'&&!rings.querySelector('.hz-ringinfo')?index:null;
+   if(phaseIndex!==phaseDay){
+    phaseDay=phaseIndex;
+    focus.querySelector('.hz-sleep-chart')?.remove();
+    const phases=phaseDay===null?null:picked.phasesFor?.(phaseDay);
+    if(phases)focus.append(hzSleepChart(phases));
+   }
    const color={sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key];
    focus.style.setProperty('--tone',color);
    const nums=series.filter(Number.isFinite),earlier=series.slice(0,index).filter(Number.isFinite);
@@ -767,6 +800,8 @@
    insight.textContent=mixed&&Number.isFinite(series[index])?hzQuellenHinweis(key):compareDay(key,series[index],earlier,average,format);
    reading.textContent=format(series[index]);reference.textContent=average===null?'Offen':format(average);
    Array.from(choices.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(rows[j]===picked)));
+   allowMetric.hidden=!picked.needsAccess||os!=='android';
+   allowMetric.textContent=measures[key][0]+' in Health Connect freigeben';
    plot.hidden=!nums.length;
    reference.parentElement.hidden=average===null;
    if(!nums.length){
@@ -813,7 +848,19 @@
   }
   const method=document.createElement('details');method.className='hz-guide';
   method.innerHTML='<summary>Wie entsteht dein Vergleich?</summary><p></p><p></p><dl class="hz-basis-days"></dl><p class="hz-evidence"></p><p>Für die gemeinsame Ansicht brauchen wir vier frühere Tage mit Schlaf und Ruhepuls. Jeder Wert behält seine eigenen Vergleichstage. Die Überschrift hebt eine neue kürzeste Nacht oder einen neuen höchsten Ruhepuls hervor.</p><p>Fehlende Werte bleiben offen. Sauerstoffsättigung wird weder geschätzt noch für diesen Vergleich benötigt. Ein Gerätewechsel kann Messwerte verändern.</p>';
-  focus.append(strip,insight);trends.before(focus,recovery,method);
+  const allowMetric=document.createElement('button');
+  allowMetric.type='button';allowMetric.className='hz-grant-metric';allowMetric.hidden=true;
+  allowMetric.onclick=()=>{
+   if(!active()||!sheet.open||!picked.needsAccess||os!=='android'||allowMetric.disabled)return;
+   const metric=picked.dataset.measure;
+   allowMetric.disabled=true;
+   sheet.addEventListener('close',()=>{
+    allowMetric.disabled=false;
+    if(active()&&sheet.isConnected&&!sheet.open)loadOverview(false,false,true,metric);
+   },{once:true});
+   sheet.close();
+  };
+  focus.append(strip,insight,allowMetric);trends.before(focus,recovery,method);
   const all=document.createElement('details');
   all.className='hz-all-trends';all.innerHTML='<summary>Alle Werte vergleichen</summary>';
   trends.before(all);all.append(trends);
@@ -833,6 +880,10 @@
    if(direct){direct.before(dock);samples.after(direct);direct.hidden=index!==6}
    restoreDetails=moveHealthDetails(loadWeek);
    trainingLink(sheet);sheet.showModal();sheet.scrollTop=0;paintWeek();getSamples();refreshLoad();resize?.observe(plot);
+   if(returnMeasure){
+    days.before(focus);
+    choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   }
   };
   sheet.querySelector('button').onclick=()=>sheet.close();
   let returnLink=null;
@@ -840,6 +891,15 @@
    restoreDetails?.();sheet.stopPlot();
    if(!sheet.isConnected)return;
    launch.before(nav,rings,jump);
+   rings.querySelector('.hz-ringinfo')?.remove();
+   rings.querySelectorAll('.hz-rund').forEach(dial=>{
+    dial.setAttribute('aria-expanded','false');
+    dial.setAttribute('aria-haspopup','dialog');
+    if(returnMeasure===dial.dataset.measure)returnLink=dial;
+   });
+   if(returnMeasure)recovery.before(focus);
+   returnMeasure=null;phaseDay=null;
+   focus.querySelector('.hz-sleep-chart')?.remove();
    const tips=content.querySelector(':scope > .hz-sync-help');
    if(tips){tips.open=false;summary.append(tips)}
    if(active())(returnLink?.isConnected?returnLink:launch).focus({preventScroll:true});
@@ -913,11 +973,16 @@
  function addTrend(key,days,mixed=false,issue=null,stages=null){
   const name=measures[key][0];
   const problem=issue==='permission'?name+' nicht freigegeben. Prüfe die Leserechte in Health Connect.':
+   issue==='unsupported'?'Diese App-Version kann den Ruhepuls nicht abrufen. Prüfe im Store, ob ein Update verfügbar ist.':
    issue==='offline'?name+' konnte nicht abgerufen werden. Aktualisiere die Übersicht.':
    issue==='period'?'Der Zeitraum für '+name+' passt nicht zur angezeigten Woche.':null;
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),graph=document.createElement('span');
   const now=new Date(),latest=days[6],max=Math.max(...days.filter(Number.isFinite),0);
   const format=n=>!Number.isFinite(n)?'Keine Daten':key==='sleep'?Math.floor(Math.round(n*60)/60)+' h '+Math.round(n*60)%60+' min':n.toLocaleString('de-DE',{maximumFractionDigits:1})+' '+measures[key][1];
+  if(key==='sleep'&&!mixed)row.phasesFor=i=>{
+   const date=new Date(now);date.setDate(date.getDate()+i-6);
+   return Number.isFinite(days[i])?hzSleepPhases(stages,date,days[i]):null;
+  };
   row.dial=i=>{
    const n=days[i],ok=Number.isFinite(n),minutes=Math.round(n*60);
    const v=!ok?'·':key==='sleep'?Math.floor(minutes/60)+':'+String(minutes%60).padStart(2,'0'):n.toLocaleString('de-DE',{maximumFractionDigits:key==='rest'?1:0});
