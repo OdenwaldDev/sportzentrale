@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.798">
+<meta name="app-build" content="beta-0.99.799">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -3582,6 +3582,37 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 
 /* ===== Beta 0.25 · Termine ===== */
 .kal-top{position:relative;}
+/* Kalenderkopf und Navigation bleiben innerhalb der regulären Ansicht. */
+#panel-kalender .kal-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#panel-kalender .kal-blick{
+ display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;padding:16px;
+ background:linear-gradient(95deg,#0b1718ed 0%,#0b1718af 48%,#0b171838),url('partner/heim-morgen.webp') center 53%/cover #1b2221;
+ border-radius:20px;min-height:110px;box-sizing:border-box
+}
+#panel-kalender .kal-blick h2{margin:0 auto 0 0;font:800 clamp(30px,6vw,42px)/1 Heim,InterV,system-ui;color:#f1f5ef!important}
+#panel-kalender .kal-blick .trtabs{display:flex;flex:none;gap:2px;padding:3px;background:#17231fee;border-radius:15px;margin:0;width:auto}
+html body #panel-kalender .kal-blick button{
+ min-height:44px;padding:0 12px;cursor:pointer;border:0;border-radius:12px!important;
+ background:#17231fee!important;color:#f1f5ef!important;-webkit-text-fill-color:currentColor!important;font:650 15px/1.2 InterV,system-ui
+}
+html body #panel-kalender .kal-blick button[aria-pressed=true]{background:#c7dfbb!important;color:#17241e!important}
+#panel-kalender .kal-top .tract{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;min-width:0}
+#panel-kalender .kal-top .tract button{white-space:normal;overflow-wrap:anywhere;min-width:44px}
+html body #panel-kalender .kal-top .tract .btn,#panel-kalender #kalFrueher{
+ background:#26312e!important;color:#f1f5ef!important;-webkit-text-fill-color:currentColor!important;
+ min-height:44px!important;padding:8px 12px;box-shadow:none;border-radius:12px!important;font:600 14px/1.3 InterV,system-ui
+}
+html body #panel-kalender .kal-top .tract #kalNeu{background:#c7dfbb!important;color:#17241e!important;border:0}
+#panel-kalender .kal-mcard .kal-mh{background:#26312e;min-height:64px}
+#panel-kalender :is(.kal-top,.kal-fin,.kal-mh) button:focus-visible{outline:2px solid #ffad69;outline-offset:-3px}
+@media(max-width:520px){
+ #panel-kalender .kal-blick{padding:14px;gap:8px 4px}
+ #panel-kalender .kal-blick h2{flex-basis:100%}
+ #panel-kalender .kal-blick .trtabs{flex:1}
+ #panel-kalender .kal-blick .trtabs button{flex:1;padding:0 7px}
+ #panel-kalender .kal-top .tract .btn{flex:1 1 108px}
+ #panel-kalender .kal-top .tract #kalAbo{flex-basis:100%}
+}
 .kal-frueher{margin:0 0 12px;}
 .kal-mon{margin:22px 2px 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);}
 .kal-mon:first-child{margin-top:4px;}
@@ -3791,6 +3822,164 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
 
 #gcBox ul.gc-tnl{padding:0;margin:0;list-style:none;}
 
+/* Kaderplanung für beide Mannschaften */
+body :is([data-ht=kader],[data-sheet=kader]){--weg:url('partner/r-trikot.webp')}
+body :is([data-ziel=kader],[data-ziel=kueber],[data-ziel=kplan]){--unterbild:url('partner/r-trikot.webp')}
+#panel-kader .kd4>.weg-kopf,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-kopf{
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:4px;
+  min-height:155px;margin:0 0 14px;padding:clamp(16px,3vw,30px);border-radius:18px;box-sizing:border-box;
+  background:linear-gradient(90deg,#0b1415f5,#0b1415b3 48%,#0b14151a),url('partner/r-trikot.webp') 66% 45%/cover #26312e;
+}
+#panel-kader .kd4>.weg-kopf h2,#panel-kader .svr-zeitraum,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-kopf p{
+  margin:0;color:#c7dfbb;font:600 14px/1.4 InterV,system-ui;max-width:48ch;text-wrap:pretty
+}
+#panel-kader .kd4>.weg-kopf p,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-kopf h2{
+  display:block;margin:0;color:#f1f5ef;font:800 clamp(30px,5vw,44px)/1.08 Heim,InterV,sans-serif;letter-spacing:0
+}
+#panel-kader .svr-zeitraum{color:#f1f5ef;font-variant-numeric:tabular-nums}
+:is(#panel-kader,#panel-gespr)>.svm-kg,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-leiste .k1-seg{
+  display:flex;gap:4px;border:0;border-bottom:1px solid rgba(193,225,209,.14);border-radius:0;background:transparent;
+  max-width:100%;margin-bottom:10px;padding:0
+}
+:is(#panel-kader,#panel-gespr)>.svm-kg button,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-leiste .k1-seg button{
+  flex:1 1 auto;min-width:0;min-height:46px;padding:6px 8px;font:650 14px/1.3 InterV,system-ui;
+  color:#bed0c4;background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;white-space:normal;overflow-wrap:anywhere
+}
+:is(#panel-kader,#panel-gespr)>.svm-kg button.on,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-leiste .k1-seg button.on{
+  border-bottom-color:#bbd9b4;color:#f1f5ef;background:#26312e
+}
+:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-leiste :is(input,select){min-height:44px;font-size:16px;min-width:0;max-width:100%}
+:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-leiste label{max-width:100%;min-width:0}
+#panel-kader .kd4-top .seg4[aria-label]::before{
+  content:attr(aria-label);grid-column:1/-1;color:#bed0c4;font:650 14px/1.4 InterV,system-ui;padding:4px 2px;text-align:left
+}
+#panel-kader .kd4-top .seg4[role=group] button{font:650 14px/1.25 InterV,system-ui;color:#f1f5ef;background:#34453e}
+#panel-kader .kd4-top .seg4[role=group] .pz90{display:block;color:inherit;font-weight:500}
+@media(min-width:740px){
+  #panel-kader .kd4>.weg-kopf,:is(#panel-kplan,#panel-kueber,#panel-topelf) .k1-kopf{
+    background-size:100% 100%,max(55%,540px) auto;background-position:center,right 30%;background-repeat:no-repeat;
+    background-image:linear-gradient(90deg,#142120 0%,#142120 45%,#14212000 76%),url('partner/r-trikot.webp')
+  }
+}
+
+/* Scouting */
+body :is([data-ziel=scout],[data-ziel=entdecken]){--unterbild:url('partner/vereinsfoto-zweikampf.webp')}
+body :is([data-ht=scout],[data-sheet=scout]){--weg:url('partner/vereinsfoto-zweikampf.webp')}
+#hubbar .hub-in[aria-label="Scouting"]{gap:4px;padding-block:5px}
+#hubbar .hub-in[aria-label="Scouting"][hidden]{display:none!important}
+#hubbar .hub-in[aria-label="Scouting"] button{
+  min-height:46px;padding:8px 10px;font:620 14px/1.3 InterV,system-ui;
+  color:#bed0c4;border:0;border-radius:10px;justify-content:center
+}
+#hubbar .hub-in[aria-label="Scouting"] button.on,.sc119-menu button.on{background:#34453e;color:#f1f5ef;box-shadow:inset 0 -3px #bbd9b4}
+#hubbar .hub-in[aria-label="Scouting"] .hub-ind{display:none}
+#hubbar .hub-in[aria-label="Scouting"] .n77-hm{background-color:#26312e}
+#hubbar .hub-in.sc119-kurz button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+  #hubbar .hub-in[aria-label="Scouting"] button{padding-inline:8px;font-size:13px}
+  #hubbar .hub-in.sc119-kurz button{flex:1}
+}
+.n77-menu.sc119-menu{
+  min-width:min(260px,calc(100vw - 20px));max-height:calc(100dvh - 160px - env(safe-area-inset-bottom,0px));
+  overflow-y:auto;overscroll-behavior:contain;background:#26312e;color:#f1f5ef;border:1px solid rgba(193,225,209,.14);padding:8px
+}
+.sc119-menu strong{display:block;color:#bbd9b4;font:650 13px/1.4 InterV,system-ui;padding:10px 12px 3px}
+.sc119-menu [role=group]+[role=group]{border-top:1px solid rgba(193,225,209,.14);margin-top:4px}
+.n77-menu.sc119-menu button{display:block;min-height:44px;width:100%;color:#f1f5ef;font:550 15px/1.3 InterV,system-ui}
+.n77-menu.sc119-menu button:focus-visible,#hubbar .hub-in[aria-label="Scouting"] button:focus-visible,:is(#panel-scout,#panel-db) .mk4 button:focus-visible{outline:2px solid #bbd9b4;outline-offset:-3px}
+:is(#panel-scout,#panel-db) .mk4{
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+  gap:12px;padding:clamp(16px,3vw,26px);border-radius:18px;
+  background:linear-gradient(90deg,#0b1415f2,#0b1415a3 65%,#0b141538),url('partner/vereinsfoto-zweikampf.webp') center 53%/cover #26312e
+}
+:is(#panel-scout,#panel-db) .mk4 h2{margin:0;color:#f1f5ef;font:800 clamp(32px,5vw,44px)/1.08 Heim,InterV,system-ui}
+:is(#panel-scout,#panel-db) .mk4 .seg4{display:flex;padding:4px;gap:4px;border:0;border-radius:13px;background:#1b2221}
+:is(#panel-scout,#panel-db) .mk4 [data-mk]{min-height:44px;padding:8px 15px;background:transparent;color:#bed0c4;border-radius:10px;font:650 15px/1.3 InterV,system-ui}
+:is(#panel-scout,#panel-db) .mk4 [aria-pressed=true]{color:#17241e;background:#c7dfbb}
+:is(#panel-scout,#panel-db) .mk4 .note{flex-basis:100%;color:#f1f5ef;font:500 13px/1.5 InterV,system-ui;text-wrap:pretty}
+@media(max-width:560px){
+  :is(#panel-scout,#panel-db) .mk4 .seg4{width:100%;box-sizing:border-box}
+  :is(#panel-scout,#panel-db) .mk4 [data-mk]{flex:1;min-width:0}
+}
+@media(min-width:761px){
+  :is(#panel-scout,#panel-db) .mk4{background-position:center 87%;min-height:156px}
+}
+@media(max-width:560px){
+  :is(#panel-scout,#panel-db) .mk4{background-size:cover;background-position:center 42%;background-image:linear-gradient(0deg,#101918f5,#101918ca 38%,#10191833 95%),linear-gradient(90deg,#101918bb,transparent 90%),url('partner/vereinsfoto-zweikampf.webp')}
+  :is(#panel-scout,#panel-db) .mk4 h2{margin-bottom:26px}
+}
+
+/* Spieltag und Gegneranalyse */
+#panel-sptag [data-sp119],#panel-gegner .sp119-zur,#panel-training [data-sv40ganz]{
+  display:inline-flex;align-items:center;justify-content:center;justify-self:start;min-height:44px;
+  max-width:100%;padding:8px 14px;border:1px solid rgba(193,225,209,.2);border-radius:12px;
+  background:#34453e;color:#f1f5ef;font:650 15px/1.3 InterV,system-ui;white-space:normal;cursor:pointer
+}
+#panel-sptag .spt-kopf [data-sp119]{margin-top:8px;color:#17241e;background:#c7dfbb}
+#panel-sptag .spt-kommend .spt-k:has([data-sp119]){display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+#panel-gegner .sp119-zur{margin:0 0 12px}
+#panel-gegner .trtabs{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#panel-gegner :is([data-spteam],[data-spsel]){
+  min-height:44px;min-width:0;max-width:100%;padding:9px 12px;border:1px solid rgba(193,225,209,.2);
+  border-radius:12px;color:#f1f5ef;background:#26312e;font:600 14px/1.3 InterV,system-ui;white-space:normal;overflow-wrap:anywhere
+}
+#panel-gegner :is([data-spteam],[data-spsel]).on{background:#34453e;color:#f1f5ef;border-color:#bbd9b4}
+#panel-gegner .card.sphero{background:linear-gradient(0deg,#101918f5,#101918ad),url('partner/r-tor.webp') center 48%/cover #26312e;color:#f1f5ef;border-radius:18px;padding:clamp(14px,3vw,26px)}
+#panel-gegner .sph-meta{color:#d5e5da;font:600 14px/1.4 InterV,system-ui}
+#panel-gegner .sph-c b{color:#c7dfbb;font:800 22px/1.1 Heim,InterV,system-ui}
+#panel-gegner .sph-names{font:800 clamp(20px,4vw,27px)/1.1 Heim,InterV,system-ui;overflow-wrap:anywhere}
+#panel-gegner .sph-t{min-width:0}
+#panel-gegner .sph-t>.crestw{max-width:100%;aspect-ratio:1;height:auto}
+#panel-gegner .sph-vs{gap:10px}
+#panel-gegner .sph-next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+#panel-training [data-sv40g]:focus-visible,#panel-gegner button:focus-visible,#panel-sptag [data-sp119]:focus-visible{outline:2px solid #bbd9b4;outline-offset:-3px}
+#panel-gegner .sph-vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,auto) minmax(0,1fr)}
+#panel-gegner .sph-names{gap:clamp(80px,9vw,108px)}
+#panel-sptag .spt-kopf .orga-zeit{text-wrap:balance}
+
+/* Eigene Jugend. Nur das freigegebene Team und die vorhandenen Saisonaktionen. */
+#panel-teams .svt-jugend{gap:10px;margin-bottom:14px;container-type:inline-size}
+#panel-teams .svt-jugend .svt-head{
+  box-sizing:border-box;min-height:155px;padding:clamp(16px,3vw,26px);border-radius:18px;
+  background:linear-gradient(90deg,#0d181af5,#0d181ab3 45%,#0d181a12),url('partner/jugendtraining-am-platz.webp') 62% 48%/cover #26312e
+}
+#panel-teams .svt-jugend .svt-ressort{color:#c7dfbb;font:650 14px/1.35 InterV,system-ui}
+#panel-teams .svt-jugend .svt-head h2{color:#f1f5ef;font:800 clamp(32px,5vw,46px)/1.08 Heim,InterV,system-ui;text-transform:none;letter-spacing:0;margin:4px 0;overflow-wrap:anywhere}
+#panel-teams .svt-jugend .svt-head p,#panel-teams .svt-jugend .svt-f{margin:0;padding:0;border:0;text-transform:none;letter-spacing:0;background:transparent;color:#f1f5ef;font:550 14px/1.4 InterV,system-ui}
+#panel-teams .svt-jugend #svtS{max-width:100%;background:#26312e;color:#f1f5ef;min-height:44px;padding:8px 12px;border:1px solid #53675c;border-radius:12px;font:600 16px InterV,system-ui;color-scheme:dark}
+#panel-teams .svt-jugend .svt-chips{position:relative}
+#panel-teams .svt-jugend .svt-seg{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:4px;
+  padding:0;background:transparent;border:0;border-radius:0
+}
+#panel-teams .svt-jugend :is([data-svtm],[data-svtv],[data-b-freigaben]){
+  min-height:44px;border:1px solid transparent;box-shadow:none;background:#26312e;color:#bed0c4;
+  font:620 14px/1.25 InterV,system-ui;padding:8px;border-radius:11px;white-space:normal;overflow-wrap:anywhere
+}
+#panel-teams .svt-jugend :is([data-svtm],[data-svtv]).on{background:#34453e;border-color:#bbd9b4;color:#f1f5ef}
+#panel-teams .svt-jugend [data-b-freigaben]{align-self:flex-start;border-color:#53675c;color:#c7dfbb;padding-inline:14px}
+#panel-teams .svt-jugend :is(button,select):focus-visible{outline:2px solid #bbd9b4;outline-offset:-4px}
+#panel-teams .svt-jugend + #svtB .svt-ch .btnrow{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+#panel-teams .svt-jugend + #svtB .svt-ch .btnrow button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#panel-teams .svt-jugend + #svtB #svtNeu{background:#c7dfbb;color:#17241e}
+#panel-teams .svt-jugend + #svtB .svt-kc{background:#26312e;color:#f1f5ef;border-color:rgba(193,225,209,.14)}
+#panel-teams .svt-jugend + #svtB .svt-kb b{overflow-wrap:anywhere}
+@container(max-width:520px){
+  #panel-teams .svt-jugend .svt-head{align-items:flex-start;flex-direction:column;justify-content:center;gap:14px}
+  #panel-teams .svt-jugend .svt-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(min-width:521px) and (max-width:935px){
+  #panel-teams .svt-jugend .svt-seg{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+#panel-teams .svt-jugend + #svtB .svt-anzahl{display:inline-block;padding:3px 8px;border-radius:8px;background:#34453e;color:#c7dfbb;font:650 14px/1.2 InterV,system-ui;font-variant-numeric:tabular-nums}
+#panel-teams .svt-jugend .svt-head p{max-width:23ch;text-wrap:pretty}
+@container(min-width:700px){
+  #panel-teams .svt-jugend .svt-head{background-position:center 31%}
+}
+@container(max-width:520px){
+  #panel-teams .svt-jugend .svt-seg button:last-child:nth-child(odd){grid-column:1/-1}
+}
+
 </style>
 <style id="v3gate">
 /* =====================================================================
@@ -3800,6 +3989,9 @@ h2 .svm-i{vertical-align:3px;margin-left:8px}
   -webkit-font-smoothing:antialiased;overflow:auto;transition:opacity .5s cubic-bezier(.2,.8,.2,1),visibility .5s;}
 #gate.done{opacity:0;visibility:hidden;pointer-events:none;}
 body.gated{overflow:hidden;}
+/* Kein alter Kontoinhalt während Sensoren und Sitzung beendet werden. */
+html body.sv-account-exit > :not(#sv-exit-status){display:none!important}
+html body.sv-account-exit > #sv-exit-status{z-index:2147483647;position:fixed;inset:0;display:grid;place-items:center;opacity:1;background:#141a19;color:#eef2ee;font:600 16px/1.4 InterV,system-ui}
 .g-art{position:relative;flex:1;min-height:100%;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:48px 56px;background:#0b1a3a;border-right:1px solid rgba(255,255,255,.06);}
 .g-top{position:relative;z-index:2;display:flex;align-items:center;gap:14px;}
 .g-top img{width:52px;height:52px;border-radius:14px;background:#fff;padding:5px;} /* design-ausnahme: Wappen auf weißem Grund */
@@ -4615,10 +4807,10 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.798", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.799", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
-<script src="boot.js?v=9bf645eac81f"></script>
+<script src="boot.js?v=9c266e6eb2bf"></script>
 <script>
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{

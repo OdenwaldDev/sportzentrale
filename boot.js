@@ -928,8 +928,28 @@ function viewKontakt(){
     GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim();
     GWD.geb=document.getElementById('gwGeb').value;
     if(!gwGebOk(GWD.geb)){ busy(b,false); msg(m,'err','Bitte dein Geburtsdatum eintragen.'); return; }
+    const heute=new Date(), saison=heute.getFullYear()-(heute.getMonth()<6?1:0);
+    let jugend=location.hash==="#bjugend";
+    if(!jugend&&[15,16].includes(saison-Number(GWD.geb.slice(0,4)))&&!document.getElementById('gWeb').value){
+      busy(b,false);
+      const feld=document.createElement('fieldset');
+      feld.className='g-field';
+      feld.innerHTML='<legend>Spielst du in der B-Jugend?</legend><button type="button" class="g-btn">Ja, beim Trainer anfragen</button><button type="button" class="g-link">Nein, andere Anfrage senden</button>';
+      b.hidden=true;b.disabled=true;b.before(feld);
+      const [ja,nein]=feld.querySelectorAll('button');
+      const form=b.form,submit=form.onsubmit;
+      for(const input of form.querySelectorAll('input'))input.readOnly=true;
+      const wahl=await new Promise(resolve=>{
+        ja.onclick=()=>resolve(true);nein.onclick=()=>resolve(false);
+        feld.parentElement.onsubmit=event=>event.preventDefault();
+      });
+      form.onsubmit=submit;
+      for(const input of form.querySelectorAll('input'))input.readOnly=false;
+      jugend=wahl;
+      feld.remove();b.hidden=false;busy(b,true,'Einen Moment …');
+    }
     // Rolle und Mannschaft fragt die App nicht: 'sonstiges' ist nur der Platzhalter, die Zuordnung macht der Server
-    const body={action:'anfrage',app_url:svBasis(),name:(GWD.vor+' '+GWD.nach).trim(),email:GWD.email,art:'sonstiges',team:'',tel:GWD.tel,geb:GWD.geb,website:document.getElementById('gWeb').value};
+    const body={action:'anfrage',app_url:svBasis(),name:(GWD.vor+' '+GWD.nach).trim(),email:GWD.email,art:'sonstiges',team:jugend?'b':'',tel:GWD.tel,geb:GWD.geb,website:document.getElementById('gWeb').value};
     try{ const {data,error}=await sb.functions.invoke('admin-users',{body});
       if(error){ let t=error.message; try{ const j=await error.context.json(); if(j&&j.error)t=j.error; }catch(_){} throw new Error(t); }
       pruefeAnfrageAntwort(data);
@@ -958,17 +978,50 @@ function viewPostfach(email){
   document.getElementById('gBack').onclick=()=>viewLogin();
   document.getElementById('gCode2').onclick=()=>viewCode(email);
 }
+function gwZurJugend(konto,token){
+  if(!konto||!/^[a-f0-9]{64}$/.test(token))throw Error();
+  if(JSON.parse(localStorage.getItem('svbc-auth'))?.user?.id!==konto)throw Error();
+  sessionStorage.setItem('svBForm',JSON.stringify({bis:Date.now()+60000,konto,token}));
+  location.assign(new URL('eltern.html?team=b',location.href).href);
+}
 function viewWartet(prof){
-  const vn=String((prof&&prof.name)||'').split(' ')[0];
   const R=gwOpen(); R.classList.add('gw-seite','gw-danke');
-  R.innerHTML=`${GW_PUNKTE(3)}<svg class="gw-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
-    ${handSvg('danke',{delay:.4,dauer:1,schritt:.16,label:'Danke'})}
-    <p class="gw-gross">Fast geschafft${vn?', '+esc(vn):''}!</p>
-    <p class="gw-t">Deine Anfrage liegt bei der Abteilungsleitung. Bei Spielern prüfen wir die Zuordnung zum Kader. Mit „Bin ich schon frei?“ kannst du den aktuellen Stand prüfen.</p>
-    <div class="g-form"><button class="g-btn" id="gNochmal" type="button">Bin ich schon frei? ${I('chev')}</button>
-      <button class="g-btn alt" id="gOut" type="button">${I('logout')} Abmelden</button></div>`;
-  document.getElementById('gNochmal').onclick=async ev=>{ busy(ev.currentTarget,true,'Prüfen …'); await enter({}); };
-  document.getElementById('gOut').onclick=()=>SV.signOut();
+  R.innerHTML=GW_PUNKTE(3)+'<h2 class="gw-gross">Anfrage eingereicht</h2><p class="gw-t" role="status">Status wird geprüft …</p><div class="g-form"><button type="button" class="g-btn" id="gwEltern" hidden></button><button type="button" class="g-btn alt" id="gNochmal">Status prüfen</button>'+installHilfe()+'<button type="button" class="g-link" id="gOut">Abmelden</button></div>';
+  const title=R.querySelector('h2'),hint=R.querySelector('.gw-t'),act=R.querySelector('#gwEltern'),check=R.querySelector('#gNochmal');
+  R.querySelector('#gOut').onclick=()=>SV.signOut();
+  check.onclick=()=>{busy(check,true,'Prüfen …');void enter({});};
+  async function load(send=false){
+    check.disabled=true;act.hidden=true;act.onclick=null;
+    try{
+      let d=null;
+      if(prof.art==='sonstiges'){
+        const res=await sb.rpc(send?'j696_voranfrage':'j696_meine_anfrage');
+        if(!check.isConnected)return;
+        if(res.error)throw Error();
+        d=res.data;
+        if(!send&&d?.status==='neu'&&d.team==='b')return await load(true);
+      }
+      if(d?.status==='eltern'){
+        title.textContent='Dein Trainer hat dich bestätigt';
+        hint.textContent='Bitte lass jetzt ein Elternteil unterschreiben. Erst danach wird die App für dich freigeschaltet.';
+        act.textContent='Zur Elternunterschrift';act.hidden=false;
+        act.onclick=()=>{try{gwZurJugend(prof.konto,d.token);}catch(_){hint.textContent='Bitte melde dich in der App oder in einem normalen Browserfenster erneut an.';}};
+      }else if(d?.status==='wartet'){
+        title.textContent='Anfrage beim Trainer';
+        hint.textContent='Dein Trainer prüft, ob du zur B-Jugend gehörst. Danach unterschreibt ein Elternteil hier in der App.';
+      }else if(d?.status==='abgelehnt'){
+        hint.textContent='Die Zuordnung ist noch offen. Bitte sprich mit deinem Trainer.';
+      }else{
+        if(send||prof.team==='b'||d?.team==='b')throw Error();
+        hint.textContent='Deine Anfrage liegt bei der Abteilungsleitung.';
+        if(d?.status==='neu'){
+          act.hidden=false;act.textContent='B-Jugend · Beim Trainer anfragen';act.onclick=()=>load(true);
+        }
+      }
+    }catch(_){if(check.isConnected)hint.textContent='Der Status ist gerade nicht verfügbar. Bitte versuche es erneut.';}
+    finally{if(check.isConnected)check.disabled=false;}
+  }
+  void load();
 }
 function viewAngaben(prof){
   card.innerHTML=`<h2>Wer bist du?</h2>
@@ -1108,7 +1161,7 @@ async function enter(opts){
     if(z&&z.anfrage){ await keepNow();   // 137: Zugang angefragt: erst Passwort, dann Angaben (nach Google/Apple), dann warten
       if(!prof.pw_set&&opts.mode!=='angaben'){ viewSetPassword('anfrage',prof); return; }
       if(!z.art){ viewAngaben(z); return; }
-      viewWartet(z); return; }
+      viewWartet({...z,konto:prof.id}); return; }
     viewBlocked('locked'); return; }
   SV.profile=prof; SV.pushGeraet.auffrischen(); ls.set('svbcProfile',JSON.stringify(prof)); await keepNow();
   if(opts.mode==='recovery'){ viewSetPassword('recovery',prof); return; }
@@ -1342,8 +1395,17 @@ async function svStopDaySync(){
   if(methods.some(m=>m.name===name))await c.Plugins.SVSteps[name]();
  }));
 }
-SV.signOut=async function(){
+function svHideFormerAccount(){
   window.__svbcOut=true;
+  document.body.classList.add('gated','sv-account-exit');
+  const status=document.createElement('div');
+  status.id='sv-exit-status';status.setAttribute('role','status');
+  status.textContent='Sitzung wird beendet …';document.body.append(status);
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+}
+SV.signOut=async function(){
+  if(window.__svbcOut)return;
+  svHideFormerAccount();
   const id=window.__SVBC_USER?.id||SV.profile?.id;
   await Promise.allSettled([svStopDaySync(),SV.vorPushAbmeldung?.(id),typeof P696!=='undefined'?P696.logout(id):null]);
   try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
@@ -1371,14 +1433,12 @@ sb.auth.onAuthStateChange((ev,s)=>{
   if(SV.fitinnDirekt && (ev==='SIGNED_OUT' || (s && s.user.id!==SV.profile?.id))){
     card.replaceChildren();
     if(window.__svbcOut)return;
-    window.__svbcOut=true;
+    svHideFormerAccount();
     void Promise.allSettled([svStopDaySync(),SV.vorPushAbmeldung?.(prior,{nurLokal:true})]).finally(()=>location.reload());
     return;
   }
   if(!prior||window.__svbcOut||!(ev==='SIGNED_OUT'||(s?.user?.id&&s.user.id!==prior)))return;
-  window.__svbcOut=true;
-  document.body.classList.add('gated');
-  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  svHideFormerAccount();
   // Clear the former account's home data before loading the new account from another tab.
   ls.set('svbcOutbox',null);ls.set('svbcProfile',null);
   const challenge=typeof P696!=='undefined'?P696.logout(prior):null;
@@ -1459,6 +1519,7 @@ SV.webUpdate=svWebUpdateErstellen(SV);
     if(session){ await enter({}); return; }
     if(!navigator.onLine&&ls.get('svbcProfile')){ SV.offline=true; await enter({}); return; }
     try{const wartend=JSON.parse(localStorage.getItem('svbc_spielerstart_1'));if(wartend?.abgesendet && location.hash!=='#anmelden'){location.replace('kabine.html');return;}}catch(_){}
+    if(location.hash==='#bjugend'){viewHallo();return;}
     viewLogin();
   }catch(e){ viewLogin(errText(e),'err'); }
 })();
