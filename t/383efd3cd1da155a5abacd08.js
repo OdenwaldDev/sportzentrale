@@ -1168,6 +1168,52 @@ const P696Club = (() => {
   const valid=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
   const project=p=>[(p[1]-baseLongitude)*baseX,-(p[0]-baseLatitude)*baseY];
   const pathData=points=>points.map(([x,y],i)=>(i?'L':'M')+fixed(x)+' '+fixed(y)).join('');
+  // Drawing only. Every fix remains an anchor, including the first and last fix of each segment.
+  // Shared tangent handles are at most 1.2 m long and never cross a pause or invalid fix.
+  function displaySegments(lists){
+    const paths=[];
+    for(const list of lists||[]){
+      if(!Array.isArray(list))continue;
+      let path=null;
+      for(const point of list){
+        if(!valid(point)){path=null;continue}
+        if(!path)paths.push(path=[]);
+        path.push(point);
+      }
+    }
+    return paths.map(path=>{
+      if(path.length<3)return path;
+      const east=baseY*Math.cos(path[0][0]*Math.PI/180);
+      if(east<100)return path;
+      const result=[path[0]];
+      let prev=null;
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i],c=path[i+1];
+        let next=null;
+        if(c){
+          const x=(b[1]-a[1])*east,y=(b[0]-a[0])*baseY,u=(c[1]-b[1])*east,v=(c[0]-b[0])*baseY;
+          const before=Math.hypot(x,y),after=Math.hypot(u,v);
+          if(Math.min(before,after)>.5&&Math.max(before,after)<50){
+            const dot=(x*u+y*v)/(before*after);
+            if(dot>-.8&&dot<.985){
+              const d=Math.min(1.2,before*.22,after*.22)/Math.sqrt(2+2*dot);
+              next=[(y/before+v/after)*d/baseY,(x/before+u/after)*d/east];
+            }
+          }
+        }
+        if(prev||next){
+          for(let j=1;j<=3;j++){
+            const t=j/4,r=1-t;
+            const coord=k=>a[k]+(b[k]-a[k])*t*t*(3-2*t)+3*t*r*(r*(prev?.[k]||0)-t*(next?.[k]||0));
+            const point=[coord(0),coord(1)];
+            if(valid(point))result.push(point);
+          }
+        }
+        result.push(b);prev=next;
+      }
+      return result;
+    });
+  }
   function render(input, options={}) {
     const theme=options.theme==='light'?'light':'dark';
     const color={...palette[theme]};
@@ -1175,7 +1221,7 @@ const P696Club = (() => {
     const width=clamp(Number(options.width)||420,180,1800), height=clamp(Number(options.height)||228,75,700);
     // Each segment begins with a fresh point after pause, loss of GPS or reacquisition.
     const lists=Array.isArray(options.segments)?options.segments:[input];
-    const segments=lists.filter(Array.isArray).map(pts=>pts.filter(valid)).filter(s=>s.length);
+    const segments=displaySegments(lists);
     const all=segments.flat(),live=!!options.live;
     if(!all.length) return '<div class="run-map-empty" role="status" style="display:grid;place-items:center;min-height:145px;background:'+color.base+';color:'+color.ink+'">Warte auf den ersten Standort …</div>';
     // Use the athlete's own latitude away from the offline sheet, including antimeridian crossings.
@@ -1187,9 +1233,12 @@ const P696Club = (() => {
     let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(const seg of cart)for(const [x,y] of seg){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
     const padX=Math.min(36,width*.09),padY=Math.min(30,height*.16);
-    const centerX=(xmax+xmin)/2, centerY=(ymax+ymin)/2;
+    const end=cart.at(-1).at(-1),follow=!!options.follow;
+    const centerX=follow?end[0]:(xmax+xmin)/2,centerY=follow?end[1]:(ymax+ymin)/2;
     const minSide=live?135:240;
-    const scale=Math.min((width-2*padX)/Math.max(xmax-xmin,minSide),(height-2*padY)/Math.max(ymax-ymin,minSide*.6));
+    const inset=options.controls?Math.max(padX,Math.min(68,width*.27)):padX;
+    const fit=Math.min((width-2*inset)/Math.max(xmax-xmin,minSide),(height-2*padY)/Math.max(ymax-ymin,minSide*.6));
+    const scale=(follow?Math.min(width/230,height/145):fit)*Math.pow(2,clamp(Number(options.zoom)||0,-3,4));
     const onSheet=nearSheet;
     const outside=extent[0]>xmin||extent[2]<xmax||extent[1]>ymin||extent[3]<ymax;
     const px=x=>(x-centerX)*scale+width/2,py=y=>(y-centerY)*scale+height/2;
@@ -1219,7 +1268,7 @@ const P696Club = (() => {
       if(b[0]<6||b[1]<6||b[2]>width-7||b[3]>height-22||boxes.some(slot=>collision(slot,b)))continue;
       boxes.push(b);words.push('<text x="'+fixed(x)+'" y="'+fixed(y)+'" text-anchor="middle" fill="'+(kind==='water'?color.water:color.ink)+'" stroke="'+color.halo+'" stroke-width="2.8" paint-order="stroke" font-size="'+f+'" font-weight="'+(kind==='place'||kind==='town'?700:550)+'" '+(kind==='water'?'font-style="italic"':'')+'>'+name+'</text>');
     }
-    const ghosts=(options.overlays||[]).slice(0,12).map(pts=>pathData(pts.filter(valid).map(local).map(([x,y])=>[px(x),py(y)]))).filter(Boolean).map(shape=>'<path d="'+shape+'" stroke="'+(theme==='dark'?'#86ceff':'#385e78')+'" stroke-width="2.7" stroke-opacity=".85" stroke-dasharray="4 4" fill="none"/>').join('');
+    const ghosts=displaySegments((options.overlays||[]).slice(0,12)).map(pts=>pathData(pts.map(local).map(([x,y])=>[px(x),py(y)]))).filter(Boolean).map(shape=>'<path d="'+shape+'" stroke="'+(theme==='dark'?'#86ceff':'#385e78')+'" stroke-width="2.7" stroke-opacity=".85" stroke-dasharray="4 4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>').join('');
     const line=(shape,ink,size)=>'<path d="'+shape+'" stroke="'+ink+'" stroke-width="'+size+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
     const route=points.map(pathData).join(''),done=completed.map(pathData).join('');
     const marker=(p,r,fill,border,bw)=>'<circle cx="'+fixed(p[0])+'" cy="'+fixed(p[1])+'" r="'+r+'" fill="'+fill+'" stroke="'+border+'" stroke-width="'+bw+'"/>';
@@ -1245,7 +1294,49 @@ const P696Club = (() => {
     return '<figure class="run-map" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
       ghosts+line(route,color.trackHalo,5.7)+(progress<1?line(route,color.ahead,2.4):'')+line(done,color.track,3.8)+marker(initial,4,color.trackHalo,color.track,2.5)+marker(last,5.2,color.track,'#fff',2.2)+'<g font-family="system-ui,sans-serif">'+legend+'</g></svg><figcaption class="p696-map-credit">'+attribution.join('')+'</figcaption></figure>';
   }
-  window.P696RunMap={routes,media,render};
+  // The same controls work with regional tiles and the local SVG. No GPS permission is requested here.
+  function controls(host,action,live){
+    const labels={out:'Herauszoomen',in:'Hineinzoomen',all:'Gesamte Strecke',here:live?'Meinem Standort folgen':'Zum Zielpunkt'};
+    const icon={out:'M5 12h14',in:'M5 12h14M12 5v14',all:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 15l4-6 4 5',
+      here:'M12 2v3M12 19v3M2 12h3M19 12h3M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0'};
+    const bar=document.createElement('div');
+    bar.className='rc-map-tools';bar.setAttribute('role','group');bar.setAttribute('aria-label','Kartenansicht');
+    const buttons={};
+    for(const keys of [['in','out'],['all','here']]){
+      const group=document.createElement('div');bar.append(group);
+      for(const key of keys){
+        const b=buttons[key]=document.createElement('button');
+        b.type='button';b.title=labels[key];b.setAttribute('aria-label',labels[key]);
+        b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon[key]+'"/></svg>';
+        b.addEventListener('click',e=>{e.stopPropagation();if(b.getAttribute('aria-disabled')!=='true')action(key)});
+        group.append(b);
+      }
+    }
+    host.append(bar);
+    return (mode,zoom,min,max)=>{
+      for(const key of ['here','all'])buttons[key].setAttribute('aria-pressed',String(mode===key));
+      buttons.in.setAttribute('aria-disabled',String(zoom>=max));
+      buttons.out.setAttribute('aria-disabled',String(zoom<=min));
+    };
+  }
+  function anzeigen(host,options){
+    let state=host.__rcSheet;
+    if(!state||!host.contains(state.surface)||state.options.live!==options.live){
+      const surface=document.createElement('div');surface.className='rc-map-sheet';host.replaceChildren(surface);
+      state=host.__rcSheet={surface,options,zoom:0,follow:false};
+      state.draw=()=>{
+        surface.innerHTML=render([], {...state.options,controls:true,follow:state.follow,zoom:state.zoom});
+        state.mark(state.follow?'here':state.zoom===0?'all':'',state.zoom,-3,4);
+      };
+      state.mark=controls(host,key=>{
+        if(key==='all'||key==='here'){state.follow=key==='here';state.zoom=0}
+        else state.zoom=clamp(state.zoom+(key==='in'?1:-1),-3,4);
+        state.draw();
+      },options.live);
+    }
+    state.options=options;state.draw();
+  }
+  window.P696RunMap={routes,media,render,anzeigen,controls,displaySegments};
 })();
 
 // P696Laufkarte (0.99.716, Lukas 23.12.2026): Karte wie man sie kennt, aber ohne fremden Kartendienst.
@@ -1284,7 +1375,7 @@ const P696Laufkarte = (() => {
   const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
   async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
   const url = (pfad) => { const c = window.SVBC?.sb; return c?.storage ? c.storage.from('laufkarten').getPublicUrl(pfad).data.publicUrl : ''; };
-  const geo = (segmente) => ({ type: 'FeatureCollection', features: (segmente || []).filter((s) => s.length > 1).map((s) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.map((p) => [p[1], p[0]]) } })) });
+  const geo = (segmente) => ({ type: 'FeatureCollection', features: (window.P696RunMap?.displaySegments?.(segmente) || segmente || []).filter((s) => s.length > 1).map((s) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.map((p) => [p[1], p[0]]) } })) });
   const punktGeo = (p) => ({ type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } }] : [] });
 
   // host: Element; o: {punkt:[lat,lon], segmente:[[[lat,lon],…]], folgen:true, ganz:true}
@@ -1292,13 +1383,16 @@ const P696Laufkarte = (() => {
     if (!host) return false;
     const alle = (o.segmente || []).flat(), ref = o.punkt || alle[alle.length - 1] || alle[0];
     if (!ref) return false;
+    const ticket=host.__rcMapTicket={};
     const r = await region(ref[0], ref[1]);
     if (!r) return false;
     if (!window.WebGLRenderingContext) return false;
     await bibliothek();
     if (!host.isConnected) return false;
+    if (ticket!==host.__rcMapTicket) return true;
     let k = host.__laufkarte;
     if (!k || k.region !== r.id || !host.contains(k.map.getContainer())) {
+      k?.map.remove();
       host.innerHTML = '<div class="p696sp-karte-flaeche" role="img" aria-label="Karte mit deinem Standort und deiner Strecke"></div>' +
         '<a class="p696sp-karte-osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
       const s = JSON.parse(stil.replace('{GLYPHS}', basis() + 'project696/karte/schrift/{fontstack}/{range}.pbf').replace('{QUELLE}', 'pmtiles://' + url(r.pfad)));
@@ -1307,20 +1401,60 @@ const P696Laufkarte = (() => {
         { id: 'lauf-spur', type: 'line', source: 'lauf-spur', paint: { 'line-color': '#FF8731', 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
         { id: 'lauf-genau', type: 'circle', source: 'lauf-punkt', paint: { 'circle-radius': 22, 'circle-color': '#2F8BEF', 'circle-opacity': .16, 'circle-stroke-width': 1, 'circle-stroke-color': '#2F8BEF', 'circle-stroke-opacity': .45 } },
         { id: 'lauf-punkt', type: 'circle', source: 'lauf-punkt', paint: { 'circle-radius': 8, 'circle-color': '#2F8BEF', 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } });
-      s.sources['lauf-spur'] = { type: 'geojson', data: geo(o.segmente) };
+      s.sources['lauf-spur'] = { type: 'geojson', tolerance: 0, maxzoom: 18, data: geo(o.segmente) };
       s.sources['lauf-punkt'] = { type: 'geojson', data: punktGeo(o.punkt) };
-      const map = new maplibregl.Map({ container: host.firstChild, style: s, center: [ref[1], ref[0]], zoom: 15.2, minZoom: Math.max(9, r.minz || 9), maxZoom: 18,
+      const map = new maplibregl.Map({ container: host.firstChild, style: s, center: [ref[1], ref[0]], zoom: 15.2, minZoom: 3, maxZoom: 18,
         attributionControl: false, pitchWithRotate: false, dragRotate: false, cooperativeGestures: false });
-      k = host.__laufkarte = { map, region: r.id, bereit: new Promise((ok) => map.once('load', ok)), folgen: true };
-      map.on('dragstart', () => { k.folgen = false; });
+      k = host.__laufkarte = {map,region:r.id,bereit:new Promise(ok=>map.once('load',ok)),mode:o.ganz?'all':'here'};
+      const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const paint=()=>k.mark?.(k.mode,map.getZoom(),map.getMinZoom(),map.getMaxZoom());
+      k.frame=(duration=0)=>{
+        if(k.mode==='all'&&k.points.length>1){
+          const bounds=new maplibregl.LngLatBounds();
+          for(const p of k.points)bounds.extend([p[1],p[0]]);
+          const side=Math.min(64,Math.floor(host.clientWidth*.23));
+          const bottom=Math.min(54,Math.floor(host.clientHeight*.36));
+          map.fitBounds(bounds,{padding:{left:side,right:side,top:26,bottom},duration,maxZoom:16.5});
+        }else if(k.mode){
+          map.easeTo({center:[k.ref[1],k.ref[0]],duration,zoom:k.mode==='all'?15.2:map.getZoom()});
+        }
+        paint();
+      };
+      const manual=()=>{k.mode='';paint()};
+      map.on('dragstart',manual);
+      map.on('zoomstart',event=>{if(event.originalEvent)manual()});
+      map.on('zoomend',paint);
+      // The hidden loading host is replaced by a shorter result map. Fit again at its final size.
+      map.on('resize',()=>{if(k.mode==='all'&&k.points)k.frame()});
+      k.mount=done=>{
+        host.querySelector('.rc-map-tools')?.remove();
+        k.done=done;
+        if(host.dataset.hier!==undefined&&!done)return;
+        k.mark=window.P696RunMap?.controls?.(host,key=>{
+          const duration=reduced()?0:230;
+          if(key==='out'||key==='in'){
+            if(k.mode==='all')manual();
+            map.zoomTo(map.getZoom()+(key==='in'?1:-1),{duration});
+          }else{
+            k.mode=key;
+            if(key==='here')map.easeTo({center:[k.ref[1],k.ref[0]],zoom:15.2,duration});
+            else k.frame(duration);
+          }
+          paint();
+        },!done);
+        paint();
+      };
+      k.reduced=reduced;
     }
     await k.bereit;
+    if(host.__laufkarte!==k||ticket!==host.__rcMapTicket||!host.isConnected)return true;
     k.map.getSource('lauf-spur')?.setData(geo(o.segmente));
     k.map.getSource('lauf-punkt')?.setData(punktGeo(o.punkt));
-    if (o.ganz && alle.length > 1) {
-      const b = new maplibregl.LngLatBounds(); for (const p of alle) b.extend([p[1], p[0]]);
-      k.map.fitBounds(b, { padding: 36, duration: 0, maxZoom: 16.5 });
-    } else if (o.folgen !== false && k.folgen && ref) k.map.easeTo({ center: [ref[1], ref[0]], duration: 600 });
+    k.ref=ref;k.points=alle;
+    if(k.done!==!!o.ganz){
+      k.mode=o.ganz?'all':'here';k.mount(!!o.ganz);
+    }
+    if(k.mode==='all'||o.folgen!==false)k.frame(k.reduced()||k.mode==='all'?0:550);
     return true;
   }
   async function anfragen(lat, lon) { const r = await P696Tracker.rpc('p696_karte_anfragen', { lat, lon }); regionenAm = 0; return r; }
@@ -1459,7 +1593,177 @@ const P696Gemeinsam=(()=>{
       }finally{b.disabled=false;}
     };
   }
-  return {html,bind,refresh,stop};
+  const freeAllowed=async uid=>{
+    try{return !!uid&&T.owner()===uid&&(await T.rpc('free_feed',{cmd:'access'},uid))?.ok===true&&uid===T.owner()}
+    catch{return false}
+  };
+  const feeds=new WeakMap();
+  const freeTime=n=>[Math.floor(n/3600)||null,Math.floor(n%3600/60),n%60].filter(v=>v!==null).map((v,i)=>i?String(v).padStart(2,'0'):v).join(':');
+  const distances=[1000,5000,10000];
+  const runDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'});
+  const splitTimes=item=>{
+    const times={};
+    if(item?.manual||!Number.isFinite(item?.m)||!Number.isFinite(item?.s)||!Number.isFinite(item?.at))return times;
+    for(const d of distances){
+      const seconds=item.best?.[d];
+      if(Math.floor(item.m)>=Math.max(5000,d)&&Number.isInteger(seconds)&&seconds>=d/7&&seconds<=Math.ceil(item.s))times[d]=seconds;
+    }
+    return times;
+  };
+  async function freeRecords(uid,item){
+    const times=splitTimes(item);
+    if(!uid||uid!==T.owner()||!Object.keys(times).length)return [];
+    try{
+      const data=await T.rpc('free_feed',{cmd:'records'},uid);
+      if(uid!==T.owner()||!data?.days)return [];
+      const day=runDate.format(item.at),monday=new Date(day+'T00:00:00Z');
+      monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+      const start=monday.toISOString().slice(0,10),out=[];
+      for(const m of distances){
+        const s=times[m];if(!s)continue;
+        let team=null,week=null;
+        for(const [date,splits] of Object.entries(data.days)){
+          const value=splits[m];
+          if(date>day||!Number.isInteger(value)||value<m/7)continue;
+          team=Math.min(team??Infinity,value);
+          if(date>=start)week=Math.min(week??Infinity,value);
+        }
+        const labels=[];
+        if(team!==null&&s<team)labels.push('TB');
+        if(week!==null&&s<week)labels.push('WB');
+        if(labels.length)out.push({m,s,labels});
+      }
+      return out;
+    }catch{return []}
+  }
+  // Re-encode the rendered result. The original photograph or its metadata never enters the RPC.
+  async function freeImage(blob){
+    if(typeof blob==='string'&&blob.startsWith('data:image/jpeg;base64,')&&blob.length<=260000)blob=new Blob([Uint8Array.from(atob(blob.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'});
+    if(!(blob instanceof Blob)||!/^image\/(jpeg|png|webp)$/.test(blob.type)||blob.size>16e6)throw Error('Bildformat');
+    const src=URL.createObjectURL(blob),img=new Image();
+    try{
+      img.src=src;await img.decode();
+      const c=document.createElement('canvas'),ctx=c.getContext('2d');
+      for(const size of [1152,960,768,600]){
+        const scale=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+        c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
+        ctx.drawImage(img,0,0,c.width,c.height);
+        const data=c.toDataURL('image/jpeg',.84).split(',')[1];
+        if(data&&data.length<=240000)return data;
+      }
+      throw Error('Bildgröße');
+    }finally{URL.revokeObjectURL(src)}
+  }
+  async function postSelfie(uid,item,photo,showData,team){
+    if(!uid||T.owner()!==uid||!item?.id||item.manual||!['h1','h2'].includes(team))throw Error('Keine Freigabe für diese Mannschaft.');
+    const image=await freeImage(photo);
+    if(T.owner()!==uid)throw Error('Das Konto hat gewechselt.');
+    const p={confirmed:true,team,run:item.id,image,showData:showData===true};
+    if(p.showData){
+      const pb=splitTimes(item),personal={};
+      for(const d of distances)if(pb[d]&&item.pb?.includes(d))personal[d]=pb[d];
+      Object.assign(p,{day:runDate.format(item.at),m:Math.floor(item.m),s:Math.ceil(item.s),pb,personal});
+    }
+    return T.rpc('free_feed',{cmd:'publish',p},uid);
+  }
+  async function freeFeed({host,uid,valid=()=>true}){
+    const token={};feeds.set(host,token);
+    const current=()=>feeds.get(host)===token&&host.isConnected&&uid&&T.owner()===uid&&valid();
+    if(!current())return;
+    const call=async(cmd,p={})=>{
+      try{return await T.rpc('free_feed',{cmd,p},uid)}
+      catch(err){
+        if(current()&&err?.code==='42501'){
+          host.textContent='Kein Zugriff mehr. Öffne den Team-Feed erneut.';
+          feeds.delete(host);
+        }
+        throw err;
+      }
+    };
+    const btn=(cmd,title,extra='')=>'<button type="button" class="p696-btn" data-ff="'+cmd+'" '+extra+'>'+title+'</button>';
+    host.innerHTML='<section class="fr-team" data-free-posts><h3>Teamfeed</h3><p role="status">Läufe werden geladen …</p><div data-leaders></div><div data-posts></div><div data-next></div><details><summary>Meine Beiträge verwalten</summary><p>Entfernt alle deine Free-Run-Beiträge und Reaktionen, auch aus früheren Mannschaften. Persönliche Läufe bleiben erhalten.</p>'+btn('erase','Alle Beiträge und Reaktionen löschen')+'</details></section>';
+    const root=host.firstElementChild,query=s=>root.querySelector(s),note=query('[role=status]'),posts=query('[data-posts]'),more=query('[data-next]');
+    const stat=row=>'<dl class="ff-metrics">'+[
+      ['Strecke',km.format(row.m/1000)+' km'],['Zeit',freeTime(row.s)],['Pace',freeTime(Math.round(1000*row.s/row.m))+' /km']
+    ].map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+    const img=data=>data?'<img loading="lazy" alt="Geteiltes Laufbild" class="ff-photo" style="max-width:100%" src="data:image/jpeg;base64,'+esc(data)+'">':'';
+    const pbLine=(times,labels)=>distances.filter(d=>times?.[d]).map(d=>{
+      const badges=['PB','TB','WB'].filter(k=>labels?.[d]?.includes(k)).join(' · ');
+      return '<div class="ff-split"><span>'+d/1000+' km</span><strong>'+freeTime(times[d])+(badges?' <span class="ff-medal">'+badges+'</span>':'')+'</strong></div>';
+    }).join('');
+    const icon=path=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
+    const chart=icon('M4 20v-6h5v6M9 20V4h6v16M15 20V9h5v11M2 20h20');
+    const bolt=icon('M14 2 4 14h7l-1 8 10-12h-7z');
+    const cheer=(liked,count)=>bolt+(liked?'Angefeuert':'Anfeuern')+' · '+count;
+    let busy=false,team=null;
+    const load=async(before)=>{
+      const data=await call('read',before?{before}:{});
+      if(!current())return;
+      if(!['h1','h2'].includes(data?.team)||!Array.isArray(data.rows)||team&&data.team!==team){
+        host.textContent='Der Team-Feed ist für dieses Konto nicht verfügbar.';feeds.delete(host);return;
+      }
+      team=data.team;
+      if(!before){
+        posts.replaceChildren();
+        const board=weekly=>distances.map(d=>{
+          const x=weekly?data.leaders?.[d]?.week:data.leaders?.[d];
+          return x?'<div class="ff-rank"><b>'+d/1000+' km</b><span>'+esc(x.name)+'</span><strong>'+freeTime(x.s)+(x.record?'<span class="ff-medal"> '+(weekly?'WB':'TB')+'</span>':'')+'</strong></div>':'';
+        }).join('');
+        const leaders=board(false),week=board(true);
+        const box=query('[data-leaders]'),opened=box.querySelector('details')?.open;
+        box.innerHTML=leaders?'<details class="ff-board"'+(opened?' open':'')+'><summary>'+chart+'Team-Bestzeiten</summary>'+leaders+
+          (week?'<h4>Diese Woche · Mo bis So</h4>'+week:'')+
+          '<small>PB persönlich · TB Team · WB Woche<br>Freiwillig geteilt · unbestätigt · ohne Wertung</small></details>':'';
+      }
+      for(const x of data.rows){
+        const row=document.createElement('article');row.dataset.post=x.id;
+        if(posts.children.length>1){row.style.contentVisibility='auto';row.style.containIntrinsicSize='auto 540px'}
+        const name=x.mine?'Du':x.name||'Teammitglied';
+        const initials=name.trim().split(/\s+/u).slice(0,2).map(s=>Array.from(s)[0]).join('').toLocaleUpperCase('de');
+        const date=new Date(x.day?x.day+'T12:00:00Z':x.at).toLocaleDateString('de-DE',{day:'numeric',month:'short',timeZone:'Europe/Berlin'});
+        row.innerHTML='<div class="ff-author"><span aria-hidden="true">'+esc(initials)+'</span><b>'+esc(name)+'</b><small>'+esc(date)+'</small></div>'+img(x.image)+
+          (x.m&&x.s?stat(x)+pbLine(x.pb,x.labels):'')+(x.reported?'<p>Gemeldet · ausgeblendet</p>':'')+
+          '<div class="ff-actions">'+(x.mine?'<span>'+bolt+x.likes+' × angefeuert</span> '+btn('delete','Löschen'):btn(x.liked?'unlike':'like',cheer(x.liked,x.likes),'aria-pressed="'+!!x.liked+'"')+btn('report','Melden'))+'</div>';
+        posts.append(row);
+      }
+      more.innerHTML=data.rows.length===4?btn('more','Mehr Läufe'):'';
+      note.textContent=posts.children.length?'':'Noch keine Beiträge. Teile dein erstes Selfie nach dem Lauf.';
+    };
+    root.addEventListener('click',async e=>{
+      const b=e.target.closest('[data-ff]');
+      if(!b||busy||!current()||b.disabled)return;
+      const cmd=b.dataset.ff,row=b.closest('article'),id=row?.dataset.post;
+      if(['delete','report','erase'].includes(cmd)&&b.dataset.confirm!=='yes'){
+        const original=b.textContent;
+        b.dataset.confirm='yes';b.textContent=cmd==='report'?'Melden und ausblenden?':cmd==='erase'?'Alle endgültig löschen?':'Endgültig löschen?';
+        b.onblur=()=>{b.dataset.confirm='';b.textContent=original};
+        return;
+      }
+      busy=true;b.disabled=true;
+      try{
+        if(cmd==='more')await load(posts.lastElementChild.dataset.post);
+        else if(cmd==='retry')await load();
+        else if(cmd==='erase'){
+          await call('erase');if(!current())return;
+          posts.replaceChildren();query('[data-leaders]').replaceChildren();b.closest('details').open=false;
+          await load();if(current())note.textContent='Deine Beiträge und Reaktionen sind gelöscht.';
+        }else if(cmd==='delete'||cmd==='report'){
+          await call(cmd,{id});if(!current())return;row.remove();await load();if(current())note.textContent=cmd==='delete'?'Gelöscht.':'Gemeldet und ausgeblendet.';
+        }else if(cmd==='like'||cmd==='unlike'){
+          await call(cmd,{id});if(!current())return;
+          const liked=cmd==='like';
+          b.dataset.ff=liked?'unlike':'like';b.setAttribute('aria-pressed',String(liked));
+          b.innerHTML=cheer(liked,Math.max(0,Number(b.textContent.split(' · ').pop())+(liked?1:-1)));
+        }
+      }catch{if(current())note.textContent='Aktion fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.'}
+      finally{busy=false;b.disabled=false}
+    });
+    try{await load()}
+    catch{if(current()){note.textContent='Team-Feed gerade nicht verfügbar.';more.innerHTML=btn('retry','Erneut versuchen')}}
+  }
+
+
+  return {html,bind,refresh,stop,freeFeed,freeAllowed,freeRecords,postSelfie};
 })();
 
 /* Laufbilder bleiben bis zum ausdrücklichen Teilen im eigenen Profil. */
@@ -1652,7 +1956,361 @@ const P696Laufpost = (() => {
       }
     }catch(error){if(ctx.current())msg(error.message||'Die Laufbilder konnten nicht geladen werden.');}
   }
-  return {mount,feedPhotos};
+  // Bildkoordinaten bleiben flüchtig. Bei Messpausen keine erfundene Verbindung zeichnen.
+  function spur(points) {
+    const paths=[];
+    let prev=null,lat0,lon0,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    for(const point of points||[]){
+      if(!Array.isArray(point)){prev=null;continue;}
+      const [time,lat,lon,accuracy,segment]=point;
+      if(![time,lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy>45){prev=null;continue;}
+      if(lat0===undefined){lat0=lat;lon0=lon;}
+      const x=((lon-lon0+540)%360-180)*Math.cos(lat0*Math.PI/180),y=lat0-lat;
+      if(!prev||time-prev[0]>45||time<prev[0]||segment!==prev[4])paths.push([]);
+      paths.at(-1).push([x,y]);prev=point;
+      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+    }
+    const span=Math.max(x1-x0,y1-y0);
+    if(!(span>0.0001))return [];
+    return paths.filter(path=>path.length>1).map(path=>path.map(([x,y])=>[(x-(x1+x0)/2)/span,(y-(y1+y0)/2)/span]));
+  }
+  const clockImage=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,seconds%60].map((n,i)=>i?String(n).padStart(2,'0'):n).join(':');
+  function ergebnis({dlg,meter,zeit,punkte,frei=false,records=[],current,onPost,team,autoCamera=false}){
+    const H=Math.round(1080*Math.max(1.25,Math.min(2.35,innerHeight/innerWidth)));
+    const uid=owner(),seconds=Number.isFinite(zeit)?Math.round(zeit):0;
+    const distanceOK=Number.isFinite(meter)&&meter>=10,timeOK=seconds>0;
+    if(!uid||!dlg?.open||typeof current!=='function'||!current()||dlg.querySelector('.p696-sheet[open]'))return;
+    const sub=node('dialog','','p696-sheet p696-fotosheet');
+    sub.setAttribute('aria-label','Dein Laufbild');
+    sub.style.cssText='max-height:96dvh;width:min(96vw,420px);padding:clamp(10px,calc(6dvh - 28px),16px);background:#151c1c;border-radius:20px';
+    const here=()=>sub.open&&sub.isConnected&&dlg.open&&owner()===uid&&current();
+    const header=node('div','','p696-between'),title=node('h3','696 Selfie');
+    title.style.margin='0';
+    const close=button('Schließen',()=>sub.close());
+    let mono=false;
+    const bw=button('S/W',()=>{
+      if(!here()||busy)return;
+      mono=!mono;bw.setAttribute('aria-pressed',String(mono));render();
+    });
+    bw.setAttribute('aria-label','Schwarzweiß');bw.setAttribute('aria-pressed','false');
+    bw.classList.add('fr-mono');bw.title='Schwarzweiß';
+    title.style.cssText='margin:0 auto 0 0;font:800 clamp(18px,5vw,24px)/1.1 Heim,InterV,sans-serif';
+    header.append(title,bw,close);header.style.cssText='display:flex;align-items:center;gap:6px;margin-bottom:7px';
+    close.style.cssText='margin:0;padding:0 10px;min-height:44px';
+    // S-Kurve mit offenen Schatten und weichem Weiß für Canvas ohne Filterunterstützung.
+    const film=Uint8ClampedArray.from({length:256},(_,i)=>{
+      const x=i/255;return 7+242*(.56*x+.44*x*x*(3-2*x));
+    });
+    function monochrome(){
+      const frame=ctx.getImageData(0,0,1080,H),a=frame.data;
+      for(let i=0;i<a.length;i+=4){
+        const y=film[(a[i]*68+a[i+1]*169+a[i+2]*19)>>8];a[i]=a[i+1]=a[i+2]=y;
+      }
+      ctx.putImageData(frame,0,0);
+    }
+    const art=node('canvas');art.width=1080;art.height=H;
+    art.style.cssText='display:block;width:min(100%,max(180px,calc(72dvh - 272px)));height:auto;margin:auto;border-radius:12px';
+    art.setAttribute('role','img');
+    const ctx=art.getContext('2d',{alpha:false});
+    if(!ctx)return;
+    const km=distanceOK?(meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):null;
+    const pace=distanceOK&&timeOK&&meter>=50&&seconds*7>=meter?clockImage(Math.round(seconds*1000/meter)):null,duration=timeOK?clockImage(seconds):null;
+    const metrics=[km&&['Distanz',km+' km'],duration&&['Zeit',duration],pace&&['Ø Pace',pace+' /km']].filter(Boolean);
+    const awards=[];
+    if(frei&&distanceOK&&timeOK&&meter>=5000&&Array.isArray(records)){
+      for(const row of records){
+        if(meter<5000||![1000,5000,10000].includes(row?.m)||row.m>meter||!Number.isFinite(row.s)||row.s<1||Math.round(row.s)>seconds||!Array.isArray(row.labels))continue;
+        const badges=['PB','WB','TB'].filter(badge=>row.labels.includes(badge));
+        if(!badges.length||awards.some(x=>x.m===row.m))continue;
+        awards.push({m:row.m,time:clockImage(Math.round(row.s)),badges:badges.join(' · ')});
+      }
+      awards.sort((a,b)=>a.m-b.m);
+    }
+    const lines=spur(Array.isArray(punkte)?punkte:[]),show=tick('Strecke'),stats=tick('Laufdaten',true);
+    show.el.style.cssText='margin:0;gap:6px;cursor:pointer';
+    const label=node('label','Galerie','p696-btn');
+    const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';
+    file.style.cssText='position:absolute;width:1px;height:1px;opacity:0;padding:0;min-height:0';
+    file.onfocus=()=>label.style.outline='2px solid #d6ff41';file.onblur=()=>label.style.outline='';
+    label.append(file);label.style.cssText='position:relative;margin:0;cursor:pointer;display:flex;align-items:center';
+    const pick=node('div','','p696-fotoaktionen'),note=node('small'),status=node('p');
+    status.setAttribute('role','status');status.style.cssText='margin:0;color:#ffbe87';
+    note.style.cssText='display:block;color:#bbc6c3;line-height:1.35';
+    const actions=node('div','','p696-fotoaktionen');
+    let photo=null,stock=null,version=0,busy=false;
+    const reset=button('Foto entfernen',()=>{if(here()&&!busy){version++;photo=null;reset.hidden=true;file.value='';render();}});
+    reset.hidden=true;
+    pick.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:5px 0 0';
+    pick.append(label,reset);
+    const overlays=node('div','','p696-between');
+    overlays.style.cssText='display:flex;flex-wrap:wrap;justify-content:space-between;margin:0';
+    stats.el.style.cssText=show.el.style.cssText;
+    let white=false;
+    const color=button('●',()=>{white=!white;render()});
+    color.style.cssText='background:none;border:0;min-width:44px;min-height:44px;padding:0;margin:0;font:26px/1 system-ui';
+    if(lines.length)overlays.append(show.el,color);
+    if(metrics.length)overlays.append(stats.el);else stats.input.checked=false;
+    // Alte iPhone-Builds beenden sich bei einer Kameraanforderung ohne UsageDescription.
+    function cameraAllowed(){
+      try{
+        if(!window.isSecureContext||typeof navigator.mediaDevices?.getUserMedia!=='function')return false;
+        const cap=window.Capacitor;
+        if(!cap||cap.isNativePlatform?.()===false||cap.getPlatform?.()==='web')return true;
+        if(cap.getPlatform?.()==='android')return !!cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='liveSelfie'));
+        return (cap.getPlatform?.()==='ios'&&typeof P696!=='undefined'&&P696.fotoDirekt?.()===true);
+      }catch{return false;}
+    }
+    const video=node('video');video.playsInline=true;video.muted=true;
+    const stopTracks=stream=>stream?.getTracks().forEach(track=>track.stop());
+    let cameraId=0,cameraActive=false,frame=0,lastPaint=0;
+    const shutter=button('Kamera',async()=>{
+      if(!here()||busy||document.hidden||!cameraAllowed())return;
+      if(cameraActive){
+        if(!video.videoWidth||video.readyState<2)return;
+        const shot=node('canvas');shot.width=art.width;shot.height=art.height;
+        drawPhoto(shot.getContext('2d'),video);
+        photo=shot;stopCamera();return;
+      }
+      const id=++cameraId;
+      cameraActive=true;render();shutter.disabled=true;shutter.textContent='Startet …';cancel.hidden=false;
+      file.disabled=true;label.style.display='none';reset.hidden=true;actions.style.display='none';
+      const valid=()=>id===cameraId&&here()&&!document.hidden;
+      try{
+        const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1440},height:{ideal:1800}},audio:false});
+        if(!valid()){stopTracks(stream);if(id===cameraId)stopCamera();return;}
+        video.srcObject=stream;
+        for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(id===cameraId)stopCamera();},{once:true});
+        await video.play();
+        const paint=now=>{
+          if(id!==cameraId)return;
+          if(!valid()){stopCamera();return;}
+          if(video.readyState>=2&&video.videoWidth&&now-lastPaint>60){
+            if(shutter.disabled){shutter.textContent='Aufnehmen';shutter.disabled=false;}
+            lastPaint=now;render();
+          }
+          frame=requestAnimationFrame(paint);
+        };
+        if(id===cameraId)paint(performance.now());
+      }catch{
+        if(id!==cameraId)return;
+        stopCamera();
+        if(here())status.textContent='Kamera nicht verfügbar. Wähle ein Foto aus der Galerie.';
+      }
+    },true);
+    const cancel=button('Abbrechen',()=>stopCamera());cancel.hidden=true;
+    function stopCamera(){
+      if(!cameraActive)return;
+      cameraActive=false;cameraId++;cancelAnimationFrame(frame);
+      stopTracks(video.srcObject);video.srcObject=null;
+      shutter.textContent='Kamera';shutter.disabled=false;cancel.hidden=true;
+      file.disabled=false;label.style.display='flex';reset.hidden=!photo;actions.style.display='flex';
+      if(here())render();
+    }
+    function drawPhoto(context,img){
+      const iw=img.videoWidth||img.naturalWidth||img.width,ih=img.videoHeight||img.naturalHeight||img.height;
+      if(!iw||!ih)return;
+      const scale=Math.max(1080/iw,H/ih);
+      const w=iw*scale,h=ih*scale;
+      context.save();
+      if(img===video){context.translate(1080,0);context.scale(-1,1);}
+      context.drawImage(img,(1080-w)*(img===stock ? .67 : .5),(H-h)*.42,w,h);
+      context.restore();
+    }
+    const pauseCamera=()=>{if(document.hidden)stopCamera();};
+    document.addEventListener('visibilitychange',pauseCamera);
+    window.addEventListener('pagehide',stopCamera);
+    // Ein Kontowechsel oder ein neu aufgebauter übergeordneter Dialog kann ohne close eintreten.
+    const watch=setInterval(()=>{if(!here()){stopCamera();if(sub.open)sub.close();else cleanup();}},500);
+    if(cameraAllowed())pick.prepend(shutter,cancel);
+
+    actions.style.cssText='display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;margin:6px 0 0';
+    function render(){
+      if(!here())return;
+      ctx.fillStyle='#112024';ctx.fillRect(0,0,1080,H);
+      const img=cameraActive&&video.readyState>=2?video:(photo||stock);
+      if(img){
+        drawPhoto(ctx,img);
+        if(mono)monochrome();
+      }
+      const data=stats.input.checked&&metrics.length>0;
+      const withLine=show.input.checked&&lines.length>0;
+      color.hidden=!withLine;color.style.color=white?'#fff':'#ff712e';
+      color.setAttribute('aria-label',white?'Linie orange färben':'Linie weiß färben');
+      ctx.save();ctx.translate(0,(H-1350)/2);
+      if(H<2050){
+        const fit=Math.min(1,H/2000);
+        ctx.translate(540,600);ctx.scale(fit,fit);ctx.translate(-540,-675);
+      }
+      if(data){
+        const shade=ctx.createRadialGradient(540,665,40,540,665,760);
+        shade.addColorStop(0,'rgba(3,10,12,.44)');shade.addColorStop(1,'rgba(3,10,12,.08)');
+        ctx.fillStyle=shade;ctx.fillRect(-1080,-1350,3240,4050);
+      }
+      if(withLine){
+        ctx.save();ctx.translate(540,685);const scale=840;
+        ctx.lineWidth=white?14:19;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=white?'#fff':'#ff621e';
+        ctx.shadowColor='rgba(0,0,0,.36)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
+        ctx.beginPath();
+        for(const path of lines){
+          ctx.moveTo(path[0][0]*scale,path[0][1]*scale);
+          for(let i=1;i<path.length-1;i++){
+            const [x,y]=path[i],[nx,ny]=path[i+1];
+            ctx.quadraticCurveTo(x*scale,y*scale,(x+nx)*scale/2,(y+ny)*scale/2);
+          }
+          ctx.lineTo(path.at(-1)[0]*scale,path.at(-1)[1]*scale);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      if(data){
+        ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=14;ctx.shadowOffsetY=3;
+        const text=(value,y,font,ink='#fff')=>{
+          ctx.font=font;ctx.fillStyle=ink;ctx.fillText(value,540,y,930);
+        };
+        const gap=awards.length?178:208;
+        const base=675-((metrics.length-1)*gap+awards.length*70+128)/2;
+        const yLogo=Math.max(160,base-122);
+        ctx.font='800 52px InterV,Arial,sans-serif';ctx.fillStyle='#fff';
+        const left=540-ctx.measureText('696 RUN CLUB').width/2-41;
+        ctx.fillText('696 RUN CLUB',581,yLogo);
+        ctx.save();ctx.translate(left,yLogo);ctx.transform(1,0,-.32,1,0,0);
+        ctx.fillStyle='#d6ff41';ctx.fillRect(0,-21,14,42);ctx.fillRect(23,-21,14,42);ctx.restore();
+        metrics.forEach(([label,value],i)=>{
+          const y=base+88+i*gap;
+          text(label,y,'600 40px InterV,Arial,sans-serif');
+          text(value,y+78,'800 80px InterV,Arial,sans-serif');
+        });
+        awards.forEach((row,i)=>{
+          const y=1040+(3-awards.length)*28+70*i;
+          text(row.m/1000+' km   '+row.time+'  '+row.badges,y,'800 47px InterV,Arial,sans-serif','#ffab60');
+        });
+        ctx.restore();
+      }
+      ctx.restore();
+      sub.classList.toggle('is-live',cameraActive);
+      sub.classList.toggle('has-shot',!!photo&&!cameraActive);
+      more.hidden=!photo||cameraActive;
+      if(more.hidden){
+        more.open=false;
+        if(pick.parentNode!==dock)dock.insertBefore(pick,actions);
+      }else if(pick.parentNode!==options)options.prepend(pick);
+      const summary=data?[km&&km+' Kilometer',duration&&'Zeit '+duration,pace&&'Pace '+pace+' pro Kilometer',...awards.map(a=>a.m/1000+' km '+a.time+' '+a.badges)].filter(Boolean):['Foto'];
+      const description=summary.join(', ')+(withLine?', mit Streckenlinie':'');
+      if(art.getAttribute('aria-label')!==description)art.setAttribute('aria-label',description);
+      const hint=withLine?'Die Form kann deine Route verraten.':'Ohne Strecke und Standortdaten.';
+      if(note.textContent!==hint)note.textContent=hint;
+      status.textContent='';
+    }
+    const setBusy=value=>{busy=value;for(const b of [file,reset,shutter,bw,color,show.input,stats.input,...actions.querySelectorAll('button')])b.disabled=value;};
+    file.onchange=async()=>{
+      const f=file.files?.[0];file.value='';
+      if(!f||!here()||busy||cameraActive)return;
+      if(f.size>8*1024*1024||!['image/jpeg','image/webp','image/png'].includes(f.type)){
+        status.textContent='Bitte JPG, PNG oder WebP bis 8 MB wählen.';return;
+      }
+      const id=++version,url=URL.createObjectURL(f);setBusy(true);
+      try{
+        const img=new Image();img.src=url;await img.decode();
+        if(id!==version||!here())return;
+        if(img.naturalWidth*img.naturalHeight>32000000)throw Error();
+        photo=img;reset.hidden=false;render();
+      }catch{if(here())status.textContent='Foto nicht lesbar oder zu groß. Bitte ein anderes wählen.';}
+      finally{URL.revokeObjectURL(url);if(here())setBusy(false);}
+    };
+    show.input.onchange=stats.input.onchange=render;
+    const filename='696-lauf.jpg';
+    const save=button('Speichern',()=>{
+      if(!here()||busy||cameraActive)return;
+      art.toBlob(blob=>{
+        if(!here()||!blob)return;
+        const a=node('a');a.download=filename;a.href=URL.createObjectURL(blob);
+        sub.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      },'image/jpeg',.92);
+    },true);
+    actions.append(save);
+    if(navigator.share&&navigator.canShare&&typeof File!=='undefined'){
+      const share=button('Teilen',async()=>{
+        if(!here()||busy||cameraActive)return;
+        setBusy(true);
+        try{
+          const blob=await new Promise(resolve=>art.toBlob(resolve,'image/jpeg',.92));
+          if(!here()||!blob)return;
+          const files=[new File([blob],filename,{type:'image/jpeg'})];
+          if(!navigator.canShare({files}))throw Error();
+          await navigator.share({files});
+        }catch(e){if(here()&&e?.name!=='AbortError')status.textContent='Bitte das Bild speichern und aus der Galerie teilen.';}
+        finally{if(here())setBusy(false);}
+      });
+      actions.append(share);
+    }
+    if(typeof onPost==='function'&&['h1','h2'].includes(team)){
+      sub.classList.add('can-post');
+      const post=button('Posten in 696-Feed',async()=>{
+        if(!here()||busy||cameraActive||!photo)return;
+        setBusy(true);
+        try{
+          // Nur die sichtbare Komposition, nie Originaldatei oder GPS-Liste.
+          const out=node('canvas');
+          for(const width of [768,640,512,448]){
+            out.width=width;out.height=Math.round(width*H/1080);
+            out.getContext('2d').drawImage(art,0,0,out.width,out.height);
+            const jpeg=out.toDataURL('image/jpeg',.83);
+            if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=260000){
+              await onPost(jpeg,stats.input.checked);
+              if(sub.open)sub.close();
+              return;
+            }
+          }
+          throw Error();
+        }catch{if(here())status.textContent='Beitrag nicht veröffentlicht. Bitte erneut versuchen.';}
+        finally{if(here())setBusy(false);}
+      });
+      const audience=node('small','Mit deinem Namen · '+(team==='h1'?'1.':'2.')+' Mannschaft');
+      audience.style.cssText='display:block;color:#bbc6c3;text-align:center;margin:5px 0';
+      const box=node('div');box.style.cssText='width:100%;flex:1 0 100%';
+      post.classList.add('primary');post.style.cssText='width:100%;margin:0';save.classList.remove('primary');
+      box.append(post,audience);actions.prepend(box);
+    }
+    sub.classList.add('fr-selfie');
+    const more=node('details'),toggle=node('summary','☰'),options=node('div');
+    toggle.setAttribute('aria-label','Weitere Optionen');
+    more.append(toggle,options);header.replaceChildren(close,bw,more);
+    close.setAttribute('aria-label','Schließen');close.textContent='×';
+    options.append(reset);
+    if(sub.classList.contains('can-post'))options.append(...actions.querySelectorAll(':scope > button'));
+    options.onclick=()=>{more.open=false;};
+    const dock=node('div','','fr-dock');
+    shutter.classList.add('fr-trigger');
+    dock.append(status,overlays,note,pick,actions);
+    sub.append(art,header,dock);
+    for(const b of actions.querySelectorAll(':scope > button'))b.style.cssText='flex:1 0 auto;margin:0;padding:8px;font-size:14px';
+
+    const cleanup=()=>{
+      clearInterval(watch);window.removeEventListener('pagehide',stopCamera);
+      document.removeEventListener('visibilitychange',pauseCamera);stopCamera();
+      version++;photo=stock=null;art.width=art.height=0;dlg.removeEventListener('close',dismiss);sub.remove();};
+    const dismiss=()=>{if(sub.open)sub.close();};
+    dlg.addEventListener('close',dismiss,{once:true});sub.addEventListener('close',cleanup,{once:true});
+    dlg.append(sub);sub.showModal();render();
+    if(autoCamera&&cameraAllowed())shutter.click();
+    const bg=new Image();bg.onload=()=>{if(here()){stock=bg;if(!photo&&!busy)render();}};
+    bg.src='project696/media/'+(frei?'free-run':'696-bahn')+'.webp';
+    document.fonts?.ready.then(()=>{if(here()&&!busy)render();});
+    return sub;
+  }
+  function challenge(dlg,d){
+    const panel=dlg.querySelector('.p696sp-laufpanel.ziel:not([data-fastleer])');
+    if(!panel||panel.querySelector('[data-laufbild]')||!panel.querySelector('[data-go="fertig"]'))return;
+    const {run}=P696Tracker.state(),uid=owner(),b=P696Tracker.bilanz();
+    const current=()=>!!uid&&uid===owner()&&dlg.open&&panel.isConnected&&dlg.contains(panel)&&
+      run&&run===P696Tracker.state().run&&run.owner===uid&&!run.free&&run.c===d.id&&
+      d.teilnahme&&d.darf&&!d.jugendschutz&&d.foto;
+    if(!current()||!b||!(b.m>=10&&b.sec>0))return;
+    const action=button('696 Selfie',()=>ergebnis({dlg,autoCamera:true,meter:b.m,zeit:b.sec,punkte:run.data.punkte,current}));
+    action.dataset.laufbild='';panel.querySelector('[data-go="fertig"]').after(action);
+  }
+  return {mount,feedPhotos,ergebnis,challenge};
 })();
 
 // 696 Spielschicht, Stufen 6 bis 8 (506 bis 508): Endstand mit Ehrungen (23), Doppelpass im Blatt „Gemeinsamer Lauf“ (32),

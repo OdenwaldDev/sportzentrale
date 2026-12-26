@@ -1079,12 +1079,23 @@
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
   if(clubLinkPending)setTimeout(followClubLink,0);
   let freeDialog=null;
+  function eligible696(r,m){
+    const sec=r?.best?.[m];
+    return !!r&&!r.manual&&[1000,5000,10000].includes(m)&&Number.isFinite(r.m)&&r.m>=Math.max(5000,m)&&
+      Number.isInteger(sec)&&sec>=m/7&&sec<=Math.ceil(r.s);
+  }
   function best696(runs,m,account){
-    const times=[...runs.filter(r=>r&&!r.manual).map(r=>r.best?.[m]),account?.[m]].filter(t=>Number.isFinite(t)&&t>0);
+    const times=[...runs.filter(r=>eligible696(r,m)).map(r=>r.best[m]),account?.[m]].filter(t=>Number.isFinite(t)&&t>=m/7);
     return times.length?Math.min(...times):null;
   }
+  function records696(item,history,personal){
+    return [1000,5000,10000].filter(m=>{
+      const prior=best696(history,m,personal);
+      return prior!==null&&eligible696(item,m)&&item.best[m]<prior;
+    });
+  }
   async function sync696(uid,runs,aktion='lesen'){
-    const call=(aktion,args={})=>rpc('free_best_sync',{aktion,...args},uid);
+    const call=(aktion,args={})=>rpc('free_best_distance',{aktion,...args},uid);
     if(aktion==='loeschen')return call(aktion);
     const saved=aktion==='lesen'?await call('lesen'):null;
     const values=[1000,5000,10000].map(m=>best696(runs,m));
@@ -1228,9 +1239,57 @@
     function clearFreeMap(){
       area.querySelector('[data-free-map]')?.__laufkarte?.map.remove();
     }
-    modal.addEventListener('close',()=>{clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
-    const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
+    modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
+    const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
+    let finishCard=null,feedAccess=null;
+    const nav=document.createElement('nav'),feed=document.createElement('section');
+    nav.className='fr-switch';nav.setAttribute('aria-label','Free Run');
+    nav.innerHTML='<button type="button" data-fr-page="start" aria-current="page">Start</button><button type="button" data-fr-page="feed">Teamfeed</button>';
+    nav.hidden=feed.hidden=true;
+    notice.before(nav);area.after(feed);
+    function startPage(){
+      feed.hidden=true;feed.replaceChildren();area.hidden=social.hidden=false;
+      nav.firstElementChild.setAttribute('aria-current','page');nav.lastElementChild.removeAttribute('aria-current');
+    }
+    function openFeed(){
+      if(!valid()||!feedAccess||junior||phase!=='ready')return;
+      nav.firstElementChild.removeAttribute('aria-current');nav.lastElementChild.setAttribute('aria-current','page');
+      say('');area.hidden=social.hidden=true;feed.hidden=false;
+      const host=document.createElement('div');feed.replaceChildren(host);
+      modal.querySelector('.p696-body').scrollTop=0;
+      return P696Gemeinsam.freeFeed({host,uid,valid:()=>valid()&&host.isConnected&&!feed.hidden});
+    }
+    nav.onclick=ev=>{
+      if(waiting||!valid()||phase!=='ready')return;
+      if(ev.target.dataset.frPage==='start')startPage();
+      if(ev.target.dataset.frPage==='feed'&&feed.hidden)void openFeed();
+    };
+    if(!junior&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeAllowed){
+      void T.rpc('free_feed',{cmd:'access'},uid).then(data=>{
+        if(!valid()||!data?.ok||!['h1','h2'].includes(data.team))return;
+        feedAccess=data.team;nav.hidden=phase!=='ready';area.querySelector('[data-go=eraseFeed]')?.closest('details')?.remove();
+      }).catch(()=>{});
+    }
+    function medals(card){
+      const {item,team}=card;
+      return [1000,5000,10000].filter(m=>eligible696(item,m)).map(m=>{
+        const labels=item.pb.includes(m)?['PB']:[];
+        for(const row of team||[])if(row.m===m&&row.s===item.best[m])for(const label of ['WB','TB'])if(row.labels.includes(label)&&!labels.includes(label))labels.push(label);
+        return {m,s:item.best[m],labels};
+      }).filter(x=>x.labels.length);
+    }
+    function paintMedals(){
+      const el=area.querySelector('[data-fr-awards]');
+      if(el&&finishCard)el.innerHTML=medals(finishCard).map(x=>'<div>'+x.m/1000+' km <strong class="fr-pb">'+clock(x.s)+' · '+x.labels.join(' · ')+'</strong></div>').join('');
+    }
+    const finishPanel=()=>{
+      if(!finishCard||junior)return;
+      const {item}=finishCard;
+      const box=document.createElement('section');box.className='fr-finish';
+      box.innerHTML=result(item.m,item.s)+'<div data-fr-awards></div>'+action('runPhoto','696 Selfie');
+      area.prepend(box);paintMedals();
+    };
     let personal=null,revision=0;
     if(!junior){
       let resume;
@@ -1266,7 +1325,7 @@
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';
     function show(){
-      phase='ready';
+      phase='ready';nav.hidden=!feedAccess;
       const records=[1000,5000,10000].map(m=>{
         const time=best696(history,m,personal);
         return '<div><b>'+(time?clock(time):'–')+'</b>'+m/1000+' km</div>';

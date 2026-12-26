@@ -462,7 +462,6 @@
       if(!z.length)inhalt='<div class="p696sp-k"><p>Noch steht niemand in der Tabelle.</p></div>';
       else{
         inhalt=goldListe(z)+
-          (wo?wochenKarten(wo):'')+duellKarte(du)+
           '<p class="p696sp-leise klein">Gold aus Packs, Schätzen, Squad, Wochenwertung und Duell. Bei Gleichstand stehen mehr Laufkilometer vorn.</p>';
       }
     }else if(tab==='km'){

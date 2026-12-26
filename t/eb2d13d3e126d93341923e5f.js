@@ -583,6 +583,7 @@ const P696 = (() => {
     else if(typeof P696Live!=='undefined')P696Live.bind(dlg,{...d,pack:false});
     // 0.99.590 Spielschicht Stufe 1: Eintragen, Verlauf, Melden, Spielleitung (spielschicht.js)
     laufSensor(oldPulse);siegelStart(dlg);
+    if(spiel&&member&&tab==='lauf'&&typeof P696Laufpost!=='undefined')P696Laufpost.challenge?.(dlg,d);
     if(!offline&&typeof P696Spiel!=='undefined')P696Spiel.bind(dlg,d,refresh,msg,()=>{render();live();});
     if(!offline){
       gemeinsamBinden(dlg,d,refresh);
@@ -1171,9 +1172,17 @@ const P696 = (() => {
     const plus=['silber','gold','legende'].map(k=>lang[k]-kurz[k]),gleich=plus.every(x=>x>0&&x===plus[0]);
     const klein=[tempo&&gleich?'Ab '+km(w.tempo_lang_ab)+' km reichen '+plus[0]+' Sekunden mehr pro km.':tempo&&lang.silber>0?'Ab '+km(w.tempo_lang_ab)+' km gilt für Silber '+clock(lang.silber)+', Gold '+clock(lang.gold)+' und Legende '+clock(lang.legende)+' pro km.':'',
       dauer&&w.dauer_schnitt>0?'Die Zeit zählt bei einem Schnitt unter '+clock(w.dauer_schnitt)+'.':''].filter(Boolean).join(' ');
-    return '<b data-schwellen>Silber '+teil('silber',true)+'</b>'+(mehr?'<p class="p696sp-schwellen">'+mehr+'</p>':'')+(klein?'<p class="p696sp-leise klein">'+klein+'</p>':'')+plaetze;
+    const info=(mehr?'<p class="p696sp-schwellen">'+mehr+'</p>':'')+(klein?'<p class="p696sp-leise klein">'+klein+'</p>':'');
+    return '<b data-schwellen>Silber '+teil('silber',true)+'</b>'+(info?'<details data-pack-ziele class="p696sp-regelteil"><summary>Weitere Pack-Ziele</summary><div>'+info+'</div></details>':'')+plaetze;
   }
-  const vorherZeigen=()=>{const x=dlg?.querySelector('#p696vorher');if(x)x.innerHTML=spVorher();};
+  const vorherZeigen=()=>{
+    const x=dlg?.querySelector('#p696vorher');if(!x)return;
+    const old=x.querySelector('[data-pack-ziele]'),open=old?.open,focused=old?.contains(document.activeElement);
+    x.innerHTML=spVorher();
+    const next=x.querySelector('[data-pack-ziele]');
+    if(next&&open)next.open=true;
+    if(next&&focused)next.querySelector('summary').focus({preventScroll:true});
+  };
   // Balken unterwegs: welches Pack der Lauf gerade bringt und was bis zur nächsten Stufe fehlt. Alle Grenzen kommen vom Server (laufWerte).
   // Er steht immer da (Lukas, 23.12.2026: auf dem Handy fehlte er, weil es an dem Tag schon ein Pack gab). Ohne Pack zählt die Stufe weiter für das Squad-Gold der anderen (470, A22).
   function packZeile(m,s){
@@ -1315,6 +1324,9 @@ const P696 = (() => {
       const text=info.join(' · ');
       if(liveDaten.textContent!==text)liveDaten.textContent=text;
       liveDaten.hidden=!text;
+      // Only suppress the redundant accuracy readout. Keep interruptions and warnings visible.
+      const gps=dlg.querySelector('#p696gps');
+      if(gps&&gut&&Number.isFinite(genau)&&genau>0&&gps.textContent==='GPS ± '+Math.round(genau)+' m')gps.textContent='';
     }
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
@@ -1337,7 +1349,8 @@ const P696 = (() => {
       host.__keineKarte=true;
       // Vor dem Lauf bleibt das Feld ohne Karte zu, danach nur mit einer Spur. Unterwegs und im Ziel zeichnet die Ortskarte die Spur.
       const spur=host.dataset.hier===undefined&&(!o.ganz||(o.segmente||[]).some(x=>x.length>1));
-      host.innerHTML=spur?runMap([],{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz}):'';
+      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
+      else host.innerHTML=spur?runMap([],{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
     }
