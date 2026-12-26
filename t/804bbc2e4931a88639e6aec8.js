@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.812',v:'0.99.812',datum:'2026-12-26',titel:'Health',kurz:'Zwischen den Ringen wechseln',punkte:[{t:'Tippe in deiner Auswertung auf einen anderen Ring. Die passende Wochenansicht erscheint direkt, auch wenn heute ein Messwert fehlt.'}]},
   {id:'0.99.811',v:'0.99.811',datum:'2026-12-26',titel:'696 Run Club',kurz:'Challenge oder Free Run',punkte:[{r:'team',t:'Wähle direkt deinen Lauf. Während der Challenge findest du in der Tabelle neben Gold auch die Kilometerwertung.'},{r:'team',t:'Beendete Free Runs kannst du über das Banner auswerten.'}]},
   {id:'0.99.810',v:'0.99.810',datum:'2026-12-26',titel:'Health',kurz:'Vom Ring direkt zur Auswertung',punkte:[{t:'Tippe auf einen Ring, um deinen Verlauf zu öffnen. Auf Android kannst du fehlende Leserechte direkt beim jeweiligen Wert anfordern.'}]},
   {id:'0.99.809',v:'0.99.809',datum:'2026-12-26',titel:'Jugend',kurz:'Die richtige Mannschaft zur neuen Saison',punkte:[{t:'Beim Wechsel von der B- in die A-Jugend bleiben dein Konto und deine bisherigen Einträge erhalten.'},{r:'admin',t:'B-Jugend-Anfragen gehen an den Haupttrainer. Die Jugendleitung kann Trainer zwischen ihren Teams wechseln.'}]},

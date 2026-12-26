@@ -535,7 +535,7 @@
      const request=os==='android'&&i<2&&requestMetric===metric;
      const opts=request?{account:uid,metric,recentSample:true}:{account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
      const data=await Promise.race([
-      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric),
+      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric,true),
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
      ]);
      if(!valid())return;
@@ -641,6 +641,14 @@
       returnMeasure=row.dataset.measure;
       picked=row;
       launch.click();
+      return;
+     }
+     if(returnMeasure&&picked!==row){
+      rings.querySelector('.hz-ringinfo')?.remove();
+      rings.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
+      picked=row;
+      paintWeek();
+      choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
       return;
      }
      details();

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.811', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.812', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.812',v:'0.99.812',datum:'2026-12-26',titel:'Health',kurz:'Zwischen den Ringen wechseln',punkte:[{t:'Tippe in deiner Auswertung auf einen anderen Ring. Die passende Wochenansicht erscheint direkt, auch wenn heute ein Messwert fehlt.'}]},
   {id:'0.99.811',v:'0.99.811',datum:'2026-12-26',titel:'696 Run Club',kurz:'Challenge oder Free Run',punkte:[{r:'team',t:'Wähle direkt deinen Lauf. Während der Challenge findest du in der Tabelle neben Gold auch die Kilometerwertung.'},{r:'team',t:'Beendete Free Runs kannst du über das Banner auswerten.'}]},
   {id:'0.99.810',v:'0.99.810',datum:'2026-12-26',titel:'Health',kurz:'Vom Ring direkt zur Auswertung',punkte:[{t:'Tippe auf einen Ring, um deinen Verlauf zu öffnen. Auf Android kannst du fehlende Leserechte direkt beim jeweiligen Wert anfordern.'}]},
   {id:'0.99.809',v:'0.99.809',datum:'2026-12-26',titel:'Jugend',kurz:'Die richtige Mannschaft zur neuen Saison',punkte:[{t:'Beim Wechsel von der B- in die A-Jugend bleiben dein Konto und deine bisherigen Einträge erhalten.'},{r:'admin',t:'B-Jugend-Anfragen gehen an den Haupttrainer. Die Jugendleitung kann Trainer zwischen ihren Teams wechseln.'}]},
@@ -43207,7 +43208,7 @@ function hzTagesform(home,uid){
      const request=os==='android'&&i<2&&requestMetric===metric;
      const opts=request?{account:uid,metric,recentSample:true}:{account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
      const data=await Promise.race([
-      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric),
+      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric,true),
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
      ]);
      if(!valid())return;
@@ -43313,6 +43314,14 @@ function hzTagesform(home,uid){
       returnMeasure=row.dataset.measure;
       picked=row;
       launch.click();
+      return;
+     }
+     if(returnMeasure&&picked!==row){
+      rings.querySelector('.hz-ringinfo')?.remove();
+      rings.querySelectorAll('.hz-rund').forEach(el=>el.setAttribute('aria-expanded','false'));
+      picked=row;
+      paintWeek();
+      choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
       return;
      }
      details();
@@ -68656,7 +68665,7 @@ function fwSchlafTage(data,now=new Date()){
   return Number.isFinite(n)&&n>0&&n<=hours?n:null;
  });
 }
-async function fwGeraeteLesen(uid,valid,read,metric=''){
+async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
  const check=async()=>{
   if(!valid())throw Error('Beendet');
   let result;
@@ -68666,7 +68675,18 @@ async function fwGeraeteLesen(uid,valid,read,metric=''){
   if(result?.error && result.status===0)throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true});
   if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
- await check();
+ // Nur gleichzeitig gestartete Messungen derselben Ansicht teilen die Vorprüfung.
+ // Nach jeder einzelnen Geräteantwort wird der Zugriff erneut geprüft.
+ if(parallel){
+  const starts=fwGeraeteLesen.starts??=new WeakMap();
+  let first=starts.get(valid);
+  if(!first||first.uid!==uid){
+   first={uid,pending:check()};
+   starts.set(valid,first);
+   queueMicrotask(()=>{if(starts.get(valid)===first)starts.delete(valid)});
+  }
+  await first.pending;
+ }else await check();
  if(!valid())throw Error('Beendet');
  const start=new Date();
  const data=await read();

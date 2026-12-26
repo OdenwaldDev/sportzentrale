@@ -1659,7 +1659,7 @@ function fwSchlafTage(data,now=new Date()){
   return Number.isFinite(n)&&n>0&&n<=hours?n:null;
  });
 }
-async function fwGeraeteLesen(uid,valid,read,metric=''){
+async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
  const check=async()=>{
   if(!valid())throw Error('Beendet');
   let result;
@@ -1669,7 +1669,18 @@ async function fwGeraeteLesen(uid,valid,read,metric=''){
   if(result?.error && result.status===0)throw Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true});
   if(!valid()||result?.error||result?.data!==true)throw Object.assign(Error('Keine Freigabe'),{code:'HEALTH_ACCESS'});
  };
- await check();
+ // Nur gleichzeitig gestartete Messungen derselben Ansicht teilen die Vorprüfung.
+ // Nach jeder einzelnen Geräteantwort wird der Zugriff erneut geprüft.
+ if(parallel){
+  const starts=fwGeraeteLesen.starts??=new WeakMap();
+  let first=starts.get(valid);
+  if(!first||first.uid!==uid){
+   first={uid,pending:check()};
+   starts.set(valid,first);
+   queueMicrotask(()=>{if(starts.get(valid)===first)starts.delete(valid)});
+  }
+  await first.pending;
+ }else await check();
  if(!valid())throw Error('Beendet');
  const start=new Date();
  const data=await read();
