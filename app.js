@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.803', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.804', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.804',v:'0.99.804',datum:'2026-12-26',titel:'696 Run Club',kurz:'Uhrenimport bei mehreren offenen Fenstern',punkte:[{r:'team',t:'Wenn du den automatischen Import in einem anderen Fenster änderst, fragt der Run Club vor dem Speichern erneut nach.'}]},
   {id:'0.99.803',v:'0.99.803',datum:'2026-12-26',titel:'696 Run Club',kurz:'Du bestimmst, wer dein Spielerfoto sieht',punkte:[{r:'team',t:'Unter „Dein Bereich“ kannst du dein Spielerfoto zusätzlich für die Spielleitung dieser Runde freigeben. Die Einstellung ist freiwillig und zunächst aus.'},{r:'team',t:'Im Schlafverlauf erreichst du auch kurze Wachphasen und siehst, wann Messwerte fehlen.'}]},
   {id:'0.99.802',v:'0.99.802',datum:'2026-12-26',titel:'696 Run Club',kurz:'Läufe auf dem Gerät sichern',punkte:[{r:'team',t:'Wenn die Verbindung zum Gerätespeicher abreißt, öffnet der Run Club sie beim nächsten Zugriff erneut.'},{r:'team',t:'Bei mehreren Anfragen öffnet sich die zuletzt gewählte. Im Partnerbereich bleibt beim Drehen der aktuelle Reiter sichtbar.'}]},
   {id:'0.99.801',v:'0.99.801',datum:'2026-12-26',titel:'696 Run Club',kurz:'Fairer zum Start der Winterrunde.',punkte:[{r:'team',t:'Über 10 km reichen ein paar Sekunden mehr pro km für die besseren Packs, und das Gold ist gleichmäßiger verteilt. Die Rote Karte ist raus. Nach einem Treffer bist du 24 Stunden geschützt.'},{r:'team',t:'Sonderkarten verfallen nach fünf Tagen, der Schienbeinschoner nie. Für gemeinsame Läufe gibt es bis zu drei Packs pro Woche, das Trainingslager zählt extra.'}]},
@@ -81170,20 +81171,29 @@ const P696 = (() => {
     const from=Math.floor(Math.max(cfg.since,Date.parse(snapshot.start),Date.parse(membership))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(snapshot.ende))/1000);
     if(!(from<to)||Date.now()-(cfg.checked||0)<60000)return;
-    const permitted=()=>uid===me()&&autoOption(uid,c,membership)?.since===cfg.since&&
-      (d?.id!==c||(!d.jugendschutz&&d.teilnahme&&d.darf&&d.mitglied_seit===membership));
-    autoWork=(async()=>{
+    const seen=new Set(Array.isArray(cfg.seen)?cfg.seen:[]);
+    const permitted=()=>{
+      if(uid!==me()||(d?.id===c&&(d.jugendschutz||!d.teilnahme||!d.darf||d.mitglied_seit!==membership)))return false;
+      const latest=autoOption(uid,c,membership);
+      if(latest?.since!==cfg.since)return false;
+      // Während nativer Abfrage, GPS-Abgleich und Upload kann ein zweites Fenster importieren.
+      if(Array.isArray(latest.seen))for(const id of latest.seen)seen.add(id);
+      return true;
+    };
+    const transfer=async()=>{
+      if(!permitted())return 0;
       const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
-      const seen=new Set(cfg.seen||[]);
       let local=null;
       let count=0;
       for(const row of data.runs||[]){
-        if(!permitted())return count;
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
-        local??=await watchContext(uid,c);
-        if(!permitted())return count;
+        if(!local){
+          local=await watchContext(uid,c);
+          if(!permitted())return count;
+          if(seen.has(id))continue;
+        }
         if((!row.indoor&&local.freeUnreadable)||freeOverlap(row,local)||pendingGps(row,local))continue;
         if(pendingWatch(row,local)){seen.add(id);continue;}
         if(laufAbgleich(row,snapshot.meine)||(d?.id===c&&laufAbgleich(row,d.meine))){seen.add(id);continue;}
@@ -81192,7 +81202,11 @@ const P696 = (() => {
       }
       if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen]}));
       return count;
-    })().finally(()=>{autoWork=null;});
+    };
+    // Kein zweiter Abruf und kein Warten beim Öffnen in einem weiteren Tab.
+    autoWork=(navigator.locks?.request
+      ?navigator.locks.request(healthKey(uid,c),{ifAvailable:true},lock=>lock?transfer():0)
+      :transfer()).finally(()=>{autoWork=null;});
     return autoWork;
   }
   async function health(){
@@ -81223,12 +81237,15 @@ const P696 = (() => {
       const vergleich='Handy-GPS · '+km(m.gps)+' km';
       return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
     }).join('');
-    const enabled=!!autoOption(uid,challenge);
+    const initialOption=autoOption(uid,challenge),enabled=!!initialOption,enabledSince=initialOption?.since;
     sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]);
       const latest=await queuedRuns();
       if(!current())throw new Error('Bitte öffne den Uhrenimport erneut.');
+      const latestOption=autoOption(uid,challenge);
+      if(!!latestOption!==enabled||latestOption?.since!==enabledSince)
+        throw new Error('Der automatische Import wurde geändert. Öffne den Vergleich erneut.');
       if(chosen.some(r=>pendingWatch(r,latest)||laufAbgleich(r,d.meine)))throw new Error('Ein Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
 
       if(!chosen.length&&!selected.automatisch&&!enabled&&matches.length&&matches.every((m,i)=>m||waiting[i])){msg('Keine weiteren Läufe importiert.');return;}
