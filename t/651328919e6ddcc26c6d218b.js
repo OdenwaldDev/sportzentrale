@@ -65,7 +65,16 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    return refresh();
   };
  }
- async function refresh(id=null,spieler=null,vorab=false){
+ function showReceipt(receipt){
+  if(!receipt)return;
+  const status=document.createElement('div'),who=document.createElement('strong');
+  status.className='jk-receipt';status.setAttribute('role','status');
+  who.textContent=receipt.name||'Entscheidung gespeichert';
+  status.append(who,document.createTextNode(receipt.message));
+  const head=box.querySelector('.jk-requests-head');
+  if(head)head.after(status);else box.prepend(status);
+ }
+ async function refresh(id=null,spieler=null,vorab=false,name=null,receipt=null){
   if(busy||!box.isConnected||!valid())return;
   busy=true;box.inert=true;
   const received=notices.length,target=anfrageId;
@@ -76,14 +85,15 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const shortcut=box.closest('#panel-teams')?.querySelector('[data-b-freigaben]');
    if(shortcut)shortcut.textContent=data.anfragen.length?'App-Anfragen prüfen · '+data.anfragen.length:'App-Anfragen prüfen';
    const rows=target==null?data.anfragen:data.anfragen.filter(a=>a.id===target);
-   box.innerHTML='<div class="jk-requests-head"><b>'+(target==null?'App-Anfragen · '+rows.length:'App-Anfrage')+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
+   box.innerHTML='<div class="jk-requests-head"><b>'+(target==null?(rows.length?'App-Anfragen · '+rows.length:'Anfragen'):'App-Anfrage')+'</b><button type="button" class="btn sm">Aktualisieren</button></div>';
    box.querySelector('button').onclick=()=>refresh();
-   if((id!==null&&(target==null||target===id))||!rows.length){
+   if(id!==null)receipt={id,name,message:spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'};
+   showReceipt(receipt);
+   if(!rows.length&&(target==null||target!==receipt?.id)){
     const status=document.createElement('p');status.setAttribute('role','status');
-    status.textContent=id!==null&&(target==null||target===id)?(spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'):target!=null?'Diese Anfrage ist bereits bearbeitet oder abgelaufen.':'Keine offenen Anfragen.';
+    status.textContent=target!=null?'Diese Anfrage ist bereits bearbeitet oder abgelaufen.':'Keine offenen Anfragen.';
     box.append(status);
-    if(id!==null&&!data.anfragen.length)box.insertAdjacentHTML('beforeend','<p>Keine offenen Anfragen.</p>');
-   }
+   }else if(id!==null&&!data.anfragen.length)box.insertAdjacentHTML('beforeend','<p>Keine offenen Anfragen.</p>');
    for(const a of rows){
     const cards=jkTreffer696(a.name,data.kader),first=cards[0];
     const clean=s=>s.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
@@ -109,7 +119,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      sel.disabled=yes.disabled=no.disabled=true;
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
-     check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab);
+     check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
      check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
      check.children[1].focus();
     }
@@ -132,8 +142,9 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
   }catch(e){if(box.isConnected&&valid()){
    box.innerHTML='<p role="status"></p><button class="btn sm">Erneut laden</button>';
    box.querySelector('p').textContent=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message)?e.message:'Anfragen gerade nicht verfügbar.';
+   showReceipt(receipt);
    box.querySelector('button').onclick=()=>refresh();
-  }}finally{busy=false;box.inert=false;if(again){again=false;void refresh()}}
+  }}finally{busy=false;box.inert=false;if(again){again=false;void refresh(null,null,false,null,receipt)}}
  }
  return refresh();
 }

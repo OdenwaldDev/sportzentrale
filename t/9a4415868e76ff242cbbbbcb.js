@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.823',v:'0.99.823',datum:'2026-12-26',titel:'B-Jugend',kurz:'Anfragen bestätigen',punkte:[{t:'Bei mehreren Anfragen siehst du, wen du gerade bestätigt hast und ob die Eltern noch unterschreiben müssen.'}]},
   {id:'0.99.822',v:'0.99.822',datum:'2026-12-26',titel:'Health',kurz:'Zur letzten Messung',punkte:[{t:'Fehlt ein Tageswert, kannst du im Wochenverlauf zum letzten gemessenen Tag springen. Beim Wischen im Schlafdiagramm bleibst du in deiner Nacht.'}]},
   {id:'0.99.821',v:'0.99.821',datum:'2026-12-26',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Fahre mit dem Finger über deinen Schlafverlauf. Oben siehst du die Phase, ihre Dauer und den Zeitraum. Der Freischaltknopf auf den Ringen bleibt beim Einblenden an seinem Platz.'}]},
   {id:'0.99.820',v:'0.99.820',datum:'2026-12-26',titel:'Run Club',kurz:'Pulscheck für die Challenge',punkte:[{t:'Während der Challenge kannst du deinen Bluetooth-Puls schon vor dem Loslaufen prüfen. Der Sensor bleibt beim Start verbunden.'}]},
