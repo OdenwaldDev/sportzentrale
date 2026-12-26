@@ -728,10 +728,12 @@ function hzNightControl(track,merged,first,last,time,duration){
   interval.textContent=time(from,from%60000!==0)+' – '+time(to,to%60000!==0);
   control.setAttribute('aria-valuetext',text);
  }
+ const bars=track.querySelectorAll('i');
  let picked=null;
  function clearPick(){
   if(!picked)return;
   picked.button.removeAttribute('data-current');
+  picked.bar?.removeAttribute('data-selected');
   track.parentElement.querySelector('.hz-phase-local')?.remove();
   track.removeAttribute('data-picked');
   output.setAttribute('aria-live','off');
@@ -752,9 +754,12 @@ function hzNightControl(track,merged,first,last,time,duration){
   button.addEventListener('click',()=>{
    const index=picked?.button===button?(picked.index+1)%phases.length:0;
    if(document.activeElement!==button)button.focus({preventScroll:true});
-   picked={button,index};
+   picked?.bar?.removeAttribute('data-selected');
+   const bar=bars[merged.indexOf(phases[index])];
+   bar?.setAttribute('data-selected','');
+   picked={button,index,bar};
    button.dataset.current='';
-   track.dataset.picked='';
+   track.dataset.picked=kind;
    output.setAttribute('aria-live','polite');
    control.value=String((phases[index].start-first)/unit);
    show();
@@ -841,6 +846,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
    plot.append(join);
   }
   Object.assign(bar.style,{left:x(p.start),width:(p.stop-p.start)*100/(last-first)+'%',top:(12.5+25*level)+'%',background:color});
+  bar.dataset.phase=p.kind;
   bar.title=name+' · '+time(p.start,p.start%60000!==0)+' bis '+time(p.stop,p.stop%60000!==0);plot.append(bar);
   prev={stop:p.stop,level,color};
  }

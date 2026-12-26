@@ -502,6 +502,7 @@
   summary.querySelector('.hz-help-page')?.stopPlot?.();
   summary.replaceChildren();open.setAttribute('aria-expanded','false');caption();idleConnection();
  };
+ const sampleAccessText=error=>error.verbindung?'Kontoprüfung unterbrochen. Verbindung prüfen.':'Kein Zugriff auf die Messwerte für dieses Konto.';
  function healthSamples(visible,onReading,ownTimer=true){
   const samples=document.createElement('section');
   samples.className='hz-samples';
@@ -515,9 +516,13 @@
    cell.firstChild.textContent=label;
    samples.insertBefore(cell,retry);
   }
+  const accessNote=document.createElement('p');
+  accessNote.dataset.sampleStatus='';accessNote.setAttribute('role','status');
+  accessNote.hidden=true;samples.append(accessNote);
   let generation=0,timer;
   const stampTimers=new Set();
   function stopSamples(){
+   accessNote.hidden=true;accessNote.textContent='';
    for(const id of stampTimers)clearTimeout(id);
    stampTimers.clear();
    ++generation;clearTimeout(timer);
@@ -583,7 +588,14 @@
      updateStamp();
     }catch(error){
      if(!valid())return;
-     if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){stopSamples();return}
+     if(error?.code==='HEALTH_ACCOUNT'||error?.code==='HEALTH_ACCESS'){
+      stopSamples();
+      if(error.code==='HEALTH_ACCESS'&&active()&&samples.isConnected&&visible()){
+       accessNote.textContent=sampleAccessText(error);
+       accessNote.hidden=false;
+      }
+      return;
+     }
      if(i>=2)return;
      if(i&&os==='ios'&&error?.message==='Unavailable'){cell.hidden=true;return}
      if(os==='android'&&['NotGrantedForOverview','Permission'].includes(error?.message)){
@@ -983,7 +995,17 @@
     if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
     sheet.scrollTop=scroll;
    }catch(error){
-    if(error?.code==='HEALTH_ACCESS'&&sheet.isConnected)reset();
+    if(error?.code==='HEALTH_ACCESS'&&sheet.isConnected){
+     reset();
+     if(!active())return;
+     expand();connection('Erneut abrufen');
+     const note=document.createElement('p');
+     note.setAttribute('role','status');note.textContent=sampleAccessText(error);
+     const retry=document.createElement('button');
+     retry.type='button';retry.className='hz-extra-retry';retry.textContent='Erneut abrufen';
+     retry.onclick=()=>{if(active()&&retry.isConnected){reset();open.click()}};
+     summary.append(note,retry);
+    }
    }finally{clearTimeout(timeout);refreshing=false}
   };
   sheet.stopPlot=()=>{
