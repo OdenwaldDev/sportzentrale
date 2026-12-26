@@ -1,10 +1,11 @@
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
-        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+
-        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
+        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(!junior?'<div data-heart></div>':'')+
+        (!junior?'<details class="fr-gear"><summary>Health synchronisieren</summary><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
         (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':Object.keys(x.best||{}).map(k=>'<p>Schnellste '+Number(k)/1000+' km · '+clock(x.best[k])+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join('')+action('clear','Verlauf löschen'):'');
+      attachPulse();
     }
     function tick(){
       if(!valid()){modal.close();return}
@@ -12,6 +13,7 @@
       const {run:r,signal,active}=T.state();
       if(!junior&&r&&!r.free){
         if(active){
+          if(phase!=='other')stopPulse();
           if(phase!=='other')area.innerHTML='<p>Deine Challenge zeichnet gerade auf.</p>'+action('backRun','Zur laufenden Challenge',true)+action('switchRun','Aufnahme beenden und Free Run starten');
           phase='other';
         }else if(phase!=='ready')show();
@@ -21,22 +23,12 @@
       const done=junior?!!ended:r.phase==='paused',s=junior?Math.floor(((ended||Date.now())-started)/1000):T.dauer(r),m=junior?0:r.preview||0;
       const next=done?'done':'running';
       if(phase!==next){
-        phase=next;stopPulse();
+        phase=next;if(done)stopPulse();
         area.innerHTML='<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
           choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'<p>Beide Angaben sind freiwillig.</p>'+action('save','Lauf speichern',true)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-share></div>':''));
-        if(!done&&!junior&&typeof fwGurtPlugin==='function'&&typeof hzDirektPuls==='function'){
-          const ble=fwGurtPlugin();
-          if(ble){
-            const receiving=()=>valid()&&T.state().run===r&&T.state().active&&r.phase==='recording';
-            pulse=hzDirektPuls(ble,receiving,n=>{
-              if(receiving()&&n>0&&n<260){beatSum+=n;beatCount++}
-            });
-            area.querySelector('[data-heart]').append(pulse);
-            laufPulsSkala(pulse,r,uid);
-          }
-        }
+        if(!done)attachPulse(r);
       }
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
@@ -98,6 +90,7 @@
         }
         if(cmd==='health'){
           if(!valid()||junior)return;
+          if(pulse?.open)pulse.open=false;
           modal.dataset.healthOrigin='1';
           healthEntry()?.click();
           const page=document.querySelector('dialog.hz-help-page[open]');

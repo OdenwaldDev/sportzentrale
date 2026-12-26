@@ -1232,6 +1232,12 @@ const P696 = (() => {
       if(max.validity.valid&&max.value)laufSkala.set(run,{owner,value:max.value});else laufSkala.delete(run);
       update();
     };
+    root.bindPulseRun=next=>{
+      if(!next||next===run)return;
+      const previous=laufSkala.get(run);
+      if(previous?.owner===owner)laufSkala.set(next,previous);
+      run=next;
+    };
     const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
     const stop=root.stop;
     root.stop=()=>{watch.disconnect();stop();zone.textContent='';max.value='';};

@@ -1182,7 +1182,28 @@
       void team();teamTimer=setInterval(()=>{if(!document.hidden&&!waiting)void team()},30000);
       modal.addEventListener('close',()=>clearInterval(teamTimer),{once:true});
     }
-    const stopPulse=()=>{pulse?.stop?.();pulse=null};
+    let pulseRun=null;
+    const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};
+    function attachPulse(run=null){
+      if(junior||typeof fwGurtPlugin!=='function'||typeof hzDirektPuls!=='function')return;
+      const plugin=fwGurtPlugin(),slot=area.querySelector('[data-heart]');
+      if(!plugin||!slot){stopPulse();return}
+      if(pulseRun&&pulseRun!==run)stopPulse();
+      pulseRun=run;
+      if(!pulse){
+        const receiving=()=>valid()&&(pulseRun?
+          T.state().run===pulseRun&&pulseRun.phase==='recording':
+          phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
+        pulse=hzDirektPuls(plugin,receiving,n=>{
+          if(pulseRun&&T.state().active&&receiving()&&n>0&&n<260){beatSum+=n;beatCount++}
+        });
+        pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
+        pulse.querySelector('section>p').textContent='Nur für dich. Kein Speichern.';
+        laufPulsSkala(pulse,run||pulse,uid);
+      }
+      pulse.bindPulseRun(run);
+      slot.append(pulse);
+    }
     modal.addEventListener('close',()=>{clearInterval(timer);stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
