@@ -673,7 +673,7 @@
    if(sheet.open)paintWeek();
    const sleep=summary.querySelector('.hz-series[data-measure="sleep"]');
    const prior=sleep?.previousSleep?.(i);
-   jump.hidden=!Number.isInteger(prior);
+   jump.hidden=!!returnMeasure||!Number.isInteger(prior);
    jump.onclick=null;jump.textContent='';
    if(!jump.hidden){
     const recorded=new Date(today);recorded.setDate(recorded.getDate()+prior-6);
@@ -743,6 +743,8 @@
    e.preventDefault();e.stopPropagation();switchSeries(e.key==='ArrowRight'?1:-1,true);
   };
   focus.addEventListener('touchstart',e=>{
+   // Der Zeitregler der Nacht verarbeitet horizontale Bewegungen selbst.
+   if(e.target.closest?.('[data-hz-scrub]')){startTouch=null;return}
    const t=e.touches[0];
    startTouch=e.touches.length===1&&t.clientX>22&&t.clientX<innerWidth-22?t:null;
   },{passive:true});
@@ -780,7 +782,7 @@
    const {series,format,dataset:{measure:key}}=picked;
    // Beim Direkteinstieg gehören die Phasen zur ausgewählten Nacht. Beim
    // Zeichnen nach einer Größenänderung bleibt der gewählte Zeitpunkt erhalten.
-   const phaseIndex=returnMeasure&&key==='sleep'&&!rings.querySelector('.hz-ringinfo')?index:null;
+   const phaseIndex=sheet.open&&key==='sleep'&&!rings.querySelector('.hz-ringinfo')?index:null;
    if(phaseIndex!==phaseDay){
     phaseDay=phaseIndex;
     focus.querySelector('.hz-sleep-chart')?.remove();
@@ -819,6 +821,24 @@
    Array.from(choices.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(rows[j]===picked)));
    allowMetric.hidden=!picked.needsAccess||os!=='android';
    allowMetric.textContent=measures[key][0]+' in Health Connect freigeben';
+   previousReading.hidden=true;previousReading.onclick=null;previousReading.textContent='';
+   if(!Number.isFinite(series[index])&&earlier.length&&!picked.needsAccess&&!picked.problem&&
+      (returnMeasure||key!=='sleep')&&!rings.querySelector('.hz-ringinfo')){
+    let prior=index-1;
+    while(prior>=0&&!Number.isFinite(series[prior]))prior--;
+    if(prior>=0){
+     const day=new Date(today);day.setDate(day.getDate()+prior-6);
+     const date=day.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+     previousReading.textContent=measures[key][0]+' vom '+date+' · '+format(series[prior])+' →';
+     previousReading.hidden=false;
+     previousReading.onclick=()=>{
+      if(!sheet.open||!active())return;
+      show(prior);
+      strip.children[prior]?.focus({preventScroll:true});
+     };
+    }
+   }
+   insight.hidden=!previousReading.hidden;
    plot.hidden=!nums.length;
    reference.parentElement.hidden=average===null;
    if(!nums.length){
@@ -845,7 +865,7 @@
     const b=points[i];
     b.setAttribute('aria-label',strip.children[i].getAttribute('aria-label')+' · '+format(v));
     b.setAttribute('aria-pressed',String(index===i));
-    b.textContent=!ok?'k. A.':key==='sleep'?Math.floor(Math.round(v*60)/60)+':'+String(Math.round(v*60)%60).padStart(2,'0'):Math.round(v).toString();
+    b.textContent=!ok?'–':key==='sleep'?Math.floor(Math.round(v*60)/60)+':'+String(Math.round(v*60)%60).padStart(2,'0'):Math.round(v).toString();
     b.style.setProperty('--py',py+'px');
     if(!ok)return;
     if(!mixed&&i>0&&Number.isFinite(series[i-1]))line(x(i-1),y(series[i-1]),px,py,color,2.4);
@@ -877,7 +897,9 @@
    },{once:true});
    sheet.close();
   };
-  focus.append(strip,insight,allowMetric);trends.before(focus,recovery,method);
+  const previousReading=document.createElement('button');
+  previousReading.type='button';previousReading.className='hz-previous-reading';previousReading.hidden=true;
+  focus.append(strip,insight,previousReading,allowMetric);trends.before(focus,recovery,method);
   const all=document.createElement('details');
   all.className='hz-all-trends';all.innerHTML='<summary>Alle Werte vergleichen</summary>';
   trends.before(all);all.append(trends);
