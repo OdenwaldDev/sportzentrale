@@ -145,14 +145,17 @@
    return {tag:d.toLocaleDateString('sv-SE')};
   });
   const comparisons=[];
-  const unavailable=[],missing=[],skipped=Symbol();
+  const unavailable=[],missing=[],skipped=Symbol(),unavailableValue=Symbol();
   let hasReadings=false;
+  // Nur bereits erlaubte stille Abrufe bündeln. Systemdialoge bleiben einzeln.
+  const parallel=passive&&canResume&&!requestMetric;
+  const batch=parallel?Promise.all(keys.map(key=>
+   readWeek(key,valid,true,null,skipped,unavailableValue,true).then(data=>[key,data],
+    error=>{throw {key,error}}))).then(entries=>new Map(entries)):null;
   for(const key of keys){
-   stamp.textContent=measures[key][0]+' wird abgerufen';
+   stamp.textContent=parallel?'Tageswerte werden abgerufen':measures[key][0]+' wird abgerufen';
    try{
-    // Nur explizit übersprungene Werte und technische Einzelausfälle überstehen die erneute Kontoprüfung.
-    const unavailableValue=Symbol();
-    const data=await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
+    const data=batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
     const days=weekValues(key,data,skipped,unavailableValue);
@@ -170,11 +173,13 @@
     addTrend(key,days||Array(7).fill(null),mixed,issue,key==='sleep'?data?.stages:null);
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
-   }catch(err){
+   }catch(failure){
+    const err=batch&&failure?.key?failure.error:failure;
+    const failedKey=batch&&failure?.key||key;
     clearTimeout(waiting);
     if(!valid())return;
     summary.replaceChildren();option.hidden=true;connection('Erneut abrufen');
-    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);
+    stamp.textContent=fwZugriffHinweis(os,err,measures[failedKey][0]);summary.append(stamp);
     if(err?.code==='HEALTH_ACCESS'&&err.verbindung){
      stamp.textContent='Verbindung unterbrochen. Dein Konto konnte nicht geprüft werden.';
      const retry=document.createElement('button');
@@ -192,7 +197,7 @@
     }
     if(fwLeserechtFehlt(os,err)){
      open.children[1].textContent='Freigabe fehlt';
-     open.lastChild.textContent=measures[key][0];
+     open.lastChild.textContent=measures[failedKey][0];
      const retry=document.createElement('button');retry.type='button';retry.textContent='Nach Freigabe erneut prüfen';
      retry.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
      summary.append(retry);

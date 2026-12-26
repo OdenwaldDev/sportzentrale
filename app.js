@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.815', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.817', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18187,6 +18187,8 @@ function kalHome(){
     if(typeof hzOrdnen==='function')hzOrdnen();
   },Math.max(1000,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
+  // Gleicher Tag: Der Termin mit Uhrzeit behält Vorrang.
+  box.dataset.birthdayFirst=first&&(!next||first.d<next.d)&&!recent.length?'1':'0';
   box.dataset.next=next?[when(next),next.z,next.k==='spiel'?kalTeamName(next.m)+' gegen '+next.gegner:next.t].filter(Boolean).join(' · ')
     :recent.length?['Beginn '+recent[0].z+' Uhr',recent[0].k==='spiel'?kalTeamName(recent[0].m)+' gegen '+recent[0].gegner:recent[0].t].filter(Boolean).join(' · ')
     :first?when(first)+' · '+sameDay+(sameDay===1?' Geburtstag':' Geburtstage'):'';
@@ -20194,6 +20196,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.817',v:'0.99.817',datum:'2026-12-26',titel:'Heute',kurz:'Deine Werte und Termine',punkte:[{t:'Die Health-Ringe laden beim automatischen Abruf gemeinsam. Beim Fortsetzen von Athletik und Laufband kannst du den Pulssensor wieder verbinden.'},{t:'Die Startseite zählt einzelne Aufgaben und zeigt den näheren Termin zuerst.'}]},
   {id:'0.99.815',v:'0.99.815',datum:'2026-12-26',titel:'Health',kurz:'Was fehlt im Ring?',punkte:[{t:'Die Ringe zeigen dir, ob Leserechte fehlen oder der Abruf noch offen ist. Antwortet ein Sensor nicht, siehst du trotzdem die übrigen Tageswerte.'}]},
   {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},
   {id:'0.99.813',v:'0.99.813',datum:'2026-12-26',titel:'Health',kurz:'Aktuelle Werte im Wochenblick',punkte:[{t:'Mit dem Pfeil neben Puls und SpO₂ aktualisierst du auch die drei Ringe. Ist das Fünf-Minuten-Intervall aktiv, läuft der Abruf in der geöffneten Ansicht für heute weiter.'}]},
@@ -31957,6 +31960,7 @@ function prioHeute(){
   if(!d.vorstand&&!M.length){ if(c)c.remove(); return; }
   const ueberT=teamSicht?O.filter(a=>a.faellig&&a.faellig<h).length:ueber.length;
   if(!c){ c=document.createElement('section'); c.id='prioHeute'; c.className='prio-heute'; }
+  c.dataset.taskCount=String(top.length+rest);
   c.setAttribute('aria-label',teamSicht?'To-dos im Team':'Dein Fokus heute');
   const zeilen=[woche?`${woche} in den nächsten sieben Tagen`:'',ungek?`${ungek} ungeklärt im Team`:'',team?`${team} im Team seit über drei Tagen überfällig`:''].filter(Boolean);
   c.innerHTML=`<div class="prio-hk"><h2>${teamSicht?'To-dos im Team':'Dein Fokus heute'}</h2>${ueberT?`<span class="prio-hz rot">${ueberT} überfällig</span>`:''}</div>
@@ -31984,6 +31988,7 @@ function prioHeuteZug(el,c){
   const M=prioZugOffen(); if(!M.length){ if(c)c.remove(); return; }
   const h=plHeute(), ueber=M.filter(a=>a.faellig&&a.faellig<h).length, top=M.slice(0,4);
   if(!c){ c=document.createElement('section'); c.id='prioHeute'; c.className='prio-heute'; }
+  c.dataset.taskCount=String(M.length);
   c.setAttribute('aria-label','Deine Aufgaben');
   c.innerHTML=`<div class="prio-hk"><h2>Deine Aufgaben</h2>${ueber?`<span class="prio-hz rot">${ueber} überfällig</span>`:''}</div>
     <div class="prio-hl">${top.map(a=>prioKarte(a,{ohneIch:true})).join('')}</div>
@@ -43882,14 +43887,17 @@ function hzTagesform(home,uid){
    return {tag:d.toLocaleDateString('sv-SE')};
   });
   const comparisons=[];
-  const unavailable=[],missing=[],skipped=Symbol();
+  const unavailable=[],missing=[],skipped=Symbol(),unavailableValue=Symbol();
   let hasReadings=false;
+  // Nur bereits erlaubte stille Abrufe bündeln. Systemdialoge bleiben einzeln.
+  const parallel=passive&&canResume&&!requestMetric;
+  const batch=parallel?Promise.all(keys.map(key=>
+   readWeek(key,valid,true,null,skipped,unavailableValue,true).then(data=>[key,data],
+    error=>{throw {key,error}}))).then(entries=>new Map(entries)):null;
   for(const key of keys){
-   stamp.textContent=measures[key][0]+' wird abgerufen';
+   stamp.textContent=parallel?'Tageswerte werden abgerufen':measures[key][0]+' wird abgerufen';
    try{
-    // Nur explizit übersprungene Werte und technische Einzelausfälle überstehen die erneute Kontoprüfung.
-    const unavailableValue=Symbol();
-    const data=await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
+    const data=batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
     const days=weekValues(key,data,skipped,unavailableValue);
@@ -43907,11 +43915,13 @@ function hzTagesform(home,uid){
     addTrend(key,days||Array(7).fill(null),mixed,issue,key==='sleep'?data?.stages:null);
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
-   }catch(err){
+   }catch(failure){
+    const err=batch&&failure?.key?failure.error:failure;
+    const failedKey=batch&&failure?.key||key;
     clearTimeout(waiting);
     if(!valid())return;
     summary.replaceChildren();option.hidden=true;connection('Erneut abrufen');
-    stamp.textContent=fwZugriffHinweis(os,err,measures[key][0]);summary.append(stamp);
+    stamp.textContent=fwZugriffHinweis(os,err,measures[failedKey][0]);summary.append(stamp);
     if(err?.code==='HEALTH_ACCESS'&&err.verbindung){
      stamp.textContent='Verbindung unterbrochen. Dein Konto konnte nicht geprüft werden.';
      const retry=document.createElement('button');
@@ -43929,7 +43939,7 @@ function hzTagesform(home,uid){
     }
     if(fwLeserechtFehlt(os,err)){
      open.children[1].textContent='Freigabe fehlt';
-     open.lastChild.textContent=measures[key][0];
+     open.lastChild.textContent=measures[failedKey][0];
      const retry=document.createElement('button');retry.type='button';retry.textContent='Nach Freigabe erneut prüfen';
      retry.onclick=()=>{if(!valid()||Date.now()>=end)return;reset();open.focus();open.click()};
      summary.append(retry);
@@ -45965,13 +45975,17 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
         if(z==='a'){
           const cards=items.filter(orga);
           const preview=cards[0]?.querySelector('h2,h3,h4,.trh')?.textContent?.trim().replace(/\s+/g,' ');
-          const count=cards.length===1?'1 Aufgabe':cards.length+' Aufgaben';
+          const total=cards.reduce((sum,card)=>{
+            const n=Number(card.dataset.taskCount);
+            return sum+(Number.isSafeInteger(n)&&n>=0?n:1);
+          },0);
+          const count=total===1?'1 Aufgabe':total+' Aufgaben';
           const hint=count+(preview?' · '+preview:'');
           btn.dataset.hinweis=hint;btn.setAttribute('aria-label',btn.textContent+' · '+hint);
         }
         if(z==='b'){
           const calendar=items.find(x=>x.id==='kalHome'&&orga(x));
-          const birthday=HZ.k==='leitung'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
+          const birthday=HZ.k==='leitung'&&calendar?.dataset.birthdayFirst!=='0'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
           const next=birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
           if(next){btn.dataset.hinweis=next;btn.setAttribute('aria-label',btn.textContent+' · '+next)}
           else{btn.dataset.hinweis='Zum Kalender';btn.setAttribute('aria-label',btn.textContent+' · Zum Kalender')}
@@ -46734,7 +46748,7 @@ try { const lzB = new MutationObserver(() => { if (Object.keys(LZ.offen).length)
    - Eigene Notizen und Ergebnisse speichern sich beim Verlassen des Felds und alle paar Sekunden beim Schreiben.
    Wer eine Sitzung öffnen kann, entscheidet der Server (event_sieht). Die Seite zeigt nur, was sitzung_laden liefert.
    ===================================================================== */
-const SZ = { id:null, d:null, tab:'agenda', auf:{}, t:{}, heim:null, heimAm:0, rundeAuf:false, takt:null, roh:'', unterwegs:0, zuletzt:0, laedt:false };
+const SZ = { id:null, d:null, tab:'agenda', auf:{}, t:{}, heim:null, heimAm:0, heimUid:null, heimAbruf:null, rundeAuf:false, takt:null, roh:'', unterwegs:0, zuletzt:0, laedt:false };
 const SZ_START = (() => { try{ return location.hash; }catch(e){ return ''; } })();   // die Adresse vom Aufruf, bevor die App sie umschreibt
 const SZ_B = { leitung:'Leitung', projekte:'Projekte', entwicklung:'Entwicklung', finanzen:'Finanzen', partner:'Partner', spieltag:'Spieltag', veranstaltungen:'Veranstaltungen',
   kommunikation:'Kommunikation', senioren:'Senioren', jugend:'Jugend', soma:'SOMA', sonstiges:'Sonstiges' };
@@ -47114,9 +47128,39 @@ if(typeof kalDetail === 'function'){ const _a = kalDetail; kalDetail = function(
   return r; }; }
 
 /* ---------- Startseite: meine nächste Sitzung ---------- */
+function szHeimKonto(){
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof SVB!=='undefined'&&SVB?.sb&&
+    (typeof svRole!=='function'||svRole())?SVU.id:null;
+}
+function szHeimLeeren(){
+  SZ.heimUid=null;SZ.heim=null;SZ.heimAm=0;SZ.heimAbruf=null;
+  document.getElementById('szHome')?.remove();
+}
+if(typeof SVB!=='undefined')SVB?.sb?.auth?.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||(SZ.heimUid&&session?.user?.id&&session.user.id!==SZ.heimUid))szHeimLeeren();
+});
 async function szHeim(neu){
-  const home = document.getElementById('panel-home'); if(!home || !(typeof SVB !== 'undefined' && SVB.sb) || (typeof svRole === 'function' && !svRole())) return;
-  if(neu || Date.now() - SZ.heimAm > 120000){ SZ.heimAm = Date.now(); try{ const { data } = await SVB.sb.rpc('sitzung_naechste'); SZ.heim = data || null; }catch(e){ SZ.heim = null; } }
+  const uid=szHeimKonto(),home=document.getElementById('panel-home');
+  if(!uid||uid!==SZ.heimUid)szHeimLeeren();
+  if(!home||!uid)return;
+  SZ.heimUid=uid;
+  const aktuell=()=>SZ.heimUid===uid&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
+  // Normale Aufrufe teilen die laufende Anfrage. Eine Aktualisierung ersetzt sie auch bei gleichem Konto.
+  if(neu||(!SZ.heimAbruf&&(!SZ.heimAm||Date.now()-SZ.heimAm>120000))){
+    const job=Promise.resolve().then(async()=>{
+      if(!aktuell()||SZ.heimAbruf!==job)return;
+      let next=null,am=0;
+      try{
+        const {data,error}=await SVB.sb.rpc('sitzung_naechste');
+        if(!error){next=data||null;am=Date.now();}
+      }catch{}
+      if(!aktuell()||SZ.heimAbruf!==job)return;
+      SZ.heim=next;SZ.heimAm=am;
+    }).finally(()=>{if(SZ.heimAbruf===job)SZ.heimAbruf=null;});
+    SZ.heimAbruf=job;
+  }
+  if(SZ.heimAbruf)await SZ.heimAbruf;
+  if(!aktuell()||SZ.heimAbruf)return;
   let k = document.getElementById('szHome'); const x = SZ.heim;
   if(!x){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'szHome'; k.className = 'card sz-home'; k.setAttribute('aria-label', 'Sitzung'); home.appendChild(k); }
@@ -47124,8 +47168,12 @@ async function szHeim(neu){
   const html = `<div class="sechead" style="margin:0 0 4px">${zu ? 'Protokoll ist da' : heute ? 'Heute: deine Sitzung' : 'Deine nächste Sitzung'}</div><div class="sz-h-t">${szE(x.titel)}</div>
     <p class="sz-h-m">${szE(szDatum(x.datum, x.zeit))}${x.ort ? ' · ' + szE(x.ort) : ''} · ${x.themen} ${x.themen === 1 ? 'Thema' : 'Themen'}${x.meine ? ', ' + x.meine + ' von dir' : ''}</p>
     <div class="btnrow"><button type="button" class="btn" data-sz-h="${zu ? 'protokoll' : heute ? 'los' : 'agenda'}">${zu ? 'Protokoll lesen' : heute ? 'Sitzung starten' : 'Agenda öffnen'}</button>${zu ? '' : '<button type="button" class="btn ghost" data-sz-h="ein">Themen einreichen</button>'}</div>`;
-  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
-    k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => { const w = b.dataset.szH; await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda'); if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen();
+  if(k.dataset.h !== html||k.dataset.sitzung!==String(x.id)){ k.dataset.h = html; k.dataset.sitzung=String(x.id); k.innerHTML = html;
+    k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => {
+      if(!aktuell()||!k.isConnected||SZ.heim?.id!==x.id)return;
+      const w = b.dataset.szH; await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda');
+      if(!aktuell()||SZ.id!==x.id)return;
+      if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen();
       if(w === 'los' && SZ.d && SZ.d.stand !== 'beendet' && SZ.d.themen.length) await szLaufStart(); }); }
 }
 if(typeof renderHome === 'function'){ const _rh112 = renderHome; renderHome = function(){ const r = _rh112.apply(this, arguments); try{ szHeim(false); }catch(e){} return r; }; }
@@ -70815,7 +70863,13 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  }
  const sensor=window.Capacitor?.Plugins?.SVSteps,os=window.Capacitor?.getPlatform?.();
  const uid=FW.owner;
- const pulseDock=typeof fwSportPuls==='function'&&((solo&&!wieder)||FW.wahl?.art==='coach')?fwSportPuls(uid,current,()=>since!==null&&!finished&&!parked):null;
+ // Beim Solo-Wiedereinstieg nur die manuelle Bluetooth-Verbindung anbieten.
+ // Die lokale Zeit allein belegt weder Teilnahme noch Rechte für Uhrdaten.
+ const soloResume=solo&&wieder&&FW.wahl?.art!=='coach';
+ const pulseAllowed=()=>!soloResume||(aktiv&&uid===FW.owner&&typeof FI!=='undefined'&&
+  FI?.d?.ok===true&&FI.d.darf===true&&FI.d.teilnahme?.status==='aktiv');
+ const pulseDock=typeof fwSportPuls==='function'&&(solo||FW.wahl?.art==='coach')&&pulseAllowed()
+  ?fwSportPuls(uid,()=>current()&&pulseAllowed(),()=>since!==null&&!finished&&!parked):null;
  if(pulseDock)timer.after(pulseDock);
  const key='fitinn-aktiv-v1:'+uid;
  let zeitSnapshot=null;

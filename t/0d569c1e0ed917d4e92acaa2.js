@@ -322,6 +322,8 @@ function kalHome(){
     if(typeof hzOrdnen==='function')hzOrdnen();
   },Math.max(1000,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
+  // Gleicher Tag: Der Termin mit Uhrzeit behält Vorrang.
+  box.dataset.birthdayFirst=first&&(!next||first.d<next.d)&&!recent.length?'1':'0';
   box.dataset.next=next?[when(next),next.z,next.k==='spiel'?kalTeamName(next.m)+' gegen '+next.gegner:next.t].filter(Boolean).join(' · ')
     :recent.length?['Beginn '+recent[0].z+' Uhr',recent[0].k==='spiel'?kalTeamName(recent[0].m)+' gegen '+recent[0].gegner:recent[0].t].filter(Boolean).join(' · ')
     :first?when(first)+' · '+sameDay+(sameDay===1?' Geburtstag':' Geburtstage'):'';

@@ -281,13 +281,17 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
         if(z==='a'){
           const cards=items.filter(orga);
           const preview=cards[0]?.querySelector('h2,h3,h4,.trh')?.textContent?.trim().replace(/\s+/g,' ');
-          const count=cards.length===1?'1 Aufgabe':cards.length+' Aufgaben';
+          const total=cards.reduce((sum,card)=>{
+            const n=Number(card.dataset.taskCount);
+            return sum+(Number.isSafeInteger(n)&&n>=0?n:1);
+          },0);
+          const count=total===1?'1 Aufgabe':total+' Aufgaben';
           const hint=count+(preview?' · '+preview:'');
           btn.dataset.hinweis=hint;btn.setAttribute('aria-label',btn.textContent+' · '+hint);
         }
         if(z==='b'){
           const calendar=items.find(x=>x.id==='kalHome'&&orga(x));
-          const birthday=HZ.k==='leitung'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
+          const birthday=HZ.k==='leitung'&&calendar?.dataset.birthdayFirst!=='0'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
           const next=birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
           if(next){btn.dataset.hinweis=next;btn.setAttribute('aria-label',btn.textContent+' · '+next)}
           else{btn.dataset.hinweis='Zum Kalender';btn.setAttribute('aria-label',btn.textContent+' · Zum Kalender')}
@@ -1050,7 +1054,7 @@ try { const lzB = new MutationObserver(() => { if (Object.keys(LZ.offen).length)
    - Eigene Notizen und Ergebnisse speichern sich beim Verlassen des Felds und alle paar Sekunden beim Schreiben.
    Wer eine Sitzung öffnen kann, entscheidet der Server (event_sieht). Die Seite zeigt nur, was sitzung_laden liefert.
    ===================================================================== */
-const SZ = { id:null, d:null, tab:'agenda', auf:{}, t:{}, heim:null, heimAm:0, rundeAuf:false, takt:null, roh:'', unterwegs:0, zuletzt:0, laedt:false };
+const SZ = { id:null, d:null, tab:'agenda', auf:{}, t:{}, heim:null, heimAm:0, heimUid:null, heimAbruf:null, rundeAuf:false, takt:null, roh:'', unterwegs:0, zuletzt:0, laedt:false };
 const SZ_START = (() => { try{ return location.hash; }catch(e){ return ''; } })();   // die Adresse vom Aufruf, bevor die App sie umschreibt
 const SZ_B = { leitung:'Leitung', projekte:'Projekte', entwicklung:'Entwicklung', finanzen:'Finanzen', partner:'Partner', spieltag:'Spieltag', veranstaltungen:'Veranstaltungen',
   kommunikation:'Kommunikation', senioren:'Senioren', jugend:'Jugend', soma:'SOMA', sonstiges:'Sonstiges' };
@@ -1430,9 +1434,39 @@ if(typeof kalDetail === 'function'){ const _a = kalDetail; kalDetail = function(
   return r; }; }
 
 /* ---------- Startseite: meine nächste Sitzung ---------- */
+function szHeimKonto(){
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof SVB!=='undefined'&&SVB?.sb&&
+    (typeof svRole!=='function'||svRole())?SVU.id:null;
+}
+function szHeimLeeren(){
+  SZ.heimUid=null;SZ.heim=null;SZ.heimAm=0;SZ.heimAbruf=null;
+  document.getElementById('szHome')?.remove();
+}
+if(typeof SVB!=='undefined')SVB?.sb?.auth?.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||(SZ.heimUid&&session?.user?.id&&session.user.id!==SZ.heimUid))szHeimLeeren();
+});
 async function szHeim(neu){
-  const home = document.getElementById('panel-home'); if(!home || !(typeof SVB !== 'undefined' && SVB.sb) || (typeof svRole === 'function' && !svRole())) return;
-  if(neu || Date.now() - SZ.heimAm > 120000){ SZ.heimAm = Date.now(); try{ const { data } = await SVB.sb.rpc('sitzung_naechste'); SZ.heim = data || null; }catch(e){ SZ.heim = null; } }
+  const uid=szHeimKonto(),home=document.getElementById('panel-home');
+  if(!uid||uid!==SZ.heimUid)szHeimLeeren();
+  if(!home||!uid)return;
+  SZ.heimUid=uid;
+  const aktuell=()=>SZ.heimUid===uid&&szHeimKonto()===uid&&document.getElementById('panel-home')===home;
+  // Normale Aufrufe teilen die laufende Anfrage. Eine Aktualisierung ersetzt sie auch bei gleichem Konto.
+  if(neu||(!SZ.heimAbruf&&(!SZ.heimAm||Date.now()-SZ.heimAm>120000))){
+    const job=Promise.resolve().then(async()=>{
+      if(!aktuell()||SZ.heimAbruf!==job)return;
+      let next=null,am=0;
+      try{
+        const {data,error}=await SVB.sb.rpc('sitzung_naechste');
+        if(!error){next=data||null;am=Date.now();}
+      }catch{}
+      if(!aktuell()||SZ.heimAbruf!==job)return;
+      SZ.heim=next;SZ.heimAm=am;
+    }).finally(()=>{if(SZ.heimAbruf===job)SZ.heimAbruf=null;});
+    SZ.heimAbruf=job;
+  }
+  if(SZ.heimAbruf)await SZ.heimAbruf;
+  if(!aktuell()||SZ.heimAbruf)return;
   let k = document.getElementById('szHome'); const x = SZ.heim;
   if(!x){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'szHome'; k.className = 'card sz-home'; k.setAttribute('aria-label', 'Sitzung'); home.appendChild(k); }
@@ -1440,8 +1474,12 @@ async function szHeim(neu){
   const html = `<div class="sechead" style="margin:0 0 4px">${zu ? 'Protokoll ist da' : heute ? 'Heute: deine Sitzung' : 'Deine nächste Sitzung'}</div><div class="sz-h-t">${szE(x.titel)}</div>
     <p class="sz-h-m">${szE(szDatum(x.datum, x.zeit))}${x.ort ? ' · ' + szE(x.ort) : ''} · ${x.themen} ${x.themen === 1 ? 'Thema' : 'Themen'}${x.meine ? ', ' + x.meine + ' von dir' : ''}</p>
     <div class="btnrow"><button type="button" class="btn" data-sz-h="${zu ? 'protokoll' : heute ? 'los' : 'agenda'}">${zu ? 'Protokoll lesen' : heute ? 'Sitzung starten' : 'Agenda öffnen'}</button>${zu ? '' : '<button type="button" class="btn ghost" data-sz-h="ein">Themen einreichen</button>'}</div>`;
-  if(k.dataset.h !== html){ k.dataset.h = html; k.innerHTML = html;
-    k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => { const w = b.dataset.szH; await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda'); if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen();
+  if(k.dataset.h !== html||k.dataset.sitzung!==String(x.id)){ k.dataset.h = html; k.dataset.sitzung=String(x.id); k.innerHTML = html;
+    k.querySelectorAll('[data-sz-h]').forEach(b => b.onclick = async () => {
+      if(!aktuell()||!k.isConnected||SZ.heim?.id!==x.id)return;
+      const w = b.dataset.szH; await szOeffnen(x.id, w === 'protokoll' ? 'protokoll' : 'agenda');
+      if(!aktuell()||SZ.id!==x.id)return;
+      if(w === 'ein' && SZ.d && SZ.d.stand !== 'beendet') szEinreichen();
       if(w === 'los' && SZ.d && SZ.d.stand !== 'beendet' && SZ.d.themen.length) await szLaufStart(); }); }
 }
 if(typeof renderHome === 'function'){ const _rh112 = renderHome; renderHome = function(){ const r = _rh112.apply(this, arguments); try{ szHeim(false); }catch(e){} return r; }; }

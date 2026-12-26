@@ -1307,7 +1307,13 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  }
  const sensor=window.Capacitor?.Plugins?.SVSteps,os=window.Capacitor?.getPlatform?.();
  const uid=FW.owner;
- const pulseDock=typeof fwSportPuls==='function'&&((solo&&!wieder)||FW.wahl?.art==='coach')?fwSportPuls(uid,current,()=>since!==null&&!finished&&!parked):null;
+ // Beim Solo-Wiedereinstieg nur die manuelle Bluetooth-Verbindung anbieten.
+ // Die lokale Zeit allein belegt weder Teilnahme noch Rechte für Uhrdaten.
+ const soloResume=solo&&wieder&&FW.wahl?.art!=='coach';
+ const pulseAllowed=()=>!soloResume||(aktiv&&uid===FW.owner&&typeof FI!=='undefined'&&
+  FI?.d?.ok===true&&FI.d.darf===true&&FI.d.teilnahme?.status==='aktiv');
+ const pulseDock=typeof fwSportPuls==='function'&&(solo||FW.wahl?.art==='coach')&&pulseAllowed()
+  ?fwSportPuls(uid,()=>current()&&pulseAllowed(),()=>since!==null&&!finished&&!parked):null;
  if(pulseDock)timer.after(pulseDock);
  const key='fitinn-aktiv-v1:'+uid;
  let zeitSnapshot=null;

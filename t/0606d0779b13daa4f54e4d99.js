@@ -735,6 +735,7 @@ function prioHeute(){
   if(!d.vorstand&&!M.length){ if(c)c.remove(); return; }
   const ueberT=teamSicht?O.filter(a=>a.faellig&&a.faellig<h).length:ueber.length;
   if(!c){ c=document.createElement('section'); c.id='prioHeute'; c.className='prio-heute'; }
+  c.dataset.taskCount=String(top.length+rest);
   c.setAttribute('aria-label',teamSicht?'To-dos im Team':'Dein Fokus heute');
   const zeilen=[woche?`${woche} in den nächsten sieben Tagen`:'',ungek?`${ungek} ungeklärt im Team`:'',team?`${team} im Team seit über drei Tagen überfällig`:''].filter(Boolean);
   c.innerHTML=`<div class="prio-hk"><h2>${teamSicht?'To-dos im Team':'Dein Fokus heute'}</h2>${ueberT?`<span class="prio-hz rot">${ueberT} überfällig</span>`:''}</div>
@@ -762,6 +763,7 @@ function prioHeuteZug(el,c){
   const M=prioZugOffen(); if(!M.length){ if(c)c.remove(); return; }
   const h=plHeute(), ueber=M.filter(a=>a.faellig&&a.faellig<h).length, top=M.slice(0,4);
   if(!c){ c=document.createElement('section'); c.id='prioHeute'; c.className='prio-heute'; }
+  c.dataset.taskCount=String(M.length);
   c.setAttribute('aria-label','Deine Aufgaben');
   c.innerHTML=`<div class="prio-hk"><h2>Deine Aufgaben</h2>${ueber?`<span class="prio-hz rot">${ueber} überfällig</span>`:''}</div>
     <div class="prio-hl">${top.map(a=>prioKarte(a,{ohneIch:true})).join('')}</div>
