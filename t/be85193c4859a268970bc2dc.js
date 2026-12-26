@@ -1484,8 +1484,15 @@ async function svZiel(h,quelle){
     return false;
   }
   if(z.tab){ try{ if(z.tab==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(z.tab); }catch(e){} return true; }
-  const k=z.ids.join(','); if(SVZ.laeuft===k||(SVZ.offen===k&&document.querySelector('#overlay.open .svz')))return true;
-  SVZ.laeuft=k; try{ await svMeldungZeigen(z.ids); }finally{ SVZ.laeuft=null; } return true; }
+  const k=z.ids.join(','),konto=SVU?.id;
+  if(SVZ.offenKonto===konto&&SVZ.offen===k&&document.querySelector('#overlay.open .svz')){
+    // A bleibt offen, wenn nach einem Tipp auf B noch vor dessen Antwort wieder A gewählt wird.
+    SVZ.aktuell=null;
+    return true;
+  }
+  if(SVZ.laeuft?.konto===konto&&SVZ.laeuft?.key===k&&SVZ.laeuft===SVZ.aktuell)return true;
+  const auftrag={konto,key:k};
+  SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
   if(start){
@@ -1526,12 +1533,15 @@ async function svzInhalt(m){ const d=m.data||{};
   else if(m.art==='admin'){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
-async function svMeldungZeigen(ids){
+async function svMeldungZeigen(ids,auftrag={}){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
+  // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
+  SVZ.aktuell=auftrag;
+  const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
   let M=[]; try{ const {data,error}=await SVB.sb.from('meldungen').select('*').in('id',ids); if(error)throw error; M=data||[]; }catch(e){ M=null; }
-  if(!sameUser())return;
+  if(!aktuell())return;
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
@@ -1547,19 +1557,19 @@ async function svMeldungZeigen(ids){
   if(M.every(m=>m.data?.typ==='spielerstart')){
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
     await gelesen();
-    if(sameUser()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
+    if(aktuell()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
     return;
   }
   const anfrage=M[0].data?.anfrage;
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage)&&sameUser())await gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())await gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     if(!SVR.loaded)await svrLoad(true);
-    if(!sameUser())return;
+    if(!aktuell())return;
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
@@ -1574,7 +1584,8 @@ async function svMeldungZeigen(ids){
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>
       ${m.text&&!x.ohneText?`<p class="svz-text">${svEsc(m.text)}</p>`:''}${m.data?.typ==='spielerfoto'?'<div data-svzfoto><div class="hz-photo"><button type="button" class="btn" data-foto-direkt>Profilbild hinzufügen</button></div><div role="status"></div></div>':x.h}${x.knopf?`<div class="btnrow">${x.knopf}</div>`:''}</section>`); }
-  if(!sameUser())return;
+  if(!aktuell())return;
+  SVZ.offenKonto=owner;
   SVZ.offen=ids.join(',');
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);

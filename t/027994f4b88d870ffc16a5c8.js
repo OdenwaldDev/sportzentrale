@@ -65,20 +65,41 @@ const P696Engine = (() => {
     const z=ziele.sort((a,b)=>b[1]-a[1])[0];
     return z?{jetzt,naechste:z[0],art:'tempo',rest:z[1],anteil:Math.min(1,z[1]/v)}:{jetzt,naechste:null,art:'hoechste',rest:0,anteil:1};
   }
+  const storageError=()=>new Error("Kein Zugriff auf den Gerätespeicher. Prüfe, ob die App Daten speichern darf, und versuche es erneut.");
   let db;
   function open() {
-    if(!db) db=new Promise((ok,no)=>{
-      const req=indexedDB.open('svbsc-project696',1);
+    if(db)return db;
+    const pending=new Promise((ok,no)=>{
+      let req;
+      try{req=indexedDB.open('svbsc-project696',1);}catch{no(storageError());return;}
       req.onupgradeneeded=()=>req.result.createObjectStore('session',{keyPath:'key'});
-      req.onsuccess=()=>ok(req.result); req.onerror=()=>{db=null;no(new Error('Der Gerätespeicher ist nicht verfügbar.'));};
+      req.onsuccess=()=>{
+        const conn=req.result;
+        const forget=()=>{if(db===pending)db=null;};
+        conn.onclose=forget;
+        conn.onversionchange=()=>{forget();conn.close();};
+        ok(conn);
+      };
+      req.onerror=()=>no(storageError());
     });
-    return db;
+    db=pending;
+    // Auch ein synchroner Fehler beim Öffnen darf spätere Versuche nicht blockieren.
+    pending.catch(()=>{if(db===pending)db=null;});
+    return pending;
   }
-  async function access(mode,task) {
-    const conn=await open();
+  async function access(mode,task,retry=true) {
+    const pending=open(),conn=await pending;
+    let tr;
+    try{tr=conn.transaction('session',mode);}
+    catch(e){
+      if(e.name!=='InvalidStateError'||!retry)throw storageError();
+      // Hier wurde noch kein Auftrag erteilt. Abgebrochene Schreibvorgänge nie blind wiederholen.
+      if(db===pending)db=null;
+      return access(mode,task,false);
+    }
     return new Promise((ok,no)=>{
-      const tr=conn.transaction('session',mode), req=task(tr.objectStore('session'));
-      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern auf diesem Gerät fehlgeschlagen.'));
+      const req=task(tr.objectStore('session'));
+      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'));
     });
   }
   function list(owner) { return access('readonly',s=>s.getAll()).then(a=>a.filter(x=>x.owner===owner)); }

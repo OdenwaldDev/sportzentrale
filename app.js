@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.801', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.802', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14644,8 +14644,15 @@ async function svZiel(h,quelle){
     return false;
   }
   if(z.tab){ try{ if(z.tab==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(z.tab); }catch(e){} return true; }
-  const k=z.ids.join(','); if(SVZ.laeuft===k||(SVZ.offen===k&&document.querySelector('#overlay.open .svz')))return true;
-  SVZ.laeuft=k; try{ await svMeldungZeigen(z.ids); }finally{ SVZ.laeuft=null; } return true; }
+  const k=z.ids.join(','),konto=SVU?.id;
+  if(SVZ.offenKonto===konto&&SVZ.offen===k&&document.querySelector('#overlay.open .svz')){
+    // A bleibt offen, wenn nach einem Tipp auf B noch vor dessen Antwort wieder A gewählt wird.
+    SVZ.aktuell=null;
+    return true;
+  }
+  if(SVZ.laeuft?.konto===konto&&SVZ.laeuft?.key===k&&SVZ.laeuft===SVZ.aktuell)return true;
+  const auftrag={konto,key:k};
+  SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
   if(start){
@@ -14686,12 +14693,15 @@ async function svzInhalt(m){ const d=m.data||{};
   else if(m.art==='admin'){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
-async function svMeldungZeigen(ids){
+async function svMeldungZeigen(ids,auftrag={}){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
+  // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
+  SVZ.aktuell=auftrag;
+  const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
   let M=[]; try{ const {data,error}=await SVB.sb.from('meldungen').select('*').in('id',ids); if(error)throw error; M=data||[]; }catch(e){ M=null; }
-  if(!sameUser())return;
+  if(!aktuell())return;
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
@@ -14707,19 +14717,19 @@ async function svMeldungZeigen(ids){
   if(M.every(m=>m.data?.typ==='spielerstart')){
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
     await gelesen();
-    if(sameUser()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
+    if(aktuell()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
     return;
   }
   const anfrage=M[0].data?.anfrage;
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage)&&sameUser())await gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())await gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     if(!SVR.loaded)await svrLoad(true);
-    if(!sameUser())return;
+    if(!aktuell())return;
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
@@ -14734,7 +14744,8 @@ async function svMeldungZeigen(ids){
   const teile=[]; for(const m of M){ const [ic,lab]=m.data?.spielhinweis?['','Spielabstimmung']:(SVZ_ART[m.art]||['🔔','Meldung']); const x=await svzInhalt(m);
     teile.push(`<section class="svz-m" data-svzm="${m.id}"><div class="svz-kopf"><span class="svz-ic">${ic}</span><div><b>${svEsc(m.titel)}</b><small>${svEsc(lab)} · ${svzZeit(m.created_at)}</small></div></div>
       ${m.text&&!x.ohneText?`<p class="svz-text">${svEsc(m.text)}</p>`:''}${m.data?.typ==='spielerfoto'?'<div data-svzfoto><div class="hz-photo"><button type="button" class="btn" data-foto-direkt>Profilbild hinzufügen</button></div><div role="status"></div></div>':x.h}${x.knopf?`<div class="btnrow">${x.knopf}</div>`:''}</section>`); }
-  if(!sameUser())return;
+  if(!aktuell())return;
+  SVZ.offenKonto=owner;
   SVZ.offen=ids.join(',');
   svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
     ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
@@ -20183,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.802',v:'0.99.802',datum:'2026-12-26',titel:'696 Run Club',kurz:'Läufe auf dem Gerät sichern',punkte:[{r:'team',t:'Wenn die Verbindung zum Gerätespeicher abreißt, öffnet der Run Club sie beim nächsten Zugriff erneut.'},{r:'team',t:'Bei mehreren Anfragen öffnet sich die zuletzt gewählte. Im Partnerbereich bleibt beim Drehen der aktuelle Reiter sichtbar.'}]},
   {id:'0.99.801',v:'0.99.801',datum:'2026-12-26',titel:'696 Run Club',kurz:'Fairer zum Start der Winterrunde.',punkte:[{r:'team',t:'Über 10 km reichen ein paar Sekunden mehr pro km für die besseren Packs, und das Gold ist gleichmäßiger verteilt. Die Rote Karte ist raus. Nach einem Angriff bist du 24 Stunden geschützt.'},{r:'team',t:'Sonderkarten verfallen nach fünf Tagen, der Schienbeinschoner nie. Für gemeinsame Läufe gibt es bis zu drei Packs pro Woche, das Trainingslager zählt extra.'}]},
   {id:'0.99.800',v:'0.99.800',datum:'2026-12-26',titel:'B-Jugend',kurz:'Erst zum Trainer, dann zur Unterschrift',punkte:[{r:'team',t:'Dein Trainer prüft deine Anfrage. Sobald er dich bestätigt hat, kann ein Elternteil direkt auf deinem Handy unterschreiben.'}]},
   {id:'0.99.799',v:'0.99.799',datum:'2026-12-26',titel:'Training und Freigaben',kurz:'Puls und Trainingszeit im Blick',punkte:[{r:'team',t:'Mit einem kompatiblen Bluetooth-Sensor siehst du beim Training deinen Puls. In Health kannst du die gemessenen Schlafphasen zeitlich aufklappen.'}]},
@@ -37791,10 +37803,10 @@ function zkSpHtml(K){
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
   return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
-async function zgKorb(id, rolleWahl, nachpflege=false){
+async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
-  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage();
+  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
   if(!aktuell())return;
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
   catch(e){if(aktuell())zgFehler(id,e);return;}
@@ -48308,6 +48320,14 @@ function s120Bau(){
       + '<a class="s120-start" id="s120Start" href="partnerstart.html"' + (nativ ? '' : ' target="_blank" rel="noopener"') + ' title="Für den Termin vor Ort: Firma suchen oder anlegen, dann startet die Präsentation. Zeigt nichts aus der App.">' + (typeof SVI === 'function' ? SVI('eye') : '') + ' <span>Partner-Start</span></a>';
     seg.parentNode.insertBefore(G, seg);
     const strip=G.querySelector('.s120-tabs');
+    // Auch beim Drehen oder Verkleinern der Ansicht bleibt der aktuelle Reiter vor der Maske.
+    if(typeof ResizeObserver==='function'){
+      const breite=new ResizeObserver(()=>{
+        if(!strip.isConnected||!strip.clientWidth)return;
+        s120Sichtbar(strip.querySelector('[data-s120]:focus')||strip.querySelector('[data-s120][aria-selected="true"]:not([hidden])'));
+      });
+      breite.observe(strip);
+    }
     strip.addEventListener('focusin',e=>s120Sichtbar(e.target.closest('[data-s120]')));
     strip.addEventListener('keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -75132,20 +75152,41 @@ const P696Engine = (() => {
     const z=ziele.sort((a,b)=>b[1]-a[1])[0];
     return z?{jetzt,naechste:z[0],art:'tempo',rest:z[1],anteil:Math.min(1,z[1]/v)}:{jetzt,naechste:null,art:'hoechste',rest:0,anteil:1};
   }
+  const storageError=()=>new Error("Kein Zugriff auf den Gerätespeicher. Prüfe, ob die App Daten speichern darf, und versuche es erneut.");
   let db;
   function open() {
-    if(!db) db=new Promise((ok,no)=>{
-      const req=indexedDB.open('svbsc-project696',1);
+    if(db)return db;
+    const pending=new Promise((ok,no)=>{
+      let req;
+      try{req=indexedDB.open('svbsc-project696',1);}catch{no(storageError());return;}
       req.onupgradeneeded=()=>req.result.createObjectStore('session',{keyPath:'key'});
-      req.onsuccess=()=>ok(req.result); req.onerror=()=>{db=null;no(new Error('Der Gerätespeicher ist nicht verfügbar.'));};
+      req.onsuccess=()=>{
+        const conn=req.result;
+        const forget=()=>{if(db===pending)db=null;};
+        conn.onclose=forget;
+        conn.onversionchange=()=>{forget();conn.close();};
+        ok(conn);
+      };
+      req.onerror=()=>no(storageError());
     });
-    return db;
+    db=pending;
+    // Auch ein synchroner Fehler beim Öffnen darf spätere Versuche nicht blockieren.
+    pending.catch(()=>{if(db===pending)db=null;});
+    return pending;
   }
-  async function access(mode,task) {
-    const conn=await open();
+  async function access(mode,task,retry=true) {
+    const pending=open(),conn=await pending;
+    let tr;
+    try{tr=conn.transaction('session',mode);}
+    catch(e){
+      if(e.name!=='InvalidStateError'||!retry)throw storageError();
+      // Hier wurde noch kein Auftrag erteilt. Abgebrochene Schreibvorgänge nie blind wiederholen.
+      if(db===pending)db=null;
+      return access(mode,task,false);
+    }
     return new Promise((ok,no)=>{
-      const tr=conn.transaction('session',mode), req=task(tr.objectStore('session'));
-      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern auf diesem Gerät fehlgeschlagen.'));
+      const req=task(tr.objectStore('session'));
+      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'));
     });
   }
   function list(owner) { return access('readonly',s=>s.getAll()).then(a=>a.filter(x=>x.owner===owner)); }

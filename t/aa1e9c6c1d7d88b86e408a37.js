@@ -1068,6 +1068,14 @@ function s120Bau(){
       + '<a class="s120-start" id="s120Start" href="partnerstart.html"' + (nativ ? '' : ' target="_blank" rel="noopener"') + ' title="Für den Termin vor Ort: Firma suchen oder anlegen, dann startet die Präsentation. Zeigt nichts aus der App.">' + (typeof SVI === 'function' ? SVI('eye') : '') + ' <span>Partner-Start</span></a>';
     seg.parentNode.insertBefore(G, seg);
     const strip=G.querySelector('.s120-tabs');
+    // Auch beim Drehen oder Verkleinern der Ansicht bleibt der aktuelle Reiter vor der Maske.
+    if(typeof ResizeObserver==='function'){
+      const breite=new ResizeObserver(()=>{
+        if(!strip.isConnected||!strip.clientWidth)return;
+        s120Sichtbar(strip.querySelector('[data-s120]:focus')||strip.querySelector('[data-s120][aria-selected="true"]:not([hidden])'));
+      });
+      breite.observe(strip);
+    }
     strip.addEventListener('focusin',e=>s120Sichtbar(e.target.closest('[data-s120]')));
     strip.addEventListener('keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;

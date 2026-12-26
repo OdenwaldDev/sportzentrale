@@ -1294,10 +1294,10 @@ function zkSpHtml(K){
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
   return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
-async function zgKorb(id, rolleWahl, nachpflege=false){
+async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
-  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage();
+  const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
   if(!aktuell())return;
   let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
   catch(e){if(aktuell())zgFehler(id,e);return;}
