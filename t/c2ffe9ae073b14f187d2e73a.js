@@ -1,3 +1,36 @@
+  if(!dial.isConnected){draw(1);return;}
+  if(startTime===undefined){
+   const slot=Math.max(0,Array.from(dial.parentElement.children).indexOf(dial));
+   startTime=t+Math.min(slot,2)*160;
+  }
+  const x=Math.min(1,Math.max(0,(t-startTime)/820));
+  if(x>0)draw(1-(1-x)**3);
+  if(x<1)requestAnimationFrame(frame);
+ };
+ draw(animate?0:1);if(animate)requestAnimationFrame(frame);
+ const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
+ const state=missing?details?.status:null;
+ number.textContent=missing?(state?.[0]||'Kein'):value;suffix.textContent=missing?(state?.[1]||'Wert'):unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
+ dial.type='button';dial.append(c,number,caption);
+ const reading=state?state.join(' '):value==='·'?'Keine Daten':value+' '+unit.trim();
+ dial.setAttribute('aria-label',label+' '+reading+(details?.change?' · '+details.change:'')+(fraction===null?' · ohne Vergleich':'')+' · Details');
+ dial.setAttribute('aria-expanded','false');
+ dial.style.setProperty('--ringfarbe',color);
+ dial.onclick=()=>{
+  const group=dial.parentElement;
+  if(!dial.isConnected||!group)return;
+  const close=dial.getAttribute('aria-expanded')==='true';
+  group.querySelector('.hz-ringinfo')?.remove();
+  for(const other of group.querySelectorAll('.hz-rund'))other.setAttribute('aria-expanded','false');
+  if(close)return;
+  const panel=document.createElement('section');
+  panel.className='hz-ringinfo';panel.style.setProperty('--ringfarbe',color);
+  const title=document.createElement('strong'),source=document.createElement('small'),calc=document.createElement('p'),meaning=document.createElement('p');
+  title.textContent=label+' · '+reading;
+  source.textContent=details?.source||'Noch keine Messung';
+  calc.textContent=details?.calc||'Verbinde deinen Tracker, um deine Werte zu sehen.';
+  meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];
+  const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
   dismiss.onclick=()=>{dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
   if(details?.phases)panel.append(hzSleepChart(details.phases));
