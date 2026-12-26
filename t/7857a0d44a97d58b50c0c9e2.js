@@ -138,6 +138,9 @@
     const ch=w.pack_chancen||[],sk=(w.spielerkarte||{}),gem=gemStufen({stufe:w.gemeinsam_stufe,gross_ab:w.gemeinsam_gross_ab,gross_stufe:w.gemeinsam_gross_stufe,lager_ab:w.lager_ab,lager_stufe:w.lager_stufe});
     const mauerListe=l=>(l||[]).map(mauerTxt),mauerStufe=esc(STUFE[w.mauer_stufe]||'Gold');
     const karte=(t,x)=>'<div class="p696sp-karte"><b>'+t+'</b><br><span>'+x+'</span></div>';
+    const kartenFrist=w=>{const n=Number(w.karte_tage)||0,ohne=(w.karte_ohne_frist||[]).map(k=>(SONDER[k]||[k])[0]);
+      return n?'<p data-regel-kartenfrist><b>Spiel deine Sonderkarten innerhalb von '+(n===1?'einem Tag':esc(n)+' Tagen')+', sonst verfallen sie.</b> Am letzten Tag geht es noch bis 23:59 Uhr. Für Karten von vor dem Start läuft die Zeit erst ab dem Start der Runde. Solange du pausierst, steht sie still. Eine aktivierte Karte bleibt aktiv.'+
+        (ohne.length?' Nie verfällt: '+esc(aufzaehlung(ohne))+'.':'')+'</p>':'';};
     // Aufklappbare Abschnitte, der erste ist offen (Lukas, 23.12.2026: strukturierter und ausführlicher)
     const teil=(k,titel,inhalt)=>'<details class="p696sp-regelteil" data-regel="'+k+'"'+((offen||'kurz')===k?' open':'')+'><summary>'+titel+'</summary><div>'+inhalt+'</div></details>';
     blatt(dlg,'Regeln und Chancen',
@@ -165,11 +168,11 @@
         karte('Aufzeichnung oder Screenshot','Bei einer Aufzeichnung sucht die App die schnellste Strecke aus deinen Kilometerzeiten. Bei einem Screenshot kennt sie nur die ganze Strecke und rechnet aus deinem Schnitt hoch. Laufband zählt hier nie.')+
         karte('Schallmauern','5 km unter '+esc(aufzaehlung(mauerListe(w.mauern)))+' und 10 km unter '+esc(aufzaehlung(mauerListe(w.mauern_zehn)))+' Minuten: für jede Marke einmal ein '+mauerStufe+'-Pack.')+
         karte('Duell','Jeder hat pro Woche ein Duell über Laufkilometer. Ab Woche 2 forderst du am Montag selbst, sonst wird gelost. Sieg '+goldTxt(w.duell?.sieg)+' Gold, Gleichstand je '+goldTxt(w.duell?.gleich)+', Freilos '+goldTxt(w.duell?.freilos)+'. Wer pausiert, gibt sein Duell ab.')+
-        karte('Gemeinsam laufen','Zu zweit gibt es ein '+gem.stufe+'-Pack, ab '+gem.ab+' ein '+gem.gross+'-Pack, für jeden eins und höchstens eins am Tag. Ab '+gem.lagerAb+' wird es zum Trainingslager: Dann ist es ein '+gem.lager+'-Pack, für jeden einmal pro Woche.'+
+        karte('Gemeinsam laufen','Zu zweit gibt es ein '+gem.stufe+'-Pack, ab '+gem.ab+' ein '+gem.gross+'-Pack, für jeden eins und höchstens eins am Tag'+(w.gemeinsam_woche?', '+esc(w.gemeinsam_woche)+' pro Woche':'')+'. Ab '+gem.lagerAb+' wird es zum Trainingslager: Dann ist es ein '+gem.lager+'-Pack, für jeden einmal pro Woche.'+(w.gemeinsam_woche?' Das Trainingslager zählt nicht zu den '+esc(w.gemeinsam_woche)+' Packs.':'')+
           (w.gemeinsam_start_min?' Ein gemeinsames Foto zählt nur, wenn ihr zur selben Zeit gelaufen seid: Eure Läufe überschneiden sich, und zwischen den Starts liegen höchstens '+esc(w.gemeinsam_start_min)+' Minuten. Trag beim Screenshot deine Startzeit ein. Ohne Foto zählt es, wenn eure Aufzeichnungen dieselbe Strecke zeigen.':''))+
         karte('Foto-Aufgabe','Jede Woche ein Ort oder Motiv. Wer ein Foto hochlädt, bekommt ein '+esc(STUFE[w.aufgabe_stufe]||'')+'-Pack. Alle in der Runde sehen das Foto.'+(w.aufgabe_vor_stufe?' In der Woche vor dem Start gibt es dafür ein '+esc(STUFE[w.aufgabe_vor_stufe]||'')+'-Pack, ohne Schatz und ohne Spielerkarte.':''))+
         karte('Mannschaftsziel','Schafft ihr zusammen das Ziel der Runde, bekommt jeder ein '+esc(STUFE[w.ziel_stufe]||'')+'-Pack.'))+
-      teil('sonder','Alle Sonderkarten','<p class="p696sp-hinweis">Pro Lauf gilt eine Karte. Aktiviere sie vor dem Start, zurücknehmen geht nicht.</p><ul class="p696sp-regeln sonder">'+(w.sonderkarten||[]).map(([k,c])=>'<li><span class="p696sp-klein">'+prozent(c)+(ANGRIFF.has(k)?' · ANGRIFF':k==='schienbeinschoner'?' · SCHUTZ':'')+'</span><b>'+esc((SONDER[k]||[k])[0])+'</b><span>'+esc((SONDER[k]||[0,''])[1])+'</span></li>').join('')+'</ul>'+(EX?EX.regelTeil(w,karte):''))+
+      teil('sonder','Alle Sonderkarten','<p class="p696sp-hinweis">Pro Lauf gilt eine Karte. Aktiviere sie vor dem Start, zurücknehmen geht nicht.</p>'+kartenFrist(w)+'<ul class="p696sp-regeln sonder">'+(w.sonderkarten||[]).map(([k,c])=>'<li><span class="p696sp-klein">'+prozent(c)+(ANGRIFF.has(k)?' · ANGRIFF':k==='schienbeinschoner'?' · SCHUTZ':'')+'</span><b>'+esc((SONDER[k]||[k])[0])+'</b><span>'+esc((SONDER[k]||[0,''])[1])+'</span></li>').join('')+'</ul>'+(EX?EX.regelTeil(w,karte):''))+
       teil('fair','Fair Play und Nachweise','<p>Jede Einheit braucht einen Nachweis: die Aufzeichnung in der App, einen Screenshot deiner Lauf-App oder ein Foto. Alle in der Runde sehen die Nachweise, nie deine Route.</p>'+
         '<p>Wirkt ein Eintrag komisch, tippst du im Verlauf auf „Melden“. Nur die Spielleitung sieht, wer gemeldet hat. Sie prüft, bestätigt oder streicht mit Grund. Gestrichenes nimmt Packs und Gold zurück.</p>'+
         '<p>Bist du krank oder verletzt, meldest du dich in deinem Bereich krank. Dann pausieren Duell und Wochenziel. „Wieder fit“ gilt immer ab dem nächsten Tag.</p>'),
@@ -195,7 +198,8 @@
   // ===== 0.99.680: eigene Hülle nach dem UI-Konzept (docs/696-spielschicht/ui-konzept). Kein Kopf und keine Reiter der alten Laufchallenge. =====
   const berlinTag=t=>TAG_BERLIN.format(new Date(t));
   const tagPunkt=t=>{const x=berlinTag(t).split('-');return x[2]+'.'+x[1]+'.';};
-  const patchKeys=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung','rotekarte','abstauber','gold'];
+  // Reihenfolge im Bild. Das zehnte Feld ist frei: Die Rote Karte gibt es seit 543 nicht mehr.
+  const patchKeys=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung',null,'abstauber','gold'];
   function patchTon(key){
     if(key==='joker'||key==='videobeweis')return 'violett';
     if(key==='vorlage'||key==='elfmeter')return 'mint';

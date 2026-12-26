@@ -57,10 +57,9 @@
   }
   const doppelpassFeld=f=>{const w=f.get('doppelpass');if(w===null)return {};if(!w)throw new Error('Wähl den Mitläufer für deinen Doppelpass.');return {doppelpass:w};};
 
-  // ===== Angriffe: 09 Blutgrätsche, 18 Abwerbung, 19 Rote Karte, 20 Abstauber =====
+  // ===== Angriffe: 09 Blutgrätsche, 18 Abwerbung, 20 Abstauber =====
   const ANG={blutgraetsche:{frage:'Wen grätschst du?',text:'Du nimmst einem Spieler über dir bis zu 100 Gold ab. Alle sehen es im Verlauf.',knopf:n=>n+' grätschen',leer:'Grätschen'},
     abwerbung:{frage:'Bei wem wirbst du ab?',text:'Du holst dir eine Karte aus dem Squad auf deine Bank. Wer dort steht, siehst du nach dem Angriff.',knopf:n=>n+' angreifen',leer:'Angreifen'},
-    rotekarte:{frage:'Wem zeigst du Rot?',text:'Das Squad zahlt drei Tage nichts: kein Gold und keine Sonntags-Packs. Eigene Packs laufen weiter.',knopf:n=>n+' Rot zeigen',leer:'Rot zeigen'},
     abstauber:{frage:'Bei wem staubst du ab?',text:'Du bekommst dasselbe Gold wie dein Ziel aus dem nächsten Pack. Das Ziel verliert nichts, ein Schatz zählt nicht mit.',knopf:n=>'Bei '+n+' abstauben',leer:'Abstauben'}};
   const zielListe=(l,ich)=>l.length?'<div class="p696sp-wahl p696es-ziele">'+l.map(z=>{const zu=z.pausiert||z.geschuetzt_bis;
     return '<label class="'+(zu?'zu':'')+'"><input type="radio" name="ziel" value="'+e(z.id)+'"'+(zu?' disabled':'')+'><span><b class="p696es-pl">'+e(z.platz)+'</b><i class="p696sp-wahltext"><b>'+e(z.name)+'</b>'+
@@ -84,8 +83,6 @@
       '<p class="p696sp-mitte"><b>'+e(n)+'</b> hatte einen Schienbeinschoner.</p><p class="p696sp-hinweis p696sp-mitte">Beide Karten sind verbraucht. Es war kein Treffer, deshalb gibt es keine Schonfrist.</p>',zumVerlauf(sub,dlg));
     if(art==='blutgraetsche')return ergebnis(sub,stempel('Treffer')+paar({name:n,gold:r.ziel.gold,diff:-r.gold,art:'minus'},{name:'Du',gold:r.ich.gold,diff:r.gold,art:'plus'})+
       '<p class="p696sp-mitte">'+(r.ich.platz<r.ich.platz_vorher?'Du springst auf <b>Platz '+e(r.ich.platz)+'</b>.':'Du bleibst auf Platz '+e(r.ich.platz)+'.')+(r.naechster?' Bis Platz '+e(r.naechster.platz)+' fehlen dir <b>'+g(r.naechster.fehlt)+' Gold</b>.':'')+'</p>'+schutzTxt(n,r.schutz_bis),zumVerlauf(sub,dlg));
-    if(art==='rotekarte')return ergebnis(sub,'<div class="p696es-rot'+(H.ruhig()?'':' rein')+'" aria-hidden="true"></div><p class="p696es-wort">Platzverweis</p><div class="p696sp-karte"><span class="p696sp-klein">SQUAD VON '+e(n).toUpperCase()+'</span><br>zahlt bis <b>'+zeit(r.sperre_bis)+'</b> nichts.</div>'+
-      '<p class="p696sp-hinweis p696sp-mitte">Kein Squad-Gold und keine Sonntags-Packs in dieser Zeit. Eigene Packs gibt es weiter.</p>'+schutzTxt(n,r.schutz_bis),zumVerlauf(sub,dlg));
     if(art==='abstauber')return ergebnis(sub,H.MUENZE+'<p class="p696es-wort hell">Du lauerst.</p><p class="p696sp-mitte">Sobald <b>'+e(n)+'</b> das nächste Pack öffnet, bekommst du dasselbe Gold.</p>'+
       '<p class="p696sp-hinweis p696sp-mitte">Die Karte gilt für genau ein Pack. Alle sehen im Verlauf, dass du lauerst.</p>'+schutzTxt(n,r.schutz_bis),zumVerlauf(sub,dlg));
     kartenWahl(sub,dlg,d,{id:r.id,ziel:n,karten:r.karten,schutz_bis:r.schutz_bis},refresh,msg);
@@ -139,13 +136,12 @@
 
   // ===== 24 und 25: Angriff auf dich, dazu das Ergebnis eines Abstaubers =====
   function aufDich(a,sp){
-    const von=wer(a.von),ab=a.ergebnis==='abgewehrt',was={blutgraetsche:'wollte dich grätschen',abwerbung:'wollte dir eine Karte abwerben',rotekarte:'wollte dir Rot zeigen',abstauber:'wollte bei dir abstauben'}[a.art];
+    const von=wer(a.von),ab=a.ergebnis==='abgewehrt',was={blutgraetsche:'wollte dich grätschen',abwerbung:'wollte dir eine Karte abwerben',abstauber:'wollte bei dir abstauben'}[a.art];
     if(ab)return '<div class="p696es-schild" aria-hidden="true">'+H.itemPatch('schienbeinschoner')+'</div>'+stempel('Abgewehrt','blau')+'<p class="p696sp-mitte">'+e(von)+' '+was+'. Dein <b>Schienbeinschoner</b> hat gehalten.</p>'+
       '<div class="p696sp-karte p696es-zeile"><span>Dein Gold bleibt</span><b class="p696sp-heim">'+g(sp.gold)+'</b></div><p class="p696sp-hinweis p696sp-mitte">Der Schienbeinschoner ist verbraucht, die Angriffskarte auch. Es war kein Treffer, deshalb gibt es keine Schonfrist.</p>';
-    const kopf={blutgraetsche:'Gegrätscht',abwerbung:'Abgeworben',rotekarte:'Platzverweis',abstauber:'Abstauber'}[a.art];
+    const kopf={blutgraetsche:'Gegrätscht',abwerbung:'Abgeworben',abstauber:'Abstauber'}[a.art];
     const text={blutgraetsche:e(von)+' hat dir <b>'+g(a.gold)+' Gold</b> abgenommen. Du stehst jetzt auf Platz '+e(sp.platz)+'.',
       abwerbung:e(von)+' hat dir <b>'+e(a.spieler||'eine Karte')+'</b> aus dem Squad geholt. Du hast einen freien Platz.',
-      rotekarte:e(von)+' hat dir Rot gezeigt. Dein Squad zahlt bis <b>'+zeit(a.sperre_bis||a.am)+'</b> nichts. Deine eigenen Packs laufen weiter.',
       abstauber:e(von)+' staubt bei dir ab: dasselbe Gold wie aus deinem nächsten Pack. Du verlierst nichts.'}[a.art];
     const rev=a.von_ueber_mir&&sp.angriffe_an?(sp.hand||[]).find(x=>H.ANGRIFF.has(x.sonder)):null;
     return stempel(kopf)+(a.art==='blutgraetsche'&&a.von?paar({name:'Du',gold:sp.gold,diff:-a.gold,art:'minus'},{name:von,gold:a.von_gold,diff:a.gold,art:'plus'}):'')+'<p class="p696sp-mitte">'+text+'</p>'+
@@ -154,7 +150,7 @@
   }
   function meldungen(dlg,d,s,refresh){
     const sp=s.spiel;if(!sp?.teilnahme||!dlg.open||dlg.querySelector('dialog[open]')||P696Tracker.state?.()?.run)return;
-    const eins=(sp.angriffe||[]).find(a=>!gezeigt.has(a.id)),ab=eins?null:(sp.abgestaubt||[]).find(a=>!gezeigt.has(a.id));
+    const eins=(sp.angriffe||[]).find(a=>H.SONDER[a.art]&&!gezeigt.has(a.id)),ab=eins?null:(sp.abgestaubt||[]).find(a=>!gezeigt.has(a.id));
     const x=eins||ab;if(!x)return;
     gezeigt.add(x.id);
     const zumKarten=eins&&eins.ergebnis==='treffer';
@@ -173,12 +169,11 @@
     return (o?'<div class="p696sp-k p696sp-zeile p696sp-packkarte" data-abwerbung><div><p class="p696sp-lbl orange">Abwerbung bei '+e(o.ziel)+'</p><b>Such dir noch eine Karte aus</b></div><button type="button" class="p696sp-knopf" data-spiel="ex-abwerben">Wählen</button></div>':'')+
       (l.length?'<div class="p696sp-k p696sp-zeile" data-lauert>'+H.itemPatch('abstauber')+'<div><p class="p696sp-lbl">Abstauber läuft</p><b>'+e(und(l))+' · wartet auf das nächste Pack</b></div></div>':'');
   }
-  const squadHinweis=q=>q?.gesperrt_bis?'<div class="p696sp-k p696es-sperre" data-gesperrt><b>Rote Karte: Dein Squad zahlt gerade nichts.</b><span class="p696sp-leise">Ab '+zeit(q.gesperrt_bis)+' geht es weiter. Deine eigenen Packs laufen normal.</span></div>':'';
   function verlaufKarte(x,kopfz){
+    if(!H.SONDER[x.art])return '';  // Angriffsart, die es nicht mehr gibt (543)
     const von=e(wer(x.name)),ziel=x.ziel_ich?'dich':e(x.ziel),bei=x.ziel_ich?'dir':e(x.ziel),ab=x.ergebnis==='abgewehrt';
     const t=ab?von+' greift '+ziel+' mit '+e(H.SONDER[x.art][0])+' an. Der Schienbeinschoner hält.':
       x.art==='blutgraetsche'?von+' grätscht '+ziel+': '+g(x.gold)+' Gold wandern.':
-      x.art==='rotekarte'?von+' zeigt '+(x.ziel_ich?'dir':e(x.ziel))+' Rot. Das Squad zahlt bis '+zeit(x.sperre_bis)+' nichts.':
       x.art==='abwerbung'?(x.spieler?von+' holt '+e(x.spieler)+' aus '+(x.ziel_ich?'deinem Squad.':'dem Squad von '+e(x.ziel)+'.'):von+' wirbt bei '+bei+' ab.'):
       x.gestrichen?von+' hat bei '+bei+' abgestaubt. Das Pack wurde gestrichen, das Gold ist zurück.':x.erledigt?von+' staubt bei '+bei+' ab: '+g(x.gold)+' Gold.':von+' lauert bei '+bei+' auf das nächste Pack.';
     return '<li class="p696sp-k p696sp-ev p696es-ev'+(ab?' ab':'')+'">'+H.itemPatch(ab?'schienbeinschoner':x.art)+'<div>'+kopfz(ab?'Angriff abgewehrt':e(H.SONDER[x.art][0]),x)+'<p class="p696sp-evtext">'+t+'</p></div></li>';
@@ -190,7 +185,7 @@
     if(art==='ex-angriff')return angriff(dlg,d,s.spiel?.hand?.find(x=>x.id===b.dataset.id),refresh,msg);
     if(art==='ex-abwerben'){const o=s.spiel?.abwerbung_offen;if(!o)return;const sub=H.blatt(dlg,'Abwerbung','',null,'',refresh);kartenWahl(sub,dlg,d,o,refresh,msg);}
   }
-  return {werkzeug:h=>{H=h;},endstandHtml,doppelpassWahl,doppelpassFeld,startZeilen,squadHinweis,verlaufKarte,regelTeil,meldungen,tun};
+  return {werkzeug:h=>{H=h;},endstandHtml,doppelpassWahl,doppelpassFeld,startZeilen,verlaufKarte,regelTeil,meldungen,tun};
 })();
 
 /* 696 Spielschicht. Nur in Spielrunden (d.spiel, 465).
@@ -222,8 +217,8 @@ const P696Spiel = (() => {
     elfmeter:['Elfmeter','Gold oder Legende: Pack doppelt. Sonst keins.'],doppelpass:['Doppelpass','Dein nächster gemeinsamer Lauf zählt für dich und einen Mitläufer doppelt: ihr zieht dafür beide ein zweites Pack derselben Art.'],
     videobeweis:['Videobeweis','Du ziehst ein geöffnetes Pack einmal neu. Das neue Ergebnis gilt, auch wenn es schlechter ist. Kein Neuziehen beim Schatz, beim Startpack und beim Tagespack.'],vorlage:['Vorlage','Du verschenkst ein Bronze-Pack.'],schienbeinschoner:['Schienbeinschoner','Wehrt den nächsten Angriff auf dich ab. Wirkt von selbst.'],
     blutgraetsche:['Blutgrätsche','100 Gold von einem Spieler über dir.'],abwerbung:['Abwerbung','Du holst eine Karte aus einem fremden Squad.'],
-    rotekarte:['Rote Karte','Ein Squad zahlt drei Tage nichts.'],abstauber:['Abstauber','Du bekommst so viel Gold wie dein Ziel aus seinem nächsten Pack. Es behält sein Gold. Schatz und Tagespack zählen nicht.']};
-  const ANGRIFF=new Set(['blutgraetsche','abwerbung','rotekarte','abstauber']);
+    abstauber:['Abstauber','Du bekommst so viel Gold wie dein Ziel aus seinem nächsten Pack. Es behält sein Gold. Schatz und Tagespack zählen nicht.']};
+  const ANGRIFF=new Set(['blutgraetsche','abwerbung','abstauber']);
   const EX=typeof P696Endspiel!=='undefined'?P696Endspiel:null;  // Stufen 6 bis 8: endspiel.js
   const goldTxt=n=>Number(n||0).toLocaleString('de-DE');
   const prozent=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:2})+' %';
@@ -246,6 +241,13 @@ const P696Spiel = (() => {
   const heuteAb=sp=>sp?.pause?[]:(sp?.packs_offen||[]).filter(p=>laeuftHeute(p,sp));
   const ablaufBand=sp=>{const n=heuteAb(sp).length;return n?'<div class="p696sp-ablaufband" data-ablaufband><b>'+(n===1?'Ein Pack läuft heute ab':n+' Packs laufen heute ab')+'</b>'+
     '<button type="button" class="p696sp-gross-knopf" data-spiel="ablauf">Jetzt öffnen</button></div>':'';};
+  // Sonderkarten verfallen (543): Den letzten Tag nennt der Server (ablauf). Ohne ihn läuft die Karte nicht ab, zum Beispiel der Schienbeinschoner oder eine aktive Karte.
+  const kartenAblauf=(x,sp)=>{
+    if(!x?.ablauf||!sp?.heute||x.aktiviert)return '';
+    if(sp.pause)return '<span class="p696sp-ablauf" data-kartenablauf>Frist steht still, solange du pausierst</span>';
+    const n=Math.round((Date.parse(x.ablauf+'T12:00:00Z')-Date.parse(sp.heute+'T12:00:00Z'))/864e5);
+    return n<0?'':'<span class="p696sp-ablauf'+(n?'':' heute')+'" data-kartenablauf>Läuft '+(n>1?'in '+n+' Tagen':n?'morgen':'heute um 23:59')+' ab</span>';
+  };
   function packSvg(stufe,gross,quelle){
     const tier=Object.hasOwn(GARN,stufe)?stufe:'bronze',look=lookVon(quelle);
     return '<span role="img" aria-label="'+esc(look?look[1]:STUFE[tier]+'-Pack')+'" class="p696sp-pack p696sp-foil '+tier+(look?' '+look[0]:'')+(gross?' gross':'')+'"></span>';

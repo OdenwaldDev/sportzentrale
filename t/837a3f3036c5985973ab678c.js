@@ -864,7 +864,7 @@
           hub.insertAdjacentHTML('beforeend',lanes);
           const board=document.createElement('section');
           board.className='fr696-board';
-          board.innerHTML='<div>'+['Coins','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
+          board.innerHTML='<div>'+['Gold','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
           hub.querySelector('.fr696-winter').after(board);
           let rows=null,mode=0,personal=null;
           const draw=()=>{
@@ -882,7 +882,7 @@
             if(!rows){list.textContent=rows===null?'Bestenliste lädt …':'Bestenliste aktuell nicht verfügbar';return}
             const key=mode?'meter':'gold';
             const top=rows.filter(r=>Number.isFinite(+r[key])&&+r[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,3);
-            list.innerHTML=top.map((r,i)=>'<div><small>'+String(1+top.findIndex(v=>+v[key]===+r[key])).padStart(2,'0')+'</small><span>'+esc(r.name)+'</span><b>'+(mode?km(r.meter)+' km':Number(r.gold)+' Coins')+'</b></div>').join('')||'Noch keine Wertung';
+            list.innerHTML=top.map((r,i)=>'<div><small>'+String(1+top.findIndex(v=>+v[key]===+r[key])).padStart(2,'0')+'</small><span>'+esc(r.name)+'</span><b>'+(mode?km(r.meter)+' km':Number(r.gold).toLocaleString('de-DE')+' Gold')+'</b></div>').join('')||'Noch keine Wertung';
           };
           const tabs=[...board.querySelectorAll('button')],results=board.querySelector('section');
           board.setAttribute('aria-label','Bestenlisten');
