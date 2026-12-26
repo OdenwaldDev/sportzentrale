@@ -623,7 +623,7 @@ async function stListenPool(start,pfad){
     if(drop){ drop.tabIndex=0; drop.setAttribute('role','button'); drop.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); drop.querySelector('input').click(); } }; }
     box.querySelectorAll('[data-m],[data-mi]').forEach(b=>b.onclick=async()=>{
       const bild=b.dataset.m||b.dataset.mi;
-      await stMedienDetail(bild);
+      if(!await stMedienDetail(bild,null,box))return;
       const detail=document.querySelector('#modal .st-md'); if(!detail)return;
       const back=zurueck.cloneNode(false); back.textContent='Zurück zum Bildpool';
       detail.parentElement.querySelector('h2').before(back);

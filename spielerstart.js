@@ -188,11 +188,35 @@ catch(e){$('vfehler').textContent=e instanceof TypeError||e?.name==='TimeoutErro
 finally{knopf.disabled=false;knopf.textContent='Link per Mail schicken';}
 };
 }
+// Erst nach bestätigtem Listenstand darf die nächste Entscheidung starten.
+let entscheidungAktiv=false;
+async function listePruefen(ziel=null){
+ const liste=$('liste');
+ liste.inert=true;
+ const alt=$('leitung').querySelector('[data-liste-neu]');
+ if(alt)alt.remove();
+ try{
+  await verwaltung(ziel);
+  liste.inert=false;
+ }catch(e){
+  liste.inert=true;
+  const block=element('div','');
+  block.dataset.listeNeu='';
+  const info=element('p',e?.zugriff?'Bitte melde dich mit deinem Leitungskonto an.':'Die Liste ist nicht aktuell. Bitte prüfe die Verbindung.');
+  info.setAttribute('role','status');
+  const neu=element('button','Liste erneut laden');
+  neu.type='button';
+  neu.onclick=()=>{neu.disabled=true;void listePruefen(ziel);};
+  block.append(info,neu);$('fehler').after(block);neu.focus();
+ }
+}
 async function verwaltung(ziel=null){
 ansicht('leitung');
 $('liste').before($('fehler'));
-const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Error('Öffne diese Seite aus deinem angemeldeten Leitungskonto.');
-const liste=$('liste');liste.replaceChildren();
+const {data,error}=await sb.rpc('spielerstart_liste');if(error)throw Object.assign(Error(),{zugriff:['42501','PGRST301'].includes(error.code)});
+if(!Array.isArray(data?.anfragen))throw Error('Liste konnte nicht geladen werden.');
+$('leitung').querySelectorAll('[data-liste-neu]').forEach(b=>b.remove());
+const liste=$('liste');liste.replaceChildren();liste.inert=false;
 if($('fehler').textContent)$('fehler').scrollIntoView({block:'nearest'});
 const offen=data.anfragen.slice();
 const index=ziel?offen.findIndex(a=>a.id===ziel):-1;
@@ -237,13 +261,25 @@ function korrigieren(feld,text){
 function sperren(wert){
  for(const feld of karte.querySelectorAll('button,select,input'))feld.disabled=wert;
 }
+async function speichern(rpc,parameter,bestaetigung){
+ if(entscheidungAktiv||liste.inert||!karte.isConnected||ok.disabled)return;
+ entscheidungAktiv=true;liste.inert=true;sperren(true);
+ try{
+  const r=await sb.rpc(rpc,parameter);
+  if(r.error)throw r.error;
+  karte.remove();
+  fehler(bestaetigung);
+ }catch(e){
+  fehler(e?.code==='P0001'&&e.message?e.message:'Keine Bestätigung erhalten. Prüfe den aktuellen Stand in der Liste.');
+ }finally{
+  await listePruefen();
+  entscheidungAktiv=false;
+ }
+}
 async function entscheiden(annehmen){
 if(annehmen&&(!auswahl.value||(a.erneuern&&!/^\d{6}$/.test(code.value)))){korrigieren(auswahl.value?code:auswahl,a.erneuern?'Wähle den Kaderplatz und gib den sechsstelligen Code vom Spieler ein.':'Wähle den passenden Kaderplatz aus.');return;}
 if(!annehmen && nein.dataset.sicher!=='1'){nein.dataset.sicher='1';nein.textContent='Ablehnung bestätigen';return;}
-sperren(true);
-try{const r=await sb.rpc('spielerstart_pruefen',{p_id:a.id,p_spieler:auswahl.value,p_code:a.erneuern?code.value:null,p_annehmen:annehmen});
-if(r.error)throw Error(r.error.message);fehler(annehmen?'Spieler freigegeben.':'Anfrage abgelehnt.');await verwaltung();}
-catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{sperren(false);}
+await speichern('spielerstart_pruefen',{p_id:a.id,p_spieler:auswahl.value,p_code:a.erneuern?code.value:null,p_annehmen:annehmen},annehmen?'Spieler freigegeben.':'Anfrage abgelehnt.');
 }
 ok.onclick=()=>entscheiden(true);nein.onclick=()=>entscheiden(false);karte.append(auswahl,ok,document.createTextNode(' '),nein);
 // Neuzugang (368): steht noch nicht im Kader, kam meist über die Kabine. Legt den Spieler im Kader an und gibt ihn frei.
@@ -258,10 +294,7 @@ const nzKnopf=element('button','Als Neuzugang aufnehmen');if(!neuIst)nzKnopf.cla
 nzKnopf.onclick=async()=>{
 if(!mannschaft.value){korrigieren(mannschaft,'Bitte wähle zuerst die Mannschaft für '+a.name+'.');return;}
 if(nzKnopf.dataset.sicher!=='1'){nzKnopf.dataset.sicher='1';nzKnopf.textContent=a.name+' in die '+(mannschaft.value==='2'?'Zweite':'Erste')+' aufnehmen?';return;}
-sperren(true);
-try{const r=await sb.rpc('spielerstart_neuzugang',{p_id:a.id,p_team:mannschaft.value});if(r.error)throw Error(r.error.message);
-fehler(a.name+' ist als Neuzugang im Kader und freigeschaltet.');await verwaltung();}
-catch(e){fehler(e.message);try{await verwaltung();}catch{} }finally{sperren(false);}
+await speichern('spielerstart_neuzugang',{p_id:a.id,p_team:mannschaft.value},a.name+' ist als Neuzugang im Kader und freigeschaltet.');
 };
 mannschaft.onchange=()=>{delete nzKnopf.dataset.sicher;nzKnopf.textContent='Als Neuzugang aufnehmen';};
 nz.append(mannschaft,nzKnopf);karte.append(nz);
@@ -280,7 +313,7 @@ await zugangslinks();
 }
 try{
 const leitung=/^#leitung(?:\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}))?$/i.exec(location.hash);
-if(leitung){await verwaltung(leitung[1]?.toLowerCase());return;}
+if(leitung){await listePruefen(leitung[1]?.toLowerCase());return;}
 const zugang=new URLSearchParams(location.hash.slice(1)).get('z')||'';
 if(/^[0-9a-f]{64}$/.test(zugang)){zugangsseite(zugang,new URLSearchParams(location.hash.slice(1)).get('m')==='1');return;}
 if(location.hash==='#vergessen'){vergessenseite();return;}

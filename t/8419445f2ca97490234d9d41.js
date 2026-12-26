@@ -367,7 +367,7 @@ function stFolieNeu(art){ const html=ST.p.art==='deck'?stVorlageFolie(art,{nr:St
 
 /* ---------- Mediathek ---------- */
 async function stMedienLaden(neu){ if(ST.medien&&!neu)return ST.medien;
-  const {data,error}=await SVB.sb.from('studio_medien').select('pfad,name,tags,breite,hoehe').order('pfad'); ST.medien=error?[]:(data||[]);
+  const {data,error}=await SVB.sb.from('studio_medien').select('pfad,name,tags,breite,hoehe').order('pfad'); if(error||!Array.isArray(data))throw Error('Bildpool konnte nicht geladen werden.'); ST.medien=data;
   await stUrlsLaden(ST.medien.map(m=>m.pfad)); return ST.medien; }
 const ST_TAGS=[['person','Person'],['logo','Logo'],['foto','Foto'],['stadion','Stadion']];
 function stMedienHtml(L,auswahl){ const f=ST.mfilter||'';
@@ -890,30 +890,95 @@ stMedienHtml=function(L,auswahl){ const f=ST.mfilter||'', q=(ST.msuche||'').toLo
     <div class="st-mg">${M.map(m=>`<div class="st-mw"><button type="button" class="st-m" draggable="true" data-m="${stE(m.pfad)}" title="${stE(m.name||m.pfad)}"><img src="${stE(stUrl(m.pfad))}" alt="" loading="lazy"><span>${stE((m.name||m.pfad.slice(7)).replace(/\.\w+$/,''))}</span></button>${stKann()&&!auswahl?'':''}${stKann()?`<button type="button" class="st-mi" data-mi="${stE(m.pfad)}" title="Details, Kategorien, löschen">⋯</button>`:''}</div>`).join('')||'<p class="note">Keine Bilder in dieser Auswahl.</p>'}</div>`; };
 stMedienBinden=function(box,L,wahl,neu){ box.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{ ST.mfilter=b.dataset.mf; neu(); });
   const s=box.querySelector('[data-ms]'); if(s)s.oninput=()=>{ ST.msuche=s.value; const pos=s.selectionStart; neu().then?.(()=>{ const n=box.querySelector('[data-ms]'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } }); };
-  box.querySelectorAll('[data-m]').forEach(b=>{ b.onclick=()=>wahl?wahl(b.dataset.m):stMedienDetail(b.dataset.m,neu); b.ondragstart=e=>e.dataTransfer.setData('text/st-medium',b.dataset.m); });
-  box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); stMedienDetail(b.dataset.mi,neu); });
+  box.querySelectorAll('[data-m]').forEach(b=>{ b.onclick=()=>wahl?wahl(b.dataset.m):stMedienDetail(b.dataset.m,neu,b); b.ondragstart=e=>e.dataTransfer.setData('text/st-medium',b.dataset.m); });
+  box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); stMedienDetail(b.dataset.mi,neu,b); });
   const extra=()=>{ const f=ST.mfilter; return f&&f!=='eigene'?[f]:[]; };
   const up=box.querySelector('[data-mup]'); if(up)up.onchange=async()=>{ await stHochladen([...up.files],extra()); neu(); };
   const dr=box.querySelector('.st-drop'); if(dr){ dr.ondragover=e=>{ e.preventDefault(); dr.classList.add('over'); }; dr.ondragleave=()=>dr.classList.remove('over'); dr.ondrop=async e=>{ e.preventDefault(); dr.classList.remove('over'); await stHochladen([...e.dataTransfer.files].filter(f=>/^image\//.test(f.type)),extra()); neu(); }; } };
-stMedienPanel=async function(R){ R.innerHTML='<h4>Bildpool</h4><div class="empty">Lade …</div>';
-  const neu=async()=>{ const L2=await stMedienLaden(); R.innerHTML='<h4>Bildpool</h4><p class="note small">Auf ein Bild ziehen ersetzt es, auf freie Fläche ziehen fügt es ein. Rechtsklick auf ein Bild der Folie: „Gegen ähnliches Poolbild tauschen“.</p>'+stMedienHtml(L2,true); stMedienBinden(R,L2,p=>stBildEinfuegen(p),neu); }; return neu(); };
+async function stPoolDaten(box,neu,aktuell=()=>box.isConnected){
+  try{return await stMedienLaden();}
+  catch{
+    if(!aktuell())return null;
+    const b=document.createElement('button');
+    b.type='button';b.className='btn ghost';b.textContent='Erneut laden';
+    b.onclick=()=>{b.disabled=true;neu();};
+    box.replaceChildren('Bildpool konnte nicht geladen werden. ',b);
+    return null;
+  }
+}
+stMedienPanel=async function(R){
+  // Das Seitenpanel wird für Kommentare und Bausteine wiederverwendet.
+  const pool=document.createElement('div');
+  pool.innerHTML='<h4>Bildpool</h4><div class="empty">Lade …</div>';
+  R.replaceChildren(pool);
+  let folge=0;
+  const neu=async()=>{
+    const nr=++folge,aktuell=()=>nr===folge&&pool.isConnected&&!R.hidden&&R.dataset.art==='med';
+    if(!aktuell())return;
+    const L=await stPoolDaten(pool,neu,aktuell);
+    if(!L||!aktuell())return;
+    pool.innerHTML='<h4>Bildpool</h4><p class="note small">Auf ein Bild ziehen ersetzt es, auf freie Fläche ziehen fügt es ein. Rechtsklick auf ein Bild der Folie: „Gegen ähnliches Poolbild tauschen“.</p>'+stMedienHtml(L,true);
+    stMedienBinden(pool,L,p=>stBildEinfuegen(p),neu);
+  };
+  return neu();
+};
 stMediathek=async function(wahl,filter){ if(filter!==undefined)ST.mfilter=filter; const M=svModal(`<h2>Bildpool</h2><p class="note">${wahl?'Bild wählen.':'Vereinsbilder und CI-Bilder für alle Projekte. Über ⋯ Name und Kategorien ändern oder löschen.'}</p><div id="stMd"><div class="empty">Lade …</div></div>`); M.classList.add('st-modal','st-pool');
-  const box=M.querySelector('#stMd'); const neu=async()=>{ const L=await stMedienLaden(); box.innerHTML=stMedienHtml(L,!!wahl); stMedienBinden(box,L,wahl?p=>{ closeOverlay(); stUrlsLaden([p]).then(()=>wahl(p)); }:null,neu); }; return neu(); };
+  const box=M.querySelector('#stMd'); const neu=async()=>{ const L=await stPoolDaten(box,neu); if(!L||!box.isConnected)return; box.innerHTML=stMedienHtml(L,!!wahl); stMedienBinden(box,L,wahl?p=>{ closeOverlay(); stUrlsLaden([p]).then(()=>wahl(p)); }:null,neu); }; return neu(); };
 // Hochladen: Kategorie der aktuellen Auswahl und „Eigene Uploads“ mitgeben
 { const _h=stHochladen; stHochladen=async function(files,tags){ const out=await _h.call(this,files);
   if(out.length){ const extra=['eigene'].concat(tags||[]); for(const p of out){ const {data}=await SVB.sb.from('studio_medien').select('tags').eq('pfad',p).single(); const t=[...new Set(((data&&data.tags)||[]).concat(extra))]; await SVB.sb.from('studio_medien').update({tags:t}).eq('pfad',p); } ST.medien=null; }
   return out; }; }
-async function stMedienDetail(pfad,neu){ const L=await stMedienLaden(); const m=L.find(x=>x.pfad===pfad); if(!m)return;
-  const {count}=await SVB.sb.from('studio_folien').select('id',{count:'exact',head:true}).ilike('html','%'+pfad+'%');
+let stDetailFolge=0;
+async function stMedienDetail(pfad,neu,quelle){
+  const folge=++stDetailFolge;
+  const aktuell=()=>folge===stDetailFolge&&(!quelle||(quelle.isConnected&&!quelle.closest('[hidden]')&&(!quelle.closest('#overlay')||quelle.closest('#overlay').classList.contains('open'))));
+  let m,count;
+  try{
+    m=(await stMedienLaden()).find(x=>x.pfad===pfad);
+    if(!m||!aktuell())return;
+    const r=await SVB.sb.from('studio_folien').select('id',{count:'exact',head:true}).ilike('html','%'+pfad+'%');
+    if(r.error||!Number.isInteger(r.count))throw Error();
+    count=r.count;
+  }catch{if(aktuell())kToast('Bildverwendung konnte nicht geprüft werden. Bitte erneut versuchen.');return;}
+  if(!aktuell())return;
   const M=svModal(`<h2>Bild im Pool</h2><div class="st-md"><img src="${stE(stUrl(pfad))}" alt=""><div>
     <label class="st-tl">Name</label><input class="st-in" id="stMdN" value="${stE(m.name||'')}" ${stKann()?'':'readonly'}>
     <label class="st-tl">Kategorien</label><div class="st-mf">${ST_POOL.map(([k,t])=>`<button type="button" class="${(m.tags||[]).includes(k)?'on':''}" data-mt="${k}" ${stKann()?'':'disabled'}>${t}</button>`).join('')}</div>
     <p class="note small">${m.breite&&m.hoehe?m.breite+' × '+m.hoehe+' px · ':''}${count?`In ${count} Folie${count>1?'n':''} verwendet`:'Auf keiner Folie verwendet'}</p>
     ${stKann()?`<div class="btnrow"><button type="button" class="btn sm" id="stMdS">Speichern</button>${!count?`<button type="button" class="btn sm ghost st-rot" id="stMdX">Aus dem Pool löschen</button>`:''}</div>`:''}</div></div>`); M.classList.add('st-modal');
   const tags=new Set(m.tags||[]); M.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mt; if(tags.has(k))tags.delete(k); else tags.add(k); b.classList.toggle('on',tags.has(k)); });
-  const sp=M.querySelector('#stMdS'); if(sp)sp.onclick=async()=>{ const {error}=await SVB.sb.from('studio_medien').update({name:M.querySelector('#stMdN').value.trim().slice(0,120),tags:[...tags]}).eq('pfad',pfad); if(error)return kToast('⚠️ '+error.message); ST.medien=null; closeOverlay(); kToast('✓ Gespeichert'); };
-  const x=M.querySelector('#stMdX'); if(x)x.onclick=async()=>{ if(!x.classList.contains('sure')){ x.classList.add('sure'); x.textContent='Wirklich löschen?'; return; }
-    await SVB.sb.storage.from('studio').remove([pfad]); const {error}=await SVB.sb.from('studio_medien').delete().eq('pfad',pfad); if(error)return kToast('⚠️ '+error.message); ST.medien=null; closeOverlay(); kToast('Bild gelöscht'); }; }
+  const detail=M.querySelector('.st-md'),sp=detail.querySelector('#stMdS'),x=detail.querySelector('#stMdX');
+  const offen=()=>detail.isConnected&&detail.closest('#overlay')?.classList.contains('open');
+  async function schreiben(loeschen){
+    if(!offen()||!stKann()||sp.disabled)return;
+    const felder=detail.querySelectorAll('button,input');
+    felder.forEach(f=>f.disabled=true);
+    try{
+      if(loeschen){
+        const datei=await SVB.sb.storage.from('studio').remove([pfad]);
+        if(datei.error)throw datei.error;
+        const zeile=await SVB.sb.from('studio_medien').delete().eq('pfad',pfad);
+        if(zeile.error)throw zeile.error;
+      }else{
+        const name=detail.querySelector('#stMdN').value.trim().slice(0,120);
+        const r=await SVB.sb.from('studio_medien').update({name,tags:[...tags]}).eq('pfad',pfad);
+        if(r.error)throw r.error;
+      }
+      ST.medien=null;
+      if(offen()){closeOverlay();kToast(loeschen?'Bild gelöscht':'Gespeichert');}
+    }catch{
+      if(!offen())return;
+      felder.forEach(f=>f.disabled=false);
+      kToast(loeschen?'Bild konnte nicht gelöscht werden. Bitte erneut versuchen.':'Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.');
+    }
+  }
+  if(sp)sp.onclick=()=>schreiben(false);
+  if(x)x.onclick=()=>{
+    if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Wirklich löschen?';return;}
+    return schreiben(true);
+  };
+  return true;
+}
 
 /* ---------- Exportieren und teilen ---------- */
 const ST_EXP=[
