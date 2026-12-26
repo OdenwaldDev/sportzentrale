@@ -883,16 +883,22 @@ function hzBereiche(home,hello,plan){
   const fitinnWeg=()=>home.querySelectorAll(':scope > :is(.hz-studio,.hz-kurs)').forEach(x=>x.remove());
   const fr=home.querySelector(':scope > .fr696');
   if(fr&&(fr.dataset.uid!==SVU?.id||junior||plan.k==='jugendkind'||SVU?.jugend_spieler||view?.on||home.dataset.bereich!=='gesundheit'))fr.remove();
+  const removeTabs=()=>{
+    const tabs=hello.querySelector('.hz-bereiche');
+    tabs?.querySelector('.hz-form')?.clearDay?.();
+    tabs?.remove();
+    hello.querySelector('.hz-portrait')?.remove();
+  };
   const fitness=['p696entry','fiHome'].filter(id=>hzDa(home.querySelector(':scope > #'+id)));
   if(plan.k==='jugendkind'||(typeof jkIstKind==='function'&&jkIstKind())){
-    fitinnWeg();hello.querySelector('.hz-bereiche')?.remove();hello.querySelector('.hz-portrait')?.remove();
+    fitinnWeg();removeTabs();
     HZ.bereichUid=null;delete home.dataset.bereich;home.classList.remove('hz-player');return;
   }
   const minimal=plan.k==='spielermin';
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
-    fitinnWeg();row?.remove();hello.querySelector('.hz-portrait')?.remove();
+    fitinnWeg();removeTabs();
     // Bei der Kaderplanung steht Orga schon vor der ersten Antwort fest.
     // Die zweite Registerkarte braucht weiterhin eine bestätigte Zuordnung.
     if(uid&&!junior&&!window.__svbcOut&&plan.k==='planer'){
@@ -902,23 +908,26 @@ function hzBereiche(home,hello,plan){
     return;
   }
   const player=(linked||minimal||plan.k==='spieler'||!!view?.on||!!(view&&svDarf('finanzen')===true))&&!(typeof min153Kind==='function'&&min153Kind());
+  const chosen=HZ.bereichUid===uid&&HZ.fbPreview===!!view?.on?row?.chosenTab:null;
   if(HZ.bereichUid!==uid||HZ.player!==player||HZ.fbPreview!==!!view?.on){
     const keepTab=HZ.bereichUid===uid&&row&&home.dataset.bereich==='gesundheit';
     HZ.fbPreview=!!view?.on;
-    fitinnWeg();row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
-    HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player&&(plan.k!=='planer'||keepTab)?'gesundheit':'orga';
+    fitinnWeg();removeTabs();row=null;
+    HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player&&chosen?chosen:player&&(plan.k!=='planer'||keepTab)?'gesundheit':'orga';
   }
   home.classList.toggle('hz-player',player);
   if(!home.dataset.bereich)home.dataset.bereich='orga';
   if(!row){
     fitinnWeg();
-    row=document.createElement('div');row.className='hz-bereiche';
+    row=document.createElement('div');row.className='hz-bereiche';row.chosenTab=player?chosen:null;
     row.innerHTML='<div class="hz-switch" role="group" aria-label="Meine Startseite">'+
       '<button type="button" data-bereich="orga">Orga</button>'+
       '<button type="button" data-bereich="gesundheit">Gesundheit</button></div>'+
       '<div class="hz-fit"><button type="button">Fit-Inn öffnen →</button><span>Aktuell gibt es hier keine weiteren Angebote.</span></div>';
     row.querySelector('.hz-fit button').onclick=()=>{if(typeof svMinimal==='function'&&svMinimal())goTab('fitinn');};
     row.querySelectorAll('[data-bereich]').forEach(btn=>btn.onclick=()=>{
+      if(!row.isConnected||!hello.contains(row)||uid!==SVU?.id||uid!==HZ.bereichUid||window.__svbcOut)return;
+      row.chosenTab=btn.dataset.bereich;
       if(home.dataset.bereich===btn.dataset.bereich)return;
       if(btn.dataset.bereich==='orga'&&row.hzSync){row.hzSync.open=false;row.hzSync.querySelector('.hz-week')?.clearWeek()}
       home.dataset.bereich=btn.dataset.bereich;
