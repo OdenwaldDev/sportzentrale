@@ -407,8 +407,8 @@ async function fwStart(dayChoice,kabine=false){
   const footer=h.querySelector('.fw-unten');
   const check=h.querySelector('.fw-check');
   if(check){
-    const overview=document.createElement('details');overview.className='fw-optionen';
-    const title=document.createElement('summary');title.textContent='Trainingsplan · '+d.plan.paare.length+(d.plan.paare.length===1?' Paar · ':' Paare · ')+F.length+' Sätze';
+    const overview=document.createElement('details');overview.className='fw-optionen fw-planbook';
+    const title=document.createElement('summary');title.textContent='Trainingsplan · '+d.plan.paare.flat().length+(d.plan.paare.flat().length===1?' Übung · ':' Übungen · ')+F.length+' Sätze';
     const desc=planList.previousElementSibling;
     const heading=h.querySelector('h2');
     const resume=h.querySelector('.fw-wieder');
@@ -420,6 +420,13 @@ async function fwStart(dayChoice,kabine=false){
      }
      h.querySelector('.fw-auge').textContent='Fit-Inn · Heute';
     }
+    const meter=document.createElement('progress');
+    meter.max=Math.max(1,F.length);meter.value=Math.min(getan,F.length);
+    meter.setAttribute('aria-label','Gespeicherte Sätze');
+    title.append(meter);
+    Array.from(planList.children).forEach((row,index)=>{
+      row.dataset.station=(row.children.length>1?'Paar ':'Einzelübung ')+String(index+1).padStart(2,'0');
+    });
     overview.append(title,desc,planList);
     const units=d.plan.paare.flat();
     overview.addEventListener('toggle',()=>{
@@ -993,7 +1000,7 @@ function fwLast(host,valid,minutes=null,effort=null,sessionId=null,kind=null,sta
 }
 function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const run=sport==='Laufband',box=document.createElement('dialog');
- box.className='fw-zeitart';box.setAttribute('aria-labelledby','fwSportTitel');
+ box.className='fw-zeitart';box.dataset.studio=run?'cardio':'kurs';box.setAttribute('aria-labelledby','fwSportTitel');
  box.innerHTML=`<small>Fit-Inn</small><h2 id="fwSportTitel"></h2><strong role="timer" aria-label="Trainingszeit">00:00</strong>
  <p data-info>Nur die Zeit zwischen Start und Pause zählt. Lass diese Ansicht geöffnet.</p>
  <section data-club hidden>
