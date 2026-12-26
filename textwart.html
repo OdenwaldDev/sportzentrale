@@ -505,7 +505,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.797'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.798'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -1032,7 +1032,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
         B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.797'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.798'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
   function rufen(body) {
@@ -1149,7 +1149,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
       laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
     };
     if (window.jspdf) return los();
-    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.797'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.798'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
   }
   function neu() { B.an = null; B.e = null; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
 

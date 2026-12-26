@@ -415,7 +415,7 @@ async function fwStart(dayChoice,kabine=false){
     if(!getan&&!d.einheit?.fertig&&d.plan.aktiv!==false){
      heading.textContent=d.plan.titel;
      if(kabine){
-      heading.style.cssText='background:linear-gradient(90deg,#101615e6,transparent),url(partner/fitinn-kabine.webp) center 63% / cover;border-radius:20px;min-height:130px;padding:20px;display:flex;align-items:center;color:white';
+      heading.classList.add('fw-plan-title');
       h.querySelector('.fw-auge').hidden=true;
      }
      h.querySelector('.fw-auge').textContent='Fit-Inn · Heute';
@@ -456,11 +456,20 @@ async function fwStart(dayChoice,kabine=false){
     }
     const first=F[i];
     if(first&&!d.einheit?.fertig&&!h.querySelector('.fw-wieder')){
-      const next=document.createElement('p');next.className='fw-origin';next.dataset.fwNext='';next.hidden=['rest','stop'].includes(FW.modus);
+      const next=document.createElement('div');next.className='fw-origin';next.dataset.fwNext='';next.hidden=['rest','stop'].includes(FW.modus);
       const name=document.createElement('strong');
       name.textContent=first.u.titel;
-      next.append('Zum Einstieg · Satz '+first.satz+' von '+d.plan.saetze,name);
-      footer.prepend(next);
+      next.append('Satz '+first.satz+' von '+d.plan.saetze,name);
+      check.before(next);
+    }
+    const lead=h.querySelector('[data-fw-next]');
+    if(first&&lead&&!d.einheit?.fertig&&d.plan.aktiv!==false){
+      const art=document.createElement('button');
+      art.type='button';art.className='fw-lead-art';
+      art.setAttribute('aria-label','Bild vergrößern für '+first.u.titel);
+      art.setAttribute('aria-haspopup','dialog');
+      lead.prepend(art);
+      fwFigurStart(art,first.u.k,true);
     }
   }
   if(!FW.demo&&check?.isConnected&&FW.wahl?.art==='coach'&&!getan&&i>=0&&d.plan.aktiv!==false)fwKurzprofil(h,check);
@@ -544,7 +553,7 @@ function fwSportwahl(h,d,kabine){
  <button type="button"><img src="fitness/studio.webp" alt="">Krafttraining<small>${fwE(d.plan.titel)} · ${d.plan.paare.flat().length} Übungen</small><span>Zum Plan →</span></button>
  <button type="button"><img src="partner/fitinn-cardio.webp" alt="">Cardio<small>Laufband · Zeit und Strecke</small><span>Zum Laufband →</span></button>
  <button type="button"><img src="partner/fitinn-rolle.webp" alt="">Athletikkurs mit&nbsp;Niklas<small>10 bis 15 Minuten aufwärmen</small><span>Zum Kurs →</span></button>
- ${d.plan.id==='probe'?'':'<button type="button"><img src="partner/fitinn-eigen.webp" alt="">Individuell<small>Deine eigenen Trainingspläne</small><span>Meine Pläne →</span></button>'}`;
+ ${d.plan.id==='probe'?'':'<button type="button"><img src="partner/fitinn-eigen.webp" alt="">Individuell<small>Sprint · Zweikampf · Schussstärke und eigene Pläne</small><span>Meine Pläne →</span></button>'}`;
  const back=document.createElement('button');back.type='button';back.className='fw-back';back.textContent='‹ Trainingsart';
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
@@ -2036,7 +2045,7 @@ function fwSatz(){
     ${fwHilfe(u.k)}
     <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
     <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
-      <small id="fwMessinfo">Optional. Die Dauer wird mit dem Satz gespeichert. Der Puls bleibt auf diesem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
+      <small id="fwMessinfo">Zeit optional · Puls bleibt auf dem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
     ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${(E.locker||E.planGrenze)&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
     <div class="fw-ein">
       <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><input id="fwW" aria-label="Wiederholungen" autocomplete="off" inputmode="numeric" enterkeyhint="done" value="${wdh}"><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
@@ -2044,6 +2053,8 @@ function fwSatz(){
     </div>
     <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
     <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwOk">Satz geschafft</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
+  const cue=h.querySelector('.fw-tipp'),guide=h.querySelector('.fw-guide summary');
+  if(cue&&guide)guide.after(cue);
   fwBinden(h); fwFigurStart(h.querySelector('.fw-fig'), u.k);
   fwVerlaufEinrichten(h,d,u);
   if(u.k==='burpee_box'){

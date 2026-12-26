@@ -2225,7 +2225,7 @@ function fwCheck(h){
   }
   if(week===2&&FW.modus==='plan')msg.textContent='Letzte Woche war wenig Zeit. Such dir heute ein passendes Zeitfenster. Du musst nichts nachholen.';
   if(week===0&&FW.modus==='plan')msg.textContent='Dein letzter Wochenrhythmus hat gepasst. Behalte ihn bei, wenn du dich heute gut fühlst.';
-  if(calendar?.planOffen&&FW.modus==='plan')msg.textContent='Prüfe vor dem Start die Teamtermine. Bis dahin gibt es keine Vorschläge für mehr Wiederholungen.';
+  if(calendar?.planOffen&&FW.modus==='plan')msg.textContent='Bis zum Kalenderabgleich bleiben die Wiederholungen unverändert.';
 
 }
 const fwPulsGeht = () => !!(fwGurtPlugin()||navigator.bluetooth?.requestDevice);
