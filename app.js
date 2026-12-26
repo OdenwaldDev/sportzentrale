@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.813', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.814', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},
   {id:'0.99.813',v:'0.99.813',datum:'2026-12-26',titel:'Health',kurz:'Aktuelle Werte im Wochenblick',punkte:[{t:'Mit dem Pfeil neben Puls und SpO₂ aktualisierst du auch die drei Ringe. Ist das Fünf-Minuten-Intervall aktiv, läuft der Abruf in der geöffneten Ansicht für heute weiter.'}]},
   {id:'0.99.812',v:'0.99.812',datum:'2026-12-26',titel:'Health',kurz:'Zwischen den Ringen wechseln',punkte:[{t:'Tippe in deiner Auswertung auf einen anderen Ring. Die passende Wochenansicht erscheint direkt, auch wenn heute ein Messwert fehlt.'}]},
   {id:'0.99.811',v:'0.99.811',datum:'2026-12-26',titel:'696 Run Club',kurz:'Challenge oder Free Run',punkte:[{r:'team',t:'Wähle direkt deinen Lauf. Während der Challenge findest du in der Tabelle neben Gold auch die Kilometerwertung.'},{r:'team',t:'Beendete Free Runs kannst du über das Banner auswerten.'}]},
@@ -43295,7 +43296,7 @@ function hzTagesform(home,uid){
   summary.prepend(samples);
   getSamples();
  }
- function weekNav(comparisons,when){
+ function weekNav(comparisons,when,refreshed){
   const nav=document.createElement('div'),today=new Date(when);
   nav.className='hz-date';nav.setAttribute('role','group');nav.setAttribute('aria-label','7 Tage bis heute');nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
   const [back,next]=nav.querySelectorAll('button');
@@ -43595,6 +43596,7 @@ function hzTagesform(home,uid){
     }
     phaseDay=null;focus.querySelector('.hz-sleep-chart')?.remove();
     show(6);
+    refreshed(updates,content);
     if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
     sheet.scrollTop=scroll;
    }catch(error){
@@ -43852,7 +43854,7 @@ function hzTagesform(home,uid){
   personal();
   const when=new Date(),cut=new Date(when);
   cut.setHours(when.getHours()<12?12:24,0,0,0);
-  const end=Math.min(+cut,+when+900000);
+  let end=Math.min(+cut,+when+900000);
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const expire=cancel;
   const waiting=setTimeout(()=>{
@@ -43864,7 +43866,7 @@ function hzTagesform(home,uid){
    summary.append('Keine Antwort vom Gerät. ',retry);
   },30000);
   cancel=()=>{clearTimeout(waiting);expire()};
-  const stamp=summary.firstElementChild;
+  let stamp=summary.firstElementChild;
   const archiveDays=Array.from({length:6},(_,i)=>{
    const d=new Date(when);d.setDate(d.getDate()+i-6);
    return {tag:d.toLocaleDateString('sv-SE')};
@@ -43985,7 +43987,37 @@ function hzLeereWocheBestaetigt(missing){
   if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Berlin'){
    archive.sync(archiveDays.filter(d=>Object.keys(d).length>1),valid);
   }
-  const viewDay=weekNav(comparisons,when);
+  // Nur vollständig geprüfte neue Abrufe erneuern das Zeitfenster.
+  // Sensor-Ticks, Offlinefehler und bloße Interaktion verlängern es nie.
+  const viewDay=weekNav(comparisons,when,(updates,content)=>{
+   const now=new Date();
+   if(!valid()||+now>=end||+now<+when||now.getTimezoneOffset()!==when.getTimezoneOffset()){
+    if(valid())reset();
+    return;
+   }
+   const gaps=updates.filter(item=>!Number.isFinite(item.days[6])).map(({key,issue,days})=>[
+    measures[key][0],issue==='permission'?-4:issue==='period'?-3:issue==='offline'?-2:
+     days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1),key
+   ]);
+   const complete=updates.length===keys.length&&updates.some(item=>!item.issue)&&
+    updates.every(item=>!item.issue||item.issue==='permission');
+   if(complete){
+    cancel();
+    end=Math.min(+cut,+now+900000);
+    stamp.remove();
+    cancel=fwMessfenster(summary,'sleep',reset,valid,end);
+    stamp=summary.lastElementChild;
+   }
+   const previous=content.querySelector('.hz-sync-help');
+   const expanded=previous?.open;
+   previous?.remove();
+   if(gaps.length){
+    syncHelp(gaps,valid,end,when,true,viewDay);
+    const help=summary.lastElementChild;
+    help.open=!!expanded;
+    content.append(help);
+   }
+  });
   if(requestMetric&&valid())summary.querySelector('.hz-rund[data-measure="'+requestMetric+'"]')?.click();
   if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
   stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';

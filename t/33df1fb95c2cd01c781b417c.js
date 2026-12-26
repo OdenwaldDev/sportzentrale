@@ -121,7 +121,7 @@
   personal();
   const when=new Date(),cut=new Date(when);
   cut.setHours(when.getHours()<12?12:24,0,0,0);
-  const end=Math.min(+cut,+when+900000);
+  let end=Math.min(+cut,+when+900000);
   cancel=fwMessfenster(summary,'sleep',reset,valid,end);
   const expire=cancel;
   const waiting=setTimeout(()=>{
@@ -133,7 +133,7 @@
    summary.append('Keine Antwort vom Gerät. ',retry);
   },30000);
   cancel=()=>{clearTimeout(waiting);expire()};
-  const stamp=summary.firstElementChild;
+  let stamp=summary.firstElementChild;
   const archiveDays=Array.from({length:6},(_,i)=>{
    const d=new Date(when);d.setDate(d.getDate()+i-6);
    return {tag:d.toLocaleDateString('sv-SE')};
@@ -254,7 +254,37 @@ function hzLeereWocheBestaetigt(missing){
   if(Intl.DateTimeFormat().resolvedOptions().timeZone==='Europe/Berlin'){
    archive.sync(archiveDays.filter(d=>Object.keys(d).length>1),valid);
   }
-  const viewDay=weekNav(comparisons,when);
+  // Nur vollständig geprüfte neue Abrufe erneuern das Zeitfenster.
+  // Sensor-Ticks, Offlinefehler und bloße Interaktion verlängern es nie.
+  const viewDay=weekNav(comparisons,when,(updates,content)=>{
+   const now=new Date();
+   if(!valid()||+now>=end||+now<+when||now.getTimezoneOffset()!==when.getTimezoneOffset()){
+    if(valid())reset();
+    return;
+   }
+   const gaps=updates.filter(item=>!Number.isFinite(item.days[6])).map(({key,issue,days})=>[
+    measures[key][0],issue==='permission'?-4:issue==='period'?-3:issue==='offline'?-2:
+     days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1),key
+   ]);
+   const complete=updates.length===keys.length&&updates.some(item=>!item.issue)&&
+    updates.every(item=>!item.issue||item.issue==='permission');
+   if(complete){
+    cancel();
+    end=Math.min(+cut,+now+900000);
+    stamp.remove();
+    cancel=fwMessfenster(summary,'sleep',reset,valid,end);
+    stamp=summary.lastElementChild;
+   }
+   const previous=content.querySelector('.hz-sync-help');
+   const expanded=previous?.open;
+   previous?.remove();
+   if(gaps.length){
+    syncHelp(gaps,valid,end,when,true,viewDay);
+    const help=summary.lastElementChild;
+    help.open=!!expanded;
+    content.append(help);
+   }
+  });
   if(requestMetric&&valid())summary.querySelector('.hz-rund[data-measure="'+requestMetric+'"]')?.click();
   if(missing.length)syncHelp(missing,valid,end,when,true,viewDay);
   stamp.textContent='Abgerufen um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
@@ -865,241 +895,3 @@ function hzRing(label,value,unit,fraction,color,details){
   calc.textContent=details?.calc||'Verbinde deinen Tracker, um deine Werte zu sehen.';
   meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];
   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
-  dismiss.onclick=()=>{dial.click();dial.focus({preventScroll:true})};
-  panel.append(source,title);
-  if(details?.phases)panel.append(hzSleepChart(details.phases));
-  const context=details?.context?.();
-  if(context)panel.append(context);
-  const history=details?.history;
-  if(history?.some(day=>Number.isFinite(day.value))){
-   const graph=document.createElement('ol');
-   const detail=document.createElement('output');
-   detail.className='hz-ringtag';detail.setAttribute('aria-live','polite');
-   graph.className='hz-ringverlauf';graph.setAttribute('aria-label','Messwerte bis zum ausgewählten Tag');
-   const peak=Math.max(1,...history.map(day=>Number.isFinite(day.value)?day.value:0));
-   for(const day of history){
-    const column=document.createElement('li'),bar=document.createElement('i'),dayLabel=document.createElement('span');
-    column.setAttribute('aria-label',day.date+' · '+day.reading);
-    dayLabel.textContent=day.weekday;
-    if(Number.isFinite(day.value))bar.style.setProperty('--wert',Math.max(0,day.value)/peak);
-    else column.className='hz-luecke';
-    const choose=document.createElement('button');
-    choose.type='button';choose.setAttribute('aria-label',day.date+' · '+day.reading);
-    choose.setAttribute('aria-pressed','false');
-    choose.onclick=()=>{
-     graph.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choose)));
-     detail.textContent='Vergleich · '+day.date+' · '+day.reading;
-     if(details?.phases||day.phases||panel.querySelector('.hz-sleep-chart')){
-      panel.querySelector('.hz-sleep-chart')?.remove();
-      const phases=day===history.at(-1)?details.phases:day.phases?.();
-      if(phases){
-       const chart=hzSleepChart(phases);
-       if(day===history.at(-1))title.after(chart);else detail.after(chart);
-      }else if(Number.isFinite(day.value))detail.textContent+=' · Keine Phasendaten';
-     }
-    };
-    choose.append(bar,dayLabel);column.append(choose);graph.append(column);
-   }
-   panel.append(graph,detail);
-   const observed=history.map(day=>day.value).filter(Number.isFinite);
-   if(observed.length>=2&&details.formatStat){
-    const stats=document.createElement('dl');
-    stats.className='hz-ring-stats';
-    for(const [name,n] of [['Schnitt',observed.reduce((a,b)=>a+b,0)/observed.length],['Min.',Math.min(...observed)],['Max.',Math.max(...observed)]]){
-     const item=document.createElement('div'),term=document.createElement('dt'),result=document.createElement('dd');
-     term.textContent=name;result.textContent=details.formatStat(n);item.append(term,result);stats.append(item);
-    }
-    panel.append(stats);
-   }
-  }
-  panel.append(calc,meaning,dismiss);
-  let start;
-  const tabs=Array.from(group.querySelectorAll('.hz-rund')),pos=tabs.indexOf(dial);
-  const hints=hzRing.hints??=new WeakMap(),account=typeof SVU!=='undefined'&&SVU||document;
-  const hint=document.createElement('small');
-  hint.textContent=pos===tabs.length-1?'Nach rechts wischen →':'← Nach links wischen';
-  hint.className='hz-wischhilfe';
-  // Nur die Bedienhilfe merken, ohne Messwerte oder Zeitstempel.
-  const key=account.id?'sv-ring-hint-v1:'+account.id:null;
-  const remember=count=>{
-   hints.set(account,count);
-   if(key)try{localStorage.setItem(key,String(count))}catch{}
-  };
-  if(tabs.length>1){
-   let count=hints.get(account)||0;
-   if(key)try{
-    const saved=localStorage.getItem(key);
-    if(saved==='1'||saved==='2')count=Math.max(count,Number(saved));
-   }catch{}
-   if(count<2){panel.append(hint);remember(count+1);setTimeout(()=>{hint.style.visibility='hidden'},3200)}
-  }
-  const move=(step,touch)=>{
-   const next=tabs[pos+step];
-   if(!next||!panel.isConnected)return;
-   if(touch)remember(2);
-   next.click();
-   const target=group.querySelector('.hz-ringinfo');
-   if(target&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
-    target.animate?.([{opacity:.55,transform:'translateX('+step*24+'px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
-  };
-  panel.addEventListener('touchstart',e=>{
-   start=!e.target.closest?.('[data-hz-scrub]')&&e.touches.length===1&&e.touches[0].clientX>22&&e.touches[0].clientX<innerWidth-22?e.touches[0]:null;
-  },{passive:true});
-  panel.addEventListener('touchcancel',()=>{start=null});
-  panel.addEventListener('touchend',e=>{
-   const from=start;start=null;
-   if(!from||e.touches.length||!e.changedTouches.length)return;
-   const to=e.changedTouches[0],dx=to.clientX-from.clientX,dy=to.clientY-from.clientY;
-   if(to.identifier!==from.identifier||Math.abs(dx)<48||Math.abs(dx)<1.6*Math.abs(dy))return;
-   if(e.cancelable)e.preventDefault();
-   e.stopPropagation();
-   move(dx<0?1:-1,true);
-  },{passive:false});
-  panel.onkeydown=e=>{
-   if(e.key==='Escape'){e.stopPropagation();dismiss.click()}
-   if(e.defaultPrevented||e.target.closest?.('[data-hz-scrub]'))return;
-   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();move(e.key==='ArrowRight'?1:-1,false)}
-  };
-  panel.tabIndex=-1;panel.setAttribute('aria-label',label+' · '+reading);
-  dial.setAttribute('aria-expanded','true');group.append(panel);panel.focus({preventScroll:true});
-  panel.scrollIntoView({block:'nearest'});
- };
- return dial;
-}
-function hzWerteBeispiel(){
- const card=document.createElement('section');
- card.className='hz-muster';
- card.innerHTML='<aside></aside><div class="hz-ringe"></div>';
- for(const [label,color] of [['Schlaf','#a4baff'],['Erholung','#a1edb4'],['Belastung','#54caff']]){
-  card.lastElementChild.append(hzRing(label,'·','fehlt',null,color));
- }
- const connect=document.createElement('button');
- connect.type='button';connect.textContent='Jetzt freischalten';connect.dataset.activate='';connect.className='hz-connect';
- card.querySelector('aside').append(connect);
- const info=document.createElement('small');info.hidden=true;
- const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
- connect.setAttribute('aria-expanded','false');
- info.textContent=mobile?'Du nutzt die Webversion. Auch vom Startbildschirm aus kann sie keine Gesundheitsdaten lesen. Öffne die installierte SVBSC-App mit Gerätezugriff und wähle Gesundheit.':'Die Webversion hat keinen Zugriff auf Apple Health oder Health Connect. Dafür brauchst du die installierte SVBSC-App mit Gerätezugriff.';
- connect.onclick=()=>{info.hidden=!info.hidden;connect.setAttribute('aria-expanded',String(!info.hidden))};
- card.append(info);
- return card;
-}
-function hzSchlafzeit(now,clock,minutes,buffer){
- if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)||!Number.isInteger(minutes)||minutes<60||minutes>900||
-    !Number.isInteger(buffer)||buffer<0||buffer>120)return null;
- const [h,m]=clock.split(':').map(Number);
- const next=h*60+m<=now.getHours()*60+now.getMinutes()?1:0;
- const wake=new Date(now.getFullYear(),now.getMonth(),now.getDate()+next,h,m);
- if(wake.getHours()!==h||wake.getMinutes()!==m)return {gap:true};
- const second=new Date(+wake+3600000);
- if(second.getHours()===h&&second.getMinutes()===m)return {ambiguous:true};
- const bed=new Date(+wake-(minutes+buffer)*60000);
- return {bed,wake,remaining:Math.ceil((bed-now)/60000),shift:bed.getTimezoneOffset()!==wake.getTimezoneOffset()};
-}
-function hzPlanPruefen(p){
- return p&&typeof p.wake==='string'&&Number.isInteger(p.goal)&&p.goal>=300&&p.goal<=720&&p.goal%15===0&&
-  hzSchlafzeit(new Date(),p.wake,p.goal,p.buffer);
-}
-function hzSchlafplan(sleep,changed,archiveMinutes){
- const section=document.createElement('details');
- section.className='hz-sleep-plan';
- section.innerHTML='<summary>Schlaf planen</summary><div>'+
-  '<label>Aufstehen<input type="time" value="07:00" required></label>'+
-  '<label>Schlafziel<select></select></label>'+
-  '<label>Zeit zum Einschlafen<input type="number" inputmode="numeric" min="0" max="120" value="15" required aria-label="Einschlafzeit in Minuten"><small>Minuten</small></label>'+
-  '<output aria-live="polite"></output><small>Der Plan stellt keinen Wecker.</small></div>';
- const [wake,goal,buffer]=section.querySelectorAll('input,select'),out=section.querySelector('output');
- for(let n=300;n<=720;n+=15)goal.add(new Option(Math.floor(n/60)+' h '+(n%60? n%60+' min':''),String(n),n===480,n===480));
- const nativeDays=sleep&&!sleep.mixed&&!sleep.issue?sleep.days.slice(0,6).filter(n=>Number.isFinite(n)&&n>0).map(n=>Math.round(n*60)):[];
- const comparison=document.createElement('small');
- comparison.className='hz-sleep-target';
-
- const time=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
- function refreshComparison(){
-  const days=archiveMinutes?archiveMinutes().filter(n=>Number.isFinite(n)&&n>0):nativeDays;
-  if(!days.length){comparison.textContent='';comparison.remove();return}
-  const count=days.filter(minutes=>minutes>=Number(goal.value)).length;
-  const text='Letzte 6 Nächte · Ziel an '+count+' von '+days.length+' Tagen mit Messung erreicht.';
-  if(comparison.textContent!==text)comparison.textContent=text;
-  if(!comparison.parentElement)out.after(comparison);
- }
- section.refreshComparison=refreshComparison;
- refreshComparison();
- function update(){
-  refreshComparison();
-  const now=new Date(),plan=hzSchlafzeit(now,wake.value,Number(goal.value),buffer.valueAsNumber);
-  if(!plan){out.textContent='Wähle eine Uhrzeit und 0 bis 120 Minuten zum Einschlafen.';return}
-  if(plan.gap||plan.ambiguous){out.textContent=plan.gap?'Diese Uhrzeit entfällt bei der Zeitumstellung. Wähle eine andere Zeit.':'Diese Uhrzeit gibt es bei der Zeitumstellung zweimal. Wähle eine eindeutige Zeit.';return}
-  const {bed,remaining,shift,wake:alarm}=plan;
-  const day=bed.toDateString()===now.toDateString()?'Heute':bed<now?'Gestern':'Morgen';
-  const rest=remaining<0?'Deine geplante Bettzeit ist schon vorbei.':remaining===0?'Jetzt ist deine geplante Bettzeit.':
-   'Noch '+(remaining>=60?Math.floor(remaining/60)+' h ':'')+(remaining%60?remaining%60+' min':'')+' bis dahin.';
-  out.innerHTML='<span></span><strong></strong><small></small>';
-  out.firstChild.textContent=day+' ins Bett';
-  out.children[1].textContent=time(bed);
-  out.lastChild.textContent=rest.replace('  ',' ')+' Aufstehen am '+alarm.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})+' um '+time(alarm)+' Uhr.'+(shift?' Die Zeitumstellung ist berücksichtigt.':'');
- }
- const owner=SVU?.id,key='sv-sleep-plan-v1:'+owner;
- const allowed=()=>owner&&owner===SVU?.id&&owner===HZ.bereichUid&&!SVU.jugend_spieler&&!window.__svbcOut;
- const actions=document.createElement('div');
- actions.className='hz-plan-actions';
- actions.innerHTML='<button type="button">Auf diesem Gerät merken</button><button type="button" hidden>Gespeicherten Plan löschen</button><small role="status"></small>';
- const [save,remove,status]=actions.children;
- if(allowed()){
-  section.querySelector('div').append(actions);
-  try{
-   const stored=localStorage.getItem(key);
-   remove.hidden=stored===null;
-   const p=JSON.parse(stored);
-   if(hzPlanPruefen(p)){
-    wake.value=p.wake;goal.value=String(p.goal);buffer.value=String(p.buffer);
-    save.textContent='Plan aktualisieren';
-   }
-  }catch{}
- }
- save.onclick=()=>{
-  if(!allowed()||!section.isConnected)return;
-  const p={wake:wake.value,goal:Number(goal.value),buffer:buffer.valueAsNumber};
-  const valid=hzPlanPruefen(p);
-  if(!valid||valid.gap||valid.ambiguous){update();return}
-  try{
-   localStorage.setItem(key,JSON.stringify(p));
-   save.textContent='Plan aktualisieren';remove.hidden=false;status.textContent='Auf diesem Gerät gespeichert.';
-  }catch{status.textContent='Speichern ist auf diesem Gerät gerade nicht möglich.';return}
-  changed?.();
- };
- remove.onclick=()=>{
-  if(!allowed()||!section.isConnected)return;
-  try{
-   localStorage.removeItem(key);remove.hidden=true;save.textContent='Auf diesem Gerät merken';
-   status.textContent='Gespeicherter Plan gelöscht.';save.focus();
-  }catch{status.textContent='Löschen ist gerade nicht möglich.';return}
-  changed?.();
- };
- let timer;
- section.oninput=()=>{status.textContent='';update()};
- section.ontoggle=()=>{
-  clearInterval(timer);
-  if(!section.open)return;
-  update();
-  timer=setInterval(()=>{if(!section.isConnected||!section.open){clearInterval(timer);return}update()},60000);
- };
- return section;
-}
-// Health Canada, Dietary Reference Intakes, EER at 18 and 19+, kcal/day including usual activity.
-function hzEnergiebedarf(cm,kg,age,formula,activity){
- if(!Number.isInteger(age)||age<18||age>110||!Number.isFinite(cm)||!Number.isFinite(kg)||
-    cm<100||cm>250||kg<30||kg>300||!Number.isInteger(activity)||activity<0||activity>3||
-    !['m','w'].includes(formula))return null;
- // Health Canada uses a separate 14 to <19 equation with a 20 kcal growth term.
- if(age===18){
-  const at18={
-   m:[[-447.51,13.01,13.15],[19.12,8.62,20.28],[-388.19,12.66,20.46],[-671.75,15.38,23.25]],
-   w:[[55.59,8.43,17.07],[-297.54,12.77,14.73],[-189.55,11.74,18.34],[-709.59,18.22,14.25]]
-  };
-  const [base,h,w]=at18[formula][activity];
-  return Math.round((base+(formula==='m'?3.68:-22.25)*age+h*cm+w*kg+20)/50)*50;
- }
- const equations={
-  m:[[753.07,10.83,6.50,14.10],[581.47,10.83,8.30,14.94],[1004.82,10.83,6.52,15.91],[-517.88,10.83,15.61,19.11]],
-  w:[[584.90,7.01,5.72,11.71],[575.77,7.01,6.60,12.14],[710.25,7.01,6.54,12.34],[511.83,7.01,9.07,12.56]]

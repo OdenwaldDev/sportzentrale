@@ -621,7 +621,7 @@
   summary.prepend(samples);
   getSamples();
  }
- function weekNav(comparisons,when){
+ function weekNav(comparisons,when,refreshed){
   const nav=document.createElement('div'),today=new Date(when);
   nav.className='hz-date';nav.setAttribute('role','group');nav.setAttribute('aria-label','7 Tage bis heute');nav.innerHTML='<button type="button" aria-label="Voriger Tag">‹</button><strong></strong><button type="button" aria-label="Nächster Tag">›</button>';
   const [back,next]=nav.querySelectorAll('button');
@@ -921,6 +921,7 @@
     }
     phaseDay=null;focus.querySelector('.hz-sleep-chart')?.remove();
     show(6);
+    refreshed(updates,content);
     if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
     sheet.scrollTop=scroll;
    }catch(error){

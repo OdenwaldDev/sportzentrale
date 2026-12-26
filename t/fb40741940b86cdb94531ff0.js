@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},
   {id:'0.99.813',v:'0.99.813',datum:'2026-12-26',titel:'Health',kurz:'Aktuelle Werte im Wochenblick',punkte:[{t:'Mit dem Pfeil neben Puls und SpO₂ aktualisierst du auch die drei Ringe. Ist das Fünf-Minuten-Intervall aktiv, läuft der Abruf in der geöffneten Ansicht für heute weiter.'}]},
   {id:'0.99.812',v:'0.99.812',datum:'2026-12-26',titel:'Health',kurz:'Zwischen den Ringen wechseln',punkte:[{t:'Tippe in deiner Auswertung auf einen anderen Ring. Die passende Wochenansicht erscheint direkt, auch wenn heute ein Messwert fehlt.'}]},
   {id:'0.99.811',v:'0.99.811',datum:'2026-12-26',titel:'696 Run Club',kurz:'Challenge oder Free Run',punkte:[{r:'team',t:'Wähle direkt deinen Lauf. Während der Challenge findest du in der Tabelle neben Gold auch die Kilometerwertung.'},{r:'team',t:'Beendete Free Runs kannst du über das Banner auswerten.'}]},
