@@ -1477,6 +1477,7 @@ function hzTagesform(home,uid){
  function trainingLink(page){
   const head=page.querySelector('.hz-help-head');
   head.querySelector('.hz-to-fit')?.remove();
+  if(document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;
   const target=()=>uid===SVU?.id&&uid===HZ.bereichUid&&!window.__svbcOut&&!document.hidden&&
     home.dataset.bereich==='gesundheit'&&typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.ok&&FI.d.darf&&
     FI.d.teilnahme?.status==='aktiv'&&FI.p?.darf===true&&FI.p.plan?.aktiv!==false&&FI.p.plan?.titel&&

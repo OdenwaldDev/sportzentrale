@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.818',v:'0.99.818',datum:'2026-12-26',titel:'Free Run',kurz:'Health vor dem Lauf',punkte:[{t:'Unter „Tracker verbinden“ kannst du Health schon vor der ersten Wochenmessung öffnen. Zurück bringt dich direkt zum Free Run.'}]},
   {id:'0.99.817',v:'0.99.817',datum:'2026-12-26',titel:'Heute',kurz:'Deine Werte und Termine',punkte:[{t:'Die Health-Ringe laden beim automatischen Abruf gemeinsam. Beim Fortsetzen von Athletik und Laufband kannst du den Pulssensor wieder verbinden.'},{t:'Die Startseite zählt einzelne Aufgaben und zeigt den näheren Termin zuerst.'}]},
   {id:'0.99.815',v:'0.99.815',datum:'2026-12-26',titel:'Health',kurz:'Was fehlt im Ring?',punkte:[{t:'Die Ringe zeigen dir, ob Leserechte fehlen oder der Abruf noch offen ist. Antwortet ein Sensor nicht, siehst du trotzdem die übrigen Tageswerte.'}]},
   {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},

@@ -890,7 +890,7 @@
     try{return periodic.checked&&localStorage.getItem('sv-periodic:'+uid)==='1'}catch{return false}
    };
    const valid=()=>!expired&&ticket===revision&&sheet.isConnected&&sheet.open&&index===6&&active()&&
-    !HZ.nativePaused&&allowed()&&!document.querySelector('dialog[open]:not(.hz-help-page),#overlay.open')&&
+    !HZ.nativePaused&&allowed()&&!document.querySelector('dialog[open]:not(.hz-help-page):not(.fr696-view[data-health-origin]),#overlay.open')&&
     !rings.querySelector('.hz-ringinfo')&&(manual||!sheet.querySelector('details[open]'));
    if(refreshing||!valid())return;
    refreshing=true;

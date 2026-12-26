@@ -1,6 +1,6 @@
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+
-        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+(document.querySelector('.hz-help-open')?action('health','Health öffnen'):'')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
+        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
         (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
@@ -96,7 +96,16 @@
           };
           job.timer=setInterval(beat,30000);beat();await job.pending;
         }
-        if(cmd==='health'){modal.close();document.querySelector('.hz-help-open')?.click();return}
+        if(cmd==='health'){
+          if(!valid()||junior)return;
+          modal.dataset.healthOrigin='1';
+          healthEntry()?.click();
+          const page=document.querySelector('dialog.hz-help-page[open]');
+          const reset=()=>{delete modal.dataset.healthOrigin};
+          if(page)page.addEventListener('close',reset,{once:true});
+          else{reset();say('Health ist gerade nicht verfügbar. Du kannst ohne Uhr starten.')}
+          return;
+        }
         if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
         if(cmd==='switchRun'){
           if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;

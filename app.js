@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.817', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.818', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20196,6 +20196,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.818',v:'0.99.818',datum:'2026-12-26',titel:'Free Run',kurz:'Health vor dem Lauf',punkte:[{t:'Unter „Tracker verbinden“ kannst du Health schon vor der ersten Wochenmessung öffnen. Zurück bringt dich direkt zum Free Run.'}]},
   {id:'0.99.817',v:'0.99.817',datum:'2026-12-26',titel:'Heute',kurz:'Deine Werte und Termine',punkte:[{t:'Die Health-Ringe laden beim automatischen Abruf gemeinsam. Beim Fortsetzen von Athletik und Laufband kannst du den Pulssensor wieder verbinden.'},{t:'Die Startseite zählt einzelne Aufgaben und zeigt den näheren Termin zuerst.'}]},
   {id:'0.99.815',v:'0.99.815',datum:'2026-12-26',titel:'Health',kurz:'Was fehlt im Ring?',punkte:[{t:'Die Ringe zeigen dir, ob Leserechte fehlen oder der Abruf noch offen ist. Antwortet ein Sensor nicht, siehst du trotzdem die übrigen Tageswerte.'}]},
   {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},
@@ -42447,6 +42448,7 @@ function hzTagesform(home,uid){
  function trainingLink(page){
   const head=page.querySelector('.hz-help-head');
   head.querySelector('.hz-to-fit')?.remove();
+  if(document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;
   const target=()=>uid===SVU?.id&&uid===HZ.bereichUid&&!window.__svbcOut&&!document.hidden&&
     home.dataset.bereich==='gesundheit'&&typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.ok&&FI.d.darf&&
     FI.d.teilnahme?.status==='aktiv'&&FI.p?.darf===true&&FI.p.plan?.aktiv!==false&&FI.p.plan?.titel&&
@@ -43571,7 +43573,7 @@ function hzTagesform(home,uid){
     try{return periodic.checked&&localStorage.getItem('sv-periodic:'+uid)==='1'}catch{return false}
    };
    const valid=()=>!expired&&ticket===revision&&sheet.isConnected&&sheet.open&&index===6&&active()&&
-    !HZ.nativePaused&&allowed()&&!document.querySelector('dialog[open]:not(.hz-help-page),#overlay.open')&&
+    !HZ.nativePaused&&allowed()&&!document.querySelector('dialog[open]:not(.hz-help-page):not(.fr696-view[data-health-origin]),#overlay.open')&&
     !rings.querySelector('.hz-ringinfo')&&(manual||!sheet.querySelector('details[open]'));
    if(refreshing||!valid())return;
    refreshing=true;
@@ -82688,6 +82690,10 @@ const P696 = (() => {
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
     const modal=document.createElement('dialog'),key='sv696/free/v1/'+uid;
     const valid=()=>uid===me()&&!!isKid()===junior&&modal.open;
+    const healthEntry=()=>{
+      const home=document.querySelector('#panel-home[data-bereich="gesundheit"]');
+      return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
+    };
     let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatCount=0,beatSum=0,phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
@@ -82774,7 +82780,7 @@ const P696 = (() => {
       const recent=history.slice(0,100),max=Math.max(1,...recent.map(x=>x.m));
       area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+
-        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+(document.querySelector('.hz-help-open')?action('health','Health öffnen'):'')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
+        (!junior?'<details class="fr-gear"><summary>Tracker verbinden</summary><p>Für Live-Puls am Handy die Herzfrequenzübertragung am Tracker aktivieren, etwa bei kompatiblen Garmin-Uhren. Nach dem Start „Sensor auswählen“ antippen.</p><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
         (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b><div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
@@ -82870,7 +82876,16 @@ const P696 = (() => {
           };
           job.timer=setInterval(beat,30000);beat();await job.pending;
         }
-        if(cmd==='health'){modal.close();document.querySelector('.hz-help-open')?.click();return}
+        if(cmd==='health'){
+          if(!valid()||junior)return;
+          modal.dataset.healthOrigin='1';
+          healthEntry()?.click();
+          const page=document.querySelector('dialog.hz-help-page[open]');
+          const reset=()=>{delete modal.dataset.healthOrigin};
+          if(page)page.addEventListener('close',reset,{once:true});
+          else{reset();say('Health ist gerade nicht verfügbar. Du kannst ohne Uhr starten.')}
+          return;
+        }
         if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
         if(cmd==='switchRun'){
           if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;

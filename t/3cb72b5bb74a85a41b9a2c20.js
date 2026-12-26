@@ -1139,6 +1139,10 @@
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
     const modal=document.createElement('dialog'),key='sv696/free/v1/'+uid;
     const valid=()=>uid===me()&&!!isKid()===junior&&modal.open;
+    const healthEntry=()=>{
+      const home=document.querySelector('#panel-home[data-bereich="gesundheit"]');
+      return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
+    };
     let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatCount=0,beatSum=0,phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
