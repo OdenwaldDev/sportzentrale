@@ -1,4 +1,4 @@
-      area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'GPS misst Strecke, Zeit und Tempo. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
+      area.innerHTML='<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'Zur Sicherheit kannst du parallel mit Uhr oder Lauf-App aufzeichnen. Die Route bleibt bis zum Speichern oder Verwerfen auf diesem Gerät.')+'</p>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(!junior?'<div data-heart></div>':'')+
         (!junior?'<details class="fr-gear"><summary>Health synchronisieren</summary><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
         (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
@@ -24,12 +24,25 @@
       const done=junior?!!ended:r.phase==='paused',s=junior?Math.floor(((ended||Date.now())-started)/1000):T.dauer(r),m=junior?0:r.preview||0;
       const next=done?'done':'running';
       if(phase!==next){
-        phase=next;if(done)stopPulse();
-        area.innerHTML='<div data-metrics></div>'+(done?
-          (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
+        clearFreeMap();phase=next;if(done)stopPulse();
+        area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
+          pulseReview(r)+(junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
           choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'<p>Beide Angaben sind freiwillig.</p>'+action('save','Lauf speichern',true)+action('drop','Verwerfen'):
-          '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-share></div>':''));
+          '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-screen></div><div data-share></div>':''));
         if(!done)attachPulse(r);
+      }
+      const map=area.querySelector('[data-free-map]');
+      if(map&&r?.free){
+        const points=r.data.punkte,last=points.at(-1);
+        const key=points.length+'-'+last?.[0];
+        if(last&&map.dataset.key!==key){
+          map.dataset.key=key;
+          const segmente=laufSegmente(r,points),punkt=segmente.at(-1)?.at(-1);
+          if(punkt){
+            map.hidden=false;
+            void karteZeigen(map,{segmente,punkt,ganz:done});
+          }
+        }
       }
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
@@ -42,7 +55,14 @@
       if(!done){
         const gps=area.querySelector('[data-gps]');
         const status=gps.querySelector('p'),message=junior?'Stoppuhr läuft':signal||(!active?'GPS pausiert':'GPS aktiv');
-        if(status.textContent!==message)status.textContent=message;
+        const accuracy=r?.data?.punkte?.at(-1)?.[3];
+        const info=!junior&&active&&!signal&&accuracy>0?'GPS ± '+Math.round(accuracy)+' m':message;
+        if(status.textContent!==info)status.textContent=info;
+        const screen=area.querySelector('[data-screen]');
+        if(screen&&screen.dataset.wake!==String(T.state().wach)){
+          screen.dataset.wake=String(T.state().wach);
+          screen.innerHTML=wachZeile();
+        }
         const resume=gps.querySelector('button');
         if(!junior&&!active){
           if(!resume)gps.insertAdjacentHTML('beforeend',action('resume','GPS fortsetzen'));
@@ -132,7 +152,7 @@
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
           say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?'Ø Puls '+Math.round(beatArea/beatMs)+' bpm · '+clock(Math.floor(beatMs/1000))+' min mit Puls. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
         }
-        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatMs=beatArea=0;lastBeat=null;if(valid()){
+        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
         }}
       }catch(err){say(err.message||'Bitte erneut versuchen.')}

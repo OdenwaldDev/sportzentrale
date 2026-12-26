@@ -1183,6 +1183,20 @@
       modal.addEventListener('close',()=>clearInterval(teamTimer),{once:true});
     }
     let pulseRun=null;
+    // Nur im offenen Dialog, ohne Zeitstempel oder Bezug zur Route.
+    const pulseTimes=new Float64Array(260);
+    function pulseReview(run){
+      if(junior||beatMs<5000)return '';
+      const scale=laufSkala.get(run),max=Number(scale?.value);
+      const zones=new Map();
+      if(scale?.owner===uid&&Number.isInteger(max)&&max>=100&&max<=240) pulseTimes.forEach((ms,bpm)=>{
+        if(!ms)return;
+        const label=bpm>max?'Über HFmax':laufZone(bpm,max).split(' · ')[0];
+        if(label)zones.set(label,(zones.get(label)||0)+ms);
+      });
+      const rows=Array.from(zones,([label,ms])=>'<div><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'"></meter><time>'+clock(Math.round(ms/1000))+'</time></div>').join('');
+      return '<section class="fr-pulse-review"><strong>Ø Puls '+Math.round(beatArea/beatMs)+' bpm</strong><p>'+clock(Math.floor(beatMs/1000))+' min mit Puls'+(rows?' · HFmax '+max+' bpm':'')+'</p>'+rows+'</section>';
+    }
     const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};
     function attachPulse(run=null){
       if(junior||typeof fwGurtPlugin!=='function'||typeof hzDirektPuls!=='function')return;
@@ -1200,6 +1214,7 @@
           // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
           if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
             beatArea+=dt*(lastBeat.n+n)/2;beatMs+=dt;
+            pulseTimes[Math.round((lastBeat.n+n)/2)]+=dt;
           }
           lastBeat={at,n,run:pulseRun};
         },()=>{lastBeat=null});
@@ -1210,7 +1225,10 @@
       pulse.bindPulseRun(run);
       slot.append(pulse);
     }
-    modal.addEventListener('close',()=>{clearInterval(timer);stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
+    function clearFreeMap(){
+      area.querySelector('[data-free-map]')?.__laufkarte?.map.remove();
+    }
+    modal.addEventListener('close',()=>{clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(1000*s/m):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let personal=null,revision=0;

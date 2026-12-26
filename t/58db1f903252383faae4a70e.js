@@ -1104,11 +1104,10 @@ const P696 = (() => {
       '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Aktiv · Läufe vergleichen':T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
-  const PARALLEL='sv696/parallel';
   function startBlatt(){
-    const uid=me(),key='sv696/ansage/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
+    const uid=me(),key='sv696/ansage/'+uid,parallelKey='sv696/parallel/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
     const iphone=istIphone()&&!messApp(),display=iphone?'':displayHinweis();  // Am iPhone steht der Satz im Warnkasten
-    let parallel=false;try{parallel=localStorage.getItem(PARALLEL)==='1';}catch(e){}
+    let parallel=false;try{parallel=localStorage.getItem(parallelKey)==='1';}catch(e){}
     const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
       (display?'<div class="p696sp-plausi warn"><b aria-hidden="true">!</b><span>'+esc(display)+'</span></div>':'')+
       schalter('ansage','Kilometer ansagen','Mit Stimme und Vibration',ansage)+
@@ -1120,16 +1119,23 @@ const P696 = (() => {
       sub.querySelector('[role=status]').textContent='Standort wird gesucht …';
       const challenge=d,seq=openGeneration,aktuell=()=>dlg.open&&seq===openGeneration&&me()===uid&&d?.id===challenge.id&&d.mitglied_seit===challenge.mitglied_seit;
       if(!activePeriod(d))throw new Error('Die Runde ist gerade nicht offen.');
-      if(!messApp())await T.position();
-      if(!aktuell()||!sub.open)return;
-      lastReceipt=null;notice='';
-      await T.start(offline?{...challenge,spiel:true}:challenge,{hear,vibrate:hear,zeigen:!!f.zeigen,grenze:laufWerte().tempo_pruefen});
+      const options=sub.querySelectorAll('input[type=checkbox]');
+      options.forEach(input=>input.disabled=true);
+      try{
+        if(!messApp())await T.position();
+        if(!aktuell()||!sub.open)return;
+        if(!activePeriod(d))throw new Error('Die Runde ist gerade nicht offen.');
+        lastReceipt=null;notice='';
+        await T.start(offline?{...challenge,spiel:true}:challenge,{hear,vibrate:hear,zeigen:!!f.zeigen,grenze:laufWerte().tempo_pruefen});
+      }finally{
+        options.forEach(input=>input.disabled=false);
+      }
     },'Loslaufen');
-    // Der Warnkasten steht über allem, auch über der Überschrift. Loslaufen geht erst mit Haken, gemerkt je Gerät.
+    // Der Warnkasten steht über allem, auch über der Überschrift. Loslaufen geht erst mit Haken, gemerkt je Konto auf diesem Gerät.
     sub.querySelector('form').insertAdjacentHTML('afterbegin','<div class="p696sp-warnung" role="note"><b>Wichtig: Nimm parallel mit Uhr oder App auf.</b><span>Die Aufzeichnung ist noch im Test.</span>'+
       (iphone?'<span data-iphone>Bildschirm beim Laufen nicht sperren, sonst fehlen Kilometer. Oder mit Uhr oder Lauf-App aufnehmen und den Screenshot eintragen.</span>':'')+'</div>');
     const haken=sub.querySelector('[name=parallel]'),los=sub.querySelector('button.primary'),stellen=()=>{los.disabled=!haken.checked;};
-    haken.addEventListener('change',()=>{stellen();try{localStorage.setItem(PARALLEL,haken.checked?'1':'0');}catch(e){}});stellen();
+    haken.addEventListener('change',()=>{stellen();try{localStorage.setItem(parallelKey,haken.checked?'1':'0');}catch(e){}});stellen();
     sub.ohneNeuladen=true;sub.addEventListener('close',()=>{render();live();},{once:true});
   }
   // Karte nach dem Speichern. „Zählt als Einheit“ nur, wenn der Server die Einheit gezählt hat.
@@ -1349,6 +1355,17 @@ const P696 = (() => {
       const h=dlg?.querySelector('[data-hier]');if(h)void karteZeigen(h,{punkt:hierLetzt.p});
     }catch(_){}
   }
+  function laufSegmente(run,points){
+      const segments=[];
+      let prev=null,line;
+      for(const p of points){
+        if(p[3]>45){prev=null;continue;}
+        const st=run.spiel&&prev?E.schritt(prev,p,run.grenze||4.8):null;
+        if(!prev||(st?!st.zaehlt&&(st.luecke||st.m/st.dt>7):!E.segment(prev,p))){line=[];segments.push(line);}
+        line.push([p[1],p[2]]);prev=p;
+      }
+      return segments;
+  }
   function live(){if(!dlg?.open||tab!=='lauf')return;const {run,signal}=T.state();if(!run)return;
     const set=(id,txt)=>{const el=dlg.querySelector(id);if(el)el.textContent=txt;};
     // Aktiv-XP gibt es nur außerhalb der Spielrunden
@@ -1359,14 +1376,7 @@ const P696 = (() => {
     set('#p696live',clock(run.moving||0)+' in Bewegung · '+(run.instant?clock(run.instant)+' min/km aktuell':'Warte auf Tempo')+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':''));
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
     if(host&&host.dataset.count!==String(points.length)){
-      const segments=[];
-      let prev=null,line;
-      for(const p of points){
-        if(p[3]>45){prev=null;continue;}
-        const st=run.spiel&&prev?E.schritt(prev,p,run.grenze||4.8):null;
-        if(!prev||(st?!st.zaehlt&&(st.luecke||st.m/st.dt>7):!E.segment(prev,p))){line=[];segments.push(line);}
-        line.push([p[1],p[2]]);prev=p;
-      }
+      const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
       if(spielRunde()){const letzt=points.length?[points.at(-1)[1],points.at(-1)[2]]:hierLetzt?.p||null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
       else host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
