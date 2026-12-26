@@ -520,6 +520,7 @@ const P696 = (() => {
     stopLesefeed();
     const previousRun=dlg.querySelector('[data-run-presence]'),oldPulse=dlg.querySelector('.p696-herz');
     if(d.jugendschutz){
+      oldPulse?.stop?.();
       dlg.innerHTML='<header><button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></header><div class="p696-body"><p>Die Laufchallenge ist für Erwachsene. Deinen eigenen Lauf kannst du im Jugendbereich festhalten.</p></div>';
       return;
     }
@@ -1099,7 +1100,7 @@ const P696 = (() => {
       '<section class="p696-setup p696sp-bereit" aria-label="Lauf starten"><div id="p696vorher" class="p696sp-vorher" aria-label="Was dieser Lauf bringt">'+spVorher()+'</div>'+
         (gps?action('start','Loslaufen',true):'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>')+
         '<p data-gps-access hidden role="status">Für die Laufstrecke in den Einstellungen unter Standort „Genau“ und „Beim Verwenden der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>'+
-      '</section><div data-karte-fehlt hidden></div>'+
+      '</section><div data-karte-fehlt hidden></div>'+(gps?'<div data-laufpuls></div>':'')+
       '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Aktiv · Läufe vergleichen':T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
@@ -1200,19 +1201,25 @@ const P696 = (() => {
   const laufSkala=new WeakMap();
   function laufSensor(alt){
     const slot=dlg.querySelector('[data-laufpuls]'),run=T.state().run;
-    if(!slot||!run||!T.state().active||!run.spiel||d.jugendschutz||!d.darf||!d.teilnahme||viewOwner!==me()){
-      alt?.stop?.();return;
-    }
-    if(alt?.passt?.()){slot.append(alt);return;}
+    const owner=me(),parent=dlg,challenge=d.id;
+    const allowed=()=>parent===dlg&&parent.open&&tab==='lauf'&&owner&&owner===me()&&owner===viewOwner&&
+      challenge===d.id&&!d.jugendschutz&&!(typeof jkIstKind==='function'&&jkIstKind())&&!window.__SVBC_USER?.jugend_spieler&&d.darf&&d.teilnahme;
+    const eligible=r=>r?r.owner===owner&&r.c===challenge&&r.spiel&&!r.free&&r.phase==='recording':activePeriod(d);
+    if(!slot||!allowed()||!eligible(run)){alt?.stop?.();return}
+    if(alt?.passt?.()){alt.takeRun(run);slot.append(alt);return}
     alt?.stop?.();
     const ble=typeof fwGurtPlugin==='function'&&fwGurtPlugin();
     if(!ble||typeof hzDirektPuls!=='function')return;
-    const owner=me(),parent=dlg;
-    const passt=()=>parent===dlg&&parent.open&&tab==='lauf'&&owner===me()&&owner===viewOwner&&
-      T.state().run===run&&T.state().active&&run.phase==='recording'&&!d.jugendschutz&&d.darf&&d.teilnahme;
+    let bound=run;
+    const passt=()=>{
+      const current=T.state().run;
+      return allowed()&&(!bound||bound===current)&&eligible(current);
+    };
     const root=hzDirektPuls(ble,passt);
     root.passt=passt;root.classList.add('p696-herz');
-    slot.append(root);laufPulsSkala(root,run,owner);
+    root.querySelector('summary').textContent='Live-Puls · Bluetooth';
+    slot.append(root);laufPulsSkala(root,run||root,owner);
+    root.takeRun=next=>{bound=next;root.bindPulseRun(next)};
   }
   function laufPulsSkala(root,run,owner){
     const wert=root.querySelector('strong'),zone=document.createElement('span'),feld=document.createElement('label');

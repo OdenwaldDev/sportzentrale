@@ -851,9 +851,10 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    for(const name of events)window.removeEventListener(name,suspend);
   };
   const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const interrupted=()=>stop(root.open&&(HZ.nativePaused||document.hidden)?'Live-Puls unterbrochen. Wähle den Sensor erneut.':'');
   const lost=reason=>{
    if(link!==current)return;
-   if(!valid()){stop();return}
+   if(!valid()){interrupted();return}
    if(reason||reconnectId||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
    const id=link.deviceId;
    stop('Signal verloren · Verbinde erneut …');
@@ -866,7 +867,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    },1500);
   };
   button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
-  link.guard=setInterval(()=>{if(!valid()&&link===current)stop()},500);
+  link.guard=setInterval(()=>{if(!valid()&&link===current)interrupted()},500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   link.read=(bpm,reason)=>{
    if(!valid()){lost();return}
