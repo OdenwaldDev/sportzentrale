@@ -474,6 +474,12 @@
   refreshTimer=setTimeout(()=>{
    if(request!==seq||!active()||!periodic.checked)return;
    try{if(localStorage.getItem('sv-periodic:'+uid)!=='1')return}catch{return}
+   const detail=summary.querySelector('.hz-help-page[open]');
+   if(detail){
+    scheduleOverview();
+    void detail.refreshToday();
+    return;
+   }
    if(box.dataset.view!=='menü'||document.querySelector('dialog[open],#overlay.open')||
       summary.querySelector('.hz-ringinfo,details[open]')||summary.contains(document.activeElement)||
       !summary.querySelector('.hz-date button:last-child:disabled,[data-await-readings]')){scheduleOverview();return}
@@ -599,7 +605,10 @@
     try{if(localStorage.getItem('sv-periodic:'+uid)==='1')getSamples()}catch{}
    },300000);
   }
-  retry.onclick=()=>getSamples();
+  retry.onclick=()=>{
+   void getSamples();
+   if(canResume)void samples.closest('.hz-help-page[open]')?.refreshToday(true);
+  };
   return {samples,getSamples,stopSamples};
  }
  function samplesWithoutWeek(valid,end){
@@ -623,7 +632,7 @@
    if(i<0||i>6||!nav.isConnected||!active())return;
    samples.hidden=i!==6;
    if(direct&&sheet.contains(direct)){direct.hidden=i!==6;if(i!==6)direct.open=false}
-   const changed=index!==i;index=i;
+   const changed=index!==i;if(changed)revision++;index=i;
    if(changed&&sheet.open)getSamples();
    back.disabled=i===0;next.disabled=i===6;
    Array.from(strip.children).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
@@ -872,7 +881,54 @@
   const all=document.createElement('details');
   all.className='hz-all-trends';all.innerHTML='<summary>Alle Werte vergleichen</summary>';
   trends.before(all);all.append(trends);
+  let refreshing=false,revision=0;
+  sheet.refreshToday=async(manual=false)=>{
+   const ticket=revision;
+   let timeout,expired=false;
+   const allowed=()=>{
+    if(manual)return true;
+    try{return periodic.checked&&localStorage.getItem('sv-periodic:'+uid)==='1'}catch{return false}
+   };
+   const valid=()=>!expired&&ticket===revision&&sheet.isConnected&&sheet.open&&index===6&&active()&&
+    !HZ.nativePaused&&allowed()&&!document.querySelector('dialog[open]:not(.hz-help-page),#overlay.open')&&
+    !rings.querySelector('.hz-ringinfo')&&(manual||!sheet.querySelector('details[open]'));
+   if(refreshing||!valid())return;
+   refreshing=true;
+   const skipped=Symbol(),unavailable=Symbol(),updates=[];
+   const deadline=new Promise((_,reject)=>{
+    timeout=setTimeout(()=>{expired=true;reject(Error('timeout'))},25000);
+   });
+   try{
+    for(const key of keys){
+     const data=await Promise.race([readWeek(key,valid,true,null,skipped,unavailable),deadline]);
+     if(!valid())return;
+     const days=weekValues(key,data,skipped,unavailable);
+     const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
+     updates.push({key,days:days||[],mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
+    }
+    if(!valid())return;
+    const ringFocus=rings.contains(document.activeElement)?document.activeElement.dataset.measure:null;
+    const scroll=sheet.scrollTop;
+    for(const item of updates){
+     const {key,days,mixed,issue,stages}=item;
+     const n=rows.findIndex(row=>row.dataset.measure===key);
+     if(n<0)continue;
+     const old=rows[n],fresh=addTrend(key,days,mixed,issue,stages);
+     old.replaceWith(fresh);rows[n]=fresh;
+     if(picked===old)picked=fresh;
+     const comparison=comparisons.find(row=>row.key===key);
+     if(comparison)Object.assign(comparison,{days,mixed,issue});
+    }
+    phaseDay=null;focus.querySelector('.hz-sleep-chart')?.remove();
+    show(6);
+    if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
+    sheet.scrollTop=scroll;
+   }catch(error){
+    if(error?.code==='HEALTH_ACCESS'&&sheet.isConnected)reset();
+   }finally{clearTimeout(timeout);refreshing=false}
+  };
   sheet.stopPlot=()=>{
+   revision++;
    startTouch=null;resize?.disconnect();stopSamples();
    if(direct&&sheet.contains(direct)){direct.stop();direct.open=false;direct.hidden=false;dock.after(direct);dock.remove()}
   };

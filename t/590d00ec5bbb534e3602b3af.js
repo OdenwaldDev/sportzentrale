@@ -79,7 +79,7 @@
   };
   const mean=document.createElement('small');
   mean.className='hz-mean';
-  row.append(label,value,mean,graph);summary.append(row);row.showDay(6);
+  row.append(label,value,mean,graph);summary.append(row);row.showDay(6);return row;
  }
  const expand=()=>{
   open.setAttribute('aria-expanded','true');open.children[1].textContent='Heute';
@@ -89,6 +89,27 @@
   cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='refreshOverview'));
  const canResume=os==='android'||passiveIOS;
  open.onclick=()=>loadOverview(false);
+ function weekValues(key,data,skipped,unavailable){
+  if(data===skipped||data===unavailable)return null;
+  if(key==='sleep')return fwSchlafTage(data);
+  return fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
+ }
+ function readWeek(key,valid,passive,requestMetric,skipped,unavailableValue){
+    return fwGeraeteLesen(uid,valid,async()=>{
+     const opts=os==='android'&&requestMetric!==key?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
+     try{
+      if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
+      return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
+     }
+     catch(err){
+      if(os==='android'&&!err?.code&&err?.message==='NotGrantedForOverview')return skipped;
+      const sleepError=os==='ios'&&key==='sleep'&&err?.message==='Schlafdaten nicht verfügbar';
+      if(key==='rest'&&err?.code==='UNIMPLEMENTED')return unavailableValue;
+      if(!err?.code&&(err?.message==='Unavailable'||sleepError))return unavailableValue;
+      throw err;
+     }
+    },key);
+ }
  async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
   const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
@@ -125,23 +146,10 @@
    try{
     // Nur explizit übersprungene Werte und technische Einzelausfälle überstehen die erneute Kontoprüfung.
     const unavailableValue=Symbol();
-    const data=await fwGeraeteLesen(uid,valid,async()=>{
-     const opts=os==='android'&&requestMetric!==key?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
-     try{
-      if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
-      return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
-     }
-     catch(err){
-      if(os==='android'&&!err?.code&&err?.message==='NotGrantedForOverview')return skipped;
-      const sleepError=os==='ios'&&key==='sleep'&&err?.message==='Schlafdaten nicht verfügbar';
-      if(key==='rest'&&err?.code==='UNIMPLEMENTED')return unavailableValue;
-      if(!err?.code&&(err?.message==='Unavailable'||sleepError))return unavailableValue;
-      throw err;
-     }
-    },key);
+    const data=await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
-    const days=data===skipped||data===unavailableValue?null:key==='sleep'?fwSchlafTage(data):fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
+    const days=weekValues(key,data,skipped,unavailableValue);
     if(days?.some(Number.isFinite))hasReadings=true;
     if(!Number.isFinite(days?.[6]))missing.push([measures[key][0],data===skipped?-4:data===unavailableValue?-2:days?days.reduce((last,n,i)=>Number.isFinite(n)?i:last,-1):-3,key]);
     const mixed=data?.consistentOrigin===false&&!!days?.some(Number.isFinite);
