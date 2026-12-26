@@ -2,7 +2,7 @@
       weekday:day.toLocaleDateString('de-DE',{weekday:'short'}).replace('.',''),
       date:day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
     });
-    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,
+    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,status,
      context:()=>{
       const values={};
       for(const row of summary.querySelectorAll('.hz-series')){
@@ -51,7 +51,7 @@
    }
    return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
   };
-  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.needsAccess=issue==='permission';row.mixed=mixed;row.series=days;row.format=format;
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.statusLabel=status?.join(' ');row.needsAccess=issue==='permission';row.mixed=mixed;row.series=days;row.format=format;
   if(key==='sleep')row.previousSleep=i=>{
    if(Number.isFinite(days[i]))return;
    for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
@@ -94,12 +94,17 @@
   if(key==='sleep')return fwSchlafTage(data);
   return fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
  }
- function readWeek(key,valid,passive,requestMetric,skipped,unavailableValue){
+ function readWeek(key,valid,passive,requestMetric,skipped,unavailableValue,parallel=false){
     return fwGeraeteLesen(uid,valid,async()=>{
      const opts=os==='android'&&requestMetric!==key?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
+     let timer;
      try{
-      if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
-      return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
+      const read=passive&&passiveIOS?api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'}):
+       key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'});
+      if(!parallel)return await read;
+      // Eine hängende Geräteabfrage darf die anderen Werte nicht blockieren.
+      // Das Zeitlimit liegt innerhalb der beidseitigen Kontoprüfung.
+      return await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(unavailableValue),10000)})]);
      }
      catch(err){
       if(os==='android'&&!err?.code&&err?.message==='NotGrantedForOverview')return skipped;
@@ -108,7 +113,8 @@
       if(!err?.code&&(err?.message==='Unavailable'||sleepError))return unavailableValue;
       throw err;
      }
-    },key);
+     finally{clearTimeout(timer)}
+    },key,parallel);
  }
  async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
@@ -275,6 +281,13 @@ function hzLeereWocheBestaetigt(missing){
     cancel=fwMessfenster(summary,'sleep',reset,valid,end);
     stamp=summary.lastElementChild;
    }
+   const failed=updates.filter(item=>item.issue==='offline'||item.issue==='period');
+   stamp.toggleAttribute('data-read-error',failed.length>0);
+   if(failed.length){
+    const time=now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    stamp.textContent=(updates.some(item=>!item.issue)?'Teilabruf um ':'Abruf fehlgeschlagen um ')+time+' Uhr · '+
+     failed.map(item=>measures[item.key][0]+(item.issue==='period'?' (Zeitraum prüfen)':' (Abruf offen)')).join(', ');
+   }else if(!complete)stamp.textContent='Freigaben prüfen';
    const previous=content.querySelector('.hz-sync-help');
    const expanded=previous?.open;
    previous?.remove();
@@ -874,9 +887,10 @@ function hzRing(label,value,unit,fraction,color,details){
  };
  draw(animate?0:1);if(animate)requestAnimationFrame(frame);
  const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
- number.textContent=missing?'Kein':value;suffix.textContent=missing?'Wert':unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
+ const state=missing?details?.status:null;
+ number.textContent=missing?(state?.[0]||'Kein'):value;suffix.textContent=missing?(state?.[1]||'Wert'):unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
  dial.type='button';dial.append(c,number,caption);
- const reading=value==='·'?'Keine Daten':value+' '+unit.trim();
+ const reading=state?state.join(' '):value==='·'?'Keine Daten':value+' '+unit.trim();
  dial.setAttribute('aria-label',label+' '+reading+(details?.change?' · '+details.change:'')+(fraction===null?' · ohne Vergleich':'')+' · Details');
  dial.setAttribute('aria-expanded','false');
  dial.style.setProperty('--ringfarbe',color);

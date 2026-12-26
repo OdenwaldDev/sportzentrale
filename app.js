@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.814', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.815', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.815',v:'0.99.815',datum:'2026-12-26',titel:'Health',kurz:'Was fehlt im Ring?',punkte:[{t:'Die Ringe zeigen dir, ob Leserechte fehlen oder der Abruf noch offen ist. Antwortet ein Sensor nicht, siehst du trotzdem die übrigen Tageswerte.'}]},
   {id:'0.99.814',v:'0.99.814',datum:'2026-12-26',titel:'Health',kurz:'Dein Wochenblick bleibt aktuell',punkte:[{t:'Wenn neue Tageswerte eintreffen, bleibt die Ansicht länger offen. Hinweise auf fehlende Werte passen sich beim Aktualisieren an.'}]},
   {id:'0.99.813',v:'0.99.813',datum:'2026-12-26',titel:'Health',kurz:'Aktuelle Werte im Wochenblick',punkte:[{t:'Mit dem Pfeil neben Puls und SpO₂ aktualisierst du auch die drei Ringe. Ist das Fünf-Minuten-Intervall aktiv, läuft der Abruf in der geöffneten Ansicht für heute weiter.'}]},
   {id:'0.99.812',v:'0.99.812',datum:'2026-12-26',titel:'Health',kurz:'Zwischen den Ringen wechseln',punkte:[{t:'Tippe in deiner Auswertung auf einen anderen Ring. Die passende Wochenansicht erscheint direkt, auch wenn heute ein Messwert fehlt.'}]},
@@ -43497,7 +43498,7 @@ function hzTagesform(home,uid){
    plot.hidden=!nums.length;
    reference.parentElement.hidden=average===null;
    if(!nums.length){
-    reading.textContent='Keine Messung';
+    reading.textContent=picked.statusLabel||'Keine Messung';
     insight.textContent=picked.problem||(key==='rest'?'Kein Ruhepuls in dieser Woche. Dein Tracker muss ihn getrennt vom Live-Puls übertragen.':'Keine Messung in dieser Woche.');
     return;
    }
@@ -43574,14 +43575,16 @@ function hzTagesform(home,uid){
     timeout=setTimeout(()=>{expired=true;reject(Error('timeout'))},25000);
    });
    try{
-    for(const key of keys){
-     const data=await Promise.race([readWeek(key,valid,true,null,skipped,unavailable),deadline]);
-     if(!valid())return;
-     const days=weekValues(key,data,skipped,unavailable);
-     const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
-     updates.push({key,days:days||[],mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
-    }
+    // Nur stille Lesevorgänge parallelisieren. Jeder Rückgabewert wird
+    // separat auf Kontowechsel und entzogene Rechte geprüft.
+    const values=await Promise.race([Promise.all(keys.map(key=>
+     readWeek(key,valid,true,null,skipped,unavailable,true))),deadline]);
     if(!valid())return;
+    for(const [i,key] of keys.entries()){
+     const data=values[i],days=weekValues(key,data,skipped,unavailable);
+     const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
+     updates.push({key,days:days||Array(7).fill(null),mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
+    }
     const ringFocus=rings.contains(document.activeElement)?document.activeElement.dataset.measure:null;
     const scroll=sheet.scrollTop;
     for(const item of updates){
@@ -43712,6 +43715,7 @@ function hzTagesform(home,uid){
  }
  function addTrend(key,days,mixed=false,issue=null,stages=null){
   const name=measures[key][0];
+  const status={permission:['Zugriff','fehlt'],unsupported:['Update','nötig'],offline:['Abruf','offen'],period:['Zeit','prüfen']}[issue];
   const problem=issue==='permission'?name+' nicht freigegeben. Prüfe die Leserechte in Health Connect.':
    issue==='unsupported'?'Diese App-Version kann den Ruhepuls nicht abrufen. Prüfe im Store, ob ein Update verfügbar ist.':
    issue==='offline'?name+' konnte nicht abgerufen werden. Aktualisiere die Übersicht.':
@@ -43735,7 +43739,7 @@ function hzTagesform(home,uid){
       weekday:day.toLocaleDateString('de-DE',{weekday:'short'}).replace('.',''),
       date:day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
     });
-    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,
+    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,status,
      context:()=>{
       const values={};
       for(const row of summary.querySelectorAll('.hz-series')){
@@ -43784,7 +43788,7 @@ function hzTagesform(home,uid){
    }
    return ring(measures[key][0],v,!ok?'fehlt':key==='sleep'?' h':measures[key][1],standalone?null:ok&&peak>0?n/peak:0,outside?'#ff9787':{sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key],{source,calc,meaning:outside?meaning+' Koralle markiert kürzeren Schlaf oder höheren Ruhepuls als an allen früheren Messtagen dieser Ansicht.':meaning});
   };
-  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.needsAccess=issue==='permission';row.mixed=mixed;row.series=days;row.format=format;
+  row.className='hz-series';row.dataset.measure=key;row.problem=problem;row.statusLabel=status?.join(' ');row.needsAccess=issue==='permission';row.mixed=mixed;row.series=days;row.format=format;
   if(key==='sleep')row.previousSleep=i=>{
    if(Number.isFinite(days[i]))return;
    for(let j=i-1;j>=0;j--)if(Number.isFinite(days[j]))return j;
@@ -43827,12 +43831,17 @@ function hzTagesform(home,uid){
   if(key==='sleep')return fwSchlafTage(data);
   return fwAktuelleWoche(data)?Array.from(data.days,n=>fwTageszahl(key,n)):null;
  }
- function readWeek(key,valid,passive,requestMetric,skipped,unavailableValue){
+ function readWeek(key,valid,passive,requestMetric,skipped,unavailableValue,parallel=false){
     return fwGeraeteLesen(uid,valid,async()=>{
      const opts=os==='android'&&requestMetric!==key?{account:uid,grantedOnly:true,passive:!!passive}:{account:uid};
+     let timer;
      try{
-      if(passive&&passiveIOS)return await api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'});
-      return await (key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'}));
+      const read=passive&&passiveIOS?api.refreshOverview({...opts,metric:key,includeStages:key==='sleep'}):
+       key==='rest'?api.restingWeek(opts):api.fitnessWeek({...opts,metric:key,includeStages:key==='sleep'});
+      if(!parallel)return await read;
+      // Eine hängende Geräteabfrage darf die anderen Werte nicht blockieren.
+      // Das Zeitlimit liegt innerhalb der beidseitigen Kontoprüfung.
+      return await Promise.race([read,new Promise(resolve=>{timer=setTimeout(()=>resolve(unavailableValue),10000)})]);
      }
      catch(err){
       if(os==='android'&&!err?.code&&err?.message==='NotGrantedForOverview')return skipped;
@@ -43841,7 +43850,8 @@ function hzTagesform(home,uid){
       if(!err?.code&&(err?.message==='Unavailable'||sleepError))return unavailableValue;
       throw err;
      }
-    },key);
+     finally{clearTimeout(timer)}
+    },key,parallel);
  }
  async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
@@ -44008,6 +44018,13 @@ function hzLeereWocheBestaetigt(missing){
     cancel=fwMessfenster(summary,'sleep',reset,valid,end);
     stamp=summary.lastElementChild;
    }
+   const failed=updates.filter(item=>item.issue==='offline'||item.issue==='period');
+   stamp.toggleAttribute('data-read-error',failed.length>0);
+   if(failed.length){
+    const time=now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    stamp.textContent=(updates.some(item=>!item.issue)?'Teilabruf um ':'Abruf fehlgeschlagen um ')+time+' Uhr · '+
+     failed.map(item=>measures[item.key][0]+(item.issue==='period'?' (Zeitraum prüfen)':' (Abruf offen)')).join(', ');
+   }else if(!complete)stamp.textContent='Freigaben prüfen';
    const previous=content.querySelector('.hz-sync-help');
    const expanded=previous?.open;
    previous?.remove();
@@ -44607,9 +44624,10 @@ function hzRing(label,value,unit,fraction,color,details){
  };
  draw(animate?0:1);if(animate)requestAnimationFrame(frame);
  const number=document.createElement('strong'),caption=document.createElement('span'),suffix=document.createElement('small');
- number.textContent=missing?'Kein':value;suffix.textContent=missing?'Wert':unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
+ const state=missing?details?.status:null;
+ number.textContent=missing?(state?.[0]||'Kein'):value;suffix.textContent=missing?(state?.[1]||'Wert'):unit;number.append(suffix);caption.textContent=label;caption.style.color=color;
  dial.type='button';dial.append(c,number,caption);
- const reading=value==='·'?'Keine Daten':value+' '+unit.trim();
+ const reading=state?state.join(' '):value==='·'?'Keine Daten':value+' '+unit.trim();
  dial.setAttribute('aria-label',label+' '+reading+(details?.change?' · '+details.change:'')+(fraction===null?' · ohne Vergleich':'')+' · Details');
  dial.setAttribute('aria-expanded','false');
  dial.style.setProperty('--ringfarbe',color);

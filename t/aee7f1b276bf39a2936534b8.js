@@ -822,7 +822,7 @@
    plot.hidden=!nums.length;
    reference.parentElement.hidden=average===null;
    if(!nums.length){
-    reading.textContent='Keine Messung';
+    reading.textContent=picked.statusLabel||'Keine Messung';
     insight.textContent=picked.problem||(key==='rest'?'Kein Ruhepuls in dieser Woche. Dein Tracker muss ihn getrennt vom Live-Puls übertragen.':'Keine Messung in dieser Woche.');
     return;
    }
@@ -899,14 +899,16 @@
     timeout=setTimeout(()=>{expired=true;reject(Error('timeout'))},25000);
    });
    try{
-    for(const key of keys){
-     const data=await Promise.race([readWeek(key,valid,true,null,skipped,unavailable),deadline]);
-     if(!valid())return;
-     const days=weekValues(key,data,skipped,unavailable);
-     const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
-     updates.push({key,days:days||[],mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
-    }
+    // Nur stille Lesevorgänge parallelisieren. Jeder Rückgabewert wird
+    // separat auf Kontowechsel und entzogene Rechte geprüft.
+    const values=await Promise.race([Promise.all(keys.map(key=>
+     readWeek(key,valid,true,null,skipped,unavailable,true))),deadline]);
     if(!valid())return;
+    for(const [i,key] of keys.entries()){
+     const data=values[i],days=weekValues(key,data,skipped,unavailable);
+     const issue=data===skipped?'permission':data===unavailable?'offline':!days?'period':null;
+     updates.push({key,days:days||Array(7).fill(null),mixed:data?.consistentOrigin===false&&!!days?.some(Number.isFinite),issue,stages:data?.stages});
+    }
     const ringFocus=rings.contains(document.activeElement)?document.activeElement.dataset.measure:null;
     const scroll=sheet.scrollTop;
     for(const item of updates){
@@ -1037,6 +1039,7 @@
  }
  function addTrend(key,days,mixed=false,issue=null,stages=null){
   const name=measures[key][0];
+  const status={permission:['Zugriff','fehlt'],unsupported:['Update','nötig'],offline:['Abruf','offen'],period:['Zeit','prüfen']}[issue];
   const problem=issue==='permission'?name+' nicht freigegeben. Prüfe die Leserechte in Health Connect.':
    issue==='unsupported'?'Diese App-Version kann den Ruhepuls nicht abrufen. Prüfe im Store, ob ein Update verfügbar ist.':
    issue==='offline'?name+' konnte nicht abgerufen werden. Aktualisiere die Übersicht.':
