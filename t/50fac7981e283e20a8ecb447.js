@@ -814,13 +814,24 @@ function hzEquipment(home,uid){
   return card;
 }
 function hzPartnerIntro(){
- document.querySelector('.hz-intro')?.remove();
+ const previous=document.querySelector('.hz-intro');
+ if(previous)previous.finishIntro?previous.finishIntro():previous.remove();
  const box=document.createElement('div');
  box.className='hz-intro';
  box.setAttribute('aria-hidden','true');
  box.innerHTML='<div class="hz-orbit"><img alt="" src="partner/fitinn-logo.png"></div><span>Gesundheitspartner des<br><b>SV/BSC Mörlenbach</b></span>';
  const img=box.querySelector('img');
- img.onerror=()=>box.remove();
+ const events=new AbortController();
+ let timeout;
+ const finish=box.finishIntro=()=>{
+  events.abort();clearTimeout(timeout);box.remove();
+ };
+ // Die erste Eingabe bleibt beim Training. Ein verspätetes Logo darf es nicht wieder verdecken.
+ for(const type of ['pointerdown','keydown','wheel','pagehide']){
+  window.addEventListener(type,finish,{capture:true,passive:true,signal:events.signal});
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)finish()},{signal:events.signal});
+ img.onerror=finish;
  document.body.append(box);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let begun;
@@ -835,13 +846,14 @@ function hzPartnerIntro(){
   rim.style.left=x+'px';rim.style.top=y+'px';box.append(rim);
   function open(time){
    if(!box.isConnected)return;
-   const t=Math.min(1,Math.max(0,(time-now)/180));
+   const duration=Math.max(1,Math.min(180,begun+900-now));
+   const t=Math.min(1,Math.max(0,(time-now)/duration));
    box.querySelector('span').style.opacity=String(Math.max(0,1-t*1.6));
    const r=t<.18?dot*t/.18:dot+(limit-dot)*Math.pow((t-.18)/.82,1.8);
    const mask='radial-gradient(circle at '+x+'px '+y+'px,transparent '+Math.max(0,r-1)+'px,black '+r+'px)';
    box.style.webkitMaskImage=mask;box.style.maskImage=mask;
    rim.style.width=rim.style.height=(r*2+5)+'px';
-   if(t<1)requestAnimationFrame(open);else box.remove();
+   if(t<1)requestAnimationFrame(open);else finish();
   }
   open(now);
  }
@@ -856,11 +868,16 @@ function hzPartnerIntro(){
   if(t<1)requestAnimationFrame(paint);
   else{
    box.dataset.complete='1';
-   if(!reduce)setTimeout(()=>requestAnimationFrame(reveal),120);
+   // Der Schluss bleibt innerhalb der ursprünglichen Zeitgrenze, auch bei ausgelassenen Frames.
+   if(!reduce){
+    const pause=Math.max(0,525-(now-begun));
+    if(pause)setTimeout(()=>requestAnimationFrame(reveal),pause);
+    else reveal(now);
+   }
   }
  }
  // Start the arc only after the logo can be painted. Never block training.
- const timeout=setTimeout(()=>box.remove(),2000);
+ timeout=setTimeout(finish,2000);
  function ready(){
   if(!box.isConnected||!img.naturalWidth)return;
   clearTimeout(timeout);box.dataset.ready='1';
@@ -869,11 +886,12 @@ function hzPartnerIntro(){
    try{box.showPopover()}catch{box.removeAttribute('popover')}
   }
   requestAnimationFrame(now=>{
+   if(!box.isConnected)return;
    begun=now;paint(now);
-   setTimeout(()=>box.remove(),reduce?400:900);
+   timeout=setTimeout(finish,reduce?400:900);
   });
  }
- if(img.decode)img.decode().then(ready,()=>box.remove());
+ if(img.decode)img.decode().then(ready,finish);
  else if(img.complete)ready();else img.onload=ready;
 }
 // Wo das Tagebuch liegt: nur im Gerät oder mit Einwilligung zusätzlich dauerhaft im Verein (svm161, 432). Texte hängen daran.

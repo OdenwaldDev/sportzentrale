@@ -809,24 +809,35 @@ function fwCoachPanel(footer,d){
 function fwEinrichten(h,who,kabine){
  h.innerHTML=`<div class="fw-b fw-willkommen">${fwKopf('')}
  <style>
- #fwHub .fw-willkommen{max-width:560px;margin:auto}
- #fwHub .fw-willkommen img{width:100%;aspect-ratio:16/9;display:block;border-radius:20px}
- #fwHub .fw-willkommen h2{font:600 clamp(24px,6vw,32px)/1.16 system-ui;letter-spacing:-.04em;margin:20px 0 12px;color:#fafbf8;text-wrap:balance}
- #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.45 system-ui;color:#d4dfd9;margin:8px 0;text-wrap:pretty}
- #fwHub .fw-willkommen summary{padding:12px 0;color:#bddac7;cursor:pointer}
- #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:600 18px/1.3 system-ui;background:#28342f;color:white;margin:10px 0}
+ #fwHub .fw-willkommen{max-width:560px;margin:auto;gap:12px}
+ #fwHub .fw-willkommen .fw-kabinenbild{display:grid;place-items:center;flex:none;width:100%;height:clamp(104px,22vh,210px);border-radius:16px;overflow:hidden;background:linear-gradient(115deg,#182420,#395947);color:#bddac7;font:800 36px/1 Heim,system-ui}
+ #fwHub .fw-kabinenbild>*{grid-area:1/1}
+ #fwHub .fw-kabinenbild img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:68% 68%;display:block}
+ #fwHub .fw-willkommen h2{font:800 clamp(28px,7vw,36px)/1.08 Heim,system-ui;letter-spacing:-.02em;margin:4px 0 0;color:#fafbf8;text-wrap:balance}
+ #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.4 InterV,system-ui;color:#d4dfd9;margin:0;text-wrap:pretty}
+ #fwHub .fw-willkommen summary{padding:12px 0;min-height:44px;box-sizing:border-box;color:#bddac7;cursor:pointer}
+ #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:650 18px/1.25 InterV,system-ui;background:#28342f;color:white;margin:0}
  #fwHub .fw-willkommen [data-wahl]:focus-visible{outline:2px solid white;outline-offset:2px}
  #fwHub .fw-willkommen [data-wahl]:first-of-type{background:#bddac7;color:#152720}
- #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 system-ui;margin-top:4px;text-wrap:pretty}
+ #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 InterV,system-ui;margin-top:4px;text-wrap:pretty}
+ #fwHub .fw-willkommen img[hidden]{display:none}
+ @media(max-height:710px){
+  #fwHub .fw-willkommen{gap:8px}
+  #fwHub .fw-willkommen .fw-kabinenbild{height:clamp(88px,16vh,112px)}
+  #fwHub .fw-willkommen [data-wahl]{padding:12px 14px}
+ }
  </style>
- <img src="partner/fitinn-kabine.webp" alt="">
+ <div class="fw-kabinenbild" aria-hidden="true"><span>FIT-INN</span><img src="partner/fitinn-kabine.webp" alt=""></div>
  <h2 tabindex="-1">Wie möchtest du trainieren?</h2>
- <p>Beide Varianten speichern deine Sätze, Gewichte, Wiederholungen und Cardiozeiten in der Vereinsdatenbank. Satzzeit und Anstrengung sind freiwillig.</p>
+ <p>Der Verein speichert Sätze, Gewichte, Wiederholungen und Cardiozeiten. Satzzeit und Anstrengung sind freiwillig.</p>
  <details><summary>Was bleibt privat?</summary>
  <p>Sensoren aktivierst du selbst. Messwerte und Tagescheck gehen nicht an den Verein. Ob du in der Rangliste erscheinst, entscheidest du separat.</p>
  <p>Deine Auswahl und Vorlieben bleiben auf diesem Gerät. Du kannst sie jederzeit löschen.</p></details>
- <button type="button" data-wahl="coach">Mit Begleitung<small>Dein Gerät nutzt deinen Verlauf und Kalender für Trainingsvorschläge.</small></button>
- <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du bestimmst den Ablauf und trägst deine Sätze selbst ein.</small></button></div>`;
+ <button type="button" data-wahl="coach">Mit Begleitung<small>Vorschläge aus deinem Verlauf und Kalender direkt auf dem Gerät.</small></button>
+ <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du planst selbst und trägst deine Sätze ein.</small></button></div>`;
+ const cover=h.querySelector('.fw-willkommen img');
+ cover.onerror=()=>{cover.hidden=true};
+ if(cover.complete&&!cover.naturalWidth)cover.hidden=true;
  fwBinden(h);
  h.querySelector('h2').focus({preventScroll:true});
  h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{

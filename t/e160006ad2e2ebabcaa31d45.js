@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.807',v:'0.99.807',datum:'2026-12-26',titel:'Fit-Inn',kurz:'Direkt zum Training',punkte:[{r:'team',t:'Beim ersten Start siehst du beide Trainingsarten auf einen Blick. Sobald du tippst, endet das Intro.'}]},
   {id:'0.99.806',v:'0.99.806',datum:'2026-12-26',titel:'Heute',kurz:'Deine Reiterwahl bleibt erhalten',punkte:[{t:'Wenn du auf „Orga“ tippst, bleibst du dort, auch wenn die App deine Mannschaft erst danach lädt.'}]},
   {id:'0.99.805',v:'0.99.805',datum:'2026-12-26',titel:'Heute',kurz:'Ruhigerer Start für die Kaderplanung',punkte:[{r:'team',t:'Deine Aufgaben erscheinen direkt im Orga-Bereich. Während die App deine Rollen lädt, meldet sie keine leere Aufgabenliste mehr.'}]},
   {id:'0.99.804',v:'0.99.804',datum:'2026-12-26',titel:'696 Run Club',kurz:'Uhrenimport bei mehreren offenen Fenstern',punkte:[{r:'team',t:'Wenn du den automatischen Import in einem anderen Fenster änderst, fragt der Run Club vor dem Speichern erneut nach.'}]},

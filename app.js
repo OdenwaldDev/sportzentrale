@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.806', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.807', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.807',v:'0.99.807',datum:'2026-12-26',titel:'Fit-Inn',kurz:'Direkt zum Training',punkte:[{r:'team',t:'Beim ersten Start siehst du beide Trainingsarten auf einen Blick. Sobald du tippst, endet das Intro.'}]},
   {id:'0.99.806',v:'0.99.806',datum:'2026-12-26',titel:'Heute',kurz:'Deine Reiterwahl bleibt erhalten',punkte:[{t:'Wenn du auf „Orga“ tippst, bleibst du dort, auch wenn die App deine Mannschaft erst danach lädt.'}]},
   {id:'0.99.805',v:'0.99.805',datum:'2026-12-26',titel:'Heute',kurz:'Ruhigerer Start für die Kaderplanung',punkte:[{r:'team',t:'Deine Aufgaben erscheinen direkt im Orga-Bereich. Während die App deine Rollen lädt, meldet sie keine leere Aufgabenliste mehr.'}]},
   {id:'0.99.804',v:'0.99.804',datum:'2026-12-26',titel:'696 Run Club',kurz:'Uhrenimport bei mehreren offenen Fenstern',punkte:[{r:'team',t:'Wenn du den automatischen Import in einem anderen Fenster änderst, fragt der Run Club vor dem Speichern erneut nach.'}]},
@@ -41752,13 +41753,24 @@ function hzEquipment(home,uid){
   return card;
 }
 function hzPartnerIntro(){
- document.querySelector('.hz-intro')?.remove();
+ const previous=document.querySelector('.hz-intro');
+ if(previous)previous.finishIntro?previous.finishIntro():previous.remove();
  const box=document.createElement('div');
  box.className='hz-intro';
  box.setAttribute('aria-hidden','true');
  box.innerHTML='<div class="hz-orbit"><img alt="" src="partner/fitinn-logo.png"></div><span>Gesundheitspartner des<br><b>SV/BSC Mörlenbach</b></span>';
  const img=box.querySelector('img');
- img.onerror=()=>box.remove();
+ const events=new AbortController();
+ let timeout;
+ const finish=box.finishIntro=()=>{
+  events.abort();clearTimeout(timeout);box.remove();
+ };
+ // Die erste Eingabe bleibt beim Training. Ein verspätetes Logo darf es nicht wieder verdecken.
+ for(const type of ['pointerdown','keydown','wheel','pagehide']){
+  window.addEventListener(type,finish,{capture:true,passive:true,signal:events.signal});
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)finish()},{signal:events.signal});
+ img.onerror=finish;
  document.body.append(box);
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let begun;
@@ -41773,13 +41785,14 @@ function hzPartnerIntro(){
   rim.style.left=x+'px';rim.style.top=y+'px';box.append(rim);
   function open(time){
    if(!box.isConnected)return;
-   const t=Math.min(1,Math.max(0,(time-now)/180));
+   const duration=Math.max(1,Math.min(180,begun+900-now));
+   const t=Math.min(1,Math.max(0,(time-now)/duration));
    box.querySelector('span').style.opacity=String(Math.max(0,1-t*1.6));
    const r=t<.18?dot*t/.18:dot+(limit-dot)*Math.pow((t-.18)/.82,1.8);
    const mask='radial-gradient(circle at '+x+'px '+y+'px,transparent '+Math.max(0,r-1)+'px,black '+r+'px)';
    box.style.webkitMaskImage=mask;box.style.maskImage=mask;
    rim.style.width=rim.style.height=(r*2+5)+'px';
-   if(t<1)requestAnimationFrame(open);else box.remove();
+   if(t<1)requestAnimationFrame(open);else finish();
   }
   open(now);
  }
@@ -41794,11 +41807,16 @@ function hzPartnerIntro(){
   if(t<1)requestAnimationFrame(paint);
   else{
    box.dataset.complete='1';
-   if(!reduce)setTimeout(()=>requestAnimationFrame(reveal),120);
+   // Der Schluss bleibt innerhalb der ursprünglichen Zeitgrenze, auch bei ausgelassenen Frames.
+   if(!reduce){
+    const pause=Math.max(0,525-(now-begun));
+    if(pause)setTimeout(()=>requestAnimationFrame(reveal),pause);
+    else reveal(now);
+   }
   }
  }
  // Start the arc only after the logo can be painted. Never block training.
- const timeout=setTimeout(()=>box.remove(),2000);
+ timeout=setTimeout(finish,2000);
  function ready(){
   if(!box.isConnected||!img.naturalWidth)return;
   clearTimeout(timeout);box.dataset.ready='1';
@@ -41807,11 +41825,12 @@ function hzPartnerIntro(){
    try{box.showPopover()}catch{box.removeAttribute('popover')}
   }
   requestAnimationFrame(now=>{
+   if(!box.isConnected)return;
    begun=now;paint(now);
-   setTimeout(()=>box.remove(),reduce?400:900);
+   timeout=setTimeout(finish,reduce?400:900);
   });
  }
- if(img.decode)img.decode().then(ready,()=>box.remove());
+ if(img.decode)img.decode().then(ready,finish);
  else if(img.complete)ready();else img.onload=ready;
 }
 // Wo das Tagebuch liegt: nur im Gerät oder mit Einwilligung zusätzlich dauerhaft im Verein (svm161, 432). Texte hängen daran.
@@ -72821,24 +72840,35 @@ function fwCoachPanel(footer,d){
 function fwEinrichten(h,who,kabine){
  h.innerHTML=`<div class="fw-b fw-willkommen">${fwKopf('')}
  <style>
- #fwHub .fw-willkommen{max-width:560px;margin:auto}
- #fwHub .fw-willkommen img{width:100%;aspect-ratio:16/9;display:block;border-radius:20px}
- #fwHub .fw-willkommen h2{font:600 clamp(24px,6vw,32px)/1.16 system-ui;letter-spacing:-.04em;margin:20px 0 12px;color:#fafbf8;text-wrap:balance}
- #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.45 system-ui;color:#d4dfd9;margin:8px 0;text-wrap:pretty}
- #fwHub .fw-willkommen summary{padding:12px 0;color:#bddac7;cursor:pointer}
- #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:600 18px/1.3 system-ui;background:#28342f;color:white;margin:10px 0}
+ #fwHub .fw-willkommen{max-width:560px;margin:auto;gap:12px}
+ #fwHub .fw-willkommen .fw-kabinenbild{display:grid;place-items:center;flex:none;width:100%;height:clamp(104px,22vh,210px);border-radius:16px;overflow:hidden;background:linear-gradient(115deg,#182420,#395947);color:#bddac7;font:800 36px/1 Heim,system-ui}
+ #fwHub .fw-kabinenbild>*{grid-area:1/1}
+ #fwHub .fw-kabinenbild img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:68% 68%;display:block}
+ #fwHub .fw-willkommen h2{font:800 clamp(28px,7vw,36px)/1.08 Heim,system-ui;letter-spacing:-.02em;margin:4px 0 0;color:#fafbf8;text-wrap:balance}
+ #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.4 InterV,system-ui;color:#d4dfd9;margin:0;text-wrap:pretty}
+ #fwHub .fw-willkommen summary{padding:12px 0;min-height:44px;box-sizing:border-box;color:#bddac7;cursor:pointer}
+ #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:650 18px/1.25 InterV,system-ui;background:#28342f;color:white;margin:0}
  #fwHub .fw-willkommen [data-wahl]:focus-visible{outline:2px solid white;outline-offset:2px}
  #fwHub .fw-willkommen [data-wahl]:first-of-type{background:#bddac7;color:#152720}
- #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 system-ui;margin-top:4px;text-wrap:pretty}
+ #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 InterV,system-ui;margin-top:4px;text-wrap:pretty}
+ #fwHub .fw-willkommen img[hidden]{display:none}
+ @media(max-height:710px){
+  #fwHub .fw-willkommen{gap:8px}
+  #fwHub .fw-willkommen .fw-kabinenbild{height:clamp(88px,16vh,112px)}
+  #fwHub .fw-willkommen [data-wahl]{padding:12px 14px}
+ }
  </style>
- <img src="partner/fitinn-kabine.webp" alt="">
+ <div class="fw-kabinenbild" aria-hidden="true"><span>FIT-INN</span><img src="partner/fitinn-kabine.webp" alt=""></div>
  <h2 tabindex="-1">Wie möchtest du trainieren?</h2>
- <p>Beide Varianten speichern deine Sätze, Gewichte, Wiederholungen und Cardiozeiten in der Vereinsdatenbank. Satzzeit und Anstrengung sind freiwillig.</p>
+ <p>Der Verein speichert Sätze, Gewichte, Wiederholungen und Cardiozeiten. Satzzeit und Anstrengung sind freiwillig.</p>
  <details><summary>Was bleibt privat?</summary>
  <p>Sensoren aktivierst du selbst. Messwerte und Tagescheck gehen nicht an den Verein. Ob du in der Rangliste erscheinst, entscheidest du separat.</p>
  <p>Deine Auswahl und Vorlieben bleiben auf diesem Gerät. Du kannst sie jederzeit löschen.</p></details>
- <button type="button" data-wahl="coach">Mit Begleitung<small>Dein Gerät nutzt deinen Verlauf und Kalender für Trainingsvorschläge.</small></button>
- <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du bestimmst den Ablauf und trägst deine Sätze selbst ein.</small></button></div>`;
+ <button type="button" data-wahl="coach">Mit Begleitung<small>Vorschläge aus deinem Verlauf und Kalender direkt auf dem Gerät.</small></button>
+ <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du planst selbst und trägst deine Sätze ein.</small></button></div>`;
+ const cover=h.querySelector('.fw-willkommen img');
+ cover.onerror=()=>{cover.hidden=true};
+ if(cover.complete&&!cover.naturalWidth)cover.hidden=true;
  fwBinden(h);
  h.querySelector('h2').focus({preventScroll:true});
  h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
