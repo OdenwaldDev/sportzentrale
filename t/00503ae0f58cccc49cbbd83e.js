@@ -579,6 +579,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  function stop(message=''){
   const old=current;current=null;
   clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
+  old?.cleanup?.();
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
   button.textContent='Sensor auswählen';
@@ -595,6 +596,22 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  };
  async function connect(reconnectId=null){
   const link=current={};
+  // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
+  const suspend=event=>{
+   if(current!==link||value.hidden)return;
+   if(event.type==='visibilitychange'&&!document.hidden)return;
+   if(event.type==='sv-app-active'&&event.detail!==false)return;
+   clearTimeout(link.expiry);
+   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   onGap?.();
+  };
+  const events=['pagehide','sv-native-pause','sv-app-active'];
+  document.addEventListener('visibilitychange',suspend);
+  for(const name of events)window.addEventListener(name,suspend);
+  link.cleanup=()=>{
+   document.removeEventListener('visibilitychange',suspend);
+   for(const name of events)window.removeEventListener(name,suspend);
+  };
   const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
   const lost=reason=>{
    if(link!==current)return;

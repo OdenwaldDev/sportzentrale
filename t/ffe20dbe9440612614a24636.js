@@ -1023,6 +1023,8 @@ function fwSportPuls(owner,valid,running){
  const zone=document.createElement('span'),limit=document.createElement('input');
  zone.className='fw-live-zone';zone.hidden=true;
  limit.type='number';limit.min='100';limit.max='240';limit.step='1';limit.inputMode='numeric';
+ // Auch kurze Trainingspausen trennen die aktiven Abschnitte. Der Sensor bleibt verbunden.
+ wrap.pauseTrace=()=>{segment++};
  const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
   const tick=Math.floor(Date.now()/1000);
   if(!active()||!running()||tick===second||ended)return;
@@ -1790,6 +1792,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const pause=()=>{
   pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
   liveStop?.();if(teamText&&FW.teilen===uid)teamText.textContent='Anzeige pausiert. Beim Fortsetzen bist du wieder sichtbar.';
+  pulseDock?.pauseTrace();
   pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.807', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.808', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.808',v:'0.99.808',datum:'2026-12-26',titel:'Trainingspuls',kurz:'Klare Pausen in der Pulskurve',punkte:[{r:'team',t:'Nach einem App-Wechsel erscheint der Puls erst mit einem neuen Messwert. Auf dem Laufband und im Kurs zeigt die Kurve auch kurze Pausen als Lücke.'}]},
   {id:'0.99.807',v:'0.99.807',datum:'2026-12-26',titel:'Fit-Inn',kurz:'Direkt zum Training',punkte:[{r:'team',t:'Beim ersten Start siehst du beide Trainingsarten auf einen Blick. Sobald du tippst, endet das Intro.'}]},
   {id:'0.99.806',v:'0.99.806',datum:'2026-12-26',titel:'Heute',kurz:'Deine Reiterwahl bleibt erhalten',punkte:[{t:'Wenn du auf „Orga“ tippst, bleibst du dort, auch wenn die App deine Mannschaft erst danach lädt.'}]},
   {id:'0.99.805',v:'0.99.805',datum:'2026-12-26',titel:'Heute',kurz:'Ruhigerer Start für die Kaderplanung',punkte:[{r:'team',t:'Deine Aufgaben erscheinen direkt im Orga-Bereich. Während die App deine Rollen lädt, meldet sie keine leere Aufgabenliste mehr.'}]},
@@ -45246,6 +45247,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  function stop(message=''){
   const old=current;current=null;
   clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
+  old?.cleanup?.();
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
   button.textContent='Sensor auswählen';
@@ -45262,6 +45264,22 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  };
  async function connect(reconnectId=null){
   const link=current={};
+  // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
+  const suspend=event=>{
+   if(current!==link||value.hidden)return;
+   if(event.type==='visibilitychange'&&!document.hidden)return;
+   if(event.type==='sv-app-active'&&event.detail!==false)return;
+   clearTimeout(link.expiry);
+   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   onGap?.();
+  };
+  const events=['pagehide','sv-native-pause','sv-app-active'];
+  document.addEventListener('visibilitychange',suspend);
+  for(const name of events)window.addEventListener(name,suspend);
+  link.cleanup=()=>{
+   document.removeEventListener('visibilitychange',suspend);
+   for(const name of events)window.removeEventListener(name,suspend);
+  };
   const valid=()=>current===link&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
   const lost=reason=>{
    if(link!==current)return;
@@ -70284,6 +70302,8 @@ function fwSportPuls(owner,valid,running){
  const zone=document.createElement('span'),limit=document.createElement('input');
  zone.className='fw-live-zone';zone.hidden=true;
  limit.type='number';limit.min='100';limit.max='240';limit.step='1';limit.inputMode='numeric';
+ // Auch kurze Trainingspausen trennen die aktiven Abschnitte. Der Sensor bleibt verbunden.
+ wrap.pauseTrace=()=>{segment++};
  const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
   const tick=Math.floor(Date.now()/1000);
   if(!active()||!running()||tick===second||ended)return;
@@ -71051,6 +71071,7 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
  const pause=()=>{
   pauseAt=null;pauseErledigt=true;nextHint.hidden=true;
   liveStop?.();if(teamText&&FW.teilen===uid)teamText.textContent='Anzeige pausiert. Beim Fortsetzen bist du wieder sichtbar.';
+  pulseDock?.pauseTrace();
   pauseTime=Date.now();total=elapsed(pauseTime);since=null;track();paint();fwDisplayAus();
   main.textContent='Fortsetzen';end.hidden=false;back.textContent='Verwerfen';
   info.textContent='Pause · Die Uhr steht.';sichern();
