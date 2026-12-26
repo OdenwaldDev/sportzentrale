@@ -318,7 +318,7 @@ const P696Spiel = (() => {
           const vor=Date.now()<Date.parse(d.start),vorbei=Date.now()>Date.parse(d.ende);
           const [tabelle,spielverlauf,woche,endstand]=await Promise.all([
             lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'verlauf',{filter:'alle'})),
-            lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand'))]);
+            lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand')),lade(true,()=>fotosLaden(d,true))]);
           const tage=Math.round((Date.parse(berlinTag(d.start))-Date.parse(heute()))/86400000);
           Object.assign(view,{vorschau:true,tabelle,spielverlauf,woche,endstand,filter:'alle',squad:{squad:[],bank:[],offen:false},
             spiel:{teilnahme:false,vor_start:vor,vorbei,tage_bis_start:tage,heute:heute(),teilnehmer:tabelle?.zeilen?.length,

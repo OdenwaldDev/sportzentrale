@@ -294,7 +294,7 @@
     const speichern=gruppenFoto(sub,uid);
   }
   // Höchstens so viele Packs für gemeinsame Läufe je Woche (543), beides vom Server, das Trainingslager zählt nicht mit
-  const gemZahl=g=>Number(g?.woche_max)>0&&Number.isFinite(Number(g.woche_zahl))?'Gemeinsame Läufe diese Woche: '+esc(g.woche_zahl)+'\u00a0von\u00a0'+esc(g.woche_max):'';
+  const gemZahl=g=>Number(g?.woche_max)>0&&Number.isFinite(Number(g.woche_zahl))?'Gemeinsame Bonus-Packs diese Woche: '+esc(g.woche_zahl)+'\u00a0von\u00a0'+esc(g.woche_max):'';
   const gemVoll=g=>Number(g?.woche_max)>0&&Number(g.woche_zahl)>=Number(g.woche_max)&&!g.pack_heute;
   // 32 Gemeinsamer Lauf: Suche statt langer Liste, Gewählte als Chips (R1, Punkt 8)
   async function gemeinsamBlatt(dlg,d,refresh,msg){
@@ -307,7 +307,7 @@
     const andereZeit=x=>!g.start_fehlt&&x.laeuft_heute&&x.zeit_passt===false,min=Number(g.start_min)||0;
     const glatt=t=>String(t||'').toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
     const sub=blatt(dlg,'Gemeinsamer Lauf','<p>Mit wem bist du gelaufen? Jeder trägt seinen Lauf selbst ein, das Foto reicht einmal.'+(min?' Es zählt für alle, die zur selben Zeit gelaufen sind. Zwischen euren Starts liegen höchstens '+esc(min)+' Minuten.':'')+'</p>'+
-      (gemZahl(g)?'<p class="p696sp-gemzahl" data-gemzahl><b>'+gemZahl(g)+'</b>'+(gemVoll(g)?'<br>Mehr Packs gibt es dafür diese Woche nicht.'+(g.lager_woche?'':' Das Trainingslager zählt extra.'):'')+'</p>':'')+
+      (gemZahl(g)?'<p class="p696sp-gemzahl" data-gemzahl><b>'+gemZahl(g)+'</b>'+(gemVoll(g)?'<br>Mehr Packs gibt es dafür diese Woche nicht.'+(g.lager_woche?'':' Das Trainingslager zählt extra.')+' Das Doppelpass-Pack bleibt möglich.':'')+'</p>':'')+
       (g.start_fehlt?'<p class="p696sp-hinweis p696sp-achtung" data-startfehlt>In deinem Lauf von heute fehlt die Startzeit. Darum zählt ein Foto heute nicht für dich.</p>':'')+
       ((g.abgedeckt||[]).length?'<p class="p696sp-hinweis p696sp-gut">'+esc(g.abgedeckt.join(', '))+' '+(g.abgedeckt.length===1?'hat':'haben')+' dich schon mit Foto eingetragen.'+(min&&!(g.gruppe>1)?' Es zählt, sobald eure Läufe zeitlich zusammenpassen.':'')+'</p>':'')+
       '<div class="p696sp-mitgewaehlt" data-gewaehlt role="group" aria-label="Gewählte Mitläufer"></div><p class="p696sp-hinweis p696sp-achtung" data-anderezeit role="status" hidden></p>'+
@@ -1075,7 +1075,7 @@
           else if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Wirklich entfernen?';}
           else{b.disabled=true;await api3(d,'entfernen',{spieler:b.dataset.spieler});msg('Foto entfernt.');await refresh();}
         }
-        else if(art==='fotofreigabe')await fotoFreigabe(d,b,s,zeichnen||refresh,msg);
+        else if(art==='fotofreigabe'||art==='fotoleitung')await fotoFreigabe(d,b,s,zeichnen||refresh,msg);
         else if(art==='werte'){b.disabled=true;await werte(dlg,d,refresh,msg);b.disabled=false;}
         else if(art==='verstanden'){localStorage.setItem(gesehenKey(d,b.dataset.id),'1');b.closest('[data-spiel-gestrichen]')?.remove();if(gestrichenHtml(d,s))zeichnen?.();}
         else if(art==='zu-duell'){(wahl[d.id]||(wahl[d.id]={})).tab='duell';s.tabTab='duell';dlg.querySelector('[data-go="tab/tabelle"]')?.click();}

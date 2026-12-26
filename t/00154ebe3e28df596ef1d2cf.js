@@ -414,6 +414,8 @@
     ].map(zaehl));
     if(!isCurrent())return;
     const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
+    // Alte Teilnehmerfotos vor dem separaten, rein flüchtigen Leitungsabruf verwerfen.
+    if(!member)forgetStand(uid,next.id);
     // In Spielrunden laden die drei Teile gleichzeitig, sonst wie bisher nacheinander
     if(spielt)await Promise.all([neben(club()),P696Spiel.refresh(next,ladeSchritt)]);
     else{await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
@@ -422,7 +424,7 @@
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
     d=next;d.stand=teamStand||alterStand;farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
-    if(member)rememberStand(uid);else forgetStand(uid,d.id);
+    if(member)rememberStand(uid);
     render();live();
   }
   let pulseNavigation=null;

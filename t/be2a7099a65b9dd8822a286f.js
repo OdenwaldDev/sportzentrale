@@ -632,21 +632,36 @@ function hzNightControl(track,merged,first,last,time,duration){
  track.setAttribute('data-hz-scrub','');
  control.className='hz-night-control';
  control.type='range';control.min='0';control.step='1';
- control.max=String(Math.max(1,Math.ceil((last-first)/60000)));
+ // Gleichmäßige Zeitachse auch bei sekundenkurzen Phasen. Tastatur stoppt an jeder Grenze.
+ const borders=[...new Set(merged.flatMap(p=>[p.start-first,p.stop-first]))].sort((a,b)=>a-b);
+ const unit=borders.every(t=>t%60000===0)?60000:1;
+ control.max=String((last-first)/unit);
+ if(unit===1)control.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const dir=['ArrowRight','ArrowUp'].includes(e.key)?1:['ArrowLeft','ArrowDown'].includes(e.key)?-1:0;
+  if(!dir)return;
+  e.preventDefault();e.stopPropagation();
+  const here=Number(control.value),minute=here+dir*60000;
+  const next=dir>0?borders.find(t=>t>here):borders.slice().reverse().find(t=>t<here);
+  if(next==null)return;
+  control.value=String(dir>0?Math.min(next,minute):Math.max(next,minute));
+  control.dispatchEvent(new Event('input',{bubbles:true}));
+ });
  control.value='0';
  control.setAttribute('aria-label','Zeitpunkt im Schlafverlauf');
  output.className='hz-night-output';
  // Den Wert meldet der native Regler bereits, nicht bei jedem Schritt doppelt vorlesen.
  output.setAttribute('aria-live','off');
  function show(){
-  const at=Math.min(last,first+Number(control.value)*60000);
+  const at=Math.min(last,first+Number(control.value)*unit);
   // Halb offene Intervalle. Der rechte Rand gehört noch zum letzten Abschnitt.
   const next=at===last?merged.length-1:merged.findIndex(p=>p.stop>at);
   const phase=merged[next];
   if(!phase)return;
   const gap=at<phase.start;
   const from=gap?(merged[next-1]?.stop??first):phase.start,to=gap?phase.start:phase.stop;
-  const text=time(at)+' · '+(gap?'Phase fehlt':names[phase.kind]||'Phase fehlt')+' · '+time(from)+' – '+time(to)+' · '+duration(to-from);
+  const precise=to-from<60000;
+  const text=time(at,precise)+' · '+(gap?'Phase fehlt':names[phase.kind]||'Phase fehlt')+' · '+time(from,from%60000!==0)+' bis '+time(to,to%60000!==0)+' · '+duration(to-from);
   track.style.setProperty('--pos',100*control.value/control.max+'%');
   output.textContent=text;
   control.setAttribute('aria-valuetext',text);
@@ -669,7 +684,8 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  // Bei der Zeitumstellung kann dieselbe Ortszeit zweimal vorkommen.
  const offsetChange=new Date(first).getTimezoneOffset()!==new Date(last).getTimezoneOffset();
  const clockFormat=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',...(offsetChange?{timeZoneName:'short'}:{})});
- const time=at=>clockFormat.format(at);
+ const shortFormat=new Intl.DateTimeFormat('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit',...(offsetChange?{timeZoneName:'short'}:{})});
+ const time=(at,seconds=false)=>(seconds?shortFormat:clockFormat).format(at);
  const head=document.createElement('h3');
  const range=document.createElement('span');range.className='hz-night-hours';
  range.textContent=time(first)+' – '+time(last);
@@ -709,10 +725,17 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
    plot.append(join);
   }
   Object.assign(bar.style,{left:x(p.start),width:(p.stop-p.start)*100/(last-first)+'%',top:(12.5+25*level)+'%',background:color});
-  bar.title=name+' · '+time(p.start)+' – '+time(p.stop);plot.append(bar);
+  bar.title=name+' · '+time(p.start,p.start%60000!==0)+' bis '+time(p.stop,p.stop%60000!==0);plot.append(bar);
   prev={stop:p.stop,level,color};
  }
  hzNightControl(plot,merged,first,last,time,duration);
+ // Ganze Prozentwerte mit größtem Rest, damit die drei Schlafanteile zusammen 100 ergeben.
+ const shares=stages.filter(([k])=>k!=='awake'&&totals[k]).map(([k])=>{
+  const exact=100*totals[k]/sleep;
+  return {k,percent:Math.floor(exact),rest:exact%1};
+ }).sort((a,b)=>b.rest-a.rest);
+ const missing=100-shares.reduce((sum,x)=>sum+x.percent,0);
+ shares.slice(0,missing).forEach(x=>x.percent++);
  for(const [kind,name,color] of stages){
   if(!totals[kind])continue;
   const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b');
@@ -720,7 +743,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
   label.textContent=name;
   value.textContent=duration(totals[kind]);
   if(complete&&kind!=='awake'){
-   const share=document.createElement('span'),percent=Math.round(100*totals[kind]/sleep);
+   const share=document.createElement('span'),percent=shares.find(x=>x.k===kind).percent;
    share.className='hz-stage-share';
    share.textContent=(percent===0?'<1':percent===100&&totals[kind]<sleep?'>99':percent)+' %';
    share.setAttribute('aria-label',share.textContent+' der Schlafzeit');
@@ -752,7 +775,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
   const rows=document.createElement('ol');
   function add(a,b,text){
    const row=document.createElement('li'),clock=document.createElement('time'),span=document.createElement('span');
-   clock.textContent=time(a)+' – '+time(b);span.textContent=text+' · '+duration(b-a);
+   clock.textContent=time(a,a%60000!==0)+' bis '+time(b,b%60000!==0);span.textContent=text+' · '+duration(b-a);
    row.append(clock,span);rows.append(row);
   }
   let end=first;

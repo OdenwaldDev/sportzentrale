@@ -168,7 +168,7 @@
         karte('Aufzeichnung oder Screenshot','Bei einer Aufzeichnung sucht die App die schnellste Strecke aus deinen Kilometerzeiten. Bei einem Screenshot kennt sie nur die ganze Strecke und rechnet aus deinem Schnitt hoch. Laufband zählt hier nie.')+
         karte('Schallmauern','5 km unter '+esc(aufzaehlung(mauerListe(w.mauern)))+' und 10 km unter '+esc(aufzaehlung(mauerListe(w.mauern_zehn)))+' Minuten: für jede Marke einmal ein '+mauerStufe+'-Pack.')+
         karte('Duell','Jeder hat pro Woche ein Duell über Laufkilometer. Ab Woche 2 forderst du am Montag selbst, sonst wird gelost. Sieg '+goldTxt(w.duell?.sieg)+' Gold, Gleichstand je '+goldTxt(w.duell?.gleich)+', Freilos '+goldTxt(w.duell?.freilos)+'. Wer pausiert, gibt sein Duell ab.')+
-        karte('Gemeinsam laufen','Zu zweit gibt es ein '+gem.stufe+'-Pack, ab '+gem.ab+' ein '+gem.gross+'-Pack, für jeden eins und höchstens eins am Tag'+(w.gemeinsam_woche?', '+esc(w.gemeinsam_woche)+' pro Woche':'')+'. Ab '+gem.lagerAb+' wird es zum Trainingslager: Dann ist es ein '+gem.lager+'-Pack, für jeden einmal pro Woche.'+(w.gemeinsam_woche?' Das Trainingslager zählt nicht zu den '+esc(w.gemeinsam_woche)+' Packs.':'')+
+        karte('Gemeinsam laufen','Zu zweit gibt es ein '+gem.stufe+'-Pack, ab '+gem.ab+' ein '+gem.gross+'-Pack, für jeden eins und höchstens eins am Tag'+(w.gemeinsam_woche?', '+esc(w.gemeinsam_woche)+' pro Woche':'')+'. Ab '+gem.lagerAb+' wird es zum Trainingslager: Dann ist es ein '+gem.lager+'-Pack, für jeden einmal pro Woche.'+(w.gemeinsam_woche?' Das Trainingslager zählt nicht zu den '+esc(w.gemeinsam_woche)+' Packs. Das Doppelpass-Pack gibt es auch nach Erreichen des Limits.':'')+
           (w.gemeinsam_start_min?' Ein gemeinsames Foto zählt nur, wenn ihr zur selben Zeit gelaufen seid: Eure Läufe überschneiden sich, und zwischen den Starts liegen höchstens '+esc(w.gemeinsam_start_min)+' Minuten. Trag beim Screenshot deine Startzeit ein. Ohne Foto zählt es, wenn eure Aufzeichnungen dieselbe Strecke zeigen.':''))+
         karte('Foto-Aufgabe','Jede Woche ein Ort oder Motiv. Wer ein Foto hochlädt, bekommt ein '+esc(STUFE[w.aufgabe_stufe]||'')+'-Pack. Alle in der Runde sehen das Foto.'+(w.aufgabe_vor_stufe?' In der Woche vor dem Start gibt es dafür ein '+esc(STUFE[w.aufgabe_vor_stufe]||'')+'-Pack, ohne Schatz und ohne Spielerkarte.':''))+
         karte('Mannschaftsziel','Schafft ihr zusammen das Ziel der Runde, bekommt jeder ein '+esc(STUFE[w.ziel_stufe]||'')+'-Pack.'))+
@@ -464,9 +464,9 @@
   }
   async function frischLaden(d,s,tab){
     const n={},hol=(k,aktion,p)=>api2(d,aktion,p).then(x=>{n[k]=x;},()=>{}),vor=!s.spiel||s.spiel.vor_start;
-    const fotos=()=>fotosLaden(d).then(x=>{n.fotos=x;},()=>{});
+    const fotos=()=>fotosLaden(d,spielerBlick(d,s)).then(x=>{n.fotos=x;},()=>{});
     if(spielerBlick(d,s)){
-      if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),...(vor?[]:[hol('woche','woche')])]);
+      if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[]:[hol('woche','woche')])]);
       if(tab==='puls')await hol('verlauf','verlauf',{filter:s.filter||'alle'});
       if(tab==='team')await hol('aufgabe','aufgabe');
       return n;
@@ -508,7 +508,7 @@
     const ort=document.createElement('div');ort.innerHTML=seite(tab,d,extraJetzt);const neu=ort.firstElementChild;if(!neu)return;
     const auf=neu.querySelectorAll('details');alt.querySelectorAll('details').forEach((x,i)=>{if(auf[i])auf[i].open=x.open;});
     // Verglichen wird ohne die Bilder (fotosHolen trägt sie selbst nach) und ohne „Gerade unterwegs“ (hält sich selbst aktuell)
-    const kern=el=>{const c=el.cloneNode(true);c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith(x.dataset.sf||''));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
+    const kern=el=>{const c=el.cloneNode(true);c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
       c.querySelectorAll('.p696sp-ich').forEach(x=>x.replaceChildren());
       c.querySelectorAll('.bonus [data-spiel="foto"]').forEach(x=>{
         x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-label');x.textContent='Foto';

@@ -16,9 +16,20 @@
       const r=indexedDB.open(FOTO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('foto',{keyPath:'key'});
       r.onsuccess=()=>ok(r.result);r.onerror=()=>{fotoDb=null;no(r.error);};}))).then(db=>new Promise((ok,no)=>{
         const tr=db.transaction('foto',art),q=tun(tr.objectStore('foto'));tr.oncomplete=()=>ok(q?.result);tr.onabort=tr.onerror=()=>no(tr.error);}))]);
-  async function fotosLaden(d){
+  async function fotosLaden(d,leitung=false){
     const uid=P696Tracker.owner(),lauf=++FOTO.lauf,wem=uid+'/'+d.id,gilt=()=>lauf===FOTO.lauf&&uid===P696Tracker.owner();
-    if(FOTO.wem!==wem){FOTO.bilder.clear();FOTO.wem=wem;}
+    if(FOTO.wem!==wem||FOTO.leitung!==leitung){FOTO.bilder.clear();FOTO.wem=wem;FOTO.leitung=leitung;FOTO.fassung=null;}
+    // Die Vorschau erhält nur separat freigegebene Fotos, ohne Gerätespeicher.
+    if(leitung){
+      const r=await api3(d,'leitung_liste').catch(()=>null);
+      if(!gilt())return;
+      const soll=new Map((Array.isArray(r?.fotos)?r.fotos:[]).map(x=>[String(x.id),x.v]));
+      for(const id of FOTO.bilder.keys())if(!soll.has(id)||soll.get(id)!==FOTO.fassung?.get(id))FOTO.bilder.delete(id);
+      FOTO.fassung=soll;
+      const fehlt=[...soll.keys()].filter(id=>!FOTO.bilder.has(id));
+      if(fehlt.length)void fotosHolen(d,uid,fehlt,soll,0,gilt,true).catch(()=>{});
+      return r;
+    }
     const r=await api3(d,'liste');
     if(!Array.isArray(r?.fotos)||!gilt())return r;
     const soll=new Map(r.fotos.map(x=>[String(x.id),x.v])),da=new Map();
@@ -38,13 +49,17 @@
     if(fehlt.length)void fotosHolen(d,uid,fehlt,soll,Date.parse(r.bis)||Date.now()+864e5,gilt).catch(()=>{});
     return r;
   }
-  async function fotosHolen(d,uid,ids,soll,bis,gilt){
+  async function fotosHolen(d,uid,ids,soll,bis,gilt,leitung=false){
     for(let i=0;i<ids.length;i+=10){
-      const r=await api3(d,'laden',{ids:ids.slice(i,i+10)});if(!gilt())return;
+      const r=await api3(d,leitung?'leitung_laden':'laden',{ids:ids.slice(i,i+10)});if(!gilt())return;
       const neu=(r?.fotos||[]).filter(x=>fotoOk(x.bild)&&soll.get(String(x.id))===x.v);
       neu.forEach(x=>{const id=String(x.id);FOTO.bilder.set(id,x.bild);
-        document.querySelectorAll('.p696sp-sf[data-sf="'+CSS.escape(id)+'"]:not(.da)').forEach(el=>{el.classList.add('da');el.innerHTML=fotoImg(x.bild);});});FOTO.tippbar?.();
-      if(neu.length)try{
+        document.querySelectorAll('.p696sp-sf[data-sf="'+CSS.escape(id)+'"]').forEach(el=>{
+          // Dieselbe Person kann in der geöffneten Tabelle ein neues Foto erhalten.
+          if(el.querySelector('img')?.getAttribute('src')===x.bild)return;
+          el.classList.add('da');el.innerHTML=fotoImg(x.bild);
+        });});FOTO.tippbar?.();
+      if(neu.length&&!leitung)try{
         localStorage.setItem(FOTO_BIS,String(bis));
         await fotoSpeicher('readwrite',st=>{if(gilt())neu.forEach(x=>st.put({key:uid+'/'+d.id+'/'+x.id,uid,c:d.id,id:String(x.id),v:x.v,bild:x.bild,bis}));});
         if(!gilt()&&(uid!==P696Tracker.owner()||FOTO.wem!==uid+'/'+d.id))await fotosVergessen(uid,d.id);
@@ -68,8 +83,9 @@
   function fotoZeile(d){
     const m=states.get(d)?.meinFoto;if(!m)return '';
     return '<button type="button" class="p696sp-zeilenknopf p696sp-fotozeile" role="switch" aria-checked="'+!!m.an+'" data-spiel="fotofreigabe"><span><b>Mein Foto auf meiner Spielerkarte</b><small>'+
-      (!m.an?'Aus. Die anderen sehen deine Anfangsbuchstaben.':m.da?'An. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.':'An. Es gibt noch kein Foto von dir.')+
-      '</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button>'+fotoVorschau(d,m)+
+      (!m.an?'Aus. Die anderen sehen deine Anfangsbuchstaben.':m.da?(m.leitung?'An. Teilnehmer und Spielleitung dieser Runde sehen dein Foto.':'An. Nur Teilnehmer der Runde sehen es, auch im Squad und in der Tabelle.'):'An. Es gibt noch kein Foto von dir.')+
+      '</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button>'+
+      (m.an&&typeof m.leitung==='boolean'?'<button type="button" class="p696sp-zeilenknopf p696sp-fotozeile" role="switch" aria-checked="'+m.leitung+'" data-spiel="fotoleitung"><span><b>Auch für die Spielleitung</b><small>Die Spielleitung dieser Runde darf dein Foto auch ohne eigene Teilnahme sehen. Jederzeit abwählbar.</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button>':'')+fotoVorschau(d,m)+
       (m.hochladen?'<div class="p696sp-fotoeigen" data-fotoeigen>'+(m.entfernt?'<p class="p696sp-hinweis">'+FOTO_ENTFERNT+'</p>':'')+'<button type="button" class="p696sp-knopf an" data-spiel="eigenesfoto">'+(m.eigen?'Foto ändern':'Eigenes Foto hochladen')+'</button>'+
         '<p class="p696sp-leise klein">'+(m.eigen?'Das hast du selbst hochgeladen. Es gilt für diese Runde.':(m.da?'Es ersetzt das Foto des Vereins für diese Runde. ':'')+'Hochladen schaltet das Foto für die Runde ein.')+'</p></div>':'');
   }
@@ -82,12 +98,29 @@
       '<figure>'+portrait(ich,'gross')+'<figcaption>Squad und Tabelle</figcaption></figure></div>'+
       '<p class="p696sp-leise klein">'+(m.an&&m.da?'Mit deinem Foto.':'Mit deinen Anfangsbuchstaben.')+'</p></div>';
   }
+  const fotoSchreibt=new Set();
   async function fotoFreigabe(d,b,s,danach,msg){
-    const an=b.getAttribute('aria-checked')!=='true',r=await api3(d,'freigabe',{an});
-    s.meinFoto=r?.mein||s.meinFoto;
-    await fotosLaden(d).catch(()=>{});
-    msg(an?'Dein Foto ist freigegeben.':'Dein Foto wird nicht mehr gezeigt.');await danach();
-    document.querySelector('[data-spiel="fotofreigabe"]')?.focus({preventScroll:true});
+    const uid=P696Tracker.owner(),key=uid+'/'+d.id;
+    if(!uid||fotoSchreibt.has(key)||states.get(d)!==s)return;
+    const leitung=b.dataset.spiel==='fotoleitung',an=b.getAttribute('aria-checked')!=='true';
+    const schalter=b.closest('dialog')?.querySelectorAll('[data-spiel="fotofreigabe"],[data-spiel="fotoleitung"]')||[b];
+    const aktuell=()=>uid===P696Tracker.owner()&&states.get(d)===s&&b.isConnected;
+    fotoSchreibt.add(key);
+    schalter.forEach(el=>el.disabled=true);
+    try{
+      const r=await api3(d,leitung?'leitung_freigabe':'freigabe',{an});
+      if(!aktuell())return;
+      const stand=await fotosLaden(d).catch(()=>null);
+      if(!aktuell())return;
+      s.meinFoto=stand?.mein||r?.mein||s.meinFoto;
+      const aktiv=leitung?s.meinFoto?.leitung:s.meinFoto?.an;
+      msg(aktiv!==an?'Fotofreigabe aktualisiert.':leitung?(an?'Freigabe für die Spielleitung gespeichert.':'Zusätzliche Freigabe entfernt.'):an?'Dein Foto ist freigegeben.':'Dein Foto wird nicht mehr gezeigt.');
+      await danach();
+    }finally{
+      fotoSchreibt.delete(key);
+      schalter.forEach(el=>el.disabled=false);
+    }
+    if(uid===P696Tracker.owner())document.querySelector(leitung?'[data-spiel="fotoleitung"]':'[data-spiel="fotofreigabe"]')?.focus({preventScroll:true});
   }
 
   // ===== Eigenes Foto und Foto melden (529, Lukas, 24.12.2026) =====
@@ -150,7 +183,7 @@
       galerieHinweis()+
       '<div class="p696sp-zuschnitt" data-zuschnitt hidden><div class="p696sp-ausschnitt"><canvas tabindex="0" role="img" aria-label="Ausschnitt deines Fotos. Mit den Pfeiltasten verschieben, mit Plus und Minus vergrößern."></canvas></div>'+
         '<p class="p696sp-hinweis p696sp-mitte">Zieh dein Gesicht in den Kreis.</p><label>Größe<input type="range" name="zoom" min="1" max="4" step="0.01" value="1"></label></div>'+
-      '<p class="p696sp-hinweis">'+NUR_DU+' Mit dem Speichern schaltest du „Mein Foto auf meiner Spielerkarte“ ein. Nur Teilnehmer der Runde sehen es. Ausschalten kannst du es jederzeit in deinem Bereich.</p>',
+      '<p class="p696sp-hinweis">'+NUR_DU+' Mit dem Speichern schaltest du „Mein Foto auf meiner Spielerkarte“ ein. Die Teilnehmer sehen es. Eine zusätzliche Freigabe für die Spielleitung gilt auch für das neue Bild. Du kannst beide Freigaben in deinem Bereich ändern.</p>',
       async(_,sub)=>{
         const bild=holen(),r=await P696Tracker.rpc('p696_spielerfotos',{c:d.id,aktion:'eigenes',p:{bild}},uid);
         if(uid!==P696Tracker.owner())return;
