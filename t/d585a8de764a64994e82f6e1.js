@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.809',v:'0.99.809',datum:'2026-12-26',titel:'Jugend',kurz:'Die richtige Mannschaft zur neuen Saison',punkte:[{t:'Beim Wechsel von der B- in die A-Jugend bleiben dein Konto und deine bisherigen Einträge erhalten.'},{r:'admin',t:'B-Jugend-Anfragen gehen an den Haupttrainer. Die Jugendleitung kann Trainer zwischen ihren Teams wechseln.'}]},
   {id:'0.99.808',v:'0.99.808',datum:'2026-12-26',titel:'Trainingspuls',kurz:'Klare Pausen in der Pulskurve',punkte:[{r:'team',t:'Nach einem App-Wechsel erscheint der Puls erst mit einem neuen Messwert. Auf dem Laufband und im Kurs zeigt die Kurve auch kurze Pausen als Lücke.'}]},
   {id:'0.99.807',v:'0.99.807',datum:'2026-12-26',titel:'Fit-Inn',kurz:'Direkt zum Training',punkte:[{r:'team',t:'Beim ersten Start siehst du beide Trainingsarten auf einen Blick. Sobald du tippst, endet das Intro.'}]},
   {id:'0.99.806',v:'0.99.806',datum:'2026-12-26',titel:'Heute',kurz:'Deine Reiterwahl bleibt erhalten',punkte:[{t:'Wenn du auf „Orga“ tippst, bleibst du dort, auch wenn die App deine Mannschaft erst danach lädt.'}]},

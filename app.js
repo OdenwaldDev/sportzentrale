@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.808', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.809', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20194,6 +20194,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.809',v:'0.99.809',datum:'2026-12-26',titel:'Jugend',kurz:'Die richtige Mannschaft zur neuen Saison',punkte:[{t:'Beim Wechsel von der B- in die A-Jugend bleiben dein Konto und deine bisherigen Einträge erhalten.'},{r:'admin',t:'B-Jugend-Anfragen gehen an den Haupttrainer. Die Jugendleitung kann Trainer zwischen ihren Teams wechseln.'}]},
   {id:'0.99.808',v:'0.99.808',datum:'2026-12-26',titel:'Trainingspuls',kurz:'Klare Pausen in der Pulskurve',punkte:[{r:'team',t:'Nach einem App-Wechsel erscheint der Puls erst mit einem neuen Messwert. Auf dem Laufband und im Kurs zeigt die Kurve auch kurze Pausen als Lücke.'}]},
   {id:'0.99.807',v:'0.99.807',datum:'2026-12-26',titel:'Fit-Inn',kurz:'Direkt zum Training',punkte:[{r:'team',t:'Beim ersten Start siehst du beide Trainingsarten auf einen Blick. Sobald du tippst, endet das Intro.'}]},
   {id:'0.99.806',v:'0.99.806',datum:'2026-12-26',titel:'Heute',kurz:'Deine Reiterwahl bleibt erhalten',punkte:[{t:'Wenn du auf „Orga“ tippst, bleibst du dort, auch wenn die App deine Mannschaft erst danach lädt.'}]},
@@ -37750,7 +37751,13 @@ async function zgKarte(nurNeue=false){
   let L = [];
   try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
   catch(e){ try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
-  L=L.filter(a=>a.frei || !zgErledigt.has(a.id));
+  for(const a of L)if(!a.frei&&a.art==='sonstiges'&&a.team==='b'){
+    for(const row of P.querySelectorAll('.urow[data-u],.zg-z[data-zg]')){
+      if(row.dataset.u===a.id)row.remove();
+      else if(row.dataset.zg===a.id)zgZeileWeg(row);
+    }
+  }
+  L=L.filter(a=>a.frei || (!(a.art==='sonstiges'&&a.team==='b')&&!zgErledigt.has(a.id)));
   const bestand=P.querySelector('.zg-karte');
   if(!nurNeue)bestand?.remove();
   L.filter(a => !a.frei).forEach(a => P.querySelectorAll(`.urow[data-u="${a.id}"]`).forEach(r => r.remove()));   // offene Anfragen nur oben, nicht doppelt als „gesperrt“
@@ -37819,6 +37826,16 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(!aktuell())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
+  // Alte Push-Links dürfen die Jugendfreigabe nicht als Gast öffnen.
+  if(!K.frei && P.art==='sonstiges' && P.team==='b'){
+    const M=svModal(`<div class="zk" id="zk"><p class="zk-auge">B-Jugend</p>
+      <h2>${svEsc(P.name||'Spieleranfrage')}</h2>
+      <p class="zk-hinweis">Spieler · B-Jugend</p>
+      <p>Der B-Jugend-Trainer bestätigt die Zuordnung. Erst mit der Unterschrift eines Elternteils wird der Zugang aktiv.</p>
+      <div class="zk-akt"><button type="button" class="btn" id="zkAb">Schließen</button></div></div>`);
+    M.querySelector('#zkAb').onclick=()=>closeOverlay();
+    return;
+  }
   const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : (K.frei ? K.rolle_jetzt==='spieler' : P.art==='spieler') && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
   // 0.99.23: Wer laut Organigramm einen Bereich leitet oder vertritt, wird als Abteilungsleiter oder Stellvertreter vorgeschlagen, nicht als Gast.
   // Funktionen setzt nur ein Admin (admin_funktion_set), darum gibt es die Auswahl nur für ihn.
@@ -37876,10 +37893,10 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     <select id="zkRolle" aria-label="Rolle">${frDarf ? '<optgroup label="Rolle">' : ''}${rollen.map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('')}${frDarf ? '</optgroup><optgroup label="Funktion in Bereichen">' + ['f:leitung', 'f:stellv'].map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('') + '</optgroup>' : ''}</select>
     <p class="zk-hinweis" id="zkRolleHinweis" hidden></p>
     ${K.rolle_moeglich === false ? `<p class="zk-hinweis">Vorschlag aus dem Organigramm: ${svEsc(zgName(K.rolle))}. Diese Rolle vergibt nur ein Admin.</p>` : ''}
-    <h3>Mit diesen Rechten</h3>
+    <details id="zkDetails"><summary style="padding:14px 0;cursor:pointer;font-weight:600">Bereiche und Aufgaben anpassen</summary>
     <div class="zk-rechte" id="zkRechte" role="group" aria-label="Bereiche"></div>
     <p class="zk-klein" id="zkRechteHilfe">${K.rechte_aendern ? 'Die Auswahl oben gilt für den ganzen Bereich. Einzelne Aufgaben kannst du darunter ergänzen.' : 'Einzelne Bereiche ändert nur ein Admin. Du gibst mit den Rechten der Rolle frei.'}</p>
-    <div id="zkTeile"></div><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
+    <div id="zkTeile"></div></details><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
     <div id="zkVergleich" class="zk-hinweis" role="status" hidden></div>
     <div class="zk-akt"><button type="button" class="btn" id="zkKlaeren" aria-describedby="zkSatz" hidden></button><button type="button" class="btn" id="zkOk" aria-describedby="zkSatz">${SVI('check')} ${K.frei ? 'Bestätigen' : 'Freigeben'}</button>${K.frei ? '' : '<button type="button" class="btn ghost" id="zkNein">Ablehnen</button>'}<button type="button" class="btn ghost" id="zkAb">Abbrechen</button></div>
   </div>`);
@@ -37927,10 +37944,12 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   };
   const malen = () => {
     const spielerrolle=eff()==='spieler';
+    const details=M.querySelector('#zkDetails');
+    if(details&&Z.rolle.startsWith('f:'))details.open=true;
     extra.hidden=!frDarf||Z.rolle==='admin'||spielerrolle;
     M.querySelector('#zkRechteHilfe').hidden=spielerrolle;
-    M.querySelector('#zkKorb').hidden=spielerrolle;
-    M.querySelector('#zkKorbTitel').hidden=spielerrolle;
+    M.querySelector('#zkKorb').hidden=spielerrolle||!zkHuete.length;
+    M.querySelector('#zkKorbTitel').hidden=spielerrolle||!zkHuete.length;
     { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ const t = Z.rolle === 'spieler' ? (eigeneNamen() ? 'Eigene Mannschaft: '+eigeneNamen()+'. Der Kaderplatz gibt die Mannschaft zum Ansehen frei.' : 'Über den Kaderplatz wird die eigene Mannschaft automatisch zum Ansehen freigegeben.') + ' Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.'
         : Z.rolle === 'helfer' ? 'Helfer sehen ihre Einsätze. Mannschaftsrechte gibt es nur für zugeordnete Teams.' : Z.rolle === 'viewer' ? 'Gäste sehen Termine, Rankings und Teile des Scoutings. Für Spieler, Helfer, Abteilungsleiter und Stellvertreter gibt es eigene Rollen.'
         : Z.rolle.startsWith('f:') ? zgName(Z.rolle) + ': Tipp unten die Bereiche an, die die Person ' + (Z.rolle === 'f:leitung' ? 'leitet' : 'vertritt') + '. Dort bekommt sie alles, was zur Funktion gehört. Dazu sieht sie, was jeder Gast sieht.' : ''; hw.textContent = t; hw.hidden = !t; } }
@@ -47155,7 +47174,7 @@ async function zhLaden(neu){
     try{
       const {data,error}=await SVB.sb.rpc('zugang_liste2');
       if(!error && Array.isArray(data)){
-        ZH.L=data.filter(a=>!a.frei && !zgErledigt.has(a.id));
+        ZH.L=data.filter(a=>!a.frei && !(a.art==='sonstiges'&&a.team==='b') && !zgErledigt.has(a.id));
         ZH.am=Date.now();
       }
     }finally{ZH.laedt=null;}
@@ -75182,6 +75201,105 @@ function pzlAlle(){ document.querySelectorAll('#panel-sponsoring [data-pzakte] .
 function pzlAufMerken(){ try{ localStorage.setItem('sv_partner_auf',String(Date.now())); }catch(e){} }
 if(typeof ptLink==='function'){ const vor=ptLink; ptLink=function(code){ pzlAufMerken(); return vor(code); }; }
 document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-pzk="zeigen"],[data-pzk="abschluss"],a[href*="partner.html"]'); if(t) pzlAufMerken(); },true);
+
+/* Trainerwechsel im Mannschaftskopf. Die Leitung wechselt nur die Teamzuordnung. */
+(() => {
+  if(typeof svtRender!=='function')return;
+  const stil=document.createElement('style');
+  stil.textContent=`
+    #panel-teams .jtw-start{min-height:44px;margin:6px 0;white-space:normal}
+    #modal .jtw{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere;color:#f1f5ef}
+    #modal .jtw h2{margin:0;padding-right:42px;font:800 26px/1.1 Heim,sans-serif}
+    #modal .jtw p{margin:0;color:#bed0c4;line-height:1.45}
+    #modal .jtw label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-weight:700}
+    #modal .jtw select{width:100%;min-width:0;min-height:46px;font:inherit;font-size:16px;background:#26312e;color:#f1f5ef;border:1px solid #718479;border-radius:10px;padding:8px}
+    #modal .jtw button{min-height:44px;white-space:normal}
+    #modal .jtw :focus-visible{outline:2px solid #c7dfbb;outline-offset:3px}
+    #modal .jtw [role=status]:empty{display:none}
+    #modal .jtw [role=status]{color:#ffbc83}
+    #overlay #modal .jtw button[type=submit]{background:#c7dfbb!important;color:#17241e!important;border-color:transparent}
+    #modal .jtw button:disabled{opacity:.55}
+    #overlay #modal.modal:has(>.jtw){background:#1b2221!important;max-width:560px}
+  `;
+  document.head.appendChild(stil);
+  const darf=(uid,m)=>uid&&uid===SVU?.id&&!window.__svbcOut&&svCurTab()==='teams'&&SVT.team===m&&
+    svtM(m).art==='jugend'&&svDarf('mannschaften:leitung_jugend')===true&&svDarf('team:'+m)===true;
+  const vorher=svtRender;
+  svtRender=function(){
+    const r=vorher.apply(this,arguments);
+    const kopf=document.querySelector('#panel-teams .svt-head'),uid=SVU?.id,m=SVT.team;
+    if(!kopf||!darf(uid,m)||kopf.parentNode.querySelector('.jtw-start'))return r;
+    const b=document.createElement('button');
+    b.type='button';b.className='btn ghost jtw-start';b.textContent='Trainer wechseln';
+    b.onclick=()=>{if(b.isConnected&&darf(uid,m))oeffnen(uid,m,b);};
+    void svtRpc('jugend_trainerwechsel_erlaubt',{p_team:m}).then(ok=>{
+      if(ok===true&&kopf.isConnected&&darf(uid,m)&&!kopf.parentNode.querySelector('.jtw-start'))kopf.after(b);
+    },()=>{});
+    return r;
+  };
+  async function oeffnen(uid,m,start){
+    const quelle=svtM(m).name;
+    const modal=svModal('<form class="jtw"><h2>Trainer wechseln</h2><p role="status">Trainerteam wird geladen …</p></form>');
+    const form=modal.querySelector('.jtw');
+    const aktuell=()=>form.isConnected&&modal.closest('.overlay.open')&&start.isConnected&&darf(uid,m);
+    const zurueck=()=>{closeOverlay();start.focus({preventScroll:true});};
+    function hinweis(text,erneut=false){
+      form.innerHTML='<h2>Trainer wechseln</h2><p role="status"></p><button class="btn ghost" type="button"></button>';
+      form.querySelector('p').textContent=text;
+      const b=form.querySelector('button');
+      b.textContent=erneut?'Neu laden':'Schließen';
+      b.onclick=()=>{if(erneut&&aktuell())oeffnen(uid,m,start);else zurueck();};
+      b.focus({preventScroll:true});
+    }
+    function fehler(e){
+      if(!aktuell())return;
+      if(e?.code==='42501'){hinweis('Für diesen Wechsel fehlt die Freigabe.');return;}
+      hinweis(e?.code==='P0001'?e.message:'Der aktuelle Stand konnte nicht bestätigt werden. Bitte lade das Trainerteam neu.',true);
+    }
+    try{
+      const antwort=await svtRpc('jugend_trainerwechsel',{p_von:m});
+      if(!aktuell())return;
+      if(!antwort.trainer.length)return hinweis('Für '+quelle+' ist kein Wechsel möglich. Prüfe die Trainerzuordnung mit der Administration.');
+      if(!antwort.ziele.length)return hinweis('Dir ist keine weitere Jugendmannschaft freigegeben.');
+      const {trainer,ziele}=antwort;
+      form.innerHTML='<h2>Trainer wechseln</h2><p></p><label>Trainer<select required name="trainer"></select></label>'+
+        '<label>Neue Mannschaft<select required name="ziel"></select></label><p role="status"></p>'+
+        '<button type="submit" class="btn" disabled>Wechsel bestätigen</button><button type="button" class="btn ghost">Abbrechen</button>';
+      form.querySelector('p').textContent='Bisherige Mannschaft: '+quelle;
+      const [person,ziel]=form.querySelectorAll('select'),[ok,ab]=form.querySelectorAll('button'),status=form.querySelector('[role=status]');
+      ab.onclick=zurueck;
+      person.add(new Option('Trainer auswählen',''));
+      trainer.forEach((t,i)=>person.add(new Option((t.name||'XX')+' · '+(t.funktion==='co'?'Co-Trainer':'Haupttrainer'),String(i))));
+      ziel.add(new Option('Mannschaft auswählen',''));
+      ziele.forEach((t,i)=>ziel.add(new Option(t.name,String(i))));
+      let laeuft=false;
+      const auswahl=()=>{
+        const t=trainer[person.value],z=ziele[ziel.value];
+        const konflikt=t?.funktion==='haupttrainer'&&z?.besetzt;
+        ok.disabled=laeuft||!t||!z||konflikt;
+        status.textContent=konflikt?'Die Zielmannschaft hat bereits einen Haupttrainer. Niemand wird ersetzt.':
+          t&&z?(t.name||'XX')+' wechselt ins Team „'+z.name+'“. Der Zugriff auf „'+quelle+'“ endet. Die Funktion bleibt gleich.':'';
+        return {t,z};
+      };
+      form.onchange=auswahl;
+      form.onsubmit=async ev=>{
+        ev.preventDefault();
+        if(!aktuell()||laeuft)return;
+        const {t,z}=auswahl();
+        if(ok.disabled)return;
+        laeuft=true;person.disabled=ziel.disabled=ok.disabled=ab.disabled=true;
+        status.textContent='Wechsel wird gespeichert …';
+        try{
+          const r=await svtRpc('jugend_trainerwechsel',{p_von:m,p_nach:z.id,p_trainer:t.id,p_funktion:t.funktion});
+          if(!aktuell())return;
+          if(r?.ok!==true)throw Error();
+          hinweis((t.name||'XX')+' gehört jetzt zum Team „'+z.name+'“. Der Zugriff auf „'+quelle+'“ ist beendet.');
+        }catch(e){fehler(e);}
+      };
+      person.focus({preventScroll:true});
+    }catch(e){fehler(e);}
+  }
+})();
 
 (function(){var s=document.createElement('style');s.textContent="/* svm163: Logos der Firmen als weiße Kachel. design-ausnahme: Logos der Partner brauchen hellen Grund */\n#panel-sponsoring .pz-lg.mit-logo{background:#fff!important;padding:5px;box-sizing:border-box;box-shadow:0 0 0 1px rgba(193,225,209,.18);} /* design-ausnahme: Logo der Firma auf weißem Grund */\n#panel-sponsoring .pz-lg.mit-logo img{width:100%;height:100%;object-fit:contain;display:block;}\n";document.head.appendChild(s);})();
 

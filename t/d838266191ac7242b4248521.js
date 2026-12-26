@@ -2487,7 +2487,7 @@ async function zhLaden(neu){
     try{
       const {data,error}=await SVB.sb.rpc('zugang_liste2');
       if(!error && Array.isArray(data)){
-        ZH.L=data.filter(a=>!a.frei && !zgErledigt.has(a.id));
+        ZH.L=data.filter(a=>!a.frei && !(a.art==='sonstiges'&&a.team==='b') && !zgErledigt.has(a.id));
         ZH.am=Date.now();
       }
     }finally{ZH.laedt=null;}

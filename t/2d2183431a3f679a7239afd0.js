@@ -1235,7 +1235,13 @@ async function zgKarte(nurNeue=false){
   let L = [];
   try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
   catch(e){ try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
-  L=L.filter(a=>a.frei || !zgErledigt.has(a.id));
+  for(const a of L)if(!a.frei&&a.art==='sonstiges'&&a.team==='b'){
+    for(const row of P.querySelectorAll('.urow[data-u],.zg-z[data-zg]')){
+      if(row.dataset.u===a.id)row.remove();
+      else if(row.dataset.zg===a.id)zgZeileWeg(row);
+    }
+  }
+  L=L.filter(a=>a.frei || (!(a.art==='sonstiges'&&a.team==='b')&&!zgErledigt.has(a.id)));
   const bestand=P.querySelector('.zg-karte');
   if(!nurNeue)bestand?.remove();
   L.filter(a => !a.frei).forEach(a => P.querySelectorAll(`.urow[data-u="${a.id}"]`).forEach(r => r.remove()));   // offene Anfragen nur oben, nicht doppelt als „gesperrt“
@@ -1304,6 +1310,16 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(!aktuell())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
+  // Alte Push-Links dürfen die Jugendfreigabe nicht als Gast öffnen.
+  if(!K.frei && P.art==='sonstiges' && P.team==='b'){
+    const M=svModal(`<div class="zk" id="zk"><p class="zk-auge">B-Jugend</p>
+      <h2>${svEsc(P.name||'Spieleranfrage')}</h2>
+      <p class="zk-hinweis">Spieler · B-Jugend</p>
+      <p>Der B-Jugend-Trainer bestätigt die Zuordnung. Erst mit der Unterschrift eines Elternteils wird der Zugang aktiv.</p>
+      <div class="zk-akt"><button type="button" class="btn" id="zkAb">Schließen</button></div></div>`);
+    M.querySelector('#zkAb').onclick=()=>closeOverlay();
+    return;
+  }
   const Z = { rolle: rollen.includes(rolleWahl) ? rolleWahl : (K.frei ? K.rolle_jetzt==='spieler' : P.art==='spieler') && rollen.includes('spieler') ? 'spieler' : rollen.includes(K.rolle) ? K.rolle : (rollen.includes(K.rolle_jetzt) ? K.rolle_jetzt : 'viewer'), hand:{}, spieler: !!K.spieler, helfer: !!K.helfer };
   // 0.99.23: Wer laut Organigramm einen Bereich leitet oder vertritt, wird als Abteilungsleiter oder Stellvertreter vorgeschlagen, nicht als Gast.
   // Funktionen setzt nur ein Admin (admin_funktion_set), darum gibt es die Auswahl nur für ihn.
@@ -1361,10 +1377,10 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     <select id="zkRolle" aria-label="Rolle">${frDarf ? '<optgroup label="Rolle">' : ''}${rollen.map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('')}${frDarf ? '</optgroup><optgroup label="Funktion in Bereichen">' + ['f:leitung', 'f:stellv'].map(r => `<option value="${r}">${svEsc(zgName(r))}</option>`).join('') + '</optgroup>' : ''}</select>
     <p class="zk-hinweis" id="zkRolleHinweis" hidden></p>
     ${K.rolle_moeglich === false ? `<p class="zk-hinweis">Vorschlag aus dem Organigramm: ${svEsc(zgName(K.rolle))}. Diese Rolle vergibt nur ein Admin.</p>` : ''}
-    <h3>Mit diesen Rechten</h3>
+    <details id="zkDetails"><summary style="padding:14px 0;cursor:pointer;font-weight:600">Bereiche und Aufgaben anpassen</summary>
     <div class="zk-rechte" id="zkRechte" role="group" aria-label="Bereiche"></div>
     <p class="zk-klein" id="zkRechteHilfe">${K.rechte_aendern ? 'Die Auswahl oben gilt für den ganzen Bereich. Einzelne Aufgaben kannst du darunter ergänzen.' : 'Einzelne Bereiche ändert nur ein Admin. Du gibst mit den Rechten der Rolle frei.'}</p>
-    <div id="zkTeile"></div><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
+    <div id="zkTeile"></div></details><p class="zk-satz" id="zkSatz" aria-live="polite"></p>
     <div id="zkVergleich" class="zk-hinweis" role="status" hidden></div>
     <div class="zk-akt"><button type="button" class="btn" id="zkKlaeren" aria-describedby="zkSatz" hidden></button><button type="button" class="btn" id="zkOk" aria-describedby="zkSatz">${SVI('check')} ${K.frei ? 'Bestätigen' : 'Freigeben'}</button>${K.frei ? '' : '<button type="button" class="btn ghost" id="zkNein">Ablehnen</button>'}<button type="button" class="btn ghost" id="zkAb">Abbrechen</button></div>
   </div>`);
@@ -1412,10 +1428,12 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   };
   const malen = () => {
     const spielerrolle=eff()==='spieler';
+    const details=M.querySelector('#zkDetails');
+    if(details&&Z.rolle.startsWith('f:'))details.open=true;
     extra.hidden=!frDarf||Z.rolle==='admin'||spielerrolle;
     M.querySelector('#zkRechteHilfe').hidden=spielerrolle;
-    M.querySelector('#zkKorb').hidden=spielerrolle;
-    M.querySelector('#zkKorbTitel').hidden=spielerrolle;
+    M.querySelector('#zkKorb').hidden=spielerrolle||!zkHuete.length;
+    M.querySelector('#zkKorbTitel').hidden=spielerrolle||!zkHuete.length;
     { const hw = M.querySelector('#zkRolleHinweis'); if(hw){ const t = Z.rolle === 'spieler' ? (eigeneNamen() ? 'Eigene Mannschaft: '+eigeneNamen()+'. Der Kaderplatz gibt die Mannschaft zum Ansehen frei.' : 'Über den Kaderplatz wird die eigene Mannschaft automatisch zum Ansehen freigegeben.') + ' Für freigeschaltete Mannschaften erscheint die Laufchallenge automatisch.'
         : Z.rolle === 'helfer' ? 'Helfer sehen ihre Einsätze. Mannschaftsrechte gibt es nur für zugeordnete Teams.' : Z.rolle === 'viewer' ? 'Gäste sehen Termine, Rankings und Teile des Scoutings. Für Spieler, Helfer, Abteilungsleiter und Stellvertreter gibt es eigene Rollen.'
         : Z.rolle.startsWith('f:') ? zgName(Z.rolle) + ': Tipp unten die Bereiche an, die die Person ' + (Z.rolle === 'f:leitung' ? 'leitet' : 'vertritt') + '. Dort bekommt sie alles, was zur Funktion gehört. Dazu sieht sie, was jeder Gast sieht.' : ''; hw.textContent = t; hw.hidden = !t; } }
