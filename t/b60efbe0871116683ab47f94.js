@@ -760,7 +760,8 @@
     }
     try{
       await T.recover(id||cached?.id);if(!current())return;
-      const activeRun=T.state().run;
+      const savedRun=T.state().run;
+      const activeRun=savedRun?.free&&savedRun.phase==='paused'&&id&&id!==savedRun.c&&navigator.onLine?null:savedRun;
       if(activeRun?.free){dlg.close();await freeOpen();return;}
       // Mit Netz steht der laufende Lauf sofort da, während die Runde lädt. Das ist nicht „Offline“.
       laedt=!!activeRun&&navigator.onLine;
@@ -787,7 +788,7 @@
   // Läuft gerade eine Aufzeichnung, führt die Karte auf der Startseite dorthin zurück
   function startKnopf(){
     const b=document.querySelector('#p696entry [data-go="los"]'),r=T.state().run;if(!b)return;
-    if(r?.free){b.dataset.vorher??=b.textContent;b.textContent=r.phase==='paused'?'Free Run auswerten':T.state().active?'Free Run läuft':'Free Run fortsetzen';return}
+    if(r?.free&&!(r.phase==='paused'&&b.closest('[data-hub]'))){b.dataset.vorher??=b.textContent;b.textContent=r.phase==='paused'?'Free Run auswerten':T.state().active?'Free Run läuft':'Free Run fortsetzen';return}
     const offen=r?.spiel===true&&r.c===homeModel?.id;
     if(offen){b.dataset.vorher??=b.textContent;b.textContent='Zurück zu deinem Lauf';}
     else if(b.dataset.vorher){b.textContent=b.dataset.vorher;delete b.dataset.vorher;}
@@ -852,26 +853,28 @@
       const prev=homeModel;
       homeModel=banner?x:null;
       // Bei unveränderter Teilnahme den Fokus und den vorhandenen Inhalt erhalten.
-      if(banner&&prev&&prev.id===x.id&&el.dataset.challenge===x.id&&el.dataset.los===los&&
-         ['admin','name','darf','teilnahme','mitglied_seit','jugendschutz'].every(k=>prev[k]===x[k])){
+      if(banner&&prev&&prev.id===x.id&&el.dataset.challenge===x.id&&el.dataset.los===los&&el.dataset.ended===String(ended)&&
+         ['admin','name','darf','teilnahme','mitglied_seit','jugendschutz','spiel','ende'].every(k=>prev[k]===x[k])){
         const total=el.querySelector('.p696-teamzahl');
         if(total&&JSON.stringify(prev.stand)!==JSON.stringify(x.stand))total.innerHTML=teamZahl(x.stand);
         farbe(el,x.stand);teamTicker();return;
       }
       if(banner){
-        el.dataset.challenge=x.id;el.dataset.los=los;
+        el.dataset.challenge=x.id;el.dataset.los=los;el.dataset.ended=String(ended);
         el.innerHTML='<img class="p696-laufbild" src="partner/laufkurve.webp" alt="" aria-hidden="true"><div class="p696-entry-content"><small>'+(ended?'Beendet · Rückblick':'Laufchallenge')+'</small><h3>'+esc(x.spiel?'696 Run Club':x.name)+'</h3><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt>'+teamAnzeige(x.stand)+'</div>'+
           action('los',x.spiel&&!ended&&!x.jugendschutz?'Zum Run Club':los,true)+'<div class="p696-entry-social" data-gemeinsam-slot></div>';
         const enter=()=>{
           if(uid!==me())return;
-          if(T.state().run?.c==='free-run')return freeOpen(false,el);
-          if(!x.spiel||ended||x.jugendschutz)return open(x.id);
+          const run=T.state().run,hubAllowed=x.spiel&&Date.parse(x.ende)>Date.now()&&!x.jugendschutz;
+          if(run?.c==='free-run'&&(run.phase!=='paused'||!hubAllowed))return freeOpen(false,el);
+          if(!hubAllowed)return open(x.id);
           const hub=document.createElement('dialog');
           hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
           hub.innerHTML='<header><div><small>SV/BSC MÖRLENBACH</small><strong>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>→</span></button>';
           hub.querySelector('header button').onclick=()=>hub.close();
           hub.querySelector('.fr696-winter').onclick=()=>{hub.close();if(me()===uid)void open(x.id)};
           const freeCard=freeBanner();
+          if(run?.free&&run.phase==='paused')freeCard.querySelector('strong').textContent='Free Run auswerten';
           freeCard.querySelector('small').textContent='OHNE WERTUNG';
           freeCard.querySelector('span').remove();
           freeCard.querySelector('b').textContent='→';
@@ -880,87 +883,6 @@
           const lanes='<svg aria-hidden="true" class="club-lanes" viewBox="0 0 420 104" preserveAspectRatio="none" fill="none">'+
             Array.from({length:9},(_,i)=>'<path d="M -10 '+(22+i*6)+' C 89 '+(111+i*4)+' 182 '+(7+i*10)+' 266 '+(33+i*7)+' S 388 '+(76-i*5)+' 434 '+(3+i*6)+'"/>').join('')+'</svg>';
           hub.insertAdjacentHTML('beforeend',lanes);
-          const board=document.createElement('section');
-          board.className='fr696-board';
-          board.innerHTML='<div>'+['Gold','Kilometer','Personal Best'].map((label,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><section aria-live="polite"></section>';
-          hub.querySelector('.fr696-winter').after(board);
-          let rows=null,mode=0,personal=null;
-          const draw=()=>{
-            const list=board.querySelector('section');
-            board.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
-            if(mode===2){
-              let runs=[];
-              try{runs=JSON.parse(localStorage.getItem('sv696/free/v1/'+uid)||'[]').filter(r=>r&&!r.manual)}catch{}
-              list.innerHTML=[1000,5000,10000].map(m=>{
-                const time=best696(runs,m,personal);
-                return '<div><span>'+m/1000+' km</span><b>'+(time?clock(time):'Offen')+'</b></div>';
-              }).join('');
-              return;
-            }
-            if(!rows){list.textContent=rows===null?'Bestenliste lädt …':'Bestenliste aktuell nicht verfügbar';return}
-            const key=mode?'meter':'gold';
-            const top=rows.filter(r=>Number.isFinite(+r[key])&&+r[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,3);
-            list.innerHTML=top.map((r,i)=>'<div><small>'+String(1+top.findIndex(v=>+v[key]===+r[key])).padStart(2,'0')+'</small><span>'+esc(r.name)+'</span><b>'+(mode?km(r.meter)+' km':Number(r.gold).toLocaleString('de-DE')+' Gold')+'</b></div>').join('')||'Noch keine Wertung';
-          };
-          const tabs=[...board.querySelectorAll('button')],results=board.querySelector('section');
-          board.setAttribute('aria-label','Bestenlisten');
-          board.firstElementChild.setAttribute('role','group');
-          board.firstElementChild.setAttribute('aria-label','Wertung auswählen');
-          board.style.touchAction='pan-y pinch-zoom';
-          let gesture=null,swiped=false,slide=null;
-          function selectBoard(i){
-            if(i===mode||i<0||i>=tabs.length)return;
-            const direction=Math.sign(i-mode);
-            mode=i;draw();
-            slide?.cancel();
-            if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-              slide=results.animate?.([{opacity:.55,transform:'translateX('+(direction*14)+'px)'},{opacity:1,transform:'none'}],
-                {duration:185,easing:'cubic-bezier(.16,.78,.26,1)'});
-            }
-          }
-          tabs.forEach((b,i)=>{
-            b.onclick=e=>{if(!swiped||!e.detail)selectBoard(i)};
-            b.onkeydown=e=>{
-              if(e.altKey||e.ctrlKey||e.metaKey)return;
-              const next={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
-              if(!Number.isInteger(next))return;
-              e.preventDefault();selectBoard(next);tabs[next].focus({preventScroll:true});
-            };
-          });
-          board.onpointerdown=e=>{
-            swiped=false;
-            gesture=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
-          };
-          board.onpointercancel=()=>{gesture=null};
-          board.onpointermove=e=>{
-            if(gesture?.id!==e.pointerId)return;
-            const dx=Math.abs(e.clientX-gesture.x),dy=Math.abs(e.clientY-gesture.y);
-            if(dy>12&&dy>dx){gesture=null;return}
-            if(dx>14&&dx>dy*1.5&&board.hasPointerCapture(e.pointerId)===false&&e.buttons){
-              try{board.setPointerCapture(e.pointerId)}catch{}
-            }
-          };
-          board.onpointerup=e=>{
-            if(gesture?.id!==e.pointerId)return;
-            const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;gesture=null;
-            if(Math.abs(dx)<38||Math.abs(dx)<Math.abs(dy)*1.5)return;
-            swiped=true;selectBoard(mode-Math.sign(dx));
-          };
-          draw();
-          let lastRead=0,request=0;
-          const refreshBoard=()=>{
-            if(!hub.open||uid!==me()||document.hidden||!navigator.onLine||Date.now()-lastRead<200)return;
-            lastRead=Date.now();
-            const seq=++request;
-            rpc('free_best_sync',{aktion:'lesen'},uid).then(data=>{
-              if(seq===request&&hub.open&&uid===me()){personal=data;if(mode===2)draw()}
-            }).catch(()=>{lastRead=0});
-          };
-          const events=[[window,'online'],[window,'focus'],[document,'visibilitychange']];
-          for(const [target,key] of events)target.addEventListener(key,refreshBoard);
-          rpc('p696_spiel',{c:x.id,aktion:'tabelle',p:{}},uid).then(data=>{
-            if(hub.open&&uid===me()){rows=Array.isArray(data?.zeilen)?data.zeilen:false;draw()}
-          }).catch(()=>{if(hub.open&&uid===me()){rows=false;draw()}});
           const start=Date.parse(x.start),label=hub.querySelector('.fr696-winter small');
           const countdown=()=>{
             const sec=Math.ceil((start-Date.now())/1000);
@@ -968,13 +890,13 @@
           };
           countdown();
           const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
-          hub.onclose=()=>{clearInterval(timer);for(const [target,key] of events)target.removeEventListener(key,refreshBoard);hub.remove()};
+          hub.onclose=()=>{clearInterval(timer);hub.remove()};
           const intro=document.createElement('div');
           intro.className='fr696-arrival';intro.setAttribute('aria-hidden','true');
           intro.innerHTML=lanes+'<div><strong>696</strong><span>RUN CLUB</span><i></i></div>';
           hub.append(intro);
           intro.addEventListener('animationend',e=>{if(e.target===intro)intro.remove()});
-          document.body.append(hub);hub.showModal();refreshBoard();
+          document.body.append(hub);hub.showModal();
           setTimeout(()=>intro.remove(),950);
         };
         el.querySelector('[data-go="los"]').onclick=enter;

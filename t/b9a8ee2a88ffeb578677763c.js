@@ -441,20 +441,21 @@
         du?.fordern_offen?'<div class="p696sp-k p696sp-zeile zwischen"><div><b>Noch kein Duell</b><span class="p696sp-leise">Fordern geht bis heute 23:59 Uhr.</span></div><button type="button" class="p696sp-knopf an" data-spiel="fordern">Fordern</button></div>':'';
   }
   // Podest und Liste der Gold-Tabelle, auch für „Vor dem Start“ (dort nur, wer schon Gold hat)
-  function goldListe(z){
+  function goldListe(z,distance=false){
+    const value=x=>distance?km(x.meter)+' km':goldTxt(x.gold);
     const ich=z.find(x=>x.meins),vor=ich?z.filter(x=>x.platz<ich.platz).sort((a,b)=>b.platz-a.platz)[0]:null;
     const name=x=>x.meins?'<b>Du</b>':esc(x.name);
     const drei=z.slice(0,3),podest=[drei[1],drei[0],drei[2]].filter(Boolean);
-    return '<div class="p696sp-podest2">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
-      return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+goldTxt(x.gold)+'</span></div></div>';}).join('')+'</div>'+
-      (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+goldTxt(x.gold)+'</b></li>').join('')+'</ol>':'');
+    return '<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
+      return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span></div></div>';}).join('')+'</div>'+
+      (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+'</b></li>').join('')+'</ol>':'');
   }
   function tabelleHtml(d,s){
     // Vor dem Start gibt es noch keine Woche und kein Duell, nur Goldliste und Angemeldete
     if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+vorstartListen(s)+'</div>';
     const z=s.tabelle?.zeilen||[];
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
-    const reiter='<div class="p696sp-seg3" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
+    const reiter='<div class="p696sp-seg3 p696sp-ranks" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['km','km'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
       '<button type="button" role="tab" class="'+(tab===k?'an':'')+'" aria-selected="'+(tab===k)+'" data-spiel="tabtab" data-tab="'+k+'">'+t+'</button>').join('')+'</div>';
     let inhalt='';
     if(tab==='gold'){
@@ -464,6 +465,14 @@
           (wo?wochenKarten(wo):'')+duellKarte(du)+
           '<p class="p696sp-leise klein">Gold aus Packs, Schätzen, Squad, Wochenwertung und Duell. Bei Gleichstand stehen mehr Laufkilometer vorn.</p>';
       }
+    }else if(tab==='km'){
+      const sorted=z.filter(x=>Number.isFinite(+x.meter)&&+x.meter>0).sort((a,b)=>b.meter-a.meter);
+      let rank=0;
+      const rows=sorted.map((x,i)=>{
+        if(!i||+x.meter!==+sorted[i-1].meter)rank=i+1;
+        return {...x,platz:rank};
+      });
+      inhalt=rows.length?goldListe(rows,true):'<p class="p696sp-leise">Noch keine Kilometer in dieser Challenge.</p>';
     }else if(tab==='woche'){
       const l=wo?.listen||{},preise=(wo?.preise||[]).map(goldTxt),pt=preise.length>1?preise.slice(0,-1).join(', ')+' und '+preise[preise.length-1]:preise.join('');
       const ws=s.wsicht==='gesamt'?'gesamt':'woche';
