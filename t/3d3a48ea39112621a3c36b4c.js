@@ -1143,7 +1143,7 @@
       const home=document.querySelector('#panel-home[data-bereich="gesundheit"]');
       return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
     };
-    let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatCount=0,beatSum=0,phase='';
+    let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
     modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><p class="fr-notice" role="status" aria-atomic="true"></p><div data-free></div></div>';
@@ -1195,8 +1195,14 @@
           T.state().run===pulseRun&&pulseRun.phase==='recording':
           phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
         pulse=hzDirektPuls(plugin,receiving,n=>{
-          if(pulseRun&&T.state().active&&receiving()&&n>0&&n<260){beatSum+=n;beatCount++}
-        });
+          if(!pulseRun||!T.state().active||!receiving()||n<=0||n>=260){lastBeat=null;return}
+          const at=Date.now(),dt=lastBeat?at-lastBeat.at:0;
+          // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
+          if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
+            beatArea+=dt*(lastBeat.n+n)/2;beatMs+=dt;
+          }
+          lastBeat={at,n,run:pulseRun};
+        },()=>{lastBeat=null});
         pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').textContent='Nur für dich. Kein Speichern.';
         laufPulsSkala(pulse,run||pulse,uid);

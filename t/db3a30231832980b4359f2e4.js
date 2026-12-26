@@ -912,7 +912,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    link.expiry=setTimeout(()=>{
     if(link!==current)return;
     value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';onGap?.();
-   },8000);
+   },3001); // Wie bei fwPulsVeraltet endet die Live-Anzeige nach drei Sekunden ohne Messpunkt.
    onSample?.(bpm);
   };
   try{

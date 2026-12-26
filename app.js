@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.824', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.825', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20196,6 +20196,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.825',v:'0.99.825',datum:'2026-12-26',titel:'Free Run',kurz:'Puls und Messdauer',punkte:[{t:'Nach dem Speichern siehst du, wie lange dein Puls erfasst wurde. Lücken zählen beim Durchschnitt nicht mit.'},{t:'Ohne neues Bluetooth-Signal verschwinden Puls und Zone nach drei Sekunden.'}]},
   {id:'0.99.824',v:'0.99.824',datum:'2026-12-26',titel:'Health',kurz:'Letzter Puls',punkte:[{t:'Mit dem nächsten Geräteupdate siehst du, wenn der Abruf deines letzten Pulses fehlschlägt. Andere verfügbare Werte bleiben sichtbar.'}]},
   {id:'0.99.823',v:'0.99.823',datum:'2026-12-26',titel:'B-Jugend',kurz:'Anfragen bestätigen',punkte:[{t:'Bei mehreren Anfragen siehst du, wen du gerade bestätigt hast und ob die Eltern noch unterschreiben müssen.'}]},
   {id:'0.99.822',v:'0.99.822',datum:'2026-12-26',titel:'Health',kurz:'Zur letzten Messung',punkte:[{t:'Fehlt ein Tageswert, kannst du im Wochenverlauf zum letzten gemessenen Tag springen. Beim Wischen im Schlafdiagramm bleibst du in deiner Nacht.'}]},
@@ -45577,7 +45578,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    link.expiry=setTimeout(()=>{
     if(link!==current)return;
     value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';onGap?.();
-   },8000);
+   },3001); // Wie bei fwPulsVeraltet endet die Live-Anzeige nach drei Sekunden ohne Messpunkt.
    onSample?.(bpm);
   };
   try{
@@ -82757,7 +82758,7 @@ const P696 = (() => {
       const home=document.querySelector('#panel-home[data-bereich="gesundheit"]');
       return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
     };
-    let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatCount=0,beatSum=0,phase='';
+    let history=[],timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
     modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><p class="fr-notice" role="status" aria-atomic="true"></p><div data-free></div></div>';
@@ -82809,8 +82810,14 @@ const P696 = (() => {
           T.state().run===pulseRun&&pulseRun.phase==='recording':
           phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
         pulse=hzDirektPuls(plugin,receiving,n=>{
-          if(pulseRun&&T.state().active&&receiving()&&n>0&&n<260){beatSum+=n;beatCount++}
-        });
+          if(!pulseRun||!T.state().active||!receiving()||n<=0||n>=260){lastBeat=null;return}
+          const at=Date.now(),dt=lastBeat?at-lastBeat.at:0;
+          // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
+          if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
+            beatArea+=dt*(lastBeat.n+n)/2;beatMs+=dt;
+          }
+          lastBeat={at,n,run:pulseRun};
+        },()=>{lastBeat=null});
         pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').textContent='Nur für dich. Kein Speichern.';
         laufPulsSkala(pulse,run||pulse,uid);
@@ -82875,6 +82882,7 @@ const P696 = (() => {
       if(!valid()){modal.close();return}
       if(waiting)return;
       const {run:r,signal,active}=T.state();
+      if(!active)lastBeat=null;
       if(!junior&&r&&!r.free){
         if(active){
           if(phase!=='other')stopPulse();
@@ -82993,9 +83001,9 @@ const P696 = (() => {
           localStorage.setItem(key,JSON.stringify(next));history=next;void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatCount>=5?'Ø Puls aus '+beatCount+' Messungen: '+Math.round(beatSum/beatCount)+' bpm. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
+          say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?'Ø Puls '+Math.round(beatArea/beatMs)+' bpm · '+clock(Math.floor(beatMs/1000))+' min mit Puls. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
         }
-        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatCount=beatSum=0;if(valid()){
+        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatMs=beatArea=0;lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
         }}
       }catch(err){say(err.message||'Bitte erneut versuchen.')}

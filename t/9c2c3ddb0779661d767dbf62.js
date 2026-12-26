@@ -11,6 +11,7 @@
       if(!valid()){modal.close();return}
       if(waiting)return;
       const {run:r,signal,active}=T.state();
+      if(!active)lastBeat=null;
       if(!junior&&r&&!r.free){
         if(active){
           if(phase!=='other')stopPulse();
@@ -129,9 +130,9 @@
           localStorage.setItem(key,JSON.stringify(next));history=next;void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatCount>=5?'Ø Puls aus '+beatCount+' Messungen: '+Math.round(beatSum/beatCount)+' bpm. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
+          say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?'Ø Puls '+Math.round(beatArea/beatMs)+' bpm · '+clock(Math.floor(beatMs/1000))+' min mit Puls. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
         }
-        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatCount=beatSum=0;if(valid()){
+        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatMs=beatArea=0;lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
         }}
       }catch(err){say(err.message||'Bitte erneut versuchen.')}
