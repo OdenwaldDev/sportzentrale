@@ -39,7 +39,7 @@
   calc.textContent=details?.calc||'Verbinde deinen Tracker, um deine Werte zu sehen.';
   meaning.textContent=details?.meaning||({Schlaf:'Nach dem Verbinden siehst du die erfasste Schlafdauer in Stunden und Minuten.',Erholung:'Nach dem Verbinden siehst du den Ruhepuls in Schlägen pro Minute. Er allein zeigt nicht, wie erholt du bist.',Belastung:'Nach dem Verbinden zeigen wir Aktivenergie in kcal. Daraus allein lässt sich kein persönlicher Belastungsscore ableiten.'})[label];
   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Schließen';
-  dismiss.onclick=()=>{if(local){panel.remove();local.close();return}dial.click();dial.focus({preventScroll:true})};
+  dismiss.onclick=()=>{if(local){panel.remove();local.close();return}if(group.backFromAnalysis?.())return;dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
   if(details?.phases)panel.append(hzSleepChart(details.phases));
   const context=details?.context?.();
@@ -130,7 +130,7 @@
    move(dx<0?1:-1,true);
   },{passive:false});
   panel.onkeydown=e=>{
-   if(e.key==='Escape'){e.stopPropagation();dismiss.click()}
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss.click()}
    if(e.defaultPrevented||e.target.closest?.('[data-hz-scrub]'))return;
    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();move(e.key==='ArrowRight'?1:-1,false)}
   };

@@ -1123,7 +1123,10 @@ function hzTagesform(home,uid){
     if(draft)status.textContent='Mahlzeit noch nicht gespeichert.';
    }
    const close=()=>{sheet.close();sheet.remove()};
-   get('button').onclick=close;
+   // Nur freiwilliges Schließen abfangen. Kontowechsel und Sperre schließen sofort.
+   const protectEdit=()=>owner()&&today.toDateString()===new Date().toDateString()&&pendingJournalEdit(null,true);
+   get('button').onclick=()=>{if(!protectEdit())close()};
+   sheet.addEventListener('cancel',e=>{if(protectEdit())e.preventDefault()});
    const guard=()=>{if(!owner()||today.toDateString()!==new Date().toDateString()){close();return false}return true};
    const need=document.createElement('details');
    need.className='hz-need';
@@ -1162,14 +1165,16 @@ function hzTagesform(home,uid){
      raw=updated;book=next;status.textContent='Gespeichert.';return true;
     }catch{status.textContent='Speichern nicht möglich. Prüfe deinen Gerätespeicher.';return false}
    }
-   function pendingFoodEdit(except){
-    const open=list.querySelector('.hz-edit-food');
-    if(!open||open===except)return false;
+   const editState=form=>JSON.stringify(Array.from(form.querySelectorAll('input,select'),el=>[el.value,el.validity.badInput]));
+   const initialEdits=new WeakMap();
+   function pendingJournalEdit(except,changedOnly=false){
+    const open=get('.hz-edit-session')||list.querySelector('.hz-edit-food');
+    if(!open||open===except||(changedOnly&&initialEdits.get(open)===editState(open)))return false;
     open.querySelector('output').textContent='Speichere die Änderung oder brich sie ab.';
-    open.elements.meal.focus();return true;
+    (open.elements.minutes||open.elements.meal).focus();return true;
    }
    function change(patch,except){
-    if(pendingFoodEdit(except))return false;
+    if(pendingJournalEdit(except))return false;
     const k=keys[index],next={...book,[k]:{...book[k],...patch}};
     if(save(next)){render();return true}
    }
@@ -1188,7 +1193,7 @@ function hzTagesform(home,uid){
     get('.hz-edit-session')?.remove();
     add.hidden=false;
     const editSession=i=>{
-     if(!guard()||!add.isConnected||get('.hz-edit-session'))return;
+     if(!guard()||!add.isConnected||pendingJournalEdit())return;
      const form=document.createElement('form'),entry=sessions[i];
      form.className='hz-edit-session';
      form.innerHTML='<label>Minuten<input name="minutes" type="number" inputmode="numeric" min="1" max="999" required></label><label>Anstrengung (1 bis 10)<input name="effort" type="number" inputmode="numeric" min="1" max="10" required></label><output></output><button type="submit">Speichern</button><button type="button">Abbrechen</button>';
@@ -1214,9 +1219,10 @@ function hzTagesform(home,uid){
        const kind=form.elements.kind.value;
        if(trainingTypes.has(kind))next[i].kind=kind;else delete next[i].kind;
       }
-      if(change({sessions:next}))add.focus();
+      if(change({sessions:next},form))add.focus();
       else form.querySelector('output').textContent=status.textContent;
      };
+     initialEdits.set(form,editState(form));
      add.hidden=true;add.after(form);minutes.focus();
     };
     add.onclick=()=>editSession(sessions.length);
@@ -1250,7 +1256,7 @@ function hzTagesform(home,uid){
      btn.type='button';btn.textContent=j===6?'Heute':dates[j].toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
      value.textContent=total===null?'Kein Eintrag':total.toLocaleString('de-DE')+' kcal';
      btn.append(value);if(j===index)btn.setAttribute('aria-current','date');
-     btn.onclick=()=>{if(!btn.isConnected||!guard()||pendingFoodEdit())return;week.open=false;jump(j);week.querySelector('summary').focus()};
+     btn.onclick=()=>{if(!btn.isConnected||!guard()||pendingJournalEdit())return;week.open=false;jump(j);week.querySelector('summary').focus()};
      rows.append(btn);
     });
     list.replaceChildren();
@@ -1262,7 +1268,7 @@ function hzTagesform(home,uid){
      edit.setAttribute('aria-label',m.name+' ändern');row.className='hz-food-line';
      edit.onclick=()=>{
       if(!edit.isConnected||!guard())return;
-      if(pendingFoodEdit())return;
+      if(pendingJournalEdit())return;
       const form=meal.cloneNode(true);form.className='hz-edit-food';
       form.elements.meal.value=m.name;form.elements.kcal.value=m.kcal;
       form.querySelector('button').textContent='Änderung speichern';
@@ -1276,6 +1282,7 @@ function hzTagesform(home,uid){
        const next=items.slice();next[i]={name,kcal};
        if(change({items:next},form))list.children[i].querySelector('button').focus();
       };
+      initialEdits.set(form,editState(form));
       row.hidden=true;row.after(form);form.elements.meal.focus();
      };
      row.append(label,edit,del);list.append(row);
@@ -1288,7 +1295,7 @@ function hzTagesform(home,uid){
     if(Object.keys(recent).length!==Object.keys(book).length&&!save(recent))return;
     render();restoreMeal();
    }catch{status.textContent='Tagebuch kann nicht geöffnet werden.';sheet.querySelectorAll('form button,.hz-journal-date button').forEach(b=>b.disabled=true)}
-   const jump=i=>{if(i<0||i>6||!guard()||pendingFoodEdit())return;index=i;status.textContent='';render();restoreMeal()};
+   const jump=i=>{if(i<0||i>6||!guard()||pendingJournalEdit())return;index=i;status.textContent='';render();restoreMeal()};
    nav.firstChild.onclick=()=>jump(index-1);nav.lastChild.onclick=()=>jump(index+1);
    profile.onsubmit=e=>{
     e.preventDefault();const {cm,kg}=profile.elements;

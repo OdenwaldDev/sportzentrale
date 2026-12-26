@@ -149,7 +149,22 @@ const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'h
 
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
+async function fwVerwerfenFragen(...args){
+  if(FW.rueckfrage||document.querySelector('.sv-trainfrage[open]'))return false;
+  const answer=svTrainingFrage(...args);
+  const dialog=document.querySelector('.sv-trainfrage[open]');
+  if(!dialog)return answer;
+  FW.rueckfrage=dialog;
+  try{
+    const accepted=await answer;
+    return FW.rueckfrage===dialog&&accepted;
+  }finally{
+    if(FW.rueckfrage===dialog)FW.rueckfrage=null;
+  }
+}
 function fwSitzungEnde(){
+  const dialog=FW.rueckfrage;FW.rueckfrage=null;
+  if(dialog?.open)dialog.close();
   FW.liveAus?.();FW.teilen=null;
   FW.demo=null;
   FW.kurzprofil=null;FW.fremdeSaetze=null;FW.schwerZurueck=null;FW.pauseZurueck=null;FW.reihenfolge=null;
@@ -295,14 +310,18 @@ function fwBinden(h){
    fwWochenwahl(reflection,choices,tips);
  }
  h.querySelectorAll('[data-fw-zu]').forEach(b => b.onclick = async()=>{
-  if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id)return fwZu();
+  if(!b.isConnected)return;
+  if(!FW.owner||FW.owner!==SVU?.id)return fwZu();
   if(FW.demo)return fwZu();
+  const pending=h.querySelector('#fwW')?.confirmLeave;
+  if(pending&&!(await pending()))return;
+  if(!b.isConnected||!FW.owner||FW.owner!==SVU?.id||window.__svbcOut)return;
   const form=h.querySelector('.fw-ergb .fw-last');
   if(form?.hasPendingLoad?.()){
    if(document.querySelector('.sv-trainfrage[open]'))return;
    const owner=FW.owner;
    form.open=true;
-   const discard=await svTrainingFrage('Trainingslast verwerfen?',
+   const discard=await fwVerwerfenFragen('Trainingslast verwerfen?',
     [['Dein Training bleibt gespeichert.','Nur die Änderungen an Dauer und Anstrengung im persönlichen Tagebuch gehen verloren.']],
     'Verwerfen','Weiter bearbeiten');
    if(!b.isConnected||!form.isConnected||FW.owner!==owner||SVU?.id!==owner||window.__svbcOut)return;
@@ -2177,16 +2196,29 @@ function fwSatz(){
      }
     }catch{}
   }
+  let unsaved=false;
+  reps.confirmLeave=async()=>{
+    if(!current()||window.__svbcOut)return false;
+    if(!unsaved||h.querySelector('#fwMessen')?.disabled)return true;
+    if(document.querySelector('.sv-trainfrage[open]'))return false;
+    const leave=await fwVerwerfenFragen('Satz verlassen?',
+     [['Eingaben nicht gesichert.',' Deine Änderungen an diesem Satz gehen verloren.']],
+     'Verwerfen','Weiter bearbeiten');
+    if(!current()||window.__svbcOut)return false;
+    if(!leave)(validate()||reps).focus();
+    return leave;
+  };
   function remember(started=false){
     if(!current())return;
+    unsaved=true;
     fwWiederStart.angebot=owner;
     discard();
     if(validate())return;
     const raw=JSON.stringify({stamp,at:Date.now(),started,wdh,kg:weight?kg:null});
-    try{sessionStorage.setItem(draftKey,raw)}catch{}
+    try{sessionStorage.setItem(draftKey,raw);unsaved=false}catch{}
     try{
      if(deviceAllowed()&&localStorage.getItem(deviceKey)===deviceRaw){
-      localStorage.setItem(deviceKey,raw);deviceRaw=raw;
+      localStorage.setItem(deviceKey,raw);deviceRaw=raw;unsaved=false;
      }
     }catch{h.querySelector('#fwMsg').textContent='Neustartsicherung nicht verfügbar.'}
   }
@@ -2261,7 +2293,7 @@ function fwSatz(){
     if(b.dataset.fwW){
      if(!/^\d{1,3}$/.test(reps.value)){reps.focus();return}
      reps.value=String(Math.max(1,Math.min(200,Number(reps.value)+Number(b.dataset.fwW))));
-     return;
+     remember();return;
     }
     weight.value='0';
    }
@@ -2270,7 +2302,7 @@ function fwSatz(){
    else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
    showValues();updateSuggestion();remember();source.textContent='Deine Eingabe';
   });
-  h.querySelector('#fwUeb').onclick = fwStart;
+  h.querySelector('#fwUeb').onclick=async()=>{if(FW.demo||await reps.confirmLeave())fwStart()};
   h.querySelector('#fwAbbruch').onclick=()=>{if(current())discard();fwUnterbrechen(h)};
   const mehr=rest.length>1;
   const spaeter=fwReihenfolge(d);

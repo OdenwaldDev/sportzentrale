@@ -643,22 +643,29 @@
    summary.querySelectorAll('.hz-series').forEach(row=>{
     row.showDay(i);
     const dial=row.dial(i),details=dial.onclick;
+    dial.openAnalysis=details;
     dial.dataset.measure=row.dataset.measure;
     if(!sheet.open)dial.setAttribute('aria-haspopup','dialog');
     dial.onclick=()=>{
      if(!active()||!dial.isConnected||dial.parentElement!==rings)return;
      if(!sheet.open){
+      returnDay=index;
       returnMeasure=row.dataset.measure;
       picked=row;
       launch.click();
       return;
      }
-     if(!returnMeasure){
+     if(rings.querySelector('.hz-ringinfo')){
       details();
       picked=row;
       paintWeek();
       sheet.scrollTop=0;
       return;
+     }
+     if(!returnMeasure){
+      overviewEntry={key:row.dataset.measure,scroll:sheet.scrollTop};
+      returnMeasure=row.dataset.measure;
+      days.before(focus);
      }
      picked=row;
      paintWeek();
@@ -779,7 +786,7 @@
   const plot=focus.querySelector('.hz-plot'),canvas=plot.firstElementChild;
   const rows=Array.from(trends.children);
   let picked=rows.find(row=>Number.isFinite(row.series[6]))||rows[0];
-  let returnMeasure=null,phaseDay=null;
+  let returnMeasure=null,returnDay=null,phaseDay=null,overviewEntry=null;
   function paintWeek(){
    const {series,format,dataset:{measure:key}}=picked;
    if(returnMeasure){
@@ -794,11 +801,12 @@
     phaseDay=phaseIndex;
     focus.querySelector('.hz-sleep-chart')?.remove();
     const phases=phaseDay===null?null:picked.phasesFor?.(phaseDay);
-    if(phases)focus.append(hzSleepChart(phases));
+    if(phases)analysis.before(hzSleepChart(phases));
    }
    const color={sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key];
    focus.style.setProperty('--tone',color);
    const nums=series.filter(Number.isFinite),earlier=series.slice(0,index).filter(Number.isFinite);
+   analysis.hidden=!Number.isFinite(series[index])&&!earlier.length;
    const mixed=picked.mixed;
    const average=mixed?null:hzReferenz(key,earlier);
    const [basis,dates]=method.querySelectorAll('p');
@@ -907,6 +915,25 @@
   const previousReading=document.createElement('button');
   previousReading.type='button';previousReading.className='hz-previous-reading';previousReading.hidden=true;
   focus.append(strip,insight,previousReading,allowMetric);trends.before(focus,recovery,method);
+  let analysisEntry=null;
+  const analysis=document.createElement('button');
+  analysis.type='button';analysis.className='hz-more-metric';
+  analysis.textContent='Messwert im Detail ›';
+  analysis.onclick=()=>{
+   if(!active()||!sheet.open||!returnMeasure)return;
+   const dial=Array.from(rings.querySelectorAll('.hz-rund')).find(el=>el.dataset.measure===picked.dataset.measure);
+   if(!dial)return;
+   analysisEntry={returnMeasure,overviewEntry,day:index,key:picked.dataset.measure,scroll:sheet.scrollTop};
+   recovery.before(focus);
+   returnMeasure=null;overviewEntry=null;
+   delete sheet.dataset.metric;
+   sheet.setAttribute('aria-label','Health · Deine Woche');
+   sheet.querySelector('.hz-help-head strong').textContent='Health';
+   rings.backFromAnalysis=toOverview;
+   dial.openAnalysis();
+   paintWeek();sheet.scrollTop=0;
+  };
+  focus.append(analysis);
   const all=document.createElement('details');
   all.className='hz-all-trends';all.innerHTML='<summary>Alle Werte vergleichen</summary>';
   trends.before(all);all.append(trends);
@@ -981,23 +1008,51 @@
     choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
    }
   };
-  sheet.querySelector('button').onclick=()=>sheet.close();
+  function toOverview(){
+   if(analysisEntry&&rings.querySelector('.hz-ringinfo')&&active()){
+    const entry=analysisEntry;analysisEntry=null;
+    returnMeasure=entry.returnMeasure;overviewEntry=entry.overviewEntry;
+    picked=rows.find(row=>row.dataset.measure===entry.key)||picked;
+    days.before(focus);
+    show(entry.day);
+    sheet.scrollTop=entry.scroll;
+    (analysis.hidden?choices.querySelector('[aria-pressed=true]'):analysis)?.focus({preventScroll:true});
+    return true;
+   }
+   if(!overviewEntry)return false;
+   const {key,scroll}=overviewEntry;
+   overviewEntry=null;returnMeasure=null;
+   recovery.before(focus);
+   delete sheet.dataset.metric;
+   sheet.setAttribute('aria-label','Health · Deine Woche');
+   sheet.querySelector('.hz-help-head strong').textContent='Health';
+   paintWeek();sheet.scrollTop=scroll;
+   rings.querySelector('[data-measure="'+key+'"]')?.focus({preventScroll:true});
+   return true;
+  }
+  sheet.addEventListener('cancel',e=>{if(toOverview())e.preventDefault()});
+  sheet.querySelector('button').onclick=()=>{if(!toOverview())sheet.close()};
   let returnLink=null;
   sheet.onclose=()=>{
    restoreDetails?.();sheet.stopPlot();
    if(!sheet.isConnected)return;
    launch.before(nav,rings,jump);
+   // Der Tag in der Analyse ist unabhängig von der zuvor sichtbaren Startseite.
+   const origin=returnMeasure;overviewEntry=null;analysisEntry=null;
+   returnMeasure=null;
+   if(Number.isInteger(returnDay)&&index!==returnDay)show(returnDay);
+   returnDay=null;
    rings.querySelector('.hz-ringinfo')?.remove();
    rings.querySelectorAll('.hz-rund').forEach(dial=>{
     dial.setAttribute('aria-expanded','false');
     dial.setAttribute('aria-haspopup','dialog');
-    if(returnMeasure===dial.dataset.measure)returnLink=dial;
+    if(origin===dial.dataset.measure)returnLink=dial;
    });
-   if(returnMeasure)recovery.before(focus);
+   if(origin)recovery.before(focus);
    delete sheet.dataset.metric;
    sheet.setAttribute('aria-label','Health · Deine Woche');
    sheet.querySelector('.hz-help-head strong').textContent='Health';
-   returnMeasure=null;phaseDay=null;
+   phaseDay=null;
    focus.querySelector('.hz-sleep-chart')?.remove();
    const tips=content.querySelector(':scope > .hz-sync-help');
    if(tips){tips.open=false;summary.append(tips)}
