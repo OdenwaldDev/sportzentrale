@@ -728,13 +728,59 @@ function hzNightControl(track,merged,first,last,time,duration){
   interval.textContent=time(from,from%60000!==0)+' – '+time(to,to%60000!==0);
   control.setAttribute('aria-valuetext',text);
  }
+ let picked=null;
+ function clearPick(){
+  if(!picked)return;
+  picked.button.removeAttribute('data-current');
+  track.parentElement.querySelector('.hz-phase-local')?.remove();
+  track.removeAttribute('data-picked');
+  output.setAttribute('aria-live','off');
+  picked=null;
+  show();
+ }
  control.addEventListener('input',event=>{
+  clearPick();
   if(event.isTrusted&&document.activeElement!==control)control.focus({preventScroll:true});
   show();
  });
  track.append(control);
  const head=track.parentElement.querySelector('h3');
  head.after(output);show();
+ return (button,kind)=>{
+  const phases=merged.filter(p=>p.kind===kind);
+  button.addEventListener('blur',clearPick);
+  button.addEventListener('click',()=>{
+   const index=picked?.button===button?(picked.index+1)%phases.length:0;
+   if(document.activeElement!==button)button.focus({preventScroll:true});
+   picked={button,index};
+   button.dataset.current='';
+   track.dataset.picked='';
+   output.setAttribute('aria-live','polite');
+   control.value=String((phases[index].start-first)/unit);
+   show();
+   moment.textContent=duration(phases[index].stop-phases[index].start);
+   if(phases.length>1)moment.textContent+=' · '+(index+1)+' von '+phases.length;
+   const panel=track.closest('.hz-help-page');
+   if(panel){
+    const bounds=panel.getBoundingClientRect(),top=output.getBoundingClientRect().top;
+    const bottom=button.getBoundingClientRect().bottom;
+    if(bottom-top<=panel.clientHeight-12){
+     track.parentElement.querySelector('.hz-phase-local')?.remove();
+     if(top<bounds.top+6)panel.scrollTop+=Math.floor(top-bounds.top-6);
+    }else{
+     // Bei geringer Höhe bleibt das Tippziel am selben Ort.
+     let local=track.parentElement.querySelector('.hz-phase-local');
+     if(!local){
+      local=document.createElement('small');local.className='hz-phase-local';
+      local.setAttribute('aria-hidden','true');button.parentElement.after(local);
+     }
+     local.textContent=stage.textContent+' · '+interval.textContent+' · '+duration(phases[index].stop-phases[index].start);
+     local.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
+   }
+  });
+ };
+
 }
 
 function hzSleepChart({merged,totals,wakes,sleep,reported}){
@@ -762,10 +808,13 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  const dateFormat=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'long'});
  nightDate.textContent=new Date(first).toDateString()===new Date(last).toDateString()
   ?dateFormat.format(first):(dateFormat.formatRange?.(first,last)??(dateFormat.format(first)+' – '+dateFormat.format(last)));
- head.append(nightDate,'Schlafphasen',total,range);section.append(head);
+ // Die Gesamtdauer kann über das Zeitfenster der gelieferten Phasen hinausgehen.
+ const partial=Number.isFinite(reported)&&reported-sleep>=60000;
+ if(partial)range.textContent='Phasendaten · '+range.textContent;
+ head.append(nightDate,partial?'Schlaf gesamt':'Schlafphasen',total,range);section.append(head);
  // Gesamtschlaf und Zeitspanne sind verschieden. Lücken können auch Wachzeit sein.
  const complete=Number.isFinite(reported)&&Math.abs(reported-sleep)<60000;
- if(Number.isFinite(reported)&&reported-sleep>=60000){
+ if(partial){
   const coverage=document.createElement('p');
   coverage.className='hz-stage-coverage';
   coverage.textContent='Phasen für '+duration(sleep)+' von '+duration(reported)+' Schlaf';
@@ -795,7 +844,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
   bar.title=name+' · '+time(p.start,p.start%60000!==0)+' bis '+time(p.stop,p.stop%60000!==0);plot.append(bar);
   prev={stop:p.stop,level,color};
  }
- hzNightControl(plot,merged,first,last,time,duration);
+ const bindPhase=hzNightControl(plot,merged,first,last,time,duration);
  // Ganze Prozentwerte mit größtem Rest, damit die drei Schlafanteile zusammen 100 ergeben.
  const shares=stages.filter(([k])=>k!=='awake'&&totals[k]).map(([k])=>{
   const exact=100*totals[k]/sleep;
@@ -805,8 +854,9 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  shares.slice(0,missing).forEach(x=>x.percent++);
  for(const [kind,name,color] of stages){
   if(!totals[kind])continue;
-  const row=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b');
+  const row=document.createElement('button'),label=document.createElement('span'),value=document.createElement('b');
   row.style.setProperty('--tone',color);
+  label.className='hz-stage-label';
   label.textContent=name;
   value.textContent=duration(totals[kind]);
   if(complete&&kind!=='awake'){
@@ -816,13 +866,21 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
    share.setAttribute('aria-label',share.textContent+' der Schlafzeit');
    value.append(share);
   }
-  row.append(label,value);legend.append(row);
+  row.type='button';
+  row.append(label,value);
+  row.setAttribute('aria-label',name+' · '+duration(totals[kind])+(value.querySelector('span')?' · '+value.querySelector('span').textContent:'')+' · im Verlauf zeigen');
+  bindPhase?.(row,kind);legend.append(row);
  }
- if(last-first>=120000&&!offsetChange){
+ if(last-first>=120000){
   const axis=document.createElement('footer');
   axis.className='hz-night-axis';axis.setAttribute('aria-hidden','true');
-  for(const at of [first,(first+last)/2,last]){
-   const tick=document.createElement('time');tick.textContent=time(at);axis.append(tick);
+  const midpoint=first+(last-first)/2;
+  for(const at of [first,midpoint,last]){
+   const tick=document.createElement('time');
+   // Ortszeiten am Rand eindeutig lassen, in der Mitte die verstrichene Zeit zeigen.
+   tick.textContent=offsetChange&&at===midpoint?'+'+duration(midpoint-first):time(at);
+   tick.dateTime=new Date(at).toISOString();
+   axis.append(tick);
   }
   section.append(axis);
  }

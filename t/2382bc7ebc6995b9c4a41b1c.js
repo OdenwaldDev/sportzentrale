@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.826',v:'0.99.826',datum:'2026-12-26',titel:'Health',kurz:'Deine Nacht im Detail',punkte:[{t:'Tippe unter der Schlafkurve auf eine Phase, um Uhrzeit und Dauer zu sehen. Tippe erneut für den nächsten Abschnitt.'},{t:'Bei unvollständigen Nächten siehst du, für welchen Zeitraum Phasendaten vorliegen.'}]},
   {id:'0.99.825',v:'0.99.825',datum:'2026-12-26',titel:'Free Run',kurz:'Puls und Messdauer',punkte:[{t:'Nach dem Speichern siehst du, wie lange dein Puls erfasst wurde. Lücken zählen beim Durchschnitt nicht mit.'},{t:'Ohne neues Bluetooth-Signal verschwinden Puls und Zone nach drei Sekunden.'}]},
   {id:'0.99.824',v:'0.99.824',datum:'2026-12-26',titel:'Health',kurz:'Letzter Puls',punkte:[{t:'Mit dem nächsten Geräteupdate siehst du, wenn der Abruf deines letzten Pulses fehlschlägt. Andere verfügbare Werte bleiben sichtbar.'}]},
   {id:'0.99.823',v:'0.99.823',datum:'2026-12-26',titel:'B-Jugend',kurz:'Anfragen bestätigen',punkte:[{t:'Bei mehreren Anfragen siehst du, wen du gerade bestätigt hast und ob die Eltern noch unterschreiben müssen.'}]},
@@ -1171,4 +1172,3 @@ const SV_PATCHES=[
   {id:'0.99.253',v:'0.99.253',datum:'2026-12-11',titel:'Die Zeltkasse für den Abverkauf',kurz:'Am Verkaufsstand kannst du Artikel mit der Handykamera scannen und den Verkauf direkt buchen.',punkte:[{ic:'i',t:'Verkaufst du zusammen mit einem Partner, seht ihr über denselben Kassenlink, wie viele Artikel noch da sind.'}]},
   {id:'0.99.252',v:'0.99.252',datum:'2026-12-11',titel:'Die App aktualisiert sich im Hintergrund',kurz:'Du kannst die App während des Downloads weiter nutzen. Ein kurzer Hinweis zeigt dir, wenn die neue Version läuft.',punkte:[]},
   {id:'0.99.251',v:'0.99.251',datum:'2026-12-11',titel:'Gemeinsam über Zugangsanfragen entscheiden',kurz:'Die Abteilungsleitung sieht dieselben offenen Anfragen. Sobald jemand entscheidet, verschwindet die Anfrage bei den anderen.',punkte:[{ic:'i',r:'admin',t:'Beim Gegenzeichnen einer Fit-Inn-Spieleranmeldung wird der Vereinszugang nochmals geprüft.'}]},
-  {id:'0.99.250',v:'0.99.250',datum:'2026-12-11',titel:'Ein Link für den Spielerzugang',kurz:'Über /test können Spieler ihren Zugang anfragen. Die Abteilungsleitung prüft die Anfrage und ordnet sie dem Kader zu.',punkte:[{ic:'i',r:'admin',t:'Offene Anfragen findest du unter Nutzer & Rollen.'}]},
