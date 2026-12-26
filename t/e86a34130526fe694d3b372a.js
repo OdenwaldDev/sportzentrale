@@ -243,20 +243,26 @@ function fwDisplayAn(t,clock,running=()=>FW.zeit===t&&t.aktiv){
  fwDisplayAus();
  if(!navigator.wakeLock?.request)return;
  const owner=FW.owner;
- let generation=0,lock=null;
- const release=()=>{generation++;lock?.release().catch(()=>{});lock=null};
+ let generation=0,lock=null,pending=false;
+ const release=()=>{generation++;pending=false;lock?.release().catch(()=>{});lock=null};
+ const valid=()=>running()&&clock.isConnected&&owner===FW.owner&&owner===SVU?.id&&!document.hidden;
  const refresh=async()=>{
-  release();
+  if(!valid()){release();return}
+  if(pending||(lock&&!lock.released))return;
   const id=generation;
-  const valid=()=>id===generation&&running()&&clock.isConnected&&owner===FW.owner&&owner===SVU?.id&&!document.hidden;
-  if(!valid())return;
+  pending=true;
   try{
    const next=await navigator.wakeLock.request('screen');
-   if(valid())lock=next;else await next.release();
+   if(id===generation&&valid()&&!next.released)lock=next;else await next.release();
   }catch{} // The device may decline while saving power.
+  finally{if(id===generation)pending=false}
  };
- document.addEventListener('visibilitychange',refresh);
- FW.displayStop=()=>{document.removeEventListener('visibilitychange',refresh);release()};
+ const events=[[document,'visibilitychange'],[window,'focus'],[window,'pageshow']];
+ for(const [target,event] of events)target.addEventListener(event,refresh);
+ FW.displayStop=()=>{
+  for(const [target,event] of events)target.removeEventListener(event,refresh);
+  release();
+ };
  refresh();
 }
 function fwZeitEnde(){FW.zeit?.liveStop?.();fwDisplayAus();clearInterval(FW.takt);FW.zeit=null}

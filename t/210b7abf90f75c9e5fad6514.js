@@ -313,13 +313,16 @@ const P696Tracker = (() => {
   let wake=null,wakeFragt=false;
   async function wakeOn(){
     if(!active||wakeFragt||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
-    wakeFragt=true;let w=null;
-    try{w=await navigator.wakeLock.request('screen');}catch(_){}finally{wakeFragt=false;}
+    // Beim App-Wechsel kann eine noch offene Anfrage ihre Gültigkeit verlieren.
+    const request={};wakeFragt=request;let w=null;
+    try{w=await navigator.wakeLock.request('screen');}catch(_){}
+    const current=wakeFragt===request;
+    if(current)wakeFragt=false;
     if(!w)return;
-    if(!active){try{w.release?.();}catch(_){}return;}
+    if(!current||!active||document.hidden||w.released){try{await w.release?.();}catch(_){}return;}
     wake=w;w.addEventListener?.('release',()=>{if(wake!==w)return;wake=null;notify();});notify();
   }
-  function wakeOff(){const w=wake;wake=null;try{w?.release?.();}catch(_){}}
+  function wakeOff(){wakeFragt=false;const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
     generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;const stop=stopWatch,ending=run;stopWatch=null;
     try{
@@ -754,7 +757,7 @@ const P696Tracker = (() => {
   window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)void wakeOn();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeOff();else if(active)void wakeOn();});
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
     if(spielt(run)){
