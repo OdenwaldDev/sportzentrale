@@ -1047,6 +1047,8 @@ function fwSportPuls(owner,valid,running){
  const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
   const tick=Math.floor(Date.now()/1000);
   if(!active()||!running()||tick===second||ended)return;
+  // Zeitkorrektur: Die bisherige Kurve liegt sonst rechts außerhalb des Zeitfensters.
+  if(tick<second){points.length=0;segment++}
   second=tick;sum+=bpm;count++;peak=Math.max(peak,bpm);
   stats.textContent='Ø '+Math.round(sum/count)+' · Max '+peak+' bpm';
   stats.hidden=false;

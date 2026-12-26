@@ -324,7 +324,8 @@ function hzNeuigkeiten(home,hello){
  const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
  const state=home.hzPost={uid,box,leitung,check(){
-  if(active()&&(dirty||performance.now()-last>60000))load();
+  // Die lokale Sieben-Tage-Grenze gilt auch innerhalb des Abrufintervalls.
+  if(active()&&(abgelaufen()||dirty||performance.now()-last>60000))load();
  },stop(){abort.abort();observer?.disconnect();clearInterval(timer);box.remove()}};
  function button(m){
   const b=document.createElement('button');b.type='button';b.dataset.newsId=String(m.id);

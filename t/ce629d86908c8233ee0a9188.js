@@ -246,17 +246,26 @@ function spoEinzelZeigen(P){
 function spoReiterErlaubt(k){
   return k!=='vertraege'||spoDarf('finanzen')||spoDarf('sponsoring:vertrag');
 }
+function spoBelegKonto(state){
+  const uid=window.__svbcOut?null:SVU?.id;
+  if(!uid||state.owner!==uid){
+    Object.assign(state,{owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
+  }
+  return uid;
+}
 function spoBelegSuche(B,state,selector){
   const feld=B.querySelector('[data-belegsuche]'), status=B.querySelector('[data-treffer]');
   if(!feld)return;
-  const karten=[...B.querySelectorAll(selector)];
+  const normalisieren=text=>text.normalize('NFC').toLocaleLowerCase('de')
+    .replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
+  const karten=[...B.querySelectorAll(selector)].map(k=>[k,normalisieren(k.dataset.suchtext||'')]);
   feld.value=state.suche||'';
   feld.oninput=()=>{
     state.suche=feld.value;
-    const q=feld.value.trim().toLocaleLowerCase('de');
+    const q=normalisieren(feld.value);
     let n=0;
-    for(const k of karten){
-      k.hidden=!k.dataset.suchtext.toLocaleLowerCase('de').includes(q);
+    for(const [k,text] of karten){
+      k.hidden=!text.includes(q);
       if(!k.hidden)n++;
     }
     status.textContent=q?n+' Treffer in dieser Auswahl':'';

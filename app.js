@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.829', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.830', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -16996,17 +16996,26 @@ function spoEinzelZeigen(P){
 function spoReiterErlaubt(k){
   return k!=='vertraege'||spoDarf('finanzen')||spoDarf('sponsoring:vertrag');
 }
+function spoBelegKonto(state){
+  const uid=window.__svbcOut?null:SVU?.id;
+  if(!uid||state.owner!==uid){
+    Object.assign(state,{owner:uid,laden:null,d:null,suche:'',fehler:'',filter:state.standardFilter});
+  }
+  return uid;
+}
 function spoBelegSuche(B,state,selector){
   const feld=B.querySelector('[data-belegsuche]'), status=B.querySelector('[data-treffer]');
   if(!feld)return;
-  const karten=[...B.querySelectorAll(selector)];
+  const normalisieren=text=>text.normalize('NFC').toLocaleLowerCase('de')
+    .replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
+  const karten=[...B.querySelectorAll(selector)].map(k=>[k,normalisieren(k.dataset.suchtext||'')]);
   feld.value=state.suche||'';
   feld.oninput=()=>{
     state.suche=feld.value;
-    const q=feld.value.trim().toLocaleLowerCase('de');
+    const q=normalisieren(feld.value);
     let n=0;
-    for(const k of karten){
-      k.hidden=!k.dataset.suchtext.toLocaleLowerCase('de').includes(q);
+    for(const [k,text] of karten){
+      k.hidden=!text.includes(q);
       if(!k.hidden)n++;
     }
     status.textContent=q?n+' Treffer in dieser Auswahl':'';
@@ -20234,6 +20243,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.830',v:'0.99.830',datum:'2026-12-26',titel:'Training, Orga und Partner',kurz:'Klarere Pulskurve und schnellere Suche nach Belegen.',punkte:[{t:'Wenn dein Handy die Uhr zurückstellt, beginnt die Trainingskurve neu. Durchschnitt und Höchstwert bleiben erhalten.'},{t:'In der Leitung verschwinden Hinweise nach sieben Tagen beim Öffnen der Übersicht auch offline.'},{t:'Verträge und Rechnungen haben neue Titelbilder. Die Suche findet auch Mörlenbach über Moerlenbach und leert sich beim Kontowechsel.'}]},
   {id:'0.99.829',v:'0.99.829',datum:'2026-12-26',titel:'Free Run und Challenge',kurz:'Deine Strecke auf der Karte, deine Pulszonen im Ziel.',punkte:[{t:'Beim GPS-Lauf siehst du deine Strecke unterwegs und im Ziel. Mit Bluetooth-Puls und eigener maximaler Herzfrequenz siehst du vor dem Speichern die Zeit je Zone. Messlücken zählen nicht mit.'},{t:'Vor dem nächsten Challenge-Lauf bestätigst du einmal neu, dass du parallel aufzeichnest. Die App merkt sich deine Auswahl auf diesem Gerät nur für dein Konto.'}]},
   {id:'0.99.828',v:'0.99.828',datum:'2026-12-26',titel:'Health und Fit-Inn',kurz:'Zurück zum richtigen Tag und weniger verlorene Eingaben.',punkte:[{t:'Die drei Ringe öffnen auch in Health direkt deinen Messwert. Nach dem Zurückgehen zeigt die Startseite wieder den ursprünglichen Tag.'},{t:'Das Tagebuch schützt offene Änderungen. Fit-Inn fragt nach, bevor du ungesicherte Satzwerte beim Schließen verlierst.'}]},
   {id:'0.99.827',v:'0.99.827',datum:'2026-12-26',titel:'Deine Health-Werte',kurz:'Tippe auf einen Ring, um direkt deinen Verlauf zu sehen.',punkte:[{t:'Wechsle zwischen Schlaf, Ruhepuls und Aktivenergie. Der ausgewählte Tag bleibt erhalten.'},{t:'Bei einer langsamen Verbindung kannst du den Stand einer Freigabe prüfen, ohne sie erneut zu senden.'}]},
@@ -46240,7 +46250,8 @@ function hzNeuigkeiten(home,hello){
  const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
  const state=home.hzPost={uid,box,leitung,check(){
-  if(active()&&(dirty||performance.now()-last>60000))load();
+  // Die lokale Sieben-Tage-Grenze gilt auch innerhalb des Abrufintervalls.
+  if(active()&&(abgelaufen()||dirty||performance.now()-last>60000))load();
  },stop(){abort.abort();observer?.disconnect();clearInterval(timer);box.remove()}};
  function button(m){
   const b=document.createElement('button');b.type='button';b.dataset.newsId=String(m.id);
@@ -49134,11 +49145,28 @@ if(typeof ppRender === 'function'){ const _p = ppRender; ppRender = async functi
    Fassung der Firma drucken, unterschreiben lassen, Scan eintragen (partner_vertrag_papier). Danach schickt ein eigener
    Tipp die Fassung mit beiden Unterschriften an die Firma. Von selbst geht dabei nichts raus.
    ===================================================================== */
-const VT = { d:null, laden:null, filter:'alle', fehler:'' };
+const VT = { d:null, laden:null, standardFilter:'alle', filter:'alle', fehler:'' };
 const vtE = s => svEsc(s == null ? '' : String(s));
 function vtTag(iso){ if(!iso) return ''; const m = String(iso).slice(0, 10).split('-'); return m.length === 3 ? `${m[2]}.${m[1]}.${m[0]}` : ''; }
 function vtEur(v){ return (Math.round((+v || 0) * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' €'; }
-function vtLaden(neu){ if(neu) VT.laden = null; if(!VT.laden) VT.laden = svtRpc('vertraege_uebersicht').then(d => { VT.d = d; VT.fehler = ''; return d; }).catch(e => { VT.laden = null; VT.fehler = String((e && e.message) || e); throw e; }); return VT.laden; }
+function vtLaden(neu){
+  const uid=spoBelegKonto(VT);
+  if(!uid)return Promise.resolve(null);
+  if(!neu && VT.laden) return VT.laden;
+  const request = svtRpc('vertraege_uebersicht').then(data => {
+    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    if(!spoReiterErlaubt('vertraege')){ VT.laden = null; VT.d = null; return null; }
+    VT.d = data; VT.fehler = '';
+    return VT.d;
+  }).catch(error => {
+    if(VT.laden !== request || spoBelegKonto(VT)!==uid) return null;
+    VT.laden = null;
+    VT.fehler = String(error?.message || error);
+    throw error;
+  });
+  VT.laden = request;
+  return request;
+}
 
 // Was steht bei der Zahlung an? offen: Rechnung da und nicht bezahlt. kommt: Rechnung kommt noch. bezahlt. leer: nichts zu zahlen bekannt.
 function vtZahl(v){
@@ -49212,17 +49240,18 @@ function vtKarte(v){
 }
 
 function vtZeigen(B){
+  if(!spoBelegKonto(VT)){ if(B)B.replaceChildren(); return; }
   if(!B) return;
   if(!spoReiterErlaubt('vertraege')){ B.textContent='Für Verträge fehlt die Freigabe.'; return; }
   if(!VT.d){ B.innerHTML = `<div class="card"><div class="empty">${VT.fehler ? vtE(VT.fehler) : 'Lade Verträge …'}</div></div>`; if(VT.fehler){
     const retry=document.createElement('button'); retry.className='btn'; retry.type='button'; retry.textContent='Erneut laden';
     retry.onclick=()=>{VT.fehler='';vtZeigen(B);}; B.firstElementChild.append(retry); return;
   }
-  vtLaden().then(() => { if(B.isConnected && SPO.view === 'vertraege') vtZeigen(B); }).catch(() => { if(B.isConnected && SPO.view === 'vertraege') vtZeigen(B); }); return; }
+  vtLaden().then(data => { if(data && B.isConnected && SPO.view === 'vertraege') vtZeigen(B); }).catch(() => { if(B.isConnected && SPO.view === 'vertraege') vtZeigen(B); }); return; }
   const L = VT.d.liste || [], f = VT_FILTER.find(x => x[0] === VT.filter) || VT_FILTER[0], zeig = L.filter(f[2]);
   zeig.sort((a, b) => ((b.k === 'neu' && b.status === 'unterschrieben') - (a.k === 'neu' && a.status === 'unterschrieben')) || String(a.firma).localeCompare(String(b.firma), 'de'));
   B.innerHTML = `<div class="card vt"><div class="vt-kopf"><div><h3 class="trh">Verträge</h3><p class="note">${L.length} insgesamt · ${L.filter(v => vtZahl(v) === 'offen').length} mit offener Zahlung</p></div>
-      ${VT.d.pflegen ? '<button type="button" class="btn" id="vtNeu">Bestehenden Vertrag eintragen</button>' : ''}</div>
+      ${VT.d.pflegen ? '<button type="button" class="btn" id="vtNeu">Vertrag eintragen</button>' : ''}</div>
     ${L.length ? '<input type="search" data-belegsuche aria-label="Firma, Vertragsnummer oder Titel" placeholder="Firma, Nummer oder Titel">' : ''}
     <div class="vt-chips" role="group" aria-label="Auswahl">${VT_FILTER.map(x => `<button type="button" data-vtf="${x[0]}" class="${x[0] === VT.filter ? 'on' : ''}" aria-pressed="${x[0] === VT.filter}">${x[1]} (${L.filter(x[2]).length})</button>`).join('')}</div>
     <div data-treffer role="status"></div>
@@ -49332,7 +49361,7 @@ if(typeof SPO_REITER !== 'undefined' && !SPO_REITER.some(r => r[0] === 'vertraeg
 if(typeof S120_GRUPPEN !== 'undefined'){ const g = S120_GRUPPEN.find(x => x[0] === 'verwaltung'); if(g && !g[2].includes('vertraege')) g[2].unshift('vertraege'); }
 if(typeof spoBody === 'function'){ const _b = spoBody; spoBody = function(){ if(SPO.view === 'vertraege'){ const B = document.getElementById('spoB'); if(B){ VT.laden = null; VT.d = null; VT.fehler = ''; VT.suche = ''; vtZeigen(B); } return; } return _b.apply(this, arguments); }; }
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm123css'; s.textContent="/* Beta 0.99.84 · Verträge an einem Ort */\n.vt-kopf{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:10px;}\n.vt-kopf>div{flex:1 1 260px;min-width:0;}\n.vt-kopf .note{margin:4px 0 0;}\n.vt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}\n.vt-chips button{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink2);cursor:pointer;min-height:36px;}\n.vt-chips button.on{background:#e8741f;border-color:#e8741f;color:#fff;}\n.vt-liste{display:grid;gap:12px;}\n.vt-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.vt-k.vt-gegen{border-color:#e8741f;box-shadow:inset 3px 0 0 #e8741f;}\n.vt-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.vt-k header>div{min-width:0;}\n.vt-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.vt-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.vt-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink3);white-space:nowrap;}\n.vt-tag.vt-neu{border-color:#1f8a4c;color:#1f8a4c;}\n.vt-k dl{margin:0;display:grid;gap:6px;font-size:14px;line-height:1.4;}\n.vt-k dl>div{display:grid;grid-template-columns:minmax(92px,22%) 1fr;gap:4px 12px;}\n.vt-k dt{color:var(--ink3);font-weight:700;}\n.vt-k dd{margin:0;min-width:0;overflow-wrap:anywhere;}\n.vt-leer{color:var(--ink3);}\n.vt-warn{color:#c2570c;}\n.vt-ok{color:#1f8a4c;font-weight:700;}\n.vt-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.vt-off{color:#c2570c;font-weight:700;}\n.vt-re{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:2px 0;}\n.vt-btn{font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border-radius:9px;border:1px solid #1f8a4c;background:transparent;color:#1f8a4c;cursor:pointer;min-height:34px;}\n.vt-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;}\n.vt-notiz{margin:0;font-size:13px;color:var(--ink2);}\n.vt-k footer{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:10px;}\n.vt-pdfs{display:flex;flex-wrap:wrap;gap:8px;}\n.vt-pdf{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;min-height:44px;max-width:100%;}\n.vt-pdf svg{width:18px;height:18px;flex:none;color:#e8741f;}\n.vt-pdf span{display:grid;min-width:0;}\n.vt-pdf b{font-size:13.5px;overflow-wrap:anywhere;}\n.vt-pdf small{font-size:12px;color:var(--ink3);}\n.vt-zus{display:flex;flex-wrap:wrap;gap:2px 14px;}\n.vt-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;}\n.vt-form .vt-breit{grid-column:1/-1;}\n.vt-firma{margin:0;font-weight:800;}\n.vt-hin{min-height:1.3em;margin:8px 0 0;font-size:13.5px;color:#c2570c;}\n@media(max-width:560px){.vt-form{grid-template-columns:1fr;}.vt-k dl>div{grid-template-columns:1fr;gap:0;}.vt-k dt{font-size:12px;text-transform:uppercase;letter-spacing:.05em;}}\n/* Beta 0.99.85 · Der Vorstand unterschreibt auf Papier */\n.vt-papier{display:grid;gap:8px;justify-items:start;border-radius:12px;padding:12px 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.vt-papier ol{margin:0;padding-left:20px;display:grid;gap:4px;}\n.vt-papier p{margin:0;}\n.vt-papier .vt-link{padding:0 2px;min-height:0;color:inherit;font-weight:700;}\n.vt-vs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--ink3);}\n.vt-vs span{flex:1 1 100%;}\n.vt-vs button{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink2);cursor:pointer;min-height:36px;}\n.vt-vs button:disabled{opacity:.45;cursor:default;}\n\n/* Verwaltung im Partnerbereich */\n#spoB :is(.vt,.rs){min-width:0;background:#26312e!important;color:#f1f5ef;--ink3:#bed0c4;overflow-wrap:anywhere}\n#spoB :is(.vt,.rs) :is(button,input,summary){min-height:44px;max-width:100%;white-space:normal}\n#spoB :is(.vt,.rs) :focus-visible{outline:2px solid #c7dfbb;outline-offset:2px}\n#spoB [data-belegsuche]{display:block;box-sizing:border-box;width:100%;min-width:0;font:inherit;font-size:16px;background:#1b2221;color:#f1f5ef;border:1px solid #60756b;border-radius:10px;padding:8px 10px}\n#spoB [data-belegsuche]::placeholder{color:#bed0c4}\n#spoB [data-treffer]:empty,#spoB :is(.vt-k,.rs-k)[hidden]{display:none!important}\n#spoB [data-treffer]{font-size:14px;color:#bed0c4}\n#spoB :is(.vt-chips,.rs-filter) button{padding:6px 10px;background:#34453e;color:#f1f5ef;border:1px solid transparent;border-radius:10px;font-size:13px;font-weight:700;line-height:1.2}\n#spoB :is(.vt-chips,.rs-filter) button.on,#spoB :is(#vtNeu,#rsLos){background:#c7dfbb!important;color:#17241e!important;border-color:transparent!important;min-height:44px!important}\n#spoB :is(.vt-k,.rs-k){background:#2e3b37;min-width:0;grid-template-columns:minmax(0,1fr)}\n#spoB .vt-chips{margin-top:10px}\n#spoB .vt-k header{flex-wrap:wrap;gap:6px}\n#spoB .vt-k :is(.vt-neu,.vt-ok,.vt-btn){color:#bbd9b4;border-color:#94b18f}\n#spoB .vt-k :is(.vt-warn,.vt-off){color:#ffb573}\n#spoB .vt-k :is(.vt-papier,footer,.vt-pdf span){grid-template-columns:minmax(0,1fr)}\n@media(max-width:560px){\n  #spoB :is(.vt,.rs){padding:10px}\n  #spoB .vt-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}\n  #spoB .vt-chips button{padding:5px}\n  #spoB .vt-chips button:first-child{grid-column:1/-1}\n  #spoB .vt-k{padding:10px}\n}\nbody #panel-sponsoring.panel.active .svt-top .spo-seg button.on:is([data-spov=\"vertraege\"],[data-spov=\"rstrasse\"]){color:#f1f5ef!important;-webkit-text-fill-color:#f1f5ef!important;background:transparent!important}\n#spoB :is(.vt-kopf,.rs-band) .trh{font-size:24px;line-height:1.1;margin:0}\n#spoB :is(.vt-kopf,.rs-band) .note{margin:4px 0 0}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm123css'; s.textContent="/* Beta 0.99.84 · Verträge an einem Ort */\n.vt-kopf{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;margin-bottom:10px;}\n.vt-kopf>div{flex:1 1 260px;min-width:0;}\n.vt-kopf .note{margin:4px 0 0;}\n.vt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}\n.vt-chips button{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink2);cursor:pointer;min-height:36px;}\n.vt-chips button.on{background:#e8741f;border-color:#e8741f;color:#fff;}\n.vt-liste{display:grid;gap:12px;}\n.vt-k{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;}\n.vt-k.vt-gegen{border-color:#e8741f;box-shadow:inset 3px 0 0 #e8741f;}\n.vt-k header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}\n.vt-k header>div{min-width:0;}\n.vt-k h4{margin:0;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere;}\n.vt-k header p{margin:2px 0 0;font-size:13px;color:var(--ink3);overflow-wrap:anywhere;}\n.vt-tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--ink3);white-space:nowrap;}\n.vt-tag.vt-neu{border-color:#1f8a4c;color:#1f8a4c;}\n.vt-k dl{margin:0;display:grid;gap:6px;font-size:14px;line-height:1.4;}\n.vt-k dl>div{display:grid;grid-template-columns:minmax(92px,22%) 1fr;gap:4px 12px;}\n.vt-k dt{color:var(--ink3);font-weight:700;}\n.vt-k dd{margin:0;min-width:0;overflow-wrap:anywhere;}\n.vt-leer{color:var(--ink3);}\n.vt-warn{color:#c2570c;}\n.vt-ok{color:#1f8a4c;font-weight:700;}\n.vt-ok svg{width:14px;height:14px;vertical-align:-2px;}\n.vt-off{color:#c2570c;font-weight:700;}\n.vt-re{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:2px 0;}\n.vt-btn{font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border-radius:9px;border:1px solid #1f8a4c;background:transparent;color:#1f8a4c;cursor:pointer;min-height:34px;}\n.vt-link{font:inherit;font-size:13px;font-weight:600;padding:6px 4px;border:0;background:none;color:var(--ink3);text-decoration:underline;cursor:pointer;min-height:34px;}\n.vt-notiz{margin:0;font-size:13px;color:var(--ink2);}\n.vt-k footer{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:10px;}\n.vt-pdfs{display:flex;flex-wrap:wrap;gap:8px;}\n.vt-pdf{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;min-height:44px;max-width:100%;}\n.vt-pdf svg{width:18px;height:18px;flex:none;color:#e8741f;}\n.vt-pdf span{display:grid;min-width:0;}\n.vt-pdf b{font-size:13.5px;overflow-wrap:anywhere;}\n.vt-pdf small{font-size:12px;color:var(--ink3);}\n.vt-zus{display:flex;flex-wrap:wrap;gap:2px 14px;}\n.vt-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;}\n.vt-form .vt-breit{grid-column:1/-1;}\n.vt-firma{margin:0;font-weight:800;}\n.vt-hin{min-height:1.3em;margin:8px 0 0;font-size:13.5px;color:#c2570c;}\n@media(max-width:560px){.vt-form{grid-template-columns:1fr;}.vt-k dl>div{grid-template-columns:1fr;gap:0;}.vt-k dt{font-size:12px;text-transform:uppercase;letter-spacing:.05em;}}\n/* Beta 0.99.85 · Der Vorstand unterschreibt auf Papier */\n.vt-papier{display:grid;gap:8px;justify-items:start;border-radius:12px;padding:12px 14px;background:color-mix(in srgb,#e8741f 9%,transparent);font-size:14px;line-height:1.45;}\n.vt-papier ol{margin:0;padding-left:20px;display:grid;gap:4px;}\n.vt-papier p{margin:0;}\n.vt-papier .vt-link{padding:0 2px;min-height:0;color:inherit;font-weight:700;}\n.vt-vs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--ink3);}\n.vt-vs span{flex:1 1 100%;}\n.vt-vs button{font:inherit;font-size:13px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink2);cursor:pointer;min-height:36px;}\n.vt-vs button:disabled{opacity:.45;cursor:default;}\n\n/* Verwaltung im Partnerbereich */\n#spoB :is(.vt,.rs){min-width:0;background:#26312e!important;color:#f1f5ef;--ink3:#bed0c4;overflow-wrap:anywhere}\n#spoB :is(.vt,.rs) :is(button,input,summary){min-height:44px;max-width:100%;white-space:normal}\n#spoB :is(.vt,.rs) :focus-visible{outline:2px solid #c7dfbb;outline-offset:2px}\n#spoB [data-belegsuche]{display:block;box-sizing:border-box;width:100%;min-width:0;font:inherit;font-size:16px;background:#1b2221;color:#f1f5ef;border:1px solid #60756b;border-radius:10px;padding:8px 10px}\n#spoB [data-belegsuche]::placeholder{color:#bed0c4}\n#spoB [data-treffer]:empty,#spoB :is(.vt-k,.rs-k)[hidden]{display:none!important}\n#spoB [data-treffer]{font-size:14px;color:#bed0c4}\n#spoB :is(.vt-chips,.rs-filter) button{padding:6px 10px;background:#34453e;color:#f1f5ef;border:1px solid transparent;border-radius:10px;font-size:13px;font-weight:700;line-height:1.2}\n#spoB :is(.vt-chips,.rs-filter) button.on,#spoB :is(#vtNeu,#rsLos){background:#c7dfbb!important;color:#17241e!important;border-color:transparent!important;min-height:44px!important}\n#spoB :is(.vt-k,.rs-k){background:#2e3b37;min-width:0;grid-template-columns:minmax(0,1fr)}\n#spoB .vt-chips{margin-top:10px}\n#spoB .vt-k header{flex-wrap:wrap;gap:6px}\n#spoB .vt-k :is(.vt-neu,.vt-ok,.vt-btn){color:#bbd9b4;border-color:#94b18f}\n#spoB .vt-k :is(.vt-warn,.vt-off){color:#ffb573}\n#spoB .vt-k :is(.vt-papier,footer,.vt-pdf span){grid-template-columns:minmax(0,1fr)}\n@media(max-width:560px){\n  #spoB :is(.vt,.rs){padding:10px}\n  #spoB .vt-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}\n  #spoB .vt-chips button{padding:5px}\n  #spoB .vt-chips button:first-child{grid-column:1/-1}\n  #spoB .vt-k{padding:10px}\n}\nbody #panel-sponsoring.panel.active .svt-top .spo-seg button.on:is([data-spov=\"vertraege\"],[data-spov=\"rstrasse\"]){color:#f1f5ef!important;-webkit-text-fill-color:#f1f5ef!important;background:transparent!important}\n#spoB :is(.vt-kopf,.rs-band) .trh{font-size:24px;line-height:1.1;margin:0}\n#spoB :is(.vt-kopf,.rs-band) .note{margin:4px 0 0}\n\n/* Partnerverwaltung: dieselben Motive wie in Zentrale und Finanzplanung. */\n#spoB .vt-kopf{--verwaltung-bild:url(\"partner/ressort-vertrag.webp\")}\n#spoB .rs-band{--verwaltung-bild:url(\"partner/ressort-plan.webp\")}\n#spoB :is(.vt-kopf,.rs-band){\n  padding:clamp(12px,3vw,20px);border-radius:16px;align-items:center;\n  background:linear-gradient(95deg,#101716fa 0%,#101716df 46%,#10171670 100%),var(--verwaltung-bild) center 52%/cover no-repeat,#1b2221;\n}\n#spoB :is(.vt-kopf,.rs-band) .trh{font:800 clamp(26px,4vw,34px)/1.08 Heim,system-ui!important;text-transform:none!important;color:#f1f5ef}\n#spoB :is(.vt-kopf,.rs-band) .note{color:#e3ebe9!important;text-shadow:0 1px 4px #071010;line-height:1.35;max-width:22ch}\n@media(max-width:480px){\n  #spoB :is(.vt-kopf,.rs-band)>div{flex-basis:100%}\n  #spoB :is(#vtNeu,#rsLos){font-size:14px;line-height:1.25;padding:8px 12px}\n}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.99.86 · Seitenleiste am Rechner mit denselben Ordnern wie das Menü am Handy
    Sportliche Leitung, 18.11.2026: „In der Browser Version ist die Strukturierung nicht gleich.“ Am Handy stehen acht Ordner
@@ -55079,7 +55108,7 @@ window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newU
    darunter je Rechnung die Stationen und die sieben Prüfer. Ein Tipp öffnet die Rechnung mit allen Befunden, PDF und Girocode-Schalter.
    Gebaut und geprüft wird nur auf dem Server (partner-deck). Die App liest, schaltet den Girocode und stößt an.
    ===================================================================== */
-const RS = { d:null, laden:null, filter:'offen' };
+const RS = { d:null, laden:null, standardFilter:'offen', filter:'offen' };
 const rsE = s => svEsc(s == null ? '' : String(s));
 const rsEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
 const rsTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
@@ -55140,12 +55169,29 @@ function rsHtml(D){
       <li><b>Verschicken und bezahlt:</b> wie bisher im Ablauf des Vertrags, mit „Wir haben überwiesen“ und „Zahlung erhalten“.</li></ol></details>
   </div>`; }
 
-async function rsLaden(neu){ if(neu) RS.laden = null; if(!RS.laden) RS.laden = svtRpc('rechnungsstrasse').then(d => { RS.d = d || { rechnungen:[] }; return RS.d; }).catch(e => { RS.laden = null; throw e; }); return RS.laden; }
+function rsLaden(neu){
+  const uid=spoBelegKonto(RS);
+  if(!uid)return Promise.resolve(null);
+  if(!neu && RS.laden) return RS.laden;
+  const request = svtRpc('rechnungsstrasse').then(data => {
+    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    if(!spoDarf('sponsoring')){ RS.laden = null; RS.d = null; return null; }
+    RS.d = data || { rechnungen:[] };
+    return RS.d;
+  }).catch(error => {
+    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    RS.laden = null;
+    throw error;
+  });
+  RS.laden = request;
+  return request;
+}
 
 async function rsZeigen(B){
+  if(!spoBelegKonto(RS)){ if(B)B.replaceChildren(); return; }
   if(!B || !spoDarf('sponsoring')) return;
   if(!RS.d){ B.innerHTML = '<div class="card"><div class="empty">Lade die Rechnungsstraße …</div></div>';
-    try{ await rsLaden(); }catch(e){
+    try{ if(!await rsLaden())return; }catch(e){
       if(!B.isConnected || SPO.view!=='rstrasse')return;
       B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div><button type="button" class="btn">Erneut laden</button></div>`;
       B.querySelector('button').onclick=()=>rsZeigen(B); return; } }
@@ -55157,7 +55203,10 @@ async function rsZeigen(B){
   const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
     try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
       const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
-      setTimeout(async () => { await rsLaden(true).catch(() => {}); if(B.isConnected && SPO.view === 'rstrasse') rsZeigen(B); }, 6000); }
+      setTimeout(async () => {
+        if(!B.isConnected || SPO.view !== 'rstrasse' || !spoDarf('sponsoring')) return;
+        if(await rsLaden(true).catch(() => null) && B.isConnected && SPO.view === 'rstrasse') rsZeigen(B);
+      }, 6000); }
     catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
 }
 
@@ -55181,9 +55230,10 @@ function rsBlatt(r){
 
 async function rsOeffnen(id){
   if(!spoDarf('sponsoring')){ kToast('Für Rechnungen fehlt die Freigabe.'); return; }
-  try{ await rsLaden(); }catch(e){ svtErr(e); return; }
+  try{ if(!await rsLaden())return; }catch(e){ svtErr(e); return; }
   let r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id);
-  if(!r){ try{ await rsLaden(true); }catch(e){} r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!r){ try{ if(!await rsLaden(true))return; }catch(e){ svtErr(e); return; } r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!spoDarf('sponsoring'))return;
   if(!r){ kToast('Rechnung nicht gefunden'); return; }
   const M = svModal(rsBlatt(r)), msg = t => { const m = M.querySelector('#rsMsg'); if(m) m.textContent = t || ''; };
   const auffrischen = async t => { if(t) kToast(t); await rsLaden(true).catch(() => {}); closeOverlay(); const B = document.getElementById('spoB');
@@ -70857,6 +70907,8 @@ function fwSportPuls(owner,valid,running){
  const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
   const tick=Math.floor(Date.now()/1000);
   if(!active()||!running()||tick===second||ended)return;
+  // Zeitkorrektur: Die bisherige Kurve liegt sonst rechts außerhalb des Zeitfensters.
+  if(tick<second){points.length=0;segment++}
   second=tick;sum+=bpm;count++;peak=Math.max(peak,bpm);
   stats.textContent='Ø '+Math.round(sum/count)+' · Max '+peak+' bpm';
   stats.hidden=false;

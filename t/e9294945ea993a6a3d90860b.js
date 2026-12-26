@@ -278,7 +278,7 @@ window.addEventListener('hashchange', e => { let h = ''; try{ h = new URL(e.newU
    darunter je Rechnung die Stationen und die sieben Prüfer. Ein Tipp öffnet die Rechnung mit allen Befunden, PDF und Girocode-Schalter.
    Gebaut und geprüft wird nur auf dem Server (partner-deck). Die App liest, schaltet den Girocode und stößt an.
    ===================================================================== */
-const RS = { d:null, laden:null, filter:'offen' };
+const RS = { d:null, laden:null, standardFilter:'offen', filter:'offen' };
 const rsE = s => svEsc(s == null ? '' : String(s));
 const rsEur = n => (Number(n) || 0).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
 const rsTag = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); return isNaN(+x) ? '' : x.toLocaleDateString('de-DE'); };
@@ -339,12 +339,29 @@ function rsHtml(D){
       <li><b>Verschicken und bezahlt:</b> wie bisher im Ablauf des Vertrags, mit „Wir haben überwiesen“ und „Zahlung erhalten“.</li></ol></details>
   </div>`; }
 
-async function rsLaden(neu){ if(neu) RS.laden = null; if(!RS.laden) RS.laden = svtRpc('rechnungsstrasse').then(d => { RS.d = d || { rechnungen:[] }; return RS.d; }).catch(e => { RS.laden = null; throw e; }); return RS.laden; }
+function rsLaden(neu){
+  const uid=spoBelegKonto(RS);
+  if(!uid)return Promise.resolve(null);
+  if(!neu && RS.laden) return RS.laden;
+  const request = svtRpc('rechnungsstrasse').then(data => {
+    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    if(!spoDarf('sponsoring')){ RS.laden = null; RS.d = null; return null; }
+    RS.d = data || { rechnungen:[] };
+    return RS.d;
+  }).catch(error => {
+    if(RS.laden !== request || spoBelegKonto(RS)!==uid) return null;
+    RS.laden = null;
+    throw error;
+  });
+  RS.laden = request;
+  return request;
+}
 
 async function rsZeigen(B){
+  if(!spoBelegKonto(RS)){ if(B)B.replaceChildren(); return; }
   if(!B || !spoDarf('sponsoring')) return;
   if(!RS.d){ B.innerHTML = '<div class="card"><div class="empty">Lade die Rechnungsstraße …</div></div>';
-    try{ await rsLaden(); }catch(e){
+    try{ if(!await rsLaden())return; }catch(e){
       if(!B.isConnected || SPO.view!=='rstrasse')return;
       B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div><button type="button" class="btn">Erneut laden</button></div>`;
       B.querySelector('button').onclick=()=>rsZeigen(B); return; } }
@@ -356,7 +373,10 @@ async function rsZeigen(B){
   const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
     try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
       const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
-      setTimeout(async () => { await rsLaden(true).catch(() => {}); if(B.isConnected && SPO.view === 'rstrasse') rsZeigen(B); }, 6000); }
+      setTimeout(async () => {
+        if(!B.isConnected || SPO.view !== 'rstrasse' || !spoDarf('sponsoring')) return;
+        if(await rsLaden(true).catch(() => null) && B.isConnected && SPO.view === 'rstrasse') rsZeigen(B);
+      }, 6000); }
     catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
 }
 
@@ -380,9 +400,10 @@ function rsBlatt(r){
 
 async function rsOeffnen(id){
   if(!spoDarf('sponsoring')){ kToast('Für Rechnungen fehlt die Freigabe.'); return; }
-  try{ await rsLaden(); }catch(e){ svtErr(e); return; }
+  try{ if(!await rsLaden())return; }catch(e){ svtErr(e); return; }
   let r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id);
-  if(!r){ try{ await rsLaden(true); }catch(e){} r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!r){ try{ if(!await rsLaden(true))return; }catch(e){ svtErr(e); return; } r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
+  if(!spoDarf('sponsoring'))return;
   if(!r){ kToast('Rechnung nicht gefunden'); return; }
   const M = svModal(rsBlatt(r)), msg = t => { const m = M.querySelector('#rsMsg'); if(m) m.textContent = t || ''; };
   const auffrischen = async t => { if(t) kToast(t); await rsLaden(true).catch(() => {}); closeOverlay(); const B = document.getElementById('spoB');
