@@ -735,10 +735,14 @@ function hzMeineRollen(home,hello,junior){
    const query=build();
    return Promise.race([stop,query.abortSignal?query.abortSignal(controller.signal):query]);
   };
-  Promise.allSettled([
-   load(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid)),
-   load(()=>SVB.sb.rpc('meine_mannschaft'))
-  ]).then(([f,m])=>{
+  const functions=load(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid));
+  const membership=load(()=>SVB.sb.rpc('meine_mannschaft'));
+  // Die bestätigte Mannschaft braucht nicht auf die Liste der Zusatzfunktionen zu warten.
+  membership.then(answer=>{
+   if(!valid()||state.player||state.role!=='planer'||answer?.error||answer?.data?.ok!==true||!answer.data.ich)return;
+   state.player=true;hzOrdnen();
+  },()=>{});
+  Promise.allSettled([functions,membership]).then(([f,m])=>{
    clearTimeout(timer);delete state.abbruch;
    if(!valid()){if(HZ.rollen===state)HZ.rollen=null;return}
    state.laden=false;state.stand=Date.now();
@@ -888,13 +892,21 @@ function hzBereiche(home,hello,plan){
   const uid=typeof SVU!=='undefined'&&SVU?.id;
   let row=hello.querySelector('.hz-bereiche');
   if(!uid||(!linked&&!view&&!fitness.length&&!minimal&&plan.k!=='spieler')){
-    fitinnWeg();row?.remove();hello.querySelector('.hz-portrait')?.remove();HZ.bereichUid=null;delete home.dataset.bereich;return;
+    fitinnWeg();row?.remove();hello.querySelector('.hz-portrait')?.remove();
+    // Bei der Kaderplanung steht Orga schon vor der ersten Antwort fest.
+    // Die zweite Registerkarte braucht weiterhin eine bestätigte Zuordnung.
+    if(uid&&!junior&&!window.__svbcOut&&plan.k==='planer'){
+      HZ.bereichUid=null;HZ.player=false;HZ.fbPreview=false;
+      home.classList.remove('hz-player');home.dataset.bereich='orga';
+    }else{HZ.bereichUid=null;delete home.dataset.bereich}
+    return;
   }
   const player=(linked||minimal||plan.k==='spieler'||!!view?.on||!!(view&&svDarf('finanzen')===true))&&!(typeof min153Kind==='function'&&min153Kind());
   if(HZ.bereichUid!==uid||HZ.player!==player||HZ.fbPreview!==!!view?.on){
+    const keepTab=HZ.bereichUid===uid&&row&&home.dataset.bereich==='gesundheit';
     HZ.fbPreview=!!view?.on;
     fitinnWeg();row?.remove();row=null;hello.querySelector('.hz-portrait')?.remove();
-    HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player?'gesundheit':'orga';
+    HZ.bereichUid=uid;HZ.player=player;home.dataset.bereich=player&&(plan.k!=='planer'||keepTab)?'gesundheit':'orga';
   }
   home.classList.toggle('hz-player',player);
   if(!home.dataset.bereich)home.dataset.bereich='orga';
@@ -1021,6 +1033,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
       for(const t of folge)if(t?.classList?.contains('hz-k')){const b=t.querySelector(':scope>button');if(b)t.textContent=b.textContent}
       return;
     }
+    const bannerOwner=()=>String(HZ.bereichUid??(typeof SVU!=='undefined'?SVU?.id:null));
     for(const [z,items] of [['a',A],['b',B],['d',D.concat(fremd)]]){
       const title=folge.find(el=>el?.dataset?.hz===z&&el.classList.contains('hz-k'));
       if(!title||title.classList.contains('ruhig'))continue;
@@ -1030,7 +1043,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
         title.replaceChildren(btn);
       }
       const render=()=>{
-        const expanded=title.dataset.offen===String(HZ.bereichUid);
+        const expanded=title.dataset.offen===bannerOwner();
         btn.setAttribute('aria-expanded',String(expanded));
         if(z==='d'){
           const topics=[...new Set(items.filter(orga).map(x=>x.querySelector('h2,h3,h4,.trh')?.textContent?.trim().replace(/\s+/g,' ')).filter(Boolean))];
@@ -1053,7 +1066,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
         }
         for(const x of items)if(orga(x))x.toggleAttribute('data-orga-zu',!expanded);
       };
-      btn.onclick=event=>{if(typeof n2BannerTipp==='function')n2BannerTipp(btn,z,event,items.filter(orga));title.dataset.offen=btn.getAttribute('aria-expanded')==='true'?'':String(HZ.bereichUid);render()};
+      btn.onclick=event=>{if(typeof n2BannerTipp==='function')n2BannerTipp(btn,z,event,items.filter(orga));title.dataset.offen=btn.getAttribute('aria-expanded')==='true'?'':bannerOwner();render()};
       render();
     }
 }
@@ -1272,7 +1285,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
       }
     }
     const hatA = A.some(orga), hatB = B.some(orga), hatD = D.concat(fremd).some(orga);
-    const folge = [hello, trainer, ...direkt, hatA || (!trainer&&!direkt.length) ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
+    const folge = [hello, trainer, ...direkt, hatA || (!trainer&&!direkt.length&&!(P.k==='planer'&&HZ.rollen?.laden)) ? hzTitel(home, 'a', hatA ? HZ_TITEL.a : 'Gerade wartet nichts auf dich.', !hatA) : null, ...A, hatB ? hzTitel(home, 'b', HZ_TITEL.b) : null, ...B, ...C, neuHier, hatD ? hzTitel(home, 'd', HZ_TITEL.d) : null, ...D, ...fremd, ...E, ...listen, hzAnpassen(home)].filter(Boolean);
     hzOrgaBanner(kinder,folge,A,B,D,fremd,orga);
     const shortcuts=home.querySelector('.hzRessorts');
     if(shortcuts&&home.dataset.bereich==='orga'){

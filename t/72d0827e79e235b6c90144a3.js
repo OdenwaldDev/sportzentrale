@@ -180,7 +180,8 @@ function erholung(e){
   const r=heute/ziel;
   const s=klemm(r>=1?100:100*Math.pow(r,2),0,100);
   teile.push({k:'sleep',w:gewicht.sleep,s,tage:werte(sl).length});
-  aus.grundlage.push('Schlaf · '+Math.floor(heute/60)+' h '+Math.round(heute%60)+' min von '+ziel+' min · '+art);
+  const minuten=rund(heute);
+  aus.grundlage.push('Schlaf · '+Math.floor(minuten/60)+' h '+minuten%60+' min von '+rund(ziel)+' min · '+art);
   if(r<0.8)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Deutlich weniger geschlafen als dein Ziel':'Deutlich unter dem Vergleichswert',r:-1});
   else if(r>=1)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Schlafziel erreicht':'Vergleichswert erreicht',r:1});
  }else aus.fehlt.push('Schlaf der letzten Nacht fehlt');
@@ -218,7 +219,7 @@ function schlaf(e){
  aus.vergleich={art,min:ziel,differenz:heute-ziel};
  const r=heute/ziel;
  teile.push({k:'dauer',w:.6,s:klemm(r>=1?100:100*Math.pow(r,1.6),0,100)});
- aus.grundlage.push('Dauer · '+Math.round(r*100)+ ' % · '+art+' '+ziel+' min');
+ aus.grundlage.push('Dauer · '+Math.round(r*100)+ ' % · '+art+' '+rund(ziel)+' min');
  if(r<0.85)aus.faktoren.push({k:'dauer',t:'Kürzer als dein Ziel',r:-1});
  const mitte=werte((e.mitte||[]).slice(-7));
  if(mitte.length>=4){
