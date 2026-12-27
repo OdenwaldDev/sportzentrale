@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.876', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.877', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.877',v:'0.99.877',datum:'2026-12-27',titel:'Uhrenabgleich',kurz:'Deine Auswahl bleibt bei einem parallelen Abgleich erhalten.',punkte:[{t:'Bei unlesbaren Free-Run-Zeiten pausiert der Outdoor-Import. Laufbandaufnahmen kannst du weiterhin auswählen.'}]},
   {id:'0.99.876',v:'0.99.876',datum:'2026-12-27',titel:'Schlafphasen',kurz:'Sieh genau, wann deiner Uhr Phasendaten fehlen.',punkte:[{t:'Tippe auf die Zeit ohne Phasendaten. Jeder weitere Tipp zeigt die nächste Lücke mit Uhrzeit und Dauer.'}]},
   {id:'0.99.875',v:'0.99.875',datum:'2026-12-27',titel:'Live-Puls',kurz:'Die App zeigt, wenn dein Sensor keine Werte sendet.',punkte:[{t:'Bei fehlendem Hautkontakt oder ausbleibenden Messwerten bekommst du einen passenden Hinweis. Sobald wieder ein Wert ankommt, siehst du deinen Puls.'}]},
   {id:'0.99.874',v:'0.99.874',datum:'2026-12-27',titel:'Zurück zur Stoppuhr',kurz:'Die Free-Run-Kachel der B-Jugend zeigt, ob die Zeit läuft.',punkte:[{t:'Öffne Free Run im selben Tab, um zur laufenden Zeit oder zur Auswertung zurückzukehren. Nach 24 Stunden verfällt die ungespeicherte Zeit.'}]},
@@ -83075,13 +83076,13 @@ const P696 = (() => {
     try{if(offen)localStorage.removeItem(key);else if(d.mitglied_seit)localStorage.setItem(key,d.mitglied_seit);}catch(e){}
   }
   function laufSetup(){
-    const offen=anleitungOffen(),aktiv=!!autoOption(me(),d.id),watch=!!T.bridge('Project696Health');
+    const offen=anleitungOffen(),watchConfig=autoOption(me(),d.id),aktiv=!!watchConfig,watch=!!T.bridge('Project696Health');
     const native=T.bridge('Project696Gps')||T.bridge('BackgroundGeolocation');
     const einmal=typeof navigator.geolocation?.getCurrentPosition==='function';
     const gps=!!native||einmal&&typeof navigator.geolocation?.watchPosition==='function';
     const geprueft=gpsGeprueft===setupKey(me(),d.id);
     const start=activePeriod(d)&&gps?(gpsPending===openGeneration?'<button type="button" class="p696-btn primary" disabled>Standort wird gesucht …</button>':action('start',geprueft?'Loslaufen':'GPS aktivieren und loslaufen',true)):'';
-    const uhr=aktiv?'<details data-uhr-menue="'+esc(setupKey(me(),d.id)+'/'+tab)+'"><summary>Uhrenabgleich eingeschaltet</summary>'+uhrEinstellung()+'</details>':
+    const uhr=aktiv?'<details data-uhr-menue="'+esc(setupKey(me(),d.id)+'/'+tab)+'"><summary>'+(watchConfig.freeUnreadable?'Outdoor-Import pausiert':'Uhrenabgleich eingeschaltet')+'</summary>'+uhrEinstellung()+'</details>':
       action(watch?'uhrverbinden':'uhrhilfe',watch?'Sportuhr verbinden':'Sportuhr einrichten');
     const status='<p data-gps-access hidden role="status">Für die Laufstrecke in den App-Einstellungen unter Standort „Genau“ und „Bei Nutzung der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>';
     let body;
@@ -83106,6 +83107,7 @@ const P696 = (() => {
     const vorbei=Date.now()>=Date.parse(d.ende);
     let knoepfe=aktiv||vorbei?action('health',config?.review?'Aufnahmen vergleichen':'Frühere Läufe auswählen',!!config?.review):action('uhrverbinden','Sportuhr verbinden',true);
     if(aktiv)knoepfe+=action('autoaus','Uhrenabgleich ausschalten');
+    if(config?.freeUnreadable)return '<p>Outdoor-Import pausiert. Der Free-Run-Verlauf ist nicht lesbar. Bitte die Spielleitung kontaktieren.</p>'+knoepfe;
     return (config?.review?'<p>Mehrere Aufnahmen passen zum selben Lauf. Wähle eine davon aus.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
   function pendingResult(){
@@ -83205,7 +83207,7 @@ const P696 = (() => {
   }
   function spBereit(){
     const gps=messApp()||typeof navigator.geolocation?.watchPosition==='function',uhr=autoOption(me(),d.id);
-    const options='<div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div>';
+    const options='<div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review&&!uhr.freeUnreadable?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.freeUnreadable?'Outdoor-Import pausiert':uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div>';
     return '<div id="p696hier" class="p696-map-frame p696sp-laufkarte wartet" data-hier></div>'+
       '<section class="p696-setup p696sp-bereit" aria-label="Lauf starten"><div id="p696vorher" class="p696sp-vorher" aria-label="Was dieser Lauf bringt">'+spVorher()+'</div>'+
         (gps?'<div class="rc-run-launch">'+action('start','Loslaufen',true)+laufMenue(options)+'</div>':'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>'+options)+
@@ -84121,7 +84123,13 @@ const P696 = (() => {
       return local;
     }
     for(const run of history.slice(0,100)){
-      if(!run||run.manual||!(run.m>0)||!Number.isFinite(run.at)||!Number.isFinite(run.s)||run.s<=0||run.s>86400)continue;
+      // Nur eindeutig manuelle Einträge und Nullstrecken sind ohne Abgleich sicher.
+      if(run?.manual===true||run?.m===0)continue;
+      if(!run||(run.manual!==undefined&&run.manual!==false)||!Number.isFinite(run.m)||run.m<0||
+          !Number.isSafeInteger(run.at)||run.at<=0||!Number.isFinite(run.s)||run.s<=0||run.s>86400){
+        local.freeUnreadable=true;
+        return local;
+      }
       // Ältere Einträge speichern nur ganze Sekunden.
       const end=run.at+run.s*1000;
       const stopMs=Number.isFinite(run.stopMs)&&run.stopMs>=end&&run.stopMs<end+1000?run.stopMs:end;
@@ -84177,7 +84185,7 @@ const P696 = (() => {
       const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       let local=null;
-      let count=0,review=false;
+      let count=0,review=false,freeUnreadable=false;
       for(const row of data.runs||[]){
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
@@ -84186,7 +84194,8 @@ const P696 = (() => {
           if(!permitted())return count;
           if(seen.has(id))continue;
         }
-        if((!row.indoor&&local.freeUnreadable)||freeOverlap(row,local)||pendingGps(row,local))continue;
+        if(!row.indoor&&local.freeUnreadable){freeUnreadable=true;continue;}
+        if(freeOverlap(row,local)||pendingGps(row,local))continue;
         if(pendingWatch(row,local))continue;
         const history=d?.id===c?d.meine:snapshot.meine;
         // Eine inzwischen offene Prüfung hat Vorrang vor einem alten GPS-Treffer.
@@ -84201,7 +84210,7 @@ const P696 = (() => {
         await T.enqueue(c,row,uid);
         local=null;count++;seen.add(id);
       }
-      if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen],review}));
+      if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen],review,freeUnreadable}));
       return count;
     };
     // Kein zweiter Abruf und kein Warten beim Öffnen in einem weiteren Tab.
@@ -84256,6 +84265,19 @@ const P696 = (() => {
     const completed=new Set();
     const popup=sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
+      // Freigabe entziehen bleibt auch während eines laufenden Abgleichs möglich.
+      if(!runs.some((_,i)=>selected['training'+i]))return apply(selected);
+      const busy=()=>{throw new Error('Ein Abgleich läuft bereits. Bitte danach erneut vergleichen.')};
+      if(autoWork)return busy();
+      const transfer=()=>apply(selected);
+      const pending=navigator.locks?.request
+        ?navigator.locks.request(healthKey(uid,challenge),{ifAvailable:true},lock=>lock?transfer():busy())
+        :transfer();
+      autoWork=pending;
+      try{return await pending}finally{if(autoWork===pending)autoWork=null}
+    },'Auswahl übernehmen');
+    async function apply(selected){
+      if(!current()||popup&&!popup.open)throw new Error('Bitte öffne den Uhrenimport erneut.');
       const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]&&
         ![...completed].some(done=>done===r||sameWorkout(r,done)));
       if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Zwei Aufnahmen desselben Laufs. Wähle nur eine aus.');
@@ -84306,21 +84328,21 @@ const P696 = (() => {
         throw new Error(done+' von '+chosen.length+' Läufen übernommen. '+error.message);
       }
       if(!current())return;
-      if(chosen.length&&selected.automatisch){
+      if(selected.automatisch){
         const config=autoOption(uid,challenge,membership);
-        if(config&&(!enabled||config.since===enabledSince)){
+        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
           // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
           const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
           for(const row of runs){
             if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
           }
           const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
-          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review}));
+          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
         }
       }
       if(chosen.length===1)lastReceipt={owner:uid,c:challenge,id:localId,source:chosen[0].quelle,start:chosen[0].beginn};
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
-    },'Auswahl übernehmen');
+    }
   }
   // Alte iOS-Hüllen öffnen selbst bei reiner Bildauswahl das Kameramenü.
   // Nur im nativen Run Club abfangen. Kein automatischer Zugriff auf die Zwischenablage.

@@ -1021,13 +1021,13 @@ const P696 = (() => {
     try{if(offen)localStorage.removeItem(key);else if(d.mitglied_seit)localStorage.setItem(key,d.mitglied_seit);}catch(e){}
   }
   function laufSetup(){
-    const offen=anleitungOffen(),aktiv=!!autoOption(me(),d.id),watch=!!T.bridge('Project696Health');
+    const offen=anleitungOffen(),watchConfig=autoOption(me(),d.id),aktiv=!!watchConfig,watch=!!T.bridge('Project696Health');
     const native=T.bridge('Project696Gps')||T.bridge('BackgroundGeolocation');
     const einmal=typeof navigator.geolocation?.getCurrentPosition==='function';
     const gps=!!native||einmal&&typeof navigator.geolocation?.watchPosition==='function';
     const geprueft=gpsGeprueft===setupKey(me(),d.id);
     const start=activePeriod(d)&&gps?(gpsPending===openGeneration?'<button type="button" class="p696-btn primary" disabled>Standort wird gesucht …</button>':action('start',geprueft?'Loslaufen':'GPS aktivieren und loslaufen',true)):'';
-    const uhr=aktiv?'<details data-uhr-menue="'+esc(setupKey(me(),d.id)+'/'+tab)+'"><summary>Uhrenabgleich eingeschaltet</summary>'+uhrEinstellung()+'</details>':
+    const uhr=aktiv?'<details data-uhr-menue="'+esc(setupKey(me(),d.id)+'/'+tab)+'"><summary>'+(watchConfig.freeUnreadable?'Outdoor-Import pausiert':'Uhrenabgleich eingeschaltet')+'</summary>'+uhrEinstellung()+'</details>':
       action(watch?'uhrverbinden':'uhrhilfe',watch?'Sportuhr verbinden':'Sportuhr einrichten');
     const status='<p data-gps-access hidden role="status">Für die Laufstrecke in den App-Einstellungen unter Standort „Genau“ und „Bei Nutzung der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>';
     let body;
@@ -1052,6 +1052,7 @@ const P696 = (() => {
     const vorbei=Date.now()>=Date.parse(d.ende);
     let knoepfe=aktiv||vorbei?action('health',config?.review?'Aufnahmen vergleichen':'Frühere Läufe auswählen',!!config?.review):action('uhrverbinden','Sportuhr verbinden',true);
     if(aktiv)knoepfe+=action('autoaus','Uhrenabgleich ausschalten');
+    if(config?.freeUnreadable)return '<p>Outdoor-Import pausiert. Der Free-Run-Verlauf ist nicht lesbar. Bitte die Spielleitung kontaktieren.</p>'+knoepfe;
     return (config?.review?'<p>Mehrere Aufnahmen passen zum selben Lauf. Wähle eine davon aus.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
   function pendingResult(){
@@ -1151,7 +1152,7 @@ const P696 = (() => {
   }
   function spBereit(){
     const gps=messApp()||typeof navigator.geolocation?.watchPosition==='function',uhr=autoOption(me(),d.id);
-    const options='<div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div>';
+    const options='<div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review&&!uhr.freeUnreadable?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.freeUnreadable?'Outdoor-Import pausiert':uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div>';
     return '<div id="p696hier" class="p696-map-frame p696sp-laufkarte wartet" data-hier></div>'+
       '<section class="p696-setup p696sp-bereit" aria-label="Lauf starten"><div id="p696vorher" class="p696sp-vorher" aria-label="Was dieser Lauf bringt">'+spVorher()+'</div>'+
         (gps?'<div class="rc-run-launch">'+action('start','Loslaufen',true)+laufMenue(options)+'</div>':'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>'+options)+

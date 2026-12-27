@@ -61,7 +61,13 @@
       return local;
     }
     for(const run of history.slice(0,100)){
-      if(!run||run.manual||!(run.m>0)||!Number.isFinite(run.at)||!Number.isFinite(run.s)||run.s<=0||run.s>86400)continue;
+      // Nur eindeutig manuelle Einträge und Nullstrecken sind ohne Abgleich sicher.
+      if(run?.manual===true||run?.m===0)continue;
+      if(!run||(run.manual!==undefined&&run.manual!==false)||!Number.isFinite(run.m)||run.m<0||
+          !Number.isSafeInteger(run.at)||run.at<=0||!Number.isFinite(run.s)||run.s<=0||run.s>86400){
+        local.freeUnreadable=true;
+        return local;
+      }
       // Ältere Einträge speichern nur ganze Sekunden.
       const end=run.at+run.s*1000;
       const stopMs=Number.isFinite(run.stopMs)&&run.stopMs>=end&&run.stopMs<end+1000?run.stopMs:end;
@@ -117,7 +123,7 @@
       const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
       if(!permitted())return 0;
       let local=null;
-      let count=0,review=false;
+      let count=0,review=false,freeUnreadable=false;
       for(const row of data.runs||[]){
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
@@ -126,7 +132,8 @@
           if(!permitted())return count;
           if(seen.has(id))continue;
         }
-        if((!row.indoor&&local.freeUnreadable)||freeOverlap(row,local)||pendingGps(row,local))continue;
+        if(!row.indoor&&local.freeUnreadable){freeUnreadable=true;continue;}
+        if(freeOverlap(row,local)||pendingGps(row,local))continue;
         if(pendingWatch(row,local))continue;
         const history=d?.id===c?d.meine:snapshot.meine;
         // Eine inzwischen offene Prüfung hat Vorrang vor einem alten GPS-Treffer.
@@ -141,7 +148,7 @@
         await T.enqueue(c,row,uid);
         local=null;count++;seen.add(id);
       }
-      if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen],review}));
+      if(permitted())localStorage.setItem(healthKey(uid,c),JSON.stringify({mitglied_seit:membership,since:cfg.since,checked:Date.now(),seen:[...seen],review,freeUnreadable}));
       return count;
     };
     // Kein zweiter Abruf und kein Warten beim Öffnen in einem weiteren Tab.
@@ -196,6 +203,19 @@
     const completed=new Set();
     const popup=sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
+      // Freigabe entziehen bleibt auch während eines laufenden Abgleichs möglich.
+      if(!runs.some((_,i)=>selected['training'+i]))return apply(selected);
+      const busy=()=>{throw new Error('Ein Abgleich läuft bereits. Bitte danach erneut vergleichen.')};
+      if(autoWork)return busy();
+      const transfer=()=>apply(selected);
+      const pending=navigator.locks?.request
+        ?navigator.locks.request(healthKey(uid,challenge),{ifAvailable:true},lock=>lock?transfer():busy())
+        :transfer();
+      autoWork=pending;
+      try{return await pending}finally{if(autoWork===pending)autoWork=null}
+    },'Auswahl übernehmen');
+    async function apply(selected){
+      if(!current()||popup&&!popup.open)throw new Error('Bitte öffne den Uhrenimport erneut.');
       const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]&&
         ![...completed].some(done=>done===r||sameWorkout(r,done)));
       if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Zwei Aufnahmen desselben Laufs. Wähle nur eine aus.');
@@ -246,21 +266,21 @@
         throw new Error(done+' von '+chosen.length+' Läufen übernommen. '+error.message);
       }
       if(!current())return;
-      if(chosen.length&&selected.automatisch){
+      if(selected.automatisch){
         const config=autoOption(uid,challenge,membership);
-        if(config&&(!enabled||config.since===enabledSince)){
+        if(config&&config.since===enabledSince&&(chosen.length||!!config.freeUnreadable!==!!latest.freeUnreadable)){
           // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
           const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
           for(const row of runs){
             if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
           }
           const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
-          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review}));
+          localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review,freeUnreadable:!!latest.freeUnreadable}));
         }
       }
       if(chosen.length===1)lastReceipt={owner:uid,c:challenge,id:localId,source:chosen[0].quelle,start:chosen[0].beginn};
       msg(chosen.length?chosen.length+' Training'+(chosen.length===1?'':'s')+' übernommen.':selected.automatisch?'Automatischer Uhrenimport eingeschaltet.':'Automatischer Uhrenimport ausgeschaltet.');
-    },'Auswahl übernehmen');
+    }
   }
   // Alte iOS-Hüllen öffnen selbst bei reiner Bildauswahl das Kameramenü.
   // Nur im nativen Run Club abfangen. Kein automatischer Zugriff auf die Zwischenablage.

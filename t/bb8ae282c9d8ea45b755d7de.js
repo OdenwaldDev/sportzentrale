@@ -577,5 +577,6 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.877',v:'0.99.877',datum:'2026-12-27',titel:'Uhrenabgleich',kurz:'Deine Auswahl bleibt bei einem parallelen Abgleich erhalten.',punkte:[{t:'Bei unlesbaren Free-Run-Zeiten pausiert der Outdoor-Import. Laufbandaufnahmen kannst du weiterhin auswählen.'}]},
   {id:'0.99.876',v:'0.99.876',datum:'2026-12-27',titel:'Schlafphasen',kurz:'Sieh genau, wann deiner Uhr Phasendaten fehlen.',punkte:[{t:'Tippe auf die Zeit ohne Phasendaten. Jeder weitere Tipp zeigt die nächste Lücke mit Uhrzeit und Dauer.'}]},
   {id:'0.99.875',v:'0.99.875',datum:'2026-12-27',titel:'Live-Puls',kurz:'Die App zeigt, wenn dein Sensor keine Werte sendet.',punkte:[{t:'Bei fehlendem Hautkontakt oder ausbleibenden Messwerten bekommst du einen passenden Hinweis. Sobald wieder ein Wert ankommt, siehst du deinen Puls.'}]},
