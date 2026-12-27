@@ -543,6 +543,18 @@
     render();live();
   }
   let pulseNavigation=null;
+  function dismissRunTools(event,dialog){
+    if(event.target!==dialog)return false;
+    const toggle=dialog.querySelector('.rc-live-more>button[aria-expanded="true"],.fr-live-toggle[aria-expanded="true"]');
+    if(!toggle)return false;
+    const tools=dialog.querySelector('#'+toggle.getAttribute('aria-controls'));
+    if(!tools)return false;
+    event.preventDefault();
+    tools.inert=true;
+    toggle.setAttribute('aria-expanded','false');
+    toggle.focus({preventScroll:true});
+    return true;
+  }
   async function click(e){
     const toggler=e.target.closest('.rc-live-more>button');
     if(toggler){
@@ -857,6 +869,7 @@
       // Das oberste Menü zuerst schließen. Unterdialoge behalten ihr eigenes Zurück.
       const openOptions=()=>dlg.querySelector(':scope > header .rc-options[open]');
       dlg.addEventListener('cancel',e=>{
+        if(dismissRunTools(e,dlg))return;
         const menu=openOptions();
         if(e.target!==dlg||!menu)return;
         e.preventDefault();
@@ -1194,7 +1207,10 @@
     scheduleReceipt();
   });
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
+    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+
+      // live() aktualisiert bereits Spur, Standort und Status. Die Karte beim ersten Fix stehen lassen.
+      (s.run?.spiel&&s.run.phase==='recording'&&s.active?'live':Math.min(s.run?.data.punkte.length||0,2));
+    if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
   const ENTFERNT={'23P01':'Für diese Zeit ist schon ein Lauf gespeichert. Der zweite wurde nicht übernommen.',P0699:'Unter 100 m wird kein Lauf gespeichert.'};
   window.addEventListener('p696entfernt',e=>{const x=e.detail||{};if(x.owner===me()&&dlg?.open&&d?.id===x.c)msg(ENTFERNT[x.grund]||'');});
@@ -1793,7 +1809,10 @@
       q.showModal();
     });
     const timerCanClose=()=>junior&&started&&!ended&&juniorTimer(uid,history)?.started===started;
-    modal.oncancel=e=>{if(e.target===modal&&(waiting||junior&&started&&!timerCanClose()))e.preventDefault()};
+    modal.oncancel=e=>{
+      if(dismissRunTools(e,modal))return;
+      if(e.target===modal&&(waiting||junior&&started&&!timerCanClose()))e.preventDefault();
+    };
     modal.onclick=async ev=>{
       const btn=ev.target.closest('[data-go]');if(!btn||waiting||!valid())return;
       const cmd=btn.dataset.go,r=T.state().run;

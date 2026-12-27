@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.883',v:'0.99.883',datum:'2026-12-28',titel:'Deine Laufkarte',kurz:'Die Laufoptionen bleiben beim ersten GPS-Signal offen.',punkte:[{t:'Im Querformat steht die Aufnahmeanzeige jetzt oben. Escape schließt zuerst die Laufoptionen.'}]},
   {id:'0.99.882',v:'0.99.882',datum:'2026-12-28',titel:'Run Club',kurz:'Das Menü bleibt bei GPS-Updates offen.',punkte:[{t:'Tippe neben das Menü oder drücke Escape, um es zu schließen.'}]},
   {id:'0.99.881',v:'0.99.881',datum:'2026-12-27',titel:'Dein Team anfeuern',kurz:'Tippe für den Daumen oder halte ihn für weitere Reaktionen gedrückt.',punkte:[{t:'Offene Packs stehen in der Sammlung vorne. Für Kilometerboxen gelten einheitliche Regeln.'},{t:'Health zeigt dir, wie viele Tage in den Vergleich einfließen.'}]},
   {id:'0.99.880',v:'0.99.880',datum:'2026-12-27',titel:'Wieder online',kurz:'Dein Lauf verschwindet nach der Übertragung aus der Warteliste.',punkte:[{t:'Offene Eingaben bleiben erhalten. Nach dem Schließen lädt das Ergebnis.'}]},

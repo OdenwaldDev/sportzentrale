@@ -1527,6 +1527,11 @@ const P696 = (() => {
       if(active&&!sekTakt)sekTakt=setInterval(zeitZeigen,1000);
     }
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
+    if(run.spiel&&run.phase==='recording'&&T.state().active){
+      const status=dlg.querySelector('.rc-live-run .p696sp-laufstatus');
+      const label=points.length?'Aufzeichnung läuft':'Warte auf Standort';
+      if(status&&status.textContent!==label)status.textContent=label;
+    }
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
