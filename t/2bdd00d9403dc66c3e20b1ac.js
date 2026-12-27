@@ -1240,7 +1240,7 @@
         const label=bpm>max?'Über HFmax':laufZone(bpm,max).split(' · ')[0];
         if(label)zones.set(label,(zones.get(label)||0)+ms);
       });
-      const rows=Array.from(zones,([label,ms])=>'<div><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'"></meter><time>'+clock(Math.round(ms/1000))+'</time></div>').join('');
+      const rows=zonenSekunden(zones).map(({label,ms,seconds})=>'<div><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'"></meter><time>'+(seconds?clock(seconds):'&lt; 1 s')+'</time></div>').join('');
       return '<section class="fr-pulse-review"><strong>Ø Puls '+Math.round(beatArea/beatMs)+' bpm</strong><p>'+clock(Math.floor(beatMs/1000))+' min mit Puls'+(rows?' · HFmax '+max+' bpm':'')+'</p>'+rows+'</section>';
     }
     const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};

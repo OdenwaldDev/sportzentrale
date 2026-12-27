@@ -451,8 +451,10 @@
       (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+'</b></li>').join('')+'</ol>':'');
   }
   function tabelleHtml(d,s){
+    const optionen=winterPreise(d)?'<button type="button" class="p696sp-preise" data-spiel="preise" aria-label="'+winterPreisTitel()+'"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>':'';
+    const titel=kopf('','Tabelle',ichKnopf+optionen);
     // Vor dem Start gibt es noch keine Woche und kein Duell, nur Goldliste und Angemeldete
-    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+vorstartListen(s)+'</div>';
+    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-tabelle data-frisch="tabelle">'+titel+vorstartListen(s)+'</div>';
     const z=s.tabelle?.zeilen||[];
     const tab=s.tabTab||'gold',wo=s.woche,du=s.duell;
     const reiter='<div class="p696sp-seg3 p696sp-ranks" role="tablist" aria-label="Tabelle">'+[['gold','Gold'],['km','km'],['woche','Woche'],['duell','Duell']].map(([k,t])=>
@@ -490,7 +492,7 @@
     }
     // Das Ende des Laufzeitraums ist keine Bestätigung der Wertung.
     const hinweis=s.spiel?.vorbei?s.endstand?.fest?'<p class="p696sp-hinweis" data-endstand>Endstand. Daran ändert sich nichts mehr.</p>':'<p class="p696sp-hinweis" data-wertung-offen>Vorläufige Wertung. Korrekturen können die Platzierung noch ändern.</p>':'';
-    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+kopf('','Tabelle',ichKnopf)+winterPreise(d)+reiter+hinweis+inhalt+'</div>';
+    return '<div class="p696sp p696sp-seite" data-spiel-tabelle'+(s.spiel?.vorbei?'':' data-frisch="tabelle"')+'>'+titel+reiter+hinweis+inhalt+'</div>';
   }
 
   // Mit Vertrauen vorab (498) ist Melden die Kontrolle der Runde: bei jedem Eintrag anderer als richtiger Knopf (R1, Punkt 1). Wer gemeldet hat, sieht nur die Spielleitung.
@@ -1106,6 +1108,7 @@
         else if(art==='tabtab'){(wahl[d.id]||(wahl[d.id]={})).tab=b.dataset.tab;s.tabTab=b.dataset.tab;const sec=b.closest('[data-spiel-tabelle]');
           if(sec){sec.outerHTML=tabelleHtml(d,s);bind(dlg,d,refresh,msg,zeichnen);dlg.querySelector('[data-spiel-tabelle] [data-tab="'+b.dataset.tab+'"]')?.focus();}}
         else if(art==='startpack'){const pk=(s.spiel?.packs_offen||[]).find(x=>x.quelle==='start');if(pk)packOeffnen(dlg,d,pk,refresh,msg);}
+        else if(art==='preise'&&winterPreise(d))blatt(dlg,winterPreisTitel(),winterPreise(d,true));
         else if(art==='regeln'){b.disabled=true;await regeln(dlg,d,b.dataset.teil);b.disabled=false;}
         else if(art==='krank')krank(dlg,d,refresh,msg);
         else if(art==='wsicht'){(wahl[d.id]||(wahl[d.id]={})).wsicht=b.dataset.wsicht;b.disabled=true;await refresh();dlg.querySelector('[data-spiel-tabelle] [data-wsicht="'+b.dataset.wsicht+'"]')?.focus();}

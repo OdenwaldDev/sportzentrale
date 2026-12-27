@@ -2167,8 +2167,25 @@ const P696Laufpost = (() => {
         shade.addColorStop(0,'rgba(3,10,12,.44)');shade.addColorStop(1,'rgba(3,10,12,.08)');
         ctx.fillStyle=shade;ctx.fillRect(-1080,-1350,3240,4050);
       }
+      const gap=awards.length?178:208;
+      const base=675-((metrics.length-1)*gap+awards.length*70+128)/2;
+      const awardTop=1040+(3-awards.length)*28;
       if(withLine){
-        ctx.save();ctx.translate(540,685);const scale=840;
+        const bottom=data&&awards.length?awardTop-72:1105;
+        const scale=bottom-265;
+        ctx.save();
+        if(data){
+          // Keep the stroke out of the numerals in both preview and export.
+          ctx.beginPath();ctx.rect(-540,-540,2160,2430);
+          metrics.forEach(([label,value],i)=>{
+            const y=base+88+i*gap;
+            ctx.font='800 80px InterV,Arial,sans-serif';
+            const width=Math.min(930,ctx.measureText(value).width)+32;
+            ctx.rect(540-width/2,y+34,width,88);
+          });
+          ctx.clip('evenodd');
+        }
+        ctx.translate(540,265+scale/2);
         ctx.lineWidth=white?14:19;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=white?'#fff':'#ff621e';
         ctx.shadowColor='rgba(0,0,0,.36)';ctx.shadowBlur=10;ctx.shadowOffsetY=3;
         ctx.beginPath();
@@ -2189,8 +2206,6 @@ const P696Laufpost = (() => {
         const text=(value,y,font,ink='#fff')=>{
           ctx.font=font;ctx.fillStyle=ink;ctx.fillText(value,540,y,930);
         };
-        const gap=awards.length?178:208;
-        const base=675-((metrics.length-1)*gap+awards.length*70+128)/2;
         const yLogo=Math.max(160,base-122);
         ctx.font='800 52px InterV,Arial,sans-serif';ctx.fillStyle='#fff';
         const left=540-ctx.measureText('696 RUN CLUB').width/2-41;
@@ -2203,7 +2218,7 @@ const P696Laufpost = (() => {
           text(value,y+78,'800 80px InterV,Arial,sans-serif');
         });
         awards.forEach((row,i)=>{
-          const y=1040+(3-awards.length)*28+70*i;
+          const y=awardTop+70*i;
           text(row.m/1000+' km   '+row.time+'  '+row.badges,y,'800 47px InterV,Arial,sans-serif','#ffab60');
         });
         ctx.restore();
@@ -2222,7 +2237,7 @@ const P696Laufpost = (() => {
       const hint=withLine?'Die Form kann deine Route verraten.':'Ohne Strecke und Standortdaten.';
       if(note.textContent!==hint)note.textContent=hint;
     }
-    const setBusy=value=>{if(value)status.textContent='';busy=value;for(const b of [file,reset,shutter,bw,color,show.input,stats.input,...actions.querySelectorAll('button')])b.disabled=value;};
+    const setBusy=value=>{if(value)status.textContent='';busy=value;for(const b of [file,reset,shutter,bw,color,show.input,stats.input,...actions.querySelectorAll('button'),...options.querySelectorAll('button')])b.disabled=value;};
     file.onchange=async()=>{
       const f=file.files?.[0];file.value='';
       if(!f||!here()||busy||cameraActive)return;
@@ -2307,6 +2322,13 @@ const P696Laufpost = (() => {
     options.append(reset);
     if(sub.classList.contains('can-post'))options.append(...actions.querySelectorAll(':scope > button'));
     options.onclick=()=>{more.open=false;};
+    sub.addEventListener('click',event=>{
+      if(more.open&&!more.contains(event.target))more.open=false;
+    });
+    sub.addEventListener('cancel',event=>{
+      if(!more.open)return;
+      event.preventDefault();more.open=false;toggle.focus();
+    });
     const dock=node('div','','fr-dock');
     shutter.classList.add('fr-trigger');
     dock.append(status,overlays,note,pick,actions);

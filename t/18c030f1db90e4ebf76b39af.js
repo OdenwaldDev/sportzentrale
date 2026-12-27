@@ -120,13 +120,15 @@
   // 3600 heißt hier 60:00, nicht 1:00:00
   const mauerTxt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   const aufzaehlung=l=>l.length>1?l.slice(0,-1).join(', ')+' und '+l[l.length-1]:l.join('');
-  function winterPreise(d){
+  function winterPreise(d,inhalt=false){
     if(d?.id!=='00000000-0696-4000-8000-000000000002')return '';
-    return '<details class="p696sp-karte" data-winterpreise><summary>Preise der Winterrunde</summary><p><b>250 € insgesamt</b></p>'+
+    const text='<p><b>250 € insgesamt</b></p>'+
       '<p><b>Goldwertung · 150 €</b><br>Für Platz 1 nach Gold. Bei Gleichstand entscheiden die Laufkilometer.</p>'+
       '<p><b>Laufkilometer</b><br>1. Platz · 50 €<br>2. Platz · 30 €<br>3. Platz · 20 €</p>'+
-      '<p class="p696sp-leise">Das Geld kommt aus unseren Mannschaftskassen.</p></details>';
+      '<p class="p696sp-leise">Das Geld kommt aus unseren Mannschaftskassen.</p>';
+    return inhalt?text:'<details class="p696sp-karte" data-winterpreise><summary>'+winterPreisTitel()+'</summary>'+text+'</details>';
   }
+  function winterPreisTitel(){return 'Preise der Winterrunde'}
   async function regeln(dlg,d,offen){
     const w=(await api2(d,'regeln').catch(()=>null))?.werte;
     if(!w)return;

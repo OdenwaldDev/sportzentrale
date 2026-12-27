@@ -881,7 +881,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(current!==link||value.hidden)return;
    if(event.type==='visibilitychange'&&!document.hidden)return;
    if(event.type==='sv-app-active'&&event.detail!==false)return;
-   clearTimeout(link.expiry);
+   clearTimeout(link.expiry);link.stableSince=null;
    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
    onGap?.();
   };
@@ -897,7 +897,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const lost=reason=>{
    if(link!==current)return;
    if(!valid()){interrupted();return}
-   if(reason||reconnectId||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
+   if(reason||(reconnectId&&!link.recovered)||!link.deviceId){stop(reason||'Verbindung getrennt.');return}
    const id=link.deviceId;
    stop('Signal verloren · Verbinde erneut …');
    const pending=current={};
@@ -915,7 +915,14 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(!valid()){lost();return}
    clearTimeout(link.expiry);
    if(!Number.isInteger(bpm)||bpm<1||bpm>300){
-    value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return
+    link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return
+   }
+   // Erst nach zehn Sekunden durchgehendem Signal einen neuen Versuch zulassen.
+   if(reconnectId&&!link.recovered){
+    const now=performance.now();
+    if(link.stableSince==null||now-link.lastSample>3000)link.stableSince=now;
+    link.lastSample=now;
+    link.recovered=now-link.stableSince>=10000;
    }
    value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
    link.expiry=setTimeout(()=>{

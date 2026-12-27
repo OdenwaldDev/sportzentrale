@@ -1213,6 +1213,14 @@ const P696 = (() => {
     if(bpm*2<max)return 'Unter Zone 1';
     return 'Zone '+Math.min(5,Math.floor(bpm*10/max)-4)+' · '+Math.round(bpm*100/max)+' %';
   }
+  // Ganze Sekunden nach den größten Resten verteilen. Messlücken bleiben ungezählt.
+  function zonenSekunden(zones){
+    const rows=Array.from(zones,([label,ms])=>({label,ms,seconds:Math.floor(ms/1000)}));
+    const extra=Math.floor(rows.reduce((total,row)=>total+row.ms%1000,0)/1000);
+    const order=rows.slice().sort((a,b)=>b.ms%1000-a.ms%1000);
+    for(let i=0;i<extra;i++)order[i].seconds++;
+    return rows;
+  }
   const laufSkala=new WeakMap();
   function laufSensor(alt){
     const slot=dlg.querySelector('[data-laufpuls]'),run=T.state().run;
@@ -1262,7 +1270,7 @@ const P696 = (() => {
     };
     const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
     const stop=root.stop;
-    root.stop=()=>{watch.disconnect();stop();zone.textContent='';max.value='';};
+    root.stop=()=>{watch.disconnect();stop();zone.textContent='';zone.hidden=true;delete root.dataset.zone;max.value='';};
     update();
   }
   function spLauf(run,active,signal,startet){
