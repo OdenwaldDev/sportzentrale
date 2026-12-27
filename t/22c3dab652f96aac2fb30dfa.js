@@ -904,6 +904,34 @@ function hzJournalOrt(uid){
   text:'Mit dem Speichern bleiben deine Einträge für dieses Konto auf diesem Gerät. Beim Öffnen werden Tage vor den letzten sieben Kalendertagen entfernt. Kein Versand an den Verein.',
   loeschen:'Alle sieben Tage und Körperwerte löschen'};
 }
+function hzFitEinstieg(h,menu,owner,valid){
+ const entry=()=>{
+  const home=document.querySelector('#panel-home[data-bereich="gesundheit"]');
+  return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
+ };
+ const allowed=()=>owner&&owner===HZ.bereichUid&&owner===SVU?.id&&!SVU.jugend_spieler&&
+  !window.__svbcOut&&valid()&&h===document.getElementById('fwHub')&&menu.isConnected;
+ if(!allowed()||!entry())return;
+ const row=document.createElement('div'),link=document.createElement('button');
+ row.className='fw-health-entry';link.type='button';link.textContent='Health öffnen';
+ row.append(link);menu.querySelector('h2').after(row);
+ link.onclick=()=>{
+  if(!allowed()||!menu.closest('.in-kabine')||h.healthOwner||document.querySelector('dialog[open]'))return;
+  const launch=entry();
+  if(!launch){row.hidden=true;return}
+  h.healthOwner=owner;
+  const reset=()=>{
+   if(h.healthOwner===owner)delete h.healthOwner;
+   if(allowed()&&link.isConnected)link.focus({preventScroll:true});
+  };
+  try{launch.click()}finally{
+   const page=document.querySelector('dialog.hz-help-page[open]');
+   if(page)page.addEventListener('close',reset,{once:true});
+   else reset();
+  }
+ };
+}
+
 function hzTagesform(home,uid){
  const box=document.createElement('section');
  box.className='hz-form';
@@ -1484,7 +1512,7 @@ function hzTagesform(home,uid){
  function trainingLink(page){
   const head=page.querySelector('.hz-help-head');
   head.querySelector('.hz-to-fit')?.remove();
-  if(document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;
+  if(document.getElementById('fwHub')||document.querySelector('dialog.fr696-view[open][data-health-origin]'))return;
   const target=()=>uid===SVU?.id&&uid===HZ.bereichUid&&!window.__svbcOut&&!document.hidden&&
     home.dataset.bereich==='gesundheit'&&typeof FI!=='undefined'&&FI.owner===uid&&FI.d?.ok&&FI.d.darf&&
     FI.d.teilnahme?.status==='aktiv'&&FI.p?.darf===true&&FI.p.plan?.aktiv!==false&&FI.p.plan?.titel&&
@@ -1569,7 +1597,7 @@ function hzTagesform(home,uid){
  const active=()=>box.isConnected&&uid===SVU?.id&&uid===HZ.bereichUid&&!SVU.jugend_spieler&&
   !window.__svbcOut&&!document.hidden&&home.dataset.bereich==='gesundheit'&&
   !home.hidden&&home.getAttribute('aria-hidden')!=='true'&&home.getClientRects().length>0&&
-  !document.getElementById('fwHub');
+  (!document.getElementById('fwHub')||document.getElementById('fwHub').healthOwner===uid);
  const native=['ios','android'].includes(os);
  const plugin=cap?.PluginHeaders?.find?.(h=>h.name==='SVSteps');
  const supportsWeek=typeof api?.fitnessWeek==='function'&&

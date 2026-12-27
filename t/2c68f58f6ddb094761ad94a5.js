@@ -3,7 +3,7 @@
       const tip=junior?'Stoppuhr starten, danach Strecke eintragen. Kein GPS.':'Als Backup mit Uhr oder Lauf-App aufzeichnen.';
       area.innerHTML='<details class="fr-settings"'+(settingsOpen?' open':'')+'><summary aria-label="Laufoptionen">☰</summary><section><h3>Laufdaten</h3><p>Die letzten 100 Läufe bleiben auf diesem Gerät.</p>'+sync+(recent.length?action('clear','Verlauf löschen'):'')+'</section></details>'+
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(finishCard?'':'<p class="fr-tip">'+tip+'</p>')+
-        (!junior?'<div data-heart></div><details class="fr-gear"><summary>Health synchronisieren</summary><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+
+        (!junior?'<div data-heart></div>'+action('health','Health öffnen'):'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
@@ -140,12 +140,18 @@
         }
         if(cmd==='health'){
           if(!valid()||junior)return;
-          if(pulse?.open)pulse.open=false;
           modal.dataset.healthOrigin='1';
           healthEntry()?.click();
           const page=document.querySelector('dialog.hz-help-page[open]');
           const reset=()=>{delete modal.dataset.healthOrigin};
-          if(page)page.addEventListener('close',reset,{once:true});
+          if(page){
+            const sourcePulse=pulse;
+            const resume=sourcePulse?.open?sourcePulse.pauseForHealth?.():null;
+            page.addEventListener('close',()=>{
+              reset();
+              if(valid()&&phase==='ready'&&pulse===sourcePulse)resume?.();
+            },{once:true});
+          }
           else{reset();say('Health ist gerade nicht verfügbar. Du kannst ohne Uhr starten.')}
           return;
         }

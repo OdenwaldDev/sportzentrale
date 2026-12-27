@@ -349,7 +349,10 @@ function hzNeuigkeiten(home,hello){
  function abgelaufen(){
   if(!leitung||!rows.length)return false;
   const cutoff=Date.now()-7*86400000;
-  const neu=rows.filter(m=>Date.parse(m.created_at)>=cutoff);
+  return behalten(m=>Date.parse(m.created_at)>=cutoff);
+ }
+ function behalten(filter){
+  const neu=rows.filter(filter);
   if(neu.length===rows.length)return false;
   const keep=new Set(neu.map(m=>String(m.id)));
   for(const entry of [...list.children])if(!keep.has(entry.dataset.newsId)){
@@ -386,7 +389,7 @@ function hzNeuigkeiten(home,hello){
     clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel);
    }
    const {data,count,error}=response;
-   if(!valid())return;
+   if(!valid()||again)return;
    if(error||!Array.isArray(data))throw Error();
    const part=data.slice(0,size);
    const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
@@ -427,7 +430,16 @@ function hzNeuigkeiten(home,hello){
   if(now-resumed<500)return;
   resumed=now;refresh();
  }
- for(const name of ['sv-news-read','online'])window.addEventListener(name,refresh,{signal:abort.signal});
+ window.addEventListener('sv-news-read',event=>{
+  if(!valid()||(event.owner!=null&&event.owner!==uid))return;
+  if(Array.isArray(event.readIds)){
+   const seen=new Set(event.readIds.map(String));
+   behalten(m=>!seen.has(String(m.id)));
+   if(busy)again=true;
+  }
+  refresh();
+ },{signal:abort.signal});
+ window.addEventListener('online',refresh,{signal:abort.signal});
  for(const name of ['focus','sv-native-resume'])window.addEventListener(name,resume,{signal:abort.signal});
  window.addEventListener('sv-app-active',e=>{if(e.detail===true)resume()},{signal:abort.signal});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()},{signal:abort.signal});

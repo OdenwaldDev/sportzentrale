@@ -855,8 +855,9 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const li=document.createElement('li');li.textContent=text;return li;
  }));
  device.onchange();
- let current;
+ let current,resumeTicket;
  function stop(message=''){
+  resumeTicket=null;
   const old=current;current=null;
   clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
   old?.cleanup?.();
@@ -866,6 +867,21 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   if(old)onGap?.();
  }
  root.stop=stop;
+ // Nur für den kurzen Wechsel aus Free Run in die darüberliegende Health-Seite.
+ // Die Sensor-ID bleibt flüchtig und gilt nur für diese Instanz und einen Versuch.
+ root.pauseForHealth=()=>{
+  const id=current?.deviceId;
+  stop();
+  if(!id)return null;
+  const ticket=resumeTicket={};
+  return ()=>{
+   if(ticket!==resumeTicket)return;
+   resumeTicket=null;
+   if(current||!active()||!root.open||!root.isConnected||!root.getClientRects().length||
+      document.hidden||HZ.nativePaused||FW.gurt||FW.koppelt)return;
+   void connect(id);
+  };
+ };
  root.ontoggle=()=>{if(!root.open)stop()};
  button.onclick=async()=>{
   if(current){stop();return}
@@ -875,6 +891,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   await connect();
  };
  async function connect(reconnectId=null){
+  resumeTicket=null;
   const link=current={};
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{

@@ -1551,18 +1551,22 @@ async function svMeldungZeigen(ids,auftrag={}){
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(unread.length)try{
       const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
-      if(!res?.error&&sameUser())window.dispatchEvent(new Event('sv-news-read'));
+      if(!res?.error&&sameUser())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:unread}));
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
     if(!ssDarf()){kToast('Für Spieleranfragen fehlt die Berechtigung.');return;}
+    const ziel=M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null;
+    if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){
+      kToast('Diese Spieleranfrage ist nicht verfügbar.');return;
+    }
     // Der Seitenwechsel kann die Lesebestätigung abbrechen. Kurz abwarten,
     // aber die bereits geladene Anfrage bei einem Netzstillstand erreichbar halten.
     let timer;
     try{
       await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
     }finally{if(timer!=null)clearTimeout(timer)}
-    if(aktuell()&&ssDarf())ssOeffnen(M.every(m=>m.data.spielerstart===M[0].data.spielerstart)?M[0].data.spielerstart:null);
+    if(aktuell()&&ssDarf())ssOeffnen(ziel);
     return;
   }
   const anfrage=M[0].data?.anfrage;
@@ -1580,10 +1584,7 @@ async function svMeldungZeigen(ids,auftrag={}){
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
       gelesen.meldungen=JSON.stringify(M.map(m=>m.id).sort());
       await jkDirekt696(gelesen,ziel);return;}
-    SVT.team='b';SVT.view='kader';SVT.t=0;
-    goTab('teams');
-    if(svCurTab()!=='teams'||SVT.team!=='b')return;
-    await gelesen();
+    kToast('Anfrage kann gerade nicht geöffnet werden. Bitte aktualisieren.');
     return;
   }
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));
@@ -1654,7 +1655,7 @@ async function svMeldungZeigen(ids,auftrag={}){
     W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
   }
   const neu=M.filter(m=>!svzAnfrage(m)&&!m.gelesen_at).map(m=>m.id);
-  if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(new Event('sv-news-read')); }catch(e){return}
+  if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen

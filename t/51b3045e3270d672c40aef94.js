@@ -586,6 +586,7 @@ function fwSportwahl(h,d,kabine){
  menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
  if(!FW.demo)menu.querySelector('h2').insertAdjacentHTML('beforebegin',fwTrainingLevel(d.verlauf?.einheiten));
  show(true);
+ if(!FW.demo&&d.plan.id!=='probe'&&typeof hzFitEinstieg==='function')hzFitEinstieg(h,menu,owner,valid);
  fwTeamLeiste(menu,valid);
  if(!FW.demo&&d.plan.id!=='probe'){
   const b=document.createElement('button');b.type='button';
