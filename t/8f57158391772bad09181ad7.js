@@ -1448,10 +1448,14 @@ function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
   const z=svzParse(h); if(!z)return false;
+  const startKonto=typeof SVU!=='undefined'&&SVU?.id;
+  const wahl=SVZ.wahl={};
+  const gewaehlt=()=>SVZ.wahl===wahl&&(!startKonto||(typeof SVU!=='undefined'&&SVU?.id===startKonto))&&!window.__svbcOut;
+  if(z.tab)SVZ.aktuell=null;
   if(z.tab==='appwechsel')return s114Guide();
   const bereit=z.ids?svzKontoBereit:svzBereit;
-  const t0=Date.now(); while(!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
-  if(!bereit())return false;
+  const t0=Date.now(); while(gewaehlt()&&!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
+  if(!gewaehlt()||!bereit())return false;
   if(z.tab==='lifestyle'){
     const uid=SVU?.id;
     // Ein Shop-Link darf weder den Trainingsscreen noch einen laufenden GPS-Lauf verdrängen.
@@ -1470,10 +1474,10 @@ async function svZiel(h,quelle){
           if(rows.some(r=>r.owner===uid&&['recording','paused'].includes(r.phase)))return false;
         }catch{/* Ohne lokalen Laufspeicher bleibt der sichtbare Trainingsschutz aktiv. */}
       }
-      if(uid!==SVU?.id||window.__svbcOut||belegt())return false;
+      if(!gewaehlt()||uid!==SVU?.id||window.__svbcOut||belegt())return false;
     }
     goTab('home');
-    for(let i=0;i<40&&SVU?.id===uid;i++){
+    for(let i=0;i<40&&gewaehlt()&&SVU?.id===uid;i++){
       if(belegt())return false;
       const home=document.getElementById('panel-home');
       if(home&&home.dataset.bereich!=='gesundheit')home.querySelector('.hz-bereiche button[data-bereich="gesundheit"]')?.click();
@@ -1538,7 +1542,7 @@ async function svMeldungZeigen(ids,auftrag={}){
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
-  SVZ.aktuell=auftrag;
+  SVZ.wahl=SVZ.aktuell=auftrag;
   const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
   // Auch bei blockiertem Netz den Tipp wieder freigeben. Späte Antworten dürfen
   // weder ein Menü öffnen noch die Nachricht als gelesen markieren.
@@ -1588,12 +1592,13 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())await gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())void gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     if(!SVR.loaded)await svrLoad(true);
     if(!aktuell())return;
+    if(!SVR.loaded){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}

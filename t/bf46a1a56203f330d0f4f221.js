@@ -49,6 +49,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
  B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';if(direkt)B.querySelector('.jk-inbox').replaceChildren(box);else B.prepend(box);
  if(direkt)box.textContent='Anfragen werden geladen …';
  let busy=false,again=false,edited=false;
+ let supersede=null;
  const notices=onReady?[{ready:onReady,target:anfrageId}]:[];
  if(direkt){
   box.onchange=()=>{edited=true};
@@ -58,7 +59,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    if(duplicate&&busy&&target===anfrageId)return;
    if(ready&&!duplicate)notices.push({ready,target});
    anfrageId=target;
-   if(busy){again=true;return}
+   if(busy){again=true;supersede?.(target);return}
    if(edited||box.querySelector('select:disabled')){
     const button=box.querySelector('button');
     if(button)button.textContent='Neue Anfragen laden';
@@ -85,11 +86,19 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const head=box.querySelector('.jk-requests-head b');
    if(head&&id!==null)head.textContent='Entscheidung wird gespeichert …';
    try{
-    result=await Promise.race([
-     SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler}),
-     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})
-    ]);
-   }finally{clearTimeout(timer)}
+    // Nur Lesevorgänge ablösen. Eine Entscheidung muss ihre Rückmeldung behalten.
+    const controller=id===null&&typeof AbortController==='function'?new AbortController():null;
+    const query=SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
+    const pending=[
+     controller&&typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query,
+     new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error('timeout'));controller?.abort()},15000)})
+    ];
+    if(id===null)pending.push(new Promise(resolve=>{
+     supersede=next=>{if(next!==target){resolve(null);controller?.abort()}};
+    }));
+    result=await Promise.race(pending);
+    if(result===null&&again)return;
+   }finally{supersede=null;clearTimeout(timer)}
    const {data,error}=result;
    if(!box.isConnected||!valid())return;
    if(error)throw error;

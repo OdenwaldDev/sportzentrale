@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.869', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.870', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14671,10 +14671,14 @@ function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
   const z=svzParse(h); if(!z)return false;
+  const startKonto=typeof SVU!=='undefined'&&SVU?.id;
+  const wahl=SVZ.wahl={};
+  const gewaehlt=()=>SVZ.wahl===wahl&&(!startKonto||(typeof SVU!=='undefined'&&SVU?.id===startKonto))&&!window.__svbcOut;
+  if(z.tab)SVZ.aktuell=null;
   if(z.tab==='appwechsel')return s114Guide();
   const bereit=z.ids?svzKontoBereit:svzBereit;
-  const t0=Date.now(); while(!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
-  if(!bereit())return false;
+  const t0=Date.now(); while(gewaehlt()&&!bereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
+  if(!gewaehlt()||!bereit())return false;
   if(z.tab==='lifestyle'){
     const uid=SVU?.id;
     // Ein Shop-Link darf weder den Trainingsscreen noch einen laufenden GPS-Lauf verdrängen.
@@ -14693,10 +14697,10 @@ async function svZiel(h,quelle){
           if(rows.some(r=>r.owner===uid&&['recording','paused'].includes(r.phase)))return false;
         }catch{/* Ohne lokalen Laufspeicher bleibt der sichtbare Trainingsschutz aktiv. */}
       }
-      if(uid!==SVU?.id||window.__svbcOut||belegt())return false;
+      if(!gewaehlt()||uid!==SVU?.id||window.__svbcOut||belegt())return false;
     }
     goTab('home');
-    for(let i=0;i<40&&SVU?.id===uid;i++){
+    for(let i=0;i<40&&gewaehlt()&&SVU?.id===uid;i++){
       if(belegt())return false;
       const home=document.getElementById('panel-home');
       if(home&&home.dataset.bereich!=='gesundheit')home.querySelector('.hz-bereiche button[data-bereich="gesundheit"]')?.click();
@@ -14761,7 +14765,7 @@ async function svMeldungZeigen(ids,auftrag={}){
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
-  SVZ.aktuell=auftrag;
+  SVZ.wahl=SVZ.aktuell=auftrag;
   const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
   // Auch bei blockiertem Netz den Tipp wieder freigeben. Späte Antworten dürfen
   // weder ein Menü öffnen noch die Nachricht als gelesen markieren.
@@ -14811,12 +14815,13 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())await gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())void gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     if(!SVR.loaded)await svrLoad(true);
     if(!aktuell())return;
+    if(!SVR.loaded){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
@@ -15975,7 +15980,18 @@ async function svrLoad(force){
   const request=_svrBusy={key};
   request.promise=(async()=>{
     const vorher={kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
-    const {data,error}=await SVB.sb.rpc('meine_rechte');
+    // Gemeinsamen Abruf auch bei Funklöchern freigeben. Späte Rollen nie anwenden.
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    const rpc=SVB.sb.rpc('meine_rechte');
+    let timer,result;
+    try{
+      result=await Promise.race([
+        controller&&typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+        new Promise(resolve=>{timer=setTimeout(()=>{resolve(null);controller?.abort()},10000)})
+      ]);
+    }finally{clearTimeout(timer)}
+    if(!result)return;
+    const {data,error}=result;
     if(request!==_svrBusy||window.__svbcOut||svrKey()!==key||(SVU?.id&&key!=='svbc-rechte-'+SVU.id))return;
     if(error)throw error;
     if(!data?.role)return;
@@ -20301,6 +20317,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.870',v:'0.99.870',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Die zuletzt gewählte Anfrage hat Vorrang.',punkte:[{t:'Bei einer unterbrochenen Rechteprüfung kannst du erneut tippen. Eine laufende Entscheidung wird dabei nicht doppelt gesendet.'}]},
   {id:'0.99.869',v:'0.99.869',datum:'2026-12-27',titel:'Puls im Free Run',kurz:'Im Ziel siehst du, wie lange dein Puls erfasst wurde.',punkte:[{t:'Die Zonenzeiten berücksichtigen nur gemessene Pulswerte. Beim Wechsel in den Teamfeed trennt sich der Sensor.'}]},
   {id:'0.99.868',v:'0.99.868',datum:'2026-12-27',titel:'Deine Schritte bleiben privat',kurz:'Beim App-Wechsel werden deine Schrittwerte ausgeblendet.',punkte:[{t:'Wenn die Verbindung beim Widerruf abbricht, prüft die App, ob deine Freigabe noch aktiv ist.'}]},
   {id:'0.99.867',v:'0.99.867',datum:'2026-12-27',titel:'Fit-Inn-Terminwahl',kurz:'Deine Antwort gilt für den angezeigten Termin.',punkte:[{t:'Ändert sich der Termin, wählst du erneut. Bei Problemen mit Mitteilungen siehst du den passenden nächsten Schritt.'}]},
@@ -56555,6 +56572,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
  B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';if(direkt)B.querySelector('.jk-inbox').replaceChildren(box);else B.prepend(box);
  if(direkt)box.textContent='Anfragen werden geladen …';
  let busy=false,again=false,edited=false;
+ let supersede=null;
  const notices=onReady?[{ready:onReady,target:anfrageId}]:[];
  if(direkt){
   box.onchange=()=>{edited=true};
@@ -56564,7 +56582,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    if(duplicate&&busy&&target===anfrageId)return;
    if(ready&&!duplicate)notices.push({ready,target});
    anfrageId=target;
-   if(busy){again=true;return}
+   if(busy){again=true;supersede?.(target);return}
    if(edited||box.querySelector('select:disabled')){
     const button=box.querySelector('button');
     if(button)button.textContent='Neue Anfragen laden';
@@ -56591,11 +56609,19 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const head=box.querySelector('.jk-requests-head b');
    if(head&&id!==null)head.textContent='Entscheidung wird gespeichert …';
    try{
-    result=await Promise.race([
-     SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler}),
-     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})
-    ]);
-   }finally{clearTimeout(timer)}
+    // Nur Lesevorgänge ablösen. Eine Entscheidung muss ihre Rückmeldung behalten.
+    const controller=id===null&&typeof AbortController==='function'?new AbortController():null;
+    const query=SVB.sb.rpc('j696_trainer',{p_id:id,p_spieler:spieler});
+    const pending=[
+     controller&&typeof query.abortSignal==='function'?query.abortSignal(controller.signal):query,
+     new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error('timeout'));controller?.abort()},15000)})
+    ];
+    if(id===null)pending.push(new Promise(resolve=>{
+     supersede=next=>{if(next!==target){resolve(null);controller?.abort()}};
+    }));
+    result=await Promise.race(pending);
+    if(result===null&&again)return;
+   }finally{supersede=null;clearTimeout(timer)}
    const {data,error}=result;
    if(!box.isConnected||!valid())return;
    if(error)throw error;

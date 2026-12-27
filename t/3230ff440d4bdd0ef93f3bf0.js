@@ -712,7 +712,18 @@ async function svrLoad(force){
   const request=_svrBusy={key};
   request.promise=(async()=>{
     const vorher={kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
-    const {data,error}=await SVB.sb.rpc('meine_rechte');
+    // Gemeinsamen Abruf auch bei Funklöchern freigeben. Späte Rollen nie anwenden.
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    const rpc=SVB.sb.rpc('meine_rechte');
+    let timer,result;
+    try{
+      result=await Promise.race([
+        controller&&typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+        new Promise(resolve=>{timer=setTimeout(()=>{resolve(null);controller?.abort()},10000)})
+      ]);
+    }finally{clearTimeout(timer)}
+    if(!result)return;
+    const {data,error}=result;
     if(request!==_svrBusy||window.__svbcOut||svrKey()!==key||(SVU?.id&&key!=='svbc-rechte-'+SVU.id))return;
     if(error)throw error;
     if(!data?.role)return;

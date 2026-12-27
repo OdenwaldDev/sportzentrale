@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.870',v:'0.99.870',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Die zuletzt gewählte Anfrage hat Vorrang.',punkte:[{t:'Bei einer unterbrochenen Rechteprüfung kannst du erneut tippen. Eine laufende Entscheidung wird dabei nicht doppelt gesendet.'}]},
   {id:'0.99.869',v:'0.99.869',datum:'2026-12-27',titel:'Puls im Free Run',kurz:'Im Ziel siehst du, wie lange dein Puls erfasst wurde.',punkte:[{t:'Die Zonenzeiten berücksichtigen nur gemessene Pulswerte. Beim Wechsel in den Teamfeed trennt sich der Sensor.'}]},
   {id:'0.99.868',v:'0.99.868',datum:'2026-12-27',titel:'Deine Schritte bleiben privat',kurz:'Beim App-Wechsel werden deine Schrittwerte ausgeblendet.',punkte:[{t:'Wenn die Verbindung beim Widerruf abbricht, prüft die App, ob deine Freigabe noch aktiv ist.'}]},
   {id:'0.99.867',v:'0.99.867',datum:'2026-12-27',titel:'Fit-Inn-Terminwahl',kurz:'Deine Antwort gilt für den angezeigten Termin.',punkte:[{t:'Ändert sich der Termin, wählst du erneut. Bei Problemen mit Mitteilungen siehst du den passenden nächsten Schritt.'}]},
