@@ -345,18 +345,23 @@ function htDarfLeitung(){ try{ return svRole()==='admin'||(typeof svDarf==='func
 
 // Planung still nachladen (höchstens einmal pro Minute), damit die Zahlen stimmen
 async function htPlanHolen(){
-  if(HT.planLaedt||Date.now()-HT.planAm<60000)return; if(typeof plDarf!=='function'||!plDarf())return;
-  HT.planLaedt=true;
-  try{ const d=(typeof PL!=='undefined'&&PL.d&&Date.now()-HT.planAm<5000)?PL.d:await ogRpc('plan_laden'); HT.plan=d; HT.planAm=Date.now(); if(typeof PL!=='undefined'&&!PL.d)PL.d=d; }
-  catch(e){ HT.planAm=Date.now(); }
-  finally{ HT.planLaedt=false; }
+  if(typeof plAbgleich!=='function')return;
+  const key=plAbgleich();
+  if(!key||!plDarf()||HT.planLaedt||Date.now()-HT.planAm<60000)return;
+  const token=HT.planLaedt=Symbol();
+  try{
+    const d=await plLaden(true);
+    if(HT.planLaedt!==token||key!==plKontext()||!plDarf())return;
+    if(d?.ich===SVU.id&&!d.nur_zugewiesen)HT.plan=d;
+    HT.planAm=Date.now();
+  }finally{if(HT.planLaedt===token)HT.planLaedt=null;}
   if(svCurTab()==='home')htRender();
 }
 
 // Zahlen und Stand je Ziel: {t: Text, n: Zähler (nur wenn etwas ansteht), dringend}
 function htStand(k){
   const h=htHeute();
-  if((k==='leitung'||k==='planung')&&HT.plan){ const A=(HT.plan.aufgaben||[]).filter(a=>a.status!=='erledigt'&&a.status!=='idee');
+  if((k==='leitung'||k==='planung')&&plAbgleich()&&plDarf()&&HT.plan?.ich===SVU.id&&!HT.plan.nur_zugewiesen){ const A=(HT.plan.aufgaben||[]).filter(a=>a.status!=='erledigt'&&a.status!=='idee');
     const ich=HT.plan.ich, meine=A.filter(a=>a.wer===ich), faellig=meine.filter(a=>a.faellig&&a.faellig<=h).length;
     if(k==='leitung'){ const L=A.filter(a=>a.bereich==='leitung'), runde=L.filter(a=>a.sitzung).length, wartet=L.filter(a=>a.status==='wartet').length;
       const teile=[runde?runde+(runde===1?' Thema':' Themen')+' für die Runde':'',wartet?wartet+(wartet===1?' wartet':' warten'):''].filter(Boolean);

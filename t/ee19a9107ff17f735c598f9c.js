@@ -693,7 +693,7 @@ Object.assign(SV_PAGES,{teams:['Mannschaften','Zweite und Jugend: Kader, Trainin
 function svrKey(){ return 'svbc-rechte-'+((window.__SVBC_USER||{}).id||SVU.id||''); }
 function svrApply(d){
   if(!d||!d.role)return false;
-  SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
+  SVR.konto=svrKey(); SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
   (d.bereiche||[]).forEach(b=>{ SVR.darf[b.key]=!!b.darf; SVR.titel[b.key]=b.titel; SVR.parent[b.key]=b.parent||null; });
   SVR.mann=d.mannschaften||[]; SVR.funk=d.funktionen||[]; SVR.kann=d.kann||{}; SVR.t=Date.now(); SVR.loaded=true;
   const sig=JSON.stringify([SVR.role,SVR.darf,SVR.kann,SVR.funk]); const alt=SVR.sig; SVR.sig=sig; return alt&&alt!==sig;
@@ -701,15 +701,26 @@ function svrApply(d){
 try{ const c=JSON.parse(localStorage.getItem(svrKey())||'null'); if(c&&c.role===((window.__SVBC_USER||{}).role))svrApply(c); }catch(e){}
 let _svrBusy=null;
 async function svrLoad(force){
-  if(_svrBusy)return _svrBusy; if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
-  _svrBusy=(async()=>{
+  const key=svrKey(),id=SVU?.id;
+  if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){_svrBusy=null;return;}
+  if(_svrBusy?.key===key)return _svrBusy.promise;
+  if(SVR.konto!==key){
+    Object.assign(SVR,{konto:key,loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
+    _svrBusy=null;
+  }
+  if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
+  const request=_svrBusy={key};
+  request.promise=(async()=>{
     const vorher={kann:Object.assign({},SVR.kann),loaded:SVR.loaded,darf:Object.assign({},SVR.darf)};
-    const {data,error}=await SVB.sb.rpc('meine_rechte'); if(error)throw error;
+    const {data,error}=await SVB.sb.rpc('meine_rechte');
+    if(request!==_svrBusy||window.__svbcOut||svrKey()!==key||(SVU?.id&&key!=='svbc-rechte-'+SVU.id))return;
+    if(error)throw error;
+    if(!data?.role)return;
     const neu=svrApply(data);
-    try{ localStorage.setItem(svrKey(),JSON.stringify(data)); }catch(e){}
+    try{ localStorage.setItem(key,JSON.stringify(data)); }catch(e){}
     if(!vorher.loaded||neu)svrNachAenderung(vorher);
-  })().catch(e=>{ if(!/meine_rechte|function|schema/i.test(String(e&&e.message)))console.warn('Rechte',e); }).finally(()=>{ _svrBusy=null; });
-  return _svrBusy;
+  })().catch(e=>{ if(!/meine_rechte|function|schema/i.test(String(e&&e.message)))console.warn('Rechte',e); }).finally(()=>{ if(_svrBusy===request)_svrBusy=null; });
+  return request.promise;
 }
 function svrNachAenderung(vorher){
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}

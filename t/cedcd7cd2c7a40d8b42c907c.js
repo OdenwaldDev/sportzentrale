@@ -343,7 +343,7 @@ function prioWann(a){ if(!a.faellig)return ''; const t=plTage(a.faellig);
 function prioNamen(a){ return [plWerName(a)].concat(a.mit_namen||[]).filter(Boolean); }
 function prioBereichTitel(k){ return PL_B[k]?PL_B[k].t:''; }
 function prioStdBereich(){ const B=plBer(); let k=null; try{ k=localStorage.getItem('sv_prio_b'); }catch(e){} if(k&&B.includes(k))return k; return B.includes('leitung')?'leitung':B[0]||null; }
-function prioLaden(){ return PL.d?Promise.resolve(PL.d):plLaden(); }
+function prioLaden(){ return plAbgleich()&&PL.d?.ich===SVU.id?Promise.resolve(PL.d):plLaden(); }
 
 /* ---------- Natürliche Eingabe (deutsch, ohne Raten) ---------- */
 // Ergebnis wie plParse (titel, faellig, prio, wer, wer_text, sitzung, mehrdeutig), dazu stufe, zeit, mit, sicht, wiederholung.
@@ -719,12 +719,17 @@ function prioHeutePlatz(){
   if(el.previousElementSibling!==c)el.before(c); }
 function prioHeute(){
   const home=document.getElementById('panel-home'), el=document.getElementById('svHeute'); let c=document.getElementById('prioHeute');
-  const d=(typeof HT!=='undefined'&&HT.plan)||PL.d;
-  if(!home||!el){ if(c)c.remove(); return; }
+  const i=typeof SVU!=='undefined'&&SVU?.id;
+  if(!home||!el||!i||window.__svbcOut){ c?.remove(); return; }
+  if(typeof plAbgleich==='function')plAbgleich();
   if(!plDarf())return prioHeuteZug(el,c);
-  if(!PL.d&&typeof HT!=='undefined'&&HT.plan)PL.d=HT.plan;
-  if(!d){ try{ htPlanHolen(); }catch(e){} return; }
-  const h=plHeute(), i=d.ich, O=(d.aufgaben||[]).filter(plOffen), M=O.filter(a=>a.wer===i||(a.mit||[]).includes(i));
+  const d=[typeof HT!=='undefined'&&HT.plan,PL.d].find(plan=>plan?.ich===i&&!plan.nur_zugewiesen);
+  if(!d){ c?.remove(); try{ htPlanHolen(); }catch(e){} return; }
+  if(PL.d?.ich!==i)PL.d=d;
+  const meine=a=>a.wer===i||(a.mit||[]).includes(i);
+  // Die vollständige Planung bleibt unverändert. Nur der persönliche Einstieg wird gefiltert.
+  const spieltag=typeof SPT!=='undefined'&&SPT.C?.ich?.id===i&&SPT.C.ich.spieltag;
+  const h=plHeute(), O=(d.aufgaben||[]).filter(a=>plOffen(a)&&(a.bereich!=='spieltag'||spieltag||meine(a))), M=O.filter(meine);
   const ueber=prioNachDatum(M.filter(a=>a.faellig&&a.faellig<h)), heute=prioNachDatum(M.filter(a=>a.faellig===h)), dran=M.filter(a=>!(a.faellig&&a.faellig<=h)&&prioHeuteDran(a));
   let top=[...ueber,...heute,...dran].slice(0,3), rest=ueber.length+heute.length+dran.length-top.length;   // seit 0.99.38 drei statt vier: die Startseite bleibt kurz
   // Vorstand: die nächsten Fristen im ganzen Team (Überfälliges zuerst, dann nach Datum, Dringendes ohne Datum dazu)
@@ -742,24 +747,39 @@ function prioHeute(){
     <div class="prio-hl">${top.map(a=>prioKarte(a,teamSicht?{}:{ohneIch:true})).join('')||`<p class="prio-hin">${teamSicht?'In den nächsten zwei Wochen ist nichts fällig.':'Heute ist bei dir nichts fällig.'}</p>`}</div>
     ${zeilen.length?`<p class="prio-hin">${prioE(zeilen.join(' · '))}</p>`:''}
     <button type="button" class="prio-hm" id="prioHtAlle"><span>${rest>0?`Alle ${top.length+rest} anzeigen`:'Mehr anzeigen'}</span>${SVI('chev')}</button>`;
-  c.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=async()=>{ try{ await prioLaden(); }catch(e){} plAufgabeOeffnen(b.dataset.prioa); });
-  c.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); try{ await prioLaden(); }catch(x){} prioAbhaken(b.dataset.priochk,b); });
-  c.querySelector('#prioHtAlle').onclick=()=>{ PL.b='meine'; PRIO.sicht=teamSicht?'alle':'fokus'; goTab('planung'); };
+  const aktuell=b=>b.isConnected&&c.contains(b)&&!window.__svbcOut&&SVU?.id===i&&plDarf()&&PL.d?.ich===i;
+  c.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=async()=>{ if(!aktuell(b))return;try{ await prioLaden(); }catch{return} if(aktuell(b))plAufgabeOeffnen(b.dataset.prioa); });
+  c.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=async e=>{ e.stopPropagation();if(!aktuell(b))return;try{ await prioLaden(); }catch{return} if(aktuell(b))prioAbhaken(b.dataset.priochk,b); });
+  c.querySelector('#prioHtAlle').onclick=e=>{if(!aktuell(e.currentTarget))return; PL.b='meine'; PRIO.sicht=teamSicht?'alle':'fokus'; goTab('planung'); };
   if(!c.parentNode)el.before(c);
   prioHeutePlatz();
 }
 
 /* ---------- Ohne Recht auf die Planung: nur die eigenen zugewiesenen Aufgaben ---------- */
 async function prioZugHolen(){
-  if(PRIO.zugLaedt||Date.now()-(PRIO.zugAm||0)<60000)return; PRIO.zugLaedt=true;
-  try{ const d=await ogRpc('plan_laden'); if(d&&d.nur_zugewiesen){ PRIO.zug=d; if(!PL.d||PL.d.nur_zugewiesen)PL.d=d; } }catch(e){}
-  finally{ PRIO.zugAm=Date.now(); PRIO.zugLaedt=false; }
+  const uid=SVU?.id;
+  if(!uid||window.__svbcOut||plDarf())return;
+  if(PRIO.zugOwner!==uid){
+    PRIO.zugOwner=uid;PRIO.zug=null;PRIO.zugAm=0;PRIO.zugLaedt=null;
+  }
+  if(PRIO.zugLaedt||Date.now()-PRIO.zugAm<60000)return;
+  const token=PRIO.zugLaedt=Symbol();
+  const aktuell=()=>PRIO.zugLaedt===token&&SVU?.id===uid&&!window.__svbcOut&&!plDarf();
+  try{
+    const d=await ogRpc('plan_laden');
+    if(!aktuell()||d?.ich!==uid||!d.nur_zugewiesen)return;
+    PRIO.zug=PL.d=d;
+  }catch{}finally{
+    if(aktuell())PRIO.zugAm=Date.now();
+    if(PRIO.zugLaedt===token)PRIO.zugLaedt=null;
+  }
   if(PRIO.zug&&svCurTab()==='home')prioHeute(); }
-function prioZugOffen(){ const d=PRIO.zug, i=d&&d.ich; return d?prioNachDatum((d.aufgaben||[]).filter(a=>plOffen(a)&&(a.wer===i||(a.mit||[]).includes(i)))):[]; }
+function prioZugAktuell(){return !!SVU?.id&&!window.__svbcOut&&!plDarf()&&PRIO.zug?.ich===SVU.id&&PRIO.zug.nur_zugewiesen;}
+function prioZugOffen(){ const d=PRIO.zug, i=d&&d.ich; return prioZugAktuell()?prioNachDatum((d.aufgaben||[]).filter(a=>plOffen(a)&&(a.wer===i||(a.mit||[]).includes(i)))):[]; }
 function prioHeuteZug(el,c){
   try{ if(typeof SVR!=='undefined'&&SVR.loaded&&!svRole()){ if(c)c.remove(); return; } }catch(e){}
-  if(!PRIO.zug){ if(c)c.remove(); prioZugHolen(); return; }
-  if(!PL.d||PL.d.nur_zugewiesen)PL.d=PRIO.zug;
+  if(!prioZugAktuell()){ c?.remove(); prioZugHolen(); return; }
+  PL.d=PRIO.zug;
   const M=prioZugOffen(); if(!M.length){ if(c)c.remove(); return; }
   const h=plHeute(), ueber=M.filter(a=>a.faellig&&a.faellig<h).length, top=M.slice(0,4);
   if(!c){ c=document.createElement('section'); c.id='prioHeute'; c.className='prio-heute'; }
@@ -769,18 +789,19 @@ function prioHeuteZug(el,c){
     <div class="prio-hl">${top.map(a=>prioKarte(a,{ohneIch:true})).join('')}</div>
     ${M.length>top.length?`<p class="prio-hin">und ${M.length-top.length} weitere</p>`:''}
     <button type="button" class="prio-hm" id="prioHtAlle"><span>Alle deine Aufgaben</span>${SVI('chev')}</button>`;
-  c.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=()=>plAufgabeOeffnen(b.dataset.prioa));
-  c.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); prioAbhaken(b.dataset.priochk,b); });
+  c.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=()=>b.isConnected&&prioZugAktuell()&&plAufgabeOeffnen(b.dataset.prioa));
+  c.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); if(b.isConnected&&prioZugAktuell())prioAbhaken(b.dataset.priochk,b); });
   c.querySelector('#prioHtAlle').onclick=prioZugListe;
   if(!c.parentNode)el.before(c);
   prioHeutePlatz(); }
 // Schlanke Liste für alle, die nur zugewiesene Aufgaben haben
 function prioZugListe(){
+  if(!prioZugAktuell())return;
   const M=svModal(`<div class="og-form prio-blatt"><h2>Deine Aufgaben</h2><p class="note">Diese Aufgaben hat dir jemand aus dem Team gegeben. Hier hakst du sie ab oder setzt den Stand.</p><div class="prio-liste" id="prioZugL"></div></div>`);
   const zeig=()=>{ const L=prioZugOffen(), B=M.querySelector('#prioZugL'); if(!B)return;
     B.innerHTML=L.map(a=>prioKarte(a,{ohneIch:true})).join('')||'<div class="card prio-leer"><b>Alles erledigt.</b></div>';
-    B.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=()=>plAufgabeOeffnen(b.dataset.prioa));
-    B.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); await prioAbhaken(b.dataset.priochk,b); zeig(); }); };
+    B.querySelectorAll('[data-prioa]').forEach(b=>b.onclick=()=>b.isConnected&&prioZugAktuell()&&plAufgabeOeffnen(b.dataset.prioa));
+    B.querySelectorAll('[data-priochk]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); if(!b.isConnected||!prioZugAktuell())return; await prioAbhaken(b.dataset.priochk,b); zeig(); }); };
   zeig(); }
 
 /* ---------- Plus-Knopf in der Planung (am Handy) ---------- */
@@ -815,7 +836,7 @@ plSort=function(A){ return prioSortiert(A); };
 { const _h=htRender; htRender=function(){ const r=_h.apply(this,arguments); try{ prioHeuteKopf(); prioHeute(); }catch(e){ console.warn('Fokus heute',e); } return r; }; }
 { const _o=htOrdnen; htOrdnen=function(){ const r=_o.apply(this,arguments); try{ prioHeutePlatz(); }catch(e){} return r; }; }
 // Nach dem Laden der Planung auch den Fokus auf Heute auffrischen
-{ const _l=plLaden; plLaden=async function(){ const r=await _l.apply(this,arguments); try{ if(PL.d&&typeof HT!=='undefined'){ HT.plan=PL.d; HT.planAm=Date.now(); } if(svCurTab()==='home')prioHeute(); }catch(e){} return r; }; }
+{ const _l=plLaden; plLaden=async function(){ const r=await _l.apply(this,arguments); try{ if(r&&r===PL.d&&!r.nur_zugewiesen&&plDarf()&&r.ich===SVU?.id&&typeof HT!=='undefined'){ HT.plan=r; HT.planAm=Date.now(); } if(svCurTab()==='home')prioHeute(); }catch(e){} return r; }; }
 
 // Export-Zentrale: alle neuen Felder, der ganze Verlauf und fällige Aufgaben als Kalenderdatei
 (function(){ if(typeof EX_QUELLEN==='undefined')return; const q=EX_QUELLEN.find(x=>x.k==='planung'); if(!q)return;

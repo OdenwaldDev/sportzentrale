@@ -94,7 +94,7 @@ function pdKarten(B,D){ const H=B.querySelector('.pd-l'); if(!H)return; const q=
         ${d.aktiv&&typeof spoDarf==='function'&&spoDarf('sponsoring:vertrag')?`<a class="btn ghost" data-pdav="1" href="${svEsc(svBasis()+'partner.html?reise=0&av=1&intern=1#d='+d.code)}" target="_blank" rel="noopener" title="Paket und Bausteine wählen, Laufzeit festlegen, unterschreiben">${SVI('file')} Angebot und Vertrag</a>`:''}
         <button type="button" class="btn ghost" data-pdnutzung="${svEsc(d.code)}">Spätere Nutzung</button>
         ${partner?`<button type="button" class="btn ghost" data-pdakte="${svEsc(x.id)}">${SVI('file')} Akte öffnen</button>`:x?`<button type="button" class="btn ghost" data-pdsend="${svEsc(d.id)}">${SVI('send')} Schicken</button>`:''}
-        <details class="pd-mehr"><summary aria-label="Mehr zu ${svEsc(d.firma)}">…</summary><div>
+        <details class="pd-mehr"><summary aria-label="Mehr zu ${svEsc(d.firma)}">☰</summary><div>
           <button type="button" class="btn ghost sm" data-pdcp="${svEsc(d.code)}">${SVI('copy')} Link kopieren</button>
           <button type="button" class="btn ghost sm" data-pddeckpdf="${svEsc(d.id)}">${SVI('download')} Als PDF laden</button>
           ${x?'':`<a class="btn ghost sm pd-wa" href="${wa}" target="_blank" rel="noopener">${SVI('chat')} Per WhatsApp schicken</a>`}

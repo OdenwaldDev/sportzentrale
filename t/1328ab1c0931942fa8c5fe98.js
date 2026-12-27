@@ -2060,8 +2060,8 @@ const P696Laufpost = (() => {
     stats.el.style.cssText=show.el.style.cssText;
     let white=false;
     const color=button('●',()=>{white=!white;render()});
-    color.style.cssText='background:none;border:0;min-width:44px;min-height:44px;padding:0;margin:0;font:26px/1 system-ui';
-    if(lines.length)overlays.append(show.el,color);
+    color.style.minHeight='44px';
+    if(lines.length)overlays.append(show.el);
     if(metrics.length)overlays.append(stats.el);else stats.input.checked=false;
     // Alte iPhone-Builds beenden sich bei einer Kameraanforderung ohne UsageDescription.
     function cameraAllowed(){
@@ -2111,7 +2111,7 @@ const P696Laufpost = (() => {
         if(here())status.textContent=photo?'Kamera nicht verfügbar. Dein Foto bleibt erhalten.':'Kamera nicht verfügbar. Wähle ein Foto aus der Galerie.';
       }
     },true);
-    const cancel=button('Abbrechen',()=>stopCamera());cancel.hidden=true;
+    const cancel=button('Kamera beenden',()=>stopCamera());cancel.hidden=true;
     function stopCamera(){
       if(!cameraActive)return;
       cameraActive=false;cameraId++;cancelAnimationFrame(frame);
@@ -2136,7 +2136,7 @@ const P696Laufpost = (() => {
     // Ein Kontowechsel oder ein neu aufgebauter übergeordneter Dialog kann ohne close eintreten.
     let updateAccess=()=>{};
     const watch=setInterval(()=>{if(!here()){stopCamera();if(sub.open)sub.close();else cleanup();}else updateAccess()},500);
-    if(cameraAllowed())pick.prepend(shutter,cancel);
+    if(cameraAllowed())pick.prepend(shutter);
 
     actions.style.cssText='display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;margin:6px 0 0';
     function render(){
@@ -2155,7 +2155,7 @@ const P696Laufpost = (() => {
       }
       const data=stats.input.checked&&metrics.length>0;
       const withLine=show.input.checked&&lines.length>0;
-      color.hidden=!withLine;color.style.color=white?'#fff':'#ff712e';
+      color.hidden=!withLine||(!cameraActive&&!photo);color.textContent=white?'Linie orange färben':'Linie weiß färben';
       color.setAttribute('aria-label',white?'Linie orange färben':'Linie weiß färben');
       ctx.save();ctx.translate(0,(H-1350)/2);
       if(H<2050){
@@ -2226,11 +2226,12 @@ const P696Laufpost = (() => {
       ctx.restore();
       sub.classList.toggle('is-live',cameraActive);
       sub.classList.toggle('has-shot',!!photo&&!cameraActive);
-      more.hidden=!photo||cameraActive;
-      if(more.hidden){
-        more.open=false;
+      more.hidden=!photo&&!cameraActive;
+      extras.hidden=cameraActive;
+      if(more.hidden||cameraActive){
+        if(more.hidden)more.open=false;
         if(pick.parentNode!==dock)dock.insertBefore(pick,actions);
-      }else if(pick.parentNode!==options)options.prepend(pick);
+      }else if(pick.parentNode!==extras)extras.prepend(pick);
       const summary=data?[km&&km+' Kilometer',duration&&'Zeit '+duration,pace&&'Pace '+pace+' pro Kilometer',...awards.map(a=>a.m/1000+' km '+a.time+' '+a.badges)].filter(Boolean):['Foto'];
       const description=summary.join(', ')+(withLine?', mit Streckenlinie':'');
       if(art.getAttribute('aria-label')!==description)art.setAttribute('aria-label',description);
@@ -2319,8 +2320,9 @@ const P696Laufpost = (() => {
     toggle.setAttribute('aria-label','Weitere Optionen');
     more.append(toggle,options);header.replaceChildren(close,bw,more);
     close.setAttribute('aria-label','Schließen');close.textContent='×';
-    options.append(reset);
-    if(sub.classList.contains('can-post'))options.append(...actions.querySelectorAll(':scope > button'));
+    const extras=node("div","","fr-extras");
+    options.append(color,cancel,extras);extras.append(reset);
+    if(sub.classList.contains('can-post'))extras.append(...actions.querySelectorAll(':scope > button'));
     options.onclick=()=>{more.open=false;};
     sub.addEventListener('click',event=>{
       if(more.open&&!more.contains(event.target))more.open=false;

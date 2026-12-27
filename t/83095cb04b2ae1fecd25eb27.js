@@ -181,10 +181,40 @@ function plZeit(ts){ const d=new Date(ts), m=Math.round((Date.now()-d)/6e4); if(
 const PL_WT=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'];
 
 /* ---------- Laden ---------- */
+function plKontext(){
+  if(typeof SVU==='undefined'||!SVU?.id||window.__svbcOut)return '';
+  return JSON.stringify([SVU.id,svRole(),PL_ORD.filter(k=>typeof svDarf==='function'&&svDarf('planung:'+k)===true)]);
+}
+function plAbgleich(){
+  const key=plKontext();
+  if(PL.kontext!==key){
+    PL.kontext=key; PL.abrufStand=Symbol(); PL.d=null; PL.busy=null;
+    document.getElementById('panel-planung')?.replaceChildren();
+    if(document.querySelector('#modal .pl-form,#modal .prio-blatt,#prioZugL')){
+      document.getElementById('svClose')?.click();
+      document.querySelector('#modal:has(.pl-form,.prio-blatt)')?.replaceChildren();
+    }
+    if(typeof HT!=='undefined'){HT.plan=null;HT.planAm=0;HT.planLaedt=null;}
+  }
+  return key;
+}
 async function plLaden(still){
-  if(PL.busy)return PL.d; PL.busy=true;
-  try{ PL.d=await ogRpc('plan_laden'); }catch(e){ if(!still)throw e; } finally{ PL.busy=false; }
-  return PL.d; }
+  const key=plAbgleich();
+  if(!key)return null;
+  // Heute und Planung teilen nur innerhalb desselben Kontos und derselben Rechte einen Abruf.
+  const stand=PL.abrufStand;
+  const pending=PL.busy||=Promise.resolve().then(()=>stand===PL.abrufStand&&key===plKontext()?ogRpc('plan_laden'):null);
+  try{
+    const data=await pending;
+    if(stand!==PL.abrufStand||key!==plKontext()||PL.kontext!==key||data?.ich!==SVU.id)return null;
+    PL.d=data;
+    return data;
+  }catch(e){
+    if(stand!==PL.abrufStand||key!==plKontext()||PL.kontext!==key)return null;
+    if(!still)throw e;
+    return PL.d;
+  }finally{if(PL.busy===pending)PL.busy=null;}
+}
 function plDarf(){ if(typeof svDarf!=='function')return false; if(svRole()==='admin')return true; return PL_ORD.some(k=>svDarf('planung:'+k)===true); }
 function plBer(){ return ((PL.d&&PL.d.bereiche)||[]).filter(k=>PL_B[k]); }
 function plAuf(){ return (PL.d&&PL.d.aufgaben)||[]; }
@@ -205,8 +235,13 @@ function plPanel(){ let P=document.getElementById('panel-planung'); if(P)return 
   P=document.createElement('section'); P.className='panel'; P.id='panel-planung'; ref.parentNode.insertBefore(P,ref.nextSibling); return P; }
 async function plRender(){
   const P=plPanel(); if(!P)return;
+  const key=plAbgleich(),stand=PL.abrufStand;
+  if(!key||!plDarf()){P.replaceChildren();return;}
+  if(PL.d?.nur_zugewiesen||PL.d?.ich!==SVU.id)PL.d=null;
   if(!PL.d){ P.innerHTML='<div class="card"><div class="empty">Planung wird geladen …</div></div>';
     try{ await plLaden(); }catch(e){ P.innerHTML=`<div class="card"><div class="empty">${plE(e.message)}</div></div>`; return; } }
+  if(stand!==PL.abrufStand||key!==plKontext())return;
+  if(!plDarf()||!PL.d||PL.d.nur_zugewiesen||PL.d.ich!==SVU.id){P.replaceChildren();return;}
   const B=plBer(); if(PL.b!=='meine'&&PL.b!=='ueber'&&!B.includes(PL.b))PL.b='meine';
   const ich=plAuf().filter(a=>plIch(a)&&plOffen(a)), ue=ich.filter(plUeber).length;
   const cnt=k=>plAuf().filter(a=>a.bereich===k&&plOffen(a)).length, ucnt=k=>plAuf().filter(a=>a.bereich===k&&plUeber(a)).length;
@@ -686,6 +721,12 @@ SV4_OF.planung='steuerung';
 SV_TBL.planung=['target','Planung'];
 SV_PAGES.planung=['Aufgabensteuerung','Planung: Projekte, Aufgaben und Beschlüsse aller Bereiche'];
 { const _ta=svTabAllowed; svTabAllowed=function(t){ if(t==='planung')return typeof SVR!=='undefined'&&SVR.loaded&&plDarf(); return _ta.apply(this,arguments); }; }
+{ const applyPlanRights=svrApply; svrApply=function(){
+  const old=PL.kontext;
+  const result=applyPlanRights.apply(this,arguments);
+  if(old!==undefined&&plAbgleich()!==old&&svCurTab()==='planung'&&plDarf())void plRender();
+  return result;
+}; }
 { const _gt=goTab; goTab=function(tab){
   if(tab==='planung')plPanel();
   const r=_gt.apply(this,arguments);

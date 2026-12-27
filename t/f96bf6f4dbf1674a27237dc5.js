@@ -584,7 +584,7 @@ function fwSportwahl(h,d,kabine){
  pane.querySelector('.fw-kopf2').after(menu,back);
  const show=on=>{
   if(!valid())return;
-  if(!on||blocked())menu.querySelector('.fwTeamLevel')?.removeAttribute('open');
+  if(!on||blocked())menu.querySelectorAll('.fwTeamLevel,.fw-teamextras').forEach(el=>el.open=false);
   pane.classList.toggle('in-kabine',on&&!blocked());h.scrollTop=0;
   (pane.classList.contains('in-kabine')?menu.querySelector('h2'):back).focus({preventScroll:true});
  };
@@ -607,7 +607,7 @@ function fwTeamLevel(menu,owner,valid){
  const box=document.createElement('details');
  box.className='fwTeamLevel';
  box.innerHTML='<summary>Fitnessprofile<span>Teamlevel ansehen</span></summary><section></section>';
- menu.append(box);
+ (menu.querySelector('.fw-teamextras')||menu).append(box);
  const body=box.lastChild;
  let seq=0,expiry;
  const clear=()=>{seq++;clearTimeout(expiry);body.replaceChildren()};
@@ -669,8 +669,19 @@ function fwTeamLeiste(menu,valid){
  if(FW.demo||typeof fwSb!=='function'||!fwSb()?.auth)return;
  const owner=FW.owner,line=document.createElement('section');
  line.className='fw-teamlive';
- line.innerHTML='<details hidden><summary><b></b>Jetzt im Training</summary><p></p></details><label><input type="checkbox">Mich beim Training zeigen</label><small>Nur dein Team sieht Foto und Kurzname, solange der Timer läuft und bis zu 1 Minute danach.</small>';
- menu.querySelector('h2').after(line);
+ line.innerHTML='<details hidden><summary><b></b>Jetzt im Training</summary><p></p></details><details class="fw-teamextras"><summary aria-label="Team und Sichtbarkeit" title="Team und Sichtbarkeit"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary><label><input type="checkbox">Mich beim Training zeigen</label><small>Nur dein Team sieht Foto und Kurzname, solange der Timer läuft und bis zu 1 Minute danach.</small></details>';
+ const heading=menu.querySelector('h2');
+ heading.after(line);
+ const extras=line.querySelector('.fw-teamextras');
+ if(extras){
+  line.prepend(heading);
+  extras.addEventListener('toggle',()=>{if(!extras.open)extras.querySelector('.fwTeamLevel')?.removeAttribute('open')});
+  extras.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&extras.open){
+    e.preventDefault();e.stopPropagation();extras.open=false;extras.firstElementChild.focus();
+   }
+  });
+ }
  const check=line.querySelector('input'),list=line.querySelector('details');
  check.checked=FW.teilen===owner;
  check.onchange=()=>{if(valid()){FW.teilen=check.checked?owner:null;if(!check.checked)FW.liveAus?.()}};
