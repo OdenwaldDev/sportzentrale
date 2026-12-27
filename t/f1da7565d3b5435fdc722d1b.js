@@ -928,9 +928,9 @@ function jkBewegung(k,d){
     ball.clear();run.hidden=true;run.open=false;clearRun();
   });
   let nativeAway=false;
-  box.jkSchrittePause=(paused,leaving=false)=>{
+  box.jkSchrittePause=paused=>{
     nativeAway=paused;
-    if(paused&&(leaving||armed||out.querySelector('ol')))reset();
+    if(paused)reset();
   };
   const granted=async()=>{
     try{
@@ -951,11 +951,39 @@ function jkBewegung(k,d){
         ['Dein Handy','Die Berechtigung in Apple Health oder Health Connect kannst du zusätzlich in den Geräteeinstellungen entziehen.']
       ],'Freigabe widerrufen');
       if(!yes||id!==seq||!active())return;
-      const r=await SVB.sb.rpc('jk_bewegung_widerrufen',{p_konto:uid});
-      if(r.error||r.data!==true)throw Error();
+      // Bei verloren gegangener Bestätigung nur nachlesen. Nie erneut widerrufen.
+      const begrenzt=async(name,args,ms)=>{
+        const controller=new AbortController();
+        let timer;
+        try{
+          const rpc=SVB.sb.rpc(name,args);
+          const r=await Promise.race([
+            typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+            new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Zeitlimit'))},ms)})
+          ]);
+          if(r.error||typeof r.data!=='boolean')throw Error('Keine Bestätigung');
+          return r.data;
+        }finally{clearTimeout(timer)}
+      };
+      try{
+        if(!await begrenzt('jk_bewegung_widerrufen',{p_konto:uid},10000))throw Error();
+      }catch{
+        if(id!==seq||!active())return;
+        if(await begrenzt('jk_bewegung_erlaubt',{},5000))throw Error();
+        if(id===seq&&active()){
+          revoke.hidden=true;out.textContent='Keine aktive Schrittfreigabe. Deine Schritte bleiben ausgeblendet.';
+        }
+        return;
+      }
       if(id===seq&&active()){revoke.hidden=true;out.textContent='Schrittfreigabe widerrufen. Du kannst die App ohne Schritte weiter nutzen.'}
     }catch{if(id===seq&&active())out.textContent='Widerruf nicht bestätigt. Bitte versuche es erneut.'}
-    finally{revoking=false;revoke.disabled=false;if(id===seq&&active())btn.disabled=false}
+    finally{
+      revoking=false;revoke.disabled=false;
+      if(id===seq){
+        if(active())btn.disabled=false;
+        else reset();
+      }
+    }
   };
   btn.onclick=async()=>{
     if(revoking||!active())return;
@@ -1059,21 +1087,28 @@ window.addEventListener('pageshow',()=>{
   box?.jkSchrittePause?.(false);
   box?.jkAbgleich?.(null);
 });
-// WebViews können ohne visibilitychange pausieren. Nur den Lernzettel schließen,
+// WebViews können ohne visibilitychange pausieren. Lernzettel und Schritte ausblenden,
 // damit der Wechsel zur Uhr keinen laufenden Jugend-Lauf verwirft.
 function jkZettelAusblenden(){
   document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>box.jkZettelSchliessen?.());
 }
-window.addEventListener('sv-native-pause',jkZettelAusblenden);
+function jkSchrittePausieren(paused){
+  document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>box.jkSchrittePause?.(paused));
+}
+window.addEventListener('sv-native-pause',()=>{
+  jkZettelAusblenden();
+  jkSchrittePausieren(true);
+});
+window.addEventListener('sv-native-resume',()=>jkSchrittePausieren(false));
 window.addEventListener('sv-app-active',e=>{
   if(typeof e.detail!=='boolean')return;
   if(!e.detail)jkZettelAusblenden();
-  document.querySelectorAll('#jkHome .jk-bewegung').forEach(box=>box.jkSchrittePause?.(!e.detail));
+  jkSchrittePausieren(!e.detail);
 });
 window.addEventListener('pagehide',()=>{
   jkZettelAusblenden();
   const box=document.querySelector('#jkHome .jk-bewegung');
-  box?.jkSchrittePause?.(true,true);
+  box?.jkSchrittePause?.(true);
   box?.jkSichern?.();
 });
 document.addEventListener('visibilitychange',()=>{
