@@ -1346,6 +1346,10 @@
     let pulseRun=null;
     // Nur im offenen Dialog, ohne Zeitstempel oder Bezug zur Route.
     const pulseTimes=new Float64Array(260);
+    function pulseMean(seconds){
+      const label=Math.floor(beatMs/1000)===seconds?'Ø Puls':'Teilmessung · Ø Puls';
+      return label+' '+Math.round(beatArea/beatMs)+' bpm';
+    }
     function pulseCoverage(seconds){
       const measured=Math.floor(beatMs/1000);
       // GPS kann später einsetzen oder früher enden als das Bluetooth-Signal.
@@ -1363,7 +1367,7 @@
         if(label)zones.set(label,(zones.get(label)||0)+ms);
       });
       const rows=zonenSekunden(zones).map(({label,ms,seconds})=>'<div><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'"></meter><time>'+(seconds?clock(seconds):'&lt; 1 s')+'</time></div>').join('');
-      return '<section class="fr-pulse-review"><section class="fr-pulse-head"><strong>Ø Puls '+Math.round(beatArea/beatMs)+' bpm</strong>'+(rows?'<span>HFmax '+max+' bpm</span>':'')+'</section><p>'+pulseCoverage(seconds)+'</p>'+rows+'</section>';
+      return '<section class="fr-pulse-review"><section class="fr-pulse-head"><strong>'+pulseMean(seconds)+'</strong>'+(rows?'<span>HFmax '+max+' bpm</span>':'')+'</section><p>'+pulseCoverage(seconds)+'</p>'+rows+'</section>';
     }
     const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};
     function attachPulse(run=null){
@@ -1460,6 +1464,7 @@
       if(!finishCard||junior)return;
       const {item}=finishCard;
       const box=document.createElement('section');box.className='fr-finish';
+      box.setAttribute('aria-label','Dein Laufergebnis');
       box.innerHTML=result(item.m,item.s)+'<div data-fr-awards></div>'+action('runPhoto',finishCard.posted?'Selfie für mich':'696 Selfie');
       area.prepend(box);paintMedals();
     };
@@ -1807,7 +1812,7 @@
           void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?'Ø Puls '+Math.round(beatArea/beatMs)+' bpm · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
+          say((junior?'Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
