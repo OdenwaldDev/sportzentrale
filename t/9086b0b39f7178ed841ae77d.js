@@ -1545,7 +1545,11 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
-  M=M.filter(m=>m.data?.typ!=='zugang' || (!m.data.erledigt && !(typeof zgErledigt!=='undefined' && zgErledigt.has(m.data.anfrage))));
+  M=M.filter(m=>{
+    if(m.data?.typ==='jugendfreigabe')return !m.data.erledigt;
+    if(m.data?.typ!=='zugang')return true;
+    return !m.data.erledigt&&!(typeof zgErledigt!=='undefined'&&zgErledigt.has(m.data.anfrage));
+  });
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
   async function gelesen(){
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);

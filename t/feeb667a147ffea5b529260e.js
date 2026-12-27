@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.849', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.850', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -904,20 +904,42 @@ function svHeimWetter(el){
     }
     const card=el.firstElementChild;
     if(!card)return;
-    let credit=el.querySelector('.sv-wetter');
-    if(!fresh){credit?.remove();return}
+    const dateLabel=card.querySelector('.hello-d');
+    if(!dateLabel)return;
+    let credit=el.querySelector('#sv-wetter-info');
+    if(!fresh){
+      const source=dateLabel.closest('.sv-wetter');
+      if(source)source.replaceWith(dateLabel);
+      credit?.remove();return;
+    }
     if(!credit){
-      credit=document.createElement('span');credit.className='sv-wetter';
       const link=(text,href,label)=>{
         const a=document.createElement('a');a.textContent=text;a.href=href;
         a.rel='noopener noreferrer';a.target='_blank';a.setAttribute('aria-label',label);
         return a;
       };
-      credit.append(link('Open-Meteo','https://open-meteo.com/','Wetterdaten zur Bildauswahl von Open-Meteo'),
-        link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/','Lizenz der Wetterdaten, CC BY 4.0'));
-      (el.querySelector('#svOnline2')||card).after(credit);
+      const source=document.createElement('a'),info=document.createElement('dialog');
+      info.id='sv-wetter-info';info.setAttribute('aria-labelledby','sv-wetter-titel');
+      source.href='#'+info.id;source.setAttribute('aria-haspopup','dialog');
+      source.className='sv-wetter';
+      dateLabel.replaceWith(source);source.append(dateLabel);
+      const caption=document.createElement('span');
+      caption.textContent='Open-Meteo';caption.setAttribute('aria-hidden','true');
+      source.append(caption);
+      info.innerHTML='<h3 id="sv-wetter-titel">Wetterbild</h3><button type="button" aria-label="Schließen" autofocus>×</button><p></p><div>Bildauswahl nach Wetterdaten von </div>';
+      info.querySelector('div').append(link('Open-Meteo','https://open-meteo.com/','Wetterdaten zur Bildauswahl von Open-Meteo'),
+        ' · ',link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/','Lizenz der Wetterdaten, CC BY 4.0'));
+      source.onclick=e=>{e.preventDefault();info.showModal()};
+      info.querySelector('button').onclick=()=>info.close();
+      info.onclick=e=>{
+       if(e.target!==info)return;
+       const r=info.getBoundingClientRect();
+       if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)info.close();
+      };
+      credit=info;card.append(info);
     }
-    credit.title='Mörlenbach · '+new Date(w.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
+    dateLabel.parentElement.setAttribute('aria-label',dateLabel.textContent+' · Wetterbild und Quelle Open-Meteo');
+    credit.querySelector('p').textContent='Mörlenbach · '+new Date(w.time*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});
   };
   paint();
   if(!state.timer){
