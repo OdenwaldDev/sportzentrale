@@ -688,10 +688,19 @@
       }
       if(cmd==='pausieren')await T.pause();
       if(cmd==='fertig'){
-        const r=T.state().run;await T.finish();
+        const r=T.state().run;
+        if(!r)return;
+        msg('Lauf wird gespeichert …');
+        await T.finish(()=>{
+          if(!runCurrent())return;
+          // Der Wechsel in die lokale Warteschlange kann den Button neu zeichnen.
+          const save=dlg.querySelector('[data-go="fertig"]');
+          if(save){save.disabled=true;save.setAttribute('aria-busy','true')}
+          msg('Auf diesem Gerät gesichert. Übertragung läuft …');
+        });
         if(!runCurrent())return;
         if(r&&T.entfernt(r.id)){lastReceipt=null;msg(ENTFERNT[T.entfernt(r.id)]);}
-        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(navigator.onLine?'Lauf gespeichert.':'Lauf auf diesem Gerät gespeichert.');}
+        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':'Auf diesem Gerät gesichert. Noch nicht übertragen.');}
       }
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){if(!runCurrent())return;

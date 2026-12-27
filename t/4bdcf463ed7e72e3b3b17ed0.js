@@ -696,12 +696,12 @@ const P696Tracker = (() => {
     }
     await save();notify();
   }
-  async function finish(){
+  async function finish(onStored){
     const r=run;if(!r||r.owner!==owner())return;await pause(undefined,true);if(run!==r||r.owner!==owner())return;
     if(r.free)throw new Error('Freie Läufe bleiben außerhalb der Challenge.');
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     if(!spielt(r)||!r.data.ende)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
-    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();return sync();
+    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();if(navigator.onLine&&typeof onStored==='function')onStored();return sync();
   }
   async function discard(){
     const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;

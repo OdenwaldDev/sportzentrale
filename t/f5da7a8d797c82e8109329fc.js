@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.879',v:'0.99.879',datum:'2026-12-27',titel:'Sicher im Ziel',kurz:'Du siehst, ob dein Lauf schon übertragen wurde.',punkte:[{t:'Während der Übertragung bleibt der Speicherknopf gesperrt.'}]},
   {id:'0.99.878',v:'0.99.878',datum:'2026-12-27',titel:'Im Ziel',kurz:'Distanz, Zeit und Tempo auf deiner Free-Run-Zielkarte.',punkte:[{t:'Bei einer Teilmessung zeigt der Pulswert nur den Durchschnitt der gemessenen Abschnitte.'}]},
   {id:'0.99.877',v:'0.99.877',datum:'2026-12-27',titel:'Uhrenabgleich',kurz:'Deine Auswahl bleibt bei einem parallelen Abgleich erhalten.',punkte:[{t:'Bei unlesbaren Free-Run-Zeiten pausiert der Outdoor-Import. Laufbandaufnahmen kannst du weiterhin auswählen.'}]},
   {id:'0.99.876',v:'0.99.876',datum:'2026-12-27',titel:'Schlafphasen',kurz:'Sieh genau, wann deiner Uhr Phasendaten fehlen.',punkte:[{t:'Tippe auf die Zeit ohne Phasendaten. Jeder weitere Tipp zeigt die nächste Lücke mit Uhrzeit und Dauer.'}]},
