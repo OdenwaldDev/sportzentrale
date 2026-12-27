@@ -399,7 +399,7 @@ function htRender(){
   if(Z.includes('leitung')||Z.includes('planung'))htPlanHolen();
 }
 function htGehe(k){ const z=HT_ZIEL[k]; if(!z)return;
-  if(k==='leitung'&&typeof PL!=='undefined'){ PL.b='leitung'; }
+  if(k==='leitung'&&typeof PL!=='undefined'){ if(typeof plAbgleich==='function')plAbgleich(); PL.b='leitung'; }
   goTab(z[0]); }
 
 // Reihenfolge: Begrüßung, Heute, dann das Cockpit mit Hinweisen. „Erste Schritte“ rückt hinter die Termine.
