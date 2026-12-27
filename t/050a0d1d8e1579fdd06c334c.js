@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.867',v:'0.99.867',datum:'2026-12-27',titel:'Fit-Inn-Terminwahl',kurz:'Deine Antwort gilt für den angezeigten Termin.',punkte:[{t:'Ändert sich der Termin, wählst du erneut. Bei Problemen mit Mitteilungen siehst du den passenden nächsten Schritt.'}]},
   {id:'0.99.866',v:'0.99.866',datum:'2026-12-27',titel:'Fit-Inn am Kurstag',kurz:'Mit bestätigtem Platz kommst du direkt zum Training.',punkte:[{t:'Ab 30 Minuten vor Beginn öffnet der Kurslink dein Training. Bleibt beim Antworten die Bestätigung aus, prüft die App deine Auswahl noch einmal.'}]},
   {id:'0.99.865',v:'0.99.865',datum:'2026-12-27',titel:'Fit-Inn um 18 Uhr',kurz:'Für die Einweisung gibt es einen festen Start.',punkte:[{t:'Einweisung ab 18 Uhr und Athletikkurs ab 19 Uhr kannst du getrennt beantworten.'}]},
   {id:'0.99.864',v:'0.99.864',datum:'2026-12-27',titel:'Fit-Inn-Termine',kurz:'Deine Terminwahl passt zu deiner Einweisung.',punkte:[{t:'Wer schon eingewiesen ist, bekommt nur noch die Kursfrage. Solange die Uhrzeit einer Einweisung offen ist, kannst du dein Interesse angeben.'}]},

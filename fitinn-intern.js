@@ -236,16 +236,49 @@ const fiBenannt={einweisung:'Einweisung mit Trainingsplan',athletik:'Athletikkur
 const FI_SLOT={'18':'ab 18 Uhr','19':'ab 19 Uhr','20':'ab 20 Uhr','selbst':'Selbst Termin ausmachen'};
 /* Mitteilungen sind Pflicht für Anmeldung und Termine (Albert, 14.12.2026). In automatischen Tests nur mit FI_PUSH_TEST. */
 const fiPushPflicht=()=>!navigator.webdriver||!!window.FI_PUSH_TEST;
-async function fiPushOk(){ if(!fiPushPflicht())return true; if(window.FI_PUSH_TEST)return window.FI_PUSH_TEST==='an';
-  try{ return typeof svPushState==='function'&&await svPushState()==='on'; }catch(e){ return false; } }
-const fiPushHtml=()=>'<div class="fi-push" data-fi-push><b>Erst Mitteilungen erlauben</b><p>Über die Mitteilungen bekommst du alles zu Einweisung, Kurs und deiner Freischaltung. Ohne sie geht es nicht weiter.</p><button type="button" class="btn" data-fi-push-an>Mitteilungen erlauben</button><p class="fi-msg" data-fi-push-msg role="status" aria-live="polite"></p></div>';
-function fiPushBinden(box, fertig){
-  const b=box.querySelector('[data-fi-push-an]'), m=box.querySelector('[data-fi-push-msg]'); if(!b)return;
-  b.onclick=async()=>{ b.disabled=true; m.textContent='Wird eingeschaltet …';
-    try{ if(!window.FI_PUSH_TEST&&typeof svPushOn==='function')await svPushOn(true); }catch(e){ m.textContent=(e&&e.message)||''; }
-    if(await fiPushOk()){ m.textContent='Mitteilungen sind an.'; fertig(); return; }
-    b.disabled=false; b.textContent='Noch einmal versuchen';
-    m.textContent='Die Mitteilungen sind noch nicht an. Tippe im Fenster deines Handys auf „Erlauben“. Am iPhone geht das nur in der App vom Startbildschirm.'; };
+async function fiPushStand(){
+  if(!fiPushPflicht())return 'on';
+  if(window.FI_PUSH_TEST)return window.FI_PUSH_TEST==='an'?'on':window.FI_PUSH_TEST==='aus'?'off':window.FI_PUSH_TEST;
+  let timer;
+  try{
+    return await Promise.race([svPushState(),new Promise(resolve=>{timer=setTimeout(()=>resolve('unknown'),12000)})]);
+  }catch{return 'unknown'}finally{clearTimeout(timer)}
+}
+async function fiPushSchritt(box,fertig){
+  const owner=typeof SVU!=='undefined'&&SVU?.id;
+  const marker=document.createElement('p');
+  marker.className='note';marker.textContent='Mitteilungen werden geprüft …';
+  box.replaceChildren(marker);
+  const aktuell=el=>box.isConnected&&box.contains(el)&&owner===SVU?.id&&!fiJugend();
+  const hinweise={
+    off:['Mitteilungen erlauben','Über Mitteilungen erfährst du von Kursen und deiner Freischaltung. Ohne sie geht es nicht weiter.'],
+    denied:['Mitteilungen gesperrt','Erlaube Mitteilungen in den Einstellungen für diese App oder Website. Prüfe danach hier erneut.'],
+    'ios-install':['Vom Home-Bildschirm öffnen','Füge die App über „Teilen“ zum Home-Bildschirm hinzu und öffne sie von dort.'],
+    unsupported:['Mitteilungen nicht verfügbar','Öffne die SVBSC-App auf einem Gerät, das Mitteilungen unterstützt.'],
+    unknown:['Prüfung nicht möglich','Prüfe deine Verbindung und versuche es noch einmal.']
+  };
+  function zeigen(status,erneut=false){
+    if(status==='on'){fertig();return}
+    const [titel,text]=hinweise[status]||hinweise.unknown;
+    box.innerHTML='<div class="fi-push" data-fi-push><b>'+titel+'</b><p>'+text+'</p><button type="button" class="btn" data-fi-push-an>'+
+      (status==='off'?'Mitteilungen erlauben':'Erneut prüfen')+'</button><p class="fi-msg" data-fi-push-msg role="status" aria-live="polite"></p></div>';
+    const b=box.querySelector('button'),m=box.querySelector('[data-fi-push-msg]');
+    if(erneut&&status==='off')m.textContent='Die Mitteilungen sind noch nicht an.';
+    b.onclick=async()=>{
+      if(!aktuell(b)||b.disabled)return;
+      b.disabled=true;m.textContent='Einen Moment …';
+      if(status==='off'&&!window.FI_PUSH_TEST&&typeof svPushOn==='function'){
+        let timer;
+        try{await Promise.race([svPushOn(true),new Promise(resolve=>{timer=setTimeout(resolve,20000)})]);}
+        catch{}finally{clearTimeout(timer)}
+      }
+      if(!aktuell(b))return;
+      const neu=await fiPushStand();
+      if(aktuell(b))zeigen(neu,true);
+    };
+  }
+  const stand=await fiPushStand();
+  if(aktuell(marker))zeigen(stand);
 }
 const fiSlotText=k=>({interesse:'Interesse',nein:'Diesmal nicht'}[k]||FI_SLOT[k]);
 const fiTerminZeit=iso=>new Date(iso).toLocaleString('de-DE',{timeZone:'Europe/Berlin',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -376,7 +409,9 @@ function fiUmfrage(d,kopf){
     try{
       let w;
       try{
-        w=await terminRpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null},10000);
+        if(!Number.isFinite(beginn)||!d.teilnahme?.id)throw Error('Termin prüfen');
+        w=await terminRpc('fitinn_termin_gebunden',{p_art:art,p_dabei:dabei,p_slot:slot||null,
+          p_beginn:daten[art].beginn,p_teilnahme:d.teilnahme.id},10000);
         if(!passt(w))throw Error('Auswahl prüfen');
       }catch{
         if(!aktuell()||fiJugend())return;
@@ -387,6 +422,10 @@ function fiUmfrage(d,kopf){
         w=stand.terminwahl;
         w=fiEigeneTermine(stand.teilnahme,w);
         daten=w;
+        if(Date.parse(daten[art]?.beginn)!==beginn){
+          feedback.textContent='Termin geändert. Bitte wähle erneut.';
+          return;
+        }
         if(!passt(daten))throw Error('Antwort offen');
       }
       if(!aktuell()||fiJugend())return;
@@ -412,9 +451,7 @@ function fiUmfrage(d,kopf){
     const [art,i]=b.dataset.fiWert.split(':'); senden(art,i==='0',null,b.dataset.fiWert);
   };
   zeichnen();
-  if(!pushAn){ pbox.innerHTML='<p class="note">Einen Moment …</p>';
-    fiPushOk().then(ok=>{ if(!aktuell())return; if(ok){ pushAn=true; pbox.innerHTML=''; zeichnen(); return; }
-      pbox.innerHTML=fiPushHtml(); fiPushBinden(pbox,()=>{ pushAn=true; pbox.innerHTML=''; zeichnen(); }); }); }
+  if(!pushAn)fiPushSchritt(pbox,()=>{if(aktuell()){pushAn=true;pbox.replaceChildren();zeichnen()}});
   M.querySelector('[data-fi-schluss]').onclick=()=>{closeOverlay();fiKarten(true);};
 }
 function fiUmfrageAnstossen(d){
@@ -640,8 +677,8 @@ async function fiAnmelden(neuerAntrag=false,kurs=false){
     M.querySelector('#fiZur').hidden = i === 0; M.querySelector('#fiWeiter').hidden = schritte[i] === 'unterschrift'; msg('');
     if(schritte[i] === 'zusagen') zusZeigen();
     if(schritte[i] === 'push'){ const pb = M.querySelector('#fiPushA'); if(pushOk){ pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an.</p>'; }
-      else { pb.innerHTML = '<p class="note">Einen Moment …</p>'; fiPushOk().then(ok => { if(ok){ pushOk = true; pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an.</p>'; return; }
-        pb.innerHTML = fiPushHtml(); fiPushBinden(pb, () => { pushOk = true; pb.innerHTML = '<p class="fi-hl">Mitteilungen sind an. Weiter geht es.</p>'; msg(''); }); }); } }
+      else fiPushSchritt(pb,()=>{pushOk=true;pb.innerHTML='<p class="fi-hl">Mitteilungen sind an.</p>';msg('');});
+    }
     if(schritte[i] === 'unterschrift'){
       const w = gewaehlt().map(k => (pk.find(p => p.key === k) || {}).titel).filter(Boolean), g = gruppe();
       M.querySelector('#fiWahl').innerHTML = `<span>Zusatzpakete: <b>${fiE(w.length ? w.join(', ') + ' (zahlst du selbst)' : 'keine')}</b></span>${tm ? `<span>Gruppentermin: <b>${g ? 'dabei' : 'nein, eigener Termin'}</b></span>` : ''}${zus.length ? `<span>Zusagen: <b>${zusJetzt().length} bestätigt</b></span>` : ''}`;
