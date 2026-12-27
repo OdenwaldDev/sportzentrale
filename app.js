@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.861', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.862', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20301,6 +20301,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.862',v:'0.99.862',datum:'2026-12-27',titel:'Präsentationen wechseln',kurz:'Die Suche im Studio lädt weniger Vorschauen.',punkte:[{t:'Beim Wechsel zwischen Projekten bleiben die Folien und Bearbeitungsrechte der gewählten Präsentation sichtbar.'}]},
   {id:'0.99.861',v:'0.99.861',datum:'2026-12-27',titel:'Puls im Training',kurz:'Ein Punkt markiert deinen aktuellen Puls in der Kurve.',punkte:[{t:'Während einer Trainingspause wird die Kurve ausgeblendet.'},{t:'Beim Kontowechsel verschwinden deine Pulswerte und deine persönliche Zone.'}]},
   {id:'0.99.860',v:'0.99.860',datum:'2026-12-27',titel:'Schlafverlauf',kurz:'Tippe im Verlauf auf eine Phase, um sie im Diagramm zu sehen.',punkte:[{t:'Mit „Zurück zum Verlauf“ kommst du direkt zur ausgewählten Stelle.'},{t:'Auch im Querformat siehst du Uhrzeit und Diagramm zusammen.'}]},
   {id:'0.99.859',v:'0.99.859',datum:'2026-12-27',titel:'Läufe abgleichen',kurz:'Nach einem Teilfehler bleiben nur die fehlenden Läufe zur Auswahl.',punkte:[{t:'Offene Prüfungen und Überschneidungen mit Free Run sind im Vergleich sichtbar.'},{t:'Der Uhrenimport erkennt auch Läufe, die inzwischen in einem anderen Fenster übernommen wurden.'}]},
@@ -28358,12 +28359,12 @@ function stBaseCss(p){ const W=p.breite, H=p.hoehe, doc=p.art==='doc';
 
 /* ---------- Bilder: assets/… ↔ signierte Adressen ---------- */
 function stAssets(html){ const s=new Set(); String(html||'').replace(/assets\/([A-Za-z0-9._-]+)/g,(m,n)=>{ s.add('assets/'+n); return m; }); return [...s]; }
-async function stUrlsLaden(pfade){
+async function stUrlsLaden(pfade,aktuell=()=>true){
   const neu=pfade.filter(p=>!ST.urls.has(p)); if(!neu.length||ST.ohneSpeicher)return;
   try{
-    for(let i=0;i<neu.length;i+=80){ const {data,error}=await SVB.sb.storage.from('studio').createSignedUrls(neu.slice(i,i+80),6*3600); if(error)throw error;
+    for(let i=0;i<neu.length;i+=80){ if(!aktuell())return; const {data,error}=await SVB.sb.storage.from('studio').createSignedUrls(neu.slice(i,i+80),6*3600); if(!aktuell())return; if(error)throw error;
       (data||[]).forEach(d=>{ if(d.signedUrl&&!d.error){ ST.urls.set(d.path,d.signedUrl); ST.rev.set(d.signedUrl,d.path); } }); }
-  }catch(e){ console.warn('Studio-Bilder',e); ST.ohneSpeicher=true; }
+  }catch(e){ if(!aktuell())return; console.warn('Studio-Bilder',e); ST.ohneSpeicher=true; }
 }
 function stUrl(p){ return ST.urls.get(p)||(ST.ohneSpeicher?'studio-assets/'+p.slice(7):p); }
 function stHtmlRein(html){ return String(html||'').replace(/(&quot;|["'(=\s])assets\/([A-Za-z0-9._-]+)/g,(m,q,n)=>q+stUrl('assets/'+n)); }
@@ -28411,13 +28412,22 @@ const ST_FSEL='id,pos,label,notiz,skip,html,version,ist_master,master_id';
 // Sichtbare Liste: normale Folien oder (im Master-Modus) die Masterfolien
 function stSicht(){ ST.folien=(ST.alle||[]).filter(f=>!!f.ist_master===!!ST.mModus).sort((a,b)=>a.pos-b.pos); }
 function stFolieId(id){ return (ST.alle||[]).find(f=>f.id===id)||null; }
-async function stProjektLaden(id){
+async function stProjektLaden(id,aktuell=()=>true,vorAnzeige=null){
+  const owner=SVB.user?.id;
+  const valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&aktuell();
+  if(!valid())return false;
   const [{data:p,error:e1},{data:F,error:e2}]=await Promise.all([SVB.sb.from('studio_projekte').select('*').eq('id',id).single(),
     SVB.sb.from('studio_folien').select(ST_FSEL).eq('projekt_id',id).order('pos')]);
+  if(!valid())return false;
   if(e1)throw e1; if(e2)throw e2;
-  ST.p=p; ST.alle=F||[]; ST.mModus=false; stSicht(); ST.cur=0; ST.sel=[]; ST.undo=[]; ST.redo=[]; ST.q=new Map(); ST.basis=new Map(ST.alle.map(f=>[f.id,f.version]));
-  ST.alle.forEach(f=>{ f.html=stIdsSichern(f.html); });
-  await stUrlsLaden([...new Set(ST.alle.flatMap(f=>stAssets(f.html)))]);
+  const slides=F||[];
+  slides.forEach(f=>{ f.html=stIdsSichern(f.html); });
+  await stUrlsLaden([...new Set(slides.flatMap(f=>stAssets(f.html)))],valid);
+  if(!valid())return false;
+  if(vorAnzeige)await vorAnzeige(valid);
+  if(!valid())return false;
+  ST.p=p; ST.alle=slides; ST.mModus=false; stSicht(); ST.cur=0; ST.sel=[]; ST.undo=[]; ST.redo=[]; ST.q=new Map(); ST.basis=new Map(slides.map(f=>[f.id,f.version]));
+  return true;
 }
 // Jedes Element braucht eine ID, sonst lassen sich Änderungen nicht zusammenführen
 function stIdsSichern(html){ const t=document.createElement('template'); t.innerHTML=html||'<section></section>'; const s=t.content.firstElementChild; if(!s)return '<section></section>';
@@ -28475,15 +28485,24 @@ function stListe(){
     ${haupt.length?`<div class="st-pks">${haupt.map(karte).join('')}</div>`:!aktiv&&!ST.fehler&&!archiv.length?'<div class="empty">Noch keine Projekte.</div>':''}
     ${archiv.length?`<details class="pf4-sec st-arch"${(aktiv||ST.archivOffen)?' open':''}><summary><span>Archiv und ältere Stände</span><em>${archiv.length}</em></summary><div class="pf4-b"><div class="st-pks">${archiv.map(karte).join('')}</div></div></details>`:''}
   </div>`;
-  const s=P.querySelector('#stSuch'); if(s)s.oninput=()=>{ ST.filter=s.value; const pos=s.selectionStart; stListe(); const n=document.getElementById('stSuch'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
+  const s=P.querySelector('#stSuch'); if(s)s.oninput=event=>{ if(event.isComposing)return; ST.filter=s.value; const pos=s.selectionStart; stListe(); const n=document.getElementById('stSuch'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
   P.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>stOeffnen(b.dataset.stp));
   P.querySelectorAll('[data-stneu]').forEach(b=>b.onclick=()=>stNeuesProjekt(b.dataset.stneu));
-  const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ if(!ar.isConnected)return; if(!aktiv)ST.archivOffen=ar.open; if(ar.open)stVorschauen(ar); });
+  // Treffer sofort zeigen, private Bildabrufe erst nach einer kurzen Schreibpause starten.
+  const preview=box=>{
+    if(!box)return;
+    if(!suche){stVorschauen(box);return}
+    const owner=typeof SVB!=='undefined'&&SVB.user?.id;
+    setTimeout(()=>{
+      if(box.isConnected&&owner&&SVB.user?.id===owner&&!box.closest('details:not([open])'))stVorschauen(box);
+    },220);
+  };
+  const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ if(!ar.isConnected)return; if(!aktiv)ST.archivOffen=ar.open; if(ar.open)preview(ar); });
   const im=P.querySelector('#stImp'); if(im)P.querySelector('#stDatei').onclick=()=>im.click(); if(im)im.onchange=()=>stImportDateien([...im.files]);
   const alle=P.querySelector('#stAlle'); if(alle)alle.onclick=()=>{ ST.filter=ST.bfilter=''; stListe(); P.querySelector('#stSuch').focus(); };
   const md=P.querySelector('#stMed'); if(md)md.onclick=()=>stListenPool(md);
   const pe=P.querySelector('#stPers'); if(pe)pe.onclick=()=>stPersonen();
-  stVorschauen(P.querySelector('.st-pks'));
+  preview(P.querySelector('.st-liste > .st-pks'));
 }
 // Nur die Verwaltung aus der Liste erhält Rückwege. Die Bildauswahl im Editor bleibt unabhängig.
 async function stListenPool(start,pfad){
@@ -28527,17 +28546,46 @@ async function stListenPool(start,pfad){
 // Vorschaubild = erste Folie, klein gerendert
 async function stVorschauen(box){ if(!box)return; const els=[...box.querySelectorAll('[data-stt]')].filter(e=>!e.dataset.ok); if(!els.length)return;
   const ids=els.map(e=>ST.ersteFolie&&ST.ersteFolie.get(e.dataset.stt)).filter(Boolean); if(!ids.length)return;
-  const {data}=await SVB.sb.from('studio_folien').select('id,projekt_id,html,master_id').in('id',ids);
+  const owner=SVB.user?.id,first=ST.ersteFolie;
+  const aktuell=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&box.isConnected&&
+    ST.ansicht==='liste'&&ST.ersteFolie===first&&!box.closest('details:not([open])');
+  if(!aktuell())return;
+  let data;
+  try{
+    const result=await SVB.sb.from('studio_folien').select('id,projekt_id,html,master_id').in('id',ids);
+    if(!aktuell()||result.error)return;
+    data=(result.data||[]).filter(f=>first.get(f.projekt_id)===f.id);
+    const mids=[...new Set(data.map(f=>f.master_id).filter(Boolean))];
+    let masters=[];
+    if(mids.length){
+      const response=await SVB.sb.from('studio_folien').select('id,html').in('id',mids);
+      if(!aktuell()||response.error)return;
+      masters=response.data||[];
+    }
+    await stUrlsLaden([...new Set(data.concat(masters).flatMap(f=>stAssets(f.html)))],aktuell);
+    if(!aktuell())return;
+    ST.masterCache=ST.masterCache||new Map();
+    masters.forEach(m=>ST.masterCache.set(m.id,m));
+  }catch{return}
   const PJ=new Map((ST.projekte||[]).map(p=>[p.id,p]));
-  const mids=[...new Set((data||[]).map(f=>f.master_id).filter(Boolean))]; ST.masterCache=ST.masterCache||new Map();
-  if(mids.length){ const {data:M}=await SVB.sb.from('studio_folien').select('id,html').in('id',mids); (M||[]).forEach(m=>ST.masterCache.set(m.id,m)); }
-  await stUrlsLaden([...new Set((data||[]).concat([...ST.masterCache.values()]).flatMap(f=>stAssets(f.html)))]);
   (data||[]).forEach(f=>{ const el=box.querySelector(`[data-stt="${f.projekt_id}"]`); const p=PJ.get(f.projekt_id); if(!el||!p)return; el.dataset.ok=1;
     stSkalaBox(el,f,el.clientWidth||260,p); }); }
 
-async function stOeffnen(id){ const P=stPanel(); P.innerHTML='<div class="card"><div class="empty">Öffne …</div></div>';
-  try{ await stProjektLaden(id); ST.ansicht='editor'; document.body.classList.add('st-voll'); stEditorRender(); }
-  catch(e){ P.innerHTML=`<div class="card"><div class="empty">Projekt lässt sich nicht öffnen: ${stE(e.message||e)}</div></div>`; } }
+async function stOeffnen(id){
+  const P=stPanel(),owner=SVB.user?.id;
+  const erlaubt=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&(ST.rechte?.lesen===true||isAdmin());
+  if(!P||!erlaubt())return;
+  P.innerHTML='<div class="card"><div class="empty" role="status">Öffne …</div></div>';
+  const loader=P.firstElementChild,aktuell=()=>loader.isConnected&&loader.parentNode===P&&erlaubt();
+  try{
+    if(!await stProjektLaden(id,aktuell)||!aktuell())return;
+    ST.ansicht='editor';document.body.classList.add('st-voll');stEditorRender();
+  }catch(e){
+    if(!aktuell())return;
+    P.innerHTML='<div class="card"><p role="alert">Projekt lässt sich gerade nicht öffnen.</p><button class="btn" type="button">Zurück zu Präsentationen</button></div>';
+    P.querySelector('button').onclick=()=>{if(erlaubt())stListe()};
+  }
+}
 
 const ST_CSS_STD=`body{margin:0;font-family:'Barlow',sans-serif;color:#1c1c22}\na{color:#1d2760}a:hover{color:#e8741f}\nsection p,section span,section div{text-wrap:balance}`;
 async function stNeuesProjekt(art){
@@ -29190,7 +29238,7 @@ async function stVersionHerstellen(id){ const {data:v,error}=await SVB.sb.from('
   if(weg.length)await SVB.sb.from('studio_folien').delete().in('id',weg);
   for(const f of v.stand.folien.slice().sort((a,b)=>(b.ist_master?1:0)-(a.ist_master?1:0))){ const row={id:f.id,projekt_id:ST.p.id,pos:f.pos,label:f.label||'',notiz:f.notiz||'',skip:!!f.skip,html:f.html,ist_master:!!f.ist_master,master_id:f.master_id||null}; const {error:e}=await SVB.sb.from('studio_folien').upsert(row); if(e){ kToast('⚠️ '+e.message); break; } }
   if(v.stand.projekt&&v.stand.projekt.css!=null)await SVB.sb.from('studio_projekte').update({css:v.stand.projekt.css}).eq('id',ST.p.id);
-  await stProjektLaden(ST.p.id); stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){} kToast('✓ „'+v.name+'“ wiederhergestellt'); }
+  if(!await stProjektLaden(ST.p.id))return; stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){} kToast('✓ „'+v.name+'“ wiederhergestellt'); }
 
 /* ---------- Export (PDF, PNG, ZIP) über den Server ---------- */
 function stExportDialog(){ const M=svModal(`<h2>Exportieren</h2><p class="note">Der Server erzeugt die Datei mit einem echten Browser: jede Folie eine Seite in genau ${ST.p.breite}×${ST.p.hoehe} px, Text bleibt markierbar. Fertig zum Herunterladen, ohne Druckdialog.</p>
@@ -29263,7 +29311,7 @@ async function stPersonSpeichern(p,v,btn){ const alt={name:p.name,rolle:p.rolle,
   if(!ok){ kToast('✓ Gespeichert, Folien unverändert'); return; }
   let n=0; for(const f of treffer){ let h=f.html; ersetz.forEach(([a,b])=>{ h=a.startsWith('assets/')?h.split(a).join(b):h.replace(new RegExp('(>[^<]*?)'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'$1'+b.replace(/\$/g,'$$$$')); });
     const {data:r}=await SVB.sb.from('studio_folien').update({html:h}).eq('id',f.id).eq('version',f.version).select('id'); if(r&&r.length)n++; }
-  kToast(`✓ ${n} Folie${n>1?'n':''} angepasst`); if(ST.p){ await stProjektLaden(ST.p.id); if(ST.ansicht==='editor'){ stFolienliste(); stCanvas(); } } }
+  kToast(`✓ ${n} Folie${n>1?'n':''} angepasst`); if(ST.p){ if(!await stProjektLaden(ST.p.id))return; if(ST.ansicht==='editor'){ stFolienliste(); stCanvas(); } } }
 function stFrage(text,ja,nein){ return new Promise(res=>{ const M=svModal(`<h2>Rückfrage</h2><p>${stE(text)}</p><div class="btnrow"><button type="button" class="btn" id="stFj">${stE(ja)}</button><button type="button" class="btn ghost" id="stFn">${stE(nein)}</button></div>`);
   M.querySelector('#stFj').onclick=()=>{ closeOverlay(); res(true); }; M.querySelector('#stFn').onclick=()=>{ closeOverlay(); res(false); }; }); }
 
@@ -29761,9 +29809,9 @@ async function stTokenMerken(){ try{ const {data}=await SVB.sb.auth.getSession()
 function stSperreSetzen(pid,s){ ST.sperre=Object.assign({pid},s||{}); }
 function stDarfGrundsaetzlich(){ return !!(ST.rechte&&ST.rechte.bearbeiten); }
 
-async function stSperreHolen(pid){ STS.letzte=Date.now(); STS.gehalten=Date.now();
-  try{ const s=await stSperreRpc(stDarfGrundsaetzlich()?'holen':'status',pid); stSperreSetzen(pid,s); stTokenMerken(); }
-  catch(e){ if(stSperreFehlt(e))stSperreSetzen(pid,{meine:true,frei:true,ohne:true}); else { console.warn('Sperre',e); stSperreSetzen(pid,{meine:false,frei:false,name:'Jemand',fehler:e.message}); } }
+async function stSperreHolen(pid,aktuell=()=>true){ STS.letzte=Date.now(); STS.gehalten=Date.now();
+  try{ const s=await stSperreRpc(stDarfGrundsaetzlich()?'holen':'status',pid); if(!aktuell())return; stSperreSetzen(pid,s); stTokenMerken(); }
+  catch(e){ if(!aktuell())return; if(stSperreFehlt(e))stSperreSetzen(pid,{meine:true,frei:true,ohne:true}); else { console.warn('Sperre',e); stSperreSetzen(pid,{meine:false,frei:false,name:'Jemand',fehler:e.message}); } }
   stSperreTimer(); return ST.sperre; }
 async function stSperreFrei(){ const s=ST.sperre; if(!s||!s.meine||s.ohne){ ST.sperre=null; return; } ST.sperre=null;
   try{ await stSperreRpc('frei',s.pid); }catch(e){ console.warn('Sperre frei',e); } }
@@ -29772,19 +29820,35 @@ async function stSperreFrei(){ const s=ST.sperre; if(!s||!s.meine||s.ohne){ ST.s
 { const _k=stKann; stKann=function(){ if(!_k.apply(this,arguments))return false; if(ST.ansicht!=='editor'||!ST.p)return true;
     const s=ST.sperre; return !!(s&&s.pid===ST.p.id&&s.meine); }; }
 // Beim Öffnen die Sperre holen, beim Wechsel auf ein anderes Projekt die alte freigeben
-{ const _pl=stProjektLaden; stProjektLaden=async function(id){
-    if(ST.sperre&&ST.sperre.pid!==id&&ST.sperre.meine){ try{ await stSpeichernJetzt(); }catch(e){} await stSperreFrei(); }
-    const r=await _pl.apply(this,arguments);
-    if(!ST.sperre||ST.sperre.pid!==id||!ST.sperre.meine)await stSperreHolen(id);
-    return r; }; }
+{ const _pl=stProjektLaden; stProjektLaden=async function(id,aktuell=null){
+    const projekt=ST.p;
+    if(!aktuell)aktuell=()=>ST.p===projekt&&projekt?.id===id&&svCurTab()==='studio'&&(ST.rechte?.lesen===true||isAdmin());
+    const owner=SVB.user?.id,valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&aktuell();
+    if(!valid())return false;
+    const old=ST.sperre;
+    if(old&&old.pid!==id&&old.meine){
+      try{await stSpeichernJetzt()}catch(e){}
+      if(!valid())return false;
+      if(ST.sperre===old)await stSperreFrei();
+    }
+    return _pl.call(this,id,valid,async guard=>{
+      if(!ST.sperre||ST.sperre.pid!==id||!ST.sperre.meine)await stSperreHolen(id,guard);
+    });
+  }; }
 // Zurück zur Liste = fertig
 { const _li=stListe; stListe=function(){ if(ST.sperre&&ST.sperre.meine&&(!ST.p||ST.ansicht!=='editor'))stSperreFrei();
     const r=_li.apply(this,arguments); stListeSperren(); return r; }; }
 // Studio verlassen = fertig; zurückkommen = Sperre wieder holen
 { const _gt=goTab; goTab=function(tab){ const war=svCurTab(); const r=_gt.apply(this,arguments);
-    try{ if(war==='studio'&&svCurTab()!=='studio'&&ST.sperre&&ST.sperre.meine){ (async()=>{ try{ await stSpeichernJetzt(); }catch(e){} await stSperreFrei(); })(); } }catch(e){}
+    try{ if(war==='studio'&&svCurTab()!=='studio'&&ST.sperre&&ST.sperre.meine){ const lock=ST.sperre,owner=SVB.user?.id;
+      (async()=>{ try{ await stSpeichernJetzt(); }catch(e){}
+        if(owner&&owner===SVB.user?.id&&ST.sperre===lock&&svCurTab()!=='studio')await stSperreFrei(); })(); } }catch(e){}
     return r; }; }
-{ const _st=stStart; stStart=async function(){ if(ST.ansicht==='editor'&&ST.p&&!(ST.sperre&&ST.sperre.pid===ST.p.id&&ST.sperre.meine)){ await stRechte(); await stSperreHolen(ST.p.id); }
+{ const _st=stStart; stStart=async function(){ if(ST.ansicht==='editor'&&ST.p&&!(ST.sperre&&ST.sperre.pid===ST.p.id&&ST.sperre.meine)){ const projekt=ST.p,owner=SVB.user?.id;
+      const valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&ST.ansicht==='editor'&&ST.p===projekt;
+      await stRechte(); if(!valid())return;
+      if(ST.rechte?.lesen===true||isAdmin())await stSperreHolen(projekt.id,valid);
+      if(!valid())return; }
     return _st.apply(this,arguments); }; }
 // Seite zu oder neu geladen: Sperre sofort freigeben (keepalive, damit die Anfrage auch beim Schließen noch rausgeht)
 window.addEventListener('pagehide',()=>{ const s=ST.sperre; if(!s||!s.meine||s.ohne||!STS.token)return;
@@ -29795,33 +29859,45 @@ window.addEventListener('pagehide',()=>{ const s=ST.sperre; if(!s||!s.meine||s.o
 ['pointerdown','keydown','wheel','input'].forEach(ev=>document.addEventListener(ev,()=>{ if(typeof svCurTab==='function'&&svCurTab()==='studio')STS.letzte=Date.now(); },{capture:true,passive:true}));
 
 function stSperreTimer(){ if(STS.timer)return; STS.timer=setInterval(stSperreTakt,5000); }
+function stSperreKontext(){
+  const owner=SVB.user?.id,projekt=ST.p,sperre=ST.sperre;
+  return ()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&
+    ST.ansicht==='editor'&&ST.p===projekt&&ST.sperre===sperre&&sperre?.pid===projekt?.id;
+}
 async function stSperreTakt(){
   if(typeof svCurTab!=='function'||svCurTab()!=='studio'||ST.ansicht!=='editor'||!ST.p||!ST.sperre||ST.sperre.pid!==ST.p.id||ST.sperre.ohne||STS.laeuft)return;
   if(document.visibilityState==='hidden'&&!ST.sperre.meine)return;
+  const aktuell=stSperreKontext(); if(!aktuell())return;
   STS.laeuft=true; const jetzt=Date.now(), s=ST.sperre;
   try{
     if(s.meine){
       if(jetzt-STS.letzte>=STS.INAKTIV)return await stRauswurf();
-      if(jetzt-STS.letzte<STS.HALTEN+10000&&jetzt-STS.gehalten>=STS.HALTEN){ STS.gehalten=jetzt; const n=await stSperreRpc('halten',s.pid); stTokenMerken();
+      if(jetzt-STS.letzte<STS.HALTEN+10000&&jetzt-STS.gehalten>=STS.HALTEN){ STS.gehalten=jetzt; const n=await stSperreRpc('halten',s.pid); if(!aktuell())return; stTokenMerken();
         if(!n.meine){ stSperreSetzen(s.pid,n); stNurNoch('weg'); } else stSperreSetzen(s.pid,n); }
     } else if(jetzt-STS.abfrage>=STS.PRUEFEN){ STS.abfrage=jetzt;
-      const n=await stSperreRpc('status',s.pid);
+      const n=await stSperreRpc('status',s.pid); if(!aktuell())return;
       if(n.frei&&stDarfGrundsaetzlich()&&!s.raus&&jetzt-STS.letzte<5*60*1000){ await stUebernehmenJetzt(s.pid,false); }
       else { const vorher=JSON.stringify([s.frei,s.name]); stSperreSetzen(s.pid,Object.assign({raus:s.raus},n)); if(vorher!==JSON.stringify([n.frei,n.name]))stSperreBanner(); }
     }
   }catch(e){ console.warn('Sperre',e); }
   finally{ STS.laeuft=false; } }
 // Eine Stunde nichts getan: speichern, freigeben, nur noch ansehen
-async function stRauswurf(){ const pid=ST.sperre.pid; try{ await stSpeichernJetzt(); }catch(e){}
+async function stRauswurf(){ const pid=ST.sperre.pid,aktuell=stSperreKontext();
+  try{ await stSpeichernJetzt(); }catch(e){return}
+  if(!aktuell()||Date.now()-STS.letzte<STS.INAKTIV)return;
   try{ await stSperreRpc('frei',pid); }catch(e){}
+  if(!aktuell())return;
   stSperreSetzen(pid,{meine:false,frei:true,raus:true}); stNurNoch('raus'); }
 function stNurNoch(grund){ ST.sel=[]; ST.edit=null; try{ stEditorRender(); }catch(e){}
   kToast(grund==='raus'?'Du warst eine Stunde nicht aktiv. Alles ist gespeichert, das Projekt ist wieder frei.':`${ST.sperre&&ST.sperre.name||'Jemand'} bearbeitet jetzt. Deine Änderungen bis hierhin sind gespeichert.`); }
 async function stUebernehmenJetzt(pid,admin){
-  try{ const n=await stSperreRpc(admin?'uebernehmen':'holen',pid); stSperreSetzen(pid,n); STS.letzte=Date.now(); STS.gehalten=Date.now(); stTokenMerken();
-    if(n.meine){ await stProjektLaden(pid); stEditorRender(); kToast(admin?'✓ Du bearbeitest jetzt':'✓ Das Projekt ist frei, du kannst jetzt bearbeiten'); }
+  let aktuell=stSperreKontext();
+  if(!aktuell()||ST.p?.id!==pid)return;
+  try{ const n=await stSperreRpc(admin?'uebernehmen':'holen',pid); if(!aktuell())return;
+    stSperreSetzen(pid,n); aktuell=stSperreKontext(); STS.letzte=Date.now(); STS.gehalten=Date.now(); stTokenMerken();
+    if(n.meine){ if(!await stProjektLaden(pid))return; stEditorRender(); kToast(admin?'✓ Du bearbeitest jetzt':'✓ Das Projekt ist frei, du kannst jetzt bearbeiten'); }
     else stSperreBanner(); }
-  catch(e){ kToast('⚠️ '+e.message); } }
+  catch(e){ if(aktuell())kToast('⚠️ '+e.message); } }
 
 function stUhr(t){ try{ return new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
 function stVorname(n){ return String(n||'Jemand').split(' ')[0]; }
@@ -29905,7 +29981,7 @@ async function stVerlaufAnsehen(el,id){ const P=el.querySelector('.st-vp'); if(!
   P.querySelectorAll('.st-vbild').forEach((b,i)=>{ try{ stSkalaBox(b,{html:fass[i][1].html,master_id:fass[i][1].master_id||null},breite,ST.p); }catch(e){ b.textContent='Vorschau nicht möglich'; } }); }
 async function stVerlaufHerstellen(id,welche){ try{ await stSpeichernJetzt(); }catch(e){}
   const {data,error}=await SVB.sb.rpc('studio_verlauf_herstellen',{p_id:id,p_welche:welche||'vorher'}); if(error){ kToast('⚠️ '+error.message); return; }
-  await stProjektLaden(ST.p.id);
+  if(!await stProjektLaden(ST.p.id))return;
   if(data&&data.folie_id){ const i=(ST.folien||[]).findIndex(f=>f.id===data.folie_id); if(i>=0)ST.cur=i; }
   stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){}
   const ti=document.getElementById('stTitel'); if(ti&&ST.p)ti.value=ST.p.titel;

@@ -564,7 +564,7 @@ async function stVersionHerstellen(id){ const {data:v,error}=await SVB.sb.from('
   if(weg.length)await SVB.sb.from('studio_folien').delete().in('id',weg);
   for(const f of v.stand.folien.slice().sort((a,b)=>(b.ist_master?1:0)-(a.ist_master?1:0))){ const row={id:f.id,projekt_id:ST.p.id,pos:f.pos,label:f.label||'',notiz:f.notiz||'',skip:!!f.skip,html:f.html,ist_master:!!f.ist_master,master_id:f.master_id||null}; const {error:e}=await SVB.sb.from('studio_folien').upsert(row); if(e){ kToast('⚠️ '+e.message); break; } }
   if(v.stand.projekt&&v.stand.projekt.css!=null)await SVB.sb.from('studio_projekte').update({css:v.stand.projekt.css}).eq('id',ST.p.id);
-  await stProjektLaden(ST.p.id); stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){} kToast('✓ „'+v.name+'“ wiederhergestellt'); }
+  if(!await stProjektLaden(ST.p.id))return; stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){} kToast('✓ „'+v.name+'“ wiederhergestellt'); }
 
 /* ---------- Export (PDF, PNG, ZIP) über den Server ---------- */
 function stExportDialog(){ const M=svModal(`<h2>Exportieren</h2><p class="note">Der Server erzeugt die Datei mit einem echten Browser: jede Folie eine Seite in genau ${ST.p.breite}×${ST.p.hoehe} px, Text bleibt markierbar. Fertig zum Herunterladen, ohne Druckdialog.</p>
@@ -637,7 +637,7 @@ async function stPersonSpeichern(p,v,btn){ const alt={name:p.name,rolle:p.rolle,
   if(!ok){ kToast('✓ Gespeichert, Folien unverändert'); return; }
   let n=0; for(const f of treffer){ let h=f.html; ersetz.forEach(([a,b])=>{ h=a.startsWith('assets/')?h.split(a).join(b):h.replace(new RegExp('(>[^<]*?)'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'$1'+b.replace(/\$/g,'$$$$')); });
     const {data:r}=await SVB.sb.from('studio_folien').update({html:h}).eq('id',f.id).eq('version',f.version).select('id'); if(r&&r.length)n++; }
-  kToast(`✓ ${n} Folie${n>1?'n':''} angepasst`); if(ST.p){ await stProjektLaden(ST.p.id); if(ST.ansicht==='editor'){ stFolienliste(); stCanvas(); } } }
+  kToast(`✓ ${n} Folie${n>1?'n':''} angepasst`); if(ST.p){ if(!await stProjektLaden(ST.p.id))return; if(ST.ansicht==='editor'){ stFolienliste(); stCanvas(); } } }
 function stFrage(text,ja,nein){ return new Promise(res=>{ const M=svModal(`<h2>Rückfrage</h2><p>${stE(text)}</p><div class="btnrow"><button type="button" class="btn" id="stFj">${stE(ja)}</button><button type="button" class="btn ghost" id="stFn">${stE(nein)}</button></div>`);
   M.querySelector('#stFj').onclick=()=>{ closeOverlay(); res(true); }; M.querySelector('#stFn').onclick=()=>{ closeOverlay(); res(false); }; }); }
 
@@ -1135,9 +1135,9 @@ async function stTokenMerken(){ try{ const {data}=await SVB.sb.auth.getSession()
 function stSperreSetzen(pid,s){ ST.sperre=Object.assign({pid},s||{}); }
 function stDarfGrundsaetzlich(){ return !!(ST.rechte&&ST.rechte.bearbeiten); }
 
-async function stSperreHolen(pid){ STS.letzte=Date.now(); STS.gehalten=Date.now();
-  try{ const s=await stSperreRpc(stDarfGrundsaetzlich()?'holen':'status',pid); stSperreSetzen(pid,s); stTokenMerken(); }
-  catch(e){ if(stSperreFehlt(e))stSperreSetzen(pid,{meine:true,frei:true,ohne:true}); else { console.warn('Sperre',e); stSperreSetzen(pid,{meine:false,frei:false,name:'Jemand',fehler:e.message}); } }
+async function stSperreHolen(pid,aktuell=()=>true){ STS.letzte=Date.now(); STS.gehalten=Date.now();
+  try{ const s=await stSperreRpc(stDarfGrundsaetzlich()?'holen':'status',pid); if(!aktuell())return; stSperreSetzen(pid,s); stTokenMerken(); }
+  catch(e){ if(!aktuell())return; if(stSperreFehlt(e))stSperreSetzen(pid,{meine:true,frei:true,ohne:true}); else { console.warn('Sperre',e); stSperreSetzen(pid,{meine:false,frei:false,name:'Jemand',fehler:e.message}); } }
   stSperreTimer(); return ST.sperre; }
 async function stSperreFrei(){ const s=ST.sperre; if(!s||!s.meine||s.ohne){ ST.sperre=null; return; } ST.sperre=null;
   try{ await stSperreRpc('frei',s.pid); }catch(e){ console.warn('Sperre frei',e); } }
@@ -1146,19 +1146,35 @@ async function stSperreFrei(){ const s=ST.sperre; if(!s||!s.meine||s.ohne){ ST.s
 { const _k=stKann; stKann=function(){ if(!_k.apply(this,arguments))return false; if(ST.ansicht!=='editor'||!ST.p)return true;
     const s=ST.sperre; return !!(s&&s.pid===ST.p.id&&s.meine); }; }
 // Beim Öffnen die Sperre holen, beim Wechsel auf ein anderes Projekt die alte freigeben
-{ const _pl=stProjektLaden; stProjektLaden=async function(id){
-    if(ST.sperre&&ST.sperre.pid!==id&&ST.sperre.meine){ try{ await stSpeichernJetzt(); }catch(e){} await stSperreFrei(); }
-    const r=await _pl.apply(this,arguments);
-    if(!ST.sperre||ST.sperre.pid!==id||!ST.sperre.meine)await stSperreHolen(id);
-    return r; }; }
+{ const _pl=stProjektLaden; stProjektLaden=async function(id,aktuell=null){
+    const projekt=ST.p;
+    if(!aktuell)aktuell=()=>ST.p===projekt&&projekt?.id===id&&svCurTab()==='studio'&&(ST.rechte?.lesen===true||isAdmin());
+    const owner=SVB.user?.id,valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&aktuell();
+    if(!valid())return false;
+    const old=ST.sperre;
+    if(old&&old.pid!==id&&old.meine){
+      try{await stSpeichernJetzt()}catch(e){}
+      if(!valid())return false;
+      if(ST.sperre===old)await stSperreFrei();
+    }
+    return _pl.call(this,id,valid,async guard=>{
+      if(!ST.sperre||ST.sperre.pid!==id||!ST.sperre.meine)await stSperreHolen(id,guard);
+    });
+  }; }
 // Zurück zur Liste = fertig
 { const _li=stListe; stListe=function(){ if(ST.sperre&&ST.sperre.meine&&(!ST.p||ST.ansicht!=='editor'))stSperreFrei();
     const r=_li.apply(this,arguments); stListeSperren(); return r; }; }
 // Studio verlassen = fertig; zurückkommen = Sperre wieder holen
 { const _gt=goTab; goTab=function(tab){ const war=svCurTab(); const r=_gt.apply(this,arguments);
-    try{ if(war==='studio'&&svCurTab()!=='studio'&&ST.sperre&&ST.sperre.meine){ (async()=>{ try{ await stSpeichernJetzt(); }catch(e){} await stSperreFrei(); })(); } }catch(e){}
+    try{ if(war==='studio'&&svCurTab()!=='studio'&&ST.sperre&&ST.sperre.meine){ const lock=ST.sperre,owner=SVB.user?.id;
+      (async()=>{ try{ await stSpeichernJetzt(); }catch(e){}
+        if(owner&&owner===SVB.user?.id&&ST.sperre===lock&&svCurTab()!=='studio')await stSperreFrei(); })(); } }catch(e){}
     return r; }; }
-{ const _st=stStart; stStart=async function(){ if(ST.ansicht==='editor'&&ST.p&&!(ST.sperre&&ST.sperre.pid===ST.p.id&&ST.sperre.meine)){ await stRechte(); await stSperreHolen(ST.p.id); }
+{ const _st=stStart; stStart=async function(){ if(ST.ansicht==='editor'&&ST.p&&!(ST.sperre&&ST.sperre.pid===ST.p.id&&ST.sperre.meine)){ const projekt=ST.p,owner=SVB.user?.id;
+      const valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&ST.ansicht==='editor'&&ST.p===projekt;
+      await stRechte(); if(!valid())return;
+      if(ST.rechte?.lesen===true||isAdmin())await stSperreHolen(projekt.id,valid);
+      if(!valid())return; }
     return _st.apply(this,arguments); }; }
 // Seite zu oder neu geladen: Sperre sofort freigeben (keepalive, damit die Anfrage auch beim Schließen noch rausgeht)
 window.addEventListener('pagehide',()=>{ const s=ST.sperre; if(!s||!s.meine||s.ohne||!STS.token)return;
@@ -1169,33 +1185,45 @@ window.addEventListener('pagehide',()=>{ const s=ST.sperre; if(!s||!s.meine||s.o
 ['pointerdown','keydown','wheel','input'].forEach(ev=>document.addEventListener(ev,()=>{ if(typeof svCurTab==='function'&&svCurTab()==='studio')STS.letzte=Date.now(); },{capture:true,passive:true}));
 
 function stSperreTimer(){ if(STS.timer)return; STS.timer=setInterval(stSperreTakt,5000); }
+function stSperreKontext(){
+  const owner=SVB.user?.id,projekt=ST.p,sperre=ST.sperre;
+  return ()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&
+    ST.ansicht==='editor'&&ST.p===projekt&&ST.sperre===sperre&&sperre?.pid===projekt?.id;
+}
 async function stSperreTakt(){
   if(typeof svCurTab!=='function'||svCurTab()!=='studio'||ST.ansicht!=='editor'||!ST.p||!ST.sperre||ST.sperre.pid!==ST.p.id||ST.sperre.ohne||STS.laeuft)return;
   if(document.visibilityState==='hidden'&&!ST.sperre.meine)return;
+  const aktuell=stSperreKontext(); if(!aktuell())return;
   STS.laeuft=true; const jetzt=Date.now(), s=ST.sperre;
   try{
     if(s.meine){
       if(jetzt-STS.letzte>=STS.INAKTIV)return await stRauswurf();
-      if(jetzt-STS.letzte<STS.HALTEN+10000&&jetzt-STS.gehalten>=STS.HALTEN){ STS.gehalten=jetzt; const n=await stSperreRpc('halten',s.pid); stTokenMerken();
+      if(jetzt-STS.letzte<STS.HALTEN+10000&&jetzt-STS.gehalten>=STS.HALTEN){ STS.gehalten=jetzt; const n=await stSperreRpc('halten',s.pid); if(!aktuell())return; stTokenMerken();
         if(!n.meine){ stSperreSetzen(s.pid,n); stNurNoch('weg'); } else stSperreSetzen(s.pid,n); }
     } else if(jetzt-STS.abfrage>=STS.PRUEFEN){ STS.abfrage=jetzt;
-      const n=await stSperreRpc('status',s.pid);
+      const n=await stSperreRpc('status',s.pid); if(!aktuell())return;
       if(n.frei&&stDarfGrundsaetzlich()&&!s.raus&&jetzt-STS.letzte<5*60*1000){ await stUebernehmenJetzt(s.pid,false); }
       else { const vorher=JSON.stringify([s.frei,s.name]); stSperreSetzen(s.pid,Object.assign({raus:s.raus},n)); if(vorher!==JSON.stringify([n.frei,n.name]))stSperreBanner(); }
     }
   }catch(e){ console.warn('Sperre',e); }
   finally{ STS.laeuft=false; } }
 // Eine Stunde nichts getan: speichern, freigeben, nur noch ansehen
-async function stRauswurf(){ const pid=ST.sperre.pid; try{ await stSpeichernJetzt(); }catch(e){}
+async function stRauswurf(){ const pid=ST.sperre.pid,aktuell=stSperreKontext();
+  try{ await stSpeichernJetzt(); }catch(e){return}
+  if(!aktuell()||Date.now()-STS.letzte<STS.INAKTIV)return;
   try{ await stSperreRpc('frei',pid); }catch(e){}
+  if(!aktuell())return;
   stSperreSetzen(pid,{meine:false,frei:true,raus:true}); stNurNoch('raus'); }
 function stNurNoch(grund){ ST.sel=[]; ST.edit=null; try{ stEditorRender(); }catch(e){}
   kToast(grund==='raus'?'Du warst eine Stunde nicht aktiv. Alles ist gespeichert, das Projekt ist wieder frei.':`${ST.sperre&&ST.sperre.name||'Jemand'} bearbeitet jetzt. Deine Änderungen bis hierhin sind gespeichert.`); }
 async function stUebernehmenJetzt(pid,admin){
-  try{ const n=await stSperreRpc(admin?'uebernehmen':'holen',pid); stSperreSetzen(pid,n); STS.letzte=Date.now(); STS.gehalten=Date.now(); stTokenMerken();
-    if(n.meine){ await stProjektLaden(pid); stEditorRender(); kToast(admin?'✓ Du bearbeitest jetzt':'✓ Das Projekt ist frei, du kannst jetzt bearbeiten'); }
+  let aktuell=stSperreKontext();
+  if(!aktuell()||ST.p?.id!==pid)return;
+  try{ const n=await stSperreRpc(admin?'uebernehmen':'holen',pid); if(!aktuell())return;
+    stSperreSetzen(pid,n); aktuell=stSperreKontext(); STS.letzte=Date.now(); STS.gehalten=Date.now(); stTokenMerken();
+    if(n.meine){ if(!await stProjektLaden(pid))return; stEditorRender(); kToast(admin?'✓ Du bearbeitest jetzt':'✓ Das Projekt ist frei, du kannst jetzt bearbeiten'); }
     else stSperreBanner(); }
-  catch(e){ kToast('⚠️ '+e.message); } }
+  catch(e){ if(aktuell())kToast('⚠️ '+e.message); } }
 
 function stUhr(t){ try{ return new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
 function stVorname(n){ return String(n||'Jemand').split(' ')[0]; }
@@ -1279,7 +1307,7 @@ async function stVerlaufAnsehen(el,id){ const P=el.querySelector('.st-vp'); if(!
   P.querySelectorAll('.st-vbild').forEach((b,i)=>{ try{ stSkalaBox(b,{html:fass[i][1].html,master_id:fass[i][1].master_id||null},breite,ST.p); }catch(e){ b.textContent='Vorschau nicht möglich'; } }); }
 async function stVerlaufHerstellen(id,welche){ try{ await stSpeichernJetzt(); }catch(e){}
   const {data,error}=await SVB.sb.rpc('studio_verlauf_herstellen',{p_id:id,p_welche:welche||'vorher'}); if(error){ kToast('⚠️ '+error.message); return; }
-  await stProjektLaden(ST.p.id);
+  if(!await stProjektLaden(ST.p.id))return;
   if(data&&data.folie_id){ const i=(ST.folien||[]).findIndex(f=>f.id===data.folie_id); if(i>=0)ST.cur=i; }
   stFolienliste(); stCanvas(); try{ stLiveSenden(null,[{t:'folien'}]); }catch(e){}
   const ti=document.getElementById('stTitel'); if(ti&&ST.p)ti.value=ST.p.titel;

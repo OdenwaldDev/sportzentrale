@@ -472,12 +472,12 @@ function stBaseCss(p){ const W=p.breite, H=p.hoehe, doc=p.art==='doc';
 
 /* ---------- Bilder: assets/… ↔ signierte Adressen ---------- */
 function stAssets(html){ const s=new Set(); String(html||'').replace(/assets\/([A-Za-z0-9._-]+)/g,(m,n)=>{ s.add('assets/'+n); return m; }); return [...s]; }
-async function stUrlsLaden(pfade){
+async function stUrlsLaden(pfade,aktuell=()=>true){
   const neu=pfade.filter(p=>!ST.urls.has(p)); if(!neu.length||ST.ohneSpeicher)return;
   try{
-    for(let i=0;i<neu.length;i+=80){ const {data,error}=await SVB.sb.storage.from('studio').createSignedUrls(neu.slice(i,i+80),6*3600); if(error)throw error;
+    for(let i=0;i<neu.length;i+=80){ if(!aktuell())return; const {data,error}=await SVB.sb.storage.from('studio').createSignedUrls(neu.slice(i,i+80),6*3600); if(!aktuell())return; if(error)throw error;
       (data||[]).forEach(d=>{ if(d.signedUrl&&!d.error){ ST.urls.set(d.path,d.signedUrl); ST.rev.set(d.signedUrl,d.path); } }); }
-  }catch(e){ console.warn('Studio-Bilder',e); ST.ohneSpeicher=true; }
+  }catch(e){ if(!aktuell())return; console.warn('Studio-Bilder',e); ST.ohneSpeicher=true; }
 }
 function stUrl(p){ return ST.urls.get(p)||(ST.ohneSpeicher?'studio-assets/'+p.slice(7):p); }
 function stHtmlRein(html){ return String(html||'').replace(/(&quot;|["'(=\s])assets\/([A-Za-z0-9._-]+)/g,(m,q,n)=>q+stUrl('assets/'+n)); }
@@ -525,13 +525,22 @@ const ST_FSEL='id,pos,label,notiz,skip,html,version,ist_master,master_id';
 // Sichtbare Liste: normale Folien oder (im Master-Modus) die Masterfolien
 function stSicht(){ ST.folien=(ST.alle||[]).filter(f=>!!f.ist_master===!!ST.mModus).sort((a,b)=>a.pos-b.pos); }
 function stFolieId(id){ return (ST.alle||[]).find(f=>f.id===id)||null; }
-async function stProjektLaden(id){
+async function stProjektLaden(id,aktuell=()=>true,vorAnzeige=null){
+  const owner=SVB.user?.id;
+  const valid=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&aktuell();
+  if(!valid())return false;
   const [{data:p,error:e1},{data:F,error:e2}]=await Promise.all([SVB.sb.from('studio_projekte').select('*').eq('id',id).single(),
     SVB.sb.from('studio_folien').select(ST_FSEL).eq('projekt_id',id).order('pos')]);
+  if(!valid())return false;
   if(e1)throw e1; if(e2)throw e2;
-  ST.p=p; ST.alle=F||[]; ST.mModus=false; stSicht(); ST.cur=0; ST.sel=[]; ST.undo=[]; ST.redo=[]; ST.q=new Map(); ST.basis=new Map(ST.alle.map(f=>[f.id,f.version]));
-  ST.alle.forEach(f=>{ f.html=stIdsSichern(f.html); });
-  await stUrlsLaden([...new Set(ST.alle.flatMap(f=>stAssets(f.html)))]);
+  const slides=F||[];
+  slides.forEach(f=>{ f.html=stIdsSichern(f.html); });
+  await stUrlsLaden([...new Set(slides.flatMap(f=>stAssets(f.html)))],valid);
+  if(!valid())return false;
+  if(vorAnzeige)await vorAnzeige(valid);
+  if(!valid())return false;
+  ST.p=p; ST.alle=slides; ST.mModus=false; stSicht(); ST.cur=0; ST.sel=[]; ST.undo=[]; ST.redo=[]; ST.q=new Map(); ST.basis=new Map(slides.map(f=>[f.id,f.version]));
+  return true;
 }
 // Jedes Element braucht eine ID, sonst lassen sich Änderungen nicht zusammenführen
 function stIdsSichern(html){ const t=document.createElement('template'); t.innerHTML=html||'<section></section>'; const s=t.content.firstElementChild; if(!s)return '<section></section>';
@@ -589,15 +598,24 @@ function stListe(){
     ${haupt.length?`<div class="st-pks">${haupt.map(karte).join('')}</div>`:!aktiv&&!ST.fehler&&!archiv.length?'<div class="empty">Noch keine Projekte.</div>':''}
     ${archiv.length?`<details class="pf4-sec st-arch"${(aktiv||ST.archivOffen)?' open':''}><summary><span>Archiv und ältere Stände</span><em>${archiv.length}</em></summary><div class="pf4-b"><div class="st-pks">${archiv.map(karte).join('')}</div></div></details>`:''}
   </div>`;
-  const s=P.querySelector('#stSuch'); if(s)s.oninput=()=>{ ST.filter=s.value; const pos=s.selectionStart; stListe(); const n=document.getElementById('stSuch'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
+  const s=P.querySelector('#stSuch'); if(s)s.oninput=event=>{ if(event.isComposing)return; ST.filter=s.value; const pos=s.selectionStart; stListe(); const n=document.getElementById('stSuch'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
   P.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>stOeffnen(b.dataset.stp));
   P.querySelectorAll('[data-stneu]').forEach(b=>b.onclick=()=>stNeuesProjekt(b.dataset.stneu));
-  const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ if(!ar.isConnected)return; if(!aktiv)ST.archivOffen=ar.open; if(ar.open)stVorschauen(ar); });
+  // Treffer sofort zeigen, private Bildabrufe erst nach einer kurzen Schreibpause starten.
+  const preview=box=>{
+    if(!box)return;
+    if(!suche){stVorschauen(box);return}
+    const owner=typeof SVB!=='undefined'&&SVB.user?.id;
+    setTimeout(()=>{
+      if(box.isConnected&&owner&&SVB.user?.id===owner&&!box.closest('details:not([open])'))stVorschauen(box);
+    },220);
+  };
+  const ar=P.querySelector('.st-arch'); if(ar)ar.addEventListener('toggle',()=>{ if(!ar.isConnected)return; if(!aktiv)ST.archivOffen=ar.open; if(ar.open)preview(ar); });
   const im=P.querySelector('#stImp'); if(im)P.querySelector('#stDatei').onclick=()=>im.click(); if(im)im.onchange=()=>stImportDateien([...im.files]);
   const alle=P.querySelector('#stAlle'); if(alle)alle.onclick=()=>{ ST.filter=ST.bfilter=''; stListe(); P.querySelector('#stSuch').focus(); };
   const md=P.querySelector('#stMed'); if(md)md.onclick=()=>stListenPool(md);
   const pe=P.querySelector('#stPers'); if(pe)pe.onclick=()=>stPersonen();
-  stVorschauen(P.querySelector('.st-pks'));
+  preview(P.querySelector('.st-liste > .st-pks'));
 }
 // Nur die Verwaltung aus der Liste erhält Rückwege. Die Bildauswahl im Editor bleibt unabhängig.
 async function stListenPool(start,pfad){
@@ -641,17 +659,46 @@ async function stListenPool(start,pfad){
 // Vorschaubild = erste Folie, klein gerendert
 async function stVorschauen(box){ if(!box)return; const els=[...box.querySelectorAll('[data-stt]')].filter(e=>!e.dataset.ok); if(!els.length)return;
   const ids=els.map(e=>ST.ersteFolie&&ST.ersteFolie.get(e.dataset.stt)).filter(Boolean); if(!ids.length)return;
-  const {data}=await SVB.sb.from('studio_folien').select('id,projekt_id,html,master_id').in('id',ids);
+  const owner=SVB.user?.id,first=ST.ersteFolie;
+  const aktuell=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&box.isConnected&&
+    ST.ansicht==='liste'&&ST.ersteFolie===first&&!box.closest('details:not([open])');
+  if(!aktuell())return;
+  let data;
+  try{
+    const result=await SVB.sb.from('studio_folien').select('id,projekt_id,html,master_id').in('id',ids);
+    if(!aktuell()||result.error)return;
+    data=(result.data||[]).filter(f=>first.get(f.projekt_id)===f.id);
+    const mids=[...new Set(data.map(f=>f.master_id).filter(Boolean))];
+    let masters=[];
+    if(mids.length){
+      const response=await SVB.sb.from('studio_folien').select('id,html').in('id',mids);
+      if(!aktuell()||response.error)return;
+      masters=response.data||[];
+    }
+    await stUrlsLaden([...new Set(data.concat(masters).flatMap(f=>stAssets(f.html)))],aktuell);
+    if(!aktuell())return;
+    ST.masterCache=ST.masterCache||new Map();
+    masters.forEach(m=>ST.masterCache.set(m.id,m));
+  }catch{return}
   const PJ=new Map((ST.projekte||[]).map(p=>[p.id,p]));
-  const mids=[...new Set((data||[]).map(f=>f.master_id).filter(Boolean))]; ST.masterCache=ST.masterCache||new Map();
-  if(mids.length){ const {data:M}=await SVB.sb.from('studio_folien').select('id,html').in('id',mids); (M||[]).forEach(m=>ST.masterCache.set(m.id,m)); }
-  await stUrlsLaden([...new Set((data||[]).concat([...ST.masterCache.values()]).flatMap(f=>stAssets(f.html)))]);
   (data||[]).forEach(f=>{ const el=box.querySelector(`[data-stt="${f.projekt_id}"]`); const p=PJ.get(f.projekt_id); if(!el||!p)return; el.dataset.ok=1;
     stSkalaBox(el,f,el.clientWidth||260,p); }); }
 
-async function stOeffnen(id){ const P=stPanel(); P.innerHTML='<div class="card"><div class="empty">Öffne …</div></div>';
-  try{ await stProjektLaden(id); ST.ansicht='editor'; document.body.classList.add('st-voll'); stEditorRender(); }
-  catch(e){ P.innerHTML=`<div class="card"><div class="empty">Projekt lässt sich nicht öffnen: ${stE(e.message||e)}</div></div>`; } }
+async function stOeffnen(id){
+  const P=stPanel(),owner=SVB.user?.id;
+  const erlaubt=()=>!!owner&&owner===SVB.user?.id&&!window.__svbcOut&&svCurTab()==='studio'&&(ST.rechte?.lesen===true||isAdmin());
+  if(!P||!erlaubt())return;
+  P.innerHTML='<div class="card"><div class="empty" role="status">Öffne …</div></div>';
+  const loader=P.firstElementChild,aktuell=()=>loader.isConnected&&loader.parentNode===P&&erlaubt();
+  try{
+    if(!await stProjektLaden(id,aktuell)||!aktuell())return;
+    ST.ansicht='editor';document.body.classList.add('st-voll');stEditorRender();
+  }catch(e){
+    if(!aktuell())return;
+    P.innerHTML='<div class="card"><p role="alert">Projekt lässt sich gerade nicht öffnen.</p><button class="btn" type="button">Zurück zu Präsentationen</button></div>';
+    P.querySelector('button').onclick=()=>{if(erlaubt())stListe()};
+  }
+}
 
 const ST_CSS_STD=`body{margin:0;font-family:'Barlow',sans-serif;color:#1c1c22}\na{color:#1d2760}a:hover{color:#e8741f}\nsection p,section span,section div{text-wrap:balance}`;
 async function stNeuesProjekt(art){

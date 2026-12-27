@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.862',v:'0.99.862',datum:'2026-12-27',titel:'Präsentationen wechseln',kurz:'Die Suche im Studio lädt weniger Vorschauen.',punkte:[{t:'Beim Wechsel zwischen Projekten bleiben die Folien und Bearbeitungsrechte der gewählten Präsentation sichtbar.'}]},
   {id:'0.99.861',v:'0.99.861',datum:'2026-12-27',titel:'Puls im Training',kurz:'Ein Punkt markiert deinen aktuellen Puls in der Kurve.',punkte:[{t:'Während einer Trainingspause wird die Kurve ausgeblendet.'},{t:'Beim Kontowechsel verschwinden deine Pulswerte und deine persönliche Zone.'}]},
   {id:'0.99.860',v:'0.99.860',datum:'2026-12-27',titel:'Schlafverlauf',kurz:'Tippe im Verlauf auf eine Phase, um sie im Diagramm zu sehen.',punkte:[{t:'Mit „Zurück zum Verlauf“ kommst du direkt zur ausgewählten Stelle.'},{t:'Auch im Querformat siehst du Uhrzeit und Diagramm zusammen.'}]},
   {id:'0.99.859',v:'0.99.859',datum:'2026-12-27',titel:'Läufe abgleichen',kurz:'Nach einem Teilfehler bleiben nur die fehlenden Läufe zur Auswahl.',punkte:[{t:'Offene Prüfungen und Überschneidungen mit Free Run sind im Vergleich sichtbar.'},{t:'Der Uhrenimport erkennt auch Läufe, die inzwischen in einem anderen Fenster übernommen wurden.'}]},
