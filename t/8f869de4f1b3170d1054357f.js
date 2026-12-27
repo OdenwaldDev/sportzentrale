@@ -947,10 +947,19 @@ const P696 = (() => {
     const start=Date.parse(row.beginn),end=Date.parse(row.ende);
     if(row.indoor||!(end>start)||!(row.meter>0))return null;
     const matches=(history||[]).filter(r=>r.quelle==='gps'&&r.status==='verified'&&!r.indoor&&r.meter>0&&r.zeit>0&&
-      Math.abs(Date.parse(r.am)-start)<=60000&&Math.abs(r.zeit*1000-(end-start))<=Math.min(120000,(end-start)*0.1));
+      Math.abs(r.zeit*1000-(end-start))<=Math.min(120000,(end-start)*0.1)&&
+      sameWorkout(row,{beginn:r.am,ende:new Date(Date.parse(r.am)+r.zeit*1000)}));
     if(matches.length!==1)return null;
     const gps=matches[0].meter;
     return {gps,gleich:Math.abs(gps-row.meter)<=row.meter*0.05};
+  }
+  // Zwei Quellen können dieselbe Trainingseinheit mit verschiedenen IDs liefern.
+  function sameWorkout(a,b){
+    const from=Date.parse(a.beginn),to=Date.parse(a.ende);
+    const start=Date.parse(b.beginn),end=typeof b.ende==='string'?Date.parse(b.ende):+b.ende;
+    const overlap=Math.min(to,end)-Math.max(from,start);
+    return overlap>0&&Math.abs(from-start)<=60000&&Math.abs(to-end)<=120000&&
+      overlap>=.9*Math.max(to-from,end-start);
   }
   function uhrQuellen(){
     const os=window.Capacitor?.getPlatform?.();

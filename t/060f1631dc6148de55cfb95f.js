@@ -74,14 +74,6 @@
     return !row.indoor&&stop>start&&local.some(x=>x.c==='free-run'&&
       (x.startMs!==undefined?x.startMs<stop&&x.stopMs>start:pendingGps(row,[x])));
   }
-  // Zwei Quellen können dieselbe Trainingseinheit mit verschiedenen IDs liefern.
-  function sameWorkout(a,b){
-    const from=Date.parse(a.beginn),to=Date.parse(a.ende);
-    const start=Date.parse(b.beginn),end=Date.parse(b.ende);
-    const overlap=Math.min(to,end)-Math.max(from,start);
-    return overlap>0&&Math.abs(from-start)<=60000&&Math.abs(to-end)<=120000&&
-      overlap>=.9*Math.max(to-from,end-start);
-  }
   function otherRecording(row,rows){
     return rows.some(x=>(x.quelle!==row.quelle||x.extern!==row.extern)&&sameWorkout(row,x));
   }
@@ -137,8 +129,10 @@
         if((!row.indoor&&local.freeUnreadable)||freeOverlap(row,local)||pendingGps(row,local))continue;
         if(pendingWatch(row,local))continue;
         const history=d?.id===c?d.meine:snapshot.meine;
-        const match=laufAbgleich(row,history)||laufAbgleich(row,snapshot.meine);
-        const hold=workoutHold(row,history)||workoutHold(row,snapshot.meine);
+        // Eine inzwischen offene Prüfung hat Vorrang vor einem alten GPS-Treffer.
+        const currentHold=workoutHold(row,history);
+        const match=laufAbgleich(row,history)||(!currentHold&&laufAbgleich(row,snapshot.meine));
+        const hold=currentHold||workoutHold(row,snapshot.meine);
         if(hold?.review||match?.gleich===false){review=true;continue;}
         if(match){seen.add(id);continue;}
         if(hold)continue;
@@ -1417,6 +1411,21 @@
       return '<section class="fr-week" aria-label="Free Runs dieser Woche"><div>Diese Woche <strong>'+fmt(total/1000,2)+' km</strong></div><ol>'+
         days.map((m,i)=>'<li><span>'+(m?fmt(m/1000,2):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
     }
+    function freeMonths(entries,at){
+      const today=new Date(at),y=today.getFullYear(),m=today.getMonth();
+      const days=Math.min(today.getDate()-1,new Date(y,m,0).getDate());
+      if(!days)return '';
+      const rows=[m,m-1].map(month=>{
+        const start=new Date(y,month,1),end=new Date(y,month,1+days);
+        const runs=entries.filter(x=>Number.isFinite(x.at)&&x.at>=+start&&x.at<+end&&Number.isFinite(x.m)&&x.m>0);
+        return {name:start.toLocaleDateString('de-DE',{month:'long'}),count:runs.length,total:runs.reduce((sum,x)=>sum+x.m,0)};
+      });
+      // Keine Nullwerte erfinden, wenn lokale Aufzeichnungen fehlen oder abgeschnitten sind.
+      if(rows.some(r=>!r.count)||entries.length>=100&&Math.min(...entries.map(x=>x.at))>+new Date(y,m-1,1))return '';
+      const max=Math.max(...rows.map(r=>r.total));
+      return '<details class="fr-months"><summary>Monatsvergleich</summary><small>'+(days===1?'Jeweils am 1.':'Jeweils 1. bis '+days+'.')+' · Auf diesem Gerät</small>'+
+        rows.map(r=>'<div><span>'+r.name+' · '+r.count+(r.count===1?' Lauf':' Läufe')+'</span><strong>'+fmt(r.total/1000,2)+' km</strong></div><i aria-hidden="true" style="width:'+100*r.total/max+'%"></i>').join('')+'</details>';
+    }
     function goalProgress(){
       if(!goal)return '';
       const {total}=freeWeek(history,Date.now());
@@ -1451,7 +1460,7 @@
         action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
         (!junior?'<div data-heart></div>'+action('health','Health öffnen'):'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
-        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
