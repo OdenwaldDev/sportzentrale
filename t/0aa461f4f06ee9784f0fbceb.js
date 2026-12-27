@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.865',v:'0.99.865',datum:'2026-12-27',titel:'Fit-Inn um 18 Uhr',kurz:'Für die Einweisung gibt es einen festen Start.',punkte:[{t:'Einweisung ab 18 Uhr und Athletikkurs ab 19 Uhr kannst du getrennt beantworten.'}]},
   {id:'0.99.864',v:'0.99.864',datum:'2026-12-27',titel:'Fit-Inn-Termine',kurz:'Deine Terminwahl passt zu deiner Einweisung.',punkte:[{t:'Wer schon eingewiesen ist, bekommt nur noch die Kursfrage. Solange die Uhrzeit einer Einweisung offen ist, kannst du dein Interesse angeben.'}]},
   {id:'0.99.863',v:'0.99.863',datum:'2026-12-27',titel:'Packs und Laufkarte',kurz:'Deine offenen Packs stehen jetzt vorn.',punkte:[{t:'In der Sammlung kannst du durch die Packs wischen. Im Menü findest du klare Symbole, im Spielerprofil bleiben deine Patches.'},{t:'Die Ersatzkarte zeigt deine letzte Position auch bei GPS-Lücken. Bei einem leeren Lauf bleibt Schließen an seinem Platz.'}]},
   {id:'0.99.862',v:'0.99.862',datum:'2026-12-27',titel:'Präsentationen wechseln',kurz:'Die Suche im Studio lädt weniger Vorschauen.',punkte:[{t:'Beim Wechsel zwischen Projekten bleiben die Folien und Bearbeitungsrechte der gewählten Präsentation sichtbar.'}]},

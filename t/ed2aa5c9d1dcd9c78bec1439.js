@@ -1089,6 +1089,7 @@ const fiZeitAnzeige=e=>e.interesse?new Date(e.beginn).toLocaleDateString('de-DE'
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
+  if(art==='einweisung'&&e.einzelzeit&&e.dabei===false)return 'Diesmal nicht dabei.';
   if(art==='einweisung'&&e.interesse)return e.dabei===true?'Interesse vorgemerkt.':e.dabei===false?'Diesmal nicht dabei.':'Antwort offen';
   if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
@@ -1141,10 +1142,10 @@ function fiUmfrage(d,kopf){
       if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiZeitAnzeige(e))+' · '+fiE(fiAntwortText(e,art))+'</p></details>';
       const zu='';
       if(art==='einweisung'){
-        if(e.interesse){
+        if(e.interesse||e.einzelzeit){
           const tag=new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'});
-          return '<fieldset class="fi-termin"><legend>'+name+'</legend><span>'+fiE(tag)+' · Uhrzeit folgt</span><small>Hast du Interesse?</small><div class="btnrow">'+
-            [true,false].map(ja=>'<button type="button" class="btn '+(e.dabei===ja?'fi-an':'ghost')+'" data-fi-slot="'+(ja?'interesse':'nein')+'" aria-pressed="'+(e.dabei===ja)+'">'+(ja?'Ja, gerne':'Diesmal nicht')+'</button>').join('')+'</div></fieldset>';
+          return '<fieldset class="fi-termin"><legend>'+name+'</legend><span>'+fiE(tag)+(e.einzelzeit?' · ab 18 Uhr</span><small>Bist du dabei?</small>':' · Uhrzeit folgt</span><small>Hast du Interesse?</small>')+'<div class="btnrow">'+
+            [true,false].map(ja=>'<button type="button" class="btn '+(e.dabei===ja?'fi-an':'ghost')+'" data-fi-slot="'+(ja?(e.einzelzeit?'18':'interesse'):'nein')+'" aria-pressed="'+(e.dabei===ja)+'">'+(ja?'Ja, gerne':'Diesmal nicht')+'</button>').join('')+'</div></fieldset>';
         }
         const knoepfe=Object.entries(FI_SLOT).map(([k,txt])=>{const an=e.slot===k;
           return '<button type="button" class="btn '+(an?'':'ghost')+'" data-fi-slot="'+k+'" aria-pressed="'+an+'"'+zu+'>'+fiE(txt)+'</button>';}).join('');

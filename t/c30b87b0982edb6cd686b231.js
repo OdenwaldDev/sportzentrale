@@ -143,7 +143,7 @@ async function fiListe(){
     const abgesagt=e.status==='abgesagt';
     const stand=abgesagt?'Termin abgesagt':e.interesse?platz.length+' interessiert':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
     const namen=art==='athletik'&&e.liste.every(x=>x.antrag)?fiKursliste(e,L):e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?fiSlotText(x.slot):!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
-    const proSlot=art==='einweisung'&&!e.interesse?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
+    const proSlot=art==='einweisung'&&!e.interesse&&!e.einzelzeit?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
     const berlin=d=>new Date(d).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'});
     const frage=art==='athletik'&&SVU.role==='admin'&&!abgesagt&&new Date(e.beginn)>new Date()&&berlin(e.beginn)===berlin(Date.now())&&platz.length<e.plaetze?
       '<section class="fi-nachfrage"><h4>Offene Antworten</h4><small>Einmal nachfragen, wenn die erste Einladung noch offen ist. Push nur bei aktivierten Mitteilungen.</small><p role="status"></p><button class="btn" type="button">Erinnerung prüfen</button> <button data-abbruch type="button" class="btn ghost" hidden>Abbrechen</button></section>':'';

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.864', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.865', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20301,6 +20301,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.865',v:'0.99.865',datum:'2026-12-27',titel:'Fit-Inn um 18 Uhr',kurz:'Für die Einweisung gibt es einen festen Start.',punkte:[{t:'Einweisung ab 18 Uhr und Athletikkurs ab 19 Uhr kannst du getrennt beantworten.'}]},
   {id:'0.99.864',v:'0.99.864',datum:'2026-12-27',titel:'Fit-Inn-Termine',kurz:'Deine Terminwahl passt zu deiner Einweisung.',punkte:[{t:'Wer schon eingewiesen ist, bekommt nur noch die Kursfrage. Solange die Uhrzeit einer Einweisung offen ist, kannst du dein Interesse angeben.'}]},
   {id:'0.99.863',v:'0.99.863',datum:'2026-12-27',titel:'Packs und Laufkarte',kurz:'Deine offenen Packs stehen jetzt vorn.',punkte:[{t:'In der Sammlung kannst du durch die Packs wischen. Im Menü findest du klare Symbole, im Spielerprofil bleiben deine Patches.'},{t:'Die Ersatzkarte zeigt deine letzte Position auch bei GPS-Lücken. Bei einem leeren Lauf bleibt Schließen an seinem Platz.'}]},
   {id:'0.99.862',v:'0.99.862',datum:'2026-12-27',titel:'Präsentationen wechseln',kurz:'Die Suche im Studio lädt weniger Vorschauen.',punkte:[{t:'Beim Wechsel zwischen Projekten bleiben die Folien und Bearbeitungsrechte der gewählten Präsentation sichtbar.'}]},
@@ -60434,6 +60435,7 @@ const fiZeitAnzeige=e=>e.interesse?new Date(e.beginn).toLocaleDateString('de-DE'
 function fiAntwortText(e,art){
   if(!e)return 'Antwort offen';
   if(e.status==='abgesagt')return 'Termin abgesagt';
+  if(art==='einweisung'&&e.einzelzeit&&e.dabei===false)return 'Diesmal nicht dabei.';
   if(art==='einweisung'&&e.interesse)return e.dabei===true?'Interesse vorgemerkt.':e.dabei===false?'Diesmal nicht dabei.':'Antwort offen';
   if(art==='einweisung'&&e.slot&&e.slot!=='selbst'&&e.stand!=='warteliste')return 'Du kommst '+FI_SLOT[e.slot]+'.';
   if(art==='einweisung'&&e.slot==='selbst')return 'Du machst selbst einen Termin aus.';
@@ -60486,10 +60488,10 @@ function fiUmfrage(d,kopf){
       if(!e.offen)return '<details class="fi-vergangen"><summary>'+fiE(name)+' · '+(e.status==='abgesagt'?'abgesagt':'geschlossen')+'</summary><p>'+fiE(fiZeitAnzeige(e))+' · '+fiE(fiAntwortText(e,art))+'</p></details>';
       const zu='';
       if(art==='einweisung'){
-        if(e.interesse){
+        if(e.interesse||e.einzelzeit){
           const tag=new Date(e.beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long',day:'numeric',month:'long'});
-          return '<fieldset class="fi-termin"><legend>'+name+'</legend><span>'+fiE(tag)+' · Uhrzeit folgt</span><small>Hast du Interesse?</small><div class="btnrow">'+
-            [true,false].map(ja=>'<button type="button" class="btn '+(e.dabei===ja?'fi-an':'ghost')+'" data-fi-slot="'+(ja?'interesse':'nein')+'" aria-pressed="'+(e.dabei===ja)+'">'+(ja?'Ja, gerne':'Diesmal nicht')+'</button>').join('')+'</div></fieldset>';
+          return '<fieldset class="fi-termin"><legend>'+name+'</legend><span>'+fiE(tag)+(e.einzelzeit?' · ab 18 Uhr</span><small>Bist du dabei?</small>':' · Uhrzeit folgt</span><small>Hast du Interesse?</small>')+'<div class="btnrow">'+
+            [true,false].map(ja=>'<button type="button" class="btn '+(e.dabei===ja?'fi-an':'ghost')+'" data-fi-slot="'+(ja?(e.einzelzeit?'18':'interesse'):'nein')+'" aria-pressed="'+(e.dabei===ja)+'">'+(ja?'Ja, gerne':'Diesmal nicht')+'</button>').join('')+'</div></fieldset>';
         }
         const knoepfe=Object.entries(FI_SLOT).map(([k,txt])=>{const an=e.slot===k;
           return '<button type="button" class="btn '+(an?'':'ghost')+'" data-fi-slot="'+k+'" aria-pressed="'+an+'"'+zu+'>'+fiE(txt)+'</button>';}).join('');
@@ -61020,7 +61022,7 @@ async function fiListe(){
     const abgesagt=e.status==='abgesagt';
     const stand=abgesagt?'Termin abgesagt':e.interesse?platz.length+' interessiert':platz.length+' von '+e.plaetze+' Plätzen zugesagt';
     const namen=art==='athletik'&&e.liste.every(x=>x.antrag)?fiKursliste(e,L):e.liste.map(x=>'<p>'+fiE(x.name)+' · '+(art==='einweisung'&&x.slot?fiSlotText(x.slot):!x.dabei?(art==='einweisung'?'Einzeltermin gewählt':'Teilnahme abgesagt'):x.rang>e.plaetze?'Warteliste '+(x.rang-e.plaetze):x.verstanden===false?'Zugesagt, Uhrzeit nicht bestätigt':'Verbindlich zugesagt')+(x.freigabe===false?' · Gegenzeichnung offen':'')+'</p>').join('');
-    const proSlot=art==='einweisung'&&!e.interesse?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
+    const proSlot=art==='einweisung'&&!e.interesse&&!e.einzelzeit?'<p class="note small">'+['18','19','20'].map(k=>FI_SLOT[k]+': '+e.liste.filter(x=>x.slot===k).length).join(' · ')+' · selbst: '+e.liste.filter(x=>x.slot==='selbst').length+'</p>':'';
     const berlin=d=>new Date(d).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'});
     const frage=art==='athletik'&&SVU.role==='admin'&&!abgesagt&&new Date(e.beginn)>new Date()&&berlin(e.beginn)===berlin(Date.now())&&platz.length<e.plaetze?
       '<section class="fi-nachfrage"><h4>Offene Antworten</h4><small>Einmal nachfragen, wenn die erste Einladung noch offen ist. Push nur bei aktivierten Mitteilungen.</small><p role="status"></p><button class="btn" type="button">Erinnerung prüfen</button> <button data-abbruch type="button" class="btn ghost" hidden>Abbrechen</button></section>':'';
