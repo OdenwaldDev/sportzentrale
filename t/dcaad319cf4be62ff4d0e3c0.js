@@ -1286,14 +1286,28 @@ const P696Club = (() => {
     const line=(shape,ink,size)=>'<path d="'+shape+'" stroke="'+ink+'" stroke-width="'+size+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
     const route=points.map(pathData).join(''),done=completed.map(pathData).join('');
     const marker=(p,r,fill,border,bw)=>'<circle cx="'+fixed(p[0])+'" cy="'+fixed(p[1])+'" r="'+r+'" fill="'+fill+'" stroke="'+border+'" stroke-width="'+bw+'"/>';
+    // Richtung der letzten gemessenen Bewegung, nie über eine GPS-Lücke hinweg.
+    let position=marker(last,5.2,color.track,'#fff',2.2);
+    if(live&&progress===1){
+      const tail=cart.at(-1);
+      let arrow='';
+      for(let i=tail.length-2;i>=0;i--){
+        const dx=end[0]-tail[i][0],dy=end[1]-tail[i][1];
+        const distance=Math.hypot(dx,dy);
+        if(distance<8)continue;
+        if(distance<=45)arrow='<path data-course="true" transform="rotate('+fixed(Math.atan2(dy,dx)*180/Math.PI+90)+')" d="M0 -21L7 -10Q0 -13 -7 -10Z" fill="#fff" stroke="#092536" stroke-width="1"/>';
+        break;
+      }
+      position='<g data-location="true" transform="translate('+fixed(last[0])+' '+fixed(last[1])+')"><circle r="16" fill="#369eff" fill-opacity=".2" stroke="#72bdff" stroke-opacity=".5"/>'+arrow+marker([0,0],7,'#197be0','#fff',2.5)+'</g>';
+    }
     const ticks=[5,10,20,50,100,200,500,1000,2000,5000,10000,50000,100000];
     // Longitude is locally compressed to Mörlenbach's latitude; correct scale on distant GPS traces.
     const midLat=clamp(origin[0]-centerY/baseY,-89.94,89.94)*Math.PI/180;
     const metersPerPx=baseY*Math.cos(midLat)/(xMeters*scale);
     const metric=ticks.filter(m=>m/metersPerPx<=58).pop()||1;
     const bar=Math.min(width/3,metric/metersPerPx), unit=metric<1000?metric+' m':metric/1000+' km';
-    const barY=height-8;
-    const legend='<g fill="'+color.ink+'" stroke="'+color.halo+'" stroke-width="3" paint-order="stroke" font-size="9" font-weight="650"><text x="8" y="'+(barY-5)+'">'+unit+'</text><path d="M8 '+(barY-3)+'v3h'+fixed(bar)+'v-3" stroke="'+color.ink+'" fill="none" stroke-width="1.5"/><text x="'+(width-13)+'" y="16" text-anchor="middle">N</text><path fill="'+color.ink+'" stroke="none" d="M'+(width-13)+' 19l-3 8 3-2 3 2z"/></g>';
+    const barY=height-8,northX=width-(options.controls?68:13);
+    const legend='<g fill="'+color.ink+'" stroke="'+color.halo+'" stroke-width="3" paint-order="stroke" font-size="9" font-weight="650"><text x="8" y="'+(barY-5)+'">'+unit+'</text><path d="M8 '+(barY-3)+'v3h'+fixed(bar)+'v-3" stroke="'+color.ink+'" fill="none" stroke-width="1.5"/><text x="'+northX+'" y="16" text-anchor="middle">N</text><path fill="'+color.ink+'" stroke="none" d="M'+northX+' 19l-3 8 3-2 3 2z"/></g>';
     const attribution=[];
     if(onSheet){
       attribution.push('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>');
@@ -1306,11 +1320,11 @@ const P696Club = (() => {
     }
     const bg=color.base;
     return '<figure class="run-map" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
-      ghosts+line(route,color.trackHalo,5.7)+(progress<1?line(route,color.ahead,2.4):'')+line(done,color.track,3.8)+marker(initial,4,color.trackHalo,color.track,2.5)+marker(last,5.2,color.track,'#fff',2.2)+'<g font-family="system-ui,sans-serif">'+legend+'</g></svg><figcaption class="p696-map-credit">'+attribution.join('')+'</figcaption></figure>';
+      ghosts+line(route,color.trackHalo,5.7)+(progress<1?line(route,color.ahead,2.4):'')+line(done,color.track,3.8)+marker(initial,4,color.trackHalo,color.track,2.5)+position+'<g font-family="system-ui,sans-serif">'+legend+'</g></svg><figcaption class="p696-map-credit">'+attribution.join('')+'</figcaption></figure>';
   }
   // The same controls work with regional tiles and the local SVG. No GPS permission is requested here.
   function controls(host,action,live){
-    const labels={out:'Herauszoomen',in:'Hineinzoomen',all:'Gesamte Strecke',here:live?'Meinem Standort folgen':'Zum Zielpunkt'};
+    const labels={out:'Herauszoomen',in:'Hineinzoomen',all:'Gesamte Strecke',here:live?'Zentrieren':'Zum Zielpunkt'};
     const icon={out:'M5 12h14',in:'M5 12h14M12 5v14',all:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 15l4-6 4 5',
       here:'M12 2v3M12 19v3M2 12h3M19 12h3M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0'};
     const bar=document.createElement('div');
@@ -1337,7 +1351,7 @@ const P696Club = (() => {
     let state=host.__rcSheet;
     if(!state||!host.contains(state.surface)||state.options.live!==options.live){
       const surface=document.createElement('div');surface.className='rc-map-sheet';host.replaceChildren(surface);
-      state=host.__rcSheet={surface,options,zoom:0,follow:false};
+      state=host.__rcSheet={surface,options,zoom:0,follow:!!options.live};
       state.draw=()=>{
         surface.innerHTML=render([], {...state.options,controls:true,follow:state.follow,zoom:state.zoom});
         state.mark(state.follow?'here':state.zoom===0?'all':'',state.zoom,-3,4);
@@ -1410,6 +1424,12 @@ const P696Laufkarte = (() => {
       host.innerHTML = '<div class="p696sp-karte-flaeche" role="img" aria-label="Karte mit deinem Standort und deiner Strecke"></div>' +
         '<a class="p696sp-karte-osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
       const s = JSON.parse(stil.replace('{GLYPHS}', basis() + 'project696/karte/schrift/{fontstack}/{range}.pbf').replace('{QUELLE}', 'pmtiles://' + url(r.pfad)));
+      for(const layer of s.layers){
+        if(layer.id==='roads_labels_minor'||layer.id==='roads_labels_major'){
+          layer.paint['text-color']=layer.id==='roads_labels_minor'?'#d9e7df':'#f6fbf7';
+          layer.paint['text-halo-width']=1.5;
+        }
+      }
       s.layers.push(
         { id: 'lauf-spur-rand', type: 'line', source: 'lauf-spur', paint: { 'line-color': '#1b2221', 'line-width': 9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
         { id: 'lauf-spur', type: 'line', source: 'lauf-spur', paint: { 'line-color': '#FF8731', 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
@@ -1464,6 +1484,29 @@ const P696Laufkarte = (() => {
     if(host.__laufkarte!==k||ticket!==host.__rcMapTicket||!host.isConnected)return true;
     k.map.getSource('lauf-spur')?.setData(geo(o.segmente));
     k.map.getSource('lauf-punkt')?.setData(punktGeo(o.punkt));
+    // Nur der letzte zusammenhängende GPS-Abschnitt liefert eine Bewegungsrichtung.
+    const tail=o.segmente?.at(-1),tip=tail?.at(-1);
+    let angle=null;
+    if(!o.ganz&&tip&&o.punkt&&tip[0]===o.punkt[0]&&tip[1]===o.punkt[1]){
+      for(let i=tail.length-2;i>=0;i--){
+        const east=(tip[1]-tail[i][1])*111195*Math.cos(tip[0]*Math.PI/180);
+        const north=(tip[0]-tail[i][0])*111195,d=Math.hypot(east,north);
+        if(d<8)continue;
+        if(d<=45)angle=Math.atan2(east,north)*180/Math.PI;
+        break;
+      }
+    }
+    if(angle===null){k.course?.remove();k.course=null}
+    else if(maplibregl.Marker){
+      if(!k.course){
+        const el=document.createElement('div');
+        el.className='rc-course';el.setAttribute('aria-hidden','true');
+        el.style.cssText='width:48px;height:48px;pointer-events:none';
+        el.innerHTML='<svg viewBox="0 0 48 48" width="48" height="48"><path d="M24 1L32 12Q24 9 16 12Z" fill="white" stroke="#092536" stroke-width="1.5"/></svg>';
+        k.course=new maplibregl.Marker({element:el,rotationAlignment:'map'}).setLngLat([tip[1],tip[0]]).addTo(k.map);
+      }
+      k.course.setLngLat([tip[1],tip[0]]).setRotation(angle);
+    }
     k.ref=ref;k.points=alle;
     if(k.done!==!!o.ganz){
       k.mode=o.ganz?'all':'here';k.mount(!!o.ganz);

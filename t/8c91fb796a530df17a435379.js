@@ -1201,6 +1201,12 @@
     };
     let history=[],fullHistory=false,timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
     try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
+    const goalKey='sv696/week-goal/v1/'+uid;
+    let goal=0;
+    try{
+      const stored=Number(localStorage.getItem(goalKey));
+      if(Number.isSafeInteger(stored)&&stored>0)goal=stored;
+    }catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
     modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><p class="fr-notice" role="status" aria-atomic="true"></p><div data-free></div></div>';
     document.body.append(modal);modal.showModal();
@@ -1288,7 +1294,7 @@
     modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
-    let finishCard=null,feedAccess=null;
+    let finishCard=null,feedAccess=null,finishedRun=null;
     const nav=document.createElement('nav'),feed=document.createElement('section');
     nav.className='fr-switch';nav.setAttribute('aria-label','Free Run');
     nav.innerHTML='<button type="button" data-fr-page="start" aria-current="page">Start</button><button type="button" data-fr-page="feed">Teamfeed</button>';
@@ -1390,27 +1396,71 @@
     }
     const effort=['Locker','Passend','Anstrengend'],mood=['Stark','Ausgeglichen','Erschöpft'];
     const choice=(name,title,options)=>'<fieldset><legend>'+title+'</legend>'+options.map((x,i)=>'<label><input type="radio" name="'+name+'" value="'+i+'">'+x+'</label>').join('')+'</fieldset>';
+    // Kalendertage vor Ort, auch in Wochen mit Zeitumstellung.
+    function freeWeek(entries,at){
+      const start=new Date(at);
+      start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7);
+      const end=new Date(start);end.setDate(end.getDate()+7);
+      const days=Array(7).fill(0);
+      let count=0,total=0;
+      for(const x of entries){
+        if(!Number.isFinite(x.at)||x.at<+start||x.at>=+end||!Number.isFinite(x.m)||x.m<=0)continue;
+        days[(new Date(x.at).getDay()+6)%7]+=x.m;
+        total+=x.m;count++;
+      }
+      return {days,count,total};
+    }
+    function freeWeekChart(){
+      const {days,total,count}=freeWeek(history,Date.now());
+      if(count<2)return '';
+      const peak=Math.max(...days);
+      return '<section class="fr-week" aria-label="Free Runs dieser Woche"><div>Diese Woche <strong>'+fmt(total/1000,2)+' km</strong></div><ol>'+
+        days.map((m,i)=>'<li><span>'+(m?fmt(m/1000,2):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
+    }
+    function goalProgress(){
+      if(!goal)return '';
+      const {total}=freeWeek(history,Date.now());
+      const label=total>=goal?'Wochenziel erreicht':'Wochenziel';
+      return '<div class="fr-goal"><div><strong>'+label+'</strong><span>'+fmt(total/1000,2)+' von '+fmt(goal/1000,2)+' km</span></div><progress aria-label="Wochenziel in Metern" max="'+goal+'" value="'+Math.min(goal,total)+'"></progress></div>';
+    }
     function show(){
       phase='ready';nav.hidden=!feedAccess;
+      const hero=modal.querySelector('.fr-hero');
+      const saved=finishedRun&&history.includes(finishedRun);
+      hero.classList.toggle('fr-arrived',!!saved);
+      hero.querySelector('h2').textContent=saved?'Im Ziel':'Free Run';
+      let caption='Außerhalb der Challenge';
+      if(saved){
+        const week=freeWeek(history,finishedRun.at);
+        caption='Deine Woche · '+week.count+(week.count===1?' Lauf':' Läufe')+' · '+fmt(week.total/1000,2)+' km';
+      }
+      hero.querySelector('span').textContent=caption;
       const records=[1000,5000,10000].map(m=>{
         const time=best696(history,m,personal);
         return time?'<div><b>'+clock(time)+'</b>'+m/1000+' km</div>':'';
       }).join('');
       const recent=history.slice(0,fullHistory?100:3),max=Math.max(1,...history.map(x=>x.m));
       const settingsOpen=area.querySelector('.fr-settings')?.open;
+      const editor=settingsOpen&&area.querySelector('.fr-goal-edit[open]');
+      const editing=editor&&editor.contains(document.activeElement)?document.activeElement:null;
+      const goalEditor='<details class="fr-goal-edit"><summary>Wochenziel</summary><label>Kilometer pro Woche<input data-goal-km inputmode="decimal" maxlength="7" placeholder="z. B. 7,5"></label>'+action('goalSave','Ziel speichern',true)+(goal?action('goalOff','Ziel entfernen'):'')+'<p>Privat auf diesem Gerät. Nur Free Runs zählen.</p></details>';
       const sync=junior?'':(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern'));
       const tip=junior?'Stoppuhr starten, danach Strecke eintragen. Kein GPS.':'Als Backup mit Uhr oder Lauf-App aufzeichnen.';
       area.innerHTML='<details class="fr-settings"'+(settingsOpen?' open':'')+'><summary aria-label="Laufoptionen">☰</summary><section><h3>Laufdaten</h3><p>Die letzten 100 Läufe bleiben auf diesem Gerät.</p>'+
-        (history.length>3?action('historyView',fullHistory?'Nur die letzten 3 Läufe':'Alle '+history.length+' Läufe ansehen'):'')+sync+(recent.length?action('clear','Verlauf löschen'):'')+'</section></details>'+
-        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(finishCard?'':'<p class="fr-tip">'+tip+'</p>')+
+        goalEditor+(history.length>3?action('historyView',fullHistory?'Nur die letzten 3 Läufe':'Alle '+history.length+' Läufe ansehen'):'')+sync+(recent.length?action('clear','Verlauf löschen'):'')+'</section></details>'+
+        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
         (!junior?'<div data-heart></div>'+action('health','Health öffnen'):'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
-        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+(recent.length<history.length?' · Letzte 3':'')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
       }
+      if(editor){
+        area.querySelector('.fr-goal-edit').replaceWith(editor);
+        editing?.focus({preventScroll:true});
+      }else area.querySelector('[data-goal-km]').value=goal?String(goal/1000).replace('.',','):'';
       finishPanel();attachPulse();
     }
     function tick(){
@@ -1493,6 +1543,22 @@
       waiting=true;btn.disabled=true;say('');
       try{
         if(cmd==='close'){if(junior&&started&&!await ask('Stoppuhr und Lauf verwerfen?'))return;modal.close();return}
+        if((cmd==='goalSave'||cmd==='goalOff')&&phase==='ready'){
+          const field=area.querySelector('[data-goal-km]');
+          const raw=field.value.trim().replace(',','.');
+          const meters=cmd==='goalOff'?0:Math.round(Number(raw)*1000);
+          if(cmd==='goalSave'&&(!/^\d{1,4}(?:\.\d{1,2})?$/.test(raw)||meters<=0)){
+            field.setCustomValidity('Bitte Kilometer größer als null mit maximal zwei Nachkommastellen eintragen.');
+            field.oninput=()=>field.setCustomValidity('');
+            field.reportValidity();return;
+          }
+          if(meters)localStorage.setItem(goalKey,String(meters));else localStorage.removeItem(goalKey);
+          goal=meters;field.value=meters?String(meters/1000).replace('.',','):'';
+          area.querySelector('.fr-settings').open=false;
+          show();area.querySelector('.fr-settings>summary').focus({preventScroll:true});
+          if(!goal)say('Wochenziel entfernt.');
+          return;
+        }
         if(cmd==='historyView'&&phase==='ready'){
           fullHistory=!fullHistory;
           area.querySelector('.fr-settings').open=false;
@@ -1573,6 +1639,7 @@
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
+          finishedRun=null;
           if(junior)started=Date.now();
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
         }
@@ -1594,7 +1661,7 @@
             item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
           const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
-          localStorage.setItem(key,JSON.stringify(next));history=next;
+          localStorage.setItem(key,JSON.stringify(next));history=next;finishedRun=item;
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice()};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){
