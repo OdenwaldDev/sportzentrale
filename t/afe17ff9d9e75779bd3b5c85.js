@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.881',v:'0.99.881',datum:'2026-12-27',titel:'Dein Team anfeuern',kurz:'Tippe für den Daumen oder halte ihn für weitere Reaktionen gedrückt.',punkte:[{t:'Offene Packs stehen in der Sammlung vorne. Für Kilometerboxen gelten einheitliche Regeln.'},{t:'Health zeigt dir, wie viele Tage in den Vergleich einfließen.'}]},
   {id:'0.99.880',v:'0.99.880',datum:'2026-12-27',titel:'Wieder online',kurz:'Dein Lauf verschwindet nach der Übertragung aus der Warteliste.',punkte:[{t:'Offene Eingaben bleiben erhalten. Nach dem Schließen lädt das Ergebnis.'}]},
   {id:'0.99.879',v:'0.99.879',datum:'2026-12-27',titel:'Sicher im Ziel',kurz:'Du siehst, ob dein Lauf schon übertragen wurde.',punkte:[{t:'Während der Übertragung bleibt der Speicherknopf gesperrt.'}]},
   {id:'0.99.878',v:'0.99.878',datum:'2026-12-27',titel:'Im Ziel',kurz:'Distanz, Zeit und Tempo auf deiner Free-Run-Zielkarte.',punkte:[{t:'Bei einer Teilmessung zeigt der Pulswert nur den Durchschnitt der gemessenen Abschnitte.'}]},

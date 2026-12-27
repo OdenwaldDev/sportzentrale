@@ -587,9 +587,10 @@ const P696Spiel = (() => {
     return l&&s?'Diese Woche noch '+packZahl(l,'lauf')+' und '+packZahl(s,'sport'):l?'Diese Woche noch '+packZahl(l,'lauf')+', keine Sport-Packs mehr':s?'Diese Woche noch '+packZahl(s,'sport')+', keine Lauf-Packs mehr':'Diese Woche hast du alle Packs für Einheiten';
   }
   // „Tempo-Plätze diese Woche: 1 von 2 frei · Dauer-Plätze: 2 von 2 frei“, auf dem Start und vor dem Aufzeichnen. Ohne Lauf-Pack zählt kein Platz mehr, dann leer.
-  function plaetzeHtml(sp){
+  function plaetzeHtml(sp,compact=false){
     const pl=sp?.plaetze,g=sp?.grenzen?.lauf;if(pl?.tempo_max==null||pl.dauer_max==null||g&&g.woche>=g.max)return '';
     const x=(a,max)=>'<b>'+Math.max(0,max-(a||0))+' von '+max+' frei</b>';
+    if(compact)return '<p class="p696sp-plaetze rc-week-slots" data-plaetze role="group" aria-label="Freie Plätze diese Woche"><span>Tempo '+x(pl.tempo,pl.tempo_max)+'</span><span>Dauer '+x(pl.dauer,pl.dauer_max)+'</span></p>';
     return '<p class="p696sp-plaetze" data-plaetze><span>Tempo-Plätze diese\u00a0Woche: '+x(pl.tempo,pl.tempo_max)+'</span><span>Dauer-Plätze: '+x(pl.dauer,pl.dauer_max)+'</span></p>';
   }
   // 33 Nach dem Eintragen: Pack öffnen oder „Zählt. Heute aber kein Pack mehr.“
@@ -638,7 +639,7 @@ const P696Spiel = (() => {
     const title=treasure?'DER SCHATZ':bonus?'SONDERKARTE':'SPIELERKARTE';
     if(player&&!treasure&&!bonus)sub.dataset.rcplayer='1';
     const detail=treasure?'GOLD':bonus?'696  /  RUN CLUB':'STUFE '+(Number(player.stufe)||1);
-    const art=treasure?MUENZE:bonus?itemPatch(r.sonderkarte):kartenBild(player);
+    const art=treasure?MUENZE:bonus?heimdruck(r.sonderkarte):kartenBild(player);
     const layer=document.createElement('button');
     layer.dataset.face=treasure?'coin':bonus?r.sonderkarte:'';layer.type='button';layer.className='rc696-final';layer.setAttribute('aria-label','Alle Gewinne anzeigen');
     layer.style.setProperty('--tone',treasure?'#ffcd72':rank===3?'#ddb3ff':rank===2?'#a6d9fc':'#b8e4d7');

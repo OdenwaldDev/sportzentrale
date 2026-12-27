@@ -7,9 +7,9 @@
       if(r.gold>0||!leute.length)k.push(goldKarte(r.gold,r.schatz_gold>0?'AUS DEM PACK':''));
       if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+kartenBild(c)+'</div><b>'+esc(c.name)+'</b>'+
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
-      if(r.sonderkarte){const [n,t]=SONDER[r.sonderkarte]||[r.sonderkarte,''];k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+itemPatch(r.sonderkarte)+'<span class="p696sp-klein">'+(ANGRIFF.has(r.sonderkarte)?'ANGRIFF':r.sonderkarte==='schienbeinschoner'?'SCHUTZ':'BONUS')+'</span><b>'+esc(n)+'</b><span>'+esc(t)+'</span></div>');}
+      if(r.sonderkarte)k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+heimdruck(r.sonderkarte)+'</div>');
       leute.forEach(x=>k.push(karteHtml(x,{nurAnsicht:true,status:'Neu'})));
-      const kopfText=start?['Dein erstes Squad',leute.length?'Trägt einer von ihnen eine Einheit ein, bekommst du Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
+      const kopfText=start?['Dein erstes Squad',leute.length?'Dein Squad trainiert, du bekommst Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
         r.schatz_gold>0?['Du hast ihn gefunden',(r.platz_vorher&&r.platz_jetzt&&r.platz_jetzt<r.platz_vorher?'Von Platz '+esc(r.platz_vorher)+' auf Platz '+esc(r.platz_jetzt)+'. ':'')+'Alle sehen den Schatz im Verlauf.']:
         ['Das ist drin','aus dem '+esc(pk.quelle==='geschenk'&&!istWeihnacht(pk)?STUFE[pk.stufe]+'-Pack zum Jahreswechsel':packName(pk))];
       const hinweis=probe?'Privater Test · ohne Wertung':start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
@@ -18,11 +18,16 @@
         states.get(d)?.spiel?.vorbei?'Die Runde ist vorbei. Sonderkarten lassen sich nicht mehr spielen.':'Sonderkarten spielst du unter „Karten“ aus.';
       zeig('<div class="p696sp-packkopf"><h2>'+kopfText[0]+'</h2><p>'+kopfText[1]+'</p></div>'+
         '<div class="p696sp-inhalt'+(k.length===1?' eine':k.length%2?' oben':'')+'" data-inhalt="'+k.length+'">'+k.map((x,i)=>x.replace('class="','style="--i:'+i+'" class="')).join('')+'</div>'+
-        (hinweis?'<p class="p696sp-hinweis p696sp-mitte">'+hinweis+'</p>':'')+(start&&!(r.gold_jetzt>0)?'':standTxt())+(extra||'')+
+        (SONDER[r.sonderkarte]?'<p data-effekt-hinweis class="p696sp-hinweis p696sp-mitte">'+esc(SONDER[r.sonderkarte][1])+'</p>':'')+
+        (hinweis?'<p data-pack-hinweis class="p696sp-hinweis p696sp-mitte">'+hinweis+'</p>':'')+(start&&!(r.gold_jetzt>0)?'':standTxt())+(extra||'')+
         '<button type="button" class="p696-btn primary p696sp-haupt" data-zu2>'+(start?'Zum Squad':'Fertig')+'</button>',(r.schatz_gold>0||show(pk.stufe)?'show':'')+(start?' start':''));
       // „Zum Squad“ führt wirklich hin (Lukas, 23.12.2026)
       const grid=sub.querySelector('[data-inhalt]'),list=[...grid.children],collect=sub.querySelector('[data-zu2]');
       collect.textContent=start&&!probe?'Sammeln · Zum Squad':'Sammeln';
+      if(start&&!probe&&leute.length){
+        const note=sub.querySelector('.p696sp-schritt>.p696sp-hinweis');
+        if(note)collect.after(note);
+      }
       const nav=document.createElement('div');
       nav.className='rc-nav';
       nav.innerHTML='<button type="button" aria-label="Zurück">‹</button><span aria-live="polite"></span><button type="button" aria-label="Weiter">›</button>';
@@ -32,16 +37,21 @@
       function display(i){
         pos=Math.max(0,Math.min(list.length-1,i));
         grid.classList.toggle('rc-zoom',zoom);
+        const effect=sub.querySelector('[data-effekt-hinweis]'),note=sub.querySelector('[data-pack-hinweis]');
+        const onSpecial=!!list[pos]?.querySelector('.rc-print');
+        if(effect)effect.hidden=!onSpecial||zoom;
+        if(note)note.hidden=zoom||(!start&&!!r.spielerkarte&&(onSpecial||list[pos]?.classList.contains('goldkarte')))||(!start&&!!effect&&!r.spielerkarte&&!vorStart&&!probe);
+        nav.hidden=list.length===1&&!zoom;
         list.forEach((card,j)=>{
           card.inert=j!==pos;
           card.style.setProperty('--shift',j-pos);
           card.style.zIndex=String(list.length-Math.abs(j-pos));
           card.style.opacity=j===pos?'1':zoom||Math.abs(j-pos)>1?'0':'.42';
-          card.style.removeProperty('--turn');card.style.removeProperty('--shine');
+          card.classList.remove('rc-tilting');card.style.removeProperty('--turn');card.style.removeProperty('--shine');
           card.setAttribute('aria-expanded',String(zoom&&j===pos));
         });
         prev.disabled=zoom||!pos;next.disabled=zoom||pos===list.length-1;
-        count.textContent=zoom?'Zum Neigen ziehen · Antippen zum Verkleinern':(pos+1)+' / '+list.length+' · Zum Vergrößern antippen';
+        count.textContent=zoom?'Zum Neigen ziehen':(pos+1)+' / '+list.length;
       }
       prev.onclick=()=>display(pos-1);next.onclick=()=>display(pos+1);
       list.forEach(card=>{
@@ -52,7 +62,7 @@
           if(e.key==='Enter'||e.key===' '){e.preventDefault();zoom=!zoom;display(pos)}
           if(!zoom&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();display(pos+(e.key==='ArrowRight'?1:-1));list[pos].focus()}
         };
-        card.onpointerdown=e=>{if(!e.isPrimary||busy)return;card.setPointerCapture(e.pointerId);drag=e.clientX};
+        card.onpointerdown=e=>{if(!e.isPrimary||busy)return;card.setPointerCapture(e.pointerId);card.classList.add('rc-tilting');drag=e.clientX};
         card.onpointermove=e=>{
           if(drag===null||!e.isPrimary||ruhig())return;
           const v=Math.max(-1,Math.min(1,(e.clientX-drag)/100));
@@ -208,11 +218,28 @@
     if(key==='abstauber'||key==='abwerbung')return 'bernstein';
     return ANGRIFF.has(key)?'koralle':'eis';
   }
-  const itemLines=['M4 4h16v16H4zM8 8h.1m4 4h.1m4 4h.1', 'M4 6l6 6-6 6m9-12 6 6-6 6', 'M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 0h8', 'M3 6h4l10 12h4m-3-3 3 3-3 3M3 18h4L17 6h4m-3-3 3 3-3 3', 'M3 5h18v12H3zM8 5v4m8-4v4m-4 0v8M6 21h12', 'M3 10v5h5l11 5V4L8 10zM6 15l2 6h3l-2-5', 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-6', 'M14 2 4 14h7l-1 8 10-13h-7z', 'M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5', 'M3 19 9 5h6l6 14M12 7v3m0 4v3', 'M8 14Q10 4 21 3q-1 11-11 13zM7 17l-4 4m5-10-5 1 4-5 5-1m1 10-1 5 5-4 1-5'];
+  // Bildzeichen nach Kartenwirkung. Die Reihenfolge des alten Spritebogens ist hier ohne Bedeutung.
+  const itemLines={
+    joker:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 10a2.5 2.5 0 0 1 5 0c0 2-5 4-5 6h5M14 11l4 4m0-4-4 4',
+    doppelpack:'M5 18 2 5l11-3 .5 1.5M8 6h13v16H8zM8 9h13M8 19h13M12 16l2-4m1 4 2-4',
+    elfmeter:'M2 13V4h20v9M5 8h14M7 4v7m10-7v7M15 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 22h14',
+    doppelpass:'M7 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M22 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M10 6h9v6m-3-3 3 3 3-3M14 18H5v-6m-3 3 3-3 3 3',
+    videobeweis:'M2 4h20v14H2zM9 22h6M12 18v4M16 11a4 4 0 1 1-2-3.5M16 6v4h-4',
+    vorlage:'M7 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M4 12Q5 4 14 4h6m-4-3 4 3-4 4M11 20v-7h11v7M11 17h11',
+    schienbeinschoner:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-6',
+    blutgraetsche:'M7.8 5a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 1 1 4.5 0M1 16.4l1.5-6.3q.3-1.3 1.7-1.7l2.4-.7q1-.3 2 .3l3.1 1.6 3.3-3.1q1.6-1.2 1.9.9l-3.8 4.3q-.7.8-1.8.4l-2-.7 2.6 3.8 3.9-3.1q.7-.5 1.5-.1l3 1.5q1.4 1.3-.4 1.9l-3.1-1-2.8 2.7h3q1.3 1.1 0 2.3H10q-1.4 0-2.2-1.3l-3.1-5.3-1.8 4.4q-1.5 1.1-1.9-.8ZM23.5 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    abwerbung:'M10 4h10q1 0 1 1v14q0 1-1 1H10M18 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 17q4.5-6 9 0M11 12H2m4-4-4 4 4 4',
+    abstauber:'M2 11q0 3 5 3t5-3v7q0 3-5 3t-5-3zM2 11q0-3 5-3t5 3M2 15q0 3 5 3t5-3M18 2v6m-3-3 3 3 3-3'
+  };
   function itemPatch(key){
     const i=patchKeys.indexOf(key);
-    if(i>=0&&key!=='gold')return '<span aria-hidden="true" class="p696sp-item rc-mark" data-motiv="'+esc(key)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+itemLines[i]+'"/></svg></span>';
+    if(itemLines[key])return '<span aria-hidden="true" class="p696sp-item rc-mark" data-motiv="'+esc(key)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+itemLines[key]+'"/></svg></span>';
     return i<0?'':'<span aria-hidden="true" class="p696sp-item p696sp-col'+(i%4)+' p696sp-row'+Math.floor(i/4)+(key==='gold'?' p696sp-muenze':'')+'"></span>';
+  }
+  function heimdruck(key){
+    const nr=String(patchKeys.indexOf(key)+1-(key==='abstauber'?1:0)).padStart(2,'0');
+    const typ=ANGRIFF.has(key)?'Angriff':key==='schienbeinschoner'?'Schutz':'Bonus';
+    return '<span class="rc-print" data-print="'+esc(key)+'"><span class="rc-edition">'+typ+' · '+nr+'</span>'+itemPatch(key)+'<b>'+esc(SONDER[key]?.[0]||key)+'</b></span>';
   }
   const MUENZE=itemPatch('gold');
   const minipack=(stufe,leer,quelle)=>leer?'<svg class="p696sp-mp" aria-hidden="true" viewBox="0 0 24 34"><path fill="none" stroke="#9db0a5" stroke-width="1.5" stroke-dasharray="3 2" d="M1 4l2-2 3 3 3-3 3 3 3-3 3 3 3-3 2 2v26l-2 2-3-3-3 3-3-3-3 3-3-3-3 3-2-2z"/></svg>':packSvg(stufe,false,quelle).replace('p696sp-pack ','p696sp-mp ');

@@ -536,7 +536,7 @@
     const gleich=d?.id===next.id,alteSeason=gleich?season||{}:{},alterStand=spielt&&gleich?d.stand:null;
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
-    d=next;d.stand=teamStand||alterStand;farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    d=next;d.stand=challengeStand(d,teamStand||alterStand);farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
     if(pendingReceipt&&pendingReceipt.owner===uid&&pendingReceipt.c===next.id&&next.meine?.some(row=>row.id===pendingReceipt.serverId))pendingReceipt=null;
     updateRunNotice();
     if(member)rememberStand(uid);
@@ -544,6 +544,13 @@
   }
   let pulseNavigation=null;
   async function click(e){
+    const toggler=e.target.closest('.rc-live-more>button');
+    if(toggler){
+      const drawer=toggler.nextElementSibling;
+      drawer.inert=!drawer.inert;
+      toggler.setAttribute('aria-expanded',String(!drawer.inert));
+      return;
+    }
     const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){dlg.close();return;}
     if(viewOwner!==me()){dlg.close();return;}
     if(busy){
@@ -598,6 +605,7 @@
         if(row){row.open=true;row.scrollIntoView({block:'start'});row.querySelector('summary').focus({preventScroll:true});}return;
       }
       if(cmd==='lockerbereich'){
+        btn.closest('details')?.removeAttribute('open');
         const target=['collection','boxes','trophies'].includes(id)&&dlg.querySelector('#p696'+id+' h3');
         if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}return;
       }
@@ -736,12 +744,12 @@
       if(cmd==='handlauf'){handlauf();return;}
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
       if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
-      if(cmd==='reagiere')await act('reaktion',{id,wert:extra});
+      if(cmd==='reagiere')await act('reaktion',{id,wert:P696Gemeinsam.takeReaction(btn)||'👍'});
       if(cmd==='kommentar')await act('kommentar',{id,wert:f['text'+id]});
       if(cmd==='moderieren')await manage('kommentar_entfernen',{id});
       if(cmd==='pulsewahl'){await rpc('p696_pulsewahl',{c:d.id,aktiv:!!f.pulseaktiv});msg('Freigabe gespeichert.');}
       if(cmd==='einstellungen')await act(cmd,{teilen:!d.jugendschutz&&!!f.teilen,foto:!d.jugendschutz&&!!f.foto,pack:!d.jugendschutz&&!!f.pack,wochenziel:Number(f.wochenziel)});
-      if(cmd==='option')await lockAct(cmd,{zufall:!!f.zufall});
+
       if(cmd==='favoriten')await lockAct(cmd,{titel:[...dlg.querySelectorAll('input[name^=fav]:checked')].map(el=>el.value)});
       if(cmd==='oeffnen'){
         locker=await lockAct(cmd,{id});render();const item=locker.boxen.find(b=>b.id===id);
@@ -757,7 +765,7 @@
           fields+=select('Mitspieler','ziel',locker.mitspieler.map(x=>[x.id,x.name]));
         }
         if(cmd==='item'&&b.item.effekt==='tausch'){
-          const closed=locker.boxen.filter(x=>!x.offen&&!x.getauscht&&x.gueltig&&x.chancen.modus==='zufall');
+          const closed=locker.boxen.filter(x=>!x.offen&&!x.getauscht&&x.gueltig&&!String(x.grund).startsWith('distanz/')&&x.chancen?.modus==='zufall');
           if(!closed.length)throw new Error('Du brauchst eine geschlossene Zufallsbox, deren Inhalt noch nicht getauscht wurde.');
           fields+=select('Geschlossene Box','box',closed.map(x=>[x.id,x.stufe+' · '+date(x.am)]));
         }
@@ -949,6 +957,7 @@
     const valid=()=>generation===homeRequest&&uid===me()&&role()===requestedRole&&navigator.onLine;
     const show=x=>{
       if(uid!==me())return;
+      if(x?.stand)x.stand=challengeStand(x,x.stand);
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
       const banner=(manage||x?.darf===true)&&(x?.standFehlt===true||Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0)&&x.start&&karteBis(x)>Date.now();
@@ -982,12 +991,12 @@
           if(!hubAllowed)return open(x.id);
           const hub=document.createElement('dialog');
           hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
-          hub.innerHTML='<header><div><small>SV/BSC MÖRLENBACH</small><strong>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>→</span></button>';
+          hub.innerHTML='<header><div><strong><i aria-hidden="true"></i>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>→</span></button>';
           hub.querySelector('header button').onclick=()=>hub.close();
           hub.querySelector('.fr696-winter').onclick=()=>{hub.close();if(me()===uid)void open(x.id)};
           const freeCard=freeBanner();
           if(run?.free&&run.phase==='paused')freeCard.querySelector('strong').textContent='Free Run auswerten';
-          freeCard.querySelector('small').textContent='OHNE WERTUNG';
+          freeCard.querySelector('small').textContent=run?.free&&run.phase==='paused'?'DEIN LAUF':'JEDERZEIT';
           freeCard.querySelector('span').remove();
           freeCard.querySelector('b').textContent='→';
           freeCard.querySelector('b').setAttribute('aria-hidden','true');
@@ -998,7 +1007,7 @@
           const start=Date.parse(x.start),label=hub.querySelector('.fr696-winter small');
           const countdown=()=>{
             const sec=Math.ceil((start-Date.now())/1000);
-            label.textContent=sec>0?'START IN '+Math.floor(sec/86400)+' T '+[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':'):'TEAMWERTUNG';
+            label.textContent=sec>0?'START IN '+(sec>=86400?Math.floor(sec/86400)+' T ':'')+[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':'):'TEAMWERTUNG';
           };
           countdown();
           const timer=setInterval(()=>{if(uid!==me())hub.close();else countdown()},1000);
@@ -1062,7 +1071,7 @@
         }
         if(spaet)void spaet.then(stand=>{
           if(!valid()||homeModel!==latest||!el?.isConnected)return;
-          latest.stand=stand;latest.standFehlt=ohneStand;
+          stand=challengeStand(latest,stand);latest.stand=stand;latest.standFehlt=ohneStand;
           if(!stand&&!ohneStand){remove();return;}
           const n=el.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(el,stand);
           if(ohneStand)homeSpaeter(uid);else homeFehler=0;
@@ -1369,6 +1378,18 @@
       notice.textContent=t;
       if(t&&valid())notice.scrollIntoView({block:'nearest'});
     };
+    const distanceError='Strecke fehlt oder ist ungültig. Bitte bis 300 km eingeben.';
+    function enteredMeters(field){
+      const value=field.value.trim().replace(',','.');
+      if(!/^(?:[0-9]+(?:\.[0-9]{1,3})?|\.[0-9]{1,3})$/.test(value))return 0;
+      const meters=Math.round(Number(value)*1000);
+      return meters<=300000?meters:0;
+    }
+    area.addEventListener('input',({target})=>{
+      if(target.name!=='km'||!enteredMeters(target))return;
+      target.removeAttribute('aria-invalid');
+      if(notice.textContent===distanceError)say('');
+    });
     const social=document.createElement('section');
     let teamTimer,seq=0;
     async function team(cmd='read',args={}){
@@ -1450,11 +1471,21 @@
           lastBeat={at,n,run:pulseRun};
         },()=>{lastBeat=null});
         pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
-        pulse.querySelector('section>p').textContent='Nur für dich. Kein Speichern.';
+        pulse.querySelector('section>p').hidden=true;
         laufPulsSkala(pulse,run||pulse,uid);
+      }
+      // Closing the Bluetooth disclosure disconnects the sensor. Only fold the zone editor.
+      const scale=pulse.querySelector('section>label');
+      if(run&&scale){
+        const editor=document.createElement('details');
+        editor.className='fr-zone-editor';
+        editor.innerHTML='<summary>Pulszonen</summary>';
+        scale.replaceWith(editor);
+        editor.append(scale);
       }
       pulse.bindPulseRun(run);
       slot.append(pulse);
+      pulse.updateRunPulse?.();
     }
     function clearFreeMap(){
       area.querySelector('[data-free-map]')?.__laufkarte?.map.remove();
@@ -1462,7 +1493,7 @@
     modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;if(junior)refreshJuniorBanners();source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
-    let finishCard=null,feedAccess=null,finishedRun=null;
+    let finishCard=null,feedAccess=null,finishedRun=null,preparingNext=false;
     const nav=document.createElement('nav'),feed=document.createElement('section');
     nav.className='fr-switch';nav.setAttribute('aria-label','Free Run');
     nav.innerHTML='<button type="button" data-fr-page="start" aria-current="page">Start</button><button type="button" data-fr-page="feed">Teamfeed</button>';
@@ -1611,10 +1642,11 @@
     function show(){
       phase='ready';nav.hidden=!feedAccess;
       const hero=modal.querySelector('.fr-hero');
-      const saved=finishedRun&&history.includes(finishedRun);
+      const hasResult=finishedRun&&history.includes(finishedRun);
+      const saved=hasResult&&!preparingNext;
       hero.classList.toggle('fr-arrived',!!saved);
       hero.querySelector('h2').textContent=saved?'Im Ziel':'Free Run';
-      let caption='Außerhalb der Challenge';
+      let caption=junior?'Stoppuhr · ohne GPS':'GPS';
       if(saved){
         const week=freeWeek(history,finishedRun.at);
         caption='Deine Woche · '+week.count+(week.count===1?' Lauf':' Läufe')+' · '+fmt(week.total/1000,2)+' km';
@@ -1630,15 +1662,18 @@
       const editing=editor&&editor.contains(document.activeElement)?document.activeElement:null;
       const goalEditor='<details class="fr-goal-edit"><summary>Wochenziel</summary><label>Kilometer pro Woche<input data-goal-km inputmode="decimal" maxlength="7" placeholder="z. B. 7,5"></label>'+action('goalSave','Ziel speichern',true)+(goal?action('goalOff','Ziel entfernen'):'')+'<p>Privat auf diesem Gerät. Nur Free Runs zählen.</p></details>';
       const sync=junior?'':(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern'));
-      const tip=junior?'Stoppuhr starten, danach Strecke eintragen. Kein GPS.':'Als Backup mit Uhr oder Lauf-App aufzeichnen.';
+      const tip=junior?'Strecke nach dem Lauf eintragen.':'Zur Sicherheit auch mit der Uhr aufzeichnen.';
       const options='<h3>Laufdaten</h3><p>Die letzten 100 Läufe bleiben auf diesem Gerät.</p>'+
         goalEditor+(history.length>3?action('historyView',fullHistory?'Nur die letzten 3 Läufe':'Alle '+history.length+' Läufe ansehen'):'')+sync+(recent.length?action('clear','Verlauf löschen'):'');
-      area.innerHTML='<div class="rc-run-launch">'+action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+laufMenue(options,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
-        (!junior?'<div data-heart></div>'+action('health','Health öffnen'):'')+
+      const launch=action('go','Starten',!saved);
+      const primary=saved?action('resultView','Lauf ansehen',true):launch;
+      const more=(saved?action('prepareNext','Nächster Lauf'):hasResult?action('lastResult','Zum letzten Ergebnis'):'')+(!junior&&!saved?action('health','Health öffnen'):'')+options;
+      area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
+        (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
-        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
-          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join(''):'');
+          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
       }
@@ -1646,7 +1681,8 @@
         area.querySelector('.fr-goal-edit').replaceWith(editor);
         editing?.focus({preventScroll:true});
       }else area.querySelector('[data-goal-km]').value=goal?String(goal/1000).replace('.',','):'';
-      finishPanel();attachPulse();
+      if(saved)finishPanel();
+      attachPulse();
     }
     function tick(){
       if(!valid()){modal.close();return}
@@ -1669,9 +1705,22 @@
         clearFreeMap();phase=next;if(done)stopPulse();
         area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
-          action('save','Lauf speichern',true)+'<details class="fr-review"><summary>Lauf einschätzen · freiwillig</summary>'+choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'</details>'+pulseReview(r,s)+action('drop','Verwerfen'):
-          '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-screen></div><div data-share></div>':''));
-        if(!done)attachPulse(r);
+          '<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
+          '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
+        if(!done){
+          const toggle=area.querySelector('.fr-live-toggle');
+          if(toggle){
+            const tools=area.querySelector('#fr-live-tools');
+            toggle.onclick=()=>{
+              tools.inert=!tools.inert;
+              toggle.setAttribute('aria-expanded',String(!tools.inert));
+            };
+            tools.onkeydown=e=>{
+              if(e.key==='Escape'){e.preventDefault();toggle.click();toggle.focus()}
+            };
+          }
+          attachPulse(r);
+        }
         else area.parentElement.scrollTop=0;
       }
       const map=area.querySelector('[data-free-map]');
@@ -1689,7 +1738,7 @@
       }
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
-        if(!metrics.firstElementChild)metrics.innerHTML=junior?'<div class="fr-watch"><span>Free Run · Stoppuhr</span><h2></h2></div>':result(m,s);
+        if(!metrics.firstElementChild)metrics.innerHTML=junior?'<div class="fr-watch"><span>'+(done?'Free Run · Stoppuhr':'Free Run')+'</span><h2></h2></div>':result(m,s);
         const values=junior?[clock(s)]:[fmt(m/1000,2),clock(s),pace(m,s)];
         metrics.querySelectorAll(junior?'h2':'b').forEach((el,i)=>{
           if(el.textContent!==values[i])el.textContent=values[i];
@@ -1715,11 +1764,20 @@
         }
       }
     }
-    const ask=text=>new Promise(resolve=>{
+    const ask=(text,no="Abbrechen",yes="Bestätigen")=>new Promise(resolve=>{
       const q=document.createElement('dialog');q.className='p696-sheet';
       q.innerHTML='<h3>'+esc(text)+'</h3><form method="dialog">'+
-        '<button class="p696-btn" value="no" autofocus>Abbrechen</button><button class="p696-btn" value="yes">Bestätigen</button></form>';
-      modal.append(q);q.addEventListener('close',()=>{q.remove();resolve(valid()&&q.returnValue==='yes')},{once:true});q.showModal();
+        '<button class="p696-btn" value="no" autofocus>'+esc(no)+'</button><button class="p696-btn" value="yes">'+esc(yes)+'</button></form>';
+      modal.append(q);
+      const finish=()=>{q.remove();resolve(valid()&&q.returnValue==='yes')};
+      q.addEventListener('close',finish,{once:true});
+      q.querySelector('form').onsubmit=e=>{
+        e.preventDefault();
+        q.removeEventListener('close',finish);
+        q.close(e.submitter?.value||'no');
+        finish();
+      };
+      q.showModal();
     });
     const timerCanClose=()=>junior&&started&&!ended&&juniorTimer(uid,history)?.started===started;
     modal.oncancel=e=>{if(e.target===modal&&(waiting||junior&&started&&!timerCanClose()))e.preventDefault()};
@@ -1743,6 +1801,25 @@
           area.querySelector('.fr-settings').open=false;
           show();area.querySelector('.fr-settings>summary').focus({preventScroll:true});
           if(!goal)say('Wochenziel entfernt.');
+          return;
+        }
+        if((cmd==='prepareNext'||cmd==='lastResult')&&phase==='ready'&&finishedRun&&history.includes(finishedRun)){
+          preparingNext=cmd==='prepareNext';
+          area.querySelector('.fr-settings').open=false;
+          show();
+          area.parentElement.scrollTop=0;
+          area.querySelector(preparingNext?'[data-go=go]':'[data-go=resultView]')?.focus({preventScroll:true});
+          return;
+        }
+        if(cmd==='resultView'&&phase==='ready'&&finishedRun){
+          const index=history.indexOf(finishedRun);
+          const row=index>=0?area.querySelectorAll('.fr696-row')[index]:null;
+          if(row){
+            area.querySelector('.fr-settings').open=false;
+            row.open=true;
+            row.querySelector('summary').focus({preventScroll:true});
+            row.scrollIntoView({block:'start'});
+          }
           return;
         }
         if(cmd==='historyView'&&phase==='ready'){
@@ -1781,7 +1858,7 @@
         if(cmd==='syncOn'&&await ask('Ich willige ein, dass meine jeweils schnellste Zeit über 1, 5 und 10 km sowie der Zeitpunkt meiner Zustimmung im Konto gespeichert werden. Nur für mich, jederzeit hier löschbar.'))await reconcileBest('aktivieren');
         if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
         if(cmd==='syncRetry')await reconcileBest();
-        if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];finishCard=null;show()}
+        if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];finishCard=null;finishedRun=null;preparingNext=false;show()}
         if(!junior&&cmd==='invite'){
           const person=social.querySelector('select').value,t=new Date(social.querySelector('input').value);
           if(!person||!(t>Date.now())||t-Date.now()>14*86400000)throw Error('Wähle jemanden und einen Termin in den nächsten 14 Tagen.');
@@ -1802,6 +1879,7 @@
         }
         if(cmd==='health'){
           if(!valid()||junior)return;
+          area.querySelector('.fr-settings').open=false;
           modal.dataset.healthOrigin='1';
           healthEntry()?.click();
           const page=document.querySelector('dialog.hz-help-page[open]');
@@ -1826,15 +1904,27 @@
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
-          finishedRun=null;
           if(junior){started=Date.now();saveTimer()}
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
+          finishedRun=null;preparingNext=false;
         }
         if(cmd==='resume'&&r?.free)await T.weiter();
-        if(cmd==='end'){if(junior){ended=Date.now();saveTimer()}else if(r?.free)await T.beenden()}
+        if(cmd==='end'){
+          if(!await ask('Lauf beenden?','Weiterlaufen','Beenden'))return;
+          if(junior){
+            if(!started||ended)return;
+            ended=Date.now();saveTimer();
+          }else if(r?.free&&T.state().run===r&&r.phase==='recording')await T.beenden();
+        }
         if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;
         if(cmd==='save'){
-          const m=junior?Math.round(Number(area.querySelector('[name=km]').value.replace(',','.'))*1000):r?.preview;
+          const field=junior&&area.querySelector('[name=km]');
+          const m=junior?enteredMeters(field):r?.preview;
+          if(junior&&!m){
+            field.setAttribute('aria-invalid','true');
+            field.focus();
+            throw Error(distanceError);
+          }
           const s=junior?Math.floor((ended-started)/1000):T.dauer(r);
           if(!(m>0&&m<=300000&&s>0)||!junior&&(!r?.free||r.phase!=='paused'||r.data.punkte.length<2))throw Error('Für ein Ergebnis fehlen noch Strecke oder Laufzeit.');
           const e=area.querySelector('[name=e]:checked')?.value,f=area.querySelector('[name=f]:checked')?.value;

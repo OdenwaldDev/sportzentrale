@@ -857,7 +857,7 @@
    dates.textContent=dates.hidden?'':(average===null?'Bisher gemessen':'Berücksichtigt')+' · '+earlier.length+' von '+index+(index===1?' Tag':' Tagen');
    const [reading,reference]=focus.querySelectorAll('.hz-readout strong');
    focus.querySelector('.hz-readout small').textContent=measures[key][0]+' · '+nav.children[1].textContent;
-   reference.previousElementSibling.textContent=(key==='energy'?'Ø':'Median')+(index===6?' bis gestern':' davor');
+   reference.previousElementSibling.textContent=(key==='energy'?'Ø':'Median')+' · '+earlier.length+' Messtage davor';
    insight.textContent=mixed&&Number.isFinite(series[index])?hzQuellenHinweis(key):compareDay(key,series[index],earlier,average,format);
    reading.textContent=format(series[index]);reference.textContent=average===null?'Offen':format(average);
    Array.from(choices.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(rows[j]===picked)));
