@@ -2,7 +2,7 @@
       weekday:day.toLocaleDateString('de-DE',{weekday:'short'}).replace('.',''),
       date:day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
     });
-    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,status,
+    return hzRing(label,value,unit,fraction,color,{...details,history,ringIntro,formatStat:format,status,
      context:()=>{
       const values={};
       for(const row of summary.querySelectorAll('.hz-series')){
@@ -116,8 +116,42 @@
      finally{clearTimeout(timer)}
     },key,parallel);
  }
+ function readBatch(valid,skipped,unavailable){
+  return Promise.all(keys.map(key=>
+   readWeek(key,valid,true,null,skipped,unavailable,true).then(data=>[key,data],
+    error=>{throw {key,error}}))).then(entries=>new Map(entries));
+ }
  async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
+  const skipped=Symbol(),unavailableValue=Symbol();
+  const parallel=passive&&canResume&&!requestMetric;
+  let prepared,failed;
+  // Die bisherige Ansicht bleibt nur innerhalb ihres Messfensters sichtbar.
+  // Erst bei vollständiger Antwort ersetzen, bei Rechteverlust sofort leeren.
+  if(renew&&parallel&&summary.querySelector('.hz-date')){
+   if(pendingAuto)return;
+   const ticket=seq;
+   pendingAuto='periodic';
+   const current=()=>ticket===seq&&active()&&!HZ.nativePaused&&periodic.checked;
+   let timer;
+   try{
+    prepared=await Promise.race([readBatch(current,skipped,unavailableValue),
+     new Promise((_,reject)=>{timer=setTimeout(()=>reject({key:keys[0],error:Error('Unavailable')}),25000)})]);
+   }catch(error){failed=error}
+   finally{clearTimeout(timer)}
+   if(ticket!==seq)return;
+   pendingAuto=null;
+   if(!current()){reset();return}
+   try{if(localStorage.getItem('sv-periodic:'+uid)!=='1'){reset();return}}catch{reset();return}
+   // Eine schon fehlende Teilfreigabe darf die Tageswahl nicht zurücksetzen.
+   const revoked=keys.some(k=>prepared?.get(k)===skipped&&
+    !summary.querySelector('.hz-series[data-measure="'+k+'"]')?.needsAccess);
+   if(!failed&&!revoked&&(box.dataset.view!=='menü'||document.querySelector('dialog[open],#overlay.open')||
+      summary.querySelector('.hz-ringinfo,details[open]')||summary.contains(document.activeElement)||
+      !summary.querySelector('.hz-date button:last-child:disabled'))){
+    scheduleOverview();return;
+   }
+  }
   const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
   reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
   pendingAuto=renew?'periodic':passive?'resume':null;
@@ -145,17 +179,15 @@
    return {tag:d.toLocaleDateString('sv-SE')};
   });
   const comparisons=[];
-  const unavailable=[],missing=[],skipped=Symbol(),unavailableValue=Symbol();
+  const unavailable=[],missing=[];
   let hasReadings=false;
   // Nur bereits erlaubte stille Abrufe bündeln. Systemdialoge bleiben einzeln.
-  const parallel=passive&&canResume&&!requestMetric;
-  const batch=parallel?Promise.all(keys.map(key=>
-   readWeek(key,valid,true,null,skipped,unavailableValue,true).then(data=>[key,data],
-    error=>{throw {key,error}}))).then(entries=>new Map(entries)):null;
+  const batch=parallel&&!prepared&&!failed?readBatch(valid,skipped,unavailableValue):null;
   for(const key of keys){
    stamp.textContent=parallel?'Tageswerte werden abgerufen':measures[key][0]+' wird abgerufen';
    try{
-    const data=batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
+    if(failed)throw failed;
+    const data=prepared?prepared.get(key):batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
     const days=weekValues(key,data,skipped,unavailableValue);
@@ -174,8 +206,8 @@
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(failure){
-    const err=batch&&failure?.key?failure.error:failure;
-    const failedKey=batch&&failure?.key||key;
+    const err=(batch||failed)&&failure?.key?failure.error:failure;
+    const failedKey=(batch||failed)&&failure?.key||key;
     clearTimeout(waiting);
     if(!valid())return;
     summary.replaceChildren();option.hidden=true;connection('Erneut abrufen');
@@ -947,7 +979,7 @@ function hzRing(label,value,unit,fraction,color,details){
    g.beginPath();g.fillStyle=color;g.arc(184*Math.cos(end),184*Math.sin(end),17,0,tau);g.fill();
    g.beginPath();g.fillStyle='#fff';g.arc(184*Math.cos(end),184*Math.sin(end),8,0,tau);g.fill();
   }
-  if(fraction>0){
+  if(fraction>0&&k>0){
    const end=start+tau*Math.min(1,fraction)*k;
    g.lineCap='round';
    const tint=g.createLinearGradient(-165,165,170,-165);
@@ -957,6 +989,8 @@ function hzRing(label,value,unit,fraction,color,details){
   }
   g.restore();
  };
- const animate=(fraction>0||details?.delta)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const filled=fraction>0||!!details?.delta;
+ const animate=filled&&!details?.ringIntro?.has(label)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(filled)details?.ringIntro?.add(label);
  let startTime;
  const frame=t=>{

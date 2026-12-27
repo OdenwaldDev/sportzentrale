@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.847', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.848', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20255,6 +20255,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.848',v:'0.99.848',datum:'2026-12-27',titel:'Health bleibt ruhig',kurz:'Die Ringe bleiben beim Aktualisieren sichtbar.',punkte:[{t:'Die Füllung animiert sich beim ersten Wert. Spätere Änderungen siehst du direkt.'},{t:'Auch wenn dein Tracker noch antwortet, kannst du in Ruhe einen anderen Tag ansehen.'}]},
   {id:'0.99.847',v:'0.99.847',datum:'2026-12-27',titel:'Health und 696 Selfie',kurz:'Die Health-Ringe bleiben beim Laden an ihrem Platz.',punkte:[{t:'Schlaf, Ruhepuls und Aktivenergie sind schon vor dem Abruf gleich beschriftet.'},{t:'Bei einer kurzen Unterbrechung wird der Auslöser wieder aktiv, sobald das Bild zurück ist.'},{t:'Bleibt das Bild aus, kannst du die Kamera erneut starten oder ein Foto aus der Galerie wählen.'}]},
   {id:'0.99.846',v:'0.99.846',datum:'2026-12-27',titel:'Mannschaft kompakt',kurz:'Mehr Platz für die aktive Ansicht.',punkte:[{t:'Auf kleinen Bildschirmen findest du weitere Reiter im Menü.'},{t:'Beim Anlegen eines Termins kannst du Zusatzoptionen aufklappen.'}]},
   {id:'0.99.845',v:'0.99.845',datum:'2026-12-27',titel:'Planung auf einen Blick',kurz:'Deine Aufgaben und die schnelle Eingabe bleiben direkt erreichbar.',punkte:[{t:'Über die drei Striche wechselst du den Bereich und die Ansicht. Dort findest du auch Vorlagen und weitere Werkzeuge.'},{t:'Unter „Spieltag in Zahlen“ siehst du die Heimspiele bis gestern und deine persönlichen Ansagen.'}]},
@@ -42297,6 +42298,9 @@ function hzTagesform(home,uid){
  '<article><h3 tabindex="-1">Wie geht’s dir heute?</h3><div role="group" aria-label="Tagesform"><button><canvas aria-hidden="true"></canvas>Gut</button><button><canvas aria-hidden="true"></canvas>Nicht so gut</button></div>'+
  '<section hidden><button>Nicht fit</button><button>Anstrengende Woche</button><button>Erkältet</button><button>Erschöpft</button><button>Was anderes</button></section><button class="hz-pass">Überspringen</button></article><p role="status"></p>';
  const [check,metrics]=box.querySelectorAll('header button'),question=box.querySelector('h3'),faces=box.querySelector('[role=group]'),why=box.querySelector('section'),pass=box.querySelector('.hz-pass'),note=box.querySelector('p');
+ // Pro Ansicht nur den ersten verfügbaren Messwert je Ring aufziehen.
+ // Keine Messwerte ablegen, beim Kontowechsel verschwindet die Ansicht.
+ const ringIntro=new Set();
  let clearOverview=()=>{};
  const screen=view=>{
   if(view==='start')clearOverview();
@@ -43386,7 +43390,7 @@ function hzTagesform(home,uid){
        });
        const values=history.map(day=>day.value).filter(Number.isFinite),peak=Math.max(0,...values);
        const n=data[key],has=Number.isFinite(n),standalone=has&&values.length<2;
-       const ring=(label,value,u,fraction,tint,details)=>hzRing(label,value,u,fraction,tint,{history,
+       const ring=(label,value,u,fraction,tint,details)=>hzRing(label,value,u,fraction,tint,{history,ringIntro,
         context:()=>ringContext(key==='ruhepuls'?'rest':key==='aktiv_kcal'?'energy':'sleep',
          {sleep:data.week.map(d=>d.schlaf_min),rest:data.week.map(d=>d.ruhepuls)},data.week.map(d=>d.tag)),
         formatStat:n=>format(unit==='h'?Math.round(n):n)+' '+unit,
@@ -44296,7 +44300,7 @@ function hzTagesform(home,uid){
       weekday:day.toLocaleDateString('de-DE',{weekday:'short'}).replace('.',''),
       date:day.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
     });
-    return hzRing(label,value,unit,fraction,color,{...details,history,formatStat:format,status,
+    return hzRing(label,value,unit,fraction,color,{...details,history,ringIntro,formatStat:format,status,
      context:()=>{
       const values={};
       for(const row of summary.querySelectorAll('.hz-series')){
@@ -44410,8 +44414,42 @@ function hzTagesform(home,uid){
      finally{clearTimeout(timer)}
     },key,parallel);
  }
+ function readBatch(valid,skipped,unavailable){
+  return Promise.all(keys.map(key=>
+   readWeek(key,valid,true,null,skipped,unavailable,true).then(data=>[key,data],
+    error=>{throw {key,error}}))).then(entries=>new Map(entries));
+ }
  async function loadOverview(passive,renew=false,reconnecting=false,requestMetric=null){
   if(passive&&HZ.nativePaused)return;
+  const skipped=Symbol(),unavailableValue=Symbol();
+  const parallel=passive&&canResume&&!requestMetric;
+  let prepared,failed;
+  // Die bisherige Ansicht bleibt nur innerhalb ihres Messfensters sichtbar.
+  // Erst bei vollständiger Antwort ersetzen, bei Rechteverlust sofort leeren.
+  if(renew&&parallel&&summary.querySelector('.hz-date')){
+   if(pendingAuto)return;
+   const ticket=seq;
+   pendingAuto='periodic';
+   const current=()=>ticket===seq&&active()&&!HZ.nativePaused&&periodic.checked;
+   let timer;
+   try{
+    prepared=await Promise.race([readBatch(current,skipped,unavailableValue),
+     new Promise((_,reject)=>{timer=setTimeout(()=>reject({key:keys[0],error:Error('Unavailable')}),25000)})]);
+   }catch(error){failed=error}
+   finally{clearTimeout(timer)}
+   if(ticket!==seq)return;
+   pendingAuto=null;
+   if(!current()){reset();return}
+   try{if(localStorage.getItem('sv-periodic:'+uid)!=='1'){reset();return}}catch{reset();return}
+   // Eine schon fehlende Teilfreigabe darf die Tageswahl nicht zurücksetzen.
+   const revoked=keys.some(k=>prepared?.get(k)===skipped&&
+    !summary.querySelector('.hz-series[data-measure="'+k+'"]')?.needsAccess);
+   if(!failed&&!revoked&&(box.dataset.view!=='menü'||document.querySelector('dialog[open],#overlay.open')||
+      summary.querySelector('.hz-ringinfo,details[open]')||summary.contains(document.activeElement)||
+      !summary.querySelector('.hz-date button:last-child:disabled'))){
+    scheduleOverview();return;
+   }
+  }
   const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
   reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
   pendingAuto=renew?'periodic':passive?'resume':null;
@@ -44439,17 +44477,15 @@ function hzTagesform(home,uid){
    return {tag:d.toLocaleDateString('sv-SE')};
   });
   const comparisons=[];
-  const unavailable=[],missing=[],skipped=Symbol(),unavailableValue=Symbol();
+  const unavailable=[],missing=[];
   let hasReadings=false;
   // Nur bereits erlaubte stille Abrufe bündeln. Systemdialoge bleiben einzeln.
-  const parallel=passive&&canResume&&!requestMetric;
-  const batch=parallel?Promise.all(keys.map(key=>
-   readWeek(key,valid,true,null,skipped,unavailableValue,true).then(data=>[key,data],
-    error=>{throw {key,error}}))).then(entries=>new Map(entries)):null;
+  const batch=parallel&&!prepared&&!failed?readBatch(valid,skipped,unavailableValue):null;
   for(const key of keys){
    stamp.textContent=parallel?'Tageswerte werden abgerufen':measures[key][0]+' wird abgerufen';
    try{
-    const data=batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
+    if(failed)throw failed;
+    const data=prepared?prepared.get(key):batch?(await batch).get(key):await readWeek(key,valid,passive,requestMetric,skipped,unavailableValue);
     if(data===unavailableValue)unavailable.push(measures[key][0]);
     if(!valid()||Date.now()>=end)return;
     const days=weekValues(key,data,skipped,unavailableValue);
@@ -44468,8 +44504,8 @@ function hzTagesform(home,uid){
     if(key!=='energy')comparisons.push({key,days:days||[],mixed,issue});
     if(key==='sleep'&&days?.[6])option.hidden=false;
    }catch(failure){
-    const err=batch&&failure?.key?failure.error:failure;
-    const failedKey=batch&&failure?.key||key;
+    const err=(batch||failed)&&failure?.key?failure.error:failure;
+    const failedKey=(batch||failed)&&failure?.key||key;
     clearTimeout(waiting);
     if(!valid())return;
     summary.replaceChildren();option.hidden=true;connection('Erneut abrufen');
@@ -45241,7 +45277,7 @@ function hzRing(label,value,unit,fraction,color,details){
    g.beginPath();g.fillStyle=color;g.arc(184*Math.cos(end),184*Math.sin(end),17,0,tau);g.fill();
    g.beginPath();g.fillStyle='#fff';g.arc(184*Math.cos(end),184*Math.sin(end),8,0,tau);g.fill();
   }
-  if(fraction>0){
+  if(fraction>0&&k>0){
    const end=start+tau*Math.min(1,fraction)*k;
    g.lineCap='round';
    const tint=g.createLinearGradient(-165,165,170,-165);
@@ -45251,7 +45287,9 @@ function hzRing(label,value,unit,fraction,color,details){
   }
   g.restore();
  };
- const animate=(fraction>0||details?.delta)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const filled=fraction>0||!!details?.delta;
+ const animate=filled&&!details?.ringIntro?.has(label)&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(filled)details?.ringIntro?.add(label);
  let startTime;
  const frame=t=>{
   if(!dial.isConnected){draw(1);return;}

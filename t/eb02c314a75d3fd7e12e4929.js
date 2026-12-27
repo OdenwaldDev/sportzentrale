@@ -282,7 +282,7 @@
        });
        const values=history.map(day=>day.value).filter(Number.isFinite),peak=Math.max(0,...values);
        const n=data[key],has=Number.isFinite(n),standalone=has&&values.length<2;
-       const ring=(label,value,u,fraction,tint,details)=>hzRing(label,value,u,fraction,tint,{history,
+       const ring=(label,value,u,fraction,tint,details)=>hzRing(label,value,u,fraction,tint,{history,ringIntro,
         context:()=>ringContext(key==='ruhepuls'?'rest':key==='aktiv_kcal'?'energy':'sleep',
          {sleep:data.week.map(d=>d.schlaf_min),rest:data.week.map(d=>d.ruhepuls)},data.week.map(d=>d.tag)),
         formatStat:n=>format(unit==='h'?Math.round(n):n)+' '+unit,

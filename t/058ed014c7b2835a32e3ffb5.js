@@ -940,6 +940,9 @@ function hzTagesform(home,uid){
  '<article><h3 tabindex="-1">Wie geht’s dir heute?</h3><div role="group" aria-label="Tagesform"><button><canvas aria-hidden="true"></canvas>Gut</button><button><canvas aria-hidden="true"></canvas>Nicht so gut</button></div>'+
  '<section hidden><button>Nicht fit</button><button>Anstrengende Woche</button><button>Erkältet</button><button>Erschöpft</button><button>Was anderes</button></section><button class="hz-pass">Überspringen</button></article><p role="status"></p>';
  const [check,metrics]=box.querySelectorAll('header button'),question=box.querySelector('h3'),faces=box.querySelector('[role=group]'),why=box.querySelector('section'),pass=box.querySelector('.hz-pass'),note=box.querySelector('p');
+ // Pro Ansicht nur den ersten verfügbaren Messwert je Ring aufziehen.
+ // Keine Messwerte ablegen, beim Kontowechsel verschwindet die Ansicht.
+ const ringIntro=new Set();
  let clearOverview=()=>{};
  const screen=view=>{
   if(view==='start')clearOverview();
