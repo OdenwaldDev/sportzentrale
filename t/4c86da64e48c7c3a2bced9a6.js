@@ -643,10 +643,14 @@ const P696 = (() => {
       (st.spielleitung?zeile('data-go="tab/admin"','Spielleitung','Einträge prüfen und die Runde leiten'):'');
     if(st.vorschau)return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+k('Angemeldet als',esc(name))+'<div class="p696sp-zeilen">'+zeilen+'</div><details class="p696sp-k"><summary>Testpack &amp; Sammlung</summary><div data-privat696></div></details></div>';
     const mitteilungen=P696Spiel.mitteilungsZeile?.(d)||'';
-    return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+(name?'<div class="p696sp-k"><p class="p696sp-lbl">Angemeldet als</p><b>'+esc(name)+'</b></div>':'')+
+    const optionen='<details class="rc-profil-mehr"><summary><span aria-hidden="true"></span>Einstellungen</summary>'+
+      (mitteilungen?k('Mitteilungen',mitteilungen):'')+k('Meine Sportuhr',uhrEinstellung())+
+      k('Deine Daten','<p class="p696sp-leise">Du kannst alle Daten dieser Runde herunterladen. Wer austritt, verliert Einheiten, Nachweise, Gold und Karten dieser Runde.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'))+'</details>';
+    return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+
+      '<div class="rc-profil-konto">'+(name?'<b>'+esc(name)+'</b>':'')+optionen+'</div>'+
       (zeilen?'<div class="p696sp-zeilen">'+zeilen+'</div>':'')+
-      k('Freigaben',(P696Spiel.fotoZeile?.(d)||'')+freigaben)+(mitteilungen?k('Mitteilungen',mitteilungen):'')+k('Meine Sportuhr',uhrEinstellung())+
-      k('Deine Daten','<p class="p696sp-leise">Du kannst alle Daten dieser Runde herunterladen. Wer austritt, verliert Einheiten, Nachweise, Gold und Karten dieser Runde.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'))+'</div>';
+      '<div class="p696sp-k rc-profil-zugriff">'+(P696Spiel.fotoZeile?.(d)||'')+
+      '<details class="rc-profil-freigaben"><summary>Freigaben</summary>'+freigaben+'</details></div></div>';
   }
   const niceDay=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
   const picture=data=>typeof data==='string'&&data.length<=260000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(data)?'<img alt="" class="p696-reward-picture" src="'+esc(data)+'">':'';

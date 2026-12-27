@@ -334,6 +334,9 @@ function fbOeffnen(check=false){
   const stand=esc(date(d.heute));
   const previous=k?.bestaetigt&&k.stichtag&&k.saldo!=null&&Number.isFinite(+k.saldo);
   const expanded=main.querySelector('.fbSparen')?.open;
+  const openMonths=new Set(Array.from(main.querySelectorAll('details[data-month][open]'),el=>el.dataset.month));
+  const focusMonth=main.querySelector('details[data-month] > summary:focus')?.parentElement.dataset.month;
+  const focusReload=main.querySelector('[data-reload]:focus');
   main.innerHTML=`<section class="fbHead"><small>Volksbank Kurpfalz · Abteilung Fußball</small>
   <p>Kontostand am ${stand}</p><h2>${ok?money(saldo):'Kontostand fehlt'}</h2>
   ${!ok&&previous?'<p>Zuletzt '+esc(date(k.stichtag))+' · '+money(Math.round(k.saldo*100))+'</p>':''}
@@ -350,11 +353,15 @@ function fbOeffnen(check=false){
   <details class="fbFilter" ${filterOpen?'open':''}><summary>Filter · ${year||'Alle Jahre'}</summary><div>${years.map(y=>`<button data-year="${y}" aria-pressed="${year===y}">${y}</button>`).join('')}</div>
   <div>${['Offen','Vertrag','Plan','Unsicher','Bezahlt'].map(a=>`<button data-kind="${a}" aria-pressed="${active.has(a)}">${a}</button>`).join('')}</div><button data-reset>Standardansicht</button></details>
   <h3>Monate im Detail</h3>
-  ${series.map(({m,a})=>`<details><summary>${date(m)} <b>${money(sum(a))}</b><span class="fbBars">${[1,-1].map(s=>`<i style="width:${100*Math.abs(sum(a.filter(r=>s*r.wert>0)))/peak}%"></i>`).join('')}</span></summary>
+  ${series.map(({m,a})=>`<details data-month="${m}" ${openMonths.has(m)?'open':''}><summary>${date(m)} <b>${money(sum(a))}</b><span class="fbBars">${[1,-1].map(s=>`<i style="width:${100*Math.abs(sum(a.filter(r=>s*r.wert>0)))/peak}%"></i>`).join('')}</span></summary>
   ${a.map(r=>`<p><b>${esc(r.name)}</b><br>${date(r.tag)} · ${esc(r.art)} · ${esc(r.quelle)}<br>${money(r.wert)}</p>`).join('')}
   ${ok&&m>=now?'<strong>Volksbank ca. '+money(saldo+sum(events.filter(r=>r.tag.slice(0,7)<=m)))+'</strong>':''}</details>`).join('')||'<p>Keine Posten in dieser Auswahl.</p>'}
   <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary><p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Serien ohne Enddatum werden für 36 Monate ab diesem Monat angezeigt. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button> <a href="https://finanzen.kaderwerk.pro/" target="_blank" rel="noopener noreferrer" style="color:#bdecc9;display:inline-block;padding:14px 0">Planposten bearbeiten ↗</a>`;
   dlg.scrollTop=scroll;
+  if(focusMonth||focusReload){
+   const target=focusMonth?main.querySelector(`details[data-month="${focusMonth}"] > summary`):main.querySelector('[data-reload]');
+   (target||main.querySelector('.fbFilter summary')).focus({preventScroll:true});
+  }
   main.querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{
    const r=d.rechnungen[+b.dataset.bill];if(!valid()||busy)return;
    edit=true;seq++;

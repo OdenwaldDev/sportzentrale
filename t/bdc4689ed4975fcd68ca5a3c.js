@@ -119,14 +119,23 @@ function s115Werkzeuge(sh){
   }
 }
 // Derselbe Ordner wie unter Mehr. Keine Kopien von Berechtigungen oder Aktionen.
+function s115Fachziele(){
+  // Textwart und Export sind auch allgemeine Werkzeuge, keine Ressortzuweisung.
+  return ['merch','bildarchiv'].filter(k=>svTabAllowed(k)===true);
+}
 function s115Kommunikation(){
-  if(!svTabAllowed('studio'))return;
+  const studio=svTabAllowed('studio')===true;
+  const fach=s115Fachziele();
+  if(!studio&&!fach.length)return;
+  const ziel=studio?'studio':fach[0];
+  const direkt=()=>{if(svTabAllowed(ziel)===true)goTab(ziel)};
+  if(!studio&&fach.length===1){direkt();return}
   const sh=document.getElementById('moreSheet');
-  if(!sh||typeof svSheet!=='function'){goTab('studio');return;}
+  if(!sh||typeof svSheet!=='function'){direkt();return;}
   svSheet(true);
   const h=sh.querySelector(':scope > h4[data-s115][data-n77g="Kommunikation und Marketing"]');
   if(!h||!h.getClientRects().length){
-    svSheet(false);goTab('studio');return;
+    svSheet(false);direkt();return;
   }
   if(h.getAttribute('aria-expanded')!=='true')s115Klick(h);
   h.focus({preventScroll:true});
@@ -1065,7 +1074,7 @@ function s120Bau(){
     const G = document.createElement('div'); G.className = 's120-grp';
     const nativ = (typeof SVD !== 'undefined' && SVD && SVD.nativ);
     G.innerHTML = '<div class="s120-tabs" role="tablist" aria-label="Gruppen im Partnerbereich">' + S120_GRUPPEN.map(g => '<button type="button" role="tab" data-s120="' + g[0] + '"' + (S120_KURZ[g[0]] ? ' data-kurz="' + S120_KURZ[g[0]] + '"' : '') + '>' + g[1] + '</button>').join('') + '</div>'
-      + '<a class="s120-start" id="s120Start" href="partnerstart.html"' + (nativ ? '' : ' target="_blank" rel="noopener"') + ' title="Für den Termin vor Ort: Firma suchen oder anlegen, dann startet die Präsentation. Zeigt nichts aus der App.">' + (typeof SVI === 'function' ? SVI('eye') : '') + ' <span>Partner-Start</span></a>';
+      + '<a class="s120-start" id="s120Start" href="partnerstart.html"' + (nativ ? '' : ' target="_blank" rel="noopener"') + ' title="Für den Termin vor Ort: Firma suchen oder anlegen, dann startet die Präsentation. Zeigt nichts aus der App.">' + (typeof SVI === 'function' ? SVI('eye') : '') + ' <span>Termin starten</span></a>';
     seg.parentNode.insertBefore(G, seg);
     const strip=G.querySelector('.s120-tabs');
     // Auch beim Drehen oder Verkleinern der Ansicht bleibt der aktuelle Reiter vor der Maske.

@@ -374,11 +374,44 @@ const baKlein = pfad => /^assets\/archiv\//.test(pfad || '') ? pfad.replace(/\.[
 const baBildUrl = (pfad, gross) => { const k = !gross && baKlein(pfad); return (k && tkFotoUrl(k)) || tkFotoUrl(pfad) || ''; };
 
 /* ---------- Rechte, Reiter ---------- */
-const baKey = () => 'sv_ba_darf:' + ((typeof SVU !== 'undefined' && SVU.id) || '');
-try{ BA.darf = JSON.parse(localStorage.getItem(baKey()) || 'null'); }catch(e){}
-async function baDarfLaden(){ try{ const { data, error } = await SVB.sb.rpc('bildarchiv_darf'); if(error) throw error; const vor = JSON.stringify(BA.darf); BA.darf = data || {};
-    try{ localStorage.setItem(baKey(), JSON.stringify(BA.darf)); }catch(e){} if(vor !== JSON.stringify(BA.darf)){ try{ sv4NavVis(); }catch(e){} } }catch(e){ BA.darf = BA.darf || {}; } return BA.darf; }
-const baLesen = () => !!(BA.darf && BA.darf.lesen), baSchreiben = () => !!(BA.darf && BA.darf.bearbeiten), baLayDarf = () => !!(BA.darf && (BA.darf.layouts || BA.darf.lesen));
+const baKey = () => (typeof SVU !== 'undefined' && SVU?.id) || '';
+let baKonto = baKey(), baRechteNr = 0, baStand = 0;
+const baAktiv = () => !!baKonto && baKonto === baKey();
+const baLesen = () => baAktiv() && !!BA.darf?.lesen;
+const baSchreiben = () => baLesen() && !!BA.darf.bearbeiten;
+const baLayDarf = () => baAktiv() && !!(BA.darf?.layouts || BA.darf?.lesen);
+function baLeeren(){
+  ++baAbruf; ++baStand; clearTimeout(baSuchUhr);
+  Object.assign(BA,{darf:null,L:[],papier:[],lay:null,anzahl:0,gesamt:0,zeigen:60,laedt:false,
+    sicht:'bilder',fehler:'',layGruppe:'',filterOffen:undefined,
+    f:{q:'',motiv:'',trikot:'',mannschaft:'',stufe:'',format:'',offen:false,alle:false}});
+  baPanel()?.replaceChildren();
+  if(document.querySelector('#modal .ba-det,#modal .ba-lgross')){
+    document.getElementById('svClose')?.click();
+    document.getElementById('modal')?.replaceChildren();
+  }
+}
+async function baDarfLaden(){
+  const konto=baKey(), nr=++baRechteNr;
+  if(konto!==baKonto){ baLeeren(); baKonto=konto; try{sv4NavVis();}catch{} }
+  if(!konto) return {};
+  let rechte={};
+  try{
+    const {data,error}=await SVB.sb.rpc('bildarchiv_darf');
+    if(!error && data) rechte=data;
+  }catch{}
+  if(nr!==baRechteNr || !baAktiv()) return {};
+  if(JSON.stringify(BA.darf)!==JSON.stringify(rechte)){
+    if(BA.darf) baLeeren();
+    BA.darf=rechte;
+    try{sv4NavVis();}catch{}
+    baRender();
+  }
+  return BA.darf;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && svCurTab()==='bildarchiv') baDarfLaden();
+});
 try{ SV_PAGES.bildarchiv = ['Bildarchiv', 'Fotos suchen, beschreiben und für Heft und Spieltag bereitlegen']; SV_TBL.bildarchiv = ['camera', 'Bilder']; }catch(e){}
 // Menü: Kommunikation, hinter Studio und Spieltagsstudio. N77_GRP ist eine Kopie von S115_BEREICHE (svm115, svm119), darum beide.
 const baHinter = L => { if(!L || L.includes('bildarchiv')) return; const i = Math.max(L.indexOf('studio'), L.indexOf('plakat')); L.splice(i < 0 ? L.length : i + 1, 0, 'bildarchiv'); };
@@ -409,8 +442,8 @@ async function baFrisch(){
   else { if(!baLayDarf()) return; await baLayLaden(); }
   if(svCurTab() === 'bildarchiv') baRender();
 }
-async function baPapierLaden(){ try{ const { data, error } = await SVB.sb.rpc('bildarchiv_papierkorb'); if(error) throw error; BA.papier = data || []; await tkUrls(BA.papier.map(m => m.pfad)); }catch(e){ BA.papier = []; } }
-async function baLayLaden(){ if(BA.lay) return BA.lay; try{ const { data, error } = await SVB.sb.rpc('heft_layouts_laden'); if(error) throw error; BA.lay = data; }catch(e){ BA.lay = { fehler:true, layouts:[] }; } return BA.lay; }
+async function baPapierLaden(){ const stand=baStand; if(!baSchreiben()) return; try{ const { data, error } = await SVB.sb.rpc('bildarchiv_papierkorb'); if(stand!==baStand || !baSchreiben()) return; if(error) throw error; BA.papier = data || []; await tkUrls(BA.papier.map(m => m.pfad)); }catch(e){ if(stand===baStand) BA.papier = []; } }
+async function baLayLaden(){ const stand=baStand; if(!baLayDarf()) return; if(BA.lay) return BA.lay; try{ const { data, error } = await SVB.sb.rpc('heft_layouts_laden'); if(stand!==baStand || !baLayDarf()) return; if(error) throw error; BA.lay = data; }catch(e){ if(stand!==baStand || !baLayDarf()) return; BA.lay = { fehler:true, layouts:[] }; } return BA.lay; }
 
 /* ---------- Seite ---------- */
 function baPanel(){ return document.getElementById('panel-bildarchiv'); }

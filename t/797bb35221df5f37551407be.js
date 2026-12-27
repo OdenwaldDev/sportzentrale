@@ -2087,7 +2087,7 @@ const P696Laufpost = (() => {
       status.textContent='';
       const id=++cameraId;
       cameraActive=true;render();shutter.disabled=true;shutter.textContent='Startet …';cancel.hidden=false;
-      file.disabled=true;label.style.display='none';reset.hidden=true;actions.style.display='none';
+      file.disabled=true;label.hidden=true;reset.hidden=true;actions.style.display='none';
       const valid=()=>id===cameraId&&here()&&!document.hidden;
       try{
         const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1440},height:{ideal:1800}},audio:false});
@@ -2117,7 +2117,7 @@ const P696Laufpost = (() => {
       cameraActive=false;cameraId++;cancelAnimationFrame(frame);
       stopTracks(video.srcObject);video.srcObject=null;
       shutter.textContent='Kamera';shutter.disabled=false;cancel.hidden=true;
-      file.disabled=false;label.style.display='flex';reset.hidden=!photo;actions.style.display='flex';
+      file.disabled=false;label.hidden=false;reset.hidden=!photo;actions.style.display='flex';
       if(here())render();
     }
     function drawPhoto(context,img){

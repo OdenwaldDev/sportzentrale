@@ -1083,7 +1083,8 @@ function hzMeineRollen(home,hello,junior){
  }
  const state=HZ.rollen;
  if(home.dataset.bereich==='gesundheit'){clear();restoreEntries();return state.player}
- const allowed=k=>k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
+ const fach=()=>typeof s115Fachziele==='function'&&s115Fachziele().length>0;
+ const allowed=k=>k==='studio'&&fach()?true:k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
  const entries=[
  ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
  ['sponsoring','Partner','Firmen und Verträge','ressort-verbund'],
@@ -1096,7 +1097,7 @@ function hzMeineRollen(home,hello,junior){
  ].filter(([k])=>{
    const access=typeof svDarf==='function'&&svDarf(k==='studio'?'studio:social':k)===true;
    const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
-   return (assigned||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
+   return (assigned||(k==='studio'&&fach())||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
  });
  // Nur lokale Tageszähler. Die Rollenprüfung oben bleibt maßgeblich.
  const storage='sv_orga_prio_1:'+uid;
