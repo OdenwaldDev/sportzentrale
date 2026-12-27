@@ -932,9 +932,12 @@ function hzRing(label,value,unit,fraction,color,details){
   const arc=(r,a,b,w,col)=>{
    g.beginPath();g.strokeStyle=col;g.lineWidth=w;g.arc(0,0,r,a,b);g.stroke();
   };
-  if(fraction===null){
+  // Gleiche Grundform beim Laden, bei fehlenden Werten und nach dem Abruf.
+  arc(184,0,tau,32,'#253038');
+  arc(184,0,tau,32,color+'24');
+  if(fraction===null&&!missing){
    g.setLineDash([17,12]);arc(184,0,tau,18,color+'87');g.setLineDash([]);
-  }else arc(184,0,tau,32,value==='·'?color+'55':'#253038');
+  }
   for(let i=0;i<60;i++)arc(151,start+i*tau/60,start+i*tau/60+.013,i%5?7:15,i%5?'#435055':'#859294');
   if(Number.isFinite(details?.delta)){
    const end=start+tau*Math.max(-30,Math.min(30,details.delta))*k/60;

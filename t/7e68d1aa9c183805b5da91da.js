@@ -2077,7 +2077,7 @@ const P696Laufpost = (() => {
     }
     const video=node('video');video.playsInline=true;video.muted=true;
     const stopTracks=stream=>stream?.getTracks().forEach(track=>track.stop());
-    let cameraId=0,cameraActive=false,frame=0,lastPaint=0;
+    let cameraId=0,cameraActive=false,frame=0,lastPaint=0,firstFrameTimer=0;
     const shutter=button('Kamera',async()=>{
       if(!here()||busy||document.hidden||!cameraAllowed())return;
       if(cameraActive){
@@ -2095,13 +2095,40 @@ const P696Laufpost = (() => {
         const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1440},height:{ideal:1800}},audio:false});
         if(!valid()){stopTracks(stream);if(id===cameraId)stopCamera();return;}
         video.srcObject=stream;
-        for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(id===cameraId)stopCamera();},{once:true});
+        const interrupted=()=>{
+          if(id!==cameraId)return;
+          stopCamera();
+          if(here())status.textContent=photo?'Kein Kamerabild. Dein Foto bleibt erhalten.':'Kein Kamerabild. Versuche es erneut oder wähle ein Foto aus der Galerie.';
+        };
+        // Erst nach der Freigabe und bei Signalverlust auf ein Kamerabild warten.
+        let muted=false;
+        const waitForImage=()=>{
+          clearTimeout(firstFrameTimer);
+          firstFrameTimer=setTimeout(interrupted,8000);
+        };
+        waitForImage();
+        for(const track of stream.getVideoTracks()){
+          track.addEventListener('ended',interrupted,{once:true});
+          const lost=()=>{
+            if(id!==cameraId||muted)return;
+            muted=true;shutter.disabled=true;shutter.textContent='Warten …';
+            status.textContent='Kamerabild unterbrochen.';
+            waitForImage();
+          };
+          track.addEventListener('mute',lost);
+          track.addEventListener('unmute',()=>{
+            if(id!==cameraId)return;
+            muted=false;status.textContent='';
+          });
+          if(track.readyState==='ended'){interrupted();return;}
+          if(track.muted)lost();
+        }
         await video.play();
         const paint=now=>{
           if(id!==cameraId)return;
           if(!valid()){stopCamera();return;}
-          if(video.readyState>=2&&video.videoWidth&&now-lastPaint>60){
-            if(shutter.disabled){shutter.textContent='Aufnehmen';shutter.disabled=false;}
+          if(!muted&&video.readyState>=2&&video.videoWidth&&now-lastPaint>60){
+            if(shutter.disabled){clearTimeout(firstFrameTimer);shutter.textContent='Aufnehmen';shutter.disabled=false;}
             lastPaint=now;render();
           }
           frame=requestAnimationFrame(paint);
@@ -2113,10 +2140,10 @@ const P696Laufpost = (() => {
         if(here())status.textContent=photo?'Kamera nicht verfügbar. Dein Foto bleibt erhalten.':'Kamera nicht verfügbar. Wähle ein Foto aus der Galerie.';
       }
     },true);
-    const cancel=button('Kamera beenden',()=>stopCamera());cancel.hidden=true;
+    const cancel=button('Kamera beenden',()=>{status.textContent='';stopCamera();});cancel.hidden=true;
     function stopCamera(){
       if(!cameraActive)return;
-      cameraActive=false;cameraId++;cancelAnimationFrame(frame);
+      cameraActive=false;cameraId++;clearTimeout(firstFrameTimer);cancelAnimationFrame(frame);
       stopTracks(video.srcObject);video.srcObject=null;
       shutter.textContent='Kamera';shutter.disabled=false;cancel.hidden=true;
       file.disabled=false;label.hidden=false;reset.hidden=!photo;actions.style.display='flex';
