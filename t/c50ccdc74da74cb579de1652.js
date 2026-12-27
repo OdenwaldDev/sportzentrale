@@ -61,9 +61,7 @@
       }
       if(!done){
         const gps=area.querySelector('[data-gps]');
-        const status=gps.querySelector('p'),message=junior?'Stoppuhr läuft':signal||(!active?'GPS pausiert':'GPS aktiv');
-        const accuracy=r?.data?.punkte?.at(-1)?.[3];
-        const info=!junior&&active&&!signal&&accuracy>0?'GPS ± '+Math.round(accuracy)+' m':message;
+        const status=gps.querySelector('p'),info=junior?'Stoppuhr läuft':gpsHinweis(r,active,signal);
         if(status.textContent!==info)status.textContent=info;
         const screen=area.querySelector('[data-screen]');
         if(screen&&screen.dataset.wake!==String(T.state().wach)){

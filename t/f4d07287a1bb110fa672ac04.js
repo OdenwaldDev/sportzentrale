@@ -997,11 +997,11 @@ const P696 = (() => {
   function uhrEinstellung(){
     const plugin=T.bridge('Project696Health');
     if(!plugin)return '<p>'+uhrQuellen()+' Dafür brauchst du eine Vereins-App mit Uhrenanbindung.</p>';
-    const aktiv=!!autoOption(me(),d.id);
+    const config=autoOption(me(),d.id),aktiv=!!config;
     const vorbei=Date.now()>=Date.parse(d.ende);
-    let knoepfe=aktiv||vorbei?action('health','Frühere Läufe auswählen'):action('uhrverbinden','Sportuhr verbinden',true);
+    let knoepfe=aktiv||vorbei?action('health',config?.review?'Aufnahmen vergleichen':'Frühere Läufe auswählen',!!config?.review):action('uhrverbinden','Sportuhr verbinden',true);
     if(aktiv)knoepfe+=action('autoaus','Uhrenabgleich ausschalten');
-    return '<p>'+uhrQuellen()+'</p>'+(aktiv&&!vorbei?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
+    return (config?.review?'<p>Mehrere Aufnahmen passen zum selben Lauf. Wähle eine davon aus.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
   function pendingResult(){
     const row=queue.find(r=>lastReceipt.id?r.id===lastReceipt.id:
@@ -1096,13 +1096,13 @@ const P696 = (() => {
     return h+warteschlange();
   }
   function spBereit(){
-    const gps=messApp()||typeof navigator.geolocation?.watchPosition==='function',uhr=!!autoOption(me(),d.id);
+    const gps=messApp()||typeof navigator.geolocation?.watchPosition==='function',uhr=autoOption(me(),d.id);
     return '<div id="p696hier" class="p696-map-frame p696sp-laufkarte wartet" data-hier></div>'+
       '<section class="p696-setup p696sp-bereit" aria-label="Lauf starten"><div id="p696vorher" class="p696sp-vorher" aria-label="Was dieser Lauf bringt">'+spVorher()+'</div>'+
         (gps?action('start','Loslaufen',true):'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>')+
         '<p data-gps-access hidden role="status">Für die Laufstrecke in den Einstellungen unter Standort „Genau“ und „Beim Verwenden der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>'+
       '</section><div data-karte-fehlt hidden></div>'+(gps?'<div data-laufpuls></div>':'')+
-      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?'uhrblatt':T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?'Aktiv · Läufe vergleichen':T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
+      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
   function startBlatt(){
@@ -1308,9 +1308,18 @@ const P696 = (() => {
       if(!dlg.querySelector('.p696-sheet[open]')&&++n<12)setTimeout(auf,150);
     };auf();
   }
+  function gpsHinweis(run,active,signal){
+    const fix=run?.data?.punkte?.at(-1);
+    if(!active)return signal||'GPS pausiert';
+    if(signal&&!/^GPS (?:ungenau · )?± [0-9]+ m$/.test(signal))return signal;
+    if(!fix)return 'GPS wird gesucht …';
+    const age=Date.now()/1000-fix[0];
+    if(!(age>=0&&age<20))return 'Warte auf aktuelles GPS-Signal …';
+    return signal||(fix[3]>0?'GPS ± '+Math.round(fix[3])+' m':'GPS aktiv');
+  }
   let sekTakt=0;
   function zeitZeigen(){
-    const {run,active}=T.state(),z=dlg?.open&&tab==='lauf'?dlg.querySelector('#p696zeit'):null;
+    const {run,active,signal}=T.state(),z=dlg?.open&&tab==='lauf'?dlg.querySelector('#p696zeit'):null;
     if(!z||!run?.spiel||run.phase!=='recording'){clearInterval(sekTakt);sekTakt=0;return;}
     const s=T.dauer(run),m=run.preview||0;z.textContent=clock(s);
     dlg.querySelector('#p696schnitt').textContent=m>50&&s?clock(s*1000/m):'0:00';
@@ -1320,13 +1329,15 @@ const P696 = (() => {
       const gut=active&&alt>=0&&alt<20,genau=run.data.punkte.at(-1)?.[3];
       const info=[];
       if(gut&&Number.isFinite(run.instant)&&run.instant>0)info.push(fmt(3600/run.instant,1)+' km/h');
-      if(gut&&Number.isFinite(genau)&&genau>0)info.push('GPS ± '+Math.ceil(genau)+' m');
+      if(gut&&Number.isFinite(genau)&&genau>0&&genau<=45)info.push('GPS ± '+Math.ceil(genau)+' m');
       const text=info.join(' · ');
       if(liveDaten.textContent!==text)liveDaten.textContent=text;
       liveDaten.hidden=!text;
       // Only suppress the redundant accuracy readout. Keep interruptions and warnings visible.
       const gps=dlg.querySelector('#p696gps');
-      if(gps&&gut&&Number.isFinite(genau)&&genau>0&&gps.textContent==='GPS ± '+Math.round(genau)+' m')gps.textContent='';
+      const hint=gpsHinweis(run,active,signal);
+      const visible=gut&&genau>0&&genau<=45&&hint==='GPS ± '+Math.round(genau)+' m'?'':hint;
+      if(gps&&gps.textContent!==visible)gps.textContent=visible;
     }
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }

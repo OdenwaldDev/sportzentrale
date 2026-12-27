@@ -195,7 +195,18 @@ const P696Tracker = (() => {
   // Fast leer (Lukas, 24.12.2026): Das iPhone war gesperrt und hat nicht gemessen. blind = Sekunden im Hintergrund ohne Messung, gesamt = Sekunden bis zum Ende
   // vor dem Kürzen. Fehlt mindestens ein Viertel der Zeit und liegt die Strecke unter 60 % dessen, was im gemessenen Tempo (sonst 10:00 min/km) zu erwarten
   // war, bietet das Ziel den Screenshot an. Wer nach mindestens 3 km nur das Beenden vergessen hat (gekürzt), bekommt das nicht.
-  const blindDazu=(r,seit)=>{const letzt=r.data.punkte.at(-1)?.[0]||beginnS(r),weg=Date.now()/1000-Math.max(letzt,seit||0);if(weg>45)r.blind=(r.blind||0)+Math.round(weg);};
+  function blindDazu(r,seit){
+    // Ohne ersten Fix bleibt die Nachweisoption erhalten. Der erste Fix setzt den Laufbeginn neu.
+    const jetzt=Date.now()/1000;
+    const letzter=r.data.punkte.findLast(E.genau)?.[0]??beginnS(r);
+    const von=Math.max(letzter,seit||0);
+    if(jetzt-von<=45)return false;
+    const neu=jetzt-Math.max(von,r.blindBis||0);
+    if(neu<=0)return false;
+    r.blind=(r.blind||0)+Math.round(neu);
+    r.blindBis=jetzt;
+    return true;
+  }
   function fastLeer(r=run){
     const zeit=Math.max(r?.gesamt||0,r?.blind||0);
     if(!spielt(r)||!(r.blind>=180)||r.blind<zeit/4)return false;
@@ -430,6 +441,7 @@ const P696Tracker = (() => {
     if(!points.length){
       if(p[3]>45)return;
       // Erst die erste nutzbare Messung bestätigt den Laufstart, auch wenn der Systemdialog länger offen war.
+      delete run.blind;delete run.blindBis;
       run.data.beginn=new Date(p[0]*1000).toISOString();
       if(!run.free)void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
     }
@@ -765,9 +777,9 @@ const P696Tracker = (() => {
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
       if(rewatch&&weg>3000){
-        blindDazu(run,seit/1000);
+        const luecke=blindDazu(run,seit/1000);
         zurueckAm=takt=Date.now()/1000;rewatch();
-        if(weg>45000)signal='Weiter geht es. Die Strecke dazwischen zählt als gerade Linie, sobald dein Standort da ist.';
+        if(luecke&&active)signal=run.data.punkte.length?'GPS-Lücke. Dein Standort wird neu gesucht.':'GPS wird gesucht …';
         notify();
       }
       return;
