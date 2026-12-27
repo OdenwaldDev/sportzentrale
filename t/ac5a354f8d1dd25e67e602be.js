@@ -416,6 +416,7 @@
   if(['Laufende Ausfallschritte','Kettlebell-Rudern','Kabelzug-Rotation'].includes(x.name))el('small','Beide Seiten zusammen zählen.');
   picture(x.name,dlg);
   if(typeof fwSportPuls==='function'&&(standalone||FW.wahl?.art==='coach')){
+   if(ownPulse&&!ownPulse.reusable()){ownPulse.dispose();ownPulse=null}
    ownPulse??=fwSportPuls(owner,alive,()=>!!state?.offen&&dlg.contains(ownPulse));
    if(ownPulse)dlg.append(ownPulse);
   }

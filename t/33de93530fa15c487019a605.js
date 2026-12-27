@@ -1068,11 +1068,14 @@ function fwSportPuls(owner,valid,running){
  const trace=document.createElementNS(svg.namespaceURI,'path');
  svg.setAttribute('viewBox','0 0 300 44');svg.setAttribute('aria-hidden','true');svg.style.display='none';
  trace.setAttribute('fill','none');trace.setAttribute('stroke','currentColor');trace.setAttribute('stroke-width','2.3');trace.setAttribute('stroke-linejoin','round');trace.setAttribute('stroke-linecap','round');svg.append(trace);
+ // Auch ein einzelner neuer Messpunkt nach einer Lücke muss sichtbar sein.
+ const marker=document.createElementNS(svg.namespaceURI,'circle');
+ marker.setAttribute('cx','298');marker.setAttribute('r','2');marker.setAttribute('fill','currentColor');svg.append(marker);
  const zone=document.createElement('span'),limit=document.createElement('input');
  zone.className='fw-live-zone';zone.hidden=true;
  limit.type='number';limit.min='100';limit.max='240';limit.step='1';limit.inputMode='numeric';
  // Auch kurze Trainingspausen trennen die aktiven Abschnitte. Der Sensor bleibt verbunden.
- wrap.pauseTrace=()=>{segment++};
+ wrap.pauseTrace=()=>{segment++;svg.style.display='none'};
  const panel=hzDirektPuls(plugin,()=>!ended&&active(),bpm=>{
   const tick=Math.floor(Date.now()/1000);
   if(!active()||!running()||tick===second||ended)return;
@@ -1086,6 +1089,7 @@ function fwSportPuls(owner,valid,running){
   const values=points.map(v=>v[1]),lo=Math.min(...values),hi=Math.max(...values);
   const mid=(lo+hi)/2,range=Math.max(40,hi-lo);
   trace.setAttribute('d',points.map(([t,v,part],i)=>(i&&part===points[i-1][2]&&t>points[i-1][0]&&t-points[i-1][0]<=2?'L':'M')+(298-(tick-t)*296/Math.max(1,tick-points[0][0]))+' '+(22-(v-mid)*38/range).toFixed(1)).join(' '));
+  marker.setAttribute('cy',(22-(bpm-mid)*38/range).toFixed(1));
   svg.style.display=points.length>2?'block':'none';
  },()=>{segment++;if(!ended)svg.style.display='none'});
  panel.className='fw-sensor';panel.open=true;panel.querySelector('button').textContent='Puls verbinden';
@@ -1104,10 +1108,14 @@ function fwSportPuls(owner,valid,running){
  limit.oninput=updateZone;
  const monitor=new MutationObserver(updateZone);monitor.observe(value,{childList:true,attributes:true,attributeFilter:['hidden']});
  value.after(zone);stats.hidden=true;wrap.append(panel,svg,stats,help);
- const clear=()=>{panel.stop();points.length=0;trace.removeAttribute('d');stats.hidden=true;stats.textContent='';sum=count=peak=0;second=-1};
- const check=()=>{if(!active()){clear();wrap.remove()}};
- const guard=setInterval(()=>{check();if(!wrap.isConnected){clearInterval(guard);monitor.disconnect();panel.stop()}},500);
+ const clear=()=>{
+  panel.stop();points.length=0;trace.removeAttribute('d');marker.removeAttribute('cy');
+  svg.style.display='none';limit.value='';zone.hidden=true;zone.textContent='';
+  stats.hidden=true;stats.textContent='';sum=count=peak=0;second=-1;
+ };
+ const guard=setInterval(()=>{if(!active()||!wrap.isConnected)wrap.dispose()},500);
  wrap.dispose=()=>{ended=true;clearInterval(guard);monitor.disconnect();clear();wrap.remove()};
+ wrap.reusable=()=>!ended&&active();
  wrap.finish=()=>{
   ended=true;panel.stop();panel.remove();help.remove();
   if(!count||!active()){wrap.dispose();return}
