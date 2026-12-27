@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.865', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.866', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20301,6 +20301,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.866',v:'0.99.866',datum:'2026-12-27',titel:'Fit-Inn am Kurstag',kurz:'Mit bestätigtem Platz kommst du direkt zum Training.',punkte:[{t:'Ab 30 Minuten vor Beginn öffnet der Kurslink dein Training. Bleibt beim Antworten die Bestätigung aus, prüft die App deine Auswahl noch einmal.'}]},
   {id:'0.99.865',v:'0.99.865',datum:'2026-12-27',titel:'Fit-Inn um 18 Uhr',kurz:'Für die Einweisung gibt es einen festen Start.',punkte:[{t:'Einweisung ab 18 Uhr und Athletikkurs ab 19 Uhr kannst du getrennt beantworten.'}]},
   {id:'0.99.864',v:'0.99.864',datum:'2026-12-27',titel:'Fit-Inn-Termine',kurz:'Deine Terminwahl passt zu deiner Einweisung.',punkte:[{t:'Wer schon eingewiesen ist, bekommt nur noch die Kursfrage. Solange die Uhrzeit einer Einweisung offen ist, kannst du dein Interesse angeben.'}]},
   {id:'0.99.863',v:'0.99.863',datum:'2026-12-27',titel:'Packs und Laufkarte',kurz:'Deine offenen Packs stehen jetzt vorn.',punkte:[{t:'In der Sammlung kannst du durch die Packs wischen. Im Menü findest du klare Symbole, im Spielerprofil bleiben deine Patches.'},{t:'Die Ersatzkarte zeigt deine letzte Position auch bei GPS-Lücken. Bei einem leeren Lauf bleibt Schließen an seinem Platz.'}]},
@@ -60510,15 +60511,54 @@ function fiUmfrage(d,kopf){
     M.querySelector('[data-fi-schluss]').textContent=fehlt?'Später antworten':'Fertig';
     if(fokus)box.querySelector('[data-fi-slot="'+fokus+'"],[data-fi-wert="'+fokus+'"]')?.focus();
   }
+  let speichert=false;
+  async function terminRpc(name,args,ms){
+    const controller=new AbortController();
+    let uhr;
+    try{
+      const rpc=fiSb().rpc(name,args);
+      const antwort=await Promise.race([
+        typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc,
+        new Promise((_,reject)=>{uhr=setTimeout(()=>{controller.abort();reject(Error('Zeitüberschreitung'));},ms);})
+      ]);
+      if(antwort.error)throw antwort.error;
+      return antwort.data;
+    }finally{clearTimeout(uhr);}
+  }
   async function senden(art,dabei,slot,fokus){
-    if(!aktuell())return;
-    box.querySelectorAll('button').forEach(x=>x.disabled=true); feedback.textContent='Wird gespeichert …';
-    try{const {data,error}=await fiSb().rpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null});if(error)throw error;
-      if(!aktuell())return;
-      if(data?.[art]?.dabei!==dabei||(slot&&data[art].slot!==slot))throw Error('Bitte prüfe deine Auswahl erneut.');
-      daten=fiEigeneTermine(d.teilnahme,data);FI.am=0;feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);}
-    catch(e){if(!aktuell())return;feedback.textContent='Antwort nicht bestätigt. Bitte versuche es erneut.';}
-    zeichnen(fokus);
+    if(!aktuell()||speichert||fiJugend())return;
+    speichert=true;
+    FI.am=0;
+    const beginn=Date.parse(daten[art]?.beginn);
+    const passt=w=>Number.isFinite(beginn)&&Date.parse(w?.[art]?.beginn)===beginn&&w[art].dabei===dabei&&
+      (!slot||w[art].slot===slot)&&w[art].status!=='abgesagt'&&!(art==='athletik'&&dabei&&w[art].verstanden===false);
+    box.querySelectorAll('button').forEach(x=>x.disabled=true);
+    feedback.textContent='Wird gespeichert …';
+    try{
+      let w;
+      try{
+        w=await terminRpc('fitinn_termin_antwort',{p_art:art,p_dabei:dabei,p_slot:slot||null},10000);
+        if(!passt(w))throw Error('Auswahl prüfen');
+      }catch{
+        if(!aktuell()||fiJugend())return;
+        feedback.textContent='Antwort wird geprüft …';
+        const stand=await terminRpc('fitinn_stand',{},5000);
+        if(!aktuell()||fiJugend())return;
+        if(!stand?.ok||!stand.darf||!stand.teilnahme?.id||stand.teilnahme.id!==d.teilnahme?.id||!stand.terminwahl)throw Error('Teilnahme prüfen');
+        w=stand.terminwahl;
+        w=fiEigeneTermine(stand.teilnahme,w);
+        daten=w;
+        if(!passt(daten))throw Error('Antwort offen');
+      }
+      if(!aktuell()||fiJugend())return;
+      daten=fiEigeneTermine(d.teilnahme,w);
+      feedback.textContent='Gespeichert. '+fiAntwortText(daten[art],art);
+    }catch{
+      if(aktuell()&&!fiJugend())feedback.textContent='Antwort nicht bestätigt. Bitte prüfe deine Auswahl erneut.';
+    }finally{
+      speichert=false;
+      if(aktuell()&&!fiJugend()){FI.am=0;zeichnen(fokus);}
+    }
   }
   box.onclick=ev=>{
     if(ev.target.closest('[data-fi-ics]')){
@@ -60690,17 +60730,17 @@ function fiKursHeute(d,now=Date.now()){
   const e=d?.terminwahl?.athletik,start=Date.parse(e?.beginn);
   return !!(d?.ok&&d.darf&&['verein','aktiv'].includes(d.teilnahme?.status)&&
     e?.stand==='platz'&&e.dabei===true&&['fix','geplant'].includes(e.status)&&
-    start===Date.parse('2026-12-17T19:30:00+01:00')&&now>=start-1800000&&now<start+7200000);
+    Number.isFinite(start)&&d.offen!==false&&e.verstanden!==false&&now>=start-1800000&&now<start+7200000);
 }
 async function fiAnmelden(neuerAntrag=false,kurs=false){
   const kursOwner=typeof SVU!=='undefined'&&SVU?.id;
   const d = await fiLaden(true);
-  if(!d || !d.ok) return;
+  if(!d?.ok||!kursOwner||kursOwner!==SVU?.id||fiJugend()||FI.d!==d)return;
   if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
   if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
   if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
   if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
-    if(kurs&&kursOwner&&kursOwner===SVU?.id&&FI.d===d&&!fiJugend()&&fiKursHeute(d)&&typeof fwKursDirekt==='function'&&fwKursDirekt(kursOwner,d))return;
+    if(kurs&&fiKursHeute(d)&&typeof fwKursDirekt==='function'&&fwKursDirekt(kursOwner,d))return;
     if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
     return fiStatus();
   }
