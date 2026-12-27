@@ -838,7 +838,8 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  const time=(at,seconds=false)=>(seconds?shortFormat:clockFormat).format(at);
  const head=document.createElement('h3');
  const range=document.createElement('span');range.className='hz-night-hours';
- range.textContent=time(first)+' – '+time(last);
+ const preciseRange=last-first<60000||(!offsetChange&&time(first)===time(last));
+ range.textContent=time(first,preciseRange)+' – '+time(last,preciseRange);
  const total=document.createElement('strong');
  total.textContent=duration(Number.isFinite(reported)&&reported>0?reported:sleep);
  const nightDate=document.createElement('span');nightDate.className='hz-night-day';
@@ -935,21 +936,53 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  section.append(note);
  const list=document.createElement('details'),label=document.createElement('summary');
  list.className='hz-night-list';label.textContent='Verlauf der Nacht';list.append(label);
+ const back=document.createElement('button');
+ back.type='button';back.className='hz-night-back';back.textContent='Zurück zum Verlauf';back.hidden=true;
+ legend.before(back);
  list.ontoggle=()=>{
-  if(!list.open||list.childElementCount>1)return;
+  if(!list.open){back.hidden=true;back.onclick=null;return}
+  if(list.childElementCount>1)return;
   const names={deep:'Tiefschlaf',rem:'REM',light:'Leichtschlaf',awake:'Wach'};
   const rows=document.createElement('ol');
   function add(a,b,text){
    const row=document.createElement('li'),clock=document.createElement('time'),span=document.createElement('span');
    clock.textContent=time(a,a%60000!==0)+' bis '+time(b,b%60000!==0);span.textContent=text+' · '+duration(b-a);
-   row.append(clock,span);rows.append(row);
+   const jump=document.createElement('button');
+   jump.type='button';jump.append(clock,span);
+   jump.setAttribute('aria-label',clock.textContent+' · '+span.textContent+' · im Diagramm zeigen');
+   jump.onclick=()=>{
+    const slider=plot.querySelector('.hz-night-control');
+    if(!slider)return;
+    back.hidden=false;
+    back.onclick=()=>{
+     back.hidden=true;back.onclick=null;
+     jump.focus({preventScroll:true});
+     jump.scrollIntoView({block:'center',behavior:'instant'});
+    };
+    slider.value=String(Math.round((a-first)*Number(slider.max)/(last-first)));
+    slider.focus({preventScroll:true});
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+    section.scrollIntoView({block:'start',behavior:'instant'});
+   };
+   row.append(jump);rows.append(row);
   }
-  let end=first;
-  for(const phase of merged){
-   if(phase.start>end)add(end,phase.start,'Phase fehlt');
-   add(phase.start,phase.stop,names[phase.kind]);end=phase.stop;
+  // Lange Nächte blockweise aufbauen, auch bei vielen kurzen Tracker-Intervallen.
+  const more=document.createElement('button');
+  more.type='button';more.className='hz-night-more';more.textContent='Weitere Phasen anzeigen';
+  let cursor=0,end=first;
+  function batch(){
+   const offset=rows.childElementCount;
+   const until=Math.min(cursor+24,merged.length);
+   for(;cursor<until;cursor++){
+    const phase=merged[cursor];
+    if(phase.start>end)add(end,phase.start,'Phase fehlt');
+    add(phase.start,phase.stop,names[phase.kind]);end=phase.stop;
+   }
+   more.hidden=cursor>=merged.length;
+   if(offset)rows.children[offset].querySelector('button').focus();
   }
-  list.append(rows);
+  more.onclick=batch;
+  list.append(rows,more);batch();
  };
  section.append(list);return section;
 }
