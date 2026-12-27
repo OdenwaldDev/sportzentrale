@@ -1437,6 +1437,7 @@
           action('save','Lauf speichern',true)+'<details class="fr-review"><summary>Lauf einschätzen · freiwillig</summary>'+choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'</details>'+pulseReview(r)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-screen></div><div data-share></div>':''));
         if(!done)attachPulse(r);
+        else area.parentElement.scrollTop=0;
       }
       const map=area.querySelector('[data-free-map]');
       if(map&&r?.free){

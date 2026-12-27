@@ -633,16 +633,16 @@ async function pzRender(B){
 
   B.innerHTML=`<div class="pz">
     <section class="pz-hero">
-      <img class="pz-bild" src="partner/ressort-vertrag.webp" alt="" aria-hidden="true" onerror="this.remove()">
+      <img class="pz-bild" src="partner/partner-spielfeld.webp" alt="" aria-hidden="true" onerror="if(this.dataset.fallback)this.remove();else{this.dataset.fallback=1;this.src='partner/ressort-vertrag.webp'}">
       <div class="pz-in">
         <span class="pz-hand">Saison ${pzE(pzSaison())}</span>
         <h2 class="pz-h1">Partnerzentrale</h2>
         <div class="pzWerkzeuge"><div class="pzFinder"></div>
         <div class="pz-akt"><button type="button" class="pz-b or" id="pzNeu">${SVI('plus')} Neue Firma</button>
-          ${typeof ptStart==='function'?`<button type="button" class="pz-b pz-ter" id="pzTer" aria-label="Termin vorbereiten">${SVI('cal')} <span>Termin vorbereiten</span><i class="pzMiniTermin" aria-hidden="true">Termin</i></button>`:''}</div></div>
+          ${typeof ptStart==='function'?`<button type="button" class="pz-b pz-ter" id="pzTer" aria-label="Termin vorbereiten">${SVI('cal')} <span>Termin vorbereiten</span><i class="pzMiniTermin" aria-hidden="true">Vorbereiten</i></button>`:''}</div></div>
         <button type="button" data-pz-places>Partnerplätze${frei!=null?' · '+frei+' frei':''} <span aria-hidden="true">↓</span></button>
         <nav class="pz-weg" aria-label="Der Weg zum Partner">${PZ_WEG.map(([k,l])=>`<button type="button" class="pz-st${PZ.st===k?' on':''}${zahl[k]?' voll':''}" data-pzst="${k}" aria-pressed="${PZ.st===k}">
-            <i class="pz-dot" aria-hidden="true"></i><b>${zahl[k]}</b><span>${k==='angeschrieben'?'Ange\u00ADschrieben':l}</span></button>`).join('')}</nav>
+            <i class="pz-dot" aria-hidden="true"></i><b>${zahl[k]}</b>${k==='angeschrieben'?'<span class="pzLang">Angeschrieben</span><span class="pzKurz">Angefragt</span>':'<span>'+l+'</span>'}</button>`).join('')}</nav>
 
       </div>
     </section>

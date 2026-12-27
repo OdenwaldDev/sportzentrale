@@ -323,10 +323,21 @@ function hzNeuigkeiten(home,hello){
  const abort=new AbortController();
  const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
+ let expiry;
+ function planeAblauf(){
+  clearTimeout(expiry);
+  if(!leitung||!rows.length)return;
+  const oldest=Math.min(...rows.map(m=>Date.parse(m.created_at)));
+  if(!Number.isFinite(oldest))return;
+  expiry=setTimeout(()=>{
+   if(!valid())return;
+   if(!abgelaufen())planeAblauf();
+  },Math.min(2147483647,Math.max(250,oldest+7*86400000+1-Date.now())));
+ }
  const state=home.hzPost={uid,box,leitung,check(){
   // Die lokale Sieben-Tage-Grenze gilt auch innerhalb des Abrufintervalls.
   if(active()&&(abgelaufen()||dirty||performance.now()-last>60000))load();
- },stop(){abort.abort();observer?.disconnect();clearInterval(timer);box.remove()}};
+ },stop(){abort.abort();observer?.disconnect();clearInterval(timer);clearTimeout(expiry);box.remove()}};
  function button(m){
   const b=document.createElement('button');b.type='button';b.dataset.newsId=String(m.id);
   const t=document.createElement('b'),d=document.createElement('small');
@@ -361,6 +372,7 @@ function hzNeuigkeiten(home,hello){
   }
   anzeigenAnzahl(Math.max(0,Number(badge.textContent)-rows.length+neu.length));
   rows=neu;
+  planeAblauf();
   return true;
  }
  async function load(next=false){
@@ -400,7 +412,7 @@ function hzNeuigkeiten(home,hello){
     anzeigenAnzahl(count);
    }
    if(!unchanged)for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
-   abgelaufen();
+   if(!abgelaufen())planeAblauf();
    if(!unchanged&&focusId&&!cursor)([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
    more.hidden=data.length<=size;more.textContent='Mehr anzeigen';

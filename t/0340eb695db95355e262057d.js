@@ -1049,15 +1049,20 @@ function s120Sichtbar(button){
   if(r.left<box.left+5)strip.scrollLeft+=Math.floor(r.left-box.left-5);
   else if(r.right>box.right-gap)strip.scrollLeft+=Math.ceil(r.right-box.right+gap);
 }
+function s120Erreichbar(seg,k){
+  const button=seg.querySelector('[data-spov="' + k + '"]');
+  return !!button&&!button.disabled&&button.getAttribute('aria-disabled')!=='true'&&
+    (typeof spoReiterErlaubt!=='function'||spoReiterErlaubt(k));
+}
 function s120Zeig(){
   if(!s120An()) return;
   const top = document.querySelector('#panel-sponsoring .spo-top.s120'), seg = top && top.querySelector('.spo-seg'), G = top && top.querySelector('.s120-grp'); if(!seg || !G) return;
   const akt = s120Gruppe(SPO.view); S120.letzte[akt] = SPO.view;
   let n = 0;
-  seg.querySelectorAll('[data-spov]').forEach(b => { const da = s120Gruppe(b.dataset.spov) === akt && b.dataset.spov !== 'bandencreator'; b.hidden = !da; if(da) n++; if(b.dataset.spov==='banden' && SPO.view==='bandencreator'){ b.classList.add('on'); b.setAttribute('aria-selected','true'); } });
+  seg.querySelectorAll('[data-spov]').forEach(b => { const da = s120Erreichbar(seg,b.dataset.spov) && s120Gruppe(b.dataset.spov) === akt && b.dataset.spov !== 'bandencreator'; b.hidden = !da; if(da) n++; if(b.dataset.spov==='banden' && SPO.view==='bandencreator'){ b.classList.add('on'); b.setAttribute('aria-selected','true'); } });
   seg.hidden = n < 2;
   G.querySelectorAll('[data-s120]').forEach(b => { const an = b.dataset.s120 === akt; b.classList.toggle('on', an); b.setAttribute('aria-selected', an ? 'true' : 'false');
-    const g = S120_GRUPPEN.find(x => x[0] === b.dataset.s120); b.hidden = !g[2].some(k => seg.querySelector('[data-spov="' + k + '"]')); });
+    const g = S120_GRUPPEN.find(x => x[0] === b.dataset.s120); b.hidden = !g[2].some(k => s120Erreichbar(seg,k)); });
   const tabs=[...G.querySelectorAll('[data-s120]:not([hidden]):not(:disabled)')];
   const selected=tabs.find(b=>b.classList.contains('on'))||tabs[0];
   for(const tab of tabs)tab.tabIndex=tab===selected?0:-1;
@@ -1098,8 +1103,8 @@ function s120Bau(){
     // Shop-Finanzen (svm56) hängt seinen Reiter erst nach dem Aufbau an: dann neu einordnen
     try{ new MutationObserver(() => { try{ s120Zeig(); }catch(e){} }).observe(seg, { childList:true }); }catch(e){}
     G.querySelectorAll('[data-s120]').forEach(b => b.onclick = () => {
-      const g = S120_GRUPPEN.find(x => x[0] === b.dataset.s120), da = g[2].filter(k => seg.querySelector('[data-spov="' + k + '"]'));
-      const v = da.includes(S120.letzte[g[0]]) ? S120.letzte[g[0]] : da[0]; if(v && v !== SPO.view) spoWechsel(v); });
+      const g = S120_GRUPPEN.find(x => x[0] === b.dataset.s120), da = g[2].filter(k => s120Erreichbar(seg,k));
+      const v = da.includes(S120.letzte[g[0]]) ? S120.letzte[g[0]] : da[0]; if(v && v !== SPO.view) spoWechsel(v); else s120Zeig(); });
   }
   s120Zeig();
 }
