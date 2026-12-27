@@ -680,7 +680,7 @@ function hzSleepPhases(stages,date,hours){
   if(p.kind!=='awake')sleep+=duration;
   else if(merged[i-1]?.stop===p.start&&merged[i+1]?.start===p.stop)wakes++;
  }
- if(!sleep||sleep>hours*3600000+60000)return null;
+ if(!sleep||sleep-hours*3600000>=60000)return null;
  return {merged,totals,wakes,sleep,reported:hours*3600000};
 }
 function hzNightControl(track,merged,first,last,time,duration){
@@ -823,6 +823,7 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
   const coverage=document.createElement('p');
   coverage.className='hz-stage-coverage';
   coverage.textContent='Phasen für '+duration(sleep)+' von '+duration(reported)+' Schlaf';
+  coverage.style.setProperty('--hz-measured',100*sleep/reported+'%');
   section.append(coverage);
  }
  const stages=[['awake','Wach','#ffb286'],['rem','REM','#68e1de'],['light','Leicht / Kern','#7caaff'],['deep','Tief','#ae90ff']];
@@ -871,6 +872,8 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
    share.textContent=(percent===0?'<1':percent===100&&totals[kind]<sleep?'>99':percent)+' %';
    share.setAttribute('aria-label',share.textContent+' der Schlafzeit');
    value.append(share);
+   row.style.setProperty('--hz-measured',100*totals[kind]/sleep+'%');
+   row.classList.add('hz-stage-measured');
   }
   row.type='button';
   row.append(label,value);

@@ -734,12 +734,18 @@
   content.append(loadWeek,hzSchlafplan(comparisons.find(row=>row.key==='sleep'),()=>{if(index===6)show(index)}),diary,hzTrackerHilfe(os));
   const strip=document.createElement('div');
   strip.className='hz-week-strip';strip.setAttribute('role','group');strip.setAttribute('aria-label','Tag auswählen');
+  function chooseDay(i,event){
+   show(i);
+   if(!sheet.open||!returnMeasure||picked.dataset.measure!=='sleep')return;
+   sheet.scrollTop=0;
+   if(event.detail===0)choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  }
   for(let i=0;i<7;i++){
    const date=new Date(today);date.setDate(date.getDate()+i-6);
    const item=document.createElement('button'),day=document.createElement('span');
    item.type='button';item.setAttribute('aria-label',date.toLocaleDateString('de-DE',{dateStyle:'full'}));
    day.textContent=date.toLocaleDateString('de-DE',{weekday:'short'}).slice(0,2);
-   item.append(day,String(date.getDate()));item.onclick=()=>show(i);strip.append(item);
+   item.append(day,String(date.getDate()));item.onclick=e=>chooseDay(i,e);strip.append(item);
   }
   trends.before(strip);
   trends.append(...summary.querySelectorAll('.hz-series'));
@@ -748,7 +754,7 @@
   focus.innerHTML='<div class="hz-readout"><div><small></small><strong></strong></div><div><small>Ø bis gestern</small><strong></strong></div></div><div class="hz-plot"><canvas aria-hidden="true"></canvas></div>';
   choices.setAttribute('role','group');choices.setAttribute('aria-label','Messwert auswählen');
   focus.prepend(choices);
-  // Wischen wechselt nur die Messreihe. Tag und vertikale Scrollposition bleiben erhalten.
+  // Wischen behält den Tag bei. In der Detailseite beginnt die neue Messreihe oben.
   let startTouch=null;
   function switchSeries(step,keyboard){
    const next=choices.children[rows.indexOf(picked)+step];
@@ -813,7 +819,7 @@
     phaseDay=phaseIndex;
     focus.querySelector('.hz-sleep-chart')?.remove();
     const phases=phaseDay===null?null:picked.phasesFor?.(phaseDay);
-    if(phases)analysis.before(hzSleepChart(phases));
+    if(phases)choices.after(hzSleepChart(phases));
    }
    const color={sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key];
    focus.style.setProperty('--tone',color);
@@ -840,8 +846,8 @@
     'Der Median ist die Mitte der sortierten Werte. Bei gerader Anzahl zählt der Mittelwert der beiden mittleren Werte.');
    dates.hidden=readings.hidden;
    dates.textContent=dates.hidden?'':(average===null?'Bisher gemessen':'Berücksichtigt')+' · '+earlier.length+' von '+index+(index===1?' Tag':' Tagen');
-   const [reading,reference]=focus.querySelectorAll('strong');
-   focus.querySelector('small').textContent=measures[key][0]+' · '+nav.children[1].textContent;
+   const [reading,reference]=focus.querySelectorAll('.hz-readout strong');
+   focus.querySelector('.hz-readout small').textContent=measures[key][0]+' · '+nav.children[1].textContent;
    reference.previousElementSibling.textContent=(key==='energy'?'Ø':'Median')+(index===6?' bis gestern':' davor');
    insight.textContent=mixed&&Number.isFinite(series[index])?hzQuellenHinweis(key):compareDay(key,series[index],earlier,average,format);
    reading.textContent=format(series[index]);reference.textContent=average===null?'Offen':format(average);
@@ -905,10 +911,15 @@
   }
   for(const row of rows){
    const b=document.createElement('button');b.type='button';b.textContent=measures[row.dataset.measure][0];
-   b.onclick=()=>{picked=rows.find(current=>current.dataset.measure===row.dataset.measure);paintWeek()};choices.append(b);
+   b.onclick=()=>{
+    const prev=picked;
+    picked=rows.find(current=>current.dataset.measure===row.dataset.measure);
+    paintWeek();
+    if(returnMeasure&&picked!==prev)sheet.scrollTop=0;
+   };choices.append(b);
   }
   for(let i=0;i<7;i++){
-   const b=document.createElement('button');b.type='button';b.onclick=()=>show(i);plot.append(b);
+   const b=document.createElement('button');b.type='button';b.onclick=e=>chooseDay(i,e);plot.append(b);
   }
   const method=document.createElement('details');method.className='hz-guide';
   method.innerHTML='<summary>Wie entsteht dein Vergleich?</summary><p></p><p></p><dl class="hz-basis-days"></dl><p class="hz-evidence"></p><p>Für die gemeinsame Ansicht brauchen wir vier frühere Tage mit Schlaf und Ruhepuls. Jeder Wert behält seine eigenen Vergleichstage. Die Überschrift hebt eine neue kürzeste Nacht oder einen neuen höchsten Ruhepuls hervor.</p><p>Fehlende Werte bleiben offen. Sauerstoffsättigung wird weder geschätzt noch für diesen Vergleich benötigt. Ein Gerätewechsel kann Messwerte verändern.</p>';
