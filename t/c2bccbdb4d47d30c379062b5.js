@@ -895,7 +895,15 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const link=current={};
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
-   if(current!==link||value.hidden)return;
+   if(current!==link)return;
+   // Das native Pausensignal kann vor visibilitychange und vor dem ersten Puls kommen.
+   // Fokus allein hebt die Sperre nicht auf.
+   if(event.type==='sv-app-active')link.appInactive=event.detail===false;
+   if(event.type==='sv-native-pause')link.nativeInactive=true;
+   if(event.type==='sv-native-resume')link.nativeInactive=false;
+   if(event.type==='pagehide')link.pageHidden=true;
+   if(event.type==='pageshow')link.pageHidden=false;
+   if(value.hidden)return;
    const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
     (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
    // Nach dem Auftauen kann das Rückkehrereignis vor dem überfälligen Timer eintreffen.
@@ -933,6 +941,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   link.read=(bpm,reason)=>{
    if(!valid()){lost();return}
+   if(link.appInactive||link.nativeInactive||link.pageHidden)return;
    clearTimeout(link.expiry);
    if(!Number.isInteger(bpm)||bpm<1||bpm>300){
     link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return

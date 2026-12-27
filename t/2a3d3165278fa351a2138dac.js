@@ -2252,17 +2252,26 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
 // WebViews können beim Sperren Timer einfrieren, ohne visibilitychange zu senden.
 // Beim Zurückkehren sofort prüfen, ohne die laufende Messung zu unterbrechen.
 function fwGurtWach(wake){
- const active=e=>{if(e.detail===true)wake()};
- document.addEventListener('visibilitychange',wake);
- window.addEventListener('pageshow',wake);
- window.addEventListener('sv-native-resume',wake);
- window.addEventListener('sv-app-active',active);
- return ()=>{
-  document.removeEventListener('visibilitychange',wake);
-  window.removeEventListener('pageshow',wake);
-  window.removeEventListener('sv-native-resume',wake);
-  window.removeEventListener('sv-app-active',active);
+ let inactive=false,paused=false,hidden=false;
+ const suspended=()=>inactive||paused||hidden||document.hidden;
+ const events=['pagehide','pageshow','sv-native-pause','sv-native-resume','sv-app-active'];
+ const change=e=>{
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='pagehide')hidden=true;
+  if(e.type==='pageshow')hidden=false;
+  wake();
+  if(suspended()&&FW.puls)fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
  };
+ document.addEventListener('visibilitychange',change);
+ for(const name of events)window.addEventListener(name,change);
+ const stop=()=>{
+  document.removeEventListener('visibilitychange',change);
+  for(const name of events)window.removeEventListener(name,change);
+ };
+ stop.suspended=suspended;
+ return stop;
 }
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
@@ -2303,17 +2312,18 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
   connecting=true;
   await plugin.connect({deviceId});check();
+  if(session===FW)stopWake=fwGurtWach(wake);
   notify=await plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
    if(closed)return;
    if(!valid()){lost();return}
+   if(stopWake?.suspended?.())return;
    const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
    if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null,session.read);
    fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer),session.read);
   });check();
   started=true;
   await plugin.startNotifications(opt);check();
-  if(session===FW)stopWake=fwGurtWach(wake);
-  else{
+  if(session!==FW){
    document.addEventListener('visibilitychange',wake);
    stopWake=()=>document.removeEventListener('visibilitychange',wake);
   }

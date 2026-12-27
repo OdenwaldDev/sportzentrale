@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.848', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.849', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20255,6 +20255,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.849',v:'0.99.849',datum:'2026-12-27',titel:'Puls nach der Pause',kurz:'Nach der Rückkehr wartet die Anzeige auf neue Pulswerte.',punkte:[{t:'Verspätete Signale bei inaktiver App zählen nicht in den Trainingsdurchschnitt.'},{t:'Bei einer Messlücke bleibt der Live-Puls leer, bis dein Sensor wieder sendet.'}]},
   {id:'0.99.848',v:'0.99.848',datum:'2026-12-27',titel:'Health bleibt ruhig',kurz:'Die Ringe bleiben beim Aktualisieren sichtbar.',punkte:[{t:'Die Füllung animiert sich beim ersten Wert. Spätere Änderungen siehst du direkt.'},{t:'Auch wenn dein Tracker noch antwortet, kannst du in Ruhe einen anderen Tag ansehen.'}]},
   {id:'0.99.847',v:'0.99.847',datum:'2026-12-27',titel:'Health und 696 Selfie',kurz:'Die Health-Ringe bleiben beim Laden an ihrem Platz.',punkte:[{t:'Schlaf, Ruhepuls und Aktivenergie sind schon vor dem Abruf gleich beschriftet.'},{t:'Bei einer kurzen Unterbrechung wird der Auslöser wieder aktiv, sobald das Bild zurück ist.'},{t:'Bleibt das Bild aus, kannst du die Kamera erneut starten oder ein Foto aus der Galerie wählen.'}]},
   {id:'0.99.846',v:'0.99.846',datum:'2026-12-27',titel:'Mannschaft kompakt',kurz:'Mehr Platz für die aktive Ansicht.',punkte:[{t:'Auf kleinen Bildschirmen findest du weitere Reiter im Menü.'},{t:'Beim Anlegen eines Termins kannst du Zusatzoptionen aufklappen.'}]},
@@ -46189,7 +46190,15 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const link=current={};
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
-   if(current!==link||value.hidden)return;
+   if(current!==link)return;
+   // Das native Pausensignal kann vor visibilitychange und vor dem ersten Puls kommen.
+   // Fokus allein hebt die Sperre nicht auf.
+   if(event.type==='sv-app-active')link.appInactive=event.detail===false;
+   if(event.type==='sv-native-pause')link.nativeInactive=true;
+   if(event.type==='sv-native-resume')link.nativeInactive=false;
+   if(event.type==='pagehide')link.pageHidden=true;
+   if(event.type==='pageshow')link.pageHidden=false;
+   if(value.hidden)return;
    const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
     (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
    // Nach dem Auftauen kann das Rückkehrereignis vor dem überfälligen Timer eintreffen.
@@ -46227,6 +46236,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   link.read=(bpm,reason)=>{
    if(!valid()){lost();return}
+   if(link.appInactive||link.nativeInactive||link.pageHidden)return;
    clearTimeout(link.expiry);
    if(!Number.isInteger(bpm)||bpm<1||bpm>300){
     link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return
@@ -70265,17 +70275,26 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
 // WebViews können beim Sperren Timer einfrieren, ohne visibilitychange zu senden.
 // Beim Zurückkehren sofort prüfen, ohne die laufende Messung zu unterbrechen.
 function fwGurtWach(wake){
- const active=e=>{if(e.detail===true)wake()};
- document.addEventListener('visibilitychange',wake);
- window.addEventListener('pageshow',wake);
- window.addEventListener('sv-native-resume',wake);
- window.addEventListener('sv-app-active',active);
- return ()=>{
-  document.removeEventListener('visibilitychange',wake);
-  window.removeEventListener('pageshow',wake);
-  window.removeEventListener('sv-native-resume',wake);
-  window.removeEventListener('sv-app-active',active);
+ let inactive=false,paused=false,hidden=false;
+ const suspended=()=>inactive||paused||hidden||document.hidden;
+ const events=['pagehide','pageshow','sv-native-pause','sv-native-resume','sv-app-active'];
+ const change=e=>{
+  if(e.type==='sv-app-active')inactive=e.detail===false;
+  if(e.type==='sv-native-pause')paused=true;
+  if(e.type==='sv-native-resume')paused=false;
+  if(e.type==='pagehide')hidden=true;
+  if(e.type==='pageshow')hidden=false;
+  wake();
+  if(suspended()&&FW.puls)fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
  };
+ document.addEventListener('visibilitychange',change);
+ for(const name of events)window.addEventListener(name,change);
+ const stop=()=>{
+  document.removeEventListener('visibilitychange',change);
+  for(const name of events)window.removeEventListener(name,change);
+ };
+ stop.suspended=suspended;
+ return stop;
 }
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
@@ -70316,17 +70335,18 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
   connecting=true;
   await plugin.connect({deviceId});check();
+  if(session===FW)stopWake=fwGurtWach(wake);
   notify=await plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
    if(closed)return;
    if(!valid()){lost();return}
+   if(stopWake?.suspended?.())return;
    const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
    if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null,session.read);
    fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer),session.read);
   });check();
   started=true;
   await plugin.startNotifications(opt);check();
-  if(session===FW)stopWake=fwGurtWach(wake);
-  else{
+  if(session!==FW){
    document.addEventListener('visibilitychange',wake);
    stopWake=()=>document.removeEventListener('visibilitychange',wake);
   }
@@ -70452,6 +70472,7 @@ function fwGurtPanel(){
  return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
 }
 function fwGurtZeigen(){
+ if(FW.puls&&!fwPulsAktuell()){fwPulsVeraltet();return}
  const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
  const b=h.querySelector('button'),status=h.querySelector('[role=status]');
  h.querySelector('p').hidden=!!FW.gurt;
@@ -70498,7 +70519,7 @@ async function fwPulsVerbinden(){
   let c;
   const read=e=>{
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
-   fwGurtDaten(e.target.value);
+   if(!stopWake.suspended())fwGurtDaten(e.target.value);
   };
   const wake=()=>{
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
@@ -70525,11 +70546,17 @@ async function fwPulsVerbinden(){
  }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/Bluetooth disabled|powered off/i.test(e?.message)?'Bluetooth in den Einstellungen einschalten und erneut verbinden':/permission|unauthorized/i.test(e?.message)?'Bluetooth in den App-Einstellungen erlauben':'Verbindung fehlgeschlagen')}
 }
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
+// Beim Ansichtswechsel kann der WebView-Timer noch pausiert sein.
+function fwPulsAktuell(){
+ if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return false;
+ const age=Date.now()-FW.kurve?.at(-1)?.time;
+ return age>=0&&age<=3000;
+}
 function fwPulsVeraltet(){
  if(!FW.puls)return;
  if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
- const age=Date.now()-FW.kurve.at(-1).time;
- if(age<0||age>=10000)return fwPulsSetzen(null);
+ const age=Date.now()-FW.kurve?.at(-1)?.time;
+ if(!Number.isFinite(age)||age<0||age>=10000)return fwPulsSetzen(null);
  if(age<=3000){
   // Auch bei einem zu früh ausgelösten Timer bleibt die Signalgrenze aktiv.
   clearTimeout(FW.signal);
@@ -70571,7 +70598,10 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
  document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.querySelector('b').textContent=FW.puls||''});
  fwGurtZeigen();fwPauseHinweis();
 }
-const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+const fwPulsHtml = () => {
+ if(FW.puls&&!fwPulsAktuell())fwPulsVeraltet();
+ return `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+};
 
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }

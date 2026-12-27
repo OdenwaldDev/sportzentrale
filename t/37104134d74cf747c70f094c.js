@@ -33,6 +33,7 @@ function fwGurtPanel(){
  return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
 }
 function fwGurtZeigen(){
+ if(FW.puls&&!fwPulsAktuell()){fwPulsVeraltet();return}
  const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
  const b=h.querySelector('button'),status=h.querySelector('[role=status]');
  h.querySelector('p').hidden=!!FW.gurt;
@@ -79,7 +80,7 @@ async function fwPulsVerbinden(){
   let c;
   const read=e=>{
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
-   fwGurtDaten(e.target.value);
+   if(!stopWake.suspended())fwGurtDaten(e.target.value);
   };
   const wake=()=>{
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
@@ -106,11 +107,17 @@ async function fwPulsVerbinden(){
  }catch(e){if(token===FW.kopplung)fwTrennen(e?.name==='NotFoundError'||/cancel|no device selected/i.test(e?.message)?'Auswahl abgebrochen':/Bluetooth disabled|powered off/i.test(e?.message)?'Bluetooth in den Einstellungen einschalten und erneut verbinden':/permission|unauthorized/i.test(e?.message)?'Bluetooth in den App-Einstellungen erlauben':'Verbindung fehlgeschlagen')}
 }
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
+// Beim Ansichtswechsel kann der WebView-Timer noch pausiert sein.
+function fwPulsAktuell(){
+ if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return false;
+ const age=Date.now()-FW.kurve?.at(-1)?.time;
+ return age>=0&&age<=3000;
+}
 function fwPulsVeraltet(){
  if(!FW.puls)return;
  if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
- const age=Date.now()-FW.kurve.at(-1).time;
- if(age<0||age>=10000)return fwPulsSetzen(null);
+ const age=Date.now()-FW.kurve?.at(-1)?.time;
+ if(!Number.isFinite(age)||age<0||age>=10000)return fwPulsSetzen(null);
  if(age<=3000){
   // Auch bei einem zu früh ausgelösten Timer bleibt die Signalgrenze aktiv.
   clearTimeout(FW.signal);
@@ -152,7 +159,10 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
  document.querySelectorAll('#fwHub [data-fw-puls]').forEach(x=>{x.hidden=!FW.puls;x.querySelector('b').textContent=FW.puls||''});
  fwGurtZeigen();fwPauseHinweis();
 }
-const fwPulsHtml = () => `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+const fwPulsHtml = () => {
+ if(FW.puls&&!fwPulsAktuell())fwPulsVeraltet();
+ return `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+};
 
 /* ---------- Bildschirme ---------- */
 function fwHub(){ let h = document.getElementById('fwHub'); if(!h){ h = document.createElement('div'); h.id = 'fwHub'; h.setAttribute('role', 'dialog'); h.setAttribute('aria-label', 'Training'); document.body.appendChild(h); } return h; }
