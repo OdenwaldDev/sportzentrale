@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.854', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.855', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20281,6 +20281,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.855',v:'0.99.855',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Kaderplatz schneller finden und Freigaben sicher nachprüfen.',punkte:[{t:'Bei der B-Jugend werden eindeutige Schreibweisen wie Müller und Mueller mit passendem Jahrgang vorausgewählt.'},{t:'Bei einer unklaren Spielerfreigabe kannst du die Anfrage neu laden, ohne die Entscheidung erneut abzuschicken.'}]},
   {id:'0.99.854',v:'0.99.854',datum:'2026-12-27',titel:'Dein Laufmonat',kurz:'Vergleiche deine Free Runs mit dem Vormonat.',punkte:[{t:'Unter „Deine Entwicklung“ siehst du Kilometer und Läufe für gleich viele abgeschlossene Tage beider Monate, sofern auf diesem Gerät für beide Zeiträume Läufe vorliegen.'},{t:'Der Uhrenabgleich unterscheidet direkt aufeinanderfolgende Läufe und berücksichtigt offene Prüfungen.'}]},
   {id:'0.99.853',v:'0.99.853',datum:'2026-12-27',titel:'Laufaufzeichnung',kurz:'Zuverlässiger starten und weiterlaufen.',punkte:[{t:'Die App bestätigt frühe GPS-Punkte auf Android erst nach dem Speichern.'},{t:'Falls die Anfrage zum Wachhalten des Displays hängen bleibt, versucht es die App automatisch erneut.'}]},
   {id:'0.99.852',v:'0.99.852',datum:'2026-12-27',titel:'Deine Laufwoche',kurz:'Sieh im Ziel, wie weit du diese Woche gekommen bist.',punkte:[{t:'Unter Laufoptionen kannst du dir ein privates Kilometerziel für deine Free Runs setzen.'},{t:'Zentrieren bringt dich auf der Karte zurück zum letzten GPS-Punkt. Der Pfeil zeigt deine letzte Bewegungsrichtung.'}]},
@@ -38229,7 +38230,21 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   const folge=++zgLadenFolge, konto=SVU?.id;
   const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
   if(!aktuell())return;
-  let K; try{ const { data, error } = await SVB.sb.rpc('zugang_korb', { p_id:id }); if(error) throw error; K = data; }
+  // Gemeinsames Zeitfenster nur für Lesezugriffe. Entscheidungen nie automatisch wiederholen.
+  const bis=Date.now()+15000;
+  let gemeldet=false;
+  async function laden(abruf){
+    let timer,hinweis;
+    try{
+      if(!gemeldet)hinweis=setTimeout(()=>{
+        if(aktuell()){gemeldet=true;kToast('Anfrage wird geladen …');}
+      },800);
+      return await Promise.race([abruf,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('Laden dauert zu lange. Bitte öffne die Anfrage erneut.')),Math.max(0,bis-Date.now()));
+      })]);
+    }finally{clearTimeout(timer);clearTimeout(hinweis);}
+  }
+  let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
   catch(e){if(aktuell())zgFehler(id,e);return;}
   if(!aktuell())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
@@ -38251,7 +38266,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
-  if(frDarf){try{katalog=await r80Bereiche();}catch(e){kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
+  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
   const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
   const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
@@ -38260,12 +38275,12 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   let bestehendeTermine=null;
   if(K.frei && K.rolle_jetzt==='spieler' && K.rechte_aendern){
     try{
-      const {data,error}=await SVB.sb.rpc('admin_rechte',{p_user:id});
+      const {data,error}=await laden(SVB.sb.rpc('admin_rechte',{p_user:id}));
       if(error)throw error;
       const termin=data?.bereiche?.find(b=>b.key==='termine');
       if(!termin)throw Error();
       bestehendeTermine=termin.ausnahme??!!termin.vorgabe;
-    }catch(e){kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
+    }catch(e){if(aktuell())kToast('Die Spielerrechte konnten nicht geladen werden. Öffne den Korb noch einmal.');return;}
   }
   const bisher=k=>eff()==='spieler' && k==='termine' && bestehendeTermine!==null ? bestehendeTermine : std(k);
   const an = k => k in Z.hand ? Z.hand[k] : (bisher(k) || (eff()!=='spieler' && !!K.rechte_aendern && k in plus));   // ohne das Recht dazu zeigt der Korb nur, was die Rolle wirklich bringt
@@ -38462,7 +38477,27 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
       await svAdminRender(true);
       // 0.99.45: „Spieler bestätigt“ mit den übrigen Wartenden (svm113.js)
       if(hier && aktuell() && !document.querySelector('#zk') && typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
-    }catch(e){ formular.inert=false;b.disabled=false;b.innerHTML=beschriftung;if(nochOffen())zgFehler(id,e); }
+    }catch(e){
+      formular.inert=false;b.disabled=false;b.innerHTML=beschriftung;
+      if(!nochOffen())return;
+      zgFehler(id,e);
+      if(K.frei||rolle!=='spieler'||!nochOffen())return;
+      // Eine parallele Zuordnung oder ein abgebrochener Abruf kann den Stand geändert haben.
+      // Kein zweiter Schreibversuch auf Grundlage der alten Auswahl.
+      const konflikt=/anderen Konto|schon ein Konto|bereits belegt|23505/i.test(String(e?.message||e))||e?.code==='23505';
+      const text=document.createElement('p'),neu=document.createElement('button'),ab=document.createElement('button');
+      text.setAttribute('role','status');
+      text.textContent=konflikt?'Der Kaderplatz ist inzwischen belegt. Prüfe die aktuelle Zuordnung.':'Freigabe nicht bestätigt. Prüfe zuerst den aktuellen Stand.';
+      neu.type=ab.type='button';neu.className='btn';ab.className='btn ghost';
+      neu.textContent='Anfrage neu laden';ab.textContent='Schließen';
+      neu.onclick=()=>{
+        if(!nochOffen())return;
+        neu.disabled=true;closeOverlay();
+        void zgKorb(id,rolleWahl,nachpflege,zielAktuell);
+      };
+      ab.onclick=()=>closeOverlay();
+      formular.replaceChildren(text,neu,ab);neu.focus();
+    }
     finally{formular.inert=false;}
   };
   return true;
@@ -56324,7 +56359,7 @@ function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
 function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
 
 function jkTreffer696(name,kader){
- const norm=s=>s.toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
+ const norm=s=>s.normalize('NFC').toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
  const dist=(a,b)=>{
   let d=Array.from({length:b.length+1},(_,i)=>i);
   for(let i=0;i<a.length;i++){
@@ -56406,15 +56441,20 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    for(const a of rows){
     const cards=jkTreffer696(a.name,data.kader),first=cards[0];
     const clean=s=>s.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
-    const exact=first?.d===0&&cards[1]?.d!==0&&/^\d{4}$/.test(a.jahr)&&Number(first.jahr)===Number(a.jahr)
-     &&first.vor?.trim()&&first.nach?.trim()&&[first.vor+' '+first.nach,first.nach+' '+first.vor].some(n=>clean(n)===clean(a.name));
+    const eindeutig=first?.d===0&&cards[1]?.d!==0&&/^\d{4}$/.test(a.jahr)&&Number(first.jahr)===Number(a.jahr)
+     &&first.vor?.trim()&&first.nach?.trim();
+    const namen=eindeutig?[first.vor+' '+first.nach,first.nach+' '+first.vor]:[];
+    const exact=namen.some(n=>clean(n)===clean(a.name));
+    // Nur deutsche Ersatzschreibweisen. Wortgrenzen und Bindestriche bleiben erhalten.
+    const ersatz=s=>clean(s).replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss');
+    const variante=!exact&&namen.some(n=>ersatz(n)===ersatz(a.name));
     const row=document.createElement('article');row.className='card jk-request';
     row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b>'+
      '<div class="jk-request-meta">Jahrgang '+jkE(a.jahr||'unbekannt')+
      (a.vorab?'<br>Eltern unterschreiben nach deiner Bestätigung.':a.datum?'<br>Eltern haben unterschrieben · Geburtsdatum: '+jkE(a.datum)+(a.telefon?'<br>Handy endet auf '+jkE(String(a.telefon).slice(-4)):''):'')+'</div>'+
      (first?.d===1&&cards[1]?.d!==1&&Number(first.jahr)===Number(a.jahr)&&a.jahr?'<p>Ähnliche Schreibweise · '+jkE(first.vor+' '+first.nach)+' · Jahrgang passt. Bitte persönlich prüfen.</p>':'<p>Bitte gleiche die Angaben persönlich mit dem Spieler ab.</p>')+
      '<label class="jk-f">Spieler im B-Kader<select><option value="">Spieler auswählen</option>'+
-     cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
+     cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+((exact||variante)&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
      '<small></small><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
     const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
     const chosen=document.createElement('span');
@@ -56426,7 +56466,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      const selected=cards.find(v=>String(v.id)===sel.value);
      const meta=row.querySelector('small');
      meta.dataset.mismatch=String(!!(selected?.jahr&&a.jahr&&Number(selected.jahr)!==Number(a.jahr)));
-     meta.textContent=meta.dataset.mismatch==='true'?'Jahrgang weicht ab. Bitte vor der Bestätigung prüfen.':!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':'Manuell ausgewählt · bitte persönlich prüfen.';
+     meta.textContent=meta.dataset.mismatch==='true'?'Jahrgang weicht ab. Bitte vor der Bestätigung prüfen.':!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':variante&&sel.value===String(first.id)?'Schreibvariante · Jahrgang stimmt überein.':'Manuell ausgewählt · bitte persönlich prüfen.';
     };sel.onchange();
     const check=document.createElement('div');row.append(check);
     function fragen(positiv){

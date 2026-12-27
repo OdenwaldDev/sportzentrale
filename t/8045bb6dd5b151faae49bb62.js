@@ -29,7 +29,7 @@ function jkLink(tok){ return svBasis() + 'eltern.html#t=' + tok; }
 function jkText(vor, link, bis){ return `Hallo, ${vor} kann ab sofort in unserer Vereins-App sehen, wann Training und Spiele sind, und selbst zu- oder absagen. Dafür braucht es eure Einwilligung als Eltern. Bitte öffnet den Link, lest kurz durch und unterschreibt am Handy:\n${link}\n\nDer Link gilt bis zum ${new Date(bis).toLocaleDateString('de-DE')} und nur für ${vor}. Danach bekommt ${vor} eine Mail zum Anmelden.`; }
 
 function jkTreffer696(name,kader){
- const norm=s=>s.toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
+ const norm=s=>s.normalize('NFC').toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss').normalize('NFD').replace(/[^a-z0-9]/g,'');
  const dist=(a,b)=>{
   let d=Array.from({length:b.length+1},(_,i)=>i);
   for(let i=0;i<a.length;i++){
@@ -111,15 +111,20 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    for(const a of rows){
     const cards=jkTreffer696(a.name,data.kader),first=cards[0];
     const clean=s=>s.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
-    const exact=first?.d===0&&cards[1]?.d!==0&&/^\d{4}$/.test(a.jahr)&&Number(first.jahr)===Number(a.jahr)
-     &&first.vor?.trim()&&first.nach?.trim()&&[first.vor+' '+first.nach,first.nach+' '+first.vor].some(n=>clean(n)===clean(a.name));
+    const eindeutig=first?.d===0&&cards[1]?.d!==0&&/^\d{4}$/.test(a.jahr)&&Number(first.jahr)===Number(a.jahr)
+     &&first.vor?.trim()&&first.nach?.trim();
+    const namen=eindeutig?[first.vor+' '+first.nach,first.nach+' '+first.vor]:[];
+    const exact=namen.some(n=>clean(n)===clean(a.name));
+    // Nur deutsche Ersatzschreibweisen. Wortgrenzen und Bindestriche bleiben erhalten.
+    const ersatz=s=>clean(s).replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss');
+    const variante=!exact&&namen.some(n=>ersatz(n)===ersatz(a.name));
     const row=document.createElement('article');row.className='card jk-request';
     row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b>'+
      '<div class="jk-request-meta">Jahrgang '+jkE(a.jahr||'unbekannt')+
      (a.vorab?'<br>Eltern unterschreiben nach deiner Bestätigung.':a.datum?'<br>Eltern haben unterschrieben · Geburtsdatum: '+jkE(a.datum)+(a.telefon?'<br>Handy endet auf '+jkE(String(a.telefon).slice(-4)):''):'')+'</div>'+
      (first?.d===1&&cards[1]?.d!==1&&Number(first.jahr)===Number(a.jahr)&&a.jahr?'<p>Ähnliche Schreibweise · '+jkE(first.vor+' '+first.nach)+' · Jahrgang passt. Bitte persönlich prüfen.</p>':'<p>Bitte gleiche die Angaben persönlich mit dem Spieler ab.</p>')+
      '<label class="jk-f">Spieler im B-Kader<select><option value="">Spieler auswählen</option>'+
-     cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
+     cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+((exact||variante)&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
      '<small></small><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
     const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
     const chosen=document.createElement('span');
@@ -131,7 +136,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      const selected=cards.find(v=>String(v.id)===sel.value);
      const meta=row.querySelector('small');
      meta.dataset.mismatch=String(!!(selected?.jahr&&a.jahr&&Number(selected.jahr)!==Number(a.jahr)));
-     meta.textContent=meta.dataset.mismatch==='true'?'Jahrgang weicht ab. Bitte vor der Bestätigung prüfen.':!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':'Manuell ausgewählt · bitte persönlich prüfen.';
+     meta.textContent=meta.dataset.mismatch==='true'?'Jahrgang weicht ab. Bitte vor der Bestätigung prüfen.':!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':variante&&sel.value===String(first.id)?'Schreibvariante · Jahrgang stimmt überein.':'Manuell ausgewählt · bitte persönlich prüfen.';
     };sel.onchange();
     const check=document.createElement('div');row.append(check);
     function fragen(positiv){
