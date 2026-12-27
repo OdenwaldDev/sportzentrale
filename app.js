@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.873', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.874', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.874',v:'0.99.874',datum:'2026-12-27',titel:'Zurück zur Stoppuhr',kurz:'Die Free-Run-Kachel der B-Jugend zeigt, ob die Zeit läuft.',punkte:[{t:'Öffne Free Run im selben Tab, um zur laufenden Zeit oder zur Auswertung zurückzukehren. Nach 24 Stunden verfällt die ungespeicherte Zeit.'}]},
   {id:'0.99.873',v:'0.99.873',datum:'2026-12-27',titel:'Free Run sicher speichern',kurz:'Gespeicherte Läufe bleiben nach einem Neustart im Verlauf.',punkte:[{t:'Ist der Speicher voll, bleibt die Auswertung offen. Du kannst Platz schaffen und erneut speichern.'}]},
   {id:'0.99.872',v:'0.99.872',datum:'2026-12-27',titel:'Direkt loslaufen',kurz:'Die Laufoptionen stehen jetzt neben dem Startknopf.',punkte:[{t:'Unter ☰ findest du in der Challenge Uhrenabgleich und Laufband, im Free Run dein Wochenziel und die Synchronisierung.'}]},
   {id:'0.99.871',v:'0.99.871',datum:'2026-12-27',titel:'Mitteilungen und Warteliste',kurz:'Deine Mitteilungen öffnen mit weniger Datenabrufen.',punkte:[{t:'Die Warteliste gleicht offene Anfragen bei der Rückkehr zur App ab. Erledigte Anfragen verschwinden auch aus den Neuigkeiten.'}]},
@@ -85087,6 +85088,7 @@ const P696 = (() => {
   }
   async function logout(uid){
     freeDialog?.close();
+    if(uid){clearJuniorTimer(uid);refreshJuniorBanners()}
     clubLinkPending=false;
     if(!uid)return;
     stopLesefeed();preview?.close();
@@ -85163,9 +85165,26 @@ const P696 = (() => {
   };
   window.addEventListener('offline',recheckHome);
   window.addEventListener('online',recheckHome);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){void recheckHome();if(dlg?.open)void liveKilometer(true);}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshJuniorBanners();void recheckHome();if(dlg?.open)void liveKilometer(true);}});
   if(typeof renderHome==='function'){const old=renderHome;renderHome=function(){const r=old.apply(this,arguments);void home(true);return r;};}
   if(clubLinkPending)setTimeout(followClubLink,0);
+  // Nur im aktuellen Tab und je Konto. Keine GPS-, Gesundheits- oder Formulardaten.
+  const juniorTimerKey=uid=>'sv696/timer/v1/'+uid;
+  function clearJuniorTimer(uid){
+    try{sessionStorage.removeItem(juniorTimerKey(uid))}catch{}
+  }
+  function juniorTimer(uid,history){
+    try{
+      const raw=sessionStorage.getItem(juniorTimerKey(uid));
+      if(!raw)return null;
+      const {started,ended}=JSON.parse(raw),now=Date.now();
+      if(Number.isSafeInteger(started)&&started>0&&started<=now&&now-started<86400000&&
+          Number.isSafeInteger(ended)&&(ended===0||ended>=started&&ended<=now)&&
+          !history.some(x=>x.manual&&x.id===started))return {started,ended};
+    }catch{}
+    clearJuniorTimer(uid);
+    return null;
+  }
   let freeDialog=null;
   function eligible696(r,m){
     const sec=r?.best?.[m];
@@ -85216,10 +85235,31 @@ const P696 = (() => {
       disconnectedCallback(){clearTimeout(this.timer);document.removeEventListener('visibilitychange',this.update)}
     });
   }
+  const timerOwners=new WeakMap();
+  function paintJuniorBanner(button){
+    const uid=timerOwners.get(button);
+    let timer=uid&&uid===me()?juniorTimer(uid,[]):null;
+    if(timer){
+      try{
+        const rows=JSON.parse(localStorage.getItem('sv696/free/v1/'+uid)||'[]');
+        if(Array.isArray(rows)&&rows.some(x=>x?.manual&&x.id===timer.started)){
+          clearJuniorTimer(uid);timer=null;
+        }
+      }catch{}
+    }
+    button.querySelector('span').textContent=timer?(timer.ended?'Zeit gestoppt':'Stoppuhr läuft'):'Zählt nicht zur Laufchallenge.';
+    button.querySelector('b').firstChild.nodeValue=(timer?(timer.ended?'Lauf auswerten':'Zur Stoppuhr'):'Freier Lauf')+' ';
+  }
+  function refreshJuniorBanners(){
+    document.querySelectorAll('button.fr696').forEach(button=>{
+      if(timerOwners.has(button))paintJuniorBanner(button);
+    });
+  }
   function freeBanner(junior=false){
     const button=document.createElement('button'),uid=me();
     button.type='button';button.className='fr696';
     button.innerHTML='<small>696 RUN CLUB</small><strong>Free Run</strong><span>Zählt nicht zur Laufchallenge.</span><b>Freier Lauf <i>→</i></b>';
+    if(junior){timerOwners.set(button,uid);paintJuniorBanner(button)}
     button.onclick=()=>{if(uid&&uid===me())void freeOpen(junior,button)};
     return button;
   }
@@ -85254,6 +85294,14 @@ const P696 = (() => {
       }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
     }
     try{history=readFreeHistory(true)}catch{}
+    if(junior){
+      const resume=juniorTimer(uid,history);
+      if(resume)({started,ended}=resume);
+    }
+    function saveTimer(){
+      try{sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify({started,ended}))}
+      catch{clearJuniorTimer(uid);say('Stoppuhr nur hier verfügbar. Lass die Ansicht bis zum Speichern offen.')}
+    }
     const goalKey='sv696/week-goal/v1/'+uid;
     let goal=0;
     try{
@@ -85354,7 +85402,7 @@ const P696 = (() => {
     function clearFreeMap(){
       area.querySelector('[data-free-map]')?.__laufkarte?.map.remove();
     }
-    modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;source?.focus()},{once:true});
+    modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;if(junior)refreshJuniorBanners();source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
     const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let finishCard=null,feedAccess=null,finishedRun=null;
@@ -85615,13 +85663,14 @@ const P696 = (() => {
         '<button class="p696-btn" value="no" autofocus>Abbrechen</button><button class="p696-btn" value="yes">Bestätigen</button></form>';
       modal.append(q);q.addEventListener('close',()=>{q.remove();resolve(valid()&&q.returnValue==='yes')},{once:true});q.showModal();
     });
-    modal.oncancel=e=>{if(e.target===modal&&(waiting||junior&&started))e.preventDefault()};
+    const timerCanClose=()=>junior&&started&&!ended&&juniorTimer(uid,history)?.started===started;
+    modal.oncancel=e=>{if(e.target===modal&&(waiting||junior&&started&&!timerCanClose()))e.preventDefault()};
     modal.onclick=async ev=>{
       const btn=ev.target.closest('[data-go]');if(!btn||waiting||!valid())return;
       const cmd=btn.dataset.go,r=T.state().run;
       waiting=true;btn.disabled=true;say('');
       try{
-        if(cmd==='close'){if(junior&&started&&!await ask('Stoppuhr und Lauf verwerfen?'))return;modal.close();return}
+        if(cmd==='close'){if(junior&&started&&!timerCanClose()){if(!await ask('Stoppuhr und Lauf verwerfen?'))return;clearJuniorTimer(uid)}modal.close();return}
         if((cmd==='goalSave'||cmd==='goalOff')&&phase==='ready'){
           const field=area.querySelector('[data-goal-km]');
           const raw=field.value.trim().replace(',','.');
@@ -85720,11 +85769,11 @@ const P696 = (() => {
         }
         if(cmd==='go'||cmd==='switchRun'){
           finishedRun=null;
-          if(junior)started=Date.now();
+          if(junior){started=Date.now();saveTimer()}
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
         }
         if(cmd==='resume'&&r?.free)await T.weiter();
-        if(cmd==='end'){if(junior)ended=Date.now();else if(r?.free)await T.beenden()}
+        if(cmd==='end'){if(junior){ended=Date.now();saveTimer()}else if(r?.free)await T.beenden()}
         if(cmd==='drop'&&!await ask('Diesen Lauf verwerfen?'))return;
         if(cmd==='save'){
           const m=junior?Math.round(Number(area.querySelector('[name=km]').value.replace(',','.'))*1000):r?.preview;
@@ -85763,7 +85812,7 @@ const P696 = (() => {
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
           say('Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. '+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?'Ø Puls '+Math.round(beatArea/beatMs)+' bpm · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Du hast den Lauf als fordernd erlebt. Plane Zeit für Erholung ein.':''));
         }
-        if(cmd==='save'||cmd==='drop'){if(!junior&&r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
+        if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
         }}
       }catch(err){say(err.message||'Bitte erneut versuchen.')}

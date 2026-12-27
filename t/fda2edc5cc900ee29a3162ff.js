@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.874',v:'0.99.874',datum:'2026-12-27',titel:'Zurück zur Stoppuhr',kurz:'Die Free-Run-Kachel der B-Jugend zeigt, ob die Zeit läuft.',punkte:[{t:'Öffne Free Run im selben Tab, um zur laufenden Zeit oder zur Auswertung zurückzukehren. Nach 24 Stunden verfällt die ungespeicherte Zeit.'}]},
   {id:'0.99.873',v:'0.99.873',datum:'2026-12-27',titel:'Free Run sicher speichern',kurz:'Gespeicherte Läufe bleiben nach einem Neustart im Verlauf.',punkte:[{t:'Ist der Speicher voll, bleibt die Auswertung offen. Du kannst Platz schaffen und erneut speichern.'}]},
   {id:'0.99.872',v:'0.99.872',datum:'2026-12-27',titel:'Direkt loslaufen',kurz:'Die Laufoptionen stehen jetzt neben dem Startknopf.',punkte:[{t:'Unter ☰ findest du in der Challenge Uhrenabgleich und Laufband, im Free Run dein Wochenziel und die Synchronisierung.'}]},
   {id:'0.99.871',v:'0.99.871',datum:'2026-12-27',titel:'Mitteilungen und Warteliste',kurz:'Deine Mitteilungen öffnen mit weniger Datenabrufen.',punkte:[{t:'Die Warteliste gleicht offene Anfragen bei der Rückkehr zur App ab. Erledigte Anfragen verschwinden auch aus den Neuigkeiten.'}]},
