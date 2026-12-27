@@ -1321,6 +1321,8 @@ const P696 = (() => {
     };
     const watch=new MutationObserver(update);watch.observe(wert,{childList:true,attributes:true,characterData:true,subtree:true});
     const stop=root.stop;
+    // Beim Tabwechsel den Sensor trennen, die Zonenskala für den nächsten Start behalten.
+    root.disconnectSensor=()=>{stop();update()};
     root.stop=()=>{watch.disconnect();stop();zone.textContent='';zone.hidden=true;delete root.dataset.zone;max.value='';};
     update();
   }
