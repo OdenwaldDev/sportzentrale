@@ -854,6 +854,19 @@
         else if(pendingReceipt)scheduleReceipt();
       },true);
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      // Das oberste Menü zuerst schließen. Unterdialoge behalten ihr eigenes Zurück.
+      const openOptions=()=>dlg.querySelector(':scope > header .rc-options[open]');
+      dlg.addEventListener('cancel',e=>{
+        const menu=openOptions();
+        if(e.target!==dlg||!menu)return;
+        e.preventDefault();
+        menu.open=false;
+        menu.querySelector('summary').focus({preventScroll:true});
+      });
+      dlg.addEventListener('click',e=>{
+        const menu=openOptions();
+        if(menu&&!menu.contains(e.target))menu.open=false;
+      },true);
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}

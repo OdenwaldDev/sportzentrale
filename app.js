@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.881', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.882', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.882',v:'0.99.882',datum:'2026-12-28',titel:'Run Club',kurz:'Das Menü bleibt bei GPS-Updates offen.',punkte:[{t:'Tippe neben das Menü oder drücke Escape, um es zu schließen.'}]},
   {id:'0.99.881',v:'0.99.881',datum:'2026-12-27',titel:'Dein Team anfeuern',kurz:'Tippe für den Daumen oder halte ihn für weitere Reaktionen gedrückt.',punkte:[{t:'Offene Packs stehen in der Sammlung vorne. Für Kilometerboxen gelten einheitliche Regeln.'},{t:'Health zeigt dir, wie viele Tage in den Vergleich einfließen.'}]},
   {id:'0.99.880',v:'0.99.880',datum:'2026-12-27',titel:'Wieder online',kurz:'Dein Lauf verschwindet nach der Übertragung aus der Warteliste.',punkte:[{t:'Offene Eingaben bleiben erhalten. Nach dem Schließen lädt das Ergebnis.'}]},
   {id:'0.99.879',v:'0.99.879',datum:'2026-12-27',titel:'Sicher im Ziel',kurz:'Du siehst, ob dein Lauf schon übertragen wurde.',punkte:[{t:'Während der Übertragung bleibt der Speicherknopf gesperrt.'}]},
@@ -82850,10 +82851,22 @@ const P696 = (() => {
     if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     // Offene Blätter (Eintragen, Pack, Duell) bleiben beim Neuzeichnen stehen, sonst verschwinden sie mitten im Tippen
     if(spiel){[...dlg.childNodes].forEach(n=>{if(!(n.nodeName==='DIALOG'&&n.open))n.remove();});dlg.insertAdjacentHTML('afterbegin',spielHuelle());if(offline)dlg.querySelector('.p696sp-zurueck')?.remove();}
-    else dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(more?'<details class="rc-options"><summary aria-label="Mehr"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div>'+more+'</div></details>':'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
-      '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
+    else {
+      const header='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(more?'<details class="rc-options"><summary aria-label="Mehr"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div>'+more+'</div></details>':'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>';
+      const content='<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+(!offline&&typeof P696Spiel!=='undefined'?P696Spiel.html(tab,d):'')+'</div>'+
       '<nav aria-label="Laufchallenge">'+tabs.filter(([id])=>!['profil','puls'].includes(id)).map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
+      // Ein GPS-Update darf den Menüknopf unter dem Finger nicht ersetzen.
+      const head=dlg.firstElementChild,owner=me();
+      const same=head?.rcMenu;
+      if(same&&same.owner===owner&&owner===viewOwner&&same.round===d.id&&same.tab===tab&&same.header===header){
+        while(dlg.lastChild!==head)dlg.lastChild.remove();
+        dlg.insertAdjacentHTML('beforeend',content);
+      }else{
+        dlg.innerHTML=header+content;
+        dlg.firstElementChild.rcMenu={owner,round:d.id,tab,header};
+      }
+    }
 
     clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;
     if(dlg.querySelector('.p696-setup')){
@@ -85171,6 +85184,19 @@ const P696 = (() => {
         else if(pendingReceipt)scheduleReceipt();
       },true);
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
+      // Das oberste Menü zuerst schließen. Unterdialoge behalten ihr eigenes Zurück.
+      const openOptions=()=>dlg.querySelector(':scope > header .rc-options[open]');
+      dlg.addEventListener('cancel',e=>{
+        const menu=openOptions();
+        if(e.target!==dlg||!menu)return;
+        e.preventDefault();
+        menu.open=false;
+        menu.querySelector('summary').focus({preventScroll:true});
+      });
+      dlg.addEventListener('click',e=>{
+        const menu=openOptions();
+        if(menu&&!menu.contains(e.target))menu.open=false;
+      },true);
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
