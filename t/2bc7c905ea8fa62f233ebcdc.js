@@ -791,7 +791,13 @@ const P696Tracker = (() => {
     return syncWork;
   }
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();return r.id;}
-  window.addEventListener('online',()=>{void sync().catch(()=>{});});
+  // Tracker und geöffnete Ansicht warten auf denselben Abgleich je Online-Ereignis.
+  const onlineSync=new WeakMap();
+  function reconnect(event){
+    if(!onlineSync.has(event))onlineSync.set(event,sync());
+    return onlineSync.get(event);
+  }
+  window.addEventListener('online',event=>{void reconnect(event).catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
@@ -817,7 +823,7 @@ const P696Tracker = (() => {
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */

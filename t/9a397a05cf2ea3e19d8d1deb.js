@@ -537,6 +537,8 @@
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
     d=next;d.stand=teamStand||alterStand;farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    if(pendingReceipt&&pendingReceipt.owner===uid&&pendingReceipt.c===next.id&&next.meine?.some(row=>row.id===pendingReceipt.serverId))pendingReceipt=null;
+    updateRunNotice();
     if(member)rememberStand(uid);
     render();live();
   }
@@ -700,7 +702,7 @@
         });
         if(!runCurrent())return;
         if(r&&T.entfernt(r.id)){lastReceipt=null;msg(ENTFERNT[T.entfernt(r.id)]);}
-        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':'Auf diesem Gerät gesichert. Noch nicht übertragen.');}
+        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':LOCAL_RUN_NOTICE);}
       }
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){if(!runCurrent())return;
@@ -823,6 +825,7 @@
     }catch(error){if(pending)pending.target=null;if(runCurrent())msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
     finally{
       busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');pulseNavigation=null;
+      if(pendingReceipt)scheduleReceipt();
       if(pending?.target&&pending.owner===me()&&pending.generation===openGeneration&&dlg.open&&d?.id===pending.round){
         const next=[...dlg.querySelectorAll('button[data-go]')].find(x=>x.dataset.go===pending.target&&!x.disabled&&x.getClientRects().length);
         next?.click();
@@ -838,6 +841,10 @@
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
+      dlg.addEventListener('close',event=>{
+        if(event.target===dlg){pendingReceipt=null;clearTimeout(retryRefresh)}
+        else if(pendingReceipt)scheduleReceipt();
+      },true);
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
@@ -1112,17 +1119,57 @@
     }
     await T.logout(uid).catch(()=>{});
   }
-  window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
-  let retryRefresh;
-  window.addEventListener('p696nachgesendet',({detail:x})=>{
-    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c)return;
-    queue=queue.filter(row=>row.id!==x.id);
+  window.addEventListener('online',event=>{
+    if(!dlg?.open||viewOwner!==me()||!(offline||queue.length))return;
+    const uid=viewOwner,round=d?.id,epoch=openGeneration;
+    const current=()=>dlg?.open&&epoch===openGeneration&&uid===me()&&viewOwner===uid&&round===d?.id;
+    void T.reconnect(event).then(()=>{
+      if(!current())return;
+      const confirmed=queue.filter(row=>T.receiptFor(row.id,round));
+      if(confirmed.length){
+        queue=queue.filter(row=>!confirmed.includes(row));
+        updateRunNotice();
+        paintWaitingList();
+        if(document.hidden||dlg.querySelector('dialog[open]')||busy){
+          pendingReceipt={owner:uid,c:round,epoch,serverId:T.receiptFor(confirmed[0].id,round)};
+          scheduleReceipt();
+          return;
+        }
+      }
+      return refresh(round);
+    }).catch(err=>{if(current())msg(err.message)});
+  });
+  function paintWaitingList(){
+    const list=dlg.querySelector('[data-warteliste]');
+    if(list&&spielRunde())list.outerHTML=warteschlange();
+  }
+  let retryRefresh,pendingReceipt;
+  function refreshReceipt(){
+    const x=pendingReceipt;
+    if(!x)return;
+    if(!dlg?.open||openGeneration!==x.epoch||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c){
+      pendingReceipt=null;return;
+    }
+    if(document.hidden||busy||T.state().run||!['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]'))return;
+    pendingReceipt=null;
+    void refresh(x.c).catch(()=>{
+      if(dlg?.open&&openGeneration===x.epoch&&viewOwner===x.owner&&me()===x.owner&&d?.id===x.c)
+        msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.');
+    });
+  }
+  function scheduleReceipt(){
     clearTimeout(retryRefresh);
-    retryRefresh=setTimeout(()=>{
-      if(!dlg?.open||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c||busy||T.state().run||
-         !['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]')||document.hidden)return;
-      void refresh(x.c).catch(()=>msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.'));
-    },350);
+    retryRefresh=setTimeout(refreshReceipt,350);
+  }
+  document.addEventListener('visibilitychange',refreshReceipt);
+  window.addEventListener('p696nachgesendet',({detail:x})=>{
+    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c||!T.receiptFor(x.id,x.c))return;
+    queue=queue.filter(row=>row.id!==x.id);
+    if(x.id===lastReceipt?.id)updateRunNotice();
+    // Warteliste lokal korrigieren, ohne ein offenes Formular neu zu zeichnen.
+    paintWaitingList();
+    pendingReceipt={owner:x.owner,c:x.c,epoch:openGeneration,serverId:T.receiptFor(x.id,x.c)};
+    scheduleReceipt();
   });
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});

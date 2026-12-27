@@ -1062,6 +1062,11 @@ const P696 = (() => {
     if(row.phase==='conflict'||row.abgelehnt)return '<article class="p696-result"><h3>Übertragung prüfen</h3><p>'+esc(row.error||'Der Lauf konnte nicht übernommen werden.')+'</p></article>';
     return '<article class="p696-result"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>Die Aufzeichnung liegt auf diesem Gerät und wartet auf die Übertragung.</p></article>';
   }
+  const LOCAL_RUN_NOTICE='Auf diesem Gerät gesichert. Noch nicht übertragen.';
+  function updateRunNotice(){
+    if(notice===LOCAL_RUN_NOTICE&&lastReceipt?.owner===me()&&lastReceipt.c===d?.id&&
+       T.receiptFor(lastReceipt.id,d.id))msg('Lauf übertragen.');
+  }
   function receiptRun(){
     if(!lastReceipt||lastReceipt.owner!==me()||lastReceipt.c!==d?.id)return null;
     const id=T.receiptFor?.(lastReceipt.id,d.id);

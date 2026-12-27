@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.879', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.880', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.880',v:'0.99.880',datum:'2026-12-27',titel:'Wieder online',kurz:'Dein Lauf verschwindet nach der Übertragung aus der Warteliste.',punkte:[{t:'Offene Eingaben bleiben erhalten. Nach dem Schließen lädt das Ergebnis.'}]},
   {id:'0.99.879',v:'0.99.879',datum:'2026-12-27',titel:'Sicher im Ziel',kurz:'Du siehst, ob dein Lauf schon übertragen wurde.',punkte:[{t:'Während der Übertragung bleibt der Speicherknopf gesperrt.'}]},
   {id:'0.99.878',v:'0.99.878',datum:'2026-12-27',titel:'Im Ziel',kurz:'Distanz, Zeit und Tempo auf deiner Free-Run-Zielkarte.',punkte:[{t:'Bei einer Teilmessung zeigt der Pulswert nur den Durchschnitt der gemessenen Abschnitte.'}]},
   {id:'0.99.877',v:'0.99.877',datum:'2026-12-27',titel:'Uhrenabgleich',kurz:'Deine Auswahl bleibt bei einem parallelen Abgleich erhalten.',punkte:[{t:'Bei unlesbaren Free-Run-Zeiten pausiert der Outdoor-Import. Laufbandaufnahmen kannst du weiterhin auswählen.'}]},
@@ -77870,7 +77871,13 @@ const P696Tracker = (() => {
     return syncWork;
   }
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();return r.id;}
-  window.addEventListener('online',()=>{void sync().catch(()=>{});});
+  // Tracker und geöffnete Ansicht warten auf denselben Abgleich je Online-Ereignis.
+  const onlineSync=new WeakMap();
+  function reconnect(event){
+    if(!onlineSync.has(event))onlineSync.set(event,sync());
+    return onlineSync.get(event);
+  }
+  window.addEventListener('online',event=>{void reconnect(event).catch(()=>{});});
   window.addEventListener('pagehide',()=>{if(run)void pause(spielt(run)?'Die Messung startet wieder …':'Sitzung beendet.');});
   const nochmal=()=>{void (run?weiter():fortsetzen()).catch(()=>{});};
   window.addEventListener('pageshow',e=>{if(e.persisted&&(!run||spielt(run)))nochmal();});
@@ -77896,7 +77903,7 @@ const P696Tracker = (() => {
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
   });
-  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
@@ -83119,6 +83126,11 @@ const P696 = (() => {
     if(row.phase==='conflict'||row.abgelehnt)return '<article class="p696-result"><h3>Übertragung prüfen</h3><p>'+esc(row.error||'Der Lauf konnte nicht übernommen werden.')+'</p></article>';
     return '<article class="p696-result"><div class="p696-kicker">Im Ziel</div><h3>Lauf gespeichert</h3><p>Die Aufzeichnung liegt auf diesem Gerät und wartet auf die Übertragung.</p></article>';
   }
+  const LOCAL_RUN_NOTICE='Auf diesem Gerät gesichert. Noch nicht übertragen.';
+  function updateRunNotice(){
+    if(notice===LOCAL_RUN_NOTICE&&lastReceipt?.owner===me()&&lastReceipt.c===d?.id&&
+       T.receiptFor(lastReceipt.id,d.id))msg('Lauf übertragen.');
+  }
   function receiptRun(){
     if(!lastReceipt||lastReceipt.owner!==me()||lastReceipt.c!==d?.id)return null;
     const id=T.receiptFor?.(lastReceipt.id,d.id);
@@ -84601,6 +84613,8 @@ const P696 = (() => {
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
     d=next;d.stand=teamStand||alterStand;farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    if(pendingReceipt&&pendingReceipt.owner===uid&&pendingReceipt.c===next.id&&next.meine?.some(row=>row.id===pendingReceipt.serverId))pendingReceipt=null;
+    updateRunNotice();
     if(member)rememberStand(uid);
     render();live();
   }
@@ -84764,7 +84778,7 @@ const P696 = (() => {
         });
         if(!runCurrent())return;
         if(r&&T.entfernt(r.id)){lastReceipt=null;msg(ENTFERNT[T.entfernt(r.id)]);}
-        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':'Auf diesem Gerät gesichert. Noch nicht übertragen.');}
+        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':LOCAL_RUN_NOTICE);}
       }
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){if(!runCurrent())return;
@@ -84887,6 +84901,7 @@ const P696 = (() => {
     }catch(error){if(pending)pending.target=null;if(runCurrent())msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
     finally{
       busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');pulseNavigation=null;
+      if(pendingReceipt)scheduleReceipt();
       if(pending?.target&&pending.owner===me()&&pending.generation===openGeneration&&dlg.open&&d?.id===pending.round){
         const next=[...dlg.querySelectorAll('button[data-go]')].find(x=>x.dataset.go===pending.target&&!x.disabled&&x.getClientRects().length);
         next?.click();
@@ -84902,6 +84917,10 @@ const P696 = (() => {
   async function open(id,initialTab='team'){
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
+      dlg.addEventListener('close',event=>{
+        if(event.target===dlg){pendingReceipt=null;clearTimeout(retryRefresh)}
+        else if(pendingReceipt)scheduleReceipt();
+      },true);
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
@@ -85176,17 +85195,57 @@ const P696 = (() => {
     }
     await T.logout(uid).catch(()=>{});
   }
-  window.addEventListener('online',()=>{if(dlg?.open&&viewOwner===me()&&(offline||queue.length))void refresh().then(()=>T.sync()).then(()=>dlg.open&&refresh()).catch(err=>msg(err.message));});
-  let retryRefresh;
-  window.addEventListener('p696nachgesendet',({detail:x})=>{
-    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c)return;
-    queue=queue.filter(row=>row.id!==x.id);
+  window.addEventListener('online',event=>{
+    if(!dlg?.open||viewOwner!==me()||!(offline||queue.length))return;
+    const uid=viewOwner,round=d?.id,epoch=openGeneration;
+    const current=()=>dlg?.open&&epoch===openGeneration&&uid===me()&&viewOwner===uid&&round===d?.id;
+    void T.reconnect(event).then(()=>{
+      if(!current())return;
+      const confirmed=queue.filter(row=>T.receiptFor(row.id,round));
+      if(confirmed.length){
+        queue=queue.filter(row=>!confirmed.includes(row));
+        updateRunNotice();
+        paintWaitingList();
+        if(document.hidden||dlg.querySelector('dialog[open]')||busy){
+          pendingReceipt={owner:uid,c:round,epoch,serverId:T.receiptFor(confirmed[0].id,round)};
+          scheduleReceipt();
+          return;
+        }
+      }
+      return refresh(round);
+    }).catch(err=>{if(current())msg(err.message)});
+  });
+  function paintWaitingList(){
+    const list=dlg.querySelector('[data-warteliste]');
+    if(list&&spielRunde())list.outerHTML=warteschlange();
+  }
+  let retryRefresh,pendingReceipt;
+  function refreshReceipt(){
+    const x=pendingReceipt;
+    if(!x)return;
+    if(!dlg?.open||openGeneration!==x.epoch||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c){
+      pendingReceipt=null;return;
+    }
+    if(document.hidden||busy||T.state().run||!['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]'))return;
+    pendingReceipt=null;
+    void refresh(x.c).catch(()=>{
+      if(dlg?.open&&openGeneration===x.epoch&&viewOwner===x.owner&&me()===x.owner&&d?.id===x.c)
+        msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.');
+    });
+  }
+  function scheduleReceipt(){
     clearTimeout(retryRefresh);
-    retryRefresh=setTimeout(()=>{
-      if(!dlg?.open||viewOwner!==x.owner||me()!==x.owner||d?.id!==x.c||busy||T.state().run||
-         !['lauf','team','tabelle'].includes(tab)||dlg.querySelector('dialog[open]')||document.hidden)return;
-      void refresh(x.c).catch(()=>msg('Lauf übertragen. Anzeige beim nächsten Öffnen aktuell.'));
-    },350);
+    retryRefresh=setTimeout(refreshReceipt,350);
+  }
+  document.addEventListener('visibilitychange',refreshReceipt);
+  window.addEventListener('p696nachgesendet',({detail:x})=>{
+    if(!x||!dlg?.open||x.owner!==me()||viewOwner!==x.owner||d?.id!==x.c||!T.receiptFor(x.id,x.c))return;
+    queue=queue.filter(row=>row.id!==x.id);
+    if(x.id===lastReceipt?.id)updateRunNotice();
+    // Warteliste lokal korrigieren, ohne ein offenes Formular neu zu zeichnen.
+    paintWaitingList();
+    pendingReceipt={owner:x.owner,c:x.c,epoch:openGeneration,serverId:T.receiptFor(x.id,x.c)};
+    scheduleReceipt();
   });
   window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
     const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+Math.min(s.run?.data.punkte.length||0,2);if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
