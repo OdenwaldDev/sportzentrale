@@ -323,9 +323,12 @@ const P696Tracker = (() => {
   // falls es nicht geklappt hat (Stromsparmodus, Seite noch nicht ganz im Vordergrund). state().wach sagt der Laufseite, ob es gerade gilt.
   let wake=null,wakeFragt=false;
   async function wakeOn(){
-    if(!active||wakeFragt||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    if(!active||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    // Eine hängende Systemanfrage darf den nächsten 30-Sekunden-Takt nicht blockieren.
+    const now=globalThis.performance?.now?.()??Date.now();
+    if(wakeFragt&&now-wakeFragt.at<29000)return;
     // Beim App-Wechsel kann eine noch offene Anfrage ihre Gültigkeit verlieren.
-    const request={};wakeFragt=request;let w=null;
+    const request={at:now};wakeFragt=request;let w=null;
     try{w=await navigator.wakeLock.request('screen');}catch(_){}
     const current=wakeFragt===request;
     if(current)wakeFragt=false;
@@ -582,8 +585,11 @@ const P696Tracker = (() => {
            else{
              const persisted=receive(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
              // Android removes every buffered fix through this timestamp. Only confirm a committed snapshot.
-             if(useSystemGps&&id&&persisted)void persisted.then(()=>{
-               if(gen===generation&&allowed())return native.ack({...binding,id,time:loc.time});
+             // Der erste Fix kann vor der Kennung eintreffen. Erst nach beidem bestätigen.
+             if(useSystemGps&&persisted)void persisted.then(async()=>{
+               if(gen!==generation||!allowed())return;
+               const watchId=id??await registration;
+               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:loc.time});
              }).catch(()=>{});
            }
          }):null);

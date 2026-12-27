@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.852', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.853', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20281,6 +20281,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.853',v:'0.99.853',datum:'2026-12-27',titel:'Laufaufzeichnung',kurz:'Zuverlässiger starten und weiterlaufen.',punkte:[{t:'Die App bestätigt frühe GPS-Punkte auf Android erst nach dem Speichern.'},{t:'Falls die Anfrage zum Wachhalten des Displays hängen bleibt, versucht es die App automatisch erneut.'}]},
   {id:'0.99.852',v:'0.99.852',datum:'2026-12-27',titel:'Deine Laufwoche',kurz:'Sieh im Ziel, wie weit du diese Woche gekommen bist.',punkte:[{t:'Unter Laufoptionen kannst du dir ein privates Kilometerziel für deine Free Runs setzen.'},{t:'Zentrieren bringt dich auf der Karte zurück zum letzten GPS-Punkt. Der Pfeil zeigt deine letzte Bewegungsrichtung.'}]},
   {id:'0.99.851',v:'0.99.851',datum:'2026-12-27',titel:'Free Run, Orga und Partner',kurz:'Deine Laufwerte auf einen Blick.',punkte:[{t:'Distanz, Zeit und Pace stehen nebeneinander. Nach dem Zieleinlauf ist Speichern direkt erreichbar.'},{t:'Die Leitung sieht auch offline nur Hinweise der letzten sieben Tage in der Vorschau.'},{t:'Die Partnerzentrale überspringt gesperrte Seiten und trennt Vorbereiten und Termin starten.'}]},
   {id:'0.99.850',v:'0.99.850',datum:'2026-12-27',titel:'Direkt zur offenen Anfrage',kurz:'Erledigte Jugendanfragen werden übersprungen.',punkte:[{t:'Ist nur eine Freigabe offen, führt die Meldung direkt dorthin.'},{t:'Ein Tipp auf das Datum zeigt die Quelle des Wetterbilds.'}]},
@@ -76891,9 +76892,12 @@ const P696Tracker = (() => {
   // falls es nicht geklappt hat (Stromsparmodus, Seite noch nicht ganz im Vordergrund). state().wach sagt der Laufseite, ob es gerade gilt.
   let wake=null,wakeFragt=false;
   async function wakeOn(){
-    if(!active||wakeFragt||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    if(!active||wake&&!wake.released||document.hidden||!navigator.wakeLock?.request)return;
+    // Eine hängende Systemanfrage darf den nächsten 30-Sekunden-Takt nicht blockieren.
+    const now=globalThis.performance?.now?.()??Date.now();
+    if(wakeFragt&&now-wakeFragt.at<29000)return;
     // Beim App-Wechsel kann eine noch offene Anfrage ihre Gültigkeit verlieren.
-    const request={};wakeFragt=request;let w=null;
+    const request={at:now};wakeFragt=request;let w=null;
     try{w=await navigator.wakeLock.request('screen');}catch(_){}
     const current=wakeFragt===request;
     if(current)wakeFragt=false;
@@ -77150,8 +77154,11 @@ const P696Tracker = (() => {
            else{
              const persisted=receive(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
              // Android removes every buffered fix through this timestamp. Only confirm a committed snapshot.
-             if(useSystemGps&&id&&persisted)void persisted.then(()=>{
-               if(gen===generation&&allowed())return native.ack({...binding,id,time:loc.time});
+             // Der erste Fix kann vor der Kennung eintreffen. Erst nach beidem bestätigen.
+             if(useSystemGps&&persisted)void persisted.then(async()=>{
+               if(gen!==generation||!allowed())return;
+               const watchId=id??await registration;
+               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:loc.time});
              }).catch(()=>{});
            }
          }):null);
