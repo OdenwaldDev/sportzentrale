@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.858', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.859', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20301,6 +20301,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.859',v:'0.99.859',datum:'2026-12-27',titel:'Läufe abgleichen',kurz:'Nach einem Teilfehler bleiben nur die fehlenden Läufe zur Auswahl.',punkte:[{t:'Offene Prüfungen und Überschneidungen mit Free Run sind im Vergleich sichtbar.'},{t:'Der Uhrenimport erkennt auch Läufe, die inzwischen in einem anderen Fenster übernommen wurden.'}]},
   {id:'0.99.858',v:'0.99.858',datum:'2026-12-27',titel:'Mitteilungen',kurz:'Die Einstellungen im Run Club bleiben beim Umschalten offen.',punkte:[{t:'Bei schlechtem Empfang kannst du den Stand erneut laden.'},{t:'Auch eine Freigabeanfrage lässt sich nach einer unterbrochenen Verbindung erneut öffnen.'}]},
   {id:'0.99.857',v:'0.99.857',datum:'2026-12-27',titel:'Vereinsfinanzen',kurz:'Offene Rechnungen und prüfbare Eingänge leichter unterscheiden.',punkte:[{t:'Die Übersicht zeigt, welche Eingänge du prüfen kannst. Beim Aktualisieren bleibt die ausgewählte Rechnung im Fokus.'},{t:'Fehlende Beträge sind auch im Excel-Export gekennzeichnet. Ohne eingetragenen Puffer zeigt die App keinen freien Betrag an.'}]},
   {id:'0.99.856',v:'0.99.856',datum:'2026-12-27',titel:'Mein Konto',kurz:'Mehr Übersicht und besserer Schutz beim Kontowechsel.',punkte:[{t:'App-Link teilen und Neu laden findest du unter App-Optionen. Abmelden bleibt direkt sichtbar.'},{t:'Wenn du dein Konto löschst, bleiben die lokalen Free Runs und Wochenziele anderer Konten auf diesem Gerät erhalten.'}]},
@@ -83663,7 +83664,7 @@ const P696 = (() => {
       ['verified','pending','review'].includes(x.status)&&x.zeit>0&&
       (x.quelle!=='gps'||(!row.indoor&&!x.indoor))&&
       sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
-    if(same.some(x=>x.status!=='verified'))return {text:'Lauf bereits in Prüfung'};
+    if(same.some(x=>x.status!=='verified'))return {pending:true,text:'Lauf bereits in Prüfung'};
     if(same.some(x=>x.quelle!=='gps'))return {text:'Lauf bereits erfasst'};
     if(same.length>1)return {review:true,text:'Mehrere GPS-Aufnahmen · bitte mit der Spielleitung klären.'};
     return same.length?{text:'Handy-GPS bereits erfasst'}:null;
@@ -83714,6 +83715,7 @@ const P696 = (() => {
         const currentHold=workoutHold(row,history);
         const match=laufAbgleich(row,history)||(!currentHold&&laufAbgleich(row,snapshot.meine));
         const hold=currentHold||workoutHold(row,snapshot.meine);
+        if(hold?.pending)continue;
         if(hold?.review||match?.gleich===false){review=true;continue;}
         if(match){seen.add(id);continue;}
         if(hold)continue;
@@ -83736,6 +83738,11 @@ const P696 = (() => {
     const from=Math.floor(Math.max(Date.parse(d.start),Date.parse(membership||d.start),Date.parse(locker?.option?.seit||d.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(d.ende))/1000);
     if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)throw new Error('Im Teilnahmezeitraum liegen noch keine Trainings.');
+    const initialOption=autoOption(uid,challenge);
+    let enabled=!!initialOption,enabledSince=initialOption?.since;
+    // Zwischen Uhrenabfrage und Bestätigung kann ein anderes Fenster schon fertig sein.
+    // Dann ist die Warteschlange wieder leer und die Serverliste noch unverändert.
+    const known=new Set(Array.isArray(initialOption?.seen)?initialOption.seen:[]);
     const data=await accountWorkouts(plugin,{from:Math.min(from,to-1),to,interactive:true,account:uid,challenge});
     if(uid!==me()||d?.id!==challenge||d.mitglied_seit!==membership||!dlg.open)return;
     const ids=new Set();
@@ -83751,10 +83758,11 @@ const P696 = (() => {
     if(!current())return;
     const matches=runs.map(r=>laufAbgleich(r,d.meine));
     const holds=runs.map(r=>workoutHold(r,d.meine));
-    const waiting=runs.map((r,i)=>pendingWatch(r,local)||holds[i]?.text);
+    const localHold=runs.map(r=>pendingWatch(r,local));
+    const waiting=runs.map((r,i)=>localHold[i]||holds[i]?.text);
     const entries=runs.map((r,i)=>{
       const m=matches[i],label=date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
-      if((!m||holds[i]?.review)&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
+      if((!m||localHold[i]||holds[i]?.pending||holds[i]?.review)&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
       if(!m){
         const source=r.quelle==='healthkit'?'Apple Health':r.quelle==='healthconnect'?'Health Connect':'Tracker';
         return check('training'+i,source+' · '+label+(otherRecording(r,runs)?' · Nur eine Aufnahme auswählen':''),false);
@@ -83762,31 +83770,62 @@ const P696 = (() => {
       const vergleich='Handy-GPS · '+km(m.gps)+' km';
       return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
     }).join('');
-    const initialOption=autoOption(uid,challenge),enabled=!!initialOption,enabledSince=initialOption?.since;
-    sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
+    const parallelImport=(row,option)=>{
+      if(!Array.isArray(option?.seen))return false;
+      const added=new Set(option.seen.filter(id=>!known.has(id)));
+      return added.size>0&&runs.some(x=>x.extern&&added.has(x.quelle+'/'+x.extern)&&(x===row||sameWorkout(row,x)));
+    };
+    const completed=new Set();
+    const popup=sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
-      const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]);
+      const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]&&
+        ![...completed].some(done=>done===r||sameWorkout(r,done)));
       if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Zwei Aufnahmen desselben Laufs. Wähle nur eine aus.');
       const latest=await queuedRuns();
       if(!current())throw new Error('Bitte öffne den Uhrenimport erneut.');
       const latestOption=autoOption(uid,challenge);
       if(!!latestOption!==enabled||latestOption?.since!==enabledSince)
         throw new Error('Der automatische Import wurde geändert. Öffne den Vergleich erneut.');
-      if(chosen.some(r=>pendingWatch(r,latest)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine)))throw new Error('Ein Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
+      if(chosen.some(r=>parallelImport(r,latestOption)||pendingWatch(r,latest)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine)))throw new Error('Ein Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
 
       if(!chosen.length&&!selected.automatisch&&!enabled&&matches.length&&matches.every((m,i)=>m||waiting[i])){msg('Keine weiteren Läufe importiert.');return;}
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
       if(me()!==uid||d?.mitglied_seit!==membership)throw new Error('Deine Teilnahme hat sich geändert. Bitte öffne den Uhrenimport erneut.');
-      if(selected.automatisch&&!enabled)localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since:Date.now(),seen:[]}));
-      if(!selected.automatisch&&enabled)localStorage.removeItem(healthKey(uid,challenge));
+      if(selected.automatisch&&!enabled){
+        const since=Date.now();
+        localStorage.setItem(healthKey(uid,challenge),JSON.stringify({mitglied_seit:membership,since,seen:[]}));
+        enabled=true;enabledSince=since;
+      }else if(!selected.automatisch&&enabled){
+        localStorage.removeItem(healthKey(uid,challenge));
+        enabled=false;enabledSince=undefined;
+      }
       let localId;
-      for(const [index,r] of chosen.entries()){
-        if(index){
-          const updated=await queuedRuns();
+      const before=completed.size;
+      try{
+        for(const [index,r] of chosen.entries()){
+          if(index){
+            if(popup&&!popup.open)return;
+            const updated=await queuedRuns();
+            if(popup&&!popup.open)return;
+            if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
+            if(parallelImport(r,autoOption(uid,challenge,membership))||pendingWatch(r,updated)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine))throw new Error('Ein weiterer Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
+          }
+          localId=await T.enqueue(challenge,r,uid);
+          completed.add(r);
+          if(popup&&!popup.open)return;
           if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
-          if(pendingWatch(r,updated)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine))throw new Error('Ein weiterer Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
+          runs.forEach((other,i)=>{
+            if(other!==r&&!sameWorkout(r,other))return;
+            const input=popup?.querySelector('[name="training'+i+'"]');
+            if(!input)return;
+            input.checked=false;input.disabled=true;
+            input.closest('label')?.append(other===r?' · Übernommen':' · Gleicher Lauf');
+          });
         }
-        localId=await T.enqueue(challenge,r,uid);
+      }catch(error){
+        const done=completed.size-before;
+        if(!done||!current())throw error;
+        throw new Error(done+' von '+chosen.length+' Läufen übernommen. '+error.message);
       }
       if(!current())return;
       if(chosen.length&&selected.automatisch){
@@ -83795,7 +83834,7 @@ const P696 = (() => {
           // Auch die alternative Aufnahme überspringen, bis die Serverliste aktualisiert ist.
           const seen=new Set(Array.isArray(config.seen)?config.seen:[]);
           for(const row of runs){
-            if(row.extern&&chosen.some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
+            if(row.extern&&[...completed].some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
           }
           const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
           localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review}));
