@@ -1120,29 +1120,14 @@
   window.addEventListener('hashchange',()=>{clubLinkPending=location.hash==='#project696';followClubLink();});
   // Mitteilung zur Spielrunde angetippt (523): direkt in den Run Club statt erst in das Blatt „Deine Nachricht“.
   // Nur wenn alle angetippten Nachrichten solche sind, alles andere läuft unverändert weiter.
-  if(typeof svMeldungZeigen==='function'){
-    const vorher=svMeldungZeigen;
-    svMeldungZeigen=async function(ids){
-      const uid=me();
-      try{
-        if(uid&&Array.isArray(ids)&&ids.length){
-          const {data,error}=await SVB.sb.from('meldungen').select('id,data,gelesen_at').in('id',ids);
-          if(uid!==me())return;
-          if(!error&&data?.length===ids.length&&data.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')){
-            const neu=data.filter(m=>!m.gelesen_at).map(m=>m.id);
-            if(neu.length)void Promise.resolve(SVB.sb.rpc('meldungen_gelesen',{p_ids:neu})).then(r=>{if(!r?.error)window.dispatchEvent(new Event('sv-news-read'));}).catch(()=>{});
-            const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
-            // Gestrichen: Verlauf mit „Meine“, dort steht der Grund. Duell: Tabelle. Alles andere (Packs, Angriff, Eintragen) wartet auf dem Start.
-            const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
-            if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
-            return void await open(c,ziel);
-          }
-        }
-      }catch(e){}
-      if(uid!==me())return;
-      return vorher.apply(this,arguments);
-    };
-  }
+  window.svzLaufDirekt=(data,owner)=>{
+    if(!owner||owner!==me())return false;
+    const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
+    const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
+    if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
+    void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
+    return true;
+  };
   if(typeof HZ_SICHT!=='undefined'){
     for(const key of ['spieler','spielermin','leitung','planer','trainer','bereich']){
       const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');

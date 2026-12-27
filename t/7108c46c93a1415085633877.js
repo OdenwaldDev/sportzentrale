@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.871',v:'0.99.871',datum:'2026-12-27',titel:'Mitteilungen und Warteliste',kurz:'Deine Mitteilungen öffnen mit weniger Datenabrufen.',punkte:[{t:'Die Warteliste gleicht offene Anfragen bei der Rückkehr zur App ab. Erledigte Anfragen verschwinden auch aus den Neuigkeiten.'}]},
   {id:'0.99.870',v:'0.99.870',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Die zuletzt gewählte Anfrage hat Vorrang.',punkte:[{t:'Bei einer unterbrochenen Rechteprüfung kannst du erneut tippen. Eine laufende Entscheidung wird dabei nicht doppelt gesendet.'}]},
   {id:'0.99.869',v:'0.99.869',datum:'2026-12-27',titel:'Puls im Free Run',kurz:'Im Ziel siehst du, wie lange dein Puls erfasst wurde.',punkte:[{t:'Die Zonenzeiten berücksichtigen nur gemessene Pulswerte. Beim Wechsel in den Teamfeed trennt sich der Sensor.'}]},
   {id:'0.99.868',v:'0.99.868',datum:'2026-12-27',titel:'Deine Schritte bleiben privat',kurz:'Beim App-Wechsel werden deine Schrittwerte ausgeblendet.',punkte:[{t:'Wenn die Verbindung beim Widerruf abbricht, prüft die App, ob deine Freigabe noch aktiv ist.'}]},

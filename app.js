@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.870', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.871', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14783,17 +14783,28 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
+  if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
+     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
+    void gelesen();return;
+  }
+  if(M.every(m=>m.art==='update')&&typeof window.svzUpdateDirekt==='function'){
+    window.svzUpdateDirekt(owner);void gelesen(true);return;
+  }
   M=M.filter(m=>{
     if(m.data?.typ==='jugendfreigabe')return !m.data.erledigt;
     if(m.data?.typ!=='zugang')return true;
     return !m.data.erledigt&&!(typeof zgErledigt!=='undefined'&&zgErledigt.has(m.data.anfrage));
   });
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
-  async function gelesen(){
+  async function gelesen(badge=false){
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(unread.length)try{
       const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
-      if(!res?.error&&sameUser())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:unread}));
+      if(!res?.error&&sameUser()){
+        window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:unread}));
+        if(badge&&typeof svBadges==='function')svBadges();
+      }
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){
@@ -20317,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.871',v:'0.99.871',datum:'2026-12-27',titel:'Mitteilungen und Warteliste',kurz:'Deine Mitteilungen öffnen mit weniger Datenabrufen.',punkte:[{t:'Die Warteliste gleicht offene Anfragen bei der Rückkehr zur App ab. Erledigte Anfragen verschwinden auch aus den Neuigkeiten.'}]},
   {id:'0.99.870',v:'0.99.870',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Die zuletzt gewählte Anfrage hat Vorrang.',punkte:[{t:'Bei einer unterbrochenen Rechteprüfung kannst du erneut tippen. Eine laufende Entscheidung wird dabei nicht doppelt gesendet.'}]},
   {id:'0.99.869',v:'0.99.869',datum:'2026-12-27',titel:'Puls im Free Run',kurz:'Im Ziel siehst du, wie lange dein Puls erfasst wurde.',punkte:[{t:'Die Zonenzeiten berücksichtigen nur gemessene Pulswerte. Beim Wechsel in den Teamfeed trennt sich der Sensor.'}]},
   {id:'0.99.868',v:'0.99.868',datum:'2026-12-27',titel:'Deine Schritte bleiben privat',kurz:'Beim App-Wechsel werden deine Schrittwerte ausgeblendet.',punkte:[{t:'Wenn die Verbindung beim Widerruf abbricht, prüft die App, ob deine Freigabe noch aktiv ist.'}]},
@@ -22611,20 +22623,13 @@ window.addEventListener('pagehide',()=>{ spFertig(); });
 /* ---------- Push „Neue Version“ öffnet direkt „Was ist neu“ ---------- */
 SVZ_ART.update=['📲','Update'];
 { const _zi39=svzInhalt; svzInhalt=async function(m){ if(m&&m.art==='update')return {h:'',knopf:`<button class="btn" type="button" data-svzneu>✨ Was ist neu</button>`,ohneText:false}; return _zi39.apply(this,arguments); }; }
+window.svzUpdateDirekt=owner=>{
+  if(!owner||SVU?.id!==owner||window.__svbcOut)return;
+  try{ spSave(SP_POP_KEY,String(Date.now())); }catch(e){}
+  window.__spShown=owner; _spOffen=spOwner(); spHistory();
+  try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}
+};
 { const _mz39=svMeldungZeigen; svMeldungZeigen=async function(ids){
-  const owner=SVU?.id;
-  if(!owner)return;
-  let M=null; try{ const {data,error}=await SVB.sb.from('meldungen').select('id,art,gelesen_at').in('id',ids); if(!error)M=data||[]; }catch(e){}
-  if(SVU?.id!==owner||window.__svbcOut)return;
-  if(M&&M.length&&M.every(m=>m.art==='update')){
-    const neu=M.filter(m=>!m.gelesen_at).map(m=>m.id);
-    if(neu.length){ try{ const r=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(!r?.error&&SVU?.id===owner){window.dispatchEvent(new Event('sv-news-read'));svBadges()} }catch(e){} }
-    if(SVU?.id!==owner||window.__svbcOut)return;
-    try{ spSave(SP_POP_KEY,String(Date.now())); }catch(e){}
-    window.__spShown=owner; _spOffen=spOwner(); spHistory();
-    try{ kToast('✓ Du bist auf '+SV_PATCH_LABEL); }catch(e){}
-    return;
-  }
   const r=await _mz39.apply(this,arguments);
   document.querySelectorAll('#modal [data-svzneu]').forEach(b=>b.onclick=()=>{ closeOverlay(); setTimeout(()=>spHistory(),60); });
   return r; }; }
@@ -38254,7 +38259,7 @@ function zgFehler(id,e){
   }
   kToast('⚠️ '+String(e?.message||e));
 }
-async function zgKarte(nurNeue=false){
+async function zgKarte(nurNeue=false,session=null){
   const P=document.getElementById('panel-admin'),owner=SVU?.id;
   if(!P)return;
   const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&typeof canManage==='function'&&canManage();
@@ -38270,14 +38275,18 @@ async function zgKarte(nurNeue=false){
   }
   P.zgOwner=owner;
   const abruf=P.zgAbruf={};
-  const aktuell=()=>P.zgAbruf===abruf&&erlaubt();
+  const aktuell=()=>P.zgAbruf===abruf&&erlaubt()&&(!session||zhAktiv(session));
   if(!P.querySelector('[data-spielerstart]')){
     const link=document.createElement('a');link.dataset.spielerstart='1';link.className='btn';link.href='spielerstart.html#leitung';
     link.textContent='Spieleranfragen prüfen';P.prepend(link);
   }
   let L = [];
-  try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
-  catch(e){ if(!aktuell())return;try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
+  try{
+    const {data,error}=await (session?zhListe(session,'zugang_liste2'):SVB.sb.rpc('zugang_liste2'));
+    if(error)throw error;
+    L=data||[];
+  }
+  catch(e){ if(session||!aktuell())return;try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
   if(!aktuell())return;
   for(const a of L)if(!a.frei&&a.art==='sonstiges'&&a.team==='b'){
     for(const row of P.querySelectorAll('.urow[data-u],.zg-z[data-zg]')){
@@ -48416,29 +48425,67 @@ function szLauf(){
    ===================================================================== */
 const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, abgleich:null, erneut:false };
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+function zhKonto(){
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()?SVU.id:null;
+}
+function zhSitzung(){
+  const id=zhKonto();
+  if(ZH.sitzung?.id!==id){
+    const alt=ZH.kanal;
+    ZH.sitzung?.stop.abort();
+    Object.assign(ZH,{sitzung:{id,stop:new AbortController(),zurueck:-Infinity},L:[],am:0,laedt:null,abgleich:null,erneut:false,kanal:null,konto:null,verbunden:false});
+    document.getElementById('zgHome')?.remove();
+    if(alt&&typeof SVB!=='undefined')SVB.sb?.removeChannel?.(alt);
+  }
+  return id?ZH.sitzung:null;
+}
+function zhAktiv(s){return !!s&&s===ZH.sitzung&&s.id===zhKonto()}
+// Ausschließlich für Lesezugriffe. Auch ältere Clients ohne abortSignal dürfen
+// nach einem Netzstillstand den nächsten Abruf nicht dauerhaft blockieren.
+function zhListe(session,name){
+  if(session[name])return session[name];
+  const pending=zhAbruf(session,name).finally(()=>{if(session[name]===pending)delete session[name]});
+  session[name]=pending;
+  return pending;
+}
+async function zhAbruf(session,name){
+  const request=new AbortController(),stop=()=>request.abort();
+  const timer=setTimeout(stop,9000);
+  session.stop.signal.addEventListener('abort',stop,{once:true});
+  try{
+    const lost=new Promise((_,reject)=>request.signal.addEventListener('abort',()=>reject(Error('Abruf unterbrochen')),{once:true}));
+    const query=SVB.sb.rpc(name);
+    return await Promise.race([lost,typeof query.abortSignal==='function'?query.abortSignal(request.signal):query]);
+  }finally{
+    clearTimeout(timer);
+    session.stop.signal.removeEventListener('abort',stop);
+  }
+}
 async function zhLaden(neu){
-  if(typeof canManage !== 'function' || !canManage() || !(typeof SVB !== 'undefined' && SVB.sb)) { ZH.L = []; return ZH.L; }
+  const session=zhSitzung();
+  if(!session||typeof SVB==='undefined'||!SVB.sb)return [];
   if(!neu && Date.now() - ZH.am < 20000) return ZH.L;
   if(!ZH.laedt)ZH.laedt=(async()=>{
     try{
-      const {data,error}=await SVB.sb.rpc('zugang_liste2');
-      if(!error && Array.isArray(data)){
+      const {data,error}=await zhListe(session,'zugang_liste2');
+      if(zhAktiv(session)&&!error && Array.isArray(data)){
         ZH.L=data.filter(a=>!a.frei && !(a.art==='sonstiges'&&a.team==='b') && !zgErledigt.has(a.id));
         ZH.am=Date.now();
       }
-    }finally{ZH.laedt=null;}
+    }finally{if(session===ZH.sitzung)ZH.laedt=null;}
   })();
   try{await ZH.laedt;}catch(e){} // Bei einer Störung bleibt die zuletzt bekannte Liste sichtbar.
-  return ZH.L;
+  return zhAktiv(session)?ZH.L:[];
 }
 function zhZeit(a){ try{ return typeof svAgo === 'function' ? svAgo(a) : ''; }catch(e){ return ''; } }
 async function zhKarte(neu){
   const home = document.getElementById('panel-home'); if(!home) return;
-  zhVerbinden();await zhLaden(neu);zhHomeZeigen(home);
+  const session=zhSitzung();if(!session)return;
+  zhVerbinden();await zhLaden(neu);if(zhAktiv(session))zhHomeZeigen(home);
 }
 function zhHomeZeigen(home){
   let k = document.getElementById('zgHome');
-  if(!ZH.L.length){ if(k) k.remove(); return; }
+  if(!zhAktiv(ZH.sitzung)||!ZH.L.length){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'zgHome'; k.className = 'card zh-karte'; k.setAttribute('aria-label', 'Neue Nutzer'); home.appendChild(k); }
   const html = `<div class="sechead" style="margin:0 0 6px">${ZH.L.length === 1 ? 'Neuer Nutzer wartet' : ZH.L.length + ' neue Nutzer warten'}</div>
     <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || a.email).trim()[0] || '?').toUpperCase())}</span>
@@ -48454,7 +48501,7 @@ function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverla
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
 function zhVerbinden(){
-  const konto=typeof SVU!=='undefined' && SVU?.id;
+  const session=zhSitzung(),konto=session?.id;
   if(!konto || typeof canManage!=='function' || !canManage() || !SVB?.sb?.channel)return;
   if(ZH.konto===konto && ZH.kanal)return;
   if(ZH.kanal)SVB.sb.removeChannel(ZH.kanal);
@@ -48462,15 +48509,18 @@ function zhVerbinden(){
   const kanal=SVB.sb.channel('zugang-leitung-'+konto);
   ZH.kanal=kanal;
   kanal.on('postgres_changes',{event:'*',schema:'public',table:'meldungen',filter:'user_id=eq.'+konto},event=>{
-    if(ZH.kanal!==kanal || !canManage())return;
+    if(ZH.kanal!==kanal||!zhAktiv(session)||event.new?.user_id!==konto)return;
     const d=event.new?.data;
     if(d?.typ!=='zugang' || !d.anfrage)return;
-    if(d.erledigt===true)zgEntschieden(d.anfrage,event.new.id);
+    if(d.erledigt===true){
+      zgEntschieden(d.anfrage,event.new.id);
+      if(event.new.id!=null)window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:konto,readIds:[event.new.id]}));
+    }
     else if(event.eventType==='INSERT')zhAbgleichen();
   }).subscribe(status=>{
-    if(ZH.kanal!==kanal)return;
+    if(ZH.kanal!==kanal||!zhAktiv(session))return;
     ZH.verbunden=status==='SUBSCRIBED';
-    if(ZH.verbunden)zhAbgleichen();
+    if(ZH.verbunden&&!ZH.abgleich)zhAbgleichen();
   });
 }
 
@@ -48499,6 +48549,7 @@ function zhErledigt(id){
   }
 }
 async function zhAbgleichen(){
+  const session=zhSitzung();if(!session)return;
   if(document.visibilityState==='hidden' || typeof canManage!=='function' || !canManage() || typeof SVB==='undefined')return;
   if(ZH.abgleich){ZH.erneut=true;return ZH.abgleich;}
   ZH.abgleich=(async()=>{
@@ -48509,31 +48560,49 @@ async function zhAbgleichen(){
       }
       if(typeof FR!=='undefined')for(const f of FR.offen)if(f.anfrage)bekannt.add(f.anfrage);
       if(typeof SC2!=='undefined')for(const m of SC2.meld)if(m.data?.typ==='zugang')bekannt.add(m.data.anfrage);
-      const {data,error}=await SVB.sb.rpc('zugang_liste');
-      if(error || !Array.isArray(data))return;
+      const {data,error}=await zhListe(session,'zugang_liste');
+      if(!zhAktiv(session)||error || !Array.isArray(data))return;
       const offen=new Set(data.map(a=>a.id));
       for(const id of bekannt)if(!offen.has(id))zgEntschieden(id);
       if(data.some(a=>!ZH.L.some(z=>z.id===a.id))){
-        await zhKarte(true);
-        if(document.querySelector('#panel-admin.active'))await zgKarte(true);
+        const admin=document.querySelector('#panel-admin.active');
+        await Promise.all([zhKarte(true),admin&&zhAktiv(session)?zgKarte(true,session):null]);
       }
     }catch(e){}finally{
+      if(session!==ZH.sitzung)return;
       ZH.abgleich=null;
       if(ZH.erneut){ZH.erneut=false;void zhAbgleichen();}
     }
   })();
   return ZH.abgleich;
 }
-function zhAuffrischen(){zhVerbinden();void zhAbgleichen();}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)zhAuffrischen();});
+function zhAuffrischen(){
+  const laufend=ZH.abgleich;
+  zhVerbinden();
+  // Ein schon vor der Netzrückkehr gestarteter Abruf kann veraltet sein.
+  if(!ZH.abgleich||ZH.abgleich===laufend)void zhAbgleichen();
+}
+function zhZurueck(){
+  const session=zhSitzung();
+  if(!session||document.hidden)return;
+  const now=performance.now();
+  if(now-session.zurueck<500)return;
+  session.zurueck=now;
+  zhAuffrischen();
+}
+document.addEventListener('visibilitychange',zhZurueck);
 window.addEventListener('online',zhAuffrischen);
-window.addEventListener('focus',zhAuffrischen);
+window.addEventListener('focus',zhZurueck);
+window.addEventListener('sv-native-resume',zhZurueck);
+window.addEventListener('sv-app-active',e=>{if(e.detail===true)zhZurueck()});
 setInterval(()=>{if(!ZH.verbunden || document.querySelector('#overlay.open #zk[data-antrag]'))zhAuffrischen();},10000);
 setInterval(()=>{if(ZH.verbunden)void zhAbgleichen();},60000);
 
 /* ---------- Nach dem Bestätigen: „Spieler bestätigt“ und die übrigen Wartenden ---------- */
 async function zgFertigZeigen(P, rolleTitel, fehl, mail, id){
+  const session=zhSitzung();if(!session)return;
   const L = (await zhLaden(true)).filter(a => a.id !== id), name = (P && (P.name || P.email)) || 'Die Person';
+  if(!zhAktiv(session))return;
   const M = svModal(`<div class="zh-fertig"><svg class="zh-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
     <h2>${zhE(rolleTitel)} bestätigt</h2>
     <p class="zh-sub">${zhE(name)} ist freigeschaltet${mail ? zhE(mail) : ''}.</p>
@@ -85050,29 +85119,14 @@ const P696 = (() => {
   window.addEventListener('hashchange',()=>{clubLinkPending=location.hash==='#project696';followClubLink();});
   // Mitteilung zur Spielrunde angetippt (523): direkt in den Run Club statt erst in das Blatt „Deine Nachricht“.
   // Nur wenn alle angetippten Nachrichten solche sind, alles andere läuft unverändert weiter.
-  if(typeof svMeldungZeigen==='function'){
-    const vorher=svMeldungZeigen;
-    svMeldungZeigen=async function(ids){
-      const uid=me();
-      try{
-        if(uid&&Array.isArray(ids)&&ids.length){
-          const {data,error}=await SVB.sb.from('meldungen').select('id,data,gelesen_at').in('id',ids);
-          if(uid!==me())return;
-          if(!error&&data?.length===ids.length&&data.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')){
-            const neu=data.filter(m=>!m.gelesen_at).map(m=>m.id);
-            if(neu.length)void Promise.resolve(SVB.sb.rpc('meldungen_gelesen',{p_ids:neu})).then(r=>{if(!r?.error)window.dispatchEvent(new Event('sv-news-read'));}).catch(()=>{});
-            const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
-            // Gestrichen: Verlauf mit „Meine“, dort steht der Grund. Duell: Tabelle. Alles andere (Packs, Angriff, Eintragen) wartet auf dem Start.
-            const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
-            if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
-            return void await open(c,ziel);
-          }
-        }
-      }catch(e){}
-      if(uid!==me())return;
-      return vorher.apply(this,arguments);
-    };
-  }
+  window.svzLaufDirekt=(data,owner)=>{
+    if(!owner||owner!==me())return false;
+    const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
+    const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
+    if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
+    void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
+    return true;
+  };
   if(typeof HZ_SICHT!=='undefined'){
     for(const key of ['spieler','spielermin','leitung','planer','trainer','bereich']){
       const a=HZ_SICHT[key]?.a;if(a&&!a.includes('p696entry'))a.unshift('p696entry');

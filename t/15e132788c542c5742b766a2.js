@@ -1560,17 +1560,28 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
+  if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
+     typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
+    void gelesen();return;
+  }
+  if(M.every(m=>m.art==='update')&&typeof window.svzUpdateDirekt==='function'){
+    window.svzUpdateDirekt(owner);void gelesen(true);return;
+  }
   M=M.filter(m=>{
     if(m.data?.typ==='jugendfreigabe')return !m.data.erledigt;
     if(m.data?.typ!=='zugang')return true;
     return !m.data.erledigt&&!(typeof zgErledigt!=='undefined'&&zgErledigt.has(m.data.anfrage));
   });
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
-  async function gelesen(){
+  async function gelesen(badge=false){
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(unread.length)try{
       const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
-      if(!res?.error&&sameUser())window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:unread}));
+      if(!res?.error&&sameUser()){
+        window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:unread}));
+        if(badge&&typeof svBadges==='function')svBadges();
+      }
     }catch{}
   }
   if(M.every(m=>m.data?.typ==='spielerstart')){

@@ -1745,29 +1745,67 @@ function szLauf(){
    ===================================================================== */
 const ZH = { L:[], am:0, laedt:null, kanal:null, konto:null, verbunden:false, abgleich:null, erneut:false };
 const zhE = s => (typeof svEsc === 'function' ? svEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+function zhKonto(){
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id&&typeof canManage==='function'&&canManage()?SVU.id:null;
+}
+function zhSitzung(){
+  const id=zhKonto();
+  if(ZH.sitzung?.id!==id){
+    const alt=ZH.kanal;
+    ZH.sitzung?.stop.abort();
+    Object.assign(ZH,{sitzung:{id,stop:new AbortController(),zurueck:-Infinity},L:[],am:0,laedt:null,abgleich:null,erneut:false,kanal:null,konto:null,verbunden:false});
+    document.getElementById('zgHome')?.remove();
+    if(alt&&typeof SVB!=='undefined')SVB.sb?.removeChannel?.(alt);
+  }
+  return id?ZH.sitzung:null;
+}
+function zhAktiv(s){return !!s&&s===ZH.sitzung&&s.id===zhKonto()}
+// Ausschließlich für Lesezugriffe. Auch ältere Clients ohne abortSignal dürfen
+// nach einem Netzstillstand den nächsten Abruf nicht dauerhaft blockieren.
+function zhListe(session,name){
+  if(session[name])return session[name];
+  const pending=zhAbruf(session,name).finally(()=>{if(session[name]===pending)delete session[name]});
+  session[name]=pending;
+  return pending;
+}
+async function zhAbruf(session,name){
+  const request=new AbortController(),stop=()=>request.abort();
+  const timer=setTimeout(stop,9000);
+  session.stop.signal.addEventListener('abort',stop,{once:true});
+  try{
+    const lost=new Promise((_,reject)=>request.signal.addEventListener('abort',()=>reject(Error('Abruf unterbrochen')),{once:true}));
+    const query=SVB.sb.rpc(name);
+    return await Promise.race([lost,typeof query.abortSignal==='function'?query.abortSignal(request.signal):query]);
+  }finally{
+    clearTimeout(timer);
+    session.stop.signal.removeEventListener('abort',stop);
+  }
+}
 async function zhLaden(neu){
-  if(typeof canManage !== 'function' || !canManage() || !(typeof SVB !== 'undefined' && SVB.sb)) { ZH.L = []; return ZH.L; }
+  const session=zhSitzung();
+  if(!session||typeof SVB==='undefined'||!SVB.sb)return [];
   if(!neu && Date.now() - ZH.am < 20000) return ZH.L;
   if(!ZH.laedt)ZH.laedt=(async()=>{
     try{
-      const {data,error}=await SVB.sb.rpc('zugang_liste2');
-      if(!error && Array.isArray(data)){
+      const {data,error}=await zhListe(session,'zugang_liste2');
+      if(zhAktiv(session)&&!error && Array.isArray(data)){
         ZH.L=data.filter(a=>!a.frei && !(a.art==='sonstiges'&&a.team==='b') && !zgErledigt.has(a.id));
         ZH.am=Date.now();
       }
-    }finally{ZH.laedt=null;}
+    }finally{if(session===ZH.sitzung)ZH.laedt=null;}
   })();
   try{await ZH.laedt;}catch(e){} // Bei einer Störung bleibt die zuletzt bekannte Liste sichtbar.
-  return ZH.L;
+  return zhAktiv(session)?ZH.L:[];
 }
 function zhZeit(a){ try{ return typeof svAgo === 'function' ? svAgo(a) : ''; }catch(e){ return ''; } }
 async function zhKarte(neu){
   const home = document.getElementById('panel-home'); if(!home) return;
-  zhVerbinden();await zhLaden(neu);zhHomeZeigen(home);
+  const session=zhSitzung();if(!session)return;
+  zhVerbinden();await zhLaden(neu);if(zhAktiv(session))zhHomeZeigen(home);
 }
 function zhHomeZeigen(home){
   let k = document.getElementById('zgHome');
-  if(!ZH.L.length){ if(k) k.remove(); return; }
+  if(!zhAktiv(ZH.sitzung)||!ZH.L.length){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'zgHome'; k.className = 'card zh-karte'; k.setAttribute('aria-label', 'Neue Nutzer'); home.appendChild(k); }
   const html = `<div class="sechead" style="margin:0 0 6px">${ZH.L.length === 1 ? 'Neuer Nutzer wartet' : ZH.L.length + ' neue Nutzer warten'}</div>
     <div class="zh-liste">${ZH.L.slice(0, 5).map(a => `<button type="button" class="zh-z" data-zh="${zhE(a.id)}"><span class="zh-av" aria-hidden="true">${zhE((String(a.name || a.email).trim()[0] || '?').toUpperCase())}</span>
@@ -1783,7 +1821,7 @@ function zhUebersicht(){ try{ if(typeof closeOverlay === 'function') closeOverla
 if(typeof renderHome === 'function'){ const _rh113 = renderHome; renderHome = function(){ const r = _rh113.apply(this, arguments); try{ zhKarte(false); }catch(e){} return r; }; }
 // Echtzeit bleibt auf die eigenen Mitteilungen beschränkt. Beim Zurückkehren wird direkt vom Server abgeglichen.
 function zhVerbinden(){
-  const konto=typeof SVU!=='undefined' && SVU?.id;
+  const session=zhSitzung(),konto=session?.id;
   if(!konto || typeof canManage!=='function' || !canManage() || !SVB?.sb?.channel)return;
   if(ZH.konto===konto && ZH.kanal)return;
   if(ZH.kanal)SVB.sb.removeChannel(ZH.kanal);
@@ -1791,15 +1829,18 @@ function zhVerbinden(){
   const kanal=SVB.sb.channel('zugang-leitung-'+konto);
   ZH.kanal=kanal;
   kanal.on('postgres_changes',{event:'*',schema:'public',table:'meldungen',filter:'user_id=eq.'+konto},event=>{
-    if(ZH.kanal!==kanal || !canManage())return;
+    if(ZH.kanal!==kanal||!zhAktiv(session)||event.new?.user_id!==konto)return;
     const d=event.new?.data;
     if(d?.typ!=='zugang' || !d.anfrage)return;
-    if(d.erledigt===true)zgEntschieden(d.anfrage,event.new.id);
+    if(d.erledigt===true){
+      zgEntschieden(d.anfrage,event.new.id);
+      if(event.new.id!=null)window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner:konto,readIds:[event.new.id]}));
+    }
     else if(event.eventType==='INSERT')zhAbgleichen();
   }).subscribe(status=>{
-    if(ZH.kanal!==kanal)return;
+    if(ZH.kanal!==kanal||!zhAktiv(session))return;
     ZH.verbunden=status==='SUBSCRIBED';
-    if(ZH.verbunden)zhAbgleichen();
+    if(ZH.verbunden&&!ZH.abgleich)zhAbgleichen();
   });
 }
 
@@ -1828,6 +1869,7 @@ function zhErledigt(id){
   }
 }
 async function zhAbgleichen(){
+  const session=zhSitzung();if(!session)return;
   if(document.visibilityState==='hidden' || typeof canManage!=='function' || !canManage() || typeof SVB==='undefined')return;
   if(ZH.abgleich){ZH.erneut=true;return ZH.abgleich;}
   ZH.abgleich=(async()=>{
@@ -1838,31 +1880,49 @@ async function zhAbgleichen(){
       }
       if(typeof FR!=='undefined')for(const f of FR.offen)if(f.anfrage)bekannt.add(f.anfrage);
       if(typeof SC2!=='undefined')for(const m of SC2.meld)if(m.data?.typ==='zugang')bekannt.add(m.data.anfrage);
-      const {data,error}=await SVB.sb.rpc('zugang_liste');
-      if(error || !Array.isArray(data))return;
+      const {data,error}=await zhListe(session,'zugang_liste');
+      if(!zhAktiv(session)||error || !Array.isArray(data))return;
       const offen=new Set(data.map(a=>a.id));
       for(const id of bekannt)if(!offen.has(id))zgEntschieden(id);
       if(data.some(a=>!ZH.L.some(z=>z.id===a.id))){
-        await zhKarte(true);
-        if(document.querySelector('#panel-admin.active'))await zgKarte(true);
+        const admin=document.querySelector('#panel-admin.active');
+        await Promise.all([zhKarte(true),admin&&zhAktiv(session)?zgKarte(true,session):null]);
       }
     }catch(e){}finally{
+      if(session!==ZH.sitzung)return;
       ZH.abgleich=null;
       if(ZH.erneut){ZH.erneut=false;void zhAbgleichen();}
     }
   })();
   return ZH.abgleich;
 }
-function zhAuffrischen(){zhVerbinden();void zhAbgleichen();}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)zhAuffrischen();});
+function zhAuffrischen(){
+  const laufend=ZH.abgleich;
+  zhVerbinden();
+  // Ein schon vor der Netzrückkehr gestarteter Abruf kann veraltet sein.
+  if(!ZH.abgleich||ZH.abgleich===laufend)void zhAbgleichen();
+}
+function zhZurueck(){
+  const session=zhSitzung();
+  if(!session||document.hidden)return;
+  const now=performance.now();
+  if(now-session.zurueck<500)return;
+  session.zurueck=now;
+  zhAuffrischen();
+}
+document.addEventListener('visibilitychange',zhZurueck);
 window.addEventListener('online',zhAuffrischen);
-window.addEventListener('focus',zhAuffrischen);
+window.addEventListener('focus',zhZurueck);
+window.addEventListener('sv-native-resume',zhZurueck);
+window.addEventListener('sv-app-active',e=>{if(e.detail===true)zhZurueck()});
 setInterval(()=>{if(!ZH.verbunden || document.querySelector('#overlay.open #zk[data-antrag]'))zhAuffrischen();},10000);
 setInterval(()=>{if(ZH.verbunden)void zhAbgleichen();},60000);
 
 /* ---------- Nach dem Bestätigen: „Spieler bestätigt“ und die übrigen Wartenden ---------- */
 async function zgFertigZeigen(P, rolleTitel, fehl, mail, id){
+  const session=zhSitzung();if(!session)return;
   const L = (await zhLaden(true)).filter(a => a.id !== id), name = (P && (P.name || P.email)) || 'Die Person';
+  if(!zhAktiv(session))return;
   const M = svModal(`<div class="zh-fertig"><svg class="zh-haken" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg>
     <h2>${zhE(rolleTitel)} bestätigt</h2>
     <p class="zh-sub">${zhE(name)} ist freigeschaltet${mail ? zhE(mail) : ''}.</p>

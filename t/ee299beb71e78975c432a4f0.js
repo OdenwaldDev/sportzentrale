@@ -1226,7 +1226,7 @@ function zgFehler(id,e){
   }
   kToast('⚠️ '+String(e?.message||e));
 }
-async function zgKarte(nurNeue=false){
+async function zgKarte(nurNeue=false,session=null){
   const P=document.getElementById('panel-admin'),owner=SVU?.id;
   if(!P)return;
   const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&typeof canManage==='function'&&canManage();
@@ -1242,14 +1242,18 @@ async function zgKarte(nurNeue=false){
   }
   P.zgOwner=owner;
   const abruf=P.zgAbruf={};
-  const aktuell=()=>P.zgAbruf===abruf&&erlaubt();
+  const aktuell=()=>P.zgAbruf===abruf&&erlaubt()&&(!session||zhAktiv(session));
   if(!P.querySelector('[data-spielerstart]')){
     const link=document.createElement('a');link.dataset.spielerstart='1';link.className='btn';link.href='spielerstart.html#leitung';
     link.textContent='Spieleranfragen prüfen';P.prepend(link);
   }
   let L = [];
-  try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
-  catch(e){ if(!aktuell())return;try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
+  try{
+    const {data,error}=await (session?zhListe(session,'zugang_liste2'):SVB.sb.rpc('zugang_liste2'));
+    if(error)throw error;
+    L=data||[];
+  }
+  catch(e){ if(session||!aktuell())return;try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
   if(!aktuell())return;
   for(const a of L)if(!a.frei&&a.art==='sonstiges'&&a.team==='b'){
     for(const row of P.querySelectorAll('.urow[data-u],.zg-z[data-zg]')){
