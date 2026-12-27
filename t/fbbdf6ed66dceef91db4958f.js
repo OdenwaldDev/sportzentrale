@@ -859,7 +859,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  function stop(message=''){
   resumeTicket=null;
   const old=current;current=null;
-  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
+  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.silent);clearTimeout(old?.waiting);clearTimeout(old?.retry);
   old?.cleanup?.();
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
@@ -893,6 +893,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  async function connect(reconnectId=null){
   resumeTicket=null;
   const link=current={};
+  const suspended=()=>!!(link.appInactive||link.nativeInactive||link.pageHidden||document.hidden||HZ.nativePaused);
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link)return;
@@ -903,6 +904,14 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(event.type==='sv-native-resume')link.nativeInactive=false;
    if(event.type==='pagehide')link.pageHidden=true;
    if(event.type==='pageshow')link.pageHidden=false;
+   if(suspended()){
+    if(link.silent!=null){
+     clearTimeout(link.silent);link.silent=null;link.resumeWatch=true;
+    }
+   }else if(link.resumeWatch&&valid()){
+    link.resumeWatch=false;
+    waitForSignal();
+   }
    if(value.hidden)return;
    const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
     (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
@@ -939,12 +948,27 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
   link.guard=setInterval(()=>{if(!valid()&&link===current)interrupted()},500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
+  // Die Verbindung kann bestehen, obwohl der Sensor keine Messwerte sendet.
+  const waitForSignal=()=>{
+   clearTimeout(link.silent);
+   link.silent=null;
+   link.resumeWatch=suspended();
+   if(link.resumeWatch)return;
+   link.silent=setTimeout(()=>{
+    link.silent=null;
+    if(!valid()||!value.hidden||suspended())return;
+    status.textContent='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
+   },12000);
+  };
   link.read=(bpm,reason)=>{
    if(!valid()){lost();return}
-   if(link.appInactive||link.nativeInactive||link.pageHidden)return;
-   clearTimeout(link.expiry);
+   if(suspended())return;
+   clearTimeout(link.expiry);clearTimeout(link.silent);link.silent=null;link.resumeWatch=false;
+   link.hasPacket=true;
    if(!Number.isInteger(bpm)||bpm<1||bpm>300){
-    link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return
+    link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason==='Sitz des Gurts prüfen'?'Hautkontakt prüfen · Sensor neu anlegen.':
+     reason==='Messwert fehlt'?'Messwert fehlt · Signal prüfen.':'Kein gültiger Messwert.';
+    onGap?.();return
    }
    // Erst nach zehn Sekunden durchgehendem Signal einen neuen Versuch zulassen.
    if(reconnectId&&!link.recovered){
@@ -953,165 +977,4 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
     link.lastSample=now;
     link.recovered=now-link.stableSince>=10000;
    }
-   link.receivedAt=Date.now();
-   value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
-   link.expiry=setTimeout(()=>{
-    if(link!==current)return;
-    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';onGap?.();
-   },3001); // Wie bei fwPulsVeraltet endet die Live-Anzeige nach drei Sekunden ohne Messpunkt.
-   onSample?.(bpm);
-  };
-  try{
-   link.deviceId=await fwGurtNativ(plugin,valid,lost,link,reconnectId);
-   if(!valid()){link.abmelden?.();lost();return}
-   clearTimeout(link.waiting);button.textContent='Trennen';
-   if(value.hidden)status.textContent='Verbunden · Warte auf Puls …';
-  }catch(error){
-   if(current!==link)return;
-   if(/permission|not authorized|unauthorized|securityexception/i.test(error?.message||'')){
-    stop('Erlaube Bluetooth in den App-Einstellungen und wähle den Sensor erneut.');
-   }else stop(error?.message==='Bluetooth disabled'?'Bluetooth ist aus. Schalte es ein und wähle den Sensor.':'Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.');
-  }
- }
- return root;
-}
-function hzPulspunkt(data,now,os='android'){
- const bpm=data?.sampleBpm,time=data?.sampleTime;
- if(!Number.isSafeInteger(time)||time<=0||time>now||now-time>=86400000||
-    !Number.isInteger(bpm)||bpm<1||bpm>300)return null;
- const box=document.createElement('p');
- box.className='hz-pulspunkt';
- const stamp=new Date(time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
- const value=document.createElement('b');
- value.textContent=bpm+' bpm';
- box.append(value,document.createTextNode('Gemessen am '+stamp+' Uhr · '+(os==='ios'?'Apple Health':'Health Connect')));
- return box;
-}
-
-function hzVorschau(home,hello,kind){
-  const u=typeof SVU!=='undefined'&&SVU;
-  const old=hello.querySelector('.hz-super');
-  if(!u?.id||u.role!=='admin'||u.jugend_spieler||kind||window.__svbcOut){
-    old?.remove();HZ.view=null;return null;
-  }
-  if(HZ.view?.uid!==u.id){
-    old?.remove();
-    const v=HZ.view={uid:u.id,key:'sv-view:'+u.id,on:true};
-    try{v.on=localStorage.getItem(v.key)!=='off'}catch{}
-    (async()=>{
-      try{
-        const {data,error}=await SVB.sb.rpc('sv_superview');
-        if(error||!data?.ok||HZ.view!==v||SVU?.id!==v.uid||window.__svbcOut)return;
-        v.ready=true;v.plan=data.plan;v.elf=data.elf;hzOrdnen();
-      }catch{}
-    })();
-  }
-  const v=HZ.view;
-  if(!v.ready)return null;
-  if(!old){
-    const btn=document.createElement('button');btn.type='button';btn.className='hz-super';
-    btn.setAttribute('role','switch');btn.textContent='Superview';btn.append(document.createElement('i'));
-    hello.firstElementChild.append(btn);
-    btn.onclick=()=>{
-      if(v!==HZ.view||v.uid!==SVU?.id)return;
-      v.on=!v.on;
-      try{localStorage.setItem(v.key,v.on?'on':'off')}catch{}
-      home.dataset.bereich=v.on?'gesundheit':'orga';hzOrdnen();
-    };
-  }
-  hello.querySelector('.hz-super').setAttribute('aria-checked',String(v.on));
-  return v;
-}
-function hzPlanVorschau(row,v){
-  if(v!==HZ.view||!v?.on||v.uid!==SVU?.id||!v.plan)return;
-  const d=document.createElement('dialog'),p=v.plan;
-  d.className='hz-read';d.setAttribute('aria-label','Fit-Inn Vorschau');
-  d.innerHTML='<button autofocus>Schließen</button><small>Fit-Inn · Vorschau</small><h2></h2><p></p>';
-  d.querySelector('button').onclick=()=>d.close();
-  d.querySelector('h2').textContent=p.titel;
-  d.querySelector('p').textContent=p.saetze+' Sätze · '+p.wdh_von+' bis '+p.wdh_bis+' Wiederholungen · '+p.pause_s+' s Pause';
-  for(const [i,pair] of (p.paare||[]).entries()){
-    const item=document.createElement('section');item.textContent=(i+1)+'. '+(pair||[]).join(' / ');d.append(item);
-  }
-  row.append(d);d.onclose=()=>d.remove();d.showModal();
-}
-
-function hzRollenErneut(){
- const r=HZ.rollen;
- if(!r||(!r.fehler&&r.role===SVU?.role&&Date.now()-r.stand<300000)||r.laden||window.__svbcOut||r.uid!==SVU?.id||document.hidden||navigator.onLine===false)return;
- r.neu=true;
- hzOrdnen();
-}
-window.addEventListener('online',hzRollenErneut);
-window.addEventListener('sv-native-resume',hzRollenErneut);
-window.addEventListener('sv-app-active',e=>{if(e.detail===true)hzRollenErneut()});
-document.addEventListener('visibilitychange',hzRollenErneut);
-function hzMeineRollen(home,hello,junior){
- const uid=SVU?.id;
- let nav=hello.querySelector('.hzRessorts')||home.querySelector(':scope > .hzRessorts');
- const clear=()=>{nav?.remove()};
- const restoreEntries=()=>{
-  for(const entry of home.querySelectorAll('#svHeute .ht-liste button[data-hz-promoted]'))entry.removeAttribute('data-hz-promoted');
- };
- home.hzPrio=null;
- if(!uid||junior||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from||!SVB.sb?.rpc){HZ.rollen?.abbruch?.abort();HZ.rollen=null;clear();restoreEntries();return false}
- if(HZ.rollen?.uid!==uid||HZ.rollen.role!==SVU.role||HZ.rollen.neu){
-  clear();restoreEntries();nav=null;
-  HZ.rollen?.abbruch?.abort();
-  const alt=HZ.rollen?.uid===uid&&HZ.rollen.role===SVU.role?HZ.rollen:null;
-  const state=HZ.rollen={uid,role:SVU.role,player:!!alt?.player,keys:[],laden:true,versuch:alt?.fehler?alt.versuch+1:1};
-  const valid=()=>HZ.rollen===state&&SVU?.id===uid&&SVU.role===state.role&&!window.__svbcOut;
-  const controller=state.abbruch=new AbortController();
-  const stop=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve(null),{once:true}));
-  const timer=setTimeout(()=>controller.abort(),12000);
-  // Bei einem Teilfehler bleibt die Antwort der anderen Abfrage nutzbar.
-  const load=async build=>{
-   if(!valid()||controller.signal.aborted)return null;
-   const query=build();
-   return Promise.race([stop,query.abortSignal?query.abortSignal(controller.signal):query]);
-  };
-  const functions=load(()=>SVB.sb.from('person_funktionen').select('bereich,stufe').eq('user_id',uid));
-  const membership=load(()=>SVB.sb.rpc('meine_mannschaft'));
-  // Die bestätigte Mannschaft braucht nicht auf die Liste der Zusatzfunktionen zu warten.
-  membership.then(answer=>{
-   if(!valid()||state.player||state.role!=='planer'||answer?.error||answer?.data?.ok!==true||!answer.data.ich)return;
-   state.player=true;hzOrdnen();
-  },()=>{});
-  Promise.allSettled([functions,membership]).then(([f,m])=>{
-   clearTimeout(timer);delete state.abbruch;
-   if(!valid()){if(HZ.rollen===state)HZ.rollen=null;return}
-   state.laden=false;state.stand=Date.now();
-   const rollen=f.value?.data;
-   const rollenOk=!f.value?.error&&Array.isArray(rollen)&&rollen.every(r=>typeof r?.bereich==='string');
-   const team=m.value?.data;
-   const teamOk=!m.value?.error&&(team?.ok===false||team?.ok===true&&!!team.ich);
-   state.fehler=!rollenOk||!teamOk;
-   if(state.fehler&&state.versuch<=3){
-    setTimeout(()=>{if(valid())hzRollenErneut()},[3000,15000,60000][state.versuch-1]);
-   }
-   state.keys=rollenOk?rollen.filter(r=>['helfer','stellv','leitung'].includes(r.stufe)).map(r=>r.bereich):[];
-   state.player=teamOk&&team.ok===true;
-   hzOrdnen();
-  });
- }
- const state=HZ.rollen;
- if(home.dataset.bereich==='gesundheit'){clear();restoreEntries();return state.player}
- const fach=()=>typeof s115Fachziele==='function'&&s115Fachziele().length>0;
- const allowed=k=>k==='studio'&&fach()?true:k==='finanzen'?typeof svDarf==='function'&&svDarf(k)===true:typeof svTabAllowed==='function'&&svTabAllowed(k)===true;
- const entries=[
- ['finanzen','Finanzen','Konto und Zahlungsplan','ressort-konto'],
- ['sponsoring','Partner','Firmen und Verträge','ressort-verbund'],
- ['studio','Kommunikation','Medien und Werkzeuge','ressort-studio'],
- ['plakat','Spieltagsstudio','Plakate und Beiträge','stadion-abend'],
- ['veranstaltungen','Veranstaltungen','Termine und Helfer','ressort-events'],
- ['kasse','Kasse','Kassenbereich','ressort-reserve'],
- ['scout','Scouting','Spieler beobachten','orga-taktik'],
- ['kader','Kader','Planung','r-trikot']
- ].filter(([k])=>{
-   const access=typeof svDarf==='function'&&svDarf(k==='studio'?'studio:social':k)===true;
-   const assigned=state.keys.includes(({scout:'scouting',veranstaltungen:'orga'})[k]||k);
-   return (assigned||(k==='studio'&&fach())||(['studio','sponsoring','finanzen'].includes(k)&&access)||SVU.role==='admin')&&allowed(k);
- });
- // Nur lokale Tageszähler. Die Rollenprüfung oben bleibt maßgeblich.
- const storage='sv_orga_prio_1:'+uid;
- const lokalAktiv=()=>{try{return localStorage.getItem(storage)!=='off'}catch{return false}};
+   link.receivedAt=Date.now();waitForSignal();

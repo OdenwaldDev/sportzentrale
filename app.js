@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.874', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.875', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.875',v:'0.99.875',datum:'2026-12-27',titel:'Live-Puls',kurz:'Die App zeigt, wenn dein Sensor keine Werte sendet.',punkte:[{t:'Bei fehlendem Hautkontakt oder ausbleibenden Messwerten bekommst du einen passenden Hinweis. Sobald wieder ein Wert ankommt, siehst du deinen Puls.'}]},
   {id:'0.99.874',v:'0.99.874',datum:'2026-12-27',titel:'Zurück zur Stoppuhr',kurz:'Die Free-Run-Kachel der B-Jugend zeigt, ob die Zeit läuft.',punkte:[{t:'Öffne Free Run im selben Tab, um zur laufenden Zeit oder zur Auswertung zurückzukehren. Nach 24 Stunden verfällt die ungespeicherte Zeit.'}]},
   {id:'0.99.873',v:'0.99.873',datum:'2026-12-27',titel:'Free Run sicher speichern',kurz:'Gespeicherte Läufe bleiben nach einem Neustart im Verlauf.',punkte:[{t:'Ist der Speicher voll, bleibt die Auswertung offen. Du kannst Platz schaffen und erneut speichern.'}]},
   {id:'0.99.872',v:'0.99.872',datum:'2026-12-27',titel:'Direkt loslaufen',kurz:'Die Laufoptionen stehen jetzt neben dem Startknopf.',punkte:[{t:'Unter ☰ findest du in der Challenge Uhrenabgleich und Laufband, im Free Run dein Wochenziel und die Synchronisierung.'}]},
@@ -46425,7 +46426,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  function stop(message=''){
   resumeTicket=null;
   const old=current;current=null;
-  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.waiting);clearTimeout(old?.retry);
+  clearInterval(old?.guard);clearTimeout(old?.expiry);clearTimeout(old?.silent);clearTimeout(old?.waiting);clearTimeout(old?.retry);
   old?.cleanup?.();
   old?.abmelden?.();
   value.textContent='';value.hidden=true;status.textContent=message;
@@ -46459,6 +46460,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  async function connect(reconnectId=null){
   resumeTicket=null;
   const link=current={};
+  const suspended=()=>!!(link.appInactive||link.nativeInactive||link.pageHidden||document.hidden||HZ.nativePaused);
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link)return;
@@ -46469,6 +46471,14 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(event.type==='sv-native-resume')link.nativeInactive=false;
    if(event.type==='pagehide')link.pageHidden=true;
    if(event.type==='pageshow')link.pageHidden=false;
+   if(suspended()){
+    if(link.silent!=null){
+     clearTimeout(link.silent);link.silent=null;link.resumeWatch=true;
+    }
+   }else if(link.resumeWatch&&valid()){
+    link.resumeWatch=false;
+    waitForSignal();
+   }
    if(value.hidden)return;
    const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
     (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
@@ -46505,12 +46515,27 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
   link.guard=setInterval(()=>{if(!valid()&&link===current)interrupted()},500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
+  // Die Verbindung kann bestehen, obwohl der Sensor keine Messwerte sendet.
+  const waitForSignal=()=>{
+   clearTimeout(link.silent);
+   link.silent=null;
+   link.resumeWatch=suspended();
+   if(link.resumeWatch)return;
+   link.silent=setTimeout(()=>{
+    link.silent=null;
+    if(!valid()||!value.hidden||suspended())return;
+    status.textContent='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
+   },12000);
+  };
   link.read=(bpm,reason)=>{
    if(!valid()){lost();return}
-   if(link.appInactive||link.nativeInactive||link.pageHidden)return;
-   clearTimeout(link.expiry);
+   if(suspended())return;
+   clearTimeout(link.expiry);clearTimeout(link.silent);link.silent=null;link.resumeWatch=false;
+   link.hasPacket=true;
    if(!Number.isInteger(bpm)||bpm<1||bpm>300){
-    link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason?'Signal prüfen.':'Kein gültiger Messwert.';onGap?.();return
+    link.stableSince=null;value.hidden=true;value.textContent='';status.textContent=reason==='Sitz des Gurts prüfen'?'Hautkontakt prüfen · Sensor neu anlegen.':
+     reason==='Messwert fehlt'?'Messwert fehlt · Signal prüfen.':'Kein gültiger Messwert.';
+    onGap?.();return
    }
    // Erst nach zehn Sekunden durchgehendem Signal einen neuen Versuch zulassen.
    if(reconnectId&&!link.recovered){
@@ -46519,7 +46544,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
     link.lastSample=now;
     link.recovered=now-link.stableSince>=10000;
    }
-   link.receivedAt=Date.now();
+   link.receivedAt=Date.now();waitForSignal();
    value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
    link.expiry=setTimeout(()=>{
     if(link!==current)return;
@@ -46531,7 +46556,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    link.deviceId=await fwGurtNativ(plugin,valid,lost,link,reconnectId);
    if(!valid()){link.abmelden?.();lost();return}
    clearTimeout(link.waiting);button.textContent='Trennen';
-   if(value.hidden)status.textContent='Verbunden · Warte auf Puls …';
+   if(value.hidden&&!link.hasPacket){status.textContent='Verbunden · Warte auf Puls …';waitForSignal()}
   }catch(error){
    if(current!==link)return;
    if(/permission|not authorized|unauthorized|securityexception/i.test(error?.message||'')){
