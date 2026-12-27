@@ -1227,14 +1227,30 @@ function zgFehler(id,e){
   kToast('⚠️ '+String(e?.message||e));
 }
 async function zgKarte(nurNeue=false){
-  const P = document.getElementById('panel-admin'); if(!P || typeof canManage !== 'function' || !canManage()) return;
+  const P=document.getElementById('panel-admin'),owner=SVU?.id;
+  if(!P)return;
+  const erlaubt=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&P.isConnected&&typeof canManage==='function'&&canManage();
+  const leeren=()=>{
+    P.zgAbruf=null;
+    P.zgOwner=null;
+    P.querySelector('.zg-karte')?.remove();
+    P.querySelector('[data-spielerstart]')?.remove();
+  };
+  if(!erlaubt()||P.zgOwner!==owner){
+    leeren();
+    if(!erlaubt())return;
+  }
+  P.zgOwner=owner;
+  const abruf=P.zgAbruf={};
+  const aktuell=()=>P.zgAbruf===abruf&&erlaubt();
   if(!P.querySelector('[data-spielerstart]')){
     const link=document.createElement('a');link.dataset.spielerstart='1';link.className='btn';link.href='spielerstart.html#leitung';
     link.textContent='Spieleranfragen prüfen';P.prepend(link);
   }
   let L = [];
   try{ const { data, error } = await SVB.sb.rpc('zugang_liste2'); if(error) throw error; L = data || []; }
-  catch(e){ try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
+  catch(e){ if(!aktuell())return;try{ const { data, error } = await SVB.sb.rpc('zugang_liste'); if(error) throw error; L = data || []; }catch(e2){ return; } }
+  if(!aktuell())return;
   for(const a of L)if(!a.frei&&a.art==='sonstiges'&&a.team==='b'){
     for(const row of P.querySelectorAll('.urow[data-u],.zg-z[data-zg]')){
       if(row.dataset.u===a.id)row.remove();
@@ -1264,14 +1280,21 @@ async function zgKarte(nurNeue=false){
   if(!nurNeue || !bestand)P.insertBefore(k, P.firstChild);
   k.querySelectorAll('.zg-z').forEach(z => {
     const id = z.dataset.zg;
-    z.querySelector('[data-zgf]').onclick = () => zgKorb(id, z.querySelector('[data-zgr]').value, !z.hasAttribute('data-antrag'));
+    const offen=()=>erlaubt()&&P.contains(z)&&(!z.hasAttribute('data-antrag')||!zgErledigt.has(id));
+    const pruefen=()=>{
+      if(offen())return true;
+      if(!erlaubt()&&P.zgOwner===owner)leeren();
+      else if(P.contains(z))zgZeileWeg(z);
+      return false;
+    };
+    z.querySelector('[data-zgf]').onclick = () => pruefen()&&zgKorb(id, z.querySelector('[data-zgr]').value, !z.hasAttribute('data-antrag'));
     const weg=()=>zgZeileWeg(z);
-    const ab = z.querySelector('[data-zga]'); if(ab) ab.onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
-      try{ await SVB.admin('ablehnen', { user_id:id }); zgEntschieden(id);kToast('Anfrage abgelehnt'); }
-      catch(e){ b.disabled = false; zgFehler(id,e); } };
-    const ps = z.querySelector('[data-zgp]'); if(ps) ps.onclick = async ev => { const b = ev.currentTarget; b.disabled = true;
-      try{ const { error } = await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); if(error) throw error; kToast('✓ Bleibt bei der einfachen Rolle'); weg(); }
-      catch(e){ b.disabled = false; kToast('⚠️ ' + e.message); } };
+    const ab = z.querySelector('[data-zga]'); if(ab) ab.onclick = async ev => { const b = ev.currentTarget; if(b.disabled||!pruefen())return; b.disabled = true;
+      try{ await SVB.admin('ablehnen', { user_id:id }); if(!erlaubt()||zgErledigt.has(id))return;zgEntschieden(id);kToast('Anfrage abgelehnt'); }
+      catch(e){ if(!offen())return;b.disabled = false; zgFehler(id,e); } };
+    const ps = z.querySelector('[data-zgp]'); if(ps) ps.onclick = async ev => { const b = ev.currentTarget; if(b.disabled||!pruefen())return; b.disabled = true;
+      try{ const { error } = await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); if(!offen())return;if(error) throw error; kToast('✓ Bleibt bei der einfachen Rolle'); weg(); }
+      catch(e){ if(!offen())return;b.disabled = false; kToast('⚠️ ' + e.message); } };
   });
   // Offene Auswahlen bleiben in ihrem DOM-Knoten, wenn eine andere Anfrage dazukommt.
   if(nurNeue && bestand){
@@ -1387,7 +1410,15 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   const R = M.querySelector('#zkRechte'), S = M.querySelector('#zkSatz'), sel = M.querySelector('#zkRolle'); sel.value = Z.rolle;
   const extra=M.querySelector('#zkTeile'), klaeren=M.querySelector('#zkKlaeren'), vergleich=M.querySelector('#zkVergleich');
   const ok=M.querySelector('#zkOk');
+  const formular=M.querySelector('#zk');
+  const nochOffen=()=>{
+    if(!formular.isConnected)return false;
+    if(aktuell()&&(nachpflege||!zgErledigt.has(id)))return true;
+    if(document.querySelector('#zk')===formular)closeOverlay();
+    return false;
+  };
   klaeren.onclick=async()=>{
+    if(!nochOffen())return;
     if(!kandidat?.konto){
       const feld=M.querySelector('#zkSp');
       feld?.focus();feld?.scrollIntoView({block:'center'});
@@ -1398,6 +1429,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     klaeren.disabled=true;
     try{
       const {data:auskunft,error}=await SVB.sb.rpc('zugang_kontovergleich',{p_anfrage:id,p_spieler:kandidat.id});
+      if(!nochOffen())return;
       if(error)throw error;
       const konten=auskunft?.konten;
       if(!Array.isArray(konten))throw Error();
@@ -1416,6 +1448,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
         zeige('Verknüpftes Konto:','Die Zuordnung hat sich geändert. Öffne die Anfrage erneut.');
       }
     }catch(e){
+      if(!nochOffen())return;
       if(e?.code==='P0002')zgFehler(id,e);
       else vergleich.textContent='Der Kontovergleich konnte nicht geladen werden. Tippe zum Wiederholen auf „Konten vergleichen“.';
     }
@@ -1461,21 +1494,21 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(sp){sp.value=Z.sp;sp.onchange=()=>{Z.sp=sp.value;malen();};}
   aufgabenZeigen(); malen();
   M.querySelector('#zkAb').onclick = () => closeOverlay();
-  const nein=M.querySelector('#zkNein'),formular=M.querySelector('#zk');
+  const nein=M.querySelector('#zkNein');
   if(nein)nein.onclick=async()=>{
-    if(formular.inert)return;
+    if(formular.inert||!nochOffen())return;
     formular.inert=true;
     try{
-      await SVB.admin('ablehnen',{user_id:id});zgEntschieden(id);kToast('Anfrage abgelehnt');
+      await SVB.admin('ablehnen',{user_id:id});if(!aktuell())return;zgEntschieden(id);kToast('Anfrage abgelehnt');
       if(formular.isConnected)closeOverlay();
-    }catch(e){formular.inert=false;zgFehler(id,e);}
+    }catch(e){formular.inert=false;if(nochOffen())zgFehler(id,e);}
     finally{formular.inert=false;}
   };
   M.querySelector('#zkOk').onclick = async ev => { const b = ev.currentTarget; const fehl = [];
     const fs = Z.rolle.startsWith('f:') ? Z.rolle.slice(2) : null, rolle = eff();
     if(zuordnungFehlt()){malen();sp?.focus();return;}
     if(fs && !(K.bereiche || []).some(x => an(x.key) && !std(x.key))){ kToast(zgName(Z.rolle) + ': bitte unten mindestens einen Bereich antippen.'); return; }
-    if(formular.inert)return;
+    if(formular.inert||!nochOffen())return;
     formular.inert=true;b.disabled=true;
     const beschriftung=b.innerHTML; b.textContent='Wird gespeichert …';
     try{
@@ -1491,6 +1524,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
         [auftrag.funktionen,auftrag.bereiche,auftrag.teile].some(obj=>Object.keys(obj).length);
       if(!K.frei){
         const r=await SVB.admin('freigeben',{user_id:id,role:rolle,...(rolle==='spieler'?{spieler_id:Z.sp}:{}),...(mitAuftrag?{vereinsauftrag:auftrag}:{})});
+        if(!aktuell())return;
         zgEntschieden(id);
         mail=r?.mail==='gesendet'?', die Mail wurde zum Versand angenommen':'. Der Mailversand ist unbestätigt. Bitte gib der Person Bescheid';
       }else if(mitAuftrag){
@@ -1500,6 +1534,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
       }else if(rolle!==K.rolle_jetzt){
         const {error}=await SVB.sb.rpc('admin_update',{p_id:id,p_role:rolle,p_active:null,p_name:null});if(error)throw error;
       }
+      if(!aktuell())return;
       if(!K.frei && rolle==='spieler'){
         // Kaderzuordnung und Aktivierung wurden gemeinsam auf dem Server bestätigt.
         if(svRole()==='admin')P.name=ausgewaehlt().name;
@@ -1507,22 +1542,26 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
         // 0.99.240: verbunden wird der gewählte Spieler, das Konto heißt danach wie im Kader
         if(Z.sp){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
+          if(!aktuell())return;
           if(error) fehl.push(zkSpFehler(error));
           else if(svRole() === 'admin'){ const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id }); if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name; }
         }else if(K.spieler || (K.vorschlag && K.vorschlag.stufe === 0)){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
         }
       }else if(Z.spieler && K.spieler){ const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:K.spieler.id }); if(error) fehl.push(zkSpFehler(error)); }
+      if(!aktuell())return;
       if(rolle!=='spieler' && Z.helfer && K.helfer){ const { error } = await SVB.sb.rpc('einsatz_person_setzen', { p_key:'h:' + K.helfer.id, p_user:id }); if(error) fehl.push('Helfer'); }
+      if(!aktuell())return;
       if(K.frei){ try{ await SVB.sb.rpc('zugang_korb_fertig', { p_id:id }); }catch(e){} }
+      if(!aktuell())return;
       const hier=formular.isConnected;
       if(hier)closeOverlay();
       if(!hier || typeof zgFertigZeigen !== 'function') kToast(fehl.length ? `⚠️ ${P.name || P.email} ist freigeschaltet, aber nicht gesetzt: ${fehl.join(', ')}` : `✓ ${P.name || P.email} ist freigeschaltet als ${zgName(Z.rolle)}${mail}`);
       try{ if(typeof frLaden === 'function') frLaden(true).then(frKarte); }catch(e){}
       await svAdminRender(true);
       // 0.99.45: „Spieler bestätigt“ mit den übrigen Wartenden (svm113.js)
-      if(hier && typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
-    }catch(e){ formular.inert=false;b.disabled=false;b.innerHTML=beschriftung;zgFehler(id,e); }
+      if(hier && aktuell() && !document.querySelector('#zk') && typeof zgFertigZeigen === 'function') zgFertigZeigen(P, zgName(Z.rolle), fehl, mail, id);
+    }catch(e){ formular.inert=false;b.disabled=false;b.innerHTML=beschriftung;if(nochOffen())zgFehler(id,e); }
     finally{formular.inert=false;}
   };
   return true;

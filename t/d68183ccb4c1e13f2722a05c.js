@@ -122,9 +122,16 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+(exact&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
      '<small></small><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
     const sel=row.querySelector('select'),[yes,no]=row.querySelectorAll('button');
+    const chosen=document.createElement('span');
+    chosen.className='jk-selection';chosen.setAttribute('aria-hidden','true');
+    sel.after(chosen);
     sel.onchange=()=>{
+     chosen.textContent=sel.selectedOptions[0]?.textContent||'Spieler auswählen';
      yes.disabled=!sel.value;
-     row.querySelector('small').textContent=!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':'Manuell zugeordnet · '+sel.selectedOptions[0].textContent;
+     const selected=cards.find(v=>String(v.id)===sel.value);
+     const meta=row.querySelector('small');
+     meta.dataset.mismatch=String(!!(selected?.jahr&&a.jahr&&Number(selected.jahr)!==Number(a.jahr)));
+     meta.textContent=meta.dataset.mismatch==='true'?'Jahrgang weicht ab. Bitte vor der Bestätigung prüfen.':!sel.value?'Fehlt der Spieler? Nimm ihn zuerst in den Kader auf.':exact&&sel.value===first.id?'Name und Jahrgang stimmen überein.':'Manuell ausgewählt · bitte persönlich prüfen.';
     };sel.onchange();
     const check=document.createElement('div');row.append(check);
     function fragen(positiv){
@@ -133,6 +140,9 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      sel.disabled=yes.disabled=no.disabled=true;
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
+     if(positiv&&(!exact||ziel!==String(first.id))){
+      check.firstChild.textContent='Anfrage von '+a.name+' ('+(a.jahr||'Jahrgang unbekannt')+') dem Kaderplatz '+sel.selectedOptions[0].textContent+' zuordnen? '+(a.vorab?'Zugang erst nach Elternunterschrift.':'Der App-Zugang wird freigegeben.');
+     }
      check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
      check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
      check.children[1].focus();
