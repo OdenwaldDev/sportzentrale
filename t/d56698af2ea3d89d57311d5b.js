@@ -25,7 +25,7 @@
   if(k)main.querySelector('[data-edit]').onclick=()=>{
    if(!valid()||busy)return;
    edit=true;seq++;
-   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(k.reserve??0)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
+   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(reserve===null?'':k.reserve)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
    const form=main.querySelector('form');form.querySelector('[type=button]').onclick=()=>{edit=false;draw()};
    form.onsubmit=async ev=>{
     ev.preventDefault();if(!valid()||busy)return;

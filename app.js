@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.856', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.857', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20290,6 +20290,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.857',v:'0.99.857',datum:'2026-12-27',titel:'Vereinsfinanzen',kurz:'Offene Rechnungen und prüfbare Eingänge leichter unterscheiden.',punkte:[{t:'Die Übersicht zeigt, welche Eingänge du prüfen kannst. Beim Aktualisieren bleibt die ausgewählte Rechnung im Fokus.'},{t:'Fehlende Beträge sind auch im Excel-Export gekennzeichnet. Ohne eingetragenen Puffer zeigt die App keinen freien Betrag an.'}]},
   {id:'0.99.856',v:'0.99.856',datum:'2026-12-27',titel:'Mein Konto',kurz:'Mehr Übersicht und besserer Schutz beim Kontowechsel.',punkte:[{t:'App-Link teilen und Neu laden findest du unter App-Optionen. Abmelden bleibt direkt sichtbar.'},{t:'Wenn du dein Konto löschst, bleiben die lokalen Free Runs und Wochenziele anderer Konten auf diesem Gerät erhalten.'}]},
   {id:'0.99.855',v:'0.99.855',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Kaderplatz schneller finden und Freigaben sicher nachprüfen.',punkte:[{t:'Bei der B-Jugend werden eindeutige Schreibweisen wie Müller und Mueller mit passendem Jahrgang vorausgewählt.'},{t:'Bei einer unklaren Spielerfreigabe kannst du die Anfrage neu laden, ohne die Entscheidung erneut abzuschicken.'}]},
   {id:'0.99.854',v:'0.99.854',datum:'2026-12-27',titel:'Dein Laufmonat',kurz:'Vergleiche deine Free Runs mit dem Vormonat.',punkte:[{t:'Unter „Deine Entwicklung“ siehst du Kilometer und Läufe für gleich viele abgeschlossene Tage beider Monate, sofern auf diesem Gerät für beide Zeiträume Läufe vorliegen.'},{t:'Der Uhrenabgleich unterscheidet direkt aufeinanderfolgende Läufe und berücksichtigt offene Prüfungen.'}]},
@@ -41208,6 +41209,9 @@ function hvDruckDialog(){ const L = hvHinweisListe(), h = HV.d.heft, n = HV.d.se
     catch(e){ st.textContent = 'Das hat nicht geklappt: ' + (e.message || e); b.disabled = false; } }; }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm106css'; s.textContent="/* 0.99.31: Stadionheft, Vorschau zum Blättern und Seiten bearbeiten (svm105.js, svm106.js) */\n.hs-svg{display:block;width:100%;height:auto;}\n.hs-svg text{font-kerning:none;font-variant-ligatures:none;white-space:pre;}\n.hv-kopf h2{margin:0 0 2px;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--ink);}\n.hv-haupt{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin:14px 0;}\n.hv-buehne{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;}\n.hv-nav{width:44px;height:64px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,196,.1);color:var(--ink);font-size:30px;line-height:1;font-family:inherit;cursor:pointer;display:grid;place-items:center;padding:0 0 4px;}\n.hv-nav:disabled{opacity:.3;cursor:default;}\n.hv-nav:focus-visible,.hv-seite:focus-visible,.hv-ch:focus-visible,.hv-hz:focus-visible{outline:3px solid var(--brand);outline-offset:2px;}\n.hv-buch{position:relative;display:grid;grid-template-columns:1fr 1fr;max-width:min(1040px,calc((100vh - 250px) * 1.414));min-width:280px;width:100%;margin:0 auto;perspective:2400px;touch-action:pan-y;-webkit-user-select:none;user-select:none;\n  filter:drop-shadow(0 18px 30px rgba(6,10,26,.45));}\n.hv-buch.einzel{grid-template-columns:1fr;max-width:min(560px,max(300px,calc((100vh - 190px) * .707)));}\n.hv-seite{position:relative;aspect-ratio:210/297;background:#fff;overflow:hidden;min-width:0;}\n.hv-seite[data-i]{cursor:pointer;}\n.hv-seite.leer{background:transparent;}\n.hv-seite.li::after,.hv-seite.re::after{content:\"\";position:absolute;top:0;bottom:0;width:5%;pointer-events:none;}\n.hv-seite.li::after{right:0;background:linear-gradient(to right,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hv-buch:not(.einzel) .hv-seite.re::after{left:0;background:linear-gradient(to left,rgba(20,24,40,0),rgba(20,24,40,.16));}\n.hv-seite.leer::after{display:none;}\n.hv-seite.wahl{outline:3px solid var(--brand);outline-offset:3px;}\n.hv-blatt{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;z-index:3;}\n.hv-blatt.vor{left:50%;transform-origin:left center;}\n.hv-blatt.rueck{left:0;transform-origin:right center;}\n.hv-bv,.hv-bh{position:absolute;inset:0;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;}\n.hv-bh{transform:rotateY(180deg);}\n.hv-bh:empty{background:transparent;}\n.hv-wo{text-align:center;font-size:13.5px;font-weight:650;color:var(--ink2);margin:12px 0 8px;font-variant-numeric:tabular-nums;}\n.hv-leiste{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:5px;}\n.hv-ch{position:relative;min-width:44px;min-height:44px;border-radius:10px;border:1px solid #53605e;background:#222d2c;color:#edf4f1;font:inherit;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;padding:0 6px;}\n.hv-ch.ti{background:#32383e;color:#fff;}\n.hv-ch.be{background:#172d40;border-color:#40668a;color:#aedaff;}\n.hv-ch.ju{background:#15362d;border-color:#42735f;color:#a6f1c9;}\n.hv-ch.az{background:#38291c;border-color:#8e613b;color:#ffd2a1;}\n.hv-ch.on{outline:2px solid #b5efc4;outline-offset:1px;}\n.hv-ch:focus-visible{outline:3px solid #fff;outline-offset:3px;}\n@media (hover:hover){.hv-ch:hover{border-color:#e4f6ed;}}\n.hv-ch.hin::after{content:\"\";position:absolute;right:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:#e8930c;border:2px solid var(--bg,#05070c);}\n.hv-hin .sh-sub{margin-bottom:10px!important;}\n.hv-hl{display:flex;flex-direction:column;gap:2px;}\n.hv-hz{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;min-height:44px;padding:6px 8px;border-radius:10px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left;}\nbutton.hv-hz{cursor:pointer;}\nbutton.hv-hz:hover{background:rgba(148,163,196,.1);}\n.hv-hz .sh-pill{justify-self:start;}\n.hv-ul{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.5;color:var(--ink2);}\n.hv-edk{margin:0;}\n.hv-edh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;}\n.hv-edh h3{margin:0 0 4px;font-size:19px;font-weight:800;color:var(--ink);}\n.hv-form{grid-template-columns:minmax(0,1fr)!important;}\n.hv-form textarea{resize:vertical;line-height:1.45;padding-top:10px;padding-bottom:10px;}\n.hv-form .note{margin:0;}\n.hv-foto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);}\n.hv-fl{flex:1 1 130px;font-size:14px;font-weight:700;color:var(--ink);}\n.hv-fl small{display:block;font-size:12.5px;font-weight:500;color:var(--ink2);}\n.hv-liste{border-top:1px solid var(--line);}\n.hv-wz{margin:0 0 8px;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,.14);color:var(--warn);font-size:13.5px;line-height:1.4;}\n.hv-ki{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px dashed var(--line);background:rgba(148,163,196,.07);}\n.hv-ki > b{font-size:14.5px;color:var(--ink);}\n.hv-ki > small{font-size:12.5px;line-height:1.45;color:var(--ink2);}\n.hv-ki .btn{min-height:46px;}\n.hv-kip{border-top:1px solid var(--line);}\n.hv-kiv{max-height:46vh;overflow:auto;overflow-wrap:anywhere;padding:16px;margin:0 0 12px;border-radius:14px;background:#17201f;color:#dfe9e6;border:1px solid #394845;}\n.hv-kiv h3{margin:0 0 10px;font-size:20px;line-height:1.2;font-weight:800;color:#f6faf8;}\n.hv-kiv h4{margin:18px 0 5px;font-size:15px;line-height:1.35;color:#b5efc4;}\n.hv-kiv p{margin:0 0 10px;font-size:16px;line-height:1.55;color:inherit;}\n.hv-kiv :last-child{margin-bottom:0;}\n.hv-kiv p.hv-kivs{font-weight:700;}\n@media (min-width:900px){\n  .hv-haupt.mit{grid-template-columns:minmax(0,1fr) minmax(340px,400px);}\n  .hv-haupt.mit .hv-ed{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-radius:16px;}\n}\n@media (max-width:560px){\n  .hv-buehne{grid-template-columns:minmax(0,1fr);}\n  .hv-buehne .hv-nav{display:none;}\n  .hv-hz{grid-template-columns:minmax(0,1fr);gap:4px;}\n}\n@media (prefers-reduced-motion:reduce){ .hv-blatt{display:none;} }\n/* Das Stadionheft auf einem eigenen Blatt über der App (für die Redaktion ohne den Bereich Partner).\n   Liegt über Leiste und Seitenmenü (45, 50), aber unter den Dialogen (.overlay hat 60), sonst wären die nicht zu sehen. */\n.sh-voll{position:fixed;inset:0;z-index:55;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg,#05070c);padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));}\n.sh-vollk{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1180px;margin:0 auto 12px;}\n.sh-vollk b{font-size:17px;font-weight:800;color:var(--ink);}\n.sh-vollk .btn{min-height:44px;}\n.sh-vollb{max-width:1180px;margin:0 auto;}\nhtml.sh-vollan{overflow:hidden;}\n"; document.head.appendChild(s); }catch(e){} })();
+function fbBetragVorhanden(x){
+ return (typeof x==='number'||typeof x==='string'&&/^-?\d+(?:\.\d+)?$/.test(x.trim()))&&Number.isSafeInteger(Math.round(Number(x)*100));
+}
 const FB_TAKT={monatlich:1,quartal:3,halbjahr:6,jahr:12};
 const FB_LABEL={einmalig:'Einmalig',monatlich:'Monatlich',quartal:'Vierteljährlich',halbjahr:'Halbjährlich',jahr:'Jährlich',plan:'Ratenplan'};
 function fbRaten(p,heute){
@@ -41228,14 +41232,14 @@ function fbMappe(d,visible,year,active){
  for(const r of visible){
   const k=r.tag.slice(0,7),t=mon.get(k)||[0,0];t[r.wert<0?1:0]+=r.wert;mon.set(k,t);
  }
- const euro=x=>x==null?'':Number(x);
+ const euro=x=>fbBetragVorhanden(x)?Number(x):'Betrag fehlt';
  return {titel:'SV/BSC Mörlenbach · Finanzen',sub:'Stand '+d.heute+' · Brutto in EUR',sections:[
   {t:'Monate',cols:['Zeitraum','Zufluss','Abfluss negativ','Saldo'],rows:[...mon].map(([m,[a,b]])=>[m,a/100,b/100,(a+b)/100])},
   {t:'Zahlungsplan',cols:['Tag oder Monat','Posten','Status','Quelle','EUR'],rows:visible.map(r=>[r.tag,r.name,r.art,r.quelle,r.wert/100])},
   {t:'Rechnungen gesamt',cols:['Nummer','Firma','Bank','Fällig','Versand belegt','Bezahlt am','Brutto EUR'],rows:d.rechnungen.map(r=>[r.nr,r.firma,r.bank||'Prüfen',r.tag,r.versand?'Ja':'Prüfen',r.bezahlt||'',euro(r.betrag)])},
   {t:'Verträge gesamt',cols:['Vertrag','Firma','Beginn','Saisons','Brutto gesamt EUR'],rows:d.vertraege.map(v=>[v.nr,v.firma,v.beginn,v.jahre,euro(v.betrag)])},
   {t:'Planposten gesamt',cols:['Posten','Richtung','Turnus','Von','Bis','Betrag EUR','Sicherheit'],rows:d.posten.flatMap(p=>p.rhythmus==='plan'?(p.raten||[]).map(r=>[p.name,p.typ,'Rate',r.monat,r.monat,euro(r.betrag),p.sicherheit]):[[p.name,p.typ,FB_LABEL[p.rhythmus],p.start,p.ende||'',euro(p.betrag),p.sicherheit]])},
-  {t:'Grundlagen',cols:['Angabe','Wert'],rows:[['Planjahr',year||'Alle'],['Planfilter',[...active].join(', ')],['Offene Serien','36 Monate ab aktuellem Monat'],['Volksbank Stand',d.konto?.data?.bestaetigt?d.konto.data.stichtag:'Unbestätigt'],['Saldo EUR',d.konto?.data?.bestaetigt?euro(d.konto.data.saldo):''],['Puffer EUR',euro(d.konto?.data?.reserve)],['Hinweis','Gesamtblätter unabhängig vom Filter. Verträge und Rechnungen nicht addieren.']]}
+  {t:'Grundlagen',cols:['Angabe','Wert'],rows:[['Planjahr',year||'Alle'],['Planfilter',[...active].join(', ')],['Offene Serien','36 Monate ab aktuellem Monat'],['Volksbank Stand',d.konto?.data?.bestaetigt?d.konto.data.stichtag:'Unbestätigt'],['Saldo EUR',d.konto?.data?.bestaetigt?euro(d.konto.data.saldo):''],['Puffer EUR',fbBetragVorhanden(d.konto?.data?.reserve)&&Number(d.konto.data.reserve)<0?'Puffer prüfen':euro(d.konto?.data?.reserve)],['Hinweis','Gesamtblätter unabhängig vom Filter. Verträge und Rechnungen nicht addieren.']]}
  ]};
 }
 async function fbExcel(report,valid){
@@ -41274,7 +41278,7 @@ function fbPostenForm(main,d,valid,finish){
 
 // Beträge intern in Cent. Eine Rechnung verdrängt den entsprechenden Vertragsanteil.
 function fbPlan(d){
- const cents=n=>Math.round(Number(n)*100),rows=[],warn=[];
+ const cents=n=>fbBetragVorhanden(n)?Math.round(Number(n)*100):NaN,rows=[],warn=[];
  const add=(tag,wert,art,name,quelle)=>{
   if(!/^\d{4}-\d\d(-\d\d)?$/.test(tag)||!Number.isSafeInteger(wert)){warn.push(name+' · Datum oder Betrag prüfen');return}
   rows.push({tag,wert,art,name,quelle});
@@ -41313,6 +41317,7 @@ function fbOeffnen(check=false){
  dlg.innerHTML=`<style>
  dialog.fbDialog{padding-inline:clamp(12px,4vw,24px);background:#1b2221;color:#f1f5ef}
  dialog.fbDialog header{background:#1b2221;font:800 clamp(24px,6vw,32px)/1.1 Heim,system-ui}
+ @media(max-width:350px){dialog.fbDialog header{font-size:21px}}
  dialog.fbDialog :is(button,summary,a,select,input):focus-visible{outline:3px solid #bbd9b4;outline-offset:2px}
  dialog.fbDialog .fbHead,dialog.fbDialog .fbPlanHead,dialog.fbDialog .fbSparen summary{
   padding:16px;border-radius:20px;margin:0;text-shadow:0 1px 5px #071010;background-color:#26312e;
@@ -41337,49 +41342,73 @@ function fbOeffnen(check=false){
  </style><header><b>Vereinsfinanzen</b><button type="button">Schließen</button></header><main>Finanzdaten werden geladen …</main>`;
  document.body.append(dlg);dlg.showModal();
  const main=dlg.querySelector('main'),esc=x=>svEsc(String(x??'')),money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),date=t=>t.split('-').reverse().join('.');
- const valid=()=>dlg.open&&!window.__svbcOut&&SVU?.id===uid&&svDarf('finanzen')===true;
+ const rolle=()=>typeof SVR==='undefined'?null:SVR.role;
+ const initialRole=rolle(),sponsoring=svDarf('sponsoring')===true;
+ const valid=()=>dlg.open&&!window.__svbcOut&&SVU?.id===uid&&initialRole===rolle()&&svDarf('finanzen')===true&&sponsoring===(svDarf('sponsoring')===true);
  let d,seq=0,year='',edit=false,busy=false;
  const active=new Set(['Offen','Vertrag','Plan']);
  const close=()=>dlg.close();
+ const guardAction=e=>{
+  if(valid())return;
+  e.preventDefault();e.stopImmediatePropagation();close();
+ };
+ for(const type of ['click','submit','change'])dlg.addEventListener(type,guardAction,true);
  dlg.querySelector('header button').onclick=close;
  const clock=setInterval(()=>{if(!valid())close();else if(!document.hidden&&!edit&&!busy)load()},60000);
- const wake=()=>{if(!document.hidden&&valid()&&!edit&&!busy)load()};
+ const wake=()=>{if(!valid())close();else if(!document.hidden&&!edit&&!busy)load()};
  document.addEventListener('visibilitychange',wake);
  const guard=setInterval(()=>{if(!valid())close()},1000);
  dlg.onclose=()=>{clearInterval(clock);clearInterval(guard);document.removeEventListener('visibilitychange',wake);dlg.remove()};
+ let reading=null;
  async function load(){
-  const id=++seq;
+  if(!valid()){close();return}
+  if(edit||reading===seq)return;
+  const id=++seq;reading=id;
+  let timer;
+  main.setAttribute('aria-busy','true');
   try{
-   const r=await SVB.sb.rpc('finanzblick');
+   const r=await Promise.race([SVB.sb.rpc('finanzblick'),new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error('timeout')),15000);
+   })]);
    if(!valid()||id!==seq||edit)return;
    if(r.error||r.data?.uid!==uid)throw Error();
    if(JSON.stringify(r.data)!==JSON.stringify(d)||!main.querySelector('.fbHead')){d=r.data;draw()}
   }catch{if(valid()&&id===seq&&!edit){main.innerHTML='<p>Finanzdaten gerade nicht verfügbar.</p><button>Erneut laden</button>';main.querySelector('button').onclick=load}}
+  finally{
+   clearTimeout(timer);
+   if(reading===id){reading=null;main.removeAttribute('aria-busy')}
+  }
  }
  function draw(){
-  const {rows,warn}=fbPlan(d),k=d.konto?.data,ok=k?.bestaetigt===true&&k.saldo!=null&&Number.isFinite(+k.saldo)&&k.stichtag===d.heute;
-  const saldo=ok?Math.round(k.saldo*100):null,reserve=Math.round((k?.reserve||0)*100);
+  const {rows,warn}=fbPlan(d),k=d.konto?.data,ok=k?.bestaetigt===true&&fbBetragVorhanden(k.saldo)&&k.stichtag===d.heute;
+  const saldo=ok?Math.round(k.saldo*100):null,reserve=fbBetragVorhanden(k?.reserve)&&+k.reserve>=0?Math.round(k.reserve*100):null;
   const years=[...new Set(rows.map(r=>r.tag.slice(0,4)))],visible=rows.filter(r=>active.has(r.art)&&r.tag.startsWith(year));
   const sum=a=>a.reduce((s,r)=>s+r.wert,0),now=d.heute.slice(0,7);
   const future=r=>r.art!=='Bezahlt'&&r.tag>=(r.tag.length===7?now:d.heute);
   const events=rows.filter(r=>active.has(r.art)&&future(r)&&['Plan','Unsicher'].includes(r.art));
-  for(const r of d.rechnungen)if(r.bank==='Volksbank Kurpfalz'&&r.versand&&!r.bezahlt&&r.status==='offen'&&!r.gemeldet&&r.tag>=d.heute&&active.has('Offen'))events.push({tag:r.tag,wert:Math.round(r.betrag*100)});
+  const hatBetrag=r=>fbBetragVorhanden(r.betrag);
+  for(const r of d.rechnungen)if(hatBetrag(r)&&r.bank==='Volksbank Kurpfalz'&&r.versand&&!r.bezahlt&&r.status==='offen'&&!r.gemeldet&&r.tag>=d.heute&&active.has('Offen'))events.push({tag:r.tag,wert:Math.round(r.betrag*100)});
   const months=[...new Set(visible.map(r=>r.tag.slice(0,7)))];
   const series=months.map(m=>({m,a:visible.filter(r=>r.tag.startsWith(m))}));
   const peak=Math.max(1,...series.flatMap(({a})=>[1,-1].map(s=>Math.abs(sum(a.filter(r=>s*r.wert>0))))));
   const low=ok?Math.min(saldo,...events.map(r=>saldo+sum(events.filter(x=>x.tag.slice(0,7)<=r.tag.slice(0,7))))):null;
   const sicher=rows.filter(r=>r.art==='Plan'&&r.wert<0&&future(r));
-  const frei=ok?Math.max(0,saldo+sum(sicher)-reserve):null;
+  const frei=ok&&reserve!==null?Math.max(0,saldo+sum(sicher)-reserve):null;
   const horizon=rows.filter(r=>active.has(r.art)&&future(r)&&r.tag.startsWith(year));
   const overdue=rows.filter(r=>r.art==='Offen'&&!future(r));
   const pending=d.rechnungen.filter(r=>!r.bezahlt&&r.status==='offen').sort((a,b)=>String(a.tag).localeCompare(String(b.tag)));
+  const pruefbar=r=>d.schreiben===true&&sponsoring&&r.versand===true&&!!r.rid&&!!r.nr&&hatBetrag(r)&&+r.betrag>0;
+  const anzahl=pending.filter(pruefbar).length;
+  const titel=!pending.length?'Keine offenen Rechnungen':anzahl?'Zahlungseingänge · '+anzahl+' prüfen':
+   pending.length===1?'1 offene Rechnung':pending.length+' offene Rechnungen';
   const list=[...new Set(pending.map(r=>r.bank||'Bank prüfen'))].map(bank=>{
    const batch=pending.filter(r=>(r.bank||'Bank prüfen')===bank);
-   const due=batch.filter(r=>r.versand&&!r.gemeldet).reduce((a,r)=>a+Math.round(r.betrag*100),0);
-   return '<h3>'+esc(bank)+'</h3><p>Versandt und offen · '+money(due)+'</p>'+batch.map(r=>{
+   const offen=batch.filter(r=>r.versand&&!r.gemeldet);
+   const due=offen.every(hatBetrag)?money(offen.reduce((a,r)=>a+Math.round(r.betrag*100),0)):'Summe unvollständig';
+   return '<h3>'+esc(bank)+'</h3><p>Versandt und offen · '+due+'</p>'+batch.map(r=>{
     const i=d.rechnungen.indexOf(r);
-    return '<div class="fbBill"><b>'+esc(r.firma)+' · '+money(Math.round(r.betrag*100))+'</b><br>'+esc(r.nr)+' · '+(r.tag?'fällig '+esc(date(r.tag)):'Fälligkeit fehlt')+
-    (!r.versand?'<p>Versand nicht bestätigt</p>':(r.gemeldet?'<p>Zahlung gemeldet, Eingang prüfen</p>':'')+(d.schreiben?'<button data-bill="'+i+'">Eingang prüfen</button>':''))+'</div>';
+    return '<div class="fbBill"><b>'+esc(r.firma)+' · '+(hatBetrag(r)?money(Math.round(r.betrag*100)):'Betrag fehlt')+'</b><br>'+esc(r.nr)+' · '+(r.tag?'fällig '+esc(date(r.tag)):'Fälligkeit fehlt')+
+    (!r.versand?'<p>Versand nicht bestätigt</p>':(r.gemeldet?'<p>Zahlung gemeldet</p>':'')+(pruefbar(r)?'<button data-bill="'+i+'" data-rid="'+esc(r.rid)+'">Eingang prüfen</button>':''))+'</div>';
    }).join('');
   }).join('');
   const show=check||main.querySelector('.fbCheck')?.open;
@@ -41387,24 +41416,26 @@ function fbOeffnen(check=false){
   const filterOpen=main.querySelector('.fbFilter')?.open;
   const scroll=dlg.scrollTop;
   const stand=esc(date(d.heute));
-  const previous=k?.bestaetigt&&k.stichtag&&k.saldo!=null&&Number.isFinite(+k.saldo);
+  const previous=k?.bestaetigt&&k.stichtag&&fbBetragVorhanden(k.saldo);
   const expanded=main.querySelector('.fbSparen')?.open;
   const openMonths=new Set(Array.from(main.querySelectorAll('details[data-month][open]'),el=>el.dataset.month));
   const focusMonth=main.querySelector('details[data-month] > summary:focus')?.parentElement.dataset.month;
   const focusReload=main.querySelector('[data-reload]:focus');
+  const billFocus=main.querySelector('.fbCheck :focus');
+  const rid=billFocus?.dataset.rid;
   main.innerHTML=`<section class="fbHead"><small>Volksbank Kurpfalz · Abteilung Fußball</small>
   <p>Kontostand am ${stand}</p><h2>${ok?money(saldo):'Kontostand fehlt'}</h2>
   ${!ok&&previous?'<p>Zuletzt '+esc(date(k.stichtag))+' · '+money(Math.round(k.saldo*100))+'</p>':''}
-  ${k?'<p>Geplanter Puffer · '+money(reserve)+'</p><button data-edit>Stand eintragen</button>':'<p>Kein Abteilungskonto hinterlegt.</p>'}</section>
-  <details class="fbCheck" ${show?'open':''}><summary><span>${pending.length?'Zahlungseingänge · '+pending.length+' prüfen':'Keine offenen Rechnungen'}${overdue.length?'<small>'+money(sum(overdue))+' überfällig</small>':''}</span></summary>
+  ${k?'<p>Geplanter Puffer · '+(reserve===null?'fehlt':money(reserve))+'</p><button data-edit>Stand eintragen</button>':'<p>Kein Abteilungskonto hinterlegt.</p>'}</section>
+  <details class="fbCheck" ${show?'open':''}><summary><span>${titel}${overdue.length?'<small>'+money(sum(overdue))+' überfällig</small>':''}</span></summary>
   <div class="fbPair"><div>Versandt und offen<b>${money(sum(rows.filter(r=>r.art==='Offen')))}</b></div><div>Davon überfällig<b>${money(sum(overdue))}</b></div></div>
   ${list||'Alles erledigt'}</details>
   <section class="fbPlanHead"><span class="fbTitle">Zahlungsplan · ${year||'Alle Jahre'}</span><p>Stand ${stand} · nach Filter</p>
   <div class="fbPair"><div>Erwartete Eingänge<b>${money(sum(horizon.filter(r=>r.wert>0)))}</b></div><div>Ausgaben<b>${money(-sum(horizon.filter(r=>r.wert<0)))}</b></div></div></section>
-  <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small>${stand} · ${ok?money(frei)+' rechnerisch frei':'Aktueller Kontostand fehlt'}</small></summary>
-  <p>${ok?'Nach erfassten Planausgaben und Puffer bleiben rechnerisch <b>'+money(frei)+'</b>.':'Für die Berechnung fehlt der heutige Kontostand.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
+  <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small>${stand} · ${frei!==null?money(frei)+' rechnerisch frei':ok?'Puffer fehlt':'Aktueller Kontostand fehlt'}</small></summary>
+  <p>${frei!==null?'Nach erfassten Planausgaben und Puffer bleiben rechnerisch <b>'+money(frei)+'</b>.':ok?'Trage zuerst den geplanten Puffer ein.':'Für die Berechnung fehlt der heutige Kontostand.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
   <div class="fbActions"><button data-new>Posten planen</button><button data-export>Excel exportieren</button></div><div role="status" data-info></div>
-  ${ok?`<p class="fbOutlook">Tiefster Stand im Plan · <b>${money(low)}</b><br>${low<reserve?'Puffer unterschritten um ':'Abstand zum Puffer '}${money(Math.abs(low-reserve))}. Grundlage sind der heutige Stand und die Monatsenden aller Jahre.</p>`:''}
+  ${ok&&reserve!==null?`<p class="fbOutlook">Tiefster Stand im Plan · <b>${money(low)}</b><br>${low<reserve?'Puffer unterschritten um ':'Abstand zum Puffer '}${money(Math.abs(low-reserve))}. Grundlage sind der heutige Stand und die Monatsenden aller Jahre.</p>`:''}
   <details class="fbFilter" ${filterOpen?'open':''}><summary>Filter · ${year||'Alle Jahre'}</summary><div>${years.map(y=>`<button data-year="${y}" aria-pressed="${year===y}">${y}</button>`).join('')}</div>
   <div>${['Offen','Vertrag','Plan','Unsicher','Bezahlt'].map(a=>`<button data-kind="${a}" aria-pressed="${active.has(a)}">${a}</button>`).join('')}</div><button data-reset>Standardansicht</button></details>
   <h3>Monate im Detail</h3>
@@ -41413,7 +41444,11 @@ function fbOeffnen(check=false){
   ${ok&&m>=now?'<strong>Volksbank ca. '+money(saldo+sum(events.filter(r=>r.tag.slice(0,7)<=m)))+'</strong>':''}</details>`).join('')||'<p>Keine Posten in dieser Auswahl.</p>'}
   <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary><p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Serien ohne Enddatum werden für 36 Monate ab diesem Monat angezeigt. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button> <a href="https://finanzen.kaderwerk.pro/" target="_blank" rel="noopener noreferrer" style="color:#bdecc9;display:inline-block;padding:14px 0">Planposten bearbeiten ↗</a>`;
   dlg.scrollTop=scroll;
-  if(focusMonth||focusReload){
+  if(billFocus){
+   const same=rid&&Array.from(main.querySelectorAll('[data-rid]')).find(el=>el.dataset.rid===rid);
+   const target=same||main.querySelector('.fbCheck summary');
+   target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+  }else if(focusMonth||focusReload){
    const target=focusMonth?main.querySelector(`details[data-month="${focusMonth}"] > summary`):main.querySelector('[data-reload]');
    (target||main.querySelector('.fbFilter summary')).focus({preventScroll:true});
   }
@@ -41460,7 +41495,7 @@ function fbOeffnen(check=false){
   if(k)main.querySelector('[data-edit]').onclick=()=>{
    if(!valid()||busy)return;
    edit=true;seq++;
-   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(k.reserve??0)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
+   main.innerHTML=`<form><h2>Volksbank Kurpfalz</h2><p>Abteilung Fußball · Stand heute, ${date(d.heute)}</p><label>Kontostand in Euro<input name="saldo" inputmode="decimal" required></label><label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(reserve===null?'':k.reserve)}" required></label><p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
    const form=main.querySelector('form');form.querySelector('[type=button]').onclick=()=>{edit=false;draw()};
    form.onsubmit=async ev=>{
     ev.preventDefault();if(!valid()||busy)return;
