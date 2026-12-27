@@ -1,12 +1,15 @@
-      area.innerHTML=(finishCard?'':'<p>'+(junior?'Starte die Stoppuhr und trage danach deine Strecke ein. Kein GPS.':'Zur Sicherheit kannst du parallel mit Uhr oder Lauf-App aufzeichnen. Deine Strecke kannst du nach dem Speichern als Bild sichern.')+'</p>')+
-        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(!junior?'<div data-heart></div>':'')+
-        (!junior?'<details class="fr-gear"><summary>Health synchronisieren</summary><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+'<p>Deine letzten 100 Ergebnisse bleiben nur für dein Konto auf diesem Gerät.</p>'+
-        (!junior?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>'+(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern')):'')+
+      const settingsOpen=area.querySelector('.fr-settings')?.open;
+      const sync=junior?'':(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern'));
+      const tip=junior?'Stoppuhr starten, danach Strecke eintragen. Kein GPS.':'Als Backup mit Uhr oder Lauf-App aufzeichnen.';
+      area.innerHTML='<details class="fr-settings"'+(settingsOpen?' open':'')+'><summary aria-label="Laufoptionen">☰</summary><section><h3>Laufdaten</h3><p>Die letzten 100 Läufe bleiben auf diesem Gerät.</p>'+sync+(recent.length?action('clear','Verlauf löschen'):'')+'</section></details>'+
+        action('go',junior?'Stoppuhr starten':'GPS-Lauf starten',true)+(finishCard?'':'<p class="fr-tip">'+tip+'</p>')+
+        (!junior?'<div data-heart></div><details class="fr-gear"><summary>Health synchronisieren</summary><p>Apple Health und Health Connect synchronisieren Messwerte. Für den GPS-Lauf brauchst du keine Uhr.</p>'+action('health','Health öffnen')+'</details>':'')+
+        (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3>Deine Entwicklung</h3><p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+(history.length===1?' Lauf':' Läufe')+'</p>'+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>' · '+y).join('')+'</summary><p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
-          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join('')+action('clear','Verlauf löschen'):'');
+          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join('')||'<p>Keine vollständige, durchgehend gemessene Bestzeit.</p>')+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
-        area.insertAdjacentHTML('beforeend','<details class="fr-gear"><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
+        area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
       }
       finishPanel();attachPulse();
     }
@@ -30,8 +33,8 @@
       if(phase!==next){
         clearFreeMap();phase=next;if(done)stopPulse();
         area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
-          pulseReview(r)+(junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
-          choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'<p>Beide Angaben sind freiwillig.</p>'+action('save','Lauf speichern',true)+action('drop','Verwerfen'):
+          (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
+          action('save','Lauf speichern',true)+'<details class="fr-review"><summary>Lauf einschätzen · freiwillig</summary>'+choice('e','Wie anstrengend war es?',effort)+choice('f','Wie fühlst du dich jetzt?',mood)+'</details>'+pulseReview(r)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p></div>'+action('end','Lauf beenden',true)+'<div data-heart></div>'+(!junior?'<div data-screen></div><div data-share></div>':''));
         if(!done)attachPulse(r);
       }
@@ -98,13 +101,17 @@
         }
         if(cmd==='runPhoto'&&finishCard&&!junior){
           const card=finishCard,{item,punkte}=card;
+          const team=card.posted?null:feedAccess;
           const current=()=>valid()&&finishCard===card&&phase==='ready';
-          const team=feedAccess;
-          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:Math.round(item.m),zeit:item.s,punkte,frei:true,records:medals(card),current,team,
+          const canPost=()=>current()&&navigator.onLine&&team===feedAccess;
+          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:Math.round(item.m),zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
             onPost:team?async (url,showData)=>{
-              if(!current())throw Error('Konto gewechselt');
+              if(!canPost())throw Error('Mannschaft nicht verfügbar');
               const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team);
               if(current()){
+                card.posted=true;
+                const photoButton=area.querySelector('[data-go=runPhoto]');
+                if(photoButton)photoButton.textContent='Selfie für mich';
                 void openFeed();
                 say(posted?.duplicate?'Dieser Lauf wurde bereits gepostet.':'Dein Selfie ist im Teamfeed.');
               }
@@ -177,8 +184,9 @@
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice()};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){
+              const recordTeam=feedAccess;
               void P696Gemeinsam.freeRecords(uid,item).then(rows=>{
-                if(valid()&&finishCard===card){card.team=rows;paintMedals()}
+                if(valid()&&finishCard===card&&recordTeam===feedAccess){card.team=rows;paintMedals()}
               }).catch(()=>{});
             }
           }

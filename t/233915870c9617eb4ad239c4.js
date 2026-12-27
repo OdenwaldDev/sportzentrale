@@ -1167,27 +1167,28 @@
     const social=document.createElement('section');
     let teamTimer,seq=0;
     async function team(cmd='read',args={}){
-      if(junior||!valid())return;
+      if(junior||!valid()||!navigator.onLine)return;
       const n=++seq;
       try{
         const data=await T.rpc('free_team',{cmd,...args},uid);
-        if(!valid()||n!==seq||!Array.isArray(data?.team))return;
+        if(!valid()||n!==seq)return;
+        if(!Array.isArray(data?.team)){social.remove();return}
         if(!social.isConnected){
           social.className='fr-team';
           social.innerHTML='<h3>Zusammen laufen</h3><div data-live></div><details><summary>Zum Lauf einladen</summary><select aria-label="Laufpartner"></select><input aria-label="Laufzeitpunkt" type="datetime-local">'+action('invite','Einladung senden')+'</details><p aria-live="polite"></p>';
-          area.after(social);
+          social.hidden=!feed.hidden;area.after(social);
         }
         const sel=social.querySelector('select'),old=sel.value;
-        if(!social.querySelector('details').open){
+        if(!social.querySelector('details').open||sel.options.length!==data.team.length+1||data.team.some((person,i)=>sel.options[i+1]?.value!==String(person.id)||sel.options[i+1]?.text!==person.name)){
           sel.replaceChildren(new Option('Laufpartner wählen',''),...data.team.map(p=>new Option(p.name,p.id)));
-          sel.value=old;
+          sel.value=data.team.some(person=>String(person.id)===old)?old:'';
         }
         social.querySelector('[data-live]').innerHTML=data.team.map(p=>
           (p.live?'<div><b>'+esc(p.name)+'</b> läuft gerade <button class="p696-btn" data-go="cheer" data-person="'+esc(p.id)+'">Anfeuern</button></div>':'')+
           (p.invite?'<p>'+esc(p.name)+' lädt dich ein · '+new Date(p.invite).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+'</p>':'')+
           (p.cheer?'<p>'+esc(p.name)+' feuert dich an!</p>':'')).join('');
         if(cmd==='invite'||cmd==='cheer')social.querySelector('p[aria-live]').textContent=cmd==='invite'?'Einladung gesendet':'Angefeuert!';
-      }catch{if(valid()&&cmd!=='read')say('Aktion fehlgeschlagen. Prüfe Verbindung, Zeitpunkt und mögliche Dopplungen.')}
+      }catch{if(valid()&&n===seq&&cmd==='read')social.remove();if(valid()&&cmd!=='read')say('Aktion fehlgeschlagen. Prüfe Verbindung, Zeitpunkt und mögliche Dopplungen.')}
     }
     if(!junior){
       void team();teamTimer=setInterval(()=>{if(!document.hidden&&!waiting)void team()},30000);
@@ -1265,12 +1266,24 @@
       if(ev.target.dataset.frPage==='start')startPage();
       if(ev.target.dataset.frPage==='feed'&&feed.hidden)void openFeed();
     };
-    if(!junior&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeAllowed){
-      void T.rpc('free_feed',{cmd:'access'},uid).then(data=>{
-        if(!valid()||!data?.ok||!['h1','h2'].includes(data.team))return;
-        feedAccess=data.team;nav.hidden=phase!=='ready';area.querySelector('[data-go=eraseFeed]')?.closest('details')?.remove();
-      }).catch(()=>{});
+    let accessRequest=0;
+    async function refreshAccess(){
+      if(junior||typeof P696Gemeinsam==='undefined'||!P696Gemeinsam.freeAllowed)return;
+      const request=++accessRequest;
+      let data;
+      if(navigator.onLine)try{data=await T.rpc('free_feed',{cmd:'access'},uid)}catch{data=null}
+      if(!valid()||request!==accessRequest)return;
+      const next=data?.ok&&['h1','h2'].includes(data.team)?data.team:null;
+      if(next===feedAccess)return;
+      const previous=feedAccess;feedAccess=next;
+      if(previous){seq++;social.remove();if(next)void team()}
+      if(finishCard){finishCard.team=[];paintMedals()}
+      if(!feed.hidden)startPage();
+      nav.hidden=!next||phase!=='ready';
+      if(next)area.querySelector('[data-go=eraseFeed]')?.closest('details')?.remove();
+      else if(phase==='ready')show();
     }
+    void refreshAccess();
     function medals(card){
       const {item,team}=card;
       return [1000,5000,10000].filter(m=>eligible696(item,m)).map(m=>{
@@ -1287,7 +1300,7 @@
       if(!finishCard||junior)return;
       const {item}=finishCard;
       const box=document.createElement('section');box.className='fr-finish';
-      box.innerHTML=result(item.m,item.s)+'<div data-fr-awards></div>'+action('runPhoto','696 Selfie');
+      box.innerHTML=result(item.m,item.s)+'<div data-fr-awards></div>'+action('runPhoto',finishCard.posted?'Selfie für mich':'696 Selfie');
       area.prepend(box);paintMedals();
     };
     let personal=null,revision=0;
@@ -1296,9 +1309,17 @@
       const refresh=()=>{
         clearTimeout(resume);
         resume=setTimeout(()=>{
-          if(valid()&&!waiting&&phase==='ready'&&navigator.onLine&&!document.hidden)void reconcileBest();
+          if(valid()&&navigator.onLine&&!document.hidden){
+            void refreshAccess();void team();
+            if(!waiting&&phase==='ready')void reconcileBest();
+          }
         },220);
       };
+      const offline=()=>{
+        clearTimeout(resume);seq++;social.remove();void refreshAccess();
+      };
+      window.addEventListener('offline',offline);
+      modal.addEventListener('close',()=>window.removeEventListener('offline',offline),{once:true});
       const hooks=[[window,'online'],[window,'focus'],[window,'pageshow'],[document,'visibilitychange']];
       for(const [target,key] of hooks)target.addEventListener(key,refresh);
       modal.addEventListener('close',()=>{
@@ -1315,7 +1336,7 @@
         personal=data||{offline:true};
       }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
       if(phase==='ready'){
-        const expanded=area.querySelector('details[open] [data-go=syncOff]');
+        const expanded=area.querySelector('[data-go=syncOff]')?.closest('details')?.open;
         const openRows=[...area.querySelectorAll('.fr696-row')].map(row=>row.open);
         show();
         if(expanded)area.querySelector('[data-go=syncOff]')?.closest('details')?.setAttribute('open','');
@@ -1328,6 +1349,6 @@
       phase='ready';nav.hidden=!feedAccess;
       const records=[1000,5000,10000].map(m=>{
         const time=best696(history,m,personal);
-        return '<div><b>'+(time?clock(time):'–')+'</b>'+m/1000+' km</div>';
+        return time?'<div><b>'+clock(time)+'</b>'+m/1000+' km</div>':'';
       }).join('');
       const recent=history.slice(0,100),max=Math.max(1,...recent.map(x=>x.m));

@@ -1703,6 +1703,7 @@ const P696Gemeinsam=(()=>{
         host.textContent='Der Team-Feed ist für dieses Konto nicht verfügbar.';feeds.delete(host);return;
       }
       team=data.team;
+      query('h3').textContent=team==='h1'?'1. Mannschaft':'2. Mannschaft';
       if(!before){
         posts.replaceChildren();
         const board=weekly=>distances.map(d=>{
@@ -1975,7 +1976,7 @@ const P696Laufpost = (() => {
     return paths.filter(path=>path.length>1).map(path=>path.map(([x,y])=>[(x-(x1+x0)/2)/span,(y-(y1+y0)/2)/span]));
   }
   const clockImage=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,seconds%60].map((n,i)=>i?String(n).padStart(2,'0'):n).join(':');
-  function ergebnis({dlg,meter,zeit,punkte,frei=false,records=[],current,onPost,team,autoCamera=false}){
+  function ergebnis({dlg,meter,zeit,punkte,frei=false,records=[],current,onPost,team,canPost=()=>true,autoCamera=false}){
     const H=Math.round(1080*Math.max(1.25,Math.min(2.35,innerHeight/innerWidth)));
     const uid=owner(),seconds=Number.isFinite(zeit)?Math.round(zeit):0;
     const distanceOK=Number.isFinite(meter)&&meter>=10,timeOK=seconds>0;
@@ -2002,7 +2003,7 @@ const P696Laufpost = (() => {
       const x=i/255;return 7+242*(.56*x+.44*x*x*(3-2*x));
     });
     function monochrome(){
-      const frame=ctx.getImageData(0,0,1080,H),a=frame.data;
+      const frame=ctx.getImageData(0,0,art.width,art.height),a=frame.data;
       for(let i=0;i<a.length;i+=4){
         const y=film[(a[i]*68+a[i+1]*169+a[i+2]*19)>>8];a[i]=a[i+1]=a[i+2]=y;
       }
@@ -2067,10 +2068,11 @@ const P696Laufpost = (() => {
       if(!here()||busy||document.hidden||!cameraAllowed())return;
       if(cameraActive){
         if(!video.videoWidth||video.readyState<2)return;
-        const shot=node('canvas');shot.width=art.width;shot.height=art.height;
+        const shot=node('canvas');shot.width=1080;shot.height=H;
         drawPhoto(shot.getContext('2d'),video);
         photo=shot;stopCamera();return;
       }
+      status.textContent='';
       const id=++cameraId;
       cameraActive=true;render();shutter.disabled=true;shutter.textContent='Startet …';cancel.hidden=false;
       file.disabled=true;label.style.display='none';reset.hidden=true;actions.style.display='none';
@@ -2094,7 +2096,7 @@ const P696Laufpost = (() => {
       }catch{
         if(id!==cameraId)return;
         stopCamera();
-        if(here())status.textContent='Kamera nicht verfügbar. Wähle ein Foto aus der Galerie.';
+        if(here())status.textContent=photo?'Kamera nicht verfügbar. Dein Foto bleibt erhalten.':'Kamera nicht verfügbar. Wähle ein Foto aus der Galerie.';
       }
     },true);
     const cancel=button('Abbrechen',()=>stopCamera());cancel.hidden=true;
@@ -2120,12 +2122,19 @@ const P696Laufpost = (() => {
     document.addEventListener('visibilitychange',pauseCamera);
     window.addEventListener('pagehide',stopCamera);
     // Ein Kontowechsel oder ein neu aufgebauter übergeordneter Dialog kann ohne close eintreten.
-    const watch=setInterval(()=>{if(!here()){stopCamera();if(sub.open)sub.close();else cleanup();}},500);
+    let updateAccess=()=>{};
+    const watch=setInterval(()=>{if(!here()){stopCamera();if(sub.open)sub.close();else cleanup();}else updateAccess()},500);
     if(cameraAllowed())pick.prepend(shutter,cancel);
 
     actions.style.cssText='display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;margin:6px 0 0';
     function render(){
       if(!here())return;
+      // Die Live-Vorschau verarbeitet ein Viertel der Pixel. Das Foto kommt direkt vom Video.
+      const width=cameraActive?540:1080;
+      if(art.width!==width){
+        art.width=width;art.height=Math.round(H*width/1080);
+        ctx.setTransform(width/1080,0,0,art.height/H,0,0);
+      }
       ctx.fillStyle='#112024';ctx.fillRect(0,0,1080,H);
       const img=cameraActive&&video.readyState>=2?video:(photo||stock);
       if(img){
@@ -2200,9 +2209,8 @@ const P696Laufpost = (() => {
       if(art.getAttribute('aria-label')!==description)art.setAttribute('aria-label',description);
       const hint=withLine?'Die Form kann deine Route verraten.':'Ohne Strecke und Standortdaten.';
       if(note.textContent!==hint)note.textContent=hint;
-      status.textContent='';
     }
-    const setBusy=value=>{busy=value;for(const b of [file,reset,shutter,bw,color,show.input,stats.input,...actions.querySelectorAll('button')])b.disabled=value;};
+    const setBusy=value=>{if(value)status.textContent='';busy=value;for(const b of [file,reset,shutter,bw,color,show.input,stats.input,...actions.querySelectorAll('button')])b.disabled=value;};
     file.onchange=async()=>{
       const f=file.files?.[0];file.value='';
       if(!f||!here()||busy||cameraActive)return;
@@ -2247,7 +2255,7 @@ const P696Laufpost = (() => {
     if(typeof onPost==='function'&&['h1','h2'].includes(team)){
       sub.classList.add('can-post');
       const post=button('Posten in 696-Feed',async()=>{
-        if(!here()||busy||cameraActive||!photo)return;
+        if(!here()||busy||cameraActive||!photo||!canPost())return;
         setBusy(true);
         try{
           // Nur die sichtbare Komposition, nie Originaldatei oder GPS-Liste.
@@ -2270,7 +2278,14 @@ const P696Laufpost = (() => {
       audience.style.cssText='display:block;color:#bbc6c3;text-align:center;margin:5px 0';
       const box=node('div');box.style.cssText='width:100%;flex:1 0 100%';
       post.classList.add('primary');post.style.cssText='width:100%;margin:0';save.classList.remove('primary');
-      box.append(post,audience);actions.prepend(box);
+      const destination=audience.textContent;
+      updateAccess=()=>{
+        const available=canPost();
+        if(post.hidden===!available)return;
+        post.hidden=!available;
+        audience.textContent=available?destination:'Team nicht verfügbar. Foto über ☰ speichern.';
+      };
+      box.append(post,audience);actions.prepend(box);updateAccess();
     }
     sub.classList.add('fr-selfie');
     const more=node('details'),toggle=node('summary','☰'),options=node('div');
@@ -2293,7 +2308,10 @@ const P696Laufpost = (() => {
     const dismiss=()=>{if(sub.open)sub.close();};
     dlg.addEventListener('close',dismiss,{once:true});sub.addEventListener('close',cleanup,{once:true});
     dlg.append(sub);sub.showModal();render();
-    if(autoCamera&&cameraAllowed())shutter.click();
+    if(autoCamera){
+      if(cameraAllowed())shutter.click();
+      else status.textContent='Wähle ein Foto aus der Galerie.';
+    }
     const bg=new Image();bg.onload=()=>{if(here()){stock=bg;if(!photo&&!busy)render();}};
     bg.src='project696/media/'+(frei?'free-run':'696-bahn')+'.webp';
     document.fonts?.ready.then(()=>{if(here()&&!busy)render();});
