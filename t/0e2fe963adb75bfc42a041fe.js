@@ -781,13 +781,15 @@ function hzNightControl(track,merged,first,last,time,duration){
  const head=track.parentElement.querySelector('h3');
  head.after(output);show();
  return (button,kind)=>{
-  const phases=merged.filter(p=>p.kind===kind);
+  const gaps=kind==='gap';
+  const phases=gaps?merged.flatMap((p,i)=>i&&merged[i-1].stop<p.start?[{start:merged[i-1].stop,stop:p.start}]:[]):merged.filter(p=>p.kind===kind);
+  if(!phases.length)return;
   button.addEventListener('blur',clearPick);
   button.addEventListener('click',()=>{
    const index=picked?.button===button?(picked.index+1)%phases.length:0;
    if(document.activeElement!==button)button.focus({preventScroll:true});
    picked?.bar?.removeAttribute('data-selected');
-   const bar=bars[merged.indexOf(phases[index])];
+   const bar=gaps?track.querySelectorAll('.hz-night-gap')[index]:bars[merged.indexOf(phases[index])];
    bar?.setAttribute('data-selected','');
    picked={button,index,bar};
    button.dataset.current='';
@@ -811,7 +813,8 @@ function hzNightControl(track,merged,first,last,time,duration){
       local=document.createElement('small');local.className='hz-phase-local';
       local.setAttribute('aria-hidden','true');button.parentElement.after(local);
      }
-     local.textContent=stage.textContent+' · '+interval.textContent+' · '+duration(phases[index].stop-phases[index].start);
+     const label=gaps&&phases.length>1?'Lücke '+(index+1)+' von '+phases.length:stage.textContent;
+     local.textContent=label+' · '+interval.textContent+' · '+duration(phases[index].stop-phases[index].start);
      local.scrollIntoView({block:'nearest',behavior:'instant'});
     }
    }
@@ -928,11 +931,18 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
  }
  section.append(legend);
  const note=document.createElement('small');
- note.textContent=(wakes?wakes+(wakes===1?' Wachphase':' Wachphasen')+' zwischen Schlafphasen · ':'')+'Tracker-Schätzung'+(gap>0?' · '+duration(gap)+' ohne Phasendaten':'');
  const source=document.createElement('span');
  source.textContent='Tracker-Schätzung';
- const [before,after]=note.textContent.split(source.textContent);
- note.replaceChildren(before,source,after);
+ if(wakes)note.append(wakes+(wakes===1?' Wachphase':' Wachphasen')+' zwischen Schlafphasen · ');
+ note.append(source);
+ if(gap>0){
+  const button=document.createElement('button');
+  button.type='button';button.className='hz-gap-jump';
+  button.textContent=duration(gap)+' ohne Phasendaten';
+  button.setAttribute('aria-label',button.textContent+' · Messlücken im Verlauf zeigen');
+  const divider=document.createElement('span');divider.className='hz-gap-divider';divider.textContent=' · ';
+  note.append(divider,button);bindPhase(button,'gap');
+ }
  section.append(note);
  const list=document.createElement('details'),label=document.createElement('summary');
  list.className='hz-night-list';label.textContent='Verlauf der Nacht';list.append(label);

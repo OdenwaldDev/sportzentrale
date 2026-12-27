@@ -873,8 +873,9 @@
      const date=day.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
      previousReading.textContent=measures[key][0]+' vom '+date+' · '+format(series[prior])+' →';
      previousReading.hidden=false;
-     previousReading.onclick=()=>{
+     previousReading.onclick=event=>{
       if(!sheet.open||!active())return;
+      if(returnMeasure&&key==='sleep')return chooseDay(prior,event);
       show(prior);
       strip.children[prior]?.focus({preventScroll:true});
      };
