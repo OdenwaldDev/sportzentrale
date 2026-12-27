@@ -130,10 +130,10 @@ function svAccount(){
         <div class="field"><label for="svPw2">Wiederholen</label><input id="svPw2" type="password" autocomplete="new-password"></div>
         <button class="btn" id="svPwGo">Speichern</button></div>
       <div class="note" id="svPwMsg" role="status"></div></details>
-    <div class="editsec"><h4>App</h4><div class="btnrow">
+    <div class="editsec"><h4 hidden>App</h4><details class="konto-optionen"><summary>App-Optionen</summary><div class="btnrow">
       <button class="btn ghost" id="svShare">${SVI('share')} App-Link teilen</button>
-      <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button>
-      <button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
+      <button class="btn ghost" id="svReload">${SVI('refresh')} Neu laden</button></div></details>
+      <div class="btnrow"><button class="btn ghost" id="svOut" style="color:#fca5a5">${SVI('logout')} Abmelden</button></div>
       <p class="note">Version ${svEsc((window.SVBC_CFG||{}).build||'')} · Datenstand ${svEsc(window.__SVBC_DSVER||'')}${SVB.offline?' · offline':''}</p></div>`);
   svKontoPushTest(M);
   if(!SVU.jugend_spieler&&SVU.id&&typeof snKontoFreigaben==='function')snKontoFreigaben(M.querySelector('.konto-foto'));
@@ -154,12 +154,21 @@ function svAccount(){
   document.getElementById('svOut').onclick=()=>SVB.signOut();
   document.getElementById('svReload').onclick=()=>{ try{appReload();}catch(e){ location.reload(); } };
   document.getElementById('svShare').onclick=()=>{ try{appShare();}catch(e){} };
-  document.getElementById('svPwGo').onclick=async()=>{
-    const a=document.getElementById('svPw1').value, b=document.getElementById('svPw2').value, m=document.getElementById('svPwMsg');
+  const owner=SVU.id,save=M.querySelector('#svPwGo'),first=M.querySelector('#svPw1'),second=M.querySelector('#svPw2'),m=M.querySelector('#svPwMsg');
+  const current=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&save.isConnected&&M.contains(save)&&document.getElementById('overlay')?.classList.contains('open');
+  save.onclick=async()=>{
+    if(!current()||save.disabled)return;
+    const a=first.value,b=second.value;
     if(a.length<10){ m.textContent='Bitte mindestens 10 Zeichen.'; m.style.color='#fca5a5'; return; }
     if(a!==b){ m.textContent='Die Passwörter sind nicht gleich.'; m.style.color='#fca5a5'; return; }
-    try{ await SVB.changePassword(a); m.textContent='✓ Passwort geändert.'; m.style.color='#86efac'; document.getElementById('svPw1').value=document.getElementById('svPw2').value=''; }
-    catch(e){ m.textContent=e.message; m.style.color='#fca5a5'; }
+    save.disabled=first.disabled=second.disabled=true;
+    m.textContent='Wird gespeichert …';m.style.color='';
+    try{
+      await SVB.changePassword(a);
+      if(!current())return;
+      first.value=second.value='';m.textContent='✓ Passwort geändert.';m.style.color='#86efac';
+    }catch(e){if(current()){m.textContent=e.message;m.style.color='#fca5a5';}}
+    finally{save.disabled=first.disabled=second.disabled=false;}
   };
 }
 

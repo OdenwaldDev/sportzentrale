@@ -242,37 +242,58 @@ if(SVN.nativ){
 }
 
 // ---------- Mein Konto: Face ID (nur App) und Konto löschen (überall) ----------
-{ const _acc=svAccount; svAccount=function(){ const r=_acc.apply(this,arguments); setTimeout(svnKonto,0); return r; }; }
-async function svnKonto(){
-  const M=document.getElementById('modal'); if(!M||M.querySelector('#svnLoeschSek'))return;
+{ const _acc=svAccount; svAccount=function(){ const r=_acc.apply(this,arguments); const owner=SVU?.id,head=document.querySelector('#modal .konto-kopf');setTimeout(()=>svnKonto(owner,head),0); return r; }; }
+async function svnKonto(owner,head){
+  const M=document.getElementById('modal');
+  const current=()=>owner&&owner===SVU?.id&&!window.__svbcOut&&head?.isConnected&&M?.contains(head)&&document.getElementById('overlay')?.classList.contains('open');
+  if(!current()||M.querySelector('#svnLoeschSek'))return;
   const app=[...M.querySelectorAll('.editsec')].find(s=>/^App/.test((s.querySelector('h4')||{}).textContent||''));
-  if(SVN.nativ&&SVN.bioVerfuegbar&&await SVN.bioVerfuegbar()&&!M.querySelector('#svnBio')){
-    const d=document.createElement('label'); d.className='ap-sw'; d.innerHTML=`<input type="checkbox" id="svnBio"${svnLs('sv_bio')==='an'?' checked':''}><span><b>Mit Face ID oder Fingerabdruck sperren</b><small>Nach einer Minute im Hintergrund fragt die App beim Öffnen danach.</small></span>`;
-    (app||M).appendChild(d); d.querySelector('input').onchange=e=>svnLs('sv_bio',e.target.checked?'an':'aus'); }
   const s=document.createElement('div'); s.className='editsec'; s.id='svnLoeschSek';
   s.innerHTML=`<h4>Konto löschen</h4><p class="note">Löscht dein Konto und deine Anmeldung dauerhaft. Was du für den Verein eingetragen hast (zum Beispiel Trainings oder Aufgaben), bleibt ohne deinen Namen erhalten.</p>
     <button type="button" class="btn ghost svn-rot" id="svnLoesch">${SVI('trash')} Konto löschen …</button>`;
-  M.appendChild(s); s.querySelector('#svnLoesch').onclick=svnLoeschenDialog;
+  M.appendChild(s); s.querySelector('#svnLoesch').onclick=()=>{if(current())svnLoeschenDialog(owner)};
+  let bio=false;
+  try{bio=SVN.nativ&&SVN.bioVerfuegbar&&await SVN.bioVerfuegbar();}catch{}
+  if(!current()||!s.isConnected)return;
+  if(bio&&!M.querySelector('#svnBio')){
+    const d=document.createElement('label'); d.className='ap-sw'; d.innerHTML=`<input type="checkbox" id="svnBio"${svnLs('sv_bio')==='an'?' checked':''}><span><b>Mit Face ID oder Fingerabdruck sperren</b><small>Nach einer Minute im Hintergrund fragt die App beim Öffnen danach.</small></span>`;
+    (app||M).appendChild(d); d.querySelector('input').onchange=e=>current()&&svnLs('sv_bio',e.target.checked?'an':'aus'); }
 }
-function svnLoeschenDialog(){
+function svnKontospeicherLeeren(owner){
+  // Nur eindeutig fremde, dauerhaft lokale Laufdaten behalten. Keine Sitzung,
+  // Berechtigung oder Uhrenfreigabe eines anderen Kontos wiederherstellen.
+  const lauf=/^sv696\/(?:free|week-goal)\/v1\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i;
+  for(const key of Object.keys(localStorage)){
+    const id=lauf.exec(key)?.[1];
+    if(id&&id.toLowerCase()!==String(owner).toLowerCase())continue;
+    localStorage.removeItem(key);
+  }
+}
+function svnLoeschenDialog(owner){
   const M=svModal(`<div class="og-form"><h2>Konto wirklich löschen?</h2>
     <p>Das lässt sich nicht rückgängig machen. Du wirst abgemeldet und kannst die Sportzentrale erst wieder nutzen, wenn dich jemand neu einlädt.</p>
     <label class="svn-best"><span>Zur Bestätigung <b>LÖSCHEN</b> eingeben</span><input id="svnBest" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
     <p class="note" id="svnFehler" role="alert" hidden></p>
     <div class="btnrow sbact"><button type="button" class="btn svn-rotvoll" id="svnJa" disabled>Konto löschen</button><button type="button" class="btn ghost" id="svnNein">Abbrechen</button></div></div>`);
   const i=M.querySelector('#svnBest'), ja=M.querySelector('#svnJa'), f=M.querySelector('#svnFehler');
-  i.oninput=()=>{ ja.disabled=i.value.trim().toUpperCase()!=='LÖSCHEN'; };
+  const same=()=>owner&&owner===SVU?.id&&!window.__svbcOut;
+  const open=()=>same()&&i.isConnected&&document.getElementById('overlay')?.classList.contains('open');
+  i.oninput=()=>{ ja.disabled=!open()||i.value.trim().toUpperCase()!=='LÖSCHEN'; };
   M.querySelector('#svnNein').onclick=()=>closeOverlay();
-  ja.onclick=async()=>{ ja.disabled=true; ja.textContent='Wird gelöscht …'; f.hidden=true;
+  ja.onclick=async()=>{ if(!open()||ja.disabled||i.value.trim().toUpperCase()!=='LÖSCHEN')return; i.disabled=ja.disabled=true; ja.textContent='Wird gelöscht …'; f.hidden=true;
     try{ const {data,error}=await SVB.sb.functions.invoke('admin-users',{body:{action:'selbst_loeschen',bestaetigung:'LÖSCHEN',app_url:typeof svBasis==='function'?svBasis():''}});
       let msg=data&&data.error; if(error&&!msg){ try{ msg=(await error.context.json()).error; }catch(x){} }
       if(error||!data||!data.ok)throw new Error(msg||'Das Konto konnte gerade nicht gelöscht werden.');
+      if(!same())return;
       try{ await SVB.vorPushAbmeldung(svPushUid(),{nurLokal:true}); }catch(x){}
+      if(!same())return;
       try{ await SVB.sb.auth.signOut(); }catch(x){}
-      try{ localStorage.clear(); sessionStorage.clear(); }catch(x){}
+      if(SVU?.id&&SVU.id!==owner)return;
+      try{ svnKontospeicherLeeren(owner); }catch(x){}
+      try{ sessionStorage.clear(); }catch(x){}
       svModal('<div class="og-form"><h2>Dein Konto ist gelöscht</h2><p>Danke für deine Zeit im Team.</p></div>');
-      setTimeout(()=>location.reload(),2500);
-    }catch(e){ f.textContent=e.message||String(e); f.hidden=false; ja.disabled=false; ja.textContent='Konto löschen'; } };
+      setTimeout(()=>{if(!SVU?.id||SVU.id===owner)location.reload()},2500);
+    }catch(e){ if(!open())return;f.textContent=e.message||String(e); f.hidden=false; i.disabled=ja.disabled=false; ja.textContent='Konto löschen'; } };
   setTimeout(()=>i.focus(),60);
 }
 
