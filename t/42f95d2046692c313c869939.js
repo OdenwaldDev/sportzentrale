@@ -335,7 +335,7 @@ const P696Tracker = (() => {
   }
   function wakeOff(){wakeFragt=false;const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
-    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
@@ -773,7 +773,7 @@ const P696Tracker = (() => {
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
     if(spielt(run)){
-      if(document.hidden){hiddenAt=Date.now();return;}
+      if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
       if(rewatch&&weg>3000){
@@ -786,7 +786,7 @@ const P696Tracker = (() => {
     }
     if(!run&&!document.hidden)nochmal();
     if(!active)return;
-    if(document.hidden){hiddenAt=Date.now();return;}
+    if(document.hidden){hiddenAt ||= Date.now();return;}
     const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}

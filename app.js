@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.838', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.839', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20244,6 +20244,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.839',v:'0.99.839',datum:'2026-12-27',titel:'Nach dem Entsperren',kurz:'Fit-Inn prüft beim Zurückkehren sofort, ob dein Puls noch aktuell ist.',punkte:[{t:'Bei einer GPS-Lücke verschwindet das aktuelle Tempo. Dein Durchschnitt bleibt sichtbar.'},{t:'Free Run und Challenge erkennen längere Unterbrechungen auch dann, wenn der Browser dieselbe Sperre mehrfach meldet.'}]},
   {id:'0.99.838',v:'0.99.838',datum:'2026-12-27',titel:'Dein Run-Club-Profil',kurz:'Sportuhr, Mitteilungen und Daten findest du jetzt unter ☰ Einstellungen.',punkte:[{t:'Deine Freigaben öffnest du direkt im Profil.'},{t:'Beim Wechsel des Kontos prüft das Bildarchiv die Rechte neu.',r:'admin'}]},
   {id:'0.99.837',v:'0.99.837',datum:'2026-12-27',titel:'Vom Training direkt zu Health',kurz:'Öffne Health im Free Run oder in der Fit-Inn-Trainingsauswahl und kehre direkt zurück.',punkte:[{t:'Beim Zurückkehren zum Free Run versucht die App, deinen zuvor aktiven Pulssensor wieder zu verbinden.'},{t:'Gelesene Nachrichten verschwinden direkt aus der Orga-Vorschau.'},{t:'Vor dem Versand einer Jugendanfrage wird die Zuständigkeit erneut geprüft.',r:'admin'}]},
   {id:'0.99.836',v:'0.99.836',datum:'2026-12-27',titel:'Deine Bestzeiten im Blick',kurz:'Die Strecke lässt im 696 Selfie Platz für deine Zeiten.',punkte:[{t:'Die Preise findest du in der Tabelle oben rechts unter ☰.'},{t:'Die Zeiten deiner Pulszonen ergeben zusammen die gemessene Zeit. Bei Signalverlust verschwindet die aktuelle Zone.'},{t:'Nach zehn Sekunden stabilem Empfang kann sich dein Pulssensor bei einem weiteren Abbruch erneut verbinden.'}]},
@@ -69873,17 +69874,32 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
  if((v.getUint8(0)&6)===4)return receive(null,'Sitz des Gurts prüfen');
  receive((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
 }
+// WebViews können beim Sperren Timer einfrieren, ohne visibilitychange zu senden.
+// Beim Zurückkehren sofort prüfen, ohne die laufende Messung zu unterbrechen.
+function fwGurtWach(wake){
+ const active=e=>{if(e.detail===true)wake()};
+ document.addEventListener('visibilitychange',wake);
+ window.addEventListener('pageshow',wake);
+ window.addEventListener('sv-native-resume',wake);
+ window.addEventListener('sv-app-active',active);
+ return ()=>{
+  document.removeEventListener('visibilitychange',wake);
+  window.removeEventListener('pageshow',wake);
+  window.removeEventListener('sv-native-resume',wake);
+  window.removeEventListener('sv-app-active',active);
+ };
+}
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
- let stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
+ let stopWake,stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
  const wake=()=>{if(!valid())lost();else if(session===FW)fwPulsVeraltet()};
  const close=async()=>{
   if(closed)return;
   closed=true;stopWatch?.();
-  document.removeEventListener('visibilitychange',wake);
+  stopWake?.();
   try{await notify?.remove()}catch{}
   try{await dis?.remove()}catch{}
   if(started)try{await plugin.stopNotifications(opt)}catch{}
@@ -69921,7 +69937,11 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   });check();
   started=true;
   await plugin.startNotifications(opt);check();
-  document.addEventListener('visibilitychange',wake);
+  if(session===FW)stopWake=fwGurtWach(wake);
+  else{
+   document.addEventListener('visibilitychange',wake);
+   stopWake=()=>document.removeEventListener('visibilitychange',wake);
+  }
   session.abmelden=close;session.gurt={native:true};
   if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
   if(session!==FW)return deviceId;
@@ -70070,11 +70090,11 @@ function fwTrennen(info=''){
 }
 async function fwPulsVerbinden(){
  const owner=document.getElementById('fwHub'),uid=FW.owner;
- if(!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+ if(window.__svbcOut||!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
     ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
  if(FW.gurt){fwTrennen();return}
  fwTrennen();const token=FW.kopplung;
- const valid=()=>token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ const valid=()=>!window.__svbcOut&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
@@ -70096,8 +70116,8 @@ async function fwPulsVerbinden(){
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
    fwPulsVeraltet();
   };
-  document.addEventListener('visibilitychange',wake);
-  FW.abmelden=()=>{document.removeEventListener('visibilitychange',wake);g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
+  const stopWake=fwGurtWach(wake);
+  FW.abmelden=()=>{stopWake();g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
   const check=()=>{
    if(valid())return true;
    if(token===FW.kopplung)fwTrennen();
@@ -70119,13 +70139,20 @@ async function fwPulsVerbinden(){
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 function fwPulsVeraltet(){
  if(!FW.puls)return;
+ if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
  const age=Date.now()-FW.kurve.at(-1).time;
  if(age<0||age>=10000)return fwPulsSetzen(null);
- if(age<=3000)return;
+ if(age<=3000){
+  // Auch bei einem zu früh ausgelösten Timer bleibt die Signalgrenze aktiv.
+  clearTimeout(FW.signal);
+  FW.signal=setTimeout(fwPulsVeraltet,3001-age);
+  return;
+ }
  fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
  FW.signal=setTimeout(()=>fwPulsSetzen(null),10000-age);
 }
 function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
+ if(w!=null&&(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut))return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
  FW.gurtInfo=FW.puls?'Puls live':info;
@@ -76401,7 +76428,7 @@ const P696Tracker = (() => {
   }
   function wakeOff(){wakeFragt=false;const w=wake;wake=null;try{w?.release?.();}catch(_){}}
   async function cleanup(){
-    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
@@ -76839,7 +76866,7 @@ const P696Tracker = (() => {
   for(const e of ['focus','pageshow'])window.addEventListener(e,()=>{if(active)void wakeOn();});
   document.addEventListener('visibilitychange',()=>{
     if(spielt(run)){
-      if(document.hidden){hiddenAt=Date.now();return;}
+      if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
       if(rewatch&&weg>3000){
@@ -76852,7 +76879,7 @@ const P696Tracker = (() => {
     }
     if(!run&&!document.hidden)nochmal();
     if(!active)return;
-    if(document.hidden){hiddenAt=Date.now();return;}
+    if(document.hidden){hiddenAt ||= Date.now();return;}
     const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
     stillPruefen();if(!active)return;
     if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
@@ -82205,7 +82232,7 @@ const P696 = (() => {
   function spLauf(run,active,signal,startet){
     const ziel=imZiel(run),b=ziel&&T.bilanz()||null,m=b?b.m:run.preview||0,s=b?b.sec:T.dauer(run),schnitt=m>50&&s>0?s*1000/m:0,ab=einheitMeter();
     const drei='<div class="p696sp-laufdrei"><div><b id="p696zeit">'+clock(s)+'</b><span>Zeit</span></div><div><b id="p696schnitt">'+(schnitt?clock(schnitt):'0:00')+'</b><span>Ø min/km</span></div>'+
-      (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(active&&run.instant&&Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0)<20?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
+      (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(tempoAktuell(run,active)?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
     const zahl='<div class="p696sp-laufzahl"><strong id="p696dist">'+km(m)+'</strong><span>Kilometer</span></div>';
     const karte='<div id="p696route" class="p696-map-frame p696sp-laufkarte wartet'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
     if(ziel){
@@ -82254,18 +82281,32 @@ const P696 = (() => {
     if(!(age>=0&&age<20))return 'Warte auf aktuelles GPS-Signal …';
     return signal||(fix[3]>0?'GPS ± '+Math.round(fix[3])+' m':'GPS aktiv');
   }
+  function tempoAktuell(run,active){
+    const fix=run?.data?.punkte?.at(-1), age=Date.now()/1000-fix?.[0];
+    return !!(active && age>=0 && age<20 && fix[3]>0 && fix[3]<=45 &&
+      Number.isFinite(run.instant) && run.instant>0);
+  }
+  function tempoZeigen(run,active,feld){
+    const tempo=tempoAktuell(run,active)?clock(run.instant)+' min/km aktuell':'Warte auf Tempo';
+    const text=clock(run.moving||0)+' in Bewegung · '+tempo+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':'');
+    if(feld.textContent!==text)feld.textContent=text;
+  }
   let sekTakt=0;
   function zeitZeigen(){
     const {run,active,signal}=T.state(),z=dlg?.open&&tab==='lauf'?dlg.querySelector('#p696zeit'):null;
+    if(run&&!run.spiel&&active&&dlg?.open&&tab==='lauf'){
+      const feld=dlg.querySelector('#p696live');
+      if(feld){tempoZeigen(run,active,feld);return;}
+    }
     if(!z||!run?.spiel||run.phase!=='recording'){clearInterval(sekTakt);sekTakt=0;return;}
     const s=T.dauer(run),m=run.preview||0;z.textContent=clock(s);
     dlg.querySelector('#p696schnitt').textContent=m>50&&s?clock(s*1000/m):'0:00';
-    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=active&&run.instant&&alt>=0&&alt<20?clock(run.instant):'--:--';
+    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=tempoAktuell(run,active)?clock(run.instant):'--:--';
     const liveDaten=dlg.querySelector('[data-laufdaten]');
     if(liveDaten){
       const gut=active&&alt>=0&&alt<20,genau=run.data.punkte.at(-1)?.[3];
       const info=[];
-      if(gut&&Number.isFinite(run.instant)&&run.instant>0)info.push(fmt(3600/run.instant,1)+' km/h');
+      if(tempoAktuell(run,active))info.push(fmt(3600/run.instant,1)+' km/h');
       if(gut&&Number.isFinite(genau)&&genau>0&&genau<=45)info.push('GPS ± '+Math.ceil(genau)+' m');
       const text=info.join(' · ');
       if(liveDaten.textContent!==text)liveDaten.textContent=text;
@@ -82334,7 +82375,12 @@ const P696 = (() => {
     set('#p696dist',km(run.preview));set('#p696gps',signal);
     const wz=dlg.querySelector('[data-wach]');if(wz&&(wz.dataset.wach==='an')!==T.state().wach)wz.outerHTML=wachZeile();
     if(run.spiel&&run.phase==='recording'){zeitZeigen();if(!sekTakt)sekTakt=setInterval(zeitZeigen,1000);}
-    set('#p696live',clock(run.moving||0)+' in Bewegung · '+(run.instant?clock(run.instant)+' min/km aktuell':'Warte auf Tempo')+(run.preview?' · Ø '+clock(run.moving*1000/run.preview)+' min/km':''));
+    const feld=dlg.querySelector('#p696live');
+    if(feld&&!run.spiel){
+      const active=T.state().active;
+      tempoZeigen(run,active,feld);
+      if(active&&!sekTakt)sekTakt=setInterval(zeitZeigen,1000);
+    }
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);

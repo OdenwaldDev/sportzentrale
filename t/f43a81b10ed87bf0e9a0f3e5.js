@@ -2249,17 +2249,32 @@ function fwGurtDaten(v,receive=fwPulsSetzen){
  if((v.getUint8(0)&6)===4)return receive(null,'Sitz des Gurts prüfen');
  receive((v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1));
 }
+// WebViews können beim Sperren Timer einfrieren, ohne visibilitychange zu senden.
+// Beim Zurückkehren sofort prüfen, ohne die laufende Messung zu unterbrechen.
+function fwGurtWach(wake){
+ const active=e=>{if(e.detail===true)wake()};
+ document.addEventListener('visibilitychange',wake);
+ window.addEventListener('pageshow',wake);
+ window.addEventListener('sv-native-resume',wake);
+ window.addEventListener('sv-app-active',active);
+ return ()=>{
+  document.removeEventListener('visibilitychange',wake);
+  window.removeEventListener('pageshow',wake);
+  window.removeEventListener('sv-native-resume',wake);
+  window.removeEventListener('sv-app-active',active);
+ };
+}
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
- let stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
+ let stopWake,stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
  const wake=()=>{if(!valid())lost();else if(session===FW)fwPulsVeraltet()};
  const close=async()=>{
   if(closed)return;
   closed=true;stopWatch?.();
-  document.removeEventListener('visibilitychange',wake);
+  stopWake?.();
   try{await notify?.remove()}catch{}
   try{await dis?.remove()}catch{}
   if(started)try{await plugin.stopNotifications(opt)}catch{}
@@ -2297,7 +2312,11 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   });check();
   started=true;
   await plugin.startNotifications(opt);check();
-  document.addEventListener('visibilitychange',wake);
+  if(session===FW)stopWake=fwGurtWach(wake);
+  else{
+   document.addEventListener('visibilitychange',wake);
+   stopWake=()=>document.removeEventListener('visibilitychange',wake);
+  }
   session.abmelden=close;session.gurt={native:true};
   if(typeof P696Devices!=='undefined'&&P696Devices.watchBluetooth)stopWatch=P696Devices.watchBluetooth(plugin,lost);
   if(session!==FW)return deviceId;

@@ -59,11 +59,11 @@ function fwTrennen(info=''){
 }
 async function fwPulsVerbinden(){
  const owner=document.getElementById('fwHub'),uid=FW.owner;
- if(!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
+ if(window.__svbcOut||!owner||FW.wahl?.art!=='coach'||!uid||uid!==SVU?.id||FW.koppelt||
     ['rest','stop'].includes(FW.modus)||owner.querySelector('#fwFertig')?.disabled)return;
  if(FW.gurt){fwTrennen();return}
  fwTrennen();const token=FW.kopplung;
- const valid=()=>token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
+ const valid=()=>!window.__svbcOut&&token===FW.kopplung&&owner.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.wahl?.art==='coach';
  FW.koppelt=true;FW.gurtInfo='Gurt auswählen';fwGurtZeigen();
  try{
   const plugin=fwGurtPlugin();
@@ -85,8 +85,8 @@ async function fwPulsVerbinden(){
    if(!valid()){if(token===FW.kopplung)fwTrennen();return}
    fwPulsVeraltet();
   };
-  document.addEventListener('visibilitychange',wake);
-  FW.abmelden=()=>{document.removeEventListener('visibilitychange',wake);g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
+  const stopWake=fwGurtWach(wake);
+  FW.abmelden=()=>{stopWake();g.removeEventListener('gattserverdisconnected',lost);c?.removeEventListener('characteristicvaluechanged',read)};
   const check=()=>{
    if(valid())return true;
    if(token===FW.kopplung)fwTrennen();
@@ -108,13 +108,20 @@ async function fwPulsVerbinden(){
 // Die Live-Anzeige endet an derselben Messlücke wie die Satzkurve.
 function fwPulsVeraltet(){
  if(!FW.puls)return;
+ if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
  const age=Date.now()-FW.kurve.at(-1).time;
  if(age<0||age>=10000)return fwPulsSetzen(null);
- if(age<=3000)return;
+ if(age<=3000){
+  // Auch bei einem zu früh ausgelösten Timer bleibt die Signalgrenze aktiv.
+  clearTimeout(FW.signal);
+  FW.signal=setTimeout(fwPulsVeraltet,3001-age);
+  return;
+ }
  fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
  FW.signal=setTimeout(()=>fwPulsSetzen(null),10000-age);
 }
 function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
+ if(w!=null&&(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut))return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
  FW.gurtInfo=FW.puls?'Puls live':info;
