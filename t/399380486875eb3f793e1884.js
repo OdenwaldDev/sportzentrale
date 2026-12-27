@@ -208,7 +208,7 @@
    clearOverview=()=>webArchive.forget();
    if(!native){
     const original=demo.querySelector('.hz-ringe'),title=demo.querySelector('aside'),hint=demo.lastElementChild;
-    let revision=0,timer;
+    let revision=0,timer,pendingOverview;
     const rings=document.createElement('div');rings.className='hz-ringe';demo.append(rings);
     const action=demo.querySelector('.hz-connect');
     delete action.dataset.activate;
@@ -224,7 +224,7 @@
     function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
     function clearBrowser(){
      statusInfo('Tageswerte werden geprüft …');
-     box.retryOnline=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
+     box.retryOnline=null;pendingOverview=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
      demo.removeAttribute('data-retry');demo.removeAttribute('data-synced');title.querySelector('strong')?.remove();
      action.textContent='';action.hidden=true;action.setAttribute('aria-expanded','false');hint.hidden=true;
     }
@@ -235,9 +235,18 @@
      clearBrowser();
      if(active())timer=setTimeout(refresh,60000);
     };
-    async function refresh(){
+    // Sichtbarkeit und Seiten-Cache können gleichzeitig dieselbe Ansicht reaktivieren.
+    function refresh(){
      if(!active()||box.dataset.view!=='menü')return;
-     box.retryOnline=null;receiver.start();
+     if(pendingOverview)return pendingOverview;
+     const task=loadBrowser().finally(()=>{if(pendingOverview===task)pendingOverview=null});
+     pendingOverview=task;
+     return task;
+    }
+    async function loadBrowser(){
+     box.retryOnline=null;
+     // Das Tagesarchiv bleibt auch bei einem ausgefallenen Live-Kanal erreichbar.
+     try{receiver.start()}catch{receiver.stop()}
      const id=++revision,valid=()=>id===revision&&active()&&box.dataset.view==='menü';
      clearTimeout(timer);
      try{

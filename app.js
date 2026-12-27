@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.842', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.843', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20255,6 +20255,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.843',v:'0.99.843',datum:'2026-12-27',titel:'Aktuelle Werte im Training',kurz:'Beim Zurückkehren ins Training prüft die App sofort, wie frisch dein Bluetooth-Puls ist.',punkte:[{t:'Ist die Messung älter als drei Sekunden, erscheinen Puls und Zone erst wieder mit einem neuen Signal.'},{t:'Im Browser kann Health deinen gespeicherten Wochenverlauf auch dann laden, wenn die Live-Verbindung zum Handy ausfällt.'}]},
   {id:'0.99.842',v:'0.99.842',datum:'2026-12-27',titel:'Handy und Uhr im Vergleich',kurz:'Schon eingereichte Läufe erkennt der Uhrenabgleich jetzt auch während der Prüfung.',punkte:[{t:'Weichen Handy und Uhr bei derselben Einheit um mehr als fünf Prozent der Uhrendistanz ab, kannst du beide Strecken vergleichen.'},{t:'Hat der Browser während einer kurzen Bildschirmsperre den GPS-Empfang verloren, sucht er nach dem Entsperren erneut.'}]},
   {id:'0.99.841',v:'0.99.841',datum:'2026-12-27',titel:'Mehr Platz fürs Training',kurz:'Weitere Optionen findest du unter ☰.',punkte:[{t:'Im Free Run siehst du die letzten drei Läufe. Über ☰ öffnest du den ganzen Verlauf.'},{t:'Beim 696 Selfie kannst du Strecke und Laufdaten vor und nach der Aufnahme einblenden.'},{t:'Im Fit-Inn findest du deine Sichtbarkeit und die Teamprofile unter ☰.'},{r:'admin',t:'Beim Kontowechsel schließen sich offene Planungsfenster.'}]},
   {id:'0.99.840',v:'0.99.840',datum:'2026-12-27',titel:'Deine Nacht auf einen Blick',kurz:'Die Schlafphasen stehen jetzt vor dem Wochenvergleich.',punkte:[{t:'Bei einer vollständig erfassten Nacht kannst du REM-, Leicht- und Tiefschlaf direkt vergleichen.'},{t:'Fehlen Phasendaten, siehst du, wie viel deiner Schlafzeit erfasst wurde.'},{t:'Beim Wischen zwischen den Health-Seiten bleibt der gewählte Tag erhalten.'}]},
@@ -42838,7 +42839,7 @@ function hzTagesform(home,uid){
     try{void old.send({type:'broadcast',event:'sample',payload:{key:'stop'}}).catch(()=>{})}catch{}
    }
    room=null;ready=false;latest={};savedPoints={};clearInterval(tick);
-   if(old)void fwSb()?.removeChannel(old);
+   if(old)try{void Promise.resolve(fwSb()?.removeChannel?.(old)).catch(()=>{})}catch{}
    if(sender)label();
    else{node.replaceChildren();node.hidden=true;demo.removeAttribute('data-phone')}
   }
@@ -43083,7 +43084,7 @@ function hzTagesform(home,uid){
    clearOverview=()=>webArchive.forget();
    if(!native){
     const original=demo.querySelector('.hz-ringe'),title=demo.querySelector('aside'),hint=demo.lastElementChild;
-    let revision=0,timer;
+    let revision=0,timer,pendingOverview;
     const rings=document.createElement('div');rings.className='hz-ringe';demo.append(rings);
     const action=demo.querySelector('.hz-connect');
     delete action.dataset.activate;
@@ -43099,7 +43100,7 @@ function hzTagesform(home,uid){
     function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
     function clearBrowser(){
      statusInfo('Tageswerte werden geprüft …');
-     box.retryOnline=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
+     box.retryOnline=null;pendingOverview=null;revision++;clearTimeout(timer);rings.cache=null;demo.updateSleepGoal=null;demo.sleepDays=null;demo.refreshSleepPlan?.();rings.replaceChildren();rings.hidden=true;original.hidden=false;
      demo.removeAttribute('data-retry');demo.removeAttribute('data-synced');title.querySelector('strong')?.remove();
      action.textContent='';action.hidden=true;action.setAttribute('aria-expanded','false');hint.hidden=true;
     }
@@ -43110,9 +43111,18 @@ function hzTagesform(home,uid){
      clearBrowser();
      if(active())timer=setTimeout(refresh,60000);
     };
-    async function refresh(){
+    // Sichtbarkeit und Seiten-Cache können gleichzeitig dieselbe Ansicht reaktivieren.
+    function refresh(){
      if(!active()||box.dataset.view!=='menü')return;
-     box.retryOnline=null;receiver.start();
+     if(pendingOverview)return pendingOverview;
+     const task=loadBrowser().finally(()=>{if(pendingOverview===task)pendingOverview=null});
+     pendingOverview=task;
+     return task;
+    }
+    async function loadBrowser(){
+     box.retryOnline=null;
+     // Das Tagesarchiv bleibt auch bei einem ausgefallenen Live-Kanal erreichbar.
+     try{receiver.start()}catch{receiver.stop()}
      const id=++revision,valid=()=>id===revision&&active()&&box.dataset.view==='menü';
      clearTimeout(timer);
      try{
@@ -45911,13 +45921,16 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link||value.hidden)return;
-   if(event.type==='visibilitychange'&&!document.hidden)return;
-   if(event.type==='sv-app-active'&&event.detail!==false)return;
+   const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
+    (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
+   // Nach dem Auftauen kann das Rückkehrereignis vor dem überfälligen Timer eintreffen.
+   const age=Date.now()-link.receivedAt;
+   if(!pause&&active()&&age>=0&&age<=3000)return;
    clearTimeout(link.expiry);link.stableSince=null;
    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
    onGap?.();
   };
-  const events=['pagehide','sv-native-pause','sv-app-active'];
+  const events=['pagehide','sv-native-pause','sv-app-active','pageshow','sv-native-resume','focus'];
   document.addEventListener('visibilitychange',suspend);
   for(const name of events)window.addEventListener(name,suspend);
   link.cleanup=()=>{
@@ -45956,6 +45969,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
     link.lastSample=now;
     link.recovered=now-link.stableSince>=10000;
    }
+   link.receivedAt=Date.now();
    value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
    link.expiry=setTimeout(()=>{
     if(link!==current)return;

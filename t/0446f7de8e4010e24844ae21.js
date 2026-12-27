@@ -1710,7 +1710,7 @@ function hzTagesform(home,uid){
     try{void old.send({type:'broadcast',event:'sample',payload:{key:'stop'}}).catch(()=>{})}catch{}
    }
    room=null;ready=false;latest={};savedPoints={};clearInterval(tick);
-   if(old)void fwSb()?.removeChannel(old);
+   if(old)try{void Promise.resolve(fwSb()?.removeChannel?.(old)).catch(()=>{})}catch{}
    if(sender)label();
    else{node.replaceChildren();node.hidden=true;demo.removeAttribute('data-phone')}
   }

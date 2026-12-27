@@ -896,13 +896,16 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link||value.hidden)return;
-   if(event.type==='visibilitychange'&&!document.hidden)return;
-   if(event.type==='sv-app-active'&&event.detail!==false)return;
+   const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
+    (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
+   // Nach dem Auftauen kann das Rückkehrereignis vor dem überfälligen Timer eintreffen.
+   const age=Date.now()-link.receivedAt;
+   if(!pause&&active()&&age>=0&&age<=3000)return;
    clearTimeout(link.expiry);link.stableSince=null;
    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
    onGap?.();
   };
-  const events=['pagehide','sv-native-pause','sv-app-active'];
+  const events=['pagehide','sv-native-pause','sv-app-active','pageshow','sv-native-resume','focus'];
   document.addEventListener('visibilitychange',suspend);
   for(const name of events)window.addEventListener(name,suspend);
   link.cleanup=()=>{
@@ -941,6 +944,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
     link.lastSample=now;
     link.recovered=now-link.stableSince>=10000;
    }
+   link.receivedAt=Date.now();
    value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
    link.expiry=setTimeout(()=>{
     if(link!==current)return;
