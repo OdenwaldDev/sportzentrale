@@ -1540,7 +1540,18 @@ async function svMeldungZeigen(ids,auftrag={}){
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
   SVZ.aktuell=auftrag;
   const aktuell=()=>sameUser()&&SVZ.aktuell===auftrag;
-  let M=[]; try{ const {data,error}=await SVB.sb.from('meldungen').select('*').in('id',ids); if(error)throw error; M=data||[]; }catch(e){ M=null; }
+  // Auch bei blockiertem Netz den Tipp wieder freigeben. Späte Antworten dürfen
+  // weder ein Menü öffnen noch die Nachricht als gelesen markieren.
+  let M=null,limit;
+  try{
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    const query=SVB.sb.from('meldungen').select('*').in('id',ids);
+    const timeout=new Promise((_,reject)=>{
+      limit=setTimeout(()=>{reject(new Error('Zeitüberschreitung'));controller?.abort()},15000);
+    });
+    const {data,error}=await Promise.race([controller&&query.abortSignal?query.abortSignal(controller.signal):query,timeout]);
+    if(!error)M=data||[];
+  }catch{}finally{if(limit!=null)clearTimeout(limit)}
   if(!aktuell())return;
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }

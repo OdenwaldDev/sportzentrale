@@ -269,31 +269,55 @@
   // Den Stand holt erst „Dein Bereich“, sonst kostet er jedes Öffnen der Runde einen Abruf.
   const MITT=new Map(),mittKey=d=>P696Tracker.owner()+'/'+d.id;
   function mittText(m){
-    if(!m)return 'Wird geladen …';if(m.fehlt)return 'Lädt gerade nicht. Öffne die Seite später noch einmal.';
-    return !m.an?'Aus. Die App erinnert dich nicht an die Runde.':m.geraet?'An, aber dieses Gerät empfängt noch keine Mitteilungen. Einschalten kannst du sie unter „Mein Konto“.':
+    if(!m)return 'Wird geladen …';if(m.fehlt)return 'Lädt gerade nicht.';
+    return !m.an?'Aus. Die App erinnert dich nicht an die Runde.':m.geraet===null?'An. Empfang auf diesem Gerät konnte nicht geprüft werden.':m.geraet?'An, aber dieses Gerät empfängt noch keine Mitteilungen. Einschalten kannst du sie unter „Mein Konto“.':
       'An. Packs, Duell, Eintragen, Wochenabschluss und Angriffe: höchstens zwei am Tag, nachts keine. Ein gestrichener Eintrag kommt immer dazu.';
   }
   function mitteilungsZeile(d){
     const sp=states.get(d)?.spiel;if(!sp?.teilnahme||sp.vorbei)return '';
-    const m=MITT.get(mittKey(d));
+    const cached=MITT.get(mittKey(d)),m=cached&&Date.now()-cached.am<15000?cached:null;
     return '<button type="button" class="p696sp-zeilenknopf p696sp-fotozeile" role="switch" aria-checked="'+!!m?.an+'" data-spiel="mitteilungen"'+(m&&!m.fehlt?'':' disabled')+'><span><b>Mitteilungen zur Runde</b><small>'+esc(mittText(m))+
-      '</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button>';
+      '</small></span><span class="p696sp-wippe" aria-hidden="true"></span></button><button type="button" class="btn ghost" data-mitt-retry hidden>Erneut versuchen</button>';
   }
   const mittRuf=(d,an)=>P696Tracker.rpc('p696_spielmitteilungen',an==null?{c:d.id}:{c:d.id,an});
-  async function mittMerken(key,r){
-    let geraet=false;if(r?.an&&typeof svPushState==='function')try{geraet=['off','denied','ios-install','unsupported'].includes(await svPushState());}catch(e){}
+  async function mittMerken(key,r,source){
+    let geraet=false,timer;
+    if(r?.an&&typeof svPushState==='function'){
+      try{
+        const state=await Promise.race([svPushState(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2500)})]);
+        geraet=state==null?null:['off','denied','ios-install','unsupported'].includes(state);
+      }catch{geraet=null}
+      finally{clearTimeout(timer)}
+    }
+    if(source&&!source.isConnected)return;
     MITT.set(key,{an:!!r?.an,geraet,am:Date.now()});
   }
   async function mittLaden(dlg,d){
     const key=mittKey(d);
-    try{await mittMerken(key,await mittRuf(d));}catch(e){if(!MITT.get(key))MITT.set(key,{fehlt:true});}
-    const b=dlg.querySelector('[data-spiel="mitteilungen"]'),m=MITT.get(key);if(!b||key!==mittKey(d))return;
+    const b=dlg.querySelector('[data-spiel="mitteilungen"]'),retry=dlg.querySelector('[data-mitt-retry]');
+    if(!b||!retry)return;
+    const erneut=!retry.hidden;
+    retry.hidden=true;b.disabled=true;b.querySelector('small').textContent=mittText(null);
+    let timer,m;
+    try{
+      const data=await Promise.race([mittRuf(d),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),12000)})]);
+      if(!b.isConnected||key!==mittKey(d)||typeof data?.an!=='boolean')throw Error();
+      await mittMerken(key,data,b);
+      m=MITT.get(key);
+    }catch{m={fehlt:true}}
+    finally{clearTimeout(timer)}
+    if(!b.isConnected||key!==mittKey(d))return;
     b.setAttribute('aria-checked',String(!!m.an));b.disabled=!!m.fehlt;b.querySelector('small').textContent=mittText(m);
-    if(m.fehlt)MITT.delete(key);
+    retry.hidden=!m.fehlt;
+    retry.onclick=()=>mittLaden(dlg,d);
+    if(erneut)(m.fehlt?retry:b).focus({preventScroll:true});
   }
   async function mittSchalten(dlg,d,b,danach,msg){
     const an=b.getAttribute('aria-checked')!=='true',key=mittKey(d);
-    await mittMerken(key,await mittRuf(d,an));
+    b.disabled=true;
+    try{await mittMerken(key,await mittRuf(d,an))}
+    finally{b.disabled=false}
+    if(key!==mittKey(d)||!b.isConnected)return;
     msg(an?'Mitteilungen zur Runde sind an.':'Mitteilungen zur Runde sind aus.');await danach();
     dlg.querySelector('[data-spiel="mitteilungen"]')?.focus({preventScroll:true});
   }
@@ -537,6 +561,8 @@ const P696 = (() => {
     else if(spiel){if(!P696Spiel.reiter(d).erlaubt.includes(tab))tab='team';}
     else if(!tabs.some(([id])=>id===tab)&&!(tab==='pack'&&pack)&&!(tab==='admin'&&manage))tab=tabs[0][0];
     const scroll=dlg.querySelector('.p696-body')?.scrollTop||0;
+    const profilOffen=tab==='profil'&&viewOwner===me()&&dlg.open
+      ?[...dlg.querySelectorAll('.rc-profil-mehr[open],.rc-profil-freigaben[open]')].map(el=>el.matches('.rc-profil-mehr')?'.rc-profil-mehr':'.rc-profil-freigaben'):[];
     const offeneUhr=dlg.querySelector('[data-uhr-menue][open]')?.dataset.uhrMenue;
     const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
     dlg.style.setProperty('--week-trail',trailColor());
@@ -576,6 +602,10 @@ const P696 = (() => {
     if(tab==='admin'&&privateWinter())privateRun(dlg.querySelector('[data-private-run]'));
     if(tab==='admin'&&d?.admin&&!offline)winterProbe(dlg.querySelector('.wrDemo'));
     const uhrMenue=dlg.querySelector('[data-uhr-menue]');
+    for(const selector of profilOffen){
+      const section=dlg.querySelector(selector);
+      if(section)section.open=true;
+    }
     if(offeneUhr&&offeneUhr===uhrMenue?.dataset.uhrMenue)uhrMenue.open=true;
     dlg.querySelector('.p696-body').scrollTop=scroll;
     dlg.querySelector('form').onsubmit=e=>e.preventDefault();
@@ -644,7 +674,7 @@ const P696 = (() => {
     if(st.vorschau)return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+k('Angemeldet als',esc(name))+'<div class="p696sp-zeilen">'+zeilen+'</div><details class="p696sp-k"><summary>Testpack &amp; Sammlung</summary><div data-privat696></div></details></div>';
     const mitteilungen=P696Spiel.mitteilungsZeile?.(d)||'';
     const optionen='<details class="rc-profil-mehr"><summary><span aria-hidden="true"></span>Einstellungen</summary>'+
-      (mitteilungen?k('Mitteilungen',mitteilungen):'')+k('Meine Sportuhr',uhrEinstellung())+
+      (mitteilungen?'<div class="p696sp-k rc-mitt">'+mitteilungen+'</div>':'')+k('Meine Sportuhr',uhrEinstellung())+
       k('Deine Daten','<p class="p696sp-leise">Du kannst alle Daten dieser Runde herunterladen. Wer austritt, verliert Einheiten, Nachweise, Gold und Karten dieser Runde.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'))+'</details>';
     return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+
       '<div class="rc-profil-konto">'+(name?'<b>'+esc(name)+'</b>':'')+optionen+'</div>'+
