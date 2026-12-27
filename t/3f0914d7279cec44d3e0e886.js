@@ -371,6 +371,17 @@ const P696Tracker = (() => {
     try{await pause(spielt(previous)?'Abgemeldet.':'Abgemeldet. Dein Lauf ist pausiert.');}
     finally{if(run===previous){run=null;signal='';unlock();notify();}}
   }
+  // Der Verlauf wird vor dem Löschen der GPS-Arbeitskopie geschrieben.
+  // Nur vollständig übereinstimmende, bereits abgeschlossene Free Runs aufräumen.
+  function freeRunSaved(r){
+    if(r.c!=='free-run'||r.phase!=='paused'||!r.id||!(r.preview>0)||!(r.data?.punkte?.length>=2))return false;
+    try{
+      const history=JSON.parse(window.localStorage.getItem('sv696/free/v1/'+r.owner));
+      const at=Date.parse(r.data.beginn),stopMs=Math.min(r.until||Infinity,Date.parse(r.data.ende)||r.data.punkte.at(-1)[0]*1000);
+      const s=dauer(r);
+      return s>0&&Array.isArray(history)&&history.some(x=>x&&!x.manual&&x.id===r.id&&x.at===at&&x.stopMs===stopMs&&x.m===r.preview&&x.s===s);
+    }catch{return false;}
+  }
   async function recover(c){
     const uid=owner(),epoch=session;
     const valid=()=>uid&&owner()===uid&&epoch===session;
@@ -382,7 +393,14 @@ const P696Tracker = (() => {
       if(!valid()||run!==previous)return null;
       run=null;signal='';unlock();
     }
-    const rows=(await E.list(uid)).filter(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    const rows=[];
+    for(const row of await E.list(uid)){
+      if(!valid()||run)return null;
+      if(row.owner!==uid||!['recording','paused'].includes(row.phase))continue;
+      if(freeRunSaved(row)){
+        try{await E.remove(row.key);}catch{/* Beim nächsten Öffnen erneut versuchen. */}
+      }else rows.push(row);
+    }
     const local=rows.find(x=>x.phase==='recording')||rows.find(x=>x.c===c)||rows.find(x=>!x.parked);
     if(local?.c==='free-run')local.free=true;
     if(!local||!valid()||run)return null;

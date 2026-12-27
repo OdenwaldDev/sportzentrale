@@ -1221,7 +1221,17 @@
       return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
     };
     let history=[],fullHistory=false,timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
-    try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
+    function readFreeHistory(beforeStart=false){
+      let raw;
+      try{raw=localStorage.getItem(key)}catch{if(beforeStart)throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff vor dem Start.');throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff und speichere erneut.')}
+      if(raw===null)return [];
+      try{
+        const rows=JSON.parse(raw);
+        if(!Array.isArray(rows)||!rows.every(x=>x?.m>0&&x.s>0&&Number.isFinite(x.at)))throw Error();
+        return rows.slice(0,100);
+      }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
+    }
+    try{history=readFreeHistory(true)}catch{}
     const goalKey='sv696/week-goal/v1/'+uid;
     let goal=0;
     try{
@@ -1679,6 +1689,7 @@
           return;
         }
         if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
+        if(cmd==='go'||cmd==='switchRun')readFreeHistory(true);
         if(cmd==='switchRun'){
           if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;
           if(!r||T.state().run!==r||r.free)return;
@@ -1699,16 +1710,23 @@
           if(!(m>0&&m<=300000&&s>0)||!junior&&(!r?.free||r.phase!=='paused'||r.data.punkte.length<2))throw Error('Für ein Ergebnis fehlen noch Strecke oder Laufzeit.');
           const e=area.querySelector('[name=e]:checked')?.value,f=area.querySelector('[name=f]:checked')?.value;
           const item={id:junior?started:r.id,at:junior?started:Date.parse(r.data.beginn),m,s,e,f};
+          // Beim Speichern den aktuellen Verlauf verwenden, auch nach Änderungen in einem anderen Fenster.
+          const currentHistory=readFreeHistory();
           item.manual=junior;
           if(!junior){
             item.stopMs=Math.min(r.until||Infinity,Date.parse(r.data.ende)||r.data.punkte.at(-1)[0]*1000);
             item.best=m>=5000?E.freeBest(r.data.punkte):{};
             for(const k of Object.keys(item.best))if(!eligible696(item,Number(k)))delete item.best[k];
-            item.pb=records696(item,history,personal);
+            item.pb=records696(item,currentHistory,personal);
             item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
-          const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
-          localStorage.setItem(key,JSON.stringify(next));history=next;finishedRun=item;
+          const next=[item,...currentHistory.filter(x=>x.id!==item.id)].slice(0,100);
+          try{localStorage.setItem(key,JSON.stringify(next))}
+          catch(err){
+            if(err?.name==='QuotaExceededError')throw Error('Speicher voll. Lass den Lauf offen, schaffe Platz und tippe erneut auf „Lauf speichern“.');
+            throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
+          }
+          history=next;finishedRun=item;
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice()};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){

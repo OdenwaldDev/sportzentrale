@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.872', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.873', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.873',v:'0.99.873',datum:'2026-12-27',titel:'Free Run sicher speichern',kurz:'Gespeicherte Läufe bleiben nach einem Neustart im Verlauf.',punkte:[{t:'Ist der Speicher voll, bleibt die Auswertung offen. Du kannst Platz schaffen und erneut speichern.'}]},
   {id:'0.99.872',v:'0.99.872',datum:'2026-12-27',titel:'Direkt loslaufen',kurz:'Die Laufoptionen stehen jetzt neben dem Startknopf.',punkte:[{t:'Unter ☰ findest du in der Challenge Uhrenabgleich und Laufband, im Free Run dein Wochenziel und die Synchronisierung.'}]},
   {id:'0.99.871',v:'0.99.871',datum:'2026-12-27',titel:'Mitteilungen und Warteliste',kurz:'Deine Mitteilungen öffnen mit weniger Datenabrufen.',punkte:[{t:'Die Warteliste gleicht offene Anfragen bei der Rückkehr zur App ab. Erledigte Anfragen verschwinden auch aus den Neuigkeiten.'}]},
   {id:'0.99.870',v:'0.99.870',datum:'2026-12-27',titel:'Spieleranfragen',kurz:'Die zuletzt gewählte Anfrage hat Vorrang.',punkte:[{t:'Bei einer unterbrochenen Rechteprüfung kannst du erneut tippen. Eine laufende Entscheidung wird dabei nicht doppelt gesendet.'}]},
@@ -77408,6 +77409,17 @@ const P696Tracker = (() => {
     try{await pause(spielt(previous)?'Abgemeldet.':'Abgemeldet. Dein Lauf ist pausiert.');}
     finally{if(run===previous){run=null;signal='';unlock();notify();}}
   }
+  // Der Verlauf wird vor dem Löschen der GPS-Arbeitskopie geschrieben.
+  // Nur vollständig übereinstimmende, bereits abgeschlossene Free Runs aufräumen.
+  function freeRunSaved(r){
+    if(r.c!=='free-run'||r.phase!=='paused'||!r.id||!(r.preview>0)||!(r.data?.punkte?.length>=2))return false;
+    try{
+      const history=JSON.parse(window.localStorage.getItem('sv696/free/v1/'+r.owner));
+      const at=Date.parse(r.data.beginn),stopMs=Math.min(r.until||Infinity,Date.parse(r.data.ende)||r.data.punkte.at(-1)[0]*1000);
+      const s=dauer(r);
+      return s>0&&Array.isArray(history)&&history.some(x=>x&&!x.manual&&x.id===r.id&&x.at===at&&x.stopMs===stopMs&&x.m===r.preview&&x.s===s);
+    }catch{return false;}
+  }
   async function recover(c){
     const uid=owner(),epoch=session;
     const valid=()=>uid&&owner()===uid&&epoch===session;
@@ -77419,7 +77431,14 @@ const P696Tracker = (() => {
       if(!valid()||run!==previous)return null;
       run=null;signal='';unlock();
     }
-    const rows=(await E.list(uid)).filter(x=>x.owner===uid&&['recording','paused'].includes(x.phase));
+    const rows=[];
+    for(const row of await E.list(uid)){
+      if(!valid()||run)return null;
+      if(row.owner!==uid||!['recording','paused'].includes(row.phase))continue;
+      if(freeRunSaved(row)){
+        try{await E.remove(row.key);}catch{/* Beim nächsten Öffnen erneut versuchen. */}
+      }else rows.push(row);
+    }
     const local=rows.find(x=>x.phase==='recording')||rows.find(x=>x.c===c)||rows.find(x=>!x.parked);
     if(local?.c==='free-run')local.free=true;
     if(!local||!valid()||run)return null;
@@ -85224,7 +85243,17 @@ const P696 = (() => {
       return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
     };
     let history=[],fullHistory=false,timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
-    try{history=JSON.parse(localStorage.getItem(key)||'[]').filter(x=>x.m>0&&x.s>0&&Number.isFinite(x.at)).slice(0,100)}catch{}
+    function readFreeHistory(beforeStart=false){
+      let raw;
+      try{raw=localStorage.getItem(key)}catch{if(beforeStart)throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff vor dem Start.');throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff und speichere erneut.')}
+      if(raw===null)return [];
+      try{
+        const rows=JSON.parse(raw);
+        if(!Array.isArray(rows)||!rows.every(x=>x?.m>0&&x.s>0&&Number.isFinite(x.at)))throw Error();
+        return rows.slice(0,100);
+      }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
+    }
+    try{history=readFreeHistory(true)}catch{}
     const goalKey='sv696/week-goal/v1/'+uid;
     let goal=0;
     try{
@@ -85682,6 +85711,7 @@ const P696 = (() => {
           return;
         }
         if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
+        if(cmd==='go'||cmd==='switchRun')readFreeHistory(true);
         if(cmd==='switchRun'){
           if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;
           if(!r||T.state().run!==r||r.free)return;
@@ -85702,16 +85732,23 @@ const P696 = (() => {
           if(!(m>0&&m<=300000&&s>0)||!junior&&(!r?.free||r.phase!=='paused'||r.data.punkte.length<2))throw Error('Für ein Ergebnis fehlen noch Strecke oder Laufzeit.');
           const e=area.querySelector('[name=e]:checked')?.value,f=area.querySelector('[name=f]:checked')?.value;
           const item={id:junior?started:r.id,at:junior?started:Date.parse(r.data.beginn),m,s,e,f};
+          // Beim Speichern den aktuellen Verlauf verwenden, auch nach Änderungen in einem anderen Fenster.
+          const currentHistory=readFreeHistory();
           item.manual=junior;
           if(!junior){
             item.stopMs=Math.min(r.until||Infinity,Date.parse(r.data.ende)||r.data.punkte.at(-1)[0]*1000);
             item.best=m>=5000?E.freeBest(r.data.punkte):{};
             for(const k of Object.keys(item.best))if(!eligible696(item,Number(k)))delete item.best[k];
-            item.pb=records696(item,history,personal);
+            item.pb=records696(item,currentHistory,personal);
             item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
-          const next=[item,...history.filter(x=>x.id!==item.id)].slice(0,100);
-          localStorage.setItem(key,JSON.stringify(next));history=next;finishedRun=item;
+          const next=[item,...currentHistory.filter(x=>x.id!==item.id)].slice(0,100);
+          try{localStorage.setItem(key,JSON.stringify(next))}
+          catch(err){
+            if(err?.name==='QuotaExceededError')throw Error('Speicher voll. Lass den Lauf offen, schaffe Platz und tippe erneut auf „Lauf speichern“.');
+            throw Error('Speichern fehlgeschlagen. Lass den Lauf offen und prüfe den Gerätespeicher.');
+          }
+          history=next;finishedRun=item;
           if(!junior){
             const card=finishCard={item,punkte:r.data.punkte.slice()};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){
