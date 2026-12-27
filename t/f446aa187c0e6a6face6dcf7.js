@@ -1395,7 +1395,13 @@ const P696Laufkarte = (() => {
       await skript('vendor/maplibre-gl.js', () => !!window.maplibregl);
       await skript('vendor/pmtiles.js', () => !!window.pmtiles);
       if (!protokoll) { const p = new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles', p.tile); protokoll = true; }
-      if (!stil) stil = await (await fetch(basis() + 'project696/karte/stil.json')).text();
+      if (!stil) {
+        const response=await fetch(basis()+'project696/karte/stil.json');
+        if(!response.ok)throw Error('Kartenstil fehlt');
+        const text=await response.text(),style=JSON.parse(text);
+        if(!Array.isArray(style.layers)||!style.sources)throw Error('Ungültiger Kartenstil');
+        stil=text;
+      }
     })();
     laden.catch(() => { laden = null; });
     return laden;
@@ -1426,6 +1432,9 @@ const P696Laufkarte = (() => {
     if (ticket!==host.__rcMapTicket) return true;
     let k = host.__laufkarte;
     if (!k || k.region !== r.id || !host.contains(k.map.getContainer())) {
+      const sheet=host.__rcSheet;
+      const resume=sheet&&host.contains(sheet.surface)&&sheet.options.live===!o.ganz
+        ?{follow:sheet.follow,zoom:sheet.zoom}:null;
       k?.map.remove();
       host.innerHTML = '<div class="p696sp-karte-flaeche" role="img" aria-label="Karte mit deinem Standort und deiner Strecke"></div>' +
         '<a class="p696sp-karte-osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>';
@@ -1484,7 +1493,7 @@ const P696Laufkarte = (() => {
         },!done);
         paint();
       };
-      k.reduced=reduced;
+      k.reduced=reduced;k.resume=resume;
     }
     await k.bereit;
     if(host.__laufkarte!==k||ticket!==host.__rcMapTicket||!host.isConnected)return true;
@@ -1517,7 +1526,14 @@ const P696Laufkarte = (() => {
     if(k.done!==!!o.ganz){
       k.mode=o.ganz?'all':'here';k.mount(!!o.ganz);
     }
-    if(k.mode==='all'||o.folgen!==false)k.frame(k.reduced()||k.mode==='all'?0:550);
+    if(k.resume){
+      const {follow,zoom}=k.resume;k.resume=null;
+      k.mode=follow?'here':'all';k.frame(0);
+      if(zoom){
+        if(!follow)k.mode='';
+        k.map.jumpTo({zoom:k.map.getZoom()+zoom});
+      }
+    }else if(k.mode==='all'||o.folgen!==false)k.frame(k.reduced()||k.mode==='all'?0:550);
     return true;
   }
   async function anfragen(lat, lon) { const r = await P696Tracker.rpc('p696_karte_anfragen', { lat, lon }); regionenAm = 0; return r; }

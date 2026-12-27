@@ -474,17 +474,19 @@ const P696 = (() => {
   const sources={gps:'GPS-Aufzeichnung',screenshot:'Screenshot',ftms:'Bluetooth-Laufband',manuell:'Laufband per Hand mit Foto',healthkit:'Apple Health',healthconnect:'Health Connect',tcx:'TCX-Datei',gpx:'GPX-Datei'};
   const metals=['Sammlung','Bronze','Silber','Gold'];
   const marks={laeufe:'shoe',meter:'road',laengster:'peak',pack:'pack',wochen:'shield',indoor:'watch',wearable:'watch',ziel:'flag',dezember:'gift',frueh:'sun',spaet:'watch',neujahr:'sun','ROAD WARRIOR':'road',WOLFPACK:'pack','INDOOR ENGINE':'watch',CONSISTENCY:'shield','MISSION MASTER':'flag','TEAM SPIRIT':'pack'};
+  const runMarks=['M3 19 9 5h6l6 14M12 7v3m0 4v3', 'M14 2 4 14h7l-1 8 10-13h-7z', 'M8 5V2h8v3M8 19v3h8v-3M12 8v4l3 2M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0', 'M3 5v6h6M3 11a9 9 0 1 1 3 8', 'M4 20V10m8 10V4m8 16v-7', 'M3 12h5l3-7 3 14 3-7h4', 'M12 2l7 4v9l-7 6-7-6V6z', 'M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 0h8', 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-6', 'M3 20v-2a6 6 0 0 1 12 0v2M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m4 5q6 0 5 8M16 4q6 3 0 6', 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12m0-12Q2 8 6 4q4-3 6 5 2-8 6-5 4 4-6 5', 'M2 19 11 4l5 8 2-3 5 10zM8 10l3 2 3-2', 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12z', 'M12 2v3m0 14v3M2 12h3m14 0h3M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0', 'M5 22V3h14l-3 5 3 5H5', 'M14 10a6 6 0 1 0-4 4l8 8 3-3-3-3 1-1zM7 8h1', 'M12 3v18M3 12h18', 'M3 10v5h5l11 5V4L8 10zM6 15l2 6h3l-2-5', 'M4 4h16v16H4zM8 8h.1m4 4h.1m4 4h.1', 'M3 6h18v12H3zM8 6v12m5-6h4', 'M4 6l6 6-6 6m9-12 6 6-6 6', 'M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5', 'M3 6h4l10 12h4m-3-3 3 3-3 3M3 18h4L17 6h4m-3-3 3 3-3 3', 'M8 14Q10 4 21 3q-1 11-11 13zM7 17l-4 4m5-10-5 1 4-5 5-1m1 10-1 5 5-4 1-5', 'M3 18 12 5l9 13M7 18l5-7 5 7', 'M3 6l9 12 9-12M8 6l4 5 4-5', 'M3 6l4 5 5-7 5 7 4-5-2 12H5zM6 21h12', 'M3 17h18v4H3zM5 17Q7 1 16 5l5 7-6-3-1 8', 'M12 2 5 11h3l-5 7h18l-5-7h3zM12 18v4', 'M12 2v20M2 12h20M5 5l14 14M5 19 19 5', 'M3 5h18v12H3zM8 5v4m8-4v4m-4 0v8M6 21h12', 'M7 2l5 7 5-7M19 15a7 7 0 1 1-14 0 7 7 0 1 1 14 0M9 15l2 2 4-4'];
   function emblem(shape,tier='Bronze'){
     const tone=({Silver:'Silber',Elite:'Elite',Legendary:'Gold',Secret:'Secret'})[tier]||tier;
     const icons={shoe:0,road:0,bolt:1,watch:2,comeback:3,hero:7,
       extra:16,cheer:17,chance:18,pass:19,double:20,magnet:21,random:22,rocket:23,alpha:24,under:25,captain:26,santa:27,christmas:28,newyear:29,final:30,trophy:31,
       shield:8,pack:9,buddy:9,box:10,gift:10,peak:11,spaet:12,sun:13,flag:14,mission:14,key:15,lock:15};
     const i=Object.hasOwn(icons,shape)?icons[shape]:icons[marks[shape]]??(tone==='Gold'?7:6);
+    if(typeof tab==='undefined'||tab!=='profil')return '<i class="p696-emblem rc-mark tone-'+esc(tone)+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+runMarks[i]+'"/></svg></i>';
     return '<i class="p696-emblem sportThread '+(i>=16?'lockerThread ':i>=8?'clubThread ':'')+'tone-'+esc(tone)+'" aria-hidden="true" style="background-position:'+((i%4)*100/3)+'% '+(i>=16?Math.floor((i-16)/4)*100/3:i%8>=4?100:0)+'%"></i>';
   }
   let d=null,locker=null,admin=null,dlg=null,tab='team',profilVon='team',notice='',busy=false,tabGeneration=0,queue=[],filter='meter',period='alle',mode='alle',teamFilter='alle';
   let season={},scores={},photos=Object.create(null),inputCache=new Map(),homeAt=0,homeUid='',month='',offline=false,laedt=false,openGeneration=0,viewOwner=null;
-  const views=[['team','Club'],['lauf','Laufen'],['puls','Teamtreff'],['locker','Locker'],['profil','Profil']];
+  const views=[['team','Club'],['lauf','Laufen'],['puls','Teamtreff'],['locker','Sammlung'],['profil','Profil']];
   const icons={
     team:'M3 19V9l9-6 9 6v10h-6v-6H9v6z',lauf:'m4 17 4-2 2-7 3 2 2 4 5 1 1 3H4z M14 6l2-3',
     puls:'M3 5h14v11H8l-5 4zm16 4h2v12l-4-3h-5',locker:'m4 7 8-4 8 4-8 4z M4 7v9l8 5 8-5V7 M12 11v10',
@@ -560,19 +562,21 @@ const P696 = (() => {
     if(spiel&&offline)tab='lauf';
     else if(spiel){if(!P696Spiel.reiter(d).erlaubt.includes(tab))tab='team';}
     else if(!tabs.some(([id])=>id===tab)&&!(tab==='pack'&&pack)&&!(tab==='admin'&&manage))tab=tabs[0][0];
+    const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
+    const secondary=tabs.filter(([id])=>['profil','puls'].includes(id));
+    const more=secondary.map(([id,label])=>toolbar(id,label)).join('')+(pack?toolbar('pack','Gemeinsam laufen'):'')+(manage?toolbar('admin','Spielleitung'):'');
     const scroll=dlg.querySelector('.p696-body')?.scrollTop||0;
     const profilOffen=tab==='profil'&&viewOwner===me()&&dlg.open
       ?[...dlg.querySelectorAll('.rc-profil-mehr[open],.rc-profil-freigaben[open]')].map(el=>el.matches('.rc-profil-mehr')?'.rc-profil-mehr':'.rc-profil-freigaben'):[];
     const offeneUhr=dlg.querySelector('[data-uhr-menue][open]')?.dataset.uhrMenue;
-    const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
     dlg.style.setProperty('--week-trail',trailColor());
     if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     // Offene Blätter (Eintragen, Pack, Duell) bleiben beim Neuzeichnen stehen, sonst verschwinden sie mitten im Tippen
     if(spiel){[...dlg.childNodes].forEach(n=>{if(!(n.nodeName==='DIALOG'&&n.open))n.remove();});dlg.insertAdjacentHTML('afterbegin',spielHuelle());if(offline)dlg.querySelector('.p696sp-zurueck')?.remove();}
-    else dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(pack?toolbar('pack','Run Club'):'')+(manage?toolbar('admin','Leitung'):'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
+    else dlg.innerHTML='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(more?'<details class="rc-options"><summary aria-label="Mehr"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div>'+more+'</div></details>':'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>'+
       '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
       (!offline&&(member||(tab==='admin'&&manage))&&typeof P696Club!=='undefined'?P696Club.html(tab,d):'')+(!offline&&typeof P696Spiel!=='undefined'?P696Spiel.html(tab,d):'')+'</div>'+
-      '<nav aria-label="Laufchallenge">'+tabs.map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
+      '<nav aria-label="Laufchallenge">'+tabs.filter(([id])=>!['profil','puls'].includes(id)).map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
 
     clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;
     if(dlg.querySelector('.p696-setup')){
@@ -742,7 +746,7 @@ const P696 = (() => {
     if(spielRunde())return '';
     const xp=(locker?.konto||[]).reduce((sum,entry)=>sum+Number(entry.xp||0),0);
     const idx=Math.max(0,levelSteps.filter(v=>v<=xp).length-1),next=levelSteps[idx+1],base=levelSteps[idx];
-    return '<section class="p696-level"><div class="p696-level-number sportRank" aria-hidden="true" style="background-position:'+(idx%4*100/3)+'% '+(idx>=4?100:0)+'%"></div><div><small>Level '+(idx+1)+'</small><h3>'+levelNames[idx]+'</h3>'+
+    return '<section class="p696-level"><div class="p696-level-number rc-level" aria-hidden="true">'+String(idx+1).padStart(2,'0')+'</div><div><small>Level '+(idx+1)+'</small><h3>'+levelNames[idx]+'</h3>'+
       (next?'<progress aria-label="Fortschritt bis Level '+(idx+2)+'" max="'+(next-base)+'" value="'+Math.max(0,xp-base)+'"></progress>':'')+
       '<span>'+fmt(xp,2)+' XP'+(next?' · noch '+fmt(next-xp,2)+' XP bis '+levelNames[idx+1]:' · Höchstes Clublevel')+'</span></div></section>';
   }
@@ -917,13 +921,18 @@ const P696 = (() => {
     return '<div class="p696-marks">'+marken.map(n=>'<span class="'+(n<=meter?'on':'')+'">'+km(n)+'</span>').join('')+'</div><p>'+
       (meter>=ziel?'Das Team hat das Ziel erreicht.':'Noch '+km(ziel-meter)+' km bis zum gemeinsamen Ziel.')+'</p>';
   }
+  const boxTier=b=>({gold:'gold',silber:'silber',silver:'silber'})[String(b.stufe).toLowerCase()]||'bronze';
   function dashboard(){
     const t=d.team||{},stand=d.stand,remaining=stand?km(Math.max(0,stand.ziel-stand.meter)):'…',days=Math.max(0,(Date.parse(d.ende)-Date.now())/864e5);
-    let h='<article class="p696-hero"><div class="p696-kicker">SV/BSC MÖRLENBACH</div><h2>'+esc(d.name)+'</h2>'+
-      ((d.darf||d.admin)?teamAnzeige(stand):'')+(d.start?'<p class="p696-frist">bis '+esc(deadline(d.ende))+'</p>':'')+'</article>';
-    if((d.wahl||[]).length>1)h+=select('Challenge','challenge',d.wahl.map(k=>[k.id,k.name]),d.id)+action('wechsel','Challenge anzeigen');
+    const bereit=d.teilnahme&&d.darf&&!d.jugendschutz?(locker?.boxen||[]).filter(b=>b.gueltig&&!b.offen):[];
+    const deck=bereit.map(b=>'<button type="button" class="rc-drop" data-go="oeffnen/'+esc(b.id)+'"><span class="p696sp-foil '+boxTier(b)+'" aria-hidden="true"></span><span><small>'+esc(b.stufe)+' · '+esc(b.herkunft||'Laufchallenge')+'</small><strong>Pack öffnen</strong></span><i aria-hidden="true">→</i></button>').join('');
+    let h=deck?'<div class="rc-drops" aria-label="Offene Packs">'+deck+'</div>':'';
+    h+='<article class="rc-race"><small>696 RUN CLUB</small><h2>Laufchallenge</h2>'+(stand&&(d.darf||d.admin)?'<b>'+km(stand.meter)+' km</b><span> von '+km(stand.ziel)+' km</span>':'')+'</article>';
+    const weitere='<details class="rc-more"><summary>Mehr zur Challenge</summary>'+((d.darf||d.admin)?teamAnzeige(stand):'')+
+      ((d.wahl||[]).length>1?select('Runde','challenge',d.wahl.map(k=>[k.id,k.name]),d.id)+action('wechsel','Runde öffnen'):'')+'</details>';
     if(d.teilnahme&&!d.darf)return h+section('Deine Teilnahme','<p>Deine Teilnahme ist derzeit gesperrt. Du kannst deine eigenen Daten exportieren oder löschen.</p>'+action('export','Meine Daten exportieren')+action('austreten','Teilnahme löschen'));
     if(!d.teilnahme){
+      h+=weitere;
       if(clubBesuch()){
         h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>')+rewards()+
           '<div class="p696-actions">'+(d.darf&&Date.now()<Date.parse(d.ende)?action('tab/lauf','Zum Laufstart',true):'')+action('tab/puls','Zum Teamtreff')+action('tab/profil','Mein Laufprofil')+'</div>';
@@ -932,15 +941,14 @@ const P696 = (() => {
       h+=beitritt();
       return h;
     }
-    const setup=setupMoeglich();
-    if(setup)h=laufSetup()+h;
-    const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):setup?'':Date.now()>Date.parse(d.ende)?action('tab/profil','Meine Läufe ansehen',true):action('tab/lauf','Zur Startlinie',true);
+    const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):Date.now()>Date.parse(d.ende)?action('tab/profil','Meine Läufe ansehen',true):action('tab/lauf','Zum Laufstart',true);
     const invites=typeof P696Club==='undefined'?0:(d.treffen||[]).filter(t=>!t.dabei&&P696Club.round?.(d,t.id)?.eingeladen).length;
-    h+='<div class="p696-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)?action('tab/pack',invites?'Run Club · '+invites+(invites===1?' Einladung':' Einladungen'):'Run Club · Gemeinsam laufen'):'')+'</div>'+personalWeek()+weekChart()+
+    h+='<div class="rc-run-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)&&invites?action('tab/pack',invites+(invites===1?' Einladung':' Einladungen')):'')+'</div>'+
+      '<details class="rc-more"><summary>Meine Woche &amp; Team</summary>'+personalWeek()+weekChart()+
       '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat('<span data-laufrest>'+remaining+'</span>','km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
     h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
-    h+=rewards()+seasonRecap();
-    return h+(d.jugendschutz?'':podium());
+    h+=Date.now()>Date.parse(d.ende)?'</details>'+rewards()+seasonRecap():rewards()+seasonRecap()+'</details>';
+    return h+(d.jugendschutz?'':podium())+weitere;
   }
   function beitritt(){
       if(d.jugendschutz)return '';
@@ -1321,7 +1329,7 @@ const P696 = (() => {
     const drei='<div class="p696sp-laufdrei"><div><b id="p696zeit">'+clock(s)+'</b><span>Zeit</span></div><div><b id="p696schnitt">'+(schnitt?clock(schnitt):'0:00')+'</b><span>Ø min/km</span></div>'+
       (ziel?'<div><b>'+(m>=ab?'1':'0')+'</b><span>Einheit</span></div>':'<div><b id="p696jetzt">'+(tempoAktuell(run,active)?clock(run.instant):'--:--')+'</b><span>min/km jetzt</span></div>')+'</div>';
     const zahl='<div class="p696sp-laufzahl"><strong id="p696dist">'+km(m)+'</strong><span>Kilometer</span></div>';
-    const karte='<div id="p696route" class="p696-map-frame p696sp-laufkarte wartet'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
+    const karte=ziel&&(m<100||run.data.punkte.length<2)?'':'<div id="p696route" class="p696-map-frame p696sp-laufkarte wartet'+(ziel?' ganz':'')+'"></div><div data-karte-fehlt hidden></div>';
     if(ziel){
       const pruef=(art,txt)=>'<div class="p696sp-plausi '+art+'"><b aria-hidden="true">'+(art==='ok'?'✓':'!')+'</b><span>'+esc(txt)+'</span></div>';
       // Fast leer: Das Handy war gesperrt und hat nicht gemessen. Der Screenshot ist dann der bessere Weg (Lukas, 24.12.2026)
@@ -1418,17 +1426,25 @@ const P696 = (() => {
     if(!host)return;
     const p=o.punkt||o.segmente?.flat().at(-1);
     if(!p)return;
+    const request=host.__rcDrawRequest={};
     let ok=false;
-    if(typeof P696Laufkarte!=='undefined'&&!host.__keineKarte){try{ok=await P696Laufkarte.zeigen(host,o);}catch(_){ok=false;}}
-    if(!host.isConnected)return;
+    if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){try{ok=await P696Laufkarte.zeigen(host,o);}catch(_){ok=false;}}
+    if(!host.isConnected||request!==host.__rcDrawRequest)return;
     if(!ok){
-      host.__keineKarte=true;
+      if(!(host.__rcRetryAt>Date.now()))host.__rcRetryAt=Date.now()+30000;
+      // A newer fix can arrive before the recorded track catches up. Never bridge that gap.
+      const recorded=o.segmente?.length?o.segmente:[],end=recorded.at(-1)?.at(-1);
+      const segments=!recorded.length?[[p]]:!o.ganz&&(end?.[0]!==p[0]||end?.[1]!==p[1])?[...recorded,[p]]:recorded;
       // Vor dem Lauf bleibt das Feld ohne Karte zu, danach nur mit einer Spur. Unterwegs und im Ziel zeichnet die Ortskarte die Spur.
       const spur=host.dataset.hier===undefined&&(!o.ganz||(o.segmente||[]).some(x=>x.length>1));
-      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
-      else host.innerHTML=spur?runMap([],{segments:o.segmente?.length?o.segmente:[[p]],live:!o.ganz}):'';
+      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
+      else host.innerHTML=spur?runMap([],{segments,live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+    }else{
+      host.__rcRetryAt=0;
+      const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
+      if(fehlt)fehlt.hidden=true;
     }
     host.classList.toggle('wartet',!host.firstChild);
   }
@@ -1632,7 +1648,7 @@ const P696 = (() => {
         (idx<0?'':'<i aria-hidden="true" style="background-position:'+idx%4*100/3+'% '+(idx>=4?100:0)+'%"></i>')+
         '<strong>'+esc(x.name)+'</strong><small>'+text+'</small></div></details>';
     };
-    return section('Rangliste','<div class="p696-filters">'+select('Wertung','rang',spielRunde()?spielWertungen:[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
+    return section('Rangliste','<details class="rc-filters"><summary>Wertung &amp; Zeitraum</summary><div class="p696-filters">'+select('Wertung','rang',spielRunde()?spielWertungen:[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div></details>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
     (['five','ten'].includes(filter)?'<p>Gewertet wird der schnellste Abschnitt zwischen vollen Kilometern. Ein Lauf über exakt diese Distanz zählt auch mit seiner Gesamtzeit.</p>':'')+'<ol class="p696-ranks">'+a.map((x,i)=>'<li><span class="p696-position">'+(i&&val(a[i-1])===val(x)?place:(place=i+1))+'</span>'+buddy(x)+'<span>'+esc(x.name)+(x.meins?' · du':'')+'</span><b>'+label(x)+'</b></li>').join('')+'</ol>'+(!a.length?'<p>Für diese Auswahl gibt es noch keinen freigegebenen Lauf.</p>':''));
   }
   const monthLabel=stamp=>new Date(stamp+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -1690,14 +1706,44 @@ const P696 = (() => {
       personalRecap()+section('Persönliche Grafik',check('grafikname','Meinen Namen in die Grafik aufnehmen',false)+action('recap/9:16','Story 9:16')+action('recap/4:5','Beitrag 4:5')+action('recap/1:1','Quadrat 1:1'))+
       section('Deine Einstellungen',sharing+field('Freiwilliges Wochenziel in km · 0 schaltet es aus','wochenziel',d.wochenziel||0,'number','min="0" max="200"')+action('einstellungen','Einstellungen speichern')+action('export','Meine Daten exportieren')+action('austreten','Teilnahme und Daten löschen'));
   }
+  function kilometerBox(rest){
+    const dist=rest<1000?Math.ceil(rest)+' m':km(Math.ceil(rest/10)*10)+' km';
+    return `<article class="p696-boxrun rc-mile" aria-label="Nächste Kilometerbox">
+      <svg class="rc-crate" viewBox="0 0 128 112" aria-hidden="true" fill="none">
+        <defs>
+          <linearGradient id="rc-case-front" x2=".28" y2="1"><stop stop-color="#474a46"/><stop offset="1" stop-color="#171c1b"/></linearGradient>
+          <linearGradient id="rc-case-top" x2=".7" y2="1"><stop stop-color="#a7a395"/><stop offset=".55" stop-color="#595e57"/><stop offset="1" stop-color="#343936"/></linearGradient>
+          <linearGradient id="rc-band" x2="0" y2="1"><stop stop-color="#ffce88"/><stop offset=".4" stop-color="#ff953e"/><stop offset="1" stop-color="#dd541e"/></linearGradient>
+        </defs>
+        <path d="M10 31 44 14 116 24 85 43Z" fill="url(#rc-case-top)" stroke="#b3aa9a"/>
+        <path d="m85 43 31-19-2 57-31 22Z" fill="#141919" stroke="#525651"/>
+        <path d="m10 31 75 12-2 60-72-15Z" fill="url(#rc-case-front)" stroke="#777971"/>
+        <path d="M17 51 77 62 76 94 18 82Z" fill="#222724" stroke="#62645c"/>
+        <path d="M10 43 85 56 116 36" stroke="#0c100f" stroke-width="5"/>
+        <path d="M10 41 85 54 116 34" stroke="#929386"/>
+        <path d="m17 32 32-17 10 1-32 18-1 56-9-1Z" fill="#171c1b" stroke="#535854"/>
+        <path d="m66 40 33-18 10 1-33 19-2 59-9-2Z" fill="#191f1e" stroke="#565b55"/>
+        <path d="M10 46 85 59 116 39" stroke="#ff873b" stroke-width="4"/>
+        <path d="M85 59 116 39" stroke="#bc481f" stroke-width="4"/>
+        <path d="M15 42l13 2v12l-12-2zm49 8 13 2v13l-13-3z" fill="#171a19" stroke="#919287"/>
+        <path d="m18 46 7 1m42 7 7 1" stroke="#ffaf57" stroke-width="3"/>
+        <path d="m34 24 51 8m-56-5 51 8m-55-5 51 8" stroke="#ff9d4c" stroke-width="1.6"/>
+        <path d="m91 64 18-12v21L91 86z" fill="#0c1110" stroke="#484e49"/>
+        <path d="m94 68 12-8m-12 13 12-8m-12 13 12-8" stroke="#626960" stroke-width="2"/>
+        <g transform="matrix(1 .19 -.03 1 32 62)"><path fill="url(#rc-band)" d="M0 0h30v18H0z"/><text x="15" y="14" text-anchor="middle" fill="#1b201d" style="font:800 15px Heim,InterV,sans-serif;letter-spacing:0">696</text></g>
+      </svg>
+      <div><h3>Nächste Kilometerbox</h3><span>Noch</span> <strong>${dist}</strong></div>
+      <progress aria-label="Fortschritt zur Kilometerbox" aria-valuetext="Noch ${dist} von 9,6 km" max="9600" value="${9600-rest}"></progress>
+    </article>`;
+  }
   function inventory(){
     if(!locker)return '<p>Das Inventar ist mit Verbindung zum Vereinsserver verfügbar.</p>';
     const boxes=locker.boxen||[], trophies=locker.trophaeen||[], picks=locker.option?.liebling||[];
     const next=9600-verified().reduce((a,r)=>a+r.meter,0)%9600;
     const boxCard=b=>{
       const reason=b.herkunft||({distanz:'Kilometerbox',woche:'Trainingsserie',wichteln:'Geschenk',key:'Golden Key'})[String(b.grund).split('/')[0]]||'Vereinschallenge';
-      const moves=!b.gueltig?'Nach einer Laufkorrektur zurückgenommen':!b.offen?action('oeffnen/'+b.id,'Box öffnen',true):b.aktiv?'Ausgerüstet':b.aktiviert?'Eingesetzt am '+date(b.aktiviert):Date.now()>Date.parse(d.ende)?'Challenge beendet':action('item/'+b.id,'Item einsetzen')+(!d.jugendschutz?action('geben/'+b.id,'Verschenken'):'');
-      return '<article class="p696-item">'+emblem(b.item?.code||'box',b.stufe)+'<small>'+esc(b.stufe)+' · '+esc(reason)+'</small><h3>'+esc(b.item?.titel||'Mystery Box')+'</h3>'+(b.item?'<p>'+esc(b.item.zweck)+'</p>':'')+'<div class="p696-item-actions">'+moves+'</div></article>';
+      const moves=!b.gueltig?'Nach einer Laufkorrektur zurückgenommen':!b.offen?action('oeffnen/'+b.id,'Pack öffnen',true):b.aktiv?'Ausgerüstet':b.aktiviert?'Eingesetzt am '+date(b.aktiviert):Date.now()>Date.parse(d.ende)?'Challenge beendet':action('item/'+b.id,'Item einsetzen')+(!d.jugendschutz?action('geben/'+b.id,'Verschenken'):'');
+      return '<article class="p696-item">'+(b.gueltig&&!b.offen?'<span class="p696sp-foil '+boxTier(b)+'" aria-hidden="true"></span>':emblem(b.item?.code||'box',b.stufe))+'<small>'+esc(b.stufe)+' · '+esc(reason)+'</small><h3>'+esc(b.item?.titel||'Überraschungspack')+'</h3>'+(b.item?'<p>'+esc(b.item.zweck)+'</p>':'')+'<div class="p696-item-actions">'+moves+'</div></article>';
     };
     const active=boxes.filter(b=>b.gueltig&&b.aktiv);
     const equipped=active.length?section('Ausgerüstete Booster','<div class="p696-equipped">'+active.map(b=>'<article>'+emblem(b.item?.code||'bolt',b.stufe)+'<div><b>'+esc(b.item?.titel)+'</b><p>'+esc(b.item?.zweck)+'</p></div></article>').join('')+'</div>'):'';
@@ -1715,11 +1761,12 @@ const P696 = (() => {
     const favorites=[...new Set(trophiesForSeason().map(b=>b.titel))];
     const tierRows=(locker.stufen||[]).map(t=>'<article class="p696-medal '+(t.stand>=t.ziel?'earned':'')+'">'+emblem(t.titel,metals[t.stufe])+'<small>'+esc(metals[t.stufe])+'</small><h4>'+esc(t.titel)+'</h4><p>'+(['ROAD WARRIOR','INDOOR ENGINE'].includes(t.titel)?km(t.stand)+' / '+km(t.ziel)+' km':fmt(t.stand)+' / '+fmt(t.ziel))+' · '+fmt(t.xp)+' XP</p><progress aria-label="'+esc(t.titel)+'" value="'+Math.min(t.stand,t.ziel)+'" max="'+t.ziel+'"></progress></article>').join('');
     const archive=trophies.map(b=>'<li>'+emblem(b.titel,trophyTier(b))+'<span><b>'+esc(b.titel)+'</b><br>'+esc(trophyTier(b))+' · '+esc(b.challenge)+' · '+date(b.am)+'</span></li>').join('');
-    return '<div class="p696-kicker">696 RUN CLUB</div><h2>The Locker</h2>'+(globalThis.svSportRewards?.('lauf',d)||'')+(typeof P696Club!=='undefined'?P696Club.patch?.(d)||'':'')+'<article class="p696-boxrun">'+emblem('box','Gold')+'<div><b>Nächste Kilometerbox</b><p>Noch '+km(next)+' km. Bestätigte Läufe zählen zusammen.</p><progress aria-label="Nächste Kilometerbox" value="'+(9600-next)+'" max="9600"></progress></div></article>'+
-      '<div class="p696-actions p696-lock-links" role="group" aria-label="Im Locker">'+(currentWeekGoals().length?action('lockerbereich/collection','Wochenitems'):'')+action('lockerbereich/boxes','Boxen')+action('lockerbereich/trophies','Trophäen')+'</div>'+
-      weeklyLocker()+equipped+(suggestions?section('Vorgeschlagene Laufpartner',suggestions):'')+section('Mein Inventar',boxes.length?'<div class="p696-items">'+boxes.map(boxCard).join('')+'</div>':'<p>Nach deinen ersten 9,6 km kannst du hier deine Kilometerbox öffnen.</p>','p696boxes')+
-      section('Missionen des Vereins',(locker.missionen||[]).map(missionCard).join('')||'<p>Der Verein hat gerade keine zusätzliche Mission ausgeschrieben.</p>')+
-      section('Trophy Room','<div class="p696-items">'+awards+'</div>'+(tierRows?'<details><summary>Bronze-, Silber- und Goldserien</summary><div class="p696-items">'+tierRows+'</div></details>':'')+
+    return '<div class="rc-collection"><h2>Sammlung</h2></div>'+
+      section('Meine Packs',boxes.length?'<div class="p696-items rc-deck" tabindex="0">'+[...boxes].sort((a,b)=>Number(b.gueltig&&!b.offen)-Number(a.gueltig&&!a.offen)).map(boxCard).join('')+'</div>':'<p>Nach deinen ersten 9,6 km kannst du hier deine Kilometerbox öffnen.</p>','p696boxes')+
+      (globalThis.svSportRewards?.('lauf',d)||'')+(typeof P696Club!=='undefined'?P696Club.patch?.(d)||'':'')+kilometerBox(next)+
+      '<div class="p696-actions p696-lock-links" role="group" aria-label="Sammlung">'+(currentWeekGoals().length?action('lockerbereich/collection','Wochenitems'):'')+action('lockerbereich/trophies','Trophäen')+'</div>'+
+      equipped+weeklyLocker()+(suggestions?section('Vorgeschlagene Laufpartner',suggestions):'')+section('Missionen des Vereins',(locker.missionen||[]).map(missionCard).join('')||'<p>Der Verein hat gerade keine zusätzliche Mission ausgeschrieben.</p>')+
+      section('Trophäen','<div class="p696-items">'+awards+'</div>'+(tierRows?'<details><summary>Bronze-, Silber- und Goldserien</summary><div class="p696-items">'+tierRows+'</div></details>':'')+
         (archive?'<details><summary>Gewonnene Trophäen · '+trophies.length+'</summary><ul class="p696-archive">'+archive+'</ul></details>':'')+
         (favorites.length?'<fieldset><legend>Showcase im Profil · bis zu drei Trophäen</legend>'+favorites.map((t,i)=>'<label class="p696-check"><input type="checkbox" name="fav'+i+'" value="'+esc(t)+'" '+(picks.includes(t)?'checked':'')+'>'+esc(t)+'</label>').join('')+action('favoriten','Showcase speichern')+'</fieldset>':''),'p696trophies')+
       (d.jugendschutz?section('Deine Kilometerboxen','<p>Deine Boxen enthalten feste Items. In der ersten Kilometerbox steckt Extra Mile.</p>'):section('Boxen nach deinem Geschmack',check('zufall','Zufällige Inhalte einschalten',locker.option?.zufall)+'<p>Standardmäßig bekommst du feste Items. In deiner ersten Kilometerbox steckt dann Extra Mile.</p>'+action('option','Auswahl speichern')+

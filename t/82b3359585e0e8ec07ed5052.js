@@ -208,8 +208,10 @@
     if(key==='abstauber'||key==='abwerbung')return 'bernstein';
     return ANGRIFF.has(key)?'koralle':'eis';
   }
+  const itemLines=['M4 4h16v16H4zM8 8h.1m4 4h.1m4 4h.1', 'M4 6l6 6-6 6m9-12 6 6-6 6', 'M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 0h8', 'M3 6h4l10 12h4m-3-3 3 3-3 3M3 18h4L17 6h4m-3-3 3 3-3 3', 'M3 5h18v12H3zM8 5v4m8-4v4m-4 0v8M6 21h12', 'M3 10v5h5l11 5V4L8 10zM6 15l2 6h3l-2-5', 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-6', 'M14 2 4 14h7l-1 8 10-13h-7z', 'M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 8h5m6 0h5', 'M3 19 9 5h6l6 14M12 7v3m0 4v3', 'M8 14Q10 4 21 3q-1 11-11 13zM7 17l-4 4m5-10-5 1 4-5 5-1m1 10-1 5 5-4 1-5'];
   function itemPatch(key){
     const i=patchKeys.indexOf(key);
+    if(i>=0&&key!=='gold')return '<span aria-hidden="true" class="p696sp-item rc-mark" data-motiv="'+esc(key)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+itemLines[i]+'"/></svg></span>';
     return i<0?'':'<span aria-hidden="true" class="p696sp-item p696sp-col'+(i%4)+' p696sp-row'+Math.floor(i/4)+(key==='gold'?' p696sp-muenze':'')+'"></span>';
   }
   const MUENZE=itemPatch('gold');
@@ -415,11 +417,11 @@
     const heuteLang=datumLang(sp.heute||heute());
     const t=sp.tage_bis_start;
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start data-vorstart data-frisch="team">'+kopf('696 Run Club · '+esc(heuteLang),t===1?'Morgen geht es los':t===0?'Heute geht es los':Number.isInteger(t)&&t>1?'Noch '+esc(t)+' Tage':'Vor dem Start',ichKnopf)+
-      ablaufBand(sp)+gestrichenHtml(d,s)+rangEinstieg(sp)+leitHinweis(s)+weihnachtHtml(sp)+
+      ablaufBand(sp)+gestrichenHtml(d,s)+weihnachtHtml(sp)+
       (offen.length?'<div class="p696sp-vorpack p696sp-winter"><p class="p696sp-lbl">Vorfreude-Pack · '+Math.max(1,n-offen.length+1)+' von '+esc(ges)+'</p>'+packSvg('bronze',true,'vorfreude')+
         '<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(offen[0].id)+'">'+(offen.length>1?offen.length+' Packs öffnen':offen[0].tag&&offen[0].tag<sp.heute?'Pack von gestern öffnen':'Heutiges Pack öffnen')+'</button>'+
         ablaufHtml(offen[0],sp)+'<p class="p696sp-leise">Jeden Tag eins, wenn du reinschaust. Ohne Spielerkarten, ohne Schatz.</p></div>':
-        '<div class="p696sp-k p696sp-zeile p696sp-winter">'+minipack('bronze',false,'vorfreude')+'<b>'+(v.morgen?'Das nächste Vorfreude-Pack kommt morgen.':'Alle Vorfreude-Packs sind offen.')+'</b></div>')+fotoFehlt(s)+fotoHinweisVor(s)+
+        '<div class="p696sp-k p696sp-zeile p696sp-winter">'+minipack('bronze',false,'vorfreude')+'<b>'+(v.morgen?'Das nächste Vorfreude-Pack kommt morgen.':'Alle Vorfreude-Packs sind offen.')+'</b></div>')+rangEinstieg(sp)+leitHinweis(s)+fotoFehlt(s)+fotoHinweisVor(s)+
       '<div class="p696sp-zwei"><div class="p696sp-k"><p class="p696sp-lbl">Schon gesammelt</p><span class="p696sp-zahlzeile">'+MUENZE+'<b class="p696sp-heim">'+goldTxt(v.gold)+'</b></span></div>'+
       '<div class="p696sp-k"><p class="p696sp-lbl">Sonderkarten</p><b class="p696sp-heim">'+esc(v.sonderkarten||0)+'</b><span class="p696sp-leise klein">Noch nicht spielbar</span></div></div>'+
       '<div class="p696sp-k p696sp-zeile"><svg class="p696sp-mp blau" aria-hidden="true" viewBox="0 0 24 34"><path fill="#2F8BEF" d="M0 3l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3v28l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3z"/></svg><div><b>Am '+esc(tagPunkt(sp.start_tag||d.start))+': dein Startpack</b><span class="p696sp-leise">Gold und vier Spielerkarten für dein erstes Squad. Weitere ziehst du später aus Packs.</span></div></div></div>';

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.863',v:'0.99.863',datum:'2026-12-27',titel:'Packs und Laufkarte',kurz:'Deine offenen Packs stehen jetzt vorn.',punkte:[{t:'In der Sammlung kannst du durch die Packs wischen. Im Menü findest du klare Symbole, im Spielerprofil bleiben deine Patches.'},{t:'Die Ersatzkarte zeigt deine letzte Position auch bei GPS-Lücken. Bei einem leeren Lauf bleibt Schließen an seinem Platz.'}]},
   {id:'0.99.862',v:'0.99.862',datum:'2026-12-27',titel:'Präsentationen wechseln',kurz:'Die Suche im Studio lädt weniger Vorschauen.',punkte:[{t:'Beim Wechsel zwischen Projekten bleiben die Folien und Bearbeitungsrechte der gewählten Präsentation sichtbar.'}]},
   {id:'0.99.861',v:'0.99.861',datum:'2026-12-27',titel:'Puls im Training',kurz:'Ein Punkt markiert deinen aktuellen Puls in der Kurve.',punkte:[{t:'Während einer Trainingspause wird die Kurve ausgeblendet.'},{t:'Beim Kontowechsel verschwinden deine Pulswerte und deine persönliche Zone.'}]},
   {id:'0.99.860',v:'0.99.860',datum:'2026-12-27',titel:'Schlafverlauf',kurz:'Tippe im Verlauf auf eine Phase, um sie im Diagramm zu sehen.',punkte:[{t:'Mit „Zurück zum Verlauf“ kommst du direkt zur ausgewählten Stelle.'},{t:'Auch im Querformat siehst du Uhrzeit und Diagramm zusammen.'}]},

@@ -808,19 +808,18 @@
   document.addEventListener('pointerdown',()=>eingabe(false),true);
   async function open(id,initialTab='team'){
     if(!me())return;
-    if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','PROJECT 696 Laufchallenge');document.body.appendChild(dlg);eingabe(tastatur);
+    if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
       dlg.addEventListener('close',()=>{stopPrivate?.();stopPrivate=null;clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;stopLesefeed();fixMessage='';if(typeof P696Gemeinsam!=='undefined')P696Gemeinsam.stop();});
       dlg.onclick=click;dlg.onchange=e=>{const el=e.target;
        if(el.name==='strecke'){course=Number(el.value);const route=window.P696RunMap?.routes[course];if(route)dlg.querySelector('#p696course').innerHTML=runMap(route.points);return;}
        if(el.name==='hoeren'||el.name==='vibrieren'){inputCache.set(el.name,el.checked);T.feedback(!!inputCache.get('hoeren'),!!inputCache.get('vibrieren'));}
-       if(['rang','zeit','modus','mannschaft'].includes(el.name)){if(el.name==='rang')filter=el.value;if(el.name==='zeit')period=el.value;if(el.name==='modus')mode=el.value;if(el.name==='mannschaft')teamFilter=el.value;const old=el.closest('section');const tmp=document.createElement('div');tmp.innerHTML=podium();old.replaceWith(tmp.firstElementChild);dlg.querySelector('[name='+el.name+']')?.focus();}};
+       if(['rang','zeit','modus','mannschaft'].includes(el.name)){if(el.name==='rang')filter=el.value;if(el.name==='zeit')period=el.value;if(el.name==='modus')mode=el.value;if(el.name==='mannschaft')teamFilter=el.value;const old=el.closest('section');const tmp=document.createElement('div');tmp.innerHTML=podium();const filters=tmp.querySelector('.rc-filters');if(filters)filters.open=true;old.replaceWith(tmp.firstElementChild);dlg.querySelector('[name='+el.name+']')?.focus();}};
     }
     if(dlg.open&&viewOwner===me()&&dlg.querySelector('.p696-sheet[open]'))return;
     const seq=++openGeneration,uid=me();viewOwner=uid;
     if(!dlg.open)dlg.showModal();
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
-    const spielrunde=typeof P696Spiel!=='undefined'&&(homeModel&&(!id||homeModel.id===id)?homeModel.spiel===true:cachedStand(uid,id)?.spielrunde===true);
-    if(spielrunde)ladeBild(0);
+    if(typeof P696Spiel!=='undefined')ladeBild(0);
     else{
       dlg.classList.remove('p696spiel');
       dlg.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen">×</button></header><div data-laden-alt style="background:#15202c url(partner/laufkurve.webp) right center/cover;border-radius:18px;padding:90px 20px 20px;color:white"><strong style="font:32px Anton,system-ui;text-shadow:0 2px 6px black">LAUFCHALLENGE</strong><p role="status">Laufchallenge wird geladen</p></div>';
@@ -1001,7 +1000,12 @@
     homeUid=uid;homeAt=Date.now();queuedHome=uid;
     try{
       if(navigator.onLine){
-        const latest=await rpc('p696_stand',{c:null});
+        let latest=await rpc('p696_stand',{c:null});
+        const winter='00000000-0696-4000-8000-000000000002';
+        if(valid()&&latest?.spiel===false&&!latest.jugendschutz&&latest.id!==winter&&latest.wahl?.some(w=>w.id===winter)){
+          const spiel=await rpc('p696_stand',{c:winter}).catch(()=>null);
+          if(spiel?.id===winter&&spiel.spiel===true&&!spiel.jugendschutz&&(spiel.darf||spiel.admin)&&Date.parse(spiel.ende)>Date.now())latest=spiel;
+        }
         if(!valid())return;
         let social,spaet=null,ohneStand=false;
         if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
