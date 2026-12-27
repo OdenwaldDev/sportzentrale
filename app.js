@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.841', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.842', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20255,6 +20255,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.842',v:'0.99.842',datum:'2026-12-27',titel:'Handy und Uhr im Vergleich',kurz:'Schon eingereichte Läufe erkennt der Uhrenabgleich jetzt auch während der Prüfung.',punkte:[{t:'Weichen Handy und Uhr bei derselben Einheit um mehr als fünf Prozent der Uhrendistanz ab, kannst du beide Strecken vergleichen.'},{t:'Hat der Browser während einer kurzen Bildschirmsperre den GPS-Empfang verloren, sucht er nach dem Entsperren erneut.'}]},
   {id:'0.99.841',v:'0.99.841',datum:'2026-12-27',titel:'Mehr Platz fürs Training',kurz:'Weitere Optionen findest du unter ☰.',punkte:[{t:'Im Free Run siehst du die letzten drei Läufe. Über ☰ öffnest du den ganzen Verlauf.'},{t:'Beim 696 Selfie kannst du Strecke und Laufdaten vor und nach der Aufnahme einblenden.'},{t:'Im Fit-Inn findest du deine Sichtbarkeit und die Teamprofile unter ☰.'},{r:'admin',t:'Beim Kontowechsel schließen sich offene Planungsfenster.'}]},
   {id:'0.99.840',v:'0.99.840',datum:'2026-12-27',titel:'Deine Nacht auf einen Blick',kurz:'Die Schlafphasen stehen jetzt vor dem Wochenvergleich.',punkte:[{t:'Bei einer vollständig erfassten Nacht kannst du REM-, Leicht- und Tiefschlaf direkt vergleichen.'},{t:'Fehlen Phasendaten, siehst du, wie viel deiner Schlafzeit erfasst wurde.'},{t:'Beim Wischen zwischen den Health-Seiten bleibt der gewählte Tag erhalten.'}]},
   {id:'0.99.839',v:'0.99.839',datum:'2026-12-27',titel:'Nach dem Entsperren',kurz:'Fit-Inn prüft beim Zurückkehren sofort, ob dein Puls noch aktuell ist.',punkte:[{t:'Bei einer GPS-Lücke verschwindet das aktuelle Tempo. Dein Durchschnitt bleibt sichtbar.'},{t:'Free Run und Challenge erkennen längere Unterbrechungen auch dann, wenn der Browser dieselbe Sperre mehrfach meldet.'}]},
@@ -76742,6 +76743,8 @@ const P696Tracker = (() => {
       function watchSignal(age=0){
         clearTimeout(fixTimeout);fixTimeout=setTimeout(()=>{
           if(gen!==generation||!active)return;
+          // Nur der Browser braucht nach einem verdeckt abgelaufenen Timer einen neuen Watch.
+          if(rewatch&&document.hidden){clearTimeout(fixTimeout);fixTimeout=null;}
           signal='Noch kein aktuelles GPS-Signal. Prüfe den Standortempfang im Freien.';notify();
           // Bleibt die Messung im Browser nach dem Entsperren stumm, neu anfordern
           if(spielt(run)&&rewatch&&!document.hidden)rewatch();
@@ -76974,7 +76977,7 @@ const P696Tracker = (() => {
       if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
-      if(rewatch&&weg>3000){
+      if(rewatch&&(weg>3000||fixTimeout===null)){
         const luecke=blindDazu(run,seit/1000);
         zurueckAm=takt=Date.now()/1000;rewatch();
         if(luecke&&active)signal=run.data.punkte.length?'GPS-Lücke. Dein Standort wird neu gesucht.':'GPS wird gesucht …';
@@ -83059,9 +83062,15 @@ const P696 = (() => {
   function otherRecording(row,rows){
     return rows.some(x=>(x.quelle!==row.quelle||x.extern!==row.extern)&&sameWorkout(row,x));
   }
-  function knownWorkout(row,history){
-    return (history||[]).some(x=>['healthkit','healthconnect'].includes(x.quelle)&&
-      ['verified','pending'].includes(x.status)&&x.zeit>0&&sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
+  function workoutHold(row,history){
+    const same=(history||[]).filter(x=>['gps','healthkit','healthconnect'].includes(x.quelle)&&
+      ['verified','pending','review'].includes(x.status)&&x.zeit>0&&
+      (x.quelle!=='gps'||(!row.indoor&&!x.indoor))&&
+      sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
+    if(same.some(x=>x.status!=='verified'))return {text:'Lauf bereits in Prüfung'};
+    if(same.some(x=>x.quelle!=='gps'))return {text:'Lauf bereits erfasst'};
+    if(same.length>1)return {review:true,text:'Mehrere GPS-Aufnahmen · bitte mit der Spielleitung klären.'};
+    return same.length?{text:'Handy-GPS bereits erfasst'}:null;
   }
   function pendingWatch(row,local){
     if(!row.indoor&&local.freeUnreadable)return 'Free Run nicht lesbar. Outdoor-Import zum Schutz vor Doppelwertung angehalten.';
@@ -83097,7 +83106,6 @@ const P696 = (() => {
       for(const row of data.runs||[]){
         const id=row.quelle+'/'+row.extern;
         if(!row.extern||seen.has(id))continue;
-        if(knownWorkout(row,snapshot.meine)||(d?.id===c&&knownWorkout(row,d.meine)))continue;
         if(!local){
           local=await watchContext(uid,c);
           if(!permitted())return count;
@@ -83105,7 +83113,12 @@ const P696 = (() => {
         }
         if((!row.indoor&&local.freeUnreadable)||freeOverlap(row,local)||pendingGps(row,local))continue;
         if(pendingWatch(row,local))continue;
-        if(laufAbgleich(row,snapshot.meine)||(d?.id===c&&laufAbgleich(row,d.meine))){seen.add(id);continue;}
+        const history=d?.id===c?d.meine:snapshot.meine;
+        const match=laufAbgleich(row,history)||laufAbgleich(row,snapshot.meine);
+        const hold=workoutHold(row,history)||workoutHold(row,snapshot.meine);
+        if(hold?.review||match?.gleich===false){review=true;continue;}
+        if(match){seen.add(id);continue;}
+        if(hold)continue;
         if(otherRecording(row,data.runs)){review=true;continue;}
         await T.enqueue(c,row,uid);
         local=null;count++;seen.add(id);
@@ -83139,10 +83152,11 @@ const P696 = (() => {
     const local=await queuedRuns();
     if(!current())return;
     const matches=runs.map(r=>laufAbgleich(r,d.meine));
-    const waiting=runs.map(r=>pendingWatch(r,local)||(knownWorkout(r,d.meine)?'Lauf bereits erfasst':''));
+    const holds=runs.map(r=>workoutHold(r,d.meine));
+    const waiting=runs.map((r,i)=>pendingWatch(r,local)||holds[i]?.text);
     const entries=runs.map((r,i)=>{
       const m=matches[i],label=date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
-      if(!m&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
+      if((!m||holds[i]?.review)&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
       if(!m){
         const source=r.quelle==='healthkit'?'Apple Health':r.quelle==='healthconnect'?'Health Connect':'Tracker';
         return check('training'+i,source+' · '+label+(otherRecording(r,runs)?' · Nur eine Aufnahme auswählen':''),false);
@@ -83160,7 +83174,7 @@ const P696 = (() => {
       const latestOption=autoOption(uid,challenge);
       if(!!latestOption!==enabled||latestOption?.since!==enabledSince)
         throw new Error('Der automatische Import wurde geändert. Öffne den Vergleich erneut.');
-      if(chosen.some(r=>pendingWatch(r,latest)||knownWorkout(r,d.meine)||laufAbgleich(r,d.meine)))throw new Error('Ein Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
+      if(chosen.some(r=>pendingWatch(r,latest)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine)))throw new Error('Ein Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
 
       if(!chosen.length&&!selected.automatisch&&!enabled&&matches.length&&matches.every((m,i)=>m||waiting[i])){msg('Keine weiteren Läufe importiert.');return;}
       if(!chosen.length&&!selected.automatisch&&!enabled)throw new Error('Wähle ein Training oder den automatischen Import aus.');
@@ -83172,7 +83186,7 @@ const P696 = (() => {
         if(index){
           const updated=await queuedRuns();
           if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
-          if(pendingWatch(r,updated)||knownWorkout(r,d.meine)||laufAbgleich(r,d.meine))throw new Error('Ein weiterer Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
+          if(pendingWatch(r,updated)||workoutHold(r,d.meine)||laufAbgleich(r,d.meine))throw new Error('Ein weiterer Lauf ist inzwischen erfasst. Öffne den Vergleich erneut.');
         }
         localId=await T.enqueue(challenge,r,uid);
       }
@@ -83185,7 +83199,7 @@ const P696 = (() => {
           for(const row of runs){
             if(row.extern&&chosen.some(x=>x===row||sameWorkout(x,row)))seen.add(row.quelle+'/'+row.extern);
           }
-          const review=runs.some((row,i)=>!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs));
+          const review=runs.some((row,i)=>matches[i]?.gleich===false||holds[i]?.review||(!matches[i]&&!waiting[i]&&!seen.has(row.quelle+'/'+row.extern)&&otherRecording(row,runs)));
           localStorage.setItem(healthKey(uid,challenge),JSON.stringify({...config,seen:[...seen],review}));
         }
       }

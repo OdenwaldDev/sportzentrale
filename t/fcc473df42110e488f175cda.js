@@ -544,6 +544,8 @@ const P696Tracker = (() => {
       function watchSignal(age=0){
         clearTimeout(fixTimeout);fixTimeout=setTimeout(()=>{
           if(gen!==generation||!active)return;
+          // Nur der Browser braucht nach einem verdeckt abgelaufenen Timer einen neuen Watch.
+          if(rewatch&&document.hidden){clearTimeout(fixTimeout);fixTimeout=null;}
           signal='Noch kein aktuelles GPS-Signal. Prüfe den Standortempfang im Freien.';notify();
           // Bleibt die Messung im Browser nach dem Entsperren stumm, neu anfordern
           if(spielt(run)&&rewatch&&!document.hidden)rewatch();
@@ -776,7 +778,7 @@ const P696Tracker = (() => {
       if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
-      if(rewatch&&weg>3000){
+      if(rewatch&&(weg>3000||fixTimeout===null)){
         const luecke=blindDazu(run,seit/1000);
         zurueckAm=takt=Date.now()/1000;rewatch();
         if(luecke&&active)signal=run.data.punkte.length?'GPS-Lücke. Dein Standort wird neu gesucht.':'GPS wird gesucht …';
