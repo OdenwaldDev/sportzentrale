@@ -1146,14 +1146,17 @@ const P696 = (() => {
     else h+=spBereit();
     return h+warteschlange();
   }
+  function laufMenue(content,extra='',opened=false){
+    return '<details class="rc-run-menu '+extra+'"'+(opened?' open':'')+'><summary aria-label="Laufoptionen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><section>'+content+'</section></details>';
+  }
   function spBereit(){
     const gps=messApp()||typeof navigator.geolocation?.watchPosition==='function',uhr=autoOption(me(),d.id);
+    const options='<div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div>';
     return '<div id="p696hier" class="p696-map-frame p696sp-laufkarte wartet" data-hier></div>'+
       '<section class="p696-setup p696sp-bereit" aria-label="Lauf starten"><div id="p696vorher" class="p696sp-vorher" aria-label="Was dieser Lauf bringt">'+spVorher()+'</div>'+
-        (gps?action('start','Loslaufen',true):'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>')+
+        (gps?'<div class="rc-run-launch">'+action('start','Loslaufen',true)+laufMenue(options)+'</div>':'<p>Zum Aufzeichnen brauchst du ein Handy mit GPS.</p>'+options)+
         '<p data-gps-access hidden role="status">Für die Laufstrecke in den Einstellungen unter Standort „Genau“ und „Beim Verwenden der App“ wählen.</p><p id="p696fix" role="status">'+esc(fixMessage)+'</p>'+
-      '</section><div data-karte-fehlt hidden></div>'+(gps?'<div data-laufpuls></div>':'')+
-      '<div class="p696sp-mehr"><p class="p696sp-lbl">Mehr</p><div class="p696sp-zeilen">'+zeilenKnopf(uhr?(uhr.review?'health':'uhrblatt'):T.bridge('Project696Health')?'uhrverbinden':'uhrhilfe','Uhrenabgleich',uhr?(uhr.review?'Aufnahmen vergleichen':'Aktiv · Läufe vergleichen'):T.bridge('Project696Health')?'Health verbinden':'Uhr einrichten')+zeilenKnopf('bandblatt','Laufband','Mit Bluetooth oder mit einem Foto vom Display')+'</div></div>';
+      '</section><div data-karte-fehlt hidden></div>'+(gps?'<div data-laufpuls></div>':'');
   }
   // Vor dem Start: Warnkasten zur Testphase mit Haken (Lukas, 23.12.2026: muss unübersehbar sein), zwei Schalter, ein Hauptknopf
   function startBlatt(){
