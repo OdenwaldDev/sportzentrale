@@ -1873,7 +1873,7 @@
           const team=card.posted?null:feedAccess;
           const current=()=>valid()&&finishCard===card&&phase==='ready';
           const canPost=()=>current()&&navigator.onLine&&team===feedAccess;
-          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:Math.round(item.m),zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
+          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:item.m,zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
             onPost:team?async (url,showData)=>{
               if(!canPost())throw Error('Mannschaft nicht verfügbar');
               const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team);

@@ -133,13 +133,16 @@ const P696Engine = (() => {
   }
   // Zeit am exakten Distanzpunkt linear interpolieren. Beide Fensterkanten prüfen.
   function freeBest(points){
+    // Nur vollständige, plausible GPS-Spuren dürfen Rekordzeiten liefern.
+    if(!Array.isArray(points)||points.some(p=>!Array.isArray(p)||!point(p[1],p[2],p[3],p[0],p[4])||p[3]>30))return {};
     const path=[[0,0]],best={};let meters=0;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dt=b[0]-a[0],step=distance(a,b);
-      if(!Number.isFinite(step)||Math.max(a[3],b[3])>30||a[4]!==b[4]||!(dt>=.2&&dt<=30)||step>7*dt)return {};
+      if(!Number.isFinite(step)||a[4]!==b[4]||!(dt>=.2&&dt<=30)||step>7*dt)return {};
       if(step>=.55*dt)meters+=step;
       path.push([meters,b[0]-points[0][0]]);
     }
+    if(meters<5000)return {};
     for(const target of [1000,5000,10000]){
       if(meters<target)continue;
       let min=Infinity;

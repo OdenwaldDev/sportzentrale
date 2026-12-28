@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.884', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.885', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.885',v:'0.99.885',datum:'2026-12-28',titel:'Bestzeiten im Free Run',kurz:'Für Rekorde zählt die gemessene Strecke.',punkte:[{t:'Ab fünf vollständigen Kilometern zählen deine Zeiten für 1 und 5 km. Ab zehn Kilometern kommt die 10-km-Zeit dazu.'}]},
   {id:'0.99.884',v:'0.99.884',datum:'2026-12-28',titel:'Deine Laufchallenge',kurz:'Die Packs stehen jetzt hochkant neben dem Öffnen-Knopf.',punkte:[{t:'Darunter findest du direkt deinen Platz und kannst eine Einheit eintragen.'}]},
   {id:'0.99.883',v:'0.99.883',datum:'2026-12-28',titel:'Deine Laufkarte',kurz:'Die Laufoptionen bleiben beim ersten GPS-Signal offen.',punkte:[{t:'Im Querformat steht die Aufnahmeanzeige jetzt oben. Escape schließt zuerst die Laufoptionen.'}]},
   {id:'0.99.882',v:'0.99.882',datum:'2026-12-28',titel:'Run Club',kurz:'Das Menü bleibt bei GPS-Updates offen.',punkte:[{t:'Tippe neben das Menü oder drücke Escape, um es zu schließen.'}]},
@@ -77217,13 +77218,16 @@ const P696Engine = (() => {
   }
   // Zeit am exakten Distanzpunkt linear interpolieren. Beide Fensterkanten prüfen.
   function freeBest(points){
+    // Nur vollständige, plausible GPS-Spuren dürfen Rekordzeiten liefern.
+    if(!Array.isArray(points)||points.some(p=>!Array.isArray(p)||!point(p[1],p[2],p[3],p[0],p[4])||p[3]>30))return {};
     const path=[[0,0]],best={};let meters=0;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dt=b[0]-a[0],step=distance(a,b);
-      if(!Number.isFinite(step)||Math.max(a[3],b[3])>30||a[4]!==b[4]||!(dt>=.2&&dt<=30)||step>7*dt)return {};
+      if(!Number.isFinite(step)||a[4]!==b[4]||!(dt>=.2&&dt<=30)||step>7*dt)return {};
       if(step>=.55*dt)meters+=step;
       path.push([meters,b[0]-points[0][0]]);
     }
+    if(meters<5000)return {};
     for(const target of [1000,5000,10000]){
       if(meters<target)continue;
       let min=Infinity;
@@ -86210,7 +86214,7 @@ const P696 = (() => {
           const team=card.posted?null:feedAccess;
           const current=()=>valid()&&finishCard===card&&phase==='ready';
           const canPost=()=>current()&&navigator.onLine&&team===feedAccess;
-          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:Math.round(item.m),zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
+          await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:item.m,zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
             onPost:team?async (url,showData)=>{
               if(!canPost())throw Error('Mannschaft nicht verfügbar');
               const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team);

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.885',v:'0.99.885',datum:'2026-12-28',titel:'Bestzeiten im Free Run',kurz:'Für Rekorde zählt die gemessene Strecke.',punkte:[{t:'Ab fünf vollständigen Kilometern zählen deine Zeiten für 1 und 5 km. Ab zehn Kilometern kommt die 10-km-Zeit dazu.'}]},
   {id:'0.99.884',v:'0.99.884',datum:'2026-12-28',titel:'Deine Laufchallenge',kurz:'Die Packs stehen jetzt hochkant neben dem Öffnen-Knopf.',punkte:[{t:'Darunter findest du direkt deinen Platz und kannst eine Einheit eintragen.'}]},
   {id:'0.99.883',v:'0.99.883',datum:'2026-12-28',titel:'Deine Laufkarte',kurz:'Die Laufoptionen bleiben beim ersten GPS-Signal offen.',punkte:[{t:'Im Querformat steht die Aufnahmeanzeige jetzt oben. Escape schließt zuerst die Laufoptionen.'}]},
   {id:'0.99.882',v:'0.99.882',datum:'2026-12-28',titel:'Run Club',kurz:'Das Menü bleibt bei GPS-Updates offen.',punkte:[{t:'Tippe neben das Menü oder drücke Escape, um es zu schließen.'}]},
