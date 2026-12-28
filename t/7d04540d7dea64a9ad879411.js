@@ -577,5 +577,6 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.893',v:'0.99.893',datum:'2026-12-28',titel:'Free Run',kurz:'GPS-Lücken im Blick',punkte:[{t:'Im Ziel und im Verlauf siehst du, wie GPS-Lücken zählen und wann die Messung für eine Bestzeit nicht ausreicht.'}]},
   {id:'0.99.892',v:'0.99.892',datum:'2026-12-28',titel:'696 Selfie',kurz:'Mehr Kontrolle beim Posten',punkte:[{t:'Wenn du während der Bildaufbereitung die Vorschau schließt oder die Verbindung verlierst, startet kein Upload. Nach einem Netzausfall kannst du erneut auf Posten tippen.'}]},
   {id:'0.99.891',v:'0.99.891',datum:'2026-12-28',titel:'696 Run Club',kurz:'Knappe Platzierungen',punkte:[{t:'Bei gleichem Gold zeigt die Tabelle die entscheidenden Laufmeter. Geteilte Plätze haben dieselbe Medaillenfarbe.'}]},

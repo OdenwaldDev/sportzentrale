@@ -1385,6 +1385,15 @@
       return home?.querySelector('.hz-help-open:enabled')||home?.querySelector('.hz-local-launch:enabled');
     };
     let history=[],fullHistory=false,timer,watch,started=0,ended=0,waiting=false,pulse,beatMs=0,beatArea=0,lastBeat=null,phase='';
+    function gapSummary(coverage,meters=coverage?.m,best=coverage?.best){
+      const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
+      const counted=count(coverage?.bruecken),excluded=count(coverage?.zuSchnell);
+      return [
+        counted?(counted===1?'1 GPS-Lücke':counted+' GPS-Lücken')+' als Luftlinie gezählt.':'',
+        excluded?(excluded===1?'1 GPS-Lücke':excluded+' GPS-Lücken')+' wegen zu hohem Tempo nicht gezählt.':'',
+        meters>=5000&&best&&Object.keys(best).length===0?'GPS-Daten reichen für eine Bestzeit nicht aus.':''
+      ].filter(Boolean).join(' ');
+    }
     function readFreeHistory(beforeStart=false){
       let raw;
       try{raw=localStorage.getItem(key)}catch{if(beforeStart)throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff vor dem Start.');throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff und speichere erneut.')}
@@ -1712,7 +1721,8 @@
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
-          (x.splits||[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
+          (!x.manual&&gapSummary(x)?'<p data-history-gaps>'+esc(gapSummary(x))+'</p>':'')+
+          (Array.isArray(x.splits)?x.splits:[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
@@ -1743,8 +1753,11 @@
       const next=done?'done':'running';
       if(phase!==next){
         clearFreeMap();phase=next;if(done)stopPulse();
+        const coverage=done&&!junior?T.bilanz():null;
+        const gaps=gapSummary(coverage,m,coverage&&m>=5000?E.freeBest(r.data.punkte):null);
         area.innerHTML=(junior?'':'<div data-free-map hidden></div>')+'<div data-metrics></div>'+(done?
           (junior?'<label>Strecke in km <input inputmode="decimal" placeholder="z. B. 3,5" name="km"></label>':'')+
+          (gaps?'<p class="p696sp-leise klein" data-free-gaps role="status">'+esc(gaps)+'</p>':'')+
           '<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
         if(!done){
@@ -1982,7 +1995,10 @@
             item.best=m>=5000?E.freeBest(r.data.punkte):{};
             for(const k of Object.keys(item.best))if(!eligible696(item,Number(k)))delete item.best[k];
             item.pb=records696(item,currentHistory,personal);
-            item.splits=(T.bilanz()?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
+            const coverage=T.bilanz();
+            if(coverage?.bruecken)item.bruecken=coverage.bruecken;
+            if(coverage?.zuSchnell)item.zuSchnell=coverage.zuSchnell;
+            item.splits=(coverage?.splits||[]).map((sec,i,a)=>sec-(a[i-1]||0));
           }
           const next=[item,...currentHistory.filter(x=>x.id!==item.id)].slice(0,100);
           try{localStorage.setItem(key,JSON.stringify(next))}
