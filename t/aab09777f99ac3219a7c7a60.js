@@ -25,7 +25,7 @@
       '<div class="p696sp-unterwegs" data-unterwegs></div>'+
       (Array.isArray(s.tabelle?.zeilen)&&s.tabelle.zeilen.length?clubSpitze(s.tabelle.zeilen):'')+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
-      '<div class="rc-packrail">'+
+      jahrPlatz(d,s)+'<div class="rc-packrail">'+
       (geschenk&&!sp.pause?istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
       (tages.length&&!sp.pause&&!sp.vorbei?packKarte(tages[0],tages.length>1?tages.length+' Tagespacks warten':'Dein Tagespack',tagespackSatz(sp),'data-tagespack'):'')+
       (startpack&&!sp.pause?packKarte(startpack,'Dein Startpack','Gold und vier zufällige Mitspieler für dein erstes Squad.','data-startpack'):'')+
@@ -94,12 +94,13 @@
     const q=s.squad,sp=s.spiel;
     if(!q||(!sp?.teilnahme&&!spielerBlick(d,s))||sp.vor_start)return '';
     const karten=q.squad||[],bank=q.bank||[],plaetze=q.plaetze||4,wo=q.woche||{},frei=Math.max(0,plaetze-karten.length);
-    const start=q.startpack&&!q.startpack.geoeffnet,startPk=start&&(sp.packs_offen||[]).find(x=>x.quelle==='start');
+    const start=q.startpack&&!q.startpack.geoeffnet,startPk=start&&(sp.packs_offen||[]).find(x=>x.quelle==='start'&&x.id&&!x.geoeffnet&&(!q.startpack.id||q.startpack.id===x.id));
     const leer=Array.from({length:frei},(_,i)=>'<div class="p696sp-sk leer"><span>'+(i<(q.leer_austritt||0)?'Platz frei. Ein Spieler aus deinem Squad ist ausgetreten.':'Freier Platz')+'</span>'+
       (bank.length&&q.offen?'<button type="button" class="p696-btn" data-spiel="aufstellen-frei">Karte aufstellen</button>':'')+'</div>').join('');
     return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Dein Squad',ichKnopf,q.wechsel_frei>0?(q.wechsel_frei===1?'1 Wechsel heute frei':q.wechsel_frei+' Wechsel heute frei'):'Heute kein Wechsel mehr')+
-      (start?'<div class="p696sp-k"><b>Dein Startpack wartet.</b><span class="p696sp-leise">Darin sind Gold und vier Mitspieler für dein Squad.</span></div>'+
-        (startPk?'<button type="button" class="p696sp-gross-knopf" data-spiel="oeffnen" data-pack="'+esc(startPk.id)+'">Startpack öffnen</button>':''):
+      (start?(startPk?'<div class="rc-packrail"><div class="p696sp-k p696sp-zeile p696sp-packkarte" data-startpack>'+minipack(startPk.stufe||'bronze',false,lookArt(startPk))+'<div><b>Dein Startpack wartet.</b><span class="p696sp-leise">Gold und vier Mitspieler</span></div>'+
+        '<button type="button" class="p696sp-knopf" data-spiel="oeffnen" data-pack="'+esc(startPk.id)+'" aria-label="Startpack öffnen">Öffnen</button></div></div>':
+        '<div class="p696sp-k"><b>Startpack</b><button type="button" class="p696sp-gross-knopf" data-spiel="startpack-pruefen">Pack erneut prüfen</button></div>'):
       '<div class="p696sp-squadgold2">'+MUENZE+'<b class="p696sp-heim">+'+goldTxt(wo.gebucht)+'</b><span>'+(karten.length===4?'diese Woche von deinen vier Karten':'Diese Woche · '+karten.length+(karten.length===1?' Karte':' Karten'))+'<br>Sonntag: Bronze-Pack je Wochenziel.'+
         (wo.wartet>0&&!wo.frei?'<br><b>+'+goldTxt(wo.wartet)+' warten</b> auf deine erste Einheit der Woche.':'')+'</span></div>')+
       '<div class="p696sp-skgitter">'+karten.map(k=>karteHtml(k)).join('')+(start?'':leer)+'</div>'+
@@ -864,6 +865,93 @@
     }).join('')+'</ul>'+(liste.length>1?'<div class="rc-nav"><button type="button" aria-label="Vorige Karte" disabled>‹</button><span aria-live="polite">1 / '+liste.length+'</span><button type="button" aria-label="Nächste Karte">›</button></div>':'')+'</div>';
   }
   // 07 Karten: Die Freigabe und der aktive Zustand kommen vom Server.
+  // Das Silvesteralbum hat weder einen Goldwert noch einen Platz im Spieldeck.
+  const jahrKarten=[['rakete','Raketenstart','Ich wollte nur locker anlaufen.'],['blei','Bleifüße','Wer hat die Schuhe betoniert?'],['kater','Katerlauf','Den Kater trag ich heim.']];
+  function sammelBuch(dlg,s,neu=false){
+    const motive=s.jahr==='gesammelt'?jahrKarten.map(([id,titel,satz],i)=>
+      '<article class="ny-card" data-motiv="'+id+'"><div class="ny-print" style="--bild:'+i*50+'%"></div><small>696 RUN CLUB · 0'+(i+1)+' / 03</small><b>'+titel+'</b><span>'+satz+'</span></article>'):[];
+    const gold=(s.jahrGold||[]).map((n,i)=>'<article class="ny-card ny-gold"><small>SILVESTER · GOLDTICKET 0'+(i+1)+'</small><div class="ny-coin">'+MUENZE+'</div><b>+'+n+' Gold</b><span>Gutgeschrieben</span></article>');
+    const besitz=[...(s.squad?.squad||[]),...(s.squad?.bank||[])];
+    const team=besitz.map(k=>'<article class="ny-player">'+karteHtml(k,{nurAnsicht:true,ohneStatus:true})+'</article>');
+    const seiten=neu?[motive[0],gold[0],motive[1],gold[1],motive[2]].filter(Boolean):[...motive,...team];
+    if(!seiten.length)return;
+    const sub=blatt(dlg,neu?'Silvester-Pack':'Sammelalbum','<div class="ny-deck" tabindex="0" aria-label="Durchblättern">'+seiten.join('')+'</div><div class="ny-nav"><button type="button" aria-label="Vorige Seite">‹</button><output></output><button type="button" aria-label="Nächste Seite">›</button></div>');
+    sub.classList.add('ny-album');sub.ohneNeuladen=true;
+    if(neu)sub.danach=()=>{if(dlg.open&&frischOrt?.dlg===dlg)frischNeu().catch(()=>{})};
+    if(neu)sub.classList.add('ny-neu');
+    const deck=sub.querySelector('.ny-deck'),[links,rechts]=sub.querySelectorAll('.ny-nav button'),zahl=sub.querySelector('output');
+    let index=-1;
+    const zeichnen=()=>{
+      const i=Math.round(deck.scrollLeft/Math.max(1,deck.scrollWidth-deck.clientWidth)*(seiten.length-1));
+      if(index===i)return;
+      index=i;links.disabled=i===0;rechts.disabled=i===seiten.length-1;
+      zahl.textContent=(i+1)+' / '+seiten.length;
+      [...deck.children].forEach((el,j)=>el.classList.toggle('ny-aktiv',i===j));
+    };
+    const vor=delta=>deck.children[index+delta]?.scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    links.onclick=()=>vor(-1);rechts.onclick=()=>vor(1);deck.onscroll=zeichnen;
+    deck.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();vor(e.key==='ArrowRight'?1:-1)}};
+    sub.querySelector('[data-zu]').textContent=neu?'Gesammelt':'Zurück';
+    zeichnen();deck.focus({preventScroll:true});
+  }
+  function jahrPlatz(d,s,album=false){
+    if(d.id!=='00000000-0696-4000-8000-000000000002'||!s.spiel?.teilnahme||s.vorschau||!s.spiel.heute)return '';
+    if(s.spiel.heute<'2026-12-31')return album?'':'<div class="ny-pack"><div><small>31.12. · 696 RUN CLUB</small><b>Hol dir das exklusive Silvester-Pack</b><span>6,9 km in einem Challenge-Lauf am 31.12.</span></div></div>';
+    return '<div data-jahr="'+(album?'album':'club')+'" data-jahrtag="'+(s.spiel.heute==='2026-12-31'?'silvester':'danach')+'" hidden></div>';
+  }
+  function jahrBinden(dlg,d,s){
+    const slot=dlg.querySelector('[data-jahr]'),uid=P696Tracker.owner();
+    if(!slot||!uid)return;
+    const valid=()=>dlg.open&&slot.isConnected&&uid===P696Tracker.owner()&&states.get(d)===s;
+    const album=slot.dataset.jahr==='album';
+    const lesen=async oeffnen=>{
+      let timer;
+      try{return await Promise.race([P696Tracker.rpc('p696_silvester',{c:d.id,oeffnen}),new Promise((_,no)=>{timer=setTimeout(()=>no(Error()),9000)})]);}
+      finally{clearTimeout(timer)}
+    };
+    function zeigen(neu){
+      sammelBuch(dlg,s,neu);
+    }
+    function render(){
+      if(!valid())return;
+      const gewonnen=s.jahr==='gesammelt',offen=s.jahr==='offen';
+      slot.hidden=gewonnen?(!album||!!dlg.querySelector('[data-sammelbuch]')):!offen&&s.spiel.heute!=='2026-12-31';
+      if(slot.hidden)return;
+      slot.innerHTML='<div class="ny-pack"><div><small>696 · SILVESTER 2026</small><b>'+(gewonnen?'Sammelalbum':offen?'Silvester-Pack':'Hol dir das exklusive Silvester-Pack')+'</b><span>'+(gewonnen?'Silvester · 3 von 3':offen?'Dein Lauf wurde bestätigt.':'31.12. · 6,9 km in einem Challenge-Lauf')+'</span></div></div>';
+      if(!offen&&!gewonnen)return;
+      const btn=document.createElement('button');btn.type='button';btn.className='p696sp-knopf';btn.textContent=gewonnen?'Karten ansehen':'Silvester-Pack öffnen';
+      slot.firstChild.append(btn);
+      btn.onclick=async()=>{
+        if(!valid()||btn.disabled)return;
+        if(gewonnen)return zeigen(false);
+        btn.disabled=true;btn.textContent='Öffnet …';
+        try{
+          const r=await lesen(true);if(!valid())return;
+          if(r?.status!=='gesammelt')throw Error();
+          s.jahrGold=Array.isArray(r.gold)?r.gold.filter(Number.isSafeInteger).slice(0,2):[];s.jahr='gesammelt';render();zeigen(true);
+        }catch{if(valid()){
+          btn.disabled=false;btn.textContent='Erneut versuchen';
+          const hinweis=slot.querySelector('.ny-pack span');
+          hinweis.setAttribute('role','status');hinweis.textContent='Öffnen noch nicht bestätigt.';
+        }}
+      };
+    }
+    if(s.jahr&&!slot.firstChild)render();
+    if(s.jahr==='gesammelt'||(s.jahrZeit&&Date.now()-s.jahrZeit<30000))return;
+    if(!s.jahrLaden)s.jahrLaden=lesen(false).finally(()=>{s.jahrLaden=null});
+    s.jahrLaden.then(r=>{
+      if(!valid()||s.jahr==='gesammelt')return;
+      if(!['offen','gesammelt','gesperrt'].includes(r?.status))throw Error();
+      s.jahrZeit=Date.now();
+      if(s.jahr===r.status)return;
+      s.jahr=r.status;render();
+    }).catch(()=>{
+      if(!valid()||s.jahr||slot.firstChild||(!album&&s.spiel.heute!=='2026-12-31'))return;
+      slot.hidden=false;
+      slot.innerHTML='<button type="button" class="p696sp-knopf">Silvester-Pack erneut laden</button>';
+      slot.firstChild.onclick=()=>{slot.replaceChildren();slot.hidden=true;jahrBinden(dlg,d,s)};
+    });
+  }
   function kartenHtml(d,s){
     const sp=s.spiel||{},hand=Array.isArray(sp.hand)?sp.hand:[];
     const art=k=>ANGRIFF.has(k)?'angriff':k==='schienbeinschoner'?'schutz':'karte';
@@ -880,7 +968,7 @@
     const naechster=Object.keys(schritte).map(Number).sort((a,b)=>a-b).find(x=>x>n),letzter=Object.keys(schritte).map(Number).sort((a,b)=>b-a)[0];
     const mauern=(liste,best)=>(liste||[]).map(m=>'<li class="'+(m.geknackt?'ok':'')+'" aria-label="'+mauerTxt(m.zeit)+(m.geknackt?' geknackt':best?', noch '+dauer(best-m.zeit+1):', offen')+'"><b aria-hidden="true">'+mauerTxt(m.zeit)+'</b><span aria-hidden="true">'+(m.geknackt?'✓':best?'NOCH '+dauer(best-m.zeit+1):'OFFEN')+'</span></li>').join('');
     const mauerBlock=(titel,liste,best,strecke)=>!(liste||[]).length?'':'<div class="p696sp-mauerblock" data-mauern="'+strecke+'"><div class="p696sp-zeile zwischen p696sp-zeitenkopf"><b class="p696sp-heim mittel">'+titel.replace(/(10|5) km$/, '<span class="rc-unit">$1 km</span>')+'</b><span class="p696sp-leise klein">'+(best?'Bestzeit '+dauer(best):'noch keine Zeit')+'</span></div><ul class="p696sp-mauern2">'+mauern(liste,best)+'</ul></div>';
-    return '<div class="p696sp p696sp-seite" data-spiel-karten>'+kopf('','Deine Karten',ichKnopf,hand.length===1?'1 Karte gesammelt':hand.length+' Karten gesammelt')+(EX?EX.startZeilen(sp):'')+fach+handTxt+
+    return '<div class="p696sp p696sp-seite" data-spiel-karten>'+kopf('','Deine Karten',ichKnopf,hand.length===1?'1 Karte gesammelt':hand.length+' Karten gesammelt')+((s.squad?.squad?.length||s.squad?.bank?.length)?'<button class="p696sp-knopf" data-sammelbuch type="button">Sammelalbum</button>':'')+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+fach+handTxt+
       '<div class="p696sp-stempelkarte"><div class="p696sp-zeile zwischen p696sp-sammelkopf"><b class="p696sp-heim mittel">Stempelkarte</b><span class="p696sp-leise klein">'+esc(n)+' von 16 Einheiten</span></div><div class="p696sp-stempel2" role="group" aria-label="16 Trainingsstempel">'+stempel+'</div>'+
         '<p class="p696sp-goldtext">'+(naechster?'Noch '+(naechster-n)+(naechster-n===1?' Einheit':' Einheiten')+' bis zum '+esc(STUFE[schritte[naechster]])+'-Pack.'+(letzter&&letzter!==naechster?' Am Ende wartet ein '+esc(STUFE[schritte[letzter]])+'-Pack.':''):'Stempelkarte voll.')+'</p></div>'+
       (sp.mauern?.liste?.length||sp.mauern?.zehn?.length?'<div class="p696sp-k rc-milestones">'+mauerBlock('Schallmauern 5 km',sp.mauern?.liste,sp.mauern?.best,5)+mauerBlock('Schallmauern 10 km',sp.mauern?.zehn,sp.mauern?.best_zehn,10)+
@@ -1187,6 +1275,7 @@
         else if(art==='verstanden'){localStorage.setItem(gesehenKey(d,b.dataset.id),'1');b.closest('[data-spiel-gestrichen]')?.remove();if(gestrichenHtml(d,s))zeichnen?.();}
         else if(art==='zu-duell'){(wahl[d.id]||(wahl[d.id]={})).tab='duell';s.tabTab='duell';dlg.querySelector('[data-go="tab/tabelle"]')?.click();}
         else if(art==='teamfeed')teamfeed(dlg,d,msg);
+        else if(art==='startpack-pruefen'){b.disabled=true;try{await refresh();}finally{b.disabled=false;}}
         else if(art==='oeffnen'){const pk=(s.spiel?.packs_offen||[]).find(x=>x.id===b.dataset.pack);if(pk)packOeffnen(dlg,d,pk,refresh,msg);}
         else if(art==='ablauf'){  // Hinweis oben: das erste ablaufende Pack, danach steht der Rest wieder da. Packs vom Sonntag gehen zusammen auf.
           const l=heuteAb(s.spiel),pk=l.find(x=>x.quelle!=='sonntag');
@@ -1265,4 +1354,13 @@
     dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
     dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
+    const buch=dlg.querySelector('[data-sammelbuch]');
+    if(buch)buch.onclick=async()=>{
+      if(s.jahrLaden){
+        buch.disabled=true;
+        try{await s.jahrLaden}catch{}finally{buch.disabled=false}
+      }
+      if(buch.isConnected&&dlg.open&&states.get(d)===s)sammelBuch(dlg,s);
+    };
+    jahrBinden(dlg,d,s);
     frischHalten(dlg,d,refresh,msg,zeichnen);

@@ -1657,7 +1657,9 @@ function fwZeitart(h,sport,valid,solo=false,aktiv=true,wieder=false){
    if(split&&phaseEnergy.length===2){
     const sum=document.createElement('small');
     sum.className='fw-messtag';sum.dataset.phaseEnergy='';
-    sum.textContent='Aktivenergie beider Phasen · ca. '+Math.round(phaseEnergy[0]+phaseEnergy[1])+' kcal';
+    const energy=document.createElement('b');
+    energy.textContent='ca. '+Math.round(phaseEnergy[0]+phaseEnergy[1])+' kcal';
+    sum.append('Aktivenergie gesamt',energy);
     report.append(sum);
    }
    report.append(period);

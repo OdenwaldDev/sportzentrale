@@ -715,8 +715,12 @@ function hzSleepPhases(stages,date,hours){
   if(p.kind!=='awake')sleep+=duration;
   else if(merged[i-1]?.stop===p.start&&merged[i+1]?.start===p.stop)wakes++;
  }
- if(!sleep||sleep-hours*3600000>=60000)return null;
- return {merged,totals,wakes,sleep,reported:hours*3600000};
+ // Schlaf und gemeldete Wachzeit müssen zusammen ins tatsächliche
+ // Messfenster passen, auch in den 23- und 25-Stunden-Nächten.
+ const reported=hours*3600000,windowMs=end-(+noon);
+ if(!sleep||!Number.isFinite(windowMs)||reported>windowMs||
+    sleep-reported>=60000||reported+(totals.awake||0)-windowMs>=60000)return null;
+ return {merged,totals,wakes,sleep,reported};
 }
 function hzNightControl(track,merged,first,last,time,duration){
  if(!merged.length||!(last>first))return;

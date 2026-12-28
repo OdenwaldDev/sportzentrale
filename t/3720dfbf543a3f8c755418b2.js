@@ -737,7 +737,9 @@ function prioHeute(){
   if(teamSicht){
     // Eigene fällige Aufgaben und Mitverantwortung vor fremden Fristen zeigen.
     // Die vollständige Planung behält Reihenfolge und Zuständigkeiten.
-    const jetzt=new Set([...ueber,...heute,...dran]);
+    // Eigene Termine der nächsten Woche dürfen nicht hinter alten Teamfristen verschwinden.
+    const bald=teamL.filter(a=>meine(a)&&a.faellig>h&&plTage(a.faellig)<=7);
+    const jetzt=new Set([...ueber,...heute,...dran,...bald]);
     const fokus=[...jetzt,...teamL.filter(a=>!jetzt.has(a))];
     top=fokus.slice(0,3);rest=fokus.length-top.length;
   }

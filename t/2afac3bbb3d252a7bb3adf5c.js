@@ -1900,15 +1900,15 @@ const P696 = (() => {
     const favorites=[...new Set(trophiesForSeason().map(b=>b.titel))];
     const tierRows=(locker.stufen||[]).map(t=>'<article class="p696-medal '+(t.stand>=t.ziel?'earned':'')+'">'+emblem(t.titel,metals[t.stufe])+'<small>'+esc(metals[t.stufe])+'</small><h4>'+esc(t.titel)+'</h4><p>'+(['ROAD WARRIOR','INDOOR ENGINE'].includes(t.titel)?km(t.stand)+' / '+km(t.ziel)+' km':fmt(t.stand)+' / '+fmt(t.ziel))+' · '+fmt(t.xp)+' XP</p><progress aria-label="'+esc(t.titel)+'" value="'+Math.min(t.stand,t.ziel)+'" max="'+t.ziel+'"></progress></article>').join('');
     const archive=trophies.map(b=>'<li>'+emblem(b.titel,trophyTier(b))+'<span><b>'+esc(b.titel)+'</b><br>'+esc(trophyTier(b))+' · '+esc(b.challenge)+' · '+date(b.am)+'</span></li>').join('');
-    return '<div class="rc-collection"><h2>Sammlung</h2><span>'+boxes.filter(b=>b.gueltig&&!b.offen).length+' ungeöffnet</span></div>'+
-      section('Meine Packs',boxes.length?'<div class="p696-items rc-deck" tabindex="0">'+[...boxes].sort((a,b)=>Number(b.gueltig&&!b.offen)-Number(a.gueltig&&!a.offen)).map(boxCard).join('')+'</div>':'<p>Nach deinen ersten 9,6 km kannst du hier deine Kilometerbox öffnen.</p>','p696boxes')+
+    return (boxes.length?'<div class="rc-collection"><h2>Sammlung</h2><span>'+boxes.filter(b=>b.gueltig&&!b.offen).length+' ungeöffnet</span></div>'+
+      section('Meine Packs','<div class="p696-items rc-deck" tabindex="0">'+[...boxes].sort((a,b)=>Number(b.gueltig&&!b.offen)-Number(a.gueltig&&!a.offen)).map(boxCard).join('')+'</div>','p696boxes'):'<div class="rc-collection"><h2>Sammlung</h2></div>')+
       (globalThis.svSportRewards?.('lauf',d)||'')+(typeof P696Club!=='undefined'?P696Club.patch?.(d)||'':'')+kilometerBox(next)+
 
       equipped+weeklyLocker()+(suggestions?section('Vorgeschlagene Laufpartner',suggestions):'')+(locker.missionen?.length?section('Missionen des Vereins',locker.missionen.map(missionCard).join('')):'')+
       (d.teilnahme&&d.darf&&!d.jugendschutz?'<button type="button" class="rc-social-link" data-go="tab/puls"><span>Teamtreff</span><strong>'+(d.team?.heute_aktiv?fmt(d.team.heute_aktiv)+' heute gelaufen':'Läufe im Team')+'</strong></button>':'')+
       (medals.length||tierRows||archive||favorites.length?section('Trophäen',(medals.length?'<div class="rc-medal-cover"><strong>'+won+' <small>/ '+medals.length+'</small></strong><span>Freigeschaltet</span></div><div class="p696-items">'+awards+'</div>':'')+(tierRows?'<details><summary>Medaillenserien</summary><div class="p696-items">'+tierRows+'</div></details>':'')+
         (archive?'<details><summary>Gewonnene Trophäen · '+trophies.length+'</summary><ul class="p696-archive">'+archive+'</ul></details>':'')+
-        (favorites.length?'<fieldset><legend>Showcase im Profil · bis zu drei Trophäen</legend>'+favorites.map((t,i)=>'<label class="p696-check"><input type="checkbox" name="fav'+i+'" value="'+esc(t)+'" '+(picks.includes(t)?'checked':'')+'>'+esc(t)+'</label>').join('')+action('favoriten','Showcase speichern')+'</fieldset>':''),'p696trophies'):'');
+        (favorites.length?'<details class="rc-trophy-picks"><summary>Im Profil zeigen</summary><fieldset><legend>Bis zu drei Trophäen</legend>'+favorites.map((t,i)=>'<label class="p696-check"><input type="checkbox" name="fav'+i+'" value="'+esc(t)+'" '+(picks.includes(t)?'checked':'')+'>'+esc(t)+'</label>').join('')+action('favoriten','Auswahl speichern')+'</fieldset></details>':''),'p696trophies'):'');
   }
   // Ausschließlich lokale Vorschau. Keine Übernahme von Mitgliedern oder Trainingsdaten.
   function winterProbe(host){
