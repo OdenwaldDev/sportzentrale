@@ -99,7 +99,7 @@ const P696Engine = (() => {
     }
     return new Promise((ok,no)=>{
       const req=task(tr.objectStore('session'));
-      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'));
+      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(Object.assign(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'),{code:'LOCAL_STORE_FAILED'}));
     });
   }
   function list(owner) { return access('readonly',s=>s.getAll()).then(a=>a.filter(x=>x.owner===owner)); }
@@ -306,10 +306,11 @@ const P696Tracker = (() => {
       throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
     return {latitude,longitude,accuracy};
   }
-  function save() {
+  function save(phase) {
     if(!run)return Promise.resolve();
     // IDB snapshots are serialized. A pause or stop cannot be overwritten by an older point.
     const copy=structuredClone(run);
+    if(phase)copy.phase=phase;
     writing=writing.catch(()=>{}).then(()=>E.put(copy));return writing;
   }
   async function lock(user) {
@@ -704,7 +705,13 @@ const P696Tracker = (() => {
     if(r.free)throw new Error('Freie Läufe bleiben außerhalb der Challenge.');
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     if(!spielt(r)||!r.data.ende)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
-    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();if(navigator.onLine&&typeof onStored==='function')onStored();return sync();
+    // Erst die gespeicherte Kopie in die Warteschlange aufnehmen. Bei einem
+    // Schreibfehler bleibt derselbe Entwurf in der Zielansicht erneut speicherbar.
+    await save('queued');
+    if(run!==r||r.owner!==owner())return;
+    r.phase='queued';run=null;unlock();
+    if(navigator.onLine&&typeof onStored==='function')onStored();
+    return sync();
   }
   async function discard(){
     const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;
@@ -1353,7 +1360,7 @@ const P696Club = (() => {
       attribution.push('<a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/#map=16/'+fix[0].toFixed(3)+'/'+fix[1].toFixed(3)+'" aria-label="Umgebung bei OpenStreetMap öffnen">OpenStreetMap ↗</a>');
     }
     const bg=color.base;
-    return '<figure class="run-map" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
+    return '<figure class="run-map" data-coverage="'+(onSheet?(outside?'partial':'full'):'none')+'" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
       ghosts+line(route,color.trackHalo,5.7)+(progress<1?line(route,color.ahead,2.4):'')+line(done,color.track,3.8)+marker(initial,4,color.trackHalo,color.track,2.5)+position+'<g font-family="system-ui,sans-serif">'+legend+'</g></svg><figcaption class="p696-map-credit">'+attribution.join('')+'</figcaption></figure>';
   }
   // The same controls work with regional tiles and the local SVG. No GPS permission is requested here.

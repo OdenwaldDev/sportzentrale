@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.887',v:'0.99.887',datum:'2026-12-28',titel:'Sicher ins Ziel',kurz:'Bei Speicherproblemen kannst du es direkt erneut versuchen.',punkte:[{t:'Die Speicheraktion bleibt bei GPS-Meldungen an Ort und Stelle. Deckt die Ortskarte deine Strecke ab, entfällt die Kartenanfrage.'}]},
   {id:'0.99.886',v:'0.99.886',datum:'2026-12-28',titel:'Mehr Platz für die Laufkarte',kurz:'Dein Standort bleibt besser sichtbar.',punkte:[{t:'Auf kleinen Displays lassen die Hinweise mehr Platz für deine GPS-Spur. In der Challenge stehen Distanz, Zeit und Tempo auf einer Linie.'}]},
   {id:'0.99.885',v:'0.99.885',datum:'2026-12-28',titel:'Bestzeiten im Free Run',kurz:'Für Rekorde zählt die gemessene Strecke.',punkte:[{t:'Ab fünf vollständigen Kilometern zählen deine Zeiten für 1 und 5 km. Ab zehn Kilometern kommt die 10-km-Zeit dazu.'}]},
   {id:'0.99.884',v:'0.99.884',datum:'2026-12-28',titel:'Deine Laufchallenge',kurz:'Die Packs stehen jetzt hochkant neben dem Öffnen-Knopf.',punkte:[{t:'Darunter findest du direkt deinen Platz und kannst eine Einheit eintragen.'}]},

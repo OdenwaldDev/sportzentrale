@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.886', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.887', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.887',v:'0.99.887',datum:'2026-12-28',titel:'Sicher ins Ziel',kurz:'Bei Speicherproblemen kannst du es direkt erneut versuchen.',punkte:[{t:'Die Speicheraktion bleibt bei GPS-Meldungen an Ort und Stelle. Deckt die Ortskarte deine Strecke ab, entfällt die Kartenanfrage.'}]},
   {id:'0.99.886',v:'0.99.886',datum:'2026-12-28',titel:'Mehr Platz für die Laufkarte',kurz:'Dein Standort bleibt besser sichtbar.',punkte:[{t:'Auf kleinen Displays lassen die Hinweise mehr Platz für deine GPS-Spur. In der Challenge stehen Distanz, Zeit und Tempo auf einer Linie.'}]},
   {id:'0.99.885',v:'0.99.885',datum:'2026-12-28',titel:'Bestzeiten im Free Run',kurz:'Für Rekorde zählt die gemessene Strecke.',punkte:[{t:'Ab fünf vollständigen Kilometern zählen deine Zeiten für 1 und 5 km. Ab zehn Kilometern kommt die 10-km-Zeit dazu.'}]},
   {id:'0.99.884',v:'0.99.884',datum:'2026-12-28',titel:'Deine Laufchallenge',kurz:'Die Packs stehen jetzt hochkant neben dem Öffnen-Knopf.',punkte:[{t:'Darunter findest du direkt deinen Platz und kannst eine Einheit eintragen.'}]},
@@ -77185,7 +77186,7 @@ const P696Engine = (() => {
     }
     return new Promise((ok,no)=>{
       const req=task(tr.objectStore('session'));
-      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'));
+      tr.oncomplete=()=>ok(req?.result); tr.onabort=tr.onerror=()=>no(Object.assign(new Error('Speichern fehlgeschlagen. Prüfe den freien Speicher und versuche es erneut.'),{code:'LOCAL_STORE_FAILED'}));
     });
   }
   function list(owner) { return access('readonly',s=>s.getAll()).then(a=>a.filter(x=>x.owner===owner)); }
@@ -77392,10 +77393,11 @@ const P696Tracker = (() => {
       throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
     return {latitude,longitude,accuracy};
   }
-  function save() {
+  function save(phase) {
     if(!run)return Promise.resolve();
     // IDB snapshots are serialized. A pause or stop cannot be overwritten by an older point.
     const copy=structuredClone(run);
+    if(phase)copy.phase=phase;
     writing=writing.catch(()=>{}).then(()=>E.put(copy));return writing;
   }
   async function lock(user) {
@@ -77790,7 +77792,13 @@ const P696Tracker = (() => {
     if(r.free)throw new Error('Freie Läufe bleiben außerhalb der Challenge.');
     if(r.data.punkte.length<2)throw new Error('Zum Speichern braucht dein Lauf mindestens zwei GPS-Messpunkte.');
     if(!spielt(r)||!r.data.ende)r.data.ende=new Date(Math.round(r.data.punkte.at(-1)[0]*1000)).toISOString();
-    r.phase='queued';await save();if(run!==r||r.owner!==owner())return;run=null;unlock();if(navigator.onLine&&typeof onStored==='function')onStored();return sync();
+    // Erst die gespeicherte Kopie in die Warteschlange aufnehmen. Bei einem
+    // Schreibfehler bleibt derselbe Entwurf in der Zielansicht erneut speicherbar.
+    await save('queued');
+    if(run!==r||r.owner!==owner())return;
+    r.phase='queued';run=null;unlock();
+    if(navigator.onLine&&typeof onStored==='function')onStored();
+    return sync();
   }
   async function discard(){
     const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;
@@ -78439,7 +78447,7 @@ const P696Club = (() => {
       attribution.push('<a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/#map=16/'+fix[0].toFixed(3)+'/'+fix[1].toFixed(3)+'" aria-label="Umgebung bei OpenStreetMap öffnen">OpenStreetMap ↗</a>');
     }
     const bg=color.base;
-    return '<figure class="run-map" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
+    return '<figure class="run-map" data-coverage="'+(onSheet?(outside?'partial':'full'):'none')+'" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
       ghosts+line(route,color.trackHalo,5.7)+(progress<1?line(route,color.ahead,2.4):'')+line(done,color.track,3.8)+marker(initial,4,color.trackHalo,color.track,2.5)+position+'<g font-family="system-ui,sans-serif">'+legend+'</g></svg><figcaption class="p696-map-credit">'+attribution.join('')+'</figcaption></figure>';
   }
   // The same controls work with regional tiles and the local SVG. No GPS permission is requested here.
@@ -83379,7 +83387,12 @@ const P696 = (() => {
       x.quelle===lastReceipt.source&&Math.abs(Date.parse(x.am)-Date.parse(lastReceipt.start))<1000);
   }
   function tracker(){
-    if(spielRunde())return spTracker();
+    if(spielRunde()){
+      // Nach dem Bestätigungsdialog ist der neue Stand bereits gezeichnet.
+      // Ein weiteres GPS-Ereignis darf den Knopf unter dem Finger nicht ersetzen.
+      lastLive=liveKey(T.state());
+      return spTracker();
+    }
     const {run,active,signal}=T.state();
     const same=!!run&&run.c===d.id;
     const ended=same&&!active&&Date.now()>=T.recordingLimit(run,d.ende);
@@ -83743,7 +83756,7 @@ const P696 = (() => {
   function karteFehlt(p){
     const da=karteAngefragt&&Math.abs(karteAngefragt[0]-p[0])<.1&&Math.abs(karteAngefragt[1]-p[1])<.15;
     return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
-      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Hier gibt es noch keine Straßenkarte.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Regionalkarte aktuell nicht verfügbar.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
@@ -83764,7 +83777,12 @@ const P696 = (() => {
       if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
       else host.innerHTML=spur?runMap([],{segments,live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
-      if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+      if(fehlt){
+        // Die lokale Ortskarte kann den ganzen Lauf auch ohne Regionalkacheln abdecken.
+        const covered=spur&&host.querySelector('.run-map[data-coverage="full"]');
+        if(covered)fehlt.hidden=true;
+        else if(fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+      }
     }else{
       host.__rcRetryAt=0;
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
@@ -85184,7 +85202,15 @@ const P696 = (() => {
           select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
       }
       await refresh();
-    }catch(error){if(pending)pending.target=null;if(runCurrent())msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
+    }catch(error){
+      if(pending)pending.target=null;
+      if(runCurrent()){
+        const retry=cmd==='fertig'&&btn.matches('.primary')&&T.state().run?.phase==='paused'&&
+          (error.code==='LOCAL_STORE_FAILED'||error.name==='QuotaExceededError');
+        if(retry)btn.textContent='Erneut speichern';
+        msg(retry?'Speichern fehlgeschlagen. Lauf offen lassen und Speicherplatz prüfen.':error.message||'Die Anfrage ist fehlgeschlagen.');
+      }
+    }
     finally{
       busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');pulseNavigation=null;
       if(pendingReceipt)scheduleReceipt();
@@ -85548,10 +85574,13 @@ const P696 = (() => {
     pendingReceipt={owner:x.owner,c:x.c,epoch:openGeneration,serverId:T.receiptFor(x.id,x.c)};
     scheduleReceipt();
   });
-  window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+
+  function liveKey(s){
+    return (s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+
       // live() aktualisiert bereits Spur, Standort und Status. Die Karte beim ersten Fix stehen lassen.
       (s.run?.spiel&&s.run.phase==='recording'&&s.active?'live':Math.min(s.run?.data.punkte.length||0,2));
+  }
+  window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
+    const key=liveKey(T.state());
     if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
   const ENTFERNT={'23P01':'Für diese Zeit ist schon ein Lauf gespeichert. Der zweite wurde nicht übernommen.',P0699:'Unter 100 m wird kein Lauf gespeichert.'};

@@ -842,7 +842,15 @@
           select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
       }
       await refresh();
-    }catch(error){if(pending)pending.target=null;if(runCurrent())msg(error.message||'Die Anfrage ist fehlgeschlagen.');}
+    }catch(error){
+      if(pending)pending.target=null;
+      if(runCurrent()){
+        const retry=cmd==='fertig'&&btn.matches('.primary')&&T.state().run?.phase==='paused'&&
+          (error.code==='LOCAL_STORE_FAILED'||error.name==='QuotaExceededError');
+        if(retry)btn.textContent='Erneut speichern';
+        msg(retry?'Speichern fehlgeschlagen. Lauf offen lassen und Speicherplatz prüfen.':error.message||'Die Anfrage ist fehlgeschlagen.');
+      }
+    }
     finally{
       busy=false;btn.disabled=false;btn.removeAttribute('aria-busy');pulseNavigation=null;
       if(pendingReceipt)scheduleReceipt();
@@ -1206,10 +1214,13 @@
     pendingReceipt={owner:x.owner,c:x.c,epoch:openGeneration,serverId:T.receiptFor(x.id,x.c)};
     scheduleReceipt();
   });
-  window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
-    const s=T.state(),key=(s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+
+  function liveKey(s){
+    return (s.run?.id||'')+'/'+s.active+'/'+(s.run?.spiel?s.startet+'/'+s.run.phase+'/':'')+
       // live() aktualisiert bereits Spur, Standort und Status. Die Karte beim ersten Fix stehen lassen.
       (s.run?.spiel&&s.run.phase==='recording'&&s.active?'live':Math.min(s.run?.data.punkte.length||0,2));
+  }
+  window.addEventListener('p696track',()=>{startKnopf();if(!dlg?.open||tab!=='lauf')return;
+    const key=liveKey(T.state());
     if(lastLive!==key&&!dlg.querySelector('.p696-sheet[open]')){lastLive=key;render();}live();});
   // 0.99.296: Lauf nach 15 Minuten Stillstand automatisch beendet.
   const ENTFERNT={'23P01':'Für diese Zeit ist schon ein Lauf gespeichert. Der zweite wurde nicht übernommen.',P0699:'Unter 100 m wird kein Lauf gespeichert.'};

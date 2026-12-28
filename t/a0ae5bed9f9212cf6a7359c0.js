@@ -1097,7 +1097,12 @@ const P696 = (() => {
       x.quelle===lastReceipt.source&&Math.abs(Date.parse(x.am)-Date.parse(lastReceipt.start))<1000);
   }
   function tracker(){
-    if(spielRunde())return spTracker();
+    if(spielRunde()){
+      // Nach dem Bestätigungsdialog ist der neue Stand bereits gezeichnet.
+      // Ein weiteres GPS-Ereignis darf den Knopf unter dem Finger nicht ersetzen.
+      lastLive=liveKey(T.state());
+      return spTracker();
+    }
     const {run,active,signal}=T.state();
     const same=!!run&&run.c===d.id;
     const ended=same&&!active&&Date.now()>=T.recordingLimit(run,d.ende);
@@ -1461,7 +1466,7 @@ const P696 = (() => {
   function karteFehlt(p){
     const da=karteAngefragt&&Math.abs(karteAngefragt[0]-p[0])<.1&&Math.abs(karteAngefragt[1]-p[1])<.15;
     return da?'<p class="p696sp-hinweis" role="status">Karte angefragt. Sie kommt meist in wenigen Minuten.</p>':
-      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Hier gibt es noch keine Straßenkarte.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
+      '<button type="button" class="p696sp-zeilenknopf" data-go="karteanfragen" data-lat="'+p[0].toFixed(3)+'" data-lon="'+p[1].toFixed(3)+'"><span><b>Karte für deine Gegend anfordern</b><small>Regionalkarte aktuell nicht verfügbar.</small></span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
   }
   // Karte zeigen: eigene Laufkarte, wenn es für den Ort eine Region gibt, sonst die Ortskarte mit Spur und „Karte anfragen“
   async function karteZeigen(host,o){
@@ -1482,7 +1487,12 @@ const P696 = (() => {
       if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
       else host.innerHTML=spur?runMap([],{segments,live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
-      if(fehlt&&fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+      if(fehlt){
+        // Die lokale Ortskarte kann den ganzen Lauf auch ohne Regionalkacheln abdecken.
+        const covered=spur&&host.querySelector('.run-map[data-coverage="full"]');
+        if(covered)fehlt.hidden=true;
+        else if(fehlt.hidden){fehlt.hidden=false;fehlt.innerHTML=karteFehlt(p);}
+      }
     }else{
       host.__rcRetryAt=0;
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
