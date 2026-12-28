@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.913', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.914', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -18470,9 +18470,19 @@ function kalHome(){
   KAL.homeTimer=setTimeout(()=>{
     if(kalKonto()!==owner||!box.isConnected)return;
     const expanded=box.querySelector('.kal-fest')?.open;
+    const active=box.contains(document.activeElement)?document.activeElement:null;
+    const key=active?.dataset.kid;
+    const birthday=active?.closest('.kal-fest');
     kalHome();
-    if(expanded&&box.querySelector('.kal-fest'))box.querySelector('.kal-fest').open=true;
+    if(!box.isConnected)return;
+    const fest=box.querySelector('.kal-fest');
+    if(expanded&&fest)fest.open=true;
     if(typeof hzOrdnen==='function')hzOrdnen();
+    // Beim Zeitwechsel denselben Eintrag halten, auch wenn er zu „Beginn um“ wechselt.
+    if(active&&document.activeElement===document.body){
+      const item=key&&[...box.querySelectorAll('[data-kid]')].find(el=>el.dataset.kid===key);
+      (item||(birthday&&fest?.querySelector('summary'))||box.querySelector('#kalAlle'))?.focus({preventScroll:true});
+    }
   },Math.max(1000,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
   // Gleicher Tag: Der Termin mit Uhrzeit behält Vorrang.
@@ -20484,6 +20494,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.914',v:'0.99.914',datum:'2026-12-28',titel:'Orga',kurz:'Deine Aufgaben zuerst',punkte:[{t:'Deine dringenden Aufgaben und Fristen der nächsten sieben Tage stehen vor weiteren Teamfristen.'},{t:'Bei einer automatischen Aktualisierung bleibt der ausgewählte Geburtstag oder Termin im Kalender im Fokus.'}]},
   {id:'0.99.913',v:'0.99.913',datum:'2026-12-28',titel:'Jugend und Orga',kurz:'Anfragen nacheinander bearbeiten',punkte:[{t:'Nach einer Freigabe kannst du direkt zur nächsten Anfrage wechseln. Bei einer Verbindungsstörung prüfst du zuerst, ob die Entscheidung gespeichert wurde.'},{t:'Wird die letzte Meldung auf einem anderen Gerät gelesen, bleibt die Übersicht mit der Tastatur bedienbar.'}]},
   {id:'0.99.912',v:'0.99.912',datum:'2026-12-28',titel:'Run Club und Health',kurz:'GPS-Lücken und Live-Puls',punkte:[{t:'Im Free Run siehst du nach einem GPS-Ausfall auch dann einen Hinweis, wenn die geschätzte Strecke kürzer als 50 Meter ist.'},{t:'Bei einer Signalpause blendet die App veraltete Pulswerte und Zonen aus.'}]},
   {id:'0.99.911',v:'0.99.911',datum:'2026-12-28',titel:'Fit-Inn',kurz:'Dein Kurs auf einen Blick',punkte:[{t:'Nach der Einweisung siehst du direkt, ob du einen Platz im Athletikkurs hast oder auf der Warteliste stehst.'},{t:'Beim Kontowechsel schließen sich offene Fit-Inn-Fenster.'}]},
@@ -32677,19 +32688,18 @@ function prioHeute(){
   const spieltag=typeof SPT!=='undefined'&&SPT.C?.ich?.id===i&&SPT.C.ich.spieltag;
   const h=plHeute(), O=(d.aufgaben||[]).filter(a=>plOffen(a)&&(a.bereich!=='spieltag'||spieltag||meine(a))), M=O.filter(meine);
   const ueber=prioNachDatum(M.filter(a=>a.faellig&&a.faellig<h)), heute=prioNachDatum(M.filter(a=>a.faellig===h)), dran=M.filter(a=>!(a.faellig&&a.faellig<=h)&&prioHeuteDran(a));
-  let top=[...ueber,...heute,...dran].slice(0,3), rest=ueber.length+heute.length+dran.length-top.length;   // seit 0.99.38 drei statt vier: die Startseite bleibt kurz
-  // Vorstand: die nächsten Fristen im ganzen Team (Überfälliges zuerst, dann nach Datum, Dringendes ohne Datum dazu)
-  const teamSicht=!!d.vorstand, teamL=teamSicht?prioNachDatum(O.filter(a=>(a.faellig&&plTage(a.faellig)<=14)||prioStufe(a)===1||prioHeuteDran(a))):[];
+  // Eigene Fristen und Wiedervorlagen vor Teamaufgaben. Jede Karte nur einmal zeigen.
+  const bald=prioNachDatum(M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7));
+  const wichtig=prioSortiert(M.filter(a=>!a.faellig&&prioStufe(a)<=2&&a.status!=='wartet'&&!(a.wiedervorlage>h)));
+  const fokus=new Set([...ueber,...heute,...prioSortiert(dran),...wichtig.filter(a=>prioStufe(a)===1),...bald,...wichtig]);
+  const teamSicht=!!d.vorstand;
   if(teamSicht){
-    // Eigene fällige Aufgaben und Mitverantwortung vor fremden Fristen zeigen.
-    // Die vollständige Planung behält Reihenfolge und Zuständigkeiten.
-    // Eigene Termine der nächsten Woche dürfen nicht hinter alten Teamfristen verschwinden.
-    const bald=teamL.filter(a=>meine(a)&&a.faellig>h&&plTage(a.faellig)<=7);
-    const jetzt=new Set([...ueber,...heute,...dran,...bald]);
-    const fokus=[...jetzt,...teamL.filter(a=>!jetzt.has(a))];
-    top=fokus.slice(0,3);rest=fokus.length-top.length;
+    const teamL=prioNachDatum(O.filter(a=>(a.faellig&&plTage(a.faellig)<=14)||prioHeuteDran(a)||
+      (prioStufe(a)===1&&a.status!=='wartet'&&!(a.wiedervorlage>h))));
+    for(const a of teamL)fokus.add(a);
   }
-  const woche=M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7).length, ungek=d.vorstand?O.filter(a=>prioUngeklaert(a)&&a.bearbeiten!==false).length:0;
+  const top=[...fokus].slice(0,3),rest=fokus.size-top.length;
+  const woche=bald.length, ungek=d.vorstand?O.filter(a=>prioUngeklaert(a)&&a.bearbeiten!==false).length:0;
   const team=d.vorstand?O.filter(a=>!(a.wer===i||(a.mit||[]).includes(i))&&a.faellig&&plTage(a.faellig)<=-3).length:0;
   if(!d.vorstand&&!M.length){ if(c)c.remove(); return; }
   const ueberT=teamSicht?O.filter(a=>a.faellig&&a.faellig<h).length:ueber.length;

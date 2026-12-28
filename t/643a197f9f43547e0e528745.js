@@ -317,9 +317,19 @@ function kalHome(){
   KAL.homeTimer=setTimeout(()=>{
     if(kalKonto()!==owner||!box.isConnected)return;
     const expanded=box.querySelector('.kal-fest')?.open;
+    const active=box.contains(document.activeElement)?document.activeElement:null;
+    const key=active?.dataset.kid;
+    const birthday=active?.closest('.kal-fest');
     kalHome();
-    if(expanded&&box.querySelector('.kal-fest'))box.querySelector('.kal-fest').open=true;
+    if(!box.isConnected)return;
+    const fest=box.querySelector('.kal-fest');
+    if(expanded&&fest)fest.open=true;
     if(typeof hzOrdnen==='function')hzOrdnen();
+    // Beim Zeitwechsel denselben Eintrag halten, auch wenn er zu „Beginn um“ wechselt.
+    if(active&&document.activeElement===document.body){
+      const item=key&&[...box.querySelectorAll('[data-kid]')].find(el=>el.dataset.kid===key);
+      (item||(birthday&&fest?.querySelector('summary'))||box.querySelector('#kalAlle'))?.focus({preventScroll:true});
+    }
   },Math.max(1000,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
   // Gleicher Tag: Der Termin mit Uhrzeit behält Vorrang.

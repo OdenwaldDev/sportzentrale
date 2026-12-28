@@ -731,19 +731,18 @@ function prioHeute(){
   const spieltag=typeof SPT!=='undefined'&&SPT.C?.ich?.id===i&&SPT.C.ich.spieltag;
   const h=plHeute(), O=(d.aufgaben||[]).filter(a=>plOffen(a)&&(a.bereich!=='spieltag'||spieltag||meine(a))), M=O.filter(meine);
   const ueber=prioNachDatum(M.filter(a=>a.faellig&&a.faellig<h)), heute=prioNachDatum(M.filter(a=>a.faellig===h)), dran=M.filter(a=>!(a.faellig&&a.faellig<=h)&&prioHeuteDran(a));
-  let top=[...ueber,...heute,...dran].slice(0,3), rest=ueber.length+heute.length+dran.length-top.length;   // seit 0.99.38 drei statt vier: die Startseite bleibt kurz
-  // Vorstand: die nächsten Fristen im ganzen Team (Überfälliges zuerst, dann nach Datum, Dringendes ohne Datum dazu)
-  const teamSicht=!!d.vorstand, teamL=teamSicht?prioNachDatum(O.filter(a=>(a.faellig&&plTage(a.faellig)<=14)||prioStufe(a)===1||prioHeuteDran(a))):[];
+  // Eigene Fristen und Wiedervorlagen vor Teamaufgaben. Jede Karte nur einmal zeigen.
+  const bald=prioNachDatum(M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7));
+  const wichtig=prioSortiert(M.filter(a=>!a.faellig&&prioStufe(a)<=2&&a.status!=='wartet'&&!(a.wiedervorlage>h)));
+  const fokus=new Set([...ueber,...heute,...prioSortiert(dran),...wichtig.filter(a=>prioStufe(a)===1),...bald,...wichtig]);
+  const teamSicht=!!d.vorstand;
   if(teamSicht){
-    // Eigene fällige Aufgaben und Mitverantwortung vor fremden Fristen zeigen.
-    // Die vollständige Planung behält Reihenfolge und Zuständigkeiten.
-    // Eigene Termine der nächsten Woche dürfen nicht hinter alten Teamfristen verschwinden.
-    const bald=teamL.filter(a=>meine(a)&&a.faellig>h&&plTage(a.faellig)<=7);
-    const jetzt=new Set([...ueber,...heute,...dran,...bald]);
-    const fokus=[...jetzt,...teamL.filter(a=>!jetzt.has(a))];
-    top=fokus.slice(0,3);rest=fokus.length-top.length;
+    const teamL=prioNachDatum(O.filter(a=>(a.faellig&&plTage(a.faellig)<=14)||prioHeuteDran(a)||
+      (prioStufe(a)===1&&a.status!=='wartet'&&!(a.wiedervorlage>h))));
+    for(const a of teamL)fokus.add(a);
   }
-  const woche=M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7).length, ungek=d.vorstand?O.filter(a=>prioUngeklaert(a)&&a.bearbeiten!==false).length:0;
+  const top=[...fokus].slice(0,3),rest=fokus.size-top.length;
+  const woche=bald.length, ungek=d.vorstand?O.filter(a=>prioUngeklaert(a)&&a.bearbeiten!==false).length:0;
   const team=d.vorstand?O.filter(a=>!(a.wer===i||(a.mit||[]).includes(i))&&a.faellig&&plTage(a.faellig)<=-3).length:0;
   if(!d.vorstand&&!M.length){ if(c)c.remove(); return; }
   const ueberT=teamSicht?O.filter(a=>a.faellig&&a.faellig<h).length:ueber.length;
