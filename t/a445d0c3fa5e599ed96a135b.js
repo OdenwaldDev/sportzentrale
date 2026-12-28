@@ -1492,6 +1492,15 @@
     let pulseRun=null;
     // Nur im offenen Dialog, ohne Zeitstempel oder Bezug zur Route.
     const pulseTimes=new Float64Array(260);
+    let pulseSession=null;
+    function bindPulseSession(run){
+      const id=run?.free?run.id:null;
+      if(id===pulseSession)return;
+      pulseSession=id;
+      beatMs=beatArea=0;
+      pulseTimes.fill(0);
+      lastBeat=null;
+    }
     function pulseMean(seconds){
       const label=Math.floor(beatMs/1000)===seconds?'Ø Puls':'Teilmessung · Ø Puls';
       return label+' '+Math.round(beatArea/beatMs)+' bpm';
@@ -1512,7 +1521,11 @@
         const label=bpm>max?'Über HFmax':laufZone(bpm,max).split(' · ')[0];
         if(label)zones.set(label,(zones.get(label)||0)+ms);
       });
-      const rows=zonenSekunden(zones).map(({label,ms,seconds})=>'<div><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'"></meter><time>'+(seconds?clock(seconds):'&lt; 1 s')+'</time></div>').join('');
+      const rows=zonenSekunden(zones).map(({label,ms,seconds})=>{
+        const zone=label==='Über HFmax'?'over':label.match(/^Zone ([1-5])$/)?.[1]||'low';
+        const duration=seconds?clock(seconds):'&lt; 1 s';
+        return '<div data-pulse-zone="'+zone+'"><span>'+label+'</span><meter min="0" max="'+beatMs+'" value="'+ms+'" aria-label="'+label+'" aria-valuetext="'+(seconds?seconds+' s':'unter einer Sekunde')+'"></meter><time>'+duration+'</time></div>';
+      }).join('');
       return '<section class="fr-pulse-review"><section class="fr-pulse-head"><strong>'+pulseMean(seconds)+'</strong>'+(rows?'<span>HFmax '+max+' bpm</span>':'')+'</section><p>'+pulseCoverage(seconds)+'</p>'+rows+'</section>';
     }
     const stopPulse=()=>{pulse?.stop?.();pulse=null;pulseRun=null};
@@ -1528,6 +1541,7 @@
           phase==='ready'&&(!T.state().active||T.state().run?.free&&waiting));
         pulse=hzDirektPuls(plugin,receiving,n=>{
           if(!pulseRun||!T.state().active||!receiving()||n<=0||n>=260){lastBeat=null;return}
+          bindPulseSession(pulseRun);
           const at=Date.now(),dt=lastBeat?at-lastBeat.at:0;
           // Nur belegte Zeit zwischen zwei gültigen Bluetooth-Messungen desselben Laufs.
           if(dt>0&&dt<=3000&&lastBeat.run===pulseRun){
@@ -1746,7 +1760,7 @@
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map((x,index)=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (!x.manual&&gapSummary(x)?'<p data-history-gaps>'+esc(gapSummary(x))+'</p>':'')+
-          freeSplits(x)+
+          (saved&&finishCard?.item===x?finishCard.review:'')+freeSplits(x)+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+
           (!junior&&x.manual===false&&typeof x.id==='string'&&x.id&&finishCard?.item.id!==x.id?action('historyPhoto/'+index,'696 Selfie'):'')+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
@@ -1763,6 +1777,7 @@
       if(!valid()){modal.close();return}
       if(waiting)return;
       const {run:r,signal,active}=T.state();
+      bindPulseSession(r);
       if((r?.free||active||started)&&!nav.hidden){startPage();nav.hidden=true}
       if(!active)lastBeat=null;
       if(!junior&&r&&!r.free){
@@ -2043,7 +2058,7 @@
           }
           history=next;finishedRun=item;
           if(!junior){
-            const card=finishCard={item,punkte:r.data.punkte.slice()};
+            const card=finishCard={item,punkte:r.data.punkte.slice(),review:pulseReview(r,s)};
             if(m>=5000&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeRecords){
               const recordTeam=feedAccess;
               void P696Gemeinsam.freeRecords(uid,item).then(rows=>{
@@ -2056,7 +2071,7 @@
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
           say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
-        if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
+        if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=0;bindPulseSession(null);if(valid()){
           show();area.parentElement.scrollTop=0;
           const heading=modal.querySelector('.fr-hero h2');
           if(heading){
