@@ -409,18 +409,109 @@ async function i1Art(){
     try{ if(typeof s114Offen==='function'&&await s114Offen())return null; }catch(e){}   // seit 0.99.52: Ist die echte App offen, wirbt die Karte auf der Startseite dafür, nicht das Startbildschirm-Blatt
     return i1Faellig('app')?'app':null;
   }
-  // läuft als App: Mitteilungen anbieten, wenn möglich und noch aus
-  try{ const st=await svPushState(); if(st==='on'){ i1Fertig('push'); return null; } if(st!=='off'&&st!=='denied')return null; }catch(e){ return null; }
-  // 0.99.277: Mitteilungen sind Pflicht. Solange sie aus oder gesperrt sind, erinnert die App bei jedem Start und bei jeder Rückkehr, ohne Wartezeit.
-  return 'push';
+  return null; // Die Wochenabfrage läuft unabhängig vom Installationsblatt.
 }
+
+const pushWoche=new Map();
+function pushTermin(id){
+  const key='sv_push_woche:'+id;
+  let bis=pushWoche.get(id)||0;
+  try{bis=Math.max(bis,Number(localStorage.getItem(key))||0)}catch{}
+  return bis>Date.now()&&bis<=Date.now()+7*864e5;
+}
+function pushMerken(id){
+  const bis=Date.now()+7*864e5;
+  pushWoche.set(id,bis);
+  try{localStorage.setItem('sv_push_woche:'+id,String(bis))}catch{}
+}
+function pushKonto(){
+  return i1Angemeldet()&&!window.__svbcOut&&SVU.id;
+}
+function pushBereit(){
+  // Auch bei minimierter Laufkarte bleiben Training und GPS ungestört.
+  if(typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return false;
+  return !I1.pushPausiert&&i1App()&&pushKonto()&&i1Frei()&&!I1.offen&&
+    !Array.from(document.querySelectorAll('#gw, .i1-blatt.auf, [aria-modal="true"]')).some(node=>node.getClientRects().length)&&
+    document.getElementById('panel-home')?.getClientRects().length;
+}
+let pushDialog=null,pushPrueft=false;
+async function pushStart(){
+  if(I1.pushPausiert||document.hidden)return;
+  if(pushDialog){
+    if(pushDialog.id!==pushKonto()){pushDialog.el.close();pushEinstieg()}
+    else if(document.visibilityState==='visible')await pushDialog.check(false);
+    return;
+  }
+  if(pushPrueft||!pushBereit()||pushTermin(pushKonto()))return;
+  const id=pushKonto();
+  pushPrueft=true;
+  try{
+    const state=await svPushState();
+    if(id!==pushKonto()||!pushBereit()||pushTermin(id)||!['off','denied'].includes(state))return;
+    const el=document.createElement('dialog');
+    el.className='sv-push-week';
+    el.setAttribute('aria-labelledby','pushWeekTitle');
+    el.innerHTML=`<header><small>SV/BSC MÖRLENBACH</small><h2 id="pushWeekTitle">Bleib am Ball.</h2></header>
+      <section><p>Training verlegt? Treffpunkt geändert? Du bekommst Änderungen und Teamabfragen direkt aufs Handy. Kein ständiges Nachschauen im Chat.</p>
+      <p role="status"></p><button type="button" class="btn"></button>
+      <button type="button" class="btn ghost">Später</button></section>`;
+    const [main,later]=el.querySelectorAll('button'),msg=el.querySelector('[role=status]');
+    let busy=false,mode;
+    function show(st){
+      mode=st;
+      const path=i1IOS()?'Einstellungen → Mitteilungen → SVBSC → Mitteilungen erlauben':
+        /Android/.test(navigator.userAgent)&&i1App()?'SVBSC-Symbol gedrückt halten → App-Info → Benachrichtigungen zulassen':
+        'In den Website-Einstellungen deines Browsers Mitteilungen erlauben.';
+      msg.textContent=st==='denied'?path:st==='off'?'Tippe auf „Aktivieren“ und bestätige die Nachfrage, falls sie erscheint.':'Gerät noch nicht bestätigt. Bitte prüfe deine Verbindung.';
+      main.textContent=st==='off'?'Aktivieren':'Status prüfen';
+    }
+    const valid=()=>el.open&&id===pushKonto();
+    async function check(tap){
+      if(!valid()){el.close();return}
+      if(busy)return;
+      busy=true;main.disabled=true;
+      try{
+        if(tap&&mode==='off')await svPushOn(false);
+        if(!valid())return;
+        const next=await svPushState();
+        if(!valid())return;
+        if(next==='on'){el.close();kToast('Mitteilungen sind aktiv.')}
+        else if(next==='unsupported'||next==='ios-install')el.close();
+        else show(next);
+      }catch{if(valid())show('unknown')}
+      finally{busy=false;main.disabled=false;if(id!==pushKonto())el.close()}
+    }
+    main.onclick=()=>check(true);
+    later.onclick=()=>el.close();
+    el.onclose=()=>{el.remove();if(pushDialog?.el===el)pushDialog=null};
+    show(state);
+    document.body.append(el);
+    try{el.showModal()}catch{el.remove();return}
+    pushDialog={el,id,check};
+    pushMerken(id);
+  }finally{pushPrueft=false}
+}
+function pushEinstieg(){
+  if(I1.pushPausiert||I1.pushTimer)return;
+  I1.pushTimer=setTimeout(()=>{I1.pushTimer=null;pushStart().catch(()=>{})},1200);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pushEinstieg()});
+window.addEventListener('pageshow',pushEinstieg);
+// Die Store-Hüllen melden kurze Wechsel in die Einstellungen auch ohne pageshow.
+function pushAktiv(aktiv){
+  I1.pushPausiert=!aktiv;
+  if(aktiv)pushEinstieg();
+  else{clearTimeout(I1.pushTimer);I1.pushTimer=null}
+}
+window.addEventListener('sv-native-pause',()=>pushAktiv(false));
+window.addEventListener('sv-native-resume',()=>pushAktiv(true));
+window.addEventListener('sv-app-active',e=>pushAktiv(e.detail===true));
+window.addEventListener('p696track',()=>{if(pushDialog&&P696Tracker.state().run)pushDialog.el.close()});
 function i1Inhalt(art,store){
   if(store)return `<div class="i1-kopf"><b>SVBSC auf deinem Handy</b></div><p>Melde dich in der App mit deinem Vereinszugang an.</p>
     <div class="i1-knoepfe"><a class="btn" href="${svEsc(s114Link(store))}">${store==='android-hilfe'?'Installationsweg öffnen':store==='android'?'Zu Google Play':store==='ios'?'Zu TestFlight':'Zum App Store'}</a><button type="button" class="btn ghost" data-i1="spaeter">Später</button></div>`;
   const vorteile=`<ul class="i1-vt"><li>${SVI('bell')}<span>Mitteilungen bei Abstimmungen, Kandidaten und Neuigkeiten</span></li>
     <li>${SVI('check')}<span>Startet sofort, ohne Adressleiste, bleibt angemeldet</span></li><li>${SVI('refresh')}<span>Aktualisiert sich von selbst</span></li></ul>`;
-  if(art==='push')return `<div class="i1-kopf"><div class="i1-ic">${SVI('bell')}</div><div><b>Bitte Mitteilungen einschalten</b><small>Ohne Mitteilungen kommen Trainingsabfragen, Spiele und Termine nicht bei dir an.</small></div></div>
-    <div class="i1-knoepfe"><button class="btn" type="button" data-i1="push">${SVI('bell')} Einschalten</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   let wie;
   if(I1.ev&&!i1IOS())wie=`<div class="i1-knoepfe"><button class="btn" type="button" data-i1="install">📲 Jetzt installieren</button><button class="btn ghost" type="button" data-i1="spaeter">Später</button></div>`;
   else if(i1IOS())wie=`<ol class="i1-schritte"><li>Unten auf <b>Teilen</b> tippen <span class="i1-teilen" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span></li>
@@ -450,8 +541,7 @@ async function i1Aktion(k,b){
   if(k==='spaeter'){ i1Spaeter(art); i1Zu(); return; }
   if(k==='habs'){ i1Spaeter(art); i1Zu(); try{ kToast('Danke! Öffne die Sportzentrale ab jetzt über das Symbol auf dem Startbildschirm'); }catch(e){} return; }
   if(k==='install'&&I1.ev){ const ev=I1.ev; I1.ev=null; window.__svBip=null; try{ ev.prompt(); const r=await ev.userChoice; if(r&&r.outcome==='accepted'){ i1Fertig('app'); i1Zu(); } else { i1Spaeter('app'); i1Zu(); } }catch(e){ i1Spaeter('app'); i1Zu(); } return; }
-  if(k==='push'){ b.disabled=true; let ok=false; try{ ok=await svPushOn(); }catch(e){ try{ kToast('⚠️ '+e.message); }catch(x){} }
-    if(ok&&await svPushState()==='on')i1Fertig('push'); else i1Spaeter('push'); i1Zu(); }
+
 }
 // Nach unten wischen schließt (wie ein Blatt), kleines Ziehen springt zurück
 function i1Wischen(el){
@@ -466,7 +556,7 @@ function i1Pruefen(){ if(I1.offen||I1.gezeigt)return; i1Zeigen().catch(()=>{}); 
 setTimeout(()=>{ i1Pruefen(); I1.timer=setInterval(i1Pruefen,120000); },20000);   // 0.74: frühestens nach 20 Sekunden, nicht über den ersten Bildschirm
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ I1.gezeigt=false; setTimeout(i1Pruefen,6000); } });
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.54 · Nutzung verstehen (Wunsch Albert, 23.10.2026)
    1) Protokoll: welche Seiten und Unterseiten, wie lange (aktive Zeit bis 30 Sekunden nach Bedienung), welche Aktionen (nur der Name der Aktion,

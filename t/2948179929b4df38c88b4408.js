@@ -3,7 +3,11 @@
   if(!weg&&ok&&os&&!installiert)weg=os==='ios'?'ios-pwa':'android-hilfe';
   if(weg&&s114Zu(weg))weg='';
   let zustand='';
-  if(ok&&os&&installiert&&!weg){
+  if(ST114.lauf!==lauf||id!==(typeof SVU!=='undefined'&&SVU&&SVU.id))return;
+  if(typeof pushDialog!=='undefined'&&pushDialog&&pushDialog.id!==id)pushDialog.el.close();
+  if(ok&&installiert&&!weg&&typeof pushEinstieg==='function'){
+    if(!pushDialog||pushDialog.id!==id)pushEinstieg();
+  }else if(ok&&os&&installiert&&!weg){
     try{zustand=await svPushState();}catch(e){zustand='unknown';}
     if(zustand==='on')zustand='';
   }

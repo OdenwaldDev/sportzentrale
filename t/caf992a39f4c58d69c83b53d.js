@@ -313,6 +313,12 @@ async function w94Start(force){
   if(!force && (!me || typeof me.lernen !== 'object' || me.lernen === null)){ W94.versuch = (W94.versuch || 0) + 1; if(W94.versuch <= 3) setTimeout(() => { try{ n2Meine(true).then(() => w94Start()); }catch(e){} }, 4000); return; }
   const L = (typeof o1L === 'function' && o1L()) || {};
   const installiert=w94Nativ()||i1App(), mobil=!!s114Geraet();
+  // Der automatische Handyeinstieg hat in der installierten App nur den Push-Schritt.
+  // Auch bei fehlendem Alt-Merker gelten Wochenfrist, Lauf- und Dialogschutz.
+  if(!force&&mobil&&installiert&&typeof pushEinstieg==='function'){
+    pushEinstieg();
+    return;
+  }
   const key='sv_w94_eingerichtet:'+SVU.id+':'+(w94Nativ()?'nativ':installiert?'pwa':'browser');
   let gesehen=false;try{gesehen=localStorage.getItem(key)==='1';}catch(e){}
   if(!force&&((L['w:fertig']&&!mobil)||gesehen))return;

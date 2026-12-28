@@ -577,6 +577,10 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.905',v:'0.99.905',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Zurück in der App',punkte:[{t:'Die Anleitung erkennt beim Zurückwechseln, ob Mitteilungen jetzt aktiv sind.'}]},
+  {id:'0.99.904',v:'0.99.904',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Ein Hinweis reicht',punkte:[{t:'Auch nach einer früheren Einrichtung erscheint die Erinnerung höchstens einmal pro Woche.'}]},
+  {id:'0.99.903',v:'0.99.903',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Bleib am Ball',punkte:[{t:'Sind Mitteilungen auf diesem Gerät aus, zeigt dir die App höchstens einmal pro Woche, wie du sie einschaltest.'}]},
+  {id:'0.99.902',v:'0.99.902',datum:'2026-12-28',titel:'696 Run Club',kurz:'GPS beim Laufende',punkte:[{t:'Beim Stoppen sortiert die App nachgereichte GPS-Punkte. Es zählt, wann dein Handy sie gemessen hat.'}]},
   {id:'0.99.901',v:'0.99.901',datum:'2026-12-28',titel:'696 Run Club',kurz:'Dein Puls nach dem Lauf',punkte:[{t:'Öffne nach dem Speichern „Lauf ansehen“. Dort siehst du die gemessene Pulszeit und mit deiner HFmax die Zeit pro Zone.'},{t:'Die Auswertung bleibt bis zum Schließen oder zum nächsten Lauf verfügbar. Messlücken zählen nicht mit.'}]},
   {id:'0.99.900',v:'0.99.900',datum:'2026-12-28',titel:'696 Run Club',kurz:'Wochenziel und Selfies',punkte:[{t:'Auf den letzten 100 Metern zeigt Free Run, wie weit es noch bis zum Wochenziel ist.'},{t:'Erwachsene können gespeicherte GPS-Läufe aufklappen und später ein 696 Selfie mit ihren Laufwerten erstellen. Die Streckenlinie gibt es direkt nach dem Lauf.'}]},
   {id:'0.99.899',v:'0.99.899',datum:'2026-12-28',titel:'696 Run Club',kurz:'Dein Tempo pro Kilometer',punkte:[{t:'Vergleiche deine Kilometerzeiten direkt im Free-Run-Verlauf. Bei fehlenden Kilometermarken bleibt die Abschnittszeit in der Challenge offen.'},{t:'Kurz vor der 5- und 10-km-Marke zeigen Laufansicht und Selfie die Strecke metergenau an.'}]},

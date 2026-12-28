@@ -388,12 +388,28 @@ const P696Tracker = (() => {
     wake=w;w.addEventListener?.('release',()=>{if(wake!==w)return;wake=null;notify();});notify();
   }
   function wakeOff(){wakeFragt=false;const w=wake;wake=null;try{w?.release?.();}catch(_){}}
+  // record akzeptiert nur aufsteigende Zeiten. Bei gleichem Zeitpunkt gewinnt die genauere Messung.
+  function bufferedPoints(locations,part){
+    if(!Array.isArray(locations))return [];
+    const byTime=new Map();
+    for(const loc of locations){
+      if(!loc||loc.simulated)continue;
+      const point=E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,part);
+      if(point&&(!byTime.has(point[0])||byTime.get(point[0])[3]>point[3]))byTime.set(point[0],point);
+    }
+    return [...byTime.values()].sort((a,b)=>a[0]-b[0]);
+  }
   async function cleanup(){
+    // Messzeit entscheidet. Die native Stoppbestätigung kann deutlich später eintreffen.
+    const stoppedAt=Date.now()/1000;
     generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
-      if(ending&&run===ending&&ending.owner===owner())for(const loc of rest?.points||[]){
-        if(!loc.simulated)record(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,ending.part),true);
+      if(ending&&run===ending&&ending.owner===owner()){
+        for(const point of bufferedPoints(rest?.points,ending.part)){
+          if(point[0]>stoppedAt)break;
+          record(point,true);
+        }
       }
     }finally{notify();}
   }

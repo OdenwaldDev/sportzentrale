@@ -222,6 +222,8 @@ if(SVN.nativ){
   async function svnBioVerfuegbar(){ try{ const B=BIO(); if(!B)return false; const r=await B.isAvailable(); return !!(r&&r.isAvailable); }catch(e){ return false; } }
   async function svnEntsperren(){
     if(svnLs('sv_bio')!=='an'||SVN.gesperrt)return; const B=BIO(); if(!B)return;
+    // Ein modales Browserfenster würde sonst über der biometrischen Sperre liegen.
+    document.querySelector('dialog.sv-push-week[open]')?.close();
     SVN.gesperrt=true; let w=document.getElementById('svnSperre');
     if(!w){ w=document.createElement('div'); w.id='svnSperre'; w.setAttribute('role','dialog'); w.setAttribute('aria-modal','true'); w.setAttribute('aria-label','App gesperrt');
       w.innerHTML=`<div class="svn-sp"><img src="icon-192.png" alt="" width="72" height="72"><h2>Sportzentrale</h2><p>Zum Öffnen entsperren.</p><button type="button" class="btn" id="svnAuf">Entsperren</button></div>`;
