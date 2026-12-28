@@ -455,18 +455,29 @@ function fwVerlaufEinrichten(h,d,current){
  out.before(comparison);
  for(const u of list)select.add(new Option(u.titel,u.k));
  anchor.after(box);
- let seq=0;
+ let seq=0,cancel;
+ const retry=document.createElement('button');
+ retry.type='button';retry.textContent='Erneut versuchen';retry.hidden=true;
+ status.after(retry);
  const read=async()=>{
+  cancel?.();retry.hidden=true;
   const id=++seq,u=list[select.selectedIndex];
   const valid=()=>id===seq&&box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut;
   out.replaceChildren();status.textContent='';comparison.hidden=true;comparison.textContent='';
   if(!valid()||!u)return;
   if(hero)hero.replaceChildren();
   status.textContent='Deine Einheiten werden geladen …';
+  let timer;
   try{
-   const {data,error}=await fwSb().rpc('fitinn_uebungsverlauf',{p_uebung:u.k});
+   const stop=new Promise((_,reject)=>{cancel=reject;timer=setTimeout(reject,10000)});
+   const {data,error}=await Promise.race([fwSb().rpc('fitinn_uebungsverlauf',{p_uebung:u.k}),stop]);
    if(!valid())return;
-   if(error||!Array.isArray(data))throw Error();
+   if(error||!Array.isArray(data)||!data.every((day,i)=>
+    /^\d{4}-\d{2}-\d{2}$/.test(day?.tag)&&new Date(day.tag).toISOString().slice(0,10)===day.tag&&
+    (!i||day.tag<data[i-1].tag)&&Array.isArray(day.saetze)&&day.saetze.length&&
+    day.saetze.every(s=>
+     Number.isInteger(s.nr)&&s.nr>0&&s.nr<=60&&Number.isInteger(s.wdh)&&s.wdh>0&&s.wdh<=200&&
+     (!u.kg||s.kg==null||(Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=400)))))throw Error();
    status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
    comparison.textContent=(u.kg&&fwMehrGewicht(data))||fwGleicheLast(data,u.kg);comparison.hidden=!comparison.textContent;
    if(hero&&data.length&&data[0]?.saetze?.length){
@@ -514,8 +525,13 @@ function fwVerlaufEinrichten(h,d,current){
     }
     row.open=!out.childElementCount;out.append(row);
    }
-  }catch{if(valid())status.textContent='Verlauf nicht erreichbar. Zum erneuten Laden schließen und öffnen.'}
+  }catch{
+   if(!valid())return;
+   hero?.replaceChildren();out.replaceChildren();comparison.hidden=true;
+   status.textContent='Verlauf gerade nicht verfügbar.';retry.hidden=false;
+  }finally{clearTimeout(timer);if(id===seq)cancel=null}
  };
+ retry.onclick=()=>{if(!retry.hidden){(current?box.querySelector('summary'):select).focus({preventScroll:true});read()}};
  box.ontoggle=read;select.onchange=read;
 }
 function fwSatzvergleich(d){

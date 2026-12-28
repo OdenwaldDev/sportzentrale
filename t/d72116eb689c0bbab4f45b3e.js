@@ -1208,9 +1208,14 @@ window.svKontoAlbum=async function(valid){
  dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><output>Album wird geöffnet …</output>';
  dlg.querySelector('button').onclick=()=>dlg.close();document.body.append(dlg);dlg.showModal();
  const watch=setInterval(()=>{if(!valid())dlg.close()},400);let timer;
- dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
+ let cancel;
+ dlg.onclose=()=>{clearInterval(watch);cancel?.();dlg.remove()};
+ const status=dlg.querySelector('output');
+ async function load(){
+ if(!dlg.open||!valid())return;
+ status.textContent='Album wird geöffnet …';
  try{
-  const {data,error}=await Promise.race([SVB.sb.rpc('ml_konto',{}),new Promise((_,no)=>timer=setTimeout(no,8000))]);
+  const {data,error}=await Promise.race([SVB.sb.rpc('ml_konto',{}),new Promise((_,no)=>{cancel=no;timer=setTimeout(no,8000)})]);
   if(!dlg.open||!valid())return;
   if(error||!data)throw error;
   const ids=['fussballgott','fallrueckzieher','flutlicht','panenka','libero','kanone','zauberer','titelheld','regentanz','koenig'];
@@ -1231,7 +1236,21 @@ window.svKontoAlbum=async function(valid){
    const title=document.createElement('h2');title.textContent='Meine Motive';page.append(title);title.style.gridColumn='1/-1';
    normal.forEach((id,i)=>slot(id,i,data.motive.includes(i+1),data.motive.includes(i+1)));
   }
- }catch{if(dlg.open)dlg.querySelector('output').textContent='Album gerade nicht verfügbar.'}finally{clearTimeout(timer)}
+ }catch{
+  if(!dlg.open||!valid())return;
+  dlg.querySelector('section')?.remove();
+  status.textContent='Album gerade nicht verfügbar.';
+  const retry=document.createElement('button');
+  retry.type='button';retry.textContent='Erneut versuchen';retry.className='ml-retry';
+  retry.onclick=()=>{
+   if(!retry.isConnected||!valid())return;
+   dlg.querySelector('header button').focus({preventScroll:true});
+   retry.remove();load();
+  };
+  status.after(retry);
+ }finally{cancel=null;clearTimeout(timer)}
+ }
+ await load();
 };
 
 window.svAlbumEinstieg=function(app,current){

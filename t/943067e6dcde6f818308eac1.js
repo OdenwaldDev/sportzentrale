@@ -334,7 +334,7 @@ function hzNeuigkeiten(home,hello){
  box.innerHTML='<summary>Neuigkeiten <span hidden></span></summary><div class="hz-post-list"></div><p role="status"></p><button type="button" hidden>Mehr anzeigen</button>';
  hello.append(box);
  const list=box.querySelector('div'),badge=box.querySelector('span'),note=box.querySelector('p'),more=box.querySelector('button');
- let last=-Infinity,busy=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
+ let last=-Infinity,busy=false,firstPage=false,retryOnline=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
  const abort=new AbortController();
  const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
@@ -399,9 +399,10 @@ function hzNeuigkeiten(home,hello){
   if(!active())return;
   if(abgelaufen())next=false;
   if(busy){if(!next)again=true;return}
-  busy=true;dirty=false;last=performance.now();
+  busy=true;dirty=false;retryOnline=false;last=performance.now();
   more.disabled=true;
   const cursor=next&&rows.at(-1)?.id;
+  firstPage=!cursor;
   try{
    let q=SVB.sb.from('meldungen').select('id,titel,created_at',cursor?{}:{count:'exact'}).eq('user_id',uid).is('gelesen_at',null).order('id',{ascending:false});
    // Nur die Vorschau eingrenzen. Zähler und Folgeseiten verwenden denselben Filter.
@@ -441,6 +442,7 @@ function hzNeuigkeiten(home,hello){
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
    if(!valid())return;
+   if(retryOnline){again=true;return}
    leer(false);
    note.textContent='Neuigkeiten konnten nicht aktualisiert werden.';
    moreAuto=false;more.hidden=false;more.textContent='Erneut versuchen';more.onclick=()=>load(!!cursor);
@@ -463,7 +465,10 @@ function hzNeuigkeiten(home,hello){
   if(!active()){dirty=true;return}
   const now=performance.now();
   if(now-resumed<500)return;
-  resumed=now;refresh();
+  resumed=now;
+  // Ein gerade gestarteter Abruf deckt auch das zweite Rückkehrsignal ab.
+  if(busy&&firstPage&&!dirty&&now-last<500)return;
+  refresh();
  }
  window.addEventListener('sv-news-read',event=>{
   if(!valid()||(event.owner!=null&&event.owner!==uid))return;
@@ -474,7 +479,14 @@ function hzNeuigkeiten(home,hello){
   }
   refresh();
  },{signal:abort.signal});
- window.addEventListener('online',refresh,{signal:abort.signal});
+ window.addEventListener('online',()=>{
+  // Kommt das Netz kurz nach dem Fokus zurück, zuerst die laufende Antwort
+  // nutzen. Bei einem Fehler einmal sofort mit der neuen Verbindung laden.
+  if(active()&&busy&&firstPage&&!dirty&&performance.now()-last<500){
+   retryOnline=true;return;
+  }
+  refresh();
+ },{signal:abort.signal});
  for(const name of ['focus','sv-native-resume'])window.addEventListener(name,resume,{signal:abort.signal});
  window.addEventListener('sv-app-active',e=>{if(e.detail===true)resume()},{signal:abort.signal});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()},{signal:abort.signal});
