@@ -29,13 +29,13 @@ const P696Engine = (() => {
     return {dt,m,luecke,zaehlt:luecke?v<=grenze:dt>=0.2&&v>=0.55&&v<=7};
   }
   // beginn und ende in Sekunden. Zeit = Ende minus Beginn, Zwischenzeiten ab Beginn.
-  function strecke(points,{beginn,ende,grenze}) {
+  function strecke(points,{beginn,ende,grenze,free=false}) {
     let m=0,gemessen=0,mess=0,bruecken=0,zuSchnell=0,last=null; const splits=[],gut=points.filter(genau),t0=beginn??points[0]?.[0]??0;
     gut.forEach((p,i)=>{
       const s=schritt(gut[i-1],p,grenze); if(!s)return;
       if(!s.zaehlt){if(s.luecke)zuSchnell++;return;}
       const before=m; m+=s.m;
-      if(s.luecke){if(s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
+      if(s.luecke){if(free?s.m>0:s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
       for(let k=Math.floor(before/1000)+1;k<=Math.floor(m/1000);k++) splits.push(Math.round(p[0]-(m-k*1000)/s.m*s.dt-t0));
     });
     return {m,sec:Math.max(0,Math.floor((ende??points.at(-1)?.[0]??t0)-t0)),splits,gemessen,mess,flott:mess>0&&gemessen/mess>grenze,bruecken,zuSchnell,last};
@@ -235,7 +235,7 @@ const P696Tracker = (() => {
     const ende=r.phase==='recording'?Math.max(jetzt,r.data.punkte.at(-1)[0]):r.data.ende?Date.parse(r.data.ende)/1000:r.data.punkte.at(-1)[0];
     return Math.max(0,Math.floor(Math.min(ende,(r.until||Infinity)/1000)-beginnS(r)));
   }
-  const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r)});
+  const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r),free:r.c==='free-run'});
   // Nach einer Lücke erst wieder messen: Wer weiterläuft, kommt in drei Minuten über 35 m. Ohne neue Messung gelten 15 Minuten ab der Rückkehr.
   function standZuLang(t=Date.now()/1000){
     if(stillSeit(t)<STILL_S)return false;

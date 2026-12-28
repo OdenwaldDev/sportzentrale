@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.911', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.912', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20484,6 +20484,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.912',v:'0.99.912',datum:'2026-12-28',titel:'Run Club und Health',kurz:'GPS-Lücken und Live-Puls',punkte:[{t:'Im Free Run siehst du nach einem GPS-Ausfall auch dann einen Hinweis, wenn die geschätzte Strecke kürzer als 50 Meter ist.'},{t:'Bei einer Signalpause blendet die App veraltete Pulswerte und Zonen aus.'}]},
   {id:'0.99.911',v:'0.99.911',datum:'2026-12-28',titel:'Fit-Inn',kurz:'Dein Kurs auf einen Blick',punkte:[{t:'Nach der Einweisung siehst du direkt, ob du einen Platz im Athletikkurs hast oder auf der Warteliste stehst.'},{t:'Beim Kontowechsel schließen sich offene Fit-Inn-Fenster.'}]},
   {id:'0.99.910',v:'0.99.910',datum:'2026-12-28',titel:'Health und Run Club',kurz:'Messwerte einzeln freigeben',punkte:[{t:'Du kannst den Puls in Health Connect freigeben, während andere Werte noch laden.'},{t:'Bei einem Kontowechsel bleibt das Sammelalbum des vorherigen Kontos geschlossen.'},{r:'admin',t:'Abgelaufene Hinweise verschwinden auch beim ersten Tipp nach einer längeren Pause.'}]},
   {id:'0.99.909',v:'0.99.909',datum:'2026-12-28',titel:'696 Run Club',kurz:'Silvester-Pack',punkte:[{t:'Hol dir das exklusive Silvester-Pack. Laufe am 31.12. mindestens 6,9 km in einem einzigen bestätigten Challenge-Lauf.'},{t:'Dein Startpack findest du jetzt direkt im Squad. Health prüft Schlaf- und Wachzeiten auch bei Zeitumstellungen.'}]},
@@ -46830,6 +46831,16 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   resumeTicket=null;
   const link=current={};
   const suspended=()=>!!(link.appInactive||link.nativeInactive||link.pageHidden||document.hidden||HZ.nativePaused);
+  const stale=()=>{
+   const age=Date.now()-link.receivedAt;
+   return age<0||age>3000||performance.now()-link.receivedTick>3000;
+  };
+  const expire=()=>{
+   if(current!==link||value.hidden)return;
+   clearTimeout(link.expiry);link.stableSince=null;
+   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   onGap?.();
+  };
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link)return;
@@ -46852,11 +46863,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    const pause=event.type==='pagehide'||event.type==='sv-native-pause'||
     (event.type==='visibilitychange'&&document.hidden)||(event.type==='sv-app-active'&&event.detail===false);
    // Nach dem Auftauen kann das Rückkehrereignis vor dem überfälligen Timer eintreffen.
-   const age=Date.now()-link.receivedAt;
-   if(!pause&&active()&&age>=0&&age<=3000)return;
-   clearTimeout(link.expiry);link.stableSince=null;
-   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
-   onGap?.();
+   if(pause||!active()||stale())expire();
   };
   const events=['pagehide','sv-native-pause','sv-app-active','pageshow','sv-native-resume','focus'];
   document.addEventListener('visibilitychange',suspend);
@@ -46882,7 +46889,11 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    },1500);
   };
   button.textContent='Abbrechen';status.textContent=reconnectId?'Verbinde erneut …':'Wähle deinen Sensor aus.';
-  link.guard=setInterval(()=>{if(!valid()&&link===current)interrupted()},500);
+  link.guard=setInterval(()=>{
+   if(link!==current)return;
+   if(!valid())interrupted();
+   else if(!value.hidden&&stale())expire();
+  },500);
   link.waiting=setTimeout(()=>{if(link===current)stop('Keine Verbindung. Prüfe Bluetooth und die Pulsübertragung.')},60000);
   // Die Verbindung kann bestehen, obwohl der Sensor keine Messwerte sendet.
   const waitForSignal=()=>{
@@ -46913,12 +46924,9 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
     link.lastSample=now;
     link.recovered=now-link.stableSince>=10000;
    }
-   link.receivedAt=Date.now();waitForSignal();
+   link.receivedAt=Date.now();link.receivedTick=performance.now();waitForSignal();
    value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Bluetooth';
-   link.expiry=setTimeout(()=>{
-    if(link!==current)return;
-    value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';onGap?.();
-   },3001); // Wie bei fwPulsVeraltet endet die Live-Anzeige nach drei Sekunden ohne Messpunkt.
+   link.expiry=setTimeout(expire,3001);
    onSample?.(bpm);
   };
   try{
@@ -77585,13 +77593,13 @@ const P696Engine = (() => {
     return {dt,m,luecke,zaehlt:luecke?v<=grenze:dt>=0.2&&v>=0.55&&v<=7};
   }
   // beginn und ende in Sekunden. Zeit = Ende minus Beginn, Zwischenzeiten ab Beginn.
-  function strecke(points,{beginn,ende,grenze}) {
+  function strecke(points,{beginn,ende,grenze,free=false}) {
     let m=0,gemessen=0,mess=0,bruecken=0,zuSchnell=0,last=null; const splits=[],gut=points.filter(genau),t0=beginn??points[0]?.[0]??0;
     gut.forEach((p,i)=>{
       const s=schritt(gut[i-1],p,grenze); if(!s)return;
       if(!s.zaehlt){if(s.luecke)zuSchnell++;return;}
       const before=m; m+=s.m;
-      if(s.luecke){if(s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
+      if(s.luecke){if(free?s.m>0:s.m>=50)bruecken++;}else{gemessen+=s.m;mess+=s.dt;last=s;}
       for(let k=Math.floor(before/1000)+1;k<=Math.floor(m/1000);k++) splits.push(Math.round(p[0]-(m-k*1000)/s.m*s.dt-t0));
     });
     return {m,sec:Math.max(0,Math.floor((ende??points.at(-1)?.[0]??t0)-t0)),splits,gemessen,mess,flott:mess>0&&gemessen/mess>grenze,bruecken,zuSchnell,last};
@@ -77791,7 +77799,7 @@ const P696Tracker = (() => {
     const ende=r.phase==='recording'?Math.max(jetzt,r.data.punkte.at(-1)[0]):r.data.ende?Date.parse(r.data.ende)/1000:r.data.punkte.at(-1)[0];
     return Math.max(0,Math.floor(Math.min(ende,(r.until||Infinity)/1000)-beginnS(r)));
   }
-  const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r)});
+  const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r),free:r.c==='free-run'});
   // Nach einer Lücke erst wieder messen: Wer weiterläuft, kommt in drei Minuten über 35 m. Ohne neue Messung gelten 15 Minuten ab der Rückkehr.
   function standZuLang(t=Date.now()/1000){
     if(stillSeit(t)<STILL_S)return false;
