@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.890',v:'0.99.890',datum:'2026-12-28',titel:'Free Run',kurz:'Direkt zum Ergebnis',punkte:[{t:'Nach dem Speichern liegt der Fokus auf „Im Ziel“. Bei einem kurzen Speicherabbruch prüft die App, ob dein Lauf schon im Verlauf steht, bevor sie die Zwischenkopie entfernt.'}]},
   {id:'0.99.889',v:'0.99.889',datum:'2026-12-28',titel:'Reaktionen im Run Club',kurz:'Halte den Daumen gedrückt und ziehe zum Emoji.',punkte:[{t:'Lass außerhalb der Auswahl los, um abzubrechen. Beim Schreiben unter einem Foto bleibt dein nächster Entwurf erhalten, wenn der vorige Kommentar bestätigt wird.'}]},
   {id:'0.99.888',v:'0.99.888',datum:'2026-12-28',titel:'Deine Karten im Großformat',kurz:'Tippe eine Sonderkarte in deiner Sammlung an.',punkte:[{t:'Ziehe sie leicht zur Seite, um sie zu neigen. Wische weiter, um zu blättern. Im Querformat hast du mehr Platz für die Motive.'}]},
   {id:'0.99.887',v:'0.99.887',datum:'2026-12-28',titel:'Sicher ins Ziel',kurz:'Bei Speicherproblemen kannst du es direkt erneut versuchen.',punkte:[{t:'Die Speicheraktion bleibt bei GPS-Meldungen an Ort und Stelle. Deckt die Ortskarte deine Strecke ab, entfällt die Kartenanfrage.'}]},

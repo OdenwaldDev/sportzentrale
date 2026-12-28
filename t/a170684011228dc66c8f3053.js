@@ -2005,6 +2005,11 @@
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
+          const heading=modal.querySelector('.fr-hero h2');
+          if(heading){
+            heading.tabIndex=-1;
+            heading.focus({preventScroll:true});
+          }
         }}
       }catch(err){say(err.message||'Bitte erneut versuchen.')}
       finally{waiting=false;btn.disabled=false;if(valid())tick()}

@@ -717,7 +717,18 @@ const P696Tracker = (() => {
     const r=run,epoch=session,valid=()=>r&&run===r&&r.owner===owner()&&session===epoch;
     await pausing;if(!valid())return;
     await cleanup();await writing.catch(()=>{});if(!valid())return;
-    await E.remove(r.key);if(!valid())return;
+    try{await E.remove(r.key)}
+    catch(err){
+      // Nur eine bereits gesicherte Free-Run-Kopie nach einem Transaktionsabbruch erneut entfernen.
+      if(!valid()||!freeRunSaved(r)||(err?.code!=='LOCAL_STORE_FAILED'&&err?.name!=='AbortError'))throw err;
+      const draft=(await E.list(r.owner)).find(x=>x.key===r.key);
+      if(!valid())return;
+      if(draft){
+        if(draft.id!==r.id||!freeRunSaved(draft))throw err;
+        await E.remove(r.key);
+      }
+    }
+    if(!valid())return;
     run=null;unlock();notify();
   }
   function uploadData(row,challengeEnd){
