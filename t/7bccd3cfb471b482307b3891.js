@@ -1396,6 +1396,10 @@
         meters>=5000&&best&&Object.keys(best).length===0?'GPS-Daten reichen für eine Bestzeit nicht aus.':''
       ].filter(Boolean).join(' ');
     }
+    function freeKm(m){
+      if(goal&&m<goal&&goal-m<=5)return fmt(Math.floor(m)/1000,3);
+      return E.displayKm(m);
+    }
     function freeSplits(run){
       if(run.manual||!Array.isArray(run.splits))return '';
       const segments=[];
@@ -1557,7 +1561,7 @@
     }
     modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;if(junior)refreshJuniorBanners();source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
-    const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+E.displayKm(m)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
+    const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+freeKm(m)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let finishCard=null,feedAccess=null,finishedRun=null,preparingNext=false;
     const nav=document.createElement('nav'),feed=document.createElement('section');
     nav.className='fr-switch';nav.setAttribute('aria-label','Free Run');
@@ -1603,7 +1607,7 @@
     function medals(card){
       const {item,team}=card;
       return [1000,5000,10000].filter(m=>eligible696(item,m)).map(m=>{
-        const labels=item.pb.includes(m)?['PB']:[];
+        const labels=Array.isArray(item.pb)&&item.pb.includes(m)?['PB']:[];
         for(const row of team||[])if(row.m===m&&row.s===item.best[m])for(const label of ['WB','TB'])if(row.labels.includes(label)&&!labels.includes(label))labels.push(label);
         return {m,s:item.best[m],labels};
       }).filter(x=>x.labels.length);
@@ -1680,8 +1684,8 @@
       const {days,total,count}=freeWeek(history,Date.now());
       if(count<2)return '';
       const peak=Math.max(...days);
-      return '<section class="fr-week" aria-label="Free Runs dieser Woche"><div>Diese Woche <strong>'+fmt(total/1000,2)+' km</strong></div><ol>'+
-        days.map((m,i)=>'<li><span>'+(m?E.displayKm(m):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
+      return '<section class="fr-week" aria-label="Free Runs dieser Woche"><div>Diese Woche <strong>'+freeKm(total)+' km</strong></div><ol>'+
+        days.map((m,i)=>'<li><span>'+(m?freeKm(m):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
     }
     function freeMonths(entries,at){
       const today=new Date(at),y=today.getFullYear(),m=today.getMonth();
@@ -1701,8 +1705,12 @@
     function goalProgress(){
       if(!goal)return '';
       const {total}=freeWeek(history,Date.now());
-      const label=total>=goal?'Wochenziel erreicht':'Wochenziel';
-      return '<div class="fr-goal"><div><strong>'+label+'</strong><span>'+fmt(total/1000,2)+' von '+fmt(goal/1000,2)+' km</span></div><progress aria-label="Wochenziel in Metern" max="'+goal+'" value="'+Math.min(goal,total)+'"></progress></div>';
+      const remaining=Math.ceil(goal-total);
+      const label=remaining<=0?'Wochenziel erreicht':'Wochenziel';
+      const progress=remaining>0&&remaining<=100&&total>0
+        ?'Noch '+remaining+' m bis '+freeKm(goal)+' km'
+        :freeKm(total)+' von '+freeKm(goal)+' km';
+      return '<div class="fr-goal"><div><strong>'+label+'</strong><span>'+progress+'</span></div><progress class="'+(remaining>0?'fr-goal-open':'')+'" aria-label="Wochenziel in Metern" aria-valuetext="'+label+' · '+progress+'" max="'+goal+'" value="'+Math.min(goal,total)+'"></progress></div>';
     }
     function show(){
       phase='ready';nav.hidden=!feedAccess;
@@ -1714,7 +1722,7 @@
       let caption=junior?'Stoppuhr · ohne GPS':'GPS';
       if(saved){
         const week=freeWeek(history,finishedRun.at);
-        caption='Deine Woche · '+week.count+(week.count===1?' Lauf':' Läufe')+' · '+fmt(week.total/1000,2)+' km';
+        caption='Deine Woche · '+week.count+(week.count===1?' Lauf':' Läufe')+' · '+freeKm(week.total)+' km';
       }
       hero.querySelector('span').textContent=caption;
       const records=[1000,5000,10000].map(m=>{
@@ -1736,10 +1744,11 @@
       area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
-        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+E.displayKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map((x,index)=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (!x.manual&&gapSummary(x)?'<p data-history-gaps>'+esc(gapSummary(x))+'</p>':'')+
           freeSplits(x)+
-          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+'</details>').join(''):'');
+          (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+
+          (!junior&&x.manual===false&&typeof x.id==='string'&&x.id&&finishCard?.item.id!==x.id?action('historyPhoto/'+index,'696 Selfie'):'')+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
       }
@@ -1808,7 +1817,7 @@
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
         if(!metrics.firstElementChild)metrics.innerHTML=junior?'<div class="fr-watch"><span>'+(done?'Free Run · Stoppuhr':'Free Run')+'</span><h2></h2></div>':result(m,s);
-        const values=junior?[clock(s)]:[E.displayKm(m),clock(s),pace(m,s)];
+        const values=junior?[clock(s)]:[freeKm(m),clock(s),pace(m,s)];
         metrics.querySelectorAll(junior?'h2':'b').forEach((el,i)=>{
           if(el.textContent!==values[i])el.textContent=values[i];
         });
@@ -1908,23 +1917,33 @@
           if(valid()){startPage();say('Deine Teambeiträge und Reaktionen wurden gelöscht.')}
           return;
         }
-        if(cmd==='runPhoto'&&finishCard&&!junior){
-          const card=finishCard,{item,punkte}=card;
+        if(!junior&&phase==='ready'&&(cmd==='runPhoto'||/^historyPhoto\/\d+$/.test(cmd))){
+          const archived=cmd!=='runPhoto';
+          const item=archived?history[Number(cmd.split('/')[1])]:finishCard?.item;
+          if(!item||item.manual!==false||!item.id)return;
+          const card=archived?{item,punkte:[]}:finishCard;
+          const {punkte}=card;
           const team=card.posted?null:feedAccess;
-          const current=()=>valid()&&finishCard===card&&phase==='ready';
+          const current=()=>valid()&&phase==='ready'&&(archived?history.includes(item):finishCard===card);
+          const retained=()=>{
+            if(!archived)return true;
+            try{return readFreeHistory().some(x=>x.id===item.id&&x.at===item.at&&x.manual===false&&x.m===item.m&&x.s===item.s)}
+            catch{return false}
+          };
+          if(!current()||!retained())throw Error('Dieser Lauf ist nicht mehr verfügbar.');
           const canPost=()=>current()&&navigator.onLine&&team===feedAccess;
           await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:item.m,zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
             onPost:team?async (url,showData,previewOpen)=>{
-              if(!canPost())throw Error('Mannschaft nicht verfügbar');
+              if(!canPost()||!retained())throw Error('Lauf oder Mannschaft nicht verfügbar');
               // Auch eine kurze Unterbrechung erfordert eine neue Bestätigung.
               const revision=teamRevision;
-              const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team,()=>revision===teamRevision&&previewOpen());
+              const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team,()=>revision===teamRevision&&previewOpen()&&retained());
               if(current()){
                 card.posted=true;
-                const photoButton=area.querySelector('[data-go=runPhoto]');
-                if(photoButton)photoButton.textContent='Selfie für mich';
-                void openFeed();
-                say(posted?.duplicate?'Dieser Lauf wurde bereits gepostet.':'Dein Selfie ist im Teamfeed.');
+                const photoButton=archived?btn:area.querySelector('[data-go=runPhoto]');
+                if(photoButton){if(archived)photoButton.remove();else photoButton.textContent='Selfie für mich'}
+                if(revision===teamRevision&&canPost())void openFeed();
+                say(posted?.duplicate?'Dieser Lauf wurde bereits gepostet.':'Selfie veröffentlicht · '+(team==='h1'?'1.':'2.')+' Mannschaft');
               }
             }:undefined});
           return;
@@ -2035,7 +2054,7 @@
           void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say((junior?'Gespeichert · '+E.displayKm(m)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
+          say((junior?'Gespeichert · '+freeKm(m)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;
