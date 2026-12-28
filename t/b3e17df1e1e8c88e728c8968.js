@@ -447,7 +447,7 @@ const P696Laufpost = (() => {
     const f = node('figure', '', 'p696-runshot');
     const photo = node('img'); photo.src = jpeg; photo.alt = 'Foto nach dem Lauf';
     const caption = node('figcaption');
-    const km = (Number(run.meter) / 1000).toLocaleString('de-DE', {maximumFractionDigits: 2});
+    const km = P696Engine.displayKm(run.meter);
     const seconds = Number(run.zeit);
     const time = Math.floor(seconds/60) + ':' + String(seconds % 60).padStart(2, '0');
     caption.append(node('b', km+' km'), node('span', time+' min in Bewegung'));
@@ -561,7 +561,7 @@ const P696Laufpost = (() => {
     const label=node('label','Dein Lauf');const select=node('select');
     choices.forEach(run=>{
       const option=node('option',new Date(run.am).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'})+' · '+
-        (Number(run.meter)/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km');
+        P696Engine.displayKm(run.meter)+' km');
       option.value=run.id;select.append(option);
     });label.append(select);section.append(label);
     const actions=node('div','','p696-fotoaktionen');
@@ -656,7 +656,7 @@ const P696Laufpost = (() => {
     art.setAttribute('role','img');
     const ctx=art.getContext('2d',{alpha:false});
     if(!ctx)return;
-    const km=distanceOK?(meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):null;
+    const km=distanceOK?P696Engine.displayKm(meter,true):null;
     const pace=distanceOK&&timeOK&&meter>=50&&seconds*7>=meter?clockImage(Math.round(seconds*1000/meter)):null,duration=timeOK?clockImage(seconds):null;
     const metrics=[km&&['Distanz',km+' km'],duration&&['Zeit',duration],pace&&['Ø Pace',pace+' /km']].filter(Boolean);
     const awards=[];

@@ -839,7 +839,7 @@
         const chart=path?'<svg class="p696-map" role="img" viewBox="0 0 300 140" aria-label="Private GPS-Spur"><path d="'+path+'"></path>'+markers+'</svg>'+(breaks>0?'<p class="p696sp-leise">'+(breaks===1?'1 Unterbrechung':breaks+' Unterbrechungen')+' in der GPS-Spur</p>':''):'<p>Keine durchgehenden GPS-Punkte verfügbar.</p>';
         const history=(r.protokoll||r.pruefungen||[]).map(x=>'<p>'+date(x.am)+' · '+stateLabel(x.nachher)+' · '+km(x.neue_meter)+' km · '+esc(x.grund)+'</p>').join('');
         sheet('Lauf prüfen','<b>'+esc(runner)+'</b><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+'</p><p>'+date(r.beginn)+' bis '+date(r.ende)+'</p><div class="p696-stats rc-review-stats">'+stat(km(r.messmeter??r.meter),'km gemessen')+stat(km(r.meter),'km gewertet')+stat(clock(r.sekunden),'Laufzeit')+'</div>'+chart+
-          '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r.splits)+(typeof r.foto==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.foto)?'<img class="p696-beleg" src="'+r.foto+'" alt="Foto vom Laufband-Display">':'')+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
+          '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r)+(typeof r.foto==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.foto)?'<img class="p696-beleg" src="'+r.foto+'" alt="Foto vom Laufband-Display">':'')+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
           field('Gewertete Distanz in Metern','meter',r.meter,'number','min="0" max="200000" required')+
           select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
       }
@@ -1396,6 +1396,20 @@
         meters>=5000&&best&&Object.keys(best).length===0?'GPS-Daten reichen für eine Bestzeit nicht aus.':''
       ].filter(Boolean).join(' ');
     }
+    function freeSplits(run){
+      if(run.manual||!Array.isArray(run.splits))return '';
+      const segments=[];
+      let sum=0,fastest=Infinity;
+      for(const [i,seconds] of run.splits.entries()){
+        if((i+1)*1000>run.m||!Number.isFinite(seconds)||seconds<=0||(sum+=seconds)>run.s+1)break;
+        fastest=Math.min(fastest,seconds);
+        segments.push(seconds);
+      }
+      if(!segments.length)return '';
+      const lines=segments.map((seconds,i)=>'<li><span>'+(i+1)+'</span><span class="fr-pace-track"><span style="width:'+Math.round(100*fastest/seconds)+'%"></span></span><b>'+clock(seconds)+'</b></li>');
+      return '<section class="fr-pace-chart" aria-label="Kilometerzeiten"><span class="fr-pace-units"><span>km</span><span>min/km</span></span><ol>'+lines.slice(0,5).join('')+'</ol>'+
+        (lines.length>5?'<details><summary>Ab km 6</summary><ol start="6">'+lines.slice(5).join('')+'</ol></details>':'')+'</section>';
+    }
     function readFreeHistory(beforeStart=false){
       let raw;
       try{raw=localStorage.getItem(key)}catch{if(beforeStart)throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff vor dem Start.');throw Error('Gerätespeicher gesperrt. Erlaube den Zugriff und speichere erneut.')}
@@ -1543,7 +1557,7 @@
     }
     modal.addEventListener('close',()=>{finishCard=null;clearInterval(timer);clearFreeMap();stopPulse();window.removeEventListener('p696track',tick);modal.remove();if(freeDialog===modal)freeDialog=null;if(junior)refreshJuniorBanners();source?.focus()},{once:true});
     const pace=(m,s)=>m>=50&&s?clock(Math.round(1000*s/Math.round(m))):'–';
-    const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+fmt(m/1000,2)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
+    const result=(m,s)=>'<div class="fr696-numbers"><div><b>'+E.displayKm(m)+'</b>km</div><div><b>'+clock(s)+'</b>Zeit</div><div><b>'+pace(m,s)+'</b>min/km</div></div>';
     let finishCard=null,feedAccess=null,finishedRun=null,preparingNext=false;
     const nav=document.createElement('nav'),feed=document.createElement('section');
     nav.className='fr-switch';nav.setAttribute('aria-label','Free Run');
@@ -1667,7 +1681,7 @@
       if(count<2)return '';
       const peak=Math.max(...days);
       return '<section class="fr-week" aria-label="Free Runs dieser Woche"><div>Diese Woche <strong>'+fmt(total/1000,2)+' km</strong></div><ol>'+
-        days.map((m,i)=>'<li><span>'+(m?fmt(m/1000,2):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
+        days.map((m,i)=>'<li><span>'+(m?E.displayKm(m):'')+'</span><i aria-hidden="true" style="height:'+Math.max(2,Math.round(m/peak*40))+'px"></i>'+['Mo','Di','Mi','Do','Fr','Sa','So'][i]+'</li>').join('')+'</ol></section>';
     }
     function freeMonths(entries,at){
       const today=new Date(at),y=today.getFullYear(),m=today.getMonth();
@@ -1722,9 +1736,9 @@
       area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
-        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+fmt(x.m/1000,2)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+        (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map(x=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+E.displayKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
           (!x.manual&&gapSummary(x)?'<p data-history-gaps>'+esc(gapSummary(x))+'</p>':'')+
-          (Array.isArray(x.splits)?x.splits:[]).map((sec,i)=>'<p>km '+(i+1)+' · '+clock(sec)+' min/km</p>').join('')+
+          freeSplits(x)+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+'</details>').join(''):'');
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
@@ -1794,7 +1808,7 @@
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
         if(!metrics.firstElementChild)metrics.innerHTML=junior?'<div class="fr-watch"><span>'+(done?'Free Run · Stoppuhr':'Free Run')+'</span><h2></h2></div>':result(m,s);
-        const values=junior?[clock(s)]:[fmt(m/1000,2),clock(s),pace(m,s)];
+        const values=junior?[clock(s)]:[E.displayKm(m),clock(s),pace(m,s)];
         metrics.querySelectorAll(junior?'h2':'b').forEach((el,i)=>{
           if(el.textContent!==values[i])el.textContent=values[i];
         });
@@ -2021,7 +2035,7 @@
           void reconcileBest();
           const similar=history.slice(1).find(x=>Math.abs(x.m-m)<m*.15);
           const delta=similar?Math.round(1000*(s/m-similar.s/similar.m)):0;
-          say((junior?'Gespeichert · '+fmt(m/1000,2)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
+          say((junior?'Gespeichert · '+E.displayKm(m)+' km in '+clock(s)+'\u00a0min. ':'Gespeichert. ')+(similar?'Bei ähnlicher Strecke '+(delta===0?'gleiches Tempo.':Math.abs(delta)+' s/km '+(delta>0?'langsamer.':'schneller.'))+' ':'')+(beatMs>=5000?pulseMean(s)+' · '+pulseCoverage(s)+'. ':'')+(e==='2'||f==='2'?'Fordernder Lauf. Plane Zeit für Erholung ein.':''));
         }
         if(cmd==='save'||cmd==='drop'){if(junior)clearJuniorTimer(uid);else if(r?.free)await T.discard();started=ended=beatMs=beatArea=0;pulseTimes.fill(0);lastBeat=null;if(valid()){
           show();area.parentElement.scrollTop=0;

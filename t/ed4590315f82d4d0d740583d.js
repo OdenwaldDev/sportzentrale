@@ -454,7 +454,7 @@ const P696 = (() => {
   let lastLive='',queuedHome=null,lastReceipt=null;
   const esc=x=>String(x??'').replace(/[<>&"']/g,ch=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[ch]));
   const fmt=(n,d=1)=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:d});
-  const km=m=>fmt(m/1000,2), clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const km=m=>E.displayKm(m), clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
   const date=t=>new Date(t).toLocaleString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const deadline=t=>new Date(t).toLocaleString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(t));
@@ -715,19 +715,28 @@ const P696 = (() => {
     }).join('');
   }
   const paceEligible=r=>Number.isFinite(r.meter)&&r.meter>=5000&&Number.isFinite(r.zeit)&&r.zeit>0;
+  function checkedSplits(r){
+    if(!Array.isArray(r.splits)||!Number.isFinite(r.meter)||!Number.isFinite(r.zeit))return [];
+    const rows=[];
+    let last=0,elapsed=0;
+    for(const point of r.splits){
+      if(!Array.isArray(point))return [];
+      const [n,t]=point;
+      if(n===0&&t===0&&last===0)continue;
+      if(!Number.isInteger(n)||n<=last||n*1000>r.meter||!Number.isFinite(t)||t<=elapsed||t>r.zeit)return [];
+      rows.push([n,t,n===last+1?t-elapsed:null]);
+      last=n;elapsed=t;
+    }
+    return rows;
+  }
   function rankTime(r,target){
     if(!paceEligible(r)||r.meter<target*1000)return null;
     if(r.meter===target*1000)return r.zeit;
-    if(!Array.isArray(r.splits))return null;
     const split=new Map([[0,0]]);
-    let last=0,elapsed=0,best=Infinity;
-    for(const point of r.splits){
-      if(!Array.isArray(point))return null;
-      const [n,t]=point;
-      if(n===0&&t===0&&last===0)continue;
-      if(!Number.isInteger(n)||n<=last||n*1000>r.meter||!Number.isFinite(t)||t<=elapsed||t>r.zeit)return null;
+    let best=Infinity;
+    for(const [n,t] of checkedSplits(r)){
       if(split.has(n-target))best=Math.min(best,t-split.get(n-target));
-      split.set(n,t);last=n;elapsed=t;
+      split.set(n,t);
     }
     return Number.isFinite(best)?best:null;
   }
@@ -1769,9 +1778,10 @@ const P696 = (() => {
     const nav=(dir,txt,disabled)=>'<button type="button" class="p696-btn" data-go="monat/'+dir+'" '+(disabled?'disabled':'')+'>'+txt+'</button>';
     return '<section class="p696-block" id="p696calendar"><h3>Trainingskalender</h3><div class="p696-between">'+nav('zurueck','Zurück',month<=begin)+'<b>'+monthLabel(month)+'</b>'+nav('weiter','Weiter',month>=end)+'</div><div class="p696-calendar">'+['Mo','Di','Mi','Do','Fr','Sa','So'].map(t=>'<small>'+t+'</small>').join('')+cells+'</div></section>';
   }
-  function splitsTable(splits){
+  function splitsTable(r){
+    const splits=checkedSplits({splits:r.splits,meter:r.messmeter??r.meter,zeit:r.sekunden??r.zeit});
     if(!splits?.length)return '';
-    return '<table class="p696-splits"><caption>Kilometerzeiten</caption><thead><tr><th>km</th><th>Abschnitt</th><th>Gesamt</th></tr></thead><tbody>'+splits.map(([n,s],i)=>'<tr><th>'+n+'</th><td>'+clock(s-(i?splits[i-1][1]:0))+'</td><td>'+clock(s)+'</td></tr>').join('')+'</tbody></table>';
+    return '<table class="p696-splits"><caption>Kilometerzeiten</caption><thead><tr><th>km</th><th>Abschnitt</th><th>Gesamt</th></tr></thead><tbody>'+splits.map(([n,s,segment])=>'<tr><th>'+n+'</th><td>'+(segment===null?'—':clock(segment))+'</td><td>'+clock(s)+'</td></tr>').join('')+'</tbody></table>';
   }
   const trophyTier=b=>b.titel==='PROJECT 696 GOLD'?'Gold':metals[b.stufe];
   function trophiesForSeason(){return (locker?.trophaeen||[]).filter(t=>t.challenge_id?t.challenge_id===d.id:t.challenge===d.name);}
@@ -1794,7 +1804,7 @@ const P696 = (() => {
       (spielRunde()?'':'<details><summary>'+aktiv+' Aktiv-XP · Level '+(1+Math.floor(aktiv/100))+'</summary><p>Pro voller Bewegungsminute gibt es 1 XP. Nach zehn Minuten zählen fünf Minuten doppelt. Alle 100 Aktiv-XP steigt dein persönliches Level. Nur bestätigte Läufe zählen hier. Die Teamwertung bleibt gleich.</p></details>');
     const history=(d.meine||[]).map(r=>{
       const groups=Object.entries(r.gruppen||{}).map(([n,m])=>km(m)+' km mit '+esc(n)+' Läufern').join(' · ');
-      return '<details data-run-id="'+esc(r.id)+'"><summary>'+esc(date(r.am))+' · '+km(r.meter)+' km · '+stateLabel(r.status)+'</summary><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+' · '+clock(r.zeit)+' in Bewegung</p>'+(spielRunde()?(groups?'<p>'+groups+'</p>':''):'<p>'+fmt(r.basis)+' Basis-XP · '+fmt(r.bonus)+' Wolfpack-XP'+(groups?' · '+groups:'')+'</p>')+(r.gruppenhinweis||r.gruppe_status==='abgelehnt'?'<p>'+esc(groupLabel(r.gruppe_status))+' · '+esc(r.gruppenhinweis||'')+'</p>':'')+((r.gruende||[]).length?'<p>'+esc(r.gruende.join(' · '))+'</p>':'')+splitsTable(r.splits)+action('loeschen/'+r.id,'Lauf löschen')+'</details>';
+      return '<details data-run-id="'+esc(r.id)+'"><summary>'+esc(date(r.am))+' · '+km(r.meter)+' km · '+stateLabel(r.status)+'</summary><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+' · '+clock(r.zeit)+(spielRunde()&&r.quelle==='gps'?' Gesamtzeit':' in Bewegung')+'</p>'+(spielRunde()?(groups?'<p>'+groups+'</p>':''):'<p>'+fmt(r.basis)+' Basis-XP · '+fmt(r.bonus)+' Wolfpack-XP'+(groups?' · '+groups:'')+'</p>')+(r.gruppenhinweis||r.gruppe_status==='abgelehnt'?'<p>'+esc(groupLabel(r.gruppe_status))+' · '+esc(r.gruppenhinweis||'')+'</p>':'')+((r.gruende||[]).length?'<p>'+esc(r.gruende.join(' · '))+'</p>':'')+splitsTable(r)+action('loeschen/'+r.id,'Lauf löschen')+'</details>';
     }).join('');
     const categories={basis:'Laufkilometer',wolfpack:'Wolfpack',mission:'Missionen',achievement:'Abzeichen',item:'Items',distanzitem:'Distanzbooster'};
     const ledger=new Map();

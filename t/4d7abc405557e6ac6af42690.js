@@ -199,7 +199,15 @@ const P696Engine = (() => {
     }
     return best;
   }
-  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,routeParts,routeLines,reviewMap,mapPath,ftms};
+  // Unmittelbar vor einer Rekordgrenze keine noch fehlenden Meter aufrunden.
+  function displayKm(meters,fixed=false){
+    const m=Number(meters)||0;
+    const edge=[5000,10000].some(goal=>m<goal&&m>=goal-5);
+    return ((edge?Math.floor(m):m)/1000).toLocaleString('de-DE',{
+      minimumFractionDigits:fixed?2:0,maximumFractionDigits:edge?3:2
+    });
+  }
+  return {displayKm,freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,routeParts,routeLines,reviewMap,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
