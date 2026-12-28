@@ -191,7 +191,9 @@
 
   // ===== Stufe 5 (472): Wochenwertung, Duell, Wochenabschluss, Foto-Aufgabe, gemeinsamer Lauf =====
   const LISTEN=[['km','Laufkilometer'],['minuten','Trainingsminuten'],['t5','Schnellste 5 km'],['t10','Schnellste 10 km']];
-  const wertTxt=(l,v)=>v==null?'':l==='km'?km(v)+' km':l==='minuten'?goldTxt(v):dauer(v);
+  // Ranglisten müssen auch Unterschiede von einem Meter sichtbar lassen.
+  const rangKm=m=>(Number(m||0)/1000).toLocaleString('de-DE',{maximumFractionDigits:3})+' km';
+  const wertTxt=(l,v)=>v==null?'':l==='km'?rangKm(v):l==='minuten'?goldTxt(v):dauer(v);
   function duellFrist({heute,bis}){
     const tage=tageBis(heute,bis);
     if(!Number.isFinite(tage))return '';
@@ -452,13 +454,22 @@
   }
   // Podest und Liste der Gold-Tabelle, auch für „Vor dem Start“ (dort nur, wer schon Gold hat)
   function goldListe(z,distance=false){
-    const value=x=>distance?km(x.meter)+' km':goldTxt(x.gold);
+    const value=x=>distance?rangKm(x.meter):goldTxt(x.gold);
+    const decisive=new Set();
+    if(!distance)z.forEach((x,i)=>{
+      const prev=z[i-1];
+      if(prev&&+prev.gold===+x.gold&&+prev.platz!==+x.platz&&Number.isFinite(prev.meter)&&Number.isFinite(x.meter)&&prev.meter!==x.meter)decisive.add(+x.gold);
+    });
+    const extra=x=>decisive.has(+x.gold)&&Number.isFinite(x.meter)?'<small class="rc-rank-km">'+rangKm(x.meter)+'</small>':'';
     const ich=z.find(x=>x.meins),vor=ich?z.filter(x=>x.platz<ich.platz).sort((a,b)=>b.platz-a.platz)[0]:null;
     const name=x=>x.meins?'<b>Du</b>':esc(x.name);
+    // Bei geteilten Medaillenrängen suggerieren unterschiedlich hohe Stufen eine falsche Reihenfolge.
+    const shared=z.slice(1,4).some((x,i)=>+x.platz<=3&&+x.platz===+z[i].platz);
+    const offset=shared?0:3;
     const drei=z.slice(0,3),podest=[drei[1],drei[0],drei[2]].filter(Boolean);
-    return '<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
-      return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span></div></div>';}).join('')+'</div>'+
-      (z.length>3?'<ol class="p696sp-liste2">'+z.slice(3).map(x=>'<li class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+'</b></li>').join('')+'</ol>':'');
+    return (shared?'':'<div class="p696sp-podest2'+(distance?' is-distance':'')+'">'+podest.map(x=>{const f=x===drei[0]?'gold':x===drei[1]?'silber':'bronze';
+      return '<div class="p696sp-stufe '+f+(x.meins?' ich':'')+'">'+portrait({id:x.spieler,name:x.name},f+' gross')+'<span class="p696sp-pname">'+name(x)+'</span><div class="p696sp-sockel"><b>'+esc(x.platz)+'</b><span>'+value(x)+'</span>'+extra(x)+'</div></div>';}).join('')+'</div>')+
+      (z.length>offset?'<ol class="p696sp-liste2'+(shared?' rc-shared':'')+'">'+z.slice(offset).map(x=>'<li data-rank="'+esc(x.platz)+'" class="'+(x.meins?'ich':'')+'"><b class="p696sp-pos2">'+esc(x.platz)+'</b>'+portrait({id:x.spieler,name:x.name})+'<span>'+(x.meins?'<b>Du</b>'+(vor&&!distance?' · noch '+goldTxt(vor.gold-x.gold+1)+' bis Platz '+esc(vor.platz):''):esc(x.name))+'</span><b>'+value(x)+extra(x)+'</b></li>').join('')+'</ol>':'');
   }
   function tabelleHtml(d,s){
     const optionen=winterPreise(d)?'<button type="button" class="p696sp-preise" data-spiel="preise" aria-label="'+winterPreisTitel()+'"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>':'';

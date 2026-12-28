@@ -1,3 +1,5 @@
+/* =====================================================================
+   Sportzentrale Beta 0.40 (Mein Spieltag) · 0.39 (Look) · 0.38 Lukas' Änderungswünsche (strukturiert und harmonisiert)
    1. Navigation: Seitenleiste scrollt bis zum letzten Eintrag, alle Bereiche auf allen Geräten
    2. Aufgabensteuerung: Termine, Aufgaben, Vorstand & Ziele an einem Ort
    3. Mannschaft → Spieler: aufgeräumte Spalten, Erklärung an jedem Tabellenkopf, breite Tabellen seitlich blättern
