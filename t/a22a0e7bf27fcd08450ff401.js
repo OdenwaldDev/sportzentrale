@@ -1346,11 +1346,11 @@ const P696Club = (() => {
     if(onSheet){
       attribution.push('<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>');
       attribution.push('<a href="./project696/maps/moerlenbach-daten.geojson.gzip" download="moerlenbach-daten.geojson.gz" aria-label="Verwendete Kartendaten unter ODbL 1.0 herunterladen">Daten</a>');
-      if(outside)attribution.push('<span>Teilweise außerhalb der Ortskarte</span>');
-    }else attribution.push('<span>GPS-Spur außerhalb der Ortskarte</span>');
+      if(outside)attribution.push('<span>Kartenrand erreicht</span>');
+    }else attribution.push('<span>Nur GPS-Spur</span>');
     if(outside||!onSheet){
       const fix=all[all.length-1];
-      attribution.push('<a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/#map=16/'+fix[0].toFixed(3)+'/'+fix[1].toFixed(3)+'">Umgebung bei OpenStreetMap öffnen</a>');
+      attribution.push('<a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/#map=16/'+fix[0].toFixed(3)+'/'+fix[1].toFixed(3)+'" aria-label="Umgebung bei OpenStreetMap öffnen">OpenStreetMap ↗</a>');
     }
     const bg=color.base;
     return '<figure class="run-map" style="margin:0;color:'+color.ink+';background:'+bg+';overflow:hidden"><svg viewBox="0 0 '+width+' '+height+'" style="display:block;width:100%;height:auto" role="img" aria-label="'+(onSheet?'Ortskarte Mörlenbach mit Laufstrecke':'Laufspur in GPS-Koordinaten')+'"><rect width="100%" height="100%" fill="'+bg+'"/><path d="'+grid.join('')+'" stroke="'+color.grid+'" stroke-width=".6"/>'+cover+'<g font-family="system-ui,sans-serif">'+words.join('')+'</g>'+
