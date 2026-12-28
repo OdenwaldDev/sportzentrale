@@ -314,6 +314,15 @@ document.addEventListener('visibilitychange',()=>document.body.classList.toggle(
 // Mein Konto: Haptik an/aus
 { const _acc43=svAccount; svAccount=function(){ const r=_acc43.apply(this,arguments);
   try{ const M=document.getElementById('modal'), app=[...M.querySelectorAll('.editsec')].find(x=>/^App/.test((x.querySelector('h4')||{}).textContent||''));
+    if(app&&typeof SVU!=='undefined'&&SVU?.id&&!SVU.jugend_spieler&&SVU.role==='spieler'&&!M.querySelector('[data-fit-xp]')){
+      const owner=SVU.id,slot=document.createElement('div');slot.dataset.fitXp='';app.before(slot);
+      SVB.sb.rpc('fitinn_mein_verlauf').then(({data,error})=>{
+        if(error||!slot.isConnected||owner!==SVU?.id||!Number.isSafeInteger(data?.einheiten)||!Number.isSafeInteger(data?.bonus_xp))return;
+        const xp=data.einheiten*100+data.bonus_xp;
+        if(!xp)return;
+        slot.className='editsec';slot.innerHTML='<h4>Fit-Inn · Level '+(1+Math.floor(xp/500))+'</h4><progress aria-label="Fit-Inn-Level" max="500" value="'+xp%500+'"></progress><p>'+xp+' XP · davon '+data.bonus_xp+' Booster-XP</p>';
+      },()=>{});
+    }
     if(M&&app&&!M.querySelector('[data-hap43]')){ const on=sv43HapOn();
       app.insertAdjacentHTML('beforeend',`<label class="hap43l"><span><b>Haptik</b><small>Kurzes Tippen-Gefühl bei Navigation und Meldungen (Android, iPhone ab iOS 18)</small></span><input type="checkbox" data-hap43 ${on?'checked':''}></label>`);
       M.querySelector('[data-hap43]').onchange=e=>{ try{ localStorage.setItem('svHaptik',e.target.checked?'an':'aus'); }catch(x){} if(e.target.checked)svHaptic('success'); }; } }catch(e){}

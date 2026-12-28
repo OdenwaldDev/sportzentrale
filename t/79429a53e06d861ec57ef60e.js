@@ -709,7 +709,7 @@
       '<label>Tag<input type="date" name="tag" max="'+heute()+'" value="'+heute()+'"></label>'+
       '<div class="p696sp-seg" role="radiogroup" aria-label="Art der Einheit"><label><input type="radio" name="art" value="lauf" checked><span>Lauf</span></label><label><input type="radio" name="art" value="sport"><span>Anderer Sport</span></label></div>'+
       '<div data-teil="lauf"><div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" placeholder="47:10"></label></div></div>'+
-      '<div data-teil="sport" hidden><label>Sportart<select name="sport">'+(w.sportarten||Object.keys(SPORT)).map(k=>'<option value="'+esc(k)+'">'+esc(SPORT[k]||k)+'</option>').join('')+'</select></label><label>Minuten<input name="minuten" type="number" inputmode="numeric"></label></div>'+
+      '<div data-teil="sport" hidden><label>Sportart<select name="sport">'+(w.sportarten||Object.keys(SPORT)).filter(k=>k!=='kraft'&&k!=='kurs').map(k=>'<option value="'+esc(k)+'">'+esc(SPORT[k]||k)+'</option>').join('')+'</select></label><label>Minuten<input name="minuten" type="number" inputmode="numeric"></label></div>'+
       '<label>Grund<input name="grund" maxlength="300" placeholder="App war ausgefallen"></label>',
       async f=>{
         const art=f.get('art'),p={client:crypto.randomUUID(),person:f.get('person'),tag:f.get('tag'),art,grund:String(f.get('grund')||'').trim()};
@@ -880,6 +880,15 @@
     if(!owner||!dlg.open||states.get(d)!==s)return;
     const sub=blatt(dlg,'Mörlini','<div class="ml-book" tabindex="0" aria-label="Mörlini durchblättern"><button class="ml-cover" type="button" aria-label="Mörlini aufschlagen"></button><div class="ml-paper"><div class="ub-buch"></div></div></div><div class="ny-nav"><button type="button" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" aria-label="Nächste Seite">›</button></div>');
     sub.classList.add('ml-album','ub-album');sub.ohneNeuladen=true;
+    if(window.svRingside){
+      const fit=document.createElement('button');fit.type='button';fit.textContent='Fit-Inn · Wrestling Legends →';
+      fit.onclick=()=>window.svRingside(()=>sub.open&&dlg.open&&owner===P696Tracker.owner()&&states.get(d)===s);
+      sub.querySelector('.ny-nav').after(fit);
+      if(window.svKontoAlbum&&!d.admin){
+       const own=document.createElement('button');own.type='button';own.textContent='Mein Vereinsalbum →';
+       own.onclick=()=>window.svKontoAlbum(()=>sub.open&&dlg.open&&owner===P696Tracker.owner()&&states.get(d)===s);fit.after(own);
+      }
+    }
     const book=sub.querySelector('.ml-book'),cover=book.firstChild,last=book.lastChild;
     const [prev,next]=sub.querySelectorAll('.ny-nav button'),count=sub.querySelector('output');
     const pages=[cover];
@@ -913,7 +922,7 @@
     let at=0,drag=null;
     const paint=()=>{
       pages.forEach((p,i)=>{p.inert=i!==at;p.style.zIndex=String(pages.length-i);p.style.transform=i<at?'rotateY(-103deg)':'rotateY(0deg)';p.style.visibility=i>at+1?'hidden':'visible'});
-      count.textContent=at===0?'Mörlini':at===pages.length-1?'Unikate':at+' / '+(pages.length-1);
+      count.textContent=at===0?'Cover':at===pages.length-1?'Unikate':at+' / '+(pages.length-1);
       prev.disabled=!at;next.disabled=at===pages.length-1;
     };
     function go(i){
@@ -1239,6 +1248,9 @@
     });
   }
   function bind(dlg,d,refresh,msg,zeichnen){
+    const introOwner=P696Tracker.owner();
+    if(dlg.querySelector('[data-spiel-start]')&&states.get(d)?.teilnahme&&!d.jugendschutz)
+      window.svPackIntro?.('lauf',introOwner,()=>dlg.open&&introOwner===P696Tracker.owner()&&!!dlg.querySelector('[data-spiel-start]'));
     dlg.querySelectorAll('details.p696sp-adminfold').forEach((group,i)=>{
       const state=dlg.__rcGroups||(dlg.__rcGroups={});
       group.open=!!state[i];

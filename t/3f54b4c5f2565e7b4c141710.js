@@ -463,7 +463,7 @@ const P696Spiel = (() => {
     }
     let shot=null,foto=null,shotNr=0,fotoNr=0,leseAuftrag=null;
     const bearbeitet=new Set();
-    const arten=(w.sportarten||Object.keys(SPORT)).map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
+    const arten=(w.sportarten||Object.keys(SPORT)).filter(k=>k!=='kraft'&&k!=='kurs').map(k=>'<label class="p696sp-chip"><input type="radio" name="sport" value="'+esc(k)+'"><span>'+esc(SPORT[k]||k)+'</span></label>').join('');
     // Aufzeichnen führt zum Reiter Laufen; die Aufzeichnung wird dort ohne Nachweis zur Einheit (467, p696_einheit_aus_lauf).
     const aufzeichnen=!!dlg.querySelector('[data-go="tab/lauf"]');
     const sub=blatt(dlg,'Einheit eintragen',

@@ -462,7 +462,8 @@ function fiKursliste(e,L){
   const entry=x.antrag&&L.find(z=>z.id===x.antrag);
   const index=entry&&entry.status===x.antrag_status?({spieler:0,verein:1,aktiv:3}[entry.status]??2):2;
   const time=x.verstanden===true?'Uhrzeit bestätigt':'Uhrzeit offen';
-  const content='<b>'+name+'</b><small>'+time+'</small>';
+  const content='<b>'+name+'</b><small>'+time+'</small>'+
+   (index===3&&e.status==='fix'&&!e.interesse&&Date.now()>=Date.parse(e.beginn)&&Date.now()<=Date.parse(e.beginn)+604800000?'<button type="button" data-kurspack="'+fiE(x.antrag)+'">Teilnahme bestätigen</button>':'');
   groups[index].push(entry&&index!==3?'<button type="button" data-fi-id="'+fiE(entry.id)+'">'+content+'<span>Antrag öffnen</span></button>':'<div>'+content+'</div>');
  }
  return '<section class="fi-kursliste">'+groups.map((rows,i)=>rows.length?'<h4>'+labels[i]+' · '+rows.length+'</h4>'+rows.join(''):'').join('')+
@@ -536,51 +537,20 @@ async function fiListe(){
     ${L.length ? `<ul class="fi-liste">${L.map(x => `<li><button type="button" data-fi-id="${fiE(x.id)}"><span class="fi-av" aria-hidden="true">${fiE((x.name || '?').trim()[0] || '?')}</span>
       <span class="fi-tx"><b>${fiE(x.name)}</b><small>${fiE((x.angaben && x.angaben.mannschaft) || '')} · ${fiE(FI_ST_L[x.status] || x.status)}${r.termin && x.gruppe ? ' · Gruppentermin' : ''}${x.pakete ? ' · ' + x.pakete + ' Zusatzpaket' + (x.pakete > 1 ? 'e' : '') : ''}${x.mail_fehler ? ' · Mail nicht raus' : ''}</small></span>
       <span class="fi-st fi-${fiE(x.status)}">${fiE(FI_ST_L[x.status] || x.status)}</span></button></li>`).join('')}</ul>` : '<p class="note">Noch keine Anmeldungen.</p>'}</div>`);
-  M.querySelectorAll('[data-fi-id]').forEach(b => b.onclick = () => current()&&b.isConnected&&fiGegen(b.dataset.fiId));
-  const nachfrage=M.querySelector('.fi-nachfrage');
-  if(nachfrage)fiNachfrage(nachfrage,listen.athletik.beginn,current);
-  M.querySelectorAll('[data-fi-einheit]').forEach(b=>b.onclick=async()=>{
-    const [art,status]=b.dataset.fiEinheit.split(':');
-    if(!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Bestätigen und die gemeldeten Spieler benachrichtigen';return;}
-    b.disabled=true;
-    try{const {error}=await fiSb().rpc('fitinn_einheit_status',{p_art:art,p_status:status});if(error)throw error;await fiListe();}
-    catch(e){b.disabled=false;b.textContent=e.message||'Erneut versuchen';}
-  });
-  M.querySelectorAll('[data-fi-tm]').forEach(b => b.onclick = async () => { if(!b.dataset.sicher){ b.dataset.sicher = '1'; b.textContent = b.dataset.fiTm === 'fix' ? 'Wirklich? Alle gemeldeten Spieler bekommen Bescheid' : 'Wirklich absagen? Alle gemeldeten Spieler bekommen Bescheid'; return; }
-    b.disabled = true; try{ const { data, error } = await fiSb().rpc('fitinn_termin_setzen', { p_status: b.dataset.fiTm }); if(error) throw error; FI.am = 0; await fiListe(); fiKarten(true);
-      const h = document.getElementById('fiTmMsg'); if(h) h.textContent = (data && data.benachrichtigt != null) ? data.benachrichtigt + ' Spieler benachrichtigt.' : ''; }
-    catch(e){ b.disabled = false; b.textContent = (e && e.message) || 'Hat nicht geklappt'; } });
-}
-function fiTerminLeit(tm, L){
-  const da = L.filter(x => x.gruppe && ['spieler', 'verein', 'aktiv'].includes(x.status));
-  return `<div class="fi-termin"><b>${fiE(tm.titel || 'Gruppentermin')}</b><span>${fiE(tm.kurz || '')}</span>
-    <span class="fi-hl">${da.length} ${da.length === 1 ? 'Spieler gemeldet' : 'Spieler gemeldet'}${tm.status === 'fix' ? ', Termin steht' : tm.status === 'abgesagt' ? ', abgesagt' : ''}</span>
-    ${da.length ? `<small>${fiE(da.map(x => x.name).join(', '))}</small>` : ''}
-    ${tm.status !== 'abgesagt' ? `<div class="btnrow">${tm.status !== 'fix' ? `<button type="button" class="btn" data-fi-tm="fix">Termin steht, Spieler benachrichtigen</button>` : ''}<button type="button" class="btn ghost" data-fi-tm="abgesagt">Termin absagen</button></div>` : ''}
-    <small id="fiTmMsg" role="status"></small></div>`;
-}
-let fiAnfrage=null;
-async function fiGegen(id,meld){
-  if(!fiAnfrage||fiAnfrage.id!==id){
-    const anfrage={id};
-    anfrage.laden=fiGegenLaden(id,meld).finally(()=>{if(fiAnfrage===anfrage)fiAnfrage=null;});
-    fiAnfrage=anfrage;
-  }
-  const ok=await fiAnfrage.laden;
-  if(ok!==false&&meld)void fiSb().rpc('meldungen_gelesen',{p_ids:[meld]}).then(()=>{},()=>{});
-  return ok;
-}
-async function fiGegenLaden(id,meld){
-  const owner=SVU?.id;
-  if(!owner||fiJugend())return false;
-  const M0=fiDialog('<div class="fi-blatt"><h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p></div>');
-  const status=M0.querySelector('[data-fi-laden]'), abbruch=new AbortController(), uhr=setTimeout(()=>abbruch.abort(),10000);
-  let x;
-  try{
-    if(!navigator.onLine)throw new Error('offline');
-    const {data,error}=await fiSb().rpc('fitinn_teilnahme',{p_id:id}).abortSignal(abbruch.signal);
-    if(error)throw error;
-    if(!data?.id)throw new Error('unbekannt');
-    x=data;
-  }catch(e){
-    if(owner!==SVU?.id||fiJugend()||!status.isConnected)return false;
+  M.querySelectorAll('[data-kurspack]').forEach(b=>b.onclick=()=>{
+    if(!current()||!b.isConnected||b.hidden||b.disabled)return;
+    const actions=document.createElement('fieldset');
+    actions.className='fi-kurs-pack';
+    actions.innerHTML='<legend></legend><button type="button">Pack vergeben</button><button type="button">Abbrechen</button>';
+    actions.firstChild.textContent=b.parentElement.querySelector('b').textContent+' war dabei?';
+    const [give,cancel]=actions.querySelectorAll('button');
+    b.hidden=true;b.after(actions);cancel.focus();
+    const back=()=>{actions.remove();b.hidden=false;b.focus()};
+    cancel.onclick=back;
+    give.onclick=async()=>{
+      if(!current()||!actions.isConnected||give.disabled)return;
+      give.disabled=cancel.disabled=true;give.textContent='Wird geprüft …';let deadline;
+      try{
+        const r=await Promise.race([fiSb().rpc('fitinn_kurs_pack',{p_antrag:b.dataset.kurspack,p_beginn:listen.athletik.beginn}),new Promise((_,reject)=>{deadline=setTimeout(reject,9000)})]);
+        if(r.error||typeof r.data!=='boolean')throw r.error;
+        if(!current()||!actions.isConnected)return;

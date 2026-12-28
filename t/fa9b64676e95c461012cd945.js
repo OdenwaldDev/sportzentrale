@@ -610,7 +610,7 @@ function fwSportwahl(h,d,kabine){
  back.onclick=()=>show(true);
  const modes=root.querySelectorAll('button');
  menu.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>{if(!i||blocked())show(false);else if(i===3)fwEigen(h,owner,valid);else modes[i-1].click()});
- if(!FW.demo)menu.querySelector('h2').insertAdjacentHTML('beforebegin',fwTrainingLevel(d.verlauf?.einheiten));
+ if(!FW.demo)menu.querySelector('h2').insertAdjacentHTML('beforebegin',fwTrainingLevel(d.verlauf?.einheiten,d.verlauf?.bonus_xp));
  show(true);
  if(!FW.demo&&d.plan.id!=='probe'&&typeof hzFitEinstieg==='function')hzFitEinstieg(h,menu,owner,valid);
  fwTeamLeiste(menu,valid);
@@ -618,6 +618,17 @@ function fwSportwahl(h,d,kabine){
   const b=document.createElement('button');b.type='button';
   b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
   b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);window.svFeedBadge?.(b,owner);
+  if(window.svRingside&&fwSb()?.auth){
+   window.svPackIntro?.('fit',owner,valid);
+   const album=document.createElement('button');album.type='button';
+   album.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Mörlini<small>Wrestling Legends</small><span>Album öffnen →</span>';
+   album.onclick=()=>{if(valid())window.svRingside(valid,xp=>{
+    if(!valid()||!d.verlauf)return;
+    d.verlauf.bonus_xp=xp;
+    const level=menu.querySelector('.fw-level');
+    if(level)level.outerHTML=fwTrainingLevel(d.verlauf.einheiten,xp);
+   })};menu.append(album);
+  }
   if(typeof fwSb==='function'&&fwSb()?.auth)fwTeamLevel(menu,owner,valid);
  }
 }
@@ -651,7 +662,7 @@ function fwTeamLevel(menu,owner,valid){
     forget.onclick=()=>{if(current())load(null,false)};
    }
    toggle.type='button';toggle.onclick=()=>{if(current())load(data.team,!data.aktiv)};
-   add(body,'small','Alle fünf abgeschlossenen Trainingstage steigt dein Level. Pro Tag zählt ein Abschluss.');
+   add(body,'small','Pro Trainingstag zählt ein Abschluss. Booster erhöhen nur dein persönliches Level.');
    if(!data.personen.length)add(body,'p','Noch niemand hat ein Level geteilt.');
    const titles=['Rookie','Challenger','Fighter','Powerhouse','Machine','Elite','Local Hero','Club Legend'];
    for(const person of data.personen){

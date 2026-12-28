@@ -300,6 +300,7 @@ function jkBewegung(k,d){
   if(!d?.ok||!['a','b'].includes(d.mannschaft?.id)||!jkIstKind())return;
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
+  box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.('jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
   box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><span>Training und Erholung</span></summary>
     <h3>Was steht heute an?</h3>
     <div class="jk-wahl"><button type="button" data-tag="training">Training</button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>

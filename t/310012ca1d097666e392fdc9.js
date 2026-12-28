@@ -1036,6 +1036,164 @@ window.svLadeRing=function(anchor,seconds,active,done=false){
  if(el.lastChild.lastChild.textContent!==sub)el.lastChild.lastChild.textContent=sub;
 };
 
+window.svRingside=function(valid,onXP){
+ if(!valid()||document.querySelector('dialog.ringbuch[open]'))return;
+ const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
+ const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
+ const dlg=document.createElement('dialog');dlg.className='ringbuch';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
+ dlg.innerHTML='<header><b>Mörlini / Fit-Inn</b><button type="button" aria-label="Schließen">×</button></header><h2>Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section>';
+ const grid=dlg.querySelector('section'),info=dlg.querySelector('output');
+ dlg.querySelector('button').onclick=()=>dlg.close();
+ document.body.append(dlg);dlg.showModal();
+ const watch=setInterval(()=>{if(!valid())dlg.close()},400);
+ dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
+ const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
+ const grades=['','Bronze','Silber','Gold','Legende'];
+ const exercises=['ausfallschritt','einbeinstand','fersenstand','kb_swing','kabel_rotation','kb_rudern','hexbar','burpee_box','landmine_press'];
+ const labels=['Ausfallschritt','Balance','Antritt +25 XP','Swing','Doppelzeit · 2× XP','Doppelpack +50 XP','Hexbar','Box Burpee','Kraftwerk +100 XP'];
+ function card(k){
+  const el=document.createElement('figure');el.className='rang'+k.rang;
+  const img=new Image(),caption=document.createElement('figcaption');
+  if(k.rang===4){img.src='https://svbsc.kaderwerk.pro/project696/media/696-w'+ids.indexOf(k.id)+'.webp';caption.textContent=names[ids.indexOf(k.id)]+' · 1/1'}
+  else{const booster={2:'vorlage',4:'doppelpass',5:'doppelpack',8:'joker'}[k.id];
+   img.src=booster?'project696/media/696-'+booster+'.webp':'fitness/'+exercises[k.id]+'.webp';caption.textContent=labels[k.id]+' · '+['','Common','Rare','Epic'][k.rang]}
+  img.alt='';el.append(img,caption);return el;
+ }
+ const bonus=dlg.querySelector('.fi-bonus');
+ async function load(key=null){
+  bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
+  let timer;
+  try{
+   const timeout=new Promise((_,reject)=>{timer=setTimeout(reject,10000)});
+   const state=await Promise.race([SVB.sb.rpc('fitinn_pack',{p_id:key}),timeout]);
+   if(!dlg.open||!valid())return;
+   if(state.error||!state.data)throw state.error;
+   const pack=state.data;
+   if(Number.isSafeInteger(pack.bonus_xp))onXP?.(pack.bonus_xp);
+   const title=document.createElement('strong');title.textContent=pack.coins+' Fit-Inn-Coins · '+(pack.bonus_xp||0)+' Bonus-XP';
+   const note=document.createElement('small');note.textContent='Ohne Einfluss auf die Laufwertung';
+   bonus.append(title,note);
+   if(pack.rest){
+    const active=document.createElement('b');active.textContent='2× Minuten-XP · '+Math.floor(pack.rest/60)+':'+String(pack.rest%60).padStart(2,'0')+' übrig';bonus.append(active);
+   }else if(pack.boost){
+    const start=button('Doppelzeit aktivieren · 10 Min.',async()=>{
+     if(!valid()||start.disabled)return;
+     start.disabled=true;let deadline;
+     try{
+      const answer=await Promise.race([SVB.sb.rpc('fi_doppelzeit',{p_id:pack.boost}),new Promise((_,reject)=>{deadline=setTimeout(reject,9000)})]);
+      if(answer.error)throw answer.error;
+      if(valid()&&dlg.open&&start.isConnected)load();
+     }catch{start.textContent='Aktivierung erneut prüfen';start.disabled=false}finally{clearTimeout(deadline)}
+    });
+    bonus.append(start);
+   }
+   if(pack.gewinn){
+    const win=document.createElement('b');win.textContent='+'+pack.gewinn+' Coins'+(pack.pack_xp?' · +'+pack.pack_xp+' XP':'')+(ids.includes(pack.motiv)?' · '+names[ids.indexOf(pack.motiv)]+' 1/1':'');
+    bonus.append(win);
+   }
+   if(pack.karten?.length){
+    const deck=document.createElement('div');deck.className='fi-deck';deck.tabIndex=0;
+    deck.append(...pack.karten.map(card));bonus.append(deck);
+   }
+   if(pack.naechstes)bonus.append(button((grades[pack.stufe]?grades[pack.stufe]+' · ':'')+'Fit-Inn-Pack öffnen'+(pack.offen>1?' · '+pack.offen:''),()=>load(pack.naechstes)));
+   const guide=document.createElement('details');guide.innerHTML='<summary>So funktionieren Packs</summary><div class="fi-deck"><article><b>Training</b>Ein Pack pro Trainingstag mit gespeichertem Satz. Bestätigter Athletikkurs? Extra Silber-Pack.</article><article><b>Profil-Booster</b>+25, +50 oder +100 XP direkt beim Öffnen. Ein Trainingstag zählt 100 XP. Alle 500 XP steigst du auf.</article><article><b>Doppelzeit</b>Vor dem Training aktivieren. Jede volle Minute aus erfassten Satzzeiten gibt 2 statt 1 XP. Bis zu 10 Minuten je Tag. Restzeit bleibt erhalten.</article><article><b>Aufstieg</b>Nach 3, 6 und 9 Trainingstagen in den letzten 27 Tagen steigt dein Pack auf Silber, Gold und Legende.</article><article><b>Drei Karten</b>1/1-Chance je Pack bei freien Motiven in Bronze, Silber, Gold und Legende jeweils 1 / 2 / 3 / 5 %. Höchstens ein Unikat.</article><article><b>Je übriger Karte</b>Common · Rare · Epic<br>Bronze 80 / 17 / 3 %<br>Silber 65 / 27 / 8 %<br>Gold 45 / 39 / 16 %<br>Legende 20 / 50 / 30 %</article><article><b>Tracker</b>Apple Health oder Health Connect können Messwerte für deinen Trainingsvergleich liefern. Auch ohne Uhr kannst du alle Stufen erreichen.</article></div>';
+   bonus.append(guide);
+   if(pack.sammlung?.length){
+    const collection=document.createElement('details');collection.innerHTML='<summary>Training · '+pack.sammlung.length+' / 9</summary><div class="fi-deck"></div>';
+    collection.lastChild.append(...pack.sammlung.map(id=>card({id,rang:1+Math.floor(id/3)})));bonus.append(collection);
+   }
+   const {data,error}=await Promise.race([SVB.sb.rpc('fitinn_moerlini_unikate',{}),timeout]);
+   if(!dlg.open||!valid())return;
+   if(error||!Array.isArray(data)||!ids.every(id=>data.some(r=>r.motiv===id)))throw error;
+   const rows=ids.map(id=>data.find(r=>r.motiv===id));
+   function show(focus){
+    grid.replaceChildren();grid.classList.remove('detail');
+    info.textContent=rows.filter(r=>r.meins).length+' von 10 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
+    rows.forEach((r,i)=>{
+     const nr=String(i+1).padStart(2,'0');
+     if(!r.gezogen){const slot=document.createElement('span');slot.textContent=nr;slot.setAttribute('aria-label',nr+' · Unentdeckt');grid.append(slot);return}
+     const img=new Image();img.referrerPolicy='no-referrer';img.src=new URL('project696/media/696-w'+i+'.webp',window.Capacitor?.isNativePlatform?.()||!/^https?:$/.test(location.protocol)||location.hostname==='localhost'?'https://svbsc.kaderwerk.pro/':document.baseURI).href;img.alt=names[i];img.onerror=()=>img.replaceWith(document.createTextNode(names[i]));
+     const b=button('',()=>{
+      if(!valid())return;
+      grid.classList.add('detail');info.textContent=names[i]+' · 1/1 · '+(r.meins?'In deiner Sammlung':'Im Verein entdeckt');
+      const back=button('Zur Übersicht',()=>show(i));grid.replaceChildren(img,back);back.focus();
+     });
+     b.append(img);b.setAttribute('aria-label',names[i]+(r.meins?' · In deiner Sammlung':' · Entdeckt'));if(r.meins)b.className='besitz';grid.append(b);
+    });
+    if(focus!=null)grid.children[focus].focus();
+   }
+   show();
+  }catch(e){
+   if(!dlg.open||!valid())return;
+   info.textContent=e?.code==='42501'?'Fit-Inn-Zugang erforderlich.':'Album gerade nicht verfügbar.';
+   if(e?.code!=='42501')grid.append(button('Erneut versuchen',()=>load(key)));
+  }finally{clearTimeout(timer)}
+ }
+ load();
+};
+
+window.svPackIntro=function(mode,uid,valid){
+ const key='sv.moerlini.intro.1.'+mode+'.'+uid;
+ if(!uid||!valid()||document.querySelector('.ml-guide[open]'))return;
+ try{if(localStorage.getItem(key))return}catch{return}
+ const fit=mode.endsWith('fit'),youth=mode.startsWith('jugend');
+ const steps=mode==='jugendfit'?
+ [['Dein Training','Wähle Training oder Ruhetag.','studio'],['Dein Gefühl','Sag, wie es dir geht. Eine Pause ist okay.','puls'],['Deine Sammlung','Sammelmotive findest du in der freigegebenen 696-Winterrunde.','joker']]:
+ [[fit?'Ab ins Studio':'Auf die Strecke',fit?'Training mit einem Satz abschließen. Beim Kurs zählt die bestätigte Teilnahme.':youth?'Tagesstrecke eintragen. Jeder Lauftag bringt ein Motiv.':'Lauf speichern und dein Pack im Club öffnen.',''+(fit?'studio':'bahn')],
+ [fit?'Drei Karten':'Pack öffnen',fit?'Die beste kommt zuerst. Pro Pack höchstens ein Unikat.':youth?'Öffne dein Startpack und danach deine Tagespacks.':'Gold zählt für die Laufwertung. Fit-Inn-Coins bleiben separat.','doppelpack'],
+ [youth?'Deine Motive':'Mörlini',youth?'Bomber sammeln, ganz ohne Namen und Fotos.':fit?'Wrestling Legends findest du im Fit-Inn-Album.':'Entdecke die Bomber-Karten in deiner Sammlung.','joker']];
+ if(!window.Capacitor?.isNativePlatform?.()&&['default','denied'].includes(window.Notification?.permission))
+  steps.push(['Nichts verpassen','Mitteilungen erinnern dich an Termine. Du kannst sie in den Einstellungen aktivieren.','team']);
+ const dlg=document.createElement('dialog');dlg.className='ml-guide';dlg.setAttribute('aria-label',fit?'Training entdecken':'Run Club entdecken');
+ dlg.innerHTML='<header><b></b><button type="button" aria-label="Überspringen">×</button></header><div></div><footer><output aria-live="polite"></output><button type="button">Weiter →</button></footer>';
+ dlg.querySelector('b').textContent=fit?(youth?'MEIN TRAINING':'FIT-INN'):'696 RUN CLUB';
+ const rail=dlg.querySelector('div'),next=dlg.querySelector('footer button'),status=dlg.querySelector('output');
+ for(const [title,copy,art] of steps){
+  const slide=document.createElement('section');slide.innerHTML='<img alt="" src="project696/media/696-'+art+'.webp"><h2>'+title+'</h2><p>'+copy+'</p>';rail.append(slide);
+ }
+ document.body.append(dlg);dlg.showModal();
+ const watch=setInterval(()=>{if(!valid())dlg.close()},400);
+ const done=()=>{try{localStorage.setItem(key,'1')}catch{}dlg.close()};
+ dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
+ dlg.oncancel=e=>{e.preventDefault();done()};dlg.querySelector('header button').onclick=done;
+ const current=()=>Math.round(rail.scrollLeft/rail.clientWidth);
+ rail.onscroll=()=>{status.textContent=(current()+1)+' / '+steps.length;next.textContent=current()===steps.length-1?'Los geht’s':'Weiter →'};
+ rail.onscroll();
+ next.onclick=()=>{if(current()===steps.length-1)return done();rail.scrollTo({left:rail.clientWidth*(current()+1),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})};
+};
+
+window.svKontoAlbum=async function(valid){
+ if(!valid()||document.querySelector('.ml-konto[open]'))return;
+ const dlg=document.createElement('dialog');dlg.className='ringbuch ml-konto';dlg.setAttribute('aria-label','Mörlini');
+ dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><output>Album wird geöffnet …</output>';
+ dlg.querySelector('button').onclick=()=>dlg.close();document.body.append(dlg);dlg.showModal();
+ const watch=setInterval(()=>{if(!valid())dlg.close()},400);let timer;
+ dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
+ try{
+  const {data,error}=await Promise.race([SVB.sb.rpc('ml_konto',{}),new Promise((_,no)=>timer=setTimeout(no,8000))]);
+  if(!dlg.open||!valid())return;
+  if(error||!data)throw error;
+  const ids=['fussballgott','fallrueckzieher','flutlicht','panenka','libero','kanone','zauberer','titelheld','regentanz','koenig'];
+  const normal=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung'];
+  dlg.querySelector('output').textContent='Bomber · '+data.unikate.filter(x=>x.meins).length+' von '+ids.length+' Unikaten';
+  const page=document.createElement('section');dlg.append(page);
+  function slot(id,index,seen,own){
+   const el=document.createElement(seen?'button':'span');page.append(el);
+   if(!seen){el.textContent=String(index+1).padStart(2,'0');return}
+   const im=new Image();im.src='project696/media/696-'+id+'.webp';const title=id.startsWith('u')?['Frankreich 98','Brasilien 02','Holland 88 · Volley','Deutschland 90','Kolumbien 90','Italien 94','England 02','Argentinien 86','Holland 88 · Kopfball','Portugal 04'][index]:['Joker','Doppelpack','Elfmeter','Doppelpass','Videobeweis','Vorlage','Schienbeinschoner','Blutgrätsche','Abwerbung'][index];
+   im.alt=title+' · '+(own?'In deiner Sammlung':'Im Verein entdeckt');el.append(im);
+   if(own)el.className='besitz';
+   el.onclick=()=>{const view=document.createElement('dialog');view.className='ringbuch';view.innerHTML='<section class="detail"><button type="button">Zurück</button></section>';
+    view.querySelector('section').prepend(im.cloneNode(),document.createTextNode(im.alt));view.querySelector('button').onclick=()=>view.close();view.onclose=()=>view.remove();dlg.append(view);view.showModal()};
+  }
+  ids.forEach((id,i)=>{const a=data.unikate.find(x=>x.motiv===id);slot('u'+i,i,a?.entdeckt,a?.meins)});
+  if(data.motive.length){
+   const title=document.createElement('h2');title.textContent='Meine Motive';page.append(title);title.style.gridColumn='1/-1';
+   normal.forEach((id,i)=>slot(id,i,data.motive.includes(i+1),data.motive.includes(i+1)));
+  }
+ }catch{if(dlg.open)dlg.querySelector('output').textContent='Album gerade nicht verfügbar.'}finally{clearTimeout(timer)}
+};
+
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,
@@ -1592,7 +1750,7 @@ function fwRueckblick(v,abschluss=false){
     ['Rhythmus',v.wochen_best,4,'Wochen in Folge'],
     ['Ausdauer',v.cardio_tage,10,'Tage mit Cardio']
   ];
-  const progress=fwTrainingLevel(v.einheiten);
+  const progress=fwTrainingLevel(v.einheiten,v.bonus_xp);
   return `${progress}${globalThis.svSportRewards?.('fit',v)||''}<details class="fw-recap"><summary>Deine 28 Tage und Auszeichnungen</summary>
     <p>${days===1?'1 abgeschlossener Trainingstag':days+' abgeschlossene Trainingstage'} · ${minutes} Min. Cardio</p>
     <div class="fw-trendwahl" role="group" aria-label="Wochenvergleich">

@@ -187,11 +187,10 @@ main :focus-visible{outline-color:#ffb268}
     }
     if((direkt||D.mannschaft==='B-Jugend (U17)')&&Date.now()<Date.parse('2027-01-24T23:00:00Z')){
       $('eHaken').hidden=false;
-      $('eHaken').innerHTML='<b>Extras · freiwillig</b><label class="haken"><input type="checkbox" id="e696"><span>696 Run Club · Tageskilometer fürs Team sammeln, ohne GPS.</span></label><label class="haken" id="eKarteZeile" hidden><input type="checkbox" id="eKarte696" disabled><span>Sammelkarte · Vorname und Nachnamensinitiale im B-Team, ohne Foto.</span></label><details><summary>Details und Widerruf</summary><p>Ich erlaube die Teilnahme an der B-Jugend-Winterrunde des 696 Run Club bis 24.01.2027. Der Verein speichert Beitritt, selbst eingetragene Tageskilometer und geöffnete Packs. Andere Teilnehmende sehen nur die gemeinsame Strecke. Keine GPS-Daten, Gesundheitswerte, Fotos oder Geldpreise. Freiwillig, unabhängig vom App-Konto. Widerruf über die Abteilungsleitung oder Ausstieg in der Runde. Die Strecken werden beim Ausstieg gelöscht, die Rundendaten spätestens am 08.02.2027. Der unterschriebene Nachweis bleibt beim Konto.</p><p>Ich erlaube zusätzlich, dass mein Kind als Sammelkarte in der B-Jugend gezogen werden kann. Nur nach eigener Bestätigung erscheinen Vorname und erster Buchstabe des Nachnamens auf einem blauen Trikot. Kein Foto. Freiwillig, jederzeit abschaltbar. Bei Widerruf entfällt die Namensanzeige beim nächsten Abruf.</p></details>';
+      $('eHaken').innerHTML='<b>Extras · freiwillig</b><label class="haken"><input type="checkbox" id="e696"><span>696 Run Club · Tageskilometer fürs Team sammeln, ohne GPS.</span></label><details><summary>Details und Widerruf</summary><p>Ich erlaube die Teilnahme an der B-Jugend-Winterrunde des 696 Run Club bis 24.01.2027. Der Verein speichert Beitritt, selbst eingetragene Tageskilometer und geöffnete Packs. Andere Teilnehmende sehen nur die gemeinsame Strecke. Keine GPS-Daten, Gesundheitswerte, Fotos oder Geldpreise. Freiwillig, unabhängig vom App-Konto. Widerruf über die Abteilungsleitung oder Ausstieg in der Runde. Die Strecken werden beim Ausstieg gelöscht, die Rundendaten spätestens am 08.02.2027. Der unterschriebene Nachweis bleibt beim Konto.</p></details>';
       $('eHaken').addEventListener('change',function(){
         if(striche){$('eCL').click();$('eCH').textContent='Auswahl geändert. Bitte erneut unterschreiben.';}
       });
-      $('e696').onchange=function(){ $('eKarteZeile').hidden=!this.checked;$('eKarte696').disabled=!this.checked;if(!this.checked)$('eKarte696').checked=false; };
     }
     $('eKL').textContent='E-Mail-Adresse für die Anmeldung von '+(D.vorname||'eurem Kind');
     if(!direkt&&D.eltern_mail)$('eMail').value=D.eltern_mail;
@@ -221,7 +220,7 @@ main :focus-visible{outline-color:#ffb268}
     var b=$('eLos'); if(b.getAttribute('aria-busy')==='true')return; b.setAttribute('aria-busy','true'); b.textContent='Wird abgelegt …';
     const inhalt={eltern_name:name,eltern_mail:mail,haken1:$('eH1')?.checked,haken2:$('eH2')?.checked,
       unterschrift:cv.toDataURL('image/png'),fassung:D.text.fassung,website:$('eWeb').value};
-    const lauf=!!$('e696')?.checked,karte=lauf&&!!$('eKarte696')?.checked;
+    const lauf=!!$('e696')?.checked;
     $('eF').inert=true;
     async function senden(){
       let bearer=C.anon;
@@ -229,10 +228,10 @@ main :focus-visible{outline-color:#ffb268}
         const row=await bestaetigt();
         bearer=sitzung();
         if(!row||!bearer||beendet||row.id!==D.id||row.vorname!==D.vorname||row.nachname!==D.nachname||JSON.stringify(row.text)!==JSON.stringify(D.text))return sperren();
-        Object.assign(inhalt,{action:'jugend_konto_unterschreiben',token:start.token,lauf696:lauf,karte696:karte});
+        Object.assign(inhalt,{action:'jugend_konto_unterschreiben',token:start.token,lauf696:lauf,karte696:false});
       }else{
         Object.assign(inhalt,{action:'jugend_einwilligung',token:t,kind_mail:kind,bestaetigung:$('eH1')?'einzeln':'gemeinsam-J2',
-          karte696:karte?'B-K1':null,lauf696:lauf?'B-2627-1':null,app_url:location.origin+location.pathname.replace(/eltern\.html$/,'')});
+          karte696:null,lauf696:lauf?'B-2627-1':null,app_url:location.origin+location.pathname.replace(/eltern\.html$/,'')});
       }
       const r=await fetch(C.url+'/functions/v1/admin-users',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anon,Authorization:'Bearer '+bearer},body:JSON.stringify(inhalt)});
       const j=await r.json();

@@ -815,6 +815,10 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   k.innerHTML=`${hinweis}<h3>${titel}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
     ${rest.length||plan.length>T.length ? `<button type="button" class="btn ${teamTraining?'':'sm'} ghost" id="jkAlle">Alle Termine${teamTraining&&offen?(offen===1?' · 1 Antwort offen':' · '+offen+' weitere offen'):''}</button>` : ''}`;
   if(d.mannschaft?.id==='b'&&jkIstKind()&&typeof P696!=='undefined'&&P696.freeBanner)k.prepend(P696.freeBanner(true));
+  if(jkIstKind()&&window.svKontoAlbum){
+   const owner=SVU.id,album=document.createElement('button');album.type='button';album.className='btn';album.textContent='Mörlini · Sammelalbum';
+   album.onclick=()=>window.svKontoAlbum(()=>album.isConnected&&SVU?.id===owner&&jkIstKind()&&!window.__svbcOut);k.append(album);
+  }
   jkWinter696(k,d);jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkWinter696(k,d){
  if(d.mannschaft?.id!=='b'||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
@@ -835,17 +839,16 @@ function jkWinter696(k,d){
    if(!valid())return;
    if(error||!r)throw Error();
    if(r.status==='gesperrt'){out.innerHTML='Für die Winterrunde fehlt die Freigabe deiner Eltern. Melde dich bei Benni.'+btn('stand','Erneut prüfen');return;}
-   if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Trag ab dem 28.12. deine Tagesstrecke ein. Das Team sieht nur die Summe. Du bekommst ein Startpack und pro Lauftag ein Sammelmotiv. Ohne GPS und Geldpreise.</p>'+(r.darf_karte?'<label><input type="checkbox" data-karte> Ich möchte als Sammelkarte im B-Team erscheinen (Vorname und Nachnamensinitiale).</label>':'')+btn('beitreten','Akzeptieren & mitlaufen');return;}
+   if(box.open&&['bereit','dabei'].includes(r.status))window.svPackIntro?.('jugendlauf',uid,()=>valid()&&box.open);
+   if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Trag ab dem 28.12. deine Tagesstrecke ein. Das Team sieht nur die Summe. Du bekommst ein Startpack und pro Lauftag ein Sammelmotiv. Ohne GPS und Geldpreise.</p>'+btn('beitreten','Akzeptieren & mitlaufen');return;}
    if(r.status!=='dabei'){out.textContent='Die Teilnahme ist beendet.';return;}
    out.dataset.heute=r.heute;
    const heute=r.tage.find(t=>t.tag===r.heute),summe=r.tage.reduce((n,t)=>n+t.meter,0);
-   const motive=['Antritt','Teamgeist','Ausdauer','Endspurt'];
+   const motive=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung'];
    const karten=[{tag:null,pack:r.startpack},...r.tage].map(t=>{
     const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
-    const name=r.karten?.[t.tag||'2026-12-25'];
-    if(t.pack&&name)return '<div style="flex:none;border:1px solid #96bdff;border-radius:12px;width:126px;aspect-ratio:5/7;padding:10px;display:grid;align-content:space-between;background:linear-gradient(145deg,#244478,#0b1425 67%,#215089);color:white"><b>696 · U17</b><svg viewBox="0 0 120 118" aria-hidden="true"><path fill="#165bc4" stroke="#a8d7ff" d="M37 9L46 5Q60 16 74 5L83 9 114 28 103 51 90 44 91 109 29 109 30 44 17 51 6 28Z"/><path stroke="white" fill="none" stroke-width="3" d="M15 27L39 12M105 27L81 12M18 31L40 16M102 31L80 16"/><text x="60" y="71" text-anchor="middle" fill="white" font-size="26" font-weight="900">'+jkE(name[0].toUpperCase()+name.slice(-2,-1))+'</text></svg><strong style="overflow-wrap:anywhere">'+jkE(name)+'</strong></div>';
-    const titel=t.tag?motive[Math.floor(Date.parse(t.tag)/86400000)%4]:'Winterrunde';
-    return t.pack?'<div style="flex:none;border:1px solid #90abbb;border-radius:12px;width:114px;aspect-ratio:5/7;padding:10px;display:grid;align-content:space-between;background:linear-gradient(#0b161d77,#0b161d 95%),url(project696/media/ziel.webp) center/cover"><b style="color:#daff88">696 / '+datum+'</b><strong>'+titel+'</strong></div>':'<button type="button" class="btn" data-jaktion="pack" data-tag="'+(t.tag||'')+'" style="flex:none;display:grid;background:#273535;color:white;justify-items:center"><img width="74" height="106" style="object-fit:contain" src="project696/media/run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
+    const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1]||motive[t.tag?Math.floor(Date.parse(t.tag)/86400000)%9:0];
+    return t.pack?'<figure style="margin:0;flex:0 0 135px;scroll-snap-align:start"><img width="135" height="189" style="border-radius:8px;object-fit:contain" src="project696/media/696-'+motiv+'.webp" alt="Bomber · '+motiv+'"><figcaption>'+datum+'</figcaption></figure>':'<button type="button" class="btn" data-jaktion="pack" data-tag="'+(t.tag||'')+'" style="flex:none;display:grid;background:#273535;color:white;justify-items:center"><img width="74" height="106" style="object-fit:contain" src="project696/media/run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
    }).join('');
    out.innerHTML='<strong style="font-size:22px">'+km(r.team)+' / 696 km</strong><progress style="width:100%;accent-color:#cafa7b" max="696000" value="'+r.team+'"></progress><p>Deine Strecke · '+km(summe)+' km</p>'+
     (r.gestartet?'<label>Heute insgesamt in km <input type="text" inputmode="decimal" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px" value="'+(heute?km(heute.meter):'')+'" placeholder="z. B. 3,5"></label>'+btn('lauf',heute?'Tagesstrecke ändern':'Lauf speichern')+'<small role="status"></small>':'<p>Am 28.12. geht’s los.</p>')+
@@ -862,7 +865,7 @@ function jkWinter696(k,d){
    if(!/^\d{1,2}(\.\d{1,3})?$/.test(v)||Number(v)<=0){out.querySelector('[role=status]').textContent='Bitte Kilometer eingeben, z. B. 3,5.';return;}
    return void load(a,out.dataset.heute,Math.round(Number(v)*1000));
   }
-  void load(a==='beitreten'&&out.querySelector('[data-karte]')?.checked?'mit_karte':a,b.dataset.tag||null);
+  void load(a,b.dataset.tag||null);
  };
 }
 
