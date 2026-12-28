@@ -1533,12 +1533,12 @@ const P696 = (() => {
     }catch(_){}
   }
   function laufSegmente(run,points){
+      if(run.spiel)return E.routeParts(points,true).map(line=>line.map(p=>[p[1],p[2]]));
       const segments=[];
       let prev=null,line;
       for(const p of points){
         if(p[3]>45){prev=null;continue;}
-        const st=run.spiel&&prev?E.schritt(prev,p,run.grenze||4.8):null;
-        if(!prev||(st?!st.zaehlt&&(st.luecke||st.m/st.dt>7):!E.segment(prev,p))){line=[];segments.push(line);}
+        if(!prev||!E.segment(prev,p)){line=[];segments.push(line);}
         line.push([p[1],p[2]]);prev=p;
       }
       return segments;
@@ -1565,7 +1565,7 @@ const P696 = (() => {
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
-      if(spielRunde()){const letzt=points.length?[points.at(-1)[1],points.at(-1)[2]]:hierLetzt?.p||null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
+      if(spielRunde()){const letzt=segments.at(-1)?.at(-1)??hierLetzt?.p??null;void karteZeigen(host,{segmente:segments,punkt:host.classList.contains('ganz')?null:letzt,ganz:host.classList.contains('ganz')});}
       else host.innerHTML=runMap([],{segments,live:true})||'<p>Deine Laufspur erscheint mit dem ersten Standort.</p>';
     }
   }

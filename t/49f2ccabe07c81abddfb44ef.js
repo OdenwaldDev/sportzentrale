@@ -113,7 +113,7 @@ const P696Engine = (() => {
     if(![lat,lon,accuracy,time].every(Number.isFinite)||accuracy<=0||Math.abs(lat)>90||Math.abs(lon)>180)return null;
     return [time/1000,lat,lon,accuracy,part];
   }
-  function routeLines(points,width=1,height=1) {
+  function routeParts(points,live=false) {
     const paths=[];
     let prev=null;
     for(const point of Array.isArray(points)?points:[]){
@@ -127,6 +127,20 @@ const P696Engine = (() => {
     }
     // Ein isolierter Fix darf weder den Maßstab noch den Bezugspunkt verschieben.
     const drawn=paths.filter(path=>path.length>1);
+    if(live&&paths.length){
+      const last=paths.at(-1);
+      if(last.length===1){
+        // Ersten Standort sofort zeigen. Nach einem Sprung erst mit einem zweiten
+        // plausiblen Punkt neu zentrieren, ohne das Rohprotokoll zu verändern.
+        const anchor=drawn.at(-1)?.at(-1)||paths[0][0],p=last[0];
+        if(anchor===p||distance(anchor,p)<=7*(p[0]-anchor[0]))drawn.push(last);
+        else if(!drawn.length)drawn.push(paths[0]);
+      }
+    }
+    return drawn;
+  }
+  function routeLines(points,width=1,height=1) {
+    const drawn=routeParts(points);
     if(!drawn.length)return [];
     const [,lat0,lon0]=drawn[0][0],cos=Math.cos(lat0*Math.PI/180);
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -185,7 +199,7 @@ const P696Engine = (() => {
     }
     return best;
   }
-  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,routeLines,reviewMap,mapPath,ftms};
+  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,routeParts,routeLines,reviewMap,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {
