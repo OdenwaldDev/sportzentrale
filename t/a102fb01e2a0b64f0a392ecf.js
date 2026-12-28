@@ -113,15 +113,40 @@ const P696Engine = (() => {
     if(![lat,lon,accuracy,time].every(Number.isFinite)||accuracy<=0||Math.abs(lat)>90||Math.abs(lon)>180)return null;
     return [time/1000,lat,lon,accuracy,part];
   }
-  function mapPath(points) {
-    if(points.length<2)return '';
-    const mid=points[Math.floor(points.length/2)][1]*rad;
-    const xy=points.map(p=>[p[2]*Math.cos(mid),-p[1],p[4]]);
-    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-    for(const [x,y] of xy){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-    const scale=Math.min(280/Math.max(1e-8,maxX-minX),120/Math.max(1e-8,maxY-minY));
-    return xy.map(([x,y,s],i)=>(!i||s!==xy[i-1][2]?'M':'L')+(150+(x-(maxX+minX)/2)*scale).toFixed(1)+' '+(70+(y-(maxY+minY)/2)*scale).toFixed(1)).join(' ');
+  function routeLines(points,width=1,height=1) {
+    const paths=[];
+    let prev=null;
+    for(const point of Array.isArray(points)?points:[]){
+      if(!Array.isArray(point)){prev=null;continue;}
+      const [time,lat,lon,accuracy,segment]=point;
+      if(![time,lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy>45){prev=null;continue;}
+      const dt=prev?time-prev[0]:0;
+      const jump=prev&&Math.hypot(lat-prev[1],((lon-prev[2]+540)%360-180)*Math.cos(lat*Math.PI/180))*111195>7*dt;
+      if(!prev||dt>45||dt<=0||segment!==prev[4]||jump)paths.push([]);
+      paths.at(-1).push(point);prev=point;
+    }
+    // Ein isolierter Fix darf weder den Maßstab noch den Bezugspunkt verschieben.
+    const drawn=paths.filter(path=>path.length>1);
+    if(!drawn.length)return [];
+    const [,lat0,lon0]=drawn[0][0],cos=Math.cos(lat0*Math.PI/180);
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    const projected=drawn.map(path=>path.map(([,lat,lon])=>{
+      const x=((lon-lon0+540)%360-180)*cos,y=lat0-lat;
+      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+      return [x,y];
+    }));
+    const span=Math.max((x1-x0)/width,(y1-y0)/height);
+    if(!(Math.max(x1-x0,y1-y0)>0.0001))return [];
+    return projected.map(path=>path.map(([x,y])=>[(x-(x1+x0)/2)/span,(y-(y1+y0)/2)/span]));
   }
+  function reviewMap(points) {
+    const lines=routeLines(points,280,120);
+    const path=lines.map(line=>line.map(([x,y],i)=>
+      (i?'L':'M')+(150+x).toFixed(1)+' '+(70+y).toFixed(1)).join(' ')).join(' ');
+    const gaps=lines.slice(1).flatMap((line,i)=>[lines[i].at(-1),line[0]]);
+    return {path,gaps};
+  }
+  const mapPath=points=>reviewMap(points).path;
   // Fitness Machine Service 0x1826, Treadmill Data 0x2ACD. Keine Schreibcharakteristik.
   function ftms(v) {
     if(v.byteLength<2)return null;
@@ -160,7 +185,7 @@ const P696Engine = (() => {
     }
     return best;
   }
-  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,mapPath,ftms};
+  return {freeBest,distance,segment,metrics,genau,schritt,strecke,packStufe,packZiel,make,point,list,put,remove,routeLines,reviewMap,mapPath,ftms};
 })();
 
 const P696Tracker = (() => {

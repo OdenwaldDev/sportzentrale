@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.896',v:'0.99.896',datum:'2026-12-28',titel:'Deine Strecke im Bild',kurz:'Einzelne GPS-Ausreißer verkleinern die Linie auf deinem Selfie nicht mehr.',punkte:[{t:'Die private Laufprüfung markiert Unterbrechungen der GPS-Spur.'}]},
   {id:'0.99.895',v:'0.99.895',datum:'2026-12-28',titel:'Laufkarten direkt einsetzen',kurz:'Die Kartenhand reagiert auch kurz nach dem Start.',punkte:[{t:'Auf kleinen Bildschirmen bleibt der Knopf zum Öffnen des Vorfreude-Packs sichtbar.'}]},
   {id:'0.99.894',v:'0.99.894',datum:'2026-12-28',titel:'696 Run Club',kurz:'Strecke im Blick',punkte:[{t:'Lädt die Ortskarte zu lange, siehst du die GPS-Spur. Beim Wechsel bleibt die Streckenübersicht erhalten.'}]},
   {id:'0.99.893',v:'0.99.893',datum:'2026-12-28',titel:'Free Run',kurz:'GPS-Lücken im Blick',punkte:[{t:'Im Ziel und im Verlauf siehst du, wie GPS-Lücken zählen und wann die Messung für eine Bestzeit nicht ausreicht.'}]},

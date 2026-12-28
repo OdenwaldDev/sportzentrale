@@ -617,23 +617,6 @@ const P696Laufpost = (() => {
     }catch(error){if(ctx.current())msg(error.message||'Die Laufbilder konnten nicht geladen werden.');}
   }
   // Bildkoordinaten bleiben flüchtig. Bei Messpausen keine erfundene Verbindung zeichnen.
-  function spur(points) {
-    const paths=[];
-    let prev=null,lat0,lon0,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-    for(const point of points||[]){
-      if(!Array.isArray(point)){prev=null;continue;}
-      const [time,lat,lon,accuracy,segment]=point;
-      if(![time,lat,lon].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||accuracy>45){prev=null;continue;}
-      if(lat0===undefined){lat0=lat;lon0=lon;}
-      const x=((lon-lon0+540)%360-180)*Math.cos(lat0*Math.PI/180),y=lat0-lat;
-      if(!prev||time-prev[0]>45||time<prev[0]||segment!==prev[4])paths.push([]);
-      paths.at(-1).push([x,y]);prev=point;
-      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
-    }
-    const span=Math.max(x1-x0,y1-y0);
-    if(!(span>0.0001))return [];
-    return paths.filter(path=>path.length>1).map(path=>path.map(([x,y])=>[(x-(x1+x0)/2)/span,(y-(y1+y0)/2)/span]));
-  }
   const clockImage=seconds=>[...(seconds>=3600?[Math.floor(seconds/3600)]:[]),Math.floor(seconds/60)%60,seconds%60].map((n,i)=>i?String(n).padStart(2,'0'):n).join(':');
   function ergebnis({dlg,meter,zeit,punkte,frei=false,records=[],current,onPost,team,canPost=()=>true,autoCamera=false}){
     const H=Math.round(1080*Math.max(1.25,Math.min(2.35,innerHeight/innerWidth)));
@@ -686,7 +669,7 @@ const P696Laufpost = (() => {
       }
       awards.sort((a,b)=>a.m-b.m);
     }
-    const lines=spur(Array.isArray(punkte)?punkte:[]),show=tick('Strecke'),stats=tick('Laufdaten',true);
+    const lines=P696Engine.routeLines(Array.isArray(punkte)?punkte:[]),show=tick('Strecke'),stats=tick('Laufdaten',true);
     show.el.style.cssText='margin:0;gap:6px;cursor:pointer';
     const label=node('label','Galerie','p696-btn');
     const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';

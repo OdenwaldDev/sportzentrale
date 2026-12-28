@@ -832,11 +832,13 @@
           });return;
       }
       if(cmd==='detail'){
-        const r=await manage('detail',{id});const path=E.mapPath(r.raw||[]);
+        const r=await manage('detail',{id});const {path,gaps}=E.reviewMap(r.raw||[]);
         const runner=admin.pruefen.find(x=>x.id===id)?.name||'';
-        const chart=path?'<svg class="p696-map" role="img" viewBox="0 0 300 140" aria-label="Private GPS-Spur"><path d="'+path+'"></path></svg>':'<p>Keine gespeicherte GPS-Spur.</p>';
+        const breaks=gaps.length/2;
+        const markers=gaps.map(([x,y])=>'<circle cx="'+(150+x).toFixed(1)+'" cy="'+(70+y).toFixed(1)+'" r="3.5"/>').join('');
+        const chart=path?'<svg class="p696-map" role="img" viewBox="0 0 300 140" aria-label="Private GPS-Spur"><path d="'+path+'"></path>'+markers+'</svg>'+(breaks>0?'<p class="p696sp-leise">'+(breaks===1?'1 Unterbrechung':breaks+' Unterbrechungen')+' in der GPS-Spur</p>':''):'<p>Keine durchgehenden GPS-Punkte verfügbar.</p>';
         const history=(r.protokoll||r.pruefungen||[]).map(x=>'<p>'+date(x.am)+' · '+stateLabel(x.nachher)+' · '+km(x.neue_meter)+' km · '+esc(x.grund)+'</p>').join('');
-        sheet('Lauf prüfen','<b>'+esc(runner)+'</b><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+'</p><p>'+date(r.beginn)+' bis '+date(r.ende)+'</p><div class="p696-stats">'+stat(km(r.messmeter??r.meter),'km gemessen')+stat(km(r.meter),'km gewertet')+stat(clock(r.sekunden),'in Bewegung')+'</div>'+chart+
+        sheet('Lauf prüfen','<b>'+esc(runner)+'</b><p>'+esc(sources[r.quelle]||r.quelle)+' · '+(r.indoor?'Indoor':'Outdoor')+'</p><p>'+date(r.beginn)+' bis '+date(r.ende)+'</p><div class="p696-stats rc-review-stats">'+stat(km(r.messmeter??r.meter),'km gemessen')+stat(km(r.meter),'km gewertet')+stat(clock(r.sekunden),'Laufzeit')+'</div>'+chart+
           '<p>'+esc(r.gruende.join(' · ')||'Kein automatischer Prüfhinweis.')+'</p>'+splitsTable(r.splits)+(typeof r.foto==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.foto)?'<img class="p696-beleg" src="'+r.foto+'" alt="Foto vom Laufband-Display">':'')+(history?'<details><summary>Frühere Entscheidungen</summary>'+history+'</details>':'')+
           field('Gewertete Distanz in Metern','meter',r.meter,'number','min="0" max="200000" required')+
           select('Wertung','status',[['review','In Prüfung'],['verified','Bestätigen'],['rejected','Ablehnen']],r.status)+field('Begründung','grund','','text','required minlength="3" maxlength="500"'),p=>manage('pruefen',{id,...p}));return;
