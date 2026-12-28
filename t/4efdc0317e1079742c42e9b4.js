@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.898',v:'0.99.898',datum:'2026-12-28',titel:'696 Run Club',kurz:'Bestzeiten und Saisonrückblick',punkte:[{t:'Die Pace zählt ab fünf Kilometern. Fehlerhafte Zwischenzeiten werden bei der Zeitwertung aussortiert.'},{t:'Deinen Rückblick kannst du auch bei schwacher Verbindung als Bild speichern.'}]},
   {id:'0.99.897',v:'0.99.897',datum:'2026-12-28',titel:'Ruhigere Live-Karte',kurz:'Ein einzelner GPS-Ausreißer verschiebt deine Karte nicht mehr.',punkte:[{t:'Im Querformat bleiben die Laufwerte und die rote Stopptaste neben den Challenge-Optionen erreichbar.'},{t:'Im Free Run steht dein Live-Puls direkt bei den Laufwerten.'}]},
   {id:'0.99.896',v:'0.99.896',datum:'2026-12-28',titel:'Deine Strecke im Bild',kurz:'Einzelne GPS-Ausreißer verkleinern die Linie auf deinem Selfie nicht mehr.',punkte:[{t:'Die private Laufprüfung markiert Unterbrechungen der GPS-Spur.'}]},
   {id:'0.99.895',v:'0.99.895',datum:'2026-12-28',titel:'Laufkarten direkt einsetzen',kurz:'Die Kartenhand reagiert auch kurz nach dem Start.',punkte:[{t:'Auf kleinen Bildschirmen bleibt der Knopf zum Öffnen des Vorfreude-Packs sichtbar.'}]},

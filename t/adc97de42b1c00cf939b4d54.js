@@ -714,10 +714,27 @@ const P696 = (() => {
         '<progress aria-label="Mannschaftsbelohnung bei '+km(r.meter)+' Kilometern" value="'+ratio+'" max="100"></progress>'+(hints?'<ul>'+hints+'</ul>':'')+'</article>';
     }).join('');
   }
+  const paceEligible=r=>Number.isFinite(r.meter)&&r.meter>=5000&&Number.isFinite(r.zeit)&&r.zeit>0;
+  function rankTime(r,target){
+    if(!paceEligible(r)||r.meter<target*1000)return null;
+    if(r.meter===target*1000)return r.zeit;
+    if(!Array.isArray(r.splits))return null;
+    const split=new Map([[0,0]]);
+    let last=0,elapsed=0,best=Infinity;
+    for(const point of r.splits){
+      if(!Array.isArray(point))return null;
+      const [n,t]=point;
+      if(n===0&&t===0&&last===0)continue;
+      if(!Number.isInteger(n)||n<=last||n*1000>r.meter||!Number.isFinite(t)||t<=elapsed||t>r.zeit)return null;
+      if(split.has(n-target))best=Math.min(best,t-split.get(n-target));
+      split.set(n,t);last=n;elapsed=t;
+    }
+    return Number.isFinite(best)?best:null;
+  }
   function ownHighlights(){
     const runs=verified(),distance=runs.reduce((v,r)=>v+r.meter,0),seconds=runs.reduce((v,r)=>v+r.zeit,0);
     const longest=runs.reduce((best,r)=>!best||r.meter>best.meter?r:best,null);
-    const paceRuns=runs.filter(r=>r.meter>=3000&&r.zeit>0);
+    const paceRuns=runs.filter(paceEligible);
     const bestPace=paceRuns.length?Math.min(...paceRuns.map(r=>r.zeit*1000/r.meter)):null;
     return {runs,distance,seconds,longest,bestPace,activeDays:new Set(runs.map(r=>day(r.am))).size,pack:runs.reduce((v,r)=>v+Number(r.packmeter||0),0)};
   }
@@ -744,16 +761,16 @@ const P696 = (() => {
     const trophies=(recap.abzeichen||[]).map(b=>'<li class="p696-threadRow">'+emblem(b.titel,trophyTier(b))+esc(b.titel)+' · '+esc(trophyTier(b)||'Sammlung')+' · '+fmt(b.anzahl)+'×</li>').join('');
     const won=(season.belohnungen||[]).filter(r=>r.freitag).map(r=>'<li class="p696-threadRow">'+emblem('gift')+esc(r.titel)+' · '+km(r.meter)+' km</li>').join('');
     const list=(name,rows,empty)=>'<details><summary>'+name+'</summary>'+(rows?'<ul>'+rows+'</ul>':'<p>'+empty+'</p>')+'</details>';
-    return section('Season Recap','<div class="p696-stats">'+stat(km(team.meter),'Mannschaftskilometer')+stat(fmt(team.anzahl),'bestätigte Läufe')+stat(fmt((team.zeit||0)/60,0),'Trainingsminuten')+stat(fmt(team.teamlaeufe),'Läufe mit Wolfpack-Abschnitt')+stat(fmt(team.aktive),'aktive Teilnehmer')+'</div>'+
+    return section('Teamrückblick','<div class="p696-stats">'+stat(km(team.meter),'Mannschaftskilometer')+stat(fmt(team.anzahl),Number(team.anzahl)===1?'bestätigter Lauf':'bestätigte Läufe')+stat(fmt((team.zeit||0)/60,0),Number(Math.round((team.zeit||0)/60))===1?'Trainingsminute':'Trainingsminuten')+stat(fmt(team.teamlaeufe),Number(team.teamlaeufe)===1?'Lauf mit Wolfpack-Abschnitt':'Läufe mit Wolfpack-Abschnitt')+stat(fmt(team.aktive),Number(team.aktive)===1?'aktiver Teilnehmer':'aktive Teilnehmer')+'</div>'+
       (d.jugendschutz?'':'<h4>Hall of Fame</h4><p>Diese Wertungen umfassen freigegebene Läufe von Erwachsenen. Gleichstände teilen den Platz.</p><dl class="p696-hall">'+awards.map(([name,v])=>'<dt>'+name+'</dt><dd>'+v+'</dd>').join('')+'</dl>'+(spielRunde()?'':list('Weekly MVPs',weekly,'Keine freigegebene Wochenwertung.'))+list('Erreichte Abzeichen',trophies,'Keine freigegebenen Abzeichen.'))+
       list('Mannschaftsmeilensteine',milestones,'Noch kein Meilenstein erreicht.')+list('Freigeschaltete Belohnungen',won,'Keine Belohnung freigeschaltet.')+action('recap/16:9','Mannschaftsübersicht 16:9 speichern'));
   }
   function personalRecap(){
     if(!season.beendet)return '';
     const s=ownHighlights(),badges=trophiesForSeason(),longest=s.longest;
-    return section('Dein Saisonrückblick','<div class="p696-stats">'+stat(km(s.distance),'eigene Kilometer')+stat(s.runs.length,'bestätigte Läufe')+stat(fmt(s.seconds/60,0),'Trainingsminuten')+stat(s.activeDays,'Lauftage')+'</div>'+
+    return section('Dein Saisonrückblick','<div class="p696-stats">'+stat(km(s.distance),'eigene Kilometer')+stat(s.runs.length,Number(s.runs.length)===1?'bestätigter Lauf':'bestätigte Läufe')+stat(fmt(s.seconds/60,0),Number(Math.round(s.seconds/60))===1?'Trainingsminute':'Trainingsminuten')+stat(s.activeDays,Number(s.activeDays)===1?'Lauftag':'Lauftage')+'</div>'+
       (longest?'<p>Längster Lauf · '+km(longest.meter)+' km am '+niceDay(day(longest.am))+'.</p>':'<p>Für dich wurde in dieser Challenge kein Lauf bestätigt.</p>')+
-      (s.bestPace?'<p>Beste Pace ab 3 km · '+clock(s.bestPace)+' min/km.</p>':'')+
+      (s.bestPace?'<p>Beste Pace ab 5 km · '+clock(s.bestPace)+' min/km.</p>':'')+
       (s.pack?'<p>'+km(s.pack)+' km bist du im Wolfpack gelaufen.</p>':'')+
       (badges.length?'<p class="p696-threadRow">'+emblem(badges[0].titel,trophyTier(badges[0]))+badges.length+' erreichte Abzeichen · zuletzt '+esc(badges[0].titel)+'.</p>':''));
   }
@@ -1693,18 +1710,12 @@ const P696 = (() => {
     for(const r of extended?[]:d.sichtbar||[]){
       const diff=(Date.parse(day(r.am)+'T12:00Z')-monday)/864e5;
       if(period==='woche'&&diff<0||period==='letzte'&&(diff< -7||diff>=0)||mode==='innen'&&!r.indoor||mode==='aussen'&&r.indoor||mode==='uhr'&&!['healthkit','healthconnect'].includes(r.quelle)||teamFilter!=='alle'&&teamFilter!==String(r.mannschaft))continue;
-      if(filter==='pace'&&r.meter<3000)continue;
+      if(['pace','five','ten'].includes(filter)&&!paceEligible(r))continue;
       let timed=null;
       if(filter==='five'||filter==='ten'){
         const target=filter==='five'?5:10;
-        if(r.meter<target*1000)continue;
-        const split=new Map([[0,0],...(r.splits||[])]);
-        for(const [n,t] of split)if(n*1000<=r.meter&&split.has(n-target)){
-          const seconds=t-split.get(n-target);
-          if(seconds>0&&(timed===null||seconds<timed))timed=seconds;
-        }
-        if(timed===null&&r.meter===target*1000)timed=r.zeit;
-        if(!timed)continue;
+        timed=rankTime(r,target);
+        if(timed===null)continue;
       }
       const s=rows.get(r.pid)||{...r,m:0,sec:0,pack:0,xp:0,tage:new Set(),best:Infinity};
       s.m+=r.meter;s.sec+=r.zeit;s.pack+=Number(r.packmeter||0);s.xp+=Number(r.basis||0)+Number(r.bonus||0);s.tage.add(day(r.am));
@@ -1737,7 +1748,7 @@ const P696 = (() => {
         (idx<0?'':'<i aria-hidden="true" style="background-position:'+idx%4*100/3+'% '+(idx>=4?100:0)+'%"></i>')+
         '<strong>'+esc(x.name)+'</strong><small>'+text+'</small></div></details>';
     };
-    return section('Rangliste','<details class="rc-filters"><summary>Wertung &amp; Zeitraum</summary><div class="p696-filters">'+select('Wertung','rang',spielRunde()?spielWertungen:[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 3 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div></details>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
+    return section('Rangliste','<details class="rc-filters"><summary>Wertung &amp; Zeitraum</summary><div class="p696-filters">'+select('Wertung','rang',spielRunde()?spielWertungen:[['meter','Laufkilometer'],['xp','Gesamt-XP'],['pack','Wolfpack-Kilometer'],['tage','Aktive Tage'],['pace','Pace ab 5 km'],['five','5-km-Zeit'],['ten','10-km-Zeit'],['comeback','Comeback'],['hype','Hype-Man'],['mvp','Weekly MVP']],filter)+select('Zeitraum','zeit',periods,selectedPeriod)+(showMode?select('Läufe','modus',modes,selectedMode):'')+(mehrereTeams?select('Mannschaft','mannschaft',[['alle','Beide'],['1','Erste'],['2','Zweite']],teamFilter):'')+'</div></details>'+(info[filter]?'<p>'+esc(info[filter])+'</p>':'')+
     (['five','ten'].includes(filter)?'<p>Gewertet wird der schnellste Abschnitt zwischen vollen Kilometern. Ein Lauf über exakt diese Distanz zählt auch mit seiner Gesamtzeit.</p>':'')+'<ol class="p696-ranks">'+a.map((x,i)=>'<li><span class="p696-position">'+(i&&val(a[i-1])===val(x)?place:(place=i+1))+'</span>'+buddy(x)+'<span>'+esc(x.name)+(x.meins?' · du':'')+'</span><b>'+label(x)+'</b></li>').join('')+'</ol>'+(!a.length?'<p>Für diese Auswahl gibt es noch keinen freigegebenen Lauf.</p>':''));
   }
   const monthLabel=stamp=>new Date(stamp+'-01T12:00Z').toLocaleDateString('de-DE',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -2064,27 +2075,86 @@ const P696 = (() => {
     sub.querySelector('textarea').value=hints;
   }
   async function recap(format,includeName){
+    const uid=me(),round=d.id,dialog=dlg;
+    const valid=()=>uid&&me()===uid&&dlg===dialog&&dialog?.open&&d?.id===round;
+    if(!valid())return;
+    const name=includeName?window.__SVBC_USER?.name:null;
     const [w,h]=format.split(':').map(Number),team=w===16;
     const cv=document.createElement('canvas');cv.width=team?1920:1080;cv.height=Math.round(cv.width*h/w);
     const ctx=cv.getContext('2d'),t=d.team||{},own=ownHighlights(),width=cv.width,height=cv.height,margin=Math.round(width*.065);
-    const img=new Image();img.src=team?'project696/media/winterstart.webp':'project696/media/ziel.webp';await img.decode();
-    const scale=Math.max(width/img.width,height/img.height);ctx.drawImage(img,(width-img.width*scale)/2,(height-img.height*scale)/2,img.width*scale,img.height*scale);
-    const cover=ctx.createLinearGradient(0,0,width,height);cover.addColorStop(0,'rgba(10,13,16,.85)');cover.addColorStop(1,'rgba(10,13,16,.64)');ctx.fillStyle=cover;ctx.fillRect(0,0,width,height);
-    const write=(text,x,y,size,color='#fff',bold=false,max=width-2*margin)=>{ctx.fillStyle=color;ctx.font=size+'px '+(bold?'Anton, sans-serif':'InterV, sans-serif');ctx.fillText(String(text),x,y,max);};
-    write('SV/BSC MÖRLENBACH',margin,height*.105,Math.round(width*.024),'#d6ff41');ctx.fillStyle='#d6ff41';ctx.fillRect(margin,height*.135,width*.10,6);
-    write(team?'SEASON RECAP':season.beendet?'Dein Saisonrückblick':'PLAYER CARD',margin,height*.225,Math.round(width*.047),'#f4f3ed',true);
+    const img=new Image();
+    img.src=team?'project696/media/winterstart.webp':'project696/media/ziel.webp';
+    let timer,ready=false;
+    try{
+      ready=await Promise.race([img.decode().then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),1800)})]);
+    }catch{ /* Das lokale Motiv funktioniert auch ohne geladenes Foto. */ }
+    finally{clearTimeout(timer)}
+    if(!valid())return;
+    const cover=ctx.createLinearGradient(0,0,width,height);
+    if(ready&&img.naturalWidth){
+      const scale=Math.max(width/img.width,height/img.height);
+      ctx.drawImage(img,(width-img.width*scale)/2,(height-img.height*scale)/2,img.width*scale,img.height*scale);
+      cover.addColorStop(0,'rgba(10,13,16,.85)');cover.addColorStop(1,'rgba(10,13,16,.64)');
+    }else{
+      cover.addColorStop(0,'#101819');cover.addColorStop(.58,'#203837');cover.addColorStop(1,'#0c1015');
+    }
+    ctx.fillStyle=cover;ctx.fillRect(0,0,width,height);
+    if(!ready){
+      ctx.save();ctx.translate(width*.94,height*.55);ctx.rotate(-.43);
+      for(let i=0;i<8;i++){
+        ctx.beginPath();ctx.ellipse(0,0,width*(.19+i*.03),height*(.45+i*.03),0,0,Math.PI*2);
+        ctx.strokeStyle=i===2?'#d6ff414d':'#a7ede323';ctx.lineWidth=i===2?6:2;ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const write=(text,x,y,size,color='#fff',bold=false,max=width-2*margin)=>{
+      const font=bold?'Anton, sans-serif':'InterV, sans-serif';
+      ctx.fillStyle=color;ctx.font=size+'px '+font;
+      let value=String(text);
+      const measured=ctx.measureText(value).width;
+      if(measured>max){
+        // Lange Namen proportional setzen, nicht horizontal zusammenpressen.
+        const numeric=/^\d/.test(value);
+        ctx.font=Math.floor(size*Math.max(numeric?0:.78,max/measured))+'px '+font;
+        if(!numeric&&ctx.measureText(value).width>max){
+          const chars=Array.from(value);
+          while(chars.length&&ctx.measureText(chars.join('')+'…').width>max)chars.pop();
+          value=chars.join('').trimEnd()+'…';
+        }
+      }
+      ctx.fillText(value,x,y);
+    };
+    ctx.save();ctx.translate(margin,height*.105);ctx.transform(1,0,-.4,1,0,0);ctx.fillStyle='#d6ff41';
+    for(let i=0;i<2;i++)ctx.fillRect(i*width*.014,-width*.021,width*.009,width*.021);
+    ctx.restore();
+    write('696 RUN CLUB  ·  SV/BSC MÖRLENBACH',margin+width*.04,height*.105,Math.round(width*.024),'#d6ff41');ctx.fillStyle='#d6ff41';ctx.fillRect(margin,height*.135,width*.10,6);
+    write(team?'Teamrückblick':season.beendet?'Dein Saisonrückblick':'Deine Laufbilanz',margin,height*.225,Math.round(width*.047),'#f4f3ed',true);
     write(/^proje[ck]t 696$/i.test(d.name)?'Laufchallenge':d.name,margin,height*.29,Math.round(width*.029),'#d0dbe7');
     write(km(team?t.meter:own.distance)+' KM',margin,height*.50,Math.round(width*.108),'#fff',true);
-    const rows=team?[[fmt(t.anzahl),'bestätigte Läufe'],[fmt((t.zeit||0)/60,0),'Trainingsminuten'],[fmt(t.aktive),'aktive Teilnehmer'],[fmt(t.teamlaeufe),'Läufe im Wolfpack']]:
-      [[own.runs.length,'bestätigte Läufe'],[own.activeDays,'Lauftage'],[km(own.longest?.meter||0)+' km','längster Lauf'],[own.bestPace?clock(own.bestPace)+' /km':'–','beste Pace ab 3 km']];
+    const count=(n,one,many)=>[fmt(n,0),Number(n)===1?one:many];
+    const rows=team?[
+      count(t.anzahl,'bestätigter Lauf','bestätigte Läufe'),
+      count(Math.round((t.zeit||0)/60),'Trainingsminute','Trainingsminuten'),
+      count(t.aktive,'aktiver Teilnehmer','aktive Teilnehmer'),
+      count(t.teamlaeufe,'gemeinsamer Lauf','gemeinsame Läufe')
+    ]:[
+      count(own.runs.length,'bestätigter Lauf','bestätigte Läufe'),
+      count(own.activeDays,'Lauftag','Lauftage'),
+      ...(own.longest?[[km(own.longest.meter)+' km','längster Lauf']]:[]),
+      ...(own.bestPace?[[clock(own.bestPace)+' /km','beste Pace ab 5 km']]:[])
+    ];
     for(const [i,[v,label]] of rows.entries()){
-      const x=margin+(i%2)*(width*.47),y=height*(.62+Math.floor(i/2)*.13);ctx.fillStyle='#7892aa';ctx.fillRect(x,y-height*.05,width*.37,2);
-      write(v,x,y,Math.round(width*.038),'#dff4bd',true,width*.38);write(label,x,y+height*.032,Math.round(width*.020),'#eff4f9',false,width*.38);
+      const x=margin+(i%2)*(width*.47),y=height*((team ? .635:.62)+Math.floor(i/2)*(team ? .15:.13));
+      const size=Math.round(width*(team ? .033:.038));
+      ctx.fillStyle='#7892aa';ctx.fillRect(x,y-size*1.22,width*.37,2);
+      write(v,x,y,size,'#dff4bd',true,width*.38);
+      write(label,x,y+height*(team ? .045:.032),Math.round(width*.020),'#eff4f9',false,width*.38);
     }
-    const footer=team?'Unsere Mannschaft':includeName?String(window.__SVBC_USER?.name||'Mein Laufprofil'):'Mein Laufprofil';
+    const footer=team?'Unsere Mannschaft':includeName?String(name||'Mein Laufprofil'):'Mein Laufprofil';
     write(footer,margin,height*.93,Math.round(width*.026),'#fff',true);
     const blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));if(!blob)throw new Error('Die Grafik konnte nicht gespeichert werden.');
-    download(blob,'PROJECT-696-'+w+'x'+h+'.png');
+    if(!valid())return;
+    download(blob,'696-Run-Club-'+w+'x'+h+'.png');
   }
   const act=(art,p={})=>rpc('p696_aktion',{c:d.id,art,p});
   const lockAct=(aktion,p={})=>rpc('p696_locker',{c:d.id,aktion,p});
