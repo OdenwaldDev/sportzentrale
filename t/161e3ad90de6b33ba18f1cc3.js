@@ -3,13 +3,15 @@
       (r.platz_jetzt?' · Platz '+esc(r.platz_jetzt)+(r.platz_vorher&&r.platz_jetzt<r.platz_vorher?', '+(r.platz_vorher-r.platz_jetzt===1?'einen Platz':(r.platz_vorher-r.platz_jetzt)+'\u00a0Plätze')+' hoch':''):'')+'</p>';
     const inhalt=()=>{
       const start=pk.quelle==='start',k=[],leute=start?(r.karten||[]):[];
+      const einzel=unikatSerie.findIndex(([id])=>id===r.bomber_unikat);
+      if(einzel>=0&&!probe)k.push('<div class="p696sp-spielkarte ub-fund">'+unikatDruck(einzel)+'</div>');
       if(r.schatz_gold>0)k.push(goldKarte(r.schatz_gold,'DER SCHATZ','schatz'));
       if(r.gold>0||!leute.length)k.push(goldKarte(r.gold,r.schatz_gold>0?'AUS DEM PACK':''));
       if(r.spielerkarte){const c=r.spielerkarte;k.push('<div class="p696sp-spielkarte '+esc(pk.stufe)+'"><span class="p696sp-klein">SPIELERKARTE</span><div class="p696sp-foto" aria-hidden="true">'+kartenBild(c)+'</div><b>'+esc(c.name)+'</b>'+
         '<span>'+km(c.meter)+' KM · '+esc(c.einheiten||0)+' EINH.'+(c.fuenf?' · 5 KM '+dauer(c.fuenf):'')+'</span></div>');}
       if(r.sonderkarte)k.push('<div class="p696sp-spielkarte sonder '+patchTon(r.sonderkarte)+'">'+heimdruck(r.sonderkarte)+'</div>');
       leute.forEach(x=>k.push(karteHtml(x,{nurAnsicht:true,status:'Neu'})));
-      const kopfText=start?['Dein erstes Squad',leute.length?'Dein Squad trainiert, du bekommst Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
+      const kopfText=einzel>=0&&!probe?['Eine von eins','Dein Unikat · '+unikatSerie[einzel][1]]:start?['Dein erstes Squad',leute.length?'Dein Squad trainiert, du bekommst Gold.':'Noch keine Mitspieler in der Runde. Karten kommen mit den Packs.']:
         r.schatz_gold>0?['Du hast ihn gefunden',(r.platz_vorher&&r.platz_jetzt&&r.platz_jetzt<r.platz_vorher?'Von Platz '+esc(r.platz_vorher)+' auf Platz '+esc(r.platz_jetzt)+'. ':'')+'Alle sehen den Schatz im Verlauf.']:
         ['Das ist drin','aus dem '+esc(pk.quelle==='geschenk'&&!istWeihnacht(pk)?STUFE[pk.stufe]+'-Pack zum Jahreswechsel':packName(pk))];
       const hinweis=probe?'Privater Test · ohne Wertung':start?(leute.length?'Der Kartenwert wächst mit ihren Einheiten. Bessere Karten ziehst du aus Gold- und Legenden-Packs.':''):
@@ -44,6 +46,11 @@
         nav.hidden=list.length===1&&!zoom;
         list.forEach((card,j)=>{
           card.inert=j!==pos;
+          if(j===pos&&card.classList.contains('ub-fund')&&!card.dataset.revealed&&!ruhig()){
+            card.dataset.revealed='1';
+            card.classList.add('ub-reveal');
+            try{navigator.vibrate?.([18,65,35])}catch{}
+          }
           card.style.setProperty('--shift',j-pos);
           card.style.zIndex=String(list.length-Math.abs(j-pos));
           card.style.opacity=j===pos?'1':zoom||Math.abs(j-pos)>1?'0':'.42';

@@ -867,7 +867,181 @@
   // 07 Karten: Die Freigabe und der aktive Zustand kommen vom Server.
   // Das Silvesteralbum hat weder einen Goldwert noch einen Platz im Spieldeck.
   const jahrKarten=[['rakete','Raketenstart','Ich wollte nur locker anlaufen.'],['blei','Bleifüße','Wer hat die Schuhe betoniert?'],['kater','Katerlauf','Den Kater trag ich heim.']];
-  function sammelBuch(dlg,s,neu=false){
+  const unikatSerie=[
+    ['fussballgott','Frankreich ’98'],['fallrueckzieher','Brasilien ’02'],['flutlicht','Holland ’88 · Volley'],
+    ['panenka','Deutschland ’90'],['libero','Kolumbien ’90'],['kanone','Italien ’94'],['zauberer','England ’02'],
+    ['titelheld','Argentinien ’86'],['regentanz','Holland ’88 · Kopfball'],['koenig','Portugal ’04']
+  ];
+  function unikatDruck(i){
+    return '<span class="ub-druck ub-serie ub-n'+i+'" style="--motiv:url(project696/media/696-u'+i+'.webp)" role="img" aria-label="Bomber · '+unikatSerie[i][1]+' · Unikat 1/1"><i aria-hidden="true"></i></span>';
+  }
+  function moerlini(dlg,d,s){
+    const owner=P696Tracker.owner();
+    if(!owner||!dlg.open||states.get(d)!==s)return;
+    const sub=blatt(dlg,'Mörlini','<div class="ml-book" tabindex="0" aria-label="Mörlini durchblättern"><button class="ml-cover" type="button" aria-label="Mörlini aufschlagen"></button><div class="ml-paper"><div class="ub-buch"></div></div></div><div class="ny-nav"><button type="button" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" aria-label="Nächste Seite">›</button></div>');
+    sub.classList.add('ml-album','ub-album');sub.ohneNeuladen=true;
+    const book=sub.querySelector('.ml-book'),cover=book.firstChild,last=book.lastChild;
+    const [prev,next]=sub.querySelectorAll('.ny-nav button'),count=sub.querySelector('output');
+    const pages=[cover];
+    function chapter(title,items){
+      for(let i=0;i<items.length;i+=4){
+        const paper=document.createElement('section');paper.className='ml-paper';if(title==='Archiv')paper.dataset.archive='';
+        paper.innerHTML='<header>'+title+'<small>696</small></header><div class="ml-grid">'+items.slice(i,i+4).map((a,j)=>'<div class="ml-slot"><small>'+String(i+j+1).padStart(2,'0')+'</small>'+a+'</div>').join('')+'</div>';
+        book.insertBefore(paper,last);pages.push(paper);
+      }
+    }
+    const team=[...(s.squad?.squad||[]),...(s.squad?.bank||[])];
+    chapter('Mannschaft',team.map(k=>karteHtml(k,{nurAnsicht:true,ohneStatus:true})));
+    const owned=new Set((s.spiel?.hand||[]).map(k=>k.sonder));
+    chapter('Sonderkarten',Object.keys(SONDER).map(key=>owned.has(key)?heimdruck(key):'<span aria-label="Noch nicht gesammelt">?</span>'));
+    if(s.jahr==='gesammelt')chapter('Silvester',jahrKarten.map(([id,t],i)=>'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>'));
+    function bindSlots(){
+    for(const slot of book.querySelectorAll('.ml-slot:not(:has(.ml-stick))')){
+      const art=slot.querySelector('.p696sp-sk,.rc-print,.ml-ny');if(!art)continue;
+      const button=document.createElement('button');button.type='button';button.className='ml-stick';
+      const label=art.getAttribute('aria-label')||art.querySelector('b')?.textContent||'Karte';
+      button.setAttribute('aria-label',label+' ansehen');
+      button.onclick=()=>{
+        if(owner!==P696Tracker.owner()||!sub.open)return;
+        if(!art.matches('.rc-print,.ml-archive')){sammelBuch(sub,s,false,art);return}
+        const detail=blatt(sub,label,'<div class="ub-gross">'+art.outerHTML+'</div>');detail.ohneNeuladen=true;
+      };
+      slot.append(button);
+    }
+    }
+    bindSlots();pages.push(last);
+    let at=0,drag=null;
+    const paint=()=>{
+      pages.forEach((p,i)=>{p.inert=i!==at;p.style.zIndex=String(pages.length-i);p.style.transform=i<at?'rotateY(-103deg)':'rotateY(0deg)';p.style.visibility=i>at+1?'hidden':'visible'});
+      count.textContent=at===0?'Mörlini':at===pages.length-1?'Unikate':at+' / '+(pages.length-1);
+      prev.disabled=!at;next.disabled=at===pages.length-1;
+    };
+    function go(i){
+      at=Math.min(pages.length-1,Math.max(0,i));paint();
+      pages[at].querySelectorAll('.ml-slot:has(.ml-stick)').forEach((slot,j)=>{
+        slot.style.setProperty('--delay',(100+j*75)+'ms');slot.classList.add('ml-stuck');
+      });
+    }
+    cover.onclick=next.onclick=()=>go(at+1);prev.onclick=()=>go(at-1);
+    book.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();go(at+(e.key==='ArrowRight'?1:-1))}};
+    book.onpointerdown=e=>{if(e.isPrimary&&e.button===0)drag={x:e.clientX,y:e.clientY,id:e.pointerId}};
+    book.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      const dx=e.clientX-drag.x;
+      if(!drag.page){
+        if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(e.clientY-drag.y))return;
+        drag.dir=dx<0?1:-1;drag.page=pages[drag.dir===1?at:at-1];
+        if(!drag.page||at+drag.dir>=pages.length){drag=null;return}
+        book.setPointerCapture(e.pointerId);drag.page.style.transition='none';
+      }
+      const v=Math.max(0,Math.min(1,-dx*drag.dir/book.clientWidth));
+      if(!ruhig())drag.page.style.transform='rotateY('+(-103*(drag.dir===1?v:1-v))+'deg)';
+    };
+    book.onpointerup=book.onpointercancel=e=>{
+      if(e.type==='lostpointercapture'&&e.target!==book)return;
+      if(!drag||drag.id!==e.pointerId)return;
+      const t=drag;drag=null;if(!t.page)return;
+      t.page.style.transition='';go(at+(e.type==='pointerup'&&(t.x-e.clientX)*t.dir>book.clientWidth*.17?t.dir:0));
+    };
+    book.addEventListener("lostpointercapture",book.onpointercancel);
+    paint();book.focus({preventScroll:true});unikatAlbum(dlg,d,s,sub);
+    const special=[...book.querySelectorAll('.ml-slot')].slice(team.length,team.length+Object.keys(SONDER).length);
+    let loadId=0,bookmark=null;
+    async function history(){
+      const seq=++loadId;let timer;
+      const valid=()=>sub.open&&dlg.open&&owner===P696Tracker.owner()&&states.get(d)===s&&seq===loadId;
+      const status=sub.querySelector('.p696sp-status');
+      status.replaceChildren();
+      try{
+        const data=await Promise.race([P696Tracker.rpc('p696_moerlini',{c:d.id}),new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
+        if(!valid())return;
+        if(!Array.isArray(data?.spieler)||!Array.isArray(data.sonder))throw Error();
+        const seen=new Set(team.map(k=>k.id)),extra=[];
+        for(const k of data.spieler){
+          if(!k?.id||!k.name||seen.has(k.id))continue;
+          seen.add(k.id);
+          extra.push('<div class="p696sp-sk ml-archive" aria-label="'+esc(k.name)+'"><span class="p696sp-sk-bild"><span class="p696sp-sf">'+trikot(k)+'</span></span><span class="p696sp-sk-name">'+esc(k.name)+'</span></div>');
+        }
+        const end=pages[at]===last;
+        for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
+        pages.pop();chapter('Archiv',extra);pages.push(last);
+        at=bookmark!==null&&end?Math.min(bookmark,pages.length-1):end?pages.length-1:Math.min(at,pages.length-1);bookmark=null;
+        Object.keys(SONDER).forEach((key,i)=>{
+          const gap=special[i]?.querySelector('[aria-label="Noch nicht gesammelt"]');
+          if(gap&&data.sonder.includes(key))gap.outerHTML=heimdruck(key);
+          else if(!gap&&!owned.has(key)&&!data.sonder.includes(key)&&special[i]){
+            special[i].querySelector('.ml-stick')?.remove();
+            const face=special[i].querySelector('.rc-print');
+            if(face)face.outerHTML='<span aria-label="Noch nicht gesammelt">?</span>';
+          }
+        });
+        bindSlots();paint();
+      }catch{
+        if(!valid())return;
+        const retry=document.createElement('button');retry.type='button';retry.textContent='Archiv erneut laden';
+        retry.onclick=history;status.replaceChildren(retry);
+      }finally{clearTimeout(timer)}
+    }
+    history();
+    const hideHistory=()=>{
+      if(!sub.open)return;
+      if(owner!==P696Tracker.owner()||states.get(d)!==s){sub.close();return}
+      if(document.hidden){
+        loadId++;if(pages[at]?.hasAttribute('data-archive'))bookmark=at;
+        sub.querySelector('dialog[open]')?.close();
+        for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
+        at=Math.min(at,pages.length-1);paint();
+      }else history();
+    };
+    document.addEventListener('visibilitychange',hideHistory);
+    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',hideHistory),{once:true});
+  }
+  function unikatAlbum(dlg,d,s,sub){
+    const owner=P696Tracker.owner();
+    const box=sub.querySelector('.ub-buch');
+    const aktuell=()=>sub.open&&dlg.open&&owner===P696Tracker.owner()&&states.get(d)===s;
+    let token=0;
+    async function laden(){
+      if(!aktuell()){sub.close();return}
+      const nr=++token;
+      box.textContent='Album wird geladen …';
+      let timer;
+      try{
+        const data=await Promise.race([P696Tracker.rpc('p696_bomber_unikate',{c:d.id}),new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
+        if(!aktuell()||nr!==token)return;
+        const karten=unikatSerie.map(([id])=>data.find(x=>x.motiv===id));
+        if(karten.some(x=>typeof x?.gezogen!=='boolean'))throw Error();
+        const n=karten.filter(x=>x.gezogen).length;
+        box.innerHTML=(n?'':'<p>Öffne ein Pack und entdecke das erste Unikat.</p>')+'<div class="ub-stand"><b>'+n+' / 10 entdeckt</b><span>'+karten.filter(x=>x.meins).length+' von dir</span></div><div class="ub-raster">'+karten.map((x,i)=>{
+          const num=String(i+1).padStart(2,'0');
+          return x.gezogen?'<button type="button" data-unikat="'+i+'" aria-label="'+unikatSerie[i][1]+(x.meins?' · Deine Karte':'')+'">'+unikatDruck(i)+(x.meins?'<i class="ml-gold" aria-hidden="true"></i>':'')+'</button>':'<span class="ub-frei" aria-label="Motiv '+num+' noch frei"><b>'+num+'</b>1/1</span>';
+        }).join('')+'</div><details><summary>Chancen pro Pack</summary><p>Bronze 1 % · Silber 2 % · Gold 3 % · Legende 5 %</p><p>Jedes Motiv gibt es nur einmal. Sind alle vergeben, pausiert die Ziehung. Bei Vereinsaustritt oder Kontolöschung wird die Karte wieder frei. Kein Spielvorteil.</p></details>';
+        for(const b of box.querySelectorAll('[data-unikat]'))b.onclick=()=>{
+          if(!aktuell())return;
+          const i=Number(b.dataset.unikat),x=karten[i];
+          const detail=blatt(sub,unikatSerie[i][1],'<div class="ub-gross">'+unikatDruck(i)+'</div><p class="ub-owner"></p>');
+          detail.ohneNeuladen=true;
+          detail.querySelector('.ub-owner').textContent=x.meins?'Dein Unikat':x.besitzer?'Gezogen von '+x.besitzer:'Im Verein vergeben';
+          const art=detail.querySelector('.ub-druck');
+          art.onpointermove=e=>{
+            if(ruhig())return;
+            const r=art.parentElement.getBoundingClientRect(),v=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+            art.style.setProperty('--foil-x',(85-v*70)+'%');art.style.transform='perspective(800px) rotateX('+Math.max(-8,Math.min(8,(.5-(e.clientY-r.top)/r.height)*16))+'deg) rotateY('+((v-.5)*27)+'deg)';
+          };
+          art.onpointerleave=art.onpointercancel=art.onpointerup=()=>{art.style.transform='';art.style.removeProperty('--foil-x')};
+        };
+      }catch{
+        if(!aktuell()||nr!==token)return;
+        box.innerHTML='<button class="p696sp-knopf" type="button">Album erneut laden</button><p>Die Verbindung zum Album ist unterbrochen.</p>';
+        box.firstChild.onclick=laden;
+      }finally{clearTimeout(timer)}
+    }
+    const resume=()=>{if(!document.hidden){sub.querySelector('dialog[open]')?.close();laden()}};
+    document.addEventListener('visibilitychange',resume);
+    sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',resume),{once:true});
+    laden();
+  }
+  function sammelBuch(dlg,s,neu=false,selected=null){
     const motive=s.jahr==='gesammelt'?jahrKarten.map(([id,titel,satz],i)=>
       '<article class="ny-card" data-motiv="'+id+'"><div class="ny-print" style="--bild:'+i*50+'%"></div><small>696 RUN CLUB · 0'+(i+1)+' / 03</small><b>'+titel+'</b><span>'+satz+'</span></article>'):[];
     const gold=(s.jahrGold||[]).map((n,i)=>'<article class="ny-card ny-gold"><small>SILVESTER · GOLDTICKET 0'+(i+1)+'</small><div class="ny-coin">'+MUENZE+'</div><b>+'+n+' Gold</b><span>Gutgeschrieben</span></article>');
@@ -892,6 +1066,11 @@
     links.onclick=()=>vor(-1);rechts.onclick=()=>vor(1);deck.onscroll=zeichnen;
     deck.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();vor(e.key==='ArrowRight'?1:-1)}};
     sub.querySelector('[data-zu]').textContent=neu?'Gesammelt':'Zurück';
+    if(selected){
+      const key=selected.dataset.motiv;
+      const item=[...deck.querySelectorAll('[data-motiv],.p696sp-sk')].find(el=>key?el.dataset.motiv===key:el.getAttribute('aria-label')===selected.getAttribute('aria-label'));
+      if(item)deck.scrollLeft=item.offsetLeft-deck.offsetLeft-(deck.clientWidth-item.offsetWidth)/2;
+    }
     zeichnen();deck.focus({preventScroll:true});
   }
   function jahrPlatz(d,s,album=false){
@@ -968,7 +1147,7 @@
     const naechster=Object.keys(schritte).map(Number).sort((a,b)=>a-b).find(x=>x>n),letzter=Object.keys(schritte).map(Number).sort((a,b)=>b-a)[0];
     const mauern=(liste,best)=>(liste||[]).map(m=>'<li class="'+(m.geknackt?'ok':'')+'" aria-label="'+mauerTxt(m.zeit)+(m.geknackt?' geknackt':best?', noch '+dauer(best-m.zeit+1):', offen')+'"><b aria-hidden="true">'+mauerTxt(m.zeit)+'</b><span aria-hidden="true">'+(m.geknackt?'✓':best?'NOCH '+dauer(best-m.zeit+1):'OFFEN')+'</span></li>').join('');
     const mauerBlock=(titel,liste,best,strecke)=>!(liste||[]).length?'':'<div class="p696sp-mauerblock" data-mauern="'+strecke+'"><div class="p696sp-zeile zwischen p696sp-zeitenkopf"><b class="p696sp-heim mittel">'+titel.replace(/(10|5) km$/, '<span class="rc-unit">$1 km</span>')+'</b><span class="p696sp-leise klein">'+(best?'Bestzeit '+dauer(best):'noch keine Zeit')+'</span></div><ul class="p696sp-mauern2">'+mauern(liste,best)+'</ul></div>';
-    return '<div class="p696sp p696sp-seite" data-spiel-karten>'+kopf('','Deine Karten',ichKnopf,hand.length===1?'1 Karte gesammelt':hand.length+' Karten gesammelt')+((s.squad?.squad?.length||s.squad?.bank?.length)?'<button class="p696sp-knopf" data-sammelbuch type="button">Sammelalbum</button>':'')+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+fach+handTxt+
+    return '<div class="p696sp p696sp-seite" data-spiel-karten>'+kopf('','Deine Karten',ichKnopf,hand.length===1?'1 Karte gesammelt':hand.length+' Karten gesammelt')+(!s.vorschau&&sp.teilnahme?'<button type="button" class="ub-link" data-sammelbuch data-unikate><span>Mörlini</span><small>Stickeralbum</small></button>':(s.squad?.squad?.length||s.squad?.bank?.length)?'<button class="p696sp-knopf" data-sammelbuch type="button">Sammelalbum</button>':'')+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+fach+handTxt+
       '<div class="p696sp-stempelkarte"><div class="p696sp-zeile zwischen p696sp-sammelkopf"><b class="p696sp-heim mittel">Stempelkarte</b><span class="p696sp-leise klein">'+esc(n)+' von 16 Einheiten</span></div><div class="p696sp-stempel2" role="group" aria-label="16 Trainingsstempel">'+stempel+'</div>'+
         '<p class="p696sp-goldtext">'+(naechster?'Noch '+(naechster-n)+(naechster-n===1?' Einheit':' Einheiten')+' bis zum '+esc(STUFE[schritte[naechster]])+'-Pack.'+(letzter&&letzter!==naechster?' Am Ende wartet ein '+esc(STUFE[schritte[letzter]])+'-Pack.':''):'Stempelkarte voll.')+'</p></div>'+
       (sp.mauern?.liste?.length||sp.mauern?.zehn?.length?'<div class="p696sp-k rc-milestones">'+mauerBlock('Schallmauern 5 km',sp.mauern?.liste,sp.mauern?.best,5)+mauerBlock('Schallmauern 10 km',sp.mauern?.zehn,sp.mauern?.best_zehn,10)+
@@ -1362,7 +1541,7 @@
         buch.disabled=true;
         try{await s.jahrLaden}catch{}finally{buch.disabled=false}
       }
-      if(buchAktuell())sammelBuch(dlg,s);
+      if(buchAktuell())buch.hasAttribute('data-unikate')?moerlini(dlg,d,s):sammelBuch(dlg,s);
     };
     jahrBinden(dlg,d,s);
     frischHalten(dlg,d,refresh,msg,zeichnen);
