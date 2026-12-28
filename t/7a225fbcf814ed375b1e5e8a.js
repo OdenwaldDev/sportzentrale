@@ -9,23 +9,40 @@
   const fotoVon=id=>FOTO.bilder.get(String(id||''))||'';
   const fotoImg=src=>'<img alt="" draggable="false" src="'+esc(src)+'">';
   const kartenBild=k=>{const f=fotoVon(k.id);return '<span class="p696sp-sf'+(f?' da':'')+'" data-sf="'+esc(k.id||'')+'">'+(f?fotoImg(f):trikot(k))+'</span>';};
-  const portrait=(k,klasse='')=>{const f=fotoVon(k.id);return '<i class="p696sp-sf p696sp-portrait '+klasse+(f?' da':'')+'" data-sf="'+esc(k.id||'')+'" aria-hidden="true">'+(f?fotoImg(f):esc(kuerzel(k.name)||'·'))+'</i>';};
+  const portrait=(k,klasse='')=>{const f=fotoVon(k.id);return '<i data-initialen="'+esc(kuerzel(k.name)||'·')+'" class="p696sp-sf p696sp-portrait '+klasse+(f?' da':'')+'" data-sf="'+esc(k.id||'')+'" aria-hidden="true">'+(f?fotoImg(f):esc(kuerzel(k.name)||'·'))+'</i>';};
   let fotoDb=null;
   // Hängt der Gerätespeicher (kommt am iPhone vor), wartet die Runde höchstens zwei Sekunden darauf
   const fotoSpeicher=(art,tun)=>Promise.race([new Promise((_,no)=>setTimeout(()=>no(new Error('Gerätespeicher antwortet nicht.')),2000)),(fotoDb||(fotoDb=new Promise((ok,no)=>{
       const r=indexedDB.open(FOTO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('foto',{keyPath:'key'});
       r.onsuccess=()=>ok(r.result);r.onerror=()=>{fotoDb=null;no(r.error);};}))).then(db=>new Promise((ok,no)=>{
         const tr=db.transaction('foto',art),q=tun(tr.objectStore('foto'));tr.oncomplete=()=>ok(q?.result);tr.onabort=tr.onerror=()=>no(tr.error);}))]);
+  // Die Rangfolge kann gleich bleiben, obwohl ein Foto widerrufen wurde.
+  // Deshalb auch bereits montierte Porträts vor dem nächsten Rendern ersetzen.
+  function portraitAbgleich(){
+    document.querySelectorAll('dialog[open][data-portrait-id]').forEach(sub=>{
+      const id=sub.dataset.portraitId;
+      if(FOTO.bilder.has(id)&&String(FOTO.fassung?.get(id))===sub.dataset.portraitVersion)return;
+      sub.querySelector('img')?.remove();
+      sub.close();
+    });
+    document.querySelectorAll('.p696sp-portrait.da[data-sf]').forEach(el=>{
+      if(FOTO.bilder.has(el.dataset.sf))return;
+      el.classList.remove('da');
+      el.textContent=el.dataset.initialen||'·';
+      for(const attr of ['data-fotoauf','role','tabindex','aria-label'])el.removeAttribute(attr);
+      el.setAttribute('aria-hidden','true');
+    });
+  }
   async function fotosLaden(d,leitung=false){
     const uid=P696Tracker.owner(),lauf=++FOTO.lauf,wem=uid+'/'+d.id,gilt=()=>lauf===FOTO.lauf&&uid===P696Tracker.owner();
-    if(FOTO.wem!==wem||FOTO.leitung!==leitung){FOTO.bilder.clear();FOTO.wem=wem;FOTO.leitung=leitung;FOTO.fassung=null;}
+    if(FOTO.wem!==wem||FOTO.leitung!==leitung){FOTO.bilder.clear();portraitAbgleich();FOTO.wem=wem;FOTO.leitung=leitung;FOTO.fassung=null;}
     // Die Vorschau erhält nur separat freigegebene Fotos, ohne Gerätespeicher.
     if(leitung){
       const r=await api3(d,'leitung_liste').catch(()=>null);
       if(!gilt())return;
       const soll=new Map((Array.isArray(r?.fotos)?r.fotos:[]).map(x=>[String(x.id),x.v]));
       for(const id of FOTO.bilder.keys())if(!soll.has(id)||soll.get(id)!==FOTO.fassung?.get(id))FOTO.bilder.delete(id);
-      FOTO.fassung=soll;
+      FOTO.fassung=soll;portraitAbgleich();
       const fehlt=[...soll.keys()].filter(id=>!FOTO.bilder.has(id));
       if(fehlt.length)void fotosHolen(d,uid,fehlt,soll,0,gilt,true).catch(()=>{});
       return r;
@@ -44,7 +61,7 @@
     if(!gilt())return r;
     // Schon in dieser Sitzung geladene Fotos gelten nur weiter, wenn die Fassung noch stimmt
     for(const [id,b] of FOTO.bilder)if(!da.has(id)&&soll.has(id)&&FOTO.fassung?.get(id)===soll.get(id))da.set(id,b);
-    FOTO.bilder=da;FOTO.fassung=soll;
+    FOTO.bilder=da;FOTO.fassung=soll;portraitAbgleich();
     const fehlt=[...soll.keys()].filter(id=>!da.has(id));
     if(fehlt.length)void fotosHolen(d,uid,fehlt,soll,Date.parse(r.bis)||Date.now()+864e5,gilt).catch(()=>{});
     return r;
@@ -68,7 +85,7 @@
   }
   // Abmelden, Austritt, Runde nicht mehr sichtbar: die Fotos verlassen auch dieses Gerät
   async function fotosVergessen(uid,c){
-    if(!c||FOTO.wem===uid+'/'+c){GEMELDET.clear();FOTO.lauf++;FOTO.bilder.clear();FOTO.wem='';}
+    if(!c||FOTO.wem===uid+'/'+c){GEMELDET.clear();FOTO.lauf++;FOTO.bilder.clear();portraitAbgleich();FOTO.wem='';}
     try{
       if(!localStorage.getItem(FOTO_BIS))return;
       const alt=await fotoSpeicher('readonly',st=>st.getAll())||[],weg=alt.filter(x=>x.uid===uid&&(!c||x.c===c));
@@ -241,7 +258,9 @@
     const auf=e=>{
       if(e.target.closest('button,a,input,label,dialog.p696-sheet,dialog.p696sp-packblatt'))return;
       const el=e.target.closest('[data-fotoauf]')||e.target.closest('.p696sp-liste2 li,.p696sp-dabei li,.p696sp-stufe')?.querySelector('[data-fotoauf]'),{d,msg}=dlg.__fotoOrt,f=el&&spielerFoto(d,el.dataset.fotoauf);
-      if(!f)return;e.preventDefault();const sub=fotoGross(dlg,d,f);meldenAnbieten(sub,dlg,d,f,msg);
+      if(!f)return;e.preventDefault();const sub=fotoGross(dlg,d,f);
+      sub.dataset.portraitId=el.dataset.fotoauf;sub.dataset.portraitVersion=String(f.v);
+      meldenAnbieten(sub,dlg,d,f,msg);
     };
     dlg.addEventListener('click',auf);
     dlg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-fotoauf]'))auf(e);});
@@ -559,7 +578,7 @@ const P696 = (() => {
     const tabs=offline?[['lauf','Laufen']]:views.map(v=>v[0]==='locker'&&spielRunde()?['tabelle','Tabelle']:v).filter(([id])=>(id==='team'||member||browsing)&&!(id==='tabelle'&&!member));
     const pack=!offline&&member&&!d.jugendschutz,manage=!offline&&d.admin;
     const pages={team:dashboard,lauf:tracker,pack:planner,puls:feed,profil:profile,locker:inventory,admin:management,tabelle:()=>''};
-    if(spiel&&offline)tab='lauf';
+    if(spiel&&offline)tab=tab==='team'?'team':'lauf';
     else if(spiel){if(!P696Spiel.reiter(d).erlaubt.includes(tab))tab='team';}
     else if(!tabs.some(([id])=>id===tab)&&!(tab==='pack'&&pack)&&!(tab==='admin'&&manage))tab=tabs[0][0];
     const toolbar=(id,title)=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+title+'</button>';
@@ -575,7 +594,7 @@ const P696 = (() => {
     dlg.style.setProperty('--week-trail',trailColor());
     if((tab==='team'||tab==='lauf')&&!offline)teamTicker();
     // Offene Blätter (Eintragen, Pack, Duell) bleiben beim Neuzeichnen stehen, sonst verschwinden sie mitten im Tippen
-    if(spiel){[...dlg.childNodes].forEach(n=>{if(!(n.nodeName==='DIALOG'&&n.open))n.remove();});dlg.insertAdjacentHTML('afterbegin',spielHuelle());if(offline)dlg.querySelector('.p696sp-zurueck')?.remove();}
+    if(spiel){[...dlg.childNodes].forEach(n=>{if(!(n.nodeName==='DIALOG'&&n.open))n.remove();});dlg.insertAdjacentHTML('afterbegin',spielHuelle());if(offline&&laedt)dlg.querySelector('.p696sp-zurueck')?.remove();}
     else {
       const header='<header><span class="p696-brand"><i aria-hidden="true"></i>696 RUN CLUB</span><div class="p696-tools">'+(more?'<details class="rc-options"><summary aria-label="Mehr"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary><div>'+more+'</div></details>':'')+'<button type="button" class="p696-close" data-go="zu" aria-label="Schließen">×</button></div></header>';
       const content='<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body"><form novalidate>'+(browsing&&['lauf','locker','profil'].includes(tab)?clubEinstieg(tab):(pages[tab]||dashboard)())+'<div data-gemeinsam-slot>'+(!offline?gemeinsamHtml(tab,d):'')+'</div></form>'+
@@ -664,17 +683,26 @@ const P696 = (() => {
     }
   }
   // 0.99.680 Hülle der Spielrunde: Seiten aus spielschicht.js, Aufzeichnen und Profil von hier, Leiste Start, Verlauf, Squad, Tabelle, Karten
+  function localClub(){
+    const saved=T.state().run;
+    const label=saved?.c===d.id?(T.state().active?'Zurück zu deinem Lauf':'Gespeicherten Lauf ansehen'):saved?'Zum offenen Lauf':'Laufen';
+    return '<div class="p696sp p696sp-seite" data-local-club>'+P696Spiel.kopfSeite('club')+
+      '<p class="p696sp-leise" role="status">'+(navigator.onLine?'Tabelle gerade nicht erreichbar.':'Offline · Die Tabelle aktualisiert sich bei Verbindung.')+'</p>'+
+      '<button type="button" class="p696sp-gross-knopf" data-go="tab/lauf">'+label+'</button>'+
+      action('club-retry','Erneut laden')+'</div>';
+  }
   function spielHuelle(){
     const rr=P696Spiel.reiter(d),haupt=(season.belohnungen||[]).find(r=>r.haupt)||(season.belohnungen||[])[0];
     const extra={ziel:{siegel:etappen696(d.stand),fest:d.stand?.fest696,meter:d.stand?.meter,ziel:d.stand?.ziel||d.ziel,titel:haupt?.titel||''}};
     let inhalt;
-    if(tab==='lauf')inhalt=P696Spiel.kopfSeite('lauf')+'<form novalidate class="p696sp-altseite">'+tracker()+'</form>';
+    if(offline&&tab==='team')inhalt='<form novalidate>'+localClub()+'</form>';
+    else if(tab==='lauf')inhalt=P696Spiel.kopfSeite('lauf')+'<form novalidate class="p696sp-altseite">'+tracker()+'</form>';
     else if(tab==='profil')inhalt='<form novalidate>'+spielProfil()+'</form>';
     else if(tab==='admin')inhalt='<form novalidate>'+P696Spiel.seite('admin',d,extra)+(d.admin?'<details class="p696sp-verwaltung p696sp-altseite"><summary>Runde verwalten</summary>'+management()+'</details>':'')+'</form>'+
       (d.admin&&typeof P696Club!=='undefined'?'<div class="p696sp-altseite">'+P696Club.html('admin',d)+'</div>':'');
     else inhalt='<form novalidate>'+P696Spiel.seite(tab,d,extra)+'</form>';
 
-    const leiste=rr.nav.length&&!['lauf','admin'].includes(tab);
+    const leiste=!offline&&rr.nav.length&&!['lauf','admin'].includes(tab);
     return '<p id="p696note" role="status">'+esc(notice)+'</p><div class="p696-body">'+inhalt+'</div>'+
       (leiste?'<nav aria-label="696 Run Club">'+rr.nav.map(([id,t,ic])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+ic+'<span>'+esc(t)+'</span></button>').join('')+'</nav>':'');
   }
@@ -1143,7 +1171,7 @@ const P696 = (() => {
           (match.id?action('laufeintrag/'+match.id,'Lauf im Profil ansehen'):action('tab/profil','Zum Profil'))+'</article>';
       }else h+=pendingResult();
     }
-    if(offline)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
+    if(offline&&!laedt)h+='<p class="p696-offline">Offline · Gespeicherte Läufe werden mit der nächsten Verbindung übertragen.</p>';
     if(same){h+='<div id="p696route" class="p696-map-frame"></div><div class="p696-instrument"><span class="p696-state" role="status">'+(active?(run.data.punkte.length?'Aufzeichnung läuft':'Warte auf Standort'):ended?'Beendet':'Pausiert')+'</span><strong id="p696dist">'+km(run.preview)+'</strong> km<div id="p696live"></div></div>'+
       (active&&!T.bridge('Project696Gps')&&!T.bridge('BackgroundGeolocation')?'<p>'+(T.state().wach?'Das Display bleibt während des Laufs an.':'Lass das Display an.')+' Wechselst du die App oder sperrst das Handy, misst der Browser nicht und diese Zeit zählt nicht. Nach 15 Minuten ohne Bewegung endet dein Lauf von selbst.</p>':'')+
       (ended?'':'<p id="p696gps">'+esc(signal)+'</p>')+'<div class="p696-actions">'+(active?action('pausieren','Pause',true):ended?'':action('start','Fortsetzen',true))+(run.data.punkte.length>1?action('fertig',ended?'Lauf speichern':'Lauf beenden',ended):'')+(!active?action('verwerfen','Verwerfen'):'')+'</div>';

@@ -1950,13 +1950,32 @@ function trName(id){ const p=trP(id); return p?p.name:id; }
 function trShort(id){ const p=trP(id); if(!p)return id; const w=p.name.split(' '); return w.length>1?w[0][0]+'. '+w.slice(1).join(' '):p.name; }
 async function trLoad(force){
   if(!canTraining())return; if(TR.loading&&!force)return TR.loading;
-  TR.loading=(async()=>{
-    try{ const {data,error}=await SVB.sb.rpc('training_state',{p_since:TRC.addDays(trToday(),-560)}); if(error)throw error;
-      if(data){ TR.st={sessions:data.sessions||[],injuries:(data.injuries||[]).map(i=>Object.assign(i,{id:String(i.id)}))}; TR.loaded=true; } }
-    catch(e){ console.warn('Training laden',e); }
-    try{ const {data}=await SVB.sb.rpc('ai_status'); TR.ai=data||{ready:false}; }catch(e){ TR.ai={ready:false}; }
-    TR.loading=null; trAfter();
-  })();
+  // Auch bei 1 → 2 → 1 darf nur die jüngste Antwort den Zustand übernehmen.
+  const owner=SVB.user?.id, team=typeof mnCtx==='function'?mnCtx():'1';
+  const request=TR.loadRequest={};
+  const current=()=>TR.loadRequest===request && SVB.user?.id===owner &&
+    (typeof mnCtx!=='function'||mnCtx()===team) && canTraining();
+  TR.loading=Promise.resolve().then(async()=>{
+    try{
+      if(!current())return;
+      const {data,error}=await SVB.sb.rpc('training_state',{p_since:TRC.addDays(trToday(),-560)});
+      if(!current())return;
+      if(error)throw error;
+      if(data){
+        TR.st={sessions:data.sessions||[],injuries:(data.injuries||[]).map(i=>Object.assign(i,{id:String(i.id)}))};
+        TR.loaded=true;
+      }
+    }catch(e){ console.warn('Training laden',e); }
+    if(!current())return;
+    let ai;
+    try{ ai=(await SVB.sb.rpc('ai_status')).data; }catch(e){}
+    if(current())TR.ai=ai||{ready:false};
+  }).finally(()=>{
+    if(TR.loadRequest!==request)return;
+    TR.loading=null;
+    if(current())trAfter();
+    else { TR.st={sessions:[],injuries:[]}; TR.loaded=false; TR.ai={ready:false}; }
+  });
   return TR.loading;
 }
 function trAfter(){ try{ if(document.querySelector('#panel-training.active'))trRender(); }catch(e){} try{trHomeCard();}catch(e){} try{ if(document.querySelector('#panel-elf.active'))renderLineup(); }catch(e){} trBadge(); }

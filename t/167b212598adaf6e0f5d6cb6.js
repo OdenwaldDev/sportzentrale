@@ -303,7 +303,7 @@ const P696Spiel = (() => {
   const inPruefung=e=>e.meins!==false&&e.status==='offen'&&e.lauf_status==='review';
   // schritt() meldet jeden fertigen Abruf an den Ladebildschirm (ui.js); SCHRITTE ist die Zahl der Abrufe
   const SCHRITTE=13;
-  async function refresh(d,schritt){
+  async function refresh(d,schritt,preview,feedBereit,aktuellNoch=()=>true){
     if(!d?.spiel){states.delete(d);return;}
     // Jeder Abruf zählt einmal, auch wenn er entfällt oder scheitert. Fehlt einer, bleibt der Rest nutzbar.
     const lade=(an,f)=>(an?Promise.resolve().then(f).catch(()=>null):Promise.resolve(null)).finally(()=>schritt?.());
@@ -311,14 +311,17 @@ const P696Spiel = (() => {
     if(!d.teilnahme){
       // Die Spielleitung muss nicht mitspielen: Prüfliste und Foto-Aufgabe gibt es auch ohne Anmeldung
       const [an,st]=await Promise.all([lade(true,()=>api2(d,'einwilligung')),lade(true,()=>api(d,'stand'))]);
+      if(!aktuellNoch())return;
       if(st?.spielleitung){
         const [leitung,aufgabe]=await Promise.all([lade(true,()=>api(d,'pruefliste')),lade(true,()=>api2(d,'aufgabe'))]);
+        if(!aktuellNoch())return;
         const view={...st,leitung,aufgabe,anmeldung:an||{}};
         if(darfProben(d,an,view)&&!(an.darf&&an.erwachsen&&an.offen)){
           const vor=Date.now()<Date.parse(d.start),vorbei=Date.now()>Date.parse(d.ende);
           const [tabelle,spielverlauf,woche,endstand]=await Promise.all([
             lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'verlauf',{filter:'alle'})),
             lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand')),lade(true,()=>fotosLaden(d,true))]);
+          if(!aktuellNoch())return;
           const tage=Math.round((Date.parse(berlinTag(d.start))-Date.parse(heute()))/86400000);
           Object.assign(view,{vorschau:true,tabelle,spielverlauf,woche,endstand,filter:'alle',squad:{squad:[],bank:[],offen:false},
             spiel:{teilnahme:false,vor_start:vor,vorbei,tage_bis_start:tage,heute:heute(),teilnehmer:tabelle?.zeilen?.length,
@@ -334,9 +337,17 @@ const P696Spiel = (() => {
     // Der Verlauf der Einheiten ist ein Rückfall: geholt wird er nur, wenn der Spielverlauf nicht lädt (beide sind am Ende der Runde über 100 KB groß).
     const standP=lade(true,()=>api(d,'stand')),pulsP=lade(true,()=>api2(d,'verlauf',{filter}));
     // Das Tagespack (511) legt der Server beim Abruf „start“ an, einmal am Tag. Gold gibt es erst beim Öffnen.
-    const [s,verlauf,leitung,spiel,spielverlauf,tabelle,squad]=await Promise.all([standP,lade(true,async()=>Array.isArray((await pulsP)?.eintraege)?null:api(d,'verlauf')),lade(true,async()=>(await standP)?.spielleitung?api(d,'pruefliste'):null),
-      lade(true,()=>api2(d,'start')),pulsP,lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'squad'))]);
-    if(!s){states.delete(d);return;}
+    const startP=lade(true,()=>api2(d,'start'));
+    const feedP=Promise.all([pulsP,lade(true,async()=>Array.isArray((await pulsP)?.eintraege)||!aktuellNoch()?null:api(d,'verlauf'))]);
+    const nebenP=Promise.all([lade(true,async()=>(await standP)?.spielleitung&&aktuellNoch()?api(d,'pruefliste'):null),
+      lade(true,()=>api2(d,'tabelle')).then(table=>{
+        if(preview&&Array.isArray(table?.zeilen)&&table.zeilen.length)preview(clubSpitze(table.zeilen.map(({spieler,...rang})=>rang))); // Erst die aktuelle Fotofreigabe abwarten.
+        return table;
+      }),lade(true,()=>api2(d,'squad'))]);
+    // Der große Feed darf Fotoaufgabe und Wochenwertung nicht aufhalten.
+    const [s,spiel]=await Promise.all([standP,startP]);
+    if(!aktuellNoch())return;
+    if(!s){await nebenP;states.delete(d);return;}
     // Stufe 5: Duell, Foto-Aufgabe, Wochenabschluss und die Wochenwertung (Server rechnet und bucht vorher nach)
     // Nur ein bestätigter Vorstart darf die noch unsichtbaren Wochenansichten auslassen.
     // Bei einem fehlgeschlagenen Startabruf bleiben alle Daten für die Wiederherstellung verfügbar.
@@ -345,8 +356,25 @@ const P696Spiel = (() => {
       [duell,aufgabe,abschluss,woche,gesamt,fotos]=await Promise.all([lade(wertung,()=>api2(d,'duell')),lade(mit,()=>api2(d,'aufgabe')),
         lade(wertung&&s.teilnahme,()=>api2(d,'abschluss')),lade(wertung,()=>api2(d,'woche',w0.woche?{woche:w0.woche}:{})),
         lade(wertung&&wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(s.teilnahme,()=>fotosLaden(d))]);
+    if(!aktuellNoch())return;
     const endstand=EX&&mit&&(spiel?.vorbei||Date.now()>Date.parse(d.ende))?await api2(d,'endstand').catch(()=>null):null;
+    const [leitung,tabelle,squad]=await nebenP;
+    const [spielverlauf,verlauf]=feedBereit?[]:await feedP;
+    if(!aktuellNoch())return;
     states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
+    if(feedBereit){
+      const view=states.get(d);
+      view.feedLaedt=true;
+      void feedP.then(([aktuell,ersatz])=>{
+        if(states.get(d)!==view)return;
+        view.feedLaedt=false;
+        if(!aktuellNoch()){feedBereit();return;}
+        if(view.filter!==filter||view.spielverlauf)return;
+        view.spielverlauf=aktuell;
+        view.verlauf=ersatz;
+        feedBereit();
+      });
+    }
   }
 
   // Bild im Gerät verkleinern (JPEG, lange Seite höchstens 1568 Pixel) und die Originaldatei prüfsummen (doppelte Nachweise)

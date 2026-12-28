@@ -42,9 +42,12 @@ function jkTreffer696(name,kader){
  const n=norm(name);
  return kader.map(v=>({...v,d:n?Math.min(dist(n,norm(v.vor+v.nach)),dist(n,norm(v.nach+v.vor))):999})).sort((a,b)=>a.d-b.d);
 }
+function jkRechte696(owner){
+ return !!owner&&owner===SVU?.id&&!window.__svbcOut&&SVR.loaded&&SVR.konto==='svbc-rechte-'+owner&&svDarf('team:b');
+}
 function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
  const owner=SVU?.id,box=document.createElement('section');
- const valid=()=>owner&&SVU?.id===owner&&!window.__svbcOut&&svDarf('team:b')&&(direkt?B.open&&svrTeams().some(t=>t.id==='b'):SVT.team==='b');
+ const valid=()=>jkRechte696(owner)&&(direkt?B.open&&svrTeams().some(t=>t.id==='b'):SVT.team==='b');
  if(!valid())return;
  B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';if(direkt)B.querySelector('.jk-inbox').replaceChildren(box);else B.prepend(box);
  if(direkt)box.textContent='Anfragen werden geladen …';
@@ -130,8 +133,8 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
     const row=document.createElement('article');row.className='card jk-request';
     row.innerHTML='<b>Kennst du '+jkE(a.name)+'?</b>'+
      '<div class="jk-request-meta">Jahrgang '+jkE(a.jahr||'unbekannt')+
-     (a.vorab?'<br>Eltern unterschreiben nach deiner Bestätigung.':a.datum?'<br>Eltern haben unterschrieben · Geburtsdatum: '+jkE(a.datum)+(a.telefon?'<br>Handy endet auf '+jkE(String(a.telefon).slice(-4)):''):'')+'</div>'+
-     (first?.d===1&&cards[1]?.d!==1&&Number(first.jahr)===Number(a.jahr)&&a.jahr?'<p>Ähnliche Schreibweise · '+jkE(first.vor+' '+first.nach)+' · Jahrgang passt. Bitte persönlich prüfen.</p>':'<p>Bitte gleiche die Angaben persönlich mit dem Spieler ab.</p>')+
+     (a.vorab?'<span class="jk-eltern offen">Elternunterschrift offen</span>':a.datum?'<span class="jk-eltern">Eltern haben unterschrieben</span>Geburtsdatum: '+jkE(a.datum)+(a.telefon?'<br>Handy endet auf '+jkE(String(a.telefon).slice(-4)):''):'')+'</div>'+
+     (first?.d===1&&cards[1]?.d!==1&&Number(first.jahr)===Number(a.jahr)&&a.jahr?'<p>Ähnliche Schreibweise · '+jkE(first.vor+' '+first.nach)+' · Jahrgang passt. Bitte persönlich prüfen.</p>':exact||variante?'':'<p>Bitte gleiche die Angaben persönlich mit dem Spieler ab.</p>')+
      '<label class="jk-f">Spieler im B-Kader<select><option value="">Spieler auswählen</option>'+
      cards.map((v,i)=>'<option value="'+jkE(v.id)+'" '+((exact||variante)&&!i?'selected':'')+'>'+jkE(v.vor+' '+v.nach+(v.jahr?' · '+v.jahr:''))+'</option>').join('')+'</select></label>'+
      '<small></small><div class="btnrow"><button class="btn" type="button">Ja, gehört zu uns</button><button class="btn sm" type="button">Ablehnen</button></div>';
@@ -196,7 +199,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
 
 function jkDirekt696(onReady,anfrageId=null){
  const owner=SVU?.id;
- if(!owner||window.__svbcOut||!svDarf('team:b')||!svrTeams().some(t=>t.id==='b'))return;
+ if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b'))return;
  const prev=document.querySelector('dialog.jk-direkt696[open]');
  if(prev&&prev.jkOwner===owner)return prev.jkMore?.(onReady,anfrageId);
  if(prev)prev.close();
@@ -208,7 +211,7 @@ function jkDirekt696(onReady,anfrageId=null){
  dlg.querySelector('button').onclick=()=>dlg.close();
  const guard=setInterval(()=>{
   if(!dlg.isConnected||!dlg.open){clearInterval(guard);return}
-  if(window.__svbcOut||owner!==SVU?.id||!svDarf('team:b')||!svrTeams().some(t=>t.id==='b'))dlg.close();
+  if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b'))dlg.close();
  },500);
  dlg.addEventListener('close',()=>{clearInterval(guard);dlg.remove()},{once:true});
  dlg.showModal();

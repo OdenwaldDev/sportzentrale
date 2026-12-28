@@ -42,6 +42,7 @@
   dismiss.onclick=()=>{if(local){panel.remove();local.close();return}if(group.backFromAnalysis?.())return;dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
   if(details?.phases)panel.append(hzSleepChart(details.phases));
+  else if(details?.sleepMeasured)panel.append(hzPhaseMissing());
   const context=details?.context?.();
   if(context)panel.append(context);
   const history=details?.history;
@@ -63,13 +64,13 @@
     choose.onclick=()=>{
      graph.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===choose)));
      detail.textContent='Vergleich · '+day.date+' · '+day.reading;
-     if(details?.phases||day.phases||panel.querySelector('.hz-sleep-chart')){
-      panel.querySelector('.hz-sleep-chart')?.remove();
+     if(details?.sleepMeasured||details?.phases||day.phases||panel.querySelector('.hz-sleep-chart,.hz-phase-missing')){
+      panel.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
       const phases=day===history.at(-1)?details.phases:day.phases?.();
       if(phases){
        const chart=hzSleepChart(phases);
        if(day===history.at(-1))title.after(chart);else detail.after(chart);
-      }else if(Number.isFinite(day.value))detail.textContent+=' · Keine Phasendaten';
+      }else if(day.value>0)detail.after(hzPhaseMissing());
      }
     };
     choose.append(bar,dayLabel);column.append(choose);graph.append(column);

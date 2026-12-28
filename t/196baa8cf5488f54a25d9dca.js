@@ -516,20 +516,27 @@
     if(spielerBlick(d,s)){
       if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[]:[hol('woche','woche')])]);
       if(tab==='puls')await hol('verlauf','verlauf',{filter:s.filter||'alle'});
-      if(tab==='team')await hol('aufgabe','aufgabe');
+      if(tab==='team')await Promise.all([hol('aufgabe','aufgabe'),...(vor?[]:[hol('tabelle','tabelle'),fotos()])]);
       return n;
     }
     if(tab==='team'&&!s.spiel){await hol('spiel','start');return n;}
     if(tab==='puls')await Promise.all([hol('verlauf','verlauf',{filter:s.filter||'alle'}),...(vor?[hol('spiel','start'),hol('aufgabe','aufgabe')]:[])]);
     else if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[hol('spiel','start')]:s.wsicht==='gesamt'?[]:[hol('woche','woche',(wahl[d.id]||{}).woche?{woche:wahl[d.id].woche}:{}),hol('duell','duell')])]);
-    else await Promise.all([hol('spiel','start'),hol('aufgabe','aufgabe'),fotos(),...(vor?[]:[api(d,'stand').then(x=>{n.stand=x;},()=>{})])]);
+    else await Promise.all([hol('spiel','start'),hol('aufgabe','aufgabe'),fotos(),...(vor?[]:[hol('tabelle','tabelle'),api(d,'stand').then(x=>{n.stand=x;},()=>{})])]);
     return n;
   }
   async function frischNeu(){
     const o=frischOrt;if(!o)return;
     if(!frischDa(o)){frischOrt=null;clearInterval(frischUhr);frischUhr=0;return;}
     const {dlg,d,tab}=o,s=states.get(d),uid=P696Tracker.owner(),frei=()=>!dlg.querySelector('dialog[open],[aria-busy="true"]');
-    if(frischLaeuft||document.hidden||navigator.onLine===false||!s||!uid||!frei())return;
+    if(frischLaeuft||document.hidden||navigator.onLine===false||!s||!uid)return;
+    if(!frei()){
+      if(dlg.querySelector('dialog[open][data-portrait-id]')){
+        frischLaeuft=true;
+        try{await fotosLaden(d,spielerBlick(d,s));}finally{frischLaeuft=false;}
+      }
+      return;
+    }
     frischLaeuft=true;s.frisch={...s.frisch,[tab]:Date.now()};
     try{
       const tipps=eigeneTipps,filter=s.filter,n=await frischLaden(d,s,tab);

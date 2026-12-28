@@ -10,7 +10,7 @@
       }
       const tags=Array.from({length:i+1},(_,j)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+j-i,12).toLocaleDateString('sv-SE'));
       return ringContext(key,values,tags);
-     },phases:key==='sleep'&&ok&&!mixed?hzSleepPhases(stages,date,n):null});
+     },sleepMeasured:key==='sleep'&&ok&&n>0,phases:key==='sleep'&&ok&&!mixed?hzSleepPhases(stages,date,n):null});
    };
    const measured=days.slice(0,i+1).filter(Number.isFinite);
    const count=measured.length,peak=Math.max(0,...measured);
@@ -147,11 +147,12 @@
    const revoked=keys.some(k=>prepared?.get(k)===skipped&&
     !summary.querySelector('.hz-series[data-measure="'+k+'"]')?.needsAccess);
    if(!failed&&!revoked&&(box.dataset.view!=='menü'||document.querySelector('dialog[open],#overlay.open')||
-      summary.querySelector('.hz-ringinfo,details[open]')||summary.contains(document.activeElement)||
+      summary.querySelector('.hz-ringinfo,details[open]')||overviewFocus()===false||
       !summary.querySelector('.hz-date button:last-child:disabled'))){
     scheduleOverview();return;
    }
   }
+  const restoreFocus=renew&&overviewFocus();
   const close=!renew&&!reconnecting&&open.getAttribute('aria-expanded')==='true';
   reset();if(close){connect.focus({preventScroll:true});return}if(!active())return;
   pendingAuto=renew?'periodic':passive?'resume':null;
@@ -270,7 +271,7 @@ function hzLeereWocheBestaetigt(missing){
     }
    }catch{}
   }
-  if(!hasReadings){
+  if(!hasReadings&&!hzLeereWocheBestaetigt(missing)){
    connection('Erneut abrufen');
    const reason=document.createElement('p'),again=document.createElement('button');
    open.children[1].textContent=invalidWeek.length?'Zeitraum prüfen':unavailable.length?'Abruf fehlgeschlagen':'Keine Messwerte';
@@ -342,6 +343,8 @@ function hzLeereWocheBestaetigt(missing){
   if(invalidWeek.length)stamp.textContent+=' · Zeitraum prüfen für '+invalidWeek.join(', ')+'.';
   if(unavailable.length)stamp.textContent+=' · Abruf fehlgeschlagen für '+unavailable.join(', ')+'.';
   summary.append(stamp);scheduleOverview();
+  if(restoreFocus&&valid()&&document.activeElement===document.body&&!document.querySelector('dialog[open],#overlay.open'))
+   summary.querySelector(restoreFocus)?.focus({preventScroll:true});
  };
  const weeklyKey='sv-weight-check-v1:'+uid;
  const weekly=document.createElement('label'),weeklyOpt=document.createElement('input');
@@ -823,6 +826,12 @@ function hzNightControl(track,merged,first,last,time,duration){
 
 }
 
+function hzPhaseMissing(){
+ const hint=document.createElement('small');
+ hint.className='hz-phase-missing';
+ hint.textContent='Schlafdauer erfasst · Keine verlässlichen Phasendaten';
+ return hint;
+}
 function hzSleepChart({merged,totals,wakes,sleep,reported}){
  const section=document.createElement('section');
  section.className='hz-sleep-chart';

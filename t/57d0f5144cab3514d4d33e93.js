@@ -706,8 +706,10 @@ const P696Laufpost = (() => {
     const video=node('video');video.playsInline=true;video.muted=true;
     const stopTracks=stream=>stream?.getTracks().forEach(track=>track.stop());
     let cameraId=0,cameraActive=false,frame=0,lastPaint=0,firstFrameTimer=0;
+    let appInactive=false,nativePaused=false;
+    const suspended=()=>document.hidden||appInactive||nativePaused;
     const shutter=button('Kamera',async()=>{
-      if(!here()||busy||document.hidden||!cameraAllowed())return;
+      if(!here()||busy||suspended()||!cameraAllowed())return;
       if(cameraActive){
         if(!video.videoWidth||video.readyState<2)return;
         const shot=node('canvas');shot.width=1080;shot.height=H;
@@ -718,7 +720,7 @@ const P696Laufpost = (() => {
       const id=++cameraId;
       cameraActive=true;render();shutter.disabled=true;shutter.textContent='Startet …';cancel.hidden=false;
       file.disabled=true;label.hidden=true;reset.hidden=true;actions.style.display='none';
-      const valid=()=>id===cameraId&&here()&&!document.hidden;
+      const valid=()=>id===cameraId&&here()&&!suspended();
       try{
         const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1440},height:{ideal:1800}},audio:false});
         if(!valid()){stopTracks(stream);if(id===cameraId)stopCamera();return;}
@@ -787,7 +789,16 @@ const P696Laufpost = (() => {
       context.drawImage(img,(1080-w)*(img===stock ? .67 : .5),(H-h)*.42,w,h);
       context.restore();
     }
-    const pauseCamera=()=>{if(document.hidden)stopCamera();};
+    // WebViews melden die Bildschirmsperre teils nur über die native App.
+    // Zurückkehren öffnet die Kamera nicht erneut.
+    const lifecycle=['sv-native-pause','sv-native-resume','sv-app-active'];
+    const pauseCamera=e=>{
+      if(e.type==='sv-native-pause')nativePaused=true;
+      if(e.type==='sv-native-resume')nativePaused=false;
+      if(e.type==='sv-app-active')appInactive=e.detail===false;
+      if(suspended())stopCamera();
+    };
+    for(const event of lifecycle)window.addEventListener(event,pauseCamera);
     document.addEventListener('visibilitychange',pauseCamera);
     window.addEventListener('pagehide',stopCamera);
     // Ein Kontowechsel oder ein neu aufgebauter übergeordneter Dialog kann ohne close eintreten.
@@ -996,6 +1007,7 @@ const P696Laufpost = (() => {
 
     const cleanup=()=>{
       clearInterval(watch);window.removeEventListener('pagehide',stopCamera);
+      for(const event of lifecycle)window.removeEventListener(event,pauseCamera);
       document.removeEventListener('visibilitychange',pauseCamera);stopCamera();
       version++;photo=stock=null;art.width=art.height=0;dlg.removeEventListener('close',dismiss);sub.remove();};
     const dismiss=()=>{if(sub.open)sub.close();};

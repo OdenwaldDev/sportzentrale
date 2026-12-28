@@ -94,12 +94,21 @@ async function fwPulsVerbinden(){
    if(g!==FW.gurt&&g.gatt.connected)g.gatt.disconnect();
    return false;
   };
-  const server=await g.gatt.connect();if(!check())return;
-  const service=await server.getPrimaryService('heart_rate');if(!check())return;
-  c=await service.getCharacteristic('heart_rate_measurement');if(!check())return;
-  c.addEventListener('characteristicvaluechanged',read);
-  FW.gurtInfo='Warte auf Pulssignal';
-  await c.startNotifications();if(!check())return;
+  // Erst nach der Gerätewahl begrenzen. Auch eine verspätete Verbindung
+  // aufräumen, ohne eine neue Kopplung desselben Geräts zu trennen.
+  let timer;
+  const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(new Error('GATT timeout')),15000);
+  });
+  try{
+   const server=await Promise.race([g.gatt.connect().then(server=>check()?server:null),deadline]);
+   if(!server||!check())return;
+   const service=await Promise.race([server.getPrimaryService('heart_rate'),deadline]);if(!check())return;
+   c=await Promise.race([service.getCharacteristic('heart_rate_measurement'),deadline]);if(!check())return;
+   c.addEventListener('characteristicvaluechanged',read);
+   FW.gurtInfo='Warte auf Pulssignal';
+   await Promise.race([c.startNotifications(),deadline]);if(!check())return;
+  }finally{clearTimeout(timer)}
   }
   if(!FW.puls)FW.gurtInfo='Warte auf Pulssignal';
   FW.koppelt=false;fwGurtZeigen();

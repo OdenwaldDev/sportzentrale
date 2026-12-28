@@ -301,13 +301,35 @@ function trWeiterWire(L){
    ===================================================================== */
 const KX={map:new Map(),loaded:false,loading:null,imp:null};
 function kxOk(){ return canTraining(); }
+function kxOwner(){
+  if(window.__svbcOut||typeof SVR==='undefined'||!SVR.loaded||!kxOk())return '';
+  const key=svrKey();
+  return key!=='svbc-rechte-'&&SVR.konto===key&&(!SVU.id||key==='svbc-rechte-'+SVU.id)?key+'@'+(SVR.kxEpoch||0):'';
+}
+function kxReset(){
+  Object.assign(KX,{map:new Map(),owner:null,loaded:false,loading:null,request:null,imp:null,edit:null,filter:null});
+  document.querySelectorAll('.kxbox').forEach(el=>el.remove());
+  if(typeof KB!=='undefined'&&KB.view==='kontakte')document.getElementById('kbBody')?.replaceChildren();
+}
 function kxLoad(force){
-  if(!kxOk())return Promise.resolve();
-  if(KX.loaded&&!force)return Promise.resolve(); if(KX.loading&&!force)return KX.loading;
-  KX.loading=SVB.sb.rpc('kontakt_liste').then(({data,error})=>{ if(error)throw error; KX.map=new Map((data||[]).map(k=>[k.id,k])); KX.loaded=true; }).catch(e=>console.warn('Kontakte',e)).finally(()=>{ KX.loading=null; });
+  const owner=kxOwner();
+  if(!owner||(KX.owner&&KX.owner!==owner))kxReset();
+  if(!owner)return Promise.resolve(false);
+  KX.owner=owner;
+  if(KX.loaded&&!force)return Promise.resolve(true);
+  if(KX.loading&&!force)return KX.loading;
+  const request=KX.request={};
+  KX.loading=Promise.resolve().then(async()=>{
+    if(request!==KX.request||owner!==kxOwner())return false;
+    const {data,error}=await SVB.sb.rpc('kontakt_liste');
+    if(error||request!==KX.request||owner!==kxOwner())return false;
+    KX.map=new Map((data||[]).map(k=>[k.id,k]));
+    KX.loaded=true;
+    return true;
+  }).catch(()=>false).finally(()=>{ if(request===KX.request)KX.loading=null; });
   return KX.loading;
 }
-const kxOf=id=>KX.map.get(id)||{};
+const kxOf=id=>KX.owner&&KX.owner===kxOwner()?KX.map.get(id)||{}:{};
 function kxTelFmt(t){ if(!t)return ''; t=String(t); return /^\+491\d{9,11}$/.test(t)?'0'+t.slice(3,6)+' '+t.slice(6):t; }
 function kxWa(t,text){ return 'https://wa.me/'+String(t).replace(/\D/g,'')+(text?'?text='+encodeURIComponent(text):''); }
 function kxFirst(id){ const p=trP(id); return p?p.name.split(' ')[0]:''; }
@@ -331,10 +353,13 @@ function kxBoxHtml(p){
     <div id="kxHist"></div><p class="note small kx-foot">🔒 Nur fürs Team sichtbar · jede Änderung steht im Verlauf${adm?'':' · löschen kann nur der Admin'}</p>`;
 }
 function kxBox(M,id){
-  const p=trP(id); if(!M||!kxAllowed(p)||!kxOk())return;
+  const p=trP(id); const owner=kxOwner(); if(!M||!kxAllowed(p)||!owner)return;
   let d=M.querySelector('.kxbox'); if(!d){ d=document.createElement('div'); d.className='kxbox'; d.id='kxBox'; M.appendChild(d); }
-  const draw=()=>{ if(!document.body.contains(d))return; d.innerHTML=kxBoxHtml(p); kxWire(d,p,draw); };
-  draw(); if(!KX.loaded)kxLoad().then(draw);
+  const draw=()=>{ if(!document.body.contains(d)||owner!==kxOwner())return; d.innerHTML=kxBoxHtml(p); kxWire(d,p,draw); };
+  draw(); if(!KX.loaded)kxLoad().then(ok=>{
+    if(ok)draw();
+    else if(owner===kxOwner()&&d.isConnected)kxRetry(d,()=>kxBox(M,id));
+  });
 }
 function kxWire(d,p,draw){
   d.querySelectorAll('[data-kx-edit]').forEach(b=>b.onclick=()=>{ KX.edit={id:p.id,f:b.dataset.kxEdit}; draw(); const i=d.querySelector('#kxIn'); if(i){ i.focus(); i.select(); } });
@@ -344,61 +369,154 @@ function kxWire(d,p,draw){
     s.onclick=go; d.querySelector('#kxIn').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } }; }
   d.querySelectorAll('[data-kx-del]').forEach(b=>b.onclick=async()=>{
     if(!b.classList.contains('sure')){ b.classList.add('sure'); b.innerHTML='Wirklich löschen?'; setTimeout(()=>{ if(document.body.contains(b)){ b.classList.remove('sure'); b.innerHTML=SVI('trash'); } },4000); return; }
-    const {error}=await SVB.sb.rpc('kontakt_loeschen',{p_player:p.id,p_feld:b.dataset.kxDel}); if(error)return kToast('⚠️ '+error.message);
+    const before=kxOwner(); if(!before)return; const {error}=await SVB.sb.rpc('kontakt_loeschen',{p_player:p.id,p_feld:b.dataset.kxDel}); if(before!==kxOwner())return; if(error)return kToast(error.code==='42501'?'Kein Kontaktzugriff.':'Kontaktaktion fehlgeschlagen. Verbindung prüfen und erneut versuchen.');
     const k=Object.assign({},kxOf(p.id)); k[b.dataset.kxDel]=null; KX.map.set(p.id,k); kToast('Gelöscht: steht im Verlauf'); draw(); kxRefreshViews(); });
   const h=d.querySelector('[data-kx-hist]'); if(h)h.onclick=()=>kxHist(d.querySelector('#kxHist'),p,draw);
 }
 async function kxSave(id,tel,email,via){
-  const p=trP(id); const {data,error}=await SVB.sb.rpc('kontakt_set',{p_player:id,p_name:p?p.name:id,p_tel:tel,p_email:email,p_via:via||'app'});
-  if(error){ kToast('⚠️ '+error.message); return null; }
+  const p=trP(id); const before=kxOwner(); if(!before)return; const {data,error}=await SVB.sb.rpc('kontakt_set',{p_player:id,p_name:p?p.name:id,p_tel:tel,p_email:email,p_via:via||'app'}); if(before!==kxOwner())return;
+  if(error){ kToast(error.code==='42501'?'Kein Kontaktzugriff.':'Kontaktaktion fehlgeschlagen. Verbindung prüfen und erneut versuchen.'); return null; }
   const k=data.kontakt||{}; KX.map.set(id,Object.assign({},kxOf(id),{id,name:p&&p.name,tel:k.tel,email:k.email}));
   const was=[data.tel,data.email].filter(x=>x&&x!=='gleich'); kToast(was.includes('korrektur')?'✓ Korrigiert: alter Wert steht im Verlauf':was.length?'✓ Gespeichert':'Unverändert');
   kxRefreshViews(); return data;
 }
 async function kxHist(el,p,draw){
   if(!el)return; if(el.innerHTML){ el.innerHTML=''; return; }
-  const {data,error}=await SVB.sb.rpc('kontakt_verlauf',{p_player:p.id}); if(error)return kToast('⚠️ '+error.message);
+  const before=kxOwner(); if(!before)return; const {data,error}=await SVB.sb.rpc('kontakt_verlauf',{p_player:p.id}); if(before!==kxOwner())return; if(error)return kToast(error.code==='42501'?'Kein Kontaktzugriff.':'Kontaktaktion fehlgeschlagen. Verbindung prüfen und erneut versuchen.');
   const A={neu:'eingetragen',korrektur:'korrigiert',geloescht:'gelöscht',zurueck:'zurückgeholt'}, V={ki:' (Co-Trainer)',import:' (Liste)',kabine:' (Kabine)',app:'',system:''};
   el.innerHTML=(data||[]).length?`<div class="kx-hist">${data.map(v=>`<div class="kx-hr"><span>${svEsc(new Date(v.at).toLocaleDateString('de-DE'))} · ${svEsc(v.von||'System')}${V[v.via]||''}</span>
       <b>${v.feld==='tel'?'📱':'✉️'} ${A[v.aktion]||v.aktion}: ${svEsc(v.neu?(v.feld==='tel'?kxTelFmt(v.neu):v.neu):'–')}</b>${v.alt?`<small>vorher ${svEsc(v.feld==='tel'?kxTelFmt(v.alt):v.alt)}</small><button class="kx-b" data-kx-back="${v.id}">↩︎ zurückholen</button>`:''}</div>`).join('')}</div>`
     :'<p class="note small">Noch keine Einträge.</p>';
-  el.querySelectorAll('[data-kx-back]').forEach(b=>b.onclick=async()=>{ const {data:k,error:e2}=await SVB.sb.rpc('kontakt_zurueck',{p_id:+b.dataset.kxBack}); if(e2)return kToast('⚠️ '+e2.message);
+  el.querySelectorAll('[data-kx-back]').forEach(b=>b.onclick=async()=>{ const before=kxOwner(); if(!before)return; const {data:k,error:e2}=await SVB.sb.rpc('kontakt_zurueck',{p_id:+b.dataset.kxBack}); if(before!==kxOwner())return; if(e2)return kToast(e2.code==='42501'?'Kein Kontaktzugriff.':'Kontaktaktion fehlgeschlagen. Verbindung prüfen und erneut versuchen.');
     KX.map.set(p.id,Object.assign({},kxOf(p.id),{tel:k.tel,email:k.email})); kToast('✓ Zurückgeholt'); draw(); kxRefreshViews(); });
 }
 { const _omK=openModal; openModal=function(id){ const r=_omK.apply(this,arguments); try{ KX.edit=null; kxBox(document.getElementById('modal'),id); }catch(e){ console.warn(e); } return r; }; }
 
 /* ---------- Kabine → Kontakte ---------- */
-function kxSquad(){ return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht&&(p.kader===1||p.kader===2||KX.map.has(p.id))).sort((a,b)=>(a.kader||9)-(b.kader||9)||a.name.localeCompare(b.name,'de')); }
+function kxSquad(team){
+  return players.filter(p=>p.own&&!p.isJugend&&!p.verzicht&&!(p.alter!=null&&p.alter<18)&&
+    String(typeof sv4Team==='function'?sv4Team(p):p.kader)===team)
+    .sort((a,b)=>a.name.localeCompare(b.name,'de'));
+}
+function kxMail(value){
+  const email=String(value||'').trim();
+  return /^[^\s@,;?&#]+@[^\s@,;?&#]+$/u.test(email)?email:'';
+}
 function kxRefreshViews(){ if(typeof KB!=='undefined'&&KB.view==='kontakte'){ const B=document.getElementById('kbBody'); if(B&&document.getElementById('panel-kabine')&&document.getElementById('panel-kabine').classList.contains('active'))kxView(B); } }
+function kxRetry(B,retry){
+  B.innerHTML='<button class="btn ghost" type="button">Kontakte erneut laden</button>';
+  B.querySelector('button').onclick=retry;
+}
 function kxView(B){
-  if(!KX.loaded){ B.innerHTML='<div class="card"><div class="note">Lade Kontakte …</div></div>'; kxLoad().then(()=>{ if(KB.view==='kontakte')kxView(B); }); return; }
-  const S=kxSquad(), K=S.filter(p=>p.kader===1), withT=K.filter(p=>kxOf(p.id).tel).length, withM=K.filter(p=>kxOf(p.id).email).length;
-  const f=KX.filter||'erste', L=S.filter(p=>f==='zweite'?p.kader===2:f==='ohne'?p.kader!==2&&!(kxOf(p.id).tel&&kxOf(p.id).email):p.kader!==2);
-  const mails=S.map(p=>kxOf(p.id).email).filter(Boolean);
-  B.innerHTML=`<div class="kbstats kxstats"><div class="kbst"><span>Handynummern</span><b class="${withT<K.length?'mid':'ok'}">${withT}/${K.length}</b></div><div class="kbst"><span>E-Mails</span><b class="${withM<K.length?'mid':'ok'}">${withM}/${K.length}</b></div></div>
-    <details class="card kxcard kx-imp"${KX.imp?' open':''}><summary><span class="trh">${SVI('upload')} Liste einfügen</span><small>Excel · WhatsApp · Text</small></summary><p class="note">Namen mit Handynummer und/oder E-Mail einfügen. Eine Zeile pro Spieler, z. B. aus Excel oder WhatsApp kopiert. Es wird nur ergänzt, was noch fehlt; abweichende Nummern werden angezeigt, aber nie überschrieben.</p>
+  const owner=kxOwner();
+  if(!owner){ kxReset(); B.replaceChildren(); return; }
+  if(!KX.loaded||KX.owner!==owner){
+    const loading=kxLoad();
+    B.innerHTML='<div class="note" role="status">Lade Kontakte …</div>';
+    const marker=B.firstElementChild;
+    loading.then(ok=>{
+      if(KB.view!=='kontakte'||owner!==kxOwner()||B.firstElementChild!==marker)return;
+      if(ok)kxView(B); else kxRetry(B,()=>kxView(B));
+    });
+    return;
+  }
+  const team=typeof mnCtx==='function'?mnCtx():'1', S=kxSquad(team);
+  const missing=S.filter(p=>!kxOf(p.id).tel||!kxMail(kxOf(p.id).email));
+  const only=KX.filter==='ohne', L=only?missing:S;
+  const mails=[...new Set(L.map(p=>kxMail(kxOf(p.id).email).toLowerCase()).filter(Boolean))];
+  B.innerHTML=`
+    <div class="card kxcard kx-team"><h3 class="trh">Kontakte · ${team}. Mannschaft</h3>
+      <div class="kx-seg" role="group" aria-label="Kontaktfilter">${[['alle','Alle',S.length],['ohne','Unvollständig',missing.length]].map(([key,title,n])=>`<button type="button" aria-pressed="${only===(key==='ohne')}" data-kxf="${key}">${title} · ${n}</button>`).join('')}</div>
+      <div class="kx-list">${L.map(p=>{ const k={...kxOf(p.id),email:kxMail(kxOf(p.id).email)}; return `<div class="kx-li"><button class="kx-nm" data-kx-open="${svEsc(p.id)}"><b>${svEsc(p.name)}</b><small>${k.tel?svEsc(kxTelFmt(k.tel)):k.email?svEsc(k.email):'<em>Kontakt fehlt</em>'}</small></button>
+        <span class="kx-go">${k.tel?`<a class="kx-b wa" href="${svEsc(kxWa(k.tel,'Hi '+p.name.split(' ')[0]+', '))}" target="_blank" rel="noopener" aria-label="WhatsApp">${SVI('chat')}</a>`:''}${k.email?`<a class="kx-b" href="mailto:${encodeURIComponent(k.email)}" aria-label="E-Mail">${SVI('mail')}</a>`:''}${!k.tel||!k.email?`<button class="kx-b" data-kx-open="${svEsc(p.id)}" aria-label="Ergänzen">${SVI('plus')}</button>`:''}</span></div>`; }).join('')||(only&&S.length?'<p class="note">Alle Kontakte vollständig.</p>':'<p class="note">Noch keine Spieler. Lege zuerst Spieler im Kader an.</p>')}</div>
+      ${mails.length?`<a class="btn ghost kx-all" href="mailto:?bcc=${mails.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent('SV/BSC Mörlenbach')}">${SVI('mail')} E-Mail an ${mails.length} · BCC</a>`:''}</div>
+    <details class="card kxcard kx-imp"${KX.imp?' open':''}><summary><span class="trh">${SVI('upload')} Kontakte importieren</span></summary><p class="note">Namen mit Handynummer und/oder E-Mail einfügen. Eine Zeile pro Spieler, z. B. aus Excel oder WhatsApp kopiert. Es wird nur ergänzt, was noch fehlt; abweichende Nummern werden angezeigt, aber nie überschrieben.</p>
       <textarea class="kx-ta" id="kxTa" rows="5" placeholder="Max Mustermann 0171 1234567 max@web.de&#10;Tim Beispiel; +49 160 7654321"></textarea>
       <div class="btnrow"><button class="btn sm" id="kxPrev">${SVI('check')} Prüfen</button></div><div id="kxImp"></div></details>
-    <div class="card kxcard"><div class="vrat-h"><h3 class="trh" style="margin:0">${SVI('users')} Spieler-Kontakte</h3><div class="kx-seg"><button class="${f==='erste'?'on':''}" data-kxf="erste">1. Mannschaft</button><button class="${f==='zweite'?'on':''}" data-kxf="zweite">2.</button><button class="${f==='ohne'?'on':''}" data-kxf="ohne">Fehlt was</button></div></div>
-      <div class="kx-list">${L.map(p=>{ const k=kxOf(p.id); return `<div class="kx-li"><button class="kx-nm" data-kx-open="${svEsc(p.id)}"><b>${svEsc(p.name)}</b><small>${p.kader===2?'2. Mannschaft · ':''}${k.tel?svEsc(kxTelFmt(k.tel)):'<em>keine Nummer</em>'}${k.email?' · '+svEsc(k.email):''}</small></button>
-        <span class="kx-go">${k.tel?`<a class="kx-b wa" href="${svEsc(kxWa(k.tel,'Hi '+p.name.split(' ')[0]+', '))}" target="_blank" rel="noopener" aria-label="WhatsApp">${SVI('chat')}</a>`:''}${k.email?`<a class="kx-b" href="mailto:${svEsc(k.email)}" aria-label="E-Mail">${SVI('mail')}</a>`:''}${!k.tel||!k.email?`<button class="kx-b" data-kx-open="${svEsc(p.id)}" aria-label="Ergänzen">${SVI('plus')}</button>`:''}</span></div>`; }).join('')||'<p class="note">Alles vollständig 🎉</p>'}</div>
-      ${mails.length?`<a class="btn ghost sm kx-all" href="mailto:?bcc=${svEsc(mails.join(','))}&subject=${encodeURIComponent('SV/BSC Mörlenbach')}">${SVI('mail')} E-Mail an alle (${mails.length}, Blindkopie)</a>`:''}</div>
+
 `;
-  B.querySelectorAll('[data-kxf]').forEach(b=>b.onclick=()=>{ KX.filter=b.dataset.kxf; kxView(B); });
+  B.querySelectorAll('.kx-team a,.kx-team button').forEach(el=>el.addEventListener('click',event=>{
+    if(owner!==kxOwner()||(typeof mnCtx==='function'&&team!==mnCtx())){
+      event.preventDefault(); event.stopImmediatePropagation(); kxView(B);
+    }
+  },true));
+  B.querySelectorAll('[data-kxf]').forEach(b=>b.onclick=()=>{
+    const draft=B.querySelector('.kx-imp');
+    const same=()=>owner===kxOwner()&&owner===KX.owner&&team===(typeof mnCtx==='function'?mnCtx():'1');
+    if(!same())return kxView(B);
+    KX.filter=b.dataset.kxf;
+    kxView(B);
+    if(draft&&same())B.querySelector('.kx-imp')?.replaceWith(draft);
+  });
   B.querySelectorAll('[data-kx-open]').forEach(b=>b.onclick=()=>{ openModal(b.dataset.kxOpen); document.getElementById('overlay').classList.add('open'); setTimeout(()=>{ const x=document.getElementById('kxBox'); if(x)x.scrollIntoView({behavior:'smooth',block:'center'}); },150); });
+  if(!S.length){ B.querySelector('.kx-imp')?.remove(); return; }
   document.getElementById('kxPrev').onclick=()=>kxPreview(document.getElementById('kxTa').value,document.getElementById('kxImp'),B);
 }
+// Listen nur bei eindeutigem vollständigem Namen übernehmen. Der lockere
+// Namensabgleich für Vorschläge des Co-Trainers bleibt davon unabhängig.
+function kxTeamImport(text,team){
+  const key=name=>String(name).trim().split(/[\s,;]+/).filter(Boolean).map(w=>TRS.key(w)).sort().join(' ');
+  const roster=new Set(kxSquad(team).map(p=>p.id)), names=new Map();
+  for(const p of players){
+    if(!p.name||!p.own)continue;
+    const n=key(p.name);
+    names.set(n,names.has(n)?null:p);
+  }
+  const miss=[],rows=new Map();
+  for(const line of String(text).split(/\r?\n/)){
+    if(!line.trim())continue;
+    const emails=line.match(KX_MAIL)||[], rest=line.replace(KX_MAIL,' ');
+    const phones=rest.match(KX_TEL)||[], name=rest.replace(KX_TEL,' ').trim();
+    const p=names.get(key(name)), tel=phones.length?kxNormTel(phones[0]):null;
+    if(!p||!roster.has(p.id)||phones.length>1||emails.length>1||(!emails.length&&!tel)||(phones.length&&!tel)){
+      miss.push({txt:name.slice(0,60)||'Zeile prüfen'}); continue;
+    }
+    const email=emails[0]?.toLowerCase(), old=rows.get(p.id);
+    if(old===null)continue;
+    if((tel&&old?.tel&&old.tel!==tel)||(email&&old?.email&&old.email!==email)){
+      rows.set(p.id,null); miss.push({txt:p.name}); continue;
+    }
+    rows.set(p.id,{player_id:p.id,tel:tel||old?.tel,email:email||old?.email});
+  }
+  return {actions:[...rows.values()].filter(Boolean).map(input=>({input})),miss};
+}
 function kxPreview(text,el,B){
-  const R=kxParse(text,{list:true}); KX.imp=R;
+  const owner=kxOwner(),team=typeof mnCtx==='function'?mnCtx():'1';
+  if(!owner||owner!==KX.owner)return;
+  const R=kxTeamImport(text,team); KX.imp=R;
   if(!R.actions.length&&!R.miss.length){ el.innerHTML='<p class="note">Keine Nummern oder E-Mails gefunden.</p>'; return; }
   el.innerHTML=`<div class="kx-prev">${R.actions.map(a=>{ const k=kxOf(a.input.player_id), dT=a.input.tel&&k.tel&&k.tel!==a.input.tel, dM=a.input.email&&k.email&&k.email!==a.input.email;
       return `<div class="kx-pr"><b>${svEsc(trName(a.input.player_id))}</b><small>${a.input.tel?'📱 '+svEsc(kxTelFmt(a.input.tel))+(dT?' <em class="mid">(hinterlegt: '+svEsc(kxTelFmt(k.tel))+' · bleibt)</em>':k.tel===a.input.tel?' <em>schon da</em>':''):''}${a.input.email?' ✉️ '+svEsc(a.input.email)+(dM?' <em class="mid">(hinterlegt: '+svEsc(k.email)+' · bleibt)</em>':k.email===a.input.email?' <em>schon da</em>':''):''}</small></div>`; }).join('')}
-    ${R.miss.map(m=>`<div class="kx-pr bad"><b>${svEsc(m.txt)}</b><small>${m.names&&m.names.length?'Mehrdeutig: '+m.names.map(svEsc).join(', '):'Spieler nicht erkannt, bitte vollen Namen schreiben'}</small></div>`).join('')}</div>
+    ${R.miss.map(m=>`<div class="kx-pr bad"><b>${svEsc(m.txt)}</b><small>${m.names&&m.names.length?'Mehrdeutig: '+m.names.map(svEsc).join(', '):'Name, Kader oder Kontaktdaten prüfen'}</small></div>`).join('')}</div>
     ${R.actions.length?`<button class="btn" id="kxGo">${SVI('check')} ${R.actions.length} Spieler übernehmen</button>`:''}`;
-  const g=document.getElementById('kxGo'); if(g)g.onclick=async()=>{ g.disabled=true;
+  const g=document.getElementById('kxGo'), field=B.querySelector('#kxTa');
+  if(field)field.oninput=()=>{ KX.imp=null; el.replaceChildren(); };
+  const current=()=>owner===kxOwner()&&owner===KX.owner&&KX.imp===R&&
+    (typeof mnCtx!=='function'||team===mnCtx())&&g.isConnected&&field?.value===text;
+  if(g)g.onclick=async()=>{
+    if(!current()||g.disabled)return;
+    const verified=kxTeamImport(text,team);
+    if(JSON.stringify(verified.actions)!==JSON.stringify(R.actions))return kxPreview(text,el,B);
+    g.disabled=true;
     const rows=R.actions.map(a=>({id:a.input.player_id,name:trName(a.input.player_id),tel:a.input.tel||null,email:a.input.email||null}));
-    const {data,error}=await SVB.sb.rpc('kontakt_import',{p_rows:rows}); g.disabled=false; if(error)return kToast('⚠️ '+error.message);
-    await kxLoad(true); kToast(`✓ ${data.neu} Einträge ergänzt${data.konflikt.length?` · ${data.konflikt.length} Abweichung${data.konflikt.length>1?'en':''} nicht überschrieben`:''}${data.fehler.length?` · ${data.fehler.length} Fehler`:''}`);
+    let data;
+    try{
+      const response=await SVB.sb.rpc('kontakt_import',{p_rows:rows});
+      if(!current())return;
+      if(response.error||!response.data)throw Error();
+      data=response.data;
+    }catch(e){
+      if(current()){ g.disabled=false; kToast('Import fehlgeschlagen. Bitte erneut versuchen.'); }
+      return;
+    }
+    const refreshed=await kxLoad(true);
+    if(!current())return;
+    if(!refreshed){
+      KX.loaded=false; KX.imp=null;
+      kxRetry(B,()=>kxView(B)); kToast('Import gespeichert. Kontakte neu laden.');
+      return;
+    }
+    kToast(`✓ ${data.neu} Einträge ergänzt${data.konflikt.length?` · ${data.konflikt.length} Abweichung${data.konflikt.length>1?'en':''} nicht überschrieben`:''}${data.fehler.length?` · ${data.fehler.length} Fehler`:''}`);
     kxView(B); if(data.konflikt.length||data.fehler.length){ const e=document.getElementById('kxImp'); if(e)e.innerHTML=`<div class="kx-prev">${data.konflikt.map(c=>`<div class="kx-pr"><b>${svEsc(c.name)}</b><small>${c.feld==='tel'?'📱':'✉️'} hinterlegt ${svEsc(c.feld==='tel'?kxTelFmt(c.alt):c.alt)} · in der Liste ${svEsc(c.feld==='tel'?kxTelFmt(c.neu):c.neu)} · im Profil korrigieren, falls die neue stimmt</small></div>`).join('')}${data.fehler.map(x=>`<div class="kx-pr bad"><b>${svEsc(x.name)}</b><small>${svEsc(x.fehler)}</small></div>`).join('')}</div>`; } };
 }
 

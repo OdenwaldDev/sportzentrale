@@ -22,6 +22,8 @@
     const abschluss=ab&&(ab.summe||ab.duell)&&!localStorage.getItem(abschlussKey(d,ab.woche))&&!sonntag.length?'<div class="p696sp-k p696sp-zeile p696sp-packkarte" data-abschluss><div><p class="p696sp-lbl">Wochenabschluss · Woche '+esc(ab.woche_nr)+'</p><b>'+
       (ab.summe>0?'+'+goldTxt(ab.summe)+' Gold aus Wertung und Duell':'Deine Woche ist abgerechnet')+'</b></div><button type="button" class="p696sp-knopf" data-spiel="abschluss">Ansehen</button></div>':'';
     return '<div class="p696sp p696sp-seite p696sp-start" data-spiel-start'+(sp.vorbei?'':' data-frisch="team"')+'>'+kopf('696 Run Club',sp.vorbei?'Runde vorbei':'Woche '+esc(sp.woche_nr)+' von '+esc(sp.wochen),ichKnopf)+
+      '<div class="p696sp-unterwegs" data-unterwegs></div>'+
+      (Array.isArray(s.tabelle?.zeilen)&&s.tabelle.zeilen.length?clubSpitze(s.tabelle.zeilen):'')+
       '<button type="button" hidden data-go="tab/lauf" data-lauf-weg></button>'+(sp.vorbei?'':ablaufBand(sp))+gestrichenHtml(d,s)+
       '<div class="rc-packrail">'+
       (geschenk&&!sp.pause?istWeihnacht(geschenk)?packKarte(geschenk,'Dein Weihnachtspack',geschenkSatz(geschenk,sp.heute),'data-geschenk'):packKarte(geschenk,esc(geschenk.text),'Ein '+esc(STUFE[geschenk.stufe]||'Silber')+'-Pack für alle.'+(geschenk.text!=='Geschenk zu Silvester'?' Frohes neues Jahr.':geschenk.tag===sp.heute?' Morgen gibt es noch eins.':''),'data-geschenk'):'')+
@@ -41,7 +43,7 @@
         '<div class="p696sp-zeile"><div class="p696sp-balken2" style="grid-template-columns:repeat('+zielE+',minmax(0,1fr))" aria-hidden="true">'+balken+'</div>'+minipack('gold',false,true)+'</div>'+
         (wochenSatz(sp)||plaetzeHtml(sp)?'<div class="p696sp-nochfrei">'+(wochenSatz(sp)?'<b data-wochensatz>'+wochenSatz(sp)+'</b>':'')+plaetzeHtml(sp)+'</div>':'')+'</div>')+
       '<div class="p696sp-zwei rc-lineup">'+squadKachel+(duellKachel||'')+'</div>'+
-      (sp.vorbei?'':fotoFehlt(s))+aufgabe+gemeinsam+mannschaftsziel(sp)+'<div class="p696sp-unterwegs" data-unterwegs></div></div>';
+      (sp.vorbei?'':fotoFehlt(s))+aufgabe+gemeinsam+mannschaftsziel(sp)+'</div>';
   }
   // Mannschaftsziel 696 km aus dem Stand der Runde (ui.js gibt es über seite() mit), dazu, was der Verein dafür verspricht (504, belohnung)
   function mannschaftsziel(sp){
@@ -453,6 +455,9 @@
         du?.fordern_offen?'<div class="p696sp-k p696sp-zeile zwischen"><div><b>Noch kein Duell</b><span class="p696sp-leise">Fordern geht bis heute 23:59 Uhr.</span></div><button type="button" class="p696sp-knopf an" data-spiel="fordern">Fordern</button></div>':'';
   }
   // Podest und Liste der Gold-Tabelle, auch für „Vor dem Start“ (dort nur, wer schon Gold hat)
+  function clubSpitze(rows){
+    return '<div class="p696sp rc-spitze"><p class="p696sp-lbl">Gold · Top 3</p>'+goldListe(rows.filter(x=>+x.platz<=3))+'</div>';
+  }
   function goldListe(z,distance=false){
     const value=x=>distance?rangKm(x.meter):goldTxt(x.gold);
     const decisive=new Set();
@@ -902,6 +907,7 @@
   // Kopf für Seiten, deren Inhalt ui.js baut (Aufzeichnen, Profil, Verwaltung der Runde)
   const zurueck=ziel=>'<button type="button" class="p696sp-zurueck" data-go="tab/'+esc(ziel||'team')+'">Zurück</button>';
   function kopfSeite(tab,von){
+    if(tab==='club')return kopf('696 Run Club','Challenge');
     if(tab==='lauf')return kopf('696 Run Club','Lauf aufzeichnen',zurueck('team'));
     if(tab==='profil')return kopf('696 Run Club','Dein Bereich',zurueck(von&&von!=='profil'?von:'team'),'Profil, Regeln, Krank melden und deine Daten');
     return '';
@@ -910,6 +916,7 @@
   function seite(tab,d,extra){
     const s=states.get(d);extraJetzt=extra||null;
     if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht.</p><button type="button" class="p696-btn primary" data-runde-neu>Erneut laden</button></div></div>';
+    if(tab==='puls'&&s.feedLaedt&&!s.spielverlauf)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Verlauf')+'<p role="status" data-feed-laden>Beiträge werden geladen …</p></div>';
     if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
     if(spielerBlick(d,s)&&tab!=='admin'){
       if(tab==='tabelle'&&!Array.isArray(s.tabelle?.zeilen)||tab==='puls'&&!Array.isArray(s.spielverlauf?.eintraege))

@@ -734,7 +734,13 @@ function prioHeute(){
   let top=[...ueber,...heute,...dran].slice(0,3), rest=ueber.length+heute.length+dran.length-top.length;   // seit 0.99.38 drei statt vier: die Startseite bleibt kurz
   // Vorstand: die nächsten Fristen im ganzen Team (Überfälliges zuerst, dann nach Datum, Dringendes ohne Datum dazu)
   const teamSicht=!!d.vorstand, teamL=teamSicht?prioNachDatum(O.filter(a=>(a.faellig&&plTage(a.faellig)<=14)||prioStufe(a)===1||prioHeuteDran(a))):[];
-  if(teamSicht){ top=teamL.slice(0,3); rest=teamL.length-top.length; }   // seit 0.99.38 drei statt fünf
+  if(teamSicht){
+    // Eigene fällige Aufgaben und Mitverantwortung vor fremden Fristen zeigen.
+    // Die vollständige Planung behält Reihenfolge und Zuständigkeiten.
+    const jetzt=new Set([...ueber,...heute,...dran]);
+    const fokus=[...jetzt,...teamL.filter(a=>!jetzt.has(a))];
+    top=fokus.slice(0,3);rest=fokus.length-top.length;
+  }
   const woche=M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7).length, ungek=d.vorstand?O.filter(a=>prioUngeklaert(a)&&a.bearbeiten!==false).length:0;
   const team=d.vorstand?O.filter(a=>!(a.wer===i||(a.mit||[]).includes(i))&&a.faellig&&plTage(a.faellig)<=-3).length:0;
   if(!d.vorstand&&!M.length){ if(c)c.remove(); return; }

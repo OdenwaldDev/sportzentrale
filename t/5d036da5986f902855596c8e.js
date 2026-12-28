@@ -255,7 +255,8 @@ function fbPlan(d){
 }
 function fbOeffnen(check=false){
  const uid=SVU?.id;
- if(!uid||window.__svbcOut||svDarf('finanzen')!==true||document.querySelector('.fbDialog'))return;
+ const berechtigt=()=>!!uid&&!window.__svbcOut&&SVU?.id===uid&&typeof SVR!=='undefined'&&SVR.loaded&&SVR.konto==='svbc-rechte-'+uid&&svDarf('finanzen')===true;
+ if(!berechtigt()||document.querySelector('.fbDialog'))return;
  const dlg=document.createElement('dialog');
  dlg.className='fbDialog';dlg.setAttribute('aria-label','Vereinsfinanzen');
  dlg.innerHTML=`<style>
@@ -288,7 +289,7 @@ function fbOeffnen(check=false){
  const main=dlg.querySelector('main'),esc=x=>svEsc(String(x??'')),money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),date=t=>t.split('-').reverse().join('.');
  const rolle=()=>typeof SVR==='undefined'?null:SVR.role;
  const initialRole=rolle(),sponsoring=svDarf('sponsoring')===true;
- const valid=()=>dlg.open&&!window.__svbcOut&&SVU?.id===uid&&initialRole===rolle()&&svDarf('finanzen')===true&&sponsoring===(svDarf('sponsoring')===true);
+ const valid=()=>dlg.open&&berechtigt()&&initialRole===rolle()&&sponsoring===(svDarf('sponsoring')===true);
  let d,seq=0,year='',edit=false,busy=false;
  const active=new Set(['Offen','Vertrag','Plan']);
  const close=()=>dlg.close();
@@ -367,7 +368,7 @@ function fbOeffnen(check=false){
   const focusReload=main.querySelector('[data-reload]:focus');
   const billFocus=main.querySelector('.fbCheck :focus');
   const rid=billFocus?.dataset.rid;
-  main.innerHTML=`<section class="fbHead"><small>Volksbank Kurpfalz · Abteilung Fußball</small>
+  main.innerHTML=`<section class="fbHead"><small>Volksbank Kurpfalz · <span style="display:inline-block">Abteilung Fußball</span></small>
   <p>Kontostand am ${stand}</p><h2>${ok?money(saldo):'Kontostand fehlt'}</h2>
   ${!ok&&previous?'<p>Zuletzt '+esc(date(k.stichtag))+' · '+money(Math.round(k.saldo*100))+'</p>':''}
   ${k?'<p>Geplanter Puffer · '+(reserve===null?'fehlt':money(reserve))+'</p><button data-edit>Stand eintragen</button>':'<p>Kein Abteilungskonto hinterlegt.</p>'}</section>

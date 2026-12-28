@@ -1607,9 +1607,10 @@ async function svMeldungZeigen(ids,auftrag={}){
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
-    if(!SVR.loaded)await svrLoad(true);
+    const teamBereit=()=>SVR.loaded&&SVR.konto==='svbc-rechte-'+owner;
+    if(!teamBereit())try{await svrLoad(true)}catch{}
     if(!aktuell())return;
-    if(!SVR.loaded){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
+    if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}

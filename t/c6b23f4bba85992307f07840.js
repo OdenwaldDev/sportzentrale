@@ -567,8 +567,9 @@ async function stStart(){ stFonts(); const P=stPanel(); if(!P)return; await stRe
 /* ---------- Projektliste ---------- */
 function stListe(){
   const P=stPanel(); if(!P)return; ST.ansicht='liste'; document.body.classList.remove('st-voll');
-  const suche=(ST.filter||'').trim().toLowerCase(), aktiv=!!(suche||ST.bfilter);
-  const L=(ST.projekte||[]).filter(p=>!suche||p.titel.toLowerCase().includes(suche));
+  const suchtext=x=>String(x??'').normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ').replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue').replaceAll('ß','ss');
+  const suche=suchtext(ST.filter), aktiv=!!(suche||ST.bfilter);
+  const L=(ST.projekte||[]).filter(p=>!suche||suchtext(p.titel).includes(suche));
   const haupt=L.filter(p=>!p.ordner), archiv=L.filter(p=>p.ordner);
   const art={deck:'Präsentation 16:9',doc:'Dokument A4',frei:'Freies Format'};
   const karte=p=>{

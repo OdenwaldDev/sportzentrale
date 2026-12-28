@@ -696,7 +696,16 @@ function svrApply(d){
   SVR.konto=svrKey(); SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
   (d.bereiche||[]).forEach(b=>{ SVR.darf[b.key]=!!b.darf; SVR.titel[b.key]=b.titel; SVR.parent[b.key]=b.parent||null; });
   SVR.mann=d.mannschaften||[]; SVR.funk=d.funktionen||[]; SVR.kann=d.kann||{}; SVR.t=Date.now(); SVR.loaded=true;
-  const sig=JSON.stringify([SVR.role,SVR.darf,SVR.kann,SVR.funk]); const alt=SVR.sig; SVR.sig=sig; return alt&&alt!==sig;
+  // Eine neue Zuständigkeit kann dieselbe Rolle und dasselbe Konto behalten.
+  const scope=JSON.stringify([SVR.konto,SVR.role,SVR.kann.kontakte,SVR.kann.training,
+    Object.entries(SVR.darf).filter(([k])=>['mannschaft','mannschaft:kontakte','mannschaften:leitung_senioren','team:h1','team:h2'].includes(k)).sort(),
+    SVR.funk.map(f=>[f.mannschaft,f.funktion,f.seit]).sort(),
+    SVR.mann.filter(m=>m.id==='h1'||m.id==='h2').map(m=>[m.id,m.aktiv]).sort()]);
+  const switched=SVR.kxScope!==scope;
+  SVR.kxScope=scope;
+  if(switched)SVR.kxEpoch=(SVR.kxEpoch||0)+1;
+  if(typeof kxReset==='function'&&KX.owner&&(switched||!kxOwner()))kxReset();
+  const sig=JSON.stringify([SVR.role,SVR.darf,SVR.kann,SVR.funk]); const alt=SVR.sig; SVR.sig=sig; return alt&&(alt!==sig||switched);
 }
 try{ const c=JSON.parse(localStorage.getItem(svrKey())||'null'); if(c&&c.role===((window.__SVBC_USER||{}).role))svrApply(c); }catch(e){}
 let _svrBusy=null;
@@ -705,6 +714,7 @@ async function svrLoad(force){
   if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){_svrBusy=null;return;}
   if(_svrBusy?.key===key)return _svrBusy.promise;
   if(SVR.konto!==key){
+    if(typeof kxReset==='function')kxReset();
     Object.assign(SVR,{konto:key,loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
     _svrBusy=null;
   }
@@ -726,6 +736,13 @@ async function svrLoad(force){
     const {data,error}=result;
     if(request!==_svrBusy||window.__svbcOut||svrKey()!==key||(SVU?.id&&key!=='svbc-rechte-'+SVU.id))return;
     if(error)throw error;
+    // Explizit inaktives Konto von Netzfehlern und unvollständigen Antworten unterscheiden.
+    if(data?.role===null){
+      Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
+      if(typeof kxReset==='function')kxReset();
+      try{ localStorage.removeItem(key); }catch(e){}
+      return;
+    }
     if(!data?.role)return;
     const neu=svrApply(data);
     try{ localStorage.setItem(key,JSON.stringify(data)); }catch(e){}
@@ -737,6 +754,7 @@ function svrNachAenderung(vorher){
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}
   try{ document.querySelectorAll('[data-tab="teams"],[data-sheet="teams"]').forEach(b=>b.style.display=svTabAllowed('teams')?'':'none'); sv4NavVis(); }catch(e){}
   try{ const cur=svCurTab(); if(cur&&cur!=='home'&&!svTabAllowed(cur))goTab('home'); else if(cur==='training'||cur==='kabine'||SV4_OF[cur]==='scouting')sv4HubBar(cur); }catch(e){}
+  if(typeof kxRefreshViews==='function'&&kxOwner()&&!KX.loaded&&!KX.loading)kxRefreshViews();
   // Neue Fähigkeiten brauchen Daten, die beim Start nicht geladen wurden: einmal sauber neu laden
   const dazu=vorher.loaded&&(['training','scout','jugend','erste'].some(k=>SVR.kann[k]&&!vorher.kann[k]));
   if(dazu)svrHinweis();
@@ -756,7 +774,7 @@ function svrFunk(mid){ const f=SVR.funk.find(x=>x.mannschaft===mid); return f?f.
 { const _ct=canTraining; canTraining=function(){ if(SVR.loaded&&SVR.kann&&'training' in SVR.kann)return !!SVR.kann.training; return svRole()==='jugend'?false:_ct.apply(this,arguments); }; }
 { const _cs=canScout; canScout=function(){ if(SVR.loaded&&SVR.kann&&'scout' in SVR.kann)return !!SVR.kann.scout; return svRole()==='jugend'?false:_cs.apply(this,arguments); }; }
 { const _sj=sv4Jugend; sv4Jugend=function(){ if(SVR.loaded&&SVR.kann&&'jugend' in SVR.kann)return !!SVR.kann.jugend; return _sj.apply(this,arguments); }; }
-{ const _kx=kxOk; kxOk=function(){ if(SVR.loaded&&SVR.kann&&'kontakte' in SVR.kann)return !!SVR.kann.kontakte; return _kx.apply(this,arguments); }; }
+{ const _kx=kxOk; kxOk=function(){ if(!SVR.loaded||SVR.darf?.['mannschaft:kontakte']===false)return false; if(SVR.loaded&&SVR.kann&&'kontakte' in SVR.kann)return !!SVR.kann.kontakte; return _kx.apply(this,arguments); }; }
 { const _ta=svTabAllowed; svTabAllowed=function(t){
   if(t==='teams')return svrTeamsAny();
   const r=_ta.apply(this,arguments);

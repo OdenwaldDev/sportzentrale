@@ -1683,8 +1683,10 @@ async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
  }else await check();
  if(!valid())throw Error('Beendet');
  const start=new Date();
- const data=await read();
- await check();
+ // Auch bei Sensorfehlern hat ein Widerruf Vorrang vor der Gerätefehlermeldung.
+ let data;
+ try{data=await read()}
+ finally{await check()}
  if(metric){
   const now=new Date();
   const noon=metric==='sleep'&&(start.getHours()<12)!==(now.getHours()<12);
@@ -1694,6 +1696,26 @@ async function fwGeraeteLesen(uid,valid,read,metric='',parallel=false){
  return data;
 }
 // Gerätewerte sind Momentaufnahmen. Nur während der geöffneten Ansicht halten.
+// Ein hängender Sensor darf die abschließende Kontoprüfung nicht umgehen.
+// Zwei Sekunden der bisherigen Gesamtfrist bleiben für diese Prüfung reserviert.
+async function fwVitalAbruf(uid,valid,read,metric){
+ let sensor,limit;
+ const bis=Date.now()+23000;
+ const bounded=()=>{
+  const rest=bis-Date.now();
+  if(rest<=0)throw Error('timeout');
+  return Promise.race([
+   new Promise((_,reject)=>{sensor=setTimeout(()=>reject(Error('timeout')),rest)}),
+   Promise.resolve().then(read)
+  ]);
+ };
+ try{
+  return await Promise.race([
+   fwGeraeteLesen(uid,valid,bounded,metric,true),
+   new Promise((_,reject)=>{limit=setTimeout(()=>reject(Object.assign(Error('Kontoprüfung unterbrochen'),{code:'HEALTH_ACCESS',verbindung:true})),25000)})
+  ]);
+ }finally{clearTimeout(sensor);clearTimeout(limit)}
+}
 function fwMessfenster(out,key,reset,valid,until=Infinity){
  const now=new Date(),cut=new Date(now);
  cut.setHours(key==='sleep'&&now.getHours()<12?12:24,0,0,0);
@@ -2279,15 +2301,27 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  let release;
  FW.bleEnde=new Promise(resolve=>{release=resolve});
  let stopWake,stopWatch,opt,dis,notify,connecting=false,started=false,closed=false;
+ // Ein blockierter Plugin-Aufruf darf die gemeinsame Warteschlange nicht festhalten.
+ const bounded=async(task,ms=15000,listener=false)=>{
+  let timer,expired=false;
+  const deadline=new Promise((_,reject)=>{
+   timer=setTimeout(()=>{expired=true;reject(Error('Bluetooth timeout'))},ms);
+  });
+  const result=Promise.resolve(task).then(handle=>{
+   if(expired&&listener)Promise.resolve().then(()=>handle?.remove()).catch(()=>{});
+   return handle;
+  });
+  try{return await Promise.race([result,deadline])}finally{clearTimeout(timer)}
+ };
  const wake=()=>{if(!valid())lost();else if(session===FW)fwPulsVeraltet()};
  const close=async()=>{
   if(closed)return;
   closed=true;stopWatch?.();
   stopWake?.();
-  try{await notify?.remove()}catch{}
-  try{await dis?.remove()}catch{}
-  if(started)try{await plugin.stopNotifications(opt)}catch{}
-  if(connecting)try{await plugin.disconnect({deviceId:opt.deviceId})}catch{}
+  try{await bounded(notify?.remove(),2000)}catch{}
+  try{await bounded(dis?.remove(),2000)}catch{}
+  if(started)try{await bounded(plugin.stopNotifications(opt),2000)}catch{}
+  if(connecting)try{await bounded(plugin.disconnect({deviceId:opt.deviceId}),2000)}catch{}
   release();
  };
  const check=()=>{if(!valid()||closed)throw Error('Cancelled')};
@@ -2298,31 +2332,31 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   let deviceId=reconnectId;
   if(deviceId){
    if(typeof plugin.isEnabled==='function'){
-    const state=await plugin.isEnabled();check();
+    const state=await bounded(plugin.isEnabled());check();
     if((state?.value??state)===false)throw Error('Bluetooth disabled');
    }
   }else{
-   if(typeof P696Devices!=='undefined'&&P696Devices.ready)await P696Devices.ready(plugin,check);
-   else await plugin.initialize({androidNeverForLocation:true});
+   if(typeof P696Devices!=='undefined'&&P696Devices.ready)await bounded(P696Devices.ready(plugin,check));
+   else await bounded(plugin.initialize({androidNeverForLocation:true}));
    check();
    deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
   }
   if(!deviceId)throw Error('Cancelled');
   opt={deviceId,service,characteristic};
-  dis=await plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()});check();
+  dis=await bounded(plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()}),15000,true);check();
   connecting=true;
-  await plugin.connect({deviceId});check();
+  await bounded(plugin.connect({deviceId}));check();
   if(session===FW)stopWake=fwGurtWach(wake);
-  notify=await plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
+  notify=await bounded(plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
    if(closed)return;
    if(!valid()){lost();return}
    if(stopWake?.suspended?.())return;
    const hex=typeof packet?.value==='string'?packet.value.replace(/\s/g,''):'';
    if(!/^(?:[a-f0-9]{2}){2,512}$/i.test(hex))return fwGurtDaten(null,session.read);
    fwGurtDaten(new DataView(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)).buffer),session.read);
-  });check();
+  }),15000,true);check();
   started=true;
-  await plugin.startNotifications(opt);check();
+  await bounded(plugin.startNotifications(opt));check();
   if(session!==FW){
    document.addEventListener('visibilitychange',wake);
    stopWake=()=>document.removeEventListener('visibilitychange',wake);

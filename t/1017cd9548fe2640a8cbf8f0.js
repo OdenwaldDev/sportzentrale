@@ -213,7 +213,7 @@ const P696Engine = (() => {
 const P696Tracker = (() => {
   const E=P696Engine;
   let run=null, stopWatch=null, active=false, checking=false, writing=Promise.resolve(), syncWork=null;
-  let syncAgain=false, pausing=null, limitTimer;
+  let pausing=null, limitTimer;
   // 0.99.296 (Wunsch aus der Mannschaft, 14.12.2026): Nach 15 Minuten ohne Bewegung endet der Lauf von selbst.
   // Gezählt wird bis zur letzten Bewegung, die Standzeit fällt weg. Bewegung heißt: mehr als 35 m
   // (oder die doppelte GPS-Ungenauigkeit) vom letzten Ankerpunkt entfernt.
@@ -323,14 +323,15 @@ const P696Tracker = (() => {
     if(!c&&/fetch|network|load failed|connection|abort|timed? ?out/i.test(error?.message||''))return 'Keine Verbindung. Versuch es gleich noch einmal.';
     return error?.message||'Das hat nicht geklappt. Versuch es gleich noch einmal.';
   }
-  async function rpc(name,args,uid=owner()){
+  async function rpc(name,args,uid=owner(),valid=null,signal=null){
     const sb=window.SVBC.sb;
     const {data:{session}}=await sb.auth.getSession();
-    if(!uid||uid!==owner()||uid!==session?.user?.id||!session.access_token)
+    if((valid&&!valid())||!uid||uid!==owner()||uid!==session?.user?.id||!session.access_token)
       throw new Error('Das Konto hat gewechselt. Öffne die Laufchallenge erneut.');
     // Use the very session we checked, including when another tab signs in during this request.
-    const {data,error,status}=await sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
-    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code,retry:status===0||status===408||status===429||status>=500});
+    const request=sb.rpc(name,args).setHeader('Authorization','Bearer '+session.access_token);
+    const {data,error,status}=await (signal&&typeof request.abortSignal==='function'?request.abortSignal(signal):request);
+    if(error)throw Object.assign(new Error(klartext(error)),{code:error.code,status,retry:status===0||status===408||status===429||status>=500});
     if(uid!==owner())throw new Error('Das Konto hat gewechselt.');
     return data;
   }
@@ -468,11 +469,23 @@ const P696Tracker = (() => {
         try{await E.remove(row.key);}catch{/* Beim nächsten Öffnen erneut versuchen. */}
       }else rows.push(row);
     }
-    const local=rows.find(x=>x.phase==='recording')||rows.find(x=>x.c===c)||rows.find(x=>!x.parked);
-    if(local?.c==='free-run')local.free=true;
+    let local=rows.find(x=>x.phase==='recording')||rows.find(x=>x.c===c)||rows.find(x=>!x.parked);
     if(!local||!valid()||run)return null;
     await lock(uid);
     if(!valid()||run){if(!run)unlock();return null;}
+    // Ein zweites Fenster kann seit dem ersten Lesen gespeichert oder verworfen haben.
+    if(navigator.locks){
+      const held=releaseLock;
+      let accepted=false;
+      try{
+        const latest=(await E.list(uid)).find(x=>x?.owner===uid&&x.key===local.key&&x.id===local.id&&x.c===local.c);
+        if(!valid()||run||held!==releaseLock||!latest||!['recording','paused'].includes(latest.phase)||freeRunSaved(latest))return null;
+        local=latest;accepted=true;
+      }finally{
+        if(!accepted&&!run&&held===releaseLock)unlock();
+      }
+    }
+    if(local.c==='free-run')local.free=true;
     run=local;run.part++;
     if(spielt(run)&&run.phase==='recording')signal='Dein Lauf ist noch offen. Die Messung startet wieder …';
     else{run.phase='paused';signal='Dein Lauf wurde auf diesem Gerät wiederhergestellt.';}
@@ -504,7 +517,7 @@ const P696Tracker = (() => {
         if(joinedAt(stand.mitglied_seit)!==null)return stand.mitglied_seit;
       }
     }
-    throw new Error('Teilnahme konnte noch nicht abgeglichen werden. Dein Lauf bleibt auf dem Gerät.');
+    throw Object.assign(new Error('Teilnahme konnte noch nicht abgeglichen werden. Dein Lauf bleibt auf dem Gerät.'),{retry:true,standIncomplete:true});
   }
   async function reconcile(uid,c,membership){
     if(uid!==owner()||!c)return;
@@ -516,7 +529,7 @@ const P696Tracker = (() => {
     }
     for(const row of await E.list(uid)){
       if(memberships.get(key)!==membership||uid!==owner())return;
-      if(!row.free&&row.c===c&&!belongs(row,membership))await E.remove(row.key);
+      if(row?.owner===uid&&!row.free&&row.c!=='free-run'&&row.c===c&&!belongs(row,membership))await E.remove(row.key);
     }
   }
   function record(p,closing=false){
@@ -824,29 +837,59 @@ const P696Tracker = (() => {
         void sync(attempt+1).catch(()=>{});
     },delay+Math.floor(Math.random()*2500));
   }
+  // Auch eine blockierte Sitzungsabfrage darf die Warteschlange nicht dauerhaft sperren.
+  async function syncRpc(name,args,uid,valid){
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    let timer,expired=false;
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        expired=true;
+        reject(Object.assign(new Error('Verbindung zu langsam. Dein Lauf bleibt auf diesem Gerät.'),{retry:true,timeout:true}));
+        controller?.abort();
+      },name==='p696_lauf'?45000:15000);
+    });
+    try{
+      return await Promise.race([rpc(name,args,uid,()=>!expired&&valid(),controller?.signal),timeout]);
+    }finally{clearTimeout(timer);}
+  }
+  function uploadEvent(name,detail){
+    // Ein Fehler der Oberfläche darf eine bereits entfernte Kopie nicht wiederherstellen.
+    try{window.dispatchEvent(new CustomEvent(name,{detail}));}catch{}
+  }
   async function sync(attempt=0) {
-    if(syncWork){syncAgain=true;return syncWork;}
     const uid=owner();if(!uid)return;
-    const epoch=session;clearTimeout(retryTimer);
-    syncWork=(async()=>{
+    const epoch=session;
+    if(syncWork&&syncWork.uid===uid&&syncWork.epoch===epoch){
+      syncWork.again=true;return syncWork.promise;
+    }
+    clearTimeout(retryTimer);
+    // Ein alter Upload darf weder den nächsten Login blockieren noch dessen Daten ändern.
+    const job=syncWork={uid,epoch,again:false};
+    const valid=()=>syncWork===job&&uid===owner()&&epoch===session;
+    job.promise=(async()=>{
       do{
         let retry=false;
-        syncAgain=false;
-        const confirmed=new Map();
+        job.again=false;
+        const confirmed=new Map(),unvollstaendig=new Set();
         for(const row of await E.list(uid)){
-          if(row.free)continue;
-          if(row.phase!=='queued'&&!doppelt(row)||owner()!==uid||epoch!==session||attempt&&row.abgelehnt)continue;
+          // Auch alte Free-Run-Entwürfe ohne Flag und fremde Geräteeinträge bleiben lokal.
+          if(row?.owner!==uid||row.free||row.c==='free-run')continue;
+          if(row.phase!=='queued'&&!doppelt(row)||!valid()||attempt&&row.abgelehnt)continue;
           try{
+            if(unvollstaendig.has(row.c))continue;
             if(!confirmed.has(row.c)){
-              const stand=await rpc('p696_stand',{c:row.c},uid);
+              const stand=await syncRpc('p696_stand',{c:row.c},uid,valid);
+              if(!valid())return;
               const membership=participation(row.c,stand);
               confirmed.set(row.c,{membership,end:stand?.ende,spiel:stand?.spiel===true});
               await reconcile(uid,row.c,membership);
+              if(!valid())return;
             }
             const {membership,end,spiel}=confirmed.get(row.c);
             if(row.phase!=='queued'&&!spiel)continue;
             if(!belongs(row,membership))continue;
-            const receipt=await rpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid);
+            const receipt=await syncRpc('p696_lauf',{c:row.c,schluessel:row.id,daten:uploadData(row,end)},uid,valid);
+            if(!valid())return;
             if(typeof receipt?.id!=='string'||!receipt.id.trim()||typeof receipt.status!=='string'||!receipt.status.trim())
               throw Object.assign(new Error('Bestätigung fehlt. Dein Lauf bleibt bis zum nächsten Abgleich auf diesem Gerät.'),{retry:true});
             if(session===epoch&&owner()===uid){
@@ -855,24 +898,32 @@ const P696Tracker = (() => {
             }
             await E.remove(row.key);
             if(attempt&&session===epoch&&owner()===uid)
-              window.dispatchEvent(new CustomEvent('p696nachgesendet',{detail:{owner:uid,c:row.c,id:row.id}}));
+              uploadEvent('p696nachgesendet',{owner:uid,c:row.c,id:row.id});
           }catch(e){
             const key=membershipKey(uid,row.c);
-            if(uid!==owner()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
+            if(!valid()||(memberships.has(key)&&!belongs(row,memberships.get(key))))continue;
             // Spielrunde: Für diese Zeit ist schon ein Lauf gespeichert (23P01) oder er ist kürzer als 100 m (P0699). Die Kopie auf dem Gerät hat keinen Zweck mehr.
             if(confirmed.get(row.c)?.spiel&&['23P01','P0699'].includes(e.code)){
               await E.remove(row.key);entfernt.set(row.id,e.code);
-              window.dispatchEvent(new CustomEvent('p696entfernt',{detail:{owner:uid,c:row.c,id:row.id,grund:e.code}}));continue;
+              uploadEvent('p696entfernt',{owner:uid,c:row.c,id:row.id,grund:e.code});continue;
             }
             if(epoch!==session)continue;
-            if(e.retry||e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message))retry=true;
+            const network=e.name==='TypeError'&&/network|fetch|load failed/i.test(e.message);
+            if(e.retry||network)retry=true;
             row.error=e.message;row.abgelehnt=/^(P0|2[23])/.test(e.code||'');if(e.code==='23P01'||e.code==='P0697')row.phase='conflict';await E.put(row);
+            // Funkloch oder überlasteter Dienst: ein gemeinsamer neuer Versuch.
+            // Eine einzelne fehlende Quittung blockiert andere Läufe dagegen nicht.
+            if(e.standIncomplete){unvollstaendig.add(row.c);continue;}
+            if(network||e.timeout||[0,408,429,502,503,504].includes(e.status)){
+              if(valid())retryUpload(uid,epoch,attempt);
+              return;
+            }
           }
         }
-        if(retry&&!syncAgain&&epoch===session&&uid===owner())retryUpload(uid,epoch,attempt);
-      }while(syncAgain&&owner()===uid&&epoch===session);
-    })().finally(()=>{syncWork=null;notify();});
-    return syncWork;
+        if(retry&&!job.again&&valid())retryUpload(uid,epoch,attempt);
+      }while(job.again&&valid());
+    })().finally(()=>{if(syncWork===job){syncWork=null;notify();}});
+    return job.promise;
   }
   async function enqueue(c,data,uid){if(!uid||uid!==owner())throw new Error('Das Konto hat gewechselt. Bitte den Import neu starten.');const r=E.make(uid,c,data.quelle);r.phase='queued';r.membership=memberships.get(membershipKey(uid,c));r.data=data;await E.put(r);await sync();return r.id;}
   // Tracker und geöffnete Ansicht warten auf denselben Abgleich je Online-Ereignis.
@@ -939,7 +990,9 @@ const P696Devices = (() => {
     };
     const events=[[window,'sv-native-resume',resume],[window,'sv-app-active',change],[document,'visibilitychange',change]];
     for(const [target,key,fn] of events)target.addEventListener(key,fn);
-    const timer=setInterval(poll,60000);
+    // Ein ausbleibender Plugin-Rückruf darf die nächste Minutenprüfung
+    // nicht blockieren. epoch verwirft nachträgliche Antworten.
+    const timer=setInterval(()=>{busy=false;poll()},60000);
     Promise.resolve().then(poll);
     return ()=>{done=true;epoch++;clearInterval(timer);for(const [target,key,fn] of events)target.removeEventListener(key,fn)};
   }

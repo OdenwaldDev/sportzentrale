@@ -160,6 +160,13 @@
   async function health(){
     if(!d?.teilnahme||!d.darf||d.jugendschutz||!me()||!dlg.open)return;
     const uid=me(),challenge=d.id,membership=d.mitglied_seit;const plugin=T.bridge('Project696Health');if(!plugin)throw new Error('Direkter Import ist auf diesem Gerät nicht verfügbar.');
+    const runde=d;
+    if(lockerAbruf.has(runde)){
+      const bestand=await lockerAbruf.get(runde);
+      if(d!==runde||me()!==uid||!dlg.open||!d.darf||!d.teilnahme||d.jugendschutz)return;
+      if(!bestand)throw new Error('Teilnahmezeitraum nicht verfügbar. Bitte erneut laden.');
+      locker=bestand;
+    }
     const from=Math.floor(Math.max(Date.parse(d.start),Date.parse(membership||d.start),Date.parse(locker?.option?.seit||d.start))/1000);
     const to=Math.floor(Math.min(Date.now(),Date.parse(d.ende))/1000);
     if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)throw new Error('Im Teilnahmezeitraum liegen noch keine Trainings.');
@@ -376,7 +383,7 @@
       if(status)sub.querySelector('[role=status]').textContent=status;
     }
     const close=await P696Devices.connect(m=>{
-      if(stopped)return;
+      if(stopped||!validRun())return;
       if(last&&m.m<last.m){stopped=true;status='Der Zähler wurde zurückgesetzt. Du kannst die bisherige Strecke speichern.';display();return;}
       const v={m:m.m,t:Date.now()};
       if(last&&(v.m===last.m||v.t<=last.t))return;
@@ -387,11 +394,11 @@
       }
       display();
     },reason=>{stopped=true;status=(typeof reason==='string'?reason:'Verbindung beendet.')+' Die bisherige Strecke kann gespeichert werden.';display();});
-    if(uid!==me()||c!==d?.id||membership!==d.mitglied_seit||!dlg.open||!activePeriod(d)){await close();return;}
+    if(!validRun()||!activePeriod(d)){await close();return;}
     sub=sheet('Laufband verbunden','<p>Starte das Training am Laufband. Gemessen wird ab dem ersten Distanzwert.</p><strong class="p696-band">Warte auf Distanz …</strong>',async()=>{
-      if(me()!==uid||!last||last.m<=first.m)throw new Error('Es liegt noch keine Trainingsdistanz vor.');
+      if(!validRun()||!last||last.m<=first.m)throw new Error('Es liegt noch keine Trainingsdistanz vor.');
       const stand=navigator.onLine?await rpc('p696_stand',{c}):d;
-      if(uid!==me()||stand?.id!==c||stand.mitglied_seit!==membership||!activePeriod(stand,first.t)||!activePeriod(stand,last.t)||!activePeriod(stand))throw new Error('Das Laufbandtraining liegt außerhalb deiner laufenden Teilnahme.');
+      if(!validRun()||!sub?.open||stand?.id!==c||stand.mitglied_seit!==membership||!activePeriod(stand,first.t)||!activePeriod(stand,last.t)||!activePeriod(stand))throw new Error('Das Laufbandtraining liegt außerhalb deiner laufenden Teilnahme.');
       const beginn=new Date(first.t).toISOString();
       const localId=await T.enqueue(c,{quelle:'ftms',sport:'treadmill',indoor:true,beginn,ende:new Date(last.t).toISOString(),meter:last.m-first.m,sekunden:Math.max(1,Math.round((last.t-first.t)/1000)),pack:match,...(match?{bandspur:trace}:{})},uid);
       if(!validRun())return;
@@ -500,10 +507,10 @@
   }
   const ladeSchritt=()=>{ladeZahl++;if(!ladeUhr)ladeZeigen();};
   const zaehl=x=>Promise.resolve(x).finally(ladeSchritt);
-  const NEBEN_WARTEN=6000;
+  const NEBEN_WARTEN=6000,lockerAbruf=new WeakMap();
   async function refresh(id=d?.id){
     const seq=++tabGeneration,uid=me(),isCurrent=()=>seq===tabGeneration&&me()===uid&&dlg?.open;
-    if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;laedt=false;tab='lauf';render();live();}return;}
+    if(!navigator.onLine&&d?.teilnahme&&d.darf&&d.id===id){queue=await reloadQueue(uid,id);if(isCurrent()){offline=true;laedt=false;if(!spielRunde()||tab!=='team')tab='lauf';render();live();}return;}
     const next=await zaehl(rpc('p696_stand',{c:id||null}));
     if(!isCurrent())return;
     const spielt=!!next?.spiel&&typeof P696Spiel!=='undefined';
@@ -515,28 +522,45 @@
     const member=next.teilnahme&&next.darf;
     // In Spielrunden sind das Nebensachen: Scheitert eine oder hängt sie, öffnet die Runde trotzdem (24.12.2026)
     const neben=p=>spielt&&p?Promise.race([Promise.resolve(p).catch(()=>null),new Promise(fertig=>setTimeout(()=>fertig(null),NEBEN_WARTEN))]):p;
+    // Kein zweiter Tabellenabruf. Nur die gerade autorisierte Runde darf die Vorschau füllen.
+    const preview=html=>{
+      if(!isCurrent()||tab!=='team'||!member||next.jugendschutz||!html)return;
+      const slot=dlg.querySelector('[data-laden] .p696sp-ladezahl');
+      if(slot)slot.outerHTML=html;
+    };
+    const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
+    const feedBereit=member&&!d&&tab==='team'?()=>{
+      if(me()===uid&&dlg?.open&&d===next&&tab==='puls'&&!offline&&dlg.querySelector('[data-feed-laden]')){render();live();}
+    }:null;
+    // Alte Teilnehmerfotos vor dem separaten, rein flüchtigen Leitungsabruf verwerfen.
+    if(!member)forgetStand(uid,next.id);
+    const game=spielt?P696Spiel.refresh(next,()=>{if(isCurrent())ladeSchritt();},preview,feedBereit,isCurrent):null;
+    // Spielpacks kommen aus „start“. Der alte Locker liefert nur Zusatzdaten für spätere Aktionen.
+    const bestand=neben(member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null);
+    if(spielt&&member)lockerAbruf.set(next,bestand);
+    const spaeter=lockerAbruf.has(next)&&tab==='team'&&!d;
     const [nextLocker,nextAdmin,nextQueue,nextPhotos,nextScores,nextRules,nextSeason,adminSeason,nextWeek,teamStand]=await Promise.all([
-      neben(member?rpc('p696_locker',{c:next.id,aktion:'stand',p:{}}):null),
+      spaeter?null:bestand,
       tab==='admin'&&next.admin?rpc('p696_verwalten',{c:next.id,art:'liste',p:{}}):null,
-      reloadQueue(uid,next.id),neben(member?rpc('p696_fotos',{c:next.id}):null),member&&!next.jugendschutz&&!spielt?rpc('p696_wertungen',{c:next.id}):{},  // Wertungen und Wochenitems mit XP gibt es in Spielrunden nicht
+      // Die Spielrunde verwendet ihre eigene Fotoliste mit separater Freigabe.
+      reloadQueue(uid,next.id),neben(member&&!spielt?rpc('p696_fotos',{c:next.id}):null),member&&!next.jugendschutz&&!spielt?rpc('p696_wertungen',{c:next.id}):{},  // Wertungen und Wochenitems mit XP gibt es in Spielrunden nicht
       tab==='admin'&&next.admin&&!spielt?rpc('p696_locker',{c:next.id,aktion:'itemregeln',p:{}}):null,
       neben(member||next.admin?rpc('p696_abschluss',{c:next.id,aktion:'stand',p:{}}):null),
       tab==='admin'&&next.admin?rpc('p696_abschluss',{c:next.id,aktion:'verwaltung',p:{}}):{},
       member&&!spielt?weekAct(next.id,'stand'):null,
       neben(next.darf||next.admin?rpc('p696_teamstand',{c:next.id}).catch(()=>null):null)
-    ].map(zaehl));
+    ].map(zaehl).concat(game,spielt?neben(club()):null));
     if(!isCurrent())return;
-    const club=()=>(member||tab==='admin'&&next.admin)&&typeof P696Club!=='undefined'?P696Club.refresh(next):null;
-    // Alte Teilnehmerfotos vor dem separaten, rein flüchtigen Leitungsabruf verwerfen.
-    if(!member)forgetStand(uid,next.id);
     // In Spielrunden laden die drei Teile gleichzeitig, sonst wie bisher nacheinander
-    if(spielt)await Promise.all([neben(club()),P696Spiel.refresh(next,ladeSchritt)]);
-    else{await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
+    if(!spielt){await club();if(!isCurrent())return;await gemeinsamLaden(next).catch(()=>{});}
     if(!isCurrent())return;
     const gleich=d?.id===next.id,alteSeason=gleich?season||{}:{},alterStand=spielt&&gleich?d.stand:null;
     if(d?.id!==next.id)fixMessage='';
     laedt=false;
     d=next;d.stand=challengeStand(d,teamStand||alterStand);farbe(dlg,d.stand);teamTicker();week=nextWeek;locker=nextLocker;admin=nextAdmin;season=nextSeason||alteSeason;if(admin){admin.itemregeln=nextRules;admin.stufen=adminSeason?.belohnungen||[];}queue=nextQueue;photos=nextPhotos||{};scores=nextScores||{};offline=false;
+    if(spaeter)bestand.then(wert=>{
+      if(d===next&&isCurrent())locker=wert;
+    });
     if(pendingReceipt&&pendingReceipt.owner===uid&&pendingReceipt.c===next.id&&next.meine?.some(row=>row.id===pendingReceipt.serverId))pendingReceipt=null;
     updateRunNotice();
     if(member)rememberStand(uid);
@@ -581,6 +605,10 @@
     if(cmd==='start'){const g=dlg.querySelector('#p696gps');if(g)g.textContent='Standort wird gesucht …';}
     try{
       if(cmd==='zu'){dlg.close();return;}
+      if(cmd==='club-retry'&&offline){
+        if(!navigator.onLine){msg('Noch offline.');return;}
+        await refresh(d.id);return;
+      }
       if(cmd==='alterspruefung'&&d?.admin){
         tab='admin';await refresh();
         const title=dlg.querySelector('#p696altersfreigabe h3');
@@ -625,7 +653,7 @@
         month=moveMonth(month,id==='weiter'?1:-1);const old=dlg.querySelector('#p696calendar');old.outerHTML=calendar(verified());
         const nav=dlg.querySelector('[data-go="monat/'+id+'"]:not(:disabled)')||dlg.querySelector('#p696calendar button:not(:disabled)');nav?.focus();return;
       }
-      if(cmd==='laufwechsel'){await open(T.state().run?.c);return;}
+      if(cmd==='laufwechsel'){await open(T.state().run?.c,'lauf');return;}
       if(cmd==='wechsel'){month='';tab='team';await refresh(f.challenge);return;}
       if(cmd==='beitritt'){if(d.jugendschutz)return;if(!f.consent)throw new Error('Bitte lies den Hinweis und bestätige deine Teilnahme.');
         try{await rpc('p696_beitreten',{c:d.id,fassung:'696-1',sichtbar:!d.jugendschutz&&!!f.teilen,wolfpack:!d.jugendschutz&&!!f.pack,bestaetigte_tage:d.tage});}
@@ -868,7 +896,18 @@
   const eingabe=t=>{tastatur=t;if(dlg)t?dlg.dataset.eingabe='tastatur':delete dlg.dataset.eingabe;};
   document.addEventListener('keydown',e=>{if(['Tab','Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)&&!(e.key!=='Tab'&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)))eingabe(true);},true);
   document.addEventListener('pointerdown',()=>eingabe(false),true);
+  function runAtEntry(run,initialTab){
+    if(!run||initialTab!=='team'||run.free)return false;
+    return T.state().active||run.phase==='recording'&&Date.now()<T.recordingLimit(run);
+  }
+  // Alte Direktlinks und Gerätecaches dürfen den Club nicht auf die
+  // ausgeblendete Projekt- oder Testrunde festlegen. Der Server wählt die
+  // sichtbare Runde für das aktuelle Konto, auch für Jugend und Leitung.
+  function retiredClub(id){
+    return id==='00000000-0696-4000-8000-000000000001'||id==='00000000-0696-4000-8000-000000000003';
+  }
   async function open(id,initialTab='team'){
+    if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
       dlg.addEventListener('close',event=>{
@@ -886,6 +925,14 @@
         menu.open=false;
         menu.querySelector('summary').focus({preventScroll:true});
       });
+      dlg.addEventListener('toggle',e=>{
+        const profile=e.target;
+        if(!profile.open||!profile.matches('.p696-ranks .svBuddy'))return;
+        const row=profile.closest('li'),nav=dlg.querySelector('nav');
+        if(row&&row.getBoundingClientRect().bottom>(nav?.getBoundingClientRect().top||innerHeight)){
+          row.scrollIntoView({block:'center',behavior:'instant'});
+        }
+      },true);
       dlg.addEventListener('click',e=>{
         const menu=openOptions();
         if(menu&&!menu.contains(e.target))menu.open=false;
@@ -896,7 +943,7 @@
        if(['rang','zeit','modus','mannschaft'].includes(el.name)){if(el.name==='rang')filter=el.value;if(el.name==='zeit')period=el.value;if(el.name==='modus')mode=el.value;if(el.name==='mannschaft')teamFilter=el.value;const old=el.closest('section');const tmp=document.createElement('div');tmp.innerHTML=podium();const filters=tmp.querySelector('.rc-filters');if(filters)filters.open=true;old.replaceWith(tmp.firstElementChild);dlg.querySelector('[name='+el.name+']')?.focus();}};
     }
     if(dlg.open&&viewOwner===me()&&dlg.querySelector('.p696-sheet[open]'))return;
-    const seq=++openGeneration,uid=me();viewOwner=uid;
+    const seq=++openGeneration,uid=me();++tabGeneration;viewOwner=uid;
     if(!dlg.open)dlg.showModal();
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     if(typeof P696Spiel!=='undefined')ladeBild(0);
@@ -908,30 +955,37 @@
     gpsGeprueft='';anleitungStatus=null;fixMessage='';notice='';tab=initialTab;month='';course=0;week=null;d=null;locker=null;admin=null;photos={};scores={};season={};queue=[];offline=false;
     const cached=cachedStand(uid);
     async function localView(activeRun){
-      const snapshot=activeRun?cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true}:cachedStand(uid,id);
+      const eigener=activeRun&&(cachedStand(uid,activeRun.c)||{id:activeRun.c,name:'Eigener Lauf',teilnahme:true,darf:true,spielrunde:activeRun.spiel===true});
+      const cachedClub=cachedStand(uid,id);
+      const snapshot=initialTab==='team'&&!retiredClub(cachedClub?.id)&&(cachedClub?.spielrunde||cachedClub?.spiel)?cachedClub:eigener||cachedClub;
+      // Offline bleibt nur die eigene Aufzeichnung erreichbar, nie eine alte Rangliste.
+      if(initialTab==='team'&&retiredClub(snapshot?.id)&&snapshot?.id!==activeRun?.c)return false;
       if(!snapshot?.id||!current())return false;
       const rows=await reloadQueue(uid,snapshot.id);
       if(!current())return false;
-      d=snapshot;queue=rows;photos={};locker=null;admin=null;offline=true;tab='lauf';render();live();return true;
+      d=snapshot;queue=rows;photos={};locker=null;admin=null;offline=true;
+      tab=spielRunde()&&initialTab==='team'?'team':'lauf';
+      render();live();return true;
     }
     try{
       await T.recover(id||cached?.id);if(!current())return;
       const savedRun=T.state().run;
       const activeRun=savedRun?.free&&savedRun.phase==='paused'&&id&&id!==savedRun.c&&navigator.onLine?null:savedRun;
-      if(activeRun?.free){dlg.close();await freeOpen();return;}
-      // Mit Netz steht der laufende Lauf sofort da, während die Runde lädt. Das ist nicht „Offline“.
-      laedt=!!activeRun&&navigator.onLine;
-      if(activeRun||!navigator.onLine)await localView(activeRun);
-      if(activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
+      if(activeRun?.free&&initialTab!=='team'){dlg.close();await freeOpen();return;}
+      // GPS läuft unabhängig von der Navigation weiter. Der Club bleibt der Einstieg.
+      const resume=runAtEntry(activeRun,initialTab);
+      if(!navigator.onLine)await localView(activeRun);
+      if(!current())return;
+      if(resume&&activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
       if(!navigator.onLine){if(!d)throw new Error('Öffne die Challenge einmal mit Internetverbindung.');return;}
-      await refresh(activeRun?.c||id||null);if(!current()||!d)return;
-      if(initialTab==='team'&&d.teilnahme&&d.darf&&T.state().run&&activeRun){tab='lauf';render();live();}
+      await refresh(id||null);if(!current()||!d)return;
       const imported=await syncWatch(d).catch(e=>{if(current())msg(e.message);return 0;});
       if(queue.some(r=>r.phase==='queued'||T.doppelt(r))||imported){await T.sync();if(current())await refresh(d.id);}
     }catch(error){
       if(!current())return;
       if(laedt){laedt=false;if(d&&offline){render();live();}}
       if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
+      if(!current()||dlg.querySelector('[data-local-club]'))return;
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
       const laden=dlg.querySelector('[data-laden]');
       if(laden){
@@ -1083,7 +1137,7 @@
       if(navigator.onLine){
         let latest=await rpc('p696_stand',{c:null});
         const winter='00000000-0696-4000-8000-000000000002';
-        if(valid()&&latest?.spiel===false&&!latest.jugendschutz&&latest.id!==winter&&latest.wahl?.some(w=>w.id===winter)){
+        if(valid()&&latest?.spiel!==true&&latest&&!latest.jugendschutz&&latest.id!==winter&&latest.wahl?.some(w=>w.id===winter)){
           const spiel=await rpc('p696_stand',{c:winter}).catch(()=>null);
           if(spiel?.id===winter&&spiel.spiel===true&&!spiel.jugendschutz&&(spiel.darf||spiel.admin)&&Date.parse(spiel.ende)>Date.now())latest=spiel;
         }
@@ -2003,7 +2057,7 @@
           else{reset();say('Health ist gerade nicht verfügbar. Du kannst ohne Uhr starten.')}
           return;
         }
-        if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c)}
+        if(cmd==='backRun'&&r&&!r.free){modal.close();return open(r.c,'lauf')}
         if(cmd==='go'||cmd==='switchRun')readFreeHistory(true);
         if(cmd==='switchRun'){
           if(!await ask('Challenge-Aufnahme stoppen? Sie bleibt auf diesem Gerät zur Auswertung erhalten.'))return;

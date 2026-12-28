@@ -187,7 +187,7 @@ function vtZahl(v){
 }
 // Verlängerung prüfen: noch nicht geklärt, oder der letzte Kündigungstag liegt in den nächsten 120 Tagen
 function vtPruefen(v){ if(v.auto == null) return true; if(!v.auto || !v.kuendigung_bis || !VT.d) return false; const t = (new Date(v.kuendigung_bis) - new Date(VT.d.heute)) / 864e5; return t >= 0 && t <= 120; }
-const VT_FILTER = [['alle', 'Alle', () => true], ['gegen', 'Wartet auf unsere Unterschrift', v => v.k === 'neu' && v.status === 'unterschrieben'], ['senden', 'Noch an die Firma schicken', v => vtSendenOffen(v)], ['offen', 'Zahlung offen', v => vtZahl(v) === 'offen'], ['pruefen', 'Verlängerung prüfen', vtPruefen]];
+const VT_FILTER = [['alle', 'Alle', () => true], ['gegen', 'Gegenzeichnen', v => v.k === 'neu' && v.status === 'unterschrieben'], ['senden', 'An Firma senden', v => vtSendenOffen(v)], ['offen', 'Zahlung offen', v => vtZahl(v) === 'offen'], ['pruefen', 'Verlängerung prüfen', vtPruefen]];
 
 // Auf Papier gegengezeichnet, aber die Firma hat die Fassung mit beiden Unterschriften noch nicht per Mail bekommen
 function vtSendenOffen(v){ return v.k === 'neu' && v.status === 'aktiv' && v.gegen_art === 'papier' && !v.mail_gegen; }

@@ -476,11 +476,21 @@
  let refreshTimer,pendingAuto=null;
  // Beim stillen Abruf fehlt die Tagesnavigation bis zur ersten Antwort.
  box.overviewPending=()=>pendingAuto!==null;
+ // Nach dem Schließen bleibt der Ausgangsbutton fokussiert. Nur diese
+ // stabilen Ziele können wir beim Neuaufbau eindeutig wiederherstellen.
+ function overviewFocus(){
+  const target=document.activeElement;
+  if(!summary.contains(target))return null;
+  if(target.matches('.hz-help-open'))return '.hz-help-open';
+  if(target.matches('.hz-rund')&&['sleep','rest','energy'].includes(target.dataset.measure))
+   return '.hz-rund[data-measure="'+target.dataset.measure+'"]';
+  return false;
+ }
  function scheduleOverview(){
   clearTimeout(refreshTimer);
   if(!canResume||!periodic.checked||!summary.querySelector('.hz-date,[data-await-readings]'))return;
   const request=seq;
-  refreshTimer=setTimeout(()=>{
+  refreshTimer=setTimeout(function refreshHealthOverview(){
    if(request!==seq||!active()||!periodic.checked)return;
    try{if(localStorage.getItem('sv-periodic:'+uid)!=='1')return}catch{return}
    const detail=summary.querySelector('.hz-help-page[open]');
@@ -490,7 +500,7 @@
     return;
    }
    if(box.dataset.view!=='menü'||document.querySelector('dialog[open],#overlay.open')||
-      summary.querySelector('.hz-ringinfo,details[open]')||summary.contains(document.activeElement)||
+      summary.querySelector('.hz-ringinfo,details[open]')||overviewFocus()===false||
       !summary.querySelector('.hz-date button:last-child:disabled,[data-await-readings]')){scheduleOverview();return}
    const rect=panel.getBoundingClientRect();
    if(rect.bottom<=0||rect.top>=innerHeight){scheduleOverview();return}
@@ -548,16 +558,12 @@
    if(!valid())return;
    retry.disabled=true;samples.setAttribute("aria-busy","true");
    async function fetchOne(metric,i){
-    let timeout;
     const cell=samples.children[i],stamp=cell.lastElementChild;
     if(i<2){cell.hidden=false;stamp.textContent='Wird geladen …'}
     try{
      const request=os==='android'&&i<2&&requestMetric===metric;
      const opts=request?{account:uid,metric,recentSample:true}:{account:uid,metric,grantedOnly:true,passive:true,recentSample:true};
-     const data=await Promise.race([
-      fwGeraeteLesen(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric,true),
-      new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),25000)})
-     ]);
+     const data=await fwVitalAbruf(uid,valid,()=>os==='ios'?api.refreshOverview(opts):api.fitnessWeek(opts),metric);
      if(!valid())return;
      if(i===0&&data?.pulseSampleFailed===true){stamp.textContent='Abruf fehlgeschlagen';return}
      const at=i?data?.time:data?.sampleTime;
@@ -615,7 +621,7 @@
       stamp.replaceChildren(grant);
       if(requestMetric===metric)stamp.append('In Health Connect prüfen');
      }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
-    }finally{clearTimeout(timeout)}
+    }
    }
    await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),
     ...extraMetrics.map(([key],i)=>fetchOne(key,i+2))]);
@@ -826,9 +832,10 @@
    const phaseIndex=sheet.open&&key==='sleep'&&!rings.querySelector('.hz-ringinfo')?index:null;
    if(phaseIndex!==phaseDay){
     phaseDay=phaseIndex;
-    focus.querySelector('.hz-sleep-chart')?.remove();
+    focus.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
     const phases=phaseDay===null?null:picked.phasesFor?.(phaseDay);
     if(phases)choices.after(hzSleepChart(phases));
+    else if(phaseDay!==null&&series[phaseDay]>0)choices.after(hzPhaseMissing());
    }
    const color={sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key];
    focus.style.setProperty('--tone',color);
@@ -1010,7 +1017,7 @@
      const comparison=comparisons.find(row=>row.key===key);
      if(comparison)Object.assign(comparison,{days,mixed,issue});
     }
-    phaseDay=null;focus.querySelector('.hz-sleep-chart')?.remove();
+    phaseDay=null;focus.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
     show(6);
     refreshed(updates,content);
     if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
@@ -1096,7 +1103,7 @@
    sheet.setAttribute('aria-label','Health · Deine Woche');
    sheet.querySelector('.hz-help-head strong').textContent='Health';
    phaseDay=null;
-   focus.querySelector('.hz-sleep-chart')?.remove();
+   focus.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
    const tips=content.querySelector(':scope > .hz-sync-help');
    if(tips){tips.open=false;summary.append(tips)}
    if(active())(returnLink?.isConnected?returnLink:launch).focus({preventScroll:true});

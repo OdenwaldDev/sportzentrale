@@ -577,6 +577,9 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.908',v:'0.99.908',datum:'2026-12-28',titel:'Run Club, Health und Orga',kurz:'Schneller zur Clubübersicht',punkte:[{t:'Die Rangliste erscheint schon, während der Teamfeed lädt. Beendete Läufe findest du unter „Laufen“.'},{t:'Health zeigt an, wenn nur die Schlafdauer vorliegt. Einen Pulsgurt kannst du nach einem Verbindungsfehler erneut koppeln.'},{t:'Die Leitung öffnet Anfragen direkt aus der Mitteilung. Die Kontaktliste berücksichtigt die aktuelle Mannschaft und trennt Jugend und Senioren.'}]},
+  {id:'0.99.907',v:'0.99.907',datum:'2026-12-28',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Tippe auf die Initialen in deiner Runde. Name und Trainingsziel haben jetzt auch auf kleinen Handys Platz.'}]},
+  {id:'0.99.906',v:'0.99.906',datum:'2026-12-28',titel:'696 Run Club',kurz:'Laufprofile in der Rangliste',punkte:[{t:'Tippe auf ein Profilbild in der Rangliste. Das Laufprofil öffnet sich über der Menüleiste.'}]},
   {id:'0.99.905',v:'0.99.905',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Zurück in der App',punkte:[{t:'Die Anleitung erkennt beim Zurückwechseln, ob Mitteilungen jetzt aktiv sind.'}]},
   {id:'0.99.904',v:'0.99.904',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Ein Hinweis reicht',punkte:[{t:'Auch nach einer früheren Einrichtung erscheint die Erinnerung höchstens einmal pro Woche.'}]},
   {id:'0.99.903',v:'0.99.903',datum:'2026-12-28',titel:'Mitteilungen',kurz:'Bleib am Ball',punkte:[{t:'Sind Mitteilungen auf diesem Gerät aus, zeigt dir die App höchstens einmal pro Woche, wie du sie einschaltest.'}]},
