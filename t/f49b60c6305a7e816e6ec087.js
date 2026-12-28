@@ -62,22 +62,39 @@
           if(e.key==='Enter'||e.key===' '){e.preventDefault();zoom=!zoom;display(pos)}
           if(!zoom&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();display(pos+(e.key==='ArrowRight'?1:-1));list[pos].focus()}
         };
-        card.onpointerdown=e=>{if(!e.isPrimary||busy)return;card.setPointerCapture(e.pointerId);card.classList.add('rc-tilting');drag=e.clientX};
-        card.onpointermove=e=>{
-          if(drag===null||!e.isPrimary||ruhig())return;
-          const v=Math.max(-1,Math.min(1,(e.clientX-drag)/100));
-          card.style.setProperty('--turn',v*(zoom?33:10)+'deg');
-          card.style.setProperty('--shine',50-v*42+'%');
-        };
-        card.onpointercancel=()=>{drag=null;display(pos)};
-        card.onpointerup=e=>{
-          if(drag===null||!e.isPrimary)return;
-          const dx=e.clientX-drag;drag=null;
-          if(Math.abs(dx)<9)zoom=!zoom;
-          display(pos+(!zoom&&Math.abs(dx)>35?-Math.sign(dx):0));
-        };
         card.onclick=e=>{if(e.detail===0){zoom=!zoom;display(pos)}};
       });
+      // Auch während des Kartenwechsels nimmt die Fläche das nächste Wischen an.
+      grid.style.touchAction='pan-y pinch-zoom';
+      grid.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0||busy||drag)return;
+        grid.setPointerCapture(e.pointerId);
+        drag={card:list[pos],inside:list[pos].contains(e.target),id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+      };
+      grid.onpointermove=e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+        if(Math.hypot(dx,dy)>=9)drag.moved=true;
+        if(!drag.moved||ruhig()||Math.abs(dx)<Math.abs(dy))return;
+        const card=drag.card;
+        card.classList.add('rc-tilting');
+        const v=Math.max(-1,Math.min(1,dx/100));
+        card.style.setProperty('--turn',v*(zoom?33:10)+'deg');
+        card.style.setProperty('--shine',50-v*42+'%');
+      };
+      grid.onpointercancel=e=>{
+        if(drag?.id===e.pointerId){drag=null;display(pos)}
+      };
+      grid.addEventListener('lostpointercapture',grid.onpointercancel);
+      grid.onpointerup=e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+        const tap=drag.inside&&!drag.moved&&Math.hypot(dx,dy)<9;
+        drag=null;
+        if(tap)zoom=!zoom;
+        const swipe=!zoom&&Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy);
+        display(pos+(swipe?-Math.sign(dx):0));
+      };
       display(0);
       collect.onclick=()=>{
         if(busy)return;busy=true;collect.disabled=true;

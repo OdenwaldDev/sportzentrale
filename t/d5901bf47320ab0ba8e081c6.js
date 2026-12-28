@@ -1017,30 +1017,62 @@
       face.onclick=()=>{
         if(dlg.querySelector('.rc-inspect'))return;
         const viewer=document.createElement('dialog');
-        viewer.className='rc-inspect';viewer.setAttribute('aria-label',face.querySelector('b').textContent);
-        const copy=face.cloneNode(true);
-        for(const a of ['role','tabindex','aria-label'])copy.removeAttribute(a);
+        const cards=[...dlg.querySelectorAll('[data-spiel-karten] .rc-print')].filter(el=>el===face||el.getClientRects().length);
+        let index=cards.indexOf(face),copy,drag=null;
+        viewer.className='rc-inspect';
         viewer.innerHTML='<button type="button" aria-label="Schließen" autofocus>×</button>';
-        viewer.append(copy);dlg.append(viewer);
+        const nav=document.createElement('div');
+        nav.className='rc-inspect-nav';
+        nav.innerHTML='<button type="button" aria-label="Vorige Karte">‹</button><span aria-live="polite"></span><button type="button" aria-label="Nächste Karte">›</button>';
+        const [prev,count,next]=nav.children;
+        if(cards.length>1)viewer.append(nav);
+        dlg.append(viewer);
         viewer.onclose=()=>{viewer.remove();if(face.isConnected)face.focus({preventScroll:true});};
-        viewer.onclick=e=>{if(e.target===viewer||e.target.closest('button'))viewer.close();};
-        let drag=null;
-        copy.onpointerdown=e=>{
-          if(!e.isPrimary||ruhig())return;
-          copy.setPointerCapture(e.pointerId);drag=e;copy.classList.add('rc-tilting');
+        viewer.onclick=e=>{if(e.target===viewer||e.target===viewer.firstElementChild)viewer.close();};
+        const resetTilt=()=>{
+          drag=null;copy.classList.remove('rc-tilting');
+          copy.style.removeProperty('transform');copy.style.removeProperty('--shine');
         };
-        copy.onpointermove=e=>{
-          if(!drag||drag.pointerId!==e.pointerId)return;
+        function showCard(step){
+          if(!cards[index+step])return;
+          drag=null;index+=step;
+          const source=cards[index],title=source.querySelector('b').textContent;
+          viewer.setAttribute('aria-label',title);
+          copy?.remove();copy=source.cloneNode(true);
+          for(const a of ['role','tabindex','aria-label'])copy.removeAttribute(a);
+          viewer.append(copy);
+          count.textContent=(index+1)+' / '+cards.length;
+          count.setAttribute('aria-label',title+' · '+count.textContent);
+          prev.disabled=index===0;next.disabled=index===cards.length-1;
+          if(step&&!ruhig())copy.animate([{transform:'translateX('+step*32+'px) rotateY('+step*12+'deg)',opacity:.5},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});
+        }
+        prev.onclick=()=>showCard(-1);next.onclick=()=>showCard(1);
+        viewer.onkeydown=e=>{
+          if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+          e.preventDefault();e.stopPropagation();showCard(e.key==='ArrowRight'?1:-1);
+        };
+        viewer.onpointerdown=e=>{
+          if(!copy.contains(e.target)||!e.isPrimary||e.button!==0)return;
+          copy.setPointerCapture(e.pointerId);drag=e;
+          if(!ruhig())copy.classList.add('rc-tilting');
+        };
+        viewer.onpointermove=e=>{
+          if(!drag||drag.pointerId!==e.pointerId||ruhig())return;
           const clamp=x=>Math.max(-1,Math.min(1,x));
           const x=clamp((e.clientX-drag.clientX)/100),y=clamp((e.clientY-drag.clientY)/130);
           copy.style.transform='rotateY('+x*26+'deg) rotateX('+(-y*14)+'deg)';
           copy.style.setProperty('--shine',50-x*48+'%');
         };
-        const resetTilt=()=>{
-          drag=null;copy.classList.remove('rc-tilting');copy.removeAttribute('style');
+        viewer.onpointerup=e=>{
+          if(drag?.pointerId!==e.pointerId)return;
+          const x=e.clientX-drag.clientX,y=e.clientY-drag.clientY;
+          const swipe=Math.abs(x)>Math.max(86,copy.offsetWidth*.32)&&Math.abs(x)>Math.abs(y)*1.5;
+          resetTilt();
+          if(swipe)showCard(-Math.sign(x));
         };
-        copy.addEventListener('lostpointercapture',resetTilt);
-        copy.addEventListener('pointercancel',resetTilt);
+        viewer.onpointercancel=e=>{if(drag?.pointerId===e.pointerId)resetTilt()};
+        viewer.addEventListener('lostpointercapture',viewer.onpointercancel);
+        showCard(0);
         viewer.showModal();
       };
     }
