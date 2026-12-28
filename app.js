@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.909', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.910', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20484,6 +20484,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.910',v:'0.99.910',datum:'2026-12-28',titel:'Health und Run Club',kurz:'Messwerte einzeln freigeben',punkte:[{t:'Du kannst den Puls in Health Connect freigeben, während andere Werte noch laden.'},{t:'Bei einem Kontowechsel bleibt das Sammelalbum des vorherigen Kontos geschlossen.'},{r:'admin',t:'Abgelaufene Hinweise verschwinden auch beim ersten Tipp nach einer längeren Pause.'}]},
   {id:'0.99.909',v:'0.99.909',datum:'2026-12-28',titel:'696 Run Club',kurz:'Silvester-Pack',punkte:[{t:'Hol dir das exklusive Silvester-Pack. Laufe am 31.12. mindestens 6,9 km in einem einzigen bestätigten Challenge-Lauf.'},{t:'Dein Startpack findest du jetzt direkt im Squad. Health prüft Schlaf- und Wachzeiten auch bei Zeitumstellungen.'}]},
   {id:'0.99.908',v:'0.99.908',datum:'2026-12-28',titel:'Run Club, Health und Orga',kurz:'Schneller zur Clubübersicht',punkte:[{t:'Die Rangliste erscheint schon, während der Teamfeed lädt. Beendete Läufe findest du unter „Laufen“.'},{t:'Health zeigt an, wenn nur die Schlafdauer vorliegt. Einen Pulsgurt kannst du nach einem Verbindungsfehler erneut koppeln.'},{t:'Die Leitung öffnet Anfragen direkt aus der Mitteilung. Die Kontaktliste berücksichtigt die aktuelle Mannschaft und trennt Jugend und Senioren.'}]},
   {id:'0.99.907',v:'0.99.907',datum:'2026-12-28',titel:'Fit-Inn',kurz:'Social Pump',punkte:[{t:'Tippe auf die Initialen in deiner Runde. Name und Trainingsziel haben jetzt auch auf kleinen Handys Platz.'}]},
@@ -44230,6 +44231,9 @@ function hzTagesform(home,uid){
    const valid=()=>token===generation&&active()&&samples.isConnected&&visible();
    if(!valid())return;
    retry.disabled=true;samples.setAttribute("aria-busy","true");
+   // Ein passiver Abruf darf die Freigabe eines anderen Sensors nicht blockieren.
+   let fragtAn=!!requestMetric;
+   const freigaben=[];
    async function fetchOne(metric,i){
     const cell=samples.children[i],stamp=cell.lastElementChild;
     if(i<2){cell.hidden=false;stamp.textContent='Wird geladen …'}
@@ -44290,10 +44294,17 @@ function hzTagesform(home,uid){
       const grant=document.createElement('button');
       grant.type='button';grant.textContent='Freigeben';
       grant.setAttribute('aria-label',(i?'SpO₂':'Puls')+' in Health Connect freigeben');
-      grant.onclick=()=>{if(valid()&&!retry.disabled)getSamples(metric)};
+      grant.disabled=fragtAn;
+      freigaben.push(grant);
+      grant.onclick=()=>{if(valid()&&!fragtAn)getSamples(metric)};
       stamp.replaceChildren(grant);
       if(requestMetric===metric)stamp.append('In Health Connect prüfen');
      }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+    }finally{
+     if(metric===requestMetric&&valid()){
+      fragtAn=false;
+      for(const grant of freigaben)grant.disabled=false;
+     }
     }
    }
    await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),
@@ -47428,6 +47439,9 @@ function hzNeuigkeiten(home,hello){
   b.append(t,d);
   b.onclick=async()=>{
    if(!valid()||b.disabled)return;
+   // Nach einer Gerätepause kann der Tipp vor dem Ablauf-Timer eintreffen.
+   abgelaufen();
+   if(!list.contains(b))return;
    b.disabled=true;
    try{await svMeldungZeigen([m.id])}finally{b.disabled=false}
   };
@@ -57199,8 +57213,11 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
 
 function jkDirekt696(onReady,anfrageId=null){
  const owner=SVU?.id;
- if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b'))return;
  const prev=document.querySelector('dialog.jk-direkt696[open]');
+ if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b')){
+  prev?.close();
+  return;
+ }
  if(prev&&prev.jkOwner===owner)return prev.jkMore?.(onReady,anfrageId);
  if(prev)prev.close();
  const dlg=document.createElement('dialog');
@@ -83089,13 +83106,15 @@ const P696Spiel = (() => {
     dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
     dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
-    const buch=dlg.querySelector('[data-sammelbuch]');
+    const buch=dlg.querySelector('[data-sammelbuch]'),buchKonto=P696Tracker.owner();
+    const buchAktuell=()=>buchKonto&&buchKonto===P696Tracker.owner()&&buch.isConnected&&dlg.open&&states.get(d)===s;
     if(buch)buch.onclick=async()=>{
+      if(!buchAktuell())return;
       if(s.jahrLaden){
         buch.disabled=true;
         try{await s.jahrLaden}catch{}finally{buch.disabled=false}
       }
-      if(buch.isConnected&&dlg.open&&states.get(d)===s)sammelBuch(dlg,s);
+      if(buchAktuell())sammelBuch(dlg,s);
     };
     jahrBinden(dlg,d,s);
     frischHalten(dlg,d,refresh,msg,zeichnen);

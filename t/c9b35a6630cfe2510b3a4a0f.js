@@ -524,6 +524,9 @@ function hzNeuigkeiten(home,hello){
   b.append(t,d);
   b.onclick=async()=>{
    if(!valid()||b.disabled)return;
+   // Nach einer Gerätepause kann der Tipp vor dem Ablauf-Timer eintreffen.
+   abgelaufen();
+   if(!list.contains(b))return;
    b.disabled=true;
    try{await svMeldungZeigen([m.id])}finally{b.disabled=false}
   };

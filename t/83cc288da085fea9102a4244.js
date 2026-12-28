@@ -557,6 +557,9 @@
    const valid=()=>token===generation&&active()&&samples.isConnected&&visible();
    if(!valid())return;
    retry.disabled=true;samples.setAttribute("aria-busy","true");
+   // Ein passiver Abruf darf die Freigabe eines anderen Sensors nicht blockieren.
+   let fragtAn=!!requestMetric;
+   const freigaben=[];
    async function fetchOne(metric,i){
     const cell=samples.children[i],stamp=cell.lastElementChild;
     if(i<2){cell.hidden=false;stamp.textContent='Wird geladen …'}
@@ -617,10 +620,17 @@
       const grant=document.createElement('button');
       grant.type='button';grant.textContent='Freigeben';
       grant.setAttribute('aria-label',(i?'SpO₂':'Puls')+' in Health Connect freigeben');
-      grant.onclick=()=>{if(valid()&&!retry.disabled)getSamples(metric)};
+      grant.disabled=fragtAn;
+      freigaben.push(grant);
+      grant.onclick=()=>{if(valid()&&!fragtAn)getSamples(metric)};
       stamp.replaceChildren(grant);
       if(requestMetric===metric)stamp.append('In Health Connect prüfen');
      }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+    }finally{
+     if(metric===requestMetric&&valid()){
+      fragtAn=false;
+      for(const grant of freigaben)grant.disabled=false;
+     }
     }
    }
    await Promise.all([fetchOne('pulse',0),fetchOne('oxygen',1),

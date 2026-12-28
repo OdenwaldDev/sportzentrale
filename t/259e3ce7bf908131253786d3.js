@@ -1354,13 +1354,15 @@
     dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
     dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
-    const buch=dlg.querySelector('[data-sammelbuch]');
+    const buch=dlg.querySelector('[data-sammelbuch]'),buchKonto=P696Tracker.owner();
+    const buchAktuell=()=>buchKonto&&buchKonto===P696Tracker.owner()&&buch.isConnected&&dlg.open&&states.get(d)===s;
     if(buch)buch.onclick=async()=>{
+      if(!buchAktuell())return;
       if(s.jahrLaden){
         buch.disabled=true;
         try{await s.jahrLaden}catch{}finally{buch.disabled=false}
       }
-      if(buch.isConnected&&dlg.open&&states.get(d)===s)sammelBuch(dlg,s);
+      if(buchAktuell())sammelBuch(dlg,s);
     };
     jahrBinden(dlg,d,s);
     frischHalten(dlg,d,refresh,msg,zeichnen);

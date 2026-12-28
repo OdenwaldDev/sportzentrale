@@ -199,8 +199,11 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
 
 function jkDirekt696(onReady,anfrageId=null){
  const owner=SVU?.id;
- if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b'))return;
  const prev=document.querySelector('dialog.jk-direkt696[open]');
+ if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b')){
+  prev?.close();
+  return;
+ }
  if(prev&&prev.jkOwner===owner)return prev.jkMore?.(onReady,anfrageId);
  if(prev)prev.close();
  const dlg=document.createElement('dialog');
