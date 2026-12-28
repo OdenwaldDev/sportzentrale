@@ -199,9 +199,25 @@ const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
 function fiJugend(){
  return (typeof SVU!=='undefined'&&!!SVU?.jugend_spieler)||(typeof jkIstKind==='function'&&jkIstKind());
 }
+const fiDialogKonten=new WeakMap();
+function fiDialog(html){
+  const modal=svModal(html),blatt=modal.querySelector('.fi-blatt');
+  if(blatt)fiDialogKonten.set(blatt,SVU?.id);
+  return modal;
+}
 async function fiLaden(neu){
   const sb=fiSb(),owner=typeof SVU!=='undefined'&&SVU?.id;
-  if(fiJugend()){
+  const blatt=document.querySelector('#modal > .fi-blatt');
+  if(blatt&&fiDialogKonten.has(blatt)&&(!owner||fiDialogKonten.get(blatt)!==owner||fiJugend())){
+    blatt.remove();
+    if(document.querySelector('#overlay.open'))closeOverlay();
+  }
+  if(!owner||FI.owner!==owner||fiJugend()){
+    clearTimeout(fiWahlTimer);
+    for(const id of ['fiHome','fiLeit'])document.getElementById(id)?.remove();
+    FI.fristVon=null;FI.frist=null;
+  }
+  if(!owner||fiJugend()){
     Object.assign(FI,{owner:null,d:null,p:null,l:null,am:0,job:null});
     return null;
   }
@@ -337,21 +353,27 @@ function fiTerminstandLeitung(x){
 }
 const fiWahlGesehen=new Set();
 let fiWahlTimer;
+function fiEingewiesen(t){return !!t?.einweisung_am||t?.status==='aktiv';}
+function fiTeilnahmeStand(t){
+  return t?.status==='verein'&&fiEingewiesen(t)
+    ? ['Einweisung erledigt','Die Bestätigung vom Fit-Inn steht noch aus.']
+    : FI_STAND[t?.status];
+}
 function fiEigeneTermine(t,w){
-  if(!w||(!t?.einweisung_am&&t?.status!=='aktiv'))return w;
+  if(!w||!fiEingewiesen(t))return w;
   const {einweisung,...rest}=w;return rest;
 }
 function fiUmfrage(d,kopf){
   if(document.querySelector('.i1-blatt.auf')&&typeof i1Zu==='function')i1Zu();
   const st=d.teilnahme?.status, mit=(d.mitbringen||[]).length?d.mitbringen.join(' und '):'Handtuch und Trinkflasche';
-  const titel=kopf||(st==='aktiv'?'Dein Athletikkurs':st==='spieler'?'Wähle deine Termine':'Dein Verein hat zugestimmt.');
-  const vorab=st==='aktiv'?'Bist du beim Athletiktraining dabei?':st==='spieler'?'Der Verein zeichnet deine Anmeldung noch gegen. Deine Termine wählst du schon jetzt.':fiVersand(d);
-  const M=svModal('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
+  const titel=kopf||(fiEingewiesen(d.teilnahme)?'Dein Athletikkurs':st==='spieler'?'Wähle deine Termine':'Dein Verein hat zugestimmt.');
+  const vorab=fiEingewiesen(d.teilnahme)?'Bist du beim Athletiktraining dabei?':st==='spieler'?'Der Verein zeichnet deine Anmeldung noch gegen. Deine Termine wählst du schon jetzt.':fiVersand(d);
+  const M=fiDialog('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
-  const aktuell=()=>dialog.isConnected&&(!owner||owner===SVU?.id);
+  const aktuell=()=>dialog.isConnected&&!!owner&&owner===SVU?.id&&!fiJugend();
   let daten=fiEigeneTermine(d.teilnahme,d.terminwahl)||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
     if(!aktuell())return;
@@ -458,9 +480,9 @@ function fiUmfrageAnstossen(d){
   clearTimeout(fiWahlTimer);
   const t=d.teilnahme,w=fiEigeneTermine(t,d.terminwahl);
   if(!t||!fiOffeneAntworten(w))return;
-  const key=[t.id,d.versand_ok,w?.einweisung?.beginn,w?.athletik?.beginn].join(':'), ende=Date.now()+120000;
+  const owner=SVU?.id,key=[owner,t.id,d.versand_ok,w?.einweisung?.beginn,w?.athletik?.beginn].join(':'), ende=Date.now()+120000;
   function zeigen(){
-    if(fiWahlGesehen.has(key)||FI.d!==d||document.visibilityState!=='visible'||!document.querySelector('#panel-home.active'))return;
+    if(!owner||owner!==SVU?.id||owner!==FI.owner||fiJugend()||fiWahlGesehen.has(key)||FI.d!==d||document.visibilityState!=='visible'||!document.querySelector('#panel-home.active'))return;
     if(!document.querySelector('#gate.done')||document.querySelector('#overlay.open, #gw, #w94, .i1-blatt.auf')){
       if(Date.now()<ende)fiWahlTimer=setTimeout(zeigen,900);
       return;
@@ -477,8 +499,8 @@ function fiKarteSpieler(home, d){
     || (['abgelehnt', 'zurueck'].includes(t.status) && Date.now() - new Date(t.spieler_am || 0) < 7 * 864e5));
   if(!zeigen){ if(k) k.remove(); return; }
   if(!k){ k = document.createElement('section'); k.id = 'fiHome'; k.className = 'card fi-karte'; k.setAttribute('aria-label', 'Fit-Inn'); home.appendChild(k); }
-  const st = t && FI_STAND[t.status];
-  const grp = t && !d.wahl_im_verein && t.gruppe && fiTerminAn(d) && ['spieler', 'verein'].includes(t.status);
+  const st = t && fiTeilnahmeStand(t);
+  const grp = t && !fiEingewiesen(t) && !d.wahl_im_verein && t.gruppe && fiTerminAn(d) && ['spieler', 'verein'].includes(t.status);
   const html = !t || ['zurueck'].includes(t.status)
     ? `<div class="fi-kopf"><span class="fi-tag">Gesundheitspartner</span><h3>Kostenlos im Fit-Inn trainieren</h3></div>
        <p>Geräte, Kurse und Getränke im Fit-Inn, den Beitrag zahlt der Verein. Hol dir deine Mitgliedschaft, einmal unterschreiben, fertig.</p>
@@ -486,25 +508,26 @@ function fiKarteSpieler(home, d){
        <div class="btnrow"><button type="button" class="btn" data-fi-an>Jetzt anmelden</button></div>`
     : `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h3></div>
        ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
-       ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status)}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
+       ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status,fiEingewiesen(t))}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !fiEingewiesen(t) && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !fiEingewiesen(t) && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(eigene);
   const einweisung=eigene?.einweisung?.fehlt;
   const beginn=eigene?.[einweisung?'einweisung':'athletik']?.beginn;
   const letzter=(einweisung?'die Einweisung':'den Athletikkurs')+(beginn?' am '+new Date(beginn).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',weekday:'long'}):'');
   const aufforderung=fehlt===2?'Sag uns kurz, ob du zur Einweisung und zum Athletikkurs kommst.':fehlt===1?'Für '+letzter+' fehlt noch deine Antwort.':'';
-  const anzeige0=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
+  const kurs=fiEingewiesen(t)&&eigene?.athletik?.offen?eigene.athletik:null;
+  const anzeige0=wahl?'<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>'+(kurs?'Dein Athletikkurs':fehlt?'Deine Termine fehlen noch':t.status==='spieler'?'Deine Termine stehen':'Dein Verein hat zugestimmt.')+'</h3></div><p>'+fiE(kurs?fiZeitAnzeige(kurs)+' · '+fiAntwortText(kurs,'athletik'):aufforderung || fiVersand(d))+'</p><div class="btnrow"><button class="btn" type="button" data-fi-termine>'+(fehlt?'Jetzt antworten':'Meine Termine')+'</button>'+(t.status==='aktiv'&&fiPlanDa()?'<button class="btn ghost" type="button" data-fi-plan>Trainingsplan</button>':'')+'<button class="btn ghost" type="button" data-fi-st>Mitgliedschaft</button></div>':html;
   /* 502: Ohne Einweisung läuft der Zugang nach drei Erinnerungen aus. Die Frist kommt vom Server (fitinn_einweisung_frist). */
-  const frist=t&&t.status==='verein'&&FI.frist?new Date(FI.frist+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+  const frist=t&&t.status==='verein'&&!fiEingewiesen(t)&&FI.frist?new Date(FI.frist+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
   const anzeige=frist?anzeige0.replace('</div>','</div><p class="fi-achtung" role="alert"><b>Achtung:</b> Ohne Einweisung bis zum '+fiE(frist)+' wird deine Fit-Inn Mitgliedschaft widerrufen. Mach jetzt deinen Termin aus.</p>'):anzeige0;
   if(k.dataset.h !== anzeige){ k.dataset.h = anzeige; k.innerHTML = anzeige;
-    const w=k.querySelector('[data-fi-termine]');if(w)w.onclick=async()=>{const aktuell=await fiLaden(true);if(aktuell?.terminwahl)fiUmfrage(aktuell);else fiStatus();};
+    const w=k.querySelector('[data-fi-termine]');if(w)w.onclick=async()=>{const owner=SVU?.id,aktuell=await fiLaden(true);if(!owner||owner!==SVU?.id||owner!==FI.owner||fiJugend()||!w.isConnected)return;if(aktuell?.terminwahl)fiUmfrage(aktuell);else fiStatus();};
     const a = k.querySelector('[data-fi-an]'); if(a) a.onclick = () => fiAnmelden();
     const s = k.querySelector('[data-fi-st]'); if(s) s.onclick = () => fiStatus();
     const pb = k.querySelector('[data-fi-plan]'); if(pb) pb.onclick = () => fiPlanBlatt(); }
   if(wahl)fiUmfrageAnstossen(d);
 }
-function fiSchritte(st){
-  const n = { spieler: 1, verein: 2, aktiv: 4 }[st]; if(!n) return '';
+function fiSchritte(st,eingewiesen=false){
+  const n = { spieler: 1, verein: eingewiesen?3:2, aktiv: 4 }[st]; if(!n) return '';
   return `<ol class="fi-weg" aria-label="Stand">${['Du', 'Verein', 'Einweisung', 'Los'].map((x, i) => `<li class="${i < n ? 'ok' : ''}">${x}</li>`).join('')}</ol>`;
 }
 function fiKarteLeit(home, d){
@@ -532,8 +555,12 @@ async function fiKarten(neu){
     if(owner!==SVU?.id||d!==FI.d)return;
     FI.l=list;
   }
-  if(d.teilnahme&&d.teilnahme.status==='verein'){
-    if(FI.fristVon!==d){ FI.fristVon=d; try{const {data}=await fiSb().rpc('fitinn_einweisung_frist');FI.frist=data||null;}catch{FI.frist=null;} }
+  if(d.teilnahme&&d.teilnahme.status==='verein'&&!fiEingewiesen(d.teilnahme)){
+    if(FI.fristVon!==d){ let frist=null;
+      try{const {data}=await fiSb().rpc('fitinn_einweisung_frist');frist=data||null;}catch{}
+      if(owner!==SVU?.id||d!==FI.d||fiJugend())return;
+      FI.fristVon=d;FI.frist=frist;
+     }
   }else FI.frist=null;
   if(owner!==SVU?.id||d!==FI.d)return;
   fiKarteSpieler(home, d); fiKarteLeit(home, d);
@@ -620,11 +647,11 @@ async function fiAnmelden(neuerAntrag=false,kurs=false){
     if(kurs&&d.terminwahl?.athletik)return fiUmfrage(d,'Deine Termine');
     return fiStatus();
   }
-  const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
+  const v = d.vorschlag || {}, pk = Array.isArray(d.pakete) ? d.pakete : [], tm = !fiEingewiesen(d.teilnahme) && !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
   const zus = fiZusPunkte(d, []), zuOk = new Set();
   const schritte = ['leist'].concat(fiPushPflicht() ? ['push'] : [], pk.length ? ['pakete'] : [], tm ? ['termin'] : [], zus.length ? ['zusagen'] : [], ['unterschrift']);
   const NAMEN = { push: 'Mitteilungen', leist: 'Das bekommst du', pakete: 'Zusatzpakete', termin: 'Erster Termin', zusagen: 'Zusagen', unterschrift: 'Unterschreiben' };
-  const M = svModal(`<div class="fi-blatt fi-onb"><header class="fi-studio"><p class="fi-auge">Fit-Inn</p><h2>Deine Anmeldung</h2></header>
+  const M = fiDialog(`<div class="fi-blatt fi-onb"><header class="fi-studio"><p class="fi-auge">Fit-Inn</p><h2>Deine Anmeldung</h2></header>
     <div class="fi-stand"><small role="status"></small><progress max="${schritte.length}" value="1" aria-label="Anmeldefortschritt"></progress></div>
     <ol class="fi-pfad" aria-label="Schritte">${schritte.map((x, i) => `<li data-fi-pf="${i}">${fiE(NAMEN[x])}</li>`).join('')}</ol>
     <section class="fi-schritt" data-fi-s="leist"><h3>Das bekommst du</h3>${fiLeistHtml(d)}
@@ -701,7 +728,7 @@ async function fiAnmelden(neuerAntrag=false,kurs=false){
       if(error) throw error;
       const neu = await fiLaden(true); const g = gruppe();
       if(neu?.terminwahl && Object.values(neu.terminwahl).some(e => e.offen)){ fiUmfrage(neu, 'Danke, du bist angemeldet'); fiKarten(true); return; }
-      svModal(`<div class="fi-blatt fi-danke"><h2>Danke, du bist angemeldet</h2><p>Jetzt zeichnet die Fußballabteilung gegen. ${d.wahl_im_verein ? 'Danach wählst du in der App, ob du zur Gruppeneinweisung und zum Athletiktraining kommst.' : g && tm ? 'Du bist für den Gruppentermin eingetragen: ' + fiE(tm.kurz || '') + '.' : 'Danach findest du hier Telefon, Mail und eine fertige Nachricht, um deinen Termin zur Einweisung auszumachen.'}</p>${fiSchritte('spieler')}
+      fiDialog(`<div class="fi-blatt fi-danke"><h2>Danke, du bist angemeldet</h2><p>Jetzt zeichnet die Fußballabteilung gegen. ${d.wahl_im_verein ? 'Danach wählst du in der App, ob du zur Gruppeneinweisung und zum Athletiktraining kommst.' : g && tm ? 'Du bist für den Gruppentermin eingetragen: ' + fiE(tm.kurz || '') + '.' : 'Danach findest du hier Telefon, Mail und eine fertige Nachricht, um deinen Termin zur Einweisung auszumachen.'}</p>${fiSchritte('spieler')}
         ${(d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}.</span></p>` : ''}</div>`);
       fiKarten(true);
     }catch(e){ msg((e && e.message) || 'Das hat nicht geklappt. Bitte versuch es noch einmal.'); b.textContent = 'Unterschreiben und anmelden'; pruefen(); }
@@ -740,7 +767,7 @@ async function fiPaket(key, an){
   const d = await fiLaden(true), t = d && d.teilnahme; if(!t) return;
   const p = (d.pakete || []).find(x => x.key === key) || { titel: key };
   if(an && !t.bank){
-    const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} dazubuchen</h2><p>${fiE(p.preis || '')}. ${fiE(p.text || '')}</p>${fiBankHtml('fiP')}
+    const M = fiDialog(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} dazubuchen</h2><p>${fiE(p.preis || '')}. ${fiE(p.text || '')}</p>${fiBankHtml('fiP')}
       <p class="fi-msg" id="fiPMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiPZur">Zurück</button><button type="button" class="btn" id="fiPGo">Verbindlich dazubuchen</button></div></div>`);
     M.querySelector('#fiPZur').onclick = () => fiStatus();
     M.querySelector('#fiPGo').onclick = async () => { const bk = fiBankWert(M, 'fiP'), f = fiBankFehler(bk); if(f) return M.querySelector('#fiPMsg').textContent = f;
@@ -759,7 +786,7 @@ function fiZusStandHtml(d, t){
 /* Zusatzpaket abbestellen, an dem eine Zusage hängt (Sauna): erst zusagen, den Bereich nicht mehr zu nutzen, dann abbestellen. */
 async function fiAbMitZusage(key){
   const d = await fiLaden(true), p = ((d && d.pakete) || []).find(x => x.key === key) || { titel: key }, pu = fiZusPunkte(d, []).filter(z => z.nur_ohne === key);
-  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} abbestellen</h2><p>Das Fit-Inn bekommt Bescheid. Ab dann gilt für dich:</p>${fiZusHtml(pu)}
+  const M = fiDialog(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Zusatzpaket</p><h2>${fiE(p.titel)} abbestellen</h2><p>Das Fit-Inn bekommt Bescheid. Ab dann gilt für dich:</p>${fiZusHtml(pu)}
     <p class="fi-msg" id="fiXMsg" role="alert"></p><div class="btnrow"><button type="button" class="btn ghost" id="fiXZur">Zurück</button><button type="button" class="btn" id="fiXGo">${fiE(p.titel)} abbestellen</button></div></div>`);
   M.querySelector('#fiXZur').onclick = () => fiStatus();
   M.querySelector('#fiXGo').onclick = async () => { const m = M.querySelector('#fiXMsg'), b = M.querySelector('#fiXGo');
@@ -770,18 +797,20 @@ async function fiAbMitZusage(key){
     catch(e){ b.disabled = false; m.textContent = (e && e.message) || 'Hat nicht geklappt'; } };
 }
 async function fiStatus(){
-  const d = await fiLaden(true); const t = d && d.teilnahme; if(!t) return fiAnmelden();
+  const owner=SVU?.id,d=await fiLaden(true);
+  if(!owner||owner!==SVU?.id||fiJugend()||d!==FI.d)return;
+  const t = d && d.teilnahme; if(!t) return fiAnmelden();
   if(t.status==='abgelehnt')return fiAbsageLesen(d);
-  const st = FI_STAND[t.status] || ['', ''], laeuft = ['spieler', 'verein', 'aktiv'].includes(t.status), tm = !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
+  const st = fiTeilnahmeStand(t) || ['', ''], laeuft = ['spieler', 'verein', 'aktiv'].includes(t.status), tm = !fiEingewiesen(t) && !d.wahl_im_verein && fiTerminAn(d) ? d.termin : null;
   const wahl=fiEigeneTermine(t,d.terminwahl), einweisung=wahl?.einweisung;
   const gruppenwahl=einweisung&&einweisung.status!=='abgesagt'&&einweisung.offen;
   const grp = t.gruppe && tm && ['spieler', 'verein'].includes(t.status);
-  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn</p><h2>${fiE(gruppenwahl && t.status==='verein' ? 'Mitgliedschaft bestätigt' : grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h2>${st[1] && !gruppenwahl && !(grp && t.status === 'verein') ? `<p>${fiE(st[1])}</p>` : ''}${fiSchritte(t.status)}
+  const M = fiDialog(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn</p><h2>${fiE(gruppenwahl && t.status==='verein' ? 'Mitgliedschaft bestätigt' : grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h2>${st[1] && !gruppenwahl && !(grp && t.status === 'verein') ? `<p>${fiE(st[1])}</p>` : ''}${fiSchritte(t.status,fiEingewiesen(t))}
     ${grp ? `<div class="fi-termin"><b>${fiE(tm.titel || 'Gruppentermin')}</b><span>${fiE(tm.kurz || '')}</span>${tm.text ? `<small>${fiE(tm.text)}</small>` : ''}<small>${tm.status === 'fix' ? 'Der Termin steht.' : 'Findet statt, wenn genug Spieler zusammenkommen. Du bekommst Bescheid.'}</small>
       <button type="button" class="btn ghost" id="fiGrNein">Doch nicht, ich mache selbst einen Termin aus</button></div>`
       : tm && ['spieler', 'verein'].includes(t.status) ? `<div class="fi-termin leise"><span>Gruppentermin: ${fiE(tm.kurz || '')}</span><button type="button" class="btn ghost" id="fiGrJa">Ich komme doch zum Gruppentermin</button></div>` : ''}
     ${wahl ? '<p>'+fiE(fiVersand(d))+'</p><button class="btn" type="button" data-fi-termine>'+(einweisung?'Einweisung und Athletiktraining':'Athletiktraining')+'</button>' : ''}
-    ${t.status === 'verein' && !grp && (!gruppenwahl||einweisung.dabei===false) ? fiKontaktHtml(d, t) : ''}
+    ${t.status === 'verein' && !fiEingewiesen(t) && !grp && (!gruppenwahl||einweisung.dabei===false) ? fiKontaktHtml(d, t) : ''}
     ${t.status === 'aktiv' ? `<p class="fi-hl">Einweisung am ${fiTag(t.einweisung_am || t.fitinn_am)}. Viel Spaß beim Training!</p>` : ''}
     ${laeuft && fiPlanDa() ? '<div class="btnrow"><button type="button" class="btn ghost" data-fi-plan>Trainingsplan ansehen</button></div>' : ''}
     ${laeuft && (d.mitbringen || []).length ? `<p class="fi-mit"><b>Bring selbst mit</b><span>${fiE(d.mitbringen.join(' und '))}. Das gibt es im Fit-Inn nicht.</span></p>` : ''}
@@ -842,7 +871,7 @@ async function fiPlanBlatt(){
   if(SVU?.id!==owner||FI.owner!==owner)return;
   if(!fiPlanDa()) return svModal('<h2>Trainingsplan</h2><p class="note">Gerade ist kein Trainingsplan hinterlegt.</p>');
   const p = FI.p, pl = p.plan;
-  const M = svModal(`<div class="fi-blatt fi-planb"><p class="fi-auge">Fit-Inn · Trainingsplan</p><h2>${fiE(pl.titel)}</h2>
+  const M = fiDialog(`<div class="fi-blatt fi-planb"><p class="fi-auge">Fit-Inn · Trainingsplan</p><h2>${fiE(pl.titel)}</h2>
     <p class="note">${pl.von ? 'Von ' + fiE(pl.von) : ''}${pl.am ? (pl.von ? ', ' : '') + 'Einheit vom ' + fiTag(pl.am) : ''}${pl.hinweis ? '. ' + fiE(pl.hinweis) : ''}</p>
     <div class="fi-zahl" id="fiPlanZ"><div><b>${p.woche}</b><span>diese Woche</span></div><div><b>${p.serie}</b><span>${p.serie === 1 ? 'Woche in Folge' : 'Wochen in Folge'}</span></div><div><b>${p.gesamt}</b><span>insgesamt</span></div></div>
     ${typeof fwStart==='function'?'<div class="btnrow"><button type="button" class="btn" id="fwEin">Training starten</button></div>':''}
@@ -946,7 +975,7 @@ async function fiListe(){
       (abgesagt?'<p>Für diesen Termin gibt es keine gültigen Plätze.</p>':proSlot+namen||'<p>Bisher hat niemand geantwortet.</p>')+
       frage+(new Date(e.beginn)>new Date()&&e.status!=='abgesagt'?'<div class="btnrow">'+(e.status==='fix'||e.interesse?'':'<button class="btn ghost" type="button" data-fi-einheit="'+art+':fix">Termin bestätigen</button>')+'<button class="btn ghost" type="button" data-fi-einheit="'+art+':abgesagt">Termin absagen</button></div>':'')+'</details>';
   }).join(''):'';
-  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Gesundheitspartner</p><h2>Anmeldungen der Spieler</h2>
+  const M = fiDialog(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Gesundheitspartner</p><h2>Anmeldungen der Spieler</h2>
     <div class="fi-zahlen"><div><b>${n('spieler')}</b><span>warten auf euch</span></div><div><b>${n('verein')}</b><span>warten auf Einweisung</span></div><div><b>${n('aktiv')}</b><span>trainieren</span></div></div>
     ${r.mail_fitinn ? '' : `<p class="fi-warn">Die Mail-Adresse des Fit-Inn fehlt noch. Gegenzeichnen geht trotzdem, die Mails an das Fit-Inn gehen raus, sobald die Adresse eingetragen ist.</p>`}
     ${r.termin?fiTerminLeit(r.termin,L):''}
@@ -990,7 +1019,9 @@ async function fiGegen(id,meld){
   return ok;
 }
 async function fiGegenLaden(id,meld){
-  const M0=svModal('<h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p>');
+  const owner=SVU?.id;
+  if(!owner||fiJugend())return false;
+  const M0=fiDialog('<div class="fi-blatt"><h2>Fit-Inn</h2><p data-fi-laden role="status">Teilnahme wird geöffnet …</p></div>');
   const status=M0.querySelector('[data-fi-laden]'), abbruch=new AbortController(), uhr=setTimeout(()=>abbruch.abort(),10000);
   let x;
   try{
@@ -1000,16 +1031,16 @@ async function fiGegenLaden(id,meld){
     if(!data?.id)throw new Error('unbekannt');
     x=data;
   }catch(e){
-    if(!status.isConnected)return false;
+    if(owner!==SVU?.id||fiJugend()||!status.isConnected)return false;
     const text=e?.code==='42501'?'Du hast keine Berechtigung für diese Teilnahme.':
       e?.message==='Diese Anmeldung gibt es nicht.'?'Diese Teilnahme ist nicht mehr verfügbar.':
       !navigator.onLine?'Du bist offline. Stelle eine Verbindung her und versuche es erneut.':'Die Teilnahme konnte nicht geladen werden. Prüfe deine Verbindung.';
     const box=svModal('<h2>Fit-Inn</h2><p role="alert">'+fiE(text)+'</p><button class="btn" type="button" data-fi-neu>Erneut versuchen</button>');
     box.querySelector('[data-fi-neu]').onclick=()=>fiGegen(id,meld);return false;
   }finally{clearTimeout(uhr);}
-  if(!status.isConnected||M0.closest('#overlay')&&!M0.closest('#overlay').classList.contains('open'))return false;
+  if(owner!==SVU?.id||fiJugend()||!status.isConnected||M0.closest('#overlay')&&!M0.closest('#overlay').classList.contains('open'))return false;
   const a = x.angaben || {}, offen = x.status === 'spieler', laeuft = ['verein', 'aktiv'].includes(x.status);
-  const M = svModal(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
+  const M = fiDialog(`<div class="fi-blatt"><p class="fi-auge">Fit-Inn · Teilnahmevereinbarung</p><h2>${fiE(x.name)}</h2>
     ${offen ? '<div class="btnrow"><button type="button" class="btn ghost" id="fiAb">Antrag ablehnen</button></div>' : x.status==='abgelehnt' ? '<button type="button" class="btn ghost" id="fiAb">Nachricht und Versand ansehen</button>' : ''}
     ${fiTerminstandLeitung(x)}
     <dl class="fi-dl"><div><dt>Mannschaft</dt><dd>${fiE(a.mannschaft || '')}</dd></div><div><dt>Geboren</dt><dd>${fiTag(a.geburtsdatum)}</dd></div>
@@ -1030,18 +1061,22 @@ async function fiGegenLaden(id,meld){
       </div>` : ''}
     ${laeuft ? `<details class="fi-nein"><summary>Zum Monatsende abmelden</summary><label>Grund (bleibt intern)<input id="fiGrund2" maxlength="300"></label><div class="btnrow"><button type="button" class="btn ghost" id="fiEnde">Abmelden</button></div><p class="note small">${x.status === 'aktiv' ? 'Das Fit-Inn bekommt eine Mail.' : ''}</p></details>` : ''}
     <div class="btnrow"><button type="button" class="btn ghost" id="fiZurL">Zur Übersicht</button></div></div>`);
+  const view=M.querySelector('.fi-blatt');
+  const current=()=>view.isConnected&&owner===SVU?.id&&!fiJugend();
   fiText(M.querySelector('#fiText2'), x.text);
   M.querySelector('#fiZurL').onclick = () => fiListe();
   if(offen && !x.zugangsproblem){
     let F; const pr = () => { M.querySelector('#fiGo').disabled = !F || F.leer; };
     F = fiFeld(M.querySelector('#fiC2'), pr); M.querySelector('#fiWeg2').onclick = () => F.weg();
-    M.querySelector('#fiGo').onclick = async () => { const b = M.querySelector('#fiGo'); b.disabled = true; b.textContent = 'Wird gespeichert …';
+    M.querySelector('#fiGo').onclick = async () => { if(!current())return; const b = M.querySelector('#fiGo'); b.disabled = true; b.textContent = 'Wird gespeichert …';
       try{ const { data, error } = await fiSb().rpc('fitinn_gegenzeichnen', { p_id: id, p: { unterschrift: F.png(), ort: (M.querySelector('#fiOrt2').value || '').trim() } }); if(error) throw error;
+        if(!current())return;
         if(data?.schon){ await fiGegen(id); return; }
-        FI.am = 0; svModal(`<div class="fi-blatt fi-danke"><h2>Gegengezeichnet</h2><p>${data && data.mail_fitinn === false ? 'Die Anmeldung geht an das Fit-Inn, sobald dessen Mail-Adresse eingetragen ist.' : 'Der Verein hat die Anmeldung bestätigt. Ob die Anmeldedaten verschickt wurden, sieht der Spieler in der App.'} ${fiE(x.name)} bekommt Bescheid.</p>
+        FI.am = 0; fiDialog(`<div class="fi-blatt fi-danke"><h2>Gegengezeichnet</h2><p>${data && data.mail_fitinn === false ? 'Die Anmeldung geht an das Fit-Inn, sobald dessen Mail-Adresse eingetragen ist.' : 'Der Verein hat die Anmeldung bestätigt. Ob die Anmeldedaten verschickt wurden, sieht der Spieler in der App.'} ${fiE(x.name)} bekommt Bescheid.</p>
           <div class="btnrow"><button type="button" class="btn ghost" id="fiWeiter">Zur Übersicht</button></div></div>`);
         document.getElementById('fiWeiter').onclick = () => fiListe(); fiKarten(true);
       }catch(e){
+        if(!current())return;
         if(e?.code === 'P0251'){ await fiGegen(id); return; }
         M.querySelector('#fiMsg2').textContent = e?.message || 'Das hat nicht geklappt.'; b.textContent = 'Gegenzeichnen'; pr();
       } };

@@ -1013,9 +1013,25 @@ const fiSb = () => (typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
 function fiJugend(){
  return (typeof SVU!=='undefined'&&!!SVU?.jugend_spieler)||(typeof jkIstKind==='function'&&jkIstKind());
 }
+const fiDialogKonten=new WeakMap();
+function fiDialog(html){
+  const modal=svModal(html),blatt=modal.querySelector('.fi-blatt');
+  if(blatt)fiDialogKonten.set(blatt,SVU?.id);
+  return modal;
+}
 async function fiLaden(neu){
   const sb=fiSb(),owner=typeof SVU!=='undefined'&&SVU?.id;
-  if(fiJugend()){
+  const blatt=document.querySelector('#modal > .fi-blatt');
+  if(blatt&&fiDialogKonten.has(blatt)&&(!owner||fiDialogKonten.get(blatt)!==owner||fiJugend())){
+    blatt.remove();
+    if(document.querySelector('#overlay.open'))closeOverlay();
+  }
+  if(!owner||FI.owner!==owner||fiJugend()){
+    clearTimeout(fiWahlTimer);
+    for(const id of ['fiHome','fiLeit'])document.getElementById(id)?.remove();
+    FI.fristVon=null;FI.frist=null;
+  }
+  if(!owner||fiJugend()){
     Object.assign(FI,{owner:null,d:null,p:null,l:null,am:0,job:null});
     return null;
   }
@@ -1151,21 +1167,27 @@ function fiTerminstandLeitung(x){
 }
 const fiWahlGesehen=new Set();
 let fiWahlTimer;
+function fiEingewiesen(t){return !!t?.einweisung_am||t?.status==='aktiv';}
+function fiTeilnahmeStand(t){
+  return t?.status==='verein'&&fiEingewiesen(t)
+    ? ['Einweisung erledigt','Die Bestätigung vom Fit-Inn steht noch aus.']
+    : FI_STAND[t?.status];
+}
 function fiEigeneTermine(t,w){
-  if(!w||(!t?.einweisung_am&&t?.status!=='aktiv'))return w;
+  if(!w||!fiEingewiesen(t))return w;
   const {einweisung,...rest}=w;return rest;
 }
 function fiUmfrage(d,kopf){
   if(document.querySelector('.i1-blatt.auf')&&typeof i1Zu==='function')i1Zu();
   const st=d.teilnahme?.status, mit=(d.mitbringen||[]).length?d.mitbringen.join(' und '):'Handtuch und Trinkflasche';
-  const titel=kopf||(st==='aktiv'?'Dein Athletikkurs':st==='spieler'?'Wähle deine Termine':'Dein Verein hat zugestimmt.');
-  const vorab=st==='aktiv'?'Bist du beim Athletiktraining dabei?':st==='spieler'?'Der Verein zeichnet deine Anmeldung noch gegen. Deine Termine wählst du schon jetzt.':fiVersand(d);
-  const M=svModal('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
+  const titel=kopf||(fiEingewiesen(d.teilnahme)?'Dein Athletikkurs':st==='spieler'?'Wähle deine Termine':'Dein Verein hat zugestimmt.');
+  const vorab=fiEingewiesen(d.teilnahme)?'Bist du beim Athletiktraining dabei?':st==='spieler'?'Der Verein zeichnet deine Anmeldung noch gegen. Deine Termine wählst du schon jetzt.':fiVersand(d);
+  const M=fiDialog('<div class="fi-blatt" data-fi-wahl><p class="fi-auge">Fit-Inn</p><h2>'+fiE(titel)+'</h2><p>'+fiE(vorab)+'</p><div data-fi-pushbox></div><div data-fi-antworten></div>'+
     '<p class="fi-mit"><b>Mitbringen</b><span>'+fiE(mit)+'. Getränke im Fit-Inn sind für dich kostenlos.</span></p>'+
     '<p data-fi-fehlt></p><p role="status" aria-live="polite" data-fi-feedback></p><button class="btn ghost" type="button" data-fi-schluss>Schließen</button></div>');
   const box=M.querySelector('[data-fi-antworten]'), feedback=M.querySelector('[data-fi-feedback]'), pbox=M.querySelector('[data-fi-pushbox]');
   const dialog=box.closest('[data-fi-wahl]'),owner=typeof SVU!=='undefined'&&SVU?.id;
-  const aktuell=()=>dialog.isConnected&&(!owner||owner===SVU?.id);
+  const aktuell=()=>dialog.isConnected&&!!owner&&owner===SVU?.id&&!fiJugend();
   let daten=fiEigeneTermine(d.teilnahme,d.terminwahl)||{}, pushAn=!fiPushPflicht();
   function zeichnen(fokus){
     if(!aktuell())return;
