@@ -842,7 +842,14 @@ const P696Tracker = (() => {
     if(document.hidden){hiddenAt ||= Date.now();return;}
     const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
     stillPruefen();if(!active)return;
-    if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
+    if(rewatch&&weg>45000){
+      const last=run?.data.punkte.findLast(E.genau);
+      const gap=last&&Date.now()-last[0]*1000>45000;
+      rewatch();
+      if(!active)return;
+      signal=gap?'GPS-Lücke. Halte den Browser beim Laufen geöffnet.':'GPS wird neu gesucht …';
+      notify();
+    }
   });
   return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
@@ -1403,7 +1410,7 @@ const P696Club = (() => {
     let state=host.__rcSheet;
     if(!state||!host.contains(state.surface)||state.options.live!==options.live){
       const surface=document.createElement('div');surface.className='rc-map-sheet';host.replaceChildren(surface);
-      state=host.__rcSheet={surface,options,zoom:0,follow:!!options.live};
+      state=host.__rcSheet={surface,options,zoom:0,follow:!!options.live&&!options.overview};
       state.draw=()=>{
         const full=state.options.live&&host.closest?.('.fr696-view:has(.fr-live-toggle),.p696spiel:has(.rc-live-run)');
         const size=full&&host.clientWidth&&host.clientHeight?{width:host.clientWidth,height:host.clientHeight,full:true}:{};
@@ -1461,11 +1468,16 @@ const P696Laufkarte = (() => {
     laden.catch(() => { laden = null; });
     return laden;
   }
+  let pendingRegions=null;
   async function liste(neu) {
     if (!neu && regionen && Date.now() - regionenAm < 600000) return regionen;
-    try { regionen = await P696Tracker.rpc('p696_karten', {}) || []; regionenAm = Date.now(); }
-    catch (_) { regionen = regionen || []; }
-    return regionen;
+    if (!neu && pendingRegions && performance.now()-pendingRegions.at<10000) return pendingRegions.promise;
+    const job=pendingRegions={at:performance.now()};
+    job.promise=Promise.resolve().then(()=>P696Tracker.rpc('p696_karten', {})).then(rows=>{
+      if(pendingRegions===job){regionen=rows||[];regionenAm=Date.now()}
+      return regionen||[];
+    }).catch(()=>regionen||[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
+    return job.promise;
   }
   const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
   async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
@@ -1480,6 +1492,7 @@ const P696Laufkarte = (() => {
     if (!ref) return false;
     const ticket=host.__rcMapTicket={};
     const r = await region(ref[0], ref[1]);
+    if (ticket!==host.__rcMapTicket||!host.isConnected) return true;
     if (!r) return false;
     if (!window.WebGLRenderingContext) return false;
     await bibliothek();
@@ -1537,7 +1550,18 @@ const P696Laufkarte = (() => {
       s.sources['lauf-punkt'] = { type: 'geojson', data: punktGeo(o.punkt) };
       const map = new maplibregl.Map({ container: host.firstChild, style: s, center: [ref[1], ref[0]], zoom: 15.2, minZoom: 3, maxZoom: 18,
         attributionControl: false, pitchWithRotate: false, dragRotate: false, cooperativeGestures: false });
-      k = host.__laufkarte = {map,region:r.id,bereit:new Promise(ok=>map.once('load',ok)),mode:o.ganz?'all':'here'};
+      k = host.__laufkarte = {map,region:r.id,bereit:new Promise(ok=>{map.once('load',ok);map.once('remove',ok)}),mode:o.ganz?'all':'here'};
+      // Beim Schließen der Laufansicht auch den WebGL-Kontext und Kartenlistener lösen.
+      if(typeof MutationObserver==='function'){
+        const lifecycle=new MutationObserver(()=>{
+          if(!host.isConnected||!host.contains(map.getContainer()))map.remove();
+        });
+        for(let parent=host;parent;parent=parent.parentNode)lifecycle.observe(parent,{childList:true});
+        map.once('remove',()=>{
+          lifecycle.disconnect();
+          if(host.__laufkarte===k)delete host.__laufkarte;
+        });
+      }
       const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const paint=()=>k.mark?.(k.mode,map.getZoom(),map.getMinZoom(),map.getMaxZoom());
       k.frame=(duration=0)=>{

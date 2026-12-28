@@ -1475,16 +1475,36 @@ const P696 = (() => {
     if(!p)return;
     const request=host.__rcDrawRequest={};
     let ok=false;
-    if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){try{ok=await P696Laufkarte.zeigen(host,o);}catch(_){ok=false;}}
+    if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){
+      // Neue GPS-Punkte dürfen die Wartezeit einer hängenden Karte nicht verlängern.
+      const deadline=host.__rcMapDeadline??=performance.now()+3500;
+      let timer;
+      try{
+        ok=await Promise.race([P696Laufkarte.zeigen(host,o),new Promise(resolve=>{
+          timer=setTimeout(()=>resolve(false),Math.max(0,deadline-performance.now()));
+        })]);
+      }catch{ok=false}
+      finally{
+        clearTimeout(timer);
+        if(request===host.__rcDrawRequest)delete host.__rcMapDeadline;
+      }
+    }
     if(!host.isConnected||request!==host.__rcDrawRequest)return;
     if(!ok){
       if(!(host.__rcRetryAt>Date.now()))host.__rcRetryAt=Date.now()+30000;
+      host.__rcMapTicket=null;
+      const previousMap=host.__laufkarte;
+      const overview=previousMap?.mode==='all';
+      if(previousMap){
+        previousMap.map.remove();
+        delete host.__laufkarte;
+      }
       // A newer fix can arrive before the recorded track catches up. Never bridge that gap.
       const recorded=o.segmente?.length?o.segmente:[],end=recorded.at(-1)?.at(-1);
       const segments=!recorded.length?[[p]]:!o.ganz&&(end?.[0]!==p[0]||end?.[1]!==p[1])?[...recorded,[p]]:recorded;
       // Vor dem Lauf bleibt das Feld ohne Karte zu, danach nur mit einer Spur. Unterwegs und im Ziel zeichnet die Ortskarte die Spur.
       const spur=host.dataset.hier===undefined&&(!o.ganz||(o.segmente||[]).some(x=>x.length>1));
-      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
+      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,overview,theme:'dark',height:218,trackColor:trailColor()});
       else host.innerHTML=spur?runMap([],{segments,live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt){

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.893', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.894', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.894',v:'0.99.894',datum:'2026-12-28',titel:'696 Run Club',kurz:'Strecke im Blick',punkte:[{t:'Lädt die Ortskarte zu lange, siehst du die GPS-Spur. Beim Wechsel bleibt die Streckenübersicht erhalten.'}]},
   {id:'0.99.893',v:'0.99.893',datum:'2026-12-28',titel:'Free Run',kurz:'GPS-Lücken im Blick',punkte:[{t:'Im Ziel und im Verlauf siehst du, wie GPS-Lücken zählen und wann die Messung für eine Bestzeit nicht ausreicht.'}]},
   {id:'0.99.892',v:'0.99.892',datum:'2026-12-28',titel:'696 Selfie',kurz:'Mehr Kontrolle beim Posten',punkte:[{t:'Wenn du während der Bildaufbereitung die Vorschau schließt oder die Verbindung verlierst, startet kein Upload. Nach einem Netzausfall kannst du erneut auf Posten tippen.'}]},
   {id:'0.99.891',v:'0.99.891',datum:'2026-12-28',titel:'696 Run Club',kurz:'Knappe Platzierungen',punkte:[{t:'Bei gleichem Gold zeigt die Tabelle die entscheidenden Laufmeter. Geteilte Plätze haben dieselbe Medaillenfarbe.'}]},
@@ -77935,7 +77936,14 @@ const P696Tracker = (() => {
     if(document.hidden){hiddenAt ||= Date.now();return;}
     const weg=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;
     stillPruefen();if(!active)return;
-    if(rewatch&&weg>45000){rewatch();signal='Im Hintergrund misst der Browser nicht. Diese Zeit zählt nicht, ab jetzt geht es weiter. Die Store-App misst auch im Hintergrund.';notify();}
+    if(rewatch&&weg>45000){
+      const last=run?.data.punkte.findLast(E.genau);
+      const gap=last&&Date.now()-last[0]*1000>45000;
+      rewatch();
+      if(!active)return;
+      signal=gap?'GPS-Lücke. Halte den Browser beim Laufen geöffnet.':'GPS wird neu gesucht …';
+      notify();
+    }
   });
   return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
@@ -78496,7 +78504,7 @@ const P696Club = (() => {
     let state=host.__rcSheet;
     if(!state||!host.contains(state.surface)||state.options.live!==options.live){
       const surface=document.createElement('div');surface.className='rc-map-sheet';host.replaceChildren(surface);
-      state=host.__rcSheet={surface,options,zoom:0,follow:!!options.live};
+      state=host.__rcSheet={surface,options,zoom:0,follow:!!options.live&&!options.overview};
       state.draw=()=>{
         const full=state.options.live&&host.closest?.('.fr696-view:has(.fr-live-toggle),.p696spiel:has(.rc-live-run)');
         const size=full&&host.clientWidth&&host.clientHeight?{width:host.clientWidth,height:host.clientHeight,full:true}:{};
@@ -78554,11 +78562,16 @@ const P696Laufkarte = (() => {
     laden.catch(() => { laden = null; });
     return laden;
   }
+  let pendingRegions=null;
   async function liste(neu) {
     if (!neu && regionen && Date.now() - regionenAm < 600000) return regionen;
-    try { regionen = await P696Tracker.rpc('p696_karten', {}) || []; regionenAm = Date.now(); }
-    catch (_) { regionen = regionen || []; }
-    return regionen;
+    if (!neu && pendingRegions && performance.now()-pendingRegions.at<10000) return pendingRegions.promise;
+    const job=pendingRegions={at:performance.now()};
+    job.promise=Promise.resolve().then(()=>P696Tracker.rpc('p696_karten', {})).then(rows=>{
+      if(pendingRegions===job){regionen=rows||[];regionenAm=Date.now()}
+      return regionen||[];
+    }).catch(()=>regionen||[]).finally(()=>{if(pendingRegions===job)pendingRegions=null});
+    return job.promise;
   }
   const drin = (r, lat, lon) => r.stand === 'fertig' && r.pfad && lon >= r.bbox[0] && lon <= r.bbox[2] && lat >= r.bbox[1] && lat <= r.bbox[3];
   async function region(lat, lon) { return (await liste()).find((r) => drin(r, lat, lon)) || null; }
@@ -78573,6 +78586,7 @@ const P696Laufkarte = (() => {
     if (!ref) return false;
     const ticket=host.__rcMapTicket={};
     const r = await region(ref[0], ref[1]);
+    if (ticket!==host.__rcMapTicket||!host.isConnected) return true;
     if (!r) return false;
     if (!window.WebGLRenderingContext) return false;
     await bibliothek();
@@ -78630,7 +78644,18 @@ const P696Laufkarte = (() => {
       s.sources['lauf-punkt'] = { type: 'geojson', data: punktGeo(o.punkt) };
       const map = new maplibregl.Map({ container: host.firstChild, style: s, center: [ref[1], ref[0]], zoom: 15.2, minZoom: 3, maxZoom: 18,
         attributionControl: false, pitchWithRotate: false, dragRotate: false, cooperativeGestures: false });
-      k = host.__laufkarte = {map,region:r.id,bereit:new Promise(ok=>map.once('load',ok)),mode:o.ganz?'all':'here'};
+      k = host.__laufkarte = {map,region:r.id,bereit:new Promise(ok=>{map.once('load',ok);map.once('remove',ok)}),mode:o.ganz?'all':'here'};
+      // Beim Schließen der Laufansicht auch den WebGL-Kontext und Kartenlistener lösen.
+      if(typeof MutationObserver==='function'){
+        const lifecycle=new MutationObserver(()=>{
+          if(!host.isConnected||!host.contains(map.getContainer()))map.remove();
+        });
+        for(let parent=host;parent;parent=parent.parentNode)lifecycle.observe(parent,{childList:true});
+        map.once('remove',()=>{
+          lifecycle.disconnect();
+          if(host.__laufkarte===k)delete host.__laufkarte;
+        });
+      }
       const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const paint=()=>k.mark?.(k.mode,map.getZoom(),map.getMinZoom(),map.getMaxZoom());
       k.frame=(duration=0)=>{
@@ -83887,16 +83912,36 @@ const P696 = (() => {
     if(!p)return;
     const request=host.__rcDrawRequest={};
     let ok=false;
-    if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){try{ok=await P696Laufkarte.zeigen(host,o);}catch(_){ok=false;}}
+    if(typeof P696Laufkarte!=='undefined'&&!(host.__rcRetryAt>Date.now())){
+      // Neue GPS-Punkte dürfen die Wartezeit einer hängenden Karte nicht verlängern.
+      const deadline=host.__rcMapDeadline??=performance.now()+3500;
+      let timer;
+      try{
+        ok=await Promise.race([P696Laufkarte.zeigen(host,o),new Promise(resolve=>{
+          timer=setTimeout(()=>resolve(false),Math.max(0,deadline-performance.now()));
+        })]);
+      }catch{ok=false}
+      finally{
+        clearTimeout(timer);
+        if(request===host.__rcDrawRequest)delete host.__rcMapDeadline;
+      }
+    }
     if(!host.isConnected||request!==host.__rcDrawRequest)return;
     if(!ok){
       if(!(host.__rcRetryAt>Date.now()))host.__rcRetryAt=Date.now()+30000;
+      host.__rcMapTicket=null;
+      const previousMap=host.__laufkarte;
+      const overview=previousMap?.mode==='all';
+      if(previousMap){
+        previousMap.map.remove();
+        delete host.__laufkarte;
+      }
       // A newer fix can arrive before the recorded track catches up. Never bridge that gap.
       const recorded=o.segmente?.length?o.segmente:[],end=recorded.at(-1)?.at(-1);
       const segments=!recorded.length?[[p]]:!o.ganz&&(end?.[0]!==p[0]||end?.[1]!==p[1])?[...recorded,[p]]:recorded;
       // Vor dem Lauf bleibt das Feld ohne Karte zu, danach nur mit einer Spur. Unterwegs und im Ziel zeichnet die Ortskarte die Spur.
       const spur=host.dataset.hier===undefined&&(!o.ganz||(o.segmente||[]).some(x=>x.length>1));
-      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,theme:'dark',height:218,trackColor:trailColor()});
+      if(spur&&window.P696RunMap?.anzeigen)window.P696RunMap.anzeigen(host,{segments,live:!o.ganz,overview,theme:'dark',height:218,trackColor:trailColor()});
       else host.innerHTML=spur?runMap([],{segments,live:!o.ganz}):'';
       const fehlt=host.parentElement?.querySelector('[data-karte-fehlt]');
       if(fehlt){
