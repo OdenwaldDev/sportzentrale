@@ -1098,7 +1098,7 @@
     const mitt=dlg.querySelector('[data-spiel="mitteilungen"]');
     if(mitt&&!(Date.now()-MITT.get(mittKey(d))?.am<15000))void mittLaden(dlg,d);
     const finde=id=>[...(s.spielverlauf?.eintraege||[]).filter(x=>x.typ==='einheit').map(x=>({...x,id:x.einheit})),...(s.verlauf?.eintraege||[]),...(s.leitung?.pruefen||[]),...(s.meine||[])].find(e=>e.id===id);
-    dlg.querySelectorAll('[data-spiel]').forEach(b=>b.onclick=async()=>{
+    const bindSpiel=b=>b.onclick=async()=>{
       const art=b.dataset.spiel,e=finde(b.dataset.id);
       if(s.vorschau&&art==='oeffnen'&&!b.closest('[data-spiel-leitung]')){
         const pk=s.spiel.packs_offen.find(x=>x.id===b.dataset.pack);
@@ -1216,16 +1216,32 @@
           if(neu&&!text){feld.focus();return;}
           if(!neu&&!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Wirklich löschen?';return;}
           b.disabled=true;eigeneTipps++;
-          let r;
+          let r,edited=false;
+          const changed=()=>{edited=true};
+          if(neu)feld.addEventListener('input',changed);
           try{r=await api2(d,neu?'kommentar':'kommentar_weg',neu?{ref:b.dataset.ref,text}:{id:b.dataset.id});}
           catch(e){if(/gibt es nicht mehr/.test(e.message))setTimeout(()=>void frischNeu().catch(()=>{}),200);throw e;}
-          eigeneTipps++;if(neu)feld.value='';
-          (s.spielverlauf?.eintraege||[]).forEach(y=>{if(y.foto===r.ref)y.kommentare=r.kommentare;});
-          frischZeichnen(frischOrt,s);
+          finally{if(neu)feld.removeEventListener('input',changed)}
+          eigeneTipps++;
+          if(!kasten.isConnected||states.get(d)!==s)return;
+          if(neu&&!edited&&feld.value.trim()===text)feld.value='';
+          b.disabled=false;
+          const entries=(s.spielverlauf?.eintraege||[]).filter(y=>y.foto===r.ref);
+          entries.forEach(y=>{y.kommentare=r.kommentare;});
+          if(entries.length&&feld&&kasten.dataset.fotokommentare===r.ref){
+            // Den laufenden Entwurf, Cursor und die Bildschirmtastatur behalten.
+            const tmp=document.createElement('div');
+            tmp.innerHTML=fotoKommentare(s,entries[0]);
+            const line=feld.closest('.p696sp-kommentarzeile');
+            kasten.querySelectorAll(':scope > p').forEach(el=>el.remove());
+            line.before(...tmp.querySelectorAll('[data-fotokommentare] > p'));
+            kasten.querySelectorAll('[data-spiel=fotokommentar-weg]').forEach(bindSpiel);
+          }else if(frischOrt?.d===d)frischZeichnen(frischOrt,s);
         }
       }catch(err){b.disabled=false;msg(err.message);}
       finally{clearTimeout(warte);b.removeAttribute('aria-busy');}
-    });
+    };
+    dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
-    dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.parentElement.querySelector('button').click();}});
+    dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
     frischHalten(dlg,d,refresh,msg,zeichnen);

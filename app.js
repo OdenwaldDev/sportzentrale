@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.888', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.889', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20328,6 +20328,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.889',v:'0.99.889',datum:'2026-12-28',titel:'Reaktionen im Run Club',kurz:'Halte den Daumen gedrückt und ziehe zum Emoji.',punkte:[{t:'Lass außerhalb der Auswahl los, um abzubrechen. Beim Schreiben unter einem Foto bleibt dein nächster Entwurf erhalten, wenn der vorige Kommentar bestätigt wird.'}]},
   {id:'0.99.888',v:'0.99.888',datum:'2026-12-28',titel:'Deine Karten im Großformat',kurz:'Tippe eine Sonderkarte in deiner Sammlung an.',punkte:[{t:'Ziehe sie leicht zur Seite, um sie zu neigen. Wische weiter, um zu blättern. Im Querformat hast du mehr Platz für die Motive.'}]},
   {id:'0.99.887',v:'0.99.887',datum:'2026-12-28',titel:'Sicher ins Ziel',kurz:'Bei Speicherproblemen kannst du es direkt erneut versuchen.',punkte:[{t:'Die Speicheraktion bleibt bei GPS-Meldungen an Ort und Stelle. Deckt die Ortskarte deine Strecke ab, entfällt die Kartenanfrage.'}]},
   {id:'0.99.886',v:'0.99.886',datum:'2026-12-28',titel:'Mehr Platz für die Laufkarte',kurz:'Dein Standort bleibt besser sichtbar.',punkte:[{t:'Auf kleinen Displays lassen die Hinweise mehr Platz für deine GPS-Spur. In der Challenge stehen Distanz, Zeit und Tempo auf einer Linie.'}]},
@@ -78714,24 +78715,41 @@ const P696Gemeinsam=(()=>{
     return Object.keys(reactions).filter(k=>Number(counts[k])>0).sort((a,b)=>counts[b]-counts[a]).slice(0,3).join('');
   }
   function reactionPicker(b,pointer){
-    if(!b.isConnected||b.disabled||document.querySelector('.rc-reaction-picker'))return;
+    if(document.hidden||!b.isConnected||b.disabled||document.querySelector('.rc-reaction-picker'))return;
     const owner=T.owner(),picker=document.createElement('dialog');
+    if(!owner)return;
+    const parent=b.closest('dialog'),life=new AbortController(),watch={signal:life.signal};
+    if(parent&&!parent.open)return;
+    const cancelPicker=()=>{life.abort();picker.close();picker.remove()};
+    const observe=new MutationObserver(()=>{
+      if(!picker.isConnected||!b.isConnected||owner!==T.owner())cancelPicker();
+    });
+    life.signal.addEventListener('abort',()=>observe.disconnect(),{once:true});
     picker.className='rc-reaction-picker';picker.setAttribute('aria-label','Reaktion wählen');
     for(const [icon,label] of Object.entries(reactions)){
       const opt=document.createElement('button');
       opt.type='button';opt.textContent=icon;opt.setAttribute('aria-label',label);
       opt.setAttribute('aria-pressed',String(b.dataset.mine===icon));
       opt.onclick=()=>{
+        if(!picker.open||!picker.isConnected)return;
         picker.close();
-        if(b.isConnected&&!b.disabled&&owner===T.owner()){
+        if(!document.hidden&&(!parent||parent.open)&&b.isConnected&&!b.disabled&&owner===T.owner()){
           choices.set(b,icon);b.click();choices.delete(b);
         }
       };
       picker.append(opt);
     }
     picker.onclick=e=>{if(e.target===picker)picker.close()};
-    picker.onclose=()=>{picker.remove();if(b.isConnected)b.focus({preventScroll:true})};
-    (b.closest('dialog')||document.body).append(picker);
+    picker.onclose=()=>{
+      const restore=!life.signal.aborted&&owner===T.owner()&&b.isConnected&&!document.hidden;
+      life.abort();picker.remove();
+      if(restore)b.focus({preventScroll:true});
+    };
+    (parent||document.body).append(picker);
+    observe.observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('pagehide',cancelPicker,watch);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPicker()},watch);
+    parent?.addEventListener('close',cancelPicker,watch);
     picker.showModal();
     const layout=()=>{
       const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
@@ -78757,32 +78775,41 @@ const P696Gemeinsam=(()=>{
     layout();
     if(pointer!=null){
       const abort=new AbortController(),opts={capture:true,signal:abort.signal};
-      let over=null;
+      let over=null,aimed=false;
       const buzz=()=>{try{navigator.vibrate?.(9)}catch{}};
       buzz();
       const move=e=>{
         if(e.pointerId!==pointer)return;
         let next=null,min=32;
+        const compact=picker.classList.contains('compact');
         for(const el of picker.children){
-          const dx=e.clientX-el.offsetLeft-el.offsetWidth/2,dy=e.clientY-el.offsetTop-el.offsetHeight/2;
+          // Das kompakte Raster liegt mittig im Fenster. Im Fächer zählt das
+          // Ziel der Animation, damit ein schneller Wisch sofort funktioniert.
+          const rect=compact?el.getBoundingClientRect():null;
+          const dx=e.clientX-(rect?rect.left+rect.width/2:el.offsetLeft+el.offsetWidth/2);
+          const dy=e.clientY-(rect?rect.top+rect.height/2:el.offsetTop+el.offsetHeight/2);
           const distance=Math.hypot(dx,dy);
           if(distance<min){min=distance;next=el}
         }
         if(next===over)return;
         over?.classList.remove('aim');over=next;
-        if(over){over.classList.add('aim');buzz()}
+        if(over){aimed=true;over.classList.add('aim');buzz()}
       };
       document.addEventListener('pointermove',move,opts);
       document.addEventListener('pointerup',e=>{
         if(e.pointerId!==pointer)return;
+        // Ohne Ziehen bleibt die Auswahl für einen zweiten Tipp geöffnet.
+        // Nach einem Ziehen entscheidet die tatsächliche Position beim Loslassen.
+        if(aimed)move(e);
         abort.abort();
-        if(over&&picker.open){e.preventDefault();over.click()}
+        if(!aimed||!picker.open)return;
+        e.preventDefault();
+        if(over)over.click();else picker.close();
       },opts);
       document.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)picker.close()},opts);
-      picker.addEventListener('close',()=>abort.abort(),{once:true});
+      life.signal.addEventListener('abort',()=>abort.abort(),{once:true});
     }
-    window.addEventListener('resize',layout);
-    picker.addEventListener('close',()=>window.removeEventListener('resize',layout),{once:true});
+    window.addEventListener('resize',layout,watch);
   }
   if(typeof document!=='undefined'&&document.addEventListener){
     const target=e=>e.target.closest?.('[data-spiel="daumen"],[data-go^="reagiere/"],[data-ff="like"],[data-ff="unlike"]');
@@ -78791,12 +78818,14 @@ const P696Gemeinsam=(()=>{
     document.addEventListener('pointerdown',e=>{
       cancel();blocked=null;
       const b=target(e);if(!b||b.disabled||e.button!==0||!e.isPrimary)return;
+      const account=T.owner();
       hold={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-        hold=null;blocked=b;reactionPicker(b,e.pointerId);
+        hold=null;if(!account||account!==T.owner())return;blocked=b;reactionPicker(b,e.pointerId);
       },430)};
     },true);
     document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)cancel()},true);
     for(const type of ['pointerup','pointercancel','scroll','visibilitychange'])document.addEventListener(type,cancel,true);
+    window.addEventListener('pagehide',cancel,true);
     document.addEventListener('click',e=>{if(blocked&&target(e)===blocked&&e.detail){
       e.preventDefault();e.stopImmediatePropagation();blocked=null;
     }},true);
@@ -82207,7 +82236,7 @@ const P696Spiel = (() => {
     const mitt=dlg.querySelector('[data-spiel="mitteilungen"]');
     if(mitt&&!(Date.now()-MITT.get(mittKey(d))?.am<15000))void mittLaden(dlg,d);
     const finde=id=>[...(s.spielverlauf?.eintraege||[]).filter(x=>x.typ==='einheit').map(x=>({...x,id:x.einheit})),...(s.verlauf?.eintraege||[]),...(s.leitung?.pruefen||[]),...(s.meine||[])].find(e=>e.id===id);
-    dlg.querySelectorAll('[data-spiel]').forEach(b=>b.onclick=async()=>{
+    const bindSpiel=b=>b.onclick=async()=>{
       const art=b.dataset.spiel,e=finde(b.dataset.id);
       if(s.vorschau&&art==='oeffnen'&&!b.closest('[data-spiel-leitung]')){
         const pk=s.spiel.packs_offen.find(x=>x.id===b.dataset.pack);
@@ -82325,18 +82354,34 @@ const P696Spiel = (() => {
           if(neu&&!text){feld.focus();return;}
           if(!neu&&!b.dataset.sicher){b.dataset.sicher='1';b.textContent='Wirklich löschen?';return;}
           b.disabled=true;eigeneTipps++;
-          let r;
+          let r,edited=false;
+          const changed=()=>{edited=true};
+          if(neu)feld.addEventListener('input',changed);
           try{r=await api2(d,neu?'kommentar':'kommentar_weg',neu?{ref:b.dataset.ref,text}:{id:b.dataset.id});}
           catch(e){if(/gibt es nicht mehr/.test(e.message))setTimeout(()=>void frischNeu().catch(()=>{}),200);throw e;}
-          eigeneTipps++;if(neu)feld.value='';
-          (s.spielverlauf?.eintraege||[]).forEach(y=>{if(y.foto===r.ref)y.kommentare=r.kommentare;});
-          frischZeichnen(frischOrt,s);
+          finally{if(neu)feld.removeEventListener('input',changed)}
+          eigeneTipps++;
+          if(!kasten.isConnected||states.get(d)!==s)return;
+          if(neu&&!edited&&feld.value.trim()===text)feld.value='';
+          b.disabled=false;
+          const entries=(s.spielverlauf?.eintraege||[]).filter(y=>y.foto===r.ref);
+          entries.forEach(y=>{y.kommentare=r.kommentare;});
+          if(entries.length&&feld&&kasten.dataset.fotokommentare===r.ref){
+            // Den laufenden Entwurf, Cursor und die Bildschirmtastatur behalten.
+            const tmp=document.createElement('div');
+            tmp.innerHTML=fotoKommentare(s,entries[0]);
+            const line=feld.closest('.p696sp-kommentarzeile');
+            kasten.querySelectorAll(':scope > p').forEach(el=>el.remove());
+            line.before(...tmp.querySelectorAll('[data-fotokommentare] > p'));
+            kasten.querySelectorAll('[data-spiel=fotokommentar-weg]').forEach(bindSpiel);
+          }else if(frischOrt?.d===d)frischZeichnen(frischOrt,s);
         }
       }catch(err){b.disabled=false;msg(err.message);}
       finally{clearTimeout(warte);b.removeAttribute('aria-busy');}
-    });
+    };
+    dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
-    dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.parentElement.querySelector('button').click();}});
+    dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
     frischHalten(dlg,d,refresh,msg,zeichnen);
     fotosTippbar(dlg,d,msg);void gemeldeteBilder(dlg,d);
     EX?.meldungen(dlg,d,s,refresh);
