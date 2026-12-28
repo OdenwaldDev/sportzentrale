@@ -394,6 +394,17 @@ function fwUhr(h,mehr,validate,remember){
   fwDisplayAn(FW.zeit,out);tick();FW.takt=setInterval(tick,250);
  };
 }
+function fwMehrGewicht(days){
+ if(!Array.isArray(days)||days.length<2)return '';
+ const [a,b]=days;
+ if(!a?.tag||!b?.tag||a.tag<=b.tag||![a,b].every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.tag)&&Number.isFinite(Date.parse(d.tag))&&new Date(d.tag).toISOString().slice(0,10)===d.tag&&Array.isArray(d.saetze)&&d.saetze.length&&days.filter(x=>x?.tag===d.tag).length===1))return '';
+ const ordered=d=>[...d.saetze].sort((x,y)=>x?.nr-y?.nr);
+ const now=ordered(a),then=ordered(b);
+ if(now.length!==then.length||!now.every((x,i)=>[x,then[i]].every(y=>Number.isSafeInteger(y?.nr)&&y.nr>0&&y.nr<=60&&Number.isInteger(y.wdh)&&y.wdh>0&&y.wdh<=200&&Number.isFinite(y.kg)&&y.kg>0&&y.kg<=400)&&(!i||x.nr!==now[i-1].nr)&&x.nr===then[i].nr&&x.wdh===then[i].wdh&&x.kg>=then[i].kg))return '';
+ const delta=now.map((x,i)=>x.kg-then[i].kg),n=delta.filter(x=>x>0).length;
+ if(!n)return '';
+ return (delta.every(x=>x===delta[0])?'+'+Number(delta[0].toFixed(2)).toLocaleString('de-DE')+' kg pro Satz':'Mehr Gewicht in '+n+' von '+now.length+' Sätzen')+' · Gleiche Wiederholungen wie am '+b.tag.split('-').reverse().join('.')+'.';
+}
 function fwGleicheLast(days,weighted){
  if(!Array.isArray(days)||days.length<2)return '';
  const validDate=tag=>typeof tag==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(tag)&&
@@ -429,6 +440,13 @@ function fwVerlaufEinrichten(h,d,current){
  box.className='fw-historie';
  box.innerHTML='<summary>Meine Übungen im Verlauf</summary><label>Übung auswählen<select></select></label><p role="status"></p><div></div>';
  const select=box.querySelector('select'),status=box.querySelector('p'),out=box.querySelector('div');
+ const journal=h.closest('.fi-journal');
+ let hero;
+ if(journal){
+  box.querySelector('summary').hidden=true;select.setAttribute('aria-label','Übung auswählen');
+  box.querySelector('label').firstChild.remove();
+  hero=document.createElement('div');hero.className='fi-performance';status.before(hero);
+ }
  if(current){
   box.querySelector('summary').textContent='Bisherige Sätze dieser Übung';
   box.querySelector('label').remove();
@@ -443,13 +461,28 @@ function fwVerlaufEinrichten(h,d,current){
   const valid=()=>id===seq&&box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut;
   out.replaceChildren();status.textContent='';comparison.hidden=true;comparison.textContent='';
   if(!valid()||!u)return;
+  if(hero)hero.replaceChildren();
   status.textContent='Deine Einheiten werden geladen …';
   try{
    const {data,error}=await fwSb().rpc('fitinn_uebungsverlauf',{p_uebung:u.k});
    if(!valid())return;
    if(error||!Array.isArray(data))throw Error();
    status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
-   comparison.textContent=fwGleicheLast(data,u.kg);comparison.hidden=!comparison.textContent;
+   comparison.textContent=(u.kg&&fwMehrGewicht(data))||fwGleicheLast(data,u.kg);comparison.hidden=!comparison.textContent;
+   if(hero&&data.length&&data[0]?.saetze?.length){
+    const sets=data[0].saetze,kg=sets.map(s=>s.kg),weighted=u.kg&&kg.every(v=>Number.isFinite(v)&&v>=0&&v<=400);
+    const add=(name,t)=>{const el=document.createElement(name);el.textContent=t;hero.append(el);return el};
+    status.textContent='';
+    if(/^[a-z0-9_]+$/.test(u.k)){const im=add('img','');im.alt='';im.onerror=()=>im.remove();im.src='fitness/'+u.k+'.webp'}
+    add('small',weighted?'LETZTES MAXIMUM':'WIEDERHOLUNGEN');
+    const score=add('strong',weighted?Math.max(...kg).toLocaleString('de-DE'):sets.reduce((n,x)=>n+x.wdh,0));
+    if(weighted){const unit=document.createElement('span');unit.textContent=' kg';score.append(unit)}
+    const gain=fwMehrGewicht(data);
+    if(weighted&&gain.startsWith('+')){
+     add('b','↗ '+gain.split(' · ')[0]);comparison.textContent=gain.split(' · ')[1];
+    }
+    add('time',data[0].tag.split('-').reverse().join('.'));
+   }
    const max=Math.max(1,...data.map(day=>day.saetze.reduce((n,s)=>n+s.wdh,0)));
    for(const day of data){
     const row=document.createElement('details'),head=document.createElement('summary');
@@ -474,6 +507,10 @@ function fwVerlaufEinrichten(h,d,current){
      const line=document.createElement('p');
      line.textContent='Satz '+s.nr+' · '+s.wdh+' Wdh.'+(u.kg?' · '+(s.kg==null?'Gewicht offen':fwKg(s.kg)):'')+(s.dauer_s?' · '+fwDauer(s.dauer_s)+' Min.':'');
      row.append(line);
+    }
+    if(hero){
+     head.replaceChildren();const stamp=document.createElement('span'),value=document.createElement('b');
+     stamp.textContent=day.tag.split('-').reverse().join('.');value.textContent=count+' Wdh.';head.append(stamp,value);
     }
     row.open=!out.childElementCount;out.append(row);
    }
@@ -739,500 +776,3 @@ function fwCoachPanel(footer,d){
  if(d.einheit?.fertig||fwOffen(d)<0)return;
  const box=document.createElement('details');box.className='fw-optionen fw-coach';
  box.innerHTML='<summary>Mein Coach</summary><div aria-live="polite"></div><small>Deine Bewertungen beeinflussen den ersten Tipp. Neuere Bewertungen zählen stärker. Hinweise zu Beschwerden und Ruhetagen haben Vorrang. Deine Bewertungen bleiben auf diesem Gerät.</small><button type="button" class="fw-link" data-reset>Bewertungen löschen</button>';
- task.after(box);
- const body=box.querySelector('div'),reset=box.querySelector('[data-reset]');
- const valid=()=>box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&FW.d===d&&FW.wahl?.art==='coach';
- const save=stats=>{
-  const stored=fwWahl(uid);
-  if(stored?.art!=='coach'||JSON.stringify(stored)!==JSON.stringify(FW.wahl))return null;
-  const w={...stored};if(stats)w.coachLernen=stats;else delete w.coachLernen;
-  if(!fwMerken(uid,w))return false;
-  FW.wahl=w;return true;
- };
- const failure=ok=>ok===null?'Deine Einstellungen haben sich geändert. Öffne Fit-Inn erneut.':'Speichern nicht möglich.';
- const voted=new Set();let undo=null;
- function draw(index=0,notice=''){
-  body.replaceChildren();if(!valid())return;
-  const cards=fwCoachKarten(d),card=cards[index]||cards[0];
-  if(cards.length>1){
-   const group=document.createElement('div');group.className='fw-themen';
-   group.setAttribute('role','group');group.setAttribute('aria-label','Thema wählen');
-   for(const [id,label] of Object.entries({locker:'Technik',satz:'Satz',pause:'Pause',zeit:'Zeit',woche:'Woche'})){
-    if(!cards.some(c=>c.id===id))continue;
-    const b=document.createElement('button');b.type='button';b.dataset.coachThema=id;
-    b.textContent=label;b.setAttribute('aria-pressed',String(card.id===id));
-    b.onclick=()=>{
-     if(!valid()||!b.isConnected)return;
-     draw(fwCoachKarten(d).findIndex(c=>c.id===id));
-     body.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-    };
-    group.append(b);
-   }
-   body.append(group);
-  }
-  const title=document.createElement('strong'),text=document.createElement('p');
-  title.textContent=card.title;text.textContent=card.text;body.append(title,text);
-  const buttons=document.createElement('div');buttons.className='fw-metriken';
-  const action=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{if(valid()&&b.isConnected)fn()};buttons.append(b)};
-  if(card.id&&card.id!=='locker'){
-   const [yes,no]=fwCoachStand(card.id);
-   if(yes!==no){
-    const why=document.createElement('small');
-    why.textContent=yes>no?'Du fandest Tipps zu diesem Thema bisher eher hilfreich.':'Du fandest Tipps zu diesem Thema bisher weniger hilfreich.';
-    body.append(why);
-   }
-  }
-  if(card.id&&card.id!=='locker'&&!voted.has(card.id))for(const [i,name] of ['Hilfreich','Passt nicht'].entries())action(name,()=>{
-   const pair=fwCoachStand(card.id).map((v,j)=>v*.9+Number(i===j));
-   const previous=FW.wahl.coachLernen?.[card.id];
-   const ok=save({...FW.wahl.coachLernen,[card.id]:pair});
-   if(ok){voted.add(card.id);undo={id:card.id,previous,pair}}
-   draw(0,ok?'Bewertung gespeichert.':failure(ok));
-  });
-  if(undo&&card.id)action('Letzte Bewertung zurücknehmen',()=>{
-   const {id,previous,pair}=undo;
-   const stats={...FW.wahl.coachLernen};
-   if(JSON.stringify(stats[id])!==JSON.stringify(pair)){draw(0,failure(null));return}
-   if(previous===undefined)delete stats[id];else stats[id]=previous;
-   const ok=save(Object.keys(stats).length?stats:null);
-   if(!ok){draw(0,failure(ok));return}
-   voted.delete(id);undo=null;
-   draw(Math.max(0,fwCoachKarten(d).findIndex(c=>c.id===id)),'Bewertung zurückgenommen.');
-  });
-  body.append(buttons);
-  if(notice){const msg=document.createElement('small');msg.textContent=notice;body.append(msg)}
-  reset.hidden=!FW.wahl.coachLernen;
- }
- reset.onclick=()=>{
-  if(!valid())return;
-  const ok=save(null);
-  if(ok){voted.clear();undo=null}
-  draw(0,ok?'Bewertungen gelöscht.':failure(ok));
- };
- box.ontoggle=()=>draw();
- box.fwUpdate=()=>{refreshTask();draw()};
-}
-function fwEinrichten(h,who,kabine){
- h.innerHTML=`<div class="fw-b fw-willkommen">${fwKopf('')}
- <style>
- #fwHub .fw-willkommen{max-width:560px;margin:auto;gap:12px}
- #fwHub .fw-willkommen .fw-kabinenbild{display:grid;place-items:center;flex:none;width:100%;height:clamp(104px,22vh,210px);border-radius:16px;overflow:hidden;background:linear-gradient(115deg,#182420,#395947);color:#bddac7;font:800 36px/1 Heim,system-ui}
- #fwHub .fw-kabinenbild>*{grid-area:1/1}
- #fwHub .fw-kabinenbild img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:68% 68%;display:block}
- #fwHub .fw-willkommen h2{font:800 clamp(28px,7vw,36px)/1.08 Heim,system-ui;letter-spacing:-.02em;margin:4px 0 0;color:#fafbf8;text-wrap:balance}
- #fwHub .fw-willkommen :is(p,summary){font:400 15px/1.4 InterV,system-ui;color:#d4dfd9;margin:0;text-wrap:pretty}
- #fwHub .fw-willkommen summary{padding:12px 0;min-height:44px;box-sizing:border-box;color:#bddac7;cursor:pointer}
- #fwHub .fw-willkommen [data-wahl]{display:block;border:0;border-radius:17px;text-align:left;width:100%;padding:15px 18px;font:650 18px/1.25 InterV,system-ui;background:#28342f;color:white;margin:0}
- #fwHub .fw-willkommen [data-wahl]:focus-visible{outline:2px solid white;outline-offset:2px}
- #fwHub .fw-willkommen [data-wahl]:first-of-type{background:#bddac7;color:#152720}
- #fwHub .fw-willkommen small{display:block;color:inherit;font:400 14px/1.4 InterV,system-ui;margin-top:4px;text-wrap:pretty}
- #fwHub .fw-willkommen img[hidden]{display:none}
- @media(max-height:710px){
-  #fwHub .fw-willkommen{gap:8px}
-  #fwHub .fw-willkommen .fw-kabinenbild{height:clamp(88px,16vh,112px)}
-  #fwHub .fw-willkommen [data-wahl]{padding:12px 14px}
- }
- </style>
- <div class="fw-kabinenbild" aria-hidden="true"><span>FIT-INN</span><img src="partner/fitinn-kabine.webp" alt=""></div>
- <h2 tabindex="-1">Wie möchtest du trainieren?</h2>
- <p>Der Verein speichert Sätze, Gewichte, Wiederholungen und Cardiozeiten. Satzzeit und Anstrengung sind freiwillig.</p>
- <details><summary>Was bleibt privat?</summary>
- <p>Sensoren aktivierst du selbst. Messwerte und Tagescheck gehen nicht an den Verein. Ob du in der Rangliste erscheinst, entscheidest du separat.</p>
- <p>Deine Auswahl und Vorlieben bleiben auf diesem Gerät. Du kannst sie jederzeit löschen.</p></details>
- <button type="button" data-wahl="coach">Mit Begleitung<small>Vorschläge aus deinem Verlauf und Kalender direkt auf dem Gerät.</small></button>
- <button type="button" data-wahl="buch">Nur Trainingstagebuch<small>Du planst selbst und trägst deine Sätze ein.</small></button></div>`;
- const cover=h.querySelector('.fw-willkommen img');
- cover.onerror=()=>{cover.hidden=true};
- if(cover.complete&&!cover.naturalWidth)cover.hidden=true;
- fwBinden(h);
- h.querySelector('h2').focus({preventScroll:true});
- h.querySelectorAll('[data-wahl]').forEach(b=>b.onclick=()=>{
-  if(who!==SVU?.id||!b.isConnected||window.__svbcOut||typeof fiJugend==='function'&&fiJugend())return;
-  FW.wahl={art:b.dataset.wahl};fwMerken(who,FW.wahl);fwStart(undefined,kabine);
- });
-}
-function fwKurzfeedback(review,voll){
- const owner=FW.owner;
- const valid=()=>owner&&owner===SVU?.id&&owner===FW.owner&&review.isConnected&&FW.wahl?.art==='coach';
- const box=document.createElement('details');
- box.className='fw-kurz fw-punktinfo';
- const choices=voll?[['passt','Passte gut'],['pause','Mehr Pause'],['leicht','Wenig Energie'],['plan','Zurück zum Plan']]:[['zeit','Wenig Zeit'],['pause','Mehr Pause'],['leicht','Wenig Energie'],['bewusst','Bewusst kürzer']];
- choices.push(['beides','Locker mit mehr Pause']);
- box.innerHTML='<summary>'+(voll?'Wie hat der Plan heute gepasst?':'Wie lief es heute?')+'</summary>'+
-  '<p>Freiwillig. Nur übernommene Einstellungen bleiben auf diesem Gerät.</p>'+
-  '<div class="fw-metriken">'+choices.map(([k,label])=>'<button type="button" data-kurz="'+k+'">'+label+'</button>').join('')+'</div>'+
-  '<p role="status"></p><button class="btn fw-haupt" type="button">Vorschlag übernehmen</button>';
- review.before(box);
- const msg=box.querySelector('[role=status]'),apply=box.querySelector('.btn'),buttons=box.querySelectorAll('[data-kurz]');
- let choice='';
- function reset(){
-  choice='';apply.remove();box.querySelector('.fw-zeitbudget')?.remove();box.querySelector('[data-kurz-undo]')?.remove();msg.textContent='';
-  buttons.forEach(b=>b.setAttribute('aria-pressed','false'));
- }
- reset();
- box.ontoggle=()=>{if(!box.open)reset()};
- buttons.forEach(b=>b.onclick=()=>{
-  if(!valid())return;
-  const next=b.dataset.kurz;
-  if(choice===next)return reset();
-  reset();choice=next;b.setAttribute('aria-pressed','true');
-  msg.textContent={
-   passt:'Du hast alle geplanten Sätze erfasst. Deine Einstellungen bleiben so, wie sie sind.',
-   plan:(FW.wahl.wunsch==='beides'?'Der lockere Einstieg und die Zusatzpause entfallen.':FW.wahl.wunsch==='pause'?'Die 20 Sekunden Zusatzpause entfallen.':FW.wahl.wunsch==='leicht'?'Der lockere Einstieg entfällt.':'')+' Deine Einstellungen je Übung bleiben erhalten.',
-   zeit:'Lass dir für die Pausen genug Zeit. Du kannst nach jedem Satz „Zum Abschluss“ wählen. Nur deine erfassten Sätze zählen.',
-   pause:'Ab dem nächsten Training bekommst du nach jedem Satz 20 Sekunden mehr Pause.',
-   leicht:'Beim nächsten Start schlägt dir die App den lockeren Modus vor. Ruhetage haben Vorrang.',
-   beides:'Beim nächsten Start ist Locker vorausgewählt. Nach jedem Satz hast du 20 Sekunden mehr Pause. Ruhetage haben Vorrang.',
-   bewusst:'Deine Sätze sind erfasst. Du musst nichts nachholen.'
-  }[choice];
-  if(choice==='zeit'){
-   const budget=document.createElement('div');budget.className='fw-zeitbudget';box.append(budget);
-   fwZeitwahl(budget,null,owner);
-  }
-  if(['pause','leicht','plan','beides'].includes(choice)){
-   if((FW.wahl.wunsch||'plan')===choice)msg.textContent='Das ist bereits eingestellt. Du kannst es im nächsten Abschnitt ändern.';
-   else {
-    if(choice==='leicht'&&['pause','beides'].includes(FW.wahl.wunsch))msg.textContent+=' Das ersetzt die 20 Sekunden Zusatzpause.';
-    if(choice==='pause'&&['leicht','beides'].includes(FW.wahl.wunsch))msg.textContent+=' Das ersetzt den Wunsch nach einem lockeren Einstieg.';
-    box.append(apply);
-   }
-  }
- });
- apply.onclick=()=>{
-  if(!valid()||!['pause','leicht','plan','beides'].includes(choice))return;
-  const previous=FW.wahl.wunsch,selected=choice;
-  review.querySelector('[data-wunsch="'+choice+'"]').click();
-  msg.textContent=review.querySelector('[data-wunsch-info]').textContent;apply.remove();
-  if(FW.wahl.wunsch!==selected)return;
-  const undo=document.createElement('button');
-  undo.type='button';undo.className='btn ghost';undo.dataset.kurzUndo='';
-  undo.textContent='Änderung zurücknehmen';
-  undo.onclick=()=>{
-   if(!valid()||!undo.isConnected||FW.wahl.wunsch!==selected)return;
-   const restored={...FW.wahl};
-   if(previous===undefined)delete restored.wunsch;else restored.wunsch=previous;
-   if(!fwMerken(owner,restored)){
-    msg.textContent='Die Änderung konnte nicht zurückgenommen werden. Bitte versuche es erneut.';return;
-   }
-   FW.wahl=restored;
-   review.querySelectorAll('[data-wunsch]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.wunsch===(previous||'plan'))));
-   review.querySelector('[data-wunsch-info]').textContent='';
-   fwPausenblick(review.closest('#fwHub'));
-   reset();undo.remove();
-   msg.textContent=previous==='beides'?'Zurückgenommen. Locker und 20 Sekunden Zusatzpause bleiben.':previous==='pause'?'Zurückgenommen. Deine 20 Sekunden Zusatzpause bleiben.':previous==='leicht'?'Zurückgenommen. Der lockere Einstieg bleibt.':'Zurückgenommen. Es gilt wieder dein Plan.';
-   box.querySelector('summary').focus({preventScroll:true});
-  };
-  box.append(undo);undo.focus({preventScroll:true});
- };
-}
-function fwMonatscheck(h,slot,owner){
- const recap=h.querySelector('.fw-recap'),blocks=FW.d?.verlauf?.bloecke;
- if(!recap||recap.querySelector('.fw-monat')||!Array.isArray(blocks)||blocks.length!==4||
-    !blocks.every(b=>Number.isInteger(b?.tage)&&b.tage>=0&&b.tage<=7&&Number.isInteger(b.minuten)&&b.minuten>=0))return;
- const [a,b,c,d]=blocks;
- if(!((a.tage+b.tage)&&(c.tage+d.tage)))return;
- const box=document.createElement('section');box.className='fw-monat';
- box.innerHTML='<h3>Wie passt dein Training in den Alltag?</h3><dl></dl>'+
-  '<p>Was möchtest du für die nächste Einheit?</p><div class="fw-metriken"></div>'+
-  '<p role="status"></p><button type="button" class="btn fw-haupt" hidden>Auf diesem Gerät übernehmen</button>';
- const list=box.querySelector('dl'),options=box.querySelector('div'),status=box.querySelector('[role=status]'),apply=box.querySelector('button');
- for(const [label,x,y] of [['Letzte 14 Tage',c,d],['14 Tage davor',a,b]]){
-  const n=x.tage+y.tage,dt=document.createElement('dt'),dd=document.createElement('dd');
-  dt.textContent=label;dd.textContent=n+(n===1?' Trainingstag':' Trainingstage');
-  if(blocks.some(b=>b.minuten>0))dd.textContent+=' · '+(x.minuten+y.minuten)+' Min. Cardio';
-  list.append(dt,dd);
- }
- const valid=()=>owner===SVU?.id&&owner===FW.owner&&FW.wahl?.art==='coach'&&box.isConnected&&slot.isConnected;
- let next,prior;
- const reset=()=>{
-  next=null;apply.hidden=true;status.textContent='';
-  for(const btn of options.children)btn.setAttribute('aria-pressed','false');
- };
- for(const [key,label] of [['bleibt','So lassen'],['pause','Mehr Pause'],['leicht','Locker starten'],['plan','Nach Plan']]){
-  const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.dataset.monat=key;options.append(btn);
-  btn.onclick=()=>{
-   if(!valid())return;
-   reset();btn.setAttribute('aria-pressed','true');prior=FW.wahl.wunsch||'plan';
-   const combine=(key==='pause'&&['leicht','beides'].includes(prior))||
-     (key==='leicht'&&['pause','beides'].includes(prior));
-   next=key==='bleibt'?prior:combine?'beides':key;
-   status.textContent={plan:'Nach Plan, ohne Zusatzpause.',leicht:'Beim nächsten Start ist „Locker“ vorausgewählt.',pause:'Nach jedem Satz 20 Sekunden mehr Pause.',beides:'Locker starten und nach jedem Satz 20 Sekunden mehr Pause.'}[next];
-   if(prior===next)status.textContent+=' Das ist bereits eingestellt.';
-   else apply.hidden=false;
-  };
- }
- apply.onclick=()=>{
-  if(!valid()||!next||apply.hidden)return;
-  if((FW.wahl.wunsch||'plan')!==prior){reset();status.textContent='Deine Einstellung hat sich geändert. Wähle bitte neu.';return}
-  slot.querySelector('[data-wunsch="'+next+'"]').click();
-  reset();status.textContent=slot.querySelector('[data-wunsch-info]').textContent;
- };
- recap.addEventListener('toggle',()=>{if(!recap.open)reset()});
- reset();recap.append(box);
-}
-function fwVorlieben(h){
- if(FW.demo){h.querySelector(".fw-optionen")?.remove();return}
- const slot=h.querySelector('.fw-optionen');if(!slot)return;
- const owner=FW.owner;
- slot.innerHTML='<summary>Meine Begleitung</summary>'+
- (FW.wahl?.art==='coach'?'<label>Ansprache<select><option value="ruhig">Ruhig</option><option value="direkt">Kurz und direkt</option></select></label><p>Was hat dir geholfen? Die letzte Auswahl bleibt nur auf diesem Gerät.</p><div class="fw-metriken"><button data-wunsch="pause">Mehr Pause</button><button data-wunsch="plan">Plan beibehalten</button><button data-wunsch="leicht">Weniger Belastung</button><button data-wunsch="beides">Locker mit mehr Pause</button></div><p data-wunsch-info role="status"></p>':'<p>Nur Trainingstagebuch aktiv.</p>')+
- '<small>Beim Zurücksetzen wird auch der lokale Verlauf für Laufband und Athletik gelöscht.</small><button type="button" class="btn ghost" data-aus>Wahl löschen und neu entscheiden</button>';
- const remember=document.createElement('label');
- remember.className='fw-pause-speichern';
- remember.innerHTML='<input type="checkbox" data-pause-speichern> Countdown nach Neustart fortsetzen';
- const info=document.createElement('small');
- const status=document.createElement('p');
- status.setAttribute('role','status');status.dataset.wahlStatus='';
- slot.querySelector('[data-aus]').after(status);
- info.textContent='Auf diesem Gerät bleiben Satz-ID, Tag und Pausenende. Bei verschobenen Übungen auch Plan-ID und Reihenfolge. Beim nächsten Öffnen wird eine abgelaufene Pause gelöscht.';
- slot.querySelector('[data-aus]').before(remember,info);
- const pairLabel=document.createElement('label'),pairInfo=document.createElement('small');
- pairLabel.className='fw-pause-speichern';
- pairLabel.innerHTML='<input type="checkbox" data-geraete-speichern> Gerätefolge nach Neustart behalten';
- pairInfo.textContent='Auf diesem Gerät bleiben Plan, Tag und verschobene Paare bis zum Abschluss oder nächsten Öffnen an einem anderen Tag. Ohne Gewichte und Wiederholungen.';
- info.after(pairLabel,pairInfo);
- const draftLabel=document.createElement('label'),draftInfo=document.createElement('small');
- draftLabel.className='fw-pause-speichern';
- draftLabel.innerHTML='<input type="checkbox" data-satz-speichern> Offenen Satz nach Neustart anbieten';
- draftInfo.textContent='Dieses Gerät merkt sich Übung, Satz, Gewicht und Wiederholungen. Du kannst sie eine Stunde lang übernehmen. Beim nächsten Aufruf wird ein abgelaufener Entwurf entfernt.';
- pairInfo.after(draftLabel,draftInfo);
- const draftOpt=draftLabel.querySelector('input'),draftPref='fitinn:satz:erlaubt:'+owner,draftLocal='fitinn:satz:lokal:'+owner;
- draftOpt.disabled=!!FW.demo;
- try{draftOpt.checked=!FW.demo&&localStorage.getItem(draftPref)==='1'}catch{}
- draftOpt.onchange=()=>{
-  if(!owner||owner!==SVU?.id||owner!==FW.owner||!draftOpt.isConnected||FW.demo)return;
-  status.textContent='';
-  try{
-   if(draftOpt.checked)localStorage.setItem(draftPref,'1');
-   else{localStorage.removeItem(draftPref);localStorage.removeItem(draftLocal)}
-  }catch{
-   draftOpt.checked=false;
-   try{draftOpt.checked=localStorage.getItem(draftPref)==='1'}catch{}
-   status.textContent='Neustartsicherung konnte nicht geändert werden.';
-  }
- };
- const pairOpt=pairLabel.querySelector('input');
- const pairKey='fitinn:paare:erlaubt:'+owner;
- try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
- pairOpt.onchange=()=>{
-  if(!owner||owner!==SVU?.id||owner!==FW.owner||!pairOpt.isConnected||FW.demo)return;
-  status.textContent='';
-  try{
-   if(pairOpt.checked){
-    localStorage.setItem(pairKey,'1');
-    if(FW.d&&!fwPaarablage(FW.d,true)){
-     localStorage.removeItem(pairKey);throw Error();
-    }
-   }else{
-    localStorage.removeItem(pairKey);
-    localStorage.removeItem('fitinn:paare:heute:'+owner);
-   }
-  }catch{
-   pairOpt.checked=false;
-   try{pairOpt.checked=localStorage.getItem(pairKey)==='1'}catch{}
-   status.textContent='Gerätefolge konnte nicht gesichert oder gelöscht werden. Bitte erneut versuchen.';
-  }
- };
- const currentOptions=()=>{
-  if(FW.demo)return true;
-  const stored=fwWahl(owner);
-  if(stored&&JSON.stringify(stored)===JSON.stringify(FW.wahl))return true;
-  status.textContent='Einstellungen nicht mehr aktuell oder nicht verfügbar. Öffne Fit-Inn erneut.';
-  return false;
- };
- const opt=remember.querySelector('input');
- opt.checked=FW.wahl?.pauseMerken===true;
- opt.onchange=()=>{
-  if(!owner||owner!==SVU?.id||owner!==FW.owner||!opt.isConnected)return;
-  if(!currentOptions()){opt.checked=fwWahl(owner)?.pauseMerken===true;return}
-  const choice={...FW.wahl,pauseMerken:opt.checked};
-  if(!fwMerken(owner,choice)){opt.checked=!opt.checked;info.textContent='Gerätespeicher nicht verfügbar.';return}
-  FW.wahl=choice;
-  status.textContent='';
-  if(!opt.checked){
-   if(!fwPauseLokal('delete'))status.textContent='Fortsetzen ist aus. Die gespeicherte Pause konnte nicht gelöscht werden. Versuche es erneut.';
-  }
-  else if(FW.restzeit)fwPauseLokal('save',FW.d,FW.restzeit);
- };
- const tone=slot.querySelector('select');
- if(tone){const wrap=document.createElement('div');slot.querySelector('[data-aus]').before(wrap);fwLockerWahl(wrap,FW.d)}
- if(tone){
-  fwMonatscheck(h,slot,owner);
-  tone.value=FW.wahl.ton||'ruhig';
-  tone.onchange=()=>{
-   if(!tone.isConnected||owner!==SVU?.id||owner!==FW.owner||FW.wahl?.art!=='coach')return;
-   if(!currentOptions()){tone.value=fwWahl(owner)?.ton||'ruhig';return}
-   const next={...FW.wahl,ton:tone.value};
-   if(!fwMerken(owner,next)){
-    tone.value=FW.wahl.ton||'ruhig';
-    status.textContent='Die Ansprache konnte nicht gespeichert werden. Versuche es erneut.';return;
-   }
-   status.textContent='';FW.wahl=next;
-  };
-  slot.querySelectorAll('[data-wunsch]').forEach(b=>{
-   b.setAttribute('aria-pressed',String((FW.wahl.wunsch||'plan')===b.dataset.wunsch));
-   b.onclick=()=>{
-    if(owner!==SVU?.id)return;
-    if(!slot.isConnected||FW.owner!==owner||FW.wahl?.art!=='coach')return;
-    if(!currentOptions())return;
-    h.querySelector('[data-kurz-undo]')?.remove();
-    FW.wahl.wunsch=b.dataset.wunsch;
-    const saved=fwMerken(owner,FW.wahl);
-    const info=slot.querySelector('[data-wunsch-info]');
-    const hint={beides:'Locker ist beim nächsten Start vorausgewählt. Dazu kommen 20 Sekunden mehr Pause je Satz.',pause:'20 Sekunden mehr Pause nach jedem Satz.',leicht:'Locker wird beim nächsten Training vorgeschlagen.',plan:'Dein Plan gilt wieder ohne zusätzliche Pausenzeit.'};
-    info.textContent=saved?hint[b.dataset.wunsch]:'Nur für diese Sitzung. Speichern auf diesem Gerät war nicht möglich.';
-    fwPausenblick(h);
-    slot.querySelectorAll('[data-wunsch]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-    const note=h.querySelector('.fw-check')?.fwNeuBewerten?.();
-    if(note)info.textContent+=' '+note;
-   };
-  });
- }
- slot.querySelector('[data-aus]').onclick=()=>{
-  if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
-  try{
-   localStorage.removeItem('fitinn:paare:heute:'+owner);
-   localStorage.removeItem(pairKey);
-   localStorage.removeItem(draftPref);localStorage.removeItem(draftLocal);
-   sessionStorage.removeItem('fitinn:satz:entwurf');
-   sessionStorage.removeItem('fitinn:paare:tab');
-   for(const kind of ['run','ath'])localStorage.removeItem('fitinn-zeit-v1:'+owner+':'+kind);
-  }catch{status.textContent='Der lokale Trainingsverlauf konnte nicht gelöscht werden.';return}
-  if(!fwPauseLokal('delete')||!fwMerken(owner,null)){
-   status.textContent='Nicht alles konnte auf diesem Gerät gelöscht werden. Bitte erneut auf „Wahl löschen“ tippen.';
-   return;
-  }
-  FW.wahl=null;fwZu();fwStart();
- };
-}
-
-// Eigene Pläne. Nur bestätigte Sätze zählen, unabhängig vom Standardplan.
-function fwEigen(h,owner,valid,standalone=false){
- if(!valid()||h.querySelector('.fe-dialog'))return;
- const dlg=document.createElement('dialog');
- dlg.className='fe-dialog';dlg.setAttribute('aria-label','Individuell trainieren');
- h.append(dlg);dlg.showModal();
- let state,busy=false,timer,back,exited=false,ownPulse;
- const alive=()=>!exited&&dlg.isConnected&&valid()&&owner===SVU?.id;
- const close=()=>{
-  ownPulse?.dispose();const current=alive();exited=true;clearInterval(timer);clearInterval(guard);dlg.close();dlg.remove();
-  if(current)fwEigenEntwurf(owner,null);
-  if(current&&standalone)fwZu()
- };
- const guard=setInterval(()=>{if(!alive())close()},500);
- dlg.oncancel=e=>{e.preventDefault();if(!busy)back()};
- const el=(tag,text,parent=dlg,cls='')=>{
-  const node=document.createElement(tag);node.className=cls;node.textContent=text;parent.append(node);return node
- };
- function btn(label,fn,parent=dlg,cls=''){
-  const b=el('button',label,parent,cls);b.type='button';b.onclick=()=>{if(alive()&&!busy)fn()};return b
- }
- function ask(question,label,yes,cancel='Abbrechen'){
-  if(!alive()||busy||dlg.querySelector('.fe-question'))return;
-  const panel=el('dialog','',dlg,'fe-question');
-  panel.setAttribute('aria-label',question);el('p',question,panel);
-  const dismiss=()=>{panel.close();panel.remove()};
-  panel.oncancel=e=>{e.preventDefault();e.stopPropagation();dismiss()};
-  btn(cancel,dismiss,panel,'fe-main');
-  btn(label,()=>{dismiss();yes()},panel);panel.showModal()
- }
- function page(title,prev=close,training=false){
-  if(!training){ownPulse?.dispose();ownPulse=null}
-  clearInterval(timer);dlg.replaceChildren();back=prev;
-  const nav=el('div','',dlg,'fe-nav');
-  btn(prev===close?'‹ Kabine':'‹ Zurück',prev,nav);el('small','FIT-INN',nav);
-  const titleEl=el('h2',title);titleEl.tabIndex=-1;titleEl.focus({preventScroll:true});dlg.scrollTop=0;
-  el('div','',dlg,'fe-error').setAttribute('role','alert')
- }
- function err(message){const out=dlg.querySelector('.fe-error');out.textContent=message;out.scrollIntoView({block:'nearest'})}
- let restoredCalendar=null;
- async function readCalendar(){
-  let timeout;
-  try{
-   const result=await Promise.race([
-    sb.rpc('fitinn_workout'),
-    new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2000)})
-   ]);
-   if(!alive()||FW.owner!==owner||result?.error||result?.data?.darf!==true||!Array.isArray(result.data.termine))return null;
-   const {termine,termineVeraltet,verlauf}=result.data;
-   return {termine,termineVeraltet,verlauf:{letzte_rpe:verlauf?.letzte_rpe}};
-  }catch{return null}
-  finally{clearTimeout(timeout)}
- }
- async function send(action,data,done){
-  if(!alive()||busy)return;
-  busy=true;dlg.setAttribute('aria-busy','true');
-  dlg.querySelectorAll('input,button').forEach(n=>n.disabled=true);
-  try{
-   const calendar=standalone&&action==='lesen'&&FW.wahl?.art==='coach'?readCalendar():null;
-   const res=await sb.rpc('fitinn_individuell',{p_aktion:action,p_daten:{...data,konto:owner}});
-   if(!alive())return;
-   if(res.error||!res.data)throw res.error;
-   if(calendar){
-    const snapshot=await calendar;
-    if(!alive()||FW.owner!==owner)return;
-    restoredCalendar=snapshot;
-   }
-   state=res.data;done(state)
-  }catch(e){
-   if(!alive())return;
-   err(e?.code==='42501'?'Für dieses Konto ist das Training nicht verfügbar.':e?.code==='23505'||e?.message?.includes('neu laden')?'Dein Training wurde geändert. Lade den Stand neu.':'Stand nicht bestätigt. Bitte erneut versuchen.');
-   if(!dlg.querySelector('.fe-load'))btn('Stand neu laden',resume,dlg,'fe-load')
-  }finally{busy=false;dlg.removeAttribute('aria-busy');dlg.querySelectorAll('input,button').forEach(n=>n.disabled=false)}
- }
- const load=()=>send('lesen',{},home);
- const sets=p=>p.uebungen.flatMap(x=>Array.from({length:x.saetze},(_,i)=>({...x,nr:i+1})));
- const kg=x=>x.toLocaleString('de-DE',{maximumFractionDigits:3})+' kg';
- const date=x=>new Date(x).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Berlin'});
- const ref=p=>({plan:p.id,revision:p.revision});
- // Der Titel gehört nicht zur Belastung. Auch doppelte Übungsnamen positionsgenau prüfen.
- function sameExercises(a,b){
-  return Array.isArray(a)&&Array.isArray(b)&&a.length>0&&a.length===b.length&&
-   a.every((x,i)=>x&&b[i]&&['name','saetze','wdh','kg'].every(k=>x[k]!=null&&x[k]===b[i][k]));
- }
- const comparable=(a,b)=>a.revision===b.revision||sameExercises(a.uebungen,b.uebungen);
- const motions={
-  'Hex Bar Squats oder Kreuzheben':'hexbar','Landmine Squats und Press':'landmine_press',
-  'Kettlebell Rudern':'kb_rudern','Kabelzug Oberkörper-Rotation':'kabel_rotation',
-  'Pogo Jumps':'pogo','Hex-Bar-Kreuzheben':'hexbar','Laufende Ausfallschritte':'ausfallschritt',
-  'Kettlebell-Rudern':'kb_rudern','Kabelzug-Rotation':'kabel_rotation','Landmine Squat und Press':'landmine_press',
-  'Burpees mit Boxjumps':'burpee_box','Burpees am Boden':'burpee_boden','Landmine Core Rotation':'landmine_rotation',
-  'Kettlebell Swing':'kb_swing','Kabelzug Brustpresse':'kabel_brust','TRX Klappmesser':'trx_klappmesser'
- };
- // Vorlagen nach Faktencheck vom 19.12.2026 (Quellen geprüft, Belegtes und Praxiswerte getrennt). [Titel, Kurz, Text, Platz, Übungen, Hauptquelle, Info]
- const football=[
-  ['Sprint','Die ersten Meter','Kurze Bodenkontakte und Kraft aus der Hüfte.','Auf dem Platz: Aus dem Stand zu einer nahen Markierung beschleunigen. Zwischen den Starts vollständig erholen.',
-   [['Pogo Jumps',2,6],['Hex-Bar-Kreuzheben',3,4],['Laufende Ausfallschritte',2,8]],'https://pmc.ncbi.nlm.nih.gov/articles/PMC8124057/',
-   {last:'Hex Bar schwer, aber sauber: am Ende noch 2 bis 3 Wiederholungen im Tank.',pause:'Hex Bar 2 bis 3 Minuten, Sprünge 60 bis 90 Sekunden.',woche:'1 bis 2 Einheiten pro Woche, 6 bis 10 Wochen.',
-    beleg:'Belegt: Kraft- und Sprungtraining verbessern den Antritt bis 20 m bei Sportlern aus Fußballsportarten, auch Rugby (Nicholson 2021, Übersicht vieler Studien). Eine Krafteinheit pro Woche hält in der Saison das Niveau (Rønnestad 2011). Praxiswerte: Auswahl der Übungen, Pausen, Reserve.',
-    quellen:[['Nicholson 2021, Sports Medicine','https://pmc.ncbi.nlm.nih.gov/articles/PMC8124057/'],['Rønnestad 2011, J Strength Cond Res','https://pubmed.ncbi.nlm.nih.gov/21873897/']]}],
-  ['Zweikampf','Stabil am Ball','Kraft auf einem Bein, Zug und Rumpf. Das macht stabil, wenn es eng wird.','Auf dem Platz: Den Ball mit einem Partner abschirmen. Erst mit leichtem Druck üben, dann die Seite wechseln.',
-   [['Laufende Ausfallschritte',2,10],['Kettlebell-Rudern',2,12],['Kabelzug-Rotation',2,10]],'https://doi.org/10.1186/s40798-015-0006-z',
-   {last:'So wählen, dass die letzte Wiederholung noch sauber ist und etwa 2 in Reserve bleiben.',pause:'60 bis 90 Sekunden.',woche:'1 bis 2 Einheiten pro Woche, 6 bis 10 Wochen.',
-    beleg:'Belegt ist nur allgemein: Krafttraining hilft Fußballern bei Antritt und Richtungswechsel (Silva 2015). Eine Studie, die genau diese Übungen mit Zweikämpfen verbindet, gibt es nicht. Satzzahlen und Pausen sind Praxiswerte.',
-    quellen:[['Silva 2015, Sports Medicine Open','https://doi.org/10.1186/s40798-015-0006-z'],['Rønnestad 2011, J Strength Cond Res','https://pubmed.ncbi.nlm.nih.gov/21873897/']]}],
-  ['Schussstärke','Standbein und Hüfte','Sprungkraft, Beinstreckung und kontrollierte Rumpfdrehung.','Auf dem Platz: Nach kurzem Anlauf mit beiden Füßen abwechselnd auf ein Ziel schießen. Erst die Richtung sichern, dann das Tempo erhöhen.',
-   [['Pogo Jumps',2,5],['Landmine Squat und Press',2,6],['Kabelzug-Rotation',2,8]],'https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1072798/full',
-   {last:'Landmine mit etwa 2 Wiederholungen in Reserve. Sprünge schnell und frisch, nie müde.',pause:'Landmine 2 Minuten, sonst 60 bis 90 Sekunden.',woche:'2 Einheiten pro Woche, 6 bis 12 Wochen.',
-    beleg:'Belegt: Sprungtraining verbessert die Schussleistung deutlich, gemessen bei Spielern von 10 bis 23 Jahren (Zhang 2023, 16 Studien). Rumpftraining half Jugendlichen bei der Schussgeschwindigkeit (PLoS One 2024). Für Landmine und Kabelzug bei Erwachsenen gibt es keine direkte Studie, das sind Praxiswerte.',
-    quellen:[['Zhang 2023, Frontiers in Physiology','https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1072798/full'],['PLoS One 2024, Rumpftraining','https://doi.org/10.1371/journal.pone.0305245']]}]
- ];
- function picture(name,parent){
-  if(!Object.hasOwn(motions,name)||typeof fwFigurStart!=='function')return;
-  const b=btn('Bild laden',()=>{},parent,'fe-photo');
-  b.setAttribute('aria-label','Bild vergrößern für '+name);fwFigurStart(b,motions[name]);
-  const guide=fwHilfe(motions[name]);
-  if(guide)b.insertAdjacentHTML('afterend',guide);
- }
- function library(){
-  page('Fußballpläne',home);
-  for(const plan of football){
-   const b=btn(plan[0],()=>preview(plan),dlg,'fe-plan');el('small',plan[1],b)
-  }
- }
- function preview(plan){
-  const [title,,desc,field,items,url]=plan;
-  page(title,library);el('p',desc);
-  el('small','Vorher aufwärmen. Nur vertraute Übungen nutzen. Zwischen den Sätzen erholen und bei Schmerzen abbrechen.');
-  const uebungen=items.map(([name,saetze,wdh])=>{
-   const row=el('div',name,dlg,'fe-row');

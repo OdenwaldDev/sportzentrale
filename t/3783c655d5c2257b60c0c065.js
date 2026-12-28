@@ -1569,7 +1569,7 @@ async function svMeldungZeigen(ids,auftrag={}){
     window.svzUpdateDirekt(owner);void gelesen(true);return;
   }
   M=M.filter(m=>{
-    if(m.data?.typ==='jugendfreigabe')return !m.data.erledigt;
+    if(m.data?.typ==='jugendfreigabe'||m.data?.typ==='spielerstart')return !m.data.erledigt;
     if(m.data?.typ!=='zugang')return true;
     return !m.data.erledigt&&!(typeof zgErledigt!=='undefined'&&zgErledigt.has(m.data.anfrage));
   });

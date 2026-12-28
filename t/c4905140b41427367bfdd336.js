@@ -5,6 +5,73 @@
  },()=>{});
 };
 
+function fiPumpJournal(parent,gear,training,valid){
+ const pad=document.createElement('button');pad.type='button';pad.className='fi-pad';
+ pad.setAttribute('aria-label','Trainingsplan und Fortschritt öffnen');
+ pad.innerHTML='<b>696<br>PUMP</b><small>TRAININGSBUCH</small>';gear.append(pad);
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let sound=false,ctx;
+ try{sound=localStorage.getItem('fi-paper')==='1'}catch{}
+ function turn(){
+  if(!sound||document.hidden||!valid())return;
+  try{
+   ctx??=new AudioContext();const n=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.16),ctx.sampleRate);
+   const v=n.getChannelData(0);let last=0;
+   for(let i=0;i<v.length;i++){last=.72*last+.28*(Math.random()*2-1);v[i]=last*.12*Math.sin(Math.PI*i/v.length)**2}
+   const src=ctx.createBufferSource();src.buffer=n;src.connect(ctx.destination);src.start();
+  }catch{}
+ }
+ parent.addEventListener('close',()=>{ctx?.close().catch(()=>{})},{once:true});
+ pad.onclick=async()=>{
+  if(!valid()||pad.disabled||!parent.open)return;
+  pad.disabled=true;turn();
+  if(!reduced()&&pad.animate)try{await pad.animate([{scale:1},{scale:1.55,rotate:'0deg',translate:'35% -42%'}],{duration:240,easing:'ease-out'}).finished}catch{}
+  pad.disabled=false;
+  if(!valid()||!parent.open)return;
+  const book=document.createElement('dialog');book.className='fi-journal';book.setAttribute('aria-label','696 Pump Trainingsbuch');
+  book.innerHTML='<header><b>696 PUMP</b><button data-audio>Ton</button><button aria-label="Zur Bank">×</button></header><nav><button>Plan</button><button>Verlauf</button></nav><article></article>';
+  parent.append(book);book.showModal();
+  const body=book.querySelector('article'),audio=book.querySelector('[data-audio]'),tabs=book.querySelectorAll('nav button');
+  const ok=()=>book.open&&parent.open&&valid();
+  const sync=()=>{audio.setAttribute('aria-label','Blätterton');audio.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="'+(sound?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 10l5 5m0-5-5 5')+'"/></svg>';audio.setAttribute('aria-pressed',String(sound))};sync();
+  audio.onclick=()=>{sound=!sound;sync();try{localStorage.setItem('fi-paper',sound?'1':'0')}catch{}turn()};
+  book.querySelector('header button:last-child').onclick=()=>book.close();
+  const stop=()=>book.close();parent.addEventListener('close',stop);
+  book.onclose=()=>{parent.removeEventListener('close',stop);book.remove()};
+  let page=-1;
+  function show(next){
+   if(!ok()||page===next)return;
+   if(page!==-1){turn();if(!reduced())body.animate([{transform:'perspective(700px) rotateY('+(next?-16:16)+'deg)',opacity:.5},{transform:'none',opacity:1}],{duration:240})}
+   page=next;body.replaceChildren();body.scrollTop=0;
+   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(next===i)));
+   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;body.append(el);return el};
+   const go=(label,fn)=>{const b=add('button',label);b.onclick=()=>{if(ok()){book.close();parent.close();fn()}}};
+   if(!next){
+    add('h2',training.plan.titel);
+    training.plan.paare.flat().forEach((u,i)=>{const row=add('div',u.titel);row.className='fi-line';const num=document.createElement('small');num.textContent=String(i+1).padStart(2,'0');row.prepend(num)});
+    go('Zum Training →',training.open);
+   }else{
+    const anchor=add('div','');anchor.className='fw-optionen';training.history(body);
+    const history=body.querySelector('.fw-historie');if(history)history.open=true;
+    const weeks=training.blocks;
+    if(Array.isArray(weeks)&&weeks.length===4&&weeks.every(w=>Number.isSafeInteger(w?.saetze)&&w.saetze>=0&&Number.isInteger(w.tage)&&w.tage>=0&&w.tage<=7)){
+     const last=weeks[3],top=Math.max(1,...weeks.map(w=>w.saetze));
+     const trend=add('details','');trend.className='fi-trend';
+     const title=document.createElement('summary');title.textContent='7 Tage · '+last.saetze+' Sätze · '+last.tage+' '+(last.tage===1?'Tag':'Tage');trend.append(title);
+     const bars=document.createElement('div');trend.append(bars);bars.className='fi-weeks';
+     weeks.forEach(w=>{const col=document.createElement('div'),bar=document.createElement('i');bar.style.height=60*w.saetze/top+'px';col.append(String(w.saetze),bar,String(w.bis||'').slice(5).split('-').reverse().join('.'));bars.append(col)});
+     if(Number.isFinite(last.rpe)&&last.rpe>0&&last.rpe<=10&&last.rpe_anzahl>0)trend.append('Ø Anstrengung · '+last.rpe.toLocaleString('de-DE')+'/10');
+    }
+    if(training.health)go('Trackerwerte →',training.health);
+   }
+  }
+  tabs.forEach((b,i)=>b.onclick=()=>show(i));show(0);
+  let start;
+  body.addEventListener('touchstart',e=>{start=e.touches.length===1&&!e.target.closest('select,button,input')?e.touches[0]:null},{passive:true});
+  body.addEventListener('touchend',e=>{if(!start)return;const t=e.changedTouches[0],x=t.clientX-start.clientX,y=t.clientY-start.clientY;start=null;if(Math.abs(x)>Math.max(55,Math.abs(y)*2))show(x<0?1:0)},{passive:true});
+ };
+}
+
 /* =====================================================================
    svm158 (0.99.334): Training im Fit-Inn Satz für Satz (379_fitinn_workout.sql). Präfix fw, FW.
    Albert, 16.12.2026: Übungen mit bewegter Grafik, Empfehlung, echte Wiederholungen und Gewicht, Pause, nächster Satz,

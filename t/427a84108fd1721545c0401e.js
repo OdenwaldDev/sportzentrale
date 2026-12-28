@@ -513,13 +513,17 @@
         setTimeout(()=>{if(!vonHand&&!neu.disabled)void versuch();},1800+Math.random()*800);
       }
     }
-    if(!s.frisch){const jetzt=Date.now();s.frisch={team:jetzt,puls:jetzt,tabelle:jetzt};}
+    if(!s.frisch){const jetzt=Date.now();s.frisch={team:jetzt,puls:jetzt,tabelle:jetzt,karten:jetzt};}
     frischUhr=setInterval(()=>void frischNeu().catch(()=>{}),FRISCH_TAKT);
     if(Date.now()-s.frisch[tab]>FRISCH_ALT)void frischNeu().catch(()=>{});
   }
   async function frischLaden(d,s,tab){
     const n={},hol=(k,aktion,p)=>api2(d,aktion,p).then(x=>{n[k]=x;},()=>{}),vor=!s.spiel||s.spiel.vor_start;
     const fotos=()=>fotosLaden(d,spielerBlick(d,s)).then(x=>{n.fotos=x;},()=>{});
+    if(tab==='karten'){
+      if(!s.vorschau)await Promise.all([hol('spiel','start'),api(d,'stand').then(x=>{n.stand=x;},()=>{})]);
+      return n;
+    }
     if(spielerBlick(d,s)){
       if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[]:[hol('woche','woche')])]);
       if(tab==='puls')await hol('verlauf','verlauf',{filter:s.filter||'alle'});
@@ -571,12 +575,12 @@
     const ort=document.createElement('div');ort.innerHTML=seite(tab,d,extraJetzt);const neu=ort.firstElementChild;if(!neu)return;
     const auf=neu.querySelectorAll('details');alt.querySelectorAll('details').forEach((x,i)=>{if(auf[i])auf[i].open=x.open;});
     // Verglichen wird ohne die Bilder (fotosHolen trägt sie selbst nach) und ohne „Gerade unterwegs“ (hält sich selbst aktuell)
-    const kern=el=>{const c=el.cloneNode(true);c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-jahr]').forEach(x=>x.replaceWith(x.dataset.jahrtag));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
+    const kern=el=>{const c=el.cloneNode(true);c.querySelector('[data-feedposts]')?.replaceChildren();c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-jahr]').forEach(x=>x.replaceWith(x.dataset.jahrtag));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
       c.querySelectorAll('.p696sp-ich').forEach(x=>x.replaceChildren());
       c.querySelectorAll('.bonus [data-spiel="foto"]').forEach(x=>{
         x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-label');x.textContent='Foto';
       });return c.outerHTML;};
-    if(kern(alt)===kern(neu)){if(tab==='puls'&&s.spiel?.vor_start&&alt.querySelector('.p696sp-vorfoto:not(:has(img))'))vorFotos(dlg,d,s,o.msg);return;}
+    if(kern(alt)===kern(neu)){if(tab==='puls')feedPosts(dlg,d,s);if(tab==='puls'&&alt.querySelector('.p696sp-vorfoto:not(:has(img))'))vorFotos(dlg,d,s,o.msg);return;}
     alt.querySelectorAll('input[name]').forEach(x=>{const y=x.value&&neu.querySelector('input[name="'+CSS.escape(x.name)+'"]');if(y)y.value=x.value;});
     const laeufer=alt.querySelector('[data-unterwegs]');if(laeufer)neu.querySelector('[data-unterwegs]')?.replaceWith(laeufer);
     const f=alt.contains(document.activeElement)?document.activeElement:null,merk=f&&(f.name?'[name="'+CSS.escape(f.name)+'"]':Object.entries(f.dataset).filter(([k])=>['spiel','go','eintrag','ref','id','pack'].includes(k)).map(([k,v])=>'[data-'+k+'="'+CSS.escape(v)+'"]').join(''));

@@ -531,15 +531,17 @@
   const kopfz=(links,x)=>'<div class="p696sp-zeile zwischen"><b>'+links+'</b><span class="p696sp-leise klein">'+esc(vorTxt(x.am))+'</span></div>';
   const verfallen=x=>x?.verfallen?'<span class="p696sp-marke" data-verfallen>Verfallen</span>':'';  // nur bei eigenen Packs (524)
   // Bonus-Pack im Verlauf; die Foto-Aufgabe steht so auch auf „Vor dem Start“ (527)
+  const rundenFoto=x=>x.typ==='bonus'&&!x.gestrichen&&x.status!=='gestrichen'&&typeof x.foto==='string'&&
+    ((x.quelle==='aufgabe'&&x.foto.startsWith('a:'))||(['gemeinsam','lager'].includes(x.quelle)&&x.foto.startsWith('g:')));
   function bonusKarte(s,x){
     const titel=x.quelle==='mauer'?'Schallmauer geknackt':x.quelle==='lager'?'Trainingslager':x.quelle==='gemeinsam'?'Gemeinsam gelaufen':x.quelle==='doppelpass'?'Doppelpass':x.quelle==='aufgabe'?'Foto-Aufgabe':x.quelle==='wochenziel'?'Wochenziel geschafft':x.quelle==='stempel'?'Stempelkarte':'Bonus-Pack';
     return '<li class="p696sp-k p696sp-ev bonus">'+kopfz(esc(titel),x)+'<p class="p696sp-evtext">'+esc(x.name)+' · '+esc(x.text||'')+'</p>'+
       '<div class="p696sp-zeile zwischen unten"><span class="p696sp-pmarke" style="--garn:'+GARN[x.stufe]+'">'+esc(STUFE[x.stufe].toUpperCase())+'-PACK</span>'+verfallen(x)+'<span class="p696sp-zeile">'+
-      (x.foto?'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':'')+evDaumen(s,x)+'</span></div>'+fotoKommentare(s,x)+'</li>';
+      (rundenFoto(x)?'<button type="button" class="p696sp-knopf" data-spiel="foto" data-ref="'+esc(x.foto)+'" data-titel="'+esc(x.name+' · '+(x.text||''))+'">Foto</button>':'')+evDaumen(s,x)+'</span></div>'+fotoKommentare(s,x)+'</li>';
   }
   // Kommentare unter einem Foto der Runde (531). Ein älterer Server liefert keine, dann steht hier nichts.
   function fotoKommentare(s,x){
-    if(!x.foto||!Array.isArray(x.kommentare))return '';
+    if(!rundenFoto(x)||!Array.isArray(x.kommentare))return '';
     return '<div class="p696sp-kommentare p696sp-fotokommentare" data-fotokommentare="'+esc(x.foto)+'">'+x.kommentare.map(k=>'<p><span><b>'+esc(k.name)+'</b> '+esc(k.text)+'</span>'+
         (k.weg?'<button type="button" class="p696sp-kweg" data-spiel="fotokommentar-weg" data-id="'+esc(k.id)+'" aria-label="Kommentar von '+esc(k.name)+' löschen">Löschen</button>':'')+'</p>').join('')+
       (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
@@ -547,7 +549,8 @@
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
   function spielVerlaufHtml(d,s){
     const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=s.spielverlauf?.eintraege||[];
-    const alle=vor?liste.filter(x=>x.typ==='bonus'&&x.quelle==='aufgabe'&&x.foto&&!x.gestrichen):liste;
+    const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='alle'?liste.filter(rundenFoto):
+      liste.filter(x=>['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ));
     // „Meine“ filtert auf dem Gerät. Eigene Einträge in Prüfung sind immer dabei, auch wenn der Verlauf so weit nicht zurückreicht.
     const v=f!=='meine'?alle:[...alle.filter(x=>x.meins),...meineOffenen(s).filter(e=>!alle.some(x=>x.einheit===e.id)).map(e=>({...e,typ:'einheit',einheit:e.id,id:'e:'+e.id}))].sort((a,b)=>new Date(b.am)-new Date(a.am));
     const daumen=x=>evDaumen(s,x);
@@ -584,13 +587,12 @@
       return '<li class="p696sp-k p696sp-ev klein">'+kopfz('Spielleitung',x)+'<p class="p696sp-evtext">'+esc(x.text)+(x.name?' · '+esc(x.name):'')+'</p>'+(x.grund?'<p class="p696sp-grund">'+esc(x.grund)+'</p>':'')+'</li>';
     };
     // Vor dem Start nur aktuelle Aufgabenfotos, keine internen Eingriffe. Filter und Beiträge kommen mit den ersten Läufen.
-    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Verlauf',ichKnopf)+fotoAufgabeVor(s)+
+    if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+fotoAufgabeVor(s)+
       (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':'<div class="p696sp-k"><p>'+(fotoVor(s)?.au.aufgabe?'Noch ist kein Foto da. Mach den Anfang.':'Hier steht noch nichts. Mit dem Start der Runde geht es los.')+'</p></div>')+'</div>';
-    return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Verlauf',ichKnopf)+
-      '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle','Alle'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
-      (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch nichts in dieser Runde.')+'</p></div>')+
-      (s.teilnahme?zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde'):'')+
-      '<p class="p696sp-leise klein mitte">Die gelaufene Route zeigt der Verlauf nie.</p></div>';
+    return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+
+      '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle','Fotos'],['team','Team'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
+      (f==='alle'&&s.teilnahme&&!spielerBlick(d,s)?zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde')+'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
+      (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':f==='alle'&&s.teilnahme&&!spielerBlick(d,s)?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
   }
 
   // Teamfeed als Blatt der Spielschicht (Lukas, 23.12.2026): Foto, Text, Posten. Darunter, was die anderen geteilt haben, eigenes lässt sich löschen.
@@ -611,6 +613,37 @@
       throw new Error('Bitte ein kleineres Foto wählen.');
     }finally{URL.revokeObjectURL(src);}
   }
+  async function feedPosts(dlg,d,s){
+    const box=dlg.querySelector('[data-feedposts]'),uid=P696Tracker.owner();
+    if(!box||!uid||!s?.teilnahme||spielerBlick(d,s))return;
+    const token=box.__lesen={},aktuell=()=>dlg.open&&dlg.contains(box)&&box.__lesen===token&&uid===P696Tracker.owner()&&states.get(d)===s;
+    const rpc=(aktion,daten={})=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid);
+    function zeigen(r){
+      if(!aktuell())return;
+      if(!Array.isArray(r?.posts))throw Error();
+      const html=r.posts.map((x,i)=>{
+        const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
+        const name=x.meins?'Du':esc(x.name);
+        return '<article class="p696sp-k" data-post="'+esc(x.id)+'">'+kopfz(name,x)+
+          (bild?'<img '+(i?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
+          (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+
+          (x.meins?'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(x.jubel||0)+'</span></button>')+'</article>';
+      }).join('');
+      box.innerHTML=html||(!box.parentElement.querySelector('.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
+    }
+    box.onclick=async e=>{
+      const b=e.target.closest('[data-jubel]');
+      if(!aktuell()||!b||b.disabled)return;
+      b.disabled=true;
+      try{zeigen(await rpc('jubel',{id:b.dataset.jubel}));}
+      catch{if(aktuell()){b.disabled=false;b.textContent='Erneut versuchen';}}
+    };
+    try{zeigen(await rpc('lesen'));}
+    catch{if(aktuell()){
+      box.innerHTML='<button type="button" class="p696sp-knopf">Beiträge erneut laden</button>';
+      box.firstChild.onclick=()=>feedPosts(dlg,d,s);
+    }}
+  }
   function teamfeed(dlg,d,msg){
     if(dlg.querySelector('dialog[open][aria-label="Beitrag teilen"]'))return;
     const uid=P696Tracker.owner(),ruf=(aktion,daten={})=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid);
@@ -628,6 +661,7 @@
         msg('Gepostet.');
       },'Posten',null);
     sub.ohneNeuladen=true;
+    sub.addEventListener('close',()=>feedPosts(dlg,d,states.get(d)),{once:true});
     const input=sub.querySelector('input[name=foto]'),weg=sub.querySelector('[data-fotoweg]'),vorschau=sub.querySelector('[data-feedbild]'),status=sub.querySelector('.p696sp-status'),wahlFeld=sub.querySelector('[data-feedfoto-wahl]');
     const zeig=()=>{vorschau.hidden=!bild;if(bild)vorschau.src=bild;else vorschau.removeAttribute('src');weg.hidden=!bild;sub.querySelector('[data-fotoname]').textContent=bild?'Anderes Foto wählen':'Foto wählen';};
     input.onchange=async()=>{
@@ -740,16 +774,14 @@
 
   // Verlauf aus den Einheiten (Stufe 1): nur Rückfall, wenn der Spielverlauf nicht lädt. Gleiche Seite wie 04.
   function verlaufHtml(d,s){
-    const v=s.verlauf||{},ab=Number(s.werte?.einheit_meter)||3000,eintraege=(v.eintraege||[]).filter(e=>e.art!=='lauf'||Number(e.meter)>=ab),  // kurze Läufe zählen nur für die Kilometer (512)
-      eingriffe=v.eingriffe||[];
+    const v=s.verlauf||{},ab=Number(s.werte?.einheit_meter)||3000,eintraege=(v.eintraege||[]).filter(e=>e.art!=='lauf'||Number(e.meter)>=ab);  // kurze Läufe zählen nur für die Kilometer (512)
     const ein=eintraege.map(e=>'<li class="p696sp-k p696sp-ev einheit'+(e.status==='gestrichen'?' weg':'')+'"><div class="p696sp-evhaupt"><div class="p696sp-zeile zwischen"><b>'+esc(e.name)+'</b><span class="p696sp-leise klein">'+esc(wann(e.am))+'</span></div>'+
       '<div class="p696sp-evwert">'+zeile(e)+'</div><div class="p696sp-marken">'+marke(e)+'</div>'+
       (e.status==='gestrichen'&&e.grund?'<p class="p696sp-grund">Grund: '+esc(e.grund)+'</p>':'')+
       '<div class="p696sp-zeile unten">'+meldeKnopf(s,e,e.id)+'</div>'+'</div>'+
       (e.bild?'<button type="button" class="p696sp-beleg" data-spiel="nachweis" data-id="'+esc(e.id)+'">Nachweis</button>':'')+'</li>').join('');
-    const eingr=eingriffe.slice(0,20).map(x=>'<li class="p696sp-k p696sp-ev klein"><div class="p696sp-zeile zwischen"><b>Spielleitung</b><span class="p696sp-leise klein">'+esc(wann(x.am))+'</span></div><p class="p696sp-evtext">'+esc(x.text)+(x.name?' · '+esc(x.name):'')+'</p>'+(x.grund?'<p class="p696sp-grund">'+esc(x.grund)+'</p>':'')+'</li>').join('');
-    return '<div class="p696sp p696sp-seite" data-spiel-verlauf>'+kopf('','Verlauf',ichKnopf)+
-      (ein||eingr?'<ul class="p696sp-evliste">'+ein+eingr+'</ul>':'<div class="p696sp-k"><p>Noch keine Einheit in dieser Runde.</p></div>')+
+    return '<div class="p696sp p696sp-seite" data-spiel-verlauf>'+kopf('','Feed',ichKnopf)+
+      (ein?'<ul class="p696sp-evliste">'+ein+'</ul>':'<div class="p696sp-k"><p>Noch keine Einheit in dieser Runde.</p></div>')+
       '<p class="p696sp-leise klein mitte">Die gelaufene Route zeigt der Verlauf nie.</p></div>';
   }
   function leitungHtml(d,s){
@@ -1140,13 +1172,41 @@
       slot.firstChild.onclick=()=>{slot.replaceChildren();slot.hidden=true;jahrBinden(dlg,d,s)};
     });
   }
+  function tischPacks(sp,owner){
+    if(!owner||!sp?.teilnahme||sp.pause||!Array.isArray(sp.packs_offen))return [];
+    const day=heute(),clock=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+    const seen=new Set();
+    return zuerst(sp.packs_offen.filter(x=>{
+      if(!x?.id||seen.has(x.id)||!Object.hasOwn(GARN,x.stufe)||x.meins!==true||x.person&&x.person!==owner||x.geoeffnet||x.gestrichen||x.quelle==='test')return false;
+      if(x.ablauf&&(x.ablauf<day||x.ablauf===day&&clock>(x.ablauf_zeit||'23:59')))return false;
+      seen.add(x.id);return true;
+    }));
+  }
   function kartenHtml(d,s){
-    const sp=s.spiel||{},hand=Array.isArray(sp.hand)?sp.hand:[];
+    if(!s.vorschau&&(!s.deskOwner||s.deskOwner!==P696Tracker.owner()))return '';
+    const sp=s.spiel||{},hand=Array.isArray(sp.hand)?sp.hand.filter(x=>x&&x.meins!==false&&(!x.besitzer||x.besitzer===s.deskOwner)):[];
+    const active=hand.some(x=>x.aktiviert);
+    const visible=hand.filter(x=>{
+      if(!x.id||x.aktiviert||typeof sp.laufkarten_an!=='boolean'||!Object.hasOwn(SONDER,x.sonder))return false;
+      if(x.sonder==='vorlage')return Array.isArray(x.vorlage_an)&&x.vorlage_an.length>0;
+      if(x.sonder==='videobeweis')return !!x.video_an;
+      if(ANGRIFF.has(x.sonder))return EX&&sp.angriffe_an===true;
+      return sp.laufkarten_an&&!active&&x.spielbar===true&&['joker','doppelpack','elfmeter','doppelpass'].includes(x.sonder);
+    });
+    const packs=s.vorschau?[]:tischPacks(sp,s.deskOwner),pack=packs[0];
+    const totals=s.summen||{},distance=Number.isFinite(totals.meter)?km(totals.meter):'·';
+    const book=!s.vorschau&&sp.teilnahme||s.squad?.squad?.length||s.squad?.bank?.length;
+    const desk='<div class="rc-desk"><div class="rc-objects">'+
+      (book?'<button type="button" class="rc-book" data-sammelbuch '+(!s.vorschau&&sp.teilnahme?'data-unikate':'')+' aria-label="Mörlini öffnen"><img src="project696/media/696-moerlini.webp" alt="Mörlini"></button>':'')+
+      '<button type="button" class="rc-watch" aria-label="Meine Laufwerte" data-desk-open="stats"><img src="project696/media/696-watch.webp" alt=""><b>'+distance+'<small>KM</small></b></button>'+
+      (pack?'<button type="button" class="rc-parcel" data-spiel="oeffnen" data-pack="'+esc(pack.id)+'" aria-label="'+esc(packName(pack))+' öffnen">'+packs.slice(0,4).reverse().map(x=>packSvg(x.stufe,false,lookArt(x))).join('')+'<b>'+packs.length+'</b></button>':'')+
+      (visible.length?'<button type="button" class="rc-stack" data-desk-open="hand" aria-label="Meine Karten öffnen">'+visible.slice(0,3).reverse().map(x=>'<span class="rc-mini">'+heimdruck(x.sonder)+'</span>').join('')+'<b>'+visible.length+'</b></button>':'')+
+      '</div></div>';
+    const stacks=new Map();
+    for(const card of hand)stacks.set(card.sonder,(stacks.get(card.sonder)||0)+1);
     const art=k=>ANGRIFF.has(k)?'angriff':k==='schienbeinschoner'?'schutz':'karte';
     const zeig=hand.slice(-3);
     const fach=zeig.length?'<div class="p696sp-fach n'+zeig.length+'" tabindex="0" role="group" aria-label="Zuletzt gesammelt">'+zeig.map((x,i)=>'<div class="p696sp-sonder '+art(x.sonder)+' '+patchTon(x.sonder)+(i===zeig.length-1?' vorn':'')+'">'+heimdruck(x.sonder)+'</div>').join('')+'</div>':'';
-    const stacks=new Map();
-    for(const card of hand)stacks.set(card.sonder,(stacks.get(card.sonder)||0)+1);
     const handTxt=hand.length&&typeof sp.laufkarten_an==='boolean'?laufkartenHand(hand,sp.laufkarten_an,sp.angriffe_an,sp):hand.length?
       '<p class="p696sp-leise klein">Ausspielen geht noch nicht.</p><ul class="p696sp-handliste">'+Array.from(stacks,([key,count])=>'<li>'+itemPatch(key)+'<b>'+esc((SONDER[key]||[key])[0])+(count>1?' ×'+count:'')+'</b><span class="p696sp-leise klein">'+esc((SONDER[key]||[0,''])[1])+'</span></li>').join('')+'</ul>':
       '<div class="p696sp-k"><b>Noch keine Sonderkarte</b><span class="p696sp-leise">Du findest sie in Packs.</span></div>';
@@ -1156,12 +1216,14 @@
     const naechster=Object.keys(schritte).map(Number).sort((a,b)=>a-b).find(x=>x>n),letzter=Object.keys(schritte).map(Number).sort((a,b)=>b-a)[0];
     const mauern=(liste,best)=>(liste||[]).map(m=>'<li class="'+(m.geknackt?'ok':'')+'" aria-label="'+mauerTxt(m.zeit)+(m.geknackt?' geknackt':best?', noch '+dauer(best-m.zeit+1):', offen')+'"><b aria-hidden="true">'+mauerTxt(m.zeit)+'</b><span aria-hidden="true">'+(m.geknackt?'✓':best?'NOCH '+dauer(best-m.zeit+1):'OFFEN')+'</span></li>').join('');
     const mauerBlock=(titel,liste,best,strecke)=>!(liste||[]).length?'':'<div class="p696sp-mauerblock" data-mauern="'+strecke+'"><div class="p696sp-zeile zwischen p696sp-zeitenkopf"><b class="p696sp-heim mittel">'+titel.replace(/(10|5) km$/, '<span class="rc-unit">$1 km</span>')+'</b><span class="p696sp-leise klein">'+(best?'Bestzeit '+dauer(best):'noch keine Zeit')+'</span></div><ul class="p696sp-mauern2">'+mauern(liste,best)+'</ul></div>';
-    return '<div class="p696sp p696sp-seite" data-spiel-karten>'+kopf('','Deine Karten',ichKnopf,hand.length===1?'1 Karte gesammelt':hand.length+' Karten gesammelt')+(!s.vorschau&&sp.teilnahme?'<button type="button" class="ub-link" data-sammelbuch data-unikate><span>Mörlini</span><small>Stickeralbum</small></button>':(s.squad?.squad?.length||s.squad?.bank?.length)?'<button class="p696sp-knopf" data-sammelbuch type="button">Sammelalbum</button>':'')+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+fach+handTxt+
-      '<div class="p696sp-stempelkarte"><div class="p696sp-zeile zwischen p696sp-sammelkopf"><b class="p696sp-heim mittel">Stempelkarte</b><span class="p696sp-leise klein">'+esc(n)+' von 16 Einheiten</span></div><div class="p696sp-stempel2" role="group" aria-label="16 Trainingsstempel">'+stempel+'</div>'+
-        '<p class="p696sp-goldtext">'+(naechster?'Noch '+(naechster-n)+(naechster-n===1?' Einheit':' Einheiten')+' bis zum '+esc(STUFE[schritte[naechster]])+'-Pack.'+(letzter&&letzter!==naechster?' Am Ende wartet ein '+esc(STUFE[schritte[letzter]])+'-Pack.':''):'Stempelkarte voll.')+'</p></div>'+
+    return '<div class="p696sp p696sp-seite" data-spiel-karten data-frisch="karten">'+kopf('','Meine Sammlung',ichKnopf,'')+desk+
+      '<details class="rc-drawer" data-drawer="hand"><summary>Karten · '+hand.length+'</summary>'+fach+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+handTxt+'</details>'+
+      '<details class="rc-drawer" data-drawer="stats"><summary>Meine Laufwerte</summary><p>'+distance+' km · '+esc(totals.einheiten??'·')+' Einheiten · '+esc(totals.minuten??'·')+' min</p>'+
+      (Number.isInteger(st.n)&&st.schritte?'<div class="p696sp-stempelkarte"><div class="p696sp-zeile zwischen p696sp-sammelkopf"><b class="p696sp-heim mittel">Stempelkarte</b><span class="p696sp-leise klein">'+esc(n)+' von 16 Einheiten</span></div><div class="p696sp-stempel2" role="group" aria-label="16 Trainingsstempel">'+stempel+'</div>'+
+        '<p class="p696sp-goldtext">'+(naechster?'Noch '+(naechster-n)+(naechster-n===1?' Einheit':' Einheiten')+' bis zum '+esc(STUFE[schritte[naechster]])+'-Pack.'+(letzter&&letzter!==naechster?' Am Ende wartet ein '+esc(STUFE[schritte[letzter]])+'-Pack.':'') :n>=16?'Stempelkarte voll.':'')+'</p></div>':'')+
       (sp.mauern?.liste?.length||sp.mauern?.zehn?.length?'<div class="p696sp-k rc-milestones">'+mauerBlock('Schallmauern 5 km',sp.mauern?.liste,sp.mauern?.best,5)+mauerBlock('Schallmauern 10 km',sp.mauern?.zehn,sp.mauern?.best_zehn,10)+
         '<p class="p696sp-leise klein">Jede Schallmauer bringt einmal ein Gold-Pack. Laufband zählt hier nicht.</p></div>':'')+
-      zeilenKnopf('regeln','Alle Karten und Chancen','',' data-teil="sonder"')+'</div>';
+      zeilenKnopf('regeln','Alle Karten und Chancen','',' data-teil="sonder"')+'</details></div>';
   }
 
   // Reiter der Hülle: vor der Anmeldung ohne Leiste (11), vor dem Start Start, Verlauf und Tabelle (Lukas, 24.12.2026), danach dazu Squad und Karten (01).
@@ -1176,7 +1238,7 @@
     if(!s&&laufZurueck(d))erlaubt.push('lauf');
     if(!spielerBlick(d,s)&&(!s||s.anmeldung||!sp?.teilnahme))return {nav:[],erlaubt};
     erlaubt.push('profil','karten','puls','tabelle');
-    const leiste=[['team','Start'],['puls','Verlauf'],['squad','Squad'],['tabelle','Tabelle'],['karten','Karten']];
+    const leiste=[['team','Start'],['puls','Feed'],['squad','Squad'],['tabelle','Tabelle'],['karten','Karten']];
     if(!sp.vor_start){erlaubt.push('squad');if(!s.vorschau)erlaubt.push('lauf')}
     return {nav:leiste.filter(([k])=>!sp.vor_start||['team','puls','tabelle'].includes(k)).map(([k,t])=>[k,t,ikon(k)]),erlaubt};
   }
@@ -1192,11 +1254,11 @@
   function seite(tab,d,extra){
     const s=states.get(d);extraJetzt=extra||null;
     if(!s)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Einen Moment')+laufZurueck(d)+'<div class="p696sp-k"><p>Die Runde lädt gerade nicht.</p><button type="button" class="p696-btn primary" data-runde-neu>Erneut laden</button></div></div>';
-    if(tab==='puls'&&s.feedLaedt&&!s.spielverlauf)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Verlauf')+'<p role="status" data-feed-laden>Beiträge werden geladen …</p></div>';
+    if(tab==='puls'&&s.feedLaedt&&!s.spielverlauf)return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Feed')+'<p role="status" data-feed-laden>Beiträge werden geladen …</p></div>';
     if(tab==='admin'&&s.spielleitung&&s.leitung)return leitungHtml(d,s);
     if(spielerBlick(d,s)&&tab!=='admin'){
       if(tab==='tabelle'&&!Array.isArray(s.tabelle?.zeilen)||tab==='puls'&&!Array.isArray(s.spielverlauf?.eintraege))
-        return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club',tab==='puls'?'Verlauf':'Tabelle')+'<button type="button" class="p696-btn" data-runde-neu>Erneut laden</button></div>';
+        return '<div class="p696sp p696sp-seite">'+kopf('696 Run Club',tab==='puls'?'Feed':'Tabelle')+'<button type="button" class="p696-btn" data-runde-neu>Erneut laden</button></div>';
       if(tab==='karten')return kartenHtml(d,s);
     }else if(s.anmeldung&&tab!=='admin')return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
@@ -1215,7 +1277,7 @@
   function html(){return '';}
   function vorFotos(dlg,d,s,msg){
     dlg.__vorBilder?.disconnect();
-    if(!s.spiel?.vor_start||typeof IntersectionObserver==='undefined')return;
+    if(!dlg.querySelector('[data-spiel-verlauf]')||typeof IntersectionObserver==='undefined')return;
     const uid=P696Tracker.owner(),wartend=[];
     let aktiv=0;
     const aktuell=b=>dlg.open&&dlg.contains(b)&&uid===P696Tracker.owner()&&dlg.__vorBilder===io;
@@ -1295,7 +1357,7 @@
         if(!['eintragen','oeffnen','tabtab','filter','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
       }
     }
-    vorFotos(dlg,d,s,msg);
+    vorFotos(dlg,d,s,msg);feedPosts(dlg,d,s);
     probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
     if(panel&&!panel.querySelector('.rc-run-hand')&&s.spiel?.laufkarten_an&&Array.isArray(s.spiel.hand)){
@@ -1310,14 +1372,14 @@
         else panel.append(box);
       }
     }
-    for(const face of dlg.querySelectorAll('[data-spiel-karten] .rc-print:not([role])')){
+    for(const face of dlg.querySelectorAll('[data-spiel-karten] :is(.rc-hand,.p696sp-fach) .rc-print:not([role])')){
       face.tabIndex=0;face.setAttribute('role','button');
       face.setAttribute('aria-label',face.querySelector('b').textContent+' vergrößern');
       face.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();face.click();}};
       face.onclick=()=>{
         if(dlg.querySelector('.rc-inspect'))return;
         const viewer=document.createElement('dialog');
-        const cards=[...dlg.querySelectorAll('[data-spiel-karten] .rc-print')].filter(el=>el===face||el.getClientRects().length);
+        const cards=[...face.closest('.rc-hand,.p696sp-fach').querySelectorAll('.rc-print')].filter(el=>el===face||el.getClientRects().length);
         let index=cards.indexOf(face),copy,drag=null;
         viewer.className='rc-inspect';
         viewer.innerHTML='<button type="button" aria-label="Schließen" autofocus>×</button>';
@@ -1545,6 +1607,58 @@
     dlg.querySelectorAll('[data-spiel]').forEach(bindSpiel);
     // Eingabetaste schickt den Kommentar ab
     dlg.querySelectorAll('[data-fotokommentare] input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();i.parentElement.querySelector('button').click();}});
+    const desk=dlg.querySelector('.rc-objects');
+    if(desk){
+      const owner=P696Tracker.owner(),motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const page=desk.closest('[data-spiel-karten]');
+      const currentDesk=()=>page.isConnected&&dlg.open&&owner&&owner===P696Tracker.owner()&&!window.__svbcOut&&states.get(d)===s;
+      const checkDesk=e=>{
+        if(currentDesk())return;
+        e?.preventDefault();e?.stopImmediatePropagation();
+        clearInterval(control);page.replaceChildren();page.hidden=true;
+      };
+      const control=setInterval(checkDesk,350);
+      page.addEventListener('click',checkDesk,true);
+      page.addEventListener('keydown',checkDesk,true);
+      let lifted=null,pass=false;
+      desk.addEventListener('click',async e=>{
+        const item=e.target.closest('button');
+        if(!item)return;
+        if(!owner||owner!==P696Tracker.owner()||states.get(d)!==s||window.__svbcOut||
+           item.dataset.pack&&!tischPacks(s.spiel,owner).some(x=>x.id===item.dataset.pack)){
+          e.preventDefault();e.stopImmediatePropagation();item.hidden=true;return;
+        }
+        if(pass||!motion()||!item.animate)return;
+        e.preventDefault();e.stopImmediatePropagation();
+        if(lifted)return;
+        const r=item.getBoundingClientRect(),area=desk.closest('.rc-desk').getBoundingClientRect();
+        const scale=Math.min(area.width*.76/r.width,area.height*.78/r.height,3);
+        const pos=(area.left+area.width/2-r.left-r.width/2)+'px '+(area.top+area.height/2-r.top-r.height/2)+'px';
+        item.classList.add('rc-lift');lifted=item.animate([
+          {translate:'0px 0px',rotate:getComputedStyle(item).rotate,scale:1,transform:'perspective(700px) rotateX(0deg)'},
+          {translate:pos,rotate:'0deg',scale,transform:'perspective(700px) rotateX(-9deg)'}
+        ],{duration:340,fill:'forwards',easing:'cubic-bezier(.2,.72,.26,1)'});
+        try{
+          await lifted.finished;
+          if(item.isConnected&&dlg.open&&owner&&owner===P696Tracker.owner()&&states.get(d)===s&&!item.disabled){
+            pass=true;item.click();
+          }
+        }catch{}finally{
+          pass=false;lifted.cancel();item.classList.remove('rc-lift');lifted=null;
+        }
+      },true);
+      for(const obj of desk.querySelectorAll('[data-desk-open]'))obj.onclick=()=>{
+        const drawer=dlg.querySelector('[data-drawer="'+obj.dataset.deskOpen+'"]');
+        if(!drawer)return;
+        drawer.open=true;drawer.querySelector('summary').focus({preventScroll:true});
+        drawer.scrollIntoView({block:'start',behavior:'instant'});
+        drawer.ontoggle=()=>{
+          if(drawer.open||!obj.isConnected)return;
+          desk.closest('.rc-desk').scrollIntoView({block:'start',behavior:'instant'});obj.focus({preventScroll:true});
+          if(motion())obj.animate([{scale:1.16},{scale:1}],{duration:235,easing:'ease-out'});
+        };
+      };
+    }
     const buch=dlg.querySelector('[data-sammelbuch]'),buchKonto=P696Tracker.owner();
     const buchAktuell=()=>buchKonto&&buchKonto===P696Tracker.owner()&&buch.isConnected&&dlg.open&&states.get(d)===s;
     if(buch)buch.onclick=async()=>{

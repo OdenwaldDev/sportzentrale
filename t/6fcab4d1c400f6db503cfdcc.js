@@ -207,7 +207,7 @@ const P696Spiel = (() => {
   const states=new WeakMap(),wahl=Object.create(null);  // wahl: Filter und offene Reiter je Runde, überlebt neue d-Objekte
   const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
   const api=(d,aktion,p={})=>P696Tracker.rpc('p696_einheit',{c:d.id,aktion,p});
-  const api2=(d,aktion,p={})=>P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p});
+  const api2=(d,aktion,p={})=>P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p:aktion==='verlauf'&&p?.filter==='team'?{...p,filter:'alle'}:p});
   const api3=(d,aktion,p={})=>P696Tracker.rpc('p696_spielerfotos',{c:d.id,aktion,p});
   const STUFE={bronze:'Bronze',silber:'Silber',gold:'Gold',legende:'Legende'};
   const RANG={bronze:1,silber:2,gold:3,legende:4};
@@ -305,6 +305,7 @@ const P696Spiel = (() => {
   const SCHRITTE=13;
   async function refresh(d,schritt,preview,feedBereit,aktuellNoch=()=>true){
     if(!d?.spiel){states.delete(d);return;}
+    const deskOwner=P696Tracker.owner();
     // Jeder Abruf zählt einmal, auch wenn er entfällt oder scheitert. Fehlt einer, bleibt der Rest nutzbar.
     const lade=(an,f)=>(an?Promise.resolve().then(f).catch(()=>null):Promise.resolve(null)).finally(()=>schritt?.());
     // 11 Anmeldung: Wer noch nicht dabei ist, bekommt Text und Vorschau der Einwilligung vom Server
@@ -361,7 +362,8 @@ const P696Spiel = (() => {
     const [leitung,tabelle,squad]=await nebenP;
     const [spielverlauf,verlauf]=feedBereit?[]:await feedP;
     if(!aktuellNoch())return;
-    states.set(d,{...s,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
+    if(deskOwner!==P696Tracker.owner())return;
+    states.set(d,{...s,deskOwner,endstand,verlauf,leitung,spiel,spielverlauf,tabelle,squad,filter,duell,aufgabe,abschluss:abschluss?.abschluss||null,woche,gesamt,wsicht,meinFoto:fotos?.mein||null,tabTab:w0.tab||'gold'});
     if(feedBereit){
       const view=states.get(d);
       view.feedLaedt=true;

@@ -1036,18 +1036,34 @@ window.svLadeRing=function(anchor,seconds,active,done=false){
  if(el.lastChild.lastChild.textContent!==sub)el.lastChild.lastChild.textContent=sub;
 };
 
-window.svRingside=function(valid,onXP){
+window.svRingside=function(valid,onXP,training){
  if(!valid()||document.querySelector('dialog.ringbuch[open]'))return;
  const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
  const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
- const dlg=document.createElement('dialog');dlg.className='ringbuch';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
- dlg.innerHTML='<header><b>Mörlini / Fit-Inn</b><button type="button" aria-label="Schließen">×</button></header><h2>Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section>';
+ const dlg=document.createElement('dialog');dlg.className='ringbuch fi-locker';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
+ dlg.innerHTML='<header><b>Mörlini / Fit-Inn</b><button type="button" aria-label="Schließen">×</button></header><div class="fi-bench"><div class="fi-gear"><button class="fi-book" aria-label="Fit-Inn-Sammlung öffnen"><img alt="" src="project696/media/696-moerlini.webp"></button><button class="fi-watch" aria-label="Meine Fit-Inn-Werte"><img alt="" src="project696/media/696-pump-clock.webp"><b></b></button></div></div><main><h2 tabindex="-1">Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section></main>';
  const grid=dlg.querySelector('section'),info=dlg.querySelector('output');
  dlg.querySelector('button').onclick=()=>dlg.close();
  document.body.append(dlg);dlg.showModal();
  const watch=setInterval(()=>{if(!valid())dlg.close()},400);
  dlg.onclose=()=>{clearInterval(watch);dlg.remove()};
  const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b};
+ const gear=dlg.querySelector('.fi-gear'),face=gear.querySelector('.fi-watch b'),bench=dlg.querySelector('.fi-bench');
+ const back=button('‹ Bank',()=>{if(valid()){dlg.scrollTop=0;gear.querySelector('.fi-book').focus({preventScroll:true})}});
+ back.className='fi-return';dlg.querySelector('header b').after(back);
+ const reveal=target=>{
+  if(!valid()||!dlg.open)return;
+  target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  target.focus({preventScroll:true});
+ };
+ gear.querySelector('.fi-book').onclick=()=>reveal(dlg.querySelector('h2'));
+ gear.querySelector('.fi-watch').onclick=()=>reveal(bonus);
+ dlg.onscroll=()=>back.hidden=dlg.scrollTop<bench.clientHeight/2;back.hidden=true;
+ if(training?.feed){
+  const link=button('Feed',()=>{if(valid()&&dlg.open)training.feed()});
+  link.className='fi-feed';bench.append(link);training.badge?.(link);
+ }
+ if(training?.plan?.paare?.flat().length)fiPumpJournal(dlg,gear,training,valid);
  const grades=['','Bronze','Silber','Gold','Legende'];
  const exercises=['ausfallschritt','einbeinstand','fersenstand','kb_swing','kabel_rotation','kb_rudern','hexbar','burpee_box','landmine_press'];
  const labels=['Ausfallschritt','Balance','Antritt +25 XP','Swing','Doppelzeit · 2× XP','Doppelpack +50 XP','Hexbar','Box Burpee','Kraftwerk +100 XP'];
@@ -1059,16 +1075,24 @@ window.svRingside=function(valid,onXP){
    img.src=booster?'project696/media/696-'+booster+'.webp':'fitness/'+exercises[k.id]+'.webp';caption.textContent=labels[k.id]+' · '+['','Common','Rare','Epic'][k.rang]}
   img.alt='';el.append(img,caption);return el;
  }
- const bonus=dlg.querySelector('.fi-bonus');
+ const bonus=dlg.querySelector('.fi-bonus');bonus.tabIndex=-1;
+ let revision=0;
  async function load(key=null){
+  if(!dlg.open||!valid())return;
+  gear.querySelector('.fi-foil')?.remove();face.textContent='';
+  const request=++revision,current=()=>request===revision&&dlg.open&&valid();
   bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
-  let timer;
+  let timer,packReceived=false;
   try{
    const timeout=new Promise((_,reject)=>{timer=setTimeout(reject,10000)});
    const state=await Promise.race([SVB.sb.rpc('fitinn_pack',{p_id:key}),timeout]);
-   if(!dlg.open||!valid())return;
+   if(!current())return;
    if(state.error||!state.data)throw state.error;
    const pack=state.data;
+   if(!Number.isSafeInteger(pack.coins)||pack.coins<0||
+      (pack.naechstes&&(!Number.isInteger(pack.stufe)||!grades[pack.stufe]||!Number.isSafeInteger(pack.offen)||pack.offen<1))||
+      (!pack.naechstes&&pack.offen>0))throw Error('Packstand unvollständig');
+   packReceived=true;
    if(Number.isSafeInteger(pack.bonus_xp))onXP?.(pack.bonus_xp);
    const title=document.createElement('strong');title.textContent=pack.coins+' Fit-Inn-Coins · '+(pack.bonus_xp||0)+' Bonus-XP';
    const note=document.createElement('small');note.textContent='Ohne Einfluss auf die Laufwertung';
@@ -1077,7 +1101,7 @@ window.svRingside=function(valid,onXP){
     const active=document.createElement('b');active.textContent='2× Minuten-XP · '+Math.floor(pack.rest/60)+':'+String(pack.rest%60).padStart(2,'0')+' übrig';bonus.append(active);
    }else if(pack.boost){
     const start=button('Doppelzeit aktivieren · 10 Min.',async()=>{
-     if(!valid()||start.disabled)return;
+     if(!current()||!start.isConnected||start.disabled)return;
      start.disabled=true;let deadline;
      try{
       const answer=await Promise.race([SVB.sb.rpc('fi_doppelzeit',{p_id:pack.boost}),new Promise((_,reject)=>{deadline=setTimeout(reject,9000)})]);
@@ -1095,7 +1119,18 @@ window.svRingside=function(valid,onXP){
     const deck=document.createElement('div');deck.className='fi-deck';deck.tabIndex=0;
     deck.append(...pack.karten.map(card));bonus.append(deck);
    }
-   if(pack.naechstes)bonus.append(button((grades[pack.stufe]?grades[pack.stufe]+' · ':'')+'Fit-Inn-Pack öffnen'+(pack.offen>1?' · '+pack.offen:''),()=>load(pack.naechstes)));
+   if(Number.isSafeInteger(pack.bonus_xp))face.textContent=pack.bonus_xp+' XP';
+   if(pack.naechstes){
+    const label=(grades[pack.stufe]?grades[pack.stufe]+' · ':'')+'Pack öffnen'+(pack.offen>1?' · '+pack.offen:'');
+    const foil=button('',()=>{if(current())load(pack.naechstes)});
+    foil.className='fi-foil';foil.dataset.grade=grades[pack.stufe]||'';
+    foil.setAttribute('aria-label','696 Pump Club · '+label);
+    const stamp=document.createElement('b');stamp.innerHTML='696 <em>PUMP CLUB</em>';
+    const caption=document.createElement('span');caption.textContent=label;
+    foil.append(stamp,caption);gear.append(foil);
+    if(key)bonus.append(button('Zur Bank · weiteres Pack',back.onclick));
+   }
+   if(key)reveal(bonus);
    const guide=document.createElement('details');guide.innerHTML='<summary>So funktionieren Packs</summary><div class="fi-deck"><article><b>Training</b>Ein Pack pro Trainingstag mit gespeichertem Satz. Bestätigter Athletikkurs? Extra Silber-Pack.</article><article><b>Profil-Booster</b>+25, +50 oder +100 XP direkt beim Öffnen. Ein Trainingstag zählt 100 XP. Alle 500 XP steigst du auf.</article><article><b>Doppelzeit</b>Vor dem Training aktivieren. Jede volle Minute aus erfassten Satzzeiten gibt 2 statt 1 XP. Bis zu 10 Minuten je Tag. Restzeit bleibt erhalten.</article><article><b>Aufstieg</b>Nach 3, 6 und 9 Trainingstagen in den letzten 27 Tagen steigt dein Pack auf Silber, Gold und Legende.</article><article><b>Drei Karten</b>1/1-Chance je Pack bei freien Motiven in Bronze, Silber, Gold und Legende jeweils 1 / 2 / 3 / 5 %. Höchstens ein Unikat.</article><article><b>Je übriger Karte</b>Common · Rare · Epic<br>Bronze 80 / 17 / 3 %<br>Silber 65 / 27 / 8 %<br>Gold 45 / 39 / 16 %<br>Legende 20 / 50 / 30 %</article><article><b>Tracker</b>Apple Health oder Health Connect können Messwerte für deinen Trainingsvergleich liefern. Auch ohne Uhr kannst du alle Stufen erreichen.</article></div>';
    bonus.append(guide);
    if(pack.sammlung?.length){
@@ -1103,10 +1138,11 @@ window.svRingside=function(valid,onXP){
     collection.lastChild.append(...pack.sammlung.map(id=>card({id,rang:1+Math.floor(id/3)})));bonus.append(collection);
    }
    const {data,error}=await Promise.race([SVB.sb.rpc('fitinn_moerlini_unikate',{}),timeout]);
-   if(!dlg.open||!valid())return;
+   if(!current())return;
    if(error||!Array.isArray(data)||!ids.every(id=>data.some(r=>r.motiv===id)))throw error;
    const rows=ids.map(id=>data.find(r=>r.motiv===id));
    function show(focus){
+    if(!current())return;
     grid.replaceChildren();grid.classList.remove('detail');
     info.textContent=rows.filter(r=>r.meins).length+' von 10 gesammelt · '+rows.filter(r=>r.gezogen).length+' entdeckt';
     rows.forEach((r,i)=>{
@@ -1114,7 +1150,7 @@ window.svRingside=function(valid,onXP){
      if(!r.gezogen){const slot=document.createElement('span');slot.textContent=nr;slot.setAttribute('aria-label',nr+' · Unentdeckt');grid.append(slot);return}
      const img=new Image();img.referrerPolicy='no-referrer';img.src=new URL('project696/media/696-w'+i+'.webp',window.Capacitor?.isNativePlatform?.()||!/^https?:$/.test(location.protocol)||location.hostname==='localhost'?'https://svbsc.kaderwerk.pro/':document.baseURI).href;img.alt=names[i];img.onerror=()=>img.replaceWith(document.createTextNode(names[i]));
      const b=button('',()=>{
-      if(!valid())return;
+      if(!current())return;
       grid.classList.add('detail');info.textContent=names[i]+' · 1/1 · '+(r.meins?'In deiner Sammlung':'Im Verein entdeckt');
       const back=button('Zur Übersicht',()=>show(i));grid.replaceChildren(img,back);back.focus();
      });
@@ -1124,9 +1160,13 @@ window.svRingside=function(valid,onXP){
    }
    show();
   }catch(e){
-   if(!dlg.open||!valid())return;
-   info.textContent=e?.code==='42501'?'Fit-Inn-Zugang erforderlich.':'Album gerade nicht verfügbar.';
-   if(e?.code!=='42501')grid.append(button('Erneut versuchen',()=>load(key)));
+   if(!current())return;
+   const denied=e?.code==='42501',unclear=key&&!packReceived&&!denied;
+   info.textContent=denied?'Fit-Inn-Zugang erforderlich.':unclear?'Pack noch nicht bestätigt.':'Album gerade nicht verfügbar.';
+   if(!denied)grid.append(button(unclear?'Dasselbe Pack erneut öffnen':'Erneut versuchen',()=>{
+    if(current())load(unclear?key:null);
+   }));
+   if(!bonus.childElementCount)reveal(info);
   }finally{clearTimeout(timer)}
  }
  load();

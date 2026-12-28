@@ -119,13 +119,13 @@ async function fwPulsVerbinden(){
 // Beim Ansichtswechsel kann der WebView-Timer noch pausiert sein.
 function fwPulsAktuell(){
  if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return false;
- const age=Date.now()-FW.kurve?.at(-1)?.time;
+ const age=fwSignalAlter();
  return age>=0&&age<=3000;
 }
 function fwPulsVeraltet(){
  if(!FW.puls)return;
  if(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut)return fwTrennen();
- const age=Date.now()-FW.kurve?.at(-1)?.time;
+ const age=fwSignalAlter();
  if(!Number.isFinite(age)||age<0||age>=10000)return fwPulsSetzen(null);
  if(age<=3000){
   // Auch bei einem zu früh ausgelösten Timer bleibt die Signalgrenze aktiv.
@@ -136,22 +136,28 @@ function fwPulsVeraltet(){
  fwPulsSetzen(null,'Messlücke · Warte auf neuen Puls');
  FW.signal=setTimeout(()=>fwPulsSetzen(null),10000-age);
 }
+// Auch wenn sich die Geräteuhr korrigiert, verfällt eine alte Messung.
+function fwSignalAlter(time=Date.now(),tick=globalThis.performance?.now?.()){
+ const last=FW.kurve?.at(-1),wall=time-last?.time;
+ if(wall<0||!Number.isFinite(last?.tick)||!Number.isFinite(tick))return wall;
+ return tick<last.tick?-1:Math.max(wall,tick-last.tick);
+}
 function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
  if(w!=null&&(!FW.owner||FW.owner!==SVU?.id||globalThis.window?.__svbcOut))return fwTrennen();
  clearTimeout(FW.signal);FW.signal=null;
  FW.puls=Number.isInteger(w)&&w>30&&w<240?w:null;
  FW.gurtInfo=FW.puls?'Puls live':info;
  if(FW.puls){
-  const time=Date.now();
-  const previous=FW.kurve?.at(-1);
-  if(!previous||time<previous.time||time-previous.time>3000)FW.signalfolge=Symbol();
-  FW.kurve=(FW.kurve||[]).filter(x=>time>=x.time&&time-x.time<=30000).slice(-119);
-  FW.kurve.push({time,bpm:FW.puls});
+  const time=Date.now(),tick=globalThis.performance?.now?.();
+  const age=fwSignalAlter(time,tick),lost=age<0||age>3000;
+  if(!FW.kurve?.length||lost)FW.signalfolge=Symbol();
+  FW.kurve=(lost?[]:FW.kurve||[]).filter(x=>time>=x.time&&time-x.time<=30000&&(!Number.isFinite(tick)||!Number.isFinite(x.tick)||tick-x.tick<=30000)).slice(-119);
+  FW.kurve.push({time,tick,bpm:FW.puls});
   FW.signal=setTimeout(()=>fwPulsVeraltet(),3001);
   if(FW.zeit?.aktiv&&FW.owner===SVU?.id){
    const t=FW.zeit;
    const samples=t.messung??=[];
-   const gap=t.letztesSignal!=null&&(time-t.letztesSignal>3000||time<t.letztesSignal);
+   const gap=t.letztesSignal!=null&&(lost||time-t.letztesSignal>3000||time<t.letztesSignal);
    if(gap)t.luecke=true;
    const cut=gap||!!t.unterbrochen;
    t.unterbrochen=false;t.letztesSignal=time;
@@ -617,7 +623,10 @@ function fwSportwahl(h,d,kabine){
  if(!FW.demo&&d.plan.id!=='probe'){
   const b=document.createElement('button');b.type='button';
   b.innerHTML='<img src="partner/fitinn-treff.webp" alt="">Social Pump<small>Wer geht mit ins Fit-Inn?</small><span>Gruppe finden →</span>';
-  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);window.svFeedBadge?.(b,owner);
+  b.onclick=()=>{if(valid())void fwTreffpunkt()};menu.append(b);
+  const feed=document.createElement('button');feed.type='button';
+  feed.innerHTML='<img src="project696/media/696-studio.webp" alt="">696 Pump Club<span>Feed →</span>';
+  feed.onclick=()=>{if(valid())void window.svSportFeed(owner)};menu.append(feed);window.svFeedBadge?.(feed,owner);
   if(window.svRingside&&fwSb()?.auth){
    window.svPackIntro?.('fit',owner,valid);
    const album=document.createElement('button');album.type='button';
@@ -627,7 +636,16 @@ function fwSportwahl(h,d,kabine){
     d.verlauf.bonus_xp=xp;
     const level=menu.querySelector('.fw-level');
     if(level)level.outerHTML=fwTrainingLevel(d.verlauf.einheiten,xp);
-   })};menu.append(album);
+   },{plan:d.plan,blocks:d.verlauf?.bloecke,
+     history:host=>fwVerlaufEinrichten(host,d),
+     feed:()=>{if(valid())void window.svSportFeed(owner)},
+     badge:el=>window.svFeedBadge?.(el,owner),
+     open:()=>{if(valid())show(false)},
+     health:h.querySelector('.fw-geraet:not([hidden])')?()=>{
+      if(!valid())return;
+      show(false);const sensor=h.querySelector('.fw-geraet:not([hidden])');
+      if(sensor){sensor.open=true;sensor.querySelector('summary')?.focus();sensor.scrollIntoView({block:'start'})}
+     }:null})};menu.append(album);
   }
   if(typeof fwSb==='function'&&fwSb()?.auth)fwTeamLevel(menu,owner,valid);
  }
@@ -2447,7 +2465,7 @@ function fwUnterbrechen(h){
 }
 function fwEndpuls(t){
  const last=FW.kurve?.at(-1);
- if(!last||!FW.signalfolge||FW.wahl?.art!=='coach'||!FW.owner||FW.owner!==SVU?.id||
+ if(!last||!fwPulsAktuell()||!FW.signalfolge||FW.wahl?.art!=='coach'||!FW.owner||FW.owner!==SVU?.id||
     last.time!==t.letztesSignal||last.time>t.ende||t.ende-last.time>3000||t.unterbrochen)return null;
  return {bpm:last.bpm,folge:FW.signalfolge,owner:FW.owner};
 }
@@ -2456,7 +2474,7 @@ function fwPausenpuls(){
  const s=FW.letzter,a=s?.abschluss,b=FW.kurve?.at(-1),now=Date.now();
  let text='';
  if(a&&a.owner===FW.owner&&FW.owner===SVU?.id&&FW.wahl?.art==='coach'&&now>=s.ende&&now-s.ende<=120000){
-  if(!b||a.folge!==FW.signalfolge||b.time>now||now-b.time>3000)text='Messlücke seit Satzende. Kein Vergleich möglich.';
+  if(!b||a.folge!==FW.signalfolge||!fwPulsAktuell())text='Messlücke seit Satzende. Kein Vergleich möglich.';
   else if(b.time-s.ende>=1000){
    const delta=b.bpm-a.bpm;
    text='Bei Satzende '+a.bpm+' bpm · Nach '+Math.floor((b.time-s.ende)/1000)+' Sek. '+(delta===0?'unverändert':Math.abs(delta)+' bpm '+(delta>0?'höher':'niedriger'))+'.';

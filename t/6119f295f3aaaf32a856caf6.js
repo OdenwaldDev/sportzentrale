@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.918',v:'0.99.918',datum:'2026-12-28',titel:'Dein Schreibtisch',kurz:'Mörlini, Packs und Laufuhr',punkte:[{t:'Tippe auf die Uhr für deine Laufwerte. Deine Packs und spielbaren Karten liegen neben dem Album.'},{t:'Der Feed zeigt geteilte Fotos. Deine Prüfungen findest du unter Meine.'}]},
   {id:'0.99.917',v:'0.99.917',datum:'2026-12-28',titel:'Mörlini im Profil',kurz:'Deine Bomber-Sammlung',punkte:[{t:'Öffne dein Album im Spielerprofil. Auch deine regulären Bomber-Motive aus gültigen Run-Club-Packs findest du dort.'}]},
   {id:'0.99.916',v:'0.99.916',datum:'2026-12-28',titel:'Mörlini',kurz:'Dein Album bleibt beim Teamwechsel',punkte:[{t:'Die Jugend sammelt Bomber-Motive ohne Spielernamen und Fotos.'},{t:'Öffne dein Fit-Inn-Pack mit drei Karten. Booster erhöhen dein persönliches Level. Für die Laufprämie zählt nur Run-Club-Gold.'}]},
   {id:'0.99.915',v:'0.99.915',datum:'2026-12-28',titel:'696 Run Club',kurz:'Mörlini · Dein Stickeralbum',punkte:[{t:'In deinem Pack kann eine von zehn Einzelkarten stecken. Im Album kannst du sie neigen und die Folie im Licht betrachten.'},{t:'Die Unikate zählen nur für deine Sammlung. Sie verändern weder Gold noch Rang.'}]},

@@ -981,6 +981,9 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
      reason==='Messwert fehlt'?'Messwert fehlt · Signal prüfen.':'Kein gültiger Messwert.';
     onGap?.();return
    }
+   // Nach einem blockierten Timer kann das nächste Paket zuerst eintreffen.
+   // Das alte Intervall vor dem Überschreiben der Zeitstempel abschließen.
+   if(!value.hidden&&stale())expire();
    // Erst nach zehn Sekunden durchgehendem Signal einen neuen Versuch zulassen.
    if(reconnectId&&!link.recovered){
     const now=performance.now();
