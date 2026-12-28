@@ -318,10 +318,10 @@ function hzNeuigkeiten(home,hello){
  box.className='hz-post';
  // Die Leitung sieht nur aktuelle Hinweise. Der Abruf bleibt auch bei
  // leerer Vorschau aktiv, damit neue Einträge ohne Tabwechsel auftauchen.
- function leer(empty){
+ function leer(empty,fokusEntfernt=false){
   if(!leitung)return;
   if(empty){
-   if(box.contains(document.activeElement)){
+   if(fokusEntfernt||box.contains(document.activeElement)){
     const target=[...home.querySelectorAll('#ssHome a[href],#ssHome button:enabled,#zgHome a[href],#zgHome button:enabled,#szHome button:enabled,#svHello button:enabled')]
      .find(el=>!box.contains(el)&&el.tabIndex>=0&&el.getClientRects().length&&getComputedStyle(el).visibility==='visible');
     target?.focus({preventScroll:true});
@@ -433,8 +433,9 @@ function hzNeuigkeiten(home,hello){
    }
    if(!unchanged)for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
    if(!abgelaufen())planeAblauf();
-   leer(!rows.length&&badge.hidden);
-   if(!unchanged&&focusId&&!cursor)([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
+   const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
+   leer(!rows.length&&badge.hidden,fokusEntfernt);
+   if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
    more.hidden=data.length<=size;more.textContent='Mehr anzeigen';
    more.onclick=()=>{moreAuto=true;load(true)};

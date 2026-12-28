@@ -51,7 +51,7 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
  if(!valid())return;
  B.querySelector('[data-jugendanfragen]')?.remove();box.dataset.jugendanfragen='';if(direkt)B.querySelector('.jk-inbox').replaceChildren(box);else B.prepend(box);
  if(direkt)box.textContent='Anfragen werden geladen …';
- let busy=false,again=false,edited=false;
+ let busy=false,again=false,edited=false,unklar=null;
  let supersede=null;
  const notices=onReady?[{ready:onReady,target:anfrageId}]:[];
  if(direkt){
@@ -61,6 +61,8 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const duplicate=ready?.meldungen&&notices.some(n=>n.target===target&&n.ready.meldungen===ready.meldungen);
    if(duplicate&&busy&&target===anfrageId)return;
    if(ready&&!duplicate)notices.push({ready,target});
+   // Offene Entscheidung zuerst lesen. Weitere Pushs bleiben bis zur Anzeige ungelesen.
+   if(unklar)return;
    anfrageId=target;
    if(busy){again=true;supersede?.(target);return}
    if(edited||box.querySelector('select:disabled')){
@@ -155,20 +157,23 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      const ziel=positiv?sel.value:null;
      if(positiv&&!ziel)return;
      sel.disabled=yes.disabled=no.disabled=true;
+     const weiter=box.querySelector('[data-jk-next]');
+     if(weiter)weiter.disabled=true;
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
      if(positiv&&(!exact||ziel!==String(first.id))){
       check.firstChild.textContent='Anfrage von '+a.name+' ('+(a.jahr||'Jahrgang unbekannt')+') dem Kaderplatz '+sel.selectedOptions[0].textContent+' zuordnen? '+(a.vorab?'Zugang erst nach Elternunterschrift.':'Der App-Zugang wird freigegeben.');
      }
      check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
-     check.children[2].onclick=()=>{check.replaceChildren();sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
+     check.children[2].onclick=()=>{check.replaceChildren();if(weiter)weiter.disabled=false;sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
      check.children[1].focus();
     }
     yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);
     box.append(row);
    }
+   let all;
    if(data.anfragen.length>rows.length){
-    const all=document.createElement('button');all.type='button';all.className='btn sm';
+    all=document.createElement('button');all.type='button';all.className='btn sm';
     all.textContent='Alle Anfragen anzeigen';
     all.onclick=()=>{anfrageId=null;void refresh()};
     box.append(all);
@@ -176,16 +181,38 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    if(direkt)B.scrollTop=0;
    edited=false;
    // Mehrere Tipps während der Bestätigung: Nur tatsächlich angezeigte Ziele quittieren.
-   for(const notice of notices.splice(0,received)){
+   for(const notice of notices.splice(0,unklar?notices.length:received)){
     if(notice.target===target||target===null&&rows.some(r=>r.id===notice.target))void notice.ready();
     else notices.push(notice);
+   }
+   unklar=null;
+   // Auch nach der zweiten Anfrage alle übrigen Push-Ziele erreichbar halten.
+   const next=notices[0];
+   if(direkt&&next){
+    const button=document.createElement('button');
+    button.type='button';button.className='btn sm';button.textContent='Nächste Anfrage';
+    button.dataset.jkNext='';
+    button.onclick=()=>{
+     if(!valid()||busy||unklar||!button.isConnected||button.disabled)return;
+     anfrageId=next.target;
+     void refresh();
+    };
+    if(!rows.length){
+     button.classList.add('jk-next');
+     if(all&&data.anfragen.length===1&&data.anfragen[0].id===next.target)all.replaceWith(button);
+     else if(all)all.before(button);
+     else box.append(button);
+    }else box.querySelector('.jk-requests-head').after(button);
    }
   }catch(e){if(box.isConnected&&valid()){
    box.innerHTML='<p role="status"></p><button class="btn sm">Erneut laden</button>';
    const known=/^Es gibt bereits|^Anfrage bereits|^Bitte zuerst/.test(e?.message);
-   const uncertain=id!==null&&!known&&!receipt;
+   if(id!==null&&!known&&!receipt){
+    unklar={id,name};anfrageId=id;again=false;
+   }
+   const uncertain=!!unklar;
    box.querySelector('p').textContent=known?e.message:uncertain?
-    'Speicherung unklar. Prüfe zuerst, ob die Anfrage noch offen ist.':'Anfragen gerade nicht verfügbar.';
+    (unklar.name?unklar.name+' · ':'')+'Speicherung unklar. Prüfe zuerst, ob die Anfrage noch offen ist.':'Anfragen gerade nicht verfügbar.';
    showReceipt(receipt);
    const retry=box.querySelector('button');
    if(uncertain)retry.textContent='Status prüfen';
@@ -214,7 +241,9 @@ function jkDirekt696(onReady,anfrageId=null){
  dlg.querySelector('button').onclick=()=>dlg.close();
  const guard=setInterval(()=>{
   if(!dlg.isConnected||!dlg.open){clearInterval(guard);return}
-  if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b'))dlg.close();
+  if(!jkRechte696(owner)||!svrTeams().some(t=>t.id==='b')){
+   clearInterval(guard);dlg.close();dlg.remove();
+  }
  },500);
  dlg.addEventListener('close',()=>{clearInterval(guard);dlg.remove()},{once:true});
  dlg.showModal();
