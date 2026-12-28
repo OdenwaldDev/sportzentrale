@@ -1557,7 +1557,7 @@
       if(ev.target.dataset.frPage==='start')startPage();
       if(ev.target.dataset.frPage==='feed'&&feed.hidden)void openFeed();
     };
-    let accessRequest=0;
+    let accessRequest=0,teamRevision=0;
     async function refreshAccess(){
       if(junior||typeof P696Gemeinsam==='undefined'||!P696Gemeinsam.freeAllowed)return;
       const request=++accessRequest;
@@ -1566,7 +1566,7 @@
       if(!valid()||request!==accessRequest)return;
       const next=data?.ok&&['h1','h2'].includes(data.team)?data.team:null;
       if(next===feedAccess)return;
-      const previous=feedAccess;feedAccess=next;
+      const previous=feedAccess;feedAccess=next;teamRevision++;
       if(previous){seq++;social.remove();if(next)void team()}
       if(finishCard){finishCard.team=[];paintMedals()}
       if(!feed.hidden)startPage();
@@ -1885,9 +1885,11 @@
           const current=()=>valid()&&finishCard===card&&phase==='ready';
           const canPost=()=>current()&&navigator.onLine&&team===feedAccess;
           await P696Laufpost.ergebnis({dlg:modal,autoCamera:true,meter:item.m,zeit:item.s,punkte,frei:true,records:medals(card),current,team,canPost,
-            onPost:team?async (url,showData)=>{
+            onPost:team?async (url,showData,previewOpen)=>{
               if(!canPost())throw Error('Mannschaft nicht verfügbar');
-              const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team);
+              // Auch eine kurze Unterbrechung erfordert eine neue Bestätigung.
+              const revision=teamRevision;
+              const posted=await P696Gemeinsam.postSelfie(uid,item,url,showData===true,team,()=>revision===teamRevision&&previewOpen());
               if(current()){
                 card.posted=true;
                 const photoButton=area.querySelector('[data-go=runPhoto]');

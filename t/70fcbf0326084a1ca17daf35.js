@@ -310,9 +310,10 @@
       throw Error('Bildgröße');
     }finally{URL.revokeObjectURL(src)}
   }
-  async function postSelfie(uid,item,photo,showData,team){
+  async function postSelfie(uid,item,photo,showData,team,previewOpen=()=>true){
     if(!uid||T.owner()!==uid||!item?.id||item.manual||!['h1','h2'].includes(team))throw Error('Keine Freigabe für diese Mannschaft.');
     const image=await freeImage(photo);
+    if(!previewOpen())throw Error('Vorschau geschlossen oder Mannschaft nicht verfügbar.');
     if(T.owner()!==uid)throw Error('Das Konto hat gewechselt.');
     const p={confirmed:true,team,run:item.id,image,showData:showData===true};
     if(p.showData){
@@ -694,7 +695,7 @@ const P696Laufpost = (() => {
     label.append(file);label.style.cssText='position:relative;margin:0;cursor:pointer;display:flex;align-items:center';
     const pick=node('div','','p696-fotoaktionen'),note=node('small'),status=node('p');
     status.setAttribute('role','status');status.style.cssText='margin:0;color:#ffbe87';
-    note.style.cssText='display:block;color:#bbc6c3;line-height:1.35';
+    note.style.cssText='display:block;color:#f1f5ef;line-height:1.35';
     const actions=node('div','','p696-fotoaktionen');
     let photo=null,stock=null,version=0,busy=false;
     const reset=button('Foto entfernen',()=>{if(here()&&!busy){version++;photo=null;reset.hidden=true;file.value='';render();}});
@@ -966,7 +967,7 @@ const P696Laufpost = (() => {
             out.getContext('2d').drawImage(art,0,0,out.width,out.height);
             const jpeg=out.toDataURL('image/jpeg',.83);
             if(jpeg.startsWith('data:image/jpeg;base64,')&&jpeg.length<=260000){
-              await onPost(jpeg,stats.input.checked);
+              await onPost(jpeg,stats.input.checked,()=>here()&&canPost());
               if(sub.open)sub.close();
               return;
             }
@@ -976,7 +977,7 @@ const P696Laufpost = (() => {
         finally{if(here())setBusy(false);}
       });
       const audience=node('small','Mit deinem Namen · '+(team==='h1'?'1.':'2.')+' Mannschaft');
-      audience.style.cssText='display:block;color:#bbc6c3;text-align:center;margin:5px 0';
+      audience.style.cssText='display:block;color:#f1f5ef;text-align:center;margin:5px 0';
       const box=node('div');box.style.cssText='width:100%;flex:1 0 100%';
       post.classList.add('primary');post.style.cssText='width:100%;margin:0';save.classList.remove('primary');
       const destination=audience.textContent;
