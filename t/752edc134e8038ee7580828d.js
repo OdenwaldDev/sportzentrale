@@ -975,7 +975,10 @@
       dlg.addEventListener('click',e=>{
         if(e.target.closest('dialog.p696-sheet,dialog.p696sp-packblatt')){letzterTipp=e.target.closest('button')?.getBoundingClientRect()||null;return;}
         const r=letzterTipp;
-        if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();}
+        // Nach einem bewussten Tipp an anderer Stelle ist die alte Fläche frei.
+        // Sonst sperrt sie z.B. die Laufkarte nach Öffnen von Menü und Hand.
+        if(r&&Date.now()-blattZu<450&&e.clientX>=r.left-8&&e.clientX<=r.right+8&&e.clientY>=r.top-8&&e.clientY<=r.bottom+8){e.stopPropagation();e.preventDefault();return;}
+        letzterTipp=null;
       },true);}
     const s=states.get(d);
     if(!s){
