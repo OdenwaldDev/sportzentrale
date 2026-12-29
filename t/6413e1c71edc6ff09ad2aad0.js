@@ -83,7 +83,8 @@
   function overlappingWorkout(a,b){
     const from=Date.parse(a.beginn),to=Date.parse(a.ende);
     const start=Date.parse(b.beginn),end=typeof b.ende==='string'?Date.parse(b.ende):+b.ende;
-    return to>from&&end>start&&Math.min(to,end)-Math.max(from,start)>=.9*Math.max(to-from,end-start);
+    // Wie p696_run: [Start, Ende). Nur sameWorkout darf einen Treffer bestätigen.
+    return to>from&&end>start&&from<end&&start<to;
   }
   const sourceName=key=>({gps:'Handy-GPS',healthkit:'Apple Health',healthconnect:'Health Connect'})[key]||'Tracker';
   function watchComparison(run,conflicts,message){
@@ -221,7 +222,15 @@
       }
       if((!m||localHold[i]||holds[i]?.pending||holds[i]?.review)&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
       if(!m){
-        return check('training'+i,label+(otherRecording(r,runs)?' · Nur eine Aufnahme auswählen':''),false);
+        if(runs.length===2&&otherRecording(r,runs)&&!matches[1-i]&&!waiting[1-i]){
+          return check('training'+i,label+' · Nur eine Aufnahme auswählen',false);
+        }
+        const konflikte=[];
+        runs.forEach((other,j)=>{
+          if(i!==j&&!matches[j]&&!waiting[j]&&overlappingWorkout(r,other))konflikte.push(j+1);
+        });
+        const hinweis=konflikte.length?' · Überschneidung mit Nr. '+new Intl.ListFormat('de').format(konflikte.map(String)):'';
+        return check('training'+i,(hinweis?'Nr. '+(i+1)+' · ':'')+label+hinweis,false);
       }
       const vergleich='Handy-GPS · '+km(m.gps)+' km';
       return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
@@ -250,7 +259,7 @@
       if(!current()||popup&&!popup.open)throw new Error('Bitte öffne den Uhrenimport erneut.');
       const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]&&
         ![...completed].some(done=>done===r||overlappingWorkout(r,done)));
-      if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Zwei Aufnahmen desselben Laufs. Wähle nur eine aus.');
+      if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Die Aufnahmen überschneiden sich. Wähle nur eine aus.');
       const latest=await queuedRuns();
       if(!current())throw new Error('Bitte öffne den Uhrenimport erneut.');
       const latestOption=autoOption(uid,challenge);
