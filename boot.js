@@ -997,12 +997,32 @@ function viewWartet(prof){
   const title=R.querySelector('h2'),hint=R.querySelector('.gw-t'),act=R.querySelector('#gwEltern'),check=R.querySelector('#gNochmal');
   R.querySelector('#gOut').onclick=()=>SV.signOut();
   check.onclick=()=>{busy(check,true,'Prüfen …');void enter({});};
+  let waiting=false;
+  function resume(){
+    if(!waiting||document.hidden||check.disabled||!check.isConnected)return;
+    void load();
+  }
+  if(prof.art==='sonstiges'){
+    document.addEventListener('visibilitychange',resume);
+    const cleanup=new MutationObserver(()=>{
+      if(check.isConnected)return;
+      cleanup.disconnect();
+      document.removeEventListener('visibilitychange',resume);
+    });
+    cleanup.observe(document.body,{childList:true,subtree:true});
+  }
   async function load(send=false){
+    let timer;
+    waiting=false;
     check.disabled=true;act.hidden=true;act.onclick=null;
     try{
       let d=null;
       if(prof.art==='sonstiges'){
-        const res=await sb.rpc(send?'j696_voranfrage':'j696_meine_anfrage');
+        const res=await Promise.race([
+          sb.rpc(send?'j696_voranfrage':'j696_meine_anfrage'),
+          new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),10000);})
+        ]);
+        clearTimeout(timer);
         if(!check.isConnected)return;
         if(res.error)throw Error();
         d=res.data;
@@ -1014,9 +1034,11 @@ function viewWartet(prof){
         act.textContent='Zur Elternunterschrift';act.hidden=false;
         act.onclick=()=>{try{gwZurJugend(prof.konto,d.token);}catch(_){hint.textContent='Bitte melde dich in der App oder in einem normalen Browserfenster erneut an.';}};
       }else if(d?.status==='wartet'){
+        waiting=true;
         title.textContent='Anfrage beim Trainer';
         hint.textContent='Dein Trainer prüft, ob du zur B-Jugend gehörst. Danach unterschreibt ein Elternteil hier in der App.';
       }else if(d?.status==='abgelehnt'){
+        title.textContent='Zuordnung offen';
         hint.textContent='Die Zuordnung ist noch offen. Bitte sprich mit deinem Trainer.';
       }else{
         if(send||prof.team==='b'||d?.team==='b')throw Error();
@@ -1025,8 +1047,8 @@ function viewWartet(prof){
           act.hidden=false;act.textContent='B-Jugend · Beim Trainer anfragen';act.onclick=()=>load(true);
         }
       }
-    }catch(_){if(check.isConnected)hint.textContent='Der Status ist gerade nicht verfügbar. Bitte versuche es erneut.';}
-    finally{if(check.isConnected)check.disabled=false;}
+    }catch(_){if(check.isConnected){title.textContent='Anfrage eingereicht';hint.textContent='Der Status ist gerade nicht verfügbar. Bitte versuche es erneut.';}}
+    finally{clearTimeout(timer);if(check.isConnected)check.disabled=false;}
   }
   void load();
 }

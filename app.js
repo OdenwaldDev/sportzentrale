@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.943', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.944', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20597,6 +20597,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.944',v:'0.99.944',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Freigabe',punkte:[{t:'Wenn du zur offenen Anfrage zurückkehrst, prüft die App automatisch, ob dein Jugendtrainer dich bestätigt hat. Danach kannst du die Elternunterschrift öffnen.'}]},
   {id:'0.99.943',v:'0.99.943',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Zugang wechseln',punkte:[{t:'Beim Wechsel von der B-Jugend zu einem anderen Zugang werden die vorherige Mannschaft und Formulardaten zurückgesetzt.'}]},
   {id:'0.99.942',v:'0.99.942',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Mannschaft wählen',punkte:[{t:'Bei der Spieleranmeldung wählst du direkt zwischen Senioren und B-Jugend. Die Jugendanfrage geht an den Trainer.'}]},
   {id:'0.99.941',v:'0.99.941',datum:'2026-12-29',titel:'Vereins-App',kurz:'Installation',punkte:[{t:'Der Vereinslink führt zur App für iPhone oder Android. Die Anmeldung findet in der App statt.'}]},
