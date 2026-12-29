@@ -526,14 +526,14 @@
       return n;
     }
     if(spielerBlick(d,s)){
-      if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[]:[hol('woche','woche')])]);
+      if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[]:[hol('woche','woche'),hol('duell','duell')])]);
       if(tab==='puls')await hol('verlauf','verlauf',{filter:s.filter||'alle'});
       if(tab==='team')await Promise.all([hol('aufgabe','aufgabe'),...(vor?[]:[hol('tabelle','tabelle'),fotos()])]);
       return n;
     }
     if(tab==='team'&&!s.spiel){await hol('spiel','start');return n;}
     if(tab==='puls')await Promise.all([hol('verlauf','verlauf',{filter:s.filter||'alle'}),...(vor?[hol('spiel','start'),hol('aufgabe','aufgabe')]:[])]);
-    else if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[hol('spiel','start')]:s.wsicht==='gesamt'?[]:[hol('woche','woche',(wahl[d.id]||{}).woche?{woche:wahl[d.id].woche}:{}),hol('duell','duell')])]);
+    else if(tab==='tabelle')await Promise.all([hol('tabelle','tabelle'),fotos(),...(vor?[hol('spiel','start')]:s.wsicht==='gesamt'&&s.tabTab==='woche'?[]:[hol('woche','woche',(wahl[d.id]||{}).woche?{woche:wahl[d.id].woche}:{}),hol('duell','duell')])]);
     else await Promise.all([hol('spiel','start'),hol('aufgabe','aufgabe'),fotos(),...(vor?[]:[hol('tabelle','tabelle'),api(d,'stand').then(x=>{n.stand=x;},()=>{})])]);
     return n;
   }

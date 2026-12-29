@@ -320,11 +320,11 @@ function jkBewegung(k,d){
   const uid=SVU.id,box=document.createElement('details');
   box.className='jk-bewegung';
   box.addEventListener('toggle',()=>{if(box.open)window.svPackIntro?.('jugendfit',uid,()=>box.open&&box.isConnected&&SVU?.id===uid&&jkIstKind())});
-  box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><span>Training und Erholung</span></summary>
+  box.innerHTML=`<summary class="jk-einstieg"><small>${d.mannschaft.id==='a'?'A':'B'}-Jugend</small><strong>Mein Training</strong><span>${d.mannschaft.id==='b'?'Athletik · Technik · Erholung':'Training und Erholung'}</span></summary>
     <h3>Was steht heute an?</h3>
     <div class="jk-wahl"><button type="button" data-tag="training">Training</button><button type="button" data-tag="frei">Ruhetag</button><button type="button" data-tag="hilfe">Beschwerden</button></div>
     <p role="status"></p>
-    <p>Deine Auswahl verschwindet beim Schließen. Dein Team sieht sie nicht.</p>
+    <p class="jk-privat">${d.mannschaft.id==='b'?'Auswahl privat bis zum Schließen.':'Deine Auswahl verschwindet beim Schließen. Dein Team sieht sie nicht.'}</p>
     <button type="button" class="jk-freigabe">Schrittfreigabe prüfen</button>
     <div class="jk-werte" aria-live="polite"></div>
     <button type="button" class="jk-widerruf" hidden>Schrittfreigabe widerrufen</button>`;
@@ -344,6 +344,21 @@ function jkBewegung(k,d){
     <small class="jk-savehint">Nur für diesen Lauf. Zeiten bleiben auf diesem Gerät bis zu sechs Stunden abrufbar.</small>
     <details class="jk-laufinfo"><summary>So funktioniert die Uhr</summary><p>Bei einer Bildschirmsperre läuft die Uhr weiter. Nach dem Neuladen öffne im selben Tab „Mein Lauf“. Die Uhr merkt sich Zeit und Zwischenzeiten für bis zu sechs Stunden. Pausen zählen nicht mit. Ab einer Minute gibt es ein Abzeichen. Für den Vergleich zählt der letzte deiner fünf vorigen Läufe mit gleicher Distanz. Die Strecke selbst wird nicht geprüft.</p></details>`;
   svTageskarte(box,d,d.mannschaft.id);
+  if(d.mannschaft.id==='b'){
+    const tag=box.querySelector('.sv-tageskarte');
+    if(tag){
+      box.querySelector('.jk-privat').after(tag);
+      tag.querySelector('summary').style.cssText='display:flex;align-items:center;min-height:74px;padding:14px 18px;box-sizing:border-box;border-radius:16px;background:linear-gradient(95deg,#071617f2,#09151880 65%,#0d191922),url("partner/jugendtraining-am-platz.webp") center 55%/cover;color:#fff;font:800 24px/1.1 Heim,system-ui';
+      const arrow=document.createElement('span');
+      arrow.setAttribute('aria-hidden','true');arrow.textContent='⌄';arrow.style.marginLeft='auto';
+      tag.querySelector('summary').append(arrow);
+      tag.addEventListener('toggle',()=>{arrow.textContent=tag.open?'⌃':'⌄'});
+    }
+    const choose=box.querySelector('.jk-wahl');
+    choose.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
+    const primary=choose.querySelector('[data-tag=training]');
+    primary.style.cssText='grid-column:1/-1;background:#cbe9be;color:#14251e;font-weight:750';
+  }
   run.hidden=true;box.append(run);
   const ball=jkBallversuch(box,run,uid);
   const learn=document.createElement('details');
@@ -989,6 +1004,10 @@ function jkBewegung(k,d){
   choices.forEach(b=>b.onclick=()=>{
     reset();b.setAttribute('aria-pressed','true');tip.textContent=info[b.dataset.tag];
     const card=box.querySelector('.sv-tageskarte');card.hidden=b.dataset.tag!=='training';if(card.hidden)card.open=false;
+    else if(d.mannschaft.id==='b'){
+      card.open=true;
+      card.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
     ball.clear();run.hidden=true;run.open=false;clearRun();
   });
   let nativeAway=false;
@@ -1333,8 +1352,33 @@ function svTageskarte(host,d,art){
  panel.innerHTML='<summary>Mein Tag · '+(art==='a'?'U19':art==='b'?'U17':'Fit-Inn')+'</summary><p>Kalender und Antworten helfen dir bei der Auswahl. Die Antworten bleiben bis zum Schließen hier auf dem Gerät. Du kannst den Check auslassen.</p><button type="button" class="sv-ein">Tagescheck erlauben</button><div class="sv-antwort"></div>';
  host.append(panel);
  const jahresplan=svWochenplan(host,art);
+ const drills=art==='b'?document.createElement('section'):null;
+ if(drills){
+  drills.hidden=true;
+  drills.setAttribute('aria-label','Athletik aus dem Technikjahr');
+  drills.innerHTML='<h3>Athletik</h3><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;scroll-padding:2px;overscroll-behavior-x:contain"></div>';
+  for(const [w,name,image,size,position] of [
+    [6,'Rumpf','vierfuessler','216% auto','left 34%'],
+    [16,'Balance','einbeinstand','auto 100%','center'],
+    [37,'Wandstütz','wandstuetz','300% auto','center'],
+    [36,'Aufrichten','fersenstand','300% auto','left center']
+  ]){
+    const pick=document.createElement('button');pick.type='button';pick.dataset.jkDrill=String(w);
+    pick.style.cssText='display:flex;flex:1 0 clamp(146px,52%,200px);flex-direction:column;align-items:flex-start;justify-content:end;scroll-snap-align:start;min-height:198px;border-radius:17px;padding:14px;text-align:left;background:#283b3c;color:white;position:relative;overflow:hidden;isolation:isolate;box-shadow:inset 0 0 0 1px #ffffff18';
+    const artLayer=document.createElement('span');
+    artLayer.style.cssText='position:absolute;top:3px;right:0;width:min(100%,160px);height:160px;z-index:-2;background:url("fitness/'+image+'.webp") '+position+'/'+size+' no-repeat';
+    if(w===6)artLayer.style.clipPath='polygon(0 0,86% 0,86% 56%,100% 56%,100% 100%,0 100%)';
+    pick.innerHTML='<span style="position:absolute;inset:0;background:linear-gradient(0deg,#0b1417,#101918a6 26%,transparent 55%);z-index:-1"></span><span style="font:800 24px/1.12 Heim,system-ui">'+name+'</span><span style="font-size:13px;color:#cbe9be">3 Stufen →</span>';
+    pick.prepend(artLayer);
+    pick.onclick=()=>{
+      if(uid!==SVU?.id||!jkIstKind()||!host.isConnected||!host.open||!panel.open||drills.hidden||window.__svbcOut)return;
+      host.querySelector('.sv-jahr')?.dispatchEvent(new CustomEvent('sv-aufgabe',{detail:w}));
+    };
+    drills.lastElementChild.append(pick);
+  }
+ }
  const ein=panel.querySelector('.sv-ein'),body=panel.querySelector('.sv-antwort');
- panel.ontoggle=()=>{if(!panel.open){body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
+ panel.ontoggle=()=>{if(!panel.open){if(drills)drills.hidden=true;body.replaceChildren();ein.hidden=false;jahresplan(false);const run=host.querySelector('.jk-lauf');if(run){run.hidden=true;run.open=false;host.querySelector('.jk-ball')?.clear()}}};
  ein.onclick=()=>{
   ein.hidden=true;
   const auswahl=(key,label,options)=>'<fieldset><legend>'+label+'</legend>'+Object.entries(options).map(([v,n])=>'<button type="button" data-key="'+key+'" data-v="'+v+'" aria-pressed="false">'+n+'</button>').join('')+'</fieldset>';
@@ -1344,6 +1388,7 @@ function svTageskarte(host,d,art){
     '<article aria-live="polite"></article>';
   if(art==='senior'&&typeof fwNacht==='function')fwNacht(panel,body);
   const state={},article=body.querySelector('article');
+  if(drills)article.before(drills);
   const completed=svTagesabschluss(calendar,art,uid);
   if(completed){
    const choice=body.querySelector('[data-v=erledigt]');
@@ -1355,6 +1400,7 @@ function svTageskarte(host,d,art){
    if(updated)calendar=updated;
    const r=svTageslage(calendar,art,state.form,state.nacht,state.plan);
    jahresplan(!!r.bild||r.extra===true);
+   if(drills)drills.hidden=!r.bild;
    article.replaceChildren();article.hidden=!state.form;
    if(state.form)for(const [tag,txt] of [['small',r.info],['h3',r.titel],['p',r.text]]){const el=document.createElement(tag);el.textContent=txt;article.append(el)}
    if(art!=='senior'){

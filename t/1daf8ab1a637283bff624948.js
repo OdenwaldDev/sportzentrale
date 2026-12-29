@@ -157,7 +157,7 @@
   function showTask(){
    if(!box.open||!box.isConnected)return;
    body.querySelector('[data-l][aria-pressed=true]')?.focus({preventScroll:true});
-   body.querySelector('article')?.scrollIntoView({block:'center'});
+   body.querySelector('article')?.scrollIntoView(art==='b'?{block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}:{block:'center'});
   }
  });
  box.technikAbgleich=(changed,cleared=false)=>{

@@ -819,7 +819,7 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   if(!k){ k = document.createElement('section'); k.id = 'jkHome'; k.className = 'card jk'; k.setAttribute('aria-label', 'Deine Termine'); }
   const hello = document.getElementById('svHello'), soll = (hello && hello.parentNode === home) ? hello.nextSibling : home.firstChild; if(soll !== k && k.parentNode !== home) home.insertBefore(k, soll);
   // Ein Terminabruf darf eine laufende oder pausierte Stoppuhr nicht ersetzen.
-  if(k.querySelector('[data-j696][open]')&&d?.ok&&d.mannschaft?.id==='b'&&k.querySelector('[data-j696]').dataset.owner===SVU?.id)return;
+  if(k.querySelector('[data-j696][open]')&&d?.ok&&['a','b'].includes(d.mannschaft?.id)&&k.querySelector('[data-j696]').dataset.owner===SVU?.id)return;
   const bewegung=k.querySelector('.jk-bewegung[open]');
   if(bewegung?.jkLaufBehalten?.(d))return;
   if(!d){ k.innerHTML = '<h3>Deine Termine</h3><p class="note">Lädt …</p>'; return; }
@@ -835,23 +835,143 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
   const titel=teamTraining?(T.length?'Nächster Termin':'Deine Termine'):'Hallo '+jkE(d.vorname)+', '+jkE(d.mannschaft && d.mannschaft.name);
   k.innerHTML=`${hinweis}<h3>${titel}</h3>${T.length ? `<div class="jk-l">${T.map(t => jkTerminHtml(t, true)).join('')}</div>` : '<p class="note">Gerade steht kein Termin an.</p>'}
     ${rest.length||plan.length>T.length ? `<button type="button" class="btn ${teamTraining?'':'sm'} ghost" id="jkAlle">Alle Termine${teamTraining&&offen?(offen===1?' · 1 Antwort offen':' · '+offen+' weitere offen'):''}</button>` : ''}`;
-  if(d.mannschaft?.id==='b'&&jkIstKind()&&typeof P696!=='undefined'&&P696.freeBanner)k.prepend(P696.freeBanner(true));
+  if(['a','b'].includes(d.mannschaft?.id)&&jkIstKind()&&typeof P696!=='undefined'&&P696.freeBanner)k.prepend(P696.freeBanner(true));
   if(jkIstKind()&&window.svKontoAlbum){
    const owner=SVU.id,album=document.createElement('button');album.type='button';album.className='btn';album.textContent='Mörlini · Sammelalbum';
    album.onclick=()=>window.svKontoAlbum(()=>album.isConnected&&SVU?.id===owner&&jkIstKind()&&!window.__svbcOut);k.append(album);
   }
-  jkWinter696(k,d);jkBewegung(k,d);jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
+  jkWinter696(k,d);jkBewegung(k,d);
+  if(['a','b'].includes(d.mannschaft?.id)&&jkIstKind()){
+   const frei=k.querySelector('.fr696'),runde=k.querySelector('[data-j696]');
+   if(frei&&runde){
+    const hub=document.createElement('section');hub.className='jr-club';
+    hub.innerHTML='<h3><i aria-hidden="true">///</i> 696 RUN CLUB</h3>';
+    k.prepend(hub);hub.append(runde,frei);
+    runde.querySelector('summary strong').textContent='Laufchallenge';
+    runde.querySelector('summary small').textContent=d.mannschaft.id==='a'?'A-JUGEND':'B-JUGEND';
+   }
+  }
+  jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkWinter696(k,d){
- if(d.mannschaft?.id!=='b'||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
+ if(!['a','b'].includes(d.mannschaft?.id)||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
  const uid=SVU.id,box=document.createElement('details');
  box.dataset.j696='';box.dataset.owner=uid;
- box.style.cssText='margin:14px 0;border-radius:20px;overflow:hidden;background:#162021;color:#f6faf8';
- box.innerHTML='<summary style="cursor:pointer;padding:18px;background:linear-gradient(90deg,#0b1518 10%,#0b151848),url(project696/media/winterstart.webp) center/cover"><small style="color:#d9ff87">B-JUGEND · WINTERRUNDE</small><strong style="display:block;font-size:24px">696 Run Club</strong><run-endspurt ende="2027-01-24T22:59:59.999Z"></run-endspurt></summary><div style="padding:16px" aria-live="polite"></div>';
+ const club='project696/media/';
+ box.innerHTML=`<summary><small>${d.mannschaft.id==="a"?"A":"B"}-Jugend · Laufchallenge</small><strong>696 Run Club</strong><run-endspurt ende="2027-01-24T22:59:59.999Z"></run-endspurt></summary>
+ <style>
+ .jr-club{max-width:680px;margin:12px auto 22px}
+ .jr-club h3{font:850 19px/1.2 InterV,system-ui;letter-spacing:-.04em;margin:0}
+ .jr-club h3 i{color:#8fdefd;margin-right:6px;letter-spacing:-1px}
+ .jr-club .fr696{width:100%;margin:0}
+ [data-j696] .jr-body button.jr-locker{display:flex;width:100%;align-items:center;justify-content:space-between;padding:18px;border:0;border-radius:16px;background:linear-gradient(90deg,#0b1414dd,#0b141421),url(project696/media/696-kabine.webp) center/cover;color:#fff;text-align:left;font:800 21px/1.2 Heim,system-ui;min-height:84px}
+ .p696.jr-lock{position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;padding:0;margin:0;border:0;border-radius:0;background:#171c1b;container-type:size;color:#fff}
+ .p696.jr-lock>.rc-desk{display:grid;place-items:center;min-height:100%;box-sizing:border-box;padding-top:48px;background:#281f19 url(project696/media/696-desk.webp) center/cover}
+ .p696.jr-lock .jr-lock-head{position:absolute;inset:env(safe-area-inset-top,0px) 0 auto;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:10px 18px;font:800 23px Heim,system-ui;text-shadow:0 2px 6px #000}
+ .p696.jr-lock .jr-lock-head button{width:44px;height:44px;border-radius:50%;background:#10201fd9;border:1px solid #fff3;color:#fff;font-size:26px}
+ .p696.jr-lock .rc-parcel img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:translateX(var(--offset)) rotate(var(--angle))}
+ .p696.jr-lock .rc-stack img{width:100%;height:100%;object-fit:contain}
+ .p696.jr-lock .jr-values{position:absolute;inset:auto 5% 6%;max-height:58%;overflow:auto;background:#12201ff7;border:1px solid #fff3;border-radius:18px;padding:18px;font:600 16px/1.6 InterV,system-ui;z-index:4}
+ .jr-values p{display:flex;justify-content:space-between;margin:6px 0}
+ .jr-values button{min-height:44px;width:100%}
+ [data-j696]{display:block;margin:14px auto;max-width:680px;min-width:0;background:#131c1c;color:#f6faf8;border-radius:20px;overflow:hidden;font:500 15px/1.45 InterV,system-ui;letter-spacing:0;font-variant-numeric:tabular-nums}
+ [data-j696] *{box-sizing:border-box}
+ [data-j696] summary,[data-j696] button{cursor:pointer;min-height:44px;touch-action:manipulation}
+ [data-j696]>summary{list-style:none;padding:38px 16px 16px;background:linear-gradient(90deg,#081013de,transparent 95%),linear-gradient(0deg,#0d181b99,transparent),url(project696/media/696-morgen.webp) 50% 49%/cover}
+ [data-j696]>summary::-webkit-details-marker{display:none}
+ [data-j696]>summary:after{content:'';float:right;width:10px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-25px 3px 0 0}
+ [data-j696][open]>summary:after{transform:rotate(225deg)}
+ [data-j696]>summary strong,[data-j696] .jr-team strong{display:block;color:#fff;font:800 34px/1.12 Heim,system-ui}
+ [data-j696]>summary small,[data-j696] .jr-team small{font:800 11px/1.4 InterV,system-ui;text-transform:uppercase;letter-spacing:.085em;color:#ffbc83}
+ [data-j696] .jr-body{padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:break-word}
+ [data-j696] .jr-body p,[data-j696] .jr-body h4{margin:0}
+ [data-j696] .jr-team{padding:16px;border-radius:15px;background:linear-gradient(100deg,#07141cd9,#07141c5e),url(project696/media/696-strecke.webp) 50% 57%/cover}
+ [data-j696] .jr-team span{font:650 15px InterV,system-ui;white-space:nowrap}
+ [data-j696] progress{appearance:none;display:block;width:100%;height:9px;overflow:clip;border:0;background:#485657;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);margin:12px 0}
+ [data-j696] progress::-webkit-progress-bar{background:transparent}
+ [data-j696] progress::-webkit-progress-value{background:linear-gradient(100deg,#ef864e,#ffd6a2)}
+ [data-j696] progress::-moz-progress-bar{background:linear-gradient(100deg,#ef864e,#ffd6a2)}
+ [data-j696] button,[data-j696] input{margin:0;border:0;border-radius:12px;background:#283532;color:#f4faf8;padding:11px 14px;font:650 15px/1.4 InterV,system-ui}
+ [data-j696] .jr-input{display:flex;gap:8px;align-items:center;margin-top:6px}
+ [data-j696] .jr-input input{width:0;min-width:0;flex:1;font-size:18px;height:48px}
+ [data-j696] :is([data-jaktion=lauf],[data-jaktion=beitreten]){background:#c1dfb8;color:#121d1b;min-height:48px}
+ [data-j696] .jr-body small:not(:empty){display:block;color:#c5d6d2;font-size:13px;margin-top:5px}
+ [data-j696] .jr-team small:not(:empty){color:#ffc792;font-size:11px}
+ [data-j696] .jr-stack{display:flex;overflow:auto;gap:12px;scroll-snap-type:x proximity;padding:3px 1px 9px}
+ [data-j696] .jr-stack>*{position:relative;flex:0 0 119px;margin:0;scroll-snap-align:start;display:grid;justify-items:center;align-content:space-between;gap:6px;background:linear-gradient(140deg,#33433e,#151d1c);border-radius:11px;border:1px solid #53615b;padding:7px;text-align:center;font:650 13px/1.4 InterV,system-ui;color:#d3deda}
+ [data-j696] .jr-stack button{background:radial-gradient(ellipse at 45% 45%,#344957,#131f25);border-color:#79929d;color:white}
+ [data-j696] .jr-stack .rc-print{width:100%;align-self:center}
+ [data-j696] .jr-stack img{display:block;width:100%;height:132px;object-fit:contain;filter:drop-shadow(0 5px 5px #0006)}
+ [data-j696] .jr-body details summary{display:flex;align-items:center;gap:8px;color:#c5d6d2}
+ [data-j696] .jr-body details summary:before{content:'☰'}
+ [data-j696] .jr-body details details summary:before{content:'+'}
+ [data-j696] .jr-body details button{margin:4px 0}
+ [data-j696] .jr-body details p{font-size:14px;margin-bottom:8px}
+ [data-j696] [data-jaktion=austreten]{color:#ffb6a4}
+ @media(prefers-reduced-motion:no-preference){
+  [data-j696] .jr-fresh{animation:jr696lift .55s cubic-bezier(.16,.76,.35,1)}
+  [data-j696] .jr-stack button:active{transform:scale(.97)}
+  @keyframes jr696lift{from{transform:perspective(420px) rotateY(-62deg) scale(.8);filter:brightness(1.7)}to{transform:none;filter:none}}
+ }
+ </style><div class="jr-body" aria-live="polite"></div>`;
  k.prepend(box);
- const out=box.lastElementChild,valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&jkIstKind();
- let busy=false;
- const btn=(a,t)=>'<button type="button" class="btn" style="margin:5px 4px 5px 0;min-height:44px" data-jaktion="'+a+'">'+t+'</button>';
- const km=m=>(m/1000).toLocaleString('de-DE',{maximumFractionDigits:3});
+ const out=box.lastElementChild,valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&jkIstKind()&&['a','b'].includes(d.mannschaft?.id);
+ let busy=false,angebot=null;
+ const btn=(a,t)=>'<button type="button" data-jaktion="'+a+'">'+t+'</button>';
+ const km=m=>(m/1000).toLocaleString('de-DE',{maximumFractionDigits:3,useGrouping:false});
+ const berlin=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+ function bereitstellen(){
+  const feld=out.querySelector('input');
+  if(!angebot||!feld||!valid()||!box.open||out.dataset.heute!==angebot.tag)return;
+  const alt=feld.value;
+  if(!alt)feld.value=km(angebot.meter);
+  out.querySelector('[role=status]').textContent='Free Run · '+km(angebot.meter)+' km'+(alt?' · Tagesstrecke prüfen und bei Bedarf anpassen.':' · Bitte Tagesstrecke bestätigen.');
+  angebot=null;
+  feld.focus({preventScroll:true});feld.scrollIntoView({block:'center'});
+ }
+ if(jkWinter696.uebergabe)document.removeEventListener('sv696:junior-result',jkWinter696.uebergabe);
+ jkWinter696.uebergabe=e=>{
+  const v=e.detail,at=new Date(v?.at),meter=Math.round(v?.meters);
+  if(!valid()||v?.uid!==uid||!Number.isFinite(+at)||berlin(at)!==berlin(Date.now())||!Number.isFinite(v.meters)||meter<1||meter>99999)return;
+  angebot={tag:berlin(at),meter};
+  if(!box.open)box.open=true;
+  else if(!busy&&out.dataset.heute===angebot.tag&&out.querySelector('input'))bereitstellen();
+  else if(!busy)void load();
+  box.scrollIntoView({block:'start'});
+ };
+ document.addEventListener('sv696:junior-result',jkWinter696.uebergabe);
+ function kabine(r,teile,motive,summe){
+  if(!valid()||document.querySelector('.jr-lock[open]'))return;
+  const room=document.createElement('dialog'),offen=teile.filter(t=>!t.pack),eigene=teile.filter(t=>t.pack).map(t=>motive[Number(r.motive?.[t.tag||'2026-12-25'])-1]).filter(Boolean);
+  room.className='p696 jr-lock';room.setAttribute('aria-label','Meine Kabine');
+  const bild=n=>'<img alt="" src="'+club+'696-'+n+'.webp">';
+  room.innerHTML='<div class="jr-lock-head">Meine Kabine<button type="button" aria-label="Schließen">×</button></div><div class="rc-desk"><div class="rc-objects">'+
+    '<button type="button" class="rc-book" aria-label="Mörlini öffnen">'+bild('moerlini')+'</button>'+
+    '<button type="button" class="rc-watch" aria-label="Meine Laufwerte">'+bild('watch')+'<b>'+(summe/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+'<small>KM</small></b></button>'+
+    (offen.length?'<button type="button" class="rc-parcel" aria-label="Pack öffnen">'+offen.slice(0,4).reverse().map((_,i,a)=>'<img alt="" style="--offset:'+((i-a.length+1)*9)+'%;--angle:'+((i-a.length+1)*4)+'deg" src="'+club+'run-foil-weihnacht-silber.webp">').join('')+'</button>':'')+
+    (eigene.length?'<button type="button" class="rc-stack" aria-label="Meine Motive">'+eigene.slice(0,6).reverse().map(n=>'<span class="rc-mini">'+(window.sv696Druck?.(n)||bild(n))+'</span>').join('')+'</button>':'<span class="ml-rest" aria-label="Leere Kartenablage">Karten</span>')+
+    '</div></div><div class="jr-values" hidden></div>';
+  document.body.append(room);room.showModal();
+  const active=()=>valid()&&room.open,guard=setInterval(()=>{if(!active())room.close()},500);
+  room.onclose=()=>{clearInterval(guard);room.remove()};
+  const values=room.querySelector('.jr-values');
+  room.oncancel=e=>{if(!values.hidden){e.preventDefault();values.hidden=true}};
+  room.onclick=async e=>{
+   const b=e.target.closest('button');if(!b||!active()||room.dataset.busy||b.closest('dialog')!==room||b.matches('.ml-wait'))return;
+   if(values.contains(b)){values.hidden=true;return}
+   if(!b.closest('.rc-objects')){room.close();return}
+   room.dataset.busy='1';
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)await b.animate([{translate:'0 0'},{translate:'0 -14px',scale:1.09},{translate:'0 0'}],{duration:280,easing:'ease-out'}).finished.catch(()=>{});
+   delete room.dataset.busy;
+   if(!active())return;
+   if(b.matches('.rc-watch')){
+    values.innerHTML='<b>Meine Laufchallenge</b>'+r.tage.map(t=>'<p><span>'+jkE(t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.')+'</span><strong>'+(t.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km</strong></p>').join('')+(!r.tage.length?'<p>Noch kein Lauf</p>':'')+'<button type="button">Zurück</button>';
+    values.hidden=false;values.querySelector('button').focus();
+   }else if(b.matches('.rc-parcel')){
+    room.close();out.querySelector('[data-jaktion="pack"]')?.click();
+   }else if(window.sv696Vereinsbuch)void window.sv696Vereinsbuch(room,active,uid);
+   else window.svKontoAlbum?.(active);
+  };
+ }
  async function load(a='stand',tag=null,meter=null){
   if(!valid()||busy)return;
   busy=true;out.setAttribute('aria-busy','true');out.textContent='Wird geladen …';
@@ -859,21 +979,29 @@ function jkWinter696(k,d){
    const {data:r,error}=await SVB.sb.rpc('j696_winter',{p_aktion:a,p_tag:tag,p_meter:meter});
    if(!valid())return;
    if(error||!r)throw Error();
+   if(r.status==='gesperrt'&&d.mannschaft.id==='a'){out.textContent='Keine laufende Winterrunde für dein Konto.';return;}
    if(r.status==='gesperrt'){out.innerHTML='Für die Winterrunde fehlt die Freigabe deiner Eltern. Melde dich bei Benni.'+btn('stand','Erneut prüfen');return;}
    if(box.open&&['bereit','dabei'].includes(r.status))window.svPackIntro?.('jugendlauf',uid,()=>valid()&&box.open);
-   if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Trag ab dem 28.12. deine Tagesstrecke ein. Das Team sieht nur die Summe. Du bekommst ein Startpack und pro Lauftag ein Sammelmotiv. Ohne GPS und Geldpreise.</p>'+btn('beitreten','Akzeptieren & mitlaufen');return;}
+   if(r.status==='bereit'){out.innerHTML='<b>Zusammen 696 km</b><p>Dein Startpack wartet. Pro Lauftag sammelst du ein weiteres Motiv. Das Team sieht nur die Summe. Ohne GPS und Geldpreise.</p>'+btn('beitreten','Akzeptieren & mitlaufen');return;}
    if(r.status!=='dabei'){out.textContent='Die Teilnahme ist beendet.';return;}
    out.dataset.heute=r.heute;
    const heute=r.tage.find(t=>t.tag===r.heute),summe=r.tage.reduce((n,t)=>n+t.meter,0);
    const motive=['joker','doppelpack','elfmeter','doppelpass','videobeweis','vorlage','schienbeinschoner','blutgraetsche','abwerbung'];
-   const karten=[{tag:null,pack:r.startpack},...r.tage].map(t=>{
+   const teile=[{tag:null,pack:r.startpack},...r.tage].sort((x,y)=>Number(x.pack)-Number(y.pack));
+   const karten=teile.filter(t=>!t.pack||(a==='pack'&&tag===t.tag)).map(t=>{
     const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
-    const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1]||motive[t.tag?Math.floor(Date.parse(t.tag)/86400000)%9:0];
-    return t.pack?'<figure style="margin:0;flex:0 0 135px;scroll-snap-align:start"><img width="135" height="189" style="border-radius:8px;object-fit:contain" src="project696/media/696-'+motiv+'.webp" alt="Bomber · '+motiv+'"><figcaption>'+datum+'</figcaption></figure>':'<button type="button" class="btn" data-jaktion="pack" data-tag="'+(t.tag||'')+'" style="flex:none;display:grid;background:#273535;color:white;justify-items:center"><img width="74" height="106" style="object-fit:contain" src="project696/media/run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
+    const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1];
+    const neu=a==='pack'&&tag===t.tag;
+    if(!t.pack)return '<button type="button" data-jaktion="pack" data-tag="'+(t.tag||'')+'" aria-label="Pack öffnen · '+datum+'"><img width="96" height="132" src="'+club+'run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
+    return '<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
    }).join('');
-   out.innerHTML='<strong style="font-size:22px">'+km(r.team)+' / 696 km</strong><progress style="width:100%;accent-color:#cafa7b" max="696000" value="'+r.team+'"></progress><p>Deine Strecke · '+km(summe)+' km</p>'+
-    (r.gestartet?'<label>Heute insgesamt in km <input type="text" inputmode="decimal" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px" value="'+(heute?km(heute.meter):'')+'" placeholder="z. B. 3,5"></label>'+btn('lauf',heute?'Tagesstrecke ändern':'Lauf speichern')+'<small role="status"></small>':'<p>Am 28.12. geht’s los.</p>')+
-    '<h4>Deine Sammlung</h4><div style="display:flex;gap:10px;overflow:auto;padding-bottom:12px">'+karten+'</div>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details>';
+   const team=(Math.floor(r.team/100)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+   out.innerHTML='<div class="jr-team"><small>'+(r.team>=696000?'Ziel erreicht':'Mannschaftsziel')+'</small><strong>'+team+' <span>von 696 km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von 696 Kilometern" max="696000" value="'+Math.min(r.team,696000)+'"></progress><span>Du · '+km(summe)+' km</span></div>'+
+    (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
+    '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
+   out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
+   const frisch=out.querySelector('.jr-fresh');if(frisch)frisch.parentElement.scrollLeft=frisch.offsetLeft-frisch.parentElement.offsetLeft;
+   bereitstellen();
   }catch{if(valid())out.innerHTML='Stand nicht verfügbar. Bitte prüfe ihn vor einer weiteren Eingabe.'+btn('stand','Stand laden');}
   finally{busy=false;out.removeAttribute('aria-busy');}
  }

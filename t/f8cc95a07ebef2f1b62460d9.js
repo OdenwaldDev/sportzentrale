@@ -982,6 +982,53 @@
     armHistory();
   },true);
   // In der iOS-App nur vom linken Rand aus, Karten und horizontale Regale bleiben frei.
+  // Horizontaler Seitenwechsel nur in der sichtbaren Navigation.
+  let slide=null;
+  const pageRail=target=>{
+    const layer=target.closest('dialog.p696[open]');
+    if(!layer||target.closest('dialog')!==layer||layer.querySelector('dialog[open],.fr-live-toggle,.fr-watch,.p696sp-laufpanel'))return;
+    if(target.closest('input,textarea,select,video,canvas,[contenteditable],.run-map,[data-free-map],#p696route,.rc-deck,.ml-book,.rc-hand,[data-pack],.p696sp-squadkarte'))return;
+    for(let el=target;el&&el!==layer;el=el.parentElement){
+      if(el.scrollWidth>el.clientWidth+3&&/auto|scroll/.test(getComputedStyle(el).overflowX))return;
+    }
+    const table=target.closest('[data-spiel-tabelle]');
+    const selector=table?'.p696sp-ranks [data-tab]':layer.matches('.fr696-view')?'nav [data-fr-page]':'nav[aria-label="696 Run Club"] [data-go^="tab/"],nav[aria-label="Laufchallenge"] [data-go^="tab/"]';
+    const tabs=Array.from(layer.querySelectorAll(selector)).filter(b=>b.getClientRects().length&&!b.disabled);
+    const index=tabs.findIndex(b=>b.matches('[aria-current="page"],[aria-selected="true"]'));
+    if(index>=0)return {layer,tabs,index,selector,table};
+  };
+  document.addEventListener('touchstart',ev=>{
+    slide=null;
+    const t=ev.touches[0];
+    if(ev.touches.length!==1||!t||t.clientX<28||t.clientX>innerWidth-28||ev.defaultPrevented)return;
+    const rail=pageRail(ev.target);
+    if(rail)slide={...rail,x:t.clientX,y:t.clientY,at:performance.now()};
+  },{passive:true});
+  document.addEventListener('touchmove',ev=>{
+    if(slide&&(ev.touches.length!==1||Math.abs(ev.touches[0].clientY-slide.y)>48))slide=null;
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{slide=null},{passive:true});
+  document.addEventListener('touchend',ev=>{
+    const start=slide;slide=null;
+    const t=ev.changedTouches[0];
+    if(!start||!t||!start.layer.open||ev.defaultPrevented||performance.now()-start.at>900)return;
+    const dx=start.x-t.clientX,dir=Math.sign(dx),next=start.tabs[start.index+dir];
+    if(Math.abs(dx)<54||Math.abs(dx)<2*Math.abs(start.y-t.clientY)||!next?.isConnected||!next.getClientRects().length)return;
+    if(ev.cancelable)ev.preventDefault();
+    const layer=start.layer,attr=next.hasAttribute('data-tab')?'data-tab':next.hasAttribute('data-go')?'data-go':'data-fr-page';
+    const key=next.getAttribute(attr);
+    next.click();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const reveal=()=>{
+      if(!layer.open)return;
+      const chosen=Array.from(layer.querySelectorAll(start.selector)).find(b=>b.getAttribute(attr)===key&&b.matches('[aria-current="page"],[aria-selected="true"]'));
+      if(!chosen){if(performance.now()-start.at<1400)requestAnimationFrame(reveal);return}
+      const content=start.table?layer.querySelector('[data-spiel-tabelle]'):layer.querySelector('.p696-body');
+      const nodes=start.table?Array.from(content?.children||[]).filter(n=>!n.matches('header,.p696sp-ranks')):[content];
+      for(const node of nodes)node?.animate?.([{opacity:.42,transform:'translate3d('+dir*32+'px,0,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:285,easing:'cubic-bezier(.18,.8,.24,1)'});
+    };
+    requestAnimationFrame(reveal);
+  },{passive:false});
   let edge=null;
   document.addEventListener('touchstart',ev=>{
     edge=null;

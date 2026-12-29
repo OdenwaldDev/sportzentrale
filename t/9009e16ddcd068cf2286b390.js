@@ -478,7 +478,7 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null,profil=
   const y=(Math.max(0,rect.top)+Math.min(innerHeight,rect.bottom))/2;
   return document.elementFromPoint(x,y)?.closest('dialog')===dialog;
  };
- const rpc=action=>SVB.sb.rpc('gerade_hier',{p_konto:uid,p_sitzung:id,p_bereich:bereich,p_gruppe:gruppe,p_aktion:action});
+ const rpc=action=>running&&(host.duellKm||host.duellStatus)?SVB.sb.rpc('duell_live',{p_konto:uid,p_sitzung:id,p_gruppe:gruppe,p_aktion:action,...(host.duellKm?.()||{})}):SVB.sb.rpc('gerade_hier',{p_konto:uid,p_sitzung:id,p_bereich:bereich,p_gruppe:gruppe,p_aktion:action});
  function reset(){
   enabled=false;ask.hidden=true;btn.setAttribute('aria-expanded','false');btn.textContent=running?'Lauf zeigen':'Mich zeigen';
  }
@@ -488,6 +488,7 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null,profil=
  }
  function render(data){
   people.replaceChildren();
+  if(viewer)host.duellStatus?.(data.personen||[],data.aktiv,data.vorschau);
   const names=(data.personen||[]).slice(0,5);
   for(const person of names){
    const el=document.createElement('span');el.title=person.kurzname||'';el.setAttribute('aria-label',el.title);
@@ -532,7 +533,7 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null,profil=
    if(token!==seq||!active()){if(action==='zeigen'&&!enabled)void Promise.resolve(rpc('weg')).catch(()=>{});return}
    if(error||!data||!Array.isArray(data.personen))throw Error();
    render(data);
-  }catch{if(token===seq){box.hidden=true;people.replaceChildren();if(enabled||action==='zeigen')leave();else reset()}}
+  }catch{if(token===seq){box.hidden=true;people.replaceChildren();if(viewer)host.duellStatus?.([]);if(enabled||action==='zeigen')leave();else reset()}}
   finally{if(token===seq){pending=false;yes.disabled=false}}
  }
  btn.onclick=()=>{if(enabled){leave();return}ask.hidden=!ask.hidden;btn.setAttribute('aria-expanded',String(!ask.hidden))};
@@ -541,6 +542,7 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null,profil=
   if(!valid()){box.stopHier();return}
   if(!active()){
    if(enabled||pending||!ask.hidden)leave();
+   if(viewer&&!box.hidden)host.duellStatus?.([]);
    if(!box.hidden){box.hidden=true;people.replaceChildren()}last=-Infinity;return;
   }
   if(performance.now()-last>=25000)void load(enabled?'erneuern':'lesen');

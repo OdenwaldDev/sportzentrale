@@ -319,12 +319,12 @@ const P696Spiel = (() => {
         const view={...st,leitung,aufgabe,anmeldung:an||{}};
         if(darfProben(d,an,view)&&!(an.darf&&an.erwachsen&&an.offen)){
           const vor=Date.now()<Date.parse(d.start),vorbei=Date.now()>Date.parse(d.ende);
-          const [tabelle,spielverlauf,woche,endstand]=await Promise.all([
+          const [tabelle,spielverlauf,woche,endstand,duell,gesamt]=await Promise.all([
             lade(true,()=>api2(d,'tabelle')),lade(true,()=>api2(d,'verlauf',{filter:'alle'})),
-            lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand')),lade(true,()=>fotosLaden(d,true))]);
+            lade(!vor,()=>api2(d,'woche')),lade(vorbei,()=>api2(d,'endstand')),lade(!vor,()=>api2(d,'duell')),lade(!vor&&wahl[d.id]?.wsicht==='gesamt',()=>api2(d,'woche',{gesamt:true})),lade(true,()=>fotosLaden(d,true))]);
           if(!aktuellNoch())return;
           const tage=Math.round((Date.parse(berlinTag(d.start))-Date.parse(heute()))/86400000);
-          Object.assign(view,{vorschau:true,tabelle,spielverlauf,woche,endstand,filter:'alle',squad:{squad:[],bank:[],offen:false},
+          Object.assign(view,{tabTab:wahl[d.id]?.tab||"gold",wsicht:wahl[d.id]?.wsicht,vorschau:true,tabelle,spielverlauf,woche,endstand,duell,gesamt,filter:'alle',squad:{squad:[],bank:[],offen:false},
             spiel:{teilnahme:false,vor_start:vor,vorbei,tage_bis_start:tage,heute:heute(),teilnehmer:tabelle?.zeilen?.length,
               woche_nr:Math.floor(-tage/7)+1,wochen:Math.ceil((Date.parse(d.ende)-Date.parse(d.start))/604800000)}});
         }

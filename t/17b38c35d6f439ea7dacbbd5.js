@@ -65,11 +65,11 @@
     const pct=ready?Math.min(100,Math.floor(z.meter*10000/goal)/100):0;
     const distance=m=>(m/1000).toLocaleString('de-DE',{maximumFractionDigits:3});
     const left=goal-z.meter;
-    const remaining=left<1000?Math.ceil(left)+' m':distance(Math.ceil(left))+' km';
+    const remaining=left<1000?Math.ceil(left)+' m':distance(Math.ceil(left/100)*100)+' km';
     const stage=goal===1896000?'Gold':goal===996000?'Silber':goal===696000?'Bronze':'';
     return '<details data-mannschaftsziel class="rc-team-goal" data-stage="'+stage+'"><summary>'+
       '<span class="rc-goal-top">Mannschaftsziel</span><span class="rc-live-faces" data-unterwegs></span>'+
-      (ready?'<span class="rc-team-total"><b>'+distance(Math.floor(z.meter))+'</b> von '+distance(goal)+' km</span>'+
+      (ready?'<span class="rc-team-total"><b>'+(Math.floor(z.meter/100)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+'</b> von '+distance(goal)+' km</span>'+
       '<progress max="'+goal+'" value="'+Math.min(goal,z.meter)+'" aria-label="Mannschaftsziel"></progress>':
       '<span>Kilometerstand gerade nicht verfügbar</span>')+'</summary>'+
       '<div class="rc-goal-detail">'+(ready?'<div class="rc-goal-foot"><strong>'+(done?'Ziel erreicht!':'Noch '+remaining)+'</strong><span>'+stage+' · '+pct.toLocaleString('de-DE')+' %</span></div>':'')+
@@ -267,26 +267,26 @@
   const tageBis=(heute,bis)=>Math.max(0,Math.round((new Date(bis+'T12:00:00')-new Date(heute+'T12:00:00'))/864e5));
   const seitTxt=x=>x==='a'?'gewonnen':x==='b'?'verloren':x==='gleich'?'Gleichstand':x==='freilos'?'Freilos':x==='entfallen'?'entfallen':'';
   // Aus Sicht der Person: eigene und gegnerische Kilometer, Gold, Ergebnis
-  function duellBalken(a,b,links,rechts,idA,idB){
+  function duellBalken(a,b,links,rechts,idA,idB,duell){
     if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return '';
     const sum=a+b,part=sum?a*100/sum:50;
-    const face=(id,name)=>'<span>'+portrait({id,name})+'<span>'+esc(String(name||'').trim().split(/\s+/)[0])+'</span></span>';
+    const face=(id,name)=>'<span data-duell-id="'+esc(id||'')+'">'+portrait({id,name})+'<span>'+esc(String(name||'').trim().split(/\s+/)[0])+'</span></span>';
     const edge=Math.min(10,part,100-part);
     const tint=!sum?'#43504d':!a?'linear-gradient(90deg,#ffae5f,#c5491a)':!b?'linear-gradient(90deg,#1451a7,#55bdfa)':
       'linear-gradient(90deg,#0b3678 0%,#1585e7 '+(part-edge)+'%,#459cd2 '+(part-edge*.42)+'%,#8d7881 '+part+'%,#ed9453 '+(part+edge*.42)+'%,#ed712d '+(part+edge)+'%,#8d351c 100%)';
-    const dist=m=>'<b aria-label="'+(m/1000).toLocaleString('de-DE')+' Kilometer">'+Math.round(m/1000)+' km</b>';
-    return '<span class="rc-vs" data-lead="'+(!sum?'leer':a===b?'gleich':a>b?'links':'rechts')+'">'+
+    const dist=m=>'<b aria-label="'+(m/1000).toLocaleString('de-DE')+' Kilometer">'+(Math.ceil(m/100)/10).toFixed(1).replace('.',',')+' km</b>';
+    return '<span class="rc-vs" data-vs-paar="'+esc(duell||'')+'" data-a="'+a+'" data-b="'+b+'" data-lead="'+(!sum?'leer':a===b?'gleich':a>b?'links':'rechts')+'">'+
       '<span class="rc-vs-names">'+face(idA,links)+face(idB,rechts)+'</span>'+
-      '<span class="rc-vs-rail" style="background:'+tint+'" aria-hidden="true"></span>'+
+      '<span class="rc-vs-rail" style="--treff:'+part+'%;background:'+tint+'" aria-hidden="true"></span>'+
       '<span class="rc-vs-split">'+dist(a)+dist(b)+'</span></span>';
   }
-  const meinVergleich=m=>duellBalken(m.ich,m.er,'Du',m.gegner||'Ausgetreten',m.links,m.rechts);
+  const meinVergleich=m=>duellBalken(m.ich,m.er,'Du',m.gegner||'Ausgetreten',m.links,m.rechts,m.id);
   function duellSicht(x){
     if(!x)return null;
     const a=x.ich_a!==false,ich=a?x.a_meter:x.b_meter,er=a?x.b_meter:x.a_meter,gold=a?x.a_gold:x.b_gold,
       erg=x.ergebnis==='a'?(a?'gewonnen':'verloren'):x.ergebnis==='b'?(a?'verloren':'gewonnen'):x.ergebnis==='gleich'?'Gleichstand':x.ergebnis==='freilos'?'Freilos':
         x.ergebnis==='entfallen'?(gold>0?'Gegner pausiert, Freilos':'entfallen'):'noch ohne Kilometer';
-    return {links:a?x.a_id:x.b_id,rechts:a?x.b_id:x.a_id,gegner:a?x.b:x.a,ich,er,gold,erg,freilos:x.art==='freilos'};
+    return {id:x.id,links:a?x.a_id:x.b_id,rechts:a?x.b_id:x.a_id,gegner:a?x.b:x.a,ich,er,gold,erg,freilos:x.art==='freilos'};
   }
   const abschlussKey=(d,wo)=>'p696sp-abschluss:'+(P696Tracker.owner?.()||'')+':'+d.id+':'+wo;
   // 10 Wochenabschluss, zweiter Teil: Wertung und Duell der letzten Woche
@@ -517,12 +517,17 @@
   }
 
   // 06 Tabelle: Gold mit Podest, Woche (vier Wochenlisten und Gesamt) und Duell
-  // Wochenwertung als vier kleine Karten (06) und das eigene Duell, auf Gold und in den Reitern Woche und Duell gleich
   function wochenKarten(wo){
-    const l=wo?.listen||{};
-    return '<p class="p696sp-lbl">Wochenwertung · Woche '+esc(wo?.woche_nr??'')+(wo?.abgeschlossen?' · abgeschlossen':'')+'</p><div class="p696sp-wochenkarten">'+LISTEN.map(([k,t])=>{
-      const li=l[k]||[],eins=li[0],ich=li.find(x=>x.meins);
-      return '<div class="p696sp-karte"><span>'+esc(t)+'</span><b>'+(eins?'1. '+esc(eins.name)+' · '+wertTxt(k,eins.wert):'noch niemand')+'</b><small>'+duZeile(k,ich,wo?.pruefung)+'</small></div>';}).join('')+'</div>';
+    if(!wo)return '<p role="status">Wochenwertung gerade nicht verfügbar.</p>';
+    return '<p class="p696sp-lbl">Woche '+esc(wo.woche_nr??'')+(wo.abgeschlossen?' · abgeschlossen':'')+'</p><div class="p696sp-wochenkarten rc-week">'+LISTEN.map(([k,t])=>{
+      const li=wo.listen?.[k]||[],eins=li[0],ich=li.find(x=>x.meins),du=duZeile(k,ich,wo.pruefung);
+      const zahl=x=>k==='km'?(x.wert/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':wertTxt(k,x.wert)+(k==='minuten'?' min':'');
+      const head='<span class="rc-week-caption">'+esc(t)+'</span>'+
+        (eins?portrait({id:eins.spieler,name:eins.name})+'<b>'+esc(eins.name)+'</b><strong>'+zahl(eins)+'</strong>':'<b>noch niemand</b>')+
+        (du==='Du: noch kein Wert'?'':'<small>'+du+'</small>');
+      if(!eins)return '<div class="p696sp-karte rc-empty">'+head+'</div>';
+      return '<details class="p696sp-karte"><summary>'+head+'</summary><ol class="p696sp-tabelle">'+li.map(x=>'<li class="'+(x.meins?'ich':'')+'"><span class="p696sp-pos">'+esc(x.platz)+'</span><span class="p696sp-name">'+(x.meins?'<b>Du</b>':esc(x.name))+'</span><b>'+zahl(x)+(x.gold?'<small class="p696sp-lgold">'+goldTxt(x.gold)+' Gold</small>':'')+'</b></li>').join('')+'</ol></details>';
+    }).join('')+'</div>';
   }
   function duellKarte(du){
     const m=duellSicht(du?.mein);
@@ -542,7 +547,7 @@
     return '<div class="p696sp rc-spitze"><p class="p696sp-lbl">Gold · Top 3</p>'+goldListe(rows.filter(x=>+x.platz<=3))+'</div>';
   }
   function goldListe(z,distance=false){
-    const value=x=>distance?rangKm(x.meter):goldTxt(x.gold);
+    const value=x=>distance?(x.meter/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km':goldTxt(x.gold);
     const decisive=new Set();
     if(!distance)z.forEach((x,i)=>{
       const prev=z[i-1];
@@ -590,12 +595,11 @@
         '<button type="button" role="tab" class="'+(ws===k?'an':'')+'" aria-selected="'+(ws===k)+'" data-spiel="wsicht" data-wsicht="'+k+'">'+t+'</button>').join('')+'</div>';
       if(ws==='gesamt')inhalt=umschalter+gesamtHtml(s.gesamt,s.endstand?.fest);
       else inhalt=umschalter+wochenKarten(wo)+
-        '<p class="p696sp-leise klein">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p>'+
-        listenDetails(l);
+        '<details class="rc-week-rules"><summary>Gold &amp; Regeln</summary><p class="p696sp-leise klein">Die besten '+preise.length+' jeder Liste bekommen nach Sonntag '+pt+' Gold. Gleicher Wert, gleicher Platz. In den Minuten zählen höchstens '+esc(wo?.sport_tag_max??90)+' Minuten anderer Sport am Tag.</p></details>';
     }else{
-      inhalt=duellKarte(du)+
+      inhalt=!du?'<p role="status">Duelle gerade nicht verfügbar.</p>':(s.vorschau?'':duellKarte(du))+
         '<p class="p696sp-lbl">Alle Duelle · Woche '+esc(du?.woche_nr??'')+'</p>'+((du?.alle||[]).length?'<ul class="p696sp-liste p696sp-duelle">'+du.alle.map(x=>'<li class="'+(x.meins?'ich':'')+'">'+
-          (x.art==='freilos'?'<span>'+esc(x.a)+'</span><b>Freilos</b>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',x.a_id,x.b_id)+(x.art==='gefordert'?'<small>gefordert</small>':'' ))+'</li>').join('')+'</ul>':
+          (x.art==='freilos'?'<span>'+esc(x.a)+'</span><b>Freilos</b>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',x.a_id,x.b_id,x.id)+(x.art==='gefordert'?'<small>gefordert</small>':'' ))+'</li>').join('')+'</ul>':
           '<div class="p696sp-k"><p>'+(du?.gelost?'Diese Woche gibt es keine Duelle.':'Die Paarungen stehen ab Dienstag fest.')+'</p></div>')+
         '<p class="p696sp-leise klein">Jeder hat ein Duell pro Woche über Laufkilometer. Sieger '+goldTxt(du?.gold?.sieg)+' Gold, Gleichstand je '+goldTxt(du?.gold?.gleich)+', Freilos '+goldTxt(du?.gold?.freilos)+'. Wer mitten in der Woche pausiert, gibt sein Duell ab.</p>';
     }
@@ -662,7 +666,7 @@
       if(x.typ==='bonus')return bonusKarte(s,x);
       if(x.typ==='duell'){
         const o=x.ergebnis,zu=x.woche&&heute()>new Date(new Date(x.woche+'T12:00:00').getTime()+6*864e5).toISOString().slice(0,10),m=duellSicht(x);
-        return '<li class="p696sp-k p696sp-ev duell">'+kopfz(zu?'Duell entschieden':'Duell läuft',x)+(x.art==='freilos'?'<p>'+esc(x.a)+' · Freilos</p>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',x.a_id,x.b_id))+
+        return '<li class="p696sp-k p696sp-ev duell">'+kopfz(zu?'Duell entschieden':'Duell läuft',x)+(x.art==='freilos'?'<p>'+esc(x.a)+' · Freilos</p>':duellBalken(x.a_meter,x.b_meter,x.a||'Ausgetreten',x.b||'Ausgetreten',zu?null:x.a_id,zu?null:x.b_id))+
           '<p class="p696sp-leise klein mitte">Kilometer'+(x.art==='gefordert'?' · gefordert':'')+(zu?(o==='a'||o==='b'?' · '+esc((o==='a'?x.a:x.b)||'')+' gewinnt':o==='gleich'?' · Gleichstand':o==='entfallen'?' · entfallen':''):'')+(zu&&x.meins&&m?' · für dich '+goldTxt(m.gold)+' Gold':'')+'</p></li>';
       }
       if(x.typ==='angriff'&&EX)return EX.verlaufKarte(x,kopfz);

@@ -287,16 +287,29 @@
       }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
     }
     try{history=readFreeHistory(true)}catch{}
-    let draftMeters=0;
+    let draftMeters=0,splits=[];
+    const laps=(values,max)=>Array.isArray(values)?values.slice(0,100).filter((v,i)=>Number.isSafeInteger(v)&&v>0&&v<=max&&(!i||v>values[i-1])):[];
+    const lapRows=(values,max)=>{
+      const list=laps(values,max);
+      if(!list.length)return '';
+      if(max>list.at(-1))list.push(max);
+      return '<ol class="jr-laps">'+list.map((v,i)=>'<li><span>Runde '+(i+1)+'</span><b>'+clock(v-(list[i-1]||0))+'</b><span>'+clock(v)+'</span></li>').join('')+'</ol>';
+    };
+    const juniorBox=()=>junior&&Array.from(document.querySelectorAll('[data-j696]')).find(el=>el.dataset.owner===uid);
+    const canOffer=item=>item?.manual&&item.m>0&&item.m<=99999&&juniorBox()&&Date.now()>=Date.parse('2026-12-27T23:00:00Z')&&Date.now()<Date.parse('2027-01-24T23:00:00Z')&&berlinDay(item.at)===berlinDay(Date.now());
+    function berlinDay(ms){return new Date(ms).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})}
     if(junior){
       const resume=juniorTimer(uid,history);
-      if(resume)({started,ended,meters:draftMeters}=resume);
+      if(resume){
+        ({started,ended,meters:draftMeters}=resume);
+        try{splits=laps(JSON.parse(sessionStorage.getItem(juniorTimerKey(uid))).splits,Math.floor(((ended||Date.now())-started)/1000))}catch{}
+      }
     }
     const timeOnly='Nur die Zeit ist gesichert. Lass den Lauf bis zum Speichern offen.';
     const timerUnsaved='Stoppuhr nur hier verfügbar. Lass die Ansicht bis zum Speichern offen.';
     function saveTimer(){
       try{
-        sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify(ended&&draftMeters?{started,ended,meters:draftMeters}:{started,ended}));
+        sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify({started,ended,...(ended&&draftMeters?{meters:draftMeters}:{}),...(splits.length?{splits}:{})}));
         if([timeOnly,timerUnsaved].includes(notice.textContent))say('');
       }
       catch{
@@ -608,7 +621,7 @@
       return '<div class="fr-goal"><div><strong>'+label+'</strong><span>'+progress+'</span></div><progress class="'+(remaining>0?'fr-goal-open':'')+'" aria-label="Wochenziel in Metern" aria-valuetext="'+label+' · '+progress+'" max="'+goal+'" value="'+Math.min(goal,total)+'"></progress></div>';
     }
     function show(){
-      phase='ready';nav.hidden=!feedAccess;
+      modal.classList.remove('jr-clock-on');phase='ready';nav.hidden=!feedAccess;
       const hero=modal.querySelector('.fr-hero');
       const hasResult=finishedRun&&history.includes(finishedRun);
       const saved=hasResult&&!preparingNext;
@@ -637,9 +650,11 @@
       const primary=saved?action('resultView','Lauf ansehen',true):launch;
       const more=(saved?action('prepareNext','Nächster Lauf'):hasResult?action('lastResult','Zum letzten Ergebnis'):'')+(!junior&&!saved?action('health','Health öffnen'):'')+options;
       area.innerHTML='<div class="rc-run-launch">'+primary+laufMenue(more,'fr-settings',settingsOpen)+'</div>'+(saved?'':'<p class="fr-tip">'+tip+'</p>')+goalProgress()+
+        (junior&&saved?'<section class="jr-finish"><strong>'+freeKm(finishedRun.m)+' km</strong><span>'+clock(finishedRun.s)+' · '+pace(finishedRun.m,finishedRun.s)+' /km</span>'+(canOffer(finishedRun)?action('juniorTeam','Für die Challenge prüfen'):'')+'</section>':'')+
         (!junior&&!saved?'<div data-heart></div>':'')+
         (!junior&&records?'<h3>Persönliche Bestzeiten</h3><div class="fr696-numbers fr-records">'+records+'</div><p>Ab 5 km · durchgehende GPS-Strecken inklusive Pausen</p>':'')+
         (recent.length?'<h3 data-run-history tabindex="-1">Deine Entwicklung</h3>'+freeWeekChart()+freeMonths(history,Date.now())+(history.length>1&&history.length!==freeWeek(history,Date.now()).count||history.length>3?'<p>'+fmt(history.reduce((a,x)=>a+x.m,0)/1000,2)+' km · '+history.length+' Läufe'+(recent.length<history.length?' · Letzte 3':'')+'</p>':'')+recent.map((x,index)=>'<details class="fr696-row"><summary><b>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km</b>'+'<div><i style="width:'+Math.round(100*x.m/max)+'%"></i></div>'+clock(x.s)+(pace(x.m,x.s)==='–'?'':' · '+pace(x.m,x.s)+' min/km')+'</summary>'+[effort[x.e],mood[x.f]].filter(Boolean).map(y=>'<span class="fr-feeling">'+y+'</span>').join('')+'<p>'+new Date(x.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr · '+(x.manual?'Stoppuhr':'GPS')+'</p>'+
+          (junior?lapRows(x.splits,x.s):'')+
           (!x.manual&&gapSummary(x)?'<p data-history-gaps>'+esc(gapSummary(x))+'</p>':'')+
           (saved&&finishCard?.item===x?finishCard.review:'')+freeSplits(x)+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+
@@ -681,6 +696,11 @@
           (gaps?'<p class="p696sp-leise klein" data-free-gaps role="status">'+esc(gaps)+'</p>':'')+
           '<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
+        if(junior){
+          modal.classList.toggle('jr-clock-on',!done);
+          if(!done)area.querySelector('[data-go=end]').insertAdjacentHTML('beforebegin','<button type="button" class="jr-split" data-go="juniorSplit">Zwischenzeit</button>');
+          else area.insertAdjacentHTML('beforeend',lapRows(splits,s));
+        }
         if(done&&junior&&draftMeters)area.querySelector('[name=km]').value=String(draftMeters/1000).replace('.',',');
         if(!done){
           const toggle=area.querySelector('.fr-live-toggle');
@@ -714,6 +734,12 @@
       const metrics=area.querySelector('[data-metrics]');
       if(metrics){
         if(!metrics.firstElementChild)metrics.innerHTML=junior?'<div class="fr-watch"><span>'+(done?'Free Run · Stoppuhr':'Free Run')+'</span><h2></h2></div>':result(m,s);
+        if(junior&&!done){
+          const watch=metrics.firstElementChild;
+          watch.style.setProperty('--sekunde',String(s%60*6)+'deg');
+          watch.querySelector('span').textContent=splits.length?'Runde '+(splits.length+1)+' · '+clock(Math.max(0,s-splits.at(-1))):'Free Run';
+          area.querySelector('[data-go=juniorSplit]').disabled=s<=(splits.at(-1)||0)||splits.length>=100;
+        }
         const values=junior?[clock(s)]:[freeKm(m),clock(s),pace(m,s)];
         metrics.querySelectorAll(junior?'h2':'b').forEach((el,i)=>{
           if(el.textContent!==values[i])el.textContent=values[i];
@@ -766,6 +792,21 @@
       waiting=true;btn.disabled=true;say('');
       try{
         if(cmd==='close'){if(junior&&started&&!timerCanClose()){if(!await ask('Stoppuhr und Lauf verwerfen?'))return;clearJuniorTimer(uid)}modal.close();return}
+        if(junior&&cmd==='juniorSplit'&&started&&!ended){
+          const sec=Math.floor((Date.now()-started)/1000);
+          if(sec>(splits.at(-1)||0)&&splits.length<100){
+            splits.push(sec);saveTimer();
+            const watch=area.querySelector('.fr-watch');
+            if(!matchMedia('(prefers-reduced-motion: reduce)').matches)watch?.animate?.([{scale:1},{scale:.965},{scale:1}],{duration:240});
+          }
+          return;
+        }
+        if(cmd==='juniorTeam'&&canOffer(finishedRun)){
+          const detail={uid,meters:finishedRun.m,at:finishedRun.at};
+          modal.addEventListener('close',()=>{if(me()===uid&&isKid())document.dispatchEvent(new CustomEvent('sv696:junior-result',{detail}))},{once:true});
+          modal.close();
+          return;
+        }
         if((cmd==='goalSave'||cmd==='goalOff')&&phase==='ready'){
           const field=area.querySelector('[data-goal-km]');
           const raw=field.value.trim().replace(',','.');
@@ -895,7 +936,7 @@
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
-          if(junior){draftMeters=0;started=Date.now();saveTimer()}
+          if(junior){draftMeters=0;splits=[];started=Date.now();saveTimer()}
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
           finishedRun=null;preparingNext=false;
         }
@@ -922,7 +963,7 @@
           const item={id:junior?started:r.id,at:junior?started:Date.parse(r.data.beginn),m,s,e,f};
           // Beim Speichern den aktuellen Verlauf verwenden, auch nach Änderungen in einem anderen Fenster.
           const currentHistory=readFreeHistory();
-          item.manual=junior;
+          item.manual=junior;if(junior&&splits.length)item.splits=laps(splits,s);
           if(!junior){
             item.stopMs=Math.min(r.until||Infinity,Date.parse(r.data.ende)||r.data.punkte.at(-1)[0]*1000);
             item.best=m>=5000?E.freeBest(r.data.punkte):{};

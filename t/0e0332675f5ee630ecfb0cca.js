@@ -1207,6 +1207,7 @@ window.svPackIntro=function(mode,uid,valid){
 
 window.svKontoAlbum=async function(valid){
  if(!valid()||document.querySelector('.ml-konto[open]'))return;
+ if(window.sv696AlbumStart)return window.sv696AlbumStart(valid,window.__SVBC_USER?.id||window.SVBC?.user?.id||'verein');
  const dlg=document.createElement('dialog');dlg.className='ringbuch ml-konto';dlg.setAttribute('aria-label','Mörlini');
  dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><output>Album wird geöffnet …</output>';
  dlg.querySelector('button').onclick=()=>dlg.close();document.body.append(dlg);dlg.showModal();
@@ -1273,6 +1274,28 @@ window.svAlbumEinstieg=function(app,current){
  entry('696 Run Club',()=>window.svKontoAlbum(valid));
  app.before(row);
  if(young)return;
+ const seasons=document.createElement('details');
+ seasons.innerHTML='<summary>Meine Saisons</summary><div aria-live="polite"></div>';
+ row.append(seasons);
+ let request=0;
+ seasons.ontoggle=async()=>{
+  const seq=++request,body=seasons.lastElementChild;
+  body.replaceChildren();
+  if(!seasons.open||!valid())return;
+  body.textContent='Lädt …';
+  try{
+   const {data,error}=await SVB.sb.rpc('meine_sportjahre',{p_konto:owner});
+   if(!valid()||seq!==request)return;
+   if(error||!Array.isArray(data))throw Error();
+   body.textContent=data.length?'Laufchallenge & Fit-Inn · Juli bis Juni':'Noch keine bestätigten Trainingstage.';
+   for(const s of data){
+    const title=document.createElement('h4'),line=document.createElement('p');
+    title.textContent=s.jahr+'/'+String(s.jahr+1).slice(-2)+' · '+s.tage+' aktive Tage';
+    line.textContent=(s.meter/1000).toLocaleString('de-DE',{maximumFractionDigits:2})+' km · '+s.laeufe+' Läufe · '+s.gymtage+' Studiotage · '+s.wochen+' aktive Wochen';
+    body.append(title,line);
+   }
+  }catch{if(valid()&&seq===request)body.textContent='Verlauf gerade nicht erreichbar.'}
+ };
  SVB.sb.rpc('fitinn_mein_verlauf').then(({data,error})=>{
   if(error||!valid()||!Number.isSafeInteger(data?.einheiten)||!Number.isSafeInteger(data?.bonus_xp))return;
   const slot=document.createElement('div');slot.dataset.fitXp='';

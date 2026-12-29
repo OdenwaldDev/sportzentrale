@@ -563,6 +563,7 @@ const P696 = (() => {
     }
     const place=document.createElement('div');
     place.dataset.runPresence='';place.stillRunning=active;
+    if(sofort&&r.run.opt.duellKm)place.duellKm=()=>active()?{p_lauf:rid,p_meter:Math.max(0,Math.round(T.state().run.preview||0))}:{};
     instrument.after(place);
     window.svGeradeHier(place,account,'laufaktiv',cid,active);
     if(sofort)gleichZeigen(place,active);
@@ -1292,10 +1293,12 @@ const P696 = (() => {
     const uid=me(),key='sv696/ansage/'+uid,parallelKey='sv696/parallel/'+uid;let ansage=false;try{ansage=localStorage.getItem(key)==='1';}catch(e){}
     const iphone=istIphone()&&!messApp(),display=iphone?'':displayHinweis();  // Am iPhone steht der Satz im Warnkasten
     let parallel=false;try{parallel=localStorage.getItem(parallelKey)==='1';}catch(e){}
+    const gruppe=d.id,wahl=an=>T.rpc('duell_wahl',{p_konto:uid,p_gruppe:gruppe,p_an:an},uid);
+    let bereit=false,geaendert=false,gestartet=false;
     const sub=sheet('Vor dem Start','<label class="p696sp-parallel"><input type="checkbox" name="parallel" '+(parallel?'checked':'')+'><span><b>Ich nehme parallel auf</b><small>Starte auch auf der Uhr oder in einer zweiten Lauf-App. Reiche den Lauf nur einmal ein.</small></span></label>'+
       (display?'<div class="p696sp-plausi warn"><b aria-hidden="true">!</b><span>'+esc(display)+'</span></div>':'')+
       schalter('ansage','Kilometer ansagen','Mit Stimme und Vibration',ansage)+
-      schalter('zeigen','Für andere sichtbar, solange ich laufe','Unter „Gerade unterwegs“, nie mit Ort oder Tempo',false),async f=>{
+      schalter('zeigen','Für andere sichtbar, solange ich laufe','Run Club sieht deinen Status, dein Duellgegner auch Live-km. Ohne Standort. Gilt für dein Konto.',false),async f=>{
       if(!f.parallel)throw new Error('Setz zuerst den Haken bei „Ich nehme parallel auf“.');
       const hear=!!f.ansage;try{localStorage.setItem(key,hear?'1':'0');}catch(e){}
       // Noch im Tipp sprechen, sonst sperrt das iPhone die Stimme für den ganzen Lauf
@@ -1310,11 +1313,26 @@ const P696 = (() => {
         if(!aktuell()||!sub.open)return;
         if(!activePeriod(d))throw new Error('Die Runde ist gerade nicht offen.');
         lastReceipt=null;notice='';
-        await T.start(offline?{...challenge,spiel:true}:challenge,{hear,vibrate:hear,zeigen:!!f.zeigen,grenze:laufWerte().tempo_pruefen});
+        gestartet=true;
+        const teilen=bereit&&!!f.zeigen;
+        if(geaendert&&bereit){
+          if(await wahl(teilen)!==teilen)throw new Error('Live-Einstellung konnte nicht gespeichert werden.');
+          if(!aktuell()||!sub.open)return;
+          geaendert=false;
+        }
+        await T.start(offline?{...challenge,spiel:true}:challenge,{hear,vibrate:hear,zeigen:teilen,duellKm:teilen,grenze:laufWerte().tempo_pruefen});
       }finally{
         options.forEach(input=>input.disabled=false);
+        sichtbar.disabled=!bereit;
       }
     },'Loslaufen');
+    const sichtbar=sub.querySelector('[name="zeigen"]');
+    sichtbar.disabled=true;
+    sichtbar.onchange=()=>{geaendert=true};
+    if(!offline&&navigator.onLine)void wahl(null).then(an=>{
+      if(gestartet||!sub.open||me()!==uid||d?.id!==gruppe||typeof an!=='boolean')return;
+      bereit=true;sichtbar.checked=an;sichtbar.disabled=false;
+    }).catch(()=>{});
     // Der Warnkasten steht über allem, auch über der Überschrift. Loslaufen geht erst mit Haken, gemerkt je Konto auf diesem Gerät.
     sub.querySelector('form').insertAdjacentHTML('afterbegin','<div class="p696sp-warnung" role="note"><b>Wichtig: Nimm parallel mit Uhr oder App auf.</b><span>Die Aufzeichnung ist noch im Test.</span>'+
       (iphone?'<span data-iphone>Bildschirm beim Laufen nicht sperren, sonst fehlen Kilometer. Oder mit Uhr oder Lauf-App aufnehmen und den Screenshot eintragen.</span>':'')+'</div>');
