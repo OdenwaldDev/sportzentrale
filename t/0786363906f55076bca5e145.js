@@ -61,7 +61,7 @@ document.addEventListener('change',updEingabe,true);
   setTimeout(()=>SVB.webUpdate?.versuchen(),400); return r; }; }
 
 appSafeToReload=function(){
-  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
+  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#overlay.open,#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
   if(typeof P696Tracker!=='undefined'){const gps=P696Tracker.state();if(gps.run||gps.active||gps.startet)return false;}
   if(crmIsTyping()||document.activeElement?.isContentEditable)return false;
   if(SYNC_ST==='pending'||SYNC_ST==='err'||(typeof mvpDirty!=='undefined'&&mvpDirty))return false;
@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.965',v:'0.99.965',datum:'2026-12-29',titel:'Direkt zur Anfrage',kurz:'Mitteilungen',punkte:[{t:'Mitteilungen öffnen die Trainingsfrage, die Spielerfreigabe oder die Laufprüfung direkt. Während du entscheidest, wartet das Update.'}]},
   {id:'0.99.964',v:'0.99.964',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufaufzeichnung',punkte:[{t:'Mit der neuen iPhone-Version sichert der Run Club Messpunkte direkt auf dem Gerät, bis dein Lauf sie übernommen hat.'}]},
   {id:'0.99.963',v:'0.99.963',datum:'2026-12-29',titel:'696 Run Club',kurz:'GPS beim Laufen',punkte:[{t:'Nach dem Entsperren prüft der Run Club auf dem iPhone den GPS-Empfang und sucht bei Ausfällen erneut nach deinem Standort.'}]},
   {id:'0.99.962',v:'0.99.962',datum:'2026-12-29',titel:'696 Run Club',kurz:'Unikate',punkte:[{t:'Im Mörlini haben alle zehn Unikate von Anfang an ihren Platz. Unentdeckte Motive bleiben geheim.'}]},

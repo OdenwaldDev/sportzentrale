@@ -25,8 +25,14 @@ function frKnopf(t,w,id){ return `<button type="button" class="btn${w==='ja'?'':
 
 async function frLaden(force){
   if(!force&&Date.now()-FR.geladen<20000)return FR.offen;
-  try{ const {data,error}=await SVB.sb.rpc('fragen_offen'); if(error)throw error; FR.offen=Array.isArray(data)?data.filter(f=>!f.anfrage || typeof zgErledigt==='undefined' || !zgErledigt.has(f.anfrage)):[]; FR.geladen=Date.now(); }
-  catch(e){ FR.offen=[]; }
+  const user=typeof SVU!=='undefined'&&SVU?.id;
+  let timer;
+  try{ const {data,error}=await Promise.race([SVB.sb.rpc('fragen_offen'),new Promise((_,no)=>{timer=setTimeout(()=>no(Error()),15000)})]);
+    if(user&&user!==SVU?.id)return [];
+    if(error)throw error; FR.offen=Array.isArray(data)?data.filter(f=>!f.anfrage || typeof zgErledigt==='undefined' || !zgErledigt.has(f.anfrage)):[]; FR.geladen=Date.now(); }
+  catch(e){ if(user&&user!==SVU?.id)return []; FR.offen=[]; FR.fehler=true; return FR.offen; }
+  finally{clearTimeout(timer)}
+  FR.fehler=false;
   return FR.offen;
 }
 function frKarte(){
@@ -75,14 +81,40 @@ async function svFrageAntwort(id,wert,via){
 { const _z=svZiel; svZiel=async function(h,quelle){ const s=String(h||'').replace(/^#/,'');
     const m=/^frage=([0-9a-f-]{36})(?::(ja|nein))?$/i.exec(s);
     if(!m)return _z.apply(this,arguments);
-    const t0=Date.now(); while(!svzBereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
-    if(!svzBereit())return false;
-    try{ goTab('home'); }catch(e){}
-    if(m[2]){ const ok=await svFrageAntwort(m[1],m[2],'push'); await frLaden(true); frKarte(); return ok; }
-    await frLaden(true); frKarte();
-    const z=document.querySelector(`.fr-z[data-fr="${CSS.escape(m[1])}"]`);
-    if(z){ try{ z.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){} z.classList.add('fr-hin'); setTimeout(()=>z.classList.remove('fr-hin'),2400); }
-    else kToast('Diese Frage ist schon beantwortet');
+    const owner=typeof SVU!=='undefined'&&SVU?.id;
+    const token=FR.ziel={};
+    if(typeof SVZ!=='undefined'&&quelle!=='meldung')SVZ.wahl=SVZ.aktuell=token;
+    const valid=()=>FR.ziel===token&&!window.__svbcOut&&(!owner||owner===SVU?.id);
+    const ready=()=>typeof svzKontoBereit==='function'?svzKontoBereit():svzBereit();
+    const t0=Date.now(); while(valid()&&!ready()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
+    if(!valid()||!ready())return false;
+    const uid=SVU.id;
+    if(m[2]&&await svFrageAntwort(m[1],m[2],'push'))return true;
+    if(!valid()||uid!==SVU?.id)return false;
+    const fragen=await frLaden(true);
+    if(!valid()||uid!==SVU?.id)return false;
+    const f=fragen.find(x=>String(x.id)===m[1]);
+    if(FR.fehler){
+      const box=svModal('<h2>Frage nicht geladen</h2><button class="btn" data-fr-retry>Erneut versuchen</button>');
+      box.querySelector('[data-fr-retry]').onclick=()=>{if(uid===SVU?.id)svZiel('frage='+m[1],'push')};
+      return true;
+    }
+    if(!f){kToast('Diese Frage ist nicht mehr offen.');return true;}
+    if(f.anfrage&&typeof zgKorb==='function'){
+      if(typeof canManage!=='function'||!canManage())return false;
+      await zgKorb(f.anfrage,undefined,false,()=>valid()&&uid===SVU?.id);return true;
+    }
+    const box=svModal('<section class="fr-karte" data-fr-direkt><h2>'+svEsc(f.titel)+'</h2>'+
+      (f.text?'<p>'+svEsc(f.text)+'</p>':'')+(f.frist?'<p>'+svEsc(frZeit(f.frist))+'</p>':'')+
+      '<div class="fr-akt">'+frKnopf(f.knoepfe?.ja||'Ja','ja',f.id)+frKnopf(f.knoepfe?.nein||'Nein','nein',f.id)+'</div></section>');
+    const panel=box.querySelector('[data-fr-direkt]'),buttons=panel.querySelectorAll('[data-fr-w]');
+    buttons.forEach(b=>b.onclick=async()=>{
+      if(!valid()||uid!==SVU?.id||b.disabled)return;
+      buttons.forEach(x=>x.disabled=true);
+      const ok=await svFrageAntwort(f.id,b.dataset.frW,'app');
+      if(!panel.isConnected||!valid()||uid!==SVU?.id)return;
+      if(ok)closeOverlay();else buttons.forEach(x=>x.disabled=false);
+    });
     return true; }; }
 
 // Startseite: Fragen mitladen und anzeigen

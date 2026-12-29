@@ -1477,7 +1477,7 @@ sb.auth.onAuthStateChange((ev,s)=>{
 // Der Anmeldebildschirm fokussiert das erste Feld selbst. Erst eine Eingabe,
 // ein laufender Dialog oder eine echte Anmeldung hält die Übernahme auf.
 SV.updateSicher=()=>{
-  if(document.visibilityState!=='visible'||window.__svbcOut||SV.fitinnDirekt)return false;
+  if(document.visibilityState!=='visible'||window.__svbcOut||SV.fitinnDirekt||SV.nativePushWartet||SV.nativeLinkWartet)return false;
   if(gate.classList.contains('done')||SV.startBereit&&!pushBeimStart)return typeof appSafeToReload==='function'&&appSafeToReload();
   const login=card.querySelector('#gLogin');
   if(pushBeimStart||!login||!login.getClientRects().length||card.querySelector('button:disabled'))return false;

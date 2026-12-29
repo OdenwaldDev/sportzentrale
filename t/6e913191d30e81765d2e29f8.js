@@ -1010,9 +1010,10 @@
       await T.recover(id||cached?.id);if(!current())return;
       const savedRun=T.state().run;
       const activeRun=savedRun?.free&&savedRun.phase==='paused'&&id&&id!==savedRun.c&&navigator.onLine?null:savedRun;
-      if(activeRun?.free&&initialTab!=='team'){dlg.close();await freeOpen();return;}
+      if(activeRun?.free&&initialTab!=='team'&&initialTab!=='admin'){dlg.close();await freeOpen();return;}
       // GPS läuft unabhängig von der Navigation weiter. Der Club bleibt der Einstieg.
       const resume=runAtEntry(activeRun,initialTab);
+      if(!navigator.onLine&&initialTab==='admin')throw Error('Für die Laufprüfung brauchst du eine Verbindung.');
       if(!navigator.onLine)await localView(activeRun);
       if(!current())return;
       if(resume&&activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
@@ -1023,7 +1024,7 @@
     }catch(error){
       if(!current())return;
       if(laedt){laedt=false;if(d&&offline){render();live();}}
-      if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
+      if(initialTab!=='admin'&&cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
       if(!current()||dlg.querySelector('[data-local-club]'))return;
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
       const laden=dlg.querySelector('[data-laden]');

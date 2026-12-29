@@ -1497,8 +1497,40 @@ async function svZiel(h,quelle){
   if(SVZ.laeuft?.konto===konto&&SVZ.laeuft?.key===k&&SVZ.laeuft===SVZ.aktuell)return true;
   const auftrag={konto,key:k};
   SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
+// Only a destination survives a reload. Never replay a tap on Yes or No.
+function svzTicket(h){
+  const ziel=String(h||'').replace(/^#/,'').replace(/:(ja|nein)$/i,'');
+  if(!/^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(ziel))return;
+  try{
+    const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
+    sessionStorage.setItem('sv-ziel-offen',token);
+    return ()=>{
+      const forget=()=>{try{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')}catch{}};
+      const dialog=document.querySelector('dialog[open]:last-of-type');
+      const overlay=document.querySelector('#overlay.open');
+      if(overlay&&typeof MutationObserver!=='undefined'){
+        const watch=new MutationObserver(()=>{if(!overlay.classList.contains('open')){watch.disconnect();forget()}});
+        watch.observe(overlay,{attributes:true,attributeFilter:['class']});
+      }else if(dialog)dialog.addEventListener('close',forget,{once:true});
+      else forget();
+    };
+  }catch{}
+}
+function svzWiederholen(){
+  if(SVZ.startGeprueft)return '';
+  SVZ.startGeprueft=true;
+  try{
+    const j=JSON.parse(sessionStorage.getItem('sv-ziel-offen')||'null');
+    if(!j)return '';
+    sessionStorage.removeItem('sv-ziel-offen');
+    if(Date.now()>=j.t&&Date.now()-j.t<600000&&(!j.uid||j.uid===SVU?.id)&&
+      /^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(j.ziel))return j.ziel;
+  }catch{}
+  return '';
+}
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
+  const pending=svzWiederholen();
   if(start){
     delete window.SVBC.startMitteilung;
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
@@ -1506,7 +1538,7 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   }
   let h=(location.hash||'').slice(1);
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
-  const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); return false; }
+  const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); if(pending&&!SVZ.wahl&&!window.__svbcOut)return svZiel(pending,'start'); return false; }
 
 const SVZ_ART={scout_update:['⚽','Spieltag-Update'],scout_job:['🔎','KI-Auftrag'],radar:['📡','Radar'],training:['🧠','Co-Trainer'],kontakte:['📞','Kandidaten'],
   brief:['🗓️','Wochen-Briefing'],admin:['🔒','Admin'],system:['🩺','Server-Checker'],kasse:['💶','Kasse']};
@@ -1560,6 +1592,10 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  if(M.length===ids.length&&M.every(m=>m.data?.typ==='p696_pruefung'&&m.data.challenge===M[0].data.challenge)
+      &&typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
+    void gelesen();return;
+  }
   // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
   if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
      typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
@@ -1617,6 +1653,11 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
       gelesen.meldungen=JSON.stringify(M.map(m=>m.id).sort());
       await jkDirekt696(gelesen,ziel);return;}
     kToast('Anfrage kann gerade nicht geöffnet werden. Bitte aktualisieren.');
+    return;
+  }
+  const frage=M.length===1&&!svzAnfrage(M[0])&&M[0].data?.frage;
+  if(frage&&/^[a-f0-9-]{36}$/i.test(frage)&&typeof FR!=='undefined'){
+    if(await svZiel('frage='+frage,'meldung')&&aktuell())void gelesen();
     return;
   }
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));

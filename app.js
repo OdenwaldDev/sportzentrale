@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.964', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.965', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14914,8 +14914,40 @@ async function svZiel(h,quelle){
   if(SVZ.laeuft?.konto===konto&&SVZ.laeuft?.key===k&&SVZ.laeuft===SVZ.aktuell)return true;
   const auftrag={konto,key:k};
   SVZ.laeuft=auftrag; try{ await svMeldungZeigen(z.ids,auftrag); }finally{ if(SVZ.laeuft===auftrag)SVZ.laeuft=null; } return true; }
+// Only a destination survives a reload. Never replay a tap on Yes or No.
+function svzTicket(h){
+  const ziel=String(h||'').replace(/^#/,'').replace(/:(ja|nein)$/i,'');
+  if(!/^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(ziel))return;
+  try{
+    const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
+    sessionStorage.setItem('sv-ziel-offen',token);
+    return ()=>{
+      const forget=()=>{try{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')}catch{}};
+      const dialog=document.querySelector('dialog[open]:last-of-type');
+      const overlay=document.querySelector('#overlay.open');
+      if(overlay&&typeof MutationObserver!=='undefined'){
+        const watch=new MutationObserver(()=>{if(!overlay.classList.contains('open')){watch.disconnect();forget()}});
+        watch.observe(overlay,{attributes:true,attributeFilter:['class']});
+      }else if(dialog)dialog.addEventListener('close',forget,{once:true});
+      else forget();
+    };
+  }catch{}
+}
+function svzWiederholen(){
+  if(SVZ.startGeprueft)return '';
+  SVZ.startGeprueft=true;
+  try{
+    const j=JSON.parse(sessionStorage.getItem('sv-ziel-offen')||'null');
+    if(!j)return '';
+    sessionStorage.removeItem('sv-ziel-offen');
+    if(Date.now()>=j.t&&Date.now()-j.t<600000&&(!j.uid||j.uid===SVU?.id)&&
+      /^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(j.ziel))return j.ziel;
+  }catch{}
+  return '';
+}
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
+  const pending=svzWiederholen();
   if(start){
     delete window.SVBC.startMitteilung;
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
@@ -14923,7 +14955,7 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   }
   let h=(location.hash||'').slice(1);
   if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
-  const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); return false; }
+  const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); if(pending&&!SVZ.wahl&&!window.__svbcOut)return svZiel(pending,'start'); return false; }
 
 const SVZ_ART={scout_update:['⚽','Spieltag-Update'],scout_job:['🔎','KI-Auftrag'],radar:['📡','Radar'],training:['🧠','Co-Trainer'],kontakte:['📞','Kandidaten'],
   brief:['🗓️','Wochen-Briefing'],admin:['🔒','Admin'],system:['🩺','Server-Checker'],kasse:['💶','Kasse']};
@@ -14977,6 +15009,10 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
+  if(M.length===ids.length&&M.every(m=>m.data?.typ==='p696_pruefung'&&m.data.challenge===M[0].data.challenge)
+      &&typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
+    void gelesen();return;
+  }
   // Alle Direktziele nutzen denselben kontogeprüften, zeitbegrenzten Abruf.
   if(M.length===ids.length&&M.every(m=>m.data?.typ==='project696'&&m.data.art==='spiel')&&
      typeof window.svzLaufDirekt==='function'&&window.svzLaufDirekt(M,owner)){
@@ -15034,6 +15070,11 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
       gelesen.meldungen=JSON.stringify(M.map(m=>m.id).sort());
       await jkDirekt696(gelesen,ziel);return;}
     kToast('Anfrage kann gerade nicht geöffnet werden. Bitte aktualisieren.');
+    return;
+  }
+  const frage=M.length===1&&!svzAnfrage(M[0])&&M[0].data?.frage;
+  if(frage&&/^[a-f0-9-]{36}$/i.test(frage)&&typeof FR!=='undefined'){
+    if(await svZiel('frage='+frage,'meldung')&&aktuell())void gelesen();
     return;
   }
   const pos=new Map(ids.map((x,i)=>[x,i])); M.sort((a,b)=>(pos.get(a.id)??99)-(pos.get(b.id)??99));
@@ -20083,7 +20124,7 @@ document.addEventListener('change',updEingabe,true);
   setTimeout(()=>SVB.webUpdate?.versuchen(),400); return r; }; }
 
 appSafeToReload=function(){
-  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
+  if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#overlay.open,#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
   if(typeof P696Tracker!=='undefined'){const gps=P696Tracker.state();if(gps.run||gps.active||gps.startet)return false;}
   if(crmIsTyping()||document.activeElement?.isContentEditable)return false;
   if(SYNC_ST==='pending'||SYNC_ST==='err'||(typeof mvpDirty!=='undefined'&&mvpDirty))return false;
@@ -20599,6 +20640,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.965',v:'0.99.965',datum:'2026-12-29',titel:'Direkt zur Anfrage',kurz:'Mitteilungen',punkte:[{t:'Mitteilungen öffnen die Trainingsfrage, die Spielerfreigabe oder die Laufprüfung direkt. Während du entscheidest, wartet das Update.'}]},
   {id:'0.99.964',v:'0.99.964',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufaufzeichnung',punkte:[{t:'Mit der neuen iPhone-Version sichert der Run Club Messpunkte direkt auf dem Gerät, bis dein Lauf sie übernommen hat.'}]},
   {id:'0.99.963',v:'0.99.963',datum:'2026-12-29',titel:'696 Run Club',kurz:'GPS beim Laufen',punkte:[{t:'Nach dem Entsperren prüft der Run Club auf dem iPhone den GPS-Empfang und sucht bei Ausfällen erneut nach deinem Standort.'}]},
   {id:'0.99.962',v:'0.99.962',datum:'2026-12-29',titel:'696 Run Club',kurz:'Unikate',punkte:[{t:'Im Mörlini haben alle zehn Unikate von Anfang an ihren Platz. Unentdeckte Motive bleiben geheim.'}]},
@@ -39147,8 +39189,14 @@ function frKnopf(t,w,id){ return `<button type="button" class="btn${w==='ja'?'':
 
 async function frLaden(force){
   if(!force&&Date.now()-FR.geladen<20000)return FR.offen;
-  try{ const {data,error}=await SVB.sb.rpc('fragen_offen'); if(error)throw error; FR.offen=Array.isArray(data)?data.filter(f=>!f.anfrage || typeof zgErledigt==='undefined' || !zgErledigt.has(f.anfrage)):[]; FR.geladen=Date.now(); }
-  catch(e){ FR.offen=[]; }
+  const user=typeof SVU!=='undefined'&&SVU?.id;
+  let timer;
+  try{ const {data,error}=await Promise.race([SVB.sb.rpc('fragen_offen'),new Promise((_,no)=>{timer=setTimeout(()=>no(Error()),15000)})]);
+    if(user&&user!==SVU?.id)return [];
+    if(error)throw error; FR.offen=Array.isArray(data)?data.filter(f=>!f.anfrage || typeof zgErledigt==='undefined' || !zgErledigt.has(f.anfrage)):[]; FR.geladen=Date.now(); }
+  catch(e){ if(user&&user!==SVU?.id)return []; FR.offen=[]; FR.fehler=true; return FR.offen; }
+  finally{clearTimeout(timer)}
+  FR.fehler=false;
   return FR.offen;
 }
 function frKarte(){
@@ -39197,14 +39245,40 @@ async function svFrageAntwort(id,wert,via){
 { const _z=svZiel; svZiel=async function(h,quelle){ const s=String(h||'').replace(/^#/,'');
     const m=/^frage=([0-9a-f-]{36})(?::(ja|nein))?$/i.exec(s);
     if(!m)return _z.apply(this,arguments);
-    const t0=Date.now(); while(!svzBereit()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
-    if(!svzBereit())return false;
-    try{ goTab('home'); }catch(e){}
-    if(m[2]){ const ok=await svFrageAntwort(m[1],m[2],'push'); await frLaden(true); frKarte(); return ok; }
-    await frLaden(true); frKarte();
-    const z=document.querySelector(`.fr-z[data-fr="${CSS.escape(m[1])}"]`);
-    if(z){ try{ z.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){} z.classList.add('fr-hin'); setTimeout(()=>z.classList.remove('fr-hin'),2400); }
-    else kToast('Diese Frage ist schon beantwortet');
+    const owner=typeof SVU!=='undefined'&&SVU?.id;
+    const token=FR.ziel={};
+    if(typeof SVZ!=='undefined'&&quelle!=='meldung')SVZ.wahl=SVZ.aktuell=token;
+    const valid=()=>FR.ziel===token&&!window.__svbcOut&&(!owner||owner===SVU?.id);
+    const ready=()=>typeof svzKontoBereit==='function'?svzKontoBereit():svzBereit();
+    const t0=Date.now(); while(valid()&&!ready()&&Date.now()-t0<45000)await new Promise(r=>setTimeout(r,250));
+    if(!valid()||!ready())return false;
+    const uid=SVU.id;
+    if(m[2]&&await svFrageAntwort(m[1],m[2],'push'))return true;
+    if(!valid()||uid!==SVU?.id)return false;
+    const fragen=await frLaden(true);
+    if(!valid()||uid!==SVU?.id)return false;
+    const f=fragen.find(x=>String(x.id)===m[1]);
+    if(FR.fehler){
+      const box=svModal('<h2>Frage nicht geladen</h2><button class="btn" data-fr-retry>Erneut versuchen</button>');
+      box.querySelector('[data-fr-retry]').onclick=()=>{if(uid===SVU?.id)svZiel('frage='+m[1],'push')};
+      return true;
+    }
+    if(!f){kToast('Diese Frage ist nicht mehr offen.');return true;}
+    if(f.anfrage&&typeof zgKorb==='function'){
+      if(typeof canManage!=='function'||!canManage())return false;
+      await zgKorb(f.anfrage,undefined,false,()=>valid()&&uid===SVU?.id);return true;
+    }
+    const box=svModal('<section class="fr-karte" data-fr-direkt><h2>'+svEsc(f.titel)+'</h2>'+
+      (f.text?'<p>'+svEsc(f.text)+'</p>':'')+(f.frist?'<p>'+svEsc(frZeit(f.frist))+'</p>':'')+
+      '<div class="fr-akt">'+frKnopf(f.knoepfe?.ja||'Ja','ja',f.id)+frKnopf(f.knoepfe?.nein||'Nein','nein',f.id)+'</div></section>');
+    const panel=box.querySelector('[data-fr-direkt]'),buttons=panel.querySelectorAll('[data-fr-w]');
+    buttons.forEach(b=>b.onclick=async()=>{
+      if(!valid()||uid!==SVU?.id||b.disabled)return;
+      buttons.forEach(x=>x.disabled=true);
+      const ok=await svFrageAntwort(f.id,b.dataset.frW,'app');
+      if(!panel.isConnected||!valid()||uid!==SVU?.id)return;
+      if(ok)closeOverlay();else buttons.forEach(x=>x.disabled=false);
+    });
     return true; }; }
 
 // Startseite: Fragen mitladen und anzeigen
@@ -62355,8 +62429,13 @@ if(!window.SVBC?.fitinnDirekt){
     const weiter=svZiel;
     svZiel=async function(){
       UPD.pushLaedt=(UPD.pushLaedt||0)+1;
-      try{return await oeffnen.apply(this,arguments);}
-      finally{UPD.pushLaedt--;}
+      if(typeof FR!=='undefined'&&!/^#?frage=/.test(String(arguments[0])))FR.ziel=null;
+      const clear=typeof svzTicket==='function'?svzTicket(arguments[0]):null;
+      try{
+        const result=await oeffnen.apply(this,arguments);
+        if(result!==false)clear?.();
+        return result;
+      }finally{UPD.pushLaedt--;}
     };
     async function oeffnen(h){
       if(fiAusAdresse(h))return true;
@@ -87850,9 +87929,10 @@ const P696 = (() => {
       await T.recover(id||cached?.id);if(!current())return;
       const savedRun=T.state().run;
       const activeRun=savedRun?.free&&savedRun.phase==='paused'&&id&&id!==savedRun.c&&navigator.onLine?null:savedRun;
-      if(activeRun?.free&&initialTab!=='team'){dlg.close();await freeOpen();return;}
+      if(activeRun?.free&&initialTab!=='team'&&initialTab!=='admin'){dlg.close();await freeOpen();return;}
       // GPS läuft unabhängig von der Navigation weiter. Der Club bleibt der Einstieg.
       const resume=runAtEntry(activeRun,initialTab);
+      if(!navigator.onLine&&initialTab==='admin')throw Error('Für die Laufprüfung brauchst du eine Verbindung.');
       if(!navigator.onLine)await localView(activeRun);
       if(!current())return;
       if(resume&&activeRun?.spiel)void T.weiter().catch(e=>{if(current())msg(e.message);});
@@ -87863,7 +87943,7 @@ const P696 = (() => {
     }catch(error){
       if(!current())return;
       if(laedt){laedt=false;if(d&&offline){render();live();}}
-      if(cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
+      if(initialTab!=='admin'&&cached&&!d&&(!navigator.onLine||/fetch|netw|verbindung|offline/i.test(error.message)))await localView(T.state().run);
       if(!current()||dlg.querySelector('[data-local-club]'))return;
       const n=dlg.querySelector('[role=status]');if(n)n.textContent=offline?'Offline · Du kannst deinen Lauf auf diesem Gerät verwalten.':error.message;
       const laden=dlg.querySelector('[data-laden]');
@@ -88192,7 +88272,9 @@ const P696 = (() => {
   window.svzLaufDirekt=(data,owner)=>{
     if(!owner||owner!==me())return false;
     const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
-    const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
+    const pruefen=data[0].data.typ==='p696_pruefung';
+    if(pruefen&&(!/^[a-f0-9-]{36}$/i.test(c)||typeof canManage!=='function'||!canManage()))return false;
+    const ziel=pruefen?'admin':fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
     if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
     void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
     return true;

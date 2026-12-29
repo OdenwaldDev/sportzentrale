@@ -111,7 +111,9 @@
   window.svzLaufDirekt=(data,owner)=>{
     if(!owner||owner!==me())return false;
     const c=data[0].data.challenge,fall=f=>data.some(m=>m.data.fall===f);
-    const ziel=fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
+    const pruefen=data[0].data.typ==='p696_pruefung';
+    if(pruefen&&(!/^[a-f0-9-]{36}$/i.test(c)||typeof canManage!=='function'||!canManage()))return false;
+    const ziel=pruefen?'admin':fall('gestrichen')?'puls':fall('duell')?'tabelle':'team';
     if(ziel==='puls')P696Spiel.meineZeigen?.(c);else if(ziel==='tabelle')P696Spiel.duellZeigen?.(c);
     void open(c,ziel).catch(()=>{if(owner===me())msg('Run Club konnte nicht geöffnet werden.')});
     return true;

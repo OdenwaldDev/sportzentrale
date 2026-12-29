@@ -1,4 +1,4 @@
-(function(){const SVB=window.SVBC,svModal=SVB.fitModal;
+(function(){const SVB=window.SVBC,svModal=SVB.fitModal,SVU=new Proxy({},{get:(_,key)=>SVB.profile?.[key]});
 function fiAbsageVorlage(vorname,team){
   const anrede=vorname?'Hallo '+vorname+',':'Hallo,';
   const grund=team==='f'
@@ -1173,8 +1173,13 @@ if(!window.SVBC?.fitinnDirekt){
     const weiter=svZiel;
     svZiel=async function(){
       UPD.pushLaedt=(UPD.pushLaedt||0)+1;
-      try{return await oeffnen.apply(this,arguments);}
-      finally{UPD.pushLaedt--;}
+      if(typeof FR!=='undefined'&&!/^#?frage=/.test(String(arguments[0])))FR.ziel=null;
+      const clear=typeof svzTicket==='function'?svzTicket(arguments[0]):null;
+      try{
+        const result=await oeffnen.apply(this,arguments);
+        if(result!==false)clear?.();
+        return result;
+      }finally{UPD.pushLaedt--;}
     };
     async function oeffnen(h){
       if(fiAusAdresse(h))return true;
