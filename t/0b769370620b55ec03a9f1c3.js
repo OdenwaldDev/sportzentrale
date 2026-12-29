@@ -475,6 +475,7 @@ const P696Spiel = (() => {
       '<div data-teil="screenshot"><p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p><button type="button" class="p696-btn" hidden data-lesen>Mit Anthropic auslesen</button><p class="p696sp-hinweis" data-auslesen aria-live="polite"></p>'+
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
+      ((s.spiel?.hand||[]).some(x=>x?.aktiviert&&x.meins!==false&&(!x.besitzer||x.besitzer===uid))?'<p class="p696sp-hinweis" data-aktivekarte>Deine aktive Karte gilt nur für Läufe, die nach dem Aktivieren begonnen haben.</p>':'')+
       '<label>Startzeit (optional)<input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
       '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte und für ein gemeinsames Foto brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv, und das Foto zählt nicht für dich.</p>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.969', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.970', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20640,6 +20640,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.970',v:'0.99.970',datum:'2026-12-29',titel:'696 Run Club',kurz:'Sonderkarten',punkte:[{t:'Sonderkarten von vor dem Start gelten jetzt bis Sonntag, 3. Januar, 23:59 Uhr. Karten aus der Runde behalten fünf Tage.'},{t:'Beim Aktivieren und beim Eintragen per Screenshot steht jetzt, für welchen Lauf deine Karte gilt.'}]},
   {id:'0.99.969',v:'0.99.969',datum:'2026-12-29',titel:'696 Run Club',kurz:'Jugend-Stoppuhr',punkte:[{t:'Die Jugend-Stoppuhr merkt sich nach dem Stoppen auch die eingetragene Strecke, wenn du in derselben Sitzung neu lädst.'}]},
   {id:'0.99.968',v:'0.99.968',datum:'2026-12-29',titel:'696 Run Club',kurz:'Free Run',punkte:[{t:'Im Free Run siehst du bis zum ersten Standort das Laufmotiv. Sobald dein Standort feststeht, erscheint die Karte.'}]},
   {id:'0.99.967',v:'0.99.967',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufkarte',punkte:[{t:'Die Laufkarte zeigt schwachen Empfang direkt am Statuspunkt. Konkrete Standortfehler bleiben sichtbar und das aktuelle Tempo erscheint erst wieder mit gutem Empfang.'}]},
@@ -81965,6 +81966,7 @@ const P696Spiel = (() => {
       '<div data-teil="screenshot"><p class="p696sp-klein">NACHWEIS</p><label class="p696sp-drop"><input type="file" name="shot" accept="image/*"><span data-shotname>Screenshot auswählen</span></label>'+
       '<p class="p696sp-hinweis">Alle in der Runde sehen das Bild. Bitte Karten und private Angaben vorher ausschneiden.</p><button type="button" class="p696-btn" hidden data-lesen>Mit Anthropic auslesen</button><p class="p696sp-hinweis" data-auslesen aria-live="polite"></p>'+
       '<div class="p696sp-zwei"><label>Strecke in km<input name="km" inputmode="decimal" autocomplete="off" placeholder="10,2"></label><label>Zeit<input name="dauer" inputmode="text" maxlength="8" autocomplete="off" placeholder="47:10"></label></div>'+
+      ((s.spiel?.hand||[]).some(x=>x?.aktiviert&&x.meins!==false&&(!x.besitzer||x.besitzer===uid))?'<p class="p696sp-hinweis" data-aktivekarte>Deine aktive Karte gilt nur für Läufe, die nach dem Aktivieren begonnen haben.</p>':'')+
       '<label>Startzeit (optional)<input type="time" name="uhrzeit" step="60" aria-describedby="laufstart-info"></label>'+
       '<p id="laufstart-info" class="p696sp-hinweis">Für eine aktive Laufkarte und für ein gemeinsames Foto brauchen wir deine Startzeit. Ohne Uhrzeit bleibt die Karte aktiv, und das Foto zählt nicht für dich.</p>'+
       '<p class="p696sp-schnitt" data-schnitt></p><label class="p696-check"><input type="checkbox" name="laufband"><span>Auf dem Laufband gelaufen</span></label></div>'+
@@ -82460,7 +82462,7 @@ const P696Spiel = (() => {
     const mauerListe=l=>(l||[]).map(mauerTxt),mauerStufe=esc(STUFE[w.mauer_stufe]||'Gold');
     const karte=(t,x)=>'<div class="p696sp-karte"><b>'+t+'</b><br><span>'+x+'</span></div>';
     const kartenFrist=w=>{const n=Number(w.karte_tage)||0,ohne=(w.karte_ohne_frist||[]).map(k=>(SONDER[k]||[k])[0]);
-      return n?'<p data-regel-kartenfrist><b>Spiel deine Sonderkarten innerhalb von '+(n===1?'einem Tag':esc(n)+' Tagen')+', sonst verfallen sie.</b> Am letzten Tag geht es noch bis 23:59 Uhr. Für Karten von vor dem Start läuft die Zeit erst ab dem Start der Runde. Solange du pausierst, steht sie still. Eine aktivierte Karte bleibt aktiv.'+
+      return n?'<p data-regel-kartenfrist><b>Spiel deine Sonderkarten innerhalb von '+(n===1?'einem Tag':esc(n)+' Tagen')+', sonst verfallen sie.</b> Am letzten Tag geht es noch bis 23:59 Uhr. Karten von vor dem Start gelten bis zum Sonntag der ersten Rundenwoche. Solange du pausierst, steht sie still. Eine aktivierte Karte bleibt aktiv.'+
         (ohne.length?' Nie verfällt: '+esc(aufzaehlung(ohne))+'.':'')+'</p>':'';};
     // Aufklappbare Abschnitte, der erste ist offen (Lukas, 23.12.2026: strukturierter und ausführlicher)
     const teil=(k,titel,inhalt)=>'<details class="p696sp-regelteil" data-regel="'+k+'"'+((offen||'kurz')===k?' open':'')+'><summary>'+titel+'</summary><div>'+inhalt+'</div></details>';
@@ -84481,7 +84483,7 @@ const P696Spiel = (() => {
           const sp=s.spiel,uid=P696Tracker.owner(),karte=sp?.hand?.find(x=>x.id===b.dataset.id);
           if(!uid||!sp.laufkarten_an||!karte?.spielbar||sp.hand.some(x=>x.aktiviert))return;
           const [name,info]=SONDER[karte.sonder];
-          blatt(dlg,name+' aktivieren?', '<p>'+esc(info)+'</p><p class="p696sp-leise">'+(karte.sonder==='doppelpass'?'Aktiviere ihn vor dem Start. Läufst du allein, bleibt er aktiv. Den Mitläufer wählst du nach dem Lauf unter „Mit anderen gelaufen?“.':'Für deinen nächsten Lauf mit Pack. Am Tages- oder Wochenlimit bleibt die Karte aktiv.')+(karte.sonder==='doppelpass'?' Zurücknehmen geht nicht.':' Du kannst sie nicht zurücknehmen.')+'</p>',
+          blatt(dlg,name+' aktivieren?', '<p>'+esc(info)+'</p><p class="p696sp-leise">'+(karte.sonder==='doppelpass'?'Aktiviere ihn vor dem Start. Läufst du allein, bleibt er aktiv. Den Mitläufer wählst du nach dem Lauf unter „Mit anderen gelaufen?“.':'Gilt für deinen nächsten Lauf. Aktiviere die Karte vor dem Loslaufen. Am Tages- oder Wochenlimit bleibt sie aktiv.')+(karte.sonder==='doppelpass'?' Zurücknehmen geht nicht.':' Du kannst sie nicht zurücknehmen.')+'</p>',
             async(_,sub)=>{
               if(uid!==P696Tracker.owner()||!sub.isConnected)throw Error('Bitte öffne deine Karten neu.');
               packTonStart();

@@ -175,7 +175,7 @@
     const mauerListe=l=>(l||[]).map(mauerTxt),mauerStufe=esc(STUFE[w.mauer_stufe]||'Gold');
     const karte=(t,x)=>'<div class="p696sp-karte"><b>'+t+'</b><br><span>'+x+'</span></div>';
     const kartenFrist=w=>{const n=Number(w.karte_tage)||0,ohne=(w.karte_ohne_frist||[]).map(k=>(SONDER[k]||[k])[0]);
-      return n?'<p data-regel-kartenfrist><b>Spiel deine Sonderkarten innerhalb von '+(n===1?'einem Tag':esc(n)+' Tagen')+', sonst verfallen sie.</b> Am letzten Tag geht es noch bis 23:59 Uhr. Für Karten von vor dem Start läuft die Zeit erst ab dem Start der Runde. Solange du pausierst, steht sie still. Eine aktivierte Karte bleibt aktiv.'+
+      return n?'<p data-regel-kartenfrist><b>Spiel deine Sonderkarten innerhalb von '+(n===1?'einem Tag':esc(n)+' Tagen')+', sonst verfallen sie.</b> Am letzten Tag geht es noch bis 23:59 Uhr. Karten von vor dem Start gelten bis zum Sonntag der ersten Rundenwoche. Solange du pausierst, steht sie still. Eine aktivierte Karte bleibt aktiv.'+
         (ohne.length?' Nie verfällt: '+esc(aufzaehlung(ohne))+'.':'')+'</p>':'';};
     // Aufklappbare Abschnitte, der erste ist offen (Lukas, 23.12.2026: strukturierter und ausführlicher)
     const teil=(k,titel,inhalt)=>'<details class="p696sp-regelteil" data-regel="'+k+'"'+((offen||'kurz')===k?' open':'')+'><summary>'+titel+'</summary><div>'+inhalt+'</div></details>';
