@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.957',v:'0.99.957',datum:'2026-12-29',titel:'Health',kurz:'Schritte erneut abrufen',punkte:[{t:'Wenn der Tracker nicht antwortet, kannst du den Schritt-Abruf erneut starten. Beim Wechsel in den Hintergrund verschwinden die bisherigen Schrittwerte.'}]},
   {id:'0.99.956',v:'0.99.956',datum:'2026-12-29',titel:'Health',kurz:'Schrittübersicht beim Kontowechsel',punkte:[{t:'Bei einem Kontowechsel in einem anderen Tab verschwindet auch die Schrittübersicht. Verspätete Messwerte bleiben ausgeblendet.'}]},
   {id:'0.99.955',v:'0.99.955',datum:'2026-12-29',titel:'Verwaltung',kurz:'Partner und Hinweise',punkte:[{t:'Die Partnerverwaltung zeigt nur verfügbare Aufgaben und relevante Filter. Die Leitung sieht beim Nachladen die aktuelle Anzahl der Hinweise.'}]},
   {id:'0.99.954',v:'0.99.954',datum:'2026-12-29',titel:'Spielerfreigaben',kurz:'Anfragen',punkte:[{t:'Bei Jugendanfragen bleibt deine Auswahl bis zur Entscheidung erhalten. Nach einem Kontowechsel verwirft die Kaderverwaltung verspätete Namensantworten.'}]},

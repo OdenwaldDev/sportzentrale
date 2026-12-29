@@ -20,14 +20,14 @@
     if(!opt.checked)reset();
   };
   drawer.refresh=()=>{
-    if(!current()||!drawer.open||document.hidden||!opt.checked||!drawer.getClientRects().length)return;
+    if(box.manualRequest||!current()||!drawer.open||document.hidden||!opt.checked||!drawer.getClientRects().length)return;
     if(box.querySelector('input,button:disabled'))return;
     reset();void read(true);
   };
   drawer.ontoggle=()=>{if(!drawer.open)reset();else drawer.refresh()};
   const fmt=n=>n.toLocaleString('de-DE');
   const current=()=>!window.__svbcOut&&box.isConnected&&SVU?.id===uid&&HZ.bereichUid===uid;
-  let seq=0,days=[],values=[];
+  let seq=0,days=[],values=[],stepTimer;
   const goalKey='sv-step-goal:'+uid;
   function savedGoal(){
     try{const n=Number(localStorage.getItem(goalKey));return Number.isSafeInteger(n)&&n>0&&n<=200000?n:null;}
@@ -35,7 +35,7 @@
   }
   let goal=null,selected=6,stamp='';
   function reset(){
-    seq++;box.manualRequest=null;goal=savedGoal();selected=6;stamp='';
+    clearTimeout(stepTimer);seq++;box.manualRequest=null;goal=savedGoal();selected=6;stamp='';
     days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i-6);return d});
     values=Array(7).fill(null);
     box.innerHTML=(goal?'<button data-goal>Tagesziel '+fmt(goal)+' bearbeiten</button>':'')+
@@ -100,6 +100,12 @@
     box.manualRequest=silent?null:ticket;
     box.querySelectorAll('button').forEach(x=>x.disabled=true);
     box.querySelector('[role=status]').textContent='Schritte werden gelesen …';
+    // Manuell kann der Systemdialog zusätzliche Zeit benötigen.
+    const timer=stepTimer=setTimeout(()=>{
+      if(!current()||seq!==ticket)return;
+      reset();
+      box.querySelector('[role=status]').textContent='Keine Antwort vom Tracker. Bitte erneut versuchen.';
+    },silent?15000:45000);
     try{
       const data=silent?await native.refreshWeek({account:uid}):await native.week({account:uid});
       if(!current()||seq!==ticket)return;
@@ -112,13 +118,22 @@
     }catch(err){
       if(!current()||seq!==ticket)return;
       reset();box.querySelector('[role=status]').textContent=fwZugriffHinweis(os,err,'Schritte');
-    }
+    }finally{clearTimeout(timer)}
   };
 }
 document.addEventListener('visibilitychange',()=>{
   for(const d of document.querySelectorAll('.hz-sync[open]')){
     const box=d.querySelector('.hz-week');
-    if(document.hidden){if(!box?.manualRequest)box?.clearWeek?.()}
+    if(document.hidden){
+      if(!box?.manualRequest)box?.clearWeek?.();
+      else{
+        // Der Systemdialog darf weiterlaufen, aber alte Werte gehören nicht in die App-Vorschau.
+        const status=document.createElement('p');
+        status.setAttribute('role','status');
+        status.textContent='Schritte werden gelesen …';
+        box.replaceChildren(status);
+      }
+    }
     else d.refresh?.();
   }
 });
