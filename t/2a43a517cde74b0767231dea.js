@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.936',v:'0.99.936',datum:'2026-12-29',titel:'Health und Partner',kurz:'Messwerte und Rechnungen',punkte:[{t:'Health unterscheidet bei Puls und SpO₂ zwischen fehlenden, abgelaufenen und nicht abrufbaren Messwerten. Bei Rechnungen siehst du den aktuellen Versand- und Zahlungsstatus.'}]},
   {id:'0.99.935',v:'0.99.935',datum:'2026-12-29',titel:'Run Club',kurz:'Rangliste',punkte:[{t:'In der Laufchallenge steht die Rangliste direkt unter dem Laufstart. Wertung und Zeitraum wählst du neben der Überschrift.'}]},
   {id:'0.99.934',v:'0.99.934',datum:'2026-12-29',titel:'Partner',kurz:'Verträge',punkte:[{t:'In der Vertragsablage siehst du offene Unterschriften, Beträge und Zahlungen zuerst. Die Details zu Unterschriften und Laufzeit kannst du aufklappen.'}]},
   {id:'0.99.933',v:'0.99.933',datum:'2026-12-29',titel:'B-Jugend',kurz:'Status der Anfrage',punkte:[{t:'Bleibt nach einer Entscheidung zur B-Jugend die Rückmeldung aus, kannst du den Status prüfen, ohne die Entscheidung erneut zu senden.'}]},

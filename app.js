@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.935', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.936', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20548,6 +20548,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.936',v:'0.99.936',datum:'2026-12-29',titel:'Health und Partner',kurz:'Messwerte und Rechnungen',punkte:[{t:'Health unterscheidet bei Puls und SpO₂ zwischen fehlenden, abgelaufenen und nicht abrufbaren Messwerten. Bei Rechnungen siehst du den aktuellen Versand- und Zahlungsstatus.'}]},
   {id:'0.99.935',v:'0.99.935',datum:'2026-12-29',titel:'Run Club',kurz:'Rangliste',punkte:[{t:'In der Laufchallenge steht die Rangliste direkt unter dem Laufstart. Wertung und Zeitraum wählst du neben der Überschrift.'}]},
   {id:'0.99.934',v:'0.99.934',datum:'2026-12-29',titel:'Partner',kurz:'Verträge',punkte:[{t:'In der Vertragsablage siehst du offene Unterschriften, Beträge und Zahlungen zuerst. Die Details zu Unterschriften und Laufzeit kannst du aufklappen.'}]},
   {id:'0.99.933',v:'0.99.933',datum:'2026-12-29',titel:'B-Jugend',kurz:'Status der Anfrage',punkte:[{t:'Bleibt nach einer Entscheidung zur B-Jugend die Rückmeldung aus, kannst du den Status prüfen, ohne die Entscheidung erneut zu senden.'}]},
@@ -44417,8 +44418,9 @@ function hzTagesform(home,uid){
      const at=i?data?.time:data?.sampleTime;
      const n=i?(Array.isArray(data?.values)&&data.values.length===1?data.values[0]:null):data?.sampleBpm;
      const now=Date.now();
-     if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
+     if(!Number.isSafeInteger(at)||at<=0||at>now||!Number.isFinite(n)||n<=0||
         (i===1&&n>100)||(i===0&&(!Number.isInteger(n)||n>300))){stamp.textContent='Keine Messung';return}
+     if(now-at>=86400000){stamp.textContent='Seit 24 h kein Wert';return}
      const unit=i<2?(i?' %':' bpm'):' '+extraMetrics[i-2][2];
      cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+unit;
      cell.hidden=false;
@@ -44430,7 +44432,7 @@ function hzTagesform(home,uid){
       if(current<at||current>=expiry){
        cell.children[1].textContent='\u00b7';
        delete stamp.dataset.age;stamp.removeAttribute('datetime');stamp.removeAttribute('aria-label');
-       stamp.textContent='Keine Messung';
+       stamp.textContent=current>=expiry?'Seit 24 h kein Wert':'Keine Messung';
        if(i>=2)cell.hidden=true;
        return;
       }
@@ -44470,7 +44472,7 @@ function hzTagesform(home,uid){
       grant.onclick=()=>{if(valid()&&!fragtAn)getSamples(metric)};
       stamp.replaceChildren(grant);
       if(requestMetric===metric)stamp.append('In Health Connect prüfen');
-     }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+     }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf fehlgeschlagen';
     }finally{
      if(metric===requestMetric&&valid()){
       fragtAn=false;
@@ -56683,10 +56685,10 @@ const RS_STUFE = { ok:'In Ordnung', hinweis:'Hinweis', fehler:'Fehler', aus:'Aus
 function rsStationen(r){
   const gebaut = !!r.gebaut_am, geprueft = gebaut && !!r.pruef_status;
   const st = [
-    ['gebaut', 'Gebaut', gebaut ? 'ok' : 'leer'],
-    ['geprueft', geprueft && r.pruef_status === 'fehler' ? 'Angehalten' : 'Geprüft', !geprueft ? 'leer' : r.pruef_status === 'fehler' ? 'fehler' : r.pruef_status === 'hinweis' ? 'hinweis' : 'ok'],
-    ['raus', r.geplant_fuer && !r.verschickt ? 'Geplant' : 'Verschickt', r.verschickt ? 'ok' : r.geplant_fuer ? 'hinweis' : 'leer'],
-    ['bezahlt', r.status === 'bezahlt' ? 'Bezahlt' : r.gemeldet_am ? 'Gemeldet' : +r.eingang > 0 ? 'Teilzahlung' : 'Bezahlt', r.status === 'bezahlt' ? 'ok' : (r.gemeldet_am || +r.eingang > 0) ? 'hinweis' : r.ueberfaellig ? 'fehler' : 'leer']];
+    ['gebaut', gebaut?'Erstellt':'Noch kein PDF', gebaut ? 'ok' : 'leer'],
+    ['geprueft', !geprueft?'Ungeprüft':r.pruef_status === 'fehler' ? 'Angehalten' : 'Geprüft', !geprueft ? 'leer' : r.pruef_status === 'fehler' ? 'fehler' : r.pruef_status === 'hinweis' ? 'hinweis' : 'ok'],
+    ['raus', r.verschickt?'Verschickt':r.geplant_fuer?'Geplant':'Nicht versandt', r.verschickt ? 'ok' : r.geplant_fuer ? 'hinweis' : 'leer'],
+    ['bezahlt', r.status === 'bezahlt' ? 'Bezahlt' : r.gemeldet_am ? 'Gemeldet' : +r.eingang > 0 ? 'Teilzahlung' : r.ueberfaellig?'Überfällig':'Offen', r.status === 'bezahlt' ? 'ok' : (r.gemeldet_am || +r.eingang > 0) ? 'hinweis' : r.ueberfaellig ? 'fehler' : 'leer']];
   return `<ol class="rs-st" aria-label="Stationen">${st.map(([k, t, f]) => `<li class="rs-${f}" data-rs-st="${k}"><i aria-hidden="true">${f === 'ok' ? SVI('check') : ''}</i><span>${rsE(t)}</span></li>`).join('')}</ol>`; }
 
 function rsPrueferChips(r){
@@ -56710,7 +56712,7 @@ function rsHtml(D){
   const l = D.lauf;
   const liste = RS.filter === 'offen' ? offen : RS.filter === 'fehler' ? offen.filter(r => r.pruef_status === 'fehler') : L;
   return `<div class="card rs"><div class="rs-band"><div><h3 class="trh">Rechnungsstraße</h3>
-      <p class="note">${offen.length} offen · Prüfung ausstehend: ${n.warten}</p></div>
+      <p class="note">${offen.length}&nbsp;offen · ${n.warten}&nbsp;ungeprüft</p></div>
       <button type="button" class="btn sm" id="rsLos">${SVI('refresh')} Jetzt prüfen</button></div>
     <p class="rs-lauf" id="rsLauf">${l && l.am ? `Letzter Lauf ${rsE(rsZeit(l.am))}${l.gebaut ? `, ${l.gebaut} gebaut` : ''}${l.gleich ? `, ${l.gleich} unverändert` : ''}${l.dauer_ms ? ` in ${(l.dauer_ms / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} s` : ''}.` : 'Noch keine Prüfung.'}</p>
     <div class="rs-zahlen">
@@ -56790,30 +56792,51 @@ function rsBlatt(r){
       ${r.status === 'offen' ? `<button type="button" class="btn ghost" id="rsNeu">${SVI('refresh')} Neu bauen</button>` : ''}
       ${r.vertrag ? `<button type="button" class="btn" id="rsAblauf">Ablauf öffnen</button>` : ''}</div></div>`; }
 
-async function rsOeffnen(id){
+async function rsOeffnen(id,weiter=()=>true){
   if(!spoDarf('sponsoring')){ kToast('Für Rechnungen fehlt die Freigabe.'); return; }
-  try{ if(!await rsLaden())return; }catch(e){ svtErr(e); return; }
-  let r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id);
-  if(!r){ try{ if(!await rsLaden(true))return; }catch(e){ svtErr(e); return; } r = ((RS.d && RS.d.rechnungen) || []).find(x => x.id === id); }
-  if(!spoDarf('sponsoring'))return;
+  const konto=spoKonto(),aktuell=()=>spoAktuell(konto)&&spoDarf('sponsoring');
+  if(!aktuell())return;
+  let r;
+  try{
+    const data=await rsLaden();
+    if(!data||!aktuell())return;
+    r=(data.rechnungen||[]).find(x=>x.id===id);
+    if(!r){
+      const neu=await rsLaden(true);
+      if(!neu||!aktuell())return;
+      r=(neu.rechnungen||[]).find(x=>x.id===id);
+    }
+  }catch(e){if(aktuell())svtErr(e);return}
+  if(!weiter())return;
   if(!r){ kToast('Rechnung nicht gefunden'); return; }
-  const M = svModal(rsBlatt(r)), msg = t => { const m = M.querySelector('#rsMsg'); if(m) m.textContent = t || ''; };
-  const auffrischen = async t => { if(t) kToast(t); await rsLaden(true).catch(() => {}); closeOverlay(); const B = document.getElementById('spoB');
-    if(B && typeof SPO !== 'undefined' && SPO.view === 'rstrasse') rsZeigen(B); setTimeout(() => rsOeffnen(id), 120); };
+  const M=svModal(rsBlatt(r)),blatt=M.querySelector('.rs-blatt');
+  const sichtbar=()=>aktuell()&&blatt.isConnected&&M.contains(blatt)&&!!M.closest('#overlay.open');
+  const msg=t=>{if(sichtbar()){const m=blatt.querySelector('#rsMsg');if(m)m.textContent=t||''}};
+  const auffrischen=async t=>{
+    if(!sichtbar())return;
+    if(t)kToast(t);
+    try{if(!await rsLaden(true)||!sichtbar())return}
+    catch(e){if(sichtbar())svtErr(e);return}
+    const B=document.getElementById('spoB');
+    if(B&&SPO.view==='rstrasse')rsZeigen(B);
+    if(sichtbar())await rsOeffnen(id,sichtbar);
+  };
   const neuBauen = async () => { const { data, error } = await SVB.sb.functions.invoke('partner-deck', { body:{ produktion:id } }); if(error) throw error; if(!data || !data.ok) throw new Error((data && data.error) || 'Bauen ging nicht'); };
-  const pdf = M.querySelector('#rsPdf'); if(pdf) pdf.onclick = async () => { pdf.disabled = true; msg('');
-    try{ const x = await svtRpc('rechnung_pdf', { p_rechnung:id }); if(!x || !x.ok) throw new Error('Noch kein PDF abgelegt.');
+  const pdf = M.querySelector('#rsPdf'); if(pdf) pdf.onclick = async () => { if(!sichtbar()||pdf.disabled)return; pdf.disabled = true; msg('');
+    try{ const x = await svtRpc('rechnung_pdf', { p_rechnung:id }); if(!sichtbar())return; if(!x || !x.ok) throw new Error('Noch kein PDF abgelegt.');
       const bin = atob(x.pdf), u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       spoDownload(new Blob([u8], { type:'application/pdf' }), x.name || (r.nr + '.pdf')); }
     catch(e){ msg(String((e && e.message) || e)); } finally{ pdf.disabled = false; } };
-  const neu = M.querySelector('#rsNeu'); if(neu) neu.onclick = async () => { neu.disabled = true; msg('Wird gebaut und geprüft …');
-    try{ await neuBauen(); auffrischen('✓ Neu gebaut und geprüft'); }catch(e){ neu.disabled = false; msg(String((e && e.message) || e)); } };
-  const ab = M.querySelector('#rsAblauf'); if(ab) ab.onclick = () => { closeOverlay(); setTimeout(() => { if(typeof vwOeffnen === 'function') vwOeffnen(r.vertrag); }, 80); };
-  M.querySelectorAll('input[name="rsgc"]').forEach(x => x.onchange = async () => { msg('');
+  const neu = M.querySelector('#rsNeu'); if(neu) neu.onclick = async () => { if(!sichtbar()||neu.disabled)return; neu.disabled = true; msg('Wird gebaut und geprüft …');
+    try{ await neuBauen(); await auffrischen('✓ Neu gebaut und geprüft'); }catch(e){ msg(String((e && e.message) || e)); } finally{neu.disabled=false} };
+  const ab = M.querySelector('#rsAblauf'); if(ab) ab.onclick = () => { if(!sichtbar())return;closeOverlay(); setTimeout(() => { if(aktuell()&&typeof vwOeffnen === 'function') vwOeffnen(r.vertrag); }, 80); };
+  M.querySelectorAll('input[name="rsgc"]').forEach(x => x.onchange = async () => { if(!sichtbar())return;msg('');
     try{ await svtRpc('rechnung_girocode', { p_rechnung:id, p_an:x.value === 'vertrag' ? null : x.value === 'an' });
-      try{ await neuBauen(); }catch(e){} auffrischen(x.value === 'aus' ? 'Girocode aus, Rechnung neu gebaut' : '✓ Girocode gespeichert, Rechnung neu gebaut'); }
+      if(!sichtbar())return;
+      try{ await neuBauen(); }catch(e){msg('Girocode gespeichert. PDF konnte nicht neu erstellt werden.');return}
+      auffrischen(x.value === 'aus' ? 'Girocode aus, Rechnung neu gebaut' : '✓ Girocode gespeichert, Rechnung neu gebaut'); }
     catch(e){ msg(String((e && e.message) || e)); } });
-  const vg = M.querySelector('#rsVgc'); if(vg) vg.onchange = async () => { msg('');
+  const vg = M.querySelector('#rsVgc'); if(vg) vg.onchange = async () => { if(!sichtbar())return;msg('');
     try{ await svtRpc('vertrag_girocode', { p_vertrag:r.vertrag, p_an:vg.checked }); auffrischen(vg.checked ? '✓ Girocode für den Vertrag an' : 'Girocode für den Vertrag aus'); }
     catch(e){ vg.checked = !vg.checked; msg(String((e && e.message) || e)); } };
 }

@@ -572,8 +572,9 @@
      const at=i?data?.time:data?.sampleTime;
      const n=i?(Array.isArray(data?.values)&&data.values.length===1?data.values[0]:null):data?.sampleBpm;
      const now=Date.now();
-     if(!Number.isSafeInteger(at)||at>now||now-at>=86400000||!Number.isFinite(n)||n<=0||
+     if(!Number.isSafeInteger(at)||at<=0||at>now||!Number.isFinite(n)||n<=0||
         (i===1&&n>100)||(i===0&&(!Number.isInteger(n)||n>300))){stamp.textContent='Keine Messung';return}
+     if(now-at>=86400000){stamp.textContent='Seit 24 h kein Wert';return}
      const unit=i<2?(i?' %':' bpm'):' '+extraMetrics[i-2][2];
      cell.children[1].textContent=n.toLocaleString('de-DE',{maximumFractionDigits:1})+unit;
      cell.hidden=false;
@@ -585,7 +586,7 @@
       if(current<at||current>=expiry){
        cell.children[1].textContent='\u00b7';
        delete stamp.dataset.age;stamp.removeAttribute('datetime');stamp.removeAttribute('aria-label');
-       stamp.textContent='Keine Messung';
+       stamp.textContent=current>=expiry?'Seit 24 h kein Wert':'Keine Messung';
        if(i>=2)cell.hidden=true;
        return;
       }
@@ -625,7 +626,7 @@
       grant.onclick=()=>{if(valid()&&!fragtAn)getSamples(metric)};
       stamp.replaceChildren(grant);
       if(requestMetric===metric)stamp.append('In Health Connect prüfen');
-     }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf offen';
+     }else stamp.textContent=error?.message==='NotGrantedForOverview'?'Nicht freigegeben':'Abruf fehlgeschlagen';
     }finally{
      if(metric===requestMetric&&valid()){
       fragtAn=false;
