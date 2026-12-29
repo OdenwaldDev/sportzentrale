@@ -37,7 +37,7 @@ function fwGurtZeigen(){
  const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
  const b=h.querySelector('button'),status=h.querySelector('[role=status]');
  h.querySelector('p').hidden=!!FW.gurt;
- const labelPuls=FW.gurt?'Live-Puls · verbunden':'Live-Puls per Bluetooth';
+ const labelPuls=FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':'Live-Puls per Bluetooth';
  if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
  b.disabled=!!FW.koppelt;
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
@@ -75,7 +75,7 @@ async function fwPulsVerbinden(){
   }else{
   const g=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
   if(!valid()){if(token===FW.kopplung)fwTrennen();return}
-  FW.gurt=g;
+  FW.gurt=g;FW.gurtInfo='Sensor wird verbunden';fwGurtZeigen();
   g.addEventListener('gattserverdisconnected',lost);
   let c;
   const read=e=>{
@@ -106,7 +106,6 @@ async function fwPulsVerbinden(){
    const service=await Promise.race([server.getPrimaryService('heart_rate'),deadline]);if(!check())return;
    c=await Promise.race([service.getCharacteristic('heart_rate_measurement'),deadline]);if(!check())return;
    c.addEventListener('characteristicvaluechanged',read);
-   FW.gurtInfo='Warte auf Pulssignal';
    await Promise.race([c.startNotifications(),deadline]);if(!check())return;
   }finally{clearTimeout(timer)}
   }

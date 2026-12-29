@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.952',v:'0.99.952',datum:'2026-12-29',titel:'Health und Fit-Inn',kurz:'Pulssensor und Schlaf',punkte:[{t:'Im Training siehst du, ob dein Sensor noch koppelt oder schon verbunden ist. Die Schlafphasen stehen übersichtlich nebeneinander.'}]},
   {id:'0.99.951',v:'0.99.951',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Nach einem Kontowechsel lassen sich alte Squad-Karten nicht mehr für das neue Profil einsetzen.'}]},
   {id:'0.99.950',v:'0.99.950',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Beim Spielerwechsel wartet die Karte auf die Bestätigung. Bei Verbindungsfehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.949',v:'0.99.949',datum:'2026-12-29',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Bei Abmeldung oder Kontowechsel in einem anderen Browserfenster schließt sich die bisherige Health-Ansicht. Auch verspätete Messungen bleiben ausgeblendet.'}]},

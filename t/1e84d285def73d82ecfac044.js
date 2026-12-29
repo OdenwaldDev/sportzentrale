@@ -1378,6 +1378,7 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
    deviceId=(await plugin.requestDevice({services:[service]})).deviceId;check();
   }
   if(!deviceId)throw Error('Cancelled');
+  if(session===FW&&FW.koppelt){FW.gurtInfo='Sensor wird verbunden';fwGurtZeigen();}
   opt={deviceId,service,characteristic};
   dis=await bounded(plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()}),15000,true);check();
   connecting=true;
