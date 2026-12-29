@@ -394,6 +394,34 @@ function fwUhr(h,mehr,validate,remember){
   fwDisplayAn(FW.zeit,out);tick();FW.takt=setInterval(tick,250);
  };
 }
+function fwLastkurve(days,weighted){
+ const points=days.slice(0,8).reverse().map(({tag,saetze})=>{
+  const value=weighted?(saetze.every(s=>Number.isFinite(s.kg))?Math.max(...saetze.map(s=>s.kg)):null):saetze.reduce((n,s)=>n+s.wdh,0);
+  return {tag,value};
+ });
+ const values=points.map(p=>p.value).filter(Number.isFinite);
+ if(values.length<2)return null;
+ const low=Math.min(...values),high=Math.max(...values),span=Math.max(1,high-low);
+ const label=weighted?'Höchstes Gewicht':'Wiederholungen gesamt',unit=weighted?' kg':' Wdh.';
+ const root=document.createElement('div');root.className='fi-curve';
+ const fmt=v=>v.toLocaleString('de-DE')+unit;
+ const date=t=>t.slice(5).split('-').reverse().join('.');
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 300 68');svg.setAttribute('role','img');
+ svg.setAttribute('aria-label',label+' je Einheit. '+points.map(p=>date(p.tag)+' '+(p.value==null?'Gewicht offen':fmt(p.value))).join(', '));
+ let path='',dots='',move=true;
+ for(const [i,p] of points.entries()){
+  if(p.value==null){move=true;continue}
+  const x=8+i*284/(points.length-1),y=low===high?34:56-44*(p.value-low)/span;
+  path+=(move?'M':'L')+x+' '+y;move=false;
+  dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(i===points.length-1?5:3.5)+'"/>';
+ }
+ svg.innerHTML='<path d="M8 12H292 M8 34H292 M8 56H292" stroke="#37413f" stroke-dasharray="3 5"/><path d="'+path+'" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linejoin="round"/>'+dots;
+ const row=(left,right)=>{const line=document.createElement('div');for(const t of [left,right]){const item=document.createElement('span');item.textContent=t;line.append(item)}root.append(line)};
+ row(label,low===high?fmt(low):low.toLocaleString('de-DE')+' – '+fmt(high));
+ root.append(svg);row(date(points[0].tag),date(points[points.length-1].tag));
+ return root;
+}
 function fwMehrGewicht(days){
  if(!Array.isArray(days)||days.length<2)return '';
  const [a,b]=days;
@@ -464,8 +492,8 @@ function fwVerlaufEinrichten(h,d,current){
   const id=++seq,u=list[select.selectedIndex];
   const valid=()=>id===seq&&box.open&&box.isConnected&&uid===SVU?.id&&uid===FW.owner&&!window.__svbcOut;
   out.replaceChildren();status.textContent='';comparison.hidden=true;comparison.textContent='';
+  if(hero){hero.replaceChildren();box.querySelector('.fi-curve')?.remove()}
   if(!valid()||!u)return;
-  if(hero)hero.replaceChildren();
   status.textContent='Deine Einheiten werden geladen …';
   let timer;
   try{
@@ -492,6 +520,8 @@ function fwVerlaufEinrichten(h,d,current){
     if(weighted&&gain.startsWith('+')){
      add('b','↗ '+gain.split(' · ')[0]);comparison.textContent=gain.split(' · ')[1];
     }
+    const curve=fwLastkurve(data,u.kg);
+    if(curve)comparison.after(curve);
     add('time',data[0].tag.split('-').reverse().join('.'));
    }
    const max=Math.max(1,...data.map(day=>day.saetze.reduce((n,s)=>n+s.wdh,0)));
@@ -521,13 +551,13 @@ function fwVerlaufEinrichten(h,d,current){
     }
     if(hero){
      head.replaceChildren();const stamp=document.createElement('span'),value=document.createElement('b');
-     stamp.textContent=day.tag.split('-').reverse().join('.');value.textContent=count+' Wdh.';head.append(stamp,value);
+     stamp.textContent=day.tag.split('-').reverse().join('.');value.textContent=(u.kg&&weights.every(Number.isFinite)?fwKg(Math.max(...weights))+' · ':'')+count+' Wdh.';head.append(stamp,value);
     }
     row.open=!out.childElementCount;out.append(row);
    }
   }catch{
    if(!valid())return;
-   hero?.replaceChildren();out.replaceChildren();comparison.hidden=true;
+   hero?.replaceChildren();box.querySelector('.fi-curve')?.remove();out.replaceChildren();comparison.hidden=true;
    status.textContent='Verlauf gerade nicht verfügbar.';retry.hidden=false;
   }finally{clearTimeout(timer);if(id===seq)cancel=null}
  };

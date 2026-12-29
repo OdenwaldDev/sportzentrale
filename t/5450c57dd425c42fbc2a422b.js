@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.922',v:'0.99.922',datum:'2026-12-29',titel:'696 Pump Club',kurz:'Deine letzten acht Trainingstage',punkte:[{t:'Wähle im Verlauf eine Übung. Die Kurve zeigt dein höchstes Gewicht pro Tag oder die Wiederholungen bei Übungen ohne Gewicht.'}]},
   {id:'0.99.921',v:'0.99.921',datum:'2026-12-29',titel:'Vereinsfinanzen',kurz:'Zahlungen vor dem Speichern prüfen',punkte:[{t:'Der Zahlungsplan zeigt Termine und Gesamtbetrag. Bleibt die Bestätigung aus, kannst du zuerst den aktuellen Stand neu laden.'}]},
   {id:'0.99.920',v:'0.99.920',datum:'2026-12-29',titel:'Run Club und Health',kurz:'Uhr und Handy vergleichen',punkte:[{t:'Bei überlappenden Läufen siehst du Quelle, Zeit und Wertung im Vergleich. In Health erkennst du, wenn die Wochenwerte nach einer Zeitüberschreitung noch vom letzten Abruf stammen.'}]},
   {id:'0.99.919',v:'0.99.919',datum:'2026-12-29',titel:'Training und Mörlini',kurz:'Direkt neu laden',punkte:[{t:'Wenn die Verbindung abbricht, kannst du dein Album und den Übungsverlauf direkt neu laden. Beim Übungswechsel bleiben die Werte der ausgewählten Übung im Blick.'}]},
