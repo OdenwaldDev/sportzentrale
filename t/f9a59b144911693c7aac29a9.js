@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.927',v:'0.99.927',datum:'2026-12-29',titel:'Health und Partner',kurz:'Live-Puls und Kontowechsel',punkte:[{t:'Health meldet einen ausgefallenen Pulssensor nach der Rückkehr in die App. Die Partnerzentrale trennt geladene Daten beim Kontowechsel.'}]},
   {id:'0.99.926',v:'0.99.926',datum:'2026-12-29',titel:'Pump Club',kurz:'Mehr Trainingstage auf einen Blick',punkte:[{t:'Im Pump Club siehst du einzelne Sätze direkt im Trainingsverlauf. Weitere Satzdetails kannst du aufklappen.'}]},
   {id:'0.99.925',v:'0.99.925',datum:'2026-12-29',titel:'B-Jugend',kurz:'Anfragen sicher bestätigen',punkte:[{t:'Bei einer unklaren Rückmeldung prüfst du den aktuellen Status, ohne deine Entscheidung erneut zu senden.'}]},
   {id:'0.99.924',v:'0.99.924',datum:'2026-12-29',titel:'Health',kurz:'Deine Schlafdauer auf einen Blick',punkte:[{t:'Auch ohne verlässliche Schlafphasen siehst du die gemessene Dauer der ausgewählten Nacht.'}]},

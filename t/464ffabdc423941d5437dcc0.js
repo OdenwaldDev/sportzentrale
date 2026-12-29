@@ -205,20 +205,46 @@ async function spoSeitenLaden(sb,uid,tabelle){
   }while(data.length<total);
   return {data};
 }
+// Auch A → B → A ist eine neue Sitzung. Alte Antworten besitzen ihren eigenen Schlüssel.
+function spoKonto(){
+  const uid=window.__svbcOut?null:SVU?.id||null;
+  const voll=!!uid&&spoDarf('sponsoring');
+  if(SPO.konto?.uid!==uid||SPO.konto.voll!==voll){
+    if(SPO.konto||!uid)Object.assign(SPO,{loaded:false,busy:false,S:[],K:[],L:[],A:[],V:[],D:[],verein:{},err:null,t:0,flt:'offen',q:'',ausNur:false});
+    SPO.konto={uid,voll};
+  }
+  return SPO.konto;
+}
+function spoAktuell(konto){
+  return !!konto.uid&&konto===spoKonto();
+}
 async function spoLoad(force){
-  if(SPO.busy||(!force&&SPO.loaded&&Date.now()-SPO.t<30000))return; SPO.busy=true;
-  try{ const sb=SVB.sb,uid=SVU?.id;
+  const konto=spoKonto(),uid=konto.uid;
+  if(!uid)return;
+  if(konto.laden)return konto.laden;
+  if(!force&&SPO.loaded&&Date.now()-SPO.t<30000)return;
+  SPO.busy=true;
+  konto.laden=Promise.resolve().then(async()=>{
+    if(!spoAktuell(konto))return;
+    const sb=SVB.sb;
     const laden=tabelle=>spoSeitenLaden(sb,uid,tabelle);
     const [s,k,l,a,v,d,vd]=await Promise.all([laden('sponsoren'),spoKontakteLaden(sb,uid),
       laden('sponsor_links'),laden('ausruestung'),laden('sponsor_vertraege'),
       laden('sponsor_dokumente'),sb.from('verein_daten').select('daten').maybeSingle()]);
-    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
+    if(!spoAktuell(konto))return;
     for(const x of [s,k,l,a,v,d]){ if(x.error)throw x.error; }
     SPO.S=s.data||[]; SPO.K=k.data||[]; SPO.L=l.data||[]; SPO.A=a.data||[]; SPO.V=v.data||[]; SPO.D=d.data||[]; SPO.verein=(vd.data&&vd.data.daten)||{};
     SPO.loaded=true; SPO.t=Date.now(); SPO.err=null;
-  }catch(e){ SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
+  }).catch(e=>{
+    if(!spoAktuell(konto))return;
+    SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e);
+  }).finally(()=>{
+    konto.laden=null;
+    if(spoAktuell(konto))SPO.busy=false;
+  });
+  return konto.laden;
 }
-async function spoReload(){ await spoLoad(true); spoBody(); }
+async function spoReload(){ const konto=spoKonto();await spoLoad(true);if(spoAktuell(konto))spoBody(); }
 
 // Ein gemeinsamer, kompakter Kopf für alle Reiter: Titel „Partner“ und eine waagerecht wischbare Reiterleiste in einer Zeile.
 // Die Zentrale (svm63) ist die Übersicht. Shop-Finanzen hängt svm56 hinten an.
@@ -276,7 +302,8 @@ function spoWechsel(v){
   if(!spoDarf('sponsoring')){const P=spoPanel();if(P){SPO.view=v;spoEinzelZeigen(P);}return;}
   SPO.view=v==='uebersicht'||!spoReiterErlaubt(v)?'zentrale':v; spoReiterAn(); spoBody(); }
 async function spoRender(){
-  const P=spoPanel(); if(!P)return;
+  const konto=spoKonto(),P=spoPanel(); if(!P)return;
+  if(!konto.uid){P.replaceChildren();return;}
   if(SPO.view==='uebersicht')SPO.view='zentrale';
   if(!spoDarf('sponsoring')){spoEinzelZeigen(P);return;}
   if(!spoReiterErlaubt(SPO.view))SPO.view="zentrale";
@@ -284,7 +311,11 @@ async function spoRender(){
     <div class="svt-seg spo-seg" role="tablist" aria-label="Bereiche im Partnerbereich">${SPO_REITER.filter(([k])=>spoReiterErlaubt(k)).map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===SPO.view}" class="${k===SPO.view?'on':''}" data-spov="${k}">${l}</button>`).join('')}</div></div><div id="spoB"><div class="card"><div class="empty">Lade …</div></div></div>`;
   P.querySelectorAll('[data-spov]').forEach(b=>b.onclick=()=>spoWechsel(b.dataset.spov));
   requestAnimationFrame(()=>spoReiterZeigen(P.querySelector('.spo-seg')));
-  await spoLoad(); spoBody();
+  const body=P.querySelector('#spoB');
+  await spoLoad();
+  if(!spoAktuell(konto)||!body?.isConnected||!P.contains(body))return;
+  if(!spoDarf('sponsoring')){spoEinzelZeigen(P);return;}
+  spoBody();
 }
 function spoBody(){ const B=document.getElementById('spoB'); if(!B)return;
   if(SPO.view==='uebersicht')SPO.view='zentrale';

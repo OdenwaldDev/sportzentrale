@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.926', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.927', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -17206,20 +17206,46 @@ async function spoSeitenLaden(sb,uid,tabelle){
   }while(data.length<total);
   return {data};
 }
+// Auch A → B → A ist eine neue Sitzung. Alte Antworten besitzen ihren eigenen Schlüssel.
+function spoKonto(){
+  const uid=window.__svbcOut?null:SVU?.id||null;
+  const voll=!!uid&&spoDarf('sponsoring');
+  if(SPO.konto?.uid!==uid||SPO.konto.voll!==voll){
+    if(SPO.konto||!uid)Object.assign(SPO,{loaded:false,busy:false,S:[],K:[],L:[],A:[],V:[],D:[],verein:{},err:null,t:0,flt:'offen',q:'',ausNur:false});
+    SPO.konto={uid,voll};
+  }
+  return SPO.konto;
+}
+function spoAktuell(konto){
+  return !!konto.uid&&konto===spoKonto();
+}
 async function spoLoad(force){
-  if(SPO.busy||(!force&&SPO.loaded&&Date.now()-SPO.t<30000))return; SPO.busy=true;
-  try{ const sb=SVB.sb,uid=SVU?.id;
+  const konto=spoKonto(),uid=konto.uid;
+  if(!uid)return;
+  if(konto.laden)return konto.laden;
+  if(!force&&SPO.loaded&&Date.now()-SPO.t<30000)return;
+  SPO.busy=true;
+  konto.laden=Promise.resolve().then(async()=>{
+    if(!spoAktuell(konto))return;
+    const sb=SVB.sb;
     const laden=tabelle=>spoSeitenLaden(sb,uid,tabelle);
     const [s,k,l,a,v,d,vd]=await Promise.all([laden('sponsoren'),spoKontakteLaden(sb,uid),
       laden('sponsor_links'),laden('ausruestung'),laden('sponsor_vertraege'),
       laden('sponsor_dokumente'),sb.from('verein_daten').select('daten').maybeSingle()]);
-    if(!uid||uid!==SVU?.id||window.__svbcOut)return;
+    if(!spoAktuell(konto))return;
     for(const x of [s,k,l,a,v,d]){ if(x.error)throw x.error; }
     SPO.S=s.data||[]; SPO.K=k.data||[]; SPO.L=l.data||[]; SPO.A=a.data||[]; SPO.V=v.data||[]; SPO.D=d.data||[]; SPO.verein=(vd.data&&vd.data.daten)||{};
     SPO.loaded=true; SPO.t=Date.now(); SPO.err=null;
-  }catch(e){ SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e); } finally{ SPO.busy=false; }
+  }).catch(e=>{
+    if(!spoAktuell(konto))return;
+    SPO.loaded=false; SPO.err=String(e.message||e); console.warn('Partner laden',e);
+  }).finally(()=>{
+    konto.laden=null;
+    if(spoAktuell(konto))SPO.busy=false;
+  });
+  return konto.laden;
 }
-async function spoReload(){ await spoLoad(true); spoBody(); }
+async function spoReload(){ const konto=spoKonto();await spoLoad(true);if(spoAktuell(konto))spoBody(); }
 
 // Ein gemeinsamer, kompakter Kopf für alle Reiter: Titel „Partner“ und eine waagerecht wischbare Reiterleiste in einer Zeile.
 // Die Zentrale (svm63) ist die Übersicht. Shop-Finanzen hängt svm56 hinten an.
@@ -17277,7 +17303,8 @@ function spoWechsel(v){
   if(!spoDarf('sponsoring')){const P=spoPanel();if(P){SPO.view=v;spoEinzelZeigen(P);}return;}
   SPO.view=v==='uebersicht'||!spoReiterErlaubt(v)?'zentrale':v; spoReiterAn(); spoBody(); }
 async function spoRender(){
-  const P=spoPanel(); if(!P)return;
+  const konto=spoKonto(),P=spoPanel(); if(!P)return;
+  if(!konto.uid){P.replaceChildren();return;}
   if(SPO.view==='uebersicht')SPO.view='zentrale';
   if(!spoDarf('sponsoring')){spoEinzelZeigen(P);return;}
   if(!spoReiterErlaubt(SPO.view))SPO.view="zentrale";
@@ -17285,7 +17312,11 @@ async function spoRender(){
     <div class="svt-seg spo-seg" role="tablist" aria-label="Bereiche im Partnerbereich">${SPO_REITER.filter(([k])=>spoReiterErlaubt(k)).map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===SPO.view}" class="${k===SPO.view?'on':''}" data-spov="${k}">${l}</button>`).join('')}</div></div><div id="spoB"><div class="card"><div class="empty">Lade …</div></div></div>`;
   P.querySelectorAll('[data-spov]').forEach(b=>b.onclick=()=>spoWechsel(b.dataset.spov));
   requestAnimationFrame(()=>spoReiterZeigen(P.querySelector('.spo-seg')));
-  await spoLoad(); spoBody();
+  const body=P.querySelector('#spoB');
+  await spoLoad();
+  if(!spoAktuell(konto)||!body?.isConnected||!P.contains(body))return;
+  if(!spoDarf('sponsoring')){spoEinzelZeigen(P);return;}
+  spoBody();
 }
 function spoBody(){ const B=document.getElementById('spoB'); if(!B)return;
   if(SPO.view==='uebersicht')SPO.view='zentrale';
@@ -20504,6 +20535,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.927',v:'0.99.927',datum:'2026-12-29',titel:'Health und Partner',kurz:'Live-Puls und Kontowechsel',punkte:[{t:'Health meldet einen ausgefallenen Pulssensor nach der Rückkehr in die App. Die Partnerzentrale trennt geladene Daten beim Kontowechsel.'}]},
   {id:'0.99.926',v:'0.99.926',datum:'2026-12-29',titel:'Pump Club',kurz:'Mehr Trainingstage auf einen Blick',punkte:[{t:'Im Pump Club siehst du einzelne Sätze direkt im Trainingsverlauf. Weitere Satzdetails kannst du aufklappen.'}]},
   {id:'0.99.925',v:'0.99.925',datum:'2026-12-29',titel:'B-Jugend',kurz:'Anfragen sicher bestätigen',punkte:[{t:'Bei einer unklaren Rückmeldung prüfst du den aktuellen Status, ohne deine Entscheidung erneut zu senden.'}]},
   {id:'0.99.924',v:'0.99.924',datum:'2026-12-29',titel:'Health',kurz:'Deine Schlafdauer auf einen Blick',punkte:[{t:'Auch ohne verlässliche Schlafphasen siehst du die gemessene Dauer der ausgewählten Nacht.'}]},
@@ -46962,6 +46994,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  async function connect(reconnectId=null){
   resumeTicket=null;
   const link=current={};
+  const noSignal='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
   const suspended=()=>!!(link.appInactive||link.nativeInactive||link.pageHidden||document.hidden||HZ.nativePaused);
   const stale=()=>{
    const age=Date.now()-link.receivedAt;
@@ -46970,12 +47003,14 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const expire=()=>{
    if(current!==link||value.hidden)return;
    clearTimeout(link.expiry);link.stableSince=null;
-   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   const late=!suspended()&&Math.max(Date.now()-link.receivedAt,performance.now()-link.receivedTick)>=12000;
+   value.hidden=true;value.textContent='';status.textContent=late?noSignal:'Warte auf ein neues Signal …';
    onGap?.();
   };
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link)return;
+   if(!active()){stop();return}
    // Das native Pausensignal kann vor visibilitychange und vor dem ersten Puls kommen.
    // Fokus allein hebt die Sperre nicht auf.
    if(event.type==='sv-app-active')link.appInactive=event.detail===false;
@@ -47035,8 +47070,9 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(link.resumeWatch)return;
    link.silent=setTimeout(()=>{
     link.silent=null;
-    if(!valid()||!value.hidden||suspended())return;
-    status.textContent='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
+    if(!valid()||suspended())return;
+    if(!value.hidden&&stale())expire();
+    if(current===link&&value.hidden)status.textContent=noSignal;
    },12000);
   };
   link.read=(bpm,reason)=>{
@@ -49784,7 +49820,7 @@ const S118_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], S118_MON = ['Januar'
 const s118E = s => svEsc(s == null ? '' : String(s));
 function s118Tag(d){ const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return S118_WT[x.getDay()] + '., ' + String(d).slice(8, 10) + '.' + String(d).slice(5, 7) + '.'; }
 function s118Wann(k){ return s118Tag(k.am) + (k.zeit ? ', ' + k.zeit + ' Uhr' : ''); }
-function s118Name(id){ return id && S118.namen[id] ? S118.namen[id] : ''; }
+function s118Name(id){ return id && S118.konto && spoAktuell(S118.konto) && S118.namen[id] ? S118.namen[id] : ''; }
 function s118Firma(id){ const x = (SPO.S || []).find(s => s.id === id); return x ? x.firma : 'Firma'; }
 function s118Geplante(sid){ return (SPO.K || []).filter(k => spoGeplant(k) && (!sid || k.sponsor === sid)).sort((a, b) => (String(a.am) + (a.zeit || '')).localeCompare(String(b.am) + (b.zeit || ''))); }
 function s118Gespraech(a){ return a === 'treffen' || a === 'anruf'; }
@@ -49793,10 +49829,25 @@ function s118KalNeu(){ try{ if(typeof KAL !== 'undefined' && KAL.loaded && typeo
 
 /* ---------- Namen: wer hat eingetragen ---------- */
 async function s118NamenLaden(force){
+  const konto=spoKonto();
+  if(S118.konto!==konto)Object.assign(S118,{konto,namen:{},nt:0});
+  if(!konto.uid||!spoDarf('sponsoring'))return;
+  if(konto.namenLaden)return konto.namenLaden;
   if(!force && S118.nt && Date.now() - S118.nt < 300000) return;
-  try{ S118.namen = (await svtRpc('partner_namen', {})) || {}; S118.nt = Date.now(); }catch(e){ console.warn('Partner: Namen', e); }
+  konto.namenLaden=Promise.resolve().then(async()=>{
+    if(!spoAktuell(konto)||!spoDarf('sponsoring'))return;
+    const namen=await svtRpc('partner_namen', {});
+    if(!spoAktuell(konto)||!spoDarf('sponsoring'))return;
+    S118.namen=namen||{};S118.nt=Date.now();
+  }).catch(e=>{if(spoAktuell(konto))console.warn('Partner: Namen',e);})
+    .finally(()=>{konto.namenLaden=null;});
+  return konto.namenLaden;
 }
-if(typeof spoLoad === 'function'){ const _l = spoLoad; spoLoad = async function(){ const r = await _l.apply(this, arguments); try{ await s118NamenLaden(); }catch(e){} return r; }; }
+if(typeof spoLoad === 'function'){ const _l = spoLoad; spoLoad = async function(){
+  const konto=spoKonto(),r=await _l.apply(this,arguments);
+  if(spoAktuell(konto))await s118NamenLaden();
+  return r;
+}; }
 
 /* ---------- Firmenzeilen: nächster Termin als Hinweis ---------- */
 function s118Marken(R){
@@ -66127,11 +66178,13 @@ function pzSchritt(x){
 function pzStill(x){ const l=typeof spoLetzter==='function'?spoLetzter(x.id):null; const am=l?l.am:String(x.geaendert_am||'').slice(0,10); return am?{am,tage:spoTage(am)}:null; }
 
 async function pzRender(B){
-  if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partnerzentrale</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); }
+  const konto=spoKonto(),aktuell=()=>spoAktuell(konto)&&spoDarf('sponsoring')&&SPO.view==='zentrale'&&B.isConnected;
+  if(!aktuell())return;
+  if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partnerzentrale</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); if(!aktuell())return; }
   if(!SPO.loaded){ B.innerHTML=`<div class="card"><div class="empty">Konnte nicht laden: ${pzE(SPO.err||'unbekannt')}</div></div>`; return; }
   // Präsentationen und Steuerung im Hintergrund nachladen (gemeinsame Ladeversprechen), dann neu zeichnen
-  if(typeof PD!=='undefined'&&!PD.d&&typeof pdLaden==='function'&&!PZ.pdl){ PZ.pdl=1; pdLaden().then(()=>{ if(SPO.view==='zentrale'&&B.isConnected&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pdl=0; }); }
-  if(typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'&&!PZ.pel){ PZ.pel=1; peLaden().then(()=>{ if(SPO.view==='zentrale'&&B.isConnected&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pel=0; }); }
+  if(typeof PD!=='undefined'&&!PD.d&&typeof pdLaden==='function'&&!PZ.pdl){ PZ.pdl=1; pdLaden().then(()=>{ if(aktuell()&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pdl=0; }); }
+  if(typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'&&!PZ.pel){ PZ.pel=1; peLaden().then(()=>{ if(aktuell()&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pel=0; }); }
   const S=SPO.S, h=svtHeute();
   const zahl=Object.fromEntries(PZ_WEG.map(([k])=>[k,S.filter(x=>x.status===k).length]));
   const unterwegs=zahl.angeschrieben+zahl.gespraech+zahl.angebot;

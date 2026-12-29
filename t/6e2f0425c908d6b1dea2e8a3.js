@@ -894,6 +894,7 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  async function connect(reconnectId=null){
   resumeTicket=null;
   const link=current={};
+  const noSignal='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
   const suspended=()=>!!(link.appInactive||link.nativeInactive||link.pageHidden||document.hidden||HZ.nativePaused);
   const stale=()=>{
    const age=Date.now()-link.receivedAt;
@@ -902,12 +903,14 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   const expire=()=>{
    if(current!==link||value.hidden)return;
    clearTimeout(link.expiry);link.stableSince=null;
-   value.hidden=true;value.textContent='';status.textContent='Warte auf ein neues Signal …';
+   const late=!suspended()&&Math.max(Date.now()-link.receivedAt,performance.now()-link.receivedTick)>=12000;
+   value.hidden=true;value.textContent='';status.textContent=late?noSignal:'Warte auf ein neues Signal …';
    onGap?.();
   };
   // Beim Einfrieren der WebView laufen weder Guard noch Ablaufzeit zuverlässig.
   const suspend=event=>{
    if(current!==link)return;
+   if(!active()){stop();return}
    // Das native Pausensignal kann vor visibilitychange und vor dem ersten Puls kommen.
    // Fokus allein hebt die Sperre nicht auf.
    if(event.type==='sv-app-active')link.appInactive=event.detail===false;
@@ -967,8 +970,9 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
    if(link.resumeWatch)return;
    link.silent=setTimeout(()=>{
     link.silent=null;
-    if(!valid()||!value.hidden||suspended())return;
-    status.textContent='Kein Signal · Prüfe die Pulsübertragung am Sensor.';
+    if(!valid()||suspended())return;
+    if(!value.hidden&&stale())expire();
+    if(current===link&&value.hidden)status.textContent=noSignal;
    },12000);
   };
   link.read=(bpm,reason)=>{

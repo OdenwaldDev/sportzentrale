@@ -533,7 +533,7 @@ const S118_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], S118_MON = ['Januar'
 const s118E = s => svEsc(s == null ? '' : String(s));
 function s118Tag(d){ const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return S118_WT[x.getDay()] + '., ' + String(d).slice(8, 10) + '.' + String(d).slice(5, 7) + '.'; }
 function s118Wann(k){ return s118Tag(k.am) + (k.zeit ? ', ' + k.zeit + ' Uhr' : ''); }
-function s118Name(id){ return id && S118.namen[id] ? S118.namen[id] : ''; }
+function s118Name(id){ return id && S118.konto && spoAktuell(S118.konto) && S118.namen[id] ? S118.namen[id] : ''; }
 function s118Firma(id){ const x = (SPO.S || []).find(s => s.id === id); return x ? x.firma : 'Firma'; }
 function s118Geplante(sid){ return (SPO.K || []).filter(k => spoGeplant(k) && (!sid || k.sponsor === sid)).sort((a, b) => (String(a.am) + (a.zeit || '')).localeCompare(String(b.am) + (b.zeit || ''))); }
 function s118Gespraech(a){ return a === 'treffen' || a === 'anruf'; }
@@ -542,10 +542,25 @@ function s118KalNeu(){ try{ if(typeof KAL !== 'undefined' && KAL.loaded && typeo
 
 /* ---------- Namen: wer hat eingetragen ---------- */
 async function s118NamenLaden(force){
+  const konto=spoKonto();
+  if(S118.konto!==konto)Object.assign(S118,{konto,namen:{},nt:0});
+  if(!konto.uid||!spoDarf('sponsoring'))return;
+  if(konto.namenLaden)return konto.namenLaden;
   if(!force && S118.nt && Date.now() - S118.nt < 300000) return;
-  try{ S118.namen = (await svtRpc('partner_namen', {})) || {}; S118.nt = Date.now(); }catch(e){ console.warn('Partner: Namen', e); }
+  konto.namenLaden=Promise.resolve().then(async()=>{
+    if(!spoAktuell(konto)||!spoDarf('sponsoring'))return;
+    const namen=await svtRpc('partner_namen', {});
+    if(!spoAktuell(konto)||!spoDarf('sponsoring'))return;
+    S118.namen=namen||{};S118.nt=Date.now();
+  }).catch(e=>{if(spoAktuell(konto))console.warn('Partner: Namen',e);})
+    .finally(()=>{konto.namenLaden=null;});
+  return konto.namenLaden;
 }
-if(typeof spoLoad === 'function'){ const _l = spoLoad; spoLoad = async function(){ const r = await _l.apply(this, arguments); try{ await s118NamenLaden(); }catch(e){} return r; }; }
+if(typeof spoLoad === 'function'){ const _l = spoLoad; spoLoad = async function(){
+  const konto=spoKonto(),r=await _l.apply(this,arguments);
+  if(spoAktuell(konto))await s118NamenLaden();
+  return r;
+}; }
 
 /* ---------- Firmenzeilen: nächster Termin als Hinweis ---------- */
 function s118Marken(R){
