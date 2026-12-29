@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.980', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.981', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20670,6 +20670,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.981',v:'0.99.981',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor beim Kontowechsel trennen',punkte:[{t:'Wenn du das Konto wechselst, stoppt die bisherige Bluetooth-Pulsanzeige. Wähle den Sensor im neuen Konto erneut aus.'}]},
   {id:'0.99.980',v:'0.99.980',datum:'2026-12-30',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Free Run und Laufchallenge speichern nachgelieferte GPS-Punkte gebündelt. Das entlastet dein Handy beim Entsperren.'}]},
   {id:'0.99.979',v:'0.99.979',datum:'2026-12-29',titel:'Start und Training',kurz:'Schneller zur richtigen Ansicht',punkte:[{t:'Die App prüft Updates beim Start. Spätere Updates unterbrechen das offene Menü nicht.'},{t:'Bei einer Trainingsanfrage siehst du Termin und Antwortmöglichkeiten direkt.'},{t:'Als Erwachsener kannst du deine letzten 100 freien Läufe privat im Konto sichern. Du entscheidest, ob du das möchtest.'}]},
   {id:'0.99.978',v:'0.99.978',datum:'2026-12-29',titel:'Helfersuche',kurz:'Lädt schneller',punkte:[{t:'Die Helfersuche öffnet jetzt auch für Trainer und Planer sofort.'}]},
@@ -47339,7 +47340,13 @@ function hzHealthTour(demo,connect,source,active,live,setup){
   dlg.onclose=()=>{clearInterval(timer);dlg.remove()};
  };
 }
-function hzDirektPuls(plugin,active,onSample=null,onGap=null){
+function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
+ // During account changes the native session and the visible menu can update separately.
+ const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
+ const sessionId=()=>window.__SVBC_USER?.id;
+ const profile=profileId(),session=sessionId(),account=profile||session;
+ const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
  root.className='hz-extra hz-archiv hz-direkt';
  root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';

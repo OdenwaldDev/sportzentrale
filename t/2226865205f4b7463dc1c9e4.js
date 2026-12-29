@@ -903,7 +903,13 @@ function hzHealthTour(demo,connect,source,active,live,setup){
   dlg.onclose=()=>{clearInterval(timer);dlg.remove()};
  };
 }
-function hzDirektPuls(plugin,active,onSample=null,onGap=null){
+function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
+ // During account changes the native session and the visible menu can update separately.
+ const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
+ const sessionId=()=>window.__SVBC_USER?.id;
+ const profile=profileId(),session=sessionId(),account=profile||session;
+ const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
  root.className='hz-extra hz-archiv hz-direkt';
  root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';
