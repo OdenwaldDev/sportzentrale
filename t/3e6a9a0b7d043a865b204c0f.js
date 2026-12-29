@@ -503,7 +503,7 @@ function fwVerlaufEinrichten(h,d,current){
    if(error||!Array.isArray(data)||!data.every((day,i)=>
     /^\d{4}-\d{2}-\d{2}$/.test(day?.tag)&&new Date(day.tag).toISOString().slice(0,10)===day.tag&&
     (!i||day.tag<data[i-1].tag)&&Array.isArray(day.saetze)&&day.saetze.length&&
-    day.saetze.every(s=>
+    new Set(day.saetze.map(s=>s?.nr)).size===day.saetze.length&&day.saetze.every(s=>
      Number.isInteger(s.nr)&&s.nr>0&&s.nr<=60&&Number.isInteger(s.wdh)&&s.wdh>0&&s.wdh<=200&&
      (!u.kg||s.kg==null||(Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=400)))))throw Error();
    status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
@@ -520,7 +520,7 @@ function fwVerlaufEinrichten(h,d,current){
     if(weighted&&gain.startsWith('+')){
      add('b','↗ '+gain.split(' · ')[0]);comparison.textContent=gain.split(' · ')[1];
     }
-    const curve=fwLastkurve(data,u.kg);
+    const curve=(u.kg&&fwLastkurve(data,true))||fwLastkurve(data,false);
     if(curve)comparison.after(curve);
     add('time',data[0].tag.split('-').reverse().join('.'));
    }

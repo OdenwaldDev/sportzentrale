@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.930', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.931', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20546,6 +20546,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.931',v:'0.99.931',datum:'2026-12-29',titel:'Pump Club',kurz:'Trainingsverlauf',punkte:[{t:'Fehlen Gewichte für den Vergleich, zeigt dein Trainingsbuch die Wiederholungen im Verlauf. Doppelte Satznummern werden nicht mehr mitgezählt und du kannst die Daten neu laden.'}]},
   {id:'0.99.930',v:'0.99.930',datum:'2026-12-29',titel:'Run Club',kurz:'Meine Packs',punkte:[{t:'Bei mehreren Packs siehst du beim Wischen, welches Pack gerade vor dir liegt. Am Computer kannst du auch mit den Pfeiltasten blättern.'}]},
   {id:'0.99.929',v:'0.99.929',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Direkt zur passenden Aktion',punkte:[{t:'Mitteilungen zeigen den Betreff und die passende Aktion deutlicher. Nach einem Kontowechsel bleiben alte Ziele geschlossen.'}]},
   {id:'0.99.928',v:'0.99.928',datum:'2026-12-29',titel:'Orga',kurz:'Neuigkeiten im Blick',punkte:[{t:'Gelesene Neuigkeiten bleiben auch bei verzögerten Antworten aus der Orga-Vorschau und ihrem Zähler verschwunden.'}]},
@@ -75447,7 +75448,7 @@ function fwVerlaufEinrichten(h,d,current){
    if(error||!Array.isArray(data)||!data.every((day,i)=>
     /^\d{4}-\d{2}-\d{2}$/.test(day?.tag)&&new Date(day.tag).toISOString().slice(0,10)===day.tag&&
     (!i||day.tag<data[i-1].tag)&&Array.isArray(day.saetze)&&day.saetze.length&&
-    day.saetze.every(s=>
+    new Set(day.saetze.map(s=>s?.nr)).size===day.saetze.length&&day.saetze.every(s=>
      Number.isInteger(s.nr)&&s.nr>0&&s.nr<=60&&Number.isInteger(s.wdh)&&s.wdh>0&&s.wdh<=200&&
      (!u.kg||s.kg==null||(Number.isFinite(s.kg)&&s.kg>=0&&s.kg<=400)))))throw Error();
    status.textContent=data.length?'Bis zu acht abgeschlossene Trainingstage, neueste zuerst.':'Noch keine abgeschlossene Einheit mit dieser Übung.';
@@ -75464,7 +75465,7 @@ function fwVerlaufEinrichten(h,d,current){
     if(weighted&&gain.startsWith('+')){
      add('b','↗ '+gain.split(' · ')[0]);comparison.textContent=gain.split(' · ')[1];
     }
-    const curve=fwLastkurve(data,u.kg);
+    const curve=(u.kg&&fwLastkurve(data,true))||fwLastkurve(data,false);
     if(curve)comparison.after(curve);
     add('time',data[0].tag.split('-').reverse().join('.'));
    }
