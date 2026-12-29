@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.980',v:'0.99.980',datum:'2026-12-30',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Free Run und Laufchallenge speichern nachgelieferte GPS-Punkte gebündelt. Das entlastet dein Handy beim Entsperren.'}]},
   {id:'0.99.979',v:'0.99.979',datum:'2026-12-29',titel:'Start und Training',kurz:'Schneller zur richtigen Ansicht',punkte:[{t:'Die App prüft Updates beim Start. Spätere Updates unterbrechen das offene Menü nicht.'},{t:'Bei einer Trainingsanfrage siehst du Termin und Antwortmöglichkeiten direkt.'},{t:'Als Erwachsener kannst du deine letzten 100 freien Läufe privat im Konto sichern. Du entscheidest, ob du das möchtest.'}]},
   {id:'0.99.978',v:'0.99.978',datum:'2026-12-29',titel:'Helfersuche',kurz:'Lädt schneller',punkte:[{t:'Die Helfersuche öffnet jetzt auch für Trainer und Planer sofort.'}]},
   {id:'0.99.977',v:'0.99.977',datum:'2026-12-29',titel:'Kalender',kurz:'Lädt schneller',punkte:[{t:'Kalender, Helfersuche und Mannschaftsseite öffnen deutlich schneller.'},{t:'Hast du für deine Tagesübersicht eine eigene Uhrzeit gewählt, gilt sie jetzt wieder.'}]},

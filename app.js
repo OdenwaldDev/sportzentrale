@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.979', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.980', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20670,6 +20670,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.980',v:'0.99.980',datum:'2026-12-30',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Free Run und Laufchallenge speichern nachgelieferte GPS-Punkte gebündelt. Das entlastet dein Handy beim Entsperren.'}]},
   {id:'0.99.979',v:'0.99.979',datum:'2026-12-29',titel:'Start und Training',kurz:'Schneller zur richtigen Ansicht',punkte:[{t:'Die App prüft Updates beim Start. Spätere Updates unterbrechen das offene Menü nicht.'},{t:'Bei einer Trainingsanfrage siehst du Termin und Antwortmöglichkeiten direkt.'},{t:'Als Erwachsener kannst du deine letzten 100 freien Läufe privat im Konto sichern. Du entscheidest, ob du das möchtest.'}]},
   {id:'0.99.978',v:'0.99.978',datum:'2026-12-29',titel:'Helfersuche',kurz:'Lädt schneller',punkte:[{t:'Die Helfersuche öffnet jetzt auch für Trainer und Planer sofort.'}]},
   {id:'0.99.977',v:'0.99.977',datum:'2026-12-29',titel:'Kalender',kurz:'Lädt schneller',punkte:[{t:'Kalender, Helfersuche und Mannschaftsseite öffnen deutlich schneller.'},{t:'Hast du für deine Tagesübersicht eine eigene Uhrzeit gewählt, gilt sie jetzt wieder.'}]},
@@ -79624,6 +79625,24 @@ const P696Tracker = (() => {
       throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
     return {latitude,longitude,accuracy};
   }
+  // Points are append-only. Capture the prefix and metadata now, copy the track
+  // once when the queued write starts. Explicit saves always form a barrier.
+  let pendingFix;
+  function saveFix(){
+    const {punkte,...meta}=run.data;
+    const copy=structuredClone({...run,data:meta});
+    let batch=pendingFix;
+    if(!batch||batch.promise!==writing||batch.row!==run||batch.gen!==generation){
+      batch=pendingFix={row:run,gen:generation};
+      batch.promise=writing=writing.catch(()=>{}).then(()=>{
+        if(pendingFix===batch)pendingFix=null;
+        batch.copy.data.punkte=structuredClone(batch.points.slice(0,batch.count));
+        return E.put(batch.copy);
+      });
+    }
+    batch.copy=copy;batch.points=punkte;batch.count=punkte.length;
+    return batch.promise;
+  }
   function save(phase) {
     if(!run)return Promise.resolve();
     // IDB snapshots are serialized. A pause or stop cannot be overwritten by an older point.
@@ -79839,7 +79858,7 @@ const P696Tracker = (() => {
     // pause() saves the drained native buffer in one snapshot, including the phase.
     if(closing)return;
     const captured=run,epoch=generation;
-    const persisted=save();
+    const persisted=saveFix();
     persisted.catch(async()=>{
       if(run!==captured||generation!==epoch||!active||captured.owner!==owner())return;
       try{
@@ -79960,7 +79979,7 @@ const P696Tracker = (() => {
           since:watchStarted,until:run.until,start:run.data.punkte.length?Date.parse(run.data.beginn):0,
           meters:run.preview||0,challenge:spielt(run),limit:grenze(run)
         };
-        let revision=0;
+        let revision=0,ackBatch;
         const listener=rev=>(loc,err)=>{
            if(rev!==revision)return;
            if(gen!==generation)return;
@@ -79972,10 +79991,13 @@ const P696Tracker = (() => {
              const persisted=receive(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
              // Android removes every buffered fix through this timestamp. Only confirm a committed snapshot.
              // Der erste Fix kann vor der Kennung eintreffen. Erst nach beidem bestätigen.
-             if(useSystemGps&&persisted)void persisted.then(async()=>{
+             if(!useSystemGps||!persisted)return;
+             if(ackBatch?.promise===persisted){ackBatch.time=loc.time;return;}
+             const batch=ackBatch={promise:persisted,time:loc.time};
+             void persisted.then(async()=>{
                if(gen!==generation||!allowed())return;
                const watchId=id??await registration;
-               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:loc.time});
+               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:batch.time});
              }).catch(()=>{});
            }
          };

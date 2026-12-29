@@ -358,6 +358,24 @@ const P696Tracker = (() => {
       throw new Error('Noch kein aktueller, genauer Standort. Versuche es draußen erneut.');
     return {latitude,longitude,accuracy};
   }
+  // Points are append-only. Capture the prefix and metadata now, copy the track
+  // once when the queued write starts. Explicit saves always form a barrier.
+  let pendingFix;
+  function saveFix(){
+    const {punkte,...meta}=run.data;
+    const copy=structuredClone({...run,data:meta});
+    let batch=pendingFix;
+    if(!batch||batch.promise!==writing||batch.row!==run||batch.gen!==generation){
+      batch=pendingFix={row:run,gen:generation};
+      batch.promise=writing=writing.catch(()=>{}).then(()=>{
+        if(pendingFix===batch)pendingFix=null;
+        batch.copy.data.punkte=structuredClone(batch.points.slice(0,batch.count));
+        return E.put(batch.copy);
+      });
+    }
+    batch.copy=copy;batch.points=punkte;batch.count=punkte.length;
+    return batch.promise;
+  }
   function save(phase) {
     if(!run)return Promise.resolve();
     // IDB snapshots are serialized. A pause or stop cannot be overwritten by an older point.
@@ -573,7 +591,7 @@ const P696Tracker = (() => {
     // pause() saves the drained native buffer in one snapshot, including the phase.
     if(closing)return;
     const captured=run,epoch=generation;
-    const persisted=save();
+    const persisted=saveFix();
     persisted.catch(async()=>{
       if(run!==captured||generation!==epoch||!active||captured.owner!==owner())return;
       try{
@@ -694,7 +712,7 @@ const P696Tracker = (() => {
           since:watchStarted,until:run.until,start:run.data.punkte.length?Date.parse(run.data.beginn):0,
           meters:run.preview||0,challenge:spielt(run),limit:grenze(run)
         };
-        let revision=0;
+        let revision=0,ackBatch;
         const listener=rev=>(loc,err)=>{
            if(rev!==revision)return;
            if(gen!==generation)return;
@@ -706,10 +724,13 @@ const P696Tracker = (() => {
              const persisted=receive(E.point(loc.latitude,loc.longitude,loc.accuracy,loc.time,run.part));
              // Android removes every buffered fix through this timestamp. Only confirm a committed snapshot.
              // Der erste Fix kann vor der Kennung eintreffen. Erst nach beidem bestätigen.
-             if(useSystemGps&&persisted)void persisted.then(async()=>{
+             if(!useSystemGps||!persisted)return;
+             if(ackBatch?.promise===persisted){ackBatch.time=loc.time;return;}
+             const batch=ackBatch={promise:persisted,time:loc.time};
+             void persisted.then(async()=>{
                if(gen!==generation||!allowed())return;
                const watchId=id??await registration;
-               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:loc.time});
+               if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:batch.time});
              }).catch(()=>{});
            }
          };
