@@ -702,6 +702,7 @@
       if(!done){
         const gps=area.querySelector('[data-gps]');
         const status=gps.querySelector('p'),info=junior?'Stoppuhr läuft':gpsHinweis(r,active,signal);
+        if(!junior)status.dataset.empfang=gpsWarnung(r,active);
         if(status.textContent!==info)status.textContent=info;
         const screen=area.querySelector('[data-screen]');
         if(screen&&screen.dataset.wake!==String(T.state().wach)){

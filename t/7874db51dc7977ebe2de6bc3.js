@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.966',v:'0.99.966',datum:'2026-12-29',titel:'696 Run Club',kurz:'GPS-Empfang',punkte:[{t:'Bei GPS-Lücken zeigt dir die Laufkarte den letzten Empfang. Eine Lücke allein beendet deinen Lauf nicht mehr.'}]},
   {id:'0.99.965',v:'0.99.965',datum:'2026-12-29',titel:'Direkt zur Anfrage',kurz:'Mitteilungen',punkte:[{t:'Mitteilungen öffnen die Trainingsfrage, die Spielerfreigabe oder die Laufprüfung direkt. Während du entscheidest, wartet das Update.'}]},
   {id:'0.99.964',v:'0.99.964',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufaufzeichnung',punkte:[{t:'Mit der neuen iPhone-Version sichert der Run Club Messpunkte direkt auf dem Gerät, bis dein Lauf sie übernommen hat.'}]},
   {id:'0.99.963',v:'0.99.963',datum:'2026-12-29',titel:'696 Run Club',kurz:'GPS beim Laufen',punkte:[{t:'Nach dem Entsperren prüft der Run Club auf dem iPhone den GPS-Empfang und sucht bei Ausfällen erneut nach deinem Standort.'}]},

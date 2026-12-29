@@ -236,10 +236,14 @@ const P696Tracker = (() => {
     return Math.max(0,Math.floor(Math.min(ende,(r.until||Infinity)/1000)-beginnS(r)));
   }
   const bilanz=r=>E.strecke(r.data.punkte,{beginn:beginnS(r),ende:Date.parse(r.data.ende)/1000,grenze:grenze(r),free:r.c==='free-run'});
-  // Nach einer Lücke erst wieder messen: Wer weiterläuft, kommt in drei Minuten über 35 m. Ohne neue Messung gelten 15 Minuten ab der Rückkehr.
+  // Nur aktuelle, hinreichend genaue Messungen belegen Stillstand.
+  // Eine lange Empfangslücke braucht nach der Rückkehr eine neue Beobachtungszeit.
   function standZuLang(t=Date.now()/1000){
     if(stillSeit(t)<STILL_S)return false;
-    if(!spielt(run)||!zurueckAm)return true;
+    if(!spielt(run))return true;
+    const fix=run.data.punkte.at(-1);
+    if(!fix||!E.genau(fix)||t-fix[0]>45||fix[0]>t)return false;
+    if(!zurueckAm)return true;
     return t-zurueckAm>=((run.data.punkte.at(-1)?.[0]||0)>=zurueckAm?180:STILL_S);
   }
   // Fast leer (Lukas, 24.12.2026): Das iPhone war gesperrt und hat nicht gemessen. blind = Sekunden im Hintergrund ohne Messung, gesamt = Sekunden bis zum Ende
@@ -551,7 +555,9 @@ const P696Tracker = (() => {
       if(!run.free)void rpc('p696_starten',{c:run.c,schluessel:run.id},run.owner).catch(()=>{});
     }
     if(spielt(run)){
-      const s=E.genau(p)?E.schritt(points.findLast(E.genau),p,grenze(run)):null;
+      const prior=E.genau(p)?points.findLast(E.genau):null;
+      if(prior&&p[0]-prior[0]>90)zurueckAm=p[0];
+      const s=E.genau(p)?E.schritt(prior,p,grenze(run)):null;
       points.push(p);if(E.genau(p))moved(p);
       if(!closing&&standZuLang(p[0])){void autoStop();return;}
       if(s?.zaehlt)run.preview=(run.preview||0)+s.m;

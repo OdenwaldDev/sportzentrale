@@ -1498,9 +1498,17 @@ const P696 = (() => {
       if(!dlg.querySelector('.p696-sheet[open]')&&++n<12)setTimeout(auf,150);
     };auf();
   }
+  function gpsWarnung(run,active){
+    const fix=run?.data?.punkte?.at(-1);
+    if(!active)return 'pause';
+    if(!fix)return 'suche';
+    return Date.now()/1000-fix[0]>=20||fix[3]>45?'schwach':'ok';
+  }
   function gpsHinweis(run,active,signal){
     const fix=run?.data?.punkte?.at(-1);
     if(!active)return signal||'GPS pausiert';
+    if(fix&&Date.now()/1000-fix[0]>=30&&(!signal||/^(GPS |Noch kein aktuelles GPS)/.test(signal)))
+      return 'GPS-Lücke · Letzter Punkt vor '+clock(Math.floor(Date.now()/1000-fix[0]));
     if(signal&&!/^GPS (?:ungenau · )?± [0-9]+ m$/.test(signal))return signal;
     if(!fix)return 'GPS wird gesucht …';
     const age=Date.now()/1000-fix[0];
@@ -1541,7 +1549,10 @@ const P696 = (() => {
       const gps=dlg.querySelector('#p696gps');
       const hint=gpsHinweis(run,active,signal);
       const visible=gut&&genau>0&&genau<=45&&hint==='GPS ± '+Math.round(genau)+' m'?'':hint;
-      if(gps&&gps.textContent!==visible)gps.textContent=visible;
+      if(gps){
+        gps.dataset.empfang=gpsWarnung(run,active);
+        if(gps.textContent!==visible)gps.textContent=visible;
+      }
     }
     const pz=dlg.querySelector('#p696pack'),neu=packZeile(m,s);if(pz&&pz.dataset.stand!==neu){pz.dataset.stand=neu;pz.innerHTML=neu;}
   }
