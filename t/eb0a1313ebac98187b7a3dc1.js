@@ -1315,7 +1315,7 @@ const P696Club = (() => {
         const result=await api(d,btn.dataset.club,p);
         if(btn.dataset.club==='teambericht'){
           const csv=['Datum;Läufe;Meter;Sekunden',...result.map(row=>[row.datum,Number(row.laeufe),Number(row.meter),Number(row.sekunden)].join(';'))].join('\r\n');
-          const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));a.download='project-696-team.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+          const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));a.download='696-run-club-team.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
           btn.disabled=false;msg('Tagesstatistik heruntergeladen.');return;
         }
         await refreshView(d.id);msg(btn.dataset.club==='vereinsinfo'?'Nachricht für '+Number(result.anzahl)+' Empfänger gespeichert.':'Gespeichert.');
