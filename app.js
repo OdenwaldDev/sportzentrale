@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.950', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.951', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20597,6 +20597,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.951',v:'0.99.951',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Nach einem Kontowechsel lassen sich alte Squad-Karten nicht mehr für das neue Profil einsetzen.'}]},
   {id:'0.99.950',v:'0.99.950',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Beim Spielerwechsel wartet die Karte auf die Bestätigung. Bei Verbindungsfehlern kannst du es erneut versuchen.'}]},
   {id:'0.99.949',v:'0.99.949',datum:'2026-12-29',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Bei Abmeldung oder Kontowechsel in einem anderen Browserfenster schließt sich die bisherige Health-Ansicht. Auch verspätete Messungen bleiben ausgeblendet.'}]},
   {id:'0.99.948',v:'0.99.948',datum:'2026-12-29',titel:'Fit-Inn',kurz:'Kalender',punkte:[{t:'Bestätigte Athletikkurse enthalten beim Kalenderexport die vollständige Adresse. Mit der neuen iPhone-Version ab iOS 17 kannst du den Termin direkt im Apple-Kalender prüfen und speichern.'}]},
@@ -82878,9 +82879,23 @@ const P696Spiel = (() => {
   // Aufstellen, Wechseln und Bank liefern das neue Squad gleich mit: übernehmen und zeichnen, ohne die ganze Runde zu laden (R1, Punkt 7)
   function squadNeu(d,q){const s=states.get(d);if(s&&Array.isArray(q?.squad)){s.squad=q;return true;}return false;}
   const wechselRegel=n=>'<p class="p696sp-wechselregel">Du kannst einmal am Tag wechseln.<span>'+(n>0?'Heute ist noch '+(n===1?'1 Wechsel':esc(n)+' Wechsel')+' frei.':'Heute ist kein Wechsel mehr frei. Morgen wieder.')+'</span></p>';
+  function squadKonto(dlg,uid){
+    if(uid&&uid===P696Tracker.owner())return true;
+    dlg.querySelectorAll('dialog[open]').forEach(sub=>{sub.ohneNeuladen=true;sub.danach=null;sub.close();});
+    if(dlg.open)dlg.close();
+    return false;
+  }
+  async function squadSpeichern(dlg,uid,sub,d,p){
+    if(!squadKonto(dlg,uid))return null;
+    const auswahl=sub.querySelectorAll('input[name=wahl]');
+    auswahl.forEach(i=>i.disabled=true);
+    try{return await api2(d,'aufstellen',p);}
+    finally{auswahl.forEach(i=>i.disabled=false);}
+  }
   // 14 Spielerkarte
   async function karteBlatt(dlg,d,id,refresh,msg,zeichnen){
-    const k=await api2(d,'karte',{spieler:id});
+    const uid=P696Tracker.owner(),k=await api2(d,'karte',{spieler:id});
+    if(!dlg.open||!squadKonto(dlg,uid))return;
     const q=states.get(d)?.squad||{},voll=(q.squad||[]).length>=(q.plaetze||4),offen=q.offen!==false;
     const liste=(k.einheiten_7||[]).map(e=>'<li><span>'+esc(tagTxt(e.tag))+' · '+(e.art==='sport'?esc(SPORT[e.sport]||e.sport)+' '+esc(e.minuten)+' Min.':'Lauf '+km(e.meter)+' km')+' · '+esc(STUFE[e.stufe]||'')+'-Pack</span><b>+'+goldTxt(e.bekommen??e.gold)+'</b></li>').join('');
     let unten;
@@ -82897,20 +82912,21 @@ const P696Spiel = (() => {
     const fertig=(q,text)=>{const da=squadNeu(d,q);msg(text);sub.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};sub.close();};
     const aktionen=sub.querySelectorAll('[data-k]');
     aktionen.forEach(b=>b.onclick=async()=>{
-      if(b.disabled)return;
+      if(b.disabled||!squadKonto(dlg,uid))return;
       aktionen.forEach(btn=>btn.disabled=true);
       b.setAttribute('aria-busy','true');
       const a=b.dataset.k,st=sub.querySelector('.p696sp-status');st.textContent='';
       try{
         if(a==='bank')fertig(await api2(d,'bank',{spieler:k.id}),k.name+' sitzt auf der Bank.');
         else if(a==='auf')fertig(await api2(d,'aufstellen',{spieler:k.id}),k.name+' steht in deinem Squad.');
-        else if(a==='wechseln'){sub.danach=()=>wechseln(dlg,d,{raus:k},refresh,msg,zeichnen);sub.close();}
-        else if(a==='ein'){sub.danach=()=>wechseln(dlg,d,{rein:k},refresh,msg,zeichnen);sub.close();}
+        else if(a==='wechseln'){sub.danach=()=>dlg.open&&squadKonto(dlg,uid)&&wechseln(dlg,d,{raus:k},refresh,msg,zeichnen);sub.close();}
+        else if(a==='ein'){sub.danach=()=>dlg.open&&squadKonto(dlg,uid)&&wechseln(dlg,d,{rein:k},refresh,msg,zeichnen);sub.close();}
       }catch(err){aktionen.forEach(btn=>btn.disabled=false);b.removeAttribute('aria-busy');st.textContent=err.message;}
     });
   }
   // 26 Karte wechseln: eine Seite steht fest, die andere wählt man aus der Liste
   function wechseln(dlg,d,fest,refresh,msg,zeichnen){
+    const uid=P696Tracker.owner();
     const q=states.get(d)?.squad||{},auswahl=fest.raus?(q.bank||[]):(q.squad||[]);
     if(!auswahl.length){msg(fest.raus?'Deine Bank ist leer. Neue Spielerkarten ziehst du aus Gold- und Legenden-Packs.':'Dein Squad ist leer.');return;}
     let wahl=auswahl[0];
@@ -82923,7 +82939,9 @@ const P696Spiel = (() => {
       '<p class="p696sp-hinweis p696sp-mitte">Die neue Karte zahlt ab dem Aufstellen.</p>',
       async(fd,sub2)=>{
         const raus=fest.raus||wahl,rein=fest.rein||wahl;
-        const da=squadNeu(d,await api2(d,'aufstellen',{spieler:rein.id,raus:raus.id}));
+        const result=await squadSpeichern(dlg,uid,sub2,d,{spieler:rein.id,raus:raus.id});
+        if(!squadKonto(dlg,uid))return false;
+        const da=squadNeu(d,result);
         // Das Squad dahinter ist schon neu, „Zum Squad“ schließt nur noch
         sub2.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};
         sub2.querySelector('form').innerHTML='<div class="p696sp-kopf"><h3>Karte wechseln</h3></div><p class="p696sp-klein p696sp-mitte">EINGEWECHSELT</p><div class="p696sp-mitte">'+karteHtml(rein,{nurAnsicht:true,ohneStatus:true})+'</div>'+
@@ -82939,12 +82957,16 @@ const P696Spiel = (() => {
   }
   // Freien Platz füllen: Karte von der Bank wählen
   function aufstellenFrei(dlg,d,refresh,msg,zeichnen){
+    const uid=P696Tracker.owner();
     const bank=states.get(d)?.squad?.bank||[];if(!bank.length)return;
     let wahl=bank[0];
     const sub=blatt(dlg,'Karte aufstellen','<p>Ein freier Platz kostet keinen Wechsel. Die Karte zahlt ab dem Aufstellen.</p><div class="p696sp-wahl" role="radiogroup">'+
       bank.map((k,i)=>'<label><input type="radio" name="wahl" value="'+esc(k.id)+'"'+(i?'':' checked')+'><span>'+portrait(k,STUFE[k.farbe]?k.farbe:'bronze')+''+
         '<i class="p696sp-wahltext"><b>'+esc(k.name)+'</b><br><small>'+esc(STUFE[k.farbe]||'Bronze')+(k.stufe>1?' · Stufe '+esc(k.stufe):'')+'</small></i><b>'+goldTxt(k.kartenwert)+'</b></span></label>').join('')+'</div>',
-      async()=>{const da=squadNeu(d,await api2(d,'aufstellen',{spieler:wahl.id}));msg(wahl.name+' steht in deinem Squad.');sub.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};},wahl.name+' aufstellen',null);
+      async()=>{
+        const karte=wahl,result=await squadSpeichern(dlg,uid,sub,d,{spieler:karte.id});
+        if(!squadKonto(dlg,uid))return false;
+        const da=squadNeu(d,result);msg(karte.name+' steht in deinem Squad.');sub.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};},wahl.name+' aufstellen',null);
     sub.ohneNeuladen=true;
     const knopf=sub.querySelector('.p696sp-haupt');
     sub.querySelectorAll('input[name=wahl]').forEach(i=>i.onchange=()=>{wahl=bank.find(k=>k.id===i.value)||wahl;knopf.textContent=wahl.name+' aufstellen';});
@@ -84233,6 +84255,7 @@ const P696Spiel = (() => {
     const finde=id=>[...(s.spielverlauf?.eintraege||[]).filter(x=>x.typ==='einheit').map(x=>({...x,id:x.einheit})),...(s.verlauf?.eintraege||[]),...(s.leitung?.pruefen||[]),...(s.meine||[])].find(e=>e.id===id);
     const bindSpiel=b=>b.onclick=async()=>{
       const art=b.dataset.spiel,e=finde(b.dataset.id);
+      if((art==='karte'||art==='aufstellen-frei')&&!squadKonto(dlg,introOwner))return;
       if(s.vorschau&&art==='oeffnen'&&!b.closest('[data-spiel-leitung]')){
         const pk=s.spiel.packs_offen.find(x=>x.id===b.dataset.pack);
         if(pk&&!dlg.querySelector('.p696sp-packblatt[open]'))ghostOeffnen(dlg,d,s,pk,refresh,msg,zeichnen);
