@@ -328,8 +328,8 @@ function rsHtml(D){
       <div class="rs-z"><b>${rsE(rsEur(n.summe))}</b><span>noch offen</span></div>
     </div>
     ${L.length ? '<input type="search" data-belegsuche aria-label="Firma oder Rechnungsnummer" placeholder="Firma oder Nummer">' : ''}
-    <div class="rs-filter" role="tablist">${[['offen', `Offen (${offen.length})`], ['fehler', `Angehalten (${n.fehler})`], ['alle', `Alle (${L.length})`]].map(([k, t]) =>
-      `<button type="button" role="tab" aria-selected="${RS.filter === k}" class="chip${RS.filter === k ? ' on' : ''}" data-rsf="${k}">${rsE(t)}</button>`).join('')}</div>
+    <div class="rs-filter" role="group" aria-label="Rechnungsstatus">${[['offen', `Offen (${offen.length})`], ['fehler', `Angehalten (${n.fehler})`], ['alle', `Alle (${L.length})`]].filter(([k]) => k !== 'fehler' || n.fehler || RS.filter === k).map(([k, t]) =>
+      `<button type="button" aria-pressed="${RS.filter === k}" class="chip${RS.filter === k ? ' on' : ''}" data-rsf="${k}">${rsE(t)}</button>`).join('')}</div>
     <div data-treffer role="status"></div>
     <div class="rs-liste">${liste.length ? liste.map(rsKarte).join('') : `<p class="empty">${RS.filter === 'fehler' ? 'Nichts angehalten. Alles in Ordnung.' : 'Keine offenen Rechnungen.'}</p>`}</div>
     <details class="rs-wie"><summary>So arbeitet die Straße</summary><ol>

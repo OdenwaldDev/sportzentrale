@@ -209,9 +209,10 @@ async function spoSeitenLaden(sb,uid,tabelle){
 function spoKonto(){
   const uid=window.__svbcOut?null:SVU?.id||null;
   const voll=!!uid&&spoDarf('sponsoring');
-  if(SPO.konto?.uid!==uid||SPO.konto.voll!==voll){
+  const rechte=uid?['finanzen','sponsoring:vertrag','sponsoring:trikots'].map(k=>Number(spoDarf(k))).join(''):'';
+  if(SPO.konto?.uid!==uid||SPO.konto.voll!==voll||SPO.konto.rechte!==rechte){
     if(SPO.konto||!uid)Object.assign(SPO,{loaded:false,busy:false,S:[],K:[],L:[],A:[],V:[],D:[],verein:{},err:null,t:0,flt:'offen',q:'',ausNur:false});
-    SPO.konto={uid,voll};
+    SPO.konto={uid,voll,rechte};
   }
   return SPO.konto;
 }
@@ -265,6 +266,7 @@ function spoEinzelZeigen(P){
   const a=spoEinzelansichten();
   if(!a.length){P.innerHTML='<div class="card"><div class="empty">Für diesen Bereich fehlt die Freigabe.</div></div>';return;}
   if(!a.some(([k])=>k===SPO.view))SPO.view=a[0][0];
+  if(a.length===1){P.innerHTML='<div id="spoB"></div>';spoBody();return;}
   P.innerHTML='<div class="card spo-einzel"><h2>Meine Aufgaben</h2><div class="btnrow" role="group" aria-label="Freigeschaltete Aufgaben">'+a.map(([k,t])=>'<button type="button" class="btn ghost" data-einzelansicht="'+k+'" aria-pressed="'+(SPO.view===k)+'">'+t+'</button>').join('')+'</div></div><div id="spoB"></div>';
   P.querySelectorAll('[data-einzelansicht]').forEach(b=>b.onclick=()=>{spoWechsel(b.dataset.einzelansicht);P.querySelector('[data-einzelansicht="'+SPO.view+'"]')?.focus();});
   spoBody();

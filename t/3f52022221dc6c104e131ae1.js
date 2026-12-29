@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.955',v:'0.99.955',datum:'2026-12-29',titel:'Verwaltung',kurz:'Partner und Hinweise',punkte:[{t:'Die Partnerverwaltung zeigt nur verfügbare Aufgaben und relevante Filter. Die Leitung sieht beim Nachladen die aktuelle Anzahl der Hinweise.'}]},
   {id:'0.99.954',v:'0.99.954',datum:'2026-12-29',titel:'Spielerfreigaben',kurz:'Anfragen',punkte:[{t:'Bei Jugendanfragen bleibt deine Auswahl bis zur Entscheidung erhalten. Nach einem Kontowechsel verwirft die Kaderverwaltung verspätete Namensantworten.'}]},
   {id:'0.99.953',v:'0.99.953',datum:'2026-12-29',titel:'Run Club',kurz:'Uhrenimport',punkte:[{t:'Beim Uhrenimport siehst du vorab, welche Aufnahmen sich überschneiden. Direkt aufeinanderfolgende Läufe kannst du gemeinsam auswählen.'}]},
   {id:'0.99.952',v:'0.99.952',datum:'2026-12-29',titel:'Health und Fit-Inn',kurz:'Pulssensor und Schlaf',punkte:[{t:'Im Training siehst du, ob dein Sensor noch koppelt oder schon verbunden ist. Die Schlafphasen stehen übersichtlich nebeneinander.'}]},

@@ -448,6 +448,9 @@ function hzNeuigkeiten(home,hello){
     anzeigenAnzahl(Math.max(0,(count??data.length)-data.length+offen.length));
    }
    if(!unchanged)for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
+   // Am Listenende sind auch inzwischen abgelaufene oder extern gelesene
+   // Einträge der Folgeseite bekannt. Kein zusätzlicher Zählabruf nötig.
+   if(cursor&&offen.length<=size&&data.length<1000)anzeigenAnzahl(rows.length);
    if(!abgelaufen())planeAblauf();
    const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
    leer(!rows.length&&badge.hidden,fokusEntfernt);
