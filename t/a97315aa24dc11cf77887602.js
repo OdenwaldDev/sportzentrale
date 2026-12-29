@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.973',v:'0.99.973',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufprofile',punkte:[{t:'Tippe auf ein Bild im Podest oder in der Tabelle, um Kilometer, Platz und Gold zu sehen. Das geht auch bei freiwillig sichtbaren Läufern im Mannschaftsziel.'}]},
   {id:'0.99.972',v:'0.99.972',datum:'2026-12-29',titel:'696 Run Club · Alles in einem Feed',kurz:'Der Feed zeigt jetzt alles zusammen, das Neueste zuerst.',punkte:[{r:'team',t:'„Alle“ zeigt Läufe, anderen Sport, Fotos, Beiträge, Schätze, Duelle und Karten in einer Liste.'},{r:'team',t:'Nur Bilder und geteilte Beiträge findest du unter „Fotos“.'}]},
   {id:'0.99.971',v:'0.99.971',datum:'2026-12-29',titel:'696 Run Club',kurz:'Euer Mannschaftsziel',punkte:[{t:'Eure gemeinsamen Kilometer und die Reststrecke stehen direkt über dem Podest. Die Spielleitung kann im Challenge-Feed mit Emojis anfeuern, ohne selbst mitzuspielen.'}]},
   {id:'0.99.970',v:'0.99.970',datum:'2026-12-29',titel:'696 Run Club',kurz:'Sonderkarten',punkte:[{t:'Sonderkarten von vor dem Start gelten jetzt bis Sonntag, 3. Januar, 23:59 Uhr. Karten aus der Runde behalten fünf Tage.'},{t:'Beim Aktivieren und beim Eintragen per Screenshot steht jetzt, für welchen Lauf deine Karte gilt.'}]},

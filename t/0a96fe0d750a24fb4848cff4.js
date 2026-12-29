@@ -259,6 +259,11 @@
       if(e.target.closest('button,a,input,label,dialog.p696-sheet,dialog.p696sp-packblatt'))return;
       const el=e.target.closest('[data-fotoauf]')||e.target.closest('.p696sp-liste2 li,.p696sp-dabei li,.p696sp-stufe')?.querySelector('[data-fotoauf]'),{d,msg}=dlg.__fotoOrt,f=el&&spielerFoto(d,el.dataset.fotoauf);
       if(!f)return;e.preventDefault();const sub=fotoGross(dlg,d,f);
+      const state=states.get(d);
+      const row=state?.tabelle?.zeilen?.find(x=>String(x.spieler)===el.dataset.fotoauf);
+      if(!state?.spiel?.vor_start&&row&&Number.isFinite(row.meter)&&row.meter>=0){
+        sub.querySelector('.p696sp-kopf').insertAdjacentHTML('afterend',laufprofil(state,row,el.dataset.fotoauf,false));
+      }
       sub.dataset.portraitId=el.dataset.fotoauf;sub.dataset.portraitVersion=String(f.v);
       meldenAnbieten(sub,dlg,d,f,msg);
     };

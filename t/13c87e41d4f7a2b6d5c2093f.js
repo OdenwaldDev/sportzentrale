@@ -450,7 +450,7 @@ async function svSpZugang(u,b){
 
 
 // Freiwillige Sichtbarkeit für den aktuellen Besuch, kein Trainingsnachweis.
-window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
+window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null,profil=null){
  if(!host||!uid||uid!==SVU?.id||SVU.jugend_spieler||window.__svbcOut||!globalThis.crypto?.randomUUID||typeof SVB==='undefined'||!SVB?.sb?.rpc)return;
  host.querySelector(':scope > .sv-hier')?.stopHier?.();
  const box=document.createElement('div'),id=crypto.randomUUID();
@@ -494,6 +494,15 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
    if(/^data:image\/(jpeg|png|webp);base64,/.test(person.foto||'')){
     const img=document.createElement('img');img.src=person.foto;img.alt=el.title;el.append(img);
    }else el.textContent=String(person.kuerzel||'').slice(0,2);
+   if(viewer&&typeof profil==='function'&&person.spieler){
+    const show=profil(person.spieler);
+    if(typeof show==='function'){
+     el.setAttribute('role','button');el.tabIndex=0;
+     el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-label','Laufprofil · '+el.title);
+     el.onclick=e=>{e.preventDefault();e.stopPropagation();if(valid()&&el.isConnected)show(el);};
+     el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)el.click();}};
+    }
+   }
    people.append(el);
   }
   const label=document.createElement('small');label.textContent=running?(viewer?data.anzahl+' unterwegs':'Mein Lauf'):data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
