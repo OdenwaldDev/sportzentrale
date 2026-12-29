@@ -1327,11 +1327,11 @@ function zkSpHtml(K){
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
   return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
-async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
+async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswahlOffen=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
   const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   // Gemeinsames Zeitfenster nur für Lesezugriffe. Entscheidungen nie automatisch wiederholen.
   const bis=Date.now()+15000;
   let gemeldet=false;
@@ -1339,7 +1339,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     let timer,hinweis;
     try{
       if(!gemeldet)hinweis=setTimeout(()=>{
-        if(aktuell()){gemeldet=true;kToast('Anfrage wird geladen …');}
+        if(aktuell()&&auswahlOffen()){gemeldet=true;kToast('Anfrage wird geladen …');}
       },800);
       return await Promise.race([abruf,new Promise((_,reject)=>{
         timer=setTimeout(()=>reject(Error('Laden dauert zu lange. Bitte öffne die Anfrage erneut.')),Math.max(0,bis-Date.now()));
@@ -1348,7 +1348,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   }
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
   catch(e){if(aktuell())zgFehler(id,e);return;}
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
   // Alte Push-Links dürfen die Jugendfreigabe nicht als Gast öffnen.
@@ -1368,7 +1368,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
-  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
+  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
   const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
   const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
@@ -1400,7 +1400,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     return eigeneTeams.map(id=>katalog.find(b=>b.key==='team:'+id)?.titel||id).join(', ');
   };
   const zuordnungFehlt=()=>!K.frei&&eff()==='spieler'&&!ausgewaehlt();
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const M = svModal(`<div class="zk" id="zk"${K.frei?'':' data-antrag="'+svEsc(id)+'"'}>
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>

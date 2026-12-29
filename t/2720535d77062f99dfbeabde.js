@@ -1537,7 +1537,7 @@ async function svzInhalt(m){ const d=m.data||{};
   else if(m.art==='admin'&&svTabAllowed('admin')){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
-async function svMeldungZeigen(ids,auftrag={}){
+async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
@@ -1556,7 +1556,7 @@ async function svMeldungZeigen(ids,auftrag={}){
     const {data,error}=await Promise.race([controller&&query.abortSignal?query.abortSignal(controller.signal):query,timeout]);
     if(!error)M=data||[];
   }catch{}finally{if(limit!=null)clearTimeout(limit)}
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
@@ -1596,20 +1596,20 @@ async function svMeldungZeigen(ids,auftrag={}){
     try{
       await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
     }finally{if(timer!=null)clearTimeout(timer)}
-    if(aktuell()&&ssDarf())ssOeffnen(ziel);
+    if(aktuell()&&auswahlOffen()&&ssDarf())ssOeffnen(ziel);
     return;
   }
   const anfrage=M[0].data?.anfrage;
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())void gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell,auswahlOffen)&&aktuell())void gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     const teamBereit=()=>SVR.loaded&&SVR.konto==='svbc-rechte-'+owner;
     if(!teamBereit())try{await svrLoad(true)}catch{}
-    if(!aktuell())return;
+    if(!aktuell()||!auswahlOffen())return;
     if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
@@ -1638,9 +1638,10 @@ async function svMeldungZeigen(ids,auftrag={}){
     W.querySelectorAll('[data-svz-anfrage]').forEach(b=>b.onclick=async()=>{
       const id=b.closest('[data-svzm]')?.dataset.svzm;
       const row=M.find(m=>String(m.id)===id&&svzAnfrage(m));
-      if(!row||!sameUser()||b.disabled||!W.isConnected)return;
+      const offen=()=>W.isConnected&&(!W.closest||!!W.closest('#overlay.open'));
+      if(!row||!sameUser()||b.disabled||!offen())return;
       b.disabled=true;
-      try{await svMeldungZeigen([row.id]);}
+      try{await svMeldungZeigen([row.id],{},offen);}
       finally{if(W.isConnected)b.disabled=false;}
     });
     W.querySelectorAll('[data-fb-direkt]').forEach(b=>b.onclick=()=>{

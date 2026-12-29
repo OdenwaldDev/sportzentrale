@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.938',v:'0.99.938',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Spielerfreigaben',punkte:[{t:'Wenn du mehrere Anfragen in einer Mitteilung hast, öffnet sich die ausgewählte Anfrage. Schließt du die Übersicht beim Laden, bleibt sie geschlossen.'}]},
   {id:'0.99.937',v:'0.99.937',datum:'2026-12-29',titel:'Pump Club',kurz:'Satzvergleich',punkte:[{t:'Im Pump Club siehst du beim Bearbeiten eines Satzes die letzten passenden Wiederholungen und das Gewicht. Auch nach dem Übernehmen eines Entwurfs bleibt der Vergleich sichtbar.'}]},
   {id:'0.99.936',v:'0.99.936',datum:'2026-12-29',titel:'Health und Partner',kurz:'Messwerte und Rechnungen',punkte:[{t:'Health unterscheidet bei Puls und SpO₂ zwischen fehlenden, abgelaufenen und nicht abrufbaren Messwerten. Bei Rechnungen siehst du den aktuellen Versand- und Zahlungsstatus.'}]},
   {id:'0.99.935',v:'0.99.935',datum:'2026-12-29',titel:'Run Club',kurz:'Rangliste',punkte:[{t:'In der Laufchallenge steht die Rangliste direkt unter dem Laufstart. Wertung und Zeitraum wählst du neben der Überschrift.'}]},

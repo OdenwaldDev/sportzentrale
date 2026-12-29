@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.937', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.938', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14907,7 +14907,7 @@ async function svzInhalt(m){ const d=m.data||{};
   else if(m.art==='admin'&&svTabAllowed('admin')){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
-async function svMeldungZeigen(ids,auftrag={}){
+async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
   const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
   if(!sameUser())return;
@@ -14926,7 +14926,7 @@ async function svMeldungZeigen(ids,auftrag={}){
     const {data,error}=await Promise.race([controller&&query.abortSignal?query.abortSignal(controller.signal):query,timeout]);
     if(!error)M=data||[];
   }catch{}finally{if(limit!=null)clearTimeout(limit)}
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(M)M=M.filter(m=>m.user_id===owner);
   if(M===null){ if(typeof kToast==='function')kToast('Die Nachricht lässt sich gerade nicht laden. Bitte gleich nochmal.'); return; }
   if(!M.length){ if(typeof kToast==='function')kToast('Diese Nachricht gibt es nicht mehr.'); return; }
@@ -14966,20 +14966,20 @@ async function svMeldungZeigen(ids,auftrag={}){
     try{
       await Promise.race([gelesen(),new Promise(resolve=>{timer=setTimeout(resolve,350)})]);
     }finally{if(timer!=null)clearTimeout(timer)}
-    if(aktuell()&&ssDarf())ssOeffnen(ziel);
+    if(aktuell()&&auswahlOffen()&&ssDarf())ssOeffnen(ziel);
     return;
   }
   const anfrage=M[0].data?.anfrage;
   if(M.every(m=>m.data?.typ==='zugang'&&m.data.anfrage===anfrage)){
     if(!canManage()){kToast('Für Zugangsanfragen fehlt die Berechtigung.');return;}
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(anfrage)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
-    if(await zgKorb(anfrage,undefined,false,aktuell)&&aktuell())void gelesen();
+    if(await zgKorb(anfrage,undefined,false,aktuell,auswahlOffen)&&aktuell())void gelesen();
     return;
   }
   if(M.every(m=>m.data?.typ==='jugendfreigabe')){
     const teamBereit=()=>SVR.loaded&&SVR.konto==='svbc-rechte-'+owner;
     if(!teamBereit())try{await svrLoad(true)}catch{}
-    if(!aktuell())return;
+    if(!aktuell()||!auswahlOffen())return;
     if(!teamBereit()){kToast('Teamrechte konnten nicht geladen werden. Bitte erneut tippen.');return;}
     if(!svDarf('team:b')||!svrTeams().some(t=>t.id==='b')){kToast('Für diese Mannschaft fehlt die Freigabe.');return;}
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
@@ -15008,9 +15008,10 @@ async function svMeldungZeigen(ids,auftrag={}){
     W.querySelectorAll('[data-svz-anfrage]').forEach(b=>b.onclick=async()=>{
       const id=b.closest('[data-svzm]')?.dataset.svzm;
       const row=M.find(m=>String(m.id)===id&&svzAnfrage(m));
-      if(!row||!sameUser()||b.disabled||!W.isConnected)return;
+      const offen=()=>W.isConnected&&(!W.closest||!!W.closest('#overlay.open'));
+      if(!row||!sameUser()||b.disabled||!offen())return;
       b.disabled=true;
-      try{await svMeldungZeigen([row.id]);}
+      try{await svMeldungZeigen([row.id],{},offen);}
       finally{if(W.isConnected)b.disabled=false;}
     });
     W.querySelectorAll('[data-fb-direkt]').forEach(b=>b.onclick=()=>{
@@ -20548,6 +20549,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.938',v:'0.99.938',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Spielerfreigaben',punkte:[{t:'Wenn du mehrere Anfragen in einer Mitteilung hast, öffnet sich die ausgewählte Anfrage. Schließt du die Übersicht beim Laden, bleibt sie geschlossen.'}]},
   {id:'0.99.937',v:'0.99.937',datum:'2026-12-29',titel:'Pump Club',kurz:'Satzvergleich',punkte:[{t:'Im Pump Club siehst du beim Bearbeiten eines Satzes die letzten passenden Wiederholungen und das Gewicht. Auch nach dem Übernehmen eines Entwurfs bleibt der Vergleich sichtbar.'}]},
   {id:'0.99.936',v:'0.99.936',datum:'2026-12-29',titel:'Health und Partner',kurz:'Messwerte und Rechnungen',punkte:[{t:'Health unterscheidet bei Puls und SpO₂ zwischen fehlenden, abgelaufenen und nicht abrufbaren Messwerten. Bei Rechnungen siehst du den aktuellen Versand- und Zahlungsstatus.'}]},
   {id:'0.99.935',v:'0.99.935',datum:'2026-12-29',titel:'Run Club',kurz:'Rangliste',punkte:[{t:'In der Laufchallenge steht die Rangliste direkt unter dem Laufstart. Wertung und Zeitraum wählst du neben der Überschrift.'}]},
@@ -38773,11 +38775,11 @@ function zkSpHtml(K){
 function zkSpFehler(e){ const t = String((e && e.message) || e || '');
   return /anderen Konto|schon ein Konto|23505/.test(t) ? 'Spieler (Dieser Spieler hat schon ein Konto)' : /gibt es im eigenen Kader nicht/.test(t) ? 'Spieler (nicht mehr im Kader)' : 'Spieler'; }
 const ZK_ICON = { spieler:'⚽', leitung:'★', stellv:'☆', team:'●', helfer:'🤝', gremium:'◆' };
-async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
+async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswahlOffen=()=>true){
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const folge=++zgLadenFolge, konto=SVU?.id;
   const aktuell=()=>konto&&SVU?.id===konto&&!window.__svbcOut&&folge===zgLadenFolge&&canManage()&&zielAktuell();
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   // Gemeinsames Zeitfenster nur für Lesezugriffe. Entscheidungen nie automatisch wiederholen.
   const bis=Date.now()+15000;
   let gemeldet=false;
@@ -38785,7 +38787,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     let timer,hinweis;
     try{
       if(!gemeldet)hinweis=setTimeout(()=>{
-        if(aktuell()){gemeldet=true;kToast('Anfrage wird geladen …');}
+        if(aktuell()&&auswahlOffen()){gemeldet=true;kToast('Anfrage wird geladen …');}
       },800);
       return await Promise.race([abruf,new Promise((_,reject)=>{
         timer=setTimeout(()=>reject(Error('Laden dauert zu lange. Bitte öffne die Anfrage erneut.')),Math.max(0,bis-Date.now()));
@@ -38794,7 +38796,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   }
   let K; try{ const { data, error } = await laden(SVB.sb.rpc('zugang_korb', { p_id:id })); if(error) throw error; K = data; }
   catch(e){if(aktuell())zgFehler(id,e);return;}
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && K?.frei){if(!zgEntschieden(id))kToast(zgEntschiedenText);return;}
   const P = K.person || {}, rollen = K.rollen || ['viewer'], plus = {}; (K.plus || []).forEach(x => { plus[x.key] = x.grund; });
   // Alte Push-Links dürfen die Jugendfreigabe nicht als Gast öffnen.
@@ -38814,7 +38816,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
   if(frDarf && zgFr(rolleWahl)) Z.rolle = rolleWahl; else if(frDarf && !rolleWahl && (K.frei ? K.rolle_jetzt!=='spieler' : P.art!=='spieler')) Z.rolle = zgFrVor(K, Z.rolle) || Z.rolle;
   const teile=new Set();
   let katalog=[];
-  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
+  if(frDarf){try{katalog=await laden(r80Bereiche());if(!aktuell()||!auswahlOffen())return;}catch(e){if(aktuell())kToast('Die Aufgabenliste konnte nicht geladen werden. Bitte öffne die Anfrage erneut.');return;}}
   const eff = () => Z.rolle.startsWith('f:') ? 'viewer' : Z.rolle;   // Rolle, die wirklich im Konto steht
   const eigeneTeams=Array.isArray(K.eigene_teams)?K.eigene_teams:[];
   const erlaubt=k=>zgRechtWaehlbar(eff(),k,eigeneTeams);
@@ -38846,7 +38848,7 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true){
     return eigeneTeams.map(id=>katalog.find(b=>b.key==='team:'+id)?.titel||id).join(', ');
   };
   const zuordnungFehlt=()=>!K.frei&&eff()==='spieler'&&!ausgewaehlt();
-  if(!aktuell())return;
+  if(!aktuell()||!auswahlOffen())return;
   if(!nachpflege && zgErledigt.has(id)){kToast(zgEntschiedenText);return;}
   const M = svModal(`<div class="zk" id="zk"${K.frei?'':' data-antrag="'+svEsc(id)+'"'}>
     <p class="zk-auge">${K.frei ? 'Schon freigegeben als ' + svEsc(zgName(K.rolle_jetzt)) : 'Neue Anfrage'} · ${svEsc(typeof svAgo === 'function' ? svAgo(P.am) : '')}</p>
