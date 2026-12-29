@@ -143,10 +143,10 @@
     try{
       const raw=sessionStorage.getItem(juniorTimerKey(uid));
       if(!raw)return null;
-      const {started,ended}=JSON.parse(raw),now=Date.now();
+      const {started,ended,meters}=JSON.parse(raw),now=Date.now();
       if(Number.isSafeInteger(started)&&started>0&&started<=now&&now-started<86400000&&
           Number.isSafeInteger(ended)&&(ended===0||ended>=started&&ended<=now)&&
-          !history.some(x=>x.manual&&x.id===started))return {started,ended};
+          !history.some(x=>x.manual&&x.id===started))return {started,ended,meters:ended&&Number.isInteger(meters)&&meters>0&&meters<=300000?meters:0};
     }catch{}
     clearJuniorTimer(uid);
     return null;
@@ -287,13 +287,29 @@
       }catch{if(beforeStart)throw Error('Verlauf nicht lesbar. Bitte vor dem Start die Spielleitung kontaktieren.');throw Error('Verlauf nicht lesbar. Deine bisherigen Läufe bleiben unverändert. Lass diese Ansicht offen und kontaktiere die Spielleitung.')}
     }
     try{history=readFreeHistory(true)}catch{}
+    let draftMeters=0;
     if(junior){
       const resume=juniorTimer(uid,history);
-      if(resume)({started,ended}=resume);
+      if(resume)({started,ended,meters:draftMeters}=resume);
     }
+    const timeOnly='Nur die Zeit ist gesichert. Lass den Lauf bis zum Speichern offen.';
+    const timerUnsaved='Stoppuhr nur hier verfügbar. Lass die Ansicht bis zum Speichern offen.';
     function saveTimer(){
-      try{sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify({started,ended}))}
-      catch{clearJuniorTimer(uid);say('Stoppuhr nur hier verfügbar. Lass die Ansicht bis zum Speichern offen.')}
+      try{
+        sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify(ended&&draftMeters?{started,ended,meters:draftMeters}:{started,ended}));
+        if([timeOnly,timerUnsaved].includes(notice.textContent))say('');
+      }
+      catch{
+        if(ended&&draftMeters){
+          try{
+            sessionStorage.setItem(juniorTimerKey(uid),JSON.stringify({started,ended}));
+            say(timeOnly);
+            return;
+          }catch{}
+        }
+        clearJuniorTimer(uid);
+        say(timerUnsaved);
+      }
     }
     const goalKey='sv696/week-goal/v1/'+uid;
     let goal=0;
@@ -317,7 +333,10 @@
       return meters<=300000?meters:0;
     }
     area.addEventListener('input',({target})=>{
-      if(target.name!=='km'||!enteredMeters(target))return;
+      if(target.name!=='km'||!junior||!started||!ended||!valid())return;
+      const meters=enteredMeters(target);
+      if(draftMeters!==meters){draftMeters=meters;saveTimer()}
+      if(!meters)return;
       target.removeAttribute('aria-invalid');
       if(notice.textContent===distanceError)say('');
     });
@@ -662,6 +681,7 @@
           (gaps?'<p class="p696sp-leise klein" data-free-gaps role="status">'+esc(gaps)+'</p>':'')+
           '<details class="fr-review"><summary>Lauf bewerten · optional</summary>'+choice('e','Belastung',effort)+choice('f','Gefühl danach',mood)+'</details>'+action('save','Lauf speichern',true)+pulseReview(r,s)+action('drop','Verwerfen'):
           '<div data-gps><p role="status"></p>'+(junior?'':'<span data-live-beat hidden></span>')+'</div>'+'<button type="button" class="p696-btn primary" data-go="end" aria-label="Lauf beenden"></button>'+(junior?'':'<button type="button" class="fr-live-toggle" aria-label="Laufoptionen" aria-expanded="false" aria-controls="fr-live-tools"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg></button><div id="fr-live-tools" inert><div data-heart></div><div data-share></div><div data-screen></div></div>'));
+        if(done&&junior&&draftMeters)area.querySelector('[name=km]').value=String(draftMeters/1000).replace('.',',');
         if(!done){
           const toggle=area.querySelector('.fr-live-toggle');
           if(toggle){
@@ -875,7 +895,7 @@
           if(!valid()||T.state().run!==r)return;
         }
         if(cmd==='go'||cmd==='switchRun'){
-          if(junior){started=Date.now();saveTimer()}
+          if(junior){draftMeters=0;started=Date.now();saveTimer()}
           else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
           finishedRun=null;preparingNext=false;
         }
