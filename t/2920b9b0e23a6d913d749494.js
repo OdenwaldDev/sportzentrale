@@ -13,6 +13,24 @@
     }
   }
   box.onclick=ev=>{
+    const apple=ev.target.closest('[data-fi-apple]');
+    if(apple){
+      if(apple.disabled||!aktuell()||fiJugend()||!fiKalender(daten.athletik))return;
+      const panel=apple.closest('.fi-kalender'),status=panel.querySelector('[role=status]');
+      apple.disabled=true;
+      void (async()=>{
+        try{
+          const result=await fiAppleKalender().openCourse({start:Date.parse(daten.athletik.beginn)/1000});
+          if(aktuell()&&apple.isConnected)status.textContent=result?.saved?'Im Kalender gespeichert.':'Dauer vorgeschlagen · 60 Min.';
+        }catch(_){
+          if(aktuell()&&apple.isConnected){
+            status.textContent='Apple Kalender ist gerade nicht verfügbar.';
+            panel.querySelector('details').open=true;
+          }
+        }finally{apple.disabled=false}
+      })();
+      return;
+    }
     if(ev.target.closest('[data-fi-ics]')){
       const k=aktuell()&&fiKalender(daten.athletik);if(!k)return;
       const link=document.createElement('a');

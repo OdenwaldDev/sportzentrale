@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.948',v:'0.99.948',datum:'2026-12-29',titel:'Fit-Inn',kurz:'Kalender',punkte:[{t:'Bestätigte Athletikkurse enthalten beim Kalenderexport die vollständige Adresse. Mit der neuen iPhone-Version ab iOS 17 kannst du den Termin direkt im Apple-Kalender prüfen und speichern.'}]},
   {id:'0.99.947',v:'0.99.947',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Bei Ladeproblemen kannst du dein Squad direkt erneut abrufen. Die Spielleitung sieht in der Vorschau Karten aus der freigegebenen Rangliste.'}]},
   {id:'0.99.945',v:'0.99.945',datum:'2026-12-29',titel:'Teamtreff',kurz:'Kommentare',punkte:[{t:'Im Teamtreff öffnest du die Antworten über die Kommentarzahl. Beim Reagieren bleibt dein angefangener Kommentar erhalten.'}]},
   {id:'0.99.944',v:'0.99.944',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Freigabe',punkte:[{t:'Wenn du zur offenen Anfrage zurückkehrst, prüft die App automatisch, ob dein Jugendtrainer dich bestätigt hat. Danach kannst du die Elternunterschrift öffnen.'}]},

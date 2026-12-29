@@ -307,16 +307,21 @@ function fiKalender(e,jetzt=Date.now()){
  if(!e?.offen||e.status==='abgesagt'||e.stand!=='platz'||e.dabei!==true||!e.verstanden||!(start>jetzt))return null;
  const zeit=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
  const stamp=zeit(start),minuten=start-jetzt>3600000?60:start-jetzt>900000?15:0,alarm=minuten>0;
- const titel='Athletiktraining im Fit-Inn';
+ const titel='Athletiktraining im Fit-Inn',ort='Fit-Inn, Schmittgasse 13, 69509 Mörlenbach';
  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVBSC//Fit-Inn//DE','BEGIN:VEVENT',
  'UID:athletik-'+stamp+'@sv-moerlenbach.de','DTSTAMP:'+zeit(jetzt),'DTSTART:'+stamp,
- 'CLASS:PRIVATE','SUMMARY:'+titel,'LOCATION:Fit-Inn',...(alarm?['BEGIN:VALARM','ACTION:DISPLAY',minuten===60?'TRIGGER:-PT1H':'TRIGGER:-PT15M',minuten===60?'DESCRIPTION:Athletiktraining in einer Stunde':'DESCRIPTION:Athletiktraining in 15 Minuten','END:VALARM']:[]),
+ 'CLASS:PRIVATE','SUMMARY:'+titel,'LOCATION:'+ort.replaceAll(',', '\\,'),...(alarm?['BEGIN:VALARM','ACTION:DISPLAY',minuten===60?'TRIGGER:-PT1H':'TRIGGER:-PT15M',minuten===60?'DESCRIPTION:Athletiktraining in einer Stunde':'DESCRIPTION:Athletiktraining in 15 Minuten','END:VALARM']:[]),
  'END:VEVENT','END:VCALENDAR',''].join('\r\n');
- const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:'Fit-Inn',dates:stamp+'/'+stamp});
+ const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:titel,location:ort,dates:stamp+'/'+stamp});
  return {ics,google,alarm,minuten};
+}
+function fiAppleKalender(){
+ const cap=globalThis.Capacitor;
+ return cap?.getPlatform?.()==='ios'&&cap.isPluginAvailable?.('SVFitCalendar')?cap.Plugins?.SVFitCalendar:null;
 }
 function fiKalenderLinks(e){
  const k=fiKalender(e);if(!k)return '';
+ if(fiAppleKalender()?.openCourse)return '<div class="fi-kalender"><button type="button" class="btn" data-fi-apple>In Apple Kalender öffnen</button><small role="status">Dauer vorgeschlagen · 60 Min.</small><details><summary>Weitere Kalender</summary><div class="btnrow"><button type="button" class="btn ghost" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div></details></div>';
  const zeit=k.minuten===60?'1 Stunde':'15 Minuten';
  return '<div class="fi-kalender"><b>In Kalender eintragen</b><div class="btnrow"><button type="button" class="btn" data-fi-ics>Kalenderdatei</button><a class="btn ghost" rel="noopener noreferrer" target="_blank" href="'+fiE(k.google)+'">Google Kalender</a></div><small>'+(k.alarm?'Die Datei erinnert '+zeit+' vorher. Bei Google bitte „'+zeit+' vorher“ auswählen.':'Noch höchstens 15 Minuten. Die Datei enthält keinen Alarm.')+' Änderungen bitte selbst im Kalender anpassen.</small></div>';
 }
@@ -461,6 +466,24 @@ function fiUmfrage(d,kopf){
     }
   }
   box.onclick=ev=>{
+    const apple=ev.target.closest('[data-fi-apple]');
+    if(apple){
+      if(apple.disabled||!aktuell()||fiJugend()||!fiKalender(daten.athletik))return;
+      const panel=apple.closest('.fi-kalender'),status=panel.querySelector('[role=status]');
+      apple.disabled=true;
+      void (async()=>{
+        try{
+          const result=await fiAppleKalender().openCourse({start:Date.parse(daten.athletik.beginn)/1000});
+          if(aktuell()&&apple.isConnected)status.textContent=result?.saved?'Im Kalender gespeichert.':'Dauer vorgeschlagen · 60 Min.';
+        }catch(_){
+          if(aktuell()&&apple.isConnected){
+            status.textContent='Apple Kalender ist gerade nicht verfügbar.';
+            panel.querySelector('details').open=true;
+          }
+        }finally{apple.disabled=false}
+      })();
+      return;
+    }
     if(ev.target.closest('[data-fi-ics]')){
       const k=aktuell()&&fiKalender(daten.athletik);if(!k)return;
       const link=document.createElement('a');
