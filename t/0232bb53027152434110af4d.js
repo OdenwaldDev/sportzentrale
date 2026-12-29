@@ -1088,7 +1088,7 @@
       if(x?.stand)x.stand=challengeStand(x,x.stand);
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||x?.darf===true)&&(x?.standFehlt===true||Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0)&&x.start&&karteBis(x)>Date.now();
+      const banner=(manage||x?.darf===true)&&x.start&&karteBis(x)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
@@ -1183,12 +1183,14 @@
         let social,spaet=null,ohneStand=false;
         if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
           const alt=homeModel?.id===latest.id?homeModel.stand||null:null;
+          // Der bestätigte Zugang genügt. Die Kilometerzahl ist optional.
+          if(!el&&latest.spiel)show({...latest,stand:null,standFehlt:true});
           const team=rpc('p696_teamstand',{c:latest.id}).catch(e=>{ohneStand=voruebergehend(e);return ohneStand?alt:null;});
           if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
           // Auf den Kilometerstand wartet die Karte höchstens kurz, er kommt sonst nach
           let offen=true;void team.finally(()=>{offen=false;});
           await Promise.race([team,new Promise(fertig=>setTimeout(fertig,HOME_WARTEN))]);
-          spaet=offen?team:null;latest.stand=spaet?alt:await team;latest.standFehlt=!!spaet||ohneStand;
+          spaet=offen?team:null;latest.stand=spaet?alt:await team;if(!spaet&&!latest.stand)ohneStand=true;latest.standFehlt=!!spaet||ohneStand;
           if(!valid())return;
         }
         show(latest);
@@ -1200,7 +1202,7 @@
         if(spaet)void spaet.then(stand=>{
           if(!valid()||homeModel!==latest||!el?.isConnected)return;
           stand=challengeStand(latest,stand);latest.stand=stand;latest.standFehlt=ohneStand;
-          if(!stand&&!ohneStand){remove();return;}
+          if(!stand)ohneStand=true;
           const n=el.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(el,stand);
           if(ohneStand)homeSpaeter(uid);else homeFehler=0;
         });

@@ -972,7 +972,7 @@ const P696 = (() => {
         const [rawStand]=await Promise.all([rpc('p696_teamstand',{c:id}),gemeinsamLaden(model).catch(()=>{})]);
         const stand=challengeStand(model,rawStand);
         if(me()!==uid||!navigator.onLine)return;
-        if(!stand){if(banner?.dataset.challenge===id)banner.remove();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
+        if(!stand){if(banner?.dataset.challenge===id)void recheckHome();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
         if(!Number.isFinite(stand.meter)||!(stand.ziel>0))continue;
         if(banner?.isConnected&&banner.dataset.challenge===id&&queuedHome!==uid&&banner.dataset.role===role()){
           const n=banner.querySelector('.p696-teamzahl');if(n&&JSON.stringify(homeModel?.stand)!==JSON.stringify(stand))n.innerHTML=teamZahl(stand);

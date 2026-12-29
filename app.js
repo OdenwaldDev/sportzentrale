@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.958', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.959', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20599,6 +20599,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.959',v:'0.99.959',datum:'2026-12-29',titel:'696 Run Club',kurz:'Direkter Einstieg',punkte:[{t:'Der 696 Run Club öffnet sich über Heute auch dann, wenn der Kilometerstand fehlt oder später eintrifft.'}]},
   {id:'0.99.958',v:'0.99.958',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufchallenge',punkte:[{t:'Im Run Club steht auch bei älteren Trophäen, Rückblicken und geteilten Ergebnissen der Name Laufchallenge.'}]},
   {id:'0.99.957',v:'0.99.957',datum:'2026-12-29',titel:'Health',kurz:'Schritte erneut abrufen',punkte:[{t:'Wenn der Tracker nicht antwortet, kannst du den Schritt-Abruf erneut starten. Beim Wechsel in den Hintergrund verschwinden die bisherigen Schrittwerte.'}]},
   {id:'0.99.956',v:'0.99.956',datum:'2026-12-29',titel:'Health',kurz:'Schrittübersicht beim Kontowechsel',punkte:[{t:'Bei einem Kontowechsel in einem anderen Tab verschwindet auch die Schrittübersicht. Verspätete Messwerte bleiben ausgeblendet.'}]},
@@ -85479,7 +85480,7 @@ const P696 = (() => {
         const [rawStand]=await Promise.all([rpc('p696_teamstand',{c:id}),gemeinsamLaden(model).catch(()=>{})]);
         const stand=challengeStand(model,rawStand);
         if(me()!==uid||!navigator.onLine)return;
-        if(!stand){if(banner?.dataset.challenge===id)banner.remove();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
+        if(!stand){if(banner?.dataset.challenge===id)void recheckHome();if(club?.id===id&&d===club&&dlg?.open)await refresh(id);continue;}
         if(!Number.isFinite(stand.meter)||!(stand.ziel>0))continue;
         if(banner?.isConnected&&banner.dataset.challenge===id&&queuedHome!==uid&&banner.dataset.role===role()){
           const n=banner.querySelector('.p696-teamzahl');if(n&&JSON.stringify(homeModel?.stand)!==JSON.stringify(stand))n.innerHTML=teamZahl(stand);
@@ -87861,7 +87862,7 @@ const P696 = (() => {
       if(x?.stand)x.stand=challengeStand(x,x.stand);
       if(x?.jugendschutz){remove();return;}
       const manage=role()==='admin'&&x?.admin===true;
-      const banner=(manage||x?.darf===true)&&(x?.standFehlt===true||Number.isFinite(x?.stand?.meter)&&x.stand.ziel>0)&&x.start&&karteBis(x)>Date.now();
+      const banner=(manage||x?.darf===true)&&x.start&&karteBis(x)>Date.now();
       if(!navigator.onLine||!x?.id||(!manage&&!banner)){remove();return;}
       if(!el){el=document.createElement('section');el.dataset.owner=uid;host.prepend(el);}
       el.dataset.role=role();
@@ -87956,12 +87957,14 @@ const P696 = (() => {
         let social,spaet=null,ohneStand=false;
         if(latest?.id&&(latest.darf===true||latest.admin===true&&role()==='admin')){
           const alt=homeModel?.id===latest.id?homeModel.stand||null:null;
+          // Der bestätigte Zugang genügt. Die Kilometerzahl ist optional.
+          if(!el&&latest.spiel)show({...latest,stand:null,standFehlt:true});
           const team=rpc('p696_teamstand',{c:latest.id}).catch(e=>{ohneStand=voruebergehend(e);return ohneStand?alt:null;});
           if(host.dataset.bereich!=='orga')social=gemeinsamLaden(latest).catch(()=>{});
           // Auf den Kilometerstand wartet die Karte höchstens kurz, er kommt sonst nach
           let offen=true;void team.finally(()=>{offen=false;});
           await Promise.race([team,new Promise(fertig=>setTimeout(fertig,HOME_WARTEN))]);
-          spaet=offen?team:null;latest.stand=spaet?alt:await team;latest.standFehlt=!!spaet||ohneStand;
+          spaet=offen?team:null;latest.stand=spaet?alt:await team;if(!spaet&&!latest.stand)ohneStand=true;latest.standFehlt=!!spaet||ohneStand;
           if(!valid())return;
         }
         show(latest);
@@ -87973,7 +87976,7 @@ const P696 = (() => {
         if(spaet)void spaet.then(stand=>{
           if(!valid()||homeModel!==latest||!el?.isConnected)return;
           stand=challengeStand(latest,stand);latest.stand=stand;latest.standFehlt=ohneStand;
-          if(!stand&&!ohneStand){remove();return;}
+          if(!stand)ohneStand=true;
           const n=el.querySelector('.p696-teamzahl');if(n)n.innerHTML=teamZahl(stand);farbe(el,stand);
           if(ohneStand)homeSpaeter(uid);else homeFehler=0;
         });
