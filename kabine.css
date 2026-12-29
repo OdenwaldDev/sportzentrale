@@ -131,7 +131,11 @@ section{width:100%}
 .kb-los{flex:1;min-height:58px;padding:0 22px;border:0;border-radius:14px;background:var(--orange);color:#1b0d02;font:800 italic 22px KbC;text-transform:uppercase;letter-spacing:.03em;box-shadow:0 14px 34px rgba(255,135,49,.32);transition:transform .15s,box-shadow .2s}
 .kb-los:active{transform:scale(.98)}
 .kb-los:disabled{opacity:.6}
-.kb-tuer .kb-los{flex:none;min-width:260px;animation:kbPuls 2.4s ease-in-out infinite}
+.kb-tuer .kb-los{display:flex;align-items:center;justify-content:center;width:min(100%,290px);margin:0 auto}
+.kb-tuer .kb-jugend{margin-top:12px;background:#202927;color:#f4f6f5;border:1px solid #ffffff42;box-shadow:0 6px 16px #0005;text-decoration:none}
+.kb-tuer .kb-los:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-height:650px){.kb-tuer-inhalt{padding:10px 18px}.kb-tuer-text{margin-top:10px}.kb-tuer-titel{margin-bottom:16px;font-size:40px}.kb-tuer .kb-los{min-height:48px}}
+@media(max-height:460px){.kb-tuer .kb-schild{display:none}.kb-tuer .kb-tuer-titel{font-size:32px}}
 @keyframes kbPuls{0%,100%{box-shadow:0 14px 34px rgba(255,135,49,.3),0 0 0 0 rgba(255,135,49,.45)}50%{box-shadow:0 14px 34px rgba(255,135,49,.3),0 0 0 14px rgba(255,135,49,0)}}
 .kb-voll{width:100%;margin:6px 0 10px}
 .kb-zurueck,.kb-zweit{min-height:58px;padding:0 20px;border-radius:14px;border:1.5px solid rgba(244,239,228,.28);background:rgba(10,12,16,.55);color:var(--papier);font:700 16px KbB;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
