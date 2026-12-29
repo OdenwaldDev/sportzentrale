@@ -459,7 +459,7 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
  host.append(box);
  const people=box.firstElementChild,btn=people.nextElementSibling,ask=btn.nextElementSibling,yes=ask.querySelector('button');
  const running=bereich==='laufaktiv',viewer=running&&!laufAktiv;
- if(viewer){btn.remove();ask.remove()}
+ if(viewer){btn.remove();ask.remove();box.classList.add("sv-run-live")}
  else if(running){
   btn.textContent='Lauf zeigen';
   ask.querySelector('p').textContent='Andere im Run Club sehen deinen aktiven Lauf mit deinem freigegebenen Profil. Ort, Strecke und Tempo bleiben privat. Bei Pause oder Verlassen endet die Anzeige spätestens nach einer Minute.';
@@ -497,7 +497,15 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
    people.append(el);
   }
   const label=document.createElement('small');label.textContent=running?(viewer?data.anzahl+' unterwegs':'Mein Lauf'):data.anzahl?data.anzahl+' weitere hier':'Gerade hier';people.append(label);
-  if(viewer){box.hidden=!data.anzahl;return}
+  if(viewer){
+   const visible=names.map(p=>String(p.kurzname||'').trim()).filter(Boolean).slice(0,2);
+   if(visible.length){
+    const who=document.createElement('b'),more=Number(data.anzahl)-visible.length;
+    who.textContent=visible.join(' · ')+(more>0?' +'+more:'');
+    people.append(who);
+   }
+   box.hidden=!data.anzahl;return;
+  }
   if(data.sichtbar){enabled=true;btn.textContent='Ausblenden';ask.hidden=true;btn.setAttribute('aria-expanded','false')}
   else if(enabled)reset();
   box.hidden=false;
@@ -507,9 +515,10 @@ window.svGeradeHier=function(host,uid,bereich,gruppe=null,laufAktiv=null){
   const token=++seq;pending=true;last=performance.now();
   if(action==='zeigen')yes.disabled=true;
   try{
-   const task=rpc(action),timeout=new AbortController(),alarm=setTimeout(()=>timeout.abort(),10000);
-   let result;
-   try{result=await (task.abortSignal?task.abortSignal(timeout.signal):task)}finally{clearTimeout(alarm)}
+   const task=rpc(action),timeout=new AbortController();
+   let result,alarm;
+   const deadline=new Promise((_,reject)=>{alarm=setTimeout(()=>{reject(Error('Zeitüberschreitung'));timeout.abort()},10000)});
+   try{result=await Promise.race([task.abortSignal?task.abortSignal(timeout.signal):task,deadline])}finally{clearTimeout(alarm)}
    const {data,error}=result;
    if(token!==seq||!active()){if(action==='zeigen'&&!enabled)void Promise.resolve(rpc('weg')).catch(()=>{});return}
    if(error||!data||!Array.isArray(data.personen))throw Error();
