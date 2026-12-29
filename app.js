@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.948', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.949', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20597,6 +20597,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.949',v:'0.99.949',datum:'2026-12-29',titel:'Health',kurz:'Kontowechsel',punkte:[{t:'Bei Abmeldung oder Kontowechsel in einem anderen Browserfenster schließt sich die bisherige Health-Ansicht. Auch verspätete Messungen bleiben ausgeblendet.'}]},
   {id:'0.99.948',v:'0.99.948',datum:'2026-12-29',titel:'Fit-Inn',kurz:'Kalender',punkte:[{t:'Bestätigte Athletikkurse enthalten beim Kalenderexport die vollständige Adresse. Mit der neuen iPhone-Version ab iOS 17 kannst du den Termin direkt im Apple-Kalender prüfen und speichern.'}]},
   {id:'0.99.947',v:'0.99.947',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Bei Ladeproblemen kannst du dein Squad direkt erneut abrufen. Die Spielleitung sieht in der Vorschau Karten aus der freigegebenen Rangliste.'}]},
   {id:'0.99.945',v:'0.99.945',datum:'2026-12-29',titel:'Teamtreff',kurz:'Kommentare',punkte:[{t:'Im Teamtreff öffnest du die Antworten über die Kommentarzahl. Beim Reagieren bleibt dein angefangener Kommentar erhalten.'}]},
@@ -45786,6 +45787,19 @@ function hzJournalAktuell(){
 }
 window.addEventListener('sv-journal-aktuell',hzJournalAktuell);
 window.addEventListener('storage',e=>{
+ // Ein anderer Tab kann das Konto wechseln, bevor die App ihre Sitzung neu lädt.
+ if(e.key==='svbc-auth'||e.key===null){
+  let next;
+  try{next=JSON.parse(e.newValue)?.user?.id}catch{}
+  if(!next||next!==HZ.bereichUid||next!==SVU?.id){
+   for(const form of document.querySelectorAll('.hz-form')){
+    form.clearDay?.();
+    form.remove();
+   }
+   return;
+  }
+  return;
+ }
  if(e.key===null||e.key==='sv-journal-v1:'+HZ.bereichUid)hzJournalAktuell();
  if(e.key===null||e.key==='sv-pulse-auto:'+HZ.bereichUid){
   const pref=document.querySelector('.hz-form .hz-puls-auto input');

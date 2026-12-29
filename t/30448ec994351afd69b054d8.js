@@ -661,6 +661,19 @@ function hzJournalAktuell(){
 }
 window.addEventListener('sv-journal-aktuell',hzJournalAktuell);
 window.addEventListener('storage',e=>{
+ // Ein anderer Tab kann das Konto wechseln, bevor die App ihre Sitzung neu lädt.
+ if(e.key==='svbc-auth'||e.key===null){
+  let next;
+  try{next=JSON.parse(e.newValue)?.user?.id}catch{}
+  if(!next||next!==HZ.bereichUid||next!==SVU?.id){
+   for(const form of document.querySelectorAll('.hz-form')){
+    form.clearDay?.();
+    form.remove();
+   }
+   return;
+  }
+  return;
+ }
  if(e.key===null||e.key==='sv-journal-v1:'+HZ.bereichUid)hzJournalAktuell();
  if(e.key===null||e.key==='sv-pulse-auto:'+HZ.bereichUid){
   const pref=document.querySelector('.hz-form .hz-puls-auto input');
