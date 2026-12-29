@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.928">
+<meta name="app-build" content="beta-0.99.929">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -3178,6 +3178,17 @@ tr.svq-bad td{color:#fecaca}
 .svz-m{padding:10px 0;border-top:1px solid var(--line2,rgba(255,255,255,.08))}
 .svz-m:first-of-type{border-top:0}
 .svz-kopf{display:flex;gap:10px;align-items:flex-start}
+#modal:has(>.svz-post){position:relative;background:#18201f!important}
+#modal:has(>.svz-post)>#svClose{position:absolute;top:8px;right:8px;width:44px!important;height:44px!important;display:grid;place-items:center}
+#modal .svz-post>h2{margin:0 44px 12px 0;font-family:inherit;font-weight:700!important;font-size:12px!important;line-height:1.5;letter-spacing:.08em!important;text-transform:uppercase;color:var(--ink2,#bed1ca)}
+.svz-post .svz-kopf .svz-ic{display:none}
+.svz-post .svz-kopf b{font-size:clamp(18px,5vw,23px);line-height:1.16;letter-spacing:-.025em;text-wrap:balance;hyphens:auto}
+.svz-post .svz-kopf small{display:block;color:var(--ink2,#bed1ca);margin-top:5px}
+.svz-post .svz-text{font-size:16px;margin:16px 0;line-height:1.45}
+.svz-post .svz-m>.btnrow>.btn:only-child{display:flex;box-sizing:border-box;width:100%!important;justify-content:center;align-items:center;background:#c9e6be!important;color:#16221b!important;border:0!important;font-size:15px!important}
+.svz-post .svz-m>.btnrow>.btn:only-child:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+.svz-kopf>div{min-width:0;overflow-wrap:anywhere}
+.svz .btnrow button{min-height:44px;max-width:100%;white-space:normal}
 .svz-kopf b{display:block;font-size:15px;line-height:1.3}
 .svz-kopf small{color:var(--ink3,#9aa3b2);font-size:12px}
 .svz-ic{font-size:22px;line-height:1}
@@ -4821,7 +4832,7 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.928", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.929", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
 <script src="boot.js?v=9c266e6eb2bf"></script>

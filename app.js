@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.928', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.929', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14901,10 +14901,10 @@ async function svzInhalt(m){ const d=m.data||{};
     if(svTabAllowed('kabine') && canTraining())
       knopf=`<button class="btn ghost" style="min-height:44px" type="button" data-svzspiel="${svEsc(d.spielhinweis)}" data-team="${svEsc(d.team)}">Zur Spielabstimmung</button>`;
   }
-  else if(m.art==='training'){ knopf=`<button class="btn ghost" type="button" data-svzgo="training">${SVI('activity')} Zum Training</button>`; }
-  else if(m.art==='scout_job'&&d.job){ knopf=`<button class="btn" type="button" data-svzjob="${svEsc(d.job)}">${SVI('search')} Ergebnis ansehen</button>`; }
+  else if(m.art==='training'&&svTabAllowed('training')){ knopf=`<button class="btn ghost" type="button" data-svzgo="training">${SVI('activity')} Zum Training</button>`; }
+  else if(m.art==='scout_job'&&d.job&&canScout()){ knopf=`<button class="btn" type="button" data-svzjob="${svEsc(d.job)}">${SVI('search')} Ergebnis ansehen</button>`; }
   else if(m.art==='system'&&d.quelle==='checker'){ knopf=typeof canScout==='function'&&canScout()?`<button class="btn ghost" type="button" data-svzq>${SVI('db')} Datenqualität</button>`:''; }
-  else if(m.art==='admin'){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
+  else if(m.art==='admin'&&svTabAllowed('admin')){ knopf=`<button class="btn ghost" type="button" data-svzgo="admin">${SVI('shield')} Adminbereich</button>`; }
   if(m.player_id)h+=svzSpieler(m.player_id);
   return {h,knopf,ohneText}; }
 async function svMeldungZeigen(ids,auftrag={}){
@@ -14996,9 +14996,15 @@ async function svMeldungZeigen(ids,auftrag={}){
   if(!aktuell())return;
   SVZ.offenKonto=owner;
   SVZ.offen=ids.join(',');
-  svModal(`<div class="svz"><div class="mhead"><div class="rm-ic" style="width:46px;height:46px">${SVI('bell')}</div><div><h2 style="margin:0">${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2><div class="msub">Genau das, was als Push-Nachricht kam</div></div></div>
-    ${teile.join('')}<div class="btnrow sbact"><button class="btn" type="button" onclick="closeOverlay()">Schließen</button></div></div>`);
+  svModal(`<div class="svz svz-post"><h2>${M.length>1?M.length+' Nachrichten':'Deine Nachricht'}</h2>
+    ${teile.join('')}</div>`);
   const W=document.querySelector('#modal .svz'); if(W){
+    const bereit=()=>W.isConnected&&aktuell();
+    const spaeter=(aktion,darf=()=>true)=>{
+      if(!bereit()||!darf())return;
+      closeOverlay();
+      setTimeout(()=>{if(aktuell()&&darf())aktion()},60);
+    };
     W.querySelectorAll('[data-svz-anfrage]').forEach(b=>b.onclick=async()=>{
       const id=b.closest('[data-svzm]')?.dataset.svzm;
       const row=M.find(m=>String(m.id)===id&&svzAnfrage(m));
@@ -15008,6 +15014,7 @@ async function svMeldungZeigen(ids,auftrag={}){
       finally{if(W.isConnected)b.disabled=false;}
     });
     W.querySelectorAll('[data-fb-direkt]').forEach(b=>b.onclick=()=>{
+      if(!bereit())return;
       if(svDarf('finanzen')!==true){b.textContent='Finanzzugriff prüfen';return}
       closeOverlay();fbOeffnen(true);
     });
@@ -15035,10 +15042,13 @@ async function svMeldungZeigen(ids,auftrag={}){
         }finally{clearTimeout(timer)}
       };
     });
-    W.querySelectorAll('[data-svp],[data-svzp]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const id=x.dataset.svp||x.dataset.svzp; closeOverlay(); setTimeout(()=>openModal(id),60); });
-    W.querySelectorAll('[data-svzgo]').forEach(b=>b.onclick=()=>{ closeOverlay(); const t=b.dataset.svzgo; if(t==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(t); });
+    W.querySelectorAll('[data-svp],[data-svzp]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const id=x.dataset.svp||x.dataset.svzp; spaeter(()=>openModal(id)); });
+    W.querySelectorAll('[data-svzgo]').forEach(b=>b.onclick=()=>{ const t=b.dataset.svzgo;
+      if(!bereit())return;
+      if(!svTabAllowed(t)){b.disabled=true;kToast('Kein Zugriff auf diesen Bereich.');return}
+      closeOverlay(); if(t==='kandidaten'&&typeof svMyCands==='function'&&svMyCands().length)kandFP='__me'; goTab(t); });
     W.querySelectorAll('[data-svzspiel]').forEach(b=>b.onclick=async()=>{
-      const offen=()=>W.isConnected && W.contains(b) && W.closest('#overlay.open');
+      const offen=()=>bereit() && W.contains(b) && W.closest('#overlay.open');
       if(!offen()) return;
       b.disabled=true;
       try{
@@ -15046,15 +15056,16 @@ async function svMeldungZeigen(ids,auftrag={}){
         if(!offen()) return;
         if(error) return kToast('Die Spielabstimmung konnte nicht geladen werden.');
         if(data!==true) return kToast('Dieser Spielhinweis ist nicht mehr aktiv.');
+        if(!svTabAllowed('kabine')||!canTraining()||!svrSubOk('kabine:abst'))return kToast('Kein Zugriff auf die Spielabstimmung.');
         const team=b.dataset.team;
         closeOverlay(); mnCtxSet(team,false); sv4Go('kabine:abst');
         await kbAbstimmungOeffnen(id,team,'spiel',()=>canTraining() && svrSubOk('kabine:abst'));
       }catch(e){ if(offen()) kToast('Die Spielabstimmung konnte nicht geladen werden.'); }
       finally{ b.disabled=false; }
     });
-    W.querySelectorAll('[data-svzjob]').forEach(b=>b.onclick=()=>{ closeOverlay(); setTimeout(()=>sc2JobView(b.dataset.svzjob),60); });
-    W.querySelectorAll('[data-svzq]').forEach(b=>b.onclick=()=>{ closeOverlay(); setTimeout(()=>svqDetail(),60); });
-    W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
+    W.querySelectorAll('[data-svzjob]').forEach(b=>b.onclick=()=>{ spaeter(()=>sc2JobView(b.dataset.svzjob),()=>canScout()); });
+    W.querySelectorAll('[data-svzq]').forEach(b=>b.onclick=()=>{ spaeter(()=>svqDetail(),()=>canScout()); });
+    W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); if(!bereit())return; const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
   }
   const neu=M.filter(m=>!svzAnfrage(m)&&!m.gelesen_at).map(m=>m.id);
   if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
@@ -20535,6 +20546,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.929',v:'0.99.929',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Direkt zur passenden Aktion',punkte:[{t:'Mitteilungen zeigen den Betreff und die passende Aktion deutlicher. Nach einem Kontowechsel bleiben alte Ziele geschlossen.'}]},
   {id:'0.99.928',v:'0.99.928',datum:'2026-12-29',titel:'Orga',kurz:'Neuigkeiten im Blick',punkte:[{t:'Gelesene Neuigkeiten bleiben auch bei verzögerten Antworten aus der Orga-Vorschau und ihrem Zähler verschwunden.'}]},
   {id:'0.99.927',v:'0.99.927',datum:'2026-12-29',titel:'Health und Partner',kurz:'Live-Puls und Kontowechsel',punkte:[{t:'Health meldet einen ausgefallenen Pulssensor nach der Rückkehr in die App. Die Partnerzentrale trennt geladene Daten beim Kontowechsel.'}]},
   {id:'0.99.926',v:'0.99.926',datum:'2026-12-29',titel:'Pump Club',kurz:'Mehr Trainingstage auf einen Blick',punkte:[{t:'Im Pump Club siehst du einzelne Sätze direkt im Trainingsverlauf. Weitere Satzdetails kannst du aufklappen.'}]},
