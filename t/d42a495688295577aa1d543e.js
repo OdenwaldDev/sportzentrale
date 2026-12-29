@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.945',v:'0.99.945',datum:'2026-12-29',titel:'Teamtreff',kurz:'Kommentare',punkte:[{t:'Im Teamtreff öffnest du die Antworten über die Kommentarzahl. Beim Reagieren bleibt dein angefangener Kommentar erhalten.'}]},
   {id:'0.99.944',v:'0.99.944',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Freigabe',punkte:[{t:'Wenn du zur offenen Anfrage zurückkehrst, prüft die App automatisch, ob dein Jugendtrainer dich bestätigt hat. Danach kannst du die Elternunterschrift öffnen.'}]},
   {id:'0.99.943',v:'0.99.943',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Zugang wechseln',punkte:[{t:'Beim Wechsel von der B-Jugend zu einem anderen Zugang werden die vorherige Mannschaft und Formulardaten zurückgesetzt.'}]},
   {id:'0.99.942',v:'0.99.942',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Mannschaft wählen',punkte:[{t:'Bei der Spieleranmeldung wählst du direkt zwischen Senioren und B-Jugend. Die Jugendanfrage geht an den Trainer.'}]},

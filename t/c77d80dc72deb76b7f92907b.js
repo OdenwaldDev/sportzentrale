@@ -810,7 +810,11 @@
       if(cmd==='planen')await act('planen',{ort:f.ort,km:f.km,tempo:f.tempo,am:iso(f.am)});
       if(cmd==='absagen'||cmd==='mitlaufen')await act(cmd,{id});
       if(cmd==='reagiere')await act('reaktion',{id,wert:P696Gemeinsam.takeReaction(btn)||'👍'});
-      if(cmd==='kommentar')await act('kommentar',{id,wert:f['text'+id]});
+      if(cmd==='kommentar'){
+        const input=btn.closest('.rc-comment')?.querySelector('input');
+        await act('kommentar',{id,wert:f['text'+id]});
+        if(input?.value===f['text'+id])input.value='';
+      }
       if(cmd==='moderieren')await manage('kommentar_entfernen',{id});
       if(cmd==='pulsewahl'){await rpc('p696_pulsewahl',{c:d.id,aktiv:!!f.pulseaktiv});msg('Freigabe gespeichert.');}
       if(cmd==='einstellungen')await act(cmd,{teilen:!d.jugendschutz&&!!f.teilen,foto:!d.jugendschutz&&!!f.foto,pack:!d.jugendschutz&&!!f.pack,wochenziel:Number(f.wochenziel)});

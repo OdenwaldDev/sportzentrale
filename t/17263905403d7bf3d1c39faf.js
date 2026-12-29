@@ -560,6 +560,24 @@ const P696 = (() => {
     window.svGeradeHier(place,account,'laufaktiv',cid,active);
     if(sofort)gleichZeigen(place,active);
   }
+  // Entwürfe bleiben nur während desselben Bildschirmaufbaus im Speicher.
+  function keepReplies(root,owner,round,tab,viewOwner){
+    const old=root.firstElementChild?.rcMenu;
+    if(!owner||owner!==viewOwner||old?.owner!==owner||old.round!==round||old.tab!==tab)return;
+    const drafts=new Map();
+    for(const input of root.querySelectorAll('.rc-comment input[name]')){
+      drafts.set(input.name,{value:input.value,open:input.closest('details').open});
+    }
+    if(!drafts.size)return;
+    return ()=>{
+      for(const input of root.querySelectorAll('.rc-comment input[name]')){
+        const draft=drafts.get(input.name);
+        if(!draft)continue;
+        input.value=draft.value;
+        input.closest('details').open=draft.open;
+      }
+    };
+  }
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
@@ -603,6 +621,7 @@ const P696 = (() => {
       '<nav aria-label="Laufchallenge">'+tabs.filter(([id])=>!['profil','puls'].includes(id)).map(([id,t])=>'<button type="button" data-go="tab/'+id+'" aria-current="'+(tab===id?'page':'false')+'">'+icon(id)+esc(t)+'</button>').join('')+'</nav>';
       // Ein GPS-Update darf den Menüknopf unter dem Finger nicht ersetzen.
       const head=dlg.firstElementChild,owner=me();
+      const restoreReplies=keepReplies(dlg,owner,d.id,tab,viewOwner);
       const same=head?.rcMenu;
       if(same&&same.owner===owner&&owner===viewOwner&&same.round===d.id&&same.tab===tab&&same.header===header){
         while(dlg.lastChild!==head)dlg.lastChild.remove();
@@ -611,6 +630,7 @@ const P696 = (() => {
         dlg.innerHTML=header+content;
         dlg.firstElementChild.rcMenu={owner,round:d.id,tab,header};
       }
+      restoreReplies?.();
     }
 
     if(tab==='locker')bindPackDeck(previousDeck);
@@ -1667,7 +1687,10 @@ const P696 = (() => {
       const icons=P696Gemeinsam.reactionIcons(r)||'👍';
       const reactions=readOnly?'':'<button type="button" class="rc-react" aria-label="Reagieren" aria-haspopup="dialog" data-mine="'+esc(r.mein_emoji||'')+'" data-go="reagiere/'+esc(r.id)+'">'+icons+(r.reaktionen?' '+fmt(r.reaktionen):'')+'</button>';
       const comments=r.kommentare.map(x=>'<p><b>'+esc(x.name)+'</b> '+esc(x.text)+(moderate&&!readOnly?action('moderieren/'+x.id,'Entfernen'):'')+'</p>').join('');
-      const reply=readOnly?'':'<details class="rc-comment"><summary>Kommentieren</summary>'+field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Senden')+'</details>';
+      const count=r.kommentare.length;
+      const label=count?fmt(count)+(count===1?' Kommentar':' Kommentare'):'Kommentieren';
+      const composer=readOnly?'':field('Kommentar','text'+r.id,'','text','maxlength="450"')+action('kommentar/'+r.id,'Senden');
+      const reply=readOnly&&!count?'':'<details class="rc-comment"><summary>'+label+'</summary>'+comments+composer+'</details>';
       const pace=r.meter>0&&r.zeit>0?clock(r.zeit*1000/r.meter):null;
       return '<article class="rc-post"><header>'+photo(r,portraits)+'<div><h3>'+esc(r.name)+'</h3><small>'+esc(date(r.am))+'</small></div></header>'+
         '<div data-p696-feedfoto="'+esc(r.id)+'"></div><div class="rc-team-km">'+
@@ -1675,7 +1698,7 @@ const P696 = (() => {
         (r.zeit>0?'<div><small>Zeit</small><strong>'+clock(r.zeit)+'</strong></div>':'')+
         (pace?'<div><small>min/km</small><strong>'+pace+'</strong></div>':'')+'</div>'+
         (readOnly&&r.reaktionen?'<small>'+fmt(r.reaktionen)+(r.reaktionen===1?' Reaktion':' Reaktionen')+'</small>':'')+
-        (readOnly?'':'<div class="rc-feedback">'+reactions+reply+'</div>')+comments+'</article>';
+        (readOnly?reply:'<div class="rc-feedback">'+reactions+reply+'</div>')+'</article>';
     }).join('');
   }
 
