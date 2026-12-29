@@ -62,7 +62,7 @@ document.addEventListener('change',updEingabe,true);
 
 appSafeToReload=function(){
   if(UPD.pushLaedt||SVB.startMitteilung||(typeof SVZ!=='undefined'&&SVZ.laeuft)||document.querySelector('#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden]),dialog[open],#overlay.open .svz,#overlay.open [data-fi-laden],#overlay.open .fi-blatt,#overlay.open .s117,#overlay.open [data-fi-neu],#overlay.open .spo-sig canvas'))return false;
-  if(typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return false;
+  if(typeof P696Tracker!=='undefined'){const gps=P696Tracker.state();if(gps.run||gps.active||gps.startet)return false;}
   if(crmIsTyping()||document.activeElement?.isContentEditable)return false;
   if(SYNC_ST==='pending'||SYNC_ST==='err'||(typeof mvpDirty!=='undefined'&&mvpDirty))return false;
   if(UPD.dirty&&document.getElementById('overlay')?.classList.contains('open'))return false;
@@ -577,6 +577,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.963',v:'0.99.963',datum:'2026-12-29',titel:'696 Run Club',kurz:'GPS beim Laufen',punkte:[{t:'Nach dem Entsperren prüft der Run Club auf dem iPhone den GPS-Empfang und sucht bei Ausfällen erneut nach deinem Standort.'}]},
+  {id:'0.99.962',v:'0.99.962',datum:'2026-12-29',titel:'696 Run Club',kurz:'Unikate',punkte:[{t:'Im Mörlini haben alle zehn Unikate von Anfang an ihren Platz. Unentdeckte Motive bleiben geheim.'}]},
   {id:'0.99.961',v:'0.99.961',datum:'2026-12-29',titel:'696 Run Club',kurz:'Deine Sammlung',punkte:[{t:'Die Squad-Vorschau zeigt freie Plätze statt Ranglistenspielern. Mörlini füllt freie Plätze mit archivierten Karten. Von der Laufuhr kommst du direkt zurück zum Tisch.'}]},
   {id:'0.99.960',v:'0.99.960',datum:'2026-12-29',titel:'696 Run Club',kurz:'Einstieg beim App-Start',punkte:[{t:'Der Run Club lädt den Einstieg automatisch nach, wenn die App deine Rolle erst während des Starts erkennt.'}]},
   {id:'0.99.959',v:'0.99.959',datum:'2026-12-29',titel:'696 Run Club',kurz:'Direkter Einstieg',punkte:[{t:'Der 696 Run Club öffnet sich über Heute auch dann, wenn der Kilometerstand fehlt oder später eintrifft.'}]},

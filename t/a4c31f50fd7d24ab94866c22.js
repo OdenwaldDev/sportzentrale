@@ -218,7 +218,7 @@ const P696Tracker = (() => {
   // Gezählt wird bis zur letzten Bewegung, die Standzeit fällt weg. Bewegung heißt: mehr als 35 m
   // (oder die doppelte GPS-Ungenauigkeit) vom letzten Ankerpunkt entfernt.
   const STILL_S=900;
-  let stillTimer, autoBusy=false, rewatch=null, hiddenAt=0;
+  let iosResume=null, stillTimer, autoBusy=false, rewatch=null, hiddenAt=0;
   function moved(p){
     const a=run.anker;
     if(!a||E.distance(a,p)>Math.max(35,2*Math.max(a[3],p[3]))){run.anker=p;run.bewegt=p[0];}
@@ -403,7 +403,7 @@ const P696Tracker = (() => {
   async function cleanup(){
     // Messzeit entscheidet. Die native Stoppbestätigung kann deutlich später eintreffen.
     const stoppedAt=Date.now()/1000;
-    generation++;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
+    generation++;iosResume=null;active=false;wakeOff();clearTimeout(fixTimeout);clearTimeout(limitTimer);clearInterval(stillTimer);rewatch=null;hiddenAt=0;const stop=stopWatch,ending=run;stopWatch=null;
     try{
       const rest=stop&&await stop();
       if(ending&&run===ending&&ending.owner===owner()){
@@ -673,8 +673,10 @@ const P696Tracker = (() => {
         const binding=useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
         let cancelStart;
         const cancelled=new Promise(resolve=>{cancelStart=resolve;});
-        const registration=Promise.resolve().then(()=>gen===generation&&allowed()?native.addWatcher({...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3},
-         (loc,err)=>{
+        const options={...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3};
+        let revision=0;
+        const listener=rev=>(loc,err)=>{
+           if(rev!==revision)return;
            if(gen!==generation)return;
            if(!allowed()){void pause('Teilnahme geändert.');return;}
            if(err){fail(err);return;}
@@ -690,7 +692,8 @@ const P696Tracker = (() => {
                if(watchId!=null&&gen===generation&&allowed())return native.ack({...binding,id:watchId,time:loc.time});
              }).catch(()=>{});
            }
-         }):null);
+         };
+        const registration=Promise.resolve().then(()=>gen===generation&&allowed()?native.addWatcher(options,listener(0)):null);
         stopWatch=async()=>{
           cancelStart(null);
           const stop=async watchId=>{
@@ -702,7 +705,7 @@ const P696Tracker = (() => {
               return native.removeWatcher(options);
             }
           };
-          const stopped=registration.then(stop,()=>undefined);
+          const stopped=registration.then(first=>stop(id??first),()=>undefined);
           if(!allowed()){
             // Abmeldung auch bei noch offenem Systemdialog abschließen.
             void stopped.catch(()=>{});
@@ -711,6 +714,29 @@ const P696Tracker = (() => {
           return stopped;
         };
         id=await Promise.race([registration,cancelled]);
+        // A locked iPhone can deliver buffered fixes after resume. Give them time before replacing a silent listener.
+        if(gen===generation&&id!=null&&!useSystemGps&&window.Capacitor?.getPlatform?.()==='ios'){
+          let pending=false;
+          const current=()=>gen===generation&&active&&allowed()&&!document.hidden;
+          const silent=()=>Date.now()-(run.data.punkte.at(-1)?.[0]*1000||watchStarted)>30000;
+          const remove=async old=>{try{await native.removeWatcher({id:old})}catch{await native.removeWatcher({id:old})}};
+          iosResume=()=>{
+            if(pending||!current()||!silent())return;
+            pending=true;
+            setTimeout(async()=>{
+              try{
+                if(!current()||!silent())return;
+                const next=await native.addWatcher({...options,requestPermissions:false},listener(revision+1));
+                if(next==null||next===id)return;
+                if(!current()||!silent()){await remove(next);return;}
+                const previous=id;id=next;revision++;
+                watchSignal();signal='GPS wird neu gesucht …';notify();
+                await remove(previous);
+              }catch{if(current()){signal='GPS prüfen. Dein Lauf ist noch offen.';notify();}}
+              finally{pending=false}
+            },8000);
+          };
+        }
         if(gen===generation&&(!allowed()||id==null))await pause('GPS konnte nicht gestartet werden.');
       }else{
         if(!navigator.geolocation)throw new Error('Dieses Gerät stellt kein GPS bereit.');
@@ -943,6 +969,7 @@ const P696Tracker = (() => {
       if(document.hidden){hiddenAt ||= Date.now();return;}
       const seit=hiddenAt,weg=seit?Date.now()-seit:0;hiddenAt=0;
       if(!active){nochmal();return;}
+      iosResume?.();
       if(rewatch&&(weg>3000||fixTimeout===null)){
         const luecke=blindDazu(run,seit/1000);
         zurueckAm=takt=Date.now()/1000;rewatch();

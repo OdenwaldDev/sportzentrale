@@ -1033,7 +1033,7 @@
       t.page.style.transition='';go(at+(e.type==='pointerup'&&(t.x-e.clientX)*t.dir>book.clientWidth*.17?t.dir:0));
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
-    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub);else last.textContent='Noch keine Unikate';
+    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
     const special=[...book.querySelectorAll('.ml-slot')].slice(squadPages.length,squadPages.length+Object.keys(SONDER).length);
     let loadId=0,bookmark=null;
     async function history(){
@@ -1085,6 +1085,13 @@
     document.addEventListener('visibilitychange',hideHistory);
     sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',hideHistory),{once:true});
   }
+  function unikatPlaetze(){
+    // Nur neutrale Druckplätze, kein erfundener Besitz oder Entdeckungsstand.
+    return '<div class="ub-stand"><b>Unikate</b><span>1 / 1</span></div><div class="ub-raster">'+
+      unikatSerie.map((_,i)=>{const nr=String(i+1).padStart(2,'0');
+        return '<span class="ub-frei" aria-label="Albumplatz '+nr+'"><b>'+nr+'</b>1/1</span>';
+      }).join('')+'</div>';
+  }
   function unikatAlbum(dlg,d,s,sub){
     const owner=P696Tracker.owner();
     const box=sub.querySelector('.ub-buch');
@@ -1093,7 +1100,7 @@
     async function laden(){
       if(!aktuell()){sub.close();return}
       const nr=++token;
-      box.textContent='Album wird geladen …';
+      box.innerHTML=unikatPlaetze()+'<p role="status">Album wird geladen …</p>';
       let timer;
       try{
         const data=await Promise.race([P696Tracker.rpc('p696_bomber_unikate',{c:d.id}),new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
@@ -1121,8 +1128,8 @@
         };
       }catch{
         if(!aktuell()||nr!==token)return;
-        box.innerHTML='<button class="p696sp-knopf" type="button">Album erneut laden</button><p>Die Verbindung zum Album ist unterbrochen.</p>';
-        box.firstChild.onclick=laden;
+        box.innerHTML=unikatPlaetze()+'<button class="p696sp-knopf" type="button">Album erneut laden</button>';
+        box.querySelector('button').onclick=laden;
       }finally{clearTimeout(timer)}
     }
     const resume=()=>{if(!document.hidden){sub.querySelector('dialog[open]')?.close();laden()}};
