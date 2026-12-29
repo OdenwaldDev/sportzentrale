@@ -897,6 +897,11 @@ const P696 = (() => {
       row.children[n-1].classList.add('neu');
     }catch{}
   }
+  function closeDeskDrawer(){
+    const drawer=dlg?.querySelector('[data-spiel-karten] .rc-drawer[open]');
+    if(!drawer)return false;
+    drawer.open=false;return true;
+  }
   function challengeStand(runde,stand){
     if(!stand||!runde?.spiel||!(Date.parse(runde.start)>Date.now()))return stand;
     return {meter:0,ziel:runde.id==='00000000-0696-4000-8000-000000000002'?696000:stand.ziel};

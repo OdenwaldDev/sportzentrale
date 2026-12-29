@@ -94,18 +94,10 @@
     return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Dein Squad')+
       '<div class="p696sp-k"><p>Squad konnte nicht geladen werden.</p><button type="button" class="p696-btn" data-squad-retry>Erneut laden</button></div></div>';
   }
-  function squadVorschau(s){
-    const rows=s.tabelle?.zeilen;
-    if(!Array.isArray(rows))return squadRetry();
-    const team=rows.filter(x=>x?.name&&!x.meins).slice(0,4);
+  function squadVorschau(){
     return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Squad',ichKnopf,'Vorschau · ohne Wertung')+
-      (team.length?'<div class="p696sp-skgitter">'+team.map(x=>{
-        const gold=Number.isFinite(x.gold)?'<b class="p696sp-sk-wert">'+goldTxt(x.gold)+' Gold</b>':'';
-        return '<div class="p696sp-sk gold" role="group" aria-label="'+esc(x.name)+'"><span class="p696sp-sk-kopf">'+gold+'</span>'+
-          '<span class="p696sp-sk-einheit">RANGLISTE</span><span class="p696sp-sk-bild" aria-hidden="true">'+kartenBild({...x,id:x.spieler})+
-          '</span><span class="p696sp-sk-name" data-long>'+esc(x.name)+'</span><span class="p696sp-sk-status">'+(x.platz?'Platz '+esc(x.platz):'')+'</span></div>';
-      }).join('')+'</div>':'<p>Noch keine Mitspieler in der Tabelle.</p>')+
-      '<button class="p696-btn" type="button" data-go="tab/tabelle">Zur Tabelle</button></div>';
+      '<p class="p696sp-leise">Hier spielen nur gezogene Karten.</p><div class="p696sp-skgitter">'+
+      '<div class="p696sp-sk leer"><span>Freier Platz</span></div>'.repeat(4)+'</div></div>';
   }
   function squadHtml(d,s){
     const q=s.squad,sp=s.spiel;
@@ -975,9 +967,20 @@
         book.insertBefore(paper,last);pages.push(paper);
       }
     }
-    const team=[...(s.squad?.squad||[]),...(s.squad?.bank||[])];
-    chapter('Mannschaft',team.map(k=>karteHtml(k,{nurAnsicht:true,ohneStatus:true})));
-    const owned=new Set((s.spiel?.hand||[]).map(k=>k.sonder));
+    const team=s.vorschau?[]:[...(s.squad?.squad||[]),...(s.squad?.bank||[])];
+    const gap='<span class="ml-missing" aria-label="Noch nicht gesammelt">?</span>';
+    const squadPages=team.map(k=>karteHtml(k,{nurAnsicht:true,ohneStatus:true}));
+    while(!squadPages.length||squadPages.length%4)squadPages.push(gap);
+    chapter('Mannschaft',squadPages);
+    const archiveSlots=[...book.querySelectorAll('.ml-slot:has(.ml-missing)')];
+    function fillArchive(cards){
+      for(const slot of archiveSlots){
+        const number=slot.querySelector('small');
+        slot.replaceChildren(number);
+        slot.insertAdjacentHTML('beforeend',cards.shift()||gap);
+      }
+    }
+    const owned=new Set((s.vorschau?[]:s.spiel?.hand||[]).map(k=>k.sonder));
     chapter('Sonderkarten',Object.keys(SONDER).map(key=>owned.has(key)?heimdruck(key):'<span aria-label="Noch nicht gesammelt">?</span>'));
     if(s.jahr==='gesammelt')chapter('Silvester',jahrKarten.map(([id,t],i)=>'<div class="ml-ny" data-motiv="'+id+'" style="background-position:'+i*50+'% center" role="img" aria-label="'+esc(t)+'"></div>'));
     function bindSlots(){
@@ -998,7 +1001,8 @@
     let at=0,drag=null;
     const paint=()=>{
       pages.forEach((p,i)=>{p.inert=i!==at;p.style.zIndex=String(pages.length-i);p.style.transform=i<at?'rotateY(-103deg)':'rotateY(0deg)';p.style.visibility=i>at+1?'hidden':'visible'});
-      count.textContent=at===0?'Cover':at===pages.length-1?'Unikate':at+' / '+(pages.length-1);
+      const sheet=pages[at],slots=sheet.querySelectorAll('.ml-slot');
+      count.textContent=at===0?'Mörlini':at===pages.length-1?'Unikate':sheet.querySelectorAll('.ml-stick').length+' / '+slots.length+' gesammelt';
       prev.disabled=!at;next.disabled=at===pages.length-1;
     };
     function go(i){
@@ -1030,7 +1034,7 @@
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
     paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub);else last.textContent='Noch keine Unikate';
-    const special=[...book.querySelectorAll('.ml-slot')].slice(team.length,team.length+Object.keys(SONDER).length);
+    const special=[...book.querySelectorAll('.ml-slot')].slice(squadPages.length,squadPages.length+Object.keys(SONDER).length);
     let loadId=0,bookmark=null;
     async function history(){
       const seq=++loadId;let timer;
@@ -1049,7 +1053,7 @@
         }
         const end=pages[at]===last;
         for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
-        pages.pop();chapter('Archiv',extra);pages.push(last);
+        fillArchive(extra);pages.pop();chapter('Archiv',extra);pages.push(last);
         at=bookmark!==null&&end?Math.min(bookmark,pages.length-1):end?pages.length-1:Math.min(at,pages.length-1);bookmark=null;
         Object.keys(SONDER).forEach((key,i)=>{
           const gap=special[i]?.querySelector('[aria-label="Noch nicht gesammelt"]');
@@ -1072,7 +1076,7 @@
       if(!sub.open)return;
       if(owner!==P696Tracker.owner()||states.get(d)!==s){sub.close();return}
       if(document.hidden){
-        loadId++;if(pages[at]?.hasAttribute('data-archive'))bookmark=at;
+        loadId++;fillArchive([]);if(pages[at]?.hasAttribute('data-archive'))bookmark=at;
         sub.querySelector('dialog[open]')?.close();
         for(const paper of pages.slice(1,-1))if(paper.hasAttribute('data-archive')){pages.splice(pages.indexOf(paper),1);paper.remove()}
         at=Math.min(at,pages.length-1);paint();
@@ -1238,10 +1242,16 @@
       return sp.laufkarten_an&&!active&&x.spielbar===true&&['joker','doppelpack','elfmeter','doppelpass'].includes(x.sonder);
     });
     const packs=s.vorschau?[]:tischPacks(sp,s.deskOwner),pack=packs[0];
-    const totals=s.summen||{},distance=Number.isFinite(totals.meter)?km(totals.meter):'·';
+    const totals=s.summen||{},distance=Number.isFinite(totals.meter)?km(totals.meter):'';
+    const measured=n=>Number.isFinite(n)&&n>=0;
+    const readings=[[totals.einheiten,'Einheiten'],[totals.minuten,'Minuten']].filter(([n])=>measured(n));
+    const watch='<section class="rc-wrist"><small>696 RUN CLUB</small>'+
+      (measured(totals.meter)?'<strong>'+distance+' <small>km</small></strong>':'<strong>Dein Laufprofil</strong>')+
+      (readings.length?'<dl>'+readings.map(([n,label])=>'<div><dt>'+label+'</dt><dd>'+n+'</dd></div>').join('')+'</dl>':'')+
+      (!measured(totals.meter)&&!readings.length?'<p>Hier siehst du deine Strecke und Trainingszeit nach dem Lauf.</p>':'')+'</section>';
     const desk='<div class="rc-desk"><div class="rc-objects">'+
       '<button type="button" class="rc-book" data-sammelbuch '+(!s.vorschau&&sp.teilnahme?'data-unikate':'')+' aria-label="Mörlini öffnen"><img src="project696/media/696-moerlini.webp" alt="Mörlini"></button>'+
-      '<button type="button" class="rc-watch" aria-label="Meine Laufwerte" data-desk-open="stats"><img src="project696/media/696-watch.webp" alt=""><b>'+distance+'<small>KM</small></b></button>'+
+      '<button type="button" class="rc-watch" aria-label="Meine Laufwerte" data-desk-open="stats"><img src="project696/media/696-watch.webp" alt=""><b>'+(distance?distance+'<small>KM</small>':'696')+'</b></button>'+
       (pack?'<button type="button" class="rc-parcel" data-spiel="oeffnen" data-pack="'+esc(pack.id)+'" aria-label="'+esc(packName(pack))+' öffnen · '+packs.length+(packs.length===1?' Pack':' Packs')+'">'+packs.slice(0,4).reverse().map(x=>packSvg(x.stufe,false,lookArt(x))).join('')+'</button>':'')+
       (visible.length?'<button type="button" class="rc-stack" data-desk-open="hand" aria-label="Meine Karten öffnen · '+visible.length+(visible.length===1?' Karte':' Karten')+'">'+visible.slice(0,6).reverse().map(x=>'<span class="rc-mini">'+heimdruck(x.sonder)+'</span>').join('')+'</button>':'<span class="ml-rest" role="img" aria-label="Leere Kartenablage">Karten</span>')+
       '</div></div>';
@@ -1261,7 +1271,7 @@
     const mauerBlock=(titel,liste,best,strecke)=>!(liste||[]).length?'':'<div class="p696sp-mauerblock" data-mauern="'+strecke+'"><div class="p696sp-zeile zwischen p696sp-zeitenkopf"><b class="p696sp-heim mittel">'+titel.replace(/(10|5) km$/, '<span class="rc-unit">$1 km</span>')+'</b><span class="p696sp-leise klein">'+(best?'Bestzeit '+dauer(best):'noch keine Zeit')+'</span></div><ul class="p696sp-mauern2">'+mauern(liste,best)+'</ul></div>';
     return '<div class="p696sp p696sp-seite" data-spiel-karten data-frisch="karten">'+kopf('','Meine Sammlung',ichKnopf,'')+desk+
       '<details class="rc-drawer" data-drawer="hand"><summary>Karten · '+hand.length+'</summary>'+fach+jahrPlatz(d,s,true)+(EX?EX.startZeilen(sp):'')+handTxt+'</details>'+
-      '<details class="rc-drawer" data-drawer="stats"><summary>Meine Laufwerte</summary><p>'+distance+' km · '+esc(totals.einheiten??'·')+' Einheiten · '+esc(totals.minuten??'·')+' min</p>'+
+      '<details class="rc-drawer" data-drawer="stats"><summary>Meine Laufwerte</summary>'+watch+
       (Number.isInteger(st.n)&&st.schritte?'<div class="p696sp-stempelkarte"><div class="p696sp-zeile zwischen p696sp-sammelkopf"><b class="p696sp-heim mittel">Stempelkarte</b><span class="p696sp-leise klein">'+esc(n)+' von 16 Einheiten</span></div><div class="p696sp-stempel2" role="group" aria-label="16 Trainingsstempel">'+stempel+'</div>'+
         '<p class="p696sp-goldtext">'+(naechster?'Noch '+(naechster-n)+(naechster-n===1?' Einheit':' Einheiten')+' bis zum '+esc(STUFE[schritte[naechster]])+'-Pack.'+(letzter&&letzter!==naechster?' Am Ende wartet ein '+esc(STUFE[schritte[letzter]])+'-Pack.':'') :n>=16?'Stempelkarte voll.':'')+'</p></div>':'')+
       (sp.mauern?.liste?.length||sp.mauern?.zehn?.length?'<div class="p696sp-k rc-milestones">'+mauerBlock('Schallmauern 5 km',sp.mauern?.liste,sp.mauern?.best,5)+mauerBlock('Schallmauern 10 km',sp.mauern?.zehn,sp.mauern?.best_zehn,10)+
@@ -1697,10 +1707,11 @@
       for(const obj of desk.querySelectorAll('[data-desk-open]'))obj.onclick=()=>{
         const drawer=dlg.querySelector('[data-drawer="'+obj.dataset.deskOpen+'"]');
         if(!drawer)return;
+        for(const other of dlg.querySelectorAll('.rc-drawer[open]'))if(other!==drawer)other.open=false;
         drawer.open=true;drawer.querySelector('summary').focus({preventScroll:true});
         drawer.scrollIntoView({block:'start',behavior:'instant'});
         drawer.ontoggle=()=>{
-          if(drawer.open||!obj.isConnected)return;
+          if(drawer.open||!obj.isConnected||dlg.querySelector('.rc-drawer[open]'))return;
           desk.closest('.rc-desk').scrollIntoView({block:'start',behavior:'instant'});obj.focus({preventScroll:true});
           if(motion())obj.animate([{scale:1.16},{scale:1}],{duration:235,easing:'ease-out'});
         };

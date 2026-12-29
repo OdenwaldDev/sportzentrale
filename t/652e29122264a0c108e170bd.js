@@ -621,7 +621,7 @@
       toggler.setAttribute('aria-expanded',String(!drawer.inert));
       return;
     }
-    const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){dlg.close();return;}
+    const btn=e.target.closest('[data-go]');if(!btn)return;if(btn.dataset.go==='zu'){if(!closeDeskDrawer())dlg.close();return;}
     if(viewOwner!==me()){dlg.close();return;}
     if(busy){
       if(pulseNavigation&&/^tab\/[a-z]+$/.test(btn.dataset.go)&&dlg.contains(btn))pulseNavigation.target=btn.dataset.go;
@@ -958,6 +958,7 @@
       dlg.addEventListener('cancel',e=>{
         if(dismissRunTools(e,dlg))return;
         const menu=openOptions();
+        if(e.target===dlg&&!menu&&closeDeskDrawer()){e.preventDefault();return;}
         if(e.target!==dlg||!menu)return;
         e.preventDefault();
         menu.open=false;

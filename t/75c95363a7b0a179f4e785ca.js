@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.961',v:'0.99.961',datum:'2026-12-29',titel:'696 Run Club',kurz:'Deine Sammlung',punkte:[{t:'Die Squad-Vorschau zeigt freie Plätze statt Ranglistenspielern. Mörlini füllt freie Plätze mit archivierten Karten. Von der Laufuhr kommst du direkt zurück zum Tisch.'}]},
   {id:'0.99.960',v:'0.99.960',datum:'2026-12-29',titel:'696 Run Club',kurz:'Einstieg beim App-Start',punkte:[{t:'Der Run Club lädt den Einstieg automatisch nach, wenn die App deine Rolle erst während des Starts erkennt.'}]},
   {id:'0.99.959',v:'0.99.959',datum:'2026-12-29',titel:'696 Run Club',kurz:'Direkter Einstieg',punkte:[{t:'Der 696 Run Club öffnet sich über Heute auch dann, wenn der Kilometerstand fehlt oder später eintrifft.'}]},
   {id:'0.99.958',v:'0.99.958',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufchallenge',punkte:[{t:'Im Run Club steht auch bei älteren Trophäen, Rückblicken und geteilten Ergebnissen der Name Laufchallenge.'}]},
