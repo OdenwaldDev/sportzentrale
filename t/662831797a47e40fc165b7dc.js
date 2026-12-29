@@ -195,7 +195,7 @@ async function fbExcel(report,valid){
 }
 function fbPostenForm(main,d,valid,finish){
  const month=d.heute.slice(0,7),id='plan-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
- main.innerHTML=`<form><h2>Posten planen</h2><p>Volksbank Kurpfalz · Abteilung Fußball</p>
+ main.innerHTML=`<form class="fbReceipt fbSchedule"><h2>Posten planen</h2><p>Volksbank Kurpfalz · Abteilung Fußball</p>
  <label>Bezeichnung<input name="titel" required maxlength="100" placeholder="z. B. Platzpflege"></label>
  <label>Richtung<select name="typ"><option value="ausgabe">Ausgabe</option><option value="einnahme">Einnahme</option></select></label>
  <label>Betrag je Termin in Euro<input name="betrag" required inputmode="decimal"></label>
@@ -203,20 +203,46 @@ function fbPostenForm(main,d,valid,finish){
  <label>Erster Monat<input type="month" name="start" required min="${month}" value="${month}"></label>
  <label hidden>Letzter Monat, optional<input type="month" name="ende"></label>
  <label>Planung<select name="sicherheit"><option value="geplant">Geplant</option><option value="fest">Fest</option><option value="unsicher">Unsicher</option></select></label>
- <p>Nur offene Beträge erfassen. Bereits verknüpfte Partnerrechnungen sind enthalten. Hier wird kein Geld bewegt.</p><p role="status"></p><button>Posten speichern</button> <button type="button">Abbrechen</button></form>`;
+ <output></output><p>Nur offene Beträge erfassen. Bereits verknüpfte Partnerrechnungen sind enthalten. Hier wird kein Geld bewegt.</p><p role="status"></p><button>Posten speichern</button> <button type="button">Abbrechen</button></form>`;
  const form=main.querySelector('form'),el=form.elements,msg=form.querySelector('[role=status]');
  el.rhythmus.onchange=()=>{el.ende.parentElement.hidden=el.rhythmus.value==='einmalig';el.ende.value=''};
- form.querySelector('[type=button]').onclick=()=>finish(false);
+ const back=form.querySelector('[type=button]'),preview=form.querySelector('output');
+ back.onclick=()=>finish(false);
+ function readPlan(){
+  const obj=Object.fromEntries(new FormData(form));
+  const raw=obj.betrag.trim().replace(/^(\d{1,3}(?:\.\d{3})+),([0-9]{1,2})$/,(_,whole,cents)=>whole.replaceAll('.','')+','+cents);
+  obj.betrag=Number(raw.replace(',','.'));
+  if(!/^\d{1,8}([,.]\d{1,2})?$/.test(raw)||!(obj.betrag>0)||obj.start<month||obj.ende&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(obj.ende)||obj.ende<obj.start))return null;
+  const dates=fbRaten(obj,d.heute);
+  if(!dates?.length)return null;
+  return {obj,count:dates.length};
+ }
+ form.oninput=form.onchange=()=>{
+  if(form.dataset.saving)return;
+  const plan=readPlan();
+  preview.textContent='';
+  if(!plan)return;
+  const {count,obj}=plan;
+  const sum=(Math.round(obj.betrag*100)*count/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+  preview.textContent=(obj.ende||obj.rhythmus==='einmalig'?'':'Im 36-Monats-Plan · ')+count+(count===1?' Termin':' Termine')+' · '+sum;
+ };
  form.onsubmit=async ev=>{
   ev.preventDefault();if(!valid()||form.dataset.saving)return;
-  const obj=Object.fromEntries(new FormData(form)),betrag=Number(obj.betrag.replace(',','.'));
-  if(!obj.titel.trim()||!/^\d{1,8}([,.]\d{1,2})?$/.test(obj.betrag)||!(betrag>0)||obj.ende&&(obj.ende<obj.start||!fbRaten(obj,d.heute))){msg.textContent='Betrag und Zeitraum prüfen.';return}
+  const plan=readPlan();
+  if(!plan||!plan.obj.titel.trim()){msg.textContent='Bezeichnung, Betrag und Zeitraum prüfen. Ohne Endmonat beginnt der Posten innerhalb der nächsten 36 Monate.';return}
+  const {obj}=plan,{betrag}=obj;
+  let timer;
   form.dataset.saving='1';form.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
-   const {error}=await SVB.sb.from('finanz_docs').insert({col:'posten',id,data:{name:obj.titel.trim(),aktiv:true,kasse:'abteilung',typ:obj.typ,betrag,start:obj.start,ende:obj.ende||null,rhythmus:obj.rhythmus,sicherheit:obj.sicherheit,kategorie:'Sonstiges'}});
+   const {error}=await Promise.race([SVB.sb.from('finanz_docs').insert({col:'posten',id,data:{name:obj.titel.trim(),aktiv:true,kasse:'abteilung',typ:obj.typ,betrag,start:obj.start,ende:obj.ende||null,rhythmus:obj.rhythmus,sicherheit:obj.sicherheit,kategorie:'Sonstiges'}}),new Promise((_,reject)=>{timer=setTimeout(reject,15000)})]);
    if(error)throw error;
    if(valid())finish(true);
-  }catch{msg.textContent='Speicherung unbestätigt. Bitte Übersicht prüfen.';delete form.dataset.saving;form.querySelectorAll('button').forEach(b=>b.disabled=false)}
+  }catch{
+   if(!valid()||!main.contains(form))return;
+   msg.textContent='Speicherung unbestätigt. Prüfe zuerst den Zahlungsplan.';
+   form.querySelectorAll('input,select').forEach(field=>field.disabled=true);
+   back.disabled=false;back.textContent='Stand neu laden';back.onclick=()=>finish('reload');back.focus();
+  }finally{clearTimeout(timer)}
  };
 }
 
@@ -342,7 +368,7 @@ function fbOeffnen(check=false){
   const horizon=rows.filter(r=>active.has(r.art)&&future(r)&&r.tag.startsWith(year));
   const overdue=rows.filter(r=>r.art==='Offen'&&!future(r));
   const pending=d.rechnungen.filter(r=>!r.bezahlt&&r.status==='offen').sort((a,b)=>String(a.tag).localeCompare(String(b.tag)));
-  const pruefbar=r=>d.schreiben===true&&sponsoring&&r.versand===true&&!!r.rid&&!!r.nr&&hatBetrag(r)&&+r.betrag>0;
+  const pruefbar=r=>d.schreiben===true&&sponsoring&&r.versand===true&&!!r.rid&&!!String(r.nr??'').trim()&&hatBetrag(r)&&+r.betrag>0;
   const anzahl=pending.filter(pruefbar).length;
   const titel=!pending.length?'Keine offenen Rechnungen':anzahl?'Zahlungseingänge · '+anzahl+' prüfen':
    pending.length===1?'1 offene Rechnung':pending.length+' offene Rechnungen';
@@ -352,7 +378,12 @@ function fbOeffnen(check=false){
    const due=offen.every(hatBetrag)?money(offen.reduce((a,r)=>a+Math.round(r.betrag*100),0)):'Summe unvollständig';
    return '<h3>'+esc(bank)+'</h3><p>Versandt und offen · '+due+'</p>'+batch.map(r=>{
     const i=d.rechnungen.indexOf(r);
-    return '<div class="fbBill"><b>'+esc(r.firma)+' · '+(hatBetrag(r)?money(Math.round(r.betrag*100)):'Betrag fehlt')+'</b><br>'+esc(r.nr)+' · '+(r.tag?'fällig '+esc(date(r.tag)):'Fälligkeit fehlt')+
+    const name=String(r.firma||'').trim()||'Firma fehlt';
+    const number=String(r.nr||'').trim();
+    return '<div class="fbBill"><b lang="de">'+esc(name).replace(/(stätten|verwaltung[s]?|gesellschaft[s]?|dienstleistungs|versicherung[s]?)(?=[a-zäöüß]{4})/gi,'$1&shy;')+'</b>'+
+     '<div class="fbAmount">'+(hatBetrag(r)?money(Math.round(r.betrag*100)):'Betrag fehlt')+'</div>'+
+     '<div class="fbDue">'+(r.tag?'Fällig am '+esc(date(r.tag)):'Fälligkeit fehlt')+'</div>'+
+     '<div class="fbNumber">'+(number?'Nr. '+esc(number):'Rechnungsnummer fehlt')+'</div>'+
     (!r.versand?'<p>Versand nicht bestätigt</p>':(r.gemeldet?'<p>Zahlung gemeldet</p>':'')+(pruefbar(r)?'<button data-bill="'+i+'" data-rid="'+esc(r.rid)+'">Eingang prüfen</button>':''))+'</div>';
    }).join('');
   }).join('');
@@ -400,16 +431,457 @@ function fbOeffnen(check=false){
   main.querySelectorAll('[data-bill]').forEach(b=>b.onclick=()=>{
    const r=d.rechnungen[+b.dataset.bill];if(!valid()||busy)return;
    edit=true;seq++;
-   main.innerHTML=`<form><h2>Eingang bestätigen</h2><p>${esc(r.firma)} · ${esc(r.nr)}</p><h3>${money(Math.round(r.betrag*100))}</h3><p>${esc(r.bank||'Zielkonto auf der Rechnung prüfen')}</p><label>Buchungstag<input type="date" name="tag" required max="${d.heute}"></label>
-   <p>Nur nach vollständiger Gutschrift bestätigen. Die Rechnung wird bezahlt markiert, die Zahlungsaufgabe geschlossen und der Plan neu geladen. Der Kontostand bleibt unverändert.</p><p role="status"></p><button>Vollständig eingegangen</button> <button type="button">Abbrechen</button></form>`;
-   const form=main.querySelector('form');
-   form.querySelector('[type=button]').onclick=()=>{edit=false;check=true;draw()};
+   main.innerHTML=`<form class="fbReceipt"><h2 tabindex="-1">Eingang bestätigen</h2>
+   <div class="fbBill"><b lang="de">${esc(r.firma||'Firma fehlt')}</b><div class="fbAmount">${money(Math.round(r.betrag*100))}</div>
+   <div class="fbDue">${esc(r.bank||'Zielkonto auf der Rechnung prüfen')}</div><div class="fbNumber">Nr. ${esc(r.nr)}</div></div>
+   <label>Buchungstag<input type="date" name="tag" required max="${d.heute}"></label>
+   <p>Nur bei vollständiger Gutschrift bestätigen. Rechnung und Aufgabe werden abgeschlossen. Der Kontostand bleibt unverändert.</p><p role="status"></p><button>Vollständig eingegangen</button> <button type="button">Abbrechen</button></form>`;
+   const form=main.querySelector('form'),back=form.querySelector('[type=button]'),status=form.querySelector('[role=status]');
+   form.querySelector('h2').focus();
+   let uncertain=false;
+   back.onclick=()=>{
+    if(!valid()||busy||!main.contains(form))return;
+    edit=false;check=true;
+    if(uncertain){main.textContent='Rechnung wird geprüft …';load();return}
+    draw();main.querySelector('[data-bill="'+b.dataset.bill+'"]')?.focus();
+   };
    form.onsubmit=async ev=>{
-    ev.preventDefault();if(!valid()||busy)return;
-    busy=true;form.querySelectorAll('button').forEach(x=>x.disabled=true);
+    ev.preventDefault();if(!valid()||busy||uncertain||!main.contains(form)||!form.reportValidity())return;
+    busy=true;form.querySelectorAll('button,input').forEach(x=>x.disabled=true);
+    status.textContent='Eingang wird bestätigt …';
+    let timer;
     try{
-     const res=await SVB.sb.rpc('finanzblick_eingang',{p_id:r.rid,p_tag:form.elements.tag.value,p_brutto:r.betrag,p_nr:r.nr});
+     const res=await Promise.race([SVB.sb.rpc('finanzblick_eingang',{p_id:r.rid,p_tag:form.elements.tag.value,p_brutto:r.betrag,p_nr:r.nr}),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})]);
      if(res.error||res.data!==true)throw Error();
      if(valid()){edit=false;check=true;main.textContent='Eingang erfasst';await load()}
-    }catch{form.querySelector('[role=status]').textContent='Eingang nicht bestätigt. Bitte neu laden und prüfen.'}
-    finally{busy=false;form.querySelectorAll('button').forEach(x=>x.disabled=false)}
+    }catch{
+     if(!valid()||!main.contains(form))return;
+     uncertain=true;status.textContent='Zahlungsstatus unklar. Prüfe den aktuellen Stand, bevor du erneut bestätigst.';
+     form.querySelector('button:not([type=button])').hidden=true;back.textContent='Stand neu laden';back.disabled=false;back.focus();
+    }finally{clearTimeout(timer);busy=false}
+   };
+  });
+  main.querySelector('[data-new]').onclick=()=>{
+   if(!valid()||busy)return;
+   edit=true;seq++;
+   fbPostenForm(main,d,valid,async saved=>{
+    edit=false;
+    if(saved){main.textContent=saved==='reload'?'Stand wird geladen …':'Posten gespeichert';await load()}else{draw();main.querySelector('[data-new]')?.focus()}
+   });
+  };
+  main.querySelector('[data-export]').onclick=async ev=>{
+   if(!valid())return;
+   const b=ev.currentTarget;b.disabled=true;
+   try{await fbExcel(fbMappe(d,visible,year,active),valid)}
+   catch(e){if(valid()&&e.name!=='AbortError'&&b.isConnected)main.querySelector('[data-info]').textContent='Export nicht verfügbar. Bitte im Browser versuchen.'}
+   finally{b.disabled=false}
+  };
+  main.querySelector('[data-reload]').onclick=()=>load();
+  main.querySelector('[data-reset]').onclick=()=>{year='';active.clear();for(const a of ['Offen','Vertrag','Plan'])active.add(a);draw()};
+  for(const b of main.querySelectorAll('[data-year],[data-kind]'))b.onclick=()=>{
+   const {year:y,kind:a}=b.dataset;
+   if(y)year=year===y?'':y;else if(active.has(a))active.delete(a);else active.add(a);
+   draw();main.querySelector(y?'[data-year="'+y+'"]':'[data-kind="'+a+'"]').focus({preventScroll:true});
+  };
+  if(k)main.querySelector('[data-edit]').onclick=()=>{
+   if(!valid()||busy)return;
+   edit=true;seq++;
+   main.innerHTML=`<form class="fbReceipt fbBalance"><h2>Kontostand</h2><p>Volksbank Kurpfalz · Abteilung Fußball<br>${date(d.heute)}</p>
+    <label for="fbSaldo">Kontostand in Euro</label><div class="fbSigned"><input id="fbSaldo" name="saldo" inputmode="decimal" placeholder="0,00" required aria-describedby="fbSaldoInfo"><button type="button" aria-label="Vorzeichen wechseln" data-sign>±</button></div><output id="fbSaldoInfo"></output>
+    <label>Liquiditätspuffer in Euro<input name="reserve" inputmode="decimal" value="${esc(reserve===null?'':(reserve/100).toFixed(2).replace('.',','))}" required aria-describedby="fbReserveInfo"></label><output id="fbReserveInfo"></output>
+    <p role="status"></p><button>Speichern</button> <button type="button">Abbrechen</button></form>`;
+   const form=main.querySelector('form'),back=form.querySelector('[type=button]:not([data-sign])'),msg=form.querySelector('p[role]');
+   let reload=false;
+   const amount=input=>{
+    const v=input.value.trim().replace(/\s*€$/,'').replace(/^−/,'-');
+    // Ein einzelner Punkt vor drei Stellen ist als Dezimalzeichen mehrdeutig.
+    const raw=/^-?\d{1,3}(?:\.\d{3}){1,2},\d{1,2}$/.test(v)?v.replaceAll('.',''):v;
+    const value=/^-?\d{1,9}([,.]\d{1,2})?$/.test(raw)?Number(raw.replace(',','.')):NaN;
+    const invalid=!Number.isFinite(value)||input.name==='reserve'&&value<0;
+    input.setAttribute('aria-invalid',String(!!v&&invalid));
+    form.querySelector('#'+input.getAttribute('aria-describedby')).textContent=!v?'':!Number.isFinite(value)?'Beispiel: 1.250,00':invalid?'Der Puffer darf nicht negativ sein.':money(Math.round(value*100));
+    return invalid?NaN:value;
+   };
+   for(const input of form.querySelectorAll('input')){input.oninput=()=>amount(input);amount(input)}
+   form.querySelector('[data-sign]').onclick=()=>{
+    if(!valid()||busy||reload||!main.contains(form))return;
+    const field=form.elements.saldo,v=field.value.trim();
+    field.value=/^[-−]/.test(v)?v.slice(1):'-'+v;
+    amount(field);field.focus();
+   };
+   form.elements.saldo.focus();
+   back.onclick=()=>{
+    if(!valid()||busy||!main.contains(form))return;
+    edit=false;
+    if(reload){main.textContent='Kontostand wird geladen …';load();return}
+    draw();main.querySelector('[data-edit]')?.focus();
+   };
+   form.onsubmit=async ev=>{
+    ev.preventDefault();if(!valid()||busy||reload||!main.contains(form)||!form.reportValidity())return;
+    const saldo=amount(form.elements.saldo),reserve=amount(form.elements.reserve);
+    if(!Number.isFinite(saldo)||!Number.isFinite(reserve)){
+     (Number.isFinite(saldo)?form.elements.reserve:form.elements.saldo).focus();return;
+    }
+    busy=true;form.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+    msg.textContent='Wird gespeichert …';
+    let timer,stale=false;
+    try{
+     const r=await Promise.race([SVB.sb.rpc('finanzblick_stand',{p_stand:d.konto.stand,p_tag:d.heute,p_saldo:saldo,p_reserve:reserve}),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000)})]);
+     stale=!r.error&&r.data===false;
+     if(r.error||r.data!==true)throw Error();
+     if(valid()){edit=false;main.textContent='Gespeichert. Aktualisiere …';await load()}
+    }catch{
+     if(!valid()||!main.contains(form))return;
+     reload=true;msg.textContent=stale?'Nicht gespeichert. Prüfe den aktuellen Kontostand und das Datum.':'Speicherstatus unklar. Prüfe zuerst den aktuellen Stand.';
+     form.querySelector('button:not([type=button])').hidden=true;back.textContent='Stand neu laden';back.disabled=false;back.focus();
+    }finally{clearTimeout(timer);busy=false}
+   };
+  };
+ }
+ load();
+}
+
+/* =====================================================================
+   SV/BSC · Health-Kern: Erholung, Schlaf und Belastung aus Tageswerten
+   Reine Rechnung ohne Oberfläche, ohne Netz, ohne Speicher. Läuft im
+   Browser (window.HZK) und in Node (module.exports) für die Tests.
+
+   Grundsätze (docs/health/SCORES.md):
+   - Nur gemessene Werte. Fehlend ist nie null, nichts wird geschätzt.
+   - Jeder Wert wird mit der eigenen Vergangenheit verglichen, nie mit
+     anderen Spielern. Gleiche Messart, gleiche Quelle (HRV SDNN und
+     RMSSD werden nie gemischt).
+   - Ein Score entsteht erst mit genug eigener Vergangenheit, sonst
+     „im Aufbau“ mit dem, was noch fehlt.
+   - Jeder Score nennt seine Grundlage, seine Sicherheit und die
+     Faktoren, die ihn bewegt haben. Keine Diagnose.
+   - Der Tagescheck geht vor: Wer krank ist, bekommt keinen Score.
+   ===================================================================== */
+(function(root){
+'use strict';
+
+const GRENZEN={
+ sleep:[60,1440],        // Minuten
+ rhr:[25,140],           // bpm
+ hrv:[3,300],            // ms
+ resp:[5,40],            // Atemzüge je Minute
+ spo2:[70,100],          // %
+ temp:[-5,5],            // Abweichung Hauttemperatur in °C
+ kcal:[0,10000],
+ steps:[0,100000],
+ load:[0,5000]           // Minuten × Anstrengung
+};
+const zahl=(k,v)=>{
+ if(typeof v!=='number'||!Number.isFinite(v))return null;
+ const g=GRENZEN[k];
+ if(g&&(v<g[0]||v>g[1]))return null;
+ return v;
+};
+const werte=a=>a.filter(v=>typeof v==='number'&&Number.isFinite(v));
+const mittel=a=>{a=werte(a);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+function median(a){
+ a=werte(a).sort((x,y)=>x-y);
+ if(!a.length)return null;
+ const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;
+}
+function streuung(a){
+ // Robuste Streuung: 1,4826 × MAD, nie unter einem kleinen Boden.
+ a=werte(a);if(a.length<2)return null;
+ const m=median(a);
+ return 1.4826*median(a.map(v=>Math.abs(v-m)));
+}
+function sd(a){
+ a=werte(a);if(a.length<2)return null;
+ const m=mittel(a);
+ return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));
+}
+const klemm=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rund=v=>v===null?null:Math.round(v);
+
+/* Vergleich eines Werts mit der eigenen Vergangenheit.
+   tage: ältester zuerst, letzter Eintrag ist der Bewertungstag.
+   Gibt null, wenn zu wenig Vergangenheit da ist. */
+function abweichung(tage,{min=10,fenster=28,boden=0,log=false}={}){
+ const heute=tage[tage.length-1];
+ if(!Number.isFinite(heute)||(log&&heute<=0))return null;
+ const prior=werte(tage.slice(Math.max(0,tage.length-1-fenster),-1)).filter(v=>!log||v>0);
+ if(prior.length<min)return null;
+ const f=log?Math.log:v=>v;
+ const p=prior.map(f),x=f(heute);
+ const m=median(p);
+ const s=Math.max(streuung(p)||0,sd(p)?sd(p)*0.5:0,boden);
+ if(!s)return {z:0,mitte:log?Math.exp(m):m,tage:prior.length};
+ return {z:(x-m)/s,mitte:log?Math.exp(m):m,tage:prior.length};
+}
+
+/* HRV nach Plews und Buchheit: ln-Wert, 7-Tage-Mittel gegen die
+   eigene Spanne (Mittel ± 0,5 SD der letzten 28 Tage). */
+function hrvLage(tage){
+ const ln=Array.from(tage).map(v=>zahl('hrv',v)===null?null:Math.log(v));
+ const n=ln.length;
+ if(ln[n-1]===null)return null;
+ const roll=[];
+ for(let i=0;i<n;i++){
+  const w=werte(ln.slice(Math.max(0,i-6),i+1));
+  roll.push(w.length>=3?mittel(w):null);
+ }
+ const basis=werte(ln.slice(Math.max(0,n-29),-1));
+ if(basis.length<14||roll[n-1]===null)return null;
+ const m=mittel(basis),s=sd(basis)||0.05,swc=0.5*s;
+ const heute=ln[n-1],woche=roll[n-1];
+ const lage=woche<m-swc?'unter':woche>m+swc?'ueber':'normal';
+ return {z:(heute-m)/s,zWoche:(woche-m)/s,lage,swc,mitte:Math.exp(m),tage:basis.length,
+  spanne:[Math.exp(m-swc),Math.exp(m+swc)]};
+}
+
+// Gleiche Zielauswahl wie hzPlanPruefen in svm107.js. Kein erfundenes persönliches Ziel.
+function schlafziel(ziel,vorher){
+ if(Number.isInteger(ziel)&&ziel>=300&&ziel<=720&&ziel%15===0)return {min:ziel,art:'Ziel'};
+ const basis=werte(vorher.slice(-28));
+ if(basis.length>=3)return {min:median(basis),art:'Median'};
+ return {min:480,art:'Vergleichswert'};
+}
+const gewicht={hrv:.4,rhr:.3,sleep:.3,resp:.1,temp:.1};
+const teil=z=>klemm(50+18*z,0,100);
+
+/* Erholung
+   eingabe: {sleep:[min], rhr:[bpm], hrv:[ms], hrvArt:'rmssd'|'sdnn', resp:[], temp:[],
+             ziel: Schlafziel in Minuten, check:'krank'|'muede'|null}
+   Alle Reihen gleich lang, letzter Eintrag = Bewertungstag. */
+function erholung(e){
+ const aus={name:'Erholung',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ if(e.check==='krank'){aus.hinweis='Heute pausieren. Der Tagescheck geht vor.';return aus}
+ const teile=[];
+ const artBekannt=['sdnn','rmssd'].includes(e.hrvArt);
+ const hrv=e.hrv&&artBekannt?hrvLage(e.hrv):null;
+ if(hrv){
+  teile.push({k:'hrv',w:gewicht.hrv,s:teil(0.6*hrv.z+0.4*hrv.zWoche),tage:hrv.tage});
+  aus.grundlage.push('HRV ('+(e.hrvArt==='sdnn'?'SDNN':'RMSSD')+') · '+hrv.tage+' Tage Vergleich · deine Spanne '+
+   rund(hrv.spanne[0])+' bis '+rund(hrv.spanne[1])+' ms');
+  if(hrv.lage==='unter')aus.faktoren.push({k:'hrv',t:'HRV im Wochenmittel unter deiner Spanne',r:-1});
+  else if(hrv.lage==='ueber')aus.faktoren.push({k:'hrv',t:'HRV im Wochenmittel über deiner Spanne',r:1});
+ }else if(e.hrv&&!artBekannt)aus.fehlt.push('HRV: Messart fehlt oder wechselt');
+ else aus.fehlt.push(e.hrv?'HRV: mindestens 14 frühere Tage nötig':'HRV wird nicht geliefert');
+ const rhr=e.rhr?abweichung(e.rhr.map(v=>zahl('rhr',v)),{boden:1}):null;
+ if(rhr){
+  teile.push({k:'rhr',w:gewicht.rhr,s:teil(-rhr.z),tage:rhr.tage});
+  aus.grundlage.push('Ruhepuls · Median '+rund(rhr.mitte)+' bpm aus '+rhr.tage+' Tagen');
+  if(rhr.z>=1.5)aus.faktoren.push({k:'rhr',t:'Ruhepuls deutlich über deinem Normalwert',r:-1});
+  else if(rhr.z<=-1)aus.faktoren.push({k:'rhr',t:'Ruhepuls unter deinem Normalwert',r:1});
+ }else aus.fehlt.push('Ruhepuls: mindestens 10 frühere Tage nötig');
+ const sl=e.sleep?e.sleep.map(v=>zahl('sleep',v)):[];
+ const heute=sl[sl.length-1];
+ const {min:ziel,art}=schlafziel(e.ziel,sl.slice(0,-1));
+ if(heute!==null&&heute!==undefined&&werte(sl.slice(-29,-1)).length>=3){
+  const r=heute/ziel;
+  const s=klemm(r>=1?100:100*Math.pow(r,2),0,100);
+  teile.push({k:'sleep',w:gewicht.sleep,s,tage:werte(sl).length});
+  const minuten=rund(heute);
+  aus.grundlage.push('Schlaf · '+Math.floor(minuten/60)+' h '+minuten%60+' min von '+rund(ziel)+' min · '+art);
+  if(r<0.8)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Deutlich weniger geschlafen als dein Ziel':'Deutlich unter dem Vergleichswert',r:-1});
+  else if(r>=1)aus.faktoren.push({k:'sleep',t:art==='Ziel'?'Schlafziel erreicht':'Vergleichswert erreicht',r:1});
+ }else aus.fehlt.push('Schlaf der letzten Nacht fehlt');
+ const resp=e.resp?abweichung(e.resp.map(v=>zahl('resp',v)),{boden:0.5}):null;
+ if(resp){
+  teile.push({k:'resp',w:gewicht.resp,s:teil(-Math.max(0,resp.z)),tage:resp.tage});
+  if(resp.z>=2)aus.faktoren.push({k:'resp',t:'Atemfrequenz im Schlaf ungewöhnlich hoch',r:-1});
+ }
+ const temp=e.temp?werte(e.temp.slice(-1)).map(v=>zahl('temp',v))[0]:null;
+ if(temp!==null&&temp!==undefined){
+  teile.push({k:'temp',w:gewicht.temp,s:klemm(100-Math.max(0,temp-0.3)*100,0,100),tage:1});
+  if(temp>=0.8)aus.faktoren.push({k:'temp',t:'Hauttemperatur in der Nacht erhöht',r:-1});
+ }
+ const phys=teile.filter(t=>t.k==='hrv'||t.k==='rhr');
+ if(!phys.length||teile.length<2){aus.hinweis='Vergleich im Aufbau';return aus}
+ const w=teile.reduce((s,t)=>s+t.w,0);
+ aus.score=rund(teile.reduce((s,t)=>s+t.s*t.w,0)/w);
+ const lang=teile.filter(t=>t.tage>=21).length;
+ aus.sicherheit=hrv&&rhr&&teile.some(t=>t.k==='sleep')&&lang>=2?'hoch':phys.length&&teile.length>=2?'mittel':'niedrig';
+ if(e.check==='muede'){aus.score=Math.min(aus.score,55);aus.faktoren.unshift({k:'check',t:'Du fühlst dich nicht ganz fit',r:-1})}
+ aus.teile=teile.map(t=>({k:t.k,score:rund(t.s),gewicht:t.w}));
+ aus.stufe=aus.score>=67?'gut':aus.score>=40?'mittel':'niedrig';
+ return aus;
+}
+
+/* Schlaf
+   eingabe: {dauer:[min], mitte:[Minuten nach 18 Uhr], imBett:[min], ziel} */
+function schlaf(e){
+ const aus={name:'Schlaf',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ const d=(e.dauer||[]).map(v=>zahl('sleep',v));
+ const heute=d[d.length-1];
+ if(heute===null||heute===undefined){aus.fehlt.push('Keine Nacht erfasst');return aus}
+ const {min:ziel,art}=schlafziel(e.ziel,d.slice(0,-1));
+ const teile=[];
+ aus.vergleich={art,min:ziel,differenz:heute-ziel};
+ const r=heute/ziel;
+ teile.push({k:'dauer',w:.6,s:klemm(r>=1?100:100*Math.pow(r,1.6),0,100)});
+ aus.grundlage.push('Dauer · '+Math.round(r*100)+ ' % · '+art+' '+rund(ziel)+' min');
+ if(r<0.85)aus.faktoren.push({k:'dauer',t:'Kürzer als dein Ziel',r:-1});
+ const mitte=werte((e.mitte||[]).slice(-7));
+ if(mitte.length>=4){
+  const s=sd(mitte);
+  teile.push({k:'regel',w:.25,s:klemm(100-(s-30)*100/90,0,100)});
+  aus.grundlage.push('Regelmäßigkeit · Schlafmitte schwankt um '+rund(s)+' min ('+mitte.length+' Nächte)');
+  if(s>75)aus.faktoren.push({k:'regel',t:'Unregelmäßige Schlafzeiten',r:-1});
+ }else aus.fehlt.push('Regelmäßigkeit: mindestens 4 Nächte mit Uhrzeit');
+ const bett=zahl('sleep',(e.imBett||[])[(e.imBett||[]).length-1]);
+ if(bett&&bett>=heute){
+  const eff=heute/bett;
+  teile.push({k:'effizienz',w:.15,s:klemm((eff-0.7)/0.25*100,0,100)});
+  aus.grundlage.push('Effizienz · '+Math.round(eff*100)+' % der Zeit im Bett geschlafen');
+ }
+ const w=teile.reduce((s,t)=>s+t.w,0);
+ aus.score=rund(teile.reduce((s,t)=>s+t.s*t.w,0)/w);
+ aus.sicherheit=teile.length>=2?'hoch':'mittel';
+ aus.teile=teile.map(t=>({k:t.k,score:rund(t.s),gewicht:t.w}));
+ return aus;
+}
+
+/* Edwards-TRIMP aus Minuten je Pulszone (50 bis 100 % HFmax). */
+function trimp(zonen){
+ if(!Array.isArray(zonen)||zonen.length!==5)return null;
+ const z=Array.from(zonen,v=>typeof v==='number'&&v>=0&&v<=600?v:null);
+ if(z.some(v=>v===null))return null;
+ return z.reduce((s,m,i)=>s+m*(i+1),0);
+}
+
+/* Belastung: eigener Verlauf, kein Verletzungsrisiko.
+   eingabe: {last:[Tageslast], quelle:'srpe'|'trimp'|'kcal'}  (28 Tage oder mehr) */
+function belastung(e){
+ const aus={name:'Belastung',score:null,sicherheit:'keine',faktoren:[],fehlt:[],grundlage:[]};
+ if(!['kcal','srpe','trimp'].includes(e.quelle)){aus.fehlt.push('Messart fehlt');return aus}
+ const l=Array.from(e.last||[]).map(v=>zahl(e.quelle==='kcal'?'kcal':'load',v));
+ const n=l.length;
+ if(n===0||l[n-1]===null){aus.fehlt.push('Für heute keine Belastung erfasst');return aus}
+ const woche=l.slice(-7),basis=l.slice(Math.max(0,n-28));
+ const wochenTage=woche.filter(v=>v!==null).length,basisTage=basis.filter(v=>v!==null).length;
+ const akut=werte(woche).reduce((s,v)=>s+v,0);
+ const chronisch=basisTage>=14?werte(basis).reduce((s,v)=>s+v,0)/basisTage*7:null;
+ aus.heute=l[n-1];aus.wochenTage=wochenTage;aus.basisTage=basisTage;
+ if(wochenTage!==7){aus.fehlt.push('Woche unvollständig · '+wochenTage+' von 7 Tagen');aus.hinweis='Vergleich im Aufbau';return aus}
+ aus.woche=akut;
+ if(chronisch===null||!chronisch){aus.fehlt.push('Für den Vergleich mindestens 14 Tage aus 4 Wochen');aus.hinweis='Vergleich im Aufbau';return aus}
+ const verh=akut/chronisch;
+ aus.verhaeltnis=Math.round(verh*100)/100;
+ // Ringfüllung: Woche gegen deine gewohnte Woche, 100 % = gewohnt, voll bei 150 %.
+ aus.score=rund(klemm(verh/1.5*100,0,100));
+ aus.lage=verh<0.8?'unter':verh>1.3?'ueber':'gewohnt';
+ aus.grundlage.push('Diese Woche '+rund(akut)+' gegen deine gewohnte Woche '+rund(chronisch)+' ('+basisTage+' Tage Grundlage)');
+ if(aus.lage==='ueber')aus.faktoren.push({k:'woche',t:'Deutlich mehr als in deinen letzten vier Wochen',r:-1});
+ if(aus.lage==='unter')aus.faktoren.push({k:'woche',t:'Weniger als gewohnt',r:0});
+ if(wochenTage===7){
+  const s=sd(woche),m=mittel(woche);
+  if(s){aus.monotonie=Math.round(m/s*100)/100;aus.strain=rund(akut*aus.monotonie)}
+  if(aus.monotonie>2)aus.faktoren.push({k:'monotonie',t:'Sehr gleichförmige Woche, plane leichte und schwere Tage',r:-1});
+ }
+ aus.sicherheit=e.quelle==='kcal'?'niedrig':basisTage>=21?'hoch':'mittel';
+ aus.grundlage.push(e.quelle==='trimp'?'Puls in Zonen (TRIMP)':e.quelle==='srpe'?'Minuten × deine Anstrengung':'Aktivkalorien, nur grob');
+ return aus;
+}
+
+/* Schlafmitte in Minuten nach 18 Uhr aus Beginn und Ende (ms). */
+function schlafmitte(beginn,ende){
+ if(!Number.isFinite(beginn)||!Number.isFinite(ende)||ende<=beginn)return null;
+ const m=new Date((beginn+ende)/2);
+ if(!Number.isFinite(m.getTime()))return null;
+ const min=m.getHours()*60+m.getMinutes();
+ return (min-18*60+1440)%1440;
+}
+
+const HZK={version:'1',erholung,schlaf,belastung,trimp,hrvLage,abweichung,schlafmitte,median,streuung};
+if(typeof module==='object'&&module.exports)module.exports=HZK;else root.HZK=HZK;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* =====================================================================
+   Beta 0.99.33 · Startseite nach dringend und wichtig
+   Albert, 14.11.2026: „Die erste Seite ist vor allem für die Abteilungsleitung zu voll. Für jede Rolle prüfen, was dort dringend
+   und wichtig ist, der Rest weg oder nach unten. Die Abteilungsleitung braucht keine neuen Scouting-Berichte und Scores, das gehört
+   zur Seniorenabteilung und zur Kaderentwicklung.“
+   Ordnung für alle Rollen, von oben nach unten:
+     1. Wartet auf dich   dringend und wichtig: offene Fragen, Freigaben, überfällige To-dos, eigene Einsätze
+     2. Als Nächstes      wichtig mit Termin: nächste Termine, das nächste Spiel, der eigene Spieltag
+     3. Deine Bereiche    die häufigsten Wege (die Liste aus svm58.js)
+     4. Im Blick          wichtig, aber nicht dringend: eigene Aufgaben, Hinweise, Stand der Mannschaft
+     5. darunter          erste Schritte, App aufs Handy, lange Listen zum Aufklappen
+   Was eine Rolle nicht braucht, steht nicht auf ihrer Startseite (HZ_SICHT, „weg“). Es bleibt über die Bereiche erreichbar.
+   Die Karten bauen weiter die Module, die sie schon immer gebaut haben. Diese Datei ordnet sie nur und blendet aus: Sie fasst keine
+   Karte an und verschiebt nichts in andere Behälter, damit die Module ihre Karten weiter finden. Neue Karten, die hier noch niemand
+   kennt, bleiben sichtbar (unter „Im Blick“), bis sie einen Platz bekommen.
+   ===================================================================== */
+const HZ = { beob:null, t:null, laeuft:false };
+const HZ_TITEL = { a:'Aufgaben', b:'Termine', d:'Im Verein' };
+const HZ_LISTEN = ['htFeedBtn', 'vrHome', 'homeTiles', 'homeKand', 'svAct', 'homeCrm', 'homeFocus', 'homeWechsel', 'homeGems', 'homePress'];   // Scouting, Radar, Kader
+// Je Sicht: welche Karte in welche Gruppe gehört (in dieser Reihenfolge) und was gar nicht auf die Startseite gehört.
+// Ausgeblendet wird nur, was für die Sicht klar nicht auf die Startseite gehört. Karten, die es nur gibt, wenn sie die Person selbst betreffen
+// (eigene To-dos, eigene Einsätze, das eigene Spielerkonto, eigene Mannschaften), blendet keine Sicht aus.
+const HZ_SICHT = {
+  leitung: { a:['zgHome', 'ssHome', 'frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'svCockpit', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['trHome', 'kbHome'], listen:false },   // To-dos gleich unter der Begrüßung (Vorstand, 04.11.2026)
+  bereich: { a:['frKarte', 'shHome', 'prioHeute', 'sc2Home', 'svRemind', 'e95Karte'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'kbHome'], listen:false },
+  planer:  { a:['frKarte', 'svRemind', 'prioHeute', 'e95Karte', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'trHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true },
+  trainer: { a:['frKarte', 'svRemind', 'e95Karte', 'sc2Home', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['trHome', 'svCockpit', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true },
+  jugend:  { a:['frKarte', 'svRemind', 'e95Karte', 'prioHeute', 'sc2Home', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svrMeine', 'ogHome', 'sk96Karte'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'kbHome', 'spHome'], listen:false },
+  spieler: { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'kbHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['sk96Karte', 'ogHome', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'sc2Home'], listen:false },
+  helfer:  { a:['frKarte', 'e95Karte', 'svRemind', 'prioHeute', 'shHome'], b:['szHome', 'kalHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:['svCockpit', 'trHome', 'sc2Home', 'kbHome', 'spHome'], listen:false },
+  gast:    { a:['frKarte', 'shHome', 'e95Karte', 'svRemind', 'prioHeute'], b:['szHome', 'kalHome', 'spHome', 'sptHome'], c:['ablHeute', 'svHeute'], d:['svCockpit', 'sc2Home', 'ogHome', 'sk96Karte', 'svrMeine'], e:['appStore', 'o1karte', 'appInstall'],
+             weg:[], listen:true } };
+
+// Wer Scouting oder Kader leitet, vertritt oder dort mithilft (Funktion im Bereich), sieht die Startseite der Kaderplanung
+function hzKaderFunktion(){ try{ return ((typeof FR100 !== 'undefined' && FR100.ich) || []).some(x => x && x.stufe && x.stufe !== 'aus' && /^(scouting|kader)(:|$)/.test(x.bereich || '')); }catch(e){ return false; } }
+function hzSicht(){ const r = svRole(); if(r === 'admin' || r === 'vorstand') return 'leitung'; if(HZ_SICHT[r]) return r;
+  try{ if(r === 'viewer' && hzKaderFunktion()) return 'planer'; if(r === 'viewer' && window.__SV_ROLLE_T) return 'bereich'; }catch(e){} return 'gast'; }
+// Wer in der Abteilungsleitung auch mit Scouting und Kader arbeitet, holt sich beides selbst auf die Startseite zurück
+function hzScoutDarf(){ try{ return hzSicht() === 'leitung' && svTabAllowed('scout'); }catch(e){ return false; } }
+function hzScoutAn(){ try{ return hzScoutDarf() && localStorage.getItem('sv_hz_scout') === '1'; }catch(e){ return false; } }
+function hzPlan(){ const k = hzSicht(), S = HZ_SICHT[k]; if(!hzScoutAn()) return Object.assign({ k }, S);
+  return { k, a:S.a, b:S.b, c:S.c, d:[...new Set(S.d.concat(['svCockpit', 'trHome']))], e:S.e, weg:S.weg.filter(i => !['svCockpit', 'trHome'].includes(i)), listen:true, scout:true }; }
+
+// Hinweise im Cockpit: Die Leitung bekommt nur die aus dieser Liste. Raus sind damit Radar, Kandidaten, Bindungsrisiko, Verletzte,
+// Spielergespräche, Bedarf und offene Abstimmungen: Das gehört zur Kaderplanung und zum Trainerteam.
+// Ein neuer Hinweis, den die Leitung sehen soll, muss hier eingetragen werden, sonst sieht sie ihn nicht.
+const HZ_HINWEIS_LEITUNG = [/^⚠️ Co-Trainer: auffällige Nutzung/, /seit 14\+ Tagen nicht in der App/,          // Nutzung der App
+  /^Form:/, /^🎉/, /^(Sieg|Remis|Niederlage):/, /^[^:]{2,12}: (gegen|bei) /,                                     // Ergebnis, nächstes Spiel, Jubiläen
+  /noch nie geholfen/];                                                                                           // Helfer
+function hzHinweisFuerLeitung(x){ const t = (x && x.t) || ''; if(HZ_HINWEIS_LEITUNG.some(re => re.test(t))) return true;
+  try{ if(/^Kasse:/.test(t)) return !!(typeof KB !== 'undefined' && KB.ich && KB.ich.kassenwart); }catch(e){} return false; }
+if(typeof svInsights === 'function'){ const _i = svInsights; svInsights = function(){ const L = _i.apply(this, arguments);
+  try{ if(hzSicht() === 'leitung' && !hzScoutAn()) return L.filter(hzHinweisFuerLeitung); }catch(e){} return L; }; }
+
+// „Deine Bereiche“: Das Spielerkonto steht nur bei denen vorn, die selbst spielen oder trainieren. Alle anderen finden es am Ende der Liste.
+if(typeof htZiele === 'function'){ const _z = htZiele; htZiele = function(){ const Z = _z.apply(this, arguments);
+  try{ const k = hzSicht(), i = Z.indexOf('spielerkonto'); if(i >= 0 && k !== 'spieler' && !(typeof MT100 !== 'undefined' && MT100.d && MT100.d.ok)){ Z.splice(i, 1); Z.push('spielerkonto'); }   /* seit 0.99.39 auch beim Trainer hinten: Für ihn steht die Mannschaft vorn (Rollenkatalog 3.2), außer er spielt selbst */ }catch(e){} return Z; }; }
+
+// Karte „Neue Meldungen“: Sie zählte bisher alles Ungelesene, auch Radar, Scouting und Trainings-Scores. Die Leitung bekommt dort nur noch,
+// was sie betrifft (Organisation, Zugänge, Partner, System), das Trainerteam alles außer Scouting. Die Meldungen selbst bleiben, wo sie sind (Glocke).
+const HZ_MELD_AUS = { leitung:/^(scout_|radar|training|kontakte|brief)/, trainer:/^(scout_|radar|kontakte)/ };
+if(typeof sc2HomeCard === 'function' && typeof SC2 !== 'undefined'){ const _m = sc2HomeCard; sc2HomeCard = function(){ let re = null; try{ re = hzScoutAn() ? null : HZ_MELD_AUS[hzSicht()]; }catch(e){}
+  if(!re) return _m.apply(this, arguments); const alle = SC2.meld; SC2.meld = alle.filter(m => !re.test(m.art || ''));
+  try{ return _m.apply(this, arguments); } finally { SC2.meld = alle; } }; }
+
+function hzDa(el){ if(!el || el.hasAttribute('data-hz-weg')) return false; if(el.hidden || el.style.display === 'none') return false; if(!el.childElementCount && !(el.textContent || '').trim()) return false;
+  return true; }
+function hzStill(el){ if(!el) return false; if(el.id === 'sptHome') return /Gerade kein Heimspiel/.test(el.textContent || '');
+  if(el.id === 'prioHeute') return !!el.querySelector('.prio-hl > .prio-hin');   // To-dos: nichts fällig
+  return false; }
+// Umgekehrt: Eine Karte aus „Im Blick“, auf der gerade etwas offen ist, gehört nach oben. Spielerkonto: offene Strafen oder ein Einspruch, den man entscheiden muss.
+function hzDringt(el){ if(!el) return false;
+  try{ if(el.id === 'sk96Karte' && typeof SK96 !== 'undefined' && SK96.d){ const d = SK96.d; return !!((d.ich && d.offen && +d.offen.eur > 0) || (d.pruefer && +d.einsprueche_offen)); } }catch(e){}
+  return false; }
+function hzTitel(home, z, text, ruhig){ let t = home.querySelector(':scope > .hz-k[data-hz="' + z + '"]');
+  if(!t){ t = document.createElement('h2'); t.className = 'hz-k'; t.dataset.hz = z; }
+  if(t.textContent !== text) t.textContent = text; t.classList.toggle('ruhig', !!ruhig); return t; }
+
+// Filtert nur bereits freigegebene Karten. Die Leitung behält ihre Verwaltungsaufgaben in Orga.
+// Nur Tageswerte im Speicher der geöffneten Ansicht, niemals in Profil oder Teamdaten.
+function hzBewegung(row,uid){
+  const box=document.createElement('section');
+  box.className='hz-week';box.setAttribute('aria-label','Deine Bewegung');
+  const cap=window.Capacitor,os=cap?.getPlatform?.();
