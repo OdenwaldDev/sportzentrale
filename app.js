@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.953', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.954', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20597,6 +20597,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.954',v:'0.99.954',datum:'2026-12-29',titel:'Spielerfreigaben',kurz:'Anfragen',punkte:[{t:'Bei Jugendanfragen bleibt deine Auswahl bis zur Entscheidung erhalten. Nach einem Kontowechsel verwirft die Kaderverwaltung verspätete Namensantworten.'}]},
   {id:'0.99.953',v:'0.99.953',datum:'2026-12-29',titel:'Run Club',kurz:'Uhrenimport',punkte:[{t:'Beim Uhrenimport siehst du vorab, welche Aufnahmen sich überschneiden. Direkt aufeinanderfolgende Läufe kannst du gemeinsam auswählen.'}]},
   {id:'0.99.952',v:'0.99.952',datum:'2026-12-29',titel:'Health und Fit-Inn',kurz:'Pulssensor und Schlaf',punkte:[{t:'Im Training siehst du, ob dein Sensor noch koppelt oder schon verbunden ist. Die Schlafphasen stehen übersichtlich nebeneinander.'}]},
   {id:'0.99.951',v:'0.99.951',datum:'2026-12-29',titel:'Run Club',kurz:'Squad',punkte:[{t:'Nach einem Kontowechsel lassen sich alte Squad-Karten nicht mehr für das neue Profil einsetzen.'}]},
@@ -39072,7 +39073,11 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
           if(!aktuell())return;
           if(error) fehl.push(zkSpFehler(error));
-          else if(svRole() === 'admin'){ const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id }); if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name; }
+          else if(svRole() === 'admin'){
+            const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id });
+            if(!aktuell()||svRole()!=='admin')return;
+            if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name;
+          }
         }else if(K.spieler || (K.vorschlag && K.vorschlag.stufe === 0)){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
         }
@@ -57546,15 +57551,16 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      const ziel=positiv?sel.value:null;
      if(positiv&&!ziel)return;
      sel.disabled=yes.disabled=no.disabled=true;
-     const weiter=box.querySelector('[data-jk-next]');
-     if(weiter)weiter.disabled=true;
+     // Nur vorher aktive Bedienelemente außerhalb der Bestätigung wieder freigeben.
+     const andere=[...box.querySelectorAll('button:enabled,select:enabled')].filter(el=>!row.contains(el));
+     andere.forEach(el=>el.disabled=true);
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
      if(positiv&&(!exact||ziel!==String(first.id))){
       check.firstChild.textContent='Anfrage von '+a.name+' ('+(a.jahr||'Jahrgang unbekannt')+') dem Kaderplatz '+sel.selectedOptions[0].textContent+' zuordnen? '+(a.vorab?'Zugang erst nach Elternunterschrift.':'Der App-Zugang wird freigegeben.');
      }
      check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
-     check.children[2].onclick=()=>{check.replaceChildren();if(weiter)weiter.disabled=false;sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
+     check.children[2].onclick=()=>{check.replaceChildren();andere.forEach(el=>el.disabled=false);sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
      check.children[1].focus();
     }
     yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);

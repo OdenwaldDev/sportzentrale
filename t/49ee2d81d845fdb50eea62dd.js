@@ -164,15 +164,16 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
      const ziel=positiv?sel.value:null;
      if(positiv&&!ziel)return;
      sel.disabled=yes.disabled=no.disabled=true;
-     const weiter=box.querySelector('[data-jk-next]');
-     if(weiter)weiter.disabled=true;
+     // Nur vorher aktive Bedienelemente außerhalb der Bestätigung wieder freigeben.
+     const andere=[...box.querySelectorAll('button:enabled,select:enabled')].filter(el=>!row.contains(el));
+     andere.forEach(el=>el.disabled=true);
      check.innerHTML='<p></p><button type="button" class="btn">Bestätigen</button> <button type="button" class="btn sm">Zurück</button>';
      check.firstChild.textContent=positiv?(a.vorab?'Gehört '+sel.selectedOptions[0].textContent+' zur B-Jugend? Der Zugang bleibt bis zur Elternunterschrift geschlossen.':'Identität geprüft? App-Zugang für '+sel.selectedOptions[0].textContent+' freigeben?'):'Anfrage von '+a.name+' ablehnen?';
      if(positiv&&(!exact||ziel!==String(first.id))){
       check.firstChild.textContent='Anfrage von '+a.name+' ('+(a.jahr||'Jahrgang unbekannt')+') dem Kaderplatz '+sel.selectedOptions[0].textContent+' zuordnen? '+(a.vorab?'Zugang erst nach Elternunterschrift.':'Der App-Zugang wird freigegeben.');
      }
      check.children[1].onclick=()=>refresh(a.id,ziel,a.vorab,a.name);
-     check.children[2].onclick=()=>{check.replaceChildren();if(weiter)weiter.disabled=false;sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
+     check.children[2].onclick=()=>{check.replaceChildren();andere.forEach(el=>el.disabled=false);sel.disabled=no.disabled=false;sel.onchange();(positiv?yes:no).focus()};
      check.children[1].focus();
     }
     yes.onclick=()=>fragen(true);no.onclick=()=>fragen(false);

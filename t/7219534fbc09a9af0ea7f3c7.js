@@ -1562,7 +1562,11 @@ async function zgKorb(id, rolleWahl, nachpflege=false,zielAktuell=()=>true,auswa
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:Z.sp });
           if(!aktuell())return;
           if(error) fehl.push(zkSpFehler(error));
-          else if(svRole() === 'admin'){ const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id }); if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name; }
+          else if(svRole() === 'admin'){
+            const { data:nm, error:e2 } = await SVB.sb.rpc('konto_name_aus_kader', { p_user:id });
+            if(!aktuell()||svRole()!=='admin')return;
+            if(e2) fehl.push('Name aus dem Kader'); else if(nm && nm.name) P.name = nm.name;
+          }
         }else if(K.spieler || (K.vorschlag && K.vorschlag.stufe === 0)){
           const { error } = await SVB.sb.rpc('konto_spieler_setzen', { p_user:id, p_spieler:null }); if(error) fehl.push('Spieler lösen');
         }
