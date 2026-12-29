@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.974', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.975', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20651,6 +20651,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.975',v:'0.99.975',datum:'2026-12-29',titel:'Mörlini',kurz:'Dein Unikat',punkte:[{t:'Ziehst du in der Jugendrunde ein Unikat, siehst du es direkt beim Öffnen des Tagespacks. Im Mörlini kannst du es jederzeit wieder ansehen.'}]},
   {id:'0.99.974',v:'0.99.974',datum:'2026-12-29',titel:'696 Run Club',kurz:'Woche, Duelle & Mörlini',punkte:[{t:'Tippe auf eine Disziplin für die Rangliste. Grün zeigt einen sichtbaren Lauf. Mit ≈ markierte Kilometer sind vorläufig. Deine Sichtbarkeit gilt auf allen Geräten.'}]},
   {id:'0.99.973',v:'0.99.973',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufprofile',punkte:[{t:'Tippe auf ein Bild im Podest oder in der Tabelle, um Kilometer, Platz und Gold zu sehen. Das geht auch bei freiwillig sichtbaren Läufern im Mannschaftsziel.'}]},
   {id:'0.99.972',v:'0.99.972',datum:'2026-12-29',titel:'696 Run Club · Alles in einem Feed',kurz:'Der Feed zeigt jetzt alles zusammen, das Neueste zuerst.',punkte:[{r:'team',t:'„Alle“ zeigt Läufe, anderen Sport, Fotos, Beiträge, Schätze, Duelle und Karten in einer Liste.'},{r:'team',t:'Nur Bilder und geteilte Beiträge findest du unter „Fotos“.'}]},
@@ -57618,6 +57619,7 @@ function jkWinter696(k,d){
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
    out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
+   if(a==='pack'&&tag&&r.bomber_unikat)window.sv696Packfund?.(r.bomber_unikat,()=>valid()&&box.open);
    const frisch=out.querySelector('.jr-fresh');if(frisch)frisch.parentElement.scrollLeft=frisch.offsetLeft-frisch.parentElement.offsetLeft;
    bereitstellen();
   }catch{if(valid())out.innerHTML='Stand nicht verfügbar. Bitte prüfe ihn vor einer weiteren Eingabe.'+btn('stand','Stand laden');}
@@ -84231,13 +84233,13 @@ const P696Spiel = (() => {
       const data=await verein();if(!valid())return;
       const d={},s={verein,uid,valid,spiel:{teilnahme:true,hand:patchKeys.slice(0,9).flatMap((sonder,i)=>data.motive.includes(i+1)?[{sonder}]:[])}};
       states.set(d,s);wait.remove();
-      const sub=moerlini(host,d,s);
+      const sub=moerlini(host,d,s,data.unikate);
       const guard=setInterval(()=>{if(!valid()){sub.querySelectorAll('dialog[open]').forEach(x=>x.close());sub.close()}},350);
       sub.addEventListener('close',()=>{clearInterval(guard);states.delete(d)},{once:true});
     }catch{if(valid()){wait.textContent='Album erneut laden';wait.onclick=()=>{wait.remove();window.sv696Vereinsbuch(host,valid,uid)}}}
     finally{if(!valid())wait.remove()}
   };
-  function moerlini(dlg,d,s){
+  function moerlini(dlg,d,s,initialUniques){
     const owner=albumOwner(s);
     if(!owner||!dlg.open||states.get(d)!==s)return;
     const sub=blatt(dlg,'Mörlini','<div class="ml-book" tabindex="0" aria-label="Mörlini durchblättern"><button class="ml-cover" type="button" aria-label="Mörlini aufschlagen"></button><div class="ml-paper"><div class="ub-buch"></div></div></div><div class="ny-nav"><button type="button" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" aria-label="Nächste Seite">›</button></div>');
@@ -84327,7 +84329,7 @@ const P696Spiel = (() => {
       t.page.style.transition='';go(at+(e.type==='pointerup'&&(t.x-e.clientX)*t.dir>book.clientWidth*.17?t.dir:0));
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
-    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
+    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub,initialUniques);else last.querySelector('.ub-buch').innerHTML=unikatPlaetze();
     if(s.verein)return sub;
     const special=[...book.querySelectorAll('.ml-slot')].slice(squadPages.length,squadPages.length+Object.keys(SONDER).length);
     let loadId=0,bookmark=null;
@@ -84380,6 +84382,28 @@ const P696Spiel = (() => {
     document.addEventListener('visibilitychange',hideHistory);
     sub.addEventListener('close',()=>document.removeEventListener('visibilitychange',hideHistory),{once:true});
   }
+  function unikatDetail(sub,i,label){
+    const detail=blatt(sub,unikatSerie[i][1],'<div class="ub-gross">'+unikatDruck(i)+'</div><p class="ub-owner"></p>');
+    detail.ohneNeuladen=true;
+    detail.querySelector('.ub-owner').textContent=label;
+    const art=detail.querySelector('.ub-druck');
+    art.onpointermove=e=>{
+      if(ruhig())return;
+      const r=art.parentElement.getBoundingClientRect(),v=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+      art.style.setProperty('--foil-x',(85-v*70)+'%');art.style.transform='perspective(800px) rotateX('+Math.max(-8,Math.min(8,(.5-(e.clientY-r.top)/r.height)*16))+'deg) rotateY('+((v-.5)*27)+'deg)';
+    };
+    art.onpointerleave=art.onpointercancel=art.onpointerup=()=>{art.style.transform='';art.style.removeProperty('--foil-x')};
+    return detail;
+  }
+  window.sv696Packfund=(key,valid)=>{
+    const i=unikatSerie.findIndex(([id])=>id===key);
+    if(i<0||!valid()||document.querySelector('.jr-fund'))return;
+    const host=document.createElement('div');host.className='p696 jr-fund';
+    document.body.append(host);
+    const detail=unikatDetail(host,i,'Dein Unikat · 1/1');
+    const guard=setInterval(()=>{if(!valid())detail.close()},300);
+    detail.addEventListener('close',()=>{clearInterval(guard);host.remove()},{once:true});
+  };
   function unikatPlaetze(){
     // Nur neutrale Druckplätze, kein erfundener Besitz oder Entdeckungsstand.
     return '<div class="ub-stand"><b>Unikate</b><span>1 / 1</span></div><div class="ub-raster">'+
@@ -84387,7 +84411,7 @@ const P696Spiel = (() => {
         return '<span class="ub-frei" aria-label="Albumplatz '+nr+'"><b>'+nr+'</b>1/1</span>';
       }).join('')+'</div>';
   }
-  function unikatAlbum(dlg,d,s,sub){
+  function unikatAlbum(dlg,d,s,sub,initialUniques){
     const owner=albumOwner(s);
     const box=sub.querySelector('.ub-buch');
     const aktuell=()=>sub.open&&dlg.open&&owner===albumOwner(s)&&states.get(d)===s;
@@ -84398,7 +84422,12 @@ const P696Spiel = (() => {
       box.innerHTML=unikatPlaetze()+'<p role="status">Album wird geladen …</p>';
       let timer;
       try{
-        const data=await Promise.race([s.verein?s.verein().then(a=>a.unikate.map(x=>({motiv:x.motiv,gezogen:x.entdeckt,meins:x.meins}))):P696Tracker.rpc('p696_bomber_unikate',{c:d.id}),new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
+        // Beim Aufschlagen liegen die Unikate bereits vor. Beim Zurückkehren neu lesen.
+        const request=s.verein
+          ? (nr===1&&initialUniques?Promise.resolve(initialUniques):s.verein().then(a=>a.unikate))
+            .then(rows=>rows.map(({motiv,entdeckt,meins})=>({motiv,gezogen:entdeckt,meins})))
+          : P696Tracker.rpc('p696_bomber_unikate',{c:d.id});
+        const data=await Promise.race([request,new Promise((_,no)=>timer=setTimeout(()=>no(Error()),9000))]);
         if(!aktuell()||nr!==token)return;
         const karten=unikatSerie.map(([id])=>data.find(x=>x.motiv===id));
         if(karten.some(x=>typeof x?.gezogen!=='boolean'))throw Error();
@@ -84410,16 +84439,7 @@ const P696Spiel = (() => {
         for(const b of box.querySelectorAll('[data-unikat]'))b.onclick=()=>{
           if(!aktuell())return;
           const i=Number(b.dataset.unikat),x=karten[i];
-          const detail=blatt(sub,unikatSerie[i][1],'<div class="ub-gross">'+unikatDruck(i)+'</div><p class="ub-owner"></p>');
-          detail.ohneNeuladen=true;
-          detail.querySelector('.ub-owner').textContent=x.meins?'Dein Unikat':x.besitzer?'Gezogen von '+x.besitzer:'Im Verein vergeben';
-          const art=detail.querySelector('.ub-druck');
-          art.onpointermove=e=>{
-            if(ruhig())return;
-            const r=art.parentElement.getBoundingClientRect(),v=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
-            art.style.setProperty('--foil-x',(85-v*70)+'%');art.style.transform='perspective(800px) rotateX('+Math.max(-8,Math.min(8,(.5-(e.clientY-r.top)/r.height)*16))+'deg) rotateY('+((v-.5)*27)+'deg)';
-          };
-          art.onpointerleave=art.onpointercancel=art.onpointerup=()=>{art.style.transform='';art.style.removeProperty('--foil-x')};
+          unikatDetail(sub,i,x.meins?'Dein Unikat':x.besitzer?'Gezogen von '+x.besitzer:'Im Verein vergeben');
         };
       }catch{
         if(!aktuell()||nr!==token)return;

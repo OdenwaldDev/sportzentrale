@@ -1000,6 +1000,7 @@ function jkWinter696(k,d){
     (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
    out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
+   if(a==='pack'&&tag&&r.bomber_unikat)window.sv696Packfund?.(r.bomber_unikat,()=>valid()&&box.open);
    const frisch=out.querySelector('.jr-fresh');if(frisch)frisch.parentElement.scrollLeft=frisch.offsetLeft-frisch.parentElement.offsetLeft;
    bereitstellen();
   }catch{if(valid())out.innerHTML='Stand nicht verfügbar. Bitte prüfe ihn vor einer weiteren Eingabe.'+btn('stand','Stand laden');}

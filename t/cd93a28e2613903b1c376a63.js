@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.975',v:'0.99.975',datum:'2026-12-29',titel:'Mörlini',kurz:'Dein Unikat',punkte:[{t:'Ziehst du in der Jugendrunde ein Unikat, siehst du es direkt beim Öffnen des Tagespacks. Im Mörlini kannst du es jederzeit wieder ansehen.'}]},
   {id:'0.99.974',v:'0.99.974',datum:'2026-12-29',titel:'696 Run Club',kurz:'Woche, Duelle & Mörlini',punkte:[{t:'Tippe auf eine Disziplin für die Rangliste. Grün zeigt einen sichtbaren Lauf. Mit ≈ markierte Kilometer sind vorläufig. Deine Sichtbarkeit gilt auf allen Geräten.'}]},
   {id:'0.99.973',v:'0.99.973',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufprofile',punkte:[{t:'Tippe auf ein Bild im Podest oder in der Tabelle, um Kilometer, Platz und Gold zu sehen. Das geht auch bei freiwillig sichtbaren Läufern im Mannschaftsziel.'}]},
   {id:'0.99.972',v:'0.99.972',datum:'2026-12-29',titel:'696 Run Club · Alles in einem Feed',kurz:'Der Feed zeigt jetzt alles zusammen, das Neueste zuerst.',punkte:[{r:'team',t:'„Alle“ zeigt Läufe, anderen Sport, Fotos, Beiträge, Schätze, Duelle und Karten in einer Liste.'},{r:'team',t:'Nur Bilder und geteilte Beiträge findest du unter „Fotos“.'}]},
