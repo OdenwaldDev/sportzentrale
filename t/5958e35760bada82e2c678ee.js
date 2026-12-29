@@ -258,7 +258,7 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
     for(const x of kinder)if(x.hasAttribute('data-orga-zu'))x.removeAttribute('data-orga-zu');
     // Die Banner gibt es nur im Bereich Orga; sonst bleibt die Überschrift Text (vorher stand dort ein grauer Systemknopf).
     if(document.getElementById('panel-home')?.dataset.bereich!=='orga'){
-      for(const t of folge)if(t?.classList?.contains('hz-k')){const b=t.querySelector(':scope>button');if(b)t.textContent=b.textContent}
+      for(const t of folge)if(t?.classList?.contains('hz-k')){const b=t.querySelector(':scope>button');if(b){b.querySelector('.hz-geb-heute')?.remove();t.textContent=b.textContent}}
       return;
     }
     const bannerOwner=()=>String(HZ.bereichUid??(typeof SVU!=='undefined'?SVU?.id:null));
@@ -290,11 +290,20 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
           btn.dataset.hinweis=hint;btn.setAttribute('aria-label',btn.textContent+' · '+hint);
         }
         if(z==='b'){
+          btn.querySelector('.hz-geb-heute')?.remove();
           const calendar=items.find(x=>x.id==='kalHome'&&orga(x));
           const birthday=HZ.k==='leitung'&&calendar?.dataset.birthdayFirst!=='0'&&calendar?.querySelector('.kal-fest summary span')?.textContent;
           const next=birthday?'Geburtstage · '+birthday:calendar?.dataset.next;
           if(next){btn.dataset.hinweis=next;btn.setAttribute('aria-label',btn.textContent+' · '+next)}
           else{btn.dataset.hinweis='Zum Kalender';btn.setAttribute('aria-label',btn.textContent+' · Zum Kalender')}
+          const today=Number(calendar?.dataset.birthdaysToday);
+          if(HZ.k==='leitung'&&!birthday&&next&&Number.isSafeInteger(today)&&today>0){
+            const hint=document.createElement('span');
+            hint.className='hz-geb-heute';
+            hint.textContent=today+(today===1?' Geburtstag heute':' Geburtstage heute');
+            btn.setAttribute('aria-label',btn.getAttribute('aria-label')+' · '+hint.textContent);
+            btn.append(hint);
+          }
         }
         for(const x of items)if(orga(x))x.toggleAttribute('data-orga-zu',!expanded);
       };

@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.939',v:'0.99.939',datum:'2026-12-29',titel:'Orga',kurz:'Termine und Geburtstage',punkte:[{t:'Die Geburtstagsvorschau zählt nur Personen mit Geburtstag am selben Tag. Die Leitung sieht heutige Geburtstage auch neben dem nächsten Termin.'}]},
   {id:'0.99.938',v:'0.99.938',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Spielerfreigaben',punkte:[{t:'Wenn du mehrere Anfragen in einer Mitteilung hast, öffnet sich die ausgewählte Anfrage. Schließt du die Übersicht beim Laden, bleibt sie geschlossen.'}]},
   {id:'0.99.937',v:'0.99.937',datum:'2026-12-29',titel:'Pump Club',kurz:'Satzvergleich',punkte:[{t:'Im Pump Club siehst du beim Bearbeiten eines Satzes die letzten passenden Wiederholungen und das Gewicht. Auch nach dem Übernehmen eines Entwurfs bleibt der Vergleich sichtbar.'}]},
   {id:'0.99.936',v:'0.99.936',datum:'2026-12-29',titel:'Health und Partner',kurz:'Messwerte und Rechnungen',punkte:[{t:'Health unterscheidet bei Puls und SpO₂ zwischen fehlenden, abgelaufenen und nicht abrufbaren Messwerten. Bei Rechnungen siehst du den aktuellen Versand- und Zahlungsstatus.'}]},

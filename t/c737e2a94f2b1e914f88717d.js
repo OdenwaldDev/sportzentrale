@@ -332,6 +332,7 @@ function kalHome(){
     }
   },Math.max(1000,boundary-now));
   const sameDay=first?birthdays.filter(i=>i.d===first.d).length:0;
+  box.dataset.birthdaysToday=String(first?.d===h?sameDay:0);
   // Gleicher Tag: Der Termin mit Uhrzeit behält Vorrang.
   box.dataset.birthdayFirst=first&&(!next||first.d<next.d)&&!recent.length?'1':'0';
   box.dataset.next=next?[when(next),next.z,next.k==='spiel'?kalTeamName(next.m)+' gegen '+next.gegner:next.t].filter(Boolean).join(' · ')
@@ -341,7 +342,7 @@ function kalHome(){
     recent.map(i=>`<button class="kal-recent" type="button" data-kid="${svEsc(i.id)}"><span>Beginn um ${svEsc(i.z)} Uhr</span><strong>${svEsc(i.k==='spiel'?kalTeamName(i.m)+' gegen '+i.gegner:i.t)}</strong></button>`).join('')+
     (L.length?L.map(i=>`<div class="kal-hrow">${stamp(i.d)}<em class="kal-rel">${svEsc(when(i))}</em>${kalItemHtml(i)}</div>`).join(''):KAL.err||recent.length?'':'<p class="note">Keine anstehenden Termine in deiner Auswahl.</p>')+
     `<button type="button" class="btn ghost sm" id="kalAlle">Alle Termine ${SVI('chev')}</button>`+
-    (first?`<details class="kal-fest"><summary><strong>Geburtstage</strong><span>${svEsc(when(first))} · ${svEsc(first.t)}${birthdays.length>1?' +'+(birthdays.length-1):''}</span></summary>
+    (first?`<details class="kal-fest"><summary><strong>Geburtstage</strong><span>${svEsc(when(first))} · ${svEsc(first.t)}${sameDay>1?' +'+(sameDay-1):''}</span></summary>
     <h3>Nächste 14 Tage</h3>${birthdays.map(i=>`<button type="button" data-kid="${svEsc(i.id)}">${stamp(i.d)}<span>${svEsc(i.t)}</span><time datetime="${svEsc(i.d)}">${svEsc(when(i))}</time></button>`).join('')}</details>`:'');
   box.querySelector('#kalAlle').onclick=()=>goTab('kalender');
   box.querySelectorAll('[data-kid]').forEach(b=>b.onclick=()=>kalDetail(b.dataset.kid));
