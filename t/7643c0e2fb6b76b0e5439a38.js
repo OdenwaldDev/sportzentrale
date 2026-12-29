@@ -149,14 +149,18 @@
       (liste?'<ul class="p696sp-squadliste">'+liste+'</ul>':'<p class="p696sp-hinweis p696sp-mitte">In den letzten 7 Tagen keine Einheit.</p>')+unten,null,'',null);
     sub.ohneNeuladen=true;meldenAnbieten(sub,dlg,d,spielerFoto(d,k.id,k.name),msg);
     const fertig=(q,text)=>{const da=squadNeu(d,q);msg(text);sub.danach=()=>{if(da&&zeichnen)zeichnen();else return refresh();};sub.close();};
-    sub.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
-      const a=b.dataset.k,st=sub.querySelector('.p696sp-status');b.disabled=true;
+    const aktionen=sub.querySelectorAll('[data-k]');
+    aktionen.forEach(b=>b.onclick=async()=>{
+      if(b.disabled)return;
+      aktionen.forEach(btn=>btn.disabled=true);
+      b.setAttribute('aria-busy','true');
+      const a=b.dataset.k,st=sub.querySelector('.p696sp-status');st.textContent='';
       try{
         if(a==='bank')fertig(await api2(d,'bank',{spieler:k.id}),k.name+' sitzt auf der Bank.');
         else if(a==='auf')fertig(await api2(d,'aufstellen',{spieler:k.id}),k.name+' steht in deinem Squad.');
         else if(a==='wechseln'){sub.danach=()=>wechseln(dlg,d,{raus:k},refresh,msg,zeichnen);sub.close();}
         else if(a==='ein'){sub.danach=()=>wechseln(dlg,d,{rein:k},refresh,msg,zeichnen);sub.close();}
-      }catch(err){b.disabled=false;st.textContent=err.message;}
+      }catch(err){aktionen.forEach(btn=>btn.disabled=false);b.removeAttribute('aria-busy');st.textContent=err.message;}
     });
   }
   // 26 Karte wechseln: eine Seite steht fest, die andere wählt man aus der Liste
