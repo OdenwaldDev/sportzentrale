@@ -1020,12 +1020,13 @@ const P696 = (() => {
     }
     const runAction=T.state().run?action('tab/lauf','Zum offenen Lauf',true):Date.now()>Date.parse(d.ende)?action('tab/profil','Meine Läufe ansehen',true):action('tab/lauf','Zum Laufstart',true);
     const invites=typeof P696Club==='undefined'?0:(d.treffen||[]).filter(t=>!t.dabei&&P696Club.round?.(d,t.id)?.eingeladen).length;
-    h+='<div class="rc-run-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)&&invites?action('tab/pack',invites+(invites===1?' Einladung':' Einladungen')):'')+'</div>'+
-      '<details class="rc-more"><summary>Meine Woche &amp; Team</summary>'+personalWeek()+weekChart()+
+    h+='<div class="rc-run-actions">'+runAction+(!d.jugendschutz&&activePeriod(d)&&invites?action('tab/pack',invites+(invites===1?' Einladung':' Einladungen')):'')+'</div>';
+    if(!d.jugendschutz)h+=podium();
+    h+='<details class="rc-more"><summary>Meine Woche &amp; Team</summary>'+personalWeek()+weekChart()+
       '<div class="p696-stats">'+stat(fmt(t.aktive),'aktive Spieler')+stat(fmt(t.anzahl),'bestätigte Läufe')+stat('<span data-laufrest>'+remaining+'</span>','km bis zum Ziel')+stat(fmt(Math.ceil(days)),'Tage übrig')+'</div>';
     h+=section('Unser Weg','<div data-laufweg>'+teamWeg(stand)+'</div>');
     h+=Date.now()>Date.parse(d.ende)?'</details>'+rewards()+seasonRecap():rewards()+seasonRecap()+'</details>';
-    return h+(d.jugendschutz?'':podium())+weitere;
+    return h+weitere;
   }
   function beitritt(){
       if(d.jugendschutz)return '';
