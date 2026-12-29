@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.928',v:'0.99.928',datum:'2026-12-29',titel:'Orga',kurz:'Neuigkeiten im Blick',punkte:[{t:'Gelesene Neuigkeiten bleiben auch bei verzögerten Antworten aus der Orga-Vorschau und ihrem Zähler verschwunden.'}]},
   {id:'0.99.927',v:'0.99.927',datum:'2026-12-29',titel:'Health und Partner',kurz:'Live-Puls und Kontowechsel',punkte:[{t:'Health meldet einen ausgefallenen Pulssensor nach der Rückkehr in die App. Die Partnerzentrale trennt geladene Daten beim Kontowechsel.'}]},
   {id:'0.99.926',v:'0.99.926',datum:'2026-12-29',titel:'Pump Club',kurz:'Mehr Trainingstage auf einen Blick',punkte:[{t:'Im Pump Club siehst du einzelne Sätze direkt im Trainingsverlauf. Weitere Satzdetails kannst du aufklappen.'}]},
   {id:'0.99.925',v:'0.99.925',datum:'2026-12-29',titel:'B-Jugend',kurz:'Anfragen sicher bestätigen',punkte:[{t:'Bei einer unklaren Rückmeldung prüfst du den aktuellen Status, ohne deine Entscheidung erneut zu senden.'}]},

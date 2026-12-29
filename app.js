@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.927', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.928', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20535,6 +20535,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.928',v:'0.99.928',datum:'2026-12-29',titel:'Orga',kurz:'Neuigkeiten im Blick',punkte:[{t:'Gelesene Neuigkeiten bleiben auch bei verzögerten Antworten aus der Orga-Vorschau und ihrem Zähler verschwunden.'}]},
   {id:'0.99.927',v:'0.99.927',datum:'2026-12-29',titel:'Health und Partner',kurz:'Live-Puls und Kontowechsel',punkte:[{t:'Health meldet einen ausgefallenen Pulssensor nach der Rückkehr in die App. Die Partnerzentrale trennt geladene Daten beim Kontowechsel.'}]},
   {id:'0.99.926',v:'0.99.926',datum:'2026-12-29',titel:'Pump Club',kurz:'Mehr Trainingstage auf einen Blick',punkte:[{t:'Im Pump Club siehst du einzelne Sätze direkt im Trainingsverlauf. Weitere Satzdetails kannst du aufklappen.'}]},
   {id:'0.99.925',v:'0.99.925',datum:'2026-12-29',titel:'B-Jugend',kurz:'Anfragen sicher bestätigen',punkte:[{t:'Bei einer unklaren Rückmeldung prüfst du den aktuellen Status, ohne deine Entscheidung erneut zu senden.'}]},
@@ -47606,6 +47607,8 @@ function hzNeuigkeiten(home,hello){
    leer(!rows.length&&badge.hidden);
   },Math.min(2147483647,Math.max(250,oldest+7*86400000+1-Date.now())));
  }
+ // Nur in dieser Kontositzung. Eine verzögerte Antwort darf bestätigte Meldungen nicht zurückholen.
+ const gelesen=new Set();
  const state=home.hzPost={uid,box,leitung,check(){
   // Die lokale Sieben-Tage-Grenze gilt auch innerhalb des Abrufintervalls.
   if(active()&&(abgelaufen()||dirty||performance.now()-last>60000))load();
@@ -47665,7 +47668,10 @@ function hzNeuigkeiten(home,hello){
    if(leitung)q=q.gte('created_at',new Date(Date.now()-7*86400000).toISOString());
    if(cursor)q=q.lt('id',cursor);
    const size=cursor?6:Math.min(990,Math.max(6,rows.length));
-   const query=q.limit(size+1);
+   // Auch noch nicht geladene Seiten aus dem exakten Gesamtzähler herausnehmen.
+   const serverFilter=gelesen.size>0&&typeof q.not==='function';
+   if(serverFilter)q=q.not('id','in','('+[...gelesen].join(',')+')');
+   const query=q.limit(size+1+(serverFilter?0:Math.min(999-size,gelesen.size)));
    const request=new AbortController();
    const cancel=()=>request.abort();
    const timeout=setTimeout(cancel,15000);
@@ -47680,13 +47686,14 @@ function hzNeuigkeiten(home,hello){
    const {data,count,error}=response;
    if(!valid()||again)return;
    if(error||!Array.isArray(data))throw Error();
-   const part=data.slice(0,size);
+   const offen=data.filter(m=>!gelesen.has(String(m.id)));
+   const part=offen.slice(0,size);
    const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
     rows[i].id===m.id&&rows[i].titel===m.titel&&rows[i].created_at===m.created_at);
    const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;
    if(!cursor){
     if(!unchanged){rows=[];list.replaceChildren()}
-    anzeigenAnzahl(count);
+    anzeigenAnzahl(Math.max(0,(count??data.length)-data.length+offen.length));
    }
    if(!unchanged)for(const m of part)if(!rows.some(r=>r.id===m.id)){rows.push(m);list.append(button(m))}
    if(!abgelaufen())planeAblauf();
@@ -47694,7 +47701,7 @@ function hzNeuigkeiten(home,hello){
    leer(!rows.length&&badge.hidden,fokusEntfernt);
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
-   more.hidden=data.length<=size;more.textContent='Mehr anzeigen';
+   more.hidden=offen.length<=size&&data.length<1000;more.textContent='Mehr anzeigen';
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
    if(!valid())return;
@@ -47730,6 +47737,8 @@ function hzNeuigkeiten(home,hello){
   if(!valid()||(event.owner!=null&&event.owner!==uid))return;
   if(Array.isArray(event.readIds)){
    const seen=new Set(event.readIds.map(String));
+   for(const id of seen)if(/^\d{1,19}$/.test(id)&&BigInt(id)<=9223372036854775807n)gelesen.add(id);
+   while(gelesen.size>100)gelesen.delete(gelesen.values().next().value);
    behalten(m=>!seen.has(String(m.id)));
    if(busy)again=true;
   }
