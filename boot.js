@@ -758,6 +758,10 @@ function installWegPruefen(root){
   });
 }
 function viewLogin(note,kind){
+  if(location.hash==='#bjugend'){
+    history.replaceState(history.state,'',location.pathname+location.search);
+    Object.assign(GWD,{vor:'',nach:'',email:'',tel:'',geb:''});
+  }
   card.innerHTML=`<h2>Willkommen</h2>
     <p class="sub">Melde dich mit deinem Vereinszugang an.</p>
     ${installHilfe()}<div class="g-oauth" id="gOauth"></div>
@@ -891,11 +895,11 @@ function viewHallo(){
   // Antippen überspringt das Schreiben
   R.querySelector('.gw-hand').onclick=()=>R.classList.add('fertig');
   document.getElementById('gwLos').onclick=()=>viewName();
-  document.getElementById('gwAlt').onclick=()=>{ const e=GWD.email; gwClose(); viewLogin(); try{ if(e)document.getElementById('gEmail').value=e; }catch(_){} };
+  document.getElementById('gwAlt').onclick=()=>{ const e=location.hash==='#bjugend'?'':GWD.email; gwClose(); viewLogin(); try{ if(e)document.getElementById('gEmail').value=e; }catch(_){} };
 }
 function viewName(){
   const R=gwOpen(); R.classList.add('gw-seite');
-  R.innerHTML=`${GW_PUNKTE(1)}<h2>Wie heißt du?</h2><p class="gw-t">Damit die Leitung weiß, wer du bist.</p>
+  R.innerHTML=`${GW_PUNKTE(1)}<h2>Wie heißt du?</h2><p class="gw-t">${location.hash==='#bjugend'?'B-Jugend · Dein Trainer prüft deine Anfrage.':'Damit die Leitung weiß, wer du bist.'}</p>
     <form class="g-form" id="gwF" autocomplete="on"><div class="g-msg" id="gMsg"></div>
       <div class="g-field"><label for="gwVor">Vorname</label><div class="g-in"><input id="gwVor" autocomplete="given-name" placeholder="z. B. Max" required maxlength="40" value="${esc(GWD.vor)}"></div></div>
       <div class="g-field"><label for="gwNach">Nachname</label><div class="g-in"><input id="gwNach" autocomplete="family-name" placeholder="z. B. Muster" required maxlength="40" value="${esc(GWD.nach)}"></div></div>
@@ -923,7 +927,10 @@ function viewKontakt(){
       <button class="g-link" type="button" id="gwZu">← Zurück</button></form>`;
   const m=document.getElementById('gMsg'); (document.getElementById('gwMail').value?document.getElementById('gwTel'):document.getElementById('gwMail')).focus({preventScroll:true});
   document.getElementById('gwZu').onclick=()=>{ GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim(); GWD.geb=document.getElementById('gwGeb').value; viewName(); };
-  oauthKnoepfe(document.getElementById('gOauth'),m);
+  if(location.hash==='#bjugend'){
+    R.querySelector('.gw-t').textContent='Bestätige deine E-Mail. Nach der Trainerfreigabe unterschreibt ein Elternteil in der App.';
+    document.getElementById('gOauth').hidden=true;
+  }else oauthKnoepfe(document.getElementById('gOauth'),m);
   document.getElementById('gwF').onsubmit=async e=>{ e.preventDefault(); const b=document.getElementById('gGo'); msg(m,'',''); busy(b,true,'Einen Moment …');
     GWD.email=document.getElementById('gwMail').value.trim(); GWD.tel=document.getElementById('gwTel').value.trim();
     GWD.geb=document.getElementById('gwGeb').value;

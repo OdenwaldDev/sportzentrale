@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.943',v:'0.99.943',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Zugang wechseln',punkte:[{t:'Beim Wechsel von der B-Jugend zu einem anderen Zugang werden die vorherige Mannschaft und Formulardaten zurückgesetzt.'}]},
   {id:'0.99.942',v:'0.99.942',datum:'2026-12-29',titel:'Spielerzugang',kurz:'Mannschaft wählen',punkte:[{t:'Bei der Spieleranmeldung wählst du direkt zwischen Senioren und B-Jugend. Die Jugendanfrage geht an den Trainer.'}]},
   {id:'0.99.941',v:'0.99.941',datum:'2026-12-29',titel:'Vereins-App',kurz:'Installation',punkte:[{t:'Der Vereinslink führt zur App für iPhone oder Android. Die Anmeldung findet in der App statt.'}]},
   {id:'0.99.940',v:'0.99.940',datum:'2026-12-29',titel:'Kabine',kurz:'Mannschaftskasse',punkte:[{t:'Mörlini bleibt auch ohne Karten auf dem Tisch. Run und Pump Club markieren freie Kartenplätze. Die Kabine prüft Kassenrechte beim Laden und Exportieren.'}]},
