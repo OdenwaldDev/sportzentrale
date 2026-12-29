@@ -1498,18 +1498,23 @@ const P696 = (() => {
       if(!dlg.querySelector('.p696-sheet[open]')&&++n<12)setTimeout(auf,150);
     };auf();
   }
-  function gpsWarnung(run,active){
+  function gpsWarnung(run,active,signal){
     const fix=run?.data?.punkte?.at(-1);
     if(!active)return 'pause';
     if(!fix)return 'suche';
-    return Date.now()/1000-fix[0]>=20||fix[3]>45?'schwach':'ok';
+    if(signal&&!/^GPS ± [0-9]+ m$/.test(signal))return 'schwach';
+    const age=Date.now()/1000-fix[0];
+    return age>=0&&age<20&&fix[3]>0&&fix[3]<=45?'ok':'schwach';
   }
   function gpsHinweis(run,active,signal){
     const fix=run?.data?.punkte?.at(-1);
     if(!active)return signal||'GPS pausiert';
-    if(fix&&Date.now()/1000-fix[0]>=30&&(!signal||/^(GPS |Noch kein aktuelles GPS)/.test(signal)))
+    const accuracy=/^GPS (?:ungenau · )?± [0-9]+ m$/.test(signal);
+    const searching=/^(?:GPS wird (?:neu )?gesucht …|Noch kein aktuelles GPS-Signal\.|GPS-Lücke\. Dein Standort wird neu gesucht\.)/.test(signal);
+    if(signal&&!accuracy&&!searching)return signal;
+    if(fix&&Date.now()/1000-fix[0]>=30)
       return 'GPS-Lücke · Letzter Punkt vor '+clock(Math.floor(Date.now()/1000-fix[0]));
-    if(signal&&!/^GPS (?:ungenau · )?± [0-9]+ m$/.test(signal))return signal;
+    if(searching)return signal;
     if(!fix)return 'GPS wird gesucht …';
     const age=Date.now()/1000-fix[0];
     if(!(age>=0&&age<20))return 'Warte auf aktuelles GPS-Signal …';
@@ -1533,14 +1538,21 @@ const P696 = (() => {
       if(feld){tempoZeigen(run,active,feld);return;}
     }
     if(!z||!run?.spiel||run.phase!=='recording'){clearInterval(sekTakt);sekTakt=0;return;}
+    const empfang=gpsWarnung(run,active,signal);
+    const status=dlg.querySelector('.rc-live-run .p696sp-laufstatus');
+    if(status&&active){
+      const label=empfang==='ok'?'Aufzeichnung läuft':empfang==='suche'?'Warte auf Standort':'GPS schwach';
+      if(status.textContent!==label)status.textContent=label;
+      status.classList.toggle('pause',empfang!=='ok');
+    }
     const s=T.dauer(run),m=run.preview||0;z.textContent=clock(s);
     dlg.querySelector('#p696schnitt').textContent=m>50&&s?clock(s*1000/m):'0:00';
-    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=tempoAktuell(run,active)?clock(run.instant):'--:--';
+    const j=dlg.querySelector('#p696jetzt'),alt=Date.now()/1000-(run.data.punkte.at(-1)?.[0]||0);if(j)j.textContent=empfang==='ok'&&tempoAktuell(run,active)?clock(run.instant):'--:--';
     const liveDaten=dlg.querySelector('[data-laufdaten]');
     if(liveDaten){
-      const gut=active&&alt>=0&&alt<20,genau=run.data.punkte.at(-1)?.[3];
+      const gut=empfang==='ok'&&alt>=0&&alt<20,genau=run.data.punkte.at(-1)?.[3];
       const info=[];
-      if(tempoAktuell(run,active))info.push(fmt(3600/run.instant,1)+' km/h');
+      if(gut&&tempoAktuell(run,active))info.push(fmt(3600/run.instant,1)+' km/h');
       if(gut&&Number.isFinite(genau)&&genau>0&&genau<=45)info.push('GPS ± '+Math.ceil(genau)+' m');
       const text=info.join(' · ');
       if(liveDaten.textContent!==text)liveDaten.textContent=text;
@@ -1550,7 +1562,7 @@ const P696 = (() => {
       const hint=gpsHinweis(run,active,signal);
       const visible=gut&&genau>0&&genau<=45&&hint==='GPS ± '+Math.round(genau)+' m'?'':hint;
       if(gps){
-        gps.dataset.empfang=gpsWarnung(run,active);
+        gps.dataset.empfang=empfang;
         if(gps.textContent!==visible)gps.textContent=visible;
       }
     }
@@ -1652,11 +1664,6 @@ const P696 = (() => {
       if(active&&!sekTakt)sekTakt=setInterval(zeitZeigen,1000);
     }
     const host=dlg.querySelector('#p696route'),points=run.data.punkte;
-    if(run.spiel&&run.phase==='recording'&&T.state().active){
-      const status=dlg.querySelector('.rc-live-run .p696sp-laufstatus');
-      const label=points.length?'Aufzeichnung läuft':'Warte auf Standort';
-      if(status&&status.textContent!==label)status.textContent=label;
-    }
     if(host&&host.dataset.count!==String(points.length)){
       const segments=laufSegmente(run,points);
       host.dataset.count=String(points.length);
