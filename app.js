@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.931', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.932', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20546,6 +20546,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.932',v:'0.99.932',datum:'2026-12-29',titel:'Health',kurz:'Zurück zum Ring',punkte:[{t:'Nach dem Schließen der Health-Details im Browser geht es direkt am gewählten Ring weiter. Auf der Detailseite reicht ein Zurück-Button.'}]},
   {id:'0.99.931',v:'0.99.931',datum:'2026-12-29',titel:'Pump Club',kurz:'Trainingsverlauf',punkte:[{t:'Fehlen Gewichte für den Vergleich, zeigt dein Trainingsbuch die Wiederholungen im Verlauf. Doppelte Satznummern werden nicht mehr mitgezählt und du kannst die Daten neu laden.'}]},
   {id:'0.99.930',v:'0.99.930',datum:'2026-12-29',titel:'Run Club',kurz:'Meine Packs',punkte:[{t:'Bei mehreren Packs siehst du beim Wischen, welches Pack gerade vor dir liegt. Am Computer kannst du auch mit den Pfeiltasten blättern.'}]},
   {id:'0.99.929',v:'0.99.929',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Direkt zur passenden Aktion',punkte:[{t:'Mitteilungen zeigen den Betreff und die passende Aktion deutlicher. Nach einem Kontowechsel bleiben alte Ziele geschlossen.'}]},
@@ -43654,7 +43655,7 @@ function hzTagesform(home,uid){
   content.append(diary,planner,hzTrackerHilfe(os));
   const restore=moveHealthDetails(content.querySelector('h2'));
   const position=document.createComment('health-rings');
-  if(dial)local.addEventListener('click',e=>{
+  if(dial&&!demo.hasAttribute('data-browser'))local.addEventListener('click',e=>{
    if(e.target.closest('.hz-connect')&&local.open)local.close();
   });
   if(dial||demo.hasAttribute('data-browser')){
@@ -44057,7 +44058,7 @@ function hzTagesform(home,uid){
      const dial=e.target.closest('.hz-rund');
      if(!dial||demo.closest('dialog'))return;
      if(!active()||dial.closest('[hidden]')){e.stopPropagation();return}
-     offlineHelp.click();
+     openLocal(dial);
      if(!demo.closest('dialog[open]'))e.stopPropagation();
     },true);
     function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
@@ -46202,7 +46203,8 @@ function hzRing(label,value,unit,fraction,color,details){
     panel.append(stats);
    }
   }
-  panel.append(calc,meaning,dismiss);
+  panel.append(calc,meaning);
+  if(!local)panel.append(dismiss);
   let start;
   const tabs=Array.from(group.querySelectorAll('.hz-rund')),pos=tabs.indexOf(dial);
   const hints=hzRing.hints??=new WeakMap(),account=typeof SVU!=='undefined'&&SVU||document;

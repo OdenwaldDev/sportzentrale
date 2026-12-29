@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.932',v:'0.99.932',datum:'2026-12-29',titel:'Health',kurz:'Zurück zum Ring',punkte:[{t:'Nach dem Schließen der Health-Details im Browser geht es direkt am gewählten Ring weiter. Auf der Detailseite reicht ein Zurück-Button.'}]},
   {id:'0.99.931',v:'0.99.931',datum:'2026-12-29',titel:'Pump Club',kurz:'Trainingsverlauf',punkte:[{t:'Fehlen Gewichte für den Vergleich, zeigt dein Trainingsbuch die Wiederholungen im Verlauf. Doppelte Satznummern werden nicht mehr mitgezählt und du kannst die Daten neu laden.'}]},
   {id:'0.99.930',v:'0.99.930',datum:'2026-12-29',titel:'Run Club',kurz:'Meine Packs',punkte:[{t:'Bei mehreren Packs siehst du beim Wischen, welches Pack gerade vor dir liegt. Am Computer kannst du auch mit den Pfeiltasten blättern.'}]},
   {id:'0.99.929',v:'0.99.929',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Direkt zur passenden Aktion',punkte:[{t:'Mitteilungen zeigen den Betreff und die passende Aktion deutlicher. Nach einem Kontowechsel bleiben alte Ziele geschlossen.'}]},

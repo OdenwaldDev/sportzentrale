@@ -87,7 +87,8 @@
     panel.append(stats);
    }
   }
-  panel.append(calc,meaning,dismiss);
+  panel.append(calc,meaning);
+  if(!local)panel.append(dismiss);
   let start;
   const tabs=Array.from(group.querySelectorAll('.hz-rund')),pos=tabs.indexOf(dial);
   const hints=hzRing.hints??=new WeakMap(),account=typeof SVU!=='undefined'&&SVU||document;

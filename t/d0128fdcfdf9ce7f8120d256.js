@@ -1176,7 +1176,7 @@ function hzTagesform(home,uid){
   content.append(diary,planner,hzTrackerHilfe(os));
   const restore=moveHealthDetails(content.querySelector('h2'));
   const position=document.createComment('health-rings');
-  if(dial)local.addEventListener('click',e=>{
+  if(dial&&!demo.hasAttribute('data-browser'))local.addEventListener('click',e=>{
    if(e.target.closest('.hz-connect')&&local.open)local.close();
   });
   if(dial||demo.hasAttribute('data-browser')){

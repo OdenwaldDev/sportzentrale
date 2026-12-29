@@ -218,7 +218,7 @@
      const dial=e.target.closest('.hz-rund');
      if(!dial||demo.closest('dialog'))return;
      if(!active()||dial.closest('[hidden]')){e.stopPropagation();return}
-     offlineHelp.click();
+     openLocal(dial);
      if(!demo.closest('dialog[open]'))e.stopPropagation();
     },true);
     function statusInfo(text){demo.syncInfo=text;demo.updateStatus?.()}
