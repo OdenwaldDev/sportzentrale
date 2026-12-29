@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.959', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.960', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20599,6 +20599,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.960',v:'0.99.960',datum:'2026-12-29',titel:'696 Run Club',kurz:'Einstieg beim App-Start',punkte:[{t:'Der Run Club lädt den Einstieg automatisch nach, wenn die App deine Rolle erst während des Starts erkennt.'}]},
   {id:'0.99.959',v:'0.99.959',datum:'2026-12-29',titel:'696 Run Club',kurz:'Direkter Einstieg',punkte:[{t:'Der 696 Run Club öffnet sich über Heute auch dann, wenn der Kilometerstand fehlt oder später eintrifft.'}]},
   {id:'0.99.958',v:'0.99.958',datum:'2026-12-29',titel:'696 Run Club',kurz:'Laufchallenge',punkte:[{t:'Im Run Club steht auch bei älteren Trophäen, Rückblicken und geteilten Ergebnissen der Name Laufchallenge.'}]},
   {id:'0.99.957',v:'0.99.957',datum:'2026-12-29',titel:'Health',kurz:'Schritte erneut abrufen',punkte:[{t:'Wenn der Tracker nicht antwortet, kannst du den Schritt-Abruf erneut starten. Beim Wechsel in den Hintergrund verschwinden die bisherigen Schrittwerte.'}]},
@@ -88010,7 +88011,13 @@ const P696 = (() => {
           homeSpaeter(uid);
         }
       }
-    }finally{if(generation===homeRequest)queuedHome=null;}
+    }finally{
+      if(generation===homeRequest){
+        queuedHome=null;
+        // Beim Kaltstart kann die endgültige Rolle erst nach der ersten Anfrage eintreffen.
+        if(uid===me()&&requestedRole!==role()&&navigator.onLine&&host.isConnected)await recheckHome();
+      }
+    }
   }
   async function logout(uid){
     freeDialog?.close();
