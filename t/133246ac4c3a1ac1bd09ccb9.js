@@ -218,11 +218,22 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
     unklar={id,name};anfrageId=id;again=false;
    }
    const uncertain=!!unklar;
-   box.querySelector('p').textContent=known?e.message:uncertain?
-    (unklar.name?unklar.name+' · ':'')+'Speicherung unklar. Prüfe zuerst, ob die Anfrage noch offen ist.':'Anfragen gerade nicht verfügbar.';
+   const status=box.querySelector('p'),retry=box.querySelector('button');
+   if(uncertain){
+    status.className='jk-uncertain';
+    const title=document.createElement('strong'),who=document.createElement('span');
+    title.textContent='Bestätigung fehlt';
+    who.textContent=unklar.name||'App-Anfrage';
+    status.append(who,title,'Prüfe, ob die Anfrage noch offen ist. Deine Entscheidung wird dabei nicht erneut gesendet.');
+    retry.textContent='Status prüfen';
+    retry.classList.add('jk-next');
+    if(direkt){
+     status.id='jk-check-status';
+     retry.setAttribute('aria-describedby',status.id);
+     queueMicrotask(()=>{if(valid()&&retry.isConnected&&!busy&&retry.closest('dialog[open]'))retry.focus()});
+    }
+   }else status.textContent=known?e.message:'Anfragen gerade nicht verfügbar.';
    showReceipt(receipt);
-   const retry=box.querySelector('button');
-   if(uncertain)retry.textContent='Status prüfen';
    // Nach einem Verbindungsabbruch ausschließlich lesen. Keine automatische zweite Entscheidung.
    retry.onclick=()=>refresh();
    edited=false;
