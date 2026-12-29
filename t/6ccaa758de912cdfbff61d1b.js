@@ -2213,6 +2213,8 @@ function fwSatz(){
   const wZiel=Math.max(1,Math.min(200,E.wdh)), kZiel=Math.max(0,Math.min(400,E.kg||0));
   if(E.planGrenze)wdh=wZiel;
   if(E.locker){wdh=E.wdh;kg=0}
+  const vergleich=vor?(heute.length?'Heute · Satz '+(x.satz-1):'Zuletzt')+' · '+vor.wdh+' Wdh.'+
+    (u.kg&&vor.kg!=null?' · '+fwKg(vor.kg):''):'';
   const anders=!E.locker&&FW.wahl?.art==='coach'&&FW.modus!=='easy'&&vor&&(wdh!==wZiel||(u.kg&&kg!==kZiel));
   h.innerHTML = `<div class="fw-b fw-satzb">${fwKopf('', `Satz ${x.satz} von ${d.plan.saetze} · ${erledigt + 1} von ${F.length}`)}
     <div class="fw-bahn"><i style="width:${Math.round(erledigt / F.length * 100)}%"></i></div>
@@ -2223,7 +2225,7 @@ function fwSatz(){
     <div class="fw-empf"><p>${E.neuWaehlen?fwE(E.text):FW.wahl?.art==='buch'?'':FW.modus==='easy'?'Heute locker. Passe die Werte nach unten an, wenn du mehr Reserve brauchst.':fwE(E.text)}</p>${anders?`<button type="button" id="fwVorschlag">Vorschlag übernehmen · ${wZiel}${u.kg?' × '+fwKg(kZiel):' Wdh.'}</button>`:''}</div>
     <section class="fw-uhr"><button type="button" id="fwMessen">Satz starten</button><output id="fwZeit" aria-live="off">00:00</output>
       <small id="fwMessinfo">Zeit optional · Puls bleibt auf dem Gerät.</small><button type="button" id="fwAbbruch">Bei Beschwerden abbrechen</button></section>
-    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${(E.locker||E.planGrenze)&&vor?'Zuletzt · '+vor.wdh+' Wdh.'+(u.kg?' · '+fwKg(vor.kg):''):vor?(heute.length?'Wie heute in Satz '+(x.satz-1):'Wie zuletzt in Satz '+x.satz):heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'}</p>
+    ${fwGurtPanel()}<p class="fw-origin" id="fwOrigin">${fwE(vergleich||(heute.length||d.letzte?.[u.k]?.length?'Kein passender Satz · Werte selbst wählen':'Deine Werte'))}</p>
     <div class="fw-ein">
       <div class="fw-zahl"><span>Wiederholungen</span><div><button type="button" data-fw-w="-1" aria-label="Eine weniger">−</button><input id="fwW" aria-label="Wiederholungen" autocomplete="off" inputmode="numeric" enterkeyhint="done" value="${wdh}"><button type="button" data-fw-w="1" aria-label="Eine mehr">+</button></div></div>
       ${u.kg ? `<div class="fw-zahl"><span>Gewicht in kg</span><div><button type="button" data-fw-k="-2.5" aria-label="Weniger Gewicht">−</button><input id="fwK" aria-label="Gewicht in kg" autocomplete="off" inputmode="decimal" enterkeyhint="done" value="${String(kg).replace('.', ',')}"><button type="button" data-fw-k="2.5" aria-label="Mehr Gewicht">+</button></div></div>` : ''}
@@ -2241,6 +2243,14 @@ function fwSatz(){
   }
   const source=h.querySelector('#fwOrigin');
   const reps=h.querySelector('#fwW'),weight=h.querySelector('#fwK'),msg=h.querySelector('#fwMsg');
+  function uebernommen(text){
+   msg.textContent=text;
+   const bar=h.querySelector('.fw-satzb>.fw-unten');
+   if(!bar||!msg.isConnected)return;
+   const bottom=Math.min(h.getBoundingClientRect().bottom,bar.getBoundingClientRect().top);
+   const shift=msg.getBoundingClientRect().bottom-bottom+6;
+   if(shift>0)h.scrollTop+=Math.ceil(shift);
+  }
   function validate(){
    const w=reps.value.trim(),k=weight?.value.trim().replace(',','.')||'';
    const badW=!/^\d{1,3}$/.test(w)||Number(w)<1||Number(w)>200;
@@ -2323,7 +2333,7 @@ function fwSatz(){
       use.onclick=()=>{
         if(!current()||FW.zeit?.aktiv||reps.disabled||!offer.isConnected||day()!==draftDay||Date.now()<draft.at||Date.now()-draft.at>=3600000){discard();return}
         wdh=draft.wdh;if(weight)kg=draft.kg;
-        showValues();updateSuggestion();source.textContent='Eingabe übernommen. Satz noch offen.';offer.remove();
+        showValues();updateSuggestion();offer.remove();uebernommen('Eingabe übernommen. Satz noch offen.');
       };
       remove.onclick=discard;
       offer.append(text,use,remove);
@@ -2341,9 +2351,9 @@ function fwSatz(){
   if(E.locker&&weight){weight.value='';weight.placeholder='kg'}
   weight?.classList.toggle('fw-wide',weight.value.length>3);
   for(const field of [reps,weight].filter(Boolean)){
-   field.setAttribute('aria-describedby','fwMsg');
+   field.setAttribute('aria-describedby',vergleich?'fwOrigin fwMsg':'fwMsg');
    field.onfocus=()=>field.select();
-   field.oninput=()=>{updateSuggestion();source.textContent='Deine Eingabe';remember()};
+   field.oninput=()=>{updateSuggestion();source.textContent=vergleich||'Deine Eingabe';remember()};
    field.onkeydown=e=>{
     if(e.key==='Enter'){e.preventDefault();const bad=validate();if(bad)bad.focus();else field.blur()}
    };
@@ -2365,7 +2375,7 @@ function fwSatz(){
    if(fresh.ref?.id!==vor.id||fresh.wdh!==wZiel||fresh.kg!==E.kg||fresh.neuWaehlen){
     apply.remove();h.querySelector('.fw-empf p').textContent='Wähle die Wiederholungen selbst.';return;
    }
-   reps.value=String(wZiel);validate();updateSuggestion();remember();source.textContent='Vorschlag übernommen';
+   reps.value=String(wZiel);validate();updateSuggestion();remember();uebernommen('Vorschlag übernommen');
   };
   h.querySelectorAll('[data-fw-w],[data-fw-k]').forEach(b=>b.onclick=()=>{
    if(E.locker&&weight&&!weight.value.trim()){
@@ -2379,7 +2389,7 @@ function fwSatz(){
    const bad=validate();if(bad){bad.focus();return}
    if(b.dataset.fwW)wdh=Math.max(1,Math.min(200,wdh+Number(b.dataset.fwW)));
    else kg=Math.round(Math.max(0,Math.min(400,kg+Number(b.dataset.fwK)))*10)/10;
-   showValues();updateSuggestion();remember();source.textContent='Deine Eingabe';
+   showValues();updateSuggestion();remember();source.textContent=vergleich||'Deine Eingabe';
   });
   h.querySelector('#fwUeb').onclick=async()=>{if(FW.demo||await reps.confirmLeave())fwStart()};
   h.querySelector('#fwAbbruch').onclick=()=>{if(current())discard();fwUnterbrechen(h)};
