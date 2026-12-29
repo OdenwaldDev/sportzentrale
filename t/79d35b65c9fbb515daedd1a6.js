@@ -411,6 +411,10 @@ const P696Tracker = (() => {
           if(point[0]>stoppedAt)break;
           record(point,true);
         }
+        if(rest?.commitBuffer){
+          await save();
+          await rest.commitBuffer().catch(()=>{});
+        }
       }
     }finally{notify();}
   }
@@ -637,8 +641,9 @@ const P696Tracker = (() => {
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
       run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
-      const platform=bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
-      const useSystemGps=!!platform&&(!community||(await platform.source()).platformGps);
+      const iosGps=window.Capacitor?.getPlatform?.()==='ios'&&spielt(run)?bridge('SVRunGPS'):null;
+      const platform=iosGps||bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
+      const useSystemGps=!!platform&&(!!iosGps||!community||(await platform.source()).platformGps);
       if(gen!==generation)return;
       if(!allowed()){await pause('Teilnahme geändert.');return;}
       const native=useSystemGps?platform:community;
@@ -670,7 +675,8 @@ const P696Tracker = (() => {
         if(useSystemGps||err?.code===1||err?.code==='NOT_AUTHORIZED')void pause(signal);notify();};
       if(native){
         let id;
-        const binding=useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
+        if(iosGps)watchStarted=Date.parse(run.data.beginn);
+        const binding=iosGps?{account:uid,recording:crypto.randomUUID(),runId:run.id,since:watchStarted,until:run.until}:useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
         let cancelStart;
         const cancelled=new Promise(resolve=>{cancelStart=resolve;});
         const options={...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3};
@@ -710,6 +716,11 @@ const P696Tracker = (() => {
             // Abmeldung auch bei noch offenem Systemdialog abschließen.
             void stopped.catch(()=>{});
             return;
+          }
+          if(iosGps?.committed){
+            const result=await stopped;
+            if(result?.points?.length)return {...result,commitBuffer:()=>iosGps.committed(binding)};
+            return result;
           }
           return stopped;
         };
