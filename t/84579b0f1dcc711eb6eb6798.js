@@ -90,9 +90,28 @@
     return o.nurAnsicht?'<div class="p696sp-sk '+f+'" role="group" aria-label="'+esc(label)+'">'+inhalt+'</div>':
       '<button type="button" class="p696sp-sk '+f+'" data-spiel="karte" data-spieler="'+esc(k.id)+'" aria-label="'+esc(label)+'">'+inhalt+'</button>';
   }
+  function squadRetry(){
+    return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Dein Squad')+
+      '<div class="p696sp-k"><p>Squad konnte nicht geladen werden.</p><button type="button" class="p696-btn" data-squad-retry>Erneut laden</button></div></div>';
+  }
+  function squadVorschau(s){
+    const rows=s.tabelle?.zeilen;
+    if(!Array.isArray(rows))return squadRetry();
+    const team=rows.filter(x=>x?.name&&!x.meins).slice(0,4);
+    return '<div class="p696sp p696sp-seite" data-spiel-squad>'+kopf('','Squad',ichKnopf,'Vorschau · ohne Wertung')+
+      (team.length?'<div class="p696sp-skgitter">'+team.map(x=>{
+        const gold=Number.isFinite(x.gold)?'<b class="p696sp-sk-wert">'+goldTxt(x.gold)+' Gold</b>':'';
+        return '<div class="p696sp-sk gold" role="group" aria-label="'+esc(x.name)+'"><span class="p696sp-sk-kopf">'+gold+'</span>'+
+          '<span class="p696sp-sk-einheit">RANGLISTE</span><span class="p696sp-sk-bild" aria-hidden="true">'+kartenBild({...x,id:x.spieler})+
+          '</span><span class="p696sp-sk-name" data-long>'+esc(x.name)+'</span><span class="p696sp-sk-status">'+(x.platz?'Platz '+esc(x.platz):'')+'</span></div>';
+      }).join('')+'</div>':'<p>Noch keine Mitspieler in der Tabelle.</p>')+
+      '<button class="p696-btn" type="button" data-go="tab/tabelle">Zur Tabelle</button></div>';
+  }
   function squadHtml(d,s){
     const q=s.squad,sp=s.spiel;
-    if(!q||(!sp?.teilnahme&&!spielerBlick(d,s))||sp.vor_start)return '';
+    if(sp?.vor_start)return '';
+    if(spielerBlick(d,s)&&!sp?.teilnahme)return squadVorschau(s);
+    if(!sp?.teilnahme||!Array.isArray(q?.squad)||(q.bank!=null&&!Array.isArray(q.bank)))return squadRetry();
     const karten=q.squad||[],bank=q.bank||[],plaetze=q.plaetze||4,wo=q.woche||{},frei=Math.max(0,plaetze-karten.length);
     const start=q.startpack&&!q.startpack.geoeffnet,startPk=start&&(sp.packs_offen||[]).find(x=>x.quelle==='start'&&x.id&&!x.geoeffnet&&(!q.startpack.id||q.startpack.id===x.id));
     const leer=Array.from({length:frei},(_,i)=>'<div class="p696sp-sk leer"><span>'+(i<(q.leer_austritt||0)?'Platz frei. Ein Spieler aus deinem Squad ist ausgetreten.':'Freier Platz')+'</span>'+
@@ -1262,7 +1281,10 @@
     }else if(s.anmeldung&&tab!=='admin')return anmeldungHtml(d,s.anmeldung,s)||'<div class="p696sp p696sp-seite">'+kopf('696 Run Club','Du bist dabei')+'</div>';
     if(tab==='admin')return s.spielleitung&&s.leitung?leitungHtml(d,s):'<div class="p696sp p696sp-seite">'+kopf('','Runde verwalten',zurueck('team'))+'</div>';
     if(tab==='puls')return Array.isArray(s.spielverlauf?.eintraege)?spielVerlaufHtml(d,s):verlaufHtml(d,s);
-    if(tab==='squad')return squadHtml(d,s)||'<div class="p696sp p696sp-seite">'+kopf('','Dein Squad')+'<div class="p696sp-k"><p>Dein Squad gibt es ab dem Start der Runde.</p></div></div>';
+    if(tab==='squad'){
+      try{return squadHtml(d,s)||'<div class="p696sp p696sp-seite">'+kopf('','Dein Squad')+'<div class="p696sp-k"><p>Dein Squad gibt es ab dem Start der Runde.</p></div></div>';}
+      catch{return squadRetry();}
+    }
     if(tab==='tabelle')return tabelleHtml(d,s);
     if(tab==='karten')return kartenHtml(d,s);
     // Lädt der Spielstand nicht, bleibt Eintragen trotzdem möglich (der Stand der Einheiten kommt getrennt)
@@ -1328,8 +1350,8 @@
         letzterTipp=null;
       },true);}
     const s=states.get(d);
-    if(!s){
-      const neu=dlg.querySelector('[data-runde-neu]'),konto=P696Tracker.owner();
+    if(!s||dlg.querySelector('[data-squad-retry]')){
+      const neu=dlg.querySelector('[data-runde-neu],[data-squad-retry]'),konto=P696Tracker.owner();
       if(neu)neu.onclick=async()=>{
         if(neu.disabled||!neu.isConnected||!dlg.open||!konto||konto!==P696Tracker.owner())return;
         neu.disabled=true;neu.textContent='Wird geladen …';
