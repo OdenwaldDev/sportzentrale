@@ -123,7 +123,7 @@ SVB.updateWartet=(ziel,zuOft)=>{
     UPD.laeuft=true;
     try{
       const neu=await (SVB.webUpdate?SVB.webUpdate.pruefen(true):appCheckUpdate(true));
-      if(neu===true){ b.querySelector('span').textContent='Neue Version wird vorbereitet …'; return; }
+      if(neu===true){ b.querySelector('span').textContent='Update beim nächsten Start'; return; }
       try{ if(typeof svDatenNeuLaden==='function')await svDatenNeuLaden(); }catch(e){}
       b.querySelector('span').textContent=neu===false?'✓ Alles aktuell · '+APP_BUILD.replace(/^beta-/,'Beta '):(SVB.nativUpdatePruefen&&navigator.onLine!==false?'Updates werden im Hintergrund geprüft':'Versionsstand konnte nicht geprüft werden');
       b.classList.remove('dreht');
@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.979',v:'0.99.979',datum:'2026-12-29',titel:'Start und Training',kurz:'Schneller zur richtigen Ansicht',punkte:[{t:'Die App prüft Updates beim Start. Spätere Updates unterbrechen das offene Menü nicht.'},{t:'Bei einer Trainingsanfrage siehst du Termin und Antwortmöglichkeiten direkt.'},{t:'Als Erwachsener kannst du deine letzten 100 freien Läufe privat im Konto sichern. Du entscheidest, ob du das möchtest.'}]},
   {id:'0.99.978',v:'0.99.978',datum:'2026-12-29',titel:'Helfersuche',kurz:'Lädt schneller',punkte:[{t:'Die Helfersuche öffnet jetzt auch für Trainer und Planer sofort.'}]},
   {id:'0.99.977',v:'0.99.977',datum:'2026-12-29',titel:'Kalender',kurz:'Lädt schneller',punkte:[{t:'Kalender, Helfersuche und Mannschaftsseite öffnen deutlich schneller.'},{t:'Hast du für deine Tagesübersicht eine eigene Uhrzeit gewählt, gilt sie jetzt wieder.'}]},
   {id:'0.99.975',v:'0.99.975',datum:'2026-12-29',titel:'Mörlini',kurz:'Dein Unikat',punkte:[{t:'Ziehst du in der Jugendrunde ein Unikat, siehst du es direkt beim Öffnen des Tagespacks. Im Mörlini kannst du es jederzeit wieder ansehen.'}]},

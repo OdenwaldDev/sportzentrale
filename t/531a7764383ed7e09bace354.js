@@ -632,7 +632,7 @@ const P696Tracker = (() => {
         run=E.make(uid,d.id);if(free)run.free=true;run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
         // Für das Weiterlaufen nach Neuladen ohne Netz: der Stand der Runde und die Schalter liegen beim Lauf
         if(d.spiel===true){
-          run.spiel=true;run.phase='recording';run.grenze=Number(settings.grenze)||4.8;run.opt={hear:!!settings.hear,vibrate:!!settings.vibrate,zeigen:!!settings.zeigen,duellKm:!!settings.duellKm};
+          run.spiel=true;run.liveActivity=settings.liveActivity===true;run.phase='recording';run.grenze=Number(settings.grenze)||4.8;run.opt={hear:!!settings.hear,vibrate:!!settings.vibrate,zeigen:!!settings.zeigen,duellKm:!!settings.duellKm};
           run.stand=free?{id:d.id,free:true,spiel:true,darf:true,ende:d.ende}:{id:d.id,spiel:true,darf:true,teilnahme:true,jugendschutz:false,pack:!!d.pack,mitglied_seit:d.mitglied_seit,start:d.start,ende:d.ende};
           zurueckAm=0;
         }
@@ -682,10 +682,18 @@ const P696Tracker = (() => {
       if(native){
         let id;
         if(iosGps)watchStarted=Date.parse(run.data.beginn);
-        const binding=iosGps?{account:uid,recording:crypto.randomUUID(),runId:run.id,since:watchStarted,until:run.until}:useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
+        const liveActivity=run.liveActivity===true;
+        const lastFix=iosGps&&liveActivity?run.data.punkte.filter(E.genau).at(-1):null;
+        const binding=iosGps?{liveActivity,baseMeters:run.preview||0,baseSeconds:run.moving||0,
+          baseUntil:(run.data.punkte.at(-1)?.[0]||0)*1000,gapSpeed:grenze(run),
+          ...(lastFix?{basePoint:lastFix.slice(0,4)}:{}),account:uid,recording:crypto.randomUUID(),runId:run.id,since:watchStarted,until:run.until}:useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
         let cancelStart;
         const cancelled=new Promise(resolve=>{cancelStart=resolve;});
         const options={...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3};
+        if(liveActivity&&window.Capacitor?.getPlatform?.()==='android')options.runNotice={
+          since:watchStarted,until:run.until,start:run.data.punkte.length?Date.parse(run.data.beginn):0,
+          meters:run.preview||0,challenge:spielt(run),limit:grenze(run)
+        };
         let revision=0;
         const listener=rev=>(loc,err)=>{
            if(rev!==revision)return;

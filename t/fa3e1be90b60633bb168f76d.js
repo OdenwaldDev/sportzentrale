@@ -729,7 +729,16 @@ function prioHeute(){
   const meine=a=>a.wer===i||(a.mit||[]).includes(i);
   // Die vollständige Planung bleibt unverändert. Nur der persönliche Einstieg wird gefiltert.
   const spieltag=typeof SPT!=='undefined'&&SPT.C?.ich?.id===i&&SPT.C.ich.spieltag;
-  const h=plHeute(), O=(d.aufgaben||[]).filter(a=>plOffen(a)&&(a.bereich!=='spieltag'||spieltag||meine(a))), M=O.filter(meine);
+  const leitung=d.vorstand&&['admin','vorstand'].includes(SVU.role);
+  const relevant=a=>{
+    if(meine(a))return true;
+    if(a.bereich==='spieltag')return !!spieltag;
+    if(!leitung||a.bereich==='leitung')return true;
+    // Keep urgent unowned work visible without copying other departments' backlogs.
+    return !a.wer&&!a.wer_text&&!(a.mit||[]).length&&prioStufe(a)===1;
+  };
+  const h=plHeute(), O=(d.aufgaben||[]).filter(a=>plOffen(a)&&relevant(a)), M=O.filter(meine);
+  if(leitung&&!O.length){c?.remove();return}
   const ueber=prioNachDatum(M.filter(a=>a.faellig&&a.faellig<h)), heute=prioNachDatum(M.filter(a=>a.faellig===h)), dran=M.filter(a=>!(a.faellig&&a.faellig<=h)&&prioHeuteDran(a));
   // Eigene Fristen und Wiedervorlagen vor Teamaufgaben. Jede Karte nur einmal zeigen.
   const bald=prioNachDatum(M.filter(a=>a.faellig>h&&plTage(a.faellig)<=7));

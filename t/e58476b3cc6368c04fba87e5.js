@@ -167,12 +167,15 @@
       return prior!==null&&eligible696(item,m)&&item.best[m]<prior;
     });
   }
-  async function sync696(uid,runs,aktion='lesen'){
+  async function sync696(uid,readRuns,aktion,current){
     const call=(aktion,args={})=>rpc('free_best_distance',{aktion,...args},uid);
     if(aktion==='loeschen')return call(aktion);
     const saved=aktion==='lesen'?await call('lesen'):null;
+    // A second tab can clear the device history during the read request.
+    if(!current()||aktion==='lesen'&&!saved?.aktiv)return saved;
+    const runs=readRuns();
     const values=[1000,5000,10000].map(m=>best696(runs,m));
-    if(aktion==='lesen'&&(!saved?.aktiv||!values.some((t,i)=>t&&t<(saved[[1000,5000,10000][i]]||Infinity))))return saved;
+    if(aktion==='lesen'&&!values.some((t,i)=>t&&t<(saved[[1000,5000,10000][i]]||Infinity)))return saved;
     const [eins,fuenf,zehn]=values;
     return call(aktion==='aktivieren'?aktion:'verbessern',{eins,fuenf,zehn});
   }
@@ -240,7 +243,7 @@
   }
   window.addEventListener('p696track',checkShare);
   async function freeOpen(junior=false,source){
-    const uid=me(),isKid=()=>typeof jkIstKind==='function'&&jkIstKind()||!!window.__SVBC_USER?.jugend_spieler;
+    const uid=me();
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
     const modal=document.createElement('dialog'),key='sv696/free/v1/'+uid;
     const valid=()=>uid===me()&&!!isKid()===junior&&modal.open;
@@ -447,7 +450,7 @@
           }
           lastBeat={at,n,run:pulseRun};
         },()=>{lastBeat=null});
-        pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
+        if(!pulse.querySelector('[data-galaxy]'))pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').hidden=true;
         laufPulsSkala(pulse,run||pulse,uid);
       }
@@ -531,6 +534,7 @@
       box.setAttribute('aria-label','Dein Laufergebnis');
       box.innerHTML=result(item.m,item.s)+'<div data-fr-awards></div>'+action('runPhoto',finishCard.posted?'Selfie für mich':'696 Selfie');
       area.prepend(box);paintMedals();
+      if(item.manual===false)void window.svSportExport?.(box,uid,{...item,sport:'running'},valid);
     };
     let personal=null,revision=0;
     if(!junior){
@@ -556,11 +560,61 @@
         for(const [target,key] of hooks)target.removeEventListener(key,refresh);
       },{once:true});
     }
+    const historyChanged=event=>{
+      if(!valid()||(event.key!==key&&event.key!==null)||event.storageArea!==localStorage)return;
+      let rows;
+      try{rows=readFreeHistory()}catch{return}
+      history=rows;
+      if(finishedRun){
+        finishedRun=rows.find(x=>x.id===finishedRun.id&&x.at===finishedRun.at&&x.m===finishedRun.m&&x.s===finishedRun.s)||null;
+        if(!finishedRun){finishCard=null;preparingNext=false}
+      }
+      if(phase==='ready'&&!waiting)show();
+    };
+    window.addEventListener('storage',historyChanged);
+    modal.addEventListener('close',()=>window.removeEventListener('storage',historyChanged),{once:true});
+    let archive=null,archiveSeq=0;
+    function archiveRows(){
+      return readFreeHistory().filter(x=>x.manual===false&&typeof x.id==='string'&&
+        /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x.id)&&Number.isSafeInteger(x.at)&&
+        Number.isSafeInteger(x.stopMs)&&x.stopMs>x.at&&x.stopMs-x.at<=86400000&&
+        Number.isSafeInteger(x.s)&&x.s>0&&x.s<=Math.ceil((x.stopMs-x.at)/1000)+1&&
+        x.m>=1&&x.m<=300000).map(({id,at,stopMs,m,s})=>({id,at,stopMs,m:Math.round(m),s}));
+    }
+    function paintArchive(){
+      const host=area.querySelector('[data-free-archive]');
+      if(!host||!valid())return;
+      host.innerHTML=archive?.widerruf?action('archiveOff','Kontoverlauf löschen'):junior||!archive?'':archive.offline?action('archiveRetry','Laufkonto erneut laden'):
+        !archive.aktiv?action('archiveOn','Läufe im Konto sichern'):
+        '<details><summary>Meine Läufe · '+archive.laeufe.length+'</summary>'+
+        archive.laeufe.map(x=>'<p>'+new Date(x.at).toLocaleDateString('de-DE')+' · '+freeKm(x.m)+' km · '+clock(x.s)+'</p>').join('')+
+        action('archiveOff','Kontoverlauf löschen')+'</details>';
+    }
+    async function syncArchive(aktion='lesen'){
+      if(!valid()||(junior&&!['lesen','loeschen'].includes(aktion)))return;
+      if(junior&&aktion==='lesen')aktion='widerrufsstatus';
+      const seq=++archiveSeq,current=()=>valid()&&seq===archiveSeq;
+      try{
+        const call=(aktion,laeufe=[])=>rpc('free_history',{aktion,laeufe},uid);
+        let data=await call(aktion,aktion==='aktivieren'?archiveRows():[]);
+        if(!current())return;
+        if(aktion==='lesen'&&!data?.gesperrt&&data?.aktiv){
+          const known=new Set(data.laeufe.map(x=>x.id));
+          const rows=archiveRows().filter(x=>!known.has(x.id)&&(data.laeufe.length<100||x.at>data.laeufe.at(-1).at));
+          if(rows.length)data=await call('sichern',rows);
+        }
+        if(!current())return;
+        archive=data?.widerruf===true?{widerruf:true}:data?.gesperrt||typeof data?.aktiv!=='boolean'?null:data;
+      }catch{if(!current())return;archive={offline:true}}
+      paintArchive();
+    }
     async function reconcileBest(cmd='lesen'){
-      if(junior||!valid())return;
+      if(!valid())return;
+      if(cmd==='lesen')void syncArchive();
+      if(junior)return;
       const seq=++revision;
       try{
-        const data=await sync696(uid,history,cmd);
+        const data=await sync696(uid,readFreeHistory,cmd,()=>valid()&&seq===revision);
         if(!valid()||seq!==revision)return;
         personal=data||{offline:true};
       }catch{if(!valid()||seq!==revision)return;personal={offline:true}}
@@ -645,7 +699,7 @@
       const sync=junior?'':(!personal||personal.gesperrt?'':personal.offline?action('syncRetry','Kontoabgleich erneut versuchen'):personal.aktiv?'<details><summary>Im Konto synchronisiert</summary>'+action('syncOff','Abgleich beenden und Kontozeiten löschen')+'</details>':action('syncOn','Bestzeiten im Konto sichern'));
       const tip=junior?'Strecke nach dem Lauf eintragen.':'Zur Sicherheit auch mit der Uhr aufzeichnen.';
       const options='<h3>Laufdaten</h3><p>Die letzten 100 Läufe bleiben auf diesem Gerät.</p>'+
-        goalEditor+(history.length>3?action('historyView',fullHistory?'Nur die letzten 3 Läufe':'Alle '+history.length+' Läufe ansehen'):'')+sync+(recent.length?action('clear','Verlauf löschen'):'');
+        goalEditor+(history.length>3?action('historyView',fullHistory?'Nur die letzten 3 Läufe':'Alle '+history.length+' Läufe ansehen'):'')+sync+ '<div data-free-archive></div>'+(recent.length?action('clear','Verlauf löschen'):'');
       const launch=action('go','Starten',!saved);
       const primary=saved?action('resultView','Lauf ansehen',true):launch;
       const more=(saved?action('prepareNext','Nächster Lauf'):hasResult?action('lastResult','Zum letzten Ergebnis'):'')+(!junior&&!saved?action('health','Health öffnen'):'')+options;
@@ -659,6 +713,12 @@
           (saved&&finishCard?.item===x?finishCard.review:'')+freeSplits(x)+
           (x.manual?'':[1000,5000,10000].filter(k=>eligible696(x,k)).map(k=>'<p>Schnellste '+k/1000+' km · '+(Array.isArray(x.pb)&&x.pb.includes(k)?'<strong class="fr-pb">'+clock(x.best[k])+' PB</strong>':clock(x.best[k]))+'</p>').join(''))+
           (!junior&&x.manual===false&&typeof x.id==='string'&&x.id&&finishCard?.item.id!==x.id?action('historyPhoto/'+index,'696 Selfie'):'')+'</details>').join(''):'');
+      paintArchive();
+      if(!junior)area.querySelectorAll('details.fr696-row').forEach((host,index)=>{
+        const x=recent[index];
+        if(x?.manual===false&&finishCard?.item.id!==x.id)void window.svSportExport?.(host,uid,{...x,sport:'running'},valid);
+      });
+      if(!junior)void lockDisplay(area.querySelector('.fr-settings section'),uid,valid);
       if(!junior&&!feedAccess&&typeof P696Gemeinsam!=='undefined'&&P696Gemeinsam.freeFeed){
         area.querySelector('.fr-settings section').insertAdjacentHTML('beforeend','<details><summary>Meine Beiträge verwalten</summary><p>Entfernt deine Beiträge, Bilder und Reaktionen aus allen Free-Run-Teams. Dein persönlicher Verlauf bleibt erhalten.</p>'+action('eraseFeed','Alle Teambeiträge und Reaktionen löschen')+'</details>');
       }
@@ -887,6 +947,9 @@
             }:undefined});
           return;
         }
+        if(cmd==='archiveRetry')await syncArchive();
+        if(cmd==='archiveOn'&&await ask('Die letzten 100 GPS-Läufe und neue Läufe privat im Konto sichern? Nur Start, Ende, Distanz und Bewegungszeit. Keine Route, Pulswerte oder Kommentare. Jederzeit löschbar.'))await syncArchive('aktivieren');
+        if(cmd==='archiveOff'&&await ask('Gesicherten Verlauf löschen und Sicherung für alle Geräte abschalten? Lokale Läufe und Bestzeiten bleiben erhalten.'))await syncArchive('loeschen');
         if(cmd==='syncOn'&&await ask('Ich willige ein, dass meine jeweils schnellste Zeit über 1, 5 und 10 km sowie der Zeitpunkt meiner Zustimmung im Konto gespeichert werden. Nur für mich, jederzeit hier löschbar.'))await reconcileBest('aktivieren');
         if(cmd==='syncOff'&&await ask('Kontozeiten löschen und Abgleich auf allen Geräten beenden? Lokale Läufe bleiben erhalten.'))await reconcileBest('loeschen');
         if(cmd==='syncRetry')await reconcileBest();
@@ -937,7 +1000,7 @@
         }
         if(cmd==='go'||cmd==='switchRun'){
           if(junior){draftMeters=0;splits=[];started=Date.now();saveTimer()}
-          else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()});finishCard=null;say('')}
+          else{say('GPS wird gesucht …');await T.start({id:'free-run',free:true,spiel:true,darf:true,ende:new Date(Date.now()+86400000).toISOString()},{liveActivity:!!area.querySelector('[name=lockDisplay]')?.checked});finishCard=null;say('')}
           finishedRun=null;preparingNext=false;
         }
         if(cmd==='resume'&&r?.free)await T.weiter();

@@ -27,24 +27,99 @@
    }
  };
 }
+// The watch supplies a display snapshot only. Never feed an old point into a set,
+// a recovery curve or the chest-strap heartbeat timer.
+function fwWatchPlugin(){
+ const cap=window.Capacitor;
+ if(!FW.owner||FW.owner!==SVU?.id||FW.demo||FW.wahl?.art!=='coach'||window.__svbcOut||
+    SVU.jugend_spieler||window.__SVBC_USER?.jugend_spieler||
+    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==FW.owner)||
+    (typeof fiJugend==='function'&&fiJugend())||(typeof jkIstKind==='function'&&jkIstKind())||
+    cap?.getPlatform?.()!=='android'||!cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse')))return null;
+ const api=cap.Plugins?.Project696Health;
+ return typeof api?.watchPulse==='function'?api:null;
+}
+function fwWatchToggle(){
+ if(FW.watchPulse){FW.watchPulse.stop();return}
+ const host=document.getElementById('fwHub'),uid=FW.owner,api=fwWatchPlugin();
+ if(!api||!host||FW.gurt||FW.koppelt||document.hidden||['rest','stop'].includes(FW.modus)||host.querySelector('#fwFertig')?.disabled)return;
+ let sequence=0,expiry=null,interval=null,point=null;
+ const valid=()=>FW.watchPulse===watch&&uid===FW.owner&&host.isConnected&&host===document.getElementById('fwHub')&&
+   !['rest','stop'].includes(FW.modus)&&!!fwWatchPlugin();
+ const elapsed=sample=>{
+  const wall=Date.now()-sample.time,tick=performance.now()-sample.tick;
+  return wall<0||tick<0?Infinity:Math.max(wall,tick)+sample.age;
+ };
+ const render=()=>{
+  const value=watch.value();
+  host.querySelectorAll('[data-fw-puls]').forEach(x=>{x.hidden=!value;x.querySelector('b').textContent=value||''});
+  fwGurtZeigen();
+ };
+ const clear=()=>{
+  clearTimeout(expiry);point=null;render();
+ };
+ const stop=()=>{
+  if(FW.watchPulse!==watch)return;
+  sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
+ };
+ const watch={stop,missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<=15000?point.bpm:null};
+ const wake=()=>{
+  if(!valid()){stop();return}
+  if(unwatch.suspended()){sequence++;clear();return}
+  if(!watch.value())clear();
+ };
+ const unwatch=fwGurtWach(wake);
+ FW.watchPulse=watch;
+ const poll=async()=>{
+  if(!valid()){stop();return}
+  if(unwatch.suspended())return;
+  const n=++sequence,time=Date.now(),tick=performance.now();
+  try{
+   const r=await api.watchPulse({account:uid});
+   if(n!==sequence)return;
+   if(!valid()){stop();return}
+   const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
+   if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
+      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>15000){watch.missing=true;clear();return}
+   watch.missing=false;point=sample;clearTimeout(expiry);
+   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15001-elapsed(sample)));
+   render();
+  }catch{
+   if(n!==sequence)return;
+   if(!valid())stop();else{watch.missing=true;clear()}
+  }
+ };
+ render();interval=setInterval(poll,4000);void poll();
+}
 function fwGurtPanel(){
- if(FW.demo)return "";
- if(FW.wahl?.art!=='coach'||!fwPulsGeht())return '';
- return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt?' open':'')+'><summary>Live-Puls per Bluetooth</summary><p>Du kannst ohne Sensor trainieren. Für Live-Werte muss dein Gerät den Puls direkt über Bluetooth senden. Apple Health und Health Connect liefern hier keinen Live-Puls.</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb">Sensor verbinden</button></div><small hidden data-kurve></small></details>';
+ if(FW.demo||FW.wahl?.art!=='coach')return '';
+ const watch=fwWatchPlugin(),bt=fwPulsGeht();
+ if(!bt&&!watch)return '';
+ const intro='Training auch ohne Sensor möglich.';
+ return '<details class="fw-gurt"'+(FW.gurt||FW.koppelt||FW.watchPulse?' open':'')+'><summary>'+(watch?'Live-Puls':'Live-Puls per Bluetooth')+'</summary><p>'+intro+'</p><div><div><small role="status"></small><strong data-now-bpm hidden></strong></div><button type="button" class="fw-pulsb"'+(bt?'':' hidden')+'>Sensor verbinden</button>'+(watch?'<button type="button" class="fw-pulsb" data-watch-pulse>Galaxy Watch</button>':'')+'</div><small hidden data-kurve></small></details>';
 }
 function fwGurtZeigen(){
  if(FW.puls&&!fwPulsAktuell()){fwPulsVeraltet();return}
  const h=document.querySelector('#fwHub .fw-gurt');if(!h)return;
  const b=h.querySelector('button'),status=h.querySelector('[role=status]');
- h.querySelector('p').hidden=!!FW.gurt;
- const labelPuls=FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':'Live-Puls per Bluetooth';
+ const watch=FW.watchPulse,source=h.querySelector('[data-watch-pulse]'),value=watch?watch.value():FW.puls;
+ if(source){
+  source.hidden=!!(FW.gurt||FW.koppelt)||!fwWatchPlugin();
+  source.textContent=watch?'Uhr trennen':'Galaxy Watch';
+  source.setAttribute('aria-pressed',String(!!watch));
+  b.hidden=!!watch||!fwPulsGeht();
+ }
+ h.querySelector('p').hidden=!!(FW.gurt||watch);
+ const help=h.querySelector('.hz-sensor-help');
+ if(help)help.hidden=!!(FW.gurt||FW.koppelt||watch);
+ const labelPuls=watch?'Puls · Galaxy Watch':FW.koppelt?'Live-Puls · Kopplung':FW.gurt?'Live-Puls · verbunden':source?'Live-Puls':'Live-Puls per Bluetooth';
  if(h.querySelector('summary').textContent!==labelPuls)h.querySelector('summary').textContent=labelPuls;
  b.disabled=!!FW.koppelt;
  b.textContent=FW.koppelt?'Verbinde …':FW.gurt?'Trennen':FW.gurtInfo?'Neu verbinden':'Sensor verbinden';
- const info=FW.gurtInfo||'Optional · Puls bleibt auf diesem Gerät';
+ const info=watch?(value?'Letzter Uhrenwert':watch.missing?'Kein Uhrenwert · Training geht weiter':'Warte auf Uhrenwert'):FW.gurtInfo||'Live-Anzeige · ohne Speicherung';
  if(status.textContent!==info)status.textContent=info;
- const current=h.querySelector('[data-now-bpm]');current.hidden=!FW.puls;
- current.textContent=FW.puls?FW.puls+' bpm':'';
+ const current=h.querySelector('[data-now-bpm]');current.hidden=!value;
+ current.textContent=value?value+' bpm':'';
  const label=h.querySelector('[data-kurve]'),series=FW.kurve||[];
  label.hidden=series.length<2;
  if(label.hidden){label.textContent='';return}
@@ -52,6 +127,7 @@ function fwGurtZeigen(){
  label.textContent='Letzte 30 s · '+lo+' bis '+hi+' bpm';
 }
 function fwTrennen(info=''){
+ FW.watchPulse?.stop();
  const g=FW.gurt;
  FW.kopplung=(FW.kopplung||0)+1;FW.koppelt=false;
  FW.abmelden?.();FW.abmelden=null;FW.gurt=null;FW.pulsMax=0;
@@ -175,7 +251,8 @@ function fwPulsSetzen(w,info='Kein Signal · Sitz prüfen'){
 }
 const fwPulsHtml = () => {
  if(FW.puls&&!fwPulsAktuell())fwPulsVeraltet();
- return `<span class="fw-puls" data-fw-puls ${FW.puls ? '' : 'hidden'}><i></i><b>${FW.puls || ''}</b> Puls</span>`;
+ const value=FW.watchPulse?FW.watchPulse.value():FW.puls;
+ return `<span class="fw-puls" data-fw-puls ${value ? '' : 'hidden'}><i></i><b>${value || ''}</b> Puls</span>`;
 };
 
 /* ---------- Bildschirme ---------- */
@@ -293,7 +370,15 @@ function fwWochenwahl(panel,choices,tips){
  if(current()!==null)show(current());
 }
 function fwBinden(h){
- const pb=h.querySelector('.fw-pulsb');if(pb){pb.onclick=fwPulsVerbinden;fwGurtZeigen()}
+ const watch=h.querySelector('[data-watch-pulse]');if(watch)watch.onclick=fwWatchToggle;
+ const pb=h.querySelector('.fw-pulsb');if(pb){
+  const panel=pb.closest('.fw-gurt');
+  if(panel&&fwPulsGeht()&&typeof hzSensorGuide==='function'&&!panel.querySelector('.hz-sensor-help')){
+   const device=hzSensorGuide(panel.querySelector('[data-kurve]'),'Sensor verbinden');
+   device.closest('details').querySelector('summary').textContent='Bluetooth einrichten';
+  }
+  pb.onclick=fwPulsVerbinden;fwGurtZeigen()
+ }
  const recap=h.querySelector('.fw-recap');
  if(recap){
    const blocks=FW.d?.verlauf?.bloecke;

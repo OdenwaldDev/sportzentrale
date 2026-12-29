@@ -346,7 +346,7 @@ async function w94Start(force){
   const L = (typeof o1L === 'function' && o1L()) || {};
   const installiert=w94Nativ()||i1App(), mobil=!!s114Geraet();
   // Der automatische Handyeinstieg hat in der installierten App nur den Push-Schritt.
-  // Auch bei fehlendem Alt-Merker gelten Wochenfrist, Lauf- und Dialogschutz.
+  // Auch bei fehlendem Alt-Merker gelten Einmalanzeige, Lauf- und Dialogschutz.
   if(!force&&mobil&&installiert&&typeof pushEinstieg==='function'){
     pushEinstieg();
     return;

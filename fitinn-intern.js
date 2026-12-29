@@ -1173,6 +1173,8 @@ if(!window.SVBC?.fitinnDirekt){
     const weiter=svZiel;
     svZiel=async function(){
       UPD.pushLaedt=(UPD.pushLaedt||0)+1;
+      // Eine bewusst geöffnete Nachricht hat Vorrang vor dem optionalen Einstieg.
+      if(typeof pushDialog!=='undefined'&&pushDialog?.el?.open)pushDialog.el.close();
       if(typeof FR!=='undefined'&&!/^#?frage=/.test(String(arguments[0])))FR.ziel=null;
       const clear=typeof svzTicket==='function'?svzTicket(arguments[0]):null;
       try{

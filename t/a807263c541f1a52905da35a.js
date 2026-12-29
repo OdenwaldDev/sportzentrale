@@ -124,6 +124,30 @@
     if(local.some(x=>x.phase==='queued'&&!x.abgelehnt&&['healthkit','healthconnect'].includes(x.data?.quelle)&&overlappingWorkout(row,x.data)))return 'Für diesen Zeitraum ist bereits ein Lauf vorgemerkt';
     return '';
   }
+  function watchExportCheck(snapshot,receipt){
+    const uid=receipt.owner,c=snapshot.id,membership=snapshot.mitglied_seit;
+    const start=Date.parse(receipt.start),end=receipt.stopMs;
+    const allowed=()=>uid===me()&&d?.id===c&&d.mitglied_seit===membership&&d.teilnahme&&d.darf&&
+      !d.jugendschutz&&lastReceipt===receipt&&dlg.open;
+    const enabledSince=autoOption(uid,c,membership)?.since;
+    if(!allowed()||!enabledSince||start<enabledSince)return;
+    const requireAccess=()=>{
+      if(!allowed()||!navigator.onLine||autoOption(uid,c,membership)?.since!==enabledSince)
+        throw new Error('Uhrenabgleich unterbrochen');
+    };
+    return async()=>{
+      requireAccess();
+      const since=enabledSince,plugin=T.bridge('Project696Health');
+      if(!plugin)throw new Error('Uhrenabgleich nicht verfügbar');
+      const from=Math.floor(Math.max(start-60000,since,Date.parse(membership),Date.parse(snapshot.start))/1000);
+      const to=Math.floor(Math.min(end+120000,Date.now(),Date.parse(snapshot.ende))/1000);
+      if(!(from<to))throw new Error('Ungültiger Zeitraum');
+      const data=await accountWorkouts(plugin,{from,to,interactive:false,account:uid,challenge:c});
+      requireAccess();
+      if(!Array.isArray(data?.runs))throw new Error('Uhrenabgleich unvollständig');
+      return data.runs.some(row=>row.sport==='running'&&row.meter>0&&sameWorkout(row,{beginn:receipt.start,ende:end}));
+    };
+  }
   async function syncWatch(snapshot){
     const plugin=T.bridge('Project696Health'),uid=me(),c=snapshot?.id;
     const membership=snapshot?.mitglied_seit,cfg=autoOption(uid,c,membership);
@@ -784,7 +808,7 @@
         });
         if(!runCurrent())return;
         if(r&&T.entfernt(r.id)){lastReceipt=null;msg(ENTFERNT[T.entfernt(r.id)]);}
-        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':LOCAL_RUN_NOTICE);}
+        else if(r){lastReceipt={owner:r.owner,c:r.c,id:r.id,source:r.data.quelle,start:r.data.beginn,stopMs:Date.parse(r.data.ende)};msg(T.receiptFor(r.id,r.c)?'Lauf gespeichert.':LOCAL_RUN_NOTICE);}
       }
       if(cmd==='sync'){if(!navigator.onLine)throw new Error('Noch offline. Dein Lauf ist auf diesem Gerät gespeichert.');await T.sync();}
       if(['start','pausieren','fertig'].includes(cmd)){if(!runCurrent())return;

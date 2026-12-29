@@ -56,7 +56,7 @@ function kalMonat(L){
   for(let d=1;d<=tage;d++){ const s=`${m}-${String(d).padStart(2,'0')}`, I=nach[s]||[];
     const known=KAL.von<=s&&s<=KAL.bis&&!KAL.err;
     const label=kalLang(s)+', '+(!known?'noch nicht geladen':I.length===1?'1 Eintrag':I.length+' Einträge');
-    g+=`<button type="button" aria-label="${svEsc(label)}" aria-pressed="${s===sel}"${s===h?' aria-current="date"':''} class="kal-d${s===h?' heute':''}${s===sel?' sel':''}${I.length?' voll':''}" data-kd="${s}"><b>${d}</b><span>${I.slice(0,4).map(i=>`<i style="--c:${kalFarbe(i)}"></i>`).join('')}</span></button>`; }
+    g+=`<button type="button" aria-label="${svEsc(label)}" aria-pressed="${s===sel}"${s===h?' aria-current="date"':''} class="kal-d${s===h?' heute':''}${s===sel?' sel':''}${I.length?' voll':''}" data-kd="${s}"><b>${d}</b><span aria-hidden="true">${I.length>3?`<em class="kal-count">${I.length>99?'99+':I.length}</em>`:I.map(i=>`<i style="--c:${kalFarbe(i)}"></i>`).join('')}</span></button>`; }
   const T=sel?(nach[sel]||[]):[], geladen=sel&&KAL.von<=sel&&KAL.bis>=sel;
   return `<div class="card kal-mcard"><div class="kal-mh"><button type="button" class="iconbtn" data-km="-1" aria-label="Vormonat">‹</button><b aria-live="polite" aria-atomic="true">${KAL_MON[mo-1]} ${y}</b><button type="button" class="iconbtn" data-km="1" aria-label="Nächster Monat">›</button></div>
     <div class="kal-grid">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<span class="kal-wt">${w}</span>`).join('')}${g}</div></div>

@@ -1517,28 +1517,47 @@ function svzTicket(h){
   }catch{}
 }
 function svzWiederholen(){
-  if(SVZ.startGeprueft)return '';
+  if(SVZ.startGeprueft)return null;
   SVZ.startGeprueft=true;
   try{
-    const j=JSON.parse(sessionStorage.getItem('sv-ziel-offen')||'null');
-    if(!j)return '';
-    sessionStorage.removeItem('sv-ziel-offen');
-    if(Date.now()>=j.t&&Date.now()-j.t<600000&&(!j.uid||j.uid===SVU?.id)&&
-      /^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(j.ziel))return j.ziel;
-  }catch{}
-  return '';
+    const token=sessionStorage.getItem('sv-ziel-offen');
+    if(!token)return null;
+    const discard=()=>{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')};
+    let j;
+    try{j=JSON.parse(token)}catch{discard();return null}
+    const fresh=()=>Number.isFinite(j?.t)&&Date.now()>=j.t&&Date.now()-j.t<600000;
+    if(!fresh()||typeof j.ziel!=='string'||!/^(?:meldung=\d{1,20}(?:,\d{1,20}){0,19}|frage=[a-f0-9-]{36})$/i.test(j.ziel)){
+      discard();return null;
+    }
+    return {discard,async restore(){
+      const until=Date.now()+45000;
+      while(!SVZ.wahl&&!window.__svbcOut&&fresh()&&!svzKontoBereit()&&Date.now()<until)
+        await new Promise(resolve=>setTimeout(resolve,250));
+      if(sessionStorage.getItem('sv-ziel-offen')!==token)return false;
+      if(SVZ.wahl||window.__svbcOut||!fresh()||(svzKontoBereit()&&j.uid&&j.uid!==SVU.id)){
+        discard();return false;
+      }
+      if(!svzKontoBereit()){SVZ.startGeprueft=false;return false}
+      discard();
+      return svZiel(j.ziel,'start');
+    }};
+  }catch{return null}
 }
 async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   const start=window.SVBC?.startMitteilung;
   const pending=svzWiederholen();
   if(start){
+    pending?.discard();
     delete window.SVBC.startMitteilung;
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
-  const m=await svzMerkzettel(); if(m)return svZiel(m,'merkzettel'); if(pending&&!SVZ.wahl&&!window.__svbcOut)return svZiel(pending,'start'); return false; }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
+  const m=await svzMerkzettel();
+  if(m){pending?.discard();return svZiel(m,'merkzettel')}
+  return pending?pending.restore():false;
+}
 
 const SVZ_ART={scout_update:['⚽','Spieltag-Update'],scout_job:['🔎','KI-Auftrag'],radar:['📡','Radar'],training:['🧠','Co-Trainer'],kontakte:['📞','Kandidaten'],
   brief:['🗓️','Wochen-Briefing'],admin:['🔒','Admin'],system:['🩺','Server-Checker'],kasse:['💶','Kasse']};
@@ -1750,7 +1769,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 window.addEventListener('popstate',e=>{ if(e.state)return; const h=location.hash;   // nur fremde Adresswechsel, nicht die eigenen Verlaufseinträge
   if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svzPruefen(); }
   else if(/^#[a-z]+$/.test(h)&&document.getElementById('panel-'+h.slice(1))){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svZiel(h.slice(1),'adresse'); } });
-window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){} if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} svZiel(h,'adresse'); } });
+window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){} if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} svZiel(h,'adresse'); } });
 setTimeout(svzPruefen,50);
 
 /* =====================================================================

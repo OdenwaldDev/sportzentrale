@@ -50,6 +50,67 @@ async function fwAbendWahl(box,e){
   };
   await wahl(null);
 }
+// Ein bewusster Schreibvorgang pro Training, unabhängig von der Lesefreigabe.
+function svSportExportFrage(name,distanz,current){
+ if(!current()||document.querySelector('#sportExportFrage'))return Promise.resolve(false);
+ const dialog=document.createElement('dialog');
+ dialog.id='sportExportFrage';
+ dialog.setAttribute('aria-labelledby','sportExportTitel');
+ dialog.setAttribute('aria-describedby','sportExportDaten sportExportUhr');
+ dialog.innerHTML='<h2 id="sportExportTitel"></h2><p id="sportExportDaten"></p>'+
+  '<p id="sportExportUhr">Hat deine Uhr das Training schon gespeichert? Dann brich hier ab.</p>'+
+  '<form method="dialog"><button value="cancel" autofocus>Abbrechen</button><button value="save">Speichern</button></form>';
+ dialog.querySelector('h2').textContent='In '+name+' speichern?';
+ dialog.querySelector('p').textContent=distanz?'Lauf mit Start, Ende und Distanz':'Krafttraining mit Start und Ende';
+ document.body.append(dialog);
+ return new Promise(resolve=>{
+  let timer;
+  function finish(ok){clearInterval(timer);dialog.remove();resolve(ok)}
+  dialog.oncancel=e=>{e.stopPropagation()};
+  dialog.onclose=()=>finish(dialog.returnValue==='save'&&current());
+  try{dialog.showModal()}catch{finish(false);return}
+  timer=setInterval(()=>{if(!dialog.isConnected||!current())finish(false)},400);
+ });
+}
+window.svSportExport=async function(host,account,item,valid,watchCheck){
+ const cap=window.Capacitor,os=cap?.getPlatform?.();
+ const current=()=>host?.isConnected&&account&&!window.__svbcOut&&
+   account===(window.__SVBC_USER?.id||window.SVBC?.user?.id)&&!window.__SVBC_USER?.jugend_spieler&&
+   !(typeof jkIstKind==='function'&&jkIstKind())&&valid();
+ if(!current()||!['ios','android'].includes(os)||!cap.isPluginAvailable?.('Project696Health'))return;
+ const {id,at,stopMs,sport}=item,from=Math.floor(at/1000),to=Math.floor(stopMs/1000),meters=item.m;
+ if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)||!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||
+    from<=0||from>=to||to-from>86400||to>Date.now()/1000||!Number.isFinite(meters)||
+    !(sport==='running'?meters>=1&&meters<=300000:sport==='strength'&&meters===0))return;
+ const plugin=cap.Plugins?.Project696Health;
+ try{if(!(await plugin?.exportSupported())?.supported||!current()||host.querySelector('[data-health-write]'))return}catch{return}
+ const name=os==='ios'?'Apple Health':'Health Connect',button=document.createElement('button');
+ button.type='button';button.className='btn';button.dataset.healthWrite='';button.textContent='In '+name+' speichern';
+ button.onclick=async()=>{
+  if(button.disabled||!current())return;
+  button.disabled=true;
+  try{
+   if(!current())return;
+   if(watchCheck){
+    button.textContent='Uhr abgleichen …';
+    let found=false,timer;
+    try{found=await Promise.race([watchCheck(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),10000)})])}
+    catch{if(current()){button.textContent='Uhr erneut abgleichen';button.disabled=false}return}
+    finally{clearTimeout(timer)}
+    if(!current())return;
+    if(found){button.textContent='Bereits in '+name;return}
+    button.textContent='In '+name+' speichern';
+   }
+   if(!await svSportExportFrage(name,!!meters,current)){button.disabled=false;return}
+   if(!current())return;
+   const result=await plugin.exportWorkout({account,id,sport,from,to,meters,confirmed:true});
+   if(result?.existing===true){if(current())button.textContent='Bereits in '+name;return}
+   if(result?.saved!==true)throw Error();
+   if(current())button.textContent='In '+name+' gespeichert';
+  }catch(error){if(current()){button.textContent=error?.code==='HEALTH_ACCOUNT'?'Anderes Konto verbunden. Prüfe deine Health-Verbindung.':'Nicht gespeichert · Erneut versuchen';button.disabled=false}}
+ };
+ host.append(button);
+};
 function fwErgebnis(){
  if(FW.d?.einheit?.fertig)fwPaarablage(FW.d);
   fwPauseLokal('end',FW.d);
@@ -58,25 +119,32 @@ function fwErgebnis(){
   fwTrennen();
   fwHub().scrollTop=0;
   const d = FW.d, e = d.einheit || {}, h = fwHub(), n = (d.saetze || []).length, vol = (d.saetze || []).reduce((a, s) => a + (Number(s.kg) || 0) * s.wdh, 0);
-  h.innerHTML = `<div class="fw-b fw-ergb">${fwKopf('Fit-Inn · Ergebnis')}
+  h.innerHTML = `<div class="fw-b fw-ergb">${fwKopf('')}
     <section class="fw-heute" aria-label="Dein Training">
-    <h2>Training abgeschlossen</h2>
-    ${fwOffen(d)>=0?'<p class="fw-teilbilanz">Heute kürzer · '+n+' Sätze erfasst. Du musst nichts nachholen.</p>':''}
-    <div class="fw-pkt"><b id="fwPkt">0</b><span>Trainingspunkte</span></div>
-    <div class="fw-drei"><div><b>${n}</b><span>Sätze</span></div><div><b>${vol.toLocaleString('de-DE')}</b><span>kg bewegt</span></div><div class="${e.bestwerte ? 'fw-best' : ''}"><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
+    <div class="fw-finish">
+      <div class="fw-finishbild">
+        <span class="fw-finishclub">696 Pump Club</span>
+        <h2>Training abgeschlossen</h2>
+        <div class="fw-pkt"><b id="fwPkt">0</b><span>Trainingspunkte</span></div>
+      </div>
+    <div class="fw-drei"><div><b>${n}</b><span>${n===1?'Satz':'Sätze'}</span></div><div><b>${vol.toLocaleString('de-DE')}</b><span>kg bewegt</span></div><div class="${e.bestwerte ? 'fw-best' : ''}"><b>${e.bestwerte || 0}</b><span>${e.bestwerte === 1 ? 'Bestwert' : 'Bestwerte'}</span></div></div>
+    </div>
+    ${fwOffen(d)>=0?'<p class="fw-teilbilanz">Heute kürzer · '+n+(n===1?' Satz':' Sätze')+' erfasst</p>':''}
     ${fwBilanz(d)}
     </section>
-    ${e.rpe?`<p>Deine Einschätzung · ${Number(e.rpe)} von 10</p>`:''}
+    ${e.rpe?`<p class="fw-finishlast">Anstrengung <b>${Number(e.rpe)}/10</b></p>`:''}
     ${FW.wahl?.art==='coach'?'<details class="fw-optionen"></details>':''}
     ${fwSatzvergleich(d)}
     <div class="fw-unten"><button type="button" class="btn fw-haupt" data-fw-zu>Fertig</button></div>
-    ${fwAbwaermen(d) ? `<div class="fw-cool"><b>${e.rpe >= 8 ? 'Du hast die Einheit als anstrengend bewertet.' : 'Zum Ausklang'}</b><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Wie fühlst du dich danach?</p></div>` : ''}
+    ${fwAbwaermen(d) ? `<details class="fw-cool"><summary>${e.rpe >= 8 ? 'Du hast die Einheit als anstrengend bewertet.' : 'Zum Ausklang'}</summary><p>Fünf Minuten locker ausradeln oder gehen, bis der Atem ruhig ist. Danach Hüftbeuger, Beinbeuger und Adduktoren in der Bewegung lockern. Wie fühlst du dich danach?</p></details>` : ''}
     ${fwWoche(d)}
-    <p class="note small">${Number.isFinite(d.woche_punkte)?'Diese Woche hast du '+d.woche_punkte+' Punkte gesammelt.':''}</p>
+    ${Number.isFinite(d.woche_punkte)?'<p class="note small">Diese Woche hast du '+d.woche_punkte+' Punkte gesammelt.</p>':''}
     <details class="fw-punktinfo"><summary>So zählen deine Punkte</summary><p>Jeder Satz bringt 5 Punkte, bis zu 24 Sätze. Dazu kommen je ein Punkt pro Cardio-Minute bis 30 Minuten und 15 Punkte für jeden neuen Bestwert.</p></details>
     ${fwRueckblick(d.verlauf,e.fertig===true)}
     ${fwSpitzenHtml(d)}
     </div>`;
+  if(e.fertig&&!FW.demo&&n)void window.svSportExport(h.querySelector('.fw-heute'),FW.owner,
+    {id:e.id,at:Date.parse(e.start),stopMs:Date.parse(e.ende),sport:'strength',m:0},()=>FW.d===d&&!FW.demo);
   if(e.fertig)fwFotoImpuls(h.querySelector('.fw-ergb'),FW.owner,{art:'kraft',tag:typeof e.tag==='string'?e.tag.slice(0,10):null});
   fwBinden(h);fwSatzUhrwert(h,true);
   fwVerlaufEinrichten(h,d);
@@ -105,6 +173,14 @@ function fwErgebnis(){
    today.insertAdjacentHTML('afterend',fwEinsatz(d,planned.length,covered));
    fwLast(slot,()=>FW.owner===owner&&owner===SVU?.id&&FW.d===d&&!window.__svbcOut,null,e.rpe,e.id);
    fwAktivenergie(h);
+   const energy=h.querySelector('#fwEnergie');
+   if(energy&&energy.previousElementSibling?.classList.contains('fw-zeiten')){
+     const more=h.querySelector('.fw-punktinfo');
+     if(more){
+       more.querySelector('summary').textContent='Punkte & Aktivenergie';
+       more.append(energy);
+     }
+   }
   }
   if(FW.demo){h.querySelectorAll('.fw-pkt,.fw-punktinfo,#fwEnergie,.fw-drei>div:last-child').forEach(el=>el.remove());return}
   const z = h.querySelector('#fwPkt'), ziel = e.punkte || 0; if(fwRuhig()){ z.textContent = ziel; return; }

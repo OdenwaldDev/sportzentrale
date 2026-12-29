@@ -486,10 +486,20 @@ function hzVerlauf(uid,active,canStart=true){
  };
  function background(id,token){
   const cap=window.Capacitor;
-  const native=canStart&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
+  const apple=cap?.getPlatform?.()==='ios';
+  const native=canStart&&(apple||cap?.getPlatform?.()==='android')&&cap.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='daySync'));
   const api=native?cap.Plugins.SVSteps:null,wrap=document.createElement('details');
-  wrap.className='hz-guide';
-  wrap.innerHTML='<summary>Im Hintergrund ergänzen</summary><p>Für 30 Tage darf SVBSC auch bei geschlossener App Schlafdauer, Ruhepuls und Aktivenergie der letzten sechs abgeschlossenen Tage aus Health Connect in deinem persönlichen Verlauf ergänzen. Etwa alle sechs Stunden, nur mit Netz und Berliner Zeitzone. Damit ersetzt du eine frühere Hintergrundfreigabe auf anderen Geräten.</p><p>Du kannst den Abgleich hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p><p role="status"></p><button type="button" disabled>Freigabe prüfen</button>';
+  wrap.className='hz-guide hz-day-sync';
+  const dataSource=apple?'Apple Health':cap?.getPlatform?.()==='android'?'Health Connect':'Apple Health oder Health Connect';
+  wrap.innerHTML=`<summary>Im Hintergrund ergänzen</summary>
+   <div class="hz-day-info">
+    <strong>${dataSource}</strong>
+    <p>Für 30 Tage kann SVBSC fehlende Werte aus den letzten sechs abgeschlossenen Tagen in deinem persönlichen Online-Verlauf ergänzen, auch bei geschlossener App.</p>
+    <ul><li>Schlafdauer</li><li>Ruhepuls</li><li>Aktivenergie</li></ul>
+    <p>${apple?'iOS bestimmt den Zeitpunkt. Nur freigegebene Werte bei entsperrtem Gerät.':native?'Android plant den Abgleich etwa alle sechs Stunden.':'Der Zeitpunkt hängt vom Gerät ab.'} Internet und Berliner Zeitzone sind nötig.</p>
+    <p>Die Freigabe ersetzt die auf anderen Geräten. Du kannst sie hier stoppen. Gespeicherte Tage bleiben bis zum Löschen erhalten.</p>
+   </div>
+   <p role="status" aria-atomic="true"></p><button type="button" disabled>Freigabe prüfen</button>`;
   body.append(wrap);
   const msg=wrap.querySelector('[role=status]'),toggle=wrap.querySelector('button');
   const current=()=>valid(id)&&wrap.isConnected;
@@ -530,7 +540,7 @@ function hzVerlauf(uid,active,canStart=true){
      return;
     }
     toggle.dataset.active='0';
-    if(!api){msg.textContent='Aus. Aktivierung mit der Android-App möglich.';toggle.hidden=true;return}
+    if(!api){msg.textContent='Aus. Aktivierung mit aktueller iOS- oder Android-App möglich.';toggle.hidden=true;return}
     let local;
     try{local=await bounded(()=>api.daySync({account:uid,action:'status'}))}
     catch{msg.textContent='Hintergrundzugriff auf diesem Gerät nicht verfügbar.';toggle.hidden=true;return}
@@ -594,7 +604,7 @@ function hzVerlauf(uid,active,canStart=true){
    body.replaceChildren();
    if(action==='loeschen'){
     const c=window.Capacitor;
-    if(c?.getPlatform?.()==='android'&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))try{await c.Plugins.SVSteps.stopDaySync()}catch{}
+    if(['android','ios'].includes(c?.getPlatform?.())&&c.PluginHeaders?.some(h=>h.name==='SVSteps'&&h.methods?.some(m=>m.name==='stopDaySync')))try{await c.Plugins.SVSteps.stopDaySync()}catch{}
     if(valid(id)){root.onRevoke?.();line('Verlauf gelöscht. Die Speicherung ist aus.')}return
    }
    if(state.darf!==true){
@@ -795,7 +805,59 @@ function hzVerlauf(uid,active,canStart=true){
  };
  return root;
 }
-function hzHealthTour(demo,connect,source,active,live){
+// Geräteoptionen prüfen, ohne Sensoren oder eine Aufzeichnung zu starten.
+function hzSportZugriff(group,os,valid){
+ const cap=window.Capacitor;
+ const ios=os==='ios'&&cap?.PluginHeaders?.some(h=>h.name==='SVRunGPS'&&h.methods?.some(m=>m.name==='locationAccess'));
+ const gps=os==='android'?cap?.Plugins?.Project696Gps:ios?{
+  checkPermissions:()=>cap.Plugins.SVRunGPS.locationAccess({request:false}),
+  requestPermissions:()=>cap.Plugins.SVRunGPS.locationAccess({request:true})
+ }:null;
+ const options=document.createElement('div');
+ options.className='hz-device-options';group.append(options);
+ let revision=0,busy=false;
+ const rows=[];
+ if(gps?.checkPermissions&&gps.requestPermissions)rows.push({
+  title:'GPS für Läufe',check:async()=>(await gps.checkPermissions()).position,
+  request:()=>gps.requestPermissions({permissions:['position']}),
+  done:'granted',prompt:['prompt','prompt-with-rationale'],
+  hint:'App-Einstellungen → Standort → Genauer Standort'
+ });
+ if(typeof svPushState==='function'&&typeof svPushOn==='function')rows.push({
+  title:'Mitteilungen',check:()=>svPushState(),request:()=>svPushOn(false),
+  done:'on',prompt:['off'],hint:'App-Einstellungen → Mitteilungen'
+ });
+ group.addEventListener('toggle',async()=>{
+  const rev=++revision;
+  options.replaceChildren();
+  const current=()=>rev===revision&&group.isConnected&&valid();
+  if(!current())return;
+  for(const row of rows){
+   const el=document.createElement('p'),btn=document.createElement('button');
+   btn.type='button';btn.textContent=row.title;
+   const paint=state=>{
+    if(!current())return;
+    if(state===row.done){el.remove();return}
+    if(state==='denied')el.textContent=row.hint;
+    else if(row.prompt.includes(state))el.replaceChildren(btn);
+    else el.remove();
+   };
+   options.append(el);
+   btn.onclick=async()=>{
+    if(!current()||busy)return;
+    busy=true;btn.disabled=true;
+    try{
+     await row.request();
+     if(current())paint(await row.check());
+    }catch{if(current())el.textContent=row.hint}
+    finally{busy=false;btn.disabled=false}
+   };
+   try{paint(await row.check())}catch{el.remove()}
+   if(!current())return;
+  }
+ });
+}
+function hzHealthTour(demo,connect,source,active,live,setup){
  const link=document.createElement('button');
  link.type='button';link.className='hz-tour-link';link.textContent='Was bringt mir Health?';
  demo.append(link);
@@ -827,7 +889,7 @@ function hzHealthTour(demo,connect,source,active,live){
    if(back.hidden)next.focus({preventScroll:true});
   }
   close.onclick=()=>dlg.close();back.onclick=()=>step(-1);
-  next.onclick=()=>{if(index<2)step(1);else{dlg.close();if(active()&&connect.hasAttribute('data-activate'))connect.click()}};
+  next.onclick=()=>{if(index<2)step(1);else{dlg.close();if(active()&&setup)setup();else if(active()&&connect.hasAttribute('data-activate'))connect.click()}};
   dlg.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}};
   dlg.ontouchstart=e=>{point=e.touches.length===1?e.touches[0]:null};
   dlg.ontouchcancel=()=>{point=null};
@@ -844,19 +906,9 @@ function hzHealthTour(demo,connect,source,active,live){
 function hzDirektPuls(plugin,active,onSample=null,onGap=null){
  const root=document.createElement('details');
  root.className='hz-extra hz-archiv hz-direkt';
- root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><details class="hz-sensor-help"><summary>Wie starte ich die Übertragung?</summary><label>Gerät<select><option>Fitbit Air</option><option>Fitbit Charge 6</option><option>Pixel Watch ab 2</option><option>Andere Uhr oder Sensor</option></select></label><ol></ol></details><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';
+ root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';
  const button=root.querySelector('button'),value=root.querySelector('strong'),status=root.querySelector('[role=status]');
- const device=root.querySelector('select'),steps=root.querySelector('ol');
- const guides=[
-  ['Öffne Google Health und tippe auf „Verbindungen“.','Wähle Fitbit Air und dann „Herzfrequenz teilen“.','Halte den Tracker nah ans Handy und tippe auf „Jetzt starten“.','Kehre hierher zurück und tippe auf „Sensor auswählen“.'],
-  ['Wische auf dem Zifferblatt nach unten und öffne „HF-Übertragung“.','Tippe hier auf „Sensor auswählen“ und wähle Charge 6.','Bestätige auf dem Tracker mit „Teilen“ und „Starten“.'],
-  ['Wische auf der Uhr nach unten und öffne „Connected Fitness“.','Tippe hier auf „Sensor auswählen“.','Bestätige die Verbindung auf der Uhr.'],
-  ['Suche im Sportmenü nach „Herzfrequenz senden“ oder „Broadcast HR“.','Aktiviere die Übertragung und wähle hier den Sensor aus.','Ohne Bluetooth-Pulsübertragung nutze die synchronisierten Werte unter „Meine Werte“.']
- ];
- device.onchange=()=>steps.replaceChildren(...guides[device.selectedIndex].map(text=>{
-  const li=document.createElement('li');li.textContent=text;return li;
- }));
- device.onchange();
+ const device=hzSensorGuide(value,'Sensor auswählen');
  let current,resumeTicket;
  function stop(message=''){
   resumeTicket=null;
@@ -867,6 +919,74 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   value.textContent='';value.hidden=true;status.textContent=message;
   button.textContent='Sensor auswählen';
   if(old)onGap?.();
+ }
+ const watchOwner=()=>{
+  if(typeof SVU==='undefined'||!SVU?.id||SVU.jugend_spieler||window.__svbcOut||
+    window.__SVBC_USER?.jugend_spieler||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
+    (typeof jkIstKind==='function'&&jkIstKind())||(typeof fiJugend==='function'&&fiJugend()))return null;
+  return SVU.id;
+ };
+ const cap=window.Capacitor,owner=watchOwner();
+ if(owner&&typeof fwGurtWach==='function'&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse'))&&typeof cap.Plugins?.Project696Health?.watchPulse==='function'){
+  const watch=document.createElement('button');
+  watch.type='button';watch.dataset.galaxy='';watch.textContent='Galaxy Watch';button.after(watch);
+  watch.onclick=()=>{
+   if(current||!active()||!root.open||watchOwner()!==owner)return;
+   if(FW.gurt||FW.koppelt||FW.watchPulse){status.textContent='Sensor im Training aktiv.';return}
+   resumeTicket=null;
+   const link=current={epoch:0};
+   const valid=()=>current===link&&root.isConnected&&root.open&&active()&&watchOwner()===owner&&!FW.gurt&&!FW.koppelt&&!FW.watchPulse;
+   const suspended=()=>unwatch.suspended()||HZ.nativePaused;
+   const wake=()=>{
+    if(current!==link)return;
+    if(suspended()){
+     if(link.sleeping)return;
+     link.sleeping=true;link.epoch++;link.busy=false;
+     clearTimeout(link.expiry);
+     value.hidden=true;value.textContent='';status.textContent='';
+     onGap?.();return;
+    }
+    if(!link.sleeping)return;
+    link.sleeping=false;
+    status.textContent='Suche Uhr …';void poll();
+   };
+   const unwatch=fwGurtWach(wake);
+   link.cleanup=()=>{unwatch();watch.hidden=false};
+   watch.hidden=true;button.textContent='Trennen';status.textContent='Suche Uhr …';
+   const gap=()=>{
+    if(current!==link)return;
+    if(suspended()){wake();return}
+    if(!valid()){stop();return}
+    if(!link.seen){stop('Auf der Uhr auf den Puls tippen und teilen.');return}
+    clearTimeout(link.expiry);
+    if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
+    link.retryUntil ||= Date.now()+60000;
+    if(Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
+    status.textContent='Verbinde Uhr erneut …';
+   };
+   const poll=async()=>{
+    if(current!==link)return;
+    if(suspended()){wake();return}
+    if(!valid()){stop();return}
+    if(link.retryUntil&&Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
+    if(link.busy)return;
+    const epoch=link.epoch;link.busy=true;
+    try{
+     const sample=await cap.Plugins.Project696Health.watchPulse({account:owner});
+     if(current!==link||epoch!==link.epoch)return;
+     if(suspended()){wake();return}
+     if(!valid()){stop();return}
+     const {ageMillis,bpm}=sample;
+     if(!Number.isInteger(ageMillis)||ageMillis<0||ageMillis>=15000||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     clearTimeout(link.expiry);
+     link.seen=true;link.retryUntil=0;
+     link.expiry=setTimeout(gap,15000-ageMillis);
+     value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Galaxy Watch';
+    }catch{if(epoch===link.epoch)gap()}
+    finally{if(epoch===link.epoch)link.busy=false}
+   };
+   link.guard=setInterval(poll,4000);void poll();
+  };
  }
  root.stop=stop;
  // Nur für den kurzen Wechsel aus Free Run in die darüberliegende Health-Seite.
@@ -1014,6 +1134,25 @@ function hzDirektPuls(plugin,active,onSample=null,onGap=null){
   }
  }
  return root;
+}
+function hzSensorGuide(before,action){
+ before.insertAdjacentHTML('beforebegin','<details class="hz-sensor-help"><summary>Wie starte ich die Übertragung?</summary><label>Gerät<select><option>Fitbit Air</option><option>Fitbit Charge 6</option><option>Pixel Watch ab 2</option><option>WHOOP</option><option>Garmin</option><option>Polar</option><option>Andere Uhr oder Sensor</option></select></label><ol></ol></details>');
+ const help=before.previousElementSibling;
+ const device=help.querySelector('select'),steps=help.querySelector('ol');
+ const guides=[
+  ['Öffne Google Health und tippe auf „Verbindungen“.','Wähle Fitbit Air und dann „Herzfrequenz teilen“.','Halte den Tracker nah ans Handy und tippe auf „Jetzt starten“.','Kehre hierher zurück und tippe auf „Sensor auswählen“.'],
+  ['Wische auf dem Zifferblatt nach unten und öffne „HF-Übertragung“.','Tippe hier auf „Sensor auswählen“ und wähle Charge 6.','Bestätige auf dem Tracker mit „Teilen“ und „Starten“.'],
+  ['Wische auf der Uhr nach unten und öffne „Connected Fitness“.','Tippe hier auf „Sensor auswählen“.','Bestätige die Verbindung auf der Uhr.'],
+  ['Öffne in WHOOP die Geräteeinstellungen.','Aktiviere „HR Broadcast“.','Tippe hier auf „Sensor auswählen“ und wähle WHOOP.'],
+  ['Prüfe, ob deine Garmin den Puls per Bluetooth senden kann. ANT+ allein reicht nicht.','Aktiviere „Herzfrequenz senden“.','Tippe hier auf „Sensor auswählen“ und wähle deine Garmin.'],
+  ['Lege den Polar-Brustgurt an oder aktiviere auf einer kompatiblen Polar-Uhr den HF-Sensormodus.','Tippe hier auf „Sensor auswählen“ und wähle Polar.','Bestätige die Kopplung, falls die Uhr danach fragt.'],
+  ['Suche im Sportmenü nach „Herzfrequenz senden“ oder „Broadcast HR“.','Aktiviere die Übertragung und wähle hier den Sensor aus.','Ohne Bluetooth-Pulsübertragung nutze die synchronisierten Werte unter „Meine Werte“.']
+ ];
+ device.onchange=()=>steps.replaceChildren(...guides[device.selectedIndex].map(text=>{
+  const li=document.createElement('li');li.textContent=text.replaceAll("Sensor auswählen",action);return li;
+ }));
+ device.onchange();
+ return device;
 }
 function hzPulspunkt(data,now,os='android'){
  const bpm=data?.sampleBpm,time=data?.sampleTime;

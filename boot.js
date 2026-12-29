@@ -200,13 +200,13 @@ function svNativUpdateStart(sv) {
   }
 
   async function uebernehmen() {
-    if (!bereit || wechselt || document.visibilityState !== 'visible') return;
+    if (sv.startAbgeschlossen || !bereit || wechselt || document.visibilityState !== 'visible') return;
     // Mehrere Meldungen während eines laufenden Abrufs einmal nachholen.
     if (aktiv) { nachpruefen = true; return; }
     aktiv = true;
     try {
       const paket = await updater.getNextBundle?.();
-      if (!paket?.id || !neuer(paket.version, version) ||
+      if (sv.startAbgeschlossen || !paket?.id || !neuer(paket.version, version) ||
           !['pending', 'success'].includes(paket.status)) return;
       if (sv.updateSicher() !== true) { wechselVormerken(2500); return; }
       wechselt = true;
@@ -311,7 +311,12 @@ function svWebUpdateErstellen(sv) {
   const build = sv.cfg.build;
   let sw;
   try { sw = navigator.serviceWorker; } catch (_) {} // Einige private Browser sperren den Zugriff.
-  let workerGesperrt = false;
+  let workerGesperrt = false, manuellesZiel = '', frist = 0;
+  function abbrechen() { manuellesZiel = ''; frist = 0; }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) abbrechen(); });
+  window.addEventListener('pagehide', abbrechen);
+  window.addEventListener('offline', abbrechen);
+  for (const event of ['pointerdown','keydown','input']) document.addEventListener(event, abbrechen, true);
   let lauf = null, anmeldung = null, workerPruefung = null, letztePruefung = 0, ergebnis = null;
   let ziel = '', bestaetigt = '', bestaetiger = null, warten = 0, wechselt = false;
   function neuer(a, b) {
@@ -338,8 +343,9 @@ function svWebUpdateErstellen(sv) {
     });
     return anmeldung;
   }
-  function versuchen() {
+  function versuchen(manuell=false) {
     clearTimeout(warten);
+    if(sv.startAbgeschlossen&&manuell!==true)return;
     if (wechselt || !ziel || (sw && (!workerGesperrt || sw.controller) && (bestaetigt !== ziel || bestaetiger !== sw.controller))) return;
     if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
     if (!sv.updateSicher()) { sv.updateWartet?.(ziel, false); warten = setTimeout(versuchen, 2500); return; }
@@ -357,7 +363,9 @@ function svWebUpdateErstellen(sv) {
     bestaetiger = worker;
     bestaetigt = stand;
     if (neuer(stand, build) && (!ziel || neuer(stand, ziel))) ziel = stand;
-    versuchen();
+    const jetzt = stand === manuellesZiel && stand === ziel && performance.now() < frist;
+    if (jetzt) abbrechen();
+    versuchen(jetzt);
   }
   function standErfragen() {
     const worker = sw?.controller;
@@ -398,8 +406,13 @@ function svWebUpdateErstellen(sv) {
   }
   function nochmal() {
     try { if (versuch().n >= 2) sessionStorage.removeItem('svbcUpd'); } catch (_) {}
+    if (ziel && sw && !workerGesperrt && document.visibilityState === 'visible' && navigator.onLine !== false) {
+      manuellesZiel = ziel;
+      frist = performance.now() + 5000;
+      standErfragen();
+    }
     void pruefen(true);
-    versuchen();
+    versuchen(true);
   }
   let gemeldet = false;
   function gestartet() {
@@ -1173,7 +1186,20 @@ function viewBlocked(kind){
 async function enter(opts){
   loading('Anmelden …');
   let prof=null;
-  try{ const {data,error}=await sb.rpc('touch_me'); if(error)throw error; prof=Array.isArray(data)?data[0]:data; SV.offline=false; }
+  SV.startBestand=null;
+  try{
+    let {data,error}=await sb.rpc('sv_startprofil');
+    // Old servers still supply the profile and roster separately.
+    if(error?.code==='PGRST202'||(!error&&data===null)){
+      ({data,error}=await sb.rpc('touch_me'));
+      prof=Array.isArray(data)?data[0]:data;
+    }else if(!error){
+      prof=data?.profil;
+      if(prof?.id&&Object.hasOwn(data,'bestand'))SV.startBestand={owner:prof.id,version:data.bestand};
+    }
+    if(error)throw error;
+    SV.offline=false;
+  }
   catch(e){
     if(isNet(e)){
       try{
@@ -1206,6 +1232,7 @@ async function fetchDataset(token,versuch){
     wach();
     const r=await fetch(CFG.url+'/rest/v1/dataset?id=eq.1&select=version,body',{headers:{apikey:CFG.anon,Authorization:'Bearer '+token,Accept:'application/vnd.pgrst.object+json'},cache:'no-store',signal:ac?ac.signal:undefined});
     if(r.status===406)throw new Error('kein-datenbestand');
+    if(r.status===401||r.status===403)throw new Error('Datenzugriff verweigert');
     if(!r.ok)throw new Error('Datenbestand: HTTP '+r.status);
     const total=+r.headers.get('content-length')||+(CFG.dataBytes||0)||3200000;
     if(!r.body||!r.body.getReader){ loading('Spielerdaten werden geladen …',60); const j=await r.json(); clearTimeout(uhr); return j; }
@@ -1217,7 +1244,7 @@ async function fetchDataset(token,versuch){
   }catch(e){
     clearTimeout(uhr);
     const haengt=!!(ac&&ac.signal.aborted);
-    if(String(e&&e.message)!=='kein-datenbestand'&&versuch<1){ loading(haengt?'Verbindung hängt, neuer Versuch …':'Neuer Versuch …',20); await new Promise(r=>setTimeout(r,800)); return fetchDataset(token,versuch+1); }
+    if(!['kein-datenbestand','Datenzugriff verweigert'].includes(e?.message)&&versuch<1){ loading(haengt?'Verbindung hängt, neuer Versuch …':'Neuer Versuch …',20); await new Promise(r=>setTimeout(r,800)); return fetchDataset(token,versuch+1); }
     if(haengt)throw new Error('Datenbestand: keine Antwort');
     throw e;
   }
@@ -1365,19 +1392,55 @@ async function loadAndStart(){
     document.head.appendChild(link);
   }
   const [{data:{session}},local]=await Promise.all([sb.auth.getSession(),IDB.get('dataset')]);
-  let cached=local, ver=null, ds=null;
-  // 0.99.23: Spieler und Helfer bekommen den Datenbestand (Kader, Scouting, Bewertungen) nicht. Ein früher gespeicherter Stand wird verworfen.
-  const ohneBestand=['spieler','helfer'].includes((SV.profile&&SV.profile.role)||'');
-  if(ohneBestand&&cached){ try{ await IDB.clear(); }catch(e){} cached=null; }
-  // Ohne nutzbare lokale Kopie kann ein Versionsvergleich keinen Download ersparen.
-  if(cached?.version&&!SV.offline){ try{ const {data,error}=await sb.rpc('dataset_version'); if(error)throw error; ver=data; }catch(e){ if(!isNet(e))throw e; SV.offline=true; } }
-  if(cached&&cached.version&&(SV.offline||cached.version===ver)){ ds=cached; }
-  else if(!SV.offline&&session){
-    try{ ds=await fetchDataset(session.access_token); await IDB.set('dataset',ds); }
+  let ver=null, ds=null;
+  const role=SV.profile?.role,owner=SV.profile?.id;
+  if(session?.user?.id&&session.user.id!==owner){viewLogin('Bitte erneut anmelden.','err');return}
+  const scope=owner&&session?.user?.id===owner&&role&&CFG.url?JSON.stringify([CFG.url,owner,role]):null;
+  // Do not infer access from role alone. Extra permissions may grant team data.
+  const cacheable=scope&&['admin','vorstand','planer','trainer'].includes(role);
+  let cached=cacheable&&local?.scope===scope&&local?.body&&local.version?local:null;
+  if(local&&!cached)await IDB.clear();
+  const checked=!SV.offline&&scope&&SV.startBestand?.owner===owner?SV.startBestand:null;
+  SV.startBestand=null;
+  if(checked){
+    ver=checked.version;
+    if(ver===null){
+      if(cached){await IDB.clear();cached=null}
+      if(!cacheable)ds=SV_LEER();
+    }
+  }else if(cached&&!SV.offline){
+    let timer;
+    try{
+      const {data,error,timeout}=await Promise.race([sb.rpc('dataset_version'),new Promise(resolve=>{
+        timer=setTimeout(()=>resolve({timeout:true}),1800);
+      })]);
+      if(error)throw error;
+      if(timeout)SV.offline=true;
+      else{
+        ver=data;
+        if(ver==null){cached=null;await IDB.clear()}
+      }
+    }catch(e){if(!isNet(e))throw e;SV.offline=true}
+    finally{clearTimeout(timer)}
+  }
+  if(cached&&(SV.offline||cached.version===ver)){ds=cached}
+  else if(!ds&&!SV.offline&&session){
+    try{ ds=await fetchDataset(session.access_token); if(cacheable)await IDB.set('dataset',{...ds,scope}); }
     // 0.99.183: Wem die Datenbank den Bestand nicht gibt (Gast, Bereichsleitung ohne Sportbereich, Jugendtrainer ohne Freigabe), startet mit leerem Bestand.
     // Ein früher gespeicherter Stand wird dabei vom Gerät gelöscht. Nur bei den Sportrollen heißt „kein Bestand“ wirklich: noch nichts hochgeladen.
-    catch(e){ if(String(e.message)==='kein-datenbestand'&&(ohneBestand||!['admin','vorstand','planer','trainer'].includes((SV.profile&&SV.profile.role)||''))){ if(cached){ try{ await IDB.clear(); }catch(e2){} cached=null; } ds=SV_LEER(); }
-    else{ if(String(e.message)==='kein-datenbestand'){ card.innerHTML='<h2>Noch keine Daten</h2><p class="sub">Der Spieler-Datenbestand wurde noch nicht hochgeladen.</p>'; showCard(); return; } if(cached){ ds=cached; SV.offline=true; } else if(/keine Antwort|Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message))){ viewLogin('Die Spielerdaten kamen nicht an. Bitte die App schließen und neu öffnen.','err'); return; } else throw e; } }
+    catch(e){
+      if(['kein-datenbestand','Datenzugriff verweigert'].includes(e.message)&&cached){cached=null;await IDB.clear()}
+      if(e.message==='kein-datenbestand'){
+        if(['admin','vorstand','planer','trainer'].includes(role)){
+          card.innerHTML='<h2>Noch keine Daten</h2><p class="sub">Der Spieler-Datenbestand wurde noch nicht hochgeladen.</p>';
+          showCard();return;
+        }
+        ds=SV_LEER();
+      }else if(cached){ds=cached;SV.offline=true}
+      else if(/keine Antwort|Failed to fetch|NetworkError|Load failed/i.test(String(e?.message))){
+        viewLogin('Die Spielerdaten kamen nicht an. Bitte die App schließen und neu öffnen.','err');return;
+      }else throw e;
+    }
   }
   if(!ds){ viewLogin('Keine Verbindung. Für den ersten Start auf diesem Gerät wird Internet gebraucht.','err'); return; }
   window.__SVBC_DATA=ds.body; window.__SVBC_USER=SV.profile; window.__SVBC_DSVER=ds.version;
@@ -1393,20 +1456,30 @@ async function loadAndStart(){
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     try{
       if(!pushBeimStart&&!SV.fitinnDirekt&&navigator.onLine!==false){
-        await Promise.race([pause(1400),(async()=>{
+        // Initial data and update run concurrently behind the same splash.
+        const firstView=async()=>{
+          const until=performance.now()+850;
+          while(typeof _remoteDone!=='undefined'&&!_remoteDone&&performance.now()<until)
+            await pause(25);
+          await Promise.race([pause(60),new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))]);
+        };
+        await Promise.race([pause(1400),Promise.all([firstView(),(async()=>{
           if(SV.startPaket)await SV.startPaket();
           else if(SV.webUpdate){
             await SV.webUpdate.pruefen();
             SV.webUpdate.versuchen();
             if(SV.webUpdate.ziel&&!SV.webUpdate.wechselt)await pause(850);
           }
-        })()]);
+        })()])]);
       }
       if(SV.wechseltNativ?.()||SV.webUpdate?.wechselt){
         loading('Update wird geöffnet …',100);
         await pause(3500);
       }
     }catch(_){}finally{SV.startBereit=false}
+    // Once the first menu is visible, only a deliberate user action may reload it.
+    SV.startAbgeschlossen=true;
+    document.getElementById('appUpd')?.remove();
     document.body.classList.remove('gated');gate.classList.add('done');SV.webUpdate?.gestartet();
     setTimeout(()=>{gate.style.display='none'},600);
   };
@@ -1417,7 +1490,7 @@ async function loadAndStart(){
 /* ---------- Öffentliche Funktionen für die App ---------- */
 async function svStopDaySync(){
  const c=window.Capacitor;
- if(c?.getPlatform?.()!=='android')return;
+ if(!['android','ios'].includes(c?.getPlatform?.()))return;
  const methods=c.PluginHeaders?.find(h=>h.name==='SVSteps')?.methods||[];
  // Each service must stop independently, even on older builds or a plugin error.
  await Promise.allSettled(['stopHourSync','stopDaySync'].map(async name=>{

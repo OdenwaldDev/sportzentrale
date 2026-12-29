@@ -1255,7 +1255,7 @@ function fwCheck(h){
     if(sensor)sensor.hidden=pause;
     if(pause){
      FW.letzter=null;
-     if(FW.gurt||FW.koppelt||FW.puls)fwTrennen();
+     if(FW.gurt||FW.koppelt||FW.puls||FW.watchPulse)fwTrennen();
     }
     fwPausenblick(h);
     box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));

@@ -1026,6 +1026,19 @@ function svWochenplan(host,art,diary=false){
    svWegStart(slot,true);
    body.querySelector('.sj-auftrag').after(slot.firstElementChild);
   }
+  if(['a','b'].includes(art)){
+   const selected=host.querySelector('.jk-athletik:not([hidden]) [data-jk-drill="'+active+'"][aria-current="true"]');
+   if(selected){
+    const back=document.createElement('button');
+    back.type='button';back.className='jk-drill-back';back.textContent='← Athletik';
+    back.onclick=()=>{
+     if(uid!==SVU?.id||!jkIstKind()||window.__svbcOut||!selected.isConnected||!selected.getClientRects().length)return;
+     selected.focus({preventScroll:true});
+     selected.closest('.jk-athletik').scrollIntoView({block:'center'});
+    };
+    body.querySelector('.sj-title').prepend(back);
+   }
+  }
   if([30,36,37].includes(active))svStandBilder(body.querySelector('.sj-rumpf'),active,level);
   if(active===6)svRumpfBilder(body.querySelector('.sj-rumpf'),level);
   showGoal();

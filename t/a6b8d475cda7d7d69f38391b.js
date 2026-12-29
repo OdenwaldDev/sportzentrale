@@ -876,7 +876,7 @@ function jkWinter696(k,d){
  [data-j696]{display:block;margin:14px auto;max-width:680px;min-width:0;background:#131c1c;color:#f6faf8;border-radius:20px;overflow:hidden;font:500 15px/1.45 InterV,system-ui;letter-spacing:0;font-variant-numeric:tabular-nums}
  [data-j696] *{box-sizing:border-box}
  [data-j696] summary,[data-j696] button{cursor:pointer;min-height:44px;touch-action:manipulation}
- [data-j696]>summary{list-style:none;padding:38px 16px 16px;background:linear-gradient(90deg,#081013de,transparent 95%),linear-gradient(0deg,#0d181b99,transparent),url(project696/media/696-morgen.webp) 50% 49%/cover}
+ [data-j696]>summary{list-style:none;padding:38px 16px 16px;background:linear-gradient(90deg,#081013de,transparent 95%),linear-gradient(0deg,#0d181b99,transparent),url(project696/media/696-bahn.webp) 50% 49%/cover}
  [data-j696]>summary::-webkit-details-marker{display:none}
  [data-j696]>summary:after{content:'';float:right;width:10px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-25px 3px 0 0}
  [data-j696][open]>summary:after{transform:rotate(225deg)}
@@ -901,6 +901,12 @@ function jkWinter696(k,d){
  [data-j696] .jr-stack button{background:radial-gradient(ellipse at 45% 45%,#344957,#131f25);border-color:#79929d;color:white}
  [data-j696] .jr-stack .rc-print{width:100%;align-self:center}
  [data-j696] .jr-stack img{display:block;width:100%;height:132px;object-fit:contain;filter:drop-shadow(0 5px 5px #0006)}
+ [data-j696] .jr-body .jr-stack button[data-jaktion=pack]{display:flex;flex:0 0 min(100%,352px);align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:8px 7%;border:0;border-radius:16px;background:linear-gradient(104deg,#13231dda,#101c19e6),url(project696/media/696-kabine.webp) center/cover;color:#cbe9be;font:700 14px/1.35 InterV,system-ui}
+ [data-j696] .jr-stack button[data-jaktion=pack]:only-child{flex-basis:100%}
+ [data-j696] .jr-stack button[data-jaktion=pack] img{order:2;width:32%;height:114px;transform:rotate(8deg);filter:drop-shadow(3px 6px 6px #0009)}
+ [data-j696] .jr-stack button[data-jaktion=pack] b{display:block;color:white;font:800 28px/1.1 Heim,system-ui;margin:3px 0 10px}
+ [data-j696] .jr-stack button[data-jaktion=pack] small{font:800 10px InterV,system-ui;letter-spacing:.1em;color:#ffbe83}
+ [data-j696] .jr-stack figure:only-child{flex-basis:min(66%,220px);margin-inline:auto}
  [data-j696] .jr-body details summary{display:flex;align-items:center;gap:8px;color:#c5d6d2}
  [data-j696] .jr-body details summary:before{content:'☰'}
  [data-j696] .jr-body details details summary:before{content:'+'}
@@ -992,7 +998,7 @@ function jkWinter696(k,d){
     const datum=t.tag?t.tag.slice(8)+'.'+t.tag.slice(5,7)+'.':'Start';
     const motiv=motive[Number(r.motive?.[t.tag||'2026-12-25'])-1];
     const neu=a==='pack'&&tag===t.tag;
-    if(!t.pack)return '<button type="button" data-jaktion="pack" data-tag="'+(t.tag||'')+'" aria-label="Pack öffnen · '+datum+'"><img width="96" height="132" src="'+club+'run-foil-weihnacht-silber.webp" alt="">'+datum+' · Öffnen</button>';
+    if(!t.pack)return '<button type="button" data-jaktion="pack" data-tag="'+(t.tag||'')+'" aria-label="Pack öffnen · '+datum+'"><img width="96" height="132" src="'+club+'run-foil-weihnacht-silber.webp" alt=""><span><small>696 RUN CLUB</small><b>'+(t.tag?'Tagespack':'Startpack')+'</b>'+(t.tag?datum+' · ':'')+'Öffnen →</span></button>';
     return '<figure class="'+(neu?'jr-fresh':'')+'">'+(motiv?window.sv696Druck?.(motiv)||'<img loading="lazy" width="96" height="132" src="'+club+'696-'+motiv+'.webp" alt="Bomber · '+motiv+'">':'<span>Im Mörlini ansehen</span>')+'<figcaption>'+datum+'</figcaption></figure>';
    }).join('');
    const team=(Math.floor(r.team/100)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});

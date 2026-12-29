@@ -438,25 +438,37 @@ async function i1Art(){
     try{ if(typeof s114Offen==='function'&&await s114Offen())return null; }catch(e){}   // seit 0.99.52: Ist die echte App offen, wirbt die Karte auf der Startseite dafür, nicht das Startbildschirm-Blatt
     return i1Faellig('app')?'app':null;
   }
-  return null; // Die Wochenabfrage läuft unabhängig vom Installationsblatt.
+  return null; // Der einmalige Hinweis läuft unabhängig vom Installationsblatt.
 }
 
-const pushWoche=new Map();
+// Nur die Anzeige merken. Das ist keine Einwilligung und kein Gerätestatus.
+const pushGesehen=new Set();
 function pushTermin(id){
-  const key='sv_push_woche:'+id;
-  let bis=pushWoche.get(id)||0;
-  try{bis=Math.max(bis,Number(localStorage.getItem(key))||0)}catch{}
-  return bis>Date.now()&&bis<=Date.now()+7*864e5;
+  if(pushGesehen.has(id))return true;
+  try{return Number(localStorage.getItem('sv_push_woche:'+id))>0}catch{return false}
 }
 function pushMerken(id){
-  const bis=Date.now()+7*864e5;
-  pushWoche.set(id,bis);
-  try{localStorage.setItem('sv_push_woche:'+id,String(bis))}catch{}
+  pushGesehen.add(id);
+  try{localStorage.setItem('sv_push_woche:'+id,'1')}catch{}
+}
+async function pushHinweisSpeichern(id,sport=false){
+  if(typeof SVB==='undefined'||pushKonto()!==id)return;
+  try{
+    const p={'push:gesehen':true};
+    if(sport)p['sport:einstieg']=true;
+    const {data,error}=await SVB.sb.rpc('lernen_setzen',{p});
+    if(!error&&data?.['push:gesehen']&&pushKonto()===id&&typeof N2!=='undefined'&&N2.requestUid===id&&N2.me)
+      N2.me.lernen={...N2.me.lernen,...p};
+  }catch{}
 }
 function pushKonto(){
   return i1Angemeldet()&&!window.__svbcOut&&SVU.id;
 }
 function pushBereit(){
+  const app=typeof SVB!=='undefined'?SVB:window.SVBC;
+  if(app?.fitinnDirekt||app?.nativePushWartet||app?.nativeLinkWartet||app?.startMitteilung||
+     (typeof UPD!=='undefined'&&UPD.pushLaedt)||(typeof SVZ!=='undefined'&&SVZ.laeuft))return false;
+  if(document.querySelector('#fwHub,.sn-form[aria-busy="true"],#jkHome .jk-bewegung[open] .jk-lauf[open]:not([hidden])'))return false;
   // Auch bei minimierter Laufkarte bleiben Training und GPS ungestört.
   if(typeof P696Tracker!=='undefined'&&P696Tracker.state().run)return false;
   return !I1.pushPausiert&&i1App()&&pushKonto()&&i1Frei()&&!I1.offen&&
@@ -464,6 +476,41 @@ function pushBereit(){
     document.getElementById('panel-home')?.getClientRects().length;
 }
 let pushDialog=null,pushPrueft=false;
+const sportEinstiegGesehen=new Set();
+function sportEinstieg(id,lernen){
+  if(SVU.jugend_spieler||!window.Capacitor?.isNativePlatform?.()||sportEinstiegGesehen.has(id))return false;
+  const key='sv_sport_einstieg:'+id;
+  let local=false;
+  try{local=localStorage.getItem(key)==='1'}catch{}
+  if(lernen['sport:einstieg']===true||local){
+    sportEinstiegGesehen.add(id);pushMerken(id);
+    if(local&&!lernen['sport:einstieg'])void pushHinweisSpeichern(id,true);
+    return true;
+  }
+  const box=document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form');
+  if(!box?.sportSetup?.(id))return false;
+  const el=document.createElement('dialog');
+  el.className='sv-push-week sv-sport-start';
+  el.setAttribute('aria-labelledby','sportSetupTitle');
+  el.innerHTML='<header><small>SV/BSC · HEALTH</small><h2 tabindex="-1" autofocus id="sportSetupTitle">Dein<br>Training</h2></header>'+
+   '<section><p>Verbinde deine Uhr und wähle, welche Daten du teilen möchtest.</p>'+
+   '<button type="button" class="sport-go">Einrichten</button><button type="button" class="sport-skip">Überspringen</button></section>';
+  const [start,skip]=el.querySelectorAll('button');
+  start.onclick=()=>{
+    if(!el.open||pushKonto()!==id){el.close();return}
+    el.close();
+    if(pushBereit())document.querySelector('#panel-home[data-bereich="gesundheit"] .hz-form')?.sportSetup?.(id)?.();
+  };
+  skip.onclick=()=>el.close();
+  el.onclose=()=>{el.remove();if(pushDialog?.el===el)pushDialog=null};
+  document.body.append(el);
+  try{el.showModal()}catch{el.remove();return false}
+  pushDialog={el,id,check:()=>{if(!box.isConnected||!box.sportSetup?.(id))el.close()}};
+  sportEinstiegGesehen.add(id);pushMerken(id);
+  try{localStorage.setItem(key,'1')}catch{}
+  void pushHinweisSpeichern(id,true);
+  return true;
+}
 async function pushStart(){
   if(I1.pushPausiert||document.hidden)return;
   if(pushDialog){
@@ -471,11 +518,20 @@ async function pushStart(){
     else if(document.visibilityState==='visible')await pushDialog.check(false);
     return;
   }
-  if(pushPrueft||!pushBereit()||pushTermin(pushKonto()))return;
+  if(pushPrueft||!pushBereit()||sportEinstiegGesehen.has(pushKonto()))return;
   const id=pushKonto();
   pushPrueft=true;
   try{
+    if(typeof n2Meine==='function'){
+      const me=await n2Meine();
+      if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
+      if(sportEinstieg(id,me.lernen))return;
+      if(me.lernen['push:gesehen']===true){pushMerken(id);return}
+    }
+    if(pushGesehen.has(id))return;
+    if(pushTermin(id)){pushMerken(id);void pushHinweisSpeichern(id);return}
     const state=await svPushState();
+    if(state==='on'&&id===pushKonto()){pushMerken(id);void pushHinweisSpeichern(id);return}
     if(id!==pushKonto()||!pushBereit()||pushTermin(id)||!['off','denied'].includes(state))return;
     const el=document.createElement('dialog');
     el.className='sv-push-week';
@@ -517,7 +573,7 @@ async function pushStart(){
     document.body.append(el);
     try{el.showModal()}catch{el.remove();return}
     pushDialog={el,id,check};
-    pushMerken(id);
+    pushMerken(id);void pushHinweisSpeichern(id);
   }finally{pushPrueft=false}
 }
 function pushEinstieg(){
@@ -585,7 +641,7 @@ function i1Pruefen(){ if(I1.offen||I1.gezeigt)return; i1Zeigen().catch(()=>{}); 
 setTimeout(()=>{ i1Pruefen(); I1.timer=setInterval(i1Pruefen,120000); },20000);   // 0.74: frühestens nach 20 Sekunden, nicht über den ersten Bildschirm
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ I1.gezeigt=false; setTimeout(i1Pruefen,6000); } });
 
-(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n"; document.head.appendChild(s); }catch(e){} })();
+(function(){ try{ const s=document.createElement('style'); s.id='svm50css'; s.textContent="/* Beta 0.53 · Blatt „Als App installieren“ / „Mitteilungen einschalten“: dezent von unten, wegwischbar */\n.i1-blatt{position:fixed;left:50%;bottom:0;z-index:9000;width:min(520px,100%);box-sizing:border-box;transform:translate(-50%,110%);\n  transition:transform .32s cubic-bezier(.2,.8,.2,1);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;\n  border-radius:20px 20px 0 0;box-shadow:0 -12px 40px -16px rgba(0,0,0,.45);padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));}\n.i1-blatt.auf{transform:translate(-50%,0);}\n.i1-griff{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px;}\n.i1-x{position:absolute;top:8px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:22px;line-height:1;cursor:pointer;}\n.i1-x:focus-visible{outline:2px solid var(--brand2);}\n.i1-kopf{display:flex;gap:12px;align-items:center;padding-right:30px;}\n.i1-kopf b{display:block;font-size:15.5px;color:var(--ink);}\n.i1-kopf small{display:block;font-size:13px;color:var(--ink2);line-height:1.35;margin-top:2px;}\n.i1-ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface2);overflow:hidden;}\n.i1-ic img{width:40px;height:40px;border-radius:10px;}\n.i1-vt{list-style:none;margin:10px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px;}\n.i1-vt li{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);}\n.i1-vt li svg{width:16px;height:16px;flex:0 0 16px;color:var(--brand2);}\n.i1-schritte{margin:8px 0 4px;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5;}\n.i1-teilen{display:inline-flex;vertical-align:middle;color:var(--brand2);}\n.i1-knoepfe{display:flex;gap:8px;margin-top:10px;}\n.i1-knoepfe .btn{flex:1 1 0;justify-content:center;min-height:42px;}\n@media (min-width:821px){.i1-blatt{bottom:16px;border-radius:18px;border-bottom:1px solid var(--line);}}\n@media (prefers-reduced-motion:reduce){.i1-blatt{transition:none;}}\n\ndialog.sv-push-week{width:min(410px,92vw);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:0;border:1px solid #ffffff24;border-radius:22px;background:#1b2221;color:#f6faf8;margin:auto;box-shadow:0 20px 70px #0008}\n.sv-push-week::backdrop{background:#050a0bd6;backdrop-filter:blur(5px)}\n.sv-push-week header{position:static;display:block;padding:72px 22px 18px;background:linear-gradient(transparent,#101715ed),url(\"./plakat/foto/ball-flutlicht.webp\") center 48%/cover}\n.sv-push-week small{font:bold 11px/1.5 system-ui;letter-spacing:.14em;color:#d4fcba}\n.sv-push-week h2{margin:4px 0 0;font-size:clamp(28px,8vw,38px);line-height:1.04;letter-spacing:-.04em}\n.sv-push-week section{padding:18px 22px 12px}\n.sv-push-week p{margin:0 0 14px;font-size:16px;line-height:1.45}\n.sv-push-week [role=status]{font-size:14px;color:#c0ccc7}\n.sv-push-week button.btn{width:100%;min-height:48px;justify-content:center}\n.sv-push-week button.btn:first-of-type{background:#26312e;color:#cef1bf;border:1px solid #8ebb84}\n.sv-push-week button.ghost{color:#dce5df;background:transparent;border:0;margin-top:4px}\n\ndialog.sv-sport-start{background:#121719;border:0;border-radius:20px;overflow-x:hidden}\n.sv-sport-start header{padding:24px 22px 18px;background:linear-gradient(0deg,#121719,transparent 35%),url(\"./partner/sport-uhr.webp\") 66% center/cover}\n.sv-sport-start header small{font-size:11px;color:#a6e8d2}\n.sv-sport-start header h2{margin:10px 0 0;font:800 clamp(32px,9vw,40px)/.98 InterV,system-ui;letter-spacing:-.05em}\n.sv-sport-start section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 22px 14px;gap:0 6px}\n.sv-sport-start section p{flex:1 0 100%;font:450 15px/1.45 InterV,system-ui;color:#d2dadb;text-wrap:pretty;margin:0 0 10px}\n.sv-sport-start section button{min-height:48px;background:none;border:0;box-shadow:none;padding:0;border-radius:0;font:600 14px/1.2 InterV,system-ui;color:#adb6b8}\n.sv-sport-start section .sport-go{display:inline-flex;align-items:center;gap:8px;font-size:16px;color:#a6e8d2}\n.sport-go::after{content:'';width:9px;height:9px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0}\n\n.sv-sport-start #sportSetupTitle:focus{outline:none}\n.sv-sport-start button:focus-visible{outline:2px solid #a6e8d2;outline-offset:3px}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Sportzentrale Beta 0.54 · Nutzung verstehen (Wunsch Albert, 23.10.2026)
    1) Protokoll: welche Seiten und Unterseiten, wie lange (aktive Zeit bis 30 Sekunden nach Bedienung), welche Aktionen (nur der Name der Aktion,

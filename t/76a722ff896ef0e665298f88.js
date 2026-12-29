@@ -18,7 +18,7 @@
   }
   retryHours.onclick=()=>setupHours(true);
   if(sender){
-   node.innerHTML='<details><summary>Health synchronisieren</summary><p></p></details>';
+   node.innerHTML='<details class="hz-relay"><summary>Health synchronisieren</summary><p role="status" aria-atomic="true"></p></details>';
    node.querySelector('p').textContent=notice;
    button.type='button';
    button.onclick=async()=>{
@@ -59,6 +59,7 @@
     time.textContent=minutes>=1440?measured.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}):minutes<1?'Gerade eben':minutes<60?'Vor '+minutes+' Min.':
      'Vor '+Math.floor(minutes/60)+' Std. '+(minutes%60?minutes%60+' Min.':'');
     time.append(document.createElement('br'),measured.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+    cell.className='hz-measure hz-measure-'+key;
     cell.append(label,value,time);node.append(cell);
    }
    node.hidden=!node.childElementCount;demo.toggleAttribute('data-phone',!node.hidden);
@@ -423,6 +424,7 @@
    }catch(e){if(valid())note.textContent=fwZugriffHinweis(os,e,'Gesundheitsdaten')}
    finally{clearTimeout(waiting);pending=false;allow.disabled=false;allow.textContent='Freigaben auswählen'}
   };
+  if(typeof hzSportZugriff==='function')hzSportZugriff(group,os,()=>active()&&group.open&&box.dataset.view==='werte'&&!SVU.jugend_spieler&&SVU.id===uid);
   menu.append(group);
  }
  reset();
@@ -471,6 +473,17 @@
   const group=menu.querySelector('.hz-access');
   if(group){group.open=true;group.querySelector('button').focus()}else menu.querySelector('button')?.focus();
  }
+ if(menu.querySelector('.hz-access')&&native){
+  box.sportSetup=owner=>{
+   if(owner!==uid||!active()||!['start','menü'].includes(box.dataset.view)||connect.disabled||
+      (typeof min153Kind==='function'&&min153Kind())||(typeof jkIstKind==='function'&&jkIstKind()))return null;
+   return ()=>{
+    if(!box.sportSetup(owner))return;
+    showAccess();
+    menu.querySelector('.hz-access').scrollIntoView({block:'start',behavior:'instant'});
+   };
+  };
+ }
  function idleConnection(){connection(known?'Werte anzeigen':'Jetzt freischalten')}
  idleConnection();
  let refreshTimer,pendingAuto=null;
@@ -510,7 +523,7 @@
  const ble=typeof fwGurtPlugin==='function'?fwGurtPlugin():null;
  const direct=ble&&typeof hzDirektPuls==='function'?hzDirektPuls(ble,active):null;
  if(direct)box.insertBefore(direct,menu);
- if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct);
+ if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct,menu.querySelector('.hz-access')?showAccess:null);
  const archive=hzVerlauf(uid,active);menu.append(archive);
  const relay=phoneRelay(menu,true);
  clearOverview=()=>{
