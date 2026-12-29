@@ -553,6 +553,10 @@ function fwVerlaufEinrichten(h,d,current){
      head.replaceChildren();const stamp=document.createElement('span'),value=document.createElement('b');
      stamp.textContent=day.tag.split('-').reverse().join('.');value.textContent=(u.kg&&weights.every(Number.isFinite)?fwKg(Math.max(...weights))+' · ':'')+count+' Wdh.';head.append(stamp,value);
     }
+    if(hero&&day.saetze.length===1&&!day.saetze[0].dauer_s&&(!u.kg||Number.isFinite(weights[0]))){
+     const single=document.createElement('div');
+     single.className='fi-single';single.append(...head.children);out.append(single);continue;
+    }
     row.open=!out.childElementCount;out.append(row);
    }
   }catch{
