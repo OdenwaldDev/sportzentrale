@@ -539,10 +539,12 @@ function spoRgMonat(id){ const v=(PE.d.vertraege||[]).find(x=>x.id===id); if(!v|
       kToast('✓ Rechnung jeweils im '+(r&&r.monat||'')+(r&&r.naechste?', die nächste am '+spoDat(r.naechste):'')); await peLaden(true); zu(); }
     catch(er){ b.disabled=false; kToast('⚠️ '+(er.message||er)); } }; }
 // PDF eines Vertrags (mit Rechnung) aus partner-deck, ohne Mail
-async function spoVertragPdf(id){
-  try{ const {data,error}=await SVB.sb.functions.invoke('partner-deck',{body:{vertrag:id,nurPdf:true}}); if(error)throw error; if(!data||!data.pdf)throw new Error('Kein PDF');
+async function spoVertragPdf(id,erlaubt=()=>spoDarf('sponsoring')){
+  const konto=spoKonto(),valid=()=>spoAktuell(konto)&&erlaubt();
+  if(!valid())return;
+  try{ const {data,error}=await SVB.sb.functions.invoke('partner-deck',{body:{vertrag:id,nurPdf:true}}); if(!valid())return; if(error)throw error; if(!data||!data.pdf)throw new Error('Kein PDF');
     const bin=atob(data.pdf), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i); spoDownload(new Blob([u8],{type:'application/pdf'}),data.name||'Vertrag.pdf'); }
-  catch(e){ kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
+  catch(e){ if(valid())kToast('⚠️ PDF geht gerade nicht: '+(e.message||e)); } }
 function spoForm(x){
   // „Partner“ im Stand gibt es nur mit Vertrag: erst die Verträge laden, sonst fehlt die Option bei echten Partnern
   if(x&&x.id&&typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'){

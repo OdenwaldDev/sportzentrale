@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.934',v:'0.99.934',datum:'2026-12-29',titel:'Partner',kurz:'Verträge',punkte:[{t:'In der Vertragsablage siehst du offene Unterschriften, Beträge und Zahlungen zuerst. Die Details zu Unterschriften und Laufzeit kannst du aufklappen.'}]},
   {id:'0.99.933',v:'0.99.933',datum:'2026-12-29',titel:'B-Jugend',kurz:'Status der Anfrage',punkte:[{t:'Bleibt nach einer Entscheidung zur B-Jugend die Rückmeldung aus, kannst du den Status prüfen, ohne die Entscheidung erneut zu senden.'}]},
   {id:'0.99.932',v:'0.99.932',datum:'2026-12-29',titel:'Health',kurz:'Zurück zum Ring',punkte:[{t:'Nach dem Schließen der Health-Details im Browser geht es direkt am gewählten Ring weiter. Auf der Detailseite reicht ein Zurück-Button.'}]},
   {id:'0.99.931',v:'0.99.931',datum:'2026-12-29',titel:'Pump Club',kurz:'Trainingsverlauf',punkte:[{t:'Fehlen Gewichte für den Vergleich, zeigt dein Trainingsbuch die Wiederholungen im Verlauf. Doppelte Satznummern werden nicht mehr mitgezählt und du kannst die Daten neu laden.'}]},
