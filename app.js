@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.924', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.925', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20504,6 +20504,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.925',v:'0.99.925',datum:'2026-12-29',titel:'B-Jugend',kurz:'Anfragen sicher bestätigen',punkte:[{t:'Bei einer unklaren Rückmeldung prüfst du den aktuellen Status, ohne deine Entscheidung erneut zu senden.'}]},
   {id:'0.99.924',v:'0.99.924',datum:'2026-12-29',titel:'Health',kurz:'Deine Schlafdauer auf einen Blick',punkte:[{t:'Auch ohne verlässliche Schlafphasen siehst du die gemessene Dauer der ausgewählten Nacht.'}]},
   {id:'0.99.923',v:'0.99.923',datum:'2026-12-29',titel:'696 Run Club',kurz:'Wer ist gerade unterwegs?',punkte:[{t:'Wer seinen Lauf teilt, erscheint mit Kurzname in der Live-Leiste. Bei Verbindungsproblemen verschwinden veraltete Angaben.'}]},
   {id:'0.99.922',v:'0.99.922',datum:'2026-12-29',titel:'696 Pump Club',kurz:'Deine letzten acht Trainingstage',punkte:[{t:'Wähle im Verlauf eine Übung. Die Kurve zeigt dein höchstes Gewicht pro Tag oder die Wiederholungen bei Übungen ohne Gewicht.'}]},
@@ -57279,6 +57280,13 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const {data,error}=result;
    if(!box.isConnected||!valid())return;
    if(error)throw error;
+   // Die RPC liefert nach einer Entscheidung nur noch offene Anfragen.
+   // Eine unvollständige oder widersprüchliche Antwort ist keine Bestätigung.
+   if(!Array.isArray(data?.anfragen)||!Array.isArray(data.kader)||
+      data.anfragen.some(a=>!a?.id||typeof a.name!=='string'||a.id===id)||
+      data.kader.some(v=>!v?.id||typeof v.vor!=='string'||typeof v.nach!=='string')){
+    throw Error('Ungültiger Freigabestand');
+   }
    if(id!==null)receipt={id,name,message:spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'};
    // Nur das zuletzt angeforderte Ziel anzeigen. Eine gerade gespeicherte
    // Entscheidung wird im Folgeabruf als Rückmeldung mitgegeben.

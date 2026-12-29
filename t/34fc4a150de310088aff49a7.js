@@ -107,6 +107,13 @@ function jkAnfragen696(B,direkt=false,onReady=null,anfrageId=null){
    const {data,error}=result;
    if(!box.isConnected||!valid())return;
    if(error)throw error;
+   // Die RPC liefert nach einer Entscheidung nur noch offene Anfragen.
+   // Eine unvollständige oder widersprüchliche Antwort ist keine Bestätigung.
+   if(!Array.isArray(data?.anfragen)||!Array.isArray(data.kader)||
+      data.anfragen.some(a=>!a?.id||typeof a.name!=='string'||a.id===id)||
+      data.kader.some(v=>!v?.id||typeof v.vor!=='string'||typeof v.nach!=='string')){
+    throw Error('Ungültiger Freigabestand');
+   }
    if(id!==null)receipt={id,name,message:spieler?(vorab?'Zugehörigkeit bestätigt. Die Eltern können jetzt unterschreiben.':'App-Zugang freigegeben.'):'Anfrage abgelehnt.'};
    // Nur das zuletzt angeforderte Ziel anzeigen. Eine gerade gespeicherte
    // Entscheidung wird im Folgeabruf als Rückmeldung mitgegeben.
