@@ -739,7 +739,7 @@ const P696 = (() => {
     // Dein Bereich (Lukas, 23.12.2026): alles zur Person an einem Ort, als Zeilen statt unterstrichener Links
     const st=P696Spiel.state?.(d)||{},sp=st.spiel||{};
     const zeile=(attr,titel,text)=>'<button type="button" class="p696sp-zeilenknopf" '+attr+'><span><b>'+esc(titel)+'</b>'+(text?'<small>'+esc(text)+'</small>':'')+'</span><span class="p696sp-pfeil2" aria-hidden="true">›</span></button>';
-    const zeilen=(sp.teilnahme?zeile('data-spiel="regeln"','Regeln und Chancen','So bekommst du Packs, Gold und Karten'):'')+
+    const zeilen=(sp.teilnahme?zeile('data-spiel="regeln"','Regeln und Chancen','Bronze bis Legende · Welches Pack bekomme ich?'):'')+
       (sp.teilnahme&&!sp.vorbei?zeile('data-spiel="krank"',sp.pause?'Wieder fit melden':'Krank melden',sp.pause?'Eintragen und Packs gehen wieder':'Pausieren, ohne Duell und Wochenziel zu verlieren'):'')+
       (st.spielleitung?zeile('data-go="tab/admin"','Spielleitung','Einträge prüfen und die Runde leiten'):'');
     if(st.vorschau)return '<div class="p696sp p696sp-seite p696sp-profil">'+P696Spiel.kopfSeite('profil',profilVon)+k('Angemeldet als',esc(name))+'<div class="p696sp-zeilen">'+zeilen+'</div><details class="p696sp-k"><summary>Testpack &amp; Sammlung</summary><div data-privat696></div></details></div>';
@@ -987,11 +987,19 @@ const P696 = (() => {
         }
         if(club?.id===id&&dlg?.open&&d===club&&viewOwner===uid){
           const alt=d.stand;d.stand=stand;
-          if(stand.etappe696&&dlg.querySelector('[data-mannschaftsziel]')&&tab==='team'&&
-            (stand.meter!==alt?.meter||stand.ziel!==alt?.ziel)&&!dlg.querySelector('dialog[open]')){
+          if(dlg.querySelector('[data-mannschaftsziel]')&&tab==='team'&&
+            (stand.meter!==alt?.meter||stand.ziel!==alt?.ziel||stand.fest696!==alt?.fest696)){
             const neu=document.createElement('template');neu.innerHTML=spielHuelle();
             const ziel=neu.content.querySelector('[data-mannschaftsziel]');
-            if(ziel)dlg.querySelector('[data-mannschaftsziel]').replaceWith(ziel);
+            if(ziel){
+              const prev=dlg.querySelector('[data-mannschaftsziel]');
+              const runners=prev.querySelector('[data-unterwegs]');
+              if(runners)ziel.querySelector('[data-unterwegs]')?.replaceWith(runners);
+              ziel.open=prev.open;
+              const focused=prev.contains(document.activeElement);
+              prev.replaceWith(ziel);
+              if(focused)ziel.querySelector('summary').focus({preventScroll:true});
+            }
             siegelStart(dlg);
           }
           farbe(dlg,stand);gemeinsamAnsicht(dlg,tab,d,refresh);

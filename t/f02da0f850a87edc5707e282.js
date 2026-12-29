@@ -319,7 +319,7 @@
     }catch{}
     freeDialog=modal;modal.className='p696 fr696-view';modal.setAttribute('aria-label','Free Run');
     modal.innerHTML='<header><b>696 RUN CLUB</b><button type="button" aria-label="Schließen" data-go="close">×</button></header><div class="p696-body"><div class="fr-hero"><h2>Free Run</h2><span>Außerhalb der Challenge</span></div><p class="fr-notice" role="status" aria-atomic="true"></p><div data-free></div></div>';
-    document.body.append(modal);modal.showModal();
+    document.body.append(modal);modal.showModal();runLayer(modal);
     const area=modal.querySelector('[data-free]'),notice=modal.querySelector('.fr-notice');
     const say=t=>{
       notice.textContent=t;

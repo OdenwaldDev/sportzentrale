@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.971',v:'0.99.971',datum:'2026-12-29',titel:'696 Run Club',kurz:'Euer Mannschaftsziel',punkte:[{t:'Eure gemeinsamen Kilometer und die Reststrecke stehen direkt über dem Podest. Die Spielleitung kann im Challenge-Feed mit Emojis anfeuern, ohne selbst mitzuspielen.'}]},
   {id:'0.99.970',v:'0.99.970',datum:'2026-12-29',titel:'696 Run Club',kurz:'Sonderkarten',punkte:[{t:'Sonderkarten von vor dem Start gelten jetzt bis Sonntag, 3. Januar, 23:59 Uhr. Karten aus der Runde behalten fünf Tage.'},{t:'Beim Aktivieren und beim Eintragen per Screenshot steht jetzt, für welchen Lauf deine Karte gilt.'}]},
   {id:'0.99.969',v:'0.99.969',datum:'2026-12-29',titel:'696 Run Club',kurz:'Jugend-Stoppuhr',punkte:[{t:'Die Jugend-Stoppuhr merkt sich nach dem Stoppen auch die eingetragene Strecke, wenn du in derselben Sitzung neu lädst.'}]},
   {id:'0.99.968',v:'0.99.968',datum:'2026-12-29',titel:'696 Run Club',kurz:'Free Run',punkte:[{t:'Im Free Run siehst du bis zum ersten Standort das Laufmotiv. Sobald dein Standort feststeht, erscheint die Karte.'}]},

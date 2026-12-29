@@ -944,6 +944,59 @@
   function retiredClub(id){
     return id==='00000000-0696-4000-8000-000000000001'||id==='00000000-0696-4000-8000-000000000003';
   }
+  // Ein Verlaufseintrag schützt den Club vor dem Zurückwischen oder System-Zurück.
+  const runLayers=[];
+  let runHistory=false,removingHistory=false;
+  function armHistory(){
+    if(runHistory||removingHistory||!runLayers.some(el=>el.open))return;
+    try{history.pushState({...history.state,sv696:true},'',location.href);runHistory=true}catch{}
+  }
+  function runLayer(el){
+    if(!runLayers.includes(el)){
+      runLayers.push(el);
+      const closed=()=>{
+        if(el.open)return;
+        el.removeEventListener('close',closed);
+        runLayers.splice(runLayers.indexOf(el),1);
+        if(runHistory&&!runLayers.some(x=>x.open)){
+          runHistory=false;
+          if(history.state?.sv696){
+            removingHistory=true;
+            try{history.back()}catch{removingHistory=false}
+          }
+        }
+      };
+      el.addEventListener('close',closed);
+    }
+    armHistory();
+  }
+  window.addEventListener('popstate',ev=>{
+    if(removingHistory){removingHistory=false;ev.stopImmediatePropagation();armHistory();return}
+    if(!runHistory||ev.state?.sv696)return;
+    runHistory=false;
+    const layer=runLayers.findLast(el=>el.open);
+    if(!layer)return;
+    ev.stopImmediatePropagation();
+    const top=document.activeElement?.closest?.('dialog[open]')||layer.querySelector('dialog[open]')||layer;
+    if(top.dispatchEvent(new Event('cancel',{cancelable:true}))&&top.open)top.close();
+    armHistory();
+  },true);
+  // In der iOS-App nur vom linken Rand aus, Karten und horizontale Regale bleiben frei.
+  let edge=null;
+  document.addEventListener('touchstart',ev=>{
+    edge=null;
+    if(!runHistory||window.Capacitor?.getPlatform?.()!=='ios'||ev.touches.length!==1)return;
+    const t=ev.touches[0],layer=ev.target.closest?.('dialog[open]');
+    if(t.clientX>20||!runLayers.includes(layer)||ev.target.closest('input,textarea,select,canvas,.run-map,[data-free-map],#p696route'))return;
+    edge={x:t.clientX,y:t.clientY,layer};
+  },{passive:true});
+  document.addEventListener('touchcancel',()=>{edge=null},{passive:true});
+  document.addEventListener('touchend',ev=>{
+    const start=edge;edge=null;
+    const t=ev.changedTouches[0];
+    if(!start||!t||!start.layer.open||!runHistory||!history.state?.sv696||ev.defaultPrevented)return;
+    if(t.clientX-start.x>=75&&Math.abs(t.clientY-start.y)<40)history.back();
+  },{passive:true});
   async function open(id,initialTab='team'){
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
@@ -959,13 +1012,24 @@
         if(dismissRunTools(e,dlg))return;
         const menu=openOptions();
         if(e.target===dlg&&!menu&&closeDeskDrawer()){e.preventDefault();return;}
-        if(e.target!==dlg||!menu)return;
+        if(e.target!==dlg)return;
+        if(!menu){
+          const goal=dlg.querySelector('[data-mannschaftsziel][open]');
+          if(goal){e.preventDefault();goal.open=false;goal.querySelector('summary').focus({preventScroll:true});return;}
+          if(d&&tab!=='team'&&spielRunde()){
+            e.preventDefault();
+            tab=tab==='profil'&&profilVon&&profilVon!=='profil'?profilVon:'team';
+            render();live();return;
+          }
+          return;
+        }
         e.preventDefault();
         menu.open=false;
         menu.querySelector('summary').focus({preventScroll:true});
       });
       dlg.addEventListener('toggle',e=>{
         const profile=e.target;
+        if(profile.open&&profile.matches('[data-mannschaftsziel]'))siegelStart(profile);
         if(!profile.open||!profile.matches('.p696-ranks .svBuddy'))return;
         const row=profile.closest('li'),nav=dlg.querySelector('nav');
         if(row&&row.getBoundingClientRect().bottom>(nav?.getBoundingClientRect().top||innerHeight)){
@@ -984,6 +1048,7 @@
     if(dlg.open&&viewOwner===me()&&dlg.querySelector('.p696-sheet[open]'))return;
     const seq=++openGeneration,uid=me();++tabGeneration;viewOwner=uid;
     if(!dlg.open)dlg.showModal();
+    runLayer(dlg);
     const current=()=>seq===openGeneration&&uid===me()&&dlg.open;
     if(typeof P696Spiel!=='undefined')ladeBild(0);
     else{
@@ -1123,7 +1188,7 @@
           hub.className='fr696-hub';hub.setAttribute('aria-label','696 Run Club');
           hub.innerHTML='<header><div><strong><i aria-hidden="true"></i>696 Run Club</strong></div><button type="button" aria-label="Schließen">×</button></header><button type="button" class="fr696-winter"><small>LAUFCHALLENGE</small><strong>Challenge</strong><run-endspurt ende="'+esc(x.ende)+'"></run-endspurt><span>→</span></button>';
           hub.querySelector('header button').onclick=()=>hub.close();
-          hub.querySelector('.fr696-winter').onclick=()=>{hub.close();if(me()===uid)void open(x.id)};
+          hub.querySelector('.fr696-winter').onclick=()=>{if(me()===uid)void open(x.id)};
           const freeCard=freeBanner();
           if(run?.free&&run.phase==='paused')freeCard.querySelector('strong').textContent='Free Run auswerten';
           freeCard.querySelector('small').textContent=run?.free&&run.phase==='paused'?'DEIN LAUF':'JEDERZEIT';
@@ -1147,7 +1212,7 @@
           intro.innerHTML=lanes+'<div><strong>696</strong><span>RUN CLUB</span><i></i></div>';
           hub.append(intro);
           intro.addEventListener('animationend',e=>{if(e.target===intro)intro.remove()});
-          document.body.append(hub);hub.showModal();
+          document.body.append(hub);hub.showModal();runLayer(hub);
           setTimeout(()=>intro.remove(),950);
         };
         el.querySelector('[data-go="los"]').onclick=enter;
