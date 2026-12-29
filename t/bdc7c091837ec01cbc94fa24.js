@@ -1128,7 +1128,7 @@ const P696 = (() => {
     let knoepfe=aktiv||vorbei?action('health',config?.review?'Aufnahmen vergleichen':'Frühere Läufe auswählen',!!config?.review):action('uhrverbinden','Sportuhr verbinden',true);
     if(aktiv)knoepfe+=action('autoaus','Uhrenabgleich ausschalten');
     if(config?.freeUnreadable)return '<p>Outdoor-Import pausiert. Der Free-Run-Verlauf ist nicht lesbar. Bitte die Spielleitung kontaktieren.</p>'+knoepfe;
-    return (config?.review?'<p>Mehrere Aufnahmen passen zum selben Lauf. Wähle eine davon aus.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
+    return (config?.review?'<p>Mögliche Doppelaufnahme. Vergleiche die Laufzeiten.</p>':'<p>'+uhrQuellen()+'</p>')+(aktiv&&!vorbei&&!config?.review?'<p>Neue Läufe werden beim Öffnen des Laufclubs abgeglichen.</p>':'')+knoepfe;
   }
   function pendingResult(){
     const row=queue.find(r=>lastReceipt.id?r.id===lastReceipt.id:

@@ -80,14 +80,35 @@
     return !row.indoor&&stop>start&&local.some(x=>x.c==='free-run'&&
       (x.startMs!==undefined?x.startMs<stop&&x.stopMs>start:pendingGps(row,[x])));
   }
+  function overlappingWorkout(a,b){
+    const from=Date.parse(a.beginn),to=Date.parse(a.ende);
+    const start=Date.parse(b.beginn),end=typeof b.ende==='string'?Date.parse(b.ende):+b.ende;
+    return to>from&&end>start&&Math.min(to,end)-Math.max(from,start)>=.9*Math.max(to-from,end-start);
+  }
+  const sourceName=key=>({gps:'Handy-GPS',healthkit:'Apple Health',healthconnect:'Health Connect'})[key]||'Tracker';
+  function watchComparison(run,conflicts,message){
+    function line(key,at,meters,seconds,state){
+      const distance=Number.isFinite(meters)&&meters>0?'<b>'+esc(km(meters))+' km</b>':'';
+      return '<div><div><strong>'+esc(sourceName(key))+'</strong><small>'+esc(date(at))+'</small></div>'+
+        '<div>'+(distance?distance+'<small>'+esc(clock(seconds))+'</small>':'<strong>'+esc(clock(seconds))+'</strong>')+'</div><span'+(state==='In Prüfung'?' class="pending"':'')+'>'+esc(state)+'</span></div>';
+    }
+    return '<section class="p696-compare" aria-label="Aufnahmen im Vergleich">'+
+      line(run.quelle,run.beginn,run.meter,run.sekunden,run.indoor?'Indoor':'Outdoor')+
+      conflicts.map(x=>line(x.quelle,x.am,x.meter,x.zeit,x.status==='verified'?'Gewertet':'In Prüfung')).join('')+
+      '<footer>'+esc(message)+'</footer></section>';
+  }
   function otherRecording(row,rows){
-    return rows.some(x=>(x.quelle!==row.quelle||x.extern!==row.extern)&&sameWorkout(row,x));
+    return rows.some(x=>(x.quelle!==row.quelle||x.extern!==row.extern)&&overlappingWorkout(row,x));
   }
   function workoutHold(row,history){
-    const same=(history||[]).filter(x=>['gps','healthkit','healthconnect'].includes(x.quelle)&&
+    const candidates=(history||[]).filter(x=>['gps','healthkit','healthconnect'].includes(x.quelle)&&
       ['verified','pending','review'].includes(x.status)&&x.zeit>0&&
-      (x.quelle!=='gps'||(!row.indoor&&!x.indoor))&&
-      sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
+      (x.quelle!=='gps'||(!row.indoor&&!x.indoor)));
+    const same=candidates.filter(x=>sameWorkout(row,{beginn:x.am,ende:new Date(Date.parse(x.am)+x.zeit*1000)}));
+    // Ein später Uhrenstart kann fast die gesamte GPS-Zeit abdecken. Solche
+    // Fälle weder als sicheren Treffer quittieren noch als neuen Lauf werten.
+    const conflicts=candidates.filter(x=>!same.includes(x)&&overlappingWorkout(row,{beginn:x.am,ende:Date.parse(x.am)+x.zeit*1000}));
+    if(conflicts.length)return {review:true,conflicts,text:'Zeitfenster überschneiden sich. Kein zweiter Import. Bei Fragen hilft die Spielleitung.'};
     if(same.some(x=>x.status!=='verified'))return {pending:true,text:'Lauf bereits in Prüfung'};
     if(same.some(x=>x.quelle!=='gps'))return {text:'Lauf bereits erfasst'};
     if(same.length>1)return {review:true,text:'Mehrere GPS-Aufnahmen · bitte mit der Spielleitung klären.'};
@@ -99,7 +120,7 @@
     if(pendingGps(row,local))return local.some(x=>x.phase!=='queued'&&pendingGps(row,[x]))
       ?'Handy-Lauf noch offen. Nach dem Abschluss erneut vergleichen.':'Handy-GPS wartet auf Übertragung';
     if(row.extern&&local.some(x=>x.phase==='queued'&&!x.abgelehnt&&x.data.quelle===row.quelle&&x.data.extern===row.extern))return 'Bereits zur Übertragung vorgemerkt';
-    if(local.some(x=>x.phase==='queued'&&!x.abgelehnt&&['healthkit','healthconnect'].includes(x.data?.quelle)&&sameWorkout(row,x.data)))return 'Für diesen Zeitraum ist bereits ein Lauf vorgemerkt';
+    if(local.some(x=>x.phase==='queued'&&!x.abgelehnt&&['healthkit','healthconnect'].includes(x.data?.quelle)&&overlappingWorkout(row,x.data)))return 'Für diesen Zeitraum ist bereits ein Lauf vorgemerkt';
     return '';
   }
   async function syncWatch(snapshot){
@@ -193,11 +214,14 @@
     const localHold=runs.map(r=>pendingWatch(r,local));
     const waiting=runs.map((r,i)=>localHold[i]||holds[i]?.text);
     const entries=runs.map((r,i)=>{
-      const m=matches[i],label=date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
+      const source=sourceName(r.quelle);
+      const m=matches[i],label=source+' · '+date(r.beginn)+' · '+km(r.meter)+' km · '+clock(r.sekunden)+' · '+(r.indoor?'Indoor':'Outdoor');
+      if(!localHold[i]&&holds[i]?.conflicts){
+        return watchComparison(r,holds[i].conflicts,waiting[i]);
+      }
       if((!m||localHold[i]||holds[i]?.pending||holds[i]?.review)&&waiting[i])return '<p>'+esc(label)+'<br>'+esc(waiting[i])+'</p>';
       if(!m){
-        const source=r.quelle==='healthkit'?'Apple Health':r.quelle==='healthconnect'?'Health Connect':'Tracker';
-        return check('training'+i,source+' · '+label+(otherRecording(r,runs)?' · Nur eine Aufnahme auswählen':''),false);
+        return check('training'+i,label+(otherRecording(r,runs)?' · Nur eine Aufnahme auswählen':''),false);
       }
       const vergleich='Handy-GPS · '+km(m.gps)+' km';
       return '<p>'+esc(label)+'<br>'+esc(vergleich)+(m.gleich?' · bereits gewertet':' · Strecke weicht ab. Bitte mit der Spielleitung klären.')+'</p>';
@@ -205,10 +229,11 @@
     const parallelImport=(row,option)=>{
       if(!Array.isArray(option?.seen))return false;
       const added=new Set(option.seen.filter(id=>!known.has(id)));
-      return added.size>0&&runs.some(x=>x.extern&&added.has(x.quelle+'/'+x.extern)&&(x===row||sameWorkout(row,x)));
+      return added.size>0&&runs.some(x=>x.extern&&added.has(x.quelle+'/'+x.extern)&&(x===row||overlappingWorkout(row,x)));
     };
     const completed=new Set();
-    const popup=sheet('Läufe vergleichen','<p>'+(runs.length?'Ausgewählte Trainings werden zur Vereinsprüfung übertragen.':'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
+    const selectable=runs.some((_,i)=>!matches[i]&&!waiting[i]);
+    const popup=sheet('Läufe vergleichen','<p>'+(runs.length?(selectable?'Wähle je Lauf eine Aufnahme zur Vereinsprüfung.':'Keine weiteren Läufe zum Importieren.'):'Für deinen Teilnahmezeitraum wurden noch keine Lauftrainings gefunden. Prüfe die Trainingsfreigabe. '+uhrQuellen())+'</p>'+entries+
       check('automatisch','Neue Lauftrainings auf diesem Gerät beim nächsten Online-Aufruf automatisch übernehmen',enabled),async selected=>{
       // Freigabe entziehen bleibt auch während eines laufenden Abgleichs möglich.
       if(!runs.some((_,i)=>selected['training'+i]))return apply(selected);
@@ -224,7 +249,7 @@
     async function apply(selected){
       if(!current()||popup&&!popup.open)throw new Error('Bitte öffne den Uhrenimport erneut.');
       const chosen=runs.filter((r,i)=>!matches[i]&&!waiting[i]&&selected['training'+i]&&
-        ![...completed].some(done=>done===r||sameWorkout(r,done)));
+        ![...completed].some(done=>done===r||overlappingWorkout(r,done)));
       if(chosen.some(r=>otherRecording(r,chosen)))throw new Error('Zwei Aufnahmen desselben Laufs. Wähle nur eine aus.');
       const latest=await queuedRuns();
       if(!current())throw new Error('Bitte öffne den Uhrenimport erneut.');
@@ -260,11 +285,11 @@
           if(popup&&!popup.open)return;
           if(!current())throw new Error('Teilnahme geändert. Öffne den Uhrenimport erneut.');
           runs.forEach((other,i)=>{
-            if(other!==r&&!sameWorkout(r,other))return;
+            if(other!==r&&!overlappingWorkout(r,other))return;
             const input=popup?.querySelector('[name="training'+i+'"]');
             if(!input)return;
             input.checked=false;input.disabled=true;
-            input.closest('label')?.append(other===r?' · Übernommen':' · Gleicher Lauf');
+            input.closest('label')?.append(other===r?' · Übernommen':sameWorkout(r,other)?' · Gleicher Lauf':' · Zeitüberschneidung');
           });
         }
       }catch(error){

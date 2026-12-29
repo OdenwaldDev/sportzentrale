@@ -669,6 +669,7 @@
   function show(i){
    if(i<0||i>6||!nav.isConnected||!active())return;
    samples.hidden=i!==6;
+   if(i!==6)weekError.hidden=true;
    if(direct&&sheet.contains(direct)){direct.hidden=i!==6;if(i!==6)direct.open=false}
    const changed=index!==i;if(changed)revision++;index=i;
    if(changed&&sheet.open)getSamples();
@@ -750,6 +751,9 @@
   const content=sheet.firstElementChild,days=content.children[1],trends=content.lastElementChild;
   const {samples,getSamples,stopSamples}=healthSamples(()=>sheet.open&&index===6);
   days.after(samples);
+  const weekError=document.createElement('div');
+  weekError.setAttribute('role','status');weekError.hidden=true;
+  weekError.className='hz-week-error';samples.before(weekError);
   const dock=document.createElement('span');
   dock.hidden=true;
   const loadWeek=document.createElement('section'),diary=journalButton();
@@ -1002,7 +1006,13 @@
    refreshing=true;
    const skipped=Symbol(),unavailable=Symbol(),updates=[];
    const deadline=new Promise((_,reject)=>{
-    timeout=setTimeout(()=>{expired=true;reject(Error('timeout'))},25000);
+    timeout=setTimeout(()=>{
+     if(valid()){
+      weekError.textContent='Wochenwerte nicht aktualisiert. Der letzte Stand bleibt sichtbar.';
+      weekError.hidden=false;
+     }
+     expired=true;reject(Error('timeout'));
+    },25000);
    });
    try{
     // Nur stille Lesevorgänge parallelisieren. Jeder Rückgabewert wird
@@ -1029,7 +1039,7 @@
     }
     phaseDay=null;focus.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
     show(6);
-    refreshed(updates,content);
+    weekError.hidden=true;refreshed(updates,content);
     if(ringFocus)rings.querySelector('[data-measure="'+ringFocus+'"]')?.focus({preventScroll:true});
     sheet.scrollTop=scroll;
    }catch(error){

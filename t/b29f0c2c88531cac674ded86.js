@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.920',v:'0.99.920',datum:'2026-12-29',titel:'Run Club und Health',kurz:'Uhr und Handy vergleichen',punkte:[{t:'Bei überlappenden Läufen siehst du Quelle, Zeit und Wertung im Vergleich. In Health erkennst du, wenn die Wochenwerte nach einer Zeitüberschreitung noch vom letzten Abruf stammen.'}]},
   {id:'0.99.919',v:'0.99.919',datum:'2026-12-29',titel:'Training und Mörlini',kurz:'Direkt neu laden',punkte:[{t:'Wenn die Verbindung abbricht, kannst du dein Album und den Übungsverlauf direkt neu laden. Beim Übungswechsel bleiben die Werte der ausgewählten Übung im Blick.'}]},
   {id:'0.99.918',v:'0.99.918',datum:'2026-12-28',titel:'Dein Schreibtisch',kurz:'Mörlini, Packs und Laufuhr',punkte:[{t:'Tippe auf die Uhr für deine Laufwerte. Deine Packs und spielbaren Karten liegen neben dem Album.'},{t:'Der Feed zeigt geteilte Fotos. Deine Prüfungen findest du unter Meine.'}]},
   {id:'0.99.917',v:'0.99.917',datum:'2026-12-28',titel:'Mörlini im Profil',kurz:'Deine Bomber-Sammlung',punkte:[{t:'Öffne dein Album im Spielerprofil. Auch deine regulären Bomber-Motive aus gültigen Run-Club-Packs findest du dort.'}]},
