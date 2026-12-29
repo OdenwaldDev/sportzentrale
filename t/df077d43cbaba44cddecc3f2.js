@@ -849,7 +849,7 @@
     focus.querySelector('.hz-sleep-chart,.hz-phase-missing')?.remove();
     const phases=phaseDay===null?null:picked.phasesFor?.(phaseDay);
     if(phases)choices.after(hzSleepChart(phases));
-    else if(phaseDay!==null&&series[phaseDay]>0)choices.after(hzPhaseMissing());
+    else if(phaseDay!==null&&series[phaseDay]>0)choices.after(hzPhaseMissing(series[phaseDay]));
    }
    const color={sleep:'#a4baff',rest:'#a1edb4',energy:'#54caff'}[key];
    focus.style.setProperty('--tone',color);

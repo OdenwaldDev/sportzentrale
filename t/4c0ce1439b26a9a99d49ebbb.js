@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.924',v:'0.99.924',datum:'2026-12-29',titel:'Health',kurz:'Deine Schlafdauer auf einen Blick',punkte:[{t:'Auch ohne verlässliche Schlafphasen siehst du die gemessene Dauer der ausgewählten Nacht.'}]},
   {id:'0.99.923',v:'0.99.923',datum:'2026-12-29',titel:'696 Run Club',kurz:'Wer ist gerade unterwegs?',punkte:[{t:'Wer seinen Lauf teilt, erscheint mit Kurzname in der Live-Leiste. Bei Verbindungsproblemen verschwinden veraltete Angaben.'}]},
   {id:'0.99.922',v:'0.99.922',datum:'2026-12-29',titel:'696 Pump Club',kurz:'Deine letzten acht Trainingstage',punkte:[{t:'Wähle im Verlauf eine Übung. Die Kurve zeigt dein höchstes Gewicht pro Tag oder die Wiederholungen bei Übungen ohne Gewicht.'}]},
   {id:'0.99.921',v:'0.99.921',datum:'2026-12-29',titel:'Vereinsfinanzen',kurz:'Zahlungen vor dem Speichern prüfen',punkte:[{t:'Der Zahlungsplan zeigt Termine und Gesamtbetrag. Bleibt die Bestätigung aus, kannst du zuerst den aktuellen Stand neu laden.'}]},

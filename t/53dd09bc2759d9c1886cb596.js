@@ -42,7 +42,7 @@
   dismiss.onclick=()=>{if(local){panel.remove();local.close();return}if(group.backFromAnalysis?.())return;dial.click();dial.focus({preventScroll:true})};
   panel.append(source,title);
   if(details?.phases)panel.append(hzSleepChart(details.phases));
-  else if(details?.sleepMeasured)panel.append(hzPhaseMissing());
+  else if(details?.sleepMeasured)panel.append(hzPhaseMissing(details.sleepHours));
   const context=details?.context?.();
   if(context)panel.append(context);
   const history=details?.history;
@@ -70,7 +70,7 @@
       if(phases){
        const chart=hzSleepChart(phases);
        if(day===history.at(-1))title.after(chart);else detail.after(chart);
-      }else if(day.value>0)detail.after(hzPhaseMissing());
+      }else if(day.value>0)detail.after(hzPhaseMissing(day.value));
      }
     };
     choose.append(bar,dayLabel);column.append(choose);graph.append(column);

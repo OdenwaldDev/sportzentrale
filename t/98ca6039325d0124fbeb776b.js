@@ -10,7 +10,7 @@
       }
       const tags=Array.from({length:i+1},(_,j)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+j-i,12).toLocaleDateString('sv-SE'));
       return ringContext(key,values,tags);
-     },sleepMeasured:key==='sleep'&&ok&&n>0,phases:key==='sleep'&&ok&&!mixed?hzSleepPhases(stages,date,n):null});
+     },sleepHours:key==='sleep'&&ok?n:null,sleepMeasured:key==='sleep'&&ok&&n>0,phases:key==='sleep'&&ok&&!mixed?hzSleepPhases(stages,date,n):null});
    };
    const measured=days.slice(0,i+1).filter(Number.isFinite);
    const count=measured.length,peak=Math.max(0,...measured);
@@ -830,10 +830,16 @@ function hzNightControl(track,merged,first,last,time,duration){
 
 }
 
-function hzPhaseMissing(){
- const hint=document.createElement('small');
+function hzPhaseMissing(hours){
+ const hint=document.createElement('section'),label=document.createElement('span'),total=document.createElement('strong');
  hint.className='hz-phase-missing';
- hint.textContent='Schlafdauer erfasst · Keine verlässlichen Phasendaten';
+ label.textContent='Schlafdauer';
+ const minutes=Math.round(hours*60);
+ total.textContent=Number.isFinite(hours)&&hours>0&&hours<=25?
+  (minutes<1?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h'+(minutes%60?' '+minutes%60+' min':'')):'Erfasst';
+ const note=document.createElement('span');
+ note.textContent='Keine verlässlichen Phasendaten';
+ hint.append(label,total,note);
  return hint;
 }
 function hzSleepChart({merged,totals,wakes,sleep,reported}){
