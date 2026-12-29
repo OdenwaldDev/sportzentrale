@@ -563,6 +563,7 @@ const P696 = (() => {
   function render(){
     if(!dlg?.open||!d||dlg.querySelector('.p696-sheet[open]'))return;
     stopLesefeed();
+    const previousDeck=tab==='locker'?dlg.querySelector('.rc-deck')?.selectedPack?.():null;
     const previousRun=dlg.querySelector('[data-run-presence]'),oldPulse=dlg.querySelector('.p696-herz');
     if(d.jugendschutz){
       oldPulse?.stop?.();
@@ -612,6 +613,7 @@ const P696 = (() => {
       }
     }
 
+    if(tab==='locker')bindPackDeck(previousDeck);
     clearTimeout(setupTimer);stopGpsWatch?.();stopGpsWatch=null;
     if(dlg.querySelector('.p696-setup')){
       const hint=dlg.querySelector('[data-gps-access]');
@@ -1874,6 +1876,46 @@ const P696 = (() => {
       <progress aria-label="Fortschritt zur Kilometerbox" aria-valuetext="Noch ${dist} von 9,6 km" max="9600" value="${9600-rest}"></progress>
     </article>`;
   }
+  function bindPackDeck(previous){
+    const deck=dlg.querySelector('#p696boxes .rc-deck');
+    if(!deck)return;
+    const cards=[...deck.children],owner=me(),round=d.id;
+    deck.selectedPack=()=>({owner,round,id:cards[current()]?.dataset.packId});
+    if(previous?.id&&previous.owner===owner&&owner===viewOwner&&previous.round===round){
+      const selected=cards.find(card=>card.dataset.packId===previous.id);
+      if(selected)deck.scrollLeft=selected.offsetLeft-cards[0].offsetLeft;
+    }
+    if(cards.length<2){deck.removeAttribute('tabindex');return;}
+    deck.setAttribute('role','group');
+    deck.setAttribute('aria-label','Meine Packs');
+    const position=document.createElement('span');
+    position.className='rc-pack-position';
+    position.setAttribute('aria-live','polite');
+    deck.previousElementSibling.append(position);
+    let shown=-1;
+    function current(){
+      if(cards.length<2)return 0;
+      const step=cards[1].offsetLeft-cards[0].offsetLeft;
+      if(deck.scrollLeft>0&&deck.scrollLeft>=deck.scrollWidth-deck.clientWidth-1)return cards.length-1;
+      return Math.max(0,Math.min(cards.length-1,Math.round(deck.scrollLeft/(step||1))));
+    }
+    function sync(){
+      const index=current();
+      if(index===shown)return;
+      shown=index;
+      position.textContent=(index+1)+' / '+cards.length;
+    }
+    deck.addEventListener('scroll',sync,{passive:true});
+    deck.addEventListener('keydown',event=>{
+      if(event.target!==deck||event.altKey||event.ctrlKey||event.metaKey)return;
+      const next={ArrowLeft:current()-1,ArrowRight:current()+1,Home:0,End:cards.length-1}[event.key];
+      if(!Number.isInteger(next))return;
+      event.preventDefault();
+      const card=cards[Math.max(0,Math.min(cards.length-1,next))];
+      deck.scrollTo({left:card.offsetLeft-cards[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
+    sync();
+  }
   function inventory(){
     if(!locker)return '<p>Das Inventar ist mit Verbindung zum Vereinsserver verfügbar.</p>';
     const boxes=locker.boxen||[], trophies=locker.trophaeen||[], picks=locker.option?.liebling||[];
@@ -1881,7 +1923,7 @@ const P696 = (() => {
     const boxCard=b=>{
       const reason=b.herkunft||({distanz:'Kilometerbox',woche:'Trainingsserie',wichteln:'Geschenk',key:'Golden Key'})[String(b.grund).split('/')[0]]||'Vereinschallenge';
       const moves=!b.gueltig?'Nach einer Laufkorrektur zurückgenommen':!b.offen?action('oeffnen/'+b.id,'Pack öffnen',true):b.aktiv?'Ausgerüstet':b.aktiviert?'Eingesetzt am '+date(b.aktiviert):Date.now()>Date.parse(d.ende)?'Challenge beendet':action('item/'+b.id,'Item einsetzen')+(!d.jugendschutz?action('geben/'+b.id,'Verschenken'):'');
-      return '<article class="p696-item">'+(b.gueltig&&!b.offen?'<span class="p696sp-foil '+boxTier(b)+'" aria-hidden="true"></span>':emblem(b.item?.code||'box',b.stufe))+'<small>'+esc(b.stufe)+' · '+esc(reason)+'</small><h3>'+esc(b.item?.titel||'Überraschungspack')+'</h3>'+(b.item?'<p>'+esc(b.item.zweck)+'</p>':'')+'<div class="p696-item-actions">'+moves+'</div></article>';
+      return '<article class="p696-item" data-pack-id="'+esc(b.id)+'">'+(b.gueltig&&!b.offen?'<span class="p696sp-foil '+boxTier(b)+'" aria-hidden="true"></span>':emblem(b.item?.code||'box',b.stufe))+'<small>'+esc(b.stufe)+' · '+esc(reason)+'</small><h3>'+esc(b.item?.titel||'Überraschungspack')+'</h3>'+(b.item?'<p>'+esc(b.item.zweck)+'</p>':'')+'<div class="p696-item-actions">'+moves+'</div></article>';
     };
     const active=boxes.filter(b=>b.gueltig&&b.aktiv);
     const equipped=active.length?section('Ausgerüstete Booster','<div class="p696-equipped">'+active.map(b=>'<article>'+emblem(b.item?.code||'bolt',b.stufe)+'<div><b>'+esc(b.item?.titel)+'</b><p>'+esc(b.item?.zweck)+'</p></div></article>').join('')+'</div>'):'';
