@@ -207,7 +207,7 @@ const P696Spiel = (() => {
   const states=new WeakMap(),wahl=Object.create(null);  // wahl: Filter und offene Reiter je Runde, überlebt neue d-Objekte
   const esc=v=>String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
   const api=(d,aktion,p={})=>P696Tracker.rpc('p696_einheit',{c:d.id,aktion,p});
-  const api2=(d,aktion,p={})=>P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p:aktion==='verlauf'&&p?.filter==='team'?{...p,filter:'alle'}:p});
+  const api2=(d,aktion,p={})=>P696Tracker.rpc('p696_spiel',{c:d.id,aktion,p:aktion==='verlauf'&&['team','fotos'].includes(p?.filter)?{...p,filter:'alle'}:p});
   const api3=(d,aktion,p={})=>P696Tracker.rpc('p696_spielerfotos',{c:d.id,aktion,p});
   const STUFE={bronze:'Bronze',silber:'Silber',gold:'Gold',legende:'Legende'};
   const RANG={bronze:1,silber:2,gold:3,legende:4};

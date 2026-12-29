@@ -576,7 +576,7 @@
     const ort=document.createElement('div');ort.innerHTML=seite(tab,d,extraJetzt);const neu=ort.firstElementChild;if(!neu)return;
     const auf=neu.querySelectorAll('details');alt.querySelectorAll('details').forEach((x,i)=>{if(auf[i])auf[i].open=x.open;});
     // Verglichen wird ohne die Bilder (fotosHolen trägt sie selbst nach) und ohne „Gerade unterwegs“ (hält sich selbst aktuell)
-    const kern=el=>{const c=el.cloneNode(true);c.querySelector('[data-feedposts]')?.replaceChildren();c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-jahr]').forEach(x=>x.replaceWith(x.dataset.jahrtag));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
+    const kern=el=>{const c=el.cloneNode(true);c.querySelector('[data-feedposts]')?.replaceChildren();c.querySelectorAll('[data-post]').forEach(x=>x.remove());c.querySelectorAll('.p696sp-sf').forEach(x=>x.replaceWith((x.dataset.sf||'')+(x.classList.contains('da')?'#bild':'')));c.querySelectorAll('[data-jahr]').forEach(x=>x.replaceWith(x.dataset.jahrtag));c.querySelectorAll('[data-unterwegs],.p696sp-ich img,[data-vormelden]').forEach(x=>x.remove());
       c.querySelectorAll('.p696sp-ich').forEach(x=>x.replaceChildren());
       c.querySelectorAll('.bonus [data-spiel="foto"]').forEach(x=>{
         x.closest('li').append(x);x.classList.remove('p696sp-vorfoto');x.removeAttribute('aria-label');x.textContent='Foto';

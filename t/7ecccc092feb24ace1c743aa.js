@@ -608,10 +608,11 @@
       (s.teilnahme?'<div class="p696sp-kommentarzeile"><input name="fk'+esc(x.id)+'" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Kommentar zum Foto von '+esc(x.name)+'" placeholder="Kommentar"><button type="button" class="p696sp-knopf" data-spiel="fotokommentar" data-ref="'+esc(x.foto)+'" aria-label="Senden"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>':'')+'</div>';
   }
   // 04 Verlauf mit Daumen. Jedes Ereignis genau einmal. Nie eine Route, nie wer gemeldet hat.
+  // „Alle“ ist der Standard und zeigt alles zusammen, neueste zuerst, geteilte Beiträge mitten in der Liste. „Fotos“ zeigt nur Bilder und Beiträge (Lukas, 29.12.2026).
   function spielVerlaufHtml(d,s){
     const vor=!!s.spiel?.vor_start,f=vor?'alle':s.filter||'alle',liste=s.spielverlauf?.eintraege||[];
-    const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='alle'?liste.filter(x=>rundenFoto(x)||spielerBlick(d,s)&&x.typ==='einheit'&&x.status!=='gestrichen'&&!x.gestrichen):
-      liste.filter(x=>['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ));
+    const alle=vor?liste.filter(x=>rundenFoto(x)&&x.quelle==='aufgabe'):f==='fotos'?liste.filter(rundenFoto):
+      liste.filter(x=>['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)&&!(f==='alle'&&spielerBlick(d,s)&&(x.gestrichen||x.status==='gestrichen')));  // Vorschau der Spielleitung ohne Gestrichenes (0.99.971)
     // „Meine“ filtert auf dem Gerät. Eigene Einträge in Prüfung sind immer dabei, auch wenn der Verlauf so weit nicht zurückreicht.
     const v=f!=='meine'?alle:[...alle.filter(x=>x.meins),...meineOffenen(s).filter(e=>!alle.some(x=>x.einheit===e.id)).map(e=>({...e,typ:'einheit',einheit:e.id,id:'e:'+e.id}))].sort((a,b)=>new Date(b.am)-new Date(a.am));
     const daumen=x=>evDaumen(s,x);
@@ -650,10 +651,11 @@
     // Vor dem Start nur aktuelle Aufgabenfotos, keine internen Eingriffe. Filter und Beiträge kommen mit den ersten Läufen.
     if(s.spiel?.vor_start)return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+fotoAufgabeVor(s)+
       (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':'<div class="p696sp-k"><p>'+(fotoVor(s)?.au.aufgabe?'Noch ist kein Foto da. Mach den Anfang.':'Hier steht noch nichts. Mit dem Start der Runde geht es los.')+'</p></div>')+'</div>';
+    const teilen=['alle','fotos'].includes(f)&&s.teilnahme&&!spielerBlick(d,s);
     return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+
-      '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle',spielerBlick(d,s)?'Aktuell':'Fotos'],['team','Team'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
-      (f==='alle'&&s.teilnahme&&!spielerBlick(d,s)?zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde')+'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
-      (v.length?'<ul class="p696sp-evliste">'+v.map(karte).join('')+'</ul>':f==='alle'&&s.teilnahme&&!spielerBlick(d,s)?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
+      '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle','Alle'],['fotos','Fotos'],['team','Team'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
+      (teilen?zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde')+'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
+      (v.length||teilen&&f==='alle'?'<ul class="p696sp-evliste">'+v.map(x=>karte(x).replace('<li ','<li data-am="'+esc(x.am||'')+'" ')).join('')+'</ul>':teilen?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
   }
 
   // Teamfeed als Blatt der Spielschicht (Lukas, 23.12.2026): Foto, Text, Posten. Darunter, was die anderen geteilt haben, eigenes lässt sich löschen.
@@ -674,23 +676,41 @@
       throw new Error('Bitte ein kleineres Foto wählen.');
     }finally{URL.revokeObjectURL(src);}
   }
+  // Beiträge nach Uhrzeit in die Liste stellen. Einträge und unveränderte Beiträge bleiben stehen, damit beim Aktualisieren jede Minute nichts springt.
+  function mischen(liste,teile){
+    const alt=new Map([...liste.querySelectorAll(':scope>[data-post]')].map(x=>[x.dataset.post,x])),zeit=x=>Date.parse(x.dataset.am)||0;
+    const posts=teile.map(html=>{
+      const ort=document.createElement('ul');ort.innerHTML=html;const neu=ort.firstElementChild,da=alt.get(neu.dataset.post);
+      if(da?.__html===html){alt.delete(da.dataset.post);return da;}
+      neu.__html=html;return neu;
+    }).sort((a,b)=>zeit(b)-zeit(a));
+    alt.forEach(x=>x.remove());
+    const folge=[];
+    for(const x of liste.querySelectorAll(':scope>li:not([data-post])')){while(posts.length&&zeit(posts[0])>zeit(x))folge.push(posts.shift());folge.push(x);}
+    let ort=liste.firstElementChild;
+    for(const x of folge.concat(posts)){if(x===ort)ort=ort.nextElementSibling;else liste.insertBefore(x,ort);}
+  }
   async function feedPosts(dlg,d,s){
     const box=dlg.querySelector('[data-feedposts]'),uid=P696Tracker.owner();
     if(!box||!uid||!s?.teilnahme||spielerBlick(d,s))return;
+    // Unter „Alle“ stehen die Beiträge nach Uhrzeit zwischen den Einträgen, unter „Fotos“ gesammelt darüber
+    const feed=box.closest('[data-spiel-verlauf]'),misch=(s.filter||'alle')==='alle'?feed?.querySelector('.p696sp-evliste'):null;
     const token=box.__lesen={},aktuell=()=>dlg.open&&dlg.contains(box)&&box.__lesen===token&&uid===P696Tracker.owner()&&states.get(d)===s;
     const rpc=(aktion,daten={})=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid);
     function zeigen(r){
       if(!aktuell())return;
       if(!Array.isArray(r?.posts))throw Error();
-      const html=r.posts.map((x,i)=>{
+      const tag=misch?'li':'article';
+      const teile=r.posts.map((x,i)=>{
         const bild=typeof x.bild==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(x.bild);
         const name=x.meins?'Du':esc(x.name);
-        return '<article class="p696sp-k" data-post="'+esc(x.id)+'">'+kopfz(name,x)+
-          (bild?'<img '+(i?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
+        return '<'+tag+' class="p696sp-k'+(misch?' p696sp-ev':'')+'" data-post="'+esc(x.id)+'" data-am="'+esc(x.am||'')+'">'+kopfz(name,x)+
+          (bild?'<img '+(i||misch?'loading="lazy"':'fetchpriority="high"')+' alt="Foto von '+(x.meins?'dir':name)+'" src="'+x.bild+'">':'')+
           (x.inhalt?'<p>'+esc(x.inhalt)+'</p>':'')+
-          (x.meins?'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(x.jubel||0)+'</span></button>')+'</article>';
-      }).join('');
-      box.innerHTML=html||(!box.parentElement.querySelector('.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
+          (x.meins?'<small>'+esc(x.jubel||0)+' Likes</small>':'<button type="button" class="p696sp-daumen" data-jubel="'+esc(x.id)+'" aria-label="Gefällt mir, '+esc(x.jubel||0)+'" aria-pressed="'+!!x.applaudiert+'"'+(x.applaudiert?' disabled':'')+'>'+daumenSvg+'<span>'+esc(x.jubel||0)+'</span></button>')+'</'+tag+'>';
+      });
+      if(misch)mischen(misch,teile);
+      box.innerHTML=(misch?'':teile.join(''))||(!teile.length&&!feed?.querySelector(misch?'.p696sp-ev':'.bonus')?'<p>Noch keine Beiträge. Teile das erste Foto mit deiner Runde.</p>':'');
     }
     box.onclick=async e=>{
       const b=e.target.closest('[data-jubel]');
@@ -699,6 +719,7 @@
       try{zeigen(await rpc('jubel',{id:b.dataset.jubel}));}
       catch{if(aktuell()){b.disabled=false;b.textContent='Erneut versuchen';}}
     };
+    if(misch)misch.onclick=box.onclick;
     try{zeigen(await rpc('lesen'));}
     catch{if(aktuell()){
       box.innerHTML='<button type="button" class="p696sp-knopf">Beiträge erneut laden</button>';
@@ -1455,6 +1476,9 @@
         if(!['eintragen','oeffnen','tabtab','filter','daumen','fotoansehen','regeln','woche','gesamt'].includes(b.dataset.spiel)&&!b.closest('[data-spiel-leitung]')&&dlg.querySelector('[data-spiel-start],[data-spiel-verlauf],[data-spiel-squad]'))b.disabled=true;
       }
     }
+    // Sieben Filter passen bei 320 Pixeln nicht nebeneinander: der gewählte rückt nach dem Neuzeichnen ins Bild
+    const gewaehlt=dlg.querySelector('[data-spiel-verlauf] [data-filter][aria-pressed=true]');
+    if(gewaehlt){const l=gewaehlt.parentElement;l.scrollLeft=gewaehlt.offsetLeft-l.offsetLeft-(l.clientWidth-gewaehlt.offsetWidth)/2;}
     vorFotos(dlg,d,s,msg);feedPosts(dlg,d,s);
     probeBinden(dlg,d,s);
     const panel=dlg.querySelector('.p696sp-laufpanel:not(.ziel)');
