@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.955', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.956', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20599,6 +20599,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.956',v:'0.99.956',datum:'2026-12-29',titel:'Health',kurz:'Schrittübersicht beim Kontowechsel',punkte:[{t:'Bei einem Kontowechsel in einem anderen Tab verschwindet auch die Schrittübersicht. Verspätete Messwerte bleiben ausgeblendet.'}]},
   {id:'0.99.955',v:'0.99.955',datum:'2026-12-29',titel:'Verwaltung',kurz:'Partner und Hinweise',punkte:[{t:'Die Partnerverwaltung zeigt nur verfügbare Aufgaben und relevante Filter. Die Leitung sieht beim Nachladen die aktuelle Anzahl der Hinweise.'}]},
   {id:'0.99.954',v:'0.99.954',datum:'2026-12-29',titel:'Spielerfreigaben',kurz:'Anfragen',punkte:[{t:'Bei Jugendanfragen bleibt deine Auswahl bis zur Entscheidung erhalten. Nach einem Kontowechsel verwirft die Kaderverwaltung verspätete Namensantworten.'}]},
   {id:'0.99.953',v:'0.99.953',datum:'2026-12-29',titel:'Run Club',kurz:'Uhrenimport',punkte:[{t:'Beim Uhrenimport siehst du vorab, welche Aufnahmen sich überschneiden. Direkt aufeinanderfolgende Läufe kannst du gemeinsam auswählen.'}]},
@@ -45804,6 +45805,13 @@ window.addEventListener('storage',e=>{
   let next;
   try{next=JSON.parse(e.newValue)?.user?.id}catch{}
   if(!next||next!==HZ.bereichUid||next!==SVU?.id){
+   // Die Schrittwoche liegt neben der Tagesansicht und hat eigene laufende Abrufe.
+   for(const drawer of document.querySelectorAll('.hz-bereiche .hz-sync')){
+    drawer.querySelector('.hz-week')?.clearWeek?.();
+    const row=drawer.parentElement;
+    if(row?.hzSync===drawer)delete row.hzSync;
+    drawer.remove();
+   }
    for(const form of document.querySelectorAll('.hz-form')){
     form.clearDay?.();
     form.remove();

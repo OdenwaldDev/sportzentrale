@@ -666,6 +666,13 @@ window.addEventListener('storage',e=>{
   let next;
   try{next=JSON.parse(e.newValue)?.user?.id}catch{}
   if(!next||next!==HZ.bereichUid||next!==SVU?.id){
+   // Die Schrittwoche liegt neben der Tagesansicht und hat eigene laufende Abrufe.
+   for(const drawer of document.querySelectorAll('.hz-bereiche .hz-sync')){
+    drawer.querySelector('.hz-week')?.clearWeek?.();
+    const row=drawer.parentElement;
+    if(row?.hzSync===drawer)delete row.hzSync;
+    drawer.remove();
+   }
    for(const form of document.querySelectorAll('.hz-form')){
     form.clearDay?.();
     form.remove();
