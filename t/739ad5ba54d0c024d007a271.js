@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.978',v:'0.99.978',datum:'2026-12-29',titel:'Helfersuche',kurz:'Lädt schneller',punkte:[{t:'Die Helfersuche öffnet jetzt auch für Trainer und Planer sofort.'}]},
   {id:'0.99.977',v:'0.99.977',datum:'2026-12-29',titel:'Kalender',kurz:'Lädt schneller',punkte:[{t:'Kalender, Helfersuche und Mannschaftsseite öffnen deutlich schneller.'},{t:'Hast du für deine Tagesübersicht eine eigene Uhrzeit gewählt, gilt sie jetzt wieder.'}]},
   {id:'0.99.975',v:'0.99.975',datum:'2026-12-29',titel:'Mörlini',kurz:'Dein Unikat',punkte:[{t:'Ziehst du in der Jugendrunde ein Unikat, siehst du es direkt beim Öffnen des Tagespacks. Im Mörlini kannst du es jederzeit wieder ansehen.'}]},
   {id:'0.99.974',v:'0.99.974',datum:'2026-12-29',titel:'696 Run Club',kurz:'Woche, Duelle & Mörlini',punkte:[{t:'Tippe auf eine Disziplin für die Rangliste. Grün zeigt einen sichtbaren Lauf. Mit ≈ markierte Kilometer sind vorläufig. Deine Sichtbarkeit gilt auf allen Geräten.'}]},
