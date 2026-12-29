@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.941',v:'0.99.941',datum:'2026-12-29',titel:'Vereins-App',kurz:'Installation',punkte:[{t:'Der Vereinslink führt zur App für iPhone oder Android. Die Anmeldung findet in der App statt.'}]},
   {id:'0.99.940',v:'0.99.940',datum:'2026-12-29',titel:'Kabine',kurz:'Mannschaftskasse',punkte:[{t:'Mörlini bleibt auch ohne Karten auf dem Tisch. Run und Pump Club markieren freie Kartenplätze. Die Kabine prüft Kassenrechte beim Laden und Exportieren.'}]},
   {id:'0.99.939',v:'0.99.939',datum:'2026-12-29',titel:'Orga',kurz:'Termine und Geburtstage',punkte:[{t:'Die Geburtstagsvorschau zählt nur Personen mit Geburtstag am selben Tag. Die Leitung sieht heutige Geburtstage auch neben dem nächsten Termin.'}]},
   {id:'0.99.938',v:'0.99.938',datum:'2026-12-29',titel:'Mitteilungen',kurz:'Spielerfreigaben',punkte:[{t:'Wenn du mehrere Anfragen in einer Mitteilung hast, öffnet sich die ausgewählte Anfrage. Schließt du die Übersicht beim Laden, bleibt sie geschlossen.'}]},

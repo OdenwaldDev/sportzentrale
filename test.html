@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vereinszugang · SV/BSC Mörlenbach</title>
-<meta name="description" content="Beantrage deinen Zugang zur Vereins-App des SV/BSC Mörlenbach. Die Abteilungsleitung prüft deine Anfrage.">
+<meta name="description" content="Installiere die Vereins-App des SV/BSC Mörlenbach und melde dich an.">
 <meta property="og:title" content="Dein Zugang zur Vereins-App · SV/BSC Mörlenbach">
-<meta property="og:description" content="Hier beantragst du deinen Vereinszugang. Die Abteilungsleitung prüft deine Anfrage.">
+<meta property="og:description" content="Die Vereins-App für iPhone und Android. Installieren und anmelden.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://svbsc.kaderwerk.pro/icon-512.png">
 <meta name="theme-color" content="#101a32">
@@ -243,6 +243,39 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 .sammellink #t-anm{margin-top:-55px;color:white;font-size:clamp(34px,7vw,50px)}
 .sammellink #s-anmelden{padding:0;display:inline-flex;align-items:center;width:fit-content}
 .sammellink #formular{border-top:1px solid var(--line);padding-top:16px}
+
+
+body.appweg{background:#121616;color:#f8faf8;--line:#ffffff24;--muted:#bbc5c1}
+.appweg .shell{max-width:530px;padding:0 0 max(12px,env(safe-area-inset-bottom));gap:12px}
+.appweg header,.appweg main>:not(#vereinweg),.appweg footer a[href="./"],.appweg footer span{display:none}
+.appweg main{display:block}
+#vereinweg{display:flex;flex-direction:column;min-height:min(90svh,840px)}
+#vfoto{background:linear-gradient(0deg,#121616 0%,#121616cc 11%,transparent 66%),linear-gradient(150deg,#101513a6,transparent 58%),var(--foto,url('partner/vereinsfoto-teamkreis.webp')) center 43%/cover;position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 22px 0;height:clamp(170px,42svh,385px)}
+#vfoto[data-bild="lauf"]{--foto:url('project696/media/free-run.webp')}
+#vfoto[data-bild="kraft"]{--foto:url('partner/fitinn-kraft-hd.webp')}
+#vfoto[data-bild="album"],#vfoto[data-bild="pump"]{--foto:url('project696/media/696-desk.webp')}
+#vfoto[data-bild="album"]:before,#vfoto[data-bild="pump"]:before{content:'';position:absolute;inset:15% 0 auto;height:65%;width:auto;max-width:55%;z-index:-1;background:url('project696/media/696-moerlini.webp') center top/100% 115% no-repeat;aspect-ratio:420/510;margin:auto;rotate:-9deg;box-shadow:2px 3px #ccc1a7,5px 12px 18px #000b}
+#vfoto[data-bild="album"] img,#vfoto[data-bild="pump"] img{visibility:hidden}
+#vfoto[data-bild="pump"]:before{background:url('project696/media/696-pump-journal.webp') center/contain no-repeat;aspect-ratio:465/690;box-shadow:none;filter:drop-shadow(3px 8px 8px #000a);rotate:9deg}
+#vfoto[data-bild="pump"]:after{content:'';position:absolute;inset:33% 10% auto auto;height:47%;aspect-ratio:444/728;background:url('project696/media/696-pump-foil.webp') center/contain no-repeat;rotate:-7deg;filter:drop-shadow(2px 6px 6px #000a);z-index:-1}
+#vbody{position:relative}
+#vfoto img{width:72px;height:60px;object-fit:contain;filter:drop-shadow(0 2px 6px #0008)}
+#vback{border:none;background:#121616cc;border-radius:50%;width:46px;height:46px;color:white;font:500 27px/1 InterV}
+#vbody{padding:0 clamp(20px,5vw,32px);margin-top:-32px}
+#vstage{display:flex;align-items:center;gap:12px;font:800 12px/1.3 InterV,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#ffb36e}
+#vstage:before{content:'';width:30px;height:13px;transform:skew(-25deg);background:repeating-linear-gradient(90deg,currentColor 0 6px,transparent 6px 10px)}
+#vtitle{margin:12px 0;font:800 clamp(36px,11vw,57px)/.99 BarlowC,sans-serif;letter-spacing:-.02em;text-transform:uppercase;text-wrap:balance;overflow-wrap:normal}
+#vtext{color:#c6cecb;font:500 16px/1.48 InterV,sans-serif;margin:0;text-wrap:pretty}
+#vactions{display:grid;gap:11px;margin:24px 0 12px}
+#vactions>*{display:flex;align-items:center;justify-content:space-between;padding:14px 19px;min-height:57px;background:#232b29;border:1px solid #ffffff14;border-radius:15px;color:white;font:750 17px/1.24 InterV,sans-serif;text-decoration:none;text-align:left;transition:transform .15s}
+#vactions>*:first-child{color:#1a1815;background:#ffb36e}
+#vactions>*:after{content:'→';font:500 24px/1 InterV,sans-serif}
+#vactions>a:after{content:'↗'}
+#vactions>*:active{transform:scale(.98)}
+#vhilfe{display:flex;justify-content:center;align-items:center;min-height:44px;color:#a6afac;text-decoration:none;font:500 12px/1.35 InterV,sans-serif;text-align:center}
+.appweg footer{padding:0 12px;justify-content:center;gap:12px;border:0}.appweg footer a{font:500 12px InterV,sans-serif;color:#a6afac;text-decoration:none;min-height:44px}
+@media(min-width:560px){#vfoto{border-radius:0 0 24px 24px}}
+@media(prefers-reduced-motion:no-preference){#vbody.rein{animation:vereinEin .24s ease-out}@keyframes vereinEin{from{opacity:0;transform:translateY(7px)}}}
 </style>
 </head>
 <body>
@@ -262,6 +295,10 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 <header><img src="kit/wappen.png" alt="" width="44" height="44"><div><b>SVBSC</b><small>SV/BSC Mörlenbach · Fußball</small></div><span class="chip">TESTPHASE</span><button id="tonB" type="button" aria-pressed="false" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w1" d="M16.5 9a4 4 0 0 1 0 6"/><path class="w2" d="M19 6.5a8 8 0 0 1 0 11"/></svg></button></header>
 
 <main id="main">
+<section id="vereinweg" hidden aria-labelledby="vtitle">
+<div id="vfoto"><img src="kit/wappen.png" alt="SV/BSC Mörlenbach"><button id="vback" type="button" aria-label="Zurück" hidden>←</button></div>
+<div id="vbody"><div id="vstage"></div><h1 id="vtitle" tabindex="-1"></h1><p id="vtext"></p><div id="vactions"></div><a id="vhilfe" target="_blank" rel="noopener noreferrer">Probleme? Albert per WhatsApp fragen</a></div>
+</section>
 <section id="start" class="weg rein" aria-labelledby="t-start">
   <div class="hero"><h1 id="t-start" tabindex="-1">Unser Verein.<br><em>Auf deinem Handy.</em></h1>
   <p class="hinweis" id="s-hinweis" hidden></p>
@@ -328,7 +365,7 @@ body.sz .ja input{width:28px;height:28px;accent-color:#e8741f}
 <section class="karte" aria-labelledby="t-fragen">
   <h2 id="t-fragen" style="font-size:26px;margin-bottom:6px">Gut zu wissen</h2>
   <details><summary>Kostet das etwas?</summary><p>Nein. Die App ist kostenlos, ohne Werbung und ohne Käufe.</p></details>
-  <details><summary>Brauche ich einen Zugang vom Verein?</summary><p>Ja, und den bekommst du hier gleich mit: Mit dem Eintragen legen wir deinen Zugang an. Du bestätigst deine E-Mail, legst ein Passwort fest, und die Abteilung gibt dich frei. Die App ist für Mitglieder, Spieler, Trainer, Eltern und Helfer der Fußballabteilung.</p></details>
+  <details><summary>Brauche ich einen Zugang vom Verein?</summary><p>Ja, und den bekommst du hier gleich mit: Wähle in der App „Als Spieler anmelden“. Dein Verein prüft deine Anfrage. Für andere Rollen nutze „Weitere Zugänge“. Die App ist für Mitglieder, Spieler, Trainer, Eltern und Helfer der Fußballabteilung.</p></details>
   <details><summary>Warum eine Testgruppe?</summary><p>Die Android-App ist nur für unsere Testgruppe freigegeben. Tritt ihr mit dem Google-Konto bei, das du im Play Store nutzt. Ein öffentlicher Store-Start ist nicht vorgesehen. Deinen Zugang zur Vereinsapp schaltet weiterhin die Abteilung frei.</p></details>
   <details><summary>Geht es auch ohne Store?</summary><p>Ja. Die App läuft auch im Browser unter <a href="./">svbsc.kaderwerk.pro</a> und lässt sich von dort auf den Startbildschirm legen.</p></details>
   <details><summary>Was passiert mit meinen Daten?</summary><p>Wir speichern, was du hier einträgst: Name, E-Mail, Handynummer, deine Rolle im Verein und ob du Android oder iPhone nutzt. Die Handynummer sieht nur die Abteilungsleitung, für Rückfragen zur Freigabe. Damit legen wir deinen Zugang an und sagen dir Bescheid, wenn es weitergeht. Mehr steht im <a href="datenschutz.html">Datenschutz</a>.</p></details>
@@ -414,7 +451,7 @@ function wege(){
       link:['Im Play Store öffnen',S.play_store],ok:'Ist installiert, weiter',
       hilfe:'Findet der Play Store die App weiter nicht, schließe ihn ganz und öffne ihn neu. In seltenen Fällen dauert es bis zu einer Stunde.'},
      {t:'Anmelden und <em>Mitteilungen erlauben.</em>',x:'Fast fertig.',
-      tun:['Öffne die App und melde dich mit deiner E-Mail-Adresse und deinem Passwort an.','Erlaube die Mitteilungen. Darüber kommen Trainingsabfragen, Spiele und Termine.'],
+      tun:['Neu hier? Wähle in der App „Als Spieler anmelden“. Sonst melde dich mit deiner E-Mail und deinem Passwort an.','Erlaube die Mitteilungen. Darüber kommen Trainingsabfragen, Spiele und Termine.'],
       link:null,ok:'Fertig, ich bin dabei',hilfe:'Anmeldung klappt nicht? Schreib uns an fussball@sv-moerlenbach.de.'}];
   }
   if(androidWeb()){
@@ -598,19 +635,79 @@ if(vor){
   if(!location.search&&!sammelLink&&!gemerkt())bevorzugt.parentNode.after(direkt);
 }
 function sammelAnfrage(){
-  document.body.classList.add('sammellink');
-  F.elements.art.value='';$('#f-team-z').hidden=true;
-  F.querySelector('fieldset').hidden=!!vor;
-  $('#s-anmelden').hidden=false;
-  F.querySelector('label.ja span').firstChild.textContent='Ich möchte einen Vereinszugang beantragen und dazu E-Mails bekommen. ';
-  $('#a-auge').textContent='SPIELER & VEREINSTEAM';
-  $('#t-anm').textContent='Dein Vereinszugang';
-  $('#a-zurueck').hidden=true;$('#a-direkt').hidden=true;
-  $('#f-los').textContent='Zugang anfragen';
-  const fort=$('#weiter'),letzter=gemerkt();
-  if(letzter&&!letzter.p){fort.textContent='Installation fortsetzen';fort.hidden=false;$('#anm').append(fort);}
-  zeigAnm(vor||'');F.hidden=true;$('#anderer-zugang').hidden=false;
-  $('#anderer-zugang').onclick=function(){F.hidden=false;this.hidden=true;F.elements.art.focus();};
+  document.body.classList.add('appweg');
+  $('#vereinweg').hidden=false;
+  const foot=document.querySelector('footer');
+  foot.prepend($('#vhilfe'));$('#vhilfe').textContent='WhatsApp-Hilfe';
+  foot.querySelector('[href="hilfe.html"]').hidden=true;
+  const store='https://apps.apple.com/de/app/id6833882593';
+  const actions=$('#vactions'),back=$('#vback');
+  let device='',trail=[],step='',ready=false;
+  function show(next,push=true){
+    if(push&&step)trail.push(step);
+    step=next;back.hidden=!trail.length;
+    try{history.replaceState({verein:step,device:device,trail:trail.slice()},'','#app-'+step)}catch{}
+    const ios=device==='ios',name=ios?'iPhone':'Android';
+    function screen(tag,title,copy){
+      $('#vstage').textContent=tag;$('#vtitle').textContent=title;$('#vtext').textContent=copy;
+      actions.replaceChildren();
+    }
+    function option(label,to){
+      const link=typeof to==='string'&&to.startsWith('https://'),el=document.createElement(link?'a':'button');
+      el.textContent=label;el.setAttribute('aria-label',label);
+      if(link){el.href=to;el.target='_blank';el.rel='noopener noreferrer'}
+      else{el.type='button';el.onclick=typeof to==='function'?to:()=>show(to)}
+      actions.append(el);
+    }
+    if(next==='device'){
+      screen('SV/BSC Mörlenbach','Dein Verein. Deine App.','Welches Handy nutzt du?');
+      for(const os of vor==='android'?['android','ios']:['ios','android'])option(os==='ios'?'iPhone':'Android',()=>{device=os;show('install')});
+    }else if(next==='install'){
+      screen(name,'App schon da?',ios?'Du findest SVBSC im App Store.':'Für Google Play brauchst du einmalig die Testgruppe des Vereins.');
+      if(ios)option('Im App Store laden',store);else option('App installieren','group');
+      option('Schon installiert','account');
+    }else if(next==='account'){
+      screen(name,'Dein Zugang','Hast du schon ein Konto beim SV/BSC?');
+      option('Neu hier','role');option('Schon registriert','login');
+    }else if(next==='role'){
+      screen('Vereinszugang','Wer bist du?','Wähle deinen Zugang zum Verein.');
+      option('Spieler','player');option('Trainer, Eltern & Helfer','other');
+    }else if(['player','other','login'].includes(next)){
+      screen(name,'SVBSC öffnen',next==='login'?'Melde dich in der App mit deiner E‑Mail und deinem Passwort an.':next==='player'?'Tippe in der App auf „Als Spieler anmelden“. Dein Team prüft deine Anfrage.':'Tippe in der App auf „Anderen Vereinszugang anfragen“ und wähle deine Rolle.');
+      option(ios?'Zum App Store':'Zu Google Play',ios?store:S.play_store);
+      $('#vtext').textContent+=' Im Store auf „Öffnen“ tippen.';
+    }else if(next==='group'&&!ready){
+      screen('Google Play','Einen Moment','Wir laden den Zugang zur Testgruppe.');
+    }else if(next==='group'&&(S.android!=='offen'||!/^https:\/\/groups\.google\.com\//.test(S.gruppe))){
+      screen('Google Play','Link fehlt','Der Zugang zur Testgruppe konnte nicht geladen werden.');
+      option('Erneut versuchen',()=>location.reload());
+    }else if(next==='group'){
+      screen('Android · 1 von 3','Gruppe beitreten','Nutze dein Google‑Play‑Konto. Tippe bei Google auf „Gruppe beitreten“ und komm hierher zurück.');
+      option('Testgruppe öffnen',S.gruppe);option('Bin Mitglied','tester');
+    }else if(next==='tester'){
+      screen('Android · 2 von 3','Test bestätigen','Tippe bei Google auf „Tester werden“. Wenn du schon Tester bist, kannst du direkt weiter.');
+      option('Testseite öffnen',S.play_test);option('Bin Tester','play');
+    }else{
+      screen('Android · 3 von 3','App installieren','Wähle „Installieren“ und öffne SVBSC. Falls Google die App noch nicht findet, prüfe dein Konto und versuche es in ein paar Minuten erneut.');
+      option('Zu Google Play',S.play_store);option('Weiter zur Anmeldung','account');
+    }
+    const bild={install:'lauf',group:'kraft',tester:'album',play:'pump',account:'album',role:'kraft',player:'lauf',other:'team',login:'pump'}[next]||'team';
+    $('#vfoto').dataset.bild=bild;
+    const feature={lauf:'696 Run Club',kraft:'Fit-Inn',album:'Mörlini',pump:'696 Pump Club'}[bild];
+    if(feature)$('#vstage').textContent=feature+'  ·  '+$('#vstage').textContent.replace('Android · ','');
+    const wo=next==='device'?'bei der Gerätewahl':'auf meinem '+name+' beim Schritt „'+$('#vtitle').textContent+'“';
+    $('#vhilfe').href='https://wa.me/4917663111991?text='+encodeURIComponent('Hi Albert, ich komme bei der SV/BSC-App '+wo+' nicht weiter. Kannst du mir kurz helfen?');
+    $('#vbody').classList.remove('rein');void $('#vbody').offsetWidth;$('#vbody').classList.add('rein');
+    if(next!=='device')$('#vtitle').focus({preventScroll:true});window.scrollTo(0,0);
+  }
+  back.onclick=()=>{if(trail.length)show(trail.pop(),false)};
+  const saved=history.state,allowed=['device','install','group','tester','play','account','role','player','other','login'];
+  if(saved&&location.hash==='#app-'+saved.verein&&allowed.includes(saved.verein)&&['ios','android'].includes(saved.device)&&Array.isArray(saved.trail)&&saved.trail.every(x=>allowed.includes(x))){
+    device=saved.device;trail=saved.trail.slice(-10);show(saved.verein,false);
+  }else show('device');
+  const finish=()=>{ready=true;if(step==='group')show(step,false)};
+  const timer=setTimeout(finish,6000);
+  aktuellerStand.then(()=>{clearTimeout(timer);finish()});
 }
 var aktuellerStand=ruf('app_test_stand').then(function(d){if(d&&typeof d==='object'){Object.keys(S).forEach(function(k){if(d[k]!==undefined&&d[k]!==null&&d[k]!=='')S[k]=d[k]});if(d.dabei===null)S.dabei=null;stand()}});
 stand();if(sammelLink)sammelAnfrage();else zeigStart(false);
