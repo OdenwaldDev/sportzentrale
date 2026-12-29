@@ -170,41 +170,75 @@ function kbIgnore(ref){ try{ const s=kbIgnored(); s.add(ref); localStorage.setIt
 
 /* ---------- Laden ---------- */
 // Ein erzwungenes Neuladen während eines laufenden Ladens geht nicht verloren: es läuft danach genau einmal nach
+function kbKonto(){
+  return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id||null;
+}
+function kbKassenRecht(){
+  const uid=kbKonto();
+  return !!uid&&canTraining()&&typeof SVR!=='undefined'&&SVR.loaded===true&&SVR.konto==='svbc-rechte-'+uid&&svDarf('kasse')===true;
+}
+function kbKasseLeeren(){
+  Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[]});
+}
+function kbAbgleichKonto(){
+  const uid=kbKonto();
+  if(KB.owner!==uid){
+    kbKasseLeeren();
+    Object.assign(KB,{owner:uid,loaded:false,loading:false,loadP:null,lauf:null,polls:[],votes:[],link:null,bot:null,popup:false});
+  }
+  if(!kbKassenRecht())kbKasseLeeren();
+  return uid;
+}
 async function kbLoad(force){
+  const uid=kbAbgleichKonto();
+  if(!uid)return;
   if(KB.loading){ if(force)KB.nochmal=true; return KB.loadP; }
   if((KB.loaded&&!force)||!canTraining())return;
   KB.loading=true;
-  KB.loadP=(async()=>{ do{ KB.nochmal=false; await kbLoadKern(); }while(KB.nochmal); KB.loading=false; KB.loadP=null; kbAfter(); })();
+  const lauf=KB.lauf={};
+  const aktiv=()=>KB.lauf===lauf&&kbKonto()===uid&&canTraining();
+  KB.loadP=(async()=>{ try{
+    do{ KB.nochmal=false; await kbLoadKern(aktiv); }while(aktiv()&&KB.nochmal);
+  }finally{
+    if(KB.lauf===lauf){KB.loading=false;KB.loadP=null;if(aktiv())kbAfter();else kbAbgleichKonto()}
+  } })();
   return KB.loadP;
 }
-function kbGeldErlaubt(){return KB.ich?.darf===true}
-async function kbLoadKern(){
-  KB.ich=null;KB.kasseFehler=true;KB.pollFehler=true;
+function kbGeldErlaubt(){return kbKassenRecht()&&KB.owner===kbKonto()&&KB.ich?.darf===true}
+async function kbLoadKern(aktiv=()=>true){
+  kbKasseLeeren();KB.pollFehler=true;
   try{
+    if(!SVR.loaded||SVR.konto!=='svbc-rechte-'+kbKonto())try{await svrLoad()}catch{}
+    if(!aktiv())return;
+    const geld=kbKassenRecht();
     const since=TRC.addDays(trToday(),-120);
     const [p,c,k,b]=await Promise.all([SVB.sb.from('polls').select('*').gte('datum',since).order('datum',{ascending:false}).limit(120),
-      SVB.sb.from('kasse_cfg').select('*').eq('id',1).maybeSingle(), SVB.sb.from('kasse_katalog').select('*').order('sort').order('titel').limit(200),
-      SVB.sb.from('kasse_buchungen').select('*').order('datum',{ascending:false}).order('created_at',{ascending:false}).limit(3000)]);
+      geld?SVB.sb.from('kasse_cfg').select('*').eq('id',1).maybeSingle():{}, geld?SVB.sb.from('kasse_katalog').select('*').order('sort').order('titel').limit(200):{},
+      geld?SVB.sb.from('kasse_buchungen').select('*').order('datum',{ascending:false}).order('created_at',{ascending:false}).limit(3000):{}]);
+    if(!aktiv())return;
     KB.pollFehler=!!p.error||!Array.isArray(p.data);
-    KB.kasseFehler=[c,k,b].some(r=>!!r.error)||!Array.isArray(k.data)||!Array.isArray(b.data);
-    KB.polls=p.data||[]; KB.cfg=c.data||{}; KB.kat=k.data||[]; KB.buch=b.data||[];
+    kbKasseLeeren();
+    KB.polls=p.data||[];
     const sicher=async fn=>{try{const r=await fn();return r&&!r.error?r.data:null}catch{return null}};
     const ids=KB.polls.map(x=>x.id);
     const [bot,popup,ich,votes]=await Promise.all([
       sicher(()=>SVB.sb.rpc('kabine_bot_get')),sicher(()=>SVB.sb.rpc('kabine_popup_get')),
-      sicher(()=>SVB.sb.rpc('kasse_ich')),
+      geld&&kbKassenRecht()?sicher(()=>SVB.sb.rpc('kasse_ich')):null,
       ids.length?sicher(()=>SVB.sb.from('poll_votes').select('*').in('poll_id',ids).limit(5000)):[],
       KB.link?null:sicher(()=>kbLink())
     ]);
+    if(!aktiv())return;
     KB.bot=bot||null;KB.popup=!!popup;
-    KB.ich=typeof ich?.darf==='boolean'?ich:null;
+    if(geld&&kbKassenRecht()&&typeof ich?.darf==='boolean'&&![c,k,b].some(r=>r.error)&&Array.isArray(k.data)&&Array.isArray(b.data)){
+      Object.assign(KB,{ich,cfg:c.data||{},kat:k.data,buch:b.data,kasseFehler:false});
+    }
     KB.pollFehler=KB.pollFehler||!Array.isArray(votes);
     KB.votes=Array.isArray(votes)?votes:[];
     KB.loaded=true;
-  }catch(e){ KB.ich=null;KB.kasseFehler=true;KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
+  }catch(e){ if(!aktiv())return;kbKasseLeeren();KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
 }
 function kbAfter(){ try{ if(document.querySelector('#panel-kabine.active'))kbRender(); }catch(e){ console.warn(e); } try{ kbHomeCard(); }catch(e){} try{ if(!document.querySelector('#panel-kabine.active')){ kbPopup(); kbKassePopup(); } }catch(e){ console.warn(e); } }
-async function kbLink(renew){ const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); KB.link=data; return data; }
+async function kbLink(renew){ const owner=kbKonto(),lauf=KB.lauf;const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); if(!owner||kbKonto()!==owner||lauf!==KB.lauf)throw Error('Ansicht gewechselt'); KB.link=data; return data; }
 function kbBase(){ return svBasis(); }
 function kbUrl(poll){ const L=KB.bot&&KB.bot.link_url; if(L&&L!==kbBase()&&KB.link)return L+encodeURIComponent(KB.link)+(poll?'#a='+poll:'');
   return kbBase()+'team.html#k='+encodeURIComponent(KB.link||'')+(poll?'&a='+poll:''); }
@@ -227,10 +261,14 @@ function kbForgotten(p){ const ids=new Set((p.teilnehmer||[]).map(t=>t.id)); ret
 /* ---------- Seite ---------- */
 function kbRender(){
   const P=document.getElementById('panel-kabine'); if(!P)return;
+  if(!kbAbgleichKonto()){P.replaceChildren();return;}
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Die Kabine sehen Trainer, Kaderplanung und Vorstand.</div></div>'; return; }
   if(!KB.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Kabine …</div></div>'; kbLoad(); return; }
-  const tabs=[['abst','Abstimmungen'],['kasse','Mannschaftskasse'],['kontakte','Kontakte'],['link','Automatik']];
+  const tabs=[['abst','Abstimmungen'],['kasse','Mannschaftskasse'],['kontakte','Kontakte'],['link','Automatik']].filter(([key])=>key!=='kasse'||kbKassenRecht());
   const kasse=KB.view==='kasse';
+  if(kasse&&!kbKassenRecht()&&SVR.loaded&&SVR.konto==='svbc-rechte-'+kbKonto()){
+    P.innerHTML='<div class="card"><p role="status">Die Mannschaftskasse ist für dich nicht freigeschaltet.</p></div>';return;
+  }
   if((kasse&&(!KB.ich||KB.kasseFehler))||(KB.view==='abst'&&KB.pollFehler)){
     P.innerHTML=`<div class="trtop"><div class="trtabs">${tabs.map(([k,t])=>`<button class="${KB.view===k?'on':''}" data-kbv="${k}">${t}</button>`).join('')}</div></div>
       <section class="kb-retry"><h2>${kasse?'Mannschaftskasse':'Abstimmungen'}</h2><p role="status">${kasse?'Kassenstand oder Zugriffsrechte fehlen.':'Die Rückmeldungen sind unvollständig.'} Bitte lade die Daten neu.</p>

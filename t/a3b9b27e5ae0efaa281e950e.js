@@ -985,7 +985,7 @@
       t.page.style.transition='';go(at+(e.type==='pointerup'&&(t.x-e.clientX)*t.dir>book.clientWidth*.17?t.dir:0));
     };
     book.addEventListener("lostpointercapture",book.onpointercancel);
-    paint();book.focus({preventScroll:true});unikatAlbum(dlg,d,s,sub);
+    paint();book.focus({preventScroll:true});if(!s.vorschau&&s.spiel?.teilnahme)unikatAlbum(dlg,d,s,sub);else last.textContent='Noch keine Unikate';
     const special=[...book.querySelectorAll('.ml-slot')].slice(team.length,team.length+Object.keys(SONDER).length);
     let loadId=0,bookmark=null;
     async function history(){
@@ -1195,12 +1195,11 @@
     });
     const packs=s.vorschau?[]:tischPacks(sp,s.deskOwner),pack=packs[0];
     const totals=s.summen||{},distance=Number.isFinite(totals.meter)?km(totals.meter):'·';
-    const book=!s.vorschau&&sp.teilnahme||s.squad?.squad?.length||s.squad?.bank?.length;
     const desk='<div class="rc-desk"><div class="rc-objects">'+
-      (book?'<button type="button" class="rc-book" data-sammelbuch '+(!s.vorschau&&sp.teilnahme?'data-unikate':'')+' aria-label="Mörlini öffnen"><img src="project696/media/696-moerlini.webp" alt="Mörlini"></button>':'')+
+      '<button type="button" class="rc-book" data-sammelbuch '+(!s.vorschau&&sp.teilnahme?'data-unikate':'')+' aria-label="Mörlini öffnen"><img src="project696/media/696-moerlini.webp" alt="Mörlini"></button>'+
       '<button type="button" class="rc-watch" aria-label="Meine Laufwerte" data-desk-open="stats"><img src="project696/media/696-watch.webp" alt=""><b>'+distance+'<small>KM</small></b></button>'+
-      (pack?'<button type="button" class="rc-parcel" data-spiel="oeffnen" data-pack="'+esc(pack.id)+'" aria-label="'+esc(packName(pack))+' öffnen">'+packs.slice(0,4).reverse().map(x=>packSvg(x.stufe,false,lookArt(x))).join('')+'<b>'+packs.length+'</b></button>':'')+
-      (visible.length?'<button type="button" class="rc-stack" data-desk-open="hand" aria-label="Meine Karten öffnen">'+visible.slice(0,3).reverse().map(x=>'<span class="rc-mini">'+heimdruck(x.sonder)+'</span>').join('')+'<b>'+visible.length+'</b></button>':'')+
+      (pack?'<button type="button" class="rc-parcel" data-spiel="oeffnen" data-pack="'+esc(pack.id)+'" aria-label="'+esc(packName(pack))+' öffnen · '+packs.length+(packs.length===1?' Pack':' Packs')+'">'+packs.slice(0,4).reverse().map(x=>packSvg(x.stufe,false,lookArt(x))).join('')+'</button>':'')+
+      (visible.length?'<button type="button" class="rc-stack" data-desk-open="hand" aria-label="Meine Karten öffnen · '+visible.length+(visible.length===1?' Karte':' Karten')+'">'+visible.slice(0,6).reverse().map(x=>'<span class="rc-mini">'+heimdruck(x.sonder)+'</span>').join('')+'</button>':'<span class="ml-rest" role="img" aria-label="Leere Kartenablage">Karten</span>')+
       '</div></div>';
     const stacks=new Map();
     for(const card of hand)stacks.set(card.sonder,(stacks.get(card.sonder)||0)+1);
@@ -1667,7 +1666,7 @@
         buch.disabled=true;
         try{await s.jahrLaden}catch{}finally{buch.disabled=false}
       }
-      if(buchAktuell())buch.hasAttribute('data-unikate')?moerlini(dlg,d,s):sammelBuch(dlg,s);
+      if(buchAktuell())moerlini(dlg,d,s);
     };
     jahrBinden(dlg,d,s);
     frischHalten(dlg,d,refresh,msg,zeichnen);

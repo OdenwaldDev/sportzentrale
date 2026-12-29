@@ -128,6 +128,9 @@ const sxD=d=>d?new Date(String(d).length===10?d+'T12:00:00':d).toLocaleDateStrin
 const sxEur=v=>(Math.round((+v||0)*100)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 
 /* ---------- Inhalte ---------- */
+function sxKassePruefen(uid){
+  if(!uid||kbAbgleichKonto()!==uid||!kbKassenRecht())throw Error('Kein Zugriff auf die Mannschaftskasse.');
+}
 async function sxBuild(kind,o){
   const heute=trToday(), T=(t,cols,rows,note)=>({t,cols,rows,note});
   if(kind==='scouting'){
@@ -170,7 +173,12 @@ async function sxBuild(kind,o){
     return {titel:'Spiele & Einsätze',sub:`${S.spiele} Pflichtspiele · Stand ${sxD(heute)}`,sections:[T('Spieler',rows.length?Object.keys(rows[0]):['Name'],rows)]};
   }
   if(kind==='kasse'){
-    if(!KB.loaded)await kbLoad(true); const S=kbSaldo();
+    const uid=kbAbgleichKonto();
+    sxKassePruefen(uid);
+    if(!KB.loaded||KB.loading||KB.kasseFehler)await kbLoad(true);
+    sxKassePruefen(uid);
+    if(KB.kasseFehler||!KB.loaded)throw Error('Kasse konnte nicht geladen werden.');
+    const S=kbSaldo();
     const kon=[{Konto:'Bank',Stand:sxEur(S.konten.bank)},{Konto:'PayPal',Stand:sxEur(S.konten.paypal)},{Konto:'Bar',Stand:sxEur(S.konten.bar)},{Konto:'Gesamt',Stand:sxEur(S.stand)}];
     const per=kbByPlayer().map(x=>({Spieler:x.name,Offen:sxEur(x.offen),Bezahlt:sxEur(x.bez)}));
     const bu=KB.buch.slice(0,300).map(b=>({Datum:sxD(b.datum),Art:b.art,Wer:b.player_id?((trP(b.player_id)||{}).name||b.name||''):'',Titel:b.titel,Betrag:(b.art==='ausgabe'?'−':'')+sxEur(b.betrag),Status:b.status,Konto:b.status==='bezahlt'?(b.konto||'bank'):''}));
@@ -236,14 +244,15 @@ async function sxExport(kind,o){
   document.getElementById('sxCl').onclick=()=>closeOverlay();
   document.getElementById('sxGo').onclick=async()=>{ const go=document.getElementById('sxGo'), S=document.getElementById('sxStat'); go.disabled=true; go.textContent='Erstelle …';
     const log=(t,cls)=>{ S.insertAdjacentHTML('beforeend',`<div class="sx-l ${cls||''}">${t}</div>`); };
-    try{ const R=await sxBuild(kind,o), day=trToday(), files=[];
+    try{ const uid=kind==='kasse'?kbKonto():null, pruefen=()=>{if(kind==='kasse')sxKassePruefen(uid)};
+      const R=await sxBuild(kind,o), day=trToday(), files=[];pruefen();
       for(const f of ['pdf','xlsx'].filter(x=>st.fmt.has(x))){ const b64=f==='pdf'?await sxPdf(R):await sxXlsx(R); const name=`${R.titel.replace(/[\\/:*?"<>|]/g,'-')} ${day}.${f}`;
-        const {data,error}=await SVB.sb.rpc('bericht_speichern',{p_name:name,p_mime:SX_MIME[f],p_art:kind,p_data:b64}); if(error)throw new Error(error.message);
-        files.push({f,name,b64,mime:SX_MIME[f],id:data.id,url:sxLinkBase()+'b-'+data.token}); log(`✓ ${svEsc(name)} erstellt`,'ok'); }
+        pruefen();const {data,error}=await SVB.sb.rpc('bericht_speichern',{p_name:name,p_mime:SX_MIME[f],p_art:kind,p_data:b64}); if(error)throw new Error(error.message);
+        pruefen();files.push({f,name,b64,mime:SX_MIME[f],id:data.id,url:sxLinkBase()+'b-'+data.token}); log(`✓ ${svEsc(name)} erstellt`,'ok'); }
       if(st.weg.has('down'))files.forEach(x=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(sxBlob(x.b64,x.mime)); a.download=x.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); });
       if(st.weg.has('down'))log('⬇️ Heruntergeladen','ok');
-      if(st.weg.has('drive')||st.weg.has('mail'))for(const x of files){ const {data,error}=await SVB.sb.functions.invoke('berichte',{body:{id:x.id,drive:st.weg.has('drive'),mail:st.weg.has('mail'),ordner:K[1]}});
-        if(error)log('⚠️ Versand: '+svEsc(error.message||'Fehler'),'bad');
+      if(st.weg.has('drive')||st.weg.has('mail'))for(const x of files){ pruefen();const {data,error}=await SVB.sb.functions.invoke('berichte',{body:{id:x.id,drive:st.weg.has('drive'),mail:st.weg.has('mail'),ordner:K[1]}});
+        pruefen();if(error)log('⚠️ Versand: '+svEsc(error.message||'Fehler'),'bad');
         else { if(data.drive)log(data.drive.ok?`📁 ${svEsc(x.name)} liegt im Drive unter „${svEsc(K[1])}“${data.drive.link?` · <a href="${svEsc(data.drive.link)}" target="_blank" rel="noopener">öffnen</a>`:''}`:'⚠️ Drive: '+svEsc(data.drive.fehler||'Fehler'),data.drive.ok?'ok':'bad');
           if(data.mail)log(data.mail.ok?`✉️ ${svEsc(x.name)} an ${svEsc(data.mail.an||mail)} geschickt`:'⚠️ E-Mail: '+svEsc(data.mail.fehler||'Fehler'),data.mail.ok?'ok':'bad'); } }
       if(st.weg.has('wa')){ const fl=files.map(x=>new File([sxBlob(x.b64,x.mime)],x.name,{type:x.mime}));

@@ -1041,7 +1041,7 @@ window.svRingside=function(valid,onXP,training){
  const ids=['donner','nachtwache','el_bomba','disco','eisenherz','koenig','orkan','atlas','kobra','finale'];
  const names=['Hulk Hogan','The Undertaker','The Rock','Macho Man','Bret Hart','John Cena','Stone Cold','Rey Mysterio','Ric Flair','Ultimate Warrior'];
  const dlg=document.createElement('dialog');dlg.className='ringbuch fi-locker';dlg.setAttribute('aria-label','Mörlini · Fit-Inn');
- dlg.innerHTML='<header><b>Mörlini / Fit-Inn</b><button type="button" aria-label="Schließen">×</button></header><div class="fi-bench"><div class="fi-gear"><button class="fi-book" aria-label="Fit-Inn-Sammlung öffnen"><img alt="" src="project696/media/696-moerlini.webp"></button><button class="fi-watch" aria-label="Meine Fit-Inn-Werte"><img alt="" src="project696/media/696-pump-clock.webp"><b></b></button></div></div><main><h2 tabindex="-1">Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section></main>';
+ dlg.innerHTML='<header><b>Mörlini</b><button type="button" aria-label="Schließen">×</button></header><div class="fi-bench"><div class="fi-gear"><span class="ml-rest" role="img" aria-label="Leere Kartenablage">Karten</span><button class="fi-book" aria-label="Mörlini öffnen"><img alt="" src="project696/media/696-moerlini.webp"></button><button class="fi-watch" aria-label="Meine Fit-Inn-Werte"><img alt="" src="project696/media/696-pump-clock.webp"><b></b></button></div></div><main><h2 tabindex="-1">Wrestling Legends</h2><div class="fi-bonus" aria-live="polite"></div><output aria-live="polite"></output><section></section></main>';
  const grid=dlg.querySelector('section'),info=dlg.querySelector('output');
  dlg.querySelector('button').onclick=()=>dlg.close();
  document.body.append(dlg);dlg.showModal();
@@ -1079,7 +1079,7 @@ window.svRingside=function(valid,onXP,training){
  let revision=0;
  async function load(key=null){
   if(!dlg.open||!valid())return;
-  gear.querySelector('.fi-foil')?.remove();face.textContent='';
+  gear.querySelector('.fi-foil')?.remove();gear.querySelector('.fi-held')?.remove();face.textContent='';
   const request=++revision,current=()=>request===revision&&dlg.open&&valid();
   bonus.replaceChildren();info.textContent='Album wird geöffnet …';grid.replaceChildren();
   let timer,packReceived=false;
@@ -1111,6 +1111,10 @@ window.svRingside=function(valid,onXP,training){
     });
     bonus.append(start);
    }
+   if(pack.boost&&!pack.rest){
+    const held=button('2× XP',()=>{if(current())reveal(bonus)});
+    held.className='fi-held';held.setAttribute('aria-label','XP-Booster ansehen');gear.append(held);
+   }
    if(pack.gewinn){
     const win=document.createElement('b');win.textContent='+'+pack.gewinn+' Coins'+(pack.pack_xp?' · +'+pack.pack_xp+' XP':'')+(ids.includes(pack.motiv)?' · '+names[ids.indexOf(pack.motiv)]+' 1/1':'');
     bonus.append(win);
@@ -1126,8 +1130,7 @@ window.svRingside=function(valid,onXP,training){
     foil.className='fi-foil';foil.dataset.grade=grades[pack.stufe]||'';
     foil.setAttribute('aria-label','696 Pump Club · '+label);
     const stamp=document.createElement('b');stamp.innerHTML='696 <em>PUMP CLUB</em>';
-    const caption=document.createElement('span');caption.textContent=label;
-    foil.append(stamp,caption);gear.append(foil);
+    foil.append(stamp);gear.append(foil);
     if(key)bonus.append(button('Zur Bank · weiteres Pack',back.onclick));
    }
    if(key)reveal(bonus);
