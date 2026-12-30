@@ -493,6 +493,20 @@ function exUmfang(q){
   if(q.k==='termine')return exD(exHeute())+' bis '+exD(new Date(Date.now()+183*864e5).toLocaleDateString('sv-SE'))+' · '+q.text;
   return q.text;
 }
+// Kurzfassung in der Liste, vollständiger Umfang vor dem Download.
+const EX_LISTE={
+  vst:['Schichtpläne','Kommende Veranstaltungen mit Aufgaben und Namen'],
+  helfer:['Helferpool','Kontaktdaten, Alter, Bereiche, Ideen und Einladungen'],
+  termine:['Nächste sechs Monate','Spiele und Vereinstermine ohne Geburtstage'],
+  partner:['Verträge und Rechnungen','Firmenkontakte, Laufzeiten und Beträge'],
+  kasse:['Mannschaftskasse','Kontostände und Buchungen je Spieler'],
+  training:['Trainingsbeteiligung','Anwesenheit und Fehlgründe je Spieler'],
+  spiele:['Spiele und Einsätze','Aufstellung und Anwesenheit je Spieler'],
+  kader:['Kaderplanung','Positionen und Bedarf je Saison'],
+  scouting:['Scouting','Beobachtete Spieler, Merkliste und Aufträge'],
+  planung:['Projekte und Aufgaben','Stand, Zuständigkeit und Fristen'],
+  nutzer:['Nutzer und Rollen','E-Mail, Zugang und Einladungsstatus']
+};
 function exZentrale(){
   const P=exPanel(); if(!P)return;
   const Q=EX_QUELLEN.filter(exDarf), G=[...new Set(Q.map(q=>q.gruppe))];
@@ -501,7 +515,7 @@ function exZentrale(){
   P.innerHTML=`<div class="ex-banner" data-werk="export"><h2>Export</h2><p>Listen, Termine und Kontakte</p></div>
     ${Q.length>1?`<div class="ex-auswahl" role="group" aria-label="Nach Dateiformat filtern">${filter.map(([f,t])=>`<button type="button" data-exformat="${f}" aria-pressed="${!f}">${t}</button>`).join('')}</div>`:''}
     ${G.map(g=>`<section class="ex-gruppe"><h3 class="ex-g">${exE(g)}</h3><div class="ex-liste">${Q.filter(q=>q.gruppe===g).map(q=>`<button type="button" class="card ex-q" data-q="${exE(q.k)}">
-      <span><b>${exE(q.titel)}</b><small>${exE(exUmfang(q))}</small><span class="ex-fs">${exFormate(q).map(f=>`<i>${EX_FMT[f].t}</i>`).join('')}</span></span>${SVI('chev')}</button>`).join('')}</div></section>`).join('')
+      <span><b>${exE(EX_LISTE[q.k]?.[0]||q.titel)}</b><small>${exE(EX_LISTE[q.k]?.[1]||exUmfang(q))}</small></span>${SVI('chev')}</button>`).join('')}</div></section>`).join('')
     || '<div class="card vst-leer"><b>Für deine Rolle gibt es hier nichts zu exportieren.</b></div>'}`;
   let format='';
   const quellen=new Map(Q.map(q=>[q.k,q]));
@@ -530,11 +544,15 @@ function exZentrale(){
 #panel-export .ex-auswahl button{font:inherit;font-weight:700;font-size:14px;min-height:44px;background:#34453e;color:#f1f5ef;border:0;border-radius:10px;padding:4px;cursor:pointer}
 #panel-export .ex-auswahl [aria-pressed=true]{background:#c7dfbb;color:#17241e}
 #panel-export .ex-g{color:#bed0c4;font-size:13px;margin:18px 0 8px;letter-spacing:.03em}
-#panel-export .ex-liste{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
-#panel-export .ex-q{width:100%;min-width:0;background:#26312e!important;border-radius:14px;color:#f1f5ef;overflow-wrap:anywhere;padding:12px!important}
-#panel-export .ex-q b{font-size:16px;line-height:1.25}
+#panel-export .ex-liste{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(310px,49%)),1fr));gap:1px;background:#3a4641;border-radius:14px;overflow:hidden}
+#panel-export .ex-q{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;margin:0;background:#26312e!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:left;color:#f1f5ef;overflow-wrap:break-word;padding:12px 14px!important}
+#panel-export .ex-q>span{min-width:0}
+#panel-export .ex-q svg{flex:none;color:#c7dfbb}
+#panel-export .ex-q b{display:block;font-size:16px;line-height:1.25}
+#panel-export .ex-q small{display:block;margin-top:3px;font-size:14px;line-height:1.35}
 #panel-export .ex-q small,.ex-fmt .ex-f span{color:#bed0c4}
-#panel-export .ex-fs i{color:#c7dfbb;background:transparent;font-size:12px;padding:0 6px 0 0}
+#panel-export .ex-liste .ex-q:focus-visible{outline-offset:-3px}
+#panel-export .ex-liste .ex-q:is(:hover,:active){background:#34453e!important}
 #panel-export [hidden]{display:none!important}
 #panel-export button:focus-visible,.ex-fmt .ex-f:focus-visible{outline:2px solid #c7dfbb;outline-offset:2px}
 .ex-fmt[role=group]{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

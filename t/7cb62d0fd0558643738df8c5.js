@@ -309,7 +309,10 @@ function fbOeffnen(check=false){
  dialog.fbDialog .fbCheck summary{font-size:15px}
  dialog.fbDialog .fbCheck summary small{display:block;color:#ffbe87;font:600 14px/1.4 InterV,system-ui}
  dialog.fbDialog .fbFilter{margin-bottom:10px}
- dialog.fbDialog .fbOutlook{font-size:14px;margin:12px 0}
+ dialog.fbDialog .fbOutlook{display:grid;gap:4px;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
+ dialog.fbDialog .fbOutlook div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
+ dialog.fbDialog .fbOutlook dd{margin:0 0 0 auto;font-weight:700;white-space:nowrap}
+ dialog.fbDialog .fbOutlook .fbShortfall{color:#ffbe87}
  </style><header><b>Vereinsfinanzen</b><button type="button">Schließen</button></header><main>Finanzdaten werden geladen …</main>`;
  document.body.append(dlg);dlg.showModal();
  const main=dlg.querySelector('main'),esc=x=>svEsc(String(x??'')),money=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),date=t=>t.split('-').reverse().join('.');
@@ -411,14 +414,17 @@ function fbOeffnen(check=false){
   <details class="fbSparen" ${expanded?'open':''}><summary><span class="fbTitle">Rücklagen prüfen</span><small>${stand} · ${frei!==null?money(frei)+' rechnerisch frei':ok?'Puffer fehlt':'Aktueller Kontostand fehlt'}</small></summary>
   <p>${frei!==null?'Nach erfassten Planausgaben und Puffer bleiben rechnerisch <b>'+money(frei)+'</b>.':ok?'Trage zuerst den geplanten Puffer ein.':'Für die Berechnung fehlt der heutige Kontostand.'}</p><p>Volksbank · Alle Jahre, ohne erwartete Einnahmen. Offene Serien für 36 Monate, ohne unsichere Posten. Fehlende Kosten und bereits verrechnete Beträge prüfen. Keine Überweisung.</p></details>
   <div class="fbActions"><button data-new>Posten planen</button><button data-export>Excel exportieren</button></div><div role="status" data-info></div>
-  ${ok&&reserve!==null?`<p class="fbOutlook">Tiefster Stand im Plan · <b>${money(low)}</b><br>${low<reserve?'Puffer unterschritten um ':'Abstand zum Puffer '}${money(Math.abs(low-reserve))}. Grundlage sind der heutige Stand und die Monatsenden aller Jahre.</p>`:''}
+  ${ok&&reserve!==null?`<dl class="fbOutlook">
+   <div><dt>Tiefster Stand im Plan</dt><dd>${money(low)}</dd></div>
+   <div class="${low<reserve?'fbShortfall':''}"><dt>${low<reserve?'Puffer unterschritten um':'Abstand zum Puffer'}</dt><dd>${money(Math.abs(low-reserve))}</dd></div>
+  </dl>`:''}
   <details class="fbFilter" ${filterOpen?'open':''}><summary>Filter · ${year||'Alle Jahre'}</summary><div>${years.map(y=>`<button data-year="${y}" aria-pressed="${year===y}">${y}</button>`).join('')}</div>
   <div>${['Offen','Vertrag','Plan','Unsicher','Bezahlt'].map(a=>`<button data-kind="${a}" aria-pressed="${active.has(a)}">${a}</button>`).join('')}</div><button data-reset>Standardansicht</button></details>
   <h3>Monate im Detail</h3>
   ${series.map(({m,a})=>`<details data-month="${m}" ${openMonths.has(m)?'open':''}><summary>${date(m)} <b>${money(sum(a))}</b><span class="fbBars">${[1,-1].map(s=>`<i style="width:${100*Math.abs(sum(a.filter(r=>s*r.wert>0)))/peak}%"></i>`).join('')}</span></summary>
   ${a.map(r=>`<p><b>${esc(r.name)}</b><br>${date(r.tag)} · ${esc(r.art)} · ${esc(r.quelle)}<br>${money(r.wert)}</p>`).join('')}
   ${ok&&m>=now?'<strong>Volksbank ca. '+money(saldo+sum(events.filter(r=>r.tag.slice(0,7)<=m)))+'</strong>':''}</details>`).join('')||'<p>Keine Posten in dieser Auswahl.</p>'}
-  <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary><p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Serien ohne Enddatum werden für 36 Monate ab diesem Monat angezeigt. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button> <a href="https://finanzen.kaderwerk.pro/" target="_blank" rel="noopener noreferrer" style="color:#bdecc9;display:inline-block;padding:14px 0">Planposten bearbeiten ↗</a>`;
+  <details><summary>Grundlage und Prüfhinweise (${warn.length})</summary>${ok&&reserve!==null?'<p>Für den tiefsten Stand im Plan zählen der heutige Kontostand und alle Monatsenden über sämtliche Planjahre.</p>':''}<p>Der Volksbank-Saldo berücksichtigt nur die Planung der Abteilung und bestätigte Volksbank-Rechnungen. Sparkasse und Vertragsvorschau bleiben getrennt. Salbei zeigt Eingänge, Orange Ausgaben. Offene Rechnungen nach Fälligkeit. Vertragsmonate sind Schätzungen ohne Zahlungsziel. Zusagen ohne Vertrag bleiben außen vor. Planposten auf Überschneidungen prüfen. Überfällige und bezahlte Beträge ändern die Prognose nicht. Serien ohne Enddatum werden für 36 Monate ab diesem Monat angezeigt. Den laufenden Monat vorab mit dem Konto abgleichen. Der Puffer ist ein Planwert.</p>${warn.map(w=>'<p>'+esc(w)+'</p>').join('')}</details><button data-reload>Aktualisieren</button> <a href="https://finanzen.kaderwerk.pro/" target="_blank" rel="noopener noreferrer" style="color:#bdecc9;display:inline-block;padding:14px 0">Planposten bearbeiten ↗</a>`;
   dlg.scrollTop=scroll;
   if(billFocus){
    const same=rid&&Array.from(main.querySelectorAll('[data-rid]')).find(el=>el.dataset.rid===rid);
