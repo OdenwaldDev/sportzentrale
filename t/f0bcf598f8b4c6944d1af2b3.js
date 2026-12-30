@@ -367,9 +367,10 @@ function exVcfText(K){
     ...(k.notiz ? ['NOTE:' + esc(k.notiz)] : []), 'END:VCARD'].join('\r\n')).join('\r\n') + '\r\n'; }
 function exB64Blob(b64, mime){ return sxBlob(b64, mime); }
 // Alle gewählten Formate erzeugen: [{name, blob}]
-async function exDateien(Q, fmts){
+async function exDateien(Q, fmts, aktuell=()=>true){
   const out = [], R = {}; const bericht = async f => { const k = f === 'pdf' ? 'pdf' : 'tab'; return R[k] || (R[k] = await Q.bericht(f)); };
   for(const f of fmts){
+    if(!aktuell())return [];
     if(f === 'pdf'){ const r = await bericht('pdf'); out.push({ name: exName(r.titel, 'pdf'), blob: exB64Blob(await sxPdf(r), EX_FMT.pdf.mime) }); }
     else if(f === 'xlsx'){ const r = await bericht('xlsx'); out.push({ name: exName(r.titel, 'xlsx'), blob: exB64Blob(await sxXlsx(r), EX_FMT.xlsx.mime) }); }
     else if(f === 'csv'){ const r = await bericht('csv'); r.sections.forEach(s => out.push({ name: exName(r.titel + (r.sections.length > 1 ? ' ' + s.t : ''), 'csv'), blob: new Blob([exCsv(s)], { type: EX_FMT.csv.mime }) })); }
@@ -377,11 +378,13 @@ async function exDateien(Q, fmts){
     else if(f === 'vcf' && Q.vcf){ const K = await Q.vcf(); if(K.length) out.push({ name: exName(Q.titel + ' Kontakte', 'vcf'), blob: new Blob([exVcfText(K)], { type: EX_FMT.vcf.mime }) }); }
   }
   return out; }
-function exLaden(D){ D.forEach((x, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(x.blob); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 350)); }
+function exLaden(D, erlaubt){ D.forEach((x, i) => setTimeout(() => { if(!erlaubt())return; const a = document.createElement('a'); a.href = URL.createObjectURL(x.blob); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 350)); }
 
 /* ---------- Dialog ---------- */
 // Q: { titel, sub, bericht: async () => R (wie sxPdf/sxXlsx), formate: [...], ics?: async () => [...], vcf?: async () => [...], vorwahl?: [...] }
 function exDialog(Q){
+  const owner=typeof SVU!=='undefined'&&SVU?.id;
+  const erlaubt=()=>!!owner&&!window.__svbcOut&&SVU?.id===owner&&(!Q.quelle||exDarf(Q.quelle));
   const F = (Q.formate || ['pdf', 'xlsx']).filter(f => EX_FMT[f]), an = new Set(Q.vorwahl || [F[0]]);
   svModal(`<div class="mhead ex-titel"><div class="rm-ic" style="width:46px;height:46px">${SVI('download')}</div><div class="ex-kt"><h2 style="margin:0">${exE(Q.titel)}</h2>${Q.sub ? `<div class="msub">${exE(Q.sub)}</div>` : ''}</div></div>
     <p class="ex-hw">Wähle ein oder mehrere Formate.</p>
@@ -392,23 +395,27 @@ function exDialog(Q){
     b.classList.toggle('on', an.has(f)); b.setAttribute('aria-pressed', an.has(f)); fertig = null; const t = document.getElementById('exTeil'); if(t) t.innerHTML = `${SVI('share')} Teilen`; });
   document.getElementById('exAb').onclick = () => closeOverlay();
   let fertig = null; // vorbereitete Dateien: Safari teilt nur direkt nach einem Tipp, deshalb notfalls zweiter Tipp auf „Jetzt teilen“
-  const teile = async (files, S, k) => { try{ await navigator.share({ files, title: Q.titel }); S.textContent = 'Geteilt.'; fertig = null; k.innerHTML = `${SVI('share')} Teilen`; }
-    catch(e){ if(e && e.name === 'AbortError'){ S.textContent = ''; return; }
+  const status=document.getElementById('exStat');
+  const offen=()=>status.isConnected&&!!status.closest('#overlay.open');
+  const aktuell=()=>offen()&&erlaubt();
+  const teile = async (files, S, k) => { if(!aktuell())return; try{ await navigator.share({ files, title: Q.titel }); if(!aktuell())return; S.textContent = 'Geteilt.'; fertig = null; k.innerHTML = `${SVI('share')} Teilen`; }
+    catch(e){ if(!aktuell())return; if(e && e.name === 'AbortError'){ S.textContent = ''; return; }
       if(e && e.name === 'NotAllowedError'){ fertig = files; k.innerHTML = `${SVI('share')} Jetzt teilen`; S.textContent = 'Fertig. Tipp auf „Jetzt teilen“.'; return; }
       S.textContent = 'Teilen ging nicht, bitte herunterladen.'; } };
   const los = async teilen => { const S = document.getElementById('exStat'), k = document.getElementById(teilen ? 'exTeil' : 'exLad');
-    if(Q.quelle && !exDarf(Q.quelle)){ S.textContent='Für diesen Export fehlt die Freigabe.'; return; }
+    if(!offen())return;
+    if(!erlaubt()){ fertig=null; S.textContent='Für diesen Export fehlt die Freigabe.'; return; }
     if(teilen && fertig){ k.disabled = true; await teile(fertig, S, k); k.disabled = false; return; }
     const sperren = an => document.querySelectorAll('.ex-fmt [data-f],#exLad,#exTeil').forEach(b=>b.disabled=an);
     sperren(true); S.textContent = 'Erstelle …';
-    try{ const D = await exDateien(Q, F.filter(f => an.has(f)));
-      if(!S.isConnected || (Q.quelle && !exDarf(Q.quelle))){ S.textContent='Export abgebrochen.'; k.disabled=false; return; }
+    try{ const D = await exDateien(Q, F.filter(f => an.has(f)),aktuell);
+      if(!aktuell()){ S.textContent='Export abgebrochen.'; k.disabled=false; return; }
       if(!D.length){ S.textContent = Q.leer || 'Für diese Auswahl gibt es noch keine Einträge.'; return; }
       if(teilen){ const files = D.map(x => new File([x.blob], x.name, { type: x.blob.type }));
         if(navigator.canShare && navigator.canShare({ files })) await teile(files, S, k);
-        else { exLaden(D); S.textContent = 'Dieses Gerät kann keine Dateien teilen, deshalb heruntergeladen.'; } }
-      else { exLaden(D); S.textContent = D.length === 1 ? D[0].name + ' heruntergeladen.' : D.length + ' Dateien heruntergeladen.'; }
-    }catch(e){ S.textContent = e.message || String(e); }
+        else { exLaden(D,erlaubt); S.textContent = 'Dieses Gerät kann keine Dateien teilen, deshalb heruntergeladen.'; } }
+      else { exLaden(D,erlaubt); S.textContent = D.length === 1 ? D[0].name + ' heruntergeladen.' : D.length + ' Dateien heruntergeladen.'; }
+    }catch(e){ if(aktuell())S.textContent = e.message || String(e); }
     finally{ if(S.isConnected) sperren(false); } };
   document.getElementById('exLad').onclick = () => los(false);
   const t = document.getElementById('exTeil'); if(t) t.onclick = () => los(true);

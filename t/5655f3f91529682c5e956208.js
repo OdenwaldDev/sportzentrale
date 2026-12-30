@@ -1362,6 +1362,9 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  };
  const check=()=>{if(!valid()||closed)throw Error('Cancelled')};
  try{
+  // Pause kann schon während der Gerätewahl oder des Verbindungsaufbaus eintreffen.
+  // Vor dem ersten await beobachten, damit inaktive Messwerte keinen Satz erreichen.
+  if(session===FW)stopWake=fwGurtWach(wake);
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
   // Nur im selben geöffneten Health-Dialog erneut verbinden. Keine Systemabfrage beim Wiederholen.
@@ -1393,7 +1396,6 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   dis=await bounded(plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()}),15000,true);check();
   connecting=true;
   await bounded(plugin.connect({deviceId}));check();
-  if(session===FW)stopWake=fwGurtWach(wake);
   notify=await bounded(plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
    if(closed)return;
    if(!valid()){lost();return}

@@ -646,6 +646,9 @@ const P696Tracker = (() => {
       if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
+      // Ein Stopp während eines ausstehenden Speichervorgangs hat Vorrang.
+      // Auch bei unverändertem Konto darf der alte Start kein GPS mehr öffnen.
+      const startGeneration=generation;
       if(!run){
         run=E.make(uid,d.id);if(free)run.free=true;run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
         // Für das Weiterlaufen nach Neuladen ohne Netz: der Stand der Runde und die Schalter liegen beim Lauf
@@ -655,6 +658,7 @@ const P696Tracker = (() => {
           zurueckAm=0;
         }
         await save();
+        if(startGeneration!==generation||!run||!allowed())return;
       }else if(spielt(run)){
         if(run.phase!=='recording')throw new Error('Dieser Lauf ist beendet. Speichere oder verwirf ihn zuerst.');
         settings=run.opt||settings;blindDazu(run);if(run.data.punkte.length)zurueckAm=now/1000;
@@ -663,7 +667,7 @@ const P696Tracker = (() => {
       if(!allowed()||run?.owner!==uid||(!free&&!belongs(run,d.mitglied_seit)))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(startGeneration!==generation||!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const iosGps=window.Capacitor?.getPlatform?.()==='ios'&&spielt(run)?bridge('SVRunGPS'):null;
       const platform=iosGps||bridge('Project696Gps'),community=bridge('BackgroundGeolocation');

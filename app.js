@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.991', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.992', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20720,6 +20720,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.992',v:'0.99.992',datum:'2026-12-30',titel:'Run Club & Fit-Inn',kurz:'Verlässlicher stoppen und koppeln',punkte:[{t:'Wenn du während des Speicherns stoppst, bleibt die Ortung aus. Nach einer Sperre beim Koppeln zählt erst wieder ein frischer Puls.'},{t:'Beim Kontowechsel werden ausstehende Exportdateien zurückgehalten.'}]},
   {id:'0.99.991',v:'0.99.991',datum:'2026-12-30',titel:'Schlaf',kurz:'Schlafphasen auf einen Blick',punkte:[{t:'Die Übersicht passt sich den gemessenen Phasen an. Drei Phasen stehen auch auf kleinen Displays nebeneinander.'}]},
   {id:'0.99.990',v:'0.99.990',datum:'2026-12-30',titel:'Orga',kurz:'Aufgaben direkt aufklappen',punkte:[{t:'Die Leitung kann alle gezählten Aufgaben direkt auf der Startseite ansehen. Andere Zuständige bleiben sichtbar.'}]},
   {id:'0.99.989',v:'0.99.989',datum:'2026-12-30',titel:'B-Jugend',kurz:'Spieleranfragen aus Mitteilungen',punkte:[{t:'Eine geschlossene Jugendfreigabe öffnet sich beim Neuladen nicht erneut. Ein neuerer Hinweis bleibt erhalten.'}]},
@@ -31907,9 +31908,10 @@ function exVcfText(K){
     ...(k.notiz ? ['NOTE:' + esc(k.notiz)] : []), 'END:VCARD'].join('\r\n')).join('\r\n') + '\r\n'; }
 function exB64Blob(b64, mime){ return sxBlob(b64, mime); }
 // Alle gewählten Formate erzeugen: [{name, blob}]
-async function exDateien(Q, fmts){
+async function exDateien(Q, fmts, aktuell=()=>true){
   const out = [], R = {}; const bericht = async f => { const k = f === 'pdf' ? 'pdf' : 'tab'; return R[k] || (R[k] = await Q.bericht(f)); };
   for(const f of fmts){
+    if(!aktuell())return [];
     if(f === 'pdf'){ const r = await bericht('pdf'); out.push({ name: exName(r.titel, 'pdf'), blob: exB64Blob(await sxPdf(r), EX_FMT.pdf.mime) }); }
     else if(f === 'xlsx'){ const r = await bericht('xlsx'); out.push({ name: exName(r.titel, 'xlsx'), blob: exB64Blob(await sxXlsx(r), EX_FMT.xlsx.mime) }); }
     else if(f === 'csv'){ const r = await bericht('csv'); r.sections.forEach(s => out.push({ name: exName(r.titel + (r.sections.length > 1 ? ' ' + s.t : ''), 'csv'), blob: new Blob([exCsv(s)], { type: EX_FMT.csv.mime }) })); }
@@ -31917,11 +31919,13 @@ async function exDateien(Q, fmts){
     else if(f === 'vcf' && Q.vcf){ const K = await Q.vcf(); if(K.length) out.push({ name: exName(Q.titel + ' Kontakte', 'vcf'), blob: new Blob([exVcfText(K)], { type: EX_FMT.vcf.mime }) }); }
   }
   return out; }
-function exLaden(D){ D.forEach((x, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(x.blob); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 350)); }
+function exLaden(D, erlaubt){ D.forEach((x, i) => setTimeout(() => { if(!erlaubt())return; const a = document.createElement('a'); a.href = URL.createObjectURL(x.blob); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 350)); }
 
 /* ---------- Dialog ---------- */
 // Q: { titel, sub, bericht: async () => R (wie sxPdf/sxXlsx), formate: [...], ics?: async () => [...], vcf?: async () => [...], vorwahl?: [...] }
 function exDialog(Q){
+  const owner=typeof SVU!=='undefined'&&SVU?.id;
+  const erlaubt=()=>!!owner&&!window.__svbcOut&&SVU?.id===owner&&(!Q.quelle||exDarf(Q.quelle));
   const F = (Q.formate || ['pdf', 'xlsx']).filter(f => EX_FMT[f]), an = new Set(Q.vorwahl || [F[0]]);
   svModal(`<div class="mhead ex-titel"><div class="rm-ic" style="width:46px;height:46px">${SVI('download')}</div><div class="ex-kt"><h2 style="margin:0">${exE(Q.titel)}</h2>${Q.sub ? `<div class="msub">${exE(Q.sub)}</div>` : ''}</div></div>
     <p class="ex-hw">Wähle ein oder mehrere Formate.</p>
@@ -31932,23 +31936,27 @@ function exDialog(Q){
     b.classList.toggle('on', an.has(f)); b.setAttribute('aria-pressed', an.has(f)); fertig = null; const t = document.getElementById('exTeil'); if(t) t.innerHTML = `${SVI('share')} Teilen`; });
   document.getElementById('exAb').onclick = () => closeOverlay();
   let fertig = null; // vorbereitete Dateien: Safari teilt nur direkt nach einem Tipp, deshalb notfalls zweiter Tipp auf „Jetzt teilen“
-  const teile = async (files, S, k) => { try{ await navigator.share({ files, title: Q.titel }); S.textContent = 'Geteilt.'; fertig = null; k.innerHTML = `${SVI('share')} Teilen`; }
-    catch(e){ if(e && e.name === 'AbortError'){ S.textContent = ''; return; }
+  const status=document.getElementById('exStat');
+  const offen=()=>status.isConnected&&!!status.closest('#overlay.open');
+  const aktuell=()=>offen()&&erlaubt();
+  const teile = async (files, S, k) => { if(!aktuell())return; try{ await navigator.share({ files, title: Q.titel }); if(!aktuell())return; S.textContent = 'Geteilt.'; fertig = null; k.innerHTML = `${SVI('share')} Teilen`; }
+    catch(e){ if(!aktuell())return; if(e && e.name === 'AbortError'){ S.textContent = ''; return; }
       if(e && e.name === 'NotAllowedError'){ fertig = files; k.innerHTML = `${SVI('share')} Jetzt teilen`; S.textContent = 'Fertig. Tipp auf „Jetzt teilen“.'; return; }
       S.textContent = 'Teilen ging nicht, bitte herunterladen.'; } };
   const los = async teilen => { const S = document.getElementById('exStat'), k = document.getElementById(teilen ? 'exTeil' : 'exLad');
-    if(Q.quelle && !exDarf(Q.quelle)){ S.textContent='Für diesen Export fehlt die Freigabe.'; return; }
+    if(!offen())return;
+    if(!erlaubt()){ fertig=null; S.textContent='Für diesen Export fehlt die Freigabe.'; return; }
     if(teilen && fertig){ k.disabled = true; await teile(fertig, S, k); k.disabled = false; return; }
     const sperren = an => document.querySelectorAll('.ex-fmt [data-f],#exLad,#exTeil').forEach(b=>b.disabled=an);
     sperren(true); S.textContent = 'Erstelle …';
-    try{ const D = await exDateien(Q, F.filter(f => an.has(f)));
-      if(!S.isConnected || (Q.quelle && !exDarf(Q.quelle))){ S.textContent='Export abgebrochen.'; k.disabled=false; return; }
+    try{ const D = await exDateien(Q, F.filter(f => an.has(f)),aktuell);
+      if(!aktuell()){ S.textContent='Export abgebrochen.'; k.disabled=false; return; }
       if(!D.length){ S.textContent = Q.leer || 'Für diese Auswahl gibt es noch keine Einträge.'; return; }
       if(teilen){ const files = D.map(x => new File([x.blob], x.name, { type: x.blob.type }));
         if(navigator.canShare && navigator.canShare({ files })) await teile(files, S, k);
-        else { exLaden(D); S.textContent = 'Dieses Gerät kann keine Dateien teilen, deshalb heruntergeladen.'; } }
-      else { exLaden(D); S.textContent = D.length === 1 ? D[0].name + ' heruntergeladen.' : D.length + ' Dateien heruntergeladen.'; }
-    }catch(e){ S.textContent = e.message || String(e); }
+        else { exLaden(D,erlaubt); S.textContent = 'Dieses Gerät kann keine Dateien teilen, deshalb heruntergeladen.'; } }
+      else { exLaden(D,erlaubt); S.textContent = D.length === 1 ? D[0].name + ' heruntergeladen.' : D.length + ' Dateien heruntergeladen.'; }
+    }catch(e){ if(aktuell())S.textContent = e.message || String(e); }
     finally{ if(S.isConnected) sperren(false); } };
   document.getElementById('exLad').onclick = () => los(false);
   const t = document.getElementById('exTeil'); if(t) t.onclick = () => los(true);
@@ -72848,6 +72856,9 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  };
  const check=()=>{if(!valid()||closed)throw Error('Cancelled')};
  try{
+  // Pause kann schon während der Gerätewahl oder des Verbindungsaufbaus eintreffen.
+  // Vor dem ersten await beobachten, damit inaktive Messwerte keinen Satz erreichen.
+  if(session===FW)stopWake=fwGurtWach(wake);
   await prior;check();
   const service='0000180d-0000-1000-8000-00805f9b34fb',characteristic='00002a37-0000-1000-8000-00805f9b34fb';
   // Nur im selben geöffneten Health-Dialog erneut verbinden. Keine Systemabfrage beim Wiederholen.
@@ -72879,7 +72890,6 @@ async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
   dis=await bounded(plugin.addListener('disconnected|'+deviceId,()=>{if(!closed)lost()}),15000,true);check();
   connecting=true;
   await bounded(plugin.connect({deviceId}));check();
-  if(session===FW)stopWake=fwGurtWach(wake);
   notify=await bounded(plugin.addListener(['notification',deviceId,service,characteristic].join('|'),packet=>{
    if(closed)return;
    if(!valid()){lost();return}
@@ -80067,6 +80077,9 @@ const P696Tracker = (() => {
       if(allowed())await lock(uid);
       if(!allowed())throw new Error('Deine Teilnahme hat sich geändert. Öffne die Challenge erneut.');
       if(run && (run.c!==d.id||run.owner!==uid))throw new Error('Schließe zuerst deinen anderen Lauf ab.');
+      // Ein Stopp während eines ausstehenden Speichervorgangs hat Vorrang.
+      // Auch bei unverändertem Konto darf der alte Start kein GPS mehr öffnen.
+      const startGeneration=generation;
       if(!run){
         run=E.make(uid,d.id);if(free)run.free=true;run.membership=d.mitglied_seit;run.data.pack=!!d.pack;
         // Für das Weiterlaufen nach Neuladen ohne Netz: der Stand der Runde und die Schalter liegen beim Lauf
@@ -80076,6 +80089,7 @@ const P696Tracker = (() => {
           zurueckAm=0;
         }
         await save();
+        if(startGeneration!==generation||!run||!allowed())return;
       }else if(spielt(run)){
         if(run.phase!=='recording')throw new Error('Dieser Lauf ist beendet. Speichere oder verwirf ihn zuerst.');
         settings=run.opt||settings;blindDazu(run);if(run.data.punkte.length)zurueckAm=now/1000;
@@ -80084,7 +80098,7 @@ const P696Tracker = (() => {
       if(!allowed()||run?.owner!==uid||(!free&&!belongs(run,d.mitglied_seit)))throw new Error('Die Teilnahme hat sich geändert.');
       run.until=recordingLimit(run,d.ende);
       if(!Number.isFinite(run.until)||Date.now()>=run.until)throw new Error(limitNotice);
-      run.phase='recording';run.part++;await save();if(!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
+      run.phase='recording';run.part++;await save();if(startGeneration!==generation||!run||!allowed())return;watchStarted=Date.now();active=true;void wakeOn();hear=settings.hear;vibrate=settings.vibrate;lastFeedback=Math.floor((run.preview||0)/1000);
       const gen=++generation;signal='GPS wird gesucht …';
       const iosGps=window.Capacitor?.getPlatform?.()==='ios'&&spielt(run)?bridge('SVRunGPS'):null;
       const platform=iosGps||bridge('Project696Gps'),community=bridge('BackgroundGeolocation');
