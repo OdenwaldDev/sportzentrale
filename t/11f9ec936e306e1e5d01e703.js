@@ -529,10 +529,12 @@
  if(direct)box.insertBefore(direct,menu);
  if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct,menu.querySelector('.hz-access')?showAccess:null);
  const archive=hzVerlauf(uid,active);menu.append(archive);
+ const watchArchive=typeof hzWatchArchive==='function'&&hzWatchArchive(uid,active);
+ if(watchArchive)menu.append(watchArchive);
  const relay=phoneRelay(menu,true);
  clearOverview=()=>{
   relay.stop();direct?.stop();
-  archive.forget();
+  archive.forget();if(watchArchive)watchArchive.forget();
   box.retryOnline=null;pendingAuto=null;clearTimeout(refreshTimer);
   summary.querySelector(':scope > .hz-samples')?.stopSamples?.();
   summary.querySelector('.hz-help-page')?.stopPlot?.();

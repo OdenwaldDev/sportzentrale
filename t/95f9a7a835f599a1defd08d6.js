@@ -442,6 +442,122 @@ function hzErholung(series,index,when,mode,evidence){
  return [less&&more?'Weniger Schlaf, höherer Ruhepuls':less?'Kürzere Nacht':more?'Höherer Ruhepuls':'Dein Vergleich',
   text+(today?' Der heutige Ruhepuls ist vorläufig. '+(less||more?'Fühlst du dich müde, plane es heute ruhiger.':'Entscheide nach deinem Körpergefühl.'):'')];
 }
+// Einzelne Wear-Einheiten nur nach Auswahl auf der Uhr und Vorschau auf dem Handy.
+function hzWatchArchive(uid,active){
+ const cap=window.Capacitor,api=cap?.Plugins?.Project696Health;
+ const owner=()=>typeof SVU!=='undefined'&&uid&&SVU?.id===uid&&!SVU.jugend_spieler&&!window.__svbcOut&&
+  !window.__SVBC_USER?.jugend_spieler&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===uid)&&
+  !(typeof fiJugend==='function'&&fiJugend())&&!(typeof jkIstKind==='function'&&jkIstKind());
+ if(!owner()||cap?.getPlatform?.()!=='android'||!cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&
+    h.methods?.some(m=>m.name==='watchWorkout'))||typeof api?.watchWorkout!=='function')return null;
+ const root=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('section');
+ root.className='hz-extra hz-archiv hz-watch-import';head.textContent='Trainings von der Uhr';root.append(head,body);
+ let revision=0,guard,controller,pendingPick;
+ const current=()=>root.open&&root.isConnected&&owner()&&active()&&!document.hidden;
+ const valid=n=>n===revision&&current();
+ function reset(){
+  if(pendingPick){
+   pendingPick=null;
+   try{Promise.resolve(api.cancelWatchWorkout?.({account:uid})).catch(()=>{})}catch{}
+  }
+  ++revision;controller?.abort();controller=null;body.replaceChildren();return revision;
+ }
+ root.forget=()=>{clearInterval(guard);root.open=false;reset()};
+ const line=(text,tag='p')=>{const el=document.createElement(tag);el.textContent=text;body.append(el);return el};
+ const status=text=>line(text).setAttribute('role','status');
+ const button=(label,fn,primary=false)=>{
+  const n=revision,b=line(label,'button');b.type='button';
+  if(primary)b.dataset.primary='';
+  b.onclick=()=>{if(valid(n))fn()};
+ };
+ async function call(n,p_action,params={}){
+  if(!valid(n))throw Error();
+  const c=controller=new AbortController(),timer=setTimeout(()=>c.abort(),15000);
+  try{
+   const q=fwSb().rpc('watch_training',{p_action,p_account:uid,...params});
+   const result=await(q.abortSignal?q.abortSignal(c.signal):q);
+   if(!valid(n)||result?.error||!result?.data)throw Error();
+   return result.data;
+  }finally{clearTimeout(timer);if(controller===c)controller=null}
+ }
+ function remove(){
+  reset();line('Freigabe widerrufen und alle importierten Einheiten im Konto löschen? Auf der Uhr bleiben sie erhalten.');
+  button('Abbrechen',()=>show());button('Widerrufen und löschen',()=>show('widerrufen'));
+ }
+ function training(x){
+  const time=ms=>{const sec=Math.floor(ms/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')};
+  const value=x.sets?x.sets+(x.sets===1?' Satz':' Sätze'):(x.meters/1000).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km';
+  const date=new Date(x.recorded_ms).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'});
+  const row=line('','div'),title=document.createElement('strong'),meta=document.createElement('small');
+  title.textContent=value+' · '+time(x.active_ms)+' min';
+  meta.textContent=date+(x.sets?' · Pause '+time(x.rest_ms)+' min':'');row.append(title,meta);
+ }
+ async function pick(token){
+  const n=reset();status('Wähle jetzt auf der Uhr eine Einheit aus. Du hast 45 Sekunden.');
+  button('Abbrechen',()=>show());
+  try{
+   pendingPick=n;
+   const x=await api.watchWorkout({account:uid}).finally(()=>{if(pendingPick===n)pendingPick=null});
+   if(!valid(n))return;
+   const player=String(SVU.name||SVU.email||'').trim();
+   if(!player||!x?.id||!Number.isSafeInteger(x.recorded_ms)||x.recorded_ms<=0||
+      !Number.isSafeInteger(x.active_ms)||x.active_ms<=0||!Number.isSafeInteger(x.rest_ms)||x.rest_ms<0||
+      !Number.isSafeInteger(x.sets)||x.sets<0||!Number.isFinite(x.meters)||x.meters<0||
+      (x.sets?x.meters!==0:!x.meters||x.rest_ms!==0))throw Error();
+   reset();line('Für '+player+' speichern?');training(x);
+   button('Im Konto speichern',()=>save(token,x),true);
+   button('Abbrechen',()=>show());
+  }catch{if(valid(n))show('stand','Keine Einheit empfangen. Prüfe die Verbindung zur Uhr.')}
+ }
+ async function save(token,x){
+  const n=reset();status('Speichere …');
+  try{
+   const result=await call(n,'import',{p_token:token,p_id:x.id,p_recorded_ms:x.recorded_ms,p_active_ms:x.active_ms,
+    p_rest_ms:x.rest_ms,p_sets:x.sets,p_meters:x.meters});
+   if(typeof result.neu!=='boolean')throw Error();
+   if(valid(n))show('stand',result.neu?'Einheit gespeichert.':'Schon im Verlauf.');
+  }catch{if(valid(n))show('stand','Speicherung nicht bestätigt. Bitte prüfe deinen Verlauf.')}
+ }
+ async function show(action='stand',message=''){
+  const n=reset();status('Prüfe Freigabe …');
+  try{
+   const state=await call(n,action);
+   if(!valid(n))return;
+   body.replaceChildren();if(message)status(message);
+   if(state.aktiv===false){
+    if(action==='widerrufen')status('Widerrufen. Die importierten Einheiten wurden gelöscht.');
+    line('Ich willige ein, dass der Verein meine ausgewählten Trainings mit Datum, Dauer, Strecke oder Sätzen und Pausen in meinem privaten Konto speichert, bis ich hier widerrufe. Ohne Puls und GPS-Route.');
+    button('Einwilligen und aktivieren',()=>show('einwilligen-W1'),true);return;
+   }
+   if(!state.token||state.aktiv!==true)throw Error();
+   line('Öffne zuerst den Verlauf auf deiner Uhr.');
+   button('Training auswählen',()=>pick(state.token),true);
+   button('Freigabe widerrufen',remove);
+   const rows=await call(n,'verlauf',{p_token:state.token});
+   if(!valid(n))return;
+   if(!Array.isArray(rows))throw Error();
+   if(rows.length){
+    let pos=0;
+    function page(){
+     rows.slice(pos,pos+5).forEach(training);pos+=5;
+     if(pos<rows.length)button('Weitere Einheiten',()=>{body.lastChild.remove();page()});
+    }
+    page();
+   }
+  }catch{
+   if(!valid(n))return;
+   body.replaceChildren();status('Freigabe und Verlauf sind gerade nicht abrufbar.');
+   button('Erneut prüfen',()=>show());button('Freigabe widerrufen',remove);
+  }
+ }
+ root.ontoggle=()=>{
+  clearInterval(guard);
+  if(!current()){root.forget();return}
+  guard=setInterval(()=>{if(!current())root.forget()},250);
+  show();
+ };
+ return root;
+}
 function hzVerlauf(uid,active,canStart=true){
  const root=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('section');
  root.className='hz-extra hz-archiv';head.textContent='Mein Verlauf';root.append(head,body);
