@@ -12,6 +12,7 @@
       const {data,error}=await fwMitFrist(token?request.setHeader('Authorization','Bearer '+token):request);
       if(!aktuell())return;
       if(['P0409','P0410'].includes(error?.code)){
+        notiz.clear();
         const finished=error.code==='P0409';
         h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
           '<h2 tabindex="-1">'+(finished?'Schon abgeschlossen':'Stand hat sich geändert')+'</h2>'+
@@ -25,7 +26,7 @@
       }
       if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
          data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
-      FW.d = data; fwErgebnis(); }
+      notiz.clear();FW.d = data; fwErgebnis(); }
     catch(e){ if(!aktuell())return;sendet=false;b.disabled=false;felder(false);
       if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };

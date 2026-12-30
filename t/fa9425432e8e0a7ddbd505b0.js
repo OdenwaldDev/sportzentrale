@@ -351,6 +351,7 @@ function fwVorlieben(h){
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
   try{
    localStorage.removeItem('fitinn:paare:heute:'+owner);
+   localStorage.removeItem('fitinn:abschluss:'+owner);
    localStorage.removeItem(pairKey);
    localStorage.removeItem(draftPref);localStorage.removeItem(draftLocal);
    sessionStorage.removeItem('fitinn:satz:entwurf');

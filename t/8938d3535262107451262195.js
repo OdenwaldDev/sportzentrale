@@ -548,6 +548,13 @@ async function fwStart(dayChoice,kabine=false){
     ${fwGurtPanel()}
     ${fwSpitzenHtml(d)}</div>`;
   fwBinden(h);
+  const entwurf=fwEndeNotiz(d,who);
+  if(entwurf.read()){
+    const btn=document.createElement('button');btn.type='button';btn.className='btn ghost';
+    btn.textContent='Offenen Abschluss prüfen';btn.dataset.endePruefen='';
+    h.querySelector('.fw-startb h2').after(btn);
+    btn.onclick=()=>{if(btn.isConnected&&entwurf.read())fwAbschluss();else btn.remove()};
+  }
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);
   if(!FW.demo&&FW.wahl.art==='coach'){
@@ -3018,22 +3025,56 @@ function fwKorrektur(h,d){
   finally{pending=false;form.querySelectorAll('input,button').forEach(el=>el.disabled=false);lock()}
  };
 }
+// Erst nach ausdrücklichem Sichern. Ein Entwurf ist kein Versandauftrag.
+function fwEndeNotiz(d,owner){
+ const key='fitinn:abschluss:'+owner;
+ const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const stamp=()=>JSON.stringify([day(),d.plan?.id,d.einheit?.id,d.saetze?.map(x=>x.id)]);
+ const start=stamp();
+ const current=()=>!FW.demo&&!globalThis.__svbcOut&&owner&&SVU?.id===owner&&FW.owner===owner&&
+   FW.d===d&&d.darf===true;
+ const ok=()=>current()&&d.plan?.id&&d.einheit?.id&&!d.einheit.fertig&&d.saetze?.length&&
+   d.saetze.every(x=>x.id)&&start===stamp();
+ let raw;
+ try{if(owner&&!FW.demo&&owner===SVU?.id&&owner===FW.owner)raw=localStorage.getItem(key)}catch{}
+ function clear(){
+   try{if(raw&&raw===localStorage.getItem(key)){localStorage.removeItem(key);raw=null}}catch{}
+ }
+ function read(){
+   try{
+     if(!current()||!raw||raw!==localStorage.getItem(key))return;
+     const r=JSON.parse(raw),age=Date.now()-r.at;
+     if(!Number.isSafeInteger(r.at)||age<0||age>=3600000||!ok()||r.stamp!==start||
+       !Number.isInteger(r.cardio)||r.cardio<0||r.cardio>120||
+       !(r.rpe===null||Number.isInteger(r.rpe)&&r.rpe>=1&&r.rpe<=10)){clear();return}
+     return r;
+   }catch{clear()}
+ }
+ function save(cardio,rpe){
+   try{
+     if(!ok()||raw!==localStorage.getItem(key))return false;
+     const next=JSON.stringify({stamp:start,at:Date.now(),cardio,rpe});
+     localStorage.setItem(key,next);raw=next;return !!read();
+   }catch{return false}
+ }
+ return {read,save,clear};
+}
 function fwAbschluss(){
   fwDisplayAus();
   const d = FW.d, h = fwHub(); h.scrollTop=0; clearInterval(FW.t); let rpe = d.einheit?.rpe ?? null, cardio = d.einheit?.cardio_min ?? 0;
   const wort = r => r <= 3 ? 'locker' : r <= 5 ? 'gut machbar' : r <= 7 ? 'anstrengend' : r <= 9 ? 'sehr hart' : 'alles gegeben';
-  h.innerHTML = `<div class="fw-b">${fwKopf('Geschafft')}<h2>Wie war es?</h2>
-    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' geplanten Sätzen erfasst. Über die Übersicht kannst du weitertrainieren.</p>':''}
+  h.innerHTML = `<div class="fw-b fw-finish">${fwKopf('696 Pump Club')}<h2>Wie war es?</h2>
+    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' Sätzen erfasst</p>':''}
     ${fwGurtPanel()}<p class="fw-messwert">${fwMesswert()}</p>${FW.letzter?.diagramm||''}
-    <div class="fw-zahl breit"><span>Aufwärmen und Cardio in Minuten</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
-    <label class="fw-rpe"><span>Wie hart war das Training? <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
+    <div class="fw-zahl breit"><span>Warm-up & Cardio</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
+    <label class="fw-rpe"><span>Belastung <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" style="--level:${(rpe||0)*10}%" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
     <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
-    <p>Nach dem Abschluss kannst du heute keine Sätze mehr ergänzen oder ändern.</p>
-    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
+    <p>Nach Abschluss sind die heutigen Sätze endgültig.</p>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb" aria-label="Zur Übersicht" title="Zur Übersicht"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button></div></div>`;
   fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h);
   fwRestzeit(h.querySelector('#fwTeilstand'),d);
   h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
-  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
+  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.style.setProperty('--level',(rpe||0)*10+'%'); e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
   const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
   const b=h.querySelector('#fwFertig'),owner=FW.owner,einheit=d.einheit?.id;
   let verlassen=false,sendet=false;
@@ -3043,7 +3084,24 @@ function fwAbschluss(){
     const korrektur=h.querySelector('.fw-korr');
     if(korrektur)korrektur.inert=disabled;
   };
+  const notiz=fwEndeNotiz(d,owner);
+  const alt=notiz.read();
   let wartend=null,offlineVersuch=false;
+  if(alt){
+    const angebot=document.createElement('section');angebot.className='fw-check';
+    angebot.innerHTML='<h3>Offener Abschluss</h3><p></p><button type="button" class="btn" data-ende-laden>Übernehmen</button> <button type="button" class="btn ghost" data-ende-weg>Verwerfen</button>';
+    angebot.querySelector('p').textContent=alt.cardio+' Min. Cardio'+(alt.rpe?' · Belastung '+alt.rpe+'/10':'');
+    h.querySelector('.fw-zahl').before(angebot);
+    angebot.querySelector('[data-ende-weg]').onclick=()=>{if(aktuell()){notiz.clear();angebot.remove()}};
+    angebot.querySelector('[data-ende-laden]').onclick=()=>{
+      if(!aktuell()||sendet||wartend)return;
+      if(!notiz.read()){angebot.remove();h.querySelector('#fwMsg').textContent='Entwurf nicht mehr verfügbar.';return}
+      cardio=alt.cardio;h.querySelector('#fwC').textContent=cardio;
+      const slider=h.querySelector('#fwRpe');slider.value=alt.rpe||0;slider.dispatchEvent(new Event('input'));
+      offlineVersuch=true;angebot.remove();
+      h.querySelector('#fwMsg').textContent='Bitte prüfen und abschließen.';
+    };
+  }
   function abbrechen(){
     if(wartend&&FW.offenerVersand===wartend)FW.offenerVersand=null;
     wartend=null;
@@ -3053,14 +3111,28 @@ function fwAbschluss(){
   async function abschliessen(){
     if(!aktuell()||sendet||b.disabled||h.querySelector('.fw-korr')?.open)return;
     abbrechen();
+    h.querySelector('[data-ende-laden]')?.closest?.('section')?.remove();
     const args={p_einheit:einheit,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe};
     if(!FW.demo&&typeof navigator!=='undefined'&&navigator.onLine===false){
       offlineVersuch=true;felder(true);
-      h.querySelector('#fwMsg').textContent='Offline. Lass diese Seite offen, dann schließen wir das Training bei Netzrückkehr ab.';
+      h.querySelector('#fwMsg').textContent='Offline · Lass die Seite zum Senden offen.';
       b.textContent='Erneut versuchen';
+      if(!h.querySelector('[data-ende-sichern]')){
+        const sichern=document.createElement('button');sichern.type='button';sichern.className='btn ghost';sichern.dataset.endeSichern='';
+        sichern.textContent='1 Std. auf Gerät sichern';
+        h.querySelector('#fwMsg').after(sichern);
+        sichern.onclick=()=>{
+          if(!aktuell()||!wartend||sendet)return;
+          if(notiz.save(cardio,rpe)){
+            sichern.textContent='Entwurf gesichert · löschen';
+            sichern.onclick=()=>{notiz.clear();sichern.remove()};
+          }else sichern.textContent='Sichern fehlgeschlagen · erneut versuchen';
+        };
+      }
       FW.offenerVersand=wartend=()=>{if(aktuell())void abschliessen()};
       return;
     }
+    h.querySelector('[data-ende-sichern]')?.remove?.();
     sendet=true;b.disabled=true;felder(true);
     h.querySelector('#fwMsg').textContent='Wird gespeichert …';
     fwTrennen();

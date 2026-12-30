@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1062', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1063', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1063',v:'0.99.1063',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Dein Trainingsabschluss bleibt abrufbar.',punkte:[{t:'Ohne Netz kannst du den Abschluss für eine Stunde auf diesem Gerät sichern. Nach einem Neustart prüfst und bestätigst du ihn selbst.'}]},
   {id:'0.99.1062',v:'0.99.1062',datum:'2026-12-30',titel:'Run Club',kurz:'Karten und Seiten folgen deinem Finger.',punkte:[{t:'Wische zwischen Club und Feed oder halte den Daumen gedrückt, um eine Reaktion auszuwählen.'}]},
   {id:'0.99.1061',v:'0.99.1061',datum:'2026-12-30',titel:'Run Club',kurz:'Schneller zum Feed und zum gemeinsamen Lauf.',punkte:[{t:'Wähle im Free Run deinen Laufpartner und eine Startzeit. Der Feed hält Fotos beim schnellen Wechsel bereit.'}]},
   {id:'0.99.1060',v:'0.99.1060',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Trainingsabschluss bei Netzrückkehr.',punkte:[{t:'Wenn beim Abschließen die Verbindung fehlt, lass die Seite offen. Zurück zur Übersicht stoppt den wartenden Abschluss.'}]},
@@ -74504,6 +74505,13 @@ async function fwStart(dayChoice,kabine=false){
     ${fwGurtPanel()}
     ${fwSpitzenHtml(d)}</div>`;
   fwBinden(h);
+  const entwurf=fwEndeNotiz(d,who);
+  if(entwurf.read()){
+    const btn=document.createElement('button');btn.type='button';btn.className='btn ghost';
+    btn.textContent='Offenen Abschluss prüfen';btn.dataset.endePruefen='';
+    h.querySelector('.fw-startb h2').after(btn);
+    btn.onclick=()=>{if(btn.isConnected&&entwurf.read())fwAbschluss();else btn.remove()};
+  }
   fwVerlaufEinrichten(h,d);
   fwVorlieben(h);
   if(!FW.demo&&FW.wahl.art==='coach'){
@@ -76974,22 +76982,56 @@ function fwKorrektur(h,d){
   finally{pending=false;form.querySelectorAll('input,button').forEach(el=>el.disabled=false);lock()}
  };
 }
+// Erst nach ausdrücklichem Sichern. Ein Entwurf ist kein Versandauftrag.
+function fwEndeNotiz(d,owner){
+ const key='fitinn:abschluss:'+owner;
+ const day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+ const stamp=()=>JSON.stringify([day(),d.plan?.id,d.einheit?.id,d.saetze?.map(x=>x.id)]);
+ const start=stamp();
+ const current=()=>!FW.demo&&!globalThis.__svbcOut&&owner&&SVU?.id===owner&&FW.owner===owner&&
+   FW.d===d&&d.darf===true;
+ const ok=()=>current()&&d.plan?.id&&d.einheit?.id&&!d.einheit.fertig&&d.saetze?.length&&
+   d.saetze.every(x=>x.id)&&start===stamp();
+ let raw;
+ try{if(owner&&!FW.demo&&owner===SVU?.id&&owner===FW.owner)raw=localStorage.getItem(key)}catch{}
+ function clear(){
+   try{if(raw&&raw===localStorage.getItem(key)){localStorage.removeItem(key);raw=null}}catch{}
+ }
+ function read(){
+   try{
+     if(!current()||!raw||raw!==localStorage.getItem(key))return;
+     const r=JSON.parse(raw),age=Date.now()-r.at;
+     if(!Number.isSafeInteger(r.at)||age<0||age>=3600000||!ok()||r.stamp!==start||
+       !Number.isInteger(r.cardio)||r.cardio<0||r.cardio>120||
+       !(r.rpe===null||Number.isInteger(r.rpe)&&r.rpe>=1&&r.rpe<=10)){clear();return}
+     return r;
+   }catch{clear()}
+ }
+ function save(cardio,rpe){
+   try{
+     if(!ok()||raw!==localStorage.getItem(key))return false;
+     const next=JSON.stringify({stamp:start,at:Date.now(),cardio,rpe});
+     localStorage.setItem(key,next);raw=next;return !!read();
+   }catch{return false}
+ }
+ return {read,save,clear};
+}
 function fwAbschluss(){
   fwDisplayAus();
   const d = FW.d, h = fwHub(); h.scrollTop=0; clearInterval(FW.t); let rpe = d.einheit?.rpe ?? null, cardio = d.einheit?.cardio_min ?? 0;
   const wort = r => r <= 3 ? 'locker' : r <= 5 ? 'gut machbar' : r <= 7 ? 'anstrengend' : r <= 9 ? 'sehr hart' : 'alles gegeben';
-  h.innerHTML = `<div class="fw-b">${fwKopf('Geschafft')}<h2>Wie war es?</h2>
-    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' geplanten Sätzen erfasst. Über die Übersicht kannst du weitertrainieren.</p>':''}
+  h.innerHTML = `<div class="fw-b fw-finish">${fwKopf('696 Pump Club')}<h2>Wie war es?</h2>
+    ${fwOffen(d)>=0?'<p class="fw-naechst" id="fwTeilstand">'+d.saetze.length+' von '+fwFolge(d).length+' Sätzen erfasst</p>':''}
     ${fwGurtPanel()}<p class="fw-messwert">${fwMesswert()}</p>${FW.letzter?.diagramm||''}
-    <div class="fw-zahl breit"><span>Aufwärmen und Cardio in Minuten</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
-    <label class="fw-rpe"><span>Wie hart war das Training? <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
+    <div class="fw-zahl breit"><span>Warm-up & Cardio</span><div><button type="button" data-fw-c="-5" aria-label="Weniger">−</button><b id="fwC">${cardio}</b><button type="button" data-fw-c="5" aria-label="Mehr">+</button></div></div>
+    <label class="fw-rpe"><span>Belastung <b id="fwRt">${rpe?rpe+' · '+wort(rpe):'Freiwillig'}</b></span><input type="range" id="fwRpe" style="--level:${(rpe||0)*10}%" min="0" max="10" step="1" value="${rpe||0}" aria-valuetext="${rpe||'Keine Angabe'}"></label>
     <p class="fi-msg" id="fwMsg" role="status" aria-live="polite"></p>
-    <p>Nach dem Abschluss kannst du heute keine Sätze mehr ergänzen oder ändern.</p>
-    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb">Zur Übersicht</button></div></div>`;
+    <p>Nach Abschluss sind die heutigen Sätze endgültig.</p>
+    <div class="fw-unten"><button type="button" class="btn fw-haupt" id="fwFertig">Training abschließen</button><button type="button" class="btn ghost" id="fwUeb" aria-label="Zur Übersicht" title="Zur Übersicht"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button></div></div>`;
   fwBinden(h);fwKorrektur(h,d);fwSatzUhrwert(h);
   fwRestzeit(h.querySelector('#fwTeilstand'),d);
   h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
-  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
+  h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.style.setProperty('--level',(rpe||0)*10+'%'); e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
   const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
   const b=h.querySelector('#fwFertig'),owner=FW.owner,einheit=d.einheit?.id;
   let verlassen=false,sendet=false;
@@ -76999,7 +77041,24 @@ function fwAbschluss(){
     const korrektur=h.querySelector('.fw-korr');
     if(korrektur)korrektur.inert=disabled;
   };
+  const notiz=fwEndeNotiz(d,owner);
+  const alt=notiz.read();
   let wartend=null,offlineVersuch=false;
+  if(alt){
+    const angebot=document.createElement('section');angebot.className='fw-check';
+    angebot.innerHTML='<h3>Offener Abschluss</h3><p></p><button type="button" class="btn" data-ende-laden>Übernehmen</button> <button type="button" class="btn ghost" data-ende-weg>Verwerfen</button>';
+    angebot.querySelector('p').textContent=alt.cardio+' Min. Cardio'+(alt.rpe?' · Belastung '+alt.rpe+'/10':'');
+    h.querySelector('.fw-zahl').before(angebot);
+    angebot.querySelector('[data-ende-weg]').onclick=()=>{if(aktuell()){notiz.clear();angebot.remove()}};
+    angebot.querySelector('[data-ende-laden]').onclick=()=>{
+      if(!aktuell()||sendet||wartend)return;
+      if(!notiz.read()){angebot.remove();h.querySelector('#fwMsg').textContent='Entwurf nicht mehr verfügbar.';return}
+      cardio=alt.cardio;h.querySelector('#fwC').textContent=cardio;
+      const slider=h.querySelector('#fwRpe');slider.value=alt.rpe||0;slider.dispatchEvent(new Event('input'));
+      offlineVersuch=true;angebot.remove();
+      h.querySelector('#fwMsg').textContent='Bitte prüfen und abschließen.';
+    };
+  }
   function abbrechen(){
     if(wartend&&FW.offenerVersand===wartend)FW.offenerVersand=null;
     wartend=null;
@@ -77009,14 +77068,28 @@ function fwAbschluss(){
   async function abschliessen(){
     if(!aktuell()||sendet||b.disabled||h.querySelector('.fw-korr')?.open)return;
     abbrechen();
+    h.querySelector('[data-ende-laden]')?.closest?.('section')?.remove();
     const args={p_einheit:einheit,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe};
     if(!FW.demo&&typeof navigator!=='undefined'&&navigator.onLine===false){
       offlineVersuch=true;felder(true);
-      h.querySelector('#fwMsg').textContent='Offline. Lass diese Seite offen, dann schließen wir das Training bei Netzrückkehr ab.';
+      h.querySelector('#fwMsg').textContent='Offline · Lass die Seite zum Senden offen.';
       b.textContent='Erneut versuchen';
+      if(!h.querySelector('[data-ende-sichern]')){
+        const sichern=document.createElement('button');sichern.type='button';sichern.className='btn ghost';sichern.dataset.endeSichern='';
+        sichern.textContent='1 Std. auf Gerät sichern';
+        h.querySelector('#fwMsg').after(sichern);
+        sichern.onclick=()=>{
+          if(!aktuell()||!wartend||sendet)return;
+          if(notiz.save(cardio,rpe)){
+            sichern.textContent='Entwurf gesichert · löschen';
+            sichern.onclick=()=>{notiz.clear();sichern.remove()};
+          }else sichern.textContent='Sichern fehlgeschlagen · erneut versuchen';
+        };
+      }
       FW.offenerVersand=wartend=()=>{if(aktuell())void abschliessen()};
       return;
     }
+    h.querySelector('[data-ende-sichern]')?.remove?.();
     sendet=true;b.disabled=true;felder(true);
     h.querySelector('#fwMsg').textContent='Wird gespeichert …';
     fwTrennen();
@@ -77034,6 +77107,7 @@ function fwAbschluss(){
       const {data,error}=await fwMitFrist(token?request.setHeader('Authorization','Bearer '+token):request);
       if(!aktuell())return;
       if(['P0409','P0410'].includes(error?.code)){
+        notiz.clear();
         const finished=error.code==='P0409';
         h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
           '<h2 tabindex="-1">'+(finished?'Schon abgeschlossen':'Stand hat sich geändert')+'</h2>'+
@@ -77047,7 +77121,7 @@ function fwAbschluss(){
       }
       if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
          data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
-      FW.d = data; fwErgebnis(); }
+      notiz.clear();FW.d = data; fwErgebnis(); }
     catch(e){ if(!aktuell())return;sendet=false;b.disabled=false;felder(false);
       if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
@@ -78303,6 +78377,7 @@ function fwVorlieben(h){
   if(!slot.isConnected||!owner||owner!==SVU?.id||owner!==FW.owner)return;
   try{
    localStorage.removeItem('fitinn:paare:heute:'+owner);
+   localStorage.removeItem('fitinn:abschluss:'+owner);
    localStorage.removeItem(pairKey);
    localStorage.removeItem(draftPref);localStorage.removeItem(draftLocal);
    sessionStorage.removeItem('fitinn:satz:entwurf');
@@ -80035,8 +80110,8 @@ async function fbKarte(box,o={}){
 // Rückfrage nach dem Training (434): freiwillig, drei Antworten. Gespeichert wird nur bei „zu viel“ oder „tut weh“ eine Pause für Mehrgewicht,
 // nie das Befinden selbst. Bei Schmerzen steht der Hinweis, aufzuhören und jemanden zu fragen; die App stellt keine Diagnose.
 function fbBefindenHtml(){
-  return `<section class="fb-befinden" aria-label="Wie geht es deinem Körper?"><strong>Wie geht es deinem Körper?</strong><span class="fb-leise">Freiwillig. Gespeichert wird nur, bis wann der Begleiter kein Mehrgewicht vorschlägt.</span>
-    <div class="fb-wahl"><button type="button" class="btn ghost" data-fb-bef="gut" aria-pressed="false">Alles gut</button><button type="button" class="btn ghost" data-fb-bef="zuviel" aria-pressed="false">War zu viel</button><button type="button" class="btn ghost" data-fb-bef="weh" aria-pressed="false">Etwas tut weh</button></div>
+  return `<section class="fb-befinden" aria-label="Wie geht es deinem Körper?"><strong>Wie geht es deinem Körper?</strong><span class="fb-leise">Freiwillig · Bei Überlastung oder Schmerz pausieren Gewichtstipps für 14 Tage. Nur das Enddatum wird gespeichert.</span>
+    <div class="fb-wahl"><button type="button" class="fb-stimmung" data-fb-bef="gut" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 13q4 6 8 0M8 9h.1M16 9h.1"/></svg>Alles gut</button><button type="button" class="fb-stimmung" data-fb-bef="zuviel" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 15h8M7 9l2 1M17 9l-2 1"/></svg>War zu viel</button><button type="button" class="fb-stimmung" data-fb-bef="weh" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 16q4-5 8 0M7 8l2 2-2 1M17 8l-2 2 2 1"/></svg>Etwas tut weh</button></div>
     <p class="fb-bef-msg" role="status" aria-live="polite"></p></section>`;
 }
 function fbBefindenBinden(sec){
@@ -80069,7 +80144,7 @@ if(typeof fwAbschluss==='function'){
   };
 }
 
-(function(){var s=document.createElement('style');s.textContent="/* Trainingsbegleiter, Anthrazit */\n.fb-karte{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.fb-karte .fb-auge{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#bbd9b4}\n.fb-karte h3{margin:0;font-size:18px}\n.fb-karte .fb-text{margin:0;font-size:16px}\n.fb-karte details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#bbd9b4}\n.fb-karte details p{margin:4px 0;font-size:14px;line-height:1.45}\n.fb-karte .fb-leise{color:#bed0c4;font-size:13px;margin:0}\n.fb-karte .fb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.fb-karte .fb-knoepfe .btn{min-height:44px;flex:1 1 140px}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn:not(.ghost){background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important;box-shadow:none!important}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn.ghost{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.fb-karte .fb-ziele{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fb-karte .fb-ziele li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}\n.fb-karte .fb-weg{min-height:44px;min-width:44px;background:#2e3b37;color:#f1f5ef;border:0;border-radius:10px;padding:0 10px}\n.fb-karte .fb-msg{margin:0;font-size:13px;color:#bbd9b4}\n.fb-karte .fb-msg:empty{display:none}\n/* Fit-Inn-Blätter im Anthrazit-Design (CI_ANTHRAZIT.md): Planblatt, Anmeldung, Status */\nhtml body:not(#_) #modal:has(.fi-blatt){--bg:#1b2221;--surface:#26312e;--surface2:#2e3b37;--surface3:#34453e;--ink:#f1f5ef;--ink2:#bed0c4;--line:rgba(193,225,209,.14);\n background:#1b2221!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.14)!important;color-scheme:dark}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-auge{color:#bbd9b4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .note{color:#bed0c4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-zahl div{background:#26312e!important;border-color:rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0!important} /* design-ausnahme: Hauptknopf in der Aktionsfarbe laut CI */\nhtml body:not(#_) #modal:has(.fi-blatt) .btn.ghost{background:#34453e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) #svClose{background:#2e3b37!important;color:#f1f5ef!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-hl{color:#FF8731!important}\nhtml body:not(#_) #modal:has(.fi-blatt) :is(input:not([type=checkbox],[type=radio]),textarea,select):not(.fi-feld *):not(.fi-sigs *){background:#2e3b37!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.24)!important}\n/* Rückfrage nach dem Training und Pause für Mehrgewicht (434) */\n.fb-ruhe{margin:6px 0;color:#f1f5ef;font-size:14px}\nhtml body:not(#_) .fb-ruhe-weg{min-height:44px}\n.fb-befinden{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid rgba(193,225,209,.16);border-radius:14px;background:#26312e}\n.fb-befinden strong{color:#f1f5ef}\n.fb-befinden .fb-leise{color:#bed0c4;font-size:12px}\n.fb-wahl{display:flex;gap:8px;flex-wrap:wrap}\nhtml body:not(#_) .fb-wahl .btn{min-height:44px;flex:1 1 auto;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.3)!important}\nhtml body:not(#_) .fb-wahl .btn[aria-pressed=\"true\"]{background:#34453e!important;border-color:#c7dfbb!important}\n.fb-bef-msg{margin:0;color:#f1f5ef;font-size:14px;line-height:1.4}\n";document.head.appendChild(s);})();
+(function(){var s=document.createElement('style');s.textContent="/* Trainingsbegleiter, Anthrazit */\n.fb-karte{margin:12px 0;padding:14px;border-radius:14px;background:#26312e;border:1px solid rgba(193,225,209,.14);color:#f1f5ef;display:grid;gap:8px;overflow-wrap:anywhere}\n.fb-karte .fb-auge{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#bbd9b4}\n.fb-karte h3{margin:0;font-size:18px}\n.fb-karte .fb-text{margin:0;font-size:16px}\n.fb-karte details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#bbd9b4}\n.fb-karte details p{margin:4px 0;font-size:14px;line-height:1.45}\n.fb-karte .fb-leise{color:#bed0c4;font-size:13px;margin:0}\n.fb-karte .fb-knoepfe{display:flex;gap:8px;flex-wrap:wrap}\n.fb-karte .fb-knoepfe .btn{min-height:44px;flex:1 1 140px}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn:not(.ghost){background:#34453e!important;color:#f1f5ef!important;border:1px solid #bbd9b4!important;box-shadow:none!important}\nhtml body:not(#_) #fbBegleiter.fb-karte .fb-knoepfe .btn.ghost{background:transparent!important;color:#bed0c4!important;border:1px solid rgba(193,225,209,.14)!important}\n.fb-karte .fb-ziele{list-style:none;margin:0;padding:0;display:grid;gap:6px}\n.fb-karte .fb-ziele li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}\n.fb-karte .fb-weg{min-height:44px;min-width:44px;background:#2e3b37;color:#f1f5ef;border:0;border-radius:10px;padding:0 10px}\n.fb-karte .fb-msg{margin:0;font-size:13px;color:#bbd9b4}\n.fb-karte .fb-msg:empty{display:none}\n/* Fit-Inn-Blätter im Anthrazit-Design (CI_ANTHRAZIT.md): Planblatt, Anmeldung, Status */\nhtml body:not(#_) #modal:has(.fi-blatt){--bg:#1b2221;--surface:#26312e;--surface2:#2e3b37;--surface3:#34453e;--ink:#f1f5ef;--ink2:#bed0c4;--line:rgba(193,225,209,.14);\n background:#1b2221!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.14)!important;color-scheme:dark}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-auge{color:#bbd9b4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .note{color:#bed0c4!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-zahl div{background:#26312e!important;border-color:rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .btn:not(.ghost){background:#c7dfbb!important;color:#17241e!important;border:0!important} /* design-ausnahme: Hauptknopf in der Aktionsfarbe laut CI */\nhtml body:not(#_) #modal:has(.fi-blatt) .btn.ghost{background:#34453e!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.14)!important}\nhtml body:not(#_) #modal:has(.fi-blatt) #svClose{background:#2e3b37!important;color:#f1f5ef!important}\nhtml body:not(#_) #modal:has(.fi-blatt) .fi-hl{color:#FF8731!important}\nhtml body:not(#_) #modal:has(.fi-blatt) :is(input:not([type=checkbox],[type=radio]),textarea,select):not(.fi-feld *):not(.fi-sigs *){background:#2e3b37!important;color:#f1f5ef!important;border-color:rgba(193,225,209,.24)!important}\n/* Rückfrage nach dem Training und Pause für Mehrgewicht (434) */\n.fb-ruhe{margin:6px 0;color:#f1f5ef;font-size:14px}\nhtml body:not(#_) .fb-ruhe-weg{min-height:44px}\n.fb-befinden{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid rgba(193,225,209,.16);border-radius:14px;background:#26312e}\n.fb-befinden strong{color:#f1f5ef}\n.fb-befinden .fb-leise{color:#bed0c4;font-size:12px}\n.fb-wahl{display:flex;gap:8px;flex-wrap:wrap}\nhtml body:not(#_) .fb-wahl .btn{min-height:44px;flex:1 1 auto;background:transparent!important;color:#f1f5ef!important;border:1px solid rgba(193,225,209,.3)!important}\nhtml body:not(#_) .fb-wahl .btn[aria-pressed=\"true\"]{background:#34453e!important;border-color:#c7dfbb!important}\n.fb-bef-msg{margin:0;color:#f1f5ef;font-size:14px;line-height:1.4}\n\n#fwHub .fw-finish .fb-befinden{padding:0;border:0;background:none;margin:8px 0;gap:10px}\n#fwHub .fw-finish .fb-leise{order:2;font-size:12px;line-height:1.4}\n#fwHub .fw-finish .fb-bef-msg{order:3;margin:0}\n#fwHub .fw-finish .fb-bef-msg:empty,#fwHub .fw-finish #fwMsg:empty{display:none}\n#fwHub .fw-finish .fb-wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n#fwHub .fw-finish [data-fb-bef]{--tone:#b7edbd;display:flex!important;flex-direction:column;gap:9px;justify-content:center;align-items:center;min-height:84px;padding:8px 0!important;font-size:clamp(12px,3.55vw,14px)!important;letter-spacing:-.02em;line-height:1.2;border-radius:16px!important;background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 12%,#191e1e),#202525)!important;border:1px solid color-mix(in srgb,var(--tone) 23%,transparent)!important}\n#fwHub .fw-finish [data-fb-bef=zuviel]{--tone:#ffb668}\n#fwHub .fw-finish [data-fb-bef=weh]{--tone:#ff9087}\n#fwHub .fw-finish [data-fb-bef] svg{width:30px;height:30px;color:var(--tone)}\n#fwHub .fw-finish [data-fb-bef][aria-pressed=true]{background:var(--tone)!important;color:#131918!important;opacity:1!important}\n#fwHub .fw-finish [aria-pressed=true] svg{color:inherit}\n#fwHub .fw-finish .fw-rpe input{accent-color:#ffb269}\n#fwHub .fw-finish #fwMsg{font-size:14px;line-height:1.4;margin:0;color:#ffca91}\n#fwHub .fw-finish #fwMsg~p{font-size:13px;color:#c1cbc6;margin:0}\n#fwHub .fw-finish .fw-unten{display:grid!important;grid-template-columns:50px minmax(0,1fr);gap:10px!important}\n#fwHub .fw-finish #fwUeb{grid-area:1/1;display:grid;place-items:center;padding:0!important;background:#2c3634!important;min-height:44px;color:#ced8d4!important}\n#fwHub .fw-finish #fwFertig{background:#ffb36c!important;color:#181b19!important;border-radius:16px!important}\n@media(prefers-reduced-motion:no-preference){\n#fwHub .fw-finish [data-fb-bef] svg{transition:transform .18s ease-out}\n#fwHub .fw-finish [aria-pressed=true] svg{transform:scale(1.13) translateY(-1px)}\n}\n\n#fwHub .fw-finish .fb-stimmung{color:#f5f6f2;font-family:inherit;font-weight:650;cursor:pointer}\n#fwHub .fw-finish .fb-stimmung:disabled{opacity:.6}\n#fwHub .fw-finish #fwMsg:has(+[data-ende-sichern]){margin-bottom:-6px}\n#fwHub#fwHub .fw-finish button[data-ende-sichern]{font-size:14px!important;color:#ffd2a2!important;background:transparent!important;min-height:44px!important;text-align:left;padding:0!important;text-decoration:underline;text-underline-offset:4px}\n#fwHub .fw-finish .fw-korr[inert]{display:none}\n#fwHub .fw-b.fw-finish{gap:9px}\n\n#fwHub:has(>.fw-b.fw-finish){\n background:linear-gradient(180deg,#0c101026,#10131300 11%,#101313df 31%,#101313f8 65%),linear-gradient(90deg,#090e0f9c,transparent 72%),url(\"partner/pump-feedback.webp\") center top/cover no-repeat #101313!important}\n#fwHub .fw-b.fw-finish{min-height:100%;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));gap:10px}\n#fwHub .fw-b.fw-finish .fw-x{font-size:0!important;width:44px;height:44px;border-radius:50%!important;background:#101414a8!important;padding:0!important}\n#fwHub .fw-b.fw-finish .fw-x:before{content:'×';font:300 28px/1 system-ui;color:white}\n#fwHub .fw-b.fw-finish .fw-auge{margin:clamp(8px,5vh,50px) 0 0;color:#ffbc7a;letter-spacing:.16em;font-size:12px}\n#fwHub .fw-b.fw-finish h2{font:800 clamp(34px,10vw,52px)/1 Heim,InterV,sans-serif;letter-spacing:-.04em;margin:0;text-shadow:0 2px 12px #0008}\n#fwHub .fw-finish #fwTeilstand{margin:0;color:#e5e9e7}\n#fwHub .fw-finish .fw-zahl.breit{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 0;margin-top:8px;background:transparent!important;border-block:1px solid #ffffff20;border-radius:0!important}\n#fwHub .fw-finish .fw-zahl.breit>div{display:flex;align-items:center;gap:6px;flex-shrink:0}\n#fwHub .fw-finish #fwC{font-size:20px;min-width:60px;text-align:center}\n#fwHub .fw-finish #fwC:after{content:' min';font-size:12px;color:#d4d7d6}\n#fwHub .fw-finish .fw-zahl button{background:#ffffff14!important;width:44px;height:44px}\n#fwHub .fw-finish .fw-rpe{gap:0;margin-top:6px}\n#fwHub .fw-finish #fwRt{color:#ffbd7c}\n#fwHub .fw-finish #fwRpe{appearance:none;opacity:1;margin:0;height:40px;background:linear-gradient(90deg,#ffb464 var(--level),#414746 var(--level)) center/100% 5px no-repeat}\n#fwHub .fw-finish #fwRpe::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border-radius:50%;background:#ffbc7d;box-shadow:0 0 0 5px #ffae5526}\n#fwHub .fw-finish .fb-befinden{margin:0}\n#fwHub .fw-finish .fb-befinden strong{font-size:18px;letter-spacing:-.03em}\n#fwHub .fw-finish .fb-stimmung{transition:background-color .2s}\n#fwHub .fw-finish #fwMsg{padding:10px 12px;border-radius:12px;background:#ffb5640f}\n#fwHub .fw-finish #fwMsg:has(+[data-ende-sichern]){padding-bottom:0;border-radius:12px 12px 0 0;margin-bottom:-10px;text-align:center}\n#fwHub#fwHub .fw-finish button[data-ende-sichern]{background:#ffb5640f!important;border-radius:0 0 12px 12px!important}\n#fwHub .fw-finish #fwMsg~p{text-align:center}\n@media(min-width:700px){#fwHub:has(>.fw-b.fw-finish){background-size:cover,cover,100% auto!important;background-position:center,center,center 16%!important}}\n@media(prefers-reduced-motion:no-preference){\n#fwHub .fw-finish .fb-stimmung{animation:fbArrive .25s ease-out backwards}\n#fwHub .fw-finish .fb-stimmung:nth-child(2){animation-delay:45ms}\n#fwHub .fw-finish .fb-stimmung:last-child{animation-delay:90ms}\n@keyframes fbArrive{from{transform:translateY(7px);opacity:0}}\n}\n";document.head.appendChild(s);})();
 /* svm161: Tagebuch dauerhaft (433, Präfix tb, TB). Albert, 19.12.2026: Entwicklung über Jahre, „wenn es geht, für immer“.
    Das Tagebuch in svm107 hält nur sieben Tage im Gerät. Mit Einwilligung beobachtet dieses Modul jeden Schreibvorgang auf
    `sv-journal-v1:<Konto>`: Geänderte Tage gehen auf den Server, Tage, die das Gerät nach sieben Tagen fallen lässt, bleiben dort als
