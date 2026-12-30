@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.988', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.989', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14959,9 +14959,20 @@ function svzTicket(h){
   try{
     const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
     sessionStorage.setItem('sv-ziel-offen',token);
+    const ticket=SVZ.ticket={ziel};
     return ()=>{
+      if(SVZ.ticket!==ticket)return;
+      delete SVZ.ticket;
       const forget=()=>{try{if(sessionStorage.getItem('sv-ziel-offen')===token)sessionStorage.removeItem('sv-ziel-offen')}catch{}};
-      const dialog=document.querySelector('dialog[open]:last-of-type');
+      // Eine Jugendfreigabe liegt oft über der weiterhin geöffneten Meldung.
+      // Auch bei erneutem Tipp auf dieselbe Anfrage gehört das Ziel zum Dialog.
+      if(ticket.jugend){
+        const dlg=ticket.jugend;
+        if(!dlg.open||!dlg.isConnected)forget();
+        else dlg.addEventListener('close',forget,{once:true});
+        return;
+      }
+      const dialog=Array.from(document.querySelectorAll('dialog[open]')).at(-1);
       const overlay=document.querySelector('#overlay.open');
       if(overlay&&typeof MutationObserver!=='undefined'){
         const watch=new MutationObserver(()=>{if(!overlay.classList.contains('open')){watch.disconnect();forget()}});
@@ -15131,7 +15142,13 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     if(typeof jkDirekt696==='function'){const ziel=M.every(m=>m.data.anfrage===anfrage)?anfrage:null;
       if(ziel!=null&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ziel)){kToast('Diese Anfrage ist nicht verfügbar.');return;}
       gelesen.meldungen=JSON.stringify(M.map(m=>m.id).sort());
-      await jkDirekt696(gelesen,ziel);return;}
+      const ticket=SVZ.ticket;
+      const opening=jkDirekt696(gelesen,ziel);
+      if(ticket?.ziel==='meldung='+ids.join(',')){
+        const dlg=document.querySelector('dialog.jk-direkt696[open]');
+        if(dlg?.jkOwner===owner)ticket.jugend=dlg;
+      }
+      await opening;return;}
     kToast('Anfrage kann gerade nicht geöffnet werden. Bitte aktualisieren.');
     return;
   }
@@ -20703,6 +20720,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.989',v:'0.99.989',datum:'2026-12-30',titel:'B-Jugend',kurz:'Spieleranfragen aus Mitteilungen',punkte:[{t:'Eine geschlossene Jugendfreigabe öffnet sich beim Neuladen nicht erneut. Ein neuerer Hinweis bleibt erhalten.'}]},
   {id:'0.99.988',v:'0.99.988',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor erneut verbinden',punkte:[{t:'Eine offene Bluetooth-Auswahl aus dem vorherigen Konto blockiert die nächste Verbindung nicht mehr.'}]},
   {id:'0.99.986',v:'0.99.986',datum:'2026-12-30',titel:'Verträge',kurz:'Kontowechsel abgesichert',punkte:[{t:'Nach einem Konto- oder Rechtewechsel bleiben alte Vertrags- und Rechnungsdaten ausgeblendet.'}]},
   {id:'0.99.985',v:'0.99.985',datum:'2026-12-30',titel:'Nutzer & Rollen',kurz:'Schneller zum Team',punkte:[{t:'Die Kontensuche steht vor dem Einladungsformular. Offene Einladungen, Rollen und Datenprüfung findest du im Menü oben rechts.'}]},
