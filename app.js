@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1044', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1046', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20864,6 +20864,8 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},
+  {id:'0.99.1045',v:'0.99.1045',datum:'2026-12-30',titel:'Run Club',kurz:'Live-Strecke nach dem Neustart.',punkte:[{t:'Mit dem neuen Android-Build knüpft die Anzeige beim Fortsetzen an den letzten genauen GPS-Punkt an.'}]},
   {id:'0.99.1044',v:'0.99.1044',datum:'2026-12-30',titel:'Live-Puls',kurz:'Einheitliche Anzeige beim Training.',punkte:[{t:'Fit-Inn und Run Club prüfen den Uhrenpuls jetzt mit denselben Grenzwerten.'}]},
   {id:'0.99.1043',v:'0.99.1043',datum:'2026-12-30',titel:'Spielermarkt',kurz:'Klarere Tabellenansicht.',punkte:[{t:'Die Tabelle erscheint, sobald Spieler in deiner Auswahl sind.'}]},
   {id:'0.99.1042',v:'0.99.1042',datum:'2026-12-30',titel:'Fehlerberichte',kurz:'Aktuelle Vorschau beim Senden.',punkte:[{t:'Ist der Verlauf abgelaufen, bleibt dein Text zum Prüfen erhalten.'}]},
@@ -50604,6 +50606,40 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function s114Guide(){
   return window.svAppWechsel(s114Geraet,s114Stand,s114Nativ,S114_APPLE);
+}
+
+// Bleibt im Browser auch nach „Später“ erreichbar. Kein Rückschluss auf eine
+// Installation in einem anderen Browser oder auf einem anderen Gerät.
+function s114Mehr(){
+  const sheet=document.getElementById('moreSheet');
+  if(!sheet)return;
+  const old=sheet.querySelector('[data-s114-install]');
+  if(s114Nativ()||s114Geraet()!=='android'||!window.svAppWechsel){
+    old?.remove();return;
+  }
+  const anchor=sheet.querySelector(':scope > h4, :scope > .meline');
+  if(old){old.querySelector('span').textContent='App installieren';if(old.nextElementSibling!==anchor)sheet.insertBefore(old,anchor);return;}
+  const button=document.createElement('button');
+  button.type='button';button.dataset.s114Install='';
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>App installieren</span>';
+  button.onclick=async()=>{
+    if(s114Nativ())return;
+    if(await s114Guide()){
+      svSheet(false);
+      return;
+    }
+    button.querySelector('span').textContent='Erst die offene Ansicht schließen';
+  };
+  sheet.insertBefore(button,anchor);
+}
+if(typeof svSheet==='function'){
+  const previousSheet114=svSheet;
+  svSheet=function(open){
+    const value=previousSheet114.apply(this,arguments);
+    if(open)s114Mehr();
+    return value;
+  };
 }
 
 (function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n\n.s114-karte [data-s114-feedback]:empty{display:none}\n"; document.head.appendChild(s); }catch(e){} })();
@@ -81009,7 +81045,7 @@ const P696Tracker = (() => {
         let id;
         if(iosGps)watchStarted=Date.parse(run.data.beginn);
         const liveActivity=run.liveActivity===true;
-        const lastFix=iosGps&&liveActivity?run.data.punkte.filter(E.genau).at(-1):null;
+        const lastFix=liveActivity&&spielt(run)?run.data.punkte.findLast(E.genau):null;
         const binding=iosGps?{liveActivity,baseMeters:run.preview||0,baseSeconds:run.moving||0,
           baseUntil:(run.data.punkte.at(-1)?.[0]||0)*1000,gapSpeed:grenze(run),
           ...(lastFix?{basePoint:lastFix.slice(0,4)}:{}),account:uid,recording:crypto.randomUUID(),runId:run.id,since:watchStarted,until:run.until}:useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
@@ -81018,7 +81054,8 @@ const P696Tracker = (() => {
         const options={...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3};
         if(liveActivity&&window.Capacitor?.getPlatform?.()==='android')options.runNotice={
           since:watchStarted,until:run.until,start:run.data.punkte.length?Date.parse(run.data.beginn):0,
-          meters:run.preview||0,challenge:spielt(run),limit:grenze(run)
+          meters:run.preview||0,challenge:spielt(run),limit:grenze(run),
+          ...(lastFix?{basePoint:lastFix.slice(0,4)}:{})
         };
         let revision=0,ackBatch;
         const listener=rev=>(loc,err)=>{

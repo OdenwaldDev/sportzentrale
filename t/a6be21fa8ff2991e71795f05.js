@@ -79,6 +79,40 @@ function s114Guide(){
   return window.svAppWechsel(s114Geraet,s114Stand,s114Nativ,S114_APPLE);
 }
 
+// Bleibt im Browser auch nach „Später“ erreichbar. Kein Rückschluss auf eine
+// Installation in einem anderen Browser oder auf einem anderen Gerät.
+function s114Mehr(){
+  const sheet=document.getElementById('moreSheet');
+  if(!sheet)return;
+  const old=sheet.querySelector('[data-s114-install]');
+  if(s114Nativ()||s114Geraet()!=='android'||!window.svAppWechsel){
+    old?.remove();return;
+  }
+  const anchor=sheet.querySelector(':scope > h4, :scope > .meline');
+  if(old){old.querySelector('span').textContent='App installieren';if(old.nextElementSibling!==anchor)sheet.insertBefore(old,anchor);return;}
+  const button=document.createElement('button');
+  button.type='button';button.dataset.s114Install='';
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>App installieren</span>';
+  button.onclick=async()=>{
+    if(s114Nativ())return;
+    if(await s114Guide()){
+      svSheet(false);
+      return;
+    }
+    button.querySelector('span').textContent='Erst die offene Ansicht schließen';
+  };
+  sheet.insertBefore(button,anchor);
+}
+if(typeof svSheet==='function'){
+  const previousSheet114=svSheet;
+  svSheet=function(open){
+    const value=previousSheet114.apply(this,arguments);
+    if(open)s114Mehr();
+    return value;
+  };
+}
+
 (function(){ try{ const s=document.createElement('style'); s.id='svm114css'; s.textContent=".s114-karte{display:grid;gap:10px;border:1px solid rgba(91,155,255,.4);background:linear-gradient(180deg,rgba(47,107,255,.14),rgba(47,107,255,.04))}\n.s114-kopf{display:flex;gap:12px;align-items:flex-start}\n.s114-kopf img{flex:none;border-radius:11px}\n.s114-kopf b{display:block;font-size:17px}\n.s114-kopf small{display:block;color:var(--ink2,#a9b3c7);line-height:1.4;margin-top:2px}\n.s114-p{margin:0;font-size:14px;color:var(--ink2,#a9b3c7)}\n.s114-akt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}\n.s114-akt .btn{min-height:48px;justify-content:center;text-decoration:none}\n\n.s114-karte [data-s114-feedback]:empty{display:none}\n"; document.head.appendChild(s); }catch(e){} })();
 /* =====================================================================
    Beta 0.99.54 · Das Menü „Mehr“ nach Bereichen, als Ordner

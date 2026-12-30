@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.1044">
+<meta name="app-build" content="beta-0.99.1046">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4307,6 +4307,24 @@ body dialog.wechsel .wechselNav{position:static;inset:auto;display:flex;width:10
 .g-install[data-guide] a[data-wechsel]{display:flex;justify-content:center;align-items:center;min-height:46px;background:#c5e5bb;color:#112118;text-decoration:none;border-radius:15px}
 .g-install[data-guide] a[data-wechsel]:focus-visible{outline:2px solid white;outline-offset:3px}
 .g-install[data-guide] a[data-wechsel]:active{background:#a9cfa1}
+
+#moreSheet [data-s114-install]{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:12px 16px;margin:8px 0;border:0;border-radius:16px;background:#24332f;color:#c5e5bb;font:650 16px/1.3 InterV,system-ui;text-align:left}
+#moreSheet [data-s114-install]::after{content:'›';margin-left:auto;font-size:22px}
+#moreSheet [data-s114-install]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:600px){
+ dialog.wechsel{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+ .wechsel header{height:clamp(112px,23dvh,220px)}
+ .wechsel section{padding-top:12px}
+ .wechsel h2{font-family:Heim,InterV,system-ui;font-size:clamp(30px,8vw,40px)}
+}
+@media(max-height:700px){.wechsel header{height:96px}.wechsel section{padding-top:4px}.wechsel button,.wechsel a,.wechsel summary{min-height:44px;margin-top:5px;padding:7px}.wechsel .wechselNav{margin-top:5px}}
+.wechsel a.wechselHilfe{font:500 13px/1.4 InterV,system-ui;color:#b8c5c1;background:transparent;min-height:44px;margin:0}
+
+.wechsel[data-etappe] header{background-image:linear-gradient(180deg,transparent 5%,#141c1b33 40%,#141c1b 100%),var(--wechsel-foto,url(partner/heim-nebel.webp))}
+.wechsel[data-etappe="1"]{--wechsel-foto:url(project696/media/696-bahn.webp)}
+.wechsel[data-etappe="2"]{--wechsel-foto:url(partner/fitinn-kraft-hd.webp)}
+.wechsel[data-etappe="3"]{--wechsel-foto:url(project696/media/696-zielblick.webp)}
+@media(max-width:600px) and (min-height:660px){.wechsel[data-etappe] header{height:clamp(150px,27dvh,260px)}}
 </style><meta name="color-scheme" content="dark"><style>html{background-color:#141819;color-scheme:only dark}</style>
 </head>
 <body>
@@ -4833,10 +4851,10 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1044", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1046", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
-<script src="boot.js?v=b571c3f1f1e8"></script>
+<script src="boot.js?v=c911891c85a3"></script>
 <script>
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{

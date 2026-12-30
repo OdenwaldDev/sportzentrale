@@ -729,7 +729,7 @@ const P696Tracker = (() => {
         let id;
         if(iosGps)watchStarted=Date.parse(run.data.beginn);
         const liveActivity=run.liveActivity===true;
-        const lastFix=iosGps&&liveActivity?run.data.punkte.filter(E.genau).at(-1):null;
+        const lastFix=liveActivity&&spielt(run)?run.data.punkte.findLast(E.genau):null;
         const binding=iosGps?{liveActivity,baseMeters:run.preview||0,baseSeconds:run.moving||0,
           baseUntil:(run.data.punkte.at(-1)?.[0]||0)*1000,gapSpeed:grenze(run),
           ...(lastFix?{basePoint:lastFix.slice(0,4)}:{}),account:uid,recording:crypto.randomUUID(),runId:run.id,since:watchStarted,until:run.until}:useSystemGps?{account:uid,recording:crypto.randomUUID()}:{};
@@ -738,7 +738,8 @@ const P696Tracker = (() => {
         const options={...binding,backgroundTitle:'696 Run Club',backgroundMessage:'Dein Lauf wird aufgezeichnet.',requestPermissions:true,stale:false,distanceFilter:3};
         if(liveActivity&&window.Capacitor?.getPlatform?.()==='android')options.runNotice={
           since:watchStarted,until:run.until,start:run.data.punkte.length?Date.parse(run.data.beginn):0,
-          meters:run.preview||0,challenge:spielt(run),limit:grenze(run)
+          meters:run.preview||0,challenge:spielt(run),limit:grenze(run),
+          ...(lastFix?{basePoint:lastFix.slice(0,4)}:{})
         };
         let revision=0,ackBatch;
         const listener=rev=>(loc,err)=>{

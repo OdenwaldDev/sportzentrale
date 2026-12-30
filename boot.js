@@ -453,6 +453,7 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
     const b=document.createElement('button');b.type='button';b.textContent=text;b.className=stil;b.onclick=aktion;feld.append(b);
   }
   function zeige(titel,info,label='SVBSC App'){
+    delete dialog.dataset.etappe;
     dialog.onkeydown=null;dialog.wechselSeite=null;
     feld.innerHTML='<small>'+label+'</small><h2 tabindex="-1" id="wechselTitel">'+titel+'</h2><p>'+info+'</p>';
     if(dialog.open)feld.querySelector('h2').focus({preventScroll:true});
@@ -481,7 +482,7 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
     const key='svbsc.wechsel.'+os;
     const schritte=android?[
       ['Der Gruppe beitreten','Wähle das Google-Konto aus deinem Play Store. Tippe bei Google auf „Gruppe beitreten“ und komm hierher zurück.','Google-Gruppe öffnen',gruppe.href,'Ich bin Mitglied'],
-      ['Test freischalten','Nutze dasselbe Google-Konto. Bestätige auf der Testseite, dass du teilnehmen möchtest.','Zum Google Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc','Ich bin Tester']
+      ['Test freischalten','Tippe mit demselben Google-Konto auf „Tester werden“. Bleib bitte mindestens 14 Tage dabei.','Zum Google Play-Test','https://play.google.com/apps/testing/pro.kaderwerk.svbsc','Ich bin Tester']
     ]:[];
     const store=android?'https://play.google.com/store/apps/details?id=pro.kaderwerk.svbsc':S114_APPLE;
     schritte.push(['App installieren',android?'Tippe im Play Store auf „Installieren“. Steht dort „Öffnen“, ist die App schon da.':'Tippe im App Store auf „Laden“. Steht dort „Öffnen“, ist die App schon da.',android?'Play Store öffnen':'App Store öffnen',store,'Die App ist installiert'],
@@ -490,6 +491,7 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
       const [titel,info,link,url,weiter]=schritte[i];
       try{localStorage.setItem(key,String(i));}catch(e){}
       zeige(titel,info,(android?'Android':'iPhone und iPad')+' · '+(i+1)+' von '+schritte.length);
+      if(android)dialog.dataset.etappe=String(i);
       const balken=document.createElement('progress');balken.value=i+1;balken.max=schritte.length;balken.setAttribute('aria-label','Schritt');feld.querySelector('small').after(balken);
       const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link;feld.append(a);
       const blatt=(richtung)=>{
@@ -523,7 +525,14 @@ window.svAppWechsel=async function(s114Geraet,s114Stand,s114Nativ,S114_APPLE){
         hilfe.innerHTML='<summary>App nicht gefunden?</summary>Prüfe, ob im Play Store dasselbe Konto wie in der Gruppe aktiv ist. Nach der Freigabe kann es einige Minuten dauern.';
         feld.append(hilfe);
       }
-      feld.append(nav);if(!i)taste('Gerät ändern',auswahl,'leise');
+      feld.append(nav);
+      if(android){
+        const help=document.createElement('a');
+        help.className='wechselHilfe';help.target='_blank';help.rel='noopener noreferrer';
+        help.href='https://wa.me/4917663111991?text='+encodeURIComponent('Hi Albert, ich brauche bei der Android-Installation Hilfe beim Schritt „'+titel+'“.');
+        help.textContent='WhatsApp-Hilfe';feld.append(help);
+      }
+      if(!i)taste('Gerät ändern',auswahl,'leise');
     }
     let i=0;
     try{i=Number(localStorage.getItem(key));}catch(e){}
