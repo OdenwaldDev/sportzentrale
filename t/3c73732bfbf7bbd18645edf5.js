@@ -745,8 +745,8 @@ function s84Hook(){
       args = Object.assign({}, args, { p }); }
     if(fn === 'kabine_bot_einzeln'){ const a = Object.assign({ p_team:s84Team() }, args || {}); if(a.p_team === '2') a.p_template = null; return rpc('kabine_bot_einzeln_team', a, opt); }
     // Gruppenlink je Mannschaft: wer den Link der Zweiten hat, sieht nur deren Abstimmungen
-    if(fn === 'team_link'){ const t = s84Team(), P = Promise.resolve(rpc('team_link_team', { p_team:t, p_new:!!(args && args.p_new) }, opt))
-        .then(r => { if(r && !r.error && r.data){ KB.links = KB.links || {}; KB.links[t] = r.data; } return r; });
+    if(fn === 'team_link'){ const valid=s84LinkSitzung(),t = s84Team(), P = Promise.resolve(rpc('team_link_team', { p_team:t, p_new:!!(args && args.p_new) }, opt))
+        .then(r => { if(valid() && r && !r.error && r.data){ KB.links = KB.links || {}; KB.links[t] = r.data; } return r; });
       return { then:(a, b) => P.then(a, b), catch:f => P.catch(f), finally:f => P.finally(f) }; }
     return rpc(fn, args, opt); };
   // Edge Function: „Testnachricht“ und „Jetzt prüfen“ gelten der gewählten Mannschaft
@@ -755,18 +755,43 @@ function s84Hook(){
 }
 if(typeof kbLoadKern === 'function'){ const _kl84 = kbLoadKern; kbLoadKern = async function(){ s84Hook(); return _kl84.apply(this, arguments); }; }
 // Einstellungen der gerade gewählten Mannschaft laden (nach dem Umschalten)
+function s84LinkSitzung(){
+  const owner=KB.owner,lauf=KB.lauf,links=KB.links;
+  return ()=>!!owner&&owner===kbKonto()&&KB.owner===owner&&KB.lauf===lauf&&KB.links===links&&kbAbstRecht();
+}
 function s84BotLaden(){
+  const valid=s84LinkSitzung();
+  if(!valid())return;
   if(S84.botP) return S84.botP; s84Hook();
-  S84.botP = (async () => { try{ const r = await SVB.sb.rpc('kabine_bot_get'); if(!r.veraltet) KB.bot = r.data || null; }catch(e){} })().finally(() => { S84.botP = null; });
+  S84.botP = (async () => { try{ const r = await SVB.sb.rpc('kabine_bot_get'); if(valid()&&!r.veraltet) KB.bot = r.data || null; }catch(e){} })().finally(() => { S84.botP = null; });
   return S84.botP;
 }
 function s84BotPasst(){ return !!(KB.bot && (KB.bot.team || '1') === s84Team()); }
 { const _cs84 = mnCtxSet; mnCtxSet = function(){ const r = _cs84.apply(this, arguments);
-  try{ if(r && typeof KB !== 'undefined'){ KB.link = (KB.links || {})[s84Team()] || null; if(KB.loaded) s84BotLaden(); } }catch(e){} return r; }; }
+  try{ if(r && typeof KB !== 'undefined' && s84LinkSitzung()()){ KB.link = (KB.links || {})[s84Team()] || null; if(KB.loaded) s84BotLaden(); } }catch(e){} return r; }; }
 // Link einer Abstimmung immer mit dem Gruppenlink ihrer Mannschaft (auch auf der Startseite und im Pop-up)
-async function s84Links(){ s84Hook(); KB.links = KB.links || {};
-  for(const t of ['1', '2']) if(!KB.links[t]){ try{ const r = await SVB.sb.rpc('team_link_team', { p_team:t, p_new:false }); if(!r.error && r.data) KB.links[t] = r.data; }catch(e){} } }
-if(typeof kbLoadKern === 'function'){ const _kl84b = kbLoadKern; kbLoadKern = async function(){ const r = await _kl84b.apply(this, arguments); try{ if(canTraining()){ await s84Links(); KB.link = KB.links[s84Team()] || KB.link; } }catch(e){} return r; }; }
+async function s84Links(){
+  const valid=s84LinkSitzung();
+  if(!valid())return;
+  s84Hook();
+  for(const t of ['1','2']){
+    if(!valid())return;
+    if(KB.links[t])continue;
+    try{
+      const r=await SVB.sb.rpc('team_link_team',{p_team:t,p_new:false});
+      if(valid()&&!r.error&&r.data)KB.links[t]=r.data;
+    }catch(e){}
+  }
+}
+if(typeof kbLoadKern==='function'){const original=kbLoadKern;kbLoadKern=async function(){
+  const valid=s84LinkSitzung();
+  const result=await original.apply(this,arguments);
+  if(valid()){
+    await s84Links();
+    if(valid())KB.link=KB.links[s84Team()]||KB.link;
+  }
+  return result;
+};}
 if(typeof kbUrl === 'function'){ const _ku84 = kbUrl; kbUrl = function(poll){
   const p = poll && ((KB._p31all || KB.polls || []).find(x => x.id === poll)), t = p ? (p.team || '1') : s84Team(), alt = KB.link;
   if(KB.links && KB.links[t]) KB.link = KB.links[t];

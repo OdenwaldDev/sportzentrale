@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.998', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.999', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -6584,9 +6584,14 @@ function kbIgnore(ref){ try{ const s=kbIgnored(); s.add(ref); localStorage.setIt
 function kbKonto(){
   return !window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id||null;
 }
-function kbKassenRecht(){
+function kbKassenRecht(){return kbBereich("kasse")}
+function kbBereich(key){
   const uid=kbKonto();
-  return !!uid&&canTraining()&&typeof SVR!=='undefined'&&SVR.loaded===true&&SVR.konto==='svbc-rechte-'+uid&&svDarf('kasse')===true;
+  return !!uid&&canTraining()&&typeof SVR!=='undefined'&&SVR.loaded===true&&SVR.konto==='svbc-rechte-'+uid&&svDarf(key)===true;
+}
+function kbAbstRecht(){return kbBereich('mannschaft:abstimmungen')}
+function kbAbstLeeren(){
+  Object.assign(KB,{polls:[],votes:[],link:null,links:{},_p31all:[],_p31f:null,bot:null,popup:false,pollFehler:true});
 }
 function kbKasseLeeren(){
   Object.assign(KB,{ich:null,kasseFehler:true,cfg:{},kat:[],buch:[]});
@@ -6594,10 +6599,11 @@ function kbKasseLeeren(){
 function kbAbgleichKonto(){
   const uid=kbKonto();
   if(KB.owner!==uid){
-    kbKasseLeeren();
+    kbAbstLeeren();kbKasseLeeren();
     Object.assign(KB,{owner:uid,loaded:false,loading:false,loadP:null,lauf:null,polls:[],votes:[],link:null,bot:null,popup:false});
   }
   if(!kbKassenRecht())kbKasseLeeren();
+  if(!kbAbstRecht())kbAbstLeeren();
   return uid;
 }
 async function kbLoad(force){
@@ -6621,22 +6627,24 @@ async function kbLoadKern(aktiv=()=>true){
   try{
     if(!SVR.loaded||SVR.konto!=='svbc-rechte-'+kbKonto())try{await svrLoad()}catch{}
     if(!aktiv())return;
-    const geld=kbKassenRecht();
+    const geld=kbKassenRecht(),abst=kbAbstRecht();
     const since=TRC.addDays(trToday(),-120);
-    const [p,c,k,b]=await Promise.all([SVB.sb.from('polls').select('*').gte('datum',since).order('datum',{ascending:false}).limit(120),
+    const [p,c,k,b]=await Promise.all([abst?SVB.sb.from('polls').select('*').gte('datum',since).order('datum',{ascending:false}).limit(120):{data:[]},
       geld?SVB.sb.from('kasse_cfg').select('*').eq('id',1).maybeSingle():{}, geld?SVB.sb.from('kasse_katalog').select('*').order('sort').order('titel').limit(200):{},
       geld?SVB.sb.from('kasse_buchungen').select('*').order('datum',{ascending:false}).order('created_at',{ascending:false}).limit(3000):{}]);
     if(!aktiv())return;
     KB.pollFehler=!!p.error||!Array.isArray(p.data);
     kbKasseLeeren();
-    KB.polls=p.data||[];
+    const lesen=abst&&kbAbstRecht();
+    if(!lesen)kbAbstLeeren();
+    else KB.polls=Array.isArray(p.data)?p.data:[];
     const sicher=async fn=>{try{const r=await fn();return r&&!r.error?r.data:null}catch{return null}};
     const ids=KB.polls.map(x=>x.id);
     const [bot,popup,ich,votes]=await Promise.all([
-      sicher(()=>SVB.sb.rpc('kabine_bot_get')),sicher(()=>SVB.sb.rpc('kabine_popup_get')),
+      lesen?sicher(()=>SVB.sb.rpc('kabine_bot_get')):null,lesen?sicher(()=>SVB.sb.rpc('kabine_popup_get')):null,
       geld&&kbKassenRecht()?sicher(()=>SVB.sb.rpc('kasse_ich')):null,
       ids.length?sicher(()=>SVB.sb.from('poll_votes').select('*').in('poll_id',ids).limit(5000)):[],
-      KB.link?null:sicher(()=>kbLink())
+      !lesen||KB.link?null:sicher(()=>kbLink())
     ]);
     if(!aktiv())return;
     KB.bot=bot||null;KB.popup=!!popup;
@@ -6645,11 +6653,12 @@ async function kbLoadKern(aktiv=()=>true){
     }
     KB.pollFehler=KB.pollFehler||!Array.isArray(votes);
     KB.votes=Array.isArray(votes)?votes:[];
+    if(!lesen||!kbAbstRecht())kbAbstLeeren();
     KB.loaded=true;
   }catch(e){ if(!aktiv())return;kbKasseLeeren();KB.pollFehler=true;console.warn('Kabine',e); KB.loaded=true; }
 }
 function kbAfter(){ try{ if(document.querySelector('#panel-kabine.active'))kbRender(); }catch(e){ console.warn(e); } try{ kbHomeCard(); }catch(e){} try{ if(!document.querySelector('#panel-kabine.active')){ kbPopup(); kbKassePopup(); } }catch(e){ console.warn(e); } }
-async function kbLink(renew){ const owner=kbKonto(),lauf=KB.lauf;const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); if(!owner||kbKonto()!==owner||lauf!==KB.lauf)throw Error('Ansicht gewechselt'); KB.link=data; return data; }
+async function kbLink(renew){ if(!kbAbstRecht())throw Error("Keine Freigabe"); const owner=kbKonto(),lauf=KB.lauf;const {data,error}=await SVB.sb.rpc('team_link',{p_new:!!renew}); if(error)throw new Error(error.message); if(!owner||kbKonto()!==owner||lauf!==KB.lauf||!kbAbstRecht())throw Error('Ansicht gewechselt'); KB.link=data; return data; }
 function kbBase(){ return svBasis(); }
 function kbUrl(poll){ const L=KB.bot&&KB.bot.link_url; if(L&&L!==kbBase()&&KB.link)return L+encodeURIComponent(KB.link)+(poll?'#a='+poll:'');
   return kbBase()+'team.html#k='+encodeURIComponent(KB.link||'')+(poll?'&a='+poll:''); }
@@ -6675,7 +6684,11 @@ function kbRender(){
   if(!kbAbgleichKonto()){P.replaceChildren();return;}
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Die Kabine sehen Trainer, Kaderplanung und Vorstand.</div></div>'; return; }
   if(!KB.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Kabine …</div></div>'; kbLoad(); return; }
-  const tabs=[['abst','Abstimmungen'],['kasse','Mannschaftskasse'],['kontakte','Kontakte'],['link','Automatik']].filter(([key])=>key!=='kasse'||kbKassenRecht());
+  const tabs=[['abst','Abstimmungen'],['kasse','Mannschaftskasse'],['kontakte','Kontakte'],['link','Automatik']].filter(([key])=>key==='kasse'?kbKassenRecht():key==='kontakte'?kbBereich('mannschaft:kontakte'):kbAbstRecht());
+  if(KB.view!=='kasse'&&!tabs.some(([key])=>key===KB.view)){
+    if(!tabs.length){P.innerHTML='<p role="status">Keine Freigabe für die Kabine.</p>';return}
+    KB.view=tabs[0][0];
+  }
   const kasse=KB.view==='kasse';
   if(kasse&&!kbKassenRecht()&&SVR.loaded&&SVR.konto==='svbc-rechte-'+kbKonto()){
     P.innerHTML='<div class="card"><p role="status">Die Mannschaftskasse ist für dich nicht freigeschaltet.</p></div>';return;
@@ -20728,6 +20741,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.999',v:'0.99.999',datum:'2026-12-30',titel:'Kabine',kurz:'Passende Ansichten für deine Aufgaben',punkte:[{t:'Die Kabine zeigt nur freigegebene Bereiche. Wer nur die Kasse verwaltet, lädt keine Abstimmungen oder Gruppenlinks mehr.'}]},
   {id:'0.99.998',v:'0.99.998',datum:'2026-12-30',titel:'Scouting',kurz:'Zwischen Radar und Rohdiamanten wechseln',punkte:[{t:'Die Tastaturauswahl folgt dem geöffneten Bereich, auch beim Zurückgehen. Screenreader können die aktive Auswahl erkennen.'}]},
   {id:'0.99.997',v:'0.99.997',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Pulswerte bei schwacher Verbindung',punkte:[{t:'Fit-Inn und Run Club berücksichtigen die Übertragungszeit und fragen bei einer hängenden Verbindung erneut nach. Ab 15 Sekunden wird ein Messwert ausgeblendet.'}]},
   {id:'0.99.996',v:'0.99.996',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Live-Puls beim Kontowechsel',punkte:[{t:'Beim Wechsel des Kontos werden verspätete Pulswerte vom Bluetooth-Gurt verworfen. Erst wenn das neue Konto geladen ist, kannst du den Gurt erneut verbinden.'}]},
@@ -37707,8 +37721,8 @@ function s84Hook(){
       args = Object.assign({}, args, { p }); }
     if(fn === 'kabine_bot_einzeln'){ const a = Object.assign({ p_team:s84Team() }, args || {}); if(a.p_team === '2') a.p_template = null; return rpc('kabine_bot_einzeln_team', a, opt); }
     // Gruppenlink je Mannschaft: wer den Link der Zweiten hat, sieht nur deren Abstimmungen
-    if(fn === 'team_link'){ const t = s84Team(), P = Promise.resolve(rpc('team_link_team', { p_team:t, p_new:!!(args && args.p_new) }, opt))
-        .then(r => { if(r && !r.error && r.data){ KB.links = KB.links || {}; KB.links[t] = r.data; } return r; });
+    if(fn === 'team_link'){ const valid=s84LinkSitzung(),t = s84Team(), P = Promise.resolve(rpc('team_link_team', { p_team:t, p_new:!!(args && args.p_new) }, opt))
+        .then(r => { if(valid() && r && !r.error && r.data){ KB.links = KB.links || {}; KB.links[t] = r.data; } return r; });
       return { then:(a, b) => P.then(a, b), catch:f => P.catch(f), finally:f => P.finally(f) }; }
     return rpc(fn, args, opt); };
   // Edge Function: „Testnachricht“ und „Jetzt prüfen“ gelten der gewählten Mannschaft
@@ -37717,18 +37731,43 @@ function s84Hook(){
 }
 if(typeof kbLoadKern === 'function'){ const _kl84 = kbLoadKern; kbLoadKern = async function(){ s84Hook(); return _kl84.apply(this, arguments); }; }
 // Einstellungen der gerade gewählten Mannschaft laden (nach dem Umschalten)
+function s84LinkSitzung(){
+  const owner=KB.owner,lauf=KB.lauf,links=KB.links;
+  return ()=>!!owner&&owner===kbKonto()&&KB.owner===owner&&KB.lauf===lauf&&KB.links===links&&kbAbstRecht();
+}
 function s84BotLaden(){
+  const valid=s84LinkSitzung();
+  if(!valid())return;
   if(S84.botP) return S84.botP; s84Hook();
-  S84.botP = (async () => { try{ const r = await SVB.sb.rpc('kabine_bot_get'); if(!r.veraltet) KB.bot = r.data || null; }catch(e){} })().finally(() => { S84.botP = null; });
+  S84.botP = (async () => { try{ const r = await SVB.sb.rpc('kabine_bot_get'); if(valid()&&!r.veraltet) KB.bot = r.data || null; }catch(e){} })().finally(() => { S84.botP = null; });
   return S84.botP;
 }
 function s84BotPasst(){ return !!(KB.bot && (KB.bot.team || '1') === s84Team()); }
 { const _cs84 = mnCtxSet; mnCtxSet = function(){ const r = _cs84.apply(this, arguments);
-  try{ if(r && typeof KB !== 'undefined'){ KB.link = (KB.links || {})[s84Team()] || null; if(KB.loaded) s84BotLaden(); } }catch(e){} return r; }; }
+  try{ if(r && typeof KB !== 'undefined' && s84LinkSitzung()()){ KB.link = (KB.links || {})[s84Team()] || null; if(KB.loaded) s84BotLaden(); } }catch(e){} return r; }; }
 // Link einer Abstimmung immer mit dem Gruppenlink ihrer Mannschaft (auch auf der Startseite und im Pop-up)
-async function s84Links(){ s84Hook(); KB.links = KB.links || {};
-  for(const t of ['1', '2']) if(!KB.links[t]){ try{ const r = await SVB.sb.rpc('team_link_team', { p_team:t, p_new:false }); if(!r.error && r.data) KB.links[t] = r.data; }catch(e){} } }
-if(typeof kbLoadKern === 'function'){ const _kl84b = kbLoadKern; kbLoadKern = async function(){ const r = await _kl84b.apply(this, arguments); try{ if(canTraining()){ await s84Links(); KB.link = KB.links[s84Team()] || KB.link; } }catch(e){} return r; }; }
+async function s84Links(){
+  const valid=s84LinkSitzung();
+  if(!valid())return;
+  s84Hook();
+  for(const t of ['1','2']){
+    if(!valid())return;
+    if(KB.links[t])continue;
+    try{
+      const r=await SVB.sb.rpc('team_link_team',{p_team:t,p_new:false});
+      if(valid()&&!r.error&&r.data)KB.links[t]=r.data;
+    }catch(e){}
+  }
+}
+if(typeof kbLoadKern==='function'){const original=kbLoadKern;kbLoadKern=async function(){
+  const valid=s84LinkSitzung();
+  const result=await original.apply(this,arguments);
+  if(valid()){
+    await s84Links();
+    if(valid())KB.link=KB.links[s84Team()]||KB.link;
+  }
+  return result;
+};}
 if(typeof kbUrl === 'function'){ const _ku84 = kbUrl; kbUrl = function(poll){
   const p = poll && ((KB._p31all || KB.polls || []).find(x => x.id === poll)), t = p ? (p.team || '1') : s84Team(), alt = KB.link;
   if(KB.links && KB.links[t]) KB.link = KB.links[t];
