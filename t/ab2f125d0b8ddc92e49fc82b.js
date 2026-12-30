@@ -1069,6 +1069,7 @@
     if(t.clientX-start.x>=75&&Math.abs(t.clientY-start.y)<40)history.back();
   },{passive:true});
   async function open(id,initialTab='team'){
+    window.svReportStep?.('run');
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);

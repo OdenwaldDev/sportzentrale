@@ -243,6 +243,7 @@
   }
   window.addEventListener('p696track',checkShare);
   async function freeOpen(junior=false,source){
+    window.svReportStep?.('free');
     const uid=me();
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
     const modal=document.createElement('dialog'),key='sv696/free/v1/'+uid;

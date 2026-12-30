@@ -449,6 +449,7 @@ const SVH={ready:false,pop:false,ignore:0,layer:null,exitAt:0};
 const svUrl=t=>location.pathname+(t==='home'?'':'#'+t);
 function svCurTab(){ const p=document.querySelector('main .panel.active'); return p?p.id.replace('panel-',''):'home'; }
 function svHist(tab){
+  if(['home','team','planung','mehr'].includes(tab))window.svReportStep?.(tab);
   const st={sv:'tab',tab};
   if(!SVH.ready||SVH.pop){ try{ history.replaceState(SVH.ready?st:history.state,'',svUrl(tab)); }catch(e){} return; }
   const cur=history.state;

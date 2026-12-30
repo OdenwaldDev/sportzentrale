@@ -468,6 +468,7 @@ function fwBinden(h){
  }); }
 
 async function fwStart(dayChoice,kabine=false){
+  window.svReportStep?.('pump');
   if(FW.demo&&!FW.demo.valid())return fwSitzungEnde();
   if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
   const who=typeof SVU!=='undefined'?SVU?.id:null;

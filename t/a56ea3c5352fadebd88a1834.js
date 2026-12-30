@@ -496,6 +496,7 @@ function hzWatchArchive(uid,active){
   const n=reset();status('Wähle jetzt auf der Uhr eine Einheit aus. Du hast 45 Sekunden.');
   button('Abbrechen',()=>show());
   try{
+   if(typeof rmTrace!=='undefined')rmTrace.record('watch');
    pendingPick=n;
    const x=await api.watchWorkout({account:uid}).finally(()=>{if(pendingPick===n)pendingPick=null});
    if(!valid(n))return;
@@ -504,19 +505,22 @@ function hzWatchArchive(uid,active){
       !Number.isSafeInteger(x.active_ms)||x.active_ms<=0||!Number.isSafeInteger(x.rest_ms)||x.rest_ms<0||
       !Number.isSafeInteger(x.sets)||x.sets<0||!Number.isFinite(x.meters)||x.meters<0||
       (x.sets?x.meters!==0:!x.meters||x.rest_ms!==0))throw Error();
+   if(typeof rmTrace!=='undefined')rmTrace.record('preview');
    reset();line('Für '+player+' speichern?');training(x);
    button('Im Konto speichern',()=>save(token,x),true);
    button('Abbrechen',()=>show());
-  }catch{if(valid(n))show('stand','Keine Einheit empfangen. Prüfe die Verbindung zur Uhr.')}
+  }catch{if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record('timeout');if(valid(n))show('stand','Keine Einheit empfangen. Prüfe die Verbindung zur Uhr.')}
  }
  async function save(token,x){
   const n=reset();status('Speichere …');
   try{
+   if(typeof rmTrace!=='undefined')rmTrace.record('save');
    const result=await call(n,'import',{p_token:token,p_id:x.id,p_recorded_ms:x.recorded_ms,p_active_ms:x.active_ms,
     p_rest_ms:x.rest_ms,p_sets:x.sets,p_meters:x.meters});
    if(typeof result.neu!=='boolean')throw Error();
+   if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record(result.neu?'saved':'duplicate');
    if(valid(n))show('stand',result.neu?'Einheit gespeichert.':'Schon im Verlauf.');
-  }catch{if(valid(n))show('stand','Speicherung nicht bestätigt. Bitte prüfe deinen Verlauf.')}
+  }catch{if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record('failed');if(valid(n))show('stand','Speicherung nicht bestätigt. Bitte prüfe deinen Verlauf.')}
  }
  async function show(action='stand',message=''){
   const n=reset();status('Prüfe Freigabe …');

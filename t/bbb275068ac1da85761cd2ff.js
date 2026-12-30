@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1041',v:'0.99.1041',datum:'2026-12-30',titel:'Fehler melden',kurz:'Technischen Verlauf freiwillig mitschicken.',punkte:[{t:'Unter Mehr kannst du vor dem Senden die letzten technischen Schritte prüfen. Eingaben, Standorte und Messwerte bleiben aus dem Verlauf heraus.'}]},
   {id:'0.99.1040',v:'0.99.1040',datum:'2026-12-30',titel:'Training von der Uhr',kurz:'Private Vorschau für Wear OS.',punkte:[{t:'Mit den passenden Android- und Uhrversionen können Erwachsene einzelne Einheiten in Health übernehmen. Vor dem Speichern siehst du die Werte und dein Konto.'}]},
   {id:'0.99.1031',v:'0.99.1031',datum:'2026-12-30',titel:'Sportfreigaben',kurz:'Eine Unterschrift für den Jugendzugang.',punkte:[{t:'Eltern wählen GPS und Health freiwillig und einzeln. Die Jugend kann die Auswahl ansehen und widerrufen. Der Gerätestart bleibt getrennt.'}]},
   {id:'0.99.1030',v:'0.99.1030',datum:'2026-12-30',titel:'Rechnungsprüfung',kurz:'Prüfung an die aktuelle Ansicht gebunden.',punkte:[{t:'Nach dem Wechsel des Kontos oder der Liste öffnen sich keine veralteten Rechnungsdetails.'}]},

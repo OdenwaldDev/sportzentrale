@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1040', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1041', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -5713,6 +5713,7 @@ const SVH={ready:false,pop:false,ignore:0,layer:null,exitAt:0};
 const svUrl=t=>location.pathname+(t==='home'?'':'#'+t);
 function svCurTab(){ const p=document.querySelector('main .panel.active'); return p?p.id.replace('panel-',''):'home'; }
 function svHist(tab){
+  if(['home','team','planung','mehr'].includes(tab))window.svReportStep?.(tab);
   const st={sv:'tab',tab};
   if(!SVH.ready||SVH.pop){ try{ history.replaceState(SVH.ready?st:history.state,'',svUrl(tab)); }catch(e){} return; }
   const cur=history.state;
@@ -20859,6 +20860,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1041',v:'0.99.1041',datum:'2026-12-30',titel:'Fehler melden',kurz:'Technischen Verlauf freiwillig mitschicken.',punkte:[{t:'Unter Mehr kannst du vor dem Senden die letzten technischen Schritte prüfen. Eingaben, Standorte und Messwerte bleiben aus dem Verlauf heraus.'}]},
   {id:'0.99.1040',v:'0.99.1040',datum:'2026-12-30',titel:'Training von der Uhr',kurz:'Private Vorschau für Wear OS.',punkte:[{t:'Mit den passenden Android- und Uhrversionen können Erwachsene einzelne Einheiten in Health übernehmen. Vor dem Speichern siehst du die Werte und dein Konto.'}]},
   {id:'0.99.1031',v:'0.99.1031',datum:'2026-12-30',titel:'Sportfreigaben',kurz:'Eine Unterschrift für den Jugendzugang.',punkte:[{t:'Eltern wählen GPS und Health freiwillig und einzeln. Die Jugend kann die Auswahl ansehen und widerrufen. Der Gerätestart bleibt getrennt.'}]},
   {id:'0.99.1030',v:'0.99.1030',datum:'2026-12-30',titel:'Rechnungsprüfung',kurz:'Prüfung an die aktuelle Ansicht gebunden.',punkte:[{t:'Nach dem Wechsel des Kontos oder der Liste öffnen sich keine veralteten Rechnungsdetails.'}]},
@@ -32771,34 +32773,77 @@ const RM_ART = { idee:'Idee', fehler:'Fehler', frage:'Frage', lob:'Lob' };
 const RM_STAND = { neu:'Neu', gesehen:'Gesehen', geplant:'Geplant', umgesetzt:'Umgesetzt', abgelehnt:'Nicht geplant' };
 const RM = { d:null, art:'idee', reiter:'neu' };
 
+// Volatile, fixed vocabulary only. Never inspect error bodies, clicked text or URLs.
+const rmTrace=(()=>{
+ const labels=new Map(Object.entries({
+  offline:'Verbindung verloren',online:'Wieder online',error:'App-Fehler',promise:'Aktion fehlgeschlagen',
+  watch:'Uhr angefragt',preview:'Vorschau geöffnet',timeout:'Uhr nicht erreicht',save:'Speichern gestartet',
+  saved:'Gespeichert',duplicate:'Schon vorhanden',failed:'Speichern unbestätigt',
+  home:'Heute',team:'Team',planung:'Planung',mehr:'Mehr',run:'Run Club',free:'Free Run',pump:'Fit-Inn'
+ }));
+ let owner='',rows=[];
+ function account(){
+  const id=!window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id||'';
+  if(owner!==id){owner=id;rows=[];RM.d=null;RM.art='idee';RM.reiter='neu'}
+  return id;
+ }
+ function record(key){
+  if(!account()||!labels.has(key))return;
+  const now=Date.now();
+  if(rows.length&&rows.at(-1).key===key&&now-rows.at(-1).at<3000)return;
+  rows.push({key,at:now});rows=rows.slice(-12);
+ }
+ function snapshot(){
+  if(!account())return '';
+  const now=Date.now();
+  return rows.filter(x=>now>=x.at&&now-x.at<600000).map(x=>Math.floor((now-x.at)/1000)+' s vorher · '+labels.get(x.key)).join('\n');
+ }
+ for(const key of ['offline','online','error'])window.addEventListener(key,()=>record(key));
+ window.addEventListener('unhandledrejection',()=>record('promise'));
+ window.addEventListener('pagehide',()=>{rows=[];RM.d=null});
+ return {account,record,snapshot};
+})();
+
+window.svReportStep=rmTrace.record;
 function rmGeraet(){ const u = navigator.userAgent || '', s = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? 'App' : 'Browser';
   const os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'anderes';
   return `${os}, ${s}, ${innerWidth}×${innerHeight}`; }
-async function rmLaden(){ const { data, error } = await SVB.sb.rpc('rueckmeldungen_laden'); if(error) throw new Error(svFehlerText(error)); RM.d = data; rmBadge(); return data; }
+async function rmLaden(){ const owner=rmTrace.account(); if(!owner)return; const { data, error } = await SVB.sb.rpc('rueckmeldungen_laden'); if(owner!==rmTrace.account())return; if(error) throw new Error(svFehlerText(error)); RM.d = data; rmBadge(); return data; }
 function rmDatum(t){ try{ return new Date(t).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'2-digit' }); }catch(e){ return ''; } }
 
 function rmOeffnen(reiter){
+  const owner=rmTrace.account();if(!owner)return;
   RM.reiter = reiter || 'neu'; const bereich = (typeof svCurTab === 'function' && svCurTab()) || '', bereichName = ((typeof SV_PAGES !== 'undefined' && SV_PAGES[bereich]) || [bereich || 'Start'])[0];
-  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Idee oder Fehler melden</h2><div class="msub">Was fehlt dir, was stört, was klappt nicht? Jede Meldung landet direkt beim Vorstand.</div></div></div>
+  const M = svModal(`<div class="mhead"><div><h2 style="margin:0">Idee oder Fehler melden</h2><div class="msub">Was fehlt dir, was stört, was klappt nicht? Admin und Verwaltung können deine Meldung lesen.</div></div></div>
     <div class="seg4 rm-seg" role="tablist"><button type="button" role="tab" data-rr="neu">Melden</button><button type="button" role="tab" data-rr="meine">Meine</button><button type="button" role="tab" data-rr="alle" hidden>Alle</button></div>
     <div id="rmI"></div>`);
   const I = M.querySelector('#rmI');
-  const reiterZeigen = () => { M.querySelectorAll('[data-rr]').forEach(b => { b.classList.toggle('on', b.dataset.rr === RM.reiter); b.setAttribute('aria-selected', b.dataset.rr === RM.reiter); });
+  const current=()=>owner===rmTrace.account()&&I.isConnected;
+  const reiterZeigen = () => { if(!current())return; M.querySelectorAll('[data-rr]').forEach(b => { b.classList.toggle('on', b.dataset.rr === RM.reiter); b.setAttribute('aria-selected', b.dataset.rr === RM.reiter); });
     const a = M.querySelector('[data-rr="alle"]'); if(RM.d && RM.d.verwalten){ a.hidden = false; a.innerHTML = 'Alle' + (RM.d.neu ? ` <em class="rm-zahl">${RM.d.neu}</em>` : ''); } };
-  const zeig = () => { reiterZeigen();
+  const zeig = () => { if(!current())return;reiterZeigen();
     if(RM.reiter === 'neu'){
+      const trace=RM.art==='fehler'?rmTrace.snapshot():'';
       I.innerHTML = `<div class="rm-art" role="group" aria-label="Art">${Object.entries(RM_ART).map(([k, t]) => `<button type="button" class="kal-chip${RM.art === k ? ' on' : ''}" data-ra="${k}" aria-pressed="${RM.art === k}" style="--c:#2f6bff"><i></i>${t}</button>`).join('')}</div>
         <div class="field"><label for="rmT">${RM.art === 'fehler' ? 'Was ist passiert, und was hättest du erwartet?' : RM.art === 'frage' ? 'Deine Frage' : RM.art === 'lob' ? 'Was gefällt dir?' : 'Deine Idee'}</label>
           <textarea id="rmT" rows="5" maxlength="2000" placeholder="${RM.art === 'fehler' ? 'Zum Beispiel: Beim Speichern einer Schicht kommt eine Fehlermeldung.' : 'Zum Beispiel: Ich hätte gern eine Erinnerung am Vortag.'}"></textarea></div>
-        <p class="note small">Mitgeschickt wird, wo du gerade warst (${svEsc(bereichName)}), die Version und dein Gerät. Sonst nichts.</p>
+        <p class="note small">Mitgeschickt wird, wo du gerade warst (${svEsc(bereichName)}), die Version und dein Gerät.</p>
+        ${trace?`<details class="rm-trace"><summary>Technischen Verlauf ansehen</summary><p style="white-space:pre-line">${svEsc(trace)}</p></details>
+        <label style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="rmTrace" style="width:20px;height:20px">Verlauf mitschicken</label>`:''}
         <div class="btnrow sbact"><button type="button" class="btn" id="rmGo">${SVI('send')} Senden</button></div>`;
       I.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { const t = I.querySelector('#rmT').value; RM.art = b.dataset.ra; zeig(); I.querySelector('#rmT').value = t; });
       const go = I.querySelector('#rmGo'); go.onclick = async () => { const t = I.querySelector('#rmT').value.trim(); if(t.length < 3) return kToast('Schreib kurz, worum es geht');
-        if(go.disabled) return; go.disabled = true;
+        if(go.disabled||!current())return;
+        const extra=I.querySelector('#rmTrace')?.checked?'\n\nTechnischer Verlauf\n'+trace:'';
+        if(t.length+extra.length>2000)return kToast('Bitte Text kürzen oder Verlauf abwählen.');
+        go.disabled = true;
+        try{
         const v = (typeof SV_PATCHES !== 'undefined' && SV_PATCHES[0] && SV_PATCHES[0].v) || '';
-        const { error } = await SVB.sb.rpc('rueckmeldung_senden', { p:{ art: RM.art, text: t, bereich, version: v, geraet: rmGeraet() } });
-        go.disabled = false; if(error) return kToast(svFehlerText(error));
-        kToast('Danke! Deine Meldung ist angekommen.'); RM.reiter = 'meine'; await rmLaden().catch(() => {}); zeig(); };
+        const { error } = await SVB.sb.rpc('rueckmeldung_senden', { p:{ art: RM.art, text: t+extra, bereich, version: v, geraet: rmGeraet() } });
+        if(!current())return; if(error) return kToast(svFehlerText(error));
+        kToast('Danke! Deine Meldung ist angekommen.'); RM.reiter = 'meine'; await rmLaden().catch(() => {}); zeig();
+        }catch{if(current())kToast('Senden nicht bestätigt. Bitte prüfe „Meine“.')}
+        finally{go.disabled=false} };
       setTimeout(() => { try{ I.querySelector('#rmT').focus(); }catch(e){} }, 60);
       return;
     }
@@ -32814,9 +32859,9 @@ function rmOeffnen(reiter){
         <p>${svEsc(r.text)}</p><small class="rm-meta">${svEsc([r.bereich ? ((typeof SV_PAGES !== 'undefined' && SV_PAGES[r.bereich]) || [r.bereich])[0] : '', r.version ? 'Version ' + r.version : '', r.geraet].filter(Boolean).join(' · '))}</small>
         <div class="rm-bear"><select data-rs aria-label="Stand">${Object.entries(RM_STAND).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <input data-rt maxlength="1000" placeholder="Antwort, sieht die Person" value="${svEsc(r.antwort || '')}"><button type="button" class="btn ghost" data-rgo>Speichern</button></div></div>`).join('') : '<p class="note">Noch keine Meldungen.</p>';
-    I.querySelectorAll('[data-rid]').forEach(z => { const b = z.querySelector('[data-rgo]'); b.onclick = async () => { if(b.disabled) return; b.disabled = true;
+    I.querySelectorAll('[data-rid]').forEach(z => { const b = z.querySelector('[data-rgo]'); b.onclick = async () => { if(b.disabled||!current()) return; b.disabled = true;
       const { data, error } = await SVB.sb.rpc('rueckmeldung_antwort', { p_id: z.dataset.rid, p_status: z.querySelector('[data-rs]').value, p_antwort: z.querySelector('[data-rt]').value });
-      b.disabled = false; if(error) return kToast(svFehlerText(error)); RM.d = data; rmBadge(); kToast('Gespeichert'); zeig(); }; });
+      b.disabled = false; if(!current())return; if(error) return kToast(svFehlerText(error)); RM.d = data; rmBadge(); kToast('Gespeichert'); zeig(); }; });
   };
   M.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { RM.reiter = b.dataset.rr; zeig(); });
   zeig(); if(!RM.d) rmLaden().then(reiterZeigen).catch(() => {});
@@ -32827,7 +32872,7 @@ function rmBadge(){ const n = RM.d && RM.d.verwalten ? (RM.d.neu || 0) : 0; docu
 function rmEinstiege(){
   const sh = document.getElementById('moreSheet');
   if(sh && !sh.querySelector('.rm-sheet')){ const b = document.createElement('button'); b.type = 'button'; b.className = 'sp-sheet rm-sheet';
-    b.innerHTML = `<span>${SVI('chat')}</span><div><b>Idee oder Fehler melden</b><small>Direkt an den Vorstand</small></div><em class="rm-badge rm-zahl" hidden>0</em><i>›</i>`;
+    b.innerHTML = `<span>${SVI('chat')}</span><div><b>Idee oder Fehler melden</b><small>An die Verwaltung</small></div><em class="rm-badge rm-zahl" hidden>0</em><i>›</i>`;
     b.onclick = () => { svSheet(false); rmOeffnen(); }; const v = sh.querySelector('.sp-sheet'); if(v) v.after(b); else { const g = sh.querySelector('.grab'); if(g) g.after(b); else sh.prepend(b); } }
   const nav = document.querySelector('.snav');
   if(nav && !nav.querySelector('.rm-nav')){ const b = document.createElement('button'); b.type = 'button'; b.className = 'sp-nav rm-nav'; b.setAttribute('data-tip', 'Idee oder Fehler melden');
@@ -47443,6 +47488,7 @@ function hzWatchArchive(uid,active){
   const n=reset();status('Wähle jetzt auf der Uhr eine Einheit aus. Du hast 45 Sekunden.');
   button('Abbrechen',()=>show());
   try{
+   if(typeof rmTrace!=='undefined')rmTrace.record('watch');
    pendingPick=n;
    const x=await api.watchWorkout({account:uid}).finally(()=>{if(pendingPick===n)pendingPick=null});
    if(!valid(n))return;
@@ -47451,19 +47497,22 @@ function hzWatchArchive(uid,active){
       !Number.isSafeInteger(x.active_ms)||x.active_ms<=0||!Number.isSafeInteger(x.rest_ms)||x.rest_ms<0||
       !Number.isSafeInteger(x.sets)||x.sets<0||!Number.isFinite(x.meters)||x.meters<0||
       (x.sets?x.meters!==0:!x.meters||x.rest_ms!==0))throw Error();
+   if(typeof rmTrace!=='undefined')rmTrace.record('preview');
    reset();line('Für '+player+' speichern?');training(x);
    button('Im Konto speichern',()=>save(token,x),true);
    button('Abbrechen',()=>show());
-  }catch{if(valid(n))show('stand','Keine Einheit empfangen. Prüfe die Verbindung zur Uhr.')}
+  }catch{if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record('timeout');if(valid(n))show('stand','Keine Einheit empfangen. Prüfe die Verbindung zur Uhr.')}
  }
  async function save(token,x){
   const n=reset();status('Speichere …');
   try{
+   if(typeof rmTrace!=='undefined')rmTrace.record('save');
    const result=await call(n,'import',{p_token:token,p_id:x.id,p_recorded_ms:x.recorded_ms,p_active_ms:x.active_ms,
     p_rest_ms:x.rest_ms,p_sets:x.sets,p_meters:x.meters});
    if(typeof result.neu!=='boolean')throw Error();
+   if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record(result.neu?'saved':'duplicate');
    if(valid(n))show('stand',result.neu?'Einheit gespeichert.':'Schon im Verlauf.');
-  }catch{if(valid(n))show('stand','Speicherung nicht bestätigt. Bitte prüfe deinen Verlauf.')}
+  }catch{if(valid(n)&&typeof rmTrace!=='undefined')rmTrace.record('failed');if(valid(n))show('stand','Speicherung nicht bestätigt. Bitte prüfe deinen Verlauf.')}
  }
  async function show(action='stand',message=''){
   const n=reset();status('Prüfe Freigabe …');
@@ -74206,6 +74255,7 @@ function fwBinden(h){
  }); }
 
 async function fwStart(dayChoice,kabine=false){
+  window.svReportStep?.('pump');
   if(FW.demo&&!FW.demo.valid())return fwSitzungEnde();
   if(typeof fiJugend==='function'&&fiJugend()){fwSitzungEnde();return}
   const who=typeof SVU!=='undefined'?SVU?.id:null;
@@ -89994,6 +90044,7 @@ const P696 = (() => {
     if(t.clientX-start.x>=75&&Math.abs(t.clientY-start.y)<40)history.back();
   },{passive:true});
   async function open(id,initialTab='team'){
+    window.svReportStep?.('run');
     if(initialTab==='team'&&retiredClub(id))id=null;
     if(!me())return;
     if(!dlg){dlg=document.createElement('dialog');dlg.className='p696';dlg.setAttribute('aria-label','696 Run Club');document.body.appendChild(dlg);eingabe(tastatur);
@@ -90546,6 +90597,7 @@ const P696 = (() => {
   }
   window.addEventListener('p696track',checkShare);
   async function freeOpen(junior=false,source){
+    window.svReportStep?.('free');
     const uid=me();
     if(!uid||!!isKid()!==junior||freeDialog?.open)return;
     const modal=document.createElement('dialog'),key='sv696/free/v1/'+uid;
