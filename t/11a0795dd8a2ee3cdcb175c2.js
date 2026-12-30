@@ -51,7 +51,14 @@ async function fwAbendWahl(box,e){
   await wahl(null);
 }
 // Ein bewusster Schreibvorgang pro Training, unabhängig von der Lesefreigabe.
-function svSportExportFrage(name,distanz,current){
+// Keep only the time of the last verified Watch sample in this signed-in session.
+function svWatchTraining(account,at){
+ const user=window.__SVBC_USER||window.SVBC?.user;
+ if(user?.id!==account||window.__svbcOut||!Number.isFinite(at))return;
+ svWatchTraining.times??=new WeakMap();
+ svWatchTraining.times.set(user,at);
+}
+function svSportExportFrage(name,distanz,current,watchActive=false){
  if(!current()||document.querySelector('#sportExportFrage'))return Promise.resolve(false);
  const dialog=document.createElement('dialog');
  dialog.id='sportExportFrage';
@@ -62,6 +69,11 @@ function svSportExportFrage(name,distanz,current){
   '<form method="dialog"><button value="cancel" autofocus>Abbrechen</button><button value="save">Speichern</button></form>';
  dialog.querySelector('h2').textContent='In '+name+' speichern?';
  dialog.querySelector('p').textContent=distanz?'Lauf mit Start, Ende und Distanz':'Krafttraining mit Start und Ende';
+ if(watchActive){
+  dialog.querySelector('h2').textContent='Apple Health';
+  dialog.querySelector('#sportExportUhr').textContent='Die Apple Watch hat mitgemessen. Beende das Training auf der Uhr. Nur speichern, wenn es in Health fehlt.';
+  dialog.querySelector('[value=cancel]').textContent='Zurück';
+ }
  document.body.append(dialog);
  return new Promise(resolve=>{
   let timer;
@@ -84,10 +96,13 @@ window.svSportExport=async function(host,account,item,valid,watchCheck){
     !(sport==='running'?meters>=1&&meters<=300000:sport==='strength'&&meters===0))return;
  const plugin=cap.Plugins?.Project696Health;
  try{if(!(await plugin?.exportSupported())?.supported||!current()||host.querySelector('[data-health-write]'))return}catch{return}
+ const writes=window.svSportExport.pending??=new Set();
+ const key=JSON.stringify([os,account,sport,id]);
  const name=os==='ios'?'Apple Health':'Health Connect',button=document.createElement('button');
  button.type='button';button.className='btn';button.dataset.healthWrite='';button.textContent='In '+name+' speichern';
  button.onclick=async()=>{
-  if(button.disabled||!current())return;
+  if(button.disabled||!current()||writes.has(key))return;
+  writes.add(key);
   button.disabled=true;
   try{
    if(!current())return;
@@ -101,13 +116,15 @@ window.svSportExport=async function(host,account,item,valid,watchCheck){
     if(found){button.textContent='Bereits in '+name;return}
     button.textContent='In '+name+' speichern';
    }
-   if(!await svSportExportFrage(name,!!meters,current)){button.disabled=false;return}
+   const stamp=os==='ios'&&typeof svWatchTraining==='function'?svWatchTraining.times?.get(window.__SVBC_USER||window.SVBC?.user):null;
+   if(!await svSportExportFrage(name,!!meters,current,Number.isFinite(stamp)&&stamp>=at&&stamp<=stopMs)){button.disabled=false;return}
    if(!current())return;
    const result=await plugin.exportWorkout({account,id,sport,from,to,meters,confirmed:true});
    if(result?.existing===true){if(current())button.textContent='Bereits in '+name;return}
    if(result?.saved!==true)throw Error();
    if(current())button.textContent='In '+name+' gespeichert';
   }catch(error){if(current()){button.textContent=error?.code==='HEALTH_ACCOUNT'?'Anderes Konto verbunden. Prüfe deine Health-Verbindung.':'Nicht gespeichert · Erneut versuchen';button.disabled=false}}
+  finally{writes.delete(key)}
  };
  host.append(button);
 };

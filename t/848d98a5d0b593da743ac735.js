@@ -81,6 +81,7 @@ function fwWatchToggle(){
       !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    // Auch die neueste Abfrage kann eine ältere Messung aus dem Uhrenspeicher liefern.
    if(point&&sample.age>elapsed(point))return;
+   if(source.apple)svWatchTraining(uid,time-sample.age);
    watch.missing=false;point=sample;clearTimeout(expiry);
    expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
    render();
