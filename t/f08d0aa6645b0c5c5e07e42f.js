@@ -77,7 +77,7 @@ function fiKarteSpieler(home, d){
        ${fiTerminAn(d) ? `<p class="fi-hl">Erster Termin: ${fiE(d.termin.kurz || '')}</p>` : ''}
        <div class="btnrow"><button type="button" class="btn" data-fi-an>Jetzt anmelden</button></div>`
     : `<div class="fi-kopf"><span class="fi-tag">Fit-Inn</span><h3>${fiE(grp && t.status === 'verein' ? 'Du bist beim Gruppentermin dabei' : st[0])}</h3></div>
-       ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}
+       ${grp ? `<p class="fi-hl">${fiE(d.termin.kurz || '')}</p>` : st[1] ? `<p>${fiE(st[1])}</p>` : ''}${t.status === 'abgelehnt' && t.grund ? `<p>${fiE(t.grund)}</p>` : ''}${t.status === 'abgelehnt' ? fiSperreHtml(d) : ''}
        ${t.status === 'aktiv' && fiPlanDa() ? fiPlanKurz() : fiSchritte(t.status,fiEingewiesen(t))}<div class="btnrow">${t.status === 'aktiv' && fiPlanDa() ? '<button type="button" class="btn" data-fi-plan>Trainingsplan</button>' : ''}<button type="button" class="btn${t.status === 'verein' && !fiEingewiesen(t) && !grp ? '' : ' ghost'}" data-fi-st>${t.status === 'verein' && !fiEingewiesen(t) && !grp ? 'Termin ausmachen' : 'Details'}</button></div>`;
   const fehlt=fiOffeneAntworten(eigene);
   const einweisung=eigene?.einweisung?.fehlt;
@@ -210,6 +210,7 @@ async function fiAnmelden(neuerAntrag=false,kurs=false){
   const d = await fiLaden(true);
   if(!d?.ok||!kursOwner||kursOwner!==SVU?.id||fiJugend()||FI.d!==d)return;
   if(d.teilnahme?.status==='abgelehnt'&&!neuerAntrag)return fiAbsageLesen(d);
+  if(d.teilnahme?.status==='abgelehnt'&&fiWiederAb(d))return svModal('<div class="fi-blatt"><p class="fi-auge">Fit-Inn</p><h2>Noch etwas Geduld</h2>'+fiSperreHtml(d)+'</div>');
   if(!d.offen) return svModal(`<h2>Fit-Inn</h2><p class="note">Die Anmeldung ist noch nicht offen. Du bekommst Bescheid, sobald es losgeht.</p>`);
   if(!d.darf) return svModal(`<h2>Fit-Inn</h2><p class="note">Teilnehmen können die Spieler der Ersten und Zweiten. Dein Konto ist keinem Spieler zugeordnet. Bitte melde dich bei der Abteilung.</p>`);
   if(d.teilnahme && ['spieler', 'verein', 'aktiv'].includes(d.teilnahme.status)){
@@ -389,7 +390,7 @@ async function fiStatus(){
     ${t.status === 'aktiv' && d.mail ? `<p class="note small">Fragen ans Fit-Inn: ${fiE(d.telefon || '')} · <span class="fi-kontakt">${fiE(d.mail)}</span></p>` : ''}
     ${t.ende_zum ? `<p class="note">Endet zum ${fiTag(t.ende_zum)}.</p>` : ''}${t.grund && t.status !== 'beendet' ? `<p class="note">${fiE(t.grund)}</p>` : ''}
     ${t.status === 'spieler' ? `<div class="btnrow"><button type="button" class="btn ghost" id="fiZurueck">Anmeldung zurückziehen</button></div>` : ''}
-    ${['abgelehnt', 'zurueck', 'beendet'].includes(t.status) && d.offen && d.darf ? `<div class="btnrow"><button type="button" class="btn" id="fiNeu">Neu anmelden</button></div>` : ''}</div>`);
+    ${t.status === 'abgelehnt' && fiWiederAb(d) ? fiSperreHtml(d) : ['abgelehnt', 'zurueck', 'beendet'].includes(t.status) && d.offen && d.darf ? `<div class="btnrow"><button type="button" class="btn" id="fiNeu">Neu anmelden</button></div>` : ''}</div>`);
   fiKopieBinden(M);
   const termine=M.querySelector('[data-fi-termine]');if(termine)termine.onclick=()=>fiUmfrage(d);
   const planB=M.querySelector('[data-fi-plan]');if(planB)planB.onclick=()=>fiPlanBlatt();

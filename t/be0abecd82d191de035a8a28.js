@@ -822,9 +822,18 @@ function fiAbsageVorlage(vorname,team){
   return [anrede,'schön, dass du bei uns im Verein bist. Danke für deine Anmeldung beim Fit-Inn.',grund,weiter,'Viele Grüße\nDeine Fußballabteilung des SV/BSC Mörlenbach'].join('\n\n');
 }
 
-function fiAbsageBrief(text){
+// 601: Datum, ab dem wieder ein Antrag möglich ist (YYYY-MM-DD). Steht unter der Nachricht der Leitung, nie darin.
+function fiWiederAbText(wiederAb){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(wiederAb||''));
+  return m?'Einen neuen Antrag kannst du ab dem '+m[3]+'.'+m[2]+'.'+m[1]+' in der App stellen.':'';
+}
+
+function fiAbsageBrief(text,wiederAb){
   const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const absatz=text.trim().split(/\n\s*\n/).map(s=>'<p style="margin:0 0 16px">'+e(s).replace(/\r?\n/g,'<br>')+'</p>').join('');
+  const ab=fiWiederAbText(wiederAb);
+  const absatz=text.trim().split(/\n\s*\n/).map(s=>'<p style="margin:0 0 16px">'+e(s).replace(/\r?\n/g,'<br>')+'</p>').join('')
+    +(ab?'<p style="margin:8px 0 0;padding:12px 14px;background-color:#eef4fb;border-left:4px solid #2483cd;font-size:15px">'+e(ab)+'</p>':'');
+  if(ab)text=text.trim()+'\n\n'+ab;
   const betreff='Dein Antrag auf die Fit-Inn-Mitgliedschaft';
   const html='<table role="presentation" width="100%" bgcolor="#f4f3ef" style="background-color:#f4f3ef;padding:16px 8px;font-family:Arial,sans-serif"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td bgcolor="#102142" style="background-color:#102142;padding:22px 24px;color:white;font-size:15px;font-weight:bold">SV/BSC Mörlenbach · Fußballabteilung</td></tr><tr><td bgcolor="#ffffff" style="background-color:#ffffff;border-top:4px solid #2483cd;padding:24px;color:#192637;font-size:16px;line-height:1.55"><h1 style="font-size:23px;margin:0 0 20px">'+betreff+'</h1>'+absatz+'</td></tr></table></td></tr></table>';
   return {betreff,text,html};
@@ -837,9 +846,12 @@ async function fiAbsageRpc(name,args){
   return data;
 }
 
+/* 601: Nach einer Absage vier Wochen Pause. Das Datum kommt vom Server (fitinn_sperre), gesperrt wird dort. */
+function fiWiederAb(d){const ab=d&&d.wieder_ab;return /^\d{4}-\d{2}-\d{2}$/.test(ab||'')?ab.slice(8,10)+'.'+ab.slice(5,7)+'.'+ab.slice(0,4):'';}
+function fiSperreHtml(d){const ab=fiWiederAb(d);return ab?'<p class="fi-sperre" role="note">Einen neuen Antrag kannst du ab dem <b>'+fiE(ab)+'</b> stellen. Bis dahin zählt dein Training.</p>':'';}
 function fiAbsageLesen(d){
   const M=svModal('<div class="fi-blatt fi-absage"><p class="fi-auge">Fit-Inn · Fußballabteilung</p><h2>Dein Antrag wurde abgelehnt</h2><p class="fi-brieftext">'+fiE(d.teilnahme.grund||'Bei Fragen melde dich gern bei der Fußballabteilung.')+'</p>'+
-    (d.darf&&d.offen?'<button class="btn ghost" type="button" data-neuantrag>Erneut anmelden</button>':'')+'</div>');
+    (fiWiederAb(d)?fiSperreHtml(d):d.darf&&d.offen?'<button class="btn ghost" type="button" data-neuantrag>Erneut anmelden</button>':'')+'</div>');
   const neu=M.querySelector('[data-neuantrag]');
   if(neu)neu.onclick=()=>fiAnmelden(true);
 }
@@ -876,6 +888,9 @@ function fiAbsageBildschirm(box){
   messen();
 }
 
+/* Vorschau: dasselbe Datum, das die Mail nennt (heute plus 28 Tage, Berlin). */
+function fiAbsageAb(jetzt=Date.now()){return new Date(jetzt+28*864e5).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});}
+
 async function fiAbsageOeffnen(x){
   const M=svModal('<div class="fi-blatt"><h2>Fit-Inn-Antrag</h2><p role="status">Die Anmeldedaten werden geladen …</p></div>');
   const blatt=M.querySelector('.fi-blatt');
@@ -897,7 +912,7 @@ async function fiAbsageOeffnen(x){
     const vorschau=()=>{
       const inhalt=brieftext();
       send.disabled=sendet||!post.an||inhalt.trim().length<12||inhalt.length>1800||inhalt.includes('[Grund ergänzen]')||(grund&&(grund.value.trim().length<12||!inhalt.includes(grund.value.trim())))||!gelesen.checked;
-      box.querySelector('[data-brief]').innerHTML=fiAbsageBrief(inhalt).html;
+      box.querySelector('[data-brief]').innerHTML=fiAbsageBrief(inhalt,fiAbsageAb()).html;
     };
     feld.value=fiAbsageVorlage(vorname,post.team); feld.oninput=()=>{gelesen.checked=false;vorschau();};if(grund)grund.oninput=feld.oninput;gelesen.onchange=vorschau;vorschau();
     back.onclick=()=>fiGegen(x.id);
@@ -1047,6 +1062,8 @@ async function fiLaden(neu){
     let d=null,p=null;
     try{const r=await sb.rpc('fitinn_stand');if(!r.error)d=r.data}catch{}
     if(!valid())return neuer();
+    if(d&&d.teilnahme?.status==='abgelehnt'){try{const r=await sb.rpc('fitinn_sperre');if(!r.error&&r.data)d.wieder_ab=r.data.wieder_ab||null}catch{}
+      if(!valid())return neuer();}
     try{const r=await sb.rpc('fitinn_plan');if(!r.error)p=r.data}catch{}
     if(!valid())return neuer();
     Object.assign(FI,{d,p,am:Date.now()});
