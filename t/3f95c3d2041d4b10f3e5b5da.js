@@ -90,7 +90,7 @@ async function wbOeffnen(i){
    ===================================================================== */
 const RM_ART = { idee:'Idee', fehler:'Fehler', frage:'Frage', lob:'Lob' };
 const RM_STAND = { neu:'Neu', gesehen:'Gesehen', geplant:'Geplant', umgesetzt:'Umgesetzt', abgelehnt:'Nicht geplant' };
-const RM = { d:null, art:'idee', reiter:'neu' };
+const RM = { request:0,d:null, art:'idee', reiter:'neu' };
 
 // Volatile, fixed vocabulary only. Never inspect error bodies, clicked text or URLs.
 const rmTrace=(()=>{
@@ -103,7 +103,7 @@ const rmTrace=(()=>{
  let owner='',rows=[];
  function account(){
   const id=!window.__svbcOut&&typeof SVU!=='undefined'&&SVU?.id||'';
-  if(owner!==id){owner=id;rows=[];RM.d=null;RM.art='idee';RM.reiter='neu'}
+  if(owner!==id){owner=id;RM.request++;rows=[];RM.d=null;RM.refresh=null;RM.art='idee';RM.reiter='neu'}
   return id;
  }
  function record(key){
@@ -112,10 +112,12 @@ const rmTrace=(()=>{
   if(rows.length&&rows.at(-1).key===key&&now-rows.at(-1).at<3000)return;
   rows.push({key,at:now});rows=rows.slice(-12);
  }
- function snapshot(){
+ function snapshot(validity){
   if(!account())return '';
   const now=Date.now();
-  return rows.filter(x=>now>=x.at&&now-x.at<600000).map(x=>Math.floor((now-x.at)/1000)+' s vorher · '+labels.get(x.key)).join('\n');
+  const visible=rows.filter(x=>now>=x.at&&now-x.at<600000);
+  if(validity)validity.current=()=>visible.every(x=>rows.includes(x)&&Date.now()>=x.at&&Date.now()-x.at<600000);
+  return visible.map(x=>Math.floor((now-x.at)/1000)+' s vorher · '+labels.get(x.key)).join('\n');
  }
  for(const key of ['offline','online','error'])window.addEventListener(key,()=>record(key));
  window.addEventListener('unhandledrejection',()=>record('promise'));
@@ -127,7 +129,7 @@ window.svReportStep=rmTrace.record;
 function rmGeraet(){ const u = navigator.userAgent || '', s = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? 'App' : 'Browser';
   const os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'anderes';
   return `${os}, ${s}, ${innerWidth}×${innerHeight}`; }
-async function rmLaden(){ const owner=rmTrace.account(); if(!owner)return; const { data, error } = await SVB.sb.rpc('rueckmeldungen_laden'); if(owner!==rmTrace.account())return; if(error) throw new Error(svFehlerText(error)); RM.d = data; rmBadge(); return data; }
+async function rmLaden(){ const owner=rmTrace.account(); if(!owner)return; const request=++RM.request; const { data, error } = await SVB.sb.rpc('rueckmeldungen_laden'); if(owner!==rmTrace.account()||request!==RM.request)return; if(error) throw new Error(svFehlerText(error)); RM.d = data; rmBadge(); RM.refresh?.(); return data; }
 function rmDatum(t){ try{ return new Date(t).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'2-digit' }); }catch(e){ return ''; } }
 
 function rmOeffnen(reiter){
@@ -139,10 +141,12 @@ function rmOeffnen(reiter){
   const I = M.querySelector('#rmI');
   const current=()=>owner===rmTrace.account()&&I.isConnected;
   const reiterZeigen = () => { if(!current())return; M.querySelectorAll('[data-rr]').forEach(b => { b.classList.toggle('on', b.dataset.rr === RM.reiter); b.setAttribute('aria-selected', b.dataset.rr === RM.reiter); });
-    const a = M.querySelector('[data-rr="alle"]'); if(RM.d && RM.d.verwalten){ a.hidden = false; a.innerHTML = 'Alle' + (RM.d.neu ? ` <em class="rm-zahl">${RM.d.neu}</em>` : ''); } };
-  const zeig = () => { if(!current())return;reiterZeigen();
+    const a = M.querySelector('[data-rr="alle"]'); a.hidden=!RM.d?.verwalten; if(RM.d && RM.d.verwalten){ a.hidden = false; a.innerHTML = 'Alle' + (RM.d.neu ? ` <em class="rm-zahl">${RM.d.neu}</em>` : ''); } };
+  const zeig = () => { if(!current())return;
+    if(RM.d&&!RM.d.verwalten&&RM.reiter==='alle')RM.reiter='meine';
+    reiterZeigen();
     if(RM.reiter === 'neu'){
-      const trace=RM.art==='fehler'?rmTrace.snapshot():'';
+      const validity={};const trace=RM.art==='fehler'?rmTrace.snapshot(validity):'';
       I.innerHTML = `<div class="rm-art" role="group" aria-label="Art">${Object.entries(RM_ART).map(([k, t]) => `<button type="button" class="kal-chip${RM.art === k ? ' on' : ''}" data-ra="${k}" aria-pressed="${RM.art === k}" style="--c:#2f6bff"><i></i>${t}</button>`).join('')}</div>
         <div class="field"><label for="rmT">${RM.art === 'fehler' ? 'Was ist passiert, und was hättest du erwartet?' : RM.art === 'frage' ? 'Deine Frage' : RM.art === 'lob' ? 'Was gefällt dir?' : 'Deine Idee'}</label>
           <textarea id="rmT" rows="5" maxlength="2000" placeholder="${RM.art === 'fehler' ? 'Zum Beispiel: Beim Speichern einer Schicht kommt eine Fehlermeldung.' : 'Zum Beispiel: Ich hätte gern eine Erinnerung am Vortag.'}"></textarea></div>
@@ -153,6 +157,10 @@ function rmOeffnen(reiter){
       I.querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { const t = I.querySelector('#rmT').value; RM.art = b.dataset.ra; zeig(); I.querySelector('#rmT').value = t; });
       const go = I.querySelector('#rmGo'); go.onclick = async () => { const t = I.querySelector('#rmT').value.trim(); if(t.length < 3) return kToast('Schreib kurz, worum es geht');
         if(go.disabled||!current())return;
+        if(I.querySelector('#rmTrace')?.checked&&!validity.current()){
+          zeig();I.querySelector('#rmT').value=t;
+          return kToast('Verlauf abgelaufen. Bitte prüfe deine Meldung erneut.');
+        }
         const extra=I.querySelector('#rmTrace')?.checked?'\n\nTechnischer Verlauf\n'+trace:'';
         if(t.length+extra.length>2000)return kToast('Bitte Text kürzen oder Verlauf abwählen.');
         go.disabled = true;
@@ -179,10 +187,13 @@ function rmOeffnen(reiter){
         <div class="rm-bear"><select data-rs aria-label="Stand">${Object.entries(RM_STAND).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <input data-rt maxlength="1000" placeholder="Antwort, sieht die Person" value="${svEsc(r.antwort || '')}"><button type="button" class="btn ghost" data-rgo>Speichern</button></div></div>`).join('') : '<p class="note">Noch keine Meldungen.</p>';
     I.querySelectorAll('[data-rid]').forEach(z => { const b = z.querySelector('[data-rgo]'); b.onclick = async () => { if(b.disabled||!current()) return; b.disabled = true;
-      const { data, error } = await SVB.sb.rpc('rueckmeldung_antwort', { p_id: z.dataset.rid, p_status: z.querySelector('[data-rs]').value, p_antwort: z.querySelector('[data-rt]').value });
-      b.disabled = false; if(!current())return; if(error) return kToast(svFehlerText(error)); RM.d = data; rmBadge(); kToast('Gespeichert'); zeig(); }; });
+      const request=++RM.request; const { data, error } = await SVB.sb.rpc('rueckmeldung_antwort', { p_id: z.dataset.rid, p_status: z.querySelector('[data-rs]').value, p_antwort: z.querySelector('[data-rt]').value });
+      b.disabled = false; if(!current()||request!==RM.request)return; if(error) return kToast(svFehlerText(error)); RM.d = data; rmBadge(); kToast('Gespeichert'); zeig(); }; });
   };
   M.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { RM.reiter = b.dataset.rr; zeig(); });
+  RM.refresh=()=>{if(!current()){RM.refresh=null;return}
+    if(RM.reiter==='alle'&&!RM.d?.verwalten)zeig();else reiterZeigen();
+  };
   zeig(); if(!RM.d) rmLaden().then(reiterZeigen).catch(() => {});
 }
 function rmBadge(){ const n = RM.d && RM.d.verwalten ? (RM.d.neu || 0) : 0; document.querySelectorAll('.rm-badge').forEach(b => { b.textContent = n; b.hidden = !n; }); }
