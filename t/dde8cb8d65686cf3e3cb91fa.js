@@ -480,25 +480,28 @@ let pushDialog=null,pushPrueft=false;
 // Ein Aufschub ist keine Einwilligung. Getrennte Lernschlüssel verhindern, dass
 // ein verspäteter Schreibzugriff den Abschluss oder andere Wochen überschreibt.
 const sportWoche=7*86400000,sportArchiv=new Map(),sportSync=new Map();
-function sportAktuell(id){
-  return !!id&&pushKonto()===id&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===id)&&!SVU.jugend_spieler;
+function sportAktuell(id,jugend=false){
+  return !!id&&pushKonto()===id&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===id)&&
+   (jugend?typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id):
+    !SVU.jugend_spieler&&!window.__SVBC_USER?.jugend_spieler&&!(typeof jkIstKind==='function'&&jkIstKind()));
 }
-function sportStand(id,lernen){
+function sportStand(id,lernen,jugend=false){
+  const key=jugend?'jugend:'+id:id,prefix=jugend?'jugendsport:':'sport:';
   let lokal;
-  try{lokal=JSON.parse(localStorage.getItem('sv_sport_guide:'+id))}catch{}
+  try{lokal=JSON.parse(localStorage.getItem('sv_sport_guide:'+key))}catch{}
   const stand={};
-  for(const quelle of [lernen,sportArchiv.get(id),lokal]){
-    if(quelle?.['sport:fertig']===true)stand['sport:fertig']=true;
+  for(const quelle of [lernen,sportArchiv.get(key),lokal]){
+    if(quelle?.[prefix+'fertig']===true)stand[prefix+'fertig']=true;
     for(let i=1;i<=5;i++){
-      const k='sport:spaeter:'+i,t=quelle?.[k];
+      const k=prefix+'spaeter:'+i,t=quelle?.[k];
       if(Number.isSafeInteger(t)&&t>0)stand[k]=Math.max(stand[k]||0,t);
     }
   }
-  sportArchiv.set(id,stand);
+  sportArchiv.set(key,stand);
   return stand;
 }
-async function sportAbgleich(id,stand,lernen){
-  if(!sportAktuell(id)||typeof SVB==='undefined')return;
+async function sportAbgleich(id,stand,lernen,jugend=false){
+  if(!sportAktuell(id,jugend)||typeof SVB==='undefined')return;
   const p=Object.fromEntries(Object.entries(stand).filter(([k,v])=>v===true?lernen?.[k]!==true:!(lernen?.[k]>=v)));
   if(!Object.keys(p).length)return;
   const key=id+':'+JSON.stringify(p);
@@ -507,34 +510,36 @@ async function sportAbgleich(id,stand,lernen){
   try{
     const sb=SVB.sb;
     const session=(await sb.auth.getSession()).data?.session;
-    if(!sportAktuell(id)||session?.user?.id!==id||!session.access_token)return;
+    if(!sportAktuell(id,jugend)||session?.user?.id!==id||!session.access_token)return;
     const {data,error}=await sb.rpc('lernen_setzen',{p}).setHeader('Authorization','Bearer '+session.access_token);
-    if(error||!data||!sportAktuell(id))return;
-    const neu=sportStand(id,data);
+    if(error||!data||!sportAktuell(id,jugend))return;
+    const neu=sportStand(id,data,jugend);
     if(typeof N2!=='undefined'&&N2.requestUid===id&&N2.me){
       const bestaetigt=Object.entries(neu).filter(([k,v])=>data[k]===v);
       N2.me.lernen={...N2.me.lernen,...Object.fromEntries(bestaetigt)};
     }
-    try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(neu))}catch{}
+    try{localStorage.setItem('sv_sport_guide:'+(jugend?'jugend:':'')+id,JSON.stringify(neu))}catch{}
   }catch{} // Beim nächsten Abgleich mit dem Konto erneut versuchen.
 }
-function sportFaellig(id,lernen,now=Date.now()){
-  if(!sportAktuell(id))return false;
-  const stand=sportStand(id,lernen);
-  void sportAbgleich(id,stand,lernen);
-  return !stand['sport:fertig']&&!stand['sport:spaeter:5']&&
+function sportFaellig(id,lernen,now=Date.now(),jugend=false){
+  const prefix=jugend?'jugendsport:':'sport:';
+  if(!sportAktuell(id,jugend))return false;
+  const stand=sportStand(id,lernen,jugend);
+  void sportAbgleich(id,stand,lernen,jugend);
+  return !stand[prefix+'fertig']&&!stand[prefix+'spaeter:5']&&
     Object.values(stand).every(t=>now-t>=sportWoche);
 }
-async function sportMerken(id,done){
-  if(!sportAktuell(id))return;
+async function sportMerken(id,done,jugend=false){
+  const prefix=jugend?'jugendsport:':'sport:';
+  if(!sportAktuell(id,jugend))return;
   const lernen=typeof N2!=='undefined'&&N2.requestUid===id?N2.me?.lernen:null;
-  const stand=sportStand(id,lernen),now=Date.now();
-  if(done===true)stand['sport:fertig']=true;
-  else if(done===false&&!stand['sport:fertig']&&Object.values(stand).every(t=>now-t>=sportWoche)){
-    for(let i=1;i<=5;i++)if(!stand['sport:spaeter:'+i]){stand['sport:spaeter:'+i]=now;break}
+  const stand=sportStand(id,lernen,jugend),now=Date.now();
+  if(done===true)stand[prefix+'fertig']=true;
+  else if(done===false&&!stand[prefix+'fertig']&&Object.values(stand).every(t=>now-t>=sportWoche)){
+    for(let i=1;i<=5;i++)if(!stand[prefix+'spaeter:'+i]){stand[prefix+'spaeter:'+i]=now;break}
   }else return;
-  try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(stand))}catch{}
-  await sportAbgleich(id,stand,lernen);
+  try{localStorage.setItem('sv_sport_guide:'+(jugend?'jugend:':'')+id,JSON.stringify(stand))}catch{}
+  await sportAbgleich(id,stand,lernen,jugend);
 }
 function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   if(!sportAktuell(id))return false;

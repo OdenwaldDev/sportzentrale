@@ -6,7 +6,9 @@ async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) ret
     if(d && d.grund === 'fehler') return;
     try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
     if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
-    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
+    jkZeichnen();
+    if(kind&&typeof pushEinstieg==='function')pushEinstieg();
+  }catch(e){ console.warn('Jugendkonto', e); } }
 try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
 
 /* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */

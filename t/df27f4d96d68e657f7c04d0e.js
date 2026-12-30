@@ -18,7 +18,9 @@ async function pushStart(){
     if(typeof n2Meine==='function'){
       const me=await n2Meine();
       if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
-      if(sportEinstieg(id,me.lernen))return;
+      if(typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id)){
+        if(sportFaellig(id,me.lernen,Date.now(),true)&&jkSportDialog(id))return;
+      }else if(sportEinstieg(id,me.lernen))return;
       if(me.lernen['push:gesehen']===true){pushMerken(id);return}
     }
     if(pushGesehen.has(id))return;

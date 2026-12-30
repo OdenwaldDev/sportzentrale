@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1031',v:'0.99.1031',datum:'2026-12-30',titel:'Sportfreigaben',kurz:'Eine Unterschrift für den Jugendzugang.',punkte:[{t:'Eltern wählen GPS und Health freiwillig und einzeln. Die Jugend kann die Auswahl ansehen und widerrufen. Der Gerätestart bleibt getrennt.'}]},
   {id:'0.99.1030',v:'0.99.1030',datum:'2026-12-30',titel:'Rechnungsprüfung',kurz:'Prüfung an die aktuelle Ansicht gebunden.',punkte:[{t:'Nach dem Wechsel des Kontos oder der Liste öffnen sich keine veralteten Rechnungsdetails.'}]},
   {id:'0.99.1029',v:'0.99.1029',datum:'2026-12-30',titel:'Vertragsablage',kurz:'Zahlungsstatus sicher ändern.',punkte:[{t:'Die Ablage prüft das Konto vor dem Abhaken. Lange Firmennamen lassen sich auf kleinen Displays besser lesen.'}]},
   {id:'0.99.1028',v:'0.99.1028',datum:'2026-12-30',titel:'Spieltagsstudio',kurz:'Spielauswahl für kleine Displays.',punkte:[{t:'Datum, Mannschaft und Heim- oder Auswärtsspiel stehen direkt unter der Paarung.'}]},

@@ -74,6 +74,20 @@ main :focus-visible{outline-color:#ffb268}
 .feld span{color:#485467}
 .haken input{accent-color:#478555}
 #eZurueck{display:block;margin:auto}
+.direkt header{display:flex;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 16px 14px}
+.direkt header img{width:64px;height:auto;margin:0}
+.direkt header h1{font-size:clamp(23px,6.6vw,32px);text-align:left}
+.direkt .auge,.direkt #eAngaben,.direkt #eKurz+h2,.direkt #eErr:empty,.direkt .karte:has(#eKurz)>h2{display:none}
+.direkt main{margin:0 auto;padding-top:12px}
+.direkt #eF:not([hidden]){gap:8px}
+.direkt #eF>.karte{margin:0;padding:0 12px;border-radius:12px;font-size:15px}
+.direkt #eF>.felder,.direkt #eF>.karte:has(#eKurz){padding:10px 12px;gap:8px}
+.direkt summary{min-height:44px;line-height:24px;padding:10px 0}
+.direkt #gAlt,.direkt #eKurz{margin:0;font-size:14px;line-height:1.4}
+.direkt #eKurz{margin-bottom:8px}
+.direkt .feld canvas{height:clamp(114px,16svh,160px)}
+.direkt .zeile{margin:0}
+.direkt .los{min-height:48px;margin:0}
 </style>
 </head>
 <body>
@@ -98,6 +112,12 @@ main :focus-visible{outline-color:#ffb268}
     </div>
     <div class="karte" id="ePflicht" hidden></div>
     <div class="karte" id="eHaken" hidden></div>
+    <details class="karte" id="eSport" hidden>
+      <summary id="eSportTitel">GPS & Gesundheit · freiwillig</summary>
+      <label class="haken"><input type="checkbox" id="eGps"><span><b>GPS beim Laufen</b><br>Ich erlaube ausdrücklich, dass die App bei gestarteten Läufen den genauen Standort auf dem Gerät für Strecke, Tempo und Distanz verarbeitet, auch bei gesperrtem Bildschirm.</span></label>
+      <label class="haken"><input type="checkbox" id="eHealth"><span><b>Gesundheitswerte</b><br>Ich erlaube ausdrücklich, dass die App Puls, Ruhepuls, Aktivenergie und Schlaf aus Apple Health oder Health Connect auf dem Gerät für die persönliche Trainingsübersicht auswertet.</span></label>
+      <p class="klein">Freiwillig. Erst nach Freigabe am Gerät. Keine Übertragung der Messwerte oder GPS-Route an den Verein. Die Auswahl wird beim Konto dokumentiert. Jederzeit über die App oder die Abteilungsleitung widerrufbar.</p>
+    </details>
     <div class="karte">
       <h2>Eine Unterschrift</h2><p id="eKurz"></p>
       <div class="feld"><canvas id="eC" aria-label="Feld zum Unterschreiben"></canvas><span id="eCH">Hier mit dem Finger unterschreiben</span></div>
@@ -167,11 +187,16 @@ main :focus-visible{outline-color:#ffb268}
   }
   function zeigen(){ var T=D.text||{};
     if(direkt){
-      $('eAngaben').textContent='Angaben des Elternteils';
-      $('gAlt').textContent='Das Trainerteam hat '+D.vorname+' '+D.nachname+' für die B-Jugend bestätigt. Bitte unterschreibe nur, wenn du für dieses Kind erziehungsberechtigt bist.';
+      document.body.classList.add('direkt');
+      const info=$('eText').parentElement;
+      info.prepend(info.parentElement.querySelector('p'));
+      info.prepend(info.querySelector('summary'));
+      info.parentElement.querySelector('b')?.remove();
+      info.querySelector('summary').textContent='App-Zugang und Datenschutz';
+      $('eName').parentElement.firstChild.textContent='Name des Elternteils';
+      $('eMail').parentElement.firstChild.textContent='E-Mail des Elternteils';
+      $('gAlt').textContent='Das Trainerteam hat '+D.vorname+' '+D.nachname+' für die B-Jugend bestätigt.';
       $('eKind').closest('label').hidden=true;$('eKind').disabled=true;
-      $('ePflicht').hidden=false;
-      $('ePflicht').innerHTML=T.haken.map((h,i)=>'<label class="haken"><input type="checkbox" required id="eH'+(i+1)+'"><span>'+esc(h)+'</span></label>').join('');
       $('eF').addEventListener('input',function(){
         if(striche){$('eCL').click();$('eCH').textContent='Angaben geändert. Bitte erneut unterschreiben.';}
       });
@@ -179,7 +204,8 @@ main :focus-visible{outline-color:#ffb268}
     $('eH').textContent='Einwilligung für '+(D.vorname||'euer Kind');
     $('eText').innerHTML='<h2>'+esc(T.titel)+'</h2>'+(T.absaetze||[]).map(function(a){ return '<p>'+esc(a)+'</p>'; }).join('')+'<p class="klein">Fassung '+esc(T.fassung)+'</p>';
     $('eKurz').textContent='Ich bin erziehungsberechtigt und erlaube '+(D.vorname||'meinem Kind')+' die Nutzung der SVBSC-App. Weitere Sorgeberechtigte sind einverstanden. Ich habe die Hinweise gelesen und bestätige mit meiner Unterschrift auch die von mir gewählten Extras.';
-    if(!direkt)$('eText').insertAdjacentHTML('beforeend',(T.haken||[]).map(h=>'<p>'+esc(h)+'</p>').join(''));
+    if(direkt)$('eKurz').textContent='Ich bin erziehungsberechtigt und erlaube die App-Nutzung einschließlich der gewählten Extras. Weitere Sorgeberechtigte sind einverstanden. Die Hinweise habe ich gelesen.';
+    $('eText').insertAdjacentHTML('beforeend',(T.haken||[]).map(h=>'<p>'+esc(h)+'</p>').join(''));
     if(!direkt&&D.mannschaft!=='B-Jugend (U17)'){
       $('eHaken').hidden=false;
       $('eHaken').innerHTML=(T.haken||[]).map((h,i)=>'<label class="haken"><input type="checkbox" id="eH'+(i+1)+'"><span>'+esc(h)+'</span></label>').join('');
@@ -192,6 +218,20 @@ main :focus-visible{outline-color:#ffb268}
         if(striche){$('eCL').click();$('eCH').textContent='Auswahl geändert. Bitte erneut unterschreiben.';}
       });
     }
+    if(direkt&&$('e696')){
+      const extra=document.createElement('details');
+      extra.innerHTML='<summary>696 Run Club · freiwillig</summary>';
+      const block=$('eHaken');
+      extra.append(...Array.from(block.children).slice(1));
+      block.replaceChildren(extra);
+      $('e696').addEventListener('change',()=>extra.querySelector('summary').textContent=$('e696').checked?'Ausgewählt · 696 Run Club':'696 Run Club · freiwillig');
+    }
+    $('eSport').hidden=!(direkt||/^[AB]-Jugend(?: |$)/.test(D.mannschaft||''));
+    $('eSport').onchange=()=>{
+      const auswahl=[$('eGps').checked?'GPS':'',$('eHealth').checked?'Gesundheitswerte':''].filter(Boolean);
+      $('eSportTitel').textContent=auswahl.length?'Ausgewählt · '+auswahl.join(' und '):'GPS & Gesundheit · freiwillig';
+      if(striche){$('eCL').click();$('eCH').textContent='Auswahl geändert. Bitte erneut unterschreiben.';}
+    };
     $('eKL').textContent='E-Mail-Adresse für die Anmeldung von '+(D.vorname||'eurem Kind');
     if(!direkt&&D.eltern_mail)$('eMail').value=D.eltern_mail;
     $('eDat').textContent='Mörlenbach, '+new Date().toLocaleDateString('de-DE');
@@ -221,6 +261,9 @@ main :focus-visible{outline-color:#ffb268}
     const inhalt={eltern_name:name,eltern_mail:mail,haken1:$('eH1')?.checked,haken2:$('eH2')?.checked,
       unterschrift:cv.toDataURL('image/png'),fassung:D.text.fassung,website:$('eWeb').value};
     const lauf=!!$('e696')?.checked;
+    if(!$('eSport').hidden&&($('eGps').checked||$('eHealth').checked)){
+      inhalt.sport_extra={fassung:'JS1',gps:$('eGps').checked,health:$('eHealth').checked};
+    }
     $('eF').inert=true;
     async function senden(){
       let bearer=C.anon;
@@ -228,7 +271,7 @@ main :focus-visible{outline-color:#ffb268}
         const row=await bestaetigt();
         bearer=sitzung();
         if(!row||!bearer||beendet||row.id!==D.id||row.vorname!==D.vorname||row.nachname!==D.nachname||JSON.stringify(row.text)!==JSON.stringify(D.text))return sperren();
-        Object.assign(inhalt,{action:'jugend_konto_unterschreiben',token:start.token,lauf696:lauf,karte696:false});
+        Object.assign(inhalt,{action:'jugend_konto_unterschreiben',bestaetigung:'gemeinsam-J2',token:start.token,lauf696:lauf,karte696:false});
       }else{
         Object.assign(inhalt,{action:'jugend_einwilligung',token:t,kind_mail:kind,bestaetigung:$('eH1')?'einzeln':'gemeinsam-J2',
           karte696:null,lauf696:lauf?'B-2627-1':null,app_url:location.origin+location.pathname.replace(/eltern\.html$/,'')});

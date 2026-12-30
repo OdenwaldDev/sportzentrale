@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1030', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1031', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1031',v:'0.99.1031',datum:'2026-12-30',titel:'Sportfreigaben',kurz:'Eine Unterschrift für den Jugendzugang.',punkte:[{t:'Eltern wählen GPS und Health freiwillig und einzeln. Die Jugend kann die Auswahl ansehen und widerrufen. Der Gerätestart bleibt getrennt.'}]},
   {id:'0.99.1030',v:'0.99.1030',datum:'2026-12-30',titel:'Rechnungsprüfung',kurz:'Prüfung an die aktuelle Ansicht gebunden.',punkte:[{t:'Nach dem Wechsel des Kontos oder der Liste öffnen sich keine veralteten Rechnungsdetails.'}]},
   {id:'0.99.1029',v:'0.99.1029',datum:'2026-12-30',titel:'Vertragsablage',kurz:'Zahlungsstatus sicher ändern.',punkte:[{t:'Die Ablage prüft das Konto vor dem Abhaken. Lange Firmennamen lassen sich auf kleinen Displays besser lesen.'}]},
   {id:'0.99.1028',v:'0.99.1028',datum:'2026-12-30',titel:'Spieltagsstudio',kurz:'Spielauswahl für kleine Displays.',punkte:[{t:'Datum, Mannschaft und Heim- oder Auswärtsspiel stehen direkt unter der Paarung.'}]},
@@ -26878,25 +26879,28 @@ let pushDialog=null,pushPrueft=false;
 // Ein Aufschub ist keine Einwilligung. Getrennte Lernschlüssel verhindern, dass
 // ein verspäteter Schreibzugriff den Abschluss oder andere Wochen überschreibt.
 const sportWoche=7*86400000,sportArchiv=new Map(),sportSync=new Map();
-function sportAktuell(id){
-  return !!id&&pushKonto()===id&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===id)&&!SVU.jugend_spieler;
+function sportAktuell(id,jugend=false){
+  return !!id&&pushKonto()===id&&(!window.__SVBC_USER?.id||window.__SVBC_USER.id===id)&&
+   (jugend?typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id):
+    !SVU.jugend_spieler&&!window.__SVBC_USER?.jugend_spieler&&!(typeof jkIstKind==='function'&&jkIstKind()));
 }
-function sportStand(id,lernen){
+function sportStand(id,lernen,jugend=false){
+  const key=jugend?'jugend:'+id:id,prefix=jugend?'jugendsport:':'sport:';
   let lokal;
-  try{lokal=JSON.parse(localStorage.getItem('sv_sport_guide:'+id))}catch{}
+  try{lokal=JSON.parse(localStorage.getItem('sv_sport_guide:'+key))}catch{}
   const stand={};
-  for(const quelle of [lernen,sportArchiv.get(id),lokal]){
-    if(quelle?.['sport:fertig']===true)stand['sport:fertig']=true;
+  for(const quelle of [lernen,sportArchiv.get(key),lokal]){
+    if(quelle?.[prefix+'fertig']===true)stand[prefix+'fertig']=true;
     for(let i=1;i<=5;i++){
-      const k='sport:spaeter:'+i,t=quelle?.[k];
+      const k=prefix+'spaeter:'+i,t=quelle?.[k];
       if(Number.isSafeInteger(t)&&t>0)stand[k]=Math.max(stand[k]||0,t);
     }
   }
-  sportArchiv.set(id,stand);
+  sportArchiv.set(key,stand);
   return stand;
 }
-async function sportAbgleich(id,stand,lernen){
-  if(!sportAktuell(id)||typeof SVB==='undefined')return;
+async function sportAbgleich(id,stand,lernen,jugend=false){
+  if(!sportAktuell(id,jugend)||typeof SVB==='undefined')return;
   const p=Object.fromEntries(Object.entries(stand).filter(([k,v])=>v===true?lernen?.[k]!==true:!(lernen?.[k]>=v)));
   if(!Object.keys(p).length)return;
   const key=id+':'+JSON.stringify(p);
@@ -26905,34 +26909,36 @@ async function sportAbgleich(id,stand,lernen){
   try{
     const sb=SVB.sb;
     const session=(await sb.auth.getSession()).data?.session;
-    if(!sportAktuell(id)||session?.user?.id!==id||!session.access_token)return;
+    if(!sportAktuell(id,jugend)||session?.user?.id!==id||!session.access_token)return;
     const {data,error}=await sb.rpc('lernen_setzen',{p}).setHeader('Authorization','Bearer '+session.access_token);
-    if(error||!data||!sportAktuell(id))return;
-    const neu=sportStand(id,data);
+    if(error||!data||!sportAktuell(id,jugend))return;
+    const neu=sportStand(id,data,jugend);
     if(typeof N2!=='undefined'&&N2.requestUid===id&&N2.me){
       const bestaetigt=Object.entries(neu).filter(([k,v])=>data[k]===v);
       N2.me.lernen={...N2.me.lernen,...Object.fromEntries(bestaetigt)};
     }
-    try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(neu))}catch{}
+    try{localStorage.setItem('sv_sport_guide:'+(jugend?'jugend:':'')+id,JSON.stringify(neu))}catch{}
   }catch{} // Beim nächsten Abgleich mit dem Konto erneut versuchen.
 }
-function sportFaellig(id,lernen,now=Date.now()){
-  if(!sportAktuell(id))return false;
-  const stand=sportStand(id,lernen);
-  void sportAbgleich(id,stand,lernen);
-  return !stand['sport:fertig']&&!stand['sport:spaeter:5']&&
+function sportFaellig(id,lernen,now=Date.now(),jugend=false){
+  const prefix=jugend?'jugendsport:':'sport:';
+  if(!sportAktuell(id,jugend))return false;
+  const stand=sportStand(id,lernen,jugend);
+  void sportAbgleich(id,stand,lernen,jugend);
+  return !stand[prefix+'fertig']&&!stand[prefix+'spaeter:5']&&
     Object.values(stand).every(t=>now-t>=sportWoche);
 }
-async function sportMerken(id,done){
-  if(!sportAktuell(id))return;
+async function sportMerken(id,done,jugend=false){
+  const prefix=jugend?'jugendsport:':'sport:';
+  if(!sportAktuell(id,jugend))return;
   const lernen=typeof N2!=='undefined'&&N2.requestUid===id?N2.me?.lernen:null;
-  const stand=sportStand(id,lernen),now=Date.now();
-  if(done===true)stand['sport:fertig']=true;
-  else if(done===false&&!stand['sport:fertig']&&Object.values(stand).every(t=>now-t>=sportWoche)){
-    for(let i=1;i<=5;i++)if(!stand['sport:spaeter:'+i]){stand['sport:spaeter:'+i]=now;break}
+  const stand=sportStand(id,lernen,jugend),now=Date.now();
+  if(done===true)stand[prefix+'fertig']=true;
+  else if(done===false&&!stand[prefix+'fertig']&&Object.values(stand).every(t=>now-t>=sportWoche)){
+    for(let i=1;i<=5;i++)if(!stand[prefix+'spaeter:'+i]){stand[prefix+'spaeter:'+i]=now;break}
   }else return;
-  try{localStorage.setItem('sv_sport_guide:'+id,JSON.stringify(stand))}catch{}
-  await sportAbgleich(id,stand,lernen);
+  try{localStorage.setItem('sv_sport_guide:'+(jugend?'jugend:':'')+id,JSON.stringify(stand))}catch{}
+  await sportAbgleich(id,stand,lernen,jugend);
 }
 function sportEinstieg(id,lernen,manual=false,direkt=false,parent=null){
   if(!sportAktuell(id))return false;
@@ -27049,7 +27055,9 @@ async function pushStart(){
     if(typeof n2Meine==='function'){
       const me=await n2Meine();
       if(id!==pushKonto()||!pushBereit()||!me?.lernen)return;
-      if(sportEinstieg(id,me.lernen))return;
+      if(typeof jkSportBerechtigt==='function'&&jkSportBerechtigt(id)){
+        if(sportFaellig(id,me.lernen,Date.now(),true)&&jkSportDialog(id))return;
+      }else if(sportEinstieg(id,me.lernen))return;
       if(me.lernen['push:gesehen']===true){pushMerken(id);return}
     }
     if(pushGesehen.has(id))return;
@@ -58315,6 +58323,12 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
     runde.querySelector('summary small').textContent=d.mannschaft.id==='a'?'A-JUGEND':'B-JUGEND';
    }
   }
+  if(teamTraining&&typeof jkSportDialog==='function'&&typeof sportMerken==='function'){
+   const owner=SVU.id,manage=document.createElement('button');
+   manage.type='button';manage.className='btn ghost';manage.textContent='Uhr und GPS · Freigaben';
+   manage.onclick=()=>{if(manage.isConnected)jkSportDialog(owner,true)};
+   k.append(manage);
+  }
   jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkWinter696(k,d){
  if(!['a','b'].includes(d.mannschaft?.id)||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
@@ -58516,6 +58530,103 @@ function jkWinter696(k,d){
  };
 }
 
+// Jugendfreigaben sind kein Gerätezugriff. Hier werden nur zwei Schalter gelesen.
+function jkSportBerechtigt(id){
+ return !!id&&id===SVU?.id&&id===JK.uid&&JK.d?.ok===true&&jkIstKind()&&
+   ['a','b'].includes(JK.d.mannschaft?.id)&&!window.__svbcOut&&
+   (!window.__SVBC_USER?.id||window.__SVBC_USER.id===id);
+}
+function jkSportDialog(id,manuell=false){
+ if(!jkSportBerechtigt(id)||typeof sportMerken!=='function'||!sportAktuell(id,true)||
+    pushDialog?.el?.open||!i1Frei()||!document.getElementById('jkHome')?.isConnected)return false;
+ const el=document.createElement('dialog');
+ el.className='sv-push-week sv-sport-start jk-sport-start';
+ el.setAttribute('aria-labelledby','jkSportTitel');
+ el.innerHTML='<header><small></small><h2 id="jkSportTitel" tabindex="-1" autofocus></h2></header>'+
+   '<section><p></p><div class="sport-status" role="status"></div><button type="button" class="sport-go"></button><button type="button" class="sport-skip"></button></section>';
+ const [go,back]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('[role=status]');
+ let rev=0,stand=null,step='intro',controller;
+ const valid=()=>el.open&&el.isConnected&&sportAktuell(id,true);
+ const close=done=>{
+   if(valid()&&(done||!manuell))void sportMerken(id,done,true);
+   el.close();
+ };
+ function show(key,label,heading,text,main,action,second,cancel){
+   rev++;step=key;el.dataset.step=key;
+   el.querySelector('small').textContent=label;title.textContent=heading;
+   el.querySelector('p').textContent=text;status.textContent='';
+   go.disabled=false;go.textContent=main;back.hidden=!cancel;back.textContent=second||'';
+   go.onclick=()=>{if(valid()&&!go.disabled)action()};
+   back.onclick=()=>{if(valid()&&cancel)cancel()};
+   el.scrollTop=0;if(el.open)title.focus({preventScroll:true});
+ }
+ function display(key){
+   const health=key==='health',next=health?()=>display('gps'):()=>close(true);
+   const name=health?'Health':'GPS';
+   show(key,(health?'01':'02')+' · Elternfreigabe',health?'Deine Uhr':'Deine Strecke',
+    health?'Schlaf, Puls und Aktivenergie helfen dir, dein Training einzuschätzen.':'GPS misst beim Laufen deine Strecke und dein Tempo.',
+    health?'Weiter':'Okay',next,stand[key]?'Freigabe widerrufen':null,stand[key]?()=>confirmKey(key,name):null);
+   status.textContent=stand[key]?'Erlaubt. Die Geräteverbindung ist ein eigener Schritt.':'Keine Freigabe. Du kannst die App trotzdem nutzen.';
+ }
+ function confirmKey(key,name){
+   show('finish',name,'Widerrufen?', 'Damit endet die Elternfreigabe für '+name+'. Die andere Auswahl bleibt bestehen.',
+    'Zurück',()=>display(key),'Jetzt widerrufen',()=>request(key));
+ }
+ async function request(key,seite='health'){
+   if(!valid()||go.disabled)return;
+   const ticket=++rev;
+   controller?.abort();controller=new AbortController();
+   const signal=controller.signal;
+   const current=()=>valid()&&rev===ticket&&!signal.aborted;
+   go.disabled=true;back.hidden=false;back.textContent='Schließen';back.onclick=()=>close(false);
+   status.textContent=key?'Widerruf wird gesendet …':'Freigaben werden geprüft …';
+   const controllerForRequest=controller,timer=setTimeout(()=>controllerForRequest.abort(),12000);
+   try{
+    const sb=SVB.sb;
+    const run=async()=>{
+      const session=(await sb.auth.getSession()).data?.session;
+      if(!current()||session?.user?.id!==id||!session.access_token)throw Error();
+      const query=sb.rpc(key?'jugend_sport_widerrufen':'jugend_sport_freigaben',key?{p_bereich:key}:{})
+       .setHeader('Authorization','Bearer '+session.access_token);
+      const {data,error}=await (query.abortSignal?query.abortSignal(signal):query);
+      if(error||typeof data?.gps!=='boolean'||typeof data?.health!=='boolean'||(key&&data[key]))throw Error();
+      return data;
+    };
+    const data=await Promise.race([run(),new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}))]);
+    if(!current())return;
+    stand=data;display(key||seite);
+    if(key)status.textContent='Freigabe widerrufen.';
+   }catch{
+    if(!valid()||ticket!==rev)return;
+    show('intro','696 · Training','Deine Freigaben',key?'Widerruf nicht bestätigt. Bitte prüfe den aktuellen Stand.':'Der Status ist gerade nicht verfügbar.',
+     'Erneut prüfen',()=>request(),'Schließen',()=>close(false));
+   }finally{clearTimeout(timer);if(el.open&&!valid())el.close()}
+ }
+ show('intro','696 · Training','Uhr und GPS','Schau nach, was deine Eltern für dein Training erlaubt haben. Hier werden keine Messwerte gelesen.',
+  'Freigaben ansehen',()=>request(),manuell?'Schließen':'Später einrichten',()=>close(false));
+ el.oncancel=e=>{e.preventDefault();close(false)};
+ document.body.append(el);
+ try{el.showModal()}catch{el.remove();return false}
+ const check=()=>{if(!valid())el.close()};
+ const guard=setInterval(check,500);
+ el.onclose=()=>{clearInterval(guard);controller?.abort();el.remove();if(pushDialog?.el===el)pushDialog=null};
+ let paused=false;
+ function pause(){paused=true}
+ document.addEventListener('visibilitychange',hidden);
+ function hidden(){if(document.hidden)pause()}
+ window.addEventListener('sv-native-pause',pause);
+ el.addEventListener('close',()=>{
+  document.removeEventListener('visibilitychange',hidden);window.removeEventListener('sv-native-pause',pause);
+ },{once:true});
+ pushDialog={el,id,check:()=>{
+  check();
+  if(paused&&valid()&&stand&&(step==='health'||step==='gps'))void request(null,step);
+  paused=false;
+ }};
+ if(manuell)void request();
+ return true;
+}
+
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
   let W = P.querySelector('.jk-wrap'); if(!W){ W = document.createElement('div'); W.className = 'jk-wrap'; P.appendChild(W); } P.classList.add('jk-an');
   if(!d){ W.innerHTML = '<div class="card">Lädt …</div>'; return; }
@@ -58533,7 +58644,9 @@ async function jkStart(){ try{ if(svRole() !== 'spieler' || !SVU || !SVU.id) ret
     if(d && d.grund === 'fehler') return;
     try{ localStorage.setItem(jkKey(), kind ? '1' : '0'); }catch(e){}
     if(kind !== vorher){ if(kind) jkAnwenden(); try{ if(typeof svBuildTabbar === 'function') svBuildTabbar(); }catch(e){} try{ if(typeof htRender === 'function') htRender(); }catch(e){} }
-    jkZeichnen(); }catch(e){ console.warn('Jugendkonto', e); } }
+    jkZeichnen();
+    if(kind&&typeof pushEinstieg==='function')pushEinstieg();
+  }catch(e){ console.warn('Jugendkonto', e); } }
 try{ if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(jkStart, 1200)); else setTimeout(jkStart, 1200); }catch(e){}
 
 /* ---------- Trainer: einladen, Stand im Kader, Einwilligung ansehen ---------- */

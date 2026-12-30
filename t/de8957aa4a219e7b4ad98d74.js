@@ -884,6 +884,12 @@ function jkKarte(){ if(!jkIstKind()) return; const home = document.getElementByI
     runde.querySelector('summary small').textContent=d.mannschaft.id==='a'?'A-JUGEND':'B-JUGEND';
    }
   }
+  if(teamTraining&&typeof jkSportDialog==='function'&&typeof sportMerken==='function'){
+   const owner=SVU.id,manage=document.createElement('button');
+   manage.type='button';manage.className='btn ghost';manage.textContent='Uhr und GPS · Freigaben';
+   manage.onclick=()=>{if(manage.isConnected)jkSportDialog(owner,true)};
+   k.append(manage);
+  }
   jkBinden(k); const al = k.querySelector('#jkAlle'); if(al) al.onclick = () => goTab('meinteam'); }
 function jkWinter696(k,d){
  if(!['a','b'].includes(d.mannschaft?.id)||!jkIstKind()||Date.now()>=Date.parse('2027-01-24T23:00:00Z'))return;
@@ -1083,6 +1089,103 @@ function jkWinter696(k,d){
   }
   void load(a,b.dataset.tag||null);
  };
+}
+
+// Jugendfreigaben sind kein Gerätezugriff. Hier werden nur zwei Schalter gelesen.
+function jkSportBerechtigt(id){
+ return !!id&&id===SVU?.id&&id===JK.uid&&JK.d?.ok===true&&jkIstKind()&&
+   ['a','b'].includes(JK.d.mannschaft?.id)&&!window.__svbcOut&&
+   (!window.__SVBC_USER?.id||window.__SVBC_USER.id===id);
+}
+function jkSportDialog(id,manuell=false){
+ if(!jkSportBerechtigt(id)||typeof sportMerken!=='function'||!sportAktuell(id,true)||
+    pushDialog?.el?.open||!i1Frei()||!document.getElementById('jkHome')?.isConnected)return false;
+ const el=document.createElement('dialog');
+ el.className='sv-push-week sv-sport-start jk-sport-start';
+ el.setAttribute('aria-labelledby','jkSportTitel');
+ el.innerHTML='<header><small></small><h2 id="jkSportTitel" tabindex="-1" autofocus></h2></header>'+
+   '<section><p></p><div class="sport-status" role="status"></div><button type="button" class="sport-go"></button><button type="button" class="sport-skip"></button></section>';
+ const [go,back]=el.querySelectorAll('button'),title=el.querySelector('h2'),status=el.querySelector('[role=status]');
+ let rev=0,stand=null,step='intro',controller;
+ const valid=()=>el.open&&el.isConnected&&sportAktuell(id,true);
+ const close=done=>{
+   if(valid()&&(done||!manuell))void sportMerken(id,done,true);
+   el.close();
+ };
+ function show(key,label,heading,text,main,action,second,cancel){
+   rev++;step=key;el.dataset.step=key;
+   el.querySelector('small').textContent=label;title.textContent=heading;
+   el.querySelector('p').textContent=text;status.textContent='';
+   go.disabled=false;go.textContent=main;back.hidden=!cancel;back.textContent=second||'';
+   go.onclick=()=>{if(valid()&&!go.disabled)action()};
+   back.onclick=()=>{if(valid()&&cancel)cancel()};
+   el.scrollTop=0;if(el.open)title.focus({preventScroll:true});
+ }
+ function display(key){
+   const health=key==='health',next=health?()=>display('gps'):()=>close(true);
+   const name=health?'Health':'GPS';
+   show(key,(health?'01':'02')+' · Elternfreigabe',health?'Deine Uhr':'Deine Strecke',
+    health?'Schlaf, Puls und Aktivenergie helfen dir, dein Training einzuschätzen.':'GPS misst beim Laufen deine Strecke und dein Tempo.',
+    health?'Weiter':'Okay',next,stand[key]?'Freigabe widerrufen':null,stand[key]?()=>confirmKey(key,name):null);
+   status.textContent=stand[key]?'Erlaubt. Die Geräteverbindung ist ein eigener Schritt.':'Keine Freigabe. Du kannst die App trotzdem nutzen.';
+ }
+ function confirmKey(key,name){
+   show('finish',name,'Widerrufen?', 'Damit endet die Elternfreigabe für '+name+'. Die andere Auswahl bleibt bestehen.',
+    'Zurück',()=>display(key),'Jetzt widerrufen',()=>request(key));
+ }
+ async function request(key,seite='health'){
+   if(!valid()||go.disabled)return;
+   const ticket=++rev;
+   controller?.abort();controller=new AbortController();
+   const signal=controller.signal;
+   const current=()=>valid()&&rev===ticket&&!signal.aborted;
+   go.disabled=true;back.hidden=false;back.textContent='Schließen';back.onclick=()=>close(false);
+   status.textContent=key?'Widerruf wird gesendet …':'Freigaben werden geprüft …';
+   const controllerForRequest=controller,timer=setTimeout(()=>controllerForRequest.abort(),12000);
+   try{
+    const sb=SVB.sb;
+    const run=async()=>{
+      const session=(await sb.auth.getSession()).data?.session;
+      if(!current()||session?.user?.id!==id||!session.access_token)throw Error();
+      const query=sb.rpc(key?'jugend_sport_widerrufen':'jugend_sport_freigaben',key?{p_bereich:key}:{})
+       .setHeader('Authorization','Bearer '+session.access_token);
+      const {data,error}=await (query.abortSignal?query.abortSignal(signal):query);
+      if(error||typeof data?.gps!=='boolean'||typeof data?.health!=='boolean'||(key&&data[key]))throw Error();
+      return data;
+    };
+    const data=await Promise.race([run(),new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}))]);
+    if(!current())return;
+    stand=data;display(key||seite);
+    if(key)status.textContent='Freigabe widerrufen.';
+   }catch{
+    if(!valid()||ticket!==rev)return;
+    show('intro','696 · Training','Deine Freigaben',key?'Widerruf nicht bestätigt. Bitte prüfe den aktuellen Stand.':'Der Status ist gerade nicht verfügbar.',
+     'Erneut prüfen',()=>request(),'Schließen',()=>close(false));
+   }finally{clearTimeout(timer);if(el.open&&!valid())el.close()}
+ }
+ show('intro','696 · Training','Uhr und GPS','Schau nach, was deine Eltern für dein Training erlaubt haben. Hier werden keine Messwerte gelesen.',
+  'Freigaben ansehen',()=>request(),manuell?'Schließen':'Später einrichten',()=>close(false));
+ el.oncancel=e=>{e.preventDefault();close(false)};
+ document.body.append(el);
+ try{el.showModal()}catch{el.remove();return false}
+ const check=()=>{if(!valid())el.close()};
+ const guard=setInterval(check,500);
+ el.onclose=()=>{clearInterval(guard);controller?.abort();el.remove();if(pushDialog?.el===el)pushDialog=null};
+ let paused=false;
+ function pause(){paused=true}
+ document.addEventListener('visibilitychange',hidden);
+ function hidden(){if(document.hidden)pause()}
+ window.addEventListener('sv-native-pause',pause);
+ el.addEventListener('close',()=>{
+  document.removeEventListener('visibilitychange',hidden);window.removeEventListener('sv-native-pause',pause);
+ },{once:true});
+ pushDialog={el,id,check:()=>{
+  check();
+  if(paused&&valid()&&stand&&(step==='health'||step==='gps'))void request(null,step);
+  paused=false;
+ }};
+ if(manuell)void request();
+ return true;
 }
 
 function jkSeite(){ const P = typeof mt100Panel === 'function' ? mt100Panel() : document.getElementById('panel-meinteam'); if(!P) return; jkCss(); const d = JK.d;
