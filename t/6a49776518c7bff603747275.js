@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.995',v:'0.99.995',datum:'2026-12-30',titel:'Run Club',kurz:'Laufdaten beim Kontowechsel schützen',punkte:[{t:'Laufzeit und Auswertung gehören zum angemeldeten Konto. Beim Wechsel werden sie sofort ausgeblendet.'}]},
   {id:'0.99.993',v:'0.99.993',datum:'2026-12-30',titel:'Vereinsverwaltung',kurz:'Verträge und Finanzen im Blick',punkte:[{t:'Die Vertragsliste zeigt offene Schritte passend zu deinen Rechten. Im Finanzplan siehst du den Abstand zum Puffer direkt.'},{t:'Beim Export siehst du vor dem Download, welche Daten die Datei enthält.'}]},
   {id:'0.99.992',v:'0.99.992',datum:'2026-12-30',titel:'Run Club & Fit-Inn',kurz:'Verlässlicher stoppen und koppeln',punkte:[{t:'Wenn du während des Speicherns stoppst, bleibt die Ortung aus. Nach einer Sperre beim Koppeln zählt erst wieder ein frischer Puls.'},{t:'Beim Kontowechsel werden ausstehende Exportdateien zurückgehalten.'}]},
   {id:'0.99.991',v:'0.99.991',datum:'2026-12-30',titel:'Schlaf',kurz:'Schlafphasen auf einen Blick',punkte:[{t:'Die Übersicht passt sich den gemessenen Phasen an. Drei Phasen stehen auch auf kleinen Displays nebeneinander.'}]},

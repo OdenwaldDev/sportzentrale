@@ -1042,7 +1042,11 @@ const P696Tracker = (() => {
       notify();
     }
   });
-  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  // During sign-out the native stop may still be draining the previous account's buffer.
+  const ownRun=(r=run)=>!!r?.owner&&r.owner===owner();
+  return {start,weiter,fortsetzen,beenden,
+    dauer:(r=run,now)=>ownRun(r)?dauer(r,now):0,
+    fastLeer:()=>ownRun()&&run.phase==='paused'&&fastLeer(run),bilanz:()=>ownRun()&&run.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>ownRun()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */

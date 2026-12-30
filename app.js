@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.993', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.995', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20720,6 +20720,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.995',v:'0.99.995',datum:'2026-12-30',titel:'Run Club',kurz:'Laufdaten beim Kontowechsel schützen',punkte:[{t:'Laufzeit und Auswertung gehören zum angemeldeten Konto. Beim Wechsel werden sie sofort ausgeblendet.'}]},
   {id:'0.99.993',v:'0.99.993',datum:'2026-12-30',titel:'Vereinsverwaltung',kurz:'Verträge und Finanzen im Blick',punkte:[{t:'Die Vertragsliste zeigt offene Schritte passend zu deinen Rechten. Im Finanzplan siehst du den Abstand zum Puffer direkt.'},{t:'Beim Export siehst du vor dem Download, welche Daten die Datei enthält.'}]},
   {id:'0.99.992',v:'0.99.992',datum:'2026-12-30',titel:'Run Club & Fit-Inn',kurz:'Verlässlicher stoppen und koppeln',punkte:[{t:'Wenn du während des Speicherns stoppst, bleibt die Ortung aus. Nach einer Sperre beim Koppeln zählt erst wieder ein frischer Puls.'},{t:'Beim Kontowechsel werden ausstehende Exportdateien zurückgehalten.'}]},
   {id:'0.99.991',v:'0.99.991',datum:'2026-12-30',titel:'Schlaf',kurz:'Schlafphasen auf einen Blick',punkte:[{t:'Die Übersicht passt sich den gemessenen Phasen an. Drei Phasen stehen auch auf kleinen Displays nebeneinander.'}]},
@@ -80500,7 +80501,11 @@ const P696Tracker = (() => {
       notify();
     }
   });
-  return {start,weiter,fortsetzen,beenden,dauer,fastLeer:()=>!!run&&run.phase==='paused'&&fastLeer(run),bilanz:()=>run?.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>run&&run.owner===owner()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
+  // During sign-out the native stop may still be draining the previous account's buffer.
+  const ownRun=(r=run)=>!!r?.owner&&r.owner===owner();
+  return {start,weiter,fortsetzen,beenden,
+    dauer:(r=run,now)=>ownRun(r)?dauer(r,now):0,
+    fastLeer:()=>ownRun()&&run.phase==='paused'&&fastLeer(run),bilanz:()=>ownRun()&&run.data.ende&&run.data.punkte.length>1?bilanz(run):null,sagen,position,pause,finish,discard,sync,reconnect,doppelt,entfernt:id=>entfernt.get(id)||'',recover,reconcile,participation,enqueue,receiptFor,owner,bridge,rpc,recordingLimit,stillPruefen,STILL_S,feedback:(audio,haptics)=>{hear=audio;vibrate=haptics;},logout,state:()=>ownRun()?{run,active,signal,startet:checking,wach:!!wake}:{run:null,active:false,signal:'',startet:false,wach:false}};
 })();
 
 /* Liest ausschließlich die FTMS-Treadmill-Data-Charakteristik. */
