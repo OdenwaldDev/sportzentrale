@@ -1000,6 +1000,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  root.stop=stop;
  // Nur für den kurzen Wechsel aus Free Run in die darüberliegende Health-Seite.
  // Die Sensor-ID bleibt flüchtig und gilt nur für diese Instanz und einen Versuch.
+ const trainingAktiv=()=>!!(FW.gurt||FW.koppelt||FW.watchPulse);
  root.pauseForHealth=()=>{
   const id=current?.deviceId;
   stop();
@@ -1009,7 +1010,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    if(ticket!==resumeTicket)return;
    resumeTicket=null;
    if(current||!active()||!root.open||!root.isConnected||!root.getClientRects().length||
-      document.hidden||HZ.nativePaused||FW.gurt||FW.koppelt)return;
+      document.hidden||HZ.nativePaused||trainingAktiv())return;
    void connect(id);
   };
  };
@@ -1017,7 +1018,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  button.onclick=async()=>{
   if(current){stop();return}
   if(!active()||!root.open)return;
-  if(FW.gurt||FW.koppelt){status.textContent='Der Sensor ist im Training aktiv.';return}
+  if(trainingAktiv()){status.textContent='Der Sensor ist im Training aktiv.';return}
   device.closest('details').open=false;
   await connect();
  };
@@ -1050,7 +1051,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    if(event.type==='pageshow')link.pageHidden=false;
    // Keep only the selected sensor ID during a lock. A new subscription prevents
    // queued packets from the previous connection being shown as fresh readings.
-   if(!link.parked&&link.deviceId&&account&&(HZ.nativePaused||document.hidden)){
+   if(!link.parked&&link.deviceId&&account&&(link.pageHidden||link.nativeInactive||HZ.nativePaused||document.hidden)){
     link.parked=true;
     clearTimeout(link.expiry);clearTimeout(link.silent);
     link.abmelden?.();link.abmelden=null;
@@ -1083,7 +1084,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    document.removeEventListener('visibilitychange',suspend);
    for(const name of events)window.removeEventListener(name,suspend);
   };
-  const valid=()=>current===link&&!link.parked&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const valid=()=>current===link&&!link.parked&&!trainingAktiv()&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
   const interrupted=()=>stop(root.open&&(HZ.nativePaused||document.hidden)?'Live-Puls unterbrochen. Wähle den Sensor erneut.':'');
   const lost=reason=>{
    if(link!==current||link.parked)return;
@@ -1095,7 +1096,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    button.textContent='Abbrechen';
    pending.retry=setTimeout(()=>{
     if(current!==pending)return;
-    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||FW.gurt||FW.koppelt){stop();return}
+    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||trainingAktiv()){stop();return}
     connect(id);
    },1500);
   };

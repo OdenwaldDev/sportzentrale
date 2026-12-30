@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1002', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1003', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20785,6 +20785,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1003',v:'0.99.1003',datum:'2026-12-30',titel:'Live-Puls',kurz:'Frische Messwerte nach der Rückkehr',punkte:[{t:'Nach dem Ausblenden der Seite wartet die Anzeige auf einen neuen Puls. Ein laufendes Training hat beim Sensor Vorrang.'}]},
   {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},
   {id:'0.99.1001',v:'0.99.1001',datum:'2026-12-30',titel:'App-Start',kurz:'Updates in der richtigen Reihenfolge',punkte:[{t:'Auch nach vielen kleinen Updates erkennt die App die neuere Version zuverlässig.'}]},
   {id:'0.99.1000',v:'0.99.1000',datum:'2026-12-30',titel:'Training',kurz:'Verletzungsdaten separat schützen',punkte:[{t:'Wenn dir das Recht für Verletzungen entzogen wird, verschwinden die Angaben auch aus der geöffneten Trainingsansicht.'}]},
@@ -47650,6 +47651,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  root.stop=stop;
  // Nur für den kurzen Wechsel aus Free Run in die darüberliegende Health-Seite.
  // Die Sensor-ID bleibt flüchtig und gilt nur für diese Instanz und einen Versuch.
+ const trainingAktiv=()=>!!(FW.gurt||FW.koppelt||FW.watchPulse);
  root.pauseForHealth=()=>{
   const id=current?.deviceId;
   stop();
@@ -47659,7 +47661,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    if(ticket!==resumeTicket)return;
    resumeTicket=null;
    if(current||!active()||!root.open||!root.isConnected||!root.getClientRects().length||
-      document.hidden||HZ.nativePaused||FW.gurt||FW.koppelt)return;
+      document.hidden||HZ.nativePaused||trainingAktiv())return;
    void connect(id);
   };
  };
@@ -47667,7 +47669,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  button.onclick=async()=>{
   if(current){stop();return}
   if(!active()||!root.open)return;
-  if(FW.gurt||FW.koppelt){status.textContent='Der Sensor ist im Training aktiv.';return}
+  if(trainingAktiv()){status.textContent='Der Sensor ist im Training aktiv.';return}
   device.closest('details').open=false;
   await connect();
  };
@@ -47700,7 +47702,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    if(event.type==='pageshow')link.pageHidden=false;
    // Keep only the selected sensor ID during a lock. A new subscription prevents
    // queued packets from the previous connection being shown as fresh readings.
-   if(!link.parked&&link.deviceId&&account&&(HZ.nativePaused||document.hidden)){
+   if(!link.parked&&link.deviceId&&account&&(link.pageHidden||link.nativeInactive||HZ.nativePaused||document.hidden)){
     link.parked=true;
     clearTimeout(link.expiry);clearTimeout(link.silent);
     link.abmelden?.();link.abmelden=null;
@@ -47733,7 +47735,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    document.removeEventListener('visibilitychange',suspend);
    for(const name of events)window.removeEventListener(name,suspend);
   };
-  const valid=()=>current===link&&!link.parked&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
+  const valid=()=>current===link&&!link.parked&&!trainingAktiv()&&root.open&&root.isConnected&&active()&&!HZ.nativePaused&&!document.hidden&&root.getClientRects().length>0;
   const interrupted=()=>stop(root.open&&(HZ.nativePaused||document.hidden)?'Live-Puls unterbrochen. Wähle den Sensor erneut.':'');
   const lost=reason=>{
    if(link!==current||link.parked)return;
@@ -47745,7 +47747,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
    button.textContent='Abbrechen';
    pending.retry=setTimeout(()=>{
     if(current!==pending)return;
-    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||FW.gurt||FW.koppelt){stop();return}
+    if(!root.open||!root.isConnected||!active()||HZ.nativePaused||document.hidden||!root.getClientRects().length||trainingAktiv()){stop();return}
     connect(id);
    },1500);
   };

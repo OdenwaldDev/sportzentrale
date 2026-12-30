@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1003',v:'0.99.1003',datum:'2026-12-30',titel:'Live-Puls',kurz:'Frische Messwerte nach der Rückkehr',punkte:[{t:'Nach dem Ausblenden der Seite wartet die Anzeige auf einen neuen Puls. Ein laufendes Training hat beim Sensor Vorrang.'}]},
   {id:'0.99.1002',v:'0.99.1002',datum:'2026-12-30',titel:'Kabine',kurz:'Aktuelle Freigaben',punkte:[{t:'Bei einer Änderung deiner Rechte aktualisiert sich auch die geöffnete Kabine.'}]},
   {id:'0.99.1001',v:'0.99.1001',datum:'2026-12-30',titel:'App-Start',kurz:'Updates in der richtigen Reihenfolge',punkte:[{t:'Auch nach vielen kleinen Updates erkennt die App die neuere Version zuverlässig.'}]},
   {id:'0.99.1000',v:'0.99.1000',datum:'2026-12-30',titel:'Training',kurz:'Verletzungsdaten separat schützen',punkte:[{t:'Wenn dir das Recht für Verletzungen entzogen wird, verschwinden die Angaben auch aus der geöffneten Trainingsansicht.'}]},
