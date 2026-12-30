@@ -577,4 +577,5 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.991',v:'0.99.991',datum:'2026-12-30',titel:'Schlaf',kurz:'Schlafphasen auf einen Blick',punkte:[{t:'Die Übersicht passt sich den gemessenen Phasen an. Drei Phasen stehen auch auf kleinen Displays nebeneinander.'}]},
   {id:'0.99.990',v:'0.99.990',datum:'2026-12-30',titel:'Orga',kurz:'Aufgaben direkt aufklappen',punkte:[{t:'Die Leitung kann alle gezählten Aufgaben direkt auf der Startseite ansehen. Andere Zuständige bleiben sichtbar.'}]},

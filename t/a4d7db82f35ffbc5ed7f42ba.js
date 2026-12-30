@@ -940,6 +940,11 @@ function hzSleepChart({merged,totals,wakes,sleep,reported}){
   row.style.setProperty('--tone',color);
   label.className='hz-stage-label';
   label.textContent=name;
+  if(kind==='light'){
+   const alias=document.createElement('span');
+   alias.className='hz-stage-alias';alias.textContent=' / Kern';
+   label.textContent='Leicht';label.append(alias);
+  }
   value.textContent=duration(totals[kind]);
   if(complete&&kind!=='awake'){
    const share=document.createElement('span'),percent=shares.find(x=>x.k===kind).percent;
