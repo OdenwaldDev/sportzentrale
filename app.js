@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1029', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1030', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20859,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1030',v:'0.99.1030',datum:'2026-12-30',titel:'Rechnungsprüfung',kurz:'Prüfung an die aktuelle Ansicht gebunden.',punkte:[{t:'Nach dem Wechsel des Kontos oder der Liste öffnen sich keine veralteten Rechnungsdetails.'}]},
   {id:'0.99.1029',v:'0.99.1029',datum:'2026-12-30',titel:'Vertragsablage',kurz:'Zahlungsstatus sicher ändern.',punkte:[{t:'Die Ablage prüft das Konto vor dem Abhaken. Lange Firmennamen lassen sich auf kleinen Displays besser lesen.'}]},
   {id:'0.99.1028',v:'0.99.1028',datum:'2026-12-30',titel:'Spieltagsstudio',kurz:'Spielauswahl für kleine Displays.',punkte:[{t:'Datum, Mannschaft und Heim- oder Auswärtsspiel stehen direkt unter der Paarung.'}]},
   {id:'0.99.1027',v:'0.99.1027',datum:'2026-12-30',titel:'Mein Spieltag',kurz:'Die Checkliste erscheint bei der Spieltagsleitung.',punkte:[{t:'Die Startseite zeigt nur deinen eigenen Spieltag. Die Verwaltung bleibt im Menü erreichbar.'}]},
@@ -57821,18 +57822,20 @@ async function rsZeigen(B){
       B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div><button type="button" class="btn">Erneut laden</button></div>`;
       B.querySelector('button').onclick=()=>rsZeigen(B); return; } }
   if(!B.isConnected || SPO.view!=='rstrasse' || !spoDarf('sponsoring')) return;
+  const scope=RS.scope;
+  const aktiv=b=>b.isConnected&&B.contains(b)&&SPO.view==='rstrasse'&&spoAktuell(scope)&&spoDarf('sponsoring');
   B.innerHTML = rsHtml(RS.d);
   spoBelegSuche(B,RS,'[data-rs]');
-  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { RS.filter = b.dataset.rsf; rsZeigen(B); B.querySelector('[data-rsf].on')?.focus({preventScroll:true}); });
-  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => rsOeffnen(b.dataset.rs));
-  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
-    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
+  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { if(!aktiv(b))return; RS.filter = b.dataset.rsf; rsZeigen(B); B.querySelector('[data-rsf].on')?.focus({preventScroll:true}); });
+  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => aktiv(b)&&rsOeffnen(b.dataset.rs,()=>aktiv(b)));
+  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled||!aktiv(los)) return; los.disabled = true;
+    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); if(!aktiv(los))return; kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
       const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
       setTimeout(async () => {
-        if(!B.isConnected || SPO.view !== 'rstrasse' || !spoDarf('sponsoring')) return;
-        if(await rsLaden(true).catch(() => null) && B.isConnected && SPO.view === 'rstrasse') rsZeigen(B);
+        if(!aktiv(los))return;
+        if(await rsLaden(true).catch(() => null) && aktiv(los)) rsZeigen(B);
       }, 6000); }
-    catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
+    catch(e){ if(aktiv(los))svtErr(e); } finally{ setTimeout(() => { if(aktiv(los))los.disabled=false; },4000); } };
 }
 
 function rsBlatt(r){

@@ -391,18 +391,20 @@ async function rsZeigen(B){
       B.innerHTML = `<div class="card"><div class="empty">${rsE((e && e.message) || e)}</div><button type="button" class="btn">Erneut laden</button></div>`;
       B.querySelector('button').onclick=()=>rsZeigen(B); return; } }
   if(!B.isConnected || SPO.view!=='rstrasse' || !spoDarf('sponsoring')) return;
+  const scope=RS.scope;
+  const aktiv=b=>b.isConnected&&B.contains(b)&&SPO.view==='rstrasse'&&spoAktuell(scope)&&spoDarf('sponsoring');
   B.innerHTML = rsHtml(RS.d);
   spoBelegSuche(B,RS,'[data-rs]');
-  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { RS.filter = b.dataset.rsf; rsZeigen(B); B.querySelector('[data-rsf].on')?.focus({preventScroll:true}); });
-  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => rsOeffnen(b.dataset.rs));
-  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled) return; los.disabled = true;
-    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
+  B.querySelectorAll('[data-rsf]').forEach(b => b.onclick = () => { if(!aktiv(b))return; RS.filter = b.dataset.rsf; rsZeigen(B); B.querySelector('[data-rsf].on')?.focus({preventScroll:true}); });
+  B.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => aktiv(b)&&rsOeffnen(b.dataset.rs,()=>aktiv(b)));
+  const los = B.querySelector('#rsLos'); if(los) los.onclick = async () => { if(los.disabled||!aktiv(los)) return; los.disabled = true;
+    try{ const x = await svtRpc('rechnungsstrasse_anstossen'); if(!aktiv(los))return; kToast(x && x.gerade ? 'Läuft gerade schon' : '✓ Die Straße prüft jetzt alle offenen Rechnungen');
       const lf = B.querySelector('#rsLauf'); if(lf) lf.textContent = 'Läuft …';
       setTimeout(async () => {
-        if(!B.isConnected || SPO.view !== 'rstrasse' || !spoDarf('sponsoring')) return;
-        if(await rsLaden(true).catch(() => null) && B.isConnected && SPO.view === 'rstrasse') rsZeigen(B);
+        if(!aktiv(los))return;
+        if(await rsLaden(true).catch(() => null) && aktiv(los)) rsZeigen(B);
       }, 6000); }
-    catch(e){ svtErr(e); } finally{ setTimeout(() => { los.disabled = false; }, 4000); } };
+    catch(e){ if(aktiv(los))svtErr(e); } finally{ setTimeout(() => { if(aktiv(los))los.disabled=false; },4000); } };
 }
 
 function rsBlatt(r){
