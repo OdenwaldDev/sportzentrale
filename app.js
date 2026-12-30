@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1057', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1058', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1058',v:'0.99.1058',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Offene Sätze wieder aufnehmen.',punkte:[{t:'Mit Neustartsicherung kannst du eine offene Eingabe bis zu einer Stunde lang übernehmen. Prüfe den Satz und tippe erneut auf Speichern.'}]},
   {id:'0.99.1057',v:'0.99.1057',datum:'2026-12-30',titel:'Run Club und Fit-Inn',kurz:'Zuverlässiger bei schwachem Netz.',punkte:[{t:'Hängt ein Lauf beim Hochladen wiederholt fest, kommen die anderen zuerst dran.'},{t:'Im Fit-Inn endet die Wartezeit nach 20 Sekunden. Prüfe bei fehlender Bestätigung den Trainingsstand vor dem nächsten Versuch.'}]},
   {id:'0.99.1056',v:'0.99.1056',datum:'2026-12-30',titel:'Training',kurz:'Training gezielt neu laden.',punkte:[{r:'team',t:'Bei einem Verbindungsfehler kannst du den Abruf selbst neu starten. Die App beendet die automatischen Ladeversuche.'}]},
   {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
@@ -76326,7 +76327,7 @@ function fwSatz(){
   const draftDay=day(),stamp=fwSatzStempel(owner,d,x,E,draftDay);
   const current=()=>owner&&owner===SVU?.id&&FW.owner===owner&&FW.d===d&&!FW.demo&&!d.einheit?.fertig&&reps.isConnected;
   const deviceKey='fitinn:satz:lokal:'+owner;
-  let offer,deviceRaw=null;
+  let offer,deviceRaw=null,retryId=null;
   function deviceAllowed(){return current()&&localStorage.getItem('fitinn:satz:erlaubt:'+owner)==='1'}
   function discard(){
     offer?.remove();
@@ -76349,13 +76350,16 @@ function fwSatz(){
     if(!leave)(validate()||reps).focus();
     return leave;
   };
-  function remember(started=false){
+  function remember(started=false,vorgang=null){
     if(!current())return;
     unsaved=true;
     fwWiederStart.angebot=owner;
-    discard();
-    if(validate())return;
-    const raw=JSON.stringify({stamp,at:Date.now(),started,wdh,kg:weight?kg:null});
+    retryId=null;
+    if(validate()){discard();return}
+    // Ersetzen statt erst löschen: Bei vollem Speicher bleibt der letzte Entwurf erhalten.
+    offer?.remove();
+    retryId=vorgang;
+    const raw=JSON.stringify({stamp,at:Date.now(),started,wdh,kg:weight?kg:null,...(vorgang?{vorgang}:{})});
     try{sessionStorage.setItem(draftKey,raw);unsaved=false}catch{}
     try{
      if(deviceAllowed()&&localStorage.getItem(deviceKey)===deviceRaw){
@@ -76385,6 +76389,7 @@ function fwSatz(){
       use.onclick=()=>{
         if(!current()||FW.zeit?.aktiv||reps.disabled||!offer.isConnected||day()!==draftDay||Date.now()<draft.at||Date.now()-draft.at>=3600000){discard();return}
         wdh=draft.wdh;if(weight)kg=draft.kg;
+        retryId=!draft.started&&typeof draft.vorgang==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(draft.vorgang)?draft.vorgang:null;
         showValues();updateSuggestion();offer.remove();uebernommen('Eingabe übernommen. Satz noch offen.');
       };
       remove.onclick=discard;
@@ -76474,8 +76479,10 @@ function fwSatz(){
     h.querySelector('#fwUeb').disabled=true;
     const t=FW.zeit;
     versuch??={ende:t?.ende??Date.now(),args:{p_saetze:d.saetze||[],p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
-      p_dauer:t?.sekunden??null,p_vorgang:t?.id??crypto.randomUUID(),p_tag:t?.tag??tag}};
+      p_dauer:t?.sekunden??null,p_vorgang:t?.id??retryId??crypto.randomUUID(),p_tag:t?.tag??tag}};
     const {ende,args}=versuch;
+    // Auch unveränderte Vorgaben vor dem Versand sichern. Keine Messwerte wiederherstellen.
+    if(!t&&current()&&day()===draftDay)remember(false,args.p_vorgang);
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
     h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;

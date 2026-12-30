@@ -2375,7 +2375,7 @@ function fwSatz(){
   const draftDay=day(),stamp=fwSatzStempel(owner,d,x,E,draftDay);
   const current=()=>owner&&owner===SVU?.id&&FW.owner===owner&&FW.d===d&&!FW.demo&&!d.einheit?.fertig&&reps.isConnected;
   const deviceKey='fitinn:satz:lokal:'+owner;
-  let offer,deviceRaw=null;
+  let offer,deviceRaw=null,retryId=null;
   function deviceAllowed(){return current()&&localStorage.getItem('fitinn:satz:erlaubt:'+owner)==='1'}
   function discard(){
     offer?.remove();
@@ -2398,13 +2398,16 @@ function fwSatz(){
     if(!leave)(validate()||reps).focus();
     return leave;
   };
-  function remember(started=false){
+  function remember(started=false,vorgang=null){
     if(!current())return;
     unsaved=true;
     fwWiederStart.angebot=owner;
-    discard();
-    if(validate())return;
-    const raw=JSON.stringify({stamp,at:Date.now(),started,wdh,kg:weight?kg:null});
+    retryId=null;
+    if(validate()){discard();return}
+    // Ersetzen statt erst löschen: Bei vollem Speicher bleibt der letzte Entwurf erhalten.
+    offer?.remove();
+    retryId=vorgang;
+    const raw=JSON.stringify({stamp,at:Date.now(),started,wdh,kg:weight?kg:null,...(vorgang?{vorgang}:{})});
     try{sessionStorage.setItem(draftKey,raw);unsaved=false}catch{}
     try{
      if(deviceAllowed()&&localStorage.getItem(deviceKey)===deviceRaw){
@@ -2434,6 +2437,7 @@ function fwSatz(){
       use.onclick=()=>{
         if(!current()||FW.zeit?.aktiv||reps.disabled||!offer.isConnected||day()!==draftDay||Date.now()<draft.at||Date.now()-draft.at>=3600000){discard();return}
         wdh=draft.wdh;if(weight)kg=draft.kg;
+        retryId=!draft.started&&typeof draft.vorgang==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(draft.vorgang)?draft.vorgang:null;
         showValues();updateSuggestion();offer.remove();uebernommen('Eingabe übernommen. Satz noch offen.');
       };
       remove.onclick=discard;
@@ -2523,8 +2527,10 @@ function fwSatz(){
     h.querySelector('#fwUeb').disabled=true;
     const t=FW.zeit;
     versuch??={ende:t?.ende??Date.now(),args:{p_saetze:d.saetze||[],p_plan:d.plan.id,p_uebung:u.k,p_wdh:wdh,p_kg:u.kg?kg:null,
-      p_dauer:t?.sekunden??null,p_vorgang:t?.id??crypto.randomUUID(),p_tag:t?.tag??tag}};
+      p_dauer:t?.sekunden??null,p_vorgang:t?.id??retryId??crypto.randomUUID(),p_tag:t?.tag??tag}};
     const {ende,args}=versuch;
+    // Auch unveränderte Vorgaben vor dem Versand sichern. Keine Messwerte wiederherstellen.
+    if(!t&&current()&&day()===draftDay)remember(false,args.p_vorgang);
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
     h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;

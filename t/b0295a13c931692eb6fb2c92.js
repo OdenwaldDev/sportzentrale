@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1058',v:'0.99.1058',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Offene Sätze wieder aufnehmen.',punkte:[{t:'Mit Neustartsicherung kannst du eine offene Eingabe bis zu einer Stunde lang übernehmen. Prüfe den Satz und tippe erneut auf Speichern.'}]},
   {id:'0.99.1057',v:'0.99.1057',datum:'2026-12-30',titel:'Run Club und Fit-Inn',kurz:'Zuverlässiger bei schwachem Netz.',punkte:[{t:'Hängt ein Lauf beim Hochladen wiederholt fest, kommen die anderen zuerst dran.'},{t:'Im Fit-Inn endet die Wartezeit nach 20 Sekunden. Prüfe bei fehlender Bestätigung den Trainingsstand vor dem nächsten Versuch.'}]},
   {id:'0.99.1056',v:'0.99.1056',datum:'2026-12-30',titel:'Training',kurz:'Training gezielt neu laden.',punkte:[{r:'team',t:'Bei einem Verbindungsfehler kannst du den Abruf selbst neu starten. Die App beendet die automatischen Ladeversuche.'}]},
   {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
