@@ -1506,6 +1506,8 @@ function svzTicket(h){
   try{
     const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
     sessionStorage.setItem('sv-ziel-offen',token);
+    // Ein neuer Tipp in diesem Dokument ersetzt jedes Ziel vom vorigen Start.
+    SVZ.startGeprueft=true;
     const ticket=SVZ.ticket={ziel};
     return ()=>{
       if(SVZ.ticket!==ticket)return;
@@ -1609,7 +1611,10 @@ async function svzInhalt(m){ const d=m.data||{};
   return {h,knopf,ohneText}; }
 async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
-  const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
+  // Die Auth-Sitzung kann vor dem Vereinsprofil wechseln.
+  const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&
+    (typeof SVR==='undefined'||!SVR?.inaktiv);
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
   SVZ.wahl=SVZ.aktuell=auftrag;
@@ -1649,6 +1654,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   });
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
   async function gelesen(badge=false){
+    if(!sameUser())return;
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(unread.length)try{
       const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
@@ -1784,7 +1790,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); if(!bereit())return; const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
   }
   const neu=M.filter(m=>!svzAnfrage(m)&&!m.gelesen_at).map(m=>m.id);
-  if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
+  if(neu.length&&sameUser()){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1019', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1020', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -15024,6 +15024,8 @@ function svzTicket(h){
   try{
     const token=JSON.stringify({ziel,t:Date.now(),uid:typeof SVU!=='undefined'&&SVU?.id||null});
     sessionStorage.setItem('sv-ziel-offen',token);
+    // Ein neuer Tipp in diesem Dokument ersetzt jedes Ziel vom vorigen Start.
+    SVZ.startGeprueft=true;
     const ticket=SVZ.ticket={ziel};
     return ()=>{
       if(SVZ.ticket!==ticket)return;
@@ -15127,7 +15129,10 @@ async function svzInhalt(m){ const d=m.data||{};
   return {h,knopf,ohneText}; }
 async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   const owner=typeof SVU!=='undefined'&&SVU?.id;
-  const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut;
+  // Die Auth-Sitzung kann vor dem Vereinsprofil wechseln.
+  const sameUser=()=>owner&&typeof SVU!=='undefined'&&SVU?.id===owner&&!window.__svbcOut&&
+    (!window.__SVBC_USER?.id||window.__SVBC_USER.id===owner)&&
+    (typeof SVR==='undefined'||!SVR?.inaktiv);
   if(!sameUser())return;
   // Mehrere schnelle Tipps: nur das zuletzt gewählte Ziel darf sich noch öffnen.
   SVZ.wahl=SVZ.aktuell=auftrag;
@@ -15167,6 +15172,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
   });
   if(!M.length){kToast('Diese Zugangsanfrage wurde bereits entschieden.');return;}
   async function gelesen(badge=false){
+    if(!sameUser())return;
     const unread=M.filter(m=>!m.gelesen_at).map(m=>m.id);
     if(unread.length)try{
       const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:unread});
@@ -15302,7 +15308,7 @@ async function svMeldungZeigen(ids,auftrag={},auswahlOffen=()=>true){
     W.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); if(!bereit())return; const p=trP(b.dataset.star); if(!p)return; const on=!p.star; crmSet(p.id,{f:on?1:undefined}); try{crmApply();}catch(x){} b.classList.toggle('on',on); if(typeof kToast==='function')kToast(on?'⭐ '+p.name+' auf der Merkliste':'Von der Merkliste genommen'); });
   }
   const neu=M.filter(m=>!svzAnfrage(m)&&!m.gelesen_at).map(m=>m.id);
-  if(neu.length){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
+  if(neu.length&&sameUser()){ try{ const res=await SVB.sb.rpc('meldungen_gelesen',{p_ids:neu});if(res?.error||!sameUser())return;window.dispatchEvent(Object.assign(new Event('sv-news-read'),{owner,readIds:neu})); }catch(e){return}
     try{ if(typeof SC2!=='undefined'&&SC2.meld)SC2.meld.forEach(m=>{ if(neu.includes(m.id))m.gelesen_at=new Date().toISOString(); }); if(typeof sc2After==='function')sc2After(); }catch(e){} try{ svBadges(); }catch(e){} } }
 
 // Anschluss: Service Worker schickt das Ziel an die offene App; beim Start und beim Zurückkehren Merkzettel abholen
@@ -20853,6 +20859,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1020',v:'0.99.1020',datum:'2026-12-30',titel:'Anfragen direkt öffnen',kurz:'Das Ziel einer neuen Mitteilung bleibt beim Start erhalten.',punkte:[{t:'Bei einem Kontowechsel öffnen sich keine verspäteten Anfragen des vorherigen Kontos.'}]},
   {id:'0.99.1019',v:'0.99.1019',datum:'2026-12-30',titel:'Direkt erneut laden',kurz:'Aufgaben und Partner nach Verbindungsfehlern direkt neu laden.',punkte:[{t:'Tippe auf „Erneut versuchen“, um in der aktuellen Ansicht weiterzumachen.'}]},
   {id:'0.99.1018',v:'0.99.1018',datum:'2026-12-30',titel:'Kontowechsel',kurz:'Hinweise auf der Startseite abgesichert.',punkte:[{t:'Bei deaktiviertem Konto verschwinden alte Hinweise auch ohne gespeicherte Rechte.'}]},
   {id:'0.99.1017',v:'0.99.1017',datum:'2026-12-30',titel:'Training speichern',kurz:'Doppelte Einträge vermeiden',punkte:[{t:'Wenn die Apple Watch mitgemessen hat, erinnert dich die App vor dem Speichern an den Abgleich. Ein laufender Export ist auch in anderen Ansichten gesperrt.'}]},
