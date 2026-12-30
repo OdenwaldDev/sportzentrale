@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1061',v:'0.99.1061',datum:'2026-12-30',titel:'Run Club',kurz:'Schneller zum Feed und zum gemeinsamen Lauf.',punkte:[{t:'Wähle im Free Run deinen Laufpartner und eine Startzeit. Der Feed hält Fotos beim schnellen Wechsel bereit.'}]},
   {id:'0.99.1060',v:'0.99.1060',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Trainingsabschluss bei Netzrückkehr.',punkte:[{t:'Wenn beim Abschließen die Verbindung fehlt, lass die Seite offen. Zurück zur Übersicht stoppt den wartenden Abschluss.'}]},
   {id:'0.99.1059',v:'0.99.1059',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Speichern bei Netzrückkehr.',punkte:[{t:'Kein Netz beim Speichern? Lass die Übung offen. Sobald du wieder online bist, sendet die App den Satz.'}]},
   {id:'0.99.1058',v:'0.99.1058',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Offene Sätze wieder aufnehmen.',punkte:[{t:'Mit Neustartsicherung kannst du eine offene Eingabe bis zu einer Stunde lang übernehmen. Prüfe den Satz und tippe erneut auf Speichern.'}]},

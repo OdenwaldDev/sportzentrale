@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon-64.png">
-<meta name="app-build" content="beta-0.99.1060">
+<meta name="app-build" content="beta-0.99.1061">
 <title>SV/BSC Sportzentrale</title>
 <script src="vendor/chart.umd.min.js?v=81ffafe13c37" async></script>
 <style>
@@ -4263,6 +4263,27 @@ html body.sv-account-exit > #sv-exit-status{z-index:2147483647;position:fixed;in
 #gate:not(.fit-direkt) #gload p{font-variant-numeric:tabular-nums;letter-spacing:.01em}
 @media(prefers-reduced-motion:no-preference){#gate:not(.fit-direkt) #gload .bar:not(.ind) i{transition:width .32s cubic-bezier(.2,.8,.2,1)}}
 
+/* Anstoß – Mittelkreis und zwei Lichtkanten in Vereinsfarben */
+#gate #gload .gl-pitch{
+ background:radial-gradient(ellipse at 50% 50%,#10181bf2 0 12%,transparent 42%),
+ radial-gradient(ellipse at 0% 26%,#135da247,transparent 58%),
+ radial-gradient(ellipse at 100% 74%,#de671926,transparent 52%),
+ linear-gradient(160deg,#0b1014,#151d20 54%,#090e10)}
+#gload .gl-pitch i:before{border-color:#b3d8e924;box-shadow:0 0 0 5vmin #93c9ef04,0 0 0 16vmin #93c9ef03}
+#gload .gl-logo:before,#gload .gl-logo:after{content:"";position:absolute;inset:-14%;border-radius:50%;pointer-events:none}
+#gload .gl-logo:before{background:repeating-conic-gradient(#cee6ee50 0 .45deg,transparent .45deg 6deg);mask-image:radial-gradient(closest-side,transparent 93%,black 94% 98%,transparent 99%)}
+#gload .gl-logo:after{border:1px solid #a5dcff36;opacity:0}
+#gload .gl-ring{filter:drop-shadow(0 0 7px #389ffc80)}
+#gload .gl-ring.b{filter:drop-shadow(0 0 6px #ff832454)}
+#gate #gload .gl-name{font-weight:750;color:#e5f1f5;letter-spacing:.21em}
+@media(prefers-reduced-motion:no-preference){
+ #gload .gl-logo:after{animation:glEcho 1.05s ease-out both}
+ #gload .gl-logo:before{animation:glCalibrate .72s cubic-bezier(.15,.72,.24,1) both}
+ @keyframes glCalibrate{from{transform:rotate(-30deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+ @keyframes glEcho{0%{transform:scale(.7);opacity:0}25%{opacity:1}100%{transform:scale(1.7);opacity:0}}
+}
+@media(max-height:460px){#gate #gload .gl-name{display:none}#gate #gload p{font-size:11px;top:auto;bottom:3px}}
+
 </style>
 <style>dialog.wechsel{width:min(440px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:26px;padding:0;background:#141c1b;color:#f5faf7;text-align:left;color-scheme:dark;margin:auto}
 .wechsel::backdrop{background:#040909cc;backdrop-filter:blur(8px)}
@@ -4851,10 +4872,10 @@ a.kbtn{text-decoration:none;display:inline-block}
 
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
-<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1060", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
+<script>window.SVBC_CFG={"url": "https://lvaukuzgcwgqipxwzabo.supabase.co", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx2YXVrdXpnY3dncWlweHd6YWJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwMTcsImV4cCI6MjEwNTczMjAxN30.jYZF8q8-SyCaWykM0wwcK58EzfTbO2VASKz1NIv1xbo", "build": "beta-0.99.1061", "dataBytes": 3052726, "demo": {"url": "https://radio-odenwald.de/svbsc-demo", "anon": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN2YnNjLWRlbW8iLCJpYXQiOjE3OTMwMDAwMDAsImV4cCI6MjEwMDAwMDAwMH0.WTgZ_bW9Nzc1KZ-z-UxvP6t249pk-TBYZbpWcdILofE", "mails": ["demo@kaderwerk.pro"]}};</script>
 <script src="vendor/supabase.js?v=dff1e545f4f3"></script>
 <script src="icons.js?v=6bd060ae6830"></script>
-<script src="boot.js?v=df282e60314e"></script>
+<script src="boot.js?v=cc9345b4423d"></script>
 <script>
 /* Nur der explizite Pack-Link. Buchung und Teilnahme bleiben echte Nutzeraktionen. */
 (()=>{

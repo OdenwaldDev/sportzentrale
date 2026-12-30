@@ -565,6 +565,7 @@
       if(n.aufgabe)s.aufgabe=n.aufgabe;if(n.woche)s.woche=n.woche;if(n.duell)s.duell=n.duell;
       // Wer währenddessen selbst getippt hat (Daumen, Kommentar, Filter), behält seinen Stand bis zum nächsten Abruf
       if(Array.isArray(n.verlauf?.eintraege)&&tipps===eigeneTipps&&filter===s.filter)s.spielverlauf=n.verlauf;
+      if(tab==='puls'&&feedLesen.get(s)?.fertig)feedLesen.delete(s);
       if(ersterStand)frischOrt.zeichnen?.();else frischZeichnen(frischOrt,s);
       if((tab==='team'||tab==='karten')&&s.jahr!=='gesammelt')jahrBinden(dlg,d,s);
     }finally{frischLaeuft=false;}

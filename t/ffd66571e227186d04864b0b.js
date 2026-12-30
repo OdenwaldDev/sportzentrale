@@ -60,7 +60,7 @@
       catch{if(aktuell()){b.disabled=false;b.textContent='Erneut versuchen';}}
     };
     if(misch)misch.onclick=box.onclick;
-    try{zeigen(await rpc('lesen'));}
+    try{zeigen(await feedAbruf(s,d,uid,rpc));}
     catch{if(aktuell()){
       box.innerHTML='<button type="button" class="p696sp-knopf">Beiträge erneut laden</button>';
       box.firstChild.onclick=()=>feedPosts(dlg,d,s);
@@ -83,7 +83,7 @@
         msg('Gepostet.');
       },'Posten',null);
     sub.ohneNeuladen=true;
-    sub.addEventListener('close',()=>feedPosts(dlg,d,states.get(d)),{once:true});
+    sub.addEventListener('close',()=>{feedLesen.delete(states.get(d));feedPosts(dlg,d,states.get(d))},{once:true});
     const input=sub.querySelector('input[name=foto]'),weg=sub.querySelector('[data-fotoweg]'),vorschau=sub.querySelector('[data-feedbild]'),status=sub.querySelector('.p696sp-status'),wahlFeld=sub.querySelector('[data-feedfoto-wahl]');
     const zeig=()=>{vorschau.hidden=!bild;if(bild)vorschau.src=bild;else vorschau.removeAttribute('src');weg.hidden=!bild;sub.querySelector('[data-fotoname]').textContent=bild?'Anderes Foto wählen':'Foto wählen';};
     input.onchange=async()=>{

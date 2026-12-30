@@ -728,13 +728,44 @@
     let ort=liste.firstElementChild;
     for(const x of folge.concat(posts)){if(x===ort)ort=ort.nextElementSibling;else liste.insertBefore(x,ort);}
   }
+  // Nur im aktuellen Rundenstand. Keine Fotos im Geräte- oder Sitzungsspeicher.
+  const feedLesen=new WeakMap();
+  function feedAbruf(s,d,uid,rpc){
+    const alt=feedLesen.get(s);
+    if(alt&&alt.uid===uid&&alt.runde===d.id&&performance.now()<alt.bis)return alt.anfrage;
+    const slot={uid,runde:d.id,bis:performance.now()+15000};
+    feedLesen.set(s,slot);
+    slot.anfrage=Promise.resolve().then(()=>{
+      if(uid!==P696Tracker.owner()||states.get(d)!==s)throw Error();
+      return rpc('lesen');
+    }).then(r=>{
+      if(!Array.isArray(r?.posts)||feedLesen.get(s)!==slot)throw Error();
+      slot.fertig=true;slot.bis=performance.now()+15000;
+      setTimeout(()=>{if(feedLesen.get(s)===slot)feedLesen.delete(s)},15000);
+      return r;
+    }).catch(err=>{
+      if(feedLesen.get(s)===slot)feedLesen.delete(s);
+      throw err;
+    });
+    return slot.anfrage;
+  }
   async function feedPosts(dlg,d,s){
     const box=dlg.querySelector('[data-feedposts]'),uid=P696Tracker.owner();
-    if(!box||!uid||(!s?.teilnahme&&!spielerBlick(d,s)))return;
+    if(!uid||(!s?.teilnahme&&!spielerBlick(d,s)))return;
+    if(!box){
+      if(s?.feedLaedt&&dlg.querySelector('[data-feed-laden]')&&navigator.onLine!==false)
+        void feedAbruf(s,d,uid,aktion=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:{}},uid)).catch(()=>{});
+      return;
+    }
     // Unter „Alle“ stehen die Beiträge nach Uhrzeit zwischen den Einträgen, unter „Fotos“ gesammelt darüber
     const feed=box.closest('[data-spiel-verlauf]'),misch=(s.filter||'alle')==='alle'?feed?.querySelector('.p696sp-evliste'):null;
     const token=box.__lesen={},aktuell=()=>dlg.open&&dlg.contains(box)&&box.__lesen===token&&uid===P696Tracker.owner()&&states.get(d)===s;
-    const rpc=(aktion,daten={})=>P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid);
+    const rpc=async(aktion,daten={})=>{
+      const schreiben=aktion!=='lesen'&&aktion!=='diskussion';
+      if(schreiben)feedLesen.delete(s);
+      try{return await P696Tracker.rpc('fitness_feed',{p_konto:uid,p_raum:null,p_lauf:d.id,p_aktion:aktion,p_daten:daten},uid)}
+      finally{if(schreiben)feedLesen.delete(s)}
+    };
     const namen=new Map();
     function zeigen(r){
       if(!aktuell())return;

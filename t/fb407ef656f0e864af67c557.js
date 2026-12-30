@@ -367,8 +367,32 @@
         if(!valid()||n!==seq)return;
         if(!Array.isArray(data?.team)){social.remove();return}
         if(!social.isConnected){
-          social.className='fr-team';
-          social.innerHTML='<h3>Zusammen laufen</h3><div data-live></div><details><summary>Zum Lauf einladen</summary><select aria-label="Laufpartner"></select><input aria-label="Laufzeitpunkt" type="datetime-local">'+action('invite','Einladung senden')+'</details><p aria-live="polite"></p>';
+          social.className='fr-team fr-invite';
+          social.innerHTML='<details><summary><span>Free Run</span><strong>Zum Lauf einladen</strong></summary>'+
+            '<div class="fr-setup"><label>Mit wem?<select required aria-label="Laufpartner"></select></label>'+
+            '<div class="fr-quick"><button type="button" data-day="0" aria-pressed="false">Heute</button><button type="button" data-day="1" aria-pressed="false">Morgen</button></div>'+
+            '<label>Startzeit<input required aria-label="Laufzeitpunkt" type="datetime-local"></label>'+
+            action('invite','Einladung senden',true)+'</div></details><p aria-live="polite"></p><div data-live></div>';
+          const when=social.querySelector('input'),partner=social.querySelector('select'),status=social.querySelector('p[aria-live]');
+          const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+          const quick=social.querySelectorAll('[data-day]');
+          function calendar(){
+            const now=Date.now();
+            when.min=local(new Date(Math.ceil((now+1)/60000)*60000));when.max=local(new Date(now+14*86400000));
+            quick.forEach(btn=>{
+              const date=new Date(now);
+              date.setDate(date.getDate()+Number(btn.dataset.day));date.setHours(18,0,0,0);
+              if(date<=now)date.setTime(Math.ceil((now+900000)/900000)*900000);
+              btn.disabled=btn.dataset.day==='0'&&local(date).slice(0,10)!==local(new Date(now)).slice(0,10);
+              btn.dataset.start=local(date);
+              btn.setAttribute('aria-pressed',String(!btn.disabled&&!!when.value&&when.value.slice(0,10)===btn.dataset.start.slice(0,10)));
+            });
+          }
+          social.querySelector('details').ontoggle=calendar;
+          quick.forEach(btn=>btn.onclick=()=>{calendar();if(!btn.disabled){when.value=btn.dataset.start;when.dispatchEvent(new Event('input'))}});
+          when.oninput=()=>{calendar();status.textContent='';when.removeAttribute('aria-invalid')};
+          partner.onchange=()=>{status.textContent='';partner.removeAttribute('aria-invalid')};
+          calendar();
           social.hidden=!feed.hidden;area.after(social);
         }
         const sel=social.querySelector('select'),old=sel.value;
@@ -380,8 +404,20 @@
           (p.live?'<div><b>'+esc(p.name)+'</b> läuft gerade <button class="p696-btn" data-go="cheer" data-person="'+esc(p.id)+'">Anfeuern</button></div>':'')+
           (p.invite?'<p>'+esc(p.name)+' lädt dich ein · '+new Date(p.invite).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+'</p>':'')+
           (p.cheer?'<p>'+esc(p.name)+' feuert dich an!</p>':'')).join('');
-        if(cmd==='invite'||cmd==='cheer')social.querySelector('p[aria-live]').textContent=cmd==='invite'?'Einladung gesendet':'Angefeuert!';
-      }catch{if(valid()&&n===seq&&cmd==='read')social.remove();if(valid()&&cmd!=='read')say('Aktion fehlgeschlagen. Prüfe Verbindung, Zeitpunkt und mögliche Dopplungen.')}
+        if(cmd==='invite'){
+          social.querySelector('details').open=false;
+          social.querySelector('p[aria-live]').textContent='Einladung gesendet · '+new Date(args.termin).toLocaleString('de-DE',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+          social.querySelector('summary').focus({preventScroll:true});
+        }
+        if(cmd==='cheer')social.querySelector('p[aria-live]').textContent='Angefeuert!';
+      }catch{
+        if(!valid()||n!==seq)return;
+        if(cmd==='read'){
+          if(!social.querySelector('details')?.open)social.remove();
+          else social.querySelector('[data-live]').replaceChildren();
+        }else if(cmd==='invite')social.querySelector('p[aria-live]').textContent='Versand nicht bestätigt. Prüfe Verbindung und Termin.';
+        else say('Aktion fehlgeschlagen. Prüfe Verbindung, Zeitpunkt und mögliche Dopplungen.');
+      }
     }
     if(!junior){
       void team();teamTimer=setInterval(()=>{if(!document.hidden&&!waiting)void team()},30000);
@@ -957,8 +993,17 @@
         if(cmd==='clear'&&await ask('Alle freien Läufe auf diesem Gerät löschen?')){localStorage.removeItem(key);history=[];finishCard=null;finishedRun=null;preparingNext=false;show()}
         if(!junior&&cmd==='invite'){
           const person=social.querySelector('select').value,t=new Date(social.querySelector('input').value);
-          if(!person||!(t>Date.now())||t-Date.now()>14*86400000)throw Error('Wähle jemanden und einen Termin in den nächsten 14 Tagen.');
-          await team('invite',{person,termin:t.toISOString()});
+          const status=social.querySelector('p[aria-live]');
+          if(!navigator.onLine){status.textContent='Offline. Versuche es mit Verbindung erneut.';return}
+          if(!person||!(t>Date.now())||t-Date.now()>14*86400000){
+            const field=social.querySelector(person?'input':'select');
+            status.textContent=person?'Wähle eine Startzeit in den nächsten 14 Tagen.':'Wähle einen Laufpartner.';
+            field.setAttribute('aria-invalid','true');field.focus();return;
+          }
+          const setup=social.querySelector('.fr-setup');
+          setup.inert=true;status.textContent='Wird gesendet …';
+          try{await team('invite',{person,termin:t.toISOString()})}
+          finally{setup.inert=false}
         }
         if(!junior&&cmd==='cheer')await team('cheer',{person:btn.dataset.person});
         if(!junior&&cmd==='stopShare')endShare();

@@ -52,13 +52,13 @@ function lineupRemoteLoad(){
   if(_remoteLoaded)return; _remoteLoaded=true;
   const ob=outboxLoad(); if(ob){ try{crmApply();}catch(e){} } /* letzter Stand vom Gerät (auch offline) */
   syncFetch().then(d=>{
-    syncAdoptRemote(d); _lineupAdopted=false;
+    const initialChanged=syncAdoptRemote(d); _lineupAdopted=false;
     crmApply();
     _lastLineupSer=lineupSer(); _lastSync=syncSer(); _remoteDone=true;
     if(ob&&syncMissing(d))_lastSync=''; /* auf dem Gerät liegt Neueres → gleich hochladen */
     outboxSave();
     if(_crmDirty){_crmDirty=false;_lastSync='';lineupSync();}
-    renderAll();
+    if(initialChanged||ob)renderAll();
   }).catch(()=>{
     /* Online-Stand nicht erreichbar: Bearbeiten ist erlaubt – geschrieben wird erst, wenn ein Abgleich klappt */
     _remoteDone=true; syncState('err');
@@ -570,7 +570,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1060', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1061', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){

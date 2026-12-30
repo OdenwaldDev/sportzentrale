@@ -1491,6 +1491,8 @@ async function loadAndStart(){
     document.getElementById('appUpd')?.remove();
     document.body.classList.remove('gated');gate.classList.add('done');SV.webUpdate?.gestartet();
     setTimeout(()=>{gate.style.display='none'},600);
+    if(!pushBeimStart&&!SV.fitinnDirekt)svSportBilder(owner);
+
   };
   s.onerror=()=>{ viewLogin('Die App konnte nicht geladen werden. Bitte neu laden.','err'); };
   document.body.appendChild(s);
@@ -1634,4 +1636,21 @@ SV.webUpdate=svWebUpdateErstellen(SV);
     viewLogin();
   }catch(e){ viewLogin(errText(e),'err'); }
 })();
+
+// Nur öffentliche Motive, nach dem ersten Bild und nacheinander. Keine Spielerabfragen.
+function svSportBilder(owner){
+  const idle=fn=>window.requestIdleCallback?window.requestIdleCallback(fn):setTimeout(fn,900);
+  const bilder=['project696/media/free-run.webp','project696/media/ziel.webp','fitness/studio.webp'];
+  function weiter(){
+    const netz=navigator.connection;
+    if(!owner||owner!==SV.profile?.id||window.__svbcOut||document.hidden||SV.offline||
+       navigator.onLine===false||netz?.saveData||/2g|3g/.test(netz?.effectiveType||'')||
+       document.querySelector('dialog[open]')||!bilder.length)return;
+    const bild=new Image();
+    bild.fetchPriority='low';bild.decoding='async';
+    bild.onload=bild.onerror=()=>{if(bilder.length)idle(weiter)};
+    bild.src=bilder.shift();
+  }
+  idle(weiter);
+}
 })();
