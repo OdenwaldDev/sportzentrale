@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.998',v:'0.99.998',datum:'2026-12-30',titel:'Scouting',kurz:'Zwischen Radar und Rohdiamanten wechseln',punkte:[{t:'Die Tastaturauswahl folgt dem geöffneten Bereich, auch beim Zurückgehen. Screenreader können die aktive Auswahl erkennen.'}]},
   {id:'0.99.997',v:'0.99.997',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Pulswerte bei schwacher Verbindung',punkte:[{t:'Fit-Inn und Run Club berücksichtigen die Übertragungszeit und fragen bei einer hängenden Verbindung erneut nach. Ab 15 Sekunden wird ein Messwert ausgeblendet.'}]},
   {id:'0.99.996',v:'0.99.996',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Live-Puls beim Kontowechsel',punkte:[{t:'Beim Wechsel des Kontos werden verspätete Pulswerte vom Bluetooth-Gurt verworfen. Erst wenn das neue Konto geladen ist, kannst du den Gurt erneut verbinden.'}]},
   {id:'0.99.995',v:'0.99.995',datum:'2026-12-30',titel:'Run Club',kurz:'Laufdaten beim Kontowechsel schützen',punkte:[{t:'Laufzeit und Auswertung gehören zum angemeldeten Konto. Beim Wechsel werden sie sofort ausgeblendet.'}]},

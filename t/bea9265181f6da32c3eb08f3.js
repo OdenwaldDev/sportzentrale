@@ -392,8 +392,13 @@ function sc4MarktBar(){
 /* ---------- Radar: Rohdiamanten als Unterpunkt ---------- */
 function sc4RadarTabs(){
   ['panel-radar','panel-gems'].forEach(id=>{ const P=document.getElementById(id); if(!P)return; let d=P.querySelector('.rd4'); if(!d){ d=document.createElement('div'); d.className='rd4'; P.prepend(d); }
+    if(d.querySelector('[data-rd][aria-pressed="true"]'))return;
     d.innerHTML=`<div class="seg4 sm"><button type="button" data-rd="radar" class="${id==='panel-radar'?'on':''}">Meldungen & Serien</button><button type="button" data-rd="gems" class="${id==='panel-gems'?'on':''}">💎 Rohdiamanten</button></div>`;
-    d.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>goTab(b.dataset.rd)); });
+    d.querySelectorAll('[data-rd]').forEach(b=>{
+      b.setAttribute('aria-pressed',String(b.classList.contains('on')));
+      b.onclick=()=>goTab(b.dataset.rd);
+    });
+  });
 }
 const SC4_RF=[['alle','Alle'],['serien','Serien & heiße Läufe'],['talente','Junge Talente'],['beob','Merkliste & beobachtet'],['chancen','Moneyball']];
 if(typeof rdRender==='function'){ const _rr4=rdRender; rdRender=function(){
@@ -573,8 +578,11 @@ if(typeof sc2Need==='function'){ const _sn4=sc2Need; sc2Need=function(pos){ let 
 /* Positions-Prioritäten nur noch im Tab „Bedarf & Aufträge“ – die Saisonplanung steckt jetzt im Kaderplan */
 if(typeof sc2PlanBox==='function'){ const _pb4=sc2PlanBox; sc2PlanBox=function(){ if(!document.getElementById('sc2Plan'))return; const r=_pb4.apply(this,arguments); try{ document.querySelectorAll('#sc2Plan .sc2sp').forEach(x=>x.remove()); }catch(e){} return r; }; }
 
-{ const _gt42=goTab; goTab=function(tab){ const r=_gt42.apply(this,arguments); try{ const c=svCurTab();
-  if(c==='scout'||c==='db')sc4MarktBar(); if(c==='bedarf')sc4Bedarf(); if(c==='radar'||c==='gems')sc4RadarTabs(); if(c==='cmp')sc4CmpBar();
+{ const _gt42=goTab; goTab=function(tab){ const radarFocus=document.activeElement?.matches?.(".rd4 [data-rd]"); const r=_gt42.apply(this,arguments); try{ const c=svCurTab();
+  if(c==='scout'||c==='db')sc4MarktBar(); if(c==='bedarf')sc4Bedarf(); if(c==='radar'||c==='gems'){
+    sc4RadarTabs();
+    if(radarFocus)document.querySelector('.active .rd4 [aria-pressed="true"]')?.focus({preventScroll:true});
+  } if(c==='cmp')sc4CmpBar();
   if(c==='kandidaten'){ const P=document.getElementById('panel-kandidaten'); if(P&&!P.querySelector('.kn4')){ const d=document.createElement('p'); d.className='note kn4'; d.innerHTML='Hier stehen nur <b>externe</b> Kandidaten. Eigene Spieler: Kader → Gespräche. Kandidaten für einen konkreten Bedarf: Scouting → Bedarf & Aufträge.'; P.prepend(d); } }
   }catch(e){ console.warn('Scouting 4.0',e); } return r; }; }
 
