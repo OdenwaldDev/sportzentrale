@@ -975,18 +975,21 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
     if(suspended()){wake();return}
     if(!valid()){stop();return}
     if(link.retryUntil&&Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
-    if(link.busy)return;
-    const epoch=link.epoch;link.busy=true;
+    const elapsed=()=>Math.max(Date.now()-link.sent,performance.now()-link.tick);
+    if(link.busy&&elapsed()<15000)return;
+    const epoch=++link.epoch;link.busy=true;
+    link.sent=Date.now();link.tick=performance.now();
     try{
      const sample=await cap.Plugins.Project696Health.watchPulse({account:owner});
      if(current!==link||epoch!==link.epoch)return;
      if(suspended()){wake();return}
      if(!valid()){stop();return}
      const {ageMillis,bpm}=sample;
-     if(!Number.isInteger(ageMillis)||ageMillis<0||ageMillis>=15000||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     const age=ageMillis+elapsed();
+     if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
-     link.expiry=setTimeout(gap,15000-ageMillis);
+     link.expiry=setTimeout(gap,15000-age);
      value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Galaxy Watch';
     }catch{if(epoch===link.epoch)gap()}
     finally{if(epoch===link.epoch)link.busy=false}

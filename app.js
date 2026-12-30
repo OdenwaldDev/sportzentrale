@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.996', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.997', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20720,6 +20720,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.997',v:'0.99.997',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Pulswerte bei schwacher Verbindung',punkte:[{t:'Fit-Inn und Run Club berücksichtigen die Übertragungszeit und fragen bei einer hängenden Verbindung erneut nach. Ab 15 Sekunden wird ein Messwert ausgeblendet.'}]},
   {id:'0.99.996',v:'0.99.996',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Live-Puls beim Kontowechsel',punkte:[{t:'Beim Wechsel des Kontos werden verspätete Pulswerte vom Bluetooth-Gurt verworfen. Erst wenn das neue Konto geladen ist, kannst du den Gurt erneut verbinden.'}]},
   {id:'0.99.995',v:'0.99.995',datum:'2026-12-30',titel:'Run Club',kurz:'Laufdaten beim Kontowechsel schützen',punkte:[{t:'Laufzeit und Auswertung gehören zum angemeldeten Konto. Beim Wechsel werden sie sofort ausgeblendet.'}]},
   {id:'0.99.993',v:'0.99.993',datum:'2026-12-30',titel:'Vereinsverwaltung',kurz:'Verträge und Finanzen im Blick',punkte:[{t:'Die Vertragsliste zeigt offene Schritte passend zu deinen Rechten. Im Finanzplan siehst du den Abstand zum Puffer direkt.'},{t:'Beim Export siehst du vor dem Download, welche Daten die Datei enthält.'}]},
@@ -47529,18 +47530,21 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
     if(suspended()){wake();return}
     if(!valid()){stop();return}
     if(link.retryUntil&&Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
-    if(link.busy)return;
-    const epoch=link.epoch;link.busy=true;
+    const elapsed=()=>Math.max(Date.now()-link.sent,performance.now()-link.tick);
+    if(link.busy&&elapsed()<15000)return;
+    const epoch=++link.epoch;link.busy=true;
+    link.sent=Date.now();link.tick=performance.now();
     try{
      const sample=await cap.Plugins.Project696Health.watchPulse({account:owner});
      if(current!==link||epoch!==link.epoch)return;
      if(suspended()){wake();return}
      if(!valid()){stop();return}
      const {ageMillis,bpm}=sample;
-     if(!Number.isInteger(ageMillis)||ageMillis<0||ageMillis>=15000||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
+     const age=ageMillis+elapsed();
+     if(!Number.isInteger(ageMillis)||ageMillis<0||age>=15000||Date.now()<link.sent||!Number.isInteger(bpm)||bpm<25||bpm>250)throw Error();
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
-     link.expiry=setTimeout(gap,15000-ageMillis);
+     link.expiry=setTimeout(gap,15000-age);
      value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Galaxy Watch';
     }catch{if(epoch===link.epoch)gap()}
     finally{if(epoch===link.epoch)link.busy=false}
@@ -73065,7 +73069,7 @@ function fwWatchToggle(){
  if(FW.watchPulse){FW.watchPulse.stop();return}
  const host=document.getElementById('fwHub'),uid=FW.owner,api=fwWatchPlugin();
  if(!api||!host||FW.gurt||FW.koppelt||document.hidden||['rest','stop'].includes(FW.modus)||host.querySelector('#fwFertig')?.disabled)return;
- let sequence=0,expiry=null,interval=null,point=null;
+ let sequence=0,expiry=null,interval=null,point=null,pending=null;
  const valid=()=>FW.watchPulse===watch&&uid===FW.owner&&host.isConnected&&host===document.getElementById('fwHub')&&
    !['rest','stop'].includes(FW.modus)&&!!fwWatchPlugin();
  const elapsed=sample=>{
@@ -73084,10 +73088,10 @@ function fwWatchToggle(){
   if(FW.watchPulse!==watch)return;
   sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
- const watch={stop,missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<=15000?point.bpm:null};
+ const watch={stop,missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
  const wake=()=>{
   if(!valid()){stop();return}
-  if(unwatch.suspended()){sequence++;clear();return}
+  if(unwatch.suspended()){sequence++;pending=null;clear();return}
   if(!watch.value())clear();
  };
  const unwatch=fwGurtWach(wake);
@@ -73095,21 +73099,23 @@ function fwWatchToggle(){
  const poll=async()=>{
   if(!valid()){stop();return}
   if(unwatch.suspended())return;
+  if(pending&&elapsed(pending)<15000)return;
   const n=++sequence,time=Date.now(),tick=performance.now();
+  pending={time,tick,age:0};
   try{
    const r=await api.watchPulse({account:uid});
    if(n!==sequence)return;
    if(!valid()){stop();return}
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
-      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>15000){watch.missing=true;clear();return}
+      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    watch.missing=false;point=sample;clearTimeout(expiry);
-   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15001-elapsed(sample)));
+   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
    render();
   }catch{
    if(n!==sequence)return;
    if(!valid())stop();else{watch.missing=true;clear()}
-  }
+  }finally{if(n===sequence)pending=null}
  };
  render();interval=setInterval(poll,4000);void poll();
 }

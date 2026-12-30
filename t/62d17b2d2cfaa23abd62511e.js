@@ -43,7 +43,7 @@ function fwWatchToggle(){
  if(FW.watchPulse){FW.watchPulse.stop();return}
  const host=document.getElementById('fwHub'),uid=FW.owner,api=fwWatchPlugin();
  if(!api||!host||FW.gurt||FW.koppelt||document.hidden||['rest','stop'].includes(FW.modus)||host.querySelector('#fwFertig')?.disabled)return;
- let sequence=0,expiry=null,interval=null,point=null;
+ let sequence=0,expiry=null,interval=null,point=null,pending=null;
  const valid=()=>FW.watchPulse===watch&&uid===FW.owner&&host.isConnected&&host===document.getElementById('fwHub')&&
    !['rest','stop'].includes(FW.modus)&&!!fwWatchPlugin();
  const elapsed=sample=>{
@@ -62,10 +62,10 @@ function fwWatchToggle(){
   if(FW.watchPulse!==watch)return;
   sequence++;clearInterval(interval);unwatch();FW.watchPulse=null;clear();
  };
- const watch={stop,missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<=15000?point.bpm:null};
+ const watch={stop,missing:false,value:()=>point&&valid()&&!unwatch.suspended()&&elapsed(point)<15000?point.bpm:null};
  const wake=()=>{
   if(!valid()){stop();return}
-  if(unwatch.suspended()){sequence++;clear();return}
+  if(unwatch.suspended()){sequence++;pending=null;clear();return}
   if(!watch.value())clear();
  };
  const unwatch=fwGurtWach(wake);
@@ -73,21 +73,23 @@ function fwWatchToggle(){
  const poll=async()=>{
   if(!valid()){stop();return}
   if(unwatch.suspended())return;
+  if(pending&&elapsed(pending)<15000)return;
   const n=++sequence,time=Date.now(),tick=performance.now();
+  pending={time,tick,age:0};
   try{
    const r=await api.watchPulse({account:uid});
    if(n!==sequence)return;
    if(!valid()){stop();return}
    const sample={time,tick,age:r?.ageMillis,bpm:r?.bpm};
    if(unwatch.suspended()||!Number.isInteger(sample.bpm)||sample.bpm<=30||sample.bpm>=240||
-      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>15000){watch.missing=true;clear();return}
+      !Number.isFinite(sample.age)||sample.age<0||elapsed(sample)>=15000){watch.missing=true;clear();return}
    watch.missing=false;point=sample;clearTimeout(expiry);
-   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15001-elapsed(sample)));
+   expiry=setTimeout(()=>{if(point===sample)clear()},Math.max(1,15000-elapsed(sample)));
    render();
   }catch{
    if(n!==sequence)return;
    if(!valid())stop();else{watch.missing=true;clear()}
-  }
+  }finally{if(n===sequence)pending=null}
  };
  render();interval=setInterval(poll,4000);void poll();
 }
