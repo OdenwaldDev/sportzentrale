@@ -3034,9 +3034,33 @@ function fwAbschluss(){
   fwRestzeit(h.querySelector('#fwTeilstand'),d);
   h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
   h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
-  h.querySelector('#fwUeb').onclick = fwStart;
   const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
-  h.querySelector('#fwFertig').onclick = async () => { const b = h.querySelector('#fwFertig');
-    if(!b?.isConnected||b.disabled||!FW.owner||FW.owner!==SVU?.id)return;
-    b.disabled=true;
+  const b=h.querySelector('#fwFertig'),owner=FW.owner,einheit=d.einheit?.id;
+  let verlassen=false,sendet=false;
+  const aktuell=()=>!verlassen&&!globalThis.__svbcOut&&b.isConnected&&owner&&owner===FW.owner&&owner===SVU?.id&&FW.d===d&&einheit&&d.einheit?.id===einheit;
+  const felder=disabled=>{
+    h.querySelectorAll('[data-fw-c],#fwRpe').forEach(el=>el.disabled=disabled);
+    const korrektur=h.querySelector('.fw-korr');
+    if(korrektur)korrektur.inert=disabled;
+  };
+  let wartend=null,offlineVersuch=false;
+  function abbrechen(){
+    if(wartend&&FW.offenerVersand===wartend)FW.offenerVersand=null;
+    wartend=null;
+  }
+  h.querySelector('#fwUeb').onclick=()=>{verlassen=true;abbrechen();fwStart()};
+  b.onclick=abschliessen;
+  async function abschliessen(){
+    if(!aktuell()||sendet||b.disabled||h.querySelector('.fw-korr')?.open)return;
+    abbrechen();
+    const args={p_einheit:einheit,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe};
+    if(!FW.demo&&typeof navigator!=='undefined'&&navigator.onLine===false){
+      offlineVersuch=true;felder(true);
+      h.querySelector('#fwMsg').textContent='Offline. Lass diese Seite offen, dann schließen wir das Training bei Netzrückkehr ab.';
+      b.textContent='Erneut versuchen';
+      FW.offenerVersand=wartend=()=>{if(aktuell())void abschliessen()};
+      return;
+    }
+    sendet=true;b.disabled=true;felder(true);
+    h.querySelector('#fwMsg').textContent='Wird gespeichert …';
     fwTrennen();

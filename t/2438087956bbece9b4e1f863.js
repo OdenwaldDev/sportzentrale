@@ -1,7 +1,16 @@
     const sensor=h.querySelector('.fw-gurt');
     if(sensor)sensor.hidden=true;
-    try{ const { data, error } = await fwMitFrist(fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe }));
-      if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+    try{
+      const client=fwSb();
+      let token;
+      if(offlineVersuch){
+        const {data:auth}=await fwMitFrist(client.auth.getSession());
+        if(!aktuell()||auth?.session?.user?.id!==owner||!auth.session.access_token)throw Error('Sitzung prüfen');
+        token=auth.session.access_token;
+      }
+      const request=client.rpc('fitinn_abschluss',args);
+      const {data,error}=await fwMitFrist(token?request.setHeader('Authorization','Bearer '+token):request);
+      if(!aktuell())return;
       if(['P0409','P0410'].includes(error?.code)){
         const finished=error.code==='P0409';
         h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
@@ -17,7 +26,7 @@
       if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
          data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
       FW.d = data; fwErgebnis(); }
-    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;b.disabled = false;
+    catch(e){ if(!aktuell())return;sendet=false;b.disabled=false;felder(false);
       if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
 }

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1059', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1060', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1060',v:'0.99.1060',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Trainingsabschluss bei Netzrückkehr.',punkte:[{t:'Wenn beim Abschließen die Verbindung fehlt, lass die Seite offen. Zurück zur Übersicht stoppt den wartenden Abschluss.'}]},
   {id:'0.99.1059',v:'0.99.1059',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Speichern bei Netzrückkehr.',punkte:[{t:'Kein Netz beim Speichern? Lass die Übung offen. Sobald du wieder online bist, sendet die App den Satz.'}]},
   {id:'0.99.1058',v:'0.99.1058',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Offene Sätze wieder aufnehmen.',punkte:[{t:'Mit Neustartsicherung kannst du eine offene Eingabe bis zu einer Stunde lang übernehmen. Prüfe den Satz und tippe erneut auf Speichern.'}]},
   {id:'0.99.1057',v:'0.99.1057',datum:'2026-12-30',titel:'Run Club und Fit-Inn',kurz:'Zuverlässiger bei schwachem Netz.',punkte:[{t:'Hängt ein Lauf beim Hochladen wiederholt fest, kommen die anderen zuerst dran.'},{t:'Im Fit-Inn endet die Wartezeit nach 20 Sekunden. Prüfe bei fehlender Bestätigung den Trainingsstand vor dem nächsten Versuch.'}]},
@@ -76987,16 +76988,49 @@ function fwAbschluss(){
   fwRestzeit(h.querySelector('#fwTeilstand'),d);
   h.querySelectorAll('[data-fw-c]').forEach(b => b.onclick = () => { cardio = Math.max(0, Math.min(120, cardio + Number(b.dataset.fwC))); h.querySelector('#fwC').textContent = cardio; });
   h.querySelector('#fwRpe').oninput = e => { rpe = Number(e.target.value)||null; const label=rpe?rpe + ' · ' + wort(rpe):'Keine Angabe'; e.target.setAttribute('aria-valuetext',label); h.querySelector('#fwRt').textContent=label; };
-  h.querySelector('#fwUeb').onclick = fwStart;
   const lockerSlot=document.createElement('div');h.querySelector('.fw-rpe').after(lockerSlot);fwLockerWahl(lockerSlot,d);
-  h.querySelector('#fwFertig').onclick = async () => { const b = h.querySelector('#fwFertig');
-    if(!b?.isConnected||b.disabled||!FW.owner||FW.owner!==SVU?.id)return;
-    b.disabled=true;
+  const b=h.querySelector('#fwFertig'),owner=FW.owner,einheit=d.einheit?.id;
+  let verlassen=false,sendet=false;
+  const aktuell=()=>!verlassen&&!globalThis.__svbcOut&&b.isConnected&&owner&&owner===FW.owner&&owner===SVU?.id&&FW.d===d&&einheit&&d.einheit?.id===einheit;
+  const felder=disabled=>{
+    h.querySelectorAll('[data-fw-c],#fwRpe').forEach(el=>el.disabled=disabled);
+    const korrektur=h.querySelector('.fw-korr');
+    if(korrektur)korrektur.inert=disabled;
+  };
+  let wartend=null,offlineVersuch=false;
+  function abbrechen(){
+    if(wartend&&FW.offenerVersand===wartend)FW.offenerVersand=null;
+    wartend=null;
+  }
+  h.querySelector('#fwUeb').onclick=()=>{verlassen=true;abbrechen();fwStart()};
+  b.onclick=abschliessen;
+  async function abschliessen(){
+    if(!aktuell()||sendet||b.disabled||h.querySelector('.fw-korr')?.open)return;
+    abbrechen();
+    const args={p_einheit:einheit,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe};
+    if(!FW.demo&&typeof navigator!=='undefined'&&navigator.onLine===false){
+      offlineVersuch=true;felder(true);
+      h.querySelector('#fwMsg').textContent='Offline. Lass diese Seite offen, dann schließen wir das Training bei Netzrückkehr ab.';
+      b.textContent='Erneut versuchen';
+      FW.offenerVersand=wartend=()=>{if(aktuell())void abschliessen()};
+      return;
+    }
+    sendet=true;b.disabled=true;felder(true);
+    h.querySelector('#fwMsg').textContent='Wird gespeichert …';
     fwTrennen();
     const sensor=h.querySelector('.fw-gurt');
     if(sensor)sensor.hidden=true;
-    try{ const { data, error } = await fwMitFrist(fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe }));
-      if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
+    try{
+      const client=fwSb();
+      let token;
+      if(offlineVersuch){
+        const {data:auth}=await fwMitFrist(client.auth.getSession());
+        if(!aktuell()||auth?.session?.user?.id!==owner||!auth.session.access_token)throw Error('Sitzung prüfen');
+        token=auth.session.access_token;
+      }
+      const request=client.rpc('fitinn_abschluss',args);
+      const {data,error}=await fwMitFrist(token?request.setHeader('Authorization','Bearer '+token):request);
+      if(!aktuell())return;
       if(['P0409','P0410'].includes(error?.code)){
         const finished=error.code==='P0409';
         h.innerHTML='<div class="fw-b">'+fwKopf('Fit-Inn')+
@@ -77012,7 +77046,7 @@ function fwAbschluss(){
       if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
          data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
       FW.d = data; fwErgebnis(); }
-    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;b.disabled = false;
+    catch(e){ if(!aktuell())return;sendet=false;b.disabled=false;felder(false);
       if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
 }
