@@ -36,8 +36,17 @@
       grid.after(nav);
       const [prev,count,next]=nav.children;
       let pos=0,zoom=false,drag=null,busy=false;
+      // Open UI 1258575997: nur bei der ersten Enthüllung, ohne die Karte zu sperren.
+      const gezeigt=new WeakSet();let fund;
       function display(i){
+        const richtung=i<pos?-1:1;
         pos=Math.max(0,Math.min(list.length-1,i));
+        fund?.cancel();
+        const karte=list[pos];
+        if(karte&&!zoom&&!ruhig()&&karte.animate&&!gezeigt.has(karte)&&!karte.classList.contains('ub-fund')){
+          gezeigt.add(karte);
+          fund=karte.animate([{rotate:'y '+richtung*48+'deg',scale:.84},{rotate:'y '+(-richtung*4)+'deg',scale:1.025,offset:.72},{rotate:'y 0deg',scale:1}],{duration:360,easing:'cubic-bezier(.16,.7,.25,1)'});
+        }
         grid.classList.toggle('rc-zoom',zoom);
         const effect=sub.querySelector('[data-effekt-hinweis]'),note=sub.querySelector('[data-pack-hinweis]');
         const onSpecial=!!list[pos]?.querySelector('.rc-print');
@@ -103,6 +112,8 @@
         display(pos+(swipe?-Math.sign(dx):0));
       };
       display(0);
+      sub.fundPause=()=>fund?.pause();
+      sub.fundStart=()=>fund?.play();
       collect.onclick=()=>{
         if(busy)return;busy=true;collect.disabled=true;
         const finish=()=>{if(start)sub.zumSquad=true;if(sub.open)sub.close()};
@@ -146,6 +157,7 @@
       sub.classList.add(reveal?'rc696-loot':'rc696-direct');
       inhalt();
       if(reveal)packFinale(sub,r);
+      if(sub.classList.contains('rc696-wait'))sub.fundPause?.();
     });
     return sub;
   }

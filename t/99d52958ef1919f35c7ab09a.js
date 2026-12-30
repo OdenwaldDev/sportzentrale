@@ -1021,19 +1021,67 @@
     const index=tabs.findIndex(b=>b.matches('[aria-current="page"],[aria-selected="true"]'));
     if(index>=0)return {layer,tabs,index,selector,table};
   };
+  // Open UI 1519153889: Auswahl bewegt sich, Beschriftungen bleiben lesbar.
+  document.addEventListener('click',ev=>{
+    const ziel=ev.target.closest?.('nav [data-go^="tab/"],nav [data-fr-page],.p696sp-ranks [data-tab]');
+    const layer=ziel?.closest('dialog.p696,dialog.fr696-view');
+    if(!layer||ziel.disabled||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const attr=ziel.hasAttribute('data-go')?'data-go':ziel.hasAttribute('data-tab')?'data-tab':'data-fr-page';
+    const leiste=ziel.closest('nav,.p696sp-ranks'),sel='[aria-current="page"],[aria-selected="true"]';
+    const alt=leiste.querySelector(sel);
+    if(!alt||alt===ziel)return;
+    const start=alt.getBoundingClientRect(),key=ziel.getAttribute(attr);
+    requestAnimationFrame(()=>{
+      if(!layer.open)return;
+      const neu=Array.from(layer.querySelectorAll(sel)).find(el=>el.getAttribute(attr)===key);
+      if(!neu?.animate)return;
+      const ende=neu.getBoundingClientRect(),dx=start.left+start.width/2-ende.left-ende.width/2;
+      if(!ende.width||Math.abs(dx)<2)return;
+      const spur=document.createElement('i');
+      spur.setAttribute('aria-hidden','true');
+      spur.style.cssText='position:absolute;top:0;left:15%;width:70%;height:3px;background:currentColor;pointer-events:none;transform-origin:center';
+      if(getComputedStyle(neu).position==='static')neu.style.position='relative';
+      neu.append(spur);
+      const weg=spur.animate([{transform:'translateX('+dx+'px) scaleX(.55)'},{transform:'translateX('+dx*.35+'px) scaleX(1.2)',offset:.48},{transform:'none',opacity:0}],{duration:270,easing:'cubic-bezier(.25,.68,.25,1)'});
+      weg.oncancel=weg.onfinish=()=>spur.remove();
+    });
+  },true);
+  function settleRail(s){
+    if(!s?.ghost)return;
+    s.ghost.cancel();
+    if(s.node.isConnected&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      s.node.animate([{translate:s.shift+'px 0'},{translate:'0px 0'}],{duration:165,easing:'cubic-bezier(.18,.8,.24,1)'});
+  }
   document.addEventListener('touchstart',ev=>{
-    slide=null;
+    settleRail(slide);slide=null;
     const t=ev.touches[0];
     if(ev.touches.length!==1||!t||t.clientX<28||t.clientX>innerWidth-28||ev.defaultPrevented)return;
     const rail=pageRail(ev.target);
     if(rail)slide={...rail,x:t.clientX,y:t.clientY,at:performance.now()};
   },{passive:true});
   document.addEventListener('touchmove',ev=>{
-    if(slide&&(ev.touches.length!==1||Math.abs(ev.touches[0].clientY-slide.y)>48))slide=null;
+    if(!slide)return;
+    const t=ev.touches[0];
+    if(ev.touches.length!==1||Math.abs(t.clientY-slide.y)>48||ev.defaultPrevented){
+      settleRail(slide);slide=null;return;
+    }
+    const dx=t.clientX-slide.x,dy=t.clientY-slide.y;
+    if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){settleRail(slide);slide=null;return}
+    if(!slide.ghost&&Math.abs(dx)<12||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const node=slide.table||slide.layer.querySelector('.p696-body');
+    if(!node?.animate)return;
+    const limit=slide.tabs[slide.index-Math.sign(dx)]?32:9;
+    slide.shift=limit*Math.tanh(dx/105);
+    slide.node=node;
+    if(!slide.ghost){
+      slide.ghost=node.animate([{translate:'-32px 0'},{translate:'32px 0'}],{duration:64,fill:'both'});
+      slide.ghost.pause();
+    }
+    slide.ghost.currentTime=32+slide.shift;
   },{passive:true});
-  document.addEventListener('touchcancel',()=>{slide=null},{passive:true});
+  document.addEventListener('touchcancel',()=>{settleRail(slide);slide=null},{passive:true});
   document.addEventListener('touchend',ev=>{
-    const start=slide;slide=null;
+    const start=slide;slide=null;settleRail(start);
     const t=ev.changedTouches[0];
     if(!start||!t||!start.layer.open||ev.defaultPrevented||performance.now()-start.at>900)return;
     const dx=start.x-t.clientX,dir=Math.sign(dx),next=start.tabs[start.index+dir];

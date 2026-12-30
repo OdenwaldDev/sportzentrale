@@ -678,7 +678,7 @@ const P696Spiel = (() => {
     layer.innerHTML='<span aria-hidden="true" class="rc696-flare"></span><span class="rc696-prize" aria-hidden="true"><span class="rc696-trim"></span><span class="rc696-type"></span><span class="rc696-art">'+art+'</span><span class="rc696-value"></span><span class="rc696-unit"></span></span>';
     for(const [key,value] of [['type',title],['value',name],['unit',detail]])layer.querySelector('.rc696-'+key).dataset.label=value;
     let guard;
-    const done=()=>{clearTimeout(guard);layer.remove();sub.classList.remove('rc696-wait');sub.removeEventListener('close',done);document.removeEventListener('visibilitychange',done)};
+    const done=()=>{clearTimeout(guard);layer.remove();sub.classList.remove('rc696-wait');if(sub.open&&!document.hidden)sub.fundStart?.();sub.fundStart=null;sub.removeEventListener('close',done);document.removeEventListener('visibilitychange',done)};
     layer.addEventListener('animationend',e=>{if(e.target===layer)done()});
     layer.onclick=()=>{sub.stopTon?.();done()};
     sub.addEventListener('close',done);document.addEventListener('visibilitychange',done);

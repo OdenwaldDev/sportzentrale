@@ -943,7 +943,8 @@
           if(!drag||drag.pointerId!==e.pointerId||ruhig())return;
           const clamp=x=>Math.max(-1,Math.min(1,x));
           const x=clamp((e.clientX-drag.clientX)/100),y=clamp((e.clientY-drag.clientY)/130);
-          copy.style.transform='rotateY('+x*26+'deg) rotateX('+(-y*14)+'deg)';
+          const edge=x>0?index===0:index===cards.length-1;
+          copy.style.transform='translateX('+x*(edge?9:30)+'px) rotateY('+x*26+'deg) rotateX('+(-y*14)+'deg)';
           copy.style.setProperty('--shine',50-x*48+'%');
         };
         viewer.onpointerup=e=>{
@@ -957,6 +958,14 @@
         viewer.addEventListener('lostpointercapture',viewer.onpointercancel);
         showCard(0);
         viewer.showModal();
+        // Open UI 1760588730 – aus der tatsächlichen Position in die Detailansicht.
+        if(!ruhig()&&copy.animate){
+          const a=face.getBoundingClientRect(),b=copy.getBoundingClientRect();
+          if(a.width&&b.width)copy.animate([
+            {translate:(a.left+a.width/2-b.left-b.width/2)+'px '+(a.top+a.height/2-b.top-b.height/2)+'px',scale:Math.min(1,a.width/b.width),opacity:.65},
+            {translate:'0px 0px',scale:1,opacity:1}
+          ],{duration:285,easing:'cubic-bezier(.16,.76,.22,1)'});
+        }
       };
     }
     const rail=dlg.querySelector('.rc-hand ul');
