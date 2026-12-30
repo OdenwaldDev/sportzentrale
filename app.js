@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.983', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.984', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -14871,7 +14871,7 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=([\d,]
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
 async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
-    const j=await r.json(); return j&&j.ziel&&Date.now()-(+j.t||0)<600000?j.ziel:null; }catch(e){ return null; } }
+    const j=await r.json(),age=Date.now()-Number(j?.t); return j?.ziel&&age>=0&&age<600000?j.ziel:null; }catch(e){ return null; } }
 function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id; }
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
@@ -14977,12 +14977,18 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
+    void svzMerkzettel();
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(); return svZiel(h,'adresse'); }
+  // A slow cache lookup must never displace a newer tap or cross accounts.
+  const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
   const m=await svzMerkzettel();
+  if(choice!==SVZ.wahl||window.__svbcOut||(owner&&owner!==SVU?.id)){
+    pending?.discard();return false;
+  }
   if(m){pending?.discard();return svZiel(m,'merkzettel')}
   return pending?pending.restore():false;
 }
@@ -20670,6 +20676,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.984',v:'0.99.984',datum:'2026-12-30',titel:'Mitteilungen',kurz:'Direkt zur gewählten Anfrage',punkte:[{t:'Wenn du eine Mitteilung öffnest, bleibt die gewählte Anfrage im Vordergrund. Ältere Hinweise laden sich nicht mehr darüber.'}]},
   {id:'0.99.983',v:'0.99.983',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor nach dem Entsperren',punkte:[{t:'Bleibt die Pulsanzeige geöffnet, versucht die App nach dem Entsperren, deinen Bluetooth-Sensor wieder zu verbinden. Während der Sperre entsteht eine Messlücke.'}]},
   {id:'0.99.981',v:'0.99.981',datum:'2026-12-30',titel:'Live-Puls',kurz:'Sensor beim Kontowechsel trennen',punkte:[{t:'Wenn du das Konto wechselst, stoppt die bisherige Bluetooth-Pulsanzeige. Wähle den Sensor im neuen Konto erneut aus.'}]},
   {id:'0.99.980',v:'0.99.980',datum:'2026-12-30',titel:'Run Club',kurz:'GPS nach dem Entsperren',punkte:[{t:'Free Run und Laufchallenge speichern nachgelieferte GPS-Punkte gebündelt. Das entlastet dein Handy beim Entsperren.'}]},

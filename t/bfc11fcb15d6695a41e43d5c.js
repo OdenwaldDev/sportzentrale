@@ -1443,7 +1443,7 @@ function svzParse(h){ h=String(h||'').replace(/^#/,''); const m=/^meldung=([\d,]
   return /^[a-z]+$/.test(h)?{tab:h}:null; }
 async function svzMerkzettel(){ // vom Service Worker abgelegt (max. 10 Minuten alt), einmal abholen
   try{ if(!('caches' in window))return null; const c=await caches.open(SVZ.cache); const r=await c.match(SVZ.key); if(!r)return null; await c.delete(SVZ.key);
-    const j=await r.json(); return j&&j.ziel&&Date.now()-(+j.t||0)<600000?j.ziel:null; }catch(e){ return null; } }
+    const j=await r.json(),age=Date.now()-Number(j?.t); return j?.ziel&&age>=0&&age<600000?j.ziel:null; }catch(e){ return null; } }
 function svzKontoBereit(){ return typeof SVB!=='undefined'&&SVB.sb&&typeof SVU!=='undefined'&&SVU&&SVU.id; }
 function svzBereit(){ return svzKontoBereit()&&typeof _remoteDone!=='undefined'&&_remoteDone; }
 async function svZiel(h,quelle){
@@ -1549,12 +1549,18 @@ async function svzPruefen(){ // beim Start, beim Zurückkehren in die App
   if(start){
     pending?.discard();
     delete window.SVBC.startMitteilung;
+    void svzMerkzettel();
     if(location.hash===start)history.replaceState(history.state,'',location.pathname+location.search);
     return svZiel(start,'start');
   }
   let h=(location.hash||'').slice(1);
-  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} await svzMerkzettel(); return svZiel(h,'adresse'); }
+  if(/^(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(e){} void svzMerkzettel(); return svZiel(h,'adresse'); }
+  // A slow cache lookup must never displace a newer tap or cross accounts.
+  const choice=SVZ.wahl,owner=typeof SVU!=='undefined'&&SVU?.id;
   const m=await svzMerkzettel();
+  if(choice!==SVZ.wahl||window.__svbcOut||(owner&&owner!==SVU?.id)){
+    pending?.discard();return false;
+  }
   if(m){pending?.discard();return svZiel(m,'merkzettel')}
   return pending?pending.restore():false;
 }
