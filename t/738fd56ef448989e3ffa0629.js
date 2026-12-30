@@ -938,13 +938,13 @@ const P696Tracker = (() => {
   const doppelt=row=>row.phase==='conflict'&&/bereits ein abweichender Lauf/.test(row.error||'');
   // The device can reconnect before the server. Keep one bounded, staggered retry per account.
   let retryTimer;
-  function retryUpload(uid,epoch,attempt){
+  function retryUpload(uid,epoch,attempt,afterKey){
     clearTimeout(retryTimer);
     const delay=[8000,30000,120000][attempt];
     if(!delay||navigator.onLine===false)return;
     retryTimer=setTimeout(()=>{
       if(uid===owner()&&epoch===session&&navigator.onLine!==false)
-        void sync(attempt+1).catch(()=>{});
+        void sync(attempt+1,afterKey).catch(()=>{});
     },delay+Math.floor(Math.random()*2500));
   }
   // Auch eine blockierte Sitzungsabfrage darf die Warteschlange nicht dauerhaft sperren.
@@ -966,7 +966,7 @@ const P696Tracker = (() => {
     // Ein Fehler der Oberfläche darf eine bereits entfernte Kopie nicht wiederherstellen.
     try{window.dispatchEvent(new CustomEvent(name,{detail}));}catch{}
   }
-  async function sync(attempt=0) {
+  async function sync(attempt=0,afterKey) {
     const uid=owner();if(!uid)return;
     const epoch=session;
     if(syncWork&&syncWork.uid===uid&&syncWork.epoch===epoch){
@@ -981,7 +981,11 @@ const P696Tracker = (() => {
         let retry=false;
         job.again=false;
         const confirmed=new Map(),unvollstaendig=new Set();
-        for(const row of await E.list(uid)){
+        const rows=await E.list(uid);
+        // Ab dem zweiten Wiederanlauf hinter dem blockierten Upload fortsetzen, ohne ihn zu verlieren.
+        const pivot=attempt>1&&afterKey ? rows.findIndex(r=>r?.key===afterKey)+1 : 0;
+        const queue=pivot ? rows.slice(pivot).concat(rows.slice(0,pivot)) : rows;
+        for(const row of queue){
           // Auch alte Free-Run-Entwürfe ohne Flag und fremde Geräteeinträge bleiben lokal.
           if(row?.owner!==uid||row.free||row.c==='free-run')continue;
           if(row.phase!=='queued'&&!doppelt(row)||!valid()||attempt&&row.abgelehnt)continue;
@@ -1028,7 +1032,7 @@ const P696Tracker = (() => {
             // Eine einzelne fehlende Quittung blockiert andere Läufe dagegen nicht.
             if(e.standIncomplete){unvollstaendig.add(row.c);continue;}
             if(network||e.timeout||[0,408,429,502,503,504].includes(e.status)){
-              if(valid())retryUpload(uid,epoch,attempt);
+              if(valid())retryUpload(uid,epoch,attempt,row.key);
               return;
             }
           }

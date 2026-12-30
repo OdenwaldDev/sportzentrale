@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1056', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1057', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20873,6 +20873,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1057',v:'0.99.1057',datum:'2026-12-30',titel:'Run Club und Fit-Inn',kurz:'Zuverlässiger bei schwachem Netz.',punkte:[{t:'Hängt ein Lauf beim Hochladen wiederholt fest, kommen die anderen zuerst dran.'},{t:'Im Fit-Inn endet die Wartezeit nach 20 Sekunden. Prüfe bei fehlender Bestätigung den Trainingsstand vor dem nächsten Versuch.'}]},
   {id:'0.99.1056',v:'0.99.1056',datum:'2026-12-30',titel:'Training',kurz:'Training gezielt neu laden.',punkte:[{r:'team',t:'Bei einem Verbindungsfehler kannst du den Abruf selbst neu starten. Die App beendet die automatischen Ladeversuche.'}]},
   {id:'0.99.1055',v:'0.99.1055',datum:'2026-12-30',titel:'696 Run Club',kurz:'Neue 10-km-Ziele und Reaktionen.',punkte:[{t:'Für 10 km unter 65, 60, 55, 50 und 45 Minuten gibt es je ein Gold-Pack.'},{t:'Tippe im Challenge-Feed auf die Zahl neben dem Like, um zu sehen, wer reagiert hat.'}]},
   {id:'0.99.1054',v:'0.99.1054',datum:'2026-12-30',titel:'696 Run Club',kurz:'Ein Lauf, alle Zeitziele.',punkte:[{t:'Im Feed siehst du die geknackten Zeitziele direkt beim Lauf. Du kannst jedes Ziel einzeln feiern.'}]},
@@ -72520,6 +72521,18 @@ async function fwProbe(view){
  return true;
 }
 const fwSb = () => FW.demo?FW.demo:(typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+// Bei fehlender Bestätigung nur die Bedienung freigeben. Ein Timeout sagt
+// nichts über den Serverstand aus, deshalb niemals automatisch neu schreiben.
+async function fwMitFrist(rpc){
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer;
+ try{
+  const request=controller&&typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc;
+  return await Promise.race([request,new Promise((_,reject)=>{
+   timer=setTimeout(()=>{reject(new Error('Fit-Inn: Bestätigung fehlt'));controller?.abort()},20000);
+  })]);
+ }finally{clearTimeout(timer)}
+}
 const fwKg = v => v == null ? '' : String(Number(v)).replace('.', ',') + ' kg';
 const fwRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
 
@@ -74241,7 +74254,7 @@ async function fwLaden(job){
   const sb=fwSb();
   if(!sb||!fwSitzungAktuell(job))return null;
   let result=null;
-  try{const {data,error}=await sb.rpc('fitinn_workout');if(!error)result=data}catch{}
+  try{const {data,error}=await fwMitFrist(sb.rpc('fitinn_workout'));if(!error)result=data}catch{}
   if(!fwSitzungAktuell(job))return null;
   const bekannt=new Set((FW.d?.saetze||[]).filter(s=>!FW.fremdeSaetze?.has(s.id)).map(s=>s.id));
   FW.fremdeSaetze=new Set((result?.saetze||[]).filter(s=>!bekannt.has(s.id)).map(s=>s.id));
@@ -76466,7 +76479,7 @@ function fwSatz(){
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
     h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;
-    try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
+    try{ const { data,error }=await fwMitFrist(fwSb().rpc('fitinn_satz_zeit',args));
       if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
       if((!error&&data?.darf)||['P0412','P0411','P0409'].includes(error?.code))discard();
       if(error?.code==='P0412'||(!error&&data?.darf&&!data.einheit?.fertig&&!fwSatzBestaetigt(args.p_saetze,data,args.p_uebung))){
@@ -76497,7 +76510,7 @@ function fwSatz(){
       FW.letzter={satzId:data.gespeicherter_satz??data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
       fwUhrMerken(d,data,t);fwZeitEnde();FW.d=data;
       const best = Number((d.best || {})[u.k] || 0), wert = (u.kg && kg > 0 ? kg : 1) * wdh; fwPause(best > 0 && wert > best ? u : null);
-    }catch(e){ if(!ok.isConnected)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
+    }catch(e){ if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
       h.querySelector('#fwMsg').textContent='Bestätigung fehlt. Du kannst dieselben Werte erneut speichern oder in der Übersicht nachsehen.'; } };
 }
 function fwUnterbrechen(h){
@@ -76892,7 +76905,7 @@ function fwKorrektur(h,d){
   const args={p_id:s.id,p_alt_wdh:s.wdh,p_alt_kg:s.kg??null,p_wdh:form.elements.wdh.valueAsNumber,p_kg:u.kg?form.elements.kg.valueAsNumber:null};
   pending=true;lock();form.querySelectorAll('input,button').forEach(el=>el.disabled=true);msg.textContent='Wird gespeichert …';
   try{
-   const {data,error}=await fwSb().rpc('fitinn_satz_korrigieren',args);
+   const {data,error}=await fwMitFrist(fwSb().rpc('fitinn_satz_korrigieren',args));
    if(!box.isConnected||FW.d!==d||owner!==SVU?.id||owner!==FW.owner)return;
    if(error&&error.code!=='42501')throw error;
    const ordered=!error&&fwKorrekturStand(d,data,args);
@@ -76939,7 +76952,7 @@ function fwAbschluss(){
     fwTrennen();
     const sensor=h.querySelector('.fw-gurt');
     if(sensor)sensor.hidden=true;
-    try{ const { data, error } = await fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe });
+    try{ const { data, error } = await fwMitFrist(fwSb().rpc('fitinn_abschluss', { p_einheit:d.einheit.id,p_saetze:d.saetze,p_cardio:cardio,p_rpe:rpe }));
       if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
       if(['P0409','P0410'].includes(error?.code)){
         const finished=error.code==='P0409';
@@ -76956,7 +76969,7 @@ function fwAbschluss(){
       if(error||data?.darf!==true||data.einheit?.fertig!==true||!d.einheit?.id||
          data.einheit.id!==d.einheit.id||!Array.isArray(data.saetze)||!data.plan)throw Error();
       FW.d = data; fwErgebnis(); }
-    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id)return;b.disabled = false;
+    catch(e){ if(!b.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;b.disabled = false;
       if(sensor)sensor.hidden=['rest','stop'].includes(FW.modus);
       h.querySelector('#fwMsg').textContent='Abschluss nicht bestätigt. Prüfe deine Einheit in der Übersicht.'; } };
 }
@@ -81351,13 +81364,13 @@ const P696Tracker = (() => {
   const doppelt=row=>row.phase==='conflict'&&/bereits ein abweichender Lauf/.test(row.error||'');
   // The device can reconnect before the server. Keep one bounded, staggered retry per account.
   let retryTimer;
-  function retryUpload(uid,epoch,attempt){
+  function retryUpload(uid,epoch,attempt,afterKey){
     clearTimeout(retryTimer);
     const delay=[8000,30000,120000][attempt];
     if(!delay||navigator.onLine===false)return;
     retryTimer=setTimeout(()=>{
       if(uid===owner()&&epoch===session&&navigator.onLine!==false)
-        void sync(attempt+1).catch(()=>{});
+        void sync(attempt+1,afterKey).catch(()=>{});
     },delay+Math.floor(Math.random()*2500));
   }
   // Auch eine blockierte Sitzungsabfrage darf die Warteschlange nicht dauerhaft sperren.
@@ -81379,7 +81392,7 @@ const P696Tracker = (() => {
     // Ein Fehler der Oberfläche darf eine bereits entfernte Kopie nicht wiederherstellen.
     try{window.dispatchEvent(new CustomEvent(name,{detail}));}catch{}
   }
-  async function sync(attempt=0) {
+  async function sync(attempt=0,afterKey) {
     const uid=owner();if(!uid)return;
     const epoch=session;
     if(syncWork&&syncWork.uid===uid&&syncWork.epoch===epoch){
@@ -81394,7 +81407,11 @@ const P696Tracker = (() => {
         let retry=false;
         job.again=false;
         const confirmed=new Map(),unvollstaendig=new Set();
-        for(const row of await E.list(uid)){
+        const rows=await E.list(uid);
+        // Ab dem zweiten Wiederanlauf hinter dem blockierten Upload fortsetzen, ohne ihn zu verlieren.
+        const pivot=attempt>1&&afterKey ? rows.findIndex(r=>r?.key===afterKey)+1 : 0;
+        const queue=pivot ? rows.slice(pivot).concat(rows.slice(0,pivot)) : rows;
+        for(const row of queue){
           // Auch alte Free-Run-Entwürfe ohne Flag und fremde Geräteeinträge bleiben lokal.
           if(row?.owner!==uid||row.free||row.c==='free-run')continue;
           if(row.phase!=='queued'&&!doppelt(row)||!valid()||attempt&&row.abgelehnt)continue;
@@ -81441,7 +81458,7 @@ const P696Tracker = (() => {
             // Eine einzelne fehlende Quittung blockiert andere Läufe dagegen nicht.
             if(e.standIncomplete){unvollstaendig.add(row.c);continue;}
             if(network||e.timeout||[0,408,429,502,503,504].includes(e.status)){
-              if(valid())retryUpload(uid,epoch,attempt);
+              if(valid())retryUpload(uid,epoch,attempt,row.key);
               return;
             }
           }

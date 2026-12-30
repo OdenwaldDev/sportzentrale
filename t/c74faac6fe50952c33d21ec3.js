@@ -115,6 +115,18 @@ async function fwProbe(view){
  return true;
 }
 const fwSb = () => FW.demo?FW.demo:(typeof SVB !== 'undefined' && SVB.sb) ? SVB.sb : null;
+// Bei fehlender Bestätigung nur die Bedienung freigeben. Ein Timeout sagt
+// nichts über den Serverstand aus, deshalb niemals automatisch neu schreiben.
+async function fwMitFrist(rpc){
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ let timer;
+ try{
+  const request=controller&&typeof rpc.abortSignal==='function'?rpc.abortSignal(controller.signal):rpc;
+  return await Promise.race([request,new Promise((_,reject)=>{
+   timer=setTimeout(()=>{reject(new Error('Fit-Inn: Bestätigung fehlt'));controller?.abort()},20000);
+  })]);
+ }finally{clearTimeout(timer)}
+}
 const fwKg = v => v == null ? '' : String(Number(v)).replace('.', ',') + ' kg';
 const fwRuhig = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
 

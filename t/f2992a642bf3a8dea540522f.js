@@ -303,7 +303,7 @@ async function fwLaden(job){
   const sb=fwSb();
   if(!sb||!fwSitzungAktuell(job))return null;
   let result=null;
-  try{const {data,error}=await sb.rpc('fitinn_workout');if(!error)result=data}catch{}
+  try{const {data,error}=await fwMitFrist(sb.rpc('fitinn_workout'));if(!error)result=data}catch{}
   if(!fwSitzungAktuell(job))return null;
   const bekannt=new Set((FW.d?.saetze||[]).filter(s=>!FW.fremdeSaetze?.has(s.id)).map(s=>s.id));
   FW.fremdeSaetze=new Set((result?.saetze||[]).filter(s=>!bekannt.has(s.id)).map(s=>s.id));
@@ -2528,7 +2528,7 @@ function fwSatz(){
     h.querySelectorAll('[data-fw-w],[data-fw-k],#fwVorschlag,#fwW,#fwK').forEach(b=>b.disabled=true);
     h.querySelector('.fw-tausch')?.remove();
     h.querySelector('#fwMessen').disabled=true;
-    try{ const { data,error }=await fwSb().rpc('fitinn_satz_zeit',args);
+    try{ const { data,error }=await fwMitFrist(fwSb().rpc('fitinn_satz_zeit',args));
       if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;
       if((!error&&data?.darf)||['P0412','P0411','P0409'].includes(error?.code))discard();
       if(error?.code==='P0412'||(!error&&data?.darf&&!data.einheit?.fertig&&!fwSatzBestaetigt(args.p_saetze,data,args.p_uebung))){
@@ -2559,7 +2559,7 @@ function fwSatz(){
       FW.letzter={satzId:data.gespeicherter_satz??data.saetze?.at(-1)?.id,k:u.k,startMs:t?.startMs,diagramm:t?.diagramm,sekunden:t?.sekunden,puls:t?.anzahl?Math.round(t.summe/t.anzahl):null,anzahl:t?.anzahl,max:t?.spitze,luecke:t?.luecke,ende:t?.ende,abschluss:t?.abschluss};
       fwUhrMerken(d,data,t);fwZeitEnde();FW.d=data;
       const best = Number((d.best || {})[u.k] || 0), wert = (u.kg && kg > 0 ? kg : 1) * wdh; fwPause(best > 0 && wert > best ? u : null);
-    }catch(e){ if(!ok.isConnected)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
+    }catch(e){ if(!ok.isConnected||FW.owner!==SVU?.id||FW.d!==d)return;ok.disabled=false;h.querySelector('#fwUeb').disabled=false;ok.textContent='Speichern erneut versuchen';
       h.querySelector('#fwMsg').textContent='Bestätigung fehlt. Du kannst dieselben Werte erneut speichern oder in der Übersicht nachsehen.'; } };
 }
 function fwUnterbrechen(h){
@@ -2954,7 +2954,7 @@ function fwKorrektur(h,d){
   const args={p_id:s.id,p_alt_wdh:s.wdh,p_alt_kg:s.kg??null,p_wdh:form.elements.wdh.valueAsNumber,p_kg:u.kg?form.elements.kg.valueAsNumber:null};
   pending=true;lock();form.querySelectorAll('input,button').forEach(el=>el.disabled=true);msg.textContent='Wird gespeichert …';
   try{
-   const {data,error}=await fwSb().rpc('fitinn_satz_korrigieren',args);
+   const {data,error}=await fwMitFrist(fwSb().rpc('fitinn_satz_korrigieren',args));
    if(!box.isConnected||FW.d!==d||owner!==SVU?.id||owner!==FW.owner)return;
    if(error&&error.code!=='42501')throw error;
    const ordered=!error&&fwKorrekturStand(d,data,args);
