@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
   {id:'0.99.1007',v:'0.99.1007',datum:'2026-12-30',titel:'Heute',kurz:'Aktuelle Zuständigkeiten',punkte:[{t:'Bei einem Rollenwechsel passt sich die Startseite direkt an. Freigaben und Neuigkeiten des bisherigen Kontos verschwinden.'}]},
   {id:'0.99.1006',v:'0.99.1006',datum:'2026-12-30',titel:'Mitteilungen und Kontakte',kurz:'Direkt zur Anfrage',punkte:[{t:'Links öffnen die passende Anfrage auch in der laufenden App. Beim Teamwechsel verschwinden alte Kontaktvorschläge.'}]},
   {id:'0.99.1005',v:'0.99.1005',datum:'2026-12-30',titel:'Run Club',kurz:'GPS-Lücken beim Laufende',punkte:[{t:'Eine Empfangslücke allein kürzt deinen Lauf nicht mehr. Die Stoppzeit wird zusammen mit der Strecke gesichert.'}]},

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1007', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1008', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -16349,7 +16349,7 @@ const SVR={loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kan
 const SVR_TAB={training:'mannschaft',kabine:'mannschaft:abstimmungen',kasse:'kasse',kader:'kader:planung',gespr:'kader:planung',elf:'kader',ejugend:'kader:jugend',sxi:'kader:traumelf',kaderplan:'kader:rollen',
   scout:'scouting:markt',db:'scouting:markt',blick:'scouting:blick',best:'scouting:beste',bedarf:'scouting:bedarf',kandidaten:'scouting:bedarf',radar:'scouting:radar',gems:'scouting:radar',eye:'scouting:eye',
   totw:'scouting:totw',jugend:'scouting:ajugend',cmp:'scouting:vergleich',verein:'verein',gegner:'spieltag',play:'wissen',model:'wissen',kpi:'wissen'};
-const SVR_TRV={home:'mannschaft',players:'mannschaft:spieler',bet:'mannschaft:spieler',sessions:'mannschaft:training',games:'mannschaft:spiele',gstat:'mannschaft:spiele',kommend:'mannschaft:spiele',
+const SVR_TRV={home:'mannschaft',uebersicht:'mannschaft',verf:'mannschaft',orga:'mannschaft',gnext:'mannschaft:spiele',players:'mannschaft:spieler',bet:'mannschaft:spieler',sessions:'mannschaft:training',games:'mannschaft:spiele',gstat:'mannschaft:spiele',kommend:'mannschaft:spiele',
   injuries:'mannschaft:verletzungen',urlaub:'mannschaft:abwesenheiten',abw:'mannschaft:abwesenheiten',material:'mannschaft:material',pflege:'mannschaft:massenpflege'};
 const SVR_KBV={abst:'mannschaft:abstimmungen',link:'mannschaft:abstimmungen',kontakte:'mannschaft:kontakte',kasse:'kasse'};
 const SVR_FUNK={haupttrainer:'Haupttrainer',co:'Co-Trainer',betreuer:'Betreuer'};
@@ -16437,10 +16437,14 @@ async function svrLoad(force){
 function svrNachAenderung(vorher){
   if(typeof hzOrdnen==='function'&&(!vorher.loaded||vorher.role!==SVR.role))hzOrdnen();
   if(typeof kbNachRechtewechsel==='function'&&(!vorher.loaded||vorher.role!==SVR.role||
-    vorher.kann?.training!==SVR.kann.training||
+    vorher.kann?.training!==SVR.kann.training||vorher.kann?.kontakte!==SVR.kann.kontakte||
     ['kasse','mannschaft:abstimmungen','mannschaft:kontakte'].some(k=>vorher.darf?.[k]!==SVR.darf[k])))kbNachRechtewechsel();
   if(SVR.loaded&&typeof trNachRechtewechsel==='function'&&
     (vorher.kann?.training!==SVR.kann.training||vorher.darf?.['mannschaft:verletzungen']!==SVR.darf['mannschaft:verletzungen']))trNachRechtewechsel();
+  if(SVR.loaded&&typeof TR!=='undefined'&&typeof trRender==='function'&&
+    (!vorher.loaded||vorher.role!==SVR.role||vorher.kann?.training!==SVR.kann.training||
+     Object.values(SVR_TRV).some(k=>vorher.darf?.[k]!==SVR.darf[k]))&&
+    document.querySelector('#panel-training.active'))trRender();
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}
   try{ document.querySelectorAll('[data-tab="teams"],[data-sheet="teams"]').forEach(b=>b.style.display=svTabAllowed('teams')?'':'none'); sv4NavVis(); }catch(e){}
   try{ const cur=svCurTab(); if(cur&&cur!=='home'&&!svTabAllowed(cur))goTab('home'); else if(cur==='training'||cur==='kabine'||SV4_OF[cur]==='scouting')sv4HubBar(cur); }catch(e){}
@@ -16466,6 +16470,8 @@ function svrFunk(mid){ const f=SVR.funk.find(x=>x.mannschaft===mid); return f?f.
 { const _sj=sv4Jugend; sv4Jugend=function(){ if(SVR.loaded&&SVR.kann&&'jugend' in SVR.kann)return !!SVR.kann.jugend; return _sj.apply(this,arguments); }; }
 { const _kx=kxOk; kxOk=function(){ if(!SVR.loaded||SVR.darf?.['mannschaft:kontakte']===false)return false; if(SVR.loaded&&SVR.kann&&'kontakte' in SVR.kann)return !!SVR.kann.kontakte; return _kx.apply(this,arguments); }; }
 { const _ta=svTabAllowed; svTabAllowed=function(t){
+  if(t==='kabine')return Object.keys(SVR_KBV).some(v=>svrSubOk('kabine:'+v));
+  if((t==='training'||t==='kasse')&&(SVR.inaktiv||window.__svbcOut))return false;
   if(t==='teams')return svrTeamsAny();
   const r=_ta.apply(this,arguments);
   if(t==='admin'||t==='home')return r;
@@ -16480,20 +16486,29 @@ function svrFunk(mid){ const f=SVR.funk.find(x=>x.mannschaft===mid); return f?f.
   return true;
 }; }
 function svrSubOk(k){
-  const [t,v]=String(k).split(':'); if(!SVR.loaded||SVR.role==='admin')return true;
-  const b=t==='training'?(SVR_TRV[v]||'mannschaft'):t==='kabine'?(SVR_KBV[v]||'mannschaft:abstimmungen'):null;
-  if(!b)return svTabAllowed(t);
-  const d=svDarf(b); return d===null?true:d;
+  const [t,v]=String(k).split(':');
+  if(t!=='training'&&t!=='kabine')return !SVR.loaded||SVR.role==='admin'||svTabAllowed(t);
+  if(SVR.inaktiv||window.__svbcOut)return false;
+  if(!SVR.loaded)return t==='training'&&!v&&canTraining();
+  if(!SVU?.id||SVR.konto!=='svbc-rechte-'+SVU.id||SVR.konto!==svrKey()||!canTraining())return false;
+  if(t==='kabine'&&!v)return svTabAllowed('kabine');
+  const right=t==='training'?SVR_TRV[v||'home']:SVR_KBV[v];
+  return !!right&&svDarf(right)===true&&(right!=='mannschaft:kontakte'||kxOk());
 }
 { const _hb=sv4HubBar; sv4HubBar=function(tab){ const r=_hb.apply(this,arguments);
   try{ const bar=document.getElementById('hubbar'); if(bar&&SVR.loaded)bar.querySelectorAll('[data-hub]').forEach(b=>{ if(!svrSubOk(b.dataset.hub))b.remove(); }); }catch(e){}
   return r; }; }
 { const _go=sv4Go; sv4Go=function(k){ if(!svrSubOk(k)){ kToast('Dieser Bereich ist für dich nicht freigeschaltet'); return; } return _go.apply(this,arguments); }; }
 { const _tr=trRender; trRender=function(){
-  try{ if(SVR.loaded&&typeof TR!=='undefined'&&!svrSubOk('training:'+(TR.view||'home'))){ const erst=Object.keys(SVR_TRV).find(v=>v!=='home'&&svrSubOk('training:'+v)); if(erst)TR.view=erst; } }catch(e){}
+  if(SVR.loaded&&!svrSubOk('training:'+(TR.view||'home'))){
+    const first=Object.keys(SVR_TRV).find(v=>svrSubOk('training:'+v));
+    if(!first){ document.getElementById('panel-training')?.replaceChildren(); return; }
+    TR.view=first;
+  }
+  if(!SVR.loaded){ document.getElementById('panel-training')?.replaceChildren(); return; }
   return _tr.apply(this,arguments); }; }
 { const _kr=typeof kbRender==='function'?kbRender:null; if(_kr)kbRender=function(){
-  try{ if(SVR.loaded&&typeof KB!=='undefined'&&!svrSubOk('kabine:'+(KB.view||'abst'))){ if(KB.view!=='kasse'&&svrSubOk('training:players')){ TR.view='players'; return goTab('training'); } } }catch(e){}
+  try{ if(SVR.loaded&&typeof KB!=='undefined'&&!svrSubOk('kabine:'+(KB.view||'abst'))){ if(!svTabAllowed('kabine')&&KB.view!=='kasse'&&svrSubOk('training:players')){ TR.view='players'; return goTab('training'); } } }catch(e){}
   return _kr.apply(this,arguments); }; }
 
 /* ---------- Start, regelmäßig, beim Zurückkehren ---------- */
@@ -20803,6 +20818,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
   {id:'0.99.1007',v:'0.99.1007',datum:'2026-12-30',titel:'Heute',kurz:'Aktuelle Zuständigkeiten',punkte:[{t:'Bei einem Rollenwechsel passt sich die Startseite direkt an. Freigaben und Neuigkeiten des bisherigen Kontos verschwinden.'}]},
   {id:'0.99.1006',v:'0.99.1006',datum:'2026-12-30',titel:'Mitteilungen und Kontakte',kurz:'Direkt zur Anfrage',punkte:[{t:'Links öffnen die passende Anfrage auch in der laufenden App. Beim Teamwechsel verschwinden alte Kontaktvorschläge.'}]},
   {id:'0.99.1005',v:'0.99.1005',datum:'2026-12-30',titel:'Run Club',kurz:'GPS-Lücken beim Laufende',punkte:[{t:'Eine Empfangslücke allein kürzt deinen Lauf nicht mehr. Die Stoppzeit wird zusammen mit der Strecke gesichert.'}]},
