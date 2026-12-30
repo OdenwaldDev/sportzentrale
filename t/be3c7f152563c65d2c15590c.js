@@ -640,6 +640,16 @@
       liste.filter(x=>['einheit','schatz','bonus','duell','angriff','pause'].includes(x.typ)&&!(f==='alle'&&spielerBlick(d,s)&&(x.gestrichen||x.status==='gestrichen')));  // Vorschau der Spielleitung ohne Gestrichenes (0.99.971)
     // „Meine“ filtert auf dem Gerät. Eigene Einträge in Prüfung sind immer dabei, auch wenn der Verlauf so weit nicht zurückreicht.
     const v=f!=='meine'?alle:[...alle.filter(x=>x.meins),...meineOffenen(s).filter(e=>!alle.some(x=>x.einheit===e.id)).map(e=>({...e,typ:'einheit',einheit:e.id,id:'e:'+e.id}))].sort((a,b)=>new Date(b.am)-new Date(a.am));
+    // Nie über Uhrzeit oder Namen raten. Ohne sichtbaren Lauf bleibt der Bonus eigenständig.
+    const ziele=new Map(v.filter(x=>x.typ==='einheit'&&x.art==='lauf'&&x.einheit&&!x.gestrichen&&x.status!=='gestrichen').map(x=>[x.einheit,[]]));
+    const beitraege=v.filter(x=>{
+      if(x.typ!=='bonus'||x.quelle!=='mauer'||!ziele.has(x.mauer_lauf)||x.gestrichen)return true;
+      ziele.get(x.mauer_lauf).push(x);
+      return false;
+    });
+    const zeitziele=x=>(ziele.get(x.einheit)||[]).map(b=>
+      '<div class="rc-zeitbonus"><div><strong>'+esc(b.text)+'</strong><span style="--garn:'+GARN[b.stufe]+'">'+esc(STUFE[b.stufe])+'-Pack</span>'+verfallen(b)+'</div>'+evDaumen(s,b)+'</div>'
+    ).join('');
     const daumen=x=>evDaumen(s,x);
     // Kommentare zum Lauf hängen an der Einheit (0.99.680). Fotos kommen über „Beitrag teilen“ und die Aufgaben, die Laufbilder der alten Laufpost gibt es hier nicht mehr (0.99.732).
     const geteilt=new Map((d.sichtbar||[]).map(r=>[r.id,r]));
@@ -659,7 +669,7 @@
         return '<li class="p696sp-k p696sp-ev einheit'+(x.status==='gestrichen'?' weg':'')+'"><div class="p696sp-evhaupt">'+kopfz(esc(x.name),x)+'<div class="p696sp-evwert rc-effort '+(x.art==='sport'?'rc-gym':x.laufband?'rc-indoor':'rc-run')+'">'+was+'</div>'+kartenInfo+
           '<div class="p696sp-marken">'+(x.pack?'<span class="p696sp-pmarke" style="--garn:'+GARN[x.pack.stufe]+'">'+esc(STUFE[x.pack.stufe].toUpperCase())+'-PACK</span>':'')+verfallen(x.pack)+marke(x)+(x.bild?'<button type="button" class="p696sp-beleg" data-spiel="nachweis" data-id="'+esc(x.einheit)+'">Nachweis</button>':'')+'</div>'+
           (x.status==='gestrichen'&&x.grund?'<p class="p696sp-grund">Grund: '+esc(x.grund)+'</p>':'')+
-          '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+'</div>'+
+          '<div class="p696sp-zeile zwischen unten"><span class="p696sp-leise klein">'+(x.art==='lauf'&&x.meter&&x.sekunden?'Schnitt '+schnitt(x.meter,x.sekunden)+' pro km':'')+'</span><span class="p696sp-zeile">'+melde(x)+daumen(x)+'</span></div>'+zeitziele(x)+'</div>'+
           team(x)+'</li>';
       }
       if(x.typ==='schatz')return '<li class="p696sp-k p696sp-ev schatz">'+MUENZE+'<div><p class="p696sp-lbl orange">Schatz gefunden</p><b class="p696sp-heim goldfarbe">'+goldTxt(x.gold)+' Gold</b><span class="p696sp-leise klein">'+esc(x.name)+', aus einem '+esc(STUFE[x.stufe])+'-Pack · '+esc(vorTxt(x.am))+'</span></div>'+daumen(x)+'</li>';
@@ -680,7 +690,7 @@
     return '<div class="p696sp p696sp-seite" data-spiel-verlauf data-frisch="puls">'+kopf('','Feed',ichKnopf)+
       '<div class="p696sp-chips2" role="group" aria-label="Filter">'+[['alle','Alle'],['fotos','Fotos'],['team','Team'],['meine','Meine'],['laeufe','Läufe'],...(EX?[['karten','Karten']]:[]),['schaetze','Schätze']].map(([k,t])=>'<button type="button" class="'+(f===k?'an':'')+'" aria-pressed="'+(f===k)+'" data-spiel="filter" data-filter="'+k+'">'+t+'</button>').join('')+'</div>'+
       (teilen?(spielerBlick(d,s)?'':zeilenKnopf('teamfeed','Beitrag teilen','Ein Foto oder ein paar Worte für die Runde'))+'<section data-feedposts aria-label="Geteilte Beiträge"><p role="status">Beiträge werden geladen …</p></section>':'')+
-      (v.length||teilen&&f==='alle'?'<ul class="p696sp-evliste">'+v.map(x=>karte(x).replace('<li ','<li data-am="'+esc(x.am||'')+'" ')).join('')+'</ul>':teilen?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
+      (v.length||teilen&&f==='alle'?'<ul class="p696sp-evliste">'+beitraege.map(x=>karte(x).replace('<li ','<li data-am="'+esc(x.am||'')+'" ')).join('')+'</ul>':teilen?'':'<div class="p696sp-k"><p>'+(f==='meine'?'Von dir steht hier noch nichts.':'Noch keine Beiträge in dieser Runde.')+'</p></div>')+'</div>';
   }
 
   // Teamfeed als Blatt der Spielschicht (Lukas, 23.12.2026): Foto, Text, Posten. Darunter, was die anderen geteilt haben, eigenes lässt sich löschen.

@@ -353,11 +353,11 @@ function hzNeuigkeiten(home,hello){
  const abort=new AbortController();
  const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!hzKontoGesperrt()&&leitung===(HZ.k==='leitung');
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
- let expiry;
+ let expiry,folgender=null;
  function planeAblauf(){
   clearTimeout(expiry);
-  if(!leitung||!rows.length)return;
-  const oldest=Math.min(...rows.map(m=>Date.parse(m.created_at)));
+  if(!leitung||(!rows.length&&!folgender))return;
+  const oldest=Math.min(...rows.map(m=>Date.parse(m.created_at)),folgender?Date.parse(folgender.created_at):Infinity);
   if(!Number.isFinite(oldest))return;
   expiry=setTimeout(()=>{
    if(!valid())return;
@@ -394,20 +394,25 @@ function hzNeuigkeiten(home,hello){
  }
  // Auch ohne Netz dürfen abgelaufene Hinweise nicht wieder in der Vorschau stehen.
  function abgelaufen(){
-  if(!leitung||!rows.length)return false;
+  if(!leitung)return false;
   const cutoff=Date.now()-7*86400000;
   return behalten(m=>Date.parse(m.created_at)>=cutoff);
  }
  function behalten(filter){
   const neu=rows.filter(filter);
-  if(neu.length===rows.length)return false;
+  // Die Abfrage liefert einen weiteren Eintrag für „Mehr anzeigen“.
+  // Sein Ablauf zählt auch dann, wenn die nächste Seite nie geöffnet wurde.
+  const weg=folgender&&!filter(folgender)?1:0;
+  if(!weg&&neu.length===rows.length)return false;
+  if(weg)folgender=null;
   const keep=new Set(neu.map(m=>String(m.id)));
   for(const entry of [...list.children])if(!keep.has(entry.dataset.newsId)){
    if(entry===document.activeElement)box.querySelector('summary').focus({preventScroll:true});
    entry.remove();
   }
-  anzeigenAnzahl(Math.max(0,Number(badge.textContent)-rows.length+neu.length));
+  anzeigenAnzahl(Math.max(0,Number(badge.textContent)-rows.length+neu.length-weg));
   rows=neu;
+  if(weg&&Number(badge.textContent)<=rows.length&&more.textContent==='Mehr anzeigen')more.hidden=true;
   leer(!rows.length&&badge.hidden);
   planeAblauf();
   return true;
@@ -446,6 +451,7 @@ function hzNeuigkeiten(home,hello){
    if(error||!Array.isArray(data))throw Error();
    const offen=data.filter(m=>!gelesen.has(String(m.id)));
    const part=offen.slice(0,size);
+   folgender=leitung&&offen[size]?{id:offen[size].id,created_at:offen[size].created_at}:null;
    const unchanged=!cursor&&part.length===rows.length&&part.every((m,i)=>
     rows[i].id===m.id&&rows[i].titel===m.titel&&rows[i].created_at===m.created_at);
    const focusId=list.contains(document.activeElement)?document.activeElement?.dataset.newsId:null;
@@ -457,12 +463,12 @@ function hzNeuigkeiten(home,hello){
    // Am Listenende sind auch inzwischen abgelaufene oder extern gelesene
    // Einträge der Folgeseite bekannt. Kein zusätzlicher Zählabruf nötig.
    if(cursor&&offen.length<=size&&data.length<1000)anzeigenAnzahl(rows.length);
+   more.hidden=offen.length<=size&&data.length<1000;more.textContent='Mehr anzeigen';
    if(!abgelaufen())planeAblauf();
    const fokusEntfernt=!unchanged&&!!focusId&&!cursor;
    leer(!rows.length&&badge.hidden,fokusEntfernt);
    if(fokusEntfernt&&!box.hasAttribute('data-leer'))([...list.children].find(b=>b.dataset.newsId===focusId)||box.querySelector('summary')).focus({preventScroll:true});
    note.textContent=leitung?'Letzte 7 Tage · Alle Meldungen findest du über die Glocke.':rows.length?'':'Alles gelesen';
-   more.hidden=offen.length<=size&&data.length<1000;more.textContent='Mehr anzeigen';
    more.onclick=()=>{moreAuto=true;load(true)};
   }catch{
    if(!valid())return;

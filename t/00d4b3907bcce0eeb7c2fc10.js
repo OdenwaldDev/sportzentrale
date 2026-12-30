@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1054',v:'0.99.1054',datum:'2026-12-30',titel:'696 Run Club',kurz:'Ein Lauf, alle Zeitziele.',punkte:[{t:'Im Feed siehst du die geknackten Zeitziele direkt beim Lauf. Du kannst jedes Ziel einzeln feiern.'}]},
   {id:'0.99.1053',v:'0.99.1053',datum:'2026-12-30',titel:'696 Run Club',kurz:'Laufmeldungen beim Kontowechsel.',punkte:[{t:'Wenn du das Konto wechselst, bleiben Hinweise zu abgelehnten Läufen beim richtigen Konto.'}]},
   {id:'0.99.1052',v:'0.99.1052',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Nach einer Absage vier Wochen Pause.',punkte:[{t:'Wurde dein Fit-Inn-Antrag abgelehnt, kannst du nach vier Wochen einen neuen stellen. Das Datum steht in der App und in der Mail. Danach bekommst du eine Mitteilung.'},{t:'Die Leitung kann die Pause früher aufheben.',r:'admin'}]},
   {id:'0.99.1051',v:'0.99.1051',datum:'2026-12-30',titel:'696 Run Club',kurz:'Tagesstrecke auf mehreren Geräten.',punkte:[{t:'Hat sich dein Tageswert inzwischen geändert, siehst du vor dem Speichern die aktuelle Strecke.'}]},
