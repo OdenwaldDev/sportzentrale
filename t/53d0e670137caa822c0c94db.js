@@ -693,7 +693,7 @@ Object.assign(SV_PAGES,{teams:['Mannschaften','Zweite und Jugend: Kader, Trainin
 function svrKey(){ return 'svbc-rechte-'+((window.__SVBC_USER||{}).id||SVU.id||''); }
 function svrApply(d){
   if(!d||!d.role)return false;
-  SVR.konto=svrKey(); SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
+  SVR.konto=svrKey(); SVR.inaktiv=false; SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
   (d.bereiche||[]).forEach(b=>{ SVR.darf[b.key]=!!b.darf; SVR.titel[b.key]=b.titel; SVR.parent[b.key]=b.parent||null; });
   SVR.mann=d.mannschaften||[]; SVR.funk=d.funktionen||[]; SVR.kann=d.kann||{}; SVR.t=Date.now(); SVR.loaded=true;
   // Eine neue Zuständigkeit kann dieselbe Rolle und dasselbe Konto behalten.
@@ -711,11 +711,15 @@ try{ const c=JSON.parse(localStorage.getItem(svrKey())||'null'); if(c&&c.role===
 let _svrBusy=null;
 async function svrLoad(force){
   const key=svrKey(),id=SVU?.id;
-  if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){_svrBusy=null;return;}
+  if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){
+    _svrBusy=null;
+    if(typeof hzOrdnen==='function'&&typeof hzKontoGesperrt==='function'&&hzKontoGesperrt())hzOrdnen();
+    return;
+  }
   if(_svrBusy?.key===key)return _svrBusy.promise;
   if(SVR.konto!==key){
     if(typeof kxReset==='function')kxReset();
-    Object.assign(SVR,{konto:key,loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
+    Object.assign(SVR,{konto:key,loaded:false,inaktiv:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
     _svrBusy=null;
   }
   if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
@@ -738,9 +742,10 @@ async function svrLoad(force){
     if(error)throw error;
     // Explizit inaktives Konto von Netzfehlern und unvollständigen Antworten unterscheiden.
     if(data?.role===null){
-      Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
+      Object.assign(SVR,{loaded:false,inaktiv:true,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
       if(typeof kxReset==='function')kxReset();
       try{ localStorage.removeItem(key); }catch(e){}
+      if(typeof hzOrdnen==='function')hzOrdnen();
       if(typeof kbNachRechtewechsel==='function')kbNachRechtewechsel();
       if(typeof trNachRechtewechsel==='function')trNachRechtewechsel();
       return;
@@ -753,6 +758,7 @@ async function svrLoad(force){
   return request.promise;
 }
 function svrNachAenderung(vorher){
+  if(typeof hzOrdnen==='function'&&(!vorher.loaded||vorher.role!==SVR.role))hzOrdnen();
   if(typeof kbNachRechtewechsel==='function'&&(!vorher.loaded||vorher.role!==SVR.role||
     vorher.kann?.training!==SVR.kann.training||
     ['kasse','mannschaft:abstimmungen','mannschaft:kontakte'].some(k=>vorher.darf?.[k]!==SVR.darf[k])))kbNachRechtewechsel();

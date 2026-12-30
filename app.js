@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1006', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1007', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -16370,7 +16370,7 @@ Object.assign(SV_PAGES,{teams:['Mannschaften','Zweite und Jugend: Kader, Trainin
 function svrKey(){ return 'svbc-rechte-'+((window.__SVBC_USER||{}).id||SVU.id||''); }
 function svrApply(d){
   if(!d||!d.role)return false;
-  SVR.konto=svrKey(); SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
+  SVR.konto=svrKey(); SVR.inaktiv=false; SVR.role=d.role; SVR.darf={}; SVR.titel={}; SVR.parent={};
   (d.bereiche||[]).forEach(b=>{ SVR.darf[b.key]=!!b.darf; SVR.titel[b.key]=b.titel; SVR.parent[b.key]=b.parent||null; });
   SVR.mann=d.mannschaften||[]; SVR.funk=d.funktionen||[]; SVR.kann=d.kann||{}; SVR.t=Date.now(); SVR.loaded=true;
   // Eine neue Zuständigkeit kann dieselbe Rolle und dasselbe Konto behalten.
@@ -16388,11 +16388,15 @@ try{ const c=JSON.parse(localStorage.getItem(svrKey())||'null'); if(c&&c.role===
 let _svrBusy=null;
 async function svrLoad(force){
   const key=svrKey(),id=SVU?.id;
-  if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){_svrBusy=null;return;}
+  if(window.__svbcOut||key==='svbc-rechte-'||(id&&key!=='svbc-rechte-'+id)){
+    _svrBusy=null;
+    if(typeof hzOrdnen==='function'&&typeof hzKontoGesperrt==='function'&&hzKontoGesperrt())hzOrdnen();
+    return;
+  }
   if(_svrBusy?.key===key)return _svrBusy.promise;
   if(SVR.konto!==key){
     if(typeof kxReset==='function')kxReset();
-    Object.assign(SVR,{konto:key,loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
+    Object.assign(SVR,{konto:key,loaded:false,inaktiv:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:''});
     _svrBusy=null;
   }
   if(!force&&Date.now()-SVR.t<60000&&SVR.loaded)return;
@@ -16415,9 +16419,10 @@ async function svrLoad(force){
     if(error)throw error;
     // Explizit inaktives Konto von Netzfehlern und unvollständigen Antworten unterscheiden.
     if(data?.role===null){
-      Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
+      Object.assign(SVR,{loaded:false,inaktiv:true,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
       if(typeof kxReset==='function')kxReset();
       try{ localStorage.removeItem(key); }catch(e){}
+      if(typeof hzOrdnen==='function')hzOrdnen();
       if(typeof kbNachRechtewechsel==='function')kbNachRechtewechsel();
       if(typeof trNachRechtewechsel==='function')trNachRechtewechsel();
       return;
@@ -16430,6 +16435,7 @@ async function svrLoad(force){
   return request.promise;
 }
 function svrNachAenderung(vorher){
+  if(typeof hzOrdnen==='function'&&(!vorher.loaded||vorher.role!==SVR.role))hzOrdnen();
   if(typeof kbNachRechtewechsel==='function'&&(!vorher.loaded||vorher.role!==SVR.role||
     vorher.kann?.training!==SVR.kann.training||
     ['kasse','mannschaft:abstimmungen','mannschaft:kontakte'].some(k=>vorher.darf?.[k]!==SVR.darf[k])))kbNachRechtewechsel();
@@ -20797,6 +20803,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1007',v:'0.99.1007',datum:'2026-12-30',titel:'Heute',kurz:'Aktuelle Zuständigkeiten',punkte:[{t:'Bei einem Rollenwechsel passt sich die Startseite direkt an. Freigaben und Neuigkeiten des bisherigen Kontos verschwinden.'}]},
   {id:'0.99.1006',v:'0.99.1006',datum:'2026-12-30',titel:'Mitteilungen und Kontakte',kurz:'Direkt zur Anfrage',punkte:[{t:'Links öffnen die passende Anfrage auch in der laufenden App. Beim Teamwechsel verschwinden alte Kontaktvorschläge.'}]},
   {id:'0.99.1005',v:'0.99.1005',datum:'2026-12-30',titel:'Run Club',kurz:'GPS-Lücken beim Laufende',punkte:[{t:'Eine Empfangslücke allein kürzt deinen Lauf nicht mehr. Die Stoppzeit wird zusammen mit der Strecke gesichert.'}]},
   {id:'0.99.1004',v:'0.99.1004',datum:'2026-12-30',titel:'Run Club',kurz:'Läufe auf dem iPhone abschließen',punkte:[{t:'Die letzten GPS-Punkte und das Laufende werden gemeinsam gesichert, bevor das iPhone den Puffer freigibt.'}]},
@@ -42924,7 +42931,9 @@ const HZ_SICHT = {
 
 // Wer Scouting oder Kader leitet, vertritt oder dort mithilft (Funktion im Bereich), sieht die Startseite der Kaderplanung
 function hzKaderFunktion(){ try{ return ((typeof FR100 !== 'undefined' && FR100.ich) || []).some(x => x && x.stufe && x.stufe !== 'aus' && /^(scouting|kader)(:|$)/.test(x.bereich || '')); }catch(e){ return false; } }
-function hzSicht(){ const r = svRole(); if(r === 'admin' || r === 'vorstand') return 'leitung'; if(HZ_SICHT[r]) return r;
+function hzSicht(){
+  if(hzKontoGesperrt())return 'gast';
+  const r = typeof SVR!=='undefined'&&SVR.loaded&&SVR.konto&&SVR.role||svRole(); if(r === 'admin' || r === 'vorstand') return 'leitung'; if(HZ_SICHT[r]) return r;
   try{ if(r === 'viewer' && hzKaderFunktion()) return 'planer'; if(r === 'viewer' && window.__SV_ROLLE_T) return 'bereich'; }catch(e){} return 'gast'; }
 // Wer in der Abteilungsleitung auch mit Scouting und Kader arbeitet, holt sich beides selbst auf die Startseite zurück
 function hzScoutDarf(){ try{ return hzSicht() === 'leitung' && svTabAllowed('scout'); }catch(e){ return false; } }
@@ -48304,14 +48313,20 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 }
 
 // Persönliches Postfach. Es bleibt beim vorhandenen Lesestatus der Meldung.
+function hzKontoGesperrt(){
+  const uid=typeof SVU!=='undefined'&&SVU?.id;
+  return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
+    (typeof SVR!=='undefined'&&SVR.konto&&
+      (SVR.konto!=='svbc-rechte-'+uid||SVR.inaktiv)));
+}
 function hzNeuigkeiten(home,hello){
  const uid=typeof SVU!=='undefined'&&SVU?.id;
  const leitung=HZ.k==='leitung';
  const old=home.hzPost;
- if(old&&(old.uid!==uid||old.leitung!==leitung||!old.box.isConnected||old.box.parentElement!==hello||window.__svbcOut)){
+ if(old&&(old.uid!==uid||old.leitung!==leitung||!old.box.isConnected||old.box.parentElement!==hello||hzKontoGesperrt())){
   old.stop();home.hzPost=null;
  }
- if(!uid||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from)return;
+ if(!uid||hzKontoGesperrt()||typeof SVB==='undefined'||!SVB.sb?.from)return;
  if(home.dataset.bereich!=='orga'){if(home.hzPost)home.hzPost.box.hidden=true;return}
  if(home.hzPost){if(home.hzPost.box.hidden)home.hzPost.box.hidden=false;home.hzPost.check();return}
  const box=document.createElement('details');
@@ -48336,7 +48351,7 @@ function hzNeuigkeiten(home,hello){
  const list=box.querySelector('div'),badge=box.querySelector('span'),note=box.querySelector('p'),more=box.querySelector('button');
  let last=-Infinity,busy=false,firstPage=false,retryOnline=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
  const abort=new AbortController();
- const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
+ const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!hzKontoGesperrt()&&leitung===(HZ.k==='leitung');
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
  let expiry;
  function planeAblauf(){
@@ -48471,6 +48486,7 @@ function hzNeuigkeiten(home,hello){
  // Lesebestaetigungen und die Netzrueckkehr bleiben davon unabhaengig.
  let resumed=-Infinity;
  function resume(){
+  if(!valid()){state.stop();return}
   if(!active()){dirty=true;return}
   const now=performance.now();
   if(now-resumed<500)return;
@@ -48561,6 +48577,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     }else{
       weg.add('ssHome');weg.add('zgHome');
     }
+    if(hzKontoGesperrt())for(const id of ['sptHome','sc2Home','szHome','prioHeute','kbHome','trHome','kalHome','svRemind','frKarte','shHome','ssHome','zgHome'])weg.add(id);
     // 1. ausblenden, was diese Sicht nicht braucht (die Karte bleibt im Dokument, das Modul findet sie weiter)
     kinder.forEach(x => { if(x.classList.contains('hz-k') || x.id === 'hzAnp') return; const aus = x.id ? weg.has(x.id) : (!P.listen && (x.classList.contains('sechead') || x.classList.contains('frow')));
       if(aus !== x.hasAttribute('data-hz-weg')){ if(aus) x.setAttribute('data-hz-weg', ''); else x.removeAttribute('data-hz-weg'); } });

@@ -313,14 +313,20 @@ function hzOrgaBanner(kinder,folge,A,B,D,fremd,orga){
 }
 
 // Persönliches Postfach. Es bleibt beim vorhandenen Lesestatus der Meldung.
+function hzKontoGesperrt(){
+  const uid=typeof SVU!=='undefined'&&SVU?.id;
+  return !!(window.__svbcOut||(window.__SVBC_USER?.id&&window.__SVBC_USER.id!==uid)||
+    (typeof SVR!=='undefined'&&SVR.konto&&
+      (SVR.konto!=='svbc-rechte-'+uid||SVR.inaktiv)));
+}
 function hzNeuigkeiten(home,hello){
  const uid=typeof SVU!=='undefined'&&SVU?.id;
  const leitung=HZ.k==='leitung';
  const old=home.hzPost;
- if(old&&(old.uid!==uid||old.leitung!==leitung||!old.box.isConnected||old.box.parentElement!==hello||window.__svbcOut)){
+ if(old&&(old.uid!==uid||old.leitung!==leitung||!old.box.isConnected||old.box.parentElement!==hello||hzKontoGesperrt())){
   old.stop();home.hzPost=null;
  }
- if(!uid||window.__svbcOut||typeof SVB==='undefined'||!SVB.sb?.from)return;
+ if(!uid||hzKontoGesperrt()||typeof SVB==='undefined'||!SVB.sb?.from)return;
  if(home.dataset.bereich!=='orga'){if(home.hzPost)home.hzPost.box.hidden=true;return}
  if(home.hzPost){if(home.hzPost.box.hidden)home.hzPost.box.hidden=false;home.hzPost.check();return}
  const box=document.createElement('details');
@@ -345,7 +351,7 @@ function hzNeuigkeiten(home,hello){
  const list=box.querySelector('div'),badge=box.querySelector('span'),note=box.querySelector('p'),more=box.querySelector('button');
  let last=-Infinity,busy=false,firstPage=false,retryOnline=false,again=false,rows=[],moreAuto=false,observer,dirty=false;
  const abort=new AbortController();
- const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!window.__svbcOut;
+ const valid=()=>home.hzPost?.box===box&&box.isConnected&&SVU?.id===uid&&!hzKontoGesperrt()&&leitung===(HZ.k==='leitung');
  const active=()=>valid()&&!document.hidden&&!box.hidden&&home.dataset.bereich==='orga'&&home.classList.contains('active');
  let expiry;
  function planeAblauf(){
@@ -480,6 +486,7 @@ function hzNeuigkeiten(home,hello){
  // Lesebestaetigungen und die Netzrueckkehr bleiben davon unabhaengig.
  let resumed=-Infinity;
  function resume(){
+  if(!valid()){state.stop();return}
   if(!active()){dirty=true;return}
   const now=performance.now();
   if(now-resumed<500)return;
@@ -570,6 +577,7 @@ function hzOrdnen(){ const home = document.getElementById('panel-home'), hello =
     }else{
       weg.add('ssHome');weg.add('zgHome');
     }
+    if(hzKontoGesperrt())for(const id of ['sptHome','sc2Home','szHome','prioHeute','kbHome','trHome','kalHome','svRemind','frKarte','shHome','ssHome','zgHome'])weg.add(id);
     // 1. ausblenden, was diese Sicht nicht braucht (die Karte bleibt im Dokument, das Modul findet sie weiter)
     kinder.forEach(x => { if(x.classList.contains('hz-k') || x.id === 'hzAnp') return; const aus = x.id ? weg.has(x.id) : (!P.listen && (x.classList.contains('sechead') || x.classList.contains('frow')));
       if(aus !== x.hasAttribute('data-hz-weg')){ if(aus) x.setAttribute('data-hz-weg', ''); else x.removeAttribute('data-hz-weg'); } });
