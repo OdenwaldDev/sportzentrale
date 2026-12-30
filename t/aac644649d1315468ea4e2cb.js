@@ -798,6 +798,8 @@ async function mnSave(btn){
   if(MN.saving)return; MN.saving=true; if(btn){ btn.disabled=true; btn.textContent='Speichert …'; }
   const fehler=[]; let ok=0; const crm=new Map(), add=(pid,u)=>crm.set(pid,Object.assign(crm.get(pid)||{},u));
   const P=id=>trP(id);
+  const scope=typeof kxOwner==='function'?kxOwner():'';
+  const sameContacts=()=>scope&&scope===kxOwner()&&KX.owner===scope;
   try{
     // 1) Felder im gemeinsamen Spielerdaten-Speicher
     for(const k of ['fuss','pos','geb','skills','groesse','gewicht']){ const D=MN.draft[k]||{}, a=MN_A[k]; if(!a.can())continue;
@@ -825,15 +827,15 @@ async function mnSave(btn){
         const v=Object.assign(MN_A.team.orig(p),d); if(!v.t){ fehler.push(p.name+': bitte eine Stammmannschaft wählen'); continue; }
         try{ await sv4SSSet(pid,sv4S(),{team:v.t,team2:v.t2&&v.t2!==v.t?v.t2:null}); ok++; delete D[pid]; }catch(e){ fehler.push(p.name+': '+e.message); } } }
     // 4) Kontaktdaten (mit Verlauf)
-    { const D=MN.draft.kontakt||{}; if(MN_A.kontakt.can())for(const [pid,d] of Object.entries(D)){ const p=P(pid); if(!p||!mnKxOk(p)){ delete D[pid]; continue; }
+    { const D=MN.draft.kontakt||{}; if(MN_A.kontakt.can())for(const [pid,d] of Object.entries(D)){ if(!sameContacts())break; const p=P(pid); if(!p||!mnKxOk(p)){ delete D[pid]; continue; }
         const o=MN_A.kontakt.orig(p); let tel=null, email=null; const del=[];
         if('tel' in d){ const t=String(d.tel||'').trim(); if(!t){ if(o.tel)del.push('tel'); } else { tel=kxNormTel(t); if(!tel){ fehler.push(p.name+': Handynummer ungültig'); continue; } } }
         if('email' in d){ const m=String(d.email||'').trim(); if(!m){ if(o.email)del.push('email'); } else if(!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(m)){ fehler.push(p.name+': E-Mail ungültig'); continue; } else email=m.toLowerCase(); }
         if(del.length&&!isAdmin()){ fehler.push(p.name+': Kontaktdaten leeren kann nur der Admin'); continue; }
-        try{ if(tel||email){ const {data,error}=await SVB.sb.rpc('kontakt_set',{p_player:pid,p_name:p.name,p_tel:tel,p_email:email,p_via:'app'}); if(error)throw error;
+        try{ if(tel||email){ const {data,error}=await SVB.sb.rpc('kontakt_set',{p_player:pid,p_name:p.name,p_tel:tel,p_email:email,p_via:'app'}); if(!sameContacts())break; if(error)throw error;
               const k=(data&&data.kontakt)||{}; KX.map.set(pid,Object.assign({},kxOf(pid),{id:pid,name:p.name,tel:k.tel,email:k.email})); }
-            for(const f of del){ const {error}=await SVB.sb.rpc('kontakt_loeschen',{p_player:pid,p_feld:f}); if(error)throw error; const k=Object.assign({},kxOf(pid)); delete k[f]; KX.map.set(pid,k); }
-            ok++; delete D[pid]; }catch(e){ fehler.push(p.name+': '+(e.message||e)); } } }
+            for(const f of del){ if(!sameContacts())break; const {error}=await SVB.sb.rpc('kontakt_loeschen',{p_player:pid,p_feld:f}); if(!sameContacts())break; if(error)throw error; const k=Object.assign({},kxOf(pid)); delete k[f]; KX.map.set(pid,k); }
+            if(!sameContacts())break; ok++; delete D[pid]; }catch(e){ if(!sameContacts())break; fehler.push(p.name+': '+(e.message||e)); } } }
   }catch(e){ fehler.push(e.message||String(e)); }
   MN.saving=false;
   try{ renderAll(); }catch(e){}
@@ -1792,7 +1794,12 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 window.addEventListener('popstate',e=>{ if(e.state)return; const h=location.hash;   // nur fremde Adresswechsel, nicht die eigenen Verlaufseinträge
   if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svzPruefen(); }
   else if(/^#[a-z]+$/.test(h)&&document.getElementById('panel-'+h.slice(1))){ if(typeof SVH!=='undefined'&&SVH.ready)SVH.ignore++; svZiel(h.slice(1),'adresse'); } });
-window.addEventListener('hashchange',e=>{ let h=''; try{ h=new URL(e.newURL).hash; }catch(x){} if(/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h)){ pending?.discard();try{ history.replaceState(history.state,'',location.pathname+location.search); }catch(x){} svZiel(h,'adresse'); } });
+window.addEventListener('hashchange',e=>{
+  let h;
+  try{ h=new URL(e.newURL).hash; }catch{ return; }
+  // popstate kann das Ziel bereits verbraucht haben oder ein neuer Tipp hat Vorrang.
+  if(h===location.hash&&/^#(?:appwechsel$|lifestyle$|(?:meldung|frage)=)/.test(h))void svzPruefen();
+});
 setTimeout(svzPruefen,50);
 
 /* =====================================================================

@@ -317,7 +317,12 @@ function kxOwner(){
 }
 function kxReset(){
   Object.assign(KX,{map:new Map(),owner:null,loaded:false,loading:null,request:null,imp:null,edit:null,filter:null});
-  document.querySelectorAll('.kxbox').forEach(el=>el.remove());
+  document.querySelectorAll('.kxbox,.mp-list.mp-kontakt').forEach(el=>el.remove());
+  if(typeof MN!=='undefined'&&MN.draft)delete MN.draft.kontakt;
+  if(typeof TR!=='undefined'&&TR.chat?.some(m=>m.actions?.some(a=>a.type==='kontakt'))){
+    TR.chat=[];
+    document.getElementById('trcLog')?.replaceChildren();
+  }
   if(typeof KB!=='undefined'&&KB.view==='kontakte')document.getElementById('kbBody')?.replaceChildren();
 }
 function kxLoad(force){
