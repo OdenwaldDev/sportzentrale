@@ -429,7 +429,7 @@
     function attachPulse(run=null){
       if(junior||typeof fwGurtPlugin!=='function'||typeof hzDirektPuls!=='function')return;
       const plugin=fwGurtPlugin(),slot=area.querySelector('[data-heart]');
-      if(!plugin||!slot){stopPulse();return}
+      if((!plugin&&!(typeof fwWatchSource==='function'&&fwWatchSource()))||!slot){stopPulse();return}
       if(pulseRun&&pulseRun!==run)stopPulse();
       pulseRun=run;
       if(!pulse){
@@ -450,7 +450,7 @@
           }
           lastBeat={at,n,run:pulseRun};
         },()=>{lastBeat=null});
-        if(!pulse.querySelector('[data-galaxy]'))pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
+        if(!pulse.querySelector('[data-watch-source]'))pulse.querySelector('summary').textContent='Live-Puls · Bluetooth';
         pulse.querySelector('section>p').hidden=true;
         laufPulsSkala(pulse,run||pulse,uid);
       }

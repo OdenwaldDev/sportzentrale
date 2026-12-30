@@ -916,7 +916,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  root.className='hz-extra hz-archiv hz-direkt';
  root.innerHTML='<summary>Live-Puls</summary><section><p>Nur hier sichtbar. Keine Speicherung.</p><strong hidden></strong><p role="status"></p><button type="button">Sensor auswählen</button></section>';
  const button=root.querySelector('button'),value=root.querySelector('strong'),status=root.querySelector('[role=status]');
- const device=hzSensorGuide(value,'Sensor auswählen');
+ const device=plugin?hzSensorGuide(value,'Sensor auswählen'):null;
+ button.hidden=!plugin;
  let current,resumeTicket;
  function stop(message=''){
   resumeTicket=null;
@@ -934,15 +935,17 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
     (typeof jkIstKind==='function'&&jkIstKind())||(typeof fiJugend==='function'&&fiJugend()))return null;
   return SVU.id;
  };
- const cap=window.Capacitor,owner=watchOwner();
- if(owner&&typeof fwGurtWach==='function'&&cap?.getPlatform?.()==='android'&&cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse'))&&typeof cap.Plugins?.Project696Health?.watchPulse==='function'){
+ const owner=watchOwner(),source=typeof fwWatchSource==='function'&&fwWatchSource();
+ if(owner&&source&&typeof fwGurtWach==='function'){
   const watch=document.createElement('button');
-  watch.type='button';watch.dataset.galaxy='';watch.textContent='Galaxy Watch';button.after(watch);
+  watch.type='button';watch.dataset.watchSource=source.name;
+  if(!source.apple)watch.dataset.galaxy='';
+  watch.textContent=source.name;button.after(watch);
   watch.onclick=()=>{
    if(current||!active()||!root.open||watchOwner()!==owner)return;
    if(FW.gurt||FW.koppelt||FW.watchPulse){status.textContent='Sensor im Training aktiv.';return}
    resumeTicket=null;
-   const link=current={epoch:0};
+   const link=current={epoch:0,request:source.request(owner)};
    const valid=()=>current===link&&root.isConnected&&root.open&&active()&&watchOwner()===owner&&!FW.gurt&&!FW.koppelt&&!FW.watchPulse;
    const suspended=()=>unwatch.suspended()||HZ.nativePaused;
    const wake=()=>{
@@ -959,18 +962,20 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
     status.textContent='Suche Uhr …';void poll();
    };
    const unwatch=fwGurtWach(wake);
-   link.cleanup=()=>{unwatch();watch.hidden=false};
-   watch.hidden=true;button.textContent='Trennen';status.textContent='Suche Uhr …';
-   const gap=()=>{
+   link.cleanup=()=>{unwatch();watch.hidden=false;button.hidden=!plugin};
+   watch.hidden=true;button.hidden=false;button.textContent='Trennen';status.textContent=source.apple?fwAppleWatchHint():'Suche Uhr …';
+   const gap=error=>{
     if(current!==link)return;
     if(suspended()){wake();return}
     if(!valid()){stop();return}
-    if(!link.seen){stop('Auf der Uhr auf den Puls tippen und teilen.');return}
+    if(error?.code==='account'){stop(source.apple?'Health mit diesem Konto verbinden.':'');return}
+    if(!link.seen&&!source.apple){stop('Auf der Uhr auf den Puls tippen und teilen.');return}
     clearTimeout(link.expiry);
     if(!value.hidden){value.hidden=true;value.textContent='';onGap?.()}
     link.retryUntil ||= Date.now()+60000;
     if(Date.now()>=link.retryUntil){stop('Uhr getrennt.');return}
-    status.textContent='Verbinde Uhr erneut …';
+    const hint=source.apple?fwAppleWatchHint(error?.code||(link.seen?'waiting':'')):'Verbinde Uhr erneut …';
+    if(status.textContent!==hint)status.textContent=hint;
    };
    const poll=async()=>{
     if(current!==link)return;
@@ -982,7 +987,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
     const epoch=++link.epoch;link.busy=true;
     link.sent=Date.now();link.tick=performance.now();
     try{
-     const sample=await cap.Plugins.Project696Health.watchPulse({account:owner});
+     const sample=await source.api.watchPulse(link.request);
      if(current!==link||epoch!==link.epoch)return;
      if(suspended()){wake();return}
      if(!valid()){stop();return}
@@ -995,8 +1000,8 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
      clearTimeout(link.expiry);
      link.seen=true;link.retryUntil=0;
      link.expiry=setTimeout(gap,15000-age);
-     value.hidden=false;value.textContent=bpm+' bpm';status.textContent='Live · Galaxy Watch';
-    }catch{if(epoch===link.epoch)gap()}
+     value.hidden=false;value.textContent=bpm+' bpm';if(status.textContent!=='Live · '+source.name)status.textContent='Live · '+source.name;
+    }catch(error){if(epoch===link.epoch)gap(error)}
     finally{if(epoch===link.epoch)link.busy=false}
    };
    link.guard=setInterval(poll,4000);void poll();
@@ -1024,6 +1029,7 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
   if(current){stop();return}
   if(!active()||!root.open)return;
   if(trainingAktiv()){status.textContent='Der Sensor ist im Training aktiv.';return}
+  if(!device)return;
   device.closest('details').open=false;
   await connect();
  };

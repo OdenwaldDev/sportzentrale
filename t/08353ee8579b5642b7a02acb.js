@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1016',v:'0.99.1016',datum:'2026-12-30',titel:'Live-Puls',kurz:'Apple Watch im Training',punkte:[{t:'Mit der passenden iPhone-Version kannst du im Training die Apple Watch als Pulsquelle wählen. Starte 696 auf der Uhr und tippe dort auf „Teilen“.'}]},
   {id:'0.99.1015',v:'0.99.1015',datum:'2026-12-30',titel:'Textwart',kurz:'Zurück in die App',punkte:[{t:'Zurück führt zum vorherigen App-Bereich oder bei direktem Einstieg zu Heute.'}]},
   {id:'0.99.1014',v:'0.99.1014',datum:'2026-12-30',titel:'Aufgaben',kurz:'Checklisten',punkte:[{t:'Die Aufgabenübersicht fängt fehlende Antworten ab. Späte Antworten öffnen keine verlassene Checkliste.'}]},
   {id:'0.99.1013',v:'0.99.1013',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Aktueller Puls',punkte:[{t:'Beim Laufen und im Fit-Inn bleibt die jüngere Pulsmessung sichtbar, wenn die Uhr ältere Werte nachliefert.'}]},

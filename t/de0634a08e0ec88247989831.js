@@ -521,7 +521,7 @@
   },300000);
  }
  const ble=typeof fwGurtPlugin==='function'?fwGurtPlugin():null;
- const direct=ble&&typeof hzDirektPuls==='function'?hzDirektPuls(ble,active):null;
+ const direct=(ble||(typeof fwWatchSource==='function'&&fwWatchSource()))&&typeof hzDirektPuls==='function'?hzDirektPuls(ble,active):null;
  if(direct)box.insertBefore(direct,menu);
  if(typeof hzHealthTour==='function')hzHealthTour(demo,connect,open.firstChild.textContent,active,!!direct,menu.querySelector('.hz-access')?showAccess:null);
  const archive=hzVerlauf(uid,active);menu.append(archive);

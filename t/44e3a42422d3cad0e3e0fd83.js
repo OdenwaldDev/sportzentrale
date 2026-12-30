@@ -149,7 +149,7 @@
     if(alt?.passt?.()){alt.takeRun(run);slot.append(alt);alt.updateRunPulse?.();return}
     alt?.stop?.();
     const ble=typeof fwGurtPlugin==='function'&&fwGurtPlugin();
-    if(!ble||typeof hzDirektPuls!=='function')return;
+    if((!ble&&!(typeof fwWatchSource==='function'&&fwWatchSource()))||typeof hzDirektPuls!=='function')return;
     let bound=run;
     const passt=()=>{
       const current=T.state().run;
@@ -157,7 +157,7 @@
     };
     const root=hzDirektPuls(ble,passt);
     root.passt=passt;root.classList.add('p696-herz');
-    if(!root.querySelector('[data-galaxy]'))root.querySelector('summary').textContent='Live-Puls · Bluetooth';
+    if(!root.querySelector('[data-watch-source]'))root.querySelector('summary').textContent='Live-Puls · Bluetooth';
     slot.append(root);laufPulsSkala(root,run||root,owner);
     root.takeRun=next=>{bound=next;root.bindPulseRun(next)};
   }

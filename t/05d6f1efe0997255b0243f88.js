@@ -1331,6 +1331,36 @@ function fwGurtWach(wake){
  stop.suspended=suspended;
  return stop;
 }
+// Only advertise a paired watch on a native build that declares the bridge.
+// A new iPhone connection needs a new, ephemeral approval on the watch.
+function fwWatchLink(){
+ const rng=window.crypto;
+ if(typeof rng.randomUUID==='function')return rng.randomUUID();
+ // Custom WebView schemes may omit randomUUID but expose secure random bytes.
+ const bytes=rng.getRandomValues(new Uint8Array(16));
+ bytes[6]=(bytes[6]&15)|64;
+ bytes[8]=(bytes[8]&63)|128;
+ return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('');
+}
+function fwWatchSource(){
+ const cap=window.Capacitor,platform=cap?.getPlatform?.();
+ if(!['ios','android'].includes(platform)||window.__svbcOut||typeof SVU==='undefined'||!SVU?.id||
+    SVU.jugend_spieler||window.__SVBC_USER?.jugend_spieler||
+    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==SVU.id)||
+    (typeof fiJugend==='function'&&fiJugend())||(typeof jkIstKind==='function'&&jkIstKind())||
+    !cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse'))||
+    typeof cap.Plugins?.Project696Health?.watchPulse!=='function')return null;
+ const apple=platform==='ios';
+ if(apple&&typeof window.crypto?.randomUUID!=='function'&&typeof window.crypto?.getRandomValues!=='function')return null;
+ return {apple,name:apple?'Apple Watch':'Galaxy Watch',api:cap.Plugins.Project696Health,
+  request:account=>apple?{account,link:fwWatchLink()}:{account}};
+}
+function fwAppleWatchHint(code){
+ if(code==='waiting')return 'Warte auf Puls …';
+ if(code==='pending')return 'Auf der Apple Watch bestätigen.';
+ if(code==='unavailable')return 'Apple Watch nicht erreichbar.';
+ return 'Auf der Apple Watch 696 starten und im Training bestätigen.';
+}
 async function fwGurtNativ(plugin,valid,lost,session=FW,reconnectId=null){
  // Serialisieren, damit eine späte Trennung keine neue Kopplung desselben Gurts beendet.
  const prior=FW.bleEnde;
