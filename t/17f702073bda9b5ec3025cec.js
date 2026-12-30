@@ -907,8 +907,10 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  // During account changes the native session and the visible menu can update separately.
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
- const profile=profileId(),session=sessionId(),account=profile||session;
+ const bootId=()=>window.SVBC?.profile?.id;
+ const profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
  const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!boot||bootId()===boot)&&(!bootId()||bootId()===account)&&
   (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
  root.className='hz-extra hz-archiv hz-direkt';

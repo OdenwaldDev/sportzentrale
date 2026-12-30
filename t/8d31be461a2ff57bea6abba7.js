@@ -33,7 +33,7 @@ function fwWatchPlugin(){
  const cap=window.Capacitor;
  if(!FW.owner||FW.owner!==SVU?.id||FW.demo||FW.wahl?.art!=='coach'||window.__svbcOut||
     SVU.jugend_spieler||window.__SVBC_USER?.jugend_spieler||
-    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==FW.owner)||
+    !fwPulsKonto()||
     (typeof fiJugend==='function'&&fiJugend())||(typeof jkIstKind==='function'&&jkIstKind())||
     cap?.getPlatform?.()!=='android'||!cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse')))return null;
  const api=cap.Plugins?.Project696Health;
@@ -202,6 +202,7 @@ function fwPulsAktuell(){
 function fwPulsKonto(){
  const app=globalThis.window;
  return !!FW.owner&&FW.owner===SVU?.id&&!app?.__svbcOut&&
+  (!app?.SVBC?.profile?.id||app.SVBC.profile.id===FW.owner)&&
   (!app?.__SVBC_USER?.id||app.__SVBC_USER.id===FW.owner);
 }
 function fwPulsVeraltet(){

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1008', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1009', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20818,6 +20818,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1009',v:'0.99.1009',datum:'2026-12-30',titel:'Live-Puls',kurz:'Kontowechsel',punkte:[{t:'Beim Wechsel des Profils werden verspätete Pulswerte verworfen.'}]},
   {id:'0.99.1008',v:'0.99.1008',datum:'2026-12-30',titel:'Training und Kabine',kurz:'Passende Menüpunkte',punkte:[{t:'Beim Kontowechsel schließt sich eine Trainingsansicht ohne Freigabe. Kontakte und Kasse sind auch ohne Abstimmungen erreichbar.'}]},
   {id:'0.99.1007',v:'0.99.1007',datum:'2026-12-30',titel:'Heute',kurz:'Aktuelle Zuständigkeiten',punkte:[{t:'Bei einem Rollenwechsel passt sich die Startseite direkt an. Freigaben und Neuigkeiten des bisherigen Kontos verschwinden.'}]},
   {id:'0.99.1006',v:'0.99.1006',datum:'2026-12-30',titel:'Mitteilungen und Kontakte',kurz:'Direkt zur Anfrage',punkte:[{t:'Links öffnen die passende Anfrage auch in der laufenden App. Beim Teamwechsel verschwinden alte Kontaktvorschläge.'}]},
@@ -47598,8 +47599,10 @@ function hzDirektPuls(plugin,menuActive,onSample=null,onGap=null){
  // During account changes the native session and the visible menu can update separately.
  const profileId=()=>typeof SVU==='undefined'?null:SVU?.id;
  const sessionId=()=>window.__SVBC_USER?.id;
- const profile=profileId(),session=sessionId(),account=profile||session;
+ const bootId=()=>window.SVBC?.profile?.id;
+ const profile=profileId(),session=sessionId(),boot=bootId(),account=profile||session||boot;
  const active=()=>!window.__svbcOut&&(!profile||profileId()===profile)&&(!session||sessionId()===session)&&
+  (!boot||bootId()===boot)&&(!bootId()||bootId()===account)&&
   (!profileId()||profileId()===account)&&(!sessionId()||sessionId()===account)&&menuActive();
  const root=document.createElement('details');
  root.className='hz-extra hz-archiv hz-direkt';
@@ -73204,7 +73207,7 @@ function fwWatchPlugin(){
  const cap=window.Capacitor;
  if(!FW.owner||FW.owner!==SVU?.id||FW.demo||FW.wahl?.art!=='coach'||window.__svbcOut||
     SVU.jugend_spieler||window.__SVBC_USER?.jugend_spieler||
-    (window.__SVBC_USER?.id&&window.__SVBC_USER.id!==FW.owner)||
+    !fwPulsKonto()||
     (typeof fiJugend==='function'&&fiJugend())||(typeof jkIstKind==='function'&&jkIstKind())||
     cap?.getPlatform?.()!=='android'||!cap.PluginHeaders?.some(h=>h.name==='Project696Health'&&h.methods?.some(m=>m.name==='watchPulse')))return null;
  const api=cap.Plugins?.Project696Health;
@@ -73373,6 +73376,7 @@ function fwPulsAktuell(){
 function fwPulsKonto(){
  const app=globalThis.window;
  return !!FW.owner&&FW.owner===SVU?.id&&!app?.__svbcOut&&
+  (!app?.SVBC?.profile?.id||app.SVBC.profile.id===FW.owner)&&
   (!app?.__SVBC_USER?.id||app.__SVBC_USER.id===FW.owner);
 }
 function fwPulsVeraltet(){
