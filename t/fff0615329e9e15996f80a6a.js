@@ -152,6 +152,7 @@ function trSessionEditor(datum,sid,typ0){
 
 /* ---------- Verletzung bearbeiten ---------- */
 function trInjuryEditor(id,pid){
+  if(!trVerletzungenErlaubt())return;
   const i0=id?TR.st.injuries.find(x=>x.id===id):null;
   const st=i0?{id:i0.id,player_id:i0.p,diagnose:i0.dg,art:i0.art||'',koerperteil:i0.kt||'',beginn:i0.b,prognose:i0.pr||'',zurueck:i0.z||'',notiz:i0.n||''}
     :{player_id:pid||'',diagnose:'',art:'',koerperteil:'',beginn:trToday(),prognose:'',zurueck:'',notiz:''};

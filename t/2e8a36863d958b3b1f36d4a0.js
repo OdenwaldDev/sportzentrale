@@ -2009,7 +2009,7 @@ async function trLoad(force){
       if(!current())return;
       if(error)throw error;
       if(data){
-        TR.st={sessions:data.sessions||[],injuries:(data.injuries||[]).map(i=>Object.assign(i,{id:String(i.id)}))};
+        TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
         TR.loaded=true;
       }
     }catch(e){ console.warn('Training laden',e); }
@@ -2024,6 +2024,26 @@ async function trLoad(force){
     else { TR.st={sessions:[],injuries:[]}; TR.loaded=false; TR.ai={ready:false}; }
   });
   return TR.loading;
+}
+function trVerletzungenErlaubt(){
+  return typeof SVR!=='undefined'&&SVR.loaded===true&&!!SVB.user?.id&&
+    SVR.konto==='svbc-rechte-'+SVB.user.id&&SVR.konto===svrKey()&&
+    !window.__svbcOut&&canTraining()&&svDarf('mannschaft:verletzungen')===true;
+}
+function trNachRechtewechsel(){
+  const erlaubt=trVerletzungenErlaubt();
+  if(!erlaubt){
+    if(TR.st)TR.st.injuries=[];
+    if(TR.view==='injuries')TR.view='home';
+    if(document.querySelector('#modal #ijB'))closeOverlay();
+    document.getElementById('panel-training')?.replaceChildren();
+  }
+  if(!SVR.loaded||!canTraining()){
+    Object.assign(TR,{loadRequest:null,loading:null,loaded:false,st:{sessions:[],injuries:[]},ai:{ready:false}});
+    return;
+  }
+  if(erlaubt){if(TR.loaded||TR.loading)void trLoad(true);return}
+  if(TR.loaded)trAfter();
 }
 function trAfter(){ try{ if(document.querySelector('#panel-training.active'))trRender(); }catch(e){} try{trHomeCard();}catch(e){} try{ if(document.querySelector('#panel-elf.active'))renderLineup(); }catch(e){} trBadge(); }
 function trAlerts(){ return TR.loaded?TRC.alerts(TR.st,trSquad().map(p=>({id:p.id,name:p.name})),trToday()):[]; }
@@ -2070,7 +2090,9 @@ function trRender(){
   const P=document.getElementById('panel-training'); if(!P)return;
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Training sehen nur Trainer, Kaderplaner und Vorstand.</div></div>'; return; }
   if(!TR.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Trainingsdaten …</div></div>'; trLoad(); return; }
-  const V=TR.view, tabs=[['home','Übersicht'],['sessions','Einheiten'],['players','Spieler'],['games','Spiele'],['injuries','Verletzungen']];
+  const injuryAccess=trVerletzungenErlaubt();
+  if(!injuryAccess&&TR.view==='injuries')TR.view='home';
+  const V=TR.view, tabs=[['home','Übersicht'],['sessions','Einheiten'],['players','Spieler'],['games','Spiele'],['injuries','Verletzungen']].filter(([key])=>key!=='injuries'||injuryAccess);
   P.innerHTML=`<div class="trtop">
       <div class="trtabs">${tabs.map(([k,t])=>`<button class="${V===k?'on':''}" data-trv="${k}">${t}</button>`).join('')}</div>
       <div class="tract"><button class="btn" data-tr-new>${SVI('plus')} Training erfassen</button><button class="btn ghost" data-tr-game>${SVI('plus')} Spiel</button><button class="btn ghost" data-tr-inj>${SVI('plus')} Verletzung</button><button class="btn ghost" data-tr-chat>${SVI('chat')} Co-Trainer</button></div></div>
@@ -2078,7 +2100,8 @@ function trRender(){
   if(typeof ablTab==='function')ablTab('training');
   P.querySelectorAll('[data-trv]').forEach(b=>b.onclick=()=>{ TR.view=b.dataset.trv; trRender(); });
   P.querySelector('[data-tr-new]').onclick=()=>trSessionEditor(trToday());
-  P.querySelector('[data-tr-inj]').onclick=()=>trInjuryEditor(null);
+  if(!injuryAccess)P.querySelector('[data-tr-inj]').remove();
+  else P.querySelector('[data-tr-inj]').onclick=()=>trInjuryEditor(null);
   P.querySelector('[data-tr-game]').onclick=()=>trSessionEditor(trToday(),null,'spiel');
   P.querySelector('[data-tr-chat]').onclick=()=>trChatOpen();
   const B=document.getElementById('trBody');

@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.999', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1000', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -4627,7 +4627,7 @@ async function trLoad(force){
       if(!current())return;
       if(error)throw error;
       if(data){
-        TR.st={sessions:data.sessions||[],injuries:(data.injuries||[]).map(i=>Object.assign(i,{id:String(i.id)}))};
+        TR.st={sessions:data.sessions||[],injuries:(trVerletzungenErlaubt()?data.injuries||[]:[]).map(i=>Object.assign(i,{id:String(i.id)}))};
         TR.loaded=true;
       }
     }catch(e){ console.warn('Training laden',e); }
@@ -4642,6 +4642,26 @@ async function trLoad(force){
     else { TR.st={sessions:[],injuries:[]}; TR.loaded=false; TR.ai={ready:false}; }
   });
   return TR.loading;
+}
+function trVerletzungenErlaubt(){
+  return typeof SVR!=='undefined'&&SVR.loaded===true&&!!SVB.user?.id&&
+    SVR.konto==='svbc-rechte-'+SVB.user.id&&SVR.konto===svrKey()&&
+    !window.__svbcOut&&canTraining()&&svDarf('mannschaft:verletzungen')===true;
+}
+function trNachRechtewechsel(){
+  const erlaubt=trVerletzungenErlaubt();
+  if(!erlaubt){
+    if(TR.st)TR.st.injuries=[];
+    if(TR.view==='injuries')TR.view='home';
+    if(document.querySelector('#modal #ijB'))closeOverlay();
+    document.getElementById('panel-training')?.replaceChildren();
+  }
+  if(!SVR.loaded||!canTraining()){
+    Object.assign(TR,{loadRequest:null,loading:null,loaded:false,st:{sessions:[],injuries:[]},ai:{ready:false}});
+    return;
+  }
+  if(erlaubt){if(TR.loaded||TR.loading)void trLoad(true);return}
+  if(TR.loaded)trAfter();
 }
 function trAfter(){ try{ if(document.querySelector('#panel-training.active'))trRender(); }catch(e){} try{trHomeCard();}catch(e){} try{ if(document.querySelector('#panel-elf.active'))renderLineup(); }catch(e){} trBadge(); }
 function trAlerts(){ return TR.loaded?TRC.alerts(TR.st,trSquad().map(p=>({id:p.id,name:p.name})),trToday()):[]; }
@@ -4688,7 +4708,9 @@ function trRender(){
   const P=document.getElementById('panel-training'); if(!P)return;
   if(!canTraining()){ P.innerHTML='<div class="card"><div class="empty">Training sehen nur Trainer, Kaderplaner und Vorstand.</div></div>'; return; }
   if(!TR.loaded){ P.innerHTML='<div class="card"><div class="empty">Lade Trainingsdaten …</div></div>'; trLoad(); return; }
-  const V=TR.view, tabs=[['home','Übersicht'],['sessions','Einheiten'],['players','Spieler'],['games','Spiele'],['injuries','Verletzungen']];
+  const injuryAccess=trVerletzungenErlaubt();
+  if(!injuryAccess&&TR.view==='injuries')TR.view='home';
+  const V=TR.view, tabs=[['home','Übersicht'],['sessions','Einheiten'],['players','Spieler'],['games','Spiele'],['injuries','Verletzungen']].filter(([key])=>key!=='injuries'||injuryAccess);
   P.innerHTML=`<div class="trtop">
       <div class="trtabs">${tabs.map(([k,t])=>`<button class="${V===k?'on':''}" data-trv="${k}">${t}</button>`).join('')}</div>
       <div class="tract"><button class="btn" data-tr-new>${SVI('plus')} Training erfassen</button><button class="btn ghost" data-tr-game>${SVI('plus')} Spiel</button><button class="btn ghost" data-tr-inj>${SVI('plus')} Verletzung</button><button class="btn ghost" data-tr-chat>${SVI('chat')} Co-Trainer</button></div></div>
@@ -4696,7 +4718,8 @@ function trRender(){
   if(typeof ablTab==='function')ablTab('training');
   P.querySelectorAll('[data-trv]').forEach(b=>b.onclick=()=>{ TR.view=b.dataset.trv; trRender(); });
   P.querySelector('[data-tr-new]').onclick=()=>trSessionEditor(trToday());
-  P.querySelector('[data-tr-inj]').onclick=()=>trInjuryEditor(null);
+  if(!injuryAccess)P.querySelector('[data-tr-inj]').remove();
+  else P.querySelector('[data-tr-inj]').onclick=()=>trInjuryEditor(null);
   P.querySelector('[data-tr-game]').onclick=()=>trSessionEditor(trToday(),null,'spiel');
   P.querySelector('[data-tr-chat]').onclick=()=>trChatOpen();
   const B=document.getElementById('trBody');
@@ -4883,6 +4906,7 @@ function trSessionEditor(datum,sid,typ0){
 
 /* ---------- Verletzung bearbeiten ---------- */
 function trInjuryEditor(id,pid){
+  if(!trVerletzungenErlaubt())return;
   const i0=id?TR.st.injuries.find(x=>x.id===id):null;
   const st=i0?{id:i0.id,player_id:i0.p,diagnose:i0.dg,art:i0.art||'',koerperteil:i0.kt||'',beginn:i0.b,prognose:i0.pr||'',zurueck:i0.z||'',notiz:i0.n||''}
     :{player_id:pid||'',diagnose:'',art:'',koerperteil:'',beginn:trToday(),prognose:'',zurueck:'',notiz:''};
@@ -16369,6 +16393,7 @@ async function svrLoad(force){
       Object.assign(SVR,{loaded:false,role:null,darf:{},titel:{},parent:{},mann:[],funk:[],kann:{},t:0,sig:'',kxScope:null,kxEpoch:(SVR.kxEpoch||0)+1});
       if(typeof kxReset==='function')kxReset();
       try{ localStorage.removeItem(key); }catch(e){}
+      if(typeof trNachRechtewechsel==='function')trNachRechtewechsel();
       return;
     }
     if(!data?.role)return;
@@ -16379,6 +16404,8 @@ async function svrLoad(force){
   return request.promise;
 }
 function svrNachAenderung(vorher){
+  if(SVR.loaded&&typeof trNachRechtewechsel==='function'&&
+    (vorher.kann?.training!==SVR.kann.training||vorher.darf?.['mannschaft:verletzungen']!==SVR.darf['mannschaft:verletzungen']))trNachRechtewechsel();
   try{ sv4NavVis(); }catch(e){} try{ svBuildTabbar(); }catch(e){}
   try{ document.querySelectorAll('[data-tab="teams"],[data-sheet="teams"]').forEach(b=>b.style.display=svTabAllowed('teams')?'':'none'); sv4NavVis(); }catch(e){}
   try{ const cur=svCurTab(); if(cur&&cur!=='home'&&!svTabAllowed(cur))goTab('home'); else if(cur==='training'||cur==='kabine'||SV4_OF[cur]==='scouting')sv4HubBar(cur); }catch(e){}
@@ -20741,6 +20768,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1000',v:'0.99.1000',datum:'2026-12-30',titel:'Training',kurz:'Verletzungsdaten separat schützen',punkte:[{t:'Wenn dir das Recht für Verletzungen entzogen wird, verschwinden die Angaben auch aus der geöffneten Trainingsansicht.'}]},
   {id:'0.99.999',v:'0.99.999',datum:'2026-12-30',titel:'Kabine',kurz:'Passende Ansichten für deine Aufgaben',punkte:[{t:'Die Kabine zeigt nur freigegebene Bereiche. Wer nur die Kasse verwaltet, lädt keine Abstimmungen oder Gruppenlinks mehr.'}]},
   {id:'0.99.998',v:'0.99.998',datum:'2026-12-30',titel:'Scouting',kurz:'Zwischen Radar und Rohdiamanten wechseln',punkte:[{t:'Die Tastaturauswahl folgt dem geöffneten Bereich, auch beim Zurückgehen. Screenreader können die aktive Auswahl erkennen.'}]},
   {id:'0.99.997',v:'0.99.997',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Pulswerte bei schwacher Verbindung',punkte:[{t:'Fit-Inn und Run Club berücksichtigen die Übertragungszeit und fragen bei einer hängenden Verbindung erneut nach. Ab 15 Sekunden wird ein Messwert ausgeblendet.'}]},
