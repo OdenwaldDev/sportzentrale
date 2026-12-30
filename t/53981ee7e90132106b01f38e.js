@@ -941,7 +941,10 @@ function tw159Darf(){
 }
 { const _ta159 = svTabAllowed; svTabAllowed = function(t){ return t === 'textwart' ? tw159Darf() : _ta159.apply(this, arguments); }; }
 // Keine eigene Seite in der App: der Knopf öffnet die Seite des Textwarts
-function tw159Oeffnen(){ location.href = 'textwart.html#app'; }
+function tw159Oeffnen(){
+  try{ sessionStorage.setItem('sv-textwart-einstieg',String(Date.now())); }catch(e){}
+  location.href = 'textwart.html#app';
+}
 { const _gt159 = goTab; goTab = function(tab){ if(tab === 'textwart'){ if(tw159Darf()) tw159Oeffnen(); return; } return _gt159.apply(this, arguments); }; }
 
 /* svm160: Trainingsbegleiter im Fit-Inn (Präfix fb, FBG). Albert, 19.12.2026: GO für den Serverprüfer und Online-Coach.

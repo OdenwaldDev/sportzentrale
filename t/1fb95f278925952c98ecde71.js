@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1015',v:'0.99.1015',datum:'2026-12-30',titel:'Textwart',kurz:'Zurück in die App',punkte:[{t:'Zurück führt zum vorherigen App-Bereich oder bei direktem Einstieg zu Heute.'}]},
   {id:'0.99.1014',v:'0.99.1014',datum:'2026-12-30',titel:'Aufgaben',kurz:'Checklisten',punkte:[{t:'Die Aufgabenübersicht fängt fehlende Antworten ab. Späte Antworten öffnen keine verlassene Checkliste.'}]},
   {id:'0.99.1013',v:'0.99.1013',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Aktueller Puls',punkte:[{t:'Beim Laufen und im Fit-Inn bleibt die jüngere Pulsmessung sichtbar, wenn die Uhr ältere Werte nachliefert.'}]},
   {id:'0.99.1012',v:'0.99.1012',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Puls im Blick',punkte:[{t:'Dein Puls steht über der Trenntaste. Bei großer Schrift bekommen die Verbindungstasten mehr Platz.'}]},

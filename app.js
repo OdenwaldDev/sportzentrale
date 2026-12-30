@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1014', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1015', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20850,6 +20850,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1015',v:'0.99.1015',datum:'2026-12-30',titel:'Textwart',kurz:'Zurück in die App',punkte:[{t:'Zurück führt zum vorherigen App-Bereich oder bei direktem Einstieg zu Heute.'}]},
   {id:'0.99.1014',v:'0.99.1014',datum:'2026-12-30',titel:'Aufgaben',kurz:'Checklisten',punkte:[{t:'Die Aufgabenübersicht fängt fehlende Antworten ab. Späte Antworten öffnen keine verlassene Checkliste.'}]},
   {id:'0.99.1013',v:'0.99.1013',datum:'2026-12-30',titel:'Galaxy Watch',kurz:'Aktueller Puls',punkte:[{t:'Beim Laufen und im Fit-Inn bleibt die jüngere Pulsmessung sichtbar, wenn die Uhr ältere Werte nachliefert.'}]},
   {id:'0.99.1012',v:'0.99.1012',datum:'2026-12-30',titel:'Fit-Inn',kurz:'Puls im Blick',punkte:[{t:'Dein Puls steht über der Trenntaste. Bei großer Schrift bekommen die Verbindungstasten mehr Platz.'}]},
@@ -79064,7 +79065,10 @@ function tw159Darf(){
 }
 { const _ta159 = svTabAllowed; svTabAllowed = function(t){ return t === 'textwart' ? tw159Darf() : _ta159.apply(this, arguments); }; }
 // Keine eigene Seite in der App: der Knopf öffnet die Seite des Textwarts
-function tw159Oeffnen(){ location.href = 'textwart.html#app'; }
+function tw159Oeffnen(){
+  try{ sessionStorage.setItem('sv-textwart-einstieg',String(Date.now())); }catch(e){}
+  location.href = 'textwart.html#app';
+}
 { const _gt159 = goTab; goTab = function(tab){ if(tab === 'textwart'){ if(tw159Darf()) tw159Oeffnen(); return; } return _gt159.apply(this, arguments); }; }
 
 /* svm160: Trainingsbegleiter im Fit-Inn (Präfix fb, FBG). Albert, 19.12.2026: GO für den Serverprüfer und Online-Coach.

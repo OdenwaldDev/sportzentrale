@@ -505,7 +505,7 @@ function zusammensetzen(roh, stellen, dank, an) {
         S.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.1014'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.1015'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
 
@@ -578,7 +578,26 @@ function zusammensetzen(roh, stellen, dank, an) {
   $('neu').addEventListener('click', neuerText);
   roh.addEventListener('input', function () { zaehlen(); if (!meldung.hidden) zeigeMeldung(''); });
   window.addEventListener('hashchange', function () { location.reload(); });
-  if (S.ausApp) { var zb = $('zurueck'); zb.hidden = false; zb.addEventListener('click', function () { if (history.length > 1) history.back(); else location.href = './'; }); }
+  if (S.ausApp) {
+    var zb = $('zurueck'), ausMenue = false;
+    zb.hidden = false;
+    try {
+      var seit = Date.now() - Number(sessionStorage.getItem('sv-textwart-einstieg'));
+      sessionStorage.removeItem('sv-textwart-einstieg');
+      ausMenue = (seit >= 0 && seit < 60000) || history.state?.svTextwart === true;
+      if (window.navigation?.currentEntry) {
+        var davor = window.navigation.entries()[window.navigation.currentEntry.index - 1];
+        var ziel = davor?.url ? new URL(davor.url) : null;
+        ausMenue = !!ziel && ziel.origin === location.origin &&
+          (ziel.pathname === new URL('./', location.href).pathname || ziel.pathname === new URL('index.html', location.href).pathname);
+      }
+      history.replaceState({ ...history.state, svTextwart: ausMenue }, '', location.href);
+    } catch (e) {}
+    zb.addEventListener('click', function () {
+      if (ausMenue && history.length > 1) history.back();
+      else location.replace('./');
+    });
+  }
 
   window.TEXTWART = { stellenBauen: stellenBauen, zusammensetzen: zusammensetzen, stand: function () { return { text: S.text, an: S.an }; } };
   rufen({ stand: true }).then(function (j) {
@@ -1032,7 +1051,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
         B.sb.auth.getSession().then(function (r) { var s = r && r.data && r.data.session; fertig(s && s.access_token || ''); }, function () { fertig(''); });
       };
       if (window.supabase) return los();
-      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.1014'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
+      var sc = document.createElement('script'); sc.src = 'vendor/supabase.js?v=beta-0.99.1015'; sc.onload = los; sc.onerror = function () { fertig(''); }; document.head.appendChild(sc);
     });
   }
   function rufen(body) {
@@ -1149,7 +1168,7 @@ function ergebnis(px, w, h, an, vb, bilder, bestanden) {
       laden('plakat-bildwart.pdf', d.output('blob')); gemerkt();
     };
     if (window.jspdf) return los();
-    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.1014'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = 'vendor/jspdf.umd.min.js?v=beta-0.99.1015'; sc.onload = los; sc.onerror = function () { meld('Das PDF ließ sich nicht erstellen.'); }; document.head.appendChild(sc);
   }
   function neu() { B.an = null; B.e = null; B.lauf = 0; $('bErgebnis').hidden = true; meld(''); $('datei').focus(); }
 
