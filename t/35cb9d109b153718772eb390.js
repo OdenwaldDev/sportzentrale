@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1066',v:'0.99.1066',datum:'2026-12-31',titel:'Mein Training',kurz:'Deine Laufuhr bleibt im Blick.',punkte:[{t:'Tippst du in der A- oder B-Jugend erneut auf Training starten, kommst du zurück zur offenen Laufuhr oder zum Tagescheck.'}]},
   {id:'0.99.1065',v:'0.99.1065',datum:'2026-12-31',titel:'Laufband und Athletik',kurz:'Mehr Platz für deine Trainingszeit.',punkte:[{t:'Die Uhr steht im Mittelpunkt. Beim Athletikkurs kannst du direkt einsteigen oder dich erst mit Cardio aufwärmen.'}]},
   {id:'0.99.1064',v:'0.99.1064',datum:'2026-12-31',titel:'696 Pump Club',kurz:'Dein Training im Vollbild.',punkte:[{t:'Vom ersten Satz bis zur Pause erkennst du jede Phase am eigenen Motiv. Am Ende siehst du Punkte, Sätze und Bestwerte.'}]},
   {id:'0.99.1063',v:'0.99.1063',datum:'2026-12-31',titel:'Fit-Inn',kurz:'Dein Trainingsabschluss bleibt abrufbar.',punkte:[{t:'Ohne Netz kannst du den Abschluss für eine Stunde auf diesem Gerät sichern. Nach einem Neustart prüfst und bestätigst du ihn selbst.'}]},

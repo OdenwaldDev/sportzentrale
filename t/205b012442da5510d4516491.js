@@ -918,10 +918,11 @@ function jkBewegung(k,d){
     box.style.removeProperty('visibility');
   };
   // Nur bewusste Bedienung abfangen. Konto- und Rechtewechsel müssen sofort schließen.
+  const trainingOffen=b=>b?.dataset.tag==='training'&&box.querySelector('.sv-tageskarte[open]:not([hidden])');
   let freigegeben=null,fragt=false;
   box.addEventListener('click',async event=>{
     const ziel=event.target.closest('summary,button[data-tag],.sv-tageskarte button[data-key]');
-    if(!ziel||ziel===freigegeben||!run.open||run.hidden||(!done&&end.disabled&&!km.value.trim()))return;
+    if(!ziel||trainingOffen(ziel)||ziel===freigegeben||!run.open||run.hidden||(!done&&end.disabled&&!km.value.trim()))return;
     if(ziel.matches('summary')&&(!ziel.parentElement.open||
        ![box,run,box.querySelector('.sv-tageskarte')].includes(ziel.parentElement)))return;
     if(ziel.matches('[data-key]')&&ziel.getAttribute('aria-pressed')==='true')return;
@@ -1002,6 +1003,12 @@ function jkBewegung(k,d){
   };
   box.ontoggle=()=>{if(!box.open){reset();ball.clear();box.querySelector('.sv-tageskarte').open=false;learn.open=false;run.open=false;const year=box.querySelector('.sv-jahr');if(year)year.open=false;clearRun()}};
   choices.forEach(b=>b.onclick=()=>{
+    const offen=trainingOffen(b);
+    if(offen){
+      b.setAttribute('aria-pressed','true');
+      (run.open&&!run.hidden?run:offen).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      return;
+    }
     reset();b.setAttribute('aria-pressed','true');tip.textContent=info[b.dataset.tag];
     const card=box.querySelector('.sv-tageskarte');card.hidden=b.dataset.tag!=='training';if(card.hidden)card.open=false;
     else {
