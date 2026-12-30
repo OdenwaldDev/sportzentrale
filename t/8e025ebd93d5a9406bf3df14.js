@@ -742,7 +742,11 @@ async function fwVitalAbruf(uid,valid,read,metric){
   if(rest<=0)throw Error('timeout');
   return Promise.race([
    new Promise((_,reject)=>{sensor=setTimeout(()=>reject(Error('timeout')),rest)}),
-   Promise.resolve().then(read)
+   Promise.resolve().then(()=>{
+    if(!valid())throw Error('Beendet');
+    if(Date.now()>=bis)throw Error('timeout');
+    return read();
+   })
   ]);
  };
  try{

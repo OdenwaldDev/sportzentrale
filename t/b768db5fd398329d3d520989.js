@@ -577,6 +577,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1049',v:'0.99.1049',datum:'2026-12-30',titel:'Health',kurz:'Kontowechsel beim Laden von Vitalwerten.',punkte:[{t:'Wenn du das Konto wechselst, verwirft Health noch ausstehende Abfragen für das alte Konto.'}]},
   {id:'0.99.1048',v:'0.99.1048',datum:'2026-12-30',titel:'Dein Verein. Deine App.',kurz:'Neuer Einstieg für iPhone und Android.',punkte:[{t:'Über svbsc.kaderwerk.pro/start kommst du Schritt für Schritt zur App. Wähle dort „Als Spieler anmelden“ und dein Team.'}]},
   {id:'0.99.1047',v:'0.99.1047',datum:'2026-12-30',titel:'Health',kurz:'Hintergrundabgleich einrichten.',punkte:[{t:'Kommt die Freigabe erst nach dem Schließen des Verlaufs an, nimmt die App sie wieder zurück. Eine neuere Freigabe bleibt erhalten.'}]},
   {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},

@@ -2103,7 +2103,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1048', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1049', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -20864,6 +20864,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1049',v:'0.99.1049',datum:'2026-12-30',titel:'Health',kurz:'Kontowechsel beim Laden von Vitalwerten.',punkte:[{t:'Wenn du das Konto wechselst, verwirft Health noch ausstehende Abfragen für das alte Konto.'}]},
   {id:'0.99.1048',v:'0.99.1048',datum:'2026-12-30',titel:'Dein Verein. Deine App.',kurz:'Neuer Einstieg für iPhone und Android.',punkte:[{t:'Über svbsc.kaderwerk.pro/start kommst du Schritt für Schritt zur App. Wähle dort „Als Spieler anmelden“ und dein Team.'}]},
   {id:'0.99.1047',v:'0.99.1047',datum:'2026-12-30',titel:'Health',kurz:'Hintergrundabgleich einrichten.',punkte:[{t:'Kommt die Freigabe erst nach dem Schließen des Verlaufs an, nimmt die App sie wieder zurück. Eine neuere Freigabe bleibt erhalten.'}]},
   {id:'0.99.1046',v:'0.99.1046',datum:'2026-12-30',titel:'SVBSC für Android',kurz:'Vom Browser zur App.',punkte:[{t:'Unter Mehr findest du „App installieren“. Die Anleitung merkt sich deinen Schritt.'}]},
@@ -73068,7 +73069,11 @@ async function fwVitalAbruf(uid,valid,read,metric){
   if(rest<=0)throw Error('timeout');
   return Promise.race([
    new Promise((_,reject)=>{sensor=setTimeout(()=>reject(Error('timeout')),rest)}),
-   Promise.resolve().then(read)
+   Promise.resolve().then(()=>{
+    if(!valid())throw Error('Beendet');
+    if(Date.now()>=bis)throw Error('timeout');
+    return read();
+   })
   ]);
  };
  try{
