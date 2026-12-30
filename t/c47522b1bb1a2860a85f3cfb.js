@@ -1063,7 +1063,9 @@ function jkWinter696(k,d){
    ?{tag:out.dataset.heute,basis:vorher.defaultValue,wert:vorher.value}:null;
   busy=true;out.setAttribute('aria-busy','true');out.textContent='Wird geladen …';
   try{
-   const {data:r,error}=await SVB.sb.rpc('j696_winter',{p_aktion:a,p_tag:tag,p_meter:meter});
+   const {data:r,error}=a==='lauf'
+    ?await SVB.sb.rpc('j696_tagesstand',{p_tag:tag,p_meter:meter,p_basis:vorher.defaultValue?Math.round(Number(vorher.defaultValue.replace(',','.'))*1000):null})
+    :await SVB.sb.rpc('j696_winter',{p_aktion:a,p_tag:tag,p_meter:meter});
    if(!valid())return;
    if(error||!r)throw Error();
    if(a==='lauf'||r.status!=='dabei'||entwurf?.tag!==r.heute)entwurf=null;
@@ -1088,7 +1090,7 @@ function jkWinter696(k,d){
    const ziel=[696,996,1896][stufe],zielText=ziel.toLocaleString('de-DE');
    const titel=r.team>=1896000?'Gold erreicht ✓':['Mannschaftsziel','Bronze ✓ · Silberziel','Silber ✓ · Goldziel'][stufe];
    out.innerHTML='<div class="jr-team" data-stufe="'+stufe+'"><small>'+titel+'</small><strong>'+team+' <span>von '+zielText+' km</span></strong><progress aria-label="Mannschaftsziel" aria-valuetext="'+team+' von '+zielText+' Kilometern" max="'+ziel*1000+'" value="'+Math.min(r.team,ziel*1000)+'"></progress>'+(r.team>0?'<button type="button" class="jr-share" aria-pressed="false" aria-label="Mein Anteil am Teamstand">Du · '+km(summe)+' km</button>':'<span>Du · '+km(summe)+' km</span>')+'</div>'+
-    (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
+    (r.gestartet?'<div><label for="jr696-km">Heute insgesamt in km</label><div class="jr-input"><input id="jr696-km" type="text" inputmode="decimal" value="'+(heute?km(heute.meter):'')+'" placeholder="3,5">'+btn('lauf',heute?'Ändern':'Speichern')+'</div><small role="status">'+(r.konflikt?'Stand geändert. Bitte prüfe die aktuelle Tagesstrecke.':a==='lauf'?'Tagesstrecke gespeichert.':'')+'</small></div>':'<p>Am 28.12. geht’s los.</p>')+
     '<button type="button" class="jr-locker">Meine Kabine <span aria-hidden="true">↗</span></button>'+(karten?'<div class="jr-stack">'+karten+'</div>':'')+'<details><summary>Mehr</summary>'+btn('stand','Aktualisieren')+(r.karte?btn('karte_aus','Meine Karte deaktivieren'):'')+'<details><summary>Teilnahme beenden</summary><p>Deine Strecken und Packs werden entfernt. Du kannst dieser Runde nicht erneut beitreten.</p>'+btn('austreten','Austreten und löschen')+'</details></details>';
    const anteil=out.querySelector('.jr-share');
    if(anteil)anteil.onclick=()=>{
