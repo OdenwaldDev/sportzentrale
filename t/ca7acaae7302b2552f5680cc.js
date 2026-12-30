@@ -969,24 +969,47 @@ function jkWinter696(k,d){
  </style><div class="jr-body" aria-live="polite"></div>`;
  k.prepend(box);
  const out=box.lastElementChild,valid=()=>box.isConnected&&SVU?.id===uid&&!window.__svbcOut&&jkIstKind()&&['a','b'].includes(d.mannschaft?.id);
- let busy=false,angebot=null;
+ let busy=false,angebot=null,entwurf=null;
+ const uebernommen=new Set();
  const btn=(a,t)=>'<button type="button" data-jaktion="'+a+'">'+t+'</button>';
  const km=m=>(m/1000).toLocaleString('de-DE',{maximumFractionDigits:3,useGrouping:false});
  const berlin=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
  function bereitstellen(){
   const feld=out.querySelector('input');
   if(!angebot||!feld||!valid()||!box.open||out.dataset.heute!==angebot.tag)return;
-  const alt=feld.value;
-  if(!alt)feld.value=km(angebot.meter);
-  out.querySelector('[role=status]').textContent='Free Run · '+km(angebot.meter)+' km'+(alt?' · Tagesstrecke prüfen und bei Bedarf anpassen.':' · Bitte Tagesstrecke bestätigen.');
+  const {tag,meter,key}=angebot;
   angebot=null;
+  const status=out.querySelector('[role=status]'),alt=feld.value.trim().replace(',','.');
+  if(uebernommen.has(key))return;
+  status.textContent='Free Run · '+km(meter)+' km';
+  if(!alt){
+   feld.value=km(meter);
+   uebernommen.add(key);
+   status.append(' · Bitte Tagesstrecke bestätigen.');
+  }else{
+   const basis=/^\d{1,2}(\.\d{1,3})?$/.test(alt)?Math.round(Number(alt)*1000):NaN;
+   const gesamt=basis+meter;
+   if(!(gesamt<=99999)){status.append(' · Tagesstrecke prüfen.');return;}
+   const add=document.createElement('button');
+   add.type='button';add.textContent='Auf '+km(gesamt)+' km ergänzen';
+   add.style.cssText='display:block;margin-top:8px;min-height:44px;max-width:100%';
+   add.onclick=()=>{
+    if(!valid()||!box.open||busy||!add.isConnected||uebernommen.has(key)||tag!==berlin(Date.now())||feld.value.trim().replace(',','.')!==alt)return;
+    feld.value=km(gesamt);
+    uebernommen.add(key);
+    status.textContent='Tagesstrecke prüfen und speichern.';
+   };
+   feld.oninput=()=>{status.textContent=''};
+   status.append(add);
+   return;
+  }
   feld.focus({preventScroll:true});feld.scrollIntoView({block:'center'});
  }
  if(jkWinter696.uebergabe)document.removeEventListener('sv696:junior-result',jkWinter696.uebergabe);
  jkWinter696.uebergabe=e=>{
   const v=e.detail,at=new Date(v?.at),meter=Math.round(v?.meters);
   if(!valid()||v?.uid!==uid||!Number.isFinite(+at)||berlin(at)!==berlin(Date.now())||!Number.isFinite(v.meters)||meter<1||meter>99999)return;
-  angebot={tag:berlin(at),meter};
+  angebot={tag:berlin(at),meter,key:+at};
   if(!box.open)box.open=true;
   else if(!busy&&out.dataset.heute===angebot.tag&&out.querySelector('input'))bereitstellen();
   else if(!busy)void load();
@@ -1035,11 +1058,15 @@ function jkWinter696(k,d){
  }
  async function load(a='stand',tag=null,meter=null){
   if(!valid()||busy)return;
+  const vorher=out.querySelector('#jr696-km');
+  if(vorher)entwurf=vorher.value!==vorher.defaultValue
+   ?{tag:out.dataset.heute,basis:vorher.defaultValue,wert:vorher.value}:null;
   busy=true;out.setAttribute('aria-busy','true');out.textContent='Wird geladen …';
   try{
    const {data:r,error}=await SVB.sb.rpc('j696_winter',{p_aktion:a,p_tag:tag,p_meter:meter});
    if(!valid())return;
    if(error||!r)throw Error();
+   if(a==='lauf'||r.status!=='dabei'||entwurf?.tag!==r.heute)entwurf=null;
    if(r.status==='gesperrt'&&d.mannschaft.id==='a'){out.textContent='Keine laufende Winterrunde für dein Konto.';return;}
    if(r.status==='gesperrt'){out.innerHTML='Für die Winterrunde fehlt die Freigabe deiner Eltern. Melde dich bei Benni.'+btn('stand','Erneut prüfen');return;}
    if(box.open&&['bereit','dabei'].includes(r.status))window.svPackIntro?.('jugendlauf',uid,()=>valid()&&box.open);
@@ -1074,6 +1101,15 @@ function jkWinter696(k,d){
    out.querySelector('.jr-locker').onclick=()=>kabine(r,teile,motive,summe);
    if(a==='pack'&&tag&&r.bomber_unikat)window.sv696Packfund?.(r.bomber_unikat,()=>valid()&&box.open);
    const frisch=out.querySelector('.jr-fresh');if(frisch)frisch.parentElement.scrollLeft=frisch.offsetLeft-frisch.parentElement.offsetLeft;
+   const feld=out.querySelector('#jr696-km');
+   if(feld&&entwurf){
+    const status=out.querySelector('[role=status]');
+    if(feld.defaultValue===entwurf.basis){
+     feld.value=entwurf.wert;
+     status.textContent='Noch nicht gespeichert.';
+    }else status.textContent='Tagesstrecke aktualisiert. Bitte prüfen.';
+    entwurf=null;
+   }
    bereitstellen();
   }catch{if(valid())out.innerHTML='Stand nicht verfügbar. Bitte prüfe ihn vor einer weiteren Eingabe.'+btn('stand','Stand laden');}
   finally{busy=false;out.removeAttribute('aria-busy');}
