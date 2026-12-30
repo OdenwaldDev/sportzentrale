@@ -350,11 +350,12 @@ async function sgNeu(mitBildern){ const h = document.getElementById('sgWrap'); i
     const ue = vor.wartet ? {} : sgMalen(cv, m, SG.d, SG.A, m === 'S' ? (SG.seite || 0) : 0); SG.pruef[m] = sgPruefen(m, SG.d, SG.A, ue); });
   if(SG.motiv) sgDetail(h); else sgUebersicht(h); return true; }
 function sgKopfHtml(){ const D = SG.d, dt = sgDatumTeile(D.datum) || { lang:'', tag:'' };
-  const opt = SG.spiele.map((s, i) => `<option value="${i}"${i === SG.idx ? ' selected' : ''}>${sgE(s.datum.split('-').reverse().join('.'))} · ${s.sub === 'D2' ? 'Zweite' : s.sub === 'POKAL' ? 'Pokal' : 'Erste'} · ${s.heim ? 'H' : 'A'} · ${sgE(s.gegner)}</option>`).join('');
+  const kurz=s=>sgE(s.datum.split('-').reverse().join('.'))+' · '+(s.sub==='D2'?'Zweite':s.sub==='POKAL'?'Pokal':'Erste')+' · '+(s.heim?'Heim':'Auswärts');
+  const opt = SG.spiele.map((s, i) => `<option value="${i}"${i === SG.idx ? ' selected' : ''}>${kurz(s)} · ${sgE(s.gegner)}</option>`).join('');
   return `<div class="sg-kopf"><p class="sg-meta"><b>${sgE(D.wettbewerb)} / Saison ${sgE(D.saison)}</b><br>${D.nr ? D.nr + '. Saisonspiel / ' : ''}${sgE(dt.lang)}</p>
     <h2 class="sg-h">Spiel<i>tag</i></h2>
     <p class="sg-paar">${sgE(D.heim)} <em>vs.</em> ${sgE(D.gast)}${D.gespielt ? ` <b>${D.toreH}:${D.toreG}</b>` : ''}</p>
-    <label class="sg-wahl"><span>Spiel</span><select id="sgSpiel" aria-label="Spiel wählen">${opt}</select></label></div>`; }
+    <label class="sg-wahl"><span aria-hidden="true">${SG.spiele[SG.idx]?kurz(SG.spiele[SG.idx]):'Spiel wählen'}</span><select id="sgSpiel" aria-label="Spiel wählen">${opt}</select></label></div>`; }
 function sgUebersicht(h){ const D = SG.d, M = ['H', 'A', 'E', 'S'];
   const frE = (SG.neu.frei || {}).E, zeigeDa = D.gespielt && !(frE && frE.stand === sgStandHash('E', D));
   const n = D.tore.length, da = zeigeDa ? `<div class="sg-da" id="sgDa"><strong>Ergebnis ist da: ${D.toreH}:${D.toreG}</strong><span>${n ? (n === 1 ? 'Ein Tor' : n + ' Tore') + ' aus dem Spielbericht übernommen.' : D.toreH === 0 && D.toreG === 0 ? 'Bei diesem Spiel sind keine Tore gefallen.' : 'Der Spielbericht mit den Toren fehlt noch.'} Schau kurz drüber, dann kann es raus.</span><button type="button" class="btn sm" data-sgm="E">Ergebnis ansehen</button></div>` : '';
