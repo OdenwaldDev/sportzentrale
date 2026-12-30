@@ -94,7 +94,10 @@ async function ogRender(){
     if(!aktuell())return;
     if(!Array.isArray(data?.listen))throw Error('Bitte erneut versuchen.');
     OG.ue=data;
-  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
+  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card" role="status"><p>Aufgaben gerade nicht verfügbar</p><button class="btn" type="button" data-menu-retry>Erneut versuchen</button></div>`;
+    const retry=P.querySelector('[data-menu-retry]');
+    retry.onclick=()=>{if(retry.isConnected&&aktuell()&&svCurTab()==='orga')ogRender()};
+    return; } }
   if(OG.L||svCurTab()!=='orga')return;
   const U=OG.ue, h=ogHeute(), L=U.listen||[], kommend=L.filter(l=>l.datum>=h), vorbei=L.filter(l=>l.datum<h).reverse(), meine=L.reduce((a,l)=>a+(l.meine||0),0);
   const karte=l=>{ const a=OG_ART[l.art]||OG_ART.sonstiges;

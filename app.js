@@ -2099,7 +2099,7 @@ function openSlotPicker(i,depth){
 }
 
 /* ===== App-Modus: installierbar, offline-fest, aktualisiert sich selbst ===== */
-const APP_BUILD='beta-0.99.1018', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
+const APP_BUILD='beta-0.99.1019', OUTBOX_KEY='svbcOutbox', APP_HIDE_KEY='svbcInstallHide';
 let _appPrompt=null, _appNew=null, _obT=null;
 function appStandalone(){ try{ return !!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } }
 function appPlatform(){
@@ -19815,7 +19815,10 @@ async function ogRender(){
     if(!aktuell())return;
     if(!Array.isArray(data?.listen))throw Error('Bitte erneut versuchen.');
     OG.ue=data;
-  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card"><div class="empty">Checklisten konnten nicht geladen werden. ${ogE(e.message)}</div></div>`; return; } }
+  }catch(e){ if(!aktuell())return; if(!OG.ue){ P.innerHTML=`<div class="card" role="status"><p>Aufgaben gerade nicht verfügbar</p><button class="btn" type="button" data-menu-retry>Erneut versuchen</button></div>`;
+    const retry=P.querySelector('[data-menu-retry]');
+    retry.onclick=()=>{if(retry.isConnected&&aktuell()&&svCurTab()==='orga')ogRender()};
+    return; } }
   if(OG.L||svCurTab()!=='orga')return;
   const U=OG.ue, h=ogHeute(), L=U.listen||[], kommend=L.filter(l=>l.datum>=h), vorbei=L.filter(l=>l.datum<h).reverse(), meine=L.reduce((a,l)=>a+(l.meine||0),0);
   const karte=l=>{ const a=OG_ART[l.art]||OG_ART.sonstiges;
@@ -20850,6 +20853,7 @@ async function avUpdateFenster(id){
    Sichtbarkeit je Punkt: r:'team' (ohne Gäste) · r:'scout' · r:'admin' · ohne r = alle
    ===================================================================== */
 const SV_PATCHES=[
+  {id:'0.99.1019',v:'0.99.1019',datum:'2026-12-30',titel:'Direkt erneut laden',kurz:'Aufgaben und Partner nach Verbindungsfehlern direkt neu laden.',punkte:[{t:'Tippe auf „Erneut versuchen“, um in der aktuellen Ansicht weiterzumachen.'}]},
   {id:'0.99.1018',v:'0.99.1018',datum:'2026-12-30',titel:'Kontowechsel',kurz:'Hinweise auf der Startseite abgesichert.',punkte:[{t:'Bei deaktiviertem Konto verschwinden alte Hinweise auch ohne gespeicherte Rechte.'}]},
   {id:'0.99.1017',v:'0.99.1017',datum:'2026-12-30',titel:'Training speichern',kurz:'Doppelte Einträge vermeiden',punkte:[{t:'Wenn die Apple Watch mitgemessen hat, erinnert dich die App vor dem Speichern an den Abgleich. Ein laufender Export ist auch in anderen Ansichten gesperrt.'}]},
   {id:'0.99.1016',v:'0.99.1016',datum:'2026-12-30',titel:'Live-Puls',kurz:'Apple Watch im Training',punkte:[{t:'Mit der passenden iPhone-Version kannst du im Training die Apple Watch als Pulsquelle wählen. Starte 696 auf der Uhr und tippe dort auf „Teilen“.'}]},
@@ -67335,7 +67339,10 @@ async function pzRender(B){
   const konto=spoKonto(),aktuell=()=>spoAktuell(konto)&&spoDarf('sponsoring')&&SPO.view==='zentrale'&&B.isConnected;
   if(!aktuell())return;
   if(!SPO.loaded){ B.innerHTML='<div class="pz pz-lade"><div class="pz-hero"><h2 class="pz-h1">Partnerzentrale</h2><p class="pz-satz">Lade …</p></div></div>'; await spoLoad(); if(!aktuell())return; }
-  if(!SPO.loaded){ B.innerHTML=`<div class="card"><div class="empty">Konnte nicht laden: ${pzE(SPO.err||'unbekannt')}</div></div>`; return; }
+  if(!SPO.loaded){ B.innerHTML=`<div class="card" role="status"><p>Partner gerade nicht verfügbar</p><button class="btn" type="button" data-menu-retry>Erneut versuchen</button></div>`;
+    const retry=B.querySelector('[data-menu-retry]');
+    retry.onclick=()=>{if(retry.isConnected&&aktuell()&&svCurTab()==='sponsoring')pzRender(B)};
+    return; }
   // Präsentationen und Steuerung im Hintergrund nachladen (gemeinsame Ladeversprechen), dann neu zeichnen
   if(typeof PD!=='undefined'&&!PD.d&&typeof pdLaden==='function'&&!PZ.pdl){ PZ.pdl=1; pdLaden().then(()=>{ if(aktuell()&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pdl=0; }); }
   if(typeof PE!=='undefined'&&!PE.d&&typeof peLaden==='function'&&!PZ.pel){ PZ.pel=1; peLaden().then(()=>{ if(aktuell()&&!pzTippt(B))pzRender(B); }).catch(()=>{}).finally(()=>{ PZ.pel=0; }); }
